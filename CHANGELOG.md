@@ -12,6 +12,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
   profile is active), and the keyboard switches only to a profile that has
   something to write. A save that changes nothing on the keyboard does not
   switch at all, and then leaves the keyboard on the profile it is on.
+- Commander tells a save which profile the keyboard is on, so a save that
+  only changes that profile sends no switch, and the lighting and the buttons
+  come back afterwards without a switch too. The keyboard cannot be asked
+  which profile is active, only reports changes: Commander keeps every
+  profile notification it reads, also while it waits for something else. A
+  profile changed on the keyboard in the fraction of a second between
+  Commander's last look and the save opening the keyboard is not seen.
+- The log counts lighting frames the keyboard did not acknowledge, at most
+  one line a minute (before: only the first one after the keyboard was
+  opened).
 
 ## [0.1.0-beta.8] - 2026-11-23
 

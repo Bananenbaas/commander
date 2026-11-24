@@ -72,6 +72,7 @@ type fake struct {
 	reports  []run.Status  // reported after status by every loop started
 	endErr   error         // returned by the next loop started once it has reported
 	resumes  []*run.Resume // the resume of every loop started
+	onApply  func()        // called by apply, on the Apply's goroutine
 	applyErr error         // returned by Apply
 	applyFor time.Duration // how long Apply takes
 	applies  int
@@ -134,8 +135,11 @@ func (f *fake) apply(ctx context.Context, cfg *layout.Config) (string, error) {
 	if f.applies == 1 {
 		close(f.applied)
 	}
-	d, err := f.applyFor, f.applyErr
+	d, err, on := f.applyFor, f.applyErr, f.onApply
 	f.mu.Unlock()
+	if on != nil {
+		on()
+	}
 	time.Sleep(d)
 	f.mu.Lock()
 	f.finished = time.Now()
@@ -836,4 +840,25 @@ func TestAudioAccessor(t *testing.T) {
 	if s.Audio() != nil {
 		t.Fatalf("Audio() = %v, want nil", s.Audio())
 	}
+}
+
+// The Apply is told the profile the keyboard was on, and the loop that
+// follows is told where the Apply left it.
+func TestApplyPassesTheProfileOn(t *testing.T) {
+	f := newFake()
+	f.status = &run.Status{Profile: 4}
+	s, _ := newSupervisor(t, f)
+	from := make(chan int, 1)
+	f.onApply = func() {
+		from <- s.applyFrom
+		s.applyOn = 2
+	}
+	serve(t, s)
+	eventually(t, "the loop's status", func() bool { return f.last().Run.Profile == 4 })
+	s.Apply()
+	eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
+	if got := <-from; got != 4 {
+		t.Errorf("the Apply started from profile %d, want 4", got)
+	}
+	wantResume(t, f, 1, &run.Resume{Profile: 4, Known: true, On: 2})
 }

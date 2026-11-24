@@ -164,3 +164,20 @@ func TestResumeDroppedBySwarm(t *testing.T) {
 		h.want("poll", "poll", "open", "notify", "fresh 0", "read 0", "read 2", "read 3", "poll", "close")
 	})
 }
+
+// After an Apply the keyboard is on the profile the Apply left it on: no
+// switch when that is the resumed profile, one plain switch when it is not.
+func TestResumeKnownProfile(t *testing.T) {
+	test(t, func(h *harness) {
+		h.resume = &Resume{Profile: 4, Known: true, On: 4}
+		h.onPoll[1] = h.cancel
+		h.run(testConfig())
+		h.want("poll", "open", "notify", "poll", "close")
+	})
+	test(t, func(h *harness) {
+		h.resume = &Resume{Profile: 4, Known: true, On: 1}
+		h.onPoll[1] = h.cancel
+		h.run(testConfig())
+		h.want("poll", "open", "notify", "switch 4", "poll", "close")
+	})
+}

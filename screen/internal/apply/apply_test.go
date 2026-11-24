@@ -40,6 +40,7 @@ type fakeKB struct {
 	b25       map[byte]*proto.Table25
 	slots     map[byte][]byte
 	active    int // -1 until the first switch
+	seen      int // the profile of the last profile notification, -1: none
 	notified  bool
 	calls     []string
 	events    []any                 // input waiting to be read
@@ -93,7 +94,7 @@ func keyEntry(pos int) proto.Entry29 {
 func keyType(pos int) proto.TypeEntry { return proto.TypeEntry{Type: 0x03, Value: byte(0x40 + pos)} }
 
 func newFake(t *testing.T) *fakeKB {
-	f := &fakeKB{t: t, b29: map[byte]*proto.Table29{}, b25: map[byte]*proto.Table25{}, b11: map[byte]*proto.Table11{}, slots: map[byte][]byte{}, active: -1}
+	f := &fakeKB{t: t, b29: map[byte]*proto.Table29{}, b25: map[byte]*proto.Table25{}, b11: map[byte]*proto.Table11{}, slots: map[byte][]byte{}, active: -1, seen: -1}
 	for p := byte(0); p < 5; p++ {
 		b := make([]byte, 584)
 		b[0], b[1], b[2], b[3] = 0x29, 0x48, 0x02, p
@@ -147,6 +148,20 @@ func (f *fakeKB) userSwitch(p byte) {
 	f.events = append(f.events, proto.ProfileChanged{Profile: p})
 }
 
+// SeenProfile is the last profile notification read, as the keyboard package
+// keeps it: also one that was dropped unread by a switch or a redraw wait.
+func (f *fakeKB) SeenProfile() (byte, bool) { return byte(max(f.seen, 0)), f.seen >= 0 }
+
+// drop empties the waiting input, remembering its profile notifications.
+func (f *fakeKB) drop() {
+	for _, ev := range f.events {
+		if c, ok := ev.(proto.ProfileChanged); ok {
+			f.seen = int(c.Profile)
+		}
+	}
+	f.events = nil
+}
+
 func (f *fakeKB) since(n int) string { return strings.Join(f.calls[n:], ", ") }
 
 // save records the caller's ledger save among the keyboard calls.
@@ -176,7 +191,7 @@ func (f *fakeKB) SwitchProfileFresh(p byte) error {
 }
 
 func (f *fakeKB) doSwitch(p byte, fresh bool) error {
-	f.events = nil
+	f.drop()
 	if !f.notified {
 		return errors.New("fake: no profile notification without 0x0e")
 	}
@@ -188,7 +203,7 @@ func (f *fakeKB) doSwitch(p byte, fresh bool) error {
 	if !fresh && f.active == int(p) {
 		return fmt.Errorf("fake: switch to the active profile %d not confirmed: %w", p, device.ErrTimeout)
 	}
-	f.active = int(p)
+	f.active, f.seen = int(p), int(p)
 	f.process()
 	return nil
 }
@@ -199,7 +214,7 @@ func (f *fakeKB) WaitRedraw(time.Duration) error {
 		return f.redrawErr
 	}
 	f.process()
-	f.events = nil
+	f.drop()
 	if !f.redraw {
 		return fmt.Errorf("fake: no redraw: %w", device.ErrTimeout)
 	}
@@ -217,6 +232,9 @@ func (f *fakeKB) NextEvent(time.Duration) (any, error) {
 	}
 	ev := f.events[0]
 	f.events = f.events[1:]
+	if c, ok := ev.(proto.ProfileChanged); ok {
+		f.seen = int(c.Profile)
+	}
 	return ev, nil
 }
 
@@ -1669,5 +1687,110 @@ func TestTooFewSlotsBesideForeignLaunchers(t *testing.T) {
 		if strings.HasPrefix(c, "upload") || strings.HasPrefix(c, "write") {
 			t.Fatalf("wrote although the pictures do not fit: %q", f.calls)
 		}
+	}
+}
+
+// Told the profile the keyboard is on, Apply writes to it without a switch
+// and leaves the keyboard there.
+func TestApplyOnTheActiveProfileDoesNotSwitch(t *testing.T) {
+	f := newFake(t)
+	f.active = 1
+	cfg := cfgOf(prof(1, "sc.toml", "", btn(3, "One")))
+	rep, err := ApplyOn(context.Background(), f, cfg, &ledger.Ledger{}, false, nothingRuns, nil, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkCalls(t, f, 0, "notify, read29 1, read25 1, upload 1, write29 1, write25 1, redraw 1")
+	shows(t, f, 1, 3, "One")
+	if rep.On != 1 || f.active != 1 {
+		t.Errorf("On = %d, active = %d, want both 1", rep.On, f.active)
+	}
+}
+
+// Writing to another profile than the one the keyboard is on takes one switch
+// there, without a detour.
+func TestApplyOnAnotherProfileSwitchesPlainly(t *testing.T) {
+	f := newFake(t)
+	f.active = 0
+	cfg := cfgOf(prof(1, "sc.toml", "", btn(3, "One")))
+	rep, err := ApplyOn(context.Background(), f, cfg, &ledger.Ledger{}, false, nothingRuns, nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkCalls(t, f, 0, "notify, read29 1, read25 1, switch 1, upload 1, write29 1, write25 1, redraw 1")
+	if rep.On != 1 {
+		t.Errorf("On = %d, want 1", rep.On)
+	}
+}
+
+// A profile changed on the keyboard after the caller looked is noticed, also
+// when its notification was dropped by a wait: Apply switches back first.
+func TestApplyOnNoticesAProfileChange(t *testing.T) {
+	cfg := cfgOf(prof(1, "sc.toml", "", btn(3, "One")))
+	cases := []struct {
+		name string
+		at   string // the call during which the profile is changed
+		want string
+	}{
+		{"while the tables are read", "read25 1",
+			"notify, read29 1, read25 1, switch 1, upload 1, write29 1, write25 1, redraw 1"},
+		{"after the picture", "upload 1",
+			"notify, read29 1, read25 1, upload 1, switch 1, write29 1, write25 1, redraw 1"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFake(t)
+			f.active = 1
+			f.hook = func(call string) {
+				if call == c.at {
+					f.userSwitch(3)
+				}
+			}
+			rep, err := ApplyOn(context.Background(), f, cfg, &ledger.Ledger{}, false, nothingRuns, nil, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkCalls(t, f, 0, c.want)
+			shows(t, f, 1, 3, "One")
+			if rep.On != 1 {
+				t.Errorf("On = %d, want 1", rep.On)
+			}
+		})
+	}
+}
+
+// The notification of a change can be read and dropped while Apply waits for
+// something else; the keyboard package remembers it and Apply asks.
+func TestApplyOnAsksForADroppedNotification(t *testing.T) {
+	f := newFake(t)
+	f.active = 3
+	f.seen = 3 // changed to 3 and dropped unread, as by the wait for notifications
+	cfg := cfgOf(prof(1, "sc.toml", "", btn(3, "One")))
+	if _, err := ApplyOn(context.Background(), f, cfg, &ledger.Ledger{}, false, nothingRuns, nil, 1); err != nil {
+		t.Fatal(err)
+	}
+	checkCalls(t, f, 0, "notify, read29 1, read25 1, switch 1, upload 1, write29 1, write25 1, redraw 1")
+	shows(t, f, 1, 3, "One")
+}
+
+// An Apply with nothing to write says where the keyboard is: the profile it
+// was told, or the one the keyboard reported since.
+func TestApplyOnReportsTheProfile(t *testing.T) {
+	cfg := cfgOf(prof(1, "sc.toml", "", btn(3, "One")))
+	f := newFake(t)
+	l := &ledger.Ledger{}
+	mustApply(t, f, cfg, l, false)
+	rep, err := ApplyOn(context.Background(), f, cfg, l, false, nothingRuns, nil, 1)
+	if err != nil || rep.On != 1 {
+		t.Fatalf("unchanged: On = %d, %v, want 1", rep.On, err)
+	}
+	f.userSwitch(2)
+	rep, err = ApplyOn(context.Background(), f, cfg, l, false, nothingRuns, nil, 1)
+	if err != nil || rep.On != 2 {
+		t.Fatalf("changed on the keyboard: On = %d, %v, want 2", rep.On, err)
+	}
+	rep, err = Apply(context.Background(), f, cfg, l, false, nothingRuns, nil)
+	if err != nil || rep.On != NoProfile {
+		t.Fatalf("nothing known: On = %d, %v, want NoProfile", rep.On, err)
 	}
 }

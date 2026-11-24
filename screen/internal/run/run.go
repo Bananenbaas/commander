@@ -170,11 +170,15 @@ func (noTrace) Answered()   {}
 // With Active, the keyboard is known to be on Profile: the keyboard stayed
 // open, or was closed only by the earlier Run's stop, in between. Then no
 // switch is sent when Profile is chosen, and a switch to another profile
-// needs no detour (see switchTo). Without Active, the switch goes through
-// another profile first, as when nothing is known.
+// needs no detour (see switchTo). With Known, the keyboard is known to be on
+// profile On instead, as an Apply left it; the same holds with On in the
+// place of Profile. With neither, the switch goes through another profile
+// first, as when nothing is known.
 type Resume struct {
 	Profile byte
 	Active  bool
+	Known   bool
+	On      byte
 }
 
 const (
@@ -234,6 +238,8 @@ type loop struct {
 	streamed   bool                         // a frame was sent since the keyboard was opened or the last rest frame
 	shown      byte                         // the profile of the last frame sent
 	ackLogged  bool                         // a missing acknowledgement was logged since the keyboard was opened
+	ackMissed  int                          // missing acknowledgements since ackSince, not yet logged
+	ackSince   time.Time                    // when the missing acknowledgements were last logged
 	brightMsg  string                       // why report 0x11 could not be read, as last logged
 	profNames  [5]string                    // the profile names read when the keyboard was opened; "" when unknown
 	stored     map[byte]*proto.LightPayload // each profile's 0x11 colours read since the keyboard was opened, unscaled
@@ -636,9 +642,13 @@ func (l *loop) connect(ctx context.Context) {
 		if !byProgram || want == r.Profile {
 			target = r.Profile
 		}
+		on, known := r.On, r.Known
 		if r.Active {
+			on, known = r.Profile, true
+		}
+		if known {
 			how = switchPlain
-			if target == r.Profile {
+			if target == on {
 				how = switchNone
 			}
 		}

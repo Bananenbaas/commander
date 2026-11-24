@@ -203,6 +203,12 @@ type Supervisor struct {
 	// Used by Serve's goroutine only.
 	cur       *loopRun         // nil while no loop runs
 	applyDone chan applyResult // non-nil while an Apply runs
+
+	// applyFrom is the profile the keyboard was on when the Apply began and
+	// applyOn the one the Apply left it on, apply.NoProfile: not known. Set
+	// by Serve's goroutine before the Apply starts; applyOn is then written
+	// by the Apply's goroutine and read once its result has arrived.
+	applyFrom, applyOn int
 }
 
 // Audio returns the computer's sound that the volume mixer follows, or nil
@@ -591,9 +597,13 @@ func (s *Supervisor) startApply(ctx context.Context) {
 		return
 	}
 	s.stopLoop()
+	s.applyFrom, s.applyOn = apply.NoProfile, apply.NoProfile
 	if s.resume != nil {
-		// Apply switches profiles: the profile is chosen again, but the
-		// keyboard is no longer known to be on it.
+		// Apply may switch profiles: the profile is chosen again, and where
+		// the keyboard is afterwards is what the Apply says (applyEnded).
+		if s.resume.Active {
+			s.applyFrom = int(s.resume.Profile)
+		}
 		s.resume.Active = false
 	}
 	s.logf("applying the buttons")
@@ -610,6 +620,9 @@ func (s *Supervisor) startApply(ctx context.Context) {
 // unless Serve is stopping: its ctx has ended or the next request is a stop.
 func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 	s.applyDone = nil
+	if s.resume != nil && s.applyOn >= 0 {
+		s.resume.Known, s.resume.On = true, byte(s.applyOn)
+	}
 	errMsg := ""
 	if r.summary != "" {
 		s.logf("apply: %s", r.summary)
@@ -713,7 +726,8 @@ func (s *Supervisor) applyButtons(ctx context.Context, cfg *layout.Config) (stri
 		return "", err
 	}
 	defer kb.Close()
-	rep, err := apply.Apply(ctx, kb, cfg, l, false, access.ProgramRunning, save)
+	rep, err := apply.ApplyOn(ctx, kb, cfg, l, false, access.ProgramRunning, save, s.applyFrom)
+	s.applyOn = rep.On
 	err = access.SaveAfter(err, save, access.ErrApplyStopped)
 	for _, p := range rep.Lighting {
 		s.logf("stored lighting written: profile %d", p)

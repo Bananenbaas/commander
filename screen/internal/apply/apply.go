@@ -40,6 +40,7 @@ type Keyboard interface {
 	SwitchProfile(p byte) error
 	SwitchProfileFresh(p byte) error
 	NextEvent(timeout time.Duration) (any, error)
+	SeenProfile() (byte, bool)
 	ReadButtons(p byte) (*proto.Table29, error)
 	ReadTypes(p byte) (*proto.Table25, error)
 	Upload(slot byte, data []byte) error
@@ -77,7 +78,14 @@ type Report struct {
 	Lighting          []byte         // profiles whose stored lighting was written
 	Renamed           []Rename       // profiles given a new name
 	Notes             []string       // things the user should know about
+	// On is the profile Apply left the keyboard on, or NoProfile when that
+	// is not known: no profile was given to start from and none was switched
+	// to, or a switch failed.
+	On int
 }
+
+// NoProfile says the active profile is not known.
+const NoProfile = noProfile
 
 const (
 	maxProfile = 4
@@ -92,15 +100,29 @@ const (
 // session is the keyboard during one Apply or Restore. It remembers the
 // profile the keyboard last confirmed, so that a switch to the profile that
 // is already active is not sent: the keyboard does not confirm such a switch.
-// While the active profile is not known, as at the first switch, the switch
-// goes through another profile first (SwitchProfileFresh).
+// While the active profile is not known, as at the first switch of a session
+// that was given none, the switch goes through another profile first
+// (SwitchProfileFresh).
+//
+// A session can start from a profile its caller saw the keyboard on. The
+// keyboard cannot be asked which profile is active; it only reports changes.
+// So before a switch is left out, the session reads the input that waits and
+// asks for the last profile notification read (SeenProfile), which also
+// covers the reports dropped while something else was waited for. What stays
+// unseen is a change made on the keyboard between the caller's last look and
+// the opening of the keyboard here.
 type session struct {
 	kb       Keyboard
-	active   int  // the profile the keyboard last confirmed, or noProfile
+	active   int  // the profile the keyboard is on as far as known, or noProfile
 	switched bool // a switch was sent, so the keyboard may have left its profile
 }
 
-func newSession(kb Keyboard) *session { return &session{kb: kb, active: noProfile} }
+func newSession(kb Keyboard, active int) *session {
+	if active < 0 || active > maxProfile {
+		active = noProfile
+	}
+	return &session{kb: kb, active: active}
+}
 
 // switchTo makes p the active profile. The switch is left out when the
 // keyboard last confirmed p and the input that waits reports no change since.
@@ -144,6 +166,11 @@ func (s *session) follow() {
 	for range maxEvents {
 		ev, err := s.kb.NextEvent(eventWait)
 		if errors.Is(err, device.ErrTimeout) {
+			// Nothing waits any more. A notification read and dropped
+			// earlier, while something else was waited for, still counts.
+			if p, ok := s.kb.SeenProfile(); ok {
+				s.active = int(p)
+			}
 			return
 		}
 		if err != nil {
@@ -223,7 +250,15 @@ func where(o ledger.Owner) string {
 // second pass; an error from it stops Apply. The caller must also save after
 // Apply returns, whether or not it failed.
 func Apply(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Ledger, full bool, running func(name string) bool, save func() error) (Report, error) {
-	var rep Report
+	return ApplyOn(ctx, kb, cfg, l, full, running, save, NoProfile)
+}
+
+// ApplyOn is Apply for a caller that saw the keyboard on profile active just
+// before (NoProfile: not known). Apply then needs no detour through another
+// profile to be sure of the active one, and sends no switch at all when it
+// only writes to that profile. See session for what this relies on.
+func ApplyOn(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Ledger, full bool, running func(name string) bool, save func() error, active int) (rep Report, err error) {
+	rep.On = NoProfile
 	jobs, err := renderAll(cfg)
 	if err != nil {
 		return rep, err
@@ -241,7 +276,8 @@ func Apply(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Ledge
 	if err := kb.EnableNotifications(); err != nil {
 		return rep, err
 	}
-	s := newSession(kb)
+	s := newSession(kb, active)
+	defer func() { rep.On = s.active }()
 	read := map[byte]tables{}
 	for _, p := range profiles {
 		if err := stopped(ctx); err != nil {
@@ -306,7 +342,11 @@ func Apply(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Ledge
 		return rep, err
 	}
 	if !s.switched {
-		// Nothing made Apply leave the profile the keyboard is on.
+		// Nothing made Apply leave the profile the keyboard is on. One last
+		// look, so that On says where the keyboard is now.
+		if s.active != noProfile {
+			s.follow()
+		}
 		return rep, nil
 	}
 	return rep, s.switchTo(finalProfile(cfg, running))
@@ -870,7 +910,7 @@ func Restore(ctx context.Context, kb Keyboard, l *ledger.Ledger, profile byte, s
 	if err := kb.EnableNotifications(); err != nil {
 		return rep, err
 	}
-	if err := newSession(kb).switchTo(profile); err != nil {
+	if err := newSession(kb, noProfile).switchTo(profile); err != nil {
 		return rep, err
 	}
 	t29, err := kb.ReadButtons(profile)

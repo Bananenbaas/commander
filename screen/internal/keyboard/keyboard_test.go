@@ -1008,3 +1008,28 @@ func TestSendFrame(t *testing.T) {
 		t.Errorf("timed-out write: %v, want ErrStreamStalled", err)
 	}
 }
+
+// The last profile notification is remembered, also when it is dropped as
+// old input or read while something else is waited for.
+func TestSeenProfile(t *testing.T) {
+	f := &device.Fake{}
+	kb, _ := newTest(&spy{Fake: f})
+	if _, ok := kb.SeenProfile(); ok {
+		t.Fatal("a profile before any notification")
+	}
+	f.QueueInput([]byte{0x03, 0x00, 0x01, 0x03})
+	if err := kb.drainInput(); err != nil {
+		t.Fatal(err)
+	}
+	if p, ok := kb.SeenProfile(); !ok || p != 3 {
+		t.Fatalf("after dropping old input: %d %v, want 3", p, ok)
+	}
+	// Read while waiting for a redraw that does not come.
+	f.QueueInput([]byte{0x03, 0x00, 0x01, 0x02})
+	if err := kb.WaitRedraw(10 * time.Millisecond); !errors.Is(err, device.ErrTimeout) {
+		t.Fatalf("err = %v, want a timeout", err)
+	}
+	if p, ok := kb.SeenProfile(); !ok || p != 2 {
+		t.Fatalf("after a wait: %d %v, want 2", p, ok)
+	}
+}

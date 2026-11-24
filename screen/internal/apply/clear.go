@@ -52,7 +52,7 @@ func ClearLaunchers(ctx context.Context, kb Keyboard, l *ledger.Ledger, profile 
 	if err := kb.EnableNotifications(); err != nil {
 		return nil, err
 	}
-	if err := newSession(kb).switchTo(profile); err != nil {
+	if err := newSession(kb, noProfile).switchTo(profile); err != nil {
 		return nil, err
 	}
 	t29, err := kb.ReadButtons(profile)

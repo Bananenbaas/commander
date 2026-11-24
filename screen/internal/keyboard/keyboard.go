@@ -55,6 +55,9 @@ type KB struct {
 	wroteButtons bool
 	lastButtons  time.Time
 	uploadOpen   bool // an upload was left open; no further upload is tried
+
+	seen    byte // the profile of the last profile notification read
+	hasSeen bool
 }
 
 // New returns a KB that uses d and the real clock.
@@ -82,20 +85,38 @@ func (k *KB) NextEvent(timeout time.Duration) (any, error) {
 			return nil, err
 		}
 		if ev, ok := proto.ParseReport(r); ok {
+			k.note(ev)
 			return ev, nil
 		}
 	}
 }
 
+// note remembers the profile of a profile notification.
+func (k *KB) note(ev any) {
+	if c, ok := ev.(proto.ProfileChanged); ok {
+		k.seen, k.hasSeen = c.Profile, true
+	}
+}
+
+// SeenProfile returns the profile of the last profile notification read
+// since the keyboard was opened, and whether there was one. It also counts
+// the notifications that were read and dropped while waiting for something
+// else, so a profile changed on the keyboard meanwhile is not missed.
+func (k *KB) SeenProfile() (byte, bool) { return k.seen, k.hasSeen }
+
 // drainInput drops reports that arrived earlier, so that they are not taken
 // for the answer to what is sent next.
 func (k *KB) drainInput() error {
 	for i := 0; i < maxDrain; i++ {
-		if _, err := k.d.ReadInput(drainTimeout); err != nil {
+		r, err := k.d.ReadInput(drainTimeout)
+		if err != nil {
 			if errors.Is(err, device.ErrTimeout) {
 				return nil
 			}
 			return fmt.Errorf("keyboard: dropping old input: %w", err)
+		}
+		if ev, ok := proto.ParseReport(r); ok {
+			k.note(ev)
 		}
 	}
 	return errors.New("keyboard: input not quiet, nothing was sent")

@@ -187,17 +187,24 @@ func (l *loop) frame(ctx context.Context) {
 	l.nextFrame = next
 }
 
-// stream sends p. A missing acknowledgement is reported as missed, logged
-// once per opening of the keyboard and otherwise ignored; any other error,
-// keyboard.ErrStreamStalled included, is returned.
+// stream sends p. A missing acknowledgement is reported as missed and
+// otherwise ignored; any other error, keyboard.ErrStreamStalled included, is
+// returned. The first missing acknowledgement since the keyboard was opened
+// is logged as it is, later ones as a count at most once a minute.
 func (l *loop) stream(p *proto.LightPayload) (missed bool, err error) {
 	err = l.kb.StreamLights(p)
 	if err == nil || errors.Is(err, keyboard.ErrStreamStalled) || !errors.Is(err, device.ErrTimeout) {
 		return false, err
 	}
+	now := l.now()
+	l.ackMissed++
 	if !l.ackLogged {
 		l.ackLogged = true
+		l.ackSince, l.ackMissed = now, 0
 		l.logf("lighting the keyboard: %v; waiting before the next frame", err)
+	} else if now.Sub(l.ackSince) >= time.Minute {
+		l.logf("lighting the keyboard: %d more frames were not acknowledged since %s", l.ackMissed, l.ackSince.Format("15:04:05"))
+		l.ackSince, l.ackMissed = now, 0
 	}
 	return true, nil
 }
