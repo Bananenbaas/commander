@@ -6,6 +6,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Putting buttons on the KB7 no longer goes through every profile. The
+  button tables are read without switching (they read the same while another
+  profile is active), and the keyboard switches only to a profile that has
+  something to write. A save that changes nothing on the keyboard does not
+  switch at all, and then leaves the keyboard on the profile it is on.
+
 ## [0.1.0-beta.8] - 2026-11-23
 
 Commander now has a window ("Open Commander" in the tray menu) where

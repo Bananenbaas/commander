@@ -1127,6 +1127,7 @@ SET_REPORT 0x06   06 04 00 05             -> 03 00 01 00, 03 00 31 20 …   prof
 |---|---|
 | Slots 1-9 exist (`a5 41`-`a5 49`); slots 1-4 have been written from our own code. The highest slot is unknown | observed |
 | **Slots are numbered across profiles**: the first application on profile 1 got slot 9. Each profile has its own `0x29` and `0x25` tables, with the profile in byte 3 of the `0x29` header and byte 2 of the `0x25` header | observed |
+| **`0x29` and `0x25` of a profile read the same while another profile is active**: with each of the five profiles active in turn, both tables of all five profiles were read (select with the profile, then the report); all 40 reads of an inactive profile were byte for byte the read taken while that profile was active, and the tables of the profiles differed from each other. Writing a table of an inactive profile has not been tried | observed (own read-only program, 2026-11-24) |
 | **The top row can hold application buttons**: the lock button (position 0) became one, showing its picture without a tile | observed (screen) |
 | **The host can switch the active profile**: `SET_REPORT 0x06`, `06 04 <profile> 05`. The keyboard announces the switch as when the profile name is tapped, but not a switch to the profile that is already active (see "Type writes are queued" above) | observed |
 | An application button with slot `00` is drawn with the firmware's default "Open App" icon inside a tile | observed (screen) |

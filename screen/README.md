@@ -501,9 +501,13 @@ tables are written whole, and `apply` waits until the keyboard has redrawn its
 screen before it switches to another profile: the keyboard takes the tables
 over some time after they are sent, and a switch before that could change the
 wrong profile. If the redraw does not come within 5 s, `apply` stops with an
-error; running it again writes the tables again. When it succeeds, it ends on the profile that `run` would choose: the one of the running
+error; running it again writes the tables again. `apply` reads the tables of
+every profile without switching and switches only to a profile it has
+something to write to. When it switched and succeeds, it ends on the profile
+that `run` would choose: the one of the running
 game that is listed first and has a `kb7` profile (`apply` cannot know which
-started last), otherwise the desktop profile.
+started last), otherwise the desktop profile. When there was nothing to write,
+the keyboard stays on the profile it is on.
 
 The desktop profile is the `kb7` of `games/desktop.toml`. Without that file
 it is the lowest profile whose layout has no

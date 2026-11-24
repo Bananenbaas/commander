@@ -409,8 +409,8 @@ func TestApplyOrder(t *testing.T) {
 	rep := mustApply(t, f, cfg, l, false)
 
 	checkCalls(t, f, 0, "notify, "+
-		"fresh 0, read29 0, read25 0, switch 1, read29 1, read25 1, "+
-		"switch 0, upload 1, write29 0, write25 0, redraw 0, "+
+		"read29 0, read25 0, read29 1, read25 1, "+
+		"fresh 0, upload 1, write29 0, write25 0, redraw 0, "+
 		"switch 1, upload 2, upload 3, write29 1, write25 1, redraw 1, "+
 		"switch 0")
 	checkEntry(t, f, 0, 0, proto.AppEntry(1, ""))
@@ -443,8 +443,8 @@ func TestSavePoints(t *testing.T) {
 	// The originals are saved before anything is overwritten, and the
 	// slots after every profile.
 	checkCalls(t, f, 0, "notify, "+
-		"fresh 0, read29 0, read25 0, switch 1, read29 1, read25 1, save, "+
-		"switch 0, upload 1, write29 0, write25 0, redraw 0, save, "+
+		"read29 0, read25 0, read29 1, read25 1, save, "+
+		"fresh 0, upload 1, write29 0, write25 0, redraw 0, save, "+
 		"switch 1, upload 2, write29 1, write25 1, redraw 1, save, "+
 		"switch 0")
 	n := len(f.calls)
@@ -463,7 +463,7 @@ func TestSaveErrorStops(t *testing.T) {
 	if _, err := Apply(context.Background(), f, cfg, l, false, nothingRuns, failing); !errors.Is(err, disk) {
 		t.Fatalf("err = %v, want the save error", err)
 	}
-	checkCalls(t, f, 0, "notify, fresh 1, read29 1, read25 1, save")
+	checkCalls(t, f, 0, "notify, read29 1, read25 1, save")
 
 	mustApply(t, f, cfg, l, false)
 	n := len(f.calls)
@@ -504,7 +504,7 @@ func TestUnchangedSecondApply(t *testing.T) {
 	mustApply(t, f, cfg, l, false)
 	n := len(f.calls)
 	rep := mustApply(t, f, cfg, l, false)
-	checkCalls(t, f, n, "notify, fresh 1, read29 1, read25 1")
+	checkCalls(t, f, n, "notify, read29 1, read25 1")
 	sameOwners(t, "Uploaded", rep.Uploaded, nil)
 	sameOwners(t, "Skipped", rep.Skipped, []ledger.Owner{own(1, 3), own(1, 4)})
 	if len(rep.Notes) != 0 {
@@ -519,7 +519,7 @@ func TestFullUploadsEverything(t *testing.T) {
 	mustApply(t, f, cfg, l, false)
 	n := len(f.calls)
 	rep := mustApply(t, f, cfg, l, true)
-	checkCalls(t, f, n, "notify, fresh 1, read29 1, read25 1, upload 1, upload 2, write25 1, redraw 1")
+	checkCalls(t, f, n, "notify, read29 1, read25 1, fresh 1, upload 1, upload 2, write25 1, redraw 1")
 	sameOwners(t, "Uploaded", rep.Uploaded, []ledger.Owner{own(1, 3), own(1, 4)})
 	// The ledger knows the pictures again afterwards.
 	n = len(f.calls)
@@ -534,8 +534,8 @@ func TestIdenticalPicturesShareSlot(t *testing.T) {
 	l := &ledger.Ledger{}
 	cfg := cfgOf(prof(1, "sc.toml", "", btn(3, "Same"), btn(5, "Same"), btn(4, "Other")))
 	rep := mustApply(t, f, cfg, l, false)
-	checkCalls(t, f, 0, "notify, fresh 1, read29 1, read25 1, "+
-		"upload 1, upload 2, write29 1, write25 1, redraw 1")
+	checkCalls(t, f, 0, "notify, read29 1, read25 1, "+
+		"fresh 1, upload 1, upload 2, write29 1, write25 1, redraw 1")
 	checkEntry(t, f, 1, 3, proto.AppEntry(1, ""))
 	checkEntry(t, f, 1, 4, proto.AppEntry(2, ""))
 	checkEntry(t, f, 1, 5, proto.AppEntry(1, ""))
@@ -553,8 +553,8 @@ func TestSlotSharedAcrossProfilesIsRedrawn(t *testing.T) {
 	mustApply(t, f, cfg, l, true)
 	// Slot 1 is sent once, in profile 0; profile 1 shows it too and is
 	// redrawn.
-	checkCalls(t, f, n, "notify, fresh 0, read29 0, read25 0, switch 1, read29 1, read25 1, "+
-		"switch 0, upload 1, write25 0, redraw 0, switch 1, write25 1, redraw 1, switch 0")
+	checkCalls(t, f, n, "notify, read29 0, read25 0, read29 1, read25 1, "+
+		"fresh 0, upload 1, write25 0, redraw 0, switch 1, write25 1, redraw 1, switch 0")
 }
 
 // swarmEntry is what Swarm II leaves at a position it does not know.
@@ -570,7 +570,7 @@ func TestPositionChangedBySwarm(t *testing.T) {
 	}
 	n := len(f.calls)
 	rep := mustApply(t, f, cfg, l, false)
-	checkCalls(t, f, n, "notify, fresh 1, read29 1, read25 1, upload 1, write29 1, write25 1, redraw 1")
+	checkCalls(t, f, n, "notify, read29 1, read25 1, fresh 1, upload 1, write29 1, write25 1, redraw 1")
 	checkEntry(t, f, 1, 3, proto.AppEntry(1, ""))
 	sameOwners(t, "Uploaded", rep.Uploaded, []ledger.Owner{own(1, 3)})
 	sameOwners(t, "Skipped", rep.Skipped, []ledger.Owner{own(1, 4)})
@@ -591,7 +591,7 @@ func TestPositionChangedBySwarmSharedSlot(t *testing.T) {
 	mustApply(t, f, cfg, l, false)
 	// The slot may have been reused, so it is sent again once, and both
 	// positions that show it are redrawn.
-	checkCalls(t, f, n, "notify, fresh 1, read29 1, read25 1, upload 1, write29 1, write25 1, redraw 1")
+	checkCalls(t, f, n, "notify, read29 1, read25 1, fresh 1, upload 1, write29 1, write25 1, redraw 1")
 	checkEntry(t, f, 1, 5, proto.AppEntry(1, ""))
 }
 
@@ -609,8 +609,8 @@ func TestSharedSlotIsNotTakenFromAnotherProfile(t *testing.T) {
 	}
 	// Profile 0 keeps slot 1 and, as its content is no longer trusted, sends
 	// it again; profile 1's new picture gets a slot of its own.
-	checkCalls(t, f, n, "notify, fresh 0, read29 0, read25 0, switch 1, read29 1, read25 1, "+
-		"switch 0, upload 1, write25 0, redraw 0, switch 1, upload 2, write29 1, write25 1, redraw 1, switch 0")
+	checkCalls(t, f, n, "notify, read29 0, read25 0, read29 1, read25 1, "+
+		"fresh 0, upload 1, write25 0, redraw 0, switch 1, upload 2, write29 1, write25 1, redraw 1, switch 0")
 }
 
 func TestFirstTakeoverRecordsOriginal(t *testing.T) {
@@ -638,7 +638,7 @@ func TestRemovedButtonGetsOriginalBack(t *testing.T) {
 	mustApply(t, f, cfgOf(prof(1, "sc.toml", "", btn(3, "One"), btn(4, "Two"))), l, false)
 	n := len(f.calls)
 	rep := mustApply(t, f, cfgOf(prof(1, "sc.toml", "", btn(3, "One"))), l, false)
-	checkCalls(t, f, n, "notify, fresh 1, read29 1, read25 1, write29 1, write25 1, redraw 1")
+	checkCalls(t, f, n, "notify, read29 1, read25 1, fresh 1, write29 1, write25 1, redraw 1")
 	checkEntry(t, f, 1, 4, keyEntry(4))
 	checkType(t, f, 1, 4, keyType(4))
 	checkEntry(t, f, 1, 3, proto.AppEntry(1, ""))
@@ -739,8 +739,8 @@ func TestRemovedProfileGetsOriginalsBack(t *testing.T) {
 	), l, false)
 	n := len(f.calls)
 	rep := mustApply(t, f, cfgOf(prof(0, "desktop.toml", "", btn(0, "Zero"))), l, false)
-	checkCalls(t, f, n, "notify, fresh 0, read29 0, read25 0, "+
-		"switch 2, read29 2, read25 2, write29 2, write25 2, redraw 2, switch 0")
+	checkCalls(t, f, n, "notify, read29 0, read25 0, "+
+		"read29 2, read25 2, fresh 2, write29 2, write25 2, redraw 2, switch 0")
 	checkEntry(t, f, 2, 3, keyEntry(3))
 	checkType(t, f, 2, 3, keyType(3))
 	sameOwners(t, "Restored", rep.Restored, []ledger.Owner{own(2, 3)})
@@ -846,13 +846,14 @@ func TestOneSwitchForOneProfile(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		full bool
-	}{{"first apply", false}, {"unchanged apply", false}, {"full apply", true}} {
+		want int
+	}{{"first apply", false, 1}, {"unchanged apply", false, 0}, {"full apply", true, 1}} {
 		n := len(f.calls)
 		if _, err := Apply(context.Background(), f, cfg, l, c.full, nothingRuns, nil); err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
-		if got := f.switches(n); got != 1 {
-			t.Errorf("%s: %d profile switches, want 1: %s", c.name, got, f.since(n))
+		if got := f.switches(n); got != c.want {
+			t.Errorf("%s: %d profile switches, want %d: %s", c.name, got, c.want, f.since(n))
 		}
 	}
 	n := len(f.calls)
@@ -872,24 +873,24 @@ func TestSwitchAgainAfterAProfileChange(t *testing.T) {
 		want  string
 	}{
 		{"changed on the keyboard", func(f *fakeKB) { f.userSwitch(0) },
-			"notify, fresh 1, read29 1, read25 1, switch 1, upload 1, write29 1, write25 1, redraw 1"},
+			"notify, read29 1, read25 1, fresh 1, upload 1, switch 1, write29 1, write25 1, redraw 1"},
 		{"changed there and back", func(f *fakeKB) { f.userSwitch(3); f.userSwitch(1) },
-			"notify, fresh 1, read29 1, read25 1, upload 1, write29 1, write25 1, redraw 1"},
+			"notify, read29 1, read25 1, fresh 1, upload 1, write29 1, write25 1, redraw 1"},
 		{"other input only", func(f *fakeKB) { f.events = append(f.events, proto.Redraw{View: 0x20}) },
-			"notify, fresh 1, read29 1, read25 1, upload 1, write29 1, write25 1, redraw 1"},
+			"notify, read29 1, read25 1, fresh 1, upload 1, write29 1, write25 1, redraw 1"},
 		{"input unreadable", func(f *fakeKB) { f.eventErr = errors.New("read failed") },
-			"notify, fresh 1, read29 1, read25 1, fresh 1, upload 1, write29 1, write25 1, redraw 1"},
+			"notify, read29 1, read25 1, fresh 1, upload 1, fresh 1, write29 1, write25 1, redraw 1"},
 		{"too much input", func(f *fakeKB) {
 			for range maxEvents {
 				f.events = append(f.events, proto.Redraw{View: 0x20})
 			}
-		}, "notify, fresh 1, read29 1, read25 1, fresh 1, upload 1, write29 1, write25 1, redraw 1"},
+		}, "notify, read29 1, read25 1, fresh 1, upload 1, fresh 1, write29 1, write25 1, redraw 1"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			f := newFake(t)
 			f.hook = func(call string) {
-				if call == "read25 1" {
+				if call == "upload 1" {
 					c.input(f)
 				}
 			}
@@ -999,7 +1000,7 @@ func TestUploadLeftOpenStops(t *testing.T) {
 	if !strings.Contains(err.Error(), "unplug") || !strings.Contains(err.Error(), "position 4") {
 		t.Errorf("error %q lost the advice or the position", err)
 	}
-	checkCalls(t, f, 0, "notify, fresh 1, read29 1, read25 1, upload 1, upload 2")
+	checkCalls(t, f, 0, "notify, read29 1, read25 1, fresh 1, upload 1, upload 2")
 	// The position stays managed, and its slot is not trusted.
 	if s, ok := l.SlotOf(own(1, 4)); !ok || s != 2 {
 		t.Errorf("SlotOf(position 4) = %d, %v; want 2, true", s, ok)
@@ -1094,24 +1095,18 @@ func TestSwitchFailureBeforeUploadIsNotTrusted(t *testing.T) {
 	mustApply(t, f, cfg, l, false)
 	timeout := errors.New("no profile change")
 	switches := 0
+	// The switch to the profile, which comes before its first picture, fails.
 	f.switchErr = func(byte) error {
-		if switches++; switches == 2 {
+		if switches++; switches == 1 {
 			return timeout
 		}
 		return nil
-	}
-	// The profile is changed on the keyboard after the first pass, so the
-	// second pass switches again, and that switch fails.
-	f.hook = func(call string) {
-		if call == "read25 1" {
-			f.userSwitch(0)
-		}
 	}
 	n := len(f.calls)
 	if _, err := Apply(context.Background(), f, cfg, l, true, nothingRuns, nil); !errors.Is(err, timeout) {
 		t.Fatalf("err = %v, want the switch error", err)
 	}
-	checkCalls(t, f, n, "notify, fresh 1, read29 1, read25 1, switch 1")
+	checkCalls(t, f, n, "notify, read29 1, read25 1, fresh 1")
 	// Slot 1 was to be sent again but was not, while position 3 shows it:
 	// the next apply sends it.
 	f.switchErr, f.hook = nil, nil
@@ -1250,8 +1245,8 @@ func TestRedrawTimeoutStopsBeforeTheNextSwitch(t *testing.T) {
 	if !errors.Is(err, device.ErrTimeout) || !strings.Contains(err.Error(), "profile 0") {
 		t.Fatalf("err = %v, want the redraw timeout of profile 0", err)
 	}
-	checkCalls(t, f, 0, "notify, fresh 0, read29 0, read25 0, switch 1, read29 1, read25 1, "+
-		"switch 0, upload 1, write29 0, write25 0, redraw 0")
+	checkCalls(t, f, 0, "notify, read29 0, read25 0, read29 1, read25 1, "+
+		"fresh 0, upload 1, write29 0, write25 0, redraw 0")
 	// The next apply writes the tables again.
 	f.redrawErr = nil
 	f.process()
@@ -1296,7 +1291,7 @@ func TestKeyboardErrorStops(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "profile 1") {
 		t.Fatalf("err = %v", err)
 	}
-	checkCalls(t, f, 0, "fresh 1")
+	checkCalls(t, f, 0, "read29 1, read25 1, fresh 1")
 }
 
 // noNotify drops EnableNotifications, so the following switch fails.
@@ -1493,7 +1488,7 @@ func TestStopAfterTheFirstPicture(t *testing.T) {
 	wantStopped(t, err)
 	// The picture being sent is finished, no other is started, and the
 	// position that shows it is written.
-	checkCalls(t, f, 0, "notify, fresh 1, read29 1, read25 1, save, upload 1, write29 1, write25 1, redraw 1")
+	checkCalls(t, f, 0, "notify, read29 1, read25 1, save, fresh 1, upload 1, write29 1, write25 1, redraw 1")
 	shows(t, f, 1, 3, "One")
 	for _, pos := range []int{4, 5} {
 		checkEntry(t, f, 1, pos, keyEntry(pos))
@@ -1509,7 +1504,7 @@ func TestStopAfterTheFirstPicture(t *testing.T) {
 	f.hook = nil
 	n := len(f.calls)
 	rep = mustApply(t, f, cfg, l, false)
-	checkCalls(t, f, n, "notify, fresh 1, read29 1, read25 1, upload 2, upload 3, write29 1, write25 1, redraw 1")
+	checkCalls(t, f, n, "notify, read29 1, read25 1, fresh 1, upload 2, upload 3, write29 1, write25 1, redraw 1")
 	sameOwners(t, "Skipped", rep.Skipped, []ledger.Owner{own(1, 3)})
 	shows(t, f, 1, 3, "One")
 	shows(t, f, 1, 4, "Two")
@@ -1520,12 +1515,15 @@ func TestStopBetweenProfiles(t *testing.T) {
 	cfg := cfgOf(prof(0, "desktop.toml", "", btn(0, "Zero")), prof(1, "sc.toml", "", btn(3, "One")))
 	cases := []struct {
 		name, at, want string
+		active         int // the active profile after the apply that follows
 	}{
-		{"first pass", "read25 0", "notify, fresh 0, read29 0, read25 0"},
-		{"second pass", "redraw 0", "notify, fresh 0, read29 0, read25 0, switch 1, read29 1, read25 1, " +
-			"switch 0, upload 1, write29 0, write25 0, redraw 0"},
-		{"before the final switch", "redraw 1", "notify, fresh 0, read29 0, read25 0, switch 1, read29 1, read25 1, " +
-			"switch 0, upload 1, write29 0, write25 0, redraw 0, switch 1, upload 2, write29 1, write25 1, redraw 1"},
+		{"first pass", "read25 0", "notify, read29 0, read25 0", 0},
+		{"second pass", "redraw 0", "notify, read29 0, read25 0, read29 1, read25 1, " +
+			"fresh 0, upload 1, write29 0, write25 0, redraw 0", 0},
+		// Everything was written, so the apply that follows has no reason to
+		// switch and leaves the keyboard on the profile written last.
+		{"before the final switch", "redraw 1", "notify, read29 0, read25 0, read29 1, read25 1, " +
+			"fresh 0, upload 1, write29 0, write25 0, redraw 0, switch 1, upload 2, write29 1, write25 1, redraw 1", 1},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -1539,8 +1537,8 @@ func TestStopBetweenProfiles(t *testing.T) {
 			mustApply(t, f, cfg, l, false)
 			shows(t, f, 0, 0, "Zero")
 			shows(t, f, 1, 3, "One")
-			if f.active != 0 {
-				t.Errorf("profile %d is active, want 0", f.active)
+			if f.active != c.active {
+				t.Errorf("profile %d is active, want %d", f.active, c.active)
 			}
 		})
 	}
@@ -1577,10 +1575,10 @@ func TestStopDistrustsSlotsOfPendingPositions(t *testing.T) {
 		want string
 	}{
 		{"same profile", cfgOf(prof(1, "sc.toml", "", btn(3, "Same"), btn(5, "Same"))), "upload 1",
-			"notify, fresh 1, read29 1, read25 1, upload 1, write25 1, redraw 1"},
+			"notify, read29 1, read25 1, fresh 1, upload 1, write25 1, redraw 1"},
 		{"later profile", cfgOf(prof(0, "desktop.toml", "", btn(0, "X")), prof(1, "sc.toml", "", btn(3, "X"))), "redraw 0",
-			"notify, fresh 0, read29 0, read25 0, switch 1, read29 1, read25 1, " +
-				"switch 0, upload 1, write25 0, redraw 0, switch 1, write25 1, redraw 1, switch 0"},
+			"notify, read29 0, read25 0, read29 1, read25 1, " +
+				"fresh 0, upload 1, write25 0, redraw 0, switch 1, write25 1, redraw 1, switch 0"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -1625,8 +1623,8 @@ func TestSlotsOfForeignLaunchersAreLeftAlone(t *testing.T) {
 	foreign(t, f, 1, 16, 2) // the applied profile, page 2 position 4
 	foreign(t, f, 1, 7, 0)  // slot 0 is the firmware's own icon
 	rep := mustApply(t, f, cfgOf(prof(1, "sc.toml", "", btn(3, "One"))), l, false)
-	checkAllCalls(t, f, 0, "notify, fresh 1, read29 1, read25 1, read29 0, read29 2, read29 3, read29 4, "+
-		"upload 3, write29 1, write25 1, redraw 1")
+	checkAllCalls(t, f, 0, "notify, read29 1, read25 1, read29 0, read29 2, read29 3, read29 4, "+
+		"fresh 1, upload 3, write29 1, write25 1, redraw 1")
 	checkEntry(t, f, 1, 3, proto.AppEntry(3, ""))
 	want := []string{
 		"slot 1 is shown by profile 3 page 1 position 2, which kb7screen does not manage; it is left alone",

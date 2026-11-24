@@ -222,15 +222,13 @@ func TestApplyReadsStoredLightingAfterSwitch(t *testing.T) {
 // A failed switch for the stored lighting names the profile and the step.
 func TestApplyStoredLightingSwitchError(t *testing.T) {
 	f := newFake(t)
-	switches := 0
+	// Nothing but the stored lighting switches to profile 0: its buttons are
+	// read without a switch and it has none to write.
 	f.switchErr = func(p byte) error {
 		if p != 0 {
 			return nil
 		}
-		if switches++; switches > 1 { // the first one reads the buttons
-			return errors.New("not confirmed")
-		}
-		return nil
+		return errors.New("not confirmed")
 	}
 	_, err := Apply(context.Background(), f, lightingCfg(t), &ledger.Ledger{}, false, nothingRuns, nil)
 	if err == nil || !strings.HasPrefix(err.Error(), "profile 0: stored lighting: ") || !strings.Contains(err.Error(), "not confirmed") {

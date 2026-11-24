@@ -95,8 +95,9 @@ const (
 // While the active profile is not known, as at the first switch, the switch
 // goes through another profile first (SwitchProfileFresh).
 type session struct {
-	kb     Keyboard
-	active int // the profile the keyboard last confirmed, or noProfile
+	kb       Keyboard
+	active   int  // the profile the keyboard last confirmed, or noProfile
+	switched bool // a switch was sent, so the keyboard may have left its profile
 }
 
 func newSession(kb Keyboard) *session { return &session{kb: kb, active: noProfile} }
@@ -121,6 +122,7 @@ func (s *session) switchBare(p byte) error {
 	}
 	known := s.active != noProfile
 	s.active = noProfile
+	s.switched = true
 	var err error
 	if known {
 		err = s.kb.SwitchProfile(p)
@@ -203,9 +205,11 @@ func where(o ledger.Owner) string {
 // Then it renames the profiles whose layout has a name that differs from the
 // keyboard's, in one write of report 0x16; see rename.
 //
-// When it succeeds, Apply ends on the profile the run command would choose:
-// the first one whose program is running, otherwise the desktop profile.
-// running may be nil when no program is checked.
+// Apply switches to a profile only to write to it. When it switched and
+// succeeds, it ends on the profile the run command would choose: the first
+// one whose program is running, otherwise the desktop profile; when it had
+// nothing to write, the keyboard stays on the profile it is on. running may
+// be nil when no program is checked.
 //
 // Once ctx is cancelled, Apply stops before the next profile of either pass,
 // or before the next picture. A profile whose pictures it stops between
@@ -300,6 +304,10 @@ func Apply(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Ledge
 	}
 	if err := stopped(ctx); err != nil {
 		return rep, err
+	}
+	if !s.switched {
+		// Nothing made Apply leave the profile the keyboard is on.
+		return rep, nil
 	}
 	return rep, s.switchTo(finalProfile(cfg, running))
 }
@@ -646,11 +654,10 @@ func showsSlot(e proto.Entry29, n byte) bool {
 // prepare is the first pass over one profile: it reads the tables, restores
 // and releases the positions no longer in the layout, records originals and
 // stops trusting slots that a position no longer shows. Nothing else is
-// written.
+// written. The tables are read without switching to the profile (both read
+// the same while another profile is active); it switches only when there are
+// positions to restore.
 func prepare(s *session, l *ledger.Ledger, p byte, jobs []job, rep *Report) (tables, error) {
-	if err := s.switchTo(p); err != nil {
-		return tables{}, err
-	}
 	t29, err := s.kb.ReadButtons(p)
 	if err != nil {
 		return tables{}, fmt.Errorf("profile %d: %w", p, err)
@@ -668,6 +675,11 @@ func prepare(s *session, l *ledger.Ledger, p byte, jobs []job, rep *Report) (tab
 	for _, o := range l.Owners(int(p)) {
 		if !inLayout[o] {
 			gone = append(gone, o)
+		}
+	}
+	if len(gone) > 0 {
+		if err := s.switchTo(p); err != nil {
+			return tables{}, err
 		}
 	}
 	if err := restore(s.kb, l, t29, t25, gone, rep); err != nil {
