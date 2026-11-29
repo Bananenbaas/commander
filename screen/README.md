@@ -1029,7 +1029,7 @@ the keyboard. The GIF does not follow the keyboard's brightness.
   pictures and backgrounds included, also what Swarm II or other software
   put there. kb7screen cannot bring any of it back, except your own layouts
   with "Put Commander profiles back" or `apply --full`. Commander's own
-  reset is not yet tested on a keyboard.
+  reset was tried once, from the window, on one keyboard.
 - Nothing is written to a keyboard that was found changed until you choose
   what to do with it.
 - `Ctrl+C` stops `run` and releases every key still held.

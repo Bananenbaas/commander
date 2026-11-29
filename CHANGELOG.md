@@ -6,6 +6,34 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0-beta.9] - 2026-11-29
+
+A held Scroll Lock no longer makes the keyboard stop answering, the keyboard
+can be given back its defaults or a factory reset without Swarm II, and
+Commander notices when other software changed the keyboard. Much of this
+release was measured on one keyboard in one evening; see Known limits.
+
+### Fixed
+- The keyboard stopped answering commands, and the lighting and the keys
+  stalled, when Scroll Lock, Num Lock or Caps Lock was held while Commander
+  streamed lighting, for example as a push-to-talk key. Windows repeats the
+  lock light report about 31 times a second while such a key is held, and a
+  KB7 that gets those during a lighting stream stops answering until it is
+  unplugged; Swarm II's own lighting does the same to it. Commander now sends
+  no lighting, no mixer page and no profile switch for a game while a lock
+  key is held, and the effects stand still meanwhile and go on where they
+  stood. It asks Windows for the state of those three keys only and keeps
+  nothing.
+- A lighting set of which a frame was not acknowledged is finished the way
+  Swarm II does it (each frame waited for 300 ms), and the next set follows
+  in time. Before, the lighting stood still for 2.5 s after every missed
+  acknowledgement.
+- Commander no longer writes a table to the keyboard directly after the
+  keyboard confirmed a profile switch or asked for a redraw: a table read
+  comes in between. A write at that moment left the keyboard deaf for about
+  5 s to what followed, and once until it was unplugged (removing a button
+  on another profile than the active one).
+
 ### Added
 - Keyboard defaults: the Defaults tab of the KB7 page has "Restore keyboard
   defaults", which gives the keyboard the buttons, profile names and stored
@@ -38,8 +66,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   profiles back; the window and the tray then say "KB7 on factory settings".
   It is for a keyboard you hand on: "Restore keyboard defaults" leaves
   pictures and backgrounds on it. From the command line: `kb7screen
-  factory-reset <config> --yes`. Not yet tested on a keyboard; what the
-  reset erases beyond the names, buttons and stored lighting is not
+  factory-reset <config> --yes`. Tried once from the window on one keyboard;
+  what the reset erases beyond the names, buttons and stored lighting is not
   measured.
 
 ### Changed
@@ -74,6 +102,24 @@ and the project uses [Semantic Versioning](https://semver.org/).
   scroll bar in Commander's colours shows, and the page no longer moves
   sideways when it appears.
 - The line beside a device in the sidebar is no longer cut off.
+
+### Known limits
+- The fix for a held lock key was tried in short sessions only, not yet in
+  hours of play. That it holds when the window in front runs with higher
+  rights than Commander is not known: Windows does not tell Commander the
+  state of the keys then.
+- "Restore keyboard defaults" writes the buttons, names and stored lighting
+  back, and all sixteen tables read back equal to the saved ones. On the one
+  keyboard it was tried on, the keyboard went on showing the last lighting
+  Commander had sent instead of its own stored effect; a factory reset
+  brought the effect back. What makes the keyboard play its own effect again
+  short of a reset is not known.
+- That Commander stays off the keyboard after the computer restarts was not
+  tried; after a restart of Commander it was.
+- Putting the Commander profiles back sends every picture again and took
+  about 50 s for 13 pictures, with no progress shown.
+- `kb7screen defaults` and `kb7screen factory-reset` were not tried on a
+  keyboard; the same steps were, from the window.
 
 ## [0.1.0-beta.8] - 2026-11-23
 

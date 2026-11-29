@@ -1,6 +1,7 @@
 # Keyboard defaults: the keyboard as it was, and the Commander profiles put back
 
-Status: built 2026-11-29, not yet tested on a keyboard. Written 2026-11-29.
+Status: built 2026-11-29 and tried the same evening on the owner's keyboard, from the window only;
+see "Tried on the keyboard, 2026-11-29 evening" under Testing. Written 2026-11-29.
 What was decided while building is under "As built"; the checklist on the
 keyboard, with what was measured so far, is under "Testing".
 
@@ -302,9 +303,34 @@ under the old names and texts):
 Apart from the restore that failed, described under "As built", nothing else
 is measured; every step of the checklist below is still open.
 
-Factory reset: not yet tested on a keyboard. What is measured is Swarm II's
-own reset (captures 53 and 57, see `docs/PROTOCOL.md`); Commander's has only
-run against the fake keyboard of the unit tests.
+Factory reset: Swarm II's own reset is measured in captures 53 and 57 (see
+`docs/PROTOCOL.md`). Commander's was tried once from the window, see below.
+
+### Tried on the keyboard, 2026-11-29 evening
+
+One keyboard, firmware V1.39 as its own screen shows it, from the window,
+with Commander's log and a capture alongside. Times are from the log.
+
+- Restore keyboard defaults (21:50, the order with a read between every
+  keyboard event and table write): 17 s, two profiles written, three found
+  equal and left alone. All sixteen tables then read back byte for byte
+  equal to the saved defaults (own read-only program).
+- Put Commander profiles back after that (22:13): 52 s, 13 pictures, stored
+  lighting of two profiles, three names, no failed transfer.
+- Factory reset (22:34, capture `58-commander-factory-reset-1`): 4 s; the
+  names read `DEFAULT 01` to `DEFAULT 05` afterwards; the owner saw the
+  keyboard play its colour wave again.
+- Put Commander profiles back after the factory reset (22:36): 52 s, as
+  above.
+- Seen by the owner: after "Restore keyboard defaults" the keyboard went on
+  showing the last lighting Commander had sent, not the effect stored in its
+  `0x11` table (profile 0 holds a colour wave, byte 4 `0a`; the others a
+  still colour, byte 4 `01`: the owner's view of profiles 1 and 2). What
+  makes the keyboard play its own effect again short of a reset is not
+  known.
+- Not tried: a restart of the computer with the keyboard on its defaults,
+  the notice after a reset in Swarm II with this build, the two command line
+  commands, and the two earlier write orders are described under As built.
 
 ### Checklist on the keyboard
 
