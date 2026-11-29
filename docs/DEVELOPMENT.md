@@ -17,15 +17,15 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md). For how to contribute, see
 | `tests/synth.py` | Builds synthetic captures (fake VID:PID 1234:5678) |
 | `site/` | The project site, plain HTML and CSS without a build step, plus `theme.js` for the light/dark switch; `.github/workflows/pages.yml` publishes it to GitHub Pages. In `site/img/`, `window.png` and `window-light.png` are screenshots of Commander's window (dark and light) and the lighting pictures are output of `kb7screen light-preview` |
 | `screen/` | `kb7screen`, the Go program that puts own buttons on the touchscreen; usage in `screen/README.md` |
-| `screen/cmd/kb7screen/` | Its command line: `check`, `read`, `preview`, `light-preview`, `apply`, `restore`, `defaults`, `run`, `keytest` |
+| `screen/cmd/kb7screen/` | Its command line: `check`, `read`, `preview`, `light-preview`, `apply`, `restore`, `defaults`, `factory-reset`, `run`, `keytest` |
 | `screen/internal/` | `proto` (frames), `device` (HID on Windows and Linux), `keyboard` (one frame at a time, no retries), `picture`, `layout`, `ledger`, `apply`, `action` (keystrokes, programs), `procs`, `run` |
 | `screen/internal/audio/` | The computer's sound for the volume mixer: the system volume and the programs with sound sessions on every active output device (and which of them play), and a signal when they change (Windows audio session API through direct COM calls; other systems report an error); `run` shows it on the keyboard's mixer page |
 | `screen/internal/light/` | Lighting: the LED table (names, groups, positions), the effects (`fx_*.go`, each declaring its settings, listed by `light.Specs()`), the layer stack and the engine that `run` streams from |
 | `screen/internal/lightedit/` | The simple view's rules for the Lighting tab: which lighting fits it (the reason when not), and turning it to and from a `[light]` table |
 | `screen/internal/keys/` | The KB7's key presses, for the ripple and the states: Raw Input on Windows, `/dev/input/event*` on Linux; what `kb7screen keytest` prints |
-| `screen/internal/runlock/` | The lock file `.kb7screen-run.lock` that makes `apply`, `restore` and `defaults` refuse while `run` runs |
-| `screen/internal/defaults/` | The defaults of a keyboard: the snapshot of its tables (names `0x16`, and per profile `0x29`, `0x25` and `0x11`), the factory tables in `factory/` as read on 2026-11-29 from the owner's keyboard, the `kind` of a snapshot (`factory`, `found` or `builtin`), the files in `defaults/` of the configuration folder and its two markers: `defaults/rest` (Commander does not use the keyboard; one word, how that began: `defaults` or `asis`) and `defaults/changed` (one word, why the keyboard does not hold Commander's layout: `found` or `unfinished`). "Rest" is the code's word and is never shown: a player reads "KB7 on keyboard defaults" or "Commander is not using the KB7". No keyboard code: reading and writing the tables is in `apply` |
-| `screen/internal/supervisor/` | Starts, stops and restarts `run` inside Commander, and stops it for the time of an apply. While the rest marker is there it starts no loop, so nothing opens the keyboard; a rest marker that cannot be read counts as one that is there. It also carries the requests for the defaults (restore the keyboard defaults, put the Commander profiles back, keep the keyboard as it is, save the keyboard as it is now as the defaults) and the notice that the keyboard no longer holds Commander's layout, which it writes to `defaults/changed` and reads back at start. A request that no longer applies when the supervisor comes to it is dropped with a log line |
+| `screen/internal/runlock/` | The lock file `.kb7screen-run.lock` that makes `apply`, `restore`, `defaults` and `factory-reset` refuse while `run` runs |
+| `screen/internal/defaults/` | The defaults of a keyboard: the snapshot of its tables (names `0x16`, and per profile `0x29`, `0x25` and `0x11`), the factory tables in `factory/` as read on 2026-11-29 from the owner's keyboard, the `kind` of a snapshot (`factory`, `found` or `builtin`), the files in `defaults/` of the configuration folder and its two markers: `defaults/rest` (Commander does not use the keyboard; one word, how that began: `defaults`, `asis` or `factory`) and `defaults/changed` (one word, why the keyboard does not hold Commander's layout: `found` or `unfinished`). "Rest" is the code's word and is never shown: a player reads "KB7 on keyboard defaults", "KB7 on factory settings" or "Commander is not using the KB7". No keyboard code: reading and writing the tables is in `apply` |
+| `screen/internal/supervisor/` | Starts, stops and restarts `run` inside Commander, and stops it for the time of an apply. While the rest marker is there it starts no loop, so nothing opens the keyboard; a rest marker that cannot be read counts as one that is there. It also carries the requests for the defaults (restore the keyboard defaults, put the Commander profiles back, keep the keyboard as it is, save the keyboard as it is now as the defaults), the factory reset the player asked for, and the notice that the keyboard no longer holds Commander's layout, which it writes to `defaults/changed` and reads back at start. A request that no longer applies when the supervisor comes to it is dropped with a log line |
 | `screen/internal/request/` | The `stop` and `reload` requests a running `run` answers (`kb7screen stop \| reload <folder>`) |
 | `screen/internal/access/` | What the commands that use the keyboard share: the Swarm II check, opening the keyboard, the ledger of a folder |
 | `screen/internal/tray/` | The notification-area icon, menu, tooltip and balloons (Windows) |
@@ -70,11 +70,17 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md). For how to contribute, see
 ## Invariants
 
 - **Hardware safety**: only commands that have been observed in a capture are
-  ever replayed. Firmware-update, bootloader and factory-reset commands are
-  never implemented; they belong on the do-not-send list in `PROTOCOL.md`. No
-  fuzzing of write commands. The keyboard's own reset (report `0xa5`) is
-  never sent: "Restore keyboard defaults" writes the defaults table by
-  table, with the commands `apply` already sends.
+  ever replayed. Firmware-update and bootloader commands and Swarm II's
+  "recover" function are never implemented; they belong on the do-not-send
+  list in `PROTOCOL.md`. No fuzzing of write commands. The keyboard's own
+  factory reset (feature report `a5 f2 00 00`) is sent only on the player's
+  explicit request: the "Factory reset" section of the Defaults tab after
+  its question, or `kb7screen factory-reset <config> --yes`. Nothing sends
+  it on its own or as a step of other work, and no other code path may call
+  `keyboard.FactoryReset`: "Restore keyboard defaults" writes the defaults
+  table by table, with the commands `apply` already sends, and a test pins
+  that it never sends the reset. The rule changed on 2026-11-29; before
+  that the reset was never sent (see `docs/design/defaults.md`).
 - **Privacy**: raw captures are never committed. `PROTOCOL.md` contains only
   short, reviewed hex excerpts. Keystroke reports stay hidden by default in the
   tooling.

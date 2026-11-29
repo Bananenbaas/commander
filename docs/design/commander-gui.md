@@ -379,6 +379,8 @@ replaces the window process and keeps these:
   once; the outcome comes with the state. `device` is optional and, when
   given, must be `kb7`. `state()` carries `rest`, `restKind` and `changed`
   for the keyboard.
+- `factoryReset(device)`: hands the factory reset the player confirmed to
+  Commander, in the same way (see `defaults.md`).
 
 No call writes to a device directly.
 

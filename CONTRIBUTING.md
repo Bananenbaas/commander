@@ -69,9 +69,12 @@ someone's privacy:
 
 - **Only commands observed in a capture are ever sent to a device.** No guessing,
   no fuzzing of write commands.
-- **Firmware update, bootloader entry and factory reset are never implemented.**
-  If you identify such a command, add it to the do-not-send list in
-  `docs/PROTOCOL.md` and leave it there.
+- **Firmware update and bootloader entry are never implemented**, nor the
+  vendor software's "recover" function. If you identify such a command, add
+  it to the do-not-send list in `docs/PROTOCOL.md` and leave it there.
+- **A factory reset is sent only on the user's explicit request**, behind a
+  confirmation, and never as a step of other work (see "Factory reset" in
+  `docs/PROTOCOL.md`).
 - **Clean room.** The protocol is derived solely from observing USB traffic of
   hardware we own (EU Directive 2009/24/EC art. 5(3)). Swarm II binaries,
   firmware images and assets are not analysed, decompiled or included, not in

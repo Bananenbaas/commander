@@ -1544,14 +1544,44 @@ then               Fn three times                 03 00 fc 01 / 03 00 fc 00, wit
 This is the first step of any replacement for Swarm II: one feature report, and
 the keyboard reports everything Swarm II gets.
 
+## Factory reset
+
+Swarm II's "reset to default" for the whole keyboard is one feature report on
+interface 2. It is **sent only on the player's explicit request** (the
+"Factory reset" section of the Defaults tab, after its question, or
+`kb7screen factory-reset <config> --yes`) and never as a step of other work:
+"Restore keyboard defaults" writes its tables and does not use it. Until
+2026-11-29 this report was on the do-not-send list below; the changed rule
+and its reason are in `docs/design/defaults.md`.
+
+| Finding | Status |
+|---|---|
+| `SET_REPORT 0xa5`, 4 bytes `a5 f2 00 00`, is the only write Swarm II made for the reset, at the moment the owner chose it | observed twice (`53-swarm-replug-reset-buttons-1`, `57-swarm-full-reset-close-1`) |
+| 2.7 s after it the keyboard took the next command (`0x0e`) normally | observed (same captures) |
+| Afterwards the names read `DEFAULT 01` to `DEFAULT 05` and all sixteen tables (the names, and per profile `0x29`, `0x25` and `0x11`) equal the factory ones, none of which Swarm II wrote | observed (same captures, with the tables read afterwards) |
+| The meaning of bytes 1 to 3 | unknown |
+| What else it erases: pictures, backgrounds, any other setting | unknown |
+| Sent from our own code | not yet: covered by unit tests only |
+
+The same two bytes `a5 f2` end a block of a picture upload, but that is a
+64-byte frame on interface 1 (see "Touchscreen: image upload"); the reset is
+a feature report on interface 2.
+
+Our own program reads the names table (`0x16`) before the report, so that a
+table read comes before the command and the keyboard is known to answer,
+sends the one report, leaves the keyboard alone for 3 s and reads the names
+table again. Nothing shorter than the 2.7 s of the captures was measured. A
+keyboard that does not answer that second read is reported as such, and
+nothing is written to it. No table is written after the reset without a read
+in between, as after an event of the keyboard (see "Reading
+configuration").
+
 ## Do-not-send list
 
-Commands identified as firmware update, bootloader entry or factory reset.
-These are never replayed and never implemented in the library.
-
-| Command | What it is | Status |
-|---|---|---|
-| `SET_REPORT 0xa5`, 4 bytes `a5 f2 00 00` | Swarm II's "reset to default" for the whole keyboard: the only write it made for it, at the moment the owner chose the reset; afterwards the names read `DEFAULT 01` to `DEFAULT 05` and every profile's tables and stored lighting were the factory ones, none of which Swarm II wrote | observed once (`53-swarm-replug-reset-buttons-1`); the meaning of byte 1 is unknown |
+Commands identified as firmware update or bootloader entry, and Swarm II's
+"recover" function. These are never replayed and never implemented in the
+library. The factory reset was on this list until 2026-11-29; it now has its
+own section above and its own rule.
 
 Known to exist, and never to be triggered from this project:
 
@@ -1561,6 +1591,9 @@ Known to exist, and never to be triggered from this project:
   Any report seen to do that goes here.
 - **Firmware update of the second microcontroller** (`MCU2`, see "Hints from
   the Swarm II installation").
+- **Bootloader entry.** Any report identified as that goes here.
+- **Swarm II's "recover" function.** Never triggered and never captured: what
+  it sends is unknown, and it is never implemented.
 
 No capture so far has included an update, and none should be made with a real
 update running: a failed or interrupted flash can leave the keyboard unusable.

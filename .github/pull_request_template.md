@@ -26,5 +26,5 @@
 ### Safety and privacy
 
 - [ ] No raw capture files are included in this PR
-- [ ] No firmware-update, bootloader or factory-reset command is implemented or replayed
+- [ ] No firmware-update or bootloader command is implemented or replayed, and nothing new sends a factory reset
 - [ ] No Swarm II binaries, assets or decompiled code are included

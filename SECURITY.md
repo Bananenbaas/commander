@@ -7,8 +7,9 @@ report need handling in private rather than in a public issue:
   (or in an issue, a pull request or a discussion) that leaks keystrokes or
   other personal data.
 - **Hardware safety**: a command or code path that could brick a device:
-  anything that looks like firmware update, bootloader entry or factory reset,
-  or a bug in this project's code that would send such a command.
+  anything that looks like firmware update or bootloader entry, a factory
+  reset that is sent without the user asking for it and confirming it, or a
+  bug in this project's code that would send such a command.
 
 Classic software vulnerabilities count too, of course: this code parses
 untrusted binary input (capture files) and will eventually talk to USB devices.

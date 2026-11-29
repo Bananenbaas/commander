@@ -31,8 +31,23 @@ and the project uses [Semantic Versioning](https://semver.org/).
   restart of Commander until you choose.
 - `kb7screen defaults <config>`: restores the keyboard defaults from the
   command line.
+- Factory reset: a section at the bottom of the Defaults tab sends the
+  keyboard's own reset, which erases everything stored on the KB7, also what
+  other software put on it, and cannot be undone. It asks first, and
+  afterwards Commander leaves the KB7 alone until you put your Commander
+  profiles back; the window and the tray then say "KB7 on factory settings".
+  It is for a keyboard you hand on: "Restore keyboard defaults" leaves
+  pictures and backgrounds on it. From the command line: `kb7screen
+  factory-reset <config> --yes`. Not yet tested on a keyboard; what the
+  reset erases beyond the names, buttons and stored lighting is not
+  measured.
 
 ### Changed
+- The rule that the keyboard's own reset is never sent changed on
+  2026-11-29: it is now sent when you ask for a factory reset and confirm
+  it, and at no other time. "Restore keyboard defaults" still writes its
+  tables and never sends it. Firmware updates, the bootloader and Swarm II's
+  "recover" function stay out of bounds.
 - After `kb7screen defaults`, and while Commander is not using the KB7, only
   `kb7screen apply --full` puts the layouts on the keyboard; `apply` without
   `--full` is refused.

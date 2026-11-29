@@ -13,8 +13,8 @@ import (
 )
 
 // resetWait is how long the keyboard is left alone after the factory reset.
-// In both captures of it the next command came 2.7 s later and was taken
-// normally; nothing sooner was measured.
+// In the captures of it the keyboard took the next command normally 2.7 s
+// after the reset; nothing sooner was measured.
 const resetWait = 3 * time.Second
 
 // FactoryReset sends the keyboard's own reset, which puts the whole keyboard

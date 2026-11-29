@@ -38,7 +38,9 @@ its record of what the keyboard holds.
   puts the whole layout on it.
 - Commander notices at every start that the keyboard no longer holds what it
   wrote, says so, and lets the player choose. It never overwrites silently.
-- Only commands Commander already uses are sent.
+- Only commands Commander already uses are sent. (The factory reset, added
+  on the same day as a feature of its own, is the one command beyond those;
+  see "Factory reset".)
 
 ## Non-goals for now
 
@@ -52,9 +54,17 @@ its record of what the keyboard holds.
 
 ## Anti-goals
 
-- Commander never sends the keyboard's own reset command (report `0xa5`,
-  seen in capture 53 as the whole of Swarm II's "reset to default"). The
-  defaults are written table by table.
+- The keyboard's own reset command (report `0xa5`, the whole of Swarm II's
+  "reset to default" in captures 53 and 57) is never sent by Commander on
+  its own, and never as a step of other work. "Restore keyboard defaults"
+  writes the defaults table by table. Until 2026-11-29 the rule was that the
+  reset is never sent at all. The owner changed it that day: a factory reset
+  may be sent on the player's explicit request, because someone without
+  Swarm II who wants to sell the keyboard has no other way, and because
+  "Restore keyboard defaults" writes back only the tables Commander knows
+  (buttons, names, stored lighting) while pictures and backgrounds stay.
+  Firmware update, bootloader and Swarm II's "recover" function stay
+  forbidden.
 - No write without the player asking for it: noticing a difference leads to a
   question, not to an apply.
 - No claim that the defaults are "factory" unless the tables read equal the
@@ -86,7 +96,9 @@ its record of what the keyboard holds.
 2. **Send the keyboard's reset command.** One write and the keyboard does
    everything else, pictures aside. Ruled out: it is a factory reset
    command, it erases more than Commander wrote, and what else it clears is
-   unknown.
+   unknown. That still holds for restoring the defaults; since 2026-11-29
+   the reset exists as a feature of its own that the player asks for (see
+   "Factory reset").
 3. **Only the per-position originals the ledger keeps today.** Already there,
    but it covers positions, not names or stored lighting, and is lost with the
    ledger.
@@ -164,6 +176,47 @@ its record of what the keyboard holds.
     there is no snapshot yet, the tables as they are now become the defaults.
 - The notice stays until one is chosen. Nothing is written before that.
 
+### Factory reset
+
+Added 2026-11-29, after the rule about the keyboard's own reset changed (see
+"Anti-goals"). It is not part of restoring the defaults and is never used
+for it: it is a section of its own under everything else on the Defaults
+tab, for the player who wants the keyboard as it left the factory, for
+example to sell it.
+
+- Asked in the window, behind a question that says what is lost, or with
+  `kb7screen factory-reset <config> --yes`. Nothing else asks for it: the
+  tray menu has no item for it.
+- Commander stops the run, reads the names table, sends the one report
+  (`a5 f2 00 00`, see "Factory reset" in `docs/PROTOCOL.md`), waits 3 s and
+  reads the names table again.
+- Then the ledger is emptied whole (every position released, every picture
+  forgotten) and Commander stops using the keyboard, as after restoring the
+  defaults. "Put Commander profiles back" ends that.
+- The snapshot in `defaults/` is left as it is.
+
+The texts are the owner's, word for word:
+
+```
+FACTORY RESET
+Erases everything on the KB7 and puts it back as it left the factory: buttons,
+names, lighting effects, pictures and backgrounds.
+
+[ Factory reset the KB7 ]
+```
+
+The question: `Factory reset the KB7? Everything stored on the keyboard is
+erased, also what other software put on it. This cannot be undone. Commander
+then leaves the KB7 alone until you put your Commander profiles back.`, with
+the buttons `Factory reset` and `Do not reset`; the focus starts on `Do not
+reset`.
+
+While Commander is not using the keyboard after a reset, the line above "Put
+Commander profiles back" is `The KB7 is reset to factory settings. Commander
+is not using it.`, and title bar, tray tooltip and status text say `KB7 on
+factory settings`. The lead of the error line is `Could not factory reset
+the KB7`.
+
 ### Where it lives in the window
 
 A new tab **Defaults** on the KB7 page, after Profile. The texts are the
@@ -214,14 +267,16 @@ using the keyboard.
 
 Added to the narrow set: `defaults(device)` (date, kind, rest, changed),
 `restoreDefaults(device)`, `putProfilesBack(device)`,
-`saveDefaultsAgain(device)`, `keepAsIs(device)`. `state()` carries `rest` and
-`changed` per device.
+`saveDefaultsAgain(device)`, `keepAsIs(device)`, and for the factory reset
+`factoryReset(device)`. `state()` carries `rest` and `changed` per device.
 
 ### Command line
 
 `kb7screen defaults <config>` restores the defaults and sets the rest marker;
 `kb7screen apply <config> --full` already puts everything on the keyboard
 and also removes `defaults/rest`. `kb7screen restore` stays as it is.
+`kb7screen factory-reset <config> --yes` sends the factory reset and sets
+the rest marker; without `--yes` it only says what it would do.
 
 ## Testing
 
@@ -246,6 +301,10 @@ under the old names and texts):
 
 Apart from the restore that failed, described under "As built", nothing else
 is measured; every step of the checklist below is still open.
+
+Factory reset: not yet tested on a keyboard. What is measured is Swarm II's
+own reset (captures 53 and 57, see `docs/PROTOCOL.md`); Commander's has only
+run against the fake keyboard of the unit tests.
 
 ### Checklist on the keyboard
 
@@ -278,6 +337,14 @@ when its step has been done on the keyboard.
    Commander quit.
    Result: open.
 8. Light and dark, keyboard only, with a screen reader on the notice.
+   Result: open.
+9. Factory reset in the window, with buttons, a picture and a background of
+   Commander's on the keyboard: the question shows and "Do not reset" changes
+   nothing; after "Factory reset" the names read `DEFAULT 01` to `DEFAULT 05`,
+   a new read of all tables equals the factory ones, the tray says "KB7 on
+   factory settings"; note what happened to the pictures and the background.
+   Then Put Commander profiles back, and `kb7screen factory-reset <config>`
+   without and with `--yes` with Commander quit.
    Result: open.
 
 ## As built
@@ -327,10 +394,11 @@ The snapshot:
 The two markers in `defaults/`:
 
 - `defaults/rest` holds one word, how Commander came to leave the keyboard
-  alone: `defaults` (the defaults were restored) or `asis` (the keyboard was
-  kept as it is). An empty marker, or one with another word, reads as
-  `defaults`. Tray and title bar say "KB7 on keyboard defaults" or "KB7 not
-  in use by Commander".
+  alone: `defaults` (the defaults were restored), `asis` (the keyboard was
+  kept as it is) or `factory` (the keyboard was factory reset). An empty
+  marker, or one with another word, reads as `defaults`. Tray and title bar
+  say "KB7 on keyboard defaults", "KB7 not in use by Commander" or "KB7 on
+  factory settings".
 - `defaults/changed` holds one word, why the notice is up: `found` (the
   comparison found the keyboard changed) or `unfinished` (work of
   Commander's on the keyboard did not finish: restoring the defaults that
@@ -462,14 +530,72 @@ The notice:
 - After a choice that failed, the bar shows the error under its buttons;
   an error that was there before the choice is left out.
 
+The factory reset:
+
+- The steps are those under "Factory reset" above: a stop is honoured only
+  before the first read; the names read after the reset go into the log
+  ("names after the reset: DEFAULT 01, ..."). Nothing is retried, and no
+  table is written: restoring the defaults and the reset share no code path,
+  and a unit test for each pins that the first never sends the report and
+  the second sends exactly one and no table.
+- The 3 s are the wait as built: in the captures the keyboard took the next
+  command 2.7 s after the reset, and nothing shorter was measured.
+- It is carried out like restoring the defaults: the run is stopped, the
+  status is "working on the KB7", and Swarm II must be closed. When it
+  worked, `defaults/rest` is set to `factory`, the notice of a changed
+  keyboard ends, and the outcome is the note "the KB7 is reset to factory
+  settings" (a balloon with the title "Commander").
+- When it failed before the reset was sent (Swarm II runs, the keyboard was
+  not found or did not answer the first read), nothing changes: the error
+  is "the factory reset did not start: ..." and the run starts again unless
+  Commander was not using the keyboard.
+- From the moment the report is handed to the keyboard the reset counts as
+  sent, also when that write itself failed: the keyboard may have been
+  reset. A failure from then on (the write, or no answer to the read after
+  the wait) leaves a keyboard nobody knows the contents of: the ledger is
+  left as it was, the notice of a changed keyboard is raised with the reason
+  `unfinished`, and the error is "the factory reset was sent, but the
+  keyboard did not answer afterwards: ...". The choice in the notice, or a
+  second factory reset, settles it.
+- It can be asked while Commander is not using the keyboard; the rest then
+  becomes one on factory settings. A request is not dropped when it was
+  asked twice: the window's guard against sending a request twice is what
+  keeps that from happening.
+- `kb7screen apply` without `--full` after a reset is refused with "the KB7
+  is on factory settings and Commander is not using it; kb7screen apply
+  <config> --full puts the Commander profiles on it again". `kb7screen
+  apply --full` and "Put Commander profiles back" end this rest as any
+  other; every picture is sent, as the ledger is empty.
+- `kb7screen factory-reset <config> --yes` checks in the order of `kb7screen
+  defaults`: the folder, Swarm II, the run lock, the ledger, the keyboard.
+  When it worked it prints "The KB7 is reset to factory settings." and the
+  line about `kb7screen apply <config> --full`. When it failed after the
+  reset was sent it sets `defaults/changed` to `unfinished`, as `kb7screen
+  defaults` does.
+- With an empty ledger and no snapshot, the next apply saves the keyboard as
+  it is then as the defaults: after a reset that is the factory layout.
+- Texts the owner did not give word for word: the two errors and the refusal
+  above, the note, and what `kb7screen factory-reset` prints without
+  `--yes` ("kb7screen factory-reset would factory reset the KB7: it erases
+  everything on the keyboard and puts it back as it left the factory:
+  buttons, names, lighting effects, pictures and backgrounds, also what
+  other software put on it.", the line about `apply --full`, and the error
+  "this erases everything stored on the KB7 and cannot be undone; add --yes
+  to do it").
+- The window's explanation names pictures and backgrounds among what is
+  erased. That is the owner's wording of what a factory reset is for; what
+  is measured after Swarm II's reset is the names and the sixteen tables
+  only.
+
 The window, the tray and the calls:
 
-- The `device` argument of the five calls is optional and, when given, must
+- The `device` argument of the six calls is optional and, when given, must
   be `kb7`.
-- `state()` also carries for the device `restKind` (`defaults`, `asis` or
-  empty) and `changedBy` (`found`, `unfinished` or empty), and `errorFrom`,
-  which is `defaults` when the error is that of work for the defaults, and
-  stays so for as long as the states that follow carry the same error text.
+- `state()` also carries for the device `restKind` (`defaults`, `asis`,
+  `factory` or empty) and `changedBy` (`found`, `unfinished` or empty), and
+  `errorFrom`, which is `defaults` when the error is that of work for the
+  defaults, and stays so for as long as the states that follow carry the
+  same error text.
   The Defaults tab shows the state's error as the failure of its request only
   then, or, for "Put Commander profiles back", which is an apply, when it is
   not. The answer of `defaults(device)` carries `restKind` too.
