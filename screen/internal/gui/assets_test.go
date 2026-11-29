@@ -250,6 +250,85 @@ func TestStandardPageCalls(t *testing.T) {
 	}
 }
 
+// TestNoticeSaysWhyItIsUp keeps the two reasons of the notice of a changed
+// keyboard: the second sentence follows the state's changedBy, and is left
+// out when Commander gives no reason.
+func TestNoticeSaysWhyItIsUp(t *testing.T) {
+	app := page(t, "app.js")
+	for _, want := range []string{
+		`var NOTICE = "The KB7 no longer holds Commander's layout.";`,
+		`found: "It was changed by other software or reset."`,
+		`unfinished: "Commander's last change to it did not finish."`,
+		"noticeLine(str(kb.changedBy))",
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	// The one sentence is not glued to a reason anywhere else.
+	if strings.Contains(app, "Commander's layout. It was changed") {
+		t.Errorf("app.js says that the keyboard was changed by other software whatever the reason")
+	}
+}
+
+// TestRequestsStayBusyUntilTheStateShowsThem keeps the notice and the
+// Standard tab from sending a request twice: after Commander took one, their
+// buttons wait for the state to show it, for at most 15 seconds.
+func TestRequestsStayBusyUntilTheStateShowsThem(t *testing.T) {
+	app := page(t, "app.js")
+	for _, want := range []string{
+		"var SETTLE_MS = 15000;",
+		"function mark() {",
+		"function moved(m) {",
+		"app.noticeWait = m;",
+		"if (app.noticeRunning || app.noticeWait || working()) {",
+		"var off = !!app.noticeRunning || !!app.noticeWait || working();",
+		"mark: mark,",
+		"moved: moved,",
+		"settleMs: SETTLE_MS",
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	std := page(t, "standard.js")
+	for _, want := range []string{
+		"sd.wait = m;",
+		"return !!sd.running || !!sd.wait || busy();",
+		"api.moved(sd.wait)",
+		"api.settleMs",
+	} {
+		if !strings.Contains(std, want) {
+			t.Errorf("standard.js lacks %s", want)
+		}
+	}
+}
+
+// TestErrorsShowWhereTheyBelong keeps an error of other work from showing as
+// the failure of a request: the Standard tab asks the state whose error it
+// is, and the notice leaves out an error that was there before the choice.
+func TestErrorsShowWhereTheyBelong(t *testing.T) {
+	std := page(t, "standard.js")
+	for _, want := range []string{
+		"str(st.errorFrom)",
+		`from === "standard"`,
+		"error !== sd.staleError",
+	} {
+		if !strings.Contains(std, want) {
+			t.Errorf("standard.js lacks %s", want)
+		}
+	}
+	app := page(t, "app.js")
+	for _, want := range []string{
+		"app.noticeStale = m.error === app.noticeShown ? null : m.error;",
+		"error !== app.noticeStale",
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+}
+
 // TestStandardPageTexts keeps the sentences of the Standard tab as the design
 // has them.
 func TestStandardPageTexts(t *testing.T) {

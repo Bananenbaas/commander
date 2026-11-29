@@ -27,6 +27,9 @@
     notes: {}, // control key: {text, error}
     noticeRunning: "", // the call of the changed-keyboard notice that runs
     noticeAsked: false, // Commander took a choice made in the notice
+    noticeWait: null, // the mark of that choice, until the state shows it
+    noticeStale: "", // the state's error when the choice was made; null once its work showed
+    noticeShown: "", // the state's error that shows under the notice's buttons
     noticeError: "",
     savedAtRest: false, // the last save was made while Commander is at rest
     started: false // the first state and settings answers are in
@@ -71,6 +74,7 @@
       if (m.event === "state" && m.data && typeof m.data === "object") {
         app.state = m.data;
         app.stateError = "";
+        noticeState();
         if (app.started) {
           render();
           editors().forEach(function (e) {
@@ -150,6 +154,37 @@
   // atRest: Commander leaves the KB7 alone now, so a save puts nothing on it.
   function atRest() {
     return !!keyboard().rest;
+  }
+
+  // How long the buttons of a request that Commander took stay busy when
+  // no state shows what became of it: Commander drops a request that no
+  // longer applies without a word.
+  var SETTLE_MS = 15000;
+
+  // mark notes what the state says now. It is taken when a request is
+  // made, to tell later whether the state has moved since.
+  function mark() {
+    var kb = keyboard();
+    return {
+      phase: str(app.state && app.state.phase),
+      changed: !!kb.changed,
+      rest: !!kb.rest,
+      error: str(app.state && app.state.error)
+    };
+  }
+
+  // moved says whether the state shows, against the mark m, that Commander
+  // came to the request made then: it works on the keyboard or went to
+  // rest, the notice or the rest changed, or an error arrived. Until then
+  // the buttons that made the request stay busy, so that it is not sent
+  // twice in the time between Commander's answer and its work.
+  function moved(m) {
+    var now = mark();
+    return now.phase === "applying" ||
+      (now.phase === "resting" && m.phase !== "resting") ||
+      now.changed !== m.changed ||
+      now.rest !== m.rest ||
+      (now.error !== "" && now.error !== m.error);
   }
 
   // profileLabel is the name of the KB7 profile with this number, or
@@ -286,7 +321,8 @@
       }
       if (kb.rest && !st.failed) {
         // At rest Commander leaves the keyboard alone: its own words ("KB7
-        // at rest \u00b7 standard layout"), and no green dot.
+        // at rest \u00b7 standard layout" or "KB7 at rest \u00b7 left as it
+        // is"), and no green dot.
         cls = "dot";
         text = str(st.status);
       } else if (kb.connected && !st.failed) {
@@ -678,24 +714,77 @@
   // on every redraw. Nothing is written to the keyboard before the choice.
   var notice = el("div", "banner notice");
   notice.setAttribute("role", "alert");
+  var noticeText = el("p", "");
   var noticeActs = el("div", "row");
   var noticeNote = el("p", "note error");
   noticeNote.hidden = true;
 
+  // The notice says that the keyboard does not hold the layout, and then
+  // why, as Commander gives it with the state.
+  var NOTICE = "The KB7 no longer holds Commander's layout.";
+  var NOTICE_WHY = {
+    found: "It was changed by other software or reset.",
+    unfinished: "Commander's last change to it did not finish."
+  };
+
+  function noticeLine(by) {
+    if (Object.prototype.hasOwnProperty.call(NOTICE_WHY, by)) {
+      return NOTICE + " " + NOTICE_WHY[by];
+    }
+    return NOTICE;
+  }
+
+  var noticeTimer = 0;
+
+  // noticeSettled ends the wait for the state to show a choice.
+  function noticeSettled() {
+    app.noticeWait = null;
+    if (noticeTimer) {
+      clearTimeout(noticeTimer);
+      noticeTimer = 0;
+    }
+  }
+
+  // noticeState looks at a state that just arrived, or at the state as it
+  // is when Commander has answered: the work for a choice shows, and the
+  // wait for it ends once the state has moved.
+  function noticeState() {
+    if ((app.noticeRunning || app.noticeAsked) && working()) {
+      // What the state says about an error from here on is the outcome of
+      // this work, not a leftover.
+      app.noticeStale = null;
+    }
+    if (app.noticeWait && moved(app.noticeWait)) {
+      noticeSettled();
+    }
+  }
+
   // noticeChoice hands the player's choice to Commander; how it ends comes
-  // with the state.
+  // with the state. Once Commander took it, the buttons stay busy until
+  // the state shows it, or for SETTLE_MS when it never does.
   function noticeChoice(name, lead) {
-    if (app.noticeRunning || working()) {
+    if (app.noticeRunning || app.noticeWait || working()) {
       return;
     }
+    var m = mark();
     app.noticeRunning = name;
     app.noticeError = "";
     app.noticeAsked = false;
+    // An error that shows under the buttons already is this notice's own:
+    // when the same one comes again, it is said again.
+    app.noticeStale = m.error === app.noticeShown ? null : m.error;
     render();
     call(name, { device: "kb7" }).then(function (res) {
       app.noticeRunning = "";
       if (res && res.ok) {
         app.noticeAsked = true;
+        app.noticeWait = m;
+        noticeTimer = setTimeout(function () {
+          noticeTimer = 0;
+          app.noticeWait = null;
+          render();
+        }, SETTLE_MS);
+        noticeState();
       } else {
         app.noticeError = plainError(lead, (res && res.error) || "no answer");
       }
@@ -717,7 +806,7 @@
     noticeActs.appendChild(b);
     return b;
   }
-  notice.appendChild(el("p", "", "The KB7 no longer holds Commander's layout. It was changed by other software or reset."));
+  notice.appendChild(noticeText);
   var noticeBtns = [
     noticeButton("notice:backOn", "btn primary", "Put my layout back", "backOn", "Could not put the layout back"),
     noticeButton("notice:keepAsIs", "btn", "Leave the keyboard as it is", "keepAsIs", "Could not leave the keyboard as it is")
@@ -736,9 +825,15 @@
     if (!kb.changed || kb.rest) {
       app.noticeAsked = false;
       app.noticeError = "";
+      app.noticeShown = "";
       return false;
     }
-    var off = !!app.noticeRunning || working();
+    // Only a real change, so the notice is not announced on every redraw.
+    var line = noticeLine(str(kb.changedBy));
+    if (noticeText.textContent !== line) {
+      noticeText.textContent = line;
+    }
+    var off = !!app.noticeRunning || !!app.noticeWait || working();
     noticeBtns.forEach(function (b) {
       if (off) {
         b.setAttribute("aria-busy", "true");
@@ -749,10 +844,15 @@
       }
     });
     // After a choice Commander took, its error says why the keyboard still
-    // does not hold the layout.
+    // does not hold the layout. An error that was there before the choice
+    // and is still the same is not the outcome of it.
     var text = app.noticeError;
     if (!text && app.noticeAsked && !off) {
-      text = capital(str(app.state && app.state.error));
+      var error = str(app.state && app.state.error);
+      if (error !== app.noticeStale) {
+        text = capital(error);
+        app.noticeShown = error;
+      }
     }
     if (noticeNote.textContent !== text) {
       noticeNote.textContent = text;
@@ -1406,7 +1506,10 @@
       call: call, el: el, plainError: plainError,
       state: function () {
         return app.state;
-      }
+      },
+      mark: mark,
+      moved: moved,
+      settleMs: SETTLE_MS
     });
   }
   document.addEventListener("visibilitychange", function () {

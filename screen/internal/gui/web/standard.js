@@ -128,8 +128,15 @@
       error: "", // why the last request did not go through
       // A request Commander took: its outcome comes with the state.
       sent: false,
+      sentName: "", // which request that was
       sentAt: 0,
       sawBusy: false, // the state showed the work for it
+      staleError: "", // the state's error when the request was made
+      shown: "", // the state's error that the tab shows as a request's failure
+      // The window's mark of that request, until the state shows that
+      // Commander came to it: nothing else can be asked meanwhile.
+      wait: null,
+      waitTimer: 0,
       gen: 0 // counts reads, so an overtaken answer is ignored
     };
 
@@ -281,7 +288,46 @@
 
     // blocked: nothing can be asked now.
     function blocked() {
-      return !!sd.running || busy();
+      return !!sd.running || !!sd.wait || busy();
+    }
+
+    // active is the request whose button shows as busy: the one whose call
+    // runs, or the one Commander took and the state does not show yet.
+    function active() {
+      return sd.running || (sd.wait ? sd.sentName : "");
+    }
+
+    // settled ends the wait for the state to show a request.
+    function settled() {
+      sd.wait = null;
+      if (sd.waitTimer) {
+        clearTimeout(sd.waitTimer);
+        sd.waitTimer = 0;
+      }
+    }
+
+    // waitFor keeps the tab from asking anything until the state has moved
+    // from the mark m of a request Commander took, or for api.settleMs when
+    // it never does: Commander drops a request that no longer applies
+    // without a word.
+    function waitFor(m) {
+      settled();
+      if (!m || typeof api.moved !== "function") {
+        return;
+      }
+      sd.wait = m;
+      sd.waitTimer = setTimeout(function () {
+        sd.waitTimer = 0;
+        sd.wait = null;
+        draw();
+      }, api.settleMs || 15000);
+      settle();
+    }
+
+    function settle() {
+      if (sd.wait && api.moved(sd.wait)) {
+        settled();
+      }
     }
 
     // Drawing
@@ -297,7 +343,8 @@
       hold(toBtn, off, false);
       toAsk.box.hidden = sd.asking !== "standard";
       setText(toAsk.text, ASK_STANDARD);
-      hold(toAsk.go, off && sd.running !== "toStandard", sd.running === "toStandard");
+      var now = active();
+      hold(toAsk.go, off && now !== "toStandard", now === "toStandard");
       hold(toAsk.keep, !!sd.running, false);
 
       // The button goes away with the rest: the focus moves on rather than
@@ -307,7 +354,7 @@
       }
       rest.hidden = !atRest;
       setText(restText, restLine(atRest));
-      hold(onBtn, off && sd.running !== "backOn", sd.running === "backOn");
+      hold(onBtn, off && now !== "backOn", now === "backOn");
 
       setText(failure, sd.error);
 
@@ -317,7 +364,7 @@
       // keyboard holds: said only when that is so.
       var holds = !atRest && !changed && !!(sd.info && sd.info.exists);
       setText(retakeAsk.text, ASK_RETAKE + (holds ? " " + HOLDS_LAYOUT : ""));
-      hold(retakeAsk.go, off && sd.running !== "retakeStandard", sd.running === "retakeStandard");
+      hold(retakeAsk.go, off && now !== "retakeStandard", now === "retakeStandard");
       hold(retakeAsk.keep, !!sd.running, false);
     }
 
@@ -349,11 +396,21 @@
       });
     }
 
+    // own says whether the error the state carries is that of the request
+    // the tab sent. Commander marks the error of work for the standard;
+    // turning Commander back on is an apply, whose error has no such mark.
+    function own(st) {
+      var from = str(st.errorFrom);
+      return sd.sentName === "backOn" ? from !== "standard" : from === "standard";
+    }
+
     // outcome looks in the state for how a request that Commander took has
     // ended. Once the work on the keyboard is over, the state's error is
-    // why it failed, and no error means it went through. A request can also
-    // be turned down without any work (a configuration that does not load):
-    // the state then carries the error at once.
+    // why it failed, when it is this request's, and no error means it went
+    // through. A request can also be turned down without any work (a
+    // configuration that does not load): the state then carries the error
+    // at once. An error that was there before the request is not its
+    // outcome.
     function outcome() {
       if (!sd.sent) {
         return;
@@ -368,14 +425,16 @@
         sd.error = "";
         return;
       }
-      var error = str(st.error);
+      var error = own(st) ? str(st.error) : "";
       if (sd.sawBusy) {
         sd.sent = false;
         sd.error = capital(error);
+        sd.shown = error;
         return;
       }
-      if (error) {
+      if (error && error !== sd.staleError) {
         sd.error = capital(error);
+        sd.shown = error;
       }
       if (Date.now() - sd.sentAt > START_MS) {
         // It ended without the tab seeing any work.
@@ -385,6 +444,7 @@
 
     // refresh takes what the state says now and reads the standard again.
     function refresh() {
+      settle();
       outcome();
       draw();
       load();
@@ -415,10 +475,13 @@
 
     // request hands a request to Commander. Its answer only says that
     // Commander took it: the work shows in the state, and so does its end.
+    // Until the state shows it, nothing else can be asked, so that a request
+    // is not sent twice.
     function request(name, lead, opener) {
       if (blocked()) {
         return;
       }
+      var m = typeof api.mark === "function" ? api.mark() : null;
       sd.running = name;
       sd.error = "";
       sd.sent = false;
@@ -438,8 +501,13 @@
         res = res && typeof res === "object" ? res : {};
         if (res.ok) {
           sd.sent = true;
+          sd.sentName = name;
           sd.sentAt = Date.now();
           sd.sawBusy = false;
+          // An error the tab shows already as a failure is its own: when
+          // the same one comes again, it is said again.
+          sd.staleError = m && m.error !== sd.shown ? m.error : null;
+          waitFor(m);
         } else {
           sd.error = refusal(lead, res);
         }
