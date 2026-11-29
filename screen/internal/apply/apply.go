@@ -47,6 +47,7 @@ type Keyboard interface {
 	WriteButtons(t *proto.Table29) error
 	WriteTypes(t *proto.Table25) error
 	WaitRedraw(timeout time.Duration) error
+	WaitDrawn() error
 	ReadLightsTable(p byte) (*proto.Table11, error)
 	WriteLightsTable(t *proto.Table11) error
 	ReadNamesTable() (*proto.Table16, error)
@@ -160,7 +161,8 @@ func (s *session) switchBare(p byte) error {
 		return err
 	}
 	s.active = int(p)
-	return nil
+	// Nothing is written before the keyboard has drawn the profile.
+	return s.kb.WaitDrawn()
 }
 
 // follow reads the input that waits, which the next switch would drop

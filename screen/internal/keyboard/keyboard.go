@@ -43,7 +43,8 @@ const (
 	writeGap       = 200 * time.Millisecond // after a 0x29 write before the next report
 	profileTimeout = 3 * time.Second
 	redrawTimeout  = 5 * time.Second
-	redrawAll      = 0x20 // Redraw view of the whole screen
+	drawnTimeout   = 1500 * time.Millisecond // see WaitDrawn
+	redrawAll      = 0x20                    // Redraw view of the whole screen
 	profiles       = 5
 
 	namesID = 0x16
@@ -383,6 +384,20 @@ func (k *KB) WaitRedraw(timeout time.Duration) error {
 		r, ok := ev.(proto.Redraw)
 		return ok && r.View == redrawAll
 	})
+}
+
+// WaitDrawn waits, after a profile switch, until the keyboard has drawn the
+// new profile's screen: it asks for a redraw then, about a quarter of a second
+// after it confirmed the switch. A table written before that left the
+// keyboard deaf to every command until it was unplugged (seen once, on
+// 2026-11-29: 0x29 written 1 ms after the confirmation, the 0x25 that followed
+// hung for 5 s). When the request does not come within drawnTimeout the time
+// waited has to do, and that is no error.
+func (k *KB) WaitDrawn() error {
+	if err := k.WaitRedraw(drawnTimeout); err != nil && !errors.Is(err, device.ErrTimeout) {
+		return err
+	}
+	return nil
 }
 
 // waitFor reads events until match accepts one or timeout passes.

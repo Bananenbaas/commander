@@ -35,6 +35,7 @@ import (
 // the switch has taken effect), table read or redraw wait. A redraw wait
 // succeeds once a queued type table was taken over since the last one.
 type fakeKB struct {
+	undrawn   bool // a profile was switched to and WaitDrawn has not followed
 	t         *testing.T
 	b29       map[byte]*proto.Table29
 	b25       map[byte]*proto.Table25
@@ -190,7 +191,14 @@ func (f *fakeKB) SwitchProfileFresh(p byte) error {
 	return f.doSwitch(p, true)
 }
 
+// WaitDrawn is not recorded: it follows every switch.
+func (f *fakeKB) WaitDrawn() error {
+	f.undrawn = false
+	return nil
+}
+
 func (f *fakeKB) doSwitch(p byte, fresh bool) error {
+	f.undrawn = true
 	f.drop()
 	if !f.notified {
 		return errors.New("fake: no profile notification without 0x0e")
@@ -266,6 +274,9 @@ func (f *fakeKB) Upload(slot byte, data []byte) error {
 
 func (f *fakeKB) WriteButtons(t *proto.Table29) error {
 	f.record("write29 %d", t.Profile())
+	if f.undrawn {
+		return errors.New("fake: button table written before the switched profile was drawn")
+	}
 	if int(t.Profile()) != f.active {
 		return fmt.Errorf("fake: button table of profile %d written while %d is active", t.Profile(), f.active)
 	}
