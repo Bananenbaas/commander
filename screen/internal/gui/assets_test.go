@@ -449,3 +449,70 @@ func TestPagesUseNoUnsafeDOM(t *testing.T) {
 		}
 	}
 }
+
+// TestFactoryResetOnTheDefaultsPage keeps the factory reset of the Defaults
+// tab as the owner worded it: a section under the others, a question that
+// says what is lost before anything is asked of Commander, and the line for
+// the keyboard after a reset.
+func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
+	js := page(t, "defaults.js")
+	for _, want := range []string{
+		`section("Factory reset")`,
+		"Erases everything on the KB7 and puts it back as it left the factory: buttons, names, lighting effects, pictures and backgrounds.",
+		`btn("Factory reset the KB7", "btn danger", function () {`,
+		"Factory reset the KB7? Everything stored on the keyboard is erased, also what other software put on it. This cannot be undone. Commander then leaves the KB7 alone until you put your Commander profiles back.",
+		`question("Factory reset the KB7", "Factory reset", "Do not reset", function () {`,
+		"The KB7 is reset to factory settings. Commander is not using it.",
+		`request("factoryReset", "Could not factory reset the KB7", resetBtn);`,
+		// The rest after a reset has a line of its own.
+		`if (kind === "factory") {`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("defaults.js lacks %q", want)
+		}
+	}
+	// The call is made in one place only, from the question: the button of
+	// the section opens the question and asks Commander for nothing.
+	if got := strings.Count(js, `"factoryReset"`); got != 3 {
+		t.Errorf("defaults.js names the factoryReset call %d times, want 3: the request and its two busy marks", got)
+	}
+	if !strings.Contains(js, `ask("reset");`) {
+		t.Errorf("defaults.js: the Factory reset button does not open its question")
+	}
+	// The focus goes to the button that keeps things as they are.
+	if !strings.Contains(js, "reset: resetAsk.keep") {
+		t.Errorf("defaults.js does not put the focus on Do not reset")
+	}
+	// The section comes under everything else on the tab.
+	if !strings.Contains(js, "foot, saveAsk.box, resetSec.node, resetAsk.box);") {
+		t.Errorf("defaults.js does not add the Factory reset section after the foot of the tab")
+	}
+	// The button is held while Commander is busy, like the others, and the
+	// guard against asking twice covers it: every request goes through
+	// request(), which refuses while blocked.
+	for _, want := range []string{
+		"hold(resetBtn, off, false);",
+		`hold(resetAsk.go, off && now !== "factoryReset", now === "factoryReset");`,
+		"hold(resetAsk.keep, !!sd.running, false);",
+		`resetAsk.box.hidden = sd.asking !== "reset";`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("defaults.js lacks %q", want)
+		}
+	}
+}
+
+// TestDefaultsPageKeepsItsOtherTexts keeps the foot note of the Defaults tab
+// as it was before the factory reset was added under it.
+func TestDefaultsPageKeepsItsOtherTexts(t *testing.T) {
+	js := page(t, "defaults.js")
+	for _, want := range []string{
+		`el("p", "pline", "Pictures and backgrounds are not part of the defaults.")`,
+		`btn("Save the keyboard as it is now as the defaults", "linkbtn", function () {`,
+		`return kind === "asis" ? NOT_IN_USE : ON_DEFAULTS;`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("defaults.js lacks %q", want)
+		}
+	}
+}

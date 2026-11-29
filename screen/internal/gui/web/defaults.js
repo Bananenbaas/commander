@@ -3,9 +3,11 @@
 
 // The KB7 page's Defaults tab: the keyboard defaults (the keyboard as it was
 // before Commander was used), restoring them, and putting the Commander
-// profiles on the keyboard again. The tab edits nothing and has nothing to
-// save: it reads the defaults with one call and hands every request to
-// Commander, which does the work and reports how it ended with the state.
+// profiles on the keyboard again. Under those it offers the keyboard's own
+// factory reset, which erases everything and is asked for only after a
+// question. The tab edits nothing and has nothing to save: it reads the
+// defaults with one call and hands every request to Commander, which does
+// the work and reports how it ended with the state.
 // Built with createElement and textContent only.
 
 (function () {
@@ -20,10 +22,13 @@
   var ASK_RESTORE = "Restore the keyboard defaults? The buttons, names and stored lighting of the KB7 go back to what they were before using Commander. Pictures and backgrounds stay as they are. Commander then leaves the KB7 alone until you put your Commander profiles back.";
   var ASK_SAVE = "Save the keyboard as it is now as the defaults? What is on the KB7 now becomes the keyboard defaults. The defaults saved before are kept in the configuration folder.";
   var HAS_PROFILES = "The KB7 has your Commander profiles now.";
+  var ASK_RESET = "Factory reset the KB7? Everything stored on the keyboard is erased, also what other software put on it. This cannot be undone. Commander then leaves the KB7 alone until you put your Commander profiles back.";
   // The line while Commander leaves the keyboard alone: after the defaults
-  // were restored, and after the keyboard was kept as it is.
+  // were restored, after the keyboard was kept as it is, and after a factory
+  // reset.
   var ON_DEFAULTS = "The KB7 is on its defaults. Commander is not using it.";
   var NOT_IN_USE = "Commander is not using the KB7.";
+  var ON_FACTORY = "The KB7 is reset to factory settings. Commander is not using it.";
 
   // Plain functions, no page involved.
 
@@ -81,11 +86,14 @@
   }
 
   // restLine says what is on the keyboard while Commander leaves it alone;
-  // kind is "asis" when the keyboard was kept as it is, and the defaults
-  // were restored otherwise.
+  // kind is "factory" after a factory reset and "asis" when the keyboard was
+  // kept as it is, and the defaults were restored otherwise.
   function restLine(rest, kind) {
     if (!rest) {
       return "";
+    }
+    if (kind === "factory") {
+      return ON_FACTORY;
     }
     return kind === "asis" ? NOT_IN_USE : ON_DEFAULTS;
   }
@@ -134,7 +142,7 @@
     var sd = {
       info: null, // the answer of the defaults call
       loadError: "",
-      asking: "", // the question that shows: "", "restore" or "save"
+      asking: "", // the question that shows: "", "restore", "save" or "reset"
       running: "", // the request whose call runs
       error: "", // why the last request did not go through
       // A request Commander took: its outcome comes with the state.
@@ -186,8 +194,9 @@
     }
 
     // question makes an inline question: its text, the button that goes on
-    // and the button that keeps things as they are.
-    function question(name, goText, keepText, onGo, onKeep) {
+    // and the button that keeps things as they are. goClass is the look of
+    // the button that goes on, a plain button when left out.
+    function question(name, goText, keepText, onGo, onKeep, goClass) {
       var box = el("div", "banner ask");
       box.setAttribute("role", "group");
       box.setAttribute("aria-label", name);
@@ -195,7 +204,7 @@
       var text = el("p", "");
       text.setAttribute("role", "alert");
       var row = el("div", "row");
-      var go = btn(goText, "btn", onGo);
+      var go = btn(goText, goClass || "btn", onGo);
       var keep = btn(keepText, "btn", onKeep);
       add(row, go, keep);
       add(box, text, row);
@@ -268,7 +277,25 @@
       keep(saveBtn);
     });
 
-    add(node, problem, aboutSec.node, working, toRow, toAsk.box, rest, failure, foot, saveAsk.box);
+    // The factory reset, under everything else: it is the keyboard's own
+    // reset and erases more than Commander ever wrote. Its button only
+    // opens the question.
+    var resetSec = section("Factory reset");
+    var resetIntro = el("p", "pline", "Erases everything on the KB7 and puts it back as it left the factory: buttons, names, lighting effects, pictures and backgrounds.");
+    var resetRow = el("div", "row sact");
+    var resetBtn = btn("Factory reset the KB7", "btn danger", function () {
+      ask("reset");
+    });
+    add(resetRow, resetBtn);
+    add(resetSec.card, resetIntro, resetRow);
+
+    var resetAsk = question("Factory reset the KB7", "Factory reset", "Do not reset", function () {
+      request("factoryReset", "Could not factory reset the KB7", resetBtn);
+    }, function () {
+      keep(resetBtn);
+    }, "btn danger");
+
+    add(node, problem, aboutSec.node, working, toRow, toAsk.box, rest, failure, foot, saveAsk.box, resetSec.node, resetAsk.box);
 
     // What Commander says now
 
@@ -289,7 +316,7 @@
     }
 
     // restKind is how Commander came to leave the keyboard alone, as the
-    // state gives it: "defaults", "asis" or "".
+    // state gives it: "defaults", "asis", "factory" or "".
     function restKind() {
       var st = state();
       var kb = st && st.keyboard && typeof st.keyboard === "object" ? st.keyboard : null;
@@ -388,6 +415,12 @@
       setText(saveAsk.text, ASK_SAVE + (has ? " " + HAS_PROFILES : ""));
       hold(saveAsk.go, off && now !== "saveDefaultsAgain", now === "saveDefaultsAgain");
       hold(saveAsk.keep, !!sd.running, false);
+
+      hold(resetBtn, off, false);
+      resetAsk.box.hidden = sd.asking !== "reset";
+      setText(resetAsk.text, ASK_RESET);
+      hold(resetAsk.go, off && now !== "factoryReset", now === "factoryReset");
+      hold(resetAsk.keep, !!sd.running, false);
     }
 
     // Reading
@@ -482,7 +515,9 @@
       sd.asking = what;
       sd.error = "";
       draw();
-      (what === "restore" ? toAsk.keep : saveAsk.keep).focus();
+      // The focus goes to the button that changes nothing.
+      var keeps = { restore: toAsk.keep, save: saveAsk.keep, reset: resetAsk.keep };
+      keeps[what].focus();
     }
 
     // keep closes a question without doing anything; the focus goes back to
