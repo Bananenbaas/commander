@@ -208,3 +208,15 @@ func TestParseTable11Refuses(t *testing.T) {
 		t.Error("short report accepted")
 	}
 }
+
+func TestIsLightLate(t *testing.T) {
+	var fr [64]byte
+	fr[0], fr[1] = 0x32, 0xff
+	if !IsLightLate(fr) {
+		t.Error("32 ff is not taken as the late answer")
+	}
+	fr[1] = 0x03
+	if IsLightLate(fr) {
+		t.Error("32 03 is taken as the late answer")
+	}
+}

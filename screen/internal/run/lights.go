@@ -20,6 +20,57 @@ import (
 // sent: the keyboard does not answer on the stream's interface for about 2 s.
 const quiet = 2500 * time.Millisecond
 
+// lockWait is how long after a lock key was last seen held nothing is sent.
+// While Scroll Lock, Num Lock or Caps Lock is held, Windows repeats the lock
+// LED report to every keyboard about 31 times a second, starting half a
+// second after the press. A KB7 that gets those while lighting is streamed
+// stops answering: first the stream for about a second at a time, then every
+// command until it is unplugged. Swarm II's stream does the same to it
+// (capture 52). Without a stream the reports do no harm. That a command sent
+// meanwhile harms is not known; the mixer page and the switch for a game wait
+// all the same.
+const lockWait = 250 * time.Millisecond
+
+// locked reports whether nothing is to be sent because a lock key is held, or
+// was until less than lockWait ago. The first pause since the keyboard was
+// opened is logged, later ones as a count at most once a minute; which key it
+// is, is not looked at.
+func (l *loop) locked() bool {
+	if l.lockHeld == nil {
+		return false
+	}
+	now := l.now()
+	if !l.lockHeld() {
+		l.lockOn = false
+		return now.Before(l.lockUntil)
+	}
+	l.lockUntil = now.Add(lockWait)
+	if l.lockOn {
+		return true
+	}
+	l.lockOn = true
+	l.lockPauses++
+	if !l.lockLogged {
+		l.lockLogged = true
+		l.lockSince, l.lockPauses = now, 0
+		l.logf("a lock key is held: no lighting is sent until it is released, as the keyboard stops answering when it gets both")
+	} else if now.Sub(l.lockSince) >= time.Minute {
+		l.logf("lighting paused %d more times for a held lock key since %s", l.lockPauses, l.lockSince.Format("15:04:05"))
+		l.lockSince, l.lockPauses = now, 0
+	}
+	return true
+}
+
+// lightTime is the time the effects run on at the moment at: the clock
+// without the time lighting was paused for a lock key, so that an effect goes
+// on where it stood instead of jumping ahead.
+func (l *loop) lightTime(at time.Time) time.Time {
+	if !l.pausedAt.IsZero() && at.After(l.pausedAt) {
+		at = l.pausedAt
+	}
+	return at.Add(-l.lag)
+}
+
 // anyLit reports whether a profile has [light].
 func anyLit(profiles []layout.Profile) bool {
 	for _, p := range profiles {
@@ -91,7 +142,7 @@ func (l *loop) drainKeys() {
 				l.keysStopped()
 				return
 			}
-			l.eng.Key(ev.Key, ev.Down, ev.At)
+			l.eng.Key(ev.Key, ev.Down, l.lightTime(ev.At))
 		default:
 			return
 		}
@@ -121,7 +172,7 @@ func (l *loop) idle(ctx context.Context, d time.Duration) {
 				l.keysStopped()
 				continue
 			}
-			l.eng.Key(ev.Key, ev.Down, ev.At)
+			l.eng.Key(ev.Key, ev.Down, l.lightTime(ev.At))
 		}
 	}
 }
@@ -161,23 +212,39 @@ func (l *loop) frameDue() (time.Time, bool) {
 }
 
 // frame sends the active profile's lighting and schedules the next frame. A
-// tick that is missed is skipped, not caught up on. After a missing
-// acknowledgement the next frame waits as long as after enabling
-// notifications, so that a keyboard that stopped answering does not hold up
-// the loop every tick. Any other keyboard error, a stalled write included,
-// closes the keyboard; the next poll opens it again.
+// tick that is missed is skipped, not caught up on. While a lock key is held
+// nothing is sent (see lockWait); the keyboard keeps the last frame, and the
+// effects stand still meanwhile (see lightTime). After a
+// set of which no frame was answered the next frame waits as long as after
+// enabling notifications, so that a keyboard that stopped answering does not
+// hold up the loop every tick; a set that was answered in part is followed by
+// the next one in time, as Swarm II was seen doing. Any other keyboard error,
+// a stalled write included, closes the keyboard; the next poll opens it
+// again.
 func (l *loop) frame(ctx context.Context) {
 	every := time.Second / time.Duration(l.eng.FPS())
+	if l.locked() {
+		now := l.now()
+		if l.pausedAt.IsZero() {
+			l.pausedAt = now
+		}
+		l.nextFrame = now.Add(every)
+		return
+	}
+	if !l.pausedAt.IsZero() {
+		l.lag += l.now().Sub(l.pausedAt)
+		l.pausedAt = time.Time{}
+	}
 	next := l.nextFrame.Add(every)
-	if p := l.eng.Payload(l.now()); p != nil {
-		missed, err := l.stream(p)
+	if p := l.eng.Payload(l.lightTime(l.now())); p != nil {
+		silent, err := l.stream(p)
 		if err != nil {
 			l.logf("lighting the keyboard: %v; opening it again", err)
 			l.drop(ctx)
 			return
 		}
 		l.streamed, l.shown = true, l.active
-		if missed {
+		if silent {
 			next = l.now().Add(quiet)
 		}
 	}
@@ -187,11 +254,12 @@ func (l *loop) frame(ctx context.Context) {
 	l.nextFrame = next
 }
 
-// stream sends p. A missing acknowledgement is reported as missed and
-// otherwise ignored; any other error, keyboard.ErrStreamStalled included, is
-// returned. The first missing acknowledgement since the keyboard was opened
-// is logged as it is, later ones as a count at most once a minute.
-func (l *loop) stream(p *proto.LightPayload) (missed bool, err error) {
+// stream sends p. A missing acknowledgement is ignored, and reported as
+// silent when no frame of the set was answered; any other error,
+// keyboard.ErrStreamStalled included, is returned. The first missing
+// acknowledgement since the keyboard was opened is logged as it is, later
+// ones as a count at most once a minute.
+func (l *loop) stream(p *proto.LightPayload) (silent bool, err error) {
 	err = l.kb.StreamLights(p)
 	if err == nil || errors.Is(err, keyboard.ErrStreamStalled) || !errors.Is(err, device.ErrTimeout) {
 		return false, err
@@ -201,12 +269,12 @@ func (l *loop) stream(p *proto.LightPayload) (missed bool, err error) {
 	if !l.ackLogged {
 		l.ackLogged = true
 		l.ackSince, l.ackMissed = now, 0
-		l.logf("lighting the keyboard: %v; waiting before the next frame", err)
+		l.logf("lighting the keyboard: %v", err)
 	} else if now.Sub(l.ackSince) >= time.Minute {
-		l.logf("lighting the keyboard: %d more frames were not acknowledged since %s", l.ackMissed, l.ackSince.Format("15:04:05"))
+		l.logf("lighting the keyboard: %d more sets were not acknowledged in full since %s", l.ackMissed, l.ackSince.Format("15:04:05"))
 		l.ackSince, l.ackMissed = now, 0
 	}
-	return true, nil
+	return errors.Is(err, keyboard.ErrStreamSilent), nil
 }
 
 // rest sends the frame the keyboard is to keep once the stream stops, if a

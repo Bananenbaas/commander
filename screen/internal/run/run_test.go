@@ -179,6 +179,7 @@ type harness struct {
 	streams     int
 	streamAt    []time.Duration // every StreamLights call, failed or not
 	streamErr   func(n int) error
+	lockHeld    func() bool
 	brightReads int
 	bright      int
 	brightErr   error
@@ -236,15 +237,16 @@ func test(t *testing.T, f func(h *harness)) {
 
 func (h *harness) deps() Deps {
 	return Deps{
-		Open:    h.open,
-		Running: h.runningNow,
-		Exec:    &action.Executor{In: injector{h}, L: injector{h}},
-		Poll:    h.poll,
-		Logf:    h.logf,
-		Light:   h.engine,
-		Keys:    h.keys,
-		Resume:  h.resume,
-		Audio:   h.audio,
+		Open:     h.open,
+		Running:  h.runningNow,
+		Exec:     &action.Executor{In: injector{h}, L: injector{h}},
+		Poll:     h.poll,
+		Logf:     h.logf,
+		Light:    h.engine,
+		Keys:     h.keys,
+		Resume:   h.resume,
+		Audio:    h.audio,
+		LockHeld: h.lockHeld,
 		Status: func(st Status) {
 			h.mu.Lock()
 			h.statuses = append(h.statuses, st)
@@ -1559,21 +1561,46 @@ func TestStreamErrors(t *testing.T) {
 			h.wantLogged(1, "lighting", "writing")
 		})
 	})
+	t.Run("set answered in part", func(t *testing.T) {
+		test(t, func(h *harness) {
+			cfg := litConfig(t)
+			h.lit(cfg)
+			h.streamErr = func(n int) error {
+				if n == 3 || n == 4 {
+					return fmt.Errorf("keyboard: lighting bank 3 acknowledgement: %w", device.ErrTimeout)
+				}
+				return nil
+			}
+			h.onPoll[3] = h.cancel
+			h.run(cfg)
+			// The next set follows in time, as Swarm II was seen doing.
+			if len(h.streamAt) < 10 {
+				h.t.Fatalf("%d sets", len(h.streamAt))
+			}
+			for i := 1; i < 10; i++ {
+				if gap := h.streamAt[i] - h.streamAt[i-1]; gap > frameGap+time.Millisecond {
+					h.t.Errorf("set %d tried %v after the one before, want %v", i, gap, frameGap)
+				}
+			}
+			h.wantLogged(1, "bank 3 acknowledgement")
+		})
+	})
 	t.Run("missed acknowledgements", func(t *testing.T) {
 		test(t, func(h *harness) {
 			cfg := litConfig(t)
 			h.lit(cfg)
 			h.streamErr = func(n int) error {
 				if n >= 3 {
-					return fmt.Errorf("keyboard: lighting bank 2 not acknowledged: %w", device.ErrTimeout)
+					return fmt.Errorf("keyboard: lighting bank 1 acknowledgement: %w (%w)", device.ErrTimeout, keyboard.ErrStreamSilent)
 				}
 				return nil
 			}
 			h.onPoll[2] = func() { h.push(tap(3)...) }
 			h.onPoll[5] = h.cancel
 			h.run(cfg)
-			// After a missed acknowledgement the next frame waits as long as
-			// after enabling notifications; touches are read meanwhile.
+			// After a set of which nothing was answered the next frame waits
+			// as long as after enabling notifications; touches are read
+			// meanwhile.
 			h.wantCompact("poll", "open", "notify", "fresh 0", "lights 0",
 				"poll", "frames", "stream failed",
 				"poll", "down A", "up A", "stream failed",
@@ -1592,7 +1619,7 @@ func TestStreamErrors(t *testing.T) {
 			if !slices.Equal(h.pollTimes, want) {
 				h.t.Errorf("polls at %v, want %v", h.pollTimes, want)
 			}
-			h.wantLogged(1, "not acknowledged")
+			h.wantLogged(1, "bank 1 acknowledgement")
 		})
 	})
 	t.Run("stalled write", func(t *testing.T) {
@@ -2188,5 +2215,73 @@ func TestStatusNamesAGameThatDoesNotSwitch(t *testing.T) {
 		h.want("poll", "open", "notify", "fresh 1", "poll", "poll", "poll", "close")
 		wantStatuses(h, &got, Status{Profile: -1, Waiting: "keyboard"},
 			Status{Profile: 1}, Status{Profile: 1, Game: "Game"}, Status{Profile: 1})
+	})
+}
+
+// TestNoLightingWhileALockKeyIsHeld: while a lock key is held, and until a
+// quarter of a second after it was last seen held (it is looked at once a
+// frame), no lighting set is sent; it is logged once.
+func TestNoLightingWhileALockKeyIsHeld(t *testing.T) {
+	test(t, func(h *harness) {
+		cfg := litConfig(t)
+		h.lit(cfg)
+		held := func(at time.Duration) bool {
+			return at >= 3*time.Second && at < 4*time.Second || at >= 5*time.Second && at < 5200*time.Millisecond
+		}
+		h.lockHeld = func() bool { return held(time.Since(h.start)) }
+		h.onPoll[4] = h.cancel
+		h.run(cfg)
+		const wait = 250 * time.Millisecond
+		if n := h.framesBetween(3*time.Second+frameGap, 4*time.Second+wait-frameGap); n != 0 {
+			h.t.Errorf("%d sets while a lock key was held or just released", n)
+		}
+		if n := h.framesBetween(5*time.Second+frameGap, 5200*time.Millisecond+wait-frameGap); n != 0 {
+			h.t.Errorf("%d sets while a lock key was held the second time", n)
+		}
+		if n := h.framesBetween(2800*time.Millisecond, 3*time.Second); n == 0 {
+			h.t.Error("no sets before the lock key was held")
+		}
+		if n := h.framesBetween(4*time.Second+wait, 4*time.Second+wait+2*frameGap+time.Millisecond); n == 0 {
+			h.t.Error("no set within two frames of the wait ending")
+		}
+		h.wantLogged(1, "a lock key is held")
+	})
+}
+
+// The time the effects run on stands still while lighting is paused and goes
+// on from there afterwards.
+func TestLightTimeSkipsPauses(t *testing.T) {
+	t0 := time.Unix(1000, 0)
+	l := &loop{}
+	if got := l.lightTime(t0.Add(time.Second)); !got.Equal(t0.Add(time.Second)) {
+		t.Errorf("without a pause: %v", got)
+	}
+	l.pausedAt = t0.Add(2 * time.Second)
+	if got := l.lightTime(t0.Add(5 * time.Second)); !got.Equal(t0.Add(2 * time.Second)) {
+		t.Errorf("during a pause: %v, want the moment it began", got)
+	}
+	l.pausedAt, l.lag = time.Time{}, 4*time.Second // the pause lasted 4 s
+	if got := l.lightTime(t0.Add(7 * time.Second)); !got.Equal(t0.Add(3 * time.Second)) {
+		t.Errorf("after a pause: %v, want one second on from where it stood", got)
+	}
+}
+
+// A switch for a game waits while a lock key is held and is made at the first
+// poll after.
+func TestGameStartWaitsForAHeldLockKey(t *testing.T) {
+	test(t, func(h *harness) {
+		h.lockHeld = func() bool {
+			at := time.Since(h.start)
+			return at >= 1500*time.Millisecond && at < 4500*time.Millisecond
+		}
+		h.onPoll[1] = func() { h.running[game] = true }
+		h.onPoll[4] = h.cancel
+		h.run(testConfig())
+		h.want("poll", "open", "notify", "fresh 0",
+			"poll",
+			"poll",
+			"poll", "switch 2",
+			"poll", "close")
+		h.wantLogged(1, "switching to profile 2")
 	})
 }

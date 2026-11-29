@@ -377,6 +377,53 @@ both are used, for different things:
 | Interface 2 feature reports | `SET_REPORT` / `GET_REPORT` over the control endpoint | reading and presumably writing configuration, at startup | observed (`02-swarm-start-1`) |
 | Interface 1 `0x0d` / `0x85` | interrupt | the `a1` state stream, plus `a3` frames | observed (`00-idle-1`, `02-swarm-start-1`) |
 
+### Lock LED reports during a lighting stream stop the keyboard answering
+
+Measured on 2026-11-29 on one keyboard, first with Commander's stream and its
+log, then with Swarm II's own stream in a capture
+(`52-swarm-start-scrolllock-1`, effect AIMO).
+
+While Scroll Lock is held, Windows repeats the lock LED report to the boot
+keyboard interface: `SET_REPORT` output, `21 09 00 02 03 00 01 00`, one byte
+(`05` or `01` here). One report goes out at the press, the repeats start half
+a second later, about 31 a second, for as long as the key is held. It makes
+no difference that the key was a mouse button sending Scroll Lock.
+
+In the capture, after about nine seconds of holding and releasing:
+
+```
+15:36:24.263  a1 03 written, no 32 03
+15:36:24.263  the LED report sent now completes after 5007 ms; those queued
+              behind it take 5 s each, some fail (c0000004, c0010000)
+15:36:24.566  a1 04 written, 303 ms after bank 3, no answer
+15:36:24.868  a1 05 written, 302 ms later, no answer
+15:36:25.156  32 ff
+15:36:25.158  a1 06            -> 32 ff
+15:36:25.168  a1 01 (next set) -> 32 ff
+15:36:25.171  a1 02            -> 32 ff
+15:36:25.174  a1 03            -> 32 03, and normal from here
+15:36:29.295  the same again, 5.03 s after the first
+15:37:13      SET_REPORT 0x11 times out after 5 s, five times
+15:37:52      SET_REPORT 0x06 times out after 5 s, five times
+```
+
+| Finding | Status |
+|---|---|
+| A held lock key makes Windows send the LED report about 31 times a second, from half a second after the press | observed (`52-swarm-start-scrolllock-1`) |
+| With a lighting stream running, the keyboard then stops acknowledging the stream for about 0.9 s at a time, and afterwards answers `32 ff` to the next four frames before normal acknowledgements return | observed (same capture; Commander's log shows the same `32 ff`) |
+| From then on feature reports on interface 2 are not answered (each times out after 5 s) until the keyboard is unplugged; the stream stays acknowledged, typing works, and the lock icons on the screen no longer follow | observed with Swarm II (capture) and with Commander (log, and the owner's view of the screen) |
+| Swarm II is hit the same way: its profile switch and stored lighting write failed in the capture | observed |
+| Without a stream the same key presses do no harm: with Commander closed, and with Commander open on a profile without lighting, the icons kept following and commands were answered afterwards | observed (owner, Commander's log), no capture |
+| A single short press during a stream did no harm | observed once (Commander's log) |
+| Swarm II waits about 300 ms for an acknowledgement and then writes the next bank all the same; it does not drop the rest of the set | observed (same capture) |
+| `32 ff` means "taken while the frames before were not acknowledged" | hypothesis |
+| Why the pause repeats 5 s later, and what exactly sets it off (which of the reports, at what moment in a set) | unknown |
+
+Commander therefore sends no lighting while Scroll Lock, Num Lock or Caps Lock
+is held (it asks Windows for the state of those keys once a frame) and writes a
+set the way Swarm II does. With that, a held Scroll Lock during a stream left
+the commands answered in the first tests (2026-11-29, minutes, not hours).
+
 ### Reading configuration: the selector register
 
 At startup Swarm II reads a long list of configuration blocks. Each read is
@@ -1480,7 +1527,9 @@ the keyboard reports everything Swarm II gets.
 Commands identified as firmware update, bootloader entry or factory reset.
 These are never replayed and never implemented in the library.
 
-_No command identified yet._
+| Command | What it is | Status |
+|---|---|---|
+| `SET_REPORT 0xa5`, 4 bytes `a5 f2 00 00` | Swarm II's "reset to default" for the whole keyboard: the only write it made for it, at the moment the owner chose the reset; afterwards the names read `DEFAULT 01` to `DEFAULT 05` and every profile's tables and stored lighting were the factory ones, none of which Swarm II wrote | observed once (`53-swarm-replug-reset-buttons-1`); the meaning of byte 1 is unknown |
 
 Known to exist, and never to be triggered from this project:
 

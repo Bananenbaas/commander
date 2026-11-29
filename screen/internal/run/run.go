@@ -127,6 +127,12 @@ type Deps struct {
 	// the last one reported, first with {Profile: -1, Waiting: "keyboard"}
 	// before the keyboard is opened for the first time. Nil: no reports.
 	Status func(Status)
+	// LockHeld reports whether Scroll Lock, Num Lock or Caps Lock is held
+	// down on any keyboard or mouse (nil: never). While one is, and for
+	// lockWait after, no lighting and no mixer page is sent and the profile
+	// is not switched for a game: see lockWait. It is asked about once per
+	// lighting frame.
+	LockHeld func() bool
 	// Resume is the profile to keep from an earlier Run in this process;
 	// nil: none. It is used at the first attempt to open the keyboard only,
 	// and dropped when Swarm II runs before that.
@@ -240,6 +246,14 @@ type loop struct {
 	ackLogged  bool                         // a missing acknowledgement was logged since the keyboard was opened
 	ackMissed  int                          // missing acknowledgements since ackSince, not yet logged
 	ackSince   time.Time                    // when the missing acknowledgements were last logged
+	lockHeld   func() bool                  // Deps.LockHeld
+	lockOn     bool                         // a lock key was held when last asked
+	lockUntil  time.Time                    // nothing is sent before this: lockWait after a lock key was last seen held
+	lockLogged bool                         // a pause for a lock key was logged since the keyboard was opened
+	lockPauses int                          // pauses for a lock key since lockSince, not yet logged
+	lockSince  time.Time                    // when the pauses were last logged
+	pausedAt   time.Time                    // since when lighting is paused for a lock key; zero when it is not
+	lag        time.Duration                // how long lighting was paused for a lock key in all: see lightTime
 	brightMsg  string                       // why report 0x11 could not be read, as last logged
 	profNames  [5]string                    // the profile names read when the keyboard was opened; "" when unknown
 	stored     map[byte]*proto.LightPayload // each profile's 0x11 colours read since the keyboard was opened, unscaled
@@ -359,7 +373,7 @@ func newLoop(cfg *layout.Config, d Deps) (*loop, error) {
 	l := &loop{
 		cfg: cfg, open: d.Open, status: d.Status, running: d.Running, now: d.Now, every: d.Poll, logf: d.Logf,
 		buttons: map[spot]layout.Button{}, chords: map[spot]action.Chord{}, held: map[spot]action.Chord{},
-		flips: map[spot]string{}, wasRunning: map[string]bool{}, resume: d.Resume,
+		flips: map[spot]string{}, wasRunning: map[string]bool{}, resume: d.Resume, lockHeld: d.LockHeld,
 	}
 	if d.Light != nil && anyLit(cfg.Profiles) {
 		l.eng, l.keys = d.Light, d.Keys
@@ -603,6 +617,9 @@ func (l *loop) poll(ctx context.Context) {
 		l.ready()
 		return
 	}
+	if l.locked() {
+		return // not while a lock key is held (see lockWait); the next poll tries again
+	}
 	l.logf("switching to %s", l.prof(want))
 	if l.switchTo(ctx, want, switchPlain) {
 		l.ready()
@@ -685,7 +702,7 @@ func (l *loop) connect(ctx context.Context) {
 	// The keyboard answers; the status follows once the switch is done.
 	l.failures = 0
 	l.resume = nil // the connect switches now: the resume is used up
-	l.nextFrame, l.streamed, l.ackLogged = l.now().Add(quiet), false, false
+	l.nextFrame, l.streamed, l.ackLogged, l.lockLogged = l.now().Add(quiet), false, false, false
 	l.mix.after = l.now().Add(quiet)
 	l.readNames()
 	if !l.switchTo(ctx, target, how) {

@@ -132,7 +132,7 @@ func (l *loop) mixerKB() (mixerKeyboard, bool) {
 func (l *loop) mixStep(ctx context.Context) {
 	m := &l.mix
 	mk, ok := l.mixerKB()
-	if !ok || !m.dirty || l.now().Before(m.after) {
+	if !ok || !m.dirty || l.now().Before(m.after) || l.locked() {
 		return
 	}
 	m.dirty = false

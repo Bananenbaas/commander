@@ -47,6 +47,10 @@ func LightFrames(p *LightPayload) [6][64]byte {
 // IsLightAck reports whether fr is the acknowledgement of bank.
 func IsLightAck(fr [64]byte, bank byte) bool { return fr[0] == 0x32 && fr[1] == bank }
 
+// IsLightLate reports whether fr is the answer the keyboard gives in place of
+// an acknowledgement once it takes frames again after a pause: 32 ff.
+func IsLightLate(fr [64]byte) bool { return fr[0] == 0x32 && fr[1] == 0xff }
+
 // Lights11 parses report 0x11, given as GetFeature returns it (report ID
 // first): the stored colours, bytes 10 to 345, in the layout of the a1
 // payload's first 336 bytes (the 24-byte tail stays zero), and the brightness

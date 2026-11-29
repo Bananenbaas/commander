@@ -1033,3 +1033,19 @@ func TestSeenProfile(t *testing.T) {
 		t.Fatalf("after a wait: %d %v, want 2", p, ok)
 	}
 }
+
+// A set of which no frame was answered says so; one answered in part does not.
+func TestStreamLightsTellsASilentSet(t *testing.T) {
+	var p proto.LightPayload
+	silent := &device.Fake{}
+	k, _ := newTest(silent)
+	if err := k.StreamLights(&p); !errors.Is(err, ErrStreamSilent) || !errors.Is(err, device.ErrTimeout) {
+		t.Errorf("err = %v, want ErrStreamSilent and a timeout", err)
+	}
+	part := &device.Fake{}
+	part.QueueStream(lightAck(1), lightAck(2))
+	k, _ = newTest(part)
+	if err := k.StreamLights(&p); errors.Is(err, ErrStreamSilent) || !errors.Is(err, device.ErrTimeout) {
+		t.Errorf("err = %v, want a timeout that is not ErrStreamSilent", err)
+	}
+}

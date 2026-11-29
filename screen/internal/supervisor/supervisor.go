@@ -666,6 +666,8 @@ func (s *Supervisor) runLoop(exec *action.Executor) func(context.Context, *layou
 			Resume:  resume,
 			Audio:   s.audio,
 			Trace:   s.trace,
+			// Asked also without lighting: the mixer page waits for it too.
+			LockHeld: keys.LockHeld,
 		}
 		stacks := map[byte]*light.Stack{}
 		for _, p := range cfg.Profiles {

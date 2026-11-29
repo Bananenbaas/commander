@@ -30,6 +30,9 @@ var (
 	// device.ErrTimeout, which StreamLights keeps for a missed
 	// acknowledgement.
 	ErrStreamStalled = errors.New("keyboard: the keyboard did not take the lighting frame")
+	// ErrStreamSilent means the keyboard answered none of the six frames of
+	// a lighting set. The error that wraps it wraps device.ErrTimeout too.
+	ErrStreamSilent = errors.New("keyboard: no frame of the lighting set was answered")
 )
 
 const (
@@ -438,7 +441,7 @@ func (k *KB) WriteTypes(t *proto.Table25) error {
 }
 
 const (
-	lightAckTimeout = 50 * time.Millisecond
+	lightAckTimeout = 300 * time.Millisecond // as Swarm II was seen waiting
 	selLights       = 0xb0
 	lightsID        = 0x11
 )
@@ -446,13 +449,18 @@ const (
 // StreamLights writes the six a1 frames of p, each followed by its
 // acknowledgement. Anything else read while waiting is dropped. A set is never
 // left half-written, because the keyboard then waits for the rest and ignores
-// later sets: once one acknowledgement is missing, the remaining banks are
-// written without waiting for theirs, frames still queued are dropped, and an
-// error wrapping device.ErrTimeout names the first bank not acknowledged. A
-// write that fails returns at once: a write that times out wraps
-// ErrStreamStalled (and not device.ErrTimeout), any other error is passed on.
+// later sets. It is sent the way Swarm II was seen sending it while the
+// keyboard paused (capture 52): a bank that is not answered within
+// lightAckTimeout is followed by the next one all the same, each waited for
+// as long, and 32 ff, which the keyboard sends once it takes frames again,
+// counts as an answer from then on. Frames still queued are dropped then, and
+// an error wrapping device.ErrTimeout names the first bank not acknowledged;
+// it wraps ErrStreamSilent too when no bank was answered. A write that fails
+// returns at once: a write that times out wraps ErrStreamStalled (and not
+// device.ErrTimeout), any other error is passed on.
 func (k *KB) StreamLights(p *proto.LightPayload) error {
 	var missed error
+	answered := 0
 	for i, f := range proto.LightFrames(p) {
 		bank := byte(i + 1)
 		if err := k.d.WriteStream(f); err != nil {
@@ -461,32 +469,38 @@ func (k *KB) StreamLights(p *proto.LightPayload) error {
 			}
 			return fmt.Errorf("keyboard: lighting bank %d: %w", bank, err)
 		}
-		if missed != nil {
-			continue
-		}
 		deadline := k.now().Add(lightAckTimeout)
-		for acked := false; !acked && missed == nil; {
-			remaining := deadline.Sub(k.now())
-			if remaining <= 0 {
-				missed = fmt.Errorf("keyboard: lighting bank %d not acknowledged: %w", bank, device.ErrTimeout)
+		for {
+			var fr [64]byte
+			err := error(device.ErrTimeout)
+			if remaining := deadline.Sub(k.now()); remaining > 0 {
+				fr, err = k.d.ReadStream(remaining)
+			}
+			if errors.Is(err, device.ErrTimeout) {
+				if missed == nil {
+					missed = fmt.Errorf("keyboard: lighting bank %d acknowledgement: %w", bank, device.ErrTimeout)
+				}
 				break
 			}
-			fr, err := k.d.ReadStream(remaining)
-			if errors.Is(err, device.ErrTimeout) {
-				missed = fmt.Errorf("keyboard: lighting bank %d acknowledgement: %w", bank, err)
-			} else if err != nil {
+			if err != nil {
 				return fmt.Errorf("keyboard: lighting bank %d acknowledgement: %w", bank, err)
-			} else {
-				acked = proto.IsLightAck(fr, bank)
+			}
+			if proto.IsLightAck(fr, bank) || missed != nil && proto.IsLightLate(fr) {
+				answered++
+				break
 			}
 		}
 	}
-	if missed != nil {
-		for i := 0; i < maxDrain; i++ {
-			if _, err := k.d.ReadStream(drainTimeout); err != nil {
-				break
-			}
+	if missed == nil {
+		return nil
+	}
+	for i := 0; i < maxDrain; i++ {
+		if _, err := k.d.ReadStream(drainTimeout); err != nil {
+			break
 		}
+	}
+	if answered == 0 {
+		return fmt.Errorf("%w (%w)", missed, ErrStreamSilent)
 	}
 	return missed
 }
