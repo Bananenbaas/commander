@@ -127,8 +127,9 @@ type State struct {
 	// be read, with Err saying so.
 	Rest bool
 	// RestKind says how the rest began: defaults.RestDefaults (the defaults
-	// were restored) or defaults.RestAsIs (the keyboard was kept as it
-	// is); "" while not at rest, and when the marker could not be read.
+	// were restored), defaults.RestAsIs (the keyboard was kept as it is) or
+	// defaults.RestFactory (the keyboard was factory reset); "" while not at
+	// rest, and when the marker could not be read.
 	RestKind string
 	// Changed is set while the keyboard does not hold Commander's layout,
 	// until the player has chosen what to do. It is kept in the folder, so
@@ -136,8 +137,9 @@ type State struct {
 	Changed bool
 	// ChangedBy says why Changed is set: defaults.ChangedFound (the
 	// comparison found the keyboard changed) or defaults.ChangedUnfinished
-	// (restoring the defaults or putting the profiles back did not finish);
-	// "" while Changed is not set.
+	// (restoring the defaults or putting the profiles back did not finish,
+	// or the keyboard did not answer after a factory reset); "" while
+	// Changed is not set.
 	ChangedBy string
 	// Defaults is set on what work for the defaults reports: its Applying
 	// state, and the one State with its outcome (Note or Err). It tells
@@ -149,6 +151,9 @@ type State struct {
 // applied. It does not say "saved": an Apply asked from the tray saved
 // nothing.
 const RestNote = "Commander is not using the KB7. Nothing goes on it until you put your Commander profiles back."
+
+// FactoryResetNote is State.Note after a factory reset that worked.
+const FactoryResetNote = "the KB7 is reset to factory settings"
 
 // DefaultsJob is keyboard work for the defaults that the loop is stopped for.
 type DefaultsJob int
@@ -162,6 +167,9 @@ const (
 	Keep
 	// SaveAgain saves the keyboard as it is now as the defaults.
 	SaveAgain
+	// Reset sends the keyboard's own factory reset, which the player asked
+	// for, and empties the ledger. It is no step of any other job.
+	Reset
 )
 
 func (j DefaultsJob) String() string {
@@ -172,6 +180,8 @@ func (j DefaultsJob) String() string {
 		return "keep the keyboard as it is"
 	case SaveAgain:
 		return "save the keyboard as it is now as the defaults"
+	case Reset:
+		return "factory reset the KB7"
 	}
 	return fmt.Sprintf("job %d", int(j))
 }
@@ -206,6 +216,8 @@ type Options struct {
 	// which refuses while Swarm II runs). began says that a table was sent
 	// to the keyboard, also when the work failed after that: the keyboard
 	// may then hold part of the defaults. Only WriteBack writes tables.
+	// For Reset began says that the factory reset was sent, and its summary
+	// is not used: the note is FactoryResetNote.
 	// doubt: the record of the picture slots is not trusted. Going to rest
 	// afterwards is the supervisor's. It stops between two profiles once ctx
 	// ends, never within one.
@@ -252,6 +264,7 @@ const (
 	opPutProfilesBack
 	opKeepAsIs
 	opSaveAgain
+	opFactoryReset
 )
 
 // loopRun is a running loop.
@@ -272,7 +285,8 @@ type applyResult struct {
 	prev    State // the state before work for the defaults began
 	summary string
 	err     error
-	// began says that work for the defaults sent a table to the keyboard.
+	// began says that work for the defaults sent a table to the keyboard,
+	// or the factory reset.
 	began bool
 }
 
@@ -506,6 +520,18 @@ func (s *Supervisor) KeepAsIs() { s.push(opKeepAsIs) }
 // is now as the defaults. Afterwards Commander is at rest or running as it
 // was before.
 func (s *Supervisor) SaveDefaultsAgain() { s.push(opSaveAgain) }
+
+// FactoryReset asks Serve to stop the loop and send the keyboard's own
+// factory reset, which erases everything stored on it. It is for the
+// player's explicit request only: nothing in Commander asks for it by
+// itself. When it worked Commander goes to rest, with RestKind
+// defaults.RestFactory, Changed ends and the note is FactoryResetNote; the
+// rest ends by PutProfilesBack, as any other. When it failed before the
+// reset was sent nothing changes: Err says why, and the loop starts again
+// unless Commander was at rest. When it failed after the reset was sent,
+// what the keyboard holds is not known: State.Changed is set with ChangedBy
+// unfinished, and Err says that the reset was sent.
+func (s *Supervisor) FactoryReset() { s.push(opFactoryReset) }
 
 // Stop asks Serve to stop the loop and return.
 func (s *Supervisor) Stop() { s.push(opStop) }
@@ -774,7 +800,7 @@ func (s *Supervisor) runQueue(ctx context.Context) bool {
 			return true
 		case opReload:
 			s.reload(ctx)
-		case opApply, opPutProfilesBack, opRestoreDefaults, opKeepAsIs, opSaveAgain:
+		case opApply, opPutProfilesBack, opRestoreDefaults, opKeepAsIs, opSaveAgain, opFactoryReset:
 			if why := s.overtaken(o); why != "" {
 				s.logf("%s", why)
 				continue
@@ -1058,6 +1084,8 @@ func jobOf(o op) (DefaultsJob, bool) {
 		return Keep, true
 	case opSaveAgain:
 		return SaveAgain, true
+	case opFactoryReset:
+		return Reset, true
 	}
 	return 0, false
 }
@@ -1076,9 +1104,10 @@ func (s *Supervisor) startDefaults(ctx context.Context, o op) {
 	// while stopping still counts for the doubt below.
 	prev := s.current()
 	s.applyFrom, s.applyOn = apply.NoProfile, apply.NoProfile
-	if job == WriteBack && s.resume != nil {
+	if (job == WriteBack || job == Reset) && s.resume != nil {
 		// Writing the defaults switches through every profile, as an
-		// Apply may; reading it switches nothing.
+		// Apply may, and where the keyboard is after a factory reset is not
+		// known; reading it switches nothing.
 		if s.resume.Active {
 			s.applyFrom = int(s.resume.Profile)
 		}
@@ -1105,10 +1134,14 @@ func (s *Supervisor) current() State {
 }
 
 // defaultsEnded reports the outcome of work for the defaults. Restoring the
-// defaults and keeping the keyboard as it is end in the rest when they
-// worked: the marker is written, also when Serve is stopping, and no loop is
-// started. Otherwise things go on as they were: the loop that was stopped
-// starts again, or the state is Resting or Failed as before.
+// defaults, keeping the keyboard as it is and a factory reset end in the
+// rest when they worked: the marker is written, also when Serve is stopping,
+// and no loop is started. Otherwise things go on as they were: the loop that
+// was stopped starts again, or the state is Resting or Failed as before.
+//
+// A factory reset that failed after the reset was sent sets Changed, as
+// unfinished: what the keyboard holds is then not known. When it failed
+// before that, nothing was sent and nothing changes.
 //
 // Restoring the defaults that failed after a table was sent may have written
 // some profiles: Changed is set, as unfinished, so that the player is asked
@@ -1123,23 +1156,34 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 	if s.resume != nil && s.applyOn >= 0 {
 		s.resume.Known, s.resume.On = true, byte(s.applyOn)
 	}
+	if job == Reset && r.err == nil {
+		r.summary = FactoryResetNote
+	}
 	if r.summary != "" {
 		s.logf("keyboard defaults: %s", r.summary)
 	}
 	errMsg := ""
-	// How the rest begins: with the defaults restored, or with the keyboard
-	// kept as it is.
+	// How the rest begins: with the defaults restored, with the keyboard
+	// kept as it is, or with a factory reset.
 	kind := defaults.RestDefaults
-	if job == Keep {
+	switch job {
+	case Keep:
 		kind = defaults.RestAsIs
+	case Reset:
+		kind = defaults.RestFactory
 	}
 	switch {
 	case r.err != nil:
-		errMsg = map[DefaultsJob]string{
+		lead := map[DefaultsJob]string{
 			WriteBack: "restoring the keyboard defaults stopped: ",
 			Keep:      "Commander still uses the KB7: ",
 			SaveAgain: "the keyboard defaults were not saved: ",
-		}[job] + oneLine(r.err)
+			Reset:     "the factory reset did not start: ",
+		}[job]
+		if job == Reset && r.began {
+			lead = "the factory reset was sent, but the keyboard did not answer afterwards: "
+		}
+		errMsg = lead + oneLine(r.err)
 	case job != SaveAgain:
 		if err := defaults.SetRest(s.dir, kind); err != nil {
 			r.err = err
@@ -1154,7 +1198,7 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 	s.update(func(st *State) bool {
 		switch {
 		case r.err != nil:
-			if job == WriteBack && r.began {
+			if (job == WriteBack || job == Reset) && r.began {
 				s.markChanged(st, defaults.ChangedUnfinished)
 			}
 		case job != SaveAgain:
@@ -1330,15 +1374,19 @@ var errDefaultsStopped = errors.New("stopped between two profiles; the ledger is
 //     which it opens and reads only when there are no defaults yet
 //     (apply.KeepAsIs);
 //   - SaveAgain opens the keyboard and saves it as it is now as the
-//     defaults (apply.SaveDefaultsAgain).
+//     defaults (apply.SaveDefaultsAgain);
+//   - Reset opens the keyboard and sends its factory reset, which empties
+//     and saves the ledger (apply.FactoryReset).
 //
 // It gives no summary with an error. began is that of the report of
-// apply.RestoreDefaults; Keep and SaveAgain write nothing to the keyboard.
+// apply.RestoreDefaults or apply.FactoryReset; Keep and SaveAgain write
+// nothing to the keyboard.
 func (s *Supervisor) defaultsWork(ctx context.Context, job DefaultsJob, doubt bool) (string, bool, error) {
 	what := map[DefaultsJob]string{
 		WriteBack: "restore the keyboard defaults",
 		Keep:      "keep the keyboard as it is",
 		SaveAgain: "save the keyboard defaults",
+		Reset:     "factory reset the KB7",
 	}[job]
 	if err := access.RefuseWhileSwarm(what); err != nil {
 		return "", false, err
@@ -1413,6 +1461,24 @@ func (s *Supervisor) defaultsWork(ctx context.Context, job DefaultsJob, doubt bo
 			s.logf("the defaults saved before are kept in %s", kept)
 		}
 		return savedLine(s.dir), false, nil
+	case Reset:
+		l, save, err := access.LoadLedger(s.dir)
+		if err != nil {
+			return "", false, err
+		}
+		kb, err := access.OpenKeyboardTraced(s.trace, "factory reset")
+		if err != nil {
+			return "", false, err
+		}
+		defer kb.Close()
+		rep, err := apply.FactoryReset(ctx, kb, l, save)
+		for _, n := range rep.Notes {
+			s.logf("note: %s", n)
+		}
+		if err != nil {
+			return "", rep.Began, err
+		}
+		return FactoryResetNote, rep.Began, nil
 	}
 	return "", false, fmt.Errorf("unknown work for the defaults: %d", int(job))
 }

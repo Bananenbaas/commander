@@ -30,3 +30,9 @@ func TestFrames(t *testing.T) {
 	eq(t, WidgetType(6, 0x05, 0x06), "35 0c 01 06 01 00 05 00 06 00 54 00")
 	eq(t, WidgetType(2, 0x39, 0x00), "35 0c 01 02 01 00 39 00 00 00 7e 00")
 }
+
+// The factory reset is the four bytes Swarm II was seen writing for its
+// "reset to default", and nothing else.
+func TestFactoryReset(t *testing.T) {
+	eq(t, FactoryReset(), "a5 f2 00 00")
+}

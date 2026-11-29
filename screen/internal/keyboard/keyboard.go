@@ -574,6 +574,25 @@ func (k *KB) checkStatus(what string) error {
 	return nil
 }
 
+// FactoryReset sends the keyboard's own reset, the feature report
+// a5 f2 00 00, and nothing else: no read and no wait, which are the
+// caller's. It is sent only on the player's explicit request, never as a
+// step of other work.
+//
+// Measured twice, as the whole of Swarm II's "reset to default" (captures
+// 53-swarm-replug-reset-buttons-1 and 57-swarm-full-reset-close-1): 2.7 s
+// after it the keyboard took the next command (0x0e) normally, and
+// afterwards the names read DEFAULT 01 to DEFAULT 05 and all sixteen tables
+// were the factory ones. What else it erases is not known, and it cannot be
+// undone.
+func (k *KB) FactoryReset() error {
+	k.settle()
+	if err := k.d.SetFeature(proto.FactoryReset()); err != nil {
+		return fmt.Errorf("keyboard: sending the factory reset: %w", err)
+	}
+	return nil
+}
+
 // WriteMixerList writes report 0x28, the rows of the volume mixer page (see
 // proto.MixerList), and then reads the status register as Swarm II does,
 // which must read 05 01 00 00.

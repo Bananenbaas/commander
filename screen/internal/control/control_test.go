@@ -86,7 +86,7 @@ type fake struct {
 }
 
 // requests counts the requests for the defaults handed to Commander.
-type requests struct{ restoreDefaults, putProfilesBack, keepAsIs, saveAgain int }
+type requests struct{ restoreDefaults, putProfilesBack, keepAsIs, saveAgain, factoryReset int }
 
 func (f *fake) deps(dir string) Deps {
 	return Deps{
@@ -123,6 +123,7 @@ func (f *fake) deps(dir string) Deps {
 		PutProfilesBack:   func() { f.asked.putProfilesBack++ },
 		KeepAsIs:          func() { f.asked.keepAsIs++ },
 		SaveDefaultsAgain: func() { f.asked.saveAgain++ },
+		FactoryReset:      func() { f.asked.factoryReset++ },
 	}
 }
 
@@ -569,7 +570,7 @@ func TestStateCarriesRestAndChanged(t *testing.T) {
 	if kb["rest"] != true || kb["restKind"] != "" || kb["changed"] != false || kb["connected"] != false {
 		t.Errorf("at rest: keyboard %v, want rest true without a kind, changed and connected false", kb)
 	}
-	for _, kind := range []string{defaults.RestDefaults, defaults.RestAsIs} {
+	for _, kind := range []string{defaults.RestDefaults, defaults.RestAsIs, defaults.RestFactory} {
 		s.SetState(supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, RestKind: kind})
 		kb = call(t, s, "state", "")["keyboard"].(map[string]any)
 		if kb["rest"] != true || kb["restKind"] != kind {
@@ -621,6 +622,10 @@ func TestStatusTextAtRest(t *testing.T) {
 		t.Errorf("StatusText with an error = %q, want %q", got, want)
 	}
 	// A keyboard that was kept as it is is not on its defaults.
+	st = supervisor.State{Phase: supervisor.Resting, Run: run.Status{Profile: -1}, Rest: true, RestKind: defaults.RestFactory}
+	if got, want := StatusText(st), "KB7 on factory settings"; got != want {
+		t.Errorf("StatusText after a factory reset = %q, want %q", got, want)
+	}
 	st = supervisor.State{Phase: supervisor.Resting, Run: run.Status{Profile: -1}, Rest: true, RestKind: defaults.RestAsIs}
 	if got, want := StatusText(st), "KB7 not in use by Commander"; got != want {
 		t.Errorf("StatusText = %q, want %q", got, want)

@@ -50,6 +50,7 @@ func TestTipFor(t *testing.T) {
 		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true}, "Commander: KB7 on keyboard defaults"},
 		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, RestKind: defaults.RestDefaults}, "Commander: KB7 on keyboard defaults"},
 		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, RestKind: defaults.RestAsIs}, "Commander: KB7 not in use by Commander"},
+		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, RestKind: defaults.RestFactory}, "Commander: KB7 on factory settings"},
 	}
 	for _, c := range cases {
 		if got := tipFor(c.st); got != c.want {
@@ -152,6 +153,18 @@ func TestBalloonsFor(t *testing.T) {
 		{"the same note from an Apply", supervisor.State{Phase: supervisor.Applying, Run: none},
 			supervisor.State{Phase: supervisor.Running, Run: none, Note: "keyboard defaults saved (the keyboard as Commander found it)"},
 			[]balloon{{"Buttons applied", "keyboard defaults saved (the keyboard as Commander found it)"}}},
+		// A factory reset is work for the defaults: its note and its
+		// failures are Commander's, and one that got no answer raises the
+		// notice too.
+		{"factory reset done", supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true},
+			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, RestKind: defaults.RestFactory, Note: "the KB7 is reset to factory settings", Defaults: true},
+			[]balloon{{"Commander", "the KB7 is reset to factory settings"}}},
+		{"factory reset did not start", supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true},
+			supervisor.State{Phase: supervisor.Running, Run: none, Err: "the factory reset did not start: x", Defaults: true},
+			[]balloon{{"Commander", "the factory reset did not start: x"}}},
+		{"factory reset without an answer", supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true},
+			supervisor.State{Phase: supervisor.Running, Run: none, Err: "the factory reset was sent, but the keyboard did not answer afterwards: x", Defaults: true, Changed: true, ChangedBy: defaults.ChangedUnfinished},
+			[]balloon{{"Commander", "the factory reset was sent, but the keyboard did not answer afterwards: x"}, {changedTitle, unfinishedText}}},
 		{"restoring the defaults failed", supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true},
 			supervisor.State{Phase: supervisor.Running, Run: none, Err: "restoring the keyboard defaults stopped: x", Defaults: true},
 			[]balloon{{"Commander", "restoring the keyboard defaults stopped: x"}}},

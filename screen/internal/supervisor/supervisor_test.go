@@ -215,8 +215,9 @@ func (f *fake) defaults(ctx context.Context, job DefaultsJob, doubt bool) (strin
 		close(f.defaultsStarted)
 	}
 	d, err, sum := f.defaultsFor, f.defaultsErr, f.summaryOf
-	// Only restoring the defaults writes tables.
-	began := job == WriteBack && !f.noWrite
+	// Only restoring the defaults writes tables; a factory reset sends the
+	// reset.
+	began := (job == WriteBack || job == Reset) && !f.noWrite
 	f.mu.Unlock()
 	time.Sleep(d)
 	f.mu.Lock()

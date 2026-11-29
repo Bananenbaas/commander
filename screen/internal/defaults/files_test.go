@@ -393,6 +393,31 @@ func TestRestKindOfAnOldMarker(t *testing.T) {
 	}
 }
 
+// A rest that began with a factory reset is a kind of its own, and is kept
+// by the marker as the word "factory".
+func TestRestKindFactory(t *testing.T) {
+	dir := t.TempDir()
+	if err := SetRest(dir, RestFactory); err != nil {
+		t.Fatal(err)
+	}
+	if on, err := AtRest(dir); err != nil || !on {
+		t.Errorf("AtRest = %v, %v after SetRest(RestFactory)", on, err)
+	}
+	if kind, err := RestKind(dir); err != nil || kind != RestFactory {
+		t.Errorf("RestKind = %q, %v after SetRest(RestFactory)", kind, err)
+	}
+	data, err := os.ReadFile(filepath.Join(Dir(dir), "rest"))
+	if err != nil || string(data) != "factory\n" {
+		t.Errorf("the marker holds %q, %v, want the word factory", data, err)
+	}
+	if err := SetRest(dir, ""); err != nil {
+		t.Fatal(err)
+	}
+	if kind, err := RestKind(dir); err != nil || kind != "" {
+		t.Errorf(`RestKind = %q, %v after SetRest("")`, kind, err)
+	}
+}
+
 // A marker that is there and cannot be read is an error, not "no rest".
 func TestRestMarkerThatCannotBeRead(t *testing.T) {
 	dir := t.TempDir()

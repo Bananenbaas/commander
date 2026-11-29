@@ -86,6 +86,8 @@ func execute(c command, stdout, stderr io.Writer) error {
 		return doRestore(c, stdout)
 	case "defaults":
 		return doDefaults(c, stdout)
+	case "factory-reset":
+		return doFactoryReset(c, stdout)
 	case "run":
 		return doRun(c, stderr)
 	case "keytest":
@@ -193,10 +195,12 @@ func refuseWhileRun(dir string) error {
 }
 
 // The errors reported by a plain apply while the folder is at rest: with the
-// defaults restored, and with the keyboard kept as it is.
+// defaults restored, with the keyboard kept as it is, and after a factory
+// reset.
 var (
-	errAtRest     = errors.New("the KB7 is on its defaults and Commander is not using it; kb7screen apply <config> --full puts the Commander profiles on it again")
-	errAtRestAsIs = errors.New("Commander is not using the KB7; kb7screen apply <config> --full puts the Commander profiles on it again")
+	errAtRest        = errors.New("the KB7 is on its defaults and Commander is not using it; kb7screen apply <config> --full puts the Commander profiles on it again")
+	errAtRestAsIs    = errors.New("Commander is not using the KB7; kb7screen apply <config> --full puts the Commander profiles on it again")
+	errAtRestFactory = errors.New("the KB7 is on factory settings and Commander is not using it; kb7screen apply <config> --full puts the Commander profiles on it again")
 )
 
 // refuseAtRest refuses a plain apply while the folder is at rest, and
@@ -214,6 +218,8 @@ func refuseAtRest(dir string, full bool) (rest bool, err error) {
 		return rest, nil
 	case kind == defaults.RestAsIs:
 		return rest, errAtRestAsIs
+	case kind == defaults.RestFactory:
+		return rest, errAtRestFactory
 	}
 	return rest, errAtRest
 }
@@ -494,7 +500,81 @@ func defaultsDone(stdout io.Writer, dir string) {
 		}
 	}
 	fmt.Fprintf(stdout, "The KB7 is on its defaults%s.\n", kind)
-	fmt.Fprintln(stdout, "Commander and kb7screen run leave it alone until kb7screen apply <config> --full.")
+	fmt.Fprintln(stdout, leftAlone)
+}
+
+// leftAlone says how the rest that kb7screen defaults and kb7screen
+// factory-reset begin is ended.
+const leftAlone = "Commander and kb7screen run leave it alone until kb7screen apply <config> --full."
+
+// errResetNeedsYes refuses a factory reset that was not confirmed.
+var errResetNeedsYes = errors.New("this erases everything stored on the KB7 and cannot be undone; add --yes to do it")
+
+// doFactoryReset sends the keyboard's own factory reset and puts the folder
+// to rest. It is the one command that erases what kb7screen did not write,
+// so it does nothing without --yes: it then says what it would do. It does
+// not need the layouts to load.
+func doFactoryReset(c command, stdout io.Writer) error {
+	dir, err := filepath.Abs(c.config)
+	if err != nil {
+		return err
+	}
+	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+		return fmt.Errorf("%s is not a folder", c.config)
+	}
+	if !c.yes {
+		fmt.Fprintln(stdout, "kb7screen factory-reset would factory reset the KB7: it erases everything on the")
+		fmt.Fprintln(stdout, "keyboard and puts it back as it left the factory: buttons, names, lighting")
+		fmt.Fprintln(stdout, "effects, pictures and backgrounds, also what other software put on it.")
+		fmt.Fprintln(stdout, leftAlone)
+		return errResetNeedsYes
+	}
+	if err := access.RefuseWhileSwarm("factory-reset"); err != nil {
+		return err
+	}
+	if err := refuseWhileRun(dir); err != nil {
+		return err
+	}
+	l, save, err := access.LoadLedger(dir)
+	if err != nil {
+		return err
+	}
+	ctx, stop := stopOnSignal()
+	defer stop()
+	kb, err := access.OpenKeyboard()
+	if err != nil {
+		return err
+	}
+	defer kb.Close()
+
+	rep, err := apply.FactoryReset(ctx, kb, l, save)
+	return factoryResetEnded(stdout, dir, rep, finish(stdout, rep, err, save, errRestoreStopped))
+}
+
+// factoryResetEnded closes a factory reset for dir, whose outcome is err.
+// When it worked the folder goes to rest on factory settings, the notice of
+// a changed keyboard ends and it is said so. When it failed after the reset
+// was sent, what the keyboard holds is not known: the changed marker is set
+// to unfinished, so that Commander asks the player what to do with it. When
+// it failed before that, nothing was sent and nothing changes.
+func factoryResetEnded(stdout io.Writer, dir string, rep apply.Report, err error) error {
+	if err != nil {
+		if rep.Began {
+			if merr := defaults.SetChanged(dir, defaults.ChangedUnfinished); merr != nil {
+				return errors.Join(err, merr)
+			}
+		}
+		return err
+	}
+	if err := defaults.SetRest(dir, defaults.RestFactory); err != nil {
+		return err
+	}
+	if err := defaults.SetChanged(dir, ""); err != nil {
+		return err
+	}
+	fmt.Fprintln(stdout, "The KB7 is reset to factory settings.")
+	fmt.Fprintln(stdout, leftAlone)
+	return nil
 }
 
 // The errors reported when apply, restore or defaults was stopped and the
@@ -508,7 +588,8 @@ var (
 // stopOnSignal returns a context that Ctrl+C or a request to terminate
 // cancels; on Windows, closing the console window is such a request. Until
 // stop is called these signals no longer end the program, so apply, restore,
-// defaults and background can stop where nothing is left half done.
+// defaults, factory-reset and background can stop where nothing is left half
+// done.
 func stopOnSignal() (context.Context, context.CancelFunc) {
 	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 }

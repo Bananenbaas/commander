@@ -51,6 +51,7 @@ type Keyboard interface {
 	WriteLightsTable(t *proto.Table11) error
 	ReadNamesTable() (*proto.Table16, error)
 	WriteNamesTable(t *proto.Table16) error
+	FactoryReset() error
 }
 
 // ErrStopped is returned, wrapping the context's error, when Apply or Restore
@@ -82,7 +83,8 @@ type Report struct {
 	Notes             []string       // things the user should know about
 	// Began is set once WriteDefaults has sent its first table to the
 	// keyboard, also when that write failed: from then on the keyboard may
-	// hold part of the defaults.
+	// hold part of the defaults. FactoryReset sets it once the reset is on
+	// its way: from then on the keyboard may have been reset.
 	Began bool
 	// On is the profile Apply left the keyboard on, or NoProfile when that
 	// is not known: no profile was given to start from and none was switched

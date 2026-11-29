@@ -37,6 +37,11 @@ Commands:
                                  names and stored lighting it had before
                                  kb7screen first wrote to it; the keyboard is
                                  then left alone until apply --full
+  factory-reset <config> --yes   factory reset the keyboard: erases everything
+                                 stored on it, also what other software put
+                                 there, and cannot be undone; without --yes it
+                                 only says what it would do; the keyboard is
+                                 then left alone until apply --full
   keytest [--seconds N]          prints the keys pressed on the KB7 for N
                                  seconds (default 20, 1 to 120); nothing is
                                  saved
@@ -53,8 +58,9 @@ Commands:
   reload <config>                ask the run for that folder to read its
                                  configuration again
 
-check, read, apply, restore, defaults, background and clear-launchers refuse to
-start while Swarm II or its device service runs. run waits for them to close.
+check, read, apply, restore, defaults, factory-reset, background and
+clear-launchers refuse to start while Swarm II or its device service runs. run
+waits for them to close.
 
 Flags:
   -h, --help   print this text
@@ -67,6 +73,7 @@ type command struct {
 	config  string // config folder (image file for background), empty for check and read
 	profile int    // read and restore
 	full    bool   // apply
+	yes     bool   // factory-reset
 	out     string // preview
 	seconds int    // keytest
 }
@@ -96,7 +103,7 @@ func parseArgs(args []string) (command, error) {
 	case "check", "keytest", "audio": // audio: a developer check, not in the usage text
 	case "read":
 		needsProfile = true
-	case "preview", "apply", "defaults", "run", "stop", "reload", "background":
+	case "preview", "apply", "defaults", "factory-reset", "run", "stop", "reload", "background":
 		needsConfig = true
 	case "light-preview":
 		needsConfig, needsProfile = true, true
@@ -110,6 +117,7 @@ func parseArgs(args []string) (command, error) {
 	fs.SetOutput(io.Discard)
 	profile := fs.Int("profile", -1, "")
 	full := fs.Bool("full", false, "")
+	yes := fs.Bool("yes", false, "")
 	out := fs.String("out", "", "")
 	seconds := fs.Int("seconds", 20, "")
 	var rest []string
@@ -135,6 +143,9 @@ func parseArgs(args []string) (command, error) {
 	}
 	if set["full"] && c.name != "apply" {
 		return c, fmt.Errorf("%s does not take --full", c.name)
+	}
+	if set["yes"] && c.name != "factory-reset" {
+		return c, fmt.Errorf("%s does not take --yes", c.name)
 	}
 	if set["out"] && c.name != "preview" && c.name != "light-preview" {
 		return c, fmt.Errorf("%s does not take --out", c.name)
@@ -174,6 +185,7 @@ func parseArgs(args []string) (command, error) {
 		return c, fmt.Errorf("%s takes no arguments, got %s", c.name, strings.Join(rest, " "))
 	}
 	c.full = *full
+	c.yes = *yes
 	c.out = *out
 	return c, nil
 }

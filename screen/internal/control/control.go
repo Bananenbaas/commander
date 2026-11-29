@@ -63,14 +63,16 @@ type Deps struct {
 	// DefaultsInfo says what the defaults of the keyboard are; ok is false
 	// when there are none yet. It reads the folder, never the keyboard.
 	DefaultsInfo func() (info defaults.Info, ok bool, err error)
-	// RestoreDefaults, PutProfilesBack, KeepAsIs and SaveDefaultsAgain ask
-	// the supervisor for what their names say; the outcome comes with the
-	// state. Each of these five may be nil: its call then answers that it is
-	// not available.
+	// RestoreDefaults, PutProfilesBack, KeepAsIs, SaveDefaultsAgain and
+	// FactoryReset ask the supervisor for what their names say; the outcome
+	// comes with the state. FactoryReset is handed over only by the call the
+	// window makes after the player confirmed it. Each of these six may be
+	// nil: its call then answers that it is not available.
 	RestoreDefaults   func()
 	PutProfilesBack   func()
 	KeepAsIs          func()
 	SaveDefaultsAgain func()
+	FactoryReset      func()
 }
 
 // Service answers the window's calls and queues its events.
@@ -413,10 +415,13 @@ func StatusText(st supervisor.State) string {
 		return "stopped"
 	case supervisor.Resting:
 		// What is on the keyboard while Commander leaves it alone: its
-		// defaults, which were restored, or whatever something else left on
-		// it.
-		if st.RestKind == defaults.RestAsIs {
+		// defaults, which were restored, whatever something else left on
+		// it, or what a factory reset left.
+		switch st.RestKind {
+		case defaults.RestAsIs:
 			return "KB7 not in use by Commander"
+		case defaults.RestFactory:
+			return "KB7 on factory settings"
 		}
 		return "KB7 on keyboard defaults"
 	}
@@ -433,7 +438,8 @@ type keyboardInfo struct {
 	// profiles are put back.
 	Rest bool `json:"rest"`
 	// RestKind says how that began: defaults.RestDefaults (the defaults were
-	// restored), defaults.RestAsIs (the keyboard was kept as it is) or "".
+	// restored), defaults.RestAsIs (the keyboard was kept as it is),
+	// defaults.RestFactory (the keyboard was factory reset) or "".
 	RestKind string `json:"restKind"`
 	// Changed: the keyboard no longer has the Commander profiles, and the
 	// player has not chosen yet what to do.
@@ -690,6 +696,8 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 		return s.defaultsRequest(call, args, s.d.KeepAsIs)
 	case "saveDefaultsAgain":
 		return s.defaultsRequest(call, args, s.d.SaveDefaultsAgain)
+	case "factoryReset":
+		return s.defaultsRequest(call, args, s.d.FactoryReset)
 	case "openFolder":
 		if err := s.d.Open(s.d.Dir); err != nil {
 			return nil, fmt.Errorf("openFolder: %w", err)

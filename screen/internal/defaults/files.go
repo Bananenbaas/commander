@@ -25,6 +25,7 @@ const (
 const (
 	RestDefaults = "defaults" // the defaults were restored on the keyboard
 	RestAsIs     = "asis"     // the keyboard was kept as something else made it
+	RestFactory  = "factory"  // the keyboard was factory reset on the player's request
 )
 
 // Why the keyboard does not hold Commander's layout, the one word the
@@ -338,8 +339,8 @@ func AtRest(config string) (bool, error) {
 	return err == nil, err
 }
 
-// RestKind says how the rest of config began: RestDefaults or RestAsIs, and
-// "" when Commander is not at rest. A marker that is empty or holds another
+// RestKind says how the rest of config began: RestDefaults, RestAsIs or
+// RestFactory, and "" when Commander is not at rest. A marker that is empty or holds another
 // word, as one written before the kind was recorded, is RestDefaults: the
 // only rest there was then began with the defaults restored.
 func RestKind(config string) (string, error) {
@@ -347,18 +348,19 @@ func RestKind(config string) (string, error) {
 	if err != nil || !ok {
 		return "", err
 	}
-	if word == RestAsIs {
-		return RestAsIs, nil
+	switch word {
+	case RestAsIs, RestFactory:
+		return word, nil
 	}
 	return RestDefaults, nil
 }
 
-// SetRest starts the rest of config with how it began, RestDefaults or
-// RestAsIs, or ends it when kind is empty. Starting it creates defaults/
+// SetRest starts the rest of config with how it began, RestDefaults,
+// RestAsIs or RestFactory, or ends it when kind is empty. Starting it creates defaults/
 // when needed; ending a rest that is not on is no error.
 func SetRest(config, kind string) error {
 	switch kind {
-	case "", RestDefaults, RestAsIs:
+	case "", RestDefaults, RestAsIs, RestFactory:
 		return setMarker(config, restFile, kind)
 	}
 	return fmt.Errorf("defaults: unknown kind of rest %q", kind)

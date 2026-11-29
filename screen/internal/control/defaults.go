@@ -55,8 +55,9 @@ type defaultsInfoOut struct {
 	// defaults.
 	Kind string `json:"kind"`
 	Rest bool   `json:"rest"`
-	// RestKind is defaults.RestDefaults or defaults.RestAsIs while Rest is
-	// set, "" otherwise and when the marker could not be read.
+	// RestKind is defaults.RestDefaults, defaults.RestAsIs or
+	// defaults.RestFactory while Rest is set, "" otherwise and when the
+	// marker could not be read.
 	RestKind string `json:"restKind"`
 	Changed  bool   `json:"changed"`
 	// Busy is set while Commander works on the keyboard: an apply, or the

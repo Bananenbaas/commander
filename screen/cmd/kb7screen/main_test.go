@@ -708,7 +708,7 @@ func TestUsageListsDefaults(t *testing.T) {
 		"defaults <config>",
 		"apply --full",
 		"--full sends every picture again, and is the",
-		"check, read, apply, restore, defaults, background and clear-launchers",
+		"check, read, apply, restore, defaults, factory-reset, background and",
 	} {
 		if !strings.Contains(usageText, want) {
 			t.Errorf("the usage text lacks %q", want)
@@ -726,6 +726,7 @@ func TestRefuseAtRest(t *testing.T) {
 	for kind, want := range map[string]string{
 		defaults.RestDefaults: "the KB7 is on its defaults and Commander is not using it; kb7screen apply <config> --full puts the Commander profiles on it again",
 		defaults.RestAsIs:     "Commander is not using the KB7; kb7screen apply <config> --full puts the Commander profiles on it again",
+		defaults.RestFactory:  "the KB7 is on factory settings and Commander is not using it; kb7screen apply <config> --full puts the Commander profiles on it again",
 	} {
 		if err := defaults.SetRest(dir, kind); err != nil {
 			t.Fatal(err)

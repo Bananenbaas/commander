@@ -39,7 +39,8 @@ import (
 // an event of the keyboard, with no table read between them: the keyboard
 // was seen going deaf for 5 s after the first write it takes then. The calls
 // that end on an event are EnableNotifications and WaitRedraw (the redraw
-// request) and the two switches (the profile confirmation).
+// request) and the two switches (the profile confirmation). The factory
+// reset counts as one too: no table follows it without a read.
 type fakeKB struct {
 	event     bool // an event of the keyboard was waited for and no table was read since
 	t         *testing.T
@@ -62,6 +63,7 @@ type fakeKB struct {
 	activeOnly  bool                    // a 0x11 read gives the active profile's table
 	b16         *proto.Table16          // the 0x16 table, made on the first read
 	namesErr    error                   // returned by WriteNamesTable
+	resetErr    error                   // returned by FactoryReset, which then changes nothing
 
 	queue  []func(p byte) error // type writes not yet taken over
 	redraw bool                 // a type table was taken over since the last redraw wait

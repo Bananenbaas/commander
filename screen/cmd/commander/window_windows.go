@@ -340,6 +340,7 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 
 		DefaultsInfo:      func() (defaults.Info, bool, error) { return defaultsOf(dir) },
 		RestoreDefaults:   sup.RestoreDefaults,
+		FactoryReset:      sup.FactoryReset,
 		PutProfilesBack:   sup.PutProfilesBack,
 		KeepAsIs:          sup.KeepAsIs,
 		SaveDefaultsAgain: sup.SaveDefaultsAgain,

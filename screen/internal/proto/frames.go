@@ -39,6 +39,16 @@ func Select(profile, selector byte) []byte {
 	return []byte{0x05, profile, selector, 0x00}
 }
 
+// FactoryReset builds the feature report that puts the whole keyboard back
+// as it left the factory: the one write Swarm II made for its "reset to
+// default" (captures 53-swarm-replug-reset-buttons-1 and
+// 57-swarm-full-reset-close-1). What bytes 1 to 3 mean is not known. It is
+// sent only on the player's explicit request; see "Factory reset" in
+// docs/PROTOCOL.md.
+func FactoryReset() []byte {
+	return []byte{0xa5, 0xf2, 0x00, 0x00}
+}
+
 // WidgetType builds the frame that sets the widget type and value of the
 // button at position, followed by the 16-bit byte sum of the first ten
 // bytes, little-endian. The frame names no profile and the keyboard queues

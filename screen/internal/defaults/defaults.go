@@ -8,8 +8,9 @@
 //
 //   - rest says that Commander leaves the keyboard alone. "Rest" is the
 //     code's name for that state and is never shown: the words a player
-//     reads for it are "Commander is not using the KB7", or "KB7 on keyboard
-//     defaults" when it began with the defaults restored.
+//     reads for it are "Commander is not using the KB7", "KB7 on keyboard
+//     defaults" when it began with the defaults restored, or "KB7 on factory
+//     settings" when it began with a factory reset.
 //   - changed says that the keyboard no longer holds what Commander wrote.
 //     The words a player reads are "The KB7 no longer has your Commander
 //     profiles."

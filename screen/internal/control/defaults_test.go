@@ -16,9 +16,9 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
-// defaultsCalls are the five calls for the defaults; the last four hand a
+// defaultsCalls are the six calls for the defaults; the last five hand a
 // request to Commander.
-var defaultsCalls = []string{"defaults", "restoreDefaults", "putProfilesBack", "keepAsIs", "saveDefaultsAgain"}
+var defaultsCalls = []string{"defaults", "restoreDefaults", "putProfilesBack", "keepAsIs", "saveDefaultsAgain", "factoryReset"}
 
 // defaultsService is a Service whose fake has factory defaults saved on
 // 29 November 2026, and counts the reloads and applies it is asked for.
@@ -103,6 +103,7 @@ func TestDefaultsRequests(t *testing.T) {
 		"putProfilesBack":   {putProfilesBack: 1},
 		"keepAsIs":          {keepAsIs: 1},
 		"saveDefaultsAgain": {saveAgain: 1},
+		"factoryReset":      {factoryReset: 1},
 	}
 	for _, name := range defaultsCalls[1:] {
 		s, f, c := defaultsService(t)
@@ -150,6 +151,7 @@ func TestDefaultsCallsRefuseAnotherDevice(t *testing.T) {
 func TestDefaultsCallsWithoutCommander(t *testing.T) {
 	d := (&fake{}).deps(writeFolder(t))
 	d.DefaultsInfo, d.RestoreDefaults, d.PutProfilesBack, d.KeepAsIs, d.SaveDefaultsAgain = nil, nil, nil, nil, nil
+	d.FactoryReset = nil
 	s := newService(t, d)
 	want := map[string]any{"ok": false, "error": "Not available."}
 	for _, name := range defaultsCalls {
