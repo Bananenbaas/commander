@@ -439,6 +439,87 @@ func TestPagesHaveSPDX(t *testing.T) {
 	}
 }
 
+// TestWindowGrowsToFitThePage keeps the page's side of the automatic
+// height: it measures what does not fit and posts it to the window.
+func TestWindowGrowsToFitThePage(t *testing.T) {
+	app := page(t, "app.js")
+	for _, want := range []string{
+		`call: "__height"`,
+		"new ResizeObserver(",
+		"main.scrollHeight - main.clientHeight",
+		"nav.scrollHeight - nav.clientHeight",
+		"window.innerHeight + over",
+		"setTimeout(postHeight, 100)",
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+}
+
+// TestScrollBars keeps the scroll bars in Commander's look, with their room
+// always kept so that a page does not move sideways when one appears.
+func TestScrollBars(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		".nav,\n.main { scrollbar-gutter: stable; }",
+		"::-webkit-scrollbar {",
+		"width: var(--scroll);",
+		"::-webkit-scrollbar-track { background: transparent; }",
+		"::-webkit-scrollbar-thumb {",
+		"::-webkit-scrollbar-thumb:hover {",
+		"::-webkit-scrollbar-corner { background: transparent; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %q", want)
+		}
+	}
+	// The standard properties would switch the styled bar off.
+	for _, bad := range []string{"scrollbar-width", "scrollbar-color"} {
+		if strings.Contains(css, bad) {
+			t.Errorf("app.css uses %s", bad)
+		}
+	}
+	thumb := regexp.MustCompile(`(?s)::-webkit-scrollbar-thumb \{.*?\}`).FindString(css)
+	if !strings.Contains(thumb, "var(--line)") {
+		t.Errorf("the scroll bar's thumb %q is not in the line colour", thumb)
+	}
+}
+
+// TestSidebarSubLineWraps keeps the line beside a sidebar item whole: it
+// goes under the name when it does not fit, and is never cut.
+func TestSidebarSubLineWraps(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	item := regexp.MustCompile(`(?s)\n\.nav-item \{.*?\}`).FindString(css)
+	if !strings.Contains(item, "flex-wrap: wrap;") {
+		t.Errorf(".nav-item %q does not wrap", item)
+	}
+	sub := regexp.MustCompile(`(?s)\n\.nav-item \.sub \{.*?\}`).FindString(css)
+	for _, bad := range []string{"nowrap", "ellipsis", "55%"} {
+		if strings.Contains(sub, bad) {
+			t.Errorf(".nav-item .sub %q still has %s", sub, bad)
+		}
+	}
+	if !strings.Contains(sub, "white-space: normal;") {
+		t.Errorf(".nav-item .sub %q does not wrap", sub)
+	}
+}
+
+// TestDefaultsHintHasRoom keeps the hint beside a button of the Defaults tab
+// on a comfortable measure instead of the narrow rest of the text column.
+func TestDefaultsHintHasRoom(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	hint := regexp.MustCompile(`(?s)\n\.shint \{.*?\}`).FindString(css)
+	for _, want := range []string{"flex: 1 1 240px;", "max-width: 60ch;"} {
+		if !strings.Contains(hint, want) {
+			t.Errorf(".shint %q lacks %s", hint, want)
+		}
+	}
+	if !strings.Contains(css, ".sedit > .sact,\n.srest > .sact { max-width: none; }") {
+		t.Errorf("app.css keeps the button rows of the Defaults tab in the text column")
+	}
+}
+
 func TestPagesUseNoUnsafeDOM(t *testing.T) {
 	for _, name := range []string{"app.js", "keys.js", "buttons.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "defaults.js"} {
 		js := page(t, name)

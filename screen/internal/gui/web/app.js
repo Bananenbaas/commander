@@ -114,6 +114,54 @@
     }
   }
 
+  // Height
+  //
+  // The window grows to fit the page. When the page or the sidebar is taller
+  // than its area, the height the window's inside needs goes to the window
+  // process, which makes the window taller: never smaller, to the height of
+  // the screen at most, and no more once the player has sized the window.
+
+  var fitTimer = 0;
+
+  function postHeight() {
+    fitTimer = 0;
+    if (document.visibilityState !== "visible") {
+      return;
+    }
+    var over = Math.max(main.scrollHeight - main.clientHeight, nav.scrollHeight - nav.clientHeight);
+    if (over <= 0) {
+      return;
+    }
+    nextId += 1;
+    // Answered by the window process itself, with no reply.
+    post({ id: nextId, call: "__height", args: Math.ceil(window.innerHeight + over) });
+  }
+
+  // fitSoon measures once the page has been still for a moment.
+  function fitSoon() {
+    if (fitTimer) {
+      clearTimeout(fitTimer);
+    }
+    fitTimer = setTimeout(postHeight, 100);
+  }
+
+  var fitWatch = view && typeof ResizeObserver === "function" ? new ResizeObserver(fitSoon) : null;
+
+  // watchHeight follows the size of the page as it is now: the two areas
+  // (the window changed) and each part of the page (the content changed).
+  function watchHeight() {
+    if (!fitWatch) {
+      return;
+    }
+    fitWatch.disconnect();
+    fitWatch.observe(main);
+    fitWatch.observe(nav);
+    Array.prototype.forEach.call(main.children, function (c) {
+      fitWatch.observe(c);
+    });
+    fitSoon();
+  }
+
   // Helpers
 
   function el(tag, cls, text) {
@@ -1451,6 +1499,7 @@
     renderMain();
     syncNotes();
     renderNav();
+    watchHeight();
     if (key) {
       var again = document.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]');
       if (!again && key.indexOf("notice:") === 0) {

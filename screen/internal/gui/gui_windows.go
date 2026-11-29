@@ -31,18 +31,23 @@ const (
 	wmSetFocus      = 0x0007
 	wmClose         = 0x0010
 	wmGetMinMaxInfo = 0x0024
+	wmSizing        = 0x0214
 	wmMoving        = 0x0216
+	wmEnterSizeMove = 0x0231
+	wmExitSizeMove  = 0x0232
 	wmDPIChanged    = 0x02E0
 	wmApp           = 0x8000
 
 	wmFlush = wmApp + 1 // lines are waiting in the queue for the page
 	wmShow  = wmApp + 2 // Commander asked to bring the window forward
+	wmFit   = wmApp + 3 // the page asked for the height in wParam (CSS pixels)
 
 	wsOverlappedWindow = 0x00CF0000
 	wsClipChildren     = 0x02000000
 
 	swShowNormal = 1
 	swRestore    = 9
+	sizeRestored = 0
 	sizeMinimize = 1
 
 	swpNoZOrder   = 0x0004
@@ -60,6 +65,9 @@ const (
 	idcArrow       = 32512
 	spiGetWorkArea = 0x0030
 
+	monitorDefaultToNearest = 2
+
+	dwmwaExtendedFrameBounds  = 9
 	dwmwaUseImmersiveDarkMode = 20
 
 	className = "CommanderWindow"
@@ -92,6 +100,11 @@ var (
 	procShowWindow               = user32.NewProc("ShowWindow")
 	procUpdateWindow             = user32.NewProc("UpdateWindow")
 	procIsIconic                 = user32.NewProc("IsIconic")
+	procIsZoomed                 = user32.NewProc("IsZoomed")
+	procGetWindowRect            = user32.NewProc("GetWindowRect")
+	procGetClientRect            = user32.NewProc("GetClientRect")
+	procMonitorFromWindow        = user32.NewProc("MonitorFromWindow")
+	procGetMonitorInfo           = user32.NewProc("GetMonitorInfoW")
 	procSetForegroundWindow      = user32.NewProc("SetForegroundWindow")
 	procSetWindowPos             = user32.NewProc("SetWindowPos")
 	procGetSystemMetrics         = user32.NewProc("GetSystemMetrics")
@@ -105,6 +118,7 @@ var (
 	procDeleteObject             = windows.NewLazySystemDLL("gdi32.dll").NewProc("DeleteObject")
 	procGetModuleHandle          = windows.NewLazySystemDLL("kernel32.dll").NewProc("GetModuleHandleW")
 	procDwmSetWindowAttribute    = windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
+	procDwmGetWindowAttribute    = windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmGetWindowAttribute")
 	procSHCreateMemStream        = windows.NewLazySystemDLL("shlwapi.dll").NewProc("SHCreateMemStream")
 )
 
@@ -134,11 +148,16 @@ type winMsg struct {
 
 type point struct{ x, y int32 }
 
-type rect struct{ left, top, right, bottom int32 }
-
 // minMaxInfo is MINMAXINFO.
 type minMaxInfo struct {
 	reserved, maxSize, maxPosition, minTrackSize, maxTrackSize point
+}
+
+// monitorInfo is MONITORINFO.
+type monitorInfo struct {
+	size          uint32
+	monitor, work rect
+	flags         uint32
 }
 
 // window is the one window of the process. Its fields are used on the
@@ -161,6 +180,11 @@ type window struct {
 	embedding  bool // Embed runs its own message loop; closing must wait
 	closeAsked bool
 	ready      bool // the page can take messages
+
+	// The window grows to fit the page until the player gives it a size.
+	handSized bool // sized by hand: the height is the player's from now on
+	moving    bool // the player is dragging the window or an edge
+	given     rect // the bounds Commander or Windows last gave the window
 
 	mu     sync.Mutex
 	queue  lineQueue
@@ -286,6 +310,7 @@ func (w *window) create() error {
 		return fmt.Errorf("gui: creating the window: %w", e)
 	}
 	w.hwnd = hwnd
+	procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&w.given)))
 	if w.bigIcon != 0 {
 		procSendMessage.Call(hwnd, wmSetIcon, iconBig, w.bigIcon)
 	}
@@ -440,6 +465,13 @@ func (w *window) pump() {
 func (w *window) fromPage(msg string) {
 	if dark, ok := themeOf(msg); ok {
 		setDarkTitleBar(w.hwnd, dark)
+		return
+	}
+	if px, ok := heightOf(msg); ok {
+		// Resized from the message loop, not from inside WebView2's callback.
+		if px > 0 && !w.handSized {
+			procPostMessage.Call(w.hwnd, wmFit, uintptr(px), 0)
+		}
 		return
 	}
 	if id, kind, ok := pickOf(msg); ok {
@@ -612,6 +644,85 @@ func (w *window) drain() {
 	}
 }
 
+// fit makes the window tall enough for a page of css CSS pixels (window
+// thread). It only grows the window, to the work area of its screen at
+// most, and leaves a maximised, a minimised and a hand-sized window alone.
+func (w *window) fit(css int32) {
+	if w.handSized || w.moving {
+		return
+	}
+	iconic, _, _ := procIsIconic.Call(w.hwnd)
+	zoomed, _, _ := procIsZoomed.Call(w.hwnd)
+	var win, client rect
+	if r, _, _ := procGetWindowRect.Call(w.hwnd, uintptr(unsafe.Pointer(&win))); r == 0 {
+		return
+	}
+	if r, _, _ := procGetClientRect.Call(w.hwnd, uintptr(unsafe.Pointer(&client))); r == 0 {
+		return
+	}
+	dpi := dpiOf(w.hwnd)
+	frame := (win.bottom - win.top) - (client.bottom - client.top)
+	next := fitHeight(pagePixels(css, dpi), frame, win, workArea(w.hwnd, win), scale(minHeight, dpi), iconic != 0 || zoomed != 0)
+	if next == win {
+		return
+	}
+	w.given = next
+	procSetWindowPos.Call(w.hwnd, 0, uintptr(next.left), uintptr(next.top),
+		uintptr(next.right-next.left), uintptr(next.bottom-next.top), swpNoZOrder|swpNoActivate)
+}
+
+// noteSize sees whether the window, not maximised and not minimised, has
+// another size than the one it was given: then the player sized it (an edge
+// dragged, snapped to a side, sized with the keyboard), and it keeps that
+// size (window thread).
+func (w *window) noteSize() {
+	if w.handSized || w.given == (rect{}) {
+		return
+	}
+	if r, _, _ := procIsZoomed.Call(w.hwnd); r != 0 {
+		return
+	}
+	if r, _, _ := procIsIconic.Call(w.hwnd); r != 0 {
+		return
+	}
+	var now rect
+	if r, _, _ := procGetWindowRect.Call(w.hwnd, uintptr(unsafe.Pointer(&now))); r != 0 && sizeChanged(w.given, now) {
+		w.handSized = true
+	}
+}
+
+// workArea is the work area of the screen the window is on, in the terms of
+// win, the window's bounds. Those include the unseen border Windows keeps
+// around a window for resizing, so the area is made taller by that border:
+// a window that fills it reaches the edges of the work area.
+func workArea(hwnd uintptr, win rect) rect {
+	var work rect
+	mi := monitorInfo{}
+	mi.size = uint32(unsafe.Sizeof(mi))
+	mon, _, _ := procMonitorFromWindow.Call(hwnd, monitorDefaultToNearest)
+	if r, _, _ := procGetMonitorInfo.Call(mon, uintptr(unsafe.Pointer(&mi))); mon != 0 && r != 0 {
+		work = mi.work
+	} else if r, _, _ := procSystemParametersInfo.Call(spiGetWorkArea, 0, uintptr(unsafe.Pointer(&work)), 0); r == 0 {
+		work = rect{0, 0, 1920, 1080}
+	}
+	if procDwmGetWindowAttribute.Find() != nil {
+		return work
+	}
+	var seen rect // the bounds without the unseen border
+	if hr, _, _ := procDwmGetWindowAttribute.Call(hwnd, dwmwaExtendedFrameBounds, uintptr(unsafe.Pointer(&seen)), unsafe.Sizeof(seen)); int32(hr) < 0 {
+		return work
+	}
+	// More than a few pixels is not that border: leave it out.
+	most := scale(16, dpiOf(hwnd))
+	if d := seen.top - win.top; d > 0 && d <= most {
+		work.top -= d
+	}
+	if d := win.bottom - seen.bottom; d > 0 && d <= most {
+		work.bottom += d
+	}
+	return work
+}
+
 // bringForward restores a minimised window and puts it in front.
 func (w *window) bringForward() {
 	if r, _, _ := procIsIconic.Call(w.hwnd); r != 0 {
@@ -634,12 +745,29 @@ func windowProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 		return 0
 	case wmDPIChanged:
 		r := *(**rect)(unsafe.Pointer(&lParam)) // the suggested bounds
+		// On a screen with another scale: Windows chose this size, not the
+		// player.
+		w.given = *r
 		procSetWindowPos.Call(hwnd, 0, uintptr(r.left), uintptr(r.top),
 			uintptr(r.right-r.left), uintptr(r.bottom-r.top), swpNoZOrder|swpNoActivate)
+		return 0
+	case wmSizing:
+		// The player drags an edge.
+		w.handSized = true
+	case wmEnterSizeMove:
+		w.moving = true
+	case wmExitSizeMove:
+		w.moving = false
+		w.noteSize()
+	case wmFit:
+		w.fit(int32(wParam))
 		return 0
 	case wmSize:
 		if w.wv != nil && wParam != sizeMinimize {
 			w.wv.Resize()
+		}
+		if wParam == sizeRestored {
+			w.noteSize()
 		}
 	case wmMove, wmMoving:
 		if w.wv != nil {

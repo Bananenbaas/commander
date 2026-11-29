@@ -69,6 +69,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The log counts lighting frames the keyboard did not acknowledge, at most
   one line a minute (before: only the first one after the keyboard was
   opened).
+- Commander's window grows in height to fit the page, to the height of the
+  screen at most, until you size it by hand. When a page does not fit, a slim
+  scroll bar in Commander's colours shows, and the page no longer moves
+  sideways when it appears.
+- The line beside a device in the sidebar is no longer cut off.
 
 ## [0.1.0-beta.8] - 2026-11-23
 
