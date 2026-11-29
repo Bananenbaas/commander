@@ -379,6 +379,11 @@ func StatusText(st supervisor.State) string {
 	case supervisor.Stopped:
 		return "stopped"
 	case supervisor.Resting:
+		// What the keyboard holds while Commander rests: the standard that
+		// was written back, or whatever something else left on it.
+		if st.RestKind == standard.RestAsIs {
+			return "KB7 at rest \u00b7 left as it is"
+		}
 		return "KB7 at rest \u00b7 standard layout"
 	}
 	return st.Phase.String()
@@ -395,6 +400,9 @@ type keyboardInfo struct {
 	// Changed: the keyboard no longer holds the layout, and the player has
 	// not chosen yet what to do.
 	Changed bool `json:"changed"`
+	// ChangedBy says why: standard.ChangedFound, standard.ChangedUnfinished
+	// or "" (see supervisor.State.ChangedBy).
+	ChangedBy string `json:"changedBy"`
 }
 
 type profileInfo struct {
@@ -418,12 +426,20 @@ type desktopInfo struct {
 	KB7  int    `json:"kb7"`
 }
 
+// errorFromStandard is stateInfo.ErrorFrom for an error of work for the
+// standard.
+const errorFromStandard = "standard"
+
 type stateInfo struct {
-	Version   string        `json:"version"`
-	Phase     string        `json:"phase"`
-	Status    string        `json:"status"`
-	Failed    bool          `json:"failed"`
-	Error     string        `json:"error"`
+	Version string `json:"version"`
+	Phase   string `json:"phase"`
+	Status  string `json:"status"`
+	Failed  bool   `json:"failed"`
+	Error   string `json:"error"`
+	// ErrorFrom says whose Error it is: errorFromStandard for the outcome
+	// of work for the standard, "" for anything else and without an error.
+	// The window uses it to show an error only where it belongs.
+	ErrorFrom string        `json:"errorFrom"`
 	Keyboard  keyboardInfo  `json:"keyboard"`
 	Folder    string        `json:"folder"`
 	LoadError string        `json:"loadError"`
@@ -447,11 +463,15 @@ func (s *Service) state(st supervisor.State) stateInfo {
 			Game:      st.Run.Game,
 			Rest:      st.Rest,
 			Changed:   st.Changed,
+			ChangedBy: st.ChangedBy,
 		},
 		Folder:   s.d.Dir,
 		Profiles: []profileInfo{},
 		Games:    []gameInfo{},
 		Desktop:  desktopInfo{Name: "Desktop"},
+	}
+	if st.Standard && st.Err != "" {
+		out.ErrorFrom = errorFromStandard
 	}
 	cfg, err := s.d.Load(s.d.Dir)
 	if err != nil {

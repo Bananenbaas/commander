@@ -46,6 +46,8 @@ func TestTipFor(t *testing.T) {
 		{supervisor.State{Phase: supervisor.Failed, Run: none}, "Commander: error"},
 		{supervisor.State{Phase: supervisor.Stopped, Run: none}, "Commander: stopped"},
 		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true}, "Commander: KB7 at rest \u00b7 standard layout"},
+		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, RestKind: standard.RestStandard}, "Commander: KB7 at rest \u00b7 standard layout"},
+		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, RestKind: standard.RestAsIs}, "Commander: KB7 at rest \u00b7 left as it is"},
 	}
 	for _, c := range cases {
 		if got := tipFor(c.st); got != c.want {
@@ -89,7 +91,12 @@ func TestBalloonsFor(t *testing.T) {
 	failed := supervisor.State{Phase: supervisor.Failed, Run: none, Err: "bad layout"}
 	notAnswering := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: run.WaitReplug}}
 	upload := fmt.Errorf("buttons not applied: %w (frame 7 of 1065: timeout)", keyboard.ErrUploadLeftOpen).Error()
-	changed := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Changed: true}
+	changed := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Changed: true, ChangedBy: standard.ChangedFound}
+	unfinished := supervisor.State{Phase: supervisor.Running, Run: none, Changed: true, ChangedBy: standard.ChangedUnfinished, Err: "buttons not applied: x"}
+	const (
+		foundText      = "The KB7 no longer holds Commander's layout. It was changed by other software or reset. Open Commander to choose what to do."
+		unfinishedText = "The KB7 no longer holds Commander's layout. Commander's last change to it did not finish. Open Commander to choose what to do."
+	)
 	cases := []struct {
 		name       string
 		prev, next supervisor.State
@@ -173,18 +180,23 @@ func TestBalloonsFor(t *testing.T) {
 
 		// The keyboard no longer holds the layout: said once, and not again
 		// while the notice stays up.
-		{"keyboard found changed", running, changed, []balloon{{changedTitle, changedText}}},
+		{"keyboard found changed", running, changed, []balloon{{changedTitle, foundText}}},
 		{"the texts of the notice", running, changed,
-			[]balloon{{"KB7 changed", "The KB7 no longer holds Commander's layout. Open Commander to choose what to do."}}},
+			[]balloon{{"KB7 changed", "The KB7 no longer holds Commander's layout. It was changed by other software or reset. Open Commander to choose what to do."}}},
+		{"changed without a reason", running,
+			supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Changed: true},
+			[]balloon{{changedTitle, "The KB7 no longer holds Commander's layout. Open Commander to choose what to do."}}},
 		{"still changed, another profile", changed,
 			supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}, Changed: true}, nil},
 		{"still changed, reload refused", changed,
 			supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Changed: true, Err: "not reloaded: x"},
 			[]balloon{{"Commander", "not reloaded: x"}}},
-		{"changed again after a choice", running, changed, []balloon{{changedTitle, changedText}}},
-		{"back on failed", supervisor.State{Phase: supervisor.Applying, Run: none},
-			supervisor.State{Phase: supervisor.Running, Run: none, Changed: true, Err: "buttons not applied: x"},
-			[]balloon{{"Commander", "buttons not applied: x"}, {changedTitle, changedText}}},
+		{"changed again after a choice", running, changed, []balloon{{changedTitle, foundText}}},
+		{"back on failed", supervisor.State{Phase: supervisor.Applying, Run: none}, unfinished,
+			[]balloon{{"Commander", "buttons not applied: x"}, {changedTitle, unfinishedText}}},
+		// The reason alone changing is the same notice: it is not said again.
+		{"putting the layout back failed", supervisor.State{Phase: supervisor.Applying, Run: none, Changed: true, ChangedBy: standard.ChangedFound}, unfinished,
+			[]balloon{{"Commander", "buttons not applied: x"}}},
 		{"changed while Commander ends", running,
 			supervisor.State{Phase: supervisor.Stopped, Run: none, Changed: true}, nil},
 		// At rest the window offers no choice, so nothing sends the player there.
@@ -193,9 +205,9 @@ func TestBalloonsFor(t *testing.T) {
 			[]balloon{{"Commander", "back to standard stopped: x"}}},
 
 		// At rest every outcome is Commander's, not that of an apply.
-		{"saved at rest", supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true},
-			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: supervisor.RestSavedNote},
-			[]balloon{{"Commander", supervisor.RestSavedNote}}},
+		{"apply asked at rest", supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true},
+			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: supervisor.RestNote},
+			[]balloon{{"Commander", "Commander is at rest: nothing goes on the KB7 until Commander is turned back on."}}},
 		{"back to standard", supervisor.State{Phase: supervisor.Applying, Run: none},
 			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "standard layout written to the KB7"},
 			[]balloon{{"Commander", "standard layout written to the KB7"}}},

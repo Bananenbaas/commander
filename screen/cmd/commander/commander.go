@@ -52,12 +52,26 @@ const (
 	// buttons starts.
 	applyingTitle = "Applying buttons and lighting"
 	applyingText  = "Keep the keyboard plugged in; it does not type while pictures upload."
-	// changedTitle and changedText make the balloon shown when the keyboard
-	// was found not to hold Commander's layout. The choice is made in the
-	// window.
+	// changedTitle is the title of the balloon shown when the keyboard does
+	// not hold Commander's layout; changedText makes its text. The choice
+	// is made in the window.
 	changedTitle = "KB7 changed"
-	changedText  = "The KB7 no longer holds Commander's layout. Open Commander to choose what to do."
 )
+
+// changedText is the text of the balloon for a keyboard that does not hold
+// Commander's layout: that it does not, why (the second sentence of the
+// window's notice, left out when the reason is not known) and where to
+// choose what to do.
+func changedText(by string) string {
+	text := "The KB7 no longer holds Commander's layout."
+	switch by {
+	case standard.ChangedFound:
+		text += " It was changed by other software or reset."
+	case standard.ChangedUnfinished:
+		text += " Commander's last change to it did not finish."
+	}
+	return text + " Open Commander to choose what to do."
+}
 
 // errNoFolder means Commander was not told which folder to use.
 var errNoFolder = errors.New("no configuration folder")
@@ -194,7 +208,7 @@ func balloonsFor(prev, st supervisor.State) []balloon {
 	}
 	out := outcomeBalloons(prev, st)
 	if st.Changed && !prev.Changed && !st.Rest {
-		out = append(out, balloon{changedTitle, changedText})
+		out = append(out, balloon{changedTitle, changedText(st.ChangedBy)})
 	}
 	return out
 }
@@ -236,7 +250,7 @@ func outcomeBalloons(prev, st supervisor.State) []balloon {
 		return []balloon{{appTitle, withNote(st.Err, st.Note)}}
 	case st.Note != "" && (st.Standard || st.Phase == supervisor.Resting):
 		// Nothing was applied: the note is that of the standard written
-		// back, kept or taken again, or of a save at rest.
+		// back, kept or taken again, or of an Apply asked at rest.
 		return []balloon{{appTitle, st.Note}}
 	case st.Note != "":
 		return []balloon{{"Buttons applied", st.Note}}

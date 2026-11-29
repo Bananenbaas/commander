@@ -556,8 +556,8 @@ func TestStateCarriesRestAndChanged(t *testing.T) {
 
 	s.SetState(running)
 	kb := call(t, s, "state", "")["keyboard"].(map[string]any)
-	if kb["rest"] != false || kb["changed"] != false {
-		t.Errorf("running: keyboard %v, want rest and changed false", kb)
+	if kb["rest"] != false || kb["changed"] != false || kb["changedBy"] != "" {
+		t.Errorf("running: keyboard %v, want rest and changed false and no reason", kb)
 	}
 
 	s.SetState(supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true})
@@ -570,21 +570,66 @@ func TestStateCarriesRestAndChanged(t *testing.T) {
 		t.Errorf("at rest: keyboard %v, want rest true, changed and connected false", kb)
 	}
 
-	s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Changed: true})
-	kb = call(t, s, "state", "")["keyboard"].(map[string]any)
-	if kb["rest"] != false || kb["changed"] != true || kb["connected"] != true {
-		t.Errorf("changed: keyboard %v, want changed and connected true, rest false", kb)
+	for _, by := range []string{standard.ChangedFound, standard.ChangedUnfinished} {
+		s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Changed: true, ChangedBy: by})
+		kb = call(t, s, "state", "")["keyboard"].(map[string]any)
+		if kb["rest"] != false || kb["changed"] != true || kb["connected"] != true || kb["changedBy"] != by {
+			t.Errorf("changed: keyboard %v, want changed and connected true, rest false, changedBy %q", kb, by)
+		}
+	}
+}
+
+// The state says whose error it carries: that of work for the standard, or
+// of anything else.
+func TestStateSaysWhereItsErrorIsFrom(t *testing.T) {
+	s := newService(t, (&fake{}).deps(writeFolder(t)))
+	none := run.Status{Profile: -1}
+	for _, c := range []struct {
+		st   supervisor.State
+		want string
+	}{
+		{running, ""},
+		{supervisor.State{Phase: supervisor.Running, Run: none, Err: "buttons not applied: x"}, ""},
+		{supervisor.State{Phase: supervisor.Running, Run: none, Err: "back to standard stopped: x", Standard: true}, "standard"},
+		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Err: "the standard was not taken again: x", Standard: true}, "standard"},
+		// Work for the standard that went well carries no error to place.
+		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "standard layout written to the KB7", Standard: true}, ""},
+		{supervisor.State{Phase: supervisor.Applying, Run: none, Standard: true}, ""},
+	} {
+		s.SetState(c.st)
+		if got := call(t, s, "state", "")["errorFrom"]; got != c.want {
+			t.Errorf("%+v: errorFrom %v, want %q", c.st, got, c.want)
+		}
 	}
 }
 
 func TestStatusTextAtRest(t *testing.T) {
-	st := supervisor.State{Phase: supervisor.Resting, Run: run.Status{Profile: -1}, Rest: true}
+	st := supervisor.State{Phase: supervisor.Resting, Run: run.Status{Profile: -1}, Rest: true, RestKind: standard.RestStandard}
 	if got, want := StatusText(st), "KB7 at rest \u00b7 standard layout"; got != want {
 		t.Errorf("StatusText = %q, want %q", got, want)
 	}
 	// The text is that of the phase, also with an error or a note beside it.
-	st.Err, st.Note = "Commander stays at rest: x", supervisor.RestSavedNote
+	st.Err, st.Note = "Commander stays at rest: x", supervisor.RestNote
 	if got, want := StatusText(st), "KB7 at rest \u00b7 standard layout"; got != want {
 		t.Errorf("StatusText with an error = %q, want %q", got, want)
+	}
+	// A keyboard that was left as it is does not hold the standard layout.
+	st = supervisor.State{Phase: supervisor.Resting, Run: run.Status{Profile: -1}, Rest: true, RestKind: standard.RestAsIs}
+	if got, want := StatusText(st), "KB7 at rest \u00b7 left as it is"; got != want {
+		t.Errorf("StatusText = %q, want %q", got, want)
+	}
+	// A rest whose beginning is not known reads as one on the standard, as
+	// every rest was before the kind was recorded.
+	st.RestKind = ""
+	if got, want := StatusText(st), "KB7 at rest \u00b7 standard layout"; got != want {
+		t.Errorf("StatusText without a kind = %q, want %q", got, want)
+	}
+}
+
+func TestStateStatusFollowsTheKindOfRest(t *testing.T) {
+	s := newService(t, (&fake{}).deps(writeFolder(t)))
+	s.SetState(supervisor.State{Phase: supervisor.Resting, Run: run.Status{Profile: -1}, Rest: true, RestKind: standard.RestAsIs})
+	if m := call(t, s, "state", ""); m["status"] != "KB7 at rest \u00b7 left as it is" {
+		t.Errorf("status %v, want the keyboard left as it is", m["status"])
 	}
 }

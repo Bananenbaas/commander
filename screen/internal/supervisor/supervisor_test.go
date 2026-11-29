@@ -73,6 +73,7 @@ type fake struct {
 	status   *run.Status   // reported by every loop started
 	reports  []run.Status  // reported after status by every loop started
 	endErr   error         // returned by the next loop started once it has reported
+	onStop   func()        // called by a loop that was stopped, before it returns
 	resumes  []*run.Resume // the resume of every loop started
 	onApply  func()        // called by apply, on the Apply's goroutine
 	applyErr error         // returned by Apply
@@ -93,6 +94,8 @@ type fake struct {
 
 	positions    int   // what the ledger of the folder holds, for Positions
 	positionsErr error // returned by Positions
+
+	logs []string // every line logged
 
 	states   []State
 	inState  atomic.Int32
@@ -146,7 +149,33 @@ func (f *fake) loop(ctx context.Context, cfg *layout.Config, resume *run.Resume,
 		return endErr
 	}
 	<-ctx.Done()
+	f.mu.Lock()
+	onStop := f.onStop
+	f.mu.Unlock()
+	if onStop != nil {
+		onStop()
+	}
 	return nil
+}
+
+// logf is the fake Options.Logf: it keeps every line.
+func (f *fake) logf(format string, args ...any) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.logs = append(f.logs, fmt.Sprintf(format, args...))
+}
+
+// logged reports how many lines logged so far hold part.
+func (f *fake) logged(part string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := 0
+	for _, l := range f.logs {
+		if strings.Contains(l, part) {
+			n++
+		}
+	}
+	return n
 }
 
 // resume returns the resume of the i-th loop started.
@@ -257,7 +286,7 @@ func (f *fake) last() State {
 
 func (f *fake) options() Options {
 	return Options{
-		Logf:     func(string, ...any) {},
+		Logf:     f.logf,
 		OnState:  f.onState,
 		Load:     f.load,
 		Loop:     f.loop,
@@ -1027,8 +1056,8 @@ func TestApplyAtRestTouchesNothing(t *testing.T) {
 	before := f.nLoaded()
 	s.Apply()
 	eventually(t, "the note", func() bool { return f.last().Note != "" })
-	if st := f.last(); st.Phase != Resting || !st.Rest || st.Note != RestSavedNote || st.Err != "" {
-		t.Fatalf("state %+v, want Resting with the note of a save at rest", st)
+	if st := f.last(); st.Phase != Resting || !st.Rest || st.Note != RestNote || st.Err != "" {
+		t.Fatalf("state %+v, want Resting with the note of an Apply at rest", st)
 	}
 	time.Sleep(2 * testPoll)
 	if n := f.nApplies(); n != 0 {
@@ -1328,11 +1357,39 @@ func TestBackOnWithABrokenConfigurationStaysAtRest(t *testing.T) {
 	}
 }
 
-func TestBackOnWhileRunningIsAFullApply(t *testing.T) {
+// BackOn while Commander is on answers the notice of a changed keyboard.
+// Without that notice there is nothing to put back: it does nothing.
+func TestBackOnWhileRunningWithoutTheNoticeDoesNothing(t *testing.T) {
 	f := newFake()
 	s, dir := newSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+	n := f.nStates()
+	s.BackOn()
+	eventually(t, "the log line", func() bool {
+		return f.logged("put the layout back: no longer asked for, the keyboard holds Commander's layout") == 1
+	})
+	time.Sleep(2 * testPoll)
+	if f.nApplies() != 0 || f.nStarts() != 1 {
+		t.Fatalf("%d applies and %d starts, want none and one", f.nApplies(), f.nStarts())
+	}
+	if f.loopCtx(0).Err() != nil {
+		t.Fatal("the loop was stopped for a request that was dropped")
+	}
+	if got := f.nStates(); got != n {
+		t.Fatalf("%d states reported for a request that was dropped", got-n)
+	}
+	if atRest(t, dir) {
+		t.Fatal("at rest after a request that was dropped")
+	}
+}
+
+func TestBackOnWhileRunningWithTheNoticeIsAFullApply(t *testing.T) {
+	f := newFake()
+	s, dir := newSupervisor(t, f)
+	serve(t, s)
+	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+	s.checked(true)
 	s.BackOn()
 	eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
 	if _, _, fulls := f.asked(); len(fulls) != 1 || !fulls[0] {
@@ -1344,8 +1401,43 @@ func TestBackOnWhileRunningIsAFullApply(t *testing.T) {
 	if atRest(t, dir) {
 		t.Fatal("at rest after a full apply")
 	}
-	if st := f.last(); st.Phase != Running || st.Changed || st.Err != "" {
-		t.Fatalf("last state %+v, want Running", st)
+	eventually(t, "Running", func() bool { return f.last().Phase == Running })
+	if st := f.last(); st.Changed || st.ChangedBy != "" || st.Err != "" {
+		t.Fatalf("last state %+v, want Running with the notice ended", st)
+	}
+}
+
+// Asked twice for one notice, the layout is put back once: the second
+// request finds the notice gone.
+func TestBackOnAskedTwiceAppliesOnce(t *testing.T) {
+	f := newFake()
+	f.applyFor = 100 * time.Millisecond
+	s, _ := newSupervisor(t, f)
+	serve(t, s)
+	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+	s.checked(true)
+	s.BackOn()
+	s.BackOn()
+	eventually(t, "the second request dropped", func() bool { return f.logged("put the layout back: no longer asked for") == 1 })
+	time.Sleep(2 * testPoll)
+	if f.nApplies() != 1 || f.nStarts() != 2 {
+		t.Fatalf("%d applies and %d starts, want one apply and two starts", f.nApplies(), f.nStarts())
+	}
+}
+
+// At rest BackOn is always carried out, also asked twice: the second finds
+// Commander on without a notice and is dropped.
+func TestBackOnAskedTwiceAtRest(t *testing.T) {
+	f := newFake()
+	s, _ := restingSupervisor(t, f)
+	serve(t, s)
+	eventually(t, "Resting", f.resting)
+	s.BackOn()
+	s.BackOn()
+	eventually(t, "the second request dropped", func() bool { return f.logged("put the layout back: no longer asked for") == 1 })
+	time.Sleep(2 * testPoll)
+	if f.nApplies() != 1 || f.nStarts() != 1 {
+		t.Fatalf("%d applies and %d starts, want one of each", f.nApplies(), f.nStarts())
 	}
 }
 
@@ -1374,6 +1466,7 @@ func TestKeepAsIsRests(t *testing.T) {
 	s, dir := newSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+	s.checked(true)
 	s.KeepAsIs()
 	eventually(t, "Resting", f.resting)
 	if jobs, doubts, _ := f.asked(); len(jobs) != 1 || jobs[0] != Keep || !doubts[0] {
@@ -1382,8 +1475,11 @@ func TestKeepAsIsRests(t *testing.T) {
 	if !atRest(t, dir) {
 		t.Fatal("not at rest after leaving the keyboard as it is")
 	}
-	if st := f.last(); st.Changed || st.Err != "" || st.Note != "the KB7 is left as it is" {
-		t.Fatalf("last state %+v, want Resting with the summary", st)
+	if st := f.last(); st.Changed || st.Err != "" || st.Note != "the KB7 is left as it is" || st.RestKind != standard.RestAsIs {
+		t.Fatalf("last state %+v, want Resting, left as it is, with the summary", st)
+	}
+	if kind, err := standard.RestKind(dir); err != nil || kind != standard.RestAsIs {
+		t.Fatalf("RestKind = %q, %v, want the keyboard left as it is", kind, err)
 	}
 	if f.loopCtx(0).Err() == nil {
 		t.Fatal("the loop was not stopped")
@@ -1400,11 +1496,13 @@ func TestKeepAsIsFailureChangesNothing(t *testing.T) {
 	s, dir := newSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+	s.checked(true)
 	s.KeepAsIs()
 	eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
 	eventually(t, "Running", func() bool { return f.last().Phase == Running })
-	if st := f.last(); st.Rest || st.Changed || !strings.Contains(st.Err, "lighting table: no answer") {
-		t.Fatalf("last state %+v, want Running with the failure", st)
+	// The notice stays as it was: the player has not got what was chosen.
+	if st := f.last(); st.Rest || !st.Changed || st.ChangedBy != standard.ChangedFound || !strings.Contains(st.Err, "lighting table: no answer") {
+		t.Fatalf("last state %+v, want Running with the failure and the notice", st)
 	}
 	if atRest(t, dir) {
 		t.Fatal("at rest after a failure")
@@ -1804,9 +1902,9 @@ func TestStandardMarksItsOutcomeAtRest(t *testing.T) {
 		t.Fatalf("State() %+v, want the standard's outcome", st)
 	}
 	s.Apply()
-	eventually(t, "the save note", func() bool { return f.last().Note == RestSavedNote })
+	eventually(t, "the note of an Apply at rest", func() bool { return f.last().Note == RestNote })
 	if st := f.last(); st.Standard {
-		t.Fatalf("state %+v of a save at rest is marked as the standard's", st)
+		t.Fatalf("state %+v of an Apply at rest is marked as the standard's", st)
 	}
 }
 
@@ -1822,5 +1920,311 @@ func TestStandardMarksAFailure(t *testing.T) {
 	eventually(t, "the failure", func() bool { return f.last().Err != "" })
 	if st := f.last(); !st.Standard || st.Phase != Running {
 		t.Fatalf("state %+v, want Running with the standard's failure", st)
+	}
+}
+
+// Leaving the keyboard as it is answers the notice. Without the notice, or
+// at rest, the request is dropped: it would empty the ledger of a keyboard
+// that holds Commander's layout.
+func TestKeepAsIsWithoutTheNoticeDoesNothing(t *testing.T) {
+	t.Run("running", func(t *testing.T) {
+		f := newFake()
+		s, dir := newSupervisor(t, f)
+		serve(t, s)
+		eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+		s.KeepAsIs()
+		eventually(t, "the log line", func() bool {
+			return f.logged("leave the keyboard as it is: no longer asked for, the keyboard holds Commander's layout") == 1
+		})
+		time.Sleep(2 * testPoll)
+		if jobs, _, _ := f.asked(); len(jobs) != 0 {
+			t.Fatalf("jobs %v, want none", jobs)
+		}
+		if f.loopCtx(0).Err() != nil || f.nStarts() != 1 || atRest(t, dir) {
+			t.Fatalf("the loop was stopped, started again or put to rest: %d starts", f.nStarts())
+		}
+	})
+	t.Run("at rest", func(t *testing.T) {
+		f := newFake()
+		s, dir := restingSupervisor(t, f)
+		serve(t, s)
+		eventually(t, "Resting", f.resting)
+		s.KeepAsIs()
+		eventually(t, "the log line", func() bool {
+			return f.logged("leave the keyboard as it is: no longer asked for, Commander is at rest already") == 1
+		})
+		time.Sleep(2 * testPoll)
+		if jobs, _, _ := f.asked(); len(jobs) != 0 {
+			t.Fatalf("jobs %v, want none", jobs)
+		}
+		if kind, err := standard.RestKind(dir); err != nil || kind != standard.RestStandard {
+			t.Fatalf("RestKind = %q, %v, want the rest as it began", kind, err)
+		}
+	})
+}
+
+// Asked twice for one notice, the keyboard is left as it is once.
+func TestKeepAsIsAskedTwiceRestsOnce(t *testing.T) {
+	f := newFake()
+	f.standardFor = 100 * time.Millisecond
+	s, _ := newSupervisor(t, f)
+	serve(t, s)
+	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+	s.checked(true)
+	s.KeepAsIs()
+	s.KeepAsIs()
+	eventually(t, "the second request dropped", func() bool {
+		return f.logged("leave the keyboard as it is: no longer asked for, Commander is at rest already") == 1
+	})
+	if jobs, _, _ := f.asked(); len(jobs) != 1 {
+		t.Fatalf("jobs %v, want one Keep", jobs)
+	}
+	if !f.resting() {
+		t.Fatalf("state %+v, want Resting", f.last())
+	}
+}
+
+// A comparison that the loop reports while it is being stopped for an Apply
+// counts for that Apply: every picture is sent again.
+func TestApplySeesAComparisonReportedDuringTheStop(t *testing.T) {
+	f := newFake()
+	s, _ := newSupervisor(t, f)
+	f.onStop = func() { s.checked(true) }
+	serve(t, s)
+	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+	s.Apply()
+	eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
+	if _, _, fulls := f.asked(); len(fulls) != 1 || !fulls[0] {
+		t.Fatalf("fulls %v, want one full apply", fulls)
+	}
+}
+
+// The same for a back to standard: the picture slots are in doubt.
+func TestToStandardSeesAComparisonReportedDuringTheStop(t *testing.T) {
+	f := newFake()
+	s, _ := newSupervisor(t, f)
+	f.onStop = func() { s.checked(true) }
+	serve(t, s)
+	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+	s.ToStandard()
+	eventually(t, "Resting", f.resting)
+	if _, doubts, _ := f.asked(); len(doubts) != 1 || !doubts[0] {
+		t.Fatalf("doubts %v, want the back to standard to doubt the slots", doubts)
+	}
+}
+
+// changedMarker returns the reason in the changed marker of dir.
+func changedMarker(t *testing.T, dir string) string {
+	t.Helper()
+	reason, err := standard.Changed(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return reason
+}
+
+// Every change of Changed is written to the folder, with its reason.
+func TestChangedIsWrittenToTheFolder(t *testing.T) {
+	t.Run("found, then put back", func(t *testing.T) {
+		f := newFake()
+		s, dir := newSupervisor(t, f)
+		serve(t, s)
+		eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+		if got := changedMarker(t, dir); got != "" {
+			t.Fatalf("changed marker %q before anything was found", got)
+		}
+		s.checked(true)
+		if st := f.last(); !st.Changed || st.ChangedBy != standard.ChangedFound {
+			t.Fatalf("state %+v, want Changed by found", st)
+		}
+		if got := changedMarker(t, dir); got != standard.ChangedFound {
+			t.Fatalf("changed marker %q, want found", got)
+		}
+		s.Apply()
+		eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
+		eventually(t, "the notice ended", func() bool { return !f.last().Changed })
+		if st := f.last(); st.ChangedBy != "" {
+			t.Fatalf("state %+v, want no reason left", st)
+		}
+		if got := changedMarker(t, dir); got != "" {
+			t.Fatalf("changed marker %q after the layout was put back", got)
+		}
+	})
+	t.Run("a back to standard that failed", func(t *testing.T) {
+		f := newFake()
+		f.standardErr = errors.New("profile 2: no redraw")
+		s, dir := newSupervisor(t, f)
+		serve(t, s)
+		eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+		s.ToStandard()
+		eventually(t, "the failure", func() bool { return f.last().Err != "" })
+		if st := f.last(); !st.Changed || st.ChangedBy != standard.ChangedUnfinished {
+			t.Fatalf("state %+v, want Changed by unfinished", st)
+		}
+		if got := changedMarker(t, dir); got != standard.ChangedUnfinished {
+			t.Fatalf("changed marker %q, want unfinished", got)
+		}
+		// Done again, it works: the rest begins and the notice ends.
+		f.set(func() { f.standardErr = nil })
+		s.ToStandard()
+		eventually(t, "Resting", f.resting)
+		if st := f.last(); st.Changed || st.ChangedBy != "" || st.RestKind != standard.RestStandard {
+			t.Fatalf("state %+v, want the rest on the standard without a notice", st)
+		}
+		if got := changedMarker(t, dir); got != "" {
+			t.Fatalf("changed marker %q at rest", got)
+		}
+	})
+	t.Run("a back on that failed", func(t *testing.T) {
+		f := newFake()
+		f.applyErr = errors.New("picture 3: no answer")
+		s, dir := restingSupervisor(t, f)
+		serve(t, s)
+		eventually(t, "Resting", f.resting)
+		s.BackOn()
+		eventually(t, "Running", func() bool { return f.last().Phase == Running })
+		// The rest is ended before the apply; the failure is kept in the
+		// folder instead.
+		if st := f.last(); st.Rest || st.RestKind != "" || !st.Changed || st.ChangedBy != standard.ChangedUnfinished {
+			t.Fatalf("state %+v, want Commander on with Changed by unfinished", st)
+		}
+		if atRest(t, dir) {
+			t.Fatal("still at rest after a back on that failed")
+		}
+		if got := changedMarker(t, dir); got != standard.ChangedUnfinished {
+			t.Fatalf("changed marker %q, want unfinished", got)
+		}
+	})
+	t.Run("left as it is", func(t *testing.T) {
+		f := newFake()
+		s, dir := newSupervisor(t, f)
+		serve(t, s)
+		eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+		s.checked(true)
+		s.KeepAsIs()
+		eventually(t, "Resting", f.resting)
+		if got := changedMarker(t, dir); got != "" {
+			t.Fatalf("changed marker %q after the keyboard was left as it is", got)
+		}
+	})
+}
+
+// The notice is up again after a restart, without a new comparison and also
+// when the ledger holds no position.
+func TestChangedSurvivesARestart(t *testing.T) {
+	for _, reason := range []string{standard.ChangedFound, standard.ChangedUnfinished} {
+		t.Run(reason, func(t *testing.T) {
+			f := newFake()
+			f.positions = 0
+			dir := t.TempDir()
+			if err := standard.SetChanged(dir, reason); err != nil {
+				t.Fatal(err)
+			}
+			s, err := New(dir, f.options())
+			if err != nil {
+				t.Fatal(err)
+			}
+			serve(t, s)
+			eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+			eventually(t, "Running", func() bool { return f.last().Phase == Running })
+			f.mu.Lock()
+			for _, st := range f.states {
+				if !st.Changed || st.ChangedBy != reason {
+					t.Errorf("state %+v, want Changed by %s from the start", st, reason)
+				}
+			}
+			f.mu.Unlock()
+			if got := changedMarker(t, dir); got != reason {
+				t.Errorf("changed marker %q after the start, want %q", got, reason)
+			}
+		})
+	}
+	t.Run("a marker that cannot be read", func(t *testing.T) {
+		f := newFake()
+		dir := t.TempDir()
+		// A folder where the file belongs cannot be read as one.
+		if err := os.MkdirAll(filepath.Join(standard.Dir(dir), "changed"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		s, err := New(dir, f.options())
+		if err != nil {
+			t.Fatal(err)
+		}
+		serve(t, s)
+		eventually(t, "Running", func() bool { return f.last().Phase == Running })
+		if st := f.last(); !st.Changed || st.ChangedBy != standard.ChangedFound {
+			t.Fatalf("state %+v, want Changed by found", st)
+		}
+		if f.logged("the changed marker could not be read") != 1 {
+			t.Error("the marker that could not be read was not logged once")
+		}
+	})
+}
+
+// The state says how the rest began, and follows a rest that begins anew.
+func TestRestKindIsReported(t *testing.T) {
+	f := newFake()
+	dir := t.TempDir()
+	if err := standard.SetRest(dir, standard.RestAsIs); err != nil {
+		t.Fatal(err)
+	}
+	s, err := New(dir, f.options())
+	if err != nil {
+		t.Fatal(err)
+	}
+	serve(t, s)
+	eventually(t, "Resting", f.resting)
+	if st := f.last(); st.RestKind != standard.RestAsIs {
+		t.Fatalf("state %+v, want the keyboard left as it is", st)
+	}
+	s.ToStandard()
+	eventually(t, "the summary", func() bool { return f.last().Note != "" })
+	if st := f.last(); !st.Rest || st.RestKind != standard.RestStandard {
+		t.Fatalf("state %+v, want the rest on the standard", st)
+	}
+	if kind, err := standard.RestKind(dir); err != nil || kind != standard.RestStandard {
+		t.Fatalf("RestKind = %q, %v, want standard", kind, err)
+	}
+	s.BackOn()
+	eventually(t, "Running", func() bool { return f.last().Phase == Running })
+	if st := f.last(); st.Rest || st.RestKind != "" {
+		t.Fatalf("state %+v, want no rest and no kind", st)
+	}
+}
+
+// A rest marker that is there and cannot be read counts as a rest: nothing
+// may be written to a keyboard the player may have asked to leave alone.
+func TestARestMarkerThatCannotBeReadCountsAsRest(t *testing.T) {
+	f := newFake()
+	dir := t.TempDir()
+	// A folder where the file belongs cannot be read as one.
+	if err := os.MkdirAll(filepath.Join(standard.Dir(dir), "rest"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	s, err := New(dir, f.options())
+	if err != nil {
+		t.Fatal(err)
+	}
+	serve(t, s)
+	eventually(t, "Resting", f.resting)
+	wantErr := func(what string) {
+		t.Helper()
+		st := f.last()
+		if st.Phase != Resting || !st.Rest ||
+			!strings.HasPrefix(st.Err, "the rest marker could not be read: ") ||
+			!strings.HasSuffix(st.Err, "; Commander leaves the KB7 alone") {
+			t.Fatalf("%s: state %+v, want Resting with the marker that could not be read", what, st)
+		}
+	}
+	wantErr("at the start")
+	s.Apply()
+	eventually(t, "the note", func() bool { return f.last().Note == RestNote })
+	wantErr("after an Apply")
+	s.Reload()
+	eventually(t, "the reload", func() bool { return f.nLoaded() == 3 })
+	time.Sleep(2 * testPoll)
+	wantErr("after a reload")
+	if f.nStarts() != 0 || f.nApplies() != 0 {
+		t.Fatalf("%d starts and %d applies, want none", f.nStarts(), f.nApplies())
 	}
 }
