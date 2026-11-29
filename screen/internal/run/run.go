@@ -145,6 +145,15 @@ type Deps struct {
 	// it when the keyboard confirmed a switch, and marks in it a game's
 	// program seen ending and the switch that follows.
 	Trace Trace
+	// Check has the first connect compare the keyboard with the layout, as
+	// the reopening after Swarm II does.
+	Check bool
+	// Checked is called from Run's goroutine after a comparison: changed says
+	// the names or a managed profile's button table differ from what apply
+	// leaves. It is not called for a comparison in which a table could not be
+	// read and no difference was seen. Nil: no reports. Run writes nothing
+	// to the keyboard for a difference; what follows is the caller's.
+	Checked func(changed bool)
 }
 
 // Trace is a record of the keyboard's recent traffic.
@@ -224,7 +233,8 @@ type loop struct {
 	held     map[spot]action.Chord // hold buttons pressed and not yet released
 	paused   bool                  // Swarm II runs
 	confirm  *pendingTap           // the touch of a confirm button that has not been released
-	recheck  bool                  // compare the button tables once the keyboard is open again
+	recheck  bool                  // compare the names and button tables at the next connect that works
+	checked  func(changed bool)    // Deps.Checked
 	openMsg  string                // why the keyboard could not be opened, as last logged
 	runMsg   string                // why the programs could not be checked, as last logged
 	resume   *Resume               // used by the first connect, then nil
@@ -256,6 +266,7 @@ type loop struct {
 	lag        time.Duration                // how long lighting was paused for a lock key in all: see lightTime
 	brightMsg  string                       // why report 0x11 could not be read, as last logged
 	profNames  [5]string                    // the profile names read when the keyboard was opened; "" when unknown
+	namesRead  bool                         // the profile names were read when the keyboard was opened
 	stored     map[byte]*proto.LightPayload // each profile's 0x11 colours read since the keyboard was opened, unscaled
 
 	mix mixer // the volume mixer page
@@ -272,8 +283,10 @@ type loop struct {
 // started game that has one (games found together at one poll in the order
 // of cfg.Games), else the desktop profile (d.Resume can keep another one at
 // the first connect, see Resume). A change of the expected profile switches
-// the keyboard. When Swarm II has closed, the managed profiles' button tables
-// are read and differences from the layout are reported; nothing is written.
+// the keyboard. When Swarm II has closed, and at the first connect with
+// d.Check, the managed profiles' button tables are read, and they and the
+// names of the profiles the layout names are compared with what apply leaves;
+// differences are logged and reported to d.Checked, and nothing is written.
 //
 // A touch of an application button on a managed position of the active
 // profile starts its action (tap) or presses its chord (hold); the touch's
@@ -374,6 +387,7 @@ func newLoop(cfg *layout.Config, d Deps) (*loop, error) {
 		cfg: cfg, open: d.Open, status: d.Status, running: d.Running, now: d.Now, every: d.Poll, logf: d.Logf,
 		buttons: map[spot]layout.Button{}, chords: map[spot]action.Chord{}, held: map[spot]action.Chord{},
 		flips: map[spot]string{}, wasRunning: map[string]bool{}, resume: d.Resume, lockHeld: d.LockHeld,
+		recheck: d.Check, checked: d.Checked,
 	}
 	if d.Light != nil && anyLit(cfg.Profiles) {
 		l.eng, l.keys = d.Light, d.Keys
@@ -522,7 +536,7 @@ func (l *loop) prof(p byte) string {
 // readNames reads the profile names when the keyboard can tell them; a
 // failure only leaves them unknown.
 func (l *loop) readNames() {
-	l.profNames = [5]string{}
+	l.profNames, l.namesRead = [5]string{}, false
 	nk, ok := l.kb.(interface{ ProfileNames() ([5]string, error) })
 	if !ok {
 		return
@@ -535,6 +549,7 @@ func (l *loop) readNames() {
 	for i, n := range names {
 		l.profNames[i] = cleanName(n)
 	}
+	l.namesRead = true
 }
 
 // cleanName leaves out the control characters and invalid bytes of a profile
@@ -813,9 +828,14 @@ func (l *loop) release(ctx context.Context) bool {
 	}
 }
 
-// check compares the managed profiles' button tables with the layout and
-// reports the positions that no longer show their button.
+// check compares the keyboard with the layout: the managed profiles' button
+// tables, of which it logs the positions that no longer show their button,
+// and the names of the profiles the layout names. It then reports whether
+// anything differs (Deps.Checked), unless a table could not be read and no
+// difference was seen: that says nothing either way. Nothing is written,
+// whatever it finds.
 func (l *loop) check(ctx context.Context) {
+	changed, unread := false, false
 	for _, p := range l.managed {
 		t, err := l.kb.ReadButtons(p.Number)
 		if err != nil {
@@ -824,14 +844,45 @@ func (l *loop) check(ctx context.Context) {
 				l.drop(ctx)
 				return // checked once the keyboard is back
 			}
+			unread = true
 			continue
 		}
 		if bad := stale(t, p.Buttons); len(bad) > 0 {
+			changed = true
 			l.logf("profile %d, %s: the keyboard's button table differs from the layout (Swarm II may have changed it); run kb7screen apply to put the buttons back",
 				p.Number, positions(bad))
 		}
 	}
+	if l.renamed() {
+		changed = true
+	}
 	l.recheck = false
+	if l.checked != nil && (changed || !unread) {
+		l.checked(changed)
+	}
+}
+
+// renamed compares the names read at this connect with those of the layout
+// and logs each that differs. Apply writes the name of a profile whose
+// layout has one and leaves the other names alone, so only those are
+// compared. Names that could not be read are not compared.
+func (l *loop) renamed() bool {
+	if !l.namesRead {
+		return false
+	}
+	profiles := append([]layout.Profile(nil), l.cfg.Profiles...)
+	sort.SliceStable(profiles, func(i, j int) bool { return profiles[i].Number < profiles[j].Number })
+	differs := false
+	for _, p := range profiles {
+		if p.Name == "" || int(p.Number) >= len(l.profNames) {
+			continue
+		}
+		if got, want := l.profNames[p.Number], cleanName(p.Name); got != want {
+			differs = true
+			l.logf("profile %d is named %q on the keyboard, not %q", p.Number, got, want)
+		}
+	}
+	return differs
 }
 
 // place is a page and position.

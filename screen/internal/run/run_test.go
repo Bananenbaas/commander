@@ -195,6 +195,11 @@ type harness struct {
 	// The profile Run is to resume, set before Run starts; nil: none.
 	resume *Resume
 
+	// check has the first connect compare the keyboard with the layout; set
+	// before Run starts. checked holds what Run reported of its comparisons.
+	check   bool
+	checked []bool
+
 	// The audio of the mixer page, set before Run starts; nil: none.
 	audio  Audio
 	mixErr func(n int) error // fails the nth mixer write of the fake keyboard
@@ -247,6 +252,8 @@ func (h *harness) deps() Deps {
 		Resume:   h.resume,
 		Audio:    h.audio,
 		LockHeld: h.lockHeld,
+		Check:    h.check,
+		Checked:  func(changed bool) { h.checked = append(h.checked, changed) },
 		Status: func(st Status) {
 			h.mu.Lock()
 			h.statuses = append(h.statuses, st)
@@ -2283,5 +2290,258 @@ func TestGameStartWaitsForAHeldLockKey(t *testing.T) {
 			"poll", "switch 2",
 			"poll", "close")
 		h.wantLogged(1, "switching to profile 2")
+	})
+}
+
+// wantChecked checks what Run reported of its comparisons.
+func (h *harness) wantChecked(want ...bool) {
+	h.t.Helper()
+	if !slices.Equal(h.checked, want) {
+		h.t.Errorf("checked %v, want %v", h.checked, want)
+	}
+}
+
+// named returns testConfig with a name for profile number.
+func named(number byte, name string) *layout.Config {
+	cfg := testConfig()
+	for i := range cfg.Profiles {
+		if cfg.Profiles[i].Number == number {
+			cfg.Profiles[i].Name = name
+		}
+	}
+	return cfg
+}
+
+func TestCheckAtTheFirstConnect(t *testing.T) {
+	test(t, func(h *harness) {
+		h.check = true
+		h.onPoll[1] = h.cancel
+		h.run(testConfig())
+		h.want("poll", "open", "notify", "fresh 0", "read 0", "read 2", "read 3", "poll", "close")
+		h.wantChecked(false)
+		h.wantLogged(0, "differs from the layout")
+	})
+}
+
+// A difference is reported and logged, and nothing is written: Keyboard has
+// no write call. The run goes on with the positions that still match.
+func TestCheckFindsChangedButtons(t *testing.T) {
+	test(t, func(h *harness) {
+		h.check = true
+		setEntry(t, h.tables[0], 3, proto.Entry29{Key: 0x07, Kind: 0x01, Label: "k3"}) // a key again
+		h.scripts = [][]item{script(tap(7))}
+		h.onPoll[1] = h.cancel
+		h.run(testConfig())
+		h.want("poll", "open", "notify", "fresh 0", "read 0", "read 2", "read 3", "launch tool", "poll", "close")
+		h.wantChecked(true)
+		h.wantLogged(1, "profile 0", "page 1 position 3", "differs from the layout")
+		h.wantLogged(1, "differs from the layout")
+	})
+}
+
+func TestCheckComparesTheNames(t *testing.T) {
+	factory := [5]string{"DEFAULT 01", "DEFAULT 02", "DEFAULT 03", "DEFAULT 04", "DEFAULT 05"}
+	t.Run("another name", func(t *testing.T) {
+		test(t, func(h *harness) {
+			h.check = true
+			names := factory
+			h.profileNames = &names
+			h.onPoll[1] = h.cancel
+			h.run(named(0, "DESKTOP"))
+			h.want("poll", "open", "notify", "fresh 0", "read 0", "read 2", "read 3", "poll", "close")
+			h.wantChecked(true)
+			h.wantLogged(1, `profile 0 is named "DEFAULT 01" on the keyboard, not "DESKTOP"`)
+			h.wantLogged(1, "on the keyboard, not")
+			h.wantLogged(0, "differs from the layout")
+		})
+	})
+	t.Run("the same name", func(t *testing.T) {
+		test(t, func(h *harness) {
+			h.check = true
+			names := factory
+			names[0] = "DESKTOP"
+			h.profileNames = &names
+			h.onPoll[1] = h.cancel
+			h.run(named(0, "DESKTOP"))
+			h.wantChecked(false)
+			h.wantLogged(0, "on the keyboard, not")
+		})
+	})
+	t.Run("a profile without buttons", func(t *testing.T) {
+		test(t, func(h *harness) {
+			h.check = true
+			names := factory
+			h.profileNames = &names
+			h.onPoll[1] = h.cancel
+			cfg := testConfig()
+			cfg.Profiles = append(cfg.Profiles, layout.Profile{Number: 4, Name: "RACING"})
+			h.run(cfg)
+			h.want("poll", "open", "notify", "fresh 0", "read 0", "read 2", "read 3", "poll", "close")
+			h.wantChecked(true)
+			h.wantLogged(1, `profile 4 is named "DEFAULT 05" on the keyboard, not "RACING"`)
+		})
+	})
+	t.Run("a profile without a name in the layout", func(t *testing.T) {
+		test(t, func(h *harness) {
+			h.check = true
+			names := factory
+			h.profileNames = &names
+			h.onPoll[1] = h.cancel
+			h.run(testConfig())
+			h.wantChecked(false)
+			h.wantLogged(0, "on the keyboard, not")
+		})
+	})
+	t.Run("names that could not be read", func(t *testing.T) {
+		test(t, func(h *harness) {
+			h.check = true
+			h.profileNames = &[5]string{}
+			h.namesErr = errors.New("no answer")
+			h.onPoll[1] = h.cancel
+			h.run(named(0, "DESKTOP"))
+			h.wantChecked(false)
+			h.wantLogged(0, "on the keyboard, not")
+		})
+	})
+	t.Run("a keyboard that cannot tell its names", func(t *testing.T) {
+		test(t, func(h *harness) {
+			h.check = true
+			h.onPoll[1] = h.cancel
+			h.run(named(0, "DESKTOP"))
+			h.wantChecked(false)
+			h.wantLogged(0, "on the keyboard, not")
+		})
+	})
+}
+
+func TestCheckOnlyAtTheFirstConnect(t *testing.T) {
+	test(t, func(h *harness) {
+		h.check = true
+		h.scripts = [][]item{{failure(fmt.Errorf("%w: reading input", device.ErrDisconnected))}}
+		h.onPoll[2] = h.cancel
+		h.run(testConfig())
+		h.want("poll", "open", "notify", "fresh 0", "read 0", "read 2", "read 3", "close",
+			"poll", "open", "notify", "fresh 0",
+			"poll", "close")
+		h.wantChecked(false)
+	})
+}
+
+func TestCheckWaitsForAConnectThatWorks(t *testing.T) {
+	t.Run("open", func(t *testing.T) {
+		test(t, func(h *harness) {
+			h.check = true
+			h.openErr = func(n int) error {
+				if n == 0 {
+					return errors.New("access denied")
+				}
+				return nil
+			}
+			h.onPoll[2] = h.cancel
+			h.run(testConfig())
+			h.want("poll", "open failed",
+				"poll", "open", "notify", "fresh 0", "read 0", "read 2", "read 3",
+				"poll", "close")
+			h.wantChecked(false)
+		})
+	})
+	t.Run("switch", func(t *testing.T) {
+		test(t, func(h *harness) {
+			h.check = true
+			h.switchErr = func(n int) error {
+				if n == 0 {
+					return errors.New("no answer")
+				}
+				return nil
+			}
+			h.onPoll[2] = h.cancel
+			h.run(testConfig())
+			h.want("poll", "open", "notify", "fresh 0", "close",
+				"poll", "open", "notify", "fresh 0", "read 0", "read 2", "read 3",
+				"poll", "close")
+			h.wantChecked(false)
+		})
+	})
+}
+
+// The comparison after Swarm II has closed is reported as well, also when the
+// first connect was not asked to compare.
+func TestCheckAfterSwarmReportsToo(t *testing.T) {
+	t.Run("changed", func(t *testing.T) {
+		test(t, func(h *harness) {
+			setEntry(t, h.tables[2], 3, proto.AppEntry(0, "Go")) // no picture
+			h.onPoll[1] = func() { h.running[procs.Swarm[0]] = true }
+			h.onPoll[2] = func() { h.running[procs.Swarm[0]] = false }
+			h.onPoll[3] = h.cancel
+			h.run(testConfig())
+			h.want("poll", "open", "notify", "fresh 0",
+				"poll", "close",
+				"poll", "open", "notify", "fresh 0", "read 0", "read 2", "read 3",
+				"poll", "close")
+			h.wantChecked(true)
+		})
+	})
+	t.Run("unchanged", func(t *testing.T) {
+		test(t, func(h *harness) {
+			h.onPoll[1] = func() { h.running[procs.Swarm[0]] = true }
+			h.onPoll[2] = func() { h.running[procs.Swarm[0]] = false }
+			h.onPoll[3] = h.cancel
+			h.run(testConfig())
+			h.wantChecked(false)
+		})
+	})
+	t.Run("after a first check", func(t *testing.T) {
+		test(t, func(h *harness) {
+			h.check = true
+			h.onPoll[1] = func() {
+				h.running[procs.Swarm[0]] = true
+				setEntry(t, h.tables[2], 3, proto.AppEntry(0, "Go"))
+			}
+			h.onPoll[2] = func() { h.running[procs.Swarm[0]] = false }
+			h.onPoll[3] = h.cancel
+			h.run(testConfig())
+			h.wantChecked(false, true)
+		})
+	})
+}
+
+// A table that could not be read says nothing about a change: only a
+// difference that was seen is reported then.
+func TestCheckWithAnUnreadableTable(t *testing.T) {
+	t.Run("no difference elsewhere", func(t *testing.T) {
+		test(t, func(h *harness) {
+			h.check = true
+			delete(h.tables, 2)
+			h.onPoll[1] = h.cancel
+			h.run(testConfig())
+			h.want("poll", "open", "notify", "fresh 0", "read 0", "read 2", "read 3", "poll", "close")
+			h.wantChecked()
+			h.wantLogged(1, "reading the buttons of profile 2")
+		})
+	})
+	t.Run("a difference elsewhere", func(t *testing.T) {
+		test(t, func(h *harness) {
+			h.check = true
+			delete(h.tables, 2)
+			setEntry(t, h.tables[3], 3, proto.AppEntry(0, ""))
+			h.onPoll[1] = h.cancel
+			h.run(testConfig())
+			h.wantChecked(true)
+		})
+	})
+	// It is not tried again at the next connect: the first connect was
+	// compared as far as the keyboard allowed.
+	t.Run("not again", func(t *testing.T) {
+		test(t, func(h *harness) {
+			h.check = true
+			delete(h.tables, 2)
+			h.scripts = [][]item{{failure(fmt.Errorf("%w: reading input", device.ErrDisconnected))}}
+			h.onPoll[2] = h.cancel
+			h.run(testConfig())
+			h.want("poll", "open", "notify", "fresh 0", "read 0", "read 2", "read 3", "close",
+				"poll", "open", "notify", "fresh 0",
+				"poll", "close")
+			h.wantChecked()
+		})
 	})
 }

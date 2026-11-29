@@ -23,6 +23,11 @@
 // keyboard by hand, unless a program of switch_when_running wants another
 // (see run.Resume). After a disconnect, while the keyboard did not answer or
 // after the loop ended by itself, nothing is kept.
+//
+// The real loop compares the keyboard with the layout at the first connect
+// after the supervisor was made, and after Swarm II has closed. A keyboard
+// that no longer holds the layout sets State.Changed and nothing else: what
+// is done about it is for the player to ask.
 package supervisor
 
 import (
@@ -266,6 +271,11 @@ type Supervisor struct {
 	state    State
 	reported State      // the state as last given to OnState, its Note included
 	lastRun  run.Status // the last status of the loop that runs or ran last
+
+	// compared is set once a loop has reported a comparison of the keyboard
+	// with the layout (checked); until then every new loop is asked for one
+	// at its first connect (takeCheck).
+	compared atomic.Bool
 
 	// resume is the profile the next loop is to keep, nil: none, and
 	// resumeName its name. Used by Serve's goroutine only.
@@ -516,6 +526,35 @@ func (s *Supervisor) changed() bool {
 	s.smu.Lock()
 	defer s.smu.Unlock()
 	return s.state.Changed
+}
+
+// takeCheck reports whether the loop about to start must compare the
+// keyboard with the layout at its first connect: true until a comparison
+// has been reported in this process. So the first connect after Commander
+// starts is compared also when the loop was restarted before the keyboard
+// was ever connected.
+func (s *Supervisor) takeCheck() bool { return !s.compared.Load() }
+
+// checked takes the outcome of a comparison by the loop, at the first connect
+// or after Swarm II has closed. A keyboard that no longer holds the layout
+// sets State.Changed, which stays through reloads and restarts of the loop
+// until the player has chosen: an apply that works, back to standard, or
+// leaving the keyboard as it is. Nothing is written here or because of it.
+// A comparison that found no difference changes nothing: it does not end a
+// notice that is up. It is called from the loop's goroutine.
+func (s *Supervisor) checked(changed bool) {
+	s.compared.Store(true)
+	if !changed {
+		return
+	}
+	s.logf("the keyboard no longer holds the layout; nothing is written until the player chooses")
+	s.update(func(st *State) bool {
+		if st.Changed {
+			return false
+		}
+		st.Changed = true
+		return true
+	})
 }
 
 // status takes a status report of the loop.
@@ -991,6 +1030,8 @@ func (s *Supervisor) runLoop(exec *action.Executor) func(context.Context, *layou
 			Trace:   s.trace,
 			// Asked also without lighting: the mixer page waits for it too.
 			LockHeld: keys.LockHeld,
+			Check:    s.takeCheck(),
+			Checked:  s.checked,
 		}
 		stacks := map[byte]*light.Stack{}
 		for _, p := range cfg.Profiles {

@@ -1531,3 +1531,147 @@ func TestStandardSummary(t *testing.T) {
 		}
 	}
 }
+
+func (f *fake) nStates() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.states)
+}
+
+func TestChangedSticksUntilChosen(t *testing.T) {
+	f := newFake()
+	s, dir := newSupervisor(t, f)
+	serve(t, s)
+	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+	s.checked(true)
+	if st := f.last(); st.Phase != Running || !st.Changed {
+		t.Fatalf("last state %+v, want Running with Changed", st)
+	}
+	// Seen again, it is not reported again.
+	n := f.nStates()
+	s.checked(true)
+	if got := f.nStates(); got != n {
+		t.Fatalf("%d states reported for a change that was known", got-n)
+	}
+	s.Reload()
+	eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
+	eventually(t, "Running", func() bool { return f.last().Phase == Running })
+	if st := f.last(); !st.Changed {
+		t.Fatalf("state %+v after a reload, want Changed kept", st)
+	}
+	// A later comparison that finds nothing does not end the notice either.
+	s.checked(false)
+	if st := s.State(); !st.Changed {
+		t.Fatalf("state %+v, want Changed kept until the player chooses", st)
+	}
+	if atRest(t, dir) || f.nApplies() != 0 {
+		t.Fatal("noticing a change wrote something")
+	}
+	if jobs, _, _ := f.asked(); len(jobs) != 0 {
+		t.Fatalf("noticing a change started %v", jobs)
+	}
+}
+
+func TestCheckedFalseReportsNothing(t *testing.T) {
+	f := newFake()
+	s, _ := newSupervisor(t, f)
+	serve(t, s)
+	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+	n := f.nStates()
+	s.checked(false)
+	time.Sleep(2 * testPoll)
+	if got := f.nStates(); got != n {
+		t.Fatalf("%d states reported for a keyboard that holds the layout", got-n)
+	}
+	if st := s.State(); st.Changed {
+		t.Fatalf("state %+v, want Changed false", st)
+	}
+}
+
+func TestCheckIsAskedUntilDone(t *testing.T) {
+	for _, changed := range []bool{false, true} {
+		s, _ := newSupervisor(t, newFake())
+		if !s.takeCheck() || !s.takeCheck() {
+			t.Fatal("takeCheck is false before any comparison")
+		}
+		s.checked(changed)
+		if s.takeCheck() {
+			t.Fatalf("takeCheck is true after a comparison reported %v", changed)
+		}
+		if err := s.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestApplyWhileChangedIsFull(t *testing.T) {
+	f := newFake()
+	f.applyErr = errors.New("SwarmII.exe is running; close it first")
+	s, _ := newSupervisor(t, f)
+	serve(t, s)
+	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+	s.checked(true)
+	s.Apply()
+	eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
+	eventually(t, "Running", func() bool { return f.last().Phase == Running })
+	if _, _, fulls := f.asked(); len(fulls) != 1 || !fulls[0] {
+		t.Fatalf("fulls %v, want one full apply", fulls)
+	}
+	if st := f.last(); !st.Changed || st.Err == "" {
+		t.Fatalf("state %+v after a failed apply, want Changed kept", st)
+	}
+	f.set(func() { f.applyErr = nil })
+	s.Apply()
+	eventually(t, "a third start", func() bool { return f.nStarts() == 3 })
+	eventually(t, "Running", func() bool { return f.last().Phase == Running })
+	if _, _, fulls := f.asked(); len(fulls) != 2 || !fulls[1] {
+		t.Fatalf("fulls %v, want a second full apply", fulls)
+	}
+	if st := f.last(); st.Changed || st.Err != "" {
+		t.Fatalf("state %+v after the apply, want Changed ended", st)
+	}
+	// With the notice gone an apply trusts the ledger again.
+	s.Apply()
+	eventually(t, "a fourth start", func() bool { return f.nStarts() == 4 })
+	if _, _, fulls := f.asked(); len(fulls) != 3 || fulls[2] {
+		t.Fatalf("fulls %v, want a third apply that is not full", fulls)
+	}
+}
+
+func TestToStandardWhileChangedDoubts(t *testing.T) {
+	for _, changed := range []bool{true, false} {
+		f := newFake()
+		s, _ := newSupervisor(t, f)
+		serve(t, s)
+		eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+		if changed {
+			s.checked(true)
+		}
+		s.ToStandard()
+		eventually(t, "Resting", f.resting)
+		if _, doubts, _ := f.asked(); len(doubts) != 1 || doubts[0] != changed {
+			t.Fatalf("changed %v: doubts %v", changed, doubts)
+		}
+		if st := f.last(); st.Changed {
+			t.Fatalf("state %+v, want Changed ended by going back to standard", st)
+		}
+		s.Stop()
+		eventually(t, "Stopped", func() bool { return f.last().Phase == Stopped && !userHeld() })
+	}
+}
+
+func TestKeepAsIsEndsTheNotice(t *testing.T) {
+	f := newFake()
+	s, dir := newSupervisor(t, f)
+	serve(t, s)
+	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+	s.checked(true)
+	s.KeepAsIs()
+	eventually(t, "Resting", f.resting)
+	if st := f.last(); st.Changed {
+		t.Fatalf("state %+v, want Changed ended", st)
+	}
+	if !atRest(t, dir) || f.nApplies() != 0 {
+		t.Fatal("leaving the keyboard as it is did not rest, or applied")
+	}
+}
