@@ -244,7 +244,8 @@ under the old names and texts):
   saved a snapshot that was recognised as the factory layout: all sixteen
   tables equal to the embedded ones. Commander stopped using the keyboard.
 
-Nothing else is measured; every step of the checklist below is still open.
+Apart from the restore that failed, described under "As built", nothing else
+is measured; every step of the checklist below is still open.
 
 ### Checklist on the keyboard
 
@@ -282,7 +283,8 @@ when its step has been done on the keyboard.
 ## As built
 
 Built 2026-11-29 and covered by unit tests; apart from the two facts under
-"Measured on the keyboard", nothing here is measured on a keyboard yet. Where
+"Measured on the keyboard" and the failed restore described below, nothing
+here is measured on a keyboard yet. Where
 the design above left something open or reads otherwise, this is what was
 built.
 
@@ -348,7 +350,36 @@ The two markers in `defaults/`:
 Restoring the defaults, not using the keyboard, and putting the profiles
 back:
 
-- The names table is written first, then the five profiles.
+- The defaults are written in the order an apply writes a layout, with
+  apply's own steps. First, for each profile 0 to 4: switch to it, wait for
+  its screen to be drawn, write `0x29`, write `0x25`, wait for the redraw
+  request; the ledger then releases that profile and is saved. Then, for each
+  profile 0 to 4: read its `0x11`, and only when that differs in any byte
+  from the snapshot's, switch to the profile and write the snapshot's. Last,
+  the names table is read, and the snapshot's is written only when one of the
+  five names differs. It ends on profile 0. A stop is honoured before a
+  profile of either pass and before the names.
+- The first build wrote the names first and each profile's `0x11` right
+  after its `0x25`. On the owner's keyboard that failed twice at the same
+  place on 2026-11-29 (capture `54-commander-restore-defaults-1`): `0x16`
+  written 1 ms after the redraw request that follows the notifications
+  report, and `0x11` written 1 ms after the one that follows `0x25`, each
+  left the status read unanswered for about 5 s, and the switch to profile 1
+  sent 2 ms after the keyboard answered again was lost. The same evening an
+  apply of three profiles ran without a fault; there a read sits between a
+  redraw request and the next write, the stored lighting has a pass of its
+  own and the names come last. What the keyboard is busy with is not known;
+  the facts are in `docs/PROTOCOL.md` under "Reading configuration".
+- So a stored table (`0x16`, `0x11`) is never written directly after the
+  redraw request that follows the notifications report or a `0x25` table
+  without a read in between, and the fake keyboard of the unit tests refuses
+  such a write. As in an apply, the `0x11` write follows the switch to its
+  profile and the wait for its screen with no read in between. The new order
+  is covered by unit tests only: it has not been run on a keyboard.
+- A failure in the second pass or at the names leaves every profile written
+  and released; the error names the profile's stored lighting or the profile
+  names. Running it again writes `0x29` and `0x25` again, and the stored
+  lighting and names the keyboard does not hold yet.
 - Restoring the defaults before Commander ever wrote (no snapshot, untouched
   ledger) saves the snapshot, writes nothing and makes Commander stop using
   the keyboard.
