@@ -17,14 +17,15 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md). For how to contribute, see
 | `tests/synth.py` | Builds synthetic captures (fake VID:PID 1234:5678) |
 | `site/` | The project site, plain HTML and CSS without a build step, plus `theme.js` for the light/dark switch; `.github/workflows/pages.yml` publishes it to GitHub Pages. In `site/img/`, `window.png` and `window-light.png` are screenshots of Commander's window (dark and light) and the lighting pictures are output of `kb7screen light-preview` |
 | `screen/` | `kb7screen`, the Go program that puts own buttons on the touchscreen; usage in `screen/README.md` |
-| `screen/cmd/kb7screen/` | Its command line: `check`, `read`, `preview`, `light-preview`, `apply`, `restore`, `run`, `keytest` |
+| `screen/cmd/kb7screen/` | Its command line: `check`, `read`, `preview`, `light-preview`, `apply`, `restore`, `standard`, `run`, `keytest` |
 | `screen/internal/` | `proto` (frames), `device` (HID on Windows and Linux), `keyboard` (one frame at a time, no retries), `picture`, `layout`, `ledger`, `apply`, `action` (keystrokes, programs), `procs`, `run` |
 | `screen/internal/audio/` | The computer's sound for the volume mixer: the system volume and the programs with sound sessions on every active output device (and which of them play), and a signal when they change (Windows audio session API through direct COM calls; other systems report an error); `run` shows it on the keyboard's mixer page |
 | `screen/internal/light/` | Lighting: the LED table (names, groups, positions), the effects (`fx_*.go`, each declaring its settings, listed by `light.Specs()`), the layer stack and the engine that `run` streams from |
 | `screen/internal/lightedit/` | The simple view's rules for the Lighting tab: which lighting fits it (the reason when not), and turning it to and from a `[light]` table |
 | `screen/internal/keys/` | The KB7's key presses, for the ripple and the states: Raw Input on Windows, `/dev/input/event*` on Linux; what `kb7screen keytest` prints |
-| `screen/internal/runlock/` | The lock file `.kb7screen-run.lock` that makes `apply` and `restore` refuse while `run` runs |
-| `screen/internal/supervisor/` | Starts, stops and restarts `run` inside Commander, and the apply pause |
+| `screen/internal/runlock/` | The lock file `.kb7screen-run.lock` that makes `apply`, `restore` and `standard` refuse while `run` runs |
+| `screen/internal/standard/` | The standard of a keyboard: the snapshot of its tables (names `0x16`, and per profile `0x29`, `0x25` and `0x11`), the factory tables in `factory/` as read on 2026-11-29 from the owner's keyboard, the `kind` of a snapshot (`factory`, `found` or `builtin`), the files in `standard/` of the configuration folder and the rest marker `standard/rest`. No keyboard code: reading and writing the tables is in `apply` |
+| `screen/internal/supervisor/` | Starts, stops and restarts `run` inside Commander, and the apply pause. At rest it starts no loop, so nothing opens the keyboard. It also carries the requests for the standard (back to standard, Commander back on, keep the keyboard as it is, take the standard again) and the notice that the keyboard no longer holds Commander's layout |
 | `screen/internal/request/` | The `stop` and `reload` requests a running `run` answers (`kb7screen stop \| reload <folder>`) |
 | `screen/internal/access/` | What the commands that use the keyboard share: the Swarm II check, opening the keyboard, the ledger of a folder |
 | `screen/internal/tray/` | The notification-area icon, menu, tooltip and balloons (Windows) |
@@ -71,7 +72,9 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md). For how to contribute, see
 - **Hardware safety**: only commands that have been observed in a capture are
   ever replayed. Firmware-update, bootloader and factory-reset commands are
   never implemented; they belong on the do-not-send list in `PROTOCOL.md`. No
-  fuzzing of write commands.
+  fuzzing of write commands. The keyboard's own reset (report `0xa5`) is
+  never sent: "Back to standard" writes the standard back table by table,
+  with the commands `apply` already sends.
 - **Privacy**: raw captures are never committed. `PROTOCOL.md` contains only
   short, reviewed hex excerpts. Keystroke reports stay hidden by default in the
   tooling.
@@ -81,8 +84,12 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md). For how to contribute, see
 - **Knowledge discipline**: every claim in `PROTOCOL.md` carries a status tag
   (`confirmed` / `observed` / `hypothesis` / `unknown`) and names the capture(s)
   it rests on.
-- **One writer**: only `screen/internal/store` writes the configuration folder
-  (the window process never does). Every layout and game file it writes starts with
+- **One writer**: only `screen/internal/store` writes the layouts, game
+  files, pictures and symbols of the configuration folder (the window process
+  never writes there). Three things in the folder have a writer of their own,
+  and nothing else writes them: the ledger (`internal/ledger`), the request
+  file (`internal/request`) and `standard/` (`internal/standard`).
+  Every layout and game file `store` writes starts with
   `layout.Header` (imported pictures and symbols do not). Writes go to `.<name>.tmp-*` and are renamed over the
   target; a file whose bytes Commander's encoding would change is copied to
   `backup/` first. The migration writes `games/desktop.toml` first, then for
@@ -262,6 +269,23 @@ episode.
   lock is per user and machine (a named mutex on Windows, a `flock` file on
   Linux), so those tests skip with a message when a real Commander or `run`
   holds it. Quit it before running `go test ./...` if you want them to run.
+- **A standard is compared per profile, and the names by their names.** The
+  factory `0x11` tables differ per profile in bytes 4 and 7, not only in the
+  profile number (`0a` and `09` in profile 0; `01` with `02`, `06`, `08` and
+  `03` in profiles 1 to 4), so one template with the number set cannot stand
+  for all five: `standard.Kind` compares `0x29`, `0x25` and `0x11` byte for
+  byte with the factory table of the same profile. Whether profile 0's
+  values are factory or a trace of profile 0 being the active one when it
+  was read is not measured. The names table is compared by its five names:
+  the bytes after a name's NUL are leftovers of earlier names and differ
+  between keyboards that show the same names. A snapshot still stores and
+  writes back the bytes exactly as read.
+- **The factory files are table reads, not captures.** The sixteen files in
+  `screen/internal/standard/factory/` are answers of the keyboard to the
+  table reads `0x16`, `0x29`, `0x25` and `0x11`. They hold no key presses
+  and no touch positions. Whether other units or firmware versions have the
+  same factory tables is unknown; a keyboard that differs gets the kind
+  `found`, which only changes a label.
 - **A test that shows nothing needs a control in the same capture.** "No
   report on tap" means nothing unless the same capture also shows a known
   event getting through (for example a dial turn with `0x0e` written).

@@ -67,6 +67,9 @@ without an argument. Right-click the icon for the menu:
 - **Reload configuration**: the running program reads the folder again.
 - **Apply buttons**: puts the layouts on the keyboard for you. Commander pauses
   its own run for the moment, applies, and starts it again.
+- **Commander back on**: shown only while Commander is at rest for the KB7
+  (see "The Standard tab" below). It ends the rest and puts your buttons,
+  names, lighting and every picture back.
 - **Start with Windows**: ticked, Commander starts when you sign in, on the
   folder it uses now.
 - **Check for updates**: ticked, Commander looks for a newer release about a
@@ -115,8 +118,8 @@ own pages. The top of the window shows the profile the keyboard is on. Today the
   highlighted. The Buttons tab shows the profile's buttons and edits them:
   title, look (colour, symbol or your own picture), steps (press keys, wait,
   start a program, open a website, file or folder) and options. The Lighting
-  tab edits the profile's lighting (below). The Mixer and Profile tabs are
-  described below.
+  tab edits the profile's lighting (below). The Mixer, Profile and Standard
+  tabs are described below.
 - **Desktop and each game**: a game profile page, edited and saved like the
   others (below).
 - **Settings**: Start with Windows, Check for updates automatically, the theme
@@ -223,6 +226,44 @@ deleted profile's layout is moved to `backup/`, so it can be restored. A name
 change, a duplicate and a delete apply the keyboard; a duplicate and a delete
 pin Desktop in `games/desktop.toml` first when it is not there yet.
 
+**The Standard tab** is the way back to the keyboard as it was before
+Commander. The standard is a copy of the keyboard's tables (the five profile
+names, and per profile the buttons, the widget types and the stored
+lighting) that Commander takes the first time it puts buttons on the KB7,
+before it writes anything. The tab says when it was taken and whether it is
+the factory layout or the keyboard as Commander found it. A folder that was
+in use before this version has no such copy: there the standard is the
+factory layout, and the tab says "Commander did not see this keyboard before
+it changed it. Standard is the factory layout."
+
+**Back to standard** asks first, then writes the standard to the keyboard and
+puts Commander to rest for the KB7. At rest Commander opens the keyboard for
+nothing: no profile switching, no lighting, no mixer page, no touch handling.
+The rest survives a restart of Commander and of the computer. The window and
+the tray say "KB7 at rest · standard layout". You can still edit and save at
+rest; the window then says "Saved. It goes on the keyboard when Commander is
+turned back on." **Commander back on**, on the tab and in the tray menu, ends
+the rest and puts the whole layout back, every picture included. If going
+back to standard fails part-way, Commander says at which profile, stays on,
+and it can be run again; the standard is written whole each time.
+
+Pictures and backgrounds are not part of the standard: the keyboard gives no
+way to read them back. **Take the standard again from the keyboard as it is
+now** replaces the standard after a question; the one taken before is kept in
+`standard/replaced-<date>/` in the configuration folder.
+
+**When the keyboard was changed.** At the first connect after it starts,
+Commander reads the names and the button tables of the profiles it manages
+and compares them with what it wrote. When they differ, for example after a
+reset in Swarm II, a bar at the top of the KB7 page says "The KB7 no longer
+holds Commander's layout. It was changed by other software or reset." and a
+balloon sends you to the window. Nothing is written until you choose: **Put
+my layout back** applies with every picture sent again, **Leave the keyboard
+as it is** puts Commander to rest (when there is no standard yet, the
+keyboard as it is now becomes the standard). The bar stays until you choose.
+A save while it shows also sends every picture again. The comparison is
+skipped for a keyboard Commander never wrote to.
+
 Windows keeps some keys for itself (Windows key combinations, Print Screen),
 so they cannot be recorded in a key step; add them with Add step.
 
@@ -249,9 +290,9 @@ Settings are in `%APPDATA%\Commander\settings.toml`. The log is
 once it passes 1 MB, as is `window.log`.
 
 Only one program owns the keyboard per user: a second Commander, or a `run`
-while Commander runs, refuses to start. `apply` and `restore` refuse while
-Commander or `run` runs; use **Apply buttons** in the menu, which does it for
-you.
+while Commander runs, refuses to start. `apply`, `restore` and `standard`
+refuse while Commander or `run` runs; use **Apply buttons** in the menu and
+the Standard tab of the window, which do it for you.
 
 Linux has no tray program. There, start `kb7screen run <config>` yourself and
 use `kb7screen stop <config>` and `kb7screen reload <config>` from another
@@ -261,7 +302,9 @@ The check on the real desktop (icon, menu, Start with Windows) has passed;
 see "Desktop check" in `docs/design/commander-tray.md`. Updates are covered by
 unit tests only so far; their desktop check is still to be done (see
 `docs/design/commander-update.md`). The same holds for the window (see
-`docs/design/commander-gui.md`).
+`docs/design/commander-gui.md`), and for the standard, the rest and the
+notice of a changed keyboard: they are not yet tested on a keyboard (the
+checklist is in `docs/design/standard.md`).
 
 ## Build
 
@@ -291,8 +334,9 @@ kb7screen <command> [flags] [config-folder]
 | `kb7screen check` | reports whether Swarm II runs; if not, finds the keyboard and prints its five profile names |
 | `kb7screen read --profile N` | prints the button table of profile N (0 to 4): for each position 0 to 11 the `0x29` entry (modifier, key, kind, slot, label) and the `0x25` type and value |
 | `kb7screen preview <config> [--out DIR]` | writes the rendered pictures as PNG files, exactly as `apply` would send them. Default folder: `<config>/previews`. Touches nothing else |
-| `kb7screen apply <config> [--full]` | puts every layout of the folder on the keyboard. `--full` sends every picture again. Refuses while Commander or `run` runs |
+| `kb7screen apply <config> [--full]` | puts every layout of the folder on the keyboard. `--full` sends every picture again and ends the rest; while the folder is at rest, `apply` without `--full` is refused. Refuses while Commander or `run` runs |
 | `kb7screen restore <config> --profile N` | gives the positions kb7screen took over in profile N their original contents back |
+| `kb7screen standard <config>` | gives the keyboard the buttons, names and stored lighting it had before kb7screen first wrote to it, and puts the folder to rest: Commander and `run` leave the keyboard alone until `apply --full`. Refuses while Commander or `run` runs |
 | `kb7screen run <config>` | carries out the buttons' actions and streams the lighting until you press Ctrl+C |
 | `kb7screen stop <config>` | asks the run for that folder to stop and waits up to 10 s for the request to be taken |
 | `kb7screen reload <config>` | asks the run for that folder to read its configuration again and waits up to 10 s for the request to be taken; the run's output or Commander's log says whether the new configuration loaded |
@@ -316,6 +360,13 @@ already in place, which positions were restored (as `profile P page G position
 N`), and any notes. Pictures that did not change are never sent again, so a
 second `apply` of an unchanged folder is fast.
 
+`standard` is the command line's "Back to standard" (see "The Standard tab"
+above). It does not need the layouts to load. It reports each profile it
+wrote as `standard written: profile N` and the positions it gave up as
+restored. Ctrl+C stops it between two profiles; run it again to finish. At
+rest, `run` waits without opening the keyboard, and `apply` without `--full`
+is refused, so the rest never ends by accident.
+
 ## The configuration folder
 
 ```
@@ -325,6 +376,7 @@ config/
   games/                  optional: one file per game profile
   pictures/               own pictures (PNG, any size)
   symbols/                symbols (PNG, white on transparent)
+  standard/               the keyboard as it was, written by kb7screen
   .kb7screen-state.json   the slot ledger, written by kb7screen
 ```
 
@@ -335,6 +387,18 @@ before kb7screen took it over, so `restore` can give it back. Keep it with the
 configuration, and do not put it under version control. Without it `apply`
 still works, but sends every picture again, and `restore` has no record of
 which positions it may give back.
+
+`standard/` holds the standard: `standard.toml` (when it was taken, by which
+version, and its kind: `factory`, `found` or `builtin`), `names.bin`, and per
+profile `p<N>-buttons.bin`, `p<N>-types.bin` and `p<N>-lights.bin` (N is 0 to
+4), each exactly as the keyboard gave it. The file `standard/rest` exists
+while Commander is at rest for the keyboard; that file is the whole state. A
+standard that was replaced is kept in `standard/replaced-<date>/`. The
+standard is taken when the folder has none and the ledger holds no position.
+So when the ledger is lost while the keyboard holds kb7screen's layout and
+there is no standard yet, the next `apply` takes that layout as the
+standard; "Take the standard again" in the window replaces it once the
+keyboard is as you want it.
 
 ### A complete example
 
@@ -861,8 +925,8 @@ the keyboard. The GIF does not follow the keyboard's brightness.
 
 ## Safety
 
-- **Close Swarm II first.** `check`, `read`, `apply` and `restore` refuse to
-  run while Swarm II or its device service is running. Swarm II rewrites the
+- **Close Swarm II first.** `check`, `read`, `apply`, `restore` and `standard`
+  refuse to run while Swarm II or its device service is running. Swarm II rewrites the
   button tables and would receive the taps itself. `run` does not refuse: it
   pauses, releases every held key and closes the keyboard while Swarm II runs,
   and carries on when Swarm II is closed. If Swarm II changed the buttons in
@@ -890,6 +954,16 @@ the keyboard. The GIF does not follow the keyboard's brightness.
   and name, and while `run` holds the keyboard it fills the keyboard's volume
   mixer page. `restore` gives positions back what they held before; it does
   not give back stored lighting or profile names.
+- **Back to standard** (in the window, or `kb7screen standard`) brings back
+  the buttons, the widget types, the five profile names and the stored
+  lighting of every profile, as they were before kb7screen first wrote to
+  the keyboard. It cannot bring back pictures or backgrounds: the keyboard
+  gives no way to read them, so a picture that Swarm II had put on a button
+  that kb7screen later took over does not return. The keyboard's own reset
+  command is never used: the standard is written back table by table, with
+  the same commands as `apply`.
+- Nothing is written to a keyboard that was found changed until you choose
+  what to do with it.
 - `Ctrl+C` stops `run` and releases every key still held.
 
 ## Linux

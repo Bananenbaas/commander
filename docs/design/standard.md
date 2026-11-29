@@ -1,6 +1,8 @@
 # Standard: the keyboard as it was, and Commander back on
 
-Status: proposed, not built. Written 2026-11-29.
+Status: built 2026-11-29, not yet tested on a keyboard. Written 2026-11-29.
+What was decided while building is under "As built"; the checklist on the
+keyboard, with its results still open, is under "Testing".
 
 ## Intent
 
@@ -190,11 +192,126 @@ Added to the narrow set: `standard(device)` (date, kind, at rest, changed),
 - Unit: taking the snapshot (complete or not at all), `kind` detection,
   the write order of "back to standard" against the fake keyboard, ledger
   after it, rest honoured by the run, the comparison at first connect.
-- On the keyboard, by the owner, from the factory state it is in now:
-  first start takes a `factory` snapshot; apply; Back to standard; read the
-  tables and compare them byte for byte with the snapshot; restart the
-  computer and see Commander stay at rest; Commander back on; reset in
-  Swarm II and see the notice.
+- On the keyboard, by the owner, from the factory state it is in now, with
+  Swarm II closed: the checklist below.
+
+### Checklist on the keyboard
+
+Not run yet. No result below is measured; each is filled in when its step
+has been done on the keyboard.
+
+1. First start with a fresh folder: an apply takes a `factory` snapshot;
+   `standard/standard.toml` says `kind = "factory"`; the sixteen files equal
+   the ones in `factory-2026-11-29`.
+   Result: open.
+2. Apply the layout; Back to standard in the window; `kb7screen read
+   --profile N` and a new read of all tables compare byte for byte with the
+   snapshot; the tray says "KB7 at rest · standard layout".
+   Result: open.
+3. Restart the computer: Commander stays at rest and opens nothing (no
+   lighting, no profile switch).
+   Result: open.
+4. Save a change in the window at rest: "Saved. It goes on the keyboard when
+   Commander is turned back on."
+   Result: open.
+5. Commander back on: buttons, names, lighting and every picture are back;
+   the run starts.
+   Result: open.
+6. Reset in Swarm II, close it: the notice shows in the window and as a
+   balloon; nothing is written until a choice; Put my layout back sends
+   every picture; a second reset and Leave the keyboard as it is goes to
+   rest.
+   Result: open.
+7. `kb7screen standard <config>` and `kb7screen apply <config> --full` with
+   Commander quit.
+   Result: open.
+8. Light and dark, keyboard only, with a screen reader on the notice.
+   Result: open.
+
+## As built
+
+Built 2026-11-29 and covered by unit tests; nothing here is measured on a
+keyboard yet. Where the design above left something open or reads
+otherwise, this is what was built.
+
+The snapshot:
+
+- Files and code use the keyboard's profile numbers 0 to 4 (`p0-buttons.bin`
+  to `p4-lights.bin`). "It ends on profile 1" is the first profile, number 0.
+- A snapshot exists when `standard/standard.toml` exists and loads;
+  `standard/` alone (it can hold only `rest`) is not one.
+- `kind`: all sixteen factory files are embedded, and `0x29`, `0x25` and
+  `0x11` are compared byte for byte per profile, not "with the profile
+  number set": the measured `0x11` tables differ per profile in bytes 4 and
+  7 as well. Whether profile 0's values there are factory or a trace of
+  profile 0 being active when it was read is not measured; another keyboard
+  may read `found` although it is factory, which only changes a label.
+- The names table is compared by its five names, because the bytes after a
+  name's NUL are leftovers. The snapshot stores and writes back the bytes
+  as read.
+- The built-in standard zero-fills each name field after its name, and is
+  saved to `standard/` with `kind = "builtin"` when it is first written
+  back, so it stays the standard once the ledger is empty.
+- A lost ledger looks like a keyboard never touched: with no snapshot, the
+  next apply takes Commander's own layout as the standard (`found`).
+  Accepted; "Take the standard again" is the way out.
+- "Take the standard again" is allowed while Commander's layout is on the
+  keyboard. The question then adds "The KB7 holds Commander's layout now.",
+  only when a standard exists. The replaced snapshot is kept in
+  `standard/replaced-<date>/`.
+- `internal/standard` writes `standard/` itself, as the ledger and the
+  request file have their own writers; the "One writer" invariant in
+  `docs/DEVELOPMENT.md` says so.
+
+Back to standard, rest and back on:
+
+- The names table is written first, then the five profiles.
+- Back to standard before Commander ever wrote (no snapshot, empty ledger)
+  takes the snapshot, writes nothing and goes to rest.
+- A back to standard that fails: no rest, the run starts again, and the
+  notice of a changed keyboard is raised. The ledger releases each profile
+  as it is written, so it stays true after a failure.
+- Rest is honoured by the supervisor: at rest it starts no run (phase
+  `resting`), so nothing opens the keyboard; `kb7screen run` behaves the
+  same.
+- Commander back on removes `standard/rest` first and then applies. When
+  that apply is refused or fails, Commander is on and the notice offers
+  "Put my layout back". A configuration that does not load is refused
+  before the rest is ended.
+- `kb7screen apply` without `--full` is refused at rest and names `--full`.
+
+The notice:
+
+- The comparison at the first connect is asked of every new run until one
+  has reported, so a reload before the keyboard was connected does not lose
+  it. Names are compared only for profiles whose layout has a name. It is
+  skipped for a keyboard Commander never wrote to (the ledger holds no
+  position).
+- "Put my layout back" is the `backOn` call: not at rest it is an apply with
+  every picture sent again.
+- Any apply while the notice is up sends every picture again and ends the
+  notice when it worked; a save is the player asking.
+- The tray shows a balloon ("KB7 changed") and sends the player to the
+  window for the choice; its menu gains "Commander back on" while at rest.
+  The balloon is left out at rest.
+- After a choice that failed, the bar shows the error under its buttons.
+
+The window, the tray and the calls:
+
+- The `device` argument of the five calls is optional and, when given, must
+  be `kb7`.
+- The line after a save at rest is a line of its own above the save bar.
+  The Buttons, Lighting and Profile tabs then leave out their own line
+  about putting something on the KB7.
+- The tray shows no "Applying buttons and lighting" balloon for work on the
+  standard, and the outcome of that work has the title "Commander", also
+  while the run goes on.
+- Texts the design did not give: the questions' buttons ("Back to standard"
+  and "Keep Commander on"; "Take the standard again" and "Keep the
+  standard"), and the leads of the error lines ("Could not go back to
+  standard", "Could not turn Commander back on", "Could not take the
+  standard again", "Could not read the standard", "Could not put the layout
+  back", "Could not leave the keyboard as it is").
 
 ## Left to the builder
 

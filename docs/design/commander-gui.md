@@ -178,7 +178,7 @@ How lighting is edited: **simple first, the layers behind "Advanced"**
 | GAME PROFILES  |  KB7                                          |
 |  Desktop  def. |  Turtle Beach Command Series                  |
 |  Star Citizen  |  [DESKTOP 1] [SC FLIGHT 2] [SC MINING 3] [+]  |
-|  + New         |  BUTTONS  LIGHTING  MIXER  PROFILE            |
+|  + New         |  BUTTONS  LIGHTING  MIXER  PROFILE  STANDARD  |
 | DEVICES        |  ---------------------------------------------|
 |  KB7 connected |  (tab content)                                |
 |  DisplayPad    |                                               |
@@ -196,8 +196,8 @@ How lighting is edited: **simple first, the layers behind "Advanced"**
   orange, kept with their settings), Commander's Settings and Updates.
 - **Device page**: name and a one-line description of what it can do, the
   device's profiles as cut-corner chips (the KB7 shows its slot number), and a
-  tab per capability the device has. The KB7 has Buttons, Lighting, Mixer and
-  Profile.
+  tab per capability the device has. The KB7 has Buttons, Lighting, Mixer,
+  Profile and Standard.
 - **Capabilities, not devices, own the tabs.** A device declares what it has
   (a touchscreen with buttons, per-key lighting, a mixer, a profile name), and
   the page is built from those parts. The DisplayPad's buttons with own
@@ -278,6 +278,16 @@ says that the keyboard follows Windows by itself while Commander runs.
 The profile's name on the keyboard, its slot (1 to 5), which game profiles
 use it, Duplicate (into a free slot) and Delete (refused while a game profile
 uses it, naming which).
+
+### KB7, Standard tab
+
+The keyboard as it was before Commander: when the standard was taken and its
+kind, Back to standard (behind a question), Commander back on while at rest,
+and taking the standard again from the keyboard as it is now (behind a
+question). The tab edits nothing and has no draft, so it also shows when the
+folder does not load. The notice that the keyboard no longer holds
+Commander's layout is a bar at the top of the KB7 page, on every tab, with
+its two choices. Design and texts: [`standard.md`](standard.md).
 
 ### Settings and Updates
 
@@ -360,6 +370,12 @@ replaces the window process and keeps these:
 - `recordKeys(start|stop)`: key recording for an action.
 - `settings()` and `saveSettings(...)`; `checkUpdate()`, `installUpdate()`.
 - `mixer()`: live levels for the Mixer tab.
+- `standard(device)`: whether a standard exists, the date it was taken, its
+  kind, at rest, changed, and busy while Commander works on the keyboard.
+- `toStandard(device)`, `backOn(device)`, `keepAsIs(device)`,
+  `retakeStandard(device)`: hand the request to Commander and answer at once;
+  the outcome comes with the state. `device` is optional and, when given,
+  must be `kb7`. `state()` carries `rest` and `changed` for the keyboard.
 
 No call writes to a device directly.
 
