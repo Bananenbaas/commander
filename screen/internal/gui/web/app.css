@@ -571,6 +571,19 @@ button.chip:hover { color: var(--text); }
 .banner.ask { border-color: var(--accent); background: var(--glow); }
 .banner.ask p { margin: 0 0 12px; }
 
+/* Banner saying that the keyboard no longer holds Commander's layout, with
+   the two choices. It keeps the warm look of a banner: something needs the
+   player. */
+
+.banner.notice { max-width: 640px; }
+.banner.notice p { margin: 0 0 12px; }
+.banner.notice .note { min-height: 0; margin: 10px 0 0; }
+.banner.notice .btn[aria-busy="true"] { cursor: default; }
+
+/* The line after a save made while Commander is at rest. */
+
+.restsaved { margin-top: 14px; }
+
 /* The save bar: the one place to save or drop changes, in view at the
    bottom of every page while something is unsaved. */
 
@@ -1350,6 +1363,41 @@ button.chip:hover { color: var(--text); }
 
 .pedit .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.5; }
 .pedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--line); }
+
+/* Standard tab */
+
+.sedit { max-width: 640px; color: var(--text); }
+
+.sedit > .note { margin-top: 14px; }
+
+.sact { margin-top: 22px; }
+
+/* What a button does, next to it. */
+.shint { flex: 1 1 240px; min-width: 0; color: var(--text-muted); }
+
+.srest { margin-top: 26px; }
+.srest .sact { margin-top: 10px; }
+
+.sfoot { margin-top: 30px; color: var(--text-muted); }
+
+.sedit .banner.ask { margin-top: 14px; }
+
+.sedit .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.5; }
+.sedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--line); }
+.sedit .btn.primary[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--accent); }
+
+/* A button that reads as a link: something done seldom, kept out of the
+   way. */
+.linkbtn {
+  padding: 4px 0;
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.linkbtn:hover { color: var(--text); }
+.linkbtn[aria-disabled="true"] { opacity: 0.5; }
+.linkbtn[aria-disabled="true"]:hover { color: var(--link); }
 
 @media (prefers-reduced-motion: no-preference) {
   .nav-item, .tab, .seg button, .btn::before, .track, .knob {

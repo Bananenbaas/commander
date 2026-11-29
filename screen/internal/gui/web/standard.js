@@ -1,0 +1,459 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+"use strict";
+
+// The KB7 page's Standard tab: what the keyboard was before Commander, the
+// way back to it, the rest, and Commander back on. The tab edits nothing and
+// has nothing to save: it reads the standard with one call and hands every
+// request to Commander, which does the work and reports how it ended with
+// the state. Built with createElement and textContent only.
+
+(function () {
+  var DEVICE = "kb7";
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  // How long a request may take to show up in the state as work on the
+  // keyboard before the tab stops waiting for its outcome.
+  var START_MS = 10000;
+
+  var NONE = "Commander takes the standard the first time it puts buttons on the KB7.";
+  var BUILTIN = "Commander did not see this keyboard before it changed it. Standard is the factory layout.";
+  var ASK_STANDARD = "Put the KB7 back to standard? Its buttons, names and stored lighting go back to what they were before Commander. Pictures and backgrounds stay as they are. Commander then leaves the KB7 alone until you turn it back on.";
+  var ASK_RETAKE = "Take the standard again? What the KB7 holds now becomes the standard. The standard taken before is kept in the configuration folder.";
+  var HOLDS_LAYOUT = "The KB7 holds Commander's layout now.";
+
+  // Plain functions, no page involved.
+
+  function str(v) {
+    return typeof v === "string" ? v : "";
+  }
+
+  // dateLine turns "2026-11-29" into "29 Nov 2026"; anything else gives "".
+  function dateLine(taken) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str(taken));
+    if (!m) {
+      return "";
+    }
+    var month = MONTHS[Number(m[2]) - 1];
+    if (!month) {
+      return "";
+    }
+    return Number(m[3]) + " " + month + " " + m[1];
+  }
+
+  // kindLine says in words what kind of standard it is.
+  function kindLine(kind) {
+    if (kind === "factory" || kind === "builtin") {
+      return "factory layout";
+    }
+    if (kind === "found") {
+      return "the keyboard as Commander found it";
+    }
+    return "";
+  }
+
+  // takenLine is the status line of the tab for the answer of the standard
+  // call.
+  function takenLine(info) {
+    if (!info || typeof info !== "object" || !info.exists) {
+      return NONE;
+    }
+    if (info.kind === "builtin") {
+      return BUILTIN;
+    }
+    var parts = [];
+    var date = dateLine(info.taken);
+    if (date) {
+      parts.push("Taken " + date);
+    }
+    var kind = kindLine(info.kind);
+    if (kind) {
+      parts.push(kind);
+    }
+    if (parts.length === 0) {
+      return "Commander has a standard for the KB7.";
+    }
+    var line = parts.join(" \u00b7 ");
+    return line.charAt(0).toUpperCase() + line.slice(1);
+  }
+
+  function restLine(rest) {
+    return rest ? "Commander is at rest for the KB7." : "";
+  }
+
+  // refusal is the line for an answer that did not go through, with
+  // Commander's sentence as it is.
+  function refusal(lead, res) {
+    return lead + ": " + (str(res.error) || "Commander did not say why");
+  }
+
+  // capital starts a line of Commander's with a capital letter.
+  function capital(s) {
+    return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  }
+
+  var logic = {
+    takenLine: takenLine,
+    kindLine: kindLine,
+    restLine: restLine,
+    dateLine: dateLine,
+    refusal: refusal
+  };
+
+  function add(parent) {
+    for (var i = 1; i < arguments.length; i++) {
+      parent.appendChild(arguments[i]);
+    }
+    return parent;
+  }
+
+  function setText(n, text) {
+    if (n.textContent !== text) {
+      n.textContent = text;
+    }
+    n.hidden = !text;
+  }
+
+  // The Standard tab. api: call, el, plainError, and state() for the state
+  // as Commander last gave it. refresh reads the standard again; the page
+  // calls it when the tab is selected and after every state event while the
+  // tab shows.
+
+  function createStandard(api) {
+    var el = api.el;
+
+    var sd = {
+      info: null, // the answer of the standard call
+      loadError: "",
+      asking: "", // the question that shows: "", "standard" or "retake"
+      running: "", // the request whose call runs
+      error: "", // why the last request did not go through
+      // A request Commander took: its outcome comes with the state.
+      sent: false,
+      sentAt: 0,
+      sawBusy: false, // the state showed the work for it
+      gen: 0 // counts reads, so an overtaken answer is ignored
+    };
+
+    function btn(text, cls, onClick) {
+      var b = el("button", cls, text);
+      b.type = "button";
+      b.addEventListener("click", function () {
+        if (b.getAttribute("aria-disabled") !== "true") {
+          onClick();
+        }
+      });
+      return b;
+    }
+
+    // hold shows a button as it is while nothing can be asked: busy for the
+    // one whose request runs, disabled for the others. It keeps the focus.
+    function hold(b, off, busy) {
+      if (busy) {
+        b.setAttribute("aria-busy", "true");
+      } else {
+        b.removeAttribute("aria-busy");
+      }
+      if (off || busy) {
+        b.setAttribute("aria-disabled", "true");
+      } else {
+        b.removeAttribute("aria-disabled");
+      }
+    }
+
+    function section(title) {
+      var sec = el("section", "section");
+      sec.appendChild(el("h2", "", title));
+      var card = el("div", "card");
+      sec.appendChild(card);
+      return { node: sec, card: card };
+    }
+
+    // question makes an inline question: its text, the button that goes on
+    // and the button that keeps things as they are.
+    function question(name, goText, keepText, onGo, onKeep) {
+      var box = el("div", "banner ask");
+      box.setAttribute("role", "group");
+      box.setAttribute("aria-label", name);
+      box.hidden = true;
+      var text = el("p", "");
+      text.setAttribute("role", "alert");
+      var row = el("div", "row");
+      var go = btn(goText, "btn", onGo);
+      var keep = btn(keepText, "btn", onKeep);
+      add(row, go, keep);
+      add(box, text, row);
+      return { box: box, text: text, go: go, keep: keep };
+    }
+
+    // Nodes, made once and kept: a redraw only changes them, so the focus
+    // stays where it is.
+
+    var node = el("div", "sedit");
+
+    var problem = el("p", "note error");
+    problem.hidden = true;
+
+    var aboutSec = section("Standard");
+    var intro = el("p", "pline", "The keyboard as it was before Commander.");
+    var status = el("p", "pline");
+    status.setAttribute("aria-live", "polite");
+    add(aboutSec.card, intro, status);
+
+    var working = el("p", "note sworking");
+    working.setAttribute("aria-live", "polite");
+    working.hidden = true;
+
+    var toRow = el("div", "row sact");
+    var toBtn = btn("Back to standard", "btn", function () {
+      ask("standard");
+    });
+    var toHint = el("span", "shint", "Commander stops using the KB7 until you turn it back on.");
+    toHint.id = "sd-to-hint";
+    toBtn.setAttribute("aria-describedby", "sd-to-hint");
+    add(toRow, toBtn, toHint);
+
+    var toAsk = question("Back to standard", "Back to standard", "Keep Commander on", function () {
+      request("toStandard", "Could not go back to standard", toBtn);
+    }, function () {
+      keep(toBtn);
+    });
+
+    var rest = el("div", "srest");
+    rest.hidden = true;
+    var restText = el("p", "pline");
+    var onRow = el("div", "row sact");
+    var onBtn = btn("Commander back on", "btn primary", function () {
+      if (!blocked()) {
+        sd.asking = "";
+        request("backOn", "Could not turn Commander back on", onBtn);
+      }
+    });
+    var onHint = el("span", "shint", "Puts your buttons, names, lighting and pictures back.");
+    onHint.id = "sd-on-hint";
+    onBtn.setAttribute("aria-describedby", "sd-on-hint");
+    add(onRow, onBtn, onHint);
+    add(rest, restText, onRow);
+
+    var failure = el("p", "note error");
+    failure.setAttribute("aria-live", "polite");
+    failure.hidden = true;
+
+    var foot = el("div", "sfoot");
+    var pictures = el("p", "pline", "Pictures and backgrounds are not part of the standard.");
+    var retakeBtn = btn("Take the standard again from the keyboard as it is now", "linkbtn", function () {
+      ask("retake");
+    });
+    add(foot, pictures, retakeBtn);
+
+    var retakeAsk = question("Take the standard again", "Take the standard again", "Keep the standard", function () {
+      request("retakeStandard", "Could not take the standard again", retakeBtn);
+    }, function () {
+      keep(retakeBtn);
+    });
+
+    add(node, problem, aboutSec.node, working, toRow, toAsk.box, rest, failure, foot, retakeAsk.box);
+
+    // What Commander says now
+
+    function state() {
+      var st = typeof api.state === "function" ? api.state() : null;
+      return st && typeof st === "object" ? st : null;
+    }
+
+    // flag is a yes or no the state carries for the keyboard; while the
+    // state does not have it, the answer of the standard call is used.
+    function flag(name) {
+      var st = state();
+      var kb = st && st.keyboard && typeof st.keyboard === "object" ? st.keyboard : null;
+      if (kb && typeof kb[name] === "boolean") {
+        return kb[name];
+      }
+      return !!(sd.info && sd.info[name]);
+    }
+
+    // busy: Commander works on the keyboard now.
+    function busy() {
+      var st = state();
+      if (st && typeof st.phase === "string") {
+        return st.phase === "applying";
+      }
+      return !!(sd.info && sd.info.busy);
+    }
+
+    // blocked: nothing can be asked now.
+    function blocked() {
+      return !!sd.running || busy();
+    }
+
+    // Drawing
+
+    function draw() {
+      var atRest = flag("rest");
+      var changed = flag("changed");
+      var off = blocked();
+      setText(problem, sd.loadError);
+      setText(status, sd.info ? takenLine(sd.info) : (sd.loadError ? "" : "Reading the standard"));
+      setText(working, busy() ? "Working on the KB7" : "");
+
+      hold(toBtn, off, false);
+      toAsk.box.hidden = sd.asking !== "standard";
+      setText(toAsk.text, ASK_STANDARD);
+      hold(toAsk.go, off && sd.running !== "toStandard", sd.running === "toStandard");
+      hold(toAsk.keep, !!sd.running, false);
+
+      // The button goes away with the rest: the focus moves on rather than
+      // getting lost.
+      if (!atRest && document.activeElement === onBtn) {
+        toBtn.focus();
+      }
+      rest.hidden = !atRest;
+      setText(restText, restLine(atRest));
+      hold(onBtn, off && sd.running !== "backOn", sd.running === "backOn");
+
+      setText(failure, sd.error);
+
+      hold(retakeBtn, off, false);
+      retakeAsk.box.hidden = sd.asking !== "retake";
+      // Commander's own layout becomes the standard when it is what the
+      // keyboard holds: said only when that is so.
+      var holds = !atRest && !changed && !!(sd.info && sd.info.exists);
+      setText(retakeAsk.text, ASK_RETAKE + (holds ? " " + HOLDS_LAYOUT : ""));
+      hold(retakeAsk.go, off && sd.running !== "retakeStandard", sd.running === "retakeStandard");
+      hold(retakeAsk.keep, !!sd.running, false);
+    }
+
+    // Reading
+
+    function load() {
+      sd.gen += 1;
+      var gen = sd.gen;
+      api.call("standard", { device: DEVICE }).then(function (res) {
+        if (gen !== sd.gen) {
+          return;
+        }
+        res = res && typeof res === "object" ? res : {};
+        if (res.ok === false) {
+          // Commander has no standard to tell about.
+          sd.info = null;
+          sd.loadError = refusal("Could not read the standard", res);
+        } else {
+          sd.info = res;
+          sd.loadError = "";
+        }
+        draw();
+      }, function (err) {
+        if (gen !== sd.gen) {
+          return;
+        }
+        sd.loadError = api.plainError("Could not read the standard", err);
+        draw();
+      });
+    }
+
+    // outcome looks in the state for how a request that Commander took has
+    // ended. Once the work on the keyboard is over, the state's error is
+    // why it failed, and no error means it went through. A request can also
+    // be turned down without any work (a configuration that does not load):
+    // the state then carries the error at once.
+    function outcome() {
+      if (!sd.sent) {
+        return;
+      }
+      var st = state();
+      if (!st) {
+        return;
+      }
+      if (busy()) {
+        // An error shown before the work began was not its outcome.
+        sd.sawBusy = true;
+        sd.error = "";
+        return;
+      }
+      var error = str(st.error);
+      if (sd.sawBusy) {
+        sd.sent = false;
+        sd.error = capital(error);
+        return;
+      }
+      if (error) {
+        sd.error = capital(error);
+      }
+      if (Date.now() - sd.sentAt > START_MS) {
+        // It ended without the tab seeing any work.
+        sd.sent = false;
+      }
+    }
+
+    // refresh takes what the state says now and reads the standard again.
+    function refresh() {
+      outcome();
+      draw();
+      load();
+    }
+
+    // Asking
+
+    function ask(what) {
+      if (blocked()) {
+        return;
+      }
+      sd.asking = what;
+      sd.error = "";
+      draw();
+      (what === "standard" ? toAsk.keep : retakeAsk.keep).focus();
+    }
+
+    // keep closes a question without doing anything; the focus goes back to
+    // the button that opened it.
+    function keep(opener) {
+      if (sd.running) {
+        return;
+      }
+      sd.asking = "";
+      draw();
+      opener.focus();
+    }
+
+    // request hands a request to Commander. Its answer only says that
+    // Commander took it: the work shows in the state, and so does its end.
+    function request(name, lead, opener) {
+      if (blocked()) {
+        return;
+      }
+      sd.running = name;
+      sd.error = "";
+      sd.sent = false;
+      draw();
+      var done = function () {
+        sd.running = "";
+        if (sd.asking) {
+          sd.asking = "";
+          draw();
+          opener.focus();
+        } else {
+          draw();
+        }
+        load();
+      };
+      api.call(name, { device: DEVICE }).then(function (res) {
+        res = res && typeof res === "object" ? res : {};
+        if (res.ok) {
+          sd.sent = true;
+          sd.sentAt = Date.now();
+          sd.sawBusy = false;
+        } else {
+          sd.error = refusal(lead, res);
+        }
+        done();
+      }, function (err) {
+        sd.error = api.plainError(lead, err);
+        done();
+      });
+    }
+
+    draw();
+
+    return { node: node, refresh: refresh };
+  }
+
+  window.CommanderStandard = { create: createStandard, logic: logic };
+})();

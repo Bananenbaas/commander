@@ -25,6 +25,10 @@
     leaving: null, // what to do once the unsaved-changes question is answered
     busy: {}, // control key: true while its call runs
     notes: {}, // control key: {text, error}
+    noticeRunning: "", // the call of the changed-keyboard notice that runs
+    noticeAsked: false, // Commander took a choice made in the notice
+    noticeError: "",
+    savedAtRest: false, // the last save was made while Commander is at rest
     started: false // the first state and settings answers are in
   };
 
@@ -72,6 +76,7 @@
           editors().forEach(function (e) {
             e.ed.refresh();
           });
+          refreshStandard();
         }
       }
       return;
@@ -274,7 +279,12 @@
       } else if (kb.connected) {
         cls += " ok";
       }
-      if (kb.connected && !st.failed) {
+      if (kb.rest && !st.failed) {
+        // At rest Commander leaves the keyboard alone: its own words ("KB7
+        // at rest \u00b7 standard layout"), and no green dot.
+        cls = "dot";
+        text = str(st.status);
+      } else if (kb.connected && !st.failed) {
         // The game profile that is active: the game started last, else
         // Desktop.
         var desk = st.desktop || {};
@@ -324,7 +334,9 @@
         } else if (page === "updates") {
           loadUpdate("updates");
         }
+        app.savedAtRest = false;
         render();
+        refreshStandard();
       };
       whenSaved(go);
     });
@@ -346,7 +358,9 @@
 
     kids.push(el("h2", "", "Devices"));
     var kb = keyboard();
-    if (kb.connected) {
+    if (kb.rest && !st.failed) {
+      kids.push(navItem("kb7", "KB7", "at rest", ""));
+    } else if (kb.connected) {
       kids.push(navItem("kb7", "KB7", "connected", "ok"));
     } else if (st.failed) {
       kids.push(navItem("kb7", "KB7", capital(str(st.status)) || "Error", "bad"));
@@ -381,6 +395,9 @@
   var profilePanel = el("div", "tabpanel");
   var mixer = null;
   var mixerPanel = el("div", "tabpanel");
+  // The Standard tab is no editor: it has nothing to save.
+  var standardTab = null;
+  var standardPanel = el("div", "tabpanel");
   // The game profile pages share one editor the same way.
   var game = null;
 
@@ -422,6 +439,9 @@
     // The question stays while another tab still has changes.
     if (!dirty && dirtyEditors().length === 0) {
       app.leaving = null;
+    }
+    if (dirty) {
+      app.savedAtRest = false;
     }
     Promise.resolve().then(render);
   }
@@ -483,6 +503,24 @@
   saveBar.appendChild(saveBarText);
   saveBar.appendChild(saveBarActs);
 
+  // The line after a save made while Commander is at rest: the files are
+  // written, the keyboard is left alone.
+  var REST_SAVED = "Saved. It goes on the keyboard when Commander is turned back on.";
+  var restSaved = el("p", "note restsaved");
+  restSaved.setAttribute("aria-live", "polite");
+  restSaved.hidden = true;
+
+  function drawRestSaved() {
+    if (!keyboard().rest) {
+      app.savedAtRest = false;
+    }
+    var text = app.savedAtRest && dirtyEditors().length === 0 ? REST_SAVED : "";
+    if (restSaved.textContent !== text) {
+      restSaved.textContent = text;
+    }
+    restSaved.hidden = !text;
+  }
+
   // saveAll saves every editor with changes, in turn, as one batch: Commander
   // reloads or writes to the keyboard once, after the last. The first editor
   // that does not go through stops the way out, and says why in its tab.
@@ -494,7 +532,12 @@
     var go = app.leaving;
     var failed = null;
     var quiet = function () {};
+    // Only what the KB7 tabs save goes on the keyboard.
+    var forKeyboard = list.some(function (e) {
+      return !!e.tab;
+    });
     app.savingAll = true;
+    app.savedAtRest = false;
     render();
     call("saveBegin", {}).then(quiet, quiet).then(function () {
       return list.reduce(function (p, e) {
@@ -516,6 +559,9 @@
     }).then(function () {
       app.savingAll = false;
       app.leaving = null;
+      if (!failed && forKeyboard && keyboard().rest) {
+        app.savedAtRest = true;
+      }
       if (!failed && go) {
         go();
         return;
@@ -609,12 +655,113 @@
     { id: "buttons", label: "Buttons" },
     { id: "lighting", label: "Lighting" },
     { id: "mixer", label: "Mixer" },
-    { id: "profile", label: "Profile" }
+    { id: "profile", label: "Profile" },
+    { id: "standard", label: "Standard" }
   ];
+
+  // refreshStandard has the Standard tab read the standard again while it
+  // shows: when it is selected, and after every state event.
+  function refreshStandard() {
+    if (standardTab && app.page === "kb7" && app.tab === "standard") {
+      standardTab.refresh();
+    }
+  }
+
+  // The notice that the keyboard no longer holds Commander's layout: a bar
+  // at the top of the KB7 page, on every tab, until the player has chosen.
+  // Its node is made once, so it is announced when it comes and not again
+  // on every redraw. Nothing is written to the keyboard before the choice.
+  var notice = el("div", "banner notice");
+  notice.setAttribute("role", "alert");
+  var noticeActs = el("div", "row");
+  var noticeNote = el("p", "note error");
+  noticeNote.hidden = true;
+
+  // noticeChoice hands the player's choice to Commander; how it ends comes
+  // with the state.
+  function noticeChoice(name, lead) {
+    if (app.noticeRunning || working()) {
+      return;
+    }
+    app.noticeRunning = name;
+    app.noticeError = "";
+    app.noticeAsked = false;
+    render();
+    call(name, { device: "kb7" }).then(function (res) {
+      app.noticeRunning = "";
+      if (res && res.ok) {
+        app.noticeAsked = true;
+      } else {
+        app.noticeError = plainError(lead, (res && res.error) || "no answer");
+      }
+      render();
+    }, function (err) {
+      app.noticeRunning = "";
+      app.noticeError = plainError(lead, err);
+      render();
+    });
+  }
+
+  function noticeButton(key, cls, label, name, lead) {
+    var b = el("button", cls, label);
+    b.type = "button";
+    b.setAttribute("data-key", key);
+    b.addEventListener("click", function () {
+      noticeChoice(name, lead);
+    });
+    noticeActs.appendChild(b);
+    return b;
+  }
+  notice.appendChild(el("p", "", "The KB7 no longer holds Commander's layout. It was changed by other software or reset."));
+  var noticeBtns = [
+    noticeButton("notice:backOn", "btn primary", "Put my layout back", "backOn", "Could not put the layout back"),
+    noticeButton("notice:keepAsIs", "btn", "Leave the keyboard as it is", "keepAsIs", "Could not leave the keyboard as it is")
+  ];
+  notice.appendChild(noticeActs);
+  notice.appendChild(noticeNote);
+
+  // working: Commander works on the keyboard now.
+  function working() {
+    return !!app.state && app.state.phase === "applying";
+  }
+
+  // drawNotice brings the bar up to date and says whether it shows.
+  function drawNotice() {
+    var kb = keyboard();
+    if (!kb.changed || kb.rest) {
+      app.noticeAsked = false;
+      app.noticeError = "";
+      return false;
+    }
+    var off = !!app.noticeRunning || working();
+    noticeBtns.forEach(function (b) {
+      if (off) {
+        b.setAttribute("aria-busy", "true");
+        b.setAttribute("aria-disabled", "true");
+      } else {
+        b.removeAttribute("aria-busy");
+        b.removeAttribute("aria-disabled");
+      }
+    });
+    // After a choice Commander took, its error says why the keyboard still
+    // does not hold the layout.
+    var text = app.noticeError;
+    if (!text && app.noticeAsked && !off) {
+      text = capital(str(app.state && app.state.error));
+    }
+    if (noticeNote.textContent !== text) {
+      noticeNote.textContent = text;
+    }
+    noticeNote.hidden = !text;
+    return true;
+  }
 
   function kb7Page() {
     var st = app.state || {};
     var out = head("KB7", "Turtle Beach Command Series \u00b7 touchscreen, per-key lighting, volume mixer");
+    if (drawNotice()) {
+      out.push(notice);
+    }
     if (str(st.loadError)) {
       var banner = el("div", "banner");
       banner.appendChild(el("strong", "", "The configuration could not be read"));
@@ -715,6 +862,7 @@
         profileEd.refresh();
       }
       render();
+      refreshStandard();
       if (focus) {
         var b = document.getElementById("tab-" + id);
         if (b) {
@@ -772,6 +920,18 @@
       } else {
         panel = el("div", "tabpanel");
         panel.appendChild(el("p", "note error", "The Mixer tab could not be loaded."));
+      }
+    } else if (app.tab === "standard") {
+      // The standard is the keyboard's, not the configuration's: the tab
+      // shows also without profiles and while the folder does not load.
+      if (standardTab) {
+        panel = standardPanel;
+        if (panel.firstChild !== standardTab.node) {
+          panel.replaceChildren(standardTab.node);
+        }
+      } else {
+        panel = el("div", "tabpanel");
+        panel.appendChild(el("p", "note error", "The Standard tab could not be loaded."));
       }
     } else if (str(st.loadError)) {
       panel = el("div", "tabpanel");
@@ -1119,6 +1279,8 @@
       out = kb7Page();
     }
     // The save bar comes last in every page and sticks to its bottom.
+    drawRestSaved();
+    out.push(restSaved);
     out.push(saveBar);
     drawSaveBar();
     var top = main.scrollTop;
@@ -1179,6 +1341,10 @@
     renderNav();
     if (key) {
       var again = document.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]');
+      if (!again && key.indexOf("notice:") === 0) {
+        // The notice went away with the choice: the focus goes to the tabs.
+        again = document.getElementById("tab-" + app.tab);
+      }
       if (again) {
         again.focus({ preventScroll: true });
       }
@@ -1227,6 +1393,14 @@
       whenSaved: whenSaved, onDuplicated: profileMade, onDeleted: profileGone
     });
   }
+  if (window.CommanderStandard) {
+    standardTab = window.CommanderStandard.create({
+      call: call, el: el, plainError: plainError,
+      state: function () {
+        return app.state;
+      }
+    });
+  }
   document.addEventListener("visibilitychange", function () {
     if (app.started) {
       pollMixer(app.page === "kb7" && app.tab === "mixer" && mixerPanel.isConnected);
@@ -1237,6 +1411,7 @@
       editors().forEach(function (e) {
         e.ed.refresh();
       });
+      refreshStandard();
     }
   });
 
