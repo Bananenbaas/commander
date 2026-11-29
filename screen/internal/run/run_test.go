@@ -2506,7 +2506,8 @@ func TestCheckAfterSwarmReportsToo(t *testing.T) {
 }
 
 // A table that could not be read says nothing about a change: only a
-// difference that was seen is reported then.
+// difference that was seen is reported then. Without one the comparison is
+// still owed, and the next connect makes it again.
 func TestCheckWithAnUnreadableTable(t *testing.T) {
 	t.Run("no difference elsewhere", func(t *testing.T) {
 		test(t, func(h *harness) {
@@ -2529,9 +2530,25 @@ func TestCheckWithAnUnreadableTable(t *testing.T) {
 			h.wantChecked(true)
 		})
 	})
-	// It is not tried again at the next connect: the first connect was
-	// compared as far as the keyboard allowed.
-	t.Run("not again", func(t *testing.T) {
+	// The next connect compares again, and reports once every table reads.
+	t.Run("again at the next connect", func(t *testing.T) {
+		test(t, func(h *harness) {
+			h.check = true
+			table := h.tables[2]
+			delete(h.tables, 2)
+			h.scripts = [][]item{{failure(fmt.Errorf("%w: reading input", device.ErrDisconnected))}}
+			h.onPoll[1] = func() { h.tables[2] = table }
+			h.onPoll[2] = h.cancel
+			h.run(testConfig())
+			h.want("poll", "open", "notify", "fresh 0", "read 0", "read 2", "read 3", "close",
+				"poll", "open", "notify", "fresh 0", "read 0", "read 2", "read 3",
+				"poll", "close")
+			h.wantChecked(false)
+		})
+	})
+	// While the table stays unreadable, every connect compares and none
+	// reports.
+	t.Run("still unreadable at the next connect", func(t *testing.T) {
 		test(t, func(h *harness) {
 			h.check = true
 			delete(h.tables, 2)
@@ -2539,9 +2556,24 @@ func TestCheckWithAnUnreadableTable(t *testing.T) {
 			h.onPoll[2] = h.cancel
 			h.run(testConfig())
 			h.want("poll", "open", "notify", "fresh 0", "read 0", "read 2", "read 3", "close",
-				"poll", "open", "notify", "fresh 0",
+				"poll", "open", "notify", "fresh 0", "read 0", "read 2", "read 3",
 				"poll", "close")
 			h.wantChecked()
+		})
+	})
+	// A difference that was seen is the answer: it is not compared again.
+	t.Run("a difference is not compared again", func(t *testing.T) {
+		test(t, func(h *harness) {
+			h.check = true
+			delete(h.tables, 2)
+			setEntry(t, h.tables[3], 3, proto.AppEntry(0, ""))
+			h.scripts = [][]item{{failure(fmt.Errorf("%w: reading input", device.ErrDisconnected))}}
+			h.onPoll[2] = h.cancel
+			h.run(testConfig())
+			h.want("poll", "open", "notify", "fresh 0", "read 0", "read 2", "read 3", "close",
+				"poll", "open", "notify", "fresh 0",
+				"poll", "close")
+			h.wantChecked(true)
 		})
 	})
 }

@@ -151,8 +151,9 @@ type Deps struct {
 	// Checked is called from Run's goroutine after a comparison: changed says
 	// the names or a managed profile's button table differ from what apply
 	// leaves. It is not called for a comparison in which a table could not be
-	// read and no difference was seen. Nil: no reports. Run writes nothing
-	// to the keyboard for a difference; what follows is the caller's.
+	// read and no difference was seen: the next connect compares again. Nil:
+	// no reports. Run writes nothing to the keyboard for a difference; what
+	// follows is the caller's.
 	Checked func(changed bool)
 }
 
@@ -832,8 +833,9 @@ func (l *loop) release(ctx context.Context) bool {
 // tables, of which it logs the positions that no longer show their button,
 // and the names of the profiles the layout names. It then reports whether
 // anything differs (Deps.Checked), unless a table could not be read and no
-// difference was seen: that says nothing either way. Nothing is written,
-// whatever it finds.
+// difference was seen: that says nothing either way, so the comparison stays
+// owed and the next connect makes it again. Nothing is written, whatever it
+// finds.
 func (l *loop) check(ctx context.Context) {
 	changed, unread := false, false
 	for _, p := range l.managed {
@@ -856,8 +858,11 @@ func (l *loop) check(ctx context.Context) {
 	if l.renamed() {
 		changed = true
 	}
+	if unread && !changed {
+		return // compared again at the next connect
+	}
 	l.recheck = false
-	if l.checked != nil && (changed || !unread) {
+	if l.checked != nil {
 		l.checked(changed)
 	}
 }
