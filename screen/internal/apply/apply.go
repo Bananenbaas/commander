@@ -47,7 +47,6 @@ type Keyboard interface {
 	WriteButtons(t *proto.Table29) error
 	WriteTypes(t *proto.Table25) error
 	WaitRedraw(timeout time.Duration) error
-	WaitDrawn() error
 	ReadLightsTable(p byte) (*proto.Table11, error)
 	WriteLightsTable(t *proto.Table11) error
 	ReadNamesTable() (*proto.Table16, error)
@@ -79,6 +78,7 @@ type Report struct {
 	Lighting          []byte         // profiles whose stored lighting was written
 	Renamed           []Rename       // profiles given a new name
 	Written           []byte         // profiles whose defaults were written
+	Kept              []byte         // profiles that already held their defaults: read, not written
 	Notes             []string       // things the user should know about
 	// Began is set once WriteDefaults has sent its first table to the
 	// keyboard, also when that write failed: from then on the keyboard may
@@ -132,7 +132,10 @@ func newSession(kb Keyboard, active int) *session {
 
 // switchTo makes p the active profile. The switch is left out when the
 // keyboard last confirmed p and the input that waits reports no change since.
-// A failed switch leaves the active profile unknown. The error names p.
+// A failed switch leaves the active profile unknown. After a switch that was
+// sent, the button table of p is read, so that a table written next does not
+// follow the keyboard's confirmation directly; see readAfterEvent. The error
+// names p.
 func (s *session) switchTo(p byte) error {
 	if err := s.switchBare(p); err != nil {
 		return fmt.Errorf("profile %d: %w", p, err)
@@ -161,8 +164,22 @@ func (s *session) switchBare(p byte) error {
 		return err
 	}
 	s.active = int(p)
-	// Nothing is written before the keyboard has drawn the profile.
-	return s.kb.WaitDrawn()
+	return readAfterEvent(s.kb, p)
+}
+
+// readAfterEvent reads the button table of p and drops it. No table (0x29,
+// 0x25, 0x11, 0x16) is written directly after an event of the keyboard, which
+// is the confirmation of a profile switch or a redraw request: a table read
+// comes between them. Measured on 2026-11-29: the first table the keyboard
+// took right after such an event (0x29 1 ms after a confirmation, 0x29, 0x16
+// and 0x11 each 1 ms after a redraw request) left it deaf for about 5 s to
+// what came next, and every write that went well had a read before it, whose
+// status the keyboard held back for about 105 ms. Why is not known. Waiting
+// for the redraw request that follows a switch does not help: that is an
+// event too.
+func readAfterEvent(kb Keyboard, p byte) error {
+	_, err := kb.ReadButtons(p)
+	return err
 }
 
 // follow reads the input that waits, which the next switch would drop
@@ -751,6 +768,13 @@ func prepare(s *session, l *ledger.Ledger, p byte, jobs []job, rep *Report) (tab
 	}
 	if err := restore(s.kb, l, t29, t25, gone, rep); err != nil {
 		return tables{}, fmt.Errorf("profile %d: %w", p, err)
+	}
+	if len(gone) > 0 {
+		// The restore ended on a redraw request, and the second pass may
+		// write to this profile with no switch and no other read before it.
+		if err := readAfterEvent(s.kb, p); err != nil {
+			return tables{}, fmt.Errorf("profile %d: %w", p, err)
+		}
 	}
 
 	// A position that does not show the slot the ledger gives it was changed

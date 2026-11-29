@@ -1049,22 +1049,3 @@ func TestStreamLightsTellsASilentSet(t *testing.T) {
 		t.Errorf("err = %v, want a timeout that is not ErrStreamSilent", err)
 	}
 }
-
-// WaitDrawn takes the redraw request that follows a switch, and a request
-// that does not come is no error.
-func TestWaitDrawn(t *testing.T) {
-	f := &device.Fake{}
-	f.QueueInput([]byte{0x03, 0x00, 0x31, 0x20})
-	kb, _ := newTest(f)
-	if err := kb.WaitDrawn(); err != nil {
-		t.Fatalf("with a redraw request: %v", err)
-	}
-	s := &spy{Fake: &device.Fake{}}
-	kb, _ = newTest(s)
-	if err := kb.WaitDrawn(); err != nil {
-		t.Fatalf("without a redraw request: %v", err)
-	}
-	if s.inputTimeouts[0] != 1500*time.Millisecond {
-		t.Errorf("waited %v for the request, want 1.5s", s.inputTimeouts[0])
-	}
-}

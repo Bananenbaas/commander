@@ -32,17 +32,17 @@ func stored16(t *testing.T) *proto.Table16 {
 
 func (f *fakeKB) ReadNamesTable() (*proto.Table16, error) {
 	f.record("read16")
-	f.asked = false
+	f.event = false
 	if f.b16 == nil {
 		f.b16 = stored16(f.t)
 	}
 	return proto.ParseTable16(f.b16.Bytes())
 }
 
-// WriteNamesTable is refused right after a redraw request; see fakeKB.
+// WriteNamesTable is refused directly after a keyboard event; see fakeKB.
 func (f *fakeKB) WriteNamesTable(t *proto.Table16) error {
 	f.record("write16")
-	if err := f.refuseStored("names table"); err != nil {
+	if err := f.refuse("names table"); err != nil {
 		return err
 	}
 	if f.namesErr != nil {

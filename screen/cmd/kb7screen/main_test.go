@@ -818,8 +818,9 @@ func TestDefaultsNeedsAFolder(t *testing.T) {
 
 func TestPrintReportWritten(t *testing.T) {
 	var out bytes.Buffer
-	printReport(&out, apply.Report{Written: []byte{0, 1}})
-	want := "keyboard defaults written: profile 0\nkeyboard defaults written: profile 1\n"
+	printReport(&out, apply.Report{Written: []byte{0, 1}, Kept: []byte{2}})
+	want := "keyboard defaults written: profile 0\nkeyboard defaults written: profile 1\n" +
+		"keyboard defaults already on the keyboard: profile 2\n"
 	if got := out.String(); got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}

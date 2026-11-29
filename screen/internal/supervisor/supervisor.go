@@ -1365,6 +1365,9 @@ func (s *Supervisor) defaultsWork(ctx context.Context, job DefaultsJob, doubt bo
 		for _, p := range rep.Written {
 			s.logf("keyboard defaults written: profile %d", p)
 		}
+		for _, p := range rep.Kept {
+			s.logf("keyboard defaults already on the keyboard: profile %d", p)
+		}
 		for _, n := range rep.Notes {
 			s.logf("note: %s", n)
 		}
@@ -1424,10 +1427,11 @@ func savedLine(dir string) string {
 }
 
 // defaultsSummary says in one line what restoring the defaults did. A report
-// without a written profile is that of a keyboard Commander never wrote to:
-// its defaults were saved and nothing was written.
+// without a profile, written or found holding its defaults, is that of a
+// keyboard Commander never wrote to: its defaults were saved and nothing was
+// written.
 func defaultsSummary(rep apply.Report) string {
-	if len(rep.Written) == 0 {
+	if len(rep.Written)+len(rep.Kept) == 0 {
 		return "nothing written to the KB7: Commander never changed it, and the keyboard as it is now is saved as the defaults"
 	}
 	out := "keyboard defaults restored on the KB7"

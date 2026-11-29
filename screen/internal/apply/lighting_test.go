@@ -41,7 +41,7 @@ func stored11(t *testing.T, p byte) *proto.Table11 {
 // keyboard refuses it.
 func (f *fakeKB) ReadLightsTable(p byte) (*proto.Table11, error) {
 	f.record("read11 %d", p)
-	f.asked = false
+	f.event = false
 	if f.activeOnly && f.active != int(p) {
 		return nil, fmt.Errorf("fake: lighting report is for profile %d, asked for %d", f.active, p)
 	}
@@ -53,10 +53,10 @@ func (f *fakeKB) ReadLightsTable(p byte) (*proto.Table11, error) {
 
 // WriteLightsTable stores the table for the profile it names, which must be
 // active, and answers with lightStatus, as the keyboard's status register.
-// It is refused right after a redraw request; see fakeKB.
+// It is refused directly after a keyboard event; see fakeKB.
 func (f *fakeKB) WriteLightsTable(t *proto.Table11) error {
 	f.record("write11 %d", t.Profile())
-	if err := f.refuseStored("lighting table"); err != nil {
+	if err := f.refuse("lighting table"); err != nil {
 		return err
 	}
 	if int(t.Profile()) != f.active {

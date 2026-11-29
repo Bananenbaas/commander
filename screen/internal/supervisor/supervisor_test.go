@@ -1641,6 +1641,10 @@ func TestDefaultsSummary(t *testing.T) {
 		{apply.Report{Written: []byte{0, 1, 2, 3, 4}}, "keyboard defaults restored on the KB7"},
 		{apply.Report{Written: []byte{0, 1, 2, 3, 4}, Restored: []ledger.Owner{o, o}}, "keyboard defaults restored on the KB7"},
 		{apply.Report{Written: []byte{0, 1, 2, 3, 4}, Notes: []string{"a"}}, "keyboard defaults restored on the KB7, 1 note in the log"},
+		// A keyboard that held its defaults already was not written to, and
+		// is not one Commander never changed.
+		{apply.Report{Kept: []byte{0, 1, 2, 3, 4}}, "keyboard defaults restored on the KB7"},
+		{apply.Report{Kept: []byte{0, 1, 2, 4}, Written: []byte{3}}, "keyboard defaults restored on the KB7"},
 		{apply.Report{Notes: []string{"a"}}, "nothing written to the KB7: Commander never changed it, and the keyboard as it is now is saved as the defaults"},
 	} {
 		if got := defaultsSummary(c.rep); got != c.want {

@@ -35,12 +35,13 @@ import (
 // the switch has taken effect), table read or redraw wait. A redraw wait
 // succeeds once a queued type table was taken over since the last one.
 //
-// A stored table (0x16, 0x11) is refused when it directly follows the redraw
-// request of EnableNotifications or WaitRedraw, with no table read between
-// them: the keyboard was seen going deaf for 5 s then.
+// A table write (0x29, 0x25, 0x11, 0x16) is refused when it directly follows
+// an event of the keyboard, with no table read between them: the keyboard
+// was seen going deaf for 5 s after the first write it takes then. The calls
+// that end on an event are EnableNotifications and WaitRedraw (the redraw
+// request) and the two switches (the profile confirmation).
 type fakeKB struct {
-	undrawn   bool // a profile was switched to and WaitDrawn has not followed
-	asked     bool // a redraw request was waited for and no table was read since
+	event     bool // an event of the keyboard was waited for and no table was read since
 	t         *testing.T
 	b29       map[byte]*proto.Table29
 	b25       map[byte]*proto.Table25
@@ -179,15 +180,15 @@ func (f *fakeKB) save() error {
 func (f *fakeKB) EnableNotifications() error {
 	f.record("notify")
 	f.notified = true
-	f.asked = true
+	f.event = true
 	return nil
 }
 
-// refuseStored is the error for a stored table written right after a redraw
-// request, or nil when a table was read since.
-func (f *fakeKB) refuseStored(what string) error {
-	if f.asked {
-		return fmt.Errorf("fake: %s written directly after a redraw request, with no read between them", what)
+// refuse is the error for a table written directly after an event of the
+// keyboard, or nil when a table was read since.
+func (f *fakeKB) refuse(what string) error {
+	if f.event {
+		return fmt.Errorf("fake: %s written directly after a keyboard event, with no table read between them", what)
 	}
 	return nil
 }
@@ -206,14 +207,8 @@ func (f *fakeKB) SwitchProfileFresh(p byte) error {
 	return f.doSwitch(p, true)
 }
 
-// WaitDrawn is not recorded: it follows every switch.
-func (f *fakeKB) WaitDrawn() error {
-	f.undrawn = false
-	return nil
-}
-
 func (f *fakeKB) doSwitch(p byte, fresh bool) error {
-	f.undrawn = true
+	f.event = true
 	f.drop()
 	if !f.notified {
 		return errors.New("fake: no profile notification without 0x0e")
@@ -233,7 +228,7 @@ func (f *fakeKB) doSwitch(p byte, fresh bool) error {
 
 func (f *fakeKB) WaitRedraw(time.Duration) error {
 	f.record("redraw %d", f.active)
-	f.asked = true
+	f.event = true
 	if f.redrawErr != nil {
 		return f.redrawErr
 	}
@@ -264,14 +259,14 @@ func (f *fakeKB) NextEvent(time.Duration) (any, error) {
 
 func (f *fakeKB) ReadButtons(p byte) (*proto.Table29, error) {
 	f.record("read29 %d", p)
-	f.asked = false
+	f.event = false
 	f.process()
 	return proto.ParseTable29(f.b29[p].Bytes())
 }
 
 func (f *fakeKB) ReadTypes(p byte) (*proto.Table25, error) {
 	f.record("read25 %d", p)
-	f.asked = false
+	f.event = false
 	f.process()
 	return proto.ParseTable25(f.b25[p].Bytes())
 }
@@ -292,8 +287,8 @@ func (f *fakeKB) Upload(slot byte, data []byte) error {
 
 func (f *fakeKB) WriteButtons(t *proto.Table29) error {
 	f.record("write29 %d", t.Profile())
-	if f.undrawn {
-		return errors.New("fake: button table written before the switched profile was drawn")
+	if err := f.refuse("button table"); err != nil {
+		return err
 	}
 	if int(t.Profile()) != f.active {
 		return fmt.Errorf("fake: button table of profile %d written while %d is active", t.Profile(), f.active)
@@ -318,6 +313,9 @@ func (f *fakeKB) WriteType(pos byte, te proto.TypeEntry) error {
 // active when the fake takes it over.
 func (f *fakeKB) WriteTypes(t *proto.Table25) error {
 	f.record("write25 %d", t.Profile())
+	if err := f.refuse("type table"); err != nil {
+		return err
+	}
 	c, err := proto.ParseTable25(t.Bytes())
 	if err != nil {
 		return err
@@ -1671,7 +1669,7 @@ func TestSlotsOfForeignLaunchersAreLeftAlone(t *testing.T) {
 	foreign(t, f, 1, 7, 0)  // slot 0 is the firmware's own icon
 	rep := mustApply(t, f, cfgOf(prof(1, "sc.toml", "", btn(3, "One"))), l, false)
 	checkAllCalls(t, f, 0, "notify, read29 1, read25 1, read29 0, read29 2, read29 3, read29 4, "+
-		"fresh 1, upload 3, write29 1, write25 1, redraw 1")
+		"fresh 1, read29 1, upload 3, write29 1, write25 1, redraw 1")
 	checkEntry(t, f, 1, 3, proto.AppEntry(3, ""))
 	want := []string{
 		"slot 1 is shown by profile 3 page 1 position 2, which kb7screen does not manage; it is left alone",
@@ -1822,4 +1820,35 @@ func TestApplyOnReportsTheProfile(t *testing.T) {
 	if err != nil || rep.On != NoProfile {
 		t.Fatalf("nothing known: On = %d, %v, want NoProfile", rep.On, err)
 	}
+}
+
+// The redraw request after the positions restored in the first pass is an
+// event of the keyboard. When all five profiles are managed, no other table
+// is read before the second pass, and the last profile is still active: its
+// tables must not be written directly after that event.
+func TestApplyReadsBetweenARestoreAndTheTablesOfTheSameProfile(t *testing.T) {
+	f := newFake(t)
+	l := &ledger.Ledger{}
+	all := func(last layout.Button) *layout.Config {
+		return cfgOf(
+			prof(0, "p0.toml", "", btn(3, "Zero")),
+			prof(1, "p1.toml", "", btn(3, "One")),
+			prof(2, "p2.toml", "", btn(3, "Two")),
+			prof(3, "p3.toml", "", btn(3, "Three")),
+			prof(4, "p4.toml", "", last),
+		)
+	}
+	mustApply(t, f, all(btn(3, "Four")), l, false)
+	n := len(f.calls)
+	// Position 3 of profile 4 goes back, position 5 is taken over.
+	rep := mustApply(t, f, all(btn(5, "Five")), l, false)
+	sameOwners(t, "Restored", rep.Restored, []ledger.Owner{own(4, 3)})
+	sameOwners(t, "Uploaded", rep.Uploaded, []ledger.Owner{own(4, 5)})
+	checkAllCalls(t, f, n, "notify, "+
+		"read29 0, read25 0, read29 1, read25 1, read29 2, read25 2, read29 3, read25 3, read29 4, read25 4, "+
+		"fresh 4, read29 4, write29 4, write25 4, redraw 4, read29 4, "+
+		"upload 6, write29 4, write25 4, redraw 4, "+
+		"switch 0, read29 0")
+	checkEntry(t, f, 4, 3, keyEntry(3))
+	shows(t, f, 4, 5, "Five")
 }
