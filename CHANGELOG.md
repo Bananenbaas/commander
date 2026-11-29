@@ -15,19 +15,23 @@ and the project uses [Semantic Versioning](https://semver.org/).
   it. The keyboard's own reset is not used.
 - The rest: after Back to standard Commander leaves the KB7 alone (no
   profile switching, no lighting, no mixer page), also after a restart. The
-  window and the tray say "KB7 at rest · standard layout". You can still
-  edit and save; it goes on the keyboard when Commander is turned back on.
+  window and the tray say "KB7 at rest · standard layout", or "KB7 at rest
+  · left as it is" when you chose to leave the keyboard as it is. You can
+  still edit and save; it goes on the keyboard when Commander is turned back
+  on.
 - Commander back on, on the Standard tab and in the tray menu while at rest:
   puts the buttons, names, lighting and every picture back.
 - Commander notices at start that the KB7 no longer holds its layout, for
   example after a reset in Swarm II. A bar in the window and a balloon say
   so, and nothing is written until you choose "Put my layout back" or
-  "Leave the keyboard as it is".
+  "Leave the keyboard as it is". The notice also comes up when a back to
+  standard or a Commander back on did not finish, says which of the two it
+  is, and stays up across a restart of Commander until you choose.
 - `kb7screen standard <config>`: back to standard from the command line.
 
 ### Changed
-- `kb7screen apply --full` also ends the rest. While a folder is at rest,
-  `apply` without `--full` is refused.
+- `kb7screen apply --full` also ends the rest, once the apply has worked.
+  While a folder is at rest, `apply` without `--full` is refused.
 - A save while the notice of a changed keyboard shows sends every picture
   again, because Commander's record of the pictures on the keyboard cannot
   be trusted then.

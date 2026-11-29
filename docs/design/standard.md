@@ -239,7 +239,13 @@ The snapshot:
 - Files and code use the keyboard's profile numbers 0 to 4 (`p0-buttons.bin`
   to `p4-lights.bin`). "It ends on profile 1" is the first profile, number 0.
 - A snapshot exists when `standard/standard.toml` exists and loads;
-  `standard/` alone (it can hold only `rest`) is not one.
+  `standard/` alone (it can hold only the two markers) is not one.
+- A standard is taken only from a keyboard Commander never wrote to: there
+  is no snapshot and the ledger is untouched (no position, no slot with a
+  known picture, no original). "The ledger holds no position" is not
+  enough: after `kb7screen restore` on every profile, or once every button
+  was removed, the names and stored lighting Commander wrote are still on
+  the keyboard. Such a folder gets the built-in factory standard.
 - `kind`: all sixteen factory files are embedded, and `0x29`, `0x25` and
   `0x11` are compared byte for byte per profile, not "with the profile
   number set": the measured `0x11` tables differ per profile in bytes 4 and
@@ -258,27 +264,64 @@ The snapshot:
 - "Take the standard again" is allowed while Commander's layout is on the
   keyboard. The question then adds "The KB7 holds Commander's layout now.",
   only when a standard exists. The replaced snapshot is kept in
-  `standard/replaced-<date>/`.
+  `standard/replaced-<date>/`. When the new snapshot cannot be written, the
+  old files are moved back and the old standard stays.
 - `internal/standard` writes `standard/` itself, as the ledger and the
   request file have their own writers; the "One writer" invariant in
   `docs/DEVELOPMENT.md` says so.
 
+The two markers in `standard/`:
+
+- `standard/rest` holds one word, how the rest began: `standard` (the
+  standard was written back) or `asis` (the keyboard was left as it is). An
+  empty marker, as written before the word was recorded, reads as
+  `standard`. Tray and title bar say "KB7 at rest · standard layout" or
+  "KB7 at rest · left as it is".
+- `standard/changed` holds one word, why the notice is up: `found` (the
+  comparison found the keyboard changed) or `unfinished` (work of
+  Commander's on the keyboard did not finish: a failed or stopped back to
+  standard, a failed back on). Every change of the notice is written to it
+  and it is read at start, so the notice is up again after a restart
+  without a new comparison, also when the ledger holds no position. A
+  marker with another word, or one that cannot be read, counts as `found`.
+- A rest marker that is there and cannot be read counts as a rest: no run
+  is started, the phase is `resting`, and the error says "the rest marker
+  could not be read: ...; Commander leaves the KB7 alone". The command line
+  refuses every apply then, `--full` included.
+- Only `internal/standard` writes the two markers.
+
 Back to standard, rest and back on:
 
 - The names table is written first, then the five profiles.
-- Back to standard before Commander ever wrote (no snapshot, empty ledger)
-  takes the snapshot, writes nothing and goes to rest.
+- Back to standard before Commander ever wrote (no snapshot, untouched
+  ledger) takes the snapshot, writes nothing and goes to rest.
 - A back to standard that fails: no rest, the run starts again, and the
-  notice of a changed keyboard is raised. The ledger releases each profile
-  as it is written, so it stays true after a failure.
+  notice of a changed keyboard is raised, with the reason `unfinished`. The
+  ledger releases each profile as it is written, so it stays true after a
+  failure.
 - Rest is honoured by the supervisor: at rest it starts no run (phase
   `resting`), so nothing opens the keyboard; `kb7screen run` behaves the
   same.
 - Commander back on removes `standard/rest` first and then applies. When
   that apply is refused or fails, Commander is on and the notice offers
-  "Put my layout back". A configuration that does not load is refused
-  before the rest is ended.
-- `kb7screen apply` without `--full` is refused at rest and names `--full`.
+  "Put my layout back"; the failure is kept in `standard/changed`
+  (`unfinished`), so the notice is up after a restart too. A configuration
+  that does not load is refused before the rest is ended.
+- The command line has the other order: `kb7screen apply --full` at rest
+  applies first and removes `standard/rest` only when the apply worked. A
+  failure leaves the folder at rest and its error ends with "the KB7 stays
+  at rest". No process is there to show a notice, so the rest is the safe
+  state to fall back on.
+- `kb7screen standard` that fails or is stopped after its first table was
+  sent has no rest to fall back on: it sets `standard/changed` to
+  `unfinished`. A `kb7screen standard` or `kb7screen apply` that worked
+  removes that marker.
+- `kb7screen apply` without `--full` is refused at rest and names `--full`;
+  the refusal says "at rest with its standard layout" or "at rest, left as
+  it is".
+- An Apply asked at rest from the tray ends in the note "Commander is at
+  rest: nothing goes on the KB7 until Commander is turned back on." The
+  window keeps its own line after a save.
 
 The notice:
 
@@ -286,20 +329,45 @@ The notice:
   has reported, so a reload before the keyboard was connected does not lose
   it. Names are compared only for profiles whose layout has a name. It is
   skipped for a keyboard Commander never wrote to (the ledger holds no
-  position).
+  position). A comparison in which a table could not be read and no
+  difference was seen is made again at the next connect.
+- The bar's second sentence follows the reason: "It was changed by other
+  software or reset." for `found`, "Commander's last change to it did not
+  finish." for `unfinished`. The balloon uses the same sentence.
 - "Put my layout back" is the `backOn` call: not at rest it is an apply with
   every picture sent again.
+- A request is looked at when Commander comes to carry it out, not when it
+  was asked. "Leave the keyboard as it is" is carried out only while the
+  notice is up and Commander is not at rest; "Put my layout back" while
+  Commander is on only while the notice is up. Otherwise the request is
+  dropped with a line in the log. `kb7screen apply --full` stays the way to
+  send every picture without a notice.
+- The window sends no request twice: after Commander took one, the buttons
+  stay busy until the state shows it (work on the keyboard, the rest, a
+  change of the notice, an error), for at most 15 seconds.
 - Any apply while the notice is up sends every picture again and ends the
-  notice when it worked; a save is the player asking.
+  notice when it worked; a save is the player asking. Whether every picture
+  is sent, and whether a back to standard doubts the picture slots, is
+  decided after the run has stopped, so a comparison reported during the
+  stop counts.
+- After "Leave the keyboard as it is" the ledger is emptied whole on
+  purpose (every position released, every picture forgotten), so it is
+  untouched again, with a snapshot present by then.
 - The tray shows a balloon ("KB7 changed") and sends the player to the
   window for the choice; its menu gains "Commander back on" while at rest.
   The balloon is left out at rest.
-- After a choice that failed, the bar shows the error under its buttons.
+- After a choice that failed, the bar shows the error under its buttons;
+  an error that was there before the choice is left out.
 
 The window, the tray and the calls:
 
 - The `device` argument of the five calls is optional and, when given, must
   be `kb7`.
+- `state()` also carries `changedBy` for the device (`found`, `unfinished`
+  or empty) and `errorFrom`, which is `standard` when the error is that of
+  work for the standard. The Standard tab shows the state's error as the
+  failure of its request only then, or, for "Commander back on", which is
+  an apply, when it is not.
 - The line after a save at rest is a line of its own above the save bar.
   The Buttons, Lighting and Profile tabs then leave out their own line
   about putting something on the KB7.

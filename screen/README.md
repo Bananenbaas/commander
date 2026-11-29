@@ -240,29 +240,35 @@ it changed it. Standard is the factory layout."
 puts Commander to rest for the KB7. At rest Commander opens the keyboard for
 nothing: no profile switching, no lighting, no mixer page, no touch handling.
 The rest survives a restart of Commander and of the computer. The window and
-the tray say "KB7 at rest · standard layout". You can still edit and save at
-rest; the window then says "Saved. It goes on the keyboard when Commander is
-turned back on." **Commander back on**, on the tab and in the tray menu, ends
-the rest and puts the whole layout back, every picture included. If going
-back to standard fails part-way, Commander says at which profile, stays on,
-and it can be run again; the standard is written whole each time.
+the tray say "KB7 at rest · standard layout", or "KB7 at rest · left as it
+is" when the rest began with "Leave the keyboard as it is". You can still
+edit and save at rest; the window then says "Saved. It goes on the keyboard
+when Commander is turned back on." **Commander back on**, on the tab and in
+the tray menu, ends the rest and puts the whole layout back, every picture
+included. If going back to standard fails part-way, Commander says at which
+profile, stays on, and it can be run again; the standard is written whole
+each time.
 
 Pictures and backgrounds are not part of the standard: the keyboard gives no
 way to read them back. **Take the standard again from the keyboard as it is
 now** replaces the standard after a question; the one taken before is kept in
-`standard/replaced-<date>/` in the configuration folder.
+`standard/replaced-<date>/` in the configuration folder. When the new one
+cannot be written, the one taken before stays the standard.
 
 **When the keyboard was changed.** At the first connect after it starts,
 Commander reads the names and the button tables of the profiles it manages
 and compares them with what it wrote. When they differ, for example after a
 reset in Swarm II, a bar at the top of the KB7 page says "The KB7 no longer
 holds Commander's layout. It was changed by other software or reset." and a
-balloon sends you to the window. Nothing is written until you choose: **Put
-my layout back** applies with every picture sent again, **Leave the keyboard
+balloon sends you to the window. The same bar comes up, with "Commander's
+last change to it did not finish.", when a back to standard or a Commander
+back on stopped part-way. Nothing is written until you choose: **Put my
+layout back** applies with every picture sent again, **Leave the keyboard
 as it is** puts Commander to rest (when there is no standard yet, the
-keyboard as it is now becomes the standard). The bar stays until you choose.
-A save while it shows also sends every picture again. The comparison is
-skipped for a keyboard Commander never wrote to.
+keyboard as it is now becomes the standard). The bar stays until you choose,
+also across a restart of Commander. A save while it shows also sends every
+picture again. The comparison is skipped for a keyboard Commander never
+wrote to.
 
 Windows keeps some keys for itself (Windows key combinations, Print Screen),
 so they cannot be recorded in a key step; add them with Add step.
@@ -334,7 +340,7 @@ kb7screen <command> [flags] [config-folder]
 | `kb7screen check` | reports whether Swarm II runs; if not, finds the keyboard and prints its five profile names |
 | `kb7screen read --profile N` | prints the button table of profile N (0 to 4): for each position 0 to 11 the `0x29` entry (modifier, key, kind, slot, label) and the `0x25` type and value |
 | `kb7screen preview <config> [--out DIR]` | writes the rendered pictures as PNG files, exactly as `apply` would send them. Default folder: `<config>/previews`. Touches nothing else |
-| `kb7screen apply <config> [--full]` | puts every layout of the folder on the keyboard. `--full` sends every picture again and ends the rest; while the folder is at rest, `apply` without `--full` is refused. Refuses while Commander or `run` runs |
+| `kb7screen apply <config> [--full]` | puts every layout of the folder on the keyboard. `--full` sends every picture again and ends the rest once the apply has worked; while the folder is at rest, `apply` without `--full` is refused. Refuses while Commander or `run` runs |
 | `kb7screen restore <config> --profile N` | gives the positions kb7screen took over in profile N their original contents back |
 | `kb7screen standard <config>` | gives the keyboard the buttons, names and stored lighting it had before kb7screen first wrote to it, and puts the folder to rest: Commander and `run` leave the keyboard alone until `apply --full`. Refuses while Commander or `run` runs |
 | `kb7screen run <config>` | carries out the buttons' actions and streams the lighting until you press Ctrl+C |
@@ -363,9 +369,13 @@ second `apply` of an unchanged folder is fast.
 `standard` is the command line's "Back to standard" (see "The Standard tab"
 above). It does not need the layouts to load. It reports each profile it
 wrote as `standard written: profile N` and the positions it gave up as
-restored. Ctrl+C stops it between two profiles; run it again to finish. At
+restored. Ctrl+C stops it between two profiles; run it again to finish. When
+it fails or is stopped after it began to write, the folder records that the
+keyboard was left unfinished, and Commander asks what to do with it. At
 rest, `run` waits without opening the keyboard, and `apply` without `--full`
-is refused, so the rest never ends by accident.
+is refused, so the rest never ends by accident. `apply --full` ends the rest
+only when it worked: when it fails, the error ends with "the KB7 stays at
+rest".
 
 ## The configuration folder
 
@@ -392,9 +402,15 @@ which positions it may give back.
 version, and its kind: `factory`, `found` or `builtin`), `names.bin`, and per
 profile `p<N>-buttons.bin`, `p<N>-types.bin` and `p<N>-lights.bin` (N is 0 to
 4), each exactly as the keyboard gave it. The file `standard/rest` exists
-while Commander is at rest for the keyboard; that file is the whole state. A
-standard that was replaced is kept in `standard/replaced-<date>/`. The
-standard is taken when the folder has none and the ledger holds no position.
+while Commander is at rest for the keyboard; it holds one word, `standard`
+or `asis`, for how the rest began. The file `standard/changed` exists while
+the keyboard does not hold kb7screen's layout and you have not chosen what
+to do; it holds `found` or `unfinished`. A rest marker that cannot be read
+counts as a rest. A standard that was replaced is kept in
+`standard/replaced-<date>/`. The standard is taken when the folder has none
+and the ledger records nothing kb7screen did: no position, no picture it
+uploaded, no original. A folder whose positions were all given back gets
+the factory layout as its standard instead.
 So when the ledger is lost while the keyboard holds kb7screen's layout and
 there is no standard yet, the next `apply` takes that layout as the
 standard; "Take the standard again" in the window replaces it once the

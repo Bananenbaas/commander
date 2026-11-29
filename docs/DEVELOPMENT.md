@@ -24,8 +24,8 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md). For how to contribute, see
 | `screen/internal/lightedit/` | The simple view's rules for the Lighting tab: which lighting fits it (the reason when not), and turning it to and from a `[light]` table |
 | `screen/internal/keys/` | The KB7's key presses, for the ripple and the states: Raw Input on Windows, `/dev/input/event*` on Linux; what `kb7screen keytest` prints |
 | `screen/internal/runlock/` | The lock file `.kb7screen-run.lock` that makes `apply`, `restore` and `standard` refuse while `run` runs |
-| `screen/internal/standard/` | The standard of a keyboard: the snapshot of its tables (names `0x16`, and per profile `0x29`, `0x25` and `0x11`), the factory tables in `factory/` as read on 2026-11-29 from the owner's keyboard, the `kind` of a snapshot (`factory`, `found` or `builtin`), the files in `standard/` of the configuration folder and the rest marker `standard/rest`. No keyboard code: reading and writing the tables is in `apply` |
-| `screen/internal/supervisor/` | Starts, stops and restarts `run` inside Commander, and the apply pause. At rest it starts no loop, so nothing opens the keyboard. It also carries the requests for the standard (back to standard, Commander back on, keep the keyboard as it is, take the standard again) and the notice that the keyboard no longer holds Commander's layout |
+| `screen/internal/standard/` | The standard of a keyboard: the snapshot of its tables (names `0x16`, and per profile `0x29`, `0x25` and `0x11`), the factory tables in `factory/` as read on 2026-11-29 from the owner's keyboard, the `kind` of a snapshot (`factory`, `found` or `builtin`), the files in `standard/` of the configuration folder and its two markers: `standard/rest` (one word, how the rest began: `standard` or `asis`) and `standard/changed` (one word, why the keyboard does not hold Commander's layout: `found` or `unfinished`). No keyboard code: reading and writing the tables is in `apply` |
+| `screen/internal/supervisor/` | Starts, stops and restarts `run` inside Commander, and the apply pause. At rest it starts no loop, so nothing opens the keyboard; a rest marker that cannot be read counts as a rest. It also carries the requests for the standard (back to standard, Commander back on, keep the keyboard as it is, take the standard again) and the notice that the keyboard no longer holds Commander's layout, which it writes to `standard/changed` and reads back at start. A request that no longer applies when the supervisor comes to it is dropped with a log line |
 | `screen/internal/request/` | The `stop` and `reload` requests a running `run` answers (`kb7screen stop \| reload <folder>`) |
 | `screen/internal/access/` | What the commands that use the keyboard share: the Swarm II check, opening the keyboard, the ledger of a folder |
 | `screen/internal/tray/` | The notification-area icon, menu, tooltip and balloons (Windows) |
@@ -280,6 +280,13 @@ episode.
   the bytes after a name's NUL are leftovers of earlier names and differ
   between keyboards that show the same names. A snapshot still stores and
   writes back the bytes exactly as read.
+- **A ledger without positions is not an untouched keyboard.** After
+  `restore` on every profile, or once every button was removed, the ledger
+  holds no position while the names and stored lighting Commander wrote are
+  still on the keyboard. Whether a standard may be taken is asked with
+  `ledger.Untouched` (no position, no known picture, no original), and
+  `standard.Resolve` is fed `!Untouched()`. `Positions` is only for the
+  comparison at the first connect: no positions, no buttons to compare.
 - **The factory files are table reads, not captures.** The sixteen files in
   `screen/internal/standard/factory/` are answers of the keyboard to the
   table reads `0x16`, `0x29`, `0x25` and `0x11`. They hold no key presses
