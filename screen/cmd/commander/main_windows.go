@@ -324,6 +324,16 @@ func menu(sup *supervisor.Supervisor, dir, exe string, logf func(string, ...any)
 			logf("Apply buttons chosen")
 			sup.Apply()
 		}},
+		{
+			// Shown only at rest: it ends the rest and puts the whole
+			// layout back, every picture included.
+			Label:   "Commander back on",
+			Visible: func() bool { return sup.State().Rest },
+			OnClick: func() {
+				logf("Commander back on chosen")
+				sup.BackOn()
+			},
+		},
 		{Separator: true},
 		{
 			Label: "Start with Windows",

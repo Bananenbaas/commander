@@ -15,6 +15,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/bridge"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/run"
+	"github.com/Bananenbaas/commander/screen/internal/standard"
 	"github.com/Bananenbaas/commander/screen/internal/store"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
@@ -75,7 +76,17 @@ type fake struct {
 	opened             []string
 	tag, url           string
 	checkErr           error
+
+	// What StandardInfo answers, and how often each request for the
+	// standard was handed over.
+	info    standard.Info
+	infoOK  bool
+	infoErr error
+	asked   requests
 }
+
+// requests counts the requests for the standard handed to Commander.
+type requests struct{ toStandard, backOn, keepAsIs, retake int }
 
 func (f *fake) deps(dir string) Deps {
 	return Deps{
@@ -106,6 +117,12 @@ func (f *fake) deps(dir string) Deps {
 		Install: func(context.Context) { f.installed++ },
 		Open:    func(p string) error { f.opened = append(f.opened, p); return nil },
 		LogPath: "/logs/commander.log",
+
+		StandardInfo:   func() (standard.Info, bool, error) { return f.info, f.infoOK, f.infoErr },
+		ToStandard:     func() { f.asked.toStandard++ },
+		BackOn:         func() { f.asked.backOn++ },
+		KeepAsIs:       func() { f.asked.keepAsIs++ },
+		RetakeStandard: func() { f.asked.retake++ },
 	}
 }
 
@@ -531,4 +548,43 @@ func TestFolderChangeQueuesAState(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitState(t, s, "ByHand")
+}
+
+func TestStateCarriesRestAndChanged(t *testing.T) {
+	s := newService(t, (&fake{}).deps(writeFolder(t)))
+	none := run.Status{Profile: -1}
+
+	s.SetState(running)
+	kb := call(t, s, "state", "")["keyboard"].(map[string]any)
+	if kb["rest"] != false || kb["changed"] != false {
+		t.Errorf("running: keyboard %v, want rest and changed false", kb)
+	}
+
+	s.SetState(supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true})
+	m := call(t, s, "state", "")
+	kb = m["keyboard"].(map[string]any)
+	if m["phase"] != "resting" || m["status"] != "KB7 at rest \u00b7 standard layout" || m["failed"] != false {
+		t.Errorf("at rest: head %v", m)
+	}
+	if kb["rest"] != true || kb["changed"] != false || kb["connected"] != false {
+		t.Errorf("at rest: keyboard %v, want rest true, changed and connected false", kb)
+	}
+
+	s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Changed: true})
+	kb = call(t, s, "state", "")["keyboard"].(map[string]any)
+	if kb["rest"] != false || kb["changed"] != true || kb["connected"] != true {
+		t.Errorf("changed: keyboard %v, want changed and connected true, rest false", kb)
+	}
+}
+
+func TestStatusTextAtRest(t *testing.T) {
+	st := supervisor.State{Phase: supervisor.Resting, Run: run.Status{Profile: -1}, Rest: true}
+	if got, want := StatusText(st), "KB7 at rest \u00b7 standard layout"; got != want {
+		t.Errorf("StatusText = %q, want %q", got, want)
+	}
+	// The text is that of the phase, also with an error or a note beside it.
+	st.Err, st.Note = "Commander stays at rest: x", supervisor.RestSavedNote
+	if got, want := StatusText(st), "KB7 at rest \u00b7 standard layout"; got != want {
+		t.Errorf("StatusText with an error = %q, want %q", got, want)
+	}
 }

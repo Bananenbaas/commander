@@ -5,14 +5,20 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf16"
 
+	"github.com/Bananenbaas/commander/screen/internal/access"
 	"github.com/Bananenbaas/commander/screen/internal/keyboard"
+	"github.com/Bananenbaas/commander/screen/internal/ledger"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
+	"github.com/Bananenbaas/commander/screen/internal/standard"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
@@ -39,6 +45,7 @@ func TestTipFor(t *testing.T) {
 		{supervisor.State{Phase: supervisor.Failed, Run: none, Err: "layout.toml: line 3: bad key"}, "Commander: error: layout.toml: line 3: bad key"},
 		{supervisor.State{Phase: supervisor.Failed, Run: none}, "Commander: error"},
 		{supervisor.State{Phase: supervisor.Stopped, Run: none}, "Commander: stopped"},
+		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true}, "Commander: KB7 at rest \u00b7 standard layout"},
 	}
 	for _, c := range cases {
 		if got := tipFor(c.st); got != c.want {
@@ -82,6 +89,7 @@ func TestBalloonsFor(t *testing.T) {
 	failed := supervisor.State{Phase: supervisor.Failed, Run: none, Err: "bad layout"}
 	notAnswering := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: run.WaitReplug}}
 	upload := fmt.Errorf("buttons not applied: %w (frame 7 of 1065: timeout)", keyboard.ErrUploadLeftOpen).Error()
+	changed := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Changed: true}
 	cases := []struct {
 		name       string
 		prev, next supervisor.State
@@ -146,6 +154,45 @@ func TestBalloonsFor(t *testing.T) {
 		{"answers again", notAnswering, running, nil},
 		{"unplugged while not answering", notAnswering,
 			supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: "keyboard"}}, nil},
+
+		// The keyboard no longer holds the layout: said once, and not again
+		// while the notice stays up.
+		{"keyboard found changed", running, changed, []balloon{{changedTitle, changedText}}},
+		{"the texts of the notice", running, changed,
+			[]balloon{{"KB7 changed", "The KB7 no longer holds Commander's layout. Open Commander to choose what to do."}}},
+		{"still changed, another profile", changed,
+			supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}, Changed: true}, nil},
+		{"still changed, reload refused", changed,
+			supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Changed: true, Err: "not reloaded: x"},
+			[]balloon{{"Commander", "not reloaded: x"}}},
+		{"changed again after a choice", running, changed, []balloon{{changedTitle, changedText}}},
+		{"back on failed", supervisor.State{Phase: supervisor.Applying, Run: none},
+			supervisor.State{Phase: supervisor.Running, Run: none, Changed: true, Err: "buttons not applied: x"},
+			[]balloon{{"Commander", "buttons not applied: x"}, {changedTitle, changedText}}},
+		{"changed while Commander ends", running,
+			supervisor.State{Phase: supervisor.Stopped, Run: none, Changed: true}, nil},
+		// At rest the window offers no choice, so nothing sends the player there.
+		{"back to standard failed at rest", supervisor.State{Phase: supervisor.Applying, Run: none, Rest: true},
+			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Changed: true, Err: "back to standard stopped: x"},
+			[]balloon{{"Commander", "back to standard stopped: x"}}},
+
+		// At rest every outcome is Commander's, not that of an apply.
+		{"saved at rest", supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true},
+			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: supervisor.RestSavedNote},
+			[]balloon{{"Commander", supervisor.RestSavedNote}}},
+		{"back to standard", supervisor.State{Phase: supervisor.Applying, Run: none},
+			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "standard layout written to the KB7"},
+			[]balloon{{"Commander", "standard layout written to the KB7"}}},
+		{"left as it is", supervisor.State{Phase: supervisor.Applying, Run: none, Changed: true},
+			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "the KB7 is left as it is"},
+			[]balloon{{"Commander", "the KB7 is left as it is"}}},
+		{"standard taken again at rest", supervisor.State{Phase: supervisor.Applying, Run: none, Rest: true},
+			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "standard taken again (factory layout)"},
+			[]balloon{{"Commander", "standard taken again (factory layout)"}}},
+		{"at rest from the start", supervisor.State{Phase: supervisor.Starting, Run: none, Rest: true},
+			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true}, nil},
+		{"reload at rest", supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true},
+			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true}, nil},
 	}
 	for _, c := range cases {
 		if got := balloonsFor(c.prev, c.next); !reflect.DeepEqual(got, c.want) {
@@ -213,5 +260,48 @@ func TestHeldMessage(t *testing.T) {
 func TestTooManyArgsText(t *testing.T) {
 	if !strings.HasPrefix(tooManyArgsText, usageText) || !strings.Contains(tooManyArgsText, "in quotes") {
 		t.Errorf("tooManyArgsText = %q", tooManyArgsText)
+	}
+}
+
+func TestStandardOf(t *testing.T) {
+	// A folder Commander never applied anything from has no standard yet.
+	dir := t.TempDir()
+	if info, ok, err := standardOf(dir); err != nil || ok || info != (standard.Info{}) {
+		t.Fatalf("new folder: %+v, %v, %v; want no standard", info, ok, err)
+	}
+
+	// A ledger with positions and no snapshot: the builtin factory layout,
+	// which has no date.
+	l, save, err := access.LoadLedger(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := l.Assign(ledger.Owner{Profile: 0, Page: 1, Position: 3}, "hash"); err != nil {
+		t.Fatal(err)
+	}
+	if err := save(); err != nil {
+		t.Fatal(err)
+	}
+	info, ok, err := standardOf(dir)
+	if err != nil || !ok || info.Kind != standard.KindBuiltin || !info.Taken.IsZero() {
+		t.Fatalf("managed folder: %+v, %v, %v; want the builtin standard", info, ok, err)
+	}
+
+	// A snapshot in the folder is the standard, whatever the ledger holds.
+	taken := time.Date(2026, 11, 29, 17, 11, 0, 0, time.Local)
+	if err := standard.Save(dir, standard.Factory(), standard.Info{Taken: taken, Version: "test", Kind: standard.KindFactory}); err != nil {
+		t.Fatal(err)
+	}
+	info, ok, err = standardOf(dir)
+	if err != nil || !ok || info.Kind != standard.KindFactory || !info.Taken.Equal(taken) {
+		t.Fatalf("with a snapshot: %+v, %v, %v; want the factory snapshot of %v", info, ok, err, taken)
+	}
+
+	// A ledger that cannot be read is an error, not "no standard".
+	if err := os.WriteFile(filepath.Join(dir, access.LedgerName), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := standardOf(dir); err == nil || ok {
+		t.Fatalf("damaged ledger: ok %v, err %v; want an error", ok, err)
 	}
 }

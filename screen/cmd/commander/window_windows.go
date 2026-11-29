@@ -29,6 +29,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/pipe"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
+	"github.com/Bananenbaas/commander/screen/internal/standard"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
@@ -336,5 +337,11 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		Running: procs.List,
 		LogPath: appdata.LogPath(),
 		Logf:    logf,
+
+		StandardInfo:   func() (standard.Info, bool, error) { return standardOf(dir) },
+		ToStandard:     sup.ToStandard,
+		BackOn:         sup.BackOn,
+		KeepAsIs:       sup.KeepAsIs,
+		RetakeStandard: sup.RetakeStandard,
 	}
 }

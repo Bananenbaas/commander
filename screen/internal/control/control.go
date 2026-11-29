@@ -22,6 +22,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/run"
+	"github.com/Bananenbaas/commander/screen/internal/standard"
 	"github.com/Bananenbaas/commander/screen/internal/store"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
@@ -58,6 +59,17 @@ type Deps struct {
 	Mixer func() (system audio.Session, programs []audio.Session, ok bool, err error)
 	// Running lists every running process; nil: none.
 	Running func() ([]procs.Proc, error)
+
+	// StandardInfo says what the standard of the keyboard is; ok is false
+	// when there is none yet. It reads the folder, never the keyboard.
+	StandardInfo func() (info standard.Info, ok bool, err error)
+	// ToStandard, BackOn, KeepAsIs and RetakeStandard ask the supervisor for
+	// what their names say; the outcome comes with the state. Each of these
+	// five may be nil: its call then answers that it is not available.
+	ToStandard     func()
+	BackOn         func()
+	KeepAsIs       func()
+	RetakeStandard func()
 }
 
 // Service answers the window's calls and queues its events.
@@ -366,6 +378,8 @@ func StatusText(st supervisor.State) string {
 		return what
 	case supervisor.Stopped:
 		return "stopped"
+	case supervisor.Resting:
+		return "KB7 at rest \u00b7 standard layout"
 	}
 	return st.Phase.String()
 }
@@ -376,6 +390,11 @@ type keyboardInfo struct {
 	Profile   int    `json:"profile"`
 	Name      string `json:"name"`
 	Game      string `json:"game"` // the active game profile, "" for Desktop
+	// Rest: Commander leaves the keyboard alone until it is turned back on.
+	Rest bool `json:"rest"`
+	// Changed: the keyboard no longer holds the layout, and the player has
+	// not chosen yet what to do.
+	Changed bool `json:"changed"`
 }
 
 type profileInfo struct {
@@ -426,6 +445,8 @@ func (s *Service) state(st supervisor.State) stateInfo {
 			Profile:   st.Run.Profile,
 			Name:      st.Run.Name,
 			Game:      st.Run.Game,
+			Rest:      st.Rest,
+			Changed:   st.Changed,
 		},
 		Folder:   s.d.Dir,
 		Profiles: []profileInfo{},
@@ -601,6 +622,16 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 		return s.newProfile()
 	case "deleteProfile":
 		return s.deleteProfile(args)
+	case "standard":
+		return s.standardInfo(args)
+	case "toStandard":
+		return s.standardRequest(call, args, s.d.ToStandard)
+	case "backOn":
+		return s.standardRequest(call, args, s.d.BackOn)
+	case "keepAsIs":
+		return s.standardRequest(call, args, s.d.KeepAsIs)
+	case "retakeStandard":
+		return s.standardRequest(call, args, s.d.RetakeStandard)
 	case "openFolder":
 		if err := s.d.Open(s.d.Dir); err != nil {
 			return nil, fmt.Errorf("openFolder: %w", err)

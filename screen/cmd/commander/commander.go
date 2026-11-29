@@ -18,10 +18,12 @@ import (
 	"strings"
 	"unicode/utf16"
 
+	"github.com/Bananenbaas/commander/screen/internal/access"
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/keyboard"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
+	"github.com/Bananenbaas/commander/screen/internal/standard"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
@@ -50,6 +52,11 @@ const (
 	// buttons starts.
 	applyingTitle = "Applying buttons and lighting"
 	applyingText  = "Keep the keyboard plugged in; it does not type while pictures upload."
+	// changedTitle and changedText make the balloon shown when the keyboard
+	// was found not to hold Commander's layout. The choice is made in the
+	// window.
+	changedTitle = "KB7 changed"
+	changedText  = "The KB7 no longer holds Commander's layout. Open Commander to choose what to do."
 )
 
 // errNoFolder means Commander was not told which folder to use.
@@ -173,13 +180,27 @@ type balloon struct{ title, text string }
 
 // balloonsFor returns the balloons to show for the change from prev to st:
 // an error when no loop runs, a reload or Apply that went wrong, the outcome
-// of an Apply, and the keyboard no longer answering, once each time the loop
-// starts to report it. Any other report that only carries the loop's new
-// status shows nothing, nor does Stopped: Commander is ending.
+// of an Apply or of work for the standard, and the keyboard no longer
+// answering, once each time the loop starts to report it. Any other report
+// that only carries the loop's new status shows nothing, nor does Stopped:
+// Commander is ending.
+//
+// After those comes the notice that the keyboard no longer holds Commander's
+// layout, once when State.Changed turns true. At rest it is left out: the
+// window offers no choice then.
 func balloonsFor(prev, st supervisor.State) []balloon {
 	if st.Phase == supervisor.Stopped {
 		return nil
 	}
+	out := outcomeBalloons(prev, st)
+	if st.Changed && !prev.Changed && !st.Rest {
+		out = append(out, balloon{changedTitle, changedText})
+	}
+	return out
+}
+
+// outcomeBalloons is balloonsFor without the notice of a changed keyboard.
+func outcomeBalloons(prev, st supervisor.State) []balloon {
 	// The loop is started anew, without an outcome to report, only by the
 	// first start (from Starting), after an Apply (from Applying) and by a
 	// reload that worked: from Running, or from Failed once fixed. Only
@@ -209,6 +230,10 @@ func balloonsFor(prev, st supervisor.State) []balloon {
 		return []balloon{{failedTitle, msg}}
 	case st.Err != "":
 		return []balloon{{appTitle, withNote(st.Err, st.Note)}}
+	case st.Note != "" && st.Phase == supervisor.Resting:
+		// At rest nothing was applied: the note is that of a save, or of the
+		// standard written back, kept or taken again.
+		return []balloon{{appTitle, st.Note}}
 	case st.Note != "":
 		return []balloon{{"Buttons applied", st.Note}}
 	}
@@ -221,4 +246,24 @@ func withNote(msg, note string) string {
 		return msg
 	}
 	return msg + " (" + note + ")"
+}
+
+// standardOf says what the standard of the keyboard of the configuration
+// folder dir is, for the window: the snapshot in the folder, or the builtin
+// factory layout when there is no snapshot and the ledger holds positions
+// (Commander changed the keyboard before it could take one). ok is false when
+// there is no standard yet. It reads the folder and never the keyboard.
+func standardOf(dir string) (info standard.Info, ok bool, err error) {
+	l, _, err := access.LoadLedger(dir)
+	if err != nil {
+		return standard.Info{}, false, err
+	}
+	_, info, err = standard.Resolve(dir, l.Positions() > 0)
+	if errors.Is(err, standard.ErrNone) {
+		return standard.Info{}, false, nil
+	}
+	if err != nil {
+		return standard.Info{}, false, err
+	}
+	return info, true, nil
 }
