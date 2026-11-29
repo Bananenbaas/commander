@@ -25,7 +25,8 @@
 // after the loop ended by itself, nothing is kept.
 //
 // The real loop compares the keyboard with the layout at the first connect
-// after the supervisor was made, and after Swarm II has closed. A keyboard
+// after the supervisor was made, unless Commander never applied anything from
+// the folder, and after Swarm II has closed. A keyboard
 // that no longer holds the layout sets State.Changed and nothing else: what
 // is done about it is for the player to ask.
 package supervisor
@@ -183,6 +184,11 @@ type Options struct {
 	// slots is not trusted. Going to rest afterwards is the supervisor's.
 	// It stops between two profiles once ctx ends, never within one.
 	Standard func(ctx context.Context, job StandardJob, doubt bool) (string, error)
+	// Positions says how many positions the ledger of dir holds (nil: the
+	// ledger in the folder is loaded). None means that Commander never
+	// applied anything from the folder, so the keyboard holds no layout of
+	// Commander's to compare it with.
+	Positions func(dir string) (int, error)
 	// Poll is the time between two looks for a request file (2 s when zero
 	// or less).
 	Poll time.Duration
@@ -252,9 +258,11 @@ type Supervisor struct {
 	loop    func(context.Context, *layout.Config, *run.Resume, func(run.Status)) error
 	apply   func(context.Context, *layout.Config, bool) (string, error)
 	std     func(context.Context, StandardJob, bool) (string, error)
-	poll    time.Duration
-	version string       // the Commander version, for standard.toml
-	release func() error // gives back what New took
+	// positions says how many positions the ledger of a folder holds.
+	positions func(string) (int, error)
+	poll      time.Duration
+	version   string       // the Commander version, for standard.toml
+	release   func() error // gives back what New took
 	// audio is the computer's sound for the volume mixer, made once in New
 	// and kept across reloads and applies; nil: no mixer.
 	audio run.Audio
@@ -339,17 +347,18 @@ func New(dir string, o Options) (*Supervisor, error) {
 	}
 
 	s := &Supervisor{
-		dir:     abs,
-		logf:    o.Logf,
-		onState: o.OnState,
-		load:    o.Load,
-		loop:    o.Loop,
-		apply:   o.Apply,
-		std:     o.Standard,
-		poll:    o.Poll,
-		version: o.Version,
-		wake:    make(chan struct{}, 1),
-		state:   State{Phase: Starting, Run: noStatus},
+		dir:       abs,
+		logf:      o.Logf,
+		onState:   o.OnState,
+		load:      o.Load,
+		loop:      o.Loop,
+		apply:     o.Apply,
+		std:       o.Standard,
+		positions: o.Positions,
+		poll:      o.Poll,
+		version:   o.Version,
+		wake:      make(chan struct{}, 1),
+		state:     State{Phase: Starting, Run: noStatus},
 	}
 	s.reported = s.state
 	if s.logf == nil {
@@ -364,6 +373,9 @@ func New(dir string, o Options) (*Supervisor, error) {
 	}
 	if s.std == nil {
 		s.std = s.standardWork
+	}
+	if s.positions == nil {
+		s.positions = ledgerPositions
 	}
 	if s.poll <= 0 {
 		s.poll = defaultPoll
@@ -533,7 +545,34 @@ func (s *Supervisor) changed() bool {
 // has been reported in this process. So the first connect after Commander
 // starts is compared also when the loop was restarted before the keyboard
 // was ever connected.
-func (s *Supervisor) takeCheck() bool { return !s.compared.Load() }
+//
+// It is false while the ledger of the folder holds no position: Commander
+// never applied anything from it, so there is no layout of Commander's on
+// the keyboard that could have been lost, and a notice about it would be
+// wrong. The ledger is looked at for every loop, so the comparison comes
+// once the first apply has been done. A ledger that cannot be loaded says
+// nothing about the keyboard, which is compared then.
+func (s *Supervisor) takeCheck() bool {
+	if s.compared.Load() {
+		return false
+	}
+	n, err := s.positions(s.dir)
+	if err != nil {
+		s.logf("cannot tell whether Commander wrote to the keyboard before, so it is compared: %v", err)
+		return true
+	}
+	return n > 0
+}
+
+// ledgerPositions is the real Options.Positions: the number of positions in
+// the ledger of the configuration folder dir.
+func ledgerPositions(dir string) (int, error) {
+	l, _, err := access.LoadLedger(dir)
+	if err != nil {
+		return 0, err
+	}
+	return l.Positions(), nil
+}
 
 // checked takes the outcome of a comparison by the loop, at the first connect
 // or after Swarm II has closed. A keyboard that no longer holds the layout

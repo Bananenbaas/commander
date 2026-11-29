@@ -90,13 +90,25 @@ type fake struct {
 	standards   chan struct{} // closed when Standard has started
 	standardEnd time.Time     // when Standard returned
 
+	positions    int   // what the ledger of the folder holds, for Positions
+	positionsErr error // returned by Positions
+
 	states   []State
 	inState  atomic.Int32
 	overlaps atomic.Int32
 }
 
 func newFake() *fake {
-	return &fake{applied: make(chan struct{}), standards: make(chan struct{})}
+	// A ledger with positions: Commander wrote to the keyboard before, as in
+	// a folder that is in use.
+	return &fake{applied: make(chan struct{}), standards: make(chan struct{}), positions: 1}
+}
+
+// positionsOf is the fake Positions.
+func (f *fake) positionsOf(string) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.positions, f.positionsErr
 }
 
 func (f *fake) load(dir string) (*layout.Config, error) {
@@ -250,7 +262,10 @@ func (f *fake) options() Options {
 		Loop:     f.loop,
 		Apply:    f.apply,
 		Standard: f.standard,
-		Poll:     testPoll,
+		// Never the real ledger: a new folder has none, which reads as a
+		// keyboard never written to.
+		Positions: f.positionsOf,
+		Poll:      testPoll,
 	}
 }
 
@@ -1673,5 +1688,58 @@ func TestKeepAsIsEndsTheNotice(t *testing.T) {
 	}
 	if !atRest(t, dir) || f.nApplies() != 0 {
 		t.Fatal("leaving the keyboard as it is did not rest, or applied")
+	}
+}
+
+func TestNoCheckForAKeyboardNeverWrittenTo(t *testing.T) {
+	f := newFake()
+	f.positions = 0
+	s, _ := newSupervisor(t, f)
+	defer s.Close()
+	// Every loop asks anew: a reload, or the loop after the first apply.
+	for i := 0; i < 3; i++ {
+		if s.takeCheck() {
+			t.Fatalf("loop %d: takeCheck is true although the ledger holds no position", i)
+		}
+	}
+	// The first apply has given the ledger its positions: from then on the
+	// keyboard holds a layout of Commander's that can be lost.
+	f.set(func() { f.positions = 12 })
+	if !s.takeCheck() || !s.takeCheck() {
+		t.Fatal("takeCheck is false although the ledger holds positions now")
+	}
+	s.checked(false)
+	if s.takeCheck() {
+		t.Fatal("takeCheck is true after a comparison was reported")
+	}
+}
+
+func TestCheckWhenTheLedgerHoldsPositions(t *testing.T) {
+	f := newFake()
+	f.positions = 3
+	s, _ := newSupervisor(t, f)
+	if !s.takeCheck() {
+		t.Fatal("takeCheck is false although the ledger holds positions")
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	// A ledger that cannot be loaded says nothing about the keyboard: it is
+	// compared, as a keyboard Commander wrote to.
+	g := newFake()
+	g.positions, g.positionsErr = 0, errors.New("the ledger is damaged")
+	s2, _ := newSupervisor(t, g)
+	defer s2.Close()
+	if !s2.takeCheck() {
+		t.Fatal("takeCheck is false although the ledger could not be loaded")
+	}
+}
+
+func TestPositionsOfTheRealLedger(t *testing.T) {
+	// A folder without a ledger is one Commander never applied anything from.
+	n, err := ledgerPositions(t.TempDir())
+	if err != nil || n != 0 {
+		t.Fatalf("ledgerPositions = %d, %v, want 0 and no error", n, err)
 	}
 }
