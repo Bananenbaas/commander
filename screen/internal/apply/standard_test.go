@@ -486,6 +486,48 @@ func TestWriteStandardRefusesADamagedSnapshot(t *testing.T) {
 	}
 }
 
+// Began tells a caller whether the keyboard may hold part of the standard:
+// it is set from the first table sent, also when that write failed.
+func TestWriteStandardSaysWhetherItBegan(t *testing.T) {
+	t.Run("the first write fails", func(t *testing.T) {
+		f := newFake(t)
+		f.namesErr = errors.New("no answer")
+		rep, err := WriteStandard(context.Background(), f, standard.Factory(), &ledger.Ledger{}, nil, NoProfile)
+		if err == nil || !rep.Began {
+			t.Errorf("Began = %v, err %v, want a failure after the write began", rep.Began, err)
+		}
+	})
+	t.Run("stopped before the keyboard", func(t *testing.T) {
+		f := newFake(t)
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		rep, err := WriteStandard(ctx, f, standard.Factory(), &ledger.Ledger{}, nil, NoProfile)
+		if !errors.Is(err, ErrStopped) || rep.Began {
+			t.Errorf("Began = %v, err %v, want a stop before anything was sent", rep.Began, err)
+		}
+	})
+	t.Run("stopped part-way", func(t *testing.T) {
+		_, _, rep, err := stoppedAtProfile2(t)
+		if err == nil || !rep.Began {
+			t.Errorf("Began = %v, err %v, want a failure after the write began", rep.Began, err)
+		}
+	})
+	t.Run("written whole", func(t *testing.T) {
+		f := newFake(t)
+		rep, err := WriteStandard(context.Background(), f, standard.Factory(), &ledger.Ledger{}, nil, NoProfile)
+		if err != nil || !rep.Began {
+			t.Errorf("Began = %v, err %v", rep.Began, err)
+		}
+	})
+	t.Run("an untouched keyboard", func(t *testing.T) {
+		f := newFake(t)
+		rep, err := BackToStandard(context.Background(), f, &ledger.Ledger{}, f.save, t.TempDir(), standard.Info{Taken: takenAt, Version: "1"}, false, NoProfile)
+		if err != nil || rep.Began {
+			t.Errorf("Began = %v, err %v, want nothing sent", rep.Began, err)
+		}
+	})
+}
+
 func TestWriteStandardNamesFailure(t *testing.T) {
 	f := newFake(t)
 	f.namesErr = errors.New("status 05 00")

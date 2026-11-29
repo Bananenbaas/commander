@@ -192,26 +192,50 @@ func refuseWhileRun(dir string) error {
 	return nil
 }
 
-// errAtRest is reported by a plain apply while the folder is at rest.
-var errAtRest = errors.New("the KB7 is at rest with its standard layout; kb7screen apply <config> --full turns Commander back on")
+// The errors reported by a plain apply while the folder is at rest: with the
+// standard written back, and with the keyboard left as it is.
+var (
+	errAtRest     = errors.New("the KB7 is at rest with its standard layout; kb7screen apply <config> --full turns Commander back on")
+	errAtRestAsIs = errors.New("the KB7 is at rest, left as it is; kb7screen apply <config> --full turns Commander back on")
+)
 
-// refuseAtRest refuses a plain apply while the folder is at rest.
-func refuseAtRest(dir string, full bool) error {
-	rest, err := standard.AtRest(dir)
+// refuseAtRest refuses a plain apply while the folder is at rest, and
+// reports whether it is. A rest marker that cannot be read refuses every
+// apply: the folder may be at rest, and --full would end a rest it cannot
+// see.
+func refuseAtRest(dir string, full bool) (rest bool, err error) {
+	kind, err := standard.RestKind(dir)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if rest && !full {
-		return errAtRest
+	rest = kind != ""
+	switch {
+	case !rest || full:
+		return rest, nil
+	case kind == standard.RestAsIs:
+		return rest, errAtRestAsIs
 	}
-	return nil
+	return rest, errAtRest
 }
 
-// endRest ends the rest of dir, and says so when there was one.
-func endRest(stdout io.Writer, dir string) error {
-	rest, err := standard.AtRest(dir)
-	if err != nil || !rest {
+// applied closes an apply of dir whose outcome is err; rest says that the
+// folder was at rest when it began, which only apply --full gets past. The
+// rest ends only now that the apply worked, and it is said so: an apply that
+// failed leaves the folder at rest, and its error says that too. An apply
+// that worked put the layout on the keyboard, which also ends the notice of
+// a changed keyboard.
+func applied(stdout io.Writer, dir string, rest bool, err error) error {
+	if err != nil {
+		if rest {
+			return fmt.Errorf("%w; the KB7 stays at rest", err)
+		}
 		return err
+	}
+	if err := standard.SetChanged(dir, ""); err != nil {
+		return err
+	}
+	if !rest {
+		return nil
 	}
 	if err := standard.SetRest(dir, ""); err != nil {
 		return err
@@ -226,7 +250,8 @@ func doApply(c command, stdout io.Writer) error {
 		return err
 	}
 	// At rest only apply --full writes: the rest never ends by accident.
-	if err := refuseAtRest(cfg.Dir, c.full); err != nil {
+	rest, err := refuseAtRest(cfg.Dir, c.full)
+	if err != nil {
 		return err
 	}
 	if err := access.RefuseWhileSwarm("apply"); err != nil {
@@ -235,11 +260,13 @@ func doApply(c command, stdout io.Writer) error {
 	if err := refuseWhileRun(cfg.Dir); err != nil {
 		return err
 	}
-	if c.full {
-		if err := endRest(stdout, cfg.Dir); err != nil {
-			return err
-		}
-	}
+	return applied(stdout, cfg.Dir, rest, applyLayouts(c, cfg, stdout))
+}
+
+// applyLayouts is the work of apply once nothing refuses it: it takes the
+// standard of a keyboard never written to, applies every layout of cfg and
+// saves the ledger.
+func applyLayouts(c command, cfg *layout.Config, stdout io.Writer) error {
 	l, save, err := access.LoadLedger(cfg.Dir)
 	if err != nil {
 		return err
@@ -426,10 +453,28 @@ func doStandard(c command, stdout io.Writer) error {
 
 	info := standard.Info{Taken: time.Now(), Version: version}
 	rep, err := apply.BackToStandard(ctx, kb, l, save, dir, info, false, apply.NoProfile)
-	if err := finish(stdout, rep, err, save, errStandardStopped); err != nil {
+	return standardEnded(stdout, dir, rep, finish(stdout, rep, err, save, errStandardStopped))
+}
+
+// standardEnded closes a back to standard of dir whose outcome is err. When
+// it worked the folder goes to rest on the standard, the notice of a changed
+// keyboard ends and it is said so. When it failed or was stopped after the
+// first table was sent, the keyboard may hold part of the standard and
+// kb7screen has no rest to fall back on: the changed marker is set to
+// unfinished, so that Commander asks the player what to do with it.
+func standardEnded(stdout io.Writer, dir string, rep apply.Report, err error) error {
+	if err != nil {
+		if rep.Began {
+			if merr := standard.SetChanged(dir, standard.ChangedUnfinished); merr != nil {
+				return errors.Join(err, merr)
+			}
+		}
 		return err
 	}
 	if err := standard.SetRest(dir, standard.RestStandard); err != nil {
+		return err
+	}
+	if err := standard.SetChanged(dir, ""); err != nil {
 		return err
 	}
 	standardDone(stdout, dir)

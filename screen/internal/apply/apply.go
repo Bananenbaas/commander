@@ -78,6 +78,10 @@ type Report struct {
 	Lighting          []byte         // profiles whose stored lighting was written
 	Renamed           []Rename       // profiles given a new name
 	Written           []byte         // profiles whose standard tables were written
+	// Began is set once WriteStandard has sent its first table to the
+	// keyboard, also when that write failed: from then on the keyboard may
+	// hold part of the standard.
+	Began bool
 	Notes             []string       // things the user should know about
 	// On is the profile Apply left the keyboard on, or NoProfile when that
 	// is not known: no profile was given to start from and none was switched

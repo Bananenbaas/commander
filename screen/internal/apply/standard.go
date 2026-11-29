@@ -83,7 +83,8 @@ func hasSnapshot(dir string) bool {
 //
 // Once a profile is written, the ledger releases its positions and drops
 // their originals: they are no longer kb7screen's. The released positions
-// are reported as Restored and the profile as Written. The slots keep their
+// are reported as Restored and the profile as Written; Began says that a
+// table was sent at all. The slots keep their
 // known content, so a later Apply need not send pictures the keyboard still
 // holds. save, which may be nil, is called after every profile; the caller
 // must also save after WriteStandard returns, whether or not it failed.
@@ -108,6 +109,7 @@ func WriteStandard(ctx context.Context, kb Keyboard, s *standard.Snapshot, l *le
 	sess := newSession(kb, active)
 	defer func() { rep.On = sess.active }()
 	// The names need no profile to be active.
+	rep.Began = true
 	if err := kb.WriteNamesTable(s.Names); err != nil {
 		return rep, fmt.Errorf("profile names: %w", err)
 	}
