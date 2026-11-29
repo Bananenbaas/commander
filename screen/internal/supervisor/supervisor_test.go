@@ -22,6 +22,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/request"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
+	"github.com/Bananenbaas/commander/screen/internal/standard"
 )
 
 const testPoll = 50 * time.Millisecond
@@ -861,4 +862,228 @@ func TestApplyPassesTheProfileOn(t *testing.T) {
 		t.Errorf("the Apply started from profile %d, want 4", got)
 	}
 	wantResume(t, f, 1, &run.Resume{Profile: 4, Known: true, On: 2})
+}
+
+// restingSupervisor makes a supervisor for a folder that is at rest.
+func restingSupervisor(t *testing.T, f *fake) (*Supervisor, string) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := standard.SetRest(dir, true); err != nil {
+		t.Fatal(err)
+	}
+	s, err := New(dir, f.options())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, dir
+}
+
+func (f *fake) nLoaded() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.loaded)
+}
+
+func (f *fake) nApplies() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.applies
+}
+
+// resting reports whether the last state is Resting with Rest set.
+func (f *fake) resting() bool {
+	st := f.last()
+	return st.Phase == Resting && st.Rest
+}
+
+func TestRestStartsNoLoop(t *testing.T) {
+	f := newFake()
+	s, _ := restingSupervisor(t, f)
+	serve(t, s)
+	eventually(t, "Resting", f.resting)
+	time.Sleep(3 * testPoll)
+	if n := f.nStarts(); n != 0 {
+		t.Fatalf("%d loops started at rest", n)
+	}
+	if st := f.last(); st.Phase != Resting || !st.Rest || st.Err != "" || st.Run != noStatus {
+		t.Fatalf("last state %+v, want Resting with Rest and nothing else", st)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, st := range f.states {
+		if !st.Rest {
+			t.Errorf("state %+v reported without Rest", st)
+		}
+		if st.Phase == Running {
+			t.Errorf("state %+v: Running at rest", st)
+		}
+	}
+}
+
+func TestReloadAtRest(t *testing.T) {
+	f := newFake()
+	s, _ := restingSupervisor(t, f)
+	serve(t, s)
+	eventually(t, "Resting", f.resting)
+	before := f.nLoaded()
+	s.Reload()
+	eventually(t, "the configuration loaded again", func() bool { return f.nLoaded() == before+1 })
+	f.set(func() { f.loadErr = errors.New("b.toml: duplicate button") })
+	s.Reload()
+	eventually(t, "the load error", func() bool { return f.last().Err != "" })
+	if st := f.last(); st.Phase != Resting || !st.Rest || !strings.Contains(st.Err, "b.toml: duplicate button") {
+		t.Fatalf("state %+v, want Resting with the load error", st)
+	}
+	f.set(func() { f.loadErr = nil })
+	s.Reload()
+	eventually(t, "the error cleared", func() bool { return f.last().Err == "" })
+	if !f.resting() {
+		t.Fatalf("state %+v, want Resting", f.last())
+	}
+	if n := f.nStarts(); n != 0 {
+		t.Fatalf("%d loops started by a reload at rest", n)
+	}
+}
+
+func TestApplyAtRestTouchesNothing(t *testing.T) {
+	f := newFake()
+	s, dir := restingSupervisor(t, f)
+	serve(t, s)
+	eventually(t, "Resting", f.resting)
+	before := f.nLoaded()
+	s.Apply()
+	eventually(t, "the note", func() bool { return f.last().Note != "" })
+	if st := f.last(); st.Phase != Resting || !st.Rest || st.Note != RestSavedNote || st.Err != "" {
+		t.Fatalf("state %+v, want Resting with the note of a save at rest", st)
+	}
+	time.Sleep(2 * testPoll)
+	if n := f.nApplies(); n != 0 {
+		t.Fatalf("the Apply hook was called %d times at rest", n)
+	}
+	if n := f.nStarts(); n != 0 {
+		t.Fatalf("%d loops started by an Apply at rest", n)
+	}
+	if n := f.nLoaded(); n != before+1 {
+		t.Fatalf("the configuration was loaded %d times for the Apply, want 1", n-before)
+	}
+	if rest, err := standard.AtRest(dir); err != nil || !rest {
+		t.Fatalf("AtRest = %v, %v after an Apply at rest", rest, err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, st := range f.states {
+		if st.Phase == Applying {
+			t.Fatal("an Applying state was reported at rest")
+		}
+	}
+}
+
+// A configuration that does not load is said so, also at rest.
+func TestApplyAtRestWithABrokenConfiguration(t *testing.T) {
+	f := newFake()
+	s, _ := restingSupervisor(t, f)
+	serve(t, s)
+	eventually(t, "Resting", f.resting)
+	f.set(func() { f.loadErr = errors.New("b.toml: duplicate button") })
+	s.Apply()
+	eventually(t, "the load error", func() bool { return f.last().Err != "" })
+	if st := f.last(); st.Phase != Resting || !st.Rest || st.Note != "" || !strings.Contains(st.Err, "b.toml: duplicate button") {
+		t.Fatalf("state %+v, want Resting with the load error and no note", st)
+	}
+}
+
+func TestStopAtRest(t *testing.T) {
+	f := newFake()
+	s, dir := restingSupervisor(t, f)
+	done := serve(t, s)
+	eventually(t, "Resting", f.resting)
+	s.Stop()
+	waitServe(t, done)
+	if st := f.last(); st.Phase != Stopped || !st.Rest {
+		t.Fatalf("last state %+v, want Stopped, still at rest", st)
+	}
+	if held, err := runlock.Held(dir); err != nil || held {
+		t.Fatalf("folder lock held after Serve: %v, %v", held, err)
+	}
+	if rest, err := standard.AtRest(dir); err != nil || !rest {
+		t.Fatalf("AtRest = %v, %v after a stop", rest, err)
+	}
+}
+
+func TestServeAtRestEndsWithItsContext(t *testing.T) {
+	f := newFake()
+	s, _ := restingSupervisor(t, f)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- s.Serve(ctx) }()
+	eventually(t, "Resting", f.resting)
+	cancel()
+	waitServe(t, done)
+	if st := f.last(); st.Phase != Stopped {
+		t.Fatalf("last state %+v, want Stopped", st)
+	}
+}
+
+func TestStopRequestFileAtRest(t *testing.T) {
+	f := newFake()
+	s, dir := restingSupervisor(t, f)
+	done := serve(t, s)
+	eventually(t, "Resting", f.resting)
+	if err := request.Write(dir, request.Stop); err != nil {
+		t.Fatal(err)
+	}
+	waitServe(t, done)
+	if n := f.nStarts(); n != 0 {
+		t.Fatalf("%d loops started at rest", n)
+	}
+}
+
+func TestNotAtRestIsAsBefore(t *testing.T) {
+	f := newFake()
+	s, _ := newSupervisor(t, f)
+	serve(t, s)
+	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.states) < 2 || f.states[0].Phase != Starting || f.states[1].Phase != Running {
+		t.Fatalf("states %+v, want Starting and then Running", f.states)
+	}
+	for _, st := range f.states {
+		if st.Rest || st.Changed {
+			t.Errorf("state %+v: Rest or Changed without a rest marker", st)
+		}
+	}
+}
+
+func TestStateAccessor(t *testing.T) {
+	f := newFake()
+	f.status = &run.Status{Profile: 2, Name: "SC"}
+	s, _ := newSupervisor(t, f)
+	if st := s.State(); st.Phase != Starting || st.Run != noStatus {
+		t.Fatalf("State() before Serve = %+v, want Starting", st)
+	}
+	done := serve(t, s)
+	eventually(t, "the loop's status", func() bool { return f.last().Run.Profile == 2 })
+	if got, want := s.State(), f.last(); got != want {
+		t.Fatalf("State() = %+v, want the last one reported %+v", got, want)
+	}
+	s.Apply()
+	eventually(t, "the second loop's status", func() bool { return f.nStarts() == 2 && f.last().Run.Profile == 2 })
+	if got, want := s.State(), f.last(); got != want {
+		t.Fatalf("State() = %+v, want the last one reported %+v", got, want)
+	}
+	s.Stop()
+	waitServe(t, done)
+	if got, want := s.State(), f.last(); got != want || got.Phase != Stopped {
+		t.Fatalf("State() = %+v, want the last one reported %+v", got, want)
+	}
+}
+
+func TestPhaseStrings(t *testing.T) {
+	if got := Resting.String(); got != "resting" {
+		t.Errorf("Resting = %q", got)
+	}
+	if got := Stopped.String(); got != "stopped" {
+		t.Errorf("Stopped = %q", got)
+	}
 }

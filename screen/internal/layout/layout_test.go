@@ -14,6 +14,7 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/light"
+	"github.com/Bananenbaas/commander/screen/internal/standard"
 )
 
 const desktopTOML = `
@@ -660,5 +661,38 @@ func TestBuildLight(t *testing.T) {
 	_, err = BuildLight(&FileLight{Layers: []map[string]any{{"effect": "static", "color": "#000000", "enabled": false}}})
 	if err == nil || err.Error() != "light: every lighting layer is off; turn one on or remove the lighting" {
 		t.Errorf("all off: %v", err)
+	}
+}
+
+// The standard of the keyboard lives in standard/ of the configuration
+// folder, with a standard.toml of its own. Load reads the layout files next
+// to it and nothing below it.
+func TestLoadLeavesTheStandardFolderAlone(t *testing.T) {
+	dir := folder(t, map[string]string{"desktop.toml": desktopTOML, "sc.toml": scTOML})
+	want, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info := standard.Info{Taken: time.Now(), Version: "1.2.3", Kind: standard.KindFactory}
+	if err := standard.Save(dir, standard.Factory(), info); err != nil {
+		t.Fatal(err)
+	}
+	if err := standard.SetRest(dir, true); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(dir)
+	if err != nil {
+		t.Fatalf("Load with a standard folder: %v", err)
+	}
+	if len(got.Profiles) != len(want.Profiles) {
+		t.Fatalf("%d profiles with a standard folder, want %d", len(got.Profiles), len(want.Profiles))
+	}
+	for i, p := range got.Profiles {
+		if p.Number != want.Profiles[i].Number || p.File != want.Profiles[i].File {
+			t.Errorf("profile %d comes from %s, want %s", p.Number, p.File, want.Profiles[i].File)
+		}
+	}
+	if _, _, err := standard.Load(dir); err != nil {
+		t.Errorf("the standard no longer loads: %v", err)
 	}
 }

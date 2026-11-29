@@ -17,6 +17,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/light"
+	"github.com/Bananenbaas/commander/screen/internal/standard"
 )
 
 func steps(t *testing.T, ss ...string) []action.Step {
@@ -717,5 +718,57 @@ func TestSaveProfileUnchangedLight(t *testing.T) {
 	after := mustLoad(t, dir)
 	if !reflect.DeepEqual(before.Profiles, after.Profiles) {
 		t.Errorf("Load differs:\nbefore %+v\nafter  %+v", before.Profiles, after.Profiles)
+	}
+}
+
+// The standard of the keyboard lives in standard/ of the configuration
+// folder. A save neither reads its standard.toml as a layout nor changes a
+// file in it.
+func TestSaveLeavesTheStandardFolderAlone(t *testing.T) {
+	dir := handFolder(t)
+	info := standard.Info{Taken: time.Now(), Version: "1.2.3", Kind: standard.KindFactory}
+	if err := standard.Save(dir, standard.Factory(), info); err != nil {
+		t.Fatal(err)
+	}
+	if err := standard.SetRest(dir, true); err != nil {
+		t.Fatal(err)
+	}
+	inStandard := func() map[string]string {
+		m := map[string]string{}
+		for rel, data := range snapshot(t, dir) {
+			if strings.HasPrefix(rel, "standard/") {
+				m[rel] = data
+			}
+		}
+		return m
+	}
+	before := inStandard()
+	if len(before) != 18 {
+		t.Fatalf("%d files in standard/, want the sixteen tables, standard.toml and rest: %v", len(before), keys(before))
+	}
+
+	buttons, base := buttonsOf(t, dir, "kb7-sc.toml")
+	buttons[1].Title = "Afterburner"
+	res, err := SaveButtons(dir, 1, base, buttons)
+	if err != nil {
+		t.Fatalf("SaveButtons with a standard folder: %v", err)
+	}
+	if res.Change != Apply {
+		t.Errorf("Change = %v, want apply", res.Change)
+	}
+	if rel, _, err := LayoutFile(dir, 0); err != nil || rel != "kb7-desk.toml" {
+		t.Errorf("LayoutFile(0) = %q, %v", rel, err)
+	}
+	if got := mustLoad(t, dir).Profiles[1].Buttons[1].Title; got != "Afterburner" {
+		t.Errorf("title after the save = %q", got)
+	}
+	if after := inStandard(); !reflect.DeepEqual(before, after) {
+		t.Errorf("standard/ changed with a save:\nbefore %v\nafter  %v", keys(before), keys(after))
+	}
+	if _, _, err := standard.Load(dir); err != nil {
+		t.Errorf("the standard no longer loads: %v", err)
+	}
+	if rest, err := standard.AtRest(dir); err != nil || !rest {
+		t.Errorf("AtRest = %v, %v after a save", rest, err)
 	}
 }

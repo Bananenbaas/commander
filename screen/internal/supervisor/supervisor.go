@@ -5,6 +5,10 @@
 // are applied, and so that an error leaves it waiting for a reload instead of
 // ending it.
 //
+// While the folder is at rest (standard/rest exists, see package standard) no
+// loop is started and nothing is applied, so nothing opens the keyboard; the
+// requests are still carried out as far as they need no keyboard.
+//
 // A Supervisor holds the per-user lock and the folder's run lock from New
 // until Serve returns. Requests come from its methods (Reload, Apply, Stop)
 // and from the request file in the folder, which Serve looks for at every
@@ -44,6 +48,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/request"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
+	"github.com/Bananenbaas/commander/screen/internal/standard"
 )
 
 // Phase is what the supervisor is doing.
@@ -62,6 +67,10 @@ const (
 	Failed
 	// Stopped: Serve is done.
 	Stopped
+	// Resting: no loop runs, because Commander is at rest for this
+	// keyboard: it has its standard layout back, or was left as it is, and
+	// nothing opens it until Commander is turned back on.
+	Resting
 )
 
 func (p Phase) String() string {
@@ -76,6 +85,8 @@ func (p Phase) String() string {
 		return "failed"
 	case Stopped:
 		return "stopped"
+	case Resting:
+		return "resting"
 	}
 	return fmt.Sprintf("phase %d", int(p))
 }
@@ -96,7 +107,16 @@ type State struct {
 	// unchanged". It is set only in the one State reported when that Apply
 	// has finished.
 	Note string
+	// Rest is set while standard/rest exists in the folder: Commander
+	// leaves the keyboard alone.
+	Rest bool
+	// Changed is set when the keyboard was found not to hold Commander's
+	// layout, until the player has chosen what to do.
+	Changed bool
 }
+
+// RestSavedNote is State.Note after a save while at rest.
+const RestSavedNote = "Saved. It goes on the keyboard when Commander is turned back on."
 
 // Options configure a Supervisor. The zero value works: the real loop, load
 // and apply, and a poll of 2 s.
@@ -195,9 +215,10 @@ type Supervisor struct {
 	queue []op
 	wake  chan struct{} // signalled when queue grows
 
-	smu     sync.Mutex
-	state   State
-	lastRun run.Status // the last status of the loop that runs or ran last
+	smu      sync.Mutex
+	state    State
+	reported State      // the state as last given to OnState, its Note included
+	lastRun  run.Status // the last status of the loop that runs or ran last
 
 	// resume is the profile the next loop is to keep, nil: none, and
 	// resumeName its name. Used by Serve's goroutine only.
@@ -271,6 +292,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 		wake:    make(chan struct{}, 1),
 		state:   State{Phase: Starting, Run: noStatus},
 	}
+	s.reported = s.state
 	if s.logf == nil {
 		s.logf = func(string, ...any) {}
 	}
@@ -375,15 +397,37 @@ func (s *Supervisor) update(fn func(*State) bool) {
 	if !fn(&s.state) {
 		return
 	}
+	s.reported = s.state
 	if s.onState != nil {
 		s.onState(s.state)
 	}
 	s.state.Note = ""
 }
 
-// set replaces the state and reports it.
+// set replaces the state and reports it. Rest and Changed are not part of
+// what is replaced: they stay as they are, so that every state reported
+// carries them.
 func (s *Supervisor) set(st State) {
-	s.update(func(p *State) bool { *p = st; return true })
+	s.update(func(p *State) bool {
+		st.Rest, st.Changed = p.Rest, p.Changed
+		*p = st
+		return true
+	})
+}
+
+// State returns the state as last reported to Options.OnState, its Note
+// included; before Serve that is Starting.
+func (s *Supervisor) State() State {
+	s.smu.Lock()
+	defer s.smu.Unlock()
+	return s.reported
+}
+
+// resting reports whether Commander is at rest for this keyboard.
+func (s *Supervisor) resting() bool {
+	s.smu.Lock()
+	defer s.smu.Unlock()
+	return s.state.Rest
 }
 
 // status takes a status report of the loop.
@@ -421,6 +465,15 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 			return true
 		})
 	}()
+	rest, err := standard.AtRest(s.dir)
+	if err != nil {
+		// Not at rest then: a marker that cannot be read is not a rest.
+		s.logf("cannot tell whether the keyboard is at rest: %v", err)
+	}
+	if rest {
+		s.logf("at rest: the keyboard is left alone until Commander is turned back on")
+	}
+	s.update(func(st *State) bool { st.Rest = rest; return false })
 	s.set(State{Phase: Starting, Run: noStatus})
 	s.reload(ctx)
 	tick := time.NewTicker(s.poll)
@@ -494,7 +547,8 @@ func (s *Supervisor) takeRequest() {
 
 // reload loads the configuration and, when that works, restarts the loop
 // with it. When it fails, a running loop keeps running; otherwise the state
-// becomes Failed.
+// becomes Failed. At rest there is no loop to restart: the configuration is
+// only loaded, and a failure is reported while the rest goes on.
 func (s *Supervisor) reload(ctx context.Context) {
 	cfg, err := s.load(s.dir)
 	if err != nil {
@@ -508,7 +562,11 @@ func (s *Supervisor) reload(ctx context.Context) {
 			return
 		}
 		s.logf("the configuration cannot be loaded: %s", msg)
-		s.set(State{Phase: Failed, Run: noStatus, Err: msg})
+		phase := Failed
+		if s.resting() {
+			phase = Resting
+		}
+		s.set(State{Phase: phase, Run: noStatus, Err: msg})
 		return
 	}
 	if s.cur != nil {
@@ -519,7 +577,14 @@ func (s *Supervisor) reload(ctx context.Context) {
 }
 
 // start starts the loop with cfg and reports Running with errMsg and note.
+// At rest it starts no loop, so that nothing opens the keyboard, and reports
+// Resting instead.
 func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg, note string) {
+	if s.resting() {
+		s.resume = nil
+		s.set(State{Phase: Resting, Run: noStatus, Err: errMsg, Note: note})
+		return
+	}
 	// Running is reported first, so the loop's status reports are taken,
 	// and so a panic in OnState leaves no loop behind.
 	s.set(State{Phase: Running, Run: noStatus, Err: errMsg, Note: note})
@@ -592,13 +657,20 @@ func (s *Supervisor) loopEnded(ctx context.Context, err error) {
 
 // startApply loads the configuration, stops the loop and starts applying
 // the buttons on a goroutine of its own. When the configuration cannot be
-// loaded nothing is stopped.
+// loaded nothing is stopped. At rest nothing is applied and nothing is
+// opened: the configuration is loaded, so that a mistake in it is still
+// reported, and the state says that it goes on the keyboard later.
 func (s *Supervisor) startApply(ctx context.Context) {
 	cfg, err := s.load(s.dir)
 	if err != nil {
 		msg := "buttons not applied: " + oneLine(err)
 		s.logf("%s", msg)
 		s.update(func(st *State) bool { st.Err = msg; return true })
+		return
+	}
+	if s.resting() {
+		s.logf("at rest: the buttons are not applied")
+		s.set(State{Phase: Resting, Run: noStatus, Note: RestSavedNote})
 		return
 	}
 	s.stopLoop()
