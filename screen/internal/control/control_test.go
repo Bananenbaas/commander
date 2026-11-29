@@ -633,3 +633,48 @@ func TestStateStatusFollowsTheKindOfRest(t *testing.T) {
 		t.Errorf("status %v, want the keyboard left as it is", m["status"])
 	}
 }
+
+// The one state that marks an error as the standard's can be overtaken by
+// the loop's next status report, which carries the same error without the
+// mark. The error stays the standard's for as long as its text stays.
+func TestErrorFromSticksWhileTheErrorStays(t *testing.T) {
+	s := newService(t, (&fake{}).deps(writeFolder(t)))
+	none := run.Status{Profile: -1}
+	const failure = "back to standard stopped: profile 2: no redraw"
+	from := func() any { return call(t, s, "state", "")["errorFrom"] }
+
+	s.SetState(supervisor.State{Phase: supervisor.Running, Run: none, Err: failure, Standard: true})
+	// The loop reports its status: the same error, no mark.
+	s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Err: failure})
+	if got := from(); got != "standard" {
+		t.Errorf("after the loop's status: errorFrom %v, want it kept as the standard's", got)
+	}
+	// The event the window gets says so too, whichever states it missed.
+	waitState(t, s, `"errorFrom":"standard"`)
+	s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}, Err: failure})
+	if got := from(); got != "standard" {
+		t.Errorf("after a second status: errorFrom %v, want it kept", got)
+	}
+
+	// Another error is not the standard's, and the first one coming back
+	// without the mark is not either.
+	s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}, Err: "not reloaded, the previous configuration stays: x"})
+	if got := from(); got != "" {
+		t.Errorf("after another error: errorFrom %v, want none", got)
+	}
+	s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}, Err: failure})
+	if got := from(); got != "" {
+		t.Errorf("the same text again without the mark: errorFrom %v, want none", got)
+	}
+
+	// An error that goes ends it as well.
+	s.SetState(supervisor.State{Phase: supervisor.Running, Run: none, Err: failure, Standard: true})
+	s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}})
+	if got := from(); got != "" {
+		t.Errorf("without an error: errorFrom %v, want none", got)
+	}
+	s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Err: failure})
+	if got := from(); got != "" {
+		t.Errorf("the text again after it went: errorFrom %v, want none", got)
+	}
+}

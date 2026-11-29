@@ -368,7 +368,8 @@ The window, the tray and the calls:
   be `kb7`.
 - `state()` also carries `changedBy` for the device (`found`, `unfinished`
   or empty) and `errorFrom`, which is `standard` when the error is that of
-  work for the standard. The Standard tab shows the state's error as the
+  work for the standard, and stays so for as long as the states that follow
+  carry the same error text. The Standard tab shows the state's error as the
   failure of its request only then, or, for "Commander back on", which is
   an apply, when it is not.
 - The line after a save at rest is a line of its own above the save bar.

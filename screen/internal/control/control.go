@@ -76,9 +76,15 @@ type Deps struct {
 type Service struct {
 	d Deps
 
-	mu     sync.Mutex // guards st, pending and closed; never held across Load or a send
+	mu     sync.Mutex // guards st, stdErr, pending and closed; never held across Load or a send
 	st     supervisor.State
 	closed bool
+	// stdErr is the error of the last state that carried one of work for
+	// the standard, kept for as long as the states that follow carry the
+	// same text; "" otherwise. The supervisor marks only one state, and
+	// only the newest state reaches the window: the loop's next status
+	// report, with the same error and no mark, may overtake it.
+	stdErr string
 	// pending is the newest State the worker has not turned into an event
 	// yet, valid while hasPending.
 	pending    supervisor.State
@@ -267,12 +273,34 @@ func (s *Service) SetState(st supervisor.State) {
 		return
 	}
 	s.st = st
+	switch {
+	case st.Standard && st.Err != "":
+		s.stdErr = st.Err
+	case st.Err != s.stdErr:
+		// The error changed or went: what comes next is not the standard's.
+		s.stdErr = ""
+	}
 	s.pending, s.hasPending = st, true
 	s.mu.Unlock()
 	select {
 	case s.wake <- struct{}{}:
 	default: // the worker is already signalled
 	}
+}
+
+// errorFrom says whose error st carries: errorFromStandard when the state
+// marks it as that of work for the standard, or when it is still the text
+// of the last error that was marked so; "" otherwise.
+func (s *Service) errorFrom(st supervisor.State) string {
+	if st.Err == "" {
+		return ""
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if st.Standard || st.Err == s.stdErr {
+		return errorFromStandard
+	}
+	return ""
 }
 
 func (s *Service) worker() {
@@ -437,8 +465,9 @@ type stateInfo struct {
 	Failed  bool   `json:"failed"`
 	Error   string `json:"error"`
 	// ErrorFrom says whose Error it is: errorFromStandard for the outcome
-	// of work for the standard, "" for anything else and without an error.
-	// The window uses it to show an error only where it belongs.
+	// of work for the standard, for as long as that error stays (see
+	// Service.errorFrom), "" for anything else and without an error. The
+	// window uses it to show an error only where it belongs.
 	ErrorFrom string        `json:"errorFrom"`
 	Keyboard  keyboardInfo  `json:"keyboard"`
 	Folder    string        `json:"folder"`
@@ -470,9 +499,7 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		Games:    []gameInfo{},
 		Desktop:  desktopInfo{Name: "Desktop"},
 	}
-	if st.Standard && st.Err != "" {
-		out.ErrorFrom = errorFromStandard
-	}
+	out.ErrorFrom = s.errorFrom(st)
 	cfg, err := s.d.Load(s.d.Dir)
 	if err != nil {
 		out.LoadError = err.Error()
