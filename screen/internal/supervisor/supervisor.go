@@ -861,7 +861,7 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 			s.set(State{Phase: Resting, Run: noStatus, Note: RestSavedNote})
 			return
 		}
-		if err := standard.SetRest(s.dir, false); err != nil {
+		if err := standard.SetRest(s.dir, ""); err != nil {
 			msg := "Commander stays at rest: " + oneLine(err)
 			s.logf("%s", msg)
 			s.update(func(st *State) bool { st.Err = msg; return true })
@@ -1012,7 +1012,7 @@ func (s *Supervisor) standardEnded(ctx context.Context, r applyResult) {
 			Retake:    "the standard was not taken again: ",
 		}[job] + oneLine(r.err)
 	case job != Retake:
-		if err := standard.SetRest(s.dir, true); err != nil {
+		if err := standard.SetRest(s.dir, standard.RestStandard); err != nil {
 			r.err = err
 			errMsg = "the rest could not be recorded, Commander stays on: " + oneLine(err)
 		}

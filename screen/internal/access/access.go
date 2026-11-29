@@ -87,7 +87,7 @@ func LoadLedger(dir string) (*ledger.Ledger, func() error, error) {
 }
 
 // TakeStandard takes the standard of the keyboard before an apply's first
-// write, when the folder has none and its ledger holds no position (see
+// write, when the folder has none and its ledger is untouched (see
 // apply.EnsureStandard). version is the version of the program that takes
 // it, "dev" when empty. taken says what was taken, as a line for the log or
 // the command line, and is empty when nothing was. An error means the

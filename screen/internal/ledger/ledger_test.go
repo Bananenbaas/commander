@@ -420,3 +420,52 @@ func TestReleaseAll(t *testing.T) {
 	empty.ReleaseAll()
 	empty.ReleaseProfile(3)
 }
+
+func TestUntouched(t *testing.T) {
+	l := &Ledger{}
+	if !l.Untouched() {
+		t.Fatal("an empty ledger is not Untouched")
+	}
+	// A position.
+	mustAssign(t, l, a, "h1", 1, true)
+	if l.Untouched() {
+		t.Error("a ledger with a position is Untouched")
+	}
+	// A free slot whose content is known: kb7screen put that picture there.
+	l.Release(a)
+	if l.Positions() != 0 || l.Untouched() {
+		t.Errorf("a ledger with a known slot content: Positions = %d, Untouched = %v", l.Positions(), l.Untouched())
+	}
+	l.Forget()
+	if !l.Untouched() {
+		t.Error("a ledger without positions, contents and originals is not Untouched")
+	}
+	// An original without a slot: the position was taken over once.
+	l.RecordOriginal(b, Original{Entry: proto.Entry29{Key: 0x46, Kind: 0x0c}})
+	if l.Untouched() {
+		t.Error("a ledger with an original is Untouched")
+	}
+	l.ForgetOriginal(b)
+	if !l.Untouched() {
+		t.Error("a ledger whose last original was dropped is not Untouched")
+	}
+	// A position whose picture is not known is still a position.
+	mustAssign(t, l, c, "", 1, true)
+	if l.Untouched() {
+		t.Error("a ledger with a position of unknown content is Untouched")
+	}
+	// Leaving the keyboard as it is empties the ledger whole.
+	l, _, _, _ = released(t)
+	l.ReleaseAll()
+	l.Forget()
+	if !l.Untouched() {
+		t.Error("a ledger that was released and forgotten is not Untouched")
+	}
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := l.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	if m, err := Load(path); err != nil || !m.Untouched() {
+		t.Errorf("saved and loaded: Untouched = %v, %v", m != nil && m.Untouched(), err)
+	}
+}

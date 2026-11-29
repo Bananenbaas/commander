@@ -40,17 +40,20 @@ func ReadStandard(kb Keyboard) (*standard.Snapshot, error) {
 }
 
 // EnsureStandard takes the standard when dir has no snapshot and the ledger
-// holds no position, which is a keyboard kb7screen never wrote to from this
+// is untouched, which is a keyboard kb7screen never wrote to from this
 // folder: it reads the keyboard in full and only then saves, with info.Kind
 // set from standard.Kind. It reports whether it took one. A read that fails
 // leaves no snapshot behind, and the caller must then write nothing.
 //
-// A ledger with positions and no snapshot is a keyboard that was changed
-// before a snapshot could be taken; nothing is read from it, and its standard
-// is the built-in one (standard.Resolve). A standard.toml that cannot be read
-// counts as a snapshot: it is never replaced here.
+// A ledger that records anything (a position, a picture it uploaded, an
+// original) and no snapshot is a keyboard that was changed before a snapshot
+// could be taken, also when every position was given back since: the names
+// and stored lighting kb7screen wrote are still on it. Nothing is read from
+// it, and its standard is the built-in one (standard.Resolve). A
+// standard.toml that cannot be read counts as a snapshot: it is never
+// replaced here.
 func EnsureStandard(kb Keyboard, l *ledger.Ledger, dir string, info standard.Info) (taken bool, err error) {
-	if l.Positions() > 0 || hasSnapshot(dir) {
+	if !l.Untouched() || hasSnapshot(dir) {
 		return false, nil
 	}
 	s, err := ReadStandard(kb)
@@ -136,22 +139,22 @@ func WriteStandard(ctx context.Context, kb Keyboard, s *standard.Snapshot, l *le
 
 // BackToStandard resolves the standard of dir and writes it with
 // WriteStandard. The standard is the snapshot in dir. A folder without one
-// whose ledger holds positions manages a keyboard that was changed before a
+// whose ledger is not untouched manages a keyboard that was changed before a
 // snapshot could be taken: its standard is the built-in factory layout, which
 // is saved to dir first, with info and kind builtin, so that it stays the
 // standard once the ledger is empty; the report says so in a note. With doubt
 // set, every slot's content is forgotten before the write, for a keyboard
 // whose pictures may have been changed by other software.
 //
-// With no snapshot and no position in the ledger kb7screen never wrote to
-// this keyboard: the standard is taken instead and nothing is written, with
-// a note.
+// With no snapshot and an untouched ledger kb7screen never wrote to this
+// keyboard: the standard is taken instead and nothing is written, with a
+// note.
 //
 // A snapshot that does not load is an error, and nothing is written or
 // forgotten then. Going to rest afterwards is the caller's.
 func BackToStandard(ctx context.Context, kb Keyboard, l *ledger.Ledger, save func() error, dir string, info standard.Info, doubt bool, active int) (Report, error) {
 	rep := Report{On: NoProfile}
-	s, have, err := standard.Resolve(dir, l.Positions() > 0)
+	s, have, err := standard.Resolve(dir, !l.Untouched())
 	if errors.Is(err, standard.ErrNone) {
 		if _, err := EnsureStandard(kb, l, dir, info); err != nil {
 			return rep, err
@@ -185,7 +188,8 @@ func BackToStandard(ctx context.Context, kb Keyboard, l *ledger.Ledger, save fun
 // called otherwise, as a standard is never replaced here. Then every position
 // is released and every slot's content forgotten: the keyboard was changed by
 // something else, so neither the positions nor the pictures are known to be
-// kb7screen's any more. It reports whether a standard was taken. When read
+// kb7screen's any more. The ledger is emptied whole on purpose: it is
+// untouched again, and the folder has a snapshot by then. It reports whether a standard was taken. When read
 // fails there is no snapshot and the ledger is unchanged. The caller saves
 // the ledger.
 func KeepAsIs(l *ledger.Ledger, dir string, info standard.Info, read func() (*standard.Snapshot, error)) (taken bool, err error) {

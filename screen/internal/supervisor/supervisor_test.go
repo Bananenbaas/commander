@@ -942,7 +942,7 @@ func TestApplyPassesTheProfileOn(t *testing.T) {
 func restingSupervisor(t *testing.T, f *fake) (*Supervisor, string) {
 	t.Helper()
 	dir := t.TempDir()
-	if err := standard.SetRest(dir, true); err != nil {
+	if err := standard.SetRest(dir, standard.RestStandard); err != nil {
 		t.Fatal(err)
 	}
 	s, err := New(dir, f.options())

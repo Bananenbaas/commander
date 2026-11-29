@@ -265,6 +265,21 @@ func (l *Ledger) Positions() int {
 	return n
 }
 
+// Untouched reports whether the ledger records nothing kb7screen did to the
+// keyboard: no position, no slot whose content is known and no original. A
+// ledger without positions is not enough for that: after a restore of every
+// profile, or once every button was removed, it still knows pictures it
+// uploaded, and the names and stored lighting it wrote are still on the
+// keyboard.
+func (l *Ledger) Untouched() bool {
+	for _, s := range l.slots {
+		if len(s.users) > 0 || s.hash != "" {
+			return false
+		}
+	}
+	return len(l.originals) == 0
+}
+
 type fileSlot struct {
 	Slot  byte     `json:"slot"`
 	Hash  string   `json:"hash"`

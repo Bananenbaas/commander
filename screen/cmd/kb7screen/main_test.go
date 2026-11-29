@@ -723,7 +723,7 @@ func TestRefuseAtRest(t *testing.T) {
 			t.Errorf("not at rest, full %v: %v", full, err)
 		}
 	}
-	if err := standard.SetRest(dir, true); err != nil {
+	if err := standard.SetRest(dir, standard.RestStandard); err != nil {
 		t.Fatal(err)
 	}
 	err := refuseAtRest(dir, false)
@@ -744,7 +744,7 @@ func TestRefuseAtRest(t *testing.T) {
 // the keyboard, and the rest stays.
 func TestApplyAtRestIsRefused(t *testing.T) {
 	dir := testConfig(t)
-	if err := standard.SetRest(dir, true); err != nil {
+	if err := standard.SetRest(dir, standard.RestStandard); err != nil {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
@@ -808,7 +808,7 @@ func TestEndRest(t *testing.T) {
 	if err := endRest(&out, dir); err != nil || out.Len() != 0 {
 		t.Fatalf("not at rest: %v, output %q", err, out.String())
 	}
-	if err := standard.SetRest(dir, true); err != nil {
+	if err := standard.SetRest(dir, standard.RestStandard); err != nil {
 		t.Fatal(err)
 	}
 	if err := endRest(&out, dir); err != nil {

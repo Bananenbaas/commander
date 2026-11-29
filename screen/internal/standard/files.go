@@ -8,19 +8,35 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/BurntSushi/toml"
 )
 
 const (
-	dirName  = "standard"
-	infoFile = "standard.toml"
-	restFile = "rest"
+	dirName     = "standard"
+	infoFile    = "standard.toml"
+	restFile    = "rest"
+	changedFile = "changed"
+)
+
+// How a rest began, the one word the rest marker holds.
+const (
+	RestStandard = "standard" // the standard was written back to the keyboard
+	RestAsIs     = "asis"     // the keyboard was left as something else made it
+)
+
+// Why the keyboard does not hold Commander's layout, the one word the
+// changed marker holds.
+const (
+	ChangedFound      = "found"      // the comparison found the keyboard changed
+	ChangedUnfinished = "unfinished" // work of Commander's on the keyboard did not finish
 )
 
 // Dir is the folder of the standard in the configuration folder config. It
-// holds the snapshot, the snapshots that were replaced and the rest marker.
+// holds the snapshot, the snapshots that were replaced, the rest marker and
+// the changed marker.
 func Dir(config string) string { return filepath.Join(config, dirName) }
 
 // fileInfo is standard.toml. The time is kept as text, so the file reads
@@ -85,6 +101,10 @@ func exists(config string) (bool, error) {
 	return err == nil, err
 }
 
+// putFile writes one file of standard/; the tests replace it to let a write
+// fail part-way.
+var putFile = put
+
 // write puts the sixteen tables and then standard.toml in standard/.
 func write(config string, s *Snapshot, info Info) error {
 	dir := Dir(config)
@@ -98,7 +118,7 @@ func write(config string, s *Snapshot, info Info) error {
 		tables[lightsFile(p)] = s.Lights[p].Bytes()
 	}
 	for _, name := range fileNames() {
-		if err := put(dir, name, tables[name]); err != nil {
+		if err := putFile(dir, name, tables[name]); err != nil {
 			return fmt.Errorf("standard: %s: %w", name, err)
 		}
 	}
@@ -107,7 +127,7 @@ func write(config string, s *Snapshot, info Info) error {
 	if err := toml.NewEncoder(&buf).Encode(fi); err != nil {
 		return fmt.Errorf("standard: %s: %w", infoFile, err)
 	}
-	if err := put(dir, infoFile, buf.Bytes()); err != nil {
+	if err := putFile(dir, infoFile, buf.Bytes()); err != nil {
 		return fmt.Errorf("standard: %s: %w", infoFile, err)
 	}
 	return nil
@@ -139,8 +159,13 @@ func Save(config string, s *Snapshot, info Info) error {
 // The old files are moved to a folder standard/replaced-<date>, or
 // replaced-<date>-2 and so on when that exists, before the new ones are
 // written; kept is that folder. The date is the day s was taken. Without a
-// snapshot to replace it saves like Save and kept is empty. The rest marker
-// stays where it is.
+// snapshot to replace it saves like Save and kept is empty. The markers stay
+// where they are.
+//
+// When the new snapshot cannot be written, the old files are moved back and
+// what was written of the new one is removed, so that Load gives the old
+// standard again; kept is then empty. Only when that fails too is kept the
+// folder the old files are still in.
 func Replace(config string, s *Snapshot, info Info) (kept string, err error) {
 	if err := s.Check(); err != nil {
 		return "", err
@@ -183,7 +208,34 @@ func Replace(config string, s *Snapshot, info Info) (kept string, err error) {
 			return kept, fmt.Errorf("standard: keeping %s: %w", name, err)
 		}
 	}
-	return kept, write(config, s, info)
+	werr := write(config, s, info)
+	if werr == nil {
+		return kept, nil
+	}
+	if err := putBack(dir, kept); err != nil {
+		return kept, errors.Join(werr, fmt.Errorf("standard: the standard taken before is in %s and could not be put back: %w", kept, err))
+	}
+	return "", werr
+}
+
+// putBack undoes a Replace whose write failed: it removes what was written
+// of the new snapshot from dir, moves the files in kept back and removes
+// kept. standard.toml goes back last, as its presence says the snapshot is
+// complete.
+func putBack(dir, kept string) error {
+	names := append(fileNames(), infoFile)
+	for _, name := range names {
+		if err := os.Remove(filepath.Join(dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	for _, name := range names {
+		err := os.Rename(filepath.Join(kept, name), filepath.Join(dir, name))
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	return os.Remove(kept)
 }
 
 // ReadInfo reads standard.toml of config. Without that file there is no
@@ -228,7 +280,7 @@ func Load(config string) (*Snapshot, Info, error) {
 }
 
 // Resolve is the standard of a folder: the snapshot on disk; without one,
-// Builtin with KindBuiltin when managed (the ledger holds positions, so
+// Builtin with KindBuiltin when managed (the ledger is not Untouched, so
 // Commander changed this keyboard before it could take a snapshot), else
 // ErrNone. It writes nothing.
 func Resolve(config string, managed bool) (*Snapshot, Info, error) {
@@ -239,8 +291,45 @@ func Resolve(config string, managed bool) (*Snapshot, Info, error) {
 	return s, info, err
 }
 
+// readMarker reads the marker name of config and returns its one word; ok is
+// false when there is no such file. A marker that is there and cannot be read
+// is an error.
+func readMarker(config, name string) (word string, ok bool, err error) {
+	data, err := os.ReadFile(filepath.Join(Dir(config), name))
+	if errors.Is(err, os.ErrNotExist) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("standard: %s: %w", name, err)
+	}
+	return strings.TrimSpace(string(data)), true, nil
+}
+
+// setMarker writes word to the marker name of config, creating standard/
+// when needed, or removes the marker when word is empty; removing one that
+// is not there is no error.
+func setMarker(config, name, word string) error {
+	if word == "" {
+		err := os.Remove(filepath.Join(Dir(config), name))
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("standard: %s: %w", name, err)
+		}
+		return nil
+	}
+	if err := os.MkdirAll(Dir(config), 0o755); err != nil {
+		return err
+	}
+	if err := put(Dir(config), name, []byte(word+"\n")); err != nil {
+		return fmt.Errorf("standard: %s: %w", name, err)
+	}
+	return nil
+}
+
 // AtRest reports whether Commander is at rest for the keyboard of config:
-// standard/rest exists. That file is the whole state.
+// standard/rest exists. That the file is there is the whole state; the word
+// in it only says how the rest began (see RestKind). An error means the
+// marker may be there and could not be looked at: the caller must then leave
+// the keyboard alone, as at rest.
 func AtRest(config string) (bool, error) {
 	_, err := os.Stat(filepath.Join(Dir(config), restFile))
 	if errors.Is(err, os.ErrNotExist) {
@@ -249,22 +338,56 @@ func AtRest(config string) (bool, error) {
 	return err == nil, err
 }
 
-// SetRest starts or ends the rest. Starting it creates standard/ when
-// needed; ending a rest that is not on is no error.
-func SetRest(config string, on bool) error {
-	name := filepath.Join(Dir(config), restFile)
-	if !on {
-		if err := os.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-		return nil
+// RestKind says how the rest of config began: RestStandard or RestAsIs, and
+// "" when Commander is not at rest. A marker that is empty or holds another
+// word, as one written before the kind was recorded, is RestStandard: the
+// only rest there was then began with the standard written back.
+func RestKind(config string) (string, error) {
+	word, ok, err := readMarker(config, restFile)
+	if err != nil || !ok {
+		return "", err
 	}
-	if err := os.MkdirAll(Dir(config), 0o755); err != nil {
-		return err
+	if word == RestAsIs {
+		return RestAsIs, nil
 	}
-	f, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE, 0o644)
-	if err != nil {
-		return err
+	return RestStandard, nil
+}
+
+// SetRest starts the rest of config with how it began, RestStandard or
+// RestAsIs, or ends it when kind is empty. Starting it creates standard/
+// when needed; ending a rest that is not on is no error.
+func SetRest(config, kind string) error {
+	switch kind {
+	case "", RestStandard, RestAsIs:
+		return setMarker(config, restFile, kind)
 	}
-	return f.Close()
+	return fmt.Errorf("standard: unknown kind of rest %q", kind)
+}
+
+// Changed says why the keyboard of config does not hold Commander's layout:
+// ChangedFound or ChangedUnfinished, and "" when standard/changed does not
+// exist, which is a keyboard that holds the layout as far as Commander
+// knows. A marker with no word or another one is ChangedFound: that it is
+// there says that the keyboard changed.
+func Changed(config string) (reason string, err error) {
+	word, ok, err := readMarker(config, changedFile)
+	if err != nil || !ok {
+		return "", err
+	}
+	if word == ChangedUnfinished {
+		return ChangedUnfinished, nil
+	}
+	return ChangedFound, nil
+}
+
+// SetChanged records why the keyboard of config does not hold Commander's
+// layout, ChangedFound or ChangedUnfinished, so that it is known after a
+// restart; an empty reason removes the marker. Removing one that is not
+// there is no error.
+func SetChanged(config, reason string) error {
+	switch reason {
+	case "", ChangedFound, ChangedUnfinished:
+		return setMarker(config, changedFile, reason)
+	}
+	return fmt.Errorf("standard: unknown reason %q for a changed keyboard", reason)
 }

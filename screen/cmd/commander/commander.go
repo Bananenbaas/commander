@@ -254,15 +254,16 @@ func withNote(msg, note string) string {
 
 // standardOf says what the standard of the keyboard of the configuration
 // folder dir is, for the window: the snapshot in the folder, or the builtin
-// factory layout when there is no snapshot and the ledger holds positions
-// (Commander changed the keyboard before it could take one). ok is false when
-// there is no standard yet. It reads the folder and never the keyboard.
+// factory layout when there is no snapshot and the ledger is not untouched
+// (Commander changed the keyboard before it could take one, also when every
+// position was given back since). ok is false when there is no standard yet.
+// It reads the folder and never the keyboard.
 func standardOf(dir string) (info standard.Info, ok bool, err error) {
 	l, _, err := access.LoadLedger(dir)
 	if err != nil {
 		return standard.Info{}, false, err
 	}
-	_, info, err = standard.Resolve(dir, l.Positions() > 0)
+	_, info, err = standard.Resolve(dir, !l.Untouched())
 	if errors.Is(err, standard.ErrNone) {
 		return standard.Info{}, false, nil
 	}

@@ -730,7 +730,7 @@ func TestSaveLeavesTheStandardFolderAlone(t *testing.T) {
 	if err := standard.Save(dir, standard.Factory(), info); err != nil {
 		t.Fatal(err)
 	}
-	if err := standard.SetRest(dir, true); err != nil {
+	if err := standard.SetRest(dir, standard.RestStandard); err != nil {
 		t.Fatal(err)
 	}
 	inStandard := func() map[string]string {

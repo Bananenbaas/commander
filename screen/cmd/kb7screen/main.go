@@ -213,7 +213,7 @@ func endRest(stdout io.Writer, dir string) error {
 	if err != nil || !rest {
 		return err
 	}
-	if err := standard.SetRest(dir, false); err != nil {
+	if err := standard.SetRest(dir, ""); err != nil {
 		return err
 	}
 	fmt.Fprintln(stdout, "Commander is back on for this folder.")
@@ -429,7 +429,7 @@ func doStandard(c command, stdout io.Writer) error {
 	if err := finish(stdout, rep, err, save, errStandardStopped); err != nil {
 		return err
 	}
-	if err := standard.SetRest(dir, true); err != nil {
+	if err := standard.SetRest(dir, standard.RestStandard); err != nil {
 		return err
 	}
 	standardDone(stdout, dir)

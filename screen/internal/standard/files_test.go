@@ -143,7 +143,7 @@ func TestSaveRefusesWhatCannotBeLoaded(t *testing.T) {
 func TestLoadWithoutASnapshot(t *testing.T) {
 	empty := t.TempDir()
 	rest := t.TempDir()
-	if err := SetRest(rest, true); err != nil {
+	if err := SetRest(rest, RestStandard); err != nil {
 		t.Fatal(err)
 	}
 	for _, dir := range []string{empty, rest} {
@@ -227,7 +227,7 @@ func TestReplaceKeepsTheOld(t *testing.T) {
 	if err := Save(dir, Factory(), Info{Taken: t0, Version: "1.2.3", Kind: KindFactory}); err != nil {
 		t.Fatal(err)
 	}
-	if err := SetRest(dir, true); err != nil {
+	if err := SetRest(dir, RestStandard); err != nil {
 		t.Fatal(err)
 	}
 	old := tree(t, Dir(dir))
@@ -316,37 +316,208 @@ func TestRest(t *testing.T) {
 	if on, err := AtRest(dir); err != nil || on {
 		t.Errorf("AtRest = %v, %v in an empty folder", on, err)
 	}
-	if err := SetRest(dir, true); err != nil {
+	if kind, err := RestKind(dir); err != nil || kind != "" {
+		t.Errorf("RestKind = %q, %v in an empty folder", kind, err)
+	}
+	if err := SetRest(dir, RestStandard); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "standard", "rest")); err != nil {
 		t.Error(err)
 	}
 	if on, err := AtRest(dir); err != nil || !on {
-		t.Errorf("AtRest = %v, %v after SetRest(true)", on, err)
+		t.Errorf("AtRest = %v, %v after SetRest(RestStandard)", on, err)
 	}
-	if err := SetRest(dir, true); err != nil {
-		t.Errorf("SetRest(true) twice: %v", err)
+	if kind, err := RestKind(dir); err != nil || kind != RestStandard {
+		t.Errorf("RestKind = %q, %v after SetRest(RestStandard)", kind, err)
+	}
+	// The kind follows the rest that began last.
+	if err := SetRest(dir, RestAsIs); err != nil {
+		t.Errorf("SetRest(RestAsIs) at rest: %v", err)
+	}
+	if kind, err := RestKind(dir); err != nil || kind != RestAsIs {
+		t.Errorf("RestKind = %q, %v after SetRest(RestAsIs)", kind, err)
+	}
+	if on, err := AtRest(dir); err != nil || !on {
+		t.Errorf("AtRest = %v, %v after SetRest(RestAsIs)", on, err)
 	}
 	for range 2 {
-		if err := SetRest(dir, false); err != nil {
-			t.Errorf("SetRest(false): %v", err)
+		if err := SetRest(dir, ""); err != nil {
+			t.Errorf(`SetRest(""): %v`, err)
 		}
 	}
 	if on, err := AtRest(dir); err != nil || on {
-		t.Errorf("AtRest = %v, %v after SetRest(false)", on, err)
+		t.Errorf(`AtRest = %v, %v after SetRest("")`, on, err)
 	}
-	if err := SetRest(t.TempDir(), false); err != nil {
-		t.Errorf("SetRest(false) in an empty folder: %v", err)
+	if kind, err := RestKind(dir); err != nil || kind != "" {
+		t.Errorf(`RestKind = %q, %v after SetRest("")`, kind, err)
+	}
+	if err := SetRest(t.TempDir(), ""); err != nil {
+		t.Errorf(`SetRest("") in an empty folder: %v`, err)
+	}
+	if err := SetRest(dir, "other"); err == nil {
+		t.Error("an unknown kind of rest was recorded")
+	}
+	if on, err := AtRest(dir); err != nil || on {
+		t.Errorf("AtRest = %v, %v after a refused SetRest", on, err)
 	}
 
 	if err := Save(dir, Factory(), Info{Taken: t0, Version: "1.2.3", Kind: KindFactory}); err != nil {
 		t.Fatal(err)
 	}
-	if err := SetRest(dir, true); err != nil {
+	if err := SetRest(dir, RestStandard); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := Load(dir); err != nil {
-		t.Errorf("Load after SetRest(true): %v", err)
+		t.Errorf("Load after SetRest(RestStandard): %v", err)
+	}
+}
+
+// A marker written before the kind was recorded is empty: that rest began
+// with the standard written back.
+func TestRestKindOfAnOldMarker(t *testing.T) {
+	for _, content := range []string{"", "\n", "something else\n"} {
+		dir := t.TempDir()
+		if err := os.MkdirAll(Dir(dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(Dir(dir), "rest"), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if on, err := AtRest(dir); err != nil || !on {
+			t.Errorf("marker %q: AtRest = %v, %v", content, on, err)
+		}
+		if kind, err := RestKind(dir); err != nil || kind != RestStandard {
+			t.Errorf("marker %q: RestKind = %q, %v, want %q", content, kind, err, RestStandard)
+		}
+	}
+}
+
+// A marker that is there and cannot be read is an error, not "no rest".
+func TestRestMarkerThatCannotBeRead(t *testing.T) {
+	dir := t.TempDir()
+	// A folder where the file belongs cannot be read as one.
+	if err := os.MkdirAll(filepath.Join(Dir(dir), "rest"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if kind, err := RestKind(dir); err == nil {
+		t.Errorf("RestKind = %q without an error for a marker that is a folder", kind)
+	}
+}
+
+func TestChanged(t *testing.T) {
+	dir := t.TempDir()
+	if reason, err := Changed(dir); err != nil || reason != "" {
+		t.Errorf("Changed = %q, %v in an empty folder", reason, err)
+	}
+	if err := SetChanged(dir, ""); err != nil {
+		t.Errorf(`SetChanged("") in an empty folder: %v`, err)
+	}
+	if _, err := os.Stat(Dir(dir)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("removing a marker that is not there made standard/ (stat: %v)", err)
+	}
+	for _, reason := range []string{ChangedFound, ChangedUnfinished, ChangedFound} {
+		if err := SetChanged(dir, reason); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := Changed(dir); err != nil || got != reason {
+			t.Errorf("Changed = %q, %v after SetChanged(%q)", got, err, reason)
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "standard", "changed"))
+	if err != nil || strings.TrimSpace(string(data)) != "found" {
+		t.Errorf("standard/changed holds %q, %v, want the one word found", data, err)
+	}
+	if err := SetChanged(dir, "other"); err == nil {
+		t.Error("an unknown reason was recorded")
+	}
+	if got, err := Changed(dir); err != nil || got != ChangedFound {
+		t.Errorf("Changed = %q, %v after a refused SetChanged", got, err)
+	}
+	// The two markers do not touch each other, nor the snapshot.
+	if err := SetRest(dir, RestAsIs); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := SetChanged(dir, ""); err != nil {
+			t.Errorf(`SetChanged(""): %v`, err)
+		}
+	}
+	if got, err := Changed(dir); err != nil || got != "" {
+		t.Errorf(`Changed = %q, %v after SetChanged("")`, got, err)
+	}
+	if kind, err := RestKind(dir); err != nil || kind != RestAsIs {
+		t.Errorf("RestKind = %q, %v after the changed marker was removed", kind, err)
+	}
+	if _, _, err := Load(dir); !errors.Is(err, ErrNone) {
+		t.Errorf("Load: err = %v, want ErrNone with only markers in standard/", err)
+	}
+}
+
+// A changed marker without a word Commander knows still says that the
+// keyboard changed.
+func TestChangedWithAnUnknownWord(t *testing.T) {
+	for _, content := range []string{"", "something else\n"} {
+		dir := t.TempDir()
+		if err := os.MkdirAll(Dir(dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(Dir(dir), "changed"), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := Changed(dir); err != nil || got != ChangedFound {
+			t.Errorf("marker %q: Changed = %q, %v, want %q", content, got, err, ChangedFound)
+		}
+	}
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(Dir(dir), "changed"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := Changed(dir); err == nil {
+		t.Errorf("Changed = %q without an error for a marker that is a folder", got)
+	}
+}
+
+// When the new snapshot cannot be written, the old one is the standard
+// again: its files are moved back and what was written of the new one is
+// removed.
+func TestReplaceKeepsTheOldWhenWritingFails(t *testing.T) {
+	for _, failAt := range []string{"names.bin", "p2-types.bin", "standard.toml"} {
+		t.Run(failAt, func(t *testing.T) {
+			dir := t.TempDir()
+			old := Info{Taken: t0, Version: "1.2.3", Kind: KindFactory}
+			if err := Save(dir, Factory(), old); err != nil {
+				t.Fatal(err)
+			}
+			if err := SetRest(dir, RestStandard); err != nil {
+				t.Fatal(err)
+			}
+			before := tree(t, dir)
+
+			real := putFile
+			defer func() { putFile = real }()
+			putFile = func(d, name string, data []byte) error {
+				if name == failAt {
+					return errors.New("the disk is full")
+				}
+				return real(d, name, data)
+			}
+			kept, err := Replace(dir, changed(t), Info{Taken: t0.Add(48 * time.Hour), Version: "2.0.0", Kind: KindFound})
+			if err == nil || !strings.Contains(err.Error(), "the disk is full") || !strings.Contains(err.Error(), failAt) {
+				t.Fatalf("Replace = %q, %v, want the write error naming %s", kept, err, failAt)
+			}
+			if kept != "" {
+				t.Errorf("kept = %q, want none: the old standard is back in place", kept)
+			}
+			s, got, err := Load(dir)
+			if err != nil {
+				t.Fatalf("Load after the failed Replace: %v", err)
+			}
+			if !same(s, Factory()) {
+				t.Error("Load does not give the old snapshot")
+			}
+			sameInfo(t, "info", got, old)
+			sameTree(t, "after the failed Replace", tree(t, dir), before)
+		})
 	}
 }

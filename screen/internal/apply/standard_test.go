@@ -164,6 +164,69 @@ func TestEnsureStandardLeavesAManagedKeyboardAlone(t *testing.T) {
 	}
 }
 
+// written returns ledgers without a position that still record something
+// kb7screen wrote: a picture in a free slot, and an original of a position
+// that was given back.
+func written(t *testing.T) map[string]*ledger.Ledger {
+	t.Helper()
+	picture := &ledger.Ledger{}
+	if _, _, err := picture.Assign(own(0, 3), "h"); err != nil {
+		t.Fatal(err)
+	}
+	picture.Release(own(0, 3))
+	original := &ledger.Ledger{}
+	original.RecordOriginal(own(0, 3), ledger.Original{Entry: keyEntry(3), Type: keyType(3)})
+	for name, l := range map[string]*ledger.Ledger{"a known picture": picture, "an original": original} {
+		if l.Positions() != 0 {
+			t.Fatalf("%s: the ledger holds %d positions, want none", name, l.Positions())
+		}
+	}
+	return map[string]*ledger.Ledger{"a known picture": picture, "an original": original}
+}
+
+// No position is not enough: after a restore of every profile, or once every
+// button was removed, the names and the stored lighting on the keyboard are
+// still kb7screen's, and must not become the standard.
+func TestEnsureStandardNeedsAnUntouchedLedger(t *testing.T) {
+	for name, l := range written(t) {
+		t.Run(name, func(t *testing.T) {
+			f := newFake(t)
+			dir := t.TempDir()
+			taken, err := EnsureStandard(f, l, dir, standard.Info{Taken: takenAt, Version: "1.2.3"})
+			if err != nil || taken {
+				t.Fatalf("EnsureStandard = %v, %v, want nothing taken", taken, err)
+			}
+			checkAllCalls(t, f, 0, "")
+			if _, err := os.Stat(standard.Dir(dir)); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("standard/ exists for a keyboard that was written to (stat: %v)", err)
+			}
+		})
+	}
+}
+
+// Such a folder goes back to the builtin factory standard: nothing is taken
+// from the keyboard.
+func TestBackToStandardWithoutPositionsButWrittenTo(t *testing.T) {
+	for name, l := range written(t) {
+		t.Run(name, func(t *testing.T) {
+			f := newFake(t)
+			dir := t.TempDir()
+			rep, err := BackToStandard(context.Background(), f, l, f.save, dir, standard.Info{Taken: takenAt, Version: "1.2.3"}, false, NoProfile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkAllCalls(t, f, 0, standardWrites("fresh 0"))
+			fakeHolds(t, f, standard.Builtin())
+			if got, err := standard.ReadInfo(dir); err != nil || got.Kind != standard.KindBuiltin {
+				t.Errorf("info = %+v, %v, want kind builtin", got, err)
+			}
+			if !hasNote(rep, builtinNote) || len(rep.Written) != standard.Profiles {
+				t.Errorf("notes %q, Written %v, want the builtin note and every profile", rep.Notes, rep.Written)
+			}
+		})
+	}
+}
+
 func TestEnsureStandardIsAllOrNothing(t *testing.T) {
 	f := newFake(t)
 	f.activeOnly = true

@@ -303,6 +303,17 @@ func TestStandardOf(t *testing.T) {
 		t.Fatalf("managed folder: %+v, %v, %v; want the builtin standard", info, ok, err)
 	}
 
+	// The position given back, its picture still known: Commander wrote to
+	// this keyboard, so the standard is still the builtin one.
+	l.Release(ledger.Owner{Profile: 0, Page: 1, Position: 3})
+	if err := save(); err != nil {
+		t.Fatal(err)
+	}
+	info, ok, err = standardOf(dir)
+	if err != nil || !ok || info.Kind != standard.KindBuiltin {
+		t.Fatalf("no position left, a picture known: %+v, %v, %v; want the builtin standard", info, ok, err)
+	}
+
 	// A snapshot in the folder is the standard, whatever the ledger holds.
 	taken := time.Date(2026, 11, 29, 17, 11, 0, 0, time.Local)
 	if err := standard.Save(dir, standard.Factory(), standard.Info{Taken: taken, Version: "test", Kind: standard.KindFactory}); err != nil {

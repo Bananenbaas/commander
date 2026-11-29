@@ -4,8 +4,9 @@
 // every profile's button, type and lighting tables as the keyboard held them
 // before Commander first wrote to it. It knows the factory tables, tells a
 // factory standard from one that was found, keeps the snapshot in standard/
-// in the configuration folder and keeps the marker that says Commander is at
-// rest for the keyboard.
+// in the configuration folder and keeps the two markers there: the one that
+// says Commander is at rest for the keyboard, and the one that says the
+// keyboard no longer holds Commander's layout.
 //
 // The package has no keyboard code: reading a snapshot from the keyboard and
 // writing it back are the apply package's.
