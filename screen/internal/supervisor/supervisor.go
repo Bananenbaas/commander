@@ -10,8 +10,9 @@
 // requests are still carried out as far as they need no keyboard.
 //
 // A Supervisor holds the per-user lock and the folder's run lock from New
-// until Serve returns. Requests come from its methods (Reload, Apply, Stop)
-// and from the request file in the folder, which Serve looks for at every
+// until Serve returns. Requests come from its methods (Reload, Apply, Stop,
+// and ToStandard, BackOn, KeepAsIs and RetakeStandard for the standard of the
+// keyboard) and from the request file in the folder, which Serve looks for at every
 // poll; Serve carries them out one at a time, in order. The loop runs on its
 // own goroutine with a context of its own, so that a stop or a reload ends it
 // the way Ctrl+C ends kb7screen run: held keys released, stored lighting
@@ -60,7 +61,8 @@ const (
 	Starting Phase = iota
 	// Running: the loop runs.
 	Running
-	// Applying: the loop is stopped while the buttons are applied.
+	// Applying: the loop is stopped while the buttons are applied, or while
+	// the standard is written back or read.
 	Applying
 	// Failed: no loop runs, because the configuration could not be loaded
 	// or the loop ended with an error. Reload tries again.
@@ -100,12 +102,13 @@ type State struct {
 	Run run.Status
 	// Err is the last thing that went wrong, as one line for the user: the
 	// load or loop error behind Failed, a reload that failed while the old
-	// configuration keeps running, or an Apply that was refused or failed.
-	// It is cleared by a successful start, reload or Apply.
+	// configuration keeps running, or an Apply or work for the standard
+	// that was refused or failed. It is cleared by a successful start,
+	// reload or Apply.
 	Err string
 	// Note is the outcome of an Apply, such as "3 pictures uploaded, 9
-	// unchanged". It is set only in the one State reported when that Apply
-	// has finished.
+	// unchanged", or of work for the standard. It is set only in the one
+	// State reported when that work has finished.
 	Note string
 	// Rest is set while standard/rest exists in the folder: Commander
 	// leaves the keyboard alone.
@@ -118,8 +121,34 @@ type State struct {
 // RestSavedNote is State.Note after a save while at rest.
 const RestSavedNote = "Saved. It goes on the keyboard when Commander is turned back on."
 
-// Options configure a Supervisor. The zero value works: the real loop, load
-// and apply, and a poll of 2 s.
+// StandardJob is keyboard work for the standard that the loop is stopped for.
+type StandardJob int
+
+// The jobs.
+const (
+	// WriteBack writes the standard back to the keyboard.
+	WriteBack StandardJob = iota
+	// Keep leaves the keyboard as it is: it is read only when there is no
+	// standard yet, and Commander no longer counts on what it wrote.
+	Keep
+	// Retake reads the standard again from the keyboard as it is now.
+	Retake
+)
+
+func (j StandardJob) String() string {
+	switch j {
+	case WriteBack:
+		return "back to standard"
+	case Keep:
+		return "keep as it is"
+	case Retake:
+		return "take the standard again"
+	}
+	return fmt.Sprintf("job %d", int(j))
+}
+
+// Options configure a Supervisor. The zero value works: the real loop, load,
+// apply and standard, and a poll of 2 s.
 type Options struct {
 	// Logf reports what happens; nil discards it. It is called from more
 	// than one goroutine, also concurrently.
@@ -140,9 +169,15 @@ type Options struct {
 	Loop func(ctx context.Context, cfg *layout.Config, resume *run.Resume, status func(run.Status)) error
 	// Apply applies the buttons of cfg and returns a one-line summary (when
 	// nil: refuse while Swarm II runs, open the keyboard, run apply.Apply
-	// with the folder's ledger and save it). It stops between two pictures
-	// once ctx ends, never during one.
-	Apply func(ctx context.Context, cfg *layout.Config) (string, error)
+	// with the folder's ledger and save it). With full every picture is
+	// sent again, also one the ledger says is in its slot. It stops between
+	// two pictures once ctx ends, never during one.
+	Apply func(ctx context.Context, cfg *layout.Config, full bool) (string, error)
+	// Standard does job and returns a one-line summary (nil: the real one,
+	// which refuses while Swarm II runs). doubt: the record of the picture
+	// slots is not trusted. Going to rest afterwards is the supervisor's.
+	// It stops between two profiles once ctx ends, never within one.
+	Standard func(ctx context.Context, job StandardJob, doubt bool) (string, error)
 	// Poll is the time between two looks for a request file (2 s when zero
 	// or less).
 	Poll time.Duration
@@ -176,17 +211,28 @@ const (
 	opReload op = iota
 	opApply
 	opStop
+	opToStandard
+	opBackOn
+	opKeepAsIs
+	opRetake
 )
 
 // loopRun is a running loop.
 type loopRun struct {
+	cfg    *layout.Config // the configuration it runs
 	cancel context.CancelFunc
 	done   chan error // receives the loop's result
 }
 
-// applyResult is what an Apply on its goroutine gives back.
+// applyResult is what an Apply, or work for the standard, gives back from
+// its goroutine.
 type applyResult struct {
+	op op // the request that was carried out
+	// cfg is the configuration to start the loop with afterwards. After
+	// work for the standard it is that of the loop that was stopped for it,
+	// nil when none ran.
 	cfg     *layout.Config
+	prev    State // the state before work for the standard began
 	summary string
 	err     error
 }
@@ -199,7 +245,8 @@ type Supervisor struct {
 	onState func(State)
 	load    func(string) (*layout.Config, error)
 	loop    func(context.Context, *layout.Config, *run.Resume, func(run.Status)) error
-	apply   func(context.Context, *layout.Config) (string, error)
+	apply   func(context.Context, *layout.Config, bool) (string, error)
+	std     func(context.Context, StandardJob, bool) (string, error)
 	poll    time.Duration
 	version string       // the Commander version, for standard.toml
 	release func() error // gives back what New took
@@ -227,12 +274,13 @@ type Supervisor struct {
 
 	// Used by Serve's goroutine only.
 	cur       *loopRun         // nil while no loop runs
-	applyDone chan applyResult // non-nil while an Apply runs
+	applyDone chan applyResult // non-nil while an Apply or work for the standard runs
 
 	// applyFrom is the profile the keyboard was on when the Apply began and
 	// applyOn the one the Apply left it on, apply.NoProfile: not known. Set
 	// by Serve's goroutine before the Apply starts; applyOn is then written
-	// by the Apply's goroutine and read once its result has arrived.
+	// by the Apply's goroutine and read once its result has arrived. Work
+	// for the standard uses them in the same way.
 	applyFrom, applyOn int
 }
 
@@ -287,6 +335,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 		load:    o.Load,
 		loop:    o.Loop,
 		apply:   o.Apply,
+		std:     o.Standard,
 		poll:    o.Poll,
 		version: o.Version,
 		wake:    make(chan struct{}, 1),
@@ -302,6 +351,9 @@ func New(dir string, o Options) (*Supervisor, error) {
 	}
 	if s.apply == nil {
 		s.apply = s.applyButtons
+	}
+	if s.std == nil {
+		s.std = s.standardWork
 	}
 	if s.poll <= 0 {
 		s.poll = defaultPoll
@@ -356,8 +408,36 @@ func (s *Supervisor) Reload() { s.push(opReload) }
 // Apply asks Serve to load the configuration, stop the loop, apply the
 // buttons and start the loop again with that configuration, also when the
 // apply was refused or failed; not when the next request is a stop. Requests
-// made meanwhile wait for it.
+// made meanwhile wait for it. While State.Changed is set every picture is
+// sent again, and an apply that works ends Changed. At rest nothing is
+// applied: the state then carries RestSavedNote.
 func (s *Supervisor) Apply() { s.push(opApply) }
+
+// ToStandard asks Serve to stop the loop and write the standard back to the
+// keyboard. When that works Commander goes to rest: no loop is started, now
+// or after a restart, until BackOn. When it fails the keyboard may hold part
+// of the standard: State.Changed is set, Err names the profile it stopped at,
+// and the loop starts again unless Commander was at rest already. It can be
+// asked again, also at rest; the standard is written whole each time.
+func (s *Supervisor) ToStandard() { s.push(opToStandard) }
+
+// BackOn asks Serve to end the rest and apply the whole configuration, every
+// picture sent again; the loop starts afterwards, as after any Apply. A
+// configuration that does not load is reported and the rest stays. An apply
+// that fails leaves Commander on with State.Changed set, as the keyboard does
+// not hold its layout then. Not at rest it is an Apply that sends every
+// picture again.
+func (s *Supervisor) BackOn() { s.push(opBackOn) }
+
+// KeepAsIs asks Serve to stop the loop and go to rest without writing to the
+// keyboard: what it holds now stays, and becomes the standard when there is
+// none yet. When that fails nothing changes and the loop starts again.
+func (s *Supervisor) KeepAsIs() { s.push(opKeepAsIs) }
+
+// RetakeStandard asks Serve to stop the loop and read the standard again
+// from the keyboard as it is now. Afterwards Commander is at rest or running
+// as it was before.
+func (s *Supervisor) RetakeStandard() { s.push(opRetake) }
 
 // Stop asks Serve to stop the loop and return.
 func (s *Supervisor) Stop() { s.push(opStop) }
@@ -430,6 +510,14 @@ func (s *Supervisor) resting() bool {
 	return s.state.Rest
 }
 
+// changed reports whether the keyboard was found not to hold Commander's
+// layout and the player has not chosen yet.
+func (s *Supervisor) changed() bool {
+	s.smu.Lock()
+	defer s.smu.Unlock()
+	return s.state.Changed
+}
+
 // status takes a status report of the loop.
 func (s *Supervisor) status(rs run.Status) {
 	s.update(func(st *State) bool {
@@ -444,8 +532,9 @@ func (s *Supervisor) status(rs run.Status) {
 
 // Serve loads the configuration, starts the loop and carries out the
 // requests until ctx ends, Stop is called or a stop request file arrives.
-// A running Apply is waited for in every case; once ctx ends, it stops after
-// the current picture. Serve then stops the loop, reports Stopped, gives the
+// A running Apply, and work for the standard, is waited for in every case;
+// once ctx ends, an Apply stops after the current picture and the standard
+// after the current profile. Serve then stops the loop, reports Stopped, gives the
 // locks back and returns nil, or the error of giving them back. The loop is
 // stopped and the locks given back also when Serve panics. It may be called
 // once, and not after Close.
@@ -495,14 +584,18 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 		case err := <-loopDone:
 			s.loopEnded(ctx, err)
 		case r := <-s.applyDone:
-			s.applyEnded(ctx, r)
+			if _, ok := jobOf(r.op); ok {
+				s.standardEnded(ctx, r)
+			} else {
+				s.applyEnded(ctx, r)
+			}
 		}
 	}
 	return nil
 }
 
 // runQueue carries out the queued requests until the queue is empty or an
-// Apply has begun. It returns true when Serve must stop: ctx has ended (and
+// Apply or work for the standard has begun. It returns true when Serve must stop: ctx has ended (and
 // no Apply runs) or a stop was requested.
 func (s *Supervisor) runQueue(ctx context.Context) bool {
 	for s.applyDone == nil {
@@ -519,8 +612,10 @@ func (s *Supervisor) runQueue(ctx context.Context) bool {
 			return true
 		case opReload:
 			s.reload(ctx)
-		case opApply:
-			s.startApply(ctx)
+		case opApply, opBackOn:
+			s.startApply(ctx, o)
+		case opToStandard, opKeepAsIs, opRetake:
+			s.startStandard(ctx, o)
 		}
 	}
 	return false
@@ -595,7 +690,7 @@ func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg, note
 		s.logf("keeping %s", profileName(resume.Profile, s.resumeName))
 	}
 	lctx, cancel := context.WithCancel(ctx)
-	cur := &loopRun{cancel: cancel, done: make(chan error, 1)}
+	cur := &loopRun{cfg: cfg, cancel: cancel, done: make(chan error, 1)}
 	s.cur = cur
 	go func() { cur.done <- s.loop(lctx, cfg, resume, s.status) }()
 }
@@ -660,7 +755,12 @@ func (s *Supervisor) loopEnded(ctx context.Context, err error) {
 // loaded nothing is stopped. At rest nothing is applied and nothing is
 // opened: the configuration is loaded, so that a mistake in it is still
 // reported, and the state says that it goes on the keyboard later.
-func (s *Supervisor) startApply(ctx context.Context) {
+//
+// o is opApply or opBackOn. BackOn ends the rest first, once the
+// configuration has loaded, and sends every picture again. An Apply does so
+// too while the keyboard was found changed: the ledger's record of the
+// picture slots cannot be trusted then.
+func (s *Supervisor) startApply(ctx context.Context, o op) {
 	cfg, err := s.load(s.dir)
 	if err != nil {
 		msg := "buttons not applied: " + oneLine(err)
@@ -669,10 +769,21 @@ func (s *Supervisor) startApply(ctx context.Context) {
 		return
 	}
 	if s.resting() {
-		s.logf("at rest: the buttons are not applied")
-		s.set(State{Phase: Resting, Run: noStatus, Note: RestSavedNote})
-		return
+		if o != opBackOn {
+			s.logf("at rest: the buttons are not applied")
+			s.set(State{Phase: Resting, Run: noStatus, Note: RestSavedNote})
+			return
+		}
+		if err := standard.SetRest(s.dir, false); err != nil {
+			msg := "Commander stays at rest: " + oneLine(err)
+			s.logf("%s", msg)
+			s.update(func(st *State) bool { st.Err = msg; return true })
+			return
+		}
+		s.logf("Commander is back on")
+		s.update(func(st *State) bool { st.Rest = false; return false })
 	}
+	full := o == opBackOn || s.changed()
 	s.stopLoop()
 	s.applyFrom, s.applyOn = apply.NoProfile, apply.NoProfile
 	if s.resume != nil {
@@ -683,18 +794,25 @@ func (s *Supervisor) startApply(ctx context.Context) {
 		}
 		s.resume.Active = false
 	}
-	s.logf("applying the buttons")
+	if full {
+		s.logf("applying the buttons, every picture again")
+	} else {
+		s.logf("applying the buttons")
+	}
 	s.set(State{Phase: Applying, Run: noStatus})
 	ch := make(chan applyResult, 1)
 	s.applyDone = ch
 	go func() {
-		summary, err := s.apply(ctx, cfg)
-		ch <- applyResult{cfg: cfg, summary: summary, err: err}
+		summary, err := s.apply(ctx, cfg, full)
+		ch <- applyResult{op: o, cfg: cfg, summary: summary, err: err}
 	}()
 }
 
 // applyEnded reports the outcome of an Apply and starts the loop again,
 // unless Serve is stopping: its ctx has ended or the next request is a stop.
+// An apply that worked put Commander's layout on the keyboard, which ends
+// Changed. A BackOn that failed sets it: the rest has ended and the keyboard
+// does not hold the layout.
 func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 	s.applyDone = nil
 	if s.resume != nil && s.applyOn >= 0 {
@@ -708,6 +826,15 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 		errMsg = "buttons not applied: " + oneLine(r.err)
 		s.logf("%s", errMsg)
 	}
+	s.update(func(st *State) bool {
+		switch {
+		case r.err == nil:
+			st.Changed = false
+		case r.op == opBackOn:
+			st.Changed = true
+		}
+		return false
+	})
 	if ctx.Err() != nil || s.stopNext() {
 		// Serve is stopping: the outcome goes with the Stopped state.
 		s.update(func(st *State) bool {
@@ -717,6 +844,125 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 		return
 	}
 	s.start(ctx, r.cfg, errMsg, r.summary)
+}
+
+// jobOf returns the work for the standard that request o asks for.
+func jobOf(o op) (StandardJob, bool) {
+	switch o {
+	case opToStandard:
+		return WriteBack, true
+	case opKeepAsIs:
+		return Keep, true
+	case opRetake:
+		return Retake, true
+	}
+	return 0, false
+}
+
+// startStandard stops the loop and starts work for the standard on a
+// goroutine of its own, as startApply does for an Apply. It needs no
+// configuration: the standard is the keyboard's, not the layout's.
+func (s *Supervisor) startStandard(ctx context.Context, o op) {
+	job, _ := jobOf(o)
+	prev := s.current()
+	var cfg *layout.Config
+	if s.cur != nil {
+		cfg = s.cur.cfg
+	}
+	s.stopLoop()
+	s.applyFrom, s.applyOn = apply.NoProfile, apply.NoProfile
+	if job == WriteBack && s.resume != nil {
+		// Writing the standard switches through every profile, as an
+		// Apply may; reading it switches nothing.
+		if s.resume.Active {
+			s.applyFrom = int(s.resume.Profile)
+		}
+		s.resume.Active = false
+	}
+	// What the keyboard holds is in doubt once it was found changed, and
+	// always when it is kept as something else left it.
+	doubt := job == Keep || (job == WriteBack && prev.Changed)
+	s.logf("%s", job)
+	s.set(State{Phase: Applying, Run: noStatus})
+	ch := make(chan applyResult, 1)
+	s.applyDone = ch
+	go func() {
+		summary, err := s.std(ctx, job, doubt)
+		ch <- applyResult{op: o, cfg: cfg, prev: prev, summary: summary, err: err}
+	}()
+}
+
+// current returns the state as it is, reported or not.
+func (s *Supervisor) current() State {
+	s.smu.Lock()
+	defer s.smu.Unlock()
+	return s.state
+}
+
+// standardEnded reports the outcome of work for the standard. Back to
+// standard and keeping the keyboard as it is end in the rest when they
+// worked: the marker is written, also when Serve is stopping, and no loop is
+// started. Otherwise things go on as they were: the loop that was stopped
+// starts again, or the state is Resting or Failed as before.
+//
+// A back to standard that failed may have written some profiles: Changed is
+// set, so that the player is asked what to do with the keyboard.
+func (s *Supervisor) standardEnded(ctx context.Context, r applyResult) {
+	s.applyDone = nil
+	job, _ := jobOf(r.op)
+	if s.resume != nil && s.applyOn >= 0 {
+		s.resume.Known, s.resume.On = true, byte(s.applyOn)
+	}
+	if r.summary != "" {
+		s.logf("standard: %s", r.summary)
+	}
+	errMsg := ""
+	switch {
+	case r.err != nil:
+		errMsg = map[StandardJob]string{
+			WriteBack: "back to standard stopped: ",
+			Keep:      "the KB7 was not put to rest: ",
+			Retake:    "the standard was not taken again: ",
+		}[job] + oneLine(r.err)
+	case job != Retake:
+		if err := standard.SetRest(s.dir, true); err != nil {
+			r.err = err
+			errMsg = "the rest could not be recorded, Commander stays on: " + oneLine(err)
+		}
+	}
+	if errMsg != "" {
+		s.logf("%s", errMsg)
+	}
+	s.update(func(st *State) bool {
+		switch {
+		case r.err != nil:
+			if job == WriteBack {
+				st.Changed = true
+			}
+		case job != Retake:
+			st.Rest, st.Changed = true, false
+		}
+		return false
+	})
+	if ctx.Err() != nil || s.stopNext() {
+		// Serve is stopping: the outcome goes with the Stopped state.
+		s.update(func(st *State) bool {
+			st.Err, st.Note = errMsg, r.summary
+			return false
+		})
+		return
+	}
+	if r.cfg != nil || s.resting() {
+		// At rest start starts no loop and reports Resting.
+		s.start(ctx, r.cfg, errMsg, r.summary)
+		return
+	}
+	// No loop ran before and none can be started: the failure that was
+	// there stays, unless this work has one of its own.
+	if errMsg == "" {
+		errMsg = r.prev.Err
+	}
+	s.set(State{Phase: r.prev.Phase, Run: noStatus, Err: errMsg, Note: r.summary})
 }
 
 // oneLine returns err's text on one line.
@@ -792,8 +1038,9 @@ func stopKeys(end context.CancelFunc, ch <-chan keys.Event, logf func(string, ..
 // applyButtons is the real Apply: it refuses while Swarm II runs, takes the
 // standard of a keyboard it never wrote to, applies the buttons of cfg with
 // the folder's ledger and saves the ledger, also when the apply failed. When
-// the standard cannot be taken, nothing is written.
-func (s *Supervisor) applyButtons(ctx context.Context, cfg *layout.Config) (string, error) {
+// the standard cannot be taken, nothing is written. With full every picture
+// is sent again.
+func (s *Supervisor) applyButtons(ctx context.Context, cfg *layout.Config, full bool) (string, error) {
 	if err := access.RefuseWhileSwarm("apply the buttons"); err != nil {
 		return "", err
 	}
@@ -813,7 +1060,7 @@ func (s *Supervisor) applyButtons(ctx context.Context, cfg *layout.Config) (stri
 	if taken != "" {
 		s.logf("%s", taken)
 	}
-	rep, err := apply.ApplyOn(ctx, kb, cfg, l, false, access.ProgramRunning, save, s.applyFrom)
+	rep, err := apply.ApplyOn(ctx, kb, cfg, l, full, access.ProgramRunning, save, s.applyFrom)
 	s.applyOn = rep.On
 	err = access.SaveAfter(err, save, access.ErrApplyStopped)
 	for _, p := range rep.Lighting {
@@ -847,4 +1094,126 @@ func summary(rep apply.Report) string {
 		parts = append(parts, count(n, "note", "notes")+" in the log")
 	}
 	return strings.Join(parts, ", ")
+}
+
+// errStandardStopped is reported when writing the standard back was stopped
+// and the ledger was saved.
+var errStandardStopped = errors.New("stopped between two profiles; the ledger is saved")
+
+// standardWork is the real Standard. It refuses while Swarm II runs, and
+// then, with the folder's ledger:
+//
+//   - WriteBack opens the keyboard and writes the standard back
+//     (apply.BackToStandard), saving the ledger also when that failed;
+//   - Keep releases what the ledger holds without writing to the keyboard,
+//     which it opens and reads only when there is no standard yet
+//     (apply.KeepAsIs);
+//   - Retake opens the keyboard and reads the standard again
+//     (apply.RetakeStandard).
+//
+// It gives no summary with an error.
+func (s *Supervisor) standardWork(ctx context.Context, job StandardJob, doubt bool) (string, error) {
+	what := map[StandardJob]string{
+		WriteBack: "go back to standard",
+		Keep:      "leave the keyboard as it is",
+		Retake:    "take the standard",
+	}[job]
+	if err := access.RefuseWhileSwarm(what); err != nil {
+		return "", err
+	}
+	version := s.version
+	if version == "" {
+		version = "dev"
+	}
+	info := standard.Info{Taken: time.Now(), Version: version}
+	switch job {
+	case WriteBack:
+		l, save, err := access.LoadLedger(s.dir)
+		if err != nil {
+			return "", err
+		}
+		kb, err := access.OpenKeyboardTraced(s.trace, "standard")
+		if err != nil {
+			return "", err
+		}
+		defer kb.Close()
+		rep, err := apply.BackToStandard(ctx, kb, l, save, s.dir, info, doubt, s.applyFrom)
+		s.applyOn = rep.On
+		err = access.SaveAfter(err, save, errStandardStopped)
+		for _, p := range rep.Written {
+			s.logf("standard written: profile %d", p)
+		}
+		for _, n := range rep.Notes {
+			s.logf("note: %s", n)
+		}
+		if err != nil {
+			return "", err
+		}
+		return standardSummary(rep), nil
+	case Keep:
+		l, save, err := access.LoadLedger(s.dir)
+		if err != nil {
+			return "", err
+		}
+		read := func() (*standard.Snapshot, error) {
+			kb, err := access.OpenKeyboardTraced(s.trace, "standard")
+			if err != nil {
+				return nil, err
+			}
+			defer kb.Close()
+			return apply.ReadStandard(kb)
+		}
+		taken, err := apply.KeepAsIs(l, s.dir, info, read)
+		if err != nil {
+			return "", err
+		}
+		if taken {
+			s.logf("%s", takenLine(s.dir, "standard taken"))
+		}
+		if err := save(); err != nil {
+			return "", fmt.Errorf("saving the ledger: %w", err)
+		}
+		return "the KB7 is left as it is", nil
+	case Retake:
+		kb, err := access.OpenKeyboardTraced(s.trace, "standard")
+		if err != nil {
+			return "", err
+		}
+		defer kb.Close()
+		kept, err := apply.RetakeStandard(kb, s.dir, info)
+		if err != nil {
+			return "", err
+		}
+		if kept != "" {
+			s.logf("the standard taken before is kept in %s", kept)
+		}
+		return takenLine(s.dir, "standard taken again"), nil
+	}
+	return "", fmt.Errorf("unknown work for the standard: %d", int(job))
+}
+
+// takenLine is what followed by the kind of the standard in dir, as in
+// "standard taken again (factory layout)".
+func takenLine(dir, what string) string {
+	if info, err := standard.ReadInfo(dir); err == nil && info.Kind == standard.KindFactory {
+		return what + " (factory layout)"
+	}
+	return what + " (the keyboard as found)"
+}
+
+// standardSummary says in one line what a back to standard did. A report
+// without a written profile is that of a keyboard Commander never wrote to:
+// its standard was taken and nothing was written.
+func standardSummary(rep apply.Report) string {
+	if len(rep.Written) == 0 {
+		return "nothing written to the KB7: Commander never wrote to it, and the keyboard as it is now is the standard"
+	}
+	out := "standard layout written to the KB7"
+	switch n := len(rep.Notes); {
+	case n == 1:
+		out += ", 1 note in the log"
+	case n > 1:
+		out += fmt.Sprintf(", %d notes in the log", n)
+	}
+	return out
 }
