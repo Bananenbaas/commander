@@ -134,14 +134,14 @@ var pageFiles = []string{
 	"lighting.js",
 	"games.js",
 	"profile.js",
-	"standard.js",
+	"defaults.js",
 	"BarlowCondensed-SemiBold.ttf",
 	"OFL.txt",
 	"helmet-256.png",
 }
 
 // textPages are the pages written by hand, checked for their content.
-var textPages = []string{"index.html", "app.css", "app.js", "keys.js", "buttons.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "standard.js"}
+var textPages = []string{"index.html", "app.css", "app.js", "keys.js", "buttons.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "defaults.js"}
 
 func page(t *testing.T, name string) string {
 	t.Helper()
@@ -189,14 +189,14 @@ func TestPagesHaveCSP(t *testing.T) {
 	if regexp.MustCompile(`\son[a-z]+=`).MatchString(html) {
 		t.Errorf("index.html has an inline event handler")
 	}
-	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="games.js" defer>`, `<script src="profile.js" defer>`, `<script src="standard.js" defer>`, `<script src="app.js" defer>`} {
+	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="games.js" defer>`, `<script src="profile.js" defer>`, `<script src="defaults.js" defer>`, `<script src="app.js" defer>`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html lacks %s", want)
 		}
 	}
 	// app.js makes the tabs as it loads, so every other script comes first.
-	if strings.Index(html, `src="standard.js"`) > strings.Index(html, `src="app.js"`) {
-		t.Errorf("index.html loads standard.js after app.js")
+	if strings.Index(html, `src="defaults.js"`) > strings.Index(html, `src="app.js"`) {
+		t.Errorf("index.html loads defaults.js after app.js")
 	}
 	// lighting.js uses the advanced view as it loads.
 	if strings.Index(html, `src="lightadv.js"`) > strings.Index(html, `src="lighting.js"`) {
@@ -216,23 +216,23 @@ func TestNoDashesInPages(t *testing.T) {
 	}
 }
 
-func TestStandardPageCalls(t *testing.T) {
-	std := page(t, "standard.js")
-	for _, want := range []string{`"standard"`, `"toStandard"`, `"backOn"`, `"retakeStandard"`, "window.CommanderStandard"} {
-		if !strings.Contains(std, want) {
-			t.Errorf("standard.js lacks %s", want)
+func TestDefaultsPageCalls(t *testing.T) {
+	js := page(t, "defaults.js")
+	for _, want := range []string{`"defaults"`, `"restoreDefaults"`, `"putProfilesBack"`, `"saveDefaultsAgain"`, "window.CommanderDefaults"} {
+		if !strings.Contains(js, want) {
+			t.Errorf("defaults.js lacks %s", want)
 		}
 	}
 	// Leaving the keyboard as it is belongs to the notice, not to the tab.
-	if strings.Contains(std, `"keepAsIs"`) {
-		t.Errorf("standard.js calls keepAsIs")
+	if strings.Contains(js, `"keepAsIs"`) {
+		t.Errorf("defaults.js calls keepAsIs")
 	}
 
 	app := page(t, "app.js")
 	for _, want := range []string{
 		`"keepAsIs"`,
-		`"backOn"`,
-		"window.CommanderStandard",
+		`"putProfilesBack"`,
+		"window.CommanderDefaults",
 		"The KB7 no longer holds Commander's layout.",
 		"It was changed by other software or reset.",
 		"Put my layout back",
@@ -243,10 +243,10 @@ func TestStandardPageCalls(t *testing.T) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	// The Standard tab comes after Profile.
-	profile, standard := strings.Index(app, `id: "profile"`), strings.Index(app, `id: "standard"`)
-	if profile < 0 || standard < profile {
-		t.Errorf(`app.js: id: "standard" at %d, want it after id: "profile" at %d`, standard, profile)
+	// The Defaults tab comes after Profile.
+	profile, defaults := strings.Index(app, `id: "profile"`), strings.Index(app, `id: "defaults"`)
+	if profile < 0 || defaults < profile {
+		t.Errorf(`app.js: id: "defaults" at %d, want it after id: "profile" at %d`, defaults, profile)
 	}
 }
 
@@ -272,7 +272,7 @@ func TestNoticeSaysWhyItIsUp(t *testing.T) {
 }
 
 // TestRequestsStayBusyUntilTheStateShowsThem keeps the notice and the
-// Standard tab from sending a request twice: after Commander took one, their
+// Defaults tab from sending a request twice: after Commander took one, their
 // buttons wait for the state to show it, for at most 15 seconds.
 func TestRequestsStayBusyUntilTheStateShowsThem(t *testing.T) {
 	app := page(t, "app.js")
@@ -291,31 +291,31 @@ func TestRequestsStayBusyUntilTheStateShowsThem(t *testing.T) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	std := page(t, "standard.js")
+	js := page(t, "defaults.js")
 	for _, want := range []string{
 		"sd.wait = m;",
 		"return !!sd.running || !!sd.wait || busy();",
 		"api.moved(sd.wait)",
 		"api.settleMs",
 	} {
-		if !strings.Contains(std, want) {
-			t.Errorf("standard.js lacks %s", want)
+		if !strings.Contains(js, want) {
+			t.Errorf("defaults.js lacks %s", want)
 		}
 	}
 }
 
 // TestErrorsShowWhereTheyBelong keeps an error of other work from showing as
-// the failure of a request: the Standard tab asks the state whose error it
+// the failure of a request: the Defaults tab asks the state whose error it
 // is, and the notice leaves out an error that was there before the choice.
 func TestErrorsShowWhereTheyBelong(t *testing.T) {
-	std := page(t, "standard.js")
+	js := page(t, "defaults.js")
 	for _, want := range []string{
 		"str(st.errorFrom)",
-		`from === "standard"`,
+		`from === "defaults"`,
 		"error !== sd.staleError",
 	} {
-		if !strings.Contains(std, want) {
-			t.Errorf("standard.js lacks %s", want)
+		if !strings.Contains(js, want) {
+			t.Errorf("defaults.js lacks %s", want)
 		}
 	}
 	app := page(t, "app.js")
@@ -329,31 +329,31 @@ func TestErrorsShowWhereTheyBelong(t *testing.T) {
 	}
 }
 
-// TestStandardPageTexts keeps the sentences of the Standard tab as the design
+// TestDefaultsPageTexts keeps the sentences of the Defaults tab as the design
 // has them.
-func TestStandardPageTexts(t *testing.T) {
-	std := page(t, "standard.js")
+func TestDefaultsPageTexts(t *testing.T) {
+	js := page(t, "defaults.js")
 	for _, want := range []string{
 		"The keyboard as it was before Commander.",
 		"factory layout",
 		"the keyboard as Commander found it",
-		"Commander did not see this keyboard before it changed it. Standard is the factory layout.",
-		"Commander takes the standard the first time it puts buttons on the KB7.",
-		"Back to standard",
+		"Commander did not see this keyboard before it changed it. Defaults is the factory layout.",
+		"Commander takes the defaults the first time it puts buttons on the KB7.",
+		"Back to defaults",
 		"Commander stops using the KB7 until you turn it back on.",
-		"Put the KB7 back to standard? Its buttons, names and stored lighting go back to what they were before Commander. Pictures and backgrounds stay as they are. Commander then leaves the KB7 alone until you turn it back on.",
+		"Put the KB7 back to defaults? Its buttons, names and stored lighting go back to what they were before Commander. Pictures and backgrounds stay as they are. Commander then leaves the KB7 alone until you turn it back on.",
 		"Keep Commander on",
 		"Commander is at rest for the KB7.",
 		"Commander back on",
 		"Puts your buttons, names, lighting and pictures back.",
-		"Pictures and backgrounds are not part of the standard.",
-		"Take the standard again from the keyboard as it is now",
-		"Take the standard again? What the KB7 holds now becomes the standard. The standard taken before is kept in the configuration folder.",
+		"Pictures and backgrounds are not part of the defaults.",
+		"Take the defaults again from the keyboard as it is now",
+		"Take the defaults again? What the KB7 holds now becomes the defaults. The defaults taken before is kept in the configuration folder.",
 		"The KB7 holds Commander's layout now.",
 		"Working on the KB7",
 	} {
-		if !strings.Contains(std, want) {
-			t.Errorf("standard.js lacks %q", want)
+		if !strings.Contains(js, want) {
+			t.Errorf("defaults.js lacks %q", want)
 		}
 	}
 }
@@ -402,7 +402,7 @@ func TestPagesHaveSPDX(t *testing.T) {
 		"lighting.js": "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"games.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"profile.js":  "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"standard.js": "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"defaults.js": "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 	}
 	for name, line := range want {
 		first, _, _ := strings.Cut(page(t, name), "\n")
@@ -413,7 +413,7 @@ func TestPagesHaveSPDX(t *testing.T) {
 }
 
 func TestPagesUseNoUnsafeDOM(t *testing.T) {
-	for _, name := range []string{"app.js", "keys.js", "buttons.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "standard.js"} {
+	for _, name := range []string{"app.js", "keys.js", "buttons.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "defaults.js"} {
 		js := page(t, name)
 		for _, bad := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "window.open", "eval(", "new Function", "_blank", "alert(", "confirm(", "prompt("} {
 			if strings.Contains(js, bad) {

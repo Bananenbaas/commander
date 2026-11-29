@@ -9,20 +9,20 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
-// deviceKB7 is the only device the calls for the standard know. The argument
+// deviceKB7 is the only device the calls for the defaults know. The argument
 // is there so that other devices can use the same calls later.
 const deviceKB7 = "kb7"
 
-// notAvailableText answers a call for the standard that Commander gave no
+// notAvailableText answers a call for the defaults that Commander gave no
 // function for.
 const notAvailableText = "Not available."
 
-// takenLayout is how the date of the standard is given to the window.
+// takenLayout is how the date of the defaults are given to the window.
 const takenLayout = "2006-01-02"
 
-// standardDevice checks the argument of a call for the standard: none, or a
+// defaultsDevice checks the argument of a call for the defaults: none, or a
 // device that is the KB7.
-func standardDevice(call string, args json.RawMessage) error {
+func defaultsDevice(call string, args json.RawMessage) error {
 	if noArgs(args) {
 		return nil
 	}
@@ -38,47 +38,47 @@ func standardDevice(call string, args json.RawMessage) error {
 	return nil
 }
 
-// notAvailable is the answer of a call for the standard without its function.
+// notAvailable is the answer of a call for the defaults without its function.
 func notAvailable() map[string]any {
 	return map[string]any{"ok": false, "error": notAvailableText}
 }
 
-type standardInfoOut struct {
+type defaultsInfoOut struct {
 	Device string `json:"device"`
-	// Exists is false while Commander has no standard for the keyboard: it
+	// Exists is false while Commander has no defaults for the keyboard: it
 	// takes one before its first write.
 	Exists bool `json:"exists"`
-	// Taken is the local date the standard was taken, "" without a standard
+	// Taken is the local date the defaults were taken, "" without a defaults
 	// and for the builtin one, which was never read from the keyboard.
 	Taken string `json:"taken"`
-	// Kind is standard.KindFactory, KindFound or KindBuiltin, "" without a
-	// standard.
+	// Kind is defaults.KindFactory, KindFound or KindBuiltin, "" without a
+	// defaults.
 	Kind    string `json:"kind"`
 	Rest    bool   `json:"rest"`
 	Changed bool   `json:"changed"`
 	// Busy is set while Commander works on the keyboard: an apply, or the
-	// standard being written back or read.
+	// defaults being written back or read.
 	Busy bool `json:"busy"`
 }
 
-// standardInfo answers the "standard" call: what the standard of the keyboard
+// defaultsInfo answers the "defaults" call: what the defaults of the keyboard
 // is, and whether Commander is at rest, found the keyboard changed or is busy
 // with it. It reads the folder and never the keyboard.
-func (s *Service) standardInfo(args json.RawMessage) (any, error) {
-	if err := standardDevice("standard", args); err != nil {
+func (s *Service) defaultsInfo(args json.RawMessage) (any, error) {
+	if err := defaultsDevice("defaults", args); err != nil {
 		return nil, err
 	}
-	if s.d.StandardInfo == nil {
+	if s.d.DefaultsInfo == nil {
 		return notAvailable(), nil
 	}
-	info, ok, err := s.d.StandardInfo()
+	info, ok, err := s.d.DefaultsInfo()
 	if err != nil {
-		return nil, fmt.Errorf("standard: %w", err)
+		return nil, fmt.Errorf("defaults: %w", err)
 	}
 	s.mu.Lock()
 	st := s.st
 	s.mu.Unlock()
-	out := standardInfoOut{
+	out := defaultsInfoOut{
 		Device:  deviceKB7,
 		Rest:    st.Rest,
 		Changed: st.Changed,
@@ -93,12 +93,12 @@ func (s *Service) standardInfo(args json.RawMessage) (any, error) {
 	return out, nil
 }
 
-// standardRequest answers one of the calls that hand a request for the
-// standard to Commander: ask is nil when Commander gave no function for it.
+// defaultsRequest answers one of the calls that hand a request for the
+// defaults to Commander: ask is nil when Commander gave no function for it.
 // The answer only says that the request was handed over; how it ended comes
 // with the state.
-func (s *Service) standardRequest(call string, args json.RawMessage, ask func()) (any, error) {
-	if err := standardDevice(call, args); err != nil {
+func (s *Service) defaultsRequest(call string, args json.RawMessage, ask func()) (any, error) {
+	if err := defaultsDevice(call, args); err != nil {
 		return nil, err
 	}
 	if ask == nil {

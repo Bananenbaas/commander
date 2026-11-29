@@ -18,12 +18,12 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/apply"
 	"github.com/Bananenbaas/commander/screen/internal/audio"
+	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/ledger"
 	"github.com/Bananenbaas/commander/screen/internal/request"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
-	"github.com/Bananenbaas/commander/screen/internal/standard"
 )
 
 const testPoll = 50 * time.Millisecond
@@ -84,14 +84,14 @@ type fake struct {
 	finished time.Time     // when Apply returned
 	loadedAt []time.Time   // when each configuration was loaded
 
-	standardErr error         // returned by Standard
-	noWrite     bool          // Standard says that no table write began
-	standardFor time.Duration // how long Standard takes
-	summaryOf   string        // returned by Standard instead of its usual summary
-	jobs        []StandardJob // the job of every Standard
-	doubts      []bool        // the doubt of every Standard
-	standards   chan struct{} // closed when Standard has started
-	standardEnd time.Time     // when Standard returned
+	defaultsErr     error         // returned by Defaults
+	noWrite         bool          // Defaults says that no table write began
+	defaultsFor     time.Duration // how long Defaults takes
+	summaryOf       string        // returned by Defaults instead of its usual summary
+	jobs            []DefaultsJob // the job of every Defaults
+	doubts          []bool        // the doubt of every Defaults
+	defaultsStarted chan struct{} // closed when Defaults has started
+	defaultsEnd     time.Time     // when Defaults returned
 
 	positions    int   // what the ledger of the folder holds, for Positions
 	positionsErr error // returned by Positions
@@ -106,7 +106,7 @@ type fake struct {
 func newFake() *fake {
 	// A ledger with positions: Commander wrote to the keyboard before, as in
 	// a folder that is in use.
-	return &fake{applied: make(chan struct{}), standards: make(chan struct{}), positions: 1}
+	return &fake{applied: make(chan struct{}), defaultsStarted: make(chan struct{}), positions: 1}
 }
 
 // positionsOf is the fake Positions.
@@ -205,37 +205,37 @@ func (f *fake) apply(ctx context.Context, cfg *layout.Config, full bool) (string
 	return "2 pictures uploaded, 3 unchanged", err
 }
 
-// standard is the fake Options.Standard. Like the real one it gives no
+// defaults is the fake Options.Defaults. Like the real one it gives no
 // summary with an error.
-func (f *fake) standard(ctx context.Context, job StandardJob, doubt bool) (string, bool, error) {
+func (f *fake) defaults(ctx context.Context, job DefaultsJob, doubt bool) (string, bool, error) {
 	f.mu.Lock()
 	f.jobs = append(f.jobs, job)
 	f.doubts = append(f.doubts, doubt)
 	if len(f.jobs) == 1 {
-		close(f.standards)
+		close(f.defaultsStarted)
 	}
-	d, err, sum := f.standardFor, f.standardErr, f.summaryOf
-	// Only a back to standard writes tables.
+	d, err, sum := f.defaultsFor, f.defaultsErr, f.summaryOf
+	// Only a back to defaults writes tables.
 	began := job == WriteBack && !f.noWrite
 	f.mu.Unlock()
 	time.Sleep(d)
 	f.mu.Lock()
-	f.standardEnd = time.Now()
+	f.defaultsEnd = time.Now()
 	f.mu.Unlock()
 	if err != nil {
 		return "", began, err
 	}
 	if sum == "" {
-		sum = "standard layout written to the KB7"
+		sum = "defaults layout written to the KB7"
 	}
 	return sum, began, nil
 }
 
 // asked returns the jobs, the doubts and the fulls asked so far.
-func (f *fake) asked() (jobs []StandardJob, doubts, fulls []bool) {
+func (f *fake) asked() (jobs []DefaultsJob, doubts, fulls []bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return append([]StandardJob(nil), f.jobs...), append([]bool(nil), f.doubts...), append([]bool(nil), f.fulls...)
+	return append([]DefaultsJob(nil), f.jobs...), append([]bool(nil), f.doubts...), append([]bool(nil), f.fulls...)
 }
 
 // sawApplying reports whether an Applying state was reported.
@@ -294,7 +294,7 @@ func (f *fake) options() Options {
 		Load:     f.load,
 		Loop:     f.loop,
 		Apply:    f.apply,
-		Standard: f.standard,
+		Defaults: f.defaults,
 		// Never the real ledger: a new folder has none, which reads as a
 		// keyboard never written to.
 		Positions: f.positionsOf,
@@ -974,7 +974,7 @@ func TestApplyPassesTheProfileOn(t *testing.T) {
 func restingSupervisor(t *testing.T, f *fake) (*Supervisor, string) {
 	t.Helper()
 	dir := t.TempDir()
-	if err := standard.SetRest(dir, standard.RestStandard); err != nil {
+	if err := defaults.SetRest(dir, defaults.RestDefaults); err != nil {
 		t.Fatal(err)
 	}
 	s, err := New(dir, f.options())
@@ -1072,7 +1072,7 @@ func TestApplyAtRestTouchesNothing(t *testing.T) {
 	if n := f.nLoaded(); n != before+1 {
 		t.Fatalf("the configuration was loaded %d times for the Apply, want 1", n-before)
 	}
-	if rest, err := standard.AtRest(dir); err != nil || !rest {
+	if rest, err := defaults.AtRest(dir); err != nil || !rest {
 		t.Fatalf("AtRest = %v, %v after an Apply at rest", rest, err)
 	}
 	f.mu.Lock()
@@ -1111,7 +1111,7 @@ func TestStopAtRest(t *testing.T) {
 	if held, err := runlock.Held(dir); err != nil || held {
 		t.Fatalf("folder lock held after Serve: %v, %v", held, err)
 	}
-	if rest, err := standard.AtRest(dir); err != nil || !rest {
+	if rest, err := defaults.AtRest(dir); err != nil || !rest {
 		t.Fatalf("AtRest = %v, %v after a stop", rest, err)
 	}
 }
@@ -1197,23 +1197,23 @@ func TestPhaseStrings(t *testing.T) {
 // atRest reports whether dir is at rest.
 func atRest(t *testing.T, dir string) bool {
 	t.Helper()
-	rest, err := standard.AtRest(dir)
+	rest, err := defaults.AtRest(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return rest
 }
 
-func TestToStandardRests(t *testing.T) {
+func TestRestoreDefaultsRests(t *testing.T) {
 	f := newFake()
 	f.status = &run.Status{Profile: 4}
 	s, dir := newSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "the loop's status", func() bool { return f.last().Run.Profile == 4 })
-	s.ToStandard()
+	s.RestoreDefaults()
 	eventually(t, "Resting", f.resting)
 	if f.loopCtx(0).Err() == nil {
-		t.Fatal("the loop was not stopped for the standard")
+		t.Fatal("the loop was not stopped for the defaults")
 	}
 	if !f.sawApplying() {
 		t.Fatal("no Applying state reported")
@@ -1222,9 +1222,9 @@ func TestToStandardRests(t *testing.T) {
 		t.Fatalf("jobs %v with doubts %v, want one WriteBack without doubt", jobs, doubts)
 	}
 	if !atRest(t, dir) {
-		t.Fatal("not at rest after back to standard")
+		t.Fatal("not at rest after back to defaults")
 	}
-	if st := f.last(); st.Note != "standard layout written to the KB7" || st.Err != "" || st.Changed || st.Run != noStatus {
+	if st := f.last(); st.Note != "defaults layout written to the KB7" || st.Err != "" || st.Changed || st.Run != noStatus {
 		t.Fatalf("last state %+v, want Resting with the summary", st)
 	}
 	time.Sleep(2 * testPoll)
@@ -1235,31 +1235,31 @@ func TestToStandardRests(t *testing.T) {
 		t.Fatalf("the Apply hook was called %d times", n)
 	}
 	// The rest is kept by a reload, and no profile is kept for a later loop:
-	// the standard was written through every profile.
+	// the defaults were written through every profile.
 	s.Reload()
 	time.Sleep(2 * testPoll)
 	if n := f.nStarts(); n != 1 || !f.resting() {
 		t.Fatalf("%d starts and state %+v after a reload at rest", n, f.last())
 	}
-	s.BackOn()
+	s.PutProfilesBack()
 	eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
 	wantResume(t, f, 1, nil)
 }
 
-func TestToStandardFailureKeepsCommanderOn(t *testing.T) {
+func TestRestoreDefaultsFailureKeepsCommanderOn(t *testing.T) {
 	f := newFake()
-	f.standardErr = errors.New("profile 2: no redraw")
+	f.defaultsErr = errors.New("profile 2: no redraw")
 	s, dir := newSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
-	s.ToStandard()
+	s.RestoreDefaults()
 	eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
 	eventually(t, "Running", func() bool { return f.last().Phase == Running })
 	if atRest(t, dir) {
-		t.Fatal("at rest after a failed back to standard")
+		t.Fatal("at rest after a failed back to defaults")
 	}
 	st := f.last()
-	if st.Err != "back to standard stopped: profile 2: no redraw" || !st.Changed || st.Rest {
+	if st.Err != "back to defaults stopped: profile 2: no redraw" || !st.Changed || st.Rest {
 		t.Fatalf("last state %+v, want Running with the failure and Changed", st)
 	}
 	f.mu.Lock()
@@ -1269,12 +1269,12 @@ func TestToStandardFailureKeepsCommanderOn(t *testing.T) {
 	}
 }
 
-func TestToStandardAtRestRunsAgain(t *testing.T) {
+func TestRestoreDefaultsAtRestRunsAgain(t *testing.T) {
 	f := newFake()
 	s, dir := restingSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "Resting", f.resting)
-	s.ToStandard()
+	s.RestoreDefaults()
 	eventually(t, "the summary", func() bool { return f.last().Note != "" })
 	if jobs, _, _ := f.asked(); len(jobs) != 1 || jobs[0] != WriteBack {
 		t.Fatalf("jobs %v, want one WriteBack", jobs)
@@ -1283,8 +1283,8 @@ func TestToStandardAtRestRunsAgain(t *testing.T) {
 		t.Fatalf("state %+v with %d starts, want Resting without a loop", f.last(), f.nStarts())
 	}
 	// A failure at rest leaves the rest as it was.
-	f.set(func() { f.standardErr = errors.New("profile 2: no redraw") })
-	s.ToStandard()
+	f.set(func() { f.defaultsErr = errors.New("profile 2: no redraw") })
+	s.RestoreDefaults()
 	eventually(t, "the failure", func() bool { return f.last().Err != "" })
 	if st := f.last(); st.Phase != Resting || !st.Rest || !strings.Contains(st.Err, "profile 2") {
 		t.Fatalf("state %+v, want Resting with the failure", st)
@@ -1294,12 +1294,12 @@ func TestToStandardAtRestRunsAgain(t *testing.T) {
 	}
 }
 
-func TestBackOnEndsTheRestWithAFullApply(t *testing.T) {
+func TestPutProfilesBackEndsTheRestWithAFullApply(t *testing.T) {
 	f := newFake()
 	s, dir := restingSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "Resting", f.resting)
-	s.BackOn()
+	s.PutProfilesBack()
 	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
 	eventually(t, "Running", func() bool { return f.last().Phase == Running })
 	if _, _, fulls := f.asked(); len(fulls) != 1 || !fulls[0] {
@@ -1323,13 +1323,13 @@ func TestBackOnEndsTheRestWithAFullApply(t *testing.T) {
 	}
 }
 
-func TestBackOnFailureRaisesTheNotice(t *testing.T) {
+func TestPutProfilesBackFailureRaisesTheNotice(t *testing.T) {
 	f := newFake()
 	f.applyErr = errors.New("SwarmII.exe is running; close it first")
 	s, dir := restingSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "Resting", f.resting)
-	s.BackOn()
+	s.PutProfilesBack()
 	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
 	eventually(t, "Running", func() bool { return f.last().Phase == Running })
 	if atRest(t, dir) {
@@ -1340,13 +1340,13 @@ func TestBackOnFailureRaisesTheNotice(t *testing.T) {
 	}
 }
 
-func TestBackOnWithABrokenConfigurationStaysAtRest(t *testing.T) {
+func TestPutProfilesBackWithABrokenConfigurationStaysAtRest(t *testing.T) {
 	f := newFake()
 	s, dir := restingSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "Resting", f.resting)
 	f.set(func() { f.loadErr = errors.New("b.toml: duplicate button") })
-	s.BackOn()
+	s.PutProfilesBack()
 	eventually(t, "the load error", func() bool { return f.last().Err != "" })
 	if st := f.last(); st.Phase != Resting || !st.Rest || st.Changed || !strings.Contains(st.Err, "b.toml: duplicate button") {
 		t.Fatalf("state %+v, want Resting with the load error", st)
@@ -1360,15 +1360,15 @@ func TestBackOnWithABrokenConfigurationStaysAtRest(t *testing.T) {
 	}
 }
 
-// BackOn while Commander is on answers the notice of a changed keyboard.
+// PutProfilesBack while Commander is on answers the notice of a changed keyboard.
 // Without that notice there is nothing to put back: it does nothing.
-func TestBackOnWhileRunningWithoutTheNoticeDoesNothing(t *testing.T) {
+func TestPutProfilesBackWhileRunningWithoutTheNoticeDoesNothing(t *testing.T) {
 	f := newFake()
 	s, dir := newSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
 	n := f.nStates()
-	s.BackOn()
+	s.PutProfilesBack()
 	eventually(t, "the log line", func() bool {
 		return f.logged("put the layout back: no longer asked for, the keyboard holds Commander's layout") == 1
 	})
@@ -1387,13 +1387,13 @@ func TestBackOnWhileRunningWithoutTheNoticeDoesNothing(t *testing.T) {
 	}
 }
 
-func TestBackOnWhileRunningWithTheNoticeIsAFullApply(t *testing.T) {
+func TestPutProfilesBackWhileRunningWithTheNoticeIsAFullApply(t *testing.T) {
 	f := newFake()
 	s, dir := newSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
 	s.checked(true)
-	s.BackOn()
+	s.PutProfilesBack()
 	eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
 	if _, _, fulls := f.asked(); len(fulls) != 1 || !fulls[0] {
 		t.Fatalf("fulls %v, want one full apply", fulls)
@@ -1412,15 +1412,15 @@ func TestBackOnWhileRunningWithTheNoticeIsAFullApply(t *testing.T) {
 
 // Asked twice for one notice, the layout is put back once: the second
 // request finds the notice gone.
-func TestBackOnAskedTwiceAppliesOnce(t *testing.T) {
+func TestPutProfilesBackAskedTwiceAppliesOnce(t *testing.T) {
 	f := newFake()
 	f.applyFor = 100 * time.Millisecond
 	s, _ := newSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
 	s.checked(true)
-	s.BackOn()
-	s.BackOn()
+	s.PutProfilesBack()
+	s.PutProfilesBack()
 	eventually(t, "the second request dropped", func() bool { return f.logged("put the layout back: no longer asked for") == 1 })
 	time.Sleep(2 * testPoll)
 	if f.nApplies() != 1 || f.nStarts() != 2 {
@@ -1428,15 +1428,15 @@ func TestBackOnAskedTwiceAppliesOnce(t *testing.T) {
 	}
 }
 
-// At rest BackOn is always carried out, also asked twice: the second finds
+// At rest PutProfilesBack is always carried out, also asked twice: the second finds
 // Commander on without a notice and is dropped.
-func TestBackOnAskedTwiceAtRest(t *testing.T) {
+func TestPutProfilesBackAskedTwiceAtRest(t *testing.T) {
 	f := newFake()
 	s, _ := restingSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "Resting", f.resting)
-	s.BackOn()
-	s.BackOn()
+	s.PutProfilesBack()
+	s.PutProfilesBack()
 	eventually(t, "the second request dropped", func() bool { return f.logged("put the layout back: no longer asked for") == 1 })
 	time.Sleep(2 * testPoll)
 	if f.nApplies() != 1 || f.nStarts() != 1 {
@@ -1478,10 +1478,10 @@ func TestKeepAsIsRests(t *testing.T) {
 	if !atRest(t, dir) {
 		t.Fatal("not at rest after leaving the keyboard as it is")
 	}
-	if st := f.last(); st.Changed || st.Err != "" || st.Note != "the KB7 is left as it is" || st.RestKind != standard.RestAsIs {
+	if st := f.last(); st.Changed || st.Err != "" || st.Note != "the KB7 is left as it is" || st.RestKind != defaults.RestAsIs {
 		t.Fatalf("last state %+v, want Resting, left as it is, with the summary", st)
 	}
-	if kind, err := standard.RestKind(dir); err != nil || kind != standard.RestAsIs {
+	if kind, err := defaults.RestKind(dir); err != nil || kind != defaults.RestAsIs {
 		t.Fatalf("RestKind = %q, %v, want the keyboard left as it is", kind, err)
 	}
 	if f.loopCtx(0).Err() == nil {
@@ -1495,7 +1495,7 @@ func TestKeepAsIsRests(t *testing.T) {
 
 func TestKeepAsIsFailureChangesNothing(t *testing.T) {
 	f := newFake()
-	f.standardErr = errors.New("profile 0: lighting table: no answer")
+	f.defaultsErr = errors.New("profile 0: lighting table: no answer")
 	s, dir := newSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
@@ -1504,7 +1504,7 @@ func TestKeepAsIsFailureChangesNothing(t *testing.T) {
 	eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
 	eventually(t, "Running", func() bool { return f.last().Phase == Running })
 	// The notice stays as it was: the player has not got what was chosen.
-	if st := f.last(); st.Rest || !st.Changed || st.ChangedBy != standard.ChangedFound || !strings.Contains(st.Err, "lighting table: no answer") {
+	if st := f.last(); st.Rest || !st.Changed || st.ChangedBy != defaults.ChangedFound || !strings.Contains(st.Err, "lighting table: no answer") {
 		t.Fatalf("last state %+v, want Running with the failure and the notice", st)
 	}
 	if atRest(t, dir) {
@@ -1512,21 +1512,21 @@ func TestKeepAsIsFailureChangesNothing(t *testing.T) {
 	}
 }
 
-func TestRetakeKeepsThePhase(t *testing.T) {
+func TestSaveAgainKeepsThePhase(t *testing.T) {
 	t.Run("running", func(t *testing.T) {
 		f := newFake()
 		f.status = &run.Status{Profile: 4}
-		f.summaryOf = "standard taken again (the keyboard as found)"
+		f.summaryOf = "defaults taken again (the keyboard as found)"
 		s, dir := newSupervisor(t, f)
 		serve(t, s)
 		eventually(t, "the loop's status", func() bool { return f.last().Run.Profile == 4 })
-		s.RetakeStandard()
+		s.SaveDefaultsAgain()
 		eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
-		if jobs, doubts, _ := f.asked(); len(jobs) != 1 || jobs[0] != Retake || doubts[0] {
-			t.Fatalf("jobs %v with doubts %v, want one Retake without doubt", jobs, doubts)
+		if jobs, doubts, _ := f.asked(); len(jobs) != 1 || jobs[0] != SaveAgain || doubts[0] {
+			t.Fatalf("jobs %v with doubts %v, want one SaveAgain without doubt", jobs, doubts)
 		}
 		if atRest(t, dir) {
-			t.Fatal("at rest after taking the standard again")
+			t.Fatal("at rest after taking the defaults again")
 		}
 		if !f.sawApplying() {
 			t.Fatal("no Applying state reported")
@@ -1535,7 +1535,7 @@ func TestRetakeKeepsThePhase(t *testing.T) {
 		defer f.mu.Unlock()
 		var noted bool
 		for _, st := range f.states {
-			if st.Phase == Running && st.Note == "standard taken again (the keyboard as found)" && st.Err == "" {
+			if st.Phase == Running && st.Note == "defaults taken again (the keyboard as found)" && st.Err == "" {
 				noted = true
 			}
 		}
@@ -1549,17 +1549,17 @@ func TestRetakeKeepsThePhase(t *testing.T) {
 	})
 	t.Run("at rest", func(t *testing.T) {
 		f := newFake()
-		f.standardErr = errors.New("profile 0: lighting table: no answer")
+		f.defaultsErr = errors.New("profile 0: lighting table: no answer")
 		s, dir := restingSupervisor(t, f)
 		serve(t, s)
 		eventually(t, "Resting", f.resting)
-		s.RetakeStandard()
+		s.SaveDefaultsAgain()
 		eventually(t, "the failure", func() bool { return f.last().Err != "" })
 		if st := f.last(); st.Phase != Resting || !st.Rest || st.Changed || !strings.Contains(st.Err, "lighting table: no answer") {
 			t.Fatalf("state %+v, want Resting with the failure", st)
 		}
-		f.set(func() { f.standardErr = nil })
-		s.RetakeStandard()
+		f.set(func() { f.defaultsErr = nil })
+		s.SaveDefaultsAgain()
 		eventually(t, "the summary", func() bool { return f.last().Note != "" })
 		if st := f.last(); st.Phase != Resting || !st.Rest || st.Err != "" {
 			t.Fatalf("state %+v, want Resting with the summary", st)
@@ -1570,59 +1570,59 @@ func TestRetakeKeepsThePhase(t *testing.T) {
 	})
 }
 
-func TestRequestsWaitForTheStandard(t *testing.T) {
+func TestRequestsWaitForTheDefaults(t *testing.T) {
 	f := newFake()
-	f.standardFor = 300 * time.Millisecond
+	f.defaultsFor = 300 * time.Millisecond
 	s, _ := newSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
-	s.ToStandard()
-	<-f.standards
+	s.RestoreDefaults()
+	<-f.defaultsStarted
 	before := f.nLoaded()
 	s.Reload()
 	eventually(t, "the reload", func() bool { return f.nLoaded() == before+1 })
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.standardEnd.IsZero() {
-		t.Fatal("the reload was carried out before the standard was written")
+	if f.defaultsEnd.IsZero() {
+		t.Fatal("the reload was carried out before the defaults were written")
 	}
-	if at := f.loadedAt[len(f.loadedAt)-1]; at.Before(f.standardEnd) {
-		t.Fatalf("the configuration was loaded %v before the standard was written", f.standardEnd.Sub(at))
+	if at := f.loadedAt[len(f.loadedAt)-1]; at.Before(f.defaultsEnd) {
+		t.Fatalf("the configuration was loaded %v before the defaults were written", f.defaultsEnd.Sub(at))
 	}
 }
 
-// A stop asked while the standard is written waits for it, and the rest it
-// ends in is recorded all the same: the keyboard holds the standard by then.
-func TestStopDuringTheStandard(t *testing.T) {
+// A stop asked while the defaults are written waits for it, and the rest it
+// ends in is recorded all the same: the keyboard holds the defaults by then.
+func TestStopDuringTheDefaults(t *testing.T) {
 	f := newFake()
-	f.standardFor = 200 * time.Millisecond
+	f.defaultsFor = 200 * time.Millisecond
 	s, dir := newSupervisor(t, f)
 	done := serve(t, s)
 	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
-	s.ToStandard()
-	<-f.standards
+	s.RestoreDefaults()
+	<-f.defaultsStarted
 	s.Stop()
 	waitServe(t, done)
 	if !atRest(t, dir) {
-		t.Fatal("not at rest: the standard was written before the stop")
+		t.Fatal("not at rest: the defaults were written before the stop")
 	}
-	if st := f.last(); st.Phase != Stopped || !st.Rest || st.Note != "standard layout written to the KB7" {
+	if st := f.last(); st.Phase != Stopped || !st.Rest || st.Note != "defaults layout written to the KB7" {
 		t.Fatalf("last state %+v, want Stopped at rest with the summary", st)
 	}
 	if n := f.nStarts(); n != 1 {
-		t.Fatalf("%d starts, want no loop after the standard", n)
+		t.Fatalf("%d starts, want no loop after the defaults", n)
 	}
 }
 
 // Without a loop to go back to, a failure leaves the supervisor as it was.
-func TestToStandardFailureWithoutALoop(t *testing.T) {
+func TestRestoreDefaultsFailureWithoutALoop(t *testing.T) {
 	f := newFake()
 	f.loadErr = errors.New("a.toml: profile is required")
-	f.standardErr = errors.New("profile 2: no redraw")
+	f.defaultsErr = errors.New("profile 2: no redraw")
 	s, _ := newSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "Failed", func() bool { return f.last().Phase == Failed })
-	s.ToStandard()
+	s.RestoreDefaults()
 	eventually(t, "the failure", func() bool { return strings.Contains(f.last().Err, "profile 2") })
 	if st := f.last(); st.Phase != Failed || !st.Changed {
 		t.Fatalf("last state %+v, want Failed with the failure and Changed", st)
@@ -1632,19 +1632,19 @@ func TestToStandardFailureWithoutALoop(t *testing.T) {
 	}
 }
 
-func TestStandardSummary(t *testing.T) {
+func TestDefaultsSummary(t *testing.T) {
 	o := ledger.Owner{}
 	for _, c := range []struct {
 		rep  apply.Report
 		want string
 	}{
-		{apply.Report{Written: []byte{0, 1, 2, 3, 4}}, "standard layout written to the KB7"},
-		{apply.Report{Written: []byte{0, 1, 2, 3, 4}, Restored: []ledger.Owner{o, o}}, "standard layout written to the KB7"},
-		{apply.Report{Written: []byte{0, 1, 2, 3, 4}, Notes: []string{"a"}}, "standard layout written to the KB7, 1 note in the log"},
-		{apply.Report{Notes: []string{"a"}}, "nothing written to the KB7: Commander never wrote to it, and the keyboard as it is now is the standard"},
+		{apply.Report{Written: []byte{0, 1, 2, 3, 4}}, "defaults layout written to the KB7"},
+		{apply.Report{Written: []byte{0, 1, 2, 3, 4}, Restored: []ledger.Owner{o, o}}, "defaults layout written to the KB7"},
+		{apply.Report{Written: []byte{0, 1, 2, 3, 4}, Notes: []string{"a"}}, "defaults layout written to the KB7, 1 note in the log"},
+		{apply.Report{Notes: []string{"a"}}, "nothing written to the KB7: Commander never wrote to it, and the keyboard as it is now is the defaults"},
 	} {
-		if got := standardSummary(c.rep); got != c.want {
-			t.Errorf("standardSummary = %q, want %q", got, c.want)
+		if got := defaultsSummary(c.rep); got != c.want {
+			t.Errorf("defaultsSummary = %q, want %q", got, c.want)
 		}
 	}
 }
@@ -1755,7 +1755,7 @@ func TestApplyWhileChangedIsFull(t *testing.T) {
 	}
 }
 
-func TestToStandardWhileChangedDoubts(t *testing.T) {
+func TestRestoreDefaultsWhileChangedDoubts(t *testing.T) {
 	for _, changed := range []bool{true, false} {
 		f := newFake()
 		s, _ := newSupervisor(t, f)
@@ -1764,13 +1764,13 @@ func TestToStandardWhileChangedDoubts(t *testing.T) {
 		if changed {
 			s.checked(true)
 		}
-		s.ToStandard()
+		s.RestoreDefaults()
 		eventually(t, "Resting", f.resting)
 		if _, doubts, _ := f.asked(); len(doubts) != 1 || doubts[0] != changed {
 			t.Fatalf("changed %v: doubts %v", changed, doubts)
 		}
 		if st := f.last(); st.Changed {
-			t.Fatalf("state %+v, want Changed ended by going back to standard", st)
+			t.Fatalf("state %+v, want Changed ended by going back to defaults", st)
 		}
 		s.Stop()
 		eventually(t, "Stopped", func() bool { return f.last().Phase == Stopped && !userHeld() })
@@ -1846,17 +1846,17 @@ func TestPositionsOfTheRealLedger(t *testing.T) {
 	}
 }
 
-// TestStandardMarksItsStates: the Applying state of work for the standard
-// and the state with its outcome say that they are the standard's, and no
+// TestDefaultsMarksItsStates: the Applying state of work for the defaults
+// and the state with its outcome say that they are the defaults', and no
 // state of an Apply or of the loop does.
-func TestStandardMarksItsStates(t *testing.T) {
+func TestDefaultsMarksItsStates(t *testing.T) {
 	f := newFake()
 	f.status = &run.Status{Profile: 4}
-	f.summaryOf = "standard taken again (the keyboard as found)"
+	f.summaryOf = "defaults taken again (the keyboard as found)"
 	s, _ := newSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "the loop's status", func() bool { return f.last().Run.Profile == 4 })
-	s.RetakeStandard()
+	s.SaveDefaultsAgain()
 	eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
 	eventually(t, "the loop's status again", func() bool {
 		st := f.last()
@@ -1874,55 +1874,55 @@ func TestStandardMarksItsStates(t *testing.T) {
 	for _, st := range f.states {
 		switch {
 		case st.Phase == Applying:
-			applying = append(applying, st.Standard)
+			applying = append(applying, st.Defaults)
 		case st.Note != "":
-			noted = append(noted, st.Standard)
-		case st.Standard:
-			t.Errorf("state %+v is marked as the standard's", st)
+			noted = append(noted, st.Defaults)
+		case st.Defaults:
+			t.Errorf("state %+v is marked as the defaults'", st)
 		}
 	}
 	if want := []bool{true, false}; !slices.Equal(applying, want) {
-		t.Errorf("Standard of the Applying states %v, want %v", applying, want)
+		t.Errorf("Defaults of the Applying states %v, want %v", applying, want)
 	}
 	if want := []bool{true, false}; !slices.Equal(noted, want) {
-		t.Errorf("Standard of the states with a note %v, want %v", noted, want)
+		t.Errorf("Defaults of the states with a note %v, want %v", noted, want)
 	}
 }
 
-// TestStandardMarksItsOutcomeAtRest: the outcome of a back to standard is
-// the standard's, a save at rest afterwards is not.
-func TestStandardMarksItsOutcomeAtRest(t *testing.T) {
+// TestDefaultsMarksItsOutcomeAtRest: the outcome of a back to defaults is
+// the defaults', a save at rest afterwards is not.
+func TestDefaultsMarksItsOutcomeAtRest(t *testing.T) {
 	f := newFake()
 	s, _ := newSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
-	s.ToStandard()
+	s.RestoreDefaults()
 	eventually(t, "Resting", f.resting)
-	if st := f.last(); !st.Standard || st.Note == "" {
-		t.Fatalf("state %+v, want the standard's outcome", st)
+	if st := f.last(); !st.Defaults || st.Note == "" {
+		t.Fatalf("state %+v, want the defaults' outcome", st)
 	}
-	if st := s.State(); !st.Standard {
-		t.Fatalf("State() %+v, want the standard's outcome", st)
+	if st := s.State(); !st.Defaults {
+		t.Fatalf("State() %+v, want the defaults' outcome", st)
 	}
 	s.Apply()
 	eventually(t, "the note of an Apply at rest", func() bool { return f.last().Note == RestNote })
-	if st := f.last(); st.Standard {
-		t.Fatalf("state %+v of an Apply at rest is marked as the standard's", st)
+	if st := f.last(); st.Defaults {
+		t.Fatalf("state %+v of an Apply at rest is marked as the defaults'", st)
 	}
 }
 
-// TestStandardMarksAFailure: a failure of work for the standard is its
+// TestDefaultsMarksAFailure: a failure of work for the defaults are its
 // outcome too.
-func TestStandardMarksAFailure(t *testing.T) {
+func TestDefaultsMarksAFailure(t *testing.T) {
 	f := newFake()
-	f.standardErr = errors.New("profile 2: no redraw")
+	f.defaultsErr = errors.New("profile 2: no redraw")
 	s, _ := newSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
-	s.ToStandard()
+	s.RestoreDefaults()
 	eventually(t, "the failure", func() bool { return f.last().Err != "" })
-	if st := f.last(); !st.Standard || st.Phase != Running {
-		t.Fatalf("state %+v, want Running with the standard's failure", st)
+	if st := f.last(); !st.Defaults || st.Phase != Running {
+		t.Fatalf("state %+v, want Running with the defaults' failure", st)
 	}
 }
 
@@ -1960,7 +1960,7 @@ func TestKeepAsIsWithoutTheNoticeDoesNothing(t *testing.T) {
 		if jobs, _, _ := f.asked(); len(jobs) != 0 {
 			t.Fatalf("jobs %v, want none", jobs)
 		}
-		if kind, err := standard.RestKind(dir); err != nil || kind != standard.RestStandard {
+		if kind, err := defaults.RestKind(dir); err != nil || kind != defaults.RestDefaults {
 			t.Fatalf("RestKind = %q, %v, want the rest as it began", kind, err)
 		}
 	})
@@ -1969,7 +1969,7 @@ func TestKeepAsIsWithoutTheNoticeDoesNothing(t *testing.T) {
 // Asked twice for one notice, the keyboard is left as it is once.
 func TestKeepAsIsAskedTwiceRestsOnce(t *testing.T) {
 	f := newFake()
-	f.standardFor = 100 * time.Millisecond
+	f.defaultsFor = 100 * time.Millisecond
 	s, _ := newSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
@@ -2002,24 +2002,24 @@ func TestApplySeesAComparisonReportedDuringTheStop(t *testing.T) {
 	}
 }
 
-// The same for a back to standard: the picture slots are in doubt.
-func TestToStandardSeesAComparisonReportedDuringTheStop(t *testing.T) {
+// The same for a back to defaults: the picture slots are in doubt.
+func TestRestoreDefaultsSeesAComparisonReportedDuringTheStop(t *testing.T) {
 	f := newFake()
 	s, _ := newSupervisor(t, f)
 	f.onStop = func() { s.checked(true) }
 	serve(t, s)
 	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
-	s.ToStandard()
+	s.RestoreDefaults()
 	eventually(t, "Resting", f.resting)
 	if _, doubts, _ := f.asked(); len(doubts) != 1 || !doubts[0] {
-		t.Fatalf("doubts %v, want the back to standard to doubt the slots", doubts)
+		t.Fatalf("doubts %v, want the back to defaults to doubt the slots", doubts)
 	}
 }
 
 // changedMarker returns the reason in the changed marker of dir.
 func changedMarker(t *testing.T, dir string) string {
 	t.Helper()
-	reason, err := standard.Changed(dir)
+	reason, err := defaults.Changed(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2037,10 +2037,10 @@ func TestChangedIsWrittenToTheFolder(t *testing.T) {
 			t.Fatalf("changed marker %q before anything was found", got)
 		}
 		s.checked(true)
-		if st := f.last(); !st.Changed || st.ChangedBy != standard.ChangedFound {
+		if st := f.last(); !st.Changed || st.ChangedBy != defaults.ChangedFound {
 			t.Fatalf("state %+v, want Changed by found", st)
 		}
-		if got := changedMarker(t, dir); got != standard.ChangedFound {
+		if got := changedMarker(t, dir); got != defaults.ChangedFound {
 			t.Fatalf("changed marker %q, want found", got)
 		}
 		s.Apply()
@@ -2053,26 +2053,26 @@ func TestChangedIsWrittenToTheFolder(t *testing.T) {
 			t.Fatalf("changed marker %q after the layout was put back", got)
 		}
 	})
-	t.Run("a back to standard that failed", func(t *testing.T) {
+	t.Run("a back to defaults that failed", func(t *testing.T) {
 		f := newFake()
-		f.standardErr = errors.New("profile 2: no redraw")
+		f.defaultsErr = errors.New("profile 2: no redraw")
 		s, dir := newSupervisor(t, f)
 		serve(t, s)
 		eventually(t, "a start", func() bool { return f.nStarts() == 1 })
-		s.ToStandard()
+		s.RestoreDefaults()
 		eventually(t, "the failure", func() bool { return f.last().Err != "" })
-		if st := f.last(); !st.Changed || st.ChangedBy != standard.ChangedUnfinished {
+		if st := f.last(); !st.Changed || st.ChangedBy != defaults.ChangedUnfinished {
 			t.Fatalf("state %+v, want Changed by unfinished", st)
 		}
-		if got := changedMarker(t, dir); got != standard.ChangedUnfinished {
+		if got := changedMarker(t, dir); got != defaults.ChangedUnfinished {
 			t.Fatalf("changed marker %q, want unfinished", got)
 		}
 		// Done again, it works: the rest begins and the notice ends.
-		f.set(func() { f.standardErr = nil })
-		s.ToStandard()
+		f.set(func() { f.defaultsErr = nil })
+		s.RestoreDefaults()
 		eventually(t, "Resting", f.resting)
-		if st := f.last(); st.Changed || st.ChangedBy != "" || st.RestKind != standard.RestStandard {
-			t.Fatalf("state %+v, want the rest on the standard without a notice", st)
+		if st := f.last(); st.Changed || st.ChangedBy != "" || st.RestKind != defaults.RestDefaults {
+			t.Fatalf("state %+v, want the rest on the defaults without a notice", st)
 		}
 		if got := changedMarker(t, dir); got != "" {
 			t.Fatalf("changed marker %q at rest", got)
@@ -2084,17 +2084,17 @@ func TestChangedIsWrittenToTheFolder(t *testing.T) {
 		s, dir := restingSupervisor(t, f)
 		serve(t, s)
 		eventually(t, "Resting", f.resting)
-		s.BackOn()
+		s.PutProfilesBack()
 		eventually(t, "Running", func() bool { return f.last().Phase == Running })
 		// The rest is ended before the apply; the failure is kept in the
 		// folder instead.
-		if st := f.last(); st.Rest || st.RestKind != "" || !st.Changed || st.ChangedBy != standard.ChangedUnfinished {
+		if st := f.last(); st.Rest || st.RestKind != "" || !st.Changed || st.ChangedBy != defaults.ChangedUnfinished {
 			t.Fatalf("state %+v, want Commander on with Changed by unfinished", st)
 		}
 		if atRest(t, dir) {
 			t.Fatal("still at rest after a back on that failed")
 		}
-		if got := changedMarker(t, dir); got != standard.ChangedUnfinished {
+		if got := changedMarker(t, dir); got != defaults.ChangedUnfinished {
 			t.Fatalf("changed marker %q, want unfinished", got)
 		}
 	})
@@ -2115,12 +2115,12 @@ func TestChangedIsWrittenToTheFolder(t *testing.T) {
 // The notice is up again after a restart, without a new comparison and also
 // when the ledger holds no position.
 func TestChangedSurvivesARestart(t *testing.T) {
-	for _, reason := range []string{standard.ChangedFound, standard.ChangedUnfinished} {
+	for _, reason := range []string{defaults.ChangedFound, defaults.ChangedUnfinished} {
 		t.Run(reason, func(t *testing.T) {
 			f := newFake()
 			f.positions = 0
 			dir := t.TempDir()
-			if err := standard.SetChanged(dir, reason); err != nil {
+			if err := defaults.SetChanged(dir, reason); err != nil {
 				t.Fatal(err)
 			}
 			s, err := New(dir, f.options())
@@ -2146,7 +2146,7 @@ func TestChangedSurvivesARestart(t *testing.T) {
 		f := newFake()
 		dir := t.TempDir()
 		// A folder where the file belongs cannot be read as one.
-		if err := os.MkdirAll(filepath.Join(standard.Dir(dir), "changed"), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Join(defaults.Dir(dir), "changed"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 		s, err := New(dir, f.options())
@@ -2155,7 +2155,7 @@ func TestChangedSurvivesARestart(t *testing.T) {
 		}
 		serve(t, s)
 		eventually(t, "Running", func() bool { return f.last().Phase == Running })
-		if st := f.last(); !st.Changed || st.ChangedBy != standard.ChangedFound {
+		if st := f.last(); !st.Changed || st.ChangedBy != defaults.ChangedFound {
 			t.Fatalf("state %+v, want Changed by found", st)
 		}
 		if f.logged("the changed marker could not be read") != 1 {
@@ -2168,7 +2168,7 @@ func TestChangedSurvivesARestart(t *testing.T) {
 func TestRestKindIsReported(t *testing.T) {
 	f := newFake()
 	dir := t.TempDir()
-	if err := standard.SetRest(dir, standard.RestAsIs); err != nil {
+	if err := defaults.SetRest(dir, defaults.RestAsIs); err != nil {
 		t.Fatal(err)
 	}
 	s, err := New(dir, f.options())
@@ -2177,18 +2177,18 @@ func TestRestKindIsReported(t *testing.T) {
 	}
 	serve(t, s)
 	eventually(t, "Resting", f.resting)
-	if st := f.last(); st.RestKind != standard.RestAsIs {
+	if st := f.last(); st.RestKind != defaults.RestAsIs {
 		t.Fatalf("state %+v, want the keyboard left as it is", st)
 	}
-	s.ToStandard()
+	s.RestoreDefaults()
 	eventually(t, "the summary", func() bool { return f.last().Note != "" })
-	if st := f.last(); !st.Rest || st.RestKind != standard.RestStandard {
-		t.Fatalf("state %+v, want the rest on the standard", st)
+	if st := f.last(); !st.Rest || st.RestKind != defaults.RestDefaults {
+		t.Fatalf("state %+v, want the rest on the defaults", st)
 	}
-	if kind, err := standard.RestKind(dir); err != nil || kind != standard.RestStandard {
-		t.Fatalf("RestKind = %q, %v, want standard", kind, err)
+	if kind, err := defaults.RestKind(dir); err != nil || kind != defaults.RestDefaults {
+		t.Fatalf("RestKind = %q, %v, want defaults", kind, err)
 	}
-	s.BackOn()
+	s.PutProfilesBack()
 	eventually(t, "Running", func() bool { return f.last().Phase == Running })
 	if st := f.last(); st.Rest || st.RestKind != "" {
 		t.Fatalf("state %+v, want no rest and no kind", st)
@@ -2201,7 +2201,7 @@ func TestARestMarkerThatCannotBeReadCountsAsRest(t *testing.T) {
 	f := newFake()
 	dir := t.TempDir()
 	// A folder where the file belongs cannot be read as one.
-	if err := os.MkdirAll(filepath.Join(standard.Dir(dir), "rest"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(defaults.Dir(dir), "rest"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	s, err := New(dir, f.options())
@@ -2232,56 +2232,56 @@ func TestARestMarkerThatCannotBeReadCountsAsRest(t *testing.T) {
 	}
 }
 
-// A back to standard that failed before any table was sent left the keyboard
+// A back to defaults that failed before any table was sent left the keyboard
 // as it was: the failure is reported, and no notice is raised.
-func TestToStandardFailureBeforeAnyWriteRaisesNoNotice(t *testing.T) {
+func TestRestoreDefaultsFailureBeforeAnyWriteRaisesNoNotice(t *testing.T) {
 	t.Run("running", func(t *testing.T) {
 		f := newFake()
-		f.standardErr = errors.New("SwarmII.exe is running; close it first")
+		f.defaultsErr = errors.New("SwarmII.exe is running; close it first")
 		f.noWrite = true
 		s, dir := newSupervisor(t, f)
 		serve(t, s)
 		eventually(t, "a start", func() bool { return f.nStarts() == 1 })
-		s.ToStandard()
+		s.RestoreDefaults()
 		eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
 		eventually(t, "Running", func() bool { return f.last().Phase == Running })
 		st := f.last()
-		if st.Err != "back to standard stopped: SwarmII.exe is running; close it first" || st.Changed || st.ChangedBy != "" || st.Rest {
+		if st.Err != "back to defaults stopped: SwarmII.exe is running; close it first" || st.Changed || st.ChangedBy != "" || st.Rest {
 			t.Fatalf("last state %+v, want Running with the failure and no notice", st)
 		}
 		if got := changedMarker(t, dir); got != "" {
 			t.Fatalf("changed marker %q, want none", got)
 		}
 		if atRest(t, dir) {
-			t.Fatal("at rest after a failed back to standard")
+			t.Fatal("at rest after a failed back to defaults")
 		}
 	})
 	// A notice that was up stays as it was.
 	t.Run("with the notice up", func(t *testing.T) {
 		f := newFake()
-		f.standardErr = errors.New("SwarmII.exe is running; close it first")
+		f.defaultsErr = errors.New("SwarmII.exe is running; close it first")
 		f.noWrite = true
 		s, dir := newSupervisor(t, f)
 		serve(t, s)
 		eventually(t, "a start", func() bool { return f.nStarts() == 1 })
 		s.checked(true)
-		s.ToStandard()
+		s.RestoreDefaults()
 		eventually(t, "the failure", func() bool { return f.last().Err != "" })
-		if st := f.last(); !st.Changed || st.ChangedBy != standard.ChangedFound {
+		if st := f.last(); !st.Changed || st.ChangedBy != defaults.ChangedFound {
 			t.Fatalf("last state %+v, want the notice kept as found", st)
 		}
-		if got := changedMarker(t, dir); got != standard.ChangedFound {
+		if got := changedMarker(t, dir); got != defaults.ChangedFound {
 			t.Fatalf("changed marker %q, want found", got)
 		}
 	})
 	t.Run("at rest", func(t *testing.T) {
 		f := newFake()
-		f.standardErr = errors.New("the keyboard was not found")
+		f.defaultsErr = errors.New("the keyboard was not found")
 		f.noWrite = true
 		s, dir := restingSupervisor(t, f)
 		serve(t, s)
 		eventually(t, "Resting", f.resting)
-		s.ToStandard()
+		s.RestoreDefaults()
 		eventually(t, "the failure", func() bool { return f.last().Err != "" })
 		if st := f.last(); st.Phase != Resting || !st.Rest || st.Changed {
 			t.Fatalf("last state %+v, want the rest kept and no notice", st)

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-package standard
+package defaults
 
 import (
 	"bytes"
@@ -95,7 +95,7 @@ func TestSaveThenLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range fileNames() {
-		got, err := os.ReadFile(filepath.Join(dir, "standard", name))
+		got, err := os.ReadFile(filepath.Join(dir, "defaults", name))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -108,7 +108,7 @@ func TestSaveThenLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(entries) != len(fileNames())+1 {
-		t.Errorf("standard/ holds %d files, want the sixteen tables and standard.toml", len(entries))
+		t.Errorf("defaults/ holds %d files, want the sixteen tables and defaults.toml", len(entries))
 	}
 	s, got, err := Load(dir)
 	if err != nil {
@@ -136,14 +136,14 @@ func TestSaveRefusesWhatCannotBeLoaded(t *testing.T) {
 		t.Error("an unknown kind was saved")
 	}
 	if _, err := os.Stat(Dir(dir)); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("a refused Save left standard/ behind (stat: %v)", err)
+		t.Errorf("a refused Save left defaults/ behind (stat: %v)", err)
 	}
 }
 
 func TestLoadWithoutASnapshot(t *testing.T) {
 	empty := t.TempDir()
 	rest := t.TempDir()
-	if err := SetRest(rest, RestStandard); err != nil {
+	if err := SetRest(rest, RestDefaults); err != nil {
 		t.Fatal(err)
 	}
 	for _, dir := range []string{empty, rest} {
@@ -227,7 +227,7 @@ func TestReplaceKeepsTheOld(t *testing.T) {
 	if err := Save(dir, Factory(), Info{Taken: t0, Version: "1.2.3", Kind: KindFactory}); err != nil {
 		t.Fatal(err)
 	}
-	if err := SetRest(dir, RestStandard); err != nil {
+	if err := SetRest(dir, RestDefaults); err != nil {
 		t.Fatal(err)
 	}
 	old := tree(t, Dir(dir))
@@ -319,17 +319,17 @@ func TestRest(t *testing.T) {
 	if kind, err := RestKind(dir); err != nil || kind != "" {
 		t.Errorf("RestKind = %q, %v in an empty folder", kind, err)
 	}
-	if err := SetRest(dir, RestStandard); err != nil {
+	if err := SetRest(dir, RestDefaults); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "standard", "rest")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "defaults", "rest")); err != nil {
 		t.Error(err)
 	}
 	if on, err := AtRest(dir); err != nil || !on {
-		t.Errorf("AtRest = %v, %v after SetRest(RestStandard)", on, err)
+		t.Errorf("AtRest = %v, %v after SetRest(RestDefaults)", on, err)
 	}
-	if kind, err := RestKind(dir); err != nil || kind != RestStandard {
-		t.Errorf("RestKind = %q, %v after SetRest(RestStandard)", kind, err)
+	if kind, err := RestKind(dir); err != nil || kind != RestDefaults {
+		t.Errorf("RestKind = %q, %v after SetRest(RestDefaults)", kind, err)
 	}
 	// The kind follows the rest that began last.
 	if err := SetRest(dir, RestAsIs); err != nil {
@@ -365,16 +365,16 @@ func TestRest(t *testing.T) {
 	if err := Save(dir, Factory(), Info{Taken: t0, Version: "1.2.3", Kind: KindFactory}); err != nil {
 		t.Fatal(err)
 	}
-	if err := SetRest(dir, RestStandard); err != nil {
+	if err := SetRest(dir, RestDefaults); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := Load(dir); err != nil {
-		t.Errorf("Load after SetRest(RestStandard): %v", err)
+		t.Errorf("Load after SetRest(RestDefaults): %v", err)
 	}
 }
 
 // A marker written before the kind was recorded is empty: that rest began
-// with the standard written back.
+// with the defaults written back.
 func TestRestKindOfAnOldMarker(t *testing.T) {
 	for _, content := range []string{"", "\n", "something else\n"} {
 		dir := t.TempDir()
@@ -387,8 +387,8 @@ func TestRestKindOfAnOldMarker(t *testing.T) {
 		if on, err := AtRest(dir); err != nil || !on {
 			t.Errorf("marker %q: AtRest = %v, %v", content, on, err)
 		}
-		if kind, err := RestKind(dir); err != nil || kind != RestStandard {
-			t.Errorf("marker %q: RestKind = %q, %v, want %q", content, kind, err, RestStandard)
+		if kind, err := RestKind(dir); err != nil || kind != RestDefaults {
+			t.Errorf("marker %q: RestKind = %q, %v, want %q", content, kind, err, RestDefaults)
 		}
 	}
 }
@@ -414,7 +414,7 @@ func TestChanged(t *testing.T) {
 		t.Errorf(`SetChanged("") in an empty folder: %v`, err)
 	}
 	if _, err := os.Stat(Dir(dir)); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("removing a marker that is not there made standard/ (stat: %v)", err)
+		t.Errorf("removing a marker that is not there made defaults/ (stat: %v)", err)
 	}
 	for _, reason := range []string{ChangedFound, ChangedUnfinished, ChangedFound} {
 		if err := SetChanged(dir, reason); err != nil {
@@ -424,9 +424,9 @@ func TestChanged(t *testing.T) {
 			t.Errorf("Changed = %q, %v after SetChanged(%q)", got, err, reason)
 		}
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "standard", "changed"))
+	data, err := os.ReadFile(filepath.Join(dir, "defaults", "changed"))
 	if err != nil || strings.TrimSpace(string(data)) != "found" {
-		t.Errorf("standard/changed holds %q, %v, want the one word found", data, err)
+		t.Errorf("defaults/changed holds %q, %v, want the one word found", data, err)
 	}
 	if err := SetChanged(dir, "other"); err == nil {
 		t.Error("an unknown reason was recorded")
@@ -450,7 +450,7 @@ func TestChanged(t *testing.T) {
 		t.Errorf("RestKind = %q, %v after the changed marker was removed", kind, err)
 	}
 	if _, _, err := Load(dir); !errors.Is(err, ErrNone) {
-		t.Errorf("Load: err = %v, want ErrNone with only markers in standard/", err)
+		t.Errorf("Load: err = %v, want ErrNone with only markers in defaults/", err)
 	}
 }
 
@@ -478,18 +478,18 @@ func TestChangedWithAnUnknownWord(t *testing.T) {
 	}
 }
 
-// When the new snapshot cannot be written, the old one is the standard
+// When the new snapshot cannot be written, the old one is the defaults
 // again: its files are moved back and what was written of the new one is
 // removed.
 func TestReplaceKeepsTheOldWhenWritingFails(t *testing.T) {
-	for _, failAt := range []string{"names.bin", "p2-types.bin", "standard.toml"} {
+	for _, failAt := range []string{"names.bin", "p2-types.bin", "defaults.toml"} {
 		t.Run(failAt, func(t *testing.T) {
 			dir := t.TempDir()
 			old := Info{Taken: t0, Version: "1.2.3", Kind: KindFactory}
 			if err := Save(dir, Factory(), old); err != nil {
 				t.Fatal(err)
 			}
-			if err := SetRest(dir, RestStandard); err != nil {
+			if err := SetRest(dir, RestDefaults); err != nil {
 				t.Fatal(err)
 			}
 			before := tree(t, dir)
@@ -507,7 +507,7 @@ func TestReplaceKeepsTheOldWhenWritingFails(t *testing.T) {
 				t.Fatalf("Replace = %q, %v, want the write error naming %s", kept, err, failAt)
 			}
 			if kept != "" {
-				t.Errorf("kept = %q, want none: the old standard is back in place", kept)
+				t.Errorf("kept = %q, want none: the old defaults are back in place", kept)
 			}
 			s, got, err := Load(dir)
 			if err != nil {

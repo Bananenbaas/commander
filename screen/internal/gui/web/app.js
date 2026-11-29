@@ -80,7 +80,7 @@
           editors().forEach(function (e) {
             e.ed.refresh();
           });
-          refreshStandard();
+          refreshDefaults();
         }
       }
       return;
@@ -321,7 +321,7 @@
       }
       if (kb.rest && !st.failed) {
         // At rest Commander leaves the keyboard alone: its own words ("KB7
-        // at rest \u00b7 standard layout" or "KB7 at rest \u00b7 left as it
+        // at rest \u00b7 defaults layout" or "KB7 at rest \u00b7 left as it
         // is"), and no green dot.
         cls = "dot";
         text = str(st.status);
@@ -377,7 +377,7 @@
         }
         app.savedAtRest = false;
         render();
-        refreshStandard();
+        refreshDefaults();
       };
       whenSaved(go);
     });
@@ -436,9 +436,9 @@
   var profilePanel = el("div", "tabpanel");
   var mixer = null;
   var mixerPanel = el("div", "tabpanel");
-  // The Standard tab is no editor: it has nothing to save.
-  var standardTab = null;
-  var standardPanel = el("div", "tabpanel");
+  // The Defaults tab is no editor: it has nothing to save.
+  var defaultsTab = null;
+  var defaultsPanel = el("div", "tabpanel");
   // The game profile pages share one editor the same way.
   var game = null;
 
@@ -697,14 +697,14 @@
     { id: "lighting", label: "Lighting" },
     { id: "mixer", label: "Mixer" },
     { id: "profile", label: "Profile" },
-    { id: "standard", label: "Standard" }
+    { id: "defaults", label: "Defaults" }
   ];
 
-  // refreshStandard has the Standard tab read the standard again while it
+  // refreshDefaults has the Defaults tab read the defaults again while it
   // shows: when it is selected, and after every state event.
-  function refreshStandard() {
-    if (standardTab && app.page === "kb7" && app.tab === "standard") {
-      standardTab.refresh();
+  function refreshDefaults() {
+    if (defaultsTab && app.page === "kb7" && app.tab === "defaults") {
+      defaultsTab.refresh();
     }
   }
 
@@ -808,7 +808,7 @@
   }
   notice.appendChild(noticeText);
   var noticeBtns = [
-    noticeButton("notice:backOn", "btn primary", "Put my layout back", "backOn", "Could not put the layout back"),
+    noticeButton("notice:putProfilesBack", "btn primary", "Put my layout back", "putProfilesBack", "Could not put the layout back"),
     noticeButton("notice:keepAsIs", "btn", "Leave the keyboard as it is", "keepAsIs", "Could not leave the keyboard as it is")
   ];
   notice.appendChild(noticeActs);
@@ -967,7 +967,7 @@
         profileEd.refresh();
       }
       render();
-      refreshStandard();
+      refreshDefaults();
       if (focus) {
         var b = document.getElementById("tab-" + id);
         if (b) {
@@ -1026,17 +1026,17 @@
         panel = el("div", "tabpanel");
         panel.appendChild(el("p", "note error", "The Mixer tab could not be loaded."));
       }
-    } else if (app.tab === "standard") {
-      // The standard is the keyboard's, not the configuration's: the tab
+    } else if (app.tab === "defaults") {
+      // The defaults are the keyboard's, not the configuration's: the tab
       // shows also without profiles and while the folder does not load.
-      if (standardTab) {
-        panel = standardPanel;
-        if (panel.firstChild !== standardTab.node) {
-          panel.replaceChildren(standardTab.node);
+      if (defaultsTab) {
+        panel = defaultsPanel;
+        if (panel.firstChild !== defaultsTab.node) {
+          panel.replaceChildren(defaultsTab.node);
         }
       } else {
         panel = el("div", "tabpanel");
-        panel.appendChild(el("p", "note error", "The Standard tab could not be loaded."));
+        panel.appendChild(el("p", "note error", "The Defaults tab could not be loaded."));
       }
     } else if (str(st.loadError)) {
       panel = el("div", "tabpanel");
@@ -1501,8 +1501,8 @@
       atRest: atRest
     });
   }
-  if (window.CommanderStandard) {
-    standardTab = window.CommanderStandard.create({
+  if (window.CommanderDefaults) {
+    defaultsTab = window.CommanderDefaults.create({
       call: call, el: el, plainError: plainError,
       state: function () {
         return app.state;
@@ -1522,7 +1522,7 @@
       editors().forEach(function (e) {
         e.ed.refresh();
       });
-      refreshStandard();
+      refreshDefaults();
     }
   });
 

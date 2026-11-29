@@ -331,7 +331,7 @@ func menu(sup *supervisor.Supervisor, dir, exe string, logf func(string, ...any)
 			Visible: func() bool { return sup.State().Rest },
 			OnClick: func() {
 				logf("Commander back on chosen")
-				sup.BackOn()
+				sup.PutProfilesBack()
 			},
 		},
 		{Separator: true},

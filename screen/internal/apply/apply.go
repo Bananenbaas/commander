@@ -77,11 +77,11 @@ type Report struct {
 	Restored          []ledger.Owner // positions given back their original contents
 	Lighting          []byte         // profiles whose stored lighting was written
 	Renamed           []Rename       // profiles given a new name
-	Written           []byte         // profiles whose standard tables were written
+	Written           []byte         // profiles whose defaults tables were written
 	Notes             []string       // things the user should know about
-	// Began is set once WriteStandard has sent its first table to the
+	// Began is set once WriteDefaults has sent its first table to the
 	// keyboard, also when that write failed: from then on the keyboard may
-	// hold part of the standard.
+	// hold part of the defaults.
 	Began bool
 	// On is the profile Apply left the keyboard on, or NoProfile when that
 	// is not known: no profile was given to start from and none was switched

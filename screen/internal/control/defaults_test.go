@@ -11,21 +11,21 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/run"
-	"github.com/Bananenbaas/commander/screen/internal/standard"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
-// standardCalls are the five calls for the standard; the last four hand a
+// defaultsCalls are the five calls for the defaults; the last four hand a
 // request to Commander.
-var standardCalls = []string{"standard", "toStandard", "backOn", "keepAsIs", "retakeStandard"}
+var defaultsCalls = []string{"defaults", "restoreDefaults", "putProfilesBack", "keepAsIs", "saveDefaultsAgain"}
 
-// standardService is a Service whose fake has a factory standard taken on
+// defaultsService is a Service whose fake has a factory defaults taken on
 // 29 November 2026, and counts the reloads and applies it is asked for.
-func standardService(t *testing.T) (*Service, *fake, *counts) {
+func defaultsService(t *testing.T) (*Service, *fake, *counts) {
 	t.Helper()
 	f := &fake{
-		info:   standard.Info{Taken: time.Date(2026, 11, 29, 17, 11, 0, 0, time.Local), Kind: standard.KindFactory},
+		info:   defaults.Info{Taken: time.Date(2026, 11, 29, 17, 11, 0, 0, time.Local), Kind: defaults.KindFactory},
 		infoOK: true,
 	}
 	c := &counts{}
@@ -35,10 +35,10 @@ func standardService(t *testing.T) (*Service, *fake, *counts) {
 	return newService(t, d), f, c
 }
 
-func TestStandardCall(t *testing.T) {
-	s, _, _ := standardService(t)
+func TestDefaultsCall(t *testing.T) {
+	s, _, _ := defaultsService(t)
 	s.SetState(running)
-	got := call(t, s, "standard", `{"device":"kb7"}`)
+	got := call(t, s, "defaults", `{"device":"kb7"}`)
 	want := map[string]any{
 		"device": "kb7", "exists": true, "taken": "2026-11-29", "kind": "factory",
 		"rest": false, "changed": false, "busy": false,
@@ -48,35 +48,35 @@ func TestStandardCall(t *testing.T) {
 	}
 }
 
-func TestStandardCallWithoutASnapshot(t *testing.T) {
-	s, f, _ := standardService(t)
-	f.info, f.infoOK = standard.Info{}, false
-	got := call(t, s, "standard", `{"device":"kb7"}`)
+func TestDefaultsCallWithoutASnapshot(t *testing.T) {
+	s, f, _ := defaultsService(t)
+	f.info, f.infoOK = defaults.Info{}, false
+	got := call(t, s, "defaults", `{"device":"kb7"}`)
 	if got["exists"] != false || got["taken"] != "" || got["kind"] != "" || got["device"] != "kb7" {
-		t.Errorf("got %v, want no standard", got)
+		t.Errorf("got %v, want no defaults", got)
 	}
 }
 
-func TestStandardCallBuiltin(t *testing.T) {
-	s, f, _ := standardService(t)
-	f.info = standard.Info{Kind: standard.KindBuiltin}
-	got := call(t, s, "standard", `{"device":"kb7"}`)
+func TestDefaultsCallBuiltin(t *testing.T) {
+	s, f, _ := defaultsService(t)
+	f.info = defaults.Info{Kind: defaults.KindBuiltin}
+	got := call(t, s, "defaults", `{"device":"kb7"}`)
 	if got["exists"] != true || got["taken"] != "" || got["kind"] != "builtin" {
-		t.Errorf("got %v, want the builtin standard without a date", got)
+		t.Errorf("got %v, want the builtin defaults without a date", got)
 	}
 }
 
-func TestStandardCallReportsAFailure(t *testing.T) {
-	s, f, _ := standardService(t)
-	f.infoErr = errors.New("standard.toml: line 2: bad key")
-	_, err := s.Handle(context.Background(), "standard", nil)
-	if err == nil || !strings.HasPrefix(err.Error(), "standard: ") || !strings.Contains(err.Error(), "bad key") {
-		t.Errorf("err = %v, want the failure of reading the standard", err)
+func TestDefaultsCallReportsAFailure(t *testing.T) {
+	s, f, _ := defaultsService(t)
+	f.infoErr = errors.New("defaults.toml: line 2: bad key")
+	_, err := s.Handle(context.Background(), "defaults", nil)
+	if err == nil || !strings.HasPrefix(err.Error(), "defaults: ") || !strings.Contains(err.Error(), "bad key") {
+		t.Errorf("err = %v, want the failure of reading the defaults", err)
 	}
 }
 
-func TestStandardCallCarriesRestAndChanged(t *testing.T) {
-	s, _, _ := standardService(t)
+func TestDefaultsCallCarriesRestAndChanged(t *testing.T) {
+	s, _, _ := defaultsService(t)
 	none := run.Status{Profile: -1}
 	cases := []struct {
 		st                  supervisor.State
@@ -90,22 +90,22 @@ func TestStandardCallCarriesRestAndChanged(t *testing.T) {
 	}
 	for _, c := range cases {
 		s.SetState(c.st)
-		got := call(t, s, "standard", "")
+		got := call(t, s, "defaults", "")
 		if got["rest"] != c.rest || got["changed"] != c.changed || got["busy"] != c.busy {
 			t.Errorf("%+v: got %v, want rest %v, changed %v, busy %v", c.st, got, c.rest, c.changed, c.busy)
 		}
 	}
 }
 
-func TestStandardRequests(t *testing.T) {
+func TestDefaultsRequests(t *testing.T) {
 	want := map[string]requests{
-		"toStandard":     {toStandard: 1},
-		"backOn":         {backOn: 1},
-		"keepAsIs":       {keepAsIs: 1},
-		"retakeStandard": {retake: 1},
+		"restoreDefaults":   {restoreDefaults: 1},
+		"putProfilesBack":   {putProfilesBack: 1},
+		"keepAsIs":          {keepAsIs: 1},
+		"saveDefaultsAgain": {saveAgain: 1},
 	}
-	for _, name := range standardCalls[1:] {
-		s, f, c := standardService(t)
+	for _, name := range defaultsCalls[1:] {
+		s, f, c := defaultsService(t)
 		got := call(t, s, name, `{"device":"kb7"}`)
 		if !reflect.DeepEqual(got, map[string]any{"ok": true}) {
 			t.Errorf("%s: got %v, want ok", name, got)
@@ -119,9 +119,9 @@ func TestStandardRequests(t *testing.T) {
 	}
 }
 
-func TestStandardCallsRefuseAnotherDevice(t *testing.T) {
-	for _, name := range standardCalls {
-		s, f, _ := standardService(t)
+func TestDefaultsCallsRefuseAnotherDevice(t *testing.T) {
+	for _, name := range defaultsCalls {
+		s, f, _ := defaultsService(t)
 		for _, args := range []string{`{"device":"displaypad"}`, `{"device":""}`, `{"device":7}`, `x`} {
 			_, err := s.Handle(context.Background(), name, json.RawMessage(args))
 			if err == nil || !strings.HasPrefix(err.Error(), name+": ") {
@@ -147,12 +147,12 @@ func TestStandardCallsRefuseAnotherDevice(t *testing.T) {
 	}
 }
 
-func TestStandardCallsWithoutCommander(t *testing.T) {
+func TestDefaultsCallsWithoutCommander(t *testing.T) {
 	d := (&fake{}).deps(writeFolder(t))
-	d.StandardInfo, d.ToStandard, d.BackOn, d.KeepAsIs, d.RetakeStandard = nil, nil, nil, nil, nil
+	d.DefaultsInfo, d.RestoreDefaults, d.PutProfilesBack, d.KeepAsIs, d.SaveDefaultsAgain = nil, nil, nil, nil, nil
 	s := newService(t, d)
 	want := map[string]any{"ok": false, "error": "Not available."}
-	for _, name := range standardCalls {
+	for _, name := range defaultsCalls {
 		if got := call(t, s, name, `{"device":"kb7"}`); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: got %v, want %v", name, got, want)
 		}

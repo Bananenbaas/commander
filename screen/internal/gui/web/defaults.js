@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 "use strict";
 
-// The KB7 page's Standard tab: what the keyboard was before Commander, the
+// The KB7 page's Defaults tab: what the keyboard was before Commander, the
 // way back to it, the rest, and Commander back on. The tab edits nothing and
-// has nothing to save: it reads the standard with one call and hands every
+// has nothing to save: it reads the defaults with one call and hands every
 // request to Commander, which does the work and reports how it ended with
 // the state. Built with createElement and textContent only.
 
@@ -14,10 +14,10 @@
   // keyboard before the tab stops waiting for its outcome.
   var START_MS = 10000;
 
-  var NONE = "Commander takes the standard the first time it puts buttons on the KB7.";
-  var BUILTIN = "Commander did not see this keyboard before it changed it. Standard is the factory layout.";
-  var ASK_STANDARD = "Put the KB7 back to standard? Its buttons, names and stored lighting go back to what they were before Commander. Pictures and backgrounds stay as they are. Commander then leaves the KB7 alone until you turn it back on.";
-  var ASK_RETAKE = "Take the standard again? What the KB7 holds now becomes the standard. The standard taken before is kept in the configuration folder.";
+  var NONE = "Commander takes the defaults the first time it puts buttons on the KB7.";
+  var BUILTIN = "Commander did not see this keyboard before it changed it. Defaults is the factory layout.";
+  var ASK_RESTORE = "Put the KB7 back to defaults? Its buttons, names and stored lighting go back to what they were before Commander. Pictures and backgrounds stay as they are. Commander then leaves the KB7 alone until you turn it back on.";
+  var ASK_SAVE = "Take the defaults again? What the KB7 holds now becomes the defaults. The defaults taken before is kept in the configuration folder.";
   var HOLDS_LAYOUT = "The KB7 holds Commander's layout now.";
 
   // Plain functions, no page involved.
@@ -39,7 +39,7 @@
     return Number(m[3]) + " " + month + " " + m[1];
   }
 
-  // kindLine says in words what kind of standard it is.
+  // kindLine says in words what kind of defaults it is.
   function kindLine(kind) {
     if (kind === "factory" || kind === "builtin") {
       return "factory layout";
@@ -50,7 +50,7 @@
     return "";
   }
 
-  // takenLine is the status line of the tab for the answer of the standard
+  // takenLine is the status line of the tab for the answer of the defaults
   // call.
   function takenLine(info) {
     if (!info || typeof info !== "object" || !info.exists) {
@@ -69,7 +69,7 @@
       parts.push(kind);
     }
     if (parts.length === 0) {
-      return "Commander has a standard for the KB7.";
+      return "Commander has a defaults for the KB7.";
     }
     var line = parts.join(" \u00b7 ");
     return line.charAt(0).toUpperCase() + line.slice(1);
@@ -112,18 +112,18 @@
     n.hidden = !text;
   }
 
-  // The Standard tab. api: call, el, plainError, and state() for the state
-  // as Commander last gave it. refresh reads the standard again; the page
+  // The Defaults tab. api: call, el, plainError, and state() for the state
+  // as Commander last gave it. refresh reads the defaults again; the page
   // calls it when the tab is selected and after every state event while the
   // tab shows.
 
-  function createStandard(api) {
+  function createDefaults(api) {
     var el = api.el;
 
     var sd = {
-      info: null, // the answer of the standard call
+      info: null, // the answer of the defaults call
       loadError: "",
-      asking: "", // the question that shows: "", "standard" or "retake"
+      asking: "", // the question that shows: "", "restore" or "save"
       running: "", // the request whose call runs
       error: "", // why the last request did not go through
       // A request Commander took: its outcome comes with the state.
@@ -199,7 +199,7 @@
     var problem = el("p", "note error");
     problem.hidden = true;
 
-    var aboutSec = section("Standard");
+    var aboutSec = section("Defaults");
     var intro = el("p", "pline", "The keyboard as it was before Commander.");
     var status = el("p", "pline");
     status.setAttribute("aria-live", "polite");
@@ -210,16 +210,16 @@
     working.hidden = true;
 
     var toRow = el("div", "row sact");
-    var toBtn = btn("Back to standard", "btn", function () {
-      ask("standard");
+    var toBtn = btn("Back to defaults", "btn", function () {
+      ask("restore");
     });
     var toHint = el("span", "shint", "Commander stops using the KB7 until you turn it back on.");
     toHint.id = "sd-to-hint";
     toBtn.setAttribute("aria-describedby", "sd-to-hint");
     add(toRow, toBtn, toHint);
 
-    var toAsk = question("Back to standard", "Back to standard", "Keep Commander on", function () {
-      request("toStandard", "Could not go back to standard", toBtn);
+    var toAsk = question("Back to defaults", "Back to defaults", "Keep Commander on", function () {
+      request("restoreDefaults", "Could not go back to defaults", toBtn);
     }, function () {
       keep(toBtn);
     });
@@ -231,7 +231,7 @@
     var onBtn = btn("Commander back on", "btn primary", function () {
       if (!blocked()) {
         sd.asking = "";
-        request("backOn", "Could not turn Commander back on", onBtn);
+        request("putProfilesBack", "Could not turn Commander back on", onBtn);
       }
     });
     var onHint = el("span", "shint", "Puts your buttons, names, lighting and pictures back.");
@@ -245,19 +245,19 @@
     failure.hidden = true;
 
     var foot = el("div", "sfoot");
-    var pictures = el("p", "pline", "Pictures and backgrounds are not part of the standard.");
-    var retakeBtn = btn("Take the standard again from the keyboard as it is now", "linkbtn", function () {
-      ask("retake");
+    var pictures = el("p", "pline", "Pictures and backgrounds are not part of the defaults.");
+    var saveBtn = btn("Take the defaults again from the keyboard as it is now", "linkbtn", function () {
+      ask("save");
     });
-    add(foot, pictures, retakeBtn);
+    add(foot, pictures, saveBtn);
 
-    var retakeAsk = question("Take the standard again", "Take the standard again", "Keep the standard", function () {
-      request("retakeStandard", "Could not take the standard again", retakeBtn);
+    var saveAsk = question("Take the defaults again", "Take the defaults again", "Keep the defaults", function () {
+      request("saveDefaultsAgain", "Could not take the defaults again", saveBtn);
     }, function () {
-      keep(retakeBtn);
+      keep(saveBtn);
     });
 
-    add(node, problem, aboutSec.node, working, toRow, toAsk.box, rest, failure, foot, retakeAsk.box);
+    add(node, problem, aboutSec.node, working, toRow, toAsk.box, rest, failure, foot, saveAsk.box);
 
     // What Commander says now
 
@@ -267,7 +267,7 @@
     }
 
     // flag is a yes or no the state carries for the keyboard; while the
-    // state does not have it, the answer of the standard call is used.
+    // state does not have it, the answer of the defaults call is used.
     function flag(name) {
       var st = state();
       var kb = st && st.keyboard && typeof st.keyboard === "object" ? st.keyboard : null;
@@ -337,14 +337,14 @@
       var changed = flag("changed");
       var off = blocked();
       setText(problem, sd.loadError);
-      setText(status, sd.info ? takenLine(sd.info) : (sd.loadError ? "" : "Reading the standard"));
+      setText(status, sd.info ? takenLine(sd.info) : (sd.loadError ? "" : "Reading the defaults"));
       setText(working, busy() ? "Working on the KB7" : "");
 
       hold(toBtn, off, false);
-      toAsk.box.hidden = sd.asking !== "standard";
-      setText(toAsk.text, ASK_STANDARD);
+      toAsk.box.hidden = sd.asking !== "restore";
+      setText(toAsk.text, ASK_RESTORE);
       var now = active();
-      hold(toAsk.go, off && now !== "toStandard", now === "toStandard");
+      hold(toAsk.go, off && now !== "restoreDefaults", now === "restoreDefaults");
       hold(toAsk.keep, !!sd.running, false);
 
       // The button goes away with the rest: the focus moves on rather than
@@ -354,18 +354,18 @@
       }
       rest.hidden = !atRest;
       setText(restText, restLine(atRest));
-      hold(onBtn, off && now !== "backOn", now === "backOn");
+      hold(onBtn, off && now !== "putProfilesBack", now === "putProfilesBack");
 
       setText(failure, sd.error);
 
-      hold(retakeBtn, off, false);
-      retakeAsk.box.hidden = sd.asking !== "retake";
-      // Commander's own layout becomes the standard when it is what the
+      hold(saveBtn, off, false);
+      saveAsk.box.hidden = sd.asking !== "save";
+      // Commander's own layout becomes the defaults when it is what the
       // keyboard holds: said only when that is so.
       var holds = !atRest && !changed && !!(sd.info && sd.info.exists);
-      setText(retakeAsk.text, ASK_RETAKE + (holds ? " " + HOLDS_LAYOUT : ""));
-      hold(retakeAsk.go, off && now !== "retakeStandard", now === "retakeStandard");
-      hold(retakeAsk.keep, !!sd.running, false);
+      setText(saveAsk.text, ASK_SAVE + (holds ? " " + HOLDS_LAYOUT : ""));
+      hold(saveAsk.go, off && now !== "saveDefaultsAgain", now === "saveDefaultsAgain");
+      hold(saveAsk.keep, !!sd.running, false);
     }
 
     // Reading
@@ -373,15 +373,15 @@
     function load() {
       sd.gen += 1;
       var gen = sd.gen;
-      api.call("standard", { device: DEVICE }).then(function (res) {
+      api.call("defaults", { device: DEVICE }).then(function (res) {
         if (gen !== sd.gen) {
           return;
         }
         res = res && typeof res === "object" ? res : {};
         if (res.ok === false) {
-          // Commander has no standard to tell about.
+          // Commander has no defaults to tell about.
           sd.info = null;
-          sd.loadError = refusal("Could not read the standard", res);
+          sd.loadError = refusal("Could not read the defaults", res);
         } else {
           sd.info = res;
           sd.loadError = "";
@@ -391,17 +391,17 @@
         if (gen !== sd.gen) {
           return;
         }
-        sd.loadError = api.plainError("Could not read the standard", err);
+        sd.loadError = api.plainError("Could not read the defaults", err);
         draw();
       });
     }
 
     // own says whether the error the state carries is that of the request
-    // the tab sent. Commander marks the error of work for the standard;
+    // the tab sent. Commander marks the error of work for the defaults;
     // turning Commander back on is an apply, whose error has no such mark.
     function own(st) {
       var from = str(st.errorFrom);
-      return sd.sentName === "backOn" ? from !== "standard" : from === "standard";
+      return sd.sentName === "putProfilesBack" ? from !== "defaults" : from === "defaults";
     }
 
     // outcome looks in the state for how a request that Commander took has
@@ -442,7 +442,7 @@
       }
     }
 
-    // refresh takes what the state says now and reads the standard again.
+    // refresh takes what the state says now and reads the defaults again.
     function refresh() {
       settle();
       outcome();
@@ -459,7 +459,7 @@
       sd.asking = what;
       sd.error = "";
       draw();
-      (what === "standard" ? toAsk.keep : retakeAsk.keep).focus();
+      (what === "restore" ? toAsk.keep : saveAsk.keep).focus();
     }
 
     // keep closes a question without doing anything; the focus goes back to
@@ -523,5 +523,5 @@
     return { node: node, refresh: refresh };
   }
 
-  window.CommanderStandard = { create: createStandard, logic: logic };
+  window.CommanderDefaults = { create: createDefaults, logic: logic };
 })();

@@ -19,10 +19,10 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/audio"
 	"github.com/Bananenbaas/commander/screen/internal/bridge"
+	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/run"
-	"github.com/Bananenbaas/commander/screen/internal/standard"
 	"github.com/Bananenbaas/commander/screen/internal/store"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
@@ -60,31 +60,31 @@ type Deps struct {
 	// Running lists every running process; nil: none.
 	Running func() ([]procs.Proc, error)
 
-	// StandardInfo says what the standard of the keyboard is; ok is false
+	// DefaultsInfo says what the defaults of the keyboard is; ok is false
 	// when there is none yet. It reads the folder, never the keyboard.
-	StandardInfo func() (info standard.Info, ok bool, err error)
-	// ToStandard, BackOn, KeepAsIs and RetakeStandard ask the supervisor for
+	DefaultsInfo func() (info defaults.Info, ok bool, err error)
+	// RestoreDefaults, PutProfilesBack, KeepAsIs and SaveDefaultsAgain ask the supervisor for
 	// what their names say; the outcome comes with the state. Each of these
 	// five may be nil: its call then answers that it is not available.
-	ToStandard     func()
-	BackOn         func()
-	KeepAsIs       func()
-	RetakeStandard func()
+	RestoreDefaults   func()
+	PutProfilesBack   func()
+	KeepAsIs          func()
+	SaveDefaultsAgain func()
 }
 
 // Service answers the window's calls and queues its events.
 type Service struct {
 	d Deps
 
-	mu     sync.Mutex // guards st, stdErr, pending and closed; never held across Load or a send
+	mu     sync.Mutex // guards st, defaultsErr, pending and closed; never held across Load or a send
 	st     supervisor.State
 	closed bool
-	// stdErr is the error of the last state that carried one of work for
-	// the standard, kept for as long as the states that follow carry the
+	// defaultsErr is the error of the last state that carried one of work for
+	// the defaults, kept for as long as the states that follow carry the
 	// same text; "" otherwise. The supervisor marks only one state, and
 	// only the newest state reaches the window: the loop's next status
 	// report, with the same error and no mark, may overtake it.
-	stdErr string
+	defaultsErr string
 	// pending is the newest State the worker has not turned into an event
 	// yet, valid while hasPending.
 	pending    supervisor.State
@@ -274,11 +274,11 @@ func (s *Service) SetState(st supervisor.State) {
 	}
 	s.st = st
 	switch {
-	case st.Standard && st.Err != "":
-		s.stdErr = st.Err
-	case st.Err != s.stdErr:
-		// The error changed or went: what comes next is not the standard's.
-		s.stdErr = ""
+	case st.Defaults && st.Err != "":
+		s.defaultsErr = st.Err
+	case st.Err != s.defaultsErr:
+		// The error changed or went: what comes next is not the defaults'.
+		s.defaultsErr = ""
 	}
 	s.pending, s.hasPending = st, true
 	s.mu.Unlock()
@@ -288,8 +288,8 @@ func (s *Service) SetState(st supervisor.State) {
 	}
 }
 
-// errorFrom says whose error st carries: errorFromStandard when the state
-// marks it as that of work for the standard, or when it is still the text
+// errorFrom says whose error st carries: errorFromDefaults when the state
+// marks it as that of work for the defaults, or when it is still the text
 // of the last error that was marked so; "" otherwise.
 func (s *Service) errorFrom(st supervisor.State) string {
 	if st.Err == "" {
@@ -297,8 +297,8 @@ func (s *Service) errorFrom(st supervisor.State) string {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if st.Standard || st.Err == s.stdErr {
-		return errorFromStandard
+	if st.Defaults || st.Err == s.defaultsErr {
+		return errorFromDefaults
 	}
 	return ""
 }
@@ -407,12 +407,12 @@ func StatusText(st supervisor.State) string {
 	case supervisor.Stopped:
 		return "stopped"
 	case supervisor.Resting:
-		// What the keyboard holds while Commander rests: the standard that
+		// What the keyboard holds while Commander rests: the defaults that
 		// was written back, or whatever something else left on it.
-		if st.RestKind == standard.RestAsIs {
+		if st.RestKind == defaults.RestAsIs {
 			return "KB7 at rest \u00b7 left as it is"
 		}
-		return "KB7 at rest \u00b7 standard layout"
+		return "KB7 at rest \u00b7 defaults layout"
 	}
 	return st.Phase.String()
 }
@@ -428,7 +428,7 @@ type keyboardInfo struct {
 	// Changed: the keyboard no longer holds the layout, and the player has
 	// not chosen yet what to do.
 	Changed bool `json:"changed"`
-	// ChangedBy says why: standard.ChangedFound, standard.ChangedUnfinished
+	// ChangedBy says why: defaults.ChangedFound, defaults.ChangedUnfinished
 	// or "" (see supervisor.State.ChangedBy).
 	ChangedBy string `json:"changedBy"`
 }
@@ -454,9 +454,9 @@ type desktopInfo struct {
 	KB7  int    `json:"kb7"`
 }
 
-// errorFromStandard is stateInfo.ErrorFrom for an error of work for the
-// standard.
-const errorFromStandard = "standard"
+// errorFromDefaults is stateInfo.ErrorFrom for an error of work for the
+// defaults.
+const errorFromDefaults = "defaults"
 
 type stateInfo struct {
 	Version string `json:"version"`
@@ -464,8 +464,8 @@ type stateInfo struct {
 	Status  string `json:"status"`
 	Failed  bool   `json:"failed"`
 	Error   string `json:"error"`
-	// ErrorFrom says whose Error it is: errorFromStandard for the outcome
-	// of work for the standard, for as long as that error stays (see
+	// ErrorFrom says whose Error it is: errorFromDefaults for the outcome
+	// of work for the defaults, for as long as that error stays (see
 	// Service.errorFrom), "" for anything else and without an error. The
 	// window uses it to show an error only where it belongs.
 	ErrorFrom string        `json:"errorFrom"`
@@ -669,16 +669,16 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 		return s.newProfile()
 	case "deleteProfile":
 		return s.deleteProfile(args)
-	case "standard":
-		return s.standardInfo(args)
-	case "toStandard":
-		return s.standardRequest(call, args, s.d.ToStandard)
-	case "backOn":
-		return s.standardRequest(call, args, s.d.BackOn)
+	case "defaults":
+		return s.defaultsInfo(args)
+	case "restoreDefaults":
+		return s.defaultsRequest(call, args, s.d.RestoreDefaults)
+	case "putProfilesBack":
+		return s.defaultsRequest(call, args, s.d.PutProfilesBack)
 	case "keepAsIs":
-		return s.standardRequest(call, args, s.d.KeepAsIs)
-	case "retakeStandard":
-		return s.standardRequest(call, args, s.d.RetakeStandard)
+		return s.defaultsRequest(call, args, s.d.KeepAsIs)
+	case "saveDefaultsAgain":
+		return s.defaultsRequest(call, args, s.d.SaveDefaultsAgain)
 	case "openFolder":
 		if err := s.d.Open(s.d.Dir); err != nil {
 			return nil, fmt.Errorf("openFolder: %w", err)

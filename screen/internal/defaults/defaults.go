@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Package standard holds the standard of a keyboard: the names table and
+// Package defaults holds the defaults of a keyboard: the names table and
 // every profile's button, type and lighting tables as the keyboard held them
 // before Commander first wrote to it. It knows the factory tables, tells a
-// factory standard from one that was found, keeps the snapshot in standard/
+// factory defaults from one that was found, keeps the snapshot in defaults/
 // in the configuration folder and keeps the two markers there: the one that
 // says Commander is at rest for the keyboard, and the one that says the
 // keyboard no longer holds Commander's layout.
 //
 // The package has no keyboard code: reading a snapshot from the keyboard and
 // writing it back are the apply package's.
-package standard
+package defaults
 
 import (
 	"bytes"
@@ -26,7 +26,7 @@ import (
 // Profiles is the number of profiles the keyboard holds.
 const Profiles = 5
 
-// The kinds of a standard.
+// The kinds of defaults.
 const (
 	KindFactory = "factory" // every table equals the factory tables built in
 	KindFound   = "found"   // read from the keyboard, not the factory layout
@@ -41,15 +41,15 @@ type Snapshot struct {
 	Lights  [Profiles]*proto.Table11
 }
 
-// Info is what standard.toml holds.
+// Info is what defaults.toml holds.
 type Info struct {
-	Taken   time.Time // zero for a builtin standard never written to disk
+	Taken   time.Time // zero for a builtin defaults never written to disk
 	Version string    // the Commander version that took it
 	Kind    string
 }
 
 // ErrNone says the folder holds no snapshot.
-var ErrNone = errors.New("standard: no snapshot")
+var ErrNone = errors.New("defaults: no snapshot")
 
 // factoryFS holds the tables read from a keyboard after a full reset in
 // Swarm II (2026-11-29), each file exactly as read. All five profiles are
@@ -58,7 +58,7 @@ var ErrNone = errors.New("standard: no snapshot")
 //go:embed factory
 var factoryFS embed.FS
 
-// The files of a snapshot, in the factory folder and in standard/ alike.
+// The files of a snapshot, in the factory folder and in defaults/ alike.
 const namesFile = "names.bin"
 
 func buttonsFile(p int) string { return fmt.Sprintf("p%d-buttons.bin", p) }
@@ -81,13 +81,13 @@ func load(fsys fs.FS) (*Snapshot, error) {
 	read := func(name string) ([]byte, error) {
 		data, err := fs.ReadFile(fsys, name)
 		if err != nil {
-			return nil, fmt.Errorf("standard: %s: %w", name, err)
+			return nil, fmt.Errorf("defaults: %s: %w", name, err)
 		}
 		return data, nil
 	}
-	bad := func(name string, err error) error { return fmt.Errorf("standard: %s: %w", name, err) }
+	bad := func(name string, err error) error { return fmt.Errorf("defaults: %s: %w", name, err) }
 	wrong := func(name string, got byte, p int) error {
-		return fmt.Errorf("standard: %s: the table is for profile %d, want %d", name, got, p)
+		return fmt.Errorf("defaults: %s: the table is for profile %d, want %d", name, got, p)
 	}
 
 	s := new(Snapshot)
@@ -155,7 +155,7 @@ func Factory() *Snapshot {
 	return s
 }
 
-// Builtin is the standard of a keyboard Commander did not see before it
+// Builtin is the defaults of a keyboard Commander did not see before it
 // changed it: the factory tables, with each name field zero-filled after its
 // name. The measured names table holds leftover bytes after each name, which
 // mean nothing on another keyboard.
@@ -201,25 +201,25 @@ func Kind(s *Snapshot) string {
 // place it is in.
 func (s *Snapshot) Check() error {
 	if s == nil {
-		return errors.New("standard: the snapshot is missing")
+		return errors.New("defaults: the snapshot is missing")
 	}
 	if s.Names == nil {
-		return errors.New("standard: the names table is missing")
+		return errors.New("defaults: the names table is missing")
 	}
 	for p := range Profiles {
 		switch {
 		case s.Buttons[p] == nil:
-			return fmt.Errorf("standard: profile %d: the button table is missing", p)
+			return fmt.Errorf("defaults: profile %d: the button table is missing", p)
 		case s.Types[p] == nil:
-			return fmt.Errorf("standard: profile %d: the type table is missing", p)
+			return fmt.Errorf("defaults: profile %d: the type table is missing", p)
 		case s.Lights[p] == nil:
-			return fmt.Errorf("standard: profile %d: the lighting table is missing", p)
+			return fmt.Errorf("defaults: profile %d: the lighting table is missing", p)
 		case int(s.Buttons[p].Profile()) != p:
-			return fmt.Errorf("standard: profile %d: its button table is for profile %d", p, s.Buttons[p].Profile())
+			return fmt.Errorf("defaults: profile %d: its button table is for profile %d", p, s.Buttons[p].Profile())
 		case int(s.Types[p].Profile()) != p:
-			return fmt.Errorf("standard: profile %d: its type table is for profile %d", p, s.Types[p].Profile())
+			return fmt.Errorf("defaults: profile %d: its type table is for profile %d", p, s.Types[p].Profile())
 		case int(s.Lights[p].Profile()) != p:
-			return fmt.Errorf("standard: profile %d: its lighting table is for profile %d", p, s.Lights[p].Profile())
+			return fmt.Errorf("defaults: profile %d: its lighting table is for profile %d", p, s.Lights[p].Profile())
 		}
 	}
 	return nil

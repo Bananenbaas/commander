@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-package standard
+package defaults
 
 import (
 	"bytes"
@@ -15,15 +15,15 @@ import (
 )
 
 const (
-	dirName     = "standard"
-	infoFile    = "standard.toml"
+	dirName     = "defaults"
+	infoFile    = "defaults.toml"
 	restFile    = "rest"
 	changedFile = "changed"
 )
 
 // How a rest began, the one word the rest marker holds.
 const (
-	RestStandard = "standard" // the standard was written back to the keyboard
+	RestDefaults = "defaults" // the defaults were written back to the keyboard
 	RestAsIs     = "asis"     // the keyboard was left as something else made it
 )
 
@@ -34,12 +34,12 @@ const (
 	ChangedUnfinished = "unfinished" // work of Commander's on the keyboard did not finish
 )
 
-// Dir is the folder of the standard in the configuration folder config. It
+// Dir is the folder of the defaults in the configuration folder config. It
 // holds the snapshot, the snapshots that were replaced, the rest marker and
 // the changed marker.
 func Dir(config string) string { return filepath.Join(config, dirName) }
 
-// fileInfo is standard.toml. The time is kept as text, so the file reads
+// fileInfo is defaults.toml. The time is kept as text, so the file reads
 // taken = "2026-11-29T17:11:05+01:00".
 type fileInfo struct {
 	Taken   string `toml:"taken"`
@@ -53,7 +53,7 @@ func checkInfo(info Info) error {
 	case KindFactory, KindFound, KindBuiltin:
 		return nil
 	}
-	return fmt.Errorf("standard: unknown kind %q", info.Kind)
+	return fmt.Errorf("defaults: unknown kind %q", info.Kind)
 }
 
 // put writes data to name in dir atomically: a temporary file ".<name>.tmp-*"
@@ -91,7 +91,7 @@ func put(dir, name string, data []byte) error {
 	return nil
 }
 
-// exists reports whether config holds a standard.toml, which is what makes a
+// exists reports whether config holds a defaults.toml, which is what makes a
 // snapshot: it is written last and moved away first.
 func exists(config string) (bool, error) {
 	_, err := os.Stat(filepath.Join(Dir(config), infoFile))
@@ -101,11 +101,11 @@ func exists(config string) (bool, error) {
 	return err == nil, err
 }
 
-// putFile writes one file of standard/; the tests replace it to let a write
+// putFile writes one file of defaults/; the tests replace it to let a write
 // fail part-way.
 var putFile = put
 
-// write puts the sixteen tables and then standard.toml in standard/.
+// write puts the sixteen tables and then defaults.toml in defaults/.
 func write(config string, s *Snapshot, info Info) error {
 	dir := Dir(config)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -119,24 +119,24 @@ func write(config string, s *Snapshot, info Info) error {
 	}
 	for _, name := range fileNames() {
 		if err := putFile(dir, name, tables[name]); err != nil {
-			return fmt.Errorf("standard: %s: %w", name, err)
+			return fmt.Errorf("defaults: %s: %w", name, err)
 		}
 	}
 	var buf bytes.Buffer
 	fi := fileInfo{Taken: info.Taken.Format(time.RFC3339Nano), Version: info.Version, Kind: info.Kind}
 	if err := toml.NewEncoder(&buf).Encode(fi); err != nil {
-		return fmt.Errorf("standard: %s: %w", infoFile, err)
+		return fmt.Errorf("defaults: %s: %w", infoFile, err)
 	}
 	if err := putFile(dir, infoFile, buf.Bytes()); err != nil {
-		return fmt.Errorf("standard: %s: %w", infoFile, err)
+		return fmt.Errorf("defaults: %s: %w", infoFile, err)
 	}
 	return nil
 }
 
-// Save stores s as the standard of config: every table as Bytes gives it,
-// which for a table that was read is exactly what was read, and standard.toml
+// Save stores s as the defaults of config: every table as Bytes gives it,
+// which for a table that was read is exactly what was read, and defaults.toml
 // last, so that its presence means the snapshot is complete. It refuses when
-// the folder holds a snapshot already: a standard is never replaced without
+// the folder holds a snapshot already: the defaults are never replaced without
 // the player asking (see Replace).
 func Save(config string, s *Snapshot, info Info) error {
 	if err := s.Check(); err != nil {
@@ -150,13 +150,13 @@ func Save(config string, s *Snapshot, info Info) error {
 		return err
 	}
 	if have {
-		return fmt.Errorf("standard: %s holds a snapshot already; it is not replaced", Dir(config))
+		return fmt.Errorf("defaults: %s holds a snapshot already; it is not replaced", Dir(config))
 	}
 	return write(config, s, info)
 }
 
-// Replace stores s as the standard of config in place of the one it holds.
-// The old files are moved to a folder standard/replaced-<date>, or
+// Replace stores s as the defaults of config in place of the one it holds.
+// The old files are moved to a folder defaults/replaced-<date>, or
 // replaced-<date>-2 and so on when that exists, before the new ones are
 // written; kept is that folder. The date is the day s was taken. Without a
 // snapshot to replace it saves like Save and kept is empty. The markers stay
@@ -164,7 +164,7 @@ func Save(config string, s *Snapshot, info Info) error {
 //
 // When the new snapshot cannot be written, the old files are moved back and
 // what was written of the new one is removed, so that Load gives the old
-// standard again; kept is then empty. Only when that fails too is kept the
+// defaults again; kept is then empty. Only when that fails too is kept the
 // folder the old files are still in.
 func Replace(config string, s *Snapshot, info Info) (kept string, err error) {
 	if err := s.Check(); err != nil {
@@ -199,13 +199,13 @@ func Replace(config string, s *Snapshot, info Info) (kept string, err error) {
 			return "", err
 		}
 	}
-	// standard.toml goes first: from here on the folder holds no snapshot
+	// defaults.toml goes first: from here on the folder holds no snapshot
 	// until the new one is complete. A table file that is missing made the
 	// old snapshot unusable already; what is left of it is still kept.
 	for _, name := range append([]string{infoFile}, fileNames()...) {
 		err := os.Rename(filepath.Join(dir, name), filepath.Join(kept, name))
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return kept, fmt.Errorf("standard: keeping %s: %w", name, err)
+			return kept, fmt.Errorf("defaults: keeping %s: %w", name, err)
 		}
 	}
 	werr := write(config, s, info)
@@ -213,14 +213,14 @@ func Replace(config string, s *Snapshot, info Info) (kept string, err error) {
 		return kept, nil
 	}
 	if err := putBack(dir, kept); err != nil {
-		return kept, errors.Join(werr, fmt.Errorf("standard: the standard taken before is in %s and could not be put back: %w", kept, err))
+		return kept, errors.Join(werr, fmt.Errorf("defaults: the defaults taken before is in %s and could not be put back: %w", kept, err))
 	}
 	return "", werr
 }
 
 // putBack undoes a Replace whose write failed: it removes what was written
 // of the new snapshot from dir, moves the files in kept back and removes
-// kept. standard.toml goes back last, as its presence says the snapshot is
+// kept. defaults.toml goes back last, as its presence says the snapshot is
 // complete.
 func putBack(dir, kept string) error {
 	names := append(fileNames(), infoFile)
@@ -238,7 +238,7 @@ func putBack(dir, kept string) error {
 	return os.Remove(kept)
 }
 
-// ReadInfo reads standard.toml of config. Without that file there is no
+// ReadInfo reads defaults.toml of config. Without that file there is no
 // snapshot and it returns ErrNone.
 func ReadInfo(config string) (Info, error) {
 	data, err := os.ReadFile(filepath.Join(Dir(config), infoFile))
@@ -246,24 +246,24 @@ func ReadInfo(config string) (Info, error) {
 		return Info{}, ErrNone
 	}
 	if err != nil {
-		return Info{}, fmt.Errorf("standard: %s: %w", infoFile, err)
+		return Info{}, fmt.Errorf("defaults: %s: %w", infoFile, err)
 	}
 	var fi fileInfo
 	if err := toml.Unmarshal(data, &fi); err != nil {
-		return Info{}, fmt.Errorf("standard: %s: %w", infoFile, err)
+		return Info{}, fmt.Errorf("defaults: %s: %w", infoFile, err)
 	}
 	taken, err := time.Parse(time.RFC3339Nano, fi.Taken)
 	if err != nil {
-		return Info{}, fmt.Errorf("standard: %s: taken: %w", infoFile, err)
+		return Info{}, fmt.Errorf("defaults: %s: taken: %w", infoFile, err)
 	}
 	info := Info{Taken: taken, Version: fi.Version, Kind: fi.Kind}
 	if err := checkInfo(info); err != nil {
-		return Info{}, fmt.Errorf("standard: %s: unknown kind %q", infoFile, fi.Kind)
+		return Info{}, fmt.Errorf("defaults: %s: unknown kind %q", infoFile, fi.Kind)
 	}
 	return info, nil
 }
 
-// Load reads the snapshot of config. Without standard.toml there is none and
+// Load reads the snapshot of config. Without defaults.toml there is none and
 // it returns ErrNone; a snapshot with a table file that is missing, has
 // another length, a wrong sum or another profile's number is an error that
 // names the file.
@@ -279,7 +279,7 @@ func Load(config string) (*Snapshot, Info, error) {
 	return s, info, nil
 }
 
-// Resolve is the standard of a folder: the snapshot on disk; without one,
+// Resolve is the defaults of a folder: the snapshot on disk; without one,
 // Builtin with KindBuiltin when managed (the ledger is not Untouched, so
 // Commander changed this keyboard before it could take a snapshot), else
 // ErrNone. It writes nothing.
@@ -300,19 +300,19 @@ func readMarker(config, name string) (word string, ok bool, err error) {
 		return "", false, nil
 	}
 	if err != nil {
-		return "", false, fmt.Errorf("standard: %s: %w", name, err)
+		return "", false, fmt.Errorf("defaults: %s: %w", name, err)
 	}
 	return strings.TrimSpace(string(data)), true, nil
 }
 
-// setMarker writes word to the marker name of config, creating standard/
+// setMarker writes word to the marker name of config, creating defaults/
 // when needed, or removes the marker when word is empty; removing one that
 // is not there is no error.
 func setMarker(config, name, word string) error {
 	if word == "" {
 		err := os.Remove(filepath.Join(Dir(config), name))
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("standard: %s: %w", name, err)
+			return fmt.Errorf("defaults: %s: %w", name, err)
 		}
 		return nil
 	}
@@ -320,13 +320,13 @@ func setMarker(config, name, word string) error {
 		return err
 	}
 	if err := put(Dir(config), name, []byte(word+"\n")); err != nil {
-		return fmt.Errorf("standard: %s: %w", name, err)
+		return fmt.Errorf("defaults: %s: %w", name, err)
 	}
 	return nil
 }
 
 // AtRest reports whether Commander is at rest for the keyboard of config:
-// standard/rest exists. That the file is there is the whole state; the word
+// defaults/rest exists. That the file is there is the whole state; the word
 // in it only says how the rest began (see RestKind). An error means the
 // marker may be there and could not be looked at: the caller must then leave
 // the keyboard alone, as at rest.
@@ -338,10 +338,10 @@ func AtRest(config string) (bool, error) {
 	return err == nil, err
 }
 
-// RestKind says how the rest of config began: RestStandard or RestAsIs, and
+// RestKind says how the rest of config began: RestDefaults or RestAsIs, and
 // "" when Commander is not at rest. A marker that is empty or holds another
-// word, as one written before the kind was recorded, is RestStandard: the
-// only rest there was then began with the standard written back.
+// word, as one written before the kind was recorded, is RestDefaults: the
+// only rest there was then began with the defaults written back.
 func RestKind(config string) (string, error) {
 	word, ok, err := readMarker(config, restFile)
 	if err != nil || !ok {
@@ -350,22 +350,22 @@ func RestKind(config string) (string, error) {
 	if word == RestAsIs {
 		return RestAsIs, nil
 	}
-	return RestStandard, nil
+	return RestDefaults, nil
 }
 
-// SetRest starts the rest of config with how it began, RestStandard or
-// RestAsIs, or ends it when kind is empty. Starting it creates standard/
+// SetRest starts the rest of config with how it began, RestDefaults or
+// RestAsIs, or ends it when kind is empty. Starting it creates defaults/
 // when needed; ending a rest that is not on is no error.
 func SetRest(config, kind string) error {
 	switch kind {
-	case "", RestStandard, RestAsIs:
+	case "", RestDefaults, RestAsIs:
 		return setMarker(config, restFile, kind)
 	}
-	return fmt.Errorf("standard: unknown kind of rest %q", kind)
+	return fmt.Errorf("defaults: unknown kind of rest %q", kind)
 }
 
 // Changed says why the keyboard of config does not hold Commander's layout:
-// ChangedFound or ChangedUnfinished, and "" when standard/changed does not
+// ChangedFound or ChangedUnfinished, and "" when defaults/changed does not
 // exist, which is a keyboard that holds the layout as far as Commander
 // knows. A marker with no word or another one is ChangedFound: that it is
 // there says that the keyboard changed.
@@ -389,5 +389,5 @@ func SetChanged(config, reason string) error {
 	case "", ChangedFound, ChangedUnfinished:
 		return setMarker(config, changedFile, reason)
 	}
-	return fmt.Errorf("standard: unknown reason %q for a changed keyboard", reason)
+	return fmt.Errorf("defaults: unknown reason %q for a changed keyboard", reason)
 }

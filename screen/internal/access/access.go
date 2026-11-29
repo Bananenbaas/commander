@@ -13,11 +13,11 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/apply"
+	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/keyboard"
 	"github.com/Bananenbaas/commander/screen/internal/ledger"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
-	"github.com/Bananenbaas/commander/screen/internal/standard"
 )
 
 // LedgerName is the ledger file in the configuration folder.
@@ -86,27 +86,27 @@ func LoadLedger(dir string) (*ledger.Ledger, func() error, error) {
 	return l, func() error { return l.Save(path) }, nil
 }
 
-// TakeStandard takes the standard of the keyboard before an apply's first
+// TakeDefaults takes the defaults of the keyboard before an apply's first
 // write, when the folder has none and its ledger is untouched (see
-// apply.EnsureStandard). version is the version of the program that takes
+// apply.EnsureDefaults). version is the version of the program that takes
 // it, "dev" when empty. taken says what was taken, as a line for the log or
 // the command line, and is empty when nothing was. An error means the
-// standard could not be read in full: the caller must write nothing.
-func TakeStandard(kb apply.Keyboard, l *ledger.Ledger, dir, version string) (taken string, err error) {
+// defaults could not be read in full: the caller must write nothing.
+func TakeDefaults(kb apply.Keyboard, l *ledger.Ledger, dir, version string) (taken string, err error) {
 	if version == "" {
 		version = "dev"
 	}
-	ok, err := apply.EnsureStandard(kb, l, dir, standard.Info{Taken: time.Now(), Version: version})
+	ok, err := apply.EnsureDefaults(kb, l, dir, defaults.Info{Taken: time.Now(), Version: version})
 	if err != nil {
-		return "", fmt.Errorf("the standard could not be taken, nothing was written: %w", err)
+		return "", fmt.Errorf("the defaults could not be taken, nothing was written: %w", err)
 	}
 	if !ok {
 		return "", nil
 	}
-	if info, err := standard.ReadInfo(dir); err == nil && info.Kind == standard.KindFactory {
-		return "standard taken (factory layout)", nil
+	if info, err := defaults.ReadInfo(dir); err == nil && info.Kind == defaults.KindFactory {
+		return "defaults taken (factory layout)", nil
 	}
-	return "standard taken (the keyboard as found)", nil
+	return "defaults taken (the keyboard as found)", nil
 }
 
 // SaveAfter saves the ledger once more, whether or not the work failed, and

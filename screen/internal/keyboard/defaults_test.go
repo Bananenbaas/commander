@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/device"
-	"github.com/Bananenbaas/commander/screen/internal/standard"
 )
 
 // timed wraps a spy and records when each feature report was set, by the
@@ -23,13 +23,13 @@ func (d *timed) SetFeature(b []byte) error {
 	return d.spy.SetFeature(b)
 }
 
-// Writing the standard back sends the tables themselves and nothing else: in
+// Writing the defaults back sends the tables themselves and nothing else: in
 // particular not the keyboard's own reset command (report 0xa5), and not the
 // per-position type report (0x35). This is one profile's worth of it, with
 // the factory tables.
-func TestStandardWritesSendOnlyKnownReports(t *testing.T) {
+func TestDefaultsWritesSendOnlyKnownReports(t *testing.T) {
 	const profile = 1
-	s := standard.Factory()
+	s := defaults.Factory()
 	f := &device.Fake{}
 	// The status reads after the names and the lighting table.
 	f.QueueFeature(ready(), ready())

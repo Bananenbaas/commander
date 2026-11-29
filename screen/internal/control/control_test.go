@@ -13,9 +13,9 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/bridge"
+	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/run"
-	"github.com/Bananenbaas/commander/screen/internal/standard"
 	"github.com/Bananenbaas/commander/screen/internal/store"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
@@ -77,16 +77,16 @@ type fake struct {
 	tag, url           string
 	checkErr           error
 
-	// What StandardInfo answers, and how often each request for the
-	// standard was handed over.
-	info    standard.Info
+	// What DefaultsInfo answers, and how often each request for the
+	// defaults was handed over.
+	info    defaults.Info
 	infoOK  bool
 	infoErr error
 	asked   requests
 }
 
-// requests counts the requests for the standard handed to Commander.
-type requests struct{ toStandard, backOn, keepAsIs, retake int }
+// requests counts the requests for the defaults handed to Commander.
+type requests struct{ restoreDefaults, putProfilesBack, keepAsIs, saveAgain int }
 
 func (f *fake) deps(dir string) Deps {
 	return Deps{
@@ -118,11 +118,11 @@ func (f *fake) deps(dir string) Deps {
 		Open:    func(p string) error { f.opened = append(f.opened, p); return nil },
 		LogPath: "/logs/commander.log",
 
-		StandardInfo:   func() (standard.Info, bool, error) { return f.info, f.infoOK, f.infoErr },
-		ToStandard:     func() { f.asked.toStandard++ },
-		BackOn:         func() { f.asked.backOn++ },
-		KeepAsIs:       func() { f.asked.keepAsIs++ },
-		RetakeStandard: func() { f.asked.retake++ },
+		DefaultsInfo:      func() (defaults.Info, bool, error) { return f.info, f.infoOK, f.infoErr },
+		RestoreDefaults:   func() { f.asked.restoreDefaults++ },
+		PutProfilesBack:   func() { f.asked.putProfilesBack++ },
+		KeepAsIs:          func() { f.asked.keepAsIs++ },
+		SaveDefaultsAgain: func() { f.asked.saveAgain++ },
 	}
 }
 
@@ -563,14 +563,14 @@ func TestStateCarriesRestAndChanged(t *testing.T) {
 	s.SetState(supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true})
 	m := call(t, s, "state", "")
 	kb = m["keyboard"].(map[string]any)
-	if m["phase"] != "resting" || m["status"] != "KB7 at rest \u00b7 standard layout" || m["failed"] != false {
+	if m["phase"] != "resting" || m["status"] != "KB7 at rest \u00b7 defaults layout" || m["failed"] != false {
 		t.Errorf("at rest: head %v", m)
 	}
 	if kb["rest"] != true || kb["changed"] != false || kb["connected"] != false {
 		t.Errorf("at rest: keyboard %v, want rest true, changed and connected false", kb)
 	}
 
-	for _, by := range []string{standard.ChangedFound, standard.ChangedUnfinished} {
+	for _, by := range []string{defaults.ChangedFound, defaults.ChangedUnfinished} {
 		s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Changed: true, ChangedBy: by})
 		kb = call(t, s, "state", "")["keyboard"].(map[string]any)
 		if kb["rest"] != false || kb["changed"] != true || kb["connected"] != true || kb["changedBy"] != by {
@@ -579,7 +579,7 @@ func TestStateCarriesRestAndChanged(t *testing.T) {
 	}
 }
 
-// The state says whose error it carries: that of work for the standard, or
+// The state says whose error it carries: that of work for the defaults, or
 // of anything else.
 func TestStateSaysWhereItsErrorIsFrom(t *testing.T) {
 	s := newService(t, (&fake{}).deps(writeFolder(t)))
@@ -590,11 +590,11 @@ func TestStateSaysWhereItsErrorIsFrom(t *testing.T) {
 	}{
 		{running, ""},
 		{supervisor.State{Phase: supervisor.Running, Run: none, Err: "buttons not applied: x"}, ""},
-		{supervisor.State{Phase: supervisor.Running, Run: none, Err: "back to standard stopped: x", Standard: true}, "standard"},
-		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Err: "the standard was not taken again: x", Standard: true}, "standard"},
-		// Work for the standard that went well carries no error to place.
-		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "standard layout written to the KB7", Standard: true}, ""},
-		{supervisor.State{Phase: supervisor.Applying, Run: none, Standard: true}, ""},
+		{supervisor.State{Phase: supervisor.Running, Run: none, Err: "back to defaults stopped: x", Defaults: true}, "defaults"},
+		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Err: "the defaults were not taken again: x", Defaults: true}, "defaults"},
+		// Work for the defaults that went well carries no error to place.
+		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "defaults layout written to the KB7", Defaults: true}, ""},
+		{supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true}, ""},
 	} {
 		s.SetState(c.st)
 		if got := call(t, s, "state", "")["errorFrom"]; got != c.want {
@@ -604,59 +604,59 @@ func TestStateSaysWhereItsErrorIsFrom(t *testing.T) {
 }
 
 func TestStatusTextAtRest(t *testing.T) {
-	st := supervisor.State{Phase: supervisor.Resting, Run: run.Status{Profile: -1}, Rest: true, RestKind: standard.RestStandard}
-	if got, want := StatusText(st), "KB7 at rest \u00b7 standard layout"; got != want {
+	st := supervisor.State{Phase: supervisor.Resting, Run: run.Status{Profile: -1}, Rest: true, RestKind: defaults.RestDefaults}
+	if got, want := StatusText(st), "KB7 at rest \u00b7 defaults layout"; got != want {
 		t.Errorf("StatusText = %q, want %q", got, want)
 	}
 	// The text is that of the phase, also with an error or a note beside it.
 	st.Err, st.Note = "Commander stays at rest: x", supervisor.RestNote
-	if got, want := StatusText(st), "KB7 at rest \u00b7 standard layout"; got != want {
+	if got, want := StatusText(st), "KB7 at rest \u00b7 defaults layout"; got != want {
 		t.Errorf("StatusText with an error = %q, want %q", got, want)
 	}
-	// A keyboard that was left as it is does not hold the standard layout.
-	st = supervisor.State{Phase: supervisor.Resting, Run: run.Status{Profile: -1}, Rest: true, RestKind: standard.RestAsIs}
+	// A keyboard that was left as it is does not hold the defaults layout.
+	st = supervisor.State{Phase: supervisor.Resting, Run: run.Status{Profile: -1}, Rest: true, RestKind: defaults.RestAsIs}
 	if got, want := StatusText(st), "KB7 at rest \u00b7 left as it is"; got != want {
 		t.Errorf("StatusText = %q, want %q", got, want)
 	}
-	// A rest whose beginning is not known reads as one on the standard, as
+	// A rest whose beginning is not known reads as one on the defaults, as
 	// every rest was before the kind was recorded.
 	st.RestKind = ""
-	if got, want := StatusText(st), "KB7 at rest \u00b7 standard layout"; got != want {
+	if got, want := StatusText(st), "KB7 at rest \u00b7 defaults layout"; got != want {
 		t.Errorf("StatusText without a kind = %q, want %q", got, want)
 	}
 }
 
 func TestStateStatusFollowsTheKindOfRest(t *testing.T) {
 	s := newService(t, (&fake{}).deps(writeFolder(t)))
-	s.SetState(supervisor.State{Phase: supervisor.Resting, Run: run.Status{Profile: -1}, Rest: true, RestKind: standard.RestAsIs})
+	s.SetState(supervisor.State{Phase: supervisor.Resting, Run: run.Status{Profile: -1}, Rest: true, RestKind: defaults.RestAsIs})
 	if m := call(t, s, "state", ""); m["status"] != "KB7 at rest \u00b7 left as it is" {
 		t.Errorf("status %v, want the keyboard left as it is", m["status"])
 	}
 }
 
-// The one state that marks an error as the standard's can be overtaken by
+// The one state that marks an error as the defaults' can be overtaken by
 // the loop's next status report, which carries the same error without the
-// mark. The error stays the standard's for as long as its text stays.
+// mark. The error stays the defaults' for as long as its text stays.
 func TestErrorFromSticksWhileTheErrorStays(t *testing.T) {
 	s := newService(t, (&fake{}).deps(writeFolder(t)))
 	none := run.Status{Profile: -1}
-	const failure = "back to standard stopped: profile 2: no redraw"
+	const failure = "back to defaults stopped: profile 2: no redraw"
 	from := func() any { return call(t, s, "state", "")["errorFrom"] }
 
-	s.SetState(supervisor.State{Phase: supervisor.Running, Run: none, Err: failure, Standard: true})
+	s.SetState(supervisor.State{Phase: supervisor.Running, Run: none, Err: failure, Defaults: true})
 	// The loop reports its status: the same error, no mark.
 	s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Err: failure})
-	if got := from(); got != "standard" {
-		t.Errorf("after the loop's status: errorFrom %v, want it kept as the standard's", got)
+	if got := from(); got != "defaults" {
+		t.Errorf("after the loop's status: errorFrom %v, want it kept as the defaults'", got)
 	}
 	// The event the window gets says so too, whichever states it missed.
-	waitState(t, s, `"errorFrom":"standard"`)
+	waitState(t, s, `"errorFrom":"defaults"`)
 	s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}, Err: failure})
-	if got := from(); got != "standard" {
+	if got := from(); got != "defaults" {
 		t.Errorf("after a second status: errorFrom %v, want it kept", got)
 	}
 
-	// Another error is not the standard's, and the first one coming back
+	// Another error is not the defaults', and the first one coming back
 	// without the mark is not either.
 	s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}, Err: "not reloaded, the previous configuration stays: x"})
 	if got := from(); got != "" {
@@ -668,7 +668,7 @@ func TestErrorFromSticksWhileTheErrorStays(t *testing.T) {
 	}
 
 	// An error that goes ends it as well.
-	s.SetState(supervisor.State{Phase: supervisor.Running, Run: none, Err: failure, Standard: true})
+	s.SetState(supervisor.State{Phase: supervisor.Running, Run: none, Err: failure, Defaults: true})
 	s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}})
 	if got := from(); got != "" {
 		t.Errorf("without an error: errorFrom %v, want none", got)

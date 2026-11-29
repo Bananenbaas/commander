@@ -32,7 +32,7 @@ Commands:
                                  rest
   restore <config> --profile N   give the positions kb7screen took over in
                                  profile N their original contents back
-  standard <config>              give the keyboard the buttons, names and stored
+  defaults <config>              give the keyboard the buttons, names and stored
                                  lighting it had before kb7screen first wrote to
                                  it, and leave it alone until apply --full
   keytest [--seconds N]          prints the keys pressed on the KB7 for N
@@ -51,7 +51,7 @@ Commands:
   reload <config>                ask the run for that folder to read its
                                  configuration again
 
-check, read, apply, restore, standard, background and clear-launchers refuse to
+check, read, apply, restore, defaults, background and clear-launchers refuse to
 start while Swarm II or its device service runs. run waits for them to close.
 
 Flags:
@@ -94,7 +94,7 @@ func parseArgs(args []string) (command, error) {
 	case "check", "keytest", "audio": // audio: a developer check, not in the usage text
 	case "read":
 		needsProfile = true
-	case "preview", "apply", "standard", "run", "stop", "reload", "background":
+	case "preview", "apply", "defaults", "run", "stop", "reload", "background":
 		needsConfig = true
 	case "light-preview":
 		needsConfig, needsProfile = true, true

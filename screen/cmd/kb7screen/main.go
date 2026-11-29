@@ -23,6 +23,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/access"
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/apply"
+	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/keyboard"
 	"github.com/Bananenbaas/commander/screen/internal/keys"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
@@ -30,7 +31,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 	"github.com/Bananenbaas/commander/screen/internal/request"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
-	"github.com/Bananenbaas/commander/screen/internal/standard"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
@@ -84,8 +84,8 @@ func execute(c command, stdout, stderr io.Writer) error {
 		return doApply(c, stdout)
 	case "restore":
 		return doRestore(c, stdout)
-	case "standard":
-		return doStandard(c, stdout)
+	case "defaults":
+		return doDefaults(c, stdout)
 	case "run":
 		return doRun(c, stderr)
 	case "keytest":
@@ -193,9 +193,9 @@ func refuseWhileRun(dir string) error {
 }
 
 // The errors reported by a plain apply while the folder is at rest: with the
-// standard written back, and with the keyboard left as it is.
+// defaults written back, and with the keyboard left as it is.
 var (
-	errAtRest     = errors.New("the KB7 is at rest with its standard layout; kb7screen apply <config> --full turns Commander back on")
+	errAtRest     = errors.New("the KB7 is at rest with its defaults layout; kb7screen apply <config> --full turns Commander back on")
 	errAtRestAsIs = errors.New("the KB7 is at rest, left as it is; kb7screen apply <config> --full turns Commander back on")
 )
 
@@ -204,7 +204,7 @@ var (
 // apply: the folder may be at rest, and --full would end a rest it cannot
 // see.
 func refuseAtRest(dir string, full bool) (rest bool, err error) {
-	kind, err := standard.RestKind(dir)
+	kind, err := defaults.RestKind(dir)
 	if err != nil {
 		return false, err
 	}
@@ -212,7 +212,7 @@ func refuseAtRest(dir string, full bool) (rest bool, err error) {
 	switch {
 	case !rest || full:
 		return rest, nil
-	case kind == standard.RestAsIs:
+	case kind == defaults.RestAsIs:
 		return rest, errAtRestAsIs
 	}
 	return rest, errAtRest
@@ -231,13 +231,13 @@ func applied(stdout io.Writer, dir string, rest bool, err error) error {
 		}
 		return err
 	}
-	if err := standard.SetChanged(dir, ""); err != nil {
+	if err := defaults.SetChanged(dir, ""); err != nil {
 		return err
 	}
 	if !rest {
 		return nil
 	}
-	if err := standard.SetRest(dir, ""); err != nil {
+	if err := defaults.SetRest(dir, ""); err != nil {
 		return err
 	}
 	fmt.Fprintln(stdout, "Commander is back on for this folder.")
@@ -264,7 +264,7 @@ func doApply(c command, stdout io.Writer) error {
 }
 
 // applyLayouts is the work of apply once nothing refuses it: it takes the
-// standard of a keyboard never written to, applies every layout of cfg and
+// defaults of a keyboard never written to, applies every layout of cfg and
 // saves the ledger.
 func applyLayouts(c command, cfg *layout.Config, stdout io.Writer) error {
 	l, save, err := access.LoadLedger(cfg.Dir)
@@ -279,9 +279,9 @@ func applyLayouts(c command, cfg *layout.Config, stdout io.Writer) error {
 	}
 	defer kb.Close()
 
-	// The standard is taken before the first write to a keyboard this folder
+	// The defaults are taken before the first write to a keyboard this folder
 	// never wrote to; when that fails, nothing is written.
-	taken, err := access.TakeStandard(kb, l, cfg.Dir, version)
+	taken, err := access.TakeDefaults(kb, l, cfg.Dir, version)
 	if err != nil {
 		return err
 	}
@@ -422,10 +422,10 @@ func doRestore(c command, stdout io.Writer) error {
 	return finish(stdout, rep, err, save, errRestoreStopped)
 }
 
-// doStandard writes the standard of the folder back to the keyboard and
+// doDefaults writes the defaults of the folder back to the keyboard and
 // puts the folder to rest. It does not need the layouts to load: the
-// standard is the keyboard's, not the layout's.
-func doStandard(c command, stdout io.Writer) error {
+// defaults is the keyboard's, not the layout's.
+func doDefaults(c command, stdout io.Writer) error {
 	dir, err := filepath.Abs(c.config)
 	if err != nil {
 		return err
@@ -433,7 +433,7 @@ func doStandard(c command, stdout io.Writer) error {
 	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 		return fmt.Errorf("%s is not a folder", c.config)
 	}
-	if err := access.RefuseWhileSwarm("standard"); err != nil {
+	if err := access.RefuseWhileSwarm("defaults"); err != nil {
 		return err
 	}
 	if err := refuseWhileRun(dir); err != nil {
@@ -451,59 +451,59 @@ func doStandard(c command, stdout io.Writer) error {
 	}
 	defer kb.Close()
 
-	info := standard.Info{Taken: time.Now(), Version: version}
-	rep, err := apply.BackToStandard(ctx, kb, l, save, dir, info, false, apply.NoProfile)
-	return standardEnded(stdout, dir, rep, finish(stdout, rep, err, save, errStandardStopped))
+	info := defaults.Info{Taken: time.Now(), Version: version}
+	rep, err := apply.RestoreDefaults(ctx, kb, l, save, dir, info, false, apply.NoProfile)
+	return defaultsEnded(stdout, dir, rep, finish(stdout, rep, err, save, errDefaultsStopped))
 }
 
-// standardEnded closes a back to standard of dir whose outcome is err. When
-// it worked the folder goes to rest on the standard, the notice of a changed
+// defaultsEnded closes a back to defaults of dir whose outcome is err. When
+// it worked the folder goes to rest on the defaults, the notice of a changed
 // keyboard ends and it is said so. When it failed or was stopped after the
-// first table was sent, the keyboard may hold part of the standard and
+// first table was sent, the keyboard may hold part of the defaults and
 // kb7screen has no rest to fall back on: the changed marker is set to
 // unfinished, so that Commander asks the player what to do with it.
-func standardEnded(stdout io.Writer, dir string, rep apply.Report, err error) error {
+func defaultsEnded(stdout io.Writer, dir string, rep apply.Report, err error) error {
 	if err != nil {
 		if rep.Began {
-			if merr := standard.SetChanged(dir, standard.ChangedUnfinished); merr != nil {
+			if merr := defaults.SetChanged(dir, defaults.ChangedUnfinished); merr != nil {
 				return errors.Join(err, merr)
 			}
 		}
 		return err
 	}
-	if err := standard.SetRest(dir, standard.RestStandard); err != nil {
+	if err := defaults.SetRest(dir, defaults.RestDefaults); err != nil {
 		return err
 	}
-	if err := standard.SetChanged(dir, ""); err != nil {
+	if err := defaults.SetChanged(dir, ""); err != nil {
 		return err
 	}
-	standardDone(stdout, dir)
+	defaultsDone(stdout, dir)
 	return nil
 }
 
-// standardDone says that the keyboard has its standard back, with the kind
-// of the standard in dir when that can be read, and how the rest ends.
-func standardDone(stdout io.Writer, dir string) {
+// defaultsDone says that the keyboard has its defaults back, with the kind
+// of the defaults in dir when that can be read, and how the rest ends.
+func defaultsDone(stdout io.Writer, dir string) {
 	kind := ""
-	if info, err := standard.ReadInfo(dir); err == nil {
+	if info, err := defaults.ReadInfo(dir); err == nil {
 		kind = " (" + info.Kind + ")"
 	}
-	fmt.Fprintf(stdout, "The KB7 has its standard layout back%s.\n", kind)
+	fmt.Fprintf(stdout, "The KB7 has its defaults layout back%s.\n", kind)
 	fmt.Fprintln(stdout, "Commander and kb7screen run leave it alone until kb7screen apply <config> --full.")
 }
 
-// The errors reported when apply, restore or standard was stopped and the
+// The errors reported when apply, restore or defaults was stopped and the
 // ledger was saved.
 var (
 	errApplyStopped    = access.ErrApplyStopped
 	errRestoreStopped  = errors.New("stopped before anything was changed; the ledger is saved")
-	errStandardStopped = errors.New("stopped between two profiles; run kb7screen standard again to finish")
+	errDefaultsStopped = errors.New("stopped between two profiles; run kb7screen defaults again to finish")
 )
 
 // stopOnSignal returns a context that Ctrl+C or a request to terminate
 // cancels; on Windows, closing the console window is such a request. Until
 // stop is called these signals no longer end the program, so apply, restore,
-// standard and background can stop where nothing is left half done.
+// defaults and background can stop where nothing is left half done.
 func stopOnSignal() (context.Context, context.CancelFunc) {
 	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 }
@@ -531,7 +531,7 @@ func printReport(w io.Writer, rep apply.Report) {
 	list("skipped (picture already on the keyboard)", rep.Skipped)
 	list("restored", rep.Restored)
 	for _, p := range rep.Written {
-		fmt.Fprintf(w, "standard written: profile %d\n", p)
+		fmt.Fprintf(w, "defaults written: profile %d\n", p)
 	}
 	for _, p := range rep.Lighting {
 		fmt.Fprintf(w, "stored lighting written: profile %d\n", p)

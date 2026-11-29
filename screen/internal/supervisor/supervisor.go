@@ -5,13 +5,13 @@
 // are applied, and so that an error leaves it waiting for a reload instead of
 // ending it.
 //
-// While the folder is at rest (standard/rest exists, see package standard) no
+// While the folder is at rest (defaults/rest exists, see package defaults) no
 // loop is started and nothing is applied, so nothing opens the keyboard; the
 // requests are still carried out as far as they need no keyboard.
 //
 // A Supervisor holds the per-user lock and the folder's run lock from New
 // until Serve returns. Requests come from its methods (Reload, Apply, Stop,
-// and ToStandard, BackOn, KeepAsIs and RetakeStandard for the standard of the
+// and RestoreDefaults, PutProfilesBack, KeepAsIs and SaveDefaultsAgain for the defaults of the
 // keyboard) and from the request file in the folder, which Serve looks for at every
 // poll; Serve carries them out one at a time, in order. The loop runs on its
 // own goroutine with a context of its own, so that a stop or a reload ends it
@@ -29,7 +29,7 @@
 // the folder, and after Swarm II has closed. A keyboard
 // that no longer holds the layout sets State.Changed and nothing else: what
 // is done about it is for the player to ask. Changed is kept in the folder
-// (standard/changed), so it is set again after a restart.
+// (defaults/changed), so it is set again after a restart.
 //
 // A request is looked at when Serve comes to carry it out, not when it was
 // asked: leaving the keyboard as it is, and putting the layout back while
@@ -52,6 +52,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/apply"
 	"github.com/Bananenbaas/commander/screen/internal/audio"
+	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/keys"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
@@ -60,7 +61,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/request"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
-	"github.com/Bananenbaas/commander/screen/internal/standard"
 )
 
 // Phase is what the supervisor is doing.
@@ -73,7 +73,7 @@ const (
 	// Running: the loop runs.
 	Running
 	// Applying: the loop is stopped while the buttons are applied, or while
-	// the standard is written back or read.
+	// the defaults are written back or read.
 	Applying
 	// Failed: no loop runs, because the configuration could not be loaded
 	// or the loop ended with an error. Reload tries again.
@@ -81,7 +81,7 @@ const (
 	// Stopped: Serve is done.
 	Stopped
 	// Resting: no loop runs, because Commander is at rest for this
-	// keyboard: it has its standard layout back, or was left as it is, and
+	// keyboard: it has its defaults layout back, or was left as it is, and
 	// nothing opens it until Commander is turned back on.
 	Resting
 )
@@ -113,35 +113,35 @@ type State struct {
 	Run run.Status
 	// Err is the last thing that went wrong, as one line for the user: the
 	// load or loop error behind Failed, a reload that failed while the old
-	// configuration keeps running, or an Apply or work for the standard
+	// configuration keeps running, or an Apply or work for the defaults
 	// that was refused or failed. It is cleared by a successful start,
 	// reload or Apply.
 	Err string
 	// Note is the outcome of an Apply, such as "3 pictures uploaded, 9
-	// unchanged", or of work for the standard. It is set only in the one
+	// unchanged", or of work for the defaults. It is set only in the one
 	// State reported when that work has finished.
 	Note string
-	// Rest is set while standard/rest exists in the folder: Commander
+	// Rest is set while defaults/rest exists in the folder: Commander
 	// leaves the keyboard alone. It is also set when that marker could not
 	// be read, with Err saying so.
 	Rest bool
-	// RestKind says how the rest began: standard.RestStandard (the standard
-	// was written back) or standard.RestAsIs (the keyboard was left as it
+	// RestKind says how the rest began: defaults.RestDefaults (the defaults
+	// was written back) or defaults.RestAsIs (the keyboard was left as it
 	// was); "" while not at rest, and when the marker could not be read.
 	RestKind string
 	// Changed is set while the keyboard does not hold Commander's layout,
 	// until the player has chosen what to do. It is kept in the folder, so
 	// it survives a restart.
 	Changed bool
-	// ChangedBy says why Changed is set: standard.ChangedFound (the
-	// comparison found the keyboard changed) or standard.ChangedUnfinished
-	// (a back to standard or a back on did not finish); "" while Changed is
+	// ChangedBy says why Changed is set: defaults.ChangedFound (the
+	// comparison found the keyboard changed) or defaults.ChangedUnfinished
+	// (a back to defaults or a back on did not finish); "" while Changed is
 	// not set.
 	ChangedBy string
-	// Standard is set on what work for the standard reports: its Applying
+	// Defaults is set on what work for the defaults reports: its Applying
 	// state, and the one State with its outcome (Note or Err). It tells
 	// that work apart from an Apply.
-	Standard bool
+	Defaults bool
 }
 
 // RestNote is State.Note after an Apply asked while at rest: nothing was
@@ -149,34 +149,34 @@ type State struct {
 // nothing.
 const RestNote = "Commander is at rest: nothing goes on the KB7 until Commander is turned back on."
 
-// StandardJob is keyboard work for the standard that the loop is stopped for.
-type StandardJob int
+// DefaultsJob is keyboard work for the defaults that the loop is stopped for.
+type DefaultsJob int
 
 // The jobs.
 const (
-	// WriteBack writes the standard back to the keyboard.
-	WriteBack StandardJob = iota
+	// WriteBack writes the defaults back to the keyboard.
+	WriteBack DefaultsJob = iota
 	// Keep leaves the keyboard as it is: it is read only when there is no
-	// standard yet, and Commander no longer counts on what it wrote.
+	// defaults yet, and Commander no longer counts on what it wrote.
 	Keep
-	// Retake reads the standard again from the keyboard as it is now.
-	Retake
+	// SaveAgain reads the defaults again from the keyboard as it is now.
+	SaveAgain
 )
 
-func (j StandardJob) String() string {
+func (j DefaultsJob) String() string {
 	switch j {
 	case WriteBack:
-		return "back to standard"
+		return "back to defaults"
 	case Keep:
 		return "keep as it is"
-	case Retake:
-		return "take the standard again"
+	case SaveAgain:
+		return "take the defaults again"
 	}
 	return fmt.Sprintf("job %d", int(j))
 }
 
 // Options configure a Supervisor. The zero value works: the real loop, load,
-// apply and standard, and a poll of 2 s.
+// apply and defaults, and a poll of 2 s.
 type Options struct {
 	// Logf reports what happens; nil discards it. It is called from more
 	// than one goroutine, also concurrently.
@@ -201,13 +201,13 @@ type Options struct {
 	// sent again, also one the ledger says is in its slot. It stops between
 	// two pictures once ctx ends, never during one.
 	Apply func(ctx context.Context, cfg *layout.Config, full bool) (string, error)
-	// Standard does job and returns a one-line summary (nil: the real one,
+	// Defaults does job and returns a one-line summary (nil: the real one,
 	// which refuses while Swarm II runs). began says that a table was sent
 	// to the keyboard, also when the work failed after that: the keyboard
-	// may then hold part of the standard. Only a back to standard writes
+	// may then hold part of the defaults. Only a back to defaults writes
 	// tables. doubt: the record of the picture slots is not trusted. Going to rest afterwards is the supervisor's.
 	// It stops between two profiles once ctx ends, never within one.
-	Standard func(ctx context.Context, job StandardJob, doubt bool) (summary string, began bool, err error)
+	Defaults func(ctx context.Context, job DefaultsJob, doubt bool) (summary string, began bool, err error)
 	// Positions says how many positions the ledger of dir holds (nil: the
 	// ledger in the folder is loaded). None means that Commander never
 	// applied anything from the folder, so the keyboard holds no layout of
@@ -216,7 +216,7 @@ type Options struct {
 	// Poll is the time between two looks for a request file (2 s when zero
 	// or less).
 	Poll time.Duration
-	// Version is the Commander version, for standard.toml ("dev" when
+	// Version is the Commander version, for defaults.toml ("dev" when
 	// empty).
 	Version string
 }
@@ -246,10 +246,10 @@ const (
 	opReload op = iota
 	opApply
 	opStop
-	opToStandard
-	opBackOn
+	opRestoreDefaults
+	opPutProfilesBack
 	opKeepAsIs
-	opRetake
+	opSaveAgain
 )
 
 // loopRun is a running loop.
@@ -259,18 +259,18 @@ type loopRun struct {
 	done   chan error // receives the loop's result
 }
 
-// applyResult is what an Apply, or work for the standard, gives back from
+// applyResult is what an Apply, or work for the defaults, gives back from
 // its goroutine.
 type applyResult struct {
 	op op // the request that was carried out
 	// cfg is the configuration to start the loop with afterwards. After
-	// work for the standard it is that of the loop that was stopped for it,
+	// work for the defaults it is that of the loop that was stopped for it,
 	// nil when none ran.
 	cfg     *layout.Config
-	prev    State // the state before work for the standard began
+	prev    State // the state before work for the defaults began
 	summary string
 	err     error
-	// began says that work for the standard sent a table to the keyboard.
+	// began says that work for the defaults sent a table to the keyboard.
 	began bool
 }
 
@@ -283,11 +283,11 @@ type Supervisor struct {
 	load    func(string) (*layout.Config, error)
 	loop    func(context.Context, *layout.Config, *run.Resume, func(run.Status)) error
 	apply   func(context.Context, *layout.Config, bool) (string, error)
-	std     func(context.Context, StandardJob, bool) (string, bool, error)
+	work    func(context.Context, DefaultsJob, bool) (string, bool, error)
 	// positions says how many positions the ledger of a folder holds.
 	positions func(string) (int, error)
 	poll      time.Duration
-	version   string       // the Commander version, for standard.toml
+	version   string       // the Commander version, for defaults.toml
 	release   func() error // gives back what New took
 	// audio is the computer's sound for the volume mixer, made once in New
 	// and kept across reloads and applies; nil: no mixer.
@@ -324,13 +324,13 @@ type Supervisor struct {
 
 	// Used by Serve's goroutine only.
 	cur       *loopRun         // nil while no loop runs
-	applyDone chan applyResult // non-nil while an Apply or work for the standard runs
+	applyDone chan applyResult // non-nil while an Apply or work for the defaults runs
 
 	// applyFrom is the profile the keyboard was on when the Apply began and
 	// applyOn the one the Apply left it on, apply.NoProfile: not known. Set
 	// by Serve's goroutine before the Apply starts; applyOn is then written
 	// by the Apply's goroutine and read once its result has arrived. Work
-	// for the standard uses them in the same way.
+	// for the defaults uses them in the same way.
 	applyFrom, applyOn int
 }
 
@@ -385,7 +385,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 		load:      o.Load,
 		loop:      o.Loop,
 		apply:     o.Apply,
-		std:       o.Standard,
+		work:      o.Defaults,
 		positions: o.Positions,
 		poll:      o.Poll,
 		version:   o.Version,
@@ -403,8 +403,8 @@ func New(dir string, o Options) (*Supervisor, error) {
 	if s.apply == nil {
 		s.apply = s.applyButtons
 	}
-	if s.std == nil {
-		s.std = s.standardWork
+	if s.work == nil {
+		s.work = s.defaultsWork
 	}
 	if s.positions == nil {
 		s.positions = ledgerPositions
@@ -467,16 +467,16 @@ func (s *Supervisor) Reload() { s.push(opReload) }
 // applied: the state then carries RestNote.
 func (s *Supervisor) Apply() { s.push(opApply) }
 
-// ToStandard asks Serve to stop the loop and write the standard back to the
+// RestoreDefaults asks Serve to stop the loop and write the defaults back to the
 // keyboard. When that works Commander goes to rest: no loop is started, now
-// or after a restart, until BackOn. When it fails after a table was sent the
-// keyboard may hold part of the standard: State.Changed is set with
+// or after a restart, until PutProfilesBack. When it fails after a table was sent the
+// keyboard may hold part of the defaults: State.Changed is set with
 // ChangedBy unfinished. Err says why it failed, and the loop starts again
-// unless Commander was at rest already. It can be asked again, also at rest; the standard is
+// unless Commander was at rest already. It can be asked again, also at rest; the defaults are
 // written whole each time.
-func (s *Supervisor) ToStandard() { s.push(opToStandard) }
+func (s *Supervisor) RestoreDefaults() { s.push(opRestoreDefaults) }
 
-// BackOn asks Serve to end the rest and apply the whole configuration, every
+// PutProfilesBack asks Serve to end the rest and apply the whole configuration, every
 // picture sent again; the loop starts afterwards, as after any Apply. A
 // configuration that does not load is reported and the rest stays. The rest
 // is ended before the apply: an apply that fails leaves Commander on with
@@ -488,10 +488,10 @@ func (s *Supervisor) ToStandard() { s.push(opToStandard) }
 // State.Changed is still set when Serve comes to it, and dropped otherwise:
 // a second request for the same notice must not apply everything twice.
 // kb7screen apply --full is the way to send every picture without a notice.
-func (s *Supervisor) BackOn() { s.push(opBackOn) }
+func (s *Supervisor) PutProfilesBack() { s.push(opPutProfilesBack) }
 
 // KeepAsIs asks Serve to stop the loop and go to rest without writing to the
-// keyboard: what it holds now stays, and becomes the standard when there is
+// keyboard: what it holds now stays, and becomes the defaults when there is
 // none yet. When that fails nothing changes and the loop starts again.
 //
 // It answers the notice of a changed keyboard, and empties the ledger: it is
@@ -499,10 +499,10 @@ func (s *Supervisor) BackOn() { s.push(opBackOn) }
 // when Serve comes to it, and dropped otherwise.
 func (s *Supervisor) KeepAsIs() { s.push(opKeepAsIs) }
 
-// RetakeStandard asks Serve to stop the loop and read the standard again
+// SaveDefaultsAgain asks Serve to stop the loop and read the defaults again
 // from the keyboard as it is now. Afterwards Commander is at rest or running
 // as it was before.
-func (s *Supervisor) RetakeStandard() { s.push(opRetake) }
+func (s *Supervisor) SaveDefaultsAgain() { s.push(opSaveAgain) }
 
 // Stop asks Serve to stop the loop and return.
 func (s *Supervisor) Stop() { s.push(opStop) }
@@ -548,8 +548,8 @@ func (s *Supervisor) update(fn func(*State) bool) {
 	}
 	s.state.Note = ""
 	if s.state.Phase != Applying {
-		// The outcome of work for the standard is reported once, as Note is.
-		s.state.Standard = false
+		// The outcome of work for the defaults are reported once, as Note is.
+		s.state.Defaults = false
 	}
 }
 
@@ -575,7 +575,7 @@ func (s *Supervisor) markChanged(st *State, reason string) {
 		return
 	}
 	st.Changed, st.ChangedBy = reason != "", reason
-	if err := standard.SetChanged(s.dir, reason); err != nil {
+	if err := defaults.SetChanged(s.dir, reason); err != nil {
 		s.logf("the changed marker could not be written, so a restart forgets it: %v", err)
 	}
 }
@@ -641,7 +641,7 @@ func ledgerPositions(dir string) (int, error) {
 // or after Swarm II has closed. A keyboard that no longer holds the layout
 // sets State.Changed, with ChangedBy found, which stays through reloads and
 // restarts of the loop and of Commander until the player has chosen: an
-// apply that works, back to standard, or leaving the keyboard as it is. Nothing is written here or because of it.
+// apply that works, back to defaults, or leaving the keyboard as it is. Nothing is written here or because of it.
 // A comparison that found no difference changes nothing: it does not end a
 // notice that is up. It is called from the loop's goroutine.
 func (s *Supervisor) checked(changed bool) {
@@ -654,7 +654,7 @@ func (s *Supervisor) checked(changed bool) {
 		if st.Changed {
 			return false
 		}
-		s.markChanged(st, standard.ChangedFound)
+		s.markChanged(st, defaults.ChangedFound)
 		return true
 	})
 }
@@ -673,8 +673,8 @@ func (s *Supervisor) status(rs run.Status) {
 
 // Serve loads the configuration, starts the loop and carries out the
 // requests until ctx ends, Stop is called or a stop request file arrives.
-// A running Apply, and work for the standard, is waited for in every case;
-// once ctx ends, an Apply stops after the current picture and the standard
+// A running Apply, and work for the defaults, is waited for in every case;
+// once ctx ends, an Apply stops after the current picture and the defaults
 // after the current profile. Serve then stops the loop, reports Stopped, gives the
 // locks back and returns nil, or the error of giving them back. The loop is
 // stopped and the locks given back also when Serve panics. It may be called
@@ -695,7 +695,7 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 			return true
 		})
 	}()
-	kind, err := standard.RestKind(s.dir)
+	kind, err := defaults.RestKind(s.dir)
 	rest := kind != ""
 	if err != nil {
 		// At rest then: the marker may say that the player wants the
@@ -706,11 +706,11 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 	} else if rest {
 		s.logf("at rest: the keyboard is left alone until Commander is turned back on")
 	}
-	reason, err := standard.Changed(s.dir)
+	reason, err := defaults.Changed(s.dir)
 	if err != nil {
 		// A marker that is there says the keyboard changed, whatever it holds.
 		s.logf("the changed marker could not be read, so the keyboard counts as changed: %v", err)
-		reason = standard.ChangedFound
+		reason = defaults.ChangedFound
 	}
 	if reason != "" {
 		s.logf("the keyboard did not hold the layout when Commander last ran (%s); the player has not chosen yet", reason)
@@ -742,7 +742,7 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 			s.loopEnded(ctx, err)
 		case r := <-s.applyDone:
 			if _, ok := jobOf(r.op); ok {
-				s.standardEnded(ctx, r)
+				s.defaultsEnded(ctx, r)
 			} else {
 				s.applyEnded(ctx, r)
 			}
@@ -752,7 +752,7 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 }
 
 // runQueue carries out the queued requests until the queue is empty or an
-// Apply or work for the standard has begun. It returns true when Serve must stop: ctx has ended (and
+// Apply or work for the defaults has begun. It returns true when Serve must stop: ctx has ended (and
 // no Apply runs) or a stop was requested.
 func (s *Supervisor) runQueue(ctx context.Context) bool {
 	for s.applyDone == nil {
@@ -769,13 +769,13 @@ func (s *Supervisor) runQueue(ctx context.Context) bool {
 			return true
 		case opReload:
 			s.reload(ctx)
-		case opApply, opBackOn, opToStandard, opKeepAsIs, opRetake:
+		case opApply, opPutProfilesBack, opRestoreDefaults, opKeepAsIs, opSaveAgain:
 			if why := s.overtaken(o); why != "" {
 				s.logf("%s", why)
 				continue
 			}
 			if _, ok := jobOf(o); ok {
-				s.startStandard(ctx, o)
+				s.startDefaults(ctx, o)
 			} else {
 				s.startApply(ctx, o)
 			}
@@ -786,11 +786,11 @@ func (s *Supervisor) runQueue(ctx context.Context) bool {
 
 // overtaken says why request o is not carried out, "" when it is. It looks
 // at the state as it is now that Serve has come to the request, which may be
-// long after it was asked: an Apply or work for the standard may have run in
+// long after it was asked: an Apply or work for the defaults may have run in
 // between. The two requests that answer the notice of a changed keyboard are
 // dropped once that notice is gone, so that asking twice does not empty the
 // ledger of a keyboard that holds the layout, or apply everything twice.
-// At rest BackOn is what ends the rest and is always carried out.
+// At rest PutProfilesBack is what ends the rest and is always carried out.
 func (s *Supervisor) overtaken(o op) string {
 	st := s.current()
 	switch o {
@@ -801,7 +801,7 @@ func (s *Supervisor) overtaken(o op) string {
 		case !st.Changed:
 			return "leave the keyboard as it is: no longer asked for, the keyboard holds Commander's layout"
 		}
-	case opBackOn:
+	case opPutProfilesBack:
 		if !st.Rest && !st.Changed {
 			return "put the layout back: no longer asked for, the keyboard holds Commander's layout"
 		}
@@ -861,20 +861,20 @@ func (s *Supervisor) reload(ctx context.Context) {
 
 // start starts the loop with cfg and reports Running with errMsg and note.
 // At rest it starts no loop, so that nothing opens the keyboard, and reports
-// Resting instead. std says that errMsg and note are the outcome of work for
-// the standard.
-func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg, note string, std bool) {
+// Resting instead. forDefaults says that errMsg and note are the outcome of work for
+// the defaults.
+func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg, note string, forDefaults bool) {
 	if s.resting() {
 		s.resume = nil
 		if errMsg == "" {
 			errMsg = s.restErr
 		}
-		s.set(State{Phase: Resting, Run: noStatus, Err: errMsg, Note: note, Standard: std})
+		s.set(State{Phase: Resting, Run: noStatus, Err: errMsg, Note: note, Defaults: forDefaults})
 		return
 	}
 	// Running is reported first, so the loop's status reports are taken,
 	// and so a panic in OnState leaves no loop behind.
-	s.set(State{Phase: Running, Run: noStatus, Err: errMsg, Note: note, Standard: std})
+	s.set(State{Phase: Running, Run: noStatus, Err: errMsg, Note: note, Defaults: forDefaults})
 	s.update(func(*State) bool { s.lastRun = noStatus; return false })
 	resume := s.resume
 	s.resume = nil
@@ -948,7 +948,7 @@ func (s *Supervisor) loopEnded(ctx context.Context, err error) {
 // opened: the configuration is loaded, so that a mistake in it is still
 // reported, and the state says that it goes on the keyboard later.
 //
-// o is opApply or opBackOn. BackOn ends the rest first, once the
+// o is opApply or opPutProfilesBack. PutProfilesBack ends the rest first, once the
 // configuration has loaded, and sends every picture again. An Apply does so
 // too while the keyboard was found changed: the ledger's record of the
 // picture slots cannot be trusted then. That is decided once the loop has
@@ -962,12 +962,12 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 		return
 	}
 	if s.resting() {
-		if o != opBackOn {
+		if o != opPutProfilesBack {
 			s.logf("at rest: the buttons are not applied")
 			s.set(State{Phase: Resting, Run: noStatus, Err: s.restErr, Note: RestNote})
 			return
 		}
-		if err := standard.SetRest(s.dir, ""); err != nil {
+		if err := defaults.SetRest(s.dir, ""); err != nil {
 			msg := "Commander stays at rest: " + oneLine(err)
 			s.logf("%s", msg)
 			s.update(func(st *State) bool { st.Err = msg; return true })
@@ -978,7 +978,7 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 		s.update(func(st *State) bool { st.Rest, st.RestKind = false, ""; return false })
 	}
 	s.stopLoop()
-	full := o == opBackOn || s.changed()
+	full := o == opPutProfilesBack || s.changed()
 	s.applyFrom, s.applyOn = apply.NoProfile, apply.NoProfile
 	if s.resume != nil {
 		// Apply may switch profiles: the profile is chosen again, and where
@@ -1005,11 +1005,11 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 // applyEnded reports the outcome of an Apply and starts the loop again,
 // unless Serve is stopping: its ctx has ended or the next request is a stop.
 // An apply that worked put Commander's layout on the keyboard, which ends
-// Changed. A BackOn that failed sets it, as unfinished: the rest has ended,
+// Changed. A PutProfilesBack that failed sets it, as unfinished: the rest has ended,
 // or the layout was being put back, and the keyboard does not hold the
 // layout. That is so also when the apply was refused before anything was
-// sent, unlike a back to standard (standardEnded): the keyboard then still
-// holds the standard, and the error in the state says why nothing was put
+// sent, unlike a back to defaults (defaultsEnded): the keyboard then still
+// holds the defaults, and the error in the state says why nothing was put
 // back.
 func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 	s.applyDone = nil
@@ -1028,8 +1028,8 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 		switch {
 		case r.err == nil:
 			s.markChanged(st, "")
-		case r.op == opBackOn:
-			s.markChanged(st, standard.ChangedUnfinished)
+		case r.op == opPutProfilesBack:
+			s.markChanged(st, defaults.ChangedUnfinished)
 		}
 		return false
 	})
@@ -1044,23 +1044,23 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 	s.start(ctx, r.cfg, errMsg, r.summary, false)
 }
 
-// jobOf returns the work for the standard that request o asks for.
-func jobOf(o op) (StandardJob, bool) {
+// jobOf returns the work for the defaults that request o asks for.
+func jobOf(o op) (DefaultsJob, bool) {
 	switch o {
-	case opToStandard:
+	case opRestoreDefaults:
 		return WriteBack, true
 	case opKeepAsIs:
 		return Keep, true
-	case opRetake:
-		return Retake, true
+	case opSaveAgain:
+		return SaveAgain, true
 	}
 	return 0, false
 }
 
-// startStandard stops the loop and starts work for the standard on a
+// startDefaults stops the loop and starts work for the defaults on a
 // goroutine of its own, as startApply does for an Apply. It needs no
-// configuration: the standard is the keyboard's, not the layout's.
-func (s *Supervisor) startStandard(ctx context.Context, o op) {
+// configuration: the defaults are the keyboard's, not the layout's.
+func (s *Supervisor) startDefaults(ctx context.Context, o op) {
 	job, _ := jobOf(o)
 	var cfg *layout.Config
 	if s.cur != nil {
@@ -1072,7 +1072,7 @@ func (s *Supervisor) startStandard(ctx context.Context, o op) {
 	prev := s.current()
 	s.applyFrom, s.applyOn = apply.NoProfile, apply.NoProfile
 	if job == WriteBack && s.resume != nil {
-		// Writing the standard switches through every profile, as an
+		// Writing the defaults switches through every profile, as an
 		// Apply may; reading it switches nothing.
 		if s.resume.Active {
 			s.applyFrom = int(s.resume.Profile)
@@ -1083,11 +1083,11 @@ func (s *Supervisor) startStandard(ctx context.Context, o op) {
 	// always when it is kept as something else left it.
 	doubt := job == Keep || (job == WriteBack && prev.Changed)
 	s.logf("%s", job)
-	s.set(State{Phase: Applying, Run: noStatus, Standard: true})
+	s.set(State{Phase: Applying, Run: noStatus, Defaults: true})
 	ch := make(chan applyResult, 1)
 	s.applyDone = ch
 	go func() {
-		summary, began, err := s.std(ctx, job, doubt)
+		summary, began, err := s.work(ctx, job, doubt)
 		ch <- applyResult{op: o, cfg: cfg, prev: prev, summary: summary, began: began, err: err}
 	}()
 }
@@ -1099,44 +1099,44 @@ func (s *Supervisor) current() State {
 	return s.state
 }
 
-// standardEnded reports the outcome of work for the standard. Back to
-// standard and keeping the keyboard as it is end in the rest when they
+// defaultsEnded reports the outcome of work for the defaults. Back to
+// defaults and keeping the keyboard as it is end in the rest when they
 // worked: the marker is written, also when Serve is stopping, and no loop is
 // started. Otherwise things go on as they were: the loop that was stopped
 // starts again, or the state is Resting or Failed as before.
 //
-// A back to standard that failed after a table was sent may have written
+// A back to defaults that failed after a table was sent may have written
 // some profiles: Changed is set, as unfinished, so that the player is asked
 // what to do with the keyboard. One that failed before any write (Swarm II
 // runs, the keyboard was not found) left the keyboard as it was and raises
 // no notice. A back on that failed differs (applyEnded): it sets Changed
 // also when nothing was sent, because the rest has ended by then and the
-// keyboard still holds the standard, not Commander's layout.
-func (s *Supervisor) standardEnded(ctx context.Context, r applyResult) {
+// keyboard still holds the defaults, not Commander's layout.
+func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 	s.applyDone = nil
 	job, _ := jobOf(r.op)
 	if s.resume != nil && s.applyOn >= 0 {
 		s.resume.Known, s.resume.On = true, byte(s.applyOn)
 	}
 	if r.summary != "" {
-		s.logf("standard: %s", r.summary)
+		s.logf("defaults: %s", r.summary)
 	}
 	errMsg := ""
-	// How the rest begins: with the standard written back, or with the
+	// How the rest begins: with the defaults written back, or with the
 	// keyboard left as it is.
-	kind := standard.RestStandard
+	kind := defaults.RestDefaults
 	if job == Keep {
-		kind = standard.RestAsIs
+		kind = defaults.RestAsIs
 	}
 	switch {
 	case r.err != nil:
-		errMsg = map[StandardJob]string{
-			WriteBack: "back to standard stopped: ",
+		errMsg = map[DefaultsJob]string{
+			WriteBack: "back to defaults stopped: ",
 			Keep:      "the KB7 was not put to rest: ",
-			Retake:    "the standard was not taken again: ",
+			SaveAgain: "the defaults were not taken again: ",
 		}[job] + oneLine(r.err)
-	case job != Retake:
-		if err := standard.SetRest(s.dir, kind); err != nil {
+	case job != SaveAgain:
+		if err := defaults.SetRest(s.dir, kind); err != nil {
 			r.err = err
 			errMsg = "the rest could not be recorded, Commander stays on: " + oneLine(err)
 		} else {
@@ -1150,9 +1150,9 @@ func (s *Supervisor) standardEnded(ctx context.Context, r applyResult) {
 		switch {
 		case r.err != nil:
 			if job == WriteBack && r.began {
-				s.markChanged(st, standard.ChangedUnfinished)
+				s.markChanged(st, defaults.ChangedUnfinished)
 			}
-		case job != Retake:
+		case job != SaveAgain:
 			st.Rest, st.RestKind = true, kind
 			s.markChanged(st, "")
 		}
@@ -1161,7 +1161,7 @@ func (s *Supervisor) standardEnded(ctx context.Context, r applyResult) {
 	if ctx.Err() != nil || s.stopNext() {
 		// Serve is stopping: the outcome goes with the Stopped state.
 		s.update(func(st *State) bool {
-			st.Err, st.Note, st.Standard = errMsg, r.summary, true
+			st.Err, st.Note, st.Defaults = errMsg, r.summary, true
 			return false
 		})
 		return
@@ -1176,7 +1176,7 @@ func (s *Supervisor) standardEnded(ctx context.Context, r applyResult) {
 	if errMsg == "" {
 		errMsg = r.prev.Err
 	}
-	s.set(State{Phase: r.prev.Phase, Run: noStatus, Err: errMsg, Note: r.summary, Standard: true})
+	s.set(State{Phase: r.prev.Phase, Run: noStatus, Err: errMsg, Note: r.summary, Defaults: true})
 }
 
 // oneLine returns err's text on one line.
@@ -1252,9 +1252,9 @@ func stopKeys(end context.CancelFunc, ch <-chan keys.Event, logf func(string, ..
 }
 
 // applyButtons is the real Apply: it refuses while Swarm II runs, takes the
-// standard of a keyboard it never wrote to, applies the buttons of cfg with
+// defaults of a keyboard it never wrote to, applies the buttons of cfg with
 // the folder's ledger and saves the ledger, also when the apply failed. When
-// the standard cannot be taken, nothing is written. With full every picture
+// the defaults cannot be taken, nothing is written. With full every picture
 // is sent again.
 func (s *Supervisor) applyButtons(ctx context.Context, cfg *layout.Config, full bool) (string, error) {
 	if err := access.RefuseWhileSwarm("apply the buttons"); err != nil {
@@ -1269,7 +1269,7 @@ func (s *Supervisor) applyButtons(ctx context.Context, cfg *layout.Config, full 
 		return "", err
 	}
 	defer kb.Close()
-	taken, err := access.TakeStandard(kb, l, cfg.Dir, s.version)
+	taken, err := access.TakeDefaults(kb, l, cfg.Dir, s.version)
 	if err != nil {
 		return "", err
 	}
@@ -1312,28 +1312,28 @@ func summary(rep apply.Report) string {
 	return strings.Join(parts, ", ")
 }
 
-// errStandardStopped is reported when writing the standard back was stopped
+// errDefaultsStopped is reported when writing the defaults back was stopped
 // and the ledger was saved.
-var errStandardStopped = errors.New("stopped between two profiles; the ledger is saved")
+var errDefaultsStopped = errors.New("stopped between two profiles; the ledger is saved")
 
-// standardWork is the real Standard. It refuses while Swarm II runs, and
+// defaultsWork is the real Defaults. It refuses while Swarm II runs, and
 // then, with the folder's ledger:
 //
-//   - WriteBack opens the keyboard and writes the standard back
-//     (apply.BackToStandard), saving the ledger also when that failed;
+//   - WriteBack opens the keyboard and writes the defaults back
+//     (apply.RestoreDefaults), saving the ledger also when that failed;
 //   - Keep releases what the ledger holds without writing to the keyboard,
-//     which it opens and reads only when there is no standard yet
+//     which it opens and reads only when there is no defaults yet
 //     (apply.KeepAsIs);
-//   - Retake opens the keyboard and reads the standard again
-//     (apply.RetakeStandard).
+//   - SaveAgain opens the keyboard and reads the defaults again
+//     (apply.SaveDefaultsAgain).
 //
 // It gives no summary with an error. began is that of the report of
-// apply.BackToStandard; Keep and Retake write nothing to the keyboard.
-func (s *Supervisor) standardWork(ctx context.Context, job StandardJob, doubt bool) (string, bool, error) {
-	what := map[StandardJob]string{
-		WriteBack: "go back to standard",
+// apply.RestoreDefaults; Keep and SaveAgain write nothing to the keyboard.
+func (s *Supervisor) defaultsWork(ctx context.Context, job DefaultsJob, doubt bool) (string, bool, error) {
+	what := map[DefaultsJob]string{
+		WriteBack: "go back to defaults",
 		Keep:      "leave the keyboard as it is",
-		Retake:    "take the standard",
+		SaveAgain: "take the defaults",
 	}[job]
 	if err := access.RefuseWhileSwarm(what); err != nil {
 		return "", false, err
@@ -1342,23 +1342,23 @@ func (s *Supervisor) standardWork(ctx context.Context, job StandardJob, doubt bo
 	if version == "" {
 		version = "dev"
 	}
-	info := standard.Info{Taken: time.Now(), Version: version}
+	info := defaults.Info{Taken: time.Now(), Version: version}
 	switch job {
 	case WriteBack:
 		l, save, err := access.LoadLedger(s.dir)
 		if err != nil {
 			return "", false, err
 		}
-		kb, err := access.OpenKeyboardTraced(s.trace, "standard")
+		kb, err := access.OpenKeyboardTraced(s.trace, "defaults")
 		if err != nil {
 			return "", false, err
 		}
 		defer kb.Close()
-		rep, err := apply.BackToStandard(ctx, kb, l, save, s.dir, info, doubt, s.applyFrom)
+		rep, err := apply.RestoreDefaults(ctx, kb, l, save, s.dir, info, doubt, s.applyFrom)
 		s.applyOn = rep.On
-		err = access.SaveAfter(err, save, errStandardStopped)
+		err = access.SaveAfter(err, save, errDefaultsStopped)
 		for _, p := range rep.Written {
-			s.logf("standard written: profile %d", p)
+			s.logf("defaults written: profile %d", p)
 		}
 		for _, n := range rep.Notes {
 			s.logf("note: %s", n)
@@ -1366,66 +1366,66 @@ func (s *Supervisor) standardWork(ctx context.Context, job StandardJob, doubt bo
 		if err != nil {
 			return "", rep.Began, err
 		}
-		return standardSummary(rep), rep.Began, nil
+		return defaultsSummary(rep), rep.Began, nil
 	case Keep:
 		l, save, err := access.LoadLedger(s.dir)
 		if err != nil {
 			return "", false, err
 		}
-		read := func() (*standard.Snapshot, error) {
-			kb, err := access.OpenKeyboardTraced(s.trace, "standard")
+		read := func() (*defaults.Snapshot, error) {
+			kb, err := access.OpenKeyboardTraced(s.trace, "defaults")
 			if err != nil {
 				return nil, err
 			}
 			defer kb.Close()
-			return apply.ReadStandard(kb)
+			return apply.ReadDefaults(kb)
 		}
 		taken, err := apply.KeepAsIs(l, s.dir, info, read)
 		if err != nil {
 			return "", false, err
 		}
 		if taken {
-			s.logf("%s", takenLine(s.dir, "standard taken"))
+			s.logf("%s", takenLine(s.dir, "defaults taken"))
 		}
 		if err := save(); err != nil {
 			return "", false, fmt.Errorf("saving the ledger: %w", err)
 		}
 		return "the KB7 is left as it is", false, nil
-	case Retake:
-		kb, err := access.OpenKeyboardTraced(s.trace, "standard")
+	case SaveAgain:
+		kb, err := access.OpenKeyboardTraced(s.trace, "defaults")
 		if err != nil {
 			return "", false, err
 		}
 		defer kb.Close()
-		kept, err := apply.RetakeStandard(kb, s.dir, info)
+		kept, err := apply.SaveDefaultsAgain(kb, s.dir, info)
 		if err != nil {
 			return "", false, err
 		}
 		if kept != "" {
-			s.logf("the standard taken before is kept in %s", kept)
+			s.logf("the defaults taken before is kept in %s", kept)
 		}
-		return takenLine(s.dir, "standard taken again"), false, nil
+		return takenLine(s.dir, "defaults taken again"), false, nil
 	}
-	return "", false, fmt.Errorf("unknown work for the standard: %d", int(job))
+	return "", false, fmt.Errorf("unknown work for the defaults: %d", int(job))
 }
 
-// takenLine is what followed by the kind of the standard in dir, as in
-// "standard taken again (factory layout)".
+// takenLine is what followed by the kind of the defaults in dir, as in
+// "defaults taken again (factory layout)".
 func takenLine(dir, what string) string {
-	if info, err := standard.ReadInfo(dir); err == nil && info.Kind == standard.KindFactory {
+	if info, err := defaults.ReadInfo(dir); err == nil && info.Kind == defaults.KindFactory {
 		return what + " (factory layout)"
 	}
 	return what + " (the keyboard as found)"
 }
 
-// standardSummary says in one line what a back to standard did. A report
+// defaultsSummary says in one line what a back to defaults did. A report
 // without a written profile is that of a keyboard Commander never wrote to:
-// its standard was taken and nothing was written.
-func standardSummary(rep apply.Report) string {
+// its defaults were taken and nothing was written.
+func defaultsSummary(rep apply.Report) string {
 	if len(rep.Written) == 0 {
-		return "nothing written to the KB7: Commander never wrote to it, and the keyboard as it is now is the standard"
+		return "nothing written to the KB7: Commander never wrote to it, and the keyboard as it is now is the defaults"
 	}
-	out := "standard layout written to the KB7"
+	out := "defaults layout written to the KB7"
 	switch n := len(rep.Notes); {
 	case n == 1:
 		out += ", 1 note in the log"

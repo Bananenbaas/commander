@@ -17,9 +17,9 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/apply"
+	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/light"
 	"github.com/Bananenbaas/commander/screen/internal/proto"
-	"github.com/Bananenbaas/commander/screen/internal/standard"
 )
 
 func TestParseArgs(t *testing.T) {
@@ -45,7 +45,7 @@ func TestParseArgs(t *testing.T) {
 		{[]string{"keytest", "--seconds", "1"}, command{name: "keytest", seconds: 1}},
 		{[]string{"keytest", "--seconds=120"}, command{name: "keytest", seconds: 120}},
 		{[]string{"audio"}, command{name: "audio"}},
-		{[]string{"standard", "cfg"}, command{name: "standard", config: "cfg"}},
+		{[]string{"defaults", "cfg"}, command{name: "defaults", config: "cfg"}},
 	}
 	for _, c := range ok {
 		got, err := parseArgs(c.args)
@@ -83,9 +83,9 @@ func TestParseArgs(t *testing.T) {
 		{"keytest", "--seconds", "121"},
 		{"keytest", "cfg"},
 		{"check", "--seconds", "5"},
-		{"standard"},
-		{"standard", "cfg", "--full"},
-		{"standard", "cfg", "--profile", "1"},
+		{"defaults"},
+		{"defaults", "cfg", "--full"},
+		{"defaults", "cfg", "--profile", "1"},
 	}
 	for _, args := range bad {
 		if c, err := parseArgs(args); err == nil {
@@ -696,19 +696,19 @@ func TestAudioHidden(t *testing.T) {
 	}
 }
 
-func TestParseStandardNeedsAFolder(t *testing.T) {
-	_, err := parseArgs([]string{"standard"})
-	if err == nil || !strings.Contains(err.Error(), "standard needs a config folder") {
-		t.Errorf("standard alone: %v, want it to need a config folder", err)
+func TestParseDefaultsNeedsAFolder(t *testing.T) {
+	_, err := parseArgs([]string{"defaults"})
+	if err == nil || !strings.Contains(err.Error(), "defaults needs a config folder") {
+		t.Errorf("defaults alone: %v, want it to need a config folder", err)
 	}
 }
 
-func TestUsageListsStandard(t *testing.T) {
+func TestUsageListsDefaults(t *testing.T) {
 	for _, want := range []string{
-		"standard <config>",
+		"defaults <config>",
 		"apply --full",
 		"--full sends every picture again and ends the",
-		"check, read, apply, restore, standard, background and clear-launchers",
+		"check, read, apply, restore, defaults, background and clear-launchers",
 	} {
 		if !strings.Contains(usageText, want) {
 			t.Errorf("the usage text lacks %q", want)
@@ -724,10 +724,10 @@ func TestRefuseAtRest(t *testing.T) {
 		}
 	}
 	for kind, want := range map[string]string{
-		standard.RestStandard: "the KB7 is at rest with its standard layout; kb7screen apply <config> --full turns Commander back on",
-		standard.RestAsIs:     "the KB7 is at rest, left as it is; kb7screen apply <config> --full turns Commander back on",
+		defaults.RestDefaults: "the KB7 is at rest with its defaults layout; kb7screen apply <config> --full turns Commander back on",
+		defaults.RestAsIs:     "the KB7 is at rest, left as it is; kb7screen apply <config> --full turns Commander back on",
 	} {
-		if err := standard.SetRest(dir, kind); err != nil {
+		if err := defaults.SetRest(dir, kind); err != nil {
 			t.Fatal(err)
 		}
 		rest, err := refuseAtRest(dir, false)
@@ -738,7 +738,7 @@ func TestRefuseAtRest(t *testing.T) {
 			t.Errorf("at rest (%s) with --full: %v, %v, want the rest reported and no refusal", kind, rest, err)
 		}
 		// Asking does not end the rest.
-		if got, err := standard.RestKind(dir); err != nil || got != kind {
+		if got, err := defaults.RestKind(dir); err != nil || got != kind {
 			t.Errorf("rest afterwards: %q, %v, want %q", got, err, kind)
 		}
 	}
@@ -749,7 +749,7 @@ func TestRefuseAtRest(t *testing.T) {
 func TestRefuseWhenTheRestMarkerCannotBeRead(t *testing.T) {
 	dir := t.TempDir()
 	// A folder where the file belongs cannot be read as one.
-	if err := os.MkdirAll(filepath.Join(standard.Dir(dir), "rest"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(defaults.Dir(dir), "rest"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	for _, full := range []bool{false, true} {
@@ -762,7 +762,7 @@ func TestRefuseWhenTheRestMarkerCannotBeRead(t *testing.T) {
 // A plain apply of a keyboard that was left as it is says so.
 func TestApplyAtRestLeftAsItIsIsRefused(t *testing.T) {
 	dir := testConfig(t)
-	if err := standard.SetRest(dir, standard.RestAsIs); err != nil {
+	if err := defaults.SetRest(dir, defaults.RestAsIs); err != nil {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
@@ -772,7 +772,7 @@ func TestApplyAtRestLeftAsItIsIsRefused(t *testing.T) {
 	if !strings.Contains(errOut.String(), "the KB7 is at rest, left as it is") || !strings.Contains(errOut.String(), "--full") {
 		t.Fatalf("stderr: %q", errOut.String())
 	}
-	if rest, err := standard.AtRest(dir); err != nil || !rest {
+	if rest, err := defaults.AtRest(dir); err != nil || !rest {
 		t.Fatalf("at rest afterwards: %v, %v", rest, err)
 	}
 }
@@ -781,28 +781,28 @@ func TestApplyAtRestLeftAsItIsIsRefused(t *testing.T) {
 // the keyboard, and the rest stays.
 func TestApplyAtRestIsRefused(t *testing.T) {
 	dir := testConfig(t)
-	if err := standard.SetRest(dir, standard.RestStandard); err != nil {
+	if err := defaults.SetRest(dir, defaults.RestDefaults); err != nil {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
 	if code := realMain([]string{"apply", dir}, &out, &errOut); code != 1 {
 		t.Fatalf("exit code %d", code)
 	}
-	if !strings.Contains(errOut.String(), "the KB7 is at rest with its standard layout") || !strings.Contains(errOut.String(), "--full") {
+	if !strings.Contains(errOut.String(), "the KB7 is at rest with its defaults layout") || !strings.Contains(errOut.String(), "--full") {
 		t.Fatalf("stderr: %q", errOut.String())
 	}
 	if out.Len() != 0 {
 		t.Fatalf("stdout: %q", out.String())
 	}
-	if rest, err := standard.AtRest(dir); err != nil || !rest {
+	if rest, err := defaults.AtRest(dir); err != nil || !rest {
 		t.Fatalf("at rest afterwards: %v, %v", rest, err)
 	}
 }
 
-func TestStandardNeedsAFolder(t *testing.T) {
+func TestDefaultsNeedsAFolder(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "missing")
 	var out, errOut bytes.Buffer
-	if code := realMain([]string{"standard", missing}, &out, &errOut); code != 1 {
+	if code := realMain([]string{"defaults", missing}, &out, &errOut); code != 1 {
 		t.Fatalf("exit code %d", code)
 	}
 	if !strings.Contains(errOut.String(), "is not a folder") {
@@ -819,20 +819,20 @@ func TestStandardNeedsAFolder(t *testing.T) {
 func TestPrintReportWritten(t *testing.T) {
 	var out bytes.Buffer
 	printReport(&out, apply.Report{Written: []byte{0, 1}})
-	want := "standard written: profile 0\nstandard written: profile 1\n"
+	want := "defaults written: profile 0\ndefaults written: profile 1\n"
 	if got := out.String(); got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
 
-func TestStandardDoneLines(t *testing.T) {
+func TestDefaultsDoneLines(t *testing.T) {
 	dir := t.TempDir()
-	if err := standard.Save(dir, standard.Factory(), standard.Info{Taken: time.Now(), Version: "dev", Kind: standard.KindFactory}); err != nil {
+	if err := defaults.Save(dir, defaults.Factory(), defaults.Info{Taken: time.Now(), Version: "dev", Kind: defaults.KindFactory}); err != nil {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	standardDone(&out, dir)
-	want := "The KB7 has its standard layout back (factory).\n" +
+	defaultsDone(&out, dir)
+	want := "The KB7 has its defaults layout back (factory).\n" +
 		"Commander and kb7screen run leave it alone until kb7screen apply <config> --full.\n"
 	if got := out.String(); got != want {
 		t.Errorf("got %q, want %q", got, want)
@@ -842,11 +842,11 @@ func TestStandardDoneLines(t *testing.T) {
 // markers reports the rest and the changed marker of dir.
 func markers(t *testing.T, dir string) (rest, changed string) {
 	t.Helper()
-	rest, err := standard.RestKind(dir)
+	rest, err := defaults.RestKind(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	changed, err = standard.Changed(dir)
+	changed, err = defaults.Changed(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -859,7 +859,7 @@ func TestApplied(t *testing.T) {
 	failed := errors.New("picture 3: no answer")
 	t.Run("not at rest, worked", func(t *testing.T) {
 		dir := t.TempDir()
-		if err := standard.SetChanged(dir, standard.ChangedFound); err != nil {
+		if err := defaults.SetChanged(dir, defaults.ChangedFound); err != nil {
 			t.Fatal(err)
 		}
 		var out bytes.Buffer
@@ -872,23 +872,23 @@ func TestApplied(t *testing.T) {
 	})
 	t.Run("not at rest, failed", func(t *testing.T) {
 		dir := t.TempDir()
-		if err := standard.SetChanged(dir, standard.ChangedFound); err != nil {
+		if err := defaults.SetChanged(dir, defaults.ChangedFound); err != nil {
 			t.Fatal(err)
 		}
 		var out bytes.Buffer
 		if err := applied(&out, dir, false, failed); err != failed || out.Len() != 0 {
 			t.Fatalf("applied = %v, output %q, want the failure as it is", err, out.String())
 		}
-		if _, changed := markers(t, dir); changed != standard.ChangedFound {
+		if _, changed := markers(t, dir); changed != defaults.ChangedFound {
 			t.Errorf("changed %q, want the notice kept", changed)
 		}
 	})
 	t.Run("at rest, worked", func(t *testing.T) {
 		dir := t.TempDir()
-		if err := standard.SetRest(dir, standard.RestAsIs); err != nil {
+		if err := defaults.SetRest(dir, defaults.RestAsIs); err != nil {
 			t.Fatal(err)
 		}
-		if err := standard.SetChanged(dir, standard.ChangedUnfinished); err != nil {
+		if err := defaults.SetChanged(dir, defaults.ChangedUnfinished); err != nil {
 			t.Fatal(err)
 		}
 		var out bytes.Buffer
@@ -904,7 +904,7 @@ func TestApplied(t *testing.T) {
 	})
 	t.Run("at rest, failed", func(t *testing.T) {
 		dir := t.TempDir()
-		if err := standard.SetRest(dir, standard.RestStandard); err != nil {
+		if err := defaults.SetRest(dir, defaults.RestDefaults); err != nil {
 			t.Fatal(err)
 		}
 		var out bytes.Buffer
@@ -915,24 +915,24 @@ func TestApplied(t *testing.T) {
 		if out.Len() != 0 {
 			t.Errorf("output %q", out.String())
 		}
-		if rest, changed := markers(t, dir); rest != standard.RestStandard || changed != "" {
+		if rest, changed := markers(t, dir); rest != defaults.RestDefaults || changed != "" {
 			t.Errorf("rest %q, changed %q, want the rest kept and no notice", rest, changed)
 		}
 	})
 }
 
-// kb7screen standard has no rest to fall back on: when it stops after the
+// kb7screen defaults has no rest to fall back on: when it stops after the
 // first table was sent, the folder says that the keyboard was left
 // unfinished.
-func TestStandardEnded(t *testing.T) {
+func TestDefaultsEnded(t *testing.T) {
 	failed := errors.New("profile 2: no redraw")
 	t.Run("failed after the first write", func(t *testing.T) {
 		dir := t.TempDir()
 		var out bytes.Buffer
-		if err := standardEnded(&out, dir, apply.Report{Began: true, Written: []byte{0, 1}}, failed); err != failed {
-			t.Fatalf("standardEnded = %v, want the failure", err)
+		if err := defaultsEnded(&out, dir, apply.Report{Began: true, Written: []byte{0, 1}}, failed); err != failed {
+			t.Fatalf("defaultsEnded = %v, want the failure", err)
 		}
-		if rest, changed := markers(t, dir); rest != "" || changed != standard.ChangedUnfinished {
+		if rest, changed := markers(t, dir); rest != "" || changed != defaults.ChangedUnfinished {
 			t.Errorf("rest %q, changed %q, want no rest and unfinished", rest, changed)
 		}
 		if out.Len() != 0 {
@@ -942,18 +942,18 @@ func TestStandardEnded(t *testing.T) {
 	t.Run("stopped after the first write", func(t *testing.T) {
 		dir := t.TempDir()
 		var out bytes.Buffer
-		if err := standardEnded(&out, dir, apply.Report{Began: true}, errStandardStopped); err != errStandardStopped {
-			t.Fatalf("standardEnded = %v, want the stop", err)
+		if err := defaultsEnded(&out, dir, apply.Report{Began: true}, errDefaultsStopped); err != errDefaultsStopped {
+			t.Fatalf("defaultsEnded = %v, want the stop", err)
 		}
-		if _, changed := markers(t, dir); changed != standard.ChangedUnfinished {
+		if _, changed := markers(t, dir); changed != defaults.ChangedUnfinished {
 			t.Errorf("changed %q, want unfinished", changed)
 		}
 	})
 	t.Run("failed before any write", func(t *testing.T) {
 		dir := t.TempDir()
 		var out bytes.Buffer
-		if err := standardEnded(&out, dir, apply.Report{}, failed); err != failed {
-			t.Fatalf("standardEnded = %v, want the failure", err)
+		if err := defaultsEnded(&out, dir, apply.Report{}, failed); err != failed {
+			t.Fatalf("defaultsEnded = %v, want the failure", err)
 		}
 		if rest, changed := markers(t, dir); rest != "" || changed != "" {
 			t.Errorf("rest %q, changed %q, want neither: nothing was written", rest, changed)
@@ -961,20 +961,20 @@ func TestStandardEnded(t *testing.T) {
 	})
 	t.Run("worked", func(t *testing.T) {
 		dir := t.TempDir()
-		if err := standard.Save(dir, standard.Factory(), standard.Info{Taken: time.Now(), Version: "dev", Kind: standard.KindFactory}); err != nil {
+		if err := defaults.Save(dir, defaults.Factory(), defaults.Info{Taken: time.Now(), Version: "dev", Kind: defaults.KindFactory}); err != nil {
 			t.Fatal(err)
 		}
-		if err := standard.SetChanged(dir, standard.ChangedUnfinished); err != nil {
+		if err := defaults.SetChanged(dir, defaults.ChangedUnfinished); err != nil {
 			t.Fatal(err)
 		}
 		var out bytes.Buffer
-		if err := standardEnded(&out, dir, apply.Report{Began: true, Written: []byte{0, 1, 2, 3, 4}}, nil); err != nil {
+		if err := defaultsEnded(&out, dir, apply.Report{Began: true, Written: []byte{0, 1, 2, 3, 4}}, nil); err != nil {
 			t.Fatal(err)
 		}
-		if rest, changed := markers(t, dir); rest != standard.RestStandard || changed != "" {
-			t.Errorf("rest %q, changed %q, want the rest on the standard and no notice", rest, changed)
+		if rest, changed := markers(t, dir); rest != defaults.RestDefaults || changed != "" {
+			t.Errorf("rest %q, changed %q, want the rest on the defaults and no notice", rest, changed)
 		}
-		if !strings.Contains(out.String(), "The KB7 has its standard layout back (factory).") {
+		if !strings.Contains(out.String(), "The KB7 has its defaults layout back (factory).") {
 			t.Errorf("output %q", out.String())
 		}
 	})

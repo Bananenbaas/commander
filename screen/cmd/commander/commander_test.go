@@ -14,11 +14,11 @@ import (
 	"unicode/utf16"
 
 	"github.com/Bananenbaas/commander/screen/internal/access"
+	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/keyboard"
 	"github.com/Bananenbaas/commander/screen/internal/ledger"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
-	"github.com/Bananenbaas/commander/screen/internal/standard"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
@@ -45,9 +45,9 @@ func TestTipFor(t *testing.T) {
 		{supervisor.State{Phase: supervisor.Failed, Run: none, Err: "layout.toml: line 3: bad key"}, "Commander: error: layout.toml: line 3: bad key"},
 		{supervisor.State{Phase: supervisor.Failed, Run: none}, "Commander: error"},
 		{supervisor.State{Phase: supervisor.Stopped, Run: none}, "Commander: stopped"},
-		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true}, "Commander: KB7 at rest \u00b7 standard layout"},
-		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, RestKind: standard.RestStandard}, "Commander: KB7 at rest \u00b7 standard layout"},
-		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, RestKind: standard.RestAsIs}, "Commander: KB7 at rest \u00b7 left as it is"},
+		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true}, "Commander: KB7 at rest \u00b7 defaults layout"},
+		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, RestKind: defaults.RestDefaults}, "Commander: KB7 at rest \u00b7 defaults layout"},
+		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, RestKind: defaults.RestAsIs}, "Commander: KB7 at rest \u00b7 left as it is"},
 	}
 	for _, c := range cases {
 		if got := tipFor(c.st); got != c.want {
@@ -91,8 +91,8 @@ func TestBalloonsFor(t *testing.T) {
 	failed := supervisor.State{Phase: supervisor.Failed, Run: none, Err: "bad layout"}
 	notAnswering := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: run.WaitReplug}}
 	upload := fmt.Errorf("buttons not applied: %w (frame 7 of 1065: timeout)", keyboard.ErrUploadLeftOpen).Error()
-	changed := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Changed: true, ChangedBy: standard.ChangedFound}
-	unfinished := supervisor.State{Phase: supervisor.Running, Run: none, Changed: true, ChangedBy: standard.ChangedUnfinished, Err: "buttons not applied: x"}
+	changed := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Changed: true, ChangedBy: defaults.ChangedFound}
+	unfinished := supervisor.State{Phase: supervisor.Running, Run: none, Changed: true, ChangedBy: defaults.ChangedUnfinished, Err: "buttons not applied: x"}
 	const (
 		foundText      = "The KB7 no longer holds Commander's layout. It was changed by other software or reset. Open Commander to choose what to do."
 		unfinishedText = "The KB7 no longer holds Commander's layout. Commander's last change to it did not finish. Open Commander to choose what to do."
@@ -137,22 +137,22 @@ func TestBalloonsFor(t *testing.T) {
 		{"applying", running, supervisor.State{Phase: supervisor.Applying, Run: none},
 			[]balloon{{"Applying buttons and lighting", "Keep the keyboard plugged in; it does not type while pictures upload."}}},
 		{"still applying", supervisor.State{Phase: supervisor.Applying, Run: none}, supervisor.State{Phase: supervisor.Applying, Run: none}, nil},
-		// Work for the standard applies no buttons and no lighting: no balloon
+		// Work for the defaults applies no buttons and no lighting: no balloon
 		// says so when it starts, and its outcome is Commander's, also while
 		// the loop runs again.
-		{"work for the standard starts", running,
-			supervisor.State{Phase: supervisor.Applying, Run: none, Standard: true}, nil},
-		{"work for the standard starts at rest", supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true},
-			supervisor.State{Phase: supervisor.Applying, Run: none, Rest: true, Standard: true}, nil},
-		{"standard taken again while running", supervisor.State{Phase: supervisor.Applying, Run: none, Standard: true},
-			supervisor.State{Phase: supervisor.Running, Run: none, Note: "standard taken again (the keyboard as found)", Standard: true},
-			[]balloon{{"Commander", "standard taken again (the keyboard as found)"}}},
+		{"work for the defaults starts", running,
+			supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true}, nil},
+		{"work for the defaults starts at rest", supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true},
+			supervisor.State{Phase: supervisor.Applying, Run: none, Rest: true, Defaults: true}, nil},
+		{"defaults taken again while running", supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true},
+			supervisor.State{Phase: supervisor.Running, Run: none, Note: "defaults taken again (the keyboard as found)", Defaults: true},
+			[]balloon{{"Commander", "defaults taken again (the keyboard as found)"}}},
 		{"the same note from an Apply", supervisor.State{Phase: supervisor.Applying, Run: none},
-			supervisor.State{Phase: supervisor.Running, Run: none, Note: "standard taken again (the keyboard as found)"},
-			[]balloon{{"Buttons applied", "standard taken again (the keyboard as found)"}}},
-		{"back to standard failed", supervisor.State{Phase: supervisor.Applying, Run: none, Standard: true},
-			supervisor.State{Phase: supervisor.Running, Run: none, Err: "back to standard stopped: x", Standard: true},
-			[]balloon{{"Commander", "back to standard stopped: x"}}},
+			supervisor.State{Phase: supervisor.Running, Run: none, Note: "defaults taken again (the keyboard as found)"},
+			[]balloon{{"Buttons applied", "defaults taken again (the keyboard as found)"}}},
+		{"back to defaults failed", supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true},
+			supervisor.State{Phase: supervisor.Running, Run: none, Err: "back to defaults stopped: x", Defaults: true},
+			[]balloon{{"Commander", "back to defaults stopped: x"}}},
 		{"applied", supervisor.State{Phase: supervisor.Applying, Run: none},
 			supervisor.State{Phase: supervisor.Running, Run: none, Note: "3 pictures uploaded, 9 unchanged"},
 			[]balloon{{"Buttons applied", "3 pictures uploaded, 9 unchanged"}}},
@@ -195,28 +195,28 @@ func TestBalloonsFor(t *testing.T) {
 		{"back on failed", supervisor.State{Phase: supervisor.Applying, Run: none}, unfinished,
 			[]balloon{{"Commander", "buttons not applied: x"}, {changedTitle, unfinishedText}}},
 		// The reason alone changing is the same notice: it is not said again.
-		{"putting the layout back failed", supervisor.State{Phase: supervisor.Applying, Run: none, Changed: true, ChangedBy: standard.ChangedFound}, unfinished,
+		{"putting the layout back failed", supervisor.State{Phase: supervisor.Applying, Run: none, Changed: true, ChangedBy: defaults.ChangedFound}, unfinished,
 			[]balloon{{"Commander", "buttons not applied: x"}}},
 		{"changed while Commander ends", running,
 			supervisor.State{Phase: supervisor.Stopped, Run: none, Changed: true}, nil},
 		// At rest the window offers no choice, so nothing sends the player there.
-		{"back to standard failed at rest", supervisor.State{Phase: supervisor.Applying, Run: none, Rest: true},
-			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Changed: true, Err: "back to standard stopped: x"},
-			[]balloon{{"Commander", "back to standard stopped: x"}}},
+		{"back to defaults failed at rest", supervisor.State{Phase: supervisor.Applying, Run: none, Rest: true},
+			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Changed: true, Err: "back to defaults stopped: x"},
+			[]balloon{{"Commander", "back to defaults stopped: x"}}},
 
 		// At rest every outcome is Commander's, not that of an apply.
 		{"apply asked at rest", supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true},
 			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: supervisor.RestNote},
 			[]balloon{{"Commander", "Commander is at rest: nothing goes on the KB7 until Commander is turned back on."}}},
-		{"back to standard", supervisor.State{Phase: supervisor.Applying, Run: none},
-			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "standard layout written to the KB7"},
-			[]balloon{{"Commander", "standard layout written to the KB7"}}},
+		{"back to defaults", supervisor.State{Phase: supervisor.Applying, Run: none},
+			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "defaults layout written to the KB7"},
+			[]balloon{{"Commander", "defaults layout written to the KB7"}}},
 		{"left as it is", supervisor.State{Phase: supervisor.Applying, Run: none, Changed: true},
 			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "the KB7 is left as it is"},
 			[]balloon{{"Commander", "the KB7 is left as it is"}}},
-		{"standard taken again at rest", supervisor.State{Phase: supervisor.Applying, Run: none, Rest: true},
-			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "standard taken again (factory layout)"},
-			[]balloon{{"Commander", "standard taken again (factory layout)"}}},
+		{"defaults taken again at rest", supervisor.State{Phase: supervisor.Applying, Run: none, Rest: true},
+			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "defaults taken again (factory layout)"},
+			[]balloon{{"Commander", "defaults taken again (factory layout)"}}},
 		{"at rest from the start", supervisor.State{Phase: supervisor.Starting, Run: none, Rest: true},
 			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true}, nil},
 		{"reload at rest", supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true},
@@ -291,11 +291,11 @@ func TestTooManyArgsText(t *testing.T) {
 	}
 }
 
-func TestStandardOf(t *testing.T) {
-	// A folder Commander never applied anything from has no standard yet.
+func TestDefaultsOf(t *testing.T) {
+	// A folder Commander never applied anything from has no defaults yet.
 	dir := t.TempDir()
-	if info, ok, err := standardOf(dir); err != nil || ok || info != (standard.Info{}) {
-		t.Fatalf("new folder: %+v, %v, %v; want no standard", info, ok, err)
+	if info, ok, err := defaultsOf(dir); err != nil || ok || info != (defaults.Info{}) {
+		t.Fatalf("new folder: %+v, %v, %v; want no defaults", info, ok, err)
 	}
 
 	// A ledger with positions and no snapshot: the builtin factory layout,
@@ -310,37 +310,37 @@ func TestStandardOf(t *testing.T) {
 	if err := save(); err != nil {
 		t.Fatal(err)
 	}
-	info, ok, err := standardOf(dir)
-	if err != nil || !ok || info.Kind != standard.KindBuiltin || !info.Taken.IsZero() {
-		t.Fatalf("managed folder: %+v, %v, %v; want the builtin standard", info, ok, err)
+	info, ok, err := defaultsOf(dir)
+	if err != nil || !ok || info.Kind != defaults.KindBuiltin || !info.Taken.IsZero() {
+		t.Fatalf("managed folder: %+v, %v, %v; want the builtin defaults", info, ok, err)
 	}
 
 	// The position given back, its picture still known: Commander wrote to
-	// this keyboard, so the standard is still the builtin one.
+	// this keyboard, so the defaults are still the builtin one.
 	l.Release(ledger.Owner{Profile: 0, Page: 1, Position: 3})
 	if err := save(); err != nil {
 		t.Fatal(err)
 	}
-	info, ok, err = standardOf(dir)
-	if err != nil || !ok || info.Kind != standard.KindBuiltin {
-		t.Fatalf("no position left, a picture known: %+v, %v, %v; want the builtin standard", info, ok, err)
+	info, ok, err = defaultsOf(dir)
+	if err != nil || !ok || info.Kind != defaults.KindBuiltin {
+		t.Fatalf("no position left, a picture known: %+v, %v, %v; want the builtin defaults", info, ok, err)
 	}
 
-	// A snapshot in the folder is the standard, whatever the ledger holds.
+	// A snapshot in the folder is the defaults, whatever the ledger holds.
 	taken := time.Date(2026, 11, 29, 17, 11, 0, 0, time.Local)
-	if err := standard.Save(dir, standard.Factory(), standard.Info{Taken: taken, Version: "test", Kind: standard.KindFactory}); err != nil {
+	if err := defaults.Save(dir, defaults.Factory(), defaults.Info{Taken: taken, Version: "test", Kind: defaults.KindFactory}); err != nil {
 		t.Fatal(err)
 	}
-	info, ok, err = standardOf(dir)
-	if err != nil || !ok || info.Kind != standard.KindFactory || !info.Taken.Equal(taken) {
+	info, ok, err = defaultsOf(dir)
+	if err != nil || !ok || info.Kind != defaults.KindFactory || !info.Taken.Equal(taken) {
 		t.Fatalf("with a snapshot: %+v, %v, %v; want the factory snapshot of %v", info, ok, err, taken)
 	}
 
-	// A ledger that cannot be read is an error, not "no standard".
+	// A ledger that cannot be read is an error, not "no defaults".
 	if err := os.WriteFile(filepath.Join(dir, access.LedgerName), []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := standardOf(dir); err == nil || ok {
+	if _, ok, err := defaultsOf(dir); err == nil || ok {
 		t.Fatalf("damaged ledger: ok %v, err %v; want an error", ok, err)
 	}
 }

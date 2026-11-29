@@ -24,12 +24,12 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/autostart"
 	"github.com/Bananenbaas/commander/screen/internal/bridge"
 	"github.com/Bananenbaas/commander/screen/internal/control"
+	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/gui"
 	"github.com/Bananenbaas/commander/screen/internal/icon"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/pipe"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
-	"github.com/Bananenbaas/commander/screen/internal/standard"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
@@ -338,10 +338,10 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		LogPath: appdata.LogPath(),
 		Logf:    logf,
 
-		StandardInfo:   func() (standard.Info, bool, error) { return standardOf(dir) },
-		ToStandard:     sup.ToStandard,
-		BackOn:         sup.BackOn,
-		KeepAsIs:       sup.KeepAsIs,
-		RetakeStandard: sup.RetakeStandard,
+		DefaultsInfo:      func() (defaults.Info, bool, error) { return defaultsOf(dir) },
+		RestoreDefaults:   sup.RestoreDefaults,
+		PutProfilesBack:   sup.PutProfilesBack,
+		KeepAsIs:          sup.KeepAsIs,
+		SaveDefaultsAgain: sup.SaveDefaultsAgain,
 	}
 }

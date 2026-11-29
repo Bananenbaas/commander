@@ -1364,7 +1364,7 @@ button.chip:hover { color: var(--text); }
 .pedit .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.5; }
 .pedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--line); }
 
-/* Standard tab */
+/* Defaults tab */
 
 .sedit { max-width: 640px; color: var(--text); }
 

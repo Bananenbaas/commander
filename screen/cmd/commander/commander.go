@@ -20,10 +20,10 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/access"
 	"github.com/Bananenbaas/commander/screen/internal/control"
+	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/keyboard"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
-	"github.com/Bananenbaas/commander/screen/internal/standard"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
@@ -65,9 +65,9 @@ const (
 func changedText(by string) string {
 	text := "The KB7 no longer holds Commander's layout."
 	switch by {
-	case standard.ChangedFound:
+	case defaults.ChangedFound:
 		text += " It was changed by other software or reset."
-	case standard.ChangedUnfinished:
+	case defaults.ChangedUnfinished:
 		text += " Commander's last change to it did not finish."
 	}
 	return text + " Open Commander to choose what to do."
@@ -194,7 +194,7 @@ type balloon struct{ title, text string }
 
 // balloonsFor returns the balloons to show for the change from prev to st:
 // an error when no loop runs, a reload or Apply that went wrong, the outcome
-// of an Apply or of work for the standard, and the keyboard no longer
+// of an Apply or of work for the defaults, and the keyboard no longer
 // answering, once each time the loop starts to report it. Any other report
 // that only carries the loop's new status shows nothing, nor does Stopped:
 // Commander is ending.
@@ -227,8 +227,8 @@ func outcomeBalloons(prev, st supervisor.State) []balloon {
 		return []balloon{{replugTitle, replugText}}
 	}
 	if st.Phase == supervisor.Applying && prev.Phase != supervisor.Applying {
-		if st.Standard {
-			// Work for the standard: no buttons or lighting are applied.
+		if st.Defaults {
+			// Work for the defaults: no buttons or lighting are applied.
 			return nil
 		}
 		return []balloon{{applyingTitle, applyingText}}
@@ -248,8 +248,8 @@ func outcomeBalloons(prev, st supervisor.State) []balloon {
 		return []balloon{{failedTitle, msg}}
 	case st.Err != "":
 		return []balloon{{appTitle, withNote(st.Err, st.Note)}}
-	case st.Note != "" && (st.Standard || st.Phase == supervisor.Resting):
-		// Nothing was applied: the note is that of the standard written
+	case st.Note != "" && (st.Defaults || st.Phase == supervisor.Resting):
+		// Nothing was applied: the note is that of the defaults written
 		// back, kept or taken again, or of an Apply asked at rest.
 		return []balloon{{appTitle, st.Note}}
 	case st.Note != "":
@@ -266,23 +266,23 @@ func withNote(msg, note string) string {
 	return msg + " (" + note + ")"
 }
 
-// standardOf says what the standard of the keyboard of the configuration
+// defaultsOf says what the defaults of the keyboard of the configuration
 // folder dir is, for the window: the snapshot in the folder, or the builtin
 // factory layout when there is no snapshot and the ledger is not untouched
 // (Commander changed the keyboard before it could take one, also when every
-// position was given back since). ok is false when there is no standard yet.
+// position was given back since). ok is false when there is no defaults yet.
 // It reads the folder and never the keyboard.
-func standardOf(dir string) (info standard.Info, ok bool, err error) {
+func defaultsOf(dir string) (info defaults.Info, ok bool, err error) {
 	l, _, err := access.LoadLedger(dir)
 	if err != nil {
-		return standard.Info{}, false, err
+		return defaults.Info{}, false, err
 	}
-	_, info, err = standard.Resolve(dir, !l.Untouched())
-	if errors.Is(err, standard.ErrNone) {
-		return standard.Info{}, false, nil
+	_, info, err = defaults.Resolve(dir, !l.Untouched())
+	if errors.Is(err, defaults.ErrNone) {
+		return defaults.Info{}, false, nil
 	}
 	if err != nil {
-		return standard.Info{}, false, err
+		return defaults.Info{}, false, err
 	}
 	return info, true, nil
 }

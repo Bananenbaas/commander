@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
+	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/light"
-	"github.com/Bananenbaas/commander/screen/internal/standard"
 )
 
 const desktopTOML = `
@@ -664,35 +664,35 @@ func TestBuildLight(t *testing.T) {
 	}
 }
 
-// The standard of the keyboard lives in standard/ of the configuration
-// folder, with a standard.toml of its own. Load reads the layout files next
+// The defaults of the keyboard lives in defaults/ of the configuration
+// folder, with a defaults.toml of its own. Load reads the layout files next
 // to it and nothing below it.
-func TestLoadLeavesTheStandardFolderAlone(t *testing.T) {
+func TestLoadLeavesTheDefaultsFolderAlone(t *testing.T) {
 	dir := folder(t, map[string]string{"desktop.toml": desktopTOML, "sc.toml": scTOML})
 	want, err := Load(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	info := standard.Info{Taken: time.Now(), Version: "1.2.3", Kind: standard.KindFactory}
-	if err := standard.Save(dir, standard.Factory(), info); err != nil {
+	info := defaults.Info{Taken: time.Now(), Version: "1.2.3", Kind: defaults.KindFactory}
+	if err := defaults.Save(dir, defaults.Factory(), info); err != nil {
 		t.Fatal(err)
 	}
-	if err := standard.SetRest(dir, standard.RestStandard); err != nil {
+	if err := defaults.SetRest(dir, defaults.RestDefaults); err != nil {
 		t.Fatal(err)
 	}
 	got, err := Load(dir)
 	if err != nil {
-		t.Fatalf("Load with a standard folder: %v", err)
+		t.Fatalf("Load with a defaults folder: %v", err)
 	}
 	if len(got.Profiles) != len(want.Profiles) {
-		t.Fatalf("%d profiles with a standard folder, want %d", len(got.Profiles), len(want.Profiles))
+		t.Fatalf("%d profiles with a defaults folder, want %d", len(got.Profiles), len(want.Profiles))
 	}
 	for i, p := range got.Profiles {
 		if p.Number != want.Profiles[i].Number || p.File != want.Profiles[i].File {
 			t.Errorf("profile %d comes from %s, want %s", p.Number, p.File, want.Profiles[i].File)
 		}
 	}
-	if _, _, err := standard.Load(dir); err != nil {
-		t.Errorf("the standard no longer loads: %v", err)
+	if _, _, err := defaults.Load(dir); err != nil {
+		t.Errorf("the defaults no longer loads: %v", err)
 	}
 }
