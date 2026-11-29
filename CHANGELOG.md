@@ -7,31 +7,35 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- Back to standard: the Standard tab of the KB7 page gives the keyboard the
-  buttons, profile names and stored lighting back that it had before
-  Commander first wrote to it. Commander takes that standard the first time
-  it puts buttons on the KB7. A folder already in use has none; there the
-  standard is the factory layout. Pictures and backgrounds are not part of
-  it. The keyboard's own reset is not used.
-- The rest: after Back to standard Commander leaves the KB7 alone (no
+- Keyboard defaults: the Defaults tab of the KB7 page has "Restore keyboard
+  defaults", which gives the keyboard the buttons, profile names and stored
+  lighting it had before using Commander. Commander saves those defaults the
+  first time it puts buttons on the KB7. A folder already in use has none;
+  there the defaults are the factory layout. Pictures and backgrounds are
+  not part of the defaults. The keyboard's own reset is not used.
+- After "Restore keyboard defaults" Commander leaves the KB7 alone (no
   profile switching, no lighting, no mixer page), also after a restart. The
-  window and the tray say "KB7 at rest · standard layout", or "KB7 at rest
-  · left as it is" when you chose to leave the keyboard as it is. You can
-  still edit and save; it goes on the keyboard when Commander is turned back
-  on.
-- Commander back on, on the Standard tab and in the tray menu while at rest:
-  puts the buttons, names, lighting and every picture back.
-- Commander notices at start that the KB7 no longer holds its layout, for
-  example after a reset in Swarm II. A bar in the window and a balloon say
-  so, and nothing is written until you choose "Put my layout back" or
-  "Leave the keyboard as it is". The notice also comes up when a back to
-  standard or a Commander back on did not finish, says which of the two it
-  is, and stays up across a restart of Commander until you choose.
-- `kb7screen standard <config>`: back to standard from the command line.
+  window and the tray say "KB7 on keyboard defaults", or "KB7 not in use by
+  Commander" when you chose to keep the keyboard as it is. You can still
+  edit and save; it goes on the KB7 when you put your Commander profiles
+  back.
+- "Put Commander profiles back", on the Defaults tab and in the tray menu
+  while Commander is not using the KB7: your buttons, names, lighting and
+  every picture go on the KB7 again.
+- Commander notices at start that the KB7 no longer has your Commander
+  profiles, for example after a reset in Swarm II. A bar in the window and a
+  balloon say so, and nothing is written until you choose "Put Commander
+  profiles back" or "Keep the keyboard as it is". The notice also comes up
+  when restoring the keyboard defaults or putting the Commander profiles
+  back did not finish, says which of the two it is, and stays up across a
+  restart of Commander until you choose.
+- `kb7screen defaults <config>`: restores the keyboard defaults from the
+  command line.
 
 ### Changed
-- `kb7screen apply --full` also ends the rest, once the apply has worked.
-  While a folder is at rest, `apply` without `--full` is refused.
+- After `kb7screen defaults`, and while Commander is not using the KB7, only
+  `kb7screen apply --full` puts the layouts on the keyboard; `apply` without
+  `--full` is refused.
 - A save while the notice of a changed keyboard shows sends every picture
   again, because Commander's record of the pictures on the keyboard cannot
   be trusted then.

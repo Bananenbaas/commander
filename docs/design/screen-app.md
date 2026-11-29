@@ -157,12 +157,12 @@ command line.
 | `kb7screen check` | finds the keyboard, reports whether Swarm II is running, reads the profile names |
 | `kb7screen read --profile N` | prints a profile's button table (`0x29` and `0x25`) |
 | `kb7screen preview <config> [--out DIR]` | writes the rendered pictures as PNG files (`<profile>-<page>-<position>.png`, and one `panel-<profile>.png` per profile), touching nothing else |
-| `kb7screen apply <config> [--full]` | puts every layout of the folder on the keyboard; `--full` re-uploads every picture and ends the rest |
+| `kb7screen apply <config> [--full]` | puts every layout of the folder on the keyboard; `--full` re-uploads every picture, and is the way to put the layouts on a keyboard that `defaults` left alone |
 | `kb7screen restore <config> --profile N` | gives the profile's positions back their recorded original contents |
-| `kb7screen standard <config>` | writes the standard back (names, and per profile `0x29`, `0x25` and `0x11`) and puts the folder to rest until `apply --full`; see [`standard.md`](standard.md) |
+| `kb7screen defaults <config>` | restores the keyboard defaults (names, and per profile `0x29`, `0x25` and `0x11`), after which Commander and `run` leave the keyboard alone until `apply --full`; see [`defaults.md`](defaults.md) |
 | `kb7screen run <config>` | writes `0x0e`, switches profiles with programs, carries out taps until stopped |
 
-`apply`, `restore` and `standard` refuse to start while Swarm II or its device
+`apply`, `restore` and `defaults` refuse to start while Swarm II or its device
 service is running. `run` instead waits for them to close, see below.
 
 ### The configuration folder
