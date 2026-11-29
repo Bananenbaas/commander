@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 "use strict";
 
-// The KB7 page's Defaults tab: what the keyboard was before Commander, the
-// way back to it, the rest, and Commander back on. The tab edits nothing and
-// has nothing to save: it reads the defaults with one call and hands every
-// request to Commander, which does the work and reports how it ended with
-// the state. Built with createElement and textContent only.
+// The KB7 page's Defaults tab: the keyboard defaults (the keyboard as it was
+// before Commander was used), restoring them, and putting the Commander
+// profiles on the keyboard again. The tab edits nothing and has nothing to
+// save: it reads the defaults with one call and hands every request to
+// Commander, which does the work and reports how it ended with the state.
+// Built with createElement and textContent only.
 
 (function () {
   var DEVICE = "kb7";
@@ -14,11 +15,15 @@
   // keyboard before the tab stops waiting for its outcome.
   var START_MS = 10000;
 
-  var NONE = "Commander takes the defaults the first time it puts buttons on the KB7.";
-  var BUILTIN = "Commander did not see this keyboard before it changed it. Defaults is the factory layout.";
-  var ASK_RESTORE = "Put the KB7 back to defaults? Its buttons, names and stored lighting go back to what they were before Commander. Pictures and backgrounds stay as they are. Commander then leaves the KB7 alone until you turn it back on.";
-  var ASK_SAVE = "Take the defaults again? What the KB7 holds now becomes the defaults. The defaults taken before is kept in the configuration folder.";
-  var HOLDS_LAYOUT = "The KB7 holds Commander's layout now.";
+  var NONE = "Commander saves the defaults the first time it puts buttons on the KB7.";
+  var BUILTIN = "Commander did not see this keyboard before it changed it. The defaults are the factory layout.";
+  var ASK_RESTORE = "Restore the keyboard defaults? The buttons, names and stored lighting of the KB7 go back to what they were before using Commander. Pictures and backgrounds stay as they are. Commander then leaves the KB7 alone until you put your Commander profiles back.";
+  var ASK_SAVE = "Save the keyboard as it is now as the defaults? What is on the KB7 now becomes the keyboard defaults. The defaults saved before are kept in the configuration folder.";
+  var HAS_PROFILES = "The KB7 has your Commander profiles now.";
+  // The line while Commander leaves the keyboard alone: after the defaults
+  // were restored, and after the keyboard was kept as it is.
+  var ON_DEFAULTS = "The KB7 is on its defaults. Commander is not using it.";
+  var NOT_IN_USE = "Commander is not using the KB7.";
 
   // Plain functions, no page involved.
 
@@ -39,7 +44,7 @@
     return Number(m[3]) + " " + month + " " + m[1];
   }
 
-  // kindLine says in words what kind of defaults it is.
+  // kindLine says in words what kind of defaults they are.
   function kindLine(kind) {
     if (kind === "factory" || kind === "builtin") {
       return "factory layout";
@@ -50,9 +55,9 @@
     return "";
   }
 
-  // takenLine is the status line of the tab for the answer of the defaults
+  // savedLine is the status line of the tab for the answer of the defaults
   // call.
-  function takenLine(info) {
+  function savedLine(info) {
     if (!info || typeof info !== "object" || !info.exists) {
       return NONE;
     }
@@ -62,21 +67,27 @@
     var parts = [];
     var date = dateLine(info.taken);
     if (date) {
-      parts.push("Taken " + date);
+      parts.push("Saved " + date);
     }
     var kind = kindLine(info.kind);
     if (kind) {
       parts.push(kind);
     }
     if (parts.length === 0) {
-      return "Commander has a defaults for the KB7.";
+      return "Commander has saved the defaults of the KB7.";
     }
     var line = parts.join(" \u00b7 ");
     return line.charAt(0).toUpperCase() + line.slice(1);
   }
 
-  function restLine(rest) {
-    return rest ? "Commander is at rest for the KB7." : "";
+  // restLine says what is on the keyboard while Commander leaves it alone;
+  // kind is "asis" when the keyboard was kept as it is, and the defaults
+  // were restored otherwise.
+  function restLine(rest, kind) {
+    if (!rest) {
+      return "";
+    }
+    return kind === "asis" ? NOT_IN_USE : ON_DEFAULTS;
   }
 
   // refusal is the line for an answer that did not go through, with
@@ -91,7 +102,7 @@
   }
 
   var logic = {
-    takenLine: takenLine,
+    savedLine: savedLine,
     kindLine: kindLine,
     restLine: restLine,
     dateLine: dateLine,
@@ -200,7 +211,7 @@
     problem.hidden = true;
 
     var aboutSec = section("Defaults");
-    var intro = el("p", "pline", "The keyboard as it was before Commander.");
+    var intro = el("p", "pline", "Keyboard defaults: the keyboard as it was before using Commander.");
     var status = el("p", "pline");
     status.setAttribute("aria-live", "polite");
     add(aboutSec.card, intro, status);
@@ -210,16 +221,16 @@
     working.hidden = true;
 
     var toRow = el("div", "row sact");
-    var toBtn = btn("Back to defaults", "btn", function () {
+    var toBtn = btn("Restore keyboard defaults", "btn", function () {
       ask("restore");
     });
-    var toHint = el("span", "shint", "Commander stops using the KB7 until you turn it back on.");
+    var toHint = el("span", "shint", "Commander leaves the KB7 alone until you put your Commander profiles back.");
     toHint.id = "sd-to-hint";
     toBtn.setAttribute("aria-describedby", "sd-to-hint");
     add(toRow, toBtn, toHint);
 
-    var toAsk = question("Back to defaults", "Back to defaults", "Keep Commander on", function () {
-      request("restoreDefaults", "Could not go back to defaults", toBtn);
+    var toAsk = question("Restore keyboard defaults", "Restore keyboard defaults", "Do not restore", function () {
+      request("restoreDefaults", "Could not restore the keyboard defaults", toBtn);
     }, function () {
       keep(toBtn);
     });
@@ -228,13 +239,13 @@
     rest.hidden = true;
     var restText = el("p", "pline");
     var onRow = el("div", "row sact");
-    var onBtn = btn("Commander back on", "btn primary", function () {
+    var onBtn = btn("Put Commander profiles back", "btn primary", function () {
       if (!blocked()) {
         sd.asking = "";
-        request("putProfilesBack", "Could not turn Commander back on", onBtn);
+        request("putProfilesBack", "Could not put the Commander profiles back", onBtn);
       }
     });
-    var onHint = el("span", "shint", "Puts your buttons, names, lighting and pictures back.");
+    var onHint = el("span", "shint", "Your buttons, names, lighting and pictures go back on the KB7.");
     onHint.id = "sd-on-hint";
     onBtn.setAttribute("aria-describedby", "sd-on-hint");
     add(onRow, onBtn, onHint);
@@ -246,13 +257,13 @@
 
     var foot = el("div", "sfoot");
     var pictures = el("p", "pline", "Pictures and backgrounds are not part of the defaults.");
-    var saveBtn = btn("Take the defaults again from the keyboard as it is now", "linkbtn", function () {
+    var saveBtn = btn("Save the keyboard as it is now as the defaults", "linkbtn", function () {
       ask("save");
     });
     add(foot, pictures, saveBtn);
 
-    var saveAsk = question("Take the defaults again", "Take the defaults again", "Keep the defaults", function () {
-      request("saveDefaultsAgain", "Could not take the defaults again", saveBtn);
+    var saveAsk = question("Save the keyboard as it is now as the defaults", "Save as the defaults", "Keep the defaults", function () {
+      request("saveDefaultsAgain", "Could not save the keyboard defaults", saveBtn);
     }, function () {
       keep(saveBtn);
     });
@@ -275,6 +286,17 @@
         return kb[name];
       }
       return !!(sd.info && sd.info[name]);
+    }
+
+    // restKind is how Commander came to leave the keyboard alone, as the
+    // state gives it: "defaults", "asis" or "".
+    function restKind() {
+      var st = state();
+      var kb = st && st.keyboard && typeof st.keyboard === "object" ? st.keyboard : null;
+      if (kb && typeof kb.restKind === "string") {
+        return kb.restKind;
+      }
+      return str(sd.info && sd.info.restKind);
     }
 
     // busy: Commander works on the keyboard now.
@@ -337,7 +359,7 @@
       var changed = flag("changed");
       var off = blocked();
       setText(problem, sd.loadError);
-      setText(status, sd.info ? takenLine(sd.info) : (sd.loadError ? "" : "Reading the defaults"));
+      setText(status, sd.info ? savedLine(sd.info) : (sd.loadError ? "" : "Reading the keyboard defaults"));
       setText(working, busy() ? "Working on the KB7" : "");
 
       hold(toBtn, off, false);
@@ -347,23 +369,23 @@
       hold(toAsk.go, off && now !== "restoreDefaults", now === "restoreDefaults");
       hold(toAsk.keep, !!sd.running, false);
 
-      // The button goes away with the rest: the focus moves on rather than
-      // getting lost.
+      // The button goes away once Commander uses the keyboard again: the
+      // focus moves on rather than getting lost.
       if (!atRest && document.activeElement === onBtn) {
         toBtn.focus();
       }
       rest.hidden = !atRest;
-      setText(restText, restLine(atRest));
+      setText(restText, restLine(atRest, restKind()));
       hold(onBtn, off && now !== "putProfilesBack", now === "putProfilesBack");
 
       setText(failure, sd.error);
 
       hold(saveBtn, off, false);
       saveAsk.box.hidden = sd.asking !== "save";
-      // Commander's own layout becomes the defaults when it is what the
-      // keyboard holds: said only when that is so.
-      var holds = !atRest && !changed && !!(sd.info && sd.info.exists);
-      setText(saveAsk.text, ASK_SAVE + (holds ? " " + HOLDS_LAYOUT : ""));
+      // The Commander profiles become the defaults when they are what is on
+      // the keyboard: said only when that is so.
+      var has = !atRest && !changed && !!(sd.info && sd.info.exists);
+      setText(saveAsk.text, ASK_SAVE + (has ? " " + HAS_PROFILES : ""));
       hold(saveAsk.go, off && now !== "saveDefaultsAgain", now === "saveDefaultsAgain");
       hold(saveAsk.keep, !!sd.running, false);
     }
@@ -381,7 +403,7 @@
         if (res.ok === false) {
           // Commander has no defaults to tell about.
           sd.info = null;
-          sd.loadError = refusal("Could not read the defaults", res);
+          sd.loadError = refusal("Could not read the keyboard defaults", res);
         } else {
           sd.info = res;
           sd.loadError = "";
@@ -391,14 +413,15 @@
         if (gen !== sd.gen) {
           return;
         }
-        sd.loadError = api.plainError("Could not read the defaults", err);
+        sd.loadError = api.plainError("Could not read the keyboard defaults", err);
         draw();
       });
     }
 
     // own says whether the error the state carries is that of the request
     // the tab sent. Commander marks the error of work for the defaults;
-    // turning Commander back on is an apply, whose error has no such mark.
+    // putting the Commander profiles back is an apply, whose error has no
+    // such mark.
     function own(st) {
       var from = str(st.errorFrom);
       return sd.sentName === "putProfilesBack" ? from !== "defaults" : from === "defaults";

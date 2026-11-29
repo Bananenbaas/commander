@@ -23,8 +23,8 @@ const (
 
 // How a rest began, the one word the rest marker holds.
 const (
-	RestDefaults = "defaults" // the defaults were written back to the keyboard
-	RestAsIs     = "asis"     // the keyboard was left as something else made it
+	RestDefaults = "defaults" // the defaults were restored on the keyboard
+	RestAsIs     = "asis"     // the keyboard was kept as something else made it
 )
 
 // Why the keyboard does not hold Commander's layout, the one word the
@@ -155,7 +155,7 @@ func Save(config string, s *Snapshot, info Info) error {
 	return write(config, s, info)
 }
 
-// Replace stores s as the defaults of config in place of the one it holds.
+// Replace stores s as the defaults of config in place of the ones it holds.
 // The old files are moved to a folder defaults/replaced-<date>, or
 // replaced-<date>-2 and so on when that exists, before the new ones are
 // written; kept is that folder. The date is the day s was taken. Without a
@@ -213,7 +213,7 @@ func Replace(config string, s *Snapshot, info Info) (kept string, err error) {
 		return kept, nil
 	}
 	if err := putBack(dir, kept); err != nil {
-		return kept, errors.Join(werr, fmt.Errorf("defaults: the defaults taken before is in %s and could not be put back: %w", kept, err))
+		return kept, errors.Join(werr, fmt.Errorf("defaults: the defaults saved before are in %s and could not be put back: %w", kept, err))
 	}
 	return "", werr
 }
@@ -341,7 +341,7 @@ func AtRest(config string) (bool, error) {
 // RestKind says how the rest of config began: RestDefaults or RestAsIs, and
 // "" when Commander is not at rest. A marker that is empty or holds another
 // word, as one written before the kind was recorded, is RestDefaults: the
-// only rest there was then began with the defaults written back.
+// only rest there was then began with the defaults restored.
 func RestKind(config string) (string, error) {
 	word, ok, err := readMarker(config, restFile)
 	if err != nil || !ok {

@@ -91,8 +91,9 @@
     return canonical([b.title, b.label, b.color, b.symbol, b.picture]);
   }
 
-  // saveNotes are the lines after a save that went through. At rest
-  // nothing is put on the keyboard, and the window says so itself.
+  // saveNotes are the lines after a save that went through. While
+  // Commander is not using the KB7 (rest) nothing is put on the keyboard,
+  // and the window says so itself.
   function saveNotes(res, rest) {
     var lines = ["Saved."];
     if (res.change === "apply" && !rest) {

@@ -223,7 +223,7 @@ func TestDefaultsPageCalls(t *testing.T) {
 			t.Errorf("defaults.js lacks %s", want)
 		}
 	}
-	// Leaving the keyboard as it is belongs to the notice, not to the tab.
+	// Keeping the keyboard as it is belongs to the notice, not to the tab.
 	if strings.Contains(js, `"keepAsIs"`) {
 		t.Errorf("defaults.js calls keepAsIs")
 	}
@@ -233,11 +233,15 @@ func TestDefaultsPageCalls(t *testing.T) {
 		`"keepAsIs"`,
 		`"putProfilesBack"`,
 		"window.CommanderDefaults",
-		"The KB7 no longer holds Commander's layout.",
-		"It was changed by other software or reset.",
-		"Put my layout back",
-		"Leave the keyboard as it is",
-		"Saved. It goes on the keyboard when Commander is turned back on.",
+		"The KB7 no longer has your Commander profiles.",
+		"Other software changed it, or it was reset.",
+		"Put Commander profiles back",
+		"Keep the keyboard as it is",
+		"Saved. It goes on the KB7 when you put your Commander profiles back.",
+		`{ id: "defaults", label: "Defaults" }`,
+		// The KB7 item of the sidebar while Commander leaves the keyboard alone.
+		`"on keyboard defaults"`,
+		`"not in use by Commander"`,
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
@@ -256,8 +260,8 @@ func TestDefaultsPageCalls(t *testing.T) {
 func TestNoticeSaysWhyItIsUp(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
-		`var NOTICE = "The KB7 no longer holds Commander's layout.";`,
-		`found: "It was changed by other software or reset."`,
+		`var NOTICE = "The KB7 no longer has your Commander profiles.";`,
+		`found: "Other software changed it, or it was reset."`,
 		`unfinished: "Commander's last change to it did not finish."`,
 		"noticeLine(str(kb.changedBy))",
 	} {
@@ -266,7 +270,7 @@ func TestNoticeSaysWhyItIsUp(t *testing.T) {
 		}
 	}
 	// The one sentence is not glued to a reason anywhere else.
-	if strings.Contains(app, "Commander's layout. It was changed") {
+	if strings.Contains(app, "Commander profiles. Other software") {
 		t.Errorf("app.js says that the keyboard was changed by other software whatever the reason")
 	}
 }
@@ -334,26 +338,49 @@ func TestErrorsShowWhereTheyBelong(t *testing.T) {
 func TestDefaultsPageTexts(t *testing.T) {
 	js := page(t, "defaults.js")
 	for _, want := range []string{
-		"The keyboard as it was before Commander.",
+		`section("Defaults")`,
+		"Keyboard defaults: the keyboard as it was before using Commander.",
+		`parts.push("Saved " + date);`,
 		"factory layout",
 		"the keyboard as Commander found it",
-		"Commander did not see this keyboard before it changed it. Defaults is the factory layout.",
-		"Commander takes the defaults the first time it puts buttons on the KB7.",
-		"Back to defaults",
-		"Commander stops using the KB7 until you turn it back on.",
-		"Put the KB7 back to defaults? Its buttons, names and stored lighting go back to what they were before Commander. Pictures and backgrounds stay as they are. Commander then leaves the KB7 alone until you turn it back on.",
-		"Keep Commander on",
-		"Commander is at rest for the KB7.",
-		"Commander back on",
-		"Puts your buttons, names, lighting and pictures back.",
+		"Commander did not see this keyboard before it changed it. The defaults are the factory layout.",
+		"Commander saves the defaults the first time it puts buttons on the KB7.",
+		"Restore keyboard defaults",
+		"Commander leaves the KB7 alone until you put your Commander profiles back.",
+		"Restore the keyboard defaults? The buttons, names and stored lighting of the KB7 go back to what they were before using Commander. Pictures and backgrounds stay as they are. Commander then leaves the KB7 alone until you put your Commander profiles back.",
+		"Do not restore",
+		"The KB7 is on its defaults. Commander is not using it.",
+		"Commander is not using the KB7.",
+		"Put Commander profiles back",
+		"Your buttons, names, lighting and pictures go back on the KB7.",
 		"Pictures and backgrounds are not part of the defaults.",
-		"Take the defaults again from the keyboard as it is now",
-		"Take the defaults again? What the KB7 holds now becomes the defaults. The defaults taken before is kept in the configuration folder.",
-		"The KB7 holds Commander's layout now.",
+		"Save the keyboard as it is now as the defaults",
+		"Save the keyboard as it is now as the defaults? What is on the KB7 now becomes the keyboard defaults. The defaults saved before are kept in the configuration folder.",
+		"Save as the defaults",
+		"Keep the defaults",
+		"The KB7 has your Commander profiles now.",
 		"Working on the KB7",
+		"Could not restore the keyboard defaults",
+		"Could not put the Commander profiles back",
+		"Could not save the keyboard defaults",
+		"Could not read the keyboard defaults",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("defaults.js lacks %q", want)
+		}
+	}
+}
+
+// TestDefaultsWords keeps the words of the code for Commander leaving the
+// keyboard alone out of what a player reads in the window: the texts say
+// what is on the keyboard, its defaults or the Commander profiles.
+func TestDefaultsWords(t *testing.T) {
+	for _, name := range []string{"defaults.js", "app.js", "buttons.js", "lighting.js", "profile.js"} {
+		text := page(t, name)
+		for _, word := range []string{"at rest", "At rest", "Commander back on", "turned back on", "turn it back on", "paused", "resume", "standard"} {
+			if strings.Contains(text, word) {
+				t.Errorf("%s contains %q", name, word)
+			}
 		}
 	}
 }

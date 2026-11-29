@@ -63,10 +63,10 @@ const (
 // window's notice, left out when the reason is not known) and where to
 // choose what to do.
 func changedText(by string) string {
-	text := "The KB7 no longer holds Commander's layout."
+	text := "The KB7 no longer has your Commander profiles."
 	switch by {
 	case defaults.ChangedFound:
-		text += " It was changed by other software or reset."
+		text += " Other software changed it, or it was reset."
 	case defaults.ChangedUnfinished:
 		text += " Commander's last change to it did not finish."
 	}
@@ -249,8 +249,9 @@ func outcomeBalloons(prev, st supervisor.State) []balloon {
 	case st.Err != "":
 		return []balloon{{appTitle, withNote(st.Err, st.Note)}}
 	case st.Note != "" && (st.Defaults || st.Phase == supervisor.Resting):
-		// Nothing was applied: the note is that of the defaults written
-		// back, kept or taken again, or of an Apply asked at rest.
+		// Nothing was applied: the note is that of the defaults restored,
+		// the keyboard kept as it is or the defaults saved again, or of an
+		// Apply asked at rest.
 		return []balloon{{appTitle, st.Note}}
 	case st.Note != "":
 		return []balloon{{"Buttons applied", st.Note}}
@@ -270,7 +271,7 @@ func withNote(msg, note string) string {
 // folder dir is, for the window: the snapshot in the folder, or the builtin
 // factory layout when there is no snapshot and the ledger is not untouched
 // (Commander changed the keyboard before it could take one, also when every
-// position was given back since). ok is false when there is no defaults yet.
+// position was given back since). ok is false when there are no defaults yet.
 // It reads the folder and never the keyboard.
 func defaultsOf(dir string) (info defaults.Info, ok bool, err error) {
 	l, _, err := access.LoadLedger(dir)

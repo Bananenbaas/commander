@@ -39,17 +39,17 @@ func ReadDefaults(kb Keyboard) (*defaults.Snapshot, error) {
 	return s, nil
 }
 
-// EnsureDefaults takes the defaults when dir has no snapshot and the ledger
+// EnsureDefaults saves the defaults when dir has no snapshot and the ledger
 // is untouched, which is a keyboard kb7screen never wrote to from this
 // folder: it reads the keyboard in full and only then saves, with info.Kind
-// set from defaults.Kind. It reports whether it took one. A read that fails
-// leaves no snapshot behind, and the caller must then write nothing.
+// set from defaults.Kind. It reports whether it saved them. A read that
+// fails leaves no snapshot behind, and the caller must then write nothing.
 //
 // A ledger that records anything (a position, a picture it uploaded, an
 // original) and no snapshot is a keyboard that was changed before a snapshot
 // could be taken, also when every position was given back since: the names
 // and stored lighting kb7screen wrote are still on it. Nothing is read from
-// it, and its defaults are the built-in one (defaults.Resolve). A
+// it, and its defaults are the built-in ones (defaults.Resolve). A
 // defaults.toml that cannot be read counts as a snapshot: it is never
 // replaced here.
 func EnsureDefaults(kb Keyboard, l *ledger.Ledger, dir string, info defaults.Info) (taken bool, err error) {
@@ -84,10 +84,10 @@ func hasSnapshot(dir string) bool {
 // Once a profile is written, the ledger releases its positions and drops
 // their originals: they are no longer kb7screen's. The released positions
 // are reported as Restored and the profile as Written; Began says that a
-// table was sent at all. The slots keep their
-// known content, so a later Apply need not send pictures the keyboard still
-// holds. save, which may be nil, is called after every profile; the caller
-// must also save after WriteDefaults returns, whether or not it failed.
+// table was sent at all. The slots keep their known content, so a later
+// Apply need not send pictures the keyboard still holds. save, which may be
+// nil, is called after every profile; the caller must also save after
+// WriteDefaults returns, whether or not it failed.
 //
 // Nothing is retried. An error names the profile it stopped at, and after a
 // type table the keyboard did not redraw for, no switch follows. The profiles
@@ -139,17 +139,17 @@ func WriteDefaults(ctx context.Context, kb Keyboard, s *defaults.Snapshot, l *le
 	return rep, sess.switchTo(0)
 }
 
-// RestoreDefaults resolves the defaults of dir and writes it with
+// RestoreDefaults resolves the defaults of dir and writes them with
 // WriteDefaults. The defaults are the snapshot in dir. A folder without one
 // whose ledger is not untouched manages a keyboard that was changed before a
-// snapshot could be taken: its defaults are the built-in factory layout, which
-// is saved to dir first, with info and kind builtin, so that it stays the
-// defaults once the ledger is empty; the report says so in a note. With doubt
-// set, every slot's content is forgotten before the write, for a keyboard
-// whose pictures may have been changed by other software.
+// snapshot could be taken: its defaults are the built-in factory layout,
+// which is saved to dir first, with info and kind builtin, so that it stays
+// the defaults once the ledger is empty; the report says so in a note. With
+// doubt set, every slot's content is forgotten before the write, for a
+// keyboard whose pictures may have been changed by other software.
 //
 // With no snapshot and an untouched ledger kb7screen never wrote to this
-// keyboard: the defaults are taken instead and nothing is written, with a
+// keyboard: the defaults are saved instead and nothing is written, with a
 // note.
 //
 // A snapshot that does not load is an error, and nothing is written or
@@ -161,7 +161,7 @@ func RestoreDefaults(ctx context.Context, kb Keyboard, l *ledger.Ledger, save fu
 		if _, err := EnsureDefaults(kb, l, dir, info); err != nil {
 			return rep, err
 		}
-		rep.Notes = append(rep.Notes, "Commander never wrote to this keyboard; the keyboard as it is was taken as the defaults and nothing was written")
+		rep.Notes = append(rep.Notes, "Commander never changed this keyboard; the keyboard as it is was saved as the defaults and nothing was written")
 		return rep, nil
 	}
 	if err != nil {
@@ -187,13 +187,13 @@ func RestoreDefaults(ctx context.Context, kb Keyboard, l *ledger.Ledger, save fu
 
 // KeepAsIs makes the keyboard as it is the state Commander rests on. When
 // dir has no snapshot, what read returns becomes the defaults; read is not
-// called otherwise, as the defaults are never replaced here. Then every position
-// is released and every slot's content forgotten: the keyboard was changed by
-// something else, so neither the positions nor the pictures are known to be
-// kb7screen's any more. The ledger is emptied whole on purpose: it is
-// untouched again, and the folder has a snapshot by then. It reports whether the defaults were taken. When read
-// fails there is no snapshot and the ledger is unchanged. The caller saves
-// the ledger.
+// called otherwise, as the defaults are never replaced here. Then every
+// position is released and every slot's content forgotten: the keyboard was
+// changed by something else, so neither the positions nor the pictures are
+// known to be kb7screen's any more. The ledger is emptied whole on purpose:
+// it is untouched again, and the folder has a snapshot by then. It reports
+// whether the defaults were saved. When read fails there is no snapshot and
+// the ledger is unchanged. The caller saves the ledger.
 func KeepAsIs(l *ledger.Ledger, dir string, info defaults.Info, read func() (*defaults.Snapshot, error)) (taken bool, err error) {
 	if !hasSnapshot(dir) {
 		s, err := read()
@@ -214,7 +214,7 @@ func KeepAsIs(l *ledger.Ledger, dir string, info defaults.Info, read func() (*de
 // SaveDefaultsAgain replaces the defaults of dir with the keyboard as it is
 // now. The keyboard is read in full first; the old snapshot is then moved to
 // a folder of its own under defaults/, which kept names (empty when there
-// was none). A read that fails leaves the old defaults in place.
+// was none). A read that fails leaves the defaults saved before in place.
 func SaveDefaultsAgain(kb Keyboard, dir string, info defaults.Info) (kept string, err error) {
 	s, err := ReadDefaults(kb)
 	if err != nil {

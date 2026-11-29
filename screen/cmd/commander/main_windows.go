@@ -327,10 +327,10 @@ func menu(sup *supervisor.Supervisor, dir, exe string, logf func(string, ...any)
 		{
 			// Shown only at rest: it ends the rest and puts the whole
 			// layout back, every picture included.
-			Label:   "Commander back on",
+			Label:   "Put Commander profiles back",
 			Visible: func() bool { return sup.State().Rest },
 			OnClick: func() {
-				logf("Commander back on chosen")
+				logf("Put Commander profiles back chosen")
 				sup.PutProfilesBack()
 			},
 		},

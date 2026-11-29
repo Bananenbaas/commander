@@ -2,11 +2,17 @@
 
 // Package defaults holds the defaults of a keyboard: the names table and
 // every profile's button, type and lighting tables as the keyboard held them
-// before Commander first wrote to it. It knows the factory tables, tells a
-// factory defaults from one that was found, keeps the snapshot in defaults/
-// in the configuration folder and keeps the two markers there: the one that
-// says Commander is at rest for the keyboard, and the one that says the
-// keyboard no longer holds Commander's layout.
+// before Commander first wrote to it. It knows the factory tables, tells
+// factory defaults from ones that were found, keeps the snapshot in
+// defaults/ in the configuration folder and keeps the two markers there:
+//
+//   - rest says that Commander leaves the keyboard alone. "Rest" is the
+//     code's name for that state and is never shown: the words a player
+//     reads for it are "Commander is not using the KB7", or "KB7 on keyboard
+//     defaults" when it began with the defaults restored.
+//   - changed says that the keyboard no longer holds what Commander wrote.
+//     The words a player reads are "The KB7 no longer has your Commander
+//     profiles."
 //
 // The package has no keyboard code: reading a snapshot from the keyboard and
 // writing it back are the apply package's.
@@ -43,7 +49,7 @@ type Snapshot struct {
 
 // Info is what defaults.toml holds.
 type Info struct {
-	Taken   time.Time // zero for a builtin defaults never written to disk
+	Taken   time.Time // when they were saved; zero for builtin defaults never written to disk
 	Version string    // the Commander version that took it
 	Kind    string
 }
@@ -155,7 +161,7 @@ func Factory() *Snapshot {
 	return s
 }
 
-// Builtin is the defaults of a keyboard Commander did not see before it
+// Builtin are the defaults of a keyboard Commander did not see before it
 // changed it: the factory tables, with each name field zero-filled after its
 // name. The measured names table holds leftover bytes after each name, which
 // mean nothing on another keyboard.

@@ -707,7 +707,7 @@ func TestUsageListsDefaults(t *testing.T) {
 	for _, want := range []string{
 		"defaults <config>",
 		"apply --full",
-		"--full sends every picture again and ends the",
+		"--full sends every picture again, and is the",
 		"check, read, apply, restore, defaults, background and clear-launchers",
 	} {
 		if !strings.Contains(usageText, want) {
@@ -724,8 +724,8 @@ func TestRefuseAtRest(t *testing.T) {
 		}
 	}
 	for kind, want := range map[string]string{
-		defaults.RestDefaults: "the KB7 is at rest with its defaults layout; kb7screen apply <config> --full turns Commander back on",
-		defaults.RestAsIs:     "the KB7 is at rest, left as it is; kb7screen apply <config> --full turns Commander back on",
+		defaults.RestDefaults: "the KB7 is on its defaults and Commander is not using it; kb7screen apply <config> --full puts the Commander profiles on it again",
+		defaults.RestAsIs:     "Commander is not using the KB7; kb7screen apply <config> --full puts the Commander profiles on it again",
 	} {
 		if err := defaults.SetRest(dir, kind); err != nil {
 			t.Fatal(err)
@@ -759,7 +759,7 @@ func TestRefuseWhenTheRestMarkerCannotBeRead(t *testing.T) {
 	}
 }
 
-// A plain apply of a keyboard that was left as it is says so.
+// A plain apply of a keyboard that was kept as it is says so.
 func TestApplyAtRestLeftAsItIsIsRefused(t *testing.T) {
 	dir := testConfig(t)
 	if err := defaults.SetRest(dir, defaults.RestAsIs); err != nil {
@@ -769,7 +769,7 @@ func TestApplyAtRestLeftAsItIsIsRefused(t *testing.T) {
 	if code := realMain([]string{"apply", dir}, &out, &errOut); code != 1 {
 		t.Fatalf("exit code %d", code)
 	}
-	if !strings.Contains(errOut.String(), "the KB7 is at rest, left as it is") || !strings.Contains(errOut.String(), "--full") {
+	if !strings.Contains(errOut.String(), "Commander is not using the KB7; ") || !strings.Contains(errOut.String(), "--full") {
 		t.Fatalf("stderr: %q", errOut.String())
 	}
 	if rest, err := defaults.AtRest(dir); err != nil || !rest {
@@ -788,7 +788,7 @@ func TestApplyAtRestIsRefused(t *testing.T) {
 	if code := realMain([]string{"apply", dir}, &out, &errOut); code != 1 {
 		t.Fatalf("exit code %d", code)
 	}
-	if !strings.Contains(errOut.String(), "the KB7 is at rest with its defaults layout") || !strings.Contains(errOut.String(), "--full") {
+	if !strings.Contains(errOut.String(), "the KB7 is on its defaults and Commander is not using it") || !strings.Contains(errOut.String(), "--full") {
 		t.Fatalf("stderr: %q", errOut.String())
 	}
 	if out.Len() != 0 {
@@ -819,7 +819,7 @@ func TestDefaultsNeedsAFolder(t *testing.T) {
 func TestPrintReportWritten(t *testing.T) {
 	var out bytes.Buffer
 	printReport(&out, apply.Report{Written: []byte{0, 1}})
-	want := "defaults written: profile 0\ndefaults written: profile 1\n"
+	want := "keyboard defaults written: profile 0\nkeyboard defaults written: profile 1\n"
 	if got := out.String(); got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
@@ -832,7 +832,7 @@ func TestDefaultsDoneLines(t *testing.T) {
 	}
 	var out bytes.Buffer
 	defaultsDone(&out, dir)
-	want := "The KB7 has its defaults layout back (factory).\n" +
+	want := "The KB7 is on its defaults (factory layout).\n" +
 		"Commander and kb7screen run leave it alone until kb7screen apply <config> --full.\n"
 	if got := out.String(); got != want {
 		t.Errorf("got %q, want %q", got, want)
@@ -895,7 +895,7 @@ func TestApplied(t *testing.T) {
 		if err := applied(&out, dir, true, nil); err != nil {
 			t.Fatal(err)
 		}
-		if got, want := out.String(), "Commander is back on for this folder.\n"; got != want {
+		if got, want := out.String(), "The KB7 has the Commander profiles again. Commander uses it again.\n"; got != want {
 			t.Errorf("got %q, want %q", got, want)
 		}
 		if rest, changed := markers(t, dir); rest != "" || changed != "" {
@@ -909,8 +909,8 @@ func TestApplied(t *testing.T) {
 		}
 		var out bytes.Buffer
 		err := applied(&out, dir, true, failed)
-		if err == nil || err.Error() != "picture 3: no answer; the KB7 stays at rest" || !errors.Is(err, failed) {
-			t.Fatalf("applied = %v, want the failure and that the KB7 stays at rest", err)
+		if err == nil || err.Error() != "picture 3: no answer; Commander still leaves the KB7 alone" || !errors.Is(err, failed) {
+			t.Fatalf("applied = %v, want the failure and that Commander still leaves the KB7 alone", err)
 		}
 		if out.Len() != 0 {
 			t.Errorf("output %q", out.String())
@@ -974,7 +974,7 @@ func TestDefaultsEnded(t *testing.T) {
 		if rest, changed := markers(t, dir); rest != defaults.RestDefaults || changed != "" {
 			t.Errorf("rest %q, changed %q, want the rest on the defaults and no notice", rest, changed)
 		}
-		if !strings.Contains(out.String(), "The KB7 has its defaults layout back (factory).") {
+		if !strings.Contains(out.String(), "The KB7 is on its defaults (factory layout).") {
 			t.Errorf("output %q", out.String())
 		}
 	})

@@ -571,7 +571,7 @@ button.chip:hover { color: var(--text); }
 .banner.ask { border-color: var(--accent); background: var(--glow); }
 .banner.ask p { margin: 0 0 12px; }
 
-/* Banner saying that the keyboard no longer holds Commander's layout, with
+/* Banner saying that the keyboard no longer has the Commander profiles, with
    the two choices. It keeps the warm look of a banner: something needs the
    player. */
 
@@ -580,7 +580,7 @@ button.chip:hover { color: var(--text); }
 .banner.notice .note { min-height: 0; margin: 10px 0 0; }
 .banner.notice .btn[aria-busy="true"] { cursor: default; }
 
-/* The line after a save made while Commander is at rest. */
+/* The line after a save made while Commander is not using the KB7. */
 
 .restsaved { margin-top: 14px; }
 

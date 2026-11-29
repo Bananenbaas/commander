@@ -28,13 +28,15 @@ Commands:
                                  profile N (default FILE:
                                  <config>/previews/light-N.gif)
   apply <config> [--full]        put every layout of the folder on the keyboard;
-                                 --full sends every picture again and ends the
-                                 rest
+                                 --full sends every picture again, and is the
+                                 way to put the layouts on a keyboard that
+                                 defaults left alone
   restore <config> --profile N   give the positions kb7screen took over in
                                  profile N their original contents back
-  defaults <config>              give the keyboard the buttons, names and stored
-                                 lighting it had before kb7screen first wrote to
-                                 it, and leave it alone until apply --full
+  defaults <config>              restore the keyboard defaults: the buttons,
+                                 names and stored lighting it had before
+                                 kb7screen first wrote to it; the keyboard is
+                                 then left alone until apply --full
   keytest [--seconds N]          prints the keys pressed on the KB7 for N
                                  seconds (default 20, 1 to 120); nothing is
                                  saved

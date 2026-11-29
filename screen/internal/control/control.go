@@ -60,12 +60,13 @@ type Deps struct {
 	// Running lists every running process; nil: none.
 	Running func() ([]procs.Proc, error)
 
-	// DefaultsInfo says what the defaults of the keyboard is; ok is false
-	// when there is none yet. It reads the folder, never the keyboard.
+	// DefaultsInfo says what the defaults of the keyboard are; ok is false
+	// when there are none yet. It reads the folder, never the keyboard.
 	DefaultsInfo func() (info defaults.Info, ok bool, err error)
-	// RestoreDefaults, PutProfilesBack, KeepAsIs and SaveDefaultsAgain ask the supervisor for
-	// what their names say; the outcome comes with the state. Each of these
-	// five may be nil: its call then answers that it is not available.
+	// RestoreDefaults, PutProfilesBack, KeepAsIs and SaveDefaultsAgain ask
+	// the supervisor for what their names say; the outcome comes with the
+	// state. Each of these five may be nil: its call then answers that it is
+	// not available.
 	RestoreDefaults   func()
 	PutProfilesBack   func()
 	KeepAsIs          func()
@@ -397,6 +398,10 @@ func StatusText(st supervisor.State) string {
 		}
 		return "starting"
 	case supervisor.Applying:
+		if st.Defaults {
+			// Work for the defaults: nothing may be put on the keyboard.
+			return "working on the KB7"
+		}
 		return "putting buttons on the KB7…"
 	case supervisor.Failed:
 		what := "error"
@@ -407,12 +412,13 @@ func StatusText(st supervisor.State) string {
 	case supervisor.Stopped:
 		return "stopped"
 	case supervisor.Resting:
-		// What the keyboard holds while Commander rests: the defaults that
-		// was written back, or whatever something else left on it.
+		// What is on the keyboard while Commander leaves it alone: its
+		// defaults, which were restored, or whatever something else left on
+		// it.
 		if st.RestKind == defaults.RestAsIs {
-			return "KB7 at rest \u00b7 left as it is"
+			return "KB7 not in use by Commander"
 		}
-		return "KB7 at rest \u00b7 defaults layout"
+		return "KB7 on keyboard defaults"
 	}
 	return st.Phase.String()
 }
@@ -423,10 +429,14 @@ type keyboardInfo struct {
 	Profile   int    `json:"profile"`
 	Name      string `json:"name"`
 	Game      string `json:"game"` // the active game profile, "" for Desktop
-	// Rest: Commander leaves the keyboard alone until it is turned back on.
+	// Rest: Commander leaves the keyboard alone until the Commander
+	// profiles are put back.
 	Rest bool `json:"rest"`
-	// Changed: the keyboard no longer holds the layout, and the player has
-	// not chosen yet what to do.
+	// RestKind says how that began: defaults.RestDefaults (the defaults were
+	// restored), defaults.RestAsIs (the keyboard was kept as it is) or "".
+	RestKind string `json:"restKind"`
+	// Changed: the keyboard no longer has the Commander profiles, and the
+	// player has not chosen yet what to do.
 	Changed bool `json:"changed"`
 	// ChangedBy says why: defaults.ChangedFound, defaults.ChangedUnfinished
 	// or "" (see supervisor.State.ChangedBy).
@@ -491,6 +501,7 @@ func (s *Service) state(st supervisor.State) stateInfo {
 			Name:      st.Run.Name,
 			Game:      st.Run.Game,
 			Rest:      st.Rest,
+			RestKind:  st.RestKind,
 			Changed:   st.Changed,
 			ChangedBy: st.ChangedBy,
 		},

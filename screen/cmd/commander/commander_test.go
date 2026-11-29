@@ -42,12 +42,14 @@ func TestTipFor(t *testing.T) {
 		// balloon says so, the tip keeps showing the loop.
 		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}, Err: "not reloaded"}, "Commander: profile 2"},
 		{supervisor.State{Phase: supervisor.Applying, Run: none}, "Commander: putting buttons on the KB7…"},
+		// Work for the defaults puts no buttons on the keyboard.
+		{supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true}, "Commander: working on the KB7"},
 		{supervisor.State{Phase: supervisor.Failed, Run: none, Err: "layout.toml: line 3: bad key"}, "Commander: error: layout.toml: line 3: bad key"},
 		{supervisor.State{Phase: supervisor.Failed, Run: none}, "Commander: error"},
 		{supervisor.State{Phase: supervisor.Stopped, Run: none}, "Commander: stopped"},
-		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true}, "Commander: KB7 at rest \u00b7 defaults layout"},
-		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, RestKind: defaults.RestDefaults}, "Commander: KB7 at rest \u00b7 defaults layout"},
-		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, RestKind: defaults.RestAsIs}, "Commander: KB7 at rest \u00b7 left as it is"},
+		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true}, "Commander: KB7 on keyboard defaults"},
+		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, RestKind: defaults.RestDefaults}, "Commander: KB7 on keyboard defaults"},
+		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, RestKind: defaults.RestAsIs}, "Commander: KB7 not in use by Commander"},
 	}
 	for _, c := range cases {
 		if got := tipFor(c.st); got != c.want {
@@ -94,8 +96,8 @@ func TestBalloonsFor(t *testing.T) {
 	changed := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Changed: true, ChangedBy: defaults.ChangedFound}
 	unfinished := supervisor.State{Phase: supervisor.Running, Run: none, Changed: true, ChangedBy: defaults.ChangedUnfinished, Err: "buttons not applied: x"}
 	const (
-		foundText      = "The KB7 no longer holds Commander's layout. It was changed by other software or reset. Open Commander to choose what to do."
-		unfinishedText = "The KB7 no longer holds Commander's layout. Commander's last change to it did not finish. Open Commander to choose what to do."
+		foundText      = "The KB7 no longer has your Commander profiles. Other software changed it, or it was reset. Open Commander to choose what to do."
+		unfinishedText = "The KB7 no longer has your Commander profiles. Commander's last change to it did not finish. Open Commander to choose what to do."
 	)
 	cases := []struct {
 		name       string
@@ -144,15 +146,15 @@ func TestBalloonsFor(t *testing.T) {
 			supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true}, nil},
 		{"work for the defaults starts at rest", supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true},
 			supervisor.State{Phase: supervisor.Applying, Run: none, Rest: true, Defaults: true}, nil},
-		{"defaults taken again while running", supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true},
-			supervisor.State{Phase: supervisor.Running, Run: none, Note: "defaults taken again (the keyboard as found)", Defaults: true},
-			[]balloon{{"Commander", "defaults taken again (the keyboard as found)"}}},
+		{"defaults saved again while running", supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true},
+			supervisor.State{Phase: supervisor.Running, Run: none, Note: "keyboard defaults saved (the keyboard as Commander found it)", Defaults: true},
+			[]balloon{{"Commander", "keyboard defaults saved (the keyboard as Commander found it)"}}},
 		{"the same note from an Apply", supervisor.State{Phase: supervisor.Applying, Run: none},
-			supervisor.State{Phase: supervisor.Running, Run: none, Note: "defaults taken again (the keyboard as found)"},
-			[]balloon{{"Buttons applied", "defaults taken again (the keyboard as found)"}}},
-		{"back to defaults failed", supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true},
-			supervisor.State{Phase: supervisor.Running, Run: none, Err: "back to defaults stopped: x", Defaults: true},
-			[]balloon{{"Commander", "back to defaults stopped: x"}}},
+			supervisor.State{Phase: supervisor.Running, Run: none, Note: "keyboard defaults saved (the keyboard as Commander found it)"},
+			[]balloon{{"Buttons applied", "keyboard defaults saved (the keyboard as Commander found it)"}}},
+		{"restoring the defaults failed", supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true},
+			supervisor.State{Phase: supervisor.Running, Run: none, Err: "restoring the keyboard defaults stopped: x", Defaults: true},
+			[]balloon{{"Commander", "restoring the keyboard defaults stopped: x"}}},
 		{"applied", supervisor.State{Phase: supervisor.Applying, Run: none},
 			supervisor.State{Phase: supervisor.Running, Run: none, Note: "3 pictures uploaded, 9 unchanged"},
 			[]balloon{{"Buttons applied", "3 pictures uploaded, 9 unchanged"}}},
@@ -182,17 +184,17 @@ func TestBalloonsFor(t *testing.T) {
 		// while the notice stays up.
 		{"keyboard found changed", running, changed, []balloon{{changedTitle, foundText}}},
 		{"the texts of the notice", running, changed,
-			[]balloon{{"KB7 changed", "The KB7 no longer holds Commander's layout. It was changed by other software or reset. Open Commander to choose what to do."}}},
+			[]balloon{{"KB7 changed", "The KB7 no longer has your Commander profiles. Other software changed it, or it was reset. Open Commander to choose what to do."}}},
 		{"changed without a reason", running,
 			supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Changed: true},
-			[]balloon{{changedTitle, "The KB7 no longer holds Commander's layout. Open Commander to choose what to do."}}},
+			[]balloon{{changedTitle, "The KB7 no longer has your Commander profiles. Open Commander to choose what to do."}}},
 		{"still changed, another profile", changed,
 			supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}, Changed: true}, nil},
 		{"still changed, reload refused", changed,
 			supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Changed: true, Err: "not reloaded: x"},
 			[]balloon{{"Commander", "not reloaded: x"}}},
 		{"changed again after a choice", running, changed, []balloon{{changedTitle, foundText}}},
-		{"back on failed", supervisor.State{Phase: supervisor.Applying, Run: none}, unfinished,
+		{"putting the profiles back failed", supervisor.State{Phase: supervisor.Applying, Run: none}, unfinished,
 			[]balloon{{"Commander", "buttons not applied: x"}, {changedTitle, unfinishedText}}},
 		// The reason alone changing is the same notice: it is not said again.
 		{"putting the layout back failed", supervisor.State{Phase: supervisor.Applying, Run: none, Changed: true, ChangedBy: defaults.ChangedFound}, unfinished,
@@ -200,23 +202,23 @@ func TestBalloonsFor(t *testing.T) {
 		{"changed while Commander ends", running,
 			supervisor.State{Phase: supervisor.Stopped, Run: none, Changed: true}, nil},
 		// At rest the window offers no choice, so nothing sends the player there.
-		{"back to defaults failed at rest", supervisor.State{Phase: supervisor.Applying, Run: none, Rest: true},
-			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Changed: true, Err: "back to defaults stopped: x"},
-			[]balloon{{"Commander", "back to defaults stopped: x"}}},
+		{"restoring the defaults failed at rest", supervisor.State{Phase: supervisor.Applying, Run: none, Rest: true},
+			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Changed: true, Err: "restoring the keyboard defaults stopped: x"},
+			[]balloon{{"Commander", "restoring the keyboard defaults stopped: x"}}},
 
 		// At rest every outcome is Commander's, not that of an apply.
 		{"apply asked at rest", supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true},
 			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: supervisor.RestNote},
-			[]balloon{{"Commander", "Commander is at rest: nothing goes on the KB7 until Commander is turned back on."}}},
-		{"back to defaults", supervisor.State{Phase: supervisor.Applying, Run: none},
-			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "defaults layout written to the KB7"},
-			[]balloon{{"Commander", "defaults layout written to the KB7"}}},
-		{"left as it is", supervisor.State{Phase: supervisor.Applying, Run: none, Changed: true},
-			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "the KB7 is left as it is"},
-			[]balloon{{"Commander", "the KB7 is left as it is"}}},
-		{"defaults taken again at rest", supervisor.State{Phase: supervisor.Applying, Run: none, Rest: true},
-			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "defaults taken again (factory layout)"},
-			[]balloon{{"Commander", "defaults taken again (factory layout)"}}},
+			[]balloon{{"Commander", "Commander is not using the KB7. Nothing goes on it until you put your Commander profiles back."}}},
+		{"restoring the defaults", supervisor.State{Phase: supervisor.Applying, Run: none},
+			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "keyboard defaults restored on the KB7"},
+			[]balloon{{"Commander", "keyboard defaults restored on the KB7"}}},
+		{"kept as it is", supervisor.State{Phase: supervisor.Applying, Run: none, Changed: true},
+			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "the KB7 stays as it is"},
+			[]balloon{{"Commander", "the KB7 stays as it is"}}},
+		{"defaults saved again at rest", supervisor.State{Phase: supervisor.Applying, Run: none, Rest: true},
+			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "keyboard defaults saved (factory layout)"},
+			[]balloon{{"Commander", "keyboard defaults saved (factory layout)"}}},
 		{"at rest from the start", supervisor.State{Phase: supervisor.Starting, Run: none, Rest: true},
 			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true}, nil},
 		{"reload at rest", supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true},
@@ -316,7 +318,7 @@ func TestDefaultsOf(t *testing.T) {
 	}
 
 	// The position given back, its picture still known: Commander wrote to
-	// this keyboard, so the defaults are still the builtin one.
+	// this keyboard, so the defaults are still the builtin ones.
 	l.Release(ledger.Owner{Profile: 0, Page: 1, Position: 3})
 	if err := save(); err != nil {
 		t.Fatal(err)

@@ -17,7 +17,7 @@ const deviceKB7 = "kb7"
 // function for.
 const notAvailableText = "Not available."
 
-// takenLayout is how the date of the defaults are given to the window.
+// takenLayout is how the date of the defaults is given to the window.
 const takenLayout = "2006-01-02"
 
 // defaultsDevice checks the argument of a call for the defaults: none, or a
@@ -46,24 +46,27 @@ func notAvailable() map[string]any {
 type defaultsInfoOut struct {
 	Device string `json:"device"`
 	// Exists is false while Commander has no defaults for the keyboard: it
-	// takes one before its first write.
+	// saves them before its first write.
 	Exists bool `json:"exists"`
-	// Taken is the local date the defaults were taken, "" without a defaults
-	// and for the builtin one, which was never read from the keyboard.
+	// Taken is the local date the defaults were saved, "" without defaults
+	// and for the builtin ones, which were never read from the keyboard.
 	Taken string `json:"taken"`
-	// Kind is defaults.KindFactory, KindFound or KindBuiltin, "" without a
+	// Kind is defaults.KindFactory, KindFound or KindBuiltin, "" without
 	// defaults.
-	Kind    string `json:"kind"`
-	Rest    bool   `json:"rest"`
-	Changed bool   `json:"changed"`
+	Kind string `json:"kind"`
+	Rest bool   `json:"rest"`
+	// RestKind is defaults.RestDefaults or defaults.RestAsIs while Rest is
+	// set, "" otherwise and when the marker could not be read.
+	RestKind string `json:"restKind"`
+	Changed  bool   `json:"changed"`
 	// Busy is set while Commander works on the keyboard: an apply, or the
 	// defaults being written back or read.
 	Busy bool `json:"busy"`
 }
 
 // defaultsInfo answers the "defaults" call: what the defaults of the keyboard
-// is, and whether Commander is at rest, found the keyboard changed or is busy
-// with it. It reads the folder and never the keyboard.
+// are, and whether Commander leaves the keyboard alone (rest), found it
+// changed or is busy with it. It reads the folder and never the keyboard.
 func (s *Service) defaultsInfo(args json.RawMessage) (any, error) {
 	if err := defaultsDevice("defaults", args); err != nil {
 		return nil, err
@@ -79,10 +82,11 @@ func (s *Service) defaultsInfo(args json.RawMessage) (any, error) {
 	st := s.st
 	s.mu.Unlock()
 	out := defaultsInfoOut{
-		Device:  deviceKB7,
-		Rest:    st.Rest,
-		Changed: st.Changed,
-		Busy:    st.Phase == supervisor.Applying,
+		Device:   deviceKB7,
+		Rest:     st.Rest,
+		RestKind: st.RestKind,
+		Changed:  st.Changed,
+		Busy:     st.Phase == supervisor.Applying,
 	}
 	if ok {
 		out.Exists, out.Kind = true, info.Kind

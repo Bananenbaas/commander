@@ -574,7 +574,7 @@ func TestRestoreDefaultsBuiltin(t *testing.T) {
 		t.Errorf("%d positions left", l.Positions())
 	}
 
-	// A second time the defaults come from disk, still as a builtin one.
+	// A second time the defaults come from disk, still as builtin ones.
 	n := len(f.calls)
 	rep, err = RestoreDefaults(context.Background(), f, l, f.save, dir, defaults.Info{Taken: takenAt.Add(time.Hour), Version: "2"}, false, rep.On)
 	if err != nil {

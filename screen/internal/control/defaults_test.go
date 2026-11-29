@@ -20,7 +20,7 @@ import (
 // request to Commander.
 var defaultsCalls = []string{"defaults", "restoreDefaults", "putProfilesBack", "keepAsIs", "saveDefaultsAgain"}
 
-// defaultsService is a Service whose fake has a factory defaults taken on
+// defaultsService is a Service whose fake has factory defaults saved on
 // 29 November 2026, and counts the reloads and applies it is asked for.
 func defaultsService(t *testing.T) (*Service, *fake, *counts) {
 	t.Helper()
@@ -41,7 +41,7 @@ func TestDefaultsCall(t *testing.T) {
 	got := call(t, s, "defaults", `{"device":"kb7"}`)
 	want := map[string]any{
 		"device": "kb7", "exists": true, "taken": "2026-11-29", "kind": "factory",
-		"rest": false, "changed": false, "busy": false,
+		"rest": false, "restKind": "", "changed": false, "busy": false,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %v\nwant %v", got, want)

@@ -53,8 +53,9 @@
     return "Used by: " + list.join(", ");
   }
 
-  // changeLine is the line after a change that went through. At rest
-  // nothing is put on the keyboard, and the window says so itself.
+  // changeLine is the line after a change that went through. While
+  // Commander is not using the KB7 (rest) nothing is put on the keyboard,
+  // and the window says so itself.
   function changeLine(res, rest) {
     return res.change === "apply" && !rest ? "Putting the profile on the KB7" : "";
   }

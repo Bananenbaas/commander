@@ -31,7 +31,7 @@
     noticeStale: "", // the state's error when the choice was made; null once its work showed
     noticeShown: "", // the state's error that shows under the notice's buttons
     noticeError: "",
-    savedAtRest: false, // the last save was made while Commander is at rest
+    savedAtRest: false, // the last save was made while Commander is not using the KB7
     started: false // the first state and settings answers are in
   };
 
@@ -174,10 +174,10 @@
   }
 
   // moved says whether the state shows, against the mark m, that Commander
-  // came to the request made then: it works on the keyboard or went to
-  // rest, the notice or the rest changed, or an error arrived. Until then
-  // the buttons that made the request stay busy, so that it is not sent
-  // twice in the time between Commander's answer and its work.
+  // came to the request made then: it works on the keyboard or stopped
+  // using it, the notice or the rest flag changed, or an error arrived.
+  // Until then the buttons that made the request stay busy, so that it is
+  // not sent twice in the time between Commander's answer and its work.
   function moved(m) {
     var now = mark();
     return now.phase === "applying" ||
@@ -320,9 +320,9 @@
         cls += " ok";
       }
       if (kb.rest && !st.failed) {
-        // At rest Commander leaves the keyboard alone: its own words ("KB7
-        // at rest \u00b7 defaults layout" or "KB7 at rest \u00b7 left as it
-        // is"), and no green dot.
+        // Commander leaves the keyboard alone: its own words ("KB7 on
+        // keyboard defaults" or "KB7 not in use by Commander"), and no
+        // green dot.
         cls = "dot";
         text = str(st.status);
       } else if (kb.connected && !st.failed) {
@@ -384,6 +384,13 @@
     return b;
   }
 
+  // restSub is the line under the KB7 item while Commander leaves the
+  // keyboard alone: kind is "asis" after the keyboard was kept as it is,
+  // and the defaults were restored otherwise.
+  function restSub(kind) {
+    return kind === "asis" ? "not in use by Commander" : "on keyboard defaults";
+  }
+
   function renderNav() {
     var st = app.state || {};
     var kids = [];
@@ -400,7 +407,7 @@
     kids.push(el("h2", "", "Devices"));
     var kb = keyboard();
     if (kb.rest && !st.failed) {
-      kids.push(navItem("kb7", "KB7", "at rest", ""));
+      kids.push(navItem("kb7", "KB7", restSub(str(kb.restKind)), ""));
     } else if (kb.connected) {
       kids.push(navItem("kb7", "KB7", "connected", "ok"));
     } else if (st.failed) {
@@ -544,9 +551,9 @@
   saveBar.appendChild(saveBarText);
   saveBar.appendChild(saveBarActs);
 
-  // The line after a save made while Commander is at rest: the files are
-  // written, the keyboard is left alone.
-  var REST_SAVED = "Saved. It goes on the keyboard when Commander is turned back on.";
+  // The line after a save made while Commander is not using the KB7: the
+  // files are written, the keyboard is left alone.
+  var REST_SAVED = "Saved. It goes on the KB7 when you put your Commander profiles back.";
   var restSaved = el("p", "note restsaved");
   restSaved.setAttribute("aria-live", "polite");
   restSaved.hidden = true;
@@ -708,7 +715,7 @@
     }
   }
 
-  // The notice that the keyboard no longer holds Commander's layout: a bar
+  // The notice that the keyboard no longer has the Commander profiles: a bar
   // at the top of the KB7 page, on every tab, until the player has chosen.
   // Its node is made once, so it is announced when it comes and not again
   // on every redraw. Nothing is written to the keyboard before the choice.
@@ -719,11 +726,11 @@
   var noticeNote = el("p", "note error");
   noticeNote.hidden = true;
 
-  // The notice says that the keyboard does not hold the layout, and then
+  // The notice says that the keyboard does not have the profiles, and then
   // why, as Commander gives it with the state.
-  var NOTICE = "The KB7 no longer holds Commander's layout.";
+  var NOTICE = "The KB7 no longer has your Commander profiles.";
   var NOTICE_WHY = {
-    found: "It was changed by other software or reset.",
+    found: "Other software changed it, or it was reset.",
     unfinished: "Commander's last change to it did not finish."
   };
 
@@ -808,8 +815,8 @@
   }
   notice.appendChild(noticeText);
   var noticeBtns = [
-    noticeButton("notice:putProfilesBack", "btn primary", "Put my layout back", "putProfilesBack", "Could not put the layout back"),
-    noticeButton("notice:keepAsIs", "btn", "Leave the keyboard as it is", "keepAsIs", "Could not leave the keyboard as it is")
+    noticeButton("notice:putProfilesBack", "btn primary", "Put Commander profiles back", "putProfilesBack", "Could not put the Commander profiles back"),
+    noticeButton("notice:keepAsIs", "btn", "Keep the keyboard as it is", "keepAsIs", "Could not keep the keyboard as it is")
   ];
   notice.appendChild(noticeActs);
   notice.appendChild(noticeNote);
@@ -844,7 +851,7 @@
       }
     });
     // After a choice Commander took, its error says why the keyboard still
-    // does not hold the layout. An error that was there before the choice
+    // does not have the profiles. An error that was there before the choice
     // and is still the same is not the outcome of it.
     var text = app.noticeError;
     if (!text && app.noticeAsked && !off) {

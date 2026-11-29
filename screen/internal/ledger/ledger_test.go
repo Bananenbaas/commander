@@ -454,7 +454,7 @@ func TestUntouched(t *testing.T) {
 	if l.Untouched() {
 		t.Error("a ledger with a position of unknown content is Untouched")
 	}
-	// Leaving the keyboard as it is empties the ledger whole.
+	// Keeping the keyboard as it is empties the ledger whole.
 	l, _, _, _ = released(t)
 	l.ReleaseAll()
 	l.Forget()
