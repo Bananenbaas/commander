@@ -210,7 +210,7 @@ func TestFactoryResetNeedsAnAnswerAfterwards(t *testing.T) {
 	f := newFake(t)
 	l := seeded(t)
 	rep, err := factoryReset(context.Background(), &deafAfter{fakeKB: f, n: 1}, l, f.save, f.waits)
-	if err == nil || !strings.HasPrefix(err.Error(), "the keyboard did not answer after the reset: ") || !rep.Began {
+	if err == nil || !strings.HasPrefix(err.Error(), "reading the names after the reset: ") || !rep.Began {
 		t.Fatalf("err = %v, Began = %v, want the keyboard reported as not answering", err, rep.Began)
 	}
 	checkAllCalls(t, f, 0, "read16, factoryreset, wait 3s, read16")

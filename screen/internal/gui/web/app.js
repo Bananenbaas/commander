@@ -436,7 +436,8 @@
   // keyboard alone: kind is "asis" after the keyboard was kept as it is,
   // and the defaults were restored otherwise.
   function restSub(kind) {
-    return kind === "asis" ? "not in use by Commander" : "on keyboard defaults";
+    if (kind === "asis") return "not in use by Commander";
+    return kind === "factory" ? "on factory settings" : "on keyboard defaults";
   }
 
   function renderNav() {

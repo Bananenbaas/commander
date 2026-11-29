@@ -241,6 +241,7 @@ func TestDefaultsPageCalls(t *testing.T) {
 		`{ id: "defaults", label: "Defaults" }`,
 		// The KB7 item of the sidebar while Commander leaves the keyboard alone.
 		`"on keyboard defaults"`,
+		`"on factory settings"`,
 		`"not in use by Commander"`,
 	} {
 		if !strings.Contains(app, want) {

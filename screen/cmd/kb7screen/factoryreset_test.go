@@ -115,7 +115,7 @@ func TestFactoryResetNeedsAFolder(t *testing.T) {
 // notice as unfinished when the reset was sent and the keyboard did not
 // answer, and nothing when it never started.
 func TestFactoryResetEnded(t *testing.T) {
-	failed := errors.New("the keyboard did not answer after the reset: timeout")
+	failed := errors.New("reading the names after the reset: timeout")
 	t.Run("worked", func(t *testing.T) {
 		dir := t.TempDir()
 		if err := defaults.SetChanged(dir, defaults.ChangedFound); err != nil {

@@ -58,7 +58,7 @@ func factoryReset(ctx context.Context, kb Keyboard, l *ledger.Ledger, save func(
 	wait(resetWait)
 	t, err := kb.ReadNamesTable()
 	if err != nil {
-		return rep, fmt.Errorf("the keyboard did not answer after the reset: %w", err)
+		return rep, fmt.Errorf("reading the names after the reset: %w", err)
 	}
 	names := make([]string, defaults.Profiles)
 	for p := range names {
