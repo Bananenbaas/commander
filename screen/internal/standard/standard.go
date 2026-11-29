@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+// Package standard holds the standard of a keyboard: the names table and
+// every profile's button, type and lighting tables as the keyboard held them
+// before Commander first wrote to it. It knows the factory tables, tells a
+// factory standard from one that was found, keeps the snapshot in standard/
+// in the configuration folder and keeps the marker that says Commander is at
+// rest for the keyboard.
+//
+// The package has no keyboard code: reading a snapshot from the keyboard and
+// writing it back are the apply package's.
+package standard
+
+import (
+	"bytes"
+	"embed"
+	"errors"
+	"fmt"
+	"io/fs"
+	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/proto"
+)
+
+// Profiles is the number of profiles the keyboard holds.
+const Profiles = 5
+
+// The kinds of a standard.
+const (
+	KindFactory = "factory" // every table equals the factory tables built in
+	KindFound   = "found"   // read from the keyboard, not the factory layout
+	KindBuiltin = "builtin" // Commander did not see the keyboard before it changed it
+)
+
+// Snapshot is the names table and every profile's tables.
+type Snapshot struct {
+	Names   *proto.Table16
+	Buttons [Profiles]*proto.Table29
+	Types   [Profiles]*proto.Table25
+	Lights  [Profiles]*proto.Table11
+}
+
+// Info is what standard.toml holds.
+type Info struct {
+	Taken   time.Time // zero for a builtin standard never written to disk
+	Version string    // the Commander version that took it
+	Kind    string
+}
+
+// ErrNone says the folder holds no snapshot.
+var ErrNone = errors.New("standard: no snapshot")
+
+// factoryFS holds the tables read from a keyboard after a full reset in
+// Swarm II (2026-11-29), each file exactly as read. All five profiles are
+// kept, because their tables differ in more than the profile number.
+//
+//go:embed factory
+var factoryFS embed.FS
+
+// The files of a snapshot, in the factory folder and in standard/ alike.
+const namesFile = "names.bin"
+
+func buttonsFile(p int) string { return fmt.Sprintf("p%d-buttons.bin", p) }
+func typesFile(p int) string   { return fmt.Sprintf("p%d-types.bin", p) }
+func lightsFile(p int) string  { return fmt.Sprintf("p%d-lights.bin", p) }
+
+// fileNames lists the sixteen table files of a snapshot.
+func fileNames() []string {
+	out := []string{namesFile}
+	for p := range Profiles {
+		out = append(out, buttonsFile(p), typesFile(p), lightsFile(p))
+	}
+	return out
+}
+
+// load reads a snapshot from the sixteen files of fsys. Every file must
+// parse, which checks its length and sum, and every profile's tables must
+// name that profile; the error names the file.
+func load(fsys fs.FS) (*Snapshot, error) {
+	read := func(name string) ([]byte, error) {
+		data, err := fs.ReadFile(fsys, name)
+		if err != nil {
+			return nil, fmt.Errorf("standard: %s: %w", name, err)
+		}
+		return data, nil
+	}
+	bad := func(name string, err error) error { return fmt.Errorf("standard: %s: %w", name, err) }
+	wrong := func(name string, got byte, p int) error {
+		return fmt.Errorf("standard: %s: the table is for profile %d, want %d", name, got, p)
+	}
+
+	s := new(Snapshot)
+	data, err := read(namesFile)
+	if err != nil {
+		return nil, err
+	}
+	if s.Names, err = proto.ParseTable16(data); err != nil {
+		return nil, bad(namesFile, err)
+	}
+	for p := range Profiles {
+		name := buttonsFile(p)
+		if data, err = read(name); err != nil {
+			return nil, err
+		}
+		if s.Buttons[p], err = proto.ParseTable29(data); err != nil {
+			return nil, bad(name, err)
+		}
+		if got := s.Buttons[p].Profile(); int(got) != p {
+			return nil, wrong(name, got, p)
+		}
+
+		name = typesFile(p)
+		if data, err = read(name); err != nil {
+			return nil, err
+		}
+		if s.Types[p], err = proto.ParseTable25(data); err != nil {
+			return nil, bad(name, err)
+		}
+		if got := s.Types[p].Profile(); int(got) != p {
+			return nil, wrong(name, got, p)
+		}
+
+		name = lightsFile(p)
+		if data, err = read(name); err != nil {
+			return nil, err
+		}
+		if s.Lights[p], err = proto.ParseTable11(data); err != nil {
+			return nil, bad(name, err)
+		}
+		if got := s.Lights[p].Profile(); int(got) != p {
+			return nil, wrong(name, got, p)
+		}
+	}
+	return s, nil
+}
+
+// factoryFiles is the embedded factory folder.
+func factoryFiles() fs.FS {
+	sub, err := fs.Sub(factoryFS, "factory")
+	if err != nil {
+		// The folder is part of the program; a test parses every file of it.
+		panic(err)
+	}
+	return sub
+}
+
+// Factory returns fresh copies of the factory tables built in.
+func Factory() *Snapshot {
+	s, err := load(factoryFiles())
+	if err != nil {
+		// The files are part of the program; a test parses every one.
+		panic(err)
+	}
+	return s
+}
+
+// Builtin is the standard of a keyboard Commander did not see before it
+// changed it: the factory tables, with each name field zero-filled after its
+// name. The measured names table holds leftover bytes after each name, which
+// mean nothing on another keyboard.
+func Builtin() *Snapshot {
+	s := Factory()
+	for i := range Profiles {
+		if err := s.Names.SetName(i, s.Names.Name(i)); err != nil {
+			// The factory names are valid profile names.
+			panic(err)
+		}
+	}
+	return s
+}
+
+// Kind tells whether s is the factory layout: KindFactory when every
+// profile's button, type and lighting table equals the factory table of that
+// profile byte for byte and the five names are the factory names, else
+// KindFound. The names table is compared by its names, not by its bytes: the
+// bytes after a name's NUL are leftovers that differ from keyboard to
+// keyboard. A snapshot that is not complete is KindFound.
+func Kind(s *Snapshot) string {
+	if s.Check() != nil {
+		return KindFound
+	}
+	f := Factory()
+	for i := range Profiles {
+		if s.Names.Name(i) != f.Names.Name(i) {
+			return KindFound
+		}
+	}
+	for p := range Profiles {
+		if !bytes.Equal(s.Buttons[p].Bytes(), f.Buttons[p].Bytes()) ||
+			!bytes.Equal(s.Types[p].Bytes(), f.Types[p].Bytes()) ||
+			!bytes.Equal(s.Lights[p].Bytes(), f.Lights[p].Bytes()) {
+			return KindFound
+		}
+	}
+	return KindFactory
+}
+
+// Check reports what makes s unfit to save or to write to a keyboard: a
+// table that is missing, or one that belongs to another profile than the
+// place it is in.
+func (s *Snapshot) Check() error {
+	if s == nil {
+		return errors.New("standard: the snapshot is missing")
+	}
+	if s.Names == nil {
+		return errors.New("standard: the names table is missing")
+	}
+	for p := range Profiles {
+		switch {
+		case s.Buttons[p] == nil:
+			return fmt.Errorf("standard: profile %d: the button table is missing", p)
+		case s.Types[p] == nil:
+			return fmt.Errorf("standard: profile %d: the type table is missing", p)
+		case s.Lights[p] == nil:
+			return fmt.Errorf("standard: profile %d: the lighting table is missing", p)
+		case int(s.Buttons[p].Profile()) != p:
+			return fmt.Errorf("standard: profile %d: its button table is for profile %d", p, s.Buttons[p].Profile())
+		case int(s.Types[p].Profile()) != p:
+			return fmt.Errorf("standard: profile %d: its type table is for profile %d", p, s.Types[p].Profile())
+		case int(s.Lights[p].Profile()) != p:
+			return fmt.Errorf("standard: profile %d: its lighting table is for profile %d", p, s.Lights[p].Profile())
+		}
+	}
+	return nil
+}
