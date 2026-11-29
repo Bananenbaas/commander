@@ -85,6 +85,7 @@ type fake struct {
 	loadedAt []time.Time   // when each configuration was loaded
 
 	standardErr error         // returned by Standard
+	noWrite     bool          // Standard says that no table write began
 	standardFor time.Duration // how long Standard takes
 	summaryOf   string        // returned by Standard instead of its usual summary
 	jobs        []StandardJob // the job of every Standard
@@ -206,7 +207,7 @@ func (f *fake) apply(ctx context.Context, cfg *layout.Config, full bool) (string
 
 // standard is the fake Options.Standard. Like the real one it gives no
 // summary with an error.
-func (f *fake) standard(ctx context.Context, job StandardJob, doubt bool) (string, error) {
+func (f *fake) standard(ctx context.Context, job StandardJob, doubt bool) (string, bool, error) {
 	f.mu.Lock()
 	f.jobs = append(f.jobs, job)
 	f.doubts = append(f.doubts, doubt)
@@ -214,18 +215,20 @@ func (f *fake) standard(ctx context.Context, job StandardJob, doubt bool) (strin
 		close(f.standards)
 	}
 	d, err, sum := f.standardFor, f.standardErr, f.summaryOf
+	// Only a back to standard writes tables.
+	began := job == WriteBack && !f.noWrite
 	f.mu.Unlock()
 	time.Sleep(d)
 	f.mu.Lock()
 	f.standardEnd = time.Now()
 	f.mu.Unlock()
 	if err != nil {
-		return "", err
+		return "", began, err
 	}
 	if sum == "" {
 		sum = "standard layout written to the KB7"
 	}
-	return sum, nil
+	return sum, began, nil
 }
 
 // asked returns the jobs, the doubts and the fulls asked so far.
@@ -2227,4 +2230,64 @@ func TestARestMarkerThatCannotBeReadCountsAsRest(t *testing.T) {
 	if f.nStarts() != 0 || f.nApplies() != 0 {
 		t.Fatalf("%d starts and %d applies, want none", f.nStarts(), f.nApplies())
 	}
+}
+
+// A back to standard that failed before any table was sent left the keyboard
+// as it was: the failure is reported, and no notice is raised.
+func TestToStandardFailureBeforeAnyWriteRaisesNoNotice(t *testing.T) {
+	t.Run("running", func(t *testing.T) {
+		f := newFake()
+		f.standardErr = errors.New("SwarmII.exe is running; close it first")
+		f.noWrite = true
+		s, dir := newSupervisor(t, f)
+		serve(t, s)
+		eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+		s.ToStandard()
+		eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
+		eventually(t, "Running", func() bool { return f.last().Phase == Running })
+		st := f.last()
+		if st.Err != "back to standard stopped: SwarmII.exe is running; close it first" || st.Changed || st.ChangedBy != "" || st.Rest {
+			t.Fatalf("last state %+v, want Running with the failure and no notice", st)
+		}
+		if got := changedMarker(t, dir); got != "" {
+			t.Fatalf("changed marker %q, want none", got)
+		}
+		if atRest(t, dir) {
+			t.Fatal("at rest after a failed back to standard")
+		}
+	})
+	// A notice that was up stays as it was.
+	t.Run("with the notice up", func(t *testing.T) {
+		f := newFake()
+		f.standardErr = errors.New("SwarmII.exe is running; close it first")
+		f.noWrite = true
+		s, dir := newSupervisor(t, f)
+		serve(t, s)
+		eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+		s.checked(true)
+		s.ToStandard()
+		eventually(t, "the failure", func() bool { return f.last().Err != "" })
+		if st := f.last(); !st.Changed || st.ChangedBy != standard.ChangedFound {
+			t.Fatalf("last state %+v, want the notice kept as found", st)
+		}
+		if got := changedMarker(t, dir); got != standard.ChangedFound {
+			t.Fatalf("changed marker %q, want found", got)
+		}
+	})
+	t.Run("at rest", func(t *testing.T) {
+		f := newFake()
+		f.standardErr = errors.New("the keyboard was not found")
+		f.noWrite = true
+		s, dir := restingSupervisor(t, f)
+		serve(t, s)
+		eventually(t, "Resting", f.resting)
+		s.ToStandard()
+		eventually(t, "the failure", func() bool { return f.last().Err != "" })
+		if st := f.last(); st.Phase != Resting || !st.Rest || st.Changed {
+			t.Fatalf("last state %+v, want the rest kept and no notice", st)
+		}
+		if got := changedMarker(t, dir); got != "" {
+			t.Fatalf("changed marker %q, want none", got)
+		}
+	})
 }

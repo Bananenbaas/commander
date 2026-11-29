@@ -298,7 +298,10 @@ Back to standard, rest and back on:
 - A back to standard that fails: no rest, the run starts again, and the
   notice of a changed keyboard is raised, with the reason `unfinished`. The
   ledger releases each profile as it is written, so it stays true after a
-  failure.
+  failure. When it failed before any table was sent (Swarm II runs, the
+  keyboard was not found), the keyboard is as it was and no notice is
+  raised. A failed Commander back on raises it in every case: the rest has
+  ended and the keyboard does not hold the layout.
 - Rest is honoured by the supervisor: at rest it starts no run (phase
   `resting`), so nothing opens the keyboard; `kb7screen run` behaves the
   same.

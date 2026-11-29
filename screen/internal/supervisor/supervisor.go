@@ -202,10 +202,12 @@ type Options struct {
 	// two pictures once ctx ends, never during one.
 	Apply func(ctx context.Context, cfg *layout.Config, full bool) (string, error)
 	// Standard does job and returns a one-line summary (nil: the real one,
-	// which refuses while Swarm II runs). doubt: the record of the picture
-	// slots is not trusted. Going to rest afterwards is the supervisor's.
+	// which refuses while Swarm II runs). began says that a table was sent
+	// to the keyboard, also when the work failed after that: the keyboard
+	// may then hold part of the standard. Only a back to standard writes
+	// tables. doubt: the record of the picture slots is not trusted. Going to rest afterwards is the supervisor's.
 	// It stops between two profiles once ctx ends, never within one.
-	Standard func(ctx context.Context, job StandardJob, doubt bool) (string, error)
+	Standard func(ctx context.Context, job StandardJob, doubt bool) (summary string, began bool, err error)
 	// Positions says how many positions the ledger of dir holds (nil: the
 	// ledger in the folder is loaded). None means that Commander never
 	// applied anything from the folder, so the keyboard holds no layout of
@@ -268,6 +270,8 @@ type applyResult struct {
 	prev    State // the state before work for the standard began
 	summary string
 	err     error
+	// began says that work for the standard sent a table to the keyboard.
+	began bool
 }
 
 // Supervisor runs the loop for one configuration folder. Create it with New
@@ -279,7 +283,7 @@ type Supervisor struct {
 	load    func(string) (*layout.Config, error)
 	loop    func(context.Context, *layout.Config, *run.Resume, func(run.Status)) error
 	apply   func(context.Context, *layout.Config, bool) (string, error)
-	std     func(context.Context, StandardJob, bool) (string, error)
+	std     func(context.Context, StandardJob, bool) (string, bool, error)
 	// positions says how many positions the ledger of a folder holds.
 	positions func(string) (int, error)
 	poll      time.Duration
@@ -465,10 +469,10 @@ func (s *Supervisor) Apply() { s.push(opApply) }
 
 // ToStandard asks Serve to stop the loop and write the standard back to the
 // keyboard. When that works Commander goes to rest: no loop is started, now
-// or after a restart, until BackOn. When it fails the keyboard may hold part
-// of the standard: State.Changed is set with ChangedBy unfinished, Err names
-// the profile it stopped at, and the loop starts again unless Commander was
-// at rest already. It can be asked again, also at rest; the standard is
+// or after a restart, until BackOn. When it fails after a table was sent the
+// keyboard may hold part of the standard: State.Changed is set with
+// ChangedBy unfinished. Err says why it failed, and the loop starts again
+// unless Commander was at rest already. It can be asked again, also at rest; the standard is
 // written whole each time.
 func (s *Supervisor) ToStandard() { s.push(opToStandard) }
 
@@ -1003,7 +1007,10 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 // An apply that worked put Commander's layout on the keyboard, which ends
 // Changed. A BackOn that failed sets it, as unfinished: the rest has ended,
 // or the layout was being put back, and the keyboard does not hold the
-// layout.
+// layout. That is so also when the apply was refused before anything was
+// sent, unlike a back to standard (standardEnded): the keyboard then still
+// holds the standard, and the error in the state says why nothing was put
+// back.
 func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 	s.applyDone = nil
 	if s.resume != nil && s.applyOn >= 0 {
@@ -1080,8 +1087,8 @@ func (s *Supervisor) startStandard(ctx context.Context, o op) {
 	ch := make(chan applyResult, 1)
 	s.applyDone = ch
 	go func() {
-		summary, err := s.std(ctx, job, doubt)
-		ch <- applyResult{op: o, cfg: cfg, prev: prev, summary: summary, err: err}
+		summary, began, err := s.std(ctx, job, doubt)
+		ch <- applyResult{op: o, cfg: cfg, prev: prev, summary: summary, began: began, err: err}
 	}()
 }
 
@@ -1098,9 +1105,13 @@ func (s *Supervisor) current() State {
 // started. Otherwise things go on as they were: the loop that was stopped
 // starts again, or the state is Resting or Failed as before.
 //
-// A back to standard that failed may have written some profiles: Changed is
-// set, as unfinished, so that the player is asked what to do with the
-// keyboard.
+// A back to standard that failed after a table was sent may have written
+// some profiles: Changed is set, as unfinished, so that the player is asked
+// what to do with the keyboard. One that failed before any write (Swarm II
+// runs, the keyboard was not found) left the keyboard as it was and raises
+// no notice. A back on that failed differs (applyEnded): it sets Changed
+// also when nothing was sent, because the rest has ended by then and the
+// keyboard still holds the standard, not Commander's layout.
 func (s *Supervisor) standardEnded(ctx context.Context, r applyResult) {
 	s.applyDone = nil
 	job, _ := jobOf(r.op)
@@ -1138,7 +1149,7 @@ func (s *Supervisor) standardEnded(ctx context.Context, r applyResult) {
 	s.update(func(st *State) bool {
 		switch {
 		case r.err != nil:
-			if job == WriteBack {
+			if job == WriteBack && r.began {
 				s.markChanged(st, standard.ChangedUnfinished)
 			}
 		case job != Retake:
@@ -1316,15 +1327,16 @@ var errStandardStopped = errors.New("stopped between two profiles; the ledger is
 //   - Retake opens the keyboard and reads the standard again
 //     (apply.RetakeStandard).
 //
-// It gives no summary with an error.
-func (s *Supervisor) standardWork(ctx context.Context, job StandardJob, doubt bool) (string, error) {
+// It gives no summary with an error. began is that of the report of
+// apply.BackToStandard; Keep and Retake write nothing to the keyboard.
+func (s *Supervisor) standardWork(ctx context.Context, job StandardJob, doubt bool) (string, bool, error) {
 	what := map[StandardJob]string{
 		WriteBack: "go back to standard",
 		Keep:      "leave the keyboard as it is",
 		Retake:    "take the standard",
 	}[job]
 	if err := access.RefuseWhileSwarm(what); err != nil {
-		return "", err
+		return "", false, err
 	}
 	version := s.version
 	if version == "" {
@@ -1335,11 +1347,11 @@ func (s *Supervisor) standardWork(ctx context.Context, job StandardJob, doubt bo
 	case WriteBack:
 		l, save, err := access.LoadLedger(s.dir)
 		if err != nil {
-			return "", err
+			return "", false, err
 		}
 		kb, err := access.OpenKeyboardTraced(s.trace, "standard")
 		if err != nil {
-			return "", err
+			return "", false, err
 		}
 		defer kb.Close()
 		rep, err := apply.BackToStandard(ctx, kb, l, save, s.dir, info, doubt, s.applyFrom)
@@ -1352,13 +1364,13 @@ func (s *Supervisor) standardWork(ctx context.Context, job StandardJob, doubt bo
 			s.logf("note: %s", n)
 		}
 		if err != nil {
-			return "", err
+			return "", rep.Began, err
 		}
-		return standardSummary(rep), nil
+		return standardSummary(rep), rep.Began, nil
 	case Keep:
 		l, save, err := access.LoadLedger(s.dir)
 		if err != nil {
-			return "", err
+			return "", false, err
 		}
 		read := func() (*standard.Snapshot, error) {
 			kb, err := access.OpenKeyboardTraced(s.trace, "standard")
@@ -1370,31 +1382,31 @@ func (s *Supervisor) standardWork(ctx context.Context, job StandardJob, doubt bo
 		}
 		taken, err := apply.KeepAsIs(l, s.dir, info, read)
 		if err != nil {
-			return "", err
+			return "", false, err
 		}
 		if taken {
 			s.logf("%s", takenLine(s.dir, "standard taken"))
 		}
 		if err := save(); err != nil {
-			return "", fmt.Errorf("saving the ledger: %w", err)
+			return "", false, fmt.Errorf("saving the ledger: %w", err)
 		}
-		return "the KB7 is left as it is", nil
+		return "the KB7 is left as it is", false, nil
 	case Retake:
 		kb, err := access.OpenKeyboardTraced(s.trace, "standard")
 		if err != nil {
-			return "", err
+			return "", false, err
 		}
 		defer kb.Close()
 		kept, err := apply.RetakeStandard(kb, s.dir, info)
 		if err != nil {
-			return "", err
+			return "", false, err
 		}
 		if kept != "" {
 			s.logf("the standard taken before is kept in %s", kept)
 		}
-		return takenLine(s.dir, "standard taken again"), nil
+		return takenLine(s.dir, "standard taken again"), false, nil
 	}
-	return "", fmt.Errorf("unknown work for the standard: %d", int(job))
+	return "", false, fmt.Errorf("unknown work for the standard: %d", int(job))
 }
 
 // takenLine is what followed by the kind of the standard in dir, as in
