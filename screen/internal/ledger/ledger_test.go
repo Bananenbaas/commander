@@ -346,3 +346,77 @@ func TestPositions(t *testing.T) {
 	}
 	mustAssign(t, l, b, "h2", 2, false)
 }
+
+// released is a ledger with two positions on profile 0, one of which shares
+// its slot with a position on profile 2, and an original for each.
+func released(t *testing.T) (l *Ledger, p0a, p0b, p2 Owner) {
+	t.Helper()
+	p0a, p0b, p2 = Owner{0, 1, 3}, Owner{0, 2, 5}, Owner{2, 1, 0}
+	l = &Ledger{}
+	mustAssign(t, l, p0a, "h1", 1, true)
+	mustAssign(t, l, p0b, "h2", 2, true)
+	mustAssign(t, l, p2, "h1", 1, false)
+	for i, o := range []Owner{p0a, p0b, p2} {
+		l.RecordOriginal(o, Original{Entry: proto.Entry29{Key: byte(0x46 + i), Kind: 0x0c}})
+	}
+	return l, p0a, p0b, p2
+}
+
+func TestReleaseProfile(t *testing.T) {
+	l, p0a, p0b, p2 := released(t)
+	l.ReleaseProfile(0)
+	if got := l.Owners(0); len(got) != 0 {
+		t.Errorf("Owners(0) = %v after ReleaseProfile(0)", got)
+	}
+	for _, o := range []Owner{p0a, p0b} {
+		if _, ok := l.Original(o); ok {
+			t.Errorf("the original of %v is still recorded", o)
+		}
+	}
+	// Profile 2 is untouched.
+	if got := l.Owners(2); len(got) != 1 || got[0] != p2 {
+		t.Errorf("Owners(2) = %v, want %v", got, p2)
+	}
+	if s, ok := l.SlotOf(p2); !ok || s != 1 {
+		t.Errorf("SlotOf(%v) = %d, %v, want slot 1", p2, s, ok)
+	}
+	if _, ok := l.Original(p2); !ok {
+		t.Errorf("the original of %v is gone", p2)
+	}
+	// The slots kept their content: the same pictures need no upload.
+	mustAssign(t, l, Owner{0, 1, 7}, "h2", 2, false)
+	mustAssign(t, l, Owner{0, 1, 8}, "h1", 1, false)
+}
+
+func TestReleaseAll(t *testing.T) {
+	l, _, _, _ := released(t)
+	l.ReleaseAll()
+	check := func(what string, l *Ledger) {
+		t.Helper()
+		if n := l.Positions(); n != 0 {
+			t.Errorf("%s: Positions = %d", what, n)
+		}
+		if len(l.originals) != 0 {
+			t.Errorf("%s: %d originals remain", what, len(l.originals))
+		}
+		if len(l.slots) != 2 || l.slots[1].hash != "h1" || l.slots[2].hash != "h2" {
+			t.Errorf("%s: the slots lost their content: %+v", what, l.slots)
+		}
+	}
+	check("released", l)
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := l.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	m, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("saved and loaded", m)
+	mustAssign(t, m, a, "h2", 2, false)
+
+	// An empty ledger has nothing to release.
+	var empty Ledger
+	empty.ReleaseAll()
+	empty.ReleaseProfile(3)
+}

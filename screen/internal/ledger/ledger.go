@@ -155,6 +155,37 @@ func (l *Ledger) Assign(o Owner, hash string) (slot byte, upload bool, err error
 // keeps its known content.
 func (l *Ledger) Release(o Owner) { l.leave(o) }
 
+// ReleaseProfile releases every position of the profile and drops their
+// originals, also an original recorded for a position that holds no slot:
+// the positions are no longer kb7screen's. The slots keep their known
+// content.
+func (l *Ledger) ReleaseProfile(profile int) {
+	l.release(func(o Owner) bool { return o.Profile == profile })
+}
+
+// ReleaseAll does so for every position the ledger holds.
+func (l *Ledger) ReleaseAll() {
+	l.release(func(Owner) bool { return true })
+}
+
+// release removes the owners that gone accepts from their slots and drops
+// their originals.
+func (l *Ledger) release(gone func(Owner) bool) {
+	for n, s := range l.slots {
+		for o := range s.users {
+			if gone(o) {
+				delete(s.users, o)
+			}
+		}
+		l.drop(n)
+	}
+	for o := range l.originals {
+		if gone(o) {
+			delete(l.originals, o)
+		}
+	}
+}
+
 // Block keeps slot n out of every later Assign in this ledger: it is never
 // matched, given out or uploaded to, and an owner that uses it moves to
 // another slot. The slot's content is no longer trusted. Blocks are not

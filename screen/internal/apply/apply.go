@@ -77,6 +77,7 @@ type Report struct {
 	Restored          []ledger.Owner // positions given back their original contents
 	Lighting          []byte         // profiles whose stored lighting was written
 	Renamed           []Rename       // profiles given a new name
+	Written           []byte         // profiles whose standard tables were written
 	Notes             []string       // things the user should know about
 	// On is the profile Apply left the keyboard on, or NoProfile when that
 	// is not known: no profile was given to start from and none was switched
