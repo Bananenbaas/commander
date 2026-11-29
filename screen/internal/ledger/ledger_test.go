@@ -322,3 +322,27 @@ func TestBlockedSlotIsNeitherMatchedNorTaken(t *testing.T) {
 		t.Fatal("a blocked slot was saved")
 	}
 }
+
+func TestPositions(t *testing.T) {
+	l := &Ledger{}
+	if n := l.Positions(); n != 0 {
+		t.Fatalf("empty ledger: Positions = %d", n)
+	}
+	mustAssign(t, l, a, "h1", 1, true)
+	mustAssign(t, l, c, "h2", 2, true)
+	if n := l.Positions(); n != 2 {
+		t.Fatalf("two positions on two profiles: Positions = %d", n)
+	}
+	// Two positions that share a slot are two positions.
+	mustAssign(t, l, b, "h1", 1, false)
+	if n := l.Positions(); n != 3 {
+		t.Fatalf("three positions in two slots: Positions = %d", n)
+	}
+	l.Release(b)
+	l.Release(c)
+	// Slot 2 is free now and still holds h2: that is no position.
+	if n := l.Positions(); n != 1 {
+		t.Fatalf("after two releases: Positions = %d, want 1", n)
+	}
+	mustAssign(t, l, b, "h2", 2, false)
+}

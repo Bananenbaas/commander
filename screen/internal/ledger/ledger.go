@@ -223,6 +223,17 @@ func (l *Ledger) Owners(profile int) []Owner {
 	return sortedOwners(m)
 }
 
+// Positions is the number of positions that hold a slot, over all profiles.
+// A free slot whose content is known is no position. A ledger without
+// positions belongs to a keyboard kb7screen has not taken anything over on.
+func (l *Ledger) Positions() int {
+	n := 0
+	for _, s := range l.slots {
+		n += len(s.users)
+	}
+	return n
+}
+
 type fileSlot struct {
 	Slot  byte     `json:"slot"`
 	Hash  string   `json:"hash"`

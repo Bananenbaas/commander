@@ -126,6 +126,9 @@ type Options struct {
 	// Poll is the time between two looks for a request file (2 s when zero
 	// or less).
 	Poll time.Duration
+	// Version is the Commander version, for standard.toml ("dev" when
+	// empty).
+	Version string
 }
 
 const defaultPoll = 2 * time.Second
@@ -178,6 +181,7 @@ type Supervisor struct {
 	loop    func(context.Context, *layout.Config, *run.Resume, func(run.Status)) error
 	apply   func(context.Context, *layout.Config) (string, error)
 	poll    time.Duration
+	version string       // the Commander version, for standard.toml
 	release func() error // gives back what New took
 	// audio is the computer's sound for the volume mixer, made once in New
 	// and kept across reloads and applies; nil: no mixer.
@@ -263,6 +267,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 		loop:    o.Loop,
 		apply:   o.Apply,
 		poll:    o.Poll,
+		version: o.Version,
 		wake:    make(chan struct{}, 1),
 		state:   State{Phase: Starting, Run: noStatus},
 	}
@@ -712,9 +717,10 @@ func stopKeys(end context.CancelFunc, ch <-chan keys.Event, logf func(string, ..
 	}
 }
 
-// applyButtons is the real Apply: it refuses while Swarm II runs, applies
-// the buttons of cfg with the folder's ledger and saves the ledger, also
-// when the apply failed.
+// applyButtons is the real Apply: it refuses while Swarm II runs, takes the
+// standard of a keyboard it never wrote to, applies the buttons of cfg with
+// the folder's ledger and saves the ledger, also when the apply failed. When
+// the standard cannot be taken, nothing is written.
 func (s *Supervisor) applyButtons(ctx context.Context, cfg *layout.Config) (string, error) {
 	if err := access.RefuseWhileSwarm("apply the buttons"); err != nil {
 		return "", err
@@ -728,6 +734,13 @@ func (s *Supervisor) applyButtons(ctx context.Context, cfg *layout.Config) (stri
 		return "", err
 	}
 	defer kb.Close()
+	taken, err := access.TakeStandard(kb, l, cfg.Dir, s.version)
+	if err != nil {
+		return "", err
+	}
+	if taken != "" {
+		s.logf("%s", taken)
+	}
 	rep, err := apply.ApplyOn(ctx, kb, cfg, l, false, access.ProgramRunning, save, s.applyFrom)
 	s.applyOn = rep.On
 	err = access.SaveAfter(err, save, access.ErrApplyStopped)

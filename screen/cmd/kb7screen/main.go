@@ -212,6 +212,15 @@ func doApply(c command, stdout io.Writer) error {
 	}
 	defer kb.Close()
 
+	// The standard is taken before the first write to a keyboard this folder
+	// never wrote to; when that fails, nothing is written.
+	taken, err := access.TakeStandard(kb, l, cfg.Dir, version)
+	if err != nil {
+		return err
+	}
+	if taken != "" {
+		fmt.Fprintln(stdout, taken)
+	}
 	rep, err := apply.Apply(ctx, kb, cfg, l, c.full, access.ProgramRunning, save)
 	return finish(stdout, rep, err, save, errApplyStopped)
 }

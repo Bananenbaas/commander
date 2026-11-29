@@ -113,7 +113,8 @@ func commander(args []string) int {
 	}
 	prev := supervisor.State{Phase: supervisor.Starting, Run: run.Status{Profile: -1}}
 	opts := supervisor.Options{
-		Logf: logf,
+		Logf:    logf,
+		Version: version,
 		OnState: func(st supervisor.State) {
 			defer func() {
 				if v := recover(); v != nil {
