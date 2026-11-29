@@ -483,19 +483,27 @@ block directly with `SET_REPORT`, with byte 3 set to the slot it is writing
 (`00`, the active `DESKTOP` profile, in every write seen so far). See report
 `0x11` for lighting and report `0x29` for the screen buttons.
 
-A stored table (`0x16`, `0x11`) written at the instant of a redraw request
-(`03 00 31 20`) left the keyboard silent for about 5 s. Seen twice in one run
-of our own program, which wrote the names right after the notifications
-report and a profile's stored lighting right after its `0x25` table. Times
-are minutes and seconds within the capture.
+**No table write directly after a keyboard event.** The first table (`0x29`,
+`0x25`, `0x11`, `0x16`) the keyboard accepts right after one of its own
+events, the profile confirmation `03 00 01 <profile>` or the redraw request
+`03 00 31 20`, left it deaf for about 5 s to whatever came next. All of it was
+measured on 2026-11-29 with our own program. Times are minutes and seconds
+within the capture.
 
 | Measured | Status |
 |---|---|
 | `SET 0x0e` at 06:18.176, the keyboard's redraw request at 06:19.896, `SET 0x16` 1 ms later at 06:19.897. The status read `GET 0x05` sent 150 ms after that got no answer for 5007 ms and failed; its repeat at 06:25.057 answered `05 01 00 00` | observed (`54-commander-restore-defaults-1`) |
 | `SET 0x29` at 06:25.058, `SET 0x25` at 06:25.259, the redraw request at 06:27.002, `SET 0x11` 1 ms later at 06:27.003. The status read after it got no answer for 5009 ms; its repeat at 06:32.165 answered | observed (`54-commander-restore-defaults-1`) |
 | `SET 0x06` (switch to profile 1) at 06:32.167, 2 ms after that answer, was never confirmed: no `03 00 01 01` within 3 s. The keyboard had not switched: a later switch to profile 1 was confirmed, which it is not for the profile that is active | observed (`54-commander-restore-defaults-1`) |
-| The same evening an apply of three profiles (15 pictures, the tables, the stored lighting of two profiles, three names) ran without a fault. There a selector read sat between a redraw request and the next write, the stored lighting was written after all the `0x29` and `0x25` tables, and the names last; its `SET 0x11` and `SET 0x16` were each followed by a status read answered within 150 ms | observed (own program, same evening) |
-| What the keyboard is busy with during the silence, and whether the read in between or only the time it takes is what makes the difference | unknown |
+| `SET 0x29` 1 ms after a profile confirmation was accepted; the `SET 0x25` that followed hung for 5 s and was not taken, and the keyboard then answered nothing until it was unplugged | observed (own program, seen once) |
+| At 21:32:51, with the keyboard on profile 0 and so with no switch: `SET 0x0e`, the redraw request, `SET 0x29` accepted at once, and `SET 0x25` 200 ms later hung for 5 s and failed. The keyboard answered again a few seconds later | observed (own program, no capture named) |
+| Every table write that went well that day had a selector read (`SET 0x05`, `GET 0x05`, `GET` of the block) between the event and the write. In the traces the `GET 0x05` of such a read takes about 105 ms instead of 0 ms: the keyboard holds the answer back | observed (own program) |
+| An apply of three profiles (15 pictures, the tables, the stored lighting of two profiles, three names) ran without a fault with such a read before every table; its `SET 0x11` and `SET 0x16` were each followed by a status read answered within 150 ms | observed (own program, same evening) |
+| A profile switch (`0x06`) sent right after the redraw request that follows a `0x25` write went well | observed (own program, an apply between two profiles) |
+| What the keyboard is busy with after an event, and whether the read is needed or only the time it takes | unknown |
+
+Our own program therefore reads a table between every keyboard event and the
+next table write. That order has not been run on a keyboard yet.
 
 ### `a3` frames on interface 1: the PC pushes values, the device renders
 
