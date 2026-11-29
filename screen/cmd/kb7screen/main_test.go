@@ -19,6 +19,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/apply"
 	"github.com/Bananenbaas/commander/screen/internal/light"
 	"github.com/Bananenbaas/commander/screen/internal/proto"
+	"github.com/Bananenbaas/commander/screen/internal/standard"
 )
 
 func TestParseArgs(t *testing.T) {
@@ -44,6 +45,7 @@ func TestParseArgs(t *testing.T) {
 		{[]string{"keytest", "--seconds", "1"}, command{name: "keytest", seconds: 1}},
 		{[]string{"keytest", "--seconds=120"}, command{name: "keytest", seconds: 120}},
 		{[]string{"audio"}, command{name: "audio"}},
+		{[]string{"standard", "cfg"}, command{name: "standard", config: "cfg"}},
 	}
 	for _, c := range ok {
 		got, err := parseArgs(c.args)
@@ -81,6 +83,9 @@ func TestParseArgs(t *testing.T) {
 		{"keytest", "--seconds", "121"},
 		{"keytest", "cfg"},
 		{"check", "--seconds", "5"},
+		{"standard"},
+		{"standard", "cfg", "--full"},
+		{"standard", "cfg", "--profile", "1"},
 	}
 	for _, args := range bad {
 		if c, err := parseArgs(args); err == nil {
@@ -688,5 +693,131 @@ func TestStopWithNothingRunning(t *testing.T) {
 func TestAudioHidden(t *testing.T) {
 	if strings.Contains(usageText, "audio") {
 		t.Error("the usage text names the audio command")
+	}
+}
+
+func TestParseStandardNeedsAFolder(t *testing.T) {
+	_, err := parseArgs([]string{"standard"})
+	if err == nil || !strings.Contains(err.Error(), "standard needs a config folder") {
+		t.Errorf("standard alone: %v, want it to need a config folder", err)
+	}
+}
+
+func TestUsageListsStandard(t *testing.T) {
+	for _, want := range []string{
+		"standard <config>",
+		"apply --full",
+		"--full sends every picture again and ends the",
+		"check, read, apply, restore, standard, background and clear-launchers",
+	} {
+		if !strings.Contains(usageText, want) {
+			t.Errorf("the usage text lacks %q", want)
+		}
+	}
+}
+
+func TestRefuseAtRest(t *testing.T) {
+	dir := t.TempDir()
+	for _, full := range []bool{false, true} {
+		if err := refuseAtRest(dir, full); err != nil {
+			t.Errorf("not at rest, full %v: %v", full, err)
+		}
+	}
+	if err := standard.SetRest(dir, true); err != nil {
+		t.Fatal(err)
+	}
+	err := refuseAtRest(dir, false)
+	want := "the KB7 is at rest with its standard layout; kb7screen apply <config> --full turns Commander back on"
+	if err == nil || err.Error() != want {
+		t.Errorf("at rest: %v, want %q", err, want)
+	}
+	if err := refuseAtRest(dir, true); err != nil {
+		t.Errorf("at rest with --full: %v", err)
+	}
+	// Asking does not end the rest.
+	if rest, err := standard.AtRest(dir); err != nil || !rest {
+		t.Errorf("at rest afterwards: %v, %v", rest, err)
+	}
+}
+
+// A plain apply at rest is refused before anything looks for Swarm II or
+// the keyboard, and the rest stays.
+func TestApplyAtRestIsRefused(t *testing.T) {
+	dir := testConfig(t)
+	if err := standard.SetRest(dir, true); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := realMain([]string{"apply", dir}, &out, &errOut); code != 1 {
+		t.Fatalf("exit code %d", code)
+	}
+	if !strings.Contains(errOut.String(), "the KB7 is at rest with its standard layout") || !strings.Contains(errOut.String(), "--full") {
+		t.Fatalf("stderr: %q", errOut.String())
+	}
+	if out.Len() != 0 {
+		t.Fatalf("stdout: %q", out.String())
+	}
+	if rest, err := standard.AtRest(dir); err != nil || !rest {
+		t.Fatalf("at rest afterwards: %v, %v", rest, err)
+	}
+}
+
+func TestStandardNeedsAFolder(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "missing")
+	var out, errOut bytes.Buffer
+	if code := realMain([]string{"standard", missing}, &out, &errOut); code != 1 {
+		t.Fatalf("exit code %d", code)
+	}
+	if !strings.Contains(errOut.String(), "is not a folder") {
+		t.Fatalf("stderr: %q", errOut.String())
+	}
+	if out.Len() != 0 {
+		t.Fatalf("stdout: %q", out.String())
+	}
+	if _, err := os.Stat(missing); err == nil {
+		t.Fatal("the folder was made")
+	}
+}
+
+func TestPrintReportWritten(t *testing.T) {
+	var out bytes.Buffer
+	printReport(&out, apply.Report{Written: []byte{0, 1}})
+	want := "standard written: profile 0\nstandard written: profile 1\n"
+	if got := out.String(); got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestStandardDoneLines(t *testing.T) {
+	dir := t.TempDir()
+	if err := standard.Save(dir, standard.Factory(), standard.Info{Taken: time.Now(), Version: "dev", Kind: standard.KindFactory}); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	standardDone(&out, dir)
+	want := "The KB7 has its standard layout back (factory).\n" +
+		"Commander and kb7screen run leave it alone until kb7screen apply <config> --full.\n"
+	if got := out.String(); got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestEndRest(t *testing.T) {
+	dir := t.TempDir()
+	var out bytes.Buffer
+	if err := endRest(&out, dir); err != nil || out.Len() != 0 {
+		t.Fatalf("not at rest: %v, output %q", err, out.String())
+	}
+	if err := standard.SetRest(dir, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := endRest(&out, dir); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := out.String(), "Commander is back on for this folder.\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if rest, err := standard.AtRest(dir); err != nil || rest {
+		t.Errorf("at rest afterwards: %v, %v", rest, err)
 	}
 }

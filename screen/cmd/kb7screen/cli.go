@@ -28,9 +28,13 @@ Commands:
                                  profile N (default FILE:
                                  <config>/previews/light-N.gif)
   apply <config> [--full]        put every layout of the folder on the keyboard;
-                                 --full sends every picture again
+                                 --full sends every picture again and ends the
+                                 rest
   restore <config> --profile N   give the positions kb7screen took over in
                                  profile N their original contents back
+  standard <config>              give the keyboard the buttons, names and stored
+                                 lighting it had before kb7screen first wrote to
+                                 it, and leave it alone until apply --full
   keytest [--seconds N]          prints the keys pressed on the KB7 for N
                                  seconds (default 20, 1 to 120); nothing is
                                  saved
@@ -47,8 +51,8 @@ Commands:
   reload <config>                ask the run for that folder to read its
                                  configuration again
 
-check, read, apply, restore, background and clear-launchers refuse to start
-while Swarm II or its device service runs. run waits for them to close.
+check, read, apply, restore, standard, background and clear-launchers refuse to
+start while Swarm II or its device service runs. run waits for them to close.
 
 Flags:
   -h, --help   print this text
@@ -90,7 +94,7 @@ func parseArgs(args []string) (command, error) {
 	case "check", "keytest", "audio": // audio: a developer check, not in the usage text
 	case "read":
 		needsProfile = true
-	case "preview", "apply", "run", "stop", "reload", "background":
+	case "preview", "apply", "standard", "run", "stop", "reload", "background":
 		needsConfig = true
 	case "light-preview":
 		needsConfig, needsProfile = true, true

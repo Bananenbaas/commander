@@ -30,6 +30,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 	"github.com/Bananenbaas/commander/screen/internal/request"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
+	"github.com/Bananenbaas/commander/screen/internal/standard"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
@@ -83,6 +84,8 @@ func execute(c command, stdout, stderr io.Writer) error {
 		return doApply(c, stdout)
 	case "restore":
 		return doRestore(c, stdout)
+	case "standard":
+		return doStandard(c, stdout)
 	case "run":
 		return doRun(c, stderr)
 	case "keytest":
@@ -189,16 +192,53 @@ func refuseWhileRun(dir string) error {
 	return nil
 }
 
-func doApply(c command, stdout io.Writer) error {
-	if err := access.RefuseWhileSwarm("apply"); err != nil {
+// errAtRest is reported by a plain apply while the folder is at rest.
+var errAtRest = errors.New("the KB7 is at rest with its standard layout; kb7screen apply <config> --full turns Commander back on")
+
+// refuseAtRest refuses a plain apply while the folder is at rest.
+func refuseAtRest(dir string, full bool) error {
+	rest, err := standard.AtRest(dir)
+	if err != nil {
 		return err
 	}
+	if rest && !full {
+		return errAtRest
+	}
+	return nil
+}
+
+// endRest ends the rest of dir, and says so when there was one.
+func endRest(stdout io.Writer, dir string) error {
+	rest, err := standard.AtRest(dir)
+	if err != nil || !rest {
+		return err
+	}
+	if err := standard.SetRest(dir, false); err != nil {
+		return err
+	}
+	fmt.Fprintln(stdout, "Commander is back on for this folder.")
+	return nil
+}
+
+func doApply(c command, stdout io.Writer) error {
 	cfg, err := layout.Load(c.config)
 	if err != nil {
 		return err
 	}
+	// At rest only apply --full writes: the rest never ends by accident.
+	if err := refuseAtRest(cfg.Dir, c.full); err != nil {
+		return err
+	}
+	if err := access.RefuseWhileSwarm("apply"); err != nil {
+		return err
+	}
 	if err := refuseWhileRun(cfg.Dir); err != nil {
 		return err
+	}
+	if c.full {
+		if err := endRest(stdout, cfg.Dir); err != nil {
+			return err
+		}
 	}
 	l, save, err := access.LoadLedger(cfg.Dir)
 	if err != nil {
@@ -355,17 +395,70 @@ func doRestore(c command, stdout io.Writer) error {
 	return finish(stdout, rep, err, save, errRestoreStopped)
 }
 
-// The errors reported when apply or restore was stopped and the ledger was
-// saved.
+// doStandard writes the standard of the folder back to the keyboard and
+// puts the folder to rest. It does not need the layouts to load: the
+// standard is the keyboard's, not the layout's.
+func doStandard(c command, stdout io.Writer) error {
+	dir, err := filepath.Abs(c.config)
+	if err != nil {
+		return err
+	}
+	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+		return fmt.Errorf("%s is not a folder", c.config)
+	}
+	if err := access.RefuseWhileSwarm("standard"); err != nil {
+		return err
+	}
+	if err := refuseWhileRun(dir); err != nil {
+		return err
+	}
+	l, save, err := access.LoadLedger(dir)
+	if err != nil {
+		return err
+	}
+	ctx, stop := stopOnSignal()
+	defer stop()
+	kb, err := access.OpenKeyboard()
+	if err != nil {
+		return err
+	}
+	defer kb.Close()
+
+	info := standard.Info{Taken: time.Now(), Version: version}
+	rep, err := apply.BackToStandard(ctx, kb, l, save, dir, info, false, apply.NoProfile)
+	if err := finish(stdout, rep, err, save, errStandardStopped); err != nil {
+		return err
+	}
+	if err := standard.SetRest(dir, true); err != nil {
+		return err
+	}
+	standardDone(stdout, dir)
+	return nil
+}
+
+// standardDone says that the keyboard has its standard back, with the kind
+// of the standard in dir when that can be read, and how the rest ends.
+func standardDone(stdout io.Writer, dir string) {
+	kind := ""
+	if info, err := standard.ReadInfo(dir); err == nil {
+		kind = " (" + info.Kind + ")"
+	}
+	fmt.Fprintf(stdout, "The KB7 has its standard layout back%s.\n", kind)
+	fmt.Fprintln(stdout, "Commander and kb7screen run leave it alone until kb7screen apply <config> --full.")
+}
+
+// The errors reported when apply, restore or standard was stopped and the
+// ledger was saved.
 var (
-	errApplyStopped   = access.ErrApplyStopped
-	errRestoreStopped = errors.New("stopped before anything was changed; the ledger is saved")
+	errApplyStopped    = access.ErrApplyStopped
+	errRestoreStopped  = errors.New("stopped before anything was changed; the ledger is saved")
+	errStandardStopped = errors.New("stopped between two profiles; run kb7screen standard again to finish")
 )
 
 // stopOnSignal returns a context that Ctrl+C or a request to terminate
 // cancels; on Windows, closing the console window is such a request. Until
-// stop is called these signals no longer end the program, so apply, restore
-// and background can stop where nothing is left half done.
+// stop is called these signals no longer end the program, so apply, restore,
+// standard and background can stop where nothing is left half done.
 func stopOnSignal() (context.Context, context.CancelFunc) {
 	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 }
@@ -392,6 +485,9 @@ func printReport(w io.Writer, rep apply.Report) {
 	list("uploaded", rep.Uploaded)
 	list("skipped (picture already on the keyboard)", rep.Skipped)
 	list("restored", rep.Restored)
+	for _, p := range rep.Written {
+		fmt.Fprintf(w, "standard written: profile %d\n", p)
+	}
 	for _, p := range rep.Lighting {
 		fmt.Fprintf(w, "stored lighting written: profile %d\n", p)
 	}
@@ -401,7 +497,7 @@ func printReport(w io.Writer, rep apply.Report) {
 	for _, n := range rep.Notes {
 		fmt.Fprintf(w, "note: %s\n", n)
 	}
-	if len(rep.Uploaded)+len(rep.Skipped)+len(rep.Restored)+len(rep.Lighting)+len(rep.Renamed)+len(rep.Notes) == 0 {
+	if len(rep.Uploaded)+len(rep.Skipped)+len(rep.Restored)+len(rep.Written)+len(rep.Lighting)+len(rep.Renamed)+len(rep.Notes) == 0 {
 		fmt.Fprintln(w, "nothing to report")
 	}
 }
