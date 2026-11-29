@@ -34,8 +34,13 @@ import (
 // that is active when the fake gets to it, which is at the next switch (after
 // the switch has taken effect), table read or redraw wait. A redraw wait
 // succeeds once a queued type table was taken over since the last one.
+//
+// A stored table (0x16, 0x11) is refused when it directly follows the redraw
+// request of EnableNotifications or WaitRedraw, with no table read between
+// them: the keyboard was seen going deaf for 5 s then.
 type fakeKB struct {
 	undrawn   bool // a profile was switched to and WaitDrawn has not followed
+	asked     bool // a redraw request was waited for and no table was read since
 	t         *testing.T
 	b29       map[byte]*proto.Table29
 	b25       map[byte]*proto.Table25
@@ -174,6 +179,16 @@ func (f *fakeKB) save() error {
 func (f *fakeKB) EnableNotifications() error {
 	f.record("notify")
 	f.notified = true
+	f.asked = true
+	return nil
+}
+
+// refuseStored is the error for a stored table written right after a redraw
+// request, or nil when a table was read since.
+func (f *fakeKB) refuseStored(what string) error {
+	if f.asked {
+		return fmt.Errorf("fake: %s written directly after a redraw request, with no read between them", what)
+	}
 	return nil
 }
 
@@ -218,6 +233,7 @@ func (f *fakeKB) doSwitch(p byte, fresh bool) error {
 
 func (f *fakeKB) WaitRedraw(time.Duration) error {
 	f.record("redraw %d", f.active)
+	f.asked = true
 	if f.redrawErr != nil {
 		return f.redrawErr
 	}
@@ -248,12 +264,14 @@ func (f *fakeKB) NextEvent(time.Duration) (any, error) {
 
 func (f *fakeKB) ReadButtons(p byte) (*proto.Table29, error) {
 	f.record("read29 %d", p)
+	f.asked = false
 	f.process()
 	return proto.ParseTable29(f.b29[p].Bytes())
 }
 
 func (f *fakeKB) ReadTypes(p byte) (*proto.Table25, error) {
 	f.record("read25 %d", p)
+	f.asked = false
 	f.process()
 	return proto.ParseTable25(f.b25[p].Bytes())
 }

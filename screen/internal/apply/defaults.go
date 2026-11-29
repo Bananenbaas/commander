@@ -3,12 +3,14 @@
 package apply
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/ledger"
+	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
 // ReadDefaults reads the names table and every profile's 0x29, 0x25 and
@@ -73,28 +75,46 @@ func hasSnapshot(dir string) bool {
 	return !errors.Is(err, defaults.ErrNone)
 }
 
-// WriteDefaults writes s to the keyboard, whole: the names table, and then
-// for every profile, 0 to 4, its 0x29 table, its 0x25 table, after which it
-// waits for the keyboard's redraw, and its 0x11 table. It switches to each
-// profile to write it, as a table goes to the profile that is active, and
-// ends on profile 0. active is the profile the caller saw the keyboard on
-// (NoProfile: not known), as for ApplyOn. Only reports that Apply sends are
-// sent; the keyboard's own reset command is not among them.
+// WriteDefaults writes s to the keyboard in the order ApplyOn writes a
+// layout, with ApplyOn's own steps. First, for every profile, 0 to 4: it
+// switches to the profile, as a table goes to the profile that is active,
+// writes its 0x29 table and its 0x25 table and waits for the keyboard's
+// redraw. Then, for every profile, 0 to 4: it reads the profile's 0x11
+// table, and where that differs from the snapshot's in any byte it switches
+// to the profile and writes the snapshot's. Last it reads the names table
+// and, when one of its five names differs from the snapshot's, writes the
+// snapshot's. It ends on profile 0. active is the profile the caller saw the
+// keyboard on (NoProfile: not known), as for ApplyOn. Only reports that
+// Apply sends are sent; the keyboard's own reset command is not among them.
 //
-// Once a profile is written, the ledger releases its positions and drops
-// their originals: they are no longer kb7screen's. The released positions
-// are reported as Restored and the profile as Written; Began says that a
-// table was sent at all. The slots keep their known content, so a later
-// Apply need not send pictures the keyboard still holds. save, which may be
-// nil, is called after every profile; the caller must also save after
-// WriteDefaults returns, whether or not it failed.
+// A stored table (0x16, 0x11) is never written directly after the redraw
+// request that follows the notifications report (0x0e) or a 0x25 table: a
+// read of the keyboard always comes between them. Measured on 2026-11-29
+// (capture 54-commander-restore-defaults-1): 0x16 written 1 ms after the
+// redraw request that followed 0x0e, and 0x11 written 1 ms after the one
+// that followed 0x25, each left the status read unanswered for 5 s, and the
+// profile switch sent 2 ms after the keyboard answered again was lost. What
+// the keyboard is busy with then is not known. As in ApplyOn, the 0x11 write
+// follows the switch to its profile and the wait for its screen (WaitDrawn)
+// with no read between them.
 //
-// Nothing is retried. An error names the profile it stopped at, and after a
-// type table the keyboard did not redraw for, no switch follows. The profiles
-// written before it stay released, so the ledger is true after a failure, and
-// WriteDefaults can be run again: it writes everything again. A cancelled ctx
-// stops it only before a profile, never within one; it then returns
-// ErrStopped.
+// Once the 0x29 and 0x25 tables of a profile are written, the ledger
+// releases its positions and drops their originals: they are no longer
+// kb7screen's. The released positions are reported as Restored and the
+// profile as Written; Began says that a table was sent at all. The slots
+// keep their known content, so a later Apply need not send pictures the
+// keyboard still holds. save, which may be nil, is called after every
+// profile of the first pass; the caller must also save after WriteDefaults
+// returns, whether or not it failed.
+//
+// Nothing is retried. An error names the profile it stopped at, or the
+// profile names, and after a type table the keyboard did not redraw for, no
+// switch follows. The profiles written before it stay released, so the
+// ledger is true after a failure, and WriteDefaults can be run again: it
+// writes the 0x29 and 0x25 tables again, and the stored lighting and names
+// the keyboard does not hold yet. A cancelled ctx stops it only before a
+// profile of either pass or before the names, never within a profile; it
+// then returns ErrStopped.
 func WriteDefaults(ctx context.Context, kb Keyboard, s *defaults.Snapshot, l *ledger.Ledger, save func() error, active int) (rep Report, err error) {
 	rep.On = NoProfile
 	if err := s.Check(); err != nil {
@@ -108,11 +128,6 @@ func WriteDefaults(ctx context.Context, kb Keyboard, s *defaults.Snapshot, l *le
 	}
 	sess := newSession(kb, active)
 	defer func() { rep.On = sess.active }()
-	// The names need no profile to be active.
-	rep.Began = true
-	if err := kb.WriteNamesTable(s.Names); err != nil {
-		return rep, fmt.Errorf("profile names: %w", err)
-	}
 	for p := range defaults.Profiles {
 		if err := stopped(ctx); err != nil {
 			return rep, err
@@ -120,14 +135,12 @@ func WriteDefaults(ctx context.Context, kb Keyboard, s *defaults.Snapshot, l *le
 		if err := sess.switchTo(byte(p)); err != nil {
 			return rep, err
 		}
+		rep.Began = true
 		if err := kb.WriteButtons(s.Buttons[p]); err != nil {
 			return rep, fmt.Errorf("profile %d: %w", p, err)
 		}
 		if err := writeTypes(kb, s.Types[p]); err != nil {
 			return rep, fmt.Errorf("profile %d: %w", p, err)
-		}
-		if err := kb.WriteLightsTable(s.Lights[p]); err != nil {
-			return rep, fmt.Errorf("profile %d: stored lighting: %w", p, err)
 		}
 		rep.Restored = append(rep.Restored, l.Owners(p)...)
 		l.ReleaseProfile(p)
@@ -136,7 +149,49 @@ func WriteDefaults(ctx context.Context, kb Keyboard, s *defaults.Snapshot, l *le
 			return rep, err
 		}
 	}
+	for p := range defaults.Profiles {
+		if err := stopped(ctx); err != nil {
+			return rep, err
+		}
+		have, err := readStored(sess, byte(p))
+		if err != nil {
+			return rep, err
+		}
+		if bytes.Equal(have.Bytes(), s.Lights[p].Bytes()) {
+			continue
+		}
+		if err := writeStored(sess, s.Lights[p]); err != nil {
+			return rep, err
+		}
+	}
+	if err := stopped(ctx); err != nil {
+		return rep, err
+	}
+	if err := writeNames(kb, s.Names); err != nil {
+		return rep, err
+	}
 	return rep, sess.switchTo(0)
+}
+
+// writeNames reads the names table and writes want when one of the five
+// names on the keyboard differs from the one in want. The bytes after a
+// name's NUL are leftovers and do not count.
+func writeNames(kb Keyboard, want *proto.Table16) error {
+	have, err := kb.ReadNamesTable()
+	if err != nil {
+		return fmt.Errorf("profile names: %w", err)
+	}
+	same := true
+	for p := range defaults.Profiles {
+		same = same && have.Name(p) == want.Name(p)
+	}
+	if same {
+		return nil
+	}
+	if err := kb.WriteNamesTable(want); err != nil {
+		return fmt.Errorf("profile names: %w", err)
+	}
+	return nil
 }
 
 // RestoreDefaults resolves the defaults of dir and writes them with

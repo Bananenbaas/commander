@@ -412,25 +412,48 @@ func lit(cfg *layout.Config) []layout.Profile {
 	return out
 }
 
-// storeLighting reads the stored lighting of p and writes it back when it
-// differs from what the layout asks for, switching to p first. When the
+// readStored reads the stored lighting (report 0x11) of profile p. When the
 // table cannot be read while another profile is active (reading the table
 // of an inactive profile is not measured), it switches to p and reads it
-// again. The colours
+// again.
+func readStored(s *session, p byte) (*proto.Table11, error) {
+	t, err := s.kb.ReadLightsTable(p)
+	if err != nil {
+		if err := s.switchBare(p); err != nil {
+			return nil, fmt.Errorf("profile %d: stored lighting: %w", p, err)
+		}
+		if t, err = s.kb.ReadLightsTable(p); err != nil {
+			return nil, fmt.Errorf("profile %d: %w", p, err)
+		}
+	}
+	return t, nil
+}
+
+// writeStored switches to the profile t names and writes t as its stored
+// lighting.
+func writeStored(s *session, t *proto.Table11) error {
+	p := t.Profile()
+	if err := s.switchBare(p); err != nil {
+		return fmt.Errorf("profile %d: stored lighting: %w", p, err)
+	}
+	if err := s.kb.WriteLightsTable(t); err != nil {
+		return fmt.Errorf("profile %d: stored lighting: %w", p, err)
+	}
+	return nil
+}
+
+// storeLighting reads the stored lighting of p (readStored) and writes it
+// back when it differs from what the layout asks for, switching to p first
+// (writeStored). The colours
 // asked for are the [stored_light] colour on every LED when it gives one,
 // else the still picture of the [light] layers (light.Still), else the ones
 // the keyboard holds; the brightness is the [stored_light] one when given,
 // else the keyboard's. Every byte the table does not interpret is written
 // back as read. It reports whether it wrote.
 func storeLighting(s *session, p layout.Profile) (bool, error) {
-	t, err := s.kb.ReadLightsTable(p.Number)
+	t, err := readStored(s, p.Number)
 	if err != nil {
-		if err := s.switchBare(p.Number); err != nil {
-			return false, fmt.Errorf("profile %d: stored lighting: %w", p.Number, err)
-		}
-		if t, err = s.kb.ReadLightsTable(p.Number); err != nil {
-			return false, fmt.Errorf("profile %d: %w", p.Number, err)
-		}
+		return false, err
 	}
 	have := t.Colours()
 	colours, brightness := have, t.Brightness()
@@ -454,11 +477,8 @@ func storeLighting(s *session, p layout.Profile) (bool, error) {
 	if err := t.SetBrightness(brightness); err != nil {
 		return false, fmt.Errorf("profile %d: %w", p.Number, err)
 	}
-	if err := s.switchBare(p.Number); err != nil {
-		return false, fmt.Errorf("profile %d: stored lighting: %w", p.Number, err)
-	}
-	if err := s.kb.WriteLightsTable(t); err != nil {
-		return false, fmt.Errorf("profile %d: stored lighting: %w", p.Number, err)
+	if err := writeStored(s, t); err != nil {
+		return false, err
 	}
 	return true, nil
 }
