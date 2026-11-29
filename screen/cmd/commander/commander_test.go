@@ -130,6 +130,22 @@ func TestBalloonsFor(t *testing.T) {
 		{"applying", running, supervisor.State{Phase: supervisor.Applying, Run: none},
 			[]balloon{{"Applying buttons and lighting", "Keep the keyboard plugged in; it does not type while pictures upload."}}},
 		{"still applying", supervisor.State{Phase: supervisor.Applying, Run: none}, supervisor.State{Phase: supervisor.Applying, Run: none}, nil},
+		// Work for the standard applies no buttons and no lighting: no balloon
+		// says so when it starts, and its outcome is Commander's, also while
+		// the loop runs again.
+		{"work for the standard starts", running,
+			supervisor.State{Phase: supervisor.Applying, Run: none, Standard: true}, nil},
+		{"work for the standard starts at rest", supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true},
+			supervisor.State{Phase: supervisor.Applying, Run: none, Rest: true, Standard: true}, nil},
+		{"standard taken again while running", supervisor.State{Phase: supervisor.Applying, Run: none, Standard: true},
+			supervisor.State{Phase: supervisor.Running, Run: none, Note: "standard taken again (the keyboard as found)", Standard: true},
+			[]balloon{{"Commander", "standard taken again (the keyboard as found)"}}},
+		{"the same note from an Apply", supervisor.State{Phase: supervisor.Applying, Run: none},
+			supervisor.State{Phase: supervisor.Running, Run: none, Note: "standard taken again (the keyboard as found)"},
+			[]balloon{{"Buttons applied", "standard taken again (the keyboard as found)"}}},
+		{"back to standard failed", supervisor.State{Phase: supervisor.Applying, Run: none, Standard: true},
+			supervisor.State{Phase: supervisor.Running, Run: none, Err: "back to standard stopped: x", Standard: true},
+			[]balloon{{"Commander", "back to standard stopped: x"}}},
 		{"applied", supervisor.State{Phase: supervisor.Applying, Run: none},
 			supervisor.State{Phase: supervisor.Running, Run: none, Note: "3 pictures uploaded, 9 unchanged"},
 			[]balloon{{"Buttons applied", "3 pictures uploaded, 9 unchanged"}}},

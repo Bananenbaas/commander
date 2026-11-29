@@ -402,10 +402,11 @@
     return out;
   }
 
-  // saveNotes are the lines after a save that went through.
-  function saveNotes(res) {
+  // saveNotes are the lines after a save that went through. At rest
+  // nothing is put on the keyboard, and the window says so itself.
+  function saveNotes(res, rest) {
     var lines = ["Saved."];
-    if (res.change === "apply") {
+    if (res.change === "apply" && !rest) {
       lines.push("Putting the lighting on the KB7");
     } else if (res.change === "reload") {
       lines.push("Commander shows the new lighting now");
@@ -491,6 +492,11 @@
 
   function create(api) {
     var el = api.el;
+
+    // atRest: Commander leaves the keyboard alone now.
+    function atRest() {
+      return typeof api.atRest === "function" && !!api.atRest();
+    }
 
     var ed = {
       profile: -1,
@@ -1955,7 +1961,7 @@
           ed.changed = false;
           ed.saved.version = str(res.version);
           ed.base = copy(sent);
-          ed.notes = saveNotes(res);
+          ed.notes = saveNotes(res, atRest());
           // The lighting as written. Until it is read, the views stay as
           // they are: the saved stack is not the new one yet.
           ed.reloading = true;

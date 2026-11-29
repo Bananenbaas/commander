@@ -279,6 +279,39 @@ func TestStandardPageTexts(t *testing.T) {
 	}
 }
 
+// TestSaveLinesKnowTheRest keeps the Buttons, Lighting and Profile tabs from
+// saying that something is put on the KB7 while Commander is at rest: where
+// they set their lines after a save, they ask the window for the rest.
+func TestSaveLinesKnowTheRest(t *testing.T) {
+	app := page(t, "app.js")
+	if got := strings.Count(app, "atRest: atRest"); got != 3 {
+		t.Errorf("app.js hands atRest to %d pages, want 3", got)
+	}
+	for name, wants := range map[string][]string{
+		"buttons.js":  {"ed.notes = saveNotes(res, atRest());"},
+		"lighting.js": {"ed.notes = saveNotes(res, atRest());"},
+		"profile.js": {
+			"ed.notes = nameNotes(res, atRest());",
+			"ed.notes = duplicateNotes(from, res, atRest());",
+			"ed.notes = deleteNotes(name, res, atRest());",
+		},
+	} {
+		text := page(t, name)
+		for _, want := range wants {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s lacks %q", name, want)
+			}
+		}
+		// The line about the keyboard is left out at rest, in one place.
+		if got := strings.Count(text, `res.change === "apply" && !rest`); got != 1 {
+			t.Errorf("%s decides on the keyboard line with the rest %d times, want 1", name, got)
+		}
+		if strings.Contains(text, "Saved. It goes on the keyboard") {
+			t.Errorf("%s repeats the window's line about a save at rest", name)
+		}
+	}
+}
+
 func TestPagesHaveSPDX(t *testing.T) {
 	want := map[string]string{
 		"index.html":  "<!-- SPDX-License-Identifier: GPL-2.0-or-later -->",

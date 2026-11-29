@@ -91,10 +91,11 @@
     return canonical([b.title, b.label, b.color, b.symbol, b.picture]);
   }
 
-  // saveNotes are the lines after a save that went through.
-  function saveNotes(res) {
+  // saveNotes are the lines after a save that went through. At rest
+  // nothing is put on the keyboard, and the window says so itself.
+  function saveNotes(res, rest) {
     var lines = ["Saved."];
-    if (res.change === "apply") {
+    if (res.change === "apply" && !rest) {
       lines.push("Putting the buttons on the KB7");
     } else if (res.change === "reload") {
       lines.push("Commander uses the new steps now");
@@ -223,6 +224,11 @@
   function create(api) {
     var el = api.el;
     var str = api.str;
+
+    // atRest: Commander leaves the keyboard alone now.
+    function atRest() {
+      return typeof api.atRest === "function" && !!api.atRest();
+    }
 
     var ed = {
       profile: -1,
@@ -1579,7 +1585,7 @@
           ed.changed = false;
           ed.saved.version = str(res.version);
           ed.saved.buttons = sent;
-          ed.notes = saveNotes(res);
+          ed.notes = saveNotes(res, atRest());
           draw();
           // The file as written: tidied values and the pictures count.
           load();

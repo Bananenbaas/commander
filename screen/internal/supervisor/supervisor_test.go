@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1741,5 +1742,85 @@ func TestPositionsOfTheRealLedger(t *testing.T) {
 	n, err := ledgerPositions(t.TempDir())
 	if err != nil || n != 0 {
 		t.Fatalf("ledgerPositions = %d, %v, want 0 and no error", n, err)
+	}
+}
+
+// TestStandardMarksItsStates: the Applying state of work for the standard
+// and the state with its outcome say that they are the standard's, and no
+// state of an Apply or of the loop does.
+func TestStandardMarksItsStates(t *testing.T) {
+	f := newFake()
+	f.status = &run.Status{Profile: 4}
+	f.summaryOf = "standard taken again (the keyboard as found)"
+	s, _ := newSupervisor(t, f)
+	serve(t, s)
+	eventually(t, "the loop's status", func() bool { return f.last().Run.Profile == 4 })
+	s.RetakeStandard()
+	eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
+	eventually(t, "the loop's status again", func() bool {
+		st := f.last()
+		return st.Phase == Running && st.Run.Profile == 4 && st.Note == ""
+	})
+	s.Apply()
+	eventually(t, "a third start", func() bool { return f.nStarts() == 3 })
+	eventually(t, "the loop's status a third time", func() bool {
+		st := f.last()
+		return st.Phase == Running && st.Run.Profile == 4 && st.Note == ""
+	})
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var applying, noted []bool
+	for _, st := range f.states {
+		switch {
+		case st.Phase == Applying:
+			applying = append(applying, st.Standard)
+		case st.Note != "":
+			noted = append(noted, st.Standard)
+		case st.Standard:
+			t.Errorf("state %+v is marked as the standard's", st)
+		}
+	}
+	if want := []bool{true, false}; !slices.Equal(applying, want) {
+		t.Errorf("Standard of the Applying states %v, want %v", applying, want)
+	}
+	if want := []bool{true, false}; !slices.Equal(noted, want) {
+		t.Errorf("Standard of the states with a note %v, want %v", noted, want)
+	}
+}
+
+// TestStandardMarksItsOutcomeAtRest: the outcome of a back to standard is
+// the standard's, a save at rest afterwards is not.
+func TestStandardMarksItsOutcomeAtRest(t *testing.T) {
+	f := newFake()
+	s, _ := newSupervisor(t, f)
+	serve(t, s)
+	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+	s.ToStandard()
+	eventually(t, "Resting", f.resting)
+	if st := f.last(); !st.Standard || st.Note == "" {
+		t.Fatalf("state %+v, want the standard's outcome", st)
+	}
+	if st := s.State(); !st.Standard {
+		t.Fatalf("State() %+v, want the standard's outcome", st)
+	}
+	s.Apply()
+	eventually(t, "the save note", func() bool { return f.last().Note == RestSavedNote })
+	if st := f.last(); st.Standard {
+		t.Fatalf("state %+v of a save at rest is marked as the standard's", st)
+	}
+}
+
+// TestStandardMarksAFailure: a failure of work for the standard is its
+// outcome too.
+func TestStandardMarksAFailure(t *testing.T) {
+	f := newFake()
+	f.standardErr = errors.New("profile 2: no redraw")
+	s, _ := newSupervisor(t, f)
+	serve(t, s)
+	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+	s.ToStandard()
+	eventually(t, "the failure", func() bool { return f.last().Err != "" })
+	if st := f.last(); !st.Standard || st.Phase != Running {
+		t.Fatalf("state %+v, want Running with the standard's failure", st)
 	}
 }

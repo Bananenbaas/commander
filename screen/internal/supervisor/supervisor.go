@@ -122,6 +122,10 @@ type State struct {
 	// Changed is set when the keyboard was found not to hold Commander's
 	// layout, until the player has chosen what to do.
 	Changed bool
+	// Standard is set on what work for the standard reports: its Applying
+	// state, and the one State with its outcome (Note or Err). It tells
+	// that work apart from an Apply.
+	Standard bool
 }
 
 // RestSavedNote is State.Note after a save while at rest.
@@ -504,6 +508,10 @@ func (s *Supervisor) update(fn func(*State) bool) {
 		s.onState(s.state)
 	}
 	s.state.Note = ""
+	if s.state.Phase != Applying {
+		// The outcome of work for the standard is reported once, as Note is.
+		s.state.Standard = false
+	}
 }
 
 // set replaces the state and reports it. Rest and Changed are not part of
@@ -746,21 +754,22 @@ func (s *Supervisor) reload(ctx context.Context) {
 		s.logf("reloading the configuration")
 	}
 	s.stopLoop()
-	s.start(ctx, cfg, "", "")
+	s.start(ctx, cfg, "", "", false)
 }
 
 // start starts the loop with cfg and reports Running with errMsg and note.
 // At rest it starts no loop, so that nothing opens the keyboard, and reports
-// Resting instead.
-func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg, note string) {
+// Resting instead. std says that errMsg and note are the outcome of work for
+// the standard.
+func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg, note string, std bool) {
 	if s.resting() {
 		s.resume = nil
-		s.set(State{Phase: Resting, Run: noStatus, Err: errMsg, Note: note})
+		s.set(State{Phase: Resting, Run: noStatus, Err: errMsg, Note: note, Standard: std})
 		return
 	}
 	// Running is reported first, so the loop's status reports are taken,
 	// and so a panic in OnState leaves no loop behind.
-	s.set(State{Phase: Running, Run: noStatus, Err: errMsg, Note: note})
+	s.set(State{Phase: Running, Run: noStatus, Err: errMsg, Note: note, Standard: std})
 	s.update(func(*State) bool { s.lastRun = noStatus; return false })
 	resume := s.resume
 	s.resume = nil
@@ -921,7 +930,7 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 		})
 		return
 	}
-	s.start(ctx, r.cfg, errMsg, r.summary)
+	s.start(ctx, r.cfg, errMsg, r.summary, false)
 }
 
 // jobOf returns the work for the standard that request o asks for.
@@ -961,7 +970,7 @@ func (s *Supervisor) startStandard(ctx context.Context, o op) {
 	// always when it is kept as something else left it.
 	doubt := job == Keep || (job == WriteBack && prev.Changed)
 	s.logf("%s", job)
-	s.set(State{Phase: Applying, Run: noStatus})
+	s.set(State{Phase: Applying, Run: noStatus, Standard: true})
 	ch := make(chan applyResult, 1)
 	s.applyDone = ch
 	go func() {
@@ -1025,14 +1034,14 @@ func (s *Supervisor) standardEnded(ctx context.Context, r applyResult) {
 	if ctx.Err() != nil || s.stopNext() {
 		// Serve is stopping: the outcome goes with the Stopped state.
 		s.update(func(st *State) bool {
-			st.Err, st.Note = errMsg, r.summary
+			st.Err, st.Note, st.Standard = errMsg, r.summary, true
 			return false
 		})
 		return
 	}
 	if r.cfg != nil || s.resting() {
 		// At rest start starts no loop and reports Resting.
-		s.start(ctx, r.cfg, errMsg, r.summary)
+		s.start(ctx, r.cfg, errMsg, r.summary, true)
 		return
 	}
 	// No loop ran before and none can be started: the failure that was
@@ -1040,7 +1049,7 @@ func (s *Supervisor) standardEnded(ctx context.Context, r applyResult) {
 	if errMsg == "" {
 		errMsg = r.prev.Err
 	}
-	s.set(State{Phase: r.prev.Phase, Run: noStatus, Err: errMsg, Note: r.summary})
+	s.set(State{Phase: r.prev.Phase, Run: noStatus, Err: errMsg, Note: r.summary, Standard: true})
 }
 
 // oneLine returns err's text on one line.

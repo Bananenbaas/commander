@@ -147,6 +147,11 @@
     return (app.state && app.state.keyboard) || { connected: false, profile: -1 };
   }
 
+  // atRest: Commander leaves the KB7 alone now, so a save puts nothing on it.
+  function atRest() {
+    return !!keyboard().rest;
+  }
+
   // profileLabel is the name of the KB7 profile with this number, or
   // "Profile N" by its slot.
   function profileLabel(n) {
@@ -1372,12 +1377,14 @@
   applyTheme();
   if (window.CommanderButtons) {
     editor = window.CommanderButtons.create({
-      call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange
+      call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
+      atRest: atRest
     });
   }
   if (window.CommanderLighting) {
     lighting = window.CommanderLighting.create({
-      call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange
+      call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
+      atRest: atRest
     });
   }
   if (window.CommanderGames) {
@@ -1390,7 +1397,8 @@
     mixer = window.CommanderProfile.createMixer({ call: call, el: el, plainError: plainError });
     profileEd = window.CommanderProfile.create({
       call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
-      whenSaved: whenSaved, onDuplicated: profileMade, onDeleted: profileGone
+      whenSaved: whenSaved, onDuplicated: profileMade, onDeleted: profileGone,
+      atRest: atRest
     });
   }
   if (window.CommanderStandard) {

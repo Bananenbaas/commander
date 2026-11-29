@@ -213,6 +213,10 @@ func outcomeBalloons(prev, st supervisor.State) []balloon {
 		return []balloon{{replugTitle, replugText}}
 	}
 	if st.Phase == supervisor.Applying && prev.Phase != supervisor.Applying {
+		if st.Standard {
+			// Work for the standard: no buttons or lighting are applied.
+			return nil
+		}
 		return []balloon{{applyingTitle, applyingText}}
 	}
 	statusOnly := st.Phase == prev.Phase && st.Err == prev.Err && st.Note == "" && st.Run != prev.Run
@@ -230,9 +234,9 @@ func outcomeBalloons(prev, st supervisor.State) []balloon {
 		return []balloon{{failedTitle, msg}}
 	case st.Err != "":
 		return []balloon{{appTitle, withNote(st.Err, st.Note)}}
-	case st.Note != "" && st.Phase == supervisor.Resting:
-		// At rest nothing was applied: the note is that of a save, or of the
-		// standard written back, kept or taken again.
+	case st.Note != "" && (st.Standard || st.Phase == supervisor.Resting):
+		// Nothing was applied: the note is that of the standard written
+		// back, kept or taken again, or of a save at rest.
 		return []balloon{{appTitle, st.Note}}
 	case st.Note != "":
 		return []balloon{{"Buttons applied", st.Note}}

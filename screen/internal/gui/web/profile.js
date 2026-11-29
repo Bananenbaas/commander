@@ -53,9 +53,10 @@
     return "Used by: " + list.join(", ");
   }
 
-  // changeLine is the line after a change that went through.
-  function changeLine(res) {
-    return res.change === "apply" ? "Putting the profile on the KB7" : "";
+  // changeLine is the line after a change that went through. At rest
+  // nothing is put on the keyboard, and the window says so itself.
+  function changeLine(res, rest) {
+    return res.change === "apply" && !rest ? "Putting the profile on the KB7" : "";
   }
 
   function migratedLine(res) {
@@ -67,8 +68,8 @@
   }
 
   // nameNotes are the lines after a name save that went through.
-  function nameNotes(res) {
-    var lines = ["Saved.", changeLine(res)];
+  function nameNotes(res, rest) {
+    var lines = ["Saved.", changeLine(res, rest)];
     var b = backups(res);
     if (b.length > 0) {
       lines.push("Your original file was copied to " + b.join(", ") + " before saving; Commander does not keep comments.");
@@ -79,8 +80,8 @@
 
   // duplicateNotes are the lines after a duplicate, shown on the new
   // profile.
-  function duplicateNotes(from, res) {
-    var lines = ["This is a copy of " + from + ".", changeLine(res)];
+  function duplicateNotes(from, res, rest) {
+    var lines = ["This is a copy of " + from + ".", changeLine(res, rest)];
     var b = backups(res);
     if (b.length > 0) {
       lines.push("Your original file was copied to " + b.join(", ") + " before saving; Commander does not keep comments.");
@@ -91,13 +92,13 @@
 
   // deleteNotes are the lines after a delete, shown on the profile the page
   // goes to.
-  function deleteNotes(name, res) {
+  function deleteNotes(name, res, rest) {
     var lines = [name + " was deleted."];
     var b = backups(res);
     if (b.length > 0) {
       lines.push("Its file was moved to " + b.join(", ") + ", so it can be restored.");
     }
-    lines.push(changeLine(res));
+    lines.push(changeLine(res, rest));
     lines.push(migratedLine(res));
     return lines.filter(Boolean);
   }
@@ -266,6 +267,11 @@
 
   function createProfile(api) {
     var el = api.el;
+
+    // atRest: Commander leaves the keyboard alone now.
+    function atRest() {
+      return typeof api.atRest === "function" && !!api.atRest();
+    }
 
     var ed = {
       profile: -1,
@@ -598,7 +604,7 @@
             if (ed.draft.trim() === sent) {
               ed.draft = sent;
             }
-            ed.notes = nameNotes(res);
+            ed.notes = nameNotes(res, atRest());
             draw();
             load();
             return true;
@@ -648,7 +654,7 @@
             if (api.onDuplicated) {
               api.onDuplicated(res.newProfile);
             }
-            ed.notes = duplicateNotes(from, res);
+            ed.notes = duplicateNotes(from, res, atRest());
             draw();
             return;
           }
@@ -704,7 +710,7 @@
           if (api.onDeleted) {
             api.onDeleted(n);
           }
-          ed.notes = deleteNotes(name, res);
+          ed.notes = deleteNotes(name, res, atRest());
           draw();
           return;
         }
