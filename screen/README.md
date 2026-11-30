@@ -66,7 +66,9 @@ without an argument. Right-click the icon for the menu:
   the icon does the same.
 - **Reload configuration**: the running program reads the folder again.
 - **Apply buttons**: puts the layouts on the keyboard for you. Commander pauses
-  its own run for the moment, applies, and starts it again.
+  its own run for the moment, applies, and starts it again. Meanwhile the
+  tooltip says how far it is, for example "Sending pictures to the KB7: 7 of
+  13", and so does the window, with a progress bar.
 - **Put Commander profiles back**: shown only while Commander is not using
   the KB7 (see "The Defaults tab" below). Your buttons, names, lighting and
   every picture go on the KB7 again, and Commander uses it again.
@@ -126,6 +128,7 @@ own pages. The top of the window shows the profile the keyboard is on. Today the
   (Follow Windows, Light or Dark) and buttons that open the configuration
   folder and the log.
 - **Updates**: the version, Check now, and Update when a newer one is found.
+  Check now says its result on the page, without a balloon.
 
 **Saving.** Edits stay a draft until you press Save. There is one Save, in
 a bar at the bottom of the window that shows while anything is unsaved, with
@@ -385,7 +388,9 @@ symbols before anything is sent to the keyboard.
 `apply` and `restore` report which pictures were uploaded and which were
 already in place, which positions were restored (as `profile P page G position
 N`), and any notes. Pictures that did not change are never sent again, so a
-second `apply` of an unchanged folder is fast.
+second `apply` of an unchanged folder is fast. While they work, `apply` and
+`defaults` print a line for each step, such as `Sending pictures to the KB7:
+7 of 13` or `Writing buttons: profile 2 of 3`, so a long run is not silent.
 
 `defaults` is the command line's "Restore keyboard defaults" (see "The
 Defaults tab" above). It does not need the layouts to load. It reports each

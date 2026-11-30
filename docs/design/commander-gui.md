@@ -296,7 +296,8 @@ Design and texts: [`defaults.md`](defaults.md).
   folder"); Open log; theme: follow Windows (default), light, dark.
 - **Updates**: the running version, Check for updates automatically, Check
   now, and when one is found, Update to v… with the same confirmation as the
-  tray. All behaviour as in `commander-update.md`.
+  tray. All behaviour as in `commander-update.md`, except that Check now
+  here says its result under the button and shows no balloon.
 
 ### Look
 
@@ -346,10 +347,59 @@ A reference mock-up approved by the owner was made during the design; it used
   game profiles is a reload; a change to titles, looks, positions, pages,
   stored lighting or profile names needs an apply, which the supervisor
   already does (pause the run, apply, start again). The status in the title
-  bar shows it ("Putting buttons on the KB7…").
+  bar shows it ("Putting buttons on the KB7…"), and once the work says how
+  far it is, the progress line (see "Progress of work on the keyboard").
 - **Files edited by hand** while the window is open: the window notices the
   change and reloads its view; unsaved edits in the window are kept and the
   player is told the file changed.
+
+### Progress of work on the keyboard
+
+An apply of 13 pictures takes about 50 s and restoring the keyboard defaults
+about 17 s, so both say how far they are. The lines are the owner's, word
+for word:
+
+| Stage | Line |
+|---|---|
+| `pictures` | `Sending pictures to the KB7: 7 of 13` |
+| `buttons` | `Writing buttons: profile 2 of 3` |
+| `stored` | `Writing lighting and names` |
+| `defaults` | `Restoring keyboard defaults: profile 2 of 5` |
+| `finishing` | `Finishing` |
+
+- **Where it comes from.** `apply` reports before each picture upload (the
+  count is over the pictures this run sends; those already on the keyboard
+  are left out), before the tables of each profile it writes, once for the
+  stored lighting and the names, and before its last switch. Restoring the
+  defaults reports each of the five profiles, also one that holds its
+  defaults already, so the bar moves evenly. The factory reset takes a few
+  seconds and reports nothing. The keyboard is written profile by profile,
+  so an apply over several profiles goes from pictures to buttons and back
+  to pictures; the counts go on where they were.
+- **Reporting only.** The reporter travels in the context of the work
+  (`apply.WithProgress`). A report is made between two keyboard calls and
+  sends nothing: no call to the keyboard is added, left out or moved.
+- **One line, made once.** `control.ProgressText` makes the line. The window
+  gets it with the state, and the title bar, the status under the KB7 item
+  of the sidebar and the tray tooltip show the same line. The count in a
+  line names the picture or profile being worked on, one more than those
+  done. `kb7screen apply` and `kb7screen defaults` print the lines.
+- **The bar.** One piece of the window draws the line and a bar under it:
+  filled as far as `done` of `total` when the stage counts (a
+  `progressbar` with its value, labelled by the line), and a bar that only
+  moves for `stored` and `finishing`. The Defaults tab shows it where its
+  line "Working on the KB7" is, which stays for work that reports nothing.
+  The Buttons, Lighting and Profile tabs show it under their line after a
+  save that goes on the keyboard ("Putting the buttons on the KB7"). The
+  room of the line and the bar is kept while they are empty, so nothing
+  moves when the work starts. The bar has the accent colour on a track in
+  the line colour and the cut corner of the buttons; its movement is left
+  out for a player who asked Windows for less motion.
+- **Not more than needed.** The supervisor passes on at most about ten
+  reports a second, and always a change of stage. A state that differs from
+  the one before only in the progress redraws the title bar, the sidebar's
+  status and the bars; no tab reads its data again for it. The tray shows no
+  balloon for progress.
 
 ### The narrow set of calls
 
@@ -358,7 +408,12 @@ indicative), carried over the named pipe, so a later move to another toolkit
 replaces the window process and keeps these:
 
 - `state()`: devices with their capabilities and connection, game profiles,
-  the run state; plus a push when any of these change.
+  the run state; plus a push when any of these change. While Commander works
+  on the keyboard and the work has said how far it is, it carries
+  `progress`: `stage` (`pictures`, `buttons`, `stored`, `defaults` or
+  `finishing`), `done` and `total` (`total` is 0 for a stage without a
+  count) and `text`, the line to show. Without progress the field is left
+  out. `status` is that same line then.
 - `deviceProfile(device, id)` and `saveDeviceProfile(...)`: a device profile
   as plain data, and saving it with the result (ok, or errors per field).
 - `gameProfiles()` and `saveGameProfile(...)`, `deleteGameProfile(...)`.
@@ -370,6 +425,9 @@ replaces the window process and keeps these:
   the file dialogs.
 - `recordKeys(start|stop)`: key recording for an action.
 - `settings()` and `saveSettings(...)`; `checkUpdate()`, `installUpdate()`.
+  `checkUpdate()` answers in the window only: its outcome is the answer of
+  the call (the update on offer, none, or the error), and no balloon is
+  shown for it.
 - `mixer()`: live levels for the Mixer tab.
 - `defaults(device)`: whether the keyboard defaults exist, the date they
   were saved, their kind, `rest` (Commander does not use the keyboard) with

@@ -122,6 +122,18 @@ One update operation runs at a time: a check, a confirmation or an install.
 falls due then is skipped. Declining the confirmation keeps the **Update to
 ...** menu item; the balloon for that version is not shown again in this run.
 
+### Check now in the window
+
+The window's Updates page has its own **Check now** (see
+[`commander-gui.md`](commander-gui.md)). A check asked there answers there:
+the page shows the update found, "No newer version was found." or why the
+check failed, and no balloon is shown, also not when another update
+operation runs. The check knows who asked for it (the tray menu, the window,
+or nobody for an automatic one), and only the tray menu's always answers in
+a balloon. A version the window showed counts as shown: the automatic check
+does not bring it up again in this run, and the **Update to ...** menu item
+is there as after any check that found one.
+
 ### The new Commander after an update
 
 Started with `--updated-from <version>` (the old version string as stamped,

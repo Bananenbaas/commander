@@ -6,6 +6,21 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Progress while Commander works on the keyboard. A save that puts buttons on
+  the KB7, "Put Commander profiles back" and "Restore keyboard defaults" show
+  a progress bar with a line that says what is being done, such as "Sending
+  pictures to the KB7: 7 of 13" or "Restoring keyboard defaults: profile 2 of
+  5": on the Defaults tab, and in the Buttons, Lighting and Profile tabs
+  after a save. The title bar of the window and the tooltip of the tray icon
+  show the same line. `kb7screen apply` and `kb7screen defaults` print the
+  lines as they happen.
+
+### Changed
+- "Check now" on the Updates page answers in the window only. It no longer
+  shows a Windows notification as well; "Check now" in the tray menu and the
+  automatic check still answer with one.
+
 ## [0.1.0-beta.9] - 2026-11-29
 
 A held Scroll Lock no longer makes the keyboard stop answering, the keyboard
