@@ -950,27 +950,55 @@ func TestWriteMixerList(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := &device.Fake{}
-	f.QueueFeature(ready())
+	f.QueueFeature(ready(), names16(), ready())
 	k, c := newTest(f)
 	if err := k.WriteMixerList(list); err != nil {
 		t.Fatal(err)
 	}
-	if sf := f.Features(); len(sf) != 1 || !bytes.Equal(sf[0], list) {
-		t.Fatalf("features %d", len(sf))
+	// A table is read first: the names selector, then the list.
+	sf := f.Features()
+	if len(sf) != 2 || !bytes.Equal(sf[0], proto.Select(0, proto.SelNames)) || !bytes.Equal(sf[1], list) {
+		t.Fatalf("features %x, want the names selector and then the list", sf)
 	}
 	calls := f.Calls()
 	if last := calls[len(calls)-1]; last.Op != device.OpGetFeature || last.ID != 0x05 {
 		t.Errorf("last call %+v, want the 0x05 status read", last)
 	}
-	if len(c.sleeps) != 1 || c.sleeps[0] != 150*time.Millisecond {
+	if len(c.sleeps) != 2 || c.sleeps[0] != 150*time.Millisecond || c.sleeps[1] != 150*time.Millisecond {
 		t.Errorf("sleeps %v", c.sleeps)
 	}
 
 	f = &device.Fake{}
-	f.QueueFeature([]byte{0x05, 0x00, 0, 0})
+	f.QueueFeature(ready(), names16(), []byte{0x05, 0x00, 0, 0})
 	k, _ = newTest(f)
 	if err := k.WriteMixerList(list); err == nil || !strings.Contains(err.Error(), "05 01 00 00") {
 		t.Errorf("bad status: %v", err)
+	}
+
+	// A read that fails: nothing is written.
+	for name, prepare := range map[string]func(f *device.Fake){
+		"selector not taken": func(f *device.Fake) { f.FailAt(device.OpSetFeature, 1, device.ErrTimeout) },
+		"not ready":          func(f *device.Fake) { f.QueueFeature([]byte{0x05, 0x00, 0, 0}) },
+		"table not read":     func(f *device.Fake) { f.QueueFeature(ready()); f.FailAt(device.OpGetFeature, 2, device.ErrTimeout) },
+	} {
+		f = &device.Fake{}
+		prepare(f)
+		k, _ = newTest(f)
+		err := k.WriteMixerList(list)
+		if err == nil || !strings.Contains(err.Error(), "before the mixer list") {
+			t.Errorf("%s: error %v, want one that names the read before the mixer list", name, err)
+		}
+		for _, sent := range f.Features() {
+			if len(sent) > 0 && sent[0] == 0x28 {
+				t.Errorf("%s: the list was written after a failed read", name)
+			}
+		}
+	}
+	f = &device.Fake{}
+	f.FailAt(device.OpSetFeature, 1, device.ErrTimeout)
+	k, _ = newTest(f)
+	if err := k.WriteMixerList(list); !errors.Is(err, device.ErrTimeout) {
+		t.Errorf("error %v does not wrap the cause", err)
 	}
 
 	f = &device.Fake{}

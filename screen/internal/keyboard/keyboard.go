@@ -596,9 +596,18 @@ func (k *KB) FactoryReset() error {
 // WriteMixerList writes report 0x28, the rows of the volume mixer page (see
 // proto.MixerList), and then reads the status register as Swarm II does,
 // which must read 05 01 00 00.
+//
+// The names table is read first, every time, and when that read fails nothing
+// is written. The keyboard was seen going deaf after the first table write
+// that directly follows one of its own events, and the list is written at any
+// moment, so it keeps to the rule of a table read between an event and a
+// write; whether this write is what stops the keyboard answering is not known.
 func (k *KB) WriteMixerList(b []byte) error {
 	if len(b) != proto.Len28 || b[0] != 0x28 {
 		return fmt.Errorf("keyboard: a mixer list is %d bytes starting 28, not %d bytes", proto.Len28, len(b))
+	}
+	if _, err := k.ReadNamesTable(); err != nil {
+		return fmt.Errorf("keyboard: the read before the mixer list failed, nothing was written: %w", err)
 	}
 	k.settle()
 	if err := k.d.SetFeature(b); err != nil {
