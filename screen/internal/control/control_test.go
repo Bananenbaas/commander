@@ -551,6 +551,20 @@ func TestFolderChangeQueuesAState(t *testing.T) {
 	waitState(t, s, "ByHand")
 }
 
+// The watcher has taken its first look at the folder when New returns, so a
+// file added right after is a change, however late the watcher gets to run.
+func TestFolderChangeRightAfterStart(t *testing.T) {
+	old := watchEvery
+	watchEvery = 20 * time.Millisecond
+	t.Cleanup(func() { watchEvery = old })
+	dir := writeFolder(t)
+	s := newService(t, (&fake{}).deps(dir))
+	if err := os.WriteFile(filepath.Join(dir, "byhand.toml"), []byte("profile = 4\nname = \"ByHand\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, s, "ByHand")
+}
+
 func TestStateCarriesRestAndChanged(t *testing.T) {
 	s := newService(t, (&fake{}).deps(writeFolder(t)))
 	none := run.Status{Profile: -1}

@@ -130,7 +130,7 @@ func New(d Deps) *Service {
 		stopped: make(chan struct{}),
 	}
 	go s.worker()
-	go s.watch()
+	go s.watch(folderMark(d.Dir))
 	return s
 }
 
@@ -140,11 +140,12 @@ var watchEvery = 2 * time.Second
 
 // watch queues a "state" event when a file of the configuration folder
 // changes, so the window shows a file edited by hand, added or removed
-// without being asked. It only looks at names, sizes and times.
-func (s *Service) watch() {
+// without being asked. It only looks at names, sizes and times. last is the
+// folder as New found it: taken there and not here, so that a file written
+// before this goroutine first runs still counts as a change.
+func (s *Service) watch(last string) {
 	t := time.NewTicker(watchEvery)
 	defer t.Stop()
-	last := folderMark(s.d.Dir)
 	for {
 		select {
 		case <-s.done:
