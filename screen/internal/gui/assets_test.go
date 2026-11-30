@@ -360,7 +360,6 @@ func TestDefaultsPageTexts(t *testing.T) {
 		"Save as the defaults",
 		"Keep the defaults",
 		"The KB7 has your Commander profiles now.",
-		"Working on the KB7",
 		"Could not restore the keyboard defaults",
 		"Could not put the Commander profiles back",
 		"Could not save the keyboard defaults",
@@ -601,8 +600,7 @@ func TestDefaultsPageKeepsItsOtherTexts(t *testing.T) {
 
 // TestProgressBarIsOnePiece keeps the progress of the work on the keyboard in
 // one place: app.js draws the line Commander gives with the state and the bar
-// under it, and hands that piece to the pages that show it. No page words a
-// line of its own.
+// under it, for its dialog. No page draws a bar or words a line of its own.
 func TestProgressBarIsOnePiece(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
@@ -615,17 +613,30 @@ func TestProgressBarIsOnePiece(t *testing.T) {
 		`bar.setAttribute("aria-valuenow", String(done));`,
 		// Without a total the bar says nothing about how far it is.
 		`bar.removeAttribute("aria-valuenow");`,
-		`bar.classList.toggle("indeterminate", !!p && total === 0);`,
+		// Work that has not said how far it is gets the bar that only moves.
+		`bar.classList.toggle("indeterminate", total === 0);`,
 		`fill.style.width = (100 * done / total) + "%";`,
-		// The room of the line and the bar is kept while they are empty.
-		`bar.classList.toggle("off", !p);`,
+		// The one line with its bar is the dialog's.
+		"var workLine = progressLine(WORK_IDLE);",
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	if got := strings.Count(app, "progressLine: progressLine"); got != 4 {
-		t.Errorf("app.js hands progressLine to %d pages, want 4: Buttons, Lighting, Profile and Defaults", got)
+	if got := strings.Count(app, "progressLine("); got != 2 {
+		t.Errorf("app.js names progressLine( %d times, want 2: the function and the dialog", got)
+	}
+	// The pages no longer get the piece, and none draws a bar itself.
+	if strings.Contains(app, "progressLine: progressLine") {
+		t.Errorf("app.js still hands progressLine to a page")
+	}
+	for _, name := range []string{"buttons.js", "lighting.js", "profile.js", "defaults.js", "games.js", "lightadv.js"} {
+		text := page(t, name)
+		for _, bad := range []string{"progressLine", "progressbar", `"progress`} {
+			if strings.Contains(text, bad) {
+				t.Errorf("%s still draws the progress bar: it has %s", name, bad)
+			}
+		}
 	}
 	// The lines are made in Go (control.ProgressText) and come with the
 	// state: no page repeats them.
@@ -639,42 +650,125 @@ func TestProgressBarIsOnePiece(t *testing.T) {
 	}
 }
 
-// TestProgressBarOnThePages keeps the bar where the fixed lines were: on the
-// Defaults tab in place of "Working on the KB7", which stays for work that
-// does not say how far it is, and in the Buttons, Lighting and Profile tabs
-// with their line after a save that goes on the keyboard.
-func TestProgressBarOnThePages(t *testing.T) {
-	js := page(t, "defaults.js")
+// TestWorkDialogTexts keeps the texts of the dialog that shows while
+// Commander works on the keyboard as the owner worded them.
+func TestWorkDialogTexts(t *testing.T) {
+	app := page(t, "app.js")
 	for _, want := range []string{
-		`var WORKING = "Working on the KB7";`,
-		"api.progressLine(WORKING)",
-		"aboutSec.node, working.node, toRow,",
+		`var WORK_TITLE = "Working on the KB7";`,
+		`var WORK_IDLE = "One moment";`,
+		`var WORK_NOTE = "Keep the keyboard plugged in. This closes by itself when it is done.";`,
+		`var WORK_SILENT = "Commander did not report back. Check the tray icon.";`,
+		// The line with the bar is the one Commander sends, unchanged.
+		"var label = p ? p.text : str(idle);",
 	} {
-		if !strings.Contains(js, want) {
-			t.Errorf("defaults.js lacks %s", want)
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	// The tab no longer draws the line itself.
-	if strings.Contains(js, "setText(working,") {
-		t.Errorf("defaults.js still sets the busy line itself")
+	for _, text := range []string{"Working on the KB7", "One moment", "Keep the keyboard plugged in. This closes by itself when it is done.", "Commander did not report back. Check the tray icon."} {
+		if got := strings.Count(app, text); got != 1 {
+			t.Errorf("app.js has %q %d times, want 1", text, got)
+		}
+	}
+}
+
+// TestWorkDialogHoldsTheWindow keeps the dialog a real modal one: the page
+// behind it cannot be clicked or reached with the keyboard, Escape does not
+// close it, and it has no button.
+func TestWorkDialogHoldsTheWindow(t *testing.T) {
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
+		`var workBox = el("dialog", "work");`,
+		"workBox.showModal();",
+		"workBox.close();",
+		// Escape asks a dialog to close: this one does not listen.
+		"workBox.addEventListener(\"cancel\", function (e) {\n    e.preventDefault();\n  });",
+		`workBox.setAttribute("closedby", "none");`,
+		// Named by its heading, described by the line with the bar.
+		`workBox.setAttribute("aria-labelledby", workTitle.id);`,
+		`workBox.setAttribute("aria-describedby", workLine.text.id);`,
+		`text.setAttribute("aria-live", "polite");`,
+		// It has no button, so the focus goes to the dialog itself.
+		"workBox.tabIndex = -1;",
+		"workBox.focus();",
+		// And back to where it was, else to the selected tab.
+		"work.back = document.activeElement;",
+		`document.getElementById("tab-" + app.tab)`,
+		// Ctrl+S does not save behind it.
+		"if (work.up) {\n        return;\n      }\n      saveAll();",
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	box := regexp.MustCompile(`(?s)\n  // The work dialog\n.*?\n  // Top strip\n`).FindString(app)
+	if box == "" {
+		t.Fatalf("app.js has no section for the work dialog")
+	}
+	if strings.Contains(box, `"button"`) {
+		t.Errorf("the work dialog has a button")
+	}
+}
+
+// TestWorkDialogFollowsTheState keeps the dialog from blinking and from
+// holding the window for ever: it shows once the work has lasted a moment,
+// stays long enough to be seen, goes when the connection to Commander is
+// lost, and gives up when no state arrives for three minutes.
+func TestWorkDialogFollowsTheState(t *testing.T) {
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"var WORK_SHOW_MS = 150;",
+		"var WORK_MIN_MS = 400;",
+		"var WORK_SILENT_MS = 180000;",
+		"return working() && !work.gaveUp && !app.lost;",
+		"}, WORK_SHOW_MS);",
+		"var left = WORK_MIN_MS - (Date.now() - work.shownAt);",
+		"}, WORK_SILENT_MS);",
+		"app.workSilent = WORK_SILENT;",
+		// A call that fails because the connection is gone lets go of it.
+		"if (lostConnection(m.error)) {\n        app.lost = true;\n        syncWork();\n      }",
+		`"bridge: connection closed"`,
+		// Every state, also one that only tells how far the work is.
+		"heardState();",
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	if got := strings.Count(app, "syncWork();"); got < 5 {
+		t.Errorf("app.js brings the dialog up to date in %d places, want the two kinds of state, the start, a lost connection and the timers", got)
+	}
+}
+
+// TestPagesLeaveTheProgressToTheDialog keeps a line from showing twice: the
+// Defaults tab no longer has a busy line of its own, which would repeat the
+// heading of the dialog, and the Buttons, Lighting and Profile tabs keep the
+// line after a save that says where it goes, without a bar.
+func TestPagesLeaveTheProgressToTheDialog(t *testing.T) {
+	js := page(t, "defaults.js")
+	for _, bad := range []string{"Working on the KB7", "WORKING", "working.node", "sworking"} {
+		if strings.Contains(js, bad) {
+			t.Errorf("defaults.js still has %s", bad)
+		}
+	}
+	if !strings.Contains(js, "add(node, problem, aboutSec.node, toRow, toAsk.box,") {
+		t.Errorf("defaults.js keeps room between the card and its first button")
 	}
 	for name, lines := range map[string][2]string{
-		"buttons.js":  {`var PUTTING = "Putting the buttons on the KB7";`, "lines.push(PUTTING);"},
-		"lighting.js": {`var PUTTING = "Putting the lighting on the KB7";`, "lines.push(PUTTING);"},
-		"profile.js":  {`var PUTTING = "Putting the profile on the KB7";`, `? PUTTING : "";`},
+		"buttons.js":  {`lines.push("Putting the buttons on the KB7");`, "bar.appendChild(barText);"},
+		"lighting.js": {`lines.push("Putting the lighting on the KB7");`, "bar.appendChild(barText);"},
+		"profile.js":  {`? "Putting the profile on the KB7" : "";`, "bar.appendChild(barText);"},
 	} {
 		text := page(t, name)
-		for _, want := range []string{
-			lines[0],
-			// The line after a save is that one, so the bar can follow it.
-			lines[1],
-			`api.progressLine("")`,
-			"bar.appendChild(putting.node);",
-			// The bar shows with the line that says the save goes on the KB7.
-			"putting.want(lines.indexOf(PUTTING) >= 0);",
-		} {
+		for _, want := range lines {
 			if !strings.Contains(text, want) {
 				t.Errorf("%s lacks %s", name, want)
+			}
+		}
+		for _, bad := range []string{"putting.node", "putting.want", "PUTTING"} {
+			if strings.Contains(text, bad) {
+				t.Errorf("%s still has %s", name, bad)
 			}
 		}
 	}
@@ -682,14 +776,15 @@ func TestProgressBarOnThePages(t *testing.T) {
 
 // TestProgressDoesNotReadThePagesAgain keeps a state that only tells how far
 // the work is, up to ten a second, from making every tab ask Commander for
-// its data again: the title and the progress lines are drawn, nothing else.
+// its data again: the title, the sidebar's status and the dialog are drawn,
+// nothing else.
 func TestProgressDoesNotReadThePagesAgain(t *testing.T) {
-	app := page(t, "app.js")
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
 		"function withoutProgress(st) {",
 		`if (k !== "progress" && k !== "status") {`,
 		"if (before === withoutProgress(app.state)) {",
-		"drawProgress();",
+		"renderTop();\n            drawNavStatus();\n            syncWork();\n            return;",
 		// The status under the KB7 item of the sidebar follows too.
 		"drawNavStatus();",
 		`nav.querySelector('[data-key="nav:kb7"] .sub')`,
@@ -698,7 +793,7 @@ func TestProgressDoesNotReadThePagesAgain(t *testing.T) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	quiet := regexp.MustCompile(`(?s)if \(before === withoutProgress\(app\.state\)\) \{.*?\}`).FindString(strings.ReplaceAll(app, "\r\n", "\n"))
+	quiet := regexp.MustCompile(`(?s)if \(before === withoutProgress\(app\.state\)\) \{.*?\}`).FindString(app)
 	for _, bad := range []string{"refresh", "render()"} {
 		if strings.Contains(quiet, bad) {
 			t.Errorf("a state that only carries progress still does %s: %q", bad, quiet)
@@ -730,24 +825,90 @@ func TestProgressBarLook(t *testing.T) {
 			t.Errorf("%s has a colour of its own: %q", sel, rule(sel))
 		}
 	}
-	// The room of the bar is kept while it does not show.
-	if off := rule(".progress-bar.off"); !strings.Contains(off, "visibility: hidden;") {
-		t.Errorf(".progress-bar.off %q does not keep the room of the bar", off)
+	// No room is kept for a bar that does not show: it is in the dialog only.
+	for _, bad := range []string{".progress-bar.off", ".bbar .progress", ".sedit > .progress", "visibility: hidden;"} {
+		if strings.Contains(css, bad) {
+			t.Errorf("app.css still has %s", bad)
+		}
 	}
-	if text := rule(".progress-text"); !strings.Contains(text, "min-height: 1.5em;") {
-		t.Errorf(".progress-text %q does not keep the room of the line", text)
+	if text := rule(".progress-text"); strings.Contains(text, "min-height") {
+		t.Errorf(".progress-text %q keeps room for an empty line", text)
 	}
-	// Every animation of the page is the bar's, inside the media query.
+	// Every animation of the page is the bar's or the dialog's, inside the
+	// media query.
 	motion := regexp.MustCompile(`(?s)@media \(prefers-reduced-motion: no-preference\) \{\n  \.progress-fill \{.*?\n\}\n`).FindString(css)
 	for _, want := range []string{"transition: width", ".progress-bar.indeterminate .progress-fill {", "animation: progress-slide"} {
 		if !strings.Contains(motion, want) {
 			t.Errorf("the motion of the progress bar %q lacks %s", motion, want)
 		}
 	}
-	if got := strings.Count(css, "animation:"); got != 1 {
-		t.Errorf("app.css has %d animations, want the one of the progress bar", got)
-	}
 	if !strings.Contains(css, "@keyframes progress-slide {") {
 		t.Errorf("app.css lacks the keyframes of the progress bar")
+	}
+}
+
+// TestWorkDialogLook keeps the dialog in Commander's look in both themes: the
+// page behind it dimmed and blurred, a small box with the cut corner and the
+// heading in capitals in the heading font, and no fade for players who asked
+// Windows for less motion.
+func TestWorkDialogLook(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	rule := func(sel string) string {
+		return regexp.MustCompile(`(?s)\n` + regexp.QuoteMeta(sel) + ` \{.*?\}`).FindString(css)
+	}
+	back := rule(".work::backdrop")
+	for _, want := range []string{"backdrop-filter: blur(", "background: color-mix(in srgb, var(--bg) "} {
+		if !strings.Contains(back, want) {
+			t.Errorf(".work::backdrop %q lacks %s", back, want)
+		}
+	}
+	// The dim does not lean on the blur: it is the background.
+	if strings.Index(back, "background:") > strings.Index(back, "backdrop-filter:") {
+		t.Errorf(".work::backdrop %q sets the blur before the dim", back)
+	}
+	box := rule(".work")
+	for _, want := range []string{"width: min(", "color: var(--text);", "border: 0;"} {
+		if !strings.Contains(box, want) {
+			t.Errorf(".work %q lacks %s", box, want)
+		}
+	}
+	if !strings.Contains(css, ".work::before,\n.work::after {\n  content: \"\";\n  position: absolute;\n  z-index: -1;\n  clip-path: polygon(") {
+		t.Errorf("app.css does not give the dialog the cut corner")
+	}
+	title := rule(".work-title")
+	for _, want := range []string{"var(--display)", "text-transform: uppercase;"} {
+		if !strings.Contains(title, want) {
+			t.Errorf(".work-title %q lacks %s", title, want)
+		}
+	}
+	if note := rule(".work-note"); !strings.Contains(note, "color: var(--text-muted);") {
+		t.Errorf(".work-note %q is not muted", note)
+	}
+	if bar := rule(".work .progress"); !strings.Contains(bar, "max-width: none;") {
+		t.Errorf(".work .progress %q does not give the bar the width of the dialog", bar)
+	}
+	// The colours are the tokens both themes set: none of its own.
+	for _, sel := range []string{".work", ".work::backdrop", ".work::before", ".work::after", ".work-title", ".work-note"} {
+		if strings.Contains(rule(sel), "#") {
+			t.Errorf("%s has a colour of its own: %q", sel, rule(sel))
+		}
+	}
+	// The dialog fades in only where motion is welcome; with less motion it
+	// is there at once and the bar that only moves stands still.
+	motion := regexp.MustCompile(`(?s)@media \(prefers-reduced-motion: no-preference\) \{\n  \.progress-fill \{.*?\n\}\n`).FindString(css)
+	if !strings.Contains(motion, "  .work[open],\n  .work[open]::backdrop { animation: work-in ") {
+		t.Errorf("the motion rules %q lack the fade of the dialog", motion)
+	}
+	if got := strings.Count(css, "animation:"); got != 2 {
+		t.Errorf("app.css has %d animations, want 2: the progress bar and the fade of the dialog", got)
+	}
+	if got := strings.Count(motion, "animation:"); got != 2 {
+		t.Errorf("%d animations are kept to players who want motion, want both", got)
+	}
+	if !strings.Contains(css, "@keyframes work-in {") {
+		t.Errorf("app.css lacks the keyframes of the dialog")
+	}
+	if still := rule(".progress-bar.indeterminate .progress-fill"); !strings.Contains(still, "width: 100%;") {
+		t.Errorf("the bar that only moves %q does not stand still without motion", still)
 	}
 }

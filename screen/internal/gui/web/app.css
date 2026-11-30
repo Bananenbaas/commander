@@ -617,15 +617,12 @@ button.chip:hover { color: var(--text); }
 
 /* How far Commander is with its work on the keyboard: a line and, under it,
    a bar in the accent colour on a track in the line colour, with the cut
-   corner of the buttons. The room of both is kept while they are empty, so
-   nothing moves when the work starts. A stage without a count fills the
-   track, dimmed; where motion is welcome, a part of it slides instead. */
+   corner of the buttons. A stage without a count fills the track, dimmed;
+   where motion is welcome, a part of it slides instead. */
 
 .progress { max-width: 640px; }
-.progress[hidden] { display: none; }
 
 .progress-text {
-  min-height: 1.5em;
   margin: 0;
   font-size: 13px;
   color: var(--text-muted);
@@ -640,8 +637,6 @@ button.chip:hover { color: var(--text); }
   overflow: hidden;
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%);
 }
-
-.progress-bar.off { visibility: hidden; }
 
 .progress-fill {
   position: absolute;
@@ -660,6 +655,8 @@ button.chip:hover { color: var(--text); }
     transition: none;
     animation: progress-slide 1.4s ease-in-out infinite;
   }
+  .work[open],
+  .work[open]::backdrop { animation: work-in 0.14s ease-out; }
 }
 
 @keyframes progress-slide {
@@ -667,8 +664,67 @@ button.chip:hover { color: var(--text); }
   to { transform: translateX(286%); }
 }
 
-/* In the line of a tab after a save, the bar takes a row of its own. */
-.bbar .progress { flex: 1 1 100%; }
+@keyframes work-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* The dialog over the page while Commander works on the keyboard. The page
+   behind it is dimmed and, where the engine can, blurred, and cannot be
+   used. The dialog is small and in the middle: the heading, the line with
+   its bar over the full width, and a muted line under them. Its edge is a
+   line with the cut corner, drawn by two layers like the lighting cards. */
+
+.work {
+  isolation: isolate;
+  width: min(420px, calc(100vw - 48px));
+  max-width: none;
+  padding: 22px 24px 24px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  overflow: visible;
+}
+
+.work:focus,
+.work:focus-visible { outline: none; }
+
+.work::before,
+.work::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
+}
+
+.work::before { inset: 0; background: var(--line); }
+.work::after { inset: 1px; background: var(--bg-raised); }
+
+.work::backdrop {
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  backdrop-filter: blur(5px);
+}
+
+.work-title {
+  margin: 0 0 14px;
+  font: 600 26px/1 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.work .progress { max-width: none; }
+.work .progress-text { font-size: 15px; color: var(--text); }
+.work .progress-bar { margin-top: 10px; }
+
+.work-note {
+  margin: 16px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* The line in the page after the dialog gave up waiting for Commander. */
+.worksilent { margin: 0 0 14px; }
 
 /* The line after a save made while Commander is not using the KB7. */
 
@@ -1467,8 +1523,7 @@ button.chip:hover { color: var(--text); }
 .sedit > .sact,
 .srest > .sact { max-width: none; }
 
-.sedit > .note,
-.sedit > .progress { margin-top: 14px; }
+.sedit > .note { margin-top: 14px; }
 
 .sact { margin-top: 22px; }
 

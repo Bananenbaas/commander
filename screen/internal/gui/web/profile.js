@@ -53,15 +53,11 @@
     return "Used by: " + list.join(", ");
   }
 
-  // The line after a change that goes on the keyboard. The window's progress
-  // bar shows with it.
-  var PUTTING = "Putting the profile on the KB7";
-
   // changeLine is the line after a change that went through. While
   // Commander is not using the KB7 (rest) nothing is put on the keyboard,
   // and the window says so itself.
   function changeLine(res, rest) {
-    return res.change === "apply" && !rest ? PUTTING : "";
+    return res.change === "apply" && !rest ? "Putting the profile on the KB7" : "";
   }
 
   function migratedLine(res) {
@@ -338,9 +334,6 @@
     // Save and Discard are the window's own bar (app.js): one place for
     // every page.
     bar.appendChild(barText);
-    // How far Commander is with putting a change on the keyboard.
-    var putting = typeof api.progressLine === "function" ? api.progressLine("") : { node: el("div", "progress"), want: function () {} };
-    bar.appendChild(putting.node);
 
     var problem = el("p", "note error");
     problem.hidden = true;
@@ -435,7 +428,6 @@
       }
       barText.className = cls;
       bar.hidden = lines.length === 0;
-      putting.want(lines.indexOf(PUTTING) >= 0);
       bar.classList.toggle("dirty", !!ed.changed);
     }
 

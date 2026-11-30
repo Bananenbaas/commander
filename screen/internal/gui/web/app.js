@@ -32,6 +32,8 @@
     noticeShown: "", // the state's error that shows under the notice's buttons
     noticeError: "",
     savedAtRest: false, // the last save was made while Commander is not using the KB7
+    lost: false, // a call failed because the connection to Commander is gone
+    workSilent: "", // the line after the work dialog gave up waiting for a state
     started: false // the first state and settings answers are in
   };
 
@@ -75,12 +77,13 @@
         var before = app.state ? withoutProgress(app.state) : "";
         app.state = m.data;
         app.stateError = "";
+        heardState();
         noticeState();
         if (app.started) {
           if (before === withoutProgress(app.state)) {
             renderTop();
             drawNavStatus();
-            drawProgress();
+            syncWork();
             return;
           }
           render();
@@ -88,6 +91,7 @@
             e.ed.refresh();
           });
           refreshDefaults();
+          syncWork();
         }
       }
       return;
@@ -98,6 +102,13 @@
     var p = pending[m.id];
     delete pending[m.id];
     if (typeof m.error === "string") {
+      // The error goes to whoever made the call and shows there. When it
+      // says that the connection to Commander is gone, no state will end
+      // the dialog over the page either.
+      if (lostConnection(m.error)) {
+        app.lost = true;
+        syncWork();
+      }
       p.reject(new Error(m.error));
     } else {
       p.resolve(m.result);
@@ -363,10 +374,9 @@
   //
   // While Commander works on the keyboard, the state says how far it is:
   // the line to show, and for a stage that counts, how many of how many are
-  // done. One piece draws that for every page that shows it: the line and,
-  // under it, a bar. A stage without a count gets a bar that only moves.
-
-  var progressLines = [];
+  // done. One piece draws that: the line and, under it, a bar. A stage
+  // without a count gets a bar that only moves, and so does work that has
+  // not said how far it is.
 
   // progress is what the state says about the work, or null: Commander is
   // not working on the keyboard, or the work has not said how far it is.
@@ -389,17 +399,15 @@
     return JSON.stringify(rest);
   }
 
-  // progressLine makes a line with its bar for a page. idle is the line
-  // while Commander works on the keyboard without saying how far it is, ""
-  // for none. The room of the line and the bar is kept while they are
-  // empty, so nothing moves when the work starts; want(false) takes the
-  // whole piece away for a page that has no use for it now.
+  // progressLine makes the line with its bar. idle is the line while
+  // Commander works on the keyboard without saying how far it is. draw
+  // takes what the state says now.
   function progressLine(idle) {
     var box = el("div", "progress");
     var text = el("p", "progress-text");
-    text.id = "progress-text-" + (progressLines.length + 1);
+    text.id = "progress-text";
     text.setAttribute("aria-live", "polite");
-    var bar = el("div", "progress-bar off");
+    var bar = el("div", "progress-bar indeterminate");
     bar.setAttribute("role", "progressbar");
     bar.setAttribute("aria-labelledby", text.id);
     var fill = el("div", "progress-fill");
@@ -408,20 +416,17 @@
     box.appendChild(bar);
     var line = {
       node: box,
-      want: function (on) {
-        box.hidden = !on;
-      },
+      text: text,
       draw: function () {
         var p = progress();
-        var label = p ? p.text : (working() ? str(idle) : "");
+        var label = p ? p.text : str(idle);
         // Only a real change, so the line is not announced on every redraw.
         if (text.textContent !== label) {
           text.textContent = label;
         }
         var total = p && typeof p.total === "number" && p.total > 0 ? p.total : 0;
         var done = p && typeof p.done === "number" ? Math.min(Math.max(p.done, 0), total) : 0;
-        bar.classList.toggle("off", !p);
-        bar.classList.toggle("indeterminate", !!p && total === 0);
+        bar.classList.toggle("indeterminate", total === 0);
         if (total > 0) {
           bar.setAttribute("aria-valuemin", "0");
           bar.setAttribute("aria-valuemax", String(total));
@@ -435,15 +440,216 @@
         }
       }
     };
-    progressLines.push(line);
     line.draw();
     return line;
   }
 
-  function drawProgress() {
-    progressLines.forEach(function (line) {
-      line.draw();
-    });
+  // The work dialog
+  //
+  // While Commander works on the keyboard the page could still be clicked,
+  // and a click made then was carried out afterwards, when the player no
+  // longer expected it. So the window is held for as long as the work
+  // lasts: a dialog comes over the page, which is dimmed and blurred behind
+  // it, and shows how far the work is. Nothing behind it can be clicked or
+  // reached with the keyboard. It has nothing to press and closes by
+  // itself when the work is done, also when the work failed: the error
+  // shows where it always does. It follows the state, so it comes for work
+  // started from the tray menu as well.
+
+  var WORK_TITLE = "Working on the KB7";
+  var WORK_IDLE = "One moment";
+  var WORK_NOTE = "Keep the keyboard plugged in. This closes by itself when it is done.";
+  var WORK_SILENT = "Commander did not report back. Check the tray icon.";
+
+  // Work that is over in an instant shows no dialog, and a dialog that
+  // shows stays long enough to be seen: it never blinks.
+  var WORK_SHOW_MS = 150;
+  var WORK_MIN_MS = 400;
+  // The dialog ends with the state that says the work is over. When no
+  // state at all arrives for this long, it lets go of the window.
+  var WORK_SILENT_MS = 180000;
+
+  var work = {
+    up: false, // the dialog shows
+    shownAt: 0,
+    showTimer: 0, // runs while the work has not lasted WORK_SHOW_MS yet
+    hideTimer: 0, // runs while a dialog whose work is over is kept up
+    silentTimer: 0, // runs from one state to the next while the dialog is up
+    gaveUp: false, // no state arrived for WORK_SILENT_MS; the next one clears it
+    back: null, // what had the focus when the dialog came
+    backKey: "" // its data-key, to find it again when the page was redrawn
+  };
+
+  var workBox = el("dialog", "work");
+  workBox.id = "work";
+  // It has nothing to press, so the focus goes to the dialog itself.
+  workBox.tabIndex = -1;
+  var workTitle = el("h2", "work-title", WORK_TITLE);
+  workTitle.id = "work-title";
+  var workLine = progressLine(WORK_IDLE);
+  workBox.setAttribute("aria-labelledby", workTitle.id);
+  workBox.setAttribute("aria-describedby", workLine.text.id);
+  workBox.appendChild(workTitle);
+  workBox.appendChild(workLine.node);
+  workBox.appendChild(el("p", "work-note", WORK_NOTE));
+  // Escape asks a dialog to close. This one closes when the work is done.
+  workBox.setAttribute("closedby", "none");
+  workBox.addEventListener("cancel", function (e) {
+    e.preventDefault();
+  });
+  workBox.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+    }
+  });
+  // Closed by anything but hideWork, it comes back.
+  workBox.addEventListener("close", function () {
+    if (work.up) {
+      workBox.showModal();
+      workBox.focus();
+    }
+  });
+  document.body.appendChild(workBox);
+
+  // The line that shows in the page after the dialog gave up. It is made
+  // once, so it is announced when it comes.
+  var workSilent = el("p", "note error worksilent");
+  workSilent.setAttribute("aria-live", "polite");
+  workSilent.hidden = true;
+
+  function drawWorkSilent() {
+    if (workSilent.textContent !== app.workSilent) {
+      workSilent.textContent = app.workSilent;
+    }
+    workSilent.hidden = !app.workSilent;
+  }
+
+  // lostConnection says whether the error of a call means that the
+  // connection to Commander is gone, as the window process words it.
+  var LOST = ["not connected", "bridge: connection closed", "context canceled", "io: read/write on closed pipe"];
+
+  function lostConnection(text) {
+    return LOST.indexOf(text) >= 0;
+  }
+
+  // wantWork: the dialog belongs over the page now.
+  function wantWork() {
+    return working() && !work.gaveUp && !app.lost;
+  }
+
+  function stopTimer(name) {
+    if (work[name]) {
+      clearTimeout(work[name]);
+      work[name] = 0;
+    }
+  }
+
+  // watchSilence starts the wait for the next state anew.
+  function watchSilence() {
+    stopTimer("silentTimer");
+    work.silentTimer = setTimeout(function () {
+      work.silentTimer = 0;
+      work.gaveUp = true;
+      app.workSilent = WORK_SILENT;
+      drawWorkSilent();
+      syncWork();
+    }, WORK_SILENT_MS);
+  }
+
+  // heardState: a state arrived, so Commander is there and reports.
+  function heardState() {
+    app.lost = false;
+    work.gaveUp = false;
+    if (app.workSilent) {
+      app.workSilent = "";
+      drawWorkSilent();
+    }
+    if (work.up) {
+      watchSilence();
+    }
+  }
+
+  // focusable says whether the focus can go to n: it is in the page, not
+  // disabled and not inside something hidden.
+  function focusable(n) {
+    return !!n && n !== document.body && typeof n.focus === "function" && n.isConnected && !n.disabled && !n.closest("[hidden]");
+  }
+
+  function showWork() {
+    if (work.up) {
+      return;
+    }
+    work.back = document.activeElement;
+    work.backKey = work.back && work.back.getAttribute ? str(work.back.getAttribute("data-key")) : "";
+    work.up = true;
+    work.shownAt = Date.now();
+    workLine.draw();
+    workBox.showModal();
+    workBox.focus();
+    watchSilence();
+  }
+
+  // hideWork closes the dialog and puts the focus back where it was: on the
+  // same control, or the one that took its place in a redraw, else on the
+  // selected tab.
+  function hideWork() {
+    if (!work.up) {
+      return;
+    }
+    work.up = false;
+    stopTimer("silentTimer");
+    if (workBox.open) {
+      workBox.close();
+    }
+    var to = work.back;
+    var key = work.backKey;
+    work.back = null;
+    work.backKey = "";
+    if (!focusable(to) && key) {
+      to = document.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]');
+    }
+    if (!focusable(to)) {
+      to = document.getElementById("tab-" + app.tab);
+    }
+    if (!focusable(to)) {
+      to = nav.querySelector('[aria-current="page"]');
+    }
+    if (focusable(to)) {
+      to.focus({ preventScroll: true });
+    }
+  }
+
+  // syncWork brings the dialog in step with the state: after every state,
+  // and when one of its timers ends.
+  function syncWork() {
+    if (wantWork()) {
+      // The work goes on, or started again while the dialog was kept up.
+      stopTimer("hideTimer");
+      if (work.up) {
+        workLine.draw();
+      } else if (!work.showTimer) {
+        work.showTimer = setTimeout(function () {
+          work.showTimer = 0;
+          if (wantWork()) {
+            showWork();
+          }
+        }, WORK_SHOW_MS);
+      }
+      return;
+    }
+    stopTimer("showTimer");
+    if (!work.up || work.hideTimer) {
+      return;
+    }
+    var left = WORK_MIN_MS - (Date.now() - work.shownAt);
+    if (left <= 0) {
+      hideWork();
+      return;
+    }
+    work.hideTimer = setTimeout(function () {
+      work.hideTimer = 0;
+      syncWork();
+    }, left);
   }
 
   // Top strip
@@ -1550,6 +1756,9 @@
       app.page = "kb7";
       out = kb7Page();
     }
+    // First what the player has to know when the work dialog gave up.
+    drawWorkSilent();
+    out.unshift(workSilent);
     // The save bar comes last in every page and sticks to its bottom.
     drawRestSaved();
     out.push(restSaved);
@@ -1609,7 +1818,6 @@
     var key = focused && focused.getAttribute ? focused.getAttribute("data-key") : null;
     renderTop();
     renderMain();
-    drawProgress();
     syncNotes();
     renderNav();
     watchHeight();
@@ -1633,10 +1841,13 @@
     return;
   }
   view.addEventListener("message", onMessage);
-  // Ctrl+S saves, as everywhere.
+  // Ctrl+S saves, as everywhere, but not behind the work dialog.
   document.addEventListener("keydown", function (e) {
     if (e.ctrlKey && !e.altKey && !e.shiftKey && (e.key === "s" || e.key === "S") && !e.defaultPrevented) {
       e.preventDefault();
+      if (work.up) {
+        return;
+      }
       saveAll();
     }
   });
@@ -1647,13 +1858,13 @@
   if (window.CommanderButtons) {
     editor = window.CommanderButtons.create({
       call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
-      atRest: atRest, progressLine: progressLine
+      atRest: atRest
     });
   }
   if (window.CommanderLighting) {
     lighting = window.CommanderLighting.create({
       call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
-      atRest: atRest, progressLine: progressLine
+      atRest: atRest
     });
   }
   if (window.CommanderGames) {
@@ -1667,7 +1878,7 @@
     profileEd = window.CommanderProfile.create({
       call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
       whenSaved: whenSaved, onDuplicated: profileMade, onDeleted: profileGone,
-      atRest: atRest, progressLine: progressLine
+      atRest: atRest
     });
   }
   if (window.CommanderDefaults) {
@@ -1678,8 +1889,7 @@
       },
       mark: mark,
       moved: moved,
-      settleMs: SETTLE_MS,
-      progressLine: progressLine
+      settleMs: SETTLE_MS
     });
   }
   document.addEventListener("visibilitychange", function () {
@@ -1708,6 +1918,7 @@
   Promise.all([gotState, gotSettings]).then(function () {
     app.started = true;
     render();
+    syncWork();
   });
   loadUpdate();
 })();
