@@ -501,6 +501,7 @@ within the capture.
 | An apply of three profiles (15 pictures, the tables, the stored lighting of two profiles, three names) ran without a fault with such a read before every table; its `SET 0x11` and `SET 0x16` were each followed by a status read answered within 150 ms | observed (own program, same evening) |
 | A profile switch (`0x06`) sent right after the redraw request that follows a `0x25` write went well | observed (own program, an apply between two profiles) |
 | What the keyboard is busy with after an event, and whether the read is needed or only the time it takes | unknown |
+| The mixer list (`0x28`, see the volume mixer page) is written whenever the programs with sound change, so also right after an event. Since 2026-11-30 our own program reads the names (`ba`) before every such write. Whether a `0x28` write right after an event does what the tables above do, and whether it mattered | unknown |
 
 Our own program therefore reads a table between every keyboard event and the
 next table write. That order has not been run on a keyboard yet.

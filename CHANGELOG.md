@@ -6,6 +6,20 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Commander notices by itself when the keyboard stops answering commands.
+  While the keyboard is in use it reads a button table once a minute, not
+  while a lock key is held. When two such reads in a row get no answer, the
+  log says between which times the keyboard stopped, and the tray says "the
+  keyboard does not answer, unplug and replug it" at that moment, with a
+  notification, instead of at the next profile switch. Lighting and buttons
+  go on meanwhile, and the tray shows the profile again once a read is
+  answered. Why the keyboard stops answering is not known; this only
+  reports it.
+- The list of programs on the volume mixer page is written after a table
+  read, every time, as the other tables are. Whether that write had a part
+  in the keyboard not answering is not known.
+
 ## [0.1.0-beta.10] - 2026-11-30
 
 Commander shows what it is doing while it works on the keyboard, and holds

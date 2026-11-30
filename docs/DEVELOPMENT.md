@@ -188,7 +188,9 @@ header line with the failures per kind and how long ago the last successful
 set and get feature and the opening were, and a line with the last markers.
 The whole trace is written at the first set or get feature that fails after
 one that succeeded, or when `run` first reports that the keyboard does not
-answer: once per episode, which ends when the keyboard confirms a profile
+answer (three connects or switches in a row that failed, or two reads in a
+row that timed out of the button table `run` reads once a minute to see
+whether the keyboard still answers commands): once per episode, which ends when the keyboard confirms a profile
 switch, and at most once per five minutes. When the replug advice comes after
 the trace was written, only the entries since then are written, once per
 episode.
