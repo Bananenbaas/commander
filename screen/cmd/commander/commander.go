@@ -196,8 +196,9 @@ type balloon struct{ title, text string }
 // an error when no loop runs, a reload or Apply that went wrong, the outcome
 // of an Apply or of work for the defaults, and the keyboard no longer
 // answering, once each time the loop starts to report it. Any other report
-// that only carries the loop's new status shows nothing, nor does Stopped:
-// Commander is ending.
+// that only carries the loop's new status shows nothing, nor does one that
+// only carries how far the work on the keyboard is (State.Progress), nor
+// Stopped: Commander is ending.
 //
 // After those comes the notice that the keyboard no longer holds Commander's
 // layout, once when State.Changed turns true. At rest it is left out: the

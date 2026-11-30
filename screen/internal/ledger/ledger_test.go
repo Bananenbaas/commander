@@ -469,3 +469,32 @@ func TestUntouched(t *testing.T) {
 		t.Errorf("saved and loaded: Untouched = %v, %v", m != nil && m.Untouched(), err)
 	}
 }
+
+// A clone answers Assign as the ledger would and leaves the ledger alone.
+func TestCloneSharesNothing(t *testing.T) {
+	l := &Ledger{}
+	mustAssign(t, l, a, "h1", 1, true)
+	mustAssign(t, l, b, "h2", 2, true)
+	l.Release(b) // slot 2 is free and still holds h2
+	l.RecordOriginal(a, Original{Type: proto.TypeEntry{Type: 3}})
+	l.Block(3)
+
+	k := l.Clone()
+	mustAssign(t, k, a, "h1", 1, false)
+	mustAssign(t, k, c, "h2", 2, false)
+	mustAssign(t, k, b, "h3", 4, true) // slot 3 is blocked in the clone too
+	k.ForgetOriginal(a)
+	k.Block(1)
+
+	if _, ok := l.SlotOf(c); ok {
+		t.Error("an Assign on the clone reached the ledger")
+	}
+	if _, ok := l.Original(a); !ok {
+		t.Error("the clone dropped an original of the ledger")
+	}
+	if l.Blocked(1) || !l.Blocked(3) {
+		t.Errorf("blocks of the ledger: slot 1 %v, slot 3 %v, want false and true", l.Blocked(1), l.Blocked(3))
+	}
+	mustAssign(t, l, c, "h2", 2, false)
+	mustAssign(t, l, b, "h3", 4, true)
+}

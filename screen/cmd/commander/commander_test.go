@@ -14,6 +14,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/Bananenbaas/commander/screen/internal/access"
+	"github.com/Bananenbaas/commander/screen/internal/apply"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/keyboard"
 	"github.com/Bananenbaas/commander/screen/internal/ledger"
@@ -44,6 +45,18 @@ func TestTipFor(t *testing.T) {
 		{supervisor.State{Phase: supervisor.Applying, Run: none}, "Commander: putting buttons on the KB7…"},
 		// Work for the defaults puts no buttons on the keyboard.
 		{supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true}, "Commander: working on the KB7"},
+		// Once the work says how far it is, the tooltip shows the line of the
+		// window's progress bar.
+		{supervisor.State{Phase: supervisor.Applying, Run: none, Progress: apply.Progress{Stage: apply.StagePictures, Done: 6, Total: 13}},
+			"Commander: Sending pictures to the KB7: 7 of 13"},
+		{supervisor.State{Phase: supervisor.Applying, Run: none, Progress: apply.Progress{Stage: apply.StageButtons, Done: 1, Total: 3}},
+			"Commander: Writing buttons: profile 2 of 3"},
+		{supervisor.State{Phase: supervisor.Applying, Run: none, Progress: apply.Progress{Stage: apply.StageStored}},
+			"Commander: Writing lighting and names"},
+		{supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true, Progress: apply.Progress{Stage: apply.StageDefaults, Done: 1, Total: 5}},
+			"Commander: Restoring keyboard defaults: profile 2 of 5"},
+		{supervisor.State{Phase: supervisor.Applying, Run: none, Progress: apply.Progress{Stage: apply.StageFinishing}},
+			"Commander: Finishing"},
 		{supervisor.State{Phase: supervisor.Failed, Run: none, Err: "layout.toml: line 3: bad key"}, "Commander: error: layout.toml: line 3: bad key"},
 		{supervisor.State{Phase: supervisor.Failed, Run: none}, "Commander: error"},
 		{supervisor.State{Phase: supervisor.Stopped, Run: none}, "Commander: stopped"},
@@ -236,6 +249,22 @@ func TestBalloonsFor(t *testing.T) {
 			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true}, nil},
 		{"reload at rest", supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true},
 			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true}, nil},
+
+		// Progress of the work on the keyboard is for the tooltip and the
+		// window: it shows no balloon, and the outcome is told as before.
+		{"the first progress of an apply", supervisor.State{Phase: supervisor.Applying, Run: none},
+			supervisor.State{Phase: supervisor.Applying, Run: none, Progress: apply.Progress{Stage: apply.StagePictures, Total: 13}}, nil},
+		{"the next picture", supervisor.State{Phase: supervisor.Applying, Run: none, Progress: apply.Progress{Stage: apply.StagePictures, Total: 13}},
+			supervisor.State{Phase: supervisor.Applying, Run: none, Progress: apply.Progress{Stage: apply.StagePictures, Done: 1, Total: 13}}, nil},
+		{"another stage", supervisor.State{Phase: supervisor.Applying, Run: none, Progress: apply.Progress{Stage: apply.StagePictures, Done: 12, Total: 13}},
+			supervisor.State{Phase: supervisor.Applying, Run: none, Progress: apply.Progress{Stage: apply.StageFinishing}}, nil},
+		{"progress of the defaults", supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true},
+			supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true, Progress: apply.Progress{Stage: apply.StageDefaults, Total: 5}}, nil},
+		{"progress while the notice is up", supervisor.State{Phase: supervisor.Applying, Run: none, Changed: true, Progress: apply.Progress{Stage: apply.StagePictures, Total: 2}},
+			supervisor.State{Phase: supervisor.Applying, Run: none, Changed: true, Progress: apply.Progress{Stage: apply.StagePictures, Done: 1, Total: 2}}, nil},
+		{"applied after progress", supervisor.State{Phase: supervisor.Applying, Run: none, Progress: apply.Progress{Stage: apply.StageFinishing}},
+			supervisor.State{Phase: supervisor.Running, Run: none, Note: "13 pictures uploaded, 0 unchanged"},
+			[]balloon{{"Buttons applied", "13 pictures uploaded, 0 unchanged"}}},
 	}
 	for _, c := range cases {
 		if got := balloonsFor(c.prev, c.next); !reflect.DeepEqual(got, c.want) {

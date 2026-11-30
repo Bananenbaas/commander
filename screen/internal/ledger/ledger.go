@@ -59,6 +59,31 @@ type Ledger struct {
 	blocked   map[byte]bool // slots Assign must not use; not saved
 }
 
+// Clone returns a copy of the ledger that shares nothing with it, blocks
+// included. Assign on the copy tells what Assign on the ledger would do,
+// without doing it.
+func (l *Ledger) Clone() *Ledger {
+	c := &Ledger{}
+	for n, s := range l.slots {
+		for o := range s.users {
+			c.join(n, o, s.hash)
+		}
+		if len(s.users) == 0 {
+			c.keep(n, s.hash)
+		}
+	}
+	for o, orig := range l.originals {
+		c.RecordOriginal(o, orig)
+	}
+	for n := range l.blocked {
+		if c.blocked == nil {
+			c.blocked = map[byte]bool{}
+		}
+		c.blocked[n] = true
+	}
+	return c
+}
+
 // SlotOf returns the slot an owner currently uses.
 func (l *Ledger) SlotOf(o Owner) (byte, bool) {
 	for n, s := range l.slots {

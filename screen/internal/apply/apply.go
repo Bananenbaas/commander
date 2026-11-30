@@ -275,6 +275,13 @@ func where(o ledger.Owner) string {
 // are stored before anything is overwritten, and after each profile of the
 // second pass; an error from it stops Apply. The caller must also save after
 // Apply returns, whether or not it failed.
+//
+// A reporter in ctx (WithProgress) is told how far the second pass is:
+// StagePictures before each upload, StageButtons before the tables of each
+// profile that is written, StageStored once before the stored lighting and
+// the names when a layout has either, and StageFinishing before the last
+// switch. The first pass is not reported. Reporting sends nothing to the
+// keyboard and changes no call or its order.
 func Apply(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Ledger, full bool, running func(name string) bool, save func() error) (Report, error) {
 	return ApplyOn(ctx, kb, cfg, l, full, running, save, NoProfile)
 }
@@ -322,11 +329,12 @@ func ApplyOn(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Led
 		return rep, err
 	}
 	uploaded := map[byte]bool{}
+	count := newTally(ctx, l, profiles, jobs, read)
 	for i, p := range profiles {
 		if len(jobs[p]) == 0 {
 			continue
 		}
-		done, err := send(ctx, s, l, p, jobs[p], read[p], uploaded, &rep)
+		done, err := send(ctx, s, l, p, jobs[p], read[p], uploaded, &rep, count)
 		if err != nil {
 			// A stop leaves the jobs not taken unwritten; any other error
 			// may have come before the tables of this profile were
@@ -345,6 +353,9 @@ func ApplyOn(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Led
 		if err := saveLedger(save); err != nil {
 			return rep, err
 		}
+	}
+	if len(lit(cfg)) > 0 || hasNames(cfg) {
+		ReportProgress(ctx, Progress{Stage: StageStored})
 	}
 	for _, p := range lit(cfg) {
 		if err := stopped(ctx); err != nil {
@@ -367,6 +378,7 @@ func ApplyOn(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Led
 	if err := stopped(ctx); err != nil {
 		return rep, err
 	}
+	ReportProgress(ctx, Progress{Stage: StageFinishing})
 	if !s.switched {
 		// Nothing made Apply leave the profile the keyboard is on. One last
 		// look, so that On says where the keyboard is now.
@@ -376,6 +388,17 @@ func ApplyOn(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Led
 		return rep, nil
 	}
 	return rep, s.switchTo(finalProfile(cfg, running))
+}
+
+// hasNames reports whether a layout of cfg names its profile, so that rename
+// has the names table to read.
+func hasNames(cfg *layout.Config) bool {
+	for _, p := range cfg.Profiles {
+		if p.Name != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // rename gives every profile whose layout has a name that differs from the
@@ -807,7 +830,7 @@ func prepare(s *session, l *ledger.Ledger, p byte, jobs []job, rep *Report) (tab
 // Once ctx is cancelled, send takes no further job, writes the tables for
 // the jobs it has taken and returns ErrStopped. It returns the number of jobs
 // taken; the positions of the others are left as they are.
-func send(ctx context.Context, s *session, l *ledger.Ledger, p byte, jobs []job, t tables, uploaded map[byte]bool, rep *Report) (int, error) {
+func send(ctx context.Context, s *session, l *ledger.Ledger, p byte, jobs []job, t tables, uploaded map[byte]bool, rep *Report, count *tally) (int, error) {
 	var stop error
 	slots := make([]byte, 0, len(jobs))
 	for _, j := range jobs {
@@ -821,6 +844,7 @@ func send(ctx context.Context, s *session, l *ledger.Ledger, p byte, jobs []job,
 		if up {
 			err = s.switchTo(p)
 			if err == nil {
+				count.picture()
 				if err = s.kb.Upload(slot, j.data); err != nil {
 					err = fmt.Errorf("%s, slot %d: %w", where(j.o), slot, err)
 				}
@@ -833,6 +857,7 @@ func send(ctx context.Context, s *session, l *ledger.Ledger, p byte, jobs []job,
 				return len(slots), err
 			}
 			uploaded[slot] = true
+			count.sent++
 			rep.Uploaded = append(rep.Uploaded, j.o)
 		} else {
 			rep.Skipped = append(rep.Skipped, j.o)
@@ -840,7 +865,7 @@ func send(ctx context.Context, s *session, l *ledger.Ledger, p byte, jobs []job,
 		slots = append(slots, slot)
 	}
 	done := len(slots)
-	if err := write(s, p, jobs[:done], slots, t, uploaded); err != nil {
+	if err := write(s, p, jobs[:done], slots, t, uploaded, count); err != nil {
 		return done, err
 	}
 	return done, stop
@@ -857,7 +882,7 @@ func send(ctx context.Context, s *session, l *ledger.Ledger, p byte, jobs []job,
 // The per-position type report (0x35) is not used: it names no profile and
 // the keyboard queues it, so a switch sent after it can change the wrong
 // profile.
-func write(s *session, p byte, jobs []job, slots []byte, t tables, uploaded map[byte]bool) error {
+func write(s *session, p byte, jobs []job, slots []byte, t tables, uploaded map[byte]bool, count *tally) error {
 	changed := false
 	redraw := false
 	for i, j := range jobs {
@@ -886,6 +911,7 @@ func write(s *session, p byte, jobs []job, slots []byte, t tables, uploaded map[
 	if !redraw {
 		return nil
 	}
+	count.tables()
 	if err := s.switchTo(p); err != nil {
 		return err
 	}
@@ -897,6 +923,7 @@ func write(s *session, p byte, jobs []job, slots []byte, t tables, uploaded map[
 	if err := writeTypes(s.kb, t.t25); err != nil {
 		return fmt.Errorf("profile %d: %w", p, err)
 	}
+	count.writes++
 	return nil
 }
 

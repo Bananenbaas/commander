@@ -145,6 +145,10 @@ type State struct {
 	// state, and the one State with its outcome (Note or Err). It tells
 	// that work apart from an Apply.
 	Defaults bool
+	// Progress is how far an Apply, or restoring the defaults, is on the
+	// keyboard, as the work last reported it; the zero value when there is
+	// nothing to tell. It is set only while Applying.
+	Progress apply.Progress
 }
 
 // RestNote is State.Note after an Apply asked while at rest: nothing was
@@ -210,7 +214,8 @@ type Options struct {
 	// nil: refuse while Swarm II runs, open the keyboard, run apply.Apply
 	// with the folder's ledger and save it). With full every picture is
 	// sent again, also one the ledger says is in its slot. It stops between
-	// two pictures once ctx ends, never during one.
+	// two pictures once ctx ends, never during one. Its ctx carries a
+	// reporter (apply.WithProgress): what it is told becomes State.Progress.
 	Apply func(ctx context.Context, cfg *layout.Config, full bool) (string, error)
 	// Defaults does job and returns a one-line summary (nil: the real one,
 	// which refuses while Swarm II runs). began says that a table was sent
@@ -220,7 +225,7 @@ type Options struct {
 	// is not used: the note is FactoryResetNote.
 	// doubt: the record of the picture slots is not trusted. Going to rest
 	// afterwards is the supervisor's. It stops between two profiles once ctx
-	// ends, never within one.
+	// ends, never within one. Its ctx carries a reporter, as that of Apply.
 	Defaults func(ctx context.Context, job DefaultsJob, doubt bool) (summary string, began bool, err error)
 	// Positions says how many positions the ledger of dir holds (nil: the
 	// ledger in the folder is loaded). None means that Commander never
@@ -342,6 +347,12 @@ type Supervisor struct {
 	cur       *loopRun         // nil while no loop runs
 	applyDone chan applyResult // non-nil while an Apply or work for the defaults runs
 
+	// now is the clock of the progress reports (time.Now; tests replace it)
+	// and progressAt the time of the last one that became a state, guarded
+	// by smu.
+	now        func() time.Time
+	progressAt time.Time
+
 	// applyFrom is the profile the keyboard was on when the Apply began and
 	// applyOn the one the Apply left it on, apply.NoProfile: not known. Set
 	// by Serve's goroutine before the Apply starts; applyOn is then written
@@ -407,6 +418,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 		version:   o.Version,
 		wake:      make(chan struct{}, 1),
 		state:     State{Phase: Starting, Run: noStatus},
+		now:       time.Now,
 	}
 	s.reported = s.state
 	if s.logf == nil {
@@ -697,6 +709,31 @@ func (s *Supervisor) status(rs run.Status) {
 			return false
 		}
 		st.Run = rs
+		return true
+	})
+}
+
+// progressGap is the least time between two states that differ only in how
+// far a stage of the work on the keyboard is: about ten a second.
+const progressGap = 100 * time.Millisecond
+
+// progress takes a progress report of an Apply or of work for the defaults
+// and makes it a state. It is called from the goroutine that does the work,
+// between two keyboard calls, and returns as soon as OnState has. A report
+// within progressGap of the last one is dropped unless the stage changed;
+// the next one that gets through carries the count on. Outside Applying it
+// changes nothing.
+func (s *Supervisor) progress(p apply.Progress) {
+	s.update(func(st *State) bool {
+		if st.Phase != Applying || st.Progress == p {
+			return false
+		}
+		now := s.now()
+		if p.Stage == st.Progress.Stage && now.Sub(s.progressAt) < progressGap {
+			return false
+		}
+		s.progressAt = now
+		st.Progress = p
 		return true
 	})
 }
@@ -1028,7 +1065,8 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 	ch := make(chan applyResult, 1)
 	s.applyDone = ch
 	go func() {
-		summary, err := s.apply(ctx, cfg, full)
+		// The Apply tells how far it is through its context.
+		summary, err := s.apply(apply.WithProgress(ctx, s.progress), cfg, full)
 		ch <- applyResult{op: o, cfg: cfg, summary: summary, err: err}
 	}()
 }
@@ -1056,6 +1094,8 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 		s.logf("%s", errMsg)
 	}
 	s.update(func(st *State) bool {
+		// The work is over, also when no new state follows but Stopped.
+		st.Progress = apply.Progress{}
 		switch {
 		case r.err == nil:
 			s.markChanged(st, "")
@@ -1121,7 +1161,7 @@ func (s *Supervisor) startDefaults(ctx context.Context, o op) {
 	ch := make(chan applyResult, 1)
 	s.applyDone = ch
 	go func() {
-		summary, began, err := s.work(ctx, job, doubt)
+		summary, began, err := s.work(apply.WithProgress(ctx, s.progress), job, doubt)
 		ch <- applyResult{op: o, cfg: cfg, prev: prev, summary: summary, began: began, err: err}
 	}()
 }
@@ -1196,6 +1236,7 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 		s.logf("%s", errMsg)
 	}
 	s.update(func(st *State) bool {
+		st.Progress = apply.Progress{}
 		switch {
 		case r.err != nil:
 			if (job == WriteBack || job == Reset) && r.began {

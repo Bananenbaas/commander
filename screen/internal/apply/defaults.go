@@ -117,6 +117,11 @@ func hasSnapshot(dir string) bool {
 // what the keyboard does not hold yet. A cancelled ctx stops it only before
 // a profile of either pass or before the names, never within a profile; it
 // then returns ErrStopped.
+//
+// A reporter in ctx (WithProgress) is told how far it is: StageDefaults
+// before each profile of the first pass, also one that holds its defaults,
+// StageStored before the second pass and the names, and StageFinishing
+// before the last switch.
 func WriteDefaults(ctx context.Context, kb Keyboard, s *defaults.Snapshot, l *ledger.Ledger, save func() error, active int) (rep Report, err error) {
 	rep.On = NoProfile
 	if err := s.Check(); err != nil {
@@ -134,6 +139,7 @@ func WriteDefaults(ctx context.Context, kb Keyboard, s *defaults.Snapshot, l *le
 		if err := stopped(ctx); err != nil {
 			return rep, err
 		}
+		ReportProgress(ctx, Progress{Stage: StageDefaults, Done: p, Total: defaults.Profiles})
 		t29, err := kb.ReadButtons(byte(p))
 		if err != nil {
 			return rep, fmt.Errorf("profile %d: %w", p, err)
@@ -163,6 +169,7 @@ func WriteDefaults(ctx context.Context, kb Keyboard, s *defaults.Snapshot, l *le
 			return rep, err
 		}
 	}
+	ReportProgress(ctx, Progress{Stage: StageStored})
 	for p := range defaults.Profiles {
 		if err := stopped(ctx); err != nil {
 			return rep, err
@@ -187,6 +194,7 @@ func WriteDefaults(ctx context.Context, kb Keyboard, s *defaults.Snapshot, l *le
 	if err != nil {
 		return rep, err
 	}
+	ReportProgress(ctx, Progress{Stage: StageFinishing})
 	if !sess.switched {
 		// Nothing made it leave the profile the keyboard is on. One last
 		// look, so that On says where the keyboard is now.

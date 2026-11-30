@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/apply"
 	"github.com/Bananenbaas/commander/screen/internal/audio"
 	"github.com/Bananenbaas/commander/screen/internal/bridge"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
@@ -377,8 +378,30 @@ func (s *Service) DropEvents() {
 	}
 }
 
+// ProgressText is the line for how far the work on the keyboard is, as the
+// window's progress bar, its title bar and the tray tooltip show it; "" when
+// p reports nothing or a stage this Commander has no line for. A count names
+// the picture or profile being worked on, which is one more than those done.
+func ProgressText(p apply.Progress) string {
+	at := min(p.Done+1, p.Total)
+	switch p.Stage {
+	case apply.StagePictures:
+		return fmt.Sprintf("Sending pictures to the KB7: %d of %d", at, p.Total)
+	case apply.StageButtons:
+		return fmt.Sprintf("Writing buttons: profile %d of %d", at, p.Total)
+	case apply.StageStored:
+		return "Writing lighting and names"
+	case apply.StageDefaults:
+		return fmt.Sprintf("Restoring keyboard defaults: profile %d of %d", at, p.Total)
+	case apply.StageFinishing:
+		return "Finishing"
+	}
+	return ""
+}
+
 // StatusText is what Commander is doing, in words, for the tray tooltip and
-// the window.
+// the window. While it works on the keyboard and the work has reported how
+// far it is, that is the line of ProgressText.
 func StatusText(st supervisor.State) string {
 	switch st.Phase {
 	case supervisor.Starting:
@@ -400,6 +423,9 @@ func StatusText(st supervisor.State) string {
 		}
 		return "starting"
 	case supervisor.Applying:
+		if text := ProgressText(st.Progress); text != "" {
+			return text
+		}
 		if st.Defaults {
 			// Work for the defaults: nothing may be put on the keyboard.
 			return "working on the KB7"
@@ -470,6 +496,15 @@ type desktopInfo struct {
 	KB7  int    `json:"kb7"`
 }
 
+// progressInfo is how far the work on the keyboard is. Total is 0 for a
+// stage without a count; Text is the line of ProgressText.
+type progressInfo struct {
+	Stage string `json:"stage"`
+	Done  int    `json:"done"`
+	Total int    `json:"total"`
+	Text  string `json:"text"`
+}
+
 // errorFromDefaults is stateInfo.ErrorFrom for an error of work for the
 // defaults.
 const errorFromDefaults = "defaults"
@@ -484,7 +519,10 @@ type stateInfo struct {
 	// of work for the defaults, for as long as that error stays (see
 	// Service.errorFrom), "" for anything else and without an error. The
 	// window uses it to show an error only where it belongs.
-	ErrorFrom string        `json:"errorFrom"`
+	ErrorFrom string `json:"errorFrom"`
+	// Progress is set while Commander works on the keyboard and the work
+	// has said how far it is, and left out otherwise.
+	Progress  *progressInfo `json:"progress,omitempty"`
 	Keyboard  keyboardInfo  `json:"keyboard"`
 	Folder    string        `json:"folder"`
 	LoadError string        `json:"loadError"`
@@ -517,6 +555,9 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		Desktop:  desktopInfo{Name: "Desktop"},
 	}
 	out.ErrorFrom = s.errorFrom(st)
+	if text := ProgressText(st.Progress); text != "" && st.Phase == supervisor.Applying {
+		out.Progress = &progressInfo{Stage: st.Progress.Stage, Done: st.Progress.Done, Total: st.Progress.Total, Text: text}
+	}
 	cfg, err := s.d.Load(s.d.Dir)
 	if err != nil {
 		out.LoadError = err.Error()

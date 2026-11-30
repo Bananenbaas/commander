@@ -23,6 +23,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/access"
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/apply"
+	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/keyboard"
 	"github.com/Bananenbaas/commander/screen/internal/keys"
@@ -294,8 +295,22 @@ func applyLayouts(c command, cfg *layout.Config, stdout io.Writer) error {
 	if saved != "" {
 		fmt.Fprintln(stdout, saved)
 	}
-	rep, err := apply.Apply(ctx, kb, cfg, l, c.full, access.ProgramRunning, save)
+	rep, err := apply.Apply(withProgressLines(ctx, stdout), kb, cfg, l, c.full, access.ProgramRunning, save)
 	return finish(stdout, rep, err, save, errApplyStopped)
+}
+
+// withProgressLines returns a context whose progress reports are printed to
+// w as they come, each on a line of its own: the lines Commander's window
+// shows (control.ProgressText). A report that says what the line before it
+// said prints nothing.
+func withProgressLines(ctx context.Context, w io.Writer) context.Context {
+	last := ""
+	return apply.WithProgress(ctx, func(p apply.Progress) {
+		if text := control.ProgressText(p); text != "" && text != last {
+			last = text
+			fmt.Fprintln(w, text)
+		}
+	})
 }
 
 // doBackground uploads an image as the screen background. c.config holds
@@ -458,7 +473,7 @@ func doDefaults(c command, stdout io.Writer) error {
 	defer kb.Close()
 
 	info := defaults.Info{Taken: time.Now(), Version: version}
-	rep, err := apply.RestoreDefaults(ctx, kb, l, save, dir, info, false, apply.NoProfile)
+	rep, err := apply.RestoreDefaults(withProgressLines(ctx, stdout), kb, l, save, dir, info, false, apply.NoProfile)
 	return defaultsEnded(stdout, dir, rep, finish(stdout, rep, err, save, errDefaultsStopped))
 }
 
