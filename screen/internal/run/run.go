@@ -75,7 +75,8 @@ type Status struct {
 	Game string
 	// Waiting says what the loop waits for: "" (nothing, the keyboard is in
 	// use), "keyboard" (not connected), "Swarm II" (left to Swarm II) or
-	// WaitReplug (the keyboard does not answer).
+	// WaitReplug (the keyboard does not answer, or stopped answering
+	// commands).
 	Waiting string
 	// Unconfirmed is set when the keyboard did not confirm the switch to
 	// Profile: it is assumed active, not known to be.
@@ -89,6 +90,10 @@ type Status struct {
 // The status ends as soon as the keyboard answers: notifications enabled, a
 // switch confirmed or any input read. Swarm II taking the keyboard, or the
 // keyboard being gone, starts the count anew.
+//
+// It is also Status.Waiting while the open keyboard does not answer the read
+// that checks it once a minute (see healthStep), until such a read answers or
+// the keyboard is closed; input read does not end that.
 const WaitReplug = "replug"
 
 // replugAfter is the number of failures in a row that make WaitReplug.
@@ -270,7 +275,8 @@ type loop struct {
 	namesRead  bool                         // the profile names were read when the keyboard was opened
 	stored     map[byte]*proto.LightPayload // each profile's 0x11 colours read since the keyboard was opened, unscaled
 
-	mix mixer // the volume mixer page
+	mix    mixer  // the volume mixer page
+	health health // whether the keyboard still answers commands
 }
 
 // Run carries out the actions of the buttons of cfg until ctx is cancelled,
@@ -330,6 +336,12 @@ type loop struct {
 // a stalled frame or a keyboard that is gone closes the keyboard. Buttons and
 // lighting go on.
 //
+// While the keyboard is open, the active profile's button table is read once
+// a minute, between lighting sets and not while a lock key is held, to see
+// whether the keyboard still answers commands. Two reads in a row that time
+// out, 10 s apart, are logged with the trace and reported as WaitReplug until
+// a read answers; the keyboard stays open.
+//
 // If a call panics, Run still releases every held key and closes the
 // keyboard before the panic goes on.
 func Run(ctx context.Context, cfg *layout.Config, d Deps) error {
@@ -345,6 +357,7 @@ func Run(ctx context.Context, cfg *layout.Config, d Deps) error {
 		l.drainKeys() // so a frame sent below shows every key event so far
 		l.drainChanges()
 		l.mixStep(ctx) // between two lighting sets, never inside one
+		l.healthStep(ctx)
 		if !l.now().Before(next) {
 			l.poll(ctx)
 			next = l.now().Add(l.every)
@@ -465,7 +478,7 @@ func (l *loop) report(s Status) {
 // ready reports the active profile, with the keyboard in use, unless the
 // keyboard does not answer.
 func (l *loop) ready() {
-	if l.failures >= replugAfter {
+	if l.failures >= replugAfter || l.health.silent {
 		l.report(Status{Profile: -1, Waiting: WaitReplug})
 		return
 	}
@@ -720,6 +733,7 @@ func (l *loop) connect(ctx context.Context) {
 	l.resume = nil // the connect switches now: the resume is used up
 	l.nextFrame, l.streamed, l.ackLogged, l.lockLogged = l.now().Add(quiet), false, false, false
 	l.mix.after = l.now().Add(quiet)
+	l.startHealth()
 	l.readNames()
 	if !l.switchTo(ctx, target, how) {
 		return

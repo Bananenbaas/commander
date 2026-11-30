@@ -169,6 +169,8 @@ type harness struct {
 	switches  int
 	switchErr func(n int) error
 	maxWait   time.Duration
+	readAt    []time.Duration              // every ReadButtons call, failed or not
+	readErr   func(at time.Duration) error // fails the ReadButtons calls it returns an error for
 
 	// Lighting, set up by lit before Run starts; nil without it.
 	engine *light.Engine
@@ -490,6 +492,13 @@ func (k *fakeKB) ReadButtons(p byte) (*proto.Table29, error) {
 	k.enter("ReadButtons")
 	defer k.leave()
 	k.h.record(fmt.Sprintf("read %d", p))
+	at := time.Since(k.h.start)
+	k.h.readAt = append(k.h.readAt, at)
+	if k.h.readErr != nil {
+		if err := k.h.readErr(at); err != nil {
+			return nil, err
+		}
+	}
 	t := k.h.tables[p]
 	if t == nil {
 		return nil, fmt.Errorf("no table for profile %d", p)
