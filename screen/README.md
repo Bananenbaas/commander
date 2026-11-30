@@ -68,7 +68,9 @@ without an argument. Right-click the icon for the menu:
 - **Apply buttons**: puts the layouts on the keyboard for you. Commander pauses
   its own run for the moment, applies, and starts it again. Meanwhile the
   tooltip says how far it is, for example "Sending pictures to the KB7: 7 of
-  13", and so does the window, with a progress bar.
+  13". An open window shows the same line with a progress bar in a dialog
+  over its page. The window cannot be used until the work is done; the
+  dialog closes by itself then.
 - **Put Commander profiles back**: shown only while Commander is not using
   the KB7 (see "The Defaults tab" below). Your buttons, names, lighting and
   every picture go on the KB7 again, and Commander uses it again.

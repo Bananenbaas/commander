@@ -348,7 +348,8 @@ A reference mock-up approved by the owner was made during the design; it used
   stored lighting or profile names needs an apply, which the supervisor
   already does (pause the run, apply, start again). The status in the title
   bar shows it ("Putting buttons on the KB7…"), and once the work says how
-  far it is, the progress line (see "Progress of work on the keyboard").
+  far it is, the progress line. Meanwhile a dialog holds the window (see
+  "Progress of work on the keyboard").
 - **Files edited by hand** while the window is open: the window notices the
   change and reloads its view; unsaved edits in the window are kept and the
   player is told the file changed.
@@ -384,22 +385,52 @@ for word:
   of the sidebar and the tray tooltip show the same line. The count in a
   line names the picture or profile being worked on, one more than those
   done. `kb7screen apply` and `kb7screen defaults` print the lines.
-- **The bar.** One piece of the window draws the line and a bar under it:
-  filled as far as `done` of `total` when the stage counts (a
-  `progressbar` with its value, labelled by the line), and a bar that only
-  moves for `stored` and `finishing`. The Defaults tab shows it where its
-  line "Working on the KB7" is, which stays for work that reports nothing.
-  The Buttons, Lighting and Profile tabs show it under their line after a
-  save that goes on the keyboard ("Putting the buttons on the KB7"). The
-  room of the line and the bar is kept while they are empty, so nothing
-  moves when the work starts. The bar has the accent colour on a track in
-  the line colour and the cut corner of the buttons; its movement is left
-  out for a player who asked Windows for less motion.
+- **The dialog.** While Commander works on the keyboard the page could
+  still be clicked, and a click made then was carried out afterwards, when
+  the player no longer expected it. So the window is held for as long as
+  the work lasts (decided by the owner, 2026-11-30): the page is dimmed and
+  blurred, and a small dialog comes over it. Its texts are the owner's,
+  word for word: the heading `Working on the KB7`, the line with the bar,
+  which is the progress line unchanged or `One moment` while the work has
+  not said how far it is, and under them `Keep the keyboard plugged in.
+  This closes by itself when it is done.` It has no button. It closes by
+  itself when the work is done, also when the work failed: the error shows
+  where it showed before. Nothing behind it can be clicked or reached with
+  the keyboard, Escape does not close it, and Ctrl+S saves nothing
+  meanwhile.
+- **It follows the state.** The dialog is up while the phase of the state
+  is `applying`, whoever started the work: a save, the Defaults tab, the
+  notice, or the tray menu while the window is open. A window opened during
+  the work shows it too. A save that only reloads shows nothing.
+- **It does not blink.** It comes once the work has lasted 150 ms, so work
+  that is over at once shows nothing, and once up it stays at least 400 ms.
+- **It does not hold the window for ever.** When a call fails because the
+  connection to Commander is gone, the dialog closes and that call's error
+  shows as before. When no state at all arrives for 180 s while it is up,
+  it closes and the page says `Commander did not report back. Check the
+  tray icon.` until the next state arrives.
+- **The focus.** The dialog is a modal `dialog` element, named by its
+  heading and described by its line, which is a polite live region. The
+  focus goes to the dialog itself, and when it closes back to the control
+  that had it, or the one drawn in its place, else to the selected tab.
+- **The bar.** One piece of the window draws the line and the bar under
+  it, in the dialog only: filled as far as `done` of `total` when the stage
+  counts (a `progressbar` with its value, labelled by the line), and a bar
+  that only moves for `stored` and `finishing` and before the first report.
+  The bar has the accent colour on a track in the line colour and the cut
+  corner of the buttons; the dialog has the cut corner too. The fade of the
+  dialog and the movement of the bar are left out for a player who asked
+  Windows for less motion.
+- **What the tabs still say.** The Defaults tab has no line "Working on the
+  KB7" any more: it would repeat the heading of the dialog. The Buttons,
+  Lighting and Profile tabs keep their line after a save that goes on the
+  keyboard ("Putting the buttons on the KB7"), which shows before the
+  dialog comes, and have no bar of their own.
 - **Not more than needed.** The supervisor passes on at most about ten
   reports a second, and always a change of stage. A state that differs from
   the one before only in the progress redraws the title bar, the sidebar's
-  status and the bars; no tab reads its data again for it. The tray shows no
-  balloon for progress.
+  status and the dialog; no tab reads its data again for it. The tray shows
+  no balloon for progress.
 
 ### The narrow set of calls
 
