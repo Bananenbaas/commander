@@ -6,6 +6,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0-beta.10] - 2026-11-30
+
+Commander shows what it is doing while it works on the keyboard, and holds
+the window meanwhile.
+
 ### Added
 - Progress while Commander works on the keyboard. A save that puts buttons on
   the KB7, "Put Commander profiles back", "Restore keyboard defaults" and
@@ -22,6 +27,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - "Check now" on the Updates page answers in the window only. It no longer
   shows a Windows notification as well; "Check now" in the tray menu and the
   automatic check still answer with one.
+
+### Known limits
+- The limits listed under 0.1.0-beta.9 still stand, except that putting the
+  Commander profiles back now shows its progress.
+- The dialog was seen on one computer, in the dark theme, on a current
+  WebView2 runtime. On an old runtime the page behind may not be dimmed.
 
 ## [0.1.0-beta.9] - 2026-11-29
 
