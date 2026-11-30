@@ -118,26 +118,49 @@ func (u *updater) pendingRestart() func() error {
 // errDevBuild means a development build, which does not look for updates.
 var errDevBuild = errors.New("this is a development build; it does not look for updates")
 
-// check looks for an update. A manual check always answers in a balloon;
-// an automatic one only logs, except that a newly found version is offered
-// in a balloon once per run.
+// asker is who asked for an update check, which decides where it answers.
+type asker int
+
+const (
+	// askedAuto: nobody; the check is one of the automatic ones.
+	askedAuto asker = iota
+	// askedTray: Check now in the tray menu.
+	askedTray
+	// askedWindow: Check now in the window.
+	askedWindow
+)
+
+// check looks for an update for the tray. A manual check, which is Check
+// now in the tray menu, always answers in a balloon; an automatic one only
+// logs, except that a newly found version is offered in a balloon once per
+// run.
 func (u *updater) check(ctx context.Context, manual bool) {
-	_ = u.checkOutcome(ctx, manual)
+	by := askedAuto
+	if manual {
+		by = askedTray
+	}
+	_ = u.checkOutcome(ctx, by)
 }
 
-// manualCheck is the manual check, balloon included, that also reports
-// whether it checked: nil when it did (up to date or an update found), an
-// error when it failed or did not run.
-func (u *updater) manualCheck(ctx context.Context) error {
-	return u.checkOutcome(ctx, true)
+// windowCheck is the check asked in the window. It shows no balloon: it
+// reports what happened, and the window says that under its own button. nil
+// means that it checked (up to date, or an update found, which is then on
+// offer), an error that it failed or did not run.
+func (u *updater) windowCheck(ctx context.Context) error {
+	return u.checkOutcome(ctx, askedWindow)
 }
 
-// checkOutcome is check, reporting what happened as manualCheck describes.
-func (u *updater) checkOutcome(ctx context.Context, manual bool) error {
+// checkOutcome looks for an update and reports what happened as windowCheck
+// describes. Only a check asked from the tray menu answers in a balloon
+// whatever it finds. A version that was found counts as shown, also when
+// the window showed it, so an automatic check does not bring it up again.
+func (u *updater) checkOutcome(ctx context.Context, by asker) error {
+	manual := by == askedTray
 	if !u.begin() {
-		if manual {
+		switch by {
+		case askedTray:
 			u.notify(updateTitle, busyText, nil)
-		} else {
+		case askedAuto:
 			u.logf("automatic update check skipped: another update operation runs")
 		}
 		return errUpdateBusy
@@ -182,7 +205,7 @@ func (u *updater) checkOutcome(ctx context.Context, manual bool) error {
 	}
 	u.shown[rel.Tag] = true
 	u.mu.Unlock()
-	if manual || !again {
+	if manual || (by == askedAuto && !again) {
 		u.notify("Commander "+rel.Tag+" is available",
 			"Click here, or choose Update to "+rel.Tag+" in the menu, to install it.",
 			func() { u.installOffer(ctx) })

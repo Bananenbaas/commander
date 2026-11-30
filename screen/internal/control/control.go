@@ -46,7 +46,7 @@ type Deps struct {
 	SetCheckUpdates func(on bool) error // switching on also checks at once (as the tray does)
 	Theme           func() (string, error)
 	SetTheme        func(string) error
-	CheckNow        func(ctx context.Context) error   // the manual check (shows its balloon); nil = it checked, an error = it failed or was skipped
+	CheckNow        func(ctx context.Context) error   // the check asked in the window, which answers there and shows no balloon; nil = it checked, an error = it failed or was skipped
 	Offered         func() (tag, url string, ok bool) // the update on offer, if any
 	Install         func(ctx context.Context)         // installs the offered update after the confirmation box
 	Open            func(path string) error           // opens a folder or file with its default program

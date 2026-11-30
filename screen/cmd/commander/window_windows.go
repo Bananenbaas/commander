@@ -320,7 +320,7 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		SetTheme: appdata.SaveTheme,
 		CheckNow: func(context.Context) error {
 			logf("Check now chosen in the window")
-			return u.manualCheck(ctx)
+			return u.windowCheck(ctx)
 		},
 		Offered: func() (tag, url string, ok bool) {
 			rel, ok := u.offered()

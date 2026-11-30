@@ -455,42 +455,95 @@ func TestUpdatedFromRetry(t *testing.T) {
 	}
 }
 
-// TestManualCheckReportsOutcome checks that the window's check reports what
-// happened, while the balloon still shows as for the tray's check.
-func TestManualCheckReportsOutcome(t *testing.T) {
+// TestWindowCheckAnswersInTheWindow checks that a check asked in the window
+// reports what happened to the window and shows no balloon, whatever the
+// outcome: the window says it under its own button.
+func TestWindowCheckAnswersInTheWindow(t *testing.T) {
 	older := beta1()
 	older.Tag = "v0.0.9"
 	u, f := newTestUpdater(t, "v0.1.0-beta.1", []update.Release{older}, nil)
-	if err := u.manualCheck(context.Background()); err != nil {
+	if err := u.windowCheck(context.Background()); err != nil {
 		t.Errorf("up to date: %v, want nil", err)
 	}
+	if n := f.notified(); len(n) != 0 {
+		t.Errorf("up to date notified %v, want nothing", n)
+	}
+	if !strings.Contains(strings.Join(f.logs, "\n"), "is up to date") {
+		t.Errorf("up to date not logged: %q", f.logs)
+	}
+
 	u, f = newTestUpdater(t, "v0.1.0-beta.1", []update.Release{beta2()}, nil)
-	if err := u.manualCheck(context.Background()); err != nil {
+	if err := u.windowCheck(context.Background()); err != nil {
 		t.Errorf("update found: %v, want nil", err)
 	}
-	if n := f.notified(); len(n) != 1 || !n[0].action {
-		t.Errorf("update found notified %v, want one clickable note", n)
+	if n := f.notified(); len(n) != 0 {
+		t.Errorf("update found notified %v, want nothing", n)
 	}
+	// The window shows the offer, which is there for it and for the menu.
+	if rel, ok := u.offered(); !ok || rel.Tag != "v0.1.0-beta.2" {
+		t.Errorf("offered() = %v, %v, want v0.1.0-beta.2", rel.Tag, ok)
+	}
+	// The player has seen this version: an automatic check does not bring
+	// it up again, a check from the tray menu still answers.
+	u.check(context.Background(), false)
+	if n := f.notified(); len(n) != 0 {
+		t.Errorf("automatic check after the window's notified %v, want nothing", n)
+	}
+	u.check(context.Background(), true)
+	if n := f.notified(); len(n) != 1 || !n[0].action {
+		t.Errorf("tray check after the window's notified %v, want one clickable note", n)
+	}
+
 	u, f = newTestUpdater(t, "v0.1.0-beta.1", nil, errors.New("server answered 403 Forbidden"))
-	if err := u.manualCheck(context.Background()); err == nil || !strings.Contains(err.Error(), "403") {
+	if err := u.windowCheck(context.Background()); err == nil || !strings.Contains(err.Error(), "403") {
 		t.Errorf("failed check: %v, want the error", err)
 	}
-	if n := f.notified(); len(n) != 1 || !strings.Contains(n[0].text, "403") {
-		t.Errorf("failed check notified %v", n)
+	if n := f.notified(); len(n) != 0 {
+		t.Errorf("failed check notified %v, want nothing", n)
 	}
-	u, _ = newTestUpdater(t, "dev", nil, nil)
-	if err := u.manualCheck(context.Background()); err == nil {
-		t.Error("dev build: nil, want an error (nothing was checked)")
+	if !strings.Contains(strings.Join(f.logs, "\n"), "403") {
+		t.Errorf("failed check not logged: %q", f.logs)
 	}
+
+	u, f = newTestUpdater(t, "dev", nil, nil)
+	if err := u.windowCheck(context.Background()); !errors.Is(err, errDevBuild) {
+		t.Errorf("dev build: %v, want errDevBuild (nothing was checked)", err)
+	}
+	if n := f.notified(); len(n) != 0 {
+		t.Errorf("dev build notified %v, want nothing", n)
+	}
+
 	u, f = newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
 	if !u.begin() {
 		t.Fatal("guard taken")
 	}
-	if err := u.manualCheck(context.Background()); !errors.Is(err, errUpdateBusy) {
+	if err := u.windowCheck(context.Background()); !errors.Is(err, errUpdateBusy) {
 		t.Errorf("busy: %v, want errUpdateBusy", err)
 	}
-	if n := f.notified(); len(n) != 1 || !strings.Contains(n[0].text, "already running") {
-		t.Errorf("busy check notified %v", n)
+	if n := f.notified(); len(n) != 0 {
+		t.Errorf("busy check notified %v, want nothing", n)
 	}
 	u.end()
+}
+
+// TestTrayCheckStillAnswersInABalloon keeps the check asked from the tray
+// menu as it was: every outcome in a balloon.
+func TestTrayCheckStillAnswersInABalloon(t *testing.T) {
+	older := beta1()
+	older.Tag = "v0.0.9"
+	u, f := newTestUpdater(t, "v0.1.0-beta.1", []update.Release{older}, nil)
+	u.check(context.Background(), true)
+	if n := f.notified(); len(n) != 1 || n[0].title != updateTitle || n[0].text != "Commander v0.1.0-beta.1 is up to date." {
+		t.Errorf("up to date notified %v", n)
+	}
+	u, f = newTestUpdater(t, "v0.1.0-beta.1", []update.Release{beta2()}, nil)
+	u.check(context.Background(), true)
+	if n := f.notified(); len(n) != 1 || n[0].title != "Commander v0.1.0-beta.2 is available" || !n[0].action {
+		t.Errorf("update found notified %v", n)
+	}
+	u, f = newTestUpdater(t, "v0.1.0-beta.1", nil, errors.New("server answered 403 Forbidden"))
+	u.check(context.Background(), true)
+	if n := f.notified(); len(n) != 1 || n[0].title != checkFailTitle || !strings.Contains(n[0].text, "403") {
+		t.Errorf("failed check notified %v", n)
+	}
 }
