@@ -635,8 +635,9 @@ The window, the tray and the calls:
   not "putting buttons on the KB7": the KB7 item of the sidebar, the title
   bar and the tray tooltip show it. Restoring the defaults says how far it
   is ("Restoring keyboard defaults: profile 2 of 5"), which then takes the
-  place of that status, and the Defaults tab shows a progress bar with it
-  (see "Progress of work on the keyboard" in `commander-gui.md`).
+  place of that status, and the window shows it in the dialog that holds
+  the window while Commander works on the keyboard (see "Progress of work on
+  the keyboard" in `commander-gui.md`).
 - Texts the owner did not give word for word: the questions ("Restore the
   keyboard defaults? The buttons, names and stored lighting of the KB7 go
   back to what they were before using Commander. Pictures and backgrounds

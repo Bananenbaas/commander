@@ -774,6 +774,24 @@ Verified against all seven distinct `0x11` frames across `02-swarm-start-1` and
 | Bytes 3, 6 and 7 of the header | brightness and effect are guesses; a brightness capture (`04-rgb-brightness`) would settle byte 6 |
 | Whether a write needs the preceding read | Swarm II read `0x11` at startup before writing it |
 
+**Header byte 4 looks like the effect the keyboard plays by itself.** Read on
+2026-11-29 from a keyboard after Swarm II's full reset (own read-only
+program; the factory tables are in `screen/internal/defaults/factory/`):
+
+| Profile | Header (first 12 bytes) | What the owner saw on that profile, no software running |
+|---|---|---|
+| 0 | `11 5c 01 00 0a 06 64 09 01 00 10 1c` | a colour wave |
+| 1 | `11 5c 01 01 01 06 64 02 01 00 10 1c` | one still colour (red) |
+| 2 to 4 | as profile 1 with byte 3 the profile and byte 7 `06`, `08`, `03` | not looked at |
+
+| Finding | Status |
+|---|---|
+| Byte 4 is `0a` where the keyboard shows a colour wave and `01` where it shows a still colour | observed (two profiles, the owner's view) |
+| Byte 4 selects the stored effect | hypothesis |
+| Byte 7 differs per profile (`09`, `02`, `06`, `08`, `03`) | observed; meaning unknown |
+| After a program has streamed `a1` frames and stopped, the keyboard went on showing the last frame, also after its `0x11` table was written back byte for byte; after a factory reset it played the stored effect again | observed (owner, 2026-11-29) |
+| What makes the keyboard play its stored effect again short of a reset | unknown |
+
 ### Touchscreen: button layout and pages: report `0x29`
 
 `15-screen-assign-break-1`: in Swarm II I changed one screen button, BREAK, to
@@ -1408,6 +1426,23 @@ device service closed, nothing streams `a1` frames, and a written `0x11` table
 appears immediately and stays. Combined with the flicker seen while Swarm II
 runs, the model is: `0x11` holds the keyboard's own lighting, and the `a1`
 stream is a live overlay that wins for as long as somebody keeps sending it.
+
+### The keyboard's own settings menu
+
+Seen by the owner on the keyboard's screen on 2026-11-29 (photos, no
+capture). None of it is read or written by this project, and where the
+keyboard stores it is unknown.
+
+- A settings view with two brightness sliders and the tiles ACTUATION POINT,
+  REACTAP (a switch), RAPID TRIGGER, MACRO RECORD, REMAP KEYS and LED
+  LIGHTING; a second page with B.GROUND COLOR and the line `FIRMWARE V1.39`.
+- RAPID TRIGGER has three tabs, PRIMARY/FN, GAME MODE and EASY SHIFT, a
+  global rapid trigger point from 0.1 to 1.0, "preset key to assign", and the
+  switches "end at key actuation point" and "apply to all keys".
+
+So the keyboard keeps per-key and per-layer settings beyond the four tables
+this document describes. The `03 00 fa` notifications seen while Fn is held
+may belong to these layers; that is a guess.
 
 ### Default functions (from vendor documentation)
 
