@@ -29,6 +29,9 @@
   var ON_DEFAULTS = "The KB7 is on its defaults. Commander is not using it.";
   var NOT_IN_USE = "Commander is not using the KB7.";
   var ON_FACTORY = "The KB7 is reset to factory settings. Commander is not using it.";
+  // The line while Commander works on the keyboard and the work does not say
+  // how far it is.
+  var WORKING = "Working on the KB7";
 
   // Plain functions, no page involved.
 
@@ -131,8 +134,9 @@
     n.hidden = !text;
   }
 
-  // The Defaults tab. api: call, el, plainError, and state() for the state
-  // as Commander last gave it. refresh reads the defaults again; the page
+  // The Defaults tab. api: call, el, plainError, progressLine for the line
+  // and bar of the work on the keyboard, and state() for the state as
+  // Commander last gave it. refresh reads the defaults again; the page
   // calls it when the tab is selected and after every state event while the
   // tab shows.
 
@@ -225,9 +229,11 @@
     status.setAttribute("aria-live", "polite");
     add(aboutSec.card, intro, status);
 
-    var working = el("p", "note sworking");
-    working.setAttribute("aria-live", "polite");
-    working.hidden = true;
+    // What Commander is doing on the keyboard: the window's progress line,
+    // which the window keeps up to date with every state. Its room is kept
+    // while there is nothing to say, so the buttons under it do not move
+    // when the work starts.
+    var working = typeof api.progressLine === "function" ? api.progressLine(WORKING) : { node: el("div", "progress") };
 
     var toRow = el("div", "row sact");
     var toBtn = btn("Restore keyboard defaults", "btn", function () {
@@ -295,7 +301,7 @@
       keep(resetBtn);
     }, "btn danger");
 
-    add(node, problem, aboutSec.node, working, toRow, toAsk.box, rest, failure, foot, saveAsk.box, resetSec.node, resetAsk.box);
+    add(node, problem, aboutSec.node, working.node, toRow, toAsk.box, rest, failure, foot, saveAsk.box, resetSec.node, resetAsk.box);
 
     // What Commander says now
 
@@ -387,7 +393,6 @@
       var off = blocked();
       setText(problem, sd.loadError);
       setText(status, sd.info ? savedLine(sd.info) : (sd.loadError ? "" : "Reading the keyboard defaults"));
-      setText(working, busy() ? "Working on the KB7" : "");
 
       hold(toBtn, off, false);
       toAsk.box.hidden = sd.asking !== "restore";

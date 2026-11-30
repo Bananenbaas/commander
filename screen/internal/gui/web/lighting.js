@@ -402,13 +402,17 @@
     return out;
   }
 
+  // The line after a save that goes on the keyboard. The window's progress
+  // bar shows with it.
+  var PUTTING = "Putting the lighting on the KB7";
+
   // saveNotes are the lines after a save that went through. While
   // Commander is not using the KB7 (rest) nothing is put on the keyboard,
   // and the window says so itself.
   function saveNotes(res, rest) {
     var lines = ["Saved."];
     if (res.change === "apply" && !rest) {
-      lines.push("Putting the lighting on the KB7");
+      lines.push(PUTTING);
     } else if (res.change === "reload") {
       lines.push("Commander shows the new lighting now");
     }
@@ -609,6 +613,9 @@
     // Save and Discard are the window's own bar (app.js): one place for
     // every page.
     bar.appendChild(barText);
+    // How far Commander is with putting a save on the keyboard.
+    var putting = typeof api.progressLine === "function" ? api.progressLine("") : { node: el("div", "progress"), want: function () {} };
+    bar.appendChild(putting.node);
 
     var problem = el("p", "note error");
     problem.hidden = true;
@@ -1496,6 +1503,7 @@
       barText.className = cls;
       bar.hidden = lines.length === 0;
       bar.classList.toggle("dirty", !!ed.changed);
+      putting.want(lines.indexOf(PUTTING) >= 0);
     }
 
     function drawSimple(s) {

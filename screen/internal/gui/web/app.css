@@ -615,6 +615,61 @@ button.chip:hover { color: var(--text); }
 .banner.notice .note { min-height: 0; margin: 10px 0 0; }
 .banner.notice .btn[aria-busy="true"] { cursor: default; }
 
+/* How far Commander is with its work on the keyboard: a line and, under it,
+   a bar in the accent colour on a track in the line colour, with the cut
+   corner of the buttons. The room of both is kept while they are empty, so
+   nothing moves when the work starts. A stage without a count fills the
+   track, dimmed; where motion is welcome, a part of it slides instead. */
+
+.progress { max-width: 640px; }
+.progress[hidden] { display: none; }
+
+.progress-text {
+  min-height: 1.5em;
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.progress-bar {
+  position: relative;
+  height: 8px;
+  margin-top: 6px;
+  background: var(--line);
+  overflow: hidden;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%);
+}
+
+.progress-bar.off { visibility: hidden; }
+
+.progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: var(--accent);
+}
+
+.progress-bar.indeterminate .progress-fill { width: 100%; opacity: 0.45; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .progress-fill { transition: width 0.2s ease; }
+  .progress-bar.indeterminate .progress-fill {
+    width: 35%;
+    opacity: 1;
+    transition: none;
+    animation: progress-slide 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes progress-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(286%); }
+}
+
+/* In the line of a tab after a save, the bar takes a row of its own. */
+.bbar .progress { flex: 1 1 100%; }
+
 /* The line after a save made while Commander is not using the KB7. */
 
 .restsaved { margin-top: 14px; }
@@ -1412,7 +1467,8 @@ button.chip:hover { color: var(--text); }
 .sedit > .sact,
 .srest > .sact { max-width: none; }
 
-.sedit > .note { margin-top: 14px; }
+.sedit > .note,
+.sedit > .progress { margin-top: 14px; }
 
 .sact { margin-top: 22px; }
 

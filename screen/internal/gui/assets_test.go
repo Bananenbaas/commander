@@ -598,3 +598,156 @@ func TestDefaultsPageKeepsItsOtherTexts(t *testing.T) {
 		}
 	}
 }
+
+// TestProgressBarIsOnePiece keeps the progress of the work on the keyboard in
+// one place: app.js draws the line Commander gives with the state and the bar
+// under it, and hands that piece to the pages that show it. No page words a
+// line of its own.
+func TestProgressBarIsOnePiece(t *testing.T) {
+	app := page(t, "app.js")
+	for _, want := range []string{
+		"function progressLine(idle) {",
+		`var p = st && st.phase === "applying" ? st.progress : null;`,
+		`bar.setAttribute("role", "progressbar");`,
+		`bar.setAttribute("aria-labelledby", text.id);`,
+		`bar.setAttribute("aria-valuemin", "0");`,
+		`bar.setAttribute("aria-valuemax", String(total));`,
+		`bar.setAttribute("aria-valuenow", String(done));`,
+		// Without a total the bar says nothing about how far it is.
+		`bar.removeAttribute("aria-valuenow");`,
+		`bar.classList.toggle("indeterminate", !!p && total === 0);`,
+		`fill.style.width = (100 * done / total) + "%";`,
+		// The room of the line and the bar is kept while they are empty.
+		`bar.classList.toggle("off", !p);`,
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	if got := strings.Count(app, "progressLine: progressLine"); got != 4 {
+		t.Errorf("app.js hands progressLine to %d pages, want 4: Buttons, Lighting, Profile and Defaults", got)
+	}
+	// The lines are made in Go (control.ProgressText) and come with the
+	// state: no page repeats them.
+	for _, name := range []string{"app.js", "buttons.js", "lighting.js", "profile.js", "defaults.js", "games.js"} {
+		text := page(t, name)
+		for _, line := range []string{"Sending pictures to the KB7", "Writing buttons", "Writing lighting and names", "Restoring keyboard defaults:", "Finishing"} {
+			if strings.Contains(text, line) {
+				t.Errorf("%s words the progress line %q itself", name, line)
+			}
+		}
+	}
+}
+
+// TestProgressBarOnThePages keeps the bar where the fixed lines were: on the
+// Defaults tab in place of "Working on the KB7", which stays for work that
+// does not say how far it is, and in the Buttons, Lighting and Profile tabs
+// with their line after a save that goes on the keyboard.
+func TestProgressBarOnThePages(t *testing.T) {
+	js := page(t, "defaults.js")
+	for _, want := range []string{
+		`var WORKING = "Working on the KB7";`,
+		"api.progressLine(WORKING)",
+		"aboutSec.node, working.node, toRow,",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("defaults.js lacks %s", want)
+		}
+	}
+	// The tab no longer draws the line itself.
+	if strings.Contains(js, "setText(working,") {
+		t.Errorf("defaults.js still sets the busy line itself")
+	}
+	for name, lines := range map[string][2]string{
+		"buttons.js":  {`var PUTTING = "Putting the buttons on the KB7";`, "lines.push(PUTTING);"},
+		"lighting.js": {`var PUTTING = "Putting the lighting on the KB7";`, "lines.push(PUTTING);"},
+		"profile.js":  {`var PUTTING = "Putting the profile on the KB7";`, `? PUTTING : "";`},
+	} {
+		text := page(t, name)
+		for _, want := range []string{
+			lines[0],
+			// The line after a save is that one, so the bar can follow it.
+			lines[1],
+			`api.progressLine("")`,
+			"bar.appendChild(putting.node);",
+			// The bar shows with the line that says the save goes on the KB7.
+			"putting.want(lines.indexOf(PUTTING) >= 0);",
+		} {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s lacks %s", name, want)
+			}
+		}
+	}
+}
+
+// TestProgressDoesNotReadThePagesAgain keeps a state that only tells how far
+// the work is, up to ten a second, from making every tab ask Commander for
+// its data again: the title and the progress lines are drawn, nothing else.
+func TestProgressDoesNotReadThePagesAgain(t *testing.T) {
+	app := page(t, "app.js")
+	for _, want := range []string{
+		"function withoutProgress(st) {",
+		`if (k !== "progress" && k !== "status") {`,
+		"if (before === withoutProgress(app.state)) {",
+		"drawProgress();",
+		// The status under the KB7 item of the sidebar follows too.
+		"drawNavStatus();",
+		`nav.querySelector('[data-key="nav:kb7"] .sub')`,
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	quiet := regexp.MustCompile(`(?s)if \(before === withoutProgress\(app\.state\)\) \{.*?\}`).FindString(strings.ReplaceAll(app, "\r\n", "\n"))
+	for _, bad := range []string{"refresh", "render()"} {
+		if strings.Contains(quiet, bad) {
+			t.Errorf("a state that only carries progress still does %s: %q", bad, quiet)
+		}
+	}
+}
+
+// TestProgressBarLook keeps the bar in Commander's look in both themes (the
+// accent colour on a track in the line colour, the cut corner of the
+// buttons) and keeps its animation to players who have not asked Windows for
+// less motion.
+func TestProgressBarLook(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	rule := func(sel string) string {
+		return regexp.MustCompile(`(?s)\n` + regexp.QuoteMeta(sel) + ` \{.*?\}`).FindString(css)
+	}
+	bar := rule(".progress-bar")
+	for _, want := range []string{"background: var(--line);", "clip-path: polygon(", "height: 8px;"} {
+		if !strings.Contains(bar, want) {
+			t.Errorf(".progress-bar %q lacks %s", bar, want)
+		}
+	}
+	if fill := rule(".progress-fill"); !strings.Contains(fill, "background: var(--accent);") {
+		t.Errorf(".progress-fill %q is not in the accent colour", fill)
+	}
+	// The colours are the tokens both themes set: none of its own.
+	for _, sel := range []string{".progress", ".progress-text", ".progress-bar", ".progress-fill"} {
+		if strings.Contains(rule(sel), "#") {
+			t.Errorf("%s has a colour of its own: %q", sel, rule(sel))
+		}
+	}
+	// The room of the bar is kept while it does not show.
+	if off := rule(".progress-bar.off"); !strings.Contains(off, "visibility: hidden;") {
+		t.Errorf(".progress-bar.off %q does not keep the room of the bar", off)
+	}
+	if text := rule(".progress-text"); !strings.Contains(text, "min-height: 1.5em;") {
+		t.Errorf(".progress-text %q does not keep the room of the line", text)
+	}
+	// Every animation of the page is the bar's, inside the media query.
+	motion := regexp.MustCompile(`(?s)@media \(prefers-reduced-motion: no-preference\) \{\n  \.progress-fill \{.*?\n\}\n`).FindString(css)
+	for _, want := range []string{"transition: width", ".progress-bar.indeterminate .progress-fill {", "animation: progress-slide"} {
+		if !strings.Contains(motion, want) {
+			t.Errorf("the motion of the progress bar %q lacks %s", motion, want)
+		}
+	}
+	if got := strings.Count(css, "animation:"); got != 1 {
+		t.Errorf("app.css has %d animations, want the one of the progress bar", got)
+	}
+	if !strings.Contains(css, "@keyframes progress-slide {") {
+		t.Errorf("app.css lacks the keyframes of the progress bar")
+	}
+}

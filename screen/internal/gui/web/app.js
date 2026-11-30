@@ -72,10 +72,17 @@
     }
     if (typeof m.event === "string") {
       if (m.event === "state" && m.data && typeof m.data === "object") {
+        var before = app.state ? withoutProgress(app.state) : "";
         app.state = m.data;
         app.stateError = "";
         noticeState();
         if (app.started) {
+          if (before === withoutProgress(app.state)) {
+            renderTop();
+            drawNavStatus();
+            drawProgress();
+            return;
+          }
           render();
           editors().forEach(function (e) {
             e.ed.refresh();
@@ -352,6 +359,93 @@
     return b;
   }
 
+  // Progress
+  //
+  // While Commander works on the keyboard, the state says how far it is:
+  // the line to show, and for a stage that counts, how many of how many are
+  // done. One piece draws that for every page that shows it: the line and,
+  // under it, a bar. A stage without a count gets a bar that only moves.
+
+  var progressLines = [];
+
+  // progress is what the state says about the work, or null: Commander is
+  // not working on the keyboard, or the work has not said how far it is.
+  function progress() {
+    var st = app.state;
+    var p = st && st.phase === "applying" ? st.progress : null;
+    return p && typeof p === "object" && str(p.text) ? p : null;
+  }
+
+  // withoutProgress is the state as text, without what only tells how far
+  // the work is. Two states that are the same in it differ in nothing a
+  // page has to read again.
+  function withoutProgress(st) {
+    var rest = {};
+    Object.keys(st).forEach(function (k) {
+      if (k !== "progress" && k !== "status") {
+        rest[k] = st[k];
+      }
+    });
+    return JSON.stringify(rest);
+  }
+
+  // progressLine makes a line with its bar for a page. idle is the line
+  // while Commander works on the keyboard without saying how far it is, ""
+  // for none. The room of the line and the bar is kept while they are
+  // empty, so nothing moves when the work starts; want(false) takes the
+  // whole piece away for a page that has no use for it now.
+  function progressLine(idle) {
+    var box = el("div", "progress");
+    var text = el("p", "progress-text");
+    text.id = "progress-text-" + (progressLines.length + 1);
+    text.setAttribute("aria-live", "polite");
+    var bar = el("div", "progress-bar off");
+    bar.setAttribute("role", "progressbar");
+    bar.setAttribute("aria-labelledby", text.id);
+    var fill = el("div", "progress-fill");
+    bar.appendChild(fill);
+    box.appendChild(text);
+    box.appendChild(bar);
+    var line = {
+      node: box,
+      want: function (on) {
+        box.hidden = !on;
+      },
+      draw: function () {
+        var p = progress();
+        var label = p ? p.text : (working() ? str(idle) : "");
+        // Only a real change, so the line is not announced on every redraw.
+        if (text.textContent !== label) {
+          text.textContent = label;
+        }
+        var total = p && typeof p.total === "number" && p.total > 0 ? p.total : 0;
+        var done = p && typeof p.done === "number" ? Math.min(Math.max(p.done, 0), total) : 0;
+        bar.classList.toggle("off", !p);
+        bar.classList.toggle("indeterminate", !!p && total === 0);
+        if (total > 0) {
+          bar.setAttribute("aria-valuemin", "0");
+          bar.setAttribute("aria-valuemax", String(total));
+          bar.setAttribute("aria-valuenow", String(done));
+          fill.style.width = (100 * done / total) + "%";
+        } else {
+          bar.removeAttribute("aria-valuemin");
+          bar.removeAttribute("aria-valuemax");
+          bar.removeAttribute("aria-valuenow");
+          fill.style.width = "";
+        }
+      }
+    };
+    progressLines.push(line);
+    line.draw();
+    return line;
+  }
+
+  function drawProgress() {
+    progressLines.forEach(function (line) {
+      line.draw();
+    });
+  }
+
   // Top strip
 
   function renderTop() {
@@ -469,6 +563,23 @@
     kids.push(navItem("settings", "Settings", ""));
     kids.push(navItem("updates", "Updates", str(st.version)));
     nav.replaceChildren.apply(nav, kids);
+  }
+
+  // drawNavStatus brings the line under the KB7 item up to date where it is
+  // Commander's status, without making the sidebar anew: for a state that
+  // only tells how far the work on the keyboard is.
+  function drawNavStatus() {
+    var st = app.state || {};
+    var kb = keyboard();
+    if (kb.connected || (kb.rest && !st.failed)) {
+      return;
+    }
+    var sub = nav.querySelector('[data-key="nav:kb7"] .sub');
+    var text = capital(str(st.status));
+    if (sub && text && sub.textContent !== text) {
+      sub.textContent = text;
+      sub.title = text;
+    }
   }
 
   // Pages
@@ -1498,6 +1609,7 @@
     var key = focused && focused.getAttribute ? focused.getAttribute("data-key") : null;
     renderTop();
     renderMain();
+    drawProgress();
     syncNotes();
     renderNav();
     watchHeight();
@@ -1535,13 +1647,13 @@
   if (window.CommanderButtons) {
     editor = window.CommanderButtons.create({
       call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
-      atRest: atRest
+      atRest: atRest, progressLine: progressLine
     });
   }
   if (window.CommanderLighting) {
     lighting = window.CommanderLighting.create({
       call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
-      atRest: atRest
+      atRest: atRest, progressLine: progressLine
     });
   }
   if (window.CommanderGames) {
@@ -1555,7 +1667,7 @@
     profileEd = window.CommanderProfile.create({
       call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
       whenSaved: whenSaved, onDuplicated: profileMade, onDeleted: profileGone,
-      atRest: atRest
+      atRest: atRest, progressLine: progressLine
     });
   }
   if (window.CommanderDefaults) {
@@ -1566,7 +1678,8 @@
       },
       mark: mark,
       moved: moved,
-      settleMs: SETTLE_MS
+      settleMs: SETTLE_MS,
+      progressLine: progressLine
     });
   }
   document.addEventListener("visibilitychange", function () {
