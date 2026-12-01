@@ -197,7 +197,12 @@ How lighting is edited: **simple first, the layers behind "Advanced"**
 - **Device page**: name and a one-line description of what it can do, the
   device's profiles as cut-corner chips (the KB7 shows its slot number), and a
   tab per capability the device has. The KB7 has Buttons, Lighting, Mixer,
-  Profile and Defaults.
+  Profile, Screen and Defaults. The Logitech G703, the second device (built
+  2026-12-01, design in `g703.md`), has Buttons, Pointer and Defaults and no
+  chips: Commander shows the one onboard profile in use. Its line under the
+  heading reads "Logitech G703 LIGHTSPEED · wireless mouse · battery 100%".
+  The G703 is in the sidebar once it answered in this run or the
+  configuration folder holds `g703/`.
 - **Capabilities, not devices, own the tabs.** A device declares what it has
   (a touchscreen with buttons, per-key lighting, a mixer, a profile name), and
   the page is built from those parts. The DisplayPad's buttons with own
@@ -459,7 +464,24 @@ replaces the window process and keeps these:
   `progress`: `stage` (`pictures`, `buttons`, `stored`, `defaults` or
   `finishing`), `done` and `total` (`total` is 0 for a stage without a
   count) and `text`, the line to show. Without progress the field is left
-  out. `status` is that same line then.
+  out. `status` is that same line then. `devices` lists the devices of the
+  sidebar, the KB7 first, each with `id` (`kb7`, `g703`), `name`, `known`
+  (it has a place in the sidebar) and `connected`. Making the list never
+  opens a device; the state call starts one ping of the G703 on a goroutine
+  of its own, and a change it finds comes as an event.
+- `mouse(device)`: the G703 as read now: found, who is in charge (`mouse`
+  or `ghub`), the profile sector as plain data (the bytes read, report
+  rate, DPI steps, default step, the six buttons), whether its default
+  settings exist and when they were saved, the battery, and the DPI values
+  and report rates the mouse offers. It opens the mouse, reads, and closes
+  it.
+- `saveMouse(profile)`: writes the profile into the mouse, with the bytes
+  it was read from: refused, with a code, when the mouse holds something
+  else by now, G HUB is in charge, or a value cannot be stored. The first
+  save saves the default settings first. The answer carries the mouse as
+  read after the write.
+- `restoreMouseDefaults(device)`: writes the G703's default settings back,
+  and answers with the mouse as read after it.
 - `deviceProfile(device, id)` and `saveDeviceProfile(...)`: a device profile
   as plain data, and saving it with the result (ok, or errors per field).
 - `gameProfiles()` and `saveGameProfile(...)`, `deleteGameProfile(...)`.
@@ -486,7 +508,9 @@ replaces the window process and keeps these:
 - `factoryReset(device)`: hands the factory reset the player confirmed to
   Commander, in the same way (see `defaults.md`).
 
-No call writes to a device directly.
+No call writes to the KB7 directly: that is Commander's supervisor's work.
+The G703 has no loop, so `saveMouse` and `restoreMouseDefaults` write to it
+themselves, one at a time, while the window shows its work dialog.
 
 ## Testing
 

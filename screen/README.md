@@ -116,8 +116,8 @@ front. Closing the window changes nothing for Commander or the keyboard, and
 quitting Commander closes it.
 
 The sidebar lists the desktop profile and your game profiles (the one
-that is active is marked), the KB7 (connected or not) and Commander's
-own pages. The top of the window shows the profile the keyboard is on. Today the window shows and does these:
+that is active is marked), the KB7 (connected or not), the G703 when there
+is one (see "The G703" below) and Commander's own pages. The top of the window shows the profile the keyboard is on. Today the window shows and does these:
 
 - **KB7**: the profiles on the keyboard as chips; the one it is on is
   highlighted. The Buttons tab shows the profile's buttons and edits them:
@@ -125,6 +125,8 @@ own pages. The top of the window shows the profile the keyboard is on. Today the
   start a program, open a website, file or folder) and options. The Lighting
   tab edits the profile's lighting (below). The Mixer, Profile and Defaults
   tabs are described below.
+- **G703**: the Logitech G703 LIGHTSPEED mouse, with the tabs Buttons,
+  Pointer and Defaults (below).
 - **Desktop and each game**: a game profile page, edited and saved like the
   others (below).
 - **Settings**: Start with Windows, Check for updates automatically, the theme
@@ -300,6 +302,36 @@ also across a restart of Commander. A save while it shows also sends every
 picture again. The comparison is skipped for a keyboard Commander never
 wrote to.
 
+**The G703.** Commander's second device is the Logitech G703 LIGHTSPEED
+mouse, on Windows only, through its receiver or on its USB cable. It shows
+in the sidebar once Commander has reached it, or when the configuration
+folder holds `g703/`; the sidebar says connected or not connected. The line
+under the heading shows the battery ("battery 100%"), except while it
+charges. What the page sets is stored in the mouse itself, in the profile
+it uses, so it works without Commander, also on another computer; nothing
+of it goes into the configuration folder except the default settings.
+
+- **Buttons**: for Wheel click, Back, Forward and the DPI button, a mouse
+  button, a key (recorded with **Record**, one key with Ctrl, Shift, Alt or
+  Win if you like), a DPI function (DPI up, DPI down, Cycle DPI) or
+  Nothing. Left click and Right click are shown but cannot be changed. A
+  button set to something the page does not know, such as a macro, shows
+  "Set in other software" and keeps it unless you choose something else.
+- **Pointer**: the DPI levels (up to five, from the values the mouse
+  offers), the default DPI and the report rate.
+- **Defaults**: "Default settings: the G703 as it was before using
+  Commander.", when they were saved, and **Restore default settings**,
+  which asks first and writes them back. Commander saves them the first
+  time it saves to the G703.
+
+Saving the page writes to the mouse at once, with a dialog "Working on the
+G703" while it works, and reads it back; then the page says "Saved to the
+G703. It works without Commander, also on another computer." While G HUB
+runs it controls the mouse: the page says "G HUB is running and controls
+the G703. Close G HUB to change the G703 here." and nothing can be changed.
+If the mouse was changed outside Commander after the page read it, the
+save is refused and the page shows what the mouse holds now.
+
 Windows keeps some keys for itself (Windows key combinations, Print Screen),
 so they cannot be recorded in a key step; add them with Add step.
 
@@ -341,7 +373,8 @@ unit tests only so far; their desktop check is still to be done (see
 `docs/design/commander-gui.md`), and for the default settings, the factory
 reset and the notice of a changed keyboard: they are not yet tested on a
 keyboard (the checklist, and the two things measured so far, are in
-`docs/design/defaults.md`).
+`docs/design/defaults.md`). The G703's page is not yet tried on the mouse
+as a whole; its checklist is in `docs/design/g703.md`.
 
 ## Build
 
@@ -437,6 +470,7 @@ config/
   pictures/               own pictures (PNG, any size)
   symbols/                symbols (PNG, white on transparent)
   defaults/               the keyboard as it was, written by kb7screen
+  g703/defaults/          the G703 as it was, written by Commander
   .kb7screen-state.json   the slot ledger, written by kb7screen
 ```
 
@@ -483,6 +517,15 @@ there are no defaults yet, the next `apply` saves that layout as the
 default settings; "Save the KB7 as it is now as its default settings" in
 the window
 replaces them once the keyboard is as you want it.
+
+`g703/defaults/` holds the G703's default settings, saved by Commander right
+before its first write to the mouse: `directory.bin` (the mouse's list of
+profiles, sector `0000`), one `sector-<NNNN>.bin` per profile in use (255
+bytes each, exactly as read) and `defaults.toml` (when they were saved, by
+which version, the sectors, and `source`: `mouse`, or `file` when they came
+from a file with `g703 import-defaults`). `defaults.toml` is written last,
+so without it there are no default settings. Once it is there Commander
+never replaces them.
 
 ### A complete example
 
@@ -1064,6 +1107,18 @@ the keyboard. The GIF does not follow the keyboard's brightness.
 - Nothing is written to a keyboard that was found changed until you choose
   what to do with it.
 - `Ctrl+C` stops `run` and releases every key still held.
+- **The G703.** Commander sends it only the requests listed in
+  `docs/G703.md`, and writes to it only when you press Save on its page or
+  restore its default settings. Before the first write it saves the default
+  settings (the mouse's list of profiles and every profile in use) to
+  `g703/defaults/`; when that fails nothing is written. Every write is read
+  back; when the read back differs, what the mouse held before is written
+  back once and the page says "Could not save. The G703 did not accept the
+  changes. Nothing has been changed." Left click and Right click cannot be
+  changed, so the mouse can always be used to put things right. Nothing is
+  written while G HUB is in charge, and a profile changed by other software
+  since the page read it is not saved over. The mouse's list of profiles,
+  its firmware and its lighting are never written.
 
 ## Linux
 

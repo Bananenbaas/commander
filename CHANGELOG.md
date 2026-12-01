@@ -19,6 +19,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
   settings writes it back; default settings saved before this version have
   none, and restoring them leaves the timeout as it is. Whether the KB7
   keeps the value over a replug or a restart of the PC is not tested.
+- The Logitech G703 LIGHTSPEED mouse in the window, as Commander's second
+  device (Windows only). On its Buttons tab, Wheel click, Back, Forward and
+  the DPI button can each be a mouse button, a key with Ctrl, Shift, Alt or
+  Win, a DPI function or nothing; Left click and Right click stay as they
+  are. The Pointer tab sets the DPI levels, the default DPI and the report
+  rate, and the line under the heading shows the battery. It is all stored
+  in the mouse, so it works without Commander, also on another computer.
+  Before the first save Commander saves the mouse's default settings, which
+  the Defaults tab restores. Every write is read back. Nothing can be
+  changed while G HUB runs. The protocol notes are in `docs/G703.md`.
 - The G703 is also found on its USB cable. On the cable it has its own USB
   ids and does not answer through its receiver, so Commander looks for the
   cable first and then for the receiver.

@@ -60,9 +60,18 @@ On `main`, for the next release:
   Saving checks the files first and keeps a backup of hand-written ones. The
   design is in
   [`docs/design/commander-gui.md`](docs/design/commander-gui.md).
+- A second device, the Logitech G703 LIGHTSPEED mouse (Windows only): what
+  its buttons do (a mouse button, a key with Ctrl, Shift, Alt or Win, a DPI
+  function, or nothing), its DPI levels and report rate, and its battery.
+  The settings are stored in the mouse itself, so they work without
+  Commander and on another computer. G HUB must be closed to change them.
+  Not yet tried on the mouse through the whole checklist; the design is in
+  [`docs/design/g703.md`](docs/design/g703.md) and the protocol notes in
+  [`docs/G703.md`](docs/G703.md).
 
 Not there yet: dashboards and widgets on the touchscreen, animations, the
-media controls of the volume page, and devices other than the KB7.
+media controls of the volume page, the G703's lighting, and devices other
+than the KB7 and the G703.
 
 | Phase | Goal | State |
 |---|---|---|
@@ -143,20 +152,27 @@ covered by the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Safety rules
 
-- Only commands that have been observed in captures are ever sent to the device.
+- Only commands that have been observed in captures are ever sent to the KB7.
   No guessing and no fuzzing of write commands.
 - Firmware update and bootloader commands are never implemented. A factory
   reset is sent only when you ask for it and confirm it.
 - The protocol is derived solely from observing USB traffic of hardware we own
   (EU Directive 2009/24/EC art. 5(3)). Swarm II binaries, firmware images and
   assets are not analysed, decompiled or included.
+- The G703 gets only the requests listed in
+  [`docs/G703.md`](docs/G703.md), taken from the open-source projects
+  libratbag and Solaar and checked on the mouse; no Logitech software is
+  analysed. Before Commander first writes to the mouse it saves the mouse's
+  default settings, every write is read back, Left click and Right click
+  cannot be changed, and nothing is written while G HUB is in charge.
 
 Using this software is at your own risk. It may void your warranty.
 
 ## Legal
 
-This project is not affiliated with or endorsed by Turtle Beach. "Turtle Beach",
-"Swarm II" and "KB7" are trademarks of their respective owner. Protocol
+This project is not affiliated with or endorsed by Turtle Beach or Logitech.
+"Turtle Beach", "Swarm II" and "KB7" are trademarks of their respective
+owner, as are "Logitech", "G703", "LIGHTSPEED" and "G HUB". Protocol
 analysis is done for interoperability, on hardware we own.
 
 ## License

@@ -2,7 +2,8 @@
 
 Working conventions for Commander (the `commander` repository, until 2026-11-22 `kb7-commander`). For how captures are
 made, see [`CAPTURE-GUIDE.md`](CAPTURE-GUIDE.md); for what is known about the
-protocol, [`PROTOCOL.md`](PROTOCOL.md). For how to contribute, see
+protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
+(the Logitech G703). For how to contribute, see
 [`../CONTRIBUTING.md`](../CONTRIBUTING.md).
 
 ## Repository layout
@@ -18,7 +19,11 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md). For how to contribute, see
 | `site/` | The project site, plain HTML and CSS without a build step, plus `theme.js` for the light/dark switch; `.github/workflows/pages.yml` publishes it to GitHub Pages. In `site/img/`, `window.png` and `window-light.png` are screenshots of Commander's window (dark and light) and the lighting pictures are output of `kb7screen light-preview` |
 | `screen/` | `kb7screen`, the Go program that puts own buttons on the touchscreen; usage in `screen/README.md` |
 | `screen/cmd/kb7screen/` | Its command line: `check`, `read`, `preview`, `light-preview`, `apply`, `restore`, `defaults`, `factory-reset`, `run`, `keytest` |
-| `screen/internal/` | `proto` (frames), `device` (HID on Windows and Linux), `keyboard` (one frame at a time, no retries), `picture`, `layout`, `ledger`, `apply`, `action` (keystrokes, programs), `procs`, `run` |
+| `screen/internal/` | `proto` (frames), `device` (HID on Windows and Linux; on Windows it also opens the HID++ collections of a Logitech receiver, or of the G703 on its cable), `keyboard` (one frame at a time, no retries), `picture`, `layout`, `ledger`, `apply`, `action` (keystrokes, programs), `procs` (also the names of the G HUB processes), `run` |
+| `screen/internal/hidpp/` | HID++ 2.0 over a transport: one request at a time, the answer matched on device index, feature, function and software id, the error reports, feature lookup, and only the calls listed in `docs/G703.md`; opening the mouse (cable first, then the receiver) on Windows only. `FakeMouse` answers as the owner's G703 did, for tests |
+| `screen/internal/g703/` | The G703's onboard memory as values, without device access: the profile sector (report rate, DPI steps, default step, the six bindings, the CRC), the directory, the battery level from a voltage, the DPI list and the report rates |
+| `screen/internal/mouse/` | The owner of the G703 in Commander's process: opens it on demand and closes it after, one thing at a time, no loop; reads it, saves its default settings to `g703/defaults/`, writes a profile sector with a read back, restores the default settings, and refuses while G HUB is in charge |
+| `screen/cmd/g703/` | A console tool for the G703, not released: `measure` (prints the raw answers of a fixed list of reads) and `import-defaults` (makes a sector file kept from before a write the G703's default settings; only reads the mouse) |
 | `screen/internal/audio/` | The computer's sound for the volume mixer: the system volume and the programs with sound sessions on every active output device (and which of them play), and a signal when they change (Windows audio session API through direct COM calls; other systems report an error); `run` shows it on the keyboard's mixer page |
 | `screen/internal/light/` | Lighting: the LED table (names, groups, positions), the effects (`fx_*.go`, each declaring its settings, listed by `light.Specs()`), the layer stack and the engine that `run` streams from |
 | `screen/internal/lightedit/` | The simple view's rules for the Lighting tab: which lighting fits it (the reason when not), and turning it to and from a `[light]` table |
@@ -34,7 +39,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md). For how to contribute, see
 | `screen/internal/appdata/` | Settings (`%APPDATA%\Commander\settings.toml`) and the log (`%LOCALAPPDATA%\Commander\commander.log`) |
 | `screen/internal/bridge/` | The line protocol between Commander and its window: one JSON object per line (calls, answers, events) over any byte stream |
 | `screen/internal/pipe/` | The per-user named pipe `\\.\pipe\Commander-<SID>` between Commander and its window: only the signed-in user can open it, remote clients are rejected, and the dialling side checks that the pipe's owner is the user |
-| `screen/internal/control/` | Answers the window's calls (state, settings, updates) and turns what happens in Commander into events; no window code and no Windows code |
+| `screen/internal/control/` | Answers the window's calls (state, settings, updates, and for the G703 `mouse`, `saveMouse` and `restoreMouseDefaults`) and turns what happens in Commander into events; `state` lists the devices of the sidebar. No window code and no Windows code |
 | `screen/internal/layout/` | Loads the configuration folder: the layouts, `games/` and `kb7/settings.toml` (the KB7's settings that are not per profile, today the screen timeout) |
 | `screen/internal/run/screen.go` | The loop's read of the KB7's screen timeout once per connect, and the write of the saved one right after it |
 | `screen/internal/gui/web/screen.js` | The KB7 page's Screen tab; it learns the KB7's value from the state, and saves through the `saveScreen` call |
@@ -44,6 +49,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md). For how to contribute, see
 | `screen/internal/icon/` | The helmet icon: the generator (`gen/`), the ICO and the Windows resource with the DPI manifest; `helmet-256.png` is the reference render |
 | `screen/cmd/commander/` | Commander, the windowless tray program; design in `docs/design/commander-tray.md` |
 | `docs/PROTOCOL.md` | Protocol knowledge base, with status tags |
+| `docs/G703.md` | The G703's protocol notes: what Commander sends, the onboard memory, the do-not-send list, with status tags and their sources |
 | `docs/design/screen-app.md` | Design of `kb7screen` and what it still needs measured |
 | `docs/CAPTURE-GUIDE.md` | How captures are made and named |
 | `docs/test-images/` | PNGs with known pixel values, for upload captures |
@@ -84,20 +90,31 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md). For how to contribute, see
   table by table, with the commands `apply` already sends, and a test pins
   that it never sends the reset. The rule changed on 2026-11-29; before
   that the reset was never sent (see `docs/design/defaults.md`).
+  The G703 gets only the requests listed in `docs/G703.md` (a test in
+  `internal/hidpp` fails on any other); nothing is written to it without
+  the player saving or restoring its default settings, every write is read
+  back, its directory sector is never written, its onboard mode is never
+  set, and no firmware feature is ever sent.
 - **Privacy**: raw captures are never committed. `PROTOCOL.md` contains only
   short, reviewed hex excerpts. Keystroke reports stay hidden by default in the
   tooling.
-- **Clean room**: the protocol is derived solely from observing USB traffic of
-  hardware we own (EU Directive 2009/24/EC art. 5(3)). Swarm II binaries,
-  firmware images and assets are not analysed, decompiled or included.
+- **Clean room**: the KB7's protocol is derived solely from observing USB
+  traffic of hardware we own (EU Directive 2009/24/EC art. 5(3)). Swarm II
+  binaries, firmware images and assets are not analysed, decompiled or
+  included. The G703's protocol and memory layout come from the public
+  sources named in `docs/G703.md` (libratbag, Solaar), each checked on the
+  owner's mouse or marked as not checked; no Logitech software, firmware or
+  file is analysed.
 - **Knowledge discipline**: every claim in `PROTOCOL.md` carries a status tag
   (`confirmed` / `observed` / `hypothesis` / `unknown`) and names the capture(s)
   it rests on.
 - **One writer**: only `screen/internal/store` writes the layouts, game
   files, `kb7/settings.toml`, pictures and symbols of the configuration folder (the window process
-  never writes there). Three things in the folder have a writer of their own,
+  never writes there). Four things in the folder have a writer of their own,
   and nothing else writes them: the ledger (`internal/ledger`), the request
-  file (`internal/request`) and `defaults/` (`internal/defaults`).
+  file (`internal/request`), `defaults/` (`internal/defaults`) and
+  `g703/defaults/` (`internal/mouse`, which never replaces them once
+  `defaults.toml` is there).
   Every layout and game file `store` writes starts with
   `layout.Header` (imported pictures and symbols do not). Writes go to `.<name>.tmp-*` and are renamed over the
   target; a file whose bytes Commander's encoding would change is copied to
@@ -146,6 +163,7 @@ go build ./cmd/kb7screen                    # kb7screen, or kb7screen.exe
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build ./cmd/kb7screen   # Linux build
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build ./cmd/kb7screen # Windows build
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags=-H=windowsgui ./cmd/commander # Commander, no console
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build ./cmd/g703              # the G703 tool (not released)
 go run internal/icon/gen/main.go            # regenerate the icon: writes cmd/commander/commander.ico and rsrc_windows_amd64.syso
 ```
 
@@ -314,6 +332,25 @@ episode.
 - **A test that shows nothing needs a control in the same capture.** "No
   report on tap" means nothing unless the same capture also shows a known
   event getting through (for example a dial turn with `0x0e` written).
+- **The G703: other software's answers arrive on the same collections.**
+  G HUB, or any other software, may use the receiver's HID++ collections
+  at the same time. An answer is taken only when its
+  device index, feature index, function and software id (`a`) match the
+  request; everything else that arrives is skipped, and what is queued
+  before a request is read away first.
+- **The G703: little endian in the sector, big endian in a request.** The
+  five DPI steps in the profile sector (bytes 3 to 12) are little endian;
+  the CRC at its end, and every sector, offset, length and value in a HID++
+  request or answer, are big endian.
+- **The G703: the last read of a sector starts at 239, and the last data
+  call is padded.** A sector is 255 bytes and a read gives 16: the reads go
+  0, 16, ..., 224 and then 239, so none reaches past the sector. A write
+  sends 16 data calls of 16 bytes; the last carries 15 bytes of the sector
+  and one byte of padding.
+- **The G703's test sectors are reads of the owner's mouse.** The files in
+  `screen/internal/g703/testdata/` hold the directory, the profile sector
+  as it was before the first write (DPI steps, bindings and the LED entries)
+  and sector `0101`: nothing personal.
 - The `license = "GPL-2.0-or-later"` SPDX string in `pyproject.toml` requires
   setuptools ≥ 77.
 - Captures come from a Windows machine running Swarm II, with the KB7 attached
