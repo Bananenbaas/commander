@@ -14,6 +14,9 @@
 //
 // Interface 2 also carries the keyboard and media key reports. They are
 // dropped unread wherever the operating system delivers them here.
+//
+// On Windows it also opens the two HID++ collections of a Logitech receiver
+// (OpenReports) and moves their reports whole for package hidpp.
 package device
 
 import (

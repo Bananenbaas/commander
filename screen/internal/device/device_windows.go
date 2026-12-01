@@ -155,10 +155,16 @@ func hidPaths() ([]string, error) {
 }
 
 // describe reports whether path is a collection of a KB7, and how it is
-// laid out. It opens the path without read or write access, which is enough
-// for HidD_GetAttributes and HidP_GetCaps and leaves every collection
-// unread, the keyboard ones included.
+// laid out.
 func describe(path string) (collection, bool) {
+	return describeID(path, VendorID, ProductID)
+}
+
+// describeID is describe for any vendor and product. It opens the path
+// without read or write access, which is enough for HidD_GetAttributes and
+// HidP_GetCaps and leaves every collection unread, the keyboard ones
+// included.
+func describeID(path string, vendor, product uint16) (collection, bool) {
 	p, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		return collection{}, false
@@ -171,7 +177,7 @@ func describe(path string) (collection, bool) {
 
 	attrs := hiddAttributes{size: uint32(unsafe.Sizeof(hiddAttributes{}))}
 	r, _, _ := procHidDGetAttributes.Call(uintptr(h), uintptr(unsafe.Pointer(&attrs)))
-	if byte(r) == 0 || attrs.vendorID != VendorID || attrs.productID != ProductID {
+	if byte(r) == 0 || attrs.vendorID != vendor || attrs.productID != product {
 		return collection{}, false
 	}
 	var pp uintptr
