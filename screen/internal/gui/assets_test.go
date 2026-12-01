@@ -913,3 +913,179 @@ func TestWorkDialogLook(t *testing.T) {
 		t.Errorf("the bar that only moves %q does not stand still without motion", still)
 	}
 }
+
+// forbiddenWords are the words docs/UI-TEXT.md replaced: no text a player
+// reads may use them again. The same list guards the Go side, in
+// internal/control.
+var forbiddenWords = []string{
+	"Commander profiles",
+	"keyboard defaults",
+	"Keyboard defaults",
+	"Put Commander profiles back",
+	"Apply buttons",
+	"Buttons applied",
+	"Putting the",
+	"factory layout",
+	"Do not restore",
+	"Do not reset",
+	"Keep the defaults",
+	"No newer version was found",
+	"Writing buttons",
+	"Writing lighting",
+}
+
+// forbiddenAllowed are string literals of the pages that hold a forbidden
+// word and are not read by a player, by page. Each needs a reason. It is
+// empty: no literal of the pages needs one today.
+var forbiddenAllowed = map[string]map[string]string{}
+
+// TestPagesAvoidTheOldWords keeps the words the text guide replaced out of
+// the window: no string literal of a page holds one. Comments are not
+// texts and are not looked at.
+func TestPagesAvoidTheOldWords(t *testing.T) {
+	for _, name := range textPages {
+		if !strings.HasSuffix(name, ".js") {
+			continue
+		}
+		for _, lit := range jsStrings(t, name, page(t, name)) {
+			for _, word := range forbiddenWords {
+				if !strings.Contains(lit, word) {
+					continue
+				}
+				if _, ok := forbiddenAllowed[name][lit]; ok {
+					continue
+				}
+				t.Errorf("%s: %q holds %q, which docs/UI-TEXT.md replaced", name, lit, word)
+			}
+		}
+	}
+	html := regexp.MustCompile(`(?s)<!--.*?-->`).ReplaceAllString(page(t, "index.html"), "")
+	for _, word := range forbiddenWords {
+		if strings.Contains(html, word) {
+			t.Errorf("index.html holds %q, which docs/UI-TEXT.md replaced", word)
+		}
+	}
+}
+
+// TestJSStringsFindsTheTexts checks the reader of string literals on the
+// pages: it finds texts that are known to be there, and none it does not
+// know of in a comment or a regular expression.
+func TestJSStringsFindsTheTexts(t *testing.T) {
+	src := "var a = \"one\"; // \"not two\"\n" +
+		"/* 'not three' */ var b = 'four\\'s';\n" +
+		"var c = x / 2 + y / 3; var d = /\"[a-z]\"/.test(e);\n" +
+		"function f() { return /'/.test(g) ? \"five\" : `six`; }\n"
+	got := strings.Join(jsStrings(t, "sample", src), "|")
+	if want := "one|four's|five|six"; got != want {
+		t.Errorf("jsStrings = %q, want %q", got, want)
+	}
+	app := jsStrings(t, "app.js", page(t, "app.js"))
+	found := false
+	for _, lit := range app {
+		if lit == "Restore Commander settings" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("jsStrings does not find the button Restore Commander settings in app.js")
+	}
+}
+
+// jsStrings returns the string literals of the script src, with their
+// escapes taken away: quoted with ", ' or `. Comments and regular
+// expression literals are skipped. A literal in quotes that runs over a
+// line end means the reader lost its place, which fails the test.
+func jsStrings(t *testing.T, name, src string) []string {
+	t.Helper()
+	var out []string
+	prev := byte(0) // the last character outside spaces, comments and literals
+	word := ""      // the word that ends at prev, when prev ends one
+	for i := 0; i < len(src); {
+		c := src[i]
+		switch {
+		case c == '/' && i+1 < len(src) && src[i+1] == '/':
+			if j := strings.IndexByte(src[i:], '\n'); j >= 0 {
+				i += j
+			} else {
+				i = len(src)
+			}
+			continue
+		case c == '/' && i+1 < len(src) && src[i+1] == '*':
+			if j := strings.Index(src[i+2:], "*/"); j >= 0 {
+				i += j + 4
+			} else {
+				i = len(src)
+			}
+			continue
+		case c == '"' || c == '\'' || c == '`':
+			var b strings.Builder
+			j := i + 1
+			for j < len(src) && src[j] != c {
+				if src[j] == '\\' && j+1 < len(src) {
+					b.WriteByte(src[j+1])
+					j += 2
+					continue
+				}
+				b.WriteByte(src[j])
+				j++
+			}
+			lit := b.String()
+			if c != '`' && strings.ContainsAny(lit, "\r\n") {
+				t.Fatalf("%s: a string literal runs over a line end near byte %d", name, i)
+			}
+			out = append(out, lit)
+			i, prev, word = j+1, c, ""
+			continue
+		case c == '/' && regexStart(prev, word):
+			j, class := i+1, false
+		scan:
+			for j < len(src) && src[j] != '\n' {
+				switch {
+				case src[j] == '\\':
+					j++
+				case src[j] == '[':
+					class = true
+				case src[j] == ']':
+					class = false
+				case src[j] == '/' && !class:
+					break scan
+				}
+				j++
+			}
+			i, prev, word = j+1, '/', ""
+			continue
+		}
+		switch {
+		case c == ' ' || c == '\t' || c == '\r' || c == '\n':
+		case identByte(c):
+			if i > 0 && identByte(src[i-1]) {
+				word += string(c)
+			} else {
+				word = string(c)
+			}
+			prev = c
+		default:
+			prev, word = c, ""
+		}
+		i++
+	}
+	return out
+}
+
+// identByte says whether c can be part of a name or a number.
+func identByte(c byte) bool {
+	return c == '_' || c == '$' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
+}
+
+// regexStart says whether a / after prev, the word that ends there, starts
+// a regular expression rather than a division.
+func regexStart(prev byte, word string) bool {
+	switch word {
+	case "return", "typeof", "case", "in", "of", "delete", "void", "throw", "new", "else", "do":
+		return true
+	}
+	if word != "" {
+		return false
+	}
+	return prev == 0 || strings.IndexByte("(,=:[!&|?{};+-*%<>~^", prev) >= 0
+}
