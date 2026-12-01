@@ -1,0 +1,318 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+// Package mouse is the owner of the Logitech G703 in Commander's process.
+// It opens the mouse on demand and closes it when the work is done, does
+// one thing at a time and has no loop: the mouse needs nothing while nobody
+// changes it. It reads the mouse into one value, writes a profile sector
+// with a read back, keeps the mouse defaults in the configuration folder
+// and writes them back. While G HUB is in charge nothing is written.
+package mouse
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/g703"
+	"github.com/Bananenbaas/commander/screen/internal/hidpp"
+	"github.com/Bananenbaas/commander/screen/internal/procs"
+)
+
+// ID is the mouse's device id in the window's calls.
+const ID = "g703"
+
+var (
+	ErrNotFound   = errors.New("mouse: not found")
+	ErrGHub       = errors.New("mouse: G HUB is in charge")
+	ErrChanged    = errors.New("mouse: the mouse no longer holds what the edit started from")
+	ErrUnreadable = errors.New("mouse: the profile in the mouse cannot be read")
+	ErrNotOffered = errors.New("mouse: the mouse does not offer that value")
+	ErrNoDefaults = errors.New("mouse: no mouse defaults")
+	ErrReadBack   = errors.New("mouse: the mouse did not take the change")
+)
+
+// Owner is Commander's G703.
+type Owner struct {
+	Dir     string // the configuration folder
+	Version string // for defaults.toml; "dev" when empty
+	Open    func() (*hidpp.Device, error)
+	// Running reports which of the named processes run. nil, or an error,
+	// counts as G HUB running: nothing is written then.
+	Running func(names []string) (map[string]bool, error)
+	Now     func() time.Time                 // nil: time.Now
+	Logf    func(format string, args ...any) // nil discards
+
+	mu          sync.Mutex // one piece of work at a time
+	otherLogged bool       // another device was logged
+}
+
+// Reading is the mouse as read.
+type Reading struct {
+	Found    bool
+	Name     string
+	Protocol string // "4.2"
+	Mode     byte
+	// GHub: the mouse reads mode 02, a G HUB process runs, or the
+	// processes could not be listed. Nothing is written then.
+	GHub     bool
+	Sector   uint16        // the profile sector shown
+	Base     []byte        // its 255 bytes as read
+	Readable bool          // the CRC of Base matches
+	Profile  *g703.Profile // nil unless Readable
+	Defaults bool          // the mouse defaults exist
+	Info     Info
+}
+
+func (o *Owner) logf(format string, args ...any) {
+	if o.Logf != nil {
+		o.Logf(format, args...)
+	}
+}
+
+func (o *Owner) now() time.Time {
+	if o.Now != nil {
+		return o.Now()
+	}
+	return time.Now()
+}
+
+func (o *Owner) version() string {
+	if o.Version == "" {
+		return "dev"
+	}
+	return o.Version
+}
+
+// ghubRunning reports whether a G HUB process runs, or whether that cannot
+// be known.
+func (o *Owner) ghubRunning() bool {
+	if o.Running == nil {
+		return true
+	}
+	running, err := o.Running(procs.GHub)
+	if err != nil {
+		return true
+	}
+	for _, name := range procs.GHub {
+		if running[name] {
+			return true
+		}
+	}
+	return false
+}
+
+// gone reports whether err means that the mouse cannot be reached: no
+// answer, or the receiver answering for it.
+func gone(err error) bool {
+	if errors.Is(err, hidpp.ErrTimeout) {
+		return true
+	}
+	var he *hidpp.Error
+	return errors.As(err, &he) && he.Legacy
+}
+
+// notFound turns an error that means the mouse is gone into ErrNotFound.
+func notFound(err error) error {
+	if err != nil && gone(err) {
+		return fmt.Errorf("%w: %v", ErrNotFound, err)
+	}
+	return err
+}
+
+// conn is an open connection to the supported mouse.
+type conn struct {
+	d        *hidpp.Device
+	name     string
+	protocol string
+}
+
+// supported reports whether the description is the one of the measured
+// G703.
+func supported(name string, desc hidpp.Description) bool {
+	return strings.HasPrefix(name, "G703") &&
+		desc.MemoryModel == 1 && desc.ProfileFormat == 4 && desc.MacroFormat == 1 &&
+		desc.Buttons == g703.Buttons && desc.SectorSize == g703.SectorSize
+}
+
+// open opens the mouse and makes sure it is the supported one: one ping,
+// its name and the onboard description. ErrNotFound (wrapped) when it is
+// not there or is another device; the connection is closed then.
+func (o *Owner) open() (*conn, error) {
+	if o.Open == nil {
+		return nil, ErrNotFound
+	}
+	d, err := o.Open()
+	if errors.Is(err, hidpp.ErrNotFound) || errors.Is(err, hidpp.ErrUnsupported) {
+		return nil, fmt.Errorf("%w: %v", ErrNotFound, err)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("mouse: %w", err)
+	}
+	fail := func(err error) (*conn, error) {
+		d.Close()
+		return nil, err
+	}
+	major, minor, err := d.Ping()
+	if err != nil {
+		return fail(notFound(err))
+	}
+	// A device without the name or the onboard profiles is another device.
+	name, err := d.Name()
+	if err != nil && !errors.Is(err, hidpp.ErrNoFeature) {
+		return fail(notFound(err))
+	}
+	var desc hidpp.Description
+	if err == nil {
+		desc, err = d.OnboardDescription()
+		if err != nil && !errors.Is(err, hidpp.ErrNoFeature) {
+			return fail(notFound(err))
+		}
+	}
+	if err != nil || !supported(name, desc) {
+		if !o.otherLogged {
+			o.otherLogged = true
+			o.logf("mouse: another device answers on the receiver: %q", name)
+		}
+		return fail(fmt.Errorf("%w: another device answers on the receiver", ErrNotFound))
+	}
+	return &conn{d: d, name: name, protocol: fmt.Sprintf("%d.%d", major, minor)}, nil
+}
+
+// readDirectory reads sector 0000. entries is nil when it cannot be
+// parsed.
+func readDirectory(d *hidpp.Device) (raw []byte, entries []g703.Entry, err error) {
+	raw, err = d.ReadSector(0x0000, g703.SectorSize)
+	if err != nil {
+		return nil, nil, err
+	}
+	entries, err = g703.ParseDirectory(raw)
+	if err != nil {
+		return raw, nil, nil
+	}
+	return raw, entries, nil
+}
+
+// enabled reports whether sector is an enabled profile of the directory.
+// Sector 0000, the directory itself, never is.
+func enabled(entries []g703.Entry, sector uint16) bool {
+	if sector == 0 {
+		return false
+	}
+	for _, e := range entries {
+		if e.Sector == sector && e.Enabled {
+			return true
+		}
+	}
+	return false
+}
+
+// shown is the profile sector the page shows: the current one when it is
+// enabled in the directory, else the first enabled entry; 0 for none.
+func shown(entries []g703.Entry, current uint16) uint16 {
+	if enabled(entries, current) {
+		return current
+	}
+	for _, e := range entries {
+		if enabled(entries, e.Sector) {
+			return e.Sector
+		}
+	}
+	return 0
+}
+
+// withDefaults sets whether the mouse defaults exist.
+func (o *Owner) withDefaults(r Reading) Reading {
+	if o.Dir == "" {
+		return r
+	}
+	have, err := haveDefaults(o.Dir)
+	r.Defaults = have && err == nil
+	if r.Defaults {
+		r.Info, _ = ReadDefaultsInfo(o.Dir)
+	}
+	return r
+}
+
+// readOn reads the mouse on an open connection: the mode, the current
+// profile, the directory and the profile sector shown.
+func (o *Owner) readOn(c *conn, ghub bool) (Reading, error) {
+	r := o.withDefaults(Reading{Found: true, Name: c.name, Protocol: c.protocol})
+	mode, err := c.d.OnboardMode()
+	if err != nil {
+		return Reading{}, err
+	}
+	r.Mode = mode
+	r.GHub = ghub || mode != hidpp.ModeOnboard
+	current, err := c.d.CurrentProfile()
+	if err != nil {
+		return Reading{}, err
+	}
+	_, entries, err := readDirectory(c.d)
+	if err != nil {
+		return Reading{}, err
+	}
+	r.Sector = shown(entries, current)
+	if r.Sector != 0 {
+		r.Base, err = c.d.ReadSector(r.Sector, g703.SectorSize)
+		if err != nil {
+			return Reading{}, err
+		}
+		if p, err := g703.Parse(r.Base); err == nil {
+			r.Profile, r.Readable = p, true
+		}
+	}
+	o.logf("mouse: read sector %04x, mode %02x", r.Sector, mode)
+	return r, nil
+}
+
+// fresh reads the mouse again on c for an outcome; a failure gives a
+// Reading that is not Found.
+func (o *Owner) fresh(c *conn, ghub bool) Reading {
+	r, err := o.readOn(c, ghub)
+	if err != nil {
+		return o.withDefaults(Reading{})
+	}
+	return r
+}
+
+// Check reports whether the mouse answers: one ping.
+func (o *Owner) Check() bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.Open == nil {
+		return false
+	}
+	d, err := o.Open()
+	if err != nil {
+		return false
+	}
+	defer d.Close()
+	_, _, err = d.Ping()
+	return err == nil
+}
+
+// Read reads the mouse into one value. A mouse that is not there is a
+// Reading with Found false and no error.
+func (o *Owner) Read() (Reading, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	ghub := o.ghubRunning()
+	c, err := o.open()
+	if errors.Is(err, ErrNotFound) {
+		return o.withDefaults(Reading{}), nil
+	}
+	if err != nil {
+		return Reading{}, err
+	}
+	defer c.d.Close()
+	r, err := o.readOn(c, ghub)
+	if err != nil && gone(err) {
+		return o.withDefaults(Reading{}), nil
+	}
+	if err != nil {
+		return Reading{}, fmt.Errorf("mouse: %w", err)
+	}
+	return r, nil
+}

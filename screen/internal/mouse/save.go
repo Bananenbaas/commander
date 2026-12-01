@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package mouse
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/g703"
+	"github.com/Bananenbaas/commander/screen/internal/hidpp"
+)
+
+// Edit is what the player wants a profile sector to hold, with the bytes
+// the edit started from.
+type Edit struct {
+	Sector      uint16
+	Base        []byte // what the edit started from
+	RateMillis  byte
+	DPI         [g703.DPISteps]uint16
+	DefaultStep int
+	Buttons     [g703.Buttons]g703.Binding
+}
+
+// Outcome is what a save did.
+type Outcome struct {
+	Written       bool    // false when the edit changes nothing
+	DefaultsSaved bool    // the mouse defaults were saved by this call
+	Reading       Reading // the mouse after the work; not Found when it was not read
+}
+
+// errDiffers is a read back that is not what was written.
+var errDiffers = errors.New("the read back differs")
+
+// writeChecked writes data whole into sector and reads it back.
+func writeChecked(d *hidpp.Device, sector uint16, data []byte) error {
+	if err := d.WriteSector(sector, data); err != nil {
+		return err
+	}
+	back, err := d.ReadSector(sector, len(data))
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(back, data) {
+		return errDiffers
+	}
+	return nil
+}
+
+// Save writes the edit into the mouse. Every refusal comes before the
+// first write request: the mouse not found, G HUB in charge, a sector that
+// is not what the edit started from, a bad check value, Left or Right
+// click changed, a value the mouse does not offer, the mouse defaults that
+// could not be saved. The first save of a folder saves the mouse defaults
+// before it writes. The sector is read back; when it differs, what it held
+// before is written back once and the error wraps ErrReadBack.
+func (o *Owner) Save(e Edit) (Outcome, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	out, err := o.save(e)
+	if err != nil {
+		o.logf("mouse: save: %v", err)
+	}
+	return out, err
+}
+
+func (o *Owner) save(e Edit) (Outcome, error) {
+	if err := g703.Check(e.Base); errors.Is(err, g703.ErrSize) {
+		return Outcome{}, fmt.Errorf("mouse: what the edit started from: %w", err)
+	}
+	ghub := o.ghubRunning()
+	if ghub {
+		return Outcome{}, ErrGHub
+	}
+	c, err := o.open()
+	if err != nil {
+		return Outcome{}, err
+	}
+	defer c.d.Close()
+	d := c.d
+	refuse := func(err error) (Outcome, error) {
+		return Outcome{Reading: o.fresh(c, ghub)}, err
+	}
+
+	mode, err := d.OnboardMode()
+	if err != nil {
+		return Outcome{}, notFound(err)
+	}
+	if mode != hidpp.ModeOnboard {
+		return refuse(ErrGHub)
+	}
+	directory, entries, err := readDirectory(d)
+	if err != nil {
+		return Outcome{}, notFound(err)
+	}
+	if !enabled(entries, e.Sector) {
+		return refuse(fmt.Errorf("%w: sector %04x is not an enabled profile", ErrChanged, e.Sector))
+	}
+	held, err := d.ReadSector(e.Sector, g703.SectorSize)
+	if err != nil {
+		return Outcome{}, notFound(err)
+	}
+	if !bytes.Equal(held, e.Base) {
+		return refuse(ErrChanged)
+	}
+	p, err := g703.Parse(e.Base)
+	if err != nil {
+		return refuse(fmt.Errorf("%w: %v", ErrUnreadable, err))
+	}
+
+	for i, b := range e.Buttons {
+		if err := p.SetButton(i, b); err != nil {
+			return refuse(err)
+		}
+	}
+	// The values the mouse offers are not read yet: the DPI steps and the
+	// report rate stay as they are.
+	if e.DPI != p.DPI() {
+		return refuse(fmt.Errorf("%w: the DPI steps cannot be changed yet", ErrNotOffered))
+	}
+	if e.RateMillis != p.RateMillis() {
+		return refuse(fmt.Errorf("%w: the report rate cannot be changed yet", ErrNotOffered))
+	}
+	if err := p.SetDefaultStep(e.DefaultStep); err != nil {
+		return refuse(fmt.Errorf("%w: %v", ErrNotOffered, err))
+	}
+	next := p.Bytes()
+	if bytes.Equal(next, e.Base) {
+		return Outcome{Reading: o.fresh(c, ghub)}, nil
+	}
+
+	saved := false
+	have, err := haveDefaults(o.Dir)
+	if err == nil && !have {
+		err = o.saveDefaults(d, directory, entries, e.Sector, e.Base, SourceMouse, o.now())
+		saved = err == nil
+	}
+	if err != nil {
+		return refuse(fmt.Errorf("mouse: the mouse defaults could not be saved, nothing was written: %w", err))
+	}
+
+	werr := writeChecked(d, e.Sector, next)
+	if werr == nil {
+		if err := d.SetCurrentProfile(e.Sector); err != nil {
+			return Outcome{Written: true, DefaultsSaved: saved, Reading: o.fresh(c, ghub)},
+				fmt.Errorf("mouse: sector %04x was written and read back, but the mouse did not load it: %w", e.Sector, err)
+		}
+		o.logf("mouse: sector %04x written and read back", e.Sector)
+		return Outcome{Written: true, DefaultsSaved: saved, Reading: o.fresh(c, ghub)}, nil
+	}
+
+	// What the mouse held before is written back, once.
+	rerr := writeChecked(d, e.Sector, e.Base)
+	serr := d.SetCurrentProfile(e.Sector)
+	out := Outcome{DefaultsSaved: saved, Reading: o.fresh(c, ghub)}
+	if rerr != nil {
+		return out, fmt.Errorf("%w (%v), and writing back what it held before failed too: %v", ErrReadBack, werr, rerr)
+	}
+	o.logf("mouse: sector %04x: the read back differs; what it held before was written back", e.Sector)
+	if serr != nil {
+		return out, fmt.Errorf("%w (%v); what it held before was written back, but the mouse did not load it: %v", ErrReadBack, werr, serr)
+	}
+	return out, fmt.Errorf("%w (%v); what it held before was written back", ErrReadBack, werr)
+}
+
+// saveDefaults saves the directory and every enabled profile sector as
+// the mouse defaults: sector as given, the others read from the mouse.
+func (o *Owner) saveDefaults(d *hidpp.Device, directory []byte, entries []g703.Entry, sector uint16, data []byte, source string, taken time.Time) error {
+	s := Snapshot{Directory: directory, Sectors: map[uint16][]byte{sector: bytes.Clone(data)}}
+	for _, en := range entries {
+		if _, ok := s.Sectors[en.Sector]; ok || !enabled(entries, en.Sector) {
+			continue
+		}
+		b, err := d.ReadSector(en.Sector, g703.SectorSize)
+		if err != nil {
+			return err
+		}
+		s.Sectors[en.Sector] = b
+	}
+	if err := SaveDefaults(o.Dir, s, Info{Taken: taken, Version: o.version(), Source: source}); err != nil {
+		return err
+	}
+	o.logf("mouse: mouse defaults saved (%d sectors)", len(s.Sectors))
+	return nil
+}

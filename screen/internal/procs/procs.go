@@ -9,6 +9,11 @@ import "strings"
 // kb7screen.
 var Swarm = []string{"Turtle Beach Swarm II.exe", "Turtle Beach Device Service.exe"}
 
+// GHub lists the Logitech G HUB processes that are in charge of the mouse
+// while they run. lghub_updater and logi_lamparray_service are not among
+// them: they run on while G HUB is closed.
+var GHub = []string{"lghub.exe", "lghub_agent.exe"}
+
 // commLen is the longest process name the Linux kernel keeps in comm.
 const commLen = 15
 

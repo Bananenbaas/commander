@@ -10,8 +10,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/g703"
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
+	"github.com/Bananenbaas/commander/screen/internal/mouse"
+	"github.com/Bananenbaas/commander/screen/internal/mouse/mousetest"
 )
 
 var (
@@ -266,13 +270,110 @@ func TestUsage(t *testing.T) {
 	}
 }
 
-func TestImportDefaultsIsNotBuiltYet(t *testing.T) {
-	var out, errOut bytes.Buffer
-	open := func() (*hidpp.Device, error) { t.Fatal("opened"); return nil, nil }
-	if code := realMain([]string{"import-defaults", "x", "y"}, &out, &errOut, open, names); code != 1 {
-		t.Fatalf("exit %d, want 1", code)
+const testdata = "../../internal/g703/testdata"
+
+// todaysMouse is the measured mouse holding Scroll Lock on Back, as the
+// owner's mouse does since 2026-11-30.
+func todaysMouse(t *testing.T) *hidpp.FakeMouse {
+	t.Helper()
+	m := mousetest.Measured(t, testdata)
+	p, err := g703.Parse(m.Sectors[1])
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(errOut.String(), "not built yet") {
-		t.Fatalf("stderr %q", errOut.String())
+	if err := p.SetButton(g703.ButtonBack, g703.Binding{Kind: g703.KindKey, Usage: 0x47}); err != nil {
+		t.Fatal(err)
+	}
+	m.Sectors[1] = p.Bytes()
+	return m
+}
+
+func TestImportDefaultsCommand(t *testing.T) {
+	m := todaysMouse(t)
+	config := t.TempDir()
+	backup := filepath.Join(testdata, "sector-0001.bin")
+	code, out, errOut := run(t, m, "import-defaults", config, backup, "--taken", "2026-11-30")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if want := "Mouse defaults saved from " + backup + " for sector 0001.\n"; out != want {
+		t.Fatalf("printed %q, want %q", out, want)
+	}
+	s, info, err := mouse.LoadDefaults(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _ := os.ReadFile(backup)
+	if !bytes.Equal(s.Sectors[1], want) || info.Source != mouse.SourceFile {
+		t.Fatalf("defaults %+v", info)
+	}
+	if y, mo, d := info.Taken.Date(); y != 2026 || mo != 11 || d != 30 {
+		t.Errorf("taken %v", info.Taken)
+	}
+	if len(m.Writes()) != 0 {
+		t.Fatal("the import wrote to the mouse")
+	}
+	for _, tr := range m.Transports() {
+		if !tr.Closed() {
+			t.Fatal("the mouse was left open")
+		}
+	}
+}
+
+func TestImportDefaultsWithASector(t *testing.T) {
+	m := todaysMouse(t)
+	config := t.TempDir()
+	code, out, errOut := run(t, m, "import-defaults", config, filepath.Join(testdata, "sector-0001.bin"), "--sector", "1")
+	if code != 0 || !strings.HasSuffix(out, " for sector 0001.\n") {
+		t.Fatalf("exit %d: %s%s", code, out, errOut)
+	}
+	if _, info, err := mouse.LoadDefaults(config); err != nil || time.Since(info.Taken) > time.Hour {
+		t.Fatalf("taken %v, %v; want today", info.Taken, err)
+	}
+}
+
+func TestImportDefaultsNeedsItsArguments(t *testing.T) {
+	config := t.TempDir()
+	for _, args := range [][]string{
+		{"import-defaults"},
+		{"import-defaults", config},
+		{"import-defaults", config, "a", "b"},
+		{"import-defaults", config, "a", "--taken", "30-11-2026"},
+		{"import-defaults", config, "a", "--sector", "x"},
+		{"import-defaults", config, "a", "--sector", "70000"},
+	} {
+		var out, errOut bytes.Buffer
+		open := func() (*hidpp.Device, error) { t.Fatal("opened"); return nil, nil }
+		if code := realMain(args, &out, &errOut, open, names); code != 2 {
+			t.Fatalf("%v: exit %d, want 2", args, code)
+		}
+		if !strings.Contains(errOut.String(), "import-defaults <config-folder>") {
+			t.Fatalf("%v: no usage: %q", args, errOut.String())
+		}
+	}
+}
+
+func TestImportDefaultsRefusal(t *testing.T) {
+	m := todaysMouse(t)
+	config := t.TempDir()
+	backup := filepath.Join(testdata, "sector-0001.bin")
+	if code, _, errOut := run(t, m, "import-defaults", config, backup); code != 0 {
+		t.Fatalf("first import: exit %d: %s", code, errOut)
+	}
+	code, out, errOut := run(t, m, "import-defaults", config, backup)
+	if code != 1 || out != "" || !strings.Contains(errOut, "defaults") {
+		t.Fatalf("second import: exit %d, out %q, err %q", code, out, errOut)
+	}
+
+	var o, e bytes.Buffer
+	open := func() (*hidpp.Device, error) { t.Fatal("opened"); return nil, nil }
+	missing := filepath.Join(t.TempDir(), "missing")
+	if code := realMain([]string{"import-defaults", missing, backup}, &o, &e, open, names); code != 1 || e.Len() == 0 {
+		t.Fatalf("a missing folder: exit %d, %q", code, e.String())
+	}
+	o.Reset()
+	e.Reset()
+	if code := realMain([]string{"import-defaults", config, filepath.Join(config, "nope.bin")}, &o, &e, open, names); code != 1 || e.Len() == 0 {
+		t.Fatalf("a missing file: exit %d, %q", code, e.String())
 	}
 }

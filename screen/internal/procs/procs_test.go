@@ -46,6 +46,20 @@ func TestMatch(t *testing.T) {
 	}
 }
 
+func TestGHubNames(t *testing.T) {
+	if len(GHub) != 2 || GHub[0] != "lghub.exe" || GHub[1] != "lghub_agent.exe" {
+		t.Fatalf("GHub = %q", GHub)
+	}
+	got := match([]string{"lghub.exe", "lghub_updater.exe", "logi_lamparray_service.exe"}, GHub)
+	if !got["lghub.exe"] || got["lghub_agent.exe"] {
+		t.Fatalf("G HUB open: %v", got)
+	}
+	got = match([]string{"lghub_updater.exe"}, GHub)
+	if got["lghub.exe"] || got["lghub_agent.exe"] {
+		t.Fatalf("G HUB closed: %v", got)
+	}
+}
+
 func TestMatchKeysAndMultiple(t *testing.T) {
 	wanted := []string{"A.exe", "b", "Missing"}
 	got := match([]string{"a", "B.EXE"}, wanted)

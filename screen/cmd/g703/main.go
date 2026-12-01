@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 // Command g703 is a console tool for the Logitech G703 on its receiver,
-// for the owner's measurements. It is not released with Commander.
+// for the owner's measurements and for taking a sector file kept from
+// before a write as the mouse defaults. It is not released with Commander.
 package main
 
 import (
@@ -26,7 +27,11 @@ const usageText = `Usage:
 
   g703 import-defaults <config-folder> <sector-file> [--sector N] [--taken YYYY-MM-DD]
       Makes a sector file kept from before a write the mouse defaults in
-      Commander's configuration folder. It only reads the mouse.
+      Commander's configuration folder. It only reads the mouse. It refuses
+      when the folder holds mouse defaults already, and a file that differs
+      from what the mouse holds outside the button bindings. --sector is
+      the profile sector in hex (0001); without it, the profile in use.
+      --taken is the day the file was kept; without it, today.
 `
 
 func main() {
@@ -60,8 +65,7 @@ func realMain(args []string, stdout, stderr io.Writer, open func() (*hidpp.Devic
 	case "measure":
 		return runMeasure(args[1:], stdout, stderr, open, procNames)
 	case "import-defaults":
-		fmt.Fprintln(stderr, "g703: import-defaults is not built yet")
-		return 1
+		return runImportDefaults(args[1:], stdout, stderr, open)
 	}
 	fmt.Fprintf(stderr, "g703: unknown command %q\n\n%s", args[0], usageText)
 	return 2
