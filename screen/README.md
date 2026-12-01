@@ -393,7 +393,7 @@ empty positions left dark; page 2 or 3 with buttons gets its own
 `panel-<profile>-<page>.png`. It is the quickest way to check titles and
 symbols before anything is sent to the keyboard.
 
-`apply` and `restore` report which pictures were uploaded and which were
+`apply` and `restore` report which pictures were sent and which were
 already in place, which positions were restored (as `profile P page G position
 N`), and any notes. Pictures that did not change are never sent again, so a
 second `apply` of an unchanged folder is fast. While they work, `apply` and
