@@ -97,7 +97,7 @@
   function saveNotes(res, rest) {
     var lines = ["Saved."];
     if (res.change === "apply" && !rest) {
-      lines.push("Putting the buttons on the KB7");
+      lines.push("Saving to the KB7");
     } else if (res.change === "reload") {
       lines.push("Commander uses the new steps now");
     }
@@ -455,7 +455,7 @@
         drawGrid();
       }, function (err) {
         delete drawing[key];
-        pngs[key] = { error: api.plainError("Cannot draw this button", err) };
+        pngs[key] = { error: api.plainError("Could not draw this button", err) };
         drawGrid();
       });
     }
@@ -1551,7 +1551,7 @@
         ed.selected = first.position;
       }
       ed.notes = [];
-      ed.barError = "Not saved: a button needs a fix.";
+      ed.barError = "Could not save: a button needs a fix.";
       draw();
     }
 

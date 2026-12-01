@@ -21,10 +21,10 @@ func TestProgressText(t *testing.T) {
 		{apply.Progress{Stage: apply.StagePictures, Done: 6, Total: 13}, "Sending pictures to the KB7: 7 of 13"},
 		{apply.Progress{Stage: apply.StagePictures, Done: 0, Total: 1}, "Sending pictures to the KB7: 1 of 1"},
 		{apply.Progress{Stage: apply.StagePictures, Done: 13, Total: 13}, "Sending pictures to the KB7: 13 of 13"},
-		{apply.Progress{Stage: apply.StageButtons, Done: 1, Total: 3}, "Writing buttons: profile 2 of 3"},
-		{apply.Progress{Stage: apply.StageStored}, "Writing lighting and names"},
-		{apply.Progress{Stage: apply.StageDefaults, Done: 1, Total: 5}, "Restoring keyboard defaults: profile 2 of 5"},
-		{apply.Progress{Stage: apply.StageDefaults, Done: 0, Total: 5}, "Restoring keyboard defaults: profile 1 of 5"},
+		{apply.Progress{Stage: apply.StageButtons, Done: 1, Total: 3}, "Saving buttons: profile 2 of 3"},
+		{apply.Progress{Stage: apply.StageStored}, "Saving lighting and names"},
+		{apply.Progress{Stage: apply.StageDefaults, Done: 1, Total: 5}, "Restoring default settings: profile 2 of 5"},
+		{apply.Progress{Stage: apply.StageDefaults, Done: 0, Total: 5}, "Restoring default settings: profile 1 of 5"},
 		{apply.Progress{Stage: apply.StageFinishing}, "Finishing"},
 		{apply.Progress{}, ""},
 		{apply.Progress{Stage: "something new", Done: 1, Total: 2}, ""},
@@ -46,12 +46,12 @@ func TestStatusTextWithProgress(t *testing.T) {
 		t.Errorf("StatusText of an Apply with progress = %q, want %q", got, want)
 	}
 	st = supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true, Progress: apply.Progress{Stage: apply.StageDefaults, Done: 1, Total: 5}}
-	if got, want := StatusText(st), "Restoring keyboard defaults: profile 2 of 5"; got != want {
+	if got, want := StatusText(st), "Restoring default settings: profile 2 of 5"; got != want {
 		t.Errorf("StatusText of the defaults with progress = %q, want %q", got, want)
 	}
 	// A stage this Commander has no line for leaves the status as it was.
 	st.Progress = apply.Progress{Stage: "something new"}
-	if got, want := StatusText(st), "working on the KB7"; got != want {
+	if got, want := StatusText(st), "Working on the KB7"; got != want {
 		t.Errorf("StatusText with an unknown stage = %q, want %q", got, want)
 	}
 	// Progress means nothing outside the work.

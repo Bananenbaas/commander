@@ -669,7 +669,7 @@
       }
       if (kb.rest && !st.failed) {
         // Commander leaves the keyboard alone: its own words ("KB7 on
-        // keyboard defaults" or "KB7 not in use by Commander"), and no
+        // default settings" or "KB7 not in use by Commander"), and no
         // green dot.
         cls = "dot";
         text = str(st.status);
@@ -737,7 +737,7 @@
   // and the defaults were restored otherwise.
   function restSub(kind) {
     if (kind === "asis") return "not in use by Commander";
-    return kind === "factory" ? "on factory settings" : "on keyboard defaults";
+    return kind === "factory" ? "on factory settings" : "on default settings";
   }
 
   function renderNav() {
@@ -747,7 +747,7 @@
     var desk = st.desktop || {};
     var active = activeGame();
     var onDesktop = keyboard().connected && active < 0;
-    kids.push(navItem("desktop", str(desk.name) || "Desktop", onDesktop ? "default \u00b7 active" : "default"));
+    kids.push(navItem("desktop", str(desk.name) || "Desktop", onDesktop ? "active" : ""));
     games().forEach(function (g, i) {
       kids.push(navItem("game:" + str(g.id), gameName(g), i === active ? "active" : ""));
     });
@@ -919,7 +919,7 @@
 
   // The line after a save made while Commander is not using the KB7: the
   // files are written, the keyboard is left alone.
-  var REST_SAVED = "Saved. It goes on the KB7 when you put your Commander profiles back.";
+  var REST_SAVED = "Saved. It goes to the KB7 when you restore your Commander settings.";
   var restSaved = el("p", "note restsaved");
   restSaved.setAttribute("aria-live", "polite");
   restSaved.hidden = true;
@@ -1094,7 +1094,7 @@
 
   // The notice says that the keyboard does not have the profiles, and then
   // why, as Commander gives it with the state.
-  var NOTICE = "The KB7 no longer has your Commander profiles.";
+  var NOTICE = "The KB7 no longer has your Commander settings.";
   var NOTICE_WHY = {
     found: "Other software changed it, or it was reset.",
     unfinished: "Commander's last change to it did not finish."
@@ -1181,8 +1181,8 @@
   }
   notice.appendChild(noticeText);
   var noticeBtns = [
-    noticeButton("notice:putProfilesBack", "btn primary", "Put Commander profiles back", "putProfilesBack", "Could not put the Commander profiles back"),
-    noticeButton("notice:keepAsIs", "btn", "Keep the keyboard as it is", "keepAsIs", "Could not keep the keyboard as it is")
+    noticeButton("notice:putProfilesBack", "btn primary", "Restore Commander settings", "putProfilesBack", "Could not restore the Commander settings"),
+    noticeButton("notice:keepAsIs", "btn", "Keep the KB7 as it is", "keepAsIs", "Could not keep the KB7 as it is")
   ];
   notice.appendChild(noticeActs);
   notice.appendChild(noticeNote);
@@ -1242,7 +1242,7 @@
     }
     if (str(st.loadError)) {
       var banner = el("div", "banner");
-      banner.appendChild(el("strong", "", "The configuration could not be read"));
+      banner.appendChild(el("strong", "", "Could not read the configuration folder"));
       banner.appendChild(el("span", "", st.loadError));
       out.push(banner);
     }
@@ -1397,7 +1397,7 @@
         }
       } else {
         panel = el("div", "tabpanel");
-        panel.appendChild(el("p", "note error", "The Mixer tab could not be loaded."));
+        panel.appendChild(el("p", "note error", "Could not load the Mixer tab."));
       }
     } else if (app.tab === "defaults") {
       // The defaults are the keyboard's, not the configuration's: the tab
@@ -1409,7 +1409,7 @@
         }
       } else {
         panel = el("div", "tabpanel");
-        panel.appendChild(el("p", "note error", "The Defaults tab could not be loaded."));
+        panel.appendChild(el("p", "note error", "Could not load the Defaults tab."));
       }
     } else if (str(st.loadError)) {
       panel = el("div", "tabpanel");
@@ -1461,7 +1461,7 @@
 
   function gamePage(id) {
     if (!game) {
-      return [el("p", "note error", "The game profile pages could not be loaded.")];
+      return [el("p", "note error", "Could not load the game profiles.")];
     }
     game.show(id);
     var out = [game.head];
@@ -1717,7 +1717,7 @@
         run("checkUpdate", "checkUpdate", undefined, function (result) {
           setUpdate(result);
           if (!(result && str(result.available)) && !(result && result.current === "dev")) {
-            setNote("checkUpdate", "No newer version was found.", false);
+            setNote("checkUpdate", "Commander is up to date.", false);
           }
         });
       }));

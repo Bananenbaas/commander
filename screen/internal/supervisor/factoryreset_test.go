@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	resetNotStarted = "the factory reset did not start: "
+	resetNotStarted = "Could not factory reset the KB7: "
 	resetNoAnswer   = "the factory reset was sent, but the keyboard did not answer afterwards: "
 )
 
@@ -47,7 +47,7 @@ func TestFactoryResetRests(t *testing.T) {
 		t.Fatalf("rest marker %q, want factory", got)
 	}
 	st := f.last()
-	if FactoryResetNote != "the KB7 is reset to factory settings" {
+	if FactoryResetNote != "The KB7 is on factory settings" {
 		t.Errorf("FactoryResetNote = %q", FactoryResetNote)
 	}
 	if st.Note != FactoryResetNote {

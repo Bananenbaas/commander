@@ -29,11 +29,11 @@ func TestProgressLines(t *testing.T) {
 		apply.ReportProgress(ctx, p)
 	}
 	want := "Sending pictures to the KB7: 1 of 2\n" +
-		"Writing buttons: profile 1 of 2\n" +
+		"Saving buttons: profile 1 of 2\n" +
 		"Sending pictures to the KB7: 2 of 2\n" +
-		"Writing buttons: profile 2 of 2\n" +
-		"Writing lighting and names\n" +
-		"Restoring keyboard defaults: profile 5 of 5\n" +
+		"Saving buttons: profile 2 of 2\n" +
+		"Saving lighting and names\n" +
+		"Restoring default settings: profile 5 of 5\n" +
 		"Finishing\n"
 	if got := out.String(); got != want {
 		t.Errorf("printed:\n%s\nwant:\n%s", got, want)

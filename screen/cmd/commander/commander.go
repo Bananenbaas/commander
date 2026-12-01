@@ -43,14 +43,14 @@ const (
 	// failedTitle is the balloon title when no loop runs.
 	failedTitle = "KB7 stopped: choose Reload configuration once fixed"
 	// unplugTitle is the balloon title after an interrupted upload.
-	unplugTitle = "Unplug the keyboard and plug it back in."
+	unplugTitle = "Unplug the KB7 and plug it back in."
 	// replugTitle and replugText make the balloon shown when the keyboard
 	// stops answering.
-	replugTitle = "Keyboard not answering"
-	replugText  = "Unplug the keyboard and plug it back in."
-	// applyingTitle and applyingText make the balloon shown when Apply
-	// buttons starts.
-	applyingTitle = "Applying buttons and lighting"
+	replugTitle = "KB7 not answering"
+	replugText  = "Unplug the KB7 and plug it back in."
+	// applyingTitle and applyingText make the balloon shown when Save to
+	// the KB7 starts.
+	applyingTitle = "Saving to the KB7"
 	applyingText  = "Keep the keyboard plugged in; it does not type while pictures upload."
 	// changedTitle is the title of the balloon shown when the keyboard does
 	// not hold Commander's layout; changedText makes its text. The choice
@@ -63,7 +63,7 @@ const (
 // window's notice, left out when the reason is not known) and where to
 // choose what to do.
 func changedText(by string) string {
-	text := "The KB7 no longer has your Commander profiles."
+	text := "The KB7 no longer has your Commander settings."
 	switch by {
 	case defaults.ChangedFound:
 		text += " Other software changed it, or it was reset."
@@ -255,7 +255,7 @@ func outcomeBalloons(prev, st supervisor.State) []balloon {
 		// Apply asked at rest.
 		return []balloon{{appTitle, st.Note}}
 	case st.Note != "":
-		return []balloon{{"Buttons applied", st.Note}}
+		return []balloon{{"Saved to the KB7", st.Note}}
 	}
 	return nil
 }

@@ -199,9 +199,9 @@ func refuseWhileRun(dir string) error {
 // defaults restored, with the keyboard kept as it is, and after a factory
 // reset.
 var (
-	errAtRest        = errors.New("the KB7 is on its defaults and Commander is not using it; kb7screen apply <config> --full puts the Commander profiles on it again")
-	errAtRestAsIs    = errors.New("Commander is not using the KB7; kb7screen apply <config> --full puts the Commander profiles on it again")
-	errAtRestFactory = errors.New("the KB7 is on factory settings and Commander is not using it; kb7screen apply <config> --full puts the Commander profiles on it again")
+	errAtRest        = errors.New("the KB7 is on its defaults and Commander is not using it; kb7screen apply <config> --full restores your Commander settings")
+	errAtRestAsIs    = errors.New("Commander is not using the KB7; kb7screen apply <config> --full restores your Commander settings")
+	errAtRestFactory = errors.New("the KB7 is on factory settings and Commander is not using it; kb7screen apply <config> --full restores your Commander settings")
 )
 
 // refuseAtRest refuses a plain apply while the folder is at rest, and
@@ -247,7 +247,7 @@ func applied(stdout io.Writer, dir string, rest bool, err error) error {
 	if err := defaults.SetRest(dir, ""); err != nil {
 		return err
 	}
-	fmt.Fprintln(stdout, "The KB7 has the Commander profiles again. Commander uses it again.")
+	fmt.Fprintln(stdout, "The KB7 has your Commander settings again. Commander uses it again.")
 	return nil
 }
 
@@ -509,12 +509,12 @@ func defaultsDone(stdout io.Writer, dir string) {
 	if info, err := defaults.ReadInfo(dir); err == nil {
 		switch info.Kind {
 		case defaults.KindFactory, defaults.KindBuiltin:
-			kind = " (factory layout)"
+			kind = " (factory settings)"
 		case defaults.KindFound:
-			kind = " (the keyboard as Commander found it)"
+			kind = " (the KB7 as Commander found it)"
 		}
 	}
-	fmt.Fprintf(stdout, "The KB7 is on its defaults%s.\n", kind)
+	fmt.Fprintf(stdout, "The KB7 is on its default settings%s.\n", kind)
 	fmt.Fprintln(stdout, leftAlone)
 }
 
@@ -632,10 +632,10 @@ func printReport(w io.Writer, rep apply.Report) {
 	list("skipped (picture already on the keyboard)", rep.Skipped)
 	list("restored", rep.Restored)
 	for _, p := range rep.Written {
-		fmt.Fprintf(w, "keyboard defaults written: profile %d\n", p)
+		fmt.Fprintf(w, "default settings restored: profile %d\n", p)
 	}
 	for _, p := range rep.Kept {
-		fmt.Fprintf(w, "keyboard defaults already on the keyboard: profile %d\n", p)
+		fmt.Fprintf(w, "default settings already on the KB7: profile %d\n", p)
 	}
 	for _, p := range rep.Lighting {
 		fmt.Fprintf(w, "stored lighting written: profile %d\n", p)

@@ -408,7 +408,7 @@
   function saveNotes(res, rest) {
     var lines = ["Saved."];
     if (res.change === "apply" && !rest) {
-      lines.push("Putting the lighting on the KB7");
+      lines.push("Saving to the KB7");
     } else if (res.change === "reload") {
       lines.push("Commander shows the new lighting now");
     }
@@ -638,7 +638,7 @@
       });
       draw();
     });
-    add(notSet, el("p", "", "Commander does not control this profile's lighting; the keyboard shows its own."), setBtn);
+    add(notSet, el("p", "", "Commander does not control this profile's lighting; the KB7 shows its own."), setBtn);
 
     // The way to the advanced view.
     var viewRow = el("div", "row lview");
@@ -1410,7 +1410,7 @@
           return;
         }
         ed.toAdvanced = "";
-        showErr(previewNote, [api.plainError("Cannot show the preview", err)]);
+        showErr(previewNote, [api.plainError("Could not show the preview", err)]);
         draw();
       });
     }
@@ -1461,7 +1461,7 @@
         askFrames();
       }, function (err) {
         infoAsked = false;
-        infoError = api.plainError("Cannot show the preview", err);
+        infoError = api.plainError("Could not show the preview", err);
         draw();
       });
     }
@@ -1909,7 +1909,7 @@
     function showErrors(byControl) {
       ed.errors = byControl;
       ed.notes = [];
-      ed.barError = "Not saved: the lighting needs a fix.";
+      ed.barError = "Could not save: the lighting needs a fix.";
       if (ed.draft && ed.draft.kind === "light") {
         adv.showFirstError();
       }

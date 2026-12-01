@@ -57,7 +57,7 @@
   // Commander is not using the KB7 (rest) nothing is put on the keyboard,
   // and the window says so itself.
   function changeLine(res, rest) {
-    return res.change === "apply" && !rest ? "Putting the profile on the KB7" : "";
+    return res.change === "apply" && !rest ? "Saving to the KB7" : "";
   }
 
   function migratedLine(res) {
@@ -149,7 +149,7 @@
     };
 
     var node = el("div", "mixer");
-    var lead = el("p", "mixer-lead", "The keyboard's volume mixer page follows Windows by itself while Commander runs.");
+    var lead = el("p", "mixer-lead", "The KB7's mixer page follows Windows by itself while Commander runs.");
     var problem = el("p", "note error");
     problem.hidden = true;
     var body = el("div", "mixer-body");

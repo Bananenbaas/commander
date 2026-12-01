@@ -184,7 +184,7 @@ func TestApplyAfterAFactoryResetIsRefused(t *testing.T) {
 	if code := realMain([]string{"apply", dir}, &out, &errOut); code != 1 {
 		t.Fatalf("exit code %d", code)
 	}
-	want := "kb7screen: the KB7 is on factory settings and Commander is not using it; kb7screen apply <config> --full puts the Commander profiles on it again\n"
+	want := "kb7screen: the KB7 is on factory settings and Commander is not using it; kb7screen apply <config> --full restores your Commander settings\n"
 	if got := errOut.String(); got != want {
 		t.Fatalf("stderr: %q, want %q", got, want)
 	}

@@ -33,7 +33,7 @@ Commands:
                                  defaults left alone
   restore <config> --profile N   give the positions kb7screen took over in
                                  profile N their original contents back
-  defaults <config>              restore the keyboard defaults: the buttons,
+  defaults <config>              restore the default settings: the buttons,
                                  names and stored lighting it had before
                                  kb7screen first wrote to it; the keyboard is
                                  then left alone until apply --full

@@ -154,10 +154,10 @@ type State struct {
 // RestNote is State.Note after an Apply asked while at rest: nothing was
 // applied. It does not say "saved": an Apply asked from the tray saved
 // nothing.
-const RestNote = "Commander is not using the KB7. Nothing goes on it until you put your Commander profiles back."
+const RestNote = "Commander is not using the KB7. Nothing goes to it until you restore your Commander settings."
 
 // FactoryResetNote is State.Note after a factory reset that worked.
-const FactoryResetNote = "the KB7 is reset to factory settings"
+const FactoryResetNote = "The KB7 is on factory settings"
 
 // DefaultsJob is keyboard work for the defaults that the loop is stopped for.
 type DefaultsJob int
@@ -179,11 +179,11 @@ const (
 func (j DefaultsJob) String() string {
 	switch j {
 	case WriteBack:
-		return "restore keyboard defaults"
+		return "restore default settings"
 	case Keep:
-		return "keep the keyboard as it is"
+		return "keep the KB7 as it is"
 	case SaveAgain:
-		return "save the keyboard as it is now as the defaults"
+		return "save the KB7 as it is now as its default settings"
 	case Reset:
 		return "factory reset the KB7"
 	}
@@ -691,7 +691,7 @@ func (s *Supervisor) checked(changed bool) {
 	if !changed {
 		return
 	}
-	s.logf("the KB7 no longer has the Commander profiles; nothing is written until a choice is made")
+	s.logf("the KB7 no longer has your Commander settings; nothing is written until a choice is made")
 	s.update(func(st *State) bool {
 		if st.Changed {
 			return false
@@ -772,7 +772,7 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 		s.restErr = "Commander cannot tell whether it may use the KB7: " + oneLine(err) + "; it leaves the KB7 alone"
 		s.logf("%s", s.restErr)
 	} else if rest {
-		s.logf("Commander is not using the KB7: it is left alone until the Commander profiles are put back")
+		s.logf("Commander is not using the KB7 until your Commander settings are restored")
 	}
 	reason, err := defaults.Changed(s.dir)
 	if err != nil {
@@ -781,7 +781,7 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 		reason = defaults.ChangedFound
 	}
 	if reason != "" {
-		s.logf("the KB7 did not have the Commander profiles when Commander last ran (%s); no choice was made yet", reason)
+		s.logf("the KB7 did not have your Commander settings when Commander last ran (%s); no choice was made yet", reason)
 	}
 	s.update(func(st *State) bool {
 		st.Rest, st.RestKind = rest, kind
@@ -865,13 +865,13 @@ func (s *Supervisor) overtaken(o op) string {
 	case opKeepAsIs:
 		switch {
 		case st.Rest:
-			return "keep the keyboard as it is: no longer asked for, Commander is not using the KB7 already"
+			return "keep the KB7 as it is: no longer asked for, Commander is not using the KB7 already"
 		case !st.Changed:
-			return "keep the keyboard as it is: no longer asked for, the KB7 has the Commander profiles"
+			return "keep the KB7 as it is: no longer asked for, the KB7 has your Commander settings"
 		}
 	case opPutProfilesBack:
 		if !st.Rest && !st.Changed {
-			return "put Commander profiles back: no longer asked for, the KB7 has the Commander profiles"
+			return "restore Commander settings: no longer asked for, the KB7 has your Commander settings"
 		}
 	}
 	return ""
@@ -1024,7 +1024,7 @@ func (s *Supervisor) loopEnded(ctx context.Context, err error) {
 func (s *Supervisor) startApply(ctx context.Context, o op) {
 	cfg, err := s.load(s.dir)
 	if err != nil {
-		msg := "buttons not applied: " + oneLine(err)
+		msg := "Could not save to the KB7: " + oneLine(err)
 		s.logf("%s", msg)
 		s.update(func(st *State) bool { st.Err = msg; return true })
 		return
@@ -1090,7 +1090,7 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 		s.logf("apply: %s", r.summary)
 	}
 	if r.err != nil {
-		errMsg = "buttons not applied: " + oneLine(r.err)
+		errMsg = "Could not save to the KB7: " + oneLine(r.err)
 		s.logf("%s", errMsg)
 	}
 	s.update(func(st *State) bool {
@@ -1200,7 +1200,7 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 		r.summary = FactoryResetNote
 	}
 	if r.summary != "" {
-		s.logf("keyboard defaults: %s", r.summary)
+		s.logf("default settings: %s", r.summary)
 	}
 	errMsg := ""
 	// How the rest begins: with the defaults restored, with the keyboard
@@ -1215,10 +1215,10 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 	switch {
 	case r.err != nil:
 		lead := map[DefaultsJob]string{
-			WriteBack: "restoring the keyboard defaults stopped: ",
+			WriteBack: "Could not restore the default settings: ",
 			Keep:      "Commander still uses the KB7: ",
-			SaveAgain: "the keyboard defaults were not saved: ",
-			Reset:     "the factory reset did not start: ",
+			SaveAgain: "Could not save the default settings: ",
+			Reset:     "Could not factory reset the KB7: ",
 		}[job]
 		if job == Reset && r.began {
 			lead = "the factory reset was sent, but the keyboard did not answer afterwards: "
@@ -1424,9 +1424,9 @@ var errDefaultsStopped = errors.New("stopped between two profiles; the ledger is
 // nothing to the keyboard.
 func (s *Supervisor) defaultsWork(ctx context.Context, job DefaultsJob, doubt bool) (string, bool, error) {
 	what := map[DefaultsJob]string{
-		WriteBack: "restore the keyboard defaults",
-		Keep:      "keep the keyboard as it is",
-		SaveAgain: "save the keyboard defaults",
+		WriteBack: "restore the default settings",
+		Keep:      "keep the KB7 as it is",
+		SaveAgain: "save the default settings",
 		Reset:     "factory reset the KB7",
 	}[job]
 	if err := access.RefuseWhileSwarm(what); err != nil {
@@ -1452,10 +1452,10 @@ func (s *Supervisor) defaultsWork(ctx context.Context, job DefaultsJob, doubt bo
 		s.applyOn = rep.On
 		err = access.SaveAfter(err, save, errDefaultsStopped)
 		for _, p := range rep.Written {
-			s.logf("keyboard defaults written: profile %d", p)
+			s.logf("default settings restored: profile %d", p)
 		}
 		for _, p := range rep.Kept {
-			s.logf("keyboard defaults already on the keyboard: profile %d", p)
+			s.logf("default settings already on the KB7: profile %d", p)
 		}
 		for _, n := range rep.Notes {
 			s.logf("note: %s", n)
@@ -1487,7 +1487,7 @@ func (s *Supervisor) defaultsWork(ctx context.Context, job DefaultsJob, doubt bo
 		if err := save(); err != nil {
 			return "", false, fmt.Errorf("saving the ledger: %w", err)
 		}
-		return "the KB7 stays as it is", false, nil
+		return "The KB7 stays as it is", false, nil
 	case SaveAgain:
 		kb, err := access.OpenKeyboardTraced(s.trace, "defaults")
 		if err != nil {
@@ -1499,7 +1499,7 @@ func (s *Supervisor) defaultsWork(ctx context.Context, job DefaultsJob, doubt bo
 			return "", false, err
 		}
 		if kept != "" {
-			s.logf("the defaults saved before are kept in %s", kept)
+			s.logf("the default settings saved before are kept in %s", kept)
 		}
 		return savedLine(s.dir), false, nil
 	case Reset:
@@ -1539,9 +1539,9 @@ func savedLine(dir string) string {
 // written.
 func defaultsSummary(rep apply.Report) string {
 	if len(rep.Written)+len(rep.Kept) == 0 {
-		return "nothing written to the KB7: Commander never changed it, and the keyboard as it is now is saved as the defaults"
+		return "Nothing was changed on the KB7. Commander never changed it, so it was saved as its default settings."
 	}
-	out := "keyboard defaults restored on the KB7"
+	out := "Default settings restored on the KB7"
 	switch n := len(rep.Notes); {
 	case n == 1:
 		out += ", 1 note in the log"

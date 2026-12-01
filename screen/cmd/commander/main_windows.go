@@ -320,17 +320,17 @@ func menu(sup *supervisor.Supervisor, dir, exe string, logf func(string, ...any)
 			logf("Reload configuration chosen")
 			sup.Reload()
 		}},
-		{Label: "Apply buttons", OnClick: func() {
-			logf("Apply buttons chosen")
+		{Label: "Save to the KB7", OnClick: func() {
+			logf("Save to the KB7 chosen")
 			sup.Apply()
 		}},
 		{
 			// Shown only at rest: it ends the rest and puts the whole
 			// layout back, every picture included.
-			Label:   "Put Commander profiles back",
+			Label:   "Restore Commander settings",
 			Visible: func() bool { return sup.State().Rest },
 			OnClick: func() {
-				logf("Put Commander profiles back chosen")
+				logf("Restore Commander settings chosen")
 				sup.PutProfilesBack()
 			},
 		},

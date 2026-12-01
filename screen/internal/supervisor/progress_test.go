@@ -78,7 +78,7 @@ func TestProgressShowsWhileTheDefaultsAreRestored(t *testing.T) {
 	o.Defaults = func(ctx context.Context, _ DefaultsJob, _ bool) (string, bool, error) {
 		apply.ReportProgress(ctx, second)
 		<-release
-		return "keyboard defaults restored on the KB7", true, nil
+		return "Default settings restored on the KB7", true, nil
 	}
 	s, err := New(t.TempDir(), o)
 	if err != nil {

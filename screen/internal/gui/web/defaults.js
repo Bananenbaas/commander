@@ -17,18 +17,18 @@
   // keyboard before the tab stops waiting for its outcome.
   var START_MS = 10000;
 
-  var NONE = "Commander saves the defaults the first time it puts buttons on the KB7.";
-  var BUILTIN = "Commander did not see this keyboard before it changed it. The defaults are the factory layout.";
-  var ASK_RESTORE = "Restore the keyboard defaults? The buttons, names and stored lighting of the KB7 go back to what they were before using Commander. Pictures and backgrounds stay as they are. Commander then leaves the KB7 alone until you put your Commander profiles back.";
-  var ASK_SAVE = "Save the keyboard as it is now as the defaults? What is on the KB7 now becomes the keyboard defaults. The defaults saved before are kept in the configuration folder.";
-  var HAS_PROFILES = "The KB7 has your Commander profiles now.";
-  var ASK_RESET = "Factory reset the KB7? Everything stored on the keyboard is erased, also what other software put on it. This cannot be undone. Commander then leaves the KB7 alone until you put your Commander profiles back.";
+  var NONE = "Commander saves the default settings the first time it saves to the KB7.";
+  var BUILTIN = "Commander did not see the KB7 before it changed it. The default settings are the factory settings.";
+  var ASK_RESTORE = "Restore the default settings of the KB7? The buttons, names and stored lighting go back to how they were before using Commander. Pictures and backgrounds stay as they are. Commander then stops using the KB7 until you restore your Commander settings.";
+  var ASK_SAVE = "Save the KB7 as it is now as its default settings? The default settings saved before are kept in the configuration folder.";
+  var HAS_PROFILES = "The KB7 has your Commander settings now.";
+  var ASK_RESET = "Factory reset the KB7? Everything stored on the keyboard is erased, also what other software put on it. This cannot be undone. Commander then stops using the KB7 until you restore your Commander settings.";
   // The line while Commander leaves the keyboard alone: after the defaults
   // were restored, after the keyboard was kept as it is, and after a factory
   // reset.
-  var ON_DEFAULTS = "The KB7 is on its defaults. Commander is not using it.";
+  var ON_DEFAULTS = "The KB7 is on its default settings. Commander is not using it.";
   var NOT_IN_USE = "Commander is not using the KB7.";
-  var ON_FACTORY = "The KB7 is reset to factory settings. Commander is not using it.";
+  var ON_FACTORY = "The KB7 is on factory settings. Commander is not using it.";
 
   // Plain functions, no page involved.
 
@@ -52,10 +52,10 @@
   // kindLine says in words what kind of defaults they are.
   function kindLine(kind) {
     if (kind === "factory" || kind === "builtin") {
-      return "factory layout";
+      return "factory settings";
     }
     if (kind === "found") {
-      return "the keyboard as Commander found it";
+      return "the KB7 as Commander found it";
     }
     return "";
   }
@@ -79,7 +79,7 @@
       parts.push(kind);
     }
     if (parts.length === 0) {
-      return "Commander has saved the defaults of the KB7.";
+      return "Commander has saved the default settings of the KB7.";
     }
     var line = parts.join(" \u00b7 ");
     return line.charAt(0).toUpperCase() + line.slice(1);
@@ -221,22 +221,22 @@
     problem.hidden = true;
 
     var aboutSec = section("Defaults");
-    var intro = el("p", "pline", "Keyboard defaults: the keyboard as it was before using Commander.");
+    var intro = el("p", "pline", "Default settings: the KB7 as it was before using Commander.");
     var status = el("p", "pline");
     status.setAttribute("aria-live", "polite");
     add(aboutSec.card, intro, status);
 
     var toRow = el("div", "row sact");
-    var toBtn = btn("Restore keyboard defaults", "btn", function () {
+    var toBtn = btn("Restore default settings", "btn", function () {
       ask("restore");
     });
-    var toHint = el("span", "shint", "Commander leaves the KB7 alone until you put your Commander profiles back.");
+    var toHint = el("span", "shint", "Commander stops using the KB7 until you restore your Commander settings.");
     toHint.id = "sd-to-hint";
     toBtn.setAttribute("aria-describedby", "sd-to-hint");
     add(toRow, toBtn, toHint);
 
-    var toAsk = question("Restore keyboard defaults", "Restore keyboard defaults", "Do not restore", function () {
-      request("restoreDefaults", "Could not restore the keyboard defaults", toBtn);
+    var toAsk = question("Restore default settings", "Restore default settings", "Cancel", function () {
+      request("restoreDefaults", "Could not restore the default settings", toBtn);
     }, function () {
       keep(toBtn);
     });
@@ -245,10 +245,10 @@
     rest.hidden = true;
     var restText = el("p", "pline");
     var onRow = el("div", "row sact");
-    var onBtn = btn("Put Commander profiles back", "btn primary", function () {
+    var onBtn = btn("Restore Commander settings", "btn primary", function () {
       if (!blocked()) {
         sd.asking = "";
-        request("putProfilesBack", "Could not put the Commander profiles back", onBtn);
+        request("putProfilesBack", "Could not restore the Commander settings", onBtn);
       }
     });
     var onHint = el("span", "shint", "Your buttons, names, lighting and pictures go back on the KB7.");
@@ -262,14 +262,14 @@
     failure.hidden = true;
 
     var foot = el("div", "sfoot");
-    var pictures = el("p", "pline", "Pictures and backgrounds are not part of the defaults.");
-    var saveBtn = btn("Save the keyboard as it is now as the defaults", "linkbtn", function () {
+    var pictures = el("p", "pline", "Pictures and backgrounds are not part of the default settings.");
+    var saveBtn = btn("Save the KB7 as it is now as its default settings", "linkbtn", function () {
       ask("save");
     });
     add(foot, pictures, saveBtn);
 
-    var saveAsk = question("Save the keyboard as it is now as the defaults", "Save as the defaults", "Keep the defaults", function () {
-      request("saveDefaultsAgain", "Could not save the keyboard defaults", saveBtn);
+    var saveAsk = question("Save the KB7 as it is now as its default settings", "Save as default settings", "Cancel", function () {
+      request("saveDefaultsAgain", "Could not save the default settings", saveBtn);
     }, function () {
       keep(saveBtn);
     });
@@ -286,7 +286,7 @@
     add(resetRow, resetBtn);
     add(resetSec.card, resetIntro, resetRow);
 
-    var resetAsk = question("Factory reset the KB7", "Factory reset", "Do not reset", function () {
+    var resetAsk = question("Factory reset the KB7", "Factory reset", "Cancel", function () {
       request("factoryReset", "Could not factory reset the KB7", resetBtn);
     }, function () {
       keep(resetBtn);
@@ -383,7 +383,7 @@
       var changed = flag("changed");
       var off = blocked();
       setText(problem, sd.loadError);
-      setText(status, sd.info ? savedLine(sd.info) : (sd.loadError ? "" : "Reading the keyboard defaults"));
+      setText(status, sd.info ? savedLine(sd.info) : (sd.loadError ? "" : "Reading the default settings"));
 
       hold(toBtn, off, false);
       toAsk.box.hidden = sd.asking !== "restore";
@@ -432,7 +432,7 @@
         if (res.ok === false) {
           // Commander has no defaults to tell about.
           sd.info = null;
-          sd.loadError = refusal("Could not read the keyboard defaults", res);
+          sd.loadError = refusal("Could not read the default settings", res);
         } else {
           sd.info = res;
           sd.loadError = "";
@@ -442,7 +442,7 @@
         if (gen !== sd.gen) {
           return;
         }
-        sd.loadError = api.plainError("Could not read the keyboard defaults", err);
+        sd.loadError = api.plainError("Could not read the default settings", err);
         draw();
       });
     }

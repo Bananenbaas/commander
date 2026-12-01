@@ -233,14 +233,14 @@ func TestDefaultsPageCalls(t *testing.T) {
 		`"keepAsIs"`,
 		`"putProfilesBack"`,
 		"window.CommanderDefaults",
-		"The KB7 no longer has your Commander profiles.",
+		"The KB7 no longer has your Commander settings.",
 		"Other software changed it, or it was reset.",
-		"Put Commander profiles back",
-		"Keep the keyboard as it is",
-		"Saved. It goes on the KB7 when you put your Commander profiles back.",
+		"Restore Commander settings",
+		"Keep the KB7 as it is",
+		"Saved. It goes to the KB7 when you restore your Commander settings.",
 		`{ id: "defaults", label: "Defaults" }`,
 		// The KB7 item of the sidebar while Commander leaves the keyboard alone.
-		`"on keyboard defaults"`,
+		`"on default settings"`,
 		`"on factory settings"`,
 		`"not in use by Commander"`,
 	} {
@@ -261,7 +261,7 @@ func TestDefaultsPageCalls(t *testing.T) {
 func TestNoticeSaysWhyItIsUp(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
-		`var NOTICE = "The KB7 no longer has your Commander profiles.";`,
+		`var NOTICE = "The KB7 no longer has your Commander settings.";`,
 		`found: "Other software changed it, or it was reset."`,
 		`unfinished: "Commander's last change to it did not finish."`,
 		"noticeLine(str(kb.changedBy))",
@@ -271,7 +271,7 @@ func TestNoticeSaysWhyItIsUp(t *testing.T) {
 		}
 	}
 	// The one sentence is not glued to a reason anywhere else.
-	if strings.Contains(app, "Commander profiles. Other software") {
+	if strings.Contains(app, "Commander settings. Other software") {
 		t.Errorf("app.js says that the keyboard was changed by other software whatever the reason")
 	}
 }
@@ -340,30 +340,31 @@ func TestDefaultsPageTexts(t *testing.T) {
 	js := page(t, "defaults.js")
 	for _, want := range []string{
 		`section("Defaults")`,
-		"Keyboard defaults: the keyboard as it was before using Commander.",
+		"Default settings: the KB7 as it was before using Commander.",
 		`parts.push("Saved " + date);`,
-		"factory layout",
-		"the keyboard as Commander found it",
-		"Commander did not see this keyboard before it changed it. The defaults are the factory layout.",
-		"Commander saves the defaults the first time it puts buttons on the KB7.",
-		"Restore keyboard defaults",
-		"Commander leaves the KB7 alone until you put your Commander profiles back.",
-		"Restore the keyboard defaults? The buttons, names and stored lighting of the KB7 go back to what they were before using Commander. Pictures and backgrounds stay as they are. Commander then leaves the KB7 alone until you put your Commander profiles back.",
-		"Do not restore",
-		"The KB7 is on its defaults. Commander is not using it.",
+		"factory settings",
+		"the KB7 as Commander found it",
+		"Commander did not see the KB7 before it changed it. The default settings are the factory settings.",
+		"Commander saves the default settings the first time it saves to the KB7.",
+		"Commander has saved the default settings of the KB7.",
+		"Reading the default settings",
+		"Restore default settings",
+		"Commander stops using the KB7 until you restore your Commander settings.",
+		"Restore the default settings of the KB7? The buttons, names and stored lighting go back to how they were before using Commander. Pictures and backgrounds stay as they are. Commander then stops using the KB7 until you restore your Commander settings.",
+		`question("Restore default settings", "Restore default settings", "Cancel", function () {`,
+		"The KB7 is on its default settings. Commander is not using it.",
 		"Commander is not using the KB7.",
-		"Put Commander profiles back",
+		"Restore Commander settings",
 		"Your buttons, names, lighting and pictures go back on the KB7.",
-		"Pictures and backgrounds are not part of the defaults.",
-		"Save the keyboard as it is now as the defaults",
-		"Save the keyboard as it is now as the defaults? What is on the KB7 now becomes the keyboard defaults. The defaults saved before are kept in the configuration folder.",
-		"Save as the defaults",
-		"Keep the defaults",
-		"The KB7 has your Commander profiles now.",
-		"Could not restore the keyboard defaults",
-		"Could not put the Commander profiles back",
-		"Could not save the keyboard defaults",
-		"Could not read the keyboard defaults",
+		"Pictures and backgrounds are not part of the default settings.",
+		"Save the KB7 as it is now as its default settings",
+		"Save the KB7 as it is now as its default settings? The default settings saved before are kept in the configuration folder.",
+		`"Save as default settings", "Cancel", function () {`,
+		"The KB7 has your Commander settings now.",
+		"Could not restore the default settings",
+		"Could not restore the Commander settings",
+		"Could not save the default settings",
+		"Could not read the default settings",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("defaults.js lacks %q", want)
@@ -373,7 +374,7 @@ func TestDefaultsPageTexts(t *testing.T) {
 
 // TestDefaultsWords keeps the words of the code for Commander leaving the
 // keyboard alone out of what a player reads in the window: the texts say
-// what is on the keyboard, its defaults or the Commander profiles.
+// what is on the keyboard, its default settings or your Commander settings.
 func TestDefaultsWords(t *testing.T) {
 	for _, name := range []string{"defaults.js", "app.js", "buttons.js", "lighting.js", "profile.js"} {
 		text := page(t, name)
@@ -412,7 +413,7 @@ func TestSaveLinesKnowTheRest(t *testing.T) {
 		if got := strings.Count(text, `res.change === "apply" && !rest`); got != 1 {
 			t.Errorf("%s decides on the keyboard line with the rest %d times, want 1", name, got)
 		}
-		if strings.Contains(text, "Saved. It goes on the keyboard") {
+		if strings.Contains(text, "Saved. It goes to the KB7") {
 			t.Errorf("%s repeats the window's line about a save at rest", name)
 		}
 	}
@@ -541,9 +542,9 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 		`section("Factory reset")`,
 		"Erases everything on the KB7 and puts it back as it left the factory: buttons, names, lighting effects, pictures and backgrounds.",
 		`btn("Factory reset the KB7", "btn danger", function () {`,
-		"Factory reset the KB7? Everything stored on the keyboard is erased, also what other software put on it. This cannot be undone. Commander then leaves the KB7 alone until you put your Commander profiles back.",
-		`question("Factory reset the KB7", "Factory reset", "Do not reset", function () {`,
-		"The KB7 is reset to factory settings. Commander is not using it.",
+		"Factory reset the KB7? Everything stored on the keyboard is erased, also what other software put on it. This cannot be undone. Commander then stops using the KB7 until you restore your Commander settings.",
+		`question("Factory reset the KB7", "Factory reset", "Cancel", function () {`,
+		"The KB7 is on factory settings. Commander is not using it.",
 		`request("factoryReset", "Could not factory reset the KB7", resetBtn);`,
 		// The rest after a reset has a line of its own.
 		`if (kind === "factory") {`,
@@ -562,7 +563,7 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 	}
 	// The focus goes to the button that keeps things as they are.
 	if !strings.Contains(js, "reset: resetAsk.keep") {
-		t.Errorf("defaults.js does not put the focus on Do not reset")
+		t.Errorf("defaults.js does not put the focus on Cancel")
 	}
 	// The section comes under everything else on the tab.
 	if !strings.Contains(js, "foot, saveAsk.box, resetSec.node, resetAsk.box);") {
@@ -588,8 +589,8 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 func TestDefaultsPageKeepsItsOtherTexts(t *testing.T) {
 	js := page(t, "defaults.js")
 	for _, want := range []string{
-		`el("p", "pline", "Pictures and backgrounds are not part of the defaults.")`,
-		`btn("Save the keyboard as it is now as the defaults", "linkbtn", function () {`,
+		`el("p", "pline", "Pictures and backgrounds are not part of the default settings.")`,
+		`btn("Save the KB7 as it is now as its default settings", "linkbtn", function () {`,
 		`return kind === "asis" ? NOT_IN_USE : ON_DEFAULTS;`,
 	} {
 		if !strings.Contains(js, want) {
@@ -642,7 +643,7 @@ func TestProgressBarIsOnePiece(t *testing.T) {
 	// state: no page repeats them.
 	for _, name := range []string{"app.js", "buttons.js", "lighting.js", "profile.js", "defaults.js", "games.js"} {
 		text := page(t, name)
-		for _, line := range []string{"Sending pictures to the KB7", "Writing buttons", "Writing lighting and names", "Restoring keyboard defaults:", "Finishing"} {
+		for _, line := range []string{"Sending pictures to the KB7", "Saving buttons", "Saving lighting and names", "Restoring default settings:", "Finishing"} {
 			if strings.Contains(text, line) {
 				t.Errorf("%s words the progress line %q itself", name, line)
 			}
@@ -756,9 +757,9 @@ func TestPagesLeaveTheProgressToTheDialog(t *testing.T) {
 		t.Errorf("defaults.js keeps room between the card and its first button")
 	}
 	for name, lines := range map[string][2]string{
-		"buttons.js":  {`lines.push("Putting the buttons on the KB7");`, "bar.appendChild(barText);"},
-		"lighting.js": {`lines.push("Putting the lighting on the KB7");`, "bar.appendChild(barText);"},
-		"profile.js":  {`? "Putting the profile on the KB7" : "";`, "bar.appendChild(barText);"},
+		"buttons.js":  {`lines.push("Saving to the KB7");`, "bar.appendChild(barText);"},
+		"lighting.js": {`lines.push("Saving to the KB7");`, "bar.appendChild(barText);"},
+		"profile.js":  {`? "Saving to the KB7" : "";`, "bar.appendChild(barText);"},
 	} {
 		text := page(t, name)
 		for _, want := range lines {

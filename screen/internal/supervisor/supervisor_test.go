@@ -227,7 +227,7 @@ func (f *fake) defaults(ctx context.Context, job DefaultsJob, doubt bool) (strin
 		return "", began, err
 	}
 	if sum == "" {
-		sum = "keyboard defaults restored on the KB7"
+		sum = "Default settings restored on the KB7"
 	}
 	return sum, began, nil
 }
@@ -1225,7 +1225,7 @@ func TestRestoreDefaultsRests(t *testing.T) {
 	if !atRest(t, dir) {
 		t.Fatal("not at rest after restoring the defaults")
 	}
-	if st := f.last(); st.Note != "keyboard defaults restored on the KB7" || st.Err != "" || st.Changed || st.Run != noStatus {
+	if st := f.last(); st.Note != "Default settings restored on the KB7" || st.Err != "" || st.Changed || st.Run != noStatus {
 		t.Fatalf("last state %+v, want Resting with the summary", st)
 	}
 	time.Sleep(2 * testPoll)
@@ -1260,7 +1260,7 @@ func TestRestoreDefaultsFailureKeepsCommanderOn(t *testing.T) {
 		t.Fatal("at rest after restoring the defaults failed")
 	}
 	st := f.last()
-	if st.Err != "restoring the keyboard defaults stopped: profile 2: no redraw" || !st.Changed || st.Rest {
+	if st.Err != "Could not restore the default settings: profile 2: no redraw" || !st.Changed || st.Rest {
 		t.Fatalf("last state %+v, want Running with the failure and Changed", st)
 	}
 	f.mu.Lock()
@@ -1336,7 +1336,7 @@ func TestPutProfilesBackFailureRaisesTheNotice(t *testing.T) {
 	if atRest(t, dir) {
 		t.Fatal("still at rest after putting the profiles back")
 	}
-	if st := f.last(); !st.Changed || st.Rest || st.Err != "buttons not applied: SwarmII.exe is running; close it first" {
+	if st := f.last(); !st.Changed || st.Rest || st.Err != "Could not save to the KB7: SwarmII.exe is running; close it first" {
 		t.Fatalf("last state %+v, want Running with the failure and Changed", st)
 	}
 }
@@ -1371,7 +1371,7 @@ func TestPutProfilesBackWhileRunningWithoutTheNoticeDoesNothing(t *testing.T) {
 	n := f.nStates()
 	s.PutProfilesBack()
 	eventually(t, "the log line", func() bool {
-		return f.logged("put Commander profiles back: no longer asked for, the KB7 has the Commander profiles") == 1
+		return f.logged("restore Commander settings: no longer asked for, the KB7 has your Commander settings") == 1
 	})
 	time.Sleep(2 * testPoll)
 	if f.nApplies() != 0 || f.nStarts() != 1 {
@@ -1422,7 +1422,7 @@ func TestPutProfilesBackAskedTwiceAppliesOnce(t *testing.T) {
 	s.checked(true)
 	s.PutProfilesBack()
 	s.PutProfilesBack()
-	eventually(t, "the second request dropped", func() bool { return f.logged("put Commander profiles back: no longer asked for") == 1 })
+	eventually(t, "the second request dropped", func() bool { return f.logged("restore Commander settings: no longer asked for") == 1 })
 	time.Sleep(2 * testPoll)
 	if f.nApplies() != 1 || f.nStarts() != 2 {
 		t.Fatalf("%d applies and %d starts, want one apply and two starts", f.nApplies(), f.nStarts())
@@ -1438,7 +1438,7 @@ func TestPutProfilesBackAskedTwiceAtRest(t *testing.T) {
 	eventually(t, "Resting", f.resting)
 	s.PutProfilesBack()
 	s.PutProfilesBack()
-	eventually(t, "the second request dropped", func() bool { return f.logged("put Commander profiles back: no longer asked for") == 1 })
+	eventually(t, "the second request dropped", func() bool { return f.logged("restore Commander settings: no longer asked for") == 1 })
 	time.Sleep(2 * testPoll)
 	if f.nApplies() != 1 || f.nStarts() != 1 {
 		t.Fatalf("%d applies and %d starts, want one of each", f.nApplies(), f.nStarts())
@@ -1466,7 +1466,7 @@ func TestApplyIsNotFullByDefault(t *testing.T) {
 
 func TestKeepAsIsRests(t *testing.T) {
 	f := newFake()
-	f.summaryOf = "the KB7 stays as it is"
+	f.summaryOf = "The KB7 stays as it is"
 	s, dir := newSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
@@ -1479,7 +1479,7 @@ func TestKeepAsIsRests(t *testing.T) {
 	if !atRest(t, dir) {
 		t.Fatal("not at rest after keeping the keyboard as it is")
 	}
-	if st := f.last(); st.Changed || st.Err != "" || st.Note != "the KB7 stays as it is" || st.RestKind != defaults.RestAsIs {
+	if st := f.last(); st.Changed || st.Err != "" || st.Note != "The KB7 stays as it is" || st.RestKind != defaults.RestAsIs {
 		t.Fatalf("last state %+v, want Resting, kept as it is, with the summary", st)
 	}
 	if kind, err := defaults.RestKind(dir); err != nil || kind != defaults.RestAsIs {
@@ -1607,7 +1607,7 @@ func TestStopDuringTheDefaults(t *testing.T) {
 	if !atRest(t, dir) {
 		t.Fatal("not at rest: the defaults were written before the stop")
 	}
-	if st := f.last(); st.Phase != Stopped || !st.Rest || st.Note != "keyboard defaults restored on the KB7" {
+	if st := f.last(); st.Phase != Stopped || !st.Rest || st.Note != "Default settings restored on the KB7" {
 		t.Fatalf("last state %+v, want Stopped at rest with the summary", st)
 	}
 	if n := f.nStarts(); n != 1 {
@@ -1639,14 +1639,14 @@ func TestDefaultsSummary(t *testing.T) {
 		rep  apply.Report
 		want string
 	}{
-		{apply.Report{Written: []byte{0, 1, 2, 3, 4}}, "keyboard defaults restored on the KB7"},
-		{apply.Report{Written: []byte{0, 1, 2, 3, 4}, Restored: []ledger.Owner{o, o}}, "keyboard defaults restored on the KB7"},
-		{apply.Report{Written: []byte{0, 1, 2, 3, 4}, Notes: []string{"a"}}, "keyboard defaults restored on the KB7, 1 note in the log"},
+		{apply.Report{Written: []byte{0, 1, 2, 3, 4}}, "Default settings restored on the KB7"},
+		{apply.Report{Written: []byte{0, 1, 2, 3, 4}, Restored: []ledger.Owner{o, o}}, "Default settings restored on the KB7"},
+		{apply.Report{Written: []byte{0, 1, 2, 3, 4}, Notes: []string{"a"}}, "Default settings restored on the KB7, 1 note in the log"},
 		// A keyboard that held its defaults already was not written to, and
 		// is not one Commander never changed.
-		{apply.Report{Kept: []byte{0, 1, 2, 3, 4}}, "keyboard defaults restored on the KB7"},
-		{apply.Report{Kept: []byte{0, 1, 2, 4}, Written: []byte{3}}, "keyboard defaults restored on the KB7"},
-		{apply.Report{Notes: []string{"a"}}, "nothing written to the KB7: Commander never changed it, and the keyboard as it is now is saved as the defaults"},
+		{apply.Report{Kept: []byte{0, 1, 2, 3, 4}}, "Default settings restored on the KB7"},
+		{apply.Report{Kept: []byte{0, 1, 2, 4}, Written: []byte{3}}, "Default settings restored on the KB7"},
+		{apply.Report{Notes: []string{"a"}}, "Nothing was changed on the KB7. Commander never changed it, so it was saved as its default settings."},
 	} {
 		if got := defaultsSummary(c.rep); got != c.want {
 			t.Errorf("defaultsSummary = %q, want %q", got, c.want)
@@ -1942,7 +1942,7 @@ func TestKeepAsIsWithoutTheNoticeDoesNothing(t *testing.T) {
 		eventually(t, "a start", func() bool { return f.nStarts() == 1 })
 		s.KeepAsIs()
 		eventually(t, "the log line", func() bool {
-			return f.logged("keep the keyboard as it is: no longer asked for, the KB7 has the Commander profiles") == 1
+			return f.logged("keep the KB7 as it is: no longer asked for, the KB7 has your Commander settings") == 1
 		})
 		time.Sleep(2 * testPoll)
 		if jobs, _, _ := f.asked(); len(jobs) != 0 {
@@ -1959,7 +1959,7 @@ func TestKeepAsIsWithoutTheNoticeDoesNothing(t *testing.T) {
 		eventually(t, "Resting", f.resting)
 		s.KeepAsIs()
 		eventually(t, "the log line", func() bool {
-			return f.logged("keep the keyboard as it is: no longer asked for, Commander is not using the KB7 already") == 1
+			return f.logged("keep the KB7 as it is: no longer asked for, Commander is not using the KB7 already") == 1
 		})
 		time.Sleep(2 * testPoll)
 		if jobs, _, _ := f.asked(); len(jobs) != 0 {
@@ -1982,7 +1982,7 @@ func TestKeepAsIsAskedTwiceRestsOnce(t *testing.T) {
 	s.KeepAsIs()
 	s.KeepAsIs()
 	eventually(t, "the second request dropped", func() bool {
-		return f.logged("keep the keyboard as it is: no longer asked for, Commander is not using the KB7 already") == 1
+		return f.logged("keep the KB7 as it is: no longer asked for, Commander is not using the KB7 already") == 1
 	})
 	if jobs, _, _ := f.asked(); len(jobs) != 1 {
 		t.Fatalf("jobs %v, want one Keep", jobs)
@@ -2251,7 +2251,7 @@ func TestRestoreDefaultsFailureBeforeAnyWriteRaisesNoNotice(t *testing.T) {
 		eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
 		eventually(t, "Running", func() bool { return f.last().Phase == Running })
 		st := f.last()
-		if st.Err != "restoring the keyboard defaults stopped: SwarmII.exe is running; close it first" || st.Changed || st.ChangedBy != "" || st.Rest {
+		if st.Err != "Could not restore the default settings: SwarmII.exe is running; close it first" || st.Changed || st.ChangedBy != "" || st.Rest {
 			t.Fatalf("last state %+v, want Running with the failure and no notice", st)
 		}
 		if got := changedMarker(t, dir); got != "" {

@@ -724,9 +724,9 @@ func TestRefuseAtRest(t *testing.T) {
 		}
 	}
 	for kind, want := range map[string]string{
-		defaults.RestDefaults: "the KB7 is on its defaults and Commander is not using it; kb7screen apply <config> --full puts the Commander profiles on it again",
-		defaults.RestAsIs:     "Commander is not using the KB7; kb7screen apply <config> --full puts the Commander profiles on it again",
-		defaults.RestFactory:  "the KB7 is on factory settings and Commander is not using it; kb7screen apply <config> --full puts the Commander profiles on it again",
+		defaults.RestDefaults: "the KB7 is on its defaults and Commander is not using it; kb7screen apply <config> --full restores your Commander settings",
+		defaults.RestAsIs:     "Commander is not using the KB7; kb7screen apply <config> --full restores your Commander settings",
+		defaults.RestFactory:  "the KB7 is on factory settings and Commander is not using it; kb7screen apply <config> --full restores your Commander settings",
 	} {
 		if err := defaults.SetRest(dir, kind); err != nil {
 			t.Fatal(err)
@@ -820,8 +820,8 @@ func TestDefaultsNeedsAFolder(t *testing.T) {
 func TestPrintReportWritten(t *testing.T) {
 	var out bytes.Buffer
 	printReport(&out, apply.Report{Written: []byte{0, 1}, Kept: []byte{2}})
-	want := "keyboard defaults written: profile 0\nkeyboard defaults written: profile 1\n" +
-		"keyboard defaults already on the keyboard: profile 2\n"
+	want := "default settings restored: profile 0\ndefault settings restored: profile 1\n" +
+		"default settings already on the KB7: profile 2\n"
 	if got := out.String(); got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
@@ -834,7 +834,7 @@ func TestDefaultsDoneLines(t *testing.T) {
 	}
 	var out bytes.Buffer
 	defaultsDone(&out, dir)
-	want := "The KB7 is on its defaults (factory layout).\n" +
+	want := "The KB7 is on its default settings (factory settings).\n" +
 		"Commander and kb7screen run leave it alone until kb7screen apply <config> --full.\n"
 	if got := out.String(); got != want {
 		t.Errorf("got %q, want %q", got, want)
@@ -897,7 +897,7 @@ func TestApplied(t *testing.T) {
 		if err := applied(&out, dir, true, nil); err != nil {
 			t.Fatal(err)
 		}
-		if got, want := out.String(), "The KB7 has the Commander profiles again. Commander uses it again.\n"; got != want {
+		if got, want := out.String(), "The KB7 has your Commander settings again. Commander uses it again.\n"; got != want {
 			t.Errorf("got %q, want %q", got, want)
 		}
 		if rest, changed := markers(t, dir); rest != "" || changed != "" {
@@ -976,7 +976,7 @@ func TestDefaultsEnded(t *testing.T) {
 		if rest, changed := markers(t, dir); rest != defaults.RestDefaults || changed != "" {
 			t.Errorf("rest %q, changed %q, want the rest on the defaults and no notice", rest, changed)
 		}
-		if !strings.Contains(out.String(), "The KB7 is on its defaults (factory layout).") {
+		if !strings.Contains(out.String(), "The KB7 is on its default settings (factory settings).") {
 			t.Errorf("output %q", out.String())
 		}
 	})

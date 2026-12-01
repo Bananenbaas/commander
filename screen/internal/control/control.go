@@ -29,7 +29,7 @@ import (
 )
 
 // replugText is the status while the keyboard does not answer.
-const replugText = "the keyboard does not answer, unplug and replug it"
+const replugText = "KB7 not answering: unplug it and plug it back in"
 
 // eventBuffer is the number of events that wait for the window.
 const eventBuffer = 16
@@ -389,11 +389,11 @@ func ProgressText(p apply.Progress) string {
 	case apply.StagePictures:
 		return fmt.Sprintf("Sending pictures to the KB7: %d of %d", at, p.Total)
 	case apply.StageButtons:
-		return fmt.Sprintf("Writing buttons: profile %d of %d", at, p.Total)
+		return fmt.Sprintf("Saving buttons: profile %d of %d", at, p.Total)
 	case apply.StageStored:
-		return "Writing lighting and names"
+		return "Saving lighting and names"
 	case apply.StageDefaults:
-		return fmt.Sprintf("Restoring keyboard defaults: profile %d of %d", at, p.Total)
+		return fmt.Sprintf("Restoring default settings: profile %d of %d", at, p.Total)
 	case apply.StageFinishing:
 		return "Finishing"
 	}
@@ -410,9 +410,9 @@ func StatusText(st supervisor.State) string {
 	case supervisor.Running:
 		switch {
 		case st.Run.Waiting == "keyboard":
-			return "waiting for the keyboard"
+			return "KB7 not connected"
 		case st.Run.Waiting == "Swarm II":
-			return "waiting for Swarm II to close"
+			return "Waiting for Swarm II to close"
 		case st.Run.Waiting == run.WaitReplug:
 			return replugText
 		case st.Run.Waiting != "":
@@ -429,9 +429,9 @@ func StatusText(st supervisor.State) string {
 		}
 		if st.Defaults {
 			// Work for the defaults: nothing may be put on the keyboard.
-			return "working on the KB7"
+			return "Working on the KB7"
 		}
-		return "putting buttons on the KB7…"
+		return "Saving to the KB7"
 	case supervisor.Failed:
 		what := "error"
 		if st.Err != "" {
@@ -450,7 +450,7 @@ func StatusText(st supervisor.State) string {
 		case defaults.RestFactory:
 			return "KB7 on factory settings"
 		}
-		return "KB7 on keyboard defaults"
+		return "KB7 on default settings"
 	}
 	return st.Phase.String()
 }
