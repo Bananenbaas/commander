@@ -1,7 +1,7 @@
 # The KB7's screen timeout in Commander
 
-Status: approved by the owner on 2026-12-01 (layout, behaviour and the
-first texts); the texts for a failed save are proposed below. Not built.
+Status: approved by the owner on 2026-12-01, the texts for a failed save
+included. Not built.
 
 ## Intent
 
@@ -118,10 +118,10 @@ This applies to all profiles.
 | Button | Save | approved |
 | While the KB7 gets it | Saving to the KB7 | approved |
 | The read failed | Could not read the screen settings of the KB7. | approved |
-| The write failed | Saved. Could not save to the KB7: it did not answer. Commander tries again when the KB7 is connected again. | proposed |
-| The KB7 is not connected | Saved. It goes to the KB7 when it is connected. | proposed |
+| The write failed | Saved. Could not save to the KB7: it did not answer. Commander tries again when the KB7 is connected again. | approved |
+| The KB7 is not connected | Saved. It goes to the KB7 when it is connected. | approved |
 
-The approved "Could not save. The KB7 did not answer. Nothing has been
+The general "Could not save. The KB7 did not answer. Nothing has been
 changed." does not fit: by then the value is already saved in the
 configuration folder, so something has been changed, and Commander writes
 it at the next connect.
