@@ -779,6 +779,8 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 		return s.newProfile()
 	case "deleteProfile":
 		return s.deleteProfile(args)
+	case "saveScreen":
+		return s.saveScreen(args)
 	case "defaults":
 		return s.defaultsInfo(args)
 	case "restoreDefaults":

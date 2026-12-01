@@ -134,6 +134,7 @@ var pageFiles = []string{
 	"lighting.js",
 	"games.js",
 	"profile.js",
+	"screen.js",
 	"defaults.js",
 	"mouse.js",
 	"BarlowCondensed-SemiBold.ttf",
@@ -142,7 +143,7 @@ var pageFiles = []string{
 }
 
 // textPages are the pages written by hand, checked for their content.
-var textPages = []string{"index.html", "app.css", "app.js", "keys.js", "buttons.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "defaults.js", "mouse.js"}
+var textPages = []string{"index.html", "app.css", "app.js", "keys.js", "buttons.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mouse.js"}
 
 func page(t *testing.T, name string) string {
 	t.Helper()
@@ -190,7 +191,7 @@ func TestPagesHaveCSP(t *testing.T) {
 	if regexp.MustCompile(`\son[a-z]+=`).MatchString(html) {
 		t.Errorf("index.html has an inline event handler")
 	}
-	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="games.js" defer>`, `<script src="profile.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mouse.js" defer>`, `<script src="app.js" defer>`} {
+	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="games.js" defer>`, `<script src="profile.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mouse.js" defer>`, `<script src="app.js" defer>`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html lacks %s", want)
 		}
@@ -382,7 +383,7 @@ func TestDefaultsPageTexts(t *testing.T) {
 // keyboard alone out of what a player reads in the window: the texts say
 // what is on the keyboard, its default settings or your Commander settings.
 func TestDefaultsWords(t *testing.T) {
-	for _, name := range []string{"defaults.js", "app.js", "buttons.js", "lighting.js", "profile.js", "mouse.js"} {
+	for _, name := range []string{"defaults.js", "app.js", "buttons.js", "lighting.js", "profile.js", "screen.js", "mouse.js"} {
 		text := page(t, name)
 		for _, word := range []string{"at rest", "At rest", "Commander back on", "turned back on", "turn it back on", "paused", "resume", "standard"} {
 			if strings.Contains(text, word) {
@@ -436,6 +437,7 @@ func TestPagesHaveSPDX(t *testing.T) {
 		"lighting.js": "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"games.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"profile.js":  "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"screen.js":   "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"defaults.js": "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"mouse.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 	}
@@ -529,7 +531,7 @@ func TestDefaultsHintHasRoom(t *testing.T) {
 }
 
 func TestPagesUseNoUnsafeDOM(t *testing.T) {
-	for _, name := range []string{"app.js", "keys.js", "buttons.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "defaults.js", "mouse.js"} {
+	for _, name := range []string{"app.js", "keys.js", "buttons.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mouse.js"} {
 		js := page(t, name)
 		for _, bad := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "window.open", "eval(", "new Function", "_blank", "alert(", "confirm(", "prompt("} {
 			if strings.Contains(js, bad) {
@@ -638,7 +640,7 @@ func TestProgressBarIsOnePiece(t *testing.T) {
 	if strings.Contains(app, "progressLine: progressLine") {
 		t.Errorf("app.js still hands progressLine to a page")
 	}
-	for _, name := range []string{"buttons.js", "lighting.js", "profile.js", "defaults.js", "games.js", "lightadv.js", "mouse.js"} {
+	for _, name := range []string{"buttons.js", "lighting.js", "profile.js", "screen.js", "defaults.js", "games.js", "lightadv.js", "mouse.js"} {
 		text := page(t, name)
 		for _, bad := range []string{"progressLine", "progressbar", `"progress`} {
 			if strings.Contains(text, bad) {
@@ -648,7 +650,7 @@ func TestProgressBarIsOnePiece(t *testing.T) {
 	}
 	// The lines are made in Go (control.ProgressText) and come with the
 	// state: no page repeats them.
-	for _, name := range []string{"app.js", "buttons.js", "lighting.js", "profile.js", "defaults.js", "games.js"} {
+	for _, name := range []string{"app.js", "buttons.js", "lighting.js", "profile.js", "screen.js", "defaults.js", "games.js"} {
 		text := page(t, name)
 		for _, line := range []string{"Sending pictures to the KB7", "Saving buttons", "Saving lighting and names", "Restoring default settings:", "Finishing"} {
 			if strings.Contains(text, line) {

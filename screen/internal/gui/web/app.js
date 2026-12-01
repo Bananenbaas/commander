@@ -881,6 +881,9 @@
   var profilePanel = el("div", "tabpanel");
   var mixer = null;
   var mixerPanel = el("div", "tabpanel");
+  // The Screen tab is the KB7's, not a profile's: no profile is shown in it.
+  var screenEd = null;
+  var screenPanel = el("div", "tabpanel");
   // The Defaults tab is no editor: it has nothing to save.
   var defaultsTab = null;
   var defaultsPanel = el("div", "tabpanel");
@@ -909,6 +912,9 @@
   // changes: leaving a page asks first.
   function editors() {
     var out = kb7Editors();
+    if (screenEd) {
+      out.push({ ed: screenEd, tab: "screen", panel: screenPanel, label: "Screen" });
+    }
     if (game) {
       out.push({ ed: game, tab: "", panel: null, label: "Game profile" });
     }
@@ -1157,6 +1163,7 @@
     { id: "lighting", label: "Lighting" },
     { id: "mixer", label: "Mixer" },
     { id: "profile", label: "Profile" },
+    { id: "screen", label: "Screen" },
     { id: "defaults", label: "Defaults" }
   ];
 
@@ -1435,7 +1442,14 @@
         }
       }
     }
-    tabs.forEach(function (t, i) {
+    // The Screen tab is there when its script loaded.
+    var shownTabs = tabs.filter(function (t) {
+      return t.id !== "screen" || !!screenEd;
+    });
+    if (app.tab === "screen" && !screenEd) {
+      app.tab = "buttons";
+    }
+    shownTabs.forEach(function (t, i) {
       var b = el("button", "tab", t.label);
       var selected = app.tab === t.id;
       b.type = "button";
@@ -1451,17 +1465,17 @@
       b.addEventListener("keydown", function (e) {
         var to = -1;
         if (e.key === "ArrowRight") {
-          to = (i + 1) % tabs.length;
+          to = (i + 1) % shownTabs.length;
         } else if (e.key === "ArrowLeft") {
-          to = (i + tabs.length - 1) % tabs.length;
+          to = (i + shownTabs.length - 1) % shownTabs.length;
         } else if (e.key === "Home") {
           to = 0;
         } else if (e.key === "End") {
-          to = tabs.length - 1;
+          to = shownTabs.length - 1;
         }
         if (to >= 0) {
           e.preventDefault();
-          selectTab(tabs[to].id, true);
+          selectTab(shownTabs[to].id, true);
         }
       });
       bar.appendChild(b);
@@ -1485,6 +1499,14 @@
       } else {
         panel = el("div", "tabpanel");
         panel.appendChild(el("p", "note error", "Could not load the Mixer tab."));
+      }
+    } else if (app.tab === "screen" && screenEd) {
+      // The screen timeout is the KB7's, not a profile's: the tab shows also
+      // without profiles. While the folder does not load, a save says which
+      // file to fix.
+      panel = screenPanel;
+      if (panel.firstChild !== screenEd.node) {
+        panel.replaceChildren(screenEd.node);
       }
     } else if (app.tab === "defaults") {
       // The defaults are the keyboard's, not the configuration's: the tab
@@ -2038,6 +2060,14 @@
       call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
       whenSaved: whenSaved, onDuplicated: profileMade, onDeleted: profileGone,
       atRest: atRest
+    });
+  }
+  if (window.CommanderScreen) {
+    screenEd = window.CommanderScreen.create({
+      call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
+      state: function () {
+        return app.state;
+      }
     });
   }
   if (window.CommanderMouse) {
