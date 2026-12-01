@@ -76,6 +76,6 @@ func runImportDefaults(args []string, stdout, stderr io.Writer, open func() (*hi
 		fmt.Fprintf(stderr, "g703: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "Mouse defaults saved from %s for sector %04x.\n", file, sector)
+	fmt.Fprintf(stdout, "Default settings saved from %s for sector %04x.\n", file, sector)
 	return 0
 }

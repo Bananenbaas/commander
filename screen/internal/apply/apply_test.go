@@ -1674,8 +1674,8 @@ func TestSlotsOfForeignLaunchersAreLeftAlone(t *testing.T) {
 		"fresh 1, read29 1, upload 3, write29 1, write25 1, redraw 1")
 	checkEntry(t, f, 1, 3, proto.AppEntry(3, ""))
 	want := []string{
-		"slot 1 is shown by profile 3 page 1 position 2, which kb7screen does not manage; it is left alone",
-		"slot 2 is shown by profile 1 page 2 position 4, which kb7screen does not manage; it is left alone",
+		"slot 1 is shown by profile 3 page 1 position 2, which kb7screen does not manage; it is not changed",
+		"slot 2 is shown by profile 1 page 2 position 4, which kb7screen does not manage; it is not changed",
 	}
 	if fmt.Sprint(rep.Notes) != fmt.Sprint(want) {
 		t.Errorf("notes:\n got %q\nwant %q", rep.Notes, want)

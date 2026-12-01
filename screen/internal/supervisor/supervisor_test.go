@@ -202,7 +202,7 @@ func (f *fake) apply(ctx context.Context, cfg *layout.Config, full bool) (string
 	f.mu.Lock()
 	f.finished = time.Now()
 	f.mu.Unlock()
-	return "2 pictures uploaded, 3 unchanged", err
+	return "2 pictures sent, 3 unchanged.", err
 }
 
 // defaults is the fake Options.Defaults. Like the real one it gives no
@@ -508,7 +508,7 @@ func TestApplyReportsItsSummary(t *testing.T) {
 	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
 	s.Apply()
 	eventually(t, "the summary", func() bool { return f.last().Note != "" })
-	if st := f.last(); st.Phase != Running || st.Err != "" || st.Note != "2 pictures uploaded, 3 unchanged" {
+	if st := f.last(); st.Phase != Running || st.Err != "" || st.Note != "2 pictures sent, 3 unchanged." {
 		t.Fatalf("state %+v, want Running with the summary", st)
 	}
 }
@@ -558,7 +558,7 @@ func TestStopRequestFileDuringApply(t *testing.T) {
 		t.Fatalf("%d starts, want no restart after the Apply", len(f.starts))
 	}
 	st := f.states[len(f.states)-1]
-	if st.Phase != Stopped || st.Note != "2 pictures uploaded, 3 unchanged" {
+	if st.Phase != Stopped || st.Note != "2 pictures sent, 3 unchanged." {
 		t.Fatalf("last state %+v, want Stopped with the Apply's summary", st)
 	}
 }
@@ -725,9 +725,9 @@ func TestSummary(t *testing.T) {
 		rep  apply.Report
 		want string
 	}{
-		{apply.Report{}, "0 pictures uploaded, 0 unchanged"},
-		{apply.Report{Uploaded: []ledger.Owner{o}, Skipped: []ledger.Owner{o, o}}, "1 picture uploaded, 2 unchanged"},
-		{apply.Report{Restored: []ledger.Owner{o}, Notes: []string{"a", "b"}}, "0 pictures uploaded, 0 unchanged, 1 position restored, 2 notes in the log"},
+		{apply.Report{}, "0 pictures sent, 0 unchanged."},
+		{apply.Report{Uploaded: []ledger.Owner{o}, Skipped: []ledger.Owner{o, o}}, "1 picture sent, 2 unchanged."},
+		{apply.Report{Restored: []ledger.Owner{o}, Notes: []string{"a", "b"}}, "0 pictures sent, 0 unchanged, 1 position restored, 2 notes in the log."},
 	} {
 		if got := summary(c.rep); got != c.want {
 			t.Errorf("summary = %q, want %q", got, c.want)
@@ -1309,7 +1309,7 @@ func TestPutProfilesBackEndsTheRestWithAFullApply(t *testing.T) {
 	if atRest(t, dir) {
 		t.Fatal("still at rest after putting the profiles back")
 	}
-	if st := f.last(); st.Rest || st.Changed || st.Err != "" || st.Note != "2 pictures uploaded, 3 unchanged" {
+	if st := f.last(); st.Rest || st.Changed || st.Err != "" || st.Note != "2 pictures sent, 3 unchanged." {
 		t.Fatalf("last state %+v, want Running with the summary", st)
 	}
 	if !f.sawApplying() {

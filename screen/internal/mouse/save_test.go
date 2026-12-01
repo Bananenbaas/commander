@@ -350,7 +350,7 @@ func TestSaveWritesNothingWhenTheDefaultsCannotBeSaved(t *testing.T) {
 	e := readEdit(t, o)
 	e.Buttons[g703.ButtonBack] = scrollLock
 	_, err := o.Save(e)
-	if err == nil || !strings.Contains(err.Error(), "defaults") || !strings.Contains(err.Error(), "nothing was written") {
+	if err == nil || !strings.Contains(err.Error(), "the default settings could not be saved") || !strings.Contains(err.Error(), "nothing was written") {
 		t.Fatalf("error %v", err)
 	}
 	if w := fm.Writes(); len(w) != 0 {

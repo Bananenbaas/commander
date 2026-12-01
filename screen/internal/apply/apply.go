@@ -140,7 +140,7 @@ func newSession(kb Keyboard, active int) *session {
 // names p.
 func (s *session) switchTo(p byte) error {
 	if err := s.switchBare(p); err != nil {
-		return fmt.Errorf("profile %d: %w", p, err)
+		return profileErr(p, err)
 	}
 	return nil
 }
@@ -427,7 +427,7 @@ func rename(kb Keyboard, cfg *layout.Config, rep *Report) error {
 			continue
 		}
 		if err := t.SetName(int(p.Number), p.Name); err != nil {
-			return fmt.Errorf("profile %d: %w", p.Number, err)
+			return profileErr(p.Number, err)
 		}
 		done = append(done, Rename{p.Number, p.Name})
 	}
@@ -462,10 +462,10 @@ func readStored(s *session, p byte) (*proto.Table11, error) {
 	t, err := s.kb.ReadLightsTable(p)
 	if err != nil {
 		if err := s.switchBare(p); err != nil {
-			return nil, fmt.Errorf("profile %d: stored lighting: %w", p, err)
+			return nil, profileErr(p, fmt.Errorf("stored lighting: %w", err))
 		}
 		if t, err = s.kb.ReadLightsTable(p); err != nil {
-			return nil, fmt.Errorf("profile %d: %w", p, err)
+			return nil, profileErr(p, err)
 		}
 	}
 	return t, nil
@@ -476,10 +476,10 @@ func readStored(s *session, p byte) (*proto.Table11, error) {
 func writeStored(s *session, t *proto.Table11) error {
 	p := t.Profile()
 	if err := s.switchBare(p); err != nil {
-		return fmt.Errorf("profile %d: stored lighting: %w", p, err)
+		return profileErr(p, fmt.Errorf("stored lighting: %w", err))
 	}
 	if err := s.kb.WriteLightsTable(t); err != nil {
-		return fmt.Errorf("profile %d: stored lighting: %w", p, err)
+		return profileErr(p, fmt.Errorf("stored lighting: %w", err))
 	}
 	return nil
 }
@@ -517,7 +517,7 @@ func storeLighting(s *session, p layout.Profile) (bool, error) {
 	}
 	t.SetColours(colours)
 	if err := t.SetBrightness(brightness); err != nil {
-		return false, fmt.Errorf("profile %d: %w", p.Number, err)
+		return false, profileErr(p.Number, err)
 	}
 	if err := writeStored(s, t); err != nil {
 		return false, err
@@ -548,7 +548,7 @@ func avoidForeign(kb Keyboard, l *ledger.Ledger, jobs map[byte][]job, read map[b
 		if t29 == nil {
 			var err error
 			if t29, err = kb.ReadButtons(p); err != nil {
-				return fmt.Errorf("profile %d: %w", p, err)
+				return profileErr(p, err)
 			}
 		}
 		for _, o := range places(int(p)) {
@@ -574,7 +574,7 @@ func avoidForeign(kb Keyboard, l *ledger.Ledger, jobs map[byte][]job, read map[b
 			at = append(at, where(o))
 		}
 		launchers = append(launchers, at...)
-		rep.Notes = append(rep.Notes, fmt.Sprintf("slot %d is shown by %s, which kb7screen does not manage; it is left alone", n, strings.Join(at, " and ")))
+		rep.Notes = append(rep.Notes, fmt.Sprintf("slot %d is shown by %s, which kb7screen does not manage; it is not changed", n, strings.Join(at, " and ")))
 	}
 	if free := ledger.MaxSlot - len(shownBy); len(hashes) > free {
 		return fmt.Errorf("the layouts hold %d different pictures, but launchers that kb7screen does not manage show %d of the %d slots (%s); empty them with kb7screen clear-launchers: %w",
@@ -769,11 +769,11 @@ func showsSlot(e proto.Entry29, n byte) bool {
 func prepare(s *session, l *ledger.Ledger, p byte, jobs []job, rep *Report) (tables, error) {
 	t29, err := s.kb.ReadButtons(p)
 	if err != nil {
-		return tables{}, fmt.Errorf("profile %d: %w", p, err)
+		return tables{}, profileErr(p, err)
 	}
 	t25, err := s.kb.ReadTypes(p)
 	if err != nil {
-		return tables{}, fmt.Errorf("profile %d: %w", p, err)
+		return tables{}, profileErr(p, err)
 	}
 
 	inLayout := map[ledger.Owner]bool{}
@@ -792,13 +792,13 @@ func prepare(s *session, l *ledger.Ledger, p byte, jobs []job, rep *Report) (tab
 		}
 	}
 	if err := restore(s.kb, l, t29, t25, gone, rep); err != nil {
-		return tables{}, fmt.Errorf("profile %d: %w", p, err)
+		return tables{}, profileErr(p, err)
 	}
 	if len(gone) > 0 {
 		// The restore ended on a redraw request, and the second pass may
 		// write to this profile with no switch and no other read before it.
 		if err := readAfterEvent(s.kb, p); err != nil {
-			return tables{}, fmt.Errorf("profile %d: %w", p, err)
+			return tables{}, profileErr(p, err)
 		}
 	}
 
@@ -917,11 +917,11 @@ func write(s *session, p byte, jobs []job, slots []byte, t tables, uploaded map[
 	}
 	if changed {
 		if err := s.kb.WriteButtons(t.t29); err != nil {
-			return fmt.Errorf("profile %d: %w", p, err)
+			return profileErr(p, err)
 		}
 	}
 	if err := writeTypes(s.kb, t.t25); err != nil {
-		return fmt.Errorf("profile %d: %w", p, err)
+		return profileErr(p, err)
 	}
 	count.writes++
 	return nil
@@ -995,14 +995,14 @@ func Restore(ctx context.Context, kb Keyboard, l *ledger.Ledger, profile byte, s
 	}
 	t29, err := kb.ReadButtons(profile)
 	if err != nil {
-		return rep, fmt.Errorf("profile %d: %w", profile, err)
+		return rep, profileErr(profile, err)
 	}
 	t25, err := kb.ReadTypes(profile)
 	if err != nil {
-		return rep, fmt.Errorf("profile %d: %w", profile, err)
+		return rep, profileErr(profile, err)
 	}
 	if err := restore(kb, l, t29, t25, owners, &rep); err != nil {
-		return rep, fmt.Errorf("profile %d: %w", profile, err)
+		return rep, profileErr(profile, err)
 	}
 	if err := saveLedger(save); err != nil {
 		return rep, err

@@ -39,13 +39,13 @@ func ReadDefaults(kb Keyboard) (*defaults.Snapshot, error) {
 	}
 	for p := range defaults.Profiles {
 		if s.Buttons[p], err = kb.ReadButtons(byte(p)); err != nil {
-			return nil, fmt.Errorf("profile %d: button table: %w", p, err)
+			return nil, profileErr(p, fmt.Errorf("button table: %w", err))
 		}
 		if s.Types[p], err = kb.ReadTypes(byte(p)); err != nil {
-			return nil, fmt.Errorf("profile %d: type table: %w", p, err)
+			return nil, profileErr(p, fmt.Errorf("type table: %w", err))
 		}
 		if s.Lights[p], err = kb.ReadLightsTable(byte(p)); err != nil {
-			return nil, fmt.Errorf("profile %d: lighting table: %w", p, err)
+			return nil, profileErr(p, fmt.Errorf("lighting table: %w", err))
 		}
 	}
 	if err := s.Check(); err != nil {
@@ -159,11 +159,11 @@ func WriteDefaults(ctx context.Context, kb Keyboard, s *defaults.Snapshot, l *le
 		ReportProgress(ctx, Progress{Stage: StageDefaults, Done: p, Total: defaults.Profiles})
 		t29, err := kb.ReadButtons(byte(p))
 		if err != nil {
-			return rep, fmt.Errorf("profile %d: %w", p, err)
+			return rep, profileErr(p, err)
 		}
 		t25, err := kb.ReadTypes(byte(p))
 		if err != nil {
-			return rep, fmt.Errorf("profile %d: %w", p, err)
+			return rep, profileErr(p, err)
 		}
 		if bytes.Equal(t29.Bytes(), s.Buttons[p].Bytes()) && bytes.Equal(t25.Bytes(), s.Types[p].Bytes()) {
 			rep.Kept = append(rep.Kept, byte(p))
@@ -173,10 +173,10 @@ func WriteDefaults(ctx context.Context, kb Keyboard, s *defaults.Snapshot, l *le
 			}
 			rep.Began = true
 			if err := kb.WriteButtons(s.Buttons[p]); err != nil {
-				return rep, fmt.Errorf("profile %d: %w", p, err)
+				return rep, profileErr(p, err)
 			}
 			if err := writeTypes(kb, s.Types[p]); err != nil {
-				return rep, fmt.Errorf("profile %d: %w", p, err)
+				return rep, profileErr(p, err)
 			}
 			rep.Written = append(rep.Written, byte(p))
 		}
@@ -291,7 +291,7 @@ func RestoreDefaults(ctx context.Context, kb Keyboard, l *ledger.Ledger, save fu
 		if _, err := EnsureDefaults(kb, l, dir, info); err != nil {
 			return rep, err
 		}
-		rep.Notes = append(rep.Notes, "Commander never changed this keyboard; the keyboard as it is was saved as the defaults and nothing was written")
+		rep.Notes = append(rep.Notes, "Commander never changed the KB7. It was saved as its default settings and nothing was changed.")
 		return rep, nil
 	}
 	if err != nil {

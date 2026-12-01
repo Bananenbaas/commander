@@ -57,11 +57,11 @@ func ClearLaunchers(ctx context.Context, kb Keyboard, l *ledger.Ledger, profile 
 	}
 	t29, err := kb.ReadButtons(profile)
 	if err != nil {
-		return nil, fmt.Errorf("profile %d: %w", profile, err)
+		return nil, profileErr(profile, err)
 	}
 	t25, err := kb.ReadTypes(profile)
 	if err != nil {
-		return nil, fmt.Errorf("profile %d: %w", profile, err)
+		return nil, profileErr(profile, err)
 	}
 	var cleared []string
 	for _, o := range places(int(profile)) {

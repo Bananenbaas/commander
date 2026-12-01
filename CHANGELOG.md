@@ -59,6 +59,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Fixed
 - The status in the tooltip and the window showed the profile counted from
   0 when its name was not known. It now says "Profile 1" to "Profile 5".
+- Errors of saving to the KB7 and of restoring its default settings named
+  the profile counted from 0 in the window and the tray notifications
+  ("profile 0: ..."). They now count 1 to 5 there; `kb7screen` keeps 0 to
+  4, as its `--profile` does.
 - The check whether the keyboard still answers commands took the error
   Windows gives for a feature report the keyboard does not take (the
   semaphore timeout) for an answer, so a keyboard that stopped answering

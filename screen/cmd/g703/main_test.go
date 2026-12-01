@@ -296,7 +296,7 @@ func TestImportDefaultsCommand(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d: %s", code, errOut)
 	}
-	if want := "Mouse defaults saved from " + backup + " for sector 0001.\n"; out != want {
+	if want := "Default settings saved from " + backup + " for sector 0001.\n"; out != want {
 		t.Fatalf("printed %q, want %q", out, want)
 	}
 	s, info, err := mouse.LoadDefaults(config)

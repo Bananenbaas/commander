@@ -17,7 +17,7 @@ Usage:
   kb7screen <command> [flags] [config-folder]
 
 Commands:
-  check                          report whether Swarm II runs, find the keyboard
+  check                          report whether Swarm II runs, find the KB7
                                  and print its five profile names
   read --profile N               print the button table of profile N (0 to 4)
   preview <config> [--out DIR]   write the rendered pictures as PNG files
@@ -29,7 +29,7 @@ Commands:
                                  <config>/previews/light-N.gif)
   apply <config> [--full]        save every layout of the folder to the KB7;
                                  --full sends every picture again, and is the
-                                 way to put the layouts on a KB7 that
+                                 way to save the layouts to a KB7 that
                                  Commander is not using
   restore <config> --profile N   give the positions kb7screen took over in
                                  profile N their original contents back
@@ -37,7 +37,7 @@ Commands:
                                  names and stored lighting it had before
                                  kb7screen first wrote to it; Commander then
                                  stops using the KB7 until apply --full
-  factory-reset <config> --yes   factory reset the keyboard: erases everything
+  factory-reset <config> --yes   factory reset the KB7: erases everything
                                  stored on it, also what other software put
                                  there, and cannot be undone; without --yes it
                                  only says what it would do; Commander then
@@ -49,7 +49,7 @@ Commands:
                                  with Ctrl+C
   background <image>             upload a PNG or JPEG as the screen background
                                  (about 30 s); choose it afterwards on the
-                                 keyboard's own background settings
+                                 KB7's own background settings
   clear-launchers <config> --profile N
                                  empty the application, website and
                                  third-party application buttons that Swarm II

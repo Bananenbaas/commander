@@ -35,7 +35,7 @@ func TestProgressShowsWhileApplying(t *testing.T) {
 		apply.ReportProgress(ctx, pictures)
 		<-release
 		apply.ReportProgress(ctx, apply.Progress{Stage: apply.StageFinishing})
-		return "13 pictures uploaded, 0 unchanged", nil
+		return "13 pictures sent, 0 unchanged.", nil
 	}
 	s, err := New(t.TempDir(), o)
 	if err != nil {

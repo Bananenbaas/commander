@@ -118,8 +118,8 @@ type State struct {
 	// that was refused or failed. It is cleared by a successful start,
 	// reload or Apply.
 	Err string
-	// Note is the outcome of an Apply, such as "3 pictures uploaded, 9
-	// unchanged", or of work for the defaults. It is set only in the one
+	// Note is the outcome of an Apply, such as "3 pictures sent, 9
+	// unchanged.", or of work for the defaults. It is set only in the one
 	// State reported when that work has finished.
 	Note string
 	// Rest is set while defaults/rest exists in the folder: Commander
@@ -1002,7 +1002,7 @@ func (s *Supervisor) loopEnded(ctx context.Context, err error) {
 		}
 		return
 	}
-	msg := "the loop ended unexpectedly"
+	msg := "Commander stopped using the KB7 unexpectedly."
 	if err != nil {
 		msg = oneLine(err)
 	}
@@ -1269,9 +1269,10 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 	s.set(State{Phase: r.prev.Phase, Run: noStatus, Err: errMsg, Note: r.summary, Defaults: true})
 }
 
-// oneLine returns err's text on one line.
+// oneLine returns err's text on one line, for the player: the profiles that
+// apply names in it are counted from 1 to 5 (apply.ForPlayer).
 func oneLine(err error) string {
-	return strings.Join(strings.Fields(strings.ReplaceAll(err.Error(), "\n", "; ")), " ")
+	return strings.Join(strings.Fields(strings.ReplaceAll(apply.ForPlayer(err), "\n", "; ")), " ")
 }
 
 // runLoop returns the real loop: run.Run with the keyboard, the given
@@ -1390,7 +1391,7 @@ func summary(rep apply.Report) string {
 		return fmt.Sprintf("%d %s", n, many)
 	}
 	parts := []string{
-		count(len(rep.Uploaded), "picture", "pictures") + " uploaded",
+		count(len(rep.Uploaded), "picture", "pictures") + " sent",
 		fmt.Sprintf("%d unchanged", len(rep.Skipped)),
 	}
 	if n := len(rep.Restored); n > 0 {
@@ -1399,7 +1400,7 @@ func summary(rep apply.Report) string {
 	if n := len(rep.Notes); n > 0 {
 		parts = append(parts, count(n, "note", "notes")+" in the log")
 	}
-	return strings.Join(parts, ", ")
+	return strings.Join(parts, ", ") + "."
 }
 
 // errDefaultsStopped is reported when writing the defaults back was stopped

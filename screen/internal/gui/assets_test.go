@@ -1210,6 +1210,19 @@ var forbiddenWords = []string{
 	"leaves the KB7 alone",
 	"the loop is not running",
 	"go back on the KB7",
+	// The third round of texts (2026-12-01).
+	"loop ended unexpectedly",
+	"uploaded",
+	"Uploading",
+	"never changed this keyboard",
+	"saved as the defaults",
+	"save the default settings. Nothing",
+	"old Commander was put back",
+	"mouse defaults could not be saved",
+	"it is left alone",
+	"already on the keyboard",
+	"before using the keyboard",
+	"way to put the layouts",
 }
 
 // forbiddenAllowed are string literals of the pages that hold a forbidden

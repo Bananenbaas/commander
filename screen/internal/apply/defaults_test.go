@@ -969,7 +969,7 @@ func TestRestoreDefaultsOnAnUntouchedKeyboard(t *testing.T) {
 	if info.Kind != defaults.KindFound || info.Version != "1.2.3" {
 		t.Errorf("info = %+v", info)
 	}
-	if !hasNote(rep, "nothing was written") || len(rep.Written) != 0 {
+	if !hasNote(rep, "nothing was changed") || len(rep.Written) != 0 {
 		t.Errorf("notes %q, Written %v", rep.Notes, rep.Written)
 	}
 	if rep.On != NoProfile {

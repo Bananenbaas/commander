@@ -163,7 +163,7 @@ func (o *Owner) save(e Edit) (Outcome, error) {
 		saved = err == nil
 	}
 	if err != nil {
-		return refuse(fmt.Errorf("mouse: the mouse defaults could not be saved, nothing was written: %w", err))
+		return refuse(fmt.Errorf("mouse: the default settings could not be saved, nothing was written: %w", err))
 	}
 
 	werr := writeChecked(d, e.Sector, next)

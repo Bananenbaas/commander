@@ -267,12 +267,13 @@ func outcomeBalloons(prev, st supervisor.State) []balloon {
 	return nil
 }
 
-// withNote adds the outcome of an Apply to an error, in brackets.
+// withNote adds the outcome of an Apply to an error, in brackets, without
+// the note's full stop.
 func withNote(msg, note string) string {
 	if note == "" {
 		return msg
 	}
-	return msg + " (" + note + ")"
+	return msg + " (" + strings.TrimSuffix(note, ".") + ")"
 }
 
 // defaultsOf says what the defaults of the keyboard of the configuration

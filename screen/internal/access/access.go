@@ -104,7 +104,7 @@ func SaveDefaults(kb apply.Keyboard, l *ledger.Ledger, dir, version string) (sav
 	}
 	ok, err := apply.EnsureDefaults(kb, l, dir, defaults.Info{Taken: time.Now(), Version: version})
 	if err != nil {
-		return "", fmt.Errorf("Could not save the default settings. Nothing was changed: %w", err)
+		return "", fmt.Errorf("the default settings could not be saved. Nothing was changed: %w", err)
 	}
 	if !ok {
 		return "", nil

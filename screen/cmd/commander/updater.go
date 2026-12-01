@@ -305,7 +305,7 @@ func (u *updater) restartWith(undo func() error) error {
 	if serr := u.start(u.exe, []string{u.dir}); serr != nil {
 		return errors.Join(err, fmt.Errorf("starting the old Commander again: %w", serr))
 	}
-	return fmt.Errorf("%w; the old Commander was put back and started", err)
+	return fmt.Errorf("%w; the old version of Commander was restored and started", err)
 }
 
 // installOffer installs the offered update, if there is one, and on success

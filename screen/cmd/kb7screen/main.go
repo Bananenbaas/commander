@@ -60,7 +60,7 @@ func realMain(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		if errors.Is(err, keyboard.ErrUploadLeftOpen) {
 			fmt.Fprintln(stderr, "")
-			fmt.Fprintln(stderr, "!! The picture upload was interrupted. The keyboard may be waiting for the")
+			fmt.Fprintln(stderr, "!! The picture upload was interrupted. The KB7 may be waiting for the")
 			fmt.Fprintln(stderr, "!! rest of the picture and will not work as a keyboard until you unplug it")
 			fmt.Fprintln(stderr, "!! and plug it back in. Do that now.")
 			fmt.Fprintln(stderr, "")
@@ -112,7 +112,7 @@ func doCheck(stdout io.Writer) error {
 	}
 	if len(names) > 0 {
 		fmt.Fprintf(stdout, "Swarm II is running (%s).\n", strings.Join(names, ", "))
-		return errors.New("close Swarm II before using the keyboard from kb7screen")
+		return errors.New("close Swarm II before using the KB7 from kb7screen")
 	}
 	fmt.Fprintln(stdout, "Swarm II is not running.")
 	kb, err := access.OpenKeyboard()
@@ -120,7 +120,7 @@ func doCheck(stdout io.Writer) error {
 		return err
 	}
 	defer kb.Close()
-	fmt.Fprintln(stdout, "Keyboard found.")
+	fmt.Fprintln(stdout, "KB7 found.")
 	profiles, err := kb.ProfileNames()
 	if err != nil {
 		return err
@@ -173,7 +173,7 @@ func doPreview(c command, stdout io.Writer) error {
 }
 
 // errRunHoldsKeyboard is reported by apply and restore while run is active.
-var errRunHoldsKeyboard = errors.New("Commander or kb7screen run is running; stop it first (its lighting stream and the picture uploads share the keyboard's interface 1)")
+var errRunHoldsKeyboard = errors.New("Commander or kb7screen run is running; stop it first (its lighting stream and the picture uploads share the KB7's interface 1)")
 
 // refuseWhileRun returns an error when a run loop of this user, or run for
 // dir, holds the keyboard.
@@ -350,7 +350,7 @@ func doBackground(c command, stdout io.Writer) error {
 // The errors reported when background was stopped.
 var (
 	errBackgroundNotStarted = errors.New("stopped before the background upload started; nothing was sent")
-	errBackgroundStopped    = errors.New("stopped once the background upload was done; the new background is on the keyboard")
+	errBackgroundStopped    = errors.New("stopped once the background upload was done; the new background is on the KB7")
 )
 
 // uploadBackground runs upload, which must never be cut short: an upload
@@ -362,14 +362,14 @@ func uploadBackground(ctx context.Context, stdout io.Writer, upload func() error
 	if ctx.Err() != nil {
 		return errBackgroundNotStarted
 	}
-	fmt.Fprintln(stdout, "Uploading the background; this takes about 30 seconds. Do not unplug the keyboard; it does not type until the upload is done.")
+	fmt.Fprintln(stdout, "Sending the background; this takes about 30 seconds. Do not unplug the KB7; it does not type until the upload is done.")
 	if err := upload(); err != nil {
 		return err
 	}
 	if ctx.Err() != nil {
 		return errBackgroundStopped
 	}
-	fmt.Fprintln(stdout, "Done. Choose the new background in the keyboard's own background settings.")
+	fmt.Fprintln(stdout, "Done. Choose the new background in the KB7's own background settings.")
 	return nil
 }
 
@@ -628,8 +628,8 @@ func printReport(w io.Writer, rep apply.Report) {
 			fmt.Fprintf(w, "  profile %d page %d position %d\n", o.Profile, o.Page, o.Position)
 		}
 	}
-	list("uploaded", rep.Uploaded)
-	list("skipped (picture already on the keyboard)", rep.Skipped)
+	list("sent", rep.Uploaded)
+	list("skipped (picture already on the KB7)", rep.Skipped)
 	list("restored", rep.Restored)
 	for _, p := range rep.Written {
 		fmt.Fprintf(w, "default settings restored: profile %d\n", p)
