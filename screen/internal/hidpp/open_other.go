@@ -9,3 +9,9 @@ package hidpp
 func Open() (*Device, error) {
 	return nil, ErrUnsupported
 }
+
+// OpenTransport opens the HID++ collections of a device. On this system it
+// gives ErrUnsupported.
+func OpenTransport(vendor, product uint16) (Transport, error) {
+	return nil, ErrUnsupported
+}

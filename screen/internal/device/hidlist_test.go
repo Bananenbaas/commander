@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package device
+
+import "testing"
+
+func TestPathPlace(t *testing.T) {
+	for _, c := range []struct {
+		path         string
+		iface, colno int
+	}{
+		{`\\?\hid#vid_1234&pid_5678&mi_02&col01#8&2a5b1c3&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}`, 2, 1},
+		{`\\?\HID#VID_1234&PID_5678&MI_00#7&1f2e3d4c&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}`, 0, -1},
+		{`\\?\hid#vid_1234&pid_5678&col0a#6&abc&0&0009#{4d1e55b2-f16f-11cf-88cb-001111000030}`, -1, 10},
+		{`\\?\hid#vid_1234&pid_5678#6&abc&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}`, -1, -1},
+	} {
+		i, n := pathPlace(c.path)
+		if i != c.iface || n != c.colno {
+			t.Errorf("pathPlace(%s) = %d, %d, want %d, %d", c.path, i, n, c.iface, c.colno)
+		}
+	}
+}
+
+func TestInstanceID(t *testing.T) {
+	got := instanceID(`\\?\hid#vid_1234&pid_5678&mi_02&col01#8&2a5b1c3&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}`)
+	want := `HID\VID_1234&PID_5678&MI_02&COL01\8&2A5B1C3&0&0000`
+	if got != want {
+		t.Errorf("instanceID = %q, want %q", got, want)
+	}
+}
+
+func TestTreeName(t *testing.T) {
+	tree := pnpTree{
+		`HID\A`:       {desc: "HID-compliant mouse", parent: `USB\A&MI_00`},
+		`USB\A&MI_00`: {parent: `USB\A`},
+		`USB\A`:       {bus: " Test Mouse\x00 ", parent: `USB\ROOT_HUB30\4`},
+		`HID\B`:       {desc: "HID-compliant consumer control device", parent: `USB\B`},
+		`USB\B`:       {parent: `USB\HUB`},
+		`USB\HUB`:     {parent: `USB\ROOT`},
+		`USB\ROOT`:    {bus: "Root hub"},
+		`HID\C`:       {bus: "Own name", desc: "HID-compliant mouse"},
+	}
+	for id, want := range map[string]string{
+		`HID\A`: "Test Mouse",
+		`HID\B`: "HID-compliant consumer control device", // the root hub is too far up
+		`HID\C`: "Own name",
+		`HID\D`: "",
+	} {
+		if got := tree.name(id); got != want {
+			t.Errorf("name(%s) = %q, want %q", id, got, want)
+		}
+	}
+}
+
+func TestParseCap(t *testing.T) {
+	b := make([]byte, capSize)
+	b[0], b[1] = 0x00, 0xff // usage page ff00
+	b[2] = 0x11             // report id
+	b[12] = 0               // not a range
+	b[18], b[20] = 8, 19    // 8 bits, 19 of them
+	b[56] = 0x02            // usage 2
+	c := parseCap(InputReport, false, b)
+	want := HIDCap{Kind: InputReport, ReportID: 0x11, UsagePage: 0xff00, UsageMin: 2, UsageMax: 2, BitSize: 8, Count: 19}
+	if c != want {
+		t.Errorf("value cap = %+v, want %+v", c, want)
+	}
+
+	b = make([]byte, capSize)
+	b[0] = 0x09 // buttons
+	b[2] = 0x02
+	b[12] = 1
+	b[18], b[20] = 1, 1 // ignored for a button
+	b[56], b[58] = 1, 16
+	c = parseCap(FeatureReport, true, b)
+	want = HIDCap{Kind: FeatureReport, ReportID: 0x02, Button: true, UsagePage: 0x09, UsageMin: 1, UsageMax: 16}
+	if c != want {
+		t.Errorf("button cap = %+v, want %+v", c, want)
+	}
+}

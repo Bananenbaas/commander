@@ -19,11 +19,12 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `site/` | The project site, plain HTML and CSS without a build step, plus `theme.js` for the light/dark switch; `.github/workflows/pages.yml` publishes it to GitHub Pages. In `site/img/`, `window.png` and `window-light.png` are screenshots of Commander's window (dark and light) and the lighting pictures are output of `kb7screen light-preview` |
 | `screen/` | `kb7screen`, the Go program that puts own buttons on the touchscreen; usage in `screen/README.md` |
 | `screen/cmd/kb7screen/` | Its command line: `check`, `read`, `preview`, `light-preview`, `apply`, `restore`, `defaults`, `factory-reset`, `run`, `keytest` |
-| `screen/internal/` | `proto` (frames), `device` (HID on Windows and Linux; on Windows it also opens the HID++ collections of a Logitech receiver, or of the G703 on its cable), `keyboard` (one frame at a time, no retries), `picture`, `layout`, `ledger`, `apply`, `action` (keystrokes, programs), `procs` (also the names of the G HUB processes), `run` |
+| `screen/internal/` | `proto` (frames), `device` (HID on Windows and Linux; on Windows it also opens the HID++ collections of a Logitech receiver, or of the G703 on its cable, and lists every HID collection with what Windows keeps of it, for the device test), `keyboard` (one frame at a time, no retries), `picture`, `layout`, `ledger`, `apply`, `action` (keystrokes, programs), `procs` (also the names of the G HUB processes), `run` |
 | `screen/internal/hidpp/` | HID++ 2.0 over a transport: one request at a time, the answer matched on device index, feature, function and software id, the error reports, feature lookup, and only the calls listed in `docs/G703.md`; opening the mouse (cable first, then the receiver) on Windows only. `FakeMouse` answers as the owner's G703 did, for tests |
 | `screen/internal/g703/` | The G703's onboard memory as values, without device access: the profile sector (report rate, DPI steps, default step, the six bindings, the CRC), the directory, the battery level from a voltage, the DPI list and the report rates |
 | `screen/internal/mouse/` | The owner of the G703 in Commander's process: opens it on demand and closes it after, one thing at a time, no loop; reads it, saves its default settings to `g703/defaults/`, writes a profile sector with a read back, restores the default settings, and refuses while G HUB is in charge |
 | `screen/cmd/g703/` | A console tool for the G703, not released: `measure` (prints the raw answers of a fixed list of reads) and `import-defaults` (makes a sector file kept from before a write the G703's default settings; only reads the mouse) |
+| `screen/cmd/devicetest/` | The device test, `commander-devicetest.exe` (Windows; on other systems it only says so): lists the connected HID devices (`device.ListHID`, from what Windows keeps), reads the one picked, saves the report next to the program and offers the new-issue page. A Logitech device gets only the HID++ reads of `allow.go`, refused before sending when outside it; any other device gets nothing sent. Design in `docs/design/device-test.md` |
 | `screen/internal/audio/` | The computer's sound for the volume mixer: the system volume and the programs with sound sessions on every active output device (and which of them play), and a signal when they change (Windows audio session API through direct COM calls; other systems report an error); `run` shows it on the keyboard's mixer page |
 | `screen/internal/light/` | Lighting: the LED table (names, groups, positions), the effects (`fx_*.go`, each declaring its settings, listed by `light.Specs()`), the layer stack and the engine that `run` streams from |
 | `screen/internal/lightedit/` | The simple view's rules for the Lighting tab: which lighting fits it (the reason when not), and turning it to and from a `[light]` table |
@@ -94,7 +95,11 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   `internal/hidpp` fails on any other); nothing is written to it without
   the player saving or restoring its default settings, every write is read
   back, its directory sector is never written, its onboard mode is never
-  set, and no firmware feature is ever sent.
+  set, and no firmware feature is ever sent. The device test sends any
+  Logitech device only the reads of its own list (`screen/cmd/devicetest/allow.go`,
+  the table of `docs/design/device-test.md`), and nothing to any other
+  device; never the serial number (HID++ `0003`, `HidD_GetSerialNumberString`),
+  and no device path goes into its report.
 - **Privacy**: raw captures are never committed. `PROTOCOL.md` contains only
   short, reviewed hex excerpts. Keystroke reports stay hidden by default in the
   tooling.
@@ -164,6 +169,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build ./cmd/kb7screen   # Linux build
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build ./cmd/kb7screen # Windows build
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags=-H=windowsgui ./cmd/commander # Commander, no console
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build ./cmd/g703              # the G703 tool (not released)
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o commander-devicetest.exe ./cmd/devicetest # the device test
 go run internal/icon/gen/main.go            # regenerate the icon: writes cmd/commander/commander.ico and rsrc_windows_amd64.syso
 ```
 

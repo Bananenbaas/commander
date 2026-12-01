@@ -17,6 +17,7 @@ dist/
 # Built kb7screen executables
 screen/kb7screen
 screen/kb7screen.exe
+screen/commander-devicetest.exe
 
 # Editor and OS cruft
 .idea/

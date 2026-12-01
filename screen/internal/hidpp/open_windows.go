@@ -33,6 +33,17 @@ func Open() (*Device, error) {
 	return nil, fmt.Errorf("hidpp: %w", err)
 }
 
+// OpenTransport opens the HID++ collections of the USB device with these
+// ids, a receiver or a device on its cable, and sends nothing.
+// device.ErrNoReports (wrapped) when the device has none.
+func OpenTransport(vendor, product uint16) (Transport, error) {
+	r, err := device.OpenReports(vendor, product)
+	if err != nil {
+		return nil, fmt.Errorf("hidpp: %w", err)
+	}
+	return receiver{r}, nil
+}
+
 // receiver is the transport over the HID++ collections of the receiver, or
 // of the mouse on its cable. It turns the device package's timeout into this
 // package's.

@@ -137,6 +137,22 @@ configuration, starts with Windows, updates itself and has a window for the
 settings. See
 [`screen/README.md`](screen/README.md).
 
+## The device test
+
+Commander supports the devices that could be measured. To help add yours,
+run the device test, `commander-devicetest.exe` (Windows): it lists the
+connected devices, you pick yours, and it reads what the device says about
+itself. It only reads: nothing is written to any device. A Logitech mouse
+gets a fixed list of HID++ reads (name, features, DPI, report rate,
+battery, onboard memory, lighting); any other device gets nothing sent, and
+the report holds only what Windows already knows about it. No serial
+numbers go into the report.
+
+The report is shown and saved as a text file next to the program
+(`devicetest-<vendor>-<product>-<date>.txt`). At the end the test offers to
+open the page for a new issue on GitHub with the title filled in; attach
+the file there and submit. Nothing is sent anywhere by the program itself.
+
 ## Contributing
 
 Captures are the bottleneck in Phase 0, so a good capture is the most useful

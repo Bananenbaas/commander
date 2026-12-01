@@ -32,6 +32,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The G703 is also found on its USB cable. On the cable it has its own USB
   ids and does not answer through its receiver, so Commander looks for the
   cable first and then for the receiver.
+- The device test, `commander-devicetest.exe` (Windows): it lists the
+  connected devices, reads the one picked, shows the report and saves it
+  next to the program, and offers to open the page for a new issue on
+  GitHub, where the file is attached. It writes nothing to any device. A
+  Logitech device gets only a fixed list of HID++ reads, and a request
+  outside that list is refused before it is sent; any other device gets
+  nothing sent, only what Windows knows of its HID collections. The report
+  holds no serial number and no device path. Not part of a release yet.
 
 ### Changed
 - The tray icon is larger and has no tile behind the helmet, which was lost
