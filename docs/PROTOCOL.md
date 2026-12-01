@@ -793,6 +793,31 @@ program; the factory tables are in `screen/internal/defaults/factory/`):
 | After a program has streamed `a1` frames and stopped, the keyboard went on showing the last frame, also after its `0x11` table was written back byte for byte; after a factory reset it played the stored effect again | observed (owner, 2026-11-29) |
 | What makes the keyboard play its stored effect again short of a reset | unknown |
 
+### Screen timeout: report `0x0d`
+
+`59-swarm-screen-timeout-1`: with Swarm II open, the owner set "Turn off
+screen after" (Timeout period) from 15 to 30, then 4, then 30 minutes. Each
+change was one `SET_REPORT` feature `0x0d` of 20 bytes, with no selector
+write before it, followed 150 ms later by the usual status read
+(`05 01 00 00`). Swarm II read the report once at startup.
+
+```
+read at startup  0d 14 0f 08 00 0f 64 00 01 00 00 00 00 00 00 00 00 00 00 00
+set to 30 min    0d 14 1e 08 00 0f 64 00 01 00 00 00 00 00 00 00 00 00 00 00
+set to 4 min     0d 14 04 08 00 0f 64 00 01 00 00 00 00 00 00 00 00 00 00 00
+set to 30 min    0d 14 1e 08 00 0f 64 00 01 00 00 00 00 00 00 00 00 00 00 00
+```
+
+| Finding | Status |
+|---|---|
+| Byte 1 is the length, `14` (20), as in the other feature reports | observed |
+| Byte 2 is the screen timeout in minutes (`0f` 15, `1e` 30, `04` 4) | **confirmed** by three changes and the read before them |
+| Bytes 3 to 8 (`08 00 0f 64 00 01`) did not change; their meaning is unknown | observed |
+| Swarm II sends the whole report as read, with only byte 2 changed | observed |
+| Whether the value survives a replug or a restart of the PC | not tested |
+| Which values Swarm II offers in its list | not recorded |
+| The value after a factory reset | about 5 minutes according to the owner, not read |
+
 ### Touchscreen: button layout and pages: report `0x29`
 
 `15-screen-assign-break-1`: in Swarm II I changed one screen button, BREAK, to
