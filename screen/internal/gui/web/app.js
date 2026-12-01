@@ -18,7 +18,7 @@
     settingsError: "",
     update: null,
     updateError: "",
-    page: "kb7", // "kb7", "desktop", "game:<id>", "new", "settings", "updates"
+    page: "kb7", // "kb7", "g703", "desktop", "game:<id>", "new", "settings", "updates"
     tab: "buttons",
     kb7Profile: -1, // the KB7 profile the Buttons tab shows
     kb7Want: -1, // a profile just made, shown before the state lists it
@@ -33,6 +33,7 @@
     noticeError: "",
     savedAtRest: false, // the last save was made while Commander is not using the KB7
     lost: false, // a call failed because the connection to Commander is gone
+    mouseWork: false, // a call of the mouse page that writes to the mouse runs
     workSilent: "", // the line after the work dialog gave up waiting for a state
     started: false // the first state and settings answers are in
   };
@@ -75,6 +76,7 @@
     if (typeof m.event === "string") {
       if (m.event === "state" && m.data && typeof m.data === "object") {
         var before = app.state ? withoutProgress(app.state) : "";
+        var mouseWas = !!(device("g703") && device("g703").connected);
         app.state = m.data;
         app.stateError = "";
         heardState();
@@ -87,9 +89,13 @@
             return;
           }
           render();
-          editors().forEach(function (e) {
-            e.ed.refresh();
-          });
+          refreshEditors();
+          // The mouse page reads the mouse again when Commander has just
+          // found it.
+          var mouse = device("g703");
+          if (mousePg && app.page === "g703" && !mouseWas && mouse && mouse.connected) {
+            mousePg.refresh();
+          }
           refreshDefaults();
           syncWork();
         }
@@ -215,6 +221,24 @@
 
   function keyboard() {
     return (app.state && app.state.keyboard) || { connected: false, profile: -1 };
+  }
+
+  // device is the entry of the state's devices with this id, or null.
+  function device(id) {
+    var list = app.state && Array.isArray(app.state.devices) ? app.state.devices : [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].id === id) {
+        return list[i];
+      }
+    }
+    return null;
+  }
+
+  // mouseListed: the G703 has an item in the sidebar, because Commander
+  // reaches it now or knows it from before.
+  function mouseListed() {
+    var d = device("g703");
+    return !!d && (!!d.known || !!d.connected);
   }
 
   // atRest: Commander leaves the KB7 alone now, so a save puts nothing on it.
@@ -454,11 +478,15 @@
   // reached with the keyboard. It has nothing to press and closes by
   // itself when the work is done, also when the work failed: the error
   // shows where it always does. It follows the state, so it comes for work
-  // started from the tray menu as well.
+  // started from the tray menu as well. For the mouse, which has no loop
+  // that reports, it shows while the mouse page's call that writes to the
+  // mouse runs, with the line that says nothing about how far it is.
 
   var WORK_TITLE = "Working on the KB7";
   var WORK_IDLE = "One moment";
   var WORK_NOTE = "Keep the keyboard plugged in. This closes by itself when it is done.";
+  var WORK_TITLE_MOUSE = "Working on the G703";
+  var WORK_NOTE_MOUSE = "Keep the mouse switched on. This closes by itself when it is done.";
   var WORK_SILENT = "Commander did not report back. Check the tray icon.";
 
   // Work that is over in an instant shows no dialog, and a dialog that
@@ -489,9 +517,10 @@
   var workLine = progressLine(WORK_IDLE);
   workBox.setAttribute("aria-labelledby", workTitle.id);
   workBox.setAttribute("aria-describedby", workLine.text.id);
+  var workNote = el("p", "work-note", WORK_NOTE);
   workBox.appendChild(workTitle);
   workBox.appendChild(workLine.node);
-  workBox.appendChild(el("p", "work-note", WORK_NOTE));
+  workBox.appendChild(workNote);
   // Escape asks a dialog to close. This one closes when the work is done.
   workBox.setAttribute("closedby", "none");
   workBox.addEventListener("cancel", function (e) {
@@ -532,9 +561,34 @@
     return LOST.indexOf(text) >= 0;
   }
 
+  // mouseWorking: a call of the mouse page that writes to the mouse runs.
+  function mouseWorking() {
+    return !!app.mouseWork;
+  }
+
+  // setMouseWork is how the mouse page says that its call starts or ends.
+  function setMouseWork(on) {
+    app.mouseWork = !!on;
+    syncWork();
+  }
+
   // wantWork: the dialog belongs over the page now.
   function wantWork() {
-    return working() && !work.gaveUp && !app.lost;
+    return (working() || mouseWorking()) && !work.gaveUp && !app.lost;
+  }
+
+  // drawWorkWho names the device worked on: the mouse while its call runs,
+  // else the keyboard. Only a real change, so nothing is announced twice.
+  function drawWorkWho() {
+    var mouse = mouseWorking();
+    var title = mouse ? WORK_TITLE_MOUSE : WORK_TITLE;
+    var note = mouse ? WORK_NOTE_MOUSE : WORK_NOTE;
+    if (workTitle.textContent !== title) {
+      workTitle.textContent = title;
+    }
+    if (workNote.textContent !== note) {
+      workNote.textContent = note;
+    }
   }
 
   function stopTimer(name) {
@@ -583,6 +637,7 @@
     work.backKey = work.back && work.back.getAttribute ? str(work.back.getAttribute("data-key")) : "";
     work.up = true;
     work.shownAt = Date.now();
+    drawWorkWho();
     workLine.draw();
     workBox.showModal();
     workBox.focus();
@@ -626,6 +681,7 @@
       // The work goes on, or started again while the dialog was kept up.
       stopTimer("hideTimer");
       if (work.up) {
+        drawWorkWho();
         workLine.draw();
       } else if (!work.showTimer) {
         work.showTimer = setTimeout(function () {
@@ -726,6 +782,10 @@
         app.savedAtRest = false;
         render();
         refreshDefaults();
+        // The mouse page reads the mouse on every visit.
+        if (page === "g703" && mousePg) {
+          mousePg.refresh();
+        }
       };
       whenSaved(go);
     });
@@ -763,6 +823,14 @@
       kids.push(navItem("kb7", "KB7", capital(str(st.status)) || "Error", "bad"));
     } else {
       kids.push(navItem("kb7", "KB7", capital(str(st.status)) || "Not connected", "warm"));
+    }
+    var mouse = device("g703");
+    if (mouseListed()) {
+      if (mouse.connected) {
+        kids.push(navItem("g703", "G703", "connected", "ok"));
+      } else {
+        kids.push(navItem("g703", "G703", "not connected", "warm"));
+      }
     }
 
     kids.push(el("h2", "", "Commander"));
@@ -814,6 +882,8 @@
   var defaultsPanel = el("div", "tabpanel");
   // The game profile pages share one editor the same way.
   var game = null;
+  // The G703's page: its three tabs are one editor.
+  var mousePg = null;
 
   // kb7Editors are the KB7 page's editors there are, with the tab each sits
   // in.
@@ -838,7 +908,20 @@
     if (game) {
       out.push({ ed: game, tab: "", panel: null, label: "Game profile" });
     }
+    if (mousePg) {
+      out.push({ ed: mousePg, tab: "", panel: null, label: "G703" });
+    }
     return out;
+  }
+
+  // refreshEditors has the editors read their data again. The mouse page
+  // reads the mouse itself, which takes a moment: it is not asked here.
+  function refreshEditors() {
+    editors().forEach(function (e) {
+      if (e.ed !== mousePg) {
+        e.ed.refresh();
+      }
+    });
   }
 
   function dirtyEditors() {
@@ -1429,6 +1512,73 @@
     return out;
   }
 
+  // tabBar makes a row of tabs for a page: list holds {id, label}, selected
+  // is the id of the tab that shows, and onSelect gets the id of a tab
+  // chosen. The row has one tab stop; the arrow keys, Home and End move
+  // between the tabs, as on the KB7's row. Each tab controls the panel with
+  // the id "tabpanel-" + name.
+  function tabBar(name, list, selected, onSelect) {
+    var bar = el("div", "tabs");
+    bar.setAttribute("role", "tablist");
+    bar.setAttribute("aria-label", name);
+    var buttons = [];
+    function choose(i, focus) {
+      buttons.forEach(function (b, j) {
+        b.setAttribute("aria-selected", i === j ? "true" : "false");
+        b.tabIndex = i === j ? 0 : -1;
+      });
+      if (focus) {
+        buttons[i].focus();
+      }
+      onSelect(list[i].id);
+    }
+    list.forEach(function (t, i) {
+      var b = el("button", "tab", t.label);
+      var on = t.id === selected;
+      b.type = "button";
+      b.id = "tab-" + name + "-" + t.id;
+      b.setAttribute("role", "tab");
+      b.setAttribute("data-key", "tab:" + name + ":" + t.id);
+      b.setAttribute("aria-controls", "tabpanel-" + name);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      b.tabIndex = on ? 0 : -1;
+      b.addEventListener("click", function () {
+        choose(i, false);
+      });
+      b.addEventListener("keydown", function (e) {
+        var to = -1;
+        if (e.key === "ArrowRight") {
+          to = (i + 1) % list.length;
+        } else if (e.key === "ArrowLeft") {
+          to = (i + list.length - 1) % list.length;
+        } else if (e.key === "Home") {
+          to = 0;
+        } else if (e.key === "End") {
+          to = list.length - 1;
+        }
+        if (to >= 0) {
+          e.preventDefault();
+          choose(to, true);
+        }
+      });
+      buttons.push(b);
+      bar.appendChild(b);
+    });
+    return bar;
+  }
+
+  // mousePage is the G703's page: its heading with the line the page gives,
+  // then the page.
+  function mousePage() {
+    var out = head("G703", mousePg ? mousePg.lead() : "");
+    if (!mousePg) {
+      out.push(el("p", "note error", "Could not load the G703 page."));
+      return out;
+    }
+    out.push(mousePg.node);
+    return out;
+  }
+
   // pageOf is the page of the game with this id: "desktop", a game's id,
   // or "" for a new one.
   function pageOf(id) {
@@ -1752,6 +1902,8 @@
       out = settingsPage();
     } else if (page === "updates") {
       out = updatesPage();
+    } else if (page === "g703" && mouseListed()) {
+      out = mousePage();
     } else {
       app.page = "kb7";
       out = kb7Page();
@@ -1773,6 +1925,9 @@
         e.ed.stopRecording();
       }
     });
+    if (mousePg && out.indexOf(mousePg.node) < 0) {
+      mousePg.stopRecording();
+    }
     pollMixer(out.indexOf(mixerPanel) >= 0);
   }
 
@@ -1881,6 +2036,12 @@
       atRest: atRest
     });
   }
+  if (window.CommanderMouse) {
+    mousePg = window.CommanderMouse.create({
+      call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
+      tabBar: tabBar, setWork: setMouseWork, keys: window.CommanderKeys
+    });
+  }
   if (window.CommanderDefaults) {
     defaultsTab = window.CommanderDefaults.create({
       call: call, el: el, plainError: plainError,
@@ -1899,9 +2060,10 @@
   });
   window.addEventListener("focus", function () {
     if (app.started) {
-      editors().forEach(function (e) {
-        e.ed.refresh();
-      });
+      refreshEditors();
+      if (mousePg && app.page === "g703") {
+        mousePg.refresh();
+      }
       refreshDefaults();
     }
   });

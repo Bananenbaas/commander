@@ -722,7 +722,7 @@ func TestWorkDialogFollowsTheState(t *testing.T) {
 		"var WORK_SHOW_MS = 150;",
 		"var WORK_MIN_MS = 400;",
 		"var WORK_SILENT_MS = 180000;",
-		"return working() && !work.gaveUp && !app.lost;",
+		"return (working() || mouseWorking()) && !work.gaveUp && !app.lost;",
 		"}, WORK_SHOW_MS);",
 		"var left = WORK_MIN_MS - (Date.now() - work.shownAt);",
 		"}, WORK_SILENT_MS);",
@@ -739,6 +739,109 @@ func TestWorkDialogFollowsTheState(t *testing.T) {
 	}
 	if got := strings.Count(app, "syncWork();"); got < 5 {
 		t.Errorf("app.js brings the dialog up to date in %d places, want the two kinds of state, the start, a lost connection and the timers", got)
+	}
+}
+
+// TestSidebarListsTheMouse keeps the G703 in the sidebar under the KB7, from
+// the devices of the state, with the KB7's item as it was.
+func TestSidebarListsTheMouse(t *testing.T) {
+	app := page(t, "app.js")
+	for _, want := range []string{
+		`navItem("g703", "G703", "connected", "ok")`,
+		`navItem("g703", "G703", "not connected", "warm")`,
+		"app.state.devices",
+		`navItem("kb7", "KB7", restSub(str(kb.restKind)), "")`,
+		`navItem("kb7", "KB7", "connected", "ok")`,
+		`navItem("kb7", "KB7", capital(str(st.status)) || "Error", "bad")`,
+		`navItem("kb7", "KB7", capital(str(st.status)) || "Not connected", "warm")`,
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	// The mouse comes after the KB7.
+	if strings.Index(app, `navItem("g703"`) < strings.Index(app, `navItem("kb7", "KB7", "connected", "ok")`) {
+		t.Errorf("app.js lists the G703 before the KB7")
+	}
+}
+
+// TestMousePageIsRouted keeps the G703's page reachable: its page, its
+// editor among the window's editors, and no key recording while it does not
+// show.
+func TestMousePageIsRouted(t *testing.T) {
+	app := page(t, "app.js")
+	for _, want := range []string{
+		`page === "g703"`,
+		"window.CommanderMouse.create(",
+		`"Could not load the G703 page."`,
+		`label: "G703"`,
+		"mousePg.stopRecording()",
+		"mousePg.refresh()",
+		"setWork: setMouseWork",
+		"tabBar: tabBar",
+		"keys: window.CommanderKeys",
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+}
+
+// TestTabBarHelper keeps the tab row the pages are given in step with the
+// KB7's: one tab stop, the arrow keys, Home and End.
+func TestTabBarHelper(t *testing.T) {
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	fn := regexp.MustCompile(`(?s)\n  function tabBar\(name, list, selected, onSelect\) \{\n.*?\n  \}\n`).FindString(app)
+	if fn == "" {
+		t.Fatalf("app.js has no function tabBar(name, list, selected, onSelect)")
+	}
+	for _, want := range []string{
+		`"tab-" + name + "-"`,
+		`"tab:" + name + ":"`,
+		`setAttribute("role", "tablist")`,
+		`setAttribute("role", "tab")`,
+		`setAttribute("aria-label", name)`,
+		`"aria-selected"`,
+		"tabIndex",
+		`"ArrowRight"`,
+		`"ArrowLeft"`,
+		`"Home"`,
+		`"End"`,
+	} {
+		if !strings.Contains(fn, want) {
+			t.Errorf("tabBar lacks %s", want)
+		}
+	}
+}
+
+// TestWorkDialogKnowsTheMouse keeps the dialog over the page while a call of
+// the mouse page writes to the mouse, with the mouse's two sentences.
+func TestWorkDialogKnowsTheMouse(t *testing.T) {
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
+		`var WORK_TITLE_MOUSE = "Working on the G703";`,
+		`var WORK_NOTE_MOUSE = "Keep the mouse switched on. This closes by itself when it is done.";`,
+		"return (working() || mouseWorking()) && !work.gaveUp && !app.lost;",
+		"function setMouseWork(on) {",
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	for _, text := range []string{"Working on the G703", "Keep the mouse switched on. This closes by itself when it is done."} {
+		if got := strings.Count(app, text); got != 1 {
+			t.Errorf("app.js has %q %d times, want 1", text, got)
+		}
+	}
+	box := regexp.MustCompile(`(?s)\n  // The work dialog\n.*?\n  // Top strip\n`).FindString(app)
+	if box == "" {
+		t.Fatalf("app.js has no section for the work dialog")
+	}
+	if strings.Contains(box, `"button"`) {
+		t.Errorf("the work dialog has a button")
+	}
+	if !strings.Contains(box, "WORK_TITLE_MOUSE") || !strings.Contains(box, "WORK_NOTE_MOUSE") {
+		t.Errorf("the work dialog does not use the mouse's texts")
 	}
 }
 
