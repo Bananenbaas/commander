@@ -26,8 +26,10 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/gui"
+	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 	"github.com/Bananenbaas/commander/screen/internal/icon"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
+	"github.com/Bananenbaas/commander/screen/internal/mouse"
 	"github.com/Bananenbaas/commander/screen/internal/pipe"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
@@ -344,5 +346,7 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		PutProfilesBack:   sup.PutProfilesBack,
 		KeepAsIs:          sup.KeepAsIs,
 		SaveDefaultsAgain: sup.SaveDefaultsAgain,
+
+		Mouse: &mouse.Owner{Dir: dir, Version: version, Open: hidpp.Open, Running: procs.Running, Logf: logf},
 	}
 }

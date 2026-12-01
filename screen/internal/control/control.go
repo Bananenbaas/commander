@@ -22,6 +22,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/bridge"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
+	"github.com/Bananenbaas/commander/screen/internal/mouse"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/store"
@@ -74,6 +75,10 @@ type Deps struct {
 	KeepAsIs          func()
 	SaveDefaultsAgain func()
 	FactoryReset      func()
+
+	// Mouse is Commander's G703; nil: there is none, the three calls answer
+	// that they are not available and state() lists no mouse.
+	Mouse *mouse.Owner
 }
 
 // Service answers the window's calls and queues its events.
@@ -93,6 +98,13 @@ type Service struct {
 	// yet, valid while hasPending.
 	pending    supervisor.State
 	hasPending bool
+
+	// What is known of the mouse, also guarded by mu: whether the last
+	// check or mouse call found it, whether one ever did in this process,
+	// and whether a check runs.
+	mouseConnected bool
+	mouseSeen      bool
+	mouseChecking  bool
 
 	wake    chan struct{} // capacity 1: SetState signals the worker
 	done    chan struct{} // closed by Close
@@ -511,6 +523,14 @@ type progressInfo struct {
 // defaults.
 const errorFromDefaults = "defaults"
 
+// deviceInfo is a device of the sidebar.
+type deviceInfo struct {
+	ID        string `json:"id"`        // "kb7", "g703"
+	Name      string `json:"name"`      // "KB7", "G703"
+	Known     bool   `json:"known"`     // it has a place in the sidebar
+	Connected bool   `json:"connected"` // Commander reaches it
+}
+
 type stateInfo struct {
 	Version string `json:"version"`
 	Phase   string `json:"phase"`
@@ -524,8 +544,11 @@ type stateInfo struct {
 	ErrorFrom string `json:"errorFrom"`
 	// Progress is set while Commander works on the keyboard and the work
 	// has said how far it is, and left out otherwise.
-	Progress  *progressInfo `json:"progress,omitempty"`
-	Keyboard  keyboardInfo  `json:"keyboard"`
+	Progress *progressInfo `json:"progress,omitempty"`
+	Keyboard keyboardInfo  `json:"keyboard"`
+	// Devices are the devices of the sidebar: the KB7 first, then the G703
+	// when Commander has one. Making them never opens a device.
+	Devices   []deviceInfo  `json:"devices"`
 	Folder    string        `json:"folder"`
 	LoadError string        `json:"loadError"`
 	Profiles  []profileInfo `json:"profiles"`
@@ -557,6 +580,12 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		Desktop:  desktopInfo{Name: "Desktop"},
 	}
 	out.ErrorFrom = s.errorFrom(st)
+	out.Devices = []deviceInfo{{ID: deviceKB7, Name: "KB7", Known: true, Connected: out.Keyboard.Connected}}
+	if s.d.Mouse != nil {
+		s.mu.Lock()
+		out.Devices = append(out.Devices, s.mouseEntry())
+		s.mu.Unlock()
+	}
 	if text := ProgressText(st.Progress); text != "" && st.Phase == supervisor.Applying {
 		out.Progress = &progressInfo{Stage: st.Progress.Stage, Done: st.Progress.Done, Total: st.Progress.Total, Text: text}
 	}
@@ -644,6 +673,9 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 		s.mu.Lock()
 		st := s.st
 		s.mu.Unlock()
+		// The window asks for the state when it opens: the sidebar learns
+		// from one ping whether the mouse is there.
+		s.checkMouse()
 		return s.state(st), nil
 	case "settings":
 		return s.settings()
@@ -741,6 +773,12 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 		return s.defaultsRequest(call, args, s.d.SaveDefaultsAgain)
 	case "factoryReset":
 		return s.defaultsRequest(call, args, s.d.FactoryReset)
+	case "mouse":
+		return s.mouseCall(args)
+	case "saveMouse":
+		return s.saveMouse(args)
+	case "restoreMouseDefaults":
+		return s.restoreMouseDefaults(args)
 	case "openFolder":
 		if err := s.d.Open(s.d.Dir); err != nil {
 			return nil, fmt.Errorf("openFolder: %w", err)

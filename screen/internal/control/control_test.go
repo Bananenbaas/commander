@@ -8,6 +8,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -184,6 +186,91 @@ func TestStateCall(t *testing.T) {
 	d := m["desktop"].(map[string]any)
 	if d["name"] != "Desktop" || d["kb7"] != float64(0) {
 		t.Errorf("desktop: %v", d)
+	}
+	devs := m["devices"].([]any)
+	if len(devs) != 1 || !reflect.DeepEqual(devs[0], map[string]any{"id": "kb7", "name": "KB7", "known": true, "connected": true}) {
+		t.Errorf("devices: %v", devs)
+	}
+}
+
+// mouseEntry is the G703's entry of the devices in state m, or nil.
+func mouseEntry(t *testing.T, m map[string]any) map[string]any {
+	t.Helper()
+	for _, d := range m["devices"].([]any) {
+		if e := d.(map[string]any); e["id"] == "g703" {
+			return e
+		}
+	}
+	return nil
+}
+
+func TestStateListsTheDevices(t *testing.T) {
+	s := newService(t, (&fake{}).deps(writeFolder(t)))
+	s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: "keyboard"}})
+	devs := call(t, s, "state", "")["devices"].([]any)
+	if len(devs) != 1 || !reflect.DeepEqual(devs[0], map[string]any{"id": "kb7", "name": "KB7", "known": true, "connected": false}) {
+		t.Errorf("devices without a mouse: %v", devs)
+	}
+
+	s, fm, _ := mouseService(t)
+	if err := os.RemoveAll(filepath.Join(s.d.Dir, "g703")); err != nil {
+		t.Fatal(err)
+	}
+	got := s.state(running).Devices
+	want := []deviceInfo{
+		{ID: "kb7", Name: "KB7", Known: true, Connected: true},
+		{ID: "g703", Name: "G703", Known: false, Connected: false},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("devices with a mouse before any call: %+v", got)
+	}
+	if n := len(fm.Requests()); n != 0 {
+		t.Errorf("the state sent %d requests to the mouse", n)
+	}
+}
+
+func TestStateKnowsTheMouseFromItsFolder(t *testing.T) {
+	s, _, _ := mouseService(t)
+	if err := os.MkdirAll(filepath.Join(s.d.Dir, "g703"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	e := asJSON(t, s.state(running)).(map[string]any)
+	if got := mouseEntry(t, e); got["known"] != true || got["connected"] != false {
+		t.Errorf("mouse entry %v, want known and not connected", got)
+	}
+}
+
+func TestStateCallChecksTheMouse(t *testing.T) {
+	s, fm, _ := mouseService(t)
+	call(t, s, "state", "")
+	waitState(t, s, `{"id":"g703","name":"G703","known":true,"connected":true}`)
+	if rs := fm.Requests(); len(rs) != 1 || rs[0].Feature != 0x0000 || rs[0].Function != 1 {
+		t.Errorf("the check sent %+v, want one ping", rs)
+	}
+}
+
+func TestStateEventsDoNotOpenTheMouse(t *testing.T) {
+	s, fm, _ := mouseService(t)
+	for i := 0; i < 3; i++ {
+		s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: i, Name: "n" + strconv.Itoa(i)}})
+	}
+	waitState(t, s, `"name":"n2"`)
+	if n := len(fm.Requests()); n != 0 {
+		t.Errorf("state events sent %d requests to the mouse", n)
+	}
+}
+
+func TestMouseCallUpdatesTheDevices(t *testing.T) {
+	s, fm, _ := mouseService(t)
+	call(t, s, "mouse", "")
+	if e := mouseEntry(t, asJSON(t, s.state(running)).(map[string]any)); e["connected"] != true || e["known"] != true {
+		t.Errorf("after a mouse call that found it: %v", e)
+	}
+	fm.Off = true
+	call(t, s, "mouse", "")
+	waitState(t, s, `{"id":"g703","name":"G703","known":true,"connected":false}`)
+	if e := mouseEntry(t, call(t, s, "state", "")); e["connected"] != false || e["known"] != true {
+		t.Errorf("after a mouse call that did not find it: %v", e)
 	}
 }
 
