@@ -815,7 +815,8 @@ set to 30 min    0d 14 1e 08 00 0f 64 00 01 00 00 00 00 00 00 00 00 00 00 00
 | Bytes 3 to 8 (`08 00 0f 64 00 01`) did not change; their meaning is unknown | observed |
 | Swarm II sends the whole report as read, with only byte 2 changed | observed |
 | Whether the value survives a replug or a restart of the PC | not tested |
-| Which values Swarm II offers in its list | not recorded |
+| Swarm II offers 1 to 30 minutes | the owner, from Swarm II's list |
+| Swarm II read it at startup after the selector write `05 00 ba 00`, in one go with `0x16` (the names) and `0x24` | observed |
 | The value after a factory reset | about 5 minutes according to the owner, not read |
 
 ### Touchscreen: button layout and pages: report `0x29`
