@@ -42,22 +42,25 @@ func (d testDevice) label() string {
 	return fmt.Sprintf("%s (%s)", d.Name, d.ids())
 }
 
-// groupDevices groups the collections by device, sorted by name and then
-// by ids.
+// groupDevices groups the collections by device (vendor and product id),
+// sorted by name and then by ids. Windows may name each collection of one
+// device differently, with its own generic words ("HID-muis", "HID-compatible
+// mouse"); the device takes the first name that is not such a word, else the
+// first name.
 func groupDevices(cs []device.HIDCollection) []testDevice {
-	type key struct {
-		v, p uint16
-		name string
-	}
+	type key struct{ v, p uint16 }
 	at := map[key]int{}
 	var out []testDevice
 	for _, c := range cs {
-		k := key{c.Vendor, c.Product, c.Name}
+		k := key{c.Vendor, c.Product}
 		i, ok := at[k]
 		if !ok {
 			i = len(out)
 			at[k] = i
 			out = append(out, testDevice{Vendor: c.Vendor, Product: c.Product, Name: c.Name})
+		}
+		if generic(out[i].Name) && !generic(c.Name) {
+			out[i].Name = c.Name
 		}
 		out[i].Collections = append(out[i].Collections, c)
 	}
@@ -69,6 +72,13 @@ func groupDevices(cs []device.HIDCollection) []testDevice {
 		)
 	})
 	return out
+}
+
+// generic reports whether a collection's name is one of Windows' own words
+// for a HID collection rather than the product's name: empty, or starting
+// with "HID" in any language Windows uses for it.
+func generic(name string) bool {
+	return name == "" || strings.HasPrefix(strings.ToUpper(name), "HID")
 }
 
 // listLines numbers the devices from 1: "3. G703 LIGHTSPEED (046d:c090)".

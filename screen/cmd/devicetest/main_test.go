@@ -354,6 +354,28 @@ func TestListLines(t *testing.T) {
 	}
 }
 
+// Collections of one device that Windows names differently are one device,
+// named after the first name that is not Windows' own word for a collection
+// (seen 2026-12-02: one device listed four times, as "HID-apparaat",
+// "HID-muis" and so on).
+func TestOneDeviceWithDifferentlyNamedCollections(t *testing.T) {
+	devs := groupDevices([]device.HIDCollection{
+		{Vendor: 0x1e7d, Product: 0x0006, Name: "HID-apparaat"},
+		{Vendor: 0x1e7d, Product: 0x0006, Name: "HID-muis"},
+		{Vendor: 0x046d, Product: 0xc090, Name: "HID-muis"},
+		{Vendor: 0x046d, Product: 0xc090, Name: "G703 LIGHTSPEED"},
+		{Vendor: 0x1e7d, Product: 0x0006, Name: "HID-toetsenbordapparaat"},
+	})
+	got := listLines(devs)
+	want := []string{"1. G703 LIGHTSPEED (046d:c090)", "2. HID-apparaat (1e7d:0006)"}
+	if !slices.Equal(got, want) {
+		t.Errorf("list = %q, want %q", got, want)
+	}
+	if n := len(devs[1].Collections); n != 3 {
+		t.Errorf("1e7d:0006 has %d collections, want 3", n)
+	}
+}
+
 func TestAskNumber(t *testing.T) {
 	var out bytes.Buffer
 	sc := bufio.NewScanner(strings.NewReader("0\nabc\n+1\n3\n\n 2 \n"))
