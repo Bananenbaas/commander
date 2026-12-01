@@ -653,6 +653,31 @@ The window, the tray and the calls:
   "Could not read the keyboard defaults", "Could not keep the keyboard as it
   is").
 
+The texts, 2026-12-01:
+
+- The texts a player reads now follow [`docs/UI-TEXT.md`](../UI-TEXT.md).
+  The texts quoted above are as they were built and stay as the record of
+  that.
+- "Keyboard defaults" became "default settings", "the Commander profiles"
+  became "your Commander settings" and "factory layout" became "factory
+  settings". The buttons are "Restore default settings", "Restore Commander
+  settings" (on the tab, in the notice and in the tray menu), "Keep the KB7
+  as it is" and "Save the KB7 as it is now as its default settings"; the
+  button of a question that changes nothing is "Cancel".
+- The tab opens with "Default settings: the KB7 as it was before using
+  Commander." The status at rest is "KB7 on default settings", and the
+  progress line "Restoring default settings: profile 2 of 5".
+- The notes and errors read "Default settings restored on the KB7", "The KB7
+  stays as it is", "The KB7 is on factory settings", "Commander is not using
+  the KB7. Nothing goes to it until you restore your Commander settings.",
+  "Could not restore the default settings: ...", "Could not save the default
+  settings: ..." and "Could not factory reset the KB7: ...".
+- `kb7screen defaults` ends with "The KB7 is on its default settings
+  (factory settings)." and reports "default settings restored: profile N".
+- Call names (`putProfilesBack`, `restoreDefaults`), the words in the
+  markers and the command names (`kb7screen defaults`, `kb7screen
+  factory-reset`) did not change.
+
 ## Left to the builder
 
 - The exact wording of dialogs, in the tone of the existing window.

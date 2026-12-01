@@ -41,7 +41,7 @@ To build them yourself, see Build below.
 
 Commander is a small program for the Windows notification area that keeps
 `kb7screen run` going for you. It shows a helmet icon, replaces the hidden
-`run`, and lets you reload the configuration, apply the buttons, and quit
+`run`, and lets you reload the configuration, save to the KB7, and quit
 cleanly from a menu, without a terminal or Task Manager.
 
 ![The Commander helmet icon](internal/icon/helmet-256.png)
@@ -65,15 +65,16 @@ without an argument. Right-click the icon for the menu:
 - **Open Commander**: opens Commander's window (see below). A left click on
   the icon does the same.
 - **Reload configuration**: the running program reads the folder again.
-- **Apply buttons**: puts the layouts on the keyboard for you. Commander pauses
-  its own run for the moment, applies, and starts it again. Meanwhile the
-  tooltip says how far it is, for example "Sending pictures to the KB7: 7 of
-  13". An open window shows the same line with a progress bar in a dialog
+- **Save to the KB7**: puts your Commander settings on the KB7 for you.
+  Commander pauses its own run for the moment, saves, and starts it again.
+  A balloon says "Saving to the KB7" and, when it is done, "Saved to the
+  KB7". Meanwhile the tooltip says how far it is, for example "Sending
+  pictures to the KB7: 7 of 13". An open window shows the same line with a progress bar in a dialog
   over its page. The window cannot be used until the work is done; the
   dialog closes by itself then.
-- **Put Commander profiles back**: shown only while Commander is not using
+- **Restore Commander settings**: shown only while Commander is not using
   the KB7 (see "The Defaults tab" below). Your buttons, names, lighting and
-  every picture go on the KB7 again, and Commander uses it again.
+  every picture go to the KB7 again, and Commander uses it again.
 - **Start with Windows**: ticked, Commander starts when you sign in, on the
   folder it uses now.
 - **Check for updates**: ticked, Commander looks for a newer release about a
@@ -231,49 +232,54 @@ deleted profile's layout is moved to `backup/`, so it can be restored. A name
 change, a duplicate and a delete apply the keyboard; a duplicate and a delete
 pin Desktop in `games/desktop.toml` first when it is not there yet.
 
-**The Defaults tab** is the way back to the keyboard as it was before using
-Commander. The keyboard defaults are a copy of the keyboard's tables (the
+**The Defaults tab** is the way back to the KB7 as it was before using
+Commander. It opens with "Default settings: the KB7 as it was before using
+Commander." The default settings are a copy of the keyboard's tables (the
 five profile names, and per profile the buttons, the widget types and the
-stored lighting) that Commander saves the first time it puts buttons on the
-KB7, before it writes anything. The tab says when they were saved and
-whether they are the factory layout or the keyboard as Commander found it.
-A folder that was in use before this version has no such copy: there the
-defaults are the factory layout, and the tab says "Commander did not see
-this keyboard before it changed it. The defaults are the factory layout."
+stored lighting) that Commander saves the first time it saves to the KB7,
+before it writes anything. The tab says when they were saved and whether
+they are the factory settings or the KB7 as Commander found it, for example
+"Saved 29 Nov 2026 · factory settings". A folder that was in use before
+this version has no such copy: there the default settings are the factory
+settings, and the tab says "Commander did not see the KB7 before it changed
+it. The default settings are the factory settings."
 
-**Restore keyboard defaults** asks first, then writes the defaults to the
-keyboard. After that Commander leaves the KB7 alone until you put your
-Commander profiles back: it opens the keyboard for nothing, so there is no
-profile switching, no lighting, no mixer page and no touch handling. That
-stays so after a restart of Commander and of the computer. The window and
-the tray say "KB7 on keyboard defaults", "KB7 not in use by Commander"
-when you chose "Keep the keyboard as it is", or "KB7 on factory settings"
-after a factory reset. You can still edit and save
-meanwhile; the window then says "Saved. It goes on the KB7 when you put your
-Commander profiles back." **Put Commander profiles back**, on the tab and in
+**Restore default settings** asks first ("Restore the default settings of
+the KB7?", with **Restore default settings** and **Cancel**), then writes
+the default settings to the KB7. After that Commander stops using the KB7
+until you restore your Commander settings: it opens the keyboard for
+nothing, so there is no profile switching, no lighting, no mixer page and
+no touch handling. That stays so after a restart of Commander and of the
+computer. The window and the tray say "KB7 on default settings", "KB7 not
+in use by Commander" when you chose "Keep the KB7 as it is", or "KB7 on
+factory settings" after a factory reset. You can still edit and save
+meanwhile; the window then says "Saved. It goes to the KB7 when you restore
+your Commander settings." **Restore Commander settings**, on the tab and in
 the tray menu, puts your buttons, names, lighting and every picture on the
-KB7 again, and Commander uses it again. If restoring the defaults fails
-part-way, Commander says at which profile, keeps using the KB7, and it can
-be run again; the defaults are written whole each time.
+KB7 again, and Commander uses it again. If restoring the default settings
+fails part-way, Commander says at which profile ("Could not restore the
+default settings: ..."), keeps using the KB7, and it can be run again; the
+default settings are written whole each time.
 
-Pictures and backgrounds are not part of the defaults: the keyboard gives no
-way to read them back. **Save the keyboard as it is now as the defaults**
-replaces the defaults after a question; the ones saved before are kept in
+Pictures and backgrounds are not part of the default settings: the keyboard
+gives no way to read them back. **Save the KB7 as it is now as its default
+settings** replaces the default settings after a question (**Save as
+default settings** or **Cancel**); the ones saved before are kept in
 `defaults/replaced-<date>/` in the configuration folder. When the new ones
-cannot be written, the ones saved before stay the defaults.
+cannot be written, the ones saved before stay the default settings.
 
 **Factory reset**, the section at the bottom of the tab, is something else
-than restoring the defaults: it sends the keyboard's own reset, which
+than restoring the default settings: it sends the keyboard's own reset, which
 "erases everything on the KB7 and puts it back as it left the factory:
 buttons, names, lighting effects, pictures and backgrounds". It is meant
-for a keyboard you hand on: restoring the defaults leaves pictures and
+for a keyboard you hand on: restoring the default settings leaves pictures and
 backgrounds on it. **Factory reset the KB7** asks first:
 "Everything stored on the keyboard is erased, also what other software put
 on it. This cannot be undone." Only **Factory reset** in that question
-sends it; **Do not reset** changes nothing. Afterwards Commander leaves the
-KB7 alone, as after restoring the defaults, the tab says "The KB7 is reset
-to factory settings. Commander is not using it.", and **Put Commander
-profiles back** puts everything of yours on it again. Swarm II must be
+sends it; **Cancel** changes nothing. Afterwards Commander stops using the
+KB7, as after restoring the default settings, the tab says "The KB7 is on
+factory settings. Commander is not using it.", and **Restore Commander
+settings** puts everything of yours on it again. Swarm II must be
 closed. If the keyboard does not answer after the reset was sent, Commander
 says so and the bar of a changed keyboard comes up. See "Safety" for what
 is known about what the reset erases.
@@ -282,14 +288,14 @@ is known about what the reset erases.
 Commander reads the names and the button tables of the profiles it manages
 and compares them with what it wrote. When they differ, for example after a
 reset in Swarm II, a bar at the top of the KB7 page says "The KB7 no longer
-has your Commander profiles. Other software changed it, or it was reset."
+has your Commander settings. Other software changed it, or it was reset."
 and a balloon sends you to the window. The same bar comes up, with
 "Commander's last change to it did not finish.", when restoring the
-keyboard defaults or putting the Commander profiles back stopped part-way.
-Nothing is written until you choose: **Put Commander profiles back** applies
-with every picture sent again, **Keep the keyboard as it is** makes
-Commander leave the KB7 alone (when there are no defaults yet, the keyboard
-as it is now is saved as the defaults). The bar stays until you choose,
+default settings or the Commander settings stopped part-way. Nothing is
+written until you choose: **Restore Commander settings** saves to the KB7
+with every picture sent again, **Keep the KB7 as it is** makes Commander
+stop using the KB7 (when there are no default settings yet, the KB7 as it
+is now is saved as its default settings). The bar stays until you choose,
 also across a restart of Commander. A save while it shows also sends every
 picture again. The comparison is skipped for a keyboard Commander never
 wrote to.
@@ -321,7 +327,7 @@ once it passes 1 MB, as is `window.log`.
 
 Only one program owns the keyboard per user: a second Commander, or a `run`
 while Commander runs, refuses to start. `apply`, `restore`, `defaults` and
-`factory-reset` refuse while Commander or `run` runs; use **Apply buttons**
+`factory-reset` refuse while Commander or `run` runs; use **Save to the KB7**
 in the menu and the Defaults tab of the window, which do it for you.
 
 Linux has no tray program. There, start `kb7screen run <config>` yourself and
@@ -332,7 +338,7 @@ The check on the real desktop (icon, menu, Start with Windows) has passed;
 see "Desktop check" in `docs/design/commander-tray.md`. Updates are covered by
 unit tests only so far; their desktop check is still to be done (see
 `docs/design/commander-update.md`). The same holds for the window (see
-`docs/design/commander-gui.md`), and for the keyboard defaults, the factory
+`docs/design/commander-gui.md`), and for the default settings, the factory
 reset and the notice of a changed keyboard: they are not yet tested on a
 keyboard (the checklist, and the two things measured so far, are in
 `docs/design/defaults.md`).
@@ -367,7 +373,7 @@ kb7screen <command> [flags] [config-folder]
 | `kb7screen preview <config> [--out DIR]` | writes the rendered pictures as PNG files, exactly as `apply` would send them. Default folder: `<config>/previews`. Touches nothing else |
 | `kb7screen apply <config> [--full]` | puts every layout of the folder on the keyboard. `--full` sends every picture again; after `defaults` or `factory-reset`, or while Commander is not using the KB7, only `apply --full` puts the layouts on the keyboard, and `apply` without `--full` is refused. Refuses while Commander or `run` runs |
 | `kb7screen restore <config> --profile N` | gives the positions kb7screen took over in profile N their original contents back |
-| `kb7screen defaults <config>` | restores the keyboard defaults: the buttons, names and stored lighting the keyboard had before kb7screen first wrote to it. Commander and `run` then leave the keyboard alone until `apply --full`. Refuses while Commander or `run` runs |
+| `kb7screen defaults <config>` | restores the default settings: the buttons, names and stored lighting the keyboard had before kb7screen first wrote to it. Commander and `run` then leave the keyboard alone until `apply --full`. Refuses while Commander or `run` runs |
 | `kb7screen factory-reset <config> --yes` | sends the keyboard's own factory reset: everything stored on the keyboard is erased, also what other software put on it, and it cannot be undone. Without `--yes` it does nothing but say what it would do. Commander and `run` then leave the keyboard alone until `apply --full`. Refuses while Commander or `run` runs |
 | `kb7screen run <config>` | carries out the buttons' actions and streams the lighting until you press Ctrl+C |
 | `kb7screen stop <config>` | asks the run for that folder to stop and waits up to 10 s for the request to be taken |
@@ -392,12 +398,13 @@ already in place, which positions were restored (as `profile P page G position
 N`), and any notes. Pictures that did not change are never sent again, so a
 second `apply` of an unchanged folder is fast. While they work, `apply` and
 `defaults` print a line for each step, such as `Sending pictures to the KB7:
-7 of 13` or `Writing buttons: profile 2 of 3`, so a long run is not silent.
+7 of 13` or `Saving buttons: profile 2 of 3`, so a long run is not silent.
 
-`defaults` is the command line's "Restore keyboard defaults" (see "The
+`defaults` is the command line's "Restore default settings" (see "The
 Defaults tab" above). It does not need the layouts to load. It reports each
-profile it wrote as `keyboard defaults written: profile N` and the positions
-it gave up as restored. Ctrl+C stops it between two profiles; run it again
+profile it wrote as `default settings restored: profile N` and the positions
+it gave up as restored, and ends with "The KB7 is on its default settings
+(factory settings)." or "(the KB7 as Commander found it)". Ctrl+C stops it between two profiles; run it again
 to finish. When it fails or is stopped after it began to write, the folder
 records that the keyboard was left unfinished, and Commander asks what to do
 with it. Afterwards `run` waits without opening the keyboard, and `apply`
@@ -440,7 +447,7 @@ configuration, and do not put it under version control. Without it `apply`
 still works, but sends every picture again, and `restore` has no record of
 which positions it may give back.
 
-`defaults/` holds the keyboard defaults: `defaults.toml` (when they were
+`defaults/` holds the default settings: `defaults.toml` (when they were
 saved, by which version, and their kind: `factory`, `found` or `builtin`),
 `names.bin`, and per profile `p<N>-buttons.bin`, `p<N>-types.bin` and
 `p<N>-lights.bin` (N is 0 to 4), each exactly as the keyboard gave it. Two
@@ -455,10 +462,11 @@ keyboard alone as well. Defaults that were replaced are kept in
 `defaults/replaced-<date>/`. The defaults are saved when the folder has none
 and the ledger records nothing kb7screen did: no position, no picture it
 uploaded, no original. A folder whose positions were all given back gets
-the factory layout as its defaults instead.
+the factory settings as its default settings instead.
 So when the ledger is lost while the keyboard holds kb7screen's layout and
 there are no defaults yet, the next `apply` saves that layout as the
-defaults; "Save the keyboard as it is now as the defaults" in the window
+default settings; "Save the KB7 as it is now as its default settings" in
+the window
 replaces them once the keyboard is as you want it.
 
 ### A complete example
@@ -647,12 +655,12 @@ The keyboard does not confirm a switch to the profile that is already active,
 so where the active profile is not known (the first switch of `apply` and
 `restore`, and when `run` connects for the first time) the switch goes
 through another profile first. When the loop starts again within the same
-`run` or Commander (a reload, or after Apply buttons), it keeps the profile
+`run` or Commander (a reload, or after Save to the KB7), it keeps the profile
 the keyboard was on, also one chosen on the keyboard by hand, unless a
 game is running whose profile differs; that profile wins as always. Games
 already running when the loop starts again count as started together, so the
 first-listed of them wins. After a reload the keyboard is taken to be on that profile,
-so nothing is switched at all; after Apply buttons, which switches profiles,
+so nothing is switched at all; after Save to the KB7, which switches profiles,
 or when the keyboard had not confirmed the switch to that profile, the
 switch back goes through another profile first. A profile tapped on the
 keyboard during the second or two of a reload is not seen until the next
@@ -666,15 +674,16 @@ keyboard. If the keyboard is unplugged, `run` waits for it and sets it up
 again. When three attempts in a row to set it up or switch its profile fail
 for another reason (the keyboard is there but its control interface times
 out, while typing may still work), `run` logs "the keyboard does not answer;
-unplug it and plug it back in" and Commander's tooltip and a balloon say the
-same. `run` keeps trying meanwhile; the message ends as soon as the keyboard
+unplug it and plug it back in", Commander's tooltip says "KB7 not answering:
+unplug it and plug it back in" and a balloon "Unplug the KB7 and plug it
+back in." `run` keeps trying meanwhile; the message ends as soon as the keyboard
 answers again.
 
 `run` reads the configuration folder once, when it starts. After changing the
 folder, run `kb7screen reload <config>` (or choose Reload configuration in
 Commander) to make it read the folder again. To change the pictures on the
 keyboard, stop `run` with Ctrl+C, run `apply`, and start `run` again, or use
-Apply buttons in Commander.
+Save to the KB7 in Commander.
 
 `run` holds a lock file, `.kb7screen-run.lock`, in the configuration folder.
 A second `run` for the same folder refuses to start, and `apply` and `restore`
@@ -1017,7 +1026,7 @@ the keyboard. The GIF does not follow the keyboard's brightness.
   and name, and while `run` holds the keyboard it fills the keyboard's volume
   mixer page. `restore` gives positions back what they held before; it does
   not give back stored lighting or profile names.
-- **Restore keyboard defaults** (in the window, or `kb7screen defaults`) brings back
+- **Restore default settings** (in the window, or `kb7screen defaults`) brings back
   the buttons, the widget types, the five profile names and the stored
   lighting of every profile, as they were before kb7screen first wrote to
   the keyboard. It cannot bring back pictures or backgrounds: the keyboard
@@ -1035,7 +1044,7 @@ the keyboard. The GIF does not follow the keyboard's brightness.
   not measured; count on everything stored on the keyboard being gone,
   pictures and backgrounds included, also what Swarm II or other software
   put there. kb7screen cannot bring any of it back, except your own layouts
-  with "Put Commander profiles back" or `apply --full`. Commander's own
+  with "Restore Commander settings" or `apply --full`. Commander's own
   reset was tried once, from the window, on one keyboard.
 - Nothing is written to a keyboard that was found changed until you choose
   what to do with it.

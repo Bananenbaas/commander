@@ -290,6 +290,15 @@ does not load. The notice that the KB7 no longer has the Commander profiles
 is a bar at the top of the KB7 page, on every tab, with its two choices.
 Design and texts: [`defaults.md`](defaults.md).
 
+Since 2026-12-01 the texts of the window and the tray follow
+[`docs/UI-TEXT.md`](../UI-TEXT.md); the texts quoted in this document are
+as they were designed. The tab now speaks of the "default settings" and of
+"your Commander settings": its buttons are "Restore default settings" and
+"Restore Commander settings", the notice's are "Restore Commander settings"
+and "Keep the KB7 as it is", and the tray item "Apply buttons" is "Save to
+the KB7". Beside Desktop the sidebar says "active" when it is active, and
+nothing otherwise.
+
 ### Settings and Updates
 
 - **Settings**: Start with Windows; the configuration folder (with "Open
@@ -367,6 +376,12 @@ for word:
 | `stored` | `Writing lighting and names` |
 | `defaults` | `Restoring keyboard defaults: profile 2 of 5` |
 | `finishing` | `Finishing` |
+
+Since 2026-12-01 the lines follow [`docs/UI-TEXT.md`](../UI-TEXT.md)
+(decision 6): `Saving buttons: profile 2 of 3`, `Saving lighting and names`
+and `Restoring default settings: profile 2 of 5`; the other two stay. The
+line after a save on the Buttons, Lighting and Profile tabs is `Saving to
+the KB7`.
 
 - **Where it comes from.** `apply` reports before each picture upload (the
   count is over the pictures this run sends; those already on the keyboard

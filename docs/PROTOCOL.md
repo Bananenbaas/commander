@@ -1586,7 +1586,7 @@ Swarm II's "reset to default" for the whole keyboard is one feature report on
 interface 2. It is **sent only on the player's explicit request** (the
 "Factory reset" section of the Defaults tab, after its question, or
 `kb7screen factory-reset <config> --yes`) and never as a step of other work:
-"Restore keyboard defaults" writes its tables and does not use it. Until
+"Restore default settings" writes its tables and does not use it. Until
 2026-11-29 this report was on the do-not-send list below; the changed rule
 and its reason are in `docs/design/defaults.md`.
 

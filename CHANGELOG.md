@@ -10,8 +10,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Commander notices by itself when the keyboard stops answering commands.
   While the keyboard is in use it reads a button table once a minute, not
   while a lock key is held. When two such reads in a row get no answer, the
-  log says between which times the keyboard stopped, and the tray says "the
-  keyboard does not answer, unplug and replug it" at that moment, with a
+  log says between which times the keyboard stopped, and the tray says "KB7
+  not answering: unplug it and plug it back in" at that moment, with a
   notification, instead of at the next profile switch. Lighting and buttons
   go on meanwhile, and the tray shows the profile again once a read is
   answered. Why the keyboard stops answering is not known; this only
@@ -19,6 +19,19 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The list of programs on the volume mixer page is written after a table
   read, every time, as the other tables are. Whether that write had a part
   in the keyboard not answering is not known.
+- The texts of the window, the tray, its notifications and `kb7screen`
+  follow one guide, `docs/UI-TEXT.md`: one name for one thing, the words
+  common software uses, and errors that start with "Could not". The
+  keyboard defaults are now the "default settings", and what Commander puts
+  on the KB7 is "your Commander settings".
+- The tray item "Apply buttons" is now "Save to the KB7", the same word as
+  the window's Save.
+- "Put Commander profiles back" is now "Restore Commander settings", on the
+  Defaults tab, in the notice of a changed keyboard and in the tray menu.
+- "Restore keyboard defaults" is now "Restore default settings", and the
+  button of a question that changes nothing is "Cancel". The progress lines
+  say "Saving buttons", "Saving lighting and names" and "Restoring default
+  settings".
 
 ## [0.1.0-beta.10] - 2026-11-30
 
