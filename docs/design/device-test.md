@@ -1,7 +1,7 @@
 # The device test
 
-Status: approach and contents approved by the owner on 2026-12-01; texts
-below proposed. Not built.
+Status: approach, contents and texts approved by the owner on 2026-12-01.
+Not built.
 
 ## Intent
 
@@ -99,7 +99,7 @@ After the report, the program asks whether to open
 ("Device test: <name> (<vendor>:<product>)") and a short body that asks to
 attach the file. Nothing else leaves the computer.
 
-### Texts (proposed)
+### Texts (approved)
 
 | When | Text |
 |---|---|
