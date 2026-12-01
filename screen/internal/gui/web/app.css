@@ -1548,6 +1548,103 @@ button.chip:hover { color: var(--text); }
 .sedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--line); }
 .sedit .btn.primary[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--accent); }
 
+/* The G703's page. The Buttons tab is a list of the six buttons: the name
+   beside what it does, the choice above what the choice needs. */
+
+.mppanel { color: var(--text); }
+
+.mpbuttons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mpbutton {
+  display: grid;
+  grid-template-columns: minmax(110px, 160px) minmax(0, 1fr);
+  gap: 8px 18px;
+  align-items: start;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.mpbutton:first-child { border-top: 0; padding-top: 0; }
+.mpbutton:last-child { padding-bottom: 0; }
+
+.mpname {
+  font: 600 17px/34px var(--display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.mpbody {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mpbody .note { min-height: 0; margin: 0; }
+
+.mpfixed {
+  margin: 0;
+  line-height: 34px;
+  color: var(--text-muted);
+}
+
+.mpdetail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+}
+
+.mpother,
+.mppress { color: var(--text-muted); }
+
+/* The Pointer tab: the DPI levels as a short list of fields. */
+
+.mplevels {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mplevel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+}
+
+.mpnum { width: 110px; font-variant-numeric: tabular-nums; }
+.mpunit { color: var(--text-muted); }
+
+.bsec > .mplevels + .row { margin-top: 10px; }
+.mppanel .bsec:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+
+/* While G HUB is in charge, or while the mouse is written to, the controls
+   show what the mouse holds and take no change. */
+.mppanel .seg button:disabled,
+.mppanel .binput:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.mppanel .binput:disabled:hover { border-color: var(--line); }
+
+@media (max-width: 560px) {
+  .mpbutton { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .mpname { line-height: 1.4; }
+}
+
 /* A button that reads as a link: something done seldom, kept out of the
    way. */
 .linkbtn {

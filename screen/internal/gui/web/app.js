@@ -667,6 +667,10 @@
       to = document.getElementById("tab-" + app.tab);
     }
     if (!focusable(to)) {
+      // A page with a tab row of its own, such as the G703's.
+      to = main.querySelector('[role="tab"][aria-selected="true"]');
+    }
+    if (!focusable(to)) {
       to = nav.querySelector('[aria-current="page"]');
     }
     if (focusable(to)) {

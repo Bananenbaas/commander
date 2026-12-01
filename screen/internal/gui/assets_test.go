@@ -135,13 +135,14 @@ var pageFiles = []string{
 	"games.js",
 	"profile.js",
 	"defaults.js",
+	"mouse.js",
 	"BarlowCondensed-SemiBold.ttf",
 	"OFL.txt",
 	"helmet-256.png",
 }
 
 // textPages are the pages written by hand, checked for their content.
-var textPages = []string{"index.html", "app.css", "app.js", "keys.js", "buttons.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "defaults.js"}
+var textPages = []string{"index.html", "app.css", "app.js", "keys.js", "buttons.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "defaults.js", "mouse.js"}
 
 func page(t *testing.T, name string) string {
 	t.Helper()
@@ -189,10 +190,15 @@ func TestPagesHaveCSP(t *testing.T) {
 	if regexp.MustCompile(`\son[a-z]+=`).MatchString(html) {
 		t.Errorf("index.html has an inline event handler")
 	}
-	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="games.js" defer>`, `<script src="profile.js" defer>`, `<script src="defaults.js" defer>`, `<script src="app.js" defer>`} {
+	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="games.js" defer>`, `<script src="profile.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mouse.js" defer>`, `<script src="app.js" defer>`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html lacks %s", want)
 		}
+	}
+	// The mouse page records keys with keys.js, and app.js makes it as it
+	// loads.
+	if m := strings.Index(html, `src="mouse.js"`); m < strings.Index(html, `src="keys.js"`) || m > strings.Index(html, `src="app.js"`) {
+		t.Errorf("index.html does not load mouse.js after keys.js and before app.js")
 	}
 	// app.js makes the tabs as it loads, so every other script comes first.
 	if strings.Index(html, `src="defaults.js"`) > strings.Index(html, `src="app.js"`) {
@@ -376,7 +382,7 @@ func TestDefaultsPageTexts(t *testing.T) {
 // keyboard alone out of what a player reads in the window: the texts say
 // what is on the keyboard, its default settings or your Commander settings.
 func TestDefaultsWords(t *testing.T) {
-	for _, name := range []string{"defaults.js", "app.js", "buttons.js", "lighting.js", "profile.js"} {
+	for _, name := range []string{"defaults.js", "app.js", "buttons.js", "lighting.js", "profile.js", "mouse.js"} {
 		text := page(t, name)
 		for _, word := range []string{"at rest", "At rest", "Commander back on", "turned back on", "turn it back on", "paused", "resume", "standard"} {
 			if strings.Contains(text, word) {
@@ -431,6 +437,7 @@ func TestPagesHaveSPDX(t *testing.T) {
 		"games.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"profile.js":  "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"defaults.js": "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"mouse.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 	}
 	for name, line := range want {
 		first, _, _ := strings.Cut(page(t, name), "\n")
@@ -522,7 +529,7 @@ func TestDefaultsHintHasRoom(t *testing.T) {
 }
 
 func TestPagesUseNoUnsafeDOM(t *testing.T) {
-	for _, name := range []string{"app.js", "keys.js", "buttons.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "defaults.js"} {
+	for _, name := range []string{"app.js", "keys.js", "buttons.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "defaults.js", "mouse.js"} {
 		js := page(t, name)
 		for _, bad := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "window.open", "eval(", "new Function", "_blank", "alert(", "confirm(", "prompt("} {
 			if strings.Contains(js, bad) {
@@ -631,7 +638,7 @@ func TestProgressBarIsOnePiece(t *testing.T) {
 	if strings.Contains(app, "progressLine: progressLine") {
 		t.Errorf("app.js still hands progressLine to a page")
 	}
-	for _, name := range []string{"buttons.js", "lighting.js", "profile.js", "defaults.js", "games.js", "lightadv.js"} {
+	for _, name := range []string{"buttons.js", "lighting.js", "profile.js", "defaults.js", "games.js", "lightadv.js", "mouse.js"} {
 		text := page(t, name)
 		for _, bad := range []string{"progressLine", "progressbar", `"progress`} {
 			if strings.Contains(text, bad) {
@@ -842,6 +849,167 @@ func TestWorkDialogKnowsTheMouse(t *testing.T) {
 	}
 	if !strings.Contains(box, "WORK_TITLE_MOUSE") || !strings.Contains(box, "WORK_NOTE_MOUSE") {
 		t.Errorf("the work dialog does not use the mouse's texts")
+	}
+}
+
+// TestMousePageCalls keeps the G703's page on its own three calls, through
+// the window's work dialog, and off the KB7's.
+func TestMousePageCalls(t *testing.T) {
+	js := page(t, "mouse.js")
+	for _, want := range []string{
+		`"mouse"`,
+		`"saveMouse"`,
+		`"restoreMouseDefaults"`,
+		`device: "g703"`,
+		"window.CommanderMouse",
+		"oneChord: true",
+		"api.setWork(true)",
+		"api.setWork(false)",
+		"api.tabBar(",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("mouse.js lacks %s", want)
+		}
+	}
+	for _, bad := range []string{`"saveDeviceProfile"`, `"restoreDefaults"`, `"factoryReset"`, `"deviceProfile"`} {
+		if strings.Contains(js, bad) {
+			t.Errorf("mouse.js calls %s", bad)
+		}
+	}
+}
+
+// jsDot is the middle dot as the pages write it in a script: a backslash,
+// then u00b7.
+var jsDot = string([]byte{'\\', 'u', '0', '0', 'b', '7'})
+
+// literals counts the string literals of a page that are exactly text.
+func literals(t *testing.T, name, text string) int {
+	t.Helper()
+	n := 0
+	for _, lit := range jsStrings(t, name, page(t, name)) {
+		if lit == text {
+			n++
+		}
+	}
+	return n
+}
+
+// TestMousePageTexts keeps the texts of the G703's page as the owner worded
+// them (ruling 18 of the plan), each written once.
+func TestMousePageTexts(t *testing.T) {
+	js := page(t, "mouse.js")
+	// The line under the heading, with the middle dot as the source writes
+	// it: as an escape, like app.js.
+	for _, want := range []string{
+		`"Logitech G703 LIGHTSPEED ` + jsDot + ` wireless mouse"`,
+		`" ` + jsDot + ` battery "`,
+	} {
+		if got := strings.Count(js, want); got != 1 {
+			t.Errorf("mouse.js has %s %d times, want 1", want, got)
+		}
+	}
+	for _, text := range []string{
+		"Buttons", "Pointer", "Defaults",
+		"Left click", "Right click", "Wheel click", "Back", "Forward", "DPI button",
+		"Mouse button", "Key", "DPI function", "Nothing",
+		"DPI up", "DPI down", "Cycle DPI",
+		"Record", "Stop", "Press the key or combination",
+		"Choose one key, with Ctrl, Shift, Alt or Win if you like.",
+		"This key cannot be stored in the mouse.",
+		"Set in other software",
+		"DPI levels", "Default DPI", "Report rate",
+		"Saved to the G703. It works without Commander, also on another computer.",
+		"G HUB is running and controls the G703. Close G HUB to change the G703 here.",
+		"G703 not connected. Switch it on, or plug in its receiver.",
+		"Default settings: the G703 as it was before using Commander.",
+		"Restore default settings",
+		"Cancel",
+	} {
+		if got := literals(t, "mouse.js", text); got != 1 {
+			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
+		}
+	}
+}
+
+// TestMousePageOtherTexts keeps the sentences of the G703's page for what
+// goes wrong and for the default settings.
+func TestMousePageOtherTexts(t *testing.T) {
+	for _, text := range []string{
+		"Could not read the profile in the G703. Restore the default settings to use it here.",
+		"The G703 was changed outside Commander since you opened it. Its current settings are shown.",
+		"Could not save. The G703 did not accept the changes. Nothing has been changed.",
+		"Commander saves the default settings the first time it saves to the G703.",
+		"Restore the default settings of the G703? The buttons and pointer settings go back to how they were before using Commander.",
+		"The G703 has been restored to its default settings.",
+	} {
+		if got := literals(t, "mouse.js", text); got != 1 {
+			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
+		}
+	}
+	js := page(t, "mouse.js")
+	// "Saved 30 Nov 2026"
+	for _, want := range []string{`"Saved " + `, `"Nov"`} {
+		if !strings.Contains(js, want) {
+			t.Errorf("mouse.js lacks %s", want)
+		}
+	}
+	// The words the text guide gives for the mouse, not others.
+	for _, bad := range []string{"mouse defaults", "Mouse defaults", "DPI steps", "Default step", "polling", "Do not restore", "not found"} {
+		for _, lit := range jsStrings(t, "mouse.js", js) {
+			if strings.Contains(lit, bad) {
+				t.Errorf("mouse.js: %q holds %q", lit, bad)
+			}
+		}
+	}
+}
+
+// TestMouseLeftAndRightHaveNoChoice keeps Left click and Right click out of
+// reach on the page: their row makes no control.
+func TestMouseLeftAndRightHaveNoChoice(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
+	const comment = "// Left click and Right click keep their function: no control is made for them."
+	fn := regexp.MustCompile(`(?s)\n    function buttonRow\(i\) \{\n.*?\n    \}\n`).FindString(js)
+	if fn == "" {
+		t.Fatalf("mouse.js has no function buttonRow(i)")
+	}
+	at := strings.Index(fn, comment)
+	if at < 0 {
+		t.Fatalf("buttonRow lacks the comment %q", comment)
+	}
+	test := regexp.MustCompile(`if \([^\n]*fixed[^\n]*\) \{\n[^}]*return row;`).FindStringIndex(fn[at:])
+	if test == nil || test[0] > len(comment)+10 {
+		t.Fatalf("buttonRow does not test fixed right after the comment and return the row")
+	}
+	for _, control := range []string{`"seg"`, `"select"`, `"button"`, `"input"`} {
+		if i := strings.Index(fn, control); i >= 0 && i < at+test[1] {
+			t.Errorf("buttonRow makes a %s before the test on fixed", control)
+		}
+	}
+}
+
+// TestMousePageHoldsNoDeviceCode keeps the page on plain data: it does not
+// know the mouse's memory.
+func TestMousePageHoldsNoDeviceCode(t *testing.T) {
+	js := page(t, "mouse.js")
+	for _, bad := range []string{"crc", "CRC", "feature", "Feature", "HID", "0x81", "0x80", "0x90"} {
+		if strings.Contains(js, bad) {
+			t.Errorf("mouse.js contains %s", bad)
+		}
+	}
+}
+
+// TestMouseLeadHasTheBattery keeps the battery in the line under the heading
+// when Commander knows it, and the line without it otherwise.
+func TestMouseLeadHasTheBattery(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
+	fn := regexp.MustCompile(`(?s)\n  function leadLine\(info\) \{\n.*?\n  \}\n`).FindString(js)
+	if fn == "" {
+		t.Fatalf("mouse.js has no function leadLine(info)")
+	}
+	for _, want := range []string{`" ` + jsDot + ` battery "`, `"%"`, `typeof info.battery === "number"`, "return LEAD;"} {
+		if !strings.Contains(fn, want) {
+			t.Errorf("leadLine lacks %s", want)
+		}
 	}
 }
 
