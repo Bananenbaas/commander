@@ -19,6 +19,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   settings writes it back; default settings saved before this version have
   none, and restoring them leaves the timeout as it is. Whether the KB7
   keeps the value over a replug or a restart of the PC is not tested.
+- The G703 is also found on its USB cable. On the cable it has its own USB
+  ids and does not answer through its receiver, so Commander looks for the
+  cable first and then for the receiver.
 
 ### Changed
 - The tray icon is larger and has no tile behind the helmet, which was lost

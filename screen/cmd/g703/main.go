@@ -19,11 +19,11 @@ import (
 
 const usageText = `Usage:
   g703 measure [--out FILE]
-      Asks the mouse on its receiver a fixed list of questions and prints
-      every raw answer, with the time it took, then the running Logitech
-      processes and the date. It only reads: nothing is written to the
-      mouse. With --out the same text also goes to FILE, which must not
-      exist yet.
+      Asks the mouse, on its cable or its receiver, a fixed list of
+      questions and prints every raw answer, with the time it took, then
+      the running Logitech processes and the date. It only reads: nothing
+      is written to the mouse. With --out the same text also goes to FILE,
+      which must not exist yet.
 
   g703 import-defaults <config-folder> <sector-file> [--sector N] [--taken YYYY-MM-DD]
       Makes a sector file kept from before a write the mouse defaults in

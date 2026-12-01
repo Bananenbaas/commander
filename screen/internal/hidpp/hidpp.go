@@ -52,6 +52,14 @@ const (
 	MouseIndex      = 1
 )
 
+// The mouse on its USB cable: then it has its own USB ids, answers HID++
+// itself as device index 0xff, and does not answer through the receiver
+// (measured 2026-12-01: the receiver gave HID++ 1.0 error 9 for index 1).
+const (
+	WiredProduct = 0xc090
+	WiredIndex   = 0xff
+)
+
 // maxParams is the number of parameter bytes a long report carries.
 const maxParams = LongLen - 4
 

@@ -10,22 +10,32 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
-// Open opens the mouse on its receiver. ErrNotFound when the receiver is
-// not there; ErrUnsupported on other systems than Windows. It sends
-// nothing: whether the mouse answers is for the caller to ask.
+// Open opens the mouse: on its USB cable when it is plugged in that way,
+// else on its receiver. A cable that cannot be opened falls back to the
+// receiver; when that is not there either, the cable's error is returned.
+// ErrNotFound when neither is there; ErrUnsupported on other systems than
+// Windows. It sends nothing: whether the mouse answers is for the caller to
+// ask.
 func Open() (*Device, error) {
+	w, werr := device.OpenReports(ReceiverVendor, WiredProduct)
+	if werr == nil {
+		return New(receiver{w}, WiredIndex), nil
+	}
 	r, err := device.OpenReports(ReceiverVendor, ReceiverProduct)
-	if errors.Is(err, device.ErrNoReports) {
+	switch {
+	case err == nil:
+		return New(receiver{r}, MouseIndex), nil
+	case !errors.Is(werr, device.ErrNoReports):
+		return nil, fmt.Errorf("hidpp: the mouse on its cable: %w", werr)
+	case errors.Is(err, device.ErrNoReports):
 		return nil, ErrNotFound
 	}
-	if err != nil {
-		return nil, fmt.Errorf("hidpp: %w", err)
-	}
-	return New(receiver{r}, MouseIndex), nil
+	return nil, fmt.Errorf("hidpp: %w", err)
 }
 
-// receiver is the transport over the receiver's collections. It turns the
-// device package's timeout into this package's.
+// receiver is the transport over the HID++ collections of the receiver, or
+// of the mouse on its cable. It turns the device package's timeout into this
+// package's.
 type receiver struct{ r *device.Reports }
 
 func (a receiver) Write(report []byte) error { return a.r.Write(report) }

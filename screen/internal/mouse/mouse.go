@@ -183,9 +183,9 @@ func (o *Owner) open() (*conn, error) {
 	if err != nil || !supported(name, desc) {
 		if !o.otherLogged {
 			o.otherLogged = true
-			o.logf("mouse: another device answers on the receiver: %q", name)
+			o.logf("mouse: another device answers in place of the G703: %q", name)
 		}
-		return fail(fmt.Errorf("%w: another device answers on the receiver", ErrNotFound))
+		return fail(fmt.Errorf("%w: another device answers in place of the G703", ErrNotFound))
 	}
 	return &conn{d: d, name: name, protocol: fmt.Sprintf("%d.%d", major, minor)}, nil
 }
