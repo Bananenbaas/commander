@@ -23,6 +23,9 @@ func (t *Tray) SetTip(s string) {}
 // SetFailed does nothing on this system.
 func (t *Tray) SetFailed(failed bool) {}
 
+// SetAlert does nothing on this system.
+func (t *Tray) SetAlert(on bool) {}
+
 // Balloon does nothing on this system.
 func (t *Tray) Balloon(title, text string) {}
 

@@ -126,6 +126,7 @@ func commander(args []string) int {
 			// SetTip, SetFailed and Balloon only post to the tray's thread.
 			tr.SetTip(tipFor(st))
 			tr.SetFailed(st.Phase == supervisor.Failed)
+			tr.SetAlert(notAnswering(st))
 			for _, b := range balloonsFor(prev, st) {
 				tr.Balloon(b.title, b.text)
 			}
@@ -177,10 +178,15 @@ func commander(args []string) int {
 		}
 	}
 
-	normal, err := icon.ICO(icon.Sizes, false)
-	var failed []byte
+	// The tray has its own drawing of the helmet, without the tile; the
+	// window and the program file keep the tile.
+	normal, err := icon.TrayICO(icon.Sizes, icon.MarkNone)
+	var failed, lamp []byte
 	if err == nil {
-		failed, err = icon.ICO(icon.Sizes, true)
+		failed, err = icon.TrayICO(icon.Sizes, icon.MarkFailed)
+	}
+	if err == nil {
+		lamp, err = icon.TrayICO(icon.Sizes, icon.MarkLamp)
 	}
 	if err != nil {
 		sup.Close()
@@ -211,6 +217,7 @@ func commander(args []string) int {
 	tr, err = tray.Run(ctx, tray.Options{
 		Icon:       normal,
 		FailedIcon: failed,
+		AlertIcon:  lamp,
 		Tip:        tipFor(prev),
 		Items:      menu(sup, dir, exe, logf, win.ctl.open, updateItems(updCtx, upd, logf)),
 		OnClick:    win.ctl.open,

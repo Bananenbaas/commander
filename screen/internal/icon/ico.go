@@ -37,6 +37,15 @@ func dib(img *image.NRGBA) []byte {
 // ICO returns an ICO file with one entry per size: PNG for 256, a 32-bit DIB
 // for the others.
 func ICO(sizes []int, failed bool) ([]byte, error) {
+	return pack(sizes, func(s int) *image.NRGBA { return Draw(s, failed) })
+}
+
+// TrayICO is ICO for the tray icon (see DrawTray).
+func TrayICO(sizes []int, mark Mark) ([]byte, error) {
+	return pack(sizes, func(s int) *image.NRGBA { return DrawTray(s, mark) })
+}
+
+func pack(sizes []int, draw func(int) *image.NRGBA) ([]byte, error) {
 	if len(sizes) == 0 || len(sizes) > 0xFFFF {
 		return nil, fmt.Errorf("icon: bad number of sizes %d", len(sizes))
 	}
@@ -45,7 +54,7 @@ func ICO(sizes []int, failed bool) ([]byte, error) {
 		if s < 1 || s > 256 {
 			return nil, fmt.Errorf("icon: size %d out of range", s)
 		}
-		img := Draw(s, failed)
+		img := draw(s)
 		if s == 256 {
 			var b bytes.Buffer
 			if err := png.Encode(&b, img); err != nil {

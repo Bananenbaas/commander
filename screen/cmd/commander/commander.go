@@ -189,6 +189,13 @@ func cutTip(s string) string {
 	return s
 }
 
+// notAnswering reports whether the loop runs and the KB7 does not answer, so
+// it has to be unplugged and plugged back in: the antenna of the tray icon
+// blinks red meanwhile.
+func notAnswering(st supervisor.State) bool {
+	return st.Phase == supervisor.Running && st.Run.Waiting == run.WaitReplug
+}
+
 // balloon is a notification next to the tray icon.
 type balloon struct{ title, text string }
 
@@ -224,7 +231,7 @@ func outcomeBalloons(prev, st supervisor.State) []balloon {
 	if restarted && (prev.Phase == supervisor.Running || prev.Phase == supervisor.Failed) {
 		return []balloon{{appTitle, "Configuration reloaded"}}
 	}
-	if st.Phase == supervisor.Running && st.Run.Waiting == run.WaitReplug && prev.Run.Waiting != run.WaitReplug {
+	if notAnswering(st) && prev.Run.Waiting != run.WaitReplug {
 		return []balloon{{replugTitle, replugText}}
 	}
 	if st.Phase == supervisor.Applying && prev.Phase != supervisor.Applying {

@@ -31,8 +31,12 @@ type Item struct {
 type Options struct {
 	Icon       []byte // ICO file for the normal state
 	FailedIcon []byte // ICO file for the error state; Icon when empty
-	Tip        string // tooltip, cut to 127 UTF-16 units
-	Items      []Item
+	// AlertIcon is the ICO file shown every other blinkEvery while SetAlert
+	// is on, alternating with the normal or error icon. Without it nothing
+	// blinks.
+	AlertIcon []byte
+	Tip       string // tooltip, cut to 127 UTF-16 units
+	Items     []Item
 	// OnEndSession is called when Windows asks to end the session (log off,
 	// shut down). It must return within 5 s. It runs on the window thread,
 	// so it may call SetTip, SetFailed and Balloon (they only post) but must
@@ -44,6 +48,31 @@ type Options struct {
 	// clicked with the left button, instead of opening the menu. The right
 	// click still opens the menu. Unset, both open the menu.
 	OnClick func()
+}
+
+// blinkEvery is how long the alert icon and the other icon each stay up while
+// the icon blinks, in milliseconds.
+const blinkEvery = 500
+
+type shown int
+
+const (
+	shownNormal shown = iota
+	shownFailed
+	shownAlert
+)
+
+// shownIcon says which icon is up: the alert icon in the lit half of the
+// blinking (lit) while the alert is on and there is an alert icon, else the
+// error or the normal icon.
+func shownIcon(failed, alert, hasAlert, lit bool) shown {
+	switch {
+	case alert && hasAlert && lit:
+		return shownAlert
+	case failed:
+		return shownFailed
+	}
+	return shownNormal
 }
 
 // Notification events of the tray icon.

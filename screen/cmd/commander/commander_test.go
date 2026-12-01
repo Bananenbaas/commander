@@ -388,3 +388,23 @@ func TestDefaultsOf(t *testing.T) {
 		t.Fatalf("damaged ledger: ok %v, err %v; want an error", ok, err)
 	}
 }
+
+// The antenna blinks only while the loop runs and waits for a replug.
+func TestNotAnswering(t *testing.T) {
+	replug := run.Status{Profile: -1, Waiting: run.WaitReplug}
+	cases := []struct {
+		st   supervisor.State
+		want bool
+	}{
+		{supervisor.State{Phase: supervisor.Running, Run: replug}, true},
+		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 0}}, false},
+		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: "keyboard"}}, false},
+		{supervisor.State{Phase: supervisor.Applying, Run: replug}, false},
+		{supervisor.State{Phase: supervisor.Failed, Run: replug}, false},
+	}
+	for _, c := range cases {
+		if got := notAnswering(c.st); got != c.want {
+			t.Errorf("notAnswering(%+v) = %v, want %v", c.st, got, c.want)
+		}
+	}
+}

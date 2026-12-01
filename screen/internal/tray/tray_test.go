@@ -323,3 +323,27 @@ func TestClickAction(t *testing.T) {
 		}
 	}
 }
+
+// While the alert is on the alert icon and the other one take turns; the
+// error icon is the other one when there is an error. Without an alert icon,
+// or with the alert off, nothing blinks.
+func TestShownIcon(t *testing.T) {
+	cases := []struct {
+		failed, alert, hasAlert, lit bool
+		want                         shown
+	}{
+		{false, false, true, false, shownNormal},
+		{true, false, true, false, shownFailed},
+		{false, true, true, true, shownAlert},
+		{false, true, true, false, shownNormal},
+		{true, true, true, true, shownAlert},
+		{true, true, true, false, shownFailed},
+		{false, true, false, true, shownNormal},
+		{false, false, true, true, shownNormal},
+	}
+	for _, c := range cases {
+		if got := shownIcon(c.failed, c.alert, c.hasAlert, c.lit); got != c.want {
+			t.Errorf("shownIcon(failed %v, alert %v, has %v, lit %v) = %d, want %d", c.failed, c.alert, c.hasAlert, c.lit, got, c.want)
+		}
+	}
+}

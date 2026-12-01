@@ -62,6 +62,7 @@ const (
 
 	iconID     = 1
 	retryTimer = 1
+	blinkTimer = 2
 	retryEvery = 1000 // ms between attempts to add the icon while the shell is not up
 	// addWait is how long Run waits for the icon to appear; at log on the
 	// notification area may not be there yet, and the icon is added later.
@@ -152,6 +153,9 @@ type Tray struct {
 	onEnd          func()
 	onClick        func()
 	icon, failIcon uintptr
+	alertIcon      uintptr // 0: nothing blinks
+	blinking       bool    // the blink timer runs
+	lit            bool    // the alert icon is up in the blinking
 	class          *uint16
 	inst           uintptr
 	taskbarCreated uintptr
@@ -167,6 +171,7 @@ type Tray struct {
 	mu       sync.Mutex
 	tip      string
 	failed   bool
+	alert    bool
 	balloons []balloon
 }
 
@@ -199,7 +204,7 @@ func Run(ctx context.Context, o Options) (*Tray, error) {
 		tip:     o.Tip,
 	}
 	setup := make(chan error, 1)
-	go t.thread(o.Icon, failed, setup)
+	go t.thread(o.Icon, failed, o.AlertIcon, setup)
 	if err := <-setup; err != nil {
 		return nil, err
 	}
@@ -237,6 +242,16 @@ func (t *Tray) SetFailed(failed bool) {
 	t.post()
 }
 
+// SetAlert starts or stops the blinking: while it is on, the alert icon and
+// the normal or error icon take turns every blinkEvery. It may be called from
+// any goroutine.
+func (t *Tray) SetAlert(on bool) {
+	t.mu.Lock()
+	t.alert = on
+	t.mu.Unlock()
+	t.post()
+}
+
 // Balloon shows a notification next to the icon. Without text the title is
 // shown as the text; with neither nothing is shown. Up to five balloons wait
 // for the icon; older ones are dropped. It may be called from any goroutine.
@@ -265,11 +280,11 @@ func (t *Tray) post() {
 }
 
 // thread owns the window and runs its message loop.
-func (t *Tray) thread(icon, failed []byte, setup chan<- error) {
+func (t *Tray) thread(icon, failed, alert []byte, setup chan<- error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	defer close(t.done)
-	if err := t.create(icon, failed); err != nil {
+	if err := t.create(icon, failed, alert); err != nil {
 		setup <- err
 		return
 	}
@@ -291,13 +306,19 @@ func (t *Tray) thread(icon, failed []byte, setup chan<- error) {
 // create loads the icons and makes the hidden window. It must be a normal
 // top-level window, not a message-only one: only those receive the
 // TaskbarCreated broadcast and the end-of-session messages.
-func (t *Tray) create(icon, failed []byte) (err error) {
+func (t *Tray) create(icon, failed, alert []byte) (err error) {
 	if t.icon, err = loadIcon(icon); err != nil {
 		return err
 	}
 	if t.failIcon, err = loadIcon(failed); err != nil {
 		procDestroyIcon.Call(t.icon)
 		return err
+	}
+	if len(alert) > 0 {
+		if t.alertIcon, err = loadIcon(alert); err != nil {
+			t.destroyIcons()
+			return err
+		}
 	}
 	t.inst, _, _ = procGetModuleHandle.Call(0)
 	t.class, _ = windows.UTF16PtrFromString(fmt.Sprintf("Commander-tray-%d", classSeq.Add(1)))
@@ -339,6 +360,9 @@ func (t *Tray) destroyIcons() {
 	if t.failIcon != t.icon {
 		procDestroyIcon.Call(t.failIcon)
 	}
+	if t.alertIcon != 0 {
+		procDestroyIcon.Call(t.alertIcon)
+	}
 }
 
 // loadIcon makes an icon of the small system icon size from an ICO file.
@@ -370,7 +394,7 @@ func putUTF16(dst []uint16, s string) {
 // data is the full current state of the icon: callback, icon and tooltip.
 func (t *Tray) data() notifyIconData {
 	t.mu.Lock()
-	tip, failed := t.tip, t.failed
+	tip, failed, alert := t.tip, t.failed, t.alert
 	t.mu.Unlock()
 	n := notifyIconData{
 		size:            uint32(unsafe.Sizeof(notifyIconData{})),
@@ -380,7 +404,10 @@ func (t *Tray) data() notifyIconData {
 		callbackMessage: wmTray,
 		icon:            t.icon,
 	}
-	if failed {
+	switch shownIcon(failed, alert, t.alertIcon != 0, t.lit) {
+	case shownAlert:
+		n.icon = t.alertIcon
+	case shownFailed:
 		n.icon = t.failIcon
 	}
 	putUTF16(n.tip[:], cutTip(tip))
@@ -416,15 +443,18 @@ func (t *Tray) add() bool {
 // failure (nothing to remove) is ignored.
 func (t *Tray) remove() {
 	procKillTimer.Call(t.hwnd, retryTimer)
+	procKillTimer.Call(t.hwnd, blinkTimer)
+	t.blinking, t.lit = false, false
 	n := notifyIconData{size: uint32(unsafe.Sizeof(notifyIconData{})), wnd: t.hwnd, id: iconID}
 	shellNotify(nimDelete, &n)
 	t.added = false
 	t.clicks.forget()
 }
 
-// update applies what SetTip, SetFailed and Balloon left. Balloons wait
+// update applies what SetTip, SetFailed, SetAlert and Balloon left. Balloons wait
 // until the icon is there.
 func (t *Tray) update() {
+	t.syncBlink()
 	if !t.added {
 		return
 	}
@@ -443,6 +473,34 @@ func (t *Tray) update() {
 		if shellNotify(nimModify, &n) {
 			t.clicks.shown(b.action)
 		}
+	}
+}
+
+// syncBlink starts the blink timer when the alert is on, the alert icon lit
+// first, and stops it, with the other icon up, when the alert is off.
+func (t *Tray) syncBlink() {
+	t.mu.Lock()
+	on := t.alert && t.alertIcon != 0
+	t.mu.Unlock()
+	switch {
+	case on && !t.blinking:
+		t.blinking, t.lit = true, true
+		procSetTimer.Call(t.hwnd, blinkTimer, blinkEvery, 0)
+	case !on && t.blinking:
+		t.blinking, t.lit = false, false
+		procKillTimer.Call(t.hwnd, blinkTimer)
+	}
+}
+
+// blink swaps the alert icon and the other one.
+func (t *Tray) blink() {
+	if !t.blinking {
+		return
+	}
+	t.lit = !t.lit
+	if t.added {
+		n := t.data()
+		shellNotify(nimModify, &n)
 	}
 }
 
@@ -521,8 +579,11 @@ func windowProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 		t.update()
 		return 0
 	case wmTimer:
-		if wParam == retryTimer {
+		switch wParam {
+		case retryTimer:
 			t.add()
+		case blinkTimer:
+			t.blink()
 		}
 		return 0
 	case wmClose:

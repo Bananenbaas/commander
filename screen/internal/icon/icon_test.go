@@ -5,6 +5,7 @@ package icon
 import (
 	"bytes"
 	"encoding/binary"
+	"image/color"
 	"image/png"
 	"strings"
 	"testing"
@@ -49,6 +50,65 @@ func TestDrawFailed(t *testing.T) {
 		}
 		if o := ok.NRGBAAt(x, y); o.R > 200 {
 			t.Errorf("size %d: normal icon is red at the dot: %v", s, o)
+		}
+	}
+}
+
+// The tray icon has no tile: left of the helmet it is clear where the window
+// icon has its tile. It is larger: the visor is still amber at the centre.
+func TestDrawTrayHasNoTile(t *testing.T) {
+	for _, s := range Sizes {
+		x, y := s*8/100, s*40/100
+		if a := DrawTray(s, MarkNone).NRGBAAt(x, y).A; a != 0 {
+			t.Errorf("size %d: tray alpha %d beside the helmet, want 0", s, a)
+		}
+		if a := Draw(s, false).NRGBAAt(x, y).A; a != 255 {
+			t.Errorf("size %d: window icon alpha %d on its tile, want 255", s, a)
+		}
+		c := DrawTray(s, MarkNone).NRGBAAt(s/2, s*62/100)
+		if !(c.A == 255 && c.R > c.G && c.G > c.B) {
+			t.Errorf("size %d: tray visor %v not amber", s, c)
+		}
+	}
+}
+
+// red reports whether c is the red of the dot or of the lamp, whose light
+// centre is pink: green and blue alike and well below red. The orange of the
+// antenna ball has far more green than blue.
+func red(c color.NRGBA) bool {
+	g, b := int(c.G), int(c.B)
+	return c.A == 255 && c.R > 200 && g < 140 && b < 140 && g-b < 40 && b-g < 40
+}
+
+// The lamp is red at the top, where the plain tray icon is not; the dot of an
+// error is red at the bottom right.
+func TestDrawTrayMarks(t *testing.T) {
+	for _, s := range Sizes {
+		lx, ly := s/2, s*13/100
+		if c := DrawTray(s, MarkLamp).NRGBAAt(lx, ly); !red(c) {
+			t.Errorf("size %d: lamp pixel %v not red", s, c)
+		}
+		if c := DrawTray(s, MarkNone).NRGBAAt(lx, ly); red(c) {
+			t.Errorf("size %d: plain tray icon red at the lamp: %v", s, c)
+		}
+		dx := s * 78 / 100
+		if c := DrawTray(s, MarkFailed).NRGBAAt(dx, dx); !red(c) {
+			t.Errorf("size %d: failed dot pixel %v not red", s, c)
+		}
+		if c := DrawTray(s, MarkLamp).NRGBAAt(dx, dx); red(c) {
+			t.Errorf("size %d: lamp icon has the failed dot: %v", s, c)
+		}
+	}
+}
+
+func TestTrayICO(t *testing.T) {
+	for _, m := range []Mark{MarkNone, MarkFailed, MarkLamp} {
+		data, err := TrayICO(Sizes, m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if le := binary.LittleEndian; le.Uint16(data[2:]) != 1 || int(le.Uint16(data[4:])) != len(Sizes) {
+			t.Fatalf("mark %d: bad ICO header % x", m, data[:6])
 		}
 	}
 }
