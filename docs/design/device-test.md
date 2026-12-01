@@ -1,0 +1,125 @@
+# The device test
+
+Status: approach and contents approved by the owner on 2026-12-01; texts
+below proposed. Not built.
+
+## Intent
+
+Commander supports what the owner can measure on his own devices. He wants
+people with other devices to run a test that collects what is needed to add
+their device, starting with Logitech mice: the G703 work showed that such a
+mouse describes most of itself, and that writing to one that was never
+measured is a gamble. Later the same program serves his own Mountain devices
+and the automation of Commander's own hands-on tests.
+
+## Goals
+
+- One program, `commander-devicetest.exe`: no installation, nothing else
+  touched, Windows only.
+- It lists the connected devices, lets the tester pick one, reads it, shows
+  the report, saves it as a file next to the program, and offers to open the
+  page for a new issue on the project's GitHub repository, where the tester
+  attaches the file.
+- A Logitech HID++ device (a mouse on its receiver or on its cable) is read
+  as far as it describes itself: protocol, features, name and type, onboard
+  profiles with their memory, buttons, DPI, report rate, lighting, battery.
+- Any other device: only what Windows already knows about its HID
+  collections (usage pages, usages, report ids and sizes). Nothing is sent
+  to it.
+
+## Non-goals
+
+- Writing anything to any device. Changing a mode (onboard or host) is a
+  write and is not done either.
+- USB captures, and anything else that could hold key presses.
+- Vendor-specific reads that need a write first (the KB7's tables are read
+  after a selector write): left out of this version.
+- Sending the report automatically. Later idea, recorded: open the browser
+  with the issue already filled in, so the tester only presses Submit.
+
+## Anti-goals
+
+- A report with anything personal in it: no serial numbers (not from
+  Windows, not HID++ feature 0x0003), no device instance paths that carry
+  them, no user or computer names, no key presses.
+- A request to a device that is not on the list of reads below.
+
+## Approaches
+
+1. **A separate small program** (chosen by the owner): one file to
+   double-click, a plain text window, nothing installed.
+2. A page in Commander: nicer to look at, but the tester installs all of
+   Commander, which also starts using a KB7 if there is one.
+3. A command of the existing command-line tools (`g703 measure`): quickest
+   to build, too technical for most players.
+
+## Design
+
+### What it sends to a Logitech device
+
+Only these HID++ 2.0 requests, all of them reads (sources: libratbag and
+Solaar, as named in docs/G703.md); the program refuses any other request,
+and a test pins the list:
+
+| Feature | Functions |
+|---|---|
+| `0x0000` root | 0 (feature index), 1 (protocol version, ping) |
+| `0x0001` feature set | 0 (count), 1 (feature id by index) |
+| `0x0005` device name and type | 0 (length), 1 (name part), 2 (type) |
+| `0x1000` battery level, `0x1001` battery voltage | 0 |
+| `0x1004` unified battery | 0 (capabilities), 1 (status) |
+| `0x1b04` reprogrammable controls | 0 (count), 1 (control info) |
+| `0x2201` adjustable DPI | 0 (sensor count), 1 (DPI list), 2 (current DPI) |
+| `0x8060` report rate | 0 (rate list), 1 (current rate) |
+| `0x8070` colour LED effects | 0 (info) and the zone info function as libratbag names it; the builder checks the number there |
+| `0x8071` RGB effects | 0 (info of the device, each zone and each effect), as read on the G703 on 2026-12-01 |
+| `0x8100` onboard profiles | 0 (description), 2 (mode), 4 (current profile), 5 (memory read: the directory sector, then every sector it lists) |
+
+On a receiver, device indexes 1 to 6 are asked to answer the ping; each that
+answers is read as above. A device on its cable is index `0xff`.
+
+### What it reads of any other device
+
+The HID collections Windows reports (vendor and product id, product name,
+usage page and usage, the input, output and feature report ids with their
+lengths), from data Windows keeps; nothing is sent to the device.
+
+### The report
+
+A text file `devicetest-<vendor>-<product>-<date>.txt` next to the program:
+the program's version, Windows version, the device's ids and name, then
+every request with its raw answer and how long it took, then a short
+summary of what the answers mean where the program knows. The same text is
+shown before anything else happens with it.
+
+### The issue page
+
+After the report, the program asks whether to open
+`https://github.com/Bananenbaas/commander/issues/new` with a title filled in
+("Device test: <name> (<vendor>:<product>)") and a short body that asks to
+attach the file. Nothing else leaves the computer.
+
+### Texts (proposed)
+
+| When | Text |
+|---|---|
+| Start | Commander device test |
+| Start | This reads what a device says about itself and saves it in a file. It writes nothing to the device. |
+| No device found | No devices found. Plug in the device and start the test again. |
+| The list | Connected devices: |
+| One line of the list | 3. G703 LIGHTSPEED (046d:c090) |
+| Question | Which device do you want to test? Type its number and press Enter. |
+| Not a number on the list | Type a number from 1 to 9. |
+| While reading | Reading the G703 LIGHTSPEED. Do not unplug it. |
+| Logitech device that does not answer | The device did not answer. Switch it on, and close Logitech G HUB if it is running. |
+| Done | The report is below. It is saved as devicetest-046d-c090-2026-12-01.txt next to this program. |
+| Question | Open the page to report it on GitHub? You attach the file there. Type y or n and press Enter. |
+| End | Press Enter to close. |
+| Could not save | Could not save the report. It is shown above; copy it from there. |
+
+## Left to the builder
+
+Where the code lives (a new `screen/cmd/devicetest` using `internal/hidpp`
+and `internal/device`), names, the tests (a fake transport that records
+every request, and a test that nothing outside the table is sent), and how
+the HID collections are listed on Windows.
