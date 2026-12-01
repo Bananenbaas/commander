@@ -63,6 +63,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the profile counted from 0 in the window and the tray notifications
   ("profile 0: ..."). They now count 1 to 5 there; `kb7screen` keeps 0 to
   4, as its `--profile` does.
+- The status in the title bar of the window could be selected by dragging
+  over it with the mouse. It no longer can.
 - The check whether the keyboard still answers commands took the error
   Windows gives for a feature report the keyboard does not take (the
   semaphore timeout) for an answer, so a keyboard that stopped answering

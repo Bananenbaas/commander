@@ -1075,6 +1075,23 @@ func TestProgressDoesNotReadThePagesAgain(t *testing.T) {
 	}
 }
 
+// TestTitleBarStatusIsNotSelectable keeps the status in the title bar from
+// being selected by dragging over it, and leaves the rest of the window as it
+// is: the rule is on that element only.
+func TestTitleBarStatusIsNotSelectable(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	rule := regexp.MustCompile(`(?s)\n\.runstate \{.*?\}`).FindString(css)
+	if !strings.Contains(rule, "user-select: none;") {
+		t.Errorf(".runstate %q can be selected", rule)
+	}
+	if n := strings.Count(css, "user-select:"); n != 1 {
+		t.Errorf("app.css sets user-select %d times, want once, on .runstate", n)
+	}
+	if !strings.Contains(page(t, "index.html"), `<div class="runstate" role="status">`) {
+		t.Error("index.html has no title bar status of class runstate")
+	}
+}
+
 // TestProgressBarLook keeps the bar in Commander's look in both themes (the
 // accent colour on a track in the line colour, the cut corner of the
 // buttons) and keeps its animation to players who have not asked Windows for
