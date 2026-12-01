@@ -48,6 +48,14 @@ var (
 	errMultiple = fmt.Errorf("%w: more than one KB7 connected", ErrNotFound)
 )
 
+// NoAnswer reports whether err says the keyboard did not answer in time:
+// ErrTimeout, or a feature report the operating system gave up on waiting
+// for. Windows reports the latter as ERROR_SEM_TIMEOUT, which is passed on as
+// it is rather than as ErrTimeout: on it, a profile switch closes and reopens
+// the keyboard, which is how a keyboard that stopped answering commands gets
+// reported after three tries.
+func NoAnswer(err error) bool { return errors.Is(err, ErrTimeout) || osNoAnswer(err) }
+
 // Device is an open KB7.
 //
 // Its methods may be called from several goroutines. Calls that send or

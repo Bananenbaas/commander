@@ -75,7 +75,7 @@ func (l *loop) healthStep(ctx context.Context) {
 	case errors.Is(err, device.ErrDisconnected) || errors.Is(err, device.ErrClosed):
 		l.logf("reading the buttons of profile %d: %v; opening the keyboard again", l.active, err)
 		l.drop(ctx)
-	case !errors.Is(err, device.ErrTimeout):
+	case !device.NoAnswer(err):
 		// The keyboard answered, though not with the table: that says
 		// nothing either way.
 		l.logOnce(&h.other, "checking that the keyboard answers commands: "+err.Error())

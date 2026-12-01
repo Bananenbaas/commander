@@ -263,6 +263,10 @@ func gone(err error, transfer bool) bool {
 	return false
 }
 
+// osNoAnswer: Windows gave up waiting for the keyboard to take a feature
+// report (see NoAnswer).
+func osNoAnswer(err error) bool { return errors.Is(err, windows.ERROR_SEM_TIMEOUT) }
+
 // ioErr names the operation that failed and sorts the error into
 // ErrTimeout, ErrClosed, ErrDisconnected or anything else.
 func ioErr(op string, err error, transfer bool) error {

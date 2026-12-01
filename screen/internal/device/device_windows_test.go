@@ -343,6 +343,24 @@ func TestWinIoErr(t *testing.T) {
 	}
 }
 
+// A feature report Windows gave up on is passed on as it is, and NoAnswer
+// tells it apart from a refused one. This is the error the 2026-12-01 logs
+// show for a keyboard that stopped answering commands.
+func TestWinNoAnswer(t *testing.T) {
+	sem := fmt.Errorf("keyboard: selecting table: %w", ioErr("set feature report 0x05", windows.ERROR_SEM_TIMEOUT, false))
+	if errors.Is(sem, ErrTimeout) || !NoAnswer(sem) {
+		t.Fatalf("semaphore timeout: %v, want no ErrTimeout but NoAnswer", sem)
+	}
+	if !NoAnswer(fmt.Errorf("keyboard: waiting: %w", ErrTimeout)) {
+		t.Fatal("ErrTimeout is not NoAnswer")
+	}
+	for _, e := range []error{nil, ioErr("set feature report 0x29", windows.ERROR_GEN_FAILURE, false), ioErr("read input", windows.ERROR_DEVICE_NOT_CONNECTED, true)} {
+		if NoAnswer(e) {
+			t.Errorf("NoAnswer(%v) = true", e)
+		}
+	}
+}
+
 // A keyboard that has gone away is reported as disconnected.
 func TestWinFeatureGone(t *testing.T) {
 	k := newTestKB(t)

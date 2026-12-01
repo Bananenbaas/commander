@@ -50,6 +50,10 @@ func readiness(revents int16) (readable bool, err error) {
 	return false, nil
 }
 
+// osNoAnswer: on Linux, ioErr already turns ETIMEDOUT into ErrTimeout (see
+// NoAnswer).
+func osNoAnswer(error) bool { return false }
+
 // ioErr names the operation that failed and sorts the error into
 // ErrTimeout, ErrClosed, ErrDisconnected or anything else. The kernel
 // reports a removed hidraw device with EIO (read) or ENODEV (write, ioctl),
