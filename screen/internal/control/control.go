@@ -181,12 +181,12 @@ func (s *Service) watch(last string) {
 	}
 }
 
-// folderMark is a line per TOML file directly in dir and in dir/games: its
-// name, size and time of change. Two marks differ when a file was added,
-// removed or written.
+// folderMark is a line per TOML file directly in dir, in dir/games and in
+// dir/kb7: its name, size and time of change. Two marks differ when a file
+// was added, removed or written.
 func folderMark(dir string) string {
 	var b strings.Builder
-	for _, sub := range []string{"", "games"} {
+	for _, sub := range []string{"", "games", "kb7"} {
 		entries, err := os.ReadDir(filepath.Join(dir, sub))
 		if err != nil {
 			continue

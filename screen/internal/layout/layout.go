@@ -67,8 +67,9 @@ type StoredLight struct {
 type Config struct {
 	Dir      string
 	Profiles []Profile
-	Games    []Game // without Desktop; games/ files by file name, then games built from layouts by profile number
-	Desktop  *Game  // from games/desktop.toml, nil when there is none; when set, its KB7 is set
+	Games    []Game      // without Desktop; games/ files by file name, then games built from layouts by profile number
+	Desktop  *Game       // from games/desktop.toml, nil when there is none; when set, its KB7 is set
+	KB7      KB7Settings // from kb7/settings.toml; zero when there is none
 }
 
 type rawFile struct {
@@ -171,6 +172,10 @@ func LoadWith(dir string, files map[string][]byte) (*Config, error) {
 	}
 	if cfg.Desktop == nil && len(cfg.claimed()) == maxProfile+1 {
 		return nil, fmt.Errorf("every profile 0 to %d is the kb7 profile of a game (switch_when_running or games/), so no profile is left for the desktop; free one or add games/desktop.toml", maxProfile)
+	}
+	cfg.KB7, err = loadKB7(abs, files)
+	if err != nil {
+		return nil, err
 	}
 	return cfg, nil
 }

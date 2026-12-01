@@ -404,8 +404,11 @@ func commit(abs string, writes []Write, res *Result) error {
 	w := newSaveWriter(abs)
 	for _, wr := range writes {
 		lossless := layoutLossless
-		if strings.HasPrefix(wr.Rel, "games/") {
+		switch {
+		case strings.HasPrefix(wr.Rel, "games/"):
 			lossless = gameLossless
+		case wr.Rel == layout.KB7SettingsFile:
+			lossless = kb7Lossless
 		}
 		b, err := w.backup(wr.Rel, lossless)
 		if err != nil {

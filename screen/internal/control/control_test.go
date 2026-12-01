@@ -652,6 +652,24 @@ func TestFolderChangeRightAfterStart(t *testing.T) {
 	waitState(t, s, "ByHand")
 }
 
+// A hand edit of kb7/settings.toml is seen too.
+func TestFolderChangeInKB7(t *testing.T) {
+	old := watchEvery
+	watchEvery = 20 * time.Millisecond
+	t.Cleanup(func() { watchEvery = old })
+	dir := writeFolder(t)
+	if err := os.MkdirAll(filepath.Join(dir, "kb7"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	s := newService(t, (&fake{}).deps(dir))
+	s.SetState(running)
+	waitState(t, s, `"profiles"`)
+	if err := os.WriteFile(filepath.Join(dir, "kb7", "settings.toml"), []byte("[screen]\noff_after = 99\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, s, "kb7/settings.toml")
+}
+
 func TestStateCarriesRestAndChanged(t *testing.T) {
 	s := newService(t, (&fake{}).deps(writeFolder(t)))
 	none := run.Status{Profile: -1}
