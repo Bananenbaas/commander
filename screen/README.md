@@ -88,7 +88,7 @@ without an argument. Right-click the icon for the menu:
 - **Quit**: stops cleanly, releases held keys and puts the stored lighting
   back.
 
-The tooltip reads "Commander - KB7:" followed by the state. A red dot on the
+The tooltip reads "Commander:" followed by the state. A red dot on the
 icon means no configuration is running: the start failed, for example after a
 typing mistake in a file, or the loop ended with an error. The tooltip and a
 balloon say what is wrong; fix the file and choose Reload. A reload that fails
@@ -180,7 +180,7 @@ stack fits it.
 this lighting" (the lighting frozen as it is, which Commander writes to the
 keyboard's stored lighting when it applies the profile; `[stored_light]` then
 holds at most a brightness) or "One colour" (the `[stored_light]` colour),
-with a brightness from 0 to 100 %, or "Keep the keyboard's brightness".
+with a brightness from 0 to 100 %, or "Keep the KB7's brightness".
 
 A lighting save is checked and written like a buttons save, and it only
 looks at the lighting: buttons and lighting of one profile are saved
@@ -221,8 +221,8 @@ running, it says "The volume mixer is not available right now."
 **+** after the profiles on the KB7 page adds an empty profile in the lowest
 free slot (not shown when all five are in use).
 
-**The Profile tab** sets the name shown on the keyboard (empty leaves the
-keyboard's name as it is), **Duplicate** copies the profile into the lowest free
+**The Profile tab** sets the name shown on the KB7 (empty leaves the
+KB7's name as it is), **Duplicate** copies the profile into the lowest free
 slot as `kb7-<slot>.toml` named "... copy" (refused when all five slots are in use:
 "The KB7 has five profiles and all five are in use."), and **Delete**
 removes it. A profile a game profile uses (Desktop included) cannot be deleted:
@@ -270,7 +270,7 @@ cannot be written, the ones saved before stay the default settings.
 
 **Factory reset**, the section at the bottom of the tab, is something else
 than restoring the default settings: it sends the keyboard's own reset, which
-"erases everything on the KB7 and puts it back as it left the factory:
+"erases everything on the KB7 and restores its factory settings:
 buttons, names, lighting effects, pictures and backgrounds". It is meant
 for a keyboard you hand on: restoring the default settings leaves pictures and
 backgrounds on it. **Factory reset the KB7** asks first:
@@ -371,10 +371,10 @@ kb7screen <command> [flags] [config-folder]
 | `kb7screen check` | reports whether Swarm II runs; if not, finds the keyboard and prints its five profile names |
 | `kb7screen read --profile N` | prints the button table of profile N (0 to 4): for each position 0 to 11 the `0x29` entry (modifier, key, kind, slot, label) and the `0x25` type and value |
 | `kb7screen preview <config> [--out DIR]` | writes the rendered pictures as PNG files, exactly as `apply` would send them. Default folder: `<config>/previews`. Touches nothing else |
-| `kb7screen apply <config> [--full]` | puts every layout of the folder on the keyboard. `--full` sends every picture again; after `defaults` or `factory-reset`, or while Commander is not using the KB7, only `apply --full` puts the layouts on the keyboard, and `apply` without `--full` is refused. Refuses while Commander or `run` runs |
+| `kb7screen apply <config> [--full]` | saves every layout of the folder to the KB7. `--full` sends every picture again; after `defaults` or `factory-reset`, or while Commander is not using the KB7, only `apply --full` puts the layouts on the keyboard, and `apply` without `--full` is refused. Refuses while Commander or `run` runs |
 | `kb7screen restore <config> --profile N` | gives the positions kb7screen took over in profile N their original contents back |
-| `kb7screen defaults <config>` | restores the default settings: the buttons, names and stored lighting the keyboard had before kb7screen first wrote to it. Commander and `run` then leave the keyboard alone until `apply --full`. Refuses while Commander or `run` runs |
-| `kb7screen factory-reset <config> --yes` | sends the keyboard's own factory reset: everything stored on the keyboard is erased, also what other software put on it, and it cannot be undone. Without `--yes` it does nothing but say what it would do. Commander and `run` then leave the keyboard alone until `apply --full`. Refuses while Commander or `run` runs |
+| `kb7screen defaults <config>` | restores the default settings: the buttons, names and stored lighting the keyboard had before kb7screen first wrote to it. Commander and `run` then do not use the KB7 until `apply --full`. Refuses while Commander or `run` runs |
+| `kb7screen factory-reset <config> --yes` | sends the keyboard's own factory reset: everything stored on the keyboard is erased, also what other software put on it, and it cannot be undone. Without `--yes` it does nothing but say what it would do. Commander and `run` then do not use the KB7 until `apply --full`. Refuses while Commander or `run` runs |
 | `kb7screen run <config>` | carries out the buttons' actions and streams the lighting until you press Ctrl+C |
 | `kb7screen stop <config>` | asks the run for that folder to stop and waits up to 10 s for the request to be taken |
 | `kb7screen reload <config>` | asks the run for that folder to read its configuration again and waits up to 10 s for the request to be taken; the run's output or Commander's log says whether the new configuration loaded |
@@ -410,15 +410,15 @@ records that the keyboard was left unfinished, and Commander asks what to do
 with it. Afterwards `run` waits without opening the keyboard, and `apply`
 without `--full` is refused, so nothing is put on the keyboard by accident.
 `apply --full` makes Commander and `run` use the keyboard again only when it
-worked: when it fails, the error ends with "Commander still leaves the KB7
-alone".
+worked: when it fails, the error ends with "Commander is still not using
+the KB7".
 
 `factory-reset` is the command line's "Factory reset" (see "The Defaults
 tab" above). It does not need the layouts to load. Without `--yes` it prints
 what it would do and ends with "this erases everything stored on the KB7
 and cannot be undone; add --yes to do it". With `--yes` it reads the profile
 names, sends the reset, waits 3 seconds, reads the names again and prints
-them as a note, empties the ledger and ends with "The KB7 is reset to
+them as a note, empties the ledger and ends with "The KB7 is on
 factory settings." Afterwards the folder is as after `defaults`: `run`
 waits, `apply` without `--full` is refused, and `apply --full` puts your
 layouts and every picture on the keyboard again. Ctrl+C stops it only

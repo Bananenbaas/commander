@@ -30,18 +30,18 @@ func TestTipFor(t *testing.T) {
 		st   supervisor.State
 		want string
 	}{
-		{supervisor.State{Phase: supervisor.Starting, Run: none}, "Commander: starting"},
-		{supervisor.State{Phase: supervisor.Running, Run: none}, "Commander: starting"},
-		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 3}}, "Commander: profile 3"},
-		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 0}}, "Commander: profile 0"},
+		{supervisor.State{Phase: supervisor.Starting, Run: none}, "Commander: Starting"},
+		{supervisor.State{Phase: supervisor.Running, Run: none}, "Commander: Starting"},
+		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 3}}, "Commander: Profile 4"},
+		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 0}}, "Commander: Profile 1"},
 		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: "SC"}}, "Commander: SC"},
 		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: "keyboard"}}, "Commander: KB7 not connected"},
 		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: "Swarm II"}}, "Commander: Waiting for Swarm II to close"},
-		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: "lunch"}}, "Commander: waiting for lunch"},
+		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: "lunch"}}, "Commander: Waiting for lunch"},
 		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: run.WaitReplug}}, "Commander: KB7 not answering: unplug it and plug it back in"},
 		// A reload that failed keeps the old configuration running; the
 		// balloon says so, the tip keeps showing the loop.
-		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}, Err: "not reloaded"}, "Commander: profile 2"},
+		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}, Err: "Could not reload the configuration"}, "Commander: Profile 3"},
 		{supervisor.State{Phase: supervisor.Applying, Run: none}, "Commander: Saving to the KB7"},
 		// Work for the defaults puts no buttons on the keyboard.
 		{supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true}, "Commander: Working on the KB7"},
@@ -57,9 +57,9 @@ func TestTipFor(t *testing.T) {
 			"Commander: Restoring default settings: profile 2 of 5"},
 		{supervisor.State{Phase: supervisor.Applying, Run: none, Progress: apply.Progress{Stage: apply.StageFinishing}},
 			"Commander: Finishing"},
-		{supervisor.State{Phase: supervisor.Failed, Run: none, Err: "layout.toml: line 3: bad key"}, "Commander: error: layout.toml: line 3: bad key"},
-		{supervisor.State{Phase: supervisor.Failed, Run: none}, "Commander: error"},
-		{supervisor.State{Phase: supervisor.Stopped, Run: none}, "Commander: stopped"},
+		{supervisor.State{Phase: supervisor.Failed, Run: none, Err: "layout.toml: line 3: bad key"}, "Commander: Error: layout.toml: line 3: bad key"},
+		{supervisor.State{Phase: supervisor.Failed, Run: none}, "Commander: Error"},
+		{supervisor.State{Phase: supervisor.Stopped, Run: none}, "Commander: Stopped"},
 		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true}, "Commander: KB7 on default settings"},
 		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, RestKind: defaults.RestDefaults}, "Commander: KB7 on default settings"},
 		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, RestKind: defaults.RestAsIs}, "Commander: KB7 not in use by Commander"},
@@ -80,7 +80,7 @@ func TestTipForLongError(t *testing.T) {
 	if n := units(got); n != 127 {
 		t.Errorf("tip of %d UTF-16 units, want 127: %q", n, got)
 	}
-	if !strings.HasPrefix(got, "Commander: error: the configuration cannot be loaded") || !strings.HasSuffix(got, "…") {
+	if !strings.HasPrefix(got, "Commander: Error: the configuration cannot be loaded") || !strings.HasSuffix(got, "…") {
 		t.Errorf("tip %q not the start of the error with an ellipsis", got)
 	}
 
@@ -95,7 +95,7 @@ func TestTipForLongError(t *testing.T) {
 	}
 
 	// Exactly 127 units is kept whole.
-	prefix := "Commander: error: "
+	prefix := "Commander: Error: "
 	exact := strings.Repeat("x", 127-units(prefix))
 	if got := tipFor(supervisor.State{Phase: supervisor.Failed, Run: none, Err: exact}); got != prefix+exact {
 		t.Errorf("a tip of exactly 127 units was cut: %q", got)
@@ -141,8 +141,8 @@ func TestBalloonsFor(t *testing.T) {
 		{"waiting for the keyboard after a reload", supervisor.State{Phase: supervisor.Running, Run: none},
 			supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: "keyboard"}}, nil},
 		{"reload refused while running", running,
-			supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Err: "not reloaded, the previous configuration stays: x"},
-			[]balloon{{"Commander", "not reloaded, the previous configuration stays: x"}}},
+			supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Err: "Could not reload the configuration. The previous one stays: x"},
+			[]balloon{{"Commander", "Could not reload the configuration. The previous one stays: x"}}},
 		{"status while the reload error stands",
 			supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Err: "not reloaded: x"},
 			supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}, Err: "not reloaded: x"}, nil},
@@ -151,7 +151,7 @@ func TestBalloonsFor(t *testing.T) {
 			supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Err: "not reloaded: x"},
 			[]balloon{{"Commander", "not reloaded: x"}}},
 		{"applying", running, supervisor.State{Phase: supervisor.Applying, Run: none},
-			[]balloon{{"Saving to the KB7", "Keep the keyboard plugged in; it does not type while pictures upload."}}},
+			[]balloon{{"Saving to the KB7", "Keep the keyboard plugged in. It does not type while pictures are sent."}}},
 		{"still applying", supervisor.State{Phase: supervisor.Applying, Run: none}, supervisor.State{Phase: supervisor.Applying, Run: none}, nil},
 		// Work for the defaults applies no buttons and no lighting: no balloon
 		// says so when it starts, and its outcome is Commander's, also while
@@ -161,11 +161,11 @@ func TestBalloonsFor(t *testing.T) {
 		{"work for the defaults starts at rest", supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true},
 			supervisor.State{Phase: supervisor.Applying, Run: none, Rest: true, Defaults: true}, nil},
 		{"defaults saved again while running", supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true},
-			supervisor.State{Phase: supervisor.Running, Run: none, Note: "keyboard defaults saved (the keyboard as Commander found it)", Defaults: true},
-			[]balloon{{"Commander", "keyboard defaults saved (the keyboard as Commander found it)"}}},
+			supervisor.State{Phase: supervisor.Running, Run: none, Note: "Default settings saved (the KB7 as Commander found it)", Defaults: true},
+			[]balloon{{"Commander", "Default settings saved (the KB7 as Commander found it)"}}},
 		{"the same note from an Apply", supervisor.State{Phase: supervisor.Applying, Run: none},
-			supervisor.State{Phase: supervisor.Running, Run: none, Note: "keyboard defaults saved (the keyboard as Commander found it)"},
-			[]balloon{{"Saved to the KB7", "keyboard defaults saved (the keyboard as Commander found it)"}}},
+			supervisor.State{Phase: supervisor.Running, Run: none, Note: "Default settings saved (the KB7 as Commander found it)"},
+			[]balloon{{"Saved to the KB7", "Default settings saved (the KB7 as Commander found it)"}}},
 		// A factory reset is work for the defaults: its note and its
 		// failures are Commander's, and one that got no answer raises the
 		// notice too.
@@ -176,8 +176,8 @@ func TestBalloonsFor(t *testing.T) {
 			supervisor.State{Phase: supervisor.Running, Run: none, Err: "Could not factory reset the KB7: x", Defaults: true},
 			[]balloon{{"Commander", "Could not factory reset the KB7: x"}}},
 		{"factory reset without an answer", supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true},
-			supervisor.State{Phase: supervisor.Running, Run: none, Err: "the factory reset was sent, but the keyboard did not answer afterwards: x", Defaults: true, Changed: true, ChangedBy: defaults.ChangedUnfinished},
-			[]balloon{{"Commander", "the factory reset was sent, but the keyboard did not answer afterwards: x"}, {changedTitle, unfinishedText}}},
+			supervisor.State{Phase: supervisor.Running, Run: none, Err: "The factory reset was sent, but the KB7 did not answer afterwards: x", Defaults: true, Changed: true, ChangedBy: defaults.ChangedUnfinished},
+			[]balloon{{"Commander", "The factory reset was sent, but the KB7 did not answer afterwards: x"}, {changedTitle, unfinishedText}}},
 		{"restoring the defaults failed", supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true},
 			supervisor.State{Phase: supervisor.Running, Run: none, Err: "Could not restore the default settings: x", Defaults: true},
 			[]balloon{{"Commander", "Could not restore the default settings: x"}}},
@@ -200,8 +200,8 @@ func TestBalloonsFor(t *testing.T) {
 		{"stops answering while waiting for it", supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: "keyboard"}}, notAnswering,
 			[]balloon{{"KB7 not answering", "Unplug the KB7 and plug it back in."}}},
 		{"still not answering", notAnswering,
-			supervisor.State{Phase: supervisor.Running, Run: notAnswering.Run, Err: "not reloaded, the previous configuration stays: x"},
-			[]balloon{{"Commander", "not reloaded, the previous configuration stays: x"}}},
+			supervisor.State{Phase: supervisor.Running, Run: notAnswering.Run, Err: "Could not reload the configuration. The previous one stays: x"},
+			[]balloon{{"Commander", "Could not reload the configuration. The previous one stays: x"}}},
 		{"answers again", notAnswering, running, nil},
 		{"unplugged while not answering", notAnswering,
 			supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: "keyboard"}}, nil},
@@ -243,8 +243,8 @@ func TestBalloonsFor(t *testing.T) {
 			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "The KB7 stays as it is"},
 			[]balloon{{"Commander", "The KB7 stays as it is"}}},
 		{"defaults saved again at rest", supervisor.State{Phase: supervisor.Applying, Run: none, Rest: true},
-			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "keyboard defaults saved (factory layout)"},
-			[]balloon{{"Commander", "keyboard defaults saved (factory layout)"}}},
+			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "Default settings saved (factory settings)"},
+			[]balloon{{"Commander", "Default settings saved (factory settings)"}}},
 		{"at rest from the start", supervisor.State{Phase: supervisor.Starting, Run: none, Rest: true},
 			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true}, nil},
 		{"reload at rest", supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true},

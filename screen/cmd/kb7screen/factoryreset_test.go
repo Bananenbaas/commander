@@ -15,8 +15,8 @@ import (
 
 const (
 	resetNeedsYes = "this erases everything stored on the KB7 and cannot be undone; add --yes to do it"
-	resetDone     = "The KB7 is reset to factory settings.\n" +
-		"Commander and kb7screen run leave it alone until kb7screen apply <config> --full.\n"
+	resetDone     = "The KB7 is on factory settings.\n" +
+		"Commander and kb7screen run do not use the KB7 until kb7screen apply <config> --full.\n"
 )
 
 func TestParseFactoryReset(t *testing.T) {

@@ -769,7 +769,7 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 		// At rest then: the marker may say that the player wants the
 		// keyboard left alone, and nothing may be written without asking.
 		rest, kind = true, ""
-		s.restErr = "Commander cannot tell whether it may use the KB7: " + oneLine(err) + "; it leaves the KB7 alone"
+		s.restErr = "Commander cannot tell whether it may use the KB7: " + oneLine(err) + "; it does not use the KB7"
 		s.logf("%s", s.restErr)
 	} else if rest {
 		s.logf("Commander is not using the KB7 until your Commander settings are restored")
@@ -905,9 +905,9 @@ func (s *Supervisor) reload(ctx context.Context) {
 	if err != nil {
 		msg := oneLine(err)
 		if s.cur != nil {
-			s.logf("the configuration was not reloaded, the previous one stays: %s", msg)
+			s.logf("Could not reload the configuration. The previous one stays: %s", msg)
 			s.update(func(st *State) bool {
-				st.Err = "not reloaded, the previous configuration stays: " + msg
+				st.Err = "Could not reload the configuration. The previous one stays: " + msg
 				return true
 			})
 			return
@@ -1036,7 +1036,7 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 			return
 		}
 		if err := defaults.SetRest(s.dir, ""); err != nil {
-			msg := "Commander still leaves the KB7 alone: " + oneLine(err)
+			msg := "Commander is still not using the KB7: " + oneLine(err)
 			s.logf("%s", msg)
 			s.update(func(st *State) bool { st.Err = msg; return true })
 			return
@@ -1221,13 +1221,13 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 			Reset:     "Could not factory reset the KB7: ",
 		}[job]
 		if job == Reset && r.began {
-			lead = "the factory reset was sent, but the keyboard did not answer afterwards: "
+			lead = "The factory reset was sent, but the KB7 did not answer afterwards: "
 		}
 		errMsg = lead + oneLine(r.err)
 	case job != SaveAgain:
 		if err := defaults.SetRest(s.dir, kind); err != nil {
 			r.err = err
-			errMsg = "Commander could not record that it is to leave the KB7 alone, so it still uses it: " + oneLine(err)
+			errMsg = "Could not record that Commander stops using the KB7, so it still uses it: " + oneLine(err)
 		} else {
 			s.restErr = ""
 		}
@@ -1347,7 +1347,7 @@ func stopKeys(end context.CancelFunc, ch <-chan keys.Event, logf func(string, ..
 // the defaults cannot be saved, nothing is written. With full every picture
 // is sent again.
 func (s *Supervisor) applyButtons(ctx context.Context, cfg *layout.Config, full bool) (string, error) {
-	if err := access.RefuseWhileSwarm("apply the buttons"); err != nil {
+	if err := access.RefuseWhileSwarm("save to the KB7"); err != nil {
 		return "", err
 	}
 	l, save, err := access.LoadLedger(cfg.Dir)
@@ -1525,7 +1525,7 @@ func (s *Supervisor) defaultsWork(ctx context.Context, job DefaultsJob, doubt bo
 }
 
 // savedLine says that the defaults in dir were saved, with their kind, as in
-// "keyboard defaults saved (factory layout)".
+// "Default settings saved (factory settings)".
 func savedLine(dir string) string {
 	if info, err := defaults.ReadInfo(dir); err == nil && info.Kind == defaults.KindFactory {
 		return access.DefaultsSavedFactory

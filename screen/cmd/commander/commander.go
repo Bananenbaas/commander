@@ -41,7 +41,7 @@ const (
 	// units without the terminating zero.
 	maxTip = 127
 	// failedTitle is the balloon title when no loop runs.
-	failedTitle = "KB7 stopped: choose Reload configuration once fixed"
+	failedTitle = "KB7 stopped. Fix the configuration, then choose Reload configuration."
 	// unplugTitle is the balloon title after an interrupted upload.
 	unplugTitle = "Unplug the KB7 and plug it back in."
 	// replugTitle and replugText make the balloon shown when the keyboard
@@ -51,7 +51,7 @@ const (
 	// applyingTitle and applyingText make the balloon shown when Save to
 	// the KB7 starts.
 	applyingTitle = "Saving to the KB7"
-	applyingText  = "Keep the keyboard plugged in; it does not type while pictures upload."
+	applyingText  = "Keep the keyboard plugged in. It does not type while pictures are sent."
 	// changedTitle is the title of the balloon shown when the keyboard does
 	// not hold Commander's layout; changedText makes its text. The choice
 	// is made in the window.
@@ -244,7 +244,7 @@ func outcomeBalloons(prev, st supervisor.State) []balloon {
 	case st.Phase == supervisor.Failed:
 		msg := st.Err
 		if msg == "" {
-			msg = "the loop is not running"
+			msg = "Commander is not using the KB7."
 		}
 		return []balloon{{failedTitle, msg}}
 	case st.Err != "":

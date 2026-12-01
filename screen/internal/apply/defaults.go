@@ -264,7 +264,7 @@ func RestoreDefaults(ctx context.Context, kb Keyboard, l *ledger.Ledger, save fu
 				return rep, err
 			}
 		}
-		notes = append(notes, "Commander did not see this keyboard before it changed it; the defaults are the factory layout")
+		notes = append(notes, "Commander did not see the KB7 before it changed it. The default settings are the factory settings.")
 	}
 	if doubt {
 		l.Forget()

@@ -1517,7 +1517,7 @@ func TestSaveAgainKeepsThePhase(t *testing.T) {
 	t.Run("running", func(t *testing.T) {
 		f := newFake()
 		f.status = &run.Status{Profile: 4}
-		f.summaryOf = "keyboard defaults saved (the keyboard as Commander found it)"
+		f.summaryOf = "Default settings saved (the KB7 as Commander found it)"
 		s, dir := newSupervisor(t, f)
 		serve(t, s)
 		eventually(t, "the loop's status", func() bool { return f.last().Run.Profile == 4 })
@@ -1536,7 +1536,7 @@ func TestSaveAgainKeepsThePhase(t *testing.T) {
 		defer f.mu.Unlock()
 		var noted bool
 		for _, st := range f.states {
-			if st.Phase == Running && st.Note == "keyboard defaults saved (the keyboard as Commander found it)" && st.Err == "" {
+			if st.Phase == Running && st.Note == "Default settings saved (the KB7 as Commander found it)" && st.Err == "" {
 				noted = true
 			}
 		}
@@ -1857,7 +1857,7 @@ func TestPositionsOfTheRealLedger(t *testing.T) {
 func TestDefaultsMarksItsStates(t *testing.T) {
 	f := newFake()
 	f.status = &run.Status{Profile: 4}
-	f.summaryOf = "keyboard defaults saved (the keyboard as Commander found it)"
+	f.summaryOf = "Default settings saved (the KB7 as Commander found it)"
 	s, _ := newSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "the loop's status", func() bool { return f.last().Run.Profile == 4 })
@@ -2220,7 +2220,7 @@ func TestARestMarkerThatCannotBeReadCountsAsRest(t *testing.T) {
 		st := f.last()
 		if st.Phase != Resting || !st.Rest ||
 			!strings.HasPrefix(st.Err, "Commander cannot tell whether it may use the KB7: ") ||
-			!strings.HasSuffix(st.Err, "; it leaves the KB7 alone") {
+			!strings.HasSuffix(st.Err, "; it does not use the KB7") {
 			t.Fatalf("%s: state %+v, want Resting with the marker that could not be read", what, st)
 		}
 	}

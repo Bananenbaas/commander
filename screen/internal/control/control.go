@@ -406,7 +406,7 @@ func ProgressText(p apply.Progress) string {
 func StatusText(st supervisor.State) string {
 	switch st.Phase {
 	case supervisor.Starting:
-		return "starting"
+		return "Starting"
 	case supervisor.Running:
 		switch {
 		case st.Run.Waiting == "keyboard":
@@ -416,13 +416,14 @@ func StatusText(st supervisor.State) string {
 		case st.Run.Waiting == run.WaitReplug:
 			return replugText
 		case st.Run.Waiting != "":
-			return "waiting for " + st.Run.Waiting
+			return "Waiting for " + st.Run.Waiting
 		case st.Run.Name != "":
 			return st.Run.Name
 		case st.Run.Profile >= 0:
-			return fmt.Sprintf("profile %d", st.Run.Profile)
+			// Commander counts the profiles from 0, the player from 1.
+			return fmt.Sprintf("Profile %d", st.Run.Profile+1)
 		}
-		return "starting"
+		return "Starting"
 	case supervisor.Applying:
 		if text := ProgressText(st.Progress); text != "" {
 			return text
@@ -433,13 +434,13 @@ func StatusText(st supervisor.State) string {
 		}
 		return "Saving to the KB7"
 	case supervisor.Failed:
-		what := "error"
+		what := "Error"
 		if st.Err != "" {
 			what += ": " + st.Err
 		}
 		return what
 	case supervisor.Stopped:
-		return "stopped"
+		return "Stopped"
 	case supervisor.Resting:
 		// What is on the keyboard while Commander leaves it alone: its
 		// defaults, which were restored, whatever something else left on

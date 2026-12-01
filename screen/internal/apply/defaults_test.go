@@ -864,7 +864,7 @@ func TestWriteDefaultsNamesFailure(t *testing.T) {
 	}
 }
 
-const builtinNote = "Commander did not see this keyboard before it changed it; the defaults are the factory layout"
+const builtinNote = "Commander did not see the KB7 before it changed it. The default settings are the factory settings."
 
 func hasNote(rep Report, part string) bool {
 	return slices.ContainsFunc(rep.Notes, func(n string) bool { return strings.Contains(n, part) })

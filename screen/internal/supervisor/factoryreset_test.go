@@ -13,7 +13,7 @@ import (
 
 const (
 	resetNotStarted = "Could not factory reset the KB7: "
-	resetNoAnswer   = "the factory reset was sent, but the keyboard did not answer afterwards: "
+	resetNoAnswer   = "The factory reset was sent, but the KB7 did not answer afterwards: "
 )
 
 // restKind reads the rest marker of dir.

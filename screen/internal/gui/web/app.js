@@ -1387,7 +1387,7 @@
         shownEditor = e;
       }
     });
-    var what = { buttons: "The buttons", lighting: "The lighting", profile: "The profile" }[app.tab];
+    var what = { buttons: "buttons", lighting: "lighting", profile: "profile" }[app.tab];
     if (app.tab === "mixer") {
       // The mixer follows Windows, not the configuration folder.
       if (mixer) {
@@ -1413,7 +1413,7 @@
       }
     } else if (str(st.loadError)) {
       panel = el("div", "tabpanel");
-      panel.appendChild(el("p", "note error", what + " cannot be shown while the configuration cannot be read: " + st.loadError));
+      panel.appendChild(el("p", "note error", "Could not show the " + what + ": could not read the configuration folder: " + st.loadError));
     } else if (!shownEditor || app.kb7Profile < 0) {
       panel = el("div", "tabpanel", "There are no profiles to show.");
     } else {

@@ -631,7 +631,7 @@ func TestStatusTextAtRest(t *testing.T) {
 		t.Errorf("StatusText = %q, want %q", got, want)
 	}
 	// The text is that of the phase, also with an error or a note beside it.
-	st.Err, st.Note = "Commander still leaves the KB7 alone: x", supervisor.RestNote
+	st.Err, st.Note = "Commander is still not using the KB7: x", supervisor.RestNote
 	if got, want := StatusText(st), "KB7 on default settings"; got != want {
 		t.Errorf("StatusText with an error = %q, want %q", got, want)
 	}
@@ -702,7 +702,7 @@ func TestErrorFromSticksWhileTheErrorStays(t *testing.T) {
 
 	// Another error is not the defaults', and the first one coming back
 	// without the mark is not either.
-	s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}, Err: "not reloaded, the previous configuration stays: x"})
+	s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}, Err: "Could not reload the configuration. The previous one stays: x"})
 	if got := from(); got != "" {
 		t.Errorf("after another error: errorFrom %v, want none", got)
 	}

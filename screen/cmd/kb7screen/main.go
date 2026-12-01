@@ -199,7 +199,7 @@ func refuseWhileRun(dir string) error {
 // defaults restored, with the keyboard kept as it is, and after a factory
 // reset.
 var (
-	errAtRest        = errors.New("the KB7 is on its defaults and Commander is not using it; kb7screen apply <config> --full restores your Commander settings")
+	errAtRest        = errors.New("the KB7 is on its default settings and Commander is not using it; kb7screen apply <config> --full restores your Commander settings")
 	errAtRestAsIs    = errors.New("Commander is not using the KB7; kb7screen apply <config> --full restores your Commander settings")
 	errAtRestFactory = errors.New("the KB7 is on factory settings and Commander is not using it; kb7screen apply <config> --full restores your Commander settings")
 )
@@ -234,7 +234,7 @@ func refuseAtRest(dir string, full bool) (rest bool, err error) {
 func applied(stdout io.Writer, dir string, rest bool, err error) error {
 	if err != nil {
 		if rest {
-			return fmt.Errorf("%w; Commander still leaves the KB7 alone", err)
+			return fmt.Errorf("%w; Commander is still not using the KB7", err)
 		}
 		return err
 	}
@@ -520,7 +520,7 @@ func defaultsDone(stdout io.Writer, dir string) {
 
 // leftAlone says how the rest that kb7screen defaults and kb7screen
 // factory-reset begin is ended.
-const leftAlone = "Commander and kb7screen run leave it alone until kb7screen apply <config> --full."
+const leftAlone = "Commander and kb7screen run do not use the KB7 until kb7screen apply <config> --full."
 
 // errResetNeedsYes refuses a factory reset that was not confirmed.
 var errResetNeedsYes = errors.New("this erases everything stored on the KB7 and cannot be undone; add --yes to do it")
@@ -538,9 +538,9 @@ func doFactoryReset(c command, stdout io.Writer) error {
 		return fmt.Errorf("%s is not a folder", c.config)
 	}
 	if !c.yes {
-		fmt.Fprintln(stdout, "kb7screen factory-reset would factory reset the KB7: it erases everything on the")
-		fmt.Fprintln(stdout, "keyboard and puts it back as it left the factory: buttons, names, lighting")
-		fmt.Fprintln(stdout, "effects, pictures and backgrounds, also what other software put on it.")
+		fmt.Fprintln(stdout, "kb7screen factory-reset would factory reset the KB7. It erases everything on")
+		fmt.Fprintln(stdout, "the KB7 and restores its factory settings: buttons, names, lighting effects,")
+		fmt.Fprintln(stdout, "pictures and backgrounds, also what other software put on it.")
 		fmt.Fprintln(stdout, leftAlone)
 		return errResetNeedsYes
 	}
@@ -587,7 +587,7 @@ func factoryResetEnded(stdout io.Writer, dir string, rep apply.Report, err error
 	if err := defaults.SetChanged(dir, ""); err != nil {
 		return err
 	}
-	fmt.Fprintln(stdout, "The KB7 is reset to factory settings.")
+	fmt.Fprintln(stdout, "The KB7 is on factory settings.")
 	fmt.Fprintln(stdout, leftAlone)
 	return nil
 }

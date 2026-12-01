@@ -925,7 +925,7 @@
     });
     add(storedColorRow, storedColor, el("span", "", "Colour"));
     var brightHead = el("p", "label-caps lsub", "Brightness");
-    var keepBright = checkbox("Keep the keyboard's brightness");
+    var keepBright = checkbox("Keep the KB7's brightness");
     keepBright.box.addEventListener("change", function () {
       var keep = !!keepBright.box.checked;
       edit("stored", function (d) {

@@ -23,7 +23,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   follow one guide, `docs/UI-TEXT.md`: one name for one thing, the words
   common software uses, and errors that start with "Could not". The
   keyboard defaults are now the "default settings", and what Commander puts
-  on the KB7 is "your Commander settings".
+  on the KB7 is "your Commander settings". The status lines, the errors of
+  saving, reloading and restoring, and the output of `kb7screen` now say
+  whether Commander uses the KB7, and the status starts with a capital.
 - The tray item "Apply buttons" is now "Save to the KB7", the same word as
   the window's Save.
 - "Put Commander profiles back" is now "Restore Commander settings", on the
@@ -32,6 +34,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   button of a question that changes nothing is "Cancel". The progress lines
   say "Saving buttons", "Saving lighting and names" and "Restoring default
   settings".
+
+### Fixed
+- The status in the tooltip and the window showed the profile counted from
+  0 when its name was not known. It now says "Profile 1" to "Profile 5".
 
 ## [0.1.0-beta.10] - 2026-11-30
 

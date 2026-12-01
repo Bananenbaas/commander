@@ -355,7 +355,7 @@ func TestDefaultsPageTexts(t *testing.T) {
 		"The KB7 is on its default settings. Commander is not using it.",
 		"Commander is not using the KB7.",
 		"Restore Commander settings",
-		"Your buttons, names, lighting and pictures go back on the KB7.",
+		"Restores your buttons, names, lighting and pictures on the KB7.",
 		"Pictures and backgrounds are not part of the default settings.",
 		"Save the KB7 as it is now as its default settings",
 		"Save the KB7 as it is now as its default settings? The default settings saved before are kept in the configuration folder.",
@@ -540,7 +540,7 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 	js := page(t, "defaults.js")
 	for _, want := range []string{
 		`section("Factory reset")`,
-		"Erases everything on the KB7 and puts it back as it left the factory: buttons, names, lighting effects, pictures and backgrounds.",
+		"Erases everything on the KB7 and restores its factory settings: buttons, names, lighting effects, pictures and backgrounds.",
 		`btn("Factory reset the KB7", "btn danger", function () {`,
 		"Factory reset the KB7? Everything stored on the keyboard is erased, also what other software put on it. This cannot be undone. Commander then stops using the KB7 until you restore your Commander settings.",
 		`question("Factory reset the KB7", "Factory reset", "Cancel", function () {`,

@@ -340,14 +340,14 @@
 
     var form = el("div", "pform");
 
-    var nameSec = section("Name on the keyboard");
+    var nameSec = section("Name on the KB7");
     var nameRow = el("div", "row");
     var nameIn = el("input", "binput pname");
     nameIn.type = "text";
     nameIn.id = "pf-name";
     nameIn.autocomplete = "off";
     nameIn.maxLength = MAX_NAME;
-    nameIn.setAttribute("aria-label", "Name on the keyboard");
+    nameIn.setAttribute("aria-label", "Name on the KB7");
     nameIn.setAttribute("aria-describedby", "pf-name-hint");
     nameIn.addEventListener("input", function () {
       if (ed.saved) {
@@ -356,7 +356,7 @@
       }
     });
     add(nameRow, nameIn);
-    var hint = el("p", "note", "Empty means: leave the keyboard's name as it is.");
+    var hint = el("p", "note", "Empty means: leave the KB7's name as it is.");
     hint.id = "pf-name-hint";
     add(nameSec.card, nameRow, hint);
 

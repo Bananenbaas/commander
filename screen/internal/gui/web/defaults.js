@@ -251,7 +251,7 @@
         request("putProfilesBack", "Could not restore the Commander settings", onBtn);
       }
     });
-    var onHint = el("span", "shint", "Your buttons, names, lighting and pictures go back on the KB7.");
+    var onHint = el("span", "shint", "Restores your buttons, names, lighting and pictures on the KB7.");
     onHint.id = "sd-on-hint";
     onBtn.setAttribute("aria-describedby", "sd-on-hint");
     add(onRow, onBtn, onHint);
@@ -278,7 +278,7 @@
     // reset and erases more than Commander ever wrote. Its button only
     // opens the question.
     var resetSec = section("Factory reset");
-    var resetIntro = el("p", "pline", "Erases everything on the KB7 and puts it back as it left the factory: buttons, names, lighting effects, pictures and backgrounds.");
+    var resetIntro = el("p", "pline", "Erases everything on the KB7 and restores its factory settings: buttons, names, lighting effects, pictures and backgrounds.");
     var resetRow = el("div", "row sact");
     var resetBtn = btn("Factory reset the KB7", "btn danger", function () {
       ask("reset");

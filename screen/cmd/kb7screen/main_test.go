@@ -724,7 +724,7 @@ func TestRefuseAtRest(t *testing.T) {
 		}
 	}
 	for kind, want := range map[string]string{
-		defaults.RestDefaults: "the KB7 is on its defaults and Commander is not using it; kb7screen apply <config> --full restores your Commander settings",
+		defaults.RestDefaults: "the KB7 is on its default settings and Commander is not using it; kb7screen apply <config> --full restores your Commander settings",
 		defaults.RestAsIs:     "Commander is not using the KB7; kb7screen apply <config> --full restores your Commander settings",
 		defaults.RestFactory:  "the KB7 is on factory settings and Commander is not using it; kb7screen apply <config> --full restores your Commander settings",
 	} {
@@ -789,7 +789,7 @@ func TestApplyAtRestIsRefused(t *testing.T) {
 	if code := realMain([]string{"apply", dir}, &out, &errOut); code != 1 {
 		t.Fatalf("exit code %d", code)
 	}
-	if !strings.Contains(errOut.String(), "the KB7 is on its defaults and Commander is not using it") || !strings.Contains(errOut.String(), "--full") {
+	if !strings.Contains(errOut.String(), "the KB7 is on its default settings and Commander is not using it") || !strings.Contains(errOut.String(), "--full") {
 		t.Fatalf("stderr: %q", errOut.String())
 	}
 	if out.Len() != 0 {
@@ -835,7 +835,7 @@ func TestDefaultsDoneLines(t *testing.T) {
 	var out bytes.Buffer
 	defaultsDone(&out, dir)
 	want := "The KB7 is on its default settings (factory settings).\n" +
-		"Commander and kb7screen run leave it alone until kb7screen apply <config> --full.\n"
+		"Commander and kb7screen run do not use the KB7 until kb7screen apply <config> --full.\n"
 	if got := out.String(); got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
@@ -911,8 +911,8 @@ func TestApplied(t *testing.T) {
 		}
 		var out bytes.Buffer
 		err := applied(&out, dir, true, failed)
-		if err == nil || err.Error() != "picture 3: no answer; Commander still leaves the KB7 alone" || !errors.Is(err, failed) {
-			t.Fatalf("applied = %v, want the failure and that Commander still leaves the KB7 alone", err)
+		if err == nil || err.Error() != "picture 3: no answer; Commander is still not using the KB7" || !errors.Is(err, failed) {
+			t.Fatalf("applied = %v, want the failure and that Commander is still not using the KB7", err)
 		}
 		if out.Len() != 0 {
 			t.Errorf("output %q", out.String())

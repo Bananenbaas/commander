@@ -76,7 +76,7 @@ decision 1.
 | **save** | the player's Save: the change is stored in the configuration folder and, where it belongs there, written to the device | apply, put on, write, store |
 | **Saving to the KB7** | the status while a save goes to the device | Putting the buttons on the KB7, Applying |
 | **restore** | writing saved settings back: default settings, Commander settings | put back (except in the decided button), bring back |
-| **uses the KB7**, **is not using the KB7** | whether Commander drives the device | at rest, paused, leaves it alone, back on, resume |
+| **uses the KB7**, **is not using the KB7** | whether Commander drives the device; "KB7 not in use by Commander" and the sidebar's "not in use by Commander" are the agreed short status forms of it (owner, 2026-12-01) | at rest, paused, leaves it alone, back on, resume |
 | **changed outside Commander** | a file or a device changed by something else | changed by other software (in one place and not the other) |
 | **reload** | reading the configuration folder again | refresh (refresh is only for a list, such as the running programs) |
 

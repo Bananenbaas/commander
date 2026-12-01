@@ -27,21 +27,21 @@ Commands:
                                  write a 4 second GIF of the lighting of
                                  profile N (default FILE:
                                  <config>/previews/light-N.gif)
-  apply <config> [--full]        put every layout of the folder on the keyboard;
+  apply <config> [--full]        save every layout of the folder to the KB7;
                                  --full sends every picture again, and is the
-                                 way to put the layouts on a keyboard that
-                                 defaults left alone
+                                 way to put the layouts on a KB7 that
+                                 Commander is not using
   restore <config> --profile N   give the positions kb7screen took over in
                                  profile N their original contents back
   defaults <config>              restore the default settings: the buttons,
                                  names and stored lighting it had before
-                                 kb7screen first wrote to it; the keyboard is
-                                 then left alone until apply --full
+                                 kb7screen first wrote to it; Commander then
+                                 stops using the KB7 until apply --full
   factory-reset <config> --yes   factory reset the keyboard: erases everything
                                  stored on it, also what other software put
                                  there, and cannot be undone; without --yes it
-                                 only says what it would do; the keyboard is
-                                 then left alone until apply --full
+                                 only says what it would do; Commander then
+                                 stops using the KB7 until apply --full
   keytest [--seconds N]          prints the keys pressed on the KB7 for N
                                  seconds (default 20, 1 to 120); nothing is
                                  saved

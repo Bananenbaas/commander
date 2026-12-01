@@ -88,8 +88,8 @@ func LoadLedger(dir string) (*ledger.Ledger, func() error, error) {
 
 // What is said when the defaults of a keyboard were saved, by their kind.
 const (
-	DefaultsSavedFactory = "keyboard defaults saved (factory layout)"
-	DefaultsSavedFound   = "keyboard defaults saved (the keyboard as Commander found it)"
+	DefaultsSavedFactory = "Default settings saved (factory settings)"
+	DefaultsSavedFound   = "Default settings saved (the KB7 as Commander found it)"
 )
 
 // SaveDefaults saves the defaults of the keyboard before an apply's first
@@ -104,7 +104,7 @@ func SaveDefaults(kb apply.Keyboard, l *ledger.Ledger, dir, version string) (sav
 	}
 	ok, err := apply.EnsureDefaults(kb, l, dir, defaults.Info{Taken: time.Now(), Version: version})
 	if err != nil {
-		return "", fmt.Errorf("the keyboard defaults could not be saved, nothing was written: %w", err)
+		return "", fmt.Errorf("Could not save the default settings. Nothing was changed: %w", err)
 	}
 	if !ok {
 		return "", nil
