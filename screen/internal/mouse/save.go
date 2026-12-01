@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/g703"
@@ -114,16 +115,41 @@ func (o *Owner) save(e Edit) (Outcome, error) {
 			return refuse(err)
 		}
 	}
-	// The values the mouse offers are not read yet: the DPI steps and the
-	// report rate stay as they are.
+	// A changed DPI step or report rate must be one the mouse offers, read
+	// from the mouse here: what the page sent is not trusted.
 	if e.DPI != p.DPI() {
-		return refuse(fmt.Errorf("%w: the DPI steps cannot be changed yet", ErrNotOffered))
+		choices, err := dpiChoices(d)
+		if gone(err) {
+			return Outcome{}, notFound(err)
+		}
+		if !choices.Known() {
+			return refuse(fmt.Errorf("%w: the DPI values the mouse offers cannot be read: %v", ErrNotOffered, err))
+		}
+		for _, v := range e.DPI {
+			if v != 0 && !choices.Has(v) {
+				return refuse(fmt.Errorf("%w: %d DPI", ErrNotOffered, v))
+			}
+		}
+		if err := p.SetPointer(e.DPI, e.DefaultStep); err != nil {
+			return refuse(fmt.Errorf("%w: %v", ErrNotOffered, err))
+		}
+	} else if err := p.SetDefaultStep(e.DefaultStep); err != nil {
+		return refuse(fmt.Errorf("%w: %v", ErrNotOffered, err))
 	}
 	if e.RateMillis != p.RateMillis() {
-		return refuse(fmt.Errorf("%w: the report rate cannot be changed yet", ErrNotOffered))
-	}
-	if err := p.SetDefaultStep(e.DefaultStep); err != nil {
-		return refuse(fmt.Errorf("%w: %v", ErrNotOffered, err))
+		offered, err := rates(d)
+		if gone(err) {
+			return Outcome{}, notFound(err)
+		}
+		if offered == nil {
+			return refuse(fmt.Errorf("%w: the report rates the mouse offers cannot be read: %v", ErrNotOffered, err))
+		}
+		if !slices.Contains(offered, e.RateMillis) {
+			return refuse(fmt.Errorf("%w: a report interval of %d ms", ErrNotOffered, e.RateMillis))
+		}
+		if err := p.SetRateMillis(e.RateMillis); err != nil {
+			return refuse(fmt.Errorf("%w: %v", ErrNotOffered, err))
+		}
 	}
 	next := p.Bytes()
 	if bytes.Equal(next, e.Base) {

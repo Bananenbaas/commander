@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -284,10 +285,30 @@ func TestSaveRefusals(t *testing.T) {
 		{"a binding the mouse cannot hold", func(t *testing.T, fm *hidpp.FakeMouse, o *mouse.Owner, e *mouse.Edit) {
 			e.Buttons[g703.ButtonWheel] = g703.Binding{Kind: g703.KindKey}
 		}, g703.ErrBinding},
-		{"a DPI step", func(t *testing.T, fm *hidpp.FakeMouse, o *mouse.Owner, e *mouse.Edit) {
+		{"a DPI step off the step", func(t *testing.T, fm *hidpp.FakeMouse, o *mouse.Owner, e *mouse.Edit) {
+			e.DPI[0] = 425
+		}, mouse.ErrNotOffered},
+		{"a DPI step above the range", func(t *testing.T, fm *hidpp.FakeMouse, o *mouse.Owner, e *mouse.Edit) {
+			e.DPI[3] = 25650
+		}, mouse.ErrNotOffered},
+		{"a DPI step added off the step", func(t *testing.T, fm *hidpp.FakeMouse, o *mouse.Owner, e *mouse.Edit) {
+			e.DPI[4] = 6401
+		}, mouse.ErrNotOffered},
+		{"a DPI step while the choices cannot be read", func(t *testing.T, fm *hidpp.FakeMouse, o *mouse.Owner, e *mouse.Edit) {
+			delete(fm.Canned[hidpp.FeatureAdjustableDPI], 1)
 			e.DPI[0] = 450
 		}, mouse.ErrNotOffered},
-		{"the rate", func(t *testing.T, fm *hidpp.FakeMouse, o *mouse.Owner, e *mouse.Edit) {
+		{"a gap in the DPI steps", func(t *testing.T, fm *hidpp.FakeMouse, o *mouse.Owner, e *mouse.Edit) {
+			e.DPI[2] = 0
+		}, mouse.ErrNotOffered},
+		{"a rate not offered", func(t *testing.T, fm *hidpp.FakeMouse, o *mouse.Owner, e *mouse.Edit) {
+			e.RateMillis = 3
+		}, mouse.ErrNotOffered},
+		{"a rate of 0", func(t *testing.T, fm *hidpp.FakeMouse, o *mouse.Owner, e *mouse.Edit) {
+			e.RateMillis = 0
+		}, mouse.ErrNotOffered},
+		{"a rate while the rates cannot be read", func(t *testing.T, fm *hidpp.FakeMouse, o *mouse.Owner, e *mouse.Edit) {
+			fm.Features = slices.DeleteFunc(fm.Features, func(id uint16) bool { return id == hidpp.FeatureReportRate })
 			e.RateMillis = 2
 		}, mouse.ErrNotOffered},
 		{"a default step that is empty", func(t *testing.T, fm *hidpp.FakeMouse, o *mouse.Owner, e *mouse.Edit) {
@@ -450,5 +471,121 @@ func TestSaveLogsNoBinding(t *testing.T) {
 		if !hasLine(ls, want) {
 			t.Errorf("no line %q in %q", want, ls)
 		}
+	}
+}
+
+// savePointer saves an edit of the measured mouse made by change, and
+// returns the sector before and after.
+func savePointer(t *testing.T, change func(e *mouse.Edit)) (before, after []byte, out mouse.Outcome) {
+	t.Helper()
+	fm := measured(t)
+	o := mousetest.Owner(t, fm)
+	e := readEdit(t, o)
+	change(&e)
+	out, err := o.Save(e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !out.Written {
+		t.Fatal("nothing written")
+	}
+	if !bytes.Equal(out.Reading.Base, fm.Sectors[1]) {
+		t.Fatal("the reading after the save is not what the mouse holds")
+	}
+	onlyAllowed(t, fm)
+	return file(t, "sector-0001.bin"), fm.Sectors[1], out
+}
+
+// onlyAt fails when before and after differ outside the offsets given.
+func onlyAt(t *testing.T, before, after []byte, offsets ...int) {
+	t.Helper()
+	for i := range before {
+		if before[i] != after[i] && !slices.Contains(offsets, i) {
+			t.Errorf("byte %d changed: %02x to %02x", i, before[i], after[i])
+		}
+	}
+}
+
+func TestSaveADPIStep(t *testing.T) {
+	before, after, out := savePointer(t, func(e *mouse.Edit) { e.DPI[0] = 450 })
+	if after[3] != 0xc2 || after[4] != 0x01 {
+		t.Fatalf("bytes 3 and 4: % x, want c2 01 (450, little endian)", after[3:5])
+	}
+	onlyAt(t, before, after, 3, 4, 253, 254)
+	if err := g703.Check(after); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.Reading.Profile.DPI(); got != [g703.DPISteps]uint16{450, 800, 1600, 3200} {
+		t.Errorf("DPI read back %v", got)
+	}
+}
+
+func TestSaveRefusesADPIOffTheStep(t *testing.T) {
+	fm := measured(t)
+	o := mousetest.Owner(t, fm)
+	e := readEdit(t, o)
+	e.DPI[0] = 475
+	_, err := o.Save(e)
+	if !errors.Is(err, mouse.ErrNotOffered) || !strings.Contains(err.Error(), "475") {
+		t.Fatalf("error %v", err)
+	}
+	if w := fm.Writes(); len(w) != 0 {
+		t.Fatalf("%d write requests", len(w))
+	}
+}
+
+func TestSaveARate(t *testing.T) {
+	before, after, out := savePointer(t, func(e *mouse.Edit) { e.RateMillis = 2 })
+	if after[0] != 0x02 {
+		t.Fatalf("byte 0 is %02x, want 02 (500 Hz)", after[0])
+	}
+	onlyAt(t, before, after, 0, 253, 254)
+	if out.Reading.Profile.RateMillis() != 2 {
+		t.Error("the rate read back is not 2 ms")
+	}
+}
+
+func TestSaveRefusesARateNotOffered(t *testing.T) {
+	for _, ms := range []byte{3, 5, 9, 0} {
+		fm := measured(t)
+		o := mousetest.Owner(t, fm)
+		e := readEdit(t, o)
+		e.RateMillis = ms
+		if _, err := o.Save(e); !errors.Is(err, mouse.ErrNotOffered) {
+			t.Fatalf("%d ms: error %v", ms, err)
+		}
+		if w := fm.Writes(); len(w) != 0 {
+			t.Fatalf("%d ms: %d write requests", ms, len(w))
+		}
+	}
+}
+
+func TestSaveRemovesAStep(t *testing.T) {
+	before, after, out := savePointer(t, func(e *mouse.Edit) {
+		e.DPI[3] = 0
+	})
+	onlyAt(t, before, after, 9, 10, 253, 254)
+	if got := out.Reading.Profile.DPI(); got != [g703.DPISteps]uint16{400, 800, 1600} {
+		t.Errorf("DPI read back %v", got)
+	}
+
+	// The default step removed with its step: the new default is taken.
+	_, _, out = savePointer(t, func(e *mouse.Edit) {
+		e.DPI = [g703.DPISteps]uint16{400}
+		e.DefaultStep = 0
+	})
+	if p := out.Reading.Profile; p.DPI() != [g703.DPISteps]uint16{400} || p.DefaultStep() != 0 {
+		t.Errorf("DPI %v, default %d", p.DPI(), p.DefaultStep())
+	}
+}
+
+func TestSaveAddsAStep(t *testing.T) {
+	before, after, out := savePointer(t, func(e *mouse.Edit) {
+		e.DPI[4] = 25600
+		e.DefaultStep = 4
+	})
+	onlyAt(t, before, after, 1, 11, 12, 253, 254)
+	if p := out.Reading.Profile; p.DPI()[4] != 25600 || p.DefaultStep() != 4 {
+		t.Errorf("DPI %v, default %d", p.DPI(), p.DefaultStep())
 	}
 }

@@ -38,6 +38,10 @@ func TestOnlyKnownRequests(t *testing.T) {
 		"SetCurrentProfile":  func() { d.SetCurrentProfile(1) },
 		"ReadSector":         func() { d.ReadSector(1, 255) },
 		"WriteSector":        func() { d.WriteSector(1, pattern(255)) },
+		"BatteryVoltage":     func() { d.BatteryVoltage() },
+		"SensorCount":        func() { d.SensorCount() },
+		"DPIList":            func() { d.DPIList(0) },
+		"ReportRates":        func() { d.ReportRates() },
 		"Close":              func() { d.Close() },
 	}
 	// Every exported method is in the list, so a new one cannot slip by.
@@ -65,6 +69,23 @@ func TestOnlyKnownRequests(t *testing.T) {
 
 	if len(m.Requests()) == 0 {
 		t.Fatal("no request recorded")
+	}
+	// The three reads were made, each once.
+	for _, want := range []Request{
+		{Feature: FeatureBatteryVoltage, Function: 0},
+		{Feature: FeatureAdjustableDPI, Function: 0},
+		{Feature: FeatureAdjustableDPI, Function: 1},
+		{Feature: FeatureReportRate, Function: 0},
+	} {
+		n := 0
+		for _, r := range m.Requests() {
+			if r.Feature == want.Feature && r.Function == want.Function {
+				n++
+			}
+		}
+		if n != 1 {
+			t.Errorf("feature %04x function %d sent %d times, want once", want.Feature, want.Function, n)
+		}
 	}
 	for _, r := range m.Requests() {
 		fns, ok := allowed[r.Feature]

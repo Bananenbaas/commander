@@ -26,9 +26,9 @@ type Request struct {
 	Params   [16]byte
 }
 
-// FakeMouse answers as the G703 measured on 2026-11-30 does. Each Device
-// it gives has a transport of its own, as each opening of the real mouse
-// does; the mouse behind them is the same.
+// FakeMouse answers as the G703 measured on 2026-11-30 and 2026-12-01
+// does. Each Device it gives has a transport of its own, as each opening of
+// the real mouse does; the mouse behind them is the same.
 //
 // Set the fields before the first request, or while no request runs.
 type FakeMouse struct {
@@ -78,7 +78,30 @@ var measuredFeatures = []uint16{
 	0x1e00, 0x1eb0, 0x1863, 0x1e22,
 }
 
+// measuredAnswers are the answers the owner's mouse gave on 2026-12-01
+// (g703 measure, g703-measure-2026-12-01-1.txt), the 16 parameter bytes, by
+// feature and function: the battery voltage (10 5b, flags 00), the sensor
+// count, the DPI list of sensor 0 (00 00 64 e0 32 64) and the report rate
+// flags (8b).
+func measuredAnswers() map[uint16]map[byte][]byte {
+	p := func(b ...byte) []byte {
+		out := make([]byte, chunk)
+		copy(out, b)
+		return out
+	}
+	return map[uint16]map[byte][]byte{
+		FeatureBatteryVoltage: {batteryVoltage: p(0x10, 0x5b, 0x00)},
+		FeatureAdjustableDPI: {
+			dpiSensorCount: p(0x01),
+			dpiList:        p(0x00, 0x00, 0x64, 0xe0, 0x32, 0x64),
+		},
+		FeatureReportRate: {rateList: p(0x8b)},
+	}
+}
+
 // NewFakeMouse returns a fake with the measured values and no sectors.
+// Canned holds the answers measured on 2026-12-01 for the battery, the DPI
+// list and the report rates.
 func NewFakeMouse() *FakeMouse {
 	return &FakeMouse{
 		// What the receiver answers for a mouse that is switched off is not
@@ -93,7 +116,7 @@ func NewFakeMouse() *FakeMouse {
 		Mode:        ModeOnboard,
 		Current:     0x0001,
 		Sectors:     map[uint16][]byte{},
-		Canned:      map[uint16]map[byte][]byte{},
+		Canned:      measuredAnswers(),
 	}
 }
 

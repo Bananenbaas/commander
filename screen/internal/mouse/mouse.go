@@ -61,8 +61,18 @@ type Reading struct {
 	Base     []byte        // its 255 bytes as read
 	Readable bool          // the CRC of Base matches
 	Profile  *g703.Profile // nil unless Readable
-	Defaults bool          // the mouse defaults exist
+	// What the mouse offers and its battery, read after the profile; each
+	// is "not known" when its feature is missing or does not answer.
+	Battery  int             // percent; -1: not known
+	DPI      g703.DPIChoices // zero value: not known
+	Rates    []byte          // ms; nil: not known
+	Defaults bool            // the mouse defaults exist
 	Info     Info
+}
+
+// absent is a Reading of a mouse that was not read.
+func (o *Owner) absent() Reading {
+	return o.withDefaults(Reading{Battery: -1})
 }
 
 func (o *Owner) logf(format string, args ...any) {
@@ -236,9 +246,10 @@ func (o *Owner) withDefaults(r Reading) Reading {
 }
 
 // readOn reads the mouse on an open connection: the mode, the current
-// profile, the directory and the profile sector shown.
+// profile, the directory and the profile sector shown, then the battery,
+// the DPI choices and the report rates.
 func (o *Owner) readOn(c *conn, ghub bool) (Reading, error) {
-	r := o.withDefaults(Reading{Found: true, Name: c.name, Protocol: c.protocol})
+	r := o.withDefaults(Reading{Found: true, Name: c.name, Protocol: c.protocol, Battery: -1})
 	mode, err := c.d.OnboardMode()
 	if err != nil {
 		return Reading{}, err
@@ -263,8 +274,61 @@ func (o *Owner) readOn(c *conn, ghub bool) (Reading, error) {
 			r.Profile, r.Readable = p, true
 		}
 	}
+	// None of the three is an error. When the mouse stops answering, the
+	// rest is not asked, so a mouse switched off now costs one wait.
+	if r.Battery, err = battery(c.d); !gone(err) {
+		if r.DPI, err = dpiChoices(c.d); !gone(err) {
+			r.Rates, _ = rates(c.d)
+		}
+	}
 	o.logf("mouse: read sector %04x, mode %02x", r.Sector, mode)
 	return r, nil
+}
+
+// battery reads the level in percent; -1 when it is not known: the
+// feature is missing or does not answer, the battery charges, or the
+// voltage is not believable. err is the request's error.
+func battery(d *hidpp.Device) (int, error) {
+	mv, flags, err := d.BatteryVoltage()
+	if err != nil || g703.Charging(flags) {
+		return -1, err
+	}
+	percent, ok := g703.BatteryPercent(mv)
+	if !ok {
+		return -1, nil
+	}
+	return percent, nil
+}
+
+// dpiChoices reads the DPI values the first sensor offers. The zero value,
+// with or without an error, means they are not known.
+func dpiChoices(d *hidpp.Device) (g703.DPIChoices, error) {
+	n, err := d.SensorCount()
+	if err != nil {
+		return g703.DPIChoices{}, err
+	}
+	if n == 0 {
+		return g703.DPIChoices{}, errors.New("mouse: the mouse has no DPI sensor")
+	}
+	words, err := d.DPIList(0)
+	if err != nil {
+		return g703.DPIChoices{}, err
+	}
+	return g703.ParseDPIList(words)
+}
+
+// rates reads the report intervals the mouse offers, in ms. nil, with or
+// without an error, means they are not known.
+func rates(d *hidpp.Device) ([]byte, error) {
+	flags, err := d.ReportRates()
+	if err != nil {
+		return nil, err
+	}
+	ms := g703.RatesMillis(flags)
+	if ms == nil {
+		return nil, errors.New("mouse: the mouse offers no report rate")
+	}
+	return ms, nil
 }
 
 // fresh reads the mouse again on c for an outcome; a failure gives a
@@ -272,7 +336,7 @@ func (o *Owner) readOn(c *conn, ghub bool) (Reading, error) {
 func (o *Owner) fresh(c *conn, ghub bool) Reading {
 	r, err := o.readOn(c, ghub)
 	if err != nil {
-		return o.withDefaults(Reading{})
+		return o.absent()
 	}
 	return r
 }
@@ -301,7 +365,7 @@ func (o *Owner) Read() (Reading, error) {
 	ghub := o.ghubRunning()
 	c, err := o.open()
 	if errors.Is(err, ErrNotFound) {
-		return o.withDefaults(Reading{}), nil
+		return o.absent(), nil
 	}
 	if err != nil {
 		return Reading{}, err
@@ -309,7 +373,7 @@ func (o *Owner) Read() (Reading, error) {
 	defer c.d.Close()
 	r, err := o.readOn(c, ghub)
 	if err != nil && gone(err) {
-		return o.withDefaults(Reading{}), nil
+		return o.absent(), nil
 	}
 	if err != nil {
 		return Reading{}, fmt.Errorf("mouse: %w", err)

@@ -14,7 +14,8 @@ import (
 )
 
 // Measured is a fake mouse holding the sectors of testdata (the folder
-// internal/g703/testdata): 0000, 0001 and 0101.
+// internal/g703/testdata): 0000, 0001 and 0101. Its battery, DPI list and
+// report rates answer as measured on 2026-12-01, as every hidpp.FakeMouse.
 func Measured(t testing.TB, testdata string) *hidpp.FakeMouse {
 	t.Helper()
 	fm := hidpp.NewFakeMouse()

@@ -55,6 +55,8 @@ func TestOwnerSendsOnlyKnownRequests(t *testing.T) {
 	}
 	e := readEdit(t, o)
 	e.Buttons[g703.ButtonForward] = g703.Binding{Kind: g703.KindDPI, DPI: g703.DPINext}
+	e.DPI[4] = 6400
+	e.RateMillis = 2
 	if out, err := o.Save(e); err != nil || !out.Written {
 		t.Fatalf("Save: %v", err)
 	}
@@ -79,4 +81,18 @@ func TestReadingSendsNoWrite(t *testing.T) {
 		t.Fatalf("Check, Read and ImportDefaults sent %d writes", len(w))
 	}
 	onlyAllowed(t, fm)
+	// Read made the three reads of the battery, the DPI choices and the
+	// report rates.
+	for _, want := range []hidpp.Request{
+		{Feature: hidpp.FeatureBatteryVoltage, Function: 0},
+		{Feature: hidpp.FeatureAdjustableDPI, Function: 0},
+		{Feature: hidpp.FeatureAdjustableDPI, Function: 1},
+		{Feature: hidpp.FeatureReportRate, Function: 0},
+	} {
+		if !slices.ContainsFunc(fm.Requests(), func(r hidpp.Request) bool {
+			return r.Feature == want.Feature && r.Function == want.Function
+		}) {
+			t.Errorf("no request to feature %04x function %d", want.Feature, want.Function)
+		}
+	}
 }

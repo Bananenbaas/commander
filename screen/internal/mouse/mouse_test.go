@@ -153,7 +153,112 @@ func TestReadNotFound(t *testing.T) {
 			if err != nil || r.Found {
 				t.Fatalf("found %v, %v", r.Found, err)
 			}
+			if r.Battery != -1 || r.DPI.Known() || r.Rates != nil {
+				t.Errorf("battery %d, DPI %+v, rates %v; want not known", r.Battery, r.DPI, r.Rates)
+			}
 			allClosed(t, fm)
+		})
+	}
+}
+
+func TestReadCarriesBatteryAndChoices(t *testing.T) {
+	fm := measured(t)
+	r, err := mousetest.Owner(t, fm).Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 4187 mV, not charging; 100 to 25600 DPI in steps of 50; 1, 2, 4
+	// and 8 ms: the answers of 2026-12-01.
+	if r.Battery != 100 {
+		t.Errorf("battery %d, want 100", r.Battery)
+	}
+	if r.DPI.Min != 100 || r.DPI.Max != 25600 || r.DPI.Step != 50 || r.DPI.Values != nil {
+		t.Errorf("DPI %+v", r.DPI)
+	}
+	if !bytes.Equal(r.Rates, []byte{1, 2, 4, 8}) {
+		t.Errorf("rates %v", r.Rates)
+	}
+	if !r.Readable {
+		t.Error("the profile is not read")
+	}
+	// The three come after the profile sector.
+	rs := fm.Requests()
+	lastSector := -1
+	for i, q := range rs {
+		if q.Feature == hidpp.FeatureOnboardProfiles && q.Function == fnRead && q.Params[1] == 0x01 {
+			lastSector = i
+		}
+	}
+	for i, q := range rs {
+		switch q.Feature {
+		case hidpp.FeatureBatteryVoltage, hidpp.FeatureAdjustableDPI, hidpp.FeatureReportRate:
+			if i < lastSector {
+				t.Errorf("request %d (%04x) comes before the profile sector is read", i, q.Feature)
+			}
+		}
+	}
+	allClosed(t, fm)
+}
+
+func TestReadWithoutTheFeatures(t *testing.T) {
+	fm := measured(t)
+	fm.Features = slices.DeleteFunc(fm.Features, func(id uint16) bool {
+		return id == hidpp.FeatureBatteryVoltage || id == hidpp.FeatureAdjustableDPI || id == hidpp.FeatureReportRate
+	})
+	r, err := mousetest.Owner(t, fm).Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Battery != -1 || r.DPI.Known() || r.Rates != nil {
+		t.Errorf("battery %d, DPI %+v, rates %v; want not known", r.Battery, r.DPI, r.Rates)
+	}
+	if !r.Found || !r.Readable || r.Sector != 1 {
+		t.Errorf("found %v, readable %v, sector %04x", r.Found, r.Readable, r.Sector)
+	}
+}
+
+func TestReadWhenTheAnswersDoNotFit(t *testing.T) {
+	cases := map[string]func(fm *hidpp.FakeMouse){
+		"charging": func(fm *hidpp.FakeMouse) {
+			fm.Canned[hidpp.FeatureBatteryVoltage][0] = []byte{0x0f, 0x6e, 0x80}
+		},
+		"a voltage too high": func(fm *hidpp.FakeMouse) {
+			fm.Canned[hidpp.FeatureBatteryVoltage][0] = []byte{0x13, 0x88}
+		},
+		"no sensor": func(fm *hidpp.FakeMouse) {
+			fm.Canned[hidpp.FeatureAdjustableDPI][0] = []byte{0x00}
+		},
+		"a DPI list that fails": func(fm *hidpp.FakeMouse) {
+			delete(fm.Canned[hidpp.FeatureAdjustableDPI], 1)
+		},
+		"an empty DPI list": func(fm *hidpp.FakeMouse) {
+			fm.Canned[hidpp.FeatureAdjustableDPI][1] = []byte{0x00}
+		},
+		"no rate": func(fm *hidpp.FakeMouse) {
+			fm.Canned[hidpp.FeatureReportRate][0] = []byte{0x00}
+		},
+	}
+	for name, set := range cases {
+		t.Run(name, func(t *testing.T) {
+			fm := measured(t)
+			set(fm)
+			r, err := mousetest.Owner(t, fm).Read()
+			if err != nil || !r.Readable {
+				t.Fatalf("readable %v, %v", r.Readable, err)
+			}
+			known := 0
+			if r.Battery != -1 {
+				known++
+			}
+			if r.DPI.Known() {
+				known++
+			}
+			if r.Rates != nil {
+				known++
+			}
+			if known != 2 {
+				t.Errorf("battery %d, DPI %+v, rates %v: want exactly one not known", r.Battery, r.DPI, r.Rates)
+			}
 		})
 	}
 }
