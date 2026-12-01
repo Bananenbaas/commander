@@ -541,6 +541,94 @@ func TestReadNamesTableBadChecksum(t *testing.T) {
 	}
 }
 
+// screen0d is the 0x0d report of capture 59-swarm-screen-timeout-1, 15
+// minutes.
+func screen0d() []byte {
+	return []byte{0x0d, 0x14, 0x0f, 0x08, 0x00, 0x0f, 0x64, 0x00, 0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
+}
+
+func TestReadWriteScreen(t *testing.T) {
+	f := &device.Fake{}
+	f.QueueFeature(ready(), screen0d(), ready())
+	k, c := newTest(f)
+	tb, err := k.ReadScreen()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tb.Minutes() != 15 {
+		t.Fatalf("minutes %d", tb.Minutes())
+	}
+	tb, err = tb.WithMinutes(30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := k.WriteScreen(tb); err != nil {
+		t.Fatal(err)
+	}
+	want := screen0d()
+	want[2] = 30
+	sf := f.Features()
+	if len(sf) != 2 || !bytes.Equal(sf[0], proto.Select(0, proto.SelNames)) || !bytes.Equal(sf[1], want) {
+		t.Fatalf("frames %x", sf)
+	}
+	var gets []byte
+	for _, call := range f.Calls() {
+		if call.Op == device.OpGetFeature {
+			gets = append(gets, call.ID)
+			if call.ID == 0x0d && call.N != 20 {
+				t.Errorf("0x0d read asked %d bytes", call.N)
+			}
+		}
+	}
+	if !bytes.Equal(gets, []byte{0x05, 0x0d, 0x05}) {
+		t.Errorf("reads % x, want the ready reply, 0x0d and the status", gets)
+	}
+	if got := c.sleeps[len(c.sleeps)-1]; got != 150*time.Millisecond {
+		t.Errorf("sleeps %v", c.sleeps)
+	}
+}
+
+func TestWriteScreenStatus(t *testing.T) {
+	tb, _ := proto.ParseTable0d(screen0d())
+	f := &device.Fake{}
+	f.QueueFeature([]byte{0x05, 0x01, 0x01, 0})
+	k, _ := newTest(f)
+	if err := k.WriteScreen(tb); err == nil || !strings.Contains(err.Error(), "05 01 00 00") {
+		t.Fatalf("status accepted: %v", err)
+	}
+}
+
+func TestReadScreenRefuses(t *testing.T) {
+	f := &device.Fake{}
+	r := screen0d()
+	r[1] = 0x13
+	f.QueueFeature(ready(), r)
+	k, _ := newTest(f)
+	if _, err := k.ReadScreen(); err == nil {
+		t.Fatal("bad length byte accepted")
+	}
+	f = &device.Fake{}
+	f.QueueFeature([]byte{0x05, 0x00, 0, 0}, screen0d())
+	k, _ = newTest(f)
+	if _, err := k.ReadScreen(); err == nil {
+		t.Fatal("not ready accepted")
+	}
+	for _, call := range f.Calls() {
+		if call.Op == device.OpGetFeature && call.ID == 0x0d {
+			t.Fatal("0x0d read after a ready reply that was not ready")
+		}
+	}
+}
+
+func TestReadScreenTimeout(t *testing.T) {
+	f := &device.Fake{}
+	f.QueueFeature(ready())
+	k, _ := newTest(f)
+	if _, err := k.ReadScreen(); !device.NoAnswer(err) {
+		t.Fatalf("got %v, want a timeout", err)
+	}
+}
+
 func TestProfileNames(t *testing.T) {
 	f := &device.Fake{}
 	f.QueueFeature(ready(), names16())

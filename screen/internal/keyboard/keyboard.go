@@ -46,7 +46,8 @@ const (
 	redrawAll      = 0x20 // Redraw view of the whole screen
 	profiles       = 5
 
-	namesID = 0x16
+	namesID  = 0x16
+	screenID = 0x0d
 )
 
 // KB is an open keyboard. It is not safe for concurrent use.
@@ -327,6 +328,36 @@ func (k *KB) WriteNamesTable(t *proto.Table16) error {
 		return fmt.Errorf("keyboard: writing profile names: %w", err)
 	}
 	return k.checkStatus("profile names")
+}
+
+// ReadScreen reads report 0x0d, the KB7's screen settings, for writing back
+// with WriteScreen. Swarm II reads it after the selector of the names table,
+// so this selects that table first, as ReadNamesTable does.
+func (k *KB) ReadScreen() (*proto.Table0d, error) {
+	if err := k.selectTable(0, proto.SelNames); err != nil {
+		return nil, err
+	}
+	b, err := k.d.GetFeature(screenID, proto.Len0d)
+	if err != nil {
+		return nil, fmt.Errorf("keyboard: reading screen settings: %w", err)
+	}
+	t, err := proto.ParseTable0d(b)
+	if err != nil {
+		return nil, fmt.Errorf("keyboard: %w", err)
+	}
+	return t, nil
+}
+
+// WriteScreen writes report 0x0d, the KB7's screen settings, and then reads
+// the status register as Swarm II does, which must read 05 01 00 00. Write
+// only right after ReadScreen or another table read: see "No table write
+// directly after a keyboard event" in docs/PROTOCOL.md.
+func (k *KB) WriteScreen(t *proto.Table0d) error {
+	k.settle()
+	if err := k.d.SetFeature(t.Bytes()); err != nil {
+		return fmt.Errorf("keyboard: writing screen settings: %w", err)
+	}
+	return k.checkStatus("screen settings")
 }
 
 // SwitchProfile makes p the active profile and waits up to 3 s for the
