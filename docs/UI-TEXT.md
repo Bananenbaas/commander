@@ -1,0 +1,173 @@
+# Texts in Commander
+
+Status: agreed with the owner on 2026-12-01, the four decisions at the end
+included. The program does not follow it everywhere yet; the texts that
+differ are listed and changed in a separate step.
+
+Every text a player reads goes by this page: the window, the tray menu and
+its notifications, the status in the title bar and the tooltip, dialogs,
+and the output of `kb7screen`. The log is for finding faults and may be
+terser, but it uses the same names for the same things.
+
+A new device gets no words of its own for something another device already
+has a word for.
+
+## Principles
+
+1. **Say what happens to the device, in the player's words.** "The KB7 is on
+   its default settings", not "Commander is at rest".
+2. **Use the words common software uses.** Save, Restore, Cancel, Delete,
+   default settings, factory settings, DPI. No coined phrases.
+3. **One thing, one name, everywhere.** The glossary below decides it.
+4. **Short.** A notice is one or two sentences. A button is one to four
+   words.
+5. **Measured only.** A text says what Commander did or will do, never what
+   the player will notice, unless that was seen on the device.
+
+## Writing
+
+- English, sentence case everywhere: only the first word and names get a
+  capital ("Restore default settings", not "Restore Default Settings").
+  Headings and tabs are shown in capitals by the style; they are written in
+  sentence case.
+- British spelling, as the project already uses: colour.
+- No em dash and no en dash. Use a colon, a full stop or "to" (1 to 5).
+- The middle dot `·` only between parts of one status or description line:
+  "Running · Desktop", "Saved 29 Nov 2026 · factory settings".
+- Dates as "29 Nov 2026". Times as "14:05". Durations in words: "about 30
+  seconds".
+- Numbers as digits. Units after a space: "500 ms", "1000 Hz", "800 DPI".
+- No exclamation marks. No "please". No "successfully".
+- A sentence ends with a full stop; a button, tab, heading or menu item has
+  none.
+- "Commander" is the program, always with a capital, never "the app".
+
+## Glossary
+
+### Devices
+
+| Use | For | Do not use |
+|---|---|---|
+| the model name: **the KB7**, **the G703** | a device in a sentence | the device, it (as the first mention) |
+| **keyboard**, **mouse** | the kind, where the model does not matter: "Keep the keyboard plugged in", "does not type" | KB7 in such a sentence |
+| **connected**, **not connected** | whether Commander can reach the device | found, available, present |
+| **receiver** | the G703's USB receiver | dongle |
+
+### What is on a device
+
+| Use | For | Do not use |
+|---|---|---|
+| **default settings** | what the device held before Commander first changed it, saved by Commander | defaults (in a sentence), standard, keyboard defaults, mouse defaults |
+| **Defaults** | only as the tab label | |
+| **factory settings** | what the device holds after a factory reset | factory layout, as it left the factory, stock |
+| **factory reset** | the device's own erase-everything command | reset to default, hard reset |
+| **your Commander settings** | everything Commander puts on a device from the configuration folder: buttons, names, lighting, pictures, mouse buttons and DPI | Commander profiles, Commander layout, your layout |
+| **profile** | one of the KB7's five slots, "profile 1" to "profile 5" | slot (except in "Slot 1 of 5" on the Profile tab), layout |
+| **game profile** | the sidebar's entries, which choose a profile per game | game, mode |
+| **Desktop** | the game profile used when no game runs | default profile |
+
+Decided by the owner on 2026-12-01 in place of "Commander profiles"; see
+decision 1.
+
+### What Commander does
+
+| Use | For | Do not use |
+|---|---|---|
+| **save** | the player's Save: the change is stored in the configuration folder and, where it belongs there, written to the device | apply, put on, write, store |
+| **Saving to the KB7** | the status while a save goes to the device | Putting the buttons on the KB7, Applying |
+| **restore** | writing saved settings back: default settings, Commander settings | put back (except in the decided button), bring back |
+| **uses the KB7**, **is not using the KB7** | whether Commander drives the device | at rest, paused, leaves it alone, back on, resume |
+| **changed outside Commander** | a file or a device changed by something else | changed by other software (in one place and not the other) |
+| **reload** | reading the configuration folder again | refresh (refresh is only for a list, such as the running programs) |
+
+### Buttons and settings of a device
+
+| Use | For | Do not use |
+|---|---|---|
+| **button** | a screen button of the KB7, a button of the G703 | key (for a screen button), widget, tile |
+| **key** | a key of a keyboard, also as what a mouse button sends | button (for a key) |
+| **step** | one thing a KB7 button does: press keys, wait, start a program, open a website | action |
+| **lighting**, **effect**, **layer** | the KB7's lighting, as today | RGB, LED (except in technical notes) |
+| **DPI**, **DPI level**, **default DPI** | the mouse's pointer speed settings | step, sensitivity, CPI |
+| **report rate** | how often the mouse reports | polling rate |
+
+## Patterns
+
+### Buttons and menu items
+
+A verb and its object: "Save", "Restore default settings", "Factory reset
+the KB7", "Open folder", "Check now". The tray menu uses the same words as
+the window for the same action.
+
+### Questions before something that cannot be undone or changes a device
+
+1. The question, naming the device: "Restore the default settings of the
+   KB7?"
+2. One or two sentences: what changes, what stays, whether it can be
+   undone.
+3. Two buttons: the action, in the same words as the button that opened the
+   question, and **Cancel**. Focus goes to Cancel.
+
+### Errors
+
+"Could not" and what failed, then why when Commander knows it, then what
+did or did not change:
+
+- "Could not save. The KB7 did not answer. Nothing has been changed."
+- "Could not read the volume mixer."
+
+Never "Something went wrong" when the reason is known. Never the raw error
+text of Windows; it goes to the log.
+
+### Status (title bar, sidebar, tray tooltip)
+
+Short, sentence case, what the device is doing now: "Running · Desktop",
+"Saving to the KB7: 7 of 13 pictures", "KB7 on default settings", "KB7
+not connected".
+
+### Notices (a bar on a device page, a tray notification)
+
+What is the case, then why if known, then what the player can do, as a
+button or one sentence: "The KB7 no longer has your Commander settings.
+Other software changed it, or it was reset." with "Restore Commander
+settings" and "Keep it as it is".
+
+### A device page
+
+Every device page has the same parts where the device has them, in this
+order: Buttons, Lighting, Pointer (mouse), Mixer (KB7), Profile (KB7),
+Defaults. The Defaults tab of every device has the same sentences with the
+device's name in them:
+
+| Text |
+|---|
+| Default settings: the KB7 as it was before using Commander. |
+| Saved 29 Nov 2026 · factory settings |
+| Restore default settings |
+| Restore the default settings of the KB7? ... |
+| The KB7 has been restored to its default settings. |
+| Factory reset the KB7 (only where the device has a factory reset) |
+
+## Decisions (owner, 2026-12-01)
+
+1. **"your Commander settings"**, not "Commander profiles", with the
+   button "Restore Commander settings" on every device. "Commander profiles"
+   would mean two things once the mouse is in.
+2. **"Save to the KB7"** in the tray menu, in place of "Apply buttons": the
+   same verb as the window.
+3. **"Cancel"** is the negative button of every question, except "Keep
+   editing" in the unsaved changes bar, which is not a question about the
+   device.
+4. **"factory settings"** also in the line under the saved default
+   settings, in place of "factory layout".
+
+## Further decisions (owner, 2026-12-01)
+
+5. The Desktop entry of the sidebar says "active" when it is active, not
+   "default · active": "default" there meant something else than default
+   settings.
+6. Progress lines use "Saving": "Saving buttons: profile 2 of 3", "Saving
+   lighting and names", "Restoring default settings: profile 2 of 5".
+   "Sending pictures to the KB7: 7 of 13" stays.
+7. The Defaults tab of every device opens with "Default settings: the KB7 as
+   it was before using Commander." (with the device's name).
