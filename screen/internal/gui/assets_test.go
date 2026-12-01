@@ -932,6 +932,11 @@ var forbiddenWords = []string{
 	"No newer version was found",
 	"Writing buttons",
 	"Writing lighting",
+	"as it left the factory",
+	"leave it alone",
+	"leaves the KB7 alone",
+	"the loop is not running",
+	"go back on the KB7",
 }
 
 // forbiddenAllowed are string literals of the pages that hold a forbidden

@@ -31,15 +31,24 @@ var forbiddenWords = []string{
 	"No newer version was found",
 	"Writing buttons",
 	"Writing lighting",
+	"as it left the factory",
+	"leave it alone",
+	"leaves the KB7 alone",
+	"the loop is not running",
+	"go back on the KB7",
 }
 
 // textDirs are the packages whose strings reach a player: the status and
 // progress lines and the call results (here), the notes and errors of the
-// supervisor, the tray, its notifications and tooltip (cmd/commander) and
-// the output of kb7screen. Relative to this package.
+// supervisor, the errors and notes of saving the default settings and of
+// the work on the keyboard (access, apply), which the supervisor and
+// kb7screen pass on, the tray, its notifications and tooltip
+// (cmd/commander) and the output of kb7screen. Relative to this package.
 var textDirs = []string{
 	".",
 	"../supervisor",
+	"../access",
+	"../apply",
 	"../../cmd/commander",
 	"../../cmd/kb7screen",
 }
@@ -98,7 +107,7 @@ func TestTextsAvoidTheOldWords(t *testing.T) {
 	}
 	// The files with the most texts must be among those read, the tray
 	// menu's (main_windows.go) on every system.
-	for _, want := range []string{"control.go", "supervisor.go", "commander.go", "main_windows.go", "main.go", "cli.go"} {
+	for _, want := range []string{"control.go", "supervisor.go", "access.go", "apply.go", "defaults.go", "commander.go", "main_windows.go", "main.go", "cli.go"} {
 		if !seen[want] {
 			t.Errorf("%s was not read", want)
 		}
