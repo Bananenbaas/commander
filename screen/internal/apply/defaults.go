@@ -13,16 +13,29 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
-// ReadDefaults reads the names table and every profile's 0x29, 0x25 and
-// 0x11, in that order, profile 0 to 4. It switches nothing and writes
-// nothing: the tables of a profile that is not active read the same. The
-// first read that fails ends it with the table and profile named, and there
-// is no snapshot then.
+// screenKeyboard is what a keyboard needs for the screen settings, report
+// 0x0d; the keyboard package's *KB provides it. A Keyboard without it
+// leaves them out of the defaults.
+type screenKeyboard interface {
+	ReadScreen() (*proto.Table0d, error)
+	WriteScreen(t *proto.Table0d) error
+}
+
+// ReadDefaults reads the names table, the screen settings (when kb can read
+// them) and every profile's 0x29, 0x25 and 0x11, in that order, profile 0 to
+// 4. It switches nothing and writes nothing: the tables of a profile that is
+// not active read the same. The first read that fails ends it with the table
+// and profile named, and there is no snapshot then.
 func ReadDefaults(kb Keyboard) (*defaults.Snapshot, error) {
 	s := new(defaults.Snapshot)
 	var err error
 	if s.Names, err = kb.ReadNamesTable(); err != nil {
 		return nil, fmt.Errorf("profile names: %w", err)
+	}
+	if sk, ok := kb.(screenKeyboard); ok {
+		if s.Screen, err = sk.ReadScreen(); err != nil {
+			return nil, fmt.Errorf("screen settings: %w", err)
+		}
 	}
 	for p := range defaults.Profiles {
 		if s.Buttons[p], err = kb.ReadButtons(byte(p)); err != nil {
@@ -83,9 +96,13 @@ func hasSnapshot(dir string) bool {
 // that is active, writes the snapshot's 0x29 and 0x25 and waits for the
 // keyboard's redraw. Then, for every profile, 0 to 4: it reads the profile's
 // 0x11 table, and where that differs from the snapshot's in any byte it
-// switches to the profile and writes the snapshot's. Last it reads the names
+// switches to the profile and writes the snapshot's. Then it reads the names
 // table and, when one of its five names differs from the snapshot's, writes
-// the snapshot's. When it switched, it ends on profile 0; a keyboard that
+// the snapshot's. Last, when the snapshot has the screen settings (one taken
+// before Commander read them has none, and the screen is then left as it
+// is) and kb can read them, it reads them and, when they differ in any byte,
+// writes the snapshot's right after that read. When it switched, it ends on
+// profile 0; a keyboard that
 // held everything is not switched at all. active is the profile the caller
 // saw the keyboard on (NoProfile: not known), as for ApplyOn. Only reports
 // that Apply sends are sent; the keyboard's own reset command is not among
@@ -194,6 +211,13 @@ func WriteDefaults(ctx context.Context, kb Keyboard, s *defaults.Snapshot, l *le
 	if err != nil {
 		return rep, err
 	}
+	if sk, ok := kb.(screenKeyboard); ok && s.Screen != nil {
+		wrote, err := writeScreen(sk, s.Screen)
+		rep.Began = rep.Began || wrote
+		if err != nil {
+			return rep, err
+		}
+	}
 	ReportProgress(ctx, Progress{Stage: StageFinishing})
 	if !sess.switched {
 		// Nothing made it leave the profile the keyboard is on. One last
@@ -224,6 +248,23 @@ func writeNames(kb Keyboard, want *proto.Table16) (sent bool, err error) {
 	}
 	if err := kb.WriteNamesTable(want); err != nil {
 		return true, fmt.Errorf("profile names: %w", err)
+	}
+	return true, nil
+}
+
+// writeScreen reads the screen settings and writes want, right after that
+// read, when they differ from it in any byte. It reports whether it sent
+// the report, also when that write failed.
+func writeScreen(kb screenKeyboard, want *proto.Table0d) (sent bool, err error) {
+	have, err := kb.ReadScreen()
+	if err != nil {
+		return false, fmt.Errorf("screen settings: %w", err)
+	}
+	if bytes.Equal(have.Bytes(), want.Bytes()) {
+		return false, nil
+	}
+	if err := kb.WriteScreen(want); err != nil {
+		return true, fmt.Errorf("screen settings: %w", err)
 	}
 	return true, nil
 }

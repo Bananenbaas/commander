@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Package defaults holds the defaults of a keyboard: the names table and
-// every profile's button, type and lighting tables as the keyboard held them
-// before Commander first wrote to it. It knows the factory tables, tells
+// Package defaults holds the defaults of a keyboard: the names table, every
+// profile's button, type and lighting tables and the screen settings as the
+// keyboard held them before Commander first wrote to it. It knows the factory tables, tells
 // factory defaults from ones that were found, keeps the snapshot in
 // defaults/ in the configuration folder and keeps the two markers there:
 //
@@ -40,12 +40,18 @@ const (
 	KindBuiltin = "builtin" // Commander did not see the keyboard before it changed it
 )
 
-// Snapshot is the names table and every profile's tables.
+// Snapshot is the names table and every profile's tables, and the screen
+// settings when they were read.
 type Snapshot struct {
 	Names   *proto.Table16
 	Buttons [Profiles]*proto.Table29
 	Types   [Profiles]*proto.Table25
 	Lights  [Profiles]*proto.Table11
+	// Screen is report 0x0d, the KB7's screen settings (its screen
+	// timeout), as read; nil in a snapshot taken before Commander read it,
+	// and in the factory and builtin defaults, whose value was not read.
+	// It does not count for Kind.
+	Screen *proto.Table0d
 }
 
 // Info is what defaults.toml holds.
@@ -68,6 +74,10 @@ var factoryFS embed.FS
 // The files of a snapshot, in the factory folder and in defaults/ alike.
 const namesFile = "names.bin"
 
+// screenFile holds Snapshot.Screen. It is in defaults/ only, and only in a
+// snapshot taken since Commander reads the screen settings.
+const screenFile = "screen.bin"
+
 func buttonsFile(p int) string { return fmt.Sprintf("p%d-buttons.bin", p) }
 func typesFile(p int) string   { return fmt.Sprintf("p%d-types.bin", p) }
 func lightsFile(p int) string  { return fmt.Sprintf("p%d-lights.bin", p) }
@@ -81,9 +91,13 @@ func fileNames() []string {
 	return out
 }
 
-// load reads a snapshot from the sixteen files of fsys. Every file must
-// parse, which checks its length and sum, and every profile's tables must
-// name that profile; the error names the file.
+// allFiles lists every file a snapshot can have: the sixteen table files
+// and screen.bin.
+func allFiles() []string { return append(fileNames(), screenFile) }
+
+// load reads a snapshot from the sixteen files of fsys, and screen.bin when
+// it is there. Every file must parse, which checks its length and sum, and
+// every profile's tables must name that profile; the error names the file.
 func load(fsys fs.FS) (*Snapshot, error) {
 	read := func(name string) ([]byte, error) {
 		data, err := fs.ReadFile(fsys, name)
@@ -137,6 +151,17 @@ func load(fsys fs.FS) (*Snapshot, error) {
 		}
 		if got := s.Lights[p].Profile(); int(got) != p {
 			return nil, wrong(name, got, p)
+		}
+	}
+	data, err = fs.ReadFile(fsys, screenFile)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		// Taken before Commander read the screen settings.
+	case err != nil:
+		return nil, bad(screenFile, err)
+	default:
+		if s.Screen, err = proto.ParseTable0d(data); err != nil {
+			return nil, bad(screenFile, err)
 		}
 	}
 	return s, nil

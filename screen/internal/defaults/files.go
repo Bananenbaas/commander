@@ -106,7 +106,8 @@ func exists(config string) (bool, error) {
 // fail part-way.
 var putFile = put
 
-// write puts the sixteen tables and then defaults.toml in defaults/.
+// write puts the sixteen tables, screen.bin when s has the screen settings,
+// and then defaults.toml in defaults/.
 func write(config string, s *Snapshot, info Info) error {
 	dir := Dir(config)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -118,7 +119,15 @@ func write(config string, s *Snapshot, info Info) error {
 		tables[typesFile(p)] = s.Types[p].Bytes()
 		tables[lightsFile(p)] = s.Lights[p].Bytes()
 	}
-	for _, name := range fileNames() {
+	names := fileNames()
+	if s.Screen != nil {
+		tables[screenFile] = s.Screen.Bytes()
+		names = append(names, screenFile)
+	} else if err := os.Remove(filepath.Join(dir, screenFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		// One left from a write that did not finish is not this snapshot's.
+		return fmt.Errorf("defaults: %s: %w", screenFile, err)
+	}
+	for _, name := range names {
 		if err := putFile(dir, name, tables[name]); err != nil {
 			return fmt.Errorf("defaults: %s: %w", name, err)
 		}
@@ -203,7 +212,7 @@ func Replace(config string, s *Snapshot, info Info) (kept string, err error) {
 	// defaults.toml goes first: from here on the folder holds no snapshot
 	// until the new one is complete. A table file that is missing made the
 	// old snapshot unusable already; what is left of it is still kept.
-	for _, name := range append([]string{infoFile}, fileNames()...) {
+	for _, name := range append([]string{infoFile}, allFiles()...) {
 		err := os.Rename(filepath.Join(dir, name), filepath.Join(kept, name))
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return kept, fmt.Errorf("defaults: keeping %s: %w", name, err)
@@ -224,7 +233,7 @@ func Replace(config string, s *Snapshot, info Info) (kept string, err error) {
 // kept. defaults.toml goes back last, as its presence says the snapshot is
 // complete.
 func putBack(dir, kept string) error {
-	names := append(fileNames(), infoFile)
+	names := append(allFiles(), infoFile)
 	for _, name := range names {
 		if err := os.Remove(filepath.Join(dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
