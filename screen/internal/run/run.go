@@ -81,6 +81,13 @@ type Status struct {
 	// Unconfirmed is set when the keyboard did not confirm the switch to
 	// Profile: it is assumed active, not known to be.
 	Unconfirmed bool
+	// ScreenOff is the KB7's screen timeout in minutes, as read or written
+	// since the keyboard was opened; 0 while it is not known.
+	ScreenOff int
+	// ScreenFailed says what failed of the screen timeout since the keyboard
+	// was opened: ScreenReadFailed, ScreenWriteFailed or "". It is tried
+	// again at the next connect.
+	ScreenFailed string
 }
 
 // WaitReplug is Status.Waiting while the keyboard does not answer: the last
@@ -277,6 +284,7 @@ type loop struct {
 
 	mix    mixer  // the volume mixer page
 	health health // whether the keyboard still answers commands
+	scr    screen // the KB7's screen timeout
 }
 
 // Run carries out the actions of the buttons of cfg until ctx is cancelled,
@@ -342,6 +350,13 @@ type loop struct {
 // out, 10 s apart, are logged with the trace and reported as WaitReplug until
 // a read answers; the keyboard stays open.
 //
+// Once each time the keyboard is ready on a profile after it was opened, the
+// KB7's screen timeout (report 0x0d) is read, between lighting sets, not
+// while a lock key is held, and when cfg.KB7 sets another value that one is
+// written right after the read. The outcome is in Status (ScreenOff and
+// ScreenFailed); a failure is tried again at the next connect (see
+// screenStep).
+//
 // If a call panics, Run still releases every held key and closes the
 // keyboard before the panic goes on.
 func Run(ctx context.Context, cfg *layout.Config, d Deps) error {
@@ -356,7 +371,8 @@ func Run(ctx context.Context, cfg *layout.Config, d Deps) error {
 	for ctx.Err() == nil {
 		l.drainKeys() // so a frame sent below shows every key event so far
 		l.drainChanges()
-		l.mixStep(ctx) // between two lighting sets, never inside one
+		l.screenStep(ctx) // between two lighting sets, never inside one
+		l.mixStep(ctx)
 		l.healthStep(ctx)
 		if !l.now().Before(next) {
 			l.poll(ctx)
@@ -466,8 +482,10 @@ func newLoop(cfg *layout.Config, d Deps) (*loop, error) {
 	return l, nil
 }
 
-// report passes s to the status callback unless it is what was reported last.
+// report passes s, with what is known of the screen timeout, to the status
+// callback unless it is what was reported last.
 func (l *loop) report(s Status) {
+	s.ScreenOff, s.ScreenFailed = l.scr.minutes, l.scr.failed
 	if l.status == nil || s == l.last {
 		return
 	}
@@ -740,6 +758,7 @@ func (l *loop) connect(ctx context.Context) {
 	}
 	l.expected = want // a resumed profile stays until the programs change
 	l.logf("keyboard ready on %s", l.prof(target))
+	l.scr.due = true
 	l.ready()
 	if l.recheck {
 		l.check(ctx)
@@ -825,6 +844,7 @@ func (l *loop) shut(ctx context.Context, rest bool) {
 		l.logf("closing the keyboard: %v", err)
 	}
 	l.kb = nil
+	l.scr = screen{}
 }
 
 // release has the worker release every held key, after the actions queued

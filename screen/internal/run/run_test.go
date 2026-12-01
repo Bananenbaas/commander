@@ -207,6 +207,15 @@ type harness struct {
 	mixErr func(n int) error // fails the nth mixer write of the fake keyboard
 	mixes  int
 	mixAt  []time.Duration // when each list and level frame was recorded
+
+	// The screen timeout the keyboard has, in minutes, set before Run
+	// starts; nil: the fake has no ReadScreen and WriteScreen methods.
+	// screenErr fails the screen calls it returns an error for ("read" or
+	// "write", counted from 0 per kind).
+	screen    *int
+	screenErr func(call string, n int) error
+	screenN   map[string]int
+	screenAt  []time.Duration // when each screen read began
 }
 
 // namedKB is a fake keyboard that can tell its profile names.
@@ -354,6 +363,9 @@ func (h *harness) open() (Keyboard, error) {
 	h.record("open")
 	if h.profileNames != nil {
 		return namedKB{k}, nil
+	}
+	if h.screen != nil {
+		return screenKB{k}, nil
 	}
 	return k, nil
 }

@@ -487,6 +487,19 @@ type keyboardInfo struct {
 	// ChangedBy says why: defaults.ChangedFound, defaults.ChangedUnfinished
 	// or "" (see supervisor.State.ChangedBy).
 	ChangedBy string `json:"changedBy"`
+	// ScreenOff is the screen timeout the KB7 has, in minutes, as the loop
+	// read or wrote it since the keyboard was opened; 0 while not known.
+	ScreenOff int `json:"screenOff"`
+	// ScreenFailed is run.ScreenReadFailed, run.ScreenWriteFailed or "":
+	// what failed of the screen timeout since the keyboard was opened.
+	ScreenFailed string `json:"screenFailed"`
+}
+
+// kb7Info is what kb7/settings.toml saves.
+type kb7Info struct {
+	// ScreenOffAfter is the saved screen timeout in minutes; 0 when none
+	// is saved and the KB7 is left as it is.
+	ScreenOffAfter int `json:"screenOffAfter"`
 }
 
 type profileInfo struct {
@@ -554,6 +567,7 @@ type stateInfo struct {
 	Profiles  []profileInfo `json:"profiles"`
 	Games     []gameInfo    `json:"games"`
 	Desktop   desktopInfo   `json:"desktop"`
+	KB7       kb7Info       `json:"kb7"`
 }
 
 func (s *Service) state(st supervisor.State) stateInfo {
@@ -580,6 +594,9 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		Desktop:  desktopInfo{Name: "Desktop"},
 	}
 	out.ErrorFrom = s.errorFrom(st)
+	if out.Keyboard.Connected {
+		out.Keyboard.ScreenOff, out.Keyboard.ScreenFailed = st.Run.ScreenOff, st.Run.ScreenFailed
+	}
 	out.Devices = []deviceInfo{{ID: deviceKB7, Name: "KB7", Known: true, Connected: out.Keyboard.Connected}}
 	if s.d.Mouse != nil {
 		s.mu.Lock()
@@ -610,6 +627,7 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		}
 		out.Games = append(out.Games, gi)
 	}
+	out.KB7.ScreenOffAfter = cfg.KB7.ScreenOffAfter
 	out.Desktop.KB7 = int(cfg.DesktopProfile())
 	if cfg.Desktop != nil && cfg.Desktop.Name != "" {
 		out.Desktop.Name = cfg.Desktop.Name

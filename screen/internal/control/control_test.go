@@ -652,6 +652,37 @@ func TestFolderChangeRightAfterStart(t *testing.T) {
 	waitState(t, s, "ByHand")
 }
 
+// The state carries the saved screen timeout and what the loop knows of the
+// KB7's, the latter only while the KB7 is connected.
+func TestStateCarriesTheScreenTimeout(t *testing.T) {
+	dir := writeFolder(t)
+	s := newService(t, (&fake{}).deps(dir))
+	m := call(t, s, "state", "")
+	if kb7 := m["kb7"].(map[string]any); kb7["screenOffAfter"] != 0.0 {
+		t.Errorf("nothing saved: kb7 %v", kb7)
+	}
+	if _, err := store.SaveScreenOffAfter(dir, 12); err != nil {
+		t.Fatal(err)
+	}
+	st := running
+	st.Run.ScreenOff, st.Run.ScreenFailed = 15, run.ScreenWriteFailed
+	s.SetState(st)
+	m = call(t, s, "state", "")
+	kb := m["keyboard"].(map[string]any)
+	if kb["screenOff"] != 15.0 || kb["screenFailed"] != "write" {
+		t.Errorf("connected: keyboard %v", kb)
+	}
+	if kb7 := m["kb7"].(map[string]any); kb7["screenOffAfter"] != 12.0 {
+		t.Errorf("saved 12: kb7 %v", kb7)
+	}
+	st.Run.Waiting = "keyboard"
+	s.SetState(st)
+	kb = call(t, s, "state", "")["keyboard"].(map[string]any)
+	if kb["screenOff"] != 0.0 || kb["screenFailed"] != "" {
+		t.Errorf("not connected: keyboard %v", kb)
+	}
+}
+
 // A hand edit of kb7/settings.toml is seen too.
 func TestFolderChangeInKB7(t *testing.T) {
 	old := watchEvery
