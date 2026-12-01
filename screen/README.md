@@ -433,6 +433,7 @@ config/
   desktop.toml            one file per managed profile
   game.toml
   games/                  optional: one file per game profile
+  kb7/settings.toml       optional: the KB7's settings that are not per profile
   pictures/               own pictures (PNG, any size)
   symbols/                symbols (PNG, white on transparent)
   defaults/               the keyboard as it was, written by kb7screen
@@ -447,10 +448,24 @@ configuration, and do not put it under version control. Without it `apply`
 still works, but sends every picture again, and `restore` has no record of
 which positions it may give back.
 
+`kb7/settings.toml` holds the screen timeout, which the Screen tab saves:
+
+```toml
+[screen]
+off_after = 30 # minutes, 1 to 30
+```
+
+Without the file or the key, Commander leaves the timeout as the KB7 has
+it. Otherwise it reads the KB7's timeout each time it starts using the
+keyboard and writes this one right after that read when it differs. A
+value outside 1 to 30 is an error in the configuration.
+
 `defaults/` holds the default settings: `defaults.toml` (when they were
 saved, by which version, and their kind: `factory`, `found` or `builtin`),
 `names.bin`, and per profile `p<N>-buttons.bin`, `p<N>-types.bin` and
-`p<N>-lights.bin` (N is 0 to 4), each exactly as the keyboard gave it. Two
+`p<N>-lights.bin` (N is 0 to 4), each exactly as the keyboard gave it, and
+`screen.bin`, the screen settings (report `0x0d`) as read, in default
+settings saved since Commander reads them. Two
 marker files live there too. One exists while Commander is not using the
 keyboard; it holds one word, `defaults`, `asis` or `factory`, for how that
 began (the defaults were restored, the keyboard was kept as it is, or it was

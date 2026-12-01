@@ -1,7 +1,7 @@
 # The KB7's screen timeout in Commander
 
 Status: approved by the owner on 2026-12-01, the texts for a failed save
-included. Not built.
+included. Built.
 
 ## Intent
 

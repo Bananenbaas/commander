@@ -24,7 +24,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md). For how to contribute, see
 | `screen/internal/lightedit/` | The simple view's rules for the Lighting tab: which lighting fits it (the reason when not), and turning it to and from a `[light]` table |
 | `screen/internal/keys/` | The KB7's key presses, for the ripple and the states: Raw Input on Windows, `/dev/input/event*` on Linux; what `kb7screen keytest` prints |
 | `screen/internal/runlock/` | The lock file `.kb7screen-run.lock` that makes `apply`, `restore`, `defaults` and `factory-reset` refuse while `run` runs |
-| `screen/internal/defaults/` | The defaults of a keyboard: the snapshot of its tables (names `0x16`, and per profile `0x29`, `0x25` and `0x11`), the factory tables in `factory/` as read on 2026-11-29 from the owner's keyboard, the `kind` of a snapshot (`factory`, `found` or `builtin`), the files in `defaults/` of the configuration folder and its two markers: `defaults/rest` (Commander does not use the keyboard; one word, how that began: `defaults`, `asis` or `factory`) and `defaults/changed` (one word, why the keyboard does not hold Commander's layout: `found` or `unfinished`). "Rest" is the code's word and is never shown: a player reads "KB7 on default settings", "KB7 on factory settings" or "Commander is not using the KB7". No keyboard code: reading and writing the tables is in `apply` |
+| `screen/internal/defaults/` | The defaults of a keyboard: the snapshot of its tables (names `0x16`, and per profile `0x29`, `0x25` and `0x11`) and of its screen settings (`0x0d`, `screen.bin`, absent from snapshots taken before Commander read it and from the factory tables), the factory tables in `factory/` as read on 2026-11-29 from the owner's keyboard, the `kind` of a snapshot (`factory`, `found` or `builtin`), the files in `defaults/` of the configuration folder and its two markers: `defaults/rest` (Commander does not use the keyboard; one word, how that began: `defaults`, `asis` or `factory`) and `defaults/changed` (one word, why the keyboard does not hold Commander's layout: `found` or `unfinished`). "Rest" is the code's word and is never shown: a player reads "KB7 on default settings", "KB7 on factory settings" or "Commander is not using the KB7". No keyboard code: reading and writing the tables is in `apply` |
 | `screen/internal/supervisor/` | Starts, stops and restarts `run` inside Commander, and stops it for the time of an apply. While the rest marker is there it starts no loop, so nothing opens the keyboard; a rest marker that cannot be read counts as one that is there. It also carries the requests for the defaults (restore the default settings, restore the Commander settings, keep the KB7 as it is, save the KB7 as it is now as its default settings), the factory reset the player asked for, and the notice that the keyboard no longer holds Commander's layout, which it writes to `defaults/changed` and reads back at start. A request that no longer applies when the supervisor comes to it is dropped with a log line |
 | `screen/internal/request/` | The `stop` and `reload` requests a running `run` answers (`kb7screen stop \| reload <folder>`) |
 | `screen/internal/access/` | What the commands that use the keyboard share: the Swarm II check, opening the keyboard, the ledger of a folder |
@@ -35,7 +35,10 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md). For how to contribute, see
 | `screen/internal/bridge/` | The line protocol between Commander and its window: one JSON object per line (calls, answers, events) over any byte stream |
 | `screen/internal/pipe/` | The per-user named pipe `\\.\pipe\Commander-<SID>` between Commander and its window: only the signed-in user can open it, remote clients are rejected, and the dialling side checks that the pipe's owner is the user |
 | `screen/internal/control/` | Answers the window's calls (state, settings, updates) and turns what happens in Commander into events; no window code and no Windows code |
-| `screen/internal/store/` | The only code that writes the configuration folder: building files, the `switch_when_running` migration, picture and symbol import, backups and atomic writes. A save is validated with `layout.LoadWith` plus `apply.CheckPictures` before anything is written |
+| `screen/internal/layout/` | Loads the configuration folder: the layouts, `games/` and `kb7/settings.toml` (the KB7's settings that are not per profile, today the screen timeout) |
+| `screen/internal/run/screen.go` | The loop's read of the KB7's screen timeout once per connect, and the write of the saved one right after it |
+| `screen/internal/gui/web/screen.js` | The KB7 page's Screen tab; it learns the KB7's value from the state, and saves through the `saveScreen` call |
+| `screen/internal/store/` | The only code that writes the configuration folder: building files, `kb7/settings.toml`, the `switch_when_running` migration, picture and symbol import, backups and atomic writes. A save is validated with `layout.LoadWith` plus `apply.CheckPictures` before anything is written |
 | `screen/internal/gui/` | The window: `commander.exe --window` shows the embedded page (`web/`) in a WebView2 control and relays its calls to Commander over the pipe; nothing outside the embedded files is loaded, new windows, dropped files and permission requests are refused, only messages from the embedded page are relayed, DevTools only in `dev` builds |
 | `screen/internal/startenv/` | Records the five `WEBVIEW2_*` environment variables before the WebView2 binding's package init sets them, so the tray can put them back and the programs it starts from a KB7 button do not inherit them |
 | `screen/internal/icon/` | The helmet icon: the generator (`gen/`), the ICO and the Windows resource with the DPI manifest; `helmet-256.png` is the reference render |
@@ -91,7 +94,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md). For how to contribute, see
   (`confirmed` / `observed` / `hypothesis` / `unknown`) and names the capture(s)
   it rests on.
 - **One writer**: only `screen/internal/store` writes the layouts, game
-  files, pictures and symbols of the configuration folder (the window process
+  files, `kb7/settings.toml`, pictures and symbols of the configuration folder (the window process
   never writes there). Three things in the folder have a writer of their own,
   and nothing else writes them: the ledger (`internal/ledger`), the request
   file (`internal/request`) and `defaults/` (`internal/defaults`).
@@ -114,6 +117,13 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md). For how to contribute, see
   own section, so saving one never makes a draft of the other "changed".
   `store.Decide` turns a changed `[light]` into an apply when the profile has
   no `[stored_light]` colour, else a reload; a changed `[stored_light]` is an apply.
+- **Screen timeout**: report `0x0d` is written only right after it was read
+  (`keyboard.ReadScreen`, which selects the names table first), never
+  without that read in between: by `run` at most once per connect, when
+  `kb7/settings.toml` sets another value than the KB7 has, and by Restore
+  default settings when the snapshot has `screen.bin` and the KB7 holds
+  other bytes. `run` writes it whole, with every byte but the minutes as
+  just read; Restore default settings writes the bytes of `screen.bin`.
 - **Tests** use the fake VID:PID 1234:5678 and must not encode guesses about
   the real protocol.
 

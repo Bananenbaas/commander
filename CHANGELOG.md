@@ -6,7 +6,25 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- A Screen tab on the KB7's page, between Profile and Defaults: "Turn off
+  screen after", 1 to 30 minutes, the choice Swarm II offers. It opens with
+  the value saved in Commander, else the one the KB7 has. Save keeps it in
+  `kb7/settings.toml` in the configuration folder, and Commander writes it
+  to the KB7 each time it starts using the KB7 (at start, after a replug,
+  after Restore Commander settings), once, right after it reads the KB7's
+  own value, and only when that differs. Without the file Commander leaves
+  the timeout as the KB7 has it. The KB7's default settings now keep the
+  timeout as Commander found it (`defaults/screen.bin`), and Restore default
+  settings writes it back; default settings saved before this version have
+  none, and restoring them leaves the timeout as it is. Whether the KB7
+  keeps the value over a replug or a restart of the PC is not tested.
+
 ### Changed
+- The tray icon is larger and has no tile behind the helmet, which was lost
+  against a dark taskbar. While the KB7 does not answer and has to be
+  unplugged and plugged back in, the antenna of the helmet blinks red. The
+  window and the program file keep the icon with the tile.
 - Commander notices by itself when the keyboard stops answering commands.
   While the keyboard is in use it reads a button table once a minute, not
   while a lock key is held. When two such reads in a row get no answer, the
@@ -38,6 +56,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Fixed
 - The status in the tooltip and the window showed the profile counted from
   0 when its name was not known. It now says "Profile 1" to "Profile 5".
+- The check whether the keyboard still answers commands took the error
+  Windows gives for a feature report the keyboard does not take (the
+  semaphore timeout) for an answer, so a keyboard that stopped answering
+  during play was logged once and never reported. That error now counts as
+  no answer.
 
 ## [0.1.0-beta.10] - 2026-11-30
 

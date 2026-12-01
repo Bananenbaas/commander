@@ -136,7 +136,7 @@ settings" and "Keep it as it is".
 
 Every device page has the same parts where the device has them, in this
 order: Buttons, Lighting, Pointer (mouse), Mixer (KB7), Profile (KB7),
-Defaults. The Defaults tab of every device has the same sentences with the
+Screen (KB7), Defaults. The Defaults tab of every device has the same sentences with the
 device's name in them:
 
 | Text |
