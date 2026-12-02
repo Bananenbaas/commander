@@ -80,7 +80,7 @@ a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 2px solid var(--link); outline-offset: 3px; border-radius: 4px; }
 
 code, pre { font-family: var(--mono); font-size: 0.9em; }
-dd code, figcaption code {
+dd code, figcaption code, .rules code, .download code {
   background: var(--bg-raised);
   border: 1px solid var(--line);
   border-radius: 4px;
@@ -285,6 +285,7 @@ figcaption { margin-top: 0.75rem; color: var(--text-muted); font-size: 0.85rem; 
 .rules li { margin-bottom: 0.5rem; }
 .rules li::marker { color: var(--link); }
 .rules p { margin: 0; }
+.rules code, .download code { white-space: nowrap; }
 .rules h3 + p { margin-top: 1rem; }
 
 /* Today */
@@ -332,7 +333,7 @@ pre .c { color: var(--text-muted); }
 
 /* Download and footer */
 
-.download > p:first-of-type { color: var(--text-muted); max-width: 62ch; margin: 0; }
+.download > p:not([class]) { color: var(--text-muted); max-width: 62ch; margin: 0 0 1rem; }
 
 footer {
   border-top: 1px solid var(--line);

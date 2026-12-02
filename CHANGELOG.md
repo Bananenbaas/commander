@@ -7,10 +7,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
-- The project site describes the wider aim: one open tool for keyboards,
-  mice, macro pads, motherboards, fans and coolers, with lighting in step
-  across devices. It names the device tester as coming and asks for data
-  from real devices. Only the KB7 is listed as working.
+- The project site describes Commander as one program for several devices:
+  the KB7, the G703 and the DisplayPad, what works on each, the device test
+  in every release, the safety rules as in the README, the Setup and the
+  portable zip, and the wider aim (Razer and motherboard lighting next).
+  The disclaimer names every maker.
 
 ## [0.2.0-beta.1] - 2026-12-02
 

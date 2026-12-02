@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Commander: your keyboard, your way</title>
-<meta name="description" content="Commander is an open-source tool for using a keyboard without its maker's software. It starts with the Turtle Beach KB7: your own touchscreen buttons, layered RGB lighting and a profile per game, without Swarm II. Beta, Windows.">
+<title>Commander: your devices, your way</title>
+<meta name="description" content="Commander is one open-source program for your gaming devices, in place of the software each maker ships with them. Today: the Turtle Beach KB7, the Logitech G703 and the Mountain DisplayPad. Beta, Windows.">
 <link rel="canonical" href="https://commander.work/">
 <link rel="icon" type="image/png" href="img/helmet-256.png">
 <meta name="theme-color" content="#080c18" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f4f6fb" media="(prefers-color-scheme: light)">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Commander: your keyboard, your way">
-<meta property="og:description" content="An open-source tool for using a keyboard without its maker's software. It starts with the Turtle Beach KB7. Beta, Windows.">
+<meta property="og:title" content="Commander: your devices, your way">
+<meta property="og:description" content="One open-source program for your gaming devices, in place of each maker's software. Today: the KB7, the G703 and the DisplayPad. Beta, Windows.">
 <meta property="og:url" content="https://commander.work/">
 <meta property="og:image" content="https://commander.work/img/window.png">
 <link rel="preload" href="fonts/BarlowCondensed-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
@@ -44,23 +44,24 @@
 
 <section class="hero">
   <div class="hero-text">
-    <h1>Your keyboard, <span>your way.</span></h1>
+    <h1>Your devices, <span>your way.</span></h1>
     <p class="lead">
-      Commander is an open-source tool for using a keyboard without its
-      maker's software. It starts with one keyboard, the Turtle Beach Command
-      Series KB7: your own buttons on its touchscreen, layered RGB lighting
-      and a profile per game, set up in one window, without Swarm II running.
+      Commander is one open-source program for your gaming devices, in place
+      of the software each maker ships with them. Today it runs the Turtle
+      Beach KB7 keyboard, the Logitech G703 mouse and the Mountain DisplayPad:
+      buttons, pictures, lighting and game profiles for all three, in one
+      window.
     </p>
     <p class="actions">
       <a class="btn primary" href="https://github.com/Bananenbaas/commander/releases" rel="noopener noreferrer">Get the beta on GitHub</a>
       <a class="btn" href="#direction">See where it is going</a>
     </p>
     <p class="fine">
-      <strong>Beta, for Windows.</strong> A Linux build of the command line
-      exists and passes its tests, but has not been run on a keyboard yet. The
-      executables are not code-signed, so Windows SmartScreen may warn before
-      the first start. Each release lists the SHA-256 of every file and links
-      to its VirusTotal scan.
+      <strong>Beta, for Windows.</strong> The three devices work on Windows
+      only. The command line for the KB7 also builds for Linux, but has not
+      been run on a keyboard there. The programs are not code-signed, so
+      Windows SmartScreen may warn before the first start. Each release lists
+      the SHA-256 of every file and links to its VirusTotal scan.
     </p>
   </div>
   <figure class="hero-shot">
@@ -77,7 +78,8 @@
     every brand wants its own app running in the background, and none of them
     talk to each other. Commander's aim is one open tool for all of it. Set up
     your gear once, your way, let the lighting run in step across every
-    device, and leave the makers' software off. It starts with the KB7.
+    device, and leave the makers' software off. It started with the KB7 and
+    now runs three devices.
   </p>
 
   <ol class="slots">
@@ -85,79 +87,94 @@
       <svg viewBox="0 0 142 110" aria-hidden="true">
         <path class="frame" d="M2 2H140V84L116 108H2Z"/>
         <path class="stripes" d="M124 108L140 92M132 108L140 100"/>
-        <rect class="glyph" x="36" y="36" width="70" height="38" rx="5"/>
-        <path class="glyph" d="M48 48h4M59 48h4M70 48h4M81 48h4M92 48h2M48 57h4M59 57h4M70 57h4M81 57h4M92 57h2M56 66h30"/>
+        <rect class="glyph" x="18" y="42" width="50" height="28" rx="4"/>
+        <path class="glyph" d="M27 51h3M36 51h3M45 51h3M54 51h3M30 61h26"/>
+        <rect class="glyph" x="78" y="38" width="18" height="32" rx="9"/>
+        <path class="glyph" d="M87 38v9"/>
+        <rect class="glyph" x="104" y="42" width="22" height="22" rx="3"/>
+        <path class="glyph" d="M111.3 42v22M118.7 42v22M104 53h22"/>
       </svg>
-      <h3>KB7</h3>
+      <h3>Three devices</h3>
       <p class="status">Works today</p>
-      <p>Touchscreen buttons, actions on the PC and layered lighting, on Windows. In beta.</p>
+      <p>The KB7 keyboard, the G703 mouse and the DisplayPad, on Windows. In beta.</p>
     </li>
-    <li class="slot is-planned">
+    <li class="slot is-live">
       <svg viewBox="0 0 142 110" aria-hidden="true">
         <path class="frame" d="M2 2H140V84L116 108H2Z"/>
         <path class="stripes" d="M124 108L140 92M132 108L140 100"/>
         <path class="glyph" d="M44 42l5 5 9-10M44 60l5 5 9-10M68 44h30M68 62h30"/>
       </svg>
-      <h3>Device tester</h3>
-      <p class="status">Coming</p>
-      <p>Reads what a device reports about itself, never writes to it, and turns that into a GitHub issue.</p>
+      <h3>Device test</h3>
+      <p class="status">In every release</p>
+      <p>Reads what a device says about itself, never writes to it, and saves a report you can add to a GitHub issue.</p>
     </li>
-    <li class="slot is-open">
+    <li class="slot is-planned">
       <svg viewBox="0 0 142 110" aria-hidden="true">
         <path class="frame" d="M2 2H140V84L116 108H2Z"/>
         <path class="stripes" d="M124 108L140 92M132 108L140 100"/>
         <path class="glyph" d="M71 40v30M56 55h30"/>
       </svg>
-      <h3>Everything with RGB or a screen</h3>
-      <p class="status">The aim</p>
-      <p>Keyboards, mice and macro pads first, then motherboards, fans, coolers and cases. None of these works with Commander today.</p>
+      <h3>Razer, motherboards and more</h3>
+      <p class="status">Next</p>
+      <p>Razer keyboards and mice, and the lighting of a Gigabyte motherboard, which is being measured. Then more devices with screens and lighting. None of these works with Commander today.</p>
     </li>
   </ol>
 
   <div class="rules">
     <h3>What helps most: data from your device</h3>
     <p>
-      Nothing gets added without data from a real device. For the KB7 that
-      means USB captures, made with the capture guide. For other devices the
-      tester will collect what is needed, read-only, so you can send it in one
-      go. Every device follows the same rules:
+      Nothing gets added without data from a real device. Run the device test,
+      <code>commander-devicetest.exe</code> on the releases page: pick your
+      device, read the report, and add it to a new issue on GitHub. The report
+      holds no serial numbers, and the program sends nothing anywhere by
+      itself. Every device follows the same safety rules:
     </p>
     <ul>
-      <li>The protocol is worked out only by observing the USB traffic of hardware we own. The maker's programs and firmware are not decompiled or included.</li>
-      <li>Only commands that were seen in captures are ever sent to a device. No guessing and no fuzzing.</li>
+      <li>A device only gets commands that were measured on that device, or taken from a named open-source project and checked on the device. No guessing, and no fuzzing of write commands.</li>
       <li>Firmware update and bootloader commands are never implemented. A factory reset is sent only when you ask for it and confirm it.</li>
+      <li>Protocols come from watching the USB traffic of hardware we own and from open-source projects, named where they are used. The makers' programs, firmware and assets are not analysed, decompiled or included.</li>
+      <li>Before Commander first changes a device that stores settings, it saves what the device held, so you can restore it.</li>
+      <li>Nothing is written to a device while its maker's software runs.</li>
     </ul>
     <p>
-      The capture toolkit and the
-      <a href="https://github.com/Bananenbaas/commander/blob/main/docs/PROTOCOL.md" rel="noopener noreferrer">protocol notes</a>
-      for the KB7 are in the repository. Want to help? Start with the
+      The <a href="https://github.com/Bananenbaas/commander/tree/main/docs" rel="noopener noreferrer">protocol notes</a>
+      of every device and the capture toolkit are in the repository. Want to
+      help? Start with the
       <a href="https://github.com/Bananenbaas/commander/blob/main/CONTRIBUTING.md" rel="noopener noreferrer">contributing guide</a>.
     </p>
   </div>
 </section>
 
 <section id="today" aria-labelledby="today-h">
-  <h2 id="today-h">What works today, on the KB7</h2>
+  <h2 id="today-h">What works today</h2>
   <dl class="features">
     <div>
-      <dt>A window for everything</dt>
-      <dd>Open Commander from the tray icon and set up buttons, lighting, game profiles and the keyboard's own profiles. Changes stay a draft until you press Save; Commander checks them first and then puts them on the keyboard. The window needs the WebView2 runtime, which Windows 11 has.</dd>
+      <dt>Turtle Beach KB7</dt>
+      <dd>Your own buttons, pictures and actions on the three pages of its touchscreen, layered lighting that reacts to keys, the volume mixer page, profile names and the screen timeout. Its default settings can be restored, and a factory reset is there when you ask for it.</dd>
     </div>
     <div>
-      <dt>Touchscreen buttons</dt>
-      <dd>Three pages of buttons per keyboard profile. Use your own PNG pictures or the built-in style: a coloured frame, an optional symbol and a title.</dd>
+      <dt>Logitech G703 LIGHTSPEED</dt>
+      <dd>What Wheel click, Back, Forward and the DPI button do, the DPI levels, the report rate, and the lighting of the logo and scroll wheel. It is stored in the mouse, so it works without Commander. The battery can show in the notification area. The lighting is new and has a known issue, listed in the release notes.</dd>
     </div>
     <div>
-      <dt>Actions on your PC</dt>
-      <dd>A button presses a key or a combination, plays a sequence with pauses, starts a program, or opens a website, file or folder. Record the keys instead of typing them. Buttons can tap, hold, or act only after a long press.</dd>
+      <dt>Mountain DisplayPad</dt>
+      <dd>Twelve buttons per game profile with pictures and actions, the brightness, and a picture of your own while Windows is locked.</dd>
     </div>
     <div>
       <dt>A profile per game</dt>
-      <dd>Make a game profile, pick its program and choose which of the keyboard's five profiles it gets. The keyboard switches when the game starts and goes back to Desktop when it closes.</dd>
+      <dd>When a game starts, every device switches to what you set for it, and back to Desktop when it ends. You can also switch by hand, from the KB7 or with a button.</dd>
     </div>
     <div>
-      <dt>Layered lighting</dt>
-      <dd>Pick one colour, a wave or breathing, add a ripple from each key press and highlight keys, with a live preview. An advanced view gives the whole stack of layers on the 112 LEDs.</dd>
+      <dt>Buttons with pictures</dt>
+      <dd>On the KB7's screen and the DisplayPad's keys: a title you place and size, built-in or your own fonts, a coloured frame and symbol, or your own picture. Drag buttons around, or move and copy them to another game profile or device.</dd>
+    </div>
+    <div>
+      <dt>Actions and plugins</dt>
+      <dd>A button presses a key or a combination, plays a sequence with pauses, starts a program, opens a website, file or folder, or asks a plugin to act. Plugins are separate programs that can give buttons live values. Each one is off until you switch it on, and Commander ships none of its own.</dd>
+    </div>
+    <div>
+      <dt>One window, one tray icon</dt>
+      <dd>Set everything up in one window; changes stay a draft until you press Save. Commander starts with Windows, updates itself from the releases after asking, and shows in its icon when a device needs attention. The window needs the WebView2 runtime, which Windows 11 has.</dd>
     </div>
     <div>
       <dt>Plain files underneath</dt>
@@ -183,7 +200,7 @@
   <div class="code-pair">
 <pre tabindex="0" aria-label="Example configuration, buttons"><code><span class="c"># game.toml</span>
 profile = 1
-switch_when_running = "game.exe"
+name = "Game"
 
 [[button]]
 page = 1
@@ -242,10 +259,17 @@ color = "#FFFFFF"</code></pre>
 <section id="download" class="download" aria-labelledby="download-h">
   <h2 id="download-h">Try the beta</h2>
   <p>
-    Downloads are on GitHub, not on this site. The executables are built from
-    the source by GitHub Actions; check a file against its SHA-256 before you
-    run it. Close Swarm II while you use Commander. Swarm II is still needed
-    for firmware updates.
+    Downloads are on GitHub, not on this site. They are built from the source
+    by GitHub Actions; check a file against its SHA-256 before you run it.
+    Most people want the Setup, which installs Commander for your user without
+    administrator rights. The portable zip runs from any folder, and
+    <code>commander-devicetest.exe</code> is the device test.
+  </p>
+  <p>
+    Commander leaves a device alone while its maker's software runs.
+    <a href="https://github.com/Bananenbaas/commander/blob/main/docs/VENDOR-SOFTWARE.md" rel="noopener noreferrer">How to close it</a>
+    is listed per maker. You can keep that software installed for firmware
+    updates.
   </p>
   <p class="actions">
     <a class="btn primary" href="https://github.com/Bananenbaas/commander/releases" rel="noopener noreferrer">Open the releases page</a>
@@ -266,9 +290,11 @@ color = "#FFFFFF"</code></pre>
     <a href="fonts/OFL.txt">SIL Open Font License</a>.
   </p>
   <p>
-    This project is not affiliated with or endorsed by Turtle Beach or any
-    other device maker.
-    "Turtle Beach", "Swarm II" and "KB7" are trademarks of their respective owner.
+    This project is not affiliated with or endorsed by Turtle Beach, Logitech,
+    Mountain, Razer or Gigabyte. "Turtle Beach", "Swarm II" and "KB7";
+    "Logitech", "G703", "LIGHTSPEED" and "G HUB"; "Mountain", "DisplayPad" and
+    "Base Camp"; "Razer" and "Synapse"; "Gigabyte" and "RGB Fusion" are
+    trademarks of their respective owners.
   </p>
 </footer>
 </body>
