@@ -47,10 +47,10 @@ func KeyPicture(b *layout.Button) (*image.NRGBA, error) {
 }
 
 // Margin is how far a button's picture stays from each edge of its key. The
-// rim of a key hides its outer pixels at a normal viewing angle (the owner,
-// 2026-12-02: a title drawn over the full 102 x 102 was not visible); Base
-// Camp's own buttons keep 12 to 14 pixels clear on every side (decoded from
-// capture 60).
+// rim of a key hides its outer pixels at a normal viewing angle (seen on our
+// DisplayPad on 2026-12-02: a title drawn over the full 102 x 102 was not
+// visible); Base Camp's own buttons keep 12 to 14 pixels clear on every side
+// (decoded from capture 60).
 const Margin = 13
 
 // inset fits img into the part of a key that can be seen: Side minus Margin

@@ -8,7 +8,7 @@
 //
 // The report layout, the function numbers and the error reports follow
 // libratbag (src/hidpp20.c and src/hidpp20.h, MIT licence,
-// github.com/libratbag/libratbag) and were checked on the owner's mouse.
+// github.com/libratbag/libratbag) and were checked on our G703.
 package hidpp
 
 import (

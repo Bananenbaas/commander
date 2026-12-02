@@ -272,8 +272,8 @@ func TestUsage(t *testing.T) {
 
 const testdata = "../../internal/g703/testdata"
 
-// todaysMouse is the measured mouse holding Scroll Lock on Back, as the
-// owner's mouse does since 2026-11-30.
+// todaysMouse is the measured mouse holding Scroll Lock on Back, as our
+// G703 does since 2026-11-30.
 func todaysMouse(t *testing.T) *hidpp.FakeMouse {
 	t.Helper()
 	m := mousetest.Measured(t, testdata)

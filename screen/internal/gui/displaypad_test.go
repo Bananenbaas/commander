@@ -8,7 +8,7 @@ import (
 	"unicode"
 )
 
-// padTexts are the DisplayPad's own texts, as the owner approved them in
+// padTexts are the DisplayPad's own texts, as approved in
 // docs/design/displaypad.md.
 var padTexts = []string{
 	`"Mountain DisplayPad ` + jsDot + ` 12 buttons with a screen each"`,
@@ -28,7 +28,7 @@ var padTexts = []string{
 }
 
 // gameDeviceRows are the rows under the KB7's on a game profile's page, as
-// the owner approved them on 2026-12-02 (the one for Desktop without
+// approved on 2026-12-02 (the one for Desktop without
 // buttons in docs/design/switching-game-profiles.md).
 var gameDeviceRows = []string{
 	`"DisplayPad ` + jsDot + ` Desktop's buttons"`,

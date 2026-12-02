@@ -17,7 +17,7 @@ type wrote struct {
 }
 
 // fakePad is a Transport that records every report and answers as the
-// captures of the owner's DisplayPad show (docs/DISPLAYPAD.md): every
+// captures of our DisplayPad show (docs/DISPLAYPAD.md): every
 // command with the same bytes, and an image with 21 00 ff ff once its last
 // data report is in.
 type fakePad struct {

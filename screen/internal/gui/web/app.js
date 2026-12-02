@@ -2072,7 +2072,7 @@
     return sec;
   }
 
-  // The texts of "Switching game profiles", as the owner approved them in
+  // The texts of "Switching game profiles", as approved in
   // docs/design/switching-game-profiles.md.
   var FOLLOW_EXPLAINED = "When you change the profile on the KB7 itself, Commander switches to the game profile that uses it, and the other devices follow.";
 
@@ -2123,8 +2123,7 @@
     });
   }
 
-  // The texts of the Plugins section, as the owner approved them in
-  // docs/design/plugins.md.
+  // The texts of the Plugins section, as approved in docs/design/plugins.md.
   var NO_PLUGINS = "No plugins found. A plugin is a folder in plugins\\ in the configuration folder.";
 
   function pluginQuestion(name) {

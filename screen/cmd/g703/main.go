@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 // Command g703 is a console tool for the Logitech G703 on its receiver,
-// for the owner's measurements and for taking a sector file kept from
+// for our measurements and for taking a sector file kept from
 // before a write as the mouse defaults. It is not released with Commander.
 package main
 

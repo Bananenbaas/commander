@@ -517,8 +517,8 @@ func checkState(states []string, name string) error {
 	return fieldErr("state", fmt.Errorf("state %q is not declared by any light layer of this layout", name))
 }
 
-// errKB7Value refuses a KB7 button with plugin value fields: on the owner's
-// decision of 2026-12-02 only the DisplayPad shows plugin values (see
+// errKB7Value refuses a KB7 button with plugin value fields: as decided on
+// 2026-12-02, only the DisplayPad shows plugin values (see
 // docs/design/plugins.md).
 var errKB7Value = errors.New("a KB7 button cannot show a plugin value")
 

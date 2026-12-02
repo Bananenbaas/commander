@@ -9,8 +9,8 @@ import (
 )
 
 // TestBatterySettingTexts keeps the texts of the setting "Battery in the
-// notification area" as the owner approved them
-// (docs/design/battery-in-tray.md), each written once.
+// notification area" as approved in docs/design/battery-in-tray.md, each
+// written once.
 func TestBatterySettingTexts(t *testing.T) {
 	for _, text := range []string{
 		"Battery in the notification area",

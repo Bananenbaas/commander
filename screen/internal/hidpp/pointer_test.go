@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// The answers of the owner's mouse to the three features, as g703 measure
+// The answers of our G703 to the three features, as g703 measure
 // printed them on 2026-12-01 (g703-measure-2026-12-01-1.txt): the 16
 // parameter bytes. The mouse was on its own memory, G HUB closed.
 var (
@@ -140,7 +140,7 @@ func TestPointerFeaturesMissing(t *testing.T) {
 	}
 }
 
-// The fake mouse answers the three features as the owner's mouse did.
+// The fake mouse answers the three features as our G703 did.
 func TestFakeMouseAnswersAsMeasured(t *testing.T) {
 	m := NewFakeMouse()
 	for _, c := range []struct {

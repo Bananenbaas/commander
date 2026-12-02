@@ -15,7 +15,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/mouse/mousetest"
 )
 
-// todaysMouse is the fake as the owner's mouse is since 2026-11-30.
+// todaysMouse is the fake as our G703 is since 2026-11-30.
 func todaysMouse(t *testing.T) *hidpp.FakeMouse {
 	t.Helper()
 	fm := measured(t)

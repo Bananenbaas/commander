@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// TestScreenTabTexts keeps the texts of the Screen tab as the owner approved
-// them (docs/design/kb7-screen.md).
+// TestScreenTabTexts keeps the texts of the Screen tab as approved in
+// docs/design/kb7-screen.md.
 func TestScreenTabTexts(t *testing.T) {
 	js := page(t, "screen.js")
 	for _, want := range []string{

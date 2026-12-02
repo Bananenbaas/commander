@@ -12,7 +12,7 @@
   // The device's id: the name of its tab row, and its id in the calls.
   var DEVICE = "g703";
 
-  // The texts of the page, as the owner worded them.
+  // The texts of the page, as decided in docs/design/g703.md.
   var LEAD = "Logitech G703 LIGHTSPEED \u00b7 wireless mouse";
   var TABS = [
     { id: "buttons", label: "Buttons" },

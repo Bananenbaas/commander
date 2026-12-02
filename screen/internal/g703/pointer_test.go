@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// The DPI list and the report rate flags of the owner's mouse, measured on
+// The DPI list and the report rate flags of our G703, measured on
 // 2026-12-01 (0x2201 function 1 answered 00 00 64 e0 32 64 00 00, 0x8060
 // function 0 answered 8b): the words after the sensor byte, up to the zero.
 var (

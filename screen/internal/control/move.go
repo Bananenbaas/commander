@@ -18,7 +18,7 @@ import (
 // changed with one Save.
 
 // The texts of a move or a copy to a game profile without a free place, as
-// the owner approved them.
+// approved in docs/design/move-and-copy-buttons.md.
 const (
 	copyFullText = "Could not copy the button. All places of that game profile are taken."
 	moveFullText = "Could not move the button. All places of that game profile are taken."

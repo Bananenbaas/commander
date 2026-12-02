@@ -7,8 +7,7 @@ import (
 	"testing"
 )
 
-// The texts of plugins, as the owner approved them in
-// docs/design/plugins.md, by the page that shows them. The status texts
+// The texts of plugins, as approved in docs/design/plugins.md, by the page that shows them. The status texts
 // and "<plugin> is off." come from Commander (package plugin).
 var pluginTexts = map[string][]string{
 	"app.js": {
@@ -73,8 +72,8 @@ func TestPluginTexts(t *testing.T) {
 
 // TestPluginsReachTheEditors: the KB7's and the DisplayPad's button editor
 // and the lighting get the plugins of the state, only the DisplayPad's
-// editor offers "Shows" (the KB7 shows no plugin values, the owner's
-// decision of 2026-12-02) while both offer the Plugin action step, and the
+// editor offers "Shows" (the KB7 shows no plugin values, decided on
+// 2026-12-02) while both offer the Plugin action step, and the
 // question is asked before switching a plugin on the first time only.
 func TestPluginsReachTheEditors(t *testing.T) {
 	for file, wants := range map[string][]string{

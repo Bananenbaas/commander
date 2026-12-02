@@ -162,8 +162,8 @@
     return Math.min(f.max, Math.ceil(f.fill * 1000) / 1000);
   }
 
-  // The texts of choosing what part of a picture shows, as the owner
-  // approved them in docs/design/picture-crop.md; the DisplayPad's lock
+  // The texts of choosing what part of a picture shows, as approved in
+  // docs/design/picture-crop.md; the DisplayPad's lock
   // picture uses them too.
   var CROP_TEXTS = {
     drag: "Drag the picture to choose what shows.",
@@ -402,8 +402,8 @@
   // grid about the profile as saved, frame: {side, margin} of a key the
   // picture is fitted into, newTitle: {x, y} where a new button has its
   // title, pluginValues: true when its buttons may show a plugin value).
-  // The KB7 shows no plugin values: the owner decided on 2026-12-02 to keep
-  // live values off it for now (docs/design/plugins.md).
+  // The KB7 shows no plugin values: decided on 2026-12-02 to keep live
+  // values off it for now (docs/design/plugins.md).
   var KB7 = {
     id: "kb7", columns: COLUMNS, places: PLACES, pages: PAGES, hasPlace: hasPlace, gridClass: "", pictures: true, notes: null, line: null,
     box: pictureBox(0, 0), rim: 0, newTitle: null, pluginValues: false
@@ -439,7 +439,7 @@
     return p !== -1 && p !== null && p !== undefined && p !== "";
   }
 
-  // The texts of moving and copying a button, as the owner approved them in
+  // The texts of moving and copying a button, as approved in
   // docs/design/move-and-copy-buttons.md. The two errors of a game profile
   // without a free place come from Commander.
   var MOVE_HINT = "Drag a button to another place, or onto a game profile to move it there. Hold Ctrl to copy.";
@@ -447,8 +447,8 @@
   var COPY_TO = "Copy to...";
   var MOVE_TO = "Move to...";
 
-  // The toggle that folds the button settings away, as the owner approved
-  // it on 2026-12-02, and where the window keeps the choice.
+  // The toggle that folds the button settings away, as approved on
+  // 2026-12-02, and where the window keeps the choice.
   var HIDE_SETTINGS = "Hide button settings";
   var SHOW_SETTINGS = "Show button settings";
   var FOLDED_KEY = "commander.buttonSettingsCollapsed";
@@ -649,8 +649,8 @@
         dragFrom = -1;
         ed.draft = move(ed.draft, { page: ed.page, position: from }, { page: ed.page, position: position });
         // The selection stays with the button it was on, wherever that
-        // went; the dragged button is not opened (the owner, 2026-12-02:
-        // opening it made the page jump).
+        // went; the dragged button is not opened, as opening it made the
+        // page jump (decided on 2026-12-02).
         if (ed.selected === from) {
           ed.selected = position;
         } else if (ed.selected === position) {
@@ -2606,8 +2606,8 @@
         draw();
         // Moved or copied to another game profile of this device: the page
         // goes along to it and the place the button landed on is marked for
-        // a moment, without opening the button (the owner, 2026-12-02:
-        // opening it made the page jump). show() keeps the waiting changes.
+        // a moment, without opening the button, as opening it made the page
+        // jump (decided on 2026-12-02). show() keeps the waiting changes.
         if (!own && device === dev.id && typeof api.onPlaced === "function" &&
           landedAt && api.onPlaced(profile)) {
           ed.page = res.page;

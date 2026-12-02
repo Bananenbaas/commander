@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// foldTexts are the texts of folding the button settings away, as the
-// owner approved them on 2026-12-02.
+// foldTexts are the texts of folding the button settings away, as
+// approved on 2026-12-02.
 var foldTexts = []string{"Hide button settings", "Show button settings"}
 
 // TestButtonSettingsFoldTexts: the toggle says the approved texts and

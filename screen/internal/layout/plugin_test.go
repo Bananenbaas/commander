@@ -60,8 +60,8 @@ func TestPluginValueRoundTrip(t *testing.T) {
 	}
 }
 
-// TestKB7RefusesPluginValues: the KB7 shows no plugin values (the owner's
-// decision of 2026-12-02), so a KB7 button with any of the three fields is
+// TestKB7RefusesPluginValues: the KB7 shows no plugin values (decided on
+// 2026-12-02), so a KB7 button with any of the three fields is
 // refused with a plugin field error, by Load as by CheckButton; a Plugin
 // action step stays.
 func TestKB7RefusesPluginValues(t *testing.T) {

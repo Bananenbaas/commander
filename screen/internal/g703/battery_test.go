@@ -4,7 +4,7 @@ package g703
 
 import "testing"
 
-// The battery of the owner's mouse, measured on 2026-12-01: 0x1001 function
+// The battery of our G703, measured on 2026-12-01: 0x1001 function
 // 0 answered 10 5b 00, which is 4187 mV with the flags 00 (not charging).
 const (
 	measuredMillivolts        = 0x105b

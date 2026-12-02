@@ -12,7 +12,7 @@ import (
 )
 
 // titleTexts are the texts of placing a button's title and choosing its
-// font, as the owner approved them in docs/design/title-and-fonts.md.
+// font, as approved in docs/design/title-and-fonts.md.
 var titleTexts = []string{
 	"Drag the title to place it.",
 	"Title size",

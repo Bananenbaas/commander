@@ -544,9 +544,9 @@ func TestPagesUseNoUnsafeDOM(t *testing.T) {
 }
 
 // TestFactoryResetOnTheDefaultsPage keeps the factory reset of the Defaults
-// tab as the owner worded it: a section under the others, a question that
-// says what is lost before anything is asked of Commander, and the line for
-// the keyboard after a reset.
+// tab as approved in docs/design/defaults.md: a section under the others, a
+// question that says what is lost before anything is asked of Commander, and
+// the line for the keyboard after a reset.
 func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 	js := page(t, "defaults.js")
 	for _, want := range []string{
@@ -663,7 +663,7 @@ func TestProgressBarIsOnePiece(t *testing.T) {
 }
 
 // TestWorkDialogTexts keeps the texts of the dialog that shows while
-// Commander works on the keyboard as the owner worded them.
+// Commander works on the keyboard as approved in docs/design/commander-gui.md.
 func TestWorkDialogTexts(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
@@ -898,8 +898,8 @@ func literals(t *testing.T, name, text string) int {
 	return n
 }
 
-// TestMousePageTexts keeps the texts of the G703's page as the owner worded
-// them (ruling 18 of the plan), each written once.
+// TestMousePageTexts keeps the texts of the G703's page as decided in
+// docs/design/g703.md (decision 18), each written once.
 func TestMousePageTexts(t *testing.T) {
 	js := page(t, "mouse.js")
 	// The line under the heading, with the middle dot as the source writes

@@ -8,7 +8,7 @@ import (
 )
 
 // moveTexts are the texts of moving and copying a button that the window
-// writes, as the owner approved them in docs/design/move-and-copy-buttons.md.
+// writes, as approved in docs/design/move-and-copy-buttons.md.
 // The two errors of a game profile without a free place are Commander's
 // (internal/control).
 var moveTexts = []string{

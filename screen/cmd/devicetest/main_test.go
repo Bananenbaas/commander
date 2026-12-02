@@ -19,7 +19,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 )
 
-// rgbAnswers are the answers of the owner's G703 to RGB effects function 0
+// rgbAnswers are the answers of our G703 to RGB effects function 0
 // (docs/G703.md, rgb 2026-12-01), by the first two parameter bytes: the
 // device, zone 0, zone 1, and effects 2 and 3 of zone 0. Other effects were
 // not read; the fake gives an error for them.
@@ -31,7 +31,7 @@ var rgbAnswers = map[[2]byte][]byte{
 	{0x00, 0x03}: {0x00, 0x03, 0x00, 0x0a, 0xc0, 0x01, 0x1e, 0x0b},
 }
 
-// fakeG703 is the owner's G703 (hidpp.FakeMouse, with the directory and
+// fakeG703 is our G703 (hidpp.FakeMouse, with the directory and
 // the profile sector of internal/g703/testdata) on a transport that
 // records every report written. On the cable it answers as index ff; on
 // the receiver as index 1, and the receiver answers for the others.

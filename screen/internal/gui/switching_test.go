@@ -7,9 +7,8 @@ import (
 	"testing"
 )
 
-// switchingTexts are the texts of switching game profiles, as the owner
-// approved them in docs/design/switching-game-profiles.md, by the page that
-// shows them.
+// switchingTexts are the texts of switching game profiles, as approved in
+// docs/design/switching-game-profiles.md, by the page that shows them.
 var switchingTexts = map[string][]string{
 	"app.js": {
 		"Switching game profiles",

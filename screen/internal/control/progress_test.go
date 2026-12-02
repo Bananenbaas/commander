@@ -11,7 +11,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
-// The lines are the owner's, word for word. A count names the picture or
+// The lines are those of docs/design/commander-gui.md, as written. A count names the picture or
 // profile that is being worked on: one more than those done.
 func TestProgressText(t *testing.T) {
 	cases := []struct {

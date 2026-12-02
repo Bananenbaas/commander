@@ -16,7 +16,7 @@ const (
 )
 
 // codeUnknownDevice is the receiver's HID++ 1.0 error for a device index
-// nothing is paired at, as the owner's receiver gave it for indexes 2 to 6.
+// nothing is paired at, as our G703's receiver gave it for indexes 2 to 6.
 const codeUnknownDevice = 8
 
 // Request is one request a FakeMouse received, decoded.
@@ -70,7 +70,7 @@ type pendingWrite struct {
 	data           []byte
 }
 
-// measuredFeatures are the features the owner's mouse listed, index 1 first.
+// measuredFeatures are the features our G703 listed, index 1 first.
 var measuredFeatures = []uint16{
 	0x0001, 0x0003, 0x0005, 0x1d4b, 0x0020, 0x1001, 0x8071, 0x8100,
 	0x8110, 0x8060, 0x2201, 0x00c2, 0x1802, 0x1803, 0x1805, 0x1806,
@@ -78,7 +78,7 @@ var measuredFeatures = []uint16{
 	0x1e00, 0x1eb0, 0x1863, 0x1e22,
 }
 
-// measuredAnswers are the answers the owner's mouse gave on 2026-12-01
+// measuredAnswers are the answers our G703 gave on 2026-12-01
 // (g703 measure, g703-measure-2026-12-01-1.txt), the 16 parameter bytes, by
 // feature and function: the battery voltage (10 5b, flags 00), the sensor
 // count, the DPI list of sensor 0 (00 00 64 e0 32 64) and the report rate

@@ -28,7 +28,7 @@ func saveMeasured(t *testing.T, o *mouse.Owner) {
 	}
 }
 
-// scrollOnBack is sector 1 as the owner's mouse holds it since 2026-11-30.
+// scrollOnBack is sector 1 as our G703 holds it since 2026-11-30.
 func scrollOnBack(t *testing.T) []byte {
 	t.Helper()
 	p, err := g703.Parse(file(t, "sector-0001.bin"))

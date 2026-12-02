@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// cropTexts are the texts of choosing what part of a picture shows, as the
-// owner approved them in docs/design/picture-crop.md.
+// cropTexts are the texts of choosing what part of a picture shows, as
+// approved in docs/design/picture-crop.md.
 var cropTexts = []string{
 	"Drag the picture to choose what shows.",
 	"Zoom",
