@@ -8,12 +8,13 @@ import (
 )
 
 // The LED entries of a profile sector: four of 11 bytes from byte 208,
-// libratbag's leds[2] (the lighting in use) and alt_leds[2] (shown for a
-// moment when the mouse wakes). Entry 0 is the logo, entry 1 the scroll
-// wheel; entries 2 and 3 are theirs on waking. Each is a mode byte and
-// that mode's fields, big endian (libratbag, struct hidpp20_internal_led
-// in src/hidpp20.c, MIT licence). Measured on our G703 on
-// 2026-12-02.
+// libratbag's leds[2] (the lighting in use) and alt_leds[2] (the set shown
+// while the mouse rests). Entry i belongs to zone index i of feature 8071,
+// which our G703 reports as location 0001 (primary, the scroll wheel) and
+// 0002 (the logo): entry 0 is the scroll wheel, entry 1 the logo, and
+// entries 2 and 3 are theirs while resting. Each is a mode byte and that
+// mode's fields, big endian (libratbag, struct hidpp20_internal_led in
+// src/hidpp20.c, MIT licence). Measured on our G703 on 2026-12-02.
 const (
 	LEDSize  = 11
 	LEDZones = 2 // logo and scroll wheel
@@ -21,11 +22,22 @@ const (
 	ledCount = 4
 )
 
-// The zones, by their entry.
+// The zones in the order the page and the calls give them: the logo, then
+// the scroll wheel.
 const (
 	ZoneLogo = iota
 	ZoneWheel
 )
+
+// The LED entries of the zones in use; the entry plus LEDZones is the
+// zone's entry while the mouse rests.
+const (
+	EntryWheel = 0
+	EntryLogo  = 1
+)
+
+// zoneEntry is the LED entry of each zone.
+var zoneEntry = [LEDZones]int{ZoneLogo: EntryLogo, ZoneWheel: EntryWheel}
 
 // The modes of an LED entry (libratbag: HIDPP20_LED_OFF, _ON, _CYCLE and
 // _BREATHING).
@@ -122,34 +134,40 @@ func (l LED) Bytes() ([LEDSize]byte, error) {
 	return out, nil
 }
 
-// LED returns LED entry i, 0 to 3: the logo, the scroll wheel, and the
-// two shown on waking.
+// LED returns LED entry i, 0 to 3: the scroll wheel, the logo, and the
+// two shown while the mouse rests.
 func (p *Profile) LED(i int) LED {
 	var raw [LEDSize]byte
 	copy(raw[:], p.b[offLEDs+LEDSize*i:])
 	return ParseLED(raw)
 }
 
+// Zone returns the lighting in use of zone z, ZoneLogo or ZoneWheel.
+func (p *Profile) Zone(z int) LED {
+	return p.LED(zoneEntry[z])
+}
+
 // SetLighting sets the logo and the scroll wheel. When either lights
-// otherwise than the sector holds, both are written to entries 0 and 1
-// and copied into 2 and 3, so waking shows no other colours; lighting the
-// sector already holds changes nothing. A mode the package does not know
-// is taken only as read, from the entry it was read from (ErrLED).
+// otherwise than the sector holds, the scroll wheel is written to entry 0
+// and the logo to entry 1, and both are copied into 2 and 3, so resting
+// shows no other colours; lighting the sector already holds changes
+// nothing. A mode the package does not know is taken only as read, from
+// the entry it was read from (ErrLED).
 func (p *Profile) SetLighting(logo, wheel LED) error {
-	zones := [LEDZones]LED{logo, wheel}
-	if zones[0].Same(p.LED(0)) && zones[1].Same(p.LED(1)) {
+	zones := [LEDZones]LED{ZoneLogo: logo, ZoneWheel: wheel}
+	if zones[ZoneLogo].Same(p.Zone(ZoneLogo)) && zones[ZoneWheel].Same(p.Zone(ZoneWheel)) {
 		return nil
 	}
 	var raw [LEDZones][LEDSize]byte
-	for i, l := range zones {
-		if !l.Known() && !l.Same(p.LED(i)) {
-			return fmt.Errorf("%w: zone %d, mode %02x", ErrLED, i, l.Mode)
+	for z, l := range zones {
+		if !l.Known() && !l.Same(p.Zone(z)) {
+			return fmt.Errorf("%w: entry %d, mode %02x", ErrLED, zoneEntry[z], l.Mode)
 		}
 		b, err := l.Bytes()
 		if err != nil {
-			return fmt.Errorf("zone %d: %w", i, err)
+			return fmt.Errorf("entry %d: %w", zoneEntry[z], err)
 		}
-		raw[i] = b
+		raw[zoneEntry[z]] = b
 	}
 	for i := range ledCount {
 		copy(p.b[offLEDs+LEDSize*i:], raw[i%LEDZones][:])

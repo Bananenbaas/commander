@@ -19,7 +19,7 @@ func lightingOf(t *testing.T, o *mouse.Owner) *[g703.LEDZones]g703.LED {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &[g703.LEDZones]g703.LED{r.Profile.LED(0), r.Profile.LED(1)}
+	return &[g703.LEDZones]g703.LED{r.Profile.Zone(g703.ZoneLogo), r.Profile.Zone(g703.ZoneWheel)}
 }
 
 func TestSaveLighting(t *testing.T) {
@@ -43,8 +43,9 @@ func TestSaveLighting(t *testing.T) {
 	if !bytes.Equal(after[208:230], after[230:252]) {
 		t.Errorf("entries 0 and 1 % x, 2 and 3 % x", after[208:230], after[230:252])
 	}
+	// The scroll wheel is entry 0, the logo entry 1.
 	p := out.Reading.Profile
-	if !p.LED(0).Same(red) || !p.LED(1).Same(cycle) {
+	if !p.LED(0).Same(cycle) || !p.LED(1).Same(red) {
 		t.Errorf("read back %+v %+v", p.LED(0), p.LED(1))
 	}
 }

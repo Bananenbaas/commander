@@ -97,13 +97,18 @@ func TestSaveMouseLighting(t *testing.T) {
 			t.Errorf("byte %d changed", i)
 		}
 	}
+	// The window gives the logo first; the scroll wheel is entry 0, the
+	// logo entry 1.
 	red := []byte{0x01, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0}
 	cycle := []byte{0x03, 0, 0, 0, 0, 0, 0x0b, 0xb8, 0x3c, 0, 0}
-	want := bytes.Join([][]byte{red, cycle, red, cycle}, nil)
+	want := bytes.Join([][]byte{cycle, red, cycle, red}, nil)
 	if !bytes.Equal(after[208:252], want) {
 		t.Errorf("LED entries % x, want % x", after[208:252], want)
 	}
 	got := profileOf(t, m["mouse"].(map[string]any))["lighting"].([]any)
+	if z := got[0].(map[string]any); z["effect"] != "color" || z["color"] != "#FF0000" {
+		t.Errorf("logo after the save: %v", z)
+	}
 	if z := got[1].(map[string]any); z["effect"] != "cycle" || z["periodMs"] != float64(3000) || z["brightness"] != float64(60) {
 		t.Errorf("scroll wheel after the save: %v", z)
 	}

@@ -148,7 +148,7 @@ func (z zoneIn) led(held g703.LED) (g703.LED, error) {
 func lightingOut(p *g703.Profile) []zoneOut {
 	out := make([]zoneOut, g703.LEDZones)
 	for i := range out {
-		out[i] = ledOut(p.LED(i))
+		out[i] = ledOut(p.Zone(i))
 	}
 	return out
 }
@@ -167,7 +167,7 @@ func lighting(zones []zoneIn, held *g703.Profile) (*[g703.LEDZones]g703.LED, err
 	for i, z := range zones {
 		var h g703.LED
 		if held != nil {
-			h = held.LED(i)
+			h = held.Zone(i)
 		}
 		l, err := z.led(h)
 		if err != nil {

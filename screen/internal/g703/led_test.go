@@ -97,7 +97,7 @@ func TestLEDKeepsWhatItWasReadWith(t *testing.T) {
 func TestSetLightingAsReadChangesNothing(t *testing.T) {
 	s := load(t, "sector-0001.bin")
 	p := measured(t)
-	if err := p.SetLighting(p.LED(0), p.LED(1)); err != nil {
+	if err := p.SetLighting(p.Zone(ZoneLogo), p.Zone(ZoneWheel)); err != nil {
 		t.Fatal(err)
 	}
 	// The same lighting made anew: entries 2 and 3 stay as read too.
@@ -126,9 +126,11 @@ func TestSetLightingWritesOnlyTheLEDs(t *testing.T) {
 	if Check(got) != nil {
 		t.Error("the check value does not match")
 	}
+	// The scroll wheel is entry 0, the logo entry 1, and 2 and 3 are
+	// their copies.
 	wantRed := []byte{0x01, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0}
 	wantCycle := []byte{0x03, 0, 0, 0, 0, 0, 0x0f, 0xa0, 0x50, 0, 0}
-	for i, want := range [][]byte{wantRed, wantCycle, wantRed, wantCycle} {
+	for i, want := range [][]byte{wantCycle, wantRed, wantCycle, wantRed} {
 		at := 208 + 11*i
 		if !bytes.Equal(got[at:at+11], want) {
 			t.Errorf("entry %d: % x, want % x", i, got[at:at+11], want)
@@ -138,24 +140,27 @@ func TestSetLightingWritesOnlyTheLEDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !q.LED(0).Same(red) || !q.LED(1).Same(cycle) || !q.LED(2).Same(red) || !q.LED(3).Same(cycle) {
+	if !q.LED(0).Same(cycle) || !q.LED(1).Same(red) || !q.LED(2).Same(cycle) || !q.LED(3).Same(red) {
 		t.Errorf("parsed back: %+v %+v %+v %+v", q.LED(0), q.LED(1), q.LED(2), q.LED(3))
+	}
+	if !q.Zone(ZoneLogo).Same(red) || !q.Zone(ZoneWheel).Same(cycle) {
+		t.Errorf("zones: logo %+v, scroll wheel %+v", q.Zone(ZoneLogo), q.Zone(ZoneWheel))
 	}
 }
 
-// One zone changed copies both into the entries for waking, the other as
+// One zone changed copies both into the entries for resting, the other as
 // read.
 func TestSetLightingCopiesBothZones(t *testing.T) {
 	p := measured(t)
-	if err := p.SetLighting(LED{Mode: LEDOff}, p.LED(1)); err != nil {
+	if err := p.SetLighting(LED{Mode: LEDOff}, p.Zone(ZoneWheel)); err != nil {
 		t.Fatal(err)
 	}
 	got := p.Bytes()
-	if !bytes.Equal(got[208:219], make([]byte, 11)) || !bytes.Equal(got[230:241], make([]byte, 11)) {
-		t.Errorf("logo % x, on waking % x", got[208:219], got[230:241])
+	if !bytes.Equal(got[219:230], make([]byte, 11)) || !bytes.Equal(got[241:252], make([]byte, 11)) {
+		t.Errorf("logo % x, resting % x", got[219:230], got[241:252])
 	}
-	if !bytes.Equal(got[219:230], measuredLED[:]) || !bytes.Equal(got[241:252], measuredLED[:]) {
-		t.Errorf("scroll wheel % x, on waking % x", got[219:230], got[241:252])
+	if !bytes.Equal(got[208:219], measuredLED[:]) || !bytes.Equal(got[230:241], measuredLED[:]) {
+		t.Errorf("scroll wheel % x, resting % x", got[208:219], got[230:241])
 	}
 }
 
@@ -169,25 +174,25 @@ func TestSetLightingKeepsAModeNotKnownOnlyAsRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	logo := p.LED(0)
-	// The scroll wheel changed, the logo's breathing kept byte for byte.
-	if err := p.SetLighting(logo, LED{Mode: LEDFixed, B: 0xff}); err != nil {
+	wheel := p.Zone(ZoneWheel)
+	// The logo changed, the scroll wheel's breathing kept byte for byte.
+	if err := p.SetLighting(LED{Mode: LEDFixed, B: 0xff}, wheel); err != nil {
 		t.Fatal(err)
 	}
 	got := p.Bytes()
 	if !bytes.Equal(got[208:219], breathing) || !bytes.Equal(got[230:241], breathing) {
-		t.Errorf("logo % x, on waking % x", got[208:219], got[230:241])
+		t.Errorf("scroll wheel % x, resting % x", got[208:219], got[230:241])
 	}
-	// The logo's breathing given to the scroll wheel is refused, and
+	// The scroll wheel's breathing given to the logo is refused, and
 	// nothing changes.
 	before := p.Bytes()
-	if err := p.SetLighting(logo, logo); !errors.Is(err, ErrLED) {
-		t.Errorf("breathing on the scroll wheel: %v, want ErrLED", err)
+	if err := p.SetLighting(wheel, wheel); !errors.Is(err, ErrLED) {
+		t.Errorf("breathing on the logo: %v, want ErrLED", err)
 	}
 	if !bytes.Equal(p.Bytes(), before) {
 		t.Error("a refused lighting changed the profile")
 	}
-	if err := p.SetLighting(LED{Mode: LEDCycle, PeriodMs: 8000}, p.LED(1)); !errors.Is(err, ErrLED) {
+	if err := p.SetLighting(p.Zone(ZoneLogo), LED{Mode: LEDCycle, PeriodMs: 8000}); !errors.Is(err, ErrLED) {
 		t.Errorf("intensity 0: %v, want ErrLED", err)
 	}
 	if !bytes.Equal(p.Bytes(), before) {
