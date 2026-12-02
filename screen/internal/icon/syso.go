@@ -48,9 +48,21 @@ func parseICO(ico []byte) ([]iconEntry, error) {
 // manifest is not empty, an RT_MANIFEST (ID 1) with it, all in language
 // 0x0409. The Go linker includes such a .syso file in a Windows build.
 func Syso(ico, manifest []byte) ([]byte, error) {
-	icons, err := parseICO(ico)
-	if err != nil {
-		return nil, err
+	return Resources(ico, manifest, nil)
+}
+
+// Resources is Syso with an RT_VERSION (ID 1) made from ver as well, when
+// ver is not nil. ico may be empty for a program without an icon.
+func Resources(ico, manifest []byte, ver *Version) ([]byte, error) {
+	var icons []iconEntry
+	if len(ico) > 0 {
+		var err error
+		if icons, err = parseICO(ico); err != nil {
+			return nil, err
+		}
+	}
+	if len(icons) == 0 && len(manifest) == 0 && ver == nil {
+		return nil, errors.New("icon: no resources")
 	}
 	n := len(icons)
 
@@ -76,7 +88,12 @@ func Syso(ico, manifest []byte) ([]byte, error) {
 	for i, ic := range icons {
 		res = append(res, resource{rtIcon, uint32(i + 1), ic.data})
 	}
-	res = append(res, resource{rtGroupIcon, 1, grp})
+	if n > 0 {
+		res = append(res, resource{rtGroupIcon, 1, grp})
+	}
+	if ver != nil {
+		res = append(res, resource{rtVersion, 1, versionBlock(*ver)})
+	}
 	if len(manifest) > 0 {
 		res = append(res, resource{rtManifest, 1, manifest})
 	}

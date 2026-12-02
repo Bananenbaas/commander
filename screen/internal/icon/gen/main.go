@@ -2,17 +2,21 @@
 
 //go:build ignore
 
-// Command gen writes the Commander icon files. Run it in the screen module:
+// Command gen writes the Windows resources of the programs. Run it in the
+// screen module:
 //
-//	go run internal/icon/gen/main.go
+//	go run internal/icon/gen/main.go [-version v0.2.0]
 //
-// It writes cmd/commander/commander.ico, cmd/commander/rsrc_windows_amd64.syso
-// (the icon and the application manifest) and internal/icon/helmet-256.png.
+// It writes rsrc_windows_amd64.syso in cmd/commander (the icon, the
+// application manifest and the version), cmd/devicetest (the icon and the
+// version) and cmd/kb7screen (the version), cmd/commander/commander.ico and
+// internal/icon/helmet-256.png. The committed files carry the version dev
+// (0.0.0.0); the release build runs it with the tag and does not commit the
+// result.
 package main
 
 import (
-	"bytes"
-	"image/png"
+	"flag"
 	"log"
 	"os"
 	"path/filepath"
@@ -21,28 +25,17 @@ import (
 )
 
 func main() {
-	ico, err := icon.ICO(icon.Sizes, false)
+	tag := flag.String("version", "dev", "the release tag, such as v0.2.0-beta.1")
+	flag.Parse()
+	files, err := icon.Files(*tag)
 	if err != nil {
 		log.Fatal(err)
 	}
-	syso, err := icon.Syso(ico, []byte(icon.Manifest))
-	if err != nil {
-		log.Fatal(err)
-	}
-	var ref bytes.Buffer
-	if err := png.Encode(&ref, icon.Draw(256, false)); err != nil {
-		log.Fatal(err)
-	}
-	dir := filepath.Join("cmd", "commander")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		log.Fatal(err)
-	}
-	files := map[string][]byte{
-		filepath.Join(dir, "commander.ico"):                 ico,
-		filepath.Join(dir, "rsrc_windows_amd64.syso"):       syso,
-		filepath.Join("internal", "icon", "helmet-256.png"): ref.Bytes(),
-	}
-	for path, data := range files {
+	for name, data := range files {
+		path := filepath.FromSlash(name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			log.Fatal(err)
+		}
 		if err := os.WriteFile(path, data, 0o644); err != nil {
 			log.Fatal(err)
 		}
