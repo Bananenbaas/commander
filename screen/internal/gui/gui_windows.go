@@ -396,13 +396,11 @@ func (w *window) embed() error {
 		return webviewErr("gui: WebView2 has no view: %w", err)
 	}
 	w.view = view
-	// A file dropped onto the window would otherwise replace the page.
-	if err := wv.AllowExternalDrag(false); err != nil {
-		if !errors.Is(err, edge.UnsupportedCapabilityError) {
-			return webviewErr("gui: refusing dropped files: %w", err)
-		}
-		w.opts.logf("window: this WebView2 cannot refuse dropped files: %v", err)
-	}
+	// A file dropped onto the window would replace the page; the page
+	// itself refuses dropped files (app.js). WebView2's AllowExternalDrop
+	// is left on: switched off, it also stopped drags within the page
+	// (2026-12-02: buttons could not be dragged on the KB7 and DisplayPad
+	// pages, with OLE set up).
 	if err := refuseNewWindows(view); err != nil {
 		return err
 	}

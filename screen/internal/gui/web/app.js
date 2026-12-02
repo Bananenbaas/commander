@@ -2202,6 +2202,25 @@
     }
   }, true);
 
+  // Files dragged in from outside are refused: dropped on the page they
+  // would make the browser open them in place of Commander. Drags that
+  // start on the page itself carry no files and are left alone.
+  function carriesFiles(e) {
+    var types = e.dataTransfer ? e.dataTransfer.types : null;
+    return !!types && Array.prototype.indexOf.call(types, "Files") >= 0;
+  }
+  window.addEventListener("dragover", function (e) {
+    if (carriesFiles(e)) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "none";
+    }
+  });
+  window.addEventListener("drop", function (e) {
+    if (carriesFiles(e)) {
+      e.preventDefault();
+    }
+  });
+
   function render() {
     if (!app.started) {
       return;
