@@ -25,6 +25,8 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/internal/mouse/` | The owner of the G703 in Commander's process: opens it on demand and closes it after, one thing at a time, no loop; reads it, saves its default settings to `g703/defaults/`, writes a profile sector with a read back, restores the default settings, and refuses while G HUB is in charge. `Battery` reads only the voltage, under the same lock, and opens nothing while G HUB runs |
 | `screen/internal/battery/` | Reads the battery of each wireless device every 5 minutes (`Reader`; `Poll` is given the time, so the tests set the clock), and the tooltip texts of the battery; it knows no device itself. Commander's G703 is its only device today |
 | `screen/internal/displaypad/` | The Mountain DisplayPad: the commands of `docs/DISPLAYPAD.md` and `Allowed`, the check every command passes before it is written; the key report; a key's picture (the KB7's drawing, or the chosen part of an own picture, inside the 13 px rim of the 102 x 102 key, on black) and the lock picture (800 x 240, the chosen part of it); the loop that Commander runs apart from the KB7's (start, brightness, pictures one key at a time after each answer, key presses through `run.Steps`, Base Camp, Windows' lock and unlock); opening it with `device.OpenPair` on Windows |
+| `screen/internal/module/` | What a device module is to the core (design in `docs/design/device-modules.md`): the `Module` interface (`Info`, `Identify`, `Start`), the `Host` the core gives a module, the `Instance` it runs as, the optional `Values` capability, and the `Registry`: the modules built in, in their order, which are on, the names given to their devices, switching on and off, reloads and the stop on quit. No device code |
+| `screen/internal/modules/` | One folder per device module, each listed in `screen/cmd/commander/modules.go` (a test fails on a folder that is not). `displaypad/` wires the loop of `internal/displaypad` into Commander; the protocol, `Allowed` and the loop stay in that package |
 | `screen/internal/plugin/` | The plugins of the configuration folder (`plugins/<id>/plugin.toml`, protocol in `docs/PLUGINS.md`): finding them, `plugins/settings.toml` (which are on, which were asked about), starting each that is on hidden in its folder with `os/exec`, the line protocol (64 KiB a line, pictures inside the plugin's folder, colours `#rrggbb`), the restart rule (5 s, at most 3 in 5 minutes), the stop (input closed, killed after 2 s), `Fill` (a button that shows a plugin value as it is drawn now) and `Signals` (the lighting states `<plugin>.<signal>` that are on). The tests start the test binary itself as a fake plugin |
 | `screen/internal/gameswitch/` | The game profile switched to by hand, by the device the player follows (Settings, "Follow the profile of") or by a button's "Switch game profile" step (`game <name>`), which the KB7's loop and the DisplayPad's loop share for the life of Commander: it holds until a loop sees a game start or end, or another switch is made. Design in `docs/design/switching-game-profiles.md` |
 | `screen/internal/session/` | Windows' notices that the session is locked or unlocked, on a hidden window of its own (`WTSRegisterSessionNotification`); nothing on other systems |
@@ -42,10 +44,10 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/internal/tray/` | The notification-area icon, menu, tooltip and balloons, the second icon (`SetSecond`, id 2, the battery) and the device change messages (Windows) |
 | `screen/internal/autostart/` | Start with Windows (the per-user Run key) |
 | `screen/internal/update/` | Commander updates: release versions, picking the update from GitHub's release list, `SHA256SUMS.txt`, the checked download (no Windows calls; the swap and restart are in `cmd/commander`) |
-| `screen/internal/appdata/` | Settings (`%APPDATA%\Commander\settings.toml`: the folder, updates, theme, the battery icon and the device followed), the logs (`%LOCALAPPDATA%\Commander\commander.log`, `window.log`) and the WebView2 data; `SetPortable` moves all of them to `config\commander` of a portable Commander, which never saves its folder |
+| `screen/internal/appdata/` | Settings (`%APPDATA%\Commander\settings.toml`: the folder, updates, theme, the battery icon, the device followed, and in `[devices]` the device modules switched off and the names given to devices), the logs (`%LOCALAPPDATA%\Commander\commander.log`, `window.log`) and the WebView2 data; `SetPortable` moves all of them to `config\commander` of a portable Commander, which never saves its folder |
 | `screen/internal/bridge/` | The line protocol between Commander and its window: one JSON object per line (calls, answers, events) over any byte stream |
 | `screen/internal/pipe/` | The per-user named pipe `\\.\pipe\Commander-<SID>` between Commander and its window: only the signed-in user can open it, remote clients are rejected, and the dialling side checks that the pipe's owner is the user |
-| `screen/internal/control/` | Answers the window's calls (state, settings, updates, and for the G703 `mouse`, `saveMouse` and `restoreMouseDefaults`; for the DisplayPad `deviceProfile` and `saveDeviceProfile` with the device `displaypad`, and `saveDisplayPad`; `placeButton` works out a move or copy of a button on the window's drafts and writes nothing, `saveDeviceProfiles` saves the game profiles it changed as one; `plugins` and `setPlugin` for the plugins, which the state lists too) and turns what happens in Commander into events; `state` lists the devices of the sidebar. No window code and no Windows code |
+| `screen/internal/control/` | Answers the window's calls (state, settings, updates, and for the G703 `mouse`, `saveMouse` and `restoreMouseDefaults`; for the DisplayPad `deviceProfile` and `saveDeviceProfile` with the device `displaypad`, and `saveDisplayPad`; `placeButton` works out a move or copy of a button on the window's drafts and writes nothing, `saveDeviceProfiles` saves the game profiles it changed as one; `plugins` and `setPlugin` for the plugins, which the state lists too; `setDevice` and `renameDevice` for the device modules) and turns what happens in Commander into events; `state` lists the devices of the sidebar and the device modules built in. No window code and no Windows code. `testdata/golden.json` is the state and the device call answers the window gets for the KB7, the G703 and the DisplayPad (`go test ./internal/control -run TestGolden -update-golden` writes it anew; a move of a device into a module must not change it) |
 | `screen/internal/layout/` | Loads the configuration folder: the layouts, `games/` and `kb7/settings.toml` (the KB7's settings that are not per profile, today the screen timeout); `LoadPad` loads `displaypad/` (per game profile its buttons, and `settings.toml`) |
 | `screen/internal/run/screen.go` | The loop's read of the KB7's screen timeout once per connect, and the write of the saved one right after it |
 | `screen/internal/gui/web/screen.js` | The KB7 page's Screen tab; it learns the KB7's value from the state, and saves through the `saveScreen` call |
@@ -129,6 +131,27 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   Camp runs (`procs.BaseCamp`). The DisplayPad's command collection keeps
   a read outstanding all the time, so its handles use overlapped I/O: a
   write never waits for that read.
+- **Device modules**: a device module (`internal/modules/<folder>`) is
+  Go in this repository, built in through the one list in
+  `screen/cmd/commander/modules.go`; no device code is loaded at run time
+  and no plugin reaches a device through a module. The core (`control`,
+  `cmd/commander`, `app.js`) calls a module only through
+  `internal/module`: `Start` only while the module is on, `Stop` when it
+  is switched off and on quit, `Reload` and `Values` only while it runs.
+  A module that is off opens nothing and sends nothing, and the window
+  gets what it gets from a Commander without that device: no sidebar
+  entry, no game profile row, no button target, its calls refused (the
+  previews `renderButton` and `renderLockPicture` excepted, which only
+  draw). Its
+  files are kept as they are and never written. A module's id never
+  changes: it is the key in `[devices]`, the page id and the folder. The
+  protocol package's own check stays in front of every write (for the
+  DisplayPad `displaypad.Allowed`); a model table never widens it. A
+  device's name is the product's type name (`Info.Name`) until the player
+  renames it (at most 32 characters, kept per PC); only modules get the
+  Rename control and a Settings switch. So far only the DisplayPad is a
+  module; its window calls stay in `control` until the button format they
+  share with the KB7 moves.
 - **Privacy**: raw captures are never committed. `PROTOCOL.md` contains only
   short, reviewed hex excerpts. Keystroke reports stay hidden by default in the
   tooling.

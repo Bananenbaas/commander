@@ -199,8 +199,23 @@ and the project uses [Semantic Versioning](https://semver.org/).
   with the helmet icon) and `kb7screen`, which Windows shows in the file's
   properties; release builds carry the tag.
 - The device test is part of every release from now on.
+- Settings has a Devices section with a switch per device: so far the
+  DisplayPad's. A device switched off is not looked for: Commander starts
+  no loop for it and opens nothing, and it is nowhere else in the window
+  (no sidebar entry, no game profile row, no target for moving or copying
+  a button). Its files are kept as they are. Every device is on until it
+  is switched off. The switches are kept per PC in the `[devices]` table
+  of `%APPDATA%\Commander\settings.toml`, or of the settings in
+  `config\commander` of a portable Commander.
+- The DisplayPad can be renamed on its page (Rename, the field Name, Use
+  the product name). The name shows in the sidebar and as the page's
+  heading, and is kept per PC with the switches.
 
 ### Changed
+- The DisplayPad is the first device module (`internal/modules/displaypad`,
+  design in `docs/design/device-modules.md`): one interface per device,
+  one list of the modules built in, the same loop as before. The window
+  draws it in the sidebar and opens its page from the state.
 - The tray icon is larger and has no tile behind the helmet, which was lost
   against a dark taskbar. While the KB7 does not answer and has to be
   unplugged and plugged back in, the antenna of the helmet blinks red. The

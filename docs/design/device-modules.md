@@ -1,7 +1,9 @@
 # Device modules: devices that can be put in and taken out
 
 Status: approved by the owner on 2026-12-02 ("Akkoord"), with the decisions
-and the added texts at the end. Not built.
+and the added texts at the end. Phase 1 (the golden test, the interface,
+the registry, the switches, renaming and the DisplayPad's move) is built;
+see "As built". The G703 and the KB7 have not moved.
 
 ## Intent
 
@@ -505,3 +507,94 @@ Added texts, approved:
 | Rename, on a device page | Rename |
 | Rename field | Name |
 | Back to the product's name | Use the product name |
+
+## As built
+
+### Phase 1 (2026-12-02): the DisplayPad
+
+- **Golden test first.** `control/golden_test.go` and
+  `control/testdata/golden.json` were committed before anything moved:
+  the state for the KB7, the G703 (the measured fake) and the DisplayPad,
+  and the answers of the device calls (profiles, game profiles, previews
+  as SHA-256, a move to the DisplayPad, its saves), plus the same folder
+  without a DisplayPad. The comparison leaves out `status`, `tone` and
+  `modules`. The file did not change in the move. It holds the G703's
+  `lighting` and the setting `portable` too, which were built alongside.
+- **`internal/module`** has the interface as above, cut to what phase 1
+  uses: `Instance` is `Stop` and `Reload`; plugin values are the optional
+  `Values` capability. `Entry`, `State`, `Calls` and the capabilities
+  `Buttons`, `Lighting`, `Battery`, `Defaults`, `FactoryReset`, `Games`,
+  `Leader` and `Tray` come with the moves that use them. `Host` has the
+  fields of the design plus `Switch` (the game profile switched to by
+  hand, built since) and `Report`, which hands the core the module's state
+  (the DisplayPad's `displaypad.Status`) in place of `Changed`. `Host` has
+  no `Notify` or `ReloadAll` yet. `module.StopWait` (5 s) is the wait per
+  part on a stop, as before.
+- **The registry** (`module.NewRegistry`) checks ids and names, sorts by
+  `Order`, starts the modules that are on, and serializes switching and
+  stopping so a module never runs twice. A switch is saved before
+  anything stops or starts; a switch that cannot be saved changes nothing.
+  After the stop on quit nothing starts. A module whose `Start` fails is
+  logged and stays on.
+- **Settings.** `[devices]` in `settings.toml` has `off` and `names`
+  (written by `appdata.SaveDevices` only); a table with neither is taken
+  out. Unknown ids are kept in both. A portable Commander keeps the table
+  in its own settings, in `config\commander`, as it keeps the others.
+- **The DisplayPad's module** (`internal/modules/displaypad`, `Order` 30)
+  is `cmd/commander/pad_windows.go` moved: the same loop, step runner, lock
+  notices, plugin values and stop. The step runner and the lock notices
+  come from the host (`cmd/commander/modules_windows.go`). Its `Stop`
+  reports the DisplayPad as not in use, so the window drops "connected" at
+  once. Commander reloads every module after a KB7 save or reload as it
+  reloaded the pad, draws plugin values through `Registry.Values`, and
+  stops the modules after the window and before the plugins, as before.
+- **What stayed in `control`.** The DisplayPad's window calls
+  (`deviceProfile` and `saveDeviceProfile` with `device: "displaypad"`,
+  `saveDisplayPad`, `renderLockPicture`, its branches of `placeButton`,
+  `saveDeviceProfiles`, `renderButton` and `gameProfile`) use the button
+  format the KB7 shares (`buttonJSON`), so they move with the KB7, when
+  that format can leave `control`. They are gated by `padOn()`: the loop
+  is built in and its module is on. Off, the window gets exactly what it
+  gets without a DisplayPad (a test compares the two). The previews,
+  which only draw, are not refused. The existing DisplayPad tests of
+  `control` pass unchanged.
+- **State.** A module's sidebar entry carries `status` and `tone`
+  ("connected"/"ok", "not connected"/"warm", now made in Go); the entries
+  of the KB7 and the G703 are unchanged. `modules` lists every module
+  built in with `id`, `name` (the name given, else the product's),
+  `product`, `lead`, `on`, `renamed` and `buttons` (it has buttons per
+  game profile, so it is a target for moving and copying).
+- **Window.** `app.js` has one `listed(id)` (`mouseListed` stays as a
+  shorthand until the G703 moves), draws the module entries of the
+  sidebar after the G703's from the state, builds the button targets from
+  the listed modules with `buttons`, and opens a module's page from
+  `window.CommanderPages[id]`, made the first time it is shown, so a
+  module that is off never gets one. `app.js` names no module. The two
+  source tests of `gui` were rewritten to that shape; the sidebar's words
+  are pinned in `control` now.
+- **Settings, Devices** sits between "Switching game profiles" and
+  Plugins and is left out while Commander has no module. The switch's
+  label and the line "Switched off. Commander does not look for the ..."
+  use the product's name, also for a renamed device, so the switch always
+  says which support it is. No question before a switch: the KB7's
+  question comes with the KB7.
+- **Rename** is under the heading of a module's page: Rename opens the
+  field Name (at most 32 characters, Enter saves, Escape closes) with
+  Save, Cancel and Use the product name (shown only for a device with a
+  name of its own). An empty name, or the product's, goes back to the
+  product's name. The name shows as the page's heading, in the sidebar,
+  in the button targets and in the unsaved changes bar. Not yet in the
+  game profile rows ("DisplayPad · own buttons"), which keep the
+  product's name.
+- **Texts.** Only the approved ones, plus "Save", "Cancel" and "Could
+  not save" as the window uses them elsewhere. Two answers can reach the
+  line under Rename that have no approved words: a save of the name that
+  failed shows "Could not save: the reason is in the log", and a name the
+  field cannot produce (over 32 characters, a control character) would
+  show "Could not save: not a name for a device: ...".
+- **Left for phase 2 and later.** The G703's move (its calls, `Battery`
+  and `Defaults` capabilities, Rename and the switch for it), `Entry`,
+  `State` and `Calls` on `Instance`, moving the DisplayPad's window calls
+  and `buttonJSON` out of `control` (with the KB7), "No devices switched
+  on" in the sidebar (unreachable while the KB7 is not a module), the
+  KB7's question and refusal, the tray texts, and the per-user lock move.
