@@ -403,26 +403,34 @@ func gameRefusal(err error, rel string, before *layout.Config) error {
 func commit(abs string, writes []Write, res *Result) error {
 	w := newSaveWriter(abs)
 	for _, wr := range writes {
-		lossless := layoutLossless
-		switch {
-		case strings.HasPrefix(wr.Rel, "games/"):
-			lossless = gameLossless
-		case wr.Rel == layout.KB7SettingsFile:
-			lossless = kb7Lossless
-		case strings.HasPrefix(wr.Rel, layout.PadFolder+"/"):
-			lossless = padLossless
-		}
-		b, err := w.backup(wr.Rel, lossless)
-		if err != nil {
+		if err := commitOne(w, wr, res); err != nil {
 			return err
 		}
-		if b != "" {
-			res.Backups = append(res.Backups, b)
-		}
-		if err := w.put(wr.Rel, wr.Data); err != nil {
-			return err
-		}
-		res.Written = true
 	}
+	return nil
+}
+
+// commitOne backs up and writes one file with w.
+func commitOne(w *writer, wr Write, res *Result) error {
+	lossless := layoutLossless
+	switch {
+	case strings.HasPrefix(wr.Rel, "games/"):
+		lossless = gameLossless
+	case wr.Rel == layout.KB7SettingsFile:
+		lossless = kb7Lossless
+	case strings.HasPrefix(wr.Rel, layout.PadFolder+"/"):
+		lossless = padLossless
+	}
+	b, err := w.backup(wr.Rel, lossless)
+	if err != nil {
+		return err
+	}
+	if b != "" {
+		res.Backups = append(res.Backups, b)
+	}
+	if err := w.put(wr.Rel, wr.Data); err != nil {
+		return err
+	}
+	res.Written = true
 	return nil
 }

@@ -1,6 +1,6 @@
 # Moving and copying buttons
 
-Status: approved by the owner on 2026-12-02, texts included. Not built.
+Status: approved by the owner on 2026-12-02, texts included. Built.
 
 ## Intent
 
@@ -51,3 +51,43 @@ menu items of the window use.
 
 The drag handling (mouse and keyboard accessible), the dialog, how the two
 sides are saved together, and the tests.
+
+## As built
+
+- Within a page the grid's existing drag is kept: a place that holds a
+  button swaps with it. Its tab stop and arrow keys stay as they were; with
+  the keyboard, Copy to... and Move to... cover moving and copying.
+- The tabs above the grid take a dragged button: on the KB7 its profile
+  chips, on the DisplayPad the game profile chips. Without Ctrl it moves,
+  with Ctrl it is copied; the tab the grid shows takes nothing.
+- Copy to... and Move to... sit next to Delete and open a modal dialog with
+  Device and Game profile. On the KB7 the game profiles are its profiles,
+  named as on its chips; on the DisplayPad Desktop and the game profiles.
+  Move leaves out the game profile the button is in; Copy may pick it, and
+  the copy then goes to its first free place. Escape or Cancel closes the
+  dialog with nothing changed.
+- First free place: on the KB7 page 1 positions 0 to 11, page 2, then page
+  3 positions 0 to 10; on the DisplayPad positions 0 to 11. A DisplayPad
+  game profile that shows Desktop's buttons gets its own by receiving one.
+- Commander works the place out (`placeButton`, in `internal/control`): on
+  the window's drafts, writing nothing. It leaves out the KB7's label on
+  the way to the DisplayPad (the note shows once, in the editor's line above
+  the grid, until the next change), every lighting state on the DisplayPad, and a state
+  the target KB7 profile does not have. A full game profile answers the
+  approved error and changes nothing.
+- The other game profiles a move or copy changed are unsaved changes of
+  the editor, shown by the window's save bar like any other. Save sends
+  them all in one call, `saveDeviceProfiles`; the game profile shown is in
+  it only when it changed. `store.SaveSides` checks every version and loads
+  the folder with every new file before it writes anything, writes them in
+  turn, and when one fails puts the ones before it back (old bytes, or the
+  file removed when it was not there). Commander reloads or applies, and
+  the DisplayPad reloads, once, after the last write.
+- A copy refers to the same picture, symbol and font files; none is
+  copied.
+- Tests: `internal/store/together_test.go` (a swap within a page, a move
+  between profiles, a copy to the DisplayPad, refusals before writing, the
+  first file put back), `internal/control/move_test.go` (move between game
+  profiles, copy to the DisplayPad without the label and back with it, a
+  full game profile, states, the save's errors), `internal/gui/move_test.go`
+  (the approved texts and only those in the editor's part, the wiring).

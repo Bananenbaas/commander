@@ -7,6 +7,22 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Buttons can be moved and copied. In the grid a button is dragged to
+  another place, and on a place that holds a button the two change places.
+  Dragged onto a game profile's tab above the grid (on the KB7 its
+  profiles), it moves to the first free place of that game profile (on the
+  KB7 page 1, then 2, then 3); with Ctrl held it is copied. Copy to... and
+  Move to... in the button editor send it to any device and game profile.
+  From the KB7 to the DisplayPad the label is left out, with a note that
+  says so; title, picture, title placement, size, font and steps go along,
+  and a copy uses the same picture and font files. A lighting state goes
+  along only to a KB7 profile that has it. A game profile without a free
+  place changes nothing and says so. Everything waits for Save like any
+  other change; the game profiles a move or copy changed are saved as one,
+  and when one of their files cannot be written the ones written before it
+  are put back, so a button is never lost or doubled. A DisplayPad game
+  profile that showed Desktop's buttons gets its own with the first button
+  it receives.
 - A button's title can be placed, sized and set in another font, on the
   KB7 and on the DisplayPad alike. The button editor shows the button as
   the device does (for the DisplayPad with the rim of the key) and the

@@ -45,7 +45,8 @@
 
   // The page. api: call, el, plainError, onDirtyChange, tabBar, whenSaved,
   // buttons (window.CommanderButtons), state() for the state Commander sent
-  // last and active() for the id of the game profile that is active.
+  // last, active() for the id of the game profile that is active and
+  // targets() for the devices and game profiles a button can go to.
   function create(api) {
     var el = api.el;
 
@@ -114,6 +115,8 @@
       onDirtyChange: function () {
         dirtyChanged();
       },
+      // Where Copy to... and Move to... can send a button.
+      targets: api.targets,
       device: {
         id: DEVICE, columns: 6, places: 12, pages: [1], gridClass: "pad",
         // A key is 102 x 102; its rim hides 13 pixels on every side
@@ -302,6 +305,10 @@
         var n = el("span", "name", g.name);
         n.title = g.name;
         c.appendChild(n);
+        // A button dragged from the grid onto the chip moves there.
+        if (buttons) {
+          buttons.dropOn(c, g.id);
+        }
         c.addEventListener("click", function () {
           if (g.id === pg.game) {
             return;

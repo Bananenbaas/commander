@@ -308,6 +308,14 @@
     return p !== -1 && p !== null && p !== undefined && p !== "";
   }
 
+  // The texts of moving and copying a button, as the owner approved them in
+  // docs/design/move-and-copy-buttons.md. The two errors of a game profile
+  // without a free place come from Commander.
+  var MOVE_HINT = "Drag a button to another place, or onto a game profile to move it there. Hold Ctrl to copy.";
+  var LABEL_LEFT = "The KB7's label is not shown on the DisplayPad.";
+  var COPY_TO = "Copy to...";
+  var MOVE_TO = "Move to...";
+
   var PALETTE =["#00AAFF", "#FF9A3D", "#3DDC84", "#FF4D6D", "#B388FF", "#FFD23F", "#E8EDF7", "#10172A"];
   var LOOK_PAUSE = 150; // ms after typing stops before the grid draws again
 
@@ -336,7 +344,12 @@
       changed: false, // the file changed outside Commander since it was read
       errors: {}, // "page:position" -> [{field, step, message}]
       gen: 0, // counts profile loads, so an overtaken answer is ignored
-      wasDirty: false
+      wasDirty: false,
+      // The game profiles a move or a copy changed besides this one, saved
+      // with it: [{device, profile, version, states, buttons}].
+      others: [],
+      placing: false, // a move or a copy is being worked out
+      flash: "" // the line after a move or a copy, until the next change
     };
 
     var pngs = {}; // lookKey -> {src} or {error}
@@ -393,8 +406,11 @@
     var devLine = el("p", "note");
     devLine.hidden = true;
 
+    var moveHint = el("p", "note", MOVE_HINT);
+
     left.appendChild(pageChips);
     left.appendChild(grid);
+    left.appendChild(moveHint);
     left.appendChild(pictures);
     left.appendChild(devLine);
 
@@ -433,7 +449,8 @@
           return;
         }
         dragFrom = position;
-        e.dataTransfer.effectAllowed = "move";
+        // Onto a game profile's tab with Ctrl held, a copy (dropOn).
+        e.dataTransfer.effectAllowed = "copyMove";
         e.dataTransfer.setData("text/plain", String(position));
         b.classList.add("dragging");
       });
@@ -626,6 +643,9 @@
       } else if (!dirty) {
         lines = ed.notes.slice();
       }
+      if (ed.flash) {
+        lines.push(ed.flash);
+      }
       if (ed.barError) {
         lines.push(ed.barError);
         cls += " error";
@@ -674,6 +694,7 @@
     function changed() {
       ed.notes = [];
       ed.barError = "";
+      ed.flash = "";
       draw();
     }
 
@@ -1206,11 +1227,23 @@
     add(stateWrap, stateLabel, stateIn, stateErr);
     add(optSec, hold.node, holdWhy, holdErr, confirmBox.node, confirmWhy, confirmRow, confirmErr, stateWrap);
 
-    // Delete (saving is the window's own bar)
+    // Copy to..., Move to... and Delete (saving is the window's own bar)
     var panelActs = el("div", "row bacts");
+    var copyToBtn = bigBtn(COPY_TO);
+    copyToBtn.setAttribute("aria-haspopup", "dialog");
+    copyToBtn.addEventListener("click", function () {
+      openDialog("copy", copyToBtn);
+    });
+    var moveToBtn = bigBtn(MOVE_TO);
+    moveToBtn.setAttribute("aria-haspopup", "dialog");
+    moveToBtn.addEventListener("click", function () {
+      openDialog("move", moveToBtn);
+    });
+    // Without the window's list of devices there is nowhere to send to.
+    copyToBtn.hidden = moveToBtn.hidden = typeof api.targets !== "function";
     var panelDelete = bigBtn("Delete", "danger");
     panelDelete.addEventListener("click", deleteSelected);
-    add(panelActs, panelDelete);
+    add(panelActs, copyToBtn, moveToBtn, panelDelete);
 
     add(form, otherErr, titleSec, lookSec, stepsSec, optSec, panelActs);
     add(panel, pnone, form);
@@ -1822,10 +1855,221 @@
       }
     }
 
+    // Moving and copying to another game profile or device. Commander works
+    // out where the button goes, on the drafts, and writes nothing: the
+    // game profiles it changed besides this one wait in ed.others as unsaved
+    // changes of this editor, and Save saves them all as one.
+
+    function otherOf(device, profile) {
+      for (var i = 0; i < ed.others.length; i++) {
+        if (ed.others[i].device === device && ed.others[i].profile === profile) {
+          return ed.others[i];
+        }
+      }
+      return null;
+    }
+
+    // place moves (mode "move") or copies ("copy") the button at page and
+    // position to the first free place of a game profile of a device. Its
+    // Promise says whether it did.
+    function place(mode, page, position, device, profile) {
+      if (!ed.saved || ed.placing || ed.saving || !find(ed.draft, page, position)) {
+        return Promise.resolve(false);
+      }
+      var own = device === dev.id && profile === ed.profile;
+      if (own && mode !== "copy") {
+        return Promise.resolve(false);
+      }
+      var other = own ? null : otherOf(device, profile);
+      var target = null;
+      if (own) {
+        target = { version: ed.saved.version, buttons: ed.draft, states: ed.saved.states || [] };
+      } else if (other) {
+        target = { version: other.version, buttons: other.buttons, states: other.states };
+      }
+      var gen = ed.gen;
+      ed.placing = true;
+      return api.call("placeButton", {
+        mode: mode, device: dev.id, profile: ed.profile, page: page, position: position,
+        source: copy(ed.draft), to: { device: device, profile: profile }, target: target ? copy(target) : null
+      }).then(function (res) {
+        ed.placing = false;
+        if (gen !== ed.gen) {
+          return false;
+        }
+        res = res && typeof res === "object" ? res : {};
+        if (!res.ok || !Array.isArray(res.source) || !Array.isArray(res.target)) {
+          ed.flash = "";
+          ed.barError = str(res.error) || api.plainError("Could not read this profile", "Commander did not say why");
+          draw();
+          return false;
+        }
+        if (own) {
+          ed.draft = res.target;
+        } else {
+          ed.draft = res.source;
+          if (!other) {
+            other = { device: device, profile: profile, version: str(res.version), states: Array.isArray(res.states) ? res.states : [] };
+            ed.others.push(other);
+          }
+          other.buttons = res.target;
+        }
+        if (mode === "move") {
+          delete ed.errors[page + ":" + position];
+          if (ed.page === page && ed.selected === position) {
+            ed.selected = -1;
+          }
+        }
+        changed();
+        // Said once: the next change takes the line away.
+        ed.flash = res.labelDropped ? LABEL_LEFT : "";
+        draw();
+        return true;
+      }, function (err) {
+        ed.placing = false;
+        if (gen === ed.gen) {
+          ed.barError = api.plainError("Could not read this profile", err);
+          draw();
+        }
+        return false;
+      });
+    }
+
+    // dropOn makes n, the tab of a game profile of this device, take a
+    // button dragged from the grid: it moves there, or is copied with Ctrl
+    // held.
+    function dropOn(n, profile) {
+      function takes() {
+        return dragFrom >= 0 && !!ed.saved && shows(profile) && profile !== ed.profile;
+      }
+      n.addEventListener("dragover", function (e) {
+        if (!takes()) {
+          return;
+        }
+        e.preventDefault();
+        e.dataTransfer.dropEffect = e.ctrlKey ? "copy" : "move";
+        n.classList.add("drop");
+      });
+      n.addEventListener("dragleave", function () {
+        n.classList.remove("drop");
+      });
+      n.addEventListener("drop", function (e) {
+        n.classList.remove("drop");
+        if (!takes()) {
+          return;
+        }
+        e.preventDefault();
+        var from = dragFrom;
+        dragFrom = -1;
+        place(e.ctrlKey ? "copy" : "move", ed.page, from, dev.id, profile);
+      });
+    }
+
+    // The dialog of Copy to... and Move to...: a device and one of its game
+    // profiles, from api.targets(): [{id, name, profiles: [{id, name}]}].
+    var dlg = el("dialog", "work bdialog");
+    var dlgHead = el("h2", "work-title");
+    dlgHead.id = "bp-dlg-head";
+    dlg.setAttribute("aria-labelledby", dlgHead.id);
+    var dlgDevHead = el("label", "label-caps bhead", "Device");
+    dlgDevHead.htmlFor = "bp-dlg-device";
+    var dlgDev = el("select", "binput");
+    dlgDev.id = "bp-dlg-device";
+    var dlgGameHead = el("label", "label-caps bhead", "Game profile");
+    dlgGameHead.htmlFor = "bp-dlg-game";
+    var dlgGame = el("select", "binput");
+    dlgGame.id = "bp-dlg-game";
+    var dlgActs = el("div", "row bacts");
+    var dlgGo = bigBtn("Copy", "primary");
+    var dlgCancel = bigBtn("Cancel");
+    add(dlgActs, dlgGo, dlgCancel);
+    add(dlg, dlgHead, dlgDevHead, dlgDev, dlgGameHead, dlgGame, dlgActs);
+    node.appendChild(dlg);
+    var dlgAsk = null; // {mode, page, position, list, back} while the dialog is open
+
+    // dlgList is where the button can go: a move leaves out the game
+    // profile it is in, and a device without a game profile left is left
+    // out.
+    function dlgList(mode) {
+      var list = typeof api.targets === "function" ? api.targets() : [];
+      return (Array.isArray(list) ? list : []).map(function (d) {
+        var profiles = (Array.isArray(d.profiles) ? d.profiles : []).filter(function (p) {
+          return mode === "copy" || !(d.id === dev.id && p.id === ed.profile);
+        });
+        return { id: d.id, name: str(d.name), profiles: profiles };
+      }).filter(function (d) {
+        return d.profiles.length > 0;
+      });
+    }
+
+    function options(select, list) {
+      select.replaceChildren.apply(select, list.map(function (x, i) {
+        var o = el("option", "", str(x.name));
+        o.value = String(i);
+        return o;
+      }));
+    }
+
+    function dlgGames() {
+      var d = dlgAsk ? dlgAsk.list[Number(dlgDev.value)] : null;
+      options(dlgGame, d ? d.profiles : []);
+      dlgGo.disabled = !d;
+    }
+
+    function openDialog(mode, back) {
+      var b = selectedButton();
+      if (!b || dlg.open) {
+        return;
+      }
+      dlgAsk = { mode: mode, page: b.page, position: b.position, list: dlgList(mode), back: back };
+      setText(dlgHead, mode === "copy" ? "Copy the button to" : "Move the button to");
+      dlgGo.textContent = mode === "copy" ? "Copy" : "Move";
+      options(dlgDev, dlgAsk.list);
+      // The device of this editor first, when it is there.
+      dlgAsk.list.forEach(function (d, i) {
+        if (d.id === dev.id) {
+          dlgDev.value = String(i);
+        }
+      });
+      dlgGames();
+      dlg.showModal();
+      dlgDev.focus();
+    }
+
+    dlgDev.addEventListener("change", dlgGames);
+    dlgCancel.addEventListener("click", function () {
+      dlg.close();
+    });
+    dlg.addEventListener("close", function () {
+      var ask = dlgAsk;
+      dlgAsk = null;
+      if (ask && ask.back && !ask.go && ask.back.isConnected) {
+        ask.back.focus();
+      }
+    });
+    dlgGo.addEventListener("click", function () {
+      var ask = dlgAsk;
+      var d = ask ? ask.list[Number(dlgDev.value)] : null;
+      var p = d ? d.profiles[Number(dlgGame.value)] : null;
+      if (!p) {
+        return;
+      }
+      ask.go = true;
+      dlg.close();
+      place(ask.mode, ask.page, ask.position, d.id, p.id).then(function (done) {
+        // A button that moved away leaves the focus on its place.
+        var gone = done && ask.mode === "move" && ed.page === ask.page;
+        var to = gone ? places[ask.position].node : ask.back;
+        if (to && to.isConnected) {
+          to.focus();
+        }
+      });
+    });
+
     // Loading and saving
 
     function isDirty() {
-      return !!ed.saved && !same(ed.draft, ed.saved.buttons);
+      return !!ed.saved && (ed.others.length > 0 || !same(ed.draft, ed.saved.buttons));
     }
 
     function validAnswer(res) {
@@ -1879,6 +2123,8 @@
       ed.barError = "";
       ed.changed = false;
       ed.errors = {};
+      ed.others = [];
+      ed.flash = "";
       releaseLook();
       draw();
       if (shows(profile)) {
@@ -1923,6 +2169,7 @@
       ed.draft = copy(ed.saved.buttons);
       ed.changed = false;
       ed.errors = {};
+      ed.others = [];
       if (ed.selected >= 0 && !current(ed.selected)) {
         ed.selected = -1;
       }
@@ -1965,9 +2212,16 @@
       var gen = ed.gen;
       var sent = copy(sorted(ed.draft));
       ed.barError = "";
-      ed.saving = api.call("saveDeviceProfile", {
-        device: dev.id, profile: ed.profile, version: ed.saved.version, buttons: sent
-      }).then(function (res) {
+      var mine = { device: dev.id, profile: ed.profile, version: ed.saved.version, buttons: sent };
+      // With other game profiles changed by a move or a copy, every one of
+      // them is saved in one call, this one only when it changed too.
+      var others = ed.others.slice();
+      var mineToo = others.length === 0 || !same(ed.draft, ed.saved.buttons);
+      var sides = (mineToo ? [mine] : []).concat(others.map(function (o) {
+        return { device: o.device, profile: o.profile, version: o.version, buttons: copy(sorted(o.buttons)) };
+      }));
+      var asked = others.length === 0 ? api.call("saveDeviceProfile", mine) : api.call("saveDeviceProfiles", { sides: sides });
+      ed.saving = asked.then(function (res) {
         ed.saving = null;
         if (gen !== ed.gen) {
           return false;
@@ -1976,7 +2230,14 @@
         if (res.ok) {
           ed.errors = {};
           ed.changed = false;
-          ed.saved.version = str(res.version);
+          ed.others = ed.others.filter(function (o) {
+            return others.indexOf(o) < 0;
+          });
+          if (others.length === 0) {
+            ed.saved.version = str(res.version);
+          } else if (mineToo && Array.isArray(res.versions)) {
+            ed.saved.version = str(res.versions[0]);
+          }
           ed.saved.buttons = sent;
           ed.notes = saveNotes(res, atRest());
           if (dev.notes) {
@@ -1992,10 +2253,26 @@
           draw();
           // The file's new version, for the next Save; Discard loads it.
           load();
+          // The same for the other game profiles: Save then replaces what
+          // changed there with what the move or copy made of it.
+          others.forEach(function (o) {
+            api.call("deviceProfile", { device: o.device, profile: o.profile }).then(function (r) {
+              if (gen === ed.gen && validAnswer(r) && ed.others.indexOf(o) >= 0) {
+                o.version = str(r.version);
+              }
+            }, function () {});
+          });
           return false;
         }
         if (Array.isArray(res.errors) && res.errors.length > 0) {
-          showErrors(res.errors);
+          // A button of another game profile is not shown here: its
+          // problem goes in the bar.
+          if (others.length === 0 || (mineToo && res.side === 0)) {
+            showErrors(res.errors);
+          } else {
+            ed.barError = api.plainError("Could not save", str((res.errors[0] || {}).message) || "Commander did not say why");
+            draw();
+          }
           return false;
         }
         ed.barError = api.plainError("Could not save", str(res.error) || "Commander did not say why");
@@ -2023,6 +2300,7 @@
       save: save,
       discard: discard,
       changeSelected: changeSelected,
+      dropOn: dropOn,
       // stopRecording ends a key recording, for when the tab is left.
       stopRecording: function () {
         stopRecording(false);

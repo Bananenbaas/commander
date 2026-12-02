@@ -307,6 +307,31 @@
     return str(g.name) || str(g.program) || "Game profile";
   }
 
+  // buttonTargets are the devices a button can be copied or moved to, with
+  // their game profiles, for the button editors: the KB7's profiles as its
+  // row above the grid names them, and Desktop and the game profiles of the
+  // DisplayPad while the sidebar lists it.
+  function buttonTargets() {
+    var st = app.state || {};
+    var out = [];
+    if (!str(st.loadError) && profiles().length > 0) {
+      out.push({
+        id: "kb7", name: "KB7", profiles: profiles().map(function (p) {
+          return { id: p.number, name: profileLabel(p.number) };
+        })
+      });
+    }
+    if (padListed()) {
+      var desk = st.desktop || {};
+      out.push({
+        id: "displaypad", name: "DisplayPad", profiles: [{ id: "desktop", name: str(desk.name) || "Desktop" }].concat(games().map(function (g) {
+          return { id: str(g.id), name: gameName(g) };
+        }))
+      });
+    }
+    return out;
+  }
+
   // activeGame is the index of the game profile that is active now, as
   // Commander reports it (the game started last, whatever it does with the
   // keyboard), or -1 for Desktop.
@@ -1394,6 +1419,10 @@
       if (live) {
         c.appendChild(el("span", "sr-only", ", on the keyboard now"));
       }
+      // A button dragged from the grid onto the chip moves there.
+      if (editor) {
+        editor.dropOn(c, p.number);
+      }
       c.addEventListener("click", function () {
         if (p.number === app.kb7Profile) {
           return;
@@ -2083,7 +2112,7 @@
   if (window.CommanderButtons) {
     editor = window.CommanderButtons.create({
       call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
-      atRest: atRest
+      atRest: atRest, targets: buttonTargets
     });
   }
   if (window.CommanderLighting) {
@@ -2130,7 +2159,8 @@
       state: function () {
         return app.state;
       },
-      active: padActive
+      active: padActive,
+      targets: buttonTargets
     });
   }
   if (window.CommanderDefaults) {

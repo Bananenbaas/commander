@@ -883,6 +883,18 @@ button.chip:hover { color: var(--text); }
   background: var(--glow);
 }
 
+/* A game profile's tab that takes a button dragged from the grid. */
+.chip.drop {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+  background: var(--glow);
+}
+
+/* The dialog of Copy to... and Move to...: the work dialog's look, with a
+   field for the device and one for the game profile. */
+.bdialog .binput { display: block; width: 100%; margin: 6px 0 14px; }
+.bdialog .bacts { margin-top: 6px; }
+
 .bpictures { margin-top: 10px; }
 
 .bpanel {

@@ -770,6 +770,10 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 		return s.saveDeviceProfile(args)
 	case "saveDisplayPad":
 		return s.padCall(call, args, s.saveDisplayPad)
+	case "placeButton":
+		return s.placeButton(args)
+	case "saveDeviceProfiles":
+		return s.saveDeviceProfiles(args)
 	case "renderButton":
 		return s.renderButton(args)
 	case "importPicture":
