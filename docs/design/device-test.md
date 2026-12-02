@@ -125,3 +125,36 @@ Where the code lives (a new `screen/cmd/devicetest` using `internal/hidpp`
 and `internal/device`), names, the tests (a fake transport that records
 every request, and a test that nothing outside the table is sent), and how
 the HID collections are listed on Windows.
+
+## Razer devices (approved by the owner on 2026-12-02)
+
+Razer has published no USB protocol; its Chroma SDK talks to Razer's own
+Windows service. OpenRazer (github.com/openrazer/openrazer, GPL-2.0-or-later)
+describes the protocol of about 125 keyboards and 120 mice, taken by its
+authors from USB captures of Razer's software, as this project does. It is
+the source for this part and is named in the docs and the code.
+
+- A device with vendor id `1532` whose product id OpenRazer lists is read
+  through its 90-byte feature report (report id 0; status, transaction id,
+  remaining packets, protocol type, data size, command class, command id,
+  80 argument bytes, a CRC that is the XOR of bytes 2 to 87). The interface
+  and the transaction id per product come from OpenRazer's tables; the wait
+  between the request and the answer as OpenRazer has it (600 us for
+  keyboards and mice, longer for receivers).
+- Only these reads (class, id): firmware version (00, 81), device mode
+  (00, 84), keyboard layout (00, 86), polling rate (00, 85) and the newer
+  one (00, C0), DPI (04, 85), DPI stages (04, 86), battery (07, 80),
+  charging (07, 84), idle time (07, 83), low battery threshold (07, 81), LED
+  brightness (03, 83) and matrix brightness (0F, 84) for the LED ids
+  OpenRazer names for that product. The program refuses anything else, and a
+  test pins the list.
+- Never: the serial number (00, 82), any command whose id has bit 7 clear
+  (all of them change something), pairing commands.
+- A Razer product id OpenRazer does not list gets only the Windows part,
+  like any other device: nothing is sent to it.
+
+One more text, approved:
+
+| When | Text |
+|---|---|
+| A Razer device that does not answer | The device did not answer. Switch it on, and close Razer Synapse if it is running. |
