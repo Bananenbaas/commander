@@ -18,6 +18,7 @@
   var LOCK = "Picture while the PC is locked";
   var LOCK_NOTE = "Shown over all twelve screens while Windows is locked. Without a picture they are black.";
   var NO_PICTURE = "No picture chosen yet.";
+  var NONE_OWN = "No buttons of its own yet. The DisplayPad shows Desktop's buttons while this game profile is active.";
   var TABS = [
     { id: "buttons", label: "Buttons" },
     { id: "screen", label: "Screen" }
@@ -121,6 +122,12 @@
           // The KB7's lines about a backup, without its other lines.
           var more = api.buttons.logic.saveNotes({ change: "none", backups: res.backups, migrated: false }, true).slice(1);
           return lines.concat(more);
+        },
+        line: function (res, profile) {
+          // A game profile without buttons of its own shows Desktop's; the
+          // grid stays editable, and a button gives it its own.
+          var none = !Array.isArray(res.buttons) || res.buttons.length === 0;
+          return profile !== "desktop" && none ? NONE_OWN : "";
         }
       }
     }) : null;

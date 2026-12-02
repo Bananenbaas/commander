@@ -219,9 +219,10 @@
 
   // A device's buttons: the KB7's three pages of twelve places in three
   // columns, unless the page that makes the editor gives another device
-  // (api.device: id, columns, places, its one page, a grid class and notes
-  // for the lines after a save).
-  var KB7 = { id: "kb7", columns: COLUMNS, places: PLACES, pages: PAGES, hasPlace: hasPlace, gridClass: "", pictures: true, notes: null };
+  // (api.device: id, columns, places, its one page, a grid class, notes
+  // for the lines after a save and line(saved, profile), a note under the
+  // grid about the profile as saved).
+  var KB7 = { id: "kb7", columns: COLUMNS, places: PLACES, pages: PAGES, hasPlace: hasPlace, gridClass: "", pictures: true, notes: null, line: null };
 
   function deviceOf(d) {
     if (!d || typeof d !== "object") {
@@ -238,7 +239,8 @@
       },
       gridClass: d.gridClass || "",
       pictures: false,
-      notes: typeof d.notes === "function" ? d.notes : null
+      notes: typeof d.notes === "function" ? d.notes : null,
+      line: typeof d.line === "function" ? d.line : null
     };
   }
 
@@ -328,10 +330,14 @@
     // The KB7 holds 15 pictures; the count is the KB7's alone.
     var pictures = el("p", "note bpictures");
     pictures.hidden = !dev.pictures;
+    // The device's own note about the profile, when it has one.
+    var devLine = el("p", "note");
+    devLine.hidden = true;
 
     left.appendChild(pageChips);
     left.appendChild(grid);
     left.appendChild(pictures);
+    left.appendChild(devLine);
 
     // The edit panel to the right of the grid. panelShow is the one place
     // that hears of a change of the selected button.
@@ -582,6 +588,11 @@
           pictures.textContent = text;
         }
       }
+      var line = ready && dev.line ? str(dev.line(ed.saved, ed.profile)) : "";
+      if (devLine.textContent !== line) {
+        devLine.textContent = line;
+      }
+      devLine.hidden = !line;
       drawBar();
       var b = selectedButton();
       panelShow(b, b ? ed.errors[b.page + ":" + b.position] || [] : []);

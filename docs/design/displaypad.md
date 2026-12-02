@@ -148,3 +148,30 @@ the KB7's size).
   pictures.
 - Base Camp counts as running when one of its five programs runs;
   `BaseCamp.Service.exe` is the program of its service.
+
+### Desktop's buttons for a game profile without its own (approved 2026-12-02)
+
+- A game profile without DisplayPad buttons of its own (no
+  `displaypad/<game>.toml`, or one without buttons) shows Desktop's buttons
+  while it is active. Once it has at least one button of its own it shows
+  only its own twelve places; empty places stay empty. Removing all its
+  buttons makes it show Desktop's again. Desktop always shows its own.
+- The loop follows this for the pictures it sends and the steps a key
+  press runs (`layout.Pad.ShownFile`). Two game profiles that both show
+  Desktop's buttons show the same file, so a switch between them sends
+  nothing; a switch that changes the file sends all twelve, and a save
+  that changes it (a first button, or the last one removed) too.
+- The game profile page, under "What each device does", has plain rows
+  below the KB7's, in its style: the DisplayPad's for a game profile other
+  than Desktop while the sidebar lists the DisplayPad, and the G703's for
+  every game profile while the sidebar lists the G703. The `gameProfile`
+  call says which DisplayPad row (`displaypad`: `own` or `desktop`).
+- The DisplayPad page keeps the grid of such a game profile empty and
+  editable (adding a button gives it its own) and shows a note under it.
+
+| Place | Text |
+|---|---|
+| Game profile page, DisplayPad row | DisplayPad · Desktop's buttons |
+| Game profile page, DisplayPad row | DisplayPad · own buttons |
+| Game profile page, G703 row | G703 · (don't switch) |
+| DisplayPad page, game profile without buttons of its own | No buttons of its own yet. The DisplayPad shows Desktop's buttons while this game profile is active. |

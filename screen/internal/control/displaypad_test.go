@@ -114,6 +114,43 @@ func TestPadButtonsRoundTrip(t *testing.T) {
 	}
 }
 
+// TestGameProfileSaysWhoseDisplayPadButtons: a game profile without buttons
+// of its own shows Desktop's, with one it shows its own, and Desktop is not
+// asked.
+func TestGameProfileSaysWhoseDisplayPadButtons(t *testing.T) {
+	s := newService(t, (&fake{}).deps(writeFolder(t)))
+	if m := call(t, s, "gameProfile", `{"id":"games/sc.toml"}`); m["displaypad"] != nil {
+		t.Fatalf("without a DisplayPad loop: %v", m["displaypad"])
+	}
+	s, _ = padService(t)
+	if m := call(t, s, "gameProfile", `{"id":"games/sc.toml"}`); m["displaypad"] != "desktop" {
+		t.Fatalf("without buttons: %v", m["displaypad"])
+	}
+	if m := call(t, s, "gameProfile", `{"id":""}`); m["displaypad"] != "desktop" {
+		t.Fatalf("a new game profile: %v", m["displaypad"])
+	}
+	if m := call(t, s, "gameProfile", `{"id":"desktop"}`); m["displaypad"] != nil {
+		t.Fatalf("Desktop: %v", m["displaypad"])
+	}
+	m := call(t, s, "deviceProfile", `{"device":"displaypad","profile":"games/sc.toml"}`)
+	save := func(buttons string) {
+		t.Helper()
+		res := call(t, s, "saveDeviceProfile", `{"device":"displaypad","profile":"games/sc.toml","version":"`+m["version"].(string)+`","buttons":[`+buttons+`]}`)
+		if res["ok"] != true {
+			t.Fatalf("save: %v", res)
+		}
+		m["version"] = res["version"]
+	}
+	save(`{"page":1,"position":7,"title":"Gear","steps":[{"keys":["N"]}]}`)
+	if m := call(t, s, "gameProfile", `{"id":"games/sc.toml"}`); m["displaypad"] != "own" {
+		t.Fatalf("with one button: %v", m["displaypad"])
+	}
+	save(``)
+	if m := call(t, s, "gameProfile", `{"id":"games/sc.toml"}`); m["displaypad"] != "desktop" {
+		t.Fatalf("with its buttons removed: %v", m["displaypad"])
+	}
+}
+
 func TestPadButtonErrors(t *testing.T) {
 	s, reloads := padService(t)
 	m := call(t, s, "deviceProfile", `{"device":"displaypad","profile":"desktop"}`)

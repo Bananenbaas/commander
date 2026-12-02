@@ -2095,7 +2095,10 @@
   if (window.CommanderGames) {
     game = window.CommanderGames.create({
       call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
-      onSaved: gameSaved, onDeleted: gameDeleted, openProfile: openProfile
+      onSaved: gameSaved, onDeleted: gameDeleted, openProfile: openProfile,
+      listed: function (id) {
+        return id === "g703" ? mouseListed() : id === "displaypad" && padListed();
+      }
     });
   }
   if (window.CommanderProfile) {

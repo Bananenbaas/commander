@@ -23,6 +23,88 @@ var padTexts = []string{
 	`"No picture chosen yet."`,
 	`"Saved. It goes to the DisplayPad when it is connected."`,
 	`"Could not send the pictures to the DisplayPad. The reason is in the log."`,
+	// Approved 2026-12-02: a game profile without buttons of its own.
+	`"No buttons of its own yet. The DisplayPad shows Desktop's buttons while this game profile is active."`,
+}
+
+// gameDeviceRows are the rows under the KB7's on a game profile's page, as
+// the owner approved them on 2026-12-02.
+var gameDeviceRows = []string{
+	`"DisplayPad ` + jsDot + ` Desktop's buttons"`,
+	`"DisplayPad ` + jsDot + ` own buttons"`,
+	`"G703 ` + jsDot + ` (don't switch)"`,
+}
+
+// TestGameProfileDeviceRows: the DisplayPad's row only for a game profile
+// other than Desktop, the G703's for every one, each only while the
+// sidebar lists the device, as plain rows in the KB7 row's style.
+func TestGameProfileDeviceRows(t *testing.T) {
+	js := page(t, "games.js")
+	for _, want := range gameDeviceRows {
+		if !strings.Contains(js, want) {
+			t.Errorf("games.js lacks %s", want)
+		}
+	}
+	for _, want := range []string{
+		`if (!desktop && listed("displaypad") && (pad === "own" || pad === "desktop")) {`,
+		`if (listed("g703")) {`,
+		`var row = el("div", "row gdevice");`,
+		`row.appendChild(el("span", "gdevice-name", text.slice(0, at)));`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("games.js lacks %s", want)
+		}
+	}
+	// No new controls: the rows are text only.
+	rows := js[strings.Index(js, "function deviceRows("):strings.Index(js, "function choiceValue(")]
+	for _, control := range []string{`"select"`, `"button"`, `"input"`} {
+		if strings.Contains(rows, control) {
+			t.Errorf("the device rows make a %s", control)
+		}
+	}
+	app := page(t, "app.js")
+	if want := `return id === "g703" ? mouseListed() : id === "displaypad" && padListed();`; !strings.Contains(app, want) {
+		t.Errorf("app.js lacks %s", want)
+	}
+	// Every literal of games.js that names one of these devices is one of
+	// the approved rows.
+	allowed := map[string]bool{}
+	for _, s := range gameDeviceRows {
+		allowed[strings.ReplaceAll(strings.Trim(s, `"`), jsDot, "u00b7")] = true
+	}
+	for _, lit := range jsStrings(t, "games.js", js) {
+		if !isText(lit) || allowed[lit] {
+			continue
+		}
+		if strings.Contains(lit, "DisplayPad") || strings.Contains(lit, "G703") {
+			t.Errorf("games.js says %q, which is not an approved text", lit)
+		}
+	}
+}
+
+// TestDisplayPadNoteWithoutOwnButtons: the note shows under the grid of a
+// game profile other than Desktop that has no buttons saved, through the
+// editor's line for the device.
+func TestDisplayPadNoteWithoutOwnButtons(t *testing.T) {
+	js := page(t, "displaypad.js")
+	for _, want := range []string{
+		"line: function (res, profile) {",
+		`return profile !== "desktop" && none ? NONE_OWN : "";`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("displaypad.js lacks %s", want)
+		}
+	}
+	buttons := page(t, "buttons.js")
+	for _, want := range []string{
+		`line: typeof d.line === "function" ? d.line : null`,
+		"var line = ready && dev.line ? str(dev.line(ed.saved, ed.profile)) : \"\";",
+		"left.appendChild(devLine);",
+	} {
+		if !strings.Contains(buttons, want) {
+			t.Errorf("buttons.js lacks %s", want)
+		}
+	}
 }
 
 func TestDisplayPadPageTexts(t *testing.T) {

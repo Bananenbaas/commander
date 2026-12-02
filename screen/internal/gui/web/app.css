@@ -1445,6 +1445,8 @@ button.chip:hover { color: var(--text); }
   text-transform: uppercase;
 }
 
+.gdevices .gdevice { margin-top: 12px; }
+
 .gline {
   margin: 18px 0 0;
   color: var(--text-muted);

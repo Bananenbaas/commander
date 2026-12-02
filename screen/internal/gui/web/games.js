@@ -8,6 +8,10 @@
 (function () {
   var SLOTS = 5; // the KB7 has five profiles
   var NONE = "none"; // the "(don't switch)" choice of a device
+  // The rows of the devices that have no choice here, under the KB7's.
+  var PAD_DESKTOP = "DisplayPad \u00b7 Desktop's buttons";
+  var PAD_OWN = "DisplayPad \u00b7 own buttons";
+  var G703_ROW = "G703 \u00b7 (don't switch)";
 
   // Draft logic: plain functions, no page involved.
 
@@ -93,6 +97,22 @@
     return out;
   }
 
+  // deviceRows are the plain rows under the KB7's: the DisplayPad's for a
+  // game profile other than Desktop, from the gameProfile answer's
+  // "displaypad", and the G703's for every game profile. listed(id) says
+  // whether the sidebar lists the device.
+  function deviceRows(res, desktop, listed) {
+    var out = [];
+    var pad = res && res.displaypad;
+    if (!desktop && listed("displaypad") && (pad === "own" || pad === "desktop")) {
+      out.push(pad === "own" ? PAD_OWN : PAD_DESKTOP);
+    }
+    if (listed("g703")) {
+      out.push(G703_ROW);
+    }
+    return out;
+  }
+
   function choiceValue(kb7) {
     return typeof kb7 === "number" ? String(kb7) : NONE;
   }
@@ -142,6 +162,7 @@
     tidy: tidy,
     programChoices: programChoices,
     profileChoices: profileChoices,
+    deviceRows: deviceRows,
     saveNotes: saveNotes,
     deleteNotes: deleteNotes
   };
@@ -149,7 +170,8 @@
   // The editor: one for the window's life, shown on the page of the game it
   // holds. api: call, el, plainError, onDirtyChange, and
   // onSaved(oldId, newId) when a save gives the game another id,
-  // onDeleted() after a delete, openProfile(n) for an Edit link.
+  // onDeleted() after a delete, openProfile(n) for an Edit link,
+  // listed(id) whether the sidebar lists the device with that id.
 
   function create(api) {
     var el = api.el;
@@ -304,6 +326,11 @@
     add(devRow, kb7Label, kb7In, editBtn);
     devSec.card.appendChild(devRow);
     var kb7Shape = null;
+    // The other devices: plain rows in the KB7 row's style, the device's
+    // name and then what it does.
+    var otherRows = el("div", "gdevices");
+    devSec.card.appendChild(otherRows);
+    var otherShape = null;
 
     var endLine = el("p", "gline");
 
@@ -413,6 +440,21 @@
           }
         });
         editBtn.setAttribute("aria-label", "Edit " + label);
+      }
+      var listed = typeof api.listed === "function" ? api.listed : function () {
+        return false;
+      };
+      var rows = deviceRows(ed.saved, ed.desktop, listed);
+      var shape = JSON.stringify(rows);
+      if (shape !== otherShape) {
+        otherShape = shape;
+        otherRows.replaceChildren.apply(otherRows, rows.map(function (text) {
+          var at = text.indexOf(" \u00b7 ");
+          var row = el("div", "row gdevice");
+          row.appendChild(el("span", "gdevice-name", text.slice(0, at)));
+          row.appendChild(el("span", "", text.slice(at + 1)));
+          return row;
+        }));
       }
     }
 

@@ -14,7 +14,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
   confirm) and kept in `displaypad/<game profile>.toml`. Commander starts
   the DisplayPad, sends the pictures of the active game profile one key at
   a time (all twelve when a game starts or ends, the changed ones after a
-  save) and runs a button's steps when its key is pressed. The Screen tab
+  save) and runs a button's steps when its key is pressed. A game profile
+  without DisplayPad buttons of its own shows Desktop's while it is active;
+  once it has one it shows only its own twelve places. A switch between two
+  game profiles that both show Desktop's sends nothing. The game profile
+  page says which under "What each device does" ("DisplayPad · Desktop's
+  buttons" or "own buttons", and "G703 · (don't switch)"), and the
+  DisplayPad page says it under an empty grid. The Screen tab
   sets the brightness and a picture shown over the whole DisplayPad while
   Windows is locked (black without one), kept in
   `displaypad/settings.toml`. While Base Camp runs, Commander leaves the
