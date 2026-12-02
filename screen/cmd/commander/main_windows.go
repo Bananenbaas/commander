@@ -59,6 +59,11 @@ func commander(args []string) int {
 	// no supervisor and no tray, and has a log of its own. The settings
 	// are read only for a start without a folder.
 	parsed, parseErr := parseStart(args, portableConfig(exe), appdata.LoadFolder)
+	// The installer's switch shows no window, also when its arguments are
+	// wrong, and writes only the user's settings, never portable ones.
+	if errors.Is(parseErr, errBadSetup) || (parseErr == nil && parsed.setup != nil) {
+		return setupMain(args, exe, parsed.setup)
+	}
 	if parseErr == nil && parsed.portable {
 		// Settings, logs and WebView2's data stay in the portable folder.
 		appdata.SetPortable(portableHome(parsed.dir))
@@ -392,6 +397,40 @@ func commander(args []string) int {
 	return 0
 }
 
+// setupMain is commander.exe --setup, which the installer runs hidden and
+// waits for: it writes the settings and the Run value as sa says, logs what
+// it did and returns the exit code, 0 when every step worked. sa is nil when
+// the arguments were not usable. It shows nothing.
+func setupMain(args []string, exe string, sa *setupArgs) int {
+	logw, err := appdata.OpenLog()
+	out := io.Discard
+	if err == nil {
+		defer logw.Close()
+		out = logw
+	}
+	logf := log.New(out, "", 0).Printf
+	logf("Commander %s setup", version)
+	if sa == nil {
+		logf("setup: unusable arguments: %q", args)
+		return 1
+	}
+	err = runSetup(*sa, setupDeps{
+		exe:              exe,
+		saveFolder:       appdata.SaveFolder,
+		saveCheckUpdates: appdata.SaveCheckUpdates,
+		enabled:          autostart.Enabled,
+		enable:           autostart.Enable,
+		disable:          autostart.Disable,
+		logf:             logf,
+	})
+	if err != nil {
+		logf("setup not finished: %v", err)
+		return 1
+	}
+	logf("setup done")
+	return 0
+}
+
 // menu builds the tray menu; padReload has the DisplayPad's loop read the
 // configuration again, openWindow is what Open Commander runs, and updates
 // are the items for updates, put after Start with Windows.
@@ -445,10 +484,6 @@ func menu(sup *supervisor.Supervisor, padReload func(), dir, exe string, logf fu
 		}},
 	}...)
 }
-
-// errNoExe means os.Executable failed, so nothing that needs the program's
-// own path can be done.
-var errNoExe = errors.New("Commander cannot find its own program file")
 
 // toggleAutostart switches starting with Windows on or off.
 func toggleAutostart(exe, dir string, logf func(string, ...any)) {

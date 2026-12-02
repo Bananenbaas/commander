@@ -73,6 +73,10 @@ func changedText(by string) string {
 	return text + " Open Commander to choose what to do."
 }
 
+// errNoExe means os.Executable failed, so nothing that needs the program's
+// own path can be done.
+var errNoExe = errors.New("Commander cannot find its own program file")
+
 // errNoFolder means Commander was not told which folder to use.
 var errNoFolder = errors.New("no configuration folder")
 
@@ -104,6 +108,9 @@ type startArgs struct {
 	// window is set by --window: run Commander's window, which connects to
 	// the Commander already running. It takes no other argument.
 	window bool
+	// setup is set by the installer's --setup (see setup.go); nothing else
+	// is then set.
+	setup *setupArgs
 }
 
 // parseStart reads the arguments: an optional folder and an optional
@@ -118,8 +125,16 @@ type startArgs struct {
 //
 // A second folder, an unknown flag, --updated-from without a value or
 // --window with anything else gives errBadArgs; no folder from any of them
-// gives errNoFolder.
+// gives errNoFolder. Arguments with --setup are the installer's (parseSetup),
+// with neither the folder next to the program nor the settings.
 func parseStart(args []string, portable string, saved func() (string, error)) (startArgs, error) {
+	if hasSetup(args) {
+		sa, err := parseSetup(args)
+		if err != nil {
+			return startArgs{}, err
+		}
+		return startArgs{setup: &sa}, nil
+	}
 	var st startArgs
 	folders := 0
 	for i := 0; i < len(args); i++ {
