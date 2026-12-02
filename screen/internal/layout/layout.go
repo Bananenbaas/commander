@@ -186,9 +186,24 @@ var defaultColor = color.NRGBA{R: 0x00, G: 0xAA, B: 0xFF, A: 0xFF}
 // maxProfile is the highest of the keyboard's five profiles.
 const maxProfile = 4
 
-// Load reads every *.toml file directly in dir, sorted by name.
+// Load reads every *.toml file directly in dir, sorted by name. A folder
+// without any is a configuration without profiles: Commander starts in a new,
+// empty configuration folder with nothing set up.
 func Load(dir string) (*Config, error) {
 	return LoadWith(dir, nil)
+}
+
+// LoadLayouts is Load for kb7screen's commands, which have nothing to do in a
+// folder without layout files: such a folder is an error.
+func LoadLayouts(dir string) (*Config, error) {
+	cfg, err := Load(dir)
+	if err != nil {
+		return nil, err
+	}
+	if len(cfg.Profiles) == 0 {
+		return nil, fmt.Errorf("no *.toml layout files in %s", cfg.Dir)
+	}
+	return cfg, nil
 }
 
 // LoadWith loads dir as Load does, but takes the bytes of the files named in
@@ -222,9 +237,6 @@ func LoadWith(dir string, files map[string][]byte) (*Config, error) {
 		}
 	}
 	sort.Strings(names)
-	if len(names) == 0 {
-		return nil, fmt.Errorf("no *.toml layout files in %s", abs)
-	}
 	cfg := &Config{Dir: abs}
 	owner := map[byte]string{}
 	for _, name := range names {

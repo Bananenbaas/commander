@@ -161,7 +161,7 @@ func doRead(c command, stdout io.Writer) error {
 }
 
 func doPreview(c command, stdout io.Writer) error {
-	cfg, err := layout.Load(c.config)
+	cfg, err := layout.LoadLayouts(c.config)
 	if err != nil {
 		return err
 	}
@@ -252,7 +252,7 @@ func applied(stdout io.Writer, dir string, rest bool, err error) error {
 }
 
 func doApply(c command, stdout io.Writer) error {
-	cfg, err := layout.Load(c.config)
+	cfg, err := layout.LoadLayouts(c.config)
 	if err != nil {
 		return err
 	}
@@ -663,6 +663,9 @@ func doRun(c command, stderr io.Writer) error {
 	var mu sync.Mutex
 	var failed string
 	s, err := supervisor.New(c.config, supervisor.Options{
+		// An empty folder fails here as in apply; only Commander starts
+		// without layout files.
+		Load: layout.LoadLayouts,
 		Logf: func(format string, args ...any) {
 			fmt.Fprintf(stderr, "%s %s\n", time.Now().Format("15:04:05"), fmt.Sprintf(format, args...))
 		},

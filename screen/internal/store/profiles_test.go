@@ -403,6 +403,23 @@ func TestNewProfile(t *testing.T) {
 	}
 }
 
+// The first profile of a new, empty configuration folder, as the installer
+// leaves it.
+func TestNewProfileInAnEmptyFolder(t *testing.T) {
+	dir := t.TempDir()
+	n, res, err := NewProfile(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 0 || res.Change != Apply || !res.Written {
+		t.Errorf("slot %d, result %+v", n, res)
+	}
+	cfg, err := layout.Load(dir)
+	if err != nil || len(cfg.Profiles) != 1 || cfg.Profiles[0].Number != 0 {
+		t.Fatalf("after the first profile: %+v, %v", cfg, err)
+	}
+}
+
 func TestNewProfileFileNameClash(t *testing.T) {
 	dir := folder(t, map[string]string{
 		"kb7-2.toml": "profile = 0\n",

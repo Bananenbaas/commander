@@ -64,7 +64,7 @@ func (c lightCanvas) pixel(pt light.Point) (x, y int) {
 }
 
 func doLightPreview(c command, stdout io.Writer) error {
-	cfg, err := layout.Load(c.config)
+	cfg, err := layout.LoadLayouts(c.config)
 	if err != nil {
 		return err
 	}

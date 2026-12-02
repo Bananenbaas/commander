@@ -236,7 +236,7 @@ func TestLoadErrors(t *testing.T) {
 			[]string{"a.toml", "profile"}},
 		{"empty action", map[string]string{"a.toml": "profile = 0\n[[button]]\npage = 1\nposition = 2\naction = []\n"},
 			[]string{"a.toml", "action"}},
-		{"no files", map[string]string{}, []string{"toml"}},
+		// An empty folder is not an error for Load: see TestLoadEmptyFolder.
 	}
 	for _, c := range cases {
 		_, err := Load(folder(t, c.files))
