@@ -120,6 +120,19 @@ func TestLiveSendIsWhatGHubSent(t *testing.T) {
 	}
 }
 
+// A one colour as Commander writes it, with 00 after R G B, is sent with
+// 02 there, as G HUB sent it.
+func TestLiveSendOneColourAsGHub(t *testing.T) {
+	fm := measured(t)
+	fm.Sectors[1] = withSector(fm.Sectors[1], 219, 0x01, 0x64, 0xc6, 0xc6, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00)
+	o := mousetest.Owner(t, fm)
+	saveButton(t, o)
+	got := liveSent(fm)
+	if len(got) != 2 || !bytes.Equal(got[1], report(capturedColour)) {
+		t.Fatalf("sent live:\n% x\nwant for the logo\n% x", got, report(capturedColour))
+	}
+}
+
 // The position is the one the mouse lists for the effect, not a fixed one.
 func TestLiveSendLooksThePositionUp(t *testing.T) {
 	fm := measured(t)

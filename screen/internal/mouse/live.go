@@ -59,6 +59,11 @@ func (o *Owner) sendLive(d *hidpp.Device, data []byte) {
 		}
 		var params [hidpp.ZoneEffectParams]byte
 		copy(params[:], raw[1:])
+		if l.Mode == g703.LEDFixed {
+			// G HUB sends a one colour with 02 after R G B, as measured;
+			// the profile entry has 00 there.
+			params[3] = 0x02
+		}
 		if err := d.SetZoneEffect(z.zone, byte(at), params); err != nil {
 			o.logf("mouse: zone %d could not be sent live: %v", z.zone, err)
 			if gone(err) {
