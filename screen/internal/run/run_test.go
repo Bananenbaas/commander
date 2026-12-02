@@ -15,6 +15,7 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/device"
+	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/keyboard"
 	"github.com/Bananenbaas/commander/screen/internal/keys"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
@@ -216,6 +217,10 @@ type harness struct {
 	screenErr func(call string, n int) error
 	screenN   map[string]int
 	screenAt  []time.Duration // when each screen read began
+
+	// The game profile switched to by hand, set before Run starts; nil:
+	// none, and a "Switch game profile" step fails.
+	sw *gameswitch.Switch
 }
 
 // namedKB is a fake keyboard that can tell its profile names.
@@ -252,10 +257,15 @@ func test(t *testing.T, f func(h *harness)) {
 }
 
 func (h *harness) deps() Deps {
+	exec := &action.Executor{In: injector{h}, L: injector{h}}
+	if h.sw != nil {
+		exec.Game = h.sw.SwitchTo
+	}
 	return Deps{
 		Open:     h.open,
 		Running:  h.runningNow,
-		Exec:     &action.Executor{In: injector{h}, L: injector{h}},
+		Exec:     exec,
+		Switch:   h.sw,
 		Poll:     h.poll,
 		Logf:     h.logf,
 		Light:    h.engine,

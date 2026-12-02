@@ -518,6 +518,72 @@ func TestBatteryTrayRoundTrip(t *testing.T) {
 	}
 }
 
+// TestFollowRoundTrip: "Follow the profile of" is None until it is saved,
+// comes back as saved, keeps the other settings and refuses an unknown
+// device.
+func TestFollowRoundTrip(t *testing.T) {
+	setDirs(t)
+	if got, err := LoadFollow(); err != nil || got != "none" {
+		t.Fatalf("LoadFollow = %q, %v; want \"none\", nil", got, err)
+	}
+	if err := SaveFolder(`C:\cfg`); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveTheme("dark"); err != nil {
+		t.Fatal(err)
+	}
+	path, _ := settingsPath()
+	if raw, _ := os.ReadFile(path); strings.Contains(string(raw), "follow") {
+		t.Errorf("a settings file written before the choice names it:\n%s", raw)
+	}
+	for _, d := range []string{"kb7", "none", "kb7"} {
+		if err := SaveFollow(d); err != nil {
+			t.Fatalf("SaveFollow(%q): %v", d, err)
+		}
+		if got, err := LoadFollow(); err != nil || got != d {
+			t.Fatalf("LoadFollow = %q, %v; want %q", got, err, d)
+		}
+	}
+	if dir, _ := LoadFolder(); dir != `C:\cfg` {
+		t.Errorf("folder = %q, want it kept", dir)
+	}
+	if th, _ := LoadTheme(); th != "dark" {
+		t.Errorf("theme = %q, want it kept", th)
+	}
+	if raw, _ := os.ReadFile(path); !strings.Contains(string(raw), `follow = "kb7"`) {
+		t.Errorf("settings file lacks follow = \"kb7\":\n%s", raw)
+	}
+	// The battery icon and the device followed share the file.
+	if err := SaveBatteryTray("g703"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := LoadFollow(); got != "kb7" {
+		t.Errorf("LoadFollow = %q after saving the battery icon, want kb7", got)
+	}
+	if err := SaveFollow("none"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := LoadBatteryTray(); got != "g703" {
+		t.Errorf("battery_tray = %q after saving the device followed, want it kept", got)
+	}
+	if err := SaveFollow("kb7"); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveFollow("g703"); err == nil || !strings.Contains(err.Error(), "g703") {
+		t.Fatalf("SaveFollow(g703) = %v, want an error naming the value", err)
+	}
+	if got, _ := LoadFollow(); got != "kb7" {
+		t.Errorf("LoadFollow = %q after a refused save, want kb7", got)
+	}
+	// A value written by hand that Commander does not know is None.
+	if err := os.WriteFile(path, []byte("follow = \"g703\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := LoadFollow(); err != nil || got != "none" {
+		t.Errorf("LoadFollow = %q, %v for an unknown value; want \"none\"", got, err)
+	}
+}
+
 func TestThemeRefusesUnknown(t *testing.T) {
 	setDirs(t)
 	err := SaveTheme("purple")

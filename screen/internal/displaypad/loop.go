@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
+	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 )
@@ -36,7 +37,10 @@ type Runner interface {
 // follows them, and the DisplayPad's part of the configuration folder.
 type Setup struct {
 	Games []layout.Game
-	Pad   *layout.Pad
+	// Desktop is games/desktop.toml, nil when there is none: its name is
+	// what a switch to Desktop by name looks for.
+	Desktop *layout.Game
+	Pad     *layout.Pad
 }
 
 // Deps is what Run works with.
@@ -80,6 +84,9 @@ type Deps struct {
 	// "displaypad/<game profile>/<position>". It is called from Run's
 	// goroutine and must not wait. Nil: nobody is told.
 	Pressed func(v layout.PluginValue, button string, down bool)
+	// Switch is the game profile switched to by hand, which the KB7's loop
+	// shares; nil: only games switch it.
+	Switch *gameswitch.Switch
 }
 
 // KeyGap is the least time between two pictures of one key sent because a
@@ -122,6 +129,8 @@ type loop struct {
 	down     [Keys]bool
 	held     map[int]action.Chord
 	confirm  *pending
+	switched <-chan struct{} // signalled when a switch by hand is made or ends
+	ownEnd   bool            // this loop's poll ended the switch by hand since switched was last read
 	openMsg  string
 	runMsg   string
 	loadMsg  string
@@ -155,6 +164,11 @@ type pending struct {
 // keys whose pictures changed are sent again, each at most once per
 // KeyGap, and its presses and releases go to Pressed.
 //
+// With d.Switch, a game profile switched to by hand is the active one while
+// that holds, and the keys follow such a switch, and its end, at once. Every
+// poll tells d.Switch which games' programs run, so a game that starts or
+// ends ends the switch.
+//
 // When Windows locks the DisplayPad is started again, the panel goes black
 // and the lock picture is drawn over it; when it unlocks the panel goes
 // black and the twelve pictures come back. Key presses are not acted on
@@ -186,6 +200,9 @@ func Run(ctx context.Context, d Deps) error {
 	}
 	l.setup = &Setup{Pad: &layout.Pad{Brightness: -1, Buttons: map[string][]layout.Button{}}}
 	l.load()
+	var unwatch func()
+	l.switched, unwatch = d.Switch.Watch()
+	defer unwatch()
 	defer l.drop()
 	l.report()
 	next := time.Now()
@@ -260,6 +277,8 @@ func (l *loop) events() {
 			l.reloaded()
 		case <-l.d.Values:
 			l.refresh()
+		case <-l.switched:
+			l.switchedBy()
 		case locked, ok := <-l.d.Locks:
 			if !ok {
 				l.d.Locks = nil
@@ -283,6 +302,8 @@ func (l *loop) idle(ctx context.Context, d time.Duration) {
 		l.reloaded()
 	case <-l.d.Values:
 		l.refresh()
+	case <-l.switched:
+		l.switchedBy()
 	case locked, ok := <-l.d.Locks:
 		if !ok {
 			l.d.Locks = nil
@@ -292,9 +313,28 @@ func (l *loop) idle(ctx context.Context, d time.Duration) {
 	}
 }
 
-// game is the game profile started last among those running; nil for
-// Desktop.
+// switchedBy follows a game profile switched by hand, or such a switch that
+// ended, at once. A switch that the KB7's loop ended, because it saw a game
+// start or end first, is followed by a poll, so that this loop sees that
+// game too before it changes the keys.
+func (l *loop) switchedBy() {
+	own := l.ownEnd
+	l.ownEnd = false
+	if _, ok := l.d.Switch.Get(); !ok && !own {
+		l.poll()
+		return
+	}
+	l.follow()
+}
+
+// game is the game profile switched to by hand while that holds, else the
+// game profile started last among those running; nil for Desktop.
 func (l *loop) game() *layout.Game {
+	if p, ok := l.d.Switch.Get(); ok {
+		if g, found := gameswitch.Find(p, l.setup.Games, l.setup.Desktop); found {
+			return g
+		}
+	}
 	if len(l.order) == 0 {
 		return nil
 	}
@@ -322,12 +362,13 @@ func (l *loop) buttonAt(k int) *layout.Button {
 }
 
 func (l *loop) poll() {
-	names := append([]string(nil), procs.BaseCamp...)
+	var programs []string
 	for _, g := range l.setup.Games {
 		if g.Program != "" {
-			names = append(names, g.Program)
+			programs = append(programs, g.Program)
 		}
 	}
+	names := append(append([]string(nil), procs.BaseCamp...), programs...)
 	running, err := l.running(names)
 	if err != nil {
 		l.logOnce(&l.runMsg, fmt.Sprintf("DisplayPad: checking the running programs: %v", err))
@@ -335,6 +376,9 @@ func (l *loop) poll() {
 	}
 	l.runMsg = ""
 	l.order = layout.StartOrder(l.order, running, l.setup.Games)
+	if l.d.Switch.Seen(programs, running) {
+		l.ownEnd = true
+	}
 	baseCamp := false
 	for _, n := range procs.BaseCamp {
 		baseCamp = baseCamp || running[n]
@@ -361,7 +405,17 @@ func (l *loop) poll() {
 		l.connect()
 		return
 	}
-	if file := l.file(); file != l.shown && !l.locked {
+	l.follow()
+}
+
+// follow sends the twelve pictures of the active game profile when the
+// keys show another's, unless Windows is locked or the DisplayPad is not
+// in use.
+func (l *loop) follow() {
+	if l.t == nil || !l.ready || l.locked {
+		return
+	}
+	if file := l.file(); file != l.shown {
 		l.releaseHeld()
 		l.logf("DisplayPad: showing the buttons of %s", file)
 		l.sendKeys(file, true)

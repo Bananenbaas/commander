@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
+	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 )
@@ -41,6 +42,11 @@ type harness struct {
 	look    func(layout.Button) layout.Button
 	values  chan struct{}
 	pressed func(layout.PluginValue, string, bool)
+
+	// The game profile switched to by hand, set by prepare; nil: none.
+	sw *gameswitch.Switch
+	// steps runs the buttons' steps when prepare sets it; nil: runner.
+	steps Runner
 }
 
 func start(t *testing.T, setup *Setup, prepare func(h *harness)) *harness {
@@ -55,6 +61,10 @@ func start(t *testing.T, setup *Setup, prepare func(h *harness)) *harness {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	h.cancel = cancel
+	var steps Runner = h.runner
+	if h.steps != nil {
+		steps = h.steps
+	}
 	d := Deps{
 		Open: h.pad.Open,
 		Load: func() (*Setup, error) {
@@ -71,7 +81,7 @@ func start(t *testing.T, setup *Setup, prepare func(h *harness)) *harness {
 			}
 			return out, nil
 		},
-		Steps:  h.runner,
+		Steps:  steps,
 		Reload: h.reload,
 		Locks:  h.locks,
 		Status: func(s Status) {
@@ -86,6 +96,7 @@ func start(t *testing.T, setup *Setup, prepare func(h *harness)) *harness {
 		Look:    h.look,
 		Values:  h.values,
 		Pressed: h.pressed,
+		Switch:  h.sw,
 	}
 	go func() {
 		defer close(h.done)

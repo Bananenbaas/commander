@@ -22,6 +22,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/bridge"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
+	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
@@ -57,6 +58,13 @@ type Deps struct {
 	Apply           func()                            // asks the supervisor to send the buttons again; nil does nothing
 	LogPath         string
 	Logf            func(format string, args ...any) // nil discards
+
+	// Follow is the device whose own profile changes switch the game
+	// profile (gameswitch.LeadNone or LeadKB7), SetFollow saves it and
+	// makes it the lead. Nil: the settings say none, and saving one is
+	// refused.
+	Follow    func() (string, error)
+	SetFollow func(string) error
 
 	// Mixer reads the system volume and the programs with sound; ok is
 	// false when there is no audio now. nil: there is no mixer.
@@ -681,8 +689,11 @@ type settingsInfo struct {
 	StartWithWindows bool   `json:"startWithWindows"`
 	CheckUpdates     bool   `json:"checkUpdates"`
 	Theme            string `json:"theme"`
-	Folder           string `json:"folder"`
-	LogPath          string `json:"logPath"`
+	// Follow is the device whose own profile changes switch the game
+	// profile: gameswitch.LeadNone or LeadKB7.
+	Follow  string `json:"follow"`
+	Folder  string `json:"folder"`
+	LogPath string `json:"logPath"`
 	// BatteryTray is the device of the battery icon, "" for Off;
 	// BatteryDevices are the devices offered besides Off.
 	BatteryTray    string          `json:"batteryTray"`
@@ -717,7 +728,16 @@ func (s *Service) settings() (settingsInfo, error) {
 	if err != nil {
 		return settingsInfo{}, fmt.Errorf("settings: %w", err)
 	}
-	return settingsInfo{StartWithWindows: auto, CheckUpdates: upd, Theme: theme, Folder: s.d.Dir, LogPath: s.d.LogPath,
+	follow := gameswitch.LeadNone
+	if s.d.Follow != nil {
+		if follow, err = s.d.Follow(); err != nil {
+			return settingsInfo{}, fmt.Errorf("settings: %w", err)
+		}
+		if !gameswitch.ValidLead(follow) {
+			follow = gameswitch.LeadNone
+		}
+	}
+	return settingsInfo{StartWithWindows: auto, CheckUpdates: upd, Theme: theme, Follow: follow, Folder: s.d.Dir, LogPath: s.d.LogPath,
 		BatteryTray: battery, BatteryDevices: devices}, nil
 }
 
@@ -757,6 +777,7 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 			CheckUpdates     *bool   `json:"checkUpdates"`
 			Theme            *string `json:"theme"`
 			BatteryTray      *string `json:"batteryTray"`
+			Follow           *string `json:"follow"`
 		}
 		if !noArgs(args) {
 			if err := json.Unmarshal(args, &a); err != nil {
@@ -770,6 +791,12 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 			if err := s.checkBatteryTray(*a.BatteryTray); err != nil {
 				return nil, fmt.Errorf("saveSettings: %w", err)
 			}
+		}
+		if a.Follow != nil && !gameswitch.ValidLead(*a.Follow) {
+			return nil, fmt.Errorf("saveSettings: unknown device to follow %q", *a.Follow)
+		}
+		if a.Follow != nil && s.d.SetFollow == nil {
+			return nil, fmt.Errorf("saveSettings: following a device is not available")
 		}
 		if a.StartWithWindows != nil {
 			if err := s.d.SetAutostart(*a.StartWithWindows); err != nil {
@@ -788,6 +815,11 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 		}
 		if a.BatteryTray != nil {
 			if err := s.saveBatteryTray(*a.BatteryTray); err != nil {
+				return nil, fmt.Errorf("saveSettings: %w", err)
+			}
+		}
+		if a.Follow != nil {
+			if err := s.d.SetFollow(*a.Follow); err != nil {
 				return nil, fmt.Errorf("saveSettings: %w", err)
 			}
 		}

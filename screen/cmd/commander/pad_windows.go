@@ -11,6 +11,7 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
+	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/run"
@@ -33,11 +34,12 @@ type pad struct {
 	done    chan struct{}
 	steps   *run.Steps
 	plugins *plugin.Manager
+	sw      *gameswitch.Switch // the game profile switched to by hand, shared with the KB7's loop
 }
 
-func newPad(dir string, plugins *plugin.Manager, logf func(string, ...any)) *pad {
+func newPad(dir string, plugins *plugin.Manager, sw *gameswitch.Switch, logf func(string, ...any)) *pad {
 	return &pad{
-		dir: dir, logf: logf, plugins: plugins,
+		dir: dir, logf: logf, plugins: plugins, sw: sw,
 		reload: make(chan struct{}, 1), values: make(chan struct{}, 1), locks: make(chan bool, 16), done: make(chan struct{}),
 	}
 }
@@ -71,7 +73,7 @@ func padSetup(dir string) (*displaypad.Setup, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &displaypad.Setup{Games: cfg.Games, Pad: pd}, nil
+	return &displaypad.Setup{Games: cfg.Games, Desktop: cfg.Desktop, Pad: pd}, nil
 }
 
 // start runs the loop until stop; status gets its reports.
@@ -92,7 +94,7 @@ func (p *pad) start(status func(displaypad.Status)) {
 		p.logf("DisplayPad: buttons cannot press keys: %v", err)
 		inj = noKeys{}
 	}
-	p.steps = run.StartSteps(&action.Executor{In: inj, L: action.NewLauncher(), Sleep: time.Sleep, Plugin: p.plugins.Action}, p.logf)
+	p.steps = run.StartSteps(&action.Executor{In: inj, L: action.NewLauncher(), Sleep: time.Sleep, Plugin: p.plugins.Action, Game: p.sw.SwitchTo}, p.logf)
 	go func() {
 		defer close(p.done)
 		err := displaypad.Run(ctx, displaypad.Deps{
@@ -108,6 +110,7 @@ func (p *pad) start(status func(displaypad.Status)) {
 			Pressed: func(v layout.PluginValue, button string, down bool) {
 				p.plugins.Press(v.Plugin, v.Value, button, down)
 			},
+			Switch: p.sw,
 		})
 		if err != nil {
 			p.logf("DisplayPad: %v", err)

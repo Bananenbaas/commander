@@ -465,6 +465,53 @@ func TestSaveSettingsRefusesBadTheme(t *testing.T) {
 	}
 }
 
+// TestFollowSettingRoundTrip: "Follow the profile of" is None without the
+// call to read it, goes to Commander as chosen and comes back, and an
+// unknown device is refused before anything is saved.
+func TestFollowSettingRoundTrip(t *testing.T) {
+	f := &fake{theme: "light"}
+	s := newService(t, f.deps(writeFolder(t)))
+	if m := call(t, s, "settings", ""); m["follow"] != "none" {
+		t.Fatalf("without a setting: %v", m["follow"])
+	}
+	if _, err := s.Handle(context.Background(), "saveSettings", json.RawMessage(`{"follow":"kb7"}`)); err == nil {
+		t.Fatal("saved a device to follow without a way to save it")
+	}
+
+	f = &fake{theme: "light"}
+	follow := "none"
+	d := f.deps(writeFolder(t))
+	d.Follow = func() (string, error) { return follow, nil }
+	d.SetFollow = func(v string) error { follow = v; f.sets = append(f.sets, "follow"); return nil }
+	s = newService(t, d)
+	if m := call(t, s, "settings", ""); m["follow"] != "none" {
+		t.Fatalf("follow %v", m["follow"])
+	}
+	m := call(t, s, "saveSettings", `{"follow":"kb7"}`)
+	if follow != "kb7" || m["follow"] != "kb7" || len(f.sets) != 1 || f.sets[0] != "follow" {
+		t.Fatalf("saved %q, answered %v, sets %v", follow, m["follow"], f.sets)
+	}
+	if m := call(t, s, "settings", ""); m["follow"] != "kb7" || m["theme"] != "light" {
+		t.Fatalf("read back: %v", m)
+	}
+	_, err := s.Handle(context.Background(), "saveSettings", json.RawMessage(`{"theme":"dark","follow":"g703"}`))
+	if err == nil || !strings.Contains(err.Error(), "g703") {
+		t.Fatalf("an unknown device: %v", err)
+	}
+	if follow != "kb7" || f.theme != "light" || len(f.sets) != 1 {
+		t.Fatalf("something changed: follow %q, theme %q, sets %v", follow, f.theme, f.sets)
+	}
+	m = call(t, s, "saveSettings", `{"follow":"none"}`)
+	if follow != "none" || m["follow"] != "none" {
+		t.Fatalf("back to None: %q, %v", follow, m["follow"])
+	}
+	// A value Commander does not know reads as None.
+	follow = "g703"
+	if m := call(t, s, "settings", ""); m["follow"] != "none" {
+		t.Fatalf("an unknown value: %v", m["follow"])
+	}
+}
+
 func TestUpdateCalls(t *testing.T) {
 	f := &fake{}
 	s := newService(t, f.deps(writeFolder(t)))

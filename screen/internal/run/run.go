@@ -42,6 +42,7 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/device"
+	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/keys"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/light"
@@ -69,9 +70,10 @@ type Status struct {
 	// Name is the active profile's name as the keyboard stores it, "" when
 	// unknown.
 	Name string
-	// Game is the name of the game profile that is active: the game
-	// started last among those running, also when it leaves the keyboard's
-	// profile alone. "" is the Desktop.
+	// Game is the name of the game profile that is active: the one switched
+	// to by hand (Deps.Switch) while that holds, else the game started last
+	// among those running, also when it leaves the keyboard's profile alone.
+	// "" is the Desktop.
 	Game string
 	// Waiting says what the loop waits for: "" (nothing, the keyboard is in
 	// use), "keyboard" (not connected), "Swarm II" (left to Swarm II) or
@@ -171,6 +173,10 @@ type Deps struct {
 	// named after them (light.IsSignal); it is asked before every lighting
 	// frame. Nil: every such state is off.
 	Signals func() map[string]bool
+	// Switch is the game profile switched to by hand, which the
+	// DisplayPad's loop shares; nil: only games switch it, as before. See
+	// Run.
+	Switch *gameswitch.Switch
 }
 
 // Trace is a record of the keyboard's recent traffic.
@@ -260,8 +266,15 @@ type loop struct {
 
 	trace   Trace
 	signals func() map[string]bool // Deps.Signals
-	ended   string                 // the game's program last seen ending, until the switch that follows
-	endedAt time.Time              // when it was seen ending
+
+	sw       *gameswitch.Switch // Deps.Switch
+	switched <-chan struct{}    // signalled when a switch by hand is made or ends
+	ownEnd   bool               // this loop's poll ended the switch by hand since switched was last read
+	programs []string           // the programs of cfg.Games, for sw.Seen
+	lostMsg  string             // the switch by hand whose game profile was not found, as last logged
+
+	ended   string    // the game's program last seen ending, until the switch that follows
+	endedAt time.Time // when it was seen ending
 
 	// Lighting; eng is nil without it.
 	eng        *light.Engine
@@ -307,6 +320,17 @@ type loop struct {
 // d.Check, the managed profiles' button tables are read, and they and the
 // names of the profiles the layout names are compared with what apply leaves;
 // differences are logged and reported to d.Checked, and nothing is written.
+//
+// With d.Switch, a game profile switched to by hand decides the expected
+// profile instead, while that holds (see package gameswitch): its kb7
+// profile, Desktop's profile for Desktop, and what the running games decide
+// for one that leaves the KB7 alone. The loop follows such a switch, and its
+// end, at once. Every poll tells d.Switch which games' programs run, so a
+// game that starts or ends ends the switch. While the KB7 leads
+// (gameswitch.LeadKB7), a profile chosen on the keyboard itself switches to
+// the game profile that uses it, the one listed first in the sidebar, and
+// the keyboard is sent nothing for it; a profile no game profile uses
+// changes nothing else.
 //
 // A touch of an application button on a managed position of the active
 // profile starts its action (tap) or presses its chord (hold); the touch's
@@ -369,6 +393,9 @@ func Run(ctx context.Context, cfg *layout.Config, d Deps) error {
 	if err != nil {
 		return err
 	}
+	var unwatch func()
+	l.switched, unwatch = d.Switch.Watch()
+	defer unwatch()
 	l.w = startWorker(d.Exec, l.logf)
 	defer l.stop() // also when a call panics: keys released, keyboard closed, worker ended
 	l.report(Status{Profile: -1, Waiting: "keyboard"})
@@ -376,6 +403,7 @@ func Run(ctx context.Context, cfg *layout.Config, d Deps) error {
 	for ctx.Err() == nil {
 		l.drainKeys() // so a frame sent below shows every key event so far
 		l.drainChanges()
+		l.switchedStep(ctx)
 		l.screenStep(ctx) // between two lighting sets, never inside one
 		l.mixStep(ctx)
 		l.healthStep(ctx)
@@ -422,7 +450,7 @@ func newLoop(cfg *layout.Config, d Deps) (*loop, error) {
 		cfg: cfg, open: d.Open, status: d.Status, running: d.Running, now: d.Now, every: d.Poll, logf: d.Logf,
 		buttons: map[spot]layout.Button{}, chords: map[spot]action.Chord{}, held: map[spot]action.Chord{},
 		flips: map[spot]string{}, wasRunning: map[string]bool{}, resume: d.Resume, lockHeld: d.LockHeld,
-		recheck: d.Check, checked: d.Checked, signals: d.Signals,
+		recheck: d.Check, checked: d.Checked, signals: d.Signals, sw: d.Switch,
 	}
 	if d.Light != nil && anyLit(cfg.Profiles) {
 		l.eng, l.keys = d.Light, d.Keys
@@ -457,6 +485,7 @@ func newLoop(cfg *layout.Config, d Deps) (*loop, error) {
 		if n := g.Program; n != "" && !seen[n] {
 			seen[n] = true
 			l.names = append(l.names, n)
+			l.programs = append(l.programs, n)
 		}
 	}
 	for _, p := range profiles {
@@ -508,9 +537,16 @@ func (l *loop) ready() {
 	l.report(Status{Profile: int(l.active), Name: l.nameOf(l.active), Game: l.game(), Unconfirmed: l.assumed})
 }
 
-// game is the name of the game started last among those running, "" when
-// none runs.
+// game is the name of the game profile switched to by hand while that
+// holds, else of the game started last among those running; "" for
+// Desktop.
 func (l *loop) game() string {
+	if g, ok := l.picked(); ok {
+		if g == nil {
+			return ""
+		}
+		return g.Name
+	}
 	if len(l.order) == 0 {
 		return ""
 	}
@@ -635,6 +671,10 @@ func (l *loop) poll(ctx context.Context) {
 		return
 	}
 	l.order = layout.StartOrder(l.order, running, l.cfg.Games)
+	if l.sw.Seen(l.programs, running) {
+		l.ownEnd = true
+		l.logf("a game started or ended: the game profile switched to by hand no longer holds")
+	}
 	l.noteStarts(running)
 	if anyOf(running, procs.Swarm) {
 		if !l.paused {
@@ -653,6 +693,35 @@ func (l *loop) poll(ctx context.Context) {
 		l.connect(ctx)
 		return
 	}
+	l.follow(ctx)
+}
+
+// switchedStep follows a game profile switched by hand, or such a switch
+// that ended, at once rather than at the next poll. A switch that another
+// loop ended, because it saw a game start or end first, is followed by a
+// poll, so that this loop sees that game too before it switches. While the
+// keyboard is closed or left to Swarm II the connect follows it.
+func (l *loop) switchedStep(ctx context.Context) {
+	select {
+	case <-l.switched:
+	default:
+		return
+	}
+	own := l.ownEnd
+	l.ownEnd = false
+	if l.kb == nil || l.paused {
+		return
+	}
+	if _, ok := l.sw.Get(); !ok && !own {
+		l.poll(ctx)
+		return
+	}
+	l.follow(ctx)
+}
+
+// follow switches the open keyboard to the expected profile when it is not
+// on it, and reports a change of the active game profile.
+func (l *loop) follow(ctx context.Context) {
 	want := l.expect()
 	if want == l.expected {
 		// The game on top can change while the profile stays (a game that
@@ -687,18 +756,70 @@ func anyOf(running map[string]bool, names []string) bool {
 	return false
 }
 
-// expect returns the profile the keyboard should be on: that of the most
+// expect returns the profile the keyboard should be on: that of the game
+// profile switched to by hand while that holds, else that of the most
 // recently started game with a kb7 profile, else the desktop profile.
 func (l *loop) expect() byte {
 	p, _ := l.program()
 	return p
 }
 
-// program returns the profile of the most recently started game with a kb7
-// profile and true, or the desktop profile and false when no such game runs.
+// program returns the profile of the game profile switched to by hand and
+// true, while that holds and has a kb7 profile (Desktop always has one);
+// else the profile of the most recently started game with a kb7 profile and
+// true, or the desktop profile and false when no such game runs. A game
+// profile switched to by hand that leaves the KB7 alone has the running
+// games decide, as it does while its game runs.
 func (l *loop) program() (byte, bool) {
+	if g, ok := l.picked(); ok {
+		if g == nil {
+			return l.cfg.DesktopProfile(), true
+		}
+		if g.KB7 != nil {
+			return *g.KB7, true
+		}
+	}
 	p, g := l.cfg.Choose(l.order)
 	return p, g != nil
+}
+
+// picked is the game profile switched to by hand (nil for Desktop) and
+// true, or false when there is no such switch, or its game profile is not
+// in the configuration (renamed or deleted since; logged once).
+func (l *loop) picked() (*layout.Game, bool) {
+	p, ok := l.sw.Get()
+	if !ok {
+		return nil, false
+	}
+	g, found := gameswitch.Find(p, l.cfg.Games, l.cfg.Desktop)
+	if !found {
+		l.logOnce(&l.lostMsg, fmt.Sprintf("no game profile is called %q; the game profile stays", p.Name))
+	} else {
+		l.lostMsg = ""
+	}
+	return g, found
+}
+
+// lead follows the profile p the player chose on the KB7 itself, while the
+// KB7 leads (gameswitch.LeadKB7): the game profile that uses p becomes the
+// active one, and the other devices follow. The KB7 is sent nothing: it is
+// on p already. A profile that no game profile uses changes nothing else.
+func (l *loop) lead(p byte) {
+	if !l.sw.Leads(gameswitch.LeadKB7) {
+		return
+	}
+	pick, ok := gameswitch.UsingKB7(l.cfg, p)
+	if !ok {
+		l.logf("no game profile uses %s; the game profile stays", l.prof(p))
+		return
+	}
+	name := pick.Name
+	if pick.Desktop {
+		name = gameswitch.DesktopName(l.cfg.Desktop)
+	}
+	l.logf("%s was chosen on the keyboard: switching to the game profile %s", l.prof(p), name)
+	l.expected = p
+	l.sw.Set(pick)
 }
 
 // connect opens the keyboard, enables notifications and switches to the
@@ -993,8 +1114,15 @@ func (l *loop) read(ctx context.Context, timeout time.Duration) {
 		if !l.release(ctx) {
 			return
 		}
+		// Commander's own switches take their notification in the
+		// keyboard's SwitchProfile; one for the active profile is a late
+		// one of those.
+		chosen := ev.Profile != l.active
 		l.active, l.assumed = ev.Profile, false
 		l.logf("%s is active", l.prof(ev.Profile))
+		if chosen {
+			l.lead(ev.Profile)
+		}
 		if l.activate(ctx) {
 			l.ready()
 		}

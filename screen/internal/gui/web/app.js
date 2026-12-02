@@ -333,6 +333,20 @@
     return out;
   }
 
+  // gameProfileNames are the names of the game profiles as the sidebar
+  // lists them, Desktop first, for the "Switch game profile" step.
+  function gameProfileNames() {
+    var st = app.state || {};
+    var desk = st.desktop || {};
+    var names = [str(desk.name) || "Desktop"];
+    games().forEach(function (g) {
+      if (str(g.name)) {
+        names.push(str(g.name));
+      }
+    });
+    return names;
+  }
+
   // activeGame is the index of the game profile that is active now, as
   // Commander reports it (the game started last, whatever it does with the
   // keyboard), or -1 for Desktop.
@@ -364,6 +378,7 @@
     checkUpdates: "Could not save",
     theme: "Could not save",
     batteryTray: "Could not save",
+    follow: "Could not save",
     openFolder: "Could not open the folder",
     openLog: "Could not open the log",
     checkUpdate: "Could not check for updates",
@@ -1897,6 +1912,48 @@
     return sec;
   }
 
+  // The texts of "Switching game profiles", as the owner approved them in
+  // docs/design/switching-game-profiles.md.
+  var FOLLOW_EXPLAINED = "When you change the profile on the KB7 itself, Commander switches to the game profile that uses it, and the other devices follow.";
+
+  // switchingSection is the choice of the device whose own profile changes
+  // switch the game profile: none (as before) or the KB7.
+  function switchingSection(s) {
+    var sec = el("section", "section");
+    sec.appendChild(el("h2", "", "Switching game profiles"));
+    var card = el("div", "card");
+    var f = el("div", "field");
+    f.appendChild(el("p", "label-caps", "Follow the profile of"));
+    var seg = el("div", "seg");
+    seg.setAttribute("role", "group");
+    seg.setAttribute("aria-label", "Follow the profile of");
+    if (app.busy.follow) {
+      seg.setAttribute("aria-busy", "true");
+    }
+    var follow = str(s.follow) || "none";
+    [["none", "None"], ["kb7", "KB7"]].forEach(function (o) {
+      var b = el("button", "", o[1]);
+      b.type = "button";
+      b.setAttribute("data-key", "follow:" + o[0]);
+      b.setAttribute("aria-pressed", follow === o[0] ? "true" : "false");
+      if (app.busy.follow) {
+        b.setAttribute("aria-disabled", "true");
+      }
+      b.addEventListener("click", function () {
+        if (!app.busy.follow && (str(app.settings.follow) || "none") !== o[0]) {
+          saveSetting("follow", { follow: o[0] });
+        }
+      });
+      seg.appendChild(b);
+    });
+    f.appendChild(seg);
+    f.appendChild(el("p", "note", FOLLOW_EXPLAINED));
+    f.appendChild(noteLine("follow"));
+    card.appendChild(f);
+    sec.appendChild(card);
+    return sec;
+  }
+
   // plugins are the plugins Commander found, with their status, as the
   // state says.
   function plugins() {
@@ -2059,6 +2116,7 @@
     if (battery) {
       out.push(battery);
     }
+    out.push(switchingSection(s));
     out.push(pluginsSection());
 
     var files = el("section", "section");
@@ -2338,7 +2396,7 @@
   if (window.CommanderButtons) {
     editor = window.CommanderButtons.create({
       call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
-      atRest: atRest, targets: buttonTargets, plugins: plugins,
+      atRest: atRest, targets: buttonTargets, plugins: plugins, games: gameProfileNames,
       // A button moved or copied to another KB7 profile: the page goes to
       // that profile, unless another tab has unsaved changes, which a
       // switch would drop (its Buttons editor keeps its own). Says whether
@@ -2403,7 +2461,8 @@
       },
       active: padActive,
       targets: buttonTargets,
-      plugins: plugins
+      plugins: plugins,
+      games: gameProfileNames
     });
   }
   if (window.CommanderDefaults) {

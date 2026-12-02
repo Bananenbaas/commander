@@ -9,8 +9,8 @@ import (
 	"time"
 )
 
-// Step is one element of a button's action: Chord, Wait, Run, Open or
-// Plugin.
+// Step is one element of a button's action: Chord, Wait, Run, Open, Plugin
+// or SwitchGame.
 type Step interface{}
 
 // Chord presses all keys together and releases them again.
@@ -52,6 +52,8 @@ func ParseStep(s string) (Step, error) {
 		return Open{Target: rest}, nil
 	case "plugin":
 		return parsePlugin(rest)
+	case "game":
+		return parseGame(rest)
 	}
 	return parseChord(s)
 }
@@ -159,6 +161,8 @@ func FormatStep(s Step) (string, error) {
 		return formatOpen(v)
 	case Plugin:
 		return formatPlugin(v)
+	case SwitchGame:
+		return formatGame(v)
 	}
 	return "", fmt.Errorf("unknown step type %T", s)
 }

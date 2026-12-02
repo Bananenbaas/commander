@@ -331,6 +331,44 @@ func TestPluginButtonRoundTrip(t *testing.T) {
 	}
 }
 
+// TestGameStepRoundTrip: a "Switch game profile" step goes to the window as
+// the game profile's name and back unchanged; one without a name is
+// refused at its step.
+func TestGameStepRoundTrip(t *testing.T) {
+	fb := layout.FileButton{Page: 1, Position: 4, Action: []string{"game Star Citizen", "LCtrl+A"}}
+	b, err := fromFile(fb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(b.Steps) != 2 || b.Steps[0].Game == nil || *b.Steps[0].Game != "Star Citizen" {
+		t.Fatalf("fromFile: %+v", b)
+	}
+	raw, _ := json.Marshal(b.Steps[0])
+	if string(raw) != `{"game":"Star Citizen"}` {
+		t.Errorf("game step: %s", raw)
+	}
+	back, err := toFile(b)
+	if err != nil || !reflect.DeepEqual(back, fb) {
+		t.Errorf("toFile: %+v, %v\nwant %+v", back, err, fb)
+	}
+	var sent buttonJSON
+	if err := json.Unmarshal([]byte(`{"page":1,"position":0,"steps":[{"game":"Desktop"}]}`), &sent); err != nil {
+		t.Fatal(err)
+	}
+	if fb, err := toFile(sent); err != nil || !reflect.DeepEqual(fb.Action, []string{"game Desktop"}) {
+		t.Errorf("from the window: %+v, %v", fb, err)
+	}
+	empty := ""
+	_, err = toFile(buttonJSON{Steps: []stepJSON{{}, {Game: &empty}}})
+	if fe, ok := err.(*layout.FieldError); !ok || fe.Field != "action" {
+		t.Errorf("an empty step: %v", err)
+	}
+	_, err = toFile(buttonJSON{Steps: []stepJSON{{Game: &empty}}})
+	if fe, ok := err.(*layout.FieldError); !ok || fe.Field != "action" || fe.Step != 0 {
+		t.Errorf("a game step without a name: %v", err)
+	}
+}
+
 func TestToFileBadStep(t *testing.T) {
 	_, err := toFile(buttonJSON{Steps: []stepJSON{{Keys: []string{"Nope"}}}})
 	fe, ok := err.(*layout.FieldError)

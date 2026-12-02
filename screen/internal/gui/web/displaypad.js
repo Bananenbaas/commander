@@ -139,6 +139,8 @@
       },
       // The plugins, for buttons that show a plugin value.
       plugins: api.plugins,
+      // The game profiles, for the "Switch game profile" step.
+      games: api.games,
       device: {
         id: DEVICE, columns: 6, places: 12, pages: [1], gridClass: "pad",
         // A key is 102 x 102; its rim hides 13 pixels on every side

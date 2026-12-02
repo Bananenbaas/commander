@@ -64,6 +64,47 @@ type settings struct {
 	// BatteryTray is the id of the device whose battery has an icon in the
 	// notification area; "" is off.
 	BatteryTray string `toml:"battery_tray,omitempty"`
+	// Follow is the device whose own profile changes switch the game
+	// profile (Settings, "Follow the profile of"): "none" or "kb7"; ""
+	// before it was ever set.
+	Follow string `toml:"follow,omitempty"`
+}
+
+// The values of Follow, as package gameswitch names its leads.
+const (
+	followNone = "none"
+	followKB7  = "kb7"
+)
+
+// LoadFollow returns the device whose own profile changes switch the game
+// profile: "none" or "kb7". It is "none" when there are no settings, the
+// key is missing or it holds an unknown value.
+func LoadFollow() (string, error) {
+	s, _, err := load()
+	if err != nil {
+		return "", err
+	}
+	if s.Follow != followKB7 {
+		return followNone, nil
+	}
+	return s.Follow, nil
+}
+
+// SaveFollow remembers the device whose own profile changes switch the
+// game profile, "none" or "kb7", and keeps the other settings. A settings
+// file that cannot be read is an error and is left alone.
+func SaveFollow(device string) error {
+	switch device {
+	case followNone, followKB7:
+	default:
+		return fmt.Errorf("unknown device to follow %q", device)
+	}
+	s, _, err := load()
+	if err != nil {
+		return err
+	}
+	s.Follow = device
+	return save(s)
 }
 
 // load reads the settings. found is false when there is no file yet; a file

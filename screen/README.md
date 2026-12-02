@@ -700,6 +700,11 @@ An action is a list of steps, carried out in order.
 - `wait <n>ms`: pause, 1 to 60000 ms.
 - `run "<program>" [arguments]`: start a program. Double quotes group words.
 - `open <target>`: open a website, file or folder with its default handler.
+- `game <name>`: switch to the game profile with that name, as the sidebar
+  shows it (`Desktop` for Desktop; not case sensitive), on every device:
+  the KB7 goes to the profile that game profile uses, the DisplayPad to its
+  buttons. It holds until a game starts or ends, or another switch is made.
+  A name that no game profile has is logged and changes nothing.
 
 A tap presses each chord and releases it 40 ms later, with 20 ms between steps.
 A `hold` button has exactly one step, a key chord: it is pressed when the

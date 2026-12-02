@@ -25,6 +25,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/bridge"
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
+	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/gui"
 	"github.com/Bananenbaas/commander/screen/internal/icon"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
@@ -300,9 +301,10 @@ func (ws *windowServer) stop() {
 
 // controlDeps is what the window's calls use; the settings stay in step with
 // the tray menu, which reads them anew every time it opens. served is closed
-// when the supervisor's Serve has returned. mo is Commander's G703, which
-// the reads of its battery share; bat shows the battery icon.
-func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervisor.Supervisor, served <-chan struct{}, padReload func(), plugins *plugin.Manager, mo *mouse.Owner, bat *batteryTray, logf func(string, ...any)) control.Deps {
+// when the supervisor's Serve has returned. sw is the game profile switched
+// to by hand. mo is Commander's G703, which the reads of its battery share;
+// bat shows the battery icon.
+func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervisor.Supervisor, served <-chan struct{}, padReload func(), plugins *plugin.Manager, sw *gameswitch.Switch, mo *mouse.Owner, bat *batteryTray, logf func(string, ...any)) control.Deps {
 	return control.Deps{
 		Version: version,
 		Dir:     dir,
@@ -321,6 +323,15 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		},
 		Theme:    appdata.LoadTheme,
 		SetTheme: appdata.SaveTheme,
+		Follow:   appdata.LoadFollow,
+		SetFollow: func(device string) error {
+			if err := appdata.SaveFollow(device); err != nil {
+				return err
+			}
+			sw.SetLead(device)
+			logf("Follow the profile of: %s", device)
+			return nil
+		},
 		CheckNow: func(context.Context) error {
 			logf("Check now chosen in the window")
 			return u.windowCheck(ctx)

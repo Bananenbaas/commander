@@ -34,6 +34,10 @@ type Executor struct {
 	// Plugin hands a Plugin step to the plugin; nil: such a step fails. It
 	// must not wait for the plugin to act.
 	Plugin func(plugin, action string) error
+	// Game switches the game profile to the one called name for a
+	// SwitchGame step; nil: such a step fails. It must not wait for the
+	// devices to follow.
+	Game func(name string) error
 
 	mu   sync.Mutex
 	held []Key
@@ -73,6 +77,12 @@ func (e *Executor) Tap(steps []Step) error {
 				err = errNoPlugins
 			} else {
 				err = e.Plugin(s.Plugin, s.Action)
+			}
+		case SwitchGame:
+			if e.Game == nil {
+				err = errNoGames
+			} else {
+				err = e.Game(s.Name)
 			}
 		}
 		if err != nil {

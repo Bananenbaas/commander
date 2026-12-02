@@ -296,6 +296,9 @@
     if (typeof s.plugin === "string") {
       return "plugin";
     }
+    if (typeof s.game === "string") {
+      return "game";
+    }
     return "";
   }
 
@@ -1695,7 +1698,8 @@
       ["wait", "Wait"],
       ["run", "Start a program"],
       ["open", "Open a website, file or folder"],
-      ["plugin", "Plugin action"]
+      ["plugin", "Plugin action"],
+      ["game", "Switch game profile"]
     ].forEach(function (k) {
       var b = smallBtn(k[1]);
       b.addEventListener("click", function () {
@@ -2018,6 +2022,9 @@
         }
         step = { plugin: str(p.id), action: str(p.actions[0].id) };
       }
+      if (kind === "game") {
+        step = { game: gameNames()[0] };
+      }
       edit("action", function (b) {
         b.steps.push(step);
       });
@@ -2160,6 +2167,16 @@
 
     // The steps
 
+    // gameNames are the names of the game profiles a "Switch game profile"
+    // step can switch to, Desktop first, as the sidebar lists them.
+    function gameNames() {
+      var list = typeof api.games === "function" ? api.games() : [];
+      list = (Array.isArray(list) ? list : []).filter(function (n) {
+        return typeof n === "string" && n !== "";
+      });
+      return list.length > 0 ? list : ["Desktop"];
+    }
+
     function stepsShape(b) {
       return canonical(b.steps.map(function (s) {
         var kind = stepKind(s);
@@ -2266,6 +2283,21 @@
         row.inputs.plugin = psel;
         row.inputs.action = asel;
         row.first = psel;
+      } else if (kind === "game") {
+        body.appendChild(el("span", "bstep-what", "Switch game profile"));
+        var gsel = el("select", "binput");
+        gsel.setAttribute("aria-label", "Game profile, step " + (i + 1));
+        gsel.addEventListener("change", function () {
+          var v = gsel.value;
+          edit("action", function (b) {
+            if (b.steps[i]) {
+              b.steps[i].game = v;
+            }
+          });
+        });
+        body.appendChild(gsel);
+        row.inputs.game = gsel;
+        row.first = gsel;
       } else {
         body.appendChild(el("span", "bstep-what", "A step Commander cannot show"));
       }
@@ -2326,6 +2358,13 @@
         if (row.inputs.plugin) {
           fillSelect(row.inputs.plugin, namedOptions(plugins()), str(s.plugin));
           fillSelect(row.inputs.action, namedOptions(offers(pluginOf(s.plugin), "actions")), str(s.action));
+        }
+        if (row.inputs.game) {
+          // A game profile renamed or deleted since stays listed under its
+          // old name until another is picked.
+          fillSelect(row.inputs.game, gameNames().map(function (n) {
+            return [n, n];
+          }), str(s.game));
         }
         showErr(row.err, errs.filter(function (e) {
           return e.field === "action" && e.step === i;

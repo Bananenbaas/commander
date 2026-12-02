@@ -23,6 +23,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/autostart"
 	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/control"
+	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 	"github.com/Bananenbaas/commander/screen/internal/icon"
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
@@ -123,11 +124,20 @@ func commander(args []string) int {
 	var dp *pad
 	// bat keeps the tooltip and the battery icon; made below, before Serve.
 	var bat *batteryTray
+	// The game profile switched to by hand, which the KB7's loop and the
+	// DisplayPad's share, led by the device the settings follow.
+	lead, err := appdata.LoadFollow()
+	if err != nil {
+		logf("Follow the profile of is None: %v", err)
+		lead = gameswitch.LeadNone
+	}
+	sw := gameswitch.New(lead)
 	opts := supervisor.Options{
 		Logf:    logf,
 		Version: version,
 		Plugin:  func(p, a string) error { return plugins.Action(p, a) },
 		Signals: func() map[string]bool { return plugins.Signals() },
+		Switch:  sw,
 		OnState: func(st supervisor.State) {
 			defer func() {
 				if v := recover(); v != nil {
@@ -247,8 +257,8 @@ func commander(args []string) int {
 	// The window: a listener on the user's pipe, served one window at a
 	// time. Without the listener the tray works as before.
 	// The DisplayPad has a loop of its own, apart from the KB7's.
-	dp = newPad(dir, plugins, logf)
-	svc = control.New(controlDeps(updCtx, exe, dir, upd, sup, served, dp.Reload, plugins, mo, bat, logf))
+	dp = newPad(dir, plugins, sw, logf)
+	svc = control.New(controlDeps(updCtx, exe, dir, upd, sup, served, dp.Reload, plugins, sw, mo, bat, logf))
 	dp.start(svc.SetPad)
 	// The plugins that are on start now; they end with Commander.
 	plugins.Start()

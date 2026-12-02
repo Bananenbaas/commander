@@ -24,7 +24,7 @@ import (
 const pictureSlots = 15
 
 // stepJSON is one step of a button as the window sees it: exactly one of
-// keys, waitMs, run or open is set.
+// keys, waitMs, run, open, plugin or game is set.
 type stepJSON struct {
 	Keys   []string `json:"keys"`
 	WaitMs *int64   `json:"waitMs"`
@@ -33,6 +33,7 @@ type stepJSON struct {
 	Open   *string  `json:"open"`
 	Plugin *string  `json:"plugin"` // with Action: a Plugin action step
 	Action string   `json:"action"`
+	Game   *string  `json:"game"` // a Switch game profile step: the game profile's name
 }
 
 func (s stepJSON) MarshalJSON() ([]byte, error) {
@@ -51,6 +52,8 @@ func (s stepJSON) MarshalJSON() ([]byte, error) {
 		return json.Marshal(map[string]any{"open": *s.Open})
 	case s.Plugin != nil:
 		return json.Marshal(map[string]any{"plugin": *s.Plugin, "action": s.Action})
+	case s.Game != nil:
+		return json.Marshal(map[string]any{"game": *s.Game})
 	}
 	return []byte("{}"), nil
 }
@@ -114,8 +117,12 @@ func toStep(s stepJSON) (string, error) {
 		set++
 		st = action.Plugin{Plugin: *s.Plugin, Action: s.Action}
 	}
+	if s.Game != nil {
+		set++
+		st = action.SwitchGame{Name: *s.Game}
+	}
 	if set != 1 {
-		return "", errors.New("a step is either keys, a wait, a program, something to open or a plugin action")
+		return "", errors.New("a step is either keys, a wait, a program, something to open, a plugin action or a game profile")
 	}
 	return action.FormatStep(st)
 }
@@ -181,6 +188,9 @@ func fromFile(fb layout.FileButton) (buttonJSON, error) {
 		case action.Plugin:
 			p := v.Plugin
 			b.Steps = append(b.Steps, stepJSON{Plugin: &p, Action: v.Action})
+		case action.SwitchGame:
+			n := v.Name
+			b.Steps = append(b.Steps, stepJSON{Game: &n})
 		default:
 			return b, &layout.FieldError{Field: "action", Step: i, Err: fmt.Errorf("unknown step %q", text)}
 		}

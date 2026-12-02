@@ -55,6 +55,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/audio"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/device"
+	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/keys"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/light"
@@ -244,6 +245,11 @@ type Options struct {
 	// (docs/design/plugins.md), so nothing here redraws its pictures.
 	Plugin  func(plugin, action string) error
 	Signals func() map[string]bool
+	// Switch is the game profile switched to by hand, shared with the
+	// DisplayPad's loop: it goes to the real loop as run.Deps.Switch, and
+	// its SwitchTo carries out a "Switch game profile" step of the real
+	// loop's executor. Nil: only games switch the game profile.
+	Switch *gameswitch.Switch
 }
 
 const defaultPoll = 2 * time.Second
@@ -465,7 +471,11 @@ func New(dir string, o Options) (*Supervisor, error) {
 			locks := release
 			release = func() error { return errors.Join(cl.Close(), locks()) }
 		}
-		s.loop = s.runLoop(&action.Executor{In: inj, L: action.NewLauncher(), Sleep: time.Sleep, Plugin: o.Plugin}, o.Signals)
+		exec := &action.Executor{In: inj, L: action.NewLauncher(), Sleep: time.Sleep, Plugin: o.Plugin}
+		if o.Switch != nil {
+			exec.Game = o.Switch.SwitchTo
+		}
+		s.loop = s.runLoop(exec, o.Signals, o.Switch)
 	}
 	var once sync.Once
 	var releaseErr error
@@ -1282,9 +1292,9 @@ func oneLine(err error) string {
 }
 
 // runLoop returns the real loop: run.Run with the keyboard, the given
-// executor, the plugins' signals, and lighting and key input when the
-// configuration has [light].
-func (s *Supervisor) runLoop(exec *action.Executor, signals func() map[string]bool) func(context.Context, *layout.Config, *run.Resume, func(run.Status)) error {
+// executor, the plugins' signals, the game profile switched to by hand, and
+// lighting and key input when the configuration has [light].
+func (s *Supervisor) runLoop(exec *action.Executor, signals func() map[string]bool, sw *gameswitch.Switch) func(context.Context, *layout.Config, *run.Resume, func(run.Status)) error {
 	return func(ctx context.Context, cfg *layout.Config, resume *run.Resume, status func(run.Status)) error {
 		deps := run.Deps{
 			Open: func() (run.Keyboard, error) {
@@ -1306,6 +1316,7 @@ func (s *Supervisor) runLoop(exec *action.Executor, signals func() map[string]bo
 			Check:    s.takeCheck(),
 			Checked:  s.checked,
 			Signals:  signals,
+			Switch:   sw,
 		}
 		stacks := map[byte]*light.Stack{}
 		for _, p := range cfg.Profiles {
