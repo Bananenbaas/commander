@@ -1,6 +1,7 @@
 # Plugins
 
-Status: approved by the owner on 2026-12-02, texts included. Not built.
+Status: approved by the owner on 2026-12-02, texts included. Built on
+2026-12-02; see "As built" at the end.
 
 ## Intent
 
@@ -121,3 +122,66 @@ its status and its last log line.
 The process handling on Windows (start hidden, stop with Commander), the
 line reader, the drawing rate limits, the editor parts, and the tests (a
 fake plugin program that the tests start).
+
+## As built
+
+- **Package `internal/plugin`.** A plugin's id is its folder's name: 1 to
+  64 letters, digits, `-` and `_` (the same rule for value, action and
+  signal ids), so that `<plugin>.<signal>` and the step text
+  `plugin <plugin> <action>` read back without doubt. The program must lie
+  inside the plugin's folder, as plugin.toml says ("relative to this
+  folder"); unknown keys in plugin.toml are an error.
+- **Which plugins are on** is kept in `plugins/settings.toml`
+  (`[plugin.<id>] on, asked`), written only by `internal/plugin`, to a
+  temporary file renamed over it. `asked` is set when the player answers
+  the question with Switch on; Cancel leaves the plugin off and the
+  question is asked again next time.
+- **The process** runs with `os/exec`, its folder as working directory,
+  and on Windows `HideWindow` with `CREATE_NO_WINDOW`; on Linux it starts
+  the same way. Its standard error goes to Commander's log. Switching off,
+  and Commander ending, close its input; it is killed when it has not
+  ended 2 s later.
+- **The line reader** takes at most 64 KiB a line; a longer line counts as
+  output that is not JSON. A value's text is cut at 64 characters, names at
+  64, a log line kept for Settings at 200. A picture outside the plugin's
+  folder (links followed) is refused and the value stays; a colour that is
+  not `#rrggbb` is ignored. Messages to a plugin wait in a queue of 64; more
+  are dropped with one log line.
+- **Restart rule**: after an exit or bad output the plugin waits 5 s and is
+  started again, at most 3 times in 5 minutes; then it stays Stopped, or
+  "Could not start: the reason is in the log." when it never sent its
+  hello. Switching it off and on starts it again. Values and signals are
+  dropped while it does not run, so buttons show `-` and signals are off.
+- **Buttons.** The layout files keep `plugin`, `plugin_value` and
+  `plugin_text` per button (KB7 and DisplayPad); such a button needs no
+  step. `plugin.Manager.Fill` turns it into what is drawn: the text with
+  the value (or `-`), "<plugin name> is off." while the plugin is off or
+  not found, the plugin's colour, or its picture in place of the drawing.
+  A text that does not fit at the button's title size is drawn small,
+  then cut (`picture.TitleFits`).
+- **The KB7.** `run` does not upload pictures: an upload must never be
+  interleaved with the lighting stream. A changed value goes through
+  `supervisor.Redraw`, the Apply that a save of a picture uses: the loop
+  stops, the configuration filled with the values is applied (the ledger
+  sends only the pictures that changed) and the loop starts again. It runs
+  at most once a second, only when a plugin button's drawing differs from
+  what was last applied, only while the KB7 is in use (asked otherwise, it
+  follows once the loop reports the KB7 in use), not at rest and not while
+  the KB7 was found changed. It leaves no note, a failure is only logged,
+  and the window is not held for it (`State.Redraw`, `pluginRedraw`). Each
+  one pauses the KB7's lighting and touches for the seconds an apply takes.
+- **The DisplayPad** draws a changed key itself, at most 4 times a second
+  per key (`displaypad.KeyGap`).
+- **Presses**: `pressed` and `released` carry the button as
+  `kb7/<game profile>/<page>.<position>` or
+  `displaypad/<game profile>/<position>`.
+- **Lighting**: `light.IsSignal` takes a state named `<id>.<id>` as a
+  plugin signal; the engine gives it the signal's value before every frame
+  (`run.Deps.Signals`), whatever its start value or toggle. The simple and
+  the advanced lighting view offer the signals in a list next to a state's
+  name, under each plugin's name ("Choose" first, as other lists there).
+- **Settings**: the Plugins section sits after Theme; the switch reads On
+  or Off next to the plugin's name, with the status and the last log line
+  under it, and the question shows under the plugin with Switch on and
+  Cancel, the focus on Cancel. Opening Settings has Commander look for
+  plugins again.

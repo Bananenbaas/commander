@@ -168,6 +168,45 @@ long as Base Camp runs. What Commander sends to the DisplayPad is in
 [`docs/DISPLAYPAD.md`](docs/DISPLAYPAD.md), the design in
 [`docs/design/displaypad.md`](docs/design/displaypad.md).
 
+## Plugins
+
+A plugin is a program that gives Commander game data and actions, so that
+a game (or anything else) can be added without building it into
+Commander. It can put values on buttons of the KB7 and the DisplayPad
+(shields, quantum fuel, the time, CPU use), with a text, a colour or a
+picture of its own; it is told when such a button is pressed; it carries
+out actions that a button's step "Plugin action" asks for; and it switches
+signals that lighting states follow. A plugin never talks to a device:
+Commander draws, lights and sends everything itself.
+
+A plugin is a folder in `plugins\` of the configuration folder. The
+folder's name is the plugin's id (letters, digits, `-` and `_`), and its
+`plugin.toml` says what to start:
+
+```toml
+name = "Star Citizen"
+program = "sc-plugin.exe"   # relative to this folder, and inside it
+args = []
+```
+
+Commander starts the program without a window, in its folder, and talks
+to it over its standard input and output: one JSON object per line, both
+ways. Commander says hello with its version; the plugin answers with the
+values, actions and signals it offers, then sends values
+(`{"value": {"id": "shields", "text": "74", "color": "#ff3030"}}`),
+signals (`{"signal": {"id": "shields_low", "on": true}}`) and log lines
+whenever it likes. Commander sends `pressed` and `released` for a button
+that shows one of its values, and `action` when a Plugin action step runs.
+A plugin that exits or writes a line that is not JSON is started again
+after 5 s, at most 3 times in 5 minutes. The whole protocol, with its
+limits and examples, is in [`docs/PLUGINS.md`](docs/PLUGINS.md).
+
+Every plugin is off until you switch it on yourself in Settings, under
+Plugins, and the first time Commander asks whether you trust it: a plugin
+is a program that runs on your PC with your rights, so only switch on
+plugins you trust. Which plugins are on is kept in
+`plugins\settings.toml`. Commander ships no plugins of its own.
+
 ## The device test
 
 Commander supports the devices that could be measured. To help add yours,

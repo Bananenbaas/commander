@@ -1,0 +1,236 @@
+# Writing a plugin for Commander
+
+A plugin is a program that Commander starts and talks to over its standard
+input and output. It gives values that buttons of the KB7 and the
+DisplayPad show, is told when such a button is pressed, carries out
+actions that a button's "Plugin action" step asks for, and switches
+signals that lighting states follow. It never talks to a device: Commander
+draws, lights and sends everything itself, with its own hardware rules.
+
+The language is free: anything that can read lines from standard input
+and write lines to standard output will do. The design behind this is
+[`design/plugins.md`](design/plugins.md).
+
+## On disk
+
+A plugin is a folder in `plugins/` of the configuration folder:
+
+```
+<configuration folder>/
+  plugins/
+    settings.toml          written by Commander: which plugins are on
+    star-citizen/          the plugin's id is its folder's name
+      plugin.toml
+      sc-plugin.exe
+      pictures/shield.png
+```
+
+The folder's name is the plugin's id: 1 to 64 letters `a` to `z`, `A` to
+`Z`, digits, `-` and `_`. A folder with another name is not a plugin.
+
+`plugin.toml`:
+
+```toml
+name = "Star Citizen"       # the name players see; the id when left out
+program = "sc-plugin.exe"   # relative to this folder, and inside it
+args = ["--quiet"]          # optional
+```
+
+Unknown keys are an error. The program must lie inside the plugin's folder,
+also after following links. Commander starts it:
+
+- without a window (on Windows with `CREATE_NO_WINDOW`), with the plugin's
+  folder as working directory;
+- only while the player has switched the plugin on in Settings. Every
+  plugin is off until then, and the first time Commander asks: "Switch on
+  the plugin "<name>"? It is a program that runs on this PC with your
+  rights, started by Commander. Only switch on plugins you trust." The
+  answer is kept, so it is asked once per plugin.
+
+`plugins/settings.toml` is Commander's own file:
+
+```toml
+[plugin.star-citizen]
+on = true
+asked = true
+```
+
+## The conversation
+
+One JSON object per line, both ways, UTF-8, each line ended by `\n`. A
+line a plugin writes may be at most 64 KiB, its line end included. Each
+object has exactly one key, the kind of message. Empty lines are skipped.
+
+### Commander to the plugin
+
+| Message | When |
+|---|---|
+| `{"hello": {"commander": "v0.2.0", "protocol": 1}}` | first, as soon as the program runs |
+| `{"pressed": {"value": "shields", "button": "kb7/Star Citizen/1.4"}}` | a button that shows one of your values is touched or pressed |
+| `{"released": {"value": "shields", "button": "kb7/Star Citizen/1.4"}}` | and let go |
+| `{"action": {"id": "gear"}}` | a "Plugin action" step with your action runs |
+
+`button` is `<device>/<game profile>/<place>`: the device is `kb7` or
+`displaypad`, the game profile the name of the one that is active (`Desktop` while no
+game runs; on the KB7 the name `games/desktop.toml` gives it, if any), and
+the place on
+the KB7 `<page>.<position>` (page 1 to 3, position 0 to 11, counted row by
+row from the top left), on the DisplayPad `<position>` (0 to 11, 0 at the
+top left, 6 the first of the bottom row).
+
+When the plugin is switched off, or Commander ends, Commander closes the
+plugin's standard input. The plugin then has 2 s to end by itself; after
+that it is killed.
+
+### The plugin to Commander
+
+**hello**, once, as the first thing: what the plugin offers, with the
+names players see.
+
+```json
+{"hello": {"protocol": 1,
+  "values":  [{"id": "shields", "name": "Shields"}, {"id": "quantum", "name": "Quantum fuel"}],
+  "actions": [{"id": "gear", "name": "Landing gear"}],
+  "signals": [{"id": "shields_low", "name": "Shields low"}]}}
+```
+
+`protocol` must be 1; any other stops the plugin. Ids follow the rule of
+plugin ids; an entry with another id, or an id that comes twice, is left
+out with a line in the log. A name is cut at 64 characters, and an entry
+without one is named by its id. A later hello replaces the lists.
+
+**value**: the latest of one of its values.
+
+```json
+{"value": {"id": "shields", "text": "74", "color": "#ff3030"}}
+{"value": {"id": "shields", "picture": "pictures/shield.png"}}
+```
+
+- `text` is drawn in place of `{value}` in the button's text; it is cut at
+  64 characters, control characters are left out.
+- `picture` is a PNG, relative to the plugin's folder (or absolute), and
+  must lie inside that folder, also after following links; a picture
+  outside it is refused with a line in the log and the value stays as it
+  was. A picture takes the place of the whole drawn button.
+- `color` is optional, `#rrggbb`; without it the button keeps its own
+  colour. Another form is ignored with a line in the log.
+- A value whose id is not in the hello is ignored.
+
+**signal**: a signal on or off.
+
+```json
+{"signal": {"id": "shields_low", "on": true}}
+```
+
+**log**: a line for Commander's log. The last one shows in Settings under
+the plugin.
+
+```json
+{"log": "connected to the game log"}
+```
+
+Anything else that is a JSON object is an unknown message: it is logged
+once and ignored. A line that is not a JSON object stops the plugin (see
+below). Write to standard error freely: its lines go to Commander's log.
+
+## What Commander does with it
+
+**Buttons.** In the button editor a button "Shows" its Title or a Plugin
+value: the plugin, the value and a text with `{value}` in it (`{value}`
+when the player gives none). Commander draws that text with the button's
+colour (or the plugin's), title place, size and font; a text that does not
+fit is drawn small, then cut. Until the plugin has sent the value, `{value}`
+is drawn as `-`; while the plugin is off the button says "<plugin> is
+off.". Such a button needs no step: a press only tells the plugin.
+
+A button's picture is sent again only when it changed:
+
+- on the DisplayPad at most 4 times a second per key (a key's picture
+  takes about 15 ms);
+- on the KB7 at most once a second. The KB7 takes a picture only through
+  the same work as a save of a picture: Commander stops using the KB7 for
+  a moment (lighting and touches included), sends the pictures that
+  changed and goes on. A value that changes every second therefore keeps
+  the KB7 busy most of the time; give it only values that change now and
+  then, or show fast ones on the DisplayPad. Nothing is sent while the KB7
+  is not connected, while Commander does not use it, or while it is found
+  changed; the pictures follow once it is in use again.
+
+The layout files keep this per button as `plugin`, `plugin_value` and
+`plugin_text`.
+
+**Steps.** The step "Plugin action" names a plugin and one of its actions;
+in a layout file it is `plugin <plugin> <action>`. It is sent to the plugin
+when the step runs, without waiting for the plugin; a plugin that does not
+run gets nothing.
+
+**Lighting.** A signal is a lighting state named `<plugin>.<signal>`, such
+as `star-citizen.shields_low`: a state layer of that name lights its keys
+while the signal is on. Such a state follows the plugin only: its start
+value, a toggle key and a screen button do not change it. While the plugin
+is off or stopped its signals are off. In the lighting editor the signals
+are listed under each plugin's name.
+
+## Restarts and status
+
+A plugin that exits, writes a line that is not a JSON object, writes a
+line longer than 64 KiB or says another protocol in its hello is stopped,
+logged, and started again after 5 s, at most 3 times in 5 minutes. After
+that it stays stopped until the player switches it off and on. Its values
+and signals are gone while it does not run.
+
+Settings shows the status: Running, Stopped, Off, or "Could not start: the
+reason is in the log." when it never got as far as its hello (a program
+that is missing or exits at once).
+
+Commander drops messages to a plugin that does not read its input once 64
+are waiting, with one line in the log.
+
+## An example
+
+A plugin in Python (`plugin.toml`: `program = "run.cmd"` with `run.cmd`
+starting `python plugin.py`, both in the folder):
+
+```python
+import json, sys, threading, time
+
+def send(msg):
+    sys.stdout.write(json.dumps(msg) + "\n")
+    sys.stdout.flush()
+
+hello = json.loads(sys.stdin.readline())       # Commander's hello
+send({"hello": {"protocol": 1,
+                "values": [{"id": "clock", "name": "Clock"}],
+                "actions": [{"id": "ping", "name": "Ping"}],
+                "signals": [{"id": "even", "name": "Even minute"}]}})
+
+def clock():
+    while True:
+        now = time.localtime()
+        send({"value": {"id": "clock", "text": time.strftime("%H:%M", now)}})
+        send({"signal": {"id": "even", "on": now.tm_min % 2 == 0}})
+        time.sleep(30)
+
+threading.Thread(target=clock, daemon=True).start()
+
+for line in sys.stdin:                          # ends when Commander closes it
+    msg = json.loads(line)
+    if "action" in msg and msg["action"]["id"] == "ping":
+        send({"log": "pong"})
+    elif "pressed" in msg:
+        send({"log": "pressed at " + msg["pressed"]["button"]})
+```
+
+A session, `>` from Commander, `<` from the plugin:
+
+```
+> {"hello":{"commander":"v0.2.0","protocol":1}}
+< {"hello":{"protocol":1,"values":[{"id":"clock","name":"Clock"}],"actions":[{"id":"ping","name":"Ping"}],"signals":[{"id":"even","name":"Even minute"}]}}
+< {"value":{"id":"clock","text":"14:06"}}
+< {"signal":{"id":"even","on":true}}
+> {"pressed":{"value":"clock","button":"displaypad/Desktop/0"}}
+< {"log":"pressed at displaypad/Desktop/0"}
+> {"released":{"value":"clock","button":"displaypad/Desktop/0"}}
+> {"action":{"id":"ping"}}
+< {"log":"pong"}
+```

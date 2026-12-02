@@ -24,6 +24,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/internal/g703/` | The G703's onboard memory as values, without device access: the profile sector (report rate, DPI steps, default step, the six bindings, the CRC), the directory, the battery level from a voltage, the DPI list and the report rates |
 | `screen/internal/mouse/` | The owner of the G703 in Commander's process: opens it on demand and closes it after, one thing at a time, no loop; reads it, saves its default settings to `g703/defaults/`, writes a profile sector with a read back, restores the default settings, and refuses while G HUB is in charge |
 | `screen/internal/displaypad/` | The Mountain DisplayPad: the commands of `docs/DISPLAYPAD.md` and `Allowed`, the check every command passes before it is written; the key report; a key's picture (the KB7's drawing fitted into 102 x 102 on black) and the lock picture (800 x 240); the loop that Commander runs apart from the KB7's (start, brightness, pictures one key at a time after each answer, key presses through `run.Steps`, Base Camp, Windows' lock and unlock); opening it with `device.OpenPair` on Windows |
+| `screen/internal/plugin/` | The plugins of the configuration folder (`plugins/<id>/plugin.toml`, protocol in `docs/PLUGINS.md`): finding them, `plugins/settings.toml` (which are on, which were asked about), starting each that is on hidden in its folder with `os/exec`, the line protocol (64 KiB a line, pictures inside the plugin's folder, colours `#rrggbb`), the restart rule (5 s, at most 3 in 5 minutes), the stop (input closed, killed after 2 s), `Fill` (a button that shows a plugin value as it is drawn now) and `Signals` (the lighting states `<plugin>.<signal>` that are on). The tests start the test binary itself as a fake plugin |
 | `screen/internal/session/` | Windows' notices that the session is locked or unlocked, on a hidden window of its own (`WTSRegisterSessionNotification`); nothing on other systems |
 | `screen/cmd/g703/` | A console tool for the G703, not released: `measure` (prints the raw answers of a fixed list of reads) and `import-defaults` (makes a sector file kept from before a write the G703's default settings; only reads the mouse) |
 | `screen/cmd/devicetest/` | The device test, `commander-devicetest.exe` (Windows; on other systems it only says so): lists the connected HID devices (`device.ListHID`, from what Windows keeps), reads the one picked, saves the report next to the program and offers the new-issue page. A Logitech device gets only the HID++ reads of `allow.go`, refused before sending when outside it; a Razer keyboard or mouse that OpenRazer lists gets only the reads of `razer.go` and its row of `razer_products.go` (written by hand from OpenRazer, GPL-2.0-or-later, at the commit named there; Razer publishes no USB protocol), the 90-byte feature report on the interface OpenRazer names; any other device, an unlisted Razer product included, gets nothing sent. Design in `docs/design/device-test.md` |
@@ -42,7 +43,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/internal/appdata/` | Settings (`%APPDATA%\Commander\settings.toml`) and the log (`%LOCALAPPDATA%\Commander\commander.log`) |
 | `screen/internal/bridge/` | The line protocol between Commander and its window: one JSON object per line (calls, answers, events) over any byte stream |
 | `screen/internal/pipe/` | The per-user named pipe `\\.\pipe\Commander-<SID>` between Commander and its window: only the signed-in user can open it, remote clients are rejected, and the dialling side checks that the pipe's owner is the user |
-| `screen/internal/control/` | Answers the window's calls (state, settings, updates, and for the G703 `mouse`, `saveMouse` and `restoreMouseDefaults`; for the DisplayPad `deviceProfile` and `saveDeviceProfile` with the device `displaypad`, and `saveDisplayPad`; `placeButton` works out a move or copy of a button on the window's drafts and writes nothing, `saveDeviceProfiles` saves the game profiles it changed as one) and turns what happens in Commander into events; `state` lists the devices of the sidebar. No window code and no Windows code |
+| `screen/internal/control/` | Answers the window's calls (state, settings, updates, and for the G703 `mouse`, `saveMouse` and `restoreMouseDefaults`; for the DisplayPad `deviceProfile` and `saveDeviceProfile` with the device `displaypad`, and `saveDisplayPad`; `placeButton` works out a move or copy of a button on the window's drafts and writes nothing, `saveDeviceProfiles` saves the game profiles it changed as one; `plugins` and `setPlugin` for the plugins, which the state lists too) and turns what happens in Commander into events; `state` lists the devices of the sidebar. No window code and no Windows code |
 | `screen/internal/layout/` | Loads the configuration folder: the layouts, `games/` and `kb7/settings.toml` (the KB7's settings that are not per profile, today the screen timeout); `LoadPad` loads `displaypad/` (per game profile its buttons, and `settings.toml`) |
 | `screen/internal/run/screen.go` | The loop's read of the KB7's screen timeout once per connect, and the write of the saved one right after it |
 | `screen/internal/gui/web/screen.js` | The KB7 page's Screen tab; it learns the KB7's value from the state, and saves through the `saveScreen` call |
@@ -52,6 +53,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/internal/icon/` | The helmet icon: the generator (`gen/`), the ICO and the Windows resource with the DPI manifest; `helmet-256.png` is the reference render |
 | `screen/cmd/commander/` | Commander, the windowless tray program; design in `docs/design/commander-tray.md` |
 | `docs/PROTOCOL.md` | Protocol knowledge base, with status tags |
+| `docs/PLUGINS.md` | The plugin protocol, for plugin authors |
 | `docs/G703.md` | The G703's protocol notes: what Commander sends, the onboard memory, the do-not-send list, with status tags and their sources |
 | `docs/design/screen-app.md` | Design of `kb7screen` and what it still needs measured |
 | `docs/CAPTURE-GUIDE.md` | How captures are made and named |
@@ -140,11 +142,12 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 - **One writer**: only `screen/internal/store` writes the layouts, game
   files, `kb7/settings.toml`, the files of `displaypad/` (and the lock
   picture imported there), pictures, symbols and fonts of the configuration folder (the window process
-  never writes there). Four things in the folder have a writer of their own,
+  never writes there). Five things in the folder have a writer of their own,
   and nothing else writes them: the ledger (`internal/ledger`), the request
-  file (`internal/request`), `defaults/` (`internal/defaults`) and
+  file (`internal/request`), `defaults/` (`internal/defaults`),
   `g703/defaults/` (`internal/mouse`, which never replaces them once
-  `defaults.toml` is there).
+  `defaults.toml` is there) and `plugins/settings.toml` (`internal/plugin`).
+  Nothing of Commander writes into a plugin's own folder.
   Every layout and game file `store` writes starts with
   `layout.Header` (imported pictures, symbols and fonts do not). Writes go to `.<name>.tmp-*` and are renamed over the
   target; a file whose bytes Commander's encoding would change is copied to
@@ -332,6 +335,21 @@ episode.
   which can still be too soon for an upload. New keyboard work in `apply`
   must check its context only at such points. `background` catches the same
   signals and lets its upload run to the end before it reports the stop.
+- **A plugin value on the KB7 goes through an apply.** The KB7 takes a
+  picture only in an upload that must never be interleaved with the
+  lighting stream or abandoned, so `run` never uploads. A changed plugin
+  value reaches the KB7 through `supervisor.Redraw`: the loop stops, an
+  apply with the configuration filled by `plugin.Manager.FillConfig` sends
+  the pictures the ledger does not have, and the loop starts again; at
+  most once a second (`RedrawGap`), only while the KB7 is in use, not at
+  rest and not while it was found changed. Each one costs the seconds of
+  an apply, with the lighting and touches paused, so it suits values that
+  change now and then. `State.Redraw` marks that work; the window is not
+  held for it and no note is left. The DisplayPad's loop draws its keys
+  itself, at most 4 times a second per key (`displaypad.KeyGap`).
+- **A lighting state named `<id>.<id>` is a plugin signal.** `light.IsSignal`
+  decides it; such a state takes its value from `Engine.SetSignals` only,
+  whatever its start value or toggle, and is off without the plugin.
 - **Tests of the per-user lock skip when a Commander or run is live.** The
   lock is per user and machine (a named mutex on Windows, a `flock` file on
   Linux), so those tests skip with a message when a real Commander or `run`
