@@ -59,16 +59,17 @@ type gameProfileOut struct {
 	Desktop  bool          `json:"desktop"`
 	Profiles []profileName `json:"profiles"`
 	// DisplayPad says whose buttons the DisplayPad shows while a game
-	// profile other than Desktop is active: padOwn or padDesktop. Left out
-	// for Desktop, without a DisplayPad loop, and when displaypad/ cannot
-	// be read.
+	// profile other than Desktop is active: padOwn, padDesktop, or
+	// padDesktopNone when Desktop has none either. Left out for Desktop,
+	// without a DisplayPad loop, and when displaypad/ cannot be read.
 	DisplayPad string `json:"displaypad,omitempty"`
 }
 
 // The values of gameProfileOut.DisplayPad.
 const (
-	padOwn     = "own"
-	padDesktop = "desktop"
+	padOwn         = "own"
+	padDesktop     = "desktop"
+	padDesktopNone = "desktop-none"
 )
 
 // padShows is gameProfileOut.DisplayPad for game profile g, which is not
@@ -77,18 +78,18 @@ func (s *Service) padShows(g *layout.Game) string {
 	if s.d.PadReload == nil {
 		return ""
 	}
-	if g == nil {
-		return padDesktop
-	}
 	pad, err := layout.LoadPad(s.d.Dir, nil)
 	if err != nil {
 		s.logf("control: gameProfile: %v", err)
 		return ""
 	}
-	if pad.ShownFile(g) == layout.PadDesktopFile {
-		return padDesktop
+	switch {
+	case g != nil && pad.ShownFile(g) != layout.PadDesktopFile:
+		return padOwn
+	case len(pad.Buttons[layout.PadDesktopFile]) == 0:
+		return padDesktopNone
 	}
-	return padOwn
+	return padDesktop
 }
 
 func (s *Service) gameProfile(args json.RawMessage) (any, error) {

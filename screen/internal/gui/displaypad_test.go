@@ -28,9 +28,11 @@ var padTexts = []string{
 }
 
 // gameDeviceRows are the rows under the KB7's on a game profile's page, as
-// the owner approved them on 2026-12-02.
+// the owner approved them on 2026-12-02 (the one for Desktop without
+// buttons in docs/design/switching-game-profiles.md).
 var gameDeviceRows = []string{
 	`"DisplayPad ` + jsDot + ` Desktop's buttons"`,
+	`"DisplayPad ` + jsDot + ` Desktop's buttons (Desktop has none yet)"`,
 	`"DisplayPad ` + jsDot + ` own buttons"`,
 	`"G703 ` + jsDot + ` (don't switch)"`,
 }
@@ -46,7 +48,8 @@ func TestGameProfileDeviceRows(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		`if (!desktop && listed("displaypad") && (pad === "own" || pad === "desktop")) {`,
+		`var padRows = { "own": PAD_OWN, "desktop": PAD_DESKTOP, "desktop-none": PAD_DESKTOP_NONE };`,
+		`if (!desktop && listed("displaypad") && padRows.hasOwnProperty(pad)) {`,
 		`if (listed("g703")) {`,
 		`var row = el("div", "row gdevice");`,
 		`row.appendChild(el("span", "gdevice-name", text.slice(0, at)));`,

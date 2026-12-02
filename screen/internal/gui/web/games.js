@@ -10,6 +10,7 @@
   var NONE = "none"; // the "(don't switch)" choice of a device
   // The rows of the devices that have no choice here, under the KB7's.
   var PAD_DESKTOP = "DisplayPad \u00b7 Desktop's buttons";
+  var PAD_DESKTOP_NONE = "DisplayPad \u00b7 Desktop's buttons (Desktop has none yet)";
   var PAD_OWN = "DisplayPad \u00b7 own buttons";
   var G703_ROW = "G703 \u00b7 (don't switch)";
 
@@ -97,6 +98,11 @@
     return out;
   }
 
+  // padRows are the DisplayPad's rows by the gameProfile answer's
+  // "displaypad": its own buttons, Desktop's, or Desktop's while Desktop
+  // has none either.
+  var padRows = { "own": PAD_OWN, "desktop": PAD_DESKTOP, "desktop-none": PAD_DESKTOP_NONE };
+
   // deviceRows are the plain rows under the KB7's: the DisplayPad's for a
   // game profile other than Desktop, from the gameProfile answer's
   // "displaypad", and the G703's for every game profile. listed(id) says
@@ -104,8 +110,8 @@
   function deviceRows(res, desktop, listed) {
     var out = [];
     var pad = res && res.displaypad;
-    if (!desktop && listed("displaypad") && (pad === "own" || pad === "desktop")) {
-      out.push(pad === "own" ? PAD_OWN : PAD_DESKTOP);
+    if (!desktop && listed("displaypad") && padRows.hasOwnProperty(pad)) {
+      out.push(padRows[pad]);
     }
     if (listed("g703")) {
       out.push(G703_ROW);
