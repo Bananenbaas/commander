@@ -78,8 +78,8 @@ Not measured, needed before relying on it:
 
 1. **What the keyboard shows when the stream stops** (run ends or crashes):
    the last frame, or the stored `0x11` of the active profile. **Measured for
-   a profile switch only**, 2026-11-17, from `kb7screen run` (the owner's
-   observation, no capture): switching from the lit SC profile to the unlit
+   a profile switch only**, 2026-11-17, from `kb7screen run` (seen on the
+   keyboard, no capture): switching from the lit SC profile to the unlit
    DESKTOP profile, the keyboard first showed DESKTOP's stored lighting, then
    the rest frame `run` sent after the switch (the SC layers at t = 0, seen on
    WASD) replaced it and stayed. When `run` ends or crashes without a switch
@@ -118,7 +118,7 @@ Not measured, needed before relying on it:
 | Effects as scripts next to the executable (e.g. Lua in a pure-Go interpreter) | New effects without building; shareable | More work now, an extra dependency, script errors only show at run time |
 | Settings only, fixed building blocks | Simplest | No genuinely new effects, which is one of the wishes |
 
-Chosen by the owner: everything in kb7screen, in Go, with a simple GUI on top
+Chosen: everything in kb7screen, in Go, with a simple GUI on top
 later.
 
 ## Design
@@ -305,7 +305,7 @@ is not running, but nothing writes `0x11` yet.
   states, brightness keys, RGB button, profile switch, Swarm II starting and
   stopping, unplugging during `run`.
 
-## Left to the builder
+## Open for the implementation
 
 Package layout inside `internal/light`, the exact LED positions, easing
 curves, default values of settings, the GIF size and frame rate, log wording.

@@ -1,11 +1,11 @@
 # The battery of a wireless device in the notification area
 
-Status: approved by the owner on 2026-12-02, texts included. Built on
-2026-12-02, tested against fakes only; not yet tried on the owner's PC.
+Status: approved on 2026-12-02, texts included. Built on
+2026-12-02, tested against fakes only; not yet tried on our PC.
 
 ## Intent
 
-The owner wants to see how full his wireless mouse is without opening the
+The goal is to see how full a wireless mouse is without opening the
 window: in the tooltip of Commander's icon, and, as an option, as a battery
 icon of its own whose bar moves with the level.
 
@@ -26,7 +26,7 @@ icon of its own whose bar moves with the level.
 
 ## Drawn
 
-As previewed to the owner on 2026-12-02 (`kb7-transfer/battery-icon-preview.png`):
+As previewed on 2026-12-02 (`kb7-transfer/battery-icon-preview.png`):
 a horizontal battery with its nub on the right, outline white, the bar
 inside it, at 16 to 32 px. No bolt for charging: it did not read at 16 px;
 charging is the blue bar.
@@ -42,7 +42,7 @@ charging is the blue bar.
 | Level not known | G703 battery: not known |
 | Commander icon tooltip | ... · G703 95% (also while the battery icon is off) |
 
-## Left to the builder
+## Open for the implementation
 
 The second tray icon (its own id in the notification area, added and
 removed with the setting), the drawing at the sizes the tray asks for, the

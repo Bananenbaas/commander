@@ -1,16 +1,16 @@
 # Motherboard lighting (Gigabyte RGB Fusion 2) in Commander
 
-Status: approach approved by the owner on 2026-12-02. Texts stay proposed
+Status: approach approved on 2026-12-02. Texts stay proposed
 until the measurements give the zone names. Not built; nothing sent to the
 controller. Protocol notes: `docs/RGBFUSION.md`. Written as one module of
 the device library.
 
 ## Intent
 
-The owner's Gigabyte X570 AORUS MASTER has an RGB Fusion 2 USB controller
+Our Gigabyte X570 AORUS MASTER has an RGB Fusion 2 USB controller
 (ITE IT8297, USB `048d:8297`). It lights the board itself and what hangs on
-its headers, among them the RGB of his case fans. Today only Gigabyte's RGB
-Fusion can set that lighting, and he uses it reluctantly. He wants to set
+its headers, among them the RGB of our case fans. Today only Gigabyte's RGB
+Fusion can set that lighting, and it is used reluctantly. The goal is to set
 the board's lighting in Commander, next to the KB7, the G703 and the
 DisplayPad, and close Fusion for good.
 
@@ -19,7 +19,7 @@ DisplayPad, and close Fusion for good.
 - The board shows as a device in the window, with one tab: Lighting.
 - Per zone, as RGB Fusion shows them on this board: LED_C1, LED_C2, the two
   digital LED headers and the board's own strips (exact names and count from
-  the owner's Fusion screen, see questions):
+  our Fusion screen, see questions):
   - Off.
   - Static colour (in Commander's words: One colour).
   - Brightness.
@@ -41,11 +41,11 @@ DisplayPad, and close Fusion for good.
 - Fan speed, pump, temperatures, cooling of any kind.
 - Calibration (`CC 33`): it writes to the controller's flash.
 - Saving to flash (`CC 5E`): not seen in any capture. Not sent until it has
-  been measured on its own, and only after the owner's explicit start.
+  been measured on its own, and only after an explicit start.
 - Lighting per game profile. The settings are one set for the board; a link
   to the game profiles can follow the way the DisplayPad does it.
 - Other Gigabyte boards, other RGB Fusion controllers (`048d:5702`, `8950`
-  and the like). Only the owner's controller is measured.
+  and the like). Only our controller is measured.
 - Lighting on the RAM, the graphics card or other parts that Fusion also
   drives through their own controllers.
 - Linux: pages and logic build there; device access Windows first.
@@ -54,7 +54,7 @@ DisplayPad, and close Fusion for good.
 
 - No board layout from OpenRGB: `GigabyteFusion2USB_Devices.cpp` is
   GPL-2.0-only and is not read for this work. Which register is which zone
-  comes from the owner's captures only.
+  comes from our captures only.
 - No command that is not listed as confirmed or observed in
   `docs/RGBFUSION.md`. No reset commands of other chips.
 - No fight with RGB Fusion: while it runs, Commander sends nothing.
@@ -72,7 +72,7 @@ DisplayPad, and close Fusion for good.
 | `CC 20`..`CC 27`: one zone each; byte 2 zone bit, byte 11 effect (`01` static), byte 12 brightness (`5a` seen), bytes 14..16 blue, green, red | measured for static; layout as OpenRGB's `PktEffect` |
 | Fusion clears `CC 20`..`CC 27` to zero, then writes, then `CC 28 ff` | observed |
 | `CC 28 ff` applies | measured; OpenRGB: fast apply |
-| Static colours stay after Fusion closes; Fusion sends nothing on close | seen by the owner (65) |
+| Static colours stay after Fusion closes; Fusion sends nothing on close | seen (65) |
 | `CC 32 nn` built-in effect of a digital header on or off | observed; meaning from OpenRGB |
 | `CC 34` LEDs per digital header | observed at Fusion's start; meaning from OpenRGB |
 | `CC 58`, `CC 59` per-LED colours, 19 LEDs a report; about 7700 during a rainbow | observed; meaning from OpenRGB |
@@ -92,13 +92,13 @@ Still to measure:
 6. Whether colours survive a restart, a full power off, sleep.
 7. The built-in effects: whether the controller runs pulse, flash and colour
    cycle by itself, and on which zones.
-8. The process names of RGB Fusion on the owner's computer.
+8. The process names of RGB Fusion on our computer.
 
-### Measurements with the owner
+### Measurements
 
-One step per message. Steps marked "write" are done only after the owner's
-"start", with RGB Fusion closed. The controller has no read for effects, so
-nothing is read back: the owner's eyes are the check, and every step has a
+One step per message. Steps marked "write" are done only after an
+explicit start, with RGB Fusion closed. The controller has no read for effects, so
+nothing is read back: what we see is the check, and every step has a
 positive control (a zone that must change) in the same step.
 
 1. Capture only, no write by Commander: in Fusion, set one zone at a time
@@ -106,11 +106,11 @@ positive control (a zone that must change) in the same step.
    capture per zone. Gives the register per zone (1). Then Off on one zone
    (2), and the brightness slider at its lowest and highest (3).
 2. Write: Commander's test tool sends one static colour to LED_C1 and
-   `CC 28 ff`. The owner reports what LED_C1 and every other zone show (5).
+   `CC 28 ff`. We note what LED_C1 and every other zone show (5).
 3. Write: the same for one digital header with a static colour (4).
 4. Write: Off on LED_C1 as Fusion sent it.
 5. Write: one brightness value below Fusion's default on LED_C1.
-6. No write: the owner restarts the computer and reports the colours before
+6. No write: restart the computer and note the colours before
    Windows starts and after; then once from full power off (6). Commander's
    start-up send is off for this step.
 7. Write, one per message: each built-in effect on LED_C1 (7).
@@ -131,7 +131,7 @@ brightness slider in % and, for the moving effects, Speed. Save and Discard
 as on the KB7's Lighting tab. A small preview swatch per zone shows the
 saved colour; the page does not draw the board.
 
-Zones the board has but the owner's Fusion screen does not show are not
+Zones the board has but our Fusion screen does not show are not
 listed. Digital headers show the same choices as the others until the
 streamed effects come.
 
@@ -160,7 +160,7 @@ Whether the module is on is in the Settings of the module design.
 - On Save: the same, for all set zones.
 - When the controller arrives again (USB), and after resume from sleep if
   measurement 6 shows the colours are lost then.
-- When RGB Fusion closes: the same, if the owner wants Commander to take the
+- When RGB Fusion closes: the same, if Commander is to take the
   lighting back then (question 4).
 - Zones set to "Not set by Commander" are not written. Whether they are
   cleared by Commander's `CC 28 ff` is measurement 5; if they are, Fusion's
@@ -173,7 +173,7 @@ Whether the module is on is in the Settings of the module design.
 Commander checks for its processes as it does for Swarm II, G HUB and Base
 Camp (`internal/procs`). While any runs: nothing is sent, the page shows the
 notice and the controls are disabled, Save is refused. The names are found
-with the owner in Task Manager while Fusion runs and after it closes (some
+in Task Manager while Fusion runs and after it closes (some
 of Gigabyte's services may stay). `docs/VENDOR-SOFTWARE.md` gets a section.
 
 ## Approaches
@@ -188,7 +188,7 @@ of Gigabyte's services may stay). `docs/VENDOR-SOFTWARE.md` gets a section.
 **Recommendation: A now**, static and Off first, the built-in effects one by
 one as measured. **B later** for the digital headers only, as part of the
 lighting engine, once A works. D only if measurement 6 shows the colours are
-lost and the owner decides. C not.
+lost and it is decided so. C not.
 
 ## Texts (proposed)
 
@@ -234,21 +234,21 @@ lighting, effect, colour, brightness as the KB7's pages do.
 - On the board: the measurements above, then the page, Save, restart,
   RGB Fusion started and closed.
 
-## Questions for the owner
+## Questions
 
-1. The exact zone names and count in your Fusion screen, and their order.
+1. The exact zone names and count in our Fusion screen, and their order.
 2. The name in the sidebar: "X570 AORUS MASTER", or shorter?
-3. Which Gigabyte program you have: RGB Fusion 2.0 or Gigabyte Control
+3. Which Gigabyte program we have: RGB Fusion 2.0 or Gigabyte Control
    Center, and its process names (Task Manager, with it running and after
    closing it).
-4. When RGB Fusion closes: should Commander put your saved lighting back,
+4. When RGB Fusion closes: should Commander put the saved lighting back,
    or leave what Fusion set?
 5. Should Commander send the lighting at every start, or only on Save
    (static colours stay while powered)?
 6. Is "Not set by Commander" per zone wanted, or does Commander always set
    every zone?
 
-## Decisions (owner, 2026-12-02)
+## Decisions (2026-12-02)
 
 - Approach A: the controller's built-in effects, sent once.
 - Names: the product's type name ("X570 AORUS MASTER"), and the player can

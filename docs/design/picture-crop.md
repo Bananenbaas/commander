@@ -1,6 +1,6 @@
 # Choosing what part of a picture shows
 
-Status: approved by the owner on 2026-12-02, texts included. Built.
+Status: approved on 2026-12-02, texts included. Built.
 
 ## As built
 
@@ -40,7 +40,7 @@ Status: approved by the owner on 2026-12-02, texts included. Built.
 
 An own picture (a KB7 button, a DisplayPad button, the DisplayPad's lock
 picture) is fitted whole into its space today. A large photo then shows
-small, and the player cannot choose which part shows (the owner, choosing a
+small, and the player cannot choose which part shows (found while choosing a
 lock picture for the DisplayPad).
 
 ## Goals
@@ -71,7 +71,7 @@ absent means the centre). For the lock picture the same keys in
 | Slider | Zoom |
 | Buttons | Fit, Fill, Reset picture |
 
-## Left to the builder
+## Open for the implementation
 
 The drag and keyboard handling, the zoom range, and the tests (pictures
 drawn with given values, defaults unchanged pixel for pixel).

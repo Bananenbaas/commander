@@ -1,15 +1,15 @@
 # The KB7's screen timeout in Commander
 
-Status: approved by the owner on 2026-12-01, the texts for a failed save
+Status: approved on 2026-12-01, the texts for a failed save
 included. Built.
 
 ## Intent
 
 The KB7 turns its touchscreen off when it has not been touched for a while.
 Swarm II lets the player choose how long, 1 to 30 minutes. After the factory
-reset of 2026-11-29 the owner found the screen turning off sooner than he had
-it (about 5 minutes, by his account), and Commander had no way to set it. He
-wants to choose it in Commander, and keep it.
+reset of 2026-11-29 the screen turned off sooner than it had been set
+(after about 5 minutes, as seen), and Commander had no way to set it. The
+goal is to choose it in Commander, and keep it.
 
 ## What is known
 
@@ -22,7 +22,7 @@ under "Screen timeout: report `0x0d`":
   also gives the names, `0x16`), and writes it back whole with only byte 2
   changed, followed by the status read.
 - Whether the value survives a replug or a restart of the PC is not tested.
-- What counts as use, according to the owner: touching the screen.
+- What counts as use, as observed: touching the screen.
 
 ## Goals
 
@@ -126,7 +126,7 @@ changed." does not fit: by then the value is already saved in the
 configuration folder, so something has been changed, and Commander writes
 it at the next connect.
 
-## Left to the builder
+## Open for the implementation
 
 Names of functions and fields, the tests, and how the tab learns the value
 (from the state the window already receives).

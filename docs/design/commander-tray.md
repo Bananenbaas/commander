@@ -63,7 +63,7 @@ starting with Windows on and off. `kb7screen` stays the command-line tool.
 | One program that hides its own console | One file | A black window flashes at every start; output and a hidden program fight in one executable |
 | A tray library (e.g. getlantern/systray) | Less own code | Needs cgo on Linux and macOS; an extra dependency for one menu |
 
-Chosen by the owner: two programs; the tray built on the Windows API itself.
+Chosen: two programs; the tray built on the Windows API itself.
 
 ## Design
 
@@ -160,7 +160,7 @@ design in a general retro style, not a copy of any existing character. Rendered 
 
 ## Desktop check (2026-11-18, Windows 11)
 
-All on the owner's PC with the owner's Star Citizen configuration folder.
+All on our PC with our Star Citizen configuration folder.
 
 | Check | Result |
 |---|---|
@@ -178,9 +178,9 @@ Seen during the check, not changed here:
 
 - Every (re)start of the loop (Reload and Apply buttons included) switches
   the keyboard to the profile `run` expects (the desktop profile when no
-  listed program runs), also when the owner had tapped to another profile.
+  listed program runs), also when another profile had been tapped.
 
-## Left to the builder
+## Open for the implementation
 
 Package layout (`cmd/commander`, an `internal/tray` for the Windows parts),
 the exact menu wording, balloon texts, how the `.ico` resource gets into the

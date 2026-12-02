@@ -347,9 +347,9 @@ whichever frame arrived last, roughly twenty-eight times a second.
 | A frame is 64 bytes: `a1 <bank 01-06> <len-lo> <len-hi>` plus 60 payload bytes, with the length only on bank 1 | **confirmed** |
 | Writing goes to the interface 1 collection as a 65-byte `WriteFile`, exactly like the `a3` volume frame | **confirmed** |
 | The device renders the most recent frame; there is no arbitration between writers | observed |
-| A frame streamed after a profile switch stays on the LEDs: switching from the profile `kb7screen run` streamed (SC) to one it does not (DESKTOP), the keyboard first showed DESKTOP's stored `0x11` lighting, then the one frame `run` sent after the switch replaced it and stayed (seen on WASD) | observed (`kb7screen run`, owner's observation, no capture) |
+| A frame streamed after a profile switch stays on the LEDs: switching from the profile `kb7screen run` streamed (SC) to one it does not (DESKTOP), the keyboard first showed DESKTOP's stored `0x11` lighting, then the one frame `run` sent after the switch replaced it and stayed (seen on WASD) | observed (`kb7screen run`, seen on the keyboard, no capture) |
 | The LEDs also keep the last frame when the stream stops without a switch (the streaming program ends or crashes) | hypothesis, expected from the row above, not observed |
-| A set cut short after bank 1 left the LEDs frozen until the keyboard was unplugged; later sets were not acknowledged | observed (owner, `kb7screen run`, no capture); cause: hypothesis, the keyboard waits for banks 2-6 of the started set |
+| A set cut short after bank 1 left the LEDs frozen until the keyboard was unplugged; later sets were not acknowledged | observed (`kb7screen run`, no capture); cause: hypothesis, the keyboard waits for banks 2-6 of the started set |
 | Neither writer loses frames under contention: all 1188 of ours and all 3734 of Swarm II's appear in the capture | observed (`13-replay-led-stream-green-1`) |
 
 **The architectural consequence.** Lighting cannot be shared. Whoever streams
@@ -411,9 +411,9 @@ In the capture, after about nine seconds of holding and releasing:
 |---|---|
 | A held lock key makes Windows send the LED report about 31 times a second, from half a second after the press | observed (`52-swarm-start-scrolllock-1`) |
 | With a lighting stream running, the keyboard then stops acknowledging the stream for about 0.9 s at a time, and afterwards answers `32 ff` to the next four frames before normal acknowledgements return | observed (same capture; Commander's log shows the same `32 ff`) |
-| From then on feature reports on interface 2 are not answered (each times out after 5 s) until the keyboard is unplugged; the stream stays acknowledged, typing works, and the lock icons on the screen no longer follow | observed with Swarm II (capture) and with Commander (log, and the owner's view of the screen) |
+| From then on feature reports on interface 2 are not answered (each times out after 5 s) until the keyboard is unplugged; the stream stays acknowledged, typing works, and the lock icons on the screen no longer follow | observed with Swarm II (capture) and with Commander (log, and what the screen showed) |
 | Swarm II is hit the same way: its profile switch and stored lighting write failed in the capture | observed |
-| Without a stream the same key presses do no harm: with Commander closed, and with Commander open on a profile without lighting, the icons kept following and commands were answered afterwards | observed (owner, Commander's log), no capture |
+| Without a stream the same key presses do no harm: with Commander closed, and with Commander open on a profile without lighting, the icons kept following and commands were answered afterwards | observed (Commander's log), no capture |
 | A single short press during a stream did no harm | observed once (Commander's log) |
 | Swarm II waits about 300 ms for an acknowledgement and then writes the next bank all the same; it does not drop the rest of the set | observed (same capture) |
 | `32 ff` means "taken while the frames before were not acknowledged" | hypothesis |
@@ -779,7 +779,7 @@ Verified against all seven distinct `0x11` frames across `02-swarm-start-1` and
 2026-11-29 from a keyboard after Swarm II's full reset (own read-only
 program; the factory tables are in `screen/internal/defaults/factory/`):
 
-| Profile | Header (first 12 bytes) | What the owner saw on that profile, no software running |
+| Profile | Header (first 12 bytes) | What we saw on that profile, no software running |
 |---|---|---|
 | 0 | `11 5c 01 00 0a 06 64 09 01 00 10 1c` | a colour wave |
 | 1 | `11 5c 01 01 01 06 64 02 01 00 10 1c` | one still colour (red) |
@@ -787,15 +787,15 @@ program; the factory tables are in `screen/internal/defaults/factory/`):
 
 | Finding | Status |
 |---|---|
-| Byte 4 is `0a` where the keyboard shows a colour wave and `01` where it shows a still colour | observed (two profiles, the owner's view) |
+| Byte 4 is `0a` where the keyboard shows a colour wave and `01` where it shows a still colour | observed (two profiles, seen on the keyboard) |
 | Byte 4 selects the stored effect | hypothesis |
 | Byte 7 differs per profile (`09`, `02`, `06`, `08`, `03`) | observed; meaning unknown |
-| After a program has streamed `a1` frames and stopped, the keyboard went on showing the last frame, also after its `0x11` table was written back byte for byte; after a factory reset it played the stored effect again | observed (owner, 2026-11-29) |
+| After a program has streamed `a1` frames and stopped, the keyboard went on showing the last frame, also after its `0x11` table was written back byte for byte; after a factory reset it played the stored effect again | observed (2026-11-29) |
 | What makes the keyboard play its stored effect again short of a reset | unknown |
 
 ### Screen timeout: report `0x0d`
 
-`59-swarm-screen-timeout-1`: with Swarm II open, the owner set "Turn off
+`59-swarm-screen-timeout-1`: with Swarm II open, we set "Turn off
 screen after" (Timeout period) from 15 to 30, then 4, then 30 minutes. Each
 change was one `SET_REPORT` feature `0x0d` of 20 bytes, with no selector
 write before it, followed 150 ms later by the usual status read
@@ -815,9 +815,9 @@ set to 30 min    0d 14 1e 08 00 0f 64 00 01 00 00 00 00 00 00 00 00 00 00 00
 | Bytes 3 to 8 (`08 00 0f 64 00 01`) did not change; their meaning is unknown | observed |
 | Swarm II sends the whole report as read, with only byte 2 changed | observed |
 | Whether the value survives a replug or a restart of the PC | not tested |
-| Swarm II offers 1 to 30 minutes | the owner, from Swarm II's list |
+| Swarm II offers 1 to 30 minutes | read from Swarm II's list |
 | Swarm II read it at startup after the selector write `05 00 ba 00`, in one go with `0x16` (the names) and `0x24` | observed |
-| The value after a factory reset | about 5 minutes according to the owner, not read |
+| The value after a factory reset | about 5 minutes as seen on the keyboard, not read |
 
 ### Touchscreen: button layout and pages: report `0x29`
 
@@ -1456,7 +1456,7 @@ stream is a live overlay that wins for as long as somebody keeps sending it.
 
 ### The keyboard's own settings menu
 
-Seen by the owner on the keyboard's screen on 2026-11-29 (photos, no
+Seen on the keyboard's screen on 2026-11-29 (photos, no
 capture). None of it is read or written by this project, and where the
 keyboard stores it is unknown.
 
@@ -1618,7 +1618,7 @@ and its reason are in `docs/design/defaults.md`.
 
 | Finding | Status |
 |---|---|
-| `SET_REPORT 0xa5`, 4 bytes `a5 f2 00 00`, is the only write Swarm II made for the reset, at the moment the owner chose it | observed twice (`53-swarm-replug-reset-buttons-1`, `57-swarm-full-reset-close-1`) |
+| `SET_REPORT 0xa5`, 4 bytes `a5 f2 00 00`, is the only write Swarm II made for the reset, at the moment it was chosen | observed twice (`53-swarm-replug-reset-buttons-1`, `57-swarm-full-reset-close-1`) |
 | 2.7 s after it the keyboard took the next command (`0x0e`) normally | observed (same captures) |
 | Afterwards the names read `DEFAULT 01` to `DEFAULT 05` and all sixteen tables (the names, and per profile `0x29`, `0x25` and `0x11`) equal the factory ones, none of which Swarm II wrote | observed (same captures, with the tables read afterwards) |
 | The meaning of bytes 1 to 3 | unknown |

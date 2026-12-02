@@ -1,13 +1,13 @@
 # Switching game profiles: games, a leading device, a button
 
-Status: approved by the owner on 2026-12-02, texts included. Built.
+Status: approved on 2026-12-02, texts included. Built.
 
 ## Intent
 
 The active game profile decides what every device shows. Today only a game
 starting or ending changes it. Tapping the profile name on the KB7 changes
 the KB7's own profile but not the game profile, so the DisplayPad did not
-follow (the owner, 2026-12-02). He asked for a setting, a device that leads,
+follow (seen on 2026-12-02). Decided: a setting, a device that leads,
 rather than a fixed rule.
 
 ## Goals
@@ -43,7 +43,7 @@ rather than a fixed rule.
 | Step field | Game profile |
 | Game profile page, DisplayPad row, Desktop empty | DisplayPad · Desktop's buttons (Desktop has none yet) |
 
-## Left to the builder
+## Open for the implementation
 
 Where the active game profile is kept and how a manual switch reaches the
 loops, the setting's storage, and the tests.

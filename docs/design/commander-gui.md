@@ -124,14 +124,14 @@ How the window is built:
 Chosen binding: `github.com/wailsapp/go-webview2` (MIT): it builds without
 cgo and, without the `native_webview2loader` build tag, uses the WebView2
 runtime installed in Windows instead of loading an embedded Microsoft DLL
-from memory. A probe on the owner's machine (2026-11-22, runtime 157) opened
+from memory. A probe on our machine (2026-11-22, runtime 157) opened
 a window, passed a message from the page to Go and closed cleanly.
 
-Chosen by the owner: WebView2. The owner also wants the door to Gio kept
+Chosen: WebView2. The door to Gio is kept
 open: the window talks to Go through a narrow, fixed set of calls (below), so
 switching later means rebuilding the screens, not Commander.
 
-How the main window is organised (sketches compared with the owner):
+How the main window is organised (sketches compared):
 
 | Option | Chosen |
 |---|---|
@@ -155,7 +155,7 @@ How lighting is edited: **simple first, the layers behind "Advanced"**
   opens the window; so does a left click on the icon (the right click keeps
   the menu). Closing the window leaves Commander running in the tray. A
   second Open Commander brings the open window to the front.
-- **The window is a process of its own** (chosen by the owner,
+- **The window is a process of its own** (chosen on
   2026-11-22): Open Commander starts `commander.exe` again in window mode,
   and that process talks to the running Commander over a named pipe that
   only the signed-in user can open. The Go binding to WebView2 ends the
@@ -223,7 +223,7 @@ How lighting is edited: **simple first, the layers behind "Advanced"**
   use the same device profile.
 - Save, Delete.
 
-Switching rules (builder's call, approved with this document):
+Switching rules (settled in the implementation, approved with this document):
 
 - **The game started last wins**, per device. When it ends, the most
   recently started game that still runs takes over again, else Desktop. A
@@ -324,7 +324,7 @@ chips have the cut corner of the site's buttons and of the KB7 button style.
 The selected sidebar item has a soft accent background, no side stripe. The
 theme follows Windows unless the player chooses.
 
-A reference mock-up approved by the owner was made during the design; it used
+A reference mock-up was approved during the design; it used
 `site/img/panel.png` as the button grid.
 
 ### Files: what the window reads and writes
@@ -347,7 +347,7 @@ A reference mock-up approved by the owner was made during the design; it used
   Until then the window shows those programs as game profiles read from the
   layouts. After the migration, a program found both in a layout (added by
   hand) and in `games/` is a load error that names both files.
-- **Hand-written files lose their comments on save** (chosen by the owner).
+- **Hand-written files lose their comments on save** (chosen).
   The TOML library cannot keep comments, key order or formatting. Before the
   window overwrites a file for the first time, it copies the original to
   `backup/` in the configuration folder (with the date in its name), and says
@@ -371,7 +371,7 @@ A reference mock-up approved by the owner was made during the design; it used
 ### Progress of work on the keyboard
 
 An apply of 13 pictures takes about 50 s and restoring the keyboard defaults
-about 17 s, so both say how far they are. The lines are the owner's, word
+about 17 s, so both say how far they are. The approved lines, word
 for word:
 
 | Stage | Line |
@@ -408,8 +408,8 @@ the KB7`.
 - **The dialog.** While Commander works on the keyboard the page could
   still be clicked, and a click made then was carried out afterwards, when
   the player no longer expected it. So the window is held for as long as
-  the work lasts (decided by the owner, 2026-11-30): the page is dimmed and
-  blurred, and a small dialog comes over it. Its texts are the owner's,
+  the work lasts (decided on 2026-11-30): the page is dimmed and
+  blurred, and a small dialog comes over it. Its approved texts,
   word for word: the heading `Working on the KB7`, the line with the bar,
   which is the progress line unchanged or `One moment` while the work has
   not said how far it is, and under them `Keep the keyboard plugged in.
@@ -527,7 +527,7 @@ themselves, one at a time, while the window shows its work dialog.
   tray had: every tab, every save path, a game starting and ending, the
   window closed and opened, missing WebView2, light and dark.
 
-## Left to the builder
+## Open for the implementation
 
 - Which Go binding to WebView2 (it must build with `CGO_ENABLED=0`), and how
   the window's message loop sits next to the tray's.

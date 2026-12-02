@@ -1,7 +1,7 @@
 # Design draft: installer and portable zip for Commander
 
-Status: approved by the owner on 2026-12-02 ("Voorstellen akkoord" on the
-answers below), texts included. Built on 2026-12-02, see "As built";
+Status: approved on 2026-12-02, the proposed
+answers below and the texts included. Built on 2026-12-02, see "As built";
 tested with unit tests only. The installer has not been compiled or run
 yet: the release workflow compiles it.
 
@@ -227,7 +227,7 @@ and manifest. The generator takes `-version <tag>` and writes a `.syso` for
 `cmd/commander`, `cmd/devicetest` and `cmd/kb7screen`. The committed files
 carry `0.0.0.0` / `dev`; the release build regenerates them with the tag
 and does not commit them. `kb7screen` and `devicetest` get the version block
-only (and the icon for devicetest, if the owner wants), not the manifest,
+only (and the icon for devicetest, if wanted), not the manifest,
 so their behaviour does not change.
 
 | Field | commander.exe | commander-devicetest.exe | kb7screen.exe |
@@ -358,7 +358,7 @@ this folder...") stay as they are: all three kinds of install can update.
 - **Uninstall deletes `%APPDATA%\Commander`**, which a bare exe on the same
   account also uses: after uninstalling, that exe asks for its folder once.
 
-## Open questions for the owner
+## Open questions
 
 1. Asset names: `Commander-Setup-0.2.0-beta.1.exe` and
    `Commander-Portable-0.2.0-beta.1.zip` (capitals, version without `v`)?
@@ -376,7 +376,7 @@ this folder...") stay as they are: all three kinds of install can update.
 7. The Commander window text "Portable: ..." in Settings: wanted, or only
    the log line?
 
-## Decisions (owner, 2026-12-02)
+## Decisions (2026-12-02)
 
 1. Asset names: `Commander-Setup-<version>.exe` and
    `Commander-Portable-<version>.zip`; `commander-windows-amd64.exe` and

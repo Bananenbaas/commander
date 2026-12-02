@@ -1,6 +1,6 @@
 # Keyboard defaults: the keyboard as it was, and the Commander profiles put back
 
-Status: built 2026-11-29 and tried the same evening on the owner's keyboard, from the window only;
+Status: built 2026-11-29 and tried the same evening on our keyboard, from the window only;
 see "Tried on the keyboard, 2026-11-29 evening" under Testing. Written 2026-11-29.
 What was decided while building is under "As built"; the checklist on the
 keyboard, with what was measured so far, is under "Testing".
@@ -23,7 +23,7 @@ things Commander did not have:
    reset in Swarm II, another program, a firmware update), Commander notices
    and can put its own layout on it again completely, pictures included.
 
-Why now: on 2026-11-29 the owner reset the keyboard in Swarm II. Commander
+Why now: on 2026-11-29 the keyboard was reset in Swarm II. Commander
 kept showing its own layout in the window, offered nothing to save, and a
 normal save would have left the buttons without pictures, because it trusts
 its record of what the keyboard holds.
@@ -59,7 +59,7 @@ its record of what the keyboard holds.
   "reset to default" in captures 53 and 57) is never sent by Commander on
   its own, and never as a step of other work. "Restore keyboard defaults"
   writes the defaults table by table. Until 2026-11-29 the rule was that the
-  reset is never sent at all. The owner changed it that day: a factory reset
+  reset is never sent at all. That changed the same day: a factory reset
   may be sent on the player's explicit request, because someone without
   Swarm II who wants to sell the keyboard has no other way, and because
   "Restore keyboard defaults" writes back only the tables Commander knows
@@ -73,8 +73,8 @@ its record of what the keyboard holds.
 
 ## Constraints
 
-- Measured 2026-11-29, read only, on the owner's keyboard after Swarm II's
-  full reset (files in the owner's `factory-2026-11-29` folder): the names are
+- Measured 2026-11-29, read only, on our keyboard after Swarm II's
+  full reset (files in a local `factory-2026-11-29` folder): the names are
   `DEFAULT 01` to `DEFAULT 05`; every profile has positions 0 to 2 empty in
   `0x29` (the three built-in widgets live in `0x25`) and positions 3 to 11 as
   the keys PRINT, SCR LK, BREAK, INS, HOME, PGUP, DEL, END, PGDOWN; stored
@@ -196,7 +196,7 @@ example to sell it.
   defaults. "Put Commander profiles back" ends that.
 - The snapshot in `defaults/` is left as it is.
 
-The texts are the owner's, word for word:
+The approved texts, word for word:
 
 ```
 FACTORY RESET
@@ -220,8 +220,8 @@ the KB7`.
 
 ### Where it lives in the window
 
-A new tab **Defaults** on the KB7 page, after Profile. The texts are the
-owner's, word for word:
+A new tab **Defaults** on the KB7 page, after Profile. The approved
+texts, word for word:
 
 ```
 DEFAULTS
@@ -285,12 +285,12 @@ the rest marker; without `--yes` it only says what it would do.
   write order of restoring the defaults against the fake keyboard, ledger
   after it, the rest marker honoured by the run, the comparison at first
   connect.
-- On the keyboard, by the owner, from the factory state it is in now, with
+- On the keyboard, from the factory state it is in now, with
   Swarm II closed: the checklist below.
 
 ### Measured on the keyboard
 
-Measured by the owner on 2026-11-29, on his keyboard after a factory reset in
+Measured on 2026-11-29, on our keyboard after a factory reset in
 Swarm II, with the build before the rename to "defaults" (the same behaviour
 under the old names and texts):
 
@@ -318,14 +318,14 @@ with Commander's log and a capture alongside. Times are from the log.
 - Put Commander profiles back after that (22:13): 52 s, 13 pictures, stored
   lighting of two profiles, three names, no failed transfer.
 - Factory reset (22:34, capture `58-commander-factory-reset-1`): 4 s; the
-  names read `DEFAULT 01` to `DEFAULT 05` afterwards; the owner saw the
-  keyboard play its colour wave again.
+  names read `DEFAULT 01` to `DEFAULT 05` afterwards, and the
+  keyboard played its colour wave again.
 - Put Commander profiles back after the factory reset (22:36): 52 s, as
   above.
-- Seen by the owner: after "Restore keyboard defaults" the keyboard went on
+- Seen on the keyboard: after "Restore keyboard defaults" the keyboard went on
   showing the last lighting Commander had sent, not the effect stored in its
   `0x11` table (profile 0 holds a colour wave, byte 4 `0a`; the others a
-  still colour, byte 4 `01`: the owner's view of profiles 1 and 2). What
+  still colour, byte 4 `01`: as seen on profiles 1 and 2). What
   makes the keyboard play its own effect again short of a reset is not
   known.
 - Not tried: a restart of the computer with the keyboard on its defaults,
@@ -464,7 +464,7 @@ back:
   switch is therefore followed by a read, in an apply too. The measurements
   are in `docs/PROTOCOL.md` under "Reading configuration"; what the keyboard
   is busy with after an event is not known.
-- Two earlier orders failed on the owner's keyboard on 2026-11-29. The first
+- Two earlier orders failed on our keyboard on 2026-11-29. The first
   build wrote the names right after the notifications report and each
   profile's `0x11` right after its `0x25`: both writes came 1 ms after a
   redraw request, each left the status read unanswered for about 5 s, and the
@@ -600,7 +600,7 @@ The factory reset:
   defaults` does.
 - With an empty ledger and no snapshot, the next apply saves the keyboard as
   it is then as the defaults: after a reset that is the factory layout.
-- Texts the owner did not give word for word: the two errors and the refusal
+- Texts not approved word for word: the two errors and the refusal
   above, the note, and what `kb7screen factory-reset` prints without
   `--yes` ("kb7screen factory-reset would factory reset the KB7: it erases
   everything on the keyboard and puts it back as it left the factory:
@@ -609,7 +609,7 @@ The factory reset:
   "this erases everything stored on the KB7 and cannot be undone; add --yes
   to do it").
 - The window's explanation names pictures and backgrounds among what is
-  erased. That is the owner's wording of what a factory reset is for; what
+  erased. That is the approved wording of what a factory reset is for; what
   is measured after Swarm II's reset is the names and the sixteen tables
   only.
 
@@ -638,7 +638,7 @@ The window, the tray and the calls:
   place of that status, and the window shows it in the dialog that holds
   the window while Commander works on the keyboard (see "Progress of work on
   the keyboard" in `commander-gui.md`).
-- Texts the owner did not give word for word: the questions ("Restore the
+- Texts not approved word for word: the questions ("Restore the
   keyboard defaults? The buttons, names and stored lighting of the KB7 go
   back to what they were before using Commander. Pictures and backgrounds
   stay as they are. Commander then leaves the KB7 alone until you put your
@@ -678,7 +678,7 @@ The texts, 2026-12-01:
   markers and the command names (`kb7screen defaults`, `kb7screen
   factory-reset`) did not change.
 
-## Left to the builder
+## Open for the implementation
 
 - The exact wording of dialogs, in the tone of the existing window.
 - Whether the factory tables are embedded as bytes or built from the

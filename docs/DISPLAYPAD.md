@@ -8,9 +8,9 @@ keys, each with its own 102 x 102 pixel screen.
 - **JeLuF/mountain-displaypad** (npm `mountain-displaypad`, MIT licence,
   github.com/JeLuF/mountain-displaypad): the start command, the key report,
   the image announce, the image upload and its acknowledgements.
-- **Captures of the owner's DisplayPad**, firmware v. 8: `60-basecamp-displaypad-start-1`
-  (Mountain's Base Camp starting, the owner pressing the
-  keys in order, the brightness slider moved) and
+- **Captures of our DisplayPad**, firmware v. 8: `60-basecamp-displaypad-start-1`
+  (Mountain's Base Camp starting, the
+  keys pressed in order, the brightness slider moved) and
   `62-commander-displaypad-proof-2` (a proof program of this project: start,
   one key image, key reports). Only the DisplayPad's own USB address was
   captured (USBPcap `--devices`), so nothing of the keyboard is in them.
@@ -51,8 +51,8 @@ key 1 at the top left, keys 1 to 6 the top row, 7 to 12 the bottom row:
 | 8 to 12 | 47 | `01`, `02`, `04`, `08`, `10` |
 
 A report comes on every press and every release, with all keys that are down.
-**Confirmed**: the owner pressed the twelve keys in order (60) and a few at
-random (62), each read back as the key he pressed.
+**Confirmed**: we pressed the twelve keys in order (60) and a few at
+random (62), each read back as the key pressed.
 
 ## A key image
 
@@ -63,7 +63,7 @@ random (62), each read back as the key he pressed.
    red, row by row from the top, then zeros.
 3. Interface 3 answers `21 00 ff ff ...` when the image is taken.
 
-**Confirmed**: the images Base Camp sent (60) decode to what the owner's
+**Confirmed**: the images Base Camp sent (60) decode to what our
 keys showed; a plain red image sent by the proof program (62) showed on key
 1. From the announce to the last answer took 15 ms (both captures). One key
 at a time: the next announce only after the answer.
@@ -86,9 +86,9 @@ hypothesis).
    then zeros.
 3. Interface 3 answers `21 00 ff ff ...`; the whole took about 0.2 s.
 
-**Confirmed** (63, `63-basecamp-displaypad-lock-1`): the owner locked the PC
+**Confirmed** (63, `63-basecamp-displaypad-lock-1`): we locked the PC
 twice; each time Base Camp sent the start command, a black panel and then
-the panel with the owner's lock picture, which decodes to the picture he
+the panel with our lock picture, which decodes to the picture we
 saw on the pad. On unlocking it sent the panel black twice, then the key
 images again. When Base Camp starts it sends the panel black twice (60).
 
@@ -100,7 +100,7 @@ when Windows locks and the key images when it unlocks (63).
 ## Brightness
 
 Interface 3: `12 03 00 00 <percent>`, 0 to 100; the DisplayPad answers with
-the same bytes. **Observed** (60): the owner moved the slider to the left,
+the same bytes. **Observed** (60): we moved the slider to the left,
 the middle and the right; Base Camp sent 0, 25, 50, 75 and 100. Its effect
 on the screens was not looked at with a known value.
 

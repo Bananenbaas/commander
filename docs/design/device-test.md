@@ -1,17 +1,17 @@
 # The device test
 
-Status: approach, contents and texts approved by the owner on 2026-12-01.
+Status: approach, contents and texts approved on 2026-12-01.
 Built on 2026-12-02 (`screen/cmd/devicetest`), tested against fakes only;
 not yet run on a real device. `0x1004` function 0 is left out: neither
 libratbag nor Solaar sends it, so that it only reads is not established.
 
 ## Intent
 
-Commander supports what the owner can measure on his own devices. He wants
+Commander supports what we can measure on our own devices. The aim is for
 people with other devices to run a test that collects what is needed to add
 their device, starting with Logitech mice: the G703 work showed that such a
 mouse describes most of itself, and that writing to one that was never
-measured is a gamble. Later the same program serves his own Mountain devices
+measured is a gamble. Later the same program serves our own Mountain devices
 and the automation of Commander's own hands-on tests.
 
 ## Goals
@@ -48,7 +48,7 @@ and the automation of Commander's own hands-on tests.
 
 ## Approaches
 
-1. **A separate small program** (chosen by the owner): one file to
+1. **A separate small program** (chosen): one file to
    double-click, a plain text window, nothing installed.
 2. A page in Commander: nicer to look at, but the tester installs all of
    Commander, which also starts using a KB7 if there is one.
@@ -73,7 +73,7 @@ and a test pins the list:
 | `0x1b04` reprogrammable controls | 0 (count), 1 (control info) |
 | `0x2201` adjustable DPI | 0 (sensor count), 1 (DPI list), 2 (current DPI) |
 | `0x8060` report rate | 0 (rate list), 1 (current rate) |
-| `0x8070` colour LED effects | 0 (info) and the zone info function as libratbag names it; the builder checks the number there |
+| `0x8070` colour LED effects | 0 (info) and the zone info function as libratbag names it; the implementation checks the number there |
 | `0x8071` RGB effects | 0 (info of the device, each zone and each effect), as read on the G703 on 2026-12-01 |
 | `0x8100` onboard profiles | 0 (description), 2 (mode), 4 (current profile), 5 (memory read: the directory sector, then every sector it lists) |
 
@@ -119,14 +119,14 @@ attach the file. Nothing else leaves the computer.
 | End | Press Enter to close. |
 | Could not save | Could not save the report. It is shown above; copy it from there. |
 
-## Left to the builder
+## Open for the implementation
 
 Where the code lives (a new `screen/cmd/devicetest` using `internal/hidpp`
 and `internal/device`), names, the tests (a fake transport that records
 every request, and a test that nothing outside the table is sent), and how
 the HID collections are listed on Windows.
 
-## Razer devices (approved by the owner on 2026-12-02)
+## Razer devices (approved on 2026-12-02)
 
 Built on 2026-12-02 (`razer.go`, `razer_products.go` in
 `screen/cmd/devicetest`), tested against fakes only; not yet run on a real

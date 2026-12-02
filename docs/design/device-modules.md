@@ -1,14 +1,14 @@
 # Device modules: devices that can be put in and taken out
 
-Status: approved by the owner on 2026-12-02 ("Akkoord"), with the decisions
+Status: approved on 2026-12-02, with the decisions
 and the added texts at the end. Phase 1 (the golden test, the interface,
 the registry, the switches, renaming and the DisplayPad's move) is built;
 see "As built". The G703 and the KB7 have not moved.
 
 ## Intent
 
-The owner, 2026-12-02: the device library must be modular, "so that things
-can be put in and taken out", because otherwise Commander becomes a program
+Decided on 2026-12-02: the device library must be modular, so that devices
+can be put in and taken out, because otherwise Commander becomes a program
 that supports a thousand devices and grows huge. Agreed meaning:
 
 1. In code, every device is a module behind one interface. The core
@@ -252,7 +252,7 @@ A new call `setDevice {id, on}`. Off: save, `Stop` the instance as quit
 does for that device, queue a state event. The KB7 is refused while
 Commander saves to it or restores its default settings; an upload is never
 cut short. On: save, `Start`, queue a state event. No question before
-either, as the same switch undoes it (owner to confirm).
+either, as the same switch undoes it (to be confirmed).
 
 What off means everywhere:
 
@@ -362,7 +362,7 @@ mixer. **Guarded by**: `supervisor_test`, `factoryreset_test`,
 `progress_test`, `run_test` and its siblings, `control_test`,
 `lighting_test`, `defaults_test`, `profile_test`, `screen_test`,
 `texts_test`, `cmd/commander/commander_test` (tooltip and balloons), the
-golden test, the `gui` source tests. Merged only after the owner has gone
+golden test, the `gui` source tests. Merged only after going
 through a checklist on the keyboard, one step at a time.
 
 ### 4. New devices, as modules
@@ -380,7 +380,7 @@ start; its header names its source (OpenRazer and the commit), as
 module's code lists; an unknown name or field, or a product id twice,
 refuses the whole table, at start and in a test. The code's check before
 every send stays. Pictures and fonts are data the same way, as the four
-title fonts are today. Later, only if the owner wants it, the same file
+title fonts are today. Later, only if wanted, the same file
 could be read from `%LOCALAPPDATA%\Commander\data\<family>\` when its
 checksum is in a release's `SHA256SUMS.txt`; a table from outside could
 still not widen what the code allows. Not part of this design.
@@ -439,7 +439,7 @@ matters, and need nothing else from this design.
 4. **Go's `plugin` package or DLLs.** Not on Windows without cgo, and
    Commander must build with `CGO_ENABLED=0`. Rejected.
 5. **Only add the switches.** Cheapest now, but each device adds another
-   `case`, `Deps` field and `navItem` block: the growth the owner wants to
+   `case`, `Deps` field and `navItem` block: the growth this is meant to
    avoid. Rejected.
 
 Recommendation: approach 1, in the decided order, with the golden test
@@ -465,7 +465,7 @@ first.
 No other new words: "connected", "not connected", "default settings" and
 the device names stay as `docs/UI-TEXT.md` has them.
 
-## Open questions for the owner
+## Open questions
 
 1. A module that arrives with an update: on (as the three today) or off
    until the player switches it on? With many families, off may be better.
@@ -483,7 +483,7 @@ the device names stay as `docs/UI-TEXT.md` has them.
    checksum rule above?
 7. The texts above.
 
-## Decisions (owner, 2026-12-02)
+## Decisions (2026-12-02)
 
 1. A module that arrives with an update is on; it only shows once its
    device is connected.
@@ -495,8 +495,7 @@ the device names stay as `docs/UI-TEXT.md` has them.
    is looked at again later.
 6. Every device can be renamed by the player; the name shows in the sidebar
    and on the device's page. Devices are named by their product's type name
-   until then (the owner: "gewoon de type namen van het product, met als
-   optie erbij dat een gebruiker het apparaat kan hernoemen").
+   until then.
 
 Added texts, approved:
 

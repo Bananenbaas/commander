@@ -61,7 +61,7 @@ exist yet, so for now it lives in the tray menu.
 | A separate small updater program | Survives a Commander that crashes mid-update | A second executable to ship and keep up to date |
 | A self-update library | Less own code | A new dependency for a few hundred lines, against how Commander is built |
 
-Chosen by the owner: ask first (not update by itself), and the first approach.
+Chosen: ask first (not update by itself), and the first approach.
 
 ## Design
 
@@ -177,7 +177,7 @@ the menu opens, like `Checked` today.
   installs, restarts with the stored lighting kept in between, deletes
   `.old`, and still starts with Windows after a reboot.
 
-## Left to the builder
+## Open for the implementation
 
 The exact wording of the menu items, balloons and message box; how the daily
 check is timed; how the release-page link is shown in the message box; the
@@ -186,7 +186,7 @@ package and function names.
 ## Desktop check (2026-11-18, Windows 11)
 
 A Commander built from `main` and stamped `v0.1.0-beta.1` was put in place of
-the owner's Commander and updated itself to the published `v0.1.0-beta.2`.
+our own Commander and updated itself to the published `v0.1.0-beta.2`.
 
 | Check | Result |
 |---|---|
@@ -195,7 +195,7 @@ the owner's Commander and updated itself to the published `v0.1.0-beta.2`.
 | The new file | SHA-256 equal to the release's `SHA256SUMS.txt`; `.old` removed |
 | After the restart | Same path, Start with Windows unchanged, keyboard taken over, stored lighting shown on the desktop profile |
 
-Second run, `v0.1.0-beta.2` to `v0.1.0-beta.3` on the owner's own Commander:
+Second run, `v0.1.0-beta.2` to `v0.1.0-beta.3` on our own Commander:
 ticking **Check for updates** checked at once and offered the update;
 **clicking the "available" balloon** opened the confirmation, Yes installed
 it (SHA-256 equal to the release, `.old` removed), and **Check now** then said

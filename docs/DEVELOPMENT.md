@@ -20,7 +20,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/` | `kb7screen`, the Go program that puts own buttons on the touchscreen; usage in `screen/README.md` |
 | `screen/cmd/kb7screen/` | Its command line: `check`, `read`, `preview`, `light-preview`, `apply`, `restore`, `defaults`, `factory-reset`, `run`, `keytest` |
 | `screen/internal/` | `proto` (frames), `device` (HID on Windows and Linux; on Windows it also opens the HID++ collections of a Logitech receiver, or of the G703 on its cable, the command and data collections of the DisplayPad (`OpenPair`, overlapped I/O so a write never waits for the read), and lists every HID collection with what Windows keeps of it, for the device test, which also opens one collection for feature reports with `OpenFeature`, for its Razer reads), `keyboard` (one frame at a time, no retries), `picture`, `layout`, `ledger`, `apply`, `action` (keystrokes, programs), `procs` (also the names of the G HUB and Base Camp processes), `run` (also `run.Steps`, the step runner the DisplayPad shares) |
-| `screen/internal/hidpp/` | HID++ 2.0 over a transport: one request at a time, the answer matched on device index, feature, function and software id, the error reports, feature lookup, and only the calls listed in `docs/G703.md`; opening the mouse (cable first, then the receiver) on Windows only. `FakeMouse` answers as the owner's G703 did, for tests |
+| `screen/internal/hidpp/` | HID++ 2.0 over a transport: one request at a time, the answer matched on device index, feature, function and software id, the error reports, feature lookup, and only the calls listed in `docs/G703.md`; opening the mouse (cable first, then the receiver) on Windows only. `FakeMouse` answers as our G703 did, for tests |
 | `screen/internal/g703/` | The G703's onboard memory as values, without device access: the profile sector (report rate, DPI steps, default step, the six bindings, the CRC), the directory, the battery level from a voltage, the DPI list and the report rates |
 | `screen/internal/mouse/` | The owner of the G703 in Commander's process: opens it on demand and closes it after, one thing at a time, no loop; reads it, saves its default settings to `g703/defaults/`, writes a profile sector with a read back, restores the default settings, and refuses while G HUB is in charge. `Battery` reads only the voltage, under the same lock, and opens nothing while G HUB runs |
 | `screen/internal/battery/` | Reads the battery of each wireless device every 5 minutes (`Reader`; `Poll` is given the time, so the tests set the clock), and the tooltip texts of the battery; it knows no device itself. Commander's G703 is its only device today |
@@ -37,7 +37,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/internal/lightedit/` | The simple view's rules for the Lighting tab: which lighting fits it (the reason when not), and turning it to and from a `[light]` table |
 | `screen/internal/keys/` | The KB7's key presses, for the ripple and the states: Raw Input on Windows, `/dev/input/event*` on Linux; what `kb7screen keytest` prints |
 | `screen/internal/runlock/` | The lock file `.kb7screen-run.lock` that makes `apply`, `restore`, `defaults` and `factory-reset` refuse while `run` runs |
-| `screen/internal/defaults/` | The defaults of a keyboard: the snapshot of its tables (names `0x16`, and per profile `0x29`, `0x25` and `0x11`) and of its screen settings (`0x0d`, `screen.bin`, absent from snapshots taken before Commander read it and from the factory tables), the factory tables in `factory/` as read on 2026-11-29 from the owner's keyboard, the `kind` of a snapshot (`factory`, `found` or `builtin`), the files in `defaults/` of the configuration folder and its two markers: `defaults/rest` (Commander does not use the keyboard; one word, how that began: `defaults`, `asis` or `factory`) and `defaults/changed` (one word, why the keyboard does not hold Commander's layout: `found` or `unfinished`). "Rest" is the code's word and is never shown: a player reads "KB7 on default settings", "KB7 on factory settings" or "Commander is not using the KB7". No keyboard code: reading and writing the tables is in `apply` |
+| `screen/internal/defaults/` | The defaults of a keyboard: the snapshot of its tables (names `0x16`, and per profile `0x29`, `0x25` and `0x11`) and of its screen settings (`0x0d`, `screen.bin`, absent from snapshots taken before Commander read it and from the factory tables), the factory tables in `factory/` as read on 2026-11-29 from our keyboard, the `kind` of a snapshot (`factory`, `found` or `builtin`), the files in `defaults/` of the configuration folder and its two markers: `defaults/rest` (Commander does not use the keyboard; one word, how that began: `defaults`, `asis` or `factory`) and `defaults/changed` (one word, why the keyboard does not hold Commander's layout: `found` or `unfinished`). "Rest" is the code's word and is never shown: a player reads "KB7 on default settings", "KB7 on factory settings" or "Commander is not using the KB7". No keyboard code: reading and writing the tables is in `apply` |
 | `screen/internal/supervisor/` | Starts, stops and restarts `run` inside Commander, and stops it for the time of an apply. While the rest marker is there it starts no loop, so nothing opens the keyboard; a rest marker that cannot be read counts as one that is there. It also carries the requests for the defaults (restore the default settings, restore the Commander settings, keep the KB7 as it is, save the KB7 as it is now as its default settings), the factory reset the player asked for, and the notice that the keyboard no longer holds Commander's layout, which it writes to `defaults/changed` and reads back at start. A request that no longer applies when the supervisor comes to it is dropped with a log line |
 | `screen/internal/request/` | The `stop` and `reload` requests a running `run` answers (`kb7screen stop \| reload <folder>`) |
 | `screen/internal/access/` | What the commands that use the keyboard share: the Swarm II check, opening the keyboard, the ledger of a folder |
@@ -160,7 +160,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   binaries, firmware images and assets are not analysed, decompiled or
   included. The G703's protocol and memory layout come from the public
   sources named in `docs/G703.md` (libratbag, Solaar), each checked on the
-  owner's mouse or marked as not checked; no Logitech software, firmware or
+  our mouse or marked as not checked; no Logitech software, firmware or
   file is analysed.
 - **Knowledge discipline**: every claim in `PROTOCOL.md` carries a status tag
   (`confirmed` / `observed` / `hypothesis` / `unknown`) and names the capture(s)
@@ -389,8 +389,8 @@ episode.
 - **No plugin values on the KB7.** The KB7 takes a picture only in an
   upload that must never be interleaved with the lighting stream or
   abandoned, so `run` never uploads, and every changed value would cost an
-  apply with the lighting and touches paused. On the owner's decision of
-  2026-12-02 the KB7 shows no plugin values for now: `layout.Load` and
+  apply with the lighting and touches paused. As decided on
+  2026-12-02, the KB7 shows no plugin values for now: `layout.Load` and
   `layout.CheckButton` refuse a KB7 button with `plugin`, `plugin_value`
   or `plugin_text` (field `plugin`), the KB7's button editor does not
   offer "Shows", and nothing redraws or applies KB7 pictures because of a
@@ -460,7 +460,7 @@ episode.
   0, 16, ..., 224 and then 239, so none reaches past the sector. A write
   sends 16 data calls of 16 bytes; the last carries 15 bytes of the sector
   and one byte of padding.
-- **The G703's test sectors are reads of the owner's mouse.** The files in
+- **The G703's test sectors are reads of our mouse.** The files in
   `screen/internal/g703/testdata/` hold the directory, the profile sector
   as it was before the first write (DPI steps, bindings and the LED entries)
   and sector `0101`: nothing personal.

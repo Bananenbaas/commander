@@ -1,21 +1,21 @@
 # The G703's lighting in Commander
 
-Status: approved by the owner on 2026-12-02 ("Ja" to the proposals and
-texts below). The Lighting tab is built, see "As built"; the checklist on
+Status: approved on 2026-12-02, the proposals and
+texts below included. The Lighting tab is built, see "As built"; the checklist on
 the mouse is not yet done.
 
 ## Intent
 
 The G703 has two lights, the logo and the scroll wheel. Today they show
-what G HUB last stored: a colour cycle of 8 seconds. The owner wants to set
+what G HUB last stored: a colour cycle of 8 seconds. The goal is to set
 them in Commander, stored in the mouse like the buttons, so they stay when
-Commander, G HUB and the PC are not involved (his laptop, through the USB
+Commander, G HUB and the PC are not involved (a laptop, through the USB
 switch).
 
 ## What is measured
 
-On the owner's mouse on 2026-12-02, 16:08 to 16:17, each write on his
-start:
+On our mouse on 2026-12-02, 16:08 to 16:17, each write only after an
+explicit start:
 
 - The profile sector holds four LED entries of 11 bytes at offsets 208,
   219, 230 and 241. Layout from libratbag: a mode byte, then the mode's
@@ -36,7 +36,7 @@ start:
   load Commander already sends after a save) and the mouse is then moved.
 - Windows' Dynamic Lighting (Settings, Personalization, Dynamic Lighting;
   Logitech's `logi_lamparray_service`) overrides the profile's lighting
-  while it is on. The owner switched it off.
+  while it is on. We switched it off.
 - Feature `8071` reports 2 zones, locations `0001` and `0002`, with 4
   effects each: `0000` off, `0001` fixed, `0003` cycle, `000a` breathing.
 
@@ -128,7 +128,7 @@ short fixed note (text below).
    Non-goal.
 
 Recommendation: approach 1 for the Lighting tab. The cable option built
-after the tab, only when the owner wants it, off by default, and only after
+after the tab, only when wanted, off by default, and only after
 a write on the cable is measured.
 
 ## Design
@@ -150,7 +150,7 @@ a write on the cable is measured.
 - Brightness 1 to 100 %; 0 is the effect Off.
 - `docs/G703.md`: "Not written" and the LED entries table updated; "Do not
   send" unchanged.
-- Tests: encode and parse against the owner's sector, entries 2 and 3
+- Tests: encode and parse against our sector, entries 2 and 3
   always equal, an unknown mode kept byte for byte, the CRC; the `hidpp`
   safety test unchanged.
 
@@ -187,7 +187,7 @@ switched on and off again, with the note on the page.
 it, and `docs/UI-TEXT.md` gives a new device no word of its own for a thing
 that has one.
 
-## Open questions for the owner
+## Open questions
 
 1. "One colour" (the KB7's word) or "Colour" for the effect?
 2. Today's writes: was Breathing among them? If not, its fields
@@ -206,7 +206,7 @@ that has one.
    look like a flicker. Kept equal to the normal lighting.
 8. The texts above.
 
-## Decisions (owner, 2026-12-02)
+## Decisions (2026-12-02)
 
 1. The effect is called "One colour", as on the KB7.
 2. Different lighting on the cable: later, after a measured write on the
@@ -218,8 +218,8 @@ that has one.
 5. "Same as the logo" for the scroll wheel.
 6. A lighting of its own while waking from idle: later; entries 2 and 3 are
    written equal to 0 and 1.
-7. Breathing is offered only after one short write test of it on the
-   owner's mouse.
+7. Breathing is offered only after one short write test of it on
+   our mouse.
 
 ## As built
 

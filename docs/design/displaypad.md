@@ -1,22 +1,22 @@
 # The Mountain DisplayPad in Commander
 
-Status: approved by the owner on 2026-12-02, texts included. Built on 2026-12-02.
+Status: approved on 2026-12-02, texts included. Built on 2026-12-02.
 
 ## Intent
 
-The owner has a Mountain DisplayPad: twelve keys, each with a small screen.
-He wants it in Commander for more buttons in Star Citizen, buttons that change
+We have a Mountain DisplayPad: twelve keys, each with a small screen.
+It comes into Commander for more buttons in Star Citizen, buttons that change
 with the game later, starting desktop programs, DayZ macros, and later the
 time and CPU, GPU and RAM use. Mountain's own software, Base Camp, starts with
 Windows, sends pictures to the pad every second and starts a row of `netstat`
-processes; he wants Commander to do the job instead (his choice on
+processes; Commander is to do the job instead (decided on
 2026-12-02: keep Base Camp installed, set its service to manual start and
 switch off its start with Windows).
 
 ## What is known
 
 `docs/DISPLAYPAD.md`: start, key reports, key images (102 x 102, 15 ms per
-key) and brightness, measured on his pad. The pad keeps no image and no
+key) and brightness, measured on our pad. The pad keeps no image and no
 action: Commander has to run for the buttons to show and to work.
 
 ## Goals (step 1, this design)
@@ -33,8 +33,8 @@ action: Commander has to run for the buttons to show and to work.
   the twelve pictures of that game profile (about 0.2 s).
 - A Screen tab with the brightness, 0 to 100 %, sent when the pad is
   connected and when it is saved.
-- A picture while the PC is locked, as Base Camp has (the owner wants to
-  keep it): chosen on the Screen tab, drawn over the whole panel (800 x 240)
+- A picture while the PC is locked, as Base Camp has (wanted
+  too): chosen on the Screen tab, drawn over the whole panel (800 x 240)
   when Windows locks; the buttons come back when it unlocks. Without a
   chosen picture the pad goes black while the PC is locked.
 - While Base Camp runs (any of its processes or its service), Commander
@@ -113,7 +113,7 @@ again after 5 s; nothing else is sent to it meanwhile.
 Everything else (the button editor, its steps and errors, Save, Cancel) uses
 the texts the KB7's Buttons tab has.
 
-## Left to the builder
+## Open for the implementation
 
 The names, how the KB7's button code is shared, the tests (a fake pad that
 records every report), and the picture size handling (102 x 102 in place of

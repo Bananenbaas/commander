@@ -409,7 +409,7 @@ In this order:
    happened, and `apply` and `restore` do not send a switch to the profile
    the keyboard last confirmed.
 
-## Left to the builder
+## Open for the implementation
 
 Package structure, logging, error wording, the exact default timings beyond
 those above, the TOML library and the font renderer.

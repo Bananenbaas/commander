@@ -7,7 +7,7 @@ see `docs/PROTOCOL.md`). Status: approved 2026-11-19; implemented, desktop check
 
 ## Intent
 
-The owner wants more buttons for Star Citizen than fit on one page (power
+Wanted: more buttons for Star Citizen than fit on one page (power
 triangle, defence, mining), the keyboard to look right when Commander is not
 running (today every profile shows a red stored table), the keyboard's volume
 mixer page to show and control the real programs (today it shows
@@ -114,8 +114,8 @@ names best.
 |---|---|---|---|
 | Where stored lighting lives | a `[stored_light]` block in the layout file, written by `apply` | written by `run` at start | `apply` already owns writes that persist on the keyboard; `run` stays a streaming loop |
 | Mixer audio access | direct COM calls through `golang.org/x/sys/windows` | a COM library | no new dependency, as with the tray |
-| Mixer refresh | Windows audio notifications (COM callbacks implemented in Go) | polling about once a second | changes appear at once and nothing runs while nothing changes; chosen by the owner over the smaller polling build |
-| Stored lighting | a still picture of the profile's own layers, per key, with `[stored_light]` to override | one colour per profile | the keyboard looks like the owner's lighting when Commander is off, without extra configuration; chosen by the owner |
+| Mixer refresh | Windows audio notifications (COM callbacks implemented in Go) | polling about once a second | changes appear at once and nothing runs while nothing changes; chosen over the smaller polling build |
+| Stored lighting | a still picture of the profile's own layers, per key, with `[stored_light]` to override | one colour per profile | the keyboard looks like the player's lighting when Commander is off, without extra configuration; chosen |
 
 ## Testing
 
@@ -123,9 +123,9 @@ Unit tests for the new table writes (`0x11`, `0x16`, `0x28`, page indexes),
 config parsing and refusals, touch matching on pages 2 and 3, the mixer's
 change detection and frame building with a fake audio source. The Windows
 audio calls get a small manual check (`kb7screen` command or log lines). A
-desktop check with the owner per feature.
+desktop check per feature.
 
-## Left to the builder
+## Open for the implementation
 
 Package layout, how the COM callbacks are kept alive and on which thread
 they run, how the mixer's audio part is split for testing, log wording.
@@ -140,7 +140,7 @@ they run, how the mixer's audio part is split for testing, log wording.
 | Mixer list | The real programs appeared with their names |
 | Mixer levels | Right only after two fixes found here: the levels must follow the list by about 600 ms, and the last byte of a `0x28` row is the slider's full scale (100), not the level |
 | Sliders | A program slider set that program's volume in Windows; a change in Windows moved the slider at once |
-| Several output devices | Programs vanished when the default device changed; fixed by following every active output device (6 on the owner's PC) |
+| Several output devices | Programs vanished when the default device changed; fixed by following every active output device (6 on our PC) |
 
 Seen and not solved here: `apply` takes about half a minute when the stored
 lighting of two profiles is written for the first time and switches profiles

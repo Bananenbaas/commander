@@ -1,20 +1,18 @@
 # Plugins
 
-Status: approved by the owner on 2026-12-02, texts included. Built on
-2026-12-02; see "As built" at the end. Changed the same day by the owner:
+Status: approved on 2026-12-02, texts included. Built on
+2026-12-02; see "As built" at the end. Changed the same day:
 no plugin values on the KB7 for now (see "As built").
 
 ## Intent
 
-The owner wants game data on his buttons (first Star Citizen: shields,
+The goal is game data on the buttons (first Star Citizen: shields,
 quantum, health; also the time and CPU, GPU and RAM use), and later other
 games, without building each game into Commander, and so that players can
-add programs of their own (his words: "zodat later ook andere games als
-plugin met dergelijke functionaliteiten toegevoegd kunnen worden en het ook
-voor gebruikers mogelijk wordt eigen programma's toe te voegen"). The Star
+add programs of their own. The Star
 Citizen plugin is made in its own session after this design.
 
-## What a plugin can do (decided by the owner)
+## What a plugin can do (decided)
 
 1. Fill and work buttons: give values, text or a picture for buttons of the
    KB7 and the DisplayPad, and be told when such a button is pressed, so it
@@ -28,7 +26,7 @@ Not: adding devices. Devices stay in Commander with its hardware rules.
 ## Approaches
 
 - **A. Commander starts the plugin and they talk over its standard input
-  and output** (chosen by the owner): language of the plugin free, no
+  and output** (chosen): language of the plugin free, no
   network port, the plugin ends with Commander, a plugin that stops is
   started again.
 - **B. A local port that plugins connect to** (for advanced users, later,
@@ -118,7 +116,7 @@ its status and its last log line.
 | A plugin that is off, on a button | <plugin> is off. |
 | Lighting states | the plugin's signals listed under a heading with the plugin's name (for instance "Star Citizen", then "Shields low"), not prefixed on every line |
 
-## Left to the builder
+## Open for the implementation
 
 The process handling on Windows (start hidden, stop with Commander), the
 line reader, the drawing rate limits, the editor parts, and the tests (a
@@ -161,14 +159,14 @@ fake plugin program that the tests start).
   not found, the plugin's colour, or its picture in place of the drawing.
   A text that does not fit at the button's title size is drawn small,
   then cut (`picture.TitleFits`).
-- **No plugin values on the KB7 (the owner's decision of 2026-12-02).**
+- **No plugin values on the KB7 (decided on 2026-12-02).**
   As first built, a changed value reached the KB7 through
   `supervisor.Redraw`, the Apply that a save of a picture uses (`run`
   never uploads: an upload must never be interleaved with the lighting
-  stream), at most once a second. The owner then decided to keep live
-  values off the KB7 for now ("De KB7 is nog volop in ontwikkeling ... die
-  live dingen misschien beter niet op het scherm doen voordat we meer
-  hebben getest"): on the KB7 every changed value runs such an apply,
+  stream), at most once a second. It was then decided to keep live
+  values off the KB7 for now, while the KB7 is still in development and
+  not tested enough for live values on its screen: on the KB7 every
+  changed value runs such an apply,
   which pauses the lighting and touches and writes to the keyboard, and
   the KB7's command channel is fragile during play. So the KB7's button
   editor does not offer "Shows" (the editor's device option

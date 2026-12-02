@@ -1,10 +1,10 @@
 # Moving and copying buttons
 
-Status: approved by the owner on 2026-12-02, texts included. Built.
+Status: approved on 2026-12-02, texts included. Built.
 
 ## Intent
 
-Buttons are made per device and per game profile. The owner wants to move
+Buttons are made per device and per game profile. The goal is to move
 or copy one to another place, another game profile, or the other device
 (the KB7's screen buttons and the DisplayPad's buttons), instead of making it
 again.
@@ -47,7 +47,7 @@ The texts use three dots in the window as the approved table shows them
 written with an ellipsis character ("Copy to…"); either form, as the other
 menu items of the window use.
 
-## Left to the builder
+## Open for the implementation
 
 The drag handling (mouse and keyboard accessible), the dialog, how the two
 sides are saved together, and the tests.

@@ -1,6 +1,6 @@
 # A button's title: where, how large, which font
 
-Status: approved by the owner on 2026-12-02, texts included. Built.
+Status: approved on 2026-12-02, texts included. Built.
 
 ## As built
 
@@ -28,8 +28,8 @@ Status: approved by the owner on 2026-12-02, texts included. Built.
 Commander draws the picture of a KB7 screen button and of a DisplayPad
 button itself, with the title in a band at the bottom (pixels 114 to 146 of
 the KB7's 148). On the DisplayPad that band fell behind the key's rim. Base
-Camp puts the title in the middle and lets the player move it; the owner
-missed that on the KB7 too, and wants his own fonts as well.
+Camp puts the title in the middle and lets the player move it; that was
+missed on the KB7 too, as were fonts of the player's own.
 
 ## Goals
 
@@ -51,8 +51,8 @@ missed that on the KB7 too, and wants his own fonts as well.
 All under the SIL Open Font License, with the licence text next to each:
 Barlow Condensed SemiBold (the default, already in Commander), Orbitron,
 Rajdhani, Share Tech Mono. Downloaded from the Google Fonts repository on
-GitHub, each file named with its size to the owner before downloading.
-Fonts a player adds are the player's own responsibility (the owner,
+GitHub, each file named with its size before downloading.
+Fonts a player adds are the player's own responsibility (decided on
 2026-12-02).
 
 ## Stored
@@ -75,7 +75,7 @@ configuration folder; absent means the default font).
 | Buttons | Choose font, Default font |
 | A font file that cannot be used | Could not use this font file. |
 
-## Left to the builder
+## Open for the implementation
 
 The drag handling, the font list in the editor, how the picture code takes
 a font, position and size, and the tests.

@@ -1,13 +1,13 @@
 # Gigabyte RGB Fusion 2 USB controller: notes
 
-What is known about the RGB controller on the owner's Gigabyte X570 AORUS
+What is known about the RGB controller on our Gigabyte X570 AORUS
 MASTER: USB `048d:8297`, an ITE IT8297 (it answers `IT8297BX-GBX...`). It
 drives the board's own lighting and its RGB and addressable RGB headers.
 Fan speed is not part of it and is out of scope.
 
 ## Where it comes from
 
-- **Captures of the owner's controller** with Gigabyte's RGB Fusion software,
+- **Captures of our controller** with Gigabyte's RGB Fusion software,
   2026-12-02, only the controller's USB address captured (USBPcap `--devices`):
   `64-fusion-rgb-1` (Fusion starting, then all zones set to a static
   `FF2100`) and `65-fusion-rgb-blue-close-1` (some zones set to static blue,
@@ -36,7 +36,7 @@ controller's vendor collection.
 | `CC 58`, `CC 59` | per-LED colours of digital header 1 and 2, 19 LEDs per report (OpenRGB) | observed: about 7700 in 64 while Fusion played its rainbow |
 | `CC 5E` | OpenRGB: save the lighting to the controller's flash | **not seen** in either capture; not sent |
 
-## What the owner saw
+## What we saw
 
 - With Fusion closed, the controller keeps the colours last applied (65:
   Fusion sends nothing when it closes, and the zones set to blue stayed
