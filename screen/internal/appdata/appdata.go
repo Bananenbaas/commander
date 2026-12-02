@@ -112,6 +112,9 @@ type settings struct {
 	// profile (Settings, "Follow the profile of"): "none" or "kb7"; ""
 	// before it was ever set.
 	Follow string `toml:"follow,omitempty"`
+	// Devices are the device modules switched off and the names given to
+	// devices on this PC (devices.go); nil while there are none.
+	Devices *devicesTable `toml:"devices,omitempty"`
 }
 
 // The values of Follow, as package gameswitch names its leads.
