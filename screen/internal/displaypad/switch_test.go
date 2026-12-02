@@ -49,6 +49,19 @@ func (h *harness) shows(what string, before, k int) {
 	})
 }
 
+// quiet waits until no report has gone to the DisplayPad for 300 ms, so a
+// count taken after it does not include the tail of a drawing still going.
+func (h *harness) quiet() {
+	h.t.Helper()
+	n, since := len(h.pad.writes()), time.Now()
+	h.until("the DisplayPad quiet", func() bool {
+		if m := len(h.pad.writes()); m != n {
+			n, since = m, time.Now()
+		}
+		return time.Since(since) >= 300*time.Millisecond
+	})
+}
+
 // TestSwitchByHandIsFollowed: the keys follow a switch by hand at once, it
 // holds while no game starts or ends, and a game that starts later wins.
 func TestSwitchByHandIsFollowed(t *testing.T) {
@@ -176,6 +189,7 @@ func TestDisplayPadFollowsTheKB7(t *testing.T) {
 	h.until("twelve pictures", func() bool { return keysSent(h.pad.writes()) == Keys })
 	kb := both(t, h, sw)
 
+	h.quiet()
 	before := len(h.pad.writes())
 	kb.events <- proto.ProfileChanged{Profile: 2}
 	time.Sleep(200 * time.Millisecond) // ten polls of each loop
@@ -194,6 +208,7 @@ func TestDisplayPadFollowsTheKB7(t *testing.T) {
 		t.Fatalf("switch %+v %v", p, ok)
 	}
 	// A profile no game profile uses changes nothing else.
+	h.quiet()
 	before = len(h.pad.writes())
 	kb.events <- proto.ProfileChanged{Profile: 4}
 	time.Sleep(200 * time.Millisecond)
