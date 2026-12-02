@@ -181,12 +181,20 @@ func (o *Owner) save(e Edit) (Outcome, error) {
 				fmt.Errorf("mouse: sector %04x was written and read back, but the mouse did not load it: %w", e.Sector, err)
 		}
 		o.logf("mouse: sector %04x written and read back", e.Sector)
+		// After every select, also of a save that leaves the lighting
+		// as it was: the select puts entries 0 and 1 on each other's
+		// lamps.
+		o.sendLive(d, next)
 		return Outcome{Written: true, DefaultsSaved: saved, Reading: o.fresh(c, ghub)}, nil
 	}
 
-	// What the mouse held before is written back, once.
+	// What the mouse held before is written back, once. Once it is back
+	// and selected, its lighting is sent live too.
 	rerr := writeChecked(d, e.Sector, e.Base)
 	serr := d.SetCurrentProfile(e.Sector)
+	if rerr == nil && serr == nil {
+		o.sendLive(d, e.Base)
+	}
 	out := Outcome{DefaultsSaved: saved, Reading: o.fresh(c, ghub)}
 	if rerr != nil {
 		return out, fmt.Errorf("%w (%v), and writing back what it held before failed too: %v", ErrReadBack, werr, rerr)

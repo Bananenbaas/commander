@@ -21,6 +21,8 @@ var allowed = map[uint16][]byte{
 	hidpp.FeatureBatteryVoltage:  {0},
 	hidpp.FeatureAdjustableDPI:   {0, 1},
 	hidpp.FeatureReportRate:      {0},
+	// The effects of a zone, and lighting a zone live after a select.
+	hidpp.FeatureRGBEffects: {0, 1},
 }
 
 // onlyAllowed fails for a request to fm outside the allow-list, a request

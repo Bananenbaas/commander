@@ -79,6 +79,9 @@ func (o *Owner) restore() (Restored, error) {
 	}
 	slices.Sort(sectors)
 	var rerr error
+	// What each sector is known to hold now: read, or written and read
+	// back.
+	holds := map[uint16][]byte{}
 	for _, n := range sectors {
 		want := snap.Sectors[n]
 		if n == 0 || g703.Check(want) != nil {
@@ -91,6 +94,7 @@ func (o *Owner) restore() (Restored, error) {
 			break
 		}
 		if bytes.Equal(held, want) {
+			holds[n] = held
 			continue
 		}
 		if werr := writeChecked(d, n, want); werr != nil {
@@ -102,6 +106,7 @@ func (o *Owner) restore() (Restored, error) {
 			break
 		}
 		res.Written = append(res.Written, n)
+		holds[n] = want
 	}
 
 	// The mouse loads its profile again.
@@ -110,8 +115,21 @@ func (o *Owner) restore() (Restored, error) {
 		sel = shown(entries, 0)
 	}
 	if sel != 0 {
-		if err := d.SetCurrentProfile(sel); err != nil && rerr == nil {
+		err := d.SetCurrentProfile(sel)
+		if err != nil && rerr == nil {
 			rerr = fmt.Errorf("mouse: the mouse defaults were written, but the mouse did not load its profile: %w", err)
+		}
+		if err == nil {
+			// After the select, its lighting in use is sent live.
+			data, ok := holds[sel]
+			if !ok {
+				data, err = d.ReadSector(sel, g703.SectorSize)
+			}
+			if err != nil {
+				o.logf("mouse: the lighting was not sent live: sector %04x could not be read: %v", sel, err)
+			} else {
+				o.sendLive(d, data)
+			}
 		}
 	}
 	if rerr == nil {
