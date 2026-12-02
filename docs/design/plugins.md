@@ -1,6 +1,6 @@
 # Plugins
 
-Status: proposed on 2026-12-02. Not built.
+Status: approved by the owner on 2026-12-02, texts included. Not built.
 
 ## Intent
 
@@ -89,7 +89,7 @@ A new step "Plugin action": the plugin and one of its actions.
 
 ### Lighting
 
-A plugin signal is a state in the sense of the lighting's "state" layer, named
+A plugin signal is a state in the sense of the lighting's "state" layer, stored as
 `<plugin>.<signal>`; a state layer can name it. While the plugin is off or
 stopped its signals are off.
 
@@ -98,7 +98,7 @@ stopped its signals are off.
 A Plugins section in Settings: each plugin found in `plugins/`, with a switch,
 its status and its last log line.
 
-## Texts (proposed)
+## Texts (approved)
 
 | Place | Text |
 |---|---|
@@ -114,7 +114,7 @@ its status and its last log line.
 | Step | Plugin action |
 | Step fields | Plugin, Action |
 | A plugin that is off, on a button | <plugin> is off. |
-| Lighting state names | as the plugin names its signals, after the plugin's name: "Star Citizen: Shields low" |
+| Lighting states | the plugin's signals listed under a heading with the plugin's name (for instance "Star Citizen", then "Shields low"), not prefixed on every line |
 
 ## Left to the builder
 
