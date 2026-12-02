@@ -331,9 +331,14 @@ func (s *Service) saveAnswer(call, changed string, res store.Result, err error, 
 func (s *Service) renderButton(args json.RawMessage) (any, error) {
 	var a struct {
 		Button buttonJSON `json:"button"`
+		Device string     `json:"device"`
 	}
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("renderButton: bad arguments: %w", err)
+	}
+	if a.Device == devicePad {
+		// The DisplayPad has one page: its buttons are on page 1.
+		a.Button.Page = 1
 	}
 	fb, err := toFile(a.Button)
 	if err != nil {
@@ -346,6 +351,13 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 			return nil, fmt.Errorf("renderButton: %s: %w", fe.Field, err)
 		}
 		return nil, fmt.Errorf("renderButton: %w", err)
+	}
+	if a.Device == devicePad {
+		out, err := s.renderPadButton(b)
+		if err != nil {
+			return nil, fmt.Errorf("renderButton: the picture or symbol cannot be read: %w", err)
+		}
+		return out, nil
 	}
 	img, err := apply.RenderButton(b)
 	if err != nil {

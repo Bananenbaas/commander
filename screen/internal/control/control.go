@@ -21,6 +21,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/audio"
 	"github.com/Bananenbaas/commander/screen/internal/bridge"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
+	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
@@ -79,6 +80,11 @@ type Deps struct {
 	// Mouse is Commander's G703; nil: there is none, the three calls answer
 	// that they are not available and state() lists no mouse.
 	Mouse *mouse.Owner
+
+	// PadReload asks the DisplayPad's loop to read the configuration
+	// again, after a save of the DisplayPad; nil: Commander has no
+	// DisplayPad loop, its calls are refused and state() lists none.
+	PadReload func()
 }
 
 // Service answers the window's calls and queues its events.
@@ -105,6 +111,11 @@ type Service struct {
 	mouseConnected bool
 	mouseSeen      bool
 	mouseChecking  bool
+
+	// What the DisplayPad's loop reported last, and whether it was ever
+	// connected in this process; also guarded by mu.
+	pad     displaypad.Status
+	padSeen bool
 
 	wake    chan struct{} // capacity 1: SetState signals the worker
 	done    chan struct{} // closed by Close
@@ -181,12 +192,12 @@ func (s *Service) watch(last string) {
 	}
 }
 
-// folderMark is a line per TOML file directly in dir, in dir/games and in
-// dir/kb7: its name, size and time of change. Two marks differ when a file
+// folderMark is a line per TOML file directly in dir, in dir/games, dir/kb7
+// and dir/displaypad: its name, size and time of change. Two marks differ when a file
 // was added, removed or written.
 func folderMark(dir string) string {
 	var b strings.Builder
-	for _, sub := range []string{"", "games", "kb7"} {
+	for _, sub := range []string{"", "games", "kb7", layout.PadFolder} {
 		entries, err := os.ReadDir(filepath.Join(dir, sub))
 		if err != nil {
 			continue
@@ -568,6 +579,8 @@ type stateInfo struct {
 	Games     []gameInfo    `json:"games"`
 	Desktop   desktopInfo   `json:"desktop"`
 	KB7       kb7Info       `json:"kb7"`
+	// DisplayPad is there when Commander has a DisplayPad loop.
+	DisplayPad *padInfo `json:"displaypad,omitempty"`
 }
 
 func (s *Service) state(st supervisor.State) stateInfo {
@@ -602,6 +615,14 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		s.mu.Lock()
 		out.Devices = append(out.Devices, s.mouseEntry())
 		s.mu.Unlock()
+	}
+	if s.d.PadReload != nil {
+		s.mu.Lock()
+		entry, ps := s.padEntry(), s.pad
+		s.mu.Unlock()
+		out.Devices = append(out.Devices, entry)
+		pi := padState(s.d.Dir, ps)
+		out.DisplayPad = &pi
 	}
 	if text := ProgressText(st.Progress); text != "" && st.Phase == supervisor.Applying {
 		out.Progress = &progressInfo{Stage: st.Progress.Stage, Done: st.Progress.Done, Total: st.Progress.Total, Text: text}
@@ -738,9 +759,17 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 		s.d.Install(ctx)
 		return s.update(), nil
 	case "deviceProfile":
+		if isPad(args) {
+			return s.padCall(call, args, s.padProfile)
+		}
 		return s.deviceProfile(args)
 	case "saveDeviceProfile":
+		if isPad(args) {
+			return s.padCall(call, args, s.savePadProfile)
+		}
 		return s.saveDeviceProfile(args)
+	case "saveDisplayPad":
+		return s.padCall(call, args, s.saveDisplayPad)
 	case "renderButton":
 		return s.renderButton(args)
 	case "importPicture":

@@ -66,6 +66,7 @@ var textDirs = []string{
 	"../mouse",
 	"../../cmd/commander",
 	"../../cmd/kb7screen",
+	"../displaypad",
 }
 
 // forbiddenAllowed are string literals that hold a forbidden word and are

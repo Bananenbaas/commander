@@ -212,14 +212,17 @@ func commander(args []string) int {
 	}, sup.Stop, logf)
 	// The window: a listener on the user's pipe, served one window at a
 	// time. Without the listener the tray works as before.
-	svc = control.New(controlDeps(updCtx, exe, dir, upd, sup, served, logf))
+	// The DisplayPad has a loop of its own, apart from the KB7's.
+	dp := newPad(dir, logf)
+	svc = control.New(controlDeps(updCtx, exe, dir, upd, sup, served, dp.Reload, logf))
+	dp.start(svc.SetPad)
 	win := newWindowServer(svc, exe, logf)
 	tr, err = tray.Run(ctx, tray.Options{
 		Icon:       normal,
 		FailedIcon: failed,
 		AlertIcon:  lamp,
 		Tip:        tipFor(prev),
-		Items:      menu(sup, dir, exe, logf, win.ctl.open, updateItems(updCtx, upd, logf)),
+		Items:      menu(sup, dp.Reload, dir, exe, logf, win.ctl.open, updateItems(updCtx, upd, logf)),
 		OnClick:    win.ctl.open,
 		OnEndSession: func() {
 			// The Windows session ends: stop cleanly, but not longer than
@@ -240,6 +243,7 @@ func commander(args []string) int {
 	})
 	if err != nil {
 		win.stop()
+		dp.stop()
 		sup.Close()
 		logf("cannot show the tray icon: %v", err)
 		messageBox("Commander cannot show its icon in the notification area:\n\n"+err.Error(), windows.MB_ICONWARNING)
@@ -285,6 +289,8 @@ func commander(args []string) int {
 	// The window process sees its connection end and closes. This does not
 	// wait for a window call that is still running.
 	win.stop()
+	// The DisplayPad is closed and its buttons let go of their keys.
+	dp.stop()
 	// Serve has given back the locks by now, so for a moment another
 	// Commander or kb7screen run can take the keyboard while this icon is
 	// still in the notification area. That is harmless: this one no longer
@@ -314,9 +320,10 @@ func commander(args []string) int {
 	return 0
 }
 
-// menu builds the tray menu; openWindow is what Open Commander runs, and
-// updates are the items for updates, put after Start with Windows.
-func menu(sup *supervisor.Supervisor, dir, exe string, logf func(string, ...any), openWindow func(), updates []tray.Item) []tray.Item {
+// menu builds the tray menu; padReload has the DisplayPad's loop read the
+// configuration again, openWindow is what Open Commander runs, and updates
+// are the items for updates, put after Start with Windows.
+func menu(sup *supervisor.Supervisor, padReload func(), dir, exe string, logf func(string, ...any), openWindow func(), updates []tray.Item) []tray.Item {
 	items := []tray.Item{
 		{Label: "Open Commander", OnClick: func() {
 			logf("Open Commander chosen")
@@ -326,6 +333,7 @@ func menu(sup *supervisor.Supervisor, dir, exe string, logf func(string, ...any)
 		{Label: "Reload configuration", OnClick: func() {
 			logf("Reload configuration chosen")
 			sup.Reload()
+			padReload()
 		}},
 		{Label: "Save to the KB7", OnClick: func() {
 			logf("Save to the KB7 chosen")

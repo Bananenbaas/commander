@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package control
+
+import (
+	"bytes"
+	"encoding/base64"
+	"image/png"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/Bananenbaas/commander/screen/internal/displaypad"
+	"github.com/Bananenbaas/commander/screen/internal/layout"
+)
+
+// padService is a Service with a DisplayPad loop; reloads counts its
+// reloads.
+func padService(t *testing.T) (*Service, *atomic.Int32) {
+	t.Helper()
+	var reloads atomic.Int32
+	d := (&fake{}).deps(writeFolder(t))
+	d.PadReload = func() { reloads.Add(1) }
+	return newService(t, d), &reloads
+}
+
+func padEntryOf(m map[string]any) map[string]any {
+	for _, d := range m["devices"].([]any) {
+		if e := d.(map[string]any); e["id"] == "displaypad" {
+			return e
+		}
+	}
+	return nil
+}
+
+func TestStateListsTheDisplayPad(t *testing.T) {
+	s := newService(t, (&fake{}).deps(writeFolder(t)))
+	m := call(t, s, "state", "")
+	if padEntryOf(m) != nil || m["displaypad"] != nil {
+		t.Fatalf("a Commander without a DisplayPad loop lists one: %v", m["devices"])
+	}
+
+	s, _ = padService(t)
+	m = call(t, s, "state", "")
+	if e := padEntryOf(m); e == nil || e["known"] != false || e["connected"] != false || e["name"] != "DisplayPad" {
+		t.Fatalf("before anything: %v", e)
+	}
+	s.SetPad(displaypad.Status{Connected: true})
+	m = call(t, s, "state", "")
+	if e := padEntryOf(m); e["known"] != true || e["connected"] != true {
+		t.Fatalf("connected: %v", e)
+	}
+	s.SetPad(displaypad.Status{BaseCamp: true})
+	m = call(t, s, "state", "")
+	p := m["displaypad"].(map[string]any)
+	if e := padEntryOf(m); e["known"] != true || e["connected"] != false || p["baseCamp"] != true || p["brightness"] != float64(-1) {
+		t.Fatalf("with Base Camp: %v, %v", e, p)
+	}
+}
+
+func TestStateKnowsTheDisplayPadFromItsFolder(t *testing.T) {
+	s, _ := padService(t)
+	if err := os.MkdirAll(filepath.Join(s.d.Dir, "displaypad"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if e := padEntryOf(call(t, s, "state", "")); e["known"] != true {
+		t.Fatalf("with displaypad/: %v", e)
+	}
+}
+
+func TestPadCallsWithoutALoop(t *testing.T) {
+	s := newService(t, (&fake{}).deps(writeFolder(t)))
+	if _, err := s.Handle(t.Context(), "saveDisplayPad", []byte(`{"brightness":10,"lockPicture":""}`)); err == nil {
+		t.Fatal("saveDisplayPad answered without a DisplayPad loop")
+	}
+}
+
+func TestPadButtonsRoundTrip(t *testing.T) {
+	s, reloads := padService(t)
+	m := call(t, s, "deviceProfile", `{"device":"displaypad","profile":"games/sc.toml"}`)
+	if m["file"] != "displaypad/sc.toml" || len(m["buttons"].([]any)) != 0 {
+		t.Fatalf("an empty game profile: %v", m)
+	}
+	save := `{"device":"displaypad","profile":"games/sc.toml","version":"` + m["version"].(string) + `","buttons":[
+		{"page":1,"position":7,"title":"Gear","color":"#FF0000","steps":[{"keys":["N"]}],"hold":false,"confirmMs":0},
+		{"page":1,"position":11,"title":"Talk","steps":[{"keys":["T"]}],"hold":true}]}`
+	res := call(t, s, "saveDeviceProfile", save)
+	if res["ok"] != true || res["change"] != "reload" || res["connected"] != false {
+		t.Fatalf("save: %v", res)
+	}
+	if reloads.Load() != 1 {
+		t.Fatalf("%d reloads after a save, want 1", reloads.Load())
+	}
+	pad, err := layout.LoadPad(s.d.Dir, nil)
+	if err != nil || len(pad.Buttons["sc.toml"]) != 2 {
+		t.Fatalf("the saved file: %+v, %v", pad, err)
+	}
+	m = call(t, s, "deviceProfile", `{"device":"displaypad","profile":"games/sc.toml"}`)
+	bs := m["buttons"].([]any)
+	if len(bs) != 2 || bs[1].(map[string]any)["hold"] != true || bs[0].(map[string]any)["position"] != float64(7) {
+		t.Fatalf("read back: %v", bs)
+	}
+	// The same version again: the file moved on.
+	res = call(t, s, "saveDeviceProfile", save)
+	if res["ok"] != false || res["changed"] != true {
+		t.Fatalf("a save from an old version: %v", res)
+	}
+	// Desktop has its own file.
+	m = call(t, s, "deviceProfile", `{"device":"displaypad","profile":"desktop"}`)
+	if m["file"] != "displaypad/desktop.toml" {
+		t.Fatalf("desktop: %v", m)
+	}
+}
+
+func TestPadButtonErrors(t *testing.T) {
+	s, reloads := padService(t)
+	m := call(t, s, "deviceProfile", `{"device":"displaypad","profile":"desktop"}`)
+	res := call(t, s, "saveDeviceProfile", `{"device":"displaypad","profile":"desktop","version":"`+m["version"].(string)+`","buttons":[
+		{"page":1,"position":12,"steps":[{"keys":["N"]}]},
+		{"page":1,"position":3,"steps":[{"keys":["NoSuchKey"]}]}]}`)
+	errs, _ := res["errors"].([]any)
+	if res["ok"] != false || len(errs) != 2 {
+		t.Fatalf("answer %v", res)
+	}
+	if e := errs[0].(map[string]any); e["field"] != "position" || e["position"] != float64(12) {
+		t.Errorf("first error %v", e)
+	}
+	if e := errs[1].(map[string]any); e["field"] != "action" || e["step"] != float64(0) {
+		t.Errorf("second error %v", e)
+	}
+	if reloads.Load() != 0 {
+		t.Fatal("a refused save reloaded")
+	}
+	if _, err := s.Handle(t.Context(), "deviceProfile", []byte(`{"device":"displaypad","profile":"games/none.toml"}`)); err == nil {
+		t.Fatal("an unknown game profile was answered")
+	}
+}
+
+func TestSaveDisplayPad(t *testing.T) {
+	s, reloads := padService(t)
+	res := call(t, s, "saveDisplayPad", `{"brightness":35,"lockPicture":""}`)
+	if res["ok"] != true || reloads.Load() != 1 {
+		t.Fatalf("save: %v, %d reloads", res, reloads.Load())
+	}
+	p := call(t, s, "state", "")["displaypad"].(map[string]any)
+	if p["brightness"] != float64(35) || p["lockPicture"] != "" || p["loadError"] != "" {
+		t.Fatalf("state %v", p)
+	}
+	for _, bad := range []string{`{"brightness":101,"lockPicture":""}`, `{"lockPicture":""}`, `{"brightness":5}`} {
+		if _, err := s.Handle(t.Context(), "saveDisplayPad", []byte(bad)); err == nil {
+			t.Errorf("%s was saved", bad)
+		}
+	}
+	res = call(t, s, "saveDisplayPad", `{"brightness":35,"lockPicture":"displaypad/gone.png"}`)
+	if res["ok"] != false || !strings.Contains(res["error"].(string), "gone.png") {
+		t.Fatalf("a missing picture: %v", res)
+	}
+}
+
+func TestRenderButtonForTheDisplayPad(t *testing.T) {
+	s, _ := padService(t)
+	m := call(t, s, "renderButton", `{"device":"displaypad","button":{"page":0,"position":4,"title":"Gear","color":"#00AAFF"}}`)
+	data, ok := strings.CutPrefix(m["png"].(string), "data:image/png;base64,")
+	if !ok {
+		t.Fatalf("answer %v", m)
+	}
+	raw, err := base64.StdEncoding.DecodeString(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := png.Decode(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := img.Bounds(); b.Dx() != 102 || b.Dy() != 102 {
+		t.Fatalf("a DisplayPad picture of %v", b)
+	}
+}
