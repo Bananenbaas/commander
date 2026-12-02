@@ -117,6 +117,12 @@
       },
       // Where Copy to... and Move to... can send a button.
       targets: api.targets,
+      // A button moved or copied to another game profile: the page goes
+      // there (its editor keeps the waiting changes).
+      onPlaced: function (id) {
+        pickGame(id);
+        return true;
+      },
       // The plugins, for buttons that show a plugin value.
       plugins: api.plugins,
       device: {

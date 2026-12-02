@@ -2146,8 +2146,19 @@
         }
         changed();
         // Said once: the next change takes the line away.
-        ed.flash = res.labelDropped ? LABEL_LEFT : "";
+        var flash = res.labelDropped ? LABEL_LEFT : "";
+        ed.flash = flash;
         draw();
+        // Moved or copied to another game profile of this device: the page
+        // goes along to it and the button is selected where it landed
+        // (the owner, 2026-12-02). show() keeps the waiting changes.
+        if (!own && device === dev.id && typeof api.onPlaced === "function" &&
+          typeof res.page === "number" && typeof res.position === "number" && api.onPlaced(profile)) {
+          ed.page = res.page;
+          ed.selected = res.position;
+          ed.flash = flash;
+          draw();
+        }
         return true;
       }, function (err) {
         ed.placing = false;

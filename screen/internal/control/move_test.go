@@ -73,6 +73,10 @@ func TestMoveBetweenGameProfiles(t *testing.T) {
 	if m["ok"] != true || m["version"] != to["version"] || m["labelDropped"] != false {
 		t.Fatalf("placeButton: %v", m)
 	}
+	// Where it went, for the page to go there and select it.
+	if m["page"] != float64(1) || m["position"] != float64(0) {
+		t.Errorf("placed at page %v position %v, want 1 and 0", m["page"], m["position"])
+	}
 	if got := titles(m["source"].([]any)); !reflect.DeepEqual(got, []string{"1/0 Browser"}) {
 		t.Errorf("the profile it left: %v", got)
 	}

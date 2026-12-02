@@ -64,6 +64,8 @@ type placed struct {
 	// labelDropped: the button went from the KB7 to the DisplayPad with a
 	// label, which the DisplayPad does not show and was left out.
 	labelDropped bool
+	// page and position: where the button went in the target.
+	page, position int
 }
 
 // place moves (mode "move") or copies (mode "copy") the button at page and
@@ -116,7 +118,7 @@ func place(mode, from string, page, position int, source []buttonJSON, to string
 	b := source[at]
 	b.Steps = append([]stepJSON{}, b.Steps...)
 	b.Page, b.Position = places[free][0], places[free][1]
-	out := placed{}
+	out := placed{page: b.Page, position: b.Position}
 	if from != devicePad && to == devicePad && b.Label != "" {
 		b.Label = ""
 		out.labelDropped = true
@@ -214,6 +216,7 @@ func (s *Service) placeButton(args json.RawMessage) (any, error) {
 	return map[string]any{
 		"ok": true, "source": got.source, "target": got.target,
 		"version": version, "states": states, "labelDropped": got.labelDropped,
+		"page": got.page, "position": got.position,
 	}, nil
 }
 

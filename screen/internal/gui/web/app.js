@@ -285,7 +285,7 @@
   // not sent twice in the time between Commander's answer and its work.
   function moved(m) {
     var now = mark();
-    return (now.phase === "applying" && !(app.state && app.state.pluginRedraw)) ||
+    return now.phase === "applying" ||
       (now.phase === "resting" && m.phase !== "resting") ||
       now.changed !== m.changed ||
       now.rest !== m.rest ||
@@ -1341,10 +1341,9 @@
   notice.appendChild(noticeActs);
   notice.appendChild(noticeNote);
 
-  // working: Commander works on the keyboard now. Sending the pictures of
-  // plugin values again is not asked for and holds no window.
+  // working: Commander works on the keyboard now.
   function working() {
-    return !!app.state && app.state.phase === "applying" && !app.state.pluginRedraw;
+    return !!app.state && app.state.phase === "applying";
   }
 
   // drawNotice brings the bar up to date and says whether it shows.
@@ -2274,7 +2273,23 @@
   if (window.CommanderButtons) {
     editor = window.CommanderButtons.create({
       call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
-      atRest: atRest, targets: buttonTargets, plugins: plugins
+      atRest: atRest, targets: buttonTargets, plugins: plugins,
+      // A button moved or copied to another KB7 profile: the page goes to
+      // that profile, unless another tab has unsaved changes, which a
+      // switch would drop (its Buttons editor keeps its own). Says whether
+      // it went.
+      onPlaced: function (p) {
+        if (dirtyEditors().some(function (e) { return e.ed !== editor; })) {
+          return false;
+        }
+        app.kb7Want = -1;
+        app.kb7Profile = p;
+        kb7Editors().forEach(function (e) {
+          e.ed.show(p);
+        });
+        render();
+        return true;
+      }
     });
   }
   if (window.CommanderLighting) {
