@@ -150,7 +150,25 @@
           }
         ],
         "reportRate": 1000,
-        "sector": 1
+        "sector": 1,
+        "still": {
+          "brightness": 50,
+          "kind": "dimmed",
+          "zones": [
+            {
+              "brightness": 50,
+              "color": "#FFFFFF",
+              "effect": "cycle",
+              "periodMs": 8000
+            },
+            {
+              "brightness": 50,
+              "color": "#FFFFFF",
+              "effect": "cycle",
+              "periodMs": 8000
+            }
+          ]
+        }
       },
       "rates": [
         1000,

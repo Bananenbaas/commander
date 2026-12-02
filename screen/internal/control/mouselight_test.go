@@ -135,10 +135,13 @@ func TestSaveMouseLighting(t *testing.T) {
 		}
 	}
 	// The window gives the logo first; the scroll wheel is entry 0, the
-	// logo entry 1.
+	// logo entry 1. Without "still" the setting is kept as read, Dimmed
+	// at 50 %: entries 2 and 3 are the two at half the brightness.
 	red := []byte{0x01, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0}
 	cycle := []byte{0x03, 0, 0, 0, 0, 0, 0x0b, 0xb8, 0x3c, 0, 0}
-	want := bytes.Join([][]byte{cycle, red, cycle, red}, nil)
+	redHalf := []byte{0x01, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0}
+	cycleHalf := []byte{0x03, 0, 0, 0, 0, 0, 0x0b, 0xb8, 0x1e, 0, 0}
+	want := bytes.Join([][]byte{cycle, red, cycleHalf, redHalf}, nil)
 	if !bytes.Equal(after[208:252], want) {
 		t.Errorf("LED entries % x, want % x", after[208:252], want)
 	}
@@ -163,7 +166,8 @@ func TestSaveMouseBreathing(t *testing.T) {
 		t.Fatalf("saveMouse answered %v", m)
 	}
 	entry := []byte{0x0a, 0x00, 0x00, 0xff, 0x0f, 0xa0, 0x00, 0x64, 0x00, 0x00, 0x00}
-	if want := bytes.Repeat(entry, 4); !bytes.Equal(fm.Sectors[1][208:252], want) {
+	half := []byte{0x0a, 0x00, 0x00, 0xff, 0x0f, 0xa0, 0x00, 0x32, 0x00, 0x00, 0x00}
+	if want := bytes.Join([][]byte{entry, entry, half, half}, nil); !bytes.Equal(fm.Sectors[1][208:252], want) {
 		t.Errorf("LED entries % x, want % x", fm.Sectors[1][208:252], want)
 	}
 	got := profileOf(t, m["mouse"].(map[string]any))["lighting"].([]any)
@@ -196,6 +200,132 @@ func TestSaveMouseRefusesLighting(t *testing.T) {
 		s, fm, _ := mouseService(t)
 		p := profileOf(t, call(t, s, "mouse", `{"device":"g703"}`))
 		p["lighting"] = zones
+		m := call(t, s, "saveMouse", saveMouseArgs(t, p))
+		if m["ok"] != false || m["refused"] != "value" {
+			t.Errorf("%s: saveMouse answered %v", name, m)
+		}
+		if len(fm.Writes()) != 0 {
+			t.Errorf("%s: %d write requests", name, len(fm.Writes()))
+		}
+	}
+}
+
+// still is the lighting while still of a mouse answer.
+func still(t *testing.T, m map[string]any) map[string]any {
+	t.Helper()
+	s, ok := profileOf(t, m)["still"].(map[string]any)
+	if !ok {
+		t.Fatalf("no lighting while still in %v", m)
+	}
+	return s
+}
+
+// The lighting while still as the window gets it: the factory state is
+// Dimmed at 50 %, copies are Dimmed at 100 %, both off is Off, anything
+// else is a lighting of its own.
+func TestMouseCallStill(t *testing.T) {
+	red := []byte{0x01, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0}
+	blue := []byte{0x0a, 0x00, 0x00, 0xff, 0x0f, 0xa0, 0x00, 0x64, 0x00, 0x00, 0x00}
+	off := make([]byte, 11)
+	for name, c := range map[string]struct {
+		still      []byte // entries 2 and 3
+		kind       string
+		brightness float64
+		logo       string // the effect of the logo while still
+	}{
+		"factory":               {nil, "dimmed", 50, "cycle"},
+		"copies":                {nil, "dimmed", 100, "cycle"},
+		"off":                   {bytes.Join([][]byte{off, off}, nil), "off", 50, "off"},
+		"a lighting of its own": {bytes.Join([][]byte{red, blue}, nil), "own", 50, "breathing"},
+	} {
+		s, fm, _ := mouseService(t)
+		switch {
+		case name == "copies":
+			fm.Sectors[1] = sectorWith(fm.Sectors[1], 230, fm.Sectors[1][208:230]...)
+		case c.still != nil:
+			fm.Sectors[1] = sectorWith(fm.Sectors[1], 230, c.still...)
+		}
+		got := still(t, call(t, s, "mouse", `{"device":"g703"}`))
+		zones := got["zones"].([]any)
+		if got["kind"] != c.kind || got["brightness"] != c.brightness || len(zones) != 2 || zones[0].(map[string]any)["effect"] != c.logo {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
+
+func TestSaveMouseStill(t *testing.T) {
+	red := map[string]any{"effect": "color", "color": "#FF0000", "periodMs": 8000, "brightness": 100}
+	offZone := map[string]any{"effect": "off", "color": "#FFFFFF", "periodMs": 8000, "brightness": 100}
+	for name, c := range map[string]struct {
+		still map[string]any
+		want  []byte // entries 2 and 3
+	}{
+		"dimmed to 20 %": {map[string]any{"kind": "dimmed", "brightness": 20}, []byte{
+			0x03, 0, 0, 0, 0, 0, 0x1f, 0x40, 0x14, 0, 0,
+			0x03, 0, 0, 0, 0, 0, 0x1f, 0x40, 0x14, 0, 0,
+		}},
+		"off": {map[string]any{"kind": "off", "brightness": 50}, make([]byte, 22)},
+		"own": {map[string]any{"kind": "own", "brightness": 50, "zones": []any{red, offZone}}, []byte{
+			0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+			0x01, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		}},
+	} {
+		s, fm, _ := mouseService(t)
+		before := bytes.Clone(fm.Sectors[1])
+		p := profileOf(t, call(t, s, "mouse", `{"device":"g703"}`))
+		p["still"] = c.still
+		m := call(t, s, "saveMouse", saveMouseArgs(t, p))
+		if m["ok"] != true || m["written"] != true {
+			t.Fatalf("%s: saveMouse answered %v", name, m)
+		}
+		after := fm.Sectors[1]
+		for i := range before {
+			if before[i] != after[i] && (i < 230 || i > 251) && i != 253 && i != 254 {
+				t.Errorf("%s: byte %d changed", name, i)
+			}
+		}
+		if !bytes.Equal(after[230:252], c.want) {
+			t.Errorf("%s: entries 2 and 3 % x, want % x", name, after[230:252], c.want)
+		}
+		if got := still(t, m["mouse"].(map[string]any)); got["kind"] != c.still["kind"] {
+			t.Errorf("%s: after the save %v", name, got)
+		}
+	}
+}
+
+// The profile handed back as the window got it, the lighting while still
+// included, writes nothing; changed in a button only, the four LED entries
+// stay byte for byte.
+func TestSaveMouseStillAsReadKeepsTheEntries(t *testing.T) {
+	s, fm, _ := mouseService(t)
+	p := profileOf(t, call(t, s, "mouse", `{"device":"g703"}`))
+	if m := call(t, s, "saveMouse", saveMouseArgs(t, p)); m["ok"] != true || m["written"] != false {
+		t.Fatalf("saveMouse answered %v", m)
+	}
+	if len(fm.Writes()) != 0 {
+		t.Fatalf("%d write requests", len(fm.Writes()))
+	}
+	setButton(p, 3, map[string]any{"kind": "key", "key": "ScrollLock"})
+	if m := call(t, s, "saveMouse", saveMouseArgs(t, p)); m["ok"] != true || m["written"] != true {
+		t.Fatalf("saveMouse answered %v", m)
+	}
+	if !bytes.Equal(fm.Sectors[1][208:252], testdataFile(t, "sector-0001.bin")[208:252]) {
+		t.Error("the LED entries changed")
+	}
+}
+
+func TestSaveMouseRefusesStill(t *testing.T) {
+	for name, st := range map[string]map[string]any{
+		"dimmed to 0":       {"kind": "dimmed", "brightness": 0},
+		"dimmed to 101":     {"kind": "dimmed", "brightness": 101},
+		"a kind not known":  {"kind": "bright", "brightness": 50},
+		"own without zones": {"kind": "own", "brightness": 50},
+		"own, other":        {"kind": "own", "brightness": 50, "zones": []any{map[string]any{"effect": "other"}, map[string]any{"effect": "off"}}},
+		"own, a cycle of 0": {"kind": "own", "brightness": 50, "zones": []any{map[string]any{"effect": "cycle", "periodMs": 0, "brightness": 100}, map[string]any{"effect": "off"}}},
+	} {
+		s, fm, _ := mouseService(t)
+		p := profileOf(t, call(t, s, "mouse", `{"device":"g703"}`))
+		p["still"] = st
 		m := call(t, s, "saveMouse", saveMouseArgs(t, p))
 		if m["ok"] != false || m["refused"] != "value" {
 			t.Errorf("%s: saveMouse answered %v", name, m)

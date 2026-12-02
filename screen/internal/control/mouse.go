@@ -124,6 +124,7 @@ type profileOut struct {
 	DefaultStep int              `json:"defaultStep"`
 	Buttons     []map[string]any `json:"buttons"`
 	Lighting    []zoneOut        `json:"lighting"` // the logo, the scroll wheel
+	Still       *stillOut        `json:"still"`    // the lighting while the mouse lies still
 }
 
 // bindingOut is a binding as the window sees it.
@@ -227,6 +228,7 @@ func mouseInfo(r mouse.Reading) mouseOut {
 		po.Buttons = append(po.Buttons, bindingOut(i, p.Button(i)))
 	}
 	po.Lighting = lightingOut(p)
+	po.Still = stillLightingOut(p)
 	out.Profile = po
 	return out
 }
@@ -252,6 +254,7 @@ type profileIn struct {
 	DefaultStep int        `json:"defaultStep"`
 	Buttons     []buttonIn `json:"buttons"`
 	Lighting    []zoneIn   `json:"lighting"` // none keeps the lighting as read
+	Still       *stillIn   `json:"still"`    // none keeps the setting as read
 }
 
 // nameOf finds the key of names whose value is name.
@@ -351,6 +354,11 @@ func (p profileIn) edit(base []byte) (mouse.Edit, error) {
 		return e, err
 	}
 	e.Lighting = lights
+	still, err := stillLighting(p.Still, prof)
+	if err != nil {
+		return e, err
+	}
+	e.Still = still
 	return e, nil
 }
 

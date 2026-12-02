@@ -182,6 +182,81 @@ func lightingOut(p *g703.Profile) []zoneOut {
 	return out
 }
 
+// The kinds of the lighting while the mouse lies still in the calls.
+const (
+	stillDimmed = "dimmed"
+	stillOwn    = "own"
+	stillOff    = "off"
+)
+
+var stillKinds = map[int]string{g703.StillDimmed: stillDimmed, g703.StillOwn: stillOwn, g703.StillOff: stillOff}
+
+// stillOut is the lighting while the mouse lies still as the window sees
+// it: Dimmed with its brightness, a lighting of its own, or Off. Zones are
+// the logo and the scroll wheel as the mouse holds them while still,
+// whatever the kind, so the window has them when Own is chosen; the
+// brightness is 50 unless the kind is Dimmed.
+type stillOut struct {
+	Kind       string    `json:"kind"`
+	Brightness int       `json:"brightness"`
+	Zones      []zoneOut `json:"zones"`
+}
+
+// stillIn is the lighting while still from the window.
+type stillIn struct {
+	Kind       string   `json:"kind"`
+	Brightness int      `json:"brightness"`
+	Zones      []zoneIn `json:"zones"`
+}
+
+// stillLightingOut is the lighting of a profile while the mouse lies still.
+func stillLightingOut(p *g703.Profile) *stillOut {
+	s := p.Still()
+	out := &stillOut{Kind: stillKinds[s.Kind], Brightness: s.Brightness, Zones: make([]zoneOut, g703.LEDZones)}
+	for i := range out.Zones {
+		out.Zones[i] = ledOut(s.Zones[i])
+	}
+	return out
+}
+
+// stillLighting turns the window's lighting while still into the edit's;
+// none keeps the setting as read. held is the profile in base, nil when it
+// cannot be read. Dimmed takes a brightness of 1 to 100; Own takes two
+// zones, each as the lighting in use does, a zone left as the mouse holds
+// it kept byte for byte.
+func stillLighting(in *stillIn, held *g703.Profile) (*g703.Still, error) {
+	if in == nil {
+		return nil, nil
+	}
+	switch in.Kind {
+	case stillDimmed:
+		if in.Brightness < 1 || in.Brightness > 100 {
+			return nil, fmt.Errorf("%w: dimmed to %d %%", errValue, in.Brightness)
+		}
+		return &g703.Still{Kind: g703.StillDimmed, Brightness: in.Brightness}, nil
+	case stillOff:
+		return &g703.Still{Kind: g703.StillOff}, nil
+	case stillOwn:
+		if len(in.Zones) != g703.LEDZones {
+			return nil, fmt.Errorf("%w: %d zones while still", errValue, len(in.Zones))
+		}
+		out := &g703.Still{Kind: g703.StillOwn}
+		for i, z := range in.Zones {
+			var h g703.LED
+			if held != nil {
+				h = held.StillZone(i)
+			}
+			l, err := z.led(h)
+			if err != nil {
+				return nil, fmt.Errorf("lighting zone %d while still: %w", i, err)
+			}
+			out.Zones[i] = l
+		}
+		return out, nil
+	}
+	return nil, fmt.Errorf("%w: lighting while still of kind %q", errValue, in.Kind)
+}
+
 // lighting turns the window's zones into the edit's lighting; none keeps
 // the lighting as read. held is the profile in base, nil when it cannot be
 // read.

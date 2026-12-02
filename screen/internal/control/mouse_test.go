@@ -134,7 +134,15 @@ func TestMouseCall(t *testing.T) {
 			"lighting": [
 				{"effect": "cycle", "color": "#FFFFFF", "periodMs": 8000, "brightness": 100},
 				{"effect": "cycle", "color": "#FFFFFF", "periodMs": 8000, "brightness": 100}
-			]
+			],
+			"still": {
+				"kind": "dimmed",
+				"brightness": 50,
+				"zones": [
+					{"effect": "cycle", "color": "#FFFFFF", "periodMs": 8000, "brightness": 50},
+					{"effect": "cycle", "color": "#FFFFFF", "periodMs": 8000, "brightness": 50}
+				]
+			}
 		},
 		"defaults": {"exists": false, "taken": ""},
 		"battery": 100,
