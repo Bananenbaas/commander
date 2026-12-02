@@ -1,7 +1,8 @@
 # The G703's lighting in Commander
 
 Status: approved by the owner on 2026-12-02 ("Ja" to the proposals and
-texts below). Not built.
+texts below). The Lighting tab is built, see "As built"; the checklist on
+the mouse is not yet done.
 
 ## Intent
 
@@ -219,3 +220,47 @@ that has one.
    written equal to 0 and 1.
 7. Breathing is offered only after one short write test of it on the
    owner's mouse.
+
+## As built
+
+Built on 2026-12-02, tested against fakes only.
+
+- `internal/g703` (`led.go`): `LED{Mode, R, G, B, PeriodMs, Intensity}`
+  with the entry as read kept beside it. `Profile.LED(i)` reads entries 0
+  to 3; `Profile.SetLighting(logo, wheel)` writes 0 and 1 and copies them
+  into 2 and 3, but only when either zone lights otherwise than the sector
+  holds: a save that leaves the lighting as read keeps all four entries
+  byte for byte, so entries 2 and 3 keep their intensity of 50 until the
+  lighting is first changed. An entry unchanged keeps its bytes, also
+  bytes its mode does not use; a changed one has them `00`. A mode other
+  than off, one colour and colour cycle (breathing included, per decision
+  7) is taken only as read for its own zone; anything else is `ErrLED`.
+  Off is mode `00`. A colour cycle is written with the intensity chosen,
+  1 to 100: libratbag reads 0 as 100, and 0 is never written.
+- `internal/mouse`: `Edit.Lighting`, nil to keep the lighting as read. The
+  save path is the one of the buttons: read and compare, write, read back,
+  select. Restore is unchanged; it writes the whole saved sector, the LED
+  entries with it.
+- `internal/control` (`mouselight.go`): the profile of `mouse()` and
+  `saveMouse` carries `lighting`, two zones of `{effect, color, periodMs,
+  brightness}` with the effects `off`, `color`, `cycle` and `other`. A
+  zone the window leaves as it was is kept as read. One colour has no
+  brightness in the mouse: a colour read is shown at full strength with
+  the brightness that gives it (`cc 00 00` is `#FF0000` at 80 %), and the
+  colour chosen is scaled by the brightness when written. A changed colour
+  cycle takes whole seconds from 1 to 20, or the period it held; anything
+  else, and a zone of another effect, is the refusal "value". A saveMouse
+  without `lighting` keeps it as read.
+- `mouse.js`: the Lighting tab. The effect is a row of three buttons; the
+  colour a colour input; the speed a slider from Slow (20 s) to Fast
+  (1 s) with "One cycle every 8 seconds" beside it; the brightness a
+  slider from 1 to 100 with "80 %". The sliders change the draft when they
+  are let go, and say their value while they move. "Same as the logo" is
+  ticked when the page opens with both zones lighting the same, and while
+  it is ticked the scroll wheel shows no controls of its own and follows
+  the logo; it cannot be ticked while the logo is set in other software.
+  The note on Dynamic Lighting is the fixed one. The after-save line with
+  "The lighting changes when you move the mouse." is shown when the save
+  changed the lighting; otherwise the line of before.
+- The speed of a cycle of 1 second reads "One cycle every 1 seconds", as
+  the KB7's breathing slider says "One breath every 1 seconds".
