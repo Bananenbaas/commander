@@ -68,10 +68,13 @@ On `main`, for the next release:
   Not yet tried on the mouse through the whole checklist; the design is in
   [`docs/design/g703.md`](docs/design/g703.md) and the protocol notes in
   [`docs/G703.md`](docs/G703.md).
+- A third device, the Mountain DisplayPad (Windows only): twelve keys with a
+  screen each. See [The Mountain DisplayPad](#the-mountain-displaypad).
 
 Not there yet: dashboards and widgets on the touchscreen, animations, the
-media controls of the volume page, the G703's lighting, and devices other
-than the KB7 and the G703.
+media controls of the volume page, the G703's lighting, buttons on the
+DisplayPad that change by themselves (a clock, CPU use), and devices other
+than the KB7, the G703 and the DisplayPad.
 
 | Phase | Goal | State |
 |---|---|---|
@@ -137,6 +140,34 @@ configuration, starts with Windows, updates itself and has a window for the
 settings. See
 [`screen/README.md`](screen/README.md).
 
+## The Mountain DisplayPad
+
+Commander drives the Mountain DisplayPad (Windows only) in place of
+Mountain's Base Camp. Its page in the window has, per game profile, the
+twelve buttons in two rows of six, made and edited as a KB7 screen button
+is: title, label, colour, symbol or picture, and the steps (press keys,
+wait, start a program, open a website, with Hold while touched). When a
+game starts or ends, Commander sends the pictures of that game profile.
+The Screen tab sets the brightness and the picture shown while the PC is
+locked; without one the keys go black while it is locked. The DisplayPad
+keeps no picture and no step of its own: Commander has to run for the
+buttons to show and to work.
+
+**Base Camp must not run.** While any of its programs or its service runs,
+Commander leaves the DisplayPad alone and the page says so; it takes the
+DisplayPad back once Base Camp has closed. To keep Base Camp installed but
+not running:
+
+1. Quit Base Camp (its icon in the notification area).
+2. In Base Camp's settings, switch off its start with Windows.
+3. Open Services (`services.msc`), open `BaseCampService`, set its startup
+   type to Manual and stop it.
+
+To use Base Camp again, start it; Commander lets go of the DisplayPad as
+long as Base Camp runs. What Commander sends to the DisplayPad is in
+[`docs/DISPLAYPAD.md`](docs/DISPLAYPAD.md), the design in
+[`docs/design/displaypad.md`](docs/design/displaypad.md).
+
 ## The device test
 
 Commander supports the devices that could be measured. To help add yours,
@@ -181,14 +212,19 @@ covered by the [Code of Conduct](CODE_OF_CONDUCT.md).
   analysed. Before Commander first writes to the mouse it saves the mouse's
   default settings, every write is read back, Left click and Right click
   cannot be changed, and nothing is written while G HUB is in charge.
+- The DisplayPad gets only the commands listed in
+  [`docs/DISPLAYPAD.md`](docs/DISPLAYPAD.md) (the start, the brightness,
+  the pictures), each after the answer to the one before; a test fails on
+  any other. Nothing is sent while Base Camp runs.
 
 Using this software is at your own risk. It may void your warranty.
 
 ## Legal
 
-This project is not affiliated with or endorsed by Turtle Beach or Logitech.
-"Turtle Beach", "Swarm II" and "KB7" are trademarks of their respective
-owner, as are "Logitech", "G703", "LIGHTSPEED" and "G HUB". Protocol
+This project is not affiliated with or endorsed by Turtle Beach, Logitech or
+Mountain. "Turtle Beach", "Swarm II" and "KB7" are trademarks of their
+respective owner, as are "Logitech", "G703", "LIGHTSPEED" and "G HUB", and
+"Mountain", "DisplayPad" and "Base Camp". Protocol
 analysis is done for interoperability, on hardware we own.
 
 ## License

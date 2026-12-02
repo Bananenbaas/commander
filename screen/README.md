@@ -471,6 +471,7 @@ config/
   symbols/                symbols (PNG, white on transparent)
   defaults/               the keyboard as it was, written by kb7screen
   g703/defaults/          the G703 as it was, written by Commander
+  displaypad/             optional: the DisplayPad's buttons per game profile, and its settings
   .kb7screen-state.json   the slot ledger, written by kb7screen
 ```
 
@@ -526,6 +527,23 @@ which version, the sectors, and `source`: `mouse`, or `file` when they came
 from a file with `g703 import-defaults`). `defaults.toml` is written last,
 so without it there are no default settings. Once it is there Commander
 never replaces them.
+
+`displaypad/` holds the Mountain DisplayPad's buttons, one file per game
+profile, named after the game profile's file in `games/` (`desktop.toml`
+for Desktop): `[[button]]` tables as in a layout, with `position` 0 to 11
+(0 at the top left, 6 the first of the bottom row) and no `page` or
+`state`. A game profile without a file has twelve empty buttons, which the
+DisplayPad shows black. `displaypad/settings.toml` holds the settings that
+are not per game profile:
+
+```toml
+brightness = 70                         # percent, 0 to 100
+lock_picture = "displaypad/lock.png"    # shown while Windows is locked
+```
+
+Without `brightness` Commander sends none; without `lock_picture` the keys
+go black while Windows is locked. Commander uses the DisplayPad only while
+Base Camp does not run (see the main README).
 
 ### A complete example
 

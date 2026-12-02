@@ -1,6 +1,6 @@
 # The Mountain DisplayPad in Commander
 
-Status: approved by the owner on 2026-12-02, texts included. Not built.
+Status: approved by the owner on 2026-12-02, texts included. Built on 2026-12-02.
 
 ## Intent
 
@@ -118,3 +118,33 @@ the texts the KB7's Buttons tab has.
 The names, how the KB7's button code is shared, the tests (a fake pad that
 records every report), and the picture size handling (102 x 102 in place of
 the KB7's size).
+
+## As built
+
+- Code: `internal/displaypad` (the protocol, the loop, the pictures),
+  `device.OpenPair` (the two collections with overlapped I/O),
+  `layout.LoadPad` and `store.SavePadButtons` / `SavePadSettings`,
+  `internal/session` (Windows' lock notices), `run.Steps` (the KB7's step
+  runner, shared), `control` (the calls) and `gui/web/displaypad.js`, which
+  makes the KB7's button editor (`buttons.js`) with one page of twelve
+  places in two rows of six.
+- A key's picture is the KB7's drawing (built-in style or own picture)
+  fitted into 102 x 102 on black; the lock picture is fitted into 800 x 240
+  on black.
+- `lock_picture` is relative to the configuration folder, like a button's
+  picture; Choose picture copies it into `displaypad/`.
+- Without a saved brightness nothing is sent for it; the Screen tab shows
+  100 % until one is saved.
+- A game profile's file is named after its file in `games/` in lower case;
+  a game still built from a layout uses the layout's file name. Should a
+  game's file be called `settings.toml`, its buttons are in the settings
+  file too.
+- After a save only the keys whose picture changed are sent; a new game
+  profile sends all twelve. A key whose picture cannot be drawn goes black
+  and the others are sent.
+- An image the DisplayPad does not take within 2 s shows "Pictures failed"
+  and closes it; it is started again after 5 s, as after a start without an
+  answer. Nothing is sent when Commander stops: the keys keep their last
+  pictures.
+- Base Camp counts as running when one of its five programs runs;
+  `BaseCamp.Service.exe` is the program of its service.

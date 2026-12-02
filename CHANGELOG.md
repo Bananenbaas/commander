@@ -7,6 +7,20 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- The Mountain DisplayPad as Commander's third device (Windows only), in
+  place of Mountain's Base Camp. Its page has, per game profile, twelve
+  buttons in two rows of six, made with the KB7's button editor (title,
+  label, colour, symbol or picture, steps, Hold while touched, Hold to
+  confirm) and kept in `displaypad/<game profile>.toml`. Commander starts
+  the DisplayPad, sends the pictures of the active game profile one key at
+  a time (all twelve when a game starts or ends, the changed ones after a
+  save) and runs a button's steps when its key is pressed. The Screen tab
+  sets the brightness and a picture shown over the whole DisplayPad while
+  Windows is locked (black without one), kept in
+  `displaypad/settings.toml`. While Base Camp runs, Commander leaves the
+  DisplayPad alone and says so on the page. Only the commands in
+  `docs/DISPLAYPAD.md` are sent, each after the answer to the one before; a
+  DisplayPad that does not answer the start is tried again after 5 s.
 - A Screen tab on the KB7's page, between Profile and Defaults: "Turn off
   screen after", 1 to 30 minutes, the choice Swarm II offers. It opens with
   the value saved in Commander, else the one the KB7 has. Save keeps it in

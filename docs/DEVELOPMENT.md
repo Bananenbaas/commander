@@ -19,10 +19,12 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `site/` | The project site, plain HTML and CSS without a build step, plus `theme.js` for the light/dark switch; `.github/workflows/pages.yml` publishes it to GitHub Pages. In `site/img/`, `window.png` and `window-light.png` are screenshots of Commander's window (dark and light) and the lighting pictures are output of `kb7screen light-preview` |
 | `screen/` | `kb7screen`, the Go program that puts own buttons on the touchscreen; usage in `screen/README.md` |
 | `screen/cmd/kb7screen/` | Its command line: `check`, `read`, `preview`, `light-preview`, `apply`, `restore`, `defaults`, `factory-reset`, `run`, `keytest` |
-| `screen/internal/` | `proto` (frames), `device` (HID on Windows and Linux; on Windows it also opens the HID++ collections of a Logitech receiver, or of the G703 on its cable, and lists every HID collection with what Windows keeps of it, for the device test), `keyboard` (one frame at a time, no retries), `picture`, `layout`, `ledger`, `apply`, `action` (keystrokes, programs), `procs` (also the names of the G HUB processes), `run` |
+| `screen/internal/` | `proto` (frames), `device` (HID on Windows and Linux; on Windows it also opens the HID++ collections of a Logitech receiver, or of the G703 on its cable, the command and data collections of the DisplayPad (`OpenPair`, overlapped I/O so a write never waits for the read), and lists every HID collection with what Windows keeps of it, for the device test), `keyboard` (one frame at a time, no retries), `picture`, `layout`, `ledger`, `apply`, `action` (keystrokes, programs), `procs` (also the names of the G HUB and Base Camp processes), `run` (also `run.Steps`, the step runner the DisplayPad shares) |
 | `screen/internal/hidpp/` | HID++ 2.0 over a transport: one request at a time, the answer matched on device index, feature, function and software id, the error reports, feature lookup, and only the calls listed in `docs/G703.md`; opening the mouse (cable first, then the receiver) on Windows only. `FakeMouse` answers as the owner's G703 did, for tests |
 | `screen/internal/g703/` | The G703's onboard memory as values, without device access: the profile sector (report rate, DPI steps, default step, the six bindings, the CRC), the directory, the battery level from a voltage, the DPI list and the report rates |
 | `screen/internal/mouse/` | The owner of the G703 in Commander's process: opens it on demand and closes it after, one thing at a time, no loop; reads it, saves its default settings to `g703/defaults/`, writes a profile sector with a read back, restores the default settings, and refuses while G HUB is in charge |
+| `screen/internal/displaypad/` | The Mountain DisplayPad: the commands of `docs/DISPLAYPAD.md` and `Allowed`, the check every command passes before it is written; the key report; a key's picture (the KB7's drawing fitted into 102 x 102 on black) and the lock picture (800 x 240); the loop that Commander runs apart from the KB7's (start, brightness, pictures one key at a time after each answer, key presses through `run.Steps`, Base Camp, Windows' lock and unlock); opening it with `device.OpenPair` on Windows |
+| `screen/internal/session/` | Windows' notices that the session is locked or unlocked, on a hidden window of its own (`WTSRegisterSessionNotification`); nothing on other systems |
 | `screen/cmd/g703/` | A console tool for the G703, not released: `measure` (prints the raw answers of a fixed list of reads) and `import-defaults` (makes a sector file kept from before a write the G703's default settings; only reads the mouse) |
 | `screen/cmd/devicetest/` | The device test, `commander-devicetest.exe` (Windows; on other systems it only says so): lists the connected HID devices (`device.ListHID`, from what Windows keeps), reads the one picked, saves the report next to the program and offers the new-issue page. A Logitech device gets only the HID++ reads of `allow.go`, refused before sending when outside it; any other device gets nothing sent. Design in `docs/design/device-test.md` |
 | `screen/internal/audio/` | The computer's sound for the volume mixer: the system volume and the programs with sound sessions on every active output device (and which of them play), and a signal when they change (Windows audio session API through direct COM calls; other systems report an error); `run` shows it on the keyboard's mixer page |
@@ -40,11 +42,11 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/internal/appdata/` | Settings (`%APPDATA%\Commander\settings.toml`) and the log (`%LOCALAPPDATA%\Commander\commander.log`) |
 | `screen/internal/bridge/` | The line protocol between Commander and its window: one JSON object per line (calls, answers, events) over any byte stream |
 | `screen/internal/pipe/` | The per-user named pipe `\\.\pipe\Commander-<SID>` between Commander and its window: only the signed-in user can open it, remote clients are rejected, and the dialling side checks that the pipe's owner is the user |
-| `screen/internal/control/` | Answers the window's calls (state, settings, updates, and for the G703 `mouse`, `saveMouse` and `restoreMouseDefaults`) and turns what happens in Commander into events; `state` lists the devices of the sidebar. No window code and no Windows code |
-| `screen/internal/layout/` | Loads the configuration folder: the layouts, `games/` and `kb7/settings.toml` (the KB7's settings that are not per profile, today the screen timeout) |
+| `screen/internal/control/` | Answers the window's calls (state, settings, updates, and for the G703 `mouse`, `saveMouse` and `restoreMouseDefaults`; for the DisplayPad `deviceProfile` and `saveDeviceProfile` with the device `displaypad`, and `saveDisplayPad`) and turns what happens in Commander into events; `state` lists the devices of the sidebar. No window code and no Windows code |
+| `screen/internal/layout/` | Loads the configuration folder: the layouts, `games/` and `kb7/settings.toml` (the KB7's settings that are not per profile, today the screen timeout); `LoadPad` loads `displaypad/` (per game profile its buttons, and `settings.toml`) |
 | `screen/internal/run/screen.go` | The loop's read of the KB7's screen timeout once per connect, and the write of the saved one right after it |
 | `screen/internal/gui/web/screen.js` | The KB7 page's Screen tab; it learns the KB7's value from the state, and saves through the `saveScreen` call |
-| `screen/internal/store/` | The only code that writes the configuration folder: building files, `kb7/settings.toml`, the `switch_when_running` migration, picture and symbol import, backups and atomic writes. A save is validated with `layout.LoadWith` plus `apply.CheckPictures` before anything is written |
+| `screen/internal/store/` | The only code that writes the configuration folder: building files, `kb7/settings.toml`, the files of `displaypad/`, the `switch_when_running` migration, picture and symbol import, backups and atomic writes. A save is validated with `layout.LoadWith` plus `apply.CheckPictures` before anything is written |
 | `screen/internal/gui/` | The window: `commander.exe --window` shows the embedded page (`web/`) in a WebView2 control and relays its calls to Commander over the pipe; nothing outside the embedded files is loaded, new windows, dropped files and permission requests are refused, only messages from the embedded page are relayed, DevTools only in `dev` builds |
 | `screen/internal/startenv/` | Records the five `WEBVIEW2_*` environment variables before the WebView2 binding's package init sets them, so the tray can put them back and the programs it starts from a KB7 button do not inherit them |
 | `screen/internal/icon/` | The helmet icon: the generator (`gen/`), the ICO and the Windows resource with the DPI manifest; `helmet-256.png` is the reference render |
@@ -100,6 +102,19 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   the table of `docs/design/device-test.md`), and nothing to any other
   device; never the serial number (HID++ `0003`, `HidD_GetSerialNumberString`),
   and no device path goes into its report.
+  The DisplayPad gets only the commands of `docs/DISPLAYPAD.md`: the start
+  `11 80 00 00 01`, the brightness `12 03 00 00 <0 to 100>`, the announce of
+  a key image (key 0 to 11) or of the whole panel, and the image data after
+  an announce was answered. `displaypad.Allowed` checks every command
+  before it is written, and a test fails on any other (the version read
+  `11 00 00 00 00` is observed, never sent). One command or image at a
+  time: the next only after the answer to the one before, every answer
+  waited for at most 2 s. A DisplayPad that does not answer the start is
+  closed and started again after 5 s, with nothing else sent; an image it
+  does not take closes it the same way. Nothing is sent while any of Base
+  Camp runs (`procs.BaseCamp`). The DisplayPad's command collection keeps
+  a read outstanding all the time, so its handles use overlapped I/O: a
+  write never waits for that read.
 - **Privacy**: raw captures are never committed. `PROTOCOL.md` contains only
   short, reviewed hex excerpts. Keystroke reports stay hidden by default in the
   tooling.
@@ -114,7 +129,8 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   (`confirmed` / `observed` / `hypothesis` / `unknown`) and names the capture(s)
   it rests on.
 - **One writer**: only `screen/internal/store` writes the layouts, game
-  files, `kb7/settings.toml`, pictures and symbols of the configuration folder (the window process
+  files, `kb7/settings.toml`, the files of `displaypad/` (and the lock
+  picture imported there), pictures and symbols of the configuration folder (the window process
   never writes there). Four things in the folder have a writer of their own,
   and nothing else writes them: the ledger (`internal/ledger`), the request
   file (`internal/request`), `defaults/` (`internal/defaults`) and
