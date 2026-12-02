@@ -34,6 +34,8 @@ func TestMatch(t *testing.T) {
 		{"absent", []string{"bash", "init"}, "StarCitizen.exe", false},
 		{"empty running", nil, "StarCitizen.exe", false},
 		{"substring is no match", []string{"mygame.exe"}, "game.exe", false},
+		{"Base Camp with a space", []string{"Base Camp.exe"}, BaseCamp[0], true},
+		{"Base Camp's service", []string{"BaseCamp.Service.exe"}, "basecamp.service.exe", true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

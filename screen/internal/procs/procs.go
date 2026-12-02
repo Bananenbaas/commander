@@ -14,6 +14,11 @@ var Swarm = []string{"Turtle Beach Swarm II.exe", "Turtle Beach Device Service.e
 // them: they run on while G HUB is closed.
 var GHub = []string{"lghub.exe", "lghub_agent.exe"}
 
+// BaseCamp lists the processes of Mountain's Base Camp, which drives the
+// DisplayPad while any of them runs. BaseCamp.Service.exe is the program of
+// its Windows service.
+var BaseCamp = []string{"Base Camp.exe", "BaseCamp.UI.exe", "BaseCamp.Service.exe", "MountainDisplayPadWorker.exe", "Makalu Monitor.exe"}
+
 // commLen is the longest process name the Linux kernel keeps in comm.
 const commLen = 15
 

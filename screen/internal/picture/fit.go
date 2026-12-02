@@ -14,6 +14,13 @@ func Fit(src image.Image) *image.NRGBA {
 	return fitInto(src, W, H)
 }
 
+// FitInto returns a w x h image holding src scaled uniformly to fit and
+// centred, with transparent padding: Fit for another size, such as a key
+// of the DisplayPad.
+func FitInto(src image.Image, w, h int) *image.NRGBA {
+	return fitInto(src, w, h)
+}
+
 // fitInto returns a w x h image holding src scaled uniformly to fit and
 // centred, with transparent padding.
 func fitInto(src image.Image, w, h int) *image.NRGBA {
