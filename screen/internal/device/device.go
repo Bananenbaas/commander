@@ -16,7 +16,9 @@
 // dropped unread wherever the operating system delivers them here.
 //
 // On Windows it also opens the two HID++ collections of a Logitech receiver
-// (OpenReports) and moves their reports whole for package hidpp.
+// (OpenReports) and moves their reports whole for package hidpp, and the
+// command and data collections of a device such as the Mountain DisplayPad
+// (OpenPair), for package displaypad.
 package device
 
 import (
