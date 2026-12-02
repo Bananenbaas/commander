@@ -33,6 +33,10 @@ action: Commander has to run for the buttons to show and to work.
   the twelve pictures of that game profile (about 0.2 s).
 - A Screen tab with the brightness, 0 to 100 %, sent when the pad is
   connected and when it is saved.
+- A picture while the PC is locked, as Base Camp has (the owner wants to
+  keep it): chosen on the Screen tab, drawn over the whole panel (800 x 240)
+  when Windows locks; the buttons come back when it unlocks. Without a
+  chosen picture the pad goes black while the PC is locked.
 - While Base Camp runs (any of its processes or its service), Commander
   leaves the pad alone, as it does with the KB7 and Swarm II, and takes it
   back when Base Camp has closed.
@@ -45,8 +49,7 @@ few buttons is no load; it gets its own design.
 
 ## Non-goals
 
-- Base Camp's lock screen picture, its sleep timer and its keyboard layout
-  setting.
+- Base Camp's sleep timer and its keyboard layout setting.
 - Anything stored in the pad: it stores nothing that Commander needs.
 - The Everest Max: a design of its own after the DisplayPad.
 
@@ -69,8 +72,10 @@ few buttons is no load; it gets its own design.
 game profile's file in `games/` (`desktop.toml`, `sc.toml`, ...), with
 `[[button]]` entries as in a KB7 layout but with `position` 0 to 11 only
 (0 at the top left, 6 the first of the bottom row) and no `page`.
-`displaypad/settings.toml` holds `brightness` (0 to 100). A game profile
-without a file shows twelve empty buttons.
+`displaypad/settings.toml` holds `brightness` (0 to 100) and `lock_picture`
+(a path relative to the folder, the picture copied into `displaypad/` as
+the KB7's own pictures are). A game profile without a file shows twelve
+empty buttons.
 
 ### Runtime
 
@@ -80,7 +85,10 @@ after each answer, reads the key reports and runs a button's steps on press
 (and release, for Hold while touched) through the same step runner as the
 KB7. Base Camp's processes (`Base Camp.exe`, `BaseCamp.UI.exe`,
 `BaseCamp.Service.exe`, `MountainDisplayPadWorker.exe`, `Makalu Monitor.exe`)
-make it let go. A pad that does not answer the start within 2 s is started
+make it let go. On Windows' lock notice the loop sends the panel black,
+then the lock picture fitted to 800 x 240 (as Base Camp did, capture 63);
+on the unlock notice the panel black and the key images again. A pad that
+does not answer the start within 2 s is started
 again after 5 s; nothing else is sent to it meanwhile.
 
 ### Window and texts (proposed)
@@ -94,6 +102,10 @@ again after 5 s; nothing else is sent to it meanwhile.
 | Not connected | DisplayPad not connected. |
 | Screen tab heading | Brightness |
 | Screen tab explanation | The brightness of the twelve screens. This applies to all game profiles. |
+| Screen tab heading | Picture while the PC is locked |
+| Screen tab explanation | Shown over all twelve screens while Windows is locked. Without a picture they are black. |
+| Buttons | Choose picture, Remove picture |
+| No picture | No picture chosen yet. |
 | Saved, pad connected | the pad shows it at once; no text |
 | Saved, pad not connected | Saved. It goes to the DisplayPad when it is connected. |
 | Pictures failed | Could not send the pictures to the DisplayPad. The reason is in the log. |

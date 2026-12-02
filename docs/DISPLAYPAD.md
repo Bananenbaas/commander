@@ -74,8 +74,28 @@ keeps no image of its own: Base Camp sends them all again when it starts.
 
 Not interpreted: `3d` (61, the number of 512-byte blocks the source gives
 as the reason) and `65 65` (101, 101: the last pixel's column and row, as a
-hypothesis). A whole-panel image, Base Camp's lock screen, is announced with
-`21 00 00 01 65 04 00 00 00 00 1f 03 ef` (60); not used.
+hypothesis).
+
+## The whole panel
+
+1. Interface 3: `21 00 00 01 65 04 00 00 00 00 1f 03 ef`, rest zero. The
+   DisplayPad answers with the same bytes. `1f 03` and `ef` read as 799 and
+   239, the last column and row (hypothesis).
+2. Interface 1: 563 reports of 1024 bytes, together 576512 bytes: 800 x 240
+   pixels from the first byte, blue, green, red, row by row from the top,
+   then zeros.
+3. Interface 3 answers `21 00 ff ff ...`; the whole took about 0.2 s.
+
+**Confirmed** (63, `63-basecamp-displaypad-lock-1`): the owner locked the PC
+twice; each time Base Camp sent the start command, a black panel and then
+the panel with the owner's lock picture, which decodes to the picture he
+saw on the pad. On unlocking it sent the panel black twice, then the key
+images again. When Base Camp starts it sends the panel black twice (60).
+
+## Who does what on a lock
+
+The pad does not know that the PC is locked: Base Camp sends the picture
+when Windows locks and the key images when it unlocks (63).
 
 ## Brightness
 
