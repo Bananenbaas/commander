@@ -127,8 +127,9 @@ type pending struct {
 // after Retry, with nothing else sent in between), given the saved
 // brightness and the pictures of the active game profile, the game started
 // last (Desktop when none runs), one key at a time, each after the answer
-// to the one before. When the game profile changes all twelve are sent
-// again; after a Reload the ones that changed. A key press runs the
+// to the one before. A game profile without buttons of its own shows
+// Desktop's. When the buttons shown change to another game profile's all
+// twelve are sent again; after a Reload the ones that changed. A key press runs the
 // button's steps (a Hold button holds its keys until the key is released, a
 // button with Confirm runs them once it was held that long).
 //
@@ -271,8 +272,11 @@ func (l *loop) game() *layout.Game {
 	return nil
 }
 
-// file is the file of displaypad/ of the active game profile.
-func (l *loop) file() string { return layout.PadFileOf(l.game()) }
+// file is the file of displaypad/ whose buttons the keys show for the
+// active game profile: its own, or Desktop's while it has none of its own.
+// Two game profiles without buttons of their own have the same file, so a
+// switch between them sends nothing.
+func (l *loop) file() string { return l.setup.Pad.ShownFile(l.game()) }
 
 // buttonAt is the button at key k of what the keys show, nil for none.
 func (l *loop) buttonAt(k int) *layout.Button {

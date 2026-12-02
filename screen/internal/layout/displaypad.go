@@ -115,6 +115,18 @@ func PadFileOf(g *Game) string {
 	return strings.ToLower(filepath.Base(g.File))
 }
 
+// ShownFile is the file of displaypad/ whose buttons the DisplayPad shows
+// while game profile g is active (nil for Desktop): the game profile's own
+// once it holds at least one button, Desktop's while it holds none.
+// Desktop always shows its own.
+func (p *Pad) ShownFile(g *Game) string {
+	own := PadFileOf(g)
+	if own == PadDesktopFile || len(p.Buttons[own]) > 0 {
+		return own
+	}
+	return PadDesktopFile
+}
+
 // LoadPad reads displaypad/ of dir, taking the files named in files (paths
 // relative to dir with slashes, such as "displaypad/sc.toml") from the map
 // as LoadWith does. A folder that is not there is a Pad without buttons and

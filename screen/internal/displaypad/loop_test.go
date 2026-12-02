@@ -439,6 +439,109 @@ func TestGameProfileSwitchSendsTwelve(t *testing.T) {
 	h.until("Desktop's pictures", func() bool { return keysSent(h.pad.writes()[before:]) == Keys })
 }
 
+var dayZ = layout.Game{Name: "DayZ", Program: "DayZ_x64.exe", File: "games/dayz.toml"}
+
+// sawRedAt reports whether the image sent after the first announce of key k
+// in ws has a red pixel.
+func sawRedAt(ws []wrote, k int) bool {
+	for i, w := range ws {
+		if w.data || !bytes.Equal(w.r, keyCommand(k)) || i+1+31 > len(ws) {
+			continue
+		}
+		var data []byte
+		for _, d := range ws[i+1 : i+1+31] {
+			data = append(data, d.r...)
+		}
+		for j := keyImageSkip; j+2 < len(data); j += 3 {
+			if data[j] == 0 && data[j+1] == 0 && data[j+2] == 0xff {
+				return true
+			}
+		}
+		return false
+	}
+	return false
+}
+
+func TestGameProfileWithoutButtonsShowsDesktops(t *testing.T) {
+	setup := setupWith(map[string][]layout.Button{"desktop.toml": {tapButton(0, "a.exe")}}, starCitizen)
+	h := start(t, setup, func(h *harness) { h.running[starCitizen.Program] = true })
+	h.until("twelve pictures", func() bool { return keysSent(h.pad.writes()) == Keys })
+	if !sawRedAt(h.pad.writes(), 0) {
+		t.Fatal("key 0 does not show Desktop's button while Star Citizen runs")
+	}
+	h.pad.press(0)
+	h.until("Desktop's step", func() bool { return len(h.runner.list()) == 1 })
+	if got := h.runner.list()[0]; got != "tap a.exe at DisplayPad position 0" {
+		t.Fatalf("ran %q", got)
+	}
+}
+
+func TestOwnButtonShowsOnlyItsOwn(t *testing.T) {
+	setup := setupWith(map[string][]layout.Button{
+		"desktop.toml":      {tapButton(0, "a.exe"), tapButton(1, "a.exe")},
+		"star-citizen.toml": {tapButton(5, "b.exe")},
+	}, starCitizen)
+	h := start(t, setup, nil)
+	h.until("twelve pictures", func() bool { return keysSent(h.pad.writes()) == Keys })
+	before := len(h.pad.writes())
+	h.setRunning(starCitizen.Program, true)
+	h.until("the game's pictures", func() bool { return keysSent(h.pad.writes()[before:]) == Keys })
+	ws := h.pad.writes()[before:]
+	if sawRedAt(ws, 0) || sawRedAt(ws, 1) || !sawRedAt(ws, 5) {
+		t.Fatal("the game profile's keys do not show only its own button")
+	}
+	h.pad.press(0)
+	h.pad.press()
+	h.pad.press(5)
+	h.until("the game's step", func() bool { return len(h.runner.list()) == 1 })
+	time.Sleep(60 * time.Millisecond)
+	if got := h.runner.list(); !reflect.DeepEqual(got, []string{"tap b.exe at DisplayPad position 5"}) {
+		t.Fatalf("ran %q", got)
+	}
+	// Its last button removed: back to Desktop's, all twelve.
+	before = len(h.pad.writes())
+	h.mu.Lock()
+	h.setup = setupWith(map[string][]layout.Button{"desktop.toml": {tapButton(0, "a.exe"), tapButton(1, "a.exe")}}, starCitizen)
+	h.mu.Unlock()
+	h.reload <- struct{}{}
+	h.until("Desktop's pictures", func() bool { return keysSent(h.pad.writes()[before:]) == Keys })
+	if !sawRedAt(h.pad.writes()[before:], 0) {
+		t.Fatal("key 0 does not show Desktop's button again")
+	}
+}
+
+func TestSwitchBetweenProfilesOnDesktopsButtonsSendsNothing(t *testing.T) {
+	setup := setupWith(map[string][]layout.Button{"desktop.toml": {tapButton(0, "a.exe")}}, starCitizen, dayZ)
+	h := start(t, setup, nil)
+	h.until("twelve pictures", func() bool { return keysSent(h.pad.writes()) == Keys })
+	before := len(h.pad.writes())
+	h.setRunning(starCitizen.Program, true)
+	time.Sleep(100 * time.Millisecond)
+	h.setRunning(dayZ.Program, true)
+	time.Sleep(100 * time.Millisecond)
+	h.pad.press(0)
+	h.until("Desktop's step", func() bool { return len(h.runner.list()) == 1 })
+	h.pad.press()
+	h.setRunning(dayZ.Program, false)
+	time.Sleep(100 * time.Millisecond)
+	if n := len(h.pad.writes()[before:]); n != 0 {
+		t.Fatalf("%d reports sent on switches that keep Desktop's buttons", n)
+	}
+	// The control: the loop did follow the switches. Star Citizen is
+	// active; once it has a button of its own all twelve go.
+	h.mu.Lock()
+	h.setup = setupWith(map[string][]layout.Button{
+		"desktop.toml":      {tapButton(0, "a.exe")},
+		"star-citizen.toml": {tapButton(3, "b.exe")},
+	}, starCitizen, dayZ)
+	h.mu.Unlock()
+	h.reload <- struct{}{}
+	h.until("Star Citizen's pictures", func() bool { return keysSent(h.pad.writes()[before:]) == Keys })
+	if !sawRedAt(h.pad.writes()[before:], 3) {
+		t.Fatal("key 3 does not show Star Citizen's button")
+	}
+}
+
 func TestReloadSendsWhatChanged(t *testing.T) {
 	h := start(t, setupWith(map[string][]layout.Button{"desktop.toml": {tapButton(0, "a.exe")}}), nil)
 	h.until("twelve pictures", func() bool { return keysSent(h.pad.writes()) == Keys })

@@ -150,6 +150,32 @@ func TestPadFileOf(t *testing.T) {
 	}
 }
 
+func TestShownFile(t *testing.T) {
+	sc := &Game{Name: "Star Citizen", Program: "StarCitizen.exe", File: filepath.Join("c", "games", "sc.toml")}
+	dayz := &Game{Name: "DayZ", Program: "DayZ_x64.exe", File: filepath.Join("c", "games", "dayz.toml")}
+	p := &Pad{Buttons: map[string][]Button{
+		"sc.toml":   {{Page: 1, Position: 4}},
+		"dayz.toml": {},
+	}}
+	for _, c := range []struct {
+		g    *Game
+		want string
+	}{
+		{nil, "desktop.toml"},
+		{sc, "sc.toml"},
+		{dayz, "desktop.toml"}, // a file without buttons
+		{&Game{Name: "New", Program: "new.exe", File: filepath.Join("c", "games", "new.toml")}, "desktop.toml"}, // no file
+	} {
+		if got := p.ShownFile(c.g); got != c.want {
+			t.Errorf("ShownFile(%+v) = %q, want %q", c.g, got, c.want)
+		}
+	}
+	// Desktop shows its own, also without buttons.
+	if got := (&Pad{}).ShownFile(nil); got != "desktop.toml" {
+		t.Errorf("Desktop shows %q", got)
+	}
+}
+
 func TestPadFileRoundTrip(t *testing.T) {
 	b := int64(55)
 	f := &PadFile{Brightness: &b, LockPicture: "displaypad/lock.png", Buttons: []PadButton{{Position: 2, Title: "A", Action: []string{"A"}}}}
