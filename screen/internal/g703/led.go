@@ -173,30 +173,169 @@ func (p *Profile) Zone(z int) LED {
 	return p.LED(zoneEntry[z])
 }
 
-// SetLighting sets the logo and the scroll wheel. When either lights
-// otherwise than the sector holds, the scroll wheel is written to entry 0
-// and the logo to entry 1, and both are copied into 2 and 3, so resting
-// shows no other colours; lighting the sector already holds changes
-// nothing. A mode the package does not know is taken only as read, from
-// the entry it was read from (ErrLED).
-func (p *Profile) SetLighting(logo, wheel LED) error {
-	zones := [LEDZones]LED{ZoneLogo: logo, ZoneWheel: wheel}
-	if zones[ZoneLogo].Same(p.Zone(ZoneLogo)) && zones[ZoneWheel].Same(p.Zone(ZoneWheel)) {
-		return nil
+// StillZone returns the lighting of zone z while the mouse lies still:
+// entry 3 for the logo, entry 2 for the scroll wheel.
+func (p *Profile) StillZone(z int) LED {
+	return p.LED(zoneEntry[z] + LEDZones)
+}
+
+// The kinds of lighting while the mouse lies still (entries 2 and 3), as
+// decided on 2026-12-02 in docs/design/g703-lighting.md.
+const (
+	StillDimmed = iota // the lighting in use at a lower brightness
+	StillOwn           // a lighting of its own
+	StillOff           // both zones off
+)
+
+// StillBrightness is the brightness of Dimmed unless another is chosen:
+// 50 %, which is what our G703 came with (a colour cycle at intensity 50
+// under one at 100).
+const StillBrightness = 50
+
+// Still is the lighting while the mouse lies still.
+type Still struct {
+	Kind       int
+	Brightness int // Dimmed: 1 to 100
+	// Zones is the lighting of its own, by zone (ZoneLogo, ZoneWheel).
+	// Profile.Still gives the entries as read whatever the kind.
+	Zones [LEDZones]LED
+}
+
+// scale is v at brightness percent, rounded.
+func scale(v, brightness int) int {
+	return (v*brightness + 50) / 100
+}
+
+// intensityOf is an intensity as it lights: 0 is 100 (libratbag).
+func intensityOf(i byte) byte {
+	if i == 0 {
+		return 100
 	}
-	var raw [LEDZones][LEDSize]byte
+	return i
+}
+
+// Dim is l at a brightness of 1 to 100: a colour cycle and a breathing
+// keep their effect and speed with the intensity scaled (at least 1), one
+// colour is scaled in R, G and B. A zone that is off stays off, a mode not
+// known stays as it is, and at 100 l is returned as it is.
+func Dim(l LED, brightness int) LED {
+	if brightness >= 100 {
+		return l
+	}
+	intensity := byte(max(1, scale(int(intensityOf(l.Intensity)), brightness)))
+	switch l.Mode {
+	case LEDFixed:
+		return LED{Mode: LEDFixed,
+			R: byte(scale(int(l.R), brightness)),
+			G: byte(scale(int(l.G), brightness)),
+			B: byte(scale(int(l.B), brightness))}
+	case LEDCycle:
+		return LED{Mode: LEDCycle, PeriodMs: l.PeriodMs, Intensity: intensity}
+	case LEDBreathing:
+		return LED{Mode: LEDBreathing, R: l.R, G: l.G, B: l.B, PeriodMs: l.PeriodMs,
+			Waveform: l.Waveform, Intensity: intensity}
+	}
+	return l
+}
+
+// Still reads the lighting while the mouse lies still. Entries 2 and 3
+// that are both off are Off. Entries that are the lighting in use dimmed
+// by one brightness are Dimmed with that brightness: 100 when they are
+// copies, else 50 when it fits, else the middle of the brightnesses that
+// fit (several can, as the bytes are rounded). Anything else is Own.
+func (p *Profile) Still() Still {
+	s := Still{Kind: StillOwn, Brightness: StillBrightness}
+	for z := range LEDZones {
+		s.Zones[z] = p.StillZone(z)
+	}
+	if s.Zones[ZoneLogo].Mode == LEDOff && s.Zones[ZoneWheel].Mode == LEDOff {
+		s.Kind = StillOff
+		return s
+	}
+	fits := func(b int) bool {
+		for z := range LEDZones {
+			if !Dim(p.Zone(z), b).Same(s.Zones[z]) {
+				return false
+			}
+		}
+		return true
+	}
+	lo, hi := 0, 0
+	for b := 1; b <= 100; b++ {
+		if fits(b) {
+			if lo == 0 {
+				lo = b
+			}
+			hi = b
+		}
+	}
+	switch {
+	case lo == 0:
+		return s
+	case hi == 100:
+		s.Brightness = 100
+	case fits(StillBrightness):
+		s.Brightness = StillBrightness
+	default:
+		s.Brightness = (lo + hi) / 2
+		if !fits(s.Brightness) {
+			s.Brightness = lo
+		}
+	}
+	s.Kind = StillDimmed
+	return s
+}
+
+// SetLighting sets the lighting in use of the logo and the scroll wheel
+// (entries 1 and 0) and the lighting while the mouse lies still (entries 3
+// and 2): Dimmed is the lighting in use at the brightness, Own the zones
+// given, Off both zones off. An entry that lights as the sector holds keeps
+// its bytes, so a save that leaves the lighting and the setting as read
+// keeps all four byte for byte. A mode the package does not know is taken
+// only as read, from the entry it was read from (ErrLED); Dimmed keeps
+// such a zone in use as it is.
+func (p *Profile) SetLighting(logo, wheel LED, still Still) error {
+	zones := [LEDZones]LED{ZoneLogo: logo, ZoneWheel: wheel}
+	var want [ledCount]LED
 	for z, l := range zones {
 		if !l.Known() && !l.Same(p.Zone(z)) {
 			return fmt.Errorf("%w: entry %d, mode %02x", ErrLED, zoneEntry[z], l.Mode)
 		}
+		want[zoneEntry[z]] = l
+		var s LED
+		switch still.Kind {
+		case StillDimmed:
+			if still.Brightness < 1 || still.Brightness > 100 {
+				return fmt.Errorf("%w: dimmed to %d %%", ErrLED, still.Brightness)
+			}
+			s = Dim(l, still.Brightness)
+		case StillOwn:
+			s = still.Zones[z]
+			if !s.Known() && !s.Same(p.StillZone(z)) {
+				return fmt.Errorf("%w: entry %d, mode %02x", ErrLED, zoneEntry[z]+LEDZones, s.Mode)
+			}
+		case StillOff:
+			s = LED{Mode: LEDOff}
+		default:
+			return fmt.Errorf("%w: lighting while still of kind %d", ErrLED, still.Kind)
+		}
+		want[zoneEntry[z]+LEDZones] = s
+	}
+	var raw [ledCount][LEDSize]byte
+	for i, l := range want {
+		held := p.LED(i)
+		if l.Same(held) {
+			raw[i] = held.raw
+			continue
+		}
 		b, err := l.Bytes()
 		if err != nil {
-			return fmt.Errorf("entry %d: %w", zoneEntry[z], err)
+			return fmt.Errorf("entry %d: %w", i, err)
 		}
-		raw[zoneEntry[z]] = b
+		raw[i] = b
 	}
 	for i := range ledCount {
-		copy(p.b[offLEDs+LEDSize*i:], raw[i%LEDZones][:])
+		copy(p.b[offLEDs+LEDSize*i:], raw[i][:])
 	}
 	return nil
 }

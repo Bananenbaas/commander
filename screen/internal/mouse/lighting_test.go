@@ -39,9 +39,14 @@ func TestSaveLighting(t *testing.T) {
 	if err := g703.Check(after); err != nil {
 		t.Fatal(err)
 	}
-	// Entries 2 and 3 are 0 and 1 again.
-	if !bytes.Equal(after[208:230], after[230:252]) {
-		t.Errorf("entries 0 and 1 % x, 2 and 3 % x", after[208:230], after[230:252])
+	// The setting while still is kept as read, Dimmed at 50 %: entries 2
+	// and 3 are 0 and 1 at half the brightness.
+	wantStill := []byte{
+		0x03, 0, 0, 0, 0, 0, 0x07, 0xd0, 0x14, 0, 0,
+		0x01, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	}
+	if !bytes.Equal(after[230:252], wantStill) {
+		t.Errorf("entries 2 and 3 % x, want % x", after[230:252], wantStill)
 	}
 	// The scroll wheel is entry 0, the logo entry 1.
 	p := out.Reading.Profile
@@ -69,6 +74,68 @@ func TestSaveLightingAsReadWritesNothing(t *testing.T) {
 	onlyAt(t, file(t, "sector-0001.bin"), fm.Sectors[1], 44, 45, 46, 47, 253, 254)
 }
 
+// The setting while still as read, given or left out, with the lighting
+// as read: nothing is written.
+func TestSaveStillAsReadWritesNothing(t *testing.T) {
+	fm := measured(t)
+	o := mousetest.Owner(t, fm)
+	r, err := o.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	still := r.Profile.Still()
+	if still.Kind != g703.StillDimmed || still.Brightness != 50 {
+		t.Fatalf("the measured mouse reads as %+v, want Dimmed at 50", still)
+	}
+	e := readEdit(t, o)
+	e.Lighting = lightingOf(t, o)
+	e.Still = &still
+	out, err := o.Save(e)
+	if err != nil || out.Written || len(fm.Writes()) != 0 {
+		t.Fatalf("%+v, %v, %d write requests", out, err, len(fm.Writes()))
+	}
+}
+
+func TestSaveStill(t *testing.T) {
+	blue := g703.LED{Mode: g703.LEDBreathing, B: 0xff, PeriodMs: 4000, Intensity: 100}
+	for name, c := range map[string]struct {
+		still g703.Still
+		want  []byte // entries 2 and 3
+	}{
+		"off": {g703.Still{Kind: g703.StillOff}, make([]byte, 22)},
+		"dimmed to 20 %": {g703.Still{Kind: g703.StillDimmed, Brightness: 20}, []byte{
+			0x03, 0, 0, 0, 0, 0, 0x1f, 0x40, 0x14, 0, 0,
+			0x03, 0, 0, 0, 0, 0, 0x1f, 0x40, 0x14, 0, 0,
+		}},
+		"own": {g703.Still{Kind: g703.StillOwn, Zones: [g703.LEDZones]g703.LED{blue, {Mode: g703.LEDOff}}}, []byte{
+			0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+			0x0a, 0x00, 0x00, 0xff, 0x0f, 0xa0, 0x00, 0x64, 0x00, 0x00, 0x00,
+		}},
+	} {
+		fm := measured(t)
+		o := mousetest.Owner(t, fm)
+		e := readEdit(t, o)
+		e.Still = &c.still
+		out, err := o.Save(e)
+		if err != nil || !out.Written {
+			t.Fatalf("%s: %+v, %v", name, out, err)
+		}
+		before := file(t, "sector-0001.bin")
+		after := fm.Sectors[1]
+		var at []int
+		for i := 230; i <= 251; i++ {
+			at = append(at, i)
+		}
+		onlyAt(t, before, after, append(at, 253, 254)...)
+		if !bytes.Equal(after[230:252], c.want) {
+			t.Errorf("%s: entries 2 and 3 % x, want % x", name, after[230:252], c.want)
+		}
+		if got := out.Reading.Profile.Still(); got.Kind != c.still.Kind {
+			t.Errorf("%s: read back as %+v", name, got)
+		}
+	}
+}
+
 func TestSaveRefusesLightingTheMouseCannotHold(t *testing.T) {
 	fm := measured(t)
 	o := mousetest.Owner(t, fm)
@@ -76,6 +143,11 @@ func TestSaveRefusesLightingTheMouseCannotHold(t *testing.T) {
 	e.Lighting = &[g703.LEDZones]g703.LED{{Mode: g703.LEDCycle, PeriodMs: 8000, Intensity: 0}, {Mode: g703.LEDOff}}
 	if _, err := o.Save(e); !errors.Is(err, g703.ErrLED) {
 		t.Fatalf("%v, want ErrLED", err)
+	}
+	e.Lighting = nil
+	e.Still = &g703.Still{Kind: g703.StillDimmed, Brightness: 0}
+	if _, err := o.Save(e); !errors.Is(err, g703.ErrLED) {
+		t.Fatalf("dimmed to 0: %v, want ErrLED", err)
 	}
 	if len(fm.Writes()) != 0 {
 		t.Fatalf("%d write requests", len(fm.Writes()))

@@ -22,9 +22,12 @@ type Edit struct {
 	DPI         [g703.DPISteps]uint16
 	DefaultStep int
 	Buttons     [g703.Buttons]g703.Binding
-	// Lighting is the logo and the scroll wheel; nil keeps the LED entries
-	// as read.
+	// Lighting is the logo and the scroll wheel in use; nil keeps them as
+	// read.
 	Lighting *[g703.LEDZones]g703.LED
+	// Still is the lighting while the mouse lies still; nil keeps the
+	// setting as read, so Dimmed follows a changed lighting in use.
+	Still *g703.Still
 }
 
 // Outcome is what a save did.
@@ -118,8 +121,16 @@ func (o *Owner) save(e Edit) (Outcome, error) {
 			return refuse(err)
 		}
 	}
-	if e.Lighting != nil {
-		if err := p.SetLighting(e.Lighting[g703.ZoneLogo], e.Lighting[g703.ZoneWheel]); err != nil {
+	if e.Lighting != nil || e.Still != nil {
+		zones := [g703.LEDZones]g703.LED{p.Zone(g703.ZoneLogo), p.Zone(g703.ZoneWheel)}
+		if e.Lighting != nil {
+			zones = *e.Lighting
+		}
+		still := p.Still()
+		if e.Still != nil {
+			still = *e.Still
+		}
+		if err := p.SetLighting(zones[g703.ZoneLogo], zones[g703.ZoneWheel], still); err != nil {
 			return refuse(err)
 		}
 	}
