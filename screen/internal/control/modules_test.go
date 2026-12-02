@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -167,6 +168,43 @@ func TestSetDeviceNotSaved(t *testing.T) {
 	m := call(t, s, "setDevice", `{"id":"displaypad","on":false}`)
 	if m["ok"] != false || m["error"] != "Could not switch off the DisplayPad. The reason is in the log." || !reg.On("displaypad") {
 		t.Fatalf("answer %v", m)
+	}
+}
+
+func TestRenameDevice(t *testing.T) {
+	s, reg, _ := moduleService(t, writeFolder(t), false)
+	m := call(t, s, "renameDevice", `{"id":"displaypad","name":" Stream pad "}`)
+	mods := m["modules"].([]any)
+	if m["ok"] != true || reg.Name("displaypad") != "Stream pad" || mods[0].(map[string]any)["renamed"] != true {
+		t.Fatalf("rename: %v", m)
+	}
+	waitState(t, s, `"name":"Stream pad"`)
+	if e := padEntryOf(call(t, s, "state", "")); e["name"] != "Stream pad" {
+		t.Fatalf("entry %v", e)
+	}
+	// Use the product name.
+	if m = call(t, s, "renameDevice", `{"id":"displaypad","name":""}`); m["ok"] != true || reg.Renamed("displaypad") {
+		t.Fatalf("back to the product name: %v", m)
+	}
+	for _, bad := range []string{`{"id":"nope","name":"x"}`, `{"id":"displaypad"}`, `{"id":"displaypad","name":"` + strings.Repeat("x", 33) + `"}`} {
+		if _, err := s.Handle(t.Context(), "renameDevice", []byte(bad)); err == nil {
+			t.Errorf("renameDevice %s answered", bad)
+		}
+	}
+	if reg.Renamed("displaypad") {
+		t.Fatal("a refused name was taken")
+	}
+
+	// A name that cannot be saved: the raw error stays in the log.
+	failing, err := module.NewRegistry([]module.Module{padmodule.Module{}}, module.Settings{}, func(module.Settings) error { return os.ErrPermission })
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := (&fake{}).deps(writeFolder(t))
+	d.PadReload, d.Modules = func() {}, failing
+	_, err = newService(t, d).Handle(t.Context(), "renameDevice", []byte(`{"id":"displaypad","name":"x"}`))
+	if err == nil || err.Error() != "renameDevice: the reason is in the log" {
+		t.Fatalf("not saved: %v", err)
 	}
 }
 

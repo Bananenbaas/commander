@@ -30,6 +30,9 @@ type Settings struct {
 // ErrUnknown is a module id that is not built in.
 var ErrUnknown = errors.New("no such device module")
 
+// ErrName is a name Rename does not take.
+var ErrName = errors.New("not a name for a device")
+
 // Registry holds the modules built in, in their Order, which of them are on
 // and the instances of those that run.
 type Registry struct {
@@ -230,10 +233,10 @@ func (r *Registry) Rename(id ID, name string) error {
 	}
 	name = strings.TrimSpace(name)
 	if utf8.RuneCountInString(name) > MaxName {
-		return fmt.Errorf("a name is at most %d characters", MaxName)
+		return fmt.Errorf("%w: at most %d characters", ErrName, MaxName)
 	}
 	if strings.IndexFunc(name, unicode.IsControl) >= 0 || !utf8.ValidString(name) {
-		return errors.New("a name cannot hold that character")
+		return fmt.Errorf("%w: a control character", ErrName)
 	}
 	if name == m.Info().Name {
 		name = ""

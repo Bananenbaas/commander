@@ -96,6 +96,36 @@ func (s *Service) setDevice(args json.RawMessage) (any, error) {
 	return map[string]any{"ok": true, "modules": s.modules()}, nil
 }
 
+// renameDevice gives the device of a module a name, {id, name}; "" or the
+// product's name goes back to the product's name. The name is kept per PC
+// with the switches and shows in the sidebar and on the device's page. The
+// answer lists the modules as they are then.
+func (s *Service) renameDevice(args json.RawMessage) (any, error) {
+	var a struct {
+		ID   string  `json:"id"`
+		Name *string `json:"name"`
+	}
+	if err := json.Unmarshal(args, &a); err != nil {
+		return nil, fmt.Errorf("renameDevice: bad arguments: %w", err)
+	}
+	if a.Name == nil {
+		return nil, errors.New("renameDevice: bad arguments: name is needed")
+	}
+	if s.d.Modules == nil || !s.d.Modules.Known(module.ID(a.ID)) {
+		return nil, fmt.Errorf("renameDevice: unknown device %q", a.ID)
+	}
+	if err := s.d.Modules.Rename(module.ID(a.ID), *a.Name); err != nil {
+		s.logf("control: renameDevice %s: %v", a.ID, err)
+		if errors.Is(err, module.ErrName) {
+			return nil, fmt.Errorf("renameDevice: %w", err)
+		}
+		return nil, errors.New("renameDevice: the reason is in the log")
+	}
+	s.logf("%s named %q", s.productOf(module.ID(a.ID)), s.d.Modules.Name(module.ID(a.ID)))
+	s.queueState()
+	return map[string]any{"ok": true, "modules": s.modules()}, nil
+}
+
 // productOf is the product's name of module id.
 func (s *Service) productOf(id module.ID) string {
 	for _, in := range s.d.Modules.Modules() {

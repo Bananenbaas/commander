@@ -950,6 +950,8 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 		return s.restoreMouseDefaults(args)
 	case "setDevice":
 		return s.setDevice(args)
+	case "renameDevice":
+		return s.renameDevice(args)
 	case "plugins":
 		return s.pluginsCall()
 	case "setPlugin":

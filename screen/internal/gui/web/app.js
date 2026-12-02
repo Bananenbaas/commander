@@ -1741,9 +1741,120 @@
       return head(name);
     }
     var out = head(name, pg.lead());
+    out.push(renameRow(id));
     pg.draw();
     out.push(pg.node);
     return out;
+  }
+
+  // Renaming the device of a module: "Rename" under the page's heading
+  // and, while it is open, the field "Name" with Save, Cancel and "Use the
+  // product name". The field is made once per device and kept across
+  // redraws, so what is typed and its focus stay.
+  var MAX_NAME = 32;
+  var renameEls = {};
+
+  function renameBox(id) {
+    var r = renameEls[id];
+    if (r) {
+      return r;
+    }
+    var key = "rename:" + id;
+    r = { node: el("div", "field rename"), input: el("input", "binput") };
+    r.input.type = "text";
+    r.input.maxLength = MAX_NAME;
+    r.input.setAttribute("data-key", key + ":name");
+    r.input.setAttribute("aria-label", "Name");
+    r.input.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        renameSave(id, r.input.value);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        renameClose(id);
+      }
+    });
+    r.save = el("button", "btn primary", "Save");
+    r.cancel = el("button", "btn", "Cancel");
+    r.product = el("button", "btn", "Use the product name");
+    [r.save, r.cancel, r.product].forEach(function (b) {
+      b.type = "button";
+    });
+    r.save.addEventListener("click", function () {
+      renameSave(id, r.input.value);
+    });
+    r.cancel.addEventListener("click", function () {
+      renameClose(id);
+    });
+    r.product.addEventListener("click", function () {
+      renameSave(id, "");
+    });
+    var row = el("div", "row");
+    row.appendChild(r.save);
+    row.appendChild(r.cancel);
+    row.appendChild(r.product);
+    r.node.appendChild(el("p", "label-caps", "Name"));
+    r.node.appendChild(r.input);
+    r.node.appendChild(row);
+    r.node.appendChild(noteLine(key));
+    renameEls[id] = r;
+    return r;
+  }
+
+  function renameOpen(id) {
+    var m = moduleOf(id);
+    var r = renameBox(id);
+    r.input.value = m && m.renamed ? str(m.name) : "";
+    r.input.placeholder = m ? str(m.product) : "";
+    delete app.notes["rename:" + id];
+    app.renaming = id;
+    render();
+    r.input.focus();
+  }
+
+  function renameClose(id) {
+    app.renaming = "";
+    render();
+    var b = document.querySelector('[data-key="rename:' + id.replace(/["\\]/g, "") + '"]');
+    if (b) {
+      b.focus();
+    }
+  }
+
+  function renameSave(id, name) {
+    var key = "rename:" + id;
+    leads[key] = "Could not save";
+    run(key, "renameDevice", { id: id, name: name }, function (res) {
+      if (res && Array.isArray(res.modules) && app.state) {
+        app.state.modules = res.modules;
+      }
+      app.renaming = "";
+    });
+  }
+
+  // renameRow is what a device module's page shows under its heading:
+  // the Rename button, or the open field.
+  function renameRow(id) {
+    var key = "rename:" + id;
+    if (app.renaming !== id) {
+      var row = el("div", "rename-row");
+      row.appendChild(button(key, "btn", "Rename", "Rename", function () {
+        renameOpen(id);
+      }));
+      row.appendChild(noteLine(key));
+      return row;
+    }
+    var m = moduleOf(id);
+    var r = renameBox(id);
+    r.product.hidden = !(m && m.renamed);
+    [r.save, r.cancel, r.product].forEach(function (b) {
+      if (app.busy[key]) {
+        b.setAttribute("aria-disabled", "true");
+      } else {
+        b.removeAttribute("aria-disabled");
+      }
+    });
+    return r.node;
   }
 
   // pageOf is the page of the game with this id: "desktop", a game's id,

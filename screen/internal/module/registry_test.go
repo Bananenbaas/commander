@@ -191,7 +191,7 @@ func TestRename(t *testing.T) {
 		t.Fatalf("renamed: %q, saved %+v", r.Name("pad"), saved)
 	}
 	for _, bad := range []string{strings.Repeat("x", MaxName+1), "a\nb", "tab\there"} {
-		if err := r.Rename("pad", bad); err == nil {
+		if err := r.Rename("pad", bad); !errors.Is(err, ErrName) {
 			t.Errorf("Rename(%q) was taken", bad)
 		}
 	}

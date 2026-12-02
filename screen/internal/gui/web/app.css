@@ -303,6 +303,11 @@ h1 {
   color: var(--text-muted);
 }
 
+/* Rename, under a device module's heading */
+.rename-row, .field.rename { margin-top: 12px; }
+.field.rename { max-width: 360px; }
+.field.rename .binput { display: block; width: 100%; margin: 6px 0 10px; }
+
 .section {
   margin-top: 26px;
   max-width: 640px;
