@@ -1,0 +1,221 @@
+# The G703's lighting in Commander
+
+Status: approved by the owner on 2026-12-02 ("Ja" to the proposals and
+texts below). Not built.
+
+## Intent
+
+The G703 has two lights, the logo and the scroll wheel. Today they show
+what G HUB last stored: a colour cycle of 8 seconds. The owner wants to set
+them in Commander, stored in the mouse like the buttons, so they stay when
+Commander, G HUB and the PC are not involved (his laptop, through the USB
+switch).
+
+## What is measured
+
+On the owner's mouse on 2026-12-02, 16:08 to 16:17, each write on his
+start:
+
+- The profile sector holds four LED entries of 11 bytes at offsets 208,
+  219, 230 and 241. Layout from libratbag: a mode byte, then the mode's
+  fields, big endian. Mode `01` fixed colour: R G B. Mode `03` colour
+  cycle: the period in ms at bytes 6 and 7, the intensity at byte 8. Mode
+  `0a` breathing (libratbag): colour, period, waveform, intensity.
+- Entry 0 is the logo, entry 1 the scroll wheel. The mouse uses them both
+  wireless and on its cable.
+- Entries 2 and 3 (libratbag's `alt_leds`; they held intensity 50) are
+  shown briefly when the mouse wakes after lying idle: with 0 and 1 set to
+  red and green and 2 and 3 to blue and white, the mouse on its cable
+  showed blue (logo) and white (scroll wheel) for a moment when touched
+  again after a while, then red and green (about 16:17 to 16:19,
+  observed on the cable only). In normal use the mouse shows 0 and 1.
+  Commander writes 2 and 3 equal to 0 and 1, as libratbag does, so waking
+  shows no other colours.
+- A write shows only after the profile is selected again (function 3, the
+  load Commander already sends after a save) and the mouse is then moved.
+- Windows' Dynamic Lighting (Settings, Personalization, Dynamic Lighting;
+  Logitech's `logi_lamparray_service`) overrides the profile's lighting
+  while it is on. The owner switched it off.
+- Feature `8071` reports 2 zones, locations `0001` and `0002`, with 4
+  effects each: `0000` off, `0001` fixed, `0003` cycle, `000a` breathing.
+
+Not measured: a write on the cable (only reads were made there); the
+speed range the mouse accepts; the breathing waveform values; whether the
+intensity byte is a percentage (the reads of 100 and 50 suggest it).
+
+## Goals
+
+- A Lighting tab on the G703 page, between Buttons and Pointer.
+- Per zone, Logo and Scroll wheel: the effect (Off, One colour, Colour
+  cycle, Breathing), the colour (One colour and Breathing), the speed in
+  seconds per cycle (Colour cycle and Breathing) and the brightness.
+- Saved into the mouse's profile sector by the same Save, write, read back
+  and select as the buttons. It works without Commander.
+- Restore default settings brings the lighting back too: it already writes
+  the whole sector. Only its question text changes.
+- While G HUB is in charge the tab is disabled, as the other tabs.
+
+## Option: different lighting while the cable is plugged in
+
+The mouse itself does not do this: on the cable it also shows entries 0
+and 1, and 2 and 3 only for a moment on waking. Commander can do it, because it sees the cable: the mouse on its
+cable is its own USB device (`046d:c090`), and Commander already opens the
+cable first.
+
+How Commander would do it:
+
+1. A checkbox on the Lighting tab. When ticked, the tab shows two sets,
+   "Without the cable" and "With the cable plugged in", each with Logo and
+   Scroll wheel. Both sets are kept in the configuration folder
+   (`g703/lighting.toml`); the mouse holds only the one in use.
+2. The Logitech module watches Windows' device list for `046d:c090`
+   arriving and leaving. Nothing is sent to the mouse for this.
+3. On a change, after a short wait for the mouse to answer: the usual save
+   path with only the LED entries changed (G HUB check, read and compare,
+   write, read back, select). The new lighting shows when the mouse moves.
+4. At Commander's start it checks once which way the mouse is connected and
+   writes only if the mouse holds the other set.
+
+Without Commander: the mouse keeps the lighting of the last write. Pulled
+out while Commander is not running, it keeps the cable lighting until
+Commander runs again; on the laptop it shows whatever was last written.
+
+Costs: every plug and unplug is one sector write to the mouse's memory. How
+many writes that memory takes is not known. It is the G703 module's first
+watcher (today it has no loop); it stops when the module is switched off.
+It needs a write on the cable measured first.
+
+## Dynamic Lighting
+
+Commander never changes Windows settings for the player. The page says
+when Dynamic Lighting may be in the way. Ways to tell, none measured yet:
+
+1. The process `logi_lamparray_service`. Weak: it was running on
+   2026-11-30 with G HUB closed, and it is not known whether it stops when
+   Dynamic Lighting is switched off.
+2. A read of the software control state on feature `8071`. libratbag's
+   calls that Commander has looked up have no such read; Solaar has an LED
+   control setting on `8071` whose function is to be looked up. Only if it
+   is a read, added to the read list and the device test first.
+3. Windows' own Dynamic Lighting setting, read only (where Windows keeps it
+   is to be found).
+
+Any of them is used only after a check with Dynamic Lighting on and off in
+the same session (on is the positive control). Until then the tab shows a
+short fixed note (text below).
+
+## Non-goals
+
+- Lighting through Windows' LampArray API (live control while Dynamic
+  Lighting is on): a later research item.
+- Effects per LED, effects the mouse does not list, and lighting per game
+  profile (the G703 does not follow game profiles).
+- Sending anything to `8071` other than the reads already allowed.
+
+## Approaches
+
+1. **The LED entries of the profile sector, through `8100`**
+   (recommended). Stored in the mouse, works without software, uses only
+   the calls Commander already sends and the safety test already allows.
+   Change: `internal/g703` parses and encodes the four entries; a mode it
+   does not know is kept as read and shown as "Set in other software".
+2. **`8071` effect calls (set an effect on a zone).** New write commands,
+   not measured, and whether they last after a power cycle or fight the
+   onboard profile is not known. Possibly useful for the cable option
+   without memory writes; a later research item, not this design.
+3. **Windows LampArray.** Needs Dynamic Lighting on and Commander running.
+   Non-goal.
+
+Recommendation: approach 1 for the Lighting tab. The cable option built
+after the tab, only when the owner wants it, off by default, and only after
+a write on the cable is measured.
+
+## Design
+
+- `internal/g703`: `LED{Mode, R, G, B, PeriodMs, Intensity, Waveform}` for
+  entries 0 and 1; encode writes entries 2 and 3 as copies. One colour has
+  no intensity field, so its brightness scales R, G and B. Bytes a mode
+  does not use are written `00` (libratbag); the breathing waveform keeps
+  what was read when the entry was already breathing.
+- `mouse()` and `saveMouse(profile)` carry a `lighting` part; no new call.
+  In the module design this rides on the profile save, so the KB7-shaped
+  `Lighting` capability (with preview frames) is not needed.
+- `mouse.js`: the Lighting tab, same controls as the KB7's simple lighting
+  where they mean the same (colour input, Slow and Fast slider, brightness
+  slider). No preview stream; the chosen colour shows next to the zone.
+- Speed: Colour cycle 1 to 20 s, Breathing 1 to 10 s (the KB7's breathing
+  range), whole seconds; to be narrowed if the mouse refuses an end. A
+  speed read outside the range is shown as read and kept until changed.
+- Brightness 1 to 100 %; 0 is the effect Off.
+- `docs/G703.md`: "Not written" and the LED entries table updated; "Do not
+  send" unchanged.
+- Tests: encode and parse against the owner's sector, entries 2 and 3
+  always equal, an unknown mode kept byte for byte, the CRC; the `hidpp`
+  safety test unchanged.
+
+Checklist on the mouse, one step at a time: Logo One colour red, Save, move
+the mouse; Scroll wheel Breathing; a Colour cycle speed at both ends of the
+slider; a brightness change; Restore default settings gives the 8 second
+colour cycle back; G HUB started and the tab disabled; Dynamic Lighting
+switched on and off again, with the note on the page.
+
+## Texts (approved)
+
+| Place | Text |
+|---|---|
+| Tabs | Buttons, Lighting, Pointer, Defaults |
+| Zone headings | Logo / Scroll wheel |
+| Effect label | Effect |
+| Effect choices | Off / One colour / Colour cycle / Breathing |
+| Colour label | Colour |
+| Speed label and slider ends | Speed / Slow / Fast |
+| Speed value, Colour cycle | One cycle every 8 seconds |
+| Speed value, Breathing | One breath every 4 seconds |
+| Brightness label and value | Brightness / 80 % |
+| A mode Commander does not know | Set in other software |
+| After a save | Saved to the G703. It works without Commander, also on another computer. The lighting changes when you move the mouse. |
+| Note, Dynamic Lighting not detectable | While Windows Dynamic Lighting is on, it controls the lighting of the G703 instead. It is in the Windows settings under Personalization. |
+| Note, Dynamic Lighting detected | Windows Dynamic Lighting controls the lighting of the G703. To use the lighting set here, switch off Dynamic Lighting in the Windows settings under Personalization. |
+| Cable option checkbox | Different lighting while the cable is plugged in |
+| Its explanation | Commander changes the lighting when you plug in or pull out the cable. While Commander is not running, the G703 keeps the lighting it had last. |
+| Set headings with the option on | Without the cable / With the cable plugged in |
+| Cable switch failed (tray notification) | Could not change the lighting of the G703. The reason is in the log. |
+| Defaults question (changed) | Restore the default settings of the G703? The buttons, lighting and pointer settings go back to how they were before using Commander. / Restore default settings / Cancel |
+
+"One colour" in place of "Colour" for the effect: the KB7 page already uses
+it, and `docs/UI-TEXT.md` gives a new device no word of its own for a thing
+that has one.
+
+## Open questions for the owner
+
+1. "One colour" (the KB7's word) or "Colour" for the effect?
+2. Today's writes: was Breathing among them? If not, its fields
+   (colour, period, waveform) are libratbag's only, and the checklist
+   measures them.
+3. The cable option: wanted, and built after the tab? It costs a sector
+   write on every plug and unplug.
+4. Speed ranges of 1 to 20 s (cycle) and 1 to 10 s (breathing): fine, or
+   should the mouse's ends be measured first?
+5. Dynamic Lighting: the fixed note first and detection later (proposed),
+   or measure a detection now, with it on and off in one session?
+6. Should the page offer "Same as the logo" for the scroll wheel? Not in
+   this draft.
+7. Waking lighting (entries 2 and 3) as a choice of its own? Not in this
+   draft: it shows for a moment only, and a separate colour there would
+   look like a flicker. Kept equal to the normal lighting.
+8. The texts above.
+
+## Decisions (owner, 2026-12-02)
+
+1. The effect is called "One colour", as on the KB7.
+2. Different lighting on the cable: later, after a measured write on the
+   cable.
+3. Speed: Colour cycle 1 to 20 seconds a cycle, Breathing 1 to 10 seconds
+   a breath.
+4. Windows Dynamic Lighting: a fixed note on the tab now; showing whether it
+   is on comes later.
+5. "Same as the logo" for the scroll wheel.
+6. A lighting of its own while waking from idle: later; entries 2 and 3 are
+   written equal to 0 and 1.
+7. Breathing is offered only after one short write test of it on the
+   owner's mouse.
