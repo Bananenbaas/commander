@@ -42,7 +42,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/internal/tray/` | The notification-area icon, menu, tooltip and balloons, the second icon (`SetSecond`, id 2, the battery) and the device change messages (Windows) |
 | `screen/internal/autostart/` | Start with Windows (the per-user Run key) |
 | `screen/internal/update/` | Commander updates: release versions, picking the update from GitHub's release list, `SHA256SUMS.txt`, the checked download (no Windows calls; the swap and restart are in `cmd/commander`) |
-| `screen/internal/appdata/` | Settings (`%APPDATA%\Commander\settings.toml`: the folder, updates, theme, the battery icon and the device followed) and the log (`%LOCALAPPDATA%\Commander\commander.log`) |
+| `screen/internal/appdata/` | Settings (`%APPDATA%\Commander\settings.toml`: the folder, updates, theme, the battery icon and the device followed), the logs (`%LOCALAPPDATA%\Commander\commander.log`, `window.log`) and the WebView2 data; `SetPortable` moves all of them to `config\commander` of a portable Commander, which never saves its folder |
 | `screen/internal/bridge/` | The line protocol between Commander and its window: one JSON object per line (calls, answers, events) over any byte stream |
 | `screen/internal/pipe/` | The per-user named pipe `\\.\pipe\Commander-<SID>` between Commander and its window: only the signed-in user can open it, remote clients are rejected, and the dialling side checks that the pipe's owner is the user |
 | `screen/internal/control/` | Answers the window's calls (state, settings, updates, and for the G703 `mouse`, `saveMouse` and `restoreMouseDefaults`; for the DisplayPad `deviceProfile` and `saveDeviceProfile` with the device `displaypad`, and `saveDisplayPad`; `placeButton` works out a move or copy of a button on the window's drafts and writes nothing, `saveDeviceProfiles` saves the game profiles it changed as one; `plugins` and `setPlugin` for the plugins, which the state lists too) and turns what happens in Commander into events; `state` lists the devices of the sidebar. No window code and no Windows code |
@@ -52,8 +52,9 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/internal/store/` | The only code that writes the configuration folder: building files, `kb7/settings.toml`, the files of `displaypad/`, the `switch_when_running` migration, picture, symbol and font import (fonts to `fonts/`, refused with "Could not use this font file." unless `picture.ParseFont` takes them), backups and atomic writes. A save is validated with `layout.LoadWith` plus `apply.CheckPictures` before anything is written. `SaveSides` saves the buttons of several game profiles of the KB7 and the DisplayPad as one: when a file cannot be written, the ones written before it get their old bytes back |
 | `screen/internal/gui/` | The window: `commander.exe --window` shows the embedded page (`web/`) in a WebView2 control and relays its calls to Commander over the pipe; nothing outside the embedded files is loaded, new windows, dropped files and permission requests are refused, only messages from the embedded page are relayed, DevTools only in `dev` builds |
 | `screen/internal/startenv/` | Records the five `WEBVIEW2_*` environment variables before the WebView2 binding's package init sets them, so the tray can put them back and the programs it starts from a KB7 button do not inherit them |
-| `screen/internal/icon/` | The helmet icon: the generator (`gen/`), the ICO and the Windows resource with the DPI manifest; `helmet-256.png` is the reference render. `DrawBattery` draws the battery icon, pixel by pixel, at 16 to 32 px |
-| `screen/cmd/commander/` | Commander, the windowless tray program; design in `docs/design/commander-tray.md` |
+| `screen/internal/icon/` | The helmet icon: the generator (`gen/`, `-version <tag>` in the release build), the ICO and the Windows resources: the DPI manifest and the version information (`version.go`) of `commander.exe`, `commander-devicetest.exe` and `kb7screen`. The committed `.syso` files carry the version `dev` (0.0.0.0); a test checks them. `helmet-256.png` is the reference render. `DrawBattery` draws the battery icon, pixel by pixel, at 16 to 32 px |
+| `screen/cmd/commander/` | Commander, the windowless tray program; design in `docs/design/commander-tray.md`. `portable.go` finds `config\` next to the exe; `setup.go` is the switch `--setup` the installer runs; `installed_windows.go` writes the new version to the apps list after an installed Commander updated itself |
+| `installer/` | The installer: `commander.iss` (Inno Setup 6, compiled by the release workflow), `before-install.txt` (its first page) and `portable-README.txt` (the `README.txt` of the portable zip). `screen/cmd/commander/installer_test.go` keeps their texts and the arguments of `--setup`; design in `docs/design/installer-portable.md` |
 | `docs/PROTOCOL.md` | Protocol knowledge base, with status tags |
 | `docs/PLUGINS.md` | The plugin protocol, for plugin authors |
 | `docs/G703.md` | The G703's protocol notes: what Commander sends, the onboard memory, the do-not-send list, with status tags and their sources |
@@ -200,26 +201,51 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build ./cmd/kb7screen # Windows build
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags=-H=windowsgui ./cmd/commander # Commander, no console
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build ./cmd/g703              # the G703 tool (not released)
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o commander-devicetest.exe ./cmd/devicetest # the device test
-go run internal/icon/gen/main.go            # regenerate the icon: writes cmd/commander/commander.ico and rsrc_windows_amd64.syso
+go run internal/icon/gen/main.go            # regenerate the icon and the resources: commander.ico and the rsrc_windows_amd64.syso files
+go run internal/icon/gen/main.go -version v0.2.0  # the same with a version, as the release build does (do not commit)
+```
+
+The installer is compiled on Windows with Inno Setup 6, from the top of the
+repository, after the release files are in `dist\`:
+
+```sh
+ISCC /DAppVersion=0.2.0 /DAppNumVersion=0.2.0.0 /DSourceDir=<full path of dist> installer\commander.iss
 ```
 
 ### Releases
 
 A release is made by pushing a tag `vX.Y.Z` (or `vX.Y.Z-beta.N` for a
 pre-release) on a commit of `main` whose `CHANGELOG.md` has a section
-`## [X.Y.Z…] - date`. `.github/workflows/release.yml` then tests, builds the
-executables with the version stamped in (`-X main.version=<tag>`), writes
-`SHA256SUMS.txt`, submits the files to VirusTotal when the repository secret
-`VIRUSTOTAL` (a VirusTotal API key) is set, and publishes the GitHub release with the changelog
-section, the checksums and the VirusTotal links as its notes. The executables
-are not code-signed.
+`## [X.Y.Z…] - date`. `.github/workflows/release.yml` then runs three jobs,
+so that code signing can slot in between them later:
+
+1. **build** (Ubuntu): tests, writes the tag into the version information,
+   builds the executables with the version stamped in
+   (`-X main.version=<tag>`), the device test included.
+2. **package** (Windows): installs Inno Setup 6.7.4 from a pinned URL,
+   checked against the SHA-256 in the workflow (never the runner image's
+   copy), compiles `Commander-Setup-<version>.exe` and builds
+   `Commander-Portable-<version>.zip` with `System.IO.Compression.ZipFile`,
+   which keeps the empty `config\` folder.
+3. **publish** (Ubuntu): writes `SHA256SUMS.txt` over the Setup, the zip
+   and the executables, submits them to VirusTotal when the repository
+   secret `VIRUSTOTAL` (a VirusTotal API key) is set, and publishes the
+   GitHub release with the changelog section, the checksums and the
+   VirusTotal links as its notes.
+
+`<version>` is the tag without its `v`. The executables are not
+code-signed.
 
 Compatibility contract: from v0.1.0-beta.2 on, released Commanders rely on
 every later release keeping the `--updated-from <version>` argument, the asset
 names `commander-windows-amd64.exe` and `SHA256SUMS.txt`, the `sha256sum` line
 format with plain file names, the `vMAJOR.MINOR.PATCH[-pre]` tag scheme, and
 deleting `<exe>.old` and `<exe>.new` at start. Changing any of them breaks
-updates for installed Commanders.
+updates for installed Commanders. The installer adds two more: its
+`AppId=Bananenbaas.Commander` (Windows keys the apps list entry
+`Bananenbaas.Commander_is1` on it, and `installed_windows.go` looks for that
+key) and the run lock's mutex name `Commander-KB7`, which its `AppMutex`
+checks before it installs or uninstalls.
 
 The repository was renamed from `kb7-commander` to `commander` on 2026-11-22.
 Commanders up to v0.1.0-beta.5 ask the old name for releases and reach the

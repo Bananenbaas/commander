@@ -1,7 +1,9 @@
 # Design draft: installer and portable zip for Commander
 
 Status: approved by the owner on 2026-12-02 ("Voorstellen akkoord" on the
-answers below), texts included. Not built.
+answers below), texts included. Built on 2026-12-02, see "As built";
+tested with unit tests only. The installer has not been compiled or run
+yet: the release workflow compiles it.
 
 ## Intent
 
@@ -381,3 +383,67 @@ Inno Setup's licence (jrsoftware.org/files/is/license.txt, read
 2026-12-02): free for non-commercial use, also on CI; commercial users (for
 profit, or over USD 5000 a year, donations included) are asked, not
 required, to buy a licence. No conditions on the installers it builds.
+
+## As built
+
+- **Empty folder.** `layout.Load` accepts a folder without `*.toml` files:
+  Commander then runs with zero profiles, as with one empty profile, and the
+  window can add the first. `layout.LoadLayouts`, which `kb7screen` uses,
+  still refuses such a folder.
+- **Portable.** `cmd/commander/portable.go` finds `config\` next to the exe;
+  `appdata.SetPortable` moves the settings, both logs and the WebView2 data
+  to `config\commander` (decision 4, so the WebView2 row of the table above
+  no longer holds). The `--window` process finds `config\` the same way. An
+  argument naming that same `config\` stays portable. `SaveFolder` refuses
+  while portable, and the settings have no `folder` key. The log says
+  `portable: using <folder>` after its start line, and Settings shows
+  "Portable: Commander keeps its settings and log in this folder." under the
+  folder (`settingsInfo.portable`).
+- **Setup switch.** `cmd/commander/setup.go`. Besides `--start-with-windows`
+  it takes `--check-updates on|off` (decision 2); both are optional. The
+  folder must be a full path; it is created when missing. Off removes the
+  Run value only when it names this program, so a bare exe's stays. The result goes to `commander.log`,
+  never to a message box, and the exit code is 1 when anything failed. The
+  installer only logs a failure and finishes.
+- **Apps list version.** After an update has started the new program,
+  `installed_windows.go` writes the tag without its `v` to `DisplayVersion`
+  of `Bananenbaas.Commander_is1`, only when its `InstallLocation` is the
+  exe's folder. A failure is only logged.
+- **VERSIONINFO.** `internal/icon/version.go` writes the block into the
+  `.syso` files; `gen/main.go -version <tag>` is run by the release build
+  and its result is not committed. The Setup's own description is
+  "Commander".
+- **Installer.** `installer/commander.iss` for Inno Setup 6.7.4, pinned in
+  the workflow by URL and SHA-256. The update check sits on the Start with
+  Windows page as a second checkbox, "Check for updates", with the first
+  and third sentences of the privacy statement under it; that page has no
+  subheading. A first install ticks both boxes; a reinstall follows the Run
+  value and `check_updates` in the settings.
+- **Uninstall, deviations from the texts above.** Inno's uninstaller asks
+  its own Yes/No question (`ConfirmUninstall`) before it checks the mutex,
+  so the first question has Yes and No, not Uninstall and Cancel. At the
+  end it always shows its own `UninstalledAll` ("Commander has been
+  uninstalled."), so "folder kept" with the path cannot be shown. The
+  second question is a form of the script: the approved text and path,
+  Delete folder and Keep folder (focus and Enter on Keep folder), and a
+  checkbox "Also delete Commander's settings and logs" (decision 3, a text
+  not in the table above), off. Without a usable folder in the settings
+  (missing, not a full path, a drive, the user's own folders or the
+  program's) and in a silent uninstall, the form is not shown and only the
+  program goes. What is deleted goes to the Recycle Bin through
+  `SHFileOperationW`.
+- **Release.** `release.yml` has the three jobs above. The zip has its files
+  at its root; the step fails when the zip has no `config/` entry.
+  `SHA256SUMS.txt` lists the Setup, the zip and the four executables, not
+  the licence texts, as before.
+
+Still open:
+
+- The privacy statement says the update check is off until switched on,
+  while the installer ticks it by default (decision 2). The text is kept as
+  approved; one of the two is to be changed.
+- The WebView2 check of "Privacy statement" above is not done.
+- Compiling the script, installing Inno Setup on the runner, the zip, and
+  the uninstaller's form and Recycle Bin are first seen when the workflow
+  and the Setup run; then the desktop check of install, reinstall over a
+  bare exe, update and uninstall.

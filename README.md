@@ -54,9 +54,15 @@ Ready-built programs are on the
 GitHub Actions from this repository. Each release lists the SHA-256 of every
 file and links to its VirusTotal scan.
 
-- `commander-windows-amd64.exe`: Commander.
+- `Commander-Setup-<version>.exe`: Commander with an installer. Most
+  players: the Setup.
+- `Commander-Portable-<version>.zip`: Commander without an install. Unzip
+  it anywhere and start `commander.exe`; it keeps everything in the
+  `config` folder next to it.
 - `commander-devicetest.exe`: the device test, to help add a device (see
   [The device test](#the-device-test)).
+- `commander-windows-amd64.exe`: Commander as a bare exe, as before. Already
+  running Commander: it updates itself.
 - `kb7screen-windows-amd64.exe`, `kb7screen-linux-amd64`: the command line
   for the KB7.
 
@@ -177,9 +183,15 @@ Using this software is at your own risk. It may void your warranty.
 
 ## Privacy
 
-Commander connects to the internet only to check GitHub for a newer
-release, and that can be switched off in Settings. It sends nothing else
-anywhere unless you ask for it.
+Commander contacts one service by itself: GitHub, to check for a newer
+version. The check is off until you switch it on in Settings or the tray
+menu, and you can switch it off again at any time. The request carries only
+the name and version of Commander. Commander sends no usage data and no
+crash reports. Every download of this release is built by GitHub Actions
+from the public source code.
+
+Commander sends nothing else anywhere unless you ask for it. The installer
+asks whether to check for updates, and has it ticked.
 
 ## Legal
 

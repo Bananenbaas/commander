@@ -176,6 +176,29 @@ and the project uses [Semantic Versioning](https://semver.org/).
   it is. The tab notes that Windows Dynamic Lighting takes over the
   lighting while it is on. Restore default settings brings the lighting
   back too. Tested against fakes only.
+- An installer, `Commander-Setup-<version>.exe` (Inno Setup): per user,
+  without administrator rights, in `%LOCALAPPDATA%\Programs\Commander`,
+  with a Start menu shortcut and an entry in Windows' apps list. It asks for
+  the configuration folder (offering the one in the settings), Start with
+  Windows and Check for updates (both ticked on a first install). Its
+  uninstaller removes Start with Windows when it names the installed
+  program, asks before it deletes the configuration folder and deletes
+  Commander's own settings and logs only when asked; deleted folders go to
+  the Recycle Bin. An installed Commander updates itself as before and then
+  writes the new version to its entry in the apps list.
+- A portable zip, `Commander-Portable-<version>.zip`: a folder `config`
+  next to `commander.exe` makes Commander portable, unless an argument
+  names another folder. It then keeps its settings, logs and the window's
+  WebView2 data in `config\commander`, starts without Start with Windows
+  and does not save its folder in the settings. Settings shows "Portable:
+  Commander keeps its settings and log in this folder." under the folder.
+- `commander.exe --setup "<folder>" --start-with-windows on|off
+  --check-updates on|off`, which the installer runs: it saves the folder in
+  the settings and sets the two choices, without starting Commander.
+- Version information in `commander.exe`, `commander-devicetest.exe` (now
+  with the helmet icon) and `kb7screen`, which Windows shows in the file's
+  properties; release builds carry the tag.
+- The device test is part of every release from now on.
 
 ### Changed
 - The tray icon is larger and has no tile behind the helmet, which was lost
@@ -220,6 +243,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   window is opened again.
 
 ### Fixed
+- Commander started on a configuration folder without any layout file
+  refused with "no *.toml layout files". It now starts with nothing set up,
+  so a new, empty folder can be filled from the window. `kb7screen` still
+  refuses such a folder.
 - The status in the tooltip and the window showed the profile counted from
   0 when its name was not known. It now says "Profile 1" to "Profile 5".
 - Errors of saving to the KB7 and of restoring its default settings named

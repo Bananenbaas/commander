@@ -20,7 +20,10 @@ Ready-built executables are on the
 
 | File | What |
 |---|---|
-| `commander-windows-amd64.exe` | Commander, the tray program (see below) |
+| `Commander-Setup-<version>.exe` | the installer of Commander (see "Installed, portable or bare" below) |
+| `Commander-Portable-<version>.zip` | Commander without an install: `commander.exe` with an empty `config` folder next to it |
+| `commander-windows-amd64.exe` | Commander, the tray program (see below), as a bare exe; installed and portable Commanders update from this file |
+| `commander-devicetest.exe` | the device test, to help add a device |
 | `kb7screen-windows-amd64.exe` | the command line for Windows |
 | `kb7screen-linux-amd64` | the command line for Linux (not yet run on a keyboard) |
 | `SHA256SUMS.txt` | the SHA-256 of each file |
@@ -60,7 +63,45 @@ commander.exe D:\path\to\config-folder
 ```
 
 Commander remembers the folder in its settings, so after that it can be started
-without an argument. Right-click the icon for the menu:
+without an argument. A folder without any layout yet is fine: Commander starts
+with nothing set up, and the window fills it.
+
+### Installed, portable or bare
+
+- **Installed** with `Commander-Setup-<version>.exe`: per user, without
+  administrator rights, in `%LOCALAPPDATA%\Programs\Commander`, with a Start
+  menu shortcut and an entry in Windows' apps list. The installer asks for
+  the configuration folder (it offers the one in your settings when there is
+  one), Start with Windows and Check for updates. Uninstalling removes the
+  program, its shortcut and Start with Windows when that starts the
+  installed program; it asks before it deletes the
+  configuration folder, and deletes Commander's own settings and logs only
+  when you tick that. What it deletes goes to the Recycle Bin.
+- **Portable**: a folder `config` next to `commander.exe` makes Commander
+  portable, unless an argument names another folder. Commander then uses
+  `config` as its configuration folder and keeps its settings, logs and the
+  window's WebView2 data in `config\commander`, never in `%APPDATA%` or
+  `%LOCALAPPDATA%`. Start with Windows is off until you switch it on.
+  Settings shows a line "Portable" under the folder.
+- **Bare**: `commander-windows-amd64.exe` anywhere you can write to, as
+  before.
+
+All three update from the same release file and keep their own file name.
+
+The installer sets Commander up through a switch of its own, which also
+works by hand:
+
+```sh
+commander.exe --setup "D:\path\to\config-folder" --start-with-windows on --check-updates off
+```
+
+The folder must be a full path. Commander creates it when it is missing,
+saves it in the settings, sets Start with Windows and Check for updates
+(each of these two switches is optional), writes
+what it did to the log and exits without starting Commander. It returns 1
+when something failed.
+
+Right-click the icon for the menu:
 
 - **Open Commander**: opens Commander's window (see below). A left click on
   the icon does the same.
@@ -364,7 +405,8 @@ Windows account, can reach Commander from it. Its own data is in
 
 Settings are in `%APPDATA%\Commander\settings.toml`. The log is
 `%LOCALAPPDATA%\Commander\commander.log`; it is moved to `commander.log.1`
-once it passes 1 MB, as is `window.log`.
+once it passes 1 MB, as is `window.log`. A portable Commander keeps all of
+these in `config\commander` instead.
 
 Only one program owns the keyboard per user: a second Commander, or a `run`
 while Commander runs, refuses to start. `apply`, `restore`, `defaults` and
