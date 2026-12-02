@@ -153,6 +153,33 @@ func premul(c color.NRGBA) color.RGBA {
 	return color.RGBA{uint8(r >> 8), uint8(g >> 8), uint8(b >> 8), uint8(a >> 8)}
 }
 
+// TitleFits reports whether s.Title fits on the button at its title size,
+// as Render draws it; an empty title fits. It fails only for a size or a
+// font Render would refuse too.
+func TitleFits(s Style) (bool, error) {
+	if s.Title == "" {
+		return true, nil
+	}
+	size := s.TitleSize
+	if size == "" {
+		size = SizeMedium
+	}
+	sizes, ok := titleSizes[size]
+	if !ok {
+		return false, fmt.Errorf("picture: unknown title size %q", s.TitleSize)
+	}
+	f, err := LoadFont(s.Font)
+	if err != nil {
+		return false, err
+	}
+	fc, err := newFace(f, sizes[1])
+	if err != nil {
+		return false, ErrBadFont
+	}
+	defer fc.Close()
+	return font.MeasureString(fc, s.Title) <= fixed.I(titleMaxW*ss), nil
+}
+
 func drawTitle(dst *image.RGBA, s Style) error {
 	title := s.Title
 	sizes, ok := titleSizes[s.TitleSize]
