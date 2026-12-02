@@ -130,6 +130,10 @@ func TestMouseCall(t *testing.T) {
 				{"kind": "mouse", "button": "back"},
 				{"kind": "mouse", "button": "forward"},
 				{"kind": "dpi", "dpi": "cycle"}
+			],
+			"lighting": [
+				{"effect": "cycle", "color": "#FFFFFF", "periodMs": 8000, "brightness": 100},
+				{"effect": "cycle", "color": "#FFFFFF", "periodMs": 8000, "brightness": 100}
 			]
 		},
 		"defaults": {"exists": false, "taken": ""},

@@ -913,7 +913,7 @@ func TestMousePageTexts(t *testing.T) {
 		}
 	}
 	for _, text := range []string{
-		"Buttons", "Pointer", "Defaults",
+		"Buttons", "Lighting", "Pointer", "Defaults",
 		"Left click", "Right click", "Wheel click", "Back", "Forward", "DPI button",
 		"Mouse button", "Key", "DPI function", "Nothing",
 		"DPI up", "DPI down", "Cycle DPI",
@@ -943,7 +943,7 @@ func TestMousePageOtherTexts(t *testing.T) {
 		"The G703 was changed outside Commander since you opened it. Its current settings are shown.",
 		"Could not save. The G703 did not accept the changes. Nothing has been changed.",
 		"Commander saves the default settings the first time it saves to the G703.",
-		"Restore the default settings of the G703? The buttons and pointer settings go back to how they were before using Commander.",
+		"Restore the default settings of the G703? The buttons, lighting and pointer settings go back to how they were before using Commander.",
 		"The G703 has been restored to its default settings.",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {
@@ -998,6 +998,55 @@ func TestMousePageHoldsNoDeviceCode(t *testing.T) {
 	for _, bad := range []string{"crc", "CRC", "feature", "Feature", "HID", "0x81", "0x80", "0x90"} {
 		if strings.Contains(js, bad) {
 			t.Errorf("mouse.js contains %s", bad)
+		}
+	}
+}
+
+// TestMouseLightingTab keeps the G703's Lighting tab as designed in
+// docs/design/g703-lighting.md: between Buttons and Pointer, its texts as
+// approved and each written once, and no Breathing until it is offered.
+func TestMouseLightingTab(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
+	tabs := regexp.MustCompile(`(?s)var TABS = \[(.*?)\];`).FindStringSubmatch(js)
+	if tabs == nil {
+		t.Fatal("mouse.js has no TABS")
+	}
+	ids := regexp.MustCompile(`id: "(\w+)"`).FindAllStringSubmatch(tabs[1], -1)
+	var got []string
+	for _, m := range ids {
+		got = append(got, m[1])
+	}
+	if strings.Join(got, " ") != "buttons lighting pointer defaults" {
+		t.Errorf("tabs %v, want buttons lighting pointer defaults", got)
+	}
+	for _, text := range []string{
+		"Logo", "Scroll wheel",
+		"Effect", "Off", "One colour", "Colour cycle",
+		"Colour", "Speed", "Slow", "Fast", "Brightness",
+		"Same as the logo",
+		"Saved to the G703. It works without Commander, also on another computer. The lighting changes when you move the mouse.",
+		"While Windows Dynamic Lighting is on, it controls the lighting of the G703 instead. It is in the Windows settings under Personalization.",
+	} {
+		if got := literals(t, "mouse.js", text); got != 1 {
+			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
+		}
+	}
+	// "One cycle every 8 seconds" and "80 %".
+	for _, want := range []string{`"One cycle every " + `, ` + " seconds"`, `n + " %"`} {
+		if !strings.Contains(js, want) {
+			t.Errorf("mouse.js lacks %s", want)
+		}
+	}
+	for _, lit := range jsStrings(t, "mouse.js", js) {
+		if strings.Contains(lit, "Breath") {
+			t.Errorf("mouse.js offers %q: Breathing waits for a write test", lit)
+		}
+	}
+	// The speed: whole seconds from 20 to 1; the brightness 1 to 100, 0
+	// being the effect Off.
+	for _, want := range []string{"var CYCLE_SLOW = 20;", "var CYCLE_FAST = 1;", `slider("mp:bright:" + i, brightLabel.id, 1, 100,`} {
+		if !strings.Contains(js, want) {
+			t.Errorf("mouse.js lacks %s", want)
 		}
 	}
 }

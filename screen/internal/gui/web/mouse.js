@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 "use strict";
 
-// The G703's page: its tabs Buttons, Pointer and Defaults. The three tabs
-// are one editor: one draft of the profile the mouse holds, saved with one
-// call. The page never talks to the mouse; it asks Commander with the calls
+// The G703's page: its tabs Buttons, Lighting, Pointer and Defaults. The
+// tabs are one editor: one draft of the profile the mouse holds, saved with
+// one call. The page never talks to the mouse; it asks Commander with the calls
 // mouse, saveMouse and restoreMouseDefaults, and hands back the profile as
 // it read it, with the changes. Built with createElement and textContent
 // only.
@@ -16,6 +16,7 @@
   var LEAD = "Logitech G703 LIGHTSPEED \u00b7 wireless mouse";
   var TABS = [
     { id: "buttons", label: "Buttons" },
+    { id: "lighting", label: "Lighting" },
     { id: "pointer", label: "Pointer" },
     { id: "defaults", label: "Defaults" }
   ];
@@ -43,7 +44,26 @@
   var DPI_LEVELS = "DPI levels";
   var DEFAULT_DPI = "Default DPI";
   var REPORT_RATE = "Report rate";
+  // The Lighting tab. Breathing is not offered yet: a breathing the mouse
+  // holds shows as set in other software.
+  var ZONE_NAMES = ["Logo", "Scroll wheel"];
+  var EFFECT = "Effect";
+  var EFFECTS = [
+    { effect: "off", label: "Off" },
+    { effect: "color", label: "One colour" },
+    { effect: "cycle", label: "Colour cycle" }
+  ];
+  var COLOUR = "Colour";
+  var SPEED = "Speed";
+  var SLOW = "Slow";
+  var FAST = "Fast";
+  var BRIGHTNESS = "Brightness";
+  var SAME_AS_LOGO = "Same as the logo";
+  var DYNAMIC_LIGHTING = "While Windows Dynamic Lighting is on, it controls the lighting of the G703 instead. It is in the Windows settings under Personalization.";
+  var CYCLE_SLOW = 20; // seconds per colour cycle at the slow end of the slider
+  var CYCLE_FAST = 1;
   var SAVED = "Saved to the G703. It works without Commander, also on another computer.";
+  var SAVED_LIGHTING = "Saved to the G703. It works without Commander, also on another computer. The lighting changes when you move the mouse.";
   var GHUB = "G HUB is running and controls the G703. Close G HUB to change the G703 here.";
   var NOT_FOUND = "G703 not connected. Switch it on, or plug in its receiver.";
   var UNREADABLE = "Could not read the profile in the G703. Restore the default settings to use it here.";
@@ -52,7 +72,7 @@
   var NO_DEFAULTS = "Commander saves the default settings the first time it saves to the G703.";
   var DEFAULTS = "Default settings: the G703 as it was before using Commander.";
   var RESTORE = "Restore default settings";
-  var ASK = "Restore the default settings of the G703? The buttons and pointer settings go back to how they were before using Commander.";
+  var ASK = "Restore the default settings of the G703? The buttons, lighting and pointer settings go back to how they were before using Commander.";
   var CANCEL = "Cancel";
   var RESTORED = "The G703 has been restored to its default settings.";
 
@@ -205,7 +225,73 @@
         return false;
       }
     }
+    return sameLighting(a.lighting, b.lighting);
+  }
+
+  // sameZone: two zones of the lighting light the same: the fields of
+  // their effect.
+  function sameZone(a, b) {
+    a = a || {};
+    b = b || {};
+    if (a.effect !== b.effect) {
+      return false;
+    }
+    switch (a.effect) {
+      case "color":
+        return str(a.color).toUpperCase() === str(b.color).toUpperCase() && a.brightness === b.brightness;
+      case "cycle":
+        return a.periodMs === b.periodMs && a.brightness === b.brightness;
+    }
     return true;
+  }
+
+  function sameLighting(a, b) {
+    a = Array.isArray(a) ? a : [];
+    b = Array.isArray(b) ? b : [];
+    if (a.length !== b.length) {
+      return false;
+    }
+    for (var i = 0; i < a.length; i++) {
+      if (!sameZone(a[i], b[i])) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // wheelLikeLogo: the scroll wheel lights as the logo does, with an effect
+  // the page can set.
+  function wheelLikeLogo(lighting) {
+    return Array.isArray(lighting) && lighting.length === 2 && !!lighting[0] &&
+      lighting[0].effect !== "other" && sameZone(lighting[0], lighting[1]);
+  }
+
+  // cycleLine says the speed of a colour cycle: "One cycle every 8 seconds".
+  // A speed set in other software is said as it is.
+  function cycleLine(periodMs) {
+    return "One cycle every " + Math.round(Number(periodMs) / 100) / 10 + " seconds";
+  }
+
+  // The speed slider: whole seconds per cycle, 20 at Slow (0) to 1 at Fast
+  // (19). A speed outside the range sits at the nearest end.
+  function periodToSlider(periodMs) {
+    var s = Math.round(Number(periodMs) / 1000);
+    if (!isFinite(s)) {
+      s = CYCLE_SLOW;
+    }
+    return CYCLE_SLOW - Math.min(CYCLE_SLOW, Math.max(CYCLE_FAST, s));
+  }
+
+  function sliderToPeriod(v) {
+    var n = Math.round(Number(v));
+    if (!isFinite(n)) {
+      n = 0;
+    }
+    return (CYCLE_SLOW - Math.min(CYCLE_SLOW - CYCLE_FAST, Math.max(0, n))) * 1000;
+  }
+
+  function brightnessLine(n) {
+    return n + " %";
   }
 
   // refusalLine is the line for a call Commander refused, by its code.
@@ -286,6 +372,11 @@
     splitChord: splitChord,
     bindingLine: bindingLine,
     sameProfile: sameProfile,
+    sameZone: sameZone,
+    wheelLikeLogo: wheelLikeLogo,
+    cycleLine: cycleLine,
+    periodToSlider: periodToSlider,
+    sliderToPeriod: sliderToPeriod,
     refusalLine: refusalLine,
     dateLine: dateLine,
     savedLine: savedLine,
@@ -314,6 +405,7 @@
       view: {}, // button: the choice shown while it has no binding of that kind yet
       rec: -1, // the button a key is recorded for
       recError: {}, // button: why the last recorded chord cannot be used
+      same: false, // the scroll wheel follows the logo
       wasDirty: false
     };
 
@@ -626,6 +718,174 @@
       return [list];
     }
 
+    // The Lighting tab: the logo and the scroll wheel. The draft holds both
+    // zones; while the scroll wheel follows the logo it is a copy of it.
+
+    function zones() {
+      var z = pg.draft && pg.draft.lighting;
+      return Array.isArray(z) && z.length === 2 && z[0] && z[1] ? z : null;
+    }
+
+    function setZone(i, f) {
+      var z = zones();
+      if (locked() || !z) {
+        return;
+      }
+      f(z[i]);
+      if (pg.same && i === 0) {
+        z[1] = copy(z[0]);
+      }
+      changed();
+    }
+
+    function setSame(on) {
+      var z = zones();
+      if (locked() || !z) {
+        return;
+      }
+      pg.same = on;
+      if (on) {
+        z[1] = copy(z[0]);
+      }
+      changed();
+    }
+
+    // slider makes a range input with its value beside it. The value is
+    // said while it moves; the draft changes when it is let go, so the
+    // page is not drawn anew under the pointer.
+    function slider(key, labelId, min, max, value, say, off, onSet) {
+      var input = el("input", "brange");
+      input.type = "range";
+      input.id = key.replace(/:/g, "-");
+      input.min = String(min);
+      input.max = String(max);
+      input.step = "1";
+      input.value = String(value);
+      input.disabled = off;
+      input.setAttribute("data-key", key);
+      input.setAttribute("aria-labelledby", labelId);
+      var shown = el("span", "lrange-val", say(null));
+      input.setAttribute("aria-valuetext", say(null));
+      input.addEventListener("input", function () {
+        setText(shown, say(input.value));
+        input.setAttribute("aria-valuetext", say(input.value));
+      });
+      input.addEventListener("change", function () {
+        onSet(Number(input.value));
+      });
+      return { input: input, value: shown };
+    }
+
+    function zoneSection(i) {
+      var z = zones();
+      var zone = z[i];
+      var off = locked();
+      var sec = section(ZONE_NAMES[i]);
+      var headId = "mp-zone-" + i;
+      sec.firstChild.id = headId;
+
+      if (i === 1) {
+        var wrap = el("label", "bcheck");
+        var box = el("input");
+        box.type = "checkbox";
+        box.checked = pg.same;
+        // The logo set in other software cannot be copied.
+        box.disabled = off || (!pg.same && z[0].effect === "other");
+        box.setAttribute("data-key", "mp:same");
+        box.addEventListener("change", function () {
+          setSame(!!box.checked);
+        });
+        add(wrap, box, el("span", "", SAME_AS_LOGO));
+        sec.appendChild(wrap);
+        if (pg.same) {
+          return sec;
+        }
+      }
+
+      var effRow = el("div", "row");
+      var effLabel = el("span", "", EFFECT);
+      effLabel.id = "mp-effect-" + i;
+      var seg = el("div", "seg");
+      seg.setAttribute("role", "group");
+      seg.setAttribute("aria-labelledby", headId + " " + effLabel.id);
+      EFFECTS.forEach(function (e) {
+        var s = btn("", e.label, "mp:effect:" + i + ":" + e.effect, function () {
+          if (zone.effect !== e.effect) {
+            setZone(i, function (zz) {
+              zz.effect = e.effect;
+            });
+          }
+        });
+        s.setAttribute("aria-pressed", zone.effect === e.effect ? "true" : "false");
+        s.disabled = off;
+        seg.appendChild(s);
+      });
+      add(effRow, effLabel, seg);
+      sec.appendChild(effRow);
+
+      if (zone.effect === "color") {
+        var colRow = el("div", "row");
+        var col = el("input", "lcolor");
+        col.type = "color";
+        col.id = "mp-color-" + i;
+        col.value = str(zone.color).toLowerCase() || "#ffffff";
+        col.disabled = off;
+        col.setAttribute("data-key", "mp:color:" + i);
+        col.addEventListener("change", function () {
+          var v = String(col.value).toUpperCase();
+          setZone(i, function (zz) {
+            zz.color = v;
+          });
+        });
+        var colLabel = el("label", "", COLOUR);
+        colLabel.htmlFor = col.id;
+        add(colRow, colLabel, col);
+        sec.appendChild(colRow);
+      } else if (zone.effect === "cycle") {
+        var speedRow = el("div", "row lrange-row");
+        var speedLabel = el("label", "", SPEED);
+        speedLabel.id = "mp-speed-label-" + i;
+        var speed = slider("mp:speed:" + i, speedLabel.id, 0, CYCLE_SLOW - CYCLE_FAST, periodToSlider(zone.periodMs), function (v) {
+          return cycleLine(v === null ? zone.periodMs : sliderToPeriod(v));
+        }, off, function (v) {
+          setZone(i, function (zz) {
+            zz.periodMs = sliderToPeriod(v);
+          });
+        });
+        speedLabel.htmlFor = speed.input.id;
+        add(speedRow, speedLabel, el("span", "muted", SLOW), speed.input, el("span", "muted", FAST), speed.value);
+        sec.appendChild(speedRow);
+      } else if (zone.effect === "other") {
+        sec.appendChild(el("p", "mpother", OTHER));
+      }
+
+      if (zone.effect === "color" || zone.effect === "cycle") {
+        var brightRow = el("div", "row lrange-row");
+        var brightLabel = el("label", "", BRIGHTNESS);
+        brightLabel.id = "mp-bright-label-" + i;
+        var bright = slider("mp:bright:" + i, brightLabel.id, 1, 100, zone.brightness, function (v) {
+          return brightnessLine(v === null ? zone.brightness : Math.round(Number(v)));
+        }, off, function (v) {
+          setZone(i, function (zz) {
+            zz.brightness = Math.min(100, Math.max(1, Math.round(v)));
+          });
+        });
+        brightLabel.htmlFor = bright.input.id;
+        add(brightRow, brightLabel, bright.input, bright.value);
+        sec.appendChild(brightRow);
+      }
+      return sec;
+    }
+
+    function lightingTab() {
+      var out = [];
+      if (zones()) {
+        out.push(zoneSection(0), zoneSection(1));
+      }
+      out.push(el("p", "note", DYNAMIC_LIGHTING));
+      return out;
+    }
+
     // The Pointer tab
 
     function setPointer(f) {
@@ -750,7 +1010,7 @@
     function defaultsTab() {
       var box = el("div", "sedit");
       var sec = el("section", "section");
-      sec.appendChild(el("h2", "", TABS[2].label));
+      sec.appendChild(el("h2", "", label(TABS, "id", "defaults")));
       var card = el("div", "card");
       add(card, el("p", "pline", DEFAULTS), el("p", "pline", savedLine(pg.info)));
       sec.appendChild(card);
@@ -838,6 +1098,7 @@
           pg.draft = null;
         } else if (!pg.draft) {
           pg.draft = copy(p);
+          pg.same = wheelLikeLogo(pg.draft.lighting);
         }
         if (!TABS.some(function (t) {
           return t.id === pg.tab;
@@ -853,7 +1114,7 @@
         if (pg.tab === "defaults") {
           parts = defaultsTab();
         } else if (pg.draft) {
-          parts = pg.tab === "pointer" ? pointerTab() : buttonsTab();
+          parts = pg.tab === "pointer" ? pointerTab() : pg.tab === "lighting" ? lightingTab() : buttonsTab();
         }
         parts.forEach(function (n) {
           panel.appendChild(n);
@@ -883,6 +1144,7 @@
         pg.draft = copy(profile());
         pg.view = {};
         pg.recError = {};
+        pg.same = wheelLikeLogo(pg.draft && pg.draft.lighting);
       }
       if (!found() || ghub()) {
         stopRecording();
@@ -958,6 +1220,9 @@
         return Promise.resolve(false);
       }
       stopRecording();
+      // A change of the lighting shows once the mouse moves: the line
+      // after the save says so.
+      var saved = sameLighting(pg.draft.lighting, profile().lighting) ? SAVED : SAVED_LIGHTING;
       pg.gen += 1;
       pg.running = "save";
       pg.note = "";
@@ -971,12 +1236,12 @@
         var ok = !!res.ok;
         if (ok && res.mouse) {
           take(res.mouse, false);
-          pg.note = SAVED;
+          pg.note = saved;
         } else if (ok) {
           // Saved, but Commander could not read the mouse afterwards: what
           // was saved is what it holds, and it is read again.
           pg.info.profile = copy(pg.draft);
-          pg.note = SAVED;
+          pg.note = saved;
           Promise.resolve().then(load);
         } else {
           refused(res, LEAD_SAVE);
@@ -1037,6 +1302,7 @@
       pg.draft = copy(profile());
       pg.view = {};
       pg.recError = {};
+      pg.same = wheelLikeLogo(pg.draft && pg.draft.lighting);
       changed();
     }
 

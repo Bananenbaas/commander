@@ -2,7 +2,8 @@
 
 // Package g703 holds the onboard memory of the Logitech G703 as values: the
 // 255 byte profile sector (report rate, DPI steps, default step, the six
-// button bindings and the check value) and the directory sector. It does
+// button bindings, the LED entries and the check value) and the directory
+// sector. It does
 // not talk to the mouse. Bytes it does not understand are kept as read, so
 // a sector written back differs only where something was changed.
 //

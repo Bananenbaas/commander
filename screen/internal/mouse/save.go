@@ -22,6 +22,9 @@ type Edit struct {
 	DPI         [g703.DPISteps]uint16
 	DefaultStep int
 	Buttons     [g703.Buttons]g703.Binding
+	// Lighting is the logo and the scroll wheel; nil keeps the LED entries
+	// as read.
+	Lighting *[g703.LEDZones]g703.LED
 }
 
 // Outcome is what a save did.
@@ -52,8 +55,8 @@ func writeChecked(d *hidpp.Device, sector uint16, data []byte) error {
 // Save writes the edit into the mouse. Every refusal comes before the
 // first write request: the mouse not found, G HUB in charge, a sector that
 // is not what the edit started from, a bad check value, Left or Right
-// click changed, a value the mouse does not offer, the mouse defaults that
-// could not be saved. The first save of a folder saves the mouse defaults
+// click changed, a value the mouse does not offer, lighting the mouse
+// cannot hold, the mouse defaults that could not be saved. The first save of a folder saves the mouse defaults
 // before it writes. The sector is read back; when it differs, what it held
 // before is written back once and the error wraps ErrReadBack.
 func (o *Owner) Save(e Edit) (Outcome, error) {
@@ -112,6 +115,11 @@ func (o *Owner) save(e Edit) (Outcome, error) {
 
 	for i, b := range e.Buttons {
 		if err := p.SetButton(i, b); err != nil {
+			return refuse(err)
+		}
+	}
+	if e.Lighting != nil {
+		if err := p.SetLighting(e.Lighting[g703.ZoneLogo], e.Lighting[g703.ZoneWheel]); err != nil {
 			return refuse(err)
 		}
 	}

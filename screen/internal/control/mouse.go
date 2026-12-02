@@ -50,7 +50,7 @@ func refusalCode(err error) string {
 		return "unreadable"
 	case errors.Is(err, g703.ErrFixed):
 		return "fixed"
-	case errors.Is(err, g703.ErrBinding), errors.Is(err, mouse.ErrNotOffered), errors.Is(err, errValue):
+	case errors.Is(err, g703.ErrBinding), errors.Is(err, g703.ErrLED), errors.Is(err, mouse.ErrNotOffered), errors.Is(err, errValue):
 		return "value"
 	case errors.Is(err, mouse.ErrReadBack):
 		return "readBack"
@@ -123,6 +123,7 @@ type profileOut struct {
 	DPI         []int            `json:"dpi"`        // the steps in use
 	DefaultStep int              `json:"defaultStep"`
 	Buttons     []map[string]any `json:"buttons"`
+	Lighting    []zoneOut        `json:"lighting"` // the logo, the scroll wheel
 }
 
 // bindingOut is a binding as the window sees it.
@@ -225,6 +226,7 @@ func mouseInfo(r mouse.Reading) mouseOut {
 	for i := range g703.Buttons {
 		po.Buttons = append(po.Buttons, bindingOut(i, p.Button(i)))
 	}
+	po.Lighting = lightingOut(p)
 	out.Profile = po
 	return out
 }
@@ -249,6 +251,7 @@ type profileIn struct {
 	DPI         []int      `json:"dpi"`
 	DefaultStep int        `json:"defaultStep"`
 	Buttons     []buttonIn `json:"buttons"`
+	Lighting    []zoneIn   `json:"lighting"` // none keeps the lighting as read
 }
 
 // nameOf finds the key of names whose value is name.
@@ -330,7 +333,8 @@ func (p profileIn) edit(base []byte) (mouse.Edit, error) {
 	// What the buttons hold in base, for those the window leaves as they
 	// are. A base that cannot be read is refused by the mouse.
 	var held [g703.Buttons]g703.Binding
-	if prof, err := g703.Parse(base); err == nil {
+	prof, err := g703.Parse(base)
+	if err == nil {
 		for i := range held {
 			held[i] = prof.Button(i)
 		}
@@ -342,6 +346,11 @@ func (p profileIn) edit(base []byte) (mouse.Edit, error) {
 		}
 		e.Buttons[i] = bind
 	}
+	lights, err := lighting(p.Lighting, prof)
+	if err != nil {
+		return e, err
+	}
+	e.Lighting = lights
 	return e, nil
 }
 
