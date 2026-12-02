@@ -2169,6 +2169,10 @@
       out.push(battery);
     }
     out.push(switchingSection(s));
+    var devices = devicesSection();
+    if (devices) {
+      out.push(devices);
+    }
     out.push(pluginsSection());
 
     var files = el("section", "section");
@@ -2201,6 +2205,75 @@
     files.appendChild(fc);
     out.push(files);
     return out;
+  }
+
+  var DEVICES_NOTE = "Commander only looks for the devices switched on here. A device switched off is not used and does not appear anywhere else in the window.";
+
+  // switchedOffLine is the line under the switch of a device module that
+  // is off.
+  function switchedOffLine(product) {
+    return "Switched off. Commander does not look for the " + product + ".";
+  }
+
+  // setDevice switches the device module m on or off.
+  function setDevice(m, on) {
+    var key = "device:" + m.id;
+    leads[key] = "Could not save";
+    run(key, "setDevice", { id: m.id, on: on }, function (res) {
+      if (res && Array.isArray(res.modules) && app.state) {
+        app.state.modules = res.modules;
+      }
+      if (res && res.ok === false) {
+        setNote(key, str(res.error), true);
+      }
+    });
+  }
+
+  // devicesSection is a switch per device module built in, with the
+  // device page's lead line under it, or the line that it is off. Left out
+  // while Commander has no device module.
+  function devicesSection() {
+    var list = app.state && Array.isArray(app.state.modules) ? app.state.modules : [];
+    if (list.length === 0) {
+      return null;
+    }
+    var sec = el("section", "section");
+    sec.appendChild(el("h2", "", "Devices"));
+    var card = el("div", "card");
+    card.appendChild(el("p", "note", DEVICES_NOTE));
+    list.forEach(function (m) {
+      var key = "device:" + m.id;
+      var product = str(m.product) || str(m.id);
+      var f = el("div", "field plugin");
+      var row = el("div", "row");
+      var sw = el("button", "toggle");
+      sw.type = "button";
+      sw.setAttribute("role", "switch");
+      sw.setAttribute("data-key", key);
+      sw.setAttribute("aria-checked", m.on ? "true" : "false");
+      sw.setAttribute("aria-label", product);
+      if (app.busy[key]) {
+        sw.setAttribute("aria-busy", "true");
+        sw.setAttribute("aria-disabled", "true");
+      }
+      var track = el("span", "track");
+      track.appendChild(el("span", "knob"));
+      sw.appendChild(track);
+      sw.appendChild(el("span", "", m.on ? "On" : "Off"));
+      sw.addEventListener("click", function () {
+        if (!app.busy[key]) {
+          setDevice(m, !m.on);
+        }
+      });
+      row.appendChild(el("span", "plugin-name", product));
+      row.appendChild(sw);
+      f.appendChild(row);
+      f.appendChild(el("p", "note", m.on ? str(m.lead) : switchedOffLine(product)));
+      f.appendChild(noteLine(key));
+      card.appendChild(f);
+    });
+    sec.appendChild(card);
+    return sec;
   }
 
   function setUpdate(result) {

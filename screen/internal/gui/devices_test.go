@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package gui
+
+import (
+	"strings"
+	"testing"
+)
+
+// devicesTexts are the texts of the Settings section "Devices", as
+// docs/design/device-modules.md has them, approved on 2026-12-02. The
+// switch's label is the product's name and the line under a switch that is
+// on is the device page's lead line; both come with the state.
+var devicesTexts = []string{
+	`el("h2", "", "Devices")`,
+	`"Commander only looks for the devices switched on here. A device switched off is not used and does not appear anywhere else in the window."`,
+	`"Switched off. Commander does not look for the " + product + "."`,
+	`m.on ? "On" : "Off"`,
+	`m.on ? str(m.lead) : switchedOffLine(product)`,
+}
+
+func TestDevicesSectionTexts(t *testing.T) {
+	app := page(t, "app.js")
+	for _, want := range devicesTexts {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	// The section's code says nothing else; "Could not save" is the lead
+	// of an error under a switch, as in General.
+	allowed := map[string]bool{
+		"Devices": true, "On": true, "Off": true, "Could not save": true,
+		"Commander only looks for the devices switched on here. A device switched off is not used and does not appear anywhere else in the window.": true,
+		"Switched off. Commander does not look for the ": true,
+	}
+	a, b := strings.Index(app, "var DEVICES_NOTE"), strings.Index(app, "function setUpdate(result) {")
+	if a < 0 || b < a {
+		t.Fatal("app.js lacks the Devices section before setUpdate")
+	}
+	for _, lit := range jsStrings(t, "app.js", app[a:b]) {
+		if isText(lit) && !allowed[lit] {
+			t.Errorf("the Devices section says %q, which is not an approved text", lit)
+		}
+	}
+}
+
+// TestDevicesSectionIsWired: one switch per module of the state, which
+// calls setDevice and shows its answer's error under the switch, and the
+// section only while Commander has modules.
+func TestDevicesSectionIsWired(t *testing.T) {
+	app := page(t, "app.js")
+	for _, want := range []string{
+		`run(key, "setDevice", { id: m.id, on: on }, function (res) {`,
+		"setNote(key, str(res.error), true);",
+		`var key = "device:" + m.id;`,
+		"if (list.length === 0) {\n      return null;",
+		"var devices = devicesSection();",
+	} {
+		if !strings.Contains(strings.ReplaceAll(app, "\r\n", "\n"), want) {
+			t.Errorf("app.js lacks %q", want)
+		}
+	}
+	// Between the game profile switching and the plugins.
+	at := strings.Index(app, "var devices = devicesSection();")
+	if at < strings.Index(app, "out.push(switchingSection(s));") || at > strings.Index(app, "out.push(pluginsSection());") {
+		t.Error("the Devices section is not between Switching game profiles and Plugins")
+	}
+}

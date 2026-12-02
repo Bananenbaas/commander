@@ -120,6 +120,56 @@ func TestPadModuleOffIsNoDisplayPad(t *testing.T) {
 	}
 }
 
+// The approved texts of a switch that could not be saved.
+func TestSwitchFailedTexts(t *testing.T) {
+	if got := switchFailedText(false, "G703"); got != "Could not switch off the G703. The reason is in the log." {
+		t.Errorf("off: %q", got)
+	}
+	if got := switchFailedText(true, "G703"); got != "Could not switch on the G703. The reason is in the log." {
+		t.Errorf("on: %q", got)
+	}
+}
+
+func TestSetDevice(t *testing.T) {
+	s, reg, _ := moduleService(t, writeFolder(t), false)
+	m := call(t, s, "setDevice", `{"id":"displaypad","on":false}`)
+	if m["ok"] != true || reg.On("displaypad") || m["modules"].([]any)[0].(map[string]any)["on"] != false {
+		t.Fatalf("off: %v", m)
+	}
+	waitState(t, s, `"modules":[{"id":"displaypad","name":"DisplayPad","product":"DisplayPad"`)
+	if padEntryOf(call(t, s, "state", "")) != nil {
+		t.Fatal("the sidebar lists a DisplayPad switched off")
+	}
+	if m = call(t, s, "setDevice", `{"id":"displaypad","on":true}`); m["ok"] != true || !reg.On("displaypad") {
+		t.Fatalf("on: %v", m)
+	}
+	if padEntryOf(call(t, s, "state", "")) == nil {
+		t.Fatal("the sidebar does not list a DisplayPad switched on")
+	}
+	for _, bad := range []string{`{"id":"nope","on":true}`, `{"id":"displaypad"}`, `[]`} {
+		if _, err := s.Handle(t.Context(), "setDevice", []byte(bad)); err == nil {
+			t.Errorf("setDevice %s answered", bad)
+		}
+	}
+	if _, err := newService(t, (&fake{}).deps(writeFolder(t))).Handle(t.Context(), "setDevice", []byte(`{"id":"displaypad","on":false}`)); err == nil {
+		t.Error("setDevice answered without modules")
+	}
+}
+
+func TestSetDeviceNotSaved(t *testing.T) {
+	reg, err := module.NewRegistry([]module.Module{padmodule.Module{}}, module.Settings{}, func(module.Settings) error { return os.ErrPermission })
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := (&fake{}).deps(writeFolder(t))
+	d.PadReload, d.Modules = func() {}, reg
+	s := newService(t, d)
+	m := call(t, s, "setDevice", `{"id":"displaypad","on":false}`)
+	if m["ok"] != false || m["error"] != "Could not switch off the DisplayPad. The reason is in the log." || !reg.On("displaypad") {
+		t.Fatalf("answer %v", m)
+	}
+}
+
 // TestGameSaveKeepsThePadFiles: a game profile saved while the
 // DisplayPad's module is off leaves displaypad/ as it is.
 func TestGameSaveKeepsThePadFiles(t *testing.T) {

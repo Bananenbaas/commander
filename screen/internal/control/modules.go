@@ -3,6 +3,10 @@
 package control
 
 import (
+	"encoding/json"
+	"errors"
+	"fmt"
+
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 )
@@ -48,6 +52,71 @@ func (s *Service) modules() []moduleInfo {
 		})
 	}
 	return out
+}
+
+// switchFailedText answers a switch that could not be saved, with the
+// device's product name: "Could not switch off the G703. The reason is in
+// the log."
+func switchFailedText(on bool, product string) string {
+	verb := "off"
+	if on {
+		verb = "on"
+	}
+	return "Could not switch " + verb + " the " + product + ". The reason is in the log."
+}
+
+// setDevice switches a device module on or off, {id, on}: saved in the
+// settings, then the module stops as quitting does or starts, and the
+// window gets a state event. The answer lists the modules as they are then.
+func (s *Service) setDevice(args json.RawMessage) (any, error) {
+	var a struct {
+		ID string `json:"id"`
+		On *bool  `json:"on"`
+	}
+	if err := json.Unmarshal(args, &a); err != nil {
+		return nil, fmt.Errorf("setDevice: bad arguments: %w", err)
+	}
+	if a.On == nil {
+		return nil, errors.New("setDevice: bad arguments: on is needed")
+	}
+	if s.d.Modules == nil || !s.d.Modules.Known(module.ID(a.ID)) {
+		return nil, fmt.Errorf("setDevice: unknown device %q", a.ID)
+	}
+	product := s.productOf(module.ID(a.ID))
+	if err := s.d.Modules.SetOn(module.ID(a.ID), *a.On, module.StopWait); err != nil {
+		s.logf("control: setDevice %s on=%v: %v", a.ID, *a.On, err)
+		return map[string]any{"ok": false, "error": switchFailedText(*a.On, product), "modules": s.modules()}, nil
+	}
+	if *a.On {
+		s.logf("%s switched on", product)
+	} else {
+		s.logf("%s switched off", product)
+	}
+	s.queueState()
+	return map[string]any{"ok": true, "modules": s.modules()}, nil
+}
+
+// productOf is the product's name of module id.
+func (s *Service) productOf(id module.ID) string {
+	for _, in := range s.d.Modules.Modules() {
+		if in.ID == id {
+			return in.Name
+		}
+	}
+	return string(id)
+}
+
+// queueState has the worker queue a state event for the window.
+func (s *Service) queueState() {
+	s.mu.Lock()
+	if !s.closed {
+		s.pending, s.hasPending = s.st, true
+	}
+	s.mu.Unlock()
+	select {
+	case s.wake <- struct{}{}:
+	default:
+	}
 }
 
 // SetModuleState takes what a device module reports for the window: the
