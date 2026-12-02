@@ -286,7 +286,7 @@ func (s *Service) saveDeviceProfiles(args json.RawMessage) (any, error) {
 			}
 			sides[i] = side
 		case devicePad:
-			if s.d.PadReload == nil {
+			if !s.padOn() {
 				return nil, errors.New("saveDeviceProfiles: the DisplayPad is not available")
 			}
 			var id string
@@ -336,7 +336,7 @@ func (s *Service) saveDeviceProfiles(args json.RawMessage) (any, error) {
 			if kb7 {
 				s.changed(store.Reload)
 			}
-			if res.Pad && s.d.PadReload != nil {
+			if res.Pad && s.padOn() {
 				s.d.PadReload()
 			}
 		}
@@ -345,7 +345,7 @@ func (s *Service) saveDeviceProfiles(args json.RawMessage) (any, error) {
 	if kb7 {
 		s.changed(res.Change)
 	}
-	if res.Pad && s.d.PadReload != nil {
+	if res.Pad && s.padOn() {
 		s.d.PadReload()
 	}
 	backups := res.Backups

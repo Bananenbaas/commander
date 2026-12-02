@@ -16,6 +16,10 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/run"
 )
 
+// StopWait is the longest wait for each part of a module when it stops:
+// its loop, then its step runner.
+const StopWait = 5 * time.Second
+
 // ID names a module for good: in settings.toml, as the window's page id,
 // in its calls and as its folder ("kb7", "g703", "displaypad").
 type ID string
@@ -71,6 +75,8 @@ type Host struct {
 	Dir, Version string
 	// Logf reports what happens; never nil.
 	Logf func(format string, args ...any)
+	// Running reports which of the named programs run; nil: procs.Running.
+	Running func(names []string) (map[string]bool, error)
 	// NewSteps starts a step runner of the module's own, for its buttons.
 	NewSteps func() *run.Steps
 	// Plugins are the plugin values a module may draw and tell of presses.

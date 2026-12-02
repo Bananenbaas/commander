@@ -78,7 +78,12 @@ func (s *Service) padEntry() deviceInfo {
 			known = true
 		}
 	}
-	return deviceInfo{ID: devicePad, Name: "DisplayPad", Known: known, Connected: s.pad.Connected}
+	e := deviceInfo{ID: devicePad, Name: s.deviceName(devicePad, "DisplayPad"), Known: known, Connected: s.pad.Connected,
+		Status: "not connected", Tone: "warm"}
+	if e.Connected {
+		e.Status, e.Tone = "connected", "ok"
+	}
+	return e
 }
 
 // padState is the DisplayPad's part of the state: st, as the loop reported
@@ -213,7 +218,7 @@ func (s *Service) padAnswer(call, changed string, res store.Result, err error) m
 	if errors.Is(err, store.ErrChanged) {
 		return map[string]any{"ok": false, "changed": true, "error": changed}
 	}
-	if res.Written && s.d.PadReload != nil {
+	if res.Written && s.padOn() {
 		s.d.PadReload()
 	}
 	if err != nil {
@@ -347,9 +352,9 @@ var (
 )
 
 // padCall runs a call on the DisplayPad, or refuses it when Commander has
-// no DisplayPad loop.
+// no DisplayPad loop or its module is off.
 func (s *Service) padCall(call string, args json.RawMessage, fn func(json.RawMessage) (any, error)) (any, error) {
-	if s.d.PadReload == nil {
+	if !s.padOn() {
 		return nil, fmt.Errorf("%s: the DisplayPad is not available", call)
 	}
 	return fn(args)

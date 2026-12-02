@@ -66,8 +66,11 @@ func TestGameProfileDeviceRows(t *testing.T) {
 		}
 	}
 	app := page(t, "app.js")
-	if want := `return id === "g703" ? mouseListed() : id === "displaypad" && padListed();`; !strings.Contains(app, want) {
-		t.Errorf("app.js lacks %s", want)
+	// The rows ask the sidebar: a device whose module is off is not in it.
+	for _, want := range []string{"listed: listed", "function listed(id) {"} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %q", want)
+		}
 	}
 	// Every literal of games.js that names one of these devices is one of
 	// the approved rows.
@@ -173,7 +176,7 @@ func TestDisplayPadUsesTheButtonsEditor(t *testing.T) {
 		`id: DEVICE, columns: 6, places: 12, pages: [1], gridClass: "pad",`,
 		`kind: "lock"`,
 		`api.call("saveDisplayPad", sent)`,
-		"window.CommanderDisplayPad = { create: create };",
+		"window.CommanderPages[DEVICE] = { create: create };",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("displaypad.js lacks %s", want)
@@ -204,24 +207,34 @@ func TestDisplayPadUsesTheButtonsEditor(t *testing.T) {
 	}
 }
 
+// TestSidebarListsTheDisplayPad: the DisplayPad is a device module, so the
+// sidebar draws it from the state like every module: its name, its line
+// ("connected" or "not connected", which control pins) and its colour come
+// with the state, and its page is the one displaypad.js registers.
 func TestSidebarListsTheDisplayPad(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
-		`navItem("displaypad", "DisplayPad", "connected", "ok")`,
-		`navItem("displaypad", "DisplayPad", "not connected", "warm")`,
-		`page === "displaypad" && padListed()`,
-		"window.CommanderDisplayPad.create(",
-		`label: "DisplayPad"`,
-		"padPg.stopRecording()",
+		`kids.push(navItem(str(d.id), str(d.name), str(d.status), str(d.tone)));`,
+		`} else if (moduleOf(page) && listed(page)) {`,
+		"modulePgs[id] = pages[id].create(pageApi());",
+		`label: m ? str(m.name) : id`,
+		"pg.stopRecording();",
 		"buttons: window.CommanderButtons || null",
+		"var out = head(name, pg.lead());",
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
+	// No device module is named in app.js.
+	for _, named := range []string{`"displaypad"`, `"DisplayPad"`, "padListed", "padPg"} {
+		if strings.Contains(app, named) {
+			t.Errorf("app.js still names %s", named)
+		}
+	}
 	// Under the KB7 and the G703.
-	if strings.Index(app, `navItem("displaypad"`) < strings.Index(app, `navItem("g703"`) {
-		t.Errorf("app.js lists the DisplayPad before the G703")
+	if strings.Index(app, `kids.push(navItem(str(d.id)`) < strings.Index(app, `navItem("g703", "G703", "not connected", "warm")`) {
+		t.Errorf("app.js lists the device modules before the G703")
 	}
 	html := page(t, "index.html")
 	d := strings.Index(html, `src="displaypad.js"`)

@@ -29,6 +29,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/gui"
 	"github.com/Bananenbaas/commander/screen/internal/icon"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
+	"github.com/Bananenbaas/commander/screen/internal/module"
+	"github.com/Bananenbaas/commander/screen/internal/modules/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
 	"github.com/Bananenbaas/commander/screen/internal/pipe"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
@@ -302,9 +304,9 @@ func (ws *windowServer) stop() {
 // controlDeps is what the window's calls use; the settings stay in step with
 // the tray menu, which reads them anew every time it opens. served is closed
 // when the supervisor's Serve has returned. sw is the game profile switched
-// to by hand. mo is Commander's G703, which the reads of its battery share;
-// bat shows the battery icon.
-func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervisor.Supervisor, served <-chan struct{}, padReload func(), plugins *plugin.Manager, sw *gameswitch.Switch, mo *mouse.Owner, bat *batteryTray, logf func(string, ...any)) control.Deps {
+// to by hand. reg holds the device modules. mo is Commander's G703, which
+// the reads of its battery share; bat shows the battery icon.
+func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervisor.Supervisor, served <-chan struct{}, reg *module.Registry, plugins *plugin.Manager, sw *gameswitch.Switch, mo *mouse.Owner, bat *batteryTray, logf func(string, ...any)) control.Deps {
 	return control.Deps{
 		Version: version,
 		Dir:     dir,
@@ -347,8 +349,8 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		Open: shellOpen,
 		// A save the KB7 takes can change the game profiles, which the
 		// DisplayPad follows too.
-		Reload:   func() { sup.Reload(); padReload() },
-		Apply:    func() { sup.Apply(); padReload() },
+		Reload:   func() { sup.Reload(); reg.ReloadAll() },
+		Apply:    func() { sup.Apply(); reg.ReloadAll() },
 		Mixer:    mixerOf(sup.Audio, served),
 		Running:  procs.List,
 		LogPath:  appdata.LogPath(),
@@ -379,7 +381,8 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		},
 		BatteryDevices: bat.devices,
 
-		PadReload: padReload,
+		PadReload: func() { reg.Reload(displaypad.ID) },
+		Modules:   reg,
 
 		Plugins: plugins,
 	}

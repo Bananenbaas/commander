@@ -24,6 +24,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
+	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
@@ -95,8 +96,14 @@ type Deps struct {
 
 	// PadReload asks the DisplayPad's loop to read the configuration
 	// again, after a save of the DisplayPad; nil: Commander has no
-	// DisplayPad loop, its calls are refused and state() lists none.
+	// DisplayPad loop, its calls are refused and state() lists none. The
+	// same holds while Modules has the DisplayPad's module off.
 	PadReload func()
+
+	// Modules are the device modules built in: which are on and the names
+	// given to their devices. Nil: every device Commander has is on and
+	// named by its product, and the state lists no modules.
+	Modules *module.Registry
 
 	// Plugins are Commander's plugins; nil: none, setPlugin is refused and
 	// the lists are empty.
@@ -579,9 +586,30 @@ const errorFromDefaults = "defaults"
 // deviceInfo is a device of the sidebar.
 type deviceInfo struct {
 	ID        string `json:"id"`        // "kb7", "g703"
-	Name      string `json:"name"`      // "KB7", "G703"
+	Name      string `json:"name"`      // "KB7", "G703", or the name the player gave it
 	Known     bool   `json:"known"`     // it has a place in the sidebar
 	Connected bool   `json:"connected"` // Commander reaches it
+	// Status and Tone are the line under a device module's entry and its
+	// colour ("connected" and "ok", "not connected" and "warm"); left out
+	// for a device that is not a module yet, whose line the window makes.
+	Status string `json:"status,omitempty"`
+	Tone   string `json:"tone,omitempty"`
+}
+
+// moduleInfo is a device module built in, for Settings and the device's
+// page.
+type moduleInfo struct {
+	ID string `json:"id"`
+	// Name is the device's name: the one the player gave it, else
+	// Product.
+	Name    string `json:"name"`
+	Product string `json:"product"` // the product's type name: "DisplayPad"
+	Lead    string `json:"lead"`    // the device page's lead line
+	On      bool   `json:"on"`
+	Renamed bool   `json:"renamed"` // the player gave it a name
+	// Buttons: the device has buttons per game profile, which buttons
+	// can be moved or copied to.
+	Buttons bool `json:"buttons"`
 }
 
 type stateInfo struct {
@@ -610,6 +638,9 @@ type stateInfo struct {
 	KB7       kb7Info       `json:"kb7"`
 	// DisplayPad is there when Commander has a DisplayPad loop.
 	DisplayPad *padInfo `json:"displaypad,omitempty"`
+	// Modules are the device modules built in, switched on or off; left
+	// out without Deps.Modules.
+	Modules []moduleInfo `json:"modules,omitempty"`
 	// Plugins are the plugins found, with their status.
 	Plugins []plugin.Info `json:"plugins"`
 }
@@ -648,7 +679,7 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		out.Devices = append(out.Devices, s.mouseEntry())
 		s.mu.Unlock()
 	}
-	if s.d.PadReload != nil {
+	if s.padOn() {
 		s.mu.Lock()
 		entry, ps := s.padEntry(), s.pad
 		s.mu.Unlock()
@@ -656,6 +687,7 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		pi := padState(s.d.Dir, ps)
 		out.DisplayPad = &pi
 	}
+	out.Modules = s.modules()
 	if text := ProgressText(st.Progress); text != "" && st.Phase == supervisor.Applying {
 		out.Progress = &progressInfo{Stage: st.Progress.Stage, Done: st.Progress.Done, Total: st.Progress.Total, Text: text}
 	}

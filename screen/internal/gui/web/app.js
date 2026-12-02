@@ -235,23 +235,42 @@
     return null;
   }
 
-  // mouseListed: the G703 has an item in the sidebar, because Commander
-  // reaches it now or knows it from before.
+  // listed: the device with this id has an item in the sidebar, because
+  // Commander reaches it now or knows it from before. A device whose
+  // module is switched off is not in the state's devices at all.
+  function listed(id) {
+    var d = device(id);
+    return !!d && (!!d.known || !!d.connected);
+  }
+
   function mouseListed() {
-    var d = device("g703");
-    return !!d && (!!d.known || !!d.connected);
+    return listed("g703");
   }
 
-  // padListed: the DisplayPad has an item in the sidebar, because Commander
-  // reaches it now or knows it from before.
-  function padListed() {
-    var d = device("displaypad");
-    return !!d && (!!d.known || !!d.connected);
+  // moduleOf is the device module with this id from the state, or null:
+  // the device is not a module yet, or not built in.
+  function moduleOf(id) {
+    var list = app.state && Array.isArray(app.state.modules) ? app.state.modules : [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].id === id) {
+        return list[i];
+      }
+    }
+    return null;
   }
 
-  // padActive is the id of the game profile that is active now, as the
-  // DisplayPad page names them: a game's id, or "desktop".
-  function padActive() {
+  // moduleDevices are the devices of the sidebar that are modules and
+  // listed, in the state's order.
+  function moduleDevices() {
+    var list = app.state && Array.isArray(app.state.devices) ? app.state.devices : [];
+    return list.filter(function (d) {
+      return d && moduleOf(str(d.id)) && listed(str(d.id));
+    });
+  }
+
+  // activeGameId is the id of the game profile that is active now, as the
+  // device pages name them: a game's id, or "desktop".
+  function activeGameId() {
     var i = activeGame();
     return i >= 0 ? str(games()[i].id) : "desktop";
   }
@@ -310,8 +329,8 @@
 
   // buttonTargets are the devices a button can be copied or moved to, with
   // their game profiles, for the button editors: the KB7's profiles as its
-  // row above the grid names them, and Desktop and the game profiles of the
-  // DisplayPad while the sidebar lists it.
+  // row above the grid names them, and Desktop and the game profiles of
+  // each device module with buttons that the sidebar lists.
   function buttonTargets() {
     var st = app.state || {};
     var out = [];
@@ -322,14 +341,17 @@
         })
       });
     }
-    if (padListed()) {
-      var desk = st.desktop || {};
+    var desk = st.desktop || {};
+    moduleDevices().forEach(function (d) {
+      if (!moduleOf(str(d.id)).buttons) {
+        return;
+      }
       out.push({
-        id: "displaypad", name: "DisplayPad", profiles: [{ id: "desktop", name: str(desk.name) || "Desktop" }].concat(games().map(function (g) {
+        id: str(d.id), name: str(d.name), profiles: [{ id: "desktop", name: str(desk.name) || "Desktop" }].concat(games().map(function (g) {
           return { id: str(g.id), name: gameName(g) };
         }))
       });
-    }
+    });
     return out;
   }
 
@@ -899,14 +921,10 @@
         kids.push(navItem("g703", "G703", "not connected", "warm"));
       }
     }
-    var pad = device("displaypad");
-    if (padListed()) {
-      if (pad.connected) {
-        kids.push(navItem("displaypad", "DisplayPad", "connected", "ok"));
-      } else {
-        kids.push(navItem("displaypad", "DisplayPad", "not connected", "warm"));
-      }
-    }
+    // The device modules: their name and line come with the state.
+    moduleDevices().forEach(function (d) {
+      kids.push(navItem(str(d.id), str(d.name), str(d.status), str(d.tone)));
+    });
 
     kids.push(el("h2", "", "Commander"));
     kids.push(navItem("settings", "Settings", ""));
@@ -962,8 +980,10 @@
   var game = null;
   // The G703's page: its three tabs are one editor.
   var mousePg = null;
-  // The DisplayPad's page: its two tabs are one editor.
-  var padPg = null;
+  // The pages of the device modules, by id, each made the first time it
+  // is shown: a module that is off never gets its page. Each page is one
+  // editor. The page scripts register in window.CommanderPages.
+  var modulePgs = {};
 
   // kb7Editors are the KB7 page's editors there are, with the tab each sits
   // in.
@@ -994,9 +1014,10 @@
     if (mousePg) {
       out.push({ ed: mousePg, tab: "", panel: null, label: "G703" });
     }
-    if (padPg) {
-      out.push({ ed: padPg, tab: "", panel: null, label: "DisplayPad" });
-    }
+    Object.keys(modulePgs).forEach(function (id) {
+      var m = moduleOf(id);
+      out.push({ ed: modulePgs[id], tab: "", panel: null, label: m ? str(m.name) : id });
+    });
     return out;
   }
 
@@ -1685,15 +1706,43 @@
     return out;
   }
 
-  // padPage is the DisplayPad's page: its heading with the page's line,
-  // then the page.
-  function padPage() {
-    if (!padPg) {
-      return head("DisplayPad");
+  // modulePg is the page of the device module with this id, made the
+  // first time it is asked for; null when no page script registered it.
+  function modulePg(id) {
+    var pages = window.CommanderPages || {};
+    if (!modulePgs[id] && pages.hasOwnProperty(id)) {
+      modulePgs[id] = pages[id].create(pageApi());
     }
-    var out = head("DisplayPad", padPg.lead());
-    padPg.draw();
-    out.push(padPg.node);
+    return modulePgs[id] || null;
+  }
+
+  // pageApi is what a device module's page gets from the window.
+  function pageApi() {
+    return {
+      call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
+      tabBar: tabBar, whenSaved: whenSaved, buttons: window.CommanderButtons || null,
+      state: function () {
+        return app.state;
+      },
+      active: activeGameId,
+      targets: buttonTargets,
+      plugins: plugins,
+      games: gameProfileNames
+    };
+  }
+
+  // modulePage is a device module's page: its heading with the device's
+  // name and the page's line, then the page.
+  function modulePage(id) {
+    var m = moduleOf(id);
+    var name = m ? str(m.name) : id;
+    var pg = modulePg(id);
+    if (!pg) {
+      return head(name);
+    }
+    var out = head(name, pg.lead());
+    pg.draw();
+    out.push(pg.node);
     return out;
   }
 
@@ -2236,8 +2285,8 @@
       out = updatesPage();
     } else if (page === "g703" && mouseListed()) {
       out = mousePage();
-    } else if (page === "displaypad" && padListed()) {
-      out = padPage();
+    } else if (moduleOf(page) && listed(page)) {
+      out = modulePage(page);
     } else {
       app.page = "kb7";
       out = kb7Page();
@@ -2262,9 +2311,12 @@
     if (mousePg && out.indexOf(mousePg.node) < 0) {
       mousePg.stopRecording();
     }
-    if (padPg && out.indexOf(padPg.node) < 0) {
-      padPg.stopRecording();
-    }
+    Object.keys(modulePgs).forEach(function (id) {
+      var pg = modulePgs[id];
+      if (out.indexOf(pg.node) < 0) {
+        pg.stopRecording();
+      }
+    });
     pollMixer(out.indexOf(mixerPanel) >= 0);
   }
 
@@ -2431,9 +2483,7 @@
     game = window.CommanderGames.create({
       call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
       onSaved: gameSaved, onDeleted: gameDeleted, openProfile: openProfile,
-      listed: function (id) {
-        return id === "g703" ? mouseListed() : id === "displaypad" && padListed();
-      }
+      listed: listed
     });
   }
   if (window.CommanderProfile) {
@@ -2456,19 +2506,6 @@
     mousePg = window.CommanderMouse.create({
       call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
       tabBar: tabBar, setWork: setMouseWork, keys: window.CommanderKeys
-    });
-  }
-  if (window.CommanderDisplayPad) {
-    padPg = window.CommanderDisplayPad.create({
-      call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
-      tabBar: tabBar, whenSaved: whenSaved, buttons: window.CommanderButtons || null,
-      state: function () {
-        return app.state;
-      },
-      active: padActive,
-      targets: buttonTargets,
-      plugins: plugins,
-      games: gameProfileNames
     });
   }
   if (window.CommanderDefaults) {

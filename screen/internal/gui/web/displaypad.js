@@ -789,5 +789,8 @@
     };
   }
 
-  window.CommanderDisplayPad = { create: create };
+  // The page of the device module "displaypad": app.js makes it the first
+  // time the page is shown.
+  window.CommanderPages = window.CommanderPages || {};
+  window.CommanderPages[DEVICE] = { create: create };
 })();

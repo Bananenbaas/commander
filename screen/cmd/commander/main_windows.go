@@ -26,6 +26,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 	"github.com/Bananenbaas/commander/screen/internal/icon"
+	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
@@ -136,10 +137,15 @@ func commander(args []string) int {
 		})
 	}
 	prev := supervisor.State{Phase: supervisor.Starting, Run: run.Status{Profile: -1}}
-	// The plugins and the DisplayPad's loop are made once the folder is
-	// known; the supervisor only calls them from Serve on.
+	// The plugins are made once the folder is known, and the device
+	// modules start then; the supervisor only calls them from Serve on.
 	var plugins *plugin.Manager
-	var dp *pad
+	reg, err := newRegistry(logf)
+	if err != nil {
+		logf("not started: %v", err)
+		messageBox("Commander cannot start:\n\n"+err.Error(), windows.MB_ICONWARNING)
+		return 1
+	}
 	// bat keeps the tooltip and the battery icon; made below, before Serve.
 	var bat *batteryTray
 	// The game profile switched to by hand, which the KB7's loop and the
@@ -195,10 +201,10 @@ func commander(args []string) int {
 	logf("configuration folder: %s", dir)
 	plugins = plugin.New(plugin.Options{
 		Dir: dir, Version: version, Logf: logf,
-		// Started below, once dp and svc are there. Only the DisplayPad
-		// draws plugin values; the KB7 shows none.
+		// Started below, once the modules and svc are there. Only the
+		// DisplayPad draws plugin values; the KB7 shows none.
 		OnChange: func() {
-			dp.Values()
+			reg.Values()
 			svc.PluginsChanged()
 		},
 	})
@@ -276,10 +282,10 @@ func commander(args []string) int {
 	reader := &battery.Reader{Devices: devices, OnChange: bat.setLevels, Logf: logf}
 	// The window: a listener on the user's pipe, served one window at a
 	// time. Without the listener the tray works as before.
-	// The DisplayPad has a loop of its own, apart from the KB7's.
-	dp = newPad(dir, plugins, sw, logf)
-	svc = control.New(controlDeps(updCtx, exe, dir, upd, sup, served, dp.Reload, plugins, sw, mo, bat, logf))
-	dp.start(svc.SetPad)
+	// The device modules that are on start now; the DisplayPad has a loop
+	// of its own, apart from the KB7's. They end with Commander.
+	svc = control.New(controlDeps(updCtx, exe, dir, upd, sup, served, reg, plugins, sw, mo, bat, logf))
+	reg.Start(context.Background(), hostFor(dir, plugins, sw, logf, svc.SetModuleState))
 	// The plugins that are on start now; they end with Commander.
 	plugins.Start()
 	defer plugins.Close()
@@ -289,7 +295,7 @@ func commander(args []string) int {
 		FailedIcon: failed,
 		AlertIcon:  lamp,
 		Tip:        tipFor(prev),
-		Items:      menu(sup, dp.Reload, dir, exe, logf, win.ctl.open, updateItems(updCtx, upd, logf)),
+		Items:      menu(sup, reg.ReloadAll, dir, exe, logf, win.ctl.open, updateItems(updCtx, upd, logf)),
 		OnClick:    win.ctl.open,
 		// A device that came may be one with a battery: read it.
 		OnDeviceChange: reader.Changed,
@@ -312,7 +318,7 @@ func commander(args []string) int {
 	})
 	if err != nil {
 		win.stop()
-		dp.stop()
+		reg.Stop(module.StopWait)
 		sup.Close()
 		logf("cannot show the tray icon: %v", err)
 		messageBox("Commander cannot show its icon in the notification area:\n\n"+err.Error(), windows.MB_ICONWARNING)
@@ -363,8 +369,9 @@ func commander(args []string) int {
 	// The window process sees its connection end and closes. This does not
 	// wait for a window call that is still running.
 	win.stop()
-	// The DisplayPad is closed and its buttons let go of their keys.
-	dp.stop()
+	// The device modules stop: the DisplayPad is closed and its buttons
+	// let go of their keys.
+	reg.Stop(module.StopWait)
 	// The plugins get their input closed, and are killed when they do not
 	// end within plugin.Grace.
 	plugins.Close()
@@ -431,10 +438,10 @@ func setupMain(args []string, exe string, sa *setupArgs) int {
 	return 0
 }
 
-// menu builds the tray menu; padReload has the DisplayPad's loop read the
-// configuration again, openWindow is what Open Commander runs, and updates
-// are the items for updates, put after Start with Windows.
-func menu(sup *supervisor.Supervisor, padReload func(), dir, exe string, logf func(string, ...any), openWindow func(), updates []tray.Item) []tray.Item {
+// menu builds the tray menu; reloadModules has the device modules that run
+// read the configuration again, openWindow is what Open Commander runs, and
+// updates are the items for updates, put after Start with Windows.
+func menu(sup *supervisor.Supervisor, reloadModules func(), dir, exe string, logf func(string, ...any), openWindow func(), updates []tray.Item) []tray.Item {
 	items := []tray.Item{
 		{Label: "Open Commander", OnClick: func() {
 			logf("Open Commander chosen")
@@ -444,7 +451,7 @@ func menu(sup *supervisor.Supervisor, padReload func(), dir, exe string, logf fu
 		{Label: "Reload configuration", OnClick: func() {
 			logf("Reload configuration chosen")
 			sup.Reload()
-			padReload()
+			reloadModules()
 		}},
 		{Label: "Save to the KB7", OnClick: func() {
 			logf("Save to the KB7 chosen")

@@ -75,7 +75,7 @@ const (
 // padShows is gameProfileOut.DisplayPad for game profile g, which is not
 // Desktop; nil for a new one, which has no buttons yet.
 func (s *Service) padShows(g *layout.Game) string {
-	if s.d.PadReload == nil {
+	if !s.padOn() {
 		return ""
 	}
 	pad, err := layout.LoadPad(s.d.Dir, nil)

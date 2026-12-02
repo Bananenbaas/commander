@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package control
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"sync/atomic"
+	"testing"
+
+	"github.com/Bananenbaas/commander/screen/internal/displaypad"
+	"github.com/Bananenbaas/commander/screen/internal/module"
+	padmodule "github.com/Bananenbaas/commander/screen/internal/modules/displaypad"
+)
+
+// moduleService is a Service with a DisplayPad loop whose module is on or
+// off in its registry; the registry is never started, so nothing opens.
+func moduleService(t *testing.T, dir string, off bool) (*Service, *module.Registry, *atomic.Int32) {
+	t.Helper()
+	set := module.Settings{}
+	if off {
+		set.Off = []string{"displaypad"}
+	}
+	reg, err := module.NewRegistry([]module.Module{padmodule.Module{}}, set, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reloads atomic.Int32
+	d := (&fake{}).deps(dir)
+	d.PadReload = func() { reloads.Add(1) }
+	d.Modules = reg
+	return newService(t, d), reg, &reloads
+}
+
+// TestPadEntryLine: the DisplayPad's entry carries its line and colour,
+// the sidebar's words for a device module.
+func TestPadEntryLine(t *testing.T) {
+	s, _, _ := moduleService(t, writeFolder(t), false)
+	e := padEntryOf(call(t, s, "state", ""))
+	if e["status"] != "not connected" || e["tone"] != "warm" || e["name"] != "DisplayPad" {
+		t.Fatalf("not connected: %v", e)
+	}
+	s.SetModuleState("displaypad", displaypad.Status{Connected: true})
+	e = padEntryOf(call(t, s, "state", ""))
+	if e["status"] != "connected" || e["tone"] != "ok" || e["connected"] != true {
+		t.Fatalf("connected: %v", e)
+	}
+	// Only the DisplayPad's status is taken, and only from its module.
+	s.SetModuleState("g703", displaypad.Status{})
+	s.SetModuleState("displaypad", "connected")
+	if e = padEntryOf(call(t, s, "state", "")); e["connected"] != true {
+		t.Fatalf("a report that is not the DisplayPad's changed it: %v", e)
+	}
+}
+
+// TestStateListsTheModules: every module built in, on or off, with the
+// name of its device, its product and its lead line.
+func TestStateListsTheModules(t *testing.T) {
+	s, reg, _ := moduleService(t, writeFolder(t), true)
+	if err := reg.Rename("displaypad", "Stream pad"); err != nil {
+		t.Fatal(err)
+	}
+	got := asJSON(t, s.state(running)).(map[string]any)["modules"]
+	want := []any{map[string]any{
+		"id": "displaypad", "name": "Stream pad", "product": "DisplayPad",
+		"lead": "Mountain DisplayPad · 12 buttons with a screen each", "on": false, "renamed": true, "buttons": true,
+	}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("modules %v", got)
+	}
+	if _, ok := asJSON(t, newService(t, (&fake{}).deps(writeFolder(t))).state(running)).(map[string]any)["modules"]; ok {
+		t.Fatal("a Commander without modules lists modules")
+	}
+}
+
+// TestRenamedPadInTheSidebar: the name given shows in the sidebar's entry.
+func TestRenamedPadInTheSidebar(t *testing.T) {
+	s, reg, _ := moduleService(t, writeFolder(t), false)
+	if err := reg.Rename("displaypad", "Stream pad"); err != nil {
+		t.Fatal(err)
+	}
+	if e := padEntryOf(call(t, s, "state", "")); e["name"] != "Stream pad" {
+		t.Fatalf("entry %v", e)
+	}
+}
+
+// TestPadModuleOffIsNoDisplayPad: with its module off, the window gets
+// what it gets from a Commander without a DisplayPad, apart from the list
+// of modules: no entry, no state, no game profile row, no target, and its
+// calls are refused.
+func TestPadModuleOffIsNoDisplayPad(t *testing.T) {
+	steps := func(s *Service, dir string) []goldenStep {
+		g := &goldenRun{t: t, s: s, dir: dir}
+		g.state("state", running)
+		g.call("deviceProfile", `{"device":"displaypad","profile":"desktop"}`)
+		g.call("saveDeviceProfile", `{"device":"displaypad","profile":"desktop","version":"","buttons":[]}`)
+		g.call("saveDisplayPad", `{"brightness":40,"lockPicture":""}`)
+		g.call("gameProfile", `{"id":"games/sc.toml"}`)
+		g.call("gameProfile", `{"id":""}`)
+		g.call("placeButton", `{"mode":"copy","device":"kb7","profile":0,"page":1,"position":0,"source":[{"page":1,"position":0,"title":"A","steps":[]}],"to":{"device":"displaypad","profile":"desktop"}}`)
+		g.call("saveDeviceProfiles", `{"sides":[{"device":"displaypad","profile":"desktop","version":"","buttons":[]}]}`)
+		return g.steps
+	}
+	dir := writeFolder(t)
+	off, _, reloads := moduleService(t, dir, true)
+	got := steps(off, dir)
+	want := steps(newService(t, (&fake{}).deps(dir)), dir)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("off:\n%v\nwithout a DisplayPad:\n%v", got, want)
+	}
+	if reloads.Load() != 0 {
+		t.Fatalf("%d reloads of a DisplayPad whose module is off", reloads.Load())
+	}
+
+	// Switched on, the same calls reach it.
+	on, _, _ := moduleService(t, dir, false)
+	if steps(on, dir)[1].Error != "" {
+		t.Fatal("deviceProfile refused with the module on")
+	}
+}
+
+// TestGameSaveKeepsThePadFiles: a game profile saved while the
+// DisplayPad's module is off leaves displaypad/ as it is.
+func TestGameSaveKeepsThePadFiles(t *testing.T) {
+	dir := writeFolder(t)
+	padDir := filepath.Join(dir, "displaypad")
+	if err := os.MkdirAll(padDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(padDir, "sc.toml")
+	body := []byte("# kept as it is\n[[button]]\nposition = 3\ntitle = \"Gear\"\naction = [\"N\"]\n")
+	if err := os.WriteFile(file, body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, _, _ := moduleService(t, dir, true)
+	m := call(t, s, "saveGameProfile", argsOf(t, map[string]any{
+		"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml"),
+		"name": "Star Citizen 2", "program": "StarCitizen.exe", "kb7": 0,
+	}))
+	if m["ok"] != true {
+		t.Fatalf("save: %v", m)
+	}
+	if got, err := os.ReadFile(file); err != nil || string(got) != string(body) {
+		t.Fatalf("displaypad/sc.toml after the save: %q, %v", got, err)
+	}
+}
