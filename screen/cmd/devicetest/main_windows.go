@@ -23,11 +23,15 @@ func main() {
 	os.Exit(run(os.Stdin, os.Stdout, system{
 		list:      device.ListHID,
 		openHIDPP: hidpp.OpenTransport,
-		openURL:   openURL,
-		windows:   fmt.Sprintf("Windows %d.%d.%d", v.MajorVersion, v.MinorVersion, v.BuildNumber),
-		dir:       dir,
-		now:       time.Now(),
-		clock:     time.Now,
+		openFeature: func(c device.HIDCollection) (featureTransport, error) {
+			return device.OpenFeature(c.Path)
+		},
+		sleep:   time.Sleep,
+		openURL: openURL,
+		windows: fmt.Sprintf("Windows %d.%d.%d", v.MajorVersion, v.MinorVersion, v.BuildNumber),
+		dir:     dir,
+		now:     time.Now(),
+		clock:   time.Now,
 	}))
 }
 

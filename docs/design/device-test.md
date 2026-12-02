@@ -128,6 +128,10 @@ the HID collections are listed on Windows.
 
 ## Razer devices (approved by the owner on 2026-12-02)
 
+Built on 2026-12-02 (`razer.go`, `razer_products.go` in
+`screen/cmd/devicetest`), tested against fakes only; not yet run on a real
+device.
+
 Razer has published no USB protocol; its Chroma SDK talks to Razer's own
 Windows service. OpenRazer (github.com/openrazer/openrazer, GPL-2.0-or-later)
 describes the protocol of about 125 keyboards and 120 mice, taken by its

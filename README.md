@@ -175,9 +175,14 @@ run the device test, `commander-devicetest.exe` (Windows): it lists the
 connected devices, you pick yours, and it reads what the device says about
 itself. It only reads: nothing is written to any device. A Logitech mouse
 gets a fixed list of HID++ reads (name, features, DPI, report rate,
-battery, onboard memory, lighting); any other device gets nothing sent, and
-the report holds only what Windows already knows about it. No serial
-numbers go into the report.
+battery, onboard memory, lighting). A Razer keyboard or mouse gets a fixed
+list of reads too (firmware, device mode, layout, polling rate, DPI,
+battery, idle time, brightness), as far as its model is known. Razer
+publishes no USB protocol; what the test sends follows
+[OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0-or-later),
+whose authors took it from USB captures of Razer's own software. Any other
+device gets nothing sent, and the report holds only what Windows already
+knows about it. No serial numbers go into the report.
 
 The report is shown and saved as a text file next to the program
 (`devicetest-<vendor>-<product>-<date>.txt`). At the end the test offers to

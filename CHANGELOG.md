@@ -60,6 +60,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
   outside that list is refused before it is sent; any other device gets
   nothing sent, only what Windows knows of its HID collections. The report
   holds no serial number and no device path. Not part of a release yet.
+- The device test reads Razer keyboards and mice: the 126 keyboards
+  (keypads and laptops included) and 118 mice OpenRazer lists get a fixed
+  list of reads (firmware, device mode, keyboard layout, polling rate, DPI
+  and DPI stages, battery, charging, idle time, low battery threshold,
+  brightness), each only where OpenRazer sends it to that model, with its
+  interface, transaction id and wait. Anything else is refused before it is
+  sent, the serial number by name. A Razer product OpenRazer does not list
+  gets nothing sent. Razer publishes no USB protocol; the source is
+  OpenRazer (GPL-2.0-or-later). Tested against fakes only.
 
 ### Changed
 - The tray icon is larger and has no tile behind the helmet, which was lost

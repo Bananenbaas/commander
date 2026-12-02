@@ -3,10 +3,12 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,10 +20,11 @@ const issuePage = "https://github.com/Bananenbaas/commander/issues/new"
 
 // readDevice reads the device and returns the report: the program and
 // Windows version, the device, its HID collections as Windows keeps them,
-// and for a Logitech device with HID++ collections every request with its
-// raw answer and time, then the summary. noAnswer: the device has HID++
-// collections, but nothing answered on them.
-func readDevice(dev testDevice, sys system) (text string, noAnswer bool) {
+// and for a Logitech device with HID++ collections, or a Razer product of
+// razerProducts, every request with its raw answer and time, then the
+// summary. noAnswer is the text to show when such a device did not answer,
+// "" otherwise.
+func readDevice(dev testDevice, sys system) (text string, noAnswer string) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Commander device test %s\n", version)
 	fmt.Fprintf(&b, "%s\n", sys.windows)
@@ -38,7 +41,10 @@ func readDevice(dev testDevice, sys system) (text string, noAnswer bool) {
 	}
 
 	var sum []string
-	if dev.Vendor == logitechVendor && sys.openHIDPP != nil {
+	var silent bool // a device that gets requests did not answer
+	var notes []string
+	switch {
+	case dev.Vendor == logitechVendor && sys.openHIDPP != nil:
 		b.WriteString("\nHID++ requests, with the raw answer and the time each took\n")
 		t, err := sys.openHIDPP(dev.Vendor, dev.Product)
 		switch {
@@ -46,24 +52,74 @@ func readDevice(dev testDevice, sys system) (text string, noAnswer bool) {
 			b.WriteString("no HID++ collections: nothing sent\n")
 		case err != nil:
 			fmt.Fprintf(&b, "the HID++ collections could not be opened: %v\n", err)
-			noAnswer = true
+			silent = true
 		default:
 			var answered bool
 			sum, answered = readHIDPP(&b, t, sys.wait, sys.clock)
 			t.Close()
-			noAnswer = !answered
+			silent = !answered
+		}
+		if silent {
+			noAnswer = textNoAnswer
+			notes = append(notes, "no HID++ device answered")
+		}
+	case dev.Vendor == razerVendor:
+		p, ok := razerProducts[dev.Product]
+		if !ok {
+			notes = append(notes, "a Razer product OpenRazer does not list: nothing sent")
+			break
+		}
+		sum = append(sum, fmt.Sprintf("OpenRazer lists it as %s, a %s; reports to interface %d, %d us between request and answer",
+			p.Name, p.Kind, p.Interface, p.WaitUS))
+		if sys.openFeature == nil {
+			break
+		}
+		b.WriteString("\nRazer requests (the protocol as OpenRazer describes it), with the raw answer and the time each took\n")
+		c, ok := razerCollection(dev, p.Interface)
+		if !ok {
+			fmt.Fprintf(&b, "no collection with a %d-byte feature report on interface %d: nothing sent\n", razerReportLen, p.Interface)
+			break
+		}
+		t, err := sys.openFeature(c)
+		if err != nil {
+			fmt.Fprintf(&b, "the collection could not be opened: %v\n", err)
+			silent = true
+		} else {
+			rs, answered := readRazer(&b, t, p, sys.sleep, sys.clock)
+			t.Close()
+			sum = append(sum, rs...)
+			silent = !answered
+		}
+		if silent {
+			noAnswer = textNoAnswerRazer
+			notes = append(notes, "the Razer device did not answer")
 		}
 	}
 
 	b.WriteString("\nSummary\n")
 	fmt.Fprintf(&b, "%s, %d HID collections\n", dev.label(), len(dev.Collections))
-	for _, l := range sum {
+	for _, l := range append(sum, notes...) {
 		b.WriteString(l + "\n")
 	}
-	if noAnswer {
-		b.WriteString("no HID++ device answered\n")
-	}
 	return scrub(b.String()), noAnswer
+}
+
+// razerCollection is the collection a Razer product's reports go to: on
+// its interface (a device with one interface has no interface number in
+// its path, and counts as interface 0), with a feature report of 90 bytes
+// and report id 0, the one with the lowest collection number.
+func razerCollection(dev testDevice, iface int) (device.HIDCollection, bool) {
+	var found []device.HIDCollection
+	for _, c := range dev.Collections {
+		if c.FeatureLen == razerBufLen && (c.Interface == iface || (c.Interface < 0 && iface == 0)) {
+			found = append(found, c)
+		}
+	}
+	if len(found) == 0 {
+		return device.HIDCollection{}, false
+	}
+	slices.SortStableFunc(found, func(a, b device.HIDCollection) int { return cmp.Compare(a.Number, b.Number) })
+	return found[0], true
 }
 
 // writeCollection writes one collection: where it sits, its usage, its

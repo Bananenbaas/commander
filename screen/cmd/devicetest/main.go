@@ -5,8 +5,10 @@
 // one the tester picks, shows the report and saves it next to the program,
 // and offers to open the page for a new issue, where the tester attaches
 // the file. It writes nothing to any device. A Logitech device gets only
-// the HID++ reads of its list (allow.go); any other device only what
-// Windows keeps about its HID collections. Design: docs/design/device-test.md.
+// the HID++ reads of its list (allow.go), a Razer keyboard or mouse that
+// OpenRazer lists only the reads of its list (razer.go, razer_products.go);
+// any other device only what Windows keeps about its HID collections.
+// Design: docs/design/device-test.md.
 package main
 
 import (
@@ -41,6 +43,10 @@ const (
 	textNotSaved  = "Could not save the report. It is shown above; copy it from there."
 )
 
+// textNoAnswerRazer is for a Razer device that does not answer, as
+// approved in docs/design/device-test.md (Razer devices).
+const textNoAnswerRazer = "The device did not answer. Switch it on, and close Razer Synapse if it is running."
+
 // system is what the test needs of the computer; tests replace all of it.
 type system struct {
 	// list lists the HID collections of every connected device.
@@ -48,6 +54,12 @@ type system struct {
 	// openHIDPP opens the HID++ collections of a device; an error wrapping
 	// device.ErrNoReports when it has none.
 	openHIDPP func(vendor, product uint16) (hidpp.Transport, error)
+	// openFeature opens a collection for feature reports (a Razer
+	// device's).
+	openFeature func(c device.HIDCollection) (featureTransport, error)
+	// sleep waits between a Razer request and its answer, and between
+	// tries.
+	sleep func(time.Duration)
 	// openURL opens a web page in the default browser.
 	openURL func(url string) error
 	windows string    // "Windows 10.0.26200"
@@ -94,8 +106,8 @@ func run(in io.Reader, out io.Writer, sys system) int {
 	say(fmt.Sprintf(textReading, dev.title()))
 	text, noAnswer := readDevice(dev, sys)
 	say("")
-	if noAnswer {
-		say(textNoAnswer)
+	if noAnswer != "" {
+		say(noAnswer)
 		say("")
 	}
 
