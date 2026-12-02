@@ -1004,7 +1004,8 @@ func TestMousePageHoldsNoDeviceCode(t *testing.T) {
 
 // TestMouseLightingTab keeps the G703's Lighting tab as designed in
 // docs/design/g703-lighting.md: between Buttons and Pointer, its texts as
-// approved and each written once, and no Breathing until it is offered.
+// approved and each written once, Breathing included since its write test
+// on our mouse.
 func TestMouseLightingTab(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	tabs := regexp.MustCompile(`(?s)var TABS = \[(.*?)\];`).FindStringSubmatch(js)
@@ -1021,9 +1022,10 @@ func TestMouseLightingTab(t *testing.T) {
 	}
 	for _, text := range []string{
 		"Logo", "Scroll wheel",
-		"Effect", "Off", "One colour", "Colour cycle",
+		"Effect", "Off", "One colour", "Colour cycle", "Breathing",
 		"Colour", "Speed", "Slow", "Fast", "Brightness",
 		"Same as the logo",
+		"One cycle every second", "One breath every second",
 		"Saved to the G703. It works without Commander, also on another computer. The lighting changes when you move the mouse.",
 		"While Windows Dynamic Lighting is on, it controls the lighting of the G703 instead. It is in the Windows settings under Personalization.",
 	} {
@@ -1031,20 +1033,16 @@ func TestMouseLightingTab(t *testing.T) {
 			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
 		}
 	}
-	// "One cycle every 8 seconds", "One cycle every second" and "80 %".
-	for _, want := range []string{`"One cycle every " + `, ` + " seconds"`, `"One cycle every second"`, `n + " %"`} {
+	// "One cycle every 8 seconds", "One cycle every second", "One breath
+	// every 4 seconds", "One breath every second" and "80 %".
+	for _, want := range []string{`"One cycle every " + s + " seconds"`, `"One breath every " + s + " seconds"`, `n + " %"`} {
 		if !strings.Contains(js, want) {
 			t.Errorf("mouse.js lacks %s", want)
 		}
 	}
-	for _, lit := range jsStrings(t, "mouse.js", js) {
-		if strings.Contains(lit, "Breath") {
-			t.Errorf("mouse.js offers %q: Breathing waits for a write test", lit)
-		}
-	}
-	// The speed: whole seconds from 20 to 1; the brightness 1 to 100, 0
-	// being the effect Off.
-	for _, want := range []string{"var CYCLE_SLOW = 20;", "var CYCLE_FAST = 1;", `slider("mp:bright:" + i, brightLabel.id, 1, 100,`} {
+	// The speed: whole seconds, a colour cycle from 20 to 1 and a breathing
+	// from 10 to 1; the brightness 1 to 100, 0 being the effect Off.
+	for _, want := range []string{"var CYCLE_SLOW = 20;", "var CYCLE_FAST = 1;", "var BREATH_SLOW = 10;", "var BREATH_FAST = 1;", `slider("mp:bright:" + i, brightLabel.id, 1, 100,`} {
 		if !strings.Contains(js, want) {
 			t.Errorf("mouse.js lacks %s", want)
 		}

@@ -44,14 +44,15 @@
   var DPI_LEVELS = "DPI levels";
   var DEFAULT_DPI = "Default DPI";
   var REPORT_RATE = "Report rate";
-  // The Lighting tab. Breathing is not offered yet: a breathing the mouse
-  // holds shows as set in other software.
+  // The Lighting tab. A mode the mouse holds that Commander does not know
+  // shows as set in other software.
   var ZONE_NAMES = ["Logo", "Scroll wheel"];
   var EFFECT = "Effect";
   var EFFECTS = [
     { effect: "off", label: "Off" },
     { effect: "color", label: "One colour" },
-    { effect: "cycle", label: "Colour cycle" }
+    { effect: "cycle", label: "Colour cycle" },
+    { effect: "breathing", label: "Breathing" }
   ];
   var COLOUR = "Colour";
   var SPEED = "Speed";
@@ -62,6 +63,8 @@
   var DYNAMIC_LIGHTING = "While Windows Dynamic Lighting is on, it controls the lighting of the G703 instead. It is in the Windows settings under Personalization.";
   var CYCLE_SLOW = 20; // seconds per colour cycle at the slow end of the slider
   var CYCLE_FAST = 1;
+  var BREATH_SLOW = 10; // seconds per breath at the slow end of the slider
+  var BREATH_FAST = 1;
   var SAVED = "Saved to the G703. It works without Commander, also on another computer.";
   var SAVED_LIGHTING = "Saved to the G703. It works without Commander, also on another computer. The lighting changes when you move the mouse.";
   var GHUB = "G HUB is running and controls the G703. Close G HUB to change the G703 here.";
@@ -241,6 +244,8 @@
         return str(a.color).toUpperCase() === str(b.color).toUpperCase() && a.brightness === b.brightness;
       case "cycle":
         return a.periodMs === b.periodMs && a.brightness === b.brightness;
+      case "breathing":
+        return str(a.color).toUpperCase() === str(b.color).toUpperCase() && a.periodMs === b.periodMs && a.brightness === b.brightness;
     }
     return true;
   }
@@ -274,22 +279,70 @@
     return s === 1 ? "One cycle every second" : "One cycle every " + s + " seconds";
   }
 
-  // The speed slider: whole seconds per cycle, 20 at Slow (0) to 1 at Fast
-  // (19). A speed outside the range sits at the nearest end.
-  function periodToSlider(periodMs) {
-    var s = Math.round(Number(periodMs) / 1000);
-    if (!isFinite(s)) {
-      s = CYCLE_SLOW;
-    }
-    return CYCLE_SLOW - Math.min(CYCLE_SLOW, Math.max(CYCLE_FAST, s));
+  // breathLine says the speed of a breathing: "One breath every 4 seconds",
+  // "One breath every second" for 1.
+  function breathLine(periodMs) {
+    var s = Math.round(Number(periodMs) / 100) / 10;
+    return s === 1 ? "One breath every second" : "One breath every " + s + " seconds";
   }
 
-  function sliderToPeriod(v) {
+  // speedLine says the speed of a zone's effect.
+  function speedLine(effect, periodMs) {
+    return effect === "breathing" ? breathLine(periodMs) : cycleLine(periodMs);
+  }
+
+  // speedEnds are the ends of an effect's speed slider in seconds: a
+  // colour cycle 20 to 1, a breathing 10 to 1; null for an effect without
+  // a speed.
+  function speedEnds(effect) {
+    switch (effect) {
+      case "cycle":
+        return { slow: CYCLE_SLOW, fast: CYCLE_FAST };
+      case "breathing":
+        return { slow: BREATH_SLOW, fast: BREATH_FAST };
+    }
+    return null;
+  }
+
+  // The speed slider: whole seconds, the slow end at Slow (0) to the fast
+  // end at Fast; for a colour cycle 20 s at 0 to 1 s at 19. A speed outside
+  // the range sits at the nearest end. ends is a colour cycle's when
+  // left out.
+  function periodToSlider(periodMs, ends) {
+    ends = ends || speedEnds("cycle");
+    var s = Math.round(Number(periodMs) / 1000);
+    if (!isFinite(s)) {
+      s = ends.slow;
+    }
+    return ends.slow - Math.min(ends.slow, Math.max(ends.fast, s));
+  }
+
+  function sliderToPeriod(v, ends) {
+    ends = ends || speedEnds("cycle");
     var n = Math.round(Number(v));
     if (!isFinite(n)) {
       n = 0;
     }
-    return (CYCLE_SLOW - Math.min(CYCLE_SLOW - CYCLE_FAST, Math.max(0, n))) * 1000;
+    return (ends.slow - Math.min(ends.slow - ends.fast, Math.max(0, n))) * 1000;
+  }
+
+  // fitPeriod is the speed a zone takes when its effect changes to effect:
+  // the speed it has when the effect's slider offers it, or when the zone
+  // held that effect at that speed in the mouse (held); otherwise the
+  // nearest speed the slider offers.
+  function fitPeriod(effect, periodMs, held) {
+    var ends = speedEnds(effect);
+    if (!ends) {
+      return periodMs;
+    }
+    var s = Number(periodMs) / 1000;
+    if (s === Math.round(s) && s >= ends.fast && s <= ends.slow) {
+      return periodMs;
+    }
+    if (held && held.effect === effect && held.periodMs === periodMs) {
+      return periodMs;
+    }
+    return sliderToPeriod(periodToSlider(periodMs, ends), ends);
   }
 
   function brightnessLine(n) {
@@ -377,8 +430,11 @@
     sameZone: sameZone,
     wheelLikeLogo: wheelLikeLogo,
     cycleLine: cycleLine,
+    breathLine: breathLine,
+    speedEnds: speedEnds,
     periodToSlider: periodToSlider,
     sliderToPeriod: sliderToPeriod,
+    fitPeriod: fitPeriod,
     refusalLine: refusalLine,
     dateLine: dateLine,
     savedLine: savedLine,
@@ -813,8 +869,11 @@
       EFFECTS.forEach(function (e) {
         var s = btn("", e.label, "mp:effect:" + i + ":" + e.effect, function () {
           if (zone.effect !== e.effect) {
+            var p = profile();
+            var held = p && Array.isArray(p.lighting) ? p.lighting[i] : null;
             setZone(i, function (zz) {
               zz.effect = e.effect;
+              zz.periodMs = fitPeriod(e.effect, zz.periodMs, held);
             });
           }
         });
@@ -825,7 +884,7 @@
       add(effRow, effLabel, seg);
       sec.appendChild(effRow);
 
-      if (zone.effect === "color") {
+      if (zone.effect === "color" || zone.effect === "breathing") {
         var colRow = el("div", "row");
         var col = el("input", "lcolor");
         col.type = "color";
@@ -843,25 +902,28 @@
         colLabel.htmlFor = col.id;
         add(colRow, colLabel, col);
         sec.appendChild(colRow);
-      } else if (zone.effect === "cycle") {
+      }
+      var ends = speedEnds(zone.effect);
+      if (ends) {
         var speedRow = el("div", "row lrange-row");
         var speedLabel = el("label", "", SPEED);
         speedLabel.id = "mp-speed-label-" + i;
-        var speed = slider("mp:speed:" + i, speedLabel.id, 0, CYCLE_SLOW - CYCLE_FAST, periodToSlider(zone.periodMs), function (v) {
-          return cycleLine(v === null ? zone.periodMs : sliderToPeriod(v));
+        var speed = slider("mp:speed:" + i, speedLabel.id, 0, ends.slow - ends.fast, periodToSlider(zone.periodMs, ends), function (v) {
+          return speedLine(zone.effect, v === null ? zone.periodMs : sliderToPeriod(v, ends));
         }, off, function (v) {
           setZone(i, function (zz) {
-            zz.periodMs = sliderToPeriod(v);
+            zz.periodMs = sliderToPeriod(v, ends);
           });
         });
         speedLabel.htmlFor = speed.input.id;
         add(speedRow, speedLabel, el("span", "muted", SLOW), speed.input, el("span", "muted", FAST), speed.value);
         sec.appendChild(speedRow);
-      } else if (zone.effect === "other") {
+      }
+      if (zone.effect === "other") {
         sec.appendChild(el("p", "mpother", OTHER));
       }
 
-      if (zone.effect === "color" || zone.effect === "cycle") {
+      if (zone.effect === "color" || zone.effect === "cycle" || zone.effect === "breathing") {
         var brightRow = el("div", "row lrange-row");
         var brightLabel = el("label", "", BRIGHTNESS);
         brightLabel.id = "mp-bright-label-" + i;

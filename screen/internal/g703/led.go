@@ -50,22 +50,27 @@ const (
 
 // The places of the fields in an entry, after the mode byte at 0.
 const (
-	ledColour    = 1 // R, G, B of a fixed colour
+	ledColour    = 1 // R, G, B of a fixed colour and of a breathing
 	ledPeriod    = 6 // the period of a colour cycle in ms, two bytes
 	ledIntensity = 8 // the intensity of a colour cycle, 1 to 100
+
+	ledBreathPeriod    = 4 // the period of a breathing in ms, two bytes
+	ledBreathWaveform  = 6 // the waveform of a breathing
+	ledBreathIntensity = 7 // the intensity of a breathing, 1 to 100
 )
 
 // ErrLED is an LED entry the mouse cannot hold, or a mode the package does
 // not know that is not the entry's own.
 var ErrLED = errors.New("g703: the mouse cannot hold that lighting")
 
-// LED is one LED entry. Off, Fixed and Cycle are known; any other mode
-// (breathing included, which is not written yet) is kept as read.
+// LED is one LED entry. Off, Fixed, Cycle and Breathing are known; any
+// other mode is kept as read.
 type LED struct {
 	Mode      byte
-	R, G, B   byte   // Fixed
-	PeriodMs  uint16 // Cycle
-	Intensity byte   // Cycle: 1 to 100; 0 reads as 100 (libratbag)
+	R, G, B   byte   // Fixed and Breathing
+	PeriodMs  uint16 // Cycle and Breathing
+	Intensity byte   // Cycle and Breathing: 1 to 100; 0 reads as 100 (libratbag)
+	Waveform  byte   // Breathing: 00 is libratbag's default
 
 	raw  [LEDSize]byte // as read
 	read bool          // raw holds the entry as read
@@ -80,13 +85,18 @@ func ParseLED(raw [LEDSize]byte) LED {
 	case LEDCycle:
 		l.PeriodMs = uint16(raw[ledPeriod])<<8 | uint16(raw[ledPeriod+1])
 		l.Intensity = raw[ledIntensity]
+	case LEDBreathing:
+		l.R, l.G, l.B = raw[ledColour], raw[ledColour+1], raw[ledColour+2]
+		l.PeriodMs = uint16(raw[ledBreathPeriod])<<8 | uint16(raw[ledBreathPeriod+1])
+		l.Waveform = raw[ledBreathWaveform]
+		l.Intensity = raw[ledBreathIntensity]
 	}
 	return l
 }
 
 // Known reports whether the mode is one the package writes.
 func (l LED) Known() bool {
-	return l.Mode == LEDOff || l.Mode == LEDFixed || l.Mode == LEDCycle
+	return l.Mode == LEDOff || l.Mode == LEDFixed || l.Mode == LEDCycle || l.Mode == LEDBreathing
 }
 
 // Same reports whether l and m light the same: the fields of their mode,
@@ -102,6 +112,9 @@ func (l LED) Same(m LED) bool {
 		return l.R == m.R && l.G == m.G && l.B == m.B
 	case LEDCycle:
 		return l.PeriodMs == m.PeriodMs && l.Intensity == m.Intensity
+	case LEDBreathing:
+		return l.R == m.R && l.G == m.G && l.B == m.B && l.PeriodMs == m.PeriodMs &&
+			l.Intensity == m.Intensity && l.Waveform == m.Waveform
 	}
 	return l.read && m.read && l.raw == m.raw
 }
@@ -128,6 +141,19 @@ func (l LED) Bytes() ([LEDSize]byte, error) {
 		}
 		out[ledPeriod], out[ledPeriod+1] = byte(l.PeriodMs>>8), byte(l.PeriodMs)
 		out[ledIntensity] = l.Intensity
+	case LEDBreathing:
+		// Written and seen working on our G703 on 2026-12-02:
+		// 0a 00 00 ff 0f a0 00 64 00 00 00, blue, 4000 ms, 100.
+		if l.PeriodMs == 0 {
+			return out, fmt.Errorf("%w: a breathing of 0 ms", ErrLED)
+		}
+		if l.Intensity == 0 || l.Intensity > 100 {
+			return out, fmt.Errorf("%w: an intensity of %d", ErrLED, l.Intensity)
+		}
+		out[ledColour], out[ledColour+1], out[ledColour+2] = l.R, l.G, l.B
+		out[ledBreathPeriod], out[ledBreathPeriod+1] = byte(l.PeriodMs>>8), byte(l.PeriodMs)
+		out[ledBreathWaveform] = l.Waveform
+		out[ledBreathIntensity] = l.Intensity
 	default:
 		return out, fmt.Errorf("%w: mode %02x", ErrLED, l.Mode)
 	}
