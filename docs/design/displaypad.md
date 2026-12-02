@@ -1,6 +1,6 @@
 # The Mountain DisplayPad in Commander
 
-Status: proposed on 2026-12-02. Not built.
+Status: approved by the owner on 2026-12-02, texts included. Not built.
 
 ## Intent
 
@@ -91,7 +91,7 @@ on the unlock notice the panel black and the key images again. A pad that
 does not answer the start within 2 s is started
 again after 5 s; nothing else is sent to it meanwhile.
 
-### Window and texts (proposed)
+### Window and texts (approved)
 
 | Place | Text |
 |---|---|
