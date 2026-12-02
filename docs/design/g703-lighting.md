@@ -22,16 +22,15 @@ explicit start:
   fields, big endian. Mode `01` fixed colour: R G B. Mode `03` colour
   cycle: the period in ms at bytes 6 and 7, the intensity at byte 8. Mode
   `0a` breathing (libratbag): colour, period, waveform, intensity.
-- Entry 0 is the logo, entry 1 the scroll wheel. The mouse uses them both
-  wireless and on its cable.
+- Entries 0 and 1 are the lighting in use. Which is which was measured
+  later that day, see "Measured later".
 - Entries 2 and 3 (libratbag's `alt_leds`; they held intensity 50) are
-  shown briefly when the mouse wakes after lying idle: with 0 and 1 set to
-  red and green and 2 and 3 to blue and white, the mouse on its cable
-  showed blue (logo) and white (scroll wheel) for a moment when touched
+  the alternate set: with 0 and 1 set to red and green and 2 and 3 to blue
+  and white, the mouse on its cable showed blue and white when touched
   again after a while, then red and green (about 16:17 to 16:19,
   observed on the cable only). In normal use the mouse shows 0 and 1.
-  Commander writes 2 and 3 equal to 0 and 1, as libratbag does, so waking
-  shows no other colours.
+  Commander writes 2 and 3 equal to 0 and 1, as libratbag does, so the
+  alternate set shows no other colours.
 - A write shows only after the profile is selected again (function 3, the
   load Commander already sends after a save) and the mouse is then moved.
 - Windows' Dynamic Lighting (Settings, Personalization, Dynamic Lighting;
@@ -221,47 +220,76 @@ that has one.
 7. Breathing is offered only after one short write test of it on
    our mouse.
 
+## Measured later
+
+Later on 2026-12-02, on our mouse:
+
+- Entry 0 is the scroll wheel, entry 1 the logo; of the alternate set
+  shown while the mouse rests, entry 2 is the scroll wheel and entry 3
+  the logo. The readings were repeated and the same each time, and match
+  libratbag: a profile's `leds[i]` belongs to zone i of `8070` and
+  `8071`, and our mouse reports zone 0 at location `0001` (primary) and
+  zone 1 at location `0002` (logo). A single reading right after the
+  select can look swapped; only readings after the mouse had been moved
+  and after it woke from rest are to be relied on.
+- A breathing written as `0a 00 00 ff 0f a0 00 64 00 00 00` (mode, R G B,
+  the period of 4000 ms big endian, waveform `00`, intensity 100, then
+  `00`) breathed blue on both lamps. Decision 7 is met.
+
 ## As built
 
-Built on 2026-12-02, tested against fakes only.
+Built on 2026-12-02, tested against fakes; the entries of the logo and
+the scroll wheel and the bytes of a breathing are the ones measured above.
 
-- `internal/g703` (`led.go`): `LED{Mode, R, G, B, PeriodMs, Intensity}`
-  with the entry as read kept beside it. `Profile.LED(i)` reads entries 0
-  to 3; `Profile.SetLighting(logo, wheel)` writes 0 and 1 and copies them
-  into 2 and 3, but only when either zone lights otherwise than the sector
-  holds: a save that leaves the lighting as read keeps all four entries
-  byte for byte, so entries 2 and 3 keep their intensity of 50 until the
-  lighting is first changed. An entry unchanged keeps its bytes, also
-  bytes its mode does not use; a changed one has them `00`. A mode other
-  than off, one colour and colour cycle (breathing included, per decision
-  7) is taken only as read for its own zone; anything else is `ErrLED`.
-  Off is mode `00`. A colour cycle is written with the intensity chosen,
-  1 to 100: libratbag reads 0 as 100, and 0 is never written.
+- `internal/g703` (`led.go`): `LED{Mode, R, G, B, PeriodMs, Intensity,
+  Waveform}` with the entry as read kept beside it. `Profile.LED(i)` reads
+  entries 0 to 3 and `Profile.Zone(z)` the entry of a zone, `ZoneLogo`
+  (entry 1) or `ZoneWheel` (entry 0); `Profile.SetLighting(logo, wheel)`
+  writes the scroll wheel to 0 and the logo to 1 and copies them into 2
+  and 3, but only when either zone lights otherwise than the sector
+  holds: a save that leaves
+  the lighting as read keeps all four entries byte for byte, so entries 2
+  and 3 keep their intensity of 50 until the lighting is first changed. An
+  entry unchanged keeps its bytes, also bytes its mode does not use; a
+  changed one has them `00`. A mode other than off, one colour, colour
+  cycle and breathing is taken only as read for its own zone; anything
+  else is `ErrLED`. Off is mode `00`. A colour cycle and a breathing are
+  written with the intensity chosen, 1 to 100: libratbag reads 0 as 100,
+  and 0 is never written. A breathing is R G B at bytes 1 to 3, the period
+  at 4 and 5, the waveform at 6 and the intensity at 7.
 - `internal/mouse`: `Edit.Lighting`, nil to keep the lighting as read. The
   save path is the one of the buttons: read and compare, write, read back,
   select. Restore is unchanged; it writes the whole saved sector, the LED
   entries with it.
 - `internal/control` (`mouselight.go`): the profile of `mouse()` and
   `saveMouse` carries `lighting`, two zones of `{effect, color, periodMs,
-  brightness}` with the effects `off`, `color`, `cycle` and `other`. A
-  zone the window leaves as it was is kept as read. One colour has no
-  brightness in the mouse: a colour read is shown at full strength with
-  the brightness that gives it (`cc 00 00` is `#FF0000` at 80 %), and the
-  colour chosen is scaled by the brightness when written. A changed colour
-  cycle takes whole seconds from 1 to 20, or the period it held; anything
-  else, and a zone of another effect, is the refusal "value". A saveMouse
-  without `lighting` keeps it as read.
-- `mouse.js`: the Lighting tab. The effect is a row of three buttons; the
-  colour a colour input; the speed a slider from Slow (20 s) to Fast
-  (1 s) with "One cycle every 8 seconds" beside it; the brightness a
-  slider from 1 to 100 with "80 %". The sliders change the draft when they
-  are let go, and say their value while they move. "Same as the logo" is
+  brightness}`, the logo first, with the effects `off`, `color`, `cycle`,
+  `breathing` and `other`. A zone the window leaves as it was is kept as
+  read, a breathing's waveform included. One colour has no brightness in
+  the mouse: a colour read is shown at full strength with the brightness
+  that gives it (`cc 00 00` is `#FF0000` at 80 %), and the colour chosen
+  is scaled by the brightness when written. A breathing's colour is
+  written as chosen and its brightness as the intensity. A changed colour
+  cycle takes whole seconds from 1 to 20, a changed breathing 1 to 10, or
+  the period the zone held in that effect; a changed breathing is written
+  with waveform `00`. Anything else, and a zone of another effect, is the
+  refusal "value". A saveMouse without `lighting` keeps it as read.
+- `mouse.js`: the Lighting tab. The effect is a row of four buttons; the
+  colour a colour input (One colour and Breathing); the speed a slider
+  from Slow to Fast, 20 to 1 s with "One cycle every 8 seconds" beside it
+  for a colour cycle and 10 to 1 s with "One breath every 4 seconds" for a
+  breathing; the brightness a slider from 1 to 100 with "80 %". When the
+  effect changes, a speed the new effect's slider does not offer moves to
+  its nearest end, unless the zone held that effect at that speed. The
+  sliders change the draft when they are let go, and say their value while
+  they move. "Same as the logo" is
   ticked when the page opens with both zones lighting the same, and while
   it is ticked the scroll wheel shows no controls of its own and follows
   the logo; it cannot be ticked while the logo is set in other software.
   The note on Dynamic Lighting is the fixed one. The after-save line with
   "The lighting changes when you move the mouse." is shown when the save
   changed the lighting; otherwise the line of before.
-- The speed of a cycle of 1 second reads "One cycle every second", as the
-  KB7's breathing slider says "One breath every second"; other speeds read
-  "One cycle every 8 seconds".
+- The speed of a cycle of 1 second reads "One cycle every second", and of
+  a breath of 1 second "One breath every second", as the KB7's breathing
+  slider says; other speeds read "One cycle every 8 seconds" and "One
+  breath every 4 seconds".

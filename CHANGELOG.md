@@ -165,17 +165,20 @@ and the project uses [Semantic Versioning](https://semver.org/).
   none yet)" when neither that game profile nor Desktop has DisplayPad
   buttons.
 - The G703's lighting. The G703 page has a Lighting tab between Buttons and
-  Pointer with the Logo and the Scroll wheel: the effect (Off, One colour
-  or Colour cycle), the colour, the speed of a colour cycle (Slow to Fast,
-  20 to 1 seconds a cycle), the brightness (1 to 100 %) and "Same as the
-  logo" for the scroll wheel. Save stores it in the mouse's profile like
-  the buttons, so it works without Commander; it shows once the mouse is
-  moved. The lighting the mouse shows for a moment when it wakes is written
-  equal to the normal lighting. A breathing effect, or any other effect
-  set in other software, shows as "Set in other software" and is kept as
-  it is. The tab notes that Windows Dynamic Lighting takes over the
-  lighting while it is on. Restore default settings brings the lighting
-  back too. Tested against fakes only.
+  Pointer with the Logo and the Scroll wheel: the effect (Off, One colour,
+  Colour cycle or Breathing), the colour (One colour and Breathing), the
+  speed (Slow to Fast: 20 to 1 seconds a cycle, 10 to 1 seconds a
+  breath), the brightness (1 to 100 %) and "Same as the logo" for the
+  scroll wheel. Save stores it in the mouse's profile like the buttons, so
+  it works without Commander; it shows once the mouse is moved. The
+  lighting the mouse shows while it rests is written equal to the normal
+  lighting. An effect set in other software that Commander does not know
+  shows as "Set in other software" and is kept as it is. The tab notes
+  that Windows Dynamic Lighting takes over the lighting while it is on.
+  Restore default settings brings the lighting back too. Which LED entry
+  of the profile is the logo and which the scroll wheel was measured on
+  the mouse, and a breathing written as Commander writes it was seen on
+  both lamps; the tab itself is tested against fakes only.
 - An installer, `Commander-Setup-<version>.exe` (Inno Setup): per user,
   without administrator rights, in `%LOCALAPPDATA%\Programs\Commander`,
   with a Start menu shortcut and an entry in Windows' apps list. It asks for
