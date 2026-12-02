@@ -55,10 +55,10 @@ func TestKeyPictureIsOpaque(t *testing.T) {
 		}
 	}
 	img, _ := KeyPicture(&layout.Button{Picture: pic})
-	if c := img.NRGBAAt(10, 50); c.R != 0 || c.G != 0 || c.B != 0 {
+	if c := img.NRGBAAt(20, 50); c.R != 0 || c.G != 0 || c.B != 0 {
 		t.Errorf("the transparent half is %v, want black", c)
 	}
-	if c := img.NRGBAAt(90, 50); c.G != 0xff {
+	if c := img.NRGBAAt(80, 50); c.G != 0xff {
 		t.Errorf("the green half is %v", c)
 	}
 }
@@ -97,5 +97,40 @@ func TestDataLayout(t *testing.T) {
 	}
 	if p := panelData(nil); len(p) != 563*1024 {
 		t.Fatalf("panel %d bytes", len(p))
+	}
+}
+
+// A button's picture stays Margin pixels clear of every edge, where the rim
+// of the key hides it, and fills the part that can be seen: an own picture
+// of plain white is black on the outer ring and white inside.
+func TestKeyPictureKeepsClearOfTheRim(t *testing.T) {
+	dir := t.TempDir()
+	img := image.NewNRGBA(image.Rect(0, 0, 50, 50))
+	for i := 0; i < len(img.Pix); i += 4 {
+		img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = 0xff, 0xff, 0xff, 0xff
+	}
+	path := filepath.Join(dir, "white.png")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(f, img); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	got, err := KeyPicture(&layout.Button{Picture: path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	white := func(x, y int) bool { c := got.NRGBAAt(x, y); return c.R > 200 && c.G > 200 && c.B > 200 }
+	for _, p := range [][2]int{{Margin - 1, Side / 2}, {Side - Margin, Side / 2}, {Side / 2, Margin - 1}, {Side / 2, Side - Margin}, {0, 0}} {
+		if white(p[0], p[1]) {
+			t.Errorf("pixel %v is drawn, want black under the rim", p)
+		}
+	}
+	for _, p := range [][2]int{{Margin, Side / 2}, {Side - Margin - 1, Side / 2}, {Side / 2, Margin}, {Side / 2, Side - Margin - 1}, {Side / 2, Side / 2}} {
+		if !white(p[0], p[1]) {
+			t.Errorf("pixel %v is black, want the picture", p)
+		}
 	}
 }

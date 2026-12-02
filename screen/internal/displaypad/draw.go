@@ -28,7 +28,7 @@ func KeyPicture(b *layout.Button) (*image.NRGBA, error) {
 		if err != nil {
 			return nil, err
 		}
-		return onBlack(picture.FitInto(src, Side, Side), Side, Side), nil
+		return onBlack(inset(src), Side, Side), nil
 	}
 	var sym image.Image
 	if b.Symbol != "" {
@@ -42,7 +42,24 @@ func KeyPicture(b *layout.Button) (*image.NRGBA, error) {
 	if err != nil {
 		return nil, err
 	}
-	return onBlack(picture.FitInto(img, Side, Side), Side, Side), nil
+	return onBlack(inset(img), Side, Side), nil
+}
+
+// Margin is how far a button's picture stays from each edge of its key. The
+// rim of a key hides its outer pixels at a normal viewing angle (the owner,
+// 2026-12-02: a title drawn over the full 102 x 102 was not visible); Base
+// Camp's own buttons keep 12 to 14 pixels clear on every side (decoded from
+// capture 60).
+const Margin = 13
+
+// inset fits img into the part of a key that can be seen: Side minus Margin
+// on every side, centred, on a Side x Side transparent image.
+func inset(img image.Image) *image.NRGBA {
+	in := Side - 2*Margin
+	fitted := picture.FitInto(img, in, in)
+	out := image.NewNRGBA(image.Rect(0, 0, Side, Side))
+	draw.Draw(out, image.Rect(Margin, Margin, Margin+in, Margin+in), fitted, image.Point{}, draw.Src)
+	return out
 }
 
 // LockPicture draws the picture at path fitted to the whole panel, 800 x
