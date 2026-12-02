@@ -179,6 +179,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   of the profile is the logo and which the scroll wheel was measured on
   the mouse, and a breathing written as Commander writes it was seen on
   both lamps; the tab itself is tested against fakes only.
+- The G703's lighting while lying still: the Lighting tab has the parts In use and While lying still, with Dimmed (50 % unless chosen otherwise), Lighting of its own or Off, in place of the copy of the normal lighting; and after every save and every Restore default settings Commander sends the lighting in use to the lamps at once, as G HUB does, so it shows on the right lamps without moving the mouse first.
 - An installer, `Commander-Setup-<version>.exe` (Inno Setup): per user,
   without administrator rights, in `%LOCALAPPDATA%\Programs\Commander`,
   with a Start menu shortcut and an entry in Windows' apps list. It asks for

@@ -366,3 +366,61 @@ Added on the evening of 2026-12-02, approved with the texts below.
 | With Dimmed | Brightness / 50 % |
 | With Lighting of its own | Logo / Scroll wheel, with the controls of the first part and "Same as the logo" |
 | With Off | nothing more |
+
+### As built
+
+Built on 2026-12-02 from decisions 1 to 3 and the texts above, tested
+against fakes only; decision 4 is not part of it.
+
+- `internal/hidpp` (`rgb.go`): `ZoneEffects(zone)` reads `8071` function 0
+  for the zone (`zone ff 00`) and for each of its effects
+  (`zone effect 00`), as the device test does, and parses the answers as
+  the device test parses them: the number of effects at byte 4 of the
+  zone's answer, the effect id at bytes 2 and 3 of an effect's. An answer
+  for another zone or effect than asked is an error. `SetZoneEffect(zone,
+  position, params)` sends function 1 with 13 bytes: the zone, the
+  position, the ten parameter bytes and `01`. The safety test allows
+  `8071` functions 0 and 1 and nothing else of it, checks their
+  parameters, and still fails when the onboard mode is set; the fake
+  mouse answers both as our G703 did.
+- `internal/mouse` (`live.go`): after every select, entry 0 is sent to
+  zone 0 and entry 1 to zone 1, the ten bytes after the mode byte as the
+  entry holds them, the position looked up in the zone's list. That is
+  after a save that writes (also one that changes only a button), after
+  the write back of a save whose read back differs, and after Restore
+  default settings, also when it wrote nothing. A save that changes
+  nothing selects nothing and sends nothing. A zone whose mode is not
+  known or whose effect the zone does not list is skipped with a log line;
+  a send that fails is logged and the save stands; a mouse that stops
+  answering is not asked again. The tests check the sends against the
+  three captured ones byte for byte.
+- `internal/g703` (`led.go`): `Profile.Still()` reads entries 2 and 3 as
+  `Still{Kind, Brightness, Zones}`, with the kinds `StillDimmed`,
+  `StillOwn` and `StillOff`, as decision 3 says. Several brightnesses can
+  give the same bytes (a dim colour, a low intensity): then 100 is taken
+  when it fits, else 50, else the middle of those that fit; any of them
+  writes the same bytes. `Dim(l, brightness)` is the scaling of decision 3.
+  `Profile.SetLighting(logo, wheel, still)` replaces the copy of entries 0
+  and 1 into 2 and 3: an entry that lights as the sector holds keeps its
+  bytes, so a save that leaves both parts as read keeps all four byte for
+  byte. Dimmed keeps a zone in use whose mode is not known as it is.
+- `mouse.Edit.Still`: nil keeps the setting as read, so a changed
+  lighting in use under Dimmed is dimmed at the brightness read.
+- `internal/control` (`mouselight.go`): the profile of `mouse()` carries
+  `still`, `{kind, brightness, zones}` with the kinds `dimmed`, `own` and
+  `off`; the zones are the logo and the scroll wheel as the mouse holds
+  them while still, whatever the kind, and the brightness is 50 unless the
+  kind is Dimmed. `saveMouse` takes it; without it the setting is kept as
+  read. A brightness outside 1 to 100, a kind not known, or Own without two
+  zones is the refusal "value"; Own's zones follow the rules of the
+  lighting in use. `testdata/golden.json` gained only the `still` of the
+  mouse answer.
+- `mouse.js`: the Lighting tab has the parts In use (the zones as before)
+  and While lying still: the explanation, the three choices as a row of
+  buttons, Dimmed with a Brightness slider from 1 to 100 that says
+  "50 %", and Lighting of its own with the Logo and the Scroll wheel and
+  the controls of the first part, "Same as the logo" included. Off shows
+  nothing more.
+- Not changed, as it is not among the approved texts: the line after a
+  save that changed the lighting still ends with "The lighting changes
+  when you move the mouse.", although the live send now shows it at once.
