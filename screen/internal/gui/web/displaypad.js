@@ -117,6 +117,8 @@
       },
       // Where Copy to... and Move to... can send a button.
       targets: api.targets,
+      // The plugins, for buttons that show a plugin value.
+      plugins: api.plugins,
       device: {
         id: DEVICE, columns: 6, places: 12, pages: [1], gridClass: "pad",
         // A key is 102 x 102; its rim hides 13 pixels on every side

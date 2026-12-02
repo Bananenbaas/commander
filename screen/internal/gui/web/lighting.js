@@ -836,6 +836,7 @@
     var adv = A.create({
       el: el,
       keys: K,
+      plugins: api.plugins,
       info: function () {
         return info;
       },
@@ -1071,7 +1072,13 @@
         ed.errors = {};
         draw();
       });
-      add(nameRow, nameLabel, name, remove);
+      // The name can be a plugin's signal, which the state then follows.
+      var signal = A.signalPicker(el, "Name", api.plugins, function (v) {
+        edit(control, function (d) {
+          d.simple.states[i].name = v;
+        });
+      });
+      add(nameRow, nameLabel, name, signal.node, remove);
 
       var toggleRow = el("div", "row");
       toggleRow.appendChild(el("span", "", "Key"));
@@ -1112,6 +1119,7 @@
         node: li, name: name,
         draw: function (st, errs) {
           setValue(name, st.name);
+          signal.draw(st.name);
           var recording = !!(rec && rec.target === i);
           var held = recording ? toggleRec.chord() : [];
           var shown = recording ? held : (st.toggle ? st.toggle.split("+") : []);

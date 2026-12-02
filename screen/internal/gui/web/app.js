@@ -35,6 +35,7 @@
     lost: false, // a call failed because the connection to Commander is gone
     mouseWork: false, // a call of the mouse page that writes to the mouse runs
     workSilent: "", // the line after the work dialog gave up waiting for a state
+    pluginAsk: "", // the plugin whose question shows in Settings
     started: false // the first state and settings answers are in
   };
 
@@ -284,7 +285,7 @@
   // not sent twice in the time between Commander's answer and its work.
   function moved(m) {
     var now = mark();
-    return now.phase === "applying" ||
+    return (now.phase === "applying" && !(app.state && app.state.pluginRedraw)) ||
       (now.phase === "resting" && m.phase !== "resting") ||
       now.changed !== m.changed ||
       now.rest !== m.rest ||
@@ -819,6 +820,13 @@
         // check change them while the window is open.
         if (page === "settings") {
           loadSettings("settings");
+          // Commander looks for plugins again: a folder added since shows.
+          call("plugins").then(function (res) {
+            if (res && Array.isArray(res.plugins) && app.state) {
+              app.state.plugins = res.plugins;
+              render();
+            }
+          }, function () {});
         } else if (page === "updates") {
           loadUpdate("updates");
         }
@@ -1333,9 +1341,10 @@
   notice.appendChild(noticeActs);
   notice.appendChild(noticeNote);
 
-  // working: Commander works on the keyboard now.
+  // working: Commander works on the keyboard now. Sending the pictures of
+  // plugin values again is not asked for and holds no window.
   function working() {
-    return !!app.state && app.state.phase === "applying";
+    return !!app.state && app.state.phase === "applying" && !app.state.pluginRedraw;
   }
 
   // drawNotice brings the bar up to date and says whether it shows.
@@ -1841,6 +1850,119 @@
     return f;
   }
 
+  // plugins are the plugins Commander found, with their status, as the
+  // state says.
+  function plugins() {
+    var list = app.state && Array.isArray(app.state.plugins) ? app.state.plugins : [];
+    return list.filter(function (p) {
+      return p && typeof p === "object" && str(p.id);
+    });
+  }
+
+  // The texts of the Plugins section, as the owner approved them in
+  // docs/design/plugins.md.
+  var NO_PLUGINS = "No plugins found. A plugin is a folder in plugins\\ in the configuration folder.";
+
+  function pluginQuestion(name) {
+    return "Switch on the plugin \"" + name + "\"? It is a program that runs on this PC with your rights, started by Commander. Only switch on plugins you trust.";
+  }
+
+  // setPlugin switches the plugin on or off; answered says the player
+  // answered the question just now.
+  function setPlugin(p, on, answered) {
+    var key = "plugin:" + p.id;
+    leads[key] = "Could not save";
+    run(key, "setPlugin", { id: p.id, on: on, answered: answered }, function (res) {
+      if (res && Array.isArray(res.plugins) && app.state) {
+        app.state.plugins = res.plugins;
+      }
+    });
+  }
+
+  // pluginsSection is each plugin found with its switch, its status and its
+  // last log line. Switching a plugin on the first time asks first, once.
+  function pluginsSection() {
+    var sec = el("section", "section");
+    sec.appendChild(el("h2", "", "Plugins"));
+    var card = el("div", "card");
+    var list = plugins();
+    if (list.length === 0) {
+      card.appendChild(el("p", "note", NO_PLUGINS));
+    }
+    list.forEach(function (p) {
+      var key = "plugin:" + p.id;
+      var name = str(p.name) || p.id;
+      var f = el("div", "field plugin");
+      var row = el("div", "row");
+      var sw = el("button", "toggle");
+      sw.type = "button";
+      sw.setAttribute("role", "switch");
+      sw.setAttribute("data-key", key);
+      sw.setAttribute("aria-checked", p.on ? "true" : "false");
+      sw.setAttribute("aria-label", name);
+      if (app.busy[key]) {
+        sw.setAttribute("aria-busy", "true");
+        sw.setAttribute("aria-disabled", "true");
+      }
+      var track = el("span", "track");
+      track.appendChild(el("span", "knob"));
+      sw.appendChild(track);
+      sw.appendChild(el("span", "", p.on ? "On" : "Off"));
+      sw.addEventListener("click", function () {
+        if (app.busy[key]) {
+          return;
+        }
+        if (!p.on && !p.asked) {
+          app.pluginAsk = p.id;
+          render();
+          var cancel = document.querySelector('[data-key="pluginAsk:cancel"]');
+          if (cancel) {
+            cancel.focus();
+          }
+          return;
+        }
+        app.pluginAsk = "";
+        setPlugin(p, !p.on, false);
+      });
+      row.appendChild(el("span", "plugin-name", name));
+      row.appendChild(sw);
+      f.appendChild(row);
+      f.appendChild(el("p", "note", str(p.status)));
+      if (str(p.log)) {
+        f.appendChild(el("p", "note muted plugin-log", p.log));
+      }
+      if (app.pluginAsk === p.id && !p.on) {
+        var ask = el("div", "banner ask");
+        ask.setAttribute("role", "group");
+        ask.setAttribute("aria-label", name);
+        var q = el("p", "", pluginQuestion(name));
+        q.setAttribute("role", "alert");
+        var acts = el("div", "row");
+        var go = button("pluginAsk:go", "btn primary", "Switch on", "Switch on", function () {
+          app.pluginAsk = "";
+          setPlugin(p, true, true);
+        });
+        var keep = button("pluginAsk:cancel", "btn", "Cancel", "Cancel", function () {
+          app.pluginAsk = "";
+          render();
+          var back = document.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]');
+          if (back) {
+            back.focus();
+          }
+        });
+        acts.appendChild(go);
+        acts.appendChild(keep);
+        ask.appendChild(q);
+        ask.appendChild(acts);
+        f.appendChild(ask);
+      }
+      f.appendChild(noteLine(key));
+      card.appendChild(f);
+    });
+    sec.appendChild(card);
+    return sec;
+  }
+
   function settingsPage() {
     var out = head("Settings");
     var s = app.settings;
@@ -1886,6 +2008,7 @@
     lc.appendChild(noteLine("theme"));
     look.appendChild(lc);
     out.push(look);
+    out.push(pluginsSection());
 
     var files = el("section", "section");
     files.appendChild(el("h2", "", "Files"));
@@ -2112,13 +2235,13 @@
   if (window.CommanderButtons) {
     editor = window.CommanderButtons.create({
       call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
-      atRest: atRest, targets: buttonTargets
+      atRest: atRest, targets: buttonTargets, plugins: plugins
     });
   }
   if (window.CommanderLighting) {
     lighting = window.CommanderLighting.create({
       call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
-      atRest: atRest
+      atRest: atRest, plugins: plugins
     });
   }
   if (window.CommanderGames) {
@@ -2160,7 +2283,8 @@
         return app.state;
       },
       active: padActive,
-      targets: buttonTargets
+      targets: buttonTargets,
+      plugins: plugins
     });
   }
   if (window.CommanderDefaults) {

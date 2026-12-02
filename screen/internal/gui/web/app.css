@@ -1154,6 +1154,16 @@ button.chip:hover { color: var(--text); }
 .bstate .note { flex-basis: 100%; margin: 0; }
 .bacts { gap: 10px; }
 
+/* What a button shows: its title or a plugin value */
+.bshows { margin-bottom: 8px; }
+.bvalue { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.bvalue .note { margin: 0; }
+
+/* Settings: the plugins */
+.field.plugin .row { justify-content: space-between; }
+.plugin-name { font-weight: 600; }
+.plugin-log { overflow-wrap: anywhere; }
+
 /* Lighting tab */
 
 .ledit { color: var(--text); }

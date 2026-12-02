@@ -41,7 +41,8 @@
       page: page, position: position, title: "",
       titleX: at ? at.x : null, titleY: at ? at.y : null, titleSize: "", font: "",
       label: "", color: NEW_COLOR,
-      symbol: "", picture: "", steps: [], hold: false, confirmMs: 0, state: ""
+      symbol: "", picture: "", steps: [], hold: false, confirmMs: 0, state: "",
+      plugin: "", pluginValue: "", pluginText: ""
     };
   }
 
@@ -139,8 +140,15 @@
 
   // lookKey is what the drawing of a button depends on.
   function lookKey(b) {
-    return canonical([b.title, b.titleX, b.titleY, b.titleSize, b.font, b.label, b.color, b.symbol, b.picture]);
+    return canonical([b.title, b.titleX, b.titleY, b.titleSize, b.font, b.label, b.color, b.symbol, b.picture, str(b.plugin), str(b.pluginValue), str(b.pluginText)]);
   }
+
+  function str(v) {
+    return typeof v === "string" ? v : "";
+  }
+
+  // VALUE is what a plugin value's text holds where the value goes.
+  var VALUE = "{value}";
 
   // saveNotes are the lines after a save that went through. While
   // Commander is not using the KB7 (rest) nothing is put on the keyboard,
@@ -176,6 +184,9 @@
     }
     if (typeof s.open === "string") {
       return "open";
+    }
+    if (typeof s.plugin === "string") {
+      return "plugin";
     }
     return "";
   }
@@ -240,7 +251,8 @@
         out.push({ page: b.page, position: b.position, field: field, step: step, message: message });
       }
       var steps = Array.isArray(b.steps) ? b.steps : [];
-      if (steps.length === 0 && !b.state) {
+      // A button that shows a plugin value may only tell the plugin.
+      if (steps.length === 0 && !b.state && !b.plugin) {
         bad("action", -1, "Add at least one step, or pick a lighting state.");
       }
       steps.forEach(function (s, i) {
@@ -571,6 +583,9 @@
       look.color = b.color;
       look.symbol = b.symbol;
       look.picture = b.picture;
+      look.plugin = str(b.plugin);
+      look.pluginValue = str(b.pluginValue);
+      look.pluginText = str(b.pluginText);
       api.call("renderButton", dev.id === "kb7" ? { button: look } : { button: look, device: dev.id }).then(function (res) {
         delete drawing[key];
         pngs[key] = { src: res && typeof res.png === "string" ? res.png : "" };
@@ -797,6 +812,160 @@
     var titleErr = errLine();
     titleSec.firstChild.id = "bp-title-head";
 
+    // What the button shows: its title, or a value of a plugin, drawn with
+    // the button's colour, title place, size and font. The texts are those
+    // of docs/design/plugins.md.
+    function plugins() {
+      var list = typeof api.plugins === "function" ? api.plugins() : [];
+      return Array.isArray(list) ? list : [];
+    }
+
+    function pluginOf(id) {
+      var list = plugins();
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && list[i].id === id) {
+          return list[i];
+        }
+      }
+      return null;
+    }
+
+    function offers(p, what) {
+      return p && Array.isArray(p[what]) ? p[what] : [];
+    }
+
+    // firstOffering is the first plugin that offers what ("values",
+    // "actions"), or null.
+    function firstOffering(what) {
+      var list = plugins();
+      for (var i = 0; i < list.length; i++) {
+        if (offers(list[i], what).length > 0) {
+          return list[i];
+        }
+      }
+      return null;
+    }
+
+    // fillSelect gives a list the options [value, text], and the one it
+    // holds now when that is not among them, and selects value.
+    function fillSelect(select, opts, value) {
+      if (value && !opts.some(function (o) {
+        return o[0] === value;
+      })) {
+        opts = opts.concat([[value, value]]);
+      }
+      var shape = canonical(opts);
+      if (select.getAttribute("data-shape") !== shape) {
+        select.setAttribute("data-shape", shape);
+        select.replaceChildren.apply(select, opts.map(function (o) {
+          var n = el("option", "", o[1]);
+          n.value = o[0];
+          return n;
+        }));
+      }
+      if (select.value !== value) {
+        select.value = value;
+      }
+    }
+
+    function namedOptions(list) {
+      return list.map(function (n) {
+        return [str(n.id), str(n.name) || str(n.id)];
+      });
+    }
+
+    var showsBox = el("div", "bshows");
+    var showsSeg = el("div", "seg");
+    showsSeg.setAttribute("role", "group");
+    showsSeg.setAttribute("aria-label", "Shows");
+    var showsTitle = el("button", "", "Title");
+    showsTitle.type = "button";
+    var showsValue = el("button", "", "Plugin value");
+    showsValue.type = "button";
+    showsTitle.addEventListener("click", function () {
+      edit("plugin", function (b) {
+        b.plugin = "";
+        b.pluginValue = "";
+        b.pluginText = "";
+      });
+    });
+    showsValue.addEventListener("click", function () {
+      edit("plugin", function (b) {
+        if (b.plugin) {
+          return;
+        }
+        var p = firstOffering("values");
+        if (!p) {
+          return;
+        }
+        b.plugin = str(p.id);
+        b.pluginValue = str(p.values[0].id);
+        b.pluginText = VALUE;
+      });
+    });
+    add(showsSeg, showsTitle, showsValue);
+    add(showsBox, el("h3", "label-caps bhead", "Shows"), showsSeg);
+
+    var valueBox = el("div", "bvalue");
+    var pluginLabel = el("label", "label-caps bhead", "Plugin");
+    pluginLabel.htmlFor = "bp-plugin";
+    var pluginIn = el("select", "binput");
+    pluginIn.id = "bp-plugin";
+    pluginIn.addEventListener("change", function () {
+      var v = pluginIn.value;
+      edit("plugin", function (b) {
+        b.plugin = v;
+        var p = pluginOf(v);
+        b.pluginValue = offers(p, "values").length > 0 ? str(p.values[0].id) : "";
+      });
+    });
+    var valueLabel = el("label", "label-caps bhead", "Value");
+    valueLabel.htmlFor = "bp-value";
+    var valueIn = el("select", "binput");
+    valueIn.id = "bp-value";
+    valueIn.addEventListener("change", function () {
+      var v = valueIn.value;
+      edit("plugin", function (b) {
+        b.pluginValue = v;
+      });
+    });
+    var textLabel = el("label", "label-caps bhead", "Text");
+    textLabel.htmlFor = "bp-ptext";
+    var textIn = el("input", "binput");
+    textIn.type = "text";
+    textIn.id = "bp-ptext";
+    textIn.autocomplete = "off";
+    textIn.setAttribute("aria-describedby", "bp-ptext-hint");
+    textIn.addEventListener("input", function () {
+      var v = textIn.value;
+      holdLook();
+      edit("plugin", function (b) {
+        b.pluginText = v;
+      });
+    });
+    var textHint = el("p", "note", "{value} is replaced by the plugin's value.");
+    textHint.id = "bp-ptext-hint";
+    var pluginErr = errLine();
+    add(valueBox, pluginLabel, pluginIn, valueLabel, valueIn, textLabel, textIn, textHint, pluginErr);
+
+    // drawShows shows the choice and the plugin value's fields of b.
+    function drawShows(b) {
+      var on = !!str(b.plugin);
+      showsBox.hidden = !on && plugins().length === 0;
+      showsTitle.setAttribute("aria-pressed", on ? "false" : "true");
+      showsValue.setAttribute("aria-pressed", on ? "true" : "false");
+      // Only a plugin that runs has said which values it has.
+      showsValue.disabled = !on && !firstOffering("values");
+      titleIn.hidden = on;
+      valueBox.hidden = !on;
+      if (!on) {
+        return;
+      }
+      fillSelect(pluginIn, namedOptions(plugins()), str(b.plugin));
+      fillSelect(valueIn, namedOptions(offers(pluginOf(b.plugin), "values")), str(b.pluginValue));
+      setValue(textIn, str(b.pluginText));
+    }
+
     // Where the title is, its size and its font: the preview shows the
     // button as the device does (on the DisplayPad with the rim that hides
     // its outer pixels), and the title is dragged on it.
@@ -962,7 +1131,7 @@
     var fontErr = errLine();
 
     add(titleLook, preview, dragNote, sizeHead, sizeSeg, resetRow, fontHead, fontIn, fontRow, fontErr);
-    add(titleSec, titleIn, titleErr, titleLook);
+    add(titleSec, showsBox, titleIn, valueBox, titleErr, titleLook);
 
     // drawFonts fills the font list: the built-in fonts, the default as
     // "", and the button's own font file when it has one.
@@ -1118,6 +1287,7 @@
     });
     add(stepActs, addStepBtn, recordBtn);
 
+    var pluginStepBtn = null; // Plugin action, shown while a plugin offers an action
     var addMenu = el("div", "bmenu");
     addMenu.hidden = true;
     addMenu.setAttribute("role", "group");
@@ -1126,7 +1296,8 @@
       ["keys", "Press keys"],
       ["wait", "Wait"],
       ["run", "Start a program"],
-      ["open", "Open a website, file or folder"]
+      ["open", "Open a website, file or folder"],
+      ["plugin", "Plugin action"]
     ].forEach(function (k) {
       var b = smallBtn(k[1]);
       b.addEventListener("click", function () {
@@ -1134,6 +1305,9 @@
         addStep(k[0]);
       });
       addMenu.appendChild(b);
+      if (k[0] === "plugin") {
+        pluginStepBtn = b;
+      }
     });
 
     var recBox = el("div", "brec");
@@ -1256,8 +1430,9 @@
         fn(b);
         tidy(b);
         dropErrors(b, function (e) {
-          // A lighting state also answers "add at least one step".
-          return e.field === field || (field === "state" && e.field === "action" && e.step < 0);
+          // A lighting state, or a plugin value, also answers "add at
+          // least one step".
+          return e.field === field || ((field === "state" || field === "plugin") && e.field === "action" && e.step < 0);
         });
       });
     }
@@ -1424,6 +1599,13 @@
         return;
       }
       var step = kind === "wait" ? { waitMs: 100 } : kind === "run" ? { run: "", args: [] } : { open: "" };
+      if (kind === "plugin") {
+        var p = firstOffering("actions");
+        if (!p) {
+          return;
+        }
+        step = { plugin: str(p.id), action: str(p.actions[0].id) };
+      }
       edit("action", function (b) {
         b.steps.push(step);
       });
@@ -1644,6 +1826,34 @@
         body.appendChild(target);
         row.inputs.open = target;
         row.first = target;
+      } else if (kind === "plugin") {
+        body.appendChild(el("span", "bstep-what", "Plugin action"));
+        var psel = el("select", "binput");
+        psel.setAttribute("aria-label", "Plugin, step " + (i + 1));
+        psel.addEventListener("change", function () {
+          var v = psel.value;
+          edit("action", function (b) {
+            if (b.steps[i]) {
+              var p = pluginOf(v);
+              b.steps[i].plugin = v;
+              b.steps[i].action = offers(p, "actions").length > 0 ? str(p.actions[0].id) : "";
+            }
+          });
+        });
+        var asel = el("select", "binput");
+        asel.setAttribute("aria-label", "Action, step " + (i + 1));
+        asel.addEventListener("change", function () {
+          var v = asel.value;
+          edit("action", function (b) {
+            if (b.steps[i]) {
+              b.steps[i].action = v;
+            }
+          });
+        });
+        add(body, psel, asel);
+        row.inputs.plugin = psel;
+        row.inputs.action = asel;
+        row.first = psel;
       } else {
         body.appendChild(el("span", "bstep-what", "A step Commander cannot show"));
       }
@@ -1700,6 +1910,10 @@
         }
         if (row.inputs.open) {
           setValue(row.inputs.open, s.open);
+        }
+        if (row.inputs.plugin) {
+          fillSelect(row.inputs.plugin, namedOptions(plugins()), str(s.plugin));
+          fillSelect(row.inputs.action, namedOptions(offers(pluginOf(s.plugin), "actions")), str(s.action));
         }
         showErr(row.err, errs.filter(function (e) {
           return e.field === "action" && e.step === i;
@@ -1784,6 +1998,11 @@
       }
       setValue(titleIn, str(b.title));
       showErr(titleErr, messages(errs, "title"));
+      drawShows(b);
+      showErr(pluginErr, messages(errs, "plugin"));
+      if (pluginStepBtn) {
+        pluginStepBtn.hidden = !firstOffering("actions");
+      }
       // Own pictures show no title: nothing to place, size or set in a font.
       titleLook.hidden = lookMode !== "style";
       drawPreview();
@@ -1831,7 +2050,7 @@
       showErr(confirmErr, messages(errs, "confirm"));
       showErr(stateErr, messages(errs, "state"));
       // Problems with a field the panel has no control for show on top.
-      var shownFields = ["title", "font", "color", "symbol", "picture", "action", "mode", "confirm", "state"];
+      var shownFields = ["title", "font", "color", "symbol", "picture", "plugin", "action", "mode", "confirm", "state"];
       showErr(otherErr, errs.filter(function (e) {
         return shownFields.indexOf(e.field) < 0;
       }).map(function (e) {

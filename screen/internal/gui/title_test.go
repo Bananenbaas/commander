@@ -88,7 +88,7 @@ func TestTitleIsPlacedOnThePreview(t *testing.T) {
 		`api.call("importFont", { path: path })`,
 		"pickError.font = FONT_FAILED;",
 		"ed.draft.push(newButton(ed.page, position, dev.newTitle));",
-		"return canonical([b.title, b.titleX, b.titleY, b.titleSize, b.font, b.label, b.color, b.symbol, b.picture]);",
+		"return canonical([b.title, b.titleX, b.titleY, b.titleSize, b.font, b.label, b.color, b.symbol, b.picture, str(b.plugin), str(b.pluginValue), str(b.pluginText)]);",
 		`var BAND_TITLE = { x: 0.5, y: 130 / 148 };`,
 	} {
 		if !strings.Contains(js, want) {

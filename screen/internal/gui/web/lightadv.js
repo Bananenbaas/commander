@@ -1008,6 +1008,13 @@
         }
       });
       ctl.appendChild(t);
+      // A state's name can be a plugin's signal.
+      var picker = st.kind === "name" ? signalPicker(el, label, host.plugins, function (v) {
+        setSetting(i, name, v);
+      }) : null;
+      if (picker) {
+        ctl.appendChild(picker.node);
+      }
       return function (layer, has) {
         var v = has ? value(layer) : def;
         if (has) {
@@ -1016,6 +1023,9 @@
         } else {
           setValue(t, "");
           t.placeholder = typeof v === "string" ? v : "";
+        }
+        if (picker) {
+          picker.draw(typeof v === "string" ? v : "");
         }
       };
     }
@@ -1284,5 +1294,60 @@
     };
   }
 
-  window.CommanderLightAdvanced = { create: create, logic: logic };
+  // signalPicker lists the signals of the plugins for a state's name, under
+  // a heading with each plugin's name (docs/design/plugins.md): picking one
+  // names the state "<plugin>.<signal>", which then follows the plugin.
+  // plugins() gives the plugins as the state lists them; onPick gets the
+  // name. It hides while no plugin offers a signal.
+  function signalPicker(el, label, plugins, onPick) {
+    var sel = el("select", "binput lsignal");
+    sel.setAttribute("aria-label", label);
+    sel.hidden = true;
+    var shape = "";
+    sel.addEventListener("change", function () {
+      var v = sel.value;
+      if (v) {
+        onPick(v);
+      }
+    });
+    return {
+      node: sel,
+      draw: function (name) {
+        var list = typeof plugins === "function" ? plugins() : [];
+        var groups = (Array.isArray(list) ? list : []).filter(function (p) {
+          return p && Array.isArray(p.signals) && p.signals.length > 0;
+        });
+        var k = JSON.stringify(groups.map(function (p) {
+          return [p.id, p.name, p.signals];
+        }));
+        if (k !== shape) {
+          shape = k;
+          var first = el("option", "", "Choose");
+          first.value = "";
+          sel.replaceChildren.apply(sel, [first].concat(groups.map(function (p) {
+            var g = el("optgroup");
+            g.label = str(p.name) || str(p.id);
+            p.signals.forEach(function (s) {
+              var o = el("option", "", str(s.name) || str(s.id));
+              o.value = str(p.id) + "." + str(s.id);
+              g.appendChild(o);
+            });
+            return g;
+          })));
+        }
+        sel.hidden = groups.length === 0;
+        var v = "";
+        Array.prototype.forEach.call(sel.options, function (o) {
+          if (o.value && o.value === name) {
+            v = o.value;
+          }
+        });
+        if (sel.value !== v) {
+          sel.value = v;
+        }
+      }
+    };
+  }
+
+  window.CommanderLightAdvanced = { create: create, logic: logic, signalPicker: signalPicker };
 })();
