@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package displaypad
+
+import (
+	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
+	"os"
+	"path/filepath"
+
+	"github.com/Bananenbaas/commander/screen/internal/layout"
+	"github.com/Bananenbaas/commander/screen/internal/picture"
+)
+
+// KeyPicture draws a button as its key shows it, 102 x 102 and opaque: its
+// own picture fitted, or the KB7's built-in style with its colour, symbol
+// and title, fitted. The screens show no transparency, so what is not drawn
+// is black. A nil button is a black key.
+func KeyPicture(b *layout.Button) (*image.NRGBA, error) {
+	if b == nil {
+		return onBlack(nil, Side, Side), nil
+	}
+	if b.Picture != "" {
+		src, err := loadPNG(b.Picture)
+		if err != nil {
+			return nil, err
+		}
+		return onBlack(picture.FitInto(src, Side, Side), Side, Side), nil
+	}
+	var sym image.Image
+	if b.Symbol != "" {
+		s, err := loadPNG(b.Symbol)
+		if err != nil {
+			return nil, err
+		}
+		sym = s
+	}
+	img, err := picture.Render(picture.Style{Color: b.Color, Symbol: sym, Title: b.Title})
+	if err != nil {
+		return nil, err
+	}
+	return onBlack(picture.FitInto(img, Side, Side), Side, Side), nil
+}
+
+// LockPicture draws the picture at path fitted to the whole panel, 800 x
+// 240, on black.
+func LockPicture(path string) (*image.NRGBA, error) {
+	src, err := loadPNG(path)
+	if err != nil {
+		return nil, err
+	}
+	return onBlack(picture.FitInto(src, PanelW, PanelH), PanelW, PanelH), nil
+}
+
+// onBlack lays img over black, w x h; nil gives black.
+func onBlack(img image.Image, w, h int) *image.NRGBA {
+	out := image.NewNRGBA(image.Rect(0, 0, w, h))
+	draw.Draw(out, out.Bounds(), image.NewUniform(color.NRGBA{A: 0xff}), image.Point{}, draw.Src)
+	if img != nil {
+		draw.Draw(out, out.Bounds(), img, img.Bounds().Min, draw.Over)
+	}
+	return out
+}
+
+func loadPNG(path string) (image.Image, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	img, err := png.Decode(f)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
+	}
+	return img, nil
+}
+
+// bgr writes the pixels of img, w x h, row by row from the top as blue,
+// green, red into out from offset at.
+func bgr(out []byte, at int, img *image.NRGBA, w, h int) {
+	if img == nil {
+		return
+	}
+	for y := 0; y < h; y++ {
+		row := img.Pix[y*img.Stride:]
+		for x := 0; x < w; x++ {
+			p := row[x*4:]
+			out[at], out[at+1], out[at+2] = p[2], p[1], p[0]
+			at += 3
+		}
+	}
+}
+
+// keyData is the data of one key image (nil: black).
+func keyData(img *image.NRGBA) []byte {
+	out := make([]byte, keyImageLen)
+	bgr(out, keyImageSkip, img, Side, Side)
+	return out
+}
+
+// panelData is the data of the whole panel (nil: black).
+func panelData(img *image.NRGBA) []byte {
+	out := make([]byte, panelLen)
+	bgr(out, 0, img, PanelW, PanelH)
+	return out
+}
