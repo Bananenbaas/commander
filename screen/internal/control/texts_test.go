@@ -57,9 +57,10 @@ var forbiddenWords = []string{
 // the work on the keyboard (access, apply) and on the mouse (mouse), which
 // the supervisor, the window and kb7screen pass on, the tray, its
 // notifications and tooltip (cmd/commander), the output of kb7screen and
-// the plugins' status and the text of a button whose plugin is off (plugin).
-// Relative to this package.
+// the plugins' status and the text of a button whose plugin is off (plugin),
+// and the battery's tooltips (battery). Relative to this package.
 var textDirs = []string{
+	"../battery",
 	".",
 	"../supervisor",
 	"../access",
@@ -125,7 +126,7 @@ func TestTextsAvoidTheOldWords(t *testing.T) {
 	}
 	// The files with the most texts must be among those read, the tray
 	// menu's (main_windows.go) on every system.
-	for _, want := range []string{"control.go", "supervisor.go", "access.go", "apply.go", "defaults.go", "save.go", "restore.go", "commander.go", "main_windows.go", "main.go", "cli.go"} {
+	for _, want := range []string{"control.go", "supervisor.go", "access.go", "apply.go", "defaults.go", "save.go", "restore.go", "commander.go", "main_windows.go", "main.go", "cli.go", "text.go"} {
 		if !seen[want] {
 			t.Errorf("%s was not read", want)
 		}

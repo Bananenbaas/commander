@@ -60,7 +60,7 @@ const (
 
 	msgfltAllow = 1
 
-	iconID     = 1
+	iconID     = mainIconID
 	retryTimer = 1
 	blinkTimer = 2
 	retryEvery = 1000 // ms between attempts to add the icon while the shell is not up
@@ -152,6 +152,7 @@ type Tray struct {
 	items          []Item
 	onEnd          func()
 	onClick        func()
+	onDevice       func()
 	icon, failIcon uintptr
 	alertIcon      uintptr // 0: nothing blinks
 	blinking       bool    // the blink timer runs
@@ -166,13 +167,21 @@ type Tray struct {
 	clicks         balloonClicks // action of the balloon shown last
 	addedOnce      sync.Once
 	shown          chan struct{} // closed when the icon is first added
+	// The second icon as the window thread shows it: its icon handle,
+	// whether it is in the notification area and the secondGen shown.
+	secondIcon  uintptr
+	secondAdded bool
+	secondShown uint64
 
 	// Set from any goroutine, applied by the window thread.
-	mu       sync.Mutex
-	tip      string
-	failed   bool
-	alert    bool
-	balloons []balloon
+	mu        sync.Mutex
+	tip       string
+	failed    bool
+	alert     bool
+	balloons  []balloon
+	second    []byte // ICO file of the second icon; nil: none
+	secondTip string
+	secondGen uint64 // counts the calls of SetSecond
 }
 
 var (
@@ -196,12 +205,13 @@ func Run(ctx context.Context, o Options) (*Tray, error) {
 	}
 	procOnce.Do(func() { wndProc = syscall.NewCallback(windowProc) })
 	t := &Tray{
-		done:    make(chan struct{}),
-		shown:   make(chan struct{}),
-		items:   append([]Item(nil), o.Items...),
-		onEnd:   o.OnEndSession,
-		onClick: o.OnClick,
-		tip:     o.Tip,
+		done:     make(chan struct{}),
+		shown:    make(chan struct{}),
+		items:    append([]Item(nil), o.Items...),
+		onEnd:    o.OnEndSession,
+		onClick:  o.OnClick,
+		onDevice: o.OnDeviceChange,
+		tip:      o.Tip,
 	}
 	setup := make(chan error, 1)
 	go t.thread(o.Icon, failed, o.AlertIcon, setup)
@@ -248,6 +258,21 @@ func (t *Tray) SetFailed(failed bool) {
 func (t *Tray) SetAlert(on bool) {
 	t.mu.Lock()
 	t.alert = on
+	t.mu.Unlock()
+	t.post()
+}
+
+// SetSecond shows a second icon next to the first, with an id of its own:
+// the picture of the ICO file ico and the tooltip tip (cut to 127 UTF-16
+// units). Called again it changes them; with an empty ico it takes the
+// second icon away. Like the first, it comes back when Explorer restarts,
+// and a click on it does what a click on the first does. It may be called
+// from any goroutine.
+func (t *Tray) SetSecond(ico []byte, tip string) {
+	t.mu.Lock()
+	t.second = ico
+	t.secondTip = tip
+	t.secondGen++
 	t.mu.Unlock()
 	t.post()
 }
@@ -363,6 +388,10 @@ func (t *Tray) destroyIcons() {
 	if t.alertIcon != 0 {
 		procDestroyIcon.Call(t.alertIcon)
 	}
+	if t.secondIcon != 0 {
+		procDestroyIcon.Call(t.secondIcon)
+		t.secondIcon = 0
+	}
 }
 
 // loadIcon makes an icon of the small system icon size from an ICO file.
@@ -449,15 +478,90 @@ func (t *Tray) remove() {
 	shellNotify(nimDelete, &n)
 	t.added = false
 	t.clicks.forget()
+	t.removeSecond()
 }
 
-// update applies what SetTip, SetFailed, SetAlert and Balloon left. Balloons wait
-// until the icon is there.
+// removeSecond takes the second icon out of the notification area. Like
+// remove, it always asks the shell.
+func (t *Tray) removeSecond() {
+	n := notifyIconData{size: uint32(unsafe.Sizeof(notifyIconData{})), wnd: t.hwnd, id: secondIconID}
+	shellNotify(nimDelete, &n)
+	t.secondAdded = false
+}
+
+// wantSecond reports whether a second icon is to be shown.
+func (t *Tray) wantSecond() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return len(t.second) > 0
+}
+
+// syncSecond adds, changes or removes the second icon as SetSecond left
+// it, once the first icon is there. An add the shell refuses is tried
+// again by the retry timer; a picture that cannot be made keeps the one
+// shown.
+func (t *Tray) syncSecond() {
+	if !t.added {
+		return
+	}
+	t.mu.Lock()
+	ico, tip, gen := t.second, t.secondTip, t.secondGen
+	t.mu.Unlock()
+	s := secondStep(len(ico) > 0, t.secondAdded, gen != t.secondShown)
+	switch s {
+	case stepNone:
+		return
+	case stepDelete:
+		t.removeSecond()
+		t.secondShown = gen
+		return
+	}
+	h, err := loadIcon(ico)
+	if err != nil {
+		t.secondShown = gen
+		return
+	}
+	n := notifyIconData{
+		size:            uint32(unsafe.Sizeof(notifyIconData{})),
+		wnd:             t.hwnd,
+		id:              secondIconID,
+		flags:           nifMessage | nifIcon | nifTip | nifShowTip,
+		callbackMessage: wmTray,
+		icon:            h,
+	}
+	putUTF16(n.tip[:], cutTip(tip))
+	var ok bool
+	if s == stepAdd {
+		// As for the first icon: NIM_ADD fails when the shell still holds
+		// the icon, and a NIM_MODIFY that works shows it is there.
+		ok = shellNotify(nimAdd, &n) || shellNotify(nimModify, &n)
+		if ok {
+			n.version = nidVersion4
+			shellNotify(nimSetVersion, &n)
+		}
+	} else {
+		ok = shellNotify(nimModify, &n)
+	}
+	if !ok {
+		procDestroyIcon.Call(h)
+		t.secondAdded = false
+		procSetTimer.Call(t.hwnd, retryTimer, retryEvery, 0)
+		return
+	}
+	if t.secondIcon != 0 {
+		procDestroyIcon.Call(t.secondIcon)
+	}
+	t.secondIcon, t.secondAdded, t.secondShown = h, true, gen
+}
+
+// update applies what SetTip, SetFailed, SetAlert, SetSecond and Balloon
+// left. Balloons and the second icon wait until the icon is there.
 func (t *Tray) update() {
 	t.syncBlink()
 	if !t.added {
 		return
 	}
+	t.syncSecond()
 	t.mu.Lock()
 	bs := t.balloons
 	t.balloons = nil
@@ -551,13 +655,16 @@ func windowProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 		// With version 4 the event is LOWORD(lParam); before it lParam is
 		// the event itself, which the mask leaves unchanged.
 		event := lParam & 0xFFFF
-		switch event {
-		case ninBalloonUserClick:
+		// Balloons are only ever shown at the first icon.
+		balloonOf := eventIcon(t.v4, wParam, lParam) == mainIconID
+		switch {
+		case !balloonOf:
+		case event == ninBalloonUserClick:
 			if f := t.clicks.click(); f != nil {
 				go f()
 			}
 			return 0
-		case ninBalloonTimeout, ninBalloonHide:
+		case event == ninBalloonTimeout, event == ninBalloonHide:
 			t.clicks.forget()
 			return 0
 		}
@@ -581,11 +688,23 @@ func windowProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 	case wmTimer:
 		switch wParam {
 		case retryTimer:
-			t.add()
+			if !t.added {
+				t.add()
+			} else {
+				t.syncSecond()
+			}
+			if t.added && (t.secondAdded || !t.wantSecond()) {
+				procKillTimer.Call(t.hwnd, retryTimer)
+			}
 		case blinkTimer:
 			t.blink()
 		}
 		return 0
+	case wmDeviceChange:
+		if t.onDevice != nil && deviceChanged(wParam) {
+			go t.onDevice()
+		}
+		return 1
 	case wmClose:
 		t.remove()
 		procDestroyWindow.Call(hwnd)
@@ -616,7 +735,8 @@ func windowProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 	if t.taskbarCreated != 0 && msg == t.taskbarCreated {
 		// Explorer (re)started: its notification area is normally new and
 		// empty; add falls back to NIM_MODIFY when it still holds the icon.
-		t.added = false
+		// The second icon is added again after the first.
+		t.added, t.secondAdded = false, false
 		if !t.add() {
 			procSetTimer.Call(t.hwnd, retryTimer, retryEvery, 0)
 		}

@@ -46,9 +46,65 @@ type Options struct {
 	OnEndSession func()
 	// OnClick, when set, runs on a goroutine of its own when the icon is
 	// clicked with the left button, instead of opening the menu. The right
-	// click still opens the menu. Unset, both open the menu.
+	// click still opens the menu. Unset, both open the menu. The second
+	// icon (SetSecond) answers clicks the same way.
 	OnClick func()
+	// OnDeviceChange, when set, runs on a goroutine of its own each time
+	// Windows reports that devices came or went.
+	OnDeviceChange func()
 }
+
+// The ids of the icons in the notification area: Commander's, and the
+// second one of SetSecond.
+const (
+	mainIconID   = 1
+	secondIconID = 2
+)
+
+// step is what the shell is asked for the second icon.
+type step int
+
+const (
+	stepNone   step = iota
+	stepAdd         // NIM_ADD: it is wanted and not there
+	stepModify      // NIM_MODIFY: it is there and its picture or tooltip changed
+	stepDelete      // NIM_DELETE: it is there and no longer wanted
+)
+
+// secondStep says what to ask for the second icon: want is whether it is
+// to be shown, added whether it is in the notification area, changed
+// whether its picture or tooltip changed since it was last shown.
+func secondStep(want, added, changed bool) step {
+	switch {
+	case want && !added:
+		return stepAdd
+	case want && changed:
+		return stepModify
+	case !want && added:
+		return stepDelete
+	}
+	return stepNone
+}
+
+// eventIcon is the id of the icon a notification event came from: with
+// version 4 of the notification protocol HIWORD(lParam), before it wParam.
+func eventIcon(v4 bool, wParam, lParam uintptr) uint32 {
+	if v4 {
+		return uint32(lParam>>16) & 0xFFFF
+	}
+	return uint32(wParam)
+}
+
+// Device changes as WM_DEVICECHANGE reports them.
+const (
+	wmDeviceChange     = 0x0219
+	dbtDevNodesChanged = 0x0007
+)
+
+// deviceChanged reports whether a WM_DEVICECHANGE with wParam says that
+// devices came or went. Without a registration only DBT_DEVNODES_CHANGED
+// reaches a top-level window.
+func deviceChanged(wParam uintptr) bool { return wParam == dbtDevNodesChanged }
 
 // blinkEvery is how long the alert icon and the other icon each stay up while
 // the icon blinks, in milliseconds.

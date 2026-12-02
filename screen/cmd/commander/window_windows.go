@@ -26,7 +26,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/gui"
-	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 	"github.com/Bananenbaas/commander/screen/internal/icon"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
@@ -301,8 +300,9 @@ func (ws *windowServer) stop() {
 
 // controlDeps is what the window's calls use; the settings stay in step with
 // the tray menu, which reads them anew every time it opens. served is closed
-// when the supervisor's Serve has returned.
-func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervisor.Supervisor, served <-chan struct{}, padReload func(), plugins *plugin.Manager, logf func(string, ...any)) control.Deps {
+// when the supervisor's Serve has returned. mo is Commander's G703, which
+// the reads of its battery share; bat shows the battery icon.
+func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervisor.Supervisor, served <-chan struct{}, padReload func(), plugins *plugin.Manager, mo *mouse.Owner, bat *batteryTray, logf func(string, ...any)) control.Deps {
 	return control.Deps{
 		Version: version,
 		Dir:     dir,
@@ -350,7 +350,22 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		KeepAsIs:          sup.KeepAsIs,
 		SaveDefaultsAgain: sup.SaveDefaultsAgain,
 
-		Mouse: &mouse.Owner{Dir: dir, Version: version, Open: hidpp.Open, Running: procs.Running, Logf: logf},
+		Mouse: mo,
+
+		BatteryTray: appdata.LoadBatteryTray,
+		SetBatteryTray: func(id string) error {
+			if err := appdata.SaveBatteryTray(id); err != nil {
+				return err
+			}
+			if id == "" {
+				logf("battery icon switched off")
+			} else {
+				logf("battery icon switched on for %s", id)
+			}
+			bat.setChoice(id)
+			return nil
+		},
+		BatteryDevices: bat.devices,
 
 		PadReload: padReload,
 

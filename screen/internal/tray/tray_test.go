@@ -324,6 +324,66 @@ func TestClickAction(t *testing.T) {
 	}
 }
 
+// The second icon is added when it is wanted and not there, changed only
+// when its picture or tooltip changed, and removed when it is no longer
+// wanted. After Explorer restarts it is not there, so it is added again.
+func TestSecondStep(t *testing.T) {
+	cases := []struct {
+		want, added, changed bool
+		step                 step
+	}{
+		{false, false, false, stepNone},
+		{false, false, true, stepNone},
+		{true, false, false, stepAdd},
+		{true, false, true, stepAdd},
+		{true, true, false, stepNone},
+		{true, true, true, stepModify},
+		{false, true, false, stepDelete},
+		{false, true, true, stepDelete},
+	}
+	for _, c := range cases {
+		if got := secondStep(c.want, c.added, c.changed); got != c.step {
+			t.Errorf("secondStep(want %v, added %v, changed %v) = %d, want %d", c.want, c.added, c.changed, got, c.step)
+		}
+	}
+}
+
+// The second icon has an id of its own, and its events are told apart from
+// the first's in both versions of the notification protocol.
+func TestEventIcon(t *testing.T) {
+	if mainIconID == secondIconID {
+		t.Fatal("the two icons share an id")
+	}
+	const sel = 0x0400
+	cases := []struct {
+		v4             bool
+		wParam, lParam uintptr
+		want           uint32
+	}{
+		{true, 0x00300040, uintptr(mainIconID)<<16 | sel, mainIconID},
+		{true, 0x00300040, uintptr(secondIconID)<<16 | sel, secondIconID},
+		{true, 0, uintptr(secondIconID)<<16 | 0x0405, secondIconID},
+		{false, mainIconID, 0x0202, mainIconID},
+		{false, secondIconID, 0x0202, secondIconID},
+	}
+	for _, c := range cases {
+		if got := eventIcon(c.v4, c.wParam, c.lParam); got != c.want {
+			t.Errorf("eventIcon(v4 %v, %#x, %#x) = %d, want %d", c.v4, c.wParam, c.lParam, got, c.want)
+		}
+	}
+}
+
+func TestDeviceChanged(t *testing.T) {
+	if !deviceChanged(0x0007) {
+		t.Error("DBT_DEVNODES_CHANGED not taken")
+	}
+	for _, w := range []uintptr{0x0018, 0x8000, 0x8004, 0} {
+		if deviceChanged(w) {
+			t.Errorf("wParam %#x taken as a device change", w)
+		}
+	}
+}
+
 // While the alert is on the alert icon and the other one take turns; the
 // error icon is the other one when there is an error. Without an alert icon,
 // or with the alert off, nothing blinks.

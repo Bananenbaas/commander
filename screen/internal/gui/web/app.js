@@ -363,6 +363,7 @@
     startWithWindows: "Could not save",
     checkUpdates: "Could not save",
     theme: "Could not save",
+    batteryTray: "Could not save",
     openFolder: "Could not open the folder",
     openLog: "Could not open the log",
     checkUpdate: "Could not check for updates",
@@ -1849,6 +1850,53 @@
     return f;
   }
 
+  var BATTERY_HEADING = "Battery in the notification area";
+
+  // batterySection is the setting "Battery in the notification area": Off
+  // or one of the wireless devices with a battery that Commander offers. It
+  // is left out while Commander offers none and none is chosen.
+  function batterySection(s) {
+    var devices = (Array.isArray(s.batteryDevices) ? s.batteryDevices : []).filter(function (d) {
+      return d && typeof d === "object" && str(d.id) && str(d.name);
+    });
+    var chosen = str(s.batteryTray);
+    if (devices.length === 0 && !chosen) {
+      return null;
+    }
+    var sec = el("section", "section");
+    sec.appendChild(el("h2", "", BATTERY_HEADING));
+    var card = el("div", "card");
+    var seg = el("div", "seg");
+    seg.setAttribute("role", "group");
+    seg.setAttribute("aria-label", BATTERY_HEADING);
+    if (app.busy.batteryTray) {
+      seg.setAttribute("aria-busy", "true");
+    }
+    var choices = [["", "Off"]].concat(devices.map(function (d) {
+      return [d.id, d.name];
+    }));
+    choices.forEach(function (o) {
+      var b = el("button", "", o[1]);
+      b.type = "button";
+      b.setAttribute("data-key", "batteryTray:" + (o[0] || "off"));
+      b.setAttribute("aria-pressed", chosen === o[0] ? "true" : "false");
+      if (app.busy.batteryTray) {
+        b.setAttribute("aria-disabled", "true");
+      }
+      b.addEventListener("click", function () {
+        if (!app.busy.batteryTray && str(app.settings.batteryTray) !== o[0]) {
+          saveSetting("batteryTray", { batteryTray: o[0] });
+        }
+      });
+      seg.appendChild(b);
+    });
+    card.appendChild(seg);
+    card.appendChild(el("p", "note", "Shows a battery icon next to Commander's icon. Point at it for the exact level."));
+    card.appendChild(noteLine("batteryTray"));
+    sec.appendChild(card);
+    return sec;
+  }
+
   // plugins are the plugins Commander found, with their status, as the
   // state says.
   function plugins() {
@@ -2007,6 +2055,10 @@
     lc.appendChild(noteLine("theme"));
     look.appendChild(lc);
     out.push(look);
+    var battery = batterySection(s);
+    if (battery) {
+      out.push(battery);
+    }
     out.push(pluginsSection());
 
     var files = el("section", "section");

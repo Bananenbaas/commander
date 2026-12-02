@@ -21,9 +21,13 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/autostart"
+	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/control"
+	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 	"github.com/Bananenbaas/commander/screen/internal/icon"
+	"github.com/Bananenbaas/commander/screen/internal/mouse"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
+	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/startenv"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
@@ -117,6 +121,8 @@ func commander(args []string) int {
 	// known; the supervisor only calls them from Serve on.
 	var plugins *plugin.Manager
 	var dp *pad
+	// bat keeps the tooltip and the battery icon; made below, before Serve.
+	var bat *batteryTray
 	opts := supervisor.Options{
 		Logf:    logf,
 		Version: version,
@@ -131,7 +137,8 @@ func commander(args []string) int {
 				}
 			}()
 			// SetTip, SetFailed and Balloon only post to the tray's thread.
-			tr.SetTip(tipFor(st))
+			// The tooltip carries the batteries as well.
+			bat.setState(st)
 			tr.SetFailed(st.Phase == supervisor.Failed)
 			tr.SetAlert(notAnswering(st))
 			for _, b := range balloonsFor(prev, st) {
@@ -226,11 +233,22 @@ func commander(args []string) int {
 		<-trayUp
 		tr.BalloonAction(title, text, onClick)
 	}, sup.Stop, logf)
+	// The G703 has one owner, shared by the window's calls and the reads
+	// of its battery, so they never overlap.
+	mo := &mouse.Owner{Dir: dir, Version: version, Open: hidpp.Open, Running: procs.Running, Logf: logf}
+	devices := batteryDevices(mo)
+	choice, err := appdata.LoadBatteryTray()
+	if err != nil {
+		logf("the battery icon stays off: %v", err)
+		choice = ""
+	}
+	bat = newBatteryTray(devices, choice, prev, logf)
+	reader := &battery.Reader{Devices: devices, OnChange: bat.setLevels, Logf: logf}
 	// The window: a listener on the user's pipe, served one window at a
 	// time. Without the listener the tray works as before.
 	// The DisplayPad has a loop of its own, apart from the KB7's.
 	dp = newPad(dir, plugins, logf)
-	svc = control.New(controlDeps(updCtx, exe, dir, upd, sup, served, dp.Reload, plugins, logf))
+	svc = control.New(controlDeps(updCtx, exe, dir, upd, sup, served, dp.Reload, plugins, mo, bat, logf))
 	dp.start(svc.SetPad)
 	// The plugins that are on start now; they end with Commander.
 	plugins.Start()
@@ -243,6 +261,8 @@ func commander(args []string) int {
 		Tip:        tipFor(prev),
 		Items:      menu(sup, dp.Reload, dir, exe, logf, win.ctl.open, updateItems(updCtx, upd, logf)),
 		OnClick:    win.ctl.open,
+		// A device that came may be one with a battery: read it.
+		OnDeviceChange: reader.Changed,
 		OnEndSession: func() {
 			// The Windows session ends: stop cleanly, but not longer than
 			// Windows waits. An upload in progress is not cut short; when
@@ -269,6 +289,11 @@ func commander(args []string) int {
 		return 1
 	}
 	close(trayUp)
+	// The tooltip and the battery icon follow the batteries from now on;
+	// the first read is made at once, the next every 5 minutes. The reads
+	// end with the loop.
+	bat.attach(tr)
+	go reader.Run(updCtx)
 	if logErr != nil {
 		tr.Balloon(appTitle, "The log cannot be written: "+logErr.Error())
 	}

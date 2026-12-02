@@ -1,0 +1,267 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package battery
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sync"
+	"testing"
+	"time"
+)
+
+// source is a fake device: it answers with level and err and counts the
+// reads.
+type source struct {
+	mu    sync.Mutex
+	level Level
+	err   error
+	reads int
+}
+
+func (s *source) read() (Level, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.reads++
+	return s.level, s.err
+}
+
+func (s *source) set(level Level, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.level, s.err = level, err
+}
+
+func (s *source) count() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.reads
+}
+
+func newReader(src *source) (*Reader, *[][]State) {
+	var changes [][]State
+	r := &Reader{
+		Devices:  []Device{{ID: "g703", Name: "G703", Read: src.read}},
+		OnChange: func(s []State) { changes = append(changes, s) },
+	}
+	return r, &changes
+}
+
+var t0 = time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+
+func TestStatesBeforeAnyRead(t *testing.T) {
+	r, _ := newReader(&source{})
+	s := r.States()
+	if len(s) != 1 || s[0].ID != "g703" || s[0].Name != "G703" || s[0].Level.Known() || s[0].Seen {
+		t.Fatalf("states before a read: %+v", s)
+	}
+}
+
+// The first poll reads at once; after that a device is read again only
+// once Every has passed since its last read.
+func TestPollEveryFiveMinutes(t *testing.T) {
+	src := &source{level: Level{Percent: 95}}
+	r, changes := newReader(src)
+	r.Poll(t0, false)
+	if src.count() != 1 {
+		t.Fatalf("%d reads at the start, want 1", src.count())
+	}
+	for _, d := range []time.Duration{time.Second, time.Minute, 4*time.Minute + 59*time.Second} {
+		r.Poll(t0.Add(d), false)
+	}
+	if src.count() != 1 {
+		t.Fatalf("%d reads within 5 minutes, want 1", src.count())
+	}
+	r.Poll(t0.Add(5*time.Minute), false)
+	if src.count() != 2 {
+		t.Fatalf("%d reads after 5 minutes, want 2", src.count())
+	}
+	r.Poll(t0.Add(9*time.Minute), false)
+	if src.count() != 2 {
+		t.Fatalf("%d reads 4 minutes after the second, want 2", src.count())
+	}
+	r.Poll(t0.Add(10*time.Minute), false)
+	if src.count() != 3 {
+		t.Fatalf("%d reads after 10 minutes, want 3", src.count())
+	}
+	// The same level each time: OnChange only once.
+	if len(*changes) != 1 {
+		t.Fatalf("%d changes, want 1", len(*changes))
+	}
+	s := (*changes)[0][0]
+	if s.Level != (Level{Percent: 95}) || !s.Seen {
+		t.Fatalf("state %+v", s)
+	}
+}
+
+// A device change asks for a read of every device, due or not; the clock
+// of the next read starts again from it.
+func TestPollAll(t *testing.T) {
+	src := &source{level: Level{Percent: 60}}
+	r, _ := newReader(src)
+	r.Poll(t0, false)
+	r.Poll(t0.Add(time.Minute), true)
+	if src.count() != 2 {
+		t.Fatalf("%d reads, want 2", src.count())
+	}
+	r.Poll(t0.Add(5*time.Minute), false)
+	if src.count() != 2 {
+		t.Fatalf("read 4 minutes after the read for the change")
+	}
+	r.Poll(t0.Add(6*time.Minute), false)
+	if src.count() != 3 {
+		t.Fatalf("%d reads, want 3", src.count())
+	}
+}
+
+func TestNext(t *testing.T) {
+	src := &source{level: Level{Percent: 60}}
+	r, _ := newReader(src)
+	r.mu.Lock()
+	r.init()
+	if got := r.next(t0); !got.Equal(t0) {
+		t.Errorf("next before any read %v, want now", got)
+	}
+	r.mu.Unlock()
+	r.Poll(t0, false)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if got := r.next(t0.Add(time.Minute)); !got.Equal(t0.Add(Every)) {
+		t.Errorf("next %v, want %v", got, t0.Add(Every))
+	}
+}
+
+// While G HUB runs the source sends nothing and says so: the level is not
+// known, and the next read waits the 5 minutes as any other.
+func TestPollSkippedWhileOwnSoftwareRuns(t *testing.T) {
+	src := &source{level: Level{Percent: 80}}
+	r, changes := newReader(src)
+	r.Poll(t0, false)
+	src.set(Level{Percent: 80}, fmt.Errorf("mouse: %w", ErrSkipped))
+	r.Poll(t0.Add(5*time.Minute), false)
+	s := r.States()[0]
+	if s.Level.Known() || !s.Seen {
+		t.Fatalf("state while skipped %+v, want not known and seen", s)
+	}
+	if len(*changes) != 2 {
+		t.Fatalf("%d changes, want 2", len(*changes))
+	}
+	r.Poll(t0.Add(6*time.Minute), false)
+	if src.count() != 2 {
+		t.Fatalf("%d reads, want 2: a skipped read counts as a read", src.count())
+	}
+	src.set(Level{Percent: 75, Charging: true}, nil)
+	r.Poll(t0.Add(10*time.Minute), false)
+	if s := r.States()[0]; s.Level != (Level{Percent: 75, Charging: true}) {
+		t.Fatalf("after G HUB closed: %+v", s)
+	}
+}
+
+func TestPollNotConnected(t *testing.T) {
+	src := &source{err: ErrNotConnected}
+	r, changes := newReader(src)
+	r.Poll(t0, false)
+	if s := r.States()[0]; s.Seen || s.Level.Known() {
+		t.Fatalf("state %+v", s)
+	}
+	if len(*changes) != 0 {
+		t.Fatalf("a change without a level")
+	}
+	src.set(Level{Percent: 40}, nil)
+	r.Poll(t0.Add(Every), false)
+	src.set(Level{}, ErrNotConnected)
+	r.Poll(t0.Add(2*Every), false)
+	if s := r.States()[0]; !s.Seen || s.Level.Known() {
+		t.Fatalf("after the device went: %+v", s)
+	}
+}
+
+func TestPollOtherErrorAndUnbelievableLevel(t *testing.T) {
+	var lines []string
+	src := &source{level: Level{Percent: 140}}
+	r, _ := newReader(src)
+	r.Logf = func(f string, a ...any) { lines = append(lines, fmt.Sprintf(f, a...)) }
+	r.Poll(t0, false)
+	if s := r.States()[0]; s.Level.Known() || s.Seen {
+		t.Fatalf("level 140 taken: %+v", s)
+	}
+	src.set(Level{}, errors.New("no answer"))
+	r.Poll(t0.Add(Every), false)
+	if s := r.States()[0]; s.Level.Known() {
+		t.Fatalf("level after an error: %+v", s)
+	}
+	if len(lines) != 2 {
+		t.Fatalf("log %q, want two lines", lines)
+	}
+}
+
+// Run reads at once, and again for Changed.
+func TestRun(t *testing.T) {
+	src := &source{level: Level{Percent: 50}}
+	got := make(chan []State, 4)
+	r := &Reader{
+		Devices:  []Device{{ID: "g703", Name: "G703", Read: src.read}},
+		OnChange: func(s []State) { got <- s },
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { r.Run(ctx); close(done) }()
+	select {
+	case s := <-got:
+		if s[0].Level.Percent != 50 {
+			t.Fatalf("first read %+v", s)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no read at the start")
+	}
+	src.set(Level{Percent: 45}, nil)
+	r.Changed()
+	select {
+	case s := <-got:
+		if s[0].Level.Percent != 45 {
+			t.Fatalf("read after Changed %+v", s)
+		}
+	case <-time.After(settle + 5*time.Second):
+		t.Fatal("no read after Changed")
+	}
+	cancel()
+	<-done
+}
+
+func TestIconTip(t *testing.T) {
+	cases := []struct {
+		level Level
+		want  string
+	}{
+		{Level{Percent: 95}, "G703 battery: 95%"},
+		{Level{Percent: 95, Charging: true}, "G703 battery: 95%, charging"},
+		{Unknown, "G703 battery: not known"},
+		{Level{Percent: -1, Charging: true}, "G703 battery: not known"},
+		{Level{Percent: 0}, "G703 battery: 0%"},
+	}
+	for _, c := range cases {
+		if got := IconTip("G703", c.level); got != c.want {
+			t.Errorf("IconTip(%+v) = %q, want %q", c.level, got, c.want)
+		}
+	}
+}
+
+func TestTipPart(t *testing.T) {
+	cases := []struct {
+		states []State
+		want   string
+	}{
+		{nil, ""},
+		{[]State{{Name: "G703", Level: Unknown}}, ""},
+		{[]State{{Name: "G703", Level: Level{Percent: 95}}}, " · G703 95%"},
+		{[]State{{Name: "G703", Level: Level{Percent: 95, Charging: true}}}, " · G703 95%, charging"},
+		{[]State{{Name: "G703", Level: Level{Percent: 20}}, {Name: "M2", Level: Unknown}, {Name: "M3", Level: Level{Percent: 5}}},
+			" · G703 20% · M3 5%"},
+	}
+	for _, c := range cases {
+		if got := TipPart(c.states); got != c.want {
+			t.Errorf("TipPart(%+v) = %q, want %q", c.states, got, c.want)
+		}
+	}
+}

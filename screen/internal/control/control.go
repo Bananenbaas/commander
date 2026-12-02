@@ -90,6 +90,15 @@ type Deps struct {
 	// Plugins are Commander's plugins; nil: none, setPlugin is refused and
 	// the lists are empty.
 	Plugins Plugins
+
+	// BatteryTray is the device whose battery has an icon of its own in
+	// the notification area, by id; "" is off. SetBatteryTray saves it and
+	// shows or takes away the icon. BatteryDevices are the devices Commander
+	// offers for it: those whose battery it read, and the one chosen. Each
+	// may be nil: the setting is then Off and offers nothing.
+	BatteryTray    func() (string, error)
+	SetBatteryTray func(id string) error
+	BatteryDevices func() []BatteryDevice
 }
 
 // Service answers the window's calls and queues its events.
@@ -674,6 +683,10 @@ type settingsInfo struct {
 	Theme            string `json:"theme"`
 	Folder           string `json:"folder"`
 	LogPath          string `json:"logPath"`
+	// BatteryTray is the device of the battery icon, "" for Off;
+	// BatteryDevices are the devices offered besides Off.
+	BatteryTray    string          `json:"batteryTray"`
+	BatteryDevices []BatteryDevice `json:"batteryDevices"`
 }
 
 type updateInfo struct {
@@ -700,7 +713,12 @@ func (s *Service) settings() (settingsInfo, error) {
 	if !validTheme(theme) {
 		theme = "system"
 	}
-	return settingsInfo{StartWithWindows: auto, CheckUpdates: upd, Theme: theme, Folder: s.d.Dir, LogPath: s.d.LogPath}, nil
+	battery, devices, err := s.batterySetting()
+	if err != nil {
+		return settingsInfo{}, fmt.Errorf("settings: %w", err)
+	}
+	return settingsInfo{StartWithWindows: auto, CheckUpdates: upd, Theme: theme, Folder: s.d.Dir, LogPath: s.d.LogPath,
+		BatteryTray: battery, BatteryDevices: devices}, nil
 }
 
 func (s *Service) update() updateInfo {
@@ -738,6 +756,7 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 			StartWithWindows *bool   `json:"startWithWindows"`
 			CheckUpdates     *bool   `json:"checkUpdates"`
 			Theme            *string `json:"theme"`
+			BatteryTray      *string `json:"batteryTray"`
 		}
 		if !noArgs(args) {
 			if err := json.Unmarshal(args, &a); err != nil {
@@ -746,6 +765,11 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 		}
 		if a.Theme != nil && !validTheme(*a.Theme) {
 			return nil, fmt.Errorf("saveSettings: unknown theme %q", *a.Theme)
+		}
+		if a.BatteryTray != nil {
+			if err := s.checkBatteryTray(*a.BatteryTray); err != nil {
+				return nil, fmt.Errorf("saveSettings: %w", err)
+			}
 		}
 		if a.StartWithWindows != nil {
 			if err := s.d.SetAutostart(*a.StartWithWindows); err != nil {
@@ -759,6 +783,11 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 		}
 		if a.Theme != nil {
 			if err := s.d.SetTheme(*a.Theme); err != nil {
+				return nil, fmt.Errorf("saveSettings: %w", err)
+			}
+		}
+		if a.BatteryTray != nil {
+			if err := s.saveBatteryTray(*a.BatteryTray); err != nil {
 				return nil, fmt.Errorf("saveSettings: %w", err)
 			}
 		}

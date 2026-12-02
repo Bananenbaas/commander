@@ -61,6 +61,9 @@ type settings struct {
 	Folder       string `toml:"folder"`
 	CheckUpdates bool   `toml:"check_updates"`
 	Theme        string `toml:"theme"`
+	// BatteryTray is the id of the device whose battery has an icon in the
+	// notification area; "" is off.
+	BatteryTray string `toml:"battery_tray,omitempty"`
 }
 
 // load reads the settings. found is false when there is no file yet; a file
@@ -130,6 +133,30 @@ func SaveTheme(theme string) error {
 		return err
 	}
 	s.Theme = theme
+	return save(s)
+}
+
+// LoadBatteryTray returns the id of the device whose battery has an icon of
+// its own in the notification area, such as "g703"; "" (also when there
+// are no settings or the key is missing) is off.
+func LoadBatteryTray() (string, error) {
+	s, _, err := load()
+	if err != nil {
+		return "", err
+	}
+	return s.BatteryTray, nil
+}
+
+// SaveBatteryTray remembers the device whose battery has an icon in the
+// notification area, by its id, or "" for none, and keeps the other
+// settings. A settings file that cannot be read is an error and is left
+// alone. Which ids are devices is for the caller to know.
+func SaveBatteryTray(id string) error {
+	s, _, err := load()
+	if err != nil {
+		return err
+	}
+	s.BatteryTray = id
 	return save(s)
 }
 

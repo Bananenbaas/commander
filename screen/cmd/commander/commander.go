@@ -165,14 +165,26 @@ func heldMessage(err error) (msg string, ok bool) {
 }
 
 // tipFor is the tooltip for st, cut to the tooltip limit.
-func tipFor(st supervisor.State) string {
-	return cutTip(tipPrefix + control.StatusText(st))
+func tipFor(st supervisor.State) string { return tipWith(st, "") }
+
+// tipWith is the tooltip for st with the batteries' part after it (see
+// battery.TipPart). The status is cut so that the part stays whole and the
+// whole stays within the tooltip limit.
+func tipWith(st supervisor.State, part string) string {
+	room := maxTip - len(utf16.Encode([]rune(part)))
+	if room < len(tipPrefix)+1 {
+		return cutTip(tipPrefix + control.StatusText(st) + part)
+	}
+	return cutTipTo(tipPrefix+control.StatusText(st), room) + part
 }
 
 // cutTip cuts s to maxTip UTF-16 units, ending it with an ellipsis when it
 // was cut. A character is never split.
-func cutTip(s string) string {
-	if len(utf16.Encode([]rune(s))) <= maxTip {
+func cutTip(s string) string { return cutTipTo(s, maxTip) }
+
+// cutTipTo cuts s to n UTF-16 units as cutTip does.
+func cutTipTo(s string, n int) string {
+	if len(utf16.Encode([]rune(s))) <= n {
 		return s
 	}
 	used := 0
@@ -181,7 +193,7 @@ func cutTip(s string) string {
 		if w < 0 {
 			w = 1 // invalid runes become U+FFFD, one unit
 		}
-		if used+w > maxTip-1 {
+		if used+w > n-1 {
 			return s[:i] + "…"
 		}
 		used += w

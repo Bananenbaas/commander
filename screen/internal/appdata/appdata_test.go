@@ -472,6 +472,52 @@ func TestThemeDefaultAndSave(t *testing.T) {
 	}
 }
 
+// The battery icon is off without settings, keeps the other settings when
+// it is saved, and leaves no key in the file while it is off.
+func TestBatteryTrayRoundTrip(t *testing.T) {
+	setDirs(t)
+	if got, err := LoadBatteryTray(); err != nil || got != "" {
+		t.Fatalf("LoadBatteryTray = %q, %v; want off", got, err)
+	}
+	if err := SaveFolder(`C:\cfg`); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveTheme("dark"); err != nil {
+		t.Fatal(err)
+	}
+	path, _ := settingsPath()
+	if raw, _ := os.ReadFile(path); strings.Contains(string(raw), "battery_tray") {
+		t.Fatalf("battery_tray written while off:\n%s", raw)
+	}
+	if err := SaveBatteryTray("g703"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := LoadBatteryTray(); err != nil || got != "g703" {
+		t.Fatalf("LoadBatteryTray = %q, %v; want g703", got, err)
+	}
+	if raw, _ := os.ReadFile(path); !strings.Contains(string(raw), `battery_tray = "g703"`) {
+		t.Errorf("settings file lacks battery_tray:\n%s", raw)
+	}
+	if dir, _ := LoadFolder(); dir != `C:\cfg` {
+		t.Errorf("folder = %q, want it kept", dir)
+	}
+	if th, _ := LoadTheme(); th != "dark" {
+		t.Errorf("theme = %q, want it kept", th)
+	}
+	if err := SaveTheme("light"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := LoadBatteryTray(); got != "g703" {
+		t.Errorf("battery_tray = %q after saving the theme, want it kept", got)
+	}
+	if err := SaveBatteryTray(""); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := LoadBatteryTray(); err != nil || got != "" {
+		t.Fatalf("LoadBatteryTray = %q, %v; want off again", got, err)
+	}
+}
+
 func TestThemeRefusesUnknown(t *testing.T) {
 	setDirs(t)
 	err := SaveTheme("purple")
