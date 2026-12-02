@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// installerFile reads a file of installer/ at the top of the repository.
+func installerFile(t *testing.T, name string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "installer", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.ReplaceAll(string(b), "\r\n", "\n")
+}
+
+// oneLine joins the lines of s with single spaces.
+func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+// privacyStatement is the statement of docs/design/installer-portable.md.
+const privacyStatement = "Commander contacts one service by itself: GitHub, to check for a newer version. " +
+	"The check is off until you switch it on in Settings or the tray menu, and you can switch it off again at any time. " +
+	"The request carries only the name and version of Commander. Commander sends no usage data and no crash reports. " +
+	"Every download of this release is built by GitHub Actions from the public source code."
+
+// The installer runs the setup switch with the arguments parseStart takes,
+// keeps the settings that must never change and shows the approved texts.
+func TestInstallerScript(t *testing.T) {
+	iss := installerFile(t, "commander.iss")
+	for _, want := range []string{
+		"AppId=Bananenbaas.Commander\n",
+		"PrivilegesRequired=lowest\n",
+		"DefaultDirName={autopf}\\Commander\n",
+		"DisableDirPage=yes\n",
+		"AppMutex=Commander-KB7\n",
+		"CloseApplications=no\n",
+		"UninstallDisplayName=Commander\n",
+		"AppPublisher=Bananenbaas\n",
+		`DestName: "commander.exe"`,
+		`Name: "{autoprograms}\Commander"`,
+		// The setup switch, as setup.go reads it.
+		"Params := '--setup ' + QuoteArg(",
+		"' --start-with-windows ' + OnOff(AutostartBox.Checked)",
+		"' --check-updates ' + OnOff(UpdatesBox.Checked)",
+		"Result := 'on'",
+		"Result := 'off'",
+		// The approved texts.
+		"SetupWindowTitle=Install %1\n",
+		"WizardInfoBefore=Before you install\n",
+		"InfoBeforeLabel=What Commander does with your data.\n",
+		"'Configuration folder'",
+		"'Where Commander keeps your buttons, pictures and settings.'",
+		"'Commander uses this folder. If it does not exist, it is created. A folder you already use stays as it is.'",
+		"'Start with Windows'",
+		"'Start Commander when I sign in to Windows'",
+		"'You can change this later in Commander''s Settings.'",
+		"WizardReady=Ready to install\n",
+		"'Commander is installed in '",
+		"FinishedHeadingLabel=[name] is installed\n",
+		`Description: "Start Commander now"`,
+		"'Stop installing Commander?', 'Nothing has been installed yet.'",
+		"['Stop', 'Continue']",
+		"SetupAppRunningError=Commander is running. Quit it from its icon in the notification area, then choose OK.\n",
+		"UninstallAppRunningError=Commander is running. Quit it from its icon in the notification area, then choose OK.\n",
+		"'Could not create the folder ' + Dir + '. Choose another folder.'",
+		"ConfirmUninstall=Uninstall Commander? The program, its shortcut and Start with Windows are removed.\n",
+		"'Also delete your configuration folder?'",
+		"' holds your buttons, pictures and the saved default settings of your devices. It goes to the Recycle Bin.'",
+		"'Delete folder'",
+		"'Keep folder'",
+		"Form.ActiveControl := KeepButton;",
+		"UninstalledAll=Commander has been uninstalled.\n",
+	} {
+		if !strings.Contains(iss, want) {
+			t.Errorf("commander.iss lacks %s", want)
+		}
+	}
+	// What the installer passes is what the setup switch takes.
+	sa, err := parseSetup([]string{"--setup", `D:\My config`, "--start-with-windows", "on", "--check-updates", "off"})
+	if err != nil || sa.dir != `D:\My config` || sa.autostart == nil || !*sa.autostart || sa.checkUpdates == nil || *sa.checkUpdates {
+		t.Errorf("parseSetup of the installer's arguments = %+v, %v", sa, err)
+	}
+}
+
+func TestInstallerTexts(t *testing.T) {
+	before := oneLine(installerFile(t, "before-install.txt"))
+	want := privacyStatement + " Commander is free software under the GPL 2.0 or later. The licence is in LICENSE.txt next to the program."
+	if before != want {
+		t.Errorf("before-install.txt =\n%s\nwant\n%s", before, want)
+	}
+	readme := oneLine(installerFile(t, "portable-README.txt"))
+	want = "Commander, portable. Start commander.exe. Commander keeps your buttons, pictures and settings in the config folder next to it, " +
+		`and its log in config\commander. To move Commander, move this whole folder. Start with Windows is off; switch it on in ` +
+		"Commander's Settings. Updates replace commander.exe in this folder. " + privacyStatement
+	if readme != want {
+		t.Errorf("portable-README.txt =\n%s\nwant\n%s", readme, want)
+	}
+	for _, name := range []string{"commander.iss", "before-install.txt", "portable-README.txt"} {
+		if s := installerFile(t, name); strings.ContainsAny(s, "\u2013\u2014") {
+			t.Errorf("%s has an en or em dash", name)
+		}
+	}
+}

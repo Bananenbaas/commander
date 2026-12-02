@@ -1,0 +1,525 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
+;
+; The installer of Commander, for Inno Setup 6: a per-user install in
+; %LocalAppData%\Programs\Commander without administrator rights. Design and
+; texts: docs/design/installer-portable.md. The release workflow compiles it
+; with
+;
+;   ISCC /DAppVersion=0.2.0-beta.1 /DAppNumVersion=0.2.0.0 /DSourceDir=<dist> /O<out> installer\commander.iss
+;
+; where <dist> holds the release's files: commander-windows-amd64.exe,
+; LICENSE.txt, the OFL-*.txt and THIRD-PARTY-NOTICES.txt.
+;
+; Once the files are in place the installer runs
+; commander.exe --setup "<folder>" --start-with-windows on|off --check-updates on|off,
+; so that Commander itself writes its settings and the Run value.
+
+#ifndef AppVersion
+  #define AppVersion "0.0.0-dev"
+#endif
+#ifndef AppNumVersion
+  #define AppNumVersion "0.0.0.0"
+#endif
+#ifndef SourceDir
+  #define SourceDir "..\dist"
+#endif
+
+[Setup]
+; Windows keys the apps list entry on AppId: it never changes.
+AppId=Bananenbaas.Commander
+AppName=Commander
+AppVersion={#AppVersion}
+AppVerName=Commander {#AppVersion}
+AppPublisher=Bananenbaas
+AppPublisherURL=https://github.com/Bananenbaas/commander
+AppSupportURL=https://github.com/Bananenbaas/commander/issues
+AppUpdatesURL=https://github.com/Bananenbaas/commander/releases
+AppCopyright=Copyright 2026 Bananenbaas. GPL-2.0-or-later.
+VersionInfoVersion={#AppNumVersion}
+VersionInfoTextVersion={#AppVersion}
+VersionInfoProductTextVersion={#AppVersion}
+VersionInfoCompany=Bananenbaas
+VersionInfoProductName=Commander
+VersionInfoDescription=Commander
+VersionInfoCopyright=Copyright 2026 Bananenbaas. GPL-2.0-or-later.
+; Per user, without administrator rights: {autopf} is then
+; %LocalAppData%\Programs. The folder is not offered: one the player cannot
+; write to would break Commander's own updates.
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0
+DefaultDirName={autopf}\Commander
+DisableDirPage=yes
+DisableProgramGroupPage=yes
+DisableWelcomePage=yes
+InfoBeforeFile=before-install.txt
+UninstallDisplayName=Commander
+UninstallDisplayIcon={app}\commander.exe
+; Commander holds this mutex (Local\Commander-KB7) while it runs. The
+; installer never closes Commander itself: a save to the KB7 that is cut off
+; needs the keyboard replugged.
+AppMutex=Commander-KB7
+CloseApplications=no
+RestartApplications=no
+WizardStyle=modern
+SetupIconFile=..\screen\cmd\commander\commander.ico
+ShowLanguageDialog=no
+SetupLogging=yes
+Compression=lzma2
+SolidCompression=yes
+OutputDir=output
+OutputBaseFilename=Commander-Setup-{#AppVersion}
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Messages]
+SetupWindowTitle=Install %1
+WizardInfoBefore=Before you install
+InfoBeforeLabel=What Commander does with your data.
+ButtonBack=&Back
+ButtonNext=&Next
+WizardReady=Ready to install
+FinishedHeadingLabel=[name] is installed
+SetupAppRunningError=Commander is running. Quit it from its icon in the notification area, then choose OK.
+UninstallAppRunningError=Commander is running. Quit it from its icon in the notification area, then choose OK.
+ConfirmUninstall=Uninstall Commander? The program, its shortcut and Start with Windows are removed.
+UninstalledAll=Commander has been uninstalled.
+
+[Files]
+; The release's bare program, under the name the updater keeps.
+Source: "{#SourceDir}\commander-windows-amd64.exe"; DestDir: "{app}"; DestName: "commander.exe"; Flags: ignoreversion
+Source: "{#SourceDir}\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\OFL-*.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
+
+[InstallDelete]
+; Left by an update Commander installed itself.
+Type: files; Name: "{app}\commander.exe.old"
+Type: files; Name: "{app}\commander.exe.new"
+
+[UninstallDelete]
+Type: files; Name: "{app}\commander.exe.old"
+Type: files; Name: "{app}\commander.exe.new"
+
+[Icons]
+Name: "{autoprograms}\Commander"; Filename: "{app}\commander.exe"
+
+[Run]
+; Without an argument: Commander takes the folder --setup saved.
+Filename: "{app}\commander.exe"; Description: "Start Commander now"; Flags: nowait postinstall skipifsilent
+
+[Code]
+const
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\Bananenbaas.Commander_is1';
+  RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  RunValue = 'Commander';
+
+  { SHFileOperation }
+  FO_DELETE = 3;
+  FOF_NOCONFIRMATION = $10;
+  FOF_ALLOWUNDO = $40;
+  FOF_WANTNUKEWARNING = $4000;
+
+type
+  TSHFileOpStruct = record
+    Wnd: HWND;
+    wFunc: Cardinal;
+    pFrom: String;
+    pTo: String;
+    fFlags: Word;
+    fAnyOperationsAborted: Integer;
+    hNameMappings: HWND;
+    lpszProgressTitle: String;
+  end;
+
+function SHFileOperation(var lpFileOp: TSHFileOpStruct): Integer;
+  external 'SHFileOperationW@shell32.dll stdcall';
+
+var
+  FolderPage: TInputDirWizardPage;
+  StartPage: TWizardPage;
+  AutostartBox, UpdatesBox: TNewCheckBox;
+  { What the uninstaller deletes after the program is gone: the
+    configuration folder ('' keeps it) and Commander's settings and logs. }
+  ConfigToDelete: String;
+  DeleteOwn: Boolean;
+
+{ SettingValue finds the line "Key = value" at the top of Commander's
+  settings (%APPDATA%\Commander\settings.toml, UTF-8) and returns the value as
+  written. False when there is no such file or line. }
+function SettingValue(const Key: String; var Value: String): Boolean;
+var
+  Raw: AnsiString;
+  Text, Line: String;
+  P: Integer;
+begin
+  Result := False;
+  if not LoadStringFromFile(ExpandConstant('{userappdata}\Commander\settings.toml'), Raw) then
+    Exit;
+  Text := UTF8Decode(Raw);
+  StringChangeEx(Text, #13, '', True);
+  while Text <> '' do begin
+    P := Pos(#10, Text);
+    if P = 0 then begin
+      Line := Text;
+      Text := '';
+    end else begin
+      Line := Copy(Text, 1, P - 1);
+      Text := Copy(Text, P + 1, Length(Text));
+    end;
+    Line := Trim(Line);
+    { A table starts: the keys after it are not Commander's top level. }
+    if Copy(Line, 1, 1) = '[' then
+      Exit;
+    if Copy(Line, 1, Length(Key)) = Key then begin
+      Line := Trim(Copy(Line, Length(Key) + 1, Length(Line)));
+      if Copy(Line, 1, 1) = '=' then begin
+        Value := Trim(Copy(Line, 2, Length(Line)));
+        Result := True;
+        Exit;
+      end;
+    end;
+  end;
+end;
+
+{ TomlString reads a TOML string as Commander writes it: "..." with \\ and
+  \" as its only escapes, or '...'. Anything else is False. }
+function TomlString(const Value: String; var S: String): Boolean;
+var
+  I: Integer;
+  C: String;
+begin
+  Result := False;
+  S := '';
+  if Length(Value) < 2 then
+    Exit;
+  if Copy(Value, 1, 1) = '''' then begin
+    if Copy(Value, Length(Value), 1) <> '''' then
+      Exit;
+    S := Copy(Value, 2, Length(Value) - 2);
+    Result := Pos('''', S) = 0;
+    Exit;
+  end;
+  if Copy(Value, 1, 1) <> '"' then
+    Exit;
+  I := 2;
+  while I <= Length(Value) do begin
+    C := Copy(Value, I, 1);
+    if C = '"' then begin
+      Result := I = Length(Value);
+      Exit;
+    end;
+    if C = '\' then begin
+      I := I + 1;
+      C := Copy(Value, I, 1);
+      if (C <> '\') and (C <> '"') then
+        Exit;
+    end;
+    S := S + C;
+    I := I + 1;
+  end;
+end;
+
+{ SettingsFolder is the configuration folder the settings name, '' when
+  they name none or it cannot be read. }
+function SettingsFolder: String;
+var
+  V, S: String;
+begin
+  Result := '';
+  if SettingValue('folder', V) and TomlString(V, S) then
+    Result := S;
+end;
+
+function IsFullPath(const Dir: String): Boolean;
+begin
+  Result := ((Length(Dir) >= 3) and (Copy(Dir, 2, 2) = ':\')) or (Copy(Dir, 1, 2) = '\\');
+end;
+
+{ DefaultFolder is the folder offered on the configuration folder page: the
+  one the settings name when it is there, so a player who already uses
+  Commander keeps theirs, otherwise Documents\Commander. }
+function DefaultFolder: String;
+begin
+  Result := SettingsFolder;
+  if not IsFullPath(Result) or not DirExists(Result) then
+    Result := ExpandConstant('{userdocs}\Commander');
+end;
+
+{ RunNames reports whether the Run value Commander starts Exe. Commander
+  writes the program in double quotes first. }
+function RunNames(const Exe: String): Boolean;
+var
+  V: String;
+begin
+  Result := RegQueryStringValue(HKEY_CURRENT_USER, RunKey, RunValue, V) and
+    (Pos(Lowercase('"' + Exe + '"'), Lowercase(V)) = 1);
+end;
+
+{ QuoteArg puts a folder in double quotes for Commander's command line; a
+  backslash before the closing quote is doubled, as Windows splits it. }
+function QuoteArg(const S: String): String;
+begin
+  Result := S;
+  if Copy(Result, Length(Result), 1) = '\' then
+    Result := Result + '\';
+  Result := '"' + Result + '"';
+end;
+
+function OnOff(const On: Boolean): String;
+begin
+  if On then
+    Result := 'on'
+  else
+    Result := 'off';
+end;
+
+procedure InitializeWizard;
+var
+  Reinstall: Boolean;
+  Privacy, Note: TNewStaticText;
+  V: String;
+begin
+  FolderPage := CreateInputDirPage(wpInfoBefore, 'Configuration folder',
+    'Where Commander keeps your buttons, pictures and settings.',
+    'Commander uses this folder. If it does not exist, it is created. A folder you already use stays as it is.',
+    False, '');
+  FolderPage.Add('');
+  FolderPage.Values[0] := DefaultFolder;
+
+  StartPage := CreateCustomPage(FolderPage.ID, 'Start with Windows', '');
+
+  AutostartBox := TNewCheckBox.Create(StartPage);
+  AutostartBox.Top := 0;
+  AutostartBox.Width := StartPage.SurfaceWidth;
+  AutostartBox.Height := ScaleY(17);
+  AutostartBox.Caption := 'Start Commander when I sign in to Windows';
+  AutostartBox.Parent := StartPage.Surface;
+
+  UpdatesBox := TNewCheckBox.Create(StartPage);
+  UpdatesBox.Top := AutostartBox.Top + AutostartBox.Height + ScaleY(16);
+  UpdatesBox.Width := StartPage.SurfaceWidth;
+  UpdatesBox.Height := ScaleY(17);
+  UpdatesBox.Caption := 'Check for updates';
+  UpdatesBox.Parent := StartPage.Surface;
+
+  Privacy := TNewStaticText.Create(StartPage);
+  Privacy.AutoSize := False;
+  Privacy.WordWrap := True;
+  Privacy.Left := ScaleX(18);
+  Privacy.Top := UpdatesBox.Top + UpdatesBox.Height + ScaleY(4);
+  Privacy.Width := StartPage.SurfaceWidth - Privacy.Left;
+  Privacy.Caption := 'Commander contacts one service by itself: GitHub, to check for a newer version. The request carries only the name and version of Commander.';
+  Privacy.Parent := StartPage.Surface;
+  Privacy.AdjustHeight;
+
+  Note := TNewStaticText.Create(StartPage);
+  Note.AutoSize := False;
+  Note.WordWrap := True;
+  Note.Top := Privacy.Top + Privacy.Height + ScaleY(24);
+  Note.Width := StartPage.SurfaceWidth;
+  Note.Caption := 'You can change this later in Commander''s Settings.';
+  Note.Parent := StartPage.Surface;
+  Note.AdjustHeight;
+
+  { A first install ticks both. A reinstall keeps Start with Windows as the
+    Run value has it for this program, and the update check as the
+    settings have it. }
+  Reinstall := RegKeyExists(HKEY_CURRENT_USER, UninstallKey);
+  AutostartBox.Checked := not Reinstall or RunNames(ExpandConstant('{autopf}\Commander\commander.exe'));
+  UpdatesBox.Checked := not Reinstall or (SettingValue('check_updates', V) and (V = 'true'));
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  Dir: String;
+begin
+  Result := True;
+  if CurPageID = FolderPage.ID then begin
+    Dir := Trim(FolderPage.Values[0]);
+    if not IsFullPath(Dir) or not (DirExists(Dir) or ForceDirectories(Dir)) then begin
+      SuppressibleMsgBox('Could not create the folder ' + Dir + '. Choose another folder.', mbError, MB_OK, IDOK);
+      Result := False;
+    end;
+  end;
+end;
+
+procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
+begin
+  Confirm := False;
+  Cancel := TaskDialogMsgBox('Stop installing Commander?', 'Nothing has been installed yet.',
+    mbConfirmation, MB_OKCANCEL, ['Stop', 'Continue'], 0) = IDOK;
+end;
+
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
+  MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
+begin
+  Result := 'Commander is installed in ' + ExpandConstant('{app}') + '.';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Params: String;
+  Code: Integer;
+begin
+  if CurStep <> ssPostInstall then
+    Exit;
+  Params := '--setup ' + QuoteArg(Trim(FolderPage.Values[0])) +
+    ' --start-with-windows ' + OnOff(AutostartBox.Checked) +
+    ' --check-updates ' + OnOff(UpdatesBox.Checked);
+  Log('Running commander.exe ' + Params);
+  if not Exec(ExpandConstant('{app}\commander.exe'), Params, '', SW_HIDE, ewWaitUntilTerminated, Code) then
+    Log('commander.exe --setup did not start: ' + SysErrorMessage(Code))
+  else if Code <> 0 then
+    Log('commander.exe --setup ended with ' + IntToStr(Code) + '; Commander''s log says why');
+end;
+
+{ SafeToDelete keeps the uninstaller from offering a folder that is more
+  than a configuration folder: a drive, the user's own folders or the
+  program's. }
+function SafeToDelete(const Dir: String): Boolean;
+var
+  D: String;
+begin
+  D := RemoveBackslashUnlessRoot(Dir);
+  Result := IsFullPath(D) and (Length(D) > 3) and DirExists(D) and
+    (CompareText(D, RemoveBackslash(ExpandConstant('{%USERPROFILE}'))) <> 0) and
+    (CompareText(D, RemoveBackslash(ExpandConstant('{userdocs}'))) <> 0) and
+    (CompareText(D, RemoveBackslash(ExpandConstant('{userdesktop}'))) <> 0) and
+    (CompareText(D, RemoveBackslash(ExpandConstant('{userappdata}'))) <> 0) and
+    (CompareText(D, RemoveBackslash(ExpandConstant('{localappdata}'))) <> 0) and
+    (CompareText(D, RemoveBackslash(ExpandConstant('{app}'))) <> 0);
+end;
+
+{ Recycle moves a folder to the Recycle Bin, so a wrong click can be undone.
+  Windows warns before it deletes a folder the Recycle Bin cannot take. }
+procedure Recycle(const Dir: String);
+var
+  Op: TSHFileOpStruct;
+  Res: Integer;
+begin
+  if not DirExists(Dir) then
+    Exit;
+  Op.Wnd := 0;
+  Op.wFunc := FO_DELETE;
+  { Double zero at the end: a list of one name. }
+  Op.pFrom := RemoveBackslashUnlessRoot(Dir) + #0;
+  Op.pTo := '';
+  Op.fFlags := FOF_ALLOWUNDO or FOF_NOCONFIRMATION or FOF_WANTNUKEWARNING;
+  Op.fAnyOperationsAborted := 0;
+  Op.hNameMappings := 0;
+  Op.lpszProgressTitle := '';
+  Res := SHFileOperation(Op);
+  if Res <> 0 then
+    Log('Could not move ' + Dir + ' to the Recycle Bin: ' + IntToStr(Res));
+end;
+
+{ AskWhatToDelete asks whether the configuration folder goes too, focus on
+  Keep folder, and whether Commander's settings and logs go; both are kept
+  unless the player says otherwise. Nothing is asked when the uninstall is
+  silent or the settings name no folder that may be deleted. }
+procedure AskWhatToDelete;
+var
+  Folder: String;
+  Form: TSetupForm;
+  Instruction, Text: TNewStaticText;
+  OwnBox: TNewCheckBox;
+  DeleteButton, KeepButton: TNewButton;
+  W: Integer;
+begin
+  ConfigToDelete := '';
+  DeleteOwn := False;
+  if UninstallSilent then
+    Exit;
+  Folder := RemoveBackslashUnlessRoot(SettingsFolder);
+  if not SafeToDelete(Folder) then
+    Exit;
+  Form := CreateCustomForm(ScaleX(440), ScaleY(200), False, False);
+  try
+    Form.Caption := 'Commander';
+
+    Instruction := TNewStaticText.Create(Form);
+    Instruction.AutoSize := False;
+    Instruction.WordWrap := True;
+    Instruction.Left := ScaleX(16);
+    Instruction.Top := ScaleY(16);
+    Instruction.Width := Form.ClientWidth - ScaleX(32);
+    Instruction.Font.Style := [fsBold];
+    Instruction.Caption := 'Also delete your configuration folder?';
+    Instruction.Parent := Form;
+    Instruction.AdjustHeight;
+
+    Text := TNewStaticText.Create(Form);
+    Text.AutoSize := False;
+    Text.WordWrap := True;
+    Text.Left := Instruction.Left;
+    Text.Top := Instruction.Top + Instruction.Height + ScaleY(8);
+    Text.Width := Instruction.Width;
+    Text.Caption := Folder + ' holds your buttons, pictures and the saved default settings of your devices. It goes to the Recycle Bin.';
+    Text.Parent := Form;
+    Text.AdjustHeight;
+
+    OwnBox := TNewCheckBox.Create(Form);
+    OwnBox.Left := Instruction.Left;
+    OwnBox.Top := Text.Top + Text.Height + ScaleY(16);
+    OwnBox.Width := Instruction.Width;
+    OwnBox.Height := ScaleY(17);
+    OwnBox.Caption := 'Also delete Commander''s settings and logs';
+    OwnBox.Checked := False;
+    OwnBox.Parent := Form;
+
+    DeleteButton := TNewButton.Create(Form);
+    DeleteButton.Caption := 'Delete folder';
+    DeleteButton.ModalResult := mrOk;
+    DeleteButton.Height := ScaleY(23);
+    DeleteButton.Parent := Form;
+
+    KeepButton := TNewButton.Create(Form);
+    KeepButton.Caption := 'Keep folder';
+    KeepButton.ModalResult := mrCancel;
+    KeepButton.Cancel := True;
+    KeepButton.Default := True;
+    KeepButton.Height := ScaleY(23);
+    KeepButton.Parent := Form;
+
+    W := Form.CalculateButtonWidth([DeleteButton.Caption, KeepButton.Caption]);
+    DeleteButton.Width := W;
+    KeepButton.Width := W;
+    KeepButton.Top := OwnBox.Top + OwnBox.Height + ScaleY(24);
+    DeleteButton.Top := KeepButton.Top;
+    KeepButton.Left := Form.ClientWidth - ScaleX(16) - W;
+    DeleteButton.Left := KeepButton.Left - ScaleX(8) - W;
+    Form.ClientHeight := KeepButton.Top + KeepButton.Height + ScaleY(16);
+
+    Form.ActiveControl := KeepButton;
+    if Form.ShowModal = mrOk then
+      ConfigToDelete := Folder;
+    DeleteOwn := OwnBox.Checked;
+  finally
+    Form.Free;
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  case CurUninstallStep of
+    usUninstall:
+      begin
+        { Start with Windows goes only when it starts this program. }
+        if RunNames(ExpandConstant('{app}\commander.exe')) then
+          RegDeleteValue(HKEY_CURRENT_USER, RunKey, RunValue);
+        AskWhatToDelete;
+      end;
+    usPostUninstall:
+      begin
+        if DeleteOwn then begin
+          Recycle(ExpandConstant('{userappdata}\Commander'));
+          Recycle(ExpandConstant('{localappdata}\Commander'));
+        end;
+        if ConfigToDelete <> '' then
+          Recycle(ConfigToDelete);
+      end;
+  end;
+end;
