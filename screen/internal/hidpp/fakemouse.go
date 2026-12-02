@@ -46,6 +46,9 @@ type FakeMouse struct {
 	Mode         byte     // 01
 	Current      uint16   // 0001
 	Sectors      map[uint16][]byte
+	// Zones holds the effect ids of each zone of the RGB effects (8071),
+	// by position: 0000, 0001, 0003 and 000a for both zones, as measured.
+	Zones [][]uint16
 	// Canned holds the 16 answer bytes of other features, by id and function.
 	Canned map[uint16]map[byte][]byte
 	// Noise is put in front of every answer: other software's traffic.
@@ -77,6 +80,10 @@ var measuredFeatures = []uint16{
 	0x1811, 0x1830, 0x1890, 0x1891, 0x18a1, 0x1801, 0x18b1, 0x1df3,
 	0x1e00, 0x1eb0, 0x1863, 0x1e22,
 }
+
+// measuredEffects are the effect ids each zone of our G703 listed on
+// 2026-12-01 (rgb 2026-12-01 in docs/G703.md).
+var measuredEffects = []uint16{0x0000, 0x0001, 0x0003, 0x000a}
 
 // measuredAnswers are the answers our G703 gave on 2026-12-01
 // (g703 measure, g703-measure-2026-12-01-1.txt), the 16 parameter bytes, by
@@ -116,6 +123,7 @@ func NewFakeMouse() *FakeMouse {
 		Mode:        ModeOnboard,
 		Current:     0x0001,
 		Sectors:     map[uint16][]byte{},
+		Zones:       [][]uint16{slices.Clone(measuredEffects), slices.Clone(measuredEffects)},
 		Canned:      measuredAnswers(),
 	}
 }
@@ -267,6 +275,8 @@ func (m *FakeMouse) handle(id uint16, fn byte, p [16]byte) ([]byte, byte) {
 		}
 	case FeatureOnboardProfiles:
 		return m.onboard(fn, p)
+	case FeatureRGBEffects:
+		return m.rgb(fn, p)
 	}
 	if a, ok := m.Canned[id][fn]; ok {
 		return a, 0
@@ -324,6 +334,46 @@ func (m *FakeMouse) onboard(fn byte, p [16]byte) ([]byte, byte) {
 		}
 		copy(s[w.offset:], data)
 		m.Sectors[w.sector] = s
+		return nil, 0
+	}
+	return nil, codeInvalidFunction
+}
+
+// rgb answers the RGB effects feature: function 0 for the device, a zone
+// and an effect as our G703 answered on 2026-12-01, and function 1, which
+// lights a zone and answers nothing. The bytes after an effect's id are
+// the measured ones for effects 2 and 3, zeros for the others.
+func (m *FakeMouse) rgb(fn byte, p [16]byte) ([]byte, byte) {
+	zone, what := p[0], p[1]
+	switch fn {
+	case rgbInfo:
+		if zone == rgbAll {
+			return []byte{0xff, 0x00, byte(len(m.Zones)), 0x00, 0x0b, 0x00, 0x04}, 0
+		}
+		if int(zone) >= len(m.Zones) {
+			return nil, codeInvalidArgument
+		}
+		effects := m.Zones[zone]
+		if what == rgbAll {
+			location := uint16(zone) + 1
+			return []byte{zone, 0x00, byte(location >> 8), byte(location), byte(len(effects))}, 0
+		}
+		if int(what) >= len(effects) {
+			return nil, codeInvalidArgument
+		}
+		id := effects[what]
+		out := []byte{zone, what, byte(id >> 8), byte(id)}
+		switch id {
+		case 0x0003:
+			out = append(out, 0xc0, 0x05, 0x03, 0xe0)
+		case 0x000a:
+			out = append(out, 0xc0, 0x01, 0x1e, 0x0b)
+		}
+		return out, 0
+	case rgbZoneEffect:
+		if int(zone) >= len(m.Zones) || int(what) >= len(m.Zones[zone]) {
+			return nil, codeInvalidArgument
+		}
 		return nil, 0
 	}
 	return nil, codeInvalidFunction
