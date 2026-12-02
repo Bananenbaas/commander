@@ -72,7 +72,7 @@ func Decide(old, new *layout.Profile) Change {
 		if !ok {
 			return Apply
 		}
-		if o.Title != b.Title || o.TitleAt != b.TitleAt || o.TitleSize != b.TitleSize || o.Font != b.Font || o.Label != b.Label || o.Color != b.Color || o.Symbol != b.Symbol || o.Picture != b.Picture {
+		if o.Title != b.Title || o.TitleAt != b.TitleAt || o.TitleSize != b.TitleSize || o.Font != b.Font || o.Label != b.Label || o.Color != b.Color || o.Symbol != b.Symbol || o.Picture != b.Picture || !reflect.DeepEqual(o.Shows, b.Shows) {
 			return Apply
 		}
 		if o.Mode != b.Mode || o.State != b.State || o.Confirm != b.Confirm || !reflect.DeepEqual(o.Action, b.Action) {

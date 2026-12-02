@@ -61,6 +61,9 @@ func TestDecide(t *testing.T) {
 		{"title place", func(p *layout.Profile) { p.Buttons[0].TitleAt = picture.Place{X: 0.5, Y: 0.5, Set: true} }, Apply},
 		{"title size", func(p *layout.Profile) { p.Buttons[0].TitleSize = "large" }, Apply},
 		{"font", func(p *layout.Profile) { p.Buttons[0].Font = "Orbitron" }, Apply},
+		{"plugin value", func(p *layout.Profile) {
+			p.Buttons[0].Shows = &layout.PluginValue{Plugin: "sc", Value: "shields", Text: "{value}"}
+		}, Apply},
 		{"added", func(p *layout.Profile) {
 			p.Buttons = append(p.Buttons, layout.Button{Page: 3, Position: 0, Action: steps(t, "A")})
 		}, Apply},

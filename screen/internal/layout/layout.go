@@ -49,7 +49,22 @@ type Button struct {
 	Action         []action.Step
 	State          string        // name of a lighting state this button flips, or empty
 	Confirm        time.Duration // how long the touch must last before a tap acts; 0 = acts at once
+	Shows          *PluginValue  // the plugin value shown in place of the title; nil: the title
 }
+
+// PluginValue is a value of a plugin that a button shows.
+type PluginValue struct {
+	Plugin string // the plugin's id: its folder in plugins/
+	Value  string // the value's id
+	Text   string // what is drawn, with "{value}" replaced by the value; never ""
+}
+
+// ValueMark is what a PluginValue's Text holds where the value goes, and
+// the Text of a button that gives none.
+const ValueMark = "{value}"
+
+// maxPluginText is the longest text with the value mark a button can have.
+const maxPluginText = 64
 
 // Style is the built-in picture of the button, with sym as its symbol.
 func (b Button) Style(sym image.Image) picture.Style {
@@ -121,6 +136,10 @@ type rawButton struct {
 	Mode      string   `toml:"mode"`
 	State     string   `toml:"state"`
 	Confirm   string   `toml:"confirm"`
+
+	Plugin      string `toml:"plugin"`
+	PluginValue string `toml:"plugin_value"`
+	PluginText  string `toml:"plugin_text"`
 }
 
 // rawOf is the raw button of a button as it is written.
@@ -131,7 +150,30 @@ func rawOf(b FileButton) rawButton {
 		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font,
 		Label: b.Label, Color: b.Color, Symbol: b.Symbol, Picture: b.Picture,
 		Action: b.Action, Mode: b.Mode, State: b.State, Confirm: b.Confirm,
+		Plugin: b.Plugin, PluginValue: b.PluginValue, PluginText: b.PluginText,
 	}
+}
+
+// pluginValue reads the plugin value a button shows; nil when it shows
+// its title.
+func pluginValue(rb rawButton) (*PluginValue, error) {
+	if rb.Plugin == "" && rb.PluginValue == "" && rb.PluginText == "" {
+		return nil, nil
+	}
+	if !action.ValidID(rb.Plugin) {
+		return nil, fieldErr("plugin", fmt.Errorf("plugin %q: a plugin is named by its folder: letters, digits, - and _", rb.Plugin))
+	}
+	if !action.ValidID(rb.PluginValue) {
+		return nil, fieldErr("plugin", fmt.Errorf("plugin_value %q: a value id is letters, digits, - and _", rb.PluginValue))
+	}
+	text := rb.PluginText
+	if text == "" {
+		text = ValueMark
+	}
+	if n := len([]rune(text)); n > maxPluginText {
+		return nil, fieldErr("plugin", fmt.Errorf("plugin_text must be at most %d characters, got %d", maxPluginText, n))
+	}
+	return &PluginValue{Plugin: rb.Plugin, Value: rb.PluginValue, Text: text}, nil
 }
 
 var defaultColor = color.NRGBA{R: 0x00, G: 0xAA, B: 0xFF, A: 0xFF}
@@ -487,10 +529,14 @@ func buildButton(dir string, rb rawButton, preview bool) (Button, error) {
 	if err := titleLook(dir, rb, &b); err != nil {
 		return b, err
 	}
+	shows, err := pluginValue(rb)
+	if err != nil {
+		return b, err
+	}
+	b.Shows = shows
 	if rb.Symbol != "" && rb.Picture != "" {
 		return b, fieldErr("picture", fmt.Errorf("symbol and picture cannot both be set"))
 	}
-	var err error
 	if rb.Symbol != "" {
 		if b.Symbol, err = resolveFile(dir, "symbol", rb.Symbol); err != nil {
 			return b, fieldErr("symbol", err)
@@ -504,7 +550,9 @@ func buildButton(dir string, rb rawButton, preview bool) (Button, error) {
 	if preview {
 		return b, nil
 	}
-	if len(rb.Action) == 0 && rb.State == "" {
+	if len(rb.Action) == 0 && rb.State == "" && b.Shows == nil {
+		// A button that shows a plugin value may only tell the plugin
+		// that it was pressed.
 		return b, fieldErr("action", fmt.Errorf("action must hold at least one step"))
 	}
 	for i, s := range rb.Action {
@@ -582,7 +630,7 @@ func titleLook(dir string, rb rawButton, b *Button) error {
 // FieldError is a button error tied to the field it concerns. Its Error()
 // is Err's text, unchanged, so the messages of Load stay as they are.
 type FieldError struct {
-	Field string // "position", "title", "font", "label", "color", "symbol", "picture", "action", "mode", "state", "confirm"
+	Field string // "position", "title", "font", "label", "color", "symbol", "picture", "plugin", "action", "mode", "state", "confirm"
 	Step  int    // index into the action for Field "action" when one step is wrong, else -1
 	Err   error
 }

@@ -30,6 +30,8 @@ type stepJSON struct {
 	Run    *string  `json:"run"`
 	Args   []string `json:"args"`
 	Open   *string  `json:"open"`
+	Plugin *string  `json:"plugin"` // with Action: a Plugin action step
+	Action string   `json:"action"`
 }
 
 func (s stepJSON) MarshalJSON() ([]byte, error) {
@@ -46,6 +48,8 @@ func (s stepJSON) MarshalJSON() ([]byte, error) {
 		return json.Marshal(map[string]any{"run": *s.Run, "args": args})
 	case s.Open != nil:
 		return json.Marshal(map[string]any{"open": *s.Open})
+	case s.Plugin != nil:
+		return json.Marshal(map[string]any{"plugin": *s.Plugin, "action": s.Action})
 	}
 	return []byte("{}"), nil
 }
@@ -67,6 +71,10 @@ type buttonJSON struct {
 	Hold      bool       `json:"hold"`
 	ConfirmMs int64      `json:"confirmMs"`
 	State     string     `json:"state"`
+	// The plugin value shown in place of the title; plugin "": the title.
+	Plugin      string `json:"plugin"`
+	PluginValue string `json:"pluginValue"`
+	PluginText  string `json:"pluginText"`
 }
 
 // toStep turns a window step into the step text of a layout file.
@@ -97,8 +105,12 @@ func toStep(s stepJSON) (string, error) {
 		set++
 		st = action.Open{Target: *s.Open}
 	}
+	if s.Plugin != nil {
+		set++
+		st = action.Plugin{Plugin: *s.Plugin, Action: s.Action}
+	}
 	if set != 1 {
-		return "", errors.New("a step is either keys, a wait, a program or something to open")
+		return "", errors.New("a step is either keys, a wait, a program, something to open or a plugin action")
 	}
 	return action.FormatStep(st)
 }
@@ -111,6 +123,7 @@ func toFile(b buttonJSON) (layout.FileButton, error) {
 		Page: b.Page, Position: b.Position, Title: b.Title,
 		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font, Label: b.Label,
 		Color: b.Color, Symbol: b.Symbol, Picture: b.Picture, State: b.State,
+		Plugin: b.Plugin, PluginValue: b.PluginValue, PluginText: b.PluginText,
 	}
 	for i, s := range b.Steps {
 		text, err := toStep(s)
@@ -135,6 +148,7 @@ func fromFile(fb layout.FileButton) (buttonJSON, error) {
 		TitleX: fb.TitleX, TitleY: fb.TitleY, TitleSize: fb.TitleSize, Font: fb.Font, Label: fb.Label,
 		Color: strings.ToUpper(fb.Color), Symbol: fb.Symbol, Picture: fb.Picture,
 		Steps: []stepJSON{}, Hold: fb.Mode == "hold", State: fb.State,
+		Plugin: fb.Plugin, PluginValue: fb.PluginValue, PluginText: fb.PluginText,
 	}
 	for i, text := range fb.Action {
 		st, err := action.ParseStep(text)
@@ -157,6 +171,9 @@ func fromFile(fb layout.FileButton) (buttonJSON, error) {
 		case action.Open:
 			t := v.Target
 			b.Steps = append(b.Steps, stepJSON{Open: &t})
+		case action.Plugin:
+			p := v.Plugin
+			b.Steps = append(b.Steps, stepJSON{Plugin: &p, Action: v.Action})
 		default:
 			return b, &layout.FieldError{Field: "action", Step: i, Err: fmt.Errorf("unknown step %q", text)}
 		}

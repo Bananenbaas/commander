@@ -52,6 +52,12 @@ type FileButton struct {
 	Mode      string   `toml:"mode,omitempty"`
 	State     string   `toml:"state,omitempty"`
 	Confirm   string   `toml:"confirm,omitempty"`
+	// The plugin value the button shows in place of its title: the
+	// plugin's id (its folder in plugins/), the value's id, and the text
+	// with "{value}" in it ("" is "{value}"). All three empty: the title.
+	Plugin      string `toml:"plugin,omitempty"`
+	PluginValue string `toml:"plugin_value,omitempty"`
+	PluginText  string `toml:"plugin_text,omitempty"`
 }
 
 // GameFile is one file of games/ as it is written.

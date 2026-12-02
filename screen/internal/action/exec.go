@@ -31,6 +31,9 @@ type Executor struct {
 	In    Injector
 	L     Launcher
 	Sleep func(time.Duration) // time.Sleep when nil
+	// Plugin hands a Plugin step to the plugin; nil: such a step fails. It
+	// must not wait for the plugin to act.
+	Plugin func(plugin, action string) error
 
 	mu   sync.Mutex
 	held []Key
@@ -65,6 +68,12 @@ func (e *Executor) Tap(steps []Step) error {
 			err = e.L.Run(s.Program, s.Args)
 		case Open:
 			err = e.L.Open(s.Target)
+		case Plugin:
+			if e.Plugin == nil {
+				err = errNoPlugins
+			} else {
+				err = e.Plugin(s.Plugin, s.Action)
+			}
 		}
 		if err != nil {
 			return err

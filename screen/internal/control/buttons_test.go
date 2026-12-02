@@ -307,6 +307,30 @@ func TestButtonRoundTrip(t *testing.T) {
 	}
 }
 
+// TestPluginButtonRoundTrip: the plugin value a button shows and a Plugin
+// action step go to the window and back unchanged.
+func TestPluginButtonRoundTrip(t *testing.T) {
+	fb := layout.FileButton{
+		Page: 1, Position: 2, Plugin: "sc", PluginValue: "shields", PluginText: "S {value}",
+		Action: []string{"plugin sc gear"},
+	}
+	b, err := fromFile(fb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.Plugin != "sc" || b.PluginValue != "shields" || b.PluginText != "S {value}" || len(b.Steps) != 1 || *b.Steps[0].Plugin != "sc" || b.Steps[0].Action != "gear" {
+		t.Fatalf("fromFile: %+v", b)
+	}
+	raw, _ := json.Marshal(b.Steps[0])
+	if string(raw) != `{"action":"gear","plugin":"sc"}` {
+		t.Errorf("plugin step: %s", raw)
+	}
+	back, err := toFile(b)
+	if err != nil || !reflect.DeepEqual(back, fb) {
+		t.Errorf("toFile: %+v, %v\nwant %+v", back, err, fb)
+	}
+}
+
 func TestToFileBadStep(t *testing.T) {
 	_, err := toFile(buttonJSON{Steps: []stepJSON{{Keys: []string{"Nope"}}}})
 	fe, ok := err.(*layout.FieldError)

@@ -53,6 +53,10 @@ type PadButton struct {
 	Action    []string `toml:"action,omitempty"`
 	Mode      string   `toml:"mode,omitempty"`
 	Confirm   string   `toml:"confirm,omitempty"`
+	// As in FileButton.
+	Plugin      string `toml:"plugin,omitempty"`
+	PluginValue string `toml:"plugin_value,omitempty"`
+	PluginText  string `toml:"plugin_text,omitempty"`
 }
 
 // Encode returns the file as TOML: Header, a blank line, then the tables.
@@ -76,6 +80,7 @@ func (b PadButton) File() FileButton {
 		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font,
 		Label: b.Label, Color: b.Color,
 		Symbol: b.Symbol, Picture: b.Picture, Action: b.Action, Mode: b.Mode, Confirm: b.Confirm,
+		Plugin: b.Plugin, PluginValue: b.PluginValue, PluginText: b.PluginText,
 	}
 }
 
@@ -87,6 +92,7 @@ func PadButtonOf(b FileButton) PadButton {
 		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font,
 		Label: b.Label, Color: b.Color,
 		Symbol: b.Symbol, Picture: b.Picture, Action: b.Action, Mode: b.Mode, Confirm: b.Confirm,
+		Plugin: b.Plugin, PluginValue: b.PluginValue, PluginText: b.PluginText,
 	}
 }
 
