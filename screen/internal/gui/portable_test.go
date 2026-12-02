@@ -8,7 +8,7 @@ import (
 )
 
 // TestPortableLine keeps the line Settings shows under the configuration
-// folder of a portable Commander, as the owner approved it
+// folder of a portable Commander, as approved
 // (docs/design/installer-portable.md), shown only when the settings say so.
 func TestPortableLine(t *testing.T) {
 	const text = "Portable: Commander keeps its settings and log in this folder."

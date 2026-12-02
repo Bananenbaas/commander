@@ -2069,7 +2069,7 @@
 
   function settingsPage() {
     // The line under the configuration folder of a portable Commander, as
-    // the owner approved it in docs/design/installer-portable.md.
+    // approved in docs/design/installer-portable.md.
     var PORTABLE_NOTE = "Portable: Commander keeps its settings and log in this folder.";
     var out = head("Settings");
     var s = app.settings;
