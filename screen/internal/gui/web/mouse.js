@@ -60,6 +60,16 @@
   var FAST = "Fast";
   var BRIGHTNESS = "Brightness";
   var SAME_AS_LOGO = "Same as the logo";
+  // The two parts of the tab: the lighting in use, and the lighting while
+  // the mouse lies still, as approved in docs/design/g703-lighting.md.
+  var IN_USE = "In use";
+  var STILL = "While lying still";
+  var STILL_NOTE = "After about a minute without moving, the G703 switches to this lighting. When you move it, the lighting in use comes back.";
+  var STILL_KINDS = [
+    { kind: "dimmed", label: "Dimmed" },
+    { kind: "own", label: "Lighting of its own" },
+    { kind: "off", label: EFFECTS[0].label } // Off
+  ];
   var DYNAMIC_LIGHTING = "While Windows Dynamic Lighting is on, it controls the lighting of the G703 instead. It is in the Windows settings under Personalization.";
   var CYCLE_SLOW = 20; // seconds per colour cycle at the slow end of the slider
   var CYCLE_FAST = 1;
@@ -228,7 +238,25 @@
         return false;
       }
     }
-    return sameLighting(a.lighting, b.lighting);
+    return sameLighting(a.lighting, b.lighting) && sameStill(a.still, b.still);
+  }
+
+  // sameStill: two settings of the lighting while still light the same:
+  // Dimmed by its brightness, a lighting of its own by its zones.
+  function sameStill(a, b) {
+    if (!a || !b) {
+      return !a === !b;
+    }
+    if (a.kind !== b.kind) {
+      return false;
+    }
+    switch (a.kind) {
+      case "dimmed":
+        return a.brightness === b.brightness;
+      case "own":
+        return sameLighting(a.zones, b.zones);
+    }
+    return true;
   }
 
   // sameZone: two zones of the lighting light the same: the fields of
@@ -428,6 +456,7 @@
     bindingLine: bindingLine,
     sameProfile: sameProfile,
     sameZone: sameZone,
+    sameStill: sameStill,
     wheelLikeLogo: wheelLikeLogo,
     cycleLine: cycleLine,
     breathLine: breathLine,
@@ -464,6 +493,7 @@
       rec: -1, // the button a key is recorded for
       recError: {}, // button: why the last recorded chord cannot be used
       same: false, // the scroll wheel follows the logo
+      stillSame: false, // the same, in the lighting of its own while still
       wasDirty: false
     };
 
@@ -776,35 +806,74 @@
       return [list];
     }
 
-    // The Lighting tab: the logo and the scroll wheel. The draft holds both
-    // zones; while the scroll wheel follows the logo it is a copy of it.
+    // The Lighting tab: the logo and the scroll wheel in use, and while the
+    // mouse lies still. The draft holds both zones of each part (part "use"
+    // or "still"); while the scroll wheel follows the logo it is a copy of
+    // it.
 
-    function zones() {
-      var z = pg.draft && pg.draft.lighting;
+    function zonesOf(z) {
       return Array.isArray(z) && z.length === 2 && z[0] && z[1] ? z : null;
     }
 
-    function setZone(i, f) {
-      var z = zones();
+    function zones(part) {
+      if (part === "still") {
+        return zonesOf(pg.draft && pg.draft.still && pg.draft.still.zones);
+      }
+      return zonesOf(pg.draft && pg.draft.lighting);
+    }
+
+    // heldZone is zone i of a part as the mouse holds it.
+    function heldZone(part, i) {
+      var p = profile();
+      var z = part === "still" ? zonesOf(p && p.still && p.still.zones) : zonesOf(p && p.lighting);
+      return z ? z[i] : null;
+    }
+
+    function following(part) {
+      return part === "still" ? pg.stillSame : pg.same;
+    }
+
+    // follow sets whether the scroll wheel follows the logo in each part,
+    // from the draft as it is.
+    function follow() {
+      pg.same = wheelLikeLogo(zones("use"));
+      pg.stillSame = wheelLikeLogo(zones("still"));
+    }
+
+    function setZone(part, i, f) {
+      var z = zones(part);
       if (locked() || !z) {
         return;
       }
       f(z[i]);
-      if (pg.same && i === 0) {
+      if (following(part) && i === 0) {
         z[1] = copy(z[0]);
       }
       changed();
     }
 
-    function setSame(on) {
-      var z = zones();
+    function setSame(part, on) {
+      var z = zones(part);
       if (locked() || !z) {
         return;
       }
-      pg.same = on;
+      if (part === "still") {
+        pg.stillSame = on;
+      } else {
+        pg.same = on;
+      }
       if (on) {
         z[1] = copy(z[0]);
       }
+      changed();
+    }
+
+    function setStill(f) {
+      var st = pg.draft && pg.draft.still;
+      if (locked() || !st) {
+        return;
+      }
+      f(st);
       changed();
     }
 
@@ -834,44 +903,49 @@
       return { input: input, value: shown };
     }
 
-    function zoneSection(i) {
-      var z = zones();
+    // zoneSection is zone i of a part: its effect, colour, speed and
+    // brightness. The keys and ids of the part in use are "mp:..." and
+    // "mp-...", those while still "mp:still:..." and "mp-still-...".
+    function zoneSection(part, i) {
+      var z = zones(part);
       var zone = z[i];
       var off = locked();
+      var pre = part === "still" ? "mp:still:" : "mp:";
+      var idp = part === "still" ? "mp-still-" : "mp-";
+      var same = following(part);
       var sec = section(ZONE_NAMES[i]);
-      var headId = "mp-zone-" + i;
+      var headId = idp + "zone-" + i;
       sec.firstChild.id = headId;
 
       if (i === 1) {
         var wrap = el("label", "bcheck");
         var box = el("input");
         box.type = "checkbox";
-        box.checked = pg.same;
+        box.checked = same;
         // The logo set in other software cannot be copied.
-        box.disabled = off || (!pg.same && z[0].effect === "other");
-        box.setAttribute("data-key", "mp:same");
+        box.disabled = off || (!same && z[0].effect === "other");
+        box.setAttribute("data-key", pre + "same");
         box.addEventListener("change", function () {
-          setSame(!!box.checked);
+          setSame(part, !!box.checked);
         });
         add(wrap, box, el("span", "", SAME_AS_LOGO));
         sec.appendChild(wrap);
-        if (pg.same) {
+        if (same) {
           return sec;
         }
       }
 
       var effRow = el("div", "row");
       var effLabel = el("span", "", EFFECT);
-      effLabel.id = "mp-effect-" + i;
+      effLabel.id = idp + "effect-" + i;
       var seg = el("div", "seg");
       seg.setAttribute("role", "group");
       seg.setAttribute("aria-labelledby", headId + " " + effLabel.id);
       EFFECTS.forEach(function (e) {
-        var s = btn("", e.label, "mp:effect:" + i + ":" + e.effect, function () {
+        var s = btn("", e.label, pre + "effect:" + i + ":" + e.effect, function () {
           if (zone.effect !== e.effect) {
-            var p = profile();
-            var held = p && Array.isArray(p.lighting) ? p.lighting[i] : null;
-            setZone(i, function (zz) {
+            var held = heldZone(part, i);
+            setZone(part, i, function (zz) {
               zz.effect = e.effect;
               zz.periodMs = fitPeriod(e.effect, zz.periodMs, held);
             });
@@ -888,13 +962,13 @@
         var colRow = el("div", "row");
         var col = el("input", "lcolor");
         col.type = "color";
-        col.id = "mp-color-" + i;
+        col.id = idp + "color-" + i;
         col.value = str(zone.color).toLowerCase() || "#ffffff";
         col.disabled = off;
-        col.setAttribute("data-key", "mp:color:" + i);
+        col.setAttribute("data-key", pre + "color:" + i);
         col.addEventListener("change", function () {
           var v = String(col.value).toUpperCase();
-          setZone(i, function (zz) {
+          setZone(part, i, function (zz) {
             zz.color = v;
           });
         });
@@ -907,11 +981,11 @@
       if (ends) {
         var speedRow = el("div", "row lrange-row");
         var speedLabel = el("label", "", SPEED);
-        speedLabel.id = "mp-speed-label-" + i;
-        var speed = slider("mp:speed:" + i, speedLabel.id, 0, ends.slow - ends.fast, periodToSlider(zone.periodMs, ends), function (v) {
+        speedLabel.id = idp + "speed-label-" + i;
+        var speed = slider(pre + "speed:" + i, speedLabel.id, 0, ends.slow - ends.fast, periodToSlider(zone.periodMs, ends), function (v) {
           return speedLine(zone.effect, v === null ? zone.periodMs : sliderToPeriod(v, ends));
         }, off, function (v) {
-          setZone(i, function (zz) {
+          setZone(part, i, function (zz) {
             zz.periodMs = sliderToPeriod(v, ends);
           });
         });
@@ -926,11 +1000,11 @@
       if (zone.effect === "color" || zone.effect === "cycle" || zone.effect === "breathing") {
         var brightRow = el("div", "row lrange-row");
         var brightLabel = el("label", "", BRIGHTNESS);
-        brightLabel.id = "mp-bright-label-" + i;
-        var bright = slider("mp:bright:" + i, brightLabel.id, 1, 100, zone.brightness, function (v) {
+        brightLabel.id = idp + "bright-label-" + i;
+        var bright = slider(pre + "bright:" + i, brightLabel.id, 1, 100, zone.brightness, function (v) {
           return brightnessLine(v === null ? zone.brightness : Math.round(Number(v)));
         }, off, function (v) {
-          setZone(i, function (zz) {
+          setZone(part, i, function (zz) {
             zz.brightness = Math.min(100, Math.max(1, Math.round(v)));
           });
         });
@@ -941,10 +1015,70 @@
       return sec;
     }
 
+    // partSection makes one part of the tab with its heading.
+    function partSection(title, id) {
+      var sec = el("section", "section mppart");
+      var head = el("h2", "", title);
+      head.id = id;
+      sec.appendChild(head);
+      return sec;
+    }
+
+    // stillPart is the lighting while the mouse lies still: the choice of
+    // Dimmed, a lighting of its own or Off, then what the choice needs.
+    function stillPart() {
+      var st = pg.draft.still;
+      var off = locked();
+      var sec = partSection(STILL, "mp-still-head");
+      sec.appendChild(el("p", "note", STILL_NOTE));
+      var choice = el("div", "bsec");
+      var seg = el("div", "seg");
+      seg.setAttribute("role", "group");
+      seg.setAttribute("aria-labelledby", "mp-still-head");
+      STILL_KINDS.forEach(function (k) {
+        var s = btn("", k.label, "mp:still:" + k.kind, function () {
+          if (st.kind !== k.kind) {
+            setStill(function (d) {
+              d.kind = k.kind;
+            });
+          }
+        });
+        s.setAttribute("aria-pressed", st.kind === k.kind ? "true" : "false");
+        s.disabled = off;
+        seg.appendChild(s);
+      });
+      choice.appendChild(seg);
+      if (st.kind === "dimmed") {
+        var row = el("div", "row lrange-row");
+        var lab = el("label", "", BRIGHTNESS);
+        lab.id = "mp-still-dim-label";
+        var dim = slider("mp:still:dim", lab.id, 1, 100, st.brightness, function (v) {
+          return brightnessLine(v === null ? st.brightness : Math.round(Number(v)));
+        }, off, function (v) {
+          setStill(function (d) {
+            d.brightness = Math.min(100, Math.max(1, Math.round(v)));
+          });
+        });
+        lab.htmlFor = dim.input.id;
+        add(row, lab, dim.input, dim.value);
+        choice.appendChild(row);
+      }
+      sec.appendChild(choice);
+      if (st.kind === "own" && zones("still")) {
+        add(sec, zoneSection("still", 0), zoneSection("still", 1));
+      }
+      return sec;
+    }
+
     function lightingTab() {
       var out = [];
-      if (zones()) {
-        out.push(zoneSection(0), zoneSection(1));
+      if (zones("use")) {
+        var use = partSection(IN_USE, "mp-use-head");
+        add(use, zoneSection("use", 0), zoneSection("use", 1));
+        out.push(use);
+      }
+      if (pg.draft.still && typeof pg.draft.still === "object") {
+        out.push(stillPart());
       }
       out.push(el("p", "note", DYNAMIC_LIGHTING));
       return out;
@@ -1162,7 +1296,7 @@
           pg.draft = null;
         } else if (!pg.draft) {
           pg.draft = copy(p);
-          pg.same = wheelLikeLogo(pg.draft.lighting);
+          follow();
         }
         if (!TABS.some(function (t) {
           return t.id === pg.tab;
@@ -1208,7 +1342,7 @@
         pg.draft = copy(profile());
         pg.view = {};
         pg.recError = {};
-        pg.same = wheelLikeLogo(pg.draft && pg.draft.lighting);
+        follow();
       }
       if (!found() || ghub()) {
         stopRecording();
@@ -1366,7 +1500,7 @@
       pg.draft = copy(profile());
       pg.view = {};
       pg.recError = {};
-      pg.same = wheelLikeLogo(pg.draft && pg.draft.lighting);
+      follow();
       changed();
     }
 

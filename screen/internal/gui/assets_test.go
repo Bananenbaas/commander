@@ -1042,10 +1042,46 @@ func TestMouseLightingTab(t *testing.T) {
 	}
 	// The speed: whole seconds, a colour cycle from 20 to 1 and a breathing
 	// from 10 to 1; the brightness 1 to 100, 0 being the effect Off.
-	for _, want := range []string{"var CYCLE_SLOW = 20;", "var CYCLE_FAST = 1;", "var BREATH_SLOW = 10;", "var BREATH_FAST = 1;", `slider("mp:bright:" + i, brightLabel.id, 1, 100,`} {
+	for _, want := range []string{"var CYCLE_SLOW = 20;", "var CYCLE_FAST = 1;", "var BREATH_SLOW = 10;", "var BREATH_FAST = 1;", `slider(pre + "bright:" + i, brightLabel.id, 1, 100,`} {
 		if !strings.Contains(js, want) {
 			t.Errorf("mouse.js lacks %s", want)
 		}
+	}
+}
+
+// TestMouseLightingWhileStill keeps the two parts of the G703's Lighting tab
+// as approved in docs/design/g703-lighting.md ("The lighting right after a
+// save, and while lying still"): In use over the zones, then While lying
+// still with its explanation, the choices Dimmed, Lighting of its own and
+// Off, Dimmed with a brightness of 1 to 100, and a lighting of its own with
+// the zones of the first part and "Same as the logo".
+func TestMouseLightingWhileStill(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
+	for _, text := range []string{
+		"In use", "While lying still",
+		"After about a minute without moving, the G703 switches to this lighting. When you move it, the lighting in use comes back.",
+		"Dimmed", "Lighting of its own",
+	} {
+		if got := literals(t, "mouse.js", text); got != 1 {
+			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
+		}
+	}
+	for _, want := range []string{
+		`{ kind: "dimmed", label: "Dimmed" }`,
+		`{ kind: "own", label: "Lighting of its own" }`,
+		`{ kind: "off", label: EFFECTS[0].label }`,
+		`slider("mp:still:dim", lab.id, 1, 100, st.brightness,`,
+		`add(sec, zoneSection("still", 0), zoneSection("still", 1));`,
+		`add(use, zoneSection("use", 0), zoneSection("use", 1));`,
+		`return sameLighting(a.lighting, b.lighting) && sameStill(a.still, b.still);`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("mouse.js lacks %s", want)
+		}
+	}
+	// The first part comes before the second.
+	if u, s := strings.Index(js, `partSection(IN_USE,`), strings.Index(js, `out.push(stillPart());`); u < 0 || s < 0 || u > s {
+		t.Errorf("the parts are not In use, then While lying still")
 	}
 }
 

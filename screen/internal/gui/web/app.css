@@ -1740,6 +1740,13 @@ button.chip:hover { color: var(--text); }
 .mppanel .bsec > .mpother { margin: 10px 0 0; }
 .mppanel .bsec:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
 
+/* Its two parts, In use and While lying still, each under a heading of
+   its own; the explanation of the second sits between its heading and its
+   choice. */
+.mppanel > .mppart:first-child { margin-top: 0; }
+.mppanel .mppart > h2 { color: var(--text); }
+.mppanel .mppart > .note { margin: 0 0 12px; }
+
 /* While G HUB is in charge, or while the mouse is written to, the controls
    show what the mouse holds and take no change. */
 .mppanel .seg button:disabled,
