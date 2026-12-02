@@ -167,6 +167,15 @@ type Deps struct {
 	// no reports. Run writes nothing to the keyboard for a difference; what
 	// follows is the caller's.
 	Checked func(changed bool)
+	// Signals gives the plugin signals that are on, for the lighting states
+	// named after them (light.IsSignal); it is asked before every lighting
+	// frame. Nil: every such state is off.
+	Signals func() map[string]bool
+	// Pressed is told when a button that shows a plugin value is touched
+	// (down) or released, with where it is: "kb7/<game profile>/<page>.<position>".
+	// It is called from Run's goroutine and must not wait. Nil: nobody is
+	// told.
+	Pressed func(v layout.PluginValue, button string, down bool)
 }
 
 // Trace is a record of the keyboard's recent traffic.
@@ -255,8 +264,10 @@ type loop struct {
 	assumed  bool                  // the keyboard did not confirm the switch to the active profile
 
 	trace   Trace
-	ended   string    // the game's program last seen ending, until the switch that follows
-	endedAt time.Time // when it was seen ending
+	signals func() map[string]bool                 // Deps.Signals
+	pressed func(layout.PluginValue, string, bool) // Deps.Pressed
+	ended   string                                 // the game's program last seen ending, until the switch that follows
+	endedAt time.Time                              // when it was seen ending
 
 	// Lighting; eng is nil without it.
 	eng        *light.Engine
@@ -417,7 +428,7 @@ func newLoop(cfg *layout.Config, d Deps) (*loop, error) {
 		cfg: cfg, open: d.Open, status: d.Status, running: d.Running, now: d.Now, every: d.Poll, logf: d.Logf,
 		buttons: map[spot]layout.Button{}, chords: map[spot]action.Chord{}, held: map[spot]action.Chord{},
 		flips: map[spot]string{}, wasRunning: map[string]bool{}, resume: d.Resume, lockHeld: d.LockHeld,
-		recheck: d.Check, checked: d.Checked,
+		recheck: d.Check, checked: d.Checked, signals: d.Signals, pressed: d.Pressed,
 	}
 	if d.Light != nil && anyLit(cfg.Profiles) {
 		l.eng, l.keys = d.Light, d.Keys
@@ -1026,6 +1037,9 @@ func (l *loop) touch(ev proto.Touch) {
 	if !ok || (ev.Down && ev.Kind != proto.TypeApp) {
 		return
 	}
+	if b.Shows != nil && l.pressed != nil {
+		l.pressed(*b.Shows, l.place(s), ev.Down)
+	}
 	what := s.String()
 	switch {
 	case b.Mode == layout.Tap:
@@ -1050,6 +1064,19 @@ func (l *loop) touch(ev proto.Touch) {
 			l.w.add(op{kind: opHoldUp, chord: c, what: what})
 		}
 	}
+}
+
+// place names a button for a plugin: "kb7/<game profile>/<page>.<position>",
+// the game profile that is active (Desktop's name while no game runs).
+func (l *loop) place(s spot) string {
+	game := l.game()
+	if game == "" {
+		game = "Desktop"
+		if l.cfg.Desktop != nil && l.cfg.Desktop.Name != "" {
+			game = l.cfg.Desktop.Name
+		}
+	}
+	return fmt.Sprintf("kb7/%s/%d.%d", game, s.page, s.position)
 }
 
 // pendingTap is the latest touch of a button with Confirm. It stays until the

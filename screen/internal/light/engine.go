@@ -3,6 +3,7 @@
 package light
 
 import (
+	"strings"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
@@ -59,6 +60,22 @@ type Engine struct {
 	presses    []Press                  // oldest first
 	count      int                      // presses with an LED since the start
 	brightness int
+	signals    map[string]bool   // the plugin signals that are on
+	signalled  map[byte][]string // per lit profile, its states that are plugin signals
+}
+
+// IsSignal reports whether a state's name is that of a plugin signal,
+// "<plugin>.<signal>": two ids (action.ValidID) with a full stop between.
+// Such a state follows the plugin, not a toggle or a screen button, and
+// is off while the plugin does not run.
+func IsSignal(name string) bool {
+	plugin, signal, ok := strings.Cut(name, ".")
+	return ok && action.ValidID(plugin) && action.ValidID(signal)
+}
+
+// SetSignals sets the plugin signals that are on; every other is off.
+func (e *Engine) SetSignals(on map[string]bool) {
+	e.signals = on
 }
 
 // NewEngine makes an engine for the lit profiles in stacks; a profile without
@@ -72,6 +89,7 @@ func NewEngine(stacks map[byte]*Stack, start time.Time) *Engine {
 		toggles:    map[byte][]toggle{},
 		down:       map[action.Key]time.Time{},
 		brightness: 100,
+		signalled:  map[byte][]string{},
 	}
 	for p, s := range stacks {
 		if s == nil {
@@ -80,6 +98,11 @@ func NewEngine(stacks map[byte]*Stack, start time.Time) *Engine {
 		e.stacks[p] = s
 		e.states[p] = map[string]bool{}
 		e.Start(p)
+		for _, d := range s.states {
+			if IsSignal(d.Name) {
+				e.signalled[p] = append(e.signalled[p], d.Name)
+			}
+		}
 		for _, d := range s.states {
 			if d.Toggle == nil || len(d.Toggle.Keys) == 0 {
 				continue
@@ -272,7 +295,24 @@ func (e *Engine) Payload(at time.Time) *proto.LightPayload {
 		return nil
 	}
 	e.prune(at)
-	return e.payload(s, at.Sub(e.start), &Input{Presses: e.presses, States: e.states[e.active]})
+	return e.payload(s, at.Sub(e.start), &Input{Presses: e.presses, States: e.statesOf(e.active)})
+}
+
+// statesOf is the value of each state of profile p: the plugin signals as
+// SetSignals gave them, the other states as they are.
+func (e *Engine) statesOf(p byte) map[string]bool {
+	names := e.signalled[p]
+	if len(names) == 0 {
+		return e.states[p]
+	}
+	out := make(map[string]bool, len(e.states[p]))
+	for k, v := range e.states[p] {
+		out[k] = v
+	}
+	for _, n := range names {
+		out[n] = e.signals[n]
+	}
+	return out
 }
 
 // Rest renders profile p as it should stay when the stream stops: at t = 0,

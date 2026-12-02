@@ -24,6 +24,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
+	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/store"
@@ -85,6 +86,10 @@ type Deps struct {
 	// again, after a save of the DisplayPad; nil: Commander has no
 	// DisplayPad loop, its calls are refused and state() lists none.
 	PadReload func()
+
+	// Plugins are Commander's plugins; nil: none, setPlugin is refused and
+	// the lists are empty.
+	Plugins Plugins
 }
 
 // Service answers the window's calls and queues its events.
@@ -116,6 +121,10 @@ type Service struct {
 	// connected in this process; also guarded by mu.
 	pad     displaypad.Status
 	padSeen bool
+
+	// pluginMark is the plugins as the last state event that PluginsChanged
+	// queued saw them, as JSON; also guarded by mu.
+	pluginMark string
 
 	wake    chan struct{} // capacity 1: SetState signals the worker
 	done    chan struct{} // closed by Close
@@ -581,6 +590,11 @@ type stateInfo struct {
 	KB7       kb7Info       `json:"kb7"`
 	// DisplayPad is there when Commander has a DisplayPad loop.
 	DisplayPad *padInfo `json:"displaypad,omitempty"`
+	// PluginRedraw: the work on the keyboard sends the pictures of plugin
+	// values again; nobody asked for it, so the window is not held for it.
+	PluginRedraw bool `json:"pluginRedraw"`
+	// Plugins are the plugins found, with their status.
+	Plugins []plugin.Info `json:"plugins"`
 }
 
 func (s *Service) state(st supervisor.State) stateInfo {
@@ -601,10 +615,12 @@ func (s *Service) state(st supervisor.State) stateInfo {
 			Changed:   st.Changed,
 			ChangedBy: st.ChangedBy,
 		},
-		Folder:   s.d.Dir,
-		Profiles: []profileInfo{},
-		Games:    []gameInfo{},
-		Desktop:  desktopInfo{Name: "Desktop"},
+		Folder:       s.d.Dir,
+		Profiles:     []profileInfo{},
+		Games:        []gameInfo{},
+		Desktop:      desktopInfo{Name: "Desktop"},
+		PluginRedraw: st.Phase == supervisor.Applying && st.Redraw,
+		Plugins:      s.pluginList(),
 	}
 	out.ErrorFrom = s.errorFrom(st)
 	if out.Keyboard.Connected {
@@ -715,6 +731,9 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 		// The window asks for the state when it opens: the sidebar learns
 		// from one ping whether the mouse is there.
 		s.checkMouse()
+		if s.d.Plugins != nil {
+			s.d.Plugins.Refresh() // a plugin folder added since
+		}
 		return s.state(st), nil
 	case "settings":
 		return s.settings()
@@ -834,6 +853,10 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 		return s.saveMouse(args)
 	case "restoreMouseDefaults":
 		return s.restoreMouseDefaults(args)
+	case "plugins":
+		return s.pluginsCall()
+	case "setPlugin":
+		return s.setPlugin(args)
 	case "openFolder":
 		if err := s.d.Open(s.d.Dir); err != nil {
 			return nil, fmt.Errorf("openFolder: %w", err)

@@ -36,6 +36,11 @@ type harness struct {
 	running  map[string]bool
 	setup    *Setup
 	statuses []Status
+
+	// Plugins, set by prepare; nil without them.
+	look    func(layout.Button) layout.Button
+	values  chan struct{}
+	pressed func(layout.PluginValue, string, bool)
 }
 
 func start(t *testing.T, setup *Setup, prepare func(h *harness)) *harness {
@@ -74,10 +79,13 @@ func start(t *testing.T, setup *Setup, prepare func(h *harness)) *harness {
 			defer h.mu.Unlock()
 			h.statuses = append(h.statuses, s)
 		},
-		Logf:   t.Logf,
-		Poll:   20 * time.Millisecond,
-		Retry:  60 * time.Millisecond,
-		Answer: 80 * time.Millisecond,
+		Logf:    t.Logf,
+		Poll:    20 * time.Millisecond,
+		Retry:   60 * time.Millisecond,
+		Answer:  80 * time.Millisecond,
+		Look:    h.look,
+		Values:  h.values,
+		Pressed: h.pressed,
 	}
 	go func() {
 		defer close(h.done)

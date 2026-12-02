@@ -67,7 +67,24 @@ type Deps struct {
 	// is started again (5 s), Answer the longest wait for an answer
 	// (AnswerTimeout).
 	Poll, Retry, Answer time.Duration
+	// Look is a button as it is drawn now: one that shows a plugin value
+	// with that value in it (plugin.Manager.Fill). Nil: every button as it
+	// is.
+	Look func(layout.Button) layout.Button
+	// Values brings a signal when plugin values changed: the keys whose
+	// pictures changed are sent again, each at most once per KeyGap. Nil:
+	// never.
+	Values <-chan struct{}
+	// Pressed is told when a button that shows a plugin value is pressed
+	// (down) or released, with where it is:
+	// "displaypad/<game profile>/<position>". It is called from Run's
+	// goroutine and must not wait. Nil: nobody is told.
+	Pressed func(v layout.PluginValue, button string, down bool)
 }
+
+// KeyGap is the least time between two pictures of one key sent because a
+// plugin value changed: at most 4 a second.
+const KeyGap = 250 * time.Millisecond
 
 const (
 	defaultPoll  = 2 * time.Second
@@ -98,8 +115,10 @@ type loop struct {
 	order    []string  // the games' programs that run, most recently started first
 	shown    string    // the file of displaypad/ whose pictures the keys show; "" when not known
 	sent     [Keys][32]byte
-	have     [Keys]bool // sent[k] is what key k shows
-	bright   int        // the brightness sent since the start; -1 none
+	have     [Keys]bool      // sent[k] is what key k shows
+	sentAt   [Keys]time.Time // when key k's picture was last sent
+	redrawAt time.Time       // when keys held back by KeyGap are due; zero for none
+	bright   int             // the brightness sent since the start; -1 none
 	down     [Keys]bool
 	held     map[int]action.Chord
 	confirm  *pending
@@ -131,7 +150,10 @@ type pending struct {
 // Desktop's. When the buttons shown change to another game profile's all
 // twelve are sent again; after a Reload the ones that changed. A key press runs the
 // button's steps (a Hold button holds its keys until the key is released, a
-// button with Confirm runs them once it was held that long).
+// button with Confirm runs them once it was held that long). A button that
+// shows a plugin value is drawn through Look; when Values signals, the
+// keys whose pictures changed are sent again, each at most once per
+// KeyGap, and its presses and releases go to Pressed.
 //
 // When Windows locks the DisplayPad is started again, the panel goes black
 // and the lock picture is drawn over it; when it unlocks the panel goes
@@ -184,6 +206,14 @@ func Run(ctx context.Context, d Deps) error {
 		if until, ok := l.confirmDue(); ok {
 			wait = min(wait, until)
 		}
+		if !l.redrawAt.IsZero() {
+			until := time.Until(l.redrawAt)
+			if until <= 0 {
+				l.refresh()
+				continue
+			}
+			wait = min(wait, until)
+		}
 		l.read(wait)
 	}
 	return nil
@@ -228,6 +258,8 @@ func (l *loop) events() {
 		select {
 		case <-l.d.Reload:
 			l.reloaded()
+		case <-l.d.Values:
+			l.refresh()
 		case locked, ok := <-l.d.Locks:
 			if !ok {
 				l.d.Locks = nil
@@ -249,6 +281,8 @@ func (l *loop) idle(ctx context.Context, d time.Duration) {
 	case <-t.C:
 	case <-l.d.Reload:
 		l.reloaded()
+	case <-l.d.Values:
+		l.refresh()
 	case locked, ok := <-l.d.Locks:
 		if !ok {
 			l.d.Locks = nil
@@ -483,28 +517,76 @@ func (l *loop) brightness() bool {
 // all false those that differ from what the keys show.
 func (l *loop) sendKeys(file string, all bool) {
 	l.shown = ""
+	l.redrawAt = time.Time{}
 	for k := 0; k < Keys; k++ {
-		img, err := KeyPicture(l.buttonIn(file, k))
-		if err != nil {
-			l.logf("DisplayPad position %d: the picture cannot be drawn, the key goes black: %v", k, err)
-			img = nil
-		}
-		data := keyData(img)
-		sum := sha256.Sum256(data)
+		data, sum := l.keyImage(file, k)
 		if !all && l.have[k] && l.sent[k] == sum {
 			continue
 		}
-		l.have[k] = false
-		if err := l.image(keyCommand(k), data); err != nil {
-			l.fail("sending the pictures", err)
+		if !l.sendKey(k, data, sum) {
 			l.report()
 			return
 		}
-		l.sent[k], l.have[k] = sum, true
 	}
 	l.shown = file
 	l.failed = false
 	l.report()
+}
+
+// keyImage is the image data of key k of file, as it is drawn now, and
+// its hash.
+func (l *loop) keyImage(file string, k int) ([]byte, [32]byte) {
+	b := l.buttonIn(file, k)
+	if b != nil && l.d.Look != nil {
+		drawn := l.d.Look(*b)
+		b = &drawn
+	}
+	img, err := KeyPicture(b)
+	if err != nil {
+		l.logf("DisplayPad position %d: the picture cannot be drawn, the key goes black: %v", k, err)
+		img = nil
+	}
+	data := keyData(img)
+	return data, sha256.Sum256(data)
+}
+
+// sendKey sends key k's picture. It reports false when that failed and
+// the DisplayPad was closed.
+func (l *loop) sendKey(k int, data []byte, sum [32]byte) bool {
+	l.have[k] = false
+	if err := l.image(keyCommand(k), data); err != nil {
+		l.fail("sending the pictures", err)
+		return false
+	}
+	l.sent[k], l.have[k], l.sentAt[k] = sum, true, time.Now()
+	return true
+}
+
+// refresh sends again, after plugin values changed, the pictures of the
+// keys shown that changed. A key sent less than KeyGap ago waits: it is
+// sent once its gap is over (redrawAt).
+func (l *loop) refresh() {
+	l.redrawAt = time.Time{}
+	if l.t == nil || !l.ready || l.locked || l.shown == "" {
+		return
+	}
+	file := l.shown
+	for k := 0; k < Keys; k++ {
+		data, sum := l.keyImage(file, k)
+		if l.have[k] && l.sent[k] == sum {
+			continue
+		}
+		if next := l.sentAt[k].Add(KeyGap); time.Now().Before(next) {
+			if l.redrawAt.IsZero() || next.Before(l.redrawAt) {
+				l.redrawAt = next
+			}
+			continue
+		}
+		if !l.sendKey(k, data, sum) {
+			l.report()
+			return
+		}
+	}
 }
 
 func (l *loop) buttonIn(file string, k int) *layout.Button {
@@ -635,7 +717,10 @@ func (l *loop) press(k int) {
 	if b == nil {
 		return
 	}
+	l.tell(b, k, true)
 	switch {
+	case len(b.Action) == 0:
+		// It only tells its plugin.
 	case b.Mode == layout.Hold:
 		c, ok := b.Action[0].(action.Chord)
 		if _, held := l.held[k]; ok && !held {
@@ -649,9 +734,27 @@ func (l *loop) press(k int) {
 	}
 }
 
+// tell tells the plugin of a button that shows a plugin value that it was
+// pressed or released.
+func (l *loop) tell(b *layout.Button, k int, down bool) {
+	if b.Shows == nil || l.d.Pressed == nil {
+		return
+	}
+	game := "Desktop"
+	if g := l.game(); g != nil {
+		game = g.Name
+	}
+	l.d.Pressed(*b.Shows, fmt.Sprintf("displaypad/%s/%d", game, k), down)
+}
+
 func (l *loop) release(k int) {
 	if l.confirm != nil && l.confirm.key == k {
 		l.confirm = nil
+	}
+	if !l.locked {
+		if b := l.buttonAt(k); b != nil {
+			l.tell(b, k, false)
+		}
 	}
 	if c, ok := l.held[k]; ok {
 		delete(l.held, k)

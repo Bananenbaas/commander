@@ -12,6 +12,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
+	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/session"
 )
@@ -23,23 +24,37 @@ const padStopWait = 5 * time.Second
 // pad is the DisplayPad's loop in Commander: a loop of its own, apart from
 // the KB7's, with its own step runner.
 type pad struct {
-	dir    string
-	logf   func(string, ...any)
-	reload chan struct{}
-	locks  chan bool
-	cancel context.CancelFunc
-	done   chan struct{}
-	steps  *run.Steps
+	dir     string
+	logf    func(string, ...any)
+	reload  chan struct{}
+	values  chan struct{}
+	locks   chan bool
+	cancel  context.CancelFunc
+	done    chan struct{}
+	steps   *run.Steps
+	plugins *plugin.Manager
 }
 
-func newPad(dir string, logf func(string, ...any)) *pad {
-	return &pad{dir: dir, logf: logf, reload: make(chan struct{}, 1), locks: make(chan bool, 16), done: make(chan struct{})}
+func newPad(dir string, plugins *plugin.Manager, logf func(string, ...any)) *pad {
+	return &pad{
+		dir: dir, logf: logf, plugins: plugins,
+		reload: make(chan struct{}, 1), values: make(chan struct{}, 1), locks: make(chan bool, 16), done: make(chan struct{}),
+	}
 }
 
 // Reload has the loop read the configuration again; it never blocks.
 func (p *pad) Reload() {
 	select {
 	case p.reload <- struct{}{}:
+	default: // one is waiting already
+	}
+}
+
+// Values has the loop draw again the keys whose plugin values changed; it
+// never blocks.
+func (p *pad) Values() {
+	select {
+	case p.values <- struct{}{}:
 	default: // one is waiting already
 	}
 }
@@ -77,7 +92,7 @@ func (p *pad) start(status func(displaypad.Status)) {
 		p.logf("DisplayPad: buttons cannot press keys: %v", err)
 		inj = noKeys{}
 	}
-	p.steps = run.StartSteps(&action.Executor{In: inj, L: action.NewLauncher(), Sleep: time.Sleep}, p.logf)
+	p.steps = run.StartSteps(&action.Executor{In: inj, L: action.NewLauncher(), Sleep: time.Sleep, Plugin: p.plugins.Action}, p.logf)
 	go func() {
 		defer close(p.done)
 		err := displaypad.Run(ctx, displaypad.Deps{
@@ -88,6 +103,11 @@ func (p *pad) start(status func(displaypad.Status)) {
 			Locks:  p.locks,
 			Status: status,
 			Logf:   p.logf,
+			Look:   p.plugins.Fill,
+			Values: p.values,
+			Pressed: func(v layout.PluginValue, button string, down bool) {
+				p.plugins.Press(v.Plugin, v.Value, button, down)
+			},
 		})
 		if err != nil {
 			p.logf("DisplayPad: %v", err)

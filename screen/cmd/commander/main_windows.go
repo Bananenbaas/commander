@@ -23,6 +23,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/autostart"
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/icon"
+	"github.com/Bananenbaas/commander/screen/internal/layout"
+	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/startenv"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
@@ -112,9 +114,19 @@ func commander(args []string) int {
 		})
 	}
 	prev := supervisor.State{Phase: supervisor.Starting, Run: run.Status{Profile: -1}}
+	// The plugins and the DisplayPad's loop are made once the folder is
+	// known; the supervisor only calls them from Serve on.
+	var plugins *plugin.Manager
+	var dp *pad
 	opts := supervisor.Options{
 		Logf:    logf,
 		Version: version,
+		Fill:    func(c *layout.Config) *layout.Config { return plugins.FillConfig(c) },
+		Plugin:  func(p, a string) error { return plugins.Action(p, a) },
+		Signals: func() map[string]bool { return plugins.Signals() },
+		Pressed: func(v layout.PluginValue, button string, down bool) {
+			plugins.Press(v.Plugin, v.Value, button, down)
+		},
 		OnState: func(st supervisor.State) {
 			defer func() {
 				if v := recover(); v != nil {
@@ -151,6 +163,15 @@ func commander(args []string) int {
 	}
 	dir = sup.Dir()
 	logf("configuration folder: %s", dir)
+	plugins = plugin.New(plugin.Options{
+		Dir: dir, Version: version, Logf: logf,
+		// Started below, once dp and svc are there.
+		OnChange: func() {
+			sup.Redraw()
+			dp.Values()
+			svc.PluginsChanged()
+		},
+	})
 
 	exe, err := os.Executable()
 	if err != nil {
@@ -213,9 +234,12 @@ func commander(args []string) int {
 	// The window: a listener on the user's pipe, served one window at a
 	// time. Without the listener the tray works as before.
 	// The DisplayPad has a loop of its own, apart from the KB7's.
-	dp := newPad(dir, logf)
-	svc = control.New(controlDeps(updCtx, exe, dir, upd, sup, served, dp.Reload, logf))
+	dp = newPad(dir, plugins, logf)
+	svc = control.New(controlDeps(updCtx, exe, dir, upd, sup, served, dp.Reload, plugins, logf))
 	dp.start(svc.SetPad)
+	// The plugins that are on start now; they end with Commander.
+	plugins.Start()
+	defer plugins.Close()
 	win := newWindowServer(svc, exe, logf)
 	tr, err = tray.Run(ctx, tray.Options{
 		Icon:       normal,
@@ -291,6 +315,9 @@ func commander(args []string) int {
 	win.stop()
 	// The DisplayPad is closed and its buttons let go of their keys.
 	dp.stop()
+	// The plugins get their input closed, and are killed when they do not
+	// end within plugin.Grace.
+	plugins.Close()
 	// Serve has given back the locks by now, so for a moment another
 	// Commander or kb7screen run can take the keyboard while this icon is
 	// still in the notification area. That is harmless: this one no longer

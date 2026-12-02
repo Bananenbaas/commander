@@ -236,6 +236,9 @@ func (l *loop) frame(ctx context.Context) {
 		l.pausedAt = time.Time{}
 	}
 	next := l.nextFrame.Add(every)
+	if l.signals != nil {
+		l.eng.SetSignals(l.signals())
+	}
 	if p := l.eng.Payload(l.lightTime(l.now())); p != nil {
 		silent, err := l.stream(p)
 		if err != nil {

@@ -352,6 +352,23 @@ func TestFind(t *testing.T) {
 	}
 }
 
+// TestApprovedTexts: what a player reads of a plugin is the text of
+// docs/design/plugins.md.
+func TestApprovedTexts(t *testing.T) {
+	for got, want := range map[string]string{
+		StatusRunning:           "Running",
+		StatusStopped:           "Stopped",
+		StatusOff:               "Off",
+		StatusFailed:            "Could not start: the reason is in the log.",
+		OffText("Star Citizen"): "Star Citizen is off.",
+		NoValue:                 "-",
+	} {
+		if got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+}
+
 // TestFillFitsTheTitle: a text too long for the button is drawn small, then
 // cut.
 func TestFillFitsTheTitle(t *testing.T) {

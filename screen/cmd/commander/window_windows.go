@@ -31,6 +31,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
 	"github.com/Bananenbaas/commander/screen/internal/pipe"
+	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
@@ -301,7 +302,7 @@ func (ws *windowServer) stop() {
 // controlDeps is what the window's calls use; the settings stay in step with
 // the tray menu, which reads them anew every time it opens. served is closed
 // when the supervisor's Serve has returned.
-func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervisor.Supervisor, served <-chan struct{}, padReload func(), logf func(string, ...any)) control.Deps {
+func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervisor.Supervisor, served <-chan struct{}, padReload func(), plugins *plugin.Manager, logf func(string, ...any)) control.Deps {
 	return control.Deps{
 		Version: version,
 		Dir:     dir,
@@ -352,5 +353,7 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		Mouse: &mouse.Owner{Dir: dir, Version: version, Open: hidpp.Open, Running: procs.Running, Logf: logf},
 
 		PadReload: padReload,
+
+		Plugins: plugins,
 	}
 }

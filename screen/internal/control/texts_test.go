@@ -56,7 +56,8 @@ var forbiddenWords = []string{
 // supervisor, the errors and notes of saving the default settings and of
 // the work on the keyboard (access, apply) and on the mouse (mouse), which
 // the supervisor, the window and kb7screen pass on, the tray, its
-// notifications and tooltip (cmd/commander) and the output of kb7screen.
+// notifications and tooltip (cmd/commander), the output of kb7screen and
+// the plugins' status and the text of a button whose plugin is off (plugin).
 // Relative to this package.
 var textDirs = []string{
 	".",
@@ -67,6 +68,7 @@ var textDirs = []string{
 	"../../cmd/commander",
 	"../../cmd/kb7screen",
 	"../displaypad",
+	"../plugin",
 }
 
 // forbiddenAllowed are string literals that hold a forbidden word and are
