@@ -883,6 +883,22 @@ button.chip:hover { color: var(--text); }
   background: var(--glow);
 }
 
+/* Where a moved or copied button landed, for a moment (buttons.js
+   LANDED_MS); it fades unless reduced motion is asked for. */
+.bplace.landed {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bplace.landed { animation: place-landed 1.2s ease-out forwards; }
+}
+
+@keyframes place-landed {
+  from { outline-color: var(--accent); }
+  to { outline-color: transparent; }
+}
+
 /* A game profile's tab that takes a button dragged from the grid. */
 .chip.drop {
   outline: 2px dashed var(--accent);
@@ -915,6 +931,12 @@ button.chip:hover { color: var(--text); }
 /* The edit panel */
 
 .bpanel { color: var(--text); }
+
+/* The toggle that folds the button settings away; folded, the panel is
+   only as tall as the toggle. */
+.bpanel-toggle { display: block; margin: -4px 0 8px; }
+.bpanel:has(> .bpanel-body[hidden]) { min-height: 0; }
+.bpanel:has(> .bpanel-body[hidden]) .bpanel-toggle { margin-bottom: -4px; }
 .bpanel .note { margin: 4px 0 8px; white-space: pre-line; }
 .bpanel .note.error { color: var(--bad); }
 

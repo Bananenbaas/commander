@@ -331,6 +331,38 @@
   var COPY_TO = "Copy to...";
   var MOVE_TO = "Move to...";
 
+  // The toggle that folds the button settings away, as the owner approved
+  // it on 2026-12-02, and where the window keeps the choice.
+  var HIDE_SETTINGS = "Hide button settings";
+  var SHOW_SETTINGS = "Show button settings";
+  var FOLDED_KEY = "commander.buttonSettingsCollapsed";
+
+  // readFolded is whether the button settings were folded away last; false
+  // when the window keeps nothing.
+  function readFolded() {
+    try {
+      return window.localStorage.getItem(FOLDED_KEY) === "1";
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function writeFolded(folded) {
+    try {
+      if (folded) {
+        window.localStorage.setItem(FOLDED_KEY, "1");
+      } else {
+        window.localStorage.removeItem(FOLDED_KEY);
+      }
+    } catch (e) {
+      // Not kept: the choice holds until the window closes.
+    }
+  }
+
+  // settingsFolded holds for every editor of the window, the KB7's and the
+  // DisplayPad's alike.
+  var settingsFolded = readFolded();
+
   var PALETTE =["#00AAFF", "#FF9A3D", "#3DDC84", "#FF4D6D", "#B388FF", "#FFD23F", "#E8EDF7", "#10172A"];
   var LOOK_PAUSE = 150; // ms after typing stops before the grid draws again
 
@@ -371,6 +403,8 @@
     var pngs = {}; // lookKey -> {src} or {error}
     var drawing = {}; // lookKey -> true while renderButton runs
     var dragFrom = -1;
+    var landed = null; // {page, position, timer}: where a moved or copied button landed
+    var LANDED_MS = 1200;
 
     // Nodes, made once and kept: a redraw only changes them, so focus and
     // a drag in progress survive.
@@ -497,12 +531,35 @@
         var from = dragFrom;
         dragFrom = -1;
         ed.draft = move(ed.draft, { page: ed.page, position: from }, { page: ed.page, position: position });
-        ed.selected = position;
+        // The selection stays with the button it was on, wherever that
+        // went; the dragged button is not opened (the owner, 2026-12-02:
+        // opening it made the page jump).
+        if (ed.selected === from) {
+          ed.selected = position;
+        } else if (ed.selected === position) {
+          ed.selected = from;
+        }
         // The problems of the last save named places; those moved.
         ed.errors = {};
+        markLanded(ed.page, position);
         changed();
       });
       return { node: b, img: img, mark: mark };
+    }
+
+    // markLanded marks the place a moved or copied button landed on for
+    // LANDED_MS, without selecting it.
+    function markLanded(page, position) {
+      if (landed) {
+        clearTimeout(landed.timer);
+      }
+      landed = {
+        page: page, position: position,
+        timer: setTimeout(function () {
+          landed = null;
+          drawGrid();
+        }, LANDED_MS)
+      };
     }
 
     function current(position) {
@@ -622,6 +679,7 @@
         n.classList.toggle("empty", !b);
         n.classList.toggle("broken", !!(drawn && drawn.error));
         n.classList.toggle("flagged", !!(b && ed.errors[b.page + ":" + b.position]));
+        n.classList.toggle("landed", !!(landed && shown && landed.page === ed.page && landed.position === position));
         n.draggable = !!b;
         n.setAttribute("aria-pressed", ed.selected === position ? "true" : "false");
         n.tabIndex = position === focusAt ? 0 : -1;
@@ -798,6 +856,26 @@
     var pnone = el("p", "muted");
     var form = el("div", "bform");
     var otherErr = errLine(); // errors for fields the panel has no control for
+
+    // The panel's settings fold away with the toggle at its top, and stay
+    // folded for every button picked until opened again; the window
+    // remembers the choice across restarts.
+    var panelBody = el("div", "bpanel-body");
+    panelBody.id = "bp-settings-" + dev.id;
+    var panelToggle = el("button", "linkbtn bpanel-toggle");
+    panelToggle.type = "button";
+    panelToggle.setAttribute("aria-controls", panelBody.id);
+    panelToggle.addEventListener("click", function () {
+      settingsFolded = !settingsFolded;
+      writeFolded(settingsFolded);
+      drawFold();
+    });
+
+    function drawFold() {
+      setText(panelToggle, settingsFolded ? SHOW_SETTINGS : HIDE_SETTINGS);
+      panelToggle.setAttribute("aria-expanded", settingsFolded ? "false" : "true");
+      panelBody.hidden = settingsFolded;
+    }
 
     // Title
     var titleSec = section("Title", "bp-title");
@@ -1425,7 +1503,9 @@
     add(panelActs, copyToBtn, moveToBtn, panelDelete);
 
     add(form, otherErr, titleSec, lookSec, stepsSec, optSec, panelActs);
-    add(panel, pnone, form);
+    add(panelBody, pnone, form);
+    add(panel, panelToggle, panelBody);
+    drawFold();
 
     // edit changes the selected button: fn changes it in place. The
     // problems a save found with that field go, since it was changed.
@@ -1990,6 +2070,7 @@
           drag = null;
         }
       }
+      drawFold();
       pnone.hidden = !!b;
       setText(pnone, ed.saved ? "Pick a button, or an empty place to add one." : "");
       form.hidden = !b;
@@ -2063,7 +2144,8 @@
     }
 
     function panelOpen() {
-      var first = panel.querySelector("button, input, select, textarea");
+      // Folded away, the toggle that shows the settings takes the focus.
+      var first = settingsFolded ? panelToggle : panelBody.querySelector("button, input, select, textarea");
       if (first) {
         first.focus();
       }
@@ -2144,18 +2226,24 @@
             ed.selected = -1;
           }
         }
+        var landedAt = typeof res.page === "number" && typeof res.position === "number";
+        if (own && landedAt) {
+          markLanded(res.page, res.position);
+        }
         changed();
         // Said once: the next change takes the line away.
         var flash = res.labelDropped ? LABEL_LEFT : "";
         ed.flash = flash;
         draw();
         // Moved or copied to another game profile of this device: the page
-        // goes along to it and the button is selected where it landed
-        // (the owner, 2026-12-02). show() keeps the waiting changes.
+        // goes along to it and the place the button landed on is marked for
+        // a moment, without opening the button (the owner, 2026-12-02:
+        // opening it made the page jump). show() keeps the waiting changes.
         if (!own && device === dev.id && typeof api.onPlaced === "function" &&
-          typeof res.page === "number" && typeof res.position === "number" && api.onPlaced(profile)) {
+          landedAt && api.onPlaced(profile)) {
           ed.page = res.page;
-          ed.selected = res.position;
+          ed.selected = -1;
+          markLanded(res.page, res.position);
           ed.flash = flash;
           draw();
         }
@@ -2403,6 +2491,10 @@
         ed.others.push(held); // not loaded here: it keeps waiting for Save
       }
       ed.flash = "";
+      if (landed) {
+        clearTimeout(landed.timer);
+        landed = null;
+      }
       releaseLook();
       draw();
       if (shows(profile)) {

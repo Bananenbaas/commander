@@ -1192,8 +1192,8 @@ func TestWorkDialogLook(t *testing.T) {
 	if !strings.Contains(motion, "  .work[open],\n  .work[open]::backdrop { animation: work-in ") {
 		t.Errorf("the motion rules %q lack the fade of the dialog", motion)
 	}
-	if got := strings.Count(css, "animation:"); got != 2 {
-		t.Errorf("app.css has %d animations, want 2: the progress bar and the fade of the dialog", got)
+	if got := strings.Count(css, "animation:"); got != 3 {
+		t.Errorf("app.css has %d animations, want 3: the progress bar, the fade of the dialog and that of a place a button landed on", got)
 	}
 	if got := strings.Count(motion, "animation:"); got != 2 {
 		t.Errorf("%d animations are kept to players who want motion, want both", got)

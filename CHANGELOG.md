@@ -159,6 +159,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
   button of a question that changes nothing is "Cancel". The progress lines
   say "Saving buttons", "Saving lighting and names" and "Restoring default
   settings".
+- A button dragged to another place, or moved or copied to another game
+  profile, is no longer opened in the button editor, which made the page
+  jump. The selection stays as it was, and the place the button landed on
+  is outlined for a moment (without fading when the system asks for less
+  motion).
+- The button editor's settings can be folded away with "Hide button
+  settings" at the top of the panel and opened again with "Show button
+  settings". The choice holds for every button picked and is kept when the
+  window is opened again.
 
 ### Fixed
 - The status in the tooltip and the window showed the profile counted from
