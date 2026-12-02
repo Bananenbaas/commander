@@ -1,0 +1,108 @@
+# The Mountain DisplayPad in Commander
+
+Status: proposed on 2026-12-02. Not built.
+
+## Intent
+
+The owner has a Mountain DisplayPad: twelve keys, each with a small screen.
+He wants it in Commander for more buttons in Star Citizen, buttons that change
+with the game later, starting desktop programs, DayZ macros, and later the
+time and CPU, GPU and RAM use. Mountain's own software, Base Camp, starts with
+Windows, sends pictures to the pad every second and starts a row of `netstat`
+processes; he wants Commander to do the job instead (his choice on
+2026-12-02: keep Base Camp installed, set its service to manual start and
+switch off its start with Windows).
+
+## What is known
+
+`docs/DISPLAYPAD.md`: start, key reports, key images (102 x 102, 15 ms per
+key) and brightness, measured on his pad. The pad keeps no image and no
+action: Commander has to run for the buttons to show and to work.
+
+## Goals (step 1, this design)
+
+- The DisplayPad is a device in the window, under KB7 and G703: connected,
+  not connected, or used by Base Camp.
+- A DisplayPad page with, per game profile (Desktop, StarCitizen, DayZ, and
+  any new one), twelve buttons in two rows of six, as on the pad.
+- A button is made and edited as a KB7 screen button is: title, label,
+  colour, symbol or picture, and its steps (press keys, wait, start a
+  program, open a website, with Hold while touched where it applies). The
+  editor of the KB7's Buttons tab is used for it.
+- When the game profile changes (a game starts or ends), Commander sends
+  the twelve pictures of that game profile (about 0.2 s).
+- A Screen tab with the brightness, 0 to 100 %, sent when the pad is
+  connected and when it is saved.
+- While Base Camp runs (any of its processes or its service), Commander
+  leaves the pad alone, as it does with the KB7 and Swarm II, and takes it
+  back when Base Camp has closed.
+
+## Step 2, not in this design
+
+Buttons that change by themselves: the time, CPU, GPU and RAM use, values
+from Star Citizen. The pad takes a picture in 15 ms, so once a second for a
+few buttons is no load; it gets its own design.
+
+## Non-goals
+
+- Base Camp's lock screen picture, its sleep timer and its keyboard layout
+  setting.
+- Anything stored in the pad: it stores nothing that Commander needs.
+- The Everest Max: a design of its own after the DisplayPad.
+
+## Approaches
+
+1. **One button system for both devices** (proposed): the DisplayPad's
+   buttons are stored and edited like the KB7's screen buttons, with the
+   same steps and the same pictures, drawn at 102 x 102. The editor, the
+   steps, the symbols and the tests are shared. Costs: the KB7's button
+   code has to learn a device with one page of twelve.
+2. A separate, simpler editor for the DisplayPad. Faster at first, but a
+   second set of words and screens for the same thing, which the text guide
+   rules out ("A new device gets no words of its own").
+
+## Design
+
+### Configuration folder
+
+`displaypad/<game profile>.toml`, one file per game profile, named after the
+game profile's file in `games/` (`desktop.toml`, `sc.toml`, ...), with
+`[[button]]` entries as in a KB7 layout but with `position` 0 to 11 only
+(0 at the top left, 6 the first of the bottom row) and no `page`.
+`displaypad/settings.toml` holds `brightness` (0 to 100). A game profile
+without a file shows twelve empty buttons.
+
+### Runtime
+
+A second loop, apart from the KB7's, owns the pad: it starts it (`11 80 00
+00 01`), sends the pictures of the active game profile one key at a time
+after each answer, reads the key reports and runs a button's steps on press
+(and release, for Hold while touched) through the same step runner as the
+KB7. Base Camp's processes (`Base Camp.exe`, `BaseCamp.UI.exe`,
+`BaseCamp.Service.exe`, `MountainDisplayPadWorker.exe`, `Makalu Monitor.exe`)
+make it let go. A pad that does not answer the start within 2 s is started
+again after 5 s; nothing else is sent to it meanwhile.
+
+### Window and texts (proposed)
+
+| Place | Text |
+|---|---|
+| Sidebar | DisplayPad · connected / not connected |
+| Page lead | Mountain DisplayPad · 12 buttons with a screen each |
+| Tabs | Buttons, Screen |
+| Base Camp runs | Base Camp is running and controls the DisplayPad. Close Base Camp to use the DisplayPad here. |
+| Not connected | DisplayPad not connected. |
+| Screen tab heading | Brightness |
+| Screen tab explanation | The brightness of the twelve screens. This applies to all game profiles. |
+| Saved, pad connected | the pad shows it at once; no text |
+| Saved, pad not connected | Saved. It goes to the DisplayPad when it is connected. |
+| Pictures failed | Could not send the pictures to the DisplayPad. The reason is in the log. |
+
+Everything else (the button editor, its steps and errors, Save, Cancel) uses
+the texts the KB7's Buttons tab has.
+
+## Left to the builder
+
+The names, how the KB7's button code is shared, the tests (a fake pad that
+records every report), and the picture size handling (102 x 102 in place of
+the KB7's size).
