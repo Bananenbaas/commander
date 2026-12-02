@@ -1,0 +1,761 @@
+[
+  {
+    "name": "state before anything",
+    "answer": {
+      "desktop": {
+        "kb7": 0,
+        "name": "Desktop"
+      },
+      "devices": [
+        {
+          "connected": true,
+          "id": "kb7",
+          "known": true,
+          "name": "KB7"
+        },
+        {
+          "connected": false,
+          "id": "g703",
+          "known": false,
+          "name": "G703"
+        },
+        {
+          "connected": false,
+          "id": "displaypad",
+          "known": false,
+          "name": "DisplayPad"
+        }
+      ],
+      "displaypad": {
+        "baseCamp": false,
+        "brightness": -1,
+        "connected": false,
+        "loadError": "",
+        "lockPicture": "",
+        "lockX": null,
+        "lockY": null,
+        "lockZoom": null,
+        "picturesFailed": false
+      },
+      "error": "",
+      "errorFrom": "",
+      "failed": false,
+      "folder": "$DIR",
+      "games": [
+        {
+          "file": "$DIR/games/sc.toml",
+          "id": "games/sc.toml",
+          "kb7": 2,
+          "name": "Star Citizen",
+          "program": "StarCitizen.exe"
+        }
+      ],
+      "kb7": {
+        "screenOffAfter": 0
+      },
+      "keyboard": {
+        "changed": false,
+        "changedBy": "",
+        "connected": true,
+        "game": "",
+        "name": "SC",
+        "profile": 1,
+        "rest": false,
+        "restKind": "",
+        "screenFailed": "",
+        "screenOff": 0,
+        "waiting": ""
+      },
+      "loadError": "",
+      "phase": "running",
+      "plugins": [],
+      "profiles": [
+        {
+          "buttons": 2,
+          "file": "$DIR/desk.toml",
+          "lit": true,
+          "name": "",
+          "number": 0
+        }
+      ],
+      "version": "1.2.3"
+    }
+  },
+  {
+    "name": "mouse",
+    "answer": {
+      "battery": 100,
+      "defaults": {
+        "exists": false,
+        "taken": ""
+      },
+      "device": "g703",
+      "dpiChoices": {
+        "max": 25600,
+        "min": 100,
+        "step": 50
+      },
+      "found": true,
+      "inCharge": "mouse",
+      "name": "G703 LIGHTSPEED Wireless Gaming Mouse w/ HERO",
+      "profile": {
+        "base": "010100900120034006800c0000ffffffff00ffffffffffffffffffff3c00f000800100018001000280010004800100088001001090050000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0300000000001f406400000300000000001f406400000300000000001f403200000300000000001f40320000ff2cac",
+        "buttons": [
+          {
+            "button": "left",
+            "fixed": true,
+            "kind": "mouse"
+          },
+          {
+            "button": "right",
+            "fixed": true,
+            "kind": "mouse"
+          },
+          {
+            "button": "middle",
+            "kind": "mouse"
+          },
+          {
+            "button": "back",
+            "kind": "mouse"
+          },
+          {
+            "button": "forward",
+            "kind": "mouse"
+          },
+          {
+            "dpi": "cycle",
+            "kind": "dpi"
+          }
+        ],
+        "defaultStep": 1,
+        "dpi": [
+          400,
+          800,
+          1600,
+          3200
+        ],
+        "lighting": [
+          {
+            "brightness": 100,
+            "color": "#FFFFFF",
+            "effect": "cycle",
+            "periodMs": 8000
+          },
+          {
+            "brightness": 100,
+            "color": "#FFFFFF",
+            "effect": "cycle",
+            "periodMs": 8000
+          }
+        ],
+        "reportRate": 1000,
+        "sector": 1
+      },
+      "rates": [
+        1000,
+        500,
+        250,
+        125
+      ],
+      "readable": true
+    }
+  },
+  {
+    "name": "state, all connected",
+    "answer": {
+      "desktop": {
+        "kb7": 0,
+        "name": "Desktop"
+      },
+      "devices": [
+        {
+          "connected": true,
+          "id": "kb7",
+          "known": true,
+          "name": "KB7"
+        },
+        {
+          "connected": true,
+          "id": "g703",
+          "known": true,
+          "name": "G703"
+        },
+        {
+          "connected": true,
+          "id": "displaypad",
+          "known": true,
+          "name": "DisplayPad"
+        }
+      ],
+      "displaypad": {
+        "baseCamp": false,
+        "brightness": -1,
+        "connected": true,
+        "loadError": "",
+        "lockPicture": "",
+        "lockX": null,
+        "lockY": null,
+        "lockZoom": null,
+        "picturesFailed": false
+      },
+      "error": "",
+      "errorFrom": "",
+      "failed": false,
+      "folder": "$DIR",
+      "games": [
+        {
+          "file": "$DIR/games/sc.toml",
+          "id": "games/sc.toml",
+          "kb7": 2,
+          "name": "Star Citizen",
+          "program": "StarCitizen.exe"
+        }
+      ],
+      "kb7": {
+        "screenOffAfter": 0
+      },
+      "keyboard": {
+        "changed": false,
+        "changedBy": "",
+        "connected": true,
+        "game": "",
+        "name": "SC",
+        "profile": 1,
+        "rest": false,
+        "restKind": "",
+        "screenFailed": "",
+        "screenOff": 0,
+        "waiting": ""
+      },
+      "loadError": "",
+      "phase": "running",
+      "plugins": [],
+      "profiles": [
+        {
+          "buttons": 2,
+          "file": "$DIR/desk.toml",
+          "lit": true,
+          "name": "",
+          "number": 0
+        }
+      ],
+      "version": "1.2.3"
+    }
+  },
+  {
+    "name": "settings",
+    "answer": {
+      "batteryDevices": [],
+      "batteryTray": "",
+      "checkUpdates": false,
+      "folder": "$DIR",
+      "follow": "none",
+      "logPath": "/logs/commander.log",
+      "portable": false,
+      "startWithWindows": false,
+      "theme": "system"
+    }
+  },
+  {
+    "name": "deviceProfile",
+    "args": "{\"device\":\"kb7\",\"profile\":0}",
+    "answer": {
+      "buttons": [
+        {
+          "color": "",
+          "confirmMs": 0,
+          "font": "",
+          "hold": false,
+          "label": "",
+          "page": 1,
+          "picture": "",
+          "pictureX": null,
+          "pictureY": null,
+          "pictureZoom": null,
+          "plugin": "",
+          "pluginText": "",
+          "pluginValue": "",
+          "position": 0,
+          "state": "",
+          "steps": [
+            {
+              "keys": [
+                "A"
+              ]
+            }
+          ],
+          "symbol": "",
+          "title": "Browser",
+          "titleSize": "",
+          "titleX": null,
+          "titleY": null
+        },
+        {
+          "color": "",
+          "confirmMs": 0,
+          "font": "",
+          "hold": false,
+          "label": "",
+          "page": 1,
+          "picture": "",
+          "pictureX": null,
+          "pictureY": null,
+          "pictureZoom": null,
+          "plugin": "",
+          "pluginText": "",
+          "pluginValue": "",
+          "position": 1,
+          "state": "",
+          "steps": [
+            {
+              "keys": [
+                "B"
+              ]
+            }
+          ],
+          "symbol": "",
+          "title": "Two",
+          "titleSize": "",
+          "titleX": null,
+          "titleY": null
+        }
+      ],
+      "device": "kb7",
+      "name": "",
+      "pictureSlots": 15,
+      "picturesUsed": 2,
+      "profile": 0,
+      "states": [],
+      "version": "fdb616e4d03a066f"
+    }
+  },
+  {
+    "name": "deviceProfile",
+    "args": "{\"device\":\"displaypad\",\"profile\":\"desktop\"}",
+    "answer": {
+      "buttons": [],
+      "device": "displaypad",
+      "file": "displaypad/desktop.toml",
+      "profile": "desktop",
+      "states": [],
+      "version": "ca56886ef931c0df"
+    }
+  },
+  {
+    "name": "deviceProfile",
+    "args": "{\"device\":\"displaypad\",\"profile\":\"games/sc.toml\"}",
+    "answer": {
+      "buttons": [],
+      "device": "displaypad",
+      "file": "displaypad/sc.toml",
+      "profile": "games/sc.toml",
+      "states": [],
+      "version": "ca56886ef931c0df"
+    }
+  },
+  {
+    "name": "gameProfile",
+    "args": "{\"id\":\"desktop\"}",
+    "answer": {
+      "desktop": true,
+      "file": "",
+      "id": "desktop",
+      "kb7": 0,
+      "name": "Desktop",
+      "profiles": [
+        {
+          "name": "",
+          "number": 0
+        }
+      ],
+      "program": "",
+      "version": ""
+    }
+  },
+  {
+    "name": "gameProfile",
+    "args": "{\"id\":\"games/sc.toml\"}",
+    "answer": {
+      "desktop": false,
+      "displaypad": "desktop-none",
+      "file": "games/sc.toml",
+      "id": "games/sc.toml",
+      "kb7": 2,
+      "name": "Star Citizen",
+      "profiles": [
+        {
+          "name": "",
+          "number": 0
+        }
+      ],
+      "program": "StarCitizen.exe",
+      "version": "82e65737f3712d95"
+    }
+  },
+  {
+    "name": "gameProfile",
+    "args": "{\"id\":\"\"}",
+    "answer": {
+      "desktop": false,
+      "displaypad": "desktop-none",
+      "file": "",
+      "id": "",
+      "kb7": null,
+      "name": "",
+      "profiles": [
+        {
+          "name": "",
+          "number": 0
+        }
+      ],
+      "program": "",
+      "version": ""
+    }
+  },
+  {
+    "name": "renderButton",
+    "args": "{\"device\":\"displaypad\",\"button\":{\"page\":1,\"position\":0,\"title\":\"Gear\",\"label\":\"\",\"color\":\"#FF0000\",\"symbol\":\"\",\"picture\":\"\",\"steps\":[{\"keys\":[\"N\"]}],\"hold\":false,\"confirmMs\":0,\"state\":\"\"}}",
+    "answer": {
+      "png": "png sha256 c711980288d583c6c086709aee773ea1581a81c7a433287b03323b2fc4efb739"
+    }
+  },
+  {
+    "name": "renderButton",
+    "args": "{\"device\":\"kb7\",\"button\":{\"page\":1,\"position\":0,\"title\":\"Gear\",\"label\":\"\",\"color\":\"#FF0000\",\"symbol\":\"\",\"picture\":\"\",\"steps\":[{\"keys\":[\"N\"]}],\"hold\":false,\"confirmMs\":0,\"state\":\"\"}}",
+    "answer": {
+      "png": "png sha256 fe3b35cfe59efd28fb2fcfbed9ff67c582c3133869cc170746db2e6c61b85959"
+    }
+  },
+  {
+    "name": "placeButton",
+    "args": "{\"mode\":\"copy\",\"device\":\"kb7\",\"profile\":0,\"page\":1,\"position\":0,\"source\":[{\"color\":\"\",\"confirmMs\":0,\"font\":\"\",\"hold\":false,\"label\":\"\",\"page\":1,\"picture\":\"\",\"pictureX\":null,\"pictureY\":null,\"pictureZoom\":null,\"plugin\":\"\",\"pluginText\":\"\",\"pluginValue\":\"\",\"position\":0,\"state\":\"\",\"steps\":[{\"keys\":[\"A\"]}],\"symbol\":\"\",\"title\":\"Browser\",\"titleSize\":\"\",\"titleX\":null,\"titleY\":null},{\"color\":\"\",\"confirmMs\":0,\"font\":\"\",\"hold\":false,\"label\":\"\",\"page\":1,\"picture\":\"\",\"pictureX\":null,\"pictureY\":null,\"pictureZoom\":null,\"plugin\":\"\",\"pluginText\":\"\",\"pluginValue\":\"\",\"position\":1,\"state\":\"\",\"steps\":[{\"keys\":[\"B\"]}],\"symbol\":\"\",\"title\":\"Two\",\"titleSize\":\"\",\"titleX\":null,\"titleY\":null}],\"to\":{\"device\":\"displaypad\",\"profile\":\"desktop\"}}",
+    "answer": {
+      "labelDropped": false,
+      "ok": true,
+      "page": 1,
+      "position": 0,
+      "source": [
+        {
+          "color": "",
+          "confirmMs": 0,
+          "font": "",
+          "hold": false,
+          "label": "",
+          "page": 1,
+          "picture": "",
+          "pictureX": null,
+          "pictureY": null,
+          "pictureZoom": null,
+          "plugin": "",
+          "pluginText": "",
+          "pluginValue": "",
+          "position": 0,
+          "state": "",
+          "steps": [
+            {
+              "keys": [
+                "A"
+              ]
+            }
+          ],
+          "symbol": "",
+          "title": "Browser",
+          "titleSize": "",
+          "titleX": null,
+          "titleY": null
+        },
+        {
+          "color": "",
+          "confirmMs": 0,
+          "font": "",
+          "hold": false,
+          "label": "",
+          "page": 1,
+          "picture": "",
+          "pictureX": null,
+          "pictureY": null,
+          "pictureZoom": null,
+          "plugin": "",
+          "pluginText": "",
+          "pluginValue": "",
+          "position": 1,
+          "state": "",
+          "steps": [
+            {
+              "keys": [
+                "B"
+              ]
+            }
+          ],
+          "symbol": "",
+          "title": "Two",
+          "titleSize": "",
+          "titleX": null,
+          "titleY": null
+        }
+      ],
+      "states": [],
+      "target": [
+        {
+          "color": "",
+          "confirmMs": 0,
+          "font": "",
+          "hold": false,
+          "label": "",
+          "page": 1,
+          "picture": "",
+          "pictureX": null,
+          "pictureY": null,
+          "pictureZoom": null,
+          "plugin": "",
+          "pluginText": "",
+          "pluginValue": "",
+          "position": 0,
+          "state": "",
+          "steps": [
+            {
+              "keys": [
+                "A"
+              ]
+            }
+          ],
+          "symbol": "",
+          "title": "Browser",
+          "titleSize": "",
+          "titleX": null,
+          "titleY": null
+        }
+      ],
+      "version": "ca56886ef931c0df"
+    }
+  },
+  {
+    "name": "saveDisplayPad",
+    "args": "{\"brightness\":40,\"lockPicture\":\"\"}",
+    "answer": {
+      "backups": [],
+      "change": "reload",
+      "connected": true,
+      "ok": true,
+      "version": "b01da5f47786f5ce"
+    }
+  },
+  {
+    "name": "saveDisplayPad",
+    "args": "{\"brightness\":400,\"lockPicture\":\"\"}",
+    "error": "saveDisplayPad: bad arguments: a brightness of 0 to 100 and a lock picture are needed"
+  },
+  {
+    "name": "saveDeviceProfile",
+    "args": "{\"device\":\"displaypad\",\"profile\":\"desktop\",\"version\":\"ca56886ef931c0df\",\"buttons\":[{\"page\":1,\"position\":0,\"title\":\"Gear\",\"label\":\"\",\"color\":\"#FF0000\",\"symbol\":\"\",\"picture\":\"\",\"steps\":[{\"keys\":[\"N\"]}],\"hold\":false,\"confirmMs\":0,\"state\":\"\"}]}",
+    "answer": {
+      "backups": [],
+      "change": "reload",
+      "connected": true,
+      "ok": true,
+      "version": "330cd1c4b7faddcf"
+    }
+  },
+  {
+    "name": "gameProfile",
+    "args": "{\"id\":\"games/sc.toml\"}",
+    "answer": {
+      "desktop": false,
+      "displaypad": "desktop",
+      "file": "games/sc.toml",
+      "id": "games/sc.toml",
+      "kb7": 2,
+      "name": "Star Citizen",
+      "profiles": [
+        {
+          "name": "",
+          "number": 0
+        }
+      ],
+      "program": "StarCitizen.exe",
+      "version": "82e65737f3712d95"
+    }
+  },
+  {
+    "name": "state after the saves, Base Camp running",
+    "answer": {
+      "desktop": {
+        "kb7": 0,
+        "name": "Desktop"
+      },
+      "devices": [
+        {
+          "connected": true,
+          "id": "kb7",
+          "known": true,
+          "name": "KB7"
+        },
+        {
+          "connected": true,
+          "id": "g703",
+          "known": true,
+          "name": "G703"
+        },
+        {
+          "connected": false,
+          "id": "displaypad",
+          "known": true,
+          "name": "DisplayPad"
+        }
+      ],
+      "displaypad": {
+        "baseCamp": true,
+        "brightness": 40,
+        "connected": false,
+        "loadError": "",
+        "lockPicture": "",
+        "lockX": null,
+        "lockY": null,
+        "lockZoom": null,
+        "picturesFailed": false
+      },
+      "error": "",
+      "errorFrom": "",
+      "failed": false,
+      "folder": "$DIR",
+      "games": [
+        {
+          "file": "$DIR/games/sc.toml",
+          "id": "games/sc.toml",
+          "kb7": 2,
+          "name": "Star Citizen",
+          "program": "StarCitizen.exe"
+        }
+      ],
+      "kb7": {
+        "screenOffAfter": 0
+      },
+      "keyboard": {
+        "changed": false,
+        "changedBy": "",
+        "connected": true,
+        "game": "",
+        "name": "SC",
+        "profile": 1,
+        "rest": false,
+        "restKind": "",
+        "screenFailed": "",
+        "screenOff": 0,
+        "waiting": ""
+      },
+      "loadError": "",
+      "phase": "running",
+      "plugins": [],
+      "profiles": [
+        {
+          "buttons": 2,
+          "file": "$DIR/desk.toml",
+          "lit": true,
+          "name": "",
+          "number": 0
+        }
+      ],
+      "version": "1.2.3"
+    }
+  },
+  {
+    "name": "state without a DisplayPad",
+    "answer": {
+      "desktop": {
+        "kb7": 0,
+        "name": "Desktop"
+      },
+      "devices": [
+        {
+          "connected": true,
+          "id": "kb7",
+          "known": true,
+          "name": "KB7"
+        },
+        {
+          "connected": false,
+          "id": "g703",
+          "known": false,
+          "name": "G703"
+        }
+      ],
+      "error": "",
+      "errorFrom": "",
+      "failed": false,
+      "folder": "$DIR",
+      "games": [
+        {
+          "file": "$DIR/games/sc.toml",
+          "id": "games/sc.toml",
+          "kb7": 2,
+          "name": "Star Citizen",
+          "program": "StarCitizen.exe"
+        }
+      ],
+      "kb7": {
+        "screenOffAfter": 0
+      },
+      "keyboard": {
+        "changed": false,
+        "changedBy": "",
+        "connected": true,
+        "game": "",
+        "name": "SC",
+        "profile": 1,
+        "rest": false,
+        "restKind": "",
+        "screenFailed": "",
+        "screenOff": 0,
+        "waiting": ""
+      },
+      "loadError": "",
+      "phase": "running",
+      "plugins": [],
+      "profiles": [
+        {
+          "buttons": 2,
+          "file": "$DIR/desk.toml",
+          "lit": true,
+          "name": "",
+          "number": 0
+        }
+      ],
+      "version": "1.2.3"
+    }
+  },
+  {
+    "name": "deviceProfile",
+    "args": "{\"device\":\"displaypad\",\"profile\":\"desktop\"}",
+    "error": "deviceProfile: the DisplayPad is not available"
+  },
+  {
+    "name": "saveDisplayPad",
+    "args": "{\"brightness\":40,\"lockPicture\":\"\"}",
+    "error": "saveDisplayPad: the DisplayPad is not available"
+  },
+  {
+    "name": "gameProfile",
+    "args": "{\"id\":\"games/sc.toml\"}",
+    "answer": {
+      "desktop": false,
+      "file": "games/sc.toml",
+      "id": "games/sc.toml",
+      "kb7": 2,
+      "name": "Star Citizen",
+      "profiles": [
+        {
+          "name": "",
+          "number": 0
+        }
+      ],
+      "program": "StarCitizen.exe",
+      "version": "82e65737f3712d95"
+    }
+  },
+  {
+    "name": "placeButton",
+    "args": "{\"mode\":\"copy\",\"device\":\"kb7\",\"profile\":0,\"page\":1,\"position\":0,\"source\":[{\"color\":\"\",\"confirmMs\":0,\"font\":\"\",\"hold\":false,\"label\":\"\",\"page\":1,\"picture\":\"\",\"pictureX\":null,\"pictureY\":null,\"pictureZoom\":null,\"plugin\":\"\",\"pluginText\":\"\",\"pluginValue\":\"\",\"position\":0,\"state\":\"\",\"steps\":[{\"keys\":[\"A\"]}],\"symbol\":\"\",\"title\":\"Browser\",\"titleSize\":\"\",\"titleX\":null,\"titleY\":null},{\"color\":\"\",\"confirmMs\":0,\"font\":\"\",\"hold\":false,\"label\":\"\",\"page\":1,\"picture\":\"\",\"pictureX\":null,\"pictureY\":null,\"pictureZoom\":null,\"plugin\":\"\",\"pluginText\":\"\",\"pluginValue\":\"\",\"position\":1,\"state\":\"\",\"steps\":[{\"keys\":[\"B\"]}],\"symbol\":\"\",\"title\":\"Two\",\"titleSize\":\"\",\"titleX\":null,\"titleY\":null}],\"to\":{\"device\":\"displaypad\",\"profile\":\"desktop\"}}",
+    "error": "placeButton: the DisplayPad is not available"
+  }
+]
