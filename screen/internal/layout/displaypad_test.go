@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package layout
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Bananenbaas/commander/screen/internal/action"
+)
+
+// padFolder makes a configuration folder with displaypad/ holding files.
+func padFolder(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, PadFolder), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for n, c := range files {
+		write(t, dir, filepath.FromSlash(n), c)
+	}
+	return dir
+}
+
+const padDesktop = `[[button]]
+position = 0
+title = "Mail"
+action = ["open https://example.org"]
+
+[[button]]
+position = 11
+title = "Talk"
+action = ["LCtrl+T"]
+mode = "hold"
+`
+
+func TestLoadPad(t *testing.T) {
+	dir := padFolder(t, map[string]string{
+		"displaypad/desktop.toml":  padDesktop,
+		"displaypad/SC.toml":       "[[button]]\nposition = 6\naction = [\"F1\"]\nconfirm = \"hold 1s\"\n",
+		"displaypad/settings.toml": "brightness = 40\nlock_picture = \"displaypad/lock.png\"\n",
+		"displaypad/lock.png":      "not read here",
+		"displaypad/notes.txt":     "not a toml file",
+	})
+	pad, err := LoadPad(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pad.Brightness != 40 {
+		t.Errorf("Brightness %d, want 40", pad.Brightness)
+	}
+	if want := filepath.Join(dir, "displaypad", "lock.png"); pad.LockPicture != want {
+		t.Errorf("LockPicture %q, want %q", pad.LockPicture, want)
+	}
+	d := pad.Buttons["desktop.toml"]
+	if len(d) != 2 || d[0].Position != 0 || d[0].Page != 1 || d[1].Position != 11 || d[1].Mode != Hold {
+		t.Fatalf("desktop buttons %+v", d)
+	}
+	if _, ok := d[0].Action[0].(action.Open); !ok {
+		t.Errorf("the first step is %T, want an Open", d[0].Action[0])
+	}
+	sc := pad.Buttons["sc.toml"]
+	if len(sc) != 1 || sc[0].Position != 6 || sc[0].Confirm == 0 {
+		t.Fatalf("sc buttons %+v", sc)
+	}
+	if _, ok := pad.Buttons["settings.toml"]; !ok {
+		t.Error("settings.toml is not listed as a file of buttons")
+	}
+}
+
+func TestLoadPadWithoutFolder(t *testing.T) {
+	pad, err := LoadPad(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pad.Brightness != -1 || pad.LockPicture != "" || len(pad.Buttons) != 0 {
+		t.Fatalf("pad %+v, want nothing", pad)
+	}
+}
+
+func TestLoadPadWithFiles(t *testing.T) {
+	dir := padFolder(t, map[string]string{"displaypad/desktop.toml": padDesktop})
+	pad, err := LoadPad(dir, map[string][]byte{
+		"displaypad/desktop.toml":  nil,
+		"displaypad/dayz.toml":     []byte("[[button]]\nposition = 3\naction = [\"wait 10ms\"]\n"),
+		"displaypad/settings.toml": []byte("brightness = 0\n"),
+		"games/dayz.toml":          []byte("not a pad file"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := pad.Buttons["desktop.toml"]; ok {
+		t.Error("a file removed by the caller was read")
+	}
+	if len(pad.Buttons["dayz.toml"]) != 1 || pad.Brightness != 0 {
+		t.Fatalf("pad %+v", pad)
+	}
+}
+
+func TestLoadPadErrors(t *testing.T) {
+	for _, c := range []struct{ name, file, data, want string }{
+		{"position 12", "sc.toml", "[[button]]\nposition = 12\naction = [\"A\"]\n", "position must be 0 to 11"},
+		{"a page", "sc.toml", "[[button]]\npage = 1\nposition = 1\naction = [\"A\"]\n", "unknown key"},
+		{"a state", "sc.toml", "[[button]]\nposition = 1\nstate = \"x\"\n", "unknown key"},
+		{"no steps", "sc.toml", "[[button]]\nposition = 1\n", "at least one step"},
+		{"twice", "sc.toml", "[[button]]\nposition = 1\naction = [\"A\"]\n[[button]]\nposition = 1\naction = [\"B\"]\n", "duplicate button"},
+		{"brightness elsewhere", "sc.toml", "brightness = 10\n", "belong in displaypad/settings.toml"},
+		{"brightness 101", "settings.toml", "brightness = 101\n", "0 to 100"},
+		{"no lock picture", "settings.toml", "lock_picture = \"displaypad/gone.png\"\n", "does not exist"},
+	} {
+		dir := padFolder(t, map[string]string{"displaypad/" + c.file: c.data})
+		_, err := LoadPad(dir, nil)
+		if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), "displaypad/"+c.file) {
+			t.Errorf("%s: %v, want an error naming displaypad/%s with %q", c.name, err, c.file, c.want)
+		}
+	}
+}
+
+func TestCheckPadButton(t *testing.T) {
+	var fe *FieldError
+	err := CheckPadButton(t.TempDir(), PadButton{Position: -1, Action: []string{"A"}})
+	if !errors.As(err, &fe) || fe.Field != "position" {
+		t.Fatalf("position -1: %v", err)
+	}
+	err = CheckPadButton(t.TempDir(), PadButton{Position: 3, Action: []string{"Nope"}})
+	if !errors.As(err, &fe) || fe.Field != "action" || fe.Step != 0 {
+		t.Fatalf("an unknown key: %v", err)
+	}
+	if err := CheckPadButton(t.TempDir(), PadButton{Position: 11, Title: "OK", Action: []string{"A"}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPadFileOf(t *testing.T) {
+	for _, c := range []struct {
+		g    *Game
+		want string
+	}{
+		{nil, "desktop.toml"},
+		{&Game{Name: "Desktop", File: "/c/games/desktop.toml"}, "desktop.toml"},
+		{&Game{Name: "Star Citizen", Program: "StarCitizen.exe", File: filepath.Join("c", "games", "Star-Citizen.toml")}, "star-citizen.toml"},
+		{&Game{Name: "sc", Program: "sc.exe", File: filepath.Join("c", "kb7-sc.toml")}, "kb7-sc.toml"},
+	} {
+		if got := PadFileOf(c.g); got != c.want {
+			t.Errorf("PadFileOf(%+v) = %q, want %q", c.g, got, c.want)
+		}
+	}
+}
+
+func TestPadFileRoundTrip(t *testing.T) {
+	b := int64(55)
+	f := &PadFile{Brightness: &b, LockPicture: "displaypad/lock.png", Buttons: []PadButton{{Position: 2, Title: "A", Action: []string{"A"}}}}
+	data, err := f.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(data), Header) || strings.Contains(string(data), "page") {
+		t.Fatalf("encoded:\n%s", data)
+	}
+	back, err := DecodePadFile(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *back.Brightness != 55 || back.LockPicture != f.LockPicture || len(back.Buttons) != 1 || back.Buttons[0].Position != 2 {
+		t.Fatalf("decoded %+v", back)
+	}
+}

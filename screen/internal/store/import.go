@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
 // maxPictureSize is the largest file ImportPicture takes.
@@ -19,7 +21,8 @@ const maxPictureSize = 20 << 20
 const maxPictureSide = 4096
 
 // ImportPicture copies the PNG file at path into the configuration folder, to
-// pictures/ (kind "picture") or symbols/ (kind "symbol"), and returns its
+// pictures/ (kind "picture"), symbols/ (kind "symbol") or displaypad/ (kind
+// "lock", the DisplayPad's picture while Windows is locked), and returns its
 // path relative to the folder, with slashes. The file keeps its base name in
 // lower case with characters outside a-z, 0-9, "-", "_" and "." replaced by
 // "-". A file already there with the same bytes is reused; with other bytes
@@ -31,6 +34,9 @@ func ImportPicture(dir, path, kind string) (string, error) {
 		sub = "pictures"
 	case "symbol":
 		sub = "symbols"
+	case "lock":
+		// The DisplayPad's picture while Windows is locked.
+		sub = layout.PadFolder
 	default:
 		return "", fmt.Errorf("unknown kind %q", kind)
 	}

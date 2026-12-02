@@ -409,6 +409,8 @@ func commit(abs string, writes []Write, res *Result) error {
 			lossless = gameLossless
 		case wr.Rel == layout.KB7SettingsFile:
 			lossless = kb7Lossless
+		case strings.HasPrefix(wr.Rel, layout.PadFolder+"/"):
+			lossless = padLossless
 		}
 		b, err := w.backup(wr.Rel, lossless)
 		if err != nil {
