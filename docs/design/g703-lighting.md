@@ -110,7 +110,9 @@ short fixed note (text below).
   Lighting is on): a later research item.
 - Effects per LED, effects the mouse does not list, and lighting per game
   profile (the G703 does not follow game profiles).
-- Sending anything to `8071` other than the reads already allowed.
+- Sending anything to `8071` other than the reads already allowed and,
+  since the evening of 2026-12-02, the live effect after a save (see
+  "The lighting right after a save").
 
 ## Approaches
 
@@ -293,3 +295,74 @@ the scroll wheel and the bytes of a breathing are the ones measured above.
   a breath of 1 second "One breath every second", as the KB7's breathing
   slider says; other speeds read "One cycle every 8 seconds" and "One
   breath every 4 seconds".
+
+## The lighting right after a save, and while lying still
+
+Added on the evening of 2026-12-02, approved with the texts below.
+
+### Measured
+
+- After a select (`8100` function 3) the mouse shows entries 0 and 1 on
+  the wrong lamps: entry 0 on the logo, entry 1 on the scroll wheel. It
+  keeps doing so until it has rested and is touched again; from then on
+  entry 0 is the scroll wheel and entry 1 the logo. Written as red (0),
+  green (1), blue (2), white (3): right after the select the logo was red;
+  after a rest and a touch the scroll wheel was red. This swap explains
+  every reading of the afternoon that looked like the other order.
+- A USB capture of G HUB (software mode, its own lighting) shows how it
+  sets the lamps: feature `8071` function 1 with the zone, the effect's
+  position in the zone's list of effects (0 off, 1 fixed, 2 cycle, 3
+  breathing on our mouse), ten parameter bytes and `01`. The parameter
+  bytes are those of the profile's LED entry after its mode byte (one
+  colour: R G B `02`, then zeros). G HUB sent the logo's colour to zone 1
+  and the scroll wheel's to zone 0, which settles the order. It wrote
+  nothing to the onboard memory: the six sectors read before and after
+  were equal.
+- Saved and selected as Commander does, then both zones sent live this
+  way: right after the save the scroll wheel showed entry 0 and the logo
+  entry 1; after about a minute without moving the mouse showed entries 2
+  and 3 (scroll wheel 2, logo 3); after moving, and after it had gone dark
+  and was touched again, entries 0 and 1 on the right lamps.
+- In G HUB, the lighting while idle (an effect after a set time, all
+  lights off after some minutes) and the low battery warning work only in
+  software mode: G HUB says they are not available in onboard mode. The
+  mouse itself shows entries 2 and 3 after about a minute without moving,
+  and goes dark after some minutes more.
+
+### Decisions
+
+1. After every save and every Restore default settings, once the select
+   is done, Commander sends entries 0 and 1 live to their zones (`8071`
+   function 1, the bytes G HUB sends). The effect's position is looked up
+   in the zone's list as the mouse reports it; a zone whose mode
+   Commander does not know, or whose effect the mouse does not list, is
+   not sent, and the log says so. A failed live send is logged; the save
+   itself has succeeded. `8071` function 1 joins the allow-list of the
+   `hidpp` safety test for this call only.
+2. Entries 2 and 3 become a setting of their own, "While lying still",
+   replacing decision 6 above: Dimmed (the lighting in use at a lower
+   brightness, 50 % unless chosen otherwise, which is what the mouse came
+   with), Lighting of its own (Logo and Scroll wheel with the same
+   controls as in use, "Same as the logo" included), or Off.
+3. Dimmed: a colour cycle and a breathing keep their effect and speed with
+   the intensity scaled by the brightness (at least 1); one colour is
+   scaled in R, G and B; a zone that is off stays off. Read from the
+   mouse, entries 2 and 3 that are both off show as Off; entries that are
+   the lighting in use scaled by one brightness show as Dimmed with that
+   brightness (copies show as Dimmed at 100 %); anything else shows as
+   Lighting of its own.
+4. Later, with the live effects of Commander for all devices: the low
+   battery warning, the effect when the mouse starts, and all lights off
+   after a chosen time. They need Commander running, as in G HUB.
+
+### Texts (approved)
+
+| Place | Text |
+|---|---|
+| Heading, first part | In use |
+| Heading, second part | While lying still |
+| Explanation, second part | After about a minute without moving, the G703 switches to this lighting. When you move it, the lighting in use comes back. |
+| Choices, second part | Dimmed / Lighting of its own / Off |
+| With Dimmed | Brightness / 50 % |
+| With Lighting of its own | Logo / Scroll wheel, with the controls of the first part and "Same as the logo" |
+| With Off | nothing more |
