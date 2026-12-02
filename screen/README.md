@@ -95,6 +95,14 @@ balloon say what is wrong; fix the file and choose Reload. A reload that fails
 while a configuration is running shows only a balloon, and the old
 configuration keeps running.
 
+When the G703 is connected, the tooltip adds its battery: "· G703 95%" or
+"· G703 95%, charging". Commander reads it when it starts and every 5
+minutes, and not while G HUB runs. Settings > **Battery in the notification
+area** (Off by default) adds a battery icon next to Commander's: green,
+orange below 30 %, red below 15 %, blue while charging, grey while the
+level is not known. Point at it for the exact level; clicking it opens the
+window, as Commander's icon does.
+
 Updates come from the project's GitHub releases; pre-releases count. Commander
 never updates without asking: a message box names both versions and the
 release page, and only Yes installs. It then downloads

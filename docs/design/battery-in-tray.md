@@ -1,6 +1,7 @@
 # The battery of a wireless device in the notification area
 
-Status: approved by the owner on 2026-12-02, texts included. Not built.
+Status: approved by the owner on 2026-12-02, texts included. Built on
+2026-12-02, tested against fakes only; not yet tried on the owner's PC.
 
 ## Intent
 
@@ -46,3 +47,37 @@ charging is the blue bar.
 The second tray icon (its own id in the notification area, added and
 removed with the setting), the drawing at the sizes the tray asks for, the
 5-minute read beside the mouse page's reads, the tests.
+
+## As built
+
+- **Package `internal/battery`.** `Reader` reads each device when Commander
+  starts, again once 5 minutes have passed since its last read, and every
+  device 2 s after Windows reports a device change (`WM_DEVICECHANGE` with
+  `DBT_DEVNODES_CHANGED`, which every top-level window gets, the tray's
+  hidden one included). A G703 switched on behind a receiver that stays
+  plugged in is no device change: it is seen at the next 5-minute read.
+  The texts of both tooltips are made here (`IconTip`, `TipPart`).
+- **The read** is `mouse.Owner.Battery`: the same owner, and so the same
+  lock, as the mouse page's calls. While a G HUB process runs, or the
+  processes cannot be listed, nothing is opened and the level is not known.
+  Otherwise it opens the mouse with the usual check (ping, name, onboard
+  description) and asks for the battery voltage only; nothing is written.
+  A read that is skipped still counts for the 5 minutes.
+- **While charging** the level is the voltage's estimate, as the approved
+  text "G703 battery: 95%, charging" shows a level. The mouse page still
+  leaves the level out while it charges.
+- **Commander's tooltip** shows only levels that are known; the status in
+  front of it is cut, with an ellipsis, so the battery part stays whole
+  within 127 UTF-16 units.
+- **The setting** is `battery_tray` in `%APPDATA%\Commander\settings.toml`,
+  beside the theme: absent for Off, else the device's id (`g703`). Settings
+  shows the section once Commander offers a device: one whose battery was
+  read since it started, one the window knows (the G703 in the sidebar), or
+  the one chosen.
+- **The second icon** has id 2 in the notification area. `tray.SetSecond`
+  adds, changes or removes it; it is added after Commander's own icon, again
+  after Explorer restarts, and a refused add is tried again every second.
+  It is drawn pixel by pixel (`icon.DrawBattery`) at 16, 20, 24 and 32 px:
+  the inside of the battery is dark, so the white outline also shows on a
+  light taskbar. A click on it does what a click on Commander's icon does:
+  the left button opens the window, the right one the menu.

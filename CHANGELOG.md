@@ -138,6 +138,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
   sent, the serial number by name. A Razer product OpenRazer does not list
   gets nothing sent. Razer publishes no USB protocol; the source is
   OpenRazer (GPL-2.0-or-later). Tested against fakes only.
+- The battery of the G703 in the notification area. Commander reads it when
+  it starts, every 5 minutes and shortly after Windows reports a device
+  change, read only, and not while G HUB runs. Commander's tooltip adds it:
+  "· G703 95%" or "· G703 95%, charging". Settings has "Battery in the
+  notification area": Off (the default) or the G703, which shows a battery
+  icon of its own next to Commander's: green, orange below 30 %, red below
+  15 %, blue while charging, grey without a bar while the level is not
+  known. Its tooltip gives the level ("G703 battery: 95%"); clicking it does
+  what clicking Commander's icon does. The choice is kept in
+  `%APPDATA%\Commander\settings.toml`. Tested against fakes only.
 
 ### Changed
 - The tray icon is larger and has no tile behind the helmet, which was lost
