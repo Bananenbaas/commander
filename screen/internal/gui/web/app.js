@@ -2186,8 +2186,28 @@
     });
   }
 
+  // A drag in progress is cancelled by the browser when the element being
+  // dragged, or the one it is over, leaves the page; a redraw replaces
+  // both. While a drag runs, redraws wait and one follows when it ends
+  // (seen 2026-12-02: dragging a button on the KB7 and the DisplayPad did
+  // nothing, as state events redrew the page every few seconds).
+  document.addEventListener("dragstart", function () {
+    app.dragging = true;
+  }, true);
+  document.addEventListener("dragend", function () {
+    app.dragging = false;
+    if (app.renderLater) {
+      app.renderLater = false;
+      render();
+    }
+  }, true);
+
   function render() {
     if (!app.started) {
+      return;
+    }
+    if (app.dragging) {
+      app.renderLater = true;
       return;
     }
     // Keep the focus on the same control across a redraw.
