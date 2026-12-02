@@ -1011,6 +1011,21 @@ button.chip:hover { color: var(--text); }
 
 #bp-font { width: 100%; margin-bottom: 8px; }
 
+/* The part of an own picture that shows: the same preview, dragged to
+   move the picture. On the DisplayPad a dashed line marks where the rim
+   of the key starts to hide it; the lock picture's preview has the
+   panel's shape, 800 x 240. */
+.bcropbox { margin: 10px 0 4px; }
+.bcropbox .brange { display: block; width: 100%; max-width: 260px; margin: 4px 0 10px; }
+
+.bpreview-rim {
+  position: absolute;
+  border: 1px dashed var(--text-muted);
+  pointer-events: none;
+}
+
+.bpreview.lock { width: 100%; max-width: 480px; aspect-ratio: 800 / 240; background: #000; }
+
 .bswatches {
   display: flex;
   flex-wrap: wrap;

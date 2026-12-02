@@ -14,6 +14,7 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/apply"
+	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 	"github.com/Bananenbaas/commander/screen/internal/store"
@@ -56,21 +57,25 @@ func (s stepJSON) MarshalJSON() ([]byte, error) {
 
 // buttonJSON is one button as the window sees it.
 type buttonJSON struct {
-	Page      int        `json:"page"`
-	Position  int        `json:"position"`
-	Title     string     `json:"title"`
-	TitleX    *float64   `json:"titleX"` // null with titleY: the default place
-	TitleY    *float64   `json:"titleY"`
-	TitleSize string     `json:"titleSize"`
-	Font      string     `json:"font"`
-	Label     string     `json:"label"`
-	Color     string     `json:"color"`
-	Symbol    string     `json:"symbol"`
-	Picture   string     `json:"picture"`
-	Steps     []stepJSON `json:"steps"`
-	Hold      bool       `json:"hold"`
-	ConfirmMs int64      `json:"confirmMs"`
-	State     string     `json:"state"`
+	Page      int      `json:"page"`
+	Position  int      `json:"position"`
+	Title     string   `json:"title"`
+	TitleX    *float64 `json:"titleX"` // null with titleY: the default place
+	TitleY    *float64 `json:"titleY"`
+	TitleSize string   `json:"titleSize"`
+	Font      string   `json:"font"`
+	Label     string   `json:"label"`
+	Color     string   `json:"color"`
+	Symbol    string   `json:"symbol"`
+	Picture   string   `json:"picture"`
+	// The part of the own picture that shows: null for Fit and the centre.
+	PictureZoom *float64   `json:"pictureZoom"`
+	PictureX    *float64   `json:"pictureX"`
+	PictureY    *float64   `json:"pictureY"`
+	Steps       []stepJSON `json:"steps"`
+	Hold        bool       `json:"hold"`
+	ConfirmMs   int64      `json:"confirmMs"`
+	State       string     `json:"state"`
 	// The plugin value shown in place of the title; plugin "": the title.
 	Plugin      string `json:"plugin"`
 	PluginValue string `json:"pluginValue"`
@@ -123,6 +128,7 @@ func toFile(b buttonJSON) (layout.FileButton, error) {
 		Page: b.Page, Position: b.Position, Title: b.Title,
 		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font, Label: b.Label,
 		Color: b.Color, Symbol: b.Symbol, Picture: b.Picture, State: b.State,
+		PictureZoom: b.PictureZoom, PictureX: b.PictureX, PictureY: b.PictureY,
 		Plugin: b.Plugin, PluginValue: b.PluginValue, PluginText: b.PluginText,
 	}
 	for i, s := range b.Steps {
@@ -147,6 +153,7 @@ func fromFile(fb layout.FileButton) (buttonJSON, error) {
 		Page: fb.Page, Position: fb.Position, Title: fb.Title,
 		TitleX: fb.TitleX, TitleY: fb.TitleY, TitleSize: fb.TitleSize, Font: fb.Font, Label: fb.Label,
 		Color: strings.ToUpper(fb.Color), Symbol: fb.Symbol, Picture: fb.Picture,
+		PictureZoom: fb.PictureZoom, PictureX: fb.PictureX, PictureY: fb.PictureY,
 		Steps: []stepJSON{}, Hold: fb.Mode == "hold", State: fb.State,
 		Plugin: fb.Plugin, PluginValue: fb.PluginValue, PluginText: fb.PluginText,
 	}
@@ -389,6 +396,11 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 		if err != nil {
 			return nil, fmt.Errorf("renderButton: the picture or symbol cannot be read: %w", err)
 		}
+		if b.Picture != "" {
+			if out["picture"], err = frameOf(b.Picture, displaypad.Inner, displaypad.Inner); err != nil {
+				return nil, fmt.Errorf("renderButton: the picture cannot be read: %w", err)
+			}
+		}
 		return out, nil
 	}
 	img, err := apply.RenderButton(b)
@@ -406,7 +418,13 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 	if err := png.Encode(&buf, img); err != nil {
 		return nil, fmt.Errorf("renderButton: %w", err)
 	}
-	return map[string]string{"png": "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())}, nil
+	out := map[string]any{"png": "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())}
+	if b.Picture != "" {
+		if out["picture"], err = frameOf(b.Picture, picture.W, picture.H); err != nil {
+			return nil, fmt.Errorf("renderButton: the picture cannot be read: %w", err)
+		}
+	}
+	return out, nil
 }
 
 func (s *Service) importPicture(args json.RawMessage) (any, error) {

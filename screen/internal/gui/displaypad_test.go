@@ -135,8 +135,10 @@ func TestDisplayPadSaysOnlyApprovedTexts(t *testing.T) {
 		"Buttons", "Screen", "Choosing", "Picture: ", "Could not use this file", "Could not save",
 		"Could not save: ", "Commander did not say why", "Could not read the configuration folder",
 		"Desktop", "Game profile", "Game profiles", " %",
-		// Not shown: how the page tells an error line by its start.
+		// Not shown: how the page tells an error line by its start, and
+		// the keys the lock picture's preview answers.
 		"Could not",
+		"ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown",
 	} {
 		allowed[s] = true
 	}

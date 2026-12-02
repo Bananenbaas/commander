@@ -661,15 +661,16 @@ func render(b layout.Button) ([]byte, error) {
 	return picture.Encode(img)
 }
 
-// RenderButton draws a button's picture: its own picture fitted, or the
-// built-in style with its symbol and title. Apply sends exactly this image.
+// RenderButton draws a button's picture: the part of its own picture its
+// crop chooses (all of it, fitted, without a crop), or the built-in style
+// with its symbol and title. Apply sends exactly this image.
 func RenderButton(b layout.Button) (*image.NRGBA, error) {
 	if b.Picture != "" {
 		src, err := loadPNG(b.Picture)
 		if err != nil {
 			return nil, err
 		}
-		return picture.Fit(src), nil
+		return picture.CropInto(src, picture.W, picture.H, b.Crop), nil
 	}
 	var sym image.Image
 	if b.Symbol != "" {

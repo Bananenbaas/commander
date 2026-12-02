@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
 // PadFolder is the DisplayPad's folder in the configuration folder: one
@@ -30,29 +32,37 @@ const PadKeys = 12
 const PadDesktopFile = "desktop.toml"
 
 // PadFile is one file of displaypad/ as it is written. Only PadSettings may
-// set Brightness and LockPicture.
+// set Brightness and the lock picture.
 type PadFile struct {
-	Brightness  *int64      `toml:"brightness,omitempty"`   // percent, 0 to 100
-	LockPicture string      `toml:"lock_picture,omitempty"` // relative to the configuration folder, slashes
-	Buttons     []PadButton `toml:"button,omitempty"`
+	Brightness  *int64 `toml:"brightness,omitempty"`   // percent, 0 to 100
+	LockPicture string `toml:"lock_picture,omitempty"` // relative to the configuration folder, slashes
+	// The part of the lock picture that shows, as picture_zoom, picture_x
+	// and picture_y of a button (FileButton).
+	LockPictureZoom *float64    `toml:"lock_picture_zoom,omitempty"`
+	LockPictureX    *float64    `toml:"lock_picture_x,omitempty"`
+	LockPictureY    *float64    `toml:"lock_picture_y,omitempty"`
+	Buttons         []PadButton `toml:"button,omitempty"`
 }
 
 // PadButton is one [[button]] table of a file of displaypad/: a KB7 button
 // without a page and without a lighting state.
 type PadButton struct {
-	Position  int      `toml:"position"`
-	Title     string   `toml:"title,omitempty"`
-	TitleX    *float64 `toml:"title_x,omitempty"`    // as in FileButton
-	TitleY    *float64 `toml:"title_y,omitempty"`    // as in FileButton
-	TitleSize string   `toml:"title_size,omitempty"` // as in FileButton
-	Font      string   `toml:"font,omitempty"`       // as in FileButton
-	Label     string   `toml:"label,omitempty"`
-	Color     string   `toml:"color,omitempty"`
-	Symbol    string   `toml:"symbol,omitempty"`  // relative to the folder, slashes
-	Picture   string   `toml:"picture,omitempty"` // relative to the folder, slashes
-	Action    []string `toml:"action,omitempty"`
-	Mode      string   `toml:"mode,omitempty"`
-	Confirm   string   `toml:"confirm,omitempty"`
+	Position    int      `toml:"position"`
+	Title       string   `toml:"title,omitempty"`
+	TitleX      *float64 `toml:"title_x,omitempty"`    // as in FileButton
+	TitleY      *float64 `toml:"title_y,omitempty"`    // as in FileButton
+	TitleSize   string   `toml:"title_size,omitempty"` // as in FileButton
+	Font        string   `toml:"font,omitempty"`       // as in FileButton
+	Label       string   `toml:"label,omitempty"`
+	Color       string   `toml:"color,omitempty"`
+	Symbol      string   `toml:"symbol,omitempty"`       // relative to the folder, slashes
+	Picture     string   `toml:"picture,omitempty"`      // relative to the folder, slashes
+	PictureZoom *float64 `toml:"picture_zoom,omitempty"` // as in FileButton
+	PictureX    *float64 `toml:"picture_x,omitempty"`    // as in FileButton
+	PictureY    *float64 `toml:"picture_y,omitempty"`    // as in FileButton
+	Action      []string `toml:"action,omitempty"`
+	Mode        string   `toml:"mode,omitempty"`
+	Confirm     string   `toml:"confirm,omitempty"`
 	// As in FileButton.
 	Plugin      string `toml:"plugin,omitempty"`
 	PluginValue string `toml:"plugin_value,omitempty"`
@@ -80,6 +90,7 @@ func (b PadButton) File() FileButton {
 		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font,
 		Label: b.Label, Color: b.Color,
 		Symbol: b.Symbol, Picture: b.Picture, Action: b.Action, Mode: b.Mode, Confirm: b.Confirm,
+		PictureZoom: b.PictureZoom, PictureX: b.PictureX, PictureY: b.PictureY,
 		Plugin: b.Plugin, PluginValue: b.PluginValue, PluginText: b.PluginText,
 	}
 }
@@ -92,6 +103,7 @@ func PadButtonOf(b FileButton) PadButton {
 		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font,
 		Label: b.Label, Color: b.Color,
 		Symbol: b.Symbol, Picture: b.Picture, Action: b.Action, Mode: b.Mode, Confirm: b.Confirm,
+		PictureZoom: b.PictureZoom, PictureX: b.PictureX, PictureY: b.PictureY,
 		Plugin: b.Plugin, PluginValue: b.PluginValue, PluginText: b.PluginText,
 	}
 }
@@ -113,6 +125,8 @@ type Pad struct {
 	// LockPicture is the absolute path of the picture shown while Windows
 	// is locked; "" for none.
 	LockPicture string
+	// LockCrop is the part of LockPicture that shows; zero: Fit.
+	LockCrop picture.Crop
 	// Buttons are the buttons of each file of displaypad/ by its name in
 	// lower case, such as "desktop.toml". Their Page is 1.
 	Buttons map[string][]Button
@@ -193,7 +207,7 @@ func LoadPad(dir string, files map[string][]byte) (*Pad, error) {
 			return nil, fmt.Errorf("%s: another file has the same name in other letters", label)
 		}
 		settings := key == PadSettings
-		if !settings && (f.Brightness != nil || f.LockPicture != "") {
+		if !settings && (f.Brightness != nil || f.LockPicture != "" || f.LockPictureZoom != nil || f.LockPictureX != nil || f.LockPictureY != nil) {
 			return nil, fmt.Errorf("%s: brightness and lock_picture belong in %s/%s", label, PadFolder, PadSettings)
 		}
 		if settings {
@@ -207,6 +221,9 @@ func LoadPad(dir string, files map[string][]byte) (*Pad, error) {
 				if pad.LockPicture, err = resolveFile(abs, "picture", f.LockPicture); err != nil {
 					return nil, fmt.Errorf("%s: lock_picture: %w", label, err)
 				}
+			}
+			if pad.LockCrop, err = CheckCrop("lock_picture", f.LockPictureZoom, f.LockPictureX, f.LockPictureY, f.LockPicture != ""); err != nil {
+				return nil, fmt.Errorf("%s: %w", label, err)
 			}
 		}
 		seen := map[int]bool{}

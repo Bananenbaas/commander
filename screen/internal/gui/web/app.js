@@ -2200,6 +2200,19 @@
       render();
     }
   }, true);
+  // A drag with the pointer on a preview (a title, a picture) loses the
+  // pointer when a redraw moves the preview: it says when it starts and
+  // ends (buttons.js dragSignal), and redraws wait for it the same way.
+  document.addEventListener("previewdragstart", function () {
+    app.dragging = true;
+  });
+  document.addEventListener("previewdragend", function () {
+    app.dragging = false;
+    if (app.renderLater) {
+      app.renderLater = false;
+      render();
+    }
+  });
 
   // Files dragged in from outside are refused: dropped on the page they
   // would make the browser open them in place of Commander. Drags that

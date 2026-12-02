@@ -23,7 +23,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/internal/hidpp/` | HID++ 2.0 over a transport: one request at a time, the answer matched on device index, feature, function and software id, the error reports, feature lookup, and only the calls listed in `docs/G703.md`; opening the mouse (cable first, then the receiver) on Windows only. `FakeMouse` answers as the owner's G703 did, for tests |
 | `screen/internal/g703/` | The G703's onboard memory as values, without device access: the profile sector (report rate, DPI steps, default step, the six bindings, the CRC), the directory, the battery level from a voltage, the DPI list and the report rates |
 | `screen/internal/mouse/` | The owner of the G703 in Commander's process: opens it on demand and closes it after, one thing at a time, no loop; reads it, saves its default settings to `g703/defaults/`, writes a profile sector with a read back, restores the default settings, and refuses while G HUB is in charge |
-| `screen/internal/displaypad/` | The Mountain DisplayPad: the commands of `docs/DISPLAYPAD.md` and `Allowed`, the check every command passes before it is written; the key report; a key's picture (the KB7's drawing fitted into 102 x 102 on black) and the lock picture (800 x 240); the loop that Commander runs apart from the KB7's (start, brightness, pictures one key at a time after each answer, key presses through `run.Steps`, Base Camp, Windows' lock and unlock); opening it with `device.OpenPair` on Windows |
+| `screen/internal/displaypad/` | The Mountain DisplayPad: the commands of `docs/DISPLAYPAD.md` and `Allowed`, the check every command passes before it is written; the key report; a key's picture (the KB7's drawing, or the chosen part of an own picture, inside the 13 px rim of the 102 x 102 key, on black) and the lock picture (800 x 240, the chosen part of it); the loop that Commander runs apart from the KB7's (start, brightness, pictures one key at a time after each answer, key presses through `run.Steps`, Base Camp, Windows' lock and unlock); opening it with `device.OpenPair` on Windows |
 | `screen/internal/plugin/` | The plugins of the configuration folder (`plugins/<id>/plugin.toml`, protocol in `docs/PLUGINS.md`): finding them, `plugins/settings.toml` (which are on, which were asked about), starting each that is on hidden in its folder with `os/exec`, the line protocol (64 KiB a line, pictures inside the plugin's folder, colours `#rrggbb`), the restart rule (5 s, at most 3 in 5 minutes), the stop (input closed, killed after 2 s), `Fill` (a button that shows a plugin value as it is drawn now) and `Signals` (the lighting states `<plugin>.<signal>` that are on). The tests start the test binary itself as a fake plugin |
 | `screen/internal/session/` | Windows' notices that the session is locked or unlocked, on a hidden window of its own (`WTSRegisterSessionNotification`); nothing on other systems |
 | `screen/cmd/g703/` | A console tool for the G703, not released: `measure` (prints the raw answers of a fixed list of reads) and `import-defaults` (makes a sector file kept from before a write the G703's default settings; only reads the mouse) |
@@ -347,6 +347,19 @@ episode.
   DisplayPad's loop draws its keys itself, at most 4 times a second per
   key (`displaypad.KeyGap`); `layout.LoadPad` and `layout.CheckPadButton`
   take the three fields.
+- **An own picture without a crop goes through `picture.FitInto`.**
+  `picture.CropInto` returns FitInto's result unchanged at a zoom of 1 or
+  less, so pictures saved before `picture_zoom` existed keep their pixels
+  (pinned by hashes in `apply` and `displaypad`) and are not sent again.
+  Zoomed in, it scales only the part of the picture that shows: scaling
+  the whole of a large photo at a high zoom would take hundreds of MB.
+- **A drag on a preview must not be redrawn away.** The window's redraws
+  move the page's nodes, and the browser ends a pointer drag whose element
+  leaves the page. A drag on a preview or a slider sends
+  `previewdragstart` and `previewdragend` (`buttons.js` `dragSignal`,
+  `holdRedraws`), and `app.js` holds its redraws in between, as it does
+  for a dragged button. The DisplayPad's Screen tab draws only the lock
+  picture's part while one runs.
 - **A lighting state named `<id>.<id>` is a plugin signal.** `light.IsSignal`
   decides it; such a state takes its value from `Engine.SetSignals` only,
   whatever its start value or toggle, and is off without the plugin.

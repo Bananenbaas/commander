@@ -30,6 +30,11 @@
     return typeof v === "string" ? v : "";
   }
 
+  // numOrNull is v when it is a number, else null (a field left out).
+  function numOrNull(v) {
+    return typeof v === "number" && isFinite(v) ? v : null;
+  }
+
   // percent is v as a whole number from 0 to 100, or -1.
   function percent(v) {
     var n = Number(v);
@@ -71,10 +76,15 @@
       return p && typeof p === "object" ? p : {};
     }
 
-    // saved is what the configuration folder holds.
+    // saved is what the configuration folder holds: the brightness, the
+    // lock picture and the part of it that shows (lockZoom, lockX and
+    // lockY; null: Fit, the centre).
     function saved() {
       var p = pad();
-      return { brightness: percent(p.brightness), lockPicture: str(p.lockPicture) };
+      return {
+        brightness: percent(p.brightness), lockPicture: str(p.lockPicture),
+        lockZoom: numOrNull(p.lockZoom), lockX: numOrNull(p.lockX), lockY: numOrNull(p.lockY)
+      };
     }
 
     // shown is what the Screen tab shows: the draft, or what is saved.
@@ -83,7 +93,10 @@
         return pg.draft;
       }
       var s = saved();
-      return { brightness: s.brightness >= 0 ? s.brightness : START_BRIGHTNESS, lockPicture: s.lockPicture };
+      if (s.brightness < 0) {
+        s.brightness = START_BRIGHTNESS;
+      }
+      return s;
     }
 
     function screenDirty() {
@@ -91,7 +104,8 @@
         return false;
       }
       var s = saved();
-      return pg.draft.brightness !== s.brightness || pg.draft.lockPicture !== s.lockPicture;
+      return pg.draft.brightness !== s.brightness || pg.draft.lockPicture !== s.lockPicture ||
+        pg.draft.lockZoom !== s.lockZoom || pg.draft.lockX !== s.lockX || pg.draft.lockY !== s.lockY;
     }
 
     function isDirty() {
@@ -201,7 +215,9 @@
     });
 
     var lockSec = el("section", "section");
-    lockSec.appendChild(el("h2", "", LOCK));
+    var lockHead = el("h2", "", LOCK);
+    lockHead.id = "dp-lock-label";
+    lockSec.appendChild(lockHead);
     var lockCard = el("div", "card");
     var lockHint = el("p", "note", LOCK_NOTE);
     var lockText = el("p", "note");
@@ -216,9 +232,232 @@
     lockRow.appendChild(removeBtn);
     var lockErr = el("p", "note error");
     lockErr.hidden = true;
+
+    // What part of the lock picture shows, as in the button editor (its
+    // texts and its arithmetic, CommanderButtons.logic): a preview with the
+    // panel's shape, the picture dragged on it or moved with the arrow
+    // keys, Zoom, Fit, Fill and Reset picture.
+    var L = api.buttons ? api.buttons.logic : null;
+    var lockPngs = {}; // key of picture and crop -> {src} or {error}
+    var lockBusy = false; // a lock picture is being drawn
+    var lockFrames = {}; // lock picture -> its frame (L.validFrame)
+    var lockShownSrc = "";
+    var lockDrag = null; // {x0, y0, from, at, timer} while the picture is dragged
+    var LOCK_PAUSE = 150; // ms between pictures drawn while dragging
+    var cropBox = el("div", "bcropbox");
+    cropBox.hidden = true;
+    if (L) {
+      var cropPreview = el("div", "bpreview lock");
+      cropPreview.tabIndex = 0;
+      cropPreview.setAttribute("role", "img");
+      cropPreview.setAttribute("aria-labelledby", "dp-lock-label");
+      cropPreview.setAttribute("aria-describedby", "dp-crop-note");
+      var cropImg = el("img");
+      cropImg.alt = "";
+      cropImg.draggable = false;
+      cropPreview.appendChild(cropImg);
+      var cropNote = el("p", "note", L.CROP_TEXTS.drag);
+      cropNote.id = "dp-crop-note";
+      var zoomHead = el("label", "label-caps bhead", L.CROP_TEXTS.zoom);
+      zoomHead.htmlFor = "dp-zoom";
+      var zoomIn = el("input", "brange");
+      zoomIn.type = "range";
+      zoomIn.min = "0";
+      zoomIn.max = String(L.ZOOM_STEPS);
+      zoomIn.step = "1";
+      zoomIn.id = "dp-zoom";
+      zoomIn.setAttribute("data-key", "displaypad:zoom");
+      L.holdRedraws(zoomIn);
+      var cropRow = el("div", "row");
+      var fitBtn = el("button", "btn", L.CROP_TEXTS.fit);
+      fitBtn.type = "button";
+      fitBtn.setAttribute("data-key", "displaypad:fit");
+      var fillBtn = el("button", "btn", L.CROP_TEXTS.fill);
+      fillBtn.type = "button";
+      fillBtn.setAttribute("data-key", "displaypad:fill");
+      var resetCrop = el("button", "btn", L.CROP_TEXTS.reset);
+      resetCrop.type = "button";
+      resetCrop.setAttribute("data-key", "displaypad:reset");
+      cropRow.appendChild(fitBtn);
+      cropRow.appendChild(fillBtn);
+      cropRow.appendChild(resetCrop);
+      cropBox.appendChild(cropPreview);
+      cropBox.appendChild(cropNote);
+      cropBox.appendChild(zoomHead);
+      cropBox.appendChild(zoomIn);
+      cropBox.appendChild(cropRow);
+
+      zoomIn.addEventListener("input", function () {
+        var f = lockFrame();
+        if (!f) {
+          return;
+        }
+        var z = L.zoomOfStep(f, Number(zoomIn.value));
+        editQuietly(function (d) {
+          d.lockZoom = z > 1 ? z : null;
+        });
+      });
+      zoomIn.addEventListener("change", function () {
+        draw();
+      });
+      fitBtn.addEventListener("click", function () {
+        edit(function (d) {
+          d.lockZoom = null;
+        });
+      });
+      fillBtn.addEventListener("click", function () {
+        var f = lockFrame();
+        if (!f) {
+          return;
+        }
+        var z = L.fillZoom(f);
+        edit(function (d) {
+          d.lockZoom = z > 1 ? z : null;
+        });
+      });
+      resetCrop.addEventListener("click", function () {
+        edit(noCrop);
+      });
+
+      cropPreview.addEventListener("pointerdown", function (e) {
+        var s = shown();
+        var f = lockFrame();
+        if (e.button !== 0 || !f || lockDrag) {
+          return;
+        }
+        e.preventDefault();
+        cropPreview.focus();
+        if (cropPreview.setPointerCapture) {
+          cropPreview.setPointerCapture(e.pointerId);
+        }
+        lockDrag = { x0: e.clientX, y0: e.clientY, from: L.cropCentre(f, s.lockZoom, s.lockX, s.lockY), at: null, timer: null };
+        L.dragSignal(true);
+      });
+      cropPreview.addEventListener("pointermove", function (e) {
+        var f = lockFrame();
+        var w = cropPreview.clientWidth;
+        if (!lockDrag || !f || !w) {
+          return;
+        }
+        // Pixels of the panel per pixel of the preview.
+        var k = f.spaceW / w;
+        lockDrag.at = L.cropMove(f, shown().lockZoom, lockDrag.from, (e.clientX - lockDrag.x0) * k, (e.clientY - lockDrag.y0) * k);
+        if (!lockDrag.timer) {
+          lockDrag.timer = setTimeout(function () {
+            if (lockDrag) {
+              lockDrag.timer = null;
+              placeLock(lockDrag.at);
+            }
+          }, LOCK_PAUSE);
+        }
+      });
+      var dragEnd = function () {
+        if (!lockDrag) {
+          return;
+        }
+        var d = lockDrag;
+        lockDrag = null;
+        if (d.timer) {
+          clearTimeout(d.timer);
+        }
+        placeLock(d.at);
+        L.dragSignal(false);
+        draw();
+      };
+      cropPreview.addEventListener("pointerup", dragEnd);
+      cropPreview.addEventListener("pointercancel", dragEnd);
+      cropPreview.addEventListener("lostpointercapture", dragEnd);
+      cropPreview.addEventListener("keydown", function (e) {
+        var s = shown();
+        var f = lockFrame();
+        var dx = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+        var dy = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+        if (!f || (!dx && !dy)) {
+          return;
+        }
+        e.preventDefault();
+        var step = e.shiftKey ? 10 : 1;
+        placeLock(L.cropMove(f, s.lockZoom, L.cropCentre(f, s.lockZoom, s.lockX, s.lockY), dx * step, dy * step));
+      });
+    }
+
+    // placeLock makes at the point of the lock picture shown at the centre.
+    function placeLock(at) {
+      if (!at) {
+        return;
+      }
+      editQuietly(function (d) {
+        d.lockX = at.x;
+        d.lockY = at.y;
+      });
+    }
+
+    // lockFrame is what Commander said of the lock picture in the panel,
+    // or null while it has not drawn it yet.
+    function lockFrame() {
+      var f = lockFrames[shown().lockPicture];
+      return L && L.validFrame(f) ? f : null;
+    }
+
+    function lockKey(s) {
+      return JSON.stringify([s.lockPicture, s.lockZoom, s.lockX, s.lockY]);
+    }
+
+    // drawLock shows the lock picture with the part of it that shows, and
+    // has Commander draw it when it has not yet.
+    function drawLock() {
+      var s = shown();
+      cropBox.hidden = !L || !s.lockPicture;
+      if (cropBox.hidden) {
+        return;
+      }
+      var key = lockKey(s);
+      var drawn = lockPngs[key];
+      // One picture is drawn at a time; the one asked for last follows.
+      if (!drawn && !lockBusy) {
+        lockBusy = true;
+        api.call("renderLockPicture", { picture: s.lockPicture, zoom: s.lockZoom, x: s.lockX, y: s.lockY }).then(function (res) {
+          lockBusy = false;
+          lockPngs[key] = { src: res && typeof res.png === "string" ? res.png : "" };
+          if (res && L.validFrame(res.picture)) {
+            lockFrames[s.lockPicture] = res.picture;
+          }
+          drawLock();
+        }, function (err) {
+          lockBusy = false;
+          lockPngs[key] = { error: api.plainError("Could not use this file", err) };
+          drawLock();
+        });
+      }
+      // A picture still being drawn leaves the one before.
+      if (drawn && drawn.src) {
+        lockShownSrc = drawn.src;
+      } else if (drawn && drawn.error) {
+        lockShownSrc = "";
+      }
+      if (lockShownSrc && cropImg.getAttribute("src") !== lockShownSrc) {
+        cropImg.src = lockShownSrc;
+      } else if (!lockShownSrc) {
+        cropImg.removeAttribute("src");
+      }
+      cropImg.hidden = !lockShownSrc;
+      var f = lockFrame();
+      zoomIn.disabled = !f;
+      fillBtn.disabled = !f;
+      if (f && document.activeElement !== zoomIn) {
+        var v = String(L.stepOfZoom(f, s.lockZoom));
+        if (zoomIn.value !== v) {
+          zoomIn.value = v;
+        }
+      }
+      fitBtn.disabled = s.lockZoom === null;
+      resetCrop.disabled = s.lockZoom === null && s.lockX === null;
+    }
+
     lockCard.appendChild(lockHint);
     lockCard.appendChild(lockText);
     lockCard.appendChild(lockRow);
+    lockCard.appendChild(cropBox);
     lockCard.appendChild(lockErr);
     lockSec.appendChild(lockCard);
     var screenLine = el("p", "note");
@@ -246,6 +485,10 @@
         var rel = res ? str(res.path) : "";
         if (rel) {
           edit(function (d) {
+            // Another picture starts at Fit.
+            if (d.lockPicture !== rel) {
+              noCrop(d);
+            }
             d.lockPicture = rel;
           });
           return;
@@ -260,19 +503,39 @@
     removeBtn.addEventListener("click", function () {
       edit(function (d) {
         d.lockPicture = "";
+        noCrop(d);
       });
     });
 
     // edit changes the Screen tab's draft.
     function edit(fn) {
+      editQuietly(fn);
+      draw();
+    }
+
+    // editQuietly changes the draft and draws only the lock picture's
+    // part of the tab: a full draw moves the tab's nodes, which ends a drag
+    // on the preview or on the zoom slider.
+    function editQuietly(fn) {
       if (!pg.draft) {
         var s = shown();
-        pg.draft = { brightness: s.brightness, lockPicture: s.lockPicture };
+        pg.draft = {
+          brightness: s.brightness, lockPicture: s.lockPicture,
+          lockZoom: s.lockZoom, lockX: s.lockX, lockY: s.lockY
+        };
       }
       fn(pg.draft);
       pg.note = "";
       pg.error = "";
-      draw();
+      drawLock();
+      dirtyChanged();
+    }
+
+    // noCrop puts the lock picture back to Fit, centred.
+    function noCrop(d) {
+      d.lockZoom = null;
+      d.lockX = null;
+      d.lockY = null;
     }
 
     // games are Desktop and the game profiles, as the sidebar lists them.
@@ -346,6 +609,7 @@
         lockText.textContent = text;
       }
       removeBtn.hidden = !s.lockPicture;
+      drawLock();
       chooseBtn.textContent = pg.picking ? "Choosing" : "Choose picture";
       if (pg.picking) {
         chooseBtn.setAttribute("aria-busy", "true");
@@ -439,7 +703,10 @@
       if (pg.saving) {
         return pg.saving;
       }
-      var sent = { brightness: pg.draft.brightness, lockPicture: pg.draft.lockPicture };
+      var sent = {
+        brightness: pg.draft.brightness, lockPicture: pg.draft.lockPicture,
+        lockZoom: pg.draft.lockZoom, lockX: pg.draft.lockX, lockY: pg.draft.lockY
+      };
       pg.note = "";
       pg.saving = api.call("saveDisplayPad", sent).then(function (res) {
         pg.saving = null;

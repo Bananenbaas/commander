@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/Bananenbaas/commander/screen/internal/layout"
+	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
 func TestSavePadButtons(t *testing.T) {
@@ -67,7 +68,8 @@ func TestSavePadSettingsKeepsButtons(t *testing.T) {
 		t.Fatalf("import: %q, %v", rel, err)
 	}
 	pct := 70
-	if _, err := SavePadSettings(dir, &pct, rel); err != nil {
+	zoom, x, y := 2.5, 0.25, 0.75
+	if _, err := SavePadSettings(dir, &pct, PadLock{Picture: rel, Zoom: &zoom, X: &x, Y: &y}); err != nil {
 		t.Fatal(err)
 	}
 	pad, err := layout.LoadPad(dir, nil)
@@ -77,17 +79,32 @@ func TestSavePadSettingsKeepsButtons(t *testing.T) {
 	if pad.Brightness != 70 || filepath.Base(pad.LockPicture) != "lock.png" || len(pad.Buttons["settings.toml"]) != 1 {
 		t.Fatalf("pad %+v", pad)
 	}
-	if _, err := SavePadSettings(dir, nil, ""); err != nil {
+	if want := (picture.Crop{Zoom: 2.5, At: picture.Place{X: 0.25, Y: 0.75, Set: true}}); pad.LockCrop != want {
+		t.Fatalf("lock crop %+v, want %+v", pad.LockCrop, want)
+	}
+	if _, err := SavePadSettings(dir, nil, PadLock{}); err != nil {
 		t.Fatal(err)
 	}
-	if pad, _ = layout.LoadPad(dir, nil); pad.Brightness != -1 || pad.LockPicture != "" {
+	if pad, _ = layout.LoadPad(dir, nil); pad.Brightness != -1 || pad.LockPicture != "" || pad.LockCrop != (picture.Crop{}) {
 		t.Fatalf("after removing the settings: %+v", pad)
 	}
 	bad := 101
-	if _, err := SavePadSettings(dir, &bad, ""); err == nil {
+	if _, err := SavePadSettings(dir, &bad, PadLock{}); err == nil {
 		t.Fatal("brightness 101 was saved")
 	}
-	if _, err := SavePadSettings(dir, nil, "displaypad/gone.png"); err == nil {
+	if _, err := SavePadSettings(dir, nil, PadLock{Picture: "displaypad/gone.png"}); err == nil {
 		t.Fatal("a picture that is not there was saved")
 	}
+	// A crop that the layout refuses is not written.
+	for name, lock := range map[string]PadLock{
+		"zoom below Fit":  {Picture: rel, Zoom: ptr(0.5)},
+		"x alone":         {Picture: rel, X: ptr(0.5)},
+		"without picture": {Zoom: ptr(2.0)},
+	} {
+		if _, err := SavePadSettings(dir, nil, lock); err == nil {
+			t.Errorf("%s was saved", name)
+		}
+	}
 }
+
+func ptr(v float64) *float64 { return &v }

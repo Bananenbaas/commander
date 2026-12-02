@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/Bananenbaas/commander/screen/internal/layout"
+	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
 // writePNG writes a w x h picture, green with a transparent left half.
@@ -64,7 +65,7 @@ func TestKeyPictureIsOpaque(t *testing.T) {
 }
 
 func TestLockPictureFitsThePanel(t *testing.T) {
-	img, err := LockPicture(writePNG(t, t.TempDir(), "l.png", 100, 100))
+	img, err := LockPicture(writePNG(t, t.TempDir(), "l.png", 100, 100), picture.Crop{})
 	if err != nil {
 		t.Fatal(err)
 	}

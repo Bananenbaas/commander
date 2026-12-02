@@ -41,7 +41,8 @@
       page: page, position: position, title: "",
       titleX: at ? at.x : null, titleY: at ? at.y : null, titleSize: "", font: "",
       label: "", color: NEW_COLOR,
-      symbol: "", picture: "", steps: [], hold: false, confirmMs: 0, state: "",
+      symbol: "", picture: "", pictureZoom: null, pictureX: null, pictureY: null,
+      steps: [], hold: false, confirmMs: 0, state: "",
       plugin: "", pluginValue: "", pluginText: ""
     };
   }
@@ -92,6 +93,108 @@
     };
   }
 
+  // The part of an own picture that shows (picture.Crop). A frame is what
+  // Commander says of a picture in its space: {w, h, spaceW, spaceH, fill,
+  // max}, its size, the space's, the zoom at which it just covers the space
+  // and the largest zoom drawn. The zoom runs from 1 (Fit) to max; the
+  // slider moves along it in equal steps of the zoom's logarithm.
+  var ZOOM_STEPS = 1000;
+
+  function validFrame(f) {
+    return !!f && f.w > 0 && f.h > 0 && f.spaceW > 0 && f.spaceH > 0 && f.fill >= 1 && f.max >= 1;
+  }
+
+  // cropZoom is the zoom drawn for a stored zoom: 1 when there is none.
+  function cropZoom(f, zoom) {
+    var z = typeof zoom === "number" && zoom > 1 ? zoom : 1;
+    return validFrame(f) ? Math.min(z, f.max) : z;
+  }
+
+  // cropSize is the picture's size in pixels of its space at zoom.
+  function cropSize(f, zoom) {
+    var s = Math.min(f.spaceW / f.w, f.spaceH / f.h) * cropZoom(f, zoom);
+    return { w: f.w * s, h: f.h * s };
+  }
+
+  // clampCentre keeps the point shown at the centre where the picture
+  // leaves no empty edge Fit would not leave (picture.ClampCentre).
+  function clampCentre(at, size, space) {
+    if (size <= space || size <= 0) {
+      return 0.5;
+    }
+    var half = space / 2 / size;
+    return Math.max(half, Math.min(1 - half, at));
+  }
+
+  // cropCentre is the point of the picture shown at the centre, as drawn.
+  function cropCentre(f, zoom, x, y) {
+    var size = cropSize(f, zoom);
+    return {
+      x: clampCentre(typeof x === "number" ? x : 0.5, size.w, f.spaceW),
+      y: clampCentre(typeof y === "number" ? y : 0.5, size.h, f.spaceH)
+    };
+  }
+
+  // cropMove is the centre after the picture moved dx, dy pixels of its
+  // space, from the centre from.
+  function cropMove(f, zoom, from, dx, dy) {
+    var size = cropSize(f, zoom);
+    return {
+      x: fraction(clampCentre(from.x - dx / size.w, size.w, f.spaceW)),
+      y: fraction(clampCentre(from.y - dy / size.h, size.h, f.spaceH))
+    };
+  }
+
+  // zoomOfStep and stepOfZoom turn a step of the slider into a zoom and
+  // back; a zoom is kept to three places, never below 1.
+  function zoomOfStep(f, step) {
+    var z = Math.pow(f.max, Math.min(ZOOM_STEPS, Math.max(0, step)) / ZOOM_STEPS);
+    return Math.max(1, Math.round(z * 1000) / 1000);
+  }
+
+  function stepOfZoom(f, zoom) {
+    var z = cropZoom(f, zoom);
+    return f.max > 1 ? Math.round(Math.log(z) / Math.log(f.max) * ZOOM_STEPS) : 0;
+  }
+
+  // fillZoom is the zoom of Fill, rounded up so the space stays covered.
+  function fillZoom(f) {
+    return Math.min(f.max, Math.ceil(f.fill * 1000) / 1000);
+  }
+
+  // The texts of choosing what part of a picture shows, as the owner
+  // approved them in docs/design/picture-crop.md; the DisplayPad's lock
+  // picture uses them too.
+  var CROP_TEXTS = {
+    drag: "Drag the picture to choose what shows.",
+    zoom: "Zoom",
+    fit: "Fit",
+    fill: "Fill",
+    reset: "Reset picture"
+  };
+
+  // dragSignal tells the window that a drag with the pointer on a preview
+  // starts (on) or ends: its redraws wait meanwhile, as they do for a
+  // dragged button, since a redraw moves the preview and ends the drag.
+  function dragSignal(on) {
+    document.dispatchEvent(new CustomEvent(on ? "previewdragstart" : "previewdragend"));
+  }
+
+  // holdRedraws makes the window's redraws wait while the pointer drags
+  // node, such as a slider, until the pointer is let go anywhere.
+  function holdRedraws(node) {
+    node.addEventListener("pointerdown", function () {
+      dragSignal(true);
+      function up() {
+        document.removeEventListener("pointerup", up, true);
+        document.removeEventListener("pointercancel", up, true);
+        dragSignal(false);
+      }
+      document.addEventListener("pointerup", up, true);
+      document.addEventListener("pointercancel", up, true);
+    });
+  }
+
   // move puts the button at from onto to: an empty place takes it, another
   // button swaps places with it. It returns a new list; nothing to move or
   // a place the page does not show leaves the list as it was.
@@ -140,11 +243,16 @@
 
   // lookKey is what the drawing of a button depends on.
   function lookKey(b) {
-    return canonical([b.title, b.titleX, b.titleY, b.titleSize, b.font, b.label, b.color, b.symbol, b.picture, str(b.plugin), str(b.pluginValue), str(b.pluginText)]);
+    return canonical([b.title, b.titleX, b.titleY, b.titleSize, b.font, b.label, b.color, b.symbol, b.picture, str(b.plugin), str(b.pluginValue), str(b.pluginText), numOrNull(b.pictureZoom), numOrNull(b.pictureX), numOrNull(b.pictureY)]);
   }
 
   function str(v) {
     return typeof v === "string" ? v : "";
+  }
+
+  // numOrNull is v when it is a number, else null (a field left out).
+  function numOrNull(v) {
+    return typeof v === "number" && isFinite(v) ? v : null;
   }
 
   // VALUE is what a plugin value's text holds where the value goes.
@@ -275,6 +383,9 @@
     hasPlace: hasPlace, find: find, newButton: newButton, move: move,
     same: same, sorted: sorted, saveNotes: saveNotes,
     FONTS: FONTS, titlePlace: titlePlace, fraction: fraction, pictureBox: pictureBox,
+    validFrame: validFrame, cropZoom: cropZoom, cropCentre: cropCentre, cropMove: cropMove,
+    zoomOfStep: zoomOfStep, stepOfZoom: stepOfZoom, fillZoom: fillZoom, ZOOM_STEPS: ZOOM_STEPS,
+    CROP_TEXTS: CROP_TEXTS, dragSignal: dragSignal, holdRedraws: holdRedraws,
     KEY_CODES: K.KEY_CODES, KEY_LIST: K.KEY_LIST, keyCap: K.keyCap, keyWords: K.keyWords,
     newRecording: K.newRecording, recordDown: K.recordDown, recordUp: K.recordUp, recordEnd: K.recordEnd,
     stepKind: stepKind, splitArgs: splitArgs, joinArgs: joinArgs, holdAllowed: holdAllowed,
@@ -292,7 +403,7 @@
   // live values off it for now (docs/design/plugins.md).
   var KB7 = {
     id: "kb7", columns: COLUMNS, places: PLACES, pages: PAGES, hasPlace: hasPlace, gridClass: "", pictures: true, notes: null, line: null,
-    box: pictureBox(0, 0), newTitle: null, pluginValues: false
+    box: pictureBox(0, 0), rim: 0, newTitle: null, pluginValues: false
   };
 
   function deviceOf(d) {
@@ -313,6 +424,8 @@
       notes: typeof d.notes === "function" ? d.notes : null,
       line: typeof d.line === "function" ? d.line : null,
       box: d.frame ? pictureBox(d.frame.side, d.frame.margin) : pictureBox(0, 0),
+      // The part of a key its rim hides, as a fraction of its side.
+      rim: d.frame && d.frame.side > 0 ? d.frame.margin / d.frame.side : 0,
       newTitle: d.newTitle && typeof d.newTitle.x === "number" ? { x: d.newTitle.x, y: d.newTitle.y } : null,
       pluginValues: d.pluginValues === true
     };
@@ -401,6 +514,7 @@
     };
 
     var pngs = {}; // lookKey -> {src} or {error}
+    var frames = {}; // own picture -> its frame (validFrame), once drawn
     var drawing = {}; // lookKey -> true while renderButton runs
     var dragFrom = -1;
     var landed = null; // {page, position, timer}: where a moved or copied button landed
@@ -643,12 +757,19 @@
       look.color = b.color;
       look.symbol = b.symbol;
       look.picture = b.picture;
+      look.pictureZoom = numOrNull(b.pictureZoom);
+      look.pictureX = numOrNull(b.pictureX);
+      look.pictureY = numOrNull(b.pictureY);
       look.plugin = str(b.plugin);
       look.pluginValue = str(b.pluginValue);
       look.pluginText = str(b.pluginText);
       api.call("renderButton", dev.id === "kb7" ? { button: look } : { button: look, device: dev.id }).then(function (res) {
         delete drawing[key];
         pngs[key] = { src: res && typeof res.png === "string" ? res.png : "" };
+        // What Commander says of an own picture in its space, for its crop.
+        if (look.picture && res && validFrame(res.picture)) {
+          frames[look.picture] = res.picture;
+        }
         drawGrid();
         drawPreview();
       }, function (err) {
@@ -1115,6 +1236,7 @@
       if (d.timer) {
         clearTimeout(d.timer);
       }
+      dragSignal(false);
       if (d.at) {
         placeTitle(d.at);
       }
@@ -1129,7 +1251,11 @@
       if (preview.setPointerCapture) {
         preview.setPointerCapture(e.pointerId);
       }
+      if (drag) {
+        return;
+      }
       drag = { at: null, timer: null };
+      dragSignal(true);
       dragTo(e);
     });
     preview.addEventListener("pointermove", function (e) {
@@ -1255,8 +1381,10 @@
       }
       if (drawn && drawn.error) {
         previewImg.removeAttribute("src");
+        cropImg.removeAttribute("src");
       }
       previewImg.hidden = !previewImg.getAttribute("src");
+      drawCrop(b, src);
       if (!drag) {
         showMark(titlePlace(b));
       }
@@ -1277,6 +1405,7 @@
       if (b && b.picture) {
         edit("picture", function (x) {
           x.picture = "";
+          noCrop(x);
         });
       } else {
         draw();
@@ -1345,8 +1474,195 @@
     });
     chooseRow.appendChild(choosePicture);
     var pictureErr = errLine();
-    add(pictureBox, el("p", "note", "The title is not drawn on own pictures."), pictureText, chooseRow, pictureErr);
+
+    // What part of the own picture shows: the preview has the shape of the
+    // space the picture is drawn in (on the DisplayPad the whole key, with
+    // a line where its rim starts to hide it), the picture is dragged on it
+    // or moved with the arrow keys (a pixel of the space at a time, ten
+    // with Shift), and Zoom makes it larger. The picture file stays as it
+    // is; the button keeps the zoom and the point shown at the centre.
+    var cropBox = el("div", "bcropbox");
+    var cropPreview = el("div", "bpreview bcrop" + (dev.gridClass ? " " + dev.gridClass : ""));
+    cropPreview.tabIndex = 0;
+    cropPreview.setAttribute("role", "img");
+    cropPreview.setAttribute("aria-labelledby", "bp-look-head");
+    cropPreview.setAttribute("aria-describedby", "bp-crop-note");
+    var cropImg = el("img");
+    cropImg.alt = "";
+    cropImg.draggable = false;
+    add(cropPreview, cropImg);
+    if (dev.rim > 0) {
+      var cropRim = el("span", "bpreview-rim");
+      cropRim.setAttribute("aria-hidden", "true");
+      cropRim.style.inset = (dev.rim * 100) + "%";
+      add(cropPreview, cropRim);
+    }
+    var cropNote = el("p", "note", CROP_TEXTS.drag);
+    cropNote.id = "bp-crop-note";
+    var zoomHead = el("label", "label-caps bhead", CROP_TEXTS.zoom);
+    zoomHead.htmlFor = "bp-zoom";
+    var zoomIn = el("input", "brange");
+    zoomIn.type = "range";
+    zoomIn.min = "0";
+    zoomIn.max = String(ZOOM_STEPS);
+    zoomIn.step = "1";
+    zoomIn.id = "bp-zoom";
+    holdRedraws(zoomIn);
+    var cropRow = el("div", "row");
+    var fitBtn = smallBtn(CROP_TEXTS.fit);
+    var fillBtn = smallBtn(CROP_TEXTS.fill);
+    var resetCrop = smallBtn(CROP_TEXTS.reset);
+    add(cropRow, fitBtn, fillBtn, resetCrop);
+    add(cropBox, cropPreview, cropNote, zoomHead, zoomIn, cropRow);
+
+    // cropFrame is what Commander said of the selected button's picture in
+    // its space, or null while it has not drawn it yet.
+    function cropFrame(b) {
+      var f = b && b.picture ? frames[b.picture] : null;
+      return validFrame(f) ? f : null;
+    }
+
+    function placePicture(at) {
+      edit("picture", function (b) {
+        b.pictureX = at.x;
+        b.pictureY = at.y;
+      });
+    }
+
+    function setZoom(z) {
+      edit("picture", function (b) {
+        b.pictureZoom = z > 1 ? z : null;
+      });
+    }
+
+    zoomIn.addEventListener("input", function () {
+      var f = cropFrame(selectedButton());
+      if (!f) {
+        return;
+      }
+      var z = zoomOfStep(f, Number(zoomIn.value));
+      // The grid and the preview draw again once the slider rests.
+      holdLook();
+      setZoom(z);
+    });
+    fitBtn.addEventListener("click", function () {
+      setZoom(1);
+    });
+    fillBtn.addEventListener("click", function () {
+      var f = cropFrame(selectedButton());
+      if (f) {
+        setZoom(fillZoom(f));
+      }
+    });
+    resetCrop.addEventListener("click", function () {
+      edit("picture", noCrop);
+    });
+
+    var cropDrag = null; // {x0, y0, from, at, timer} while the picture is dragged
+
+    function cropDragTo(e) {
+      var b = selectedButton();
+      var f = cropFrame(b);
+      var w = cropPreview.clientWidth;
+      if (!cropDrag || !f || !w) {
+        return;
+      }
+      // Pixels of the space per pixel of the preview.
+      var k = dev.box.w / w;
+      cropDrag.at = cropMove(f, b.pictureZoom, cropDrag.from, (e.clientX - cropDrag.x0) * k, (e.clientY - cropDrag.y0) * k);
+      // The picture is drawn again at most every LOOK_PAUSE while dragging.
+      if (!cropDrag.timer) {
+        cropDrag.timer = setTimeout(function () {
+          if (cropDrag) {
+            cropDrag.timer = null;
+            if (cropDrag.at) {
+              placePicture(cropDrag.at);
+            }
+          }
+        }, LOOK_PAUSE);
+      }
+    }
+
+    // cropDragEnd ends a drag of the picture; keep: what it reached stays.
+    function cropDragEnd(keep) {
+      if (!cropDrag) {
+        return;
+      }
+      var d = cropDrag;
+      cropDrag = null;
+      if (d.timer) {
+        clearTimeout(d.timer);
+      }
+      dragSignal(false);
+      if (keep && d.at) {
+        placePicture(d.at);
+      }
+    }
+
+    cropPreview.addEventListener("pointerdown", function (e) {
+      var b = selectedButton();
+      var f = cropFrame(b);
+      if (e.button !== 0 || !f || cropDrag) {
+        return;
+      }
+      e.preventDefault();
+      cropPreview.focus();
+      if (cropPreview.setPointerCapture) {
+        cropPreview.setPointerCapture(e.pointerId);
+      }
+      cropDrag = { x0: e.clientX, y0: e.clientY, from: cropCentre(f, b.pictureZoom, b.pictureX, b.pictureY), at: null, timer: null };
+      dragSignal(true);
+    });
+    cropPreview.addEventListener("pointermove", function (e) {
+      if (cropDrag) {
+        cropDragTo(e);
+      }
+    });
+    cropPreview.addEventListener("pointerup", function () {
+      cropDragEnd(true);
+    });
+    cropPreview.addEventListener("pointercancel", function () {
+      cropDragEnd(true);
+    });
+    cropPreview.addEventListener("lostpointercapture", function () {
+      cropDragEnd(true);
+    });
+    cropPreview.addEventListener("keydown", function (e) {
+      var b = selectedButton();
+      var f = cropFrame(b);
+      var dx = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+      var dy = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+      if (!f || (!dx && !dy)) {
+        return;
+      }
+      e.preventDefault();
+      var step = e.shiftKey ? 10 : 1;
+      placePicture(cropMove(f, b.pictureZoom, cropCentre(f, b.pictureZoom, b.pictureX, b.pictureY), dx * step, dy * step));
+    });
+
+    // drawCrop shows the part of the selected button's picture that shows.
+    function drawCrop(b, src) {
+      cropBox.hidden = !b.picture;
+      if (!b.picture) {
+        return;
+      }
+      if (src && cropImg.getAttribute("src") !== src) {
+        cropImg.src = src;
+      }
+      cropImg.hidden = !cropImg.getAttribute("src");
+      var f = cropFrame(b);
+      zoomIn.disabled = !f;
+      fillBtn.disabled = !f;
+      if (f) {
+        setValue(zoomIn, String(stepOfZoom(f, b.pictureZoom)));
+      }
+      fitBtn.disabled = typeof b.pictureZoom !== "number";
+      resetCrop.disabled = typeof b.pictureZoom !== "number" && typeof b.pictureX !== "number";
+    }
+
+    add(pictureBox, el("p", "note", "The title is not drawn on own pictures."), pictureText, chooseRow, cropBox, pictureErr);
     add(lookSec, lookSeg, styleBox, pictureBox);
+    lookSec.firstChild.id = "bp-look-head";
 
     // When tapped
     var stepsSec = section("When tapped");
@@ -1601,6 +1917,7 @@
         dropErrors(target, function (e) {
           return e.field === "symbol" || e.field === "picture";
         });
+        var before = target.picture;
         if (kind === "symbol") {
           target.symbol = rel;
           target.picture = "";
@@ -1608,11 +1925,22 @@
           target.picture = rel;
           target.symbol = "";
         }
+        // Another picture starts at Fit; without one there is no crop.
+        if (target.picture !== before) {
+          noCrop(target);
+        }
         changed();
       }, function (err) {
         pickError[kind] = api.plainError("Could not use this file", err);
         done();
       });
+    }
+
+    // noCrop puts b's own picture back to Fit, centred: the fields left out.
+    function noCrop(b) {
+      b.pictureZoom = null;
+      b.pictureX = null;
+      b.pictureY = null;
     }
 
     // fileWords names a picked file without its folder and extension.
@@ -2068,7 +2396,9 @@
         if (drag) {
           clearTimeout(drag.timer);
           drag = null;
+          dragSignal(false);
         }
+        cropDragEnd(false);
       }
       drawFold();
       pnone.hidden = !!b;
@@ -2432,6 +2762,7 @@
         } else {
           if (fresh) {
             pngs = {}; // pictures on disk may have changed with the file
+            frames = {};
           }
           ed.saved = res;
           ed.draft = copy(res.buttons);

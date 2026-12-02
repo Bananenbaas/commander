@@ -64,6 +64,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
   DisplayPad buttons have the title in the middle; new KB7 buttons, and
   every button saved before, keep it in the band at the bottom, with the
   same pixels as before, so nothing is sent to a device again for it.
+- An own picture can show part of itself: on a KB7 button, a DisplayPad
+  button and the DisplayPad's lock picture. Under Choose picture (in the
+  button editor, and on the DisplayPad's Screen tab for the lock picture)
+  a preview with the shape of the space, a DisplayPad key with a line
+  where its rim starts, is dragged to choose what shows, or moved with the
+  arrow keys; Zoom makes the picture larger, from Fit (all of it, as
+  before) to 4 times Fill; Fill covers the space; Reset picture goes back
+  to Fit. The picture file is not changed: the layout files keep
+  `picture_zoom`, `picture_x` and `picture_y` per button, and
+  `displaypad/settings.toml` keeps `lock_picture_zoom`, `lock_picture_x`
+  and `lock_picture_y`. Pictures without them draw with the same pixels as
+  before, so nothing is sent to a device again for them.
 - The Mountain DisplayPad as Commander's third device (Windows only), in
   place of Mountain's Base Camp. Its page has, per game profile, twelve
   buttons in two rows of six, made with the KB7's button editor (title,

@@ -15,10 +15,11 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
-// KeyPicture draws a button as its key shows it, 102 x 102 and opaque: its
-// own picture fitted, or the KB7's built-in style with its colour, symbol
-// and title, fitted. The screens show no transparency, so what is not drawn
-// is black. A nil button is a black key.
+// KeyPicture draws a button as its key shows it, 102 x 102 and opaque: the
+// part of its own picture its crop chooses, or the KB7's built-in style
+// with its colour, symbol and title, fitted. Both go into the part of the
+// key inside its rim. The screens show no transparency, so what is not
+// drawn is black. A nil button is a black key.
 func KeyPicture(b *layout.Button) (*image.NRGBA, error) {
 	if b == nil {
 		return onBlack(nil, Side, Side), nil
@@ -28,7 +29,7 @@ func KeyPicture(b *layout.Button) (*image.NRGBA, error) {
 		if err != nil {
 			return nil, err
 		}
-		return onBlack(inset(src), Side, Side), nil
+		return onBlack(insetCrop(src, b.Crop), Side, Side), nil
 	}
 	var sym image.Image
 	if b.Symbol != "" {
@@ -55,21 +56,30 @@ const Margin = 13
 // inset fits img into the part of a key that can be seen: Side minus Margin
 // on every side, centred, on a Side x Side transparent image.
 func inset(img image.Image) *image.NRGBA {
-	in := Side - 2*Margin
-	fitted := picture.FitInto(img, in, in)
+	return insetCrop(img, picture.Crop{})
+}
+
+// Inner is the side of the part of a key that can be seen: the space an
+// own picture is cropped into.
+const Inner = Side - 2*Margin
+
+// insetCrop is inset with the part of img that c chooses: Fit for the
+// zero Crop.
+func insetCrop(img image.Image, c picture.Crop) *image.NRGBA {
+	fitted := picture.CropInto(img, Inner, Inner, c)
 	out := image.NewNRGBA(image.Rect(0, 0, Side, Side))
-	draw.Draw(out, image.Rect(Margin, Margin, Margin+in, Margin+in), fitted, image.Point{}, draw.Src)
+	draw.Draw(out, image.Rect(Margin, Margin, Margin+Inner, Margin+Inner), fitted, image.Point{}, draw.Src)
 	return out
 }
 
-// LockPicture draws the picture at path fitted to the whole panel, 800 x
-// 240, on black.
-func LockPicture(path string) (*image.NRGBA, error) {
+// LockPicture draws the part of the picture at path that c chooses (the
+// zero Crop: all of it, fitted) over the whole panel, 800 x 240, on black.
+func LockPicture(path string, c picture.Crop) (*image.NRGBA, error) {
 	src, err := loadPNG(path)
 	if err != nil {
 		return nil, err
 	}
-	return onBlack(picture.FitInto(src, PanelW, PanelH), PanelW, PanelH), nil
+	return onBlack(picture.CropInto(src, PanelW, PanelH, c), PanelW, PanelH), nil
 }
 
 // onBlack lays img over black, w x h; nil gives black.

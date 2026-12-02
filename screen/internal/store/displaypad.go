@@ -82,9 +82,9 @@ func SavePadButtons(dir, name, base string, buttons []layout.PadButton) (Result,
 
 // SavePadSettings writes the DisplayPad's settings to displaypad/settings.toml:
 // the brightness in percent, 0 to 100 (nil: none saved), and the picture
-// shown while Windows is locked, relative to the folder with slashes (""
-// for none). Buttons in that file stay. The change is a Reload.
-func SavePadSettings(dir string, brightness *int, lockPicture string) (Result, error) {
+// shown while Windows is locked with the part of it that shows. Buttons in
+// that file stay. The change is a Reload.
+func SavePadSettings(dir string, brightness *int, lock PadLock) (Result, error) {
 	if brightness != nil && (*brightness < 0 || *brightness > 100) {
 		return Result{}, fmt.Errorf("the brightness is 0 to 100, not %d", *brightness)
 	}
@@ -104,11 +104,21 @@ func SavePadSettings(dir string, brightness *int, lockPicture string) (Result, e
 		v := int64(*brightness)
 		f.Brightness = &v
 	}
-	f.LockPicture = lockPicture
+	f.LockPicture = lock.Picture
+	f.LockPictureZoom, f.LockPictureX, f.LockPictureY = lock.Zoom, lock.X, lock.Y
 	return savePad(abs, rel, f, func(saved *layout.PadFile) string {
 		data, _ := saved.Encode()
 		return Version(data)
 	})
+}
+
+// PadLock is the DisplayPad's lock picture as SavePadSettings writes it.
+type PadLock struct {
+	// Picture is relative to the folder, with slashes; "" for none.
+	Picture string
+	// Zoom, X and Y are lock_picture_zoom, lock_picture_x and
+	// lock_picture_y; nil leaves the key out (Fit, the centre).
+	Zoom, X, Y *float64
 }
 
 // savePad writes f to rel once displaypad/ loads with it.

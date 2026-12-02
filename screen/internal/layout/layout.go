@@ -44,6 +44,7 @@ type Button struct {
 	Font           string        // a built-in font's name, the absolute path of a font file, or "" for the default
 	Symbol         string        // absolute path, or empty
 	Picture        string        // absolute path, or empty
+	Crop           picture.Crop  // the part of Picture that shows; zero: Fit
 	Color          color.NRGBA
 	Mode           Mode
 	Action         []action.Step
@@ -121,21 +122,24 @@ type rawStored struct {
 }
 
 type rawButton struct {
-	Page      *int     `toml:"page"`
-	Position  *int     `toml:"position"`
-	Title     string   `toml:"title"`
-	TitleX    *float64 `toml:"title_x"`
-	TitleY    *float64 `toml:"title_y"`
-	TitleSize string   `toml:"title_size"`
-	Font      string   `toml:"font"`
-	Label     string   `toml:"label"`
-	Color     string   `toml:"color"`
-	Symbol    string   `toml:"symbol"`
-	Picture   string   `toml:"picture"`
-	Action    []string `toml:"action"`
-	Mode      string   `toml:"mode"`
-	State     string   `toml:"state"`
-	Confirm   string   `toml:"confirm"`
+	Page        *int     `toml:"page"`
+	Position    *int     `toml:"position"`
+	Title       string   `toml:"title"`
+	TitleX      *float64 `toml:"title_x"`
+	TitleY      *float64 `toml:"title_y"`
+	TitleSize   string   `toml:"title_size"`
+	Font        string   `toml:"font"`
+	Label       string   `toml:"label"`
+	Color       string   `toml:"color"`
+	Symbol      string   `toml:"symbol"`
+	Picture     string   `toml:"picture"`
+	PictureZoom *float64 `toml:"picture_zoom"`
+	PictureX    *float64 `toml:"picture_x"`
+	PictureY    *float64 `toml:"picture_y"`
+	Action      []string `toml:"action"`
+	Mode        string   `toml:"mode"`
+	State       string   `toml:"state"`
+	Confirm     string   `toml:"confirm"`
 
 	Plugin      string `toml:"plugin"`
 	PluginValue string `toml:"plugin_value"`
@@ -149,6 +153,7 @@ func rawOf(b FileButton) rawButton {
 		Page: &page, Position: &pos, Title: b.Title,
 		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font,
 		Label: b.Label, Color: b.Color, Symbol: b.Symbol, Picture: b.Picture,
+		PictureZoom: b.PictureZoom, PictureX: b.PictureX, PictureY: b.PictureY,
 		Action: b.Action, Mode: b.Mode, State: b.State, Confirm: b.Confirm,
 		Plugin: b.Plugin, PluginValue: b.PluginValue, PluginText: b.PluginText,
 	}
@@ -558,6 +563,9 @@ func buildButton(dir string, rb rawButton, preview, values bool) (Button, error)
 			return b, fieldErr("picture", err)
 		}
 	}
+	if b.Crop, err = CheckCrop("picture", rb.PictureZoom, rb.PictureX, rb.PictureY, rb.Picture != ""); err != nil {
+		return b, fieldErr("picture", err)
+	}
 	if preview {
 		return b, nil
 	}
@@ -636,6 +644,42 @@ func titleLook(dir string, rb rawButton, b *Button) error {
 		b.Font = p
 	}
 	return nil
+}
+
+// CheckCrop reads the part of an own picture that shows from the keys
+// <prefix>_zoom, <prefix>_x and <prefix>_y (nil: absent), such as
+// "picture" for a button and "lock_picture" for the DisplayPad's lock
+// picture. The zoom is 1 to picture.MaxZoom; x and y are 0 to 1 and go
+// together; none of them goes without a picture (hasPicture).
+func CheckCrop(prefix string, zoom, x, y *float64, hasPicture bool) (picture.Crop, error) {
+	var c picture.Crop
+	if zoom == nil && x == nil && y == nil {
+		return c, nil
+	}
+	if !hasPicture {
+		return c, fmt.Errorf("%s_zoom, %s_x and %s_y need a %s", prefix, prefix, prefix, strings.ReplaceAll(prefix, "_", " "))
+	}
+	if zoom != nil {
+		if v := *zoom; math.IsNaN(v) || v < 1 || v > picture.MaxZoom {
+			return c, fmt.Errorf("%s_zoom must be 1 to %d, got %v", prefix, picture.MaxZoom, v)
+		}
+		c.Zoom = *zoom
+	}
+	if (x == nil) != (y == nil) {
+		return c, fmt.Errorf("%s_x and %s_y go together: set both or neither", prefix, prefix)
+	}
+	if x != nil {
+		for _, v := range []struct {
+			key string
+			v   float64
+		}{{prefix + "_x", *x}, {prefix + "_y", *y}} {
+			if math.IsNaN(v.v) || v.v < 0 || v.v > 1 {
+				return c, fmt.Errorf("%s must be 0 to 1, got %v", v.key, v.v)
+			}
+		}
+		c.At = picture.Place{X: *x, Y: *y, Set: true}
+	}
+	return c, nil
 }
 
 // FieldError is a button error tied to the field it concerns. Its Error()

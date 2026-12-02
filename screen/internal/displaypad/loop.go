@@ -619,7 +619,7 @@ func (l *loop) showLock() {
 	if path == "" {
 		return
 	}
-	img, err := LockPicture(path)
+	img, err := LockPicture(path, l.setup.Pad.LockCrop)
 	if err != nil {
 		l.logf("DisplayPad: the lock picture cannot be drawn, the panel stays black: %v", err)
 		return
@@ -658,7 +658,7 @@ func (l *loop) lock(locked bool) {
 // date: the brightness, and the pictures that changed (all of them when the
 // game profile's file is another).
 func (l *loop) reloaded() {
-	lock := l.setup.Pad.LockPicture
+	lock, crop := l.setup.Pad.LockPicture, l.setup.Pad.LockCrop
 	if !l.load() || l.t == nil || !l.ready {
 		return
 	}
@@ -666,7 +666,7 @@ func (l *loop) reloaded() {
 		return
 	}
 	if l.locked {
-		if l.setup.Pad.LockPicture != lock {
+		if l.setup.Pad.LockPicture != lock || l.setup.Pad.LockCrop != crop {
 			l.showLock()
 		}
 		return

@@ -8,12 +8,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
 	"image/png"
 	"os"
 	"path/filepath"
 
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
+	"github.com/Bananenbaas/commander/screen/internal/picture"
 	"github.com/Bananenbaas/commander/screen/internal/store"
 )
 
@@ -37,6 +39,11 @@ type padInfo struct {
 	// LockPicture is the saved lock picture, relative to the folder; "" for
 	// none.
 	LockPicture string `json:"lockPicture"`
+	// LockZoom, LockX and LockY are the part of the lock picture that
+	// shows; null: Fit, the centre.
+	LockZoom *float64 `json:"lockZoom"`
+	LockX    *float64 `json:"lockX"`
+	LockY    *float64 `json:"lockY"`
 	// LoadError says why displaypad/ does not load; "" when it does.
 	LoadError string `json:"loadError"`
 }
@@ -84,6 +91,7 @@ func padState(dir string, st displaypad.Status) padInfo {
 			out.Brightness = int(*f.Brightness)
 		}
 		out.LockPicture = f.LockPicture
+		out.LockZoom, out.LockX, out.LockY = f.LockPictureZoom, f.LockPictureX, f.LockPictureY
 		_, err = layout.LoadPad(dir, nil)
 	}
 	if err != nil {
@@ -224,11 +232,15 @@ func (s *Service) padAnswer(call, changed string, res store.Result, err error) m
 
 // saveDisplayPad saves the DisplayPad's settings: the brightness in
 // percent, 0 to 100, and the lock picture, relative to the folder (""
-// for none).
+// for none), with the part of it that shows (lockZoom, lockX and lockY;
+// null or absent: Fit, the centre).
 func (s *Service) saveDisplayPad(args json.RawMessage) (any, error) {
 	var a struct {
-		Brightness  *int    `json:"brightness"`
-		LockPicture *string `json:"lockPicture"`
+		Brightness  *int     `json:"brightness"`
+		LockPicture *string  `json:"lockPicture"`
+		LockZoom    *float64 `json:"lockZoom"`
+		LockX       *float64 `json:"lockX"`
+		LockY       *float64 `json:"lockY"`
 	}
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("saveDisplayPad: bad arguments: %w", err)
@@ -236,21 +248,96 @@ func (s *Service) saveDisplayPad(args json.RawMessage) (any, error) {
 	if a.Brightness == nil || *a.Brightness < 0 || *a.Brightness > 100 || a.LockPicture == nil {
 		return nil, errors.New("saveDisplayPad: bad arguments: a brightness of 0 to 100 and a lock picture are needed")
 	}
-	res, err := savePadSettings(s.d.Dir, a.Brightness, *a.LockPicture)
+	res, err := savePadSettings(s.d.Dir, a.Brightness, store.PadLock{Picture: *a.LockPicture, Zoom: a.LockZoom, X: a.LockX, Y: a.LockY})
 	return s.padAnswer("saveDisplayPad", "", res, err), nil
 }
 
 // renderPadButton draws a button as the DisplayPad's key shows it.
-func (s *Service) renderPadButton(b layout.Button) (any, error) {
+func (s *Service) renderPadButton(b layout.Button) (map[string]any, error) {
 	img, err := displaypad.KeyPicture(&b)
 	if err != nil {
 		return nil, err
 	}
+	return pngAnswer(img)
+}
+
+// pngAnswer is the answer that carries img as a PNG data URL in "png".
+func pngAnswer(img image.Image) (map[string]any, error) {
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, img); err != nil {
 		return nil, err
 	}
-	return map[string]string{"png": "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())}, nil
+	return map[string]any{"png": "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())}, nil
+}
+
+// renderLockPicture draws the lock picture as the DisplayPad shows it,
+// with the part of it that shows, for the Screen tab's preview: the
+// picture relative to the folder, and its zoom, x and y (null: Fit, the
+// centre), checked as the settings file is. The answer has the picture
+// in "png" and its frame in "picture".
+func (s *Service) renderLockPicture(args json.RawMessage) (any, error) {
+	var a struct {
+		Picture string   `json:"picture"`
+		Zoom    *float64 `json:"zoom"`
+		X       *float64 `json:"x"`
+		Y       *float64 `json:"y"`
+	}
+	if err := json.Unmarshal(args, &a); err != nil {
+		return nil, fmt.Errorf("renderLockPicture: bad arguments: %w", err)
+	}
+	rel := filepath.FromSlash(a.Picture)
+	if a.Picture == "" || !filepath.IsLocal(rel) {
+		return nil, fmt.Errorf("renderLockPicture: bad arguments: a picture in the configuration folder is needed")
+	}
+	crop, err := layout.CheckCrop("lock_picture", a.Zoom, a.X, a.Y, true)
+	if err != nil {
+		return nil, fmt.Errorf("renderLockPicture: %w", err)
+	}
+	path := filepath.Join(s.d.Dir, rel)
+	img, err := displaypad.LockPicture(path, crop)
+	if err != nil {
+		return nil, fmt.Errorf("renderLockPicture: the picture cannot be read: %w", err)
+	}
+	out, err := pngAnswer(img)
+	if err != nil {
+		return nil, fmt.Errorf("renderLockPicture: %w", err)
+	}
+	if out["picture"], err = frameOf(path, displaypad.PanelW, displaypad.PanelH); err != nil {
+		return nil, fmt.Errorf("renderLockPicture: the picture cannot be read: %w", err)
+	}
+	return out, nil
+}
+
+// pictureFrame is what the window needs to crop an own picture in its
+// space: the picture's size, the space's size, the zoom at which the
+// picture just covers the space (Fill) and the largest zoom drawn
+// (picture.MaxZoomFor).
+type pictureFrame struct {
+	W      int     `json:"w"`
+	H      int     `json:"h"`
+	SpaceW int     `json:"spaceW"`
+	SpaceH int     `json:"spaceH"`
+	Fill   float64 `json:"fill"`
+	Max    float64 `json:"max"`
+}
+
+// frameOf reads the size of the PNG picture at path, cropped into a space
+// of w x h.
+func frameOf(path string, w, h int) (pictureFrame, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return pictureFrame{}, err
+	}
+	defer f.Close()
+	c, err := png.DecodeConfig(f)
+	if err != nil {
+		return pictureFrame{}, err
+	}
+	return pictureFrame{
+		W: c.Width, H: c.Height, SpaceW: w, SpaceH: h,
+		Fill: picture.FillZoom(c.Width, c.Height, w, h),
+		Max:  picture.MaxZoomFor(c.Width, c.Height, w, h),
+	}, nil
 }
 
 // savePadButtons and savePadSettings are the store's; tests replace them.

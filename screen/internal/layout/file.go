@@ -48,10 +48,18 @@ type FileButton struct {
 	Color     string   `toml:"color,omitempty"`
 	Symbol    string   `toml:"symbol,omitempty"`  // relative to the folder, slashes
 	Picture   string   `toml:"picture,omitempty"` // relative to the folder, slashes
-	Action    []string `toml:"action,omitempty"`
-	Mode      string   `toml:"mode,omitempty"`
-	State     string   `toml:"state,omitempty"`
-	Confirm   string   `toml:"confirm,omitempty"`
+	// The part of the own picture that shows: picture_zoom is 1 for Fit
+	// and larger to zoom in, 1 to picture.MaxZoom (nil: Fit); picture_x
+	// and picture_y are the point of the picture shown at the centre of
+	// the button, as fractions of its width and height, 0 to 1, set
+	// together (nil: the centre). Only with a picture.
+	PictureZoom *float64 `toml:"picture_zoom,omitempty"`
+	PictureX    *float64 `toml:"picture_x,omitempty"`
+	PictureY    *float64 `toml:"picture_y,omitempty"`
+	Action      []string `toml:"action,omitempty"`
+	Mode        string   `toml:"mode,omitempty"`
+	State       string   `toml:"state,omitempty"`
+	Confirm     string   `toml:"confirm,omitempty"`
 	// The plugin value the button shows in place of its title: the
 	// plugin's id (its folder in plugins/), the value's id, and the text
 	// with "{value}" in it ("" is "{value}"). All three empty: the title.

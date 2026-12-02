@@ -543,10 +543,17 @@ are not per game profile:
 ```toml
 brightness = 70                         # percent, 0 to 100
 lock_picture = "displaypad/lock.png"    # shown while Windows is locked
+lock_picture_zoom = 2.0                 # optional, as picture_zoom of a button
+lock_picture_x = 0.5                    # optional, as picture_x and picture_y
+lock_picture_y = 0.25
 ```
 
 Without `brightness` Commander sends none; without `lock_picture` the keys
-go black while Windows is locked. Commander uses the DisplayPad only while
+go black while Windows is locked. A DisplayPad button's own picture is
+drawn into the part of the key its rim leaves visible (76 x 76), and its
+`picture_zoom`, `picture_x` and `picture_y` choose the part of it that
+shows there; those of the lock picture choose it on the whole panel
+(800 x 240). Commander uses the DisplayPad only while
 Base Camp does not run (see the main README).
 
 ### A complete example
@@ -598,6 +605,8 @@ the title only.
 | `color` | colour of the frame and the symbol |
 | `symbol` | PNG drawn inside the frame in the button's colour |
 | `picture` | own PNG of any size, fitted into 142 x 148 pixels keeping its transparency. Cannot be combined with `symbol` |
+| `picture_zoom` | how far the picture is zoomed in: 1 is Fit (the whole picture, as without the key), larger values zoom in, up to 64 in the file. What is drawn stops at 4 times Fill, the zoom at which the picture just covers the button. Only with `picture` |
+| `picture_x`, `picture_y` | the point of the picture shown at the centre of the button, as a fraction of the picture's width and height, 0 to 1; both or neither, only with `picture`. Without them the centre. The picture is kept covering the button: it shows no empty edge that Fit would not show |
 | `label` | optional firmware label, at most 11 printable ASCII characters. Empty by default |
 | `action` | the steps, see below |
 | `mode` | `tap` presses the steps once; `hold` keeps one key chord down for as long as the touch lasts |

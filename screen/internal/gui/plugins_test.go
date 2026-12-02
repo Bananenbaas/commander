@@ -93,7 +93,7 @@ func TestPluginsReachTheEditors(t *testing.T) {
 			`["plugin", "Plugin action"]`,
 			"if (steps.length === 0 && !b.state && !b.plugin) {",
 			"look.plugin = str(b.plugin);",
-			"box: pictureBox(0, 0), newTitle: null, pluginValues: false",
+			"box: pictureBox(0, 0), rim: 0, newTitle: null, pluginValues: false",
 			"pluginValues: d.pluginValues === true",
 			"var on = dev.pluginValues && !!str(b.plugin);",
 			"showsBox.hidden = !dev.pluginValues || (!on && plugins().length === 0);",
