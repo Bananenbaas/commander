@@ -6,6 +6,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0-beta.1] - 2026-12-02
+
 ### Added
 - Plugins: programs in `plugins\<id>\` of the configuration folder that
   Commander starts, without a window, and talks to over their standard
@@ -279,6 +281,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   semaphore timeout) for an answer, so a keyboard that stopped answering
   during play was logged once and never reported. That error now counts as
   no answer.
+
+### Known issues
+- G703 lighting: right after a save, and sometimes after the mouse wakes
+  from a long sleep, the logo and the scroll wheel can show each other's
+  lighting. After about a minute lying still and a touch they show their
+  own again.
 
 ## [0.1.0-beta.10] - 2026-11-30
 
