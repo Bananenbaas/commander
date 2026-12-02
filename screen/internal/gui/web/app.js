@@ -241,6 +241,20 @@
     return !!d && (!!d.known || !!d.connected);
   }
 
+  // padListed: the DisplayPad has an item in the sidebar, because Commander
+  // reaches it now or knows it from before.
+  function padListed() {
+    var d = device("displaypad");
+    return !!d && (!!d.known || !!d.connected);
+  }
+
+  // padActive is the id of the game profile that is active now, as the
+  // DisplayPad page names them: a game's id, or "desktop".
+  function padActive() {
+    var i = activeGame();
+    return i >= 0 ? str(games()[i].id) : "desktop";
+  }
+
   // atRest: Commander leaves the KB7 alone now, so a save puts nothing on it.
   function atRest() {
     return !!keyboard().rest;
@@ -836,6 +850,14 @@
         kids.push(navItem("g703", "G703", "not connected", "warm"));
       }
     }
+    var pad = device("displaypad");
+    if (padListed()) {
+      if (pad.connected) {
+        kids.push(navItem("displaypad", "DisplayPad", "connected", "ok"));
+      } else {
+        kids.push(navItem("displaypad", "DisplayPad", "not connected", "warm"));
+      }
+    }
 
     kids.push(el("h2", "", "Commander"));
     kids.push(navItem("settings", "Settings", ""));
@@ -891,6 +913,8 @@
   var game = null;
   // The G703's page: its three tabs are one editor.
   var mousePg = null;
+  // The DisplayPad's page: its two tabs are one editor.
+  var padPg = null;
 
   // kb7Editors are the KB7 page's editors there are, with the tab each sits
   // in.
@@ -920,6 +944,9 @@
     }
     if (mousePg) {
       out.push({ ed: mousePg, tab: "", panel: null, label: "G703" });
+    }
+    if (padPg) {
+      out.push({ ed: padPg, tab: "", panel: null, label: "DisplayPad" });
     }
     return out;
   }
@@ -1605,6 +1632,18 @@
     return out;
   }
 
+  // padPage is the DisplayPad's page: its heading with the page's line,
+  // then the page.
+  function padPage() {
+    if (!padPg) {
+      return head("DisplayPad");
+    }
+    var out = head("DisplayPad", padPg.lead());
+    padPg.draw();
+    out.push(padPg.node);
+    return out;
+  }
+
   // pageOf is the page of the game with this id: "desktop", a game's id,
   // or "" for a new one.
   function pageOf(id) {
@@ -1930,6 +1969,8 @@
       out = updatesPage();
     } else if (page === "g703" && mouseListed()) {
       out = mousePage();
+    } else if (page === "displaypad" && padListed()) {
+      out = padPage();
     } else {
       app.page = "kb7";
       out = kb7Page();
@@ -1953,6 +1994,9 @@
     });
     if (mousePg && out.indexOf(mousePg.node) < 0) {
       mousePg.stopRecording();
+    }
+    if (padPg && out.indexOf(padPg.node) < 0) {
+      padPg.stopRecording();
     }
     pollMixer(out.indexOf(mixerPanel) >= 0);
   }
@@ -2076,8 +2120,18 @@
       tabBar: tabBar, setWork: setMouseWork, keys: window.CommanderKeys
     });
   }
+  if (window.CommanderDisplayPad) {
+    padPg = window.CommanderDisplayPad.create({
+      call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
+      tabBar: tabBar, whenSaved: whenSaved, buttons: window.CommanderButtons || null,
+      state: function () {
+        return app.state;
+      },
+      active: padActive
+    });
+  }
   if (window.CommanderDefaults) {
-    defaultsTab = window.CommanderDefaults.create({
+    defaultsTab =window.CommanderDefaults.create({
       call: call, el: el, plainError: plainError,
       state: function () {
         return app.state;

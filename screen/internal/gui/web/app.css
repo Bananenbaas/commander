@@ -822,6 +822,10 @@ button.chip:hover { color: var(--text); }
   margin-top: 12px;
 }
 
+/* The DisplayPad: two rows of six square keys, 102 x 102 on the device. */
+.bgrid.pad { grid-template-columns: repeat(6, 88px); }
+.bgrid.pad .bplace { aspect-ratio: 1 / 1; }
+
 /* A place is the button's picture, 142 x 148 like the keyboard draws it. */
 .bplace {
   position: relative;

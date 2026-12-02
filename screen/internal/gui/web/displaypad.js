@@ -1,0 +1,496 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+"use strict";
+
+// The DisplayPad's page: per game profile its twelve buttons, in two rows
+// of six as on the DisplayPad, edited with the KB7's Buttons tab editor, and
+// the Screen tab with the brightness and the picture while the PC is
+// locked. Built with createElement and textContent only.
+
+(function () {
+  var DEVICE = "displaypad";
+  var LEAD = "Mountain DisplayPad \u00b7 12 buttons with a screen each";
+  var BASE_CAMP = "Base Camp is running and controls the DisplayPad. Close Base Camp to use the DisplayPad here.";
+  var NOT_CONNECTED = "DisplayPad not connected.";
+  var PICTURES_FAILED = "Could not send the pictures to the DisplayPad. The reason is in the log.";
+  var SAVED_LATER = "Saved. It goes to the DisplayPad when it is connected.";
+  var BRIGHTNESS = "Brightness";
+  var BRIGHTNESS_NOTE = "The brightness of the twelve screens. This applies to all game profiles.";
+  var LOCK = "Picture while the PC is locked";
+  var LOCK_NOTE = "Shown over all twelve screens while Windows is locked. Without a picture they are black.";
+  var NO_PICTURE = "No picture chosen yet.";
+  var TABS = [
+    { id: "buttons", label: "Buttons" },
+    { id: "screen", label: "Screen" }
+  ];
+  // The brightness the slider starts at while none is saved.
+  var START_BRIGHTNESS = 100;
+
+  function str(v) {
+    return typeof v === "string" ? v : "";
+  }
+
+  // percent is v as a whole number from 0 to 100, or -1.
+  function percent(v) {
+    var n = Number(v);
+    return isFinite(n) && Math.floor(n) === n && n >= 0 && n <= 100 ? n : -1;
+  }
+
+  // fileWords names a picked file without its folder and extension, as the
+  // Buttons tab does.
+  function fileWords(path) {
+    var name = String(path).split(/[\\/]/).pop();
+    return name.replace(/\.png$/i, "");
+  }
+
+  // The page. api: call, el, plainError, onDirtyChange, tabBar, whenSaved,
+  // buttons (window.CommanderButtons), state() for the state Commander sent
+  // last and active() for the id of the game profile that is active.
+  function create(api) {
+    var el = api.el;
+
+    var pg = {
+      tab: "buttons",
+      game: "", // the id of the game profile the Buttons tab shows
+      draft: null, // {brightness, lockPicture} while the Screen tab has changes
+      saving: null,
+      picking: false,
+      note: "",
+      error: "",
+      wasDirty: false
+    };
+
+    function state() {
+      var st = typeof api.state === "function" ? api.state() : null;
+      return st && typeof st === "object" ? st : {};
+    }
+
+    function pad() {
+      var p = state().displaypad;
+      return p && typeof p === "object" ? p : {};
+    }
+
+    // saved is what the configuration folder holds.
+    function saved() {
+      var p = pad();
+      return { brightness: percent(p.brightness), lockPicture: str(p.lockPicture) };
+    }
+
+    // shown is what the Screen tab shows: the draft, or what is saved.
+    function shown() {
+      if (pg.draft) {
+        return pg.draft;
+      }
+      var s = saved();
+      return { brightness: s.brightness >= 0 ? s.brightness : START_BRIGHTNESS, lockPicture: s.lockPicture };
+    }
+
+    function screenDirty() {
+      if (!pg.draft) {
+        return false;
+      }
+      var s = saved();
+      return pg.draft.brightness !== s.brightness || pg.draft.lockPicture !== s.lockPicture;
+    }
+
+    function isDirty() {
+      return screenDirty() || (!!buttons && buttons.dirty());
+    }
+
+    function dirtyChanged() {
+      var dirty = isDirty();
+      if (dirty !== pg.wasDirty) {
+        pg.wasDirty = dirty;
+        if (api.onDirtyChange) {
+          api.onDirtyChange(dirty);
+        }
+      }
+    }
+
+    // The Buttons tab: the KB7's editor with the DisplayPad's one page of
+    // twelve places, two rows of six.
+    var buttons = api.buttons ? api.buttons.create({
+      call: api.call, el: el, str: str, plainError: api.plainError,
+      onDirtyChange: function () {
+        dirtyChanged();
+      },
+      device: {
+        id: DEVICE, columns: 6, places: 12, pages: [1], gridClass: "pad",
+        notes: function (res) {
+          // Connected, the DisplayPad shows it at once: no line for that.
+          var lines = res.connected ? [] : [SAVED_LATER];
+          // The KB7's lines about a backup, without its other lines.
+          var more = api.buttons.logic.saveNotes({ change: "none", backups: res.backups, migrated: false }, true).slice(1);
+          return lines.concat(more);
+        }
+      }
+    }) : null;
+
+    // Nodes, made once and kept.
+
+    var node = el("div", "dpage");
+    var banner = el("div", "banner");
+    var bannerText = el("span", "");
+    banner.appendChild(bannerText);
+    var folderBanner = el("div", "banner");
+    var folderText = el("span", "");
+    folderBanner.appendChild(el("strong", "", "Could not read the configuration folder"));
+    folderBanner.appendChild(folderText);
+
+    var chips = el("div", "chips");
+    chips.setAttribute("role", "group");
+    chips.setAttribute("aria-label", "Game profiles");
+    var buttonsPanel = el("div", "");
+
+    // The Screen tab.
+    var screenPanel = el("div", "pedit");
+    var brightSec = el("section", "section");
+    var brightHead = el("h2", "", BRIGHTNESS);
+    brightHead.id = "dp-bright-label";
+    var brightCard = el("div", "card");
+    var brightRow = el("div", "row");
+    var brightIn = el("input", "brange");
+    brightIn.type = "range";
+    brightIn.min = "0";
+    brightIn.max = "100";
+    brightIn.step = "1";
+    brightIn.id = "dp-bright";
+    brightIn.setAttribute("data-key", "displaypad:brightness");
+    brightIn.setAttribute("aria-labelledby", "dp-bright-label");
+    brightIn.setAttribute("aria-describedby", "dp-bright-hint");
+    var brightVal = el("span", "bconfirm-val");
+    brightRow.appendChild(brightIn);
+    brightRow.appendChild(brightVal);
+    var brightHint = el("p", "note", BRIGHTNESS_NOTE);
+    brightHint.id = "dp-bright-hint";
+    brightCard.appendChild(brightRow);
+    brightCard.appendChild(brightHint);
+    brightSec.appendChild(brightHead);
+    brightSec.appendChild(brightCard);
+    brightIn.addEventListener("input", function () {
+      var v = percent(brightIn.value);
+      if (v < 0) {
+        return;
+      }
+      edit(function (d) {
+        d.brightness = v;
+      });
+    });
+
+    var lockSec = el("section", "section");
+    lockSec.appendChild(el("h2", "", LOCK));
+    var lockCard = el("div", "card");
+    var lockHint = el("p", "note", LOCK_NOTE);
+    var lockText = el("p", "note");
+    var lockRow = el("div", "row");
+    var chooseBtn = el("button", "btn", "Choose picture");
+    chooseBtn.type = "button";
+    chooseBtn.setAttribute("data-key", "displaypad:choose");
+    var removeBtn = el("button", "btn", "Remove picture");
+    removeBtn.type = "button";
+    removeBtn.setAttribute("data-key", "displaypad:remove");
+    lockRow.appendChild(chooseBtn);
+    lockRow.appendChild(removeBtn);
+    var lockErr = el("p", "note error");
+    lockErr.hidden = true;
+    lockCard.appendChild(lockHint);
+    lockCard.appendChild(lockText);
+    lockCard.appendChild(lockRow);
+    lockCard.appendChild(lockErr);
+    lockSec.appendChild(lockCard);
+    var screenLine = el("p", "note");
+    screenLine.setAttribute("aria-live", "polite");
+    screenLine.hidden = true;
+    screenPanel.appendChild(brightSec);
+    screenPanel.appendChild(lockSec);
+    screenPanel.appendChild(screenLine);
+
+    chooseBtn.addEventListener("click", function () {
+      if (pg.picking) {
+        return;
+      }
+      pg.picking = true;
+      pg.error = "";
+      draw();
+      api.call("__pickPicture").then(function (res) {
+        var path = res && typeof res.path === "string" ? res.path : "";
+        if (!path) {
+          return null; // cancelled
+        }
+        return api.call("importPicture", { path: path, kind: "lock" });
+      }).then(function (res) {
+        pg.picking = false;
+        var rel = res ? str(res.path) : "";
+        if (rel) {
+          edit(function (d) {
+            d.lockPicture = rel;
+          });
+          return;
+        }
+        draw();
+      }, function (err) {
+        pg.picking = false;
+        pg.error = api.plainError("Could not use this file", err);
+        draw();
+      });
+    });
+    removeBtn.addEventListener("click", function () {
+      edit(function (d) {
+        d.lockPicture = "";
+      });
+    });
+
+    // edit changes the Screen tab's draft.
+    function edit(fn) {
+      if (!pg.draft) {
+        var s = shown();
+        pg.draft = { brightness: s.brightness, lockPicture: s.lockPicture };
+      }
+      fn(pg.draft);
+      pg.note = "";
+      pg.error = "";
+      draw();
+    }
+
+    // games are Desktop and the game profiles, as the sidebar lists them.
+    function games() {
+      var st = state();
+      var desk = st.desktop || {};
+      var out = [{ id: "desktop", name: str(desk.name) || "Desktop" }];
+      (Array.isArray(st.games) ? st.games : []).forEach(function (g) {
+        out.push({ id: str(g.id), name: str(g.name) || str(g.program) || "Game profile" });
+      });
+      return out;
+    }
+
+    function pickGame(id) {
+      pg.game = id;
+      if (buttons) {
+        buttons.show(id);
+      }
+      draw();
+    }
+
+    function drawChips() {
+      var list = games();
+      if (!list.some(function (g) {
+        return g.id === pg.game;
+      })) {
+        var want = typeof api.active === "function" ? str(api.active()) : "";
+        pg.game = list.some(function (g) {
+          return g.id === want;
+        }) ? want : "desktop";
+      }
+      if (buttons) {
+        buttons.show(pg.game);
+      }
+      var kids = list.map(function (g) {
+        var c = el("button", "chip");
+        c.type = "button";
+        c.setAttribute("data-key", "displaypad:game:" + g.id);
+        c.setAttribute("aria-pressed", g.id === pg.game ? "true" : "false");
+        var n = el("span", "name", g.name);
+        n.title = g.name;
+        c.appendChild(n);
+        c.addEventListener("click", function () {
+          if (g.id === pg.game) {
+            return;
+          }
+          api.whenSaved(function () {
+            pickGame(g.id);
+          });
+        });
+        return c;
+      });
+      chips.replaceChildren.apply(chips, kids);
+    }
+
+    function drawScreen() {
+      var s = shown();
+      if (document.activeElement !== brightIn && brightIn.value !== String(s.brightness)) {
+        brightIn.value = String(s.brightness);
+      }
+      var val = s.brightness + " %";
+      if (brightVal.textContent !== val) {
+        brightVal.textContent = val;
+      }
+      var text = s.lockPicture ? "Picture: " + fileWords(s.lockPicture) : NO_PICTURE;
+      if (lockText.textContent !== text) {
+        lockText.textContent = text;
+      }
+      removeBtn.hidden = !s.lockPicture;
+      chooseBtn.textContent = pg.picking ? "Choosing" : "Choose picture";
+      if (pg.picking) {
+        chooseBtn.setAttribute("aria-busy", "true");
+      } else {
+        chooseBtn.removeAttribute("aria-busy");
+      }
+      lockErr.textContent = pg.error;
+      lockErr.hidden = !pg.error;
+      if (screenLine.textContent !== pg.note) {
+        screenLine.textContent = pg.note;
+      }
+      screenLine.className = pg.note.indexOf("Could not") === 0 ? "note error" : "note";
+      screenLine.hidden = !pg.note;
+    }
+
+    // bannerLine is what the top of the page says about the DisplayPad.
+    function bannerLine() {
+      var p = pad();
+      if (p.baseCamp) {
+        return BASE_CAMP;
+      }
+      if (p.picturesFailed) {
+        return PICTURES_FAILED;
+      }
+      return p.connected ? "" : NOT_CONNECTED;
+    }
+
+    function draw() {
+      var kids = [];
+      var line = bannerLine();
+      if (line) {
+        if (bannerText.textContent !== line) {
+          bannerText.textContent = line;
+        }
+        banner.classList.toggle("error", line === PICTURES_FAILED);
+        kids.push(banner);
+      }
+      var loadError = str(pad().loadError) || str(state().loadError);
+      if (loadError) {
+        if (folderText.textContent !== loadError) {
+          folderText.textContent = loadError;
+        }
+        kids.push(folderBanner);
+      }
+      if (!TABS.some(function (t) {
+        return t.id === pg.tab;
+      })) {
+        pg.tab = TABS[0].id;
+      }
+      kids.push(api.tabBar(DEVICE, TABS, pg.tab, function (id) {
+        pg.tab = id;
+        if (id !== "buttons" && buttons) {
+          buttons.stopRecording();
+        }
+        draw();
+      }));
+      var panel = el("div", "tabpanel");
+      panel.id = "tabpanel-" + DEVICE;
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", "tab-" + DEVICE + "-" + pg.tab);
+      if (pg.tab === "screen") {
+        drawScreen();
+        panel.appendChild(screenPanel);
+      } else if (buttons) {
+        drawChips();
+        if (buttonsPanel.firstChild !== buttons.node) {
+          buttonsPanel.replaceChildren(buttons.node);
+        }
+        panel.appendChild(chips);
+        panel.appendChild(buttonsPanel);
+      }
+      kids.push(panel);
+      var focused = document.activeElement;
+      var key = focused && focused.getAttribute ? focused.getAttribute("data-key") : null;
+      node.replaceChildren.apply(node, kids);
+      if (key) {
+        var again = node.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]');
+        if (again && again !== document.activeElement) {
+          again.focus({ preventScroll: true });
+        }
+      }
+      dirtyChanged();
+    }
+
+    // saveScreen saves the Screen tab. Its Promise says whether it went
+    // through.
+    function saveScreen() {
+      if (!screenDirty()) {
+        return Promise.resolve(true);
+      }
+      if (pg.saving) {
+        return pg.saving;
+      }
+      var sent = { brightness: pg.draft.brightness, lockPicture: pg.draft.lockPicture };
+      pg.note = "";
+      pg.saving = api.call("saveDisplayPad", sent).then(function (res) {
+        pg.saving = null;
+        res = res && typeof res === "object" ? res : {};
+        if (!res.ok) {
+          pg.note = "Could not save: " + (str(res.error) || "Commander did not say why");
+          draw();
+          return false;
+        }
+        pg.draft = null;
+        pg.note = res.connected ? "" : SAVED_LATER;
+        draw();
+        return true;
+      }, function (err) {
+        pg.saving = null;
+        pg.note = api.plainError("Could not save", err);
+        draw();
+        return false;
+      });
+      return pg.saving;
+    }
+
+    function save() {
+      var first = buttons && buttons.dirty() ? buttons.save() : Promise.resolve(true);
+      return first.then(function (ok) {
+        if (!ok) {
+          pg.tab = "buttons";
+          draw();
+          return false;
+        }
+        return saveScreen().then(function (done) {
+          if (!done) {
+            pg.tab = "screen";
+            draw();
+          }
+          return done;
+        });
+      });
+    }
+
+    function discard() {
+      pg.draft = null;
+      pg.note = "";
+      pg.error = "";
+      if (buttons) {
+        buttons.discard();
+      }
+      draw();
+    }
+
+    function refresh() {
+      if (buttons) {
+        buttons.refresh();
+      }
+      if (pg.draft && !screenDirty()) {
+        pg.draft = null;
+      }
+      draw();
+    }
+
+    draw();
+
+    return {
+      node: node,
+      lead: function () {
+        return LEAD;
+      },
+      draw: draw,
+      refresh: refresh,
+      dirty: isDirty,
+      save: save,
+      discard: discard,
+      stopRecording: function () {
+        if (buttons) {
+          buttons.stopRecording();
+        }
+      }
+    };
+  }
+
+  window.CommanderDisplayPad = { create: create };
+})();

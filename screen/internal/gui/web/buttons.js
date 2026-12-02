@@ -217,7 +217,37 @@
     tidy: tidy, pageChecks: pageChecks
   };
 
-  var PALETTE = ["#00AAFF", "#FF9A3D", "#3DDC84", "#FF4D6D", "#B388FF", "#FFD23F", "#E8EDF7", "#10172A"];
+  // A device's buttons: the KB7's three pages of twelve places in three
+  // columns, unless the page that makes the editor gives another device
+  // (api.device: id, columns, places, its one page, a grid class and notes
+  // for the lines after a save).
+  var KB7 = { id: "kb7", columns: COLUMNS, places: PLACES, pages: PAGES, hasPlace: hasPlace, gridClass: "", pictures: true, notes: null };
+
+  function deviceOf(d) {
+    if (!d || typeof d !== "object") {
+      return KB7;
+    }
+    var pages = Array.isArray(d.pages) && d.pages.length > 0 ? d.pages : [1];
+    return {
+      id: String(d.id),
+      columns: d.columns,
+      places: d.places,
+      pages: pages,
+      hasPlace: function (page, position) {
+        return position >= 0 && position < d.places && pages.indexOf(page) >= 0;
+      },
+      gridClass: d.gridClass || "",
+      pictures: false,
+      notes: typeof d.notes === "function" ? d.notes : null
+    };
+  }
+
+  // shows: p names a profile to show (a KB7 slot, a game profile's id).
+  function shows(p) {
+    return p !== -1 && p !== null && p !== undefined && p !== "";
+  }
+
+  var PALETTE =["#00AAFF", "#FF9A3D", "#3DDC84", "#FF4D6D", "#B388FF", "#FFD23F", "#E8EDF7", "#10172A"];
   var LOOK_PAUSE = 150; // ms after typing stops before the grid draws again
 
   // The editor
@@ -225,6 +255,7 @@
   function create(api) {
     var el = api.el;
     var str = api.str;
+    var dev = deviceOf(api.device);
 
     // atRest: Commander leaves the keyboard alone now.
     function atRest() {
@@ -273,7 +304,7 @@
     var pageChips = el("div", "chips pages");
     pageChips.setAttribute("role", "group");
     pageChips.setAttribute("aria-label", "Pages");
-    var pageBtns = PAGES.map(function (p) {
+    var pageBtns = dev.pages.map(function (p) {
       var b = el("button", "chip", String(p));
       b.type = "button";
       b.setAttribute("aria-label", "Page " + p);
@@ -283,16 +314,20 @@
       pageChips.appendChild(b);
       return b;
     });
+    // A device with one page has no page to choose.
+    pageChips.hidden = dev.pages.length < 2;
 
-    var grid = el("div", "bgrid");
+    var grid = el("div", "bgrid" + (dev.gridClass ? " " + dev.gridClass : ""));
     grid.setAttribute("role", "group");
     var places = [];
-    for (var i = 0; i < PLACES; i++) {
+    for (var i = 0; i < dev.places; i++) {
       places.push(makePlace(i));
       grid.appendChild(places[i].node);
     }
 
+    // The KB7 holds 15 pictures; the count is the KB7's alone.
     var pictures = el("p", "note bpictures");
+    pictures.hidden = !dev.pictures;
 
     left.appendChild(pageChips);
     left.appendChild(grid);
@@ -383,7 +418,7 @@
     // pick selects a place; an empty place gets a new button. With open,
     // the edit panel takes the focus.
     function pick(position, open) {
-      if (!ed.saved || !hasPlace(ed.page, position)) {
+      if (!ed.saved || !dev.hasPlace(ed.page, position)) {
         return;
       }
       if (!current(position)) {
@@ -400,17 +435,17 @@
     }
 
     function onPlaceKey(e, position) {
-      var row = Math.floor(position / COLUMNS);
-      var col = position % COLUMNS;
+      var row = Math.floor(position / dev.columns);
+      var col = position % dev.columns;
       var to = -1;
       if (e.key === "ArrowLeft" && col > 0) {
         to = position - 1;
-      } else if (e.key === "ArrowRight" && col < COLUMNS - 1) {
+      } else if (e.key === "ArrowRight" && col < dev.columns - 1) {
         to = position + 1;
       } else if (e.key === "ArrowUp" && row > 0) {
-        to = position - COLUMNS;
-      } else if (e.key === "ArrowDown" && position + COLUMNS < PLACES) {
-        to = position + COLUMNS;
+        to = position - dev.columns;
+      } else if (e.key === "ArrowDown" && position + dev.columns < dev.places) {
+        to = position + dev.columns;
       } else if (e.key === "Enter") {
         e.preventDefault();
         pick(position, true);
@@ -419,7 +454,7 @@
         return;
       }
       e.preventDefault();
-      if (to >= 0 && hasPlace(ed.page, to)) {
+      if (to >= 0 && dev.hasPlace(ed.page, to)) {
         ed.selected = to;
         draw();
         places[to].node.focus();
@@ -449,7 +484,7 @@
       look.color = b.color;
       look.symbol = b.symbol;
       look.picture = b.picture;
-      api.call("renderButton", { button: look }).then(function (res) {
+      api.call("renderButton", dev.id === "kb7" ? { button: look } : { button: look, device: dev.id }).then(function (res) {
         delete drawing[key];
         pngs[key] = { src: res && typeof res.png === "string" ? res.png : "" };
         drawGrid();
@@ -461,15 +496,15 @@
     }
 
     function drawGrid() {
-      grid.setAttribute("aria-label", "Buttons on page " + ed.page);
+      grid.setAttribute("aria-label", dev.pages.length > 1 ? "Buttons on page " + ed.page : "Buttons");
       var focusAt = ed.selected >= 0 ? ed.selected : 0;
       places.forEach(function (p, position) {
         var n = p.node;
-        var shown = hasPlace(ed.page, position);
+        var shown = dev.hasPlace(ed.page, position);
         n.hidden = !shown;
         var b = shown ? current(position) : null;
-        var row = Math.floor(position / COLUMNS) + 1;
-        var col = (position % COLUMNS) + 1;
+        var row = Math.floor(position / dev.columns) + 1;
+        var col = (position % dev.columns) + 1;
         var where = "Row " + row + ", place " + col;
         // While the player types, the place keeps the look it had.
         var held = b && lookHold && lookHold.page === b.page && lookHold.position === b.position;
@@ -506,7 +541,7 @@
         n.title = drawn && drawn.error ? drawn.error : "";
       });
       pageBtns.forEach(function (b, i) {
-        b.setAttribute("aria-pressed", PAGES[i] === ed.page ? "true" : "false");
+        b.setAttribute("aria-pressed", dev.pages[i] === ed.page ? "true" : "false");
       });
     }
 
@@ -1446,7 +1481,7 @@
     function load() {
       var gen = ed.gen;
       var profile = ed.profile;
-      return api.call("deviceProfile", { device: "kb7", profile: profile }).then(function (res) {
+      return api.call("deviceProfile", { device: dev.id, profile: profile }).then(function (res) {
         if (gen !== ed.gen || !validAnswer(res)) {
           return;
         }
@@ -1480,7 +1515,7 @@
       ed.profile = profile;
       ed.saved = null;
       ed.draft = [];
-      ed.page = 1;
+      ed.page = dev.pages[0];
       ed.selected = -1;
       ed.loadError = "";
       ed.notes = [];
@@ -1489,7 +1524,7 @@
       ed.errors = {};
       releaseLook();
       draw();
-      if (profile >= 0) {
+      if (shows(profile)) {
         load();
       }
     }
@@ -1498,7 +1533,7 @@
     // change made outside Commander shows. A draft with changes stays; a
     // save finds out whether the file moved on.
     function refresh() {
-      if (ed.profile < 0 || ed.saving || ed.changed) {
+      if (!shows(ed.profile) || ed.saving || ed.changed) {
         return;
       }
       if (isDirty()) {
@@ -1546,7 +1581,7 @@
         (ed.errors[key] = ed.errors[key] || []).push({ field: str(e.field), step: typeof e.step === "number" ? e.step : -1, message: str(e.message) });
       });
       var first = list[0];
-      if (PAGES.indexOf(first.page) >= 0) {
+      if (dev.pages.indexOf(first.page) >= 0) {
         ed.page = first.page;
         ed.selected = first.position;
       }
@@ -1574,7 +1609,7 @@
       var sent = copy(sorted(ed.draft));
       ed.barError = "";
       ed.saving = api.call("saveDeviceProfile", {
-        device: "kb7", profile: ed.profile, version: ed.saved.version, buttons: sent
+        device: dev.id, profile: ed.profile, version: ed.saved.version, buttons: sent
       }).then(function (res) {
         ed.saving = null;
         if (gen !== ed.gen) {
@@ -1587,6 +1622,9 @@
           ed.saved.version = str(res.version);
           ed.saved.buttons = sent;
           ed.notes = saveNotes(res, atRest());
+          if (dev.notes) {
+            ed.notes = dev.notes(res);
+          }
           draw();
           // The file as written: tidied values and the pictures count.
           load();
