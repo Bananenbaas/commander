@@ -120,6 +120,8 @@ var (
 	procDwmSetWindowAttribute    = windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
 	procDwmGetWindowAttribute    = windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmGetWindowAttribute")
 	procSHCreateMemStream        = windows.NewLazySystemDLL("shlwapi.dll").NewProc("SHCreateMemStream")
+	procOleInitialize            = windows.NewLazySystemDLL("ole32.dll").NewProc("OleInitialize")
+	procOleUninitialize          = windows.NewLazySystemDLL("ole32.dll").NewProc("OleUninitialize")
 )
 
 type wndClassEx struct {
@@ -239,6 +241,17 @@ func Run(pipeName string, opts Options) error {
 
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
+
+	// The window's thread is a single-threaded apartment with OLE set up:
+	// WebView2 registers its drag and drop with OLE on this thread, and
+	// without it a drag on the page does nothing (seen 2026-12-02: buttons
+	// could not be dragged on the KB7 and DisplayPad pages). S_FALSE means
+	// it was set up already; both are undone at the end.
+	if hr, _, _ := procOleInitialize.Call(0); hr == 0 || hr == 1 {
+		defer procOleUninitialize.Call()
+	} else {
+		opts.logf("window: OleInitialize: 0x%08x; dragging on the page may not work", uint32(hr))
+	}
 
 	w := &window{opts: opts, client: client, ctx: ctx}
 	if err := w.create(); err != nil {
