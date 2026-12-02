@@ -1,281 +1,194 @@
-# Commander: your keyboard, your way
+# Commander: your devices, your way
 
 [![CI](https://github.com/Bananenbaas/commander/actions/workflows/ci.yml/badge.svg)](https://github.com/Bananenbaas/commander/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Bananenbaas/commander?include_prereleases&sort=semver)](https://github.com/Bananenbaas/commander/releases)
 [![License: GPL v2+](https://img.shields.io/badge/license-GPL--2.0--or--later-blue.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![Go 1.27+](https://img.shields.io/github/go-mod/go-version/Bananenbaas/commander?filename=screen%2Fgo.mod)](https://go.dev/dl/)
 [![VirusTotal: scanned per release](https://img.shields.io/badge/VirusTotal-scanned%20per%20release-394EFF?logo=virustotal&logoColor=white)](https://github.com/Bananenbaas/commander/releases)
 
-Commander is an open-source project for using gaming hardware without its
-maker's software. It starts with the **Turtle Beach
-Command Series KB7**.
+Commander is one open-source program for your gaming devices, in place of
+the software each maker ships with them. Buttons, pictures, lighting and game
+profiles for all of them, in one window, on Windows.
 
-The goal is to reverse-engineer the KB7's USB protocol and build an independent
-software ecosystem that goes well beyond what Turtle Beach Swarm II offers.
+> The hardware belongs to you, so the software should too. No accounts, no
+> telemetry, no five programs in the notification area.
 
-> Swarm II should be optional, not essential. The hardware belongs to the user,
-> so the software should too.
+It started with the Turtle Beach KB7 keyboard, because its own software is
+hard to live with. It grew from there: devices are added by measuring them,
+on hardware we own or with the help of people who own it.
 
-## Vision
+## What it supports
 
-- A fully customisable touchscreen: custom graphics, icons, animations and GIFs.
-- Live dashboards: CPU, GPU, RAM, network and homelab statistics.
-- Custom touchscreen pages, widgets and interactive controls.
-- Advanced macro management and application integrations.
-- RGB lighting control without Swarm II.
-- Direct communication with the keyboard, with no proprietary software in between.
-
-The end goal is to turn the KB7 into a fully programmable hardware platform.
-
-## Status
-
-**Pre-releases are out** (the newest is on the
-[releases page](https://github.com/Bananenbaas/commander/releases)).
-`kb7screen` and Commander drive the keyboard on Windows without Swarm II.
-Swarm II is still needed for firmware updates. The Linux build passes its
-tests but has not been run on a keyboard yet. What is known about the
-protocol, and how it was measured, is in
-[`docs/PROTOCOL.md`](docs/PROTOCOL.md).
-
-What works in the released builds:
-
-- Own buttons on all three touchscreen pages, with pictures, titles and
-  actions (key combinations, sequences with pauses, programs, websites).
-- Layered RGB lighting that reacts to key presses, and stored lighting per
-  profile for when nothing streams.
-- The keyboard's volume mixer page shows and controls the programs that play
-  sound in Windows, on every output device.
-- Profile names, and switching to a profile while a program runs.
-- Commander, the tray program: keeps it all running, starts with Windows and
-  updates itself from the releases, after asking.
-
-On `main`, for the next release:
-
-- Game profiles: one file per game with its program and the profile to show
-  while it runs.
-- Commander's window. Everything is set up there: a KB7 profile's buttons and
-  lighting, its name and copies, the volume mixer it shows, and game profiles
-  that switch the KB7 when a game starts. It also holds the settings and updates.
-  Saving checks the files first and keeps a backup of hand-written ones. The
-  design is in
-  [`docs/design/commander-gui.md`](docs/design/commander-gui.md).
-- A second device, the Logitech G703 LIGHTSPEED mouse (Windows only): what
-  its buttons do (a mouse button, a key with Ctrl, Shift, Alt or Win, a DPI
-  function, or nothing), its DPI levels and report rate, and its battery.
-  The settings are stored in the mouse itself, so they work without
-  Commander and on another computer. G HUB must be closed to change them.
-  Not yet tried on the mouse through the whole checklist; the design is in
-  [`docs/design/g703.md`](docs/design/g703.md) and the protocol notes in
-  [`docs/G703.md`](docs/G703.md).
-- A third device, the Mountain DisplayPad (Windows only): twelve keys with a
-  screen each. See [The Mountain DisplayPad](#the-mountain-displaypad).
-
-Not there yet: dashboards and widgets on the touchscreen, animations, the
-media controls of the volume page, the G703's lighting, buttons on the
-DisplayPad that change by themselves (a clock, CPU use), and devices other
-than the KB7, the G703 and the DisplayPad.
-
-| Phase | Goal | State |
+| Device | What Commander does | In place of |
 |---|---|---|
-| 0 | USB captures of Swarm II ↔ KB7, one action per capture | ongoing, per new feature |
-| 1 | Analysis toolkit (`kb7cap`) and protocol notes | ready |
-| 2 | Safe replay: device info → RGB → button layout → image upload → touch input | done on Windows: buttons, pictures, touches, profile switching, lighting, mixer, profile names |
-| 3 | Programs built on it: `kb7screen`, Commander and its window; later dashboards, plugins, more devices | pre-releases; the window is being built in parts |
+| **Turtle Beach Command Series KB7** (keyboard with a touchscreen) | Your own buttons, pictures and actions on all three screen pages; layered RGB lighting that reacts to keys; the volume mixer page; profile names; the screen timeout; default settings and a factory reset | Swarm II |
+| **Logitech G703 LIGHTSPEED** (mouse, on its receiver or its cable) | What each button does (a mouse button, a key with modifiers, a DPI function), DPI levels, report rate, battery; stored in the mouse itself, so it works without Commander | G HUB |
+| **Mountain DisplayPad** (twelve keys, each with a screen) | Twelve buttons per game profile with pictures and actions, brightness, a picture while the PC is locked | Base Camp |
+
+Windows only for the devices above. The command-line tool `kb7screen` also
+builds for Linux, but has not been run on a keyboard there.
+
+## What it does
+
+- **Game profiles.** Each game gets a profile: when it starts, every device
+  switches to what you set for it, and back when it ends. A game profile
+  without buttons of its own on the DisplayPad shows Desktop's.
+- **Buttons with pictures.** On the KB7's screen and the DisplayPad's keys:
+  a title you can place and size, your own fonts, colours, symbols or your
+  own picture. Drag buttons around, or move and copy them to another game
+  profile or the other device.
+- **Actions.** Press a key combination, play a sequence with pauses (macros),
+  start a program, open a website, or ask a plugin to act.
+- **Lighting.** Per-key lighting on the KB7 in layers: waves, breathing,
+  ripples from key presses, keys that light with an on/off state.
+- **Plugins.** Programs that give Commander game data and actions, so a game
+  can be added without building it into Commander. See [Plugins](#plugins).
+- **One window, one tray icon.** Commander starts with Windows, updates
+  itself from the releases after asking, and tells you in its icon when a
+  device needs attention.
 
 ## Download
 
-Ready-built executables are on the
-[releases page](https://github.com/Bananenbaas/commander/releases):
-`commander-windows-amd64.exe` (the tray program),
-`kb7screen-windows-amd64.exe` and `kb7screen-linux-amd64` (the command line).
-They are built from this repository by GitHub Actions. Each release lists the
-SHA-256 of every file and links to its VirusTotal scan. The executables are
-not code-signed, so Windows SmartScreen may warn before the first start. A
-few of the scanners on VirusTotal flagged `v0.1.0-beta.1` (1 of 71 for
-`kb7screen`, 2 of 71 for Commander, all generic or machine-learning detections);
-the scan links show the current results. How to set them up is in
+Ready-built programs are on the
+[releases page](https://github.com/Bananenbaas/commander/releases), built by
+GitHub Actions from this repository. Each release lists the SHA-256 of every
+file and links to its VirusTotal scan.
+
+- `commander-windows-amd64.exe`: Commander.
+- `commander-devicetest.exe`: the device test, to help add a device (see
+  [The device test](#the-device-test)).
+- `kb7screen-windows-amd64.exe`, `kb7screen-linux-amd64`: the command line
+  for the KB7.
+
+The programs are not code-signed yet, so Windows SmartScreen may warn before
+the first start. How to set Commander up is in
 [`screen/README.md`](screen/README.md).
 
-## The `kb7cap` toolkit
+## Switching off the maker's software
 
-Pure Python (3.10+), no dependencies. Reads Windows USBPcap and Linux usbmon
-captures (`.pcap` / `.pcapng`).
-
-```sh
-git clone https://github.com/Bananenbaas/commander.git
-cd commander
-
-python -m kb7tools summary capture.pcapng            # devices, interfaces, HID reports, traffic
-python -m kb7tools dump capture.pcapng -d <vid>:<pid> # transfers with hex payload
-python -m kb7tools diff a.pcapng b.pcapng -d <vid>:<pid>  # which bytes changed
-```
-
-Or install it as a command: `pip install -e .`, then `kb7cap …`.
-
-Keyboard reports are hidden by default, because they show what was typed during
-the capture (`--show-keystrokes` to override). That covers boot-keyboard
-interfaces and, per report ID, any report whose descriptor draws on the
-keyboard usage page, including ones on an otherwise vendor-defined interface,
-which the KB7 has.
-
-When a capture lacks a HID interface's report descriptor (because it started
-with the device already plugged in), nothing rules out typing on that
-interface, so **all** of its reports are hidden and the output says why. A
-device whose configuration descriptor is not in the capture at all is not
-recognised as HID and is not filtered. Review any output before you share it.
-
-Tests: `python -m unittest discover -s tests -t .`
-
-## `kb7screen` and Commander: your own buttons and lighting
-
-`kb7screen` is a Go program (Windows, with a Linux build) that puts your own
-pictures and titles on the KB7's touchscreen buttons and carries out their
-actions on the PC, without Swarm II: key combinations, sequences with pauses,
-programs, websites. It also streams layered RGB lighting: waves, breathing,
-ripples from key presses, and keys that light up with an on/off state.
-It drives the volume mixer page from Windows and switches profiles per game.
-Commander is its tray program for Windows: it keeps it running, reloads the
-configuration, starts with Windows, updates itself and has a window for the
-settings. See
-[`screen/README.md`](screen/README.md).
-
-## The Mountain DisplayPad
-
-Commander drives the Mountain DisplayPad (Windows only) in place of
-Mountain's Base Camp. Its page in the window has, per game profile, the
-twelve buttons in two rows of six, made and edited as a KB7 screen button
-is: title, label, colour, symbol or picture, and the steps (press keys,
-wait, start a program, open a website, with Hold while touched). When a
-game starts or ends, Commander sends the pictures of that game profile.
-The Screen tab sets the brightness and the picture shown while the PC is
-locked; without one the keys go black while it is locked. The DisplayPad
-keeps no picture and no step of its own: Commander has to run for the
-buttons to show and to work.
-
-**Base Camp must not run.** While any of its programs or its service runs,
-Commander leaves the DisplayPad alone and the page says so; it takes the
-DisplayPad back once Base Camp has closed. To keep Base Camp installed but
-not running:
-
-1. Quit Base Camp (its icon in the notification area).
-2. In Base Camp's settings, switch off its start with Windows.
-3. Open Services (`services.msc`), open `BaseCampService`, set its startup
-   type to Manual and stop it.
-
-To use Base Camp again, start it; Commander lets go of the DisplayPad as
-long as Base Camp runs. What Commander sends to the DisplayPad is in
-[`docs/DISPLAYPAD.md`](docs/DISPLAYPAD.md), the design in
-[`docs/design/displaypad.md`](docs/design/displaypad.md).
+Commander and a maker's program should not drive the same device at the same
+time. While the maker's program runs, Commander leaves that device alone and
+the window says so; it takes the device back when the program has closed.
+How to close each maker's software and keep it from starting by itself is
+in [`docs/VENDOR-SOFTWARE.md`](docs/VENDOR-SOFTWARE.md).
 
 ## Plugins
 
-A plugin is a program that gives Commander game data and actions, so that
-a game (or anything else) can be added without building it into
-Commander. It can put values on buttons of the DisplayPad (shields,
-quantum fuel, the time, CPU use), with a text, a colour or a picture of
-its own; it is told when such a button is pressed; it carries out actions
-that a button's step "Plugin action" asks for, on the KB7 and the
-DisplayPad; and it switches signals that lighting states follow. A plugin
-never talks to a device: Commander draws, lights and sends everything
-itself.
+A plugin is a program that gives Commander values and actions: shields or
+quantum fuel from a game, the time, CPU use. It can put values on
+DisplayPad buttons, with a text, a colour or a picture of its own; it is told
+when such a button is pressed; it carries out the actions a button's step
+"Plugin action" asks for, on the KB7 and the DisplayPad; and it switches
+signals that lighting follows. A plugin never talks to a device: Commander
+draws, lights and sends everything itself.
 
-The KB7 shows no plugin values for now: on the KB7 every changed picture
-goes through the same work as a save, which pauses its lighting and
-touches and writes to the keyboard, and the KB7 is still being tested
-for that during play.
+A plugin is a folder in `plugins\` of the configuration folder with a
+`plugin.toml` that names its program. Commander starts it without a window
+and talks to it over its standard input and output, one JSON object per
+line. The protocol is in [`docs/PLUGINS.md`](docs/PLUGINS.md).
 
-A plugin is a folder in `plugins\` of the configuration folder. The
-folder's name is the plugin's id (letters, digits, `-` and `_`), and its
-`plugin.toml` says what to start:
-
-```toml
-name = "Star Citizen"
-program = "sc-plugin.exe"   # relative to this folder, and inside it
-args = []
-```
-
-Commander starts the program without a window, in its folder, and talks
-to it over its standard input and output: one JSON object per line, both
-ways. Commander says hello with its version; the plugin answers with the
-values, actions and signals it offers, then sends values
-(`{"value": {"id": "shields", "text": "74", "color": "#ff3030"}}`),
-signals (`{"signal": {"id": "shields_low", "on": true}}`) and log lines
-whenever it likes. Commander sends `pressed` and `released` for a button
-that shows one of its values, and `action` when a Plugin action step runs.
-A plugin that exits or writes a line that is not JSON is started again
-after 5 s, at most 3 times in 5 minutes. The whole protocol, with its
-limits and examples, is in [`docs/PLUGINS.md`](docs/PLUGINS.md).
-
-Every plugin is off until you switch it on yourself in Settings, under
-Plugins, and the first time Commander asks whether you trust it: a plugin
-is a program that runs on your PC with your rights, so only switch on
-plugins you trust. Which plugins are on is kept in
-`plugins\settings.toml`. Commander ships no plugins of its own.
+Every plugin is off until you switch it on yourself in Settings; it is a
+program that runs on your PC with your rights, so only switch on plugins you
+trust. Commander ships no plugins of its own yet. The KB7 shows no plugin
+values for now: on the KB7 every changed picture means writing to the
+keyboard, and that is still being tested during play.
 
 ## The device test
 
-Commander supports the devices that could be measured. To help add yours,
-run the device test, `commander-devicetest.exe` (Windows): it lists the
-connected devices, you pick yours, and it reads what the device says about
-itself. It only reads: nothing is written to any device. A Logitech mouse
-gets a fixed list of HID++ reads (name, features, DPI, report rate,
-battery, onboard memory, lighting). A Razer keyboard or mouse gets a fixed
-list of reads too (firmware, device mode, layout, polling rate, DPI,
-battery, idle time, brightness), as far as its model is known. Razer
-publishes no USB protocol; what the test sends follows
-[OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0-or-later),
-whose authors took it from USB captures of Razer's own software. Any other
-device gets nothing sent, and the report holds only what Windows already
-knows about it. No serial numbers go into the report.
+Commander supports what could be measured. To help add your device, run
+`commander-devicetest.exe`: it lists the connected devices, you pick one, and
+it reads what the device says about itself. **It only reads; nothing is
+written to any device.**
 
-The report is shown and saved as a text file next to the program
-(`devicetest-<vendor>-<product>-<date>.txt`). At the end the test offers to
-open the page for a new issue on GitHub with the title filled in; attach
-the file there and submit. Nothing is sent anywhere by the program itself.
+- A Logitech mouse gets a fixed list of HID++ reads (name, features, DPI,
+  report rate, battery, onboard memory, lighting).
+- A Razer keyboard or mouse gets a fixed list of reads (firmware, device
+  mode, layout, polling rate, DPI, battery, idle time, brightness), as far as
+  its model is known to [OpenRazer](https://github.com/openrazer/openrazer).
+- Any other device gets nothing sent; the report holds what Windows already
+  knows about it, which is the first step for a new device.
+
+No serial numbers go into the report. It is shown and saved next to the
+program; at the end the test offers to open a new GitHub issue where you
+attach it. Nothing is sent anywhere by the program itself.
+
+## Where it is going
+
+- More devices, through the device test and people who own them: Razer
+  keyboards and mice first, then devices with screens and lighting.
+- Lighting of the G703 and of motherboards (a first look at the Gigabyte
+  RGB Fusion 2 controller is in [`docs/RGBFUSION.md`](docs/RGBFUSION.md)).
+- A Star Citizen plugin with live values on the DisplayPad.
+- Buttons that change by themselves: the time, CPU, GPU and RAM use.
+- An installer and a portable version.
+
+Fan speed and cooling control may come later, once more people are involved
+to test it: a wrong command there can do real harm, so it needs more testers
+and more hardware than one person has.
+
+## Known issues
+
+- **The KB7 can stop answering commands during long gaming sessions** while
+  its lighting is streamed. Typing and the screen buttons keep working; the
+  icon's antenna blinks red and the KB7 needs to be unplugged and plugged back
+  in. The cause is being measured; what is known is in
+  [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
+
+## For developers
+
+- [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md): layout, conventions, the
+  invariants and known pitfalls.
+- Protocol notes, each with its sources and what was measured:
+  [`docs/PROTOCOL.md`](docs/PROTOCOL.md) (KB7),
+  [`docs/G703.md`](docs/G703.md), [`docs/DISPLAYPAD.md`](docs/DISPLAYPAD.md),
+  [`docs/RGBFUSION.md`](docs/RGBFUSION.md).
+- Designs of every feature: [`docs/design/`](docs/design/).
+- `kb7cap`, a Python toolkit (3.10+, no dependencies) that reads USB
+  captures and hides keystrokes by default:
+  `python -m kb7tools summary capture.pcapng`. See
+  [`docs/CAPTURE-GUIDE.md`](docs/CAPTURE-GUIDE.md).
 
 ## Contributing
 
-Captures are the bottleneck in Phase 0, so a good capture is the most useful
-thing you can contribute. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) and
-[`docs/CAPTURE-GUIDE.md`](docs/CAPTURE-GUIDE.md) first. In short: one action per
-capture, every scenario twice, no typing while recording, and **never publish
-raw captures**, share reviewed `kb7cap` output instead.
-
-Working on the code? [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) has the
-layout, conventions and known pitfalls. Privacy or hardware-safety problems go
-to [`SECURITY.md`](SECURITY.md) rather than a public issue. Participation is
-covered by the [Code of Conduct](CODE_OF_CONDUCT.md).
+A good capture or a device test report is the most useful thing to
+contribute. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) and
+[`docs/CAPTURE-GUIDE.md`](docs/CAPTURE-GUIDE.md) first: one action per
+capture, no typing while recording, and **never publish raw captures**.
+Privacy or hardware-safety problems go to [`SECURITY.md`](SECURITY.md) rather
+than a public issue. Participation is covered by the
+[Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Safety rules
 
-- Only commands that have been observed in captures are ever sent to the KB7.
-  No guessing and no fuzzing of write commands.
+- A device only gets commands that were measured on that device or taken
+  from a named open-source project and checked on the device. No guessing and
+  no fuzzing of write commands.
 - Firmware update and bootloader commands are never implemented. A factory
   reset is sent only when you ask for it and confirm it.
-- The protocol is derived solely from observing USB traffic of hardware we own
-  (EU Directive 2009/24/EC art. 5(3)). Swarm II binaries, firmware images and
-  assets are not analysed, decompiled or included.
-- The G703 gets only the requests listed in
-  [`docs/G703.md`](docs/G703.md), taken from the open-source projects
-  libratbag and Solaar and checked on the mouse; no Logitech software is
-  analysed. Before Commander first writes to the mouse it saves the mouse's
-  default settings, every write is read back, Left click and Right click
-  cannot be changed, and nothing is written while G HUB is in charge.
-- The DisplayPad gets only the commands listed in
-  [`docs/DISPLAYPAD.md`](docs/DISPLAYPAD.md) (the start, the brightness,
-  the pictures), each after the answer to the one before; a test fails on
-  any other. Nothing is sent while Base Camp runs.
+- Protocols come from observing USB traffic of hardware we own (EU Directive
+  2009/24/EC art. 5(3)) and from open-source projects that are named where
+  they are used. The makers' programs, firmware and assets are not
+  analysed, decompiled or included.
+- Before Commander first changes a device that stores settings, it saves
+  what the device held, so you can restore it.
+- Nothing is written to a device while its maker's software runs.
 
 Using this software is at your own risk. It may void your warranty.
 
+## Privacy
+
+Commander connects to the internet only to check GitHub for a newer
+release, and that can be switched off in Settings. It sends nothing else
+anywhere unless you ask for it.
+
 ## Legal
 
-This project is not affiliated with or endorsed by Turtle Beach, Logitech or
-Mountain. "Turtle Beach", "Swarm II" and "KB7" are trademarks of their
-respective owner, as are "Logitech", "G703", "LIGHTSPEED" and "G HUB", and
-"Mountain", "DisplayPad" and "Base Camp". Protocol
-analysis is done for interoperability, on hardware we own.
+This project is not affiliated with or endorsed by Turtle Beach, Logitech,
+Mountain, Razer or Gigabyte. "Turtle Beach", "Swarm II" and "KB7";
+"Logitech", "G703", "LIGHTSPEED" and "G HUB"; "Mountain", "DisplayPad" and
+"Base Camp"; "Razer" and "Synapse"; "Gigabyte" and "RGB Fusion" are
+trademarks of their respective owners. Protocol analysis is done for
+interoperability, on hardware we own.
 
 ## License
 

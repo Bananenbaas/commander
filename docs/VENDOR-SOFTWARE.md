@@ -1,0 +1,35 @@
+# Switching off the maker's software
+
+Commander and a maker's program should not drive the same device at the same
+time. While the maker's program runs, Commander leaves that device alone and
+the window says so; it takes the device back when the program has closed.
+You can keep the maker's software installed and start it whenever you need
+it, for instance for a firmware update.
+
+This page lists, per maker, what to close and how to keep it from starting
+by itself. A device added to Commander gets its section here.
+
+## Turtle Beach Swarm II (KB7)
+
+- Close Swarm II, and also its device service (`Turtle Beach Device
+  Service`).
+- Swarm II is still needed for firmware updates of the KB7.
+
+## Logitech G HUB (G703)
+
+- Close G HUB (also its icon in the notification area) to change the G703 in
+  Commander.
+- The mouse keeps what Commander stored in its memory either way, also with
+  G HUB running and on another computer.
+
+## Mountain Base Camp (DisplayPad)
+
+1. Quit Base Camp (its icon in the notification area), and `Makalu Monitor`
+   if it runs.
+2. Switch off its start with Windows: Task Manager, Startup apps, Base Camp,
+   Disable.
+3. Open `services.msc`, open `BaseCampService`, set its startup type to
+   Manual and stop it.
+
+To use Base Camp again, start the service and then Base Camp; Commander lets
+go of the DisplayPad as long as any part of it runs.
