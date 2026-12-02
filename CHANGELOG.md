@@ -148,6 +148,22 @@ and the project uses [Semantic Versioning](https://semver.org/).
   known. Its tooltip gives the level ("G703 battery: 95%"); clicking it does
   what clicking Commander's icon does. The choice is kept in
   `%APPDATA%\Commander\settings.toml`. Tested against fakes only.
+- Switching game profiles by hand. Settings has a section "Switching game
+  profiles" with "Follow the profile of": None (the default, as before) or
+  KB7. With KB7, changing the profile on the KB7 itself switches to the
+  game profile that uses it (the one listed first in the sidebar when
+  several do), and the other devices follow; the KB7 is sent nothing for
+  it. A KB7 profile that no game profile uses changes nothing else. The new
+  step "Switch game profile" (`game <name>` in a layout file), on a button
+  of any device, switches to the game profile picked in its field "Game
+  profile": the KB7 goes to the profile that game profile uses and the
+  DisplayPad to its buttons. A switch by hand holds until a game starts or
+  ends, or another switch is made; a game that starts later switches as
+  always. The setting is kept as `follow` in
+  `%APPDATA%\Commander\settings.toml`.
+- A game profile page says "DisplayPad · Desktop's buttons (Desktop has
+  none yet)" when neither that game profile nor Desktop has DisplayPad
+  buttons.
 
 ### Changed
 - The tray icon is larger and has no tile behind the helmet, which was lost
