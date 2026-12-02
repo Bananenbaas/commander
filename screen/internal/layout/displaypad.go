@@ -40,15 +40,19 @@ type PadFile struct {
 // PadButton is one [[button]] table of a file of displaypad/: a KB7 button
 // without a page and without a lighting state.
 type PadButton struct {
-	Position int      `toml:"position"`
-	Title    string   `toml:"title,omitempty"`
-	Label    string   `toml:"label,omitempty"`
-	Color    string   `toml:"color,omitempty"`
-	Symbol   string   `toml:"symbol,omitempty"`  // relative to the folder, slashes
-	Picture  string   `toml:"picture,omitempty"` // relative to the folder, slashes
-	Action   []string `toml:"action,omitempty"`
-	Mode     string   `toml:"mode,omitempty"`
-	Confirm  string   `toml:"confirm,omitempty"`
+	Position  int      `toml:"position"`
+	Title     string   `toml:"title,omitempty"`
+	TitleX    *float64 `toml:"title_x,omitempty"`    // as in FileButton
+	TitleY    *float64 `toml:"title_y,omitempty"`    // as in FileButton
+	TitleSize string   `toml:"title_size,omitempty"` // as in FileButton
+	Font      string   `toml:"font,omitempty"`       // as in FileButton
+	Label     string   `toml:"label,omitempty"`
+	Color     string   `toml:"color,omitempty"`
+	Symbol    string   `toml:"symbol,omitempty"`  // relative to the folder, slashes
+	Picture   string   `toml:"picture,omitempty"` // relative to the folder, slashes
+	Action    []string `toml:"action,omitempty"`
+	Mode      string   `toml:"mode,omitempty"`
+	Confirm   string   `toml:"confirm,omitempty"`
 }
 
 // Encode returns the file as TOML: Header, a blank line, then the tables.
@@ -68,7 +72,9 @@ func DecodePadFile(data []byte) (*PadFile, error) {
 // drawing they share.
 func (b PadButton) File() FileButton {
 	return FileButton{
-		Page: 1, Position: b.Position, Title: b.Title, Label: b.Label, Color: b.Color,
+		Page: 1, Position: b.Position, Title: b.Title,
+		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font,
+		Label: b.Label, Color: b.Color,
 		Symbol: b.Symbol, Picture: b.Picture, Action: b.Action, Mode: b.Mode, Confirm: b.Confirm,
 	}
 }
@@ -77,7 +83,9 @@ func (b PadButton) File() FileButton {
 // lighting state are dropped.
 func PadButtonOf(b FileButton) PadButton {
 	return PadButton{
-		Position: b.Position, Title: b.Title, Label: b.Label, Color: b.Color,
+		Position: b.Position, Title: b.Title,
+		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font,
+		Label: b.Label, Color: b.Color,
 		Symbol: b.Symbol, Picture: b.Picture, Action: b.Action, Mode: b.Mode, Confirm: b.Confirm,
 	}
 }
@@ -202,12 +210,8 @@ func LoadPad(dir string, files map[string][]byte) (*Pad, error) {
 			if err := CheckPadButton(abs, pb); err != nil {
 				return nil, fmt.Errorf("%s: %w", where, err)
 			}
-			fb := pb.File()
-			page, pos := fb.Page, fb.Position
-			b, err := buildButton(abs, rawButton{
-				Page: &page, Position: &pos, Title: fb.Title, Label: fb.Label, Color: fb.Color,
-				Symbol: fb.Symbol, Picture: fb.Picture, Action: fb.Action, Mode: fb.Mode, Confirm: fb.Confirm,
-			}, false)
+			pos := pb.Position
+			b, err := buildButton(abs, rawOf(pb.File()), false)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", where, err)
 			}

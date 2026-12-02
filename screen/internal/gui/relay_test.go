@@ -197,6 +197,8 @@ func TestPickOf(t *testing.T) {
 		{`{"id":7,"call":"__pickPicture"}`, 7, pickPNG, true},
 		{`{"id":8,"call":"__pickPicture","args":null}`, 8, pickPNG, true},
 		{`{"id":4,"call":"__pickProgram"}`, 4, pickEXE, true},
+		{`{"id":3,"call":"__pickFont"}`, 3, pickFont, true},
+		{`{"id":1,"call":"__pickFonts"}`, 0, 0, false},
 		{`{"id":9,"call":"__theme","args":"dark"}`, 0, 0, false},
 		{`{"id":1,"call":"state"}`, 0, 0, false},
 		{`{"id":1,"call":"__pickPictures"}`, 0, 0, false},
@@ -238,6 +240,7 @@ func TestPickKinds(t *testing.T) {
 	}{
 		{pickPNG, "PNG pictures (*.png)", "*.png", "Choose a picture"},
 		{pickEXE, "Programs (*.exe)", "*.exe", "Choose a program"},
+		{pickFont, "*.ttf, *.otf", "*.ttf;*.otf", "Choose font"},
 	}
 	for _, c := range cases {
 		name, pattern := c.kind.filter()

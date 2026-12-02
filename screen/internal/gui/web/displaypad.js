@@ -116,6 +116,10 @@
       },
       device: {
         id: DEVICE, columns: 6, places: 12, pages: [1], gridClass: "pad",
+        // A key is 102 x 102; its rim hides 13 pixels on every side
+        // (displaypad.Margin). A new button has its title in the middle.
+        frame: { side: 102, margin: 13 },
+        newTitle: { x: 0.5, y: 0.5 },
         notes: function (res) {
           // Connected, the DisplayPad shows it at once: no line for that.
           var lines = res.connected ? [] : [SAVED_LATER];

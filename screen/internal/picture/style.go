@@ -5,24 +5,22 @@ package picture
 import (
 	_ "embed"
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
 	"math"
-	"sync"
 
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/fixed"
 )
 
-//go:embed fonts/BarlowCondensed-SemiBold.ttf
-var fontData []byte
-
 //go:embed fonts/OFL.txt
 var fontLicence string
 
-// FontLicence is the licence text that travels with the embedded font.
+// FontLicence is the licence text that travels with the default font. The
+// other built-in fonts have theirs next to it in fonts/.
 func FontLicence() string { return fontLicence }
 
 // ErrTitleTooLong is returned when a title does not fit at the smallest size.
@@ -33,6 +31,43 @@ type Style struct {
 	Color  color.NRGBA // frame, accents and symbol colour
 	Symbol image.Image // optional, white on transparent; tinted with Color
 	Title  string
+	// TitleAt is where the title's centre is; unset, the title is in the
+	// band at the bottom.
+	TitleAt Place
+	// TitleSize is SizeSmall, SizeMedium or SizeLarge; "" is SizeMedium.
+	TitleSize string
+	// Font is a built-in font's name (see Fonts), the absolute path of a
+	// font file, or "" for DefaultFont.
+	Font string
+}
+
+// Place is a point of the picture as fractions of its width and height,
+// 0 to 1. The zero Place is unset.
+type Place struct {
+	X, Y float64
+	Set  bool
+}
+
+// The title sizes.
+const (
+	SizeSmall  = "small"
+	SizeMedium = "medium"
+	SizeLarge  = "large"
+)
+
+// titleSizes are the largest and smallest pixel sizes of each title size:
+// a title is drawn at the largest that fits titleMaxW. Medium is the size
+// every title had before the size could be chosen.
+var titleSizes = map[string][2]int{
+	SizeSmall:  {17, 13},
+	SizeMedium: {maxTitle, minTitle},
+	SizeLarge:  {30, minTitle},
+}
+
+// ValidSize reports whether s is a title size; "" counts as medium.
+func ValidSize(s string) bool {
+	_, ok := titleSizes[s]
+	return ok || s == ""
 }
 
 const (
@@ -45,15 +80,8 @@ const (
 	outlineR  = 2
 )
 
-var (
-	fontOnce sync.Once
-	fontFace *opentype.Font
-	fontErr  error
-)
-
 func loadFont() (*opentype.Font, error) {
-	fontOnce.Do(func() { fontFace, fontErr = opentype.Parse(fontData) })
-	return fontFace, fontErr
+	return LoadFont("")
 }
 
 func newFace(f *opentype.Font, px int) (font.Face, error) {
@@ -113,7 +141,7 @@ func Render(s Style) (*image.NRGBA, error) {
 	}
 
 	if s.Title != "" {
-		if err := drawTitle(big, s.Title); err != nil {
+		if err := drawTitle(big, s); err != nil {
 			return nil, err
 		}
 	}
@@ -125,16 +153,24 @@ func premul(c color.NRGBA) color.RGBA {
 	return color.RGBA{uint8(r >> 8), uint8(g >> 8), uint8(b >> 8), uint8(a >> 8)}
 }
 
-func drawTitle(dst *image.RGBA, title string) error {
-	f, err := loadFont()
+func drawTitle(dst *image.RGBA, s Style) error {
+	title := s.Title
+	sizes, ok := titleSizes[s.TitleSize]
+	if s.TitleSize == "" {
+		sizes, ok = titleSizes[SizeMedium], true
+	}
+	if !ok {
+		return fmt.Errorf("picture: unknown title size %q", s.TitleSize)
+	}
+	f, err := LoadFont(s.Font)
 	if err != nil {
 		return err
 	}
 	var face font.Face
-	for px := maxTitle; px >= minTitle; px-- {
+	for px := sizes[0]; px >= sizes[1]; px-- {
 		fc, err := newFace(f, px)
 		if err != nil {
-			return err
+			return ErrBadFont
 		}
 		w := font.MeasureString(fc, title)
 		if w <= fixed.I(titleMaxW*ss) {
@@ -150,9 +186,26 @@ func drawTitle(dst *image.RGBA, title string) error {
 
 	w := font.MeasureString(face, title)
 	capH := face.Metrics().CapHeight
+	if capH <= 0 {
+		// A font without a cap height: about that of most fonts.
+		capH = face.Metrics().Ascent * 7 / 10
+	}
+	// Unset, the title is centred in the band at the bottom.
 	centreY := fixed.I((bandTop + bandBot) * ss / 2)
 	x := (fixed.I(W*ss) - w) / 2
+	if s.TitleAt.Set {
+		x = fixed.Int26_6(math.Round(clamp01(s.TitleAt.X)*W*ss*64)) - w/2
+		centreY = fixed.Int26_6(math.Round(clamp01(s.TitleAt.Y) * H * ss * 64))
+	}
 	y := centreY + capH/2
+	// The default title, as drawn before it could be moved, sized or set in
+	// another font, keeps its exact place; every other one is kept inside
+	// the picture, outline included.
+	if s.TitleAt.Set || (s.TitleSize != "" && s.TitleSize != SizeMedium) || (s.Font != "" && s.Font != DefaultFont) {
+		ink, _ := font.BoundString(face, title)
+		x = keepInside(x, ink.Min.X, ink.Max.X, fixed.I(W*ss))
+		y = keepInside(y, ink.Min.Y, ink.Max.Y, fixed.I(H*ss))
+	}
 
 	mask := image.NewAlpha(dst.Bounds())
 	d := &font.Drawer{Dst: mask, Src: image.Opaque, Face: face, Dot: fixed.Point26_6{X: x, Y: y}}
@@ -192,6 +245,33 @@ func drawTitle(dst *image.RGBA, title string) error {
 		scaleAlpha(out, 0.9), image.Point{}, draw.Over)
 	draw.DrawMask(dst, dst.Bounds(), image.White, image.Point{}, mask, image.Point{}, draw.Over)
 	return nil
+}
+
+// keepInside moves pos so that the ink from pos+lo to pos+hi, with the
+// outline around it, lies within 0 and limit; ink wider than that is
+// centred.
+func keepInside(pos, lo, hi, limit fixed.Int26_6) fixed.Int26_6 {
+	pad := fixed.I(outlineR * ss)
+	if hi-lo+2*pad >= limit {
+		return (limit-(hi-lo))/2 - lo
+	}
+	if pos+lo-pad < 0 {
+		pos = pad - lo
+	}
+	if pos+hi+pad > limit {
+		pos = limit - pad - hi
+	}
+	return pos
+}
+
+func clamp01(v float64) float64 {
+	if math.IsNaN(v) || v < 0 {
+		return 0
+	}
+	if v > 1 {
+		return 1
+	}
+	return v
 }
 
 func scaleAlpha(a *image.Alpha, f float64) *image.Alpha {

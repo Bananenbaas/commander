@@ -4,6 +4,7 @@ package store
 
 import (
 	"bytes"
+	"errors"
 	"hash/crc32"
 	"image"
 	"image/color"
@@ -12,6 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
 func pngBytes(t *testing.T, c color.NRGBA) []byte {
@@ -67,6 +70,56 @@ func TestImportPicture(t *testing.T) {
 	entries, _ := os.ReadDir(filepath.Join(dir, "pictures"))
 	if len(entries) != 3 {
 		t.Errorf("pictures/ holds %d files, want 3", len(entries))
+	}
+}
+
+// TestImportFont copies a font file into fonts/ as pictures are copied, and
+// refuses anything that is not a font with the approved text.
+func TestImportFont(t *testing.T) {
+	dir := t.TempDir()
+	font, err := os.ReadFile(filepath.Join("..", "picture", "fonts", "ShareTechMono-Regular.ttf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel, err := ImportFont(dir, writeSrc(t, "Share Tech Mono.TTF", font))
+	if err != nil || rel != "fonts/share-tech-mono.ttf" {
+		t.Fatalf("first: %q, %v", rel, err)
+	}
+	got, err := os.ReadFile(filepath.Join(dir, "fonts", "share-tech-mono.ttf"))
+	if err != nil || !bytes.Equal(got, font) {
+		t.Fatalf("copy: %v", err)
+	}
+	if rel, err = ImportFont(dir, writeSrc(t, "share-tech-mono.ttf", font)); err != nil || rel != "fonts/share-tech-mono.ttf" {
+		t.Fatalf("reuse: %q, %v", rel, err)
+	}
+	other, err := os.ReadFile(filepath.Join("..", "picture", "fonts", "Rajdhani-SemiBold.ttf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rel, err = ImportFont(dir, writeSrc(t, "share-tech-mono.ttf", other)); err != nil || rel != "fonts/share-tech-mono-2.ttf" {
+		t.Fatalf("second: %q, %v", rel, err)
+	}
+	if rel, err = ImportFont(dir, writeSrc(t, "Mine.otf", font)); err != nil || rel != "fonts/mine.otf" {
+		t.Fatalf("otf: %q, %v", rel, err)
+	}
+
+	empty := t.TempDir()
+	for name, path := range map[string]string{
+		"text":      writeSrc(t, "x.ttf", []byte("not a font")),
+		"cut":       writeSrc(t, "cut.ttf", font[:len(font)/4]),
+		"png":       writeSrc(t, "x.png", pngBytes(t, color.NRGBA{A: 255})),
+		"extension": writeSrc(t, "x.woff", font),
+		"missing":   filepath.Join(empty, "missing.ttf"),
+		"folder":    empty,
+		"too large": writeSrc(t, "big.ttf", make([]byte, picture.MaxFontSize+1)),
+	} {
+		_, err := ImportFont(empty, path)
+		if !errors.Is(err, picture.ErrBadFont) || err.Error() != "Could not use this font file." {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(empty, "fonts")); err == nil {
+		t.Error("a refused import left a folder behind")
 	}
 }
 

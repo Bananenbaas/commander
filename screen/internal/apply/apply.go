@@ -679,7 +679,7 @@ func RenderButton(b layout.Button) (*image.NRGBA, error) {
 		}
 		sym = s
 	}
-	return picture.Render(picture.Style{Color: b.Color, Symbol: sym, Title: b.Title})
+	return picture.Render(b.Style(sym))
 }
 
 func loadPNG(path string) (image.Image, error) {

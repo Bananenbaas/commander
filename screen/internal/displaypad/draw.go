@@ -38,7 +38,7 @@ func KeyPicture(b *layout.Button) (*image.NRGBA, error) {
 		}
 		sym = s
 	}
-	img, err := picture.Render(picture.Style{Color: b.Color, Symbol: sym, Title: b.Title})
+	img, err := picture.Render(b.Style(sym))
 	if err != nil {
 		return nil, err
 	}

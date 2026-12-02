@@ -24,7 +24,7 @@ Ready-built executables are on the
 | `kb7screen-windows-amd64.exe` | the command line for Windows |
 | `kb7screen-linux-amd64` | the command line for Linux (not yet run on a keyboard) |
 | `SHA256SUMS.txt` | the SHA-256 of each file |
-| `LICENSE.txt`, `OFL-BarlowCondensed.txt` | the licences of the program and of its built-in font |
+| `LICENSE.txt`, `OFL-BarlowCondensed.txt`, `OFL-Orbitron.txt`, `OFL-Rajdhani.txt`, `OFL-ShareTechMono.txt` | the licences of the program and of its built-in fonts |
 | `THIRD-PARTY-NOTICES.txt` | the licences of the libraries built into the executables |
 
 Rename them as you like, for example to `commander.exe` and `kb7screen.exe`;
@@ -121,7 +121,8 @@ is one (see "The G703" below) and Commander's own pages. The top of the window s
 
 - **KB7**: the profiles on the keyboard as chips; the one it is on is
   highlighted. The Buttons tab shows the profile's buttons and edits them:
-  title, look (colour, symbol or your own picture), steps (press keys, wait,
+  title (dragged to its place on the preview, its size and its font), look
+  (colour, symbol or your own picture), steps (press keys, wait,
   start a program, open a website, file or folder) and options. The Lighting
   tab edits the profile's lighting (below). The Mixer, Profile and Defaults
   tabs are described below.
@@ -469,6 +470,7 @@ config/
   kb7/settings.toml       optional: the KB7's settings that are not per profile
   pictures/               own pictures (PNG, any size)
   symbols/                symbols (PNG, white on transparent)
+  fonts/                  own fonts for titles (.ttf, .otf)
   defaults/               the keyboard as it was, written by kb7screen
   g703/defaults/          the G703 as it was, written by Commander
   displaypad/             optional: the DisplayPad's buttons per game profile, and its settings
@@ -532,7 +534,9 @@ never replaces them.
 profile, named after the game profile's file in `games/` (`desktop.toml`
 for Desktop): `[[button]]` tables as in a layout, with `position` 0 to 11
 (0 at the top left, 6 the first of the bottom row) and no `page` or
-`state`. A game profile without a file has twelve empty buttons, which the
+`state`. The window gives a new DisplayPad button `title_x = 0.5` and
+`title_y = 0.5`, the middle of the key; a button without them has its
+title in the band at the bottom, as before. A game profile without a file has twelve empty buttons, which the
 DisplayPad shows black. `displaypad/settings.toml` holds the settings that
 are not per game profile:
 
@@ -588,6 +592,9 @@ the title only.
 | `page` | the page of the button screen, 1 to 3 |
 | `position` | 0 to 11, row by row from the top left; page 3 has positions 0 to 10 only. Two buttons of one file cannot share a page and position |
 | `title` | drawn into the picture in a condensed font, 23 px, set smaller (down to 17 px) when it is long. A title that still does not fit is refused, never cut |
+| `title_x`, `title_y` | where the title's centre is, as a fraction of the picture's width and height, 0 to 1; both or neither. Without them the title is in the band at the bottom. A title placed near an edge is moved in until all of it, with its outline, is in the picture |
+| `title_size` | `small` (17 px down to 13 px), `medium` (the default, 23 px down to 17 px) or `large` (30 px down to 17 px) |
+| `font` | the title's font: `Barlow Condensed SemiBold` (the default), `Orbitron`, `Rajdhani SemiBold` or `Share Tech Mono`, all built in, or a `.ttf` or `.otf` file relative to the folder, such as `fonts/my-font.ttf` |
 | `color` | colour of the frame and the symbol |
 | `symbol` | PNG drawn inside the frame in the button's colour |
 | `picture` | own PNG of any size, fitted into 142 x 148 pixels keeping its transparency. Cannot be combined with `symbol` |
@@ -1182,11 +1189,14 @@ No test opens the keyboard.
 
 ## Licence
 
-GPL-2.0-or-later, like the rest of the repository. The bundled title font is
-Barlow Condensed SemiBold under the SIL Open Font License; its licence text is
-in `internal/picture/fonts/OFL.txt`. The font is built into the executable, so
-whoever publishes a `kb7screen` or Commander executable must ship that
-`OFL.txt` with it, for example next to the executable in the same archive; the
-releases do so as `OFL-BarlowCondensed.txt`. The libraries built into the
+GPL-2.0-or-later, like the rest of the repository. The bundled title fonts
+are under the SIL Open Font License, each with its licence text in
+`internal/picture/fonts/`: Barlow Condensed SemiBold (`OFL.txt`), Orbitron
+(`OFL-Orbitron.txt`), Rajdhani SemiBold (`OFL-Rajdhani.txt`) and Share Tech
+Mono (`OFL-ShareTechMono.txt`). The fonts are built into the executable, so
+whoever publishes a `kb7screen` or Commander executable must ship those
+texts with it, for example next to the executable in the same archive; the
+releases do so as `OFL-BarlowCondensed.txt`, `OFL-Orbitron.txt`,
+`OFL-Rajdhani.txt` and `OFL-ShareTechMono.txt`. The libraries built into the
 executables have their own licences, collected in `THIRD-PARTY-NOTICES.txt`
 (next to this file); the releases ship it too.

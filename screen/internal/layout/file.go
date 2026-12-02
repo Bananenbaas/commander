@@ -37,17 +37,21 @@ type FileStored struct {
 
 // FileButton is one [[button]] table.
 type FileButton struct {
-	Page     int      `toml:"page"`
-	Position int      `toml:"position"`
-	Title    string   `toml:"title,omitempty"`
-	Label    string   `toml:"label,omitempty"`
-	Color    string   `toml:"color,omitempty"`
-	Symbol   string   `toml:"symbol,omitempty"`  // relative to the folder, slashes
-	Picture  string   `toml:"picture,omitempty"` // relative to the folder, slashes
-	Action   []string `toml:"action,omitempty"`
-	Mode     string   `toml:"mode,omitempty"`
-	State    string   `toml:"state,omitempty"`
-	Confirm  string   `toml:"confirm,omitempty"`
+	Page      int      `toml:"page"`
+	Position  int      `toml:"position"`
+	Title     string   `toml:"title,omitempty"`
+	TitleX    *float64 `toml:"title_x,omitempty"`    // the title's centre as a fraction of the width, 0 to 1; nil with TitleY: the default place
+	TitleY    *float64 `toml:"title_y,omitempty"`    // the title's centre as a fraction of the height, 0 to 1
+	TitleSize string   `toml:"title_size,omitempty"` // "small", "medium" or "large"; "" is medium
+	Font      string   `toml:"font,omitempty"`       // a built-in font's name, or a font file relative to the folder, slashes; "" is the default font
+	Label     string   `toml:"label,omitempty"`
+	Color     string   `toml:"color,omitempty"`
+	Symbol    string   `toml:"symbol,omitempty"`  // relative to the folder, slashes
+	Picture   string   `toml:"picture,omitempty"` // relative to the folder, slashes
+	Action    []string `toml:"action,omitempty"`
+	Mode      string   `toml:"mode,omitempty"`
+	State     string   `toml:"state,omitempty"`
+	Confirm   string   `toml:"confirm,omitempty"`
 }
 
 // GameFile is one file of games/ as it is written.

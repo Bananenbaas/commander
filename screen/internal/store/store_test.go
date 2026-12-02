@@ -18,6 +18,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/light"
+	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
 func steps(t *testing.T, ss ...string) []action.Step {
@@ -57,6 +58,9 @@ func TestDecide(t *testing.T) {
 		{"symbol", func(p *layout.Profile) { p.Buttons[0].Symbol = "s.png" }, Apply},
 		{"picture", func(p *layout.Profile) { p.Buttons[2].Picture = "q.png" }, Apply},
 		{"label", func(p *layout.Profile) { p.Buttons[0].Label = "WHEELS" }, Apply},
+		{"title place", func(p *layout.Profile) { p.Buttons[0].TitleAt = picture.Place{X: 0.5, Y: 0.5, Set: true} }, Apply},
+		{"title size", func(p *layout.Profile) { p.Buttons[0].TitleSize = "large" }, Apply},
+		{"font", func(p *layout.Profile) { p.Buttons[0].Font = "Orbitron" }, Apply},
 		{"added", func(p *layout.Profile) {
 			p.Buttons = append(p.Buttons, layout.Button{Page: 3, Position: 0, Action: steps(t, "A")})
 		}, Apply},

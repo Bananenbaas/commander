@@ -43,10 +43,13 @@ jobs:
             -o ../dist/commander-windows-amd64.exe ./cmd/commander
           GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="${ldflags}" \
             -o ../dist/kb7screen-linux-amd64 ./cmd/kb7screen
-          # The title font is built into the executables; its licence ships
-          # with them, as the SIL Open Font License asks.
+          # The title fonts are built into the executables; their licences
+          # ship with them, as the SIL Open Font License asks.
           cp ../LICENSE ../dist/LICENSE.txt
           cp internal/picture/fonts/OFL.txt ../dist/OFL-BarlowCondensed.txt
+          cp internal/picture/fonts/OFL-Orbitron.txt ../dist/OFL-Orbitron.txt
+          cp internal/picture/fonts/OFL-Rajdhani.txt ../dist/OFL-Rajdhani.txt
+          cp internal/picture/fonts/OFL-ShareTechMono.txt ../dist/OFL-ShareTechMono.txt
           cp THIRD-PARTY-NOTICES.txt ../dist/THIRD-PARTY-NOTICES.txt
 
       - name: Checksums
@@ -98,7 +101,7 @@ jobs:
             echo "\`Get-FileHash <file> -Algorithm SHA256\` (PowerShell) or \`sha256sum <file>\`."
             echo
             echo "\`LICENSE.txt\` is the licence of this software (GPL-2.0-or-later);"
-            echo "\`OFL-BarlowCondensed.txt\` is the licence of the title font built into the executables;"
+            echo "\`OFL-BarlowCondensed.txt\`, \`OFL-Orbitron.txt\`, \`OFL-Rajdhani.txt\` and \`OFL-ShareTechMono.txt\` are the licences of the title fonts built into the executables;"
             echo "\`THIRD-PARTY-NOTICES.txt\` has the licences of the libraries built into them."
             if [ -s virustotal.md ]; then
               echo
@@ -120,4 +123,5 @@ jobs:
           gh release create "${TAG}" ${pre} --verify-tag \
             --title "${TAG}" --notes-file notes.md \
             dist/kb7screen-windows-amd64.exe dist/commander-windows-amd64.exe \
-            dist/kb7screen-linux-amd64 dist/SHA256SUMS.txt dist/LICENSE.txt dist/OFL-BarlowCondensed.txt dist/THIRD-PARTY-NOTICES.txt
+            dist/kb7screen-linux-amd64 dist/SHA256SUMS.txt dist/LICENSE.txt dist/OFL-BarlowCondensed.txt \
+            dist/OFL-Orbitron.txt dist/OFL-Rajdhani.txt dist/OFL-ShareTechMono.txt dist/THIRD-PARTY-NOTICES.txt

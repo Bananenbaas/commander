@@ -7,6 +7,25 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- A button's title can be placed, sized and set in another font, on the
+  KB7 and on the DisplayPad alike. The button editor shows the button as
+  the device does (for the DisplayPad with the rim of the key) and the
+  title is dragged on that preview, or moved with the arrow keys (a pixel
+  at a time, ten with Shift). Title size is Small, Medium or Large; Reset
+  title position puts it back where a new button has it. The Font list
+  offers the fonts built into Commander: Barlow Condensed SemiBold (the
+  default), Orbitron, Rajdhani SemiBold and Share Tech Mono, all under the
+  SIL Open Font License, whose texts now ship with the release next to
+  `OFL-BarlowCondensed.txt`. Choose font copies a `.ttf` or `.otf` file
+  into `fonts/` of the configuration folder, as own pictures are copied;
+  a file that cannot be drawn with is refused with "Could not use this
+  font file." Default font goes back to Barlow Condensed. The layout files
+  keep this per button as `title_x` and `title_y` (the title's centre as a
+  fraction of the picture, 0 to 1), `title_size` and `font`; a title
+  placed near an edge is moved in until all of it is in the picture. New
+  DisplayPad buttons have the title in the middle; new KB7 buttons, and
+  every button saved before, keep it in the band at the bottom, with the
+  same pixels as before, so nothing is sent to a device again for it.
 - The Mountain DisplayPad as Commander's third device (Windows only), in
   place of Mountain's Base Camp. Its page has, per game profile, twelve
   buttons in two rows of six, made with the KB7's button editor (title,

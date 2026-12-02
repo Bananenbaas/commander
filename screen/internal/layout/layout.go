@@ -6,7 +6,9 @@ package layout
 import (
 	"errors"
 	"fmt"
+	"image"
 	"image/color"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -19,6 +21,7 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/light"
+	"github.com/Bananenbaas/commander/screen/internal/picture"
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
@@ -36,13 +39,24 @@ const (
 type Button struct {
 	Page, Position int
 	Title, Label   string
-	Symbol         string // absolute path, or empty
-	Picture        string // absolute path, or empty
+	TitleAt        picture.Place // where the title's centre is; unset: the band at the bottom
+	TitleSize      string        // "small", "medium", "large", or "" for medium
+	Font           string        // a built-in font's name, the absolute path of a font file, or "" for the default
+	Symbol         string        // absolute path, or empty
+	Picture        string        // absolute path, or empty
 	Color          color.NRGBA
 	Mode           Mode
 	Action         []action.Step
 	State          string        // name of a lighting state this button flips, or empty
 	Confirm        time.Duration // how long the touch must last before a tap acts; 0 = acts at once
+}
+
+// Style is the built-in picture of the button, with sym as its symbol.
+func (b Button) Style(sym image.Image) picture.Style {
+	return picture.Style{
+		Color: b.Color, Symbol: sym, Title: b.Title,
+		TitleAt: b.TitleAt, TitleSize: b.TitleSize, Font: b.Font,
+	}
 }
 
 // Profile is the content of one layout file.
@@ -92,17 +106,32 @@ type rawStored struct {
 }
 
 type rawButton struct {
-	Page     *int     `toml:"page"`
-	Position *int     `toml:"position"`
-	Title    string   `toml:"title"`
-	Label    string   `toml:"label"`
-	Color    string   `toml:"color"`
-	Symbol   string   `toml:"symbol"`
-	Picture  string   `toml:"picture"`
-	Action   []string `toml:"action"`
-	Mode     string   `toml:"mode"`
-	State    string   `toml:"state"`
-	Confirm  string   `toml:"confirm"`
+	Page      *int     `toml:"page"`
+	Position  *int     `toml:"position"`
+	Title     string   `toml:"title"`
+	TitleX    *float64 `toml:"title_x"`
+	TitleY    *float64 `toml:"title_y"`
+	TitleSize string   `toml:"title_size"`
+	Font      string   `toml:"font"`
+	Label     string   `toml:"label"`
+	Color     string   `toml:"color"`
+	Symbol    string   `toml:"symbol"`
+	Picture   string   `toml:"picture"`
+	Action    []string `toml:"action"`
+	Mode      string   `toml:"mode"`
+	State     string   `toml:"state"`
+	Confirm   string   `toml:"confirm"`
+}
+
+// rawOf is the raw button of a button as it is written.
+func rawOf(b FileButton) rawButton {
+	page, pos := b.Page, b.Position
+	return rawButton{
+		Page: &page, Position: &pos, Title: b.Title,
+		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font,
+		Label: b.Label, Color: b.Color, Symbol: b.Symbol, Picture: b.Picture,
+		Action: b.Action, Mode: b.Mode, State: b.State, Confirm: b.Confirm,
+	}
 }
 
 var defaultColor = color.NRGBA{R: 0x00, G: 0xAA, B: 0xFF, A: 0xFF}
@@ -455,6 +484,9 @@ func buildButton(dir string, rb rawButton, preview bool) (Button, error) {
 		}
 		b.Color = c
 	}
+	if err := titleLook(dir, rb, &b); err != nil {
+		return b, err
+	}
 	if rb.Symbol != "" && rb.Picture != "" {
 		return b, fieldErr("picture", fmt.Errorf("symbol and picture cannot both be set"))
 	}
@@ -510,10 +542,47 @@ func buildButton(dir string, rb rawButton, preview bool) (Button, error) {
 	return b, nil
 }
 
+// titleLook reads where the title is, its size and its font into b. A
+// font file must be one a title can be drawn with.
+func titleLook(dir string, rb rawButton, b *Button) error {
+	if (rb.TitleX == nil) != (rb.TitleY == nil) {
+		return fieldErr("title", fmt.Errorf("title_x and title_y go together: set both or neither"))
+	}
+	if rb.TitleX != nil {
+		for _, v := range []struct {
+			key string
+			v   float64
+		}{{"title_x", *rb.TitleX}, {"title_y", *rb.TitleY}} {
+			if math.IsNaN(v.v) || v.v < 0 || v.v > 1 {
+				return fieldErr("title", fmt.Errorf("%s must be 0 to 1, got %v", v.key, v.v))
+			}
+		}
+		b.TitleAt = picture.Place{X: *rb.TitleX, Y: *rb.TitleY, Set: true}
+	}
+	if !picture.ValidSize(rb.TitleSize) {
+		return fieldErr("title", fmt.Errorf("title_size must be \"small\", \"medium\" or \"large\", got %q", rb.TitleSize))
+	}
+	b.TitleSize = rb.TitleSize
+	switch {
+	case rb.Font == "", picture.IsBuiltinFont(rb.Font):
+		b.Font = rb.Font
+	default:
+		p, err := resolveFile(dir, "font", rb.Font)
+		if err != nil {
+			return fieldErr("font", err)
+		}
+		if _, err := picture.LoadFont(p); err != nil {
+			return fieldErr("font", err)
+		}
+		b.Font = p
+	}
+	return nil
+}
+
 // FieldError is a button error tied to the field it concerns. Its Error()
 // is Err's text, unchanged, so the messages of Load stay as they are.
 type FieldError struct {
-	Field string // "position", "title", "label", "color", "symbol", "picture", "action", "mode", "state", "confirm"
+	Field string // "position", "title", "font", "label", "color", "symbol", "picture", "action", "mode", "state", "confirm"
 	Step  int    // index into the action for Field "action" when one step is wrong, else -1
 	Err   error
 }
@@ -525,28 +594,21 @@ func fieldErr(field string, err error) *FieldError {
 	return &FieldError{Field: field, Step: -1, Err: err}
 }
 
-// PreviewButton builds what a button's picture shows (position, title, label,
-// colour, symbol and picture, the files resolved against dir) with the rules
-// of Load. Its steps, mode, state and confirm are not looked at, so a button
-// that is still being made can be drawn. It returns nil or a *FieldError.
+// PreviewButton builds what a button's picture shows (position, title and
+// where it is, its size and font, label, colour, symbol and picture, the
+// files resolved against dir) with the rules of Load. Its steps, mode,
+// state and confirm are not looked at, so a button that is still being
+// made can be drawn. It returns nil or a *FieldError.
 func PreviewButton(dir string, b FileButton) (Button, error) {
-	page, pos := b.Page, b.Position
-	return buildButton(dir, rawButton{
-		Page: &page, Position: &pos,
-		Title: b.Title, Label: b.Label, Color: b.Color, Symbol: b.Symbol, Picture: b.Picture,
-	}, true)
+	rb := rawOf(b)
+	rb.Action, rb.Mode, rb.State, rb.Confirm = nil, "", "", ""
+	return buildButton(dir, rb, true)
 }
 
 // CheckButton checks one button as Load would, against the light states
 // the profile declares (nil = no [light]). It returns nil or a *FieldError.
 func CheckButton(dir string, b FileButton, states []string) error {
-	page, pos := b.Page, b.Position
-	rb := rawButton{
-		Page: &page, Position: &pos,
-		Title: b.Title, Label: b.Label, Color: b.Color, Symbol: b.Symbol, Picture: b.Picture,
-		Action: b.Action, Mode: b.Mode, State: b.State, Confirm: b.Confirm,
-	}
-	built, err := buildButton(dir, rb, false)
+	built, err := buildButton(dir, rawOf(b), false)
 	if err != nil {
 		return err
 	}

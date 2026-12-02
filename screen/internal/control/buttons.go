@@ -15,6 +15,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/apply"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
+	"github.com/Bananenbaas/commander/screen/internal/picture"
 	"github.com/Bananenbaas/commander/screen/internal/store"
 )
 
@@ -54,6 +55,10 @@ type buttonJSON struct {
 	Page      int        `json:"page"`
 	Position  int        `json:"position"`
 	Title     string     `json:"title"`
+	TitleX    *float64   `json:"titleX"` // null with titleY: the default place
+	TitleY    *float64   `json:"titleY"`
+	TitleSize string     `json:"titleSize"`
+	Font      string     `json:"font"`
 	Label     string     `json:"label"`
 	Color     string     `json:"color"`
 	Symbol    string     `json:"symbol"`
@@ -103,7 +108,8 @@ func toStep(s stepJSON) (string, error) {
 // index.
 func toFile(b buttonJSON) (layout.FileButton, error) {
 	fb := layout.FileButton{
-		Page: b.Page, Position: b.Position, Title: b.Title, Label: b.Label,
+		Page: b.Page, Position: b.Position, Title: b.Title,
+		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font, Label: b.Label,
 		Color: b.Color, Symbol: b.Symbol, Picture: b.Picture, State: b.State,
 	}
 	for i, s := range b.Steps {
@@ -125,7 +131,8 @@ func toFile(b buttonJSON) (layout.FileButton, error) {
 // fromFile turns a button of a layout file into a window button.
 func fromFile(fb layout.FileButton) (buttonJSON, error) {
 	b := buttonJSON{
-		Page: fb.Page, Position: fb.Position, Title: fb.Title, Label: fb.Label,
+		Page: fb.Page, Position: fb.Position, Title: fb.Title,
+		TitleX: fb.TitleX, TitleY: fb.TitleY, TitleSize: fb.TitleSize, Font: fb.Font, Label: fb.Label,
 		Color: strings.ToUpper(fb.Color), Symbol: fb.Symbol, Picture: fb.Picture,
 		Steps: []stepJSON{}, Hold: fb.Mode == "hold", State: fb.State,
 	}
@@ -354,12 +361,18 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 	}
 	if a.Device == devicePad {
 		out, err := s.renderPadButton(b)
+		if errors.Is(err, picture.ErrBadFont) {
+			return nil, fmt.Errorf("renderButton: %w", err)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("renderButton: the picture or symbol cannot be read: %w", err)
 		}
 		return out, nil
 	}
 	img, err := apply.RenderButton(b)
+	if errors.Is(err, picture.ErrBadFont) {
+		return nil, fmt.Errorf("renderButton: %w", err)
+	}
 	if err != nil {
 		field := "symbol"
 		if fb.Picture != "" {
@@ -385,6 +398,22 @@ func (s *Service) importPicture(args json.RawMessage) (any, error) {
 	rel, err := store.ImportPicture(s.d.Dir, a.Path, a.Kind)
 	if err != nil {
 		return nil, fmt.Errorf("importPicture: %w", err)
+	}
+	return map[string]string{"path": rel}, nil
+}
+
+// importFont copies a font file the player chose into fonts/ of the
+// configuration folder.
+func (s *Service) importFont(args json.RawMessage) (any, error) {
+	var a struct {
+		Path string `json:"path"`
+	}
+	if err := json.Unmarshal(args, &a); err != nil {
+		return nil, fmt.Errorf("importFont: bad arguments: %w", err)
+	}
+	rel, err := store.ImportFont(s.d.Dir, a.Path)
+	if err != nil {
+		return nil, fmt.Errorf("importFont: %w", err)
 	}
 	return map[string]string{"path": rel}, nil
 }

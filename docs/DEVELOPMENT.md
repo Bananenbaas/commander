@@ -46,7 +46,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/internal/layout/` | Loads the configuration folder: the layouts, `games/` and `kb7/settings.toml` (the KB7's settings that are not per profile, today the screen timeout); `LoadPad` loads `displaypad/` (per game profile its buttons, and `settings.toml`) |
 | `screen/internal/run/screen.go` | The loop's read of the KB7's screen timeout once per connect, and the write of the saved one right after it |
 | `screen/internal/gui/web/screen.js` | The KB7 page's Screen tab; it learns the KB7's value from the state, and saves through the `saveScreen` call |
-| `screen/internal/store/` | The only code that writes the configuration folder: building files, `kb7/settings.toml`, the files of `displaypad/`, the `switch_when_running` migration, picture and symbol import, backups and atomic writes. A save is validated with `layout.LoadWith` plus `apply.CheckPictures` before anything is written |
+| `screen/internal/store/` | The only code that writes the configuration folder: building files, `kb7/settings.toml`, the files of `displaypad/`, the `switch_when_running` migration, picture, symbol and font import (fonts to `fonts/`, refused with "Could not use this font file." unless `picture.ParseFont` takes them), backups and atomic writes. A save is validated with `layout.LoadWith` plus `apply.CheckPictures` before anything is written |
 | `screen/internal/gui/` | The window: `commander.exe --window` shows the embedded page (`web/`) in a WebView2 control and relays its calls to Commander over the pipe; nothing outside the embedded files is loaded, new windows, dropped files and permission requests are refused, only messages from the embedded page are relayed, DevTools only in `dev` builds |
 | `screen/internal/startenv/` | Records the five `WEBVIEW2_*` environment variables before the WebView2 binding's package init sets them, so the tray can put them back and the programs it starts from a KB7 button do not inherit them |
 | `screen/internal/icon/` | The helmet icon: the generator (`gen/`), the ICO and the Windows resource with the DPI manifest; `helmet-256.png` is the reference render |
@@ -72,9 +72,13 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   `github.com/BurntSushi/toml` and `github.com/wailsapp/go-webview2` (for the
   window; never with its `native_webview2loader` tag, which needs cgo or a
   bundled DLL), and nothing that needs cgo: it must build with
-  `CGO_ENABLED=0`. It bundles the Barlow Condensed SemiBold font with its SIL
-  Open Font License in `screen/internal/picture/fonts/`; a published
-  executable must come with that `OFL.txt`, and with
+  `CGO_ENABLED=0`. It bundles four title fonts in
+  `screen/internal/picture/fonts/`, each under the SIL Open Font License
+  with its text next to it: Barlow Condensed SemiBold (`OFL.txt`, the
+  default), Orbitron (`OFL-Orbitron.txt`, a variable font of which its
+  default instance is drawn), Rajdhani SemiBold (`OFL-Rajdhani.txt`) and
+  Share Tech Mono (`OFL-ShareTechMono.txt`); a published executable must
+  come with those four texts (the release workflow copies them), and with
   `screen/THIRD-PARTY-NOTICES.txt` (the licences of the libraries built in;
   update it when a dependency changes).
 - **No deployment pipeline**: CI runs the tests and nothing else.
@@ -135,14 +139,14 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   it rests on.
 - **One writer**: only `screen/internal/store` writes the layouts, game
   files, `kb7/settings.toml`, the files of `displaypad/` (and the lock
-  picture imported there), pictures and symbols of the configuration folder (the window process
+  picture imported there), pictures, symbols and fonts of the configuration folder (the window process
   never writes there). Four things in the folder have a writer of their own,
   and nothing else writes them: the ledger (`internal/ledger`), the request
   file (`internal/request`), `defaults/` (`internal/defaults`) and
   `g703/defaults/` (`internal/mouse`, which never replaces them once
   `defaults.toml` is there).
   Every layout and game file `store` writes starts with
-  `layout.Header` (imported pictures and symbols do not). Writes go to `.<name>.tmp-*` and are renamed over the
+  `layout.Header` (imported pictures, symbols and fonts do not). Writes go to `.<name>.tmp-*` and are renamed over the
   target; a file whose bytes Commander's encoding would change is copied to
   `backup/` first. The migration writes `games/desktop.toml` first, then for
   each layout the layout without `switch_when_running`, then its game file,

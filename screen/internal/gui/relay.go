@@ -128,8 +128,9 @@ func fromApp(source string) bool {
 type pickKind int
 
 const (
-	pickPNG pickKind = iota + 1 // "__pickPicture"
-	pickEXE                     // "__pickProgram"
+	pickPNG  pickKind = iota + 1 // "__pickPicture"
+	pickEXE                      // "__pickProgram"
+	pickFont                     // "__pickFont"
 )
 
 // filter is the name shown in the dialog and the pattern it lists.
@@ -137,6 +138,9 @@ func (k pickKind) filter() (name, pattern string) {
 	switch k {
 	case pickEXE:
 		return "Programs (*.exe)", "*.exe"
+	case pickFont:
+		// The patterns alone: the approved texts have no name for them.
+		return "*.ttf, *.otf", "*.ttf;*.otf"
 	default:
 		return "PNG pictures (*.png)", "*.png"
 	}
@@ -147,13 +151,15 @@ func (k pickKind) title() string {
 	switch k {
 	case pickEXE:
 		return "Choose a program"
+	case pickFont:
+		return "Choose font"
 	default:
 		return "Choose a picture"
 	}
 }
 
-// pickOf reports whether raw is a "__pickPicture" or "__pickProgram" call,
-// with its page id and which file it asks for.
+// pickOf reports whether raw is a "__pickPicture", "__pickProgram" or
+// "__pickFont" call, with its page id and which file it asks for.
 func pickOf(raw string) (id int64, kind pickKind, ok bool) {
 	var pc struct {
 		ID   int64  `json:"id"`
@@ -167,6 +173,8 @@ func pickOf(raw string) (id int64, kind pickKind, ok bool) {
 		return pc.ID, pickPNG, true
 	case "__pickProgram":
 		return pc.ID, pickEXE, true
+	case "__pickFont":
+		return pc.ID, pickFont, true
 	}
 	return 0, 0, false
 }

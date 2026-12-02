@@ -3,7 +3,10 @@ Third-party notices
 
 Commander is licensed under GPL-2.0-or-later (see LICENSE.txt). The
 executables also contain the following software, under these licences.
-The title font is covered by OFL-BarlowCondensed.txt.
+The title fonts are under the SIL Open Font License 1.1, each with its own
+licence text next to the executables: Barlow Condensed SemiBold
+(OFL-BarlowCondensed.txt), Orbitron (OFL-Orbitron.txt), Rajdhani SemiBold
+(OFL-Rajdhani.txt) and Share Tech Mono (OFL-ShareTechMono.txt).
 
 github.com/BurntSushi/toml v1.6.0 (MIT)
 ---------------------------------------

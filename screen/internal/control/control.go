@@ -774,6 +774,8 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 		return s.renderButton(args)
 	case "importPicture":
 		return s.importPicture(args)
+	case "importFont":
+		return s.importFont(args)
 	case "lightingInfo":
 		return lightingInfo(), nil
 	case "deviceLight":

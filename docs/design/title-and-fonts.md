@@ -1,6 +1,27 @@
 # A button's title: where, how large, which font
 
-Status: approved by the owner on 2026-12-02, texts included. Not built.
+Status: approved by the owner on 2026-12-02, texts included. Built.
+
+## As built
+
+- The title's place is a fraction of the KB7's picture (142 x 148), on the
+  DisplayPad too, where that picture is fitted into the part of the key
+  inside its rim. Absent `title_x` and `title_y` mean the band at the
+  bottom on both devices, so buttons saved before keep their pictures pixel
+  for pixel. The editor writes `title_x = 0.5`, `title_y = 0.5` into a new
+  DisplayPad button, and Reset title position puts that back on the
+  DisplayPad and removes the two keys on the KB7.
+- Sizes: Small draws the title at 17 px, Medium at 23 px (as before) and
+  Large at 30 px, each set smaller when it is long (Small down to 13 px,
+  Medium and Large down to 17 px); a title that still does not fit is
+  refused as before. Wide fonts such as Orbitron fit fewer characters.
+- A title placed, sized or set in another font is moved in from an edge
+  until all of it, outline included, is in the picture.
+- The font is checked when the layout is loaded: a font file that is not
+  there, or not one a title can be drawn with, is an error of the button's
+  font. Choose font gives "Could not use this font file." for any file it
+  cannot take. The file dialog lists `*.ttf, *.otf` under that name only,
+  with "Choose font" as its caption.
 
 ## Intent
 

@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/Bananenbaas/commander/screen/internal/layout"
+	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
 // maxPictureSize is the largest file ImportPicture takes.
@@ -64,18 +65,52 @@ func ImportPicture(dir, path, kind string) (string, error) {
 	if _, err := png.Decode(bytes.NewReader(data)); err != nil {
 		return "", errors.New("That file is not a PNG picture.")
 	}
+	return copyIn(dir, sub, path, ".png", data)
+}
+
+// ImportFont copies the font file at path, a .ttf or .otf file, into the
+// configuration folder, to fonts/, and returns its path relative to the
+// folder, with slashes, named as ImportPicture names a picture. A file
+// that cannot be read, is too large or is not a font a title can be drawn
+// with gives picture.ErrBadFont, whose text the player reads.
+func ImportFont(dir, path string) (string, error) {
+	ext := strings.ToLower(filepath.Ext(path))
+	if ext != ".ttf" && ext != ".otf" {
+		return "", picture.ErrBadFont
+	}
+	fi, err := os.Stat(path)
+	if err != nil || fi.IsDir() || fi.Size() > picture.MaxFontSize {
+		return "", picture.ErrBadFont
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", picture.ErrBadFont
+	}
+	if _, err := picture.ParseFont(data); err != nil {
+		return "", picture.ErrBadFont
+	}
+	return copyIn(dir, FontFolder, path, ext, data)
+}
+
+// FontFolder is where ImportFont puts font files in the configuration folder.
+const FontFolder = "fonts"
+
+// copyIn writes data to the folder sub of dir under the cleaned base name
+// of path, with extension ext: reused when a file with the same bytes is
+// there, else with -2, -3 and so on before ext.
+func copyIn(dir, sub, path, ext string, data []byte) (string, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return "", err
 	}
 
-	stem := cleanName(strings.TrimSuffix(strings.ToLower(filepath.Base(path)), ".png"))
+	stem := cleanName(strings.TrimSuffix(strings.ToLower(filepath.Base(path)), ext))
 	saveMu.Lock()
 	defer saveMu.Unlock()
 	for n := 1; ; n++ {
-		name := stem + ".png"
+		name := stem + ext
 		if n > 1 {
-			name = fmt.Sprintf("%s-%d.png", stem, n)
+			name = fmt.Sprintf("%s-%d%s", stem, n, ext)
 		}
 		rel := sub + "/" + name
 		existing, err := os.ReadFile(filepath.Join(abs, sub, name))

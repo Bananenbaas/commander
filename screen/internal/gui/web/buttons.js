@@ -33,10 +33,61 @@
     return null;
   }
 
-  function newButton(page, position) {
+  // newButton is an empty button; at is where a new button of the device
+  // has its title ({x, y}, fractions of the picture), or null for the band
+  // at the bottom.
+  function newButton(page, position, at) {
     return {
-      page: page, position: position, title: "", label: "", color: NEW_COLOR,
+      page: page, position: position, title: "",
+      titleX: at ? at.x : null, titleY: at ? at.y : null, titleSize: "", font: "",
+      label: "", color: NEW_COLOR,
       symbol: "", picture: "", steps: [], hold: false, confirmMs: 0, state: ""
+    };
+  }
+
+  // The fonts built into Commander, the default first (picture.Fonts).
+  var FONTS = ["Barlow Condensed SemiBold", "Orbitron", "Rajdhani SemiBold", "Share Tech Mono"];
+  var SIZES = [["small", "Small"], ["medium", "Medium"], ["large", "Large"]];
+  var FONT_FAILED = "Could not use this font file.";
+  // The picture Commander draws, and where the title of a button without a
+  // place of its own is: the middle of the band at the bottom.
+  var PIC_W = 142;
+  var PIC_H = 148;
+  var BAND_TITLE = { x: 0.5, y: 130 / 148 };
+
+  // titlePlace is where the title of b is, as fractions of the picture.
+  function titlePlace(b) {
+    if (typeof b.titleX === "number" && typeof b.titleY === "number") {
+      return { x: b.titleX, y: b.titleY };
+    }
+    return { x: BAND_TITLE.x, y: BAND_TITLE.y };
+  }
+
+  // fraction keeps v within 0 and 1, to three places.
+  function fraction(v) {
+    v = Math.min(1, Math.max(0, Number(v) || 0));
+    return Math.round(v * 1000) / 1000;
+  }
+
+  // pictureBox is where the picture is on the preview, w x h: all of it on
+  // the KB7; on a key of side side, fitted into the part inside margin as
+  // Commander fits it (picture.FitInto).
+  function pictureBox(side, margin) {
+    if (!side) {
+      return { w: PIC_W, h: PIC_H, x: 0, y: 0, pw: PIC_W, ph: PIC_H };
+    }
+    var inner = side - 2 * margin;
+    var nw = inner;
+    var nh = inner;
+    if (PIC_W * inner > PIC_H * inner) {
+      nh = Math.floor((PIC_H * inner + PIC_W / 2) / PIC_W);
+    } else {
+      nw = Math.floor((PIC_W * inner + PIC_H / 2) / PIC_H);
+    }
+    return {
+      w: side, h: side,
+      x: margin + Math.floor((inner - nw) / 2), y: margin + Math.floor((inner - nh) / 2),
+      pw: nw, ph: nh
     };
   }
 
@@ -88,7 +139,7 @@
 
   // lookKey is what the drawing of a button depends on.
   function lookKey(b) {
-    return canonical([b.title, b.label, b.color, b.symbol, b.picture]);
+    return canonical([b.title, b.titleX, b.titleY, b.titleSize, b.font, b.label, b.color, b.symbol, b.picture]);
   }
 
   // saveNotes are the lines after a save that went through. While
@@ -211,6 +262,7 @@
   var logic = {
     hasPlace: hasPlace, find: find, newButton: newButton, move: move,
     same: same, sorted: sorted, saveNotes: saveNotes,
+    FONTS: FONTS, titlePlace: titlePlace, fraction: fraction, pictureBox: pictureBox,
     KEY_CODES: K.KEY_CODES, KEY_LIST: K.KEY_LIST, keyCap: K.keyCap, keyWords: K.keyWords,
     newRecording: K.newRecording, recordDown: K.recordDown, recordUp: K.recordUp, recordEnd: K.recordEnd,
     stepKind: stepKind, splitArgs: splitArgs, joinArgs: joinArgs, holdAllowed: holdAllowed,
@@ -221,8 +273,13 @@
   // columns, unless the page that makes the editor gives another device
   // (api.device: id, columns, places, its one page, a grid class, notes
   // for the lines after a save and line(saved, profile), a note under the
-  // grid about the profile as saved).
-  var KB7 = { id: "kb7", columns: COLUMNS, places: PLACES, pages: PAGES, hasPlace: hasPlace, gridClass: "", pictures: true, notes: null, line: null };
+  // grid about the profile as saved, frame: {side, margin} of a key the
+  // picture is fitted into, newTitle: {x, y} where a new button has its
+  // title).
+  var KB7 = {
+    id: "kb7", columns: COLUMNS, places: PLACES, pages: PAGES, hasPlace: hasPlace, gridClass: "", pictures: true, notes: null, line: null,
+    box: pictureBox(0, 0), newTitle: null
+  };
 
   function deviceOf(d) {
     if (!d || typeof d !== "object") {
@@ -240,7 +297,9 @@
       gridClass: d.gridClass || "",
       pictures: false,
       notes: typeof d.notes === "function" ? d.notes : null,
-      line: typeof d.line === "function" ? d.line : null
+      line: typeof d.line === "function" ? d.line : null,
+      box: d.frame ? pictureBox(d.frame.side, d.frame.margin) : pictureBox(0, 0),
+      newTitle: d.newTitle && typeof d.newTitle.x === "number" ? { x: d.newTitle.x, y: d.newTitle.y } : null
     };
   }
 
@@ -428,7 +487,7 @@
         return;
       }
       if (!current(position)) {
-        ed.draft.push(newButton(ed.page, position));
+        ed.draft.push(newButton(ed.page, position, dev.newTitle));
         ed.selected = position;
         changed();
       } else if (ed.selected !== position) {
@@ -484,8 +543,12 @@
         return;
       }
       drawing[key] = true;
-      var look = newButton(b.page, b.position);
+      var look = newButton(b.page, b.position, null);
       look.title = b.title;
+      look.titleX = typeof b.titleX === "number" ? b.titleX : null;
+      look.titleY = typeof b.titleY === "number" ? b.titleY : null;
+      look.titleSize = str(b.titleSize);
+      look.font = str(b.font);
       look.label = b.label;
       look.color = b.color;
       look.symbol = b.symbol;
@@ -494,10 +557,12 @@
         delete drawing[key];
         pngs[key] = { src: res && typeof res.png === "string" ? res.png : "" };
         drawGrid();
+        drawPreview();
       }, function (err) {
         delete drawing[key];
         pngs[key] = { error: api.plainError("Could not draw this button", err) };
         drawGrid();
+        drawPreview();
       });
     }
 
@@ -617,8 +682,9 @@
 
     var shownPlace = ""; // profile:page:position of the button shown
     var lookMode = "style"; // "style" (Commander style) or "picture" (own picture)
-    var pickBusy = ""; // "symbol" or "picture" while the file dialog is open
-    var pickError = { symbol: "", picture: "" };
+    var pickBusy = ""; // "symbol", "picture" or "font" while the file dialog is open
+    var pickError = { symbol: "", picture: "", font: "" };
+    var drag = null; // {at, timer} while the title is dragged on the preview
     var rec = null; // the recording that runs: {mode, target}
     var recNoteText = "";
     var stepShape = null;
@@ -707,7 +773,221 @@
       });
     });
     var titleErr = errLine();
-    add(titleSec, titleIn, titleErr);
+    titleSec.firstChild.id = "bp-title-head";
+
+    // Where the title is, its size and its font: the preview shows the
+    // button as the device does (on the DisplayPad with the rim that hides
+    // its outer pixels), and the title is dragged on it.
+    var titleLook = el("div", "btitlelook");
+    var preview = el("div", "bpreview" + (dev.gridClass ? " " + dev.gridClass : ""));
+    preview.tabIndex = 0;
+    preview.setAttribute("role", "img");
+    preview.setAttribute("aria-labelledby", "bp-title-head");
+    preview.setAttribute("aria-describedby", "bp-drag-note");
+    var previewImg = el("img");
+    previewImg.alt = "";
+    previewImg.draggable = false;
+    var previewMark = el("span", "bpreview-mark");
+    previewMark.setAttribute("aria-hidden", "true");
+    add(preview, previewImg, previewMark);
+    var dragNote = el("p", "note", "Drag the title to place it.");
+    dragNote.id = "bp-drag-note";
+
+    // placeAt is the title's place for a point of the preview (client
+    // coordinates), as fractions of the picture.
+    function placeAt(cx, cy) {
+      var r = preview.getBoundingClientRect();
+      var w = preview.clientWidth;
+      var h = preview.clientHeight;
+      var box = dev.box;
+      if (!w || !h) {
+        return null;
+      }
+      var px = (cx - r.left - preview.clientLeft) / w * box.w;
+      var py = (cy - r.top - preview.clientTop) / h * box.h;
+      return { x: fraction((px - box.x) / box.pw), y: fraction((py - box.y) / box.ph) };
+    }
+
+    function placeTitle(at) {
+      edit("title", function (b) {
+        b.titleX = at.x;
+        b.titleY = at.y;
+      });
+    }
+
+    function dragTo(e) {
+      var at = placeAt(e.clientX, e.clientY);
+      if (!at || !drag) {
+        return;
+      }
+      drag.at = at;
+      showMark(at);
+      // The picture is drawn again at most every LOOK_PAUSE while dragging.
+      if (!drag.timer) {
+        drag.timer = setTimeout(function () {
+          if (drag) {
+            drag.timer = null;
+            placeTitle(drag.at);
+          }
+        }, LOOK_PAUSE);
+      }
+    }
+
+    function dragEnd() {
+      if (!drag) {
+        return;
+      }
+      var d = drag;
+      drag = null;
+      if (d.timer) {
+        clearTimeout(d.timer);
+      }
+      if (d.at) {
+        placeTitle(d.at);
+      }
+    }
+
+    preview.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0 || !selectedButton() || lookMode !== "style") {
+        return;
+      }
+      e.preventDefault();
+      preview.focus();
+      if (preview.setPointerCapture) {
+        preview.setPointerCapture(e.pointerId);
+      }
+      drag = { at: null, timer: null };
+      dragTo(e);
+    });
+    preview.addEventListener("pointermove", function (e) {
+      if (drag) {
+        dragTo(e);
+      }
+    });
+    preview.addEventListener("pointerup", dragEnd);
+    preview.addEventListener("pointercancel", dragEnd);
+    preview.addEventListener("lostpointercapture", dragEnd);
+    // The keyboard moves the title by a pixel of the picture, by ten with
+    // Shift.
+    preview.addEventListener("keydown", function (e) {
+      var b = selectedButton();
+      var dx = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+      var dy = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+      if (!b || (!dx && !dy)) {
+        return;
+      }
+      e.preventDefault();
+      var step = e.shiftKey ? 10 : 1;
+      var at = titlePlace(b);
+      placeTitle({ x: fraction(at.x + dx * step / PIC_W), y: fraction(at.y + dy * step / PIC_H) });
+    });
+
+    // showMark puts the mark of the title's centre on the preview.
+    function showMark(at) {
+      var box = dev.box;
+      previewMark.style.left = ((box.x + at.x * box.pw) / box.w * 100) + "%";
+      previewMark.style.top = ((box.y + at.y * box.ph) / box.h * 100) + "%";
+    }
+
+    var sizeHead = el("h3", "label-caps bhead", "Title size");
+    var sizeSeg = el("div", "seg");
+    sizeSeg.setAttribute("role", "group");
+    sizeSeg.setAttribute("aria-label", "Title size");
+    var sizeBtns = SIZES.map(function (s) {
+      var b = el("button", "", s[1]);
+      b.type = "button";
+      b.addEventListener("click", function () {
+        edit("title", function (x) {
+          x.titleSize = s[0] === "medium" ? "" : s[0];
+        });
+      });
+      sizeSeg.appendChild(b);
+      return b;
+    });
+    var resetRow = el("div", "row");
+    var resetTitle = smallBtn("Reset title position");
+    resetTitle.addEventListener("click", function () {
+      var at = dev.newTitle;
+      edit("title", function (b) {
+        b.titleX = at ? at.x : null;
+        b.titleY = at ? at.y : null;
+      });
+    });
+    resetRow.appendChild(resetTitle);
+
+    var fontHead = el("label", "label-caps bhead", "Font");
+    fontHead.htmlFor = "bp-font";
+    var fontIn = el("select", "binput");
+    fontIn.id = "bp-font";
+    fontIn.addEventListener("change", function () {
+      var v = fontIn.value;
+      edit("font", function (b) {
+        b.font = v;
+      });
+    });
+    var fontShape = null;
+    var fontRow = el("div", "row");
+    var chooseFontBtn = smallBtn("Choose font");
+    chooseFontBtn.addEventListener("click", chooseFont);
+    var defaultFont = smallBtn("Default font");
+    defaultFont.addEventListener("click", function () {
+      pickError.font = "";
+      edit("font", function (b) {
+        b.font = "";
+      });
+    });
+    add(fontRow, chooseFontBtn, defaultFont);
+    var fontErr = errLine();
+
+    add(titleLook, preview, dragNote, sizeHead, sizeSeg, resetRow, fontHead, fontIn, fontRow, fontErr);
+    add(titleSec, titleIn, titleErr, titleLook);
+
+    // drawFonts fills the font list: the built-in fonts, the default as
+    // "", and the button's own font file when it has one.
+    function drawFonts(b) {
+      var own = b.font && FONTS.indexOf(b.font) < 0 ? b.font : "";
+      var shape = canonical([own]);
+      if (shape !== fontShape) {
+        fontShape = shape;
+        var opts = FONTS.map(function (name, i) {
+          var o = el("option", "", name);
+          o.value = i === 0 ? "" : name;
+          return o;
+        });
+        if (own) {
+          var o = el("option", "", fontWords(own));
+          o.value = own;
+          opts.push(o);
+        }
+        fontIn.replaceChildren.apply(fontIn, opts);
+      }
+      var v = b.font === FONTS[0] ? "" : str(b.font);
+      if (fontIn.value !== v) {
+        fontIn.value = v;
+      }
+    }
+
+    // drawPreview shows the selected button's picture on the preview, and
+    // the mark where its title is. A picture still being drawn leaves the
+    // one before.
+    function drawPreview() {
+      var b = selectedButton();
+      if (!b) {
+        return;
+      }
+      var drawn = pngs[lookKey(b)];
+      var src = drawn && drawn.src ? drawn.src : "";
+      if (src && previewImg.getAttribute("src") !== src) {
+        previewImg.src = src;
+      }
+      if (drawn && drawn.error) {
+        previewImg.removeAttribute("src");
+      }
+      previewImg.hidden = !previewImg.getAttribute("src");
+      if (!drag) {
+        showMark(titlePlace(b));
+      }
+    }
 
     // Look
     var lookSec = section("Look");
@@ -1046,6 +1326,54 @@
     function fileWords(path) {
       var name = String(path).split(/[\\/]/).pop();
       return name.replace(/\.png$/i, "");
+    }
+
+    function fontWords(path) {
+      var name = String(path).split(/[\\/]/).pop();
+      return name.replace(/\.(ttf|otf)$/i, "");
+    }
+
+    // chooseFont asks for a font file with the file dialog and copies it
+    // into the configuration folder as the button's font.
+    function chooseFont() {
+      var b = selectedButton();
+      if (!b || pickBusy) {
+        return;
+      }
+      var gen = ed.gen;
+      var page = b.page;
+      var position = b.position;
+      pickBusy = "font";
+      pickError.font = "";
+      draw();
+      api.call("__pickFont").then(function (res) {
+        var path = res && typeof res.path === "string" ? res.path : "";
+        if (!path) {
+          return null; // cancelled
+        }
+        return api.call("importFont", { path: path });
+      }).then(function (res) {
+        pickBusy = "";
+        var rel = res ? str(res.path) : "";
+        var target = rel && gen === ed.gen ? find(ed.draft, page, position) : null;
+        if (!target) {
+          if (gen === ed.gen) {
+            draw();
+          }
+          return;
+        }
+        dropErrors(target, function (e) {
+          return e.field === "font";
+        });
+        target.font = rel;
+        changed();
+      }, function () {
+        pickBusy = "";
+        pickError.font = FONT_FAILED;
+        if (gen === ed.gen) {
+          draw();
+        }
+      });
     }
 
     function setMenu(open) {
@@ -1402,8 +1730,13 @@
         stopRecording(false);
         recNoteText = "";
         setMenu(false);
-        pickError = { symbol: "", picture: "" };
+        pickError = { symbol: "", picture: "", font: "" };
         lookMode = b && b.picture ? "picture" : "style";
+        // A drag does not carry over to another button.
+        if (drag) {
+          clearTimeout(drag.timer);
+          drag = null;
+        }
       }
       pnone.hidden = !!b;
       setText(pnone, ed.saved ? "Pick a button, or an empty place to add one." : "");
@@ -1417,6 +1750,19 @@
       }
       setValue(titleIn, str(b.title));
       showErr(titleErr, messages(errs, "title"));
+      // Own pictures show no title: nothing to place, size or set in a font.
+      titleLook.hidden = lookMode !== "style";
+      drawPreview();
+      var size = str(b.titleSize) || "medium";
+      sizeBtns.forEach(function (s, i) {
+        s.setAttribute("aria-pressed", SIZES[i][0] === size ? "true" : "false");
+      });
+      var home = dev.newTitle;
+      resetTitle.disabled = home ? b.titleX === home.x && b.titleY === home.y : typeof b.titleX !== "number";
+      drawFonts(b);
+      chooseFontBtn.textContent = pickBusy === "font" ? "Choosing" : "Choose font";
+      defaultFont.hidden = !b.font;
+      showErr(fontErr, [messages(errs, "font"), pickError.font].filter(Boolean).join("\n"));
 
       styleChoice.setAttribute("aria-pressed", lookMode === "style" ? "true" : "false");
       pictureChoice.setAttribute("aria-pressed", lookMode === "picture" ? "true" : "false");
@@ -1451,7 +1797,7 @@
       showErr(confirmErr, messages(errs, "confirm"));
       showErr(stateErr, messages(errs, "state"));
       // Problems with a field the panel has no control for show on top.
-      var shownFields = ["title", "color", "symbol", "picture", "action", "mode", "confirm", "state"];
+      var shownFields = ["title", "font", "color", "symbol", "picture", "action", "mode", "confirm", "state"];
       showErr(otherErr, errs.filter(function (e) {
         return shownFields.indexOf(e.field) < 0;
       }).map(function (e) {
