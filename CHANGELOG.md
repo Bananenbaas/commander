@@ -6,6 +6,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- The project site describes the wider aim: one open tool for keyboards,
+  mice, macro pads, motherboards, fans and coolers, with lighting in step
+  across devices. It names the device tester as coming and asks for data
+  from real devices. Only the KB7 is listed as working.
+
 ## [0.2.0-beta.1] - 2026-12-02
 
 ### Added

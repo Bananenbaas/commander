@@ -285,6 +285,7 @@ figcaption { margin-top: 0.75rem; color: var(--text-muted); font-size: 0.85rem; 
 .rules li { margin-bottom: 0.5rem; }
 .rules li::marker { color: var(--link); }
 .rules p { margin: 0; }
+.rules h3 + p { margin-top: 1rem; }
 
 /* Today */
 

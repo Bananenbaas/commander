@@ -73,10 +73,11 @@
 <section id="direction" class="direction" aria-labelledby="direction-h">
   <h2 id="direction-h">The hardware is yours. The software should be too.</h2>
   <p class="statement">
-    Plenty of good keyboards come with software you would rather not run.
-    Commander aims to be the one tool you set up your own way and keep,
-    whichever supported keyboard is on your desk. Today that is one keyboard.
-    This is how more are meant to follow.
+    Keyboards, mice, macro pads, motherboards, fans, coolers with a screen:
+    every brand wants its own app running in the background, and none of them
+    talk to each other. Commander's aim is one open tool for all of it. Set up
+    your gear once, your way, let the lighting run in step across every
+    device, and leave the makers' software off. It starts with the KB7.
   </p>
 
   <ol class="slots">
@@ -97,9 +98,9 @@
         <path class="stripes" d="M124 108L140 92M132 108L140 100"/>
         <path class="glyph" d="M44 42l5 5 9-10M44 60l5 5 9-10M68 44h30M68 62h30"/>
       </svg>
-      <h3>Open test suite</h3>
-      <p class="status">Planned</p>
-      <p>So that support for another device can be added, and checked, in the open by someone who owns it.</p>
+      <h3>Device tester</h3>
+      <p class="status">Coming</p>
+      <p>Reads what a device reports about itself, never writes to it, and turns that into a GitHub issue.</p>
     </li>
     <li class="slot is-open">
       <svg viewBox="0 0 142 110" aria-hidden="true">
@@ -107,14 +108,20 @@
         <path class="stripes" d="M124 108L140 92M132 108L140 100"/>
         <path class="glyph" d="M71 40v30M56 55h30"/>
       </svg>
-      <h3>More devices</h3>
-      <p class="status">Not supported yet</p>
-      <p>Other keyboards and button panels whose own software gets in the way. None works with Commander today.</p>
+      <h3>Everything with RGB or a screen</h3>
+      <p class="status">The aim</p>
+      <p>Keyboards, mice and macro pads first, then motherboards, fans, coolers and cases. None of these works with Commander today.</p>
     </li>
   </ol>
 
   <div class="rules">
-    <h3>How a device gets added</h3>
+    <h3>What helps most: data from your device</h3>
+    <p>
+      Nothing gets added without data from a real device. For the KB7 that
+      means USB captures, made with the capture guide. For other devices the
+      tester will collect what is needed, read-only, so you can send it in one
+      go. Every device follows the same rules:
+    </p>
     <ul>
       <li>The protocol is worked out only by observing the USB traffic of hardware we own. The maker's programs and firmware are not decompiled or included.</li>
       <li>Only commands that were seen in captures are ever sent to a device. No guessing and no fuzzing.</li>
@@ -259,7 +266,8 @@ color = "#FFFFFF"</code></pre>
     <a href="fonts/OFL.txt">SIL Open Font License</a>.
   </p>
   <p>
-    This project is not affiliated with or endorsed by Turtle Beach.
+    This project is not affiliated with or endorsed by Turtle Beach or any
+    other device maker.
     "Turtle Beach", "Swarm II" and "KB7" are trademarks of their respective owner.
   </p>
 </footer>
