@@ -287,10 +287,12 @@
   // for the lines after a save and line(saved, profile), a note under the
   // grid about the profile as saved, frame: {side, margin} of a key the
   // picture is fitted into, newTitle: {x, y} where a new button has its
-  // title).
+  // title, pluginValues: true when its buttons may show a plugin value).
+  // The KB7 shows no plugin values: the owner decided on 2026-12-02 to keep
+  // live values off it for now (docs/design/plugins.md).
   var KB7 = {
     id: "kb7", columns: COLUMNS, places: PLACES, pages: PAGES, hasPlace: hasPlace, gridClass: "", pictures: true, notes: null, line: null,
-    box: pictureBox(0, 0), newTitle: null
+    box: pictureBox(0, 0), newTitle: null, pluginValues: false
   };
 
   function deviceOf(d) {
@@ -311,7 +313,8 @@
       notes: typeof d.notes === "function" ? d.notes : null,
       line: typeof d.line === "function" ? d.line : null,
       box: d.frame ? pictureBox(d.frame.side, d.frame.margin) : pictureBox(0, 0),
-      newTitle: d.newTitle && typeof d.newTitle.x === "number" ? { x: d.newTitle.x, y: d.newTitle.y } : null
+      newTitle: d.newTitle && typeof d.newTitle.x === "number" ? { x: d.newTitle.x, y: d.newTitle.y } : null,
+      pluginValues: d.pluginValues === true
     };
   }
 
@@ -948,10 +951,11 @@
     var pluginErr = errLine();
     add(valueBox, pluginLabel, pluginIn, valueLabel, valueIn, textLabel, textIn, textHint, pluginErr);
 
-    // drawShows shows the choice and the plugin value's fields of b.
+    // drawShows shows the choice and the plugin value's fields of b; only
+    // on a device whose buttons may show a plugin value (not the KB7).
     function drawShows(b) {
-      var on = !!str(b.plugin);
-      showsBox.hidden = !on && plugins().length === 0;
+      var on = dev.pluginValues && !!str(b.plugin);
+      showsBox.hidden = !dev.pluginValues || (!on && plugins().length === 0);
       showsTitle.setAttribute("aria-pressed", on ? "false" : "true");
       showsValue.setAttribute("aria-pressed", on ? "true" : "false");
       // Only a plugin that runs has said which values it has.

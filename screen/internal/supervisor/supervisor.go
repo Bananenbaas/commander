@@ -149,10 +149,6 @@ type State struct {
 	// keyboard, as the work last reported it; the zero value when there is
 	// nothing to tell. It is set only while Applying.
 	Progress apply.Progress
-	// Redraw is set while Applying sends the pictures of buttons that show
-	// plugin values again (see Supervisor.Redraw): nobody asked for that
-	// work, and it ends without a Note.
-	Redraw bool
 }
 
 // RestNote is State.Note after an Apply asked while at rest: nothing was
@@ -242,21 +238,13 @@ type Options struct {
 	// Version is the Commander version, for defaults.toml ("dev" when
 	// empty).
 	Version string
-	// Fill returns a loaded configuration with the buttons that show plugin
-	// values as they are to be drawn now (plugin.Manager.FillConfig),
-	// without changing it. Nil: no plugins; Redraw does nothing.
-	Fill func(*layout.Config) *layout.Config
 	// Plugin carries out a Plugin action step of the real loop's executor
-	// (action.Executor.Plugin); Signals and Pressed go to the real loop as
-	// run.Deps.Signals and run.Deps.Pressed. Each may be nil.
+	// (action.Executor.Plugin); Signals goes to the real loop as
+	// run.Deps.Signals. Either may be nil. The KB7 shows no plugin values
+	// (docs/design/plugins.md), so nothing here redraws its pictures.
 	Plugin  func(plugin, action string) error
 	Signals func() map[string]bool
-	Pressed func(v layout.PluginValue, button string, down bool)
 }
-
-// RedrawGap is the least time between two starts of the work Redraw asks
-// for: a button's picture goes to the KB7 at most once a second.
-const RedrawGap = time.Second
 
 const defaultPoll = 2 * time.Second
 
@@ -288,13 +276,11 @@ const (
 	opKeepAsIs
 	opSaveAgain
 	opFactoryReset
-	opRedraw
 )
 
 // loopRun is a running loop.
 type loopRun struct {
-	cfg    *layout.Config // the configuration it runs, filled (Options.Fill)
-	raw    *layout.Config // the configuration as loaded
+	cfg    *layout.Config // the configuration it runs
 	cancel context.CancelFunc
 	done   chan error // receives the loop's result
 }
@@ -303,12 +289,10 @@ type loopRun struct {
 // its goroutine.
 type applyResult struct {
 	op op // the request that was carried out
-	// cfg is the configuration to start the loop with afterwards, as
-	// loaded, and shown that configuration filled as it was applied. After
-	// work for the defaults they are those of the loop that was stopped for
-	// it, nil when none ran.
+	// cfg is the configuration to start the loop with afterwards. After
+	// work for the defaults it is that of the loop that was stopped for it,
+	// nil when none ran.
 	cfg     *layout.Config
-	shown   *layout.Config
 	prev    State // the state before work for the defaults began
 	summary string
 	err     error
@@ -381,17 +365,6 @@ type Supervisor struct {
 	// by the Apply's goroutine and read once its result has arrived. Work
 	// for the defaults uses them in the same way.
 	applyFrom, applyOn int
-
-	// Plugins. fill is Options.Fill. applied is the filled configuration
-	// last given to an Apply in this process, nil before one; redrawAt
-	// when the last redraw began. Used by Serve's goroutine only.
-	fill     func(*layout.Config) *layout.Config
-	applied  *layout.Config
-	redrawAt time.Time
-	// redrawQueued: an opRedraw waits in the queue; redrawTimed: a timer
-	// will ask for one; redrawOwed: one was dropped while the KB7 was not
-	// in use, and is asked for once the loop reports it is.
-	redrawQueued, redrawTimed, redrawOwed atomic.Bool
 }
 
 // Audio returns the computer's sound that the volume mixer follows, or nil
@@ -449,7 +422,6 @@ func New(dir string, o Options) (*Supervisor, error) {
 		positions: o.Positions,
 		poll:      o.Poll,
 		version:   o.Version,
-		fill:      o.Fill,
 		wake:      make(chan struct{}, 1),
 		state:     State{Phase: Starting, Run: noStatus},
 		now:       time.Now,
@@ -493,7 +465,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 			locks := release
 			release = func() error { return errors.Join(cl.Close(), locks()) }
 		}
-		s.loop = s.runLoop(&action.Executor{In: inj, L: action.NewLauncher(), Sleep: time.Sleep, Plugin: o.Plugin}, o.Signals, o.Pressed)
+		s.loop = s.runLoop(&action.Executor{In: inj, L: action.NewLauncher(), Sleep: time.Sleep, Plugin: o.Plugin}, o.Signals)
 	}
 	var once sync.Once
 	var releaseErr error
@@ -581,24 +553,6 @@ func (s *Supervisor) FactoryReset() { s.push(opFactoryReset) }
 
 // Stop asks Serve to stop the loop and return.
 func (s *Supervisor) Stop() { s.push(opStop) }
-
-// Redraw asks Serve to send again the KB7 pictures of the buttons that show
-// plugin values, after a value changed. It is the Apply that a save of a
-// picture asks for, with the configuration filled anew (Options.Fill): the
-// loop stops, only the pictures that changed are sent, and the loop starts
-// again. It is carried out only while the loop runs with the KB7 in use,
-// not at rest and not while the KB7 was found changed, when the filled
-// pictures differ from those last applied, and at most once per RedrawGap;
-// asked sooner, it waits for the rest of the gap. Asked while the KB7 is
-// not in use, it is done once the loop reports the KB7 in use again. It
-// sets State.Redraw while it works and leaves no Note; a failure is only
-// logged. Without Options.Fill it does nothing. Asking many times while one
-// waits is asking once.
-func (s *Supervisor) Redraw() {
-	if s.fill != nil && s.redrawQueued.CompareAndSwap(false, true) {
-		s.push(opRedraw)
-	}
-}
 
 func (s *Supervisor) push(o op) {
 	s.qmu.Lock()
@@ -755,9 +709,6 @@ func (s *Supervisor) checked(changed bool) {
 
 // status takes a status report of the loop.
 func (s *Supervisor) status(rs run.Status) {
-	if rs.Waiting == "" && rs.Profile >= 0 && s.redrawOwed.CompareAndSwap(true, false) {
-		s.Redraw()
-	}
 	s.update(func(st *State) bool {
 		s.lastRun = rs
 		if st.Phase != Running || st.Run == rs {
@@ -892,9 +843,6 @@ func (s *Supervisor) runQueue(ctx context.Context) bool {
 			return true
 		case opReload:
 			s.reload(ctx)
-		case opRedraw:
-			s.redrawQueued.Store(false)
-			s.redraw(ctx)
 		case opApply, opPutProfilesBack, opRestoreDefaults, opKeepAsIs, opSaveAgain, opFactoryReset:
 			if why := s.overtaken(o); why != "" {
 				s.logf("%s", why)
@@ -982,23 +930,14 @@ func (s *Supervisor) reload(ctx context.Context) {
 		s.logf("reloading the configuration")
 	}
 	s.stopLoop()
-	s.start(ctx, cfg, nil, "", "", false)
+	s.start(ctx, cfg, "", "", false)
 }
 
-// filled is cfg as Options.Fill fills it; cfg itself without Fill.
-func (s *Supervisor) filled(cfg *layout.Config) *layout.Config {
-	if s.fill == nil || cfg == nil {
-		return cfg
-	}
-	return s.fill(cfg)
-}
-
-// start starts the loop with cfg, as loaded, and shown, cfg filled (nil:
-// filled now), and reports Running with errMsg and note. At rest it starts
-// no loop, so that nothing opens the keyboard, and reports Resting instead.
-// forDefaults says that errMsg and note are the outcome of work for the
-// defaults.
-func (s *Supervisor) start(ctx context.Context, cfg, shown *layout.Config, errMsg, note string, forDefaults bool) {
+// start starts the loop with cfg and reports Running with errMsg and note.
+// At rest it starts no loop, so that nothing opens the keyboard, and reports
+// Resting instead. forDefaults says that errMsg and note are the outcome of
+// work for the defaults.
+func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg, note string, forDefaults bool) {
 	if s.resting() {
 		s.resume = nil
 		if errMsg == "" {
@@ -1016,13 +955,10 @@ func (s *Supervisor) start(ctx context.Context, cfg, shown *layout.Config, errMs
 	if resume != nil {
 		s.logf("keeping %s", profileName(resume.Profile, s.resumeName))
 	}
-	if shown == nil {
-		shown = s.filled(cfg)
-	}
 	lctx, cancel := context.WithCancel(ctx)
-	cur := &loopRun{cfg: shown, raw: cfg, cancel: cancel, done: make(chan error, 1)}
+	cur := &loopRun{cfg: cfg, cancel: cancel, done: make(chan error, 1)}
 	s.cur = cur
-	go func() { cur.done <- s.loop(lctx, shown, resume, s.status) }()
+	go func() { cur.done <- s.loop(lctx, cfg, resume, s.status) }()
 }
 
 // stopLoop stops the loop, if one runs, and waits for it to end. When the
@@ -1115,81 +1051,7 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 		s.restErr = ""
 		s.update(func(st *State) bool { st.Rest, st.RestKind = false, ""; return false })
 	}
-	s.runApply(ctx, o, cfg, s.filled(cfg))
-}
-
-// redraw carries out a Redraw: see there.
-func (s *Supervisor) redraw(ctx context.Context) {
-	if s.fill == nil || s.cur == nil {
-		return
-	}
-	st := s.current()
-	if st.Phase != Running || st.Rest || st.Changed {
-		return
-	}
-	s.smu.Lock()
-	inUse := s.lastRun.Waiting == "" && s.lastRun.Profile >= 0
-	s.smu.Unlock()
-	if !inUse {
-		s.redrawOwed.Store(true)
-		return
-	}
-	shown := s.fill(s.cur.raw)
-	if !pluginPictures(s.applied, shown) {
-		return
-	}
-	if wait := RedrawGap - s.now().Sub(s.redrawAt); wait > 0 {
-		if s.redrawTimed.CompareAndSwap(false, true) {
-			time.AfterFunc(wait, func() {
-				s.redrawTimed.Store(false)
-				s.Redraw()
-			})
-		}
-		return
-	}
-	s.redrawAt = s.now()
-	s.runApply(ctx, opRedraw, s.cur.raw, shown)
-}
-
-// pluginPictures reports whether the buttons that show plugin values are
-// drawn differently in shown than in applied, the configuration last
-// applied (nil: none yet, so any such button counts).
-func pluginPictures(applied, shown *layout.Config) bool {
-	type at struct {
-		profile    byte
-		page, slot int
-	}
-	before := map[at]layout.Button{}
-	if applied != nil {
-		for _, p := range applied.Profiles {
-			for _, b := range p.Buttons {
-				before[at{p.Number, b.Page, b.Position}] = b
-			}
-		}
-	}
-	for _, p := range shown.Profiles {
-		for _, b := range p.Buttons {
-			if b.Shows == nil {
-				continue
-			}
-			o, ok := before[at{p.Number, b.Page, b.Position}]
-			if !ok || o.Title != b.Title || o.Color != b.Color || o.Picture != b.Picture || o.Symbol != b.Symbol || o.TitleSize != b.TitleSize {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// runApply stops the loop and starts applying shown, which is cfg filled,
-// on a goroutine of its own; see startApply. A Redraw (o opRedraw) is
-// given up when the keyboard was found changed while the loop stopped.
-func (s *Supervisor) runApply(ctx context.Context, o op, cfg, shown *layout.Config) {
 	s.stopLoop()
-	if o == opRedraw && s.changed() {
-		s.start(ctx, cfg, shown, "", "", false)
-		return
-	}
 	full := o == opPutProfilesBack || s.changed()
 	s.applyFrom, s.applyOn = apply.NoProfile, apply.NoProfile
 	if s.resume != nil {
@@ -1200,22 +1062,18 @@ func (s *Supervisor) runApply(ctx context.Context, o op, cfg, shown *layout.Conf
 		}
 		s.resume.Active = false
 	}
-	switch {
-	case o == opRedraw:
-		s.logf("sending the pictures of plugin values again")
-	case full:
+	if full {
 		s.logf("applying the buttons, every picture again")
-	default:
+	} else {
 		s.logf("applying the buttons")
 	}
-	s.set(State{Phase: Applying, Run: noStatus, Redraw: o == opRedraw})
-	s.applied = shown
+	s.set(State{Phase: Applying, Run: noStatus})
 	ch := make(chan applyResult, 1)
 	s.applyDone = ch
 	go func() {
 		// The Apply tells how far it is through its context.
-		summary, err := s.apply(apply.WithProgress(ctx, s.progress), shown, full)
-		ch <- applyResult{op: o, cfg: cfg, shown: shown, summary: summary, err: err}
+		summary, err := s.apply(apply.WithProgress(ctx, s.progress), cfg, full)
+		ch <- applyResult{op: o, cfg: cfg, summary: summary, err: err}
 	}()
 }
 
@@ -1240,17 +1098,10 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 	if r.err != nil {
 		errMsg = "Could not save to the KB7: " + oneLine(r.err)
 		s.logf("%s", errMsg)
-		// What the KB7 shows is not known: the next Redraw applies.
-		s.applied = nil
-	}
-	if r.op == opRedraw {
-		// Nobody asked for it: the outcome is only logged.
-		errMsg, r.summary = "", ""
 	}
 	s.update(func(st *State) bool {
 		// The work is over, also when no new state follows but Stopped.
 		st.Progress = apply.Progress{}
-		st.Redraw = false
 		switch {
 		case r.err == nil:
 			s.markChanged(st, "")
@@ -1267,7 +1118,7 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 		})
 		return
 	}
-	s.start(ctx, r.cfg, r.shown, errMsg, r.summary, false)
+	s.start(ctx, r.cfg, errMsg, r.summary, false)
 }
 
 // jobOf returns the work for the defaults that request o asks for.
@@ -1290,9 +1141,9 @@ func jobOf(o op) (DefaultsJob, bool) {
 // configuration: the defaults are the keyboard's, not the layout's.
 func (s *Supervisor) startDefaults(ctx context.Context, o op) {
 	job, _ := jobOf(o)
-	var cfg, shown *layout.Config
+	var cfg *layout.Config
 	if s.cur != nil {
-		cfg, shown = s.cur.raw, s.cur.cfg
+		cfg = s.cur.cfg
 	}
 	s.stopLoop()
 	// The state is taken once the loop has stopped: a comparison it reports
@@ -1317,7 +1168,7 @@ func (s *Supervisor) startDefaults(ctx context.Context, o op) {
 	s.applyDone = ch
 	go func() {
 		summary, began, err := s.work(apply.WithProgress(ctx, s.progress), job, doubt)
-		ch <- applyResult{op: o, cfg: cfg, shown: shown, prev: prev, summary: summary, began: began, err: err}
+		ch <- applyResult{op: o, cfg: cfg, prev: prev, summary: summary, began: began, err: err}
 	}()
 }
 
@@ -1413,7 +1264,7 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 	}
 	if r.cfg != nil || s.resting() {
 		// At rest start starts no loop and reports Resting.
-		s.start(ctx, r.cfg, r.shown, errMsg, r.summary, true)
+		s.start(ctx, r.cfg, errMsg, r.summary, true)
 		return
 	}
 	// No loop ran before and none can be started: the failure that was
@@ -1431,9 +1282,9 @@ func oneLine(err error) string {
 }
 
 // runLoop returns the real loop: run.Run with the keyboard, the given
-// executor, the plugins' signals and presses, and lighting and key input
-// when the configuration has [light].
-func (s *Supervisor) runLoop(exec *action.Executor, signals func() map[string]bool, pressed func(layout.PluginValue, string, bool)) func(context.Context, *layout.Config, *run.Resume, func(run.Status)) error {
+// executor, the plugins' signals, and lighting and key input when the
+// configuration has [light].
+func (s *Supervisor) runLoop(exec *action.Executor, signals func() map[string]bool) func(context.Context, *layout.Config, *run.Resume, func(run.Status)) error {
 	return func(ctx context.Context, cfg *layout.Config, resume *run.Resume, status func(run.Status)) error {
 		deps := run.Deps{
 			Open: func() (run.Keyboard, error) {
@@ -1455,7 +1306,6 @@ func (s *Supervisor) runLoop(exec *action.Executor, signals func() map[string]bo
 			Check:    s.takeCheck(),
 			Checked:  s.checked,
 			Signals:  signals,
-			Pressed:  pressed,
 		}
 		stacks := map[byte]*light.Stack{}
 		for _, p := range cfg.Profiles {

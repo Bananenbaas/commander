@@ -335,18 +335,18 @@ episode.
   which can still be too soon for an upload. New keyboard work in `apply`
   must check its context only at such points. `background` catches the same
   signals and lets its upload run to the end before it reports the stop.
-- **A plugin value on the KB7 goes through an apply.** The KB7 takes a
-  picture only in an upload that must never be interleaved with the
-  lighting stream or abandoned, so `run` never uploads. A changed plugin
-  value reaches the KB7 through `supervisor.Redraw`: the loop stops, an
-  apply with the configuration filled by `plugin.Manager.FillConfig` sends
-  the pictures the ledger does not have, and the loop starts again; at
-  most once a second (`RedrawGap`), only while the KB7 is in use, not at
-  rest and not while it was found changed. Each one costs the seconds of
-  an apply, with the lighting and touches paused, so it suits values that
-  change now and then. `State.Redraw` marks that work; the window is not
-  held for it and no note is left. The DisplayPad's loop draws its keys
-  itself, at most 4 times a second per key (`displaypad.KeyGap`).
+- **No plugin values on the KB7.** The KB7 takes a picture only in an
+  upload that must never be interleaved with the lighting stream or
+  abandoned, so `run` never uploads, and every changed value would cost an
+  apply with the lighting and touches paused. On the owner's decision of
+  2026-12-02 the KB7 shows no plugin values for now: `layout.Load` and
+  `layout.CheckButton` refuse a KB7 button with `plugin`, `plugin_value`
+  or `plugin_text` (field `plugin`), the KB7's button editor does not
+  offer "Shows", and nothing redraws or applies KB7 pictures because of a
+  plugin. Plugin action steps and signals stay on the KB7. The
+  DisplayPad's loop draws its keys itself, at most 4 times a second per
+  key (`displaypad.KeyGap`); `layout.LoadPad` and `layout.CheckPadButton`
+  take the three fields.
 - **A lighting state named `<id>.<id>` is a plugin signal.** `light.IsSignal`
   decides it; such a state takes its value from `Engine.SetSignals` only,
   whatever its start value or toggle, and is off without the plugin.

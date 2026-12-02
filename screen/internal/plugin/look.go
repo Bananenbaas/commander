@@ -74,21 +74,3 @@ func fitTitle(b *layout.Button) {
 		b.Title = string(r[:len(r)-1])
 	}
 }
-
-// FillConfig returns cfg with every button filled (Fill); cfg is not
-// changed. A nil cfg is nil.
-func (m *Manager) FillConfig(cfg *layout.Config) *layout.Config {
-	if cfg == nil {
-		return nil
-	}
-	out := *cfg
-	out.Profiles = make([]layout.Profile, len(cfg.Profiles))
-	for i, p := range cfg.Profiles {
-		p.Buttons = append([]layout.Button(nil), p.Buttons...)
-		for j, b := range p.Buttons {
-			p.Buttons[j] = m.Fill(b)
-		}
-		out.Profiles[i] = p
-	}
-	return &out
-}

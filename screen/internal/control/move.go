@@ -70,10 +70,11 @@ type placed struct {
 // position of source, a draft of device from, to the first free place of
 // target, the buttons of a game profile of device to. states are the
 // lighting states of the target: a state the target does not have is left
-// out, as is every state on the DisplayPad, and the KB7's label on the way
-// to the DisplayPad. With same, target is the source itself (a copy within
-// one game profile) and the result's target is the whole draft. Nothing is
-// changed when the target is full: the error is an errNoPlace.
+// out, as is every state on the DisplayPad, the KB7's label on the way to
+// the DisplayPad, and a plugin value on the way to the KB7. With same,
+// target is the source itself (a copy within one game profile) and the
+// result's target is the whole draft. Nothing is changed when the target is
+// full: the error is an errNoPlace.
 func place(mode, from string, page, position int, source []buttonJSON, to string, target []buttonJSON, states []string, same bool) (placed, error) {
 	if mode != "move" && mode != "copy" {
 		return placed{}, fmt.Errorf("unknown mode %q", mode)
@@ -122,6 +123,10 @@ func place(mode, from string, page, position int, source []buttonJSON, to string
 	}
 	if to == devicePad || !slices.Contains(states, b.State) {
 		b.State = ""
+	}
+	if to != devicePad {
+		// The KB7 shows no plugin values: the button shows its title.
+		b.Plugin, b.PluginValue, b.PluginText = "", "", ""
 	}
 	out.target = append(append([]buttonJSON{}, target...), b)
 	switch {

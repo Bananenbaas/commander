@@ -10,16 +10,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Plugins: programs in `plugins\<id>\` of the configuration folder that
   Commander starts, without a window, and talks to over their standard
   input and output, one JSON object per line (`docs/PLUGINS.md`). A plugin
-  gives values that buttons of the KB7 and the DisplayPad show, with a
-  text, a colour or a picture; it is told when such a button is pressed;
-  it carries out the actions of the new step "Plugin action"; and it
-  switches signals that lighting states named `<plugin>.<signal>` follow.
-  In the button editor a button "Shows" its Title or a Plugin value
-  (plugin, value and a text with `{value}`); until the plugin sends the
-  value it shows `-`, and while the plugin is off "<plugin> is off.". The
-  DisplayPad draws a changed value at once, at most 4 times a second per
-  key; the KB7 takes it through the same work as a save of a picture, at
-  most once a second, pausing its lighting and touches meanwhile. Settings
+  gives values that buttons of the DisplayPad show, with a text, a colour
+  or a picture; it is told when such a button is pressed; it carries out
+  the actions of the new step "Plugin action" (on the KB7 and the
+  DisplayPad); and it switches signals that lighting states named
+  `<plugin>.<signal>` follow. In the DisplayPad's button editor a button
+  "Shows" its Title or a Plugin value (plugin, value and a text with
+  `{value}`); until the plugin sends the value it shows `-`, and while the
+  plugin is off "<plugin> is off.". The DisplayPad draws a changed value at
+  once, at most 4 times a second per key. The KB7 shows no plugin values
+  for now: its editor does not offer the choice, a KB7 layout button with
+  `plugin`, `plugin_value` or `plugin_text` is refused, and a button moved
+  or copied to the KB7 leaves its plugin value behind. Settings
   has a Plugins section with each plugin's switch, status and last log
   line. Every plugin is off until the player switches it on there, and the
   first time Commander asks whether the plugin is trusted. A plugin that

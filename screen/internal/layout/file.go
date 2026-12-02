@@ -55,6 +55,8 @@ type FileButton struct {
 	// The plugin value the button shows in place of its title: the
 	// plugin's id (its folder in plugins/), the value's id, and the text
 	// with "{value}" in it ("" is "{value}"). All three empty: the title.
+	// Only a DisplayPad button (PadButton.File) may set them: a KB7 button
+	// with any of them is refused.
 	Plugin      string `toml:"plugin,omitempty"`
 	PluginValue string `toml:"plugin_value,omitempty"`
 	PluginText  string `toml:"plugin_text,omitempty"`

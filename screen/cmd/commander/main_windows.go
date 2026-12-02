@@ -23,7 +23,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/autostart"
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/icon"
-	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/startenv"
@@ -121,12 +120,8 @@ func commander(args []string) int {
 	opts := supervisor.Options{
 		Logf:    logf,
 		Version: version,
-		Fill:    func(c *layout.Config) *layout.Config { return plugins.FillConfig(c) },
 		Plugin:  func(p, a string) error { return plugins.Action(p, a) },
 		Signals: func() map[string]bool { return plugins.Signals() },
-		Pressed: func(v layout.PluginValue, button string, down bool) {
-			plugins.Press(v.Plugin, v.Value, button, down)
-		},
 		OnState: func(st supervisor.State) {
 			defer func() {
 				if v := recover(); v != nil {
@@ -165,9 +160,9 @@ func commander(args []string) int {
 	logf("configuration folder: %s", dir)
 	plugins = plugin.New(plugin.Options{
 		Dir: dir, Version: version, Logf: logf,
-		// Started below, once dp and svc are there.
+		// Started below, once dp and svc are there. Only the DisplayPad
+		// draws plugin values; the KB7 shows none.
 		OnChange: func() {
-			sup.Redraw()
 			dp.Values()
 			svc.PluginsChanged()
 		},

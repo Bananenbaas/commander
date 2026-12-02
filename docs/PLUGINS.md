@@ -1,11 +1,13 @@
 # Writing a plugin for Commander
 
 A plugin is a program that Commander starts and talks to over its standard
-input and output. It gives values that buttons of the KB7 and the
-DisplayPad show, is told when such a button is pressed, carries out
-actions that a button's "Plugin action" step asks for, and switches
-signals that lighting states follow. It never talks to a device: Commander
-draws, lights and sends everything itself, with its own hardware rules.
+input and output. It gives values that buttons of the DisplayPad show, is
+told when such a button is pressed, carries out actions that a button's
+"Plugin action" step asks for (on the KB7 and the DisplayPad), and
+switches signals that lighting states follow. It never talks to a device:
+Commander draws, lights and sends everything itself, with its own
+hardware rules. The KB7 shows no plugin values for now (see Buttons
+below).
 
 The language is free: anything that can read lines from standard input
 and write lines to standard output will do. The design behind this is
@@ -66,17 +68,15 @@ object has exactly one key, the kind of message. Empty lines are skipped.
 | Message | When |
 |---|---|
 | `{"hello": {"commander": "v0.2.0", "protocol": 1}}` | first, as soon as the program runs |
-| `{"pressed": {"value": "shields", "button": "kb7/Star Citizen/1.4"}}` | a button that shows one of your values is touched or pressed |
-| `{"released": {"value": "shields", "button": "kb7/Star Citizen/1.4"}}` | and let go |
+| `{"pressed": {"value": "shields", "button": "displaypad/Star Citizen/4"}}` | a button that shows one of your values is pressed |
+| `{"released": {"value": "shields", "button": "displaypad/Star Citizen/4"}}` | and let go |
 | `{"action": {"id": "gear"}}` | a "Plugin action" step with your action runs |
 
-`button` is `<device>/<game profile>/<place>`: the device is `kb7` or
-`displaypad`, the game profile the name of the one that is active (`Desktop` while no
-game runs; on the KB7 the name `games/desktop.toml` gives it, if any), and
-the place on
-the KB7 `<page>.<position>` (page 1 to 3, position 0 to 11, counted row by
-row from the top left), on the DisplayPad `<position>` (0 to 11, 0 at the
-top left, 6 the first of the bottom row).
+`button` is `<device>/<game profile>/<place>`: the device is `displaypad`
+(the only device that shows plugin values for now), the game profile the
+name of the one that is active (`Desktop` while no game runs), and the
+place the key's `<position>` (0 to 11, 0 at the top left, 6 the first of
+the bottom row).
 
 When the plugin is switched off, or Commander ends, Commander closes the
 plugin's standard input. The plugin then has 2 s to end by itself; after
@@ -135,29 +135,28 @@ below). Write to standard error freely: its lines go to Commander's log.
 
 ## What Commander does with it
 
-**Buttons.** In the button editor a button "Shows" its Title or a Plugin
-value: the plugin, the value and a text with `{value}` in it (`{value}`
+**Buttons.** In the DisplayPad's button editor a button "Shows" its Title
+or a Plugin value: the plugin, the value and a text with `{value}` in it (`{value}`
 when the player gives none). Commander draws that text with the button's
 colour (or the plugin's), title place, size and font; a text that does not
 fit is drawn small, then cut. Until the plugin has sent the value, `{value}`
 is drawn as `-`; while the plugin is off the button says "<plugin> is
 off.". Such a button needs no step: a press only tells the plugin.
 
-A button's picture is sent again only when it changed:
+A key's picture is sent again only when it changed, at most 4 times a
+second per key (a key's picture takes about 15 ms).
 
-- on the DisplayPad at most 4 times a second per key (a key's picture
-  takes about 15 ms);
-- on the KB7 at most once a second. The KB7 takes a picture only through
-  the same work as a save of a picture: Commander stops using the KB7 for
-  a moment (lighting and touches included), sends the pictures that
-  changed and goes on. A value that changes every second therefore keeps
-  the KB7 busy most of the time; give it only values that change now and
-  then, or show fast ones on the DisplayPad. Nothing is sent while the KB7
-  is not connected, while Commander does not use it, or while it is found
-  changed; the pictures follow once it is in use again.
+The files of `displaypad\` keep this per button as `plugin`,
+`plugin_value` and `plugin_text`.
 
-The layout files keep this per button as `plugin`, `plugin_value` and
-`plugin_text`.
+The KB7 shows no plugin values for now. The KB7 takes a picture only
+through the same work as a save of a picture, which stops its lighting
+and touches for a moment and writes to the keyboard, and that is still
+being tested during play. Its button editor does not offer "Shows", a
+KB7 layout button with `plugin`, `plugin_value` or `plugin_text` is
+refused when the folder is loaded, and a button moved or copied to the
+KB7 leaves its plugin value behind. A "Plugin action" step works on KB7
+buttons as on the DisplayPad's.
 
 **Steps.** The step "Plugin action" names a plugin and one of its actions;
 in a layout file it is `plugin <plugin> <action>`. It is sent to the plugin

@@ -11,10 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Bananenbaas/commander/screen/internal/apply"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
-	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
 // fakePlugins is a Plugins with one plugin, "sc".
@@ -107,18 +105,20 @@ func TestPluginCalls(t *testing.T) {
 	}
 }
 
-// TestPluginsInTheState: the state carries the plugins and says when the
-// work on the keyboard is a redraw of plugin values; a change of what the
-// window shows of them queues a state event, a change of nothing does not.
+// TestPluginsInTheState: the state carries the plugins; a change of what
+// the window shows of them queues a state event, a change of nothing does
+// not. The KB7 shows no plugin values, so no work on it is a redraw of them.
 func TestPluginsInTheState(t *testing.T) {
 	s, p := pluginService(t)
-	s.SetState(supervisor.State{Phase: supervisor.Applying, Redraw: true, Progress: apply.Progress{}})
-	m := call(t, s, "state", "")
-	if m["pluginRedraw"] != true || len(m["plugins"].([]any)) != 1 {
-		t.Fatalf("state %v %v", m["pluginRedraw"], m["plugins"])
-	}
 	s.SetState(running)
-	waitState(t, s, `"pluginRedraw":false`)
+	m := call(t, s, "state", "")
+	if len(m["plugins"].([]any)) != 1 {
+		t.Fatalf("state %v", m["plugins"])
+	}
+	if _, ok := m["pluginRedraw"]; ok {
+		t.Errorf("the state still says pluginRedraw: %v", m["pluginRedraw"])
+	}
+	waitState(t, s, `"phase":"running"`)
 	s.PluginsChanged()
 	waitState(t, s, `"status":"Off"`)
 	s.PluginsChanged() // nothing changed
@@ -132,17 +132,23 @@ func TestPluginsInTheState(t *testing.T) {
 	waitState(t, s, `"status":"Running"`)
 }
 
-// TestRenderButtonShowsThePluginValue: the editor's preview draws the value
-// as the device shows it.
+// TestRenderButtonShowsThePluginValue: the DisplayPad editor's preview
+// draws the value as the DisplayPad shows it; the KB7's draws none, as the
+// KB7 shows no plugin values.
 func TestRenderButtonShowsThePluginValue(t *testing.T) {
 	s, _ := pluginService(t)
-	args := `{"button":{"page":1,"position":0,"title":"","color":"#FF0000","steps":[],"plugin":"sc","pluginValue":"shields","pluginText":"{value}"}}`
-	m := call(t, s, "renderButton", args)
+	bare := newService(t, (&fake{}).deps(writeFolder(t)))
+	button := `{"page":1,"position":0,"title":"","color":"#FF0000","steps":[],"plugin":"sc","pluginValue":"shields","pluginText":"{value}"}`
+	pad := `{"device":"displaypad","button":` + button + `}`
+	m := call(t, s, "renderButton", pad)
 	if !strings.HasPrefix(m["png"].(string), "data:image/png;base64,") {
 		t.Fatalf("preview %v", m)
 	}
-	bare := newService(t, (&fake{}).deps(writeFolder(t)))
-	if call(t, bare, "renderButton", args)["png"] == m["png"] {
-		t.Error("the value was not drawn")
+	if call(t, bare, "renderButton", pad)["png"] == m["png"] {
+		t.Error("the value was not drawn on the DisplayPad")
+	}
+	kb7 := `{"button":` + button + `}`
+	if call(t, s, "renderButton", kb7)["png"] != call(t, bare, "renderButton", kb7)["png"] {
+		t.Error("a plugin value was drawn on the KB7")
 	}
 }

@@ -172,12 +172,18 @@ long as Base Camp runs. What Commander sends to the DisplayPad is in
 
 A plugin is a program that gives Commander game data and actions, so that
 a game (or anything else) can be added without building it into
-Commander. It can put values on buttons of the KB7 and the DisplayPad
-(shields, quantum fuel, the time, CPU use), with a text, a colour or a
-picture of its own; it is told when such a button is pressed; it carries
-out actions that a button's step "Plugin action" asks for; and it switches
-signals that lighting states follow. A plugin never talks to a device:
-Commander draws, lights and sends everything itself.
+Commander. It can put values on buttons of the DisplayPad (shields,
+quantum fuel, the time, CPU use), with a text, a colour or a picture of
+its own; it is told when such a button is pressed; it carries out actions
+that a button's step "Plugin action" asks for, on the KB7 and the
+DisplayPad; and it switches signals that lighting states follow. A plugin
+never talks to a device: Commander draws, lights and sends everything
+itself.
+
+The KB7 shows no plugin values for now: on the KB7 every changed picture
+goes through the same work as a save, which pauses its lighting and
+touches and writes to the keyboard, and the KB7 is still being tested
+for that during play.
 
 A plugin is a folder in `plugins\` of the configuration folder. The
 folder's name is the plugin's id (letters, digits, `-` and `_`), and its

@@ -102,7 +102,7 @@ func CheckPadButton(dir string, b PadButton) error {
 	if b.Position < 0 || b.Position >= PadKeys {
 		return fieldErr("position", fmt.Errorf("position must be 0 to %d", PadKeys-1))
 	}
-	return CheckButton(dir, b.File(), nil)
+	return checkButton(dir, b.File(), nil, true)
 }
 
 // Pad is the DisplayPad's part of the configuration folder.
@@ -217,7 +217,7 @@ func LoadPad(dir string, files map[string][]byte) (*Pad, error) {
 				return nil, fmt.Errorf("%s: %w", where, err)
 			}
 			pos := pb.Position
-			b, err := buildButton(abs, rawOf(pb.File()), false)
+			b, err := buildButton(abs, rawOf(pb.File()), false, true)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", where, err)
 			}

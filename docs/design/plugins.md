@@ -1,7 +1,8 @@
 # Plugins
 
 Status: approved by the owner on 2026-12-02, texts included. Built on
-2026-12-02; see "As built" at the end.
+2026-12-02; see "As built" at the end. Changed the same day by the owner:
+no plugin values on the KB7 for now (see "As built").
 
 ## Intent
 
@@ -152,28 +153,37 @@ fake plugin program that the tests start).
   "Could not start: the reason is in the log." when it never sent its
   hello. Switching it off and on starts it again. Values and signals are
   dropped while it does not run, so buttons show `-` and signals are off.
-- **Buttons.** The layout files keep `plugin`, `plugin_value` and
-  `plugin_text` per button (KB7 and DisplayPad); such a button needs no
+- **Buttons.** The files of `displaypad/` keep `plugin`, `plugin_value`
+  and `plugin_text` per button (the KB7's layouts refuse them, see
+  below); such a button needs no
   step. `plugin.Manager.Fill` turns it into what is drawn: the text with
   the value (or `-`), "<plugin name> is off." while the plugin is off or
   not found, the plugin's colour, or its picture in place of the drawing.
   A text that does not fit at the button's title size is drawn small,
   then cut (`picture.TitleFits`).
-- **The KB7.** `run` does not upload pictures: an upload must never be
-  interleaved with the lighting stream. A changed value goes through
-  `supervisor.Redraw`, the Apply that a save of a picture uses: the loop
-  stops, the configuration filled with the values is applied (the ledger
-  sends only the pictures that changed) and the loop starts again. It runs
-  at most once a second, only when a plugin button's drawing differs from
-  what was last applied, only while the KB7 is in use (asked otherwise, it
-  follows once the loop reports the KB7 in use), not at rest and not while
-  the KB7 was found changed. It leaves no note, a failure is only logged,
-  and the window is not held for it (`State.Redraw`, `pluginRedraw`). Each
-  one pauses the KB7's lighting and touches for the seconds an apply takes.
+- **No plugin values on the KB7 (the owner's decision of 2026-12-02).**
+  As first built, a changed value reached the KB7 through
+  `supervisor.Redraw`, the Apply that a save of a picture uses (`run`
+  never uploads: an upload must never be interleaved with the lighting
+  stream), at most once a second. The owner then decided to keep live
+  values off the KB7 for now ("De KB7 is nog volop in ontwikkeling ... die
+  live dingen misschien beter niet op het scherm doen voordat we meer
+  hebben getest"): on the KB7 every changed value runs such an apply,
+  which pauses the lighting and touches and writes to the keyboard, and
+  the KB7's command channel is fragile during play. So the KB7's button
+  editor does not offer "Shows" (the editor's device option
+  `pluginValues`, true for the DisplayPad only); a KB7 layout button with
+  `plugin`, `plugin_value` or `plugin_text` is refused by `layout.Load`
+  and `layout.CheckButton` with the field error `plugin` "a KB7 button
+  cannot show a plugin value"; a button moved or copied to the KB7 leaves
+  its plugin value behind, as a state the target lacks; and
+  `supervisor.Redraw`, its rate limit, `State.Redraw`, the state's
+  `pluginRedraw` and the KB7's `pressed` and `released` are gone. Plugin
+  action steps stay on KB7 buttons (they write nothing to the keyboard),
+  and so do signals in the KB7's lighting.
 - **The DisplayPad** draws a changed key itself, at most 4 times a second
   per key (`displaypad.KeyGap`).
 - **Presses**: `pressed` and `released` carry the button as
-  `kb7/<game profile>/<page>.<position>` or
   `displaypad/<game profile>/<position>`.
 - **Lighting**: `light.IsSignal` takes a state named `<id>.<id>` as a
   plugin signal; the engine gives it the signal's value before every frame

@@ -125,6 +125,8 @@
         // (displaypad.Margin). A new button has its title in the middle.
         frame: { side: 102, margin: 13 },
         newTitle: { x: 0.5, y: 0.5 },
+        // Its buttons may show a plugin value; the KB7's do not.
+        pluginValues: true,
         notes: function (res) {
           // Connected, the DisplayPad shows it at once: no line for that.
           var lines = res.connected ? [] : [SAVED_LATER];

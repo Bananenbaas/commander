@@ -376,11 +376,12 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 		}
 		return nil, fmt.Errorf("renderButton: %w", err)
 	}
-	if s.d.Plugins != nil {
-		// A plugin value as the device shows it now.
-		b = s.d.Plugins.Fill(b)
-	}
 	if a.Device == devicePad {
+		if s.d.Plugins != nil {
+			// A plugin value as the DisplayPad shows it now; the KB7
+			// shows none.
+			b = s.d.Plugins.Fill(b)
+		}
 		out, err := s.renderPadButton(b)
 		if errors.Is(err, picture.ErrBadFont) {
 			return nil, fmt.Errorf("renderButton: %w", err)

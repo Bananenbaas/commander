@@ -217,6 +217,21 @@ func TestPlaceKeepsOnlyStatesTheTargetHas(t *testing.T) {
 			t.Errorf("to %s with %v: %+v, %v", c.to, c.states, got.target, err)
 		}
 	}
+	// A plugin value goes along to the DisplayPad and is left out on the
+	// KB7, which shows none; a Plugin action step goes along to both.
+	act := "gear"
+	valued := []buttonJSON{{Page: 1, Position: 0, Plugin: "sc", PluginValue: "shields", PluginText: "{value}",
+		Steps: []stepJSON{{Plugin: &act, Action: "gear"}}}}
+	for _, to := range []string{devicePad, "kb7"} {
+		got, err := place("copy", devicePad, 1, 0, valued, to, nil, nil, false)
+		b := got.target[0]
+		if err != nil || len(b.Steps) != 1 || b.Steps[0].Plugin == nil {
+			t.Fatalf("to %s: %+v, %v", to, got.target, err)
+		}
+		if kept := b.Plugin == "sc" && b.PluginValue == "shields" && b.PluginText == "{value}"; kept != (to == devicePad) {
+			t.Errorf("to %s: plugin %q %q %q", to, b.Plugin, b.PluginValue, b.PluginText)
+		}
+	}
 	// A copy within its own game profile goes to the first free place of it.
 	got, err := place("copy", "kb7", 1, 0, source, "kb7", nil, []string{"gear"}, true)
 	if err != nil || len(got.target) != 2 || got.target[1].Position != 1 || !reflect.DeepEqual(got.source, got.target) {

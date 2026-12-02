@@ -590,9 +590,6 @@ type stateInfo struct {
 	KB7       kb7Info       `json:"kb7"`
 	// DisplayPad is there when Commander has a DisplayPad loop.
 	DisplayPad *padInfo `json:"displaypad,omitempty"`
-	// PluginRedraw: the work on the keyboard sends the pictures of plugin
-	// values again; nobody asked for it, so the window is not held for it.
-	PluginRedraw bool `json:"pluginRedraw"`
 	// Plugins are the plugins found, with their status.
 	Plugins []plugin.Info `json:"plugins"`
 }
@@ -615,12 +612,11 @@ func (s *Service) state(st supervisor.State) stateInfo {
 			Changed:   st.Changed,
 			ChangedBy: st.ChangedBy,
 		},
-		Folder:       s.d.Dir,
-		Profiles:     []profileInfo{},
-		Games:        []gameInfo{},
-		Desktop:      desktopInfo{Name: "Desktop"},
-		PluginRedraw: st.Phase == supervisor.Applying && st.Redraw,
-		Plugins:      s.pluginList(),
+		Folder:   s.d.Dir,
+		Profiles: []profileInfo{},
+		Games:    []gameInfo{},
+		Desktop:  desktopInfo{Name: "Desktop"},
+		Plugins:  s.pluginList(),
 	}
 	out.ErrorFrom = s.errorFrom(st)
 	if out.Keyboard.Connected {

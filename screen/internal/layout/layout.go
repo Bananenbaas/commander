@@ -49,7 +49,7 @@ type Button struct {
 	Action         []action.Step
 	State          string        // name of a lighting state this button flips, or empty
 	Confirm        time.Duration // how long the touch must last before a tap acts; 0 = acts at once
-	Shows          *PluginValue  // the plugin value shown in place of the title; nil: the title
+	Shows          *PluginValue  // the plugin value shown in place of the title (DisplayPad only); nil: the title
 }
 
 // PluginValue is a value of a plugin that a button shows.
@@ -307,7 +307,7 @@ func loadFile(dir, path string, data []byte) (*Profile, error) {
 			return nil, fmt.Errorf("%s: button %d: page and position are required", name, i+1)
 		}
 		where := fmt.Sprintf("%s: page %d position %d", name, *rb.Page, *rb.Position)
-		b, err := buildButton(dir, rb, false)
+		b, err := buildButton(dir, rb, false, false)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", where, err)
 		}
@@ -500,7 +500,15 @@ func checkState(states []string, name string) error {
 	return fieldErr("state", fmt.Errorf("state %q is not declared by any light layer of this layout", name))
 }
 
-func buildButton(dir string, rb rawButton, preview bool) (Button, error) {
+// errKB7Value refuses a KB7 button with plugin value fields: on the owner's
+// decision of 2026-12-02 only the DisplayPad shows plugin values (see
+// docs/design/plugins.md).
+var errKB7Value = errors.New("a KB7 button cannot show a plugin value")
+
+// buildButton builds a button with the rules of Load. values: the device
+// shows plugin values (the DisplayPad); without, plugin, plugin_value and
+// plugin_text are refused.
+func buildButton(dir string, rb rawButton, preview, values bool) (Button, error) {
 	b := Button{Page: *rb.Page, Position: *rb.Position, Title: rb.Title, Label: rb.Label, Color: defaultColor, State: rb.State}
 	if b.Page < 1 || b.Page > 3 {
 		return b, fieldErr("position", fmt.Errorf("page must be 1 to 3"))
@@ -528,6 +536,9 @@ func buildButton(dir string, rb rawButton, preview bool) (Button, error) {
 	}
 	if err := titleLook(dir, rb, &b); err != nil {
 		return b, err
+	}
+	if !values && (rb.Plugin != "" || rb.PluginValue != "" || rb.PluginText != "") {
+		return b, fieldErr("plugin", errKB7Value)
 	}
 	shows, err := pluginValue(rb)
 	if err != nil {
@@ -646,17 +657,24 @@ func fieldErr(field string, err error) *FieldError {
 // where it is, its size and font, label, colour, symbol and picture, the
 // files resolved against dir) with the rules of Load. Its steps, mode,
 // state and confirm are not looked at, so a button that is still being
-// made can be drawn. It returns nil or a *FieldError.
+// made can be drawn. A plugin value is taken, as the DisplayPad shows one.
+// It returns nil or a *FieldError.
 func PreviewButton(dir string, b FileButton) (Button, error) {
 	rb := rawOf(b)
 	rb.Action, rb.Mode, rb.State, rb.Confirm = nil, "", "", ""
-	return buildButton(dir, rb, true)
+	return buildButton(dir, rb, true, true)
 }
 
-// CheckButton checks one button as Load would, against the light states
-// the profile declares (nil = no [light]). It returns nil or a *FieldError.
+// CheckButton checks one KB7 button as Load would, against the light
+// states the profile declares (nil = no [light]). It returns nil or a
+// *FieldError.
 func CheckButton(dir string, b FileButton, states []string) error {
-	built, err := buildButton(dir, rawOf(b), false)
+	return checkButton(dir, b, states, false)
+}
+
+// checkButton is CheckButton; values: the device shows plugin values.
+func checkButton(dir string, b FileButton, states []string, values bool) error {
+	built, err := buildButton(dir, rawOf(b), false, values)
 	if err != nil {
 		return err
 	}

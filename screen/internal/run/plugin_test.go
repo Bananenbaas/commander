@@ -3,41 +3,11 @@
 package run
 
 import (
-	"fmt"
-	"slices"
 	"testing"
 	"time"
 
-	"github.com/Bananenbaas/commander/screen/internal/action"
-	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/light"
 )
-
-// TestPluginButtonTellsThePlugin: a touch and its release of a button that
-// shows a plugin value reach the plugin, with where the button is, and its
-// steps still run; other buttons tell nobody.
-func TestPluginButtonTellsThePlugin(t *testing.T) {
-	test(t, func(h *harness) {
-		b := tapButton(3, chord(action.A))
-		b.Shows = &layout.PluginValue{Plugin: "sc", Value: "shields", Text: "{value}"}
-		cfg := &layout.Config{Profiles: []layout.Profile{{Number: 0, Buttons: []layout.Button{b, tapButton(4, chord(action.B))}}}}
-		h.scripts = [][]item{script(tap(3), tap(4))}
-		h.onPoll[1] = h.cancel
-		var got []string
-		d := h.deps()
-		d.Pressed = func(v layout.PluginValue, button string, down bool) {
-			got = append(got, fmt.Sprintf("%s %s %s %v", v.Plugin, v.Value, button, down))
-		}
-		if err := Run(h.ctx, cfg, d); err != nil {
-			t.Fatal(err)
-		}
-		h.want("poll", "open", "notify", "fresh 0", "down A", "up A", "down B", "up B", "poll", "close")
-		want := []string{"sc shields kb7/Desktop/1.3 true", "sc shields kb7/Desktop/1.3 false"}
-		if !slices.Equal(got, want) {
-			t.Errorf("told %q, want %q", got, want)
-		}
-	})
-}
 
 // TestSignalsLightTheirState: a state named after a plugin signal is lit
 // while the plugin says the signal is on.

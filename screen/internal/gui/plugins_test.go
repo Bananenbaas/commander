@@ -72,27 +72,31 @@ func TestPluginTexts(t *testing.T) {
 }
 
 // TestPluginsReachTheEditors: the KB7's and the DisplayPad's button editor
-// and the lighting get the plugins of the state, the window is not held
-// while Commander sends plugin pictures again, and the question is asked
-// before switching a plugin on the first time only.
+// and the lighting get the plugins of the state, only the DisplayPad's
+// editor offers "Shows" (the KB7 shows no plugin values, the owner's
+// decision of 2026-12-02) while both offer the Plugin action step, and the
+// question is asked before switching a plugin on the first time only.
 func TestPluginsReachTheEditors(t *testing.T) {
 	for file, wants := range map[string][]string{
 		"app.js": {
 			"atRest: atRest, targets: buttonTargets, plugins: plugins",
 			"atRest: atRest, plugins: plugins",
 			"plugins: plugins\n",
-			`return !!app.state && app.state.phase === "applying" && !app.state.pluginRedraw;`,
 			"if (!p.on && !p.asked) {",
 			"setPlugin(p, true, true);",
 			`call("plugins")`,
 		},
-		"displaypad.js": {"plugins: api.plugins,"},
+		"displaypad.js": {"plugins: api.plugins,", "pluginValues: true,"},
 		"lighting.js":   {"plugins: api.plugins,", `A.signalPicker(el, "Name", api.plugins,`},
 		"lightadv.js":   {`o.value = str(p.id) + "." + str(s.id);`, "g.label = str(p.name) || str(p.id);"},
 		"buttons.js": {
 			`["plugin", "Plugin action"]`,
 			"if (steps.length === 0 && !b.state && !b.plugin) {",
 			"look.plugin = str(b.plugin);",
+			"box: pictureBox(0, 0), newTitle: null, pluginValues: false",
+			"pluginValues: d.pluginValues === true",
+			"var on = dev.pluginValues && !!str(b.plugin);",
+			"showsBox.hidden = !dev.pluginValues || (!on && plugins().length === 0);",
 		},
 	} {
 		src := strings.ReplaceAll(page(t, file), "\r\n", "\n")
