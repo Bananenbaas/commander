@@ -348,6 +348,7 @@
       // The game profiles a move or a copy changed besides this one, saved
       // with it: [{device, profile, version, states, buttons}].
       others: [],
+      held: null, // the waiting changes of the profile shown, until it is loaded
       placing: false, // a move or a copy is being worked out
       flash: "" // the line after a move or a copy, until the next change
     };
@@ -2068,8 +2069,14 @@
 
     // Loading and saving
 
+    // isDirty: changes wait for Save, here or in another game profile; also
+    // while the profile shown is still loading with a move or copy held for
+    // it, so the save bar does not go away in between.
     function isDirty() {
-      return !!ed.saved && (ed.others.length > 0 || !same(ed.draft, ed.saved.buttons));
+      if (ed.others.length > 0 || ed.held) {
+        return true;
+      }
+      return !!ed.saved && !same(ed.draft, ed.saved.buttons);
     }
 
     function validAnswer(res) {
@@ -2089,7 +2096,16 @@
         var wasDirty = isDirty();
         var fresh = !ed.saved || ed.saved.version !== res.version;
         ed.loadError = "";
-        if (wasDirty) {
+        var held = ed.held;
+        ed.held = null;
+        if (held && held.profile === profile && !ed.saved) {
+          // This game profile has a move or copy that is not saved yet:
+          // show that, not the file. A file that moved on since is said
+          // in the bar, as for any outside change.
+          ed.saved = res;
+          ed.draft = copy(held.buttons);
+          ed.changed = !!held.version && held.version !== res.version;
+        } else if (wasDirty) {
           ed.saved = res;
         } else {
           if (fresh) {
@@ -2108,10 +2124,32 @@
       });
     }
 
+    // show switches the editor to another game profile. Unsaved changes of
+    // the one it leaves and of the others a move or copy changed stay
+    // waiting for Save (seen 2026-12-02: a button moved to another game
+    // profile showed nothing there, and switching dropped the move); the
+    // profile it switches to shows its waiting changes, if it has any.
     function show(profile) {
       if (profile === ed.profile) {
         return;
       }
+      var keep = ed.others.filter(function (o) {
+        return !(o.device === dev.id && o.profile === ed.profile);
+      });
+      if (ed.saved && !same(ed.draft, ed.saved.buttons)) {
+        keep.push({
+          device: dev.id, profile: ed.profile, version: ed.saved.version,
+          states: ed.saved.states || [], buttons: ed.draft
+        });
+      }
+      var held = null;
+      keep = keep.filter(function (o) {
+        if (o.device === dev.id && o.profile === profile) {
+          held = o;
+          return false;
+        }
+        return true;
+      });
       ed.gen += 1;
       ed.profile = profile;
       ed.saved = null;
@@ -2123,7 +2161,13 @@
       ed.barError = "";
       ed.changed = false;
       ed.errors = {};
-      ed.others = [];
+      ed.others = keep;
+      ed.held = null;
+      if (held && shows(profile)) {
+        ed.held = held;
+      } else if (held) {
+        ed.others.push(held); // not loaded here: it keeps waiting for Save
+      }
       ed.flash = "";
       releaseLook();
       draw();

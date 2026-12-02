@@ -61,7 +61,9 @@ func TestMoveAndCopyIsWired(t *testing.T) {
 	for _, want := range []string{
 		`return api.call("placeButton", {`,
 		`api.call("saveDeviceProfiles", { sides: sides })`,
-		"return !!ed.saved && (ed.others.length > 0 || !same(ed.draft, ed.saved.buttons));",
+		"if (ed.others.length > 0 || ed.held) {",
+		"ed.others = keep;",
+		"ed.draft = copy(held.buttons);",
 		`e.dataTransfer.effectAllowed = "copyMove";`,
 		`place(e.ctrlKey ? "copy" : "move", ed.page, from, dev.id, profile);`,
 		`ed.flash = res.labelDropped ? LABEL_LEFT : "";`,
