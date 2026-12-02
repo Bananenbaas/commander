@@ -1031,8 +1031,8 @@ func TestMouseLightingTab(t *testing.T) {
 			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
 		}
 	}
-	// "One cycle every 8 seconds" and "80 %".
-	for _, want := range []string{`"One cycle every " + `, ` + " seconds"`, `n + " %"`} {
+	// "One cycle every 8 seconds", "One cycle every second" and "80 %".
+	for _, want := range []string{`"One cycle every " + `, ` + " seconds"`, `"One cycle every second"`, `n + " %"`} {
 		if !strings.Contains(js, want) {
 			t.Errorf("mouse.js lacks %s", want)
 		}
@@ -1047,6 +1047,17 @@ func TestMouseLightingTab(t *testing.T) {
 	for _, want := range []string{"var CYCLE_SLOW = 20;", "var CYCLE_FAST = 1;", `slider("mp:bright:" + i, brightLabel.id, 1, 100,`} {
 		if !strings.Contains(js, want) {
 			t.Errorf("mouse.js lacks %s", want)
+		}
+	}
+}
+
+// TestBreathingSpeedText keeps the KB7's breathing speed said in words: "One
+// breath every 4 seconds", and "One breath every second" for 1.
+func TestBreathingSpeedText(t *testing.T) {
+	js := page(t, "lighting.js")
+	for _, want := range []string{`"One breath every second"`, `"One breath every " + s.period + " seconds"`} {
+		if !strings.Contains(js, want) {
+			t.Errorf("lighting.js lacks %s", want)
 		}
 	}
 }

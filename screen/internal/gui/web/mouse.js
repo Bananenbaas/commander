@@ -266,10 +266,12 @@
       lighting[0].effect !== "other" && sameZone(lighting[0], lighting[1]);
   }
 
-  // cycleLine says the speed of a colour cycle: "One cycle every 8 seconds".
-  // A speed set in other software is said as it is.
+  // cycleLine says the speed of a colour cycle: "One cycle every 8 seconds",
+  // "One cycle every second" for 1. A speed set in other software is said as
+  // it is.
   function cycleLine(periodMs) {
-    return "One cycle every " + Math.round(Number(periodMs) / 100) / 10 + " seconds";
+    var s = Math.round(Number(periodMs) / 100) / 10;
+    return s === 1 ? "One cycle every second" : "One cycle every " + s + " seconds";
   }
 
   // The speed slider: whole seconds per cycle, 20 at Slow (0) to 1 at Fast

@@ -1530,7 +1530,8 @@
       } else if (s.base === "breathing") {
         speedIn.max = "90";
         setValue(speedIn, String(periodToSlider(s.period)));
-        speedIn.setAttribute("aria-valuetext", "One breath every " + s.period + " seconds");
+        speedIn.setAttribute("aria-valuetext", s.period === 1 ? "One breath every second" :
+          "One breath every " + s.period + " seconds");
       }
       dirRow.hidden = s.base !== "wave";
       if (s.base === "wave") {

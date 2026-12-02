@@ -170,8 +170,8 @@ switched on and off again, with the note on the page.
 | Effect choices | Off / One colour / Colour cycle / Breathing |
 | Colour label | Colour |
 | Speed label and slider ends | Speed / Slow / Fast |
-| Speed value, Colour cycle | One cycle every 8 seconds |
-| Speed value, Breathing | One breath every 4 seconds |
+| Speed value, Colour cycle | One cycle every 8 seconds / One cycle every second |
+| Speed value, Breathing | One breath every 4 seconds / One breath every second |
 | Brightness label and value | Brightness / 80 % |
 | A mode Commander does not know | Set in other software |
 | After a save | Saved to the G703. It works without Commander, also on another computer. The lighting changes when you move the mouse. |
@@ -262,5 +262,6 @@ Built on 2026-12-02, tested against fakes only.
   The note on Dynamic Lighting is the fixed one. The after-save line with
   "The lighting changes when you move the mouse." is shown when the save
   changed the lighting; otherwise the line of before.
-- The speed of a cycle of 1 second reads "One cycle every 1 seconds", as
-  the KB7's breathing slider says "One breath every 1 seconds".
+- The speed of a cycle of 1 second reads "One cycle every second", as the
+  KB7's breathing slider says "One breath every second"; other speeds read
+  "One cycle every 8 seconds".
