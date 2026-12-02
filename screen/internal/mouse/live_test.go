@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/g703"
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
@@ -117,6 +118,29 @@ func TestLiveSendIsWhatGHubSent(t *testing.T) {
 	got := liveSent(fm)
 	if len(got) != 2 || !bytes.Equal(got[0], report(capturedBreathing)) || !bytes.Equal(got[1], report(capturedColour)) {
 		t.Fatalf("sent live:\n% x\nwant\n% x\n% x", got, report(capturedBreathing), report(capturedColour))
+	}
+}
+
+// The live send waits LiveDelay after the select, before its first request
+// to the RGB effects.
+func TestLiveSendWaitsAfterTheSelect(t *testing.T) {
+	fm := measured(t)
+	o := mousetest.Owner(t, fm)
+	var waited []time.Duration
+	at := -1
+	o.Sleep = func(d time.Duration) {
+		waited = append(waited, d)
+		at = len(fm.Requests())
+	}
+	saveButton(t, o)
+	if len(waited) != 1 || waited[0] != mouse.LiveDelay || mouse.LiveDelay != 1500*time.Millisecond {
+		t.Fatalf("waited %v, want once %v", waited, 1500*time.Millisecond)
+	}
+	rs := fm.Requests()
+	sel := selectIndex(fm)
+	first := slices.IndexFunc(rs, func(r hidpp.Request) bool { return r.Feature == hidpp.FeatureRGBEffects })
+	if !(sel >= 0 && sel < at && at <= first) {
+		t.Errorf("the select at %d, the wait after %d requests, the first live request at %d", sel, at, first)
 	}
 }
 

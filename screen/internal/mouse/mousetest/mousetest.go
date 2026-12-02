@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
@@ -48,6 +49,7 @@ func Owner(t testing.TB, fm *hidpp.FakeMouse) *mouse.Owner {
 			}
 			return out, nil
 		},
-		Logf: t.Logf,
+		Logf:  t.Logf,
+		Sleep: func(time.Duration) {},
 	}
 }

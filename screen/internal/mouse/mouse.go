@@ -43,6 +43,8 @@ type Owner struct {
 	Running func(names []string) (map[string]bool, error)
 	Now     func() time.Time                 // nil: time.Now
 	Logf    func(format string, args ...any) // nil discards
+	// Sleep waits before the live send after a select; nil: time.Sleep.
+	Sleep func(time.Duration)
 
 	mu          sync.Mutex // one piece of work at a time
 	otherLogged bool       // another device was logged
@@ -86,6 +88,14 @@ func (o *Owner) now() time.Time {
 		return o.Now()
 	}
 	return time.Now()
+}
+
+func (o *Owner) sleep(d time.Duration) {
+	if o.Sleep != nil {
+		o.Sleep(d)
+		return
+	}
+	time.Sleep(d)
 }
 
 func (o *Owner) version() string {

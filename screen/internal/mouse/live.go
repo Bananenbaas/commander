@@ -4,10 +4,17 @@ package mouse
 
 import (
 	"slices"
+	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/g703"
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 )
+
+// LiveDelay is how long the live send waits after a select. Sent at once
+// after a write and a select, the mouse still showed entries 0 and 1 on
+// each other's lamps; sent 1.5 seconds later, on the right ones (measured
+// on 2026-12-02, each way twice).
+const LiveDelay = 1500 * time.Millisecond
 
 // liveZones are the LED entries sent live after a select, by zone of the
 // RGB effects: entry 0 to zone 0 (the scroll wheel), entry 1 to zone 1
@@ -32,6 +39,7 @@ func (o *Owner) sendLive(d *hidpp.Device, data []byte) {
 		o.logf("mouse: the lighting was not sent live: %v", err)
 		return
 	}
+	o.sleep(LiveDelay)
 	for _, z := range liveZones {
 		l := p.LED(z.entry)
 		if !l.Known() {

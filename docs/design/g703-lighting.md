@@ -423,4 +423,13 @@ against fakes only; decision 4 is not part of it.
   nothing more.
 - Not changed, as it is not among the approved texts: the line after a
   save that changed the lighting still ends with "The lighting changes
-  when you move the mouse.", although the live send now shows it at once.
+  when you move the mouse.". On the mouse that is still true: the new
+  lighting shows when the mouse is moved.
+- The live send waits 1.5 seconds after the select (`mouse.LiveDelay`).
+  Measured on 2026-12-02 with a write, a read back and a select as
+  Commander does: sent at once, the mouse showed entry 0 on the logo and
+  entry 1 on the scroll wheel (twice, once by Commander and once by a
+  test tool); sent 1.5 seconds later, on the right lamps (twice). Without
+  a write, a select and an at once send showed them right. Not solved: after
+  a long sleep the mouse can wake with the lamps swapped, before any
+  save; a minute lying still and a touch puts them right.
