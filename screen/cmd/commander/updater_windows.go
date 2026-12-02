@@ -29,9 +29,15 @@ func newUpdater(exe, dir string, notify func(title, text string, onClick func())
 		logf:     logf,
 		start:    startProgram,
 		stop:     stop,
-		current:  version,
-		exe:      exe,
-		dir:      dir,
+		appsList: func(tag string) (bool, error) {
+			if exe == "" {
+				return false, nil
+			}
+			return setAppsListVersion(exe, tag)
+		},
+		current: version,
+		exe:     exe,
+		dir:     dir,
 	}
 }
 

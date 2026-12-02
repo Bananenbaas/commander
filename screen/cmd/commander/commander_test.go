@@ -307,7 +307,7 @@ func TestParseStart(t *testing.T) {
 		{[]string{"--window", "--window"}, saved(`E:\old`, nil), startArgs{}, errBadArgs},
 	}
 	for _, c := range cases {
-		got, err := parseStart(c.args, c.load)
+		got, err := parseStart(c.args, "", c.load)
 		if got != c.want || !errors.Is(err, c.err) {
 			t.Errorf("parseStart(%q) = %+v, %v; want %+v, %v", c.args, got, err, c.want, c.err)
 		}

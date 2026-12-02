@@ -89,9 +89,15 @@ const tooManyArgsText = usageText + "\n\nPut a folder path that has spaces in qu
 // startArgs is what the command line says.
 type startArgs struct {
 	// dir is the configuration folder; fromArg tells whether it came from
-	// the arguments rather than from the settings.
+	// the arguments rather than from the settings or the folder next to the
+	// program.
 	dir     string
 	fromArg bool
+	// portable is set when dir is the folder config next to the program:
+	// Commander is then portable and keeps its own files in
+	// config\commander (portableHome). The window process gets it too, with
+	// dir, so that it finds its own files there.
+	portable bool
 	// updatedFrom is the version this Commander replaced, set only by an
 	// update's restart (--updated-from).
 	updatedFrom string
@@ -101,12 +107,19 @@ type startArgs struct {
 }
 
 // parseStart reads the arguments: an optional folder and an optional
-// --updated-from <version>, in either order, or --window on its own. Without
-// a folder it uses the one the settings remember (read with saved only then,
-// and never for --window). A second folder, an unknown flag, --updated-from
-// without a value or --window with anything else gives errBadArgs; no folder
-// from either gives errNoFolder.
-func parseStart(args []string, saved func() (string, error)) (startArgs, error) {
+// --updated-from <version>, in either order, or --window on its own.
+//
+// portable is the folder config next to the program when there is one (see
+// portableConfig), else "". The configuration folder is, in this order: the
+// folder argument; portable; the one the settings remember (read with saved
+// only then, and never for --window). A folder argument that names portable
+// itself, as the restart after an update does, keeps Commander portable; one
+// that names another folder makes it not portable at all.
+//
+// A second folder, an unknown flag, --updated-from without a value or
+// --window with anything else gives errBadArgs; no folder from any of them
+// gives errNoFolder.
+func parseStart(args []string, portable string, saved func() (string, error)) (startArgs, error) {
 	var st startArgs
 	folders := 0
 	for i := 0; i < len(args); i++ {
@@ -114,6 +127,9 @@ func parseStart(args []string, saved func() (string, error)) (startArgs, error) 
 		case a == "--window":
 			if len(args) != 1 {
 				return startArgs{}, errBadArgs
+			}
+			if portable != "" {
+				return startArgs{window: true, dir: portable, portable: true}, nil
 			}
 			return startArgs{window: true}, nil
 		case a == "--updated-from":
@@ -139,6 +155,13 @@ func parseStart(args []string, saved func() (string, error)) (startArgs, error) 
 		}
 	}
 	if st.fromArg {
+		if portable != "" && samePath(st.dir, portable) {
+			st.dir, st.portable = portable, true
+		}
+		return st, nil
+	}
+	if portable != "" {
+		st.dir, st.portable = portable, true
 		return st, nil
 	}
 	dir, err := saved()

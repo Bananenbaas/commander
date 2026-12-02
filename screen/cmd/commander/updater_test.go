@@ -391,6 +391,76 @@ func TestRestartStartsNew(t *testing.T) {
 	}
 }
 
+// An installed Commander's entry in the apps list gets the new version once
+// the new program has started, and only then; a failure there is logged.
+func TestRestartWritesTheAppsList(t *testing.T) {
+	u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+	var tags []string
+	u.appsList = func(tag string) (bool, error) {
+		tags = append(tags, tag)
+		return true, errors.New("access denied")
+	}
+	restart, err := u.install(context.Background(), beta2())
+	if err != nil || restart == nil {
+		t.Fatalf("install = %v, %v", restart != nil, err)
+	}
+	if len(tags) != 0 {
+		t.Fatalf("apps list written before the restart: %q", tags)
+	}
+	u.start = func(string, []string) error { return errors.New("cannot start") }
+	restart()
+	if len(tags) != 0 {
+		t.Fatalf("apps list written for a restart that failed: %q", tags)
+	}
+
+	u, f = newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+	u.appsList = func(tag string) (bool, error) {
+		tags = append(tags, tag)
+		return true, errors.New("access denied")
+	}
+	restart, _ = u.install(context.Background(), beta2())
+	u.start = func(string, []string) error { return nil }
+	if err := restart(); err != nil {
+		t.Fatalf("restart = %v; the apps list must not fail it", err)
+	}
+	if len(tags) != 1 || tags[0] != "v0.1.0-beta.2" {
+		t.Errorf("apps list written with %q", tags)
+	}
+	f.mu.Lock()
+	logs := strings.Join(f.logs, "\n")
+	f.mu.Unlock()
+	if !strings.Contains(logs, "access denied") {
+		t.Errorf("the failure was not logged:\n%s", logs)
+	}
+}
+
+// A portable Commander restarts on its folder config, by which the new one
+// knows it is portable; the asset is the same as for any other.
+func TestPortableRestartsOnItsFolder(t *testing.T) {
+	u, _ := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+	config := filepath.Join(filepath.Dir(u.exe), "config")
+	if err := os.Mkdir(config, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	u.dir = portableConfig(u.exe)
+	restart, err := u.install(context.Background(), beta2())
+	if err != nil || restart == nil {
+		t.Fatalf("install = %v, %v", restart != nil, err)
+	}
+	var args []string
+	u.start = func(_ string, a []string) error { args = a; return nil }
+	if err := restart(); err != nil {
+		t.Fatal(err)
+	}
+	st, err := parseStart(args, portableConfig(u.exe), func() (string, error) { return `E:\elsewhere`, nil })
+	if err != nil || !st.portable || st.dir != config || st.updatedFrom != "v0.1.0-beta.1" {
+		t.Errorf("the restarted Commander reads %q as %+v, %v; want portable on %s", args, st, err, config)
+	}
+	if read(t, u.exe) != "new" {
+		t.Error("the program was not replaced in its folder")
+	}
+}
+
 func TestInstallOffer(t *testing.T) {
 	u, _ := newTestUpdater(t, "v0.1.0-beta.1", []update.Release{beta2()}, nil)
 	stopped := 0

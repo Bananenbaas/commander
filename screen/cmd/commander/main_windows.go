@@ -49,10 +49,20 @@ func main() {
 // commander runs Commander and returns the exit code: 0 after a clean stop,
 // 1 when it could not start or not stop cleanly.
 func commander(args []string) int {
+	// A folder config next to the program makes Commander portable, unless
+	// a folder argument names another folder.
+	exe, exeErr := os.Executable()
+	if exeErr != nil {
+		exe = ""
+	}
 	// The window process (--window) comes first: it takes no lock, starts
 	// no supervisor and no tray, and has a log of its own. The settings
 	// are read only for a start without a folder.
-	parsed, parseErr := parseStart(args, appdata.LoadFolder)
+	parsed, parseErr := parseStart(args, portableConfig(exe), appdata.LoadFolder)
+	if parseErr == nil && parsed.portable {
+		// Settings, logs and WebView2's data stay in the portable folder.
+		appdata.SetPortable(portableHome(parsed.dir))
+	}
 	if parseErr == nil && parsed.window {
 		return windowMain()
 	}
@@ -69,6 +79,9 @@ func commander(args []string) int {
 	// The log writer puts the date and time in front of every line.
 	logf := log.New(out, "", 0).Printf
 	logf("Commander %s starts", version)
+	if parseErr == nil && parsed.portable {
+		logf("portable: using %s", parsed.dir)
+	}
 	if envErr != nil {
 		logf("cannot put the WEBVIEW2_* environment variables back: %v", envErr)
 	}
@@ -185,10 +198,8 @@ func commander(args []string) int {
 		},
 	})
 
-	exe, err := os.Executable()
-	if err != nil {
-		logf("cannot find commander.exe itself, so Start with Windows cannot be changed and updates cannot be installed: %v", err)
-		exe = ""
+	if exeErr != nil {
+		logf("cannot find commander.exe itself, so Start with Windows cannot be changed and updates cannot be installed: %v", exeErr)
 	}
 	if exe != "" {
 		// Files left by an update. After a restart the old program may still
@@ -198,8 +209,12 @@ func commander(args []string) int {
 		}
 	}
 	if fromArg {
-		if err := appdata.SaveFolder(dir); err != nil {
-			logf("the folder was not remembered: %v", err)
+		// A portable Commander finds its folder next to it and never
+		// remembers one.
+		if !parsed.portable {
+			if err := appdata.SaveFolder(dir); err != nil {
+				logf("the folder was not remembered: %v", err)
+			}
 		}
 		// When Windows starts Commander, it is with the folder given last.
 		if exe != "" {

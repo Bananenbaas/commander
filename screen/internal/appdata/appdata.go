@@ -2,7 +2,9 @@
 
 // Package appdata keeps Commander's own files: the settings in
 // %APPDATA%\Commander\settings.toml, the log in
-// %LOCALAPPDATA%\Commander\commander.log and the window's log next to it.
+// %LOCALAPPDATA%\Commander\commander.log, the window's log and WebView2's
+// data next to it. A portable Commander keeps all of them in one folder of
+// its own instead (SetPortable).
 package appdata
 
 import (
@@ -28,6 +30,35 @@ const (
 // now is the clock of the log; tests replace it.
 var now = time.Now
 
+// errPortableFolder is SaveFolder's error for a portable Commander.
+var errPortableFolder = errors.New("a portable Commander does not remember its configuration folder")
+
+// portable is the folder of a portable Commander's own files, "" for the
+// user's folders. It is set once at the start, before anything else here is
+// used.
+var portable struct {
+	mu  sync.Mutex
+	dir string
+}
+
+// SetPortable makes Commander keep its settings, its logs and WebView2's
+// data in dir (config\commander of a portable Commander) instead of in
+// %APPDATA%\Commander and %LOCALAPPDATA%\Commander; "" goes back to those.
+// The folder is made when a file is first written there.
+func SetPortable(dir string) {
+	portable.mu.Lock()
+	defer portable.mu.Unlock()
+	portable.dir = dir
+}
+
+// Portable returns the folder given to SetPortable, "" when Commander is not
+// portable.
+func Portable() string {
+	portable.mu.Lock()
+	defer portable.mu.Unlock()
+	return portable.dir
+}
+
 // roamingDir is %APPDATA%, or the user's configuration folder where that is
 // not set (Linux).
 func roamingDir() (string, error) {
@@ -49,7 +80,19 @@ func localDir() string {
 	return os.TempDir()
 }
 
+// localPath is name in Commander's folder of local files:
+// %LOCALAPPDATA%\Commander, or the portable folder.
+func localPath(name string) string {
+	if d := Portable(); d != "" {
+		return filepath.Join(d, name)
+	}
+	return filepath.Join(localDir(), appName, name)
+}
+
 func settingsPath() (string, error) {
+	if d := Portable(); d != "" {
+		return filepath.Join(d, "settings.toml"), nil
+	}
 	d, err := roamingDir()
 	if err != nil {
 		return "", fmt.Errorf("finding the settings folder: %w", err)
@@ -58,7 +101,8 @@ func settingsPath() (string, error) {
 }
 
 type settings struct {
-	Folder       string `toml:"folder"`
+	// Folder is the configuration folder; a portable Commander has none.
+	Folder       string `toml:"folder,omitempty"`
 	CheckUpdates bool   `toml:"check_updates"`
 	Theme        string `toml:"theme"`
 	// BatteryTray is the id of the device whose battery has an icon in the
@@ -204,7 +248,12 @@ func SaveBatteryTray(id string) error {
 // SaveFolder remembers dir as the configuration folder and keeps the other
 // settings. The file is replaced in one step, so a crash never leaves half a
 // file. A settings file that cannot be read is an error and is left alone.
+// A portable Commander's configuration folder is the one next to it, which
+// is never remembered: it is an error then.
 func SaveFolder(dir string) error {
+	if Portable() != "" {
+		return errPortableFolder
+	}
 	s, _, err := load()
 	if err != nil {
 		return err
@@ -257,7 +306,7 @@ func save(s settings) error {
 
 // LogPath is the path of Commander's log file.
 func LogPath() string {
-	return filepath.Join(localDir(), appName, "commander.log")
+	return localPath("commander.log")
 }
 
 // OpenLog opens the log for appending. Every line written gets the date and
@@ -274,7 +323,7 @@ func OpenLog() (io.WriteCloser, error) {
 
 // WindowLogPath is the path of the window process's log file.
 func WindowLogPath() string {
-	return filepath.Join(localDir(), appName, "window.log")
+	return localPath("window.log")
 }
 
 // OpenWindowLog opens the log of the window process (commander.exe
@@ -287,7 +336,7 @@ func OpenWindowLog() (io.WriteCloser, error) {
 
 // WebView2Dir is the folder WebView2 keeps the window's data in.
 func WebView2Dir() string {
-	return filepath.Join(localDir(), appName, "WebView2")
+	return localPath("WebView2")
 }
 
 // openLogAt opens the log at path for appending; see OpenLog.

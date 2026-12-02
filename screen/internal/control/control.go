@@ -57,7 +57,10 @@ type Deps struct {
 	Reload          func()                            // asks the supervisor to reload the configuration; nil does nothing
 	Apply           func()                            // asks the supervisor to send the buttons again; nil does nothing
 	LogPath         string
-	Logf            func(format string, args ...any) // nil discards
+	// Portable is set for a portable Commander, which keeps its settings
+	// and log in its configuration folder; Settings says so.
+	Portable bool
+	Logf     func(format string, args ...any) // nil discards
 
 	// Follow is the device whose own profile changes switch the game
 	// profile (gameswitch.LeadNone or LeadKB7), SetFollow saves it and
@@ -691,9 +694,10 @@ type settingsInfo struct {
 	Theme            string `json:"theme"`
 	// Follow is the device whose own profile changes switch the game
 	// profile: gameswitch.LeadNone or LeadKB7.
-	Follow  string `json:"follow"`
-	Folder  string `json:"folder"`
-	LogPath string `json:"logPath"`
+	Follow   string `json:"follow"`
+	Folder   string `json:"folder"`
+	LogPath  string `json:"logPath"`
+	Portable bool   `json:"portable"`
 	// BatteryTray is the device of the battery icon, "" for Off;
 	// BatteryDevices are the devices offered besides Off.
 	BatteryTray    string          `json:"batteryTray"`
@@ -738,7 +742,7 @@ func (s *Service) settings() (settingsInfo, error) {
 		}
 	}
 	return settingsInfo{StartWithWindows: auto, CheckUpdates: upd, Theme: theme, Follow: follow, Folder: s.d.Dir, LogPath: s.d.LogPath,
-		BatteryTray: battery, BatteryDevices: devices}, nil
+		Portable: s.d.Portable, BatteryTray: battery, BatteryDevices: devices}, nil
 }
 
 func (s *Service) update() updateInfo {

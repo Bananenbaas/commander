@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// portableFolder is the name of the configuration folder next to a portable
+// Commander, and portableOwn that of Commander's own folder inside it.
+const (
+	portableFolder = "config"
+	portableOwn    = "commander"
+)
+
+// portableConfig returns the folder config next to the program exe when that
+// folder is there: such a Commander is portable. It is "" when exe is ""
+// or there is no such folder.
+func portableConfig(exe string) string {
+	if exe == "" {
+		return ""
+	}
+	dir := filepath.Join(filepath.Dir(exe), portableFolder)
+	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+		return ""
+	}
+	return dir
+}
+
+// portableHome is where a portable Commander with the configuration folder
+// config keeps its settings, its logs and WebView2's data: config\commander.
+// It is not the configuration folder itself, as every *.toml directly in
+// that folder is read as a layout.
+func portableHome(config string) string {
+	return filepath.Join(config, portableOwn)
+}
+
+// samePath reports whether a and b name the same folder: compared absolute,
+// cleaned and without regard to case, as Windows does.
+func samePath(a, b string) bool {
+	aa, err := filepath.Abs(a)
+	if err != nil {
+		return false
+	}
+	bb, err := filepath.Abs(b)
+	if err != nil {
+		return false
+	}
+	return strings.EqualFold(filepath.Clean(aa), filepath.Clean(bb))
+}

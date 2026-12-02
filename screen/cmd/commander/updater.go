@@ -59,6 +59,11 @@ type updater struct {
 	start func(exe string, args []string) error
 	// stop asks the loop to stop cleanly (installOffer calls it).
 	stop func()
+	// appsList writes the version that was installed, a tag such as
+	// v0.2.0, into Windows' apps list when the installer put this Commander
+	// there; ok is false for a portable or bare Commander, which has no
+	// entry. nil: there is none.
+	appsList func(tag string) (ok bool, err error)
 
 	// current is the running version, exe the running program's real path
 	// and dir the configuration folder the restarted Commander gets.
@@ -287,15 +292,24 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 	u.mu.Unlock()
 	u.swapMu.Unlock()
 	u.logf("Commander %s is in place; the old program is kept as %s", rel.Tag, u.exe+".old")
-	return func() error { return u.restartWith(undo) }, nil
+	return func() error { return u.restartWith(undo, rel.Tag) }, nil
 }
 
-// restartWith starts the new program; if that fails it undoes the swap and
-// starts the old one. The error says what went wrong, also when the old
-// program could be started instead.
-func (u *updater) restartWith(undo func() error) error {
+// restartWith starts the new program, version tag; if that fails it undoes
+// the swap and starts the old one. The error says what went wrong, also when
+// the old program could be started instead. Once the new program has
+// started, an installed Commander's entry in the apps list gets its version;
+// a failure there is only logged.
+func (u *updater) restartWith(undo func() error, tag string) error {
 	err := u.start(u.exe, []string{u.dir, "--updated-from", u.current})
 	if err == nil {
+		if u.appsList != nil {
+			if ok, err := u.appsList(tag); err != nil {
+				u.logf("the apps list still shows the old version: %v", err)
+			} else if ok {
+				u.logf("the apps list shows %s", tag)
+			}
+		}
 		return nil
 	}
 	err = fmt.Errorf("starting the new Commander: %w", err)

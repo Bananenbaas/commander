@@ -432,12 +432,23 @@ func TestSaveSettingsAppliesOnlyGivenFields(t *testing.T) {
 	if m["checkUpdates"] != true || m["startWithWindows"] != false || m["theme"] != "light" {
 		t.Errorf("m: %v", m)
 	}
-	if m["folder"] == "" || m["logPath"] != "/logs/commander.log" {
+	if m["folder"] == "" || m["logPath"] != "/logs/commander.log" || m["portable"] != false {
 		t.Errorf("m: %v", m)
 	}
 	m = call(t, s, "saveSettings", `{"startWithWindows":true,"theme":"dark"}`)
 	if !f.autostart || f.theme != "dark" || m["theme"] != "dark" {
 		t.Errorf("f: %+v m: %v", f, m)
+	}
+}
+
+// A portable Commander says so in its settings, for the line in Settings.
+func TestSettingsSayPortable(t *testing.T) {
+	f := &fake{theme: "light"}
+	d := f.deps(writeFolder(t))
+	d.Portable = true
+	s := newService(t, d)
+	if m := call(t, s, "settings", ""); m["portable"] != true {
+		t.Errorf("settings: %v, want portable", m)
 	}
 }
 

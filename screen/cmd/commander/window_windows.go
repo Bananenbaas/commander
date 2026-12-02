@@ -347,12 +347,13 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		Open: shellOpen,
 		// A save the KB7 takes can change the game profiles, which the
 		// DisplayPad follows too.
-		Reload:  func() { sup.Reload(); padReload() },
-		Apply:   func() { sup.Apply(); padReload() },
-		Mixer:   mixerOf(sup.Audio, served),
-		Running: procs.List,
-		LogPath: appdata.LogPath(),
-		Logf:    logf,
+		Reload:   func() { sup.Reload(); padReload() },
+		Apply:    func() { sup.Apply(); padReload() },
+		Mixer:    mixerOf(sup.Audio, served),
+		Running:  procs.List,
+		LogPath:  appdata.LogPath(),
+		Portable: appdata.Portable() != "",
+		Logf:     logf,
 
 		DefaultsInfo:      func() (defaults.Info, bool, error) { return defaultsOf(dir) },
 		RestoreDefaults:   sup.RestoreDefaults,

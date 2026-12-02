@@ -2068,6 +2068,9 @@
   }
 
   function settingsPage() {
+    // The line under the configuration folder of a portable Commander, as
+    // the owner approved it in docs/design/installer-portable.md.
+    var PORTABLE_NOTE = "Portable: Commander keeps its settings and log in this folder.";
     var out = head("Settings");
     var s = app.settings;
     if (!s) {
@@ -2130,6 +2133,9 @@
       run("openFolder", "openFolder", undefined, function () {});
     }));
     folder.appendChild(row);
+    if (s.portable === true) {
+      folder.appendChild(el("p", "note", PORTABLE_NOTE));
+    }
     folder.appendChild(noteLine("openFolder"));
     fc.appendChild(folder);
 
