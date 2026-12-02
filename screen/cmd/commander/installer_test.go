@@ -24,7 +24,8 @@ func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 // privacyStatement is the statement of docs/design/installer-portable.md.
 const privacyStatement = "Commander contacts one service by itself: GitHub, to check for a newer version. " +
-	"The check is off until you switch it on in Settings or the tray menu, and you can switch it off again at any time. " +
+	"The installer asks whether to check for updates, with the box ticked. You can switch it off in Settings at any time. " +
+	"A Commander not installed by the Setup (the portable zip or the bare program) has the check off until you switch it on in Settings or the tray menu. " +
 	"The request carries only the name and version of Commander. Commander sends no usage data and no crash reports. " +
 	"Every download of this release is built by GitHub Actions from the public source code."
 
@@ -73,6 +74,8 @@ func TestInstallerScript(t *testing.T) {
 		"' holds your buttons, pictures and the saved default settings of your devices. It goes to the Recycle Bin.'",
 		"'Delete folder'",
 		"'Keep folder'",
+		"'Also delete Commander''s settings and logs'",
+		"OwnBox.Checked := False;",
 		"Form.ActiveControl := KeepButton;",
 		"UninstalledAll=Commander has been uninstalled.\n",
 	} {

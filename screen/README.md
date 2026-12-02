@@ -119,8 +119,9 @@ Right-click the icon for the menu:
 - **Start with Windows**: ticked, Commander starts when you sign in, on the
   folder it uses now.
 - **Check for updates**: ticked, Commander looks for a newer release about a
-  minute after it starts and once a day after that. Off by default; a check
-  that fails is only written to the log.
+  minute after it starts and once a day after that. The installer asks
+  about it, with the box ticked; a Commander not installed by the Setup has
+  it off until you tick it. A check that fails is only written to the log.
 - **Check now**: looks at once, ticked or not, and says the result in a
   balloon. A build without a version (`dev`) says it is a development build.
 - **Update to v...**: shown only when a newer release was found. A balloon

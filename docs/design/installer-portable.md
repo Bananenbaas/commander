@@ -247,28 +247,39 @@ the text fields carry it. The Setup gets the same through Inno's
 ## Uninstall
 
 Inno's uninstaller (`{app}\unins000.exe`, also reached from the apps list)
-first checks the mutex, as Setup does, then asks the two questions below.
+first asks its own question, in Inno's box with Windows' Yes and No buttons,
+then checks the mutex, as Setup does, then asks the second question below.
 
 Removed: `{app}\commander.exe`, `.old` and `.new`, the licence texts, the
 uninstaller itself and the `{app}` folder when empty; the Start menu
 shortcut; the uninstall key; the Run value `Commander`, only when it names
-`{app}\commander.exe`; `%APPDATA%\Commander` (settings) and
-`%LOCALAPPDATA%\Commander` (logs, WebView2 data).
+`{app}\commander.exe`.
 
-Kept unless the player chooses otherwise: the configuration folder. It holds
-buttons, pictures and the saved default settings of each device, which
-nothing else has. The question shows the full path, and its focus is on
-Keep folder. Deleted folders go to the Recycle Bin (`SHFileOperation` with
-undo, from the uninstaller's script), so a wrong click can be undone.
+Kept unless the player chooses otherwise: the configuration folder, and
+`%APPDATA%\Commander` (settings) and `%LOCALAPPDATA%\Commander` (logs,
+WebView2 data). The configuration folder holds buttons, pictures and the
+saved default settings of each device, which nothing else has. The second
+question shows its full path, and its focus is on Keep folder; a checkbox on
+it, off, also deletes Commander's settings and logs. Deleted folders go to
+the Recycle Bin (`SHFileOperation` with undo, from the uninstaller's
+script), so a wrong click can be undone. At the end Inno shows its fixed
+"Commander has been uninstalled.", without the path of a kept folder.
 
-## Privacy statement (proposed)
+## Privacy statement
 
 > Commander contacts one service by itself: GitHub, to check for a newer
-> version. The check is off until you switch it on in Settings or the tray
-> menu, and you can switch it off again at any time. The request carries
-> only the name and version of Commander. Commander sends no usage data and
-> no crash reports. Every download of this release is built by GitHub
-> Actions from the public source code.
+> version. The installer asks whether to check for updates, with the box
+> ticked. You can switch it off in Settings at any time. A Commander not
+> installed by the Setup (the portable zip or the bare program) has the
+> check off until you switch it on in Settings or the tray menu. The request
+> carries only the name and version of Commander. Commander sends no usage
+> data and no crash reports. Every download of this release is built by
+> GitHub Actions from the public source code.
+
+The sentences on the installer's question were decided on 2026-12-02, to
+match decision 2: the Setup ticks the box, while `check_updates` is false
+when missing, so the portable zip and the bare program start with the check
+off.
 
 Shown on the installer's first page, in the README and in the portable
 `README.txt`. Before it ships: confirm that the WebView2 window makes no
@@ -313,13 +324,13 @@ default.
 | Cancel question | Stop installing Commander? Nothing has been installed yet. Buttons: Stop, Continue |
 | Commander running (Setup) | Commander is running. Quit it from its icon in the notification area, then choose OK. |
 | Folder cannot be made | Could not create the folder {path}. Choose another folder. |
-| Uninstall question 1 | Uninstall Commander? The program, its shortcut and Start with Windows are removed. Buttons: Uninstall, Cancel |
+| Uninstall question 1 | Uninstall Commander? The program, its shortcut and Start with Windows are removed. Inno's own box, buttons: Yes, No (Windows' buttons) |
 | Uninstall question 2, instruction | Also delete your configuration folder? |
 | Uninstall question 2, text | {path} holds your buttons, pictures and the saved default settings of your devices. It goes to the Recycle Bin. |
+| Uninstall question 2, checkbox | Also delete Commander's settings and logs (off) |
 | Uninstall question 2, buttons | Delete folder, Keep folder (focus on Keep folder) |
 | Commander running (uninstall) | Commander is running. Quit it from its icon in the notification area, then choose OK. |
-| Uninstall done | Commander has been uninstalled. |
-| Uninstall done, folder kept | Commander has been uninstalled. Your configuration folder is still in {path}. |
+| Uninstall done | Commander has been uninstalled. (Inno's fixed message, also when the folder is kept; no path) |
 | Apps list name / publisher | Commander / Bananenbaas |
 | Portable `README.txt` | Commander, portable. Start commander.exe. Commander keeps your buttons, pictures and settings in the config folder next to it, and its log in config\commander. To move Commander, move this whole folder. Start with Windows is off; switch it on in Commander's Settings. Updates replace commander.exe in this folder. Then the privacy statement. |
 | Commander: Settings, under Configuration folder (new) | Portable: Commander keeps its settings and log in this folder. (portable only) |
@@ -379,6 +390,18 @@ this folder...") stay as they are: all three kinds of install can update.
 6. VERSIONINFO as in the table above; the device test gets the helmet icon.
 7. Settings shows a "Portable" line for the portable version.
 
+Decided later on 2026-12-02, after the build:
+
+8. The privacy statement says that the installer asks about the update
+   check with the box ticked, and that it can be switched off in Settings
+   at any time.
+9. The uninstaller's first question is Inno's own box with Windows' Yes and
+   No buttons.
+10. The end message is Inno's fixed "Commander has been uninstalled.",
+    without the path of the kept folder.
+11. The checkbox "Also delete Commander's settings and logs" on the second
+    question is approved.
+
 Inno Setup's licence (jrsoftware.org/files/is/license.txt, read
 2026-12-02): free for non-commercial use, also on CI; commercial users (for
 profit, or over USD 5000 a year, donations included) are asked, not
@@ -416,18 +439,17 @@ required, to buy a licence. No conditions on the installers it builds.
 - **Installer.** `installer/commander.iss` for Inno Setup 6.7.4, pinned in
   the workflow by URL and SHA-256. The update check sits on the Start with
   Windows page as a second checkbox, "Check for updates", with the first
-  and third sentences of the privacy statement under it; that page has no
+  sentence of the privacy statement and the one on the request under it;
+  that page has no
   subheading. A first install ticks both boxes; a reinstall follows the Run
   value and `check_updates` in the settings.
-- **Uninstall, deviations from the texts above.** Inno's uninstaller asks
-  its own Yes/No question (`ConfirmUninstall`) before it checks the mutex,
-  so the first question has Yes and No, not Uninstall and Cancel. At the
-  end it always shows its own `UninstalledAll` ("Commander has been
-  uninstalled."), so "folder kept" with the path cannot be shown. The
-  second question is a form of the script: the approved text and path,
-  Delete folder and Keep folder (focus and Enter on Keep folder), and a
-  checkbox "Also delete Commander's settings and logs" (decision 3, a text
-  not in the table above), off. Without a usable folder in the settings
+- **Uninstall.** Inno's uninstaller asks its own Yes/No question
+  (`ConfirmUninstall`) before it checks the mutex (decision 9). At the end
+  it always shows its own `UninstalledAll` ("Commander has been
+  uninstalled.", decision 10). The second question is a form of the
+  script: the approved text and path, Delete folder and Keep folder (focus
+  and Enter on Keep folder), and the checkbox "Also delete Commander's
+  settings and logs" (decisions 3 and 11), off. Without a usable folder in the settings
   (missing, not a full path, a drive, the user's own folders or the
   program's) and in a silent uninstall, the form is not shown and only the
   program goes. What is deleted goes to the Recycle Bin through
@@ -439,9 +461,6 @@ required, to buy a licence. No conditions on the installers it builds.
 
 Still open:
 
-- The privacy statement says the update check is off until switched on,
-  while the installer ticks it by default (decision 2). The text is kept as
-  approved; one of the two is to be changed.
 - The WebView2 check of "Privacy statement" above is not done.
 - Compiling the script, installing Inno Setup on the runner, the zip, and
   the uninstaller's form and Recycle Bin are first seen when the workflow
