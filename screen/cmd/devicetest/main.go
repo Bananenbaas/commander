@@ -193,7 +193,9 @@ func parseDevices(s string, n int) []int {
 		}
 		return all
 	}
-	fields := strings.Fields(s)
+	// Commas between the numbers count as spaces: "1, 3" is a common way
+	// to write a list.
+	fields := strings.Fields(strings.ReplaceAll(s, ",", " "))
 	if len(fields) == 0 {
 		return nil
 	}

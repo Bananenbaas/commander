@@ -180,7 +180,8 @@ while nothing said how to attach the file, so issues arrived without it.
 
 - The list stays as it is. The question takes one number, several numbers
   with spaces between them (`1 3 5`), or `all` (any case, spaces around it
-  ignored). A number given twice counts once, and the devices are read in
+  ignored). Commas count as spaces (`1, 3`), as many people write a list
+  that way. A number given twice counts once, and the devices are read in
   the order of the list. Anything else gets the wrong-input text and the
   question again; the end of the input ends the program.
 - Every device chosen is read, one after the other, into one report file.

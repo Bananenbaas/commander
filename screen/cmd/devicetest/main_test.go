@@ -379,7 +379,7 @@ func TestOneDeviceWithDifferentlyNamedCollections(t *testing.T) {
 
 func TestAskDevices(t *testing.T) {
 	var out bytes.Buffer
-	sc := bufio.NewScanner(strings.NewReader("0\nabc\n+1\n3\n\n1,2\nall 2\n1 x\n 2 \n"))
+	sc := bufio.NewScanner(strings.NewReader("0\nabc\n+1\n3\n\n1;2\nall 2\n1 x\n 2 \n"))
 	got, ok := askDevices(sc, &out, 2)
 	if !ok || !slices.Equal(got, []int{2}) {
 		t.Fatalf("askDevices = %v, %v, want [2], true", got, ok)
@@ -415,7 +415,10 @@ func TestParseDevices(t *testing.T) {
 		{"6", nil},
 		{"1 6", nil},
 		{"01", nil},
-		{"1,3", nil},
+		{"1,3", []int{1, 3}},
+		{"1, 3, 5", []int{1, 3, 5}},
+		{",", nil},
+		{"1,,x", nil},
 		{"all 1", nil},
 		{"a l l", nil},
 	} {
@@ -646,7 +649,7 @@ func TestRunSeveralDevices(t *testing.T) {
 	sys.wait = time.Millisecond
 	var out bytes.Buffer
 	// A wrong answer first, then the three in another order, one twice.
-	if code := run(strings.NewReader("1, 2\n3 1 2 1\ny\n\n"), &out, sys); code != 0 {
+	if code := run(strings.NewReader("1 and 2\n3, 1 2 1\ny\n\n"), &out, sys); code != 0 {
 		t.Errorf("exit code %d", code)
 	}
 	name := "devicetest-2026-12-01-1403.txt"
