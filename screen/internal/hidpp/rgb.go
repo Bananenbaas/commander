@@ -15,7 +15,9 @@ const FeatureRGBEffects uint16 = 0x8071
 // itself or the effect's position, then 00. Function 1 lights a zone with
 // an effect, as G HUB sent it to our G703 in a USB capture on 2026-12-02.
 // No other function is sent: the lighting the mouse keeps is written in
-// the profile sector only.
+// the profile sector only. Nothing calls ZoneEffects and SetZoneEffect
+// now: they are kept for live effects in host mode, as in onboard mode a
+// zone effect does nothing visible (measured 2026-12-04).
 const (
 	rgbInfo       = 0
 	rgbZoneEffect = 1
@@ -71,7 +73,8 @@ func (d *Device) ZoneEffects(zone byte) ([]uint16, error) {
 
 // SetZoneEffect lights a zone with the effect at position in its list
 // (8071 function 1): the zone, the position, the ten parameter bytes and
-// 01, as G HUB sends it. The mouse shows it at once and keeps nothing.
+// 01, as G HUB sends it in host mode. The mouse keeps nothing of it. In
+// onboard mode it does nothing visible (measured 2026-12-04).
 func (d *Device) SetZoneEffect(zone, position byte, params [ZoneEffectParams]byte) error {
 	ix, err := d.Feature(FeatureRGBEffects)
 	if err != nil {

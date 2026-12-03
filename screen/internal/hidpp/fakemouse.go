@@ -62,6 +62,7 @@ type FakeMouse struct {
 
 	mu         sync.Mutex
 	requests   []Request
+	modesSet   []byte
 	transports []*Fake
 	pending    *pendingWrite
 }
@@ -156,8 +157,18 @@ func (m *FakeMouse) Requests() []Request {
 	return slices.Clone(m.requests)
 }
 
-// Writes returns the requests that change the mouse: functions 3, 6, 7 and
-// 8 of the onboard profiles.
+// ModesSet returns the onboard modes the mouse took (function 1 of the
+// onboard profiles), in order. A request that failed or got no answer is
+// not among them.
+func (m *FakeMouse) ModesSet() []byte {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.modesSet)
+}
+
+// Writes returns the requests that change what the mouse keeps or which
+// profile it uses: functions 3, 6, 7 and 8 of the onboard profiles. The
+// mode changes of function 1 are in ModesSet.
 func (m *FakeMouse) Writes() []Request {
 	var out []Request
 	for _, r := range m.Requests() {
@@ -284,13 +295,20 @@ func (m *FakeMouse) handle(id uint16, fn byte, p [16]byte) ([]byte, byte) {
 	return nil, codeInvalidFunction
 }
 
-// onboard answers the onboard profiles feature. It has no answer for
-// function 1: the mode never changes.
+// onboard answers the onboard profiles feature. Function 1 sets Mode to
+// 01 or 02 and is recorded for ModesSet; another value is refused.
 func (m *FakeMouse) onboard(fn byte, p [16]byte) ([]byte, byte) {
 	sector := uint16(p[0])<<8 | uint16(p[1])
 	switch fn {
 	case onboardDescription:
 		return m.Description[:], 0
+	case onboardSetMode:
+		if p[0] != ModeOnboard && p[0] != ModeHost {
+			return nil, codeInvalidArgument
+		}
+		m.Mode = p[0]
+		m.modesSet = append(m.modesSet, p[0])
+		return nil, 0
 	case onboardMode:
 		return []byte{m.Mode}, 0
 	case onboardCurrent:

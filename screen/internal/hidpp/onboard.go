@@ -2,14 +2,19 @@
 
 package hidpp
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
 
 // The functions of the onboard profiles feature (8100) this package sends,
 // as libratbag numbers them. Function 1, which sets the onboard mode, is
-// left out on purpose: Commander never takes the mouse out of the mode it
-// is in.
+// sent by ReloadProfile only: to host mode and straight back to onboard
+// mode, so the mouse loads its profile again. Nothing else sets the mode,
+// and the mouse never stays in host mode.
 const (
 	onboardDescription = 0
+	onboardSetMode     = 1
 	onboardMode        = 2
 	onboardSelect      = 3
 	onboardCurrent     = 4
@@ -71,6 +76,45 @@ func (d *Device) OnboardMode() (byte, error) {
 		return 0, err
 	}
 	return r[0], nil
+}
+
+// ErrHostMode is wrapped by an error of ReloadProfile after which the mouse
+// may be in host mode: the request for host mode was sent and was not
+// refused, and the mouse did not confirm the way back.
+var ErrHostMode = errors.New("hidpp: the mouse may be in host mode")
+
+// ReloadProfile makes the mouse load its profile again: the onboard mode
+// set to host and straight back to onboard (function 1 with 02, then with
+// 01), as G HUB does each time it hands the mouse back. On our G703 this
+// puts the lamps right at once after a profile write and a select
+// (measured 2026-12-04); for an instant they can show the other way round.
+// Call it only while the mouse is in onboard mode.
+//
+// The mouse must not be left in host mode: when the way back fails it is
+// sent once more. An error that wraps ErrHostMode means the mouse may be
+// in host mode; any other error means the mode was not changed.
+func (d *Device) ReloadProfile() error {
+	ix, err := d.onboard()
+	if err != nil {
+		return err
+	}
+	if _, err := d.Request(ix, onboardSetMode, ModeHost); err != nil {
+		err = fmt.Errorf("hidpp: reload the profile, to host mode: %w", err)
+		var refused *Error
+		if errors.As(err, &refused) {
+			return err
+		}
+		// No answer: the mouse may have taken the request all the same.
+		return fmt.Errorf("%w: %w", ErrHostMode, err)
+	}
+	_, err = d.Request(ix, onboardSetMode, ModeOnboard)
+	if err != nil {
+		_, err = d.Request(ix, onboardSetMode, ModeOnboard)
+	}
+	if err != nil {
+		return fmt.Errorf("%w: hidpp: reload the profile, back to onboard mode, sent twice: %w", ErrHostMode, err)
+	}
+	return nil
 }
 
 // CurrentProfile reads the sector of the profile in use (function 4).

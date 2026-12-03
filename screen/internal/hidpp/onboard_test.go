@@ -64,6 +64,106 @@ func TestOnboardModeAndProfile(t *testing.T) {
 	}
 }
 
+// setModes returns the parameters of the requests that set the onboard
+// mode, in order, the failed ones included.
+func setModes(m *FakeMouse) [][16]byte {
+	var out [][16]byte
+	for _, r := range onboard(m) {
+		if r.Function == 1 {
+			out = append(out, r.Params)
+		}
+	}
+	return out
+}
+
+func TestReloadProfile(t *testing.T) {
+	m := NewFakeMouse()
+	if err := m.Device().ReloadProfile(); err != nil {
+		t.Fatal(err)
+	}
+	if m.Mode != ModeOnboard {
+		t.Fatalf("mode %02x after the reload", m.Mode)
+	}
+	if got := setModes(m); len(got) != 2 || got[0] != params(0x02) || got[1] != params(0x01) {
+		t.Fatalf("the mode was set with % x, want 02 then 01", got)
+	}
+	// The whole reports, after the feature lookup.
+	w := m.Transports()[0].Written()
+	if len(w) != 3 || !bytes.Equal(w[1], long(0x11, 0x01, 0x08, 0x1a, 0x02)) || !bytes.Equal(w[2], long(0x11, 0x01, 0x08, 0x1a, 0x01)) {
+		t.Fatalf("written % x", w)
+	}
+	if len(m.Writes()) != 0 {
+		t.Fatal("the reload wrote or selected")
+	}
+}
+
+// The way back that fails is sent once more: the mouse is not left in host
+// mode.
+func TestReloadProfileSendsTheWayBackOnceMore(t *testing.T) {
+	m := NewFakeMouse()
+	m.Fail = map[int]byte{2: 4} // the lookup, 02, then the first 01
+	if err := m.Device().ReloadProfile(); err != nil {
+		t.Fatal(err)
+	}
+	if m.Mode != ModeOnboard {
+		t.Fatalf("mode %02x after the reload", m.Mode)
+	}
+	if got := setModes(m); len(got) != 3 || got[0] != params(0x02) || got[1] != params(0x01) || got[2] != params(0x01) {
+		t.Fatalf("the mode was set with % x, want 02, 01 and 01", got)
+	}
+}
+
+// When the way back fails twice the error says that the mouse may be in
+// host mode, and it is not sent a third time.
+func TestReloadProfileThatCannotGoBack(t *testing.T) {
+	m := NewFakeMouse()
+	m.Fail = map[int]byte{2: 4, 3: 4}
+	err := m.Device().ReloadProfile()
+	var e *Error
+	if !errors.Is(err, ErrHostMode) || !errors.As(err, &e) || e.Code != 4 {
+		t.Fatalf("err = %v, want ErrHostMode around error code 4", err)
+	}
+	if got := setModes(m); len(got) != 3 {
+		t.Fatalf("the mode was set %d times, want 3", len(got))
+	}
+	if m.Mode != ModeHost {
+		t.Fatalf("the fake is in mode %02x", m.Mode)
+	}
+}
+
+// A request for host mode that the mouse refuses changes nothing, and
+// nothing more is sent.
+func TestReloadProfileRefused(t *testing.T) {
+	m := NewFakeMouse()
+	m.Fail = map[int]byte{1: 5}
+	err := m.Device().ReloadProfile()
+	var e *Error
+	if !errors.As(err, &e) || e.Code != 5 || errors.Is(err, ErrHostMode) {
+		t.Fatalf("err = %v, want error code 5 without ErrHostMode", err)
+	}
+	if got := setModes(m); len(got) != 1 || m.Mode != ModeOnboard {
+		t.Fatalf("the mode was set %d times, mode %02x", len(got), m.Mode)
+	}
+}
+
+// A request for host mode that gets no answer may have been taken: the
+// error says so, and the mouse is not asked again.
+func TestReloadProfileWithoutAnAnswer(t *testing.T) {
+	m := NewFakeMouse()
+	d := m.Device()
+	if _, err := d.Feature(FeatureOnboardProfiles); err != nil {
+		t.Fatal(err)
+	}
+	m.Silent = true
+	err := d.ReloadProfile()
+	if !errors.Is(err, ErrHostMode) || !errors.Is(err, ErrTimeout) {
+		t.Fatalf("err = %v, want ErrHostMode around ErrTimeout", err)
+	}
+	if got := setModes(m); len(got) != 1 {
+		t.Fatalf("the mode was set %d times, want 1", len(got))
+	}
+}
+
 func TestReadSectorOffsets(t *testing.T) {
 	m := NewFakeMouse()
 	m.Sectors[1] = pattern(255)

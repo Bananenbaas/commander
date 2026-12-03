@@ -15,7 +15,7 @@ var allowed = map[uint16][]byte{
 	0x0000:                 {0, 1},
 	FeatureSet:             {0, 1},
 	FeatureName:            {0, 1},
-	FeatureOnboardProfiles: {0, 2, 3, 4, 5, 6, 7, 8},
+	FeatureOnboardProfiles: {0, 1, 2, 3, 4, 5, 6, 7, 8}, // 1 only as ReloadProfile sends it: 02, then 01
 	FeatureBatteryVoltage:  {0},
 	FeatureAdjustableDPI:   {0, 1},
 	FeatureReportRate:      {0},
@@ -39,6 +39,7 @@ func TestOnlyKnownRequests(t *testing.T) {
 		"CurrentProfile":     func() { d.CurrentProfile() },
 		"SetCurrentProfile":  func() { d.SetCurrentProfile(1) },
 		"ReadSector":         func() { d.ReadSector(1, 255) },
+		"ReloadProfile":      func() { d.ReloadProfile() },
 		"WriteSector":        func() { d.WriteSector(1, pattern(255)) },
 		"BatteryVoltage":     func() { d.BatteryVoltage() },
 		"SensorCount":        func() { d.SensorCount() },
@@ -116,8 +117,25 @@ func TestOnlyKnownRequests(t *testing.T) {
 				}
 			}
 		}
-		if r.Feature == FeatureOnboardProfiles && r.Function == 1 {
-			t.Error("the onboard mode was set")
+	}
+	// The onboard mode is set only to host and straight back: the two
+	// requests of ReloadProfile, one after the other, and nothing else.
+	var modes [][16]byte
+	for i, r := range m.Requests() {
+		if r.Feature != FeatureOnboardProfiles || r.Function != 1 {
+			continue
 		}
+		modes = append(modes, r.Params)
+		if r.Params[0] == ModeHost {
+			if next := m.Requests()[i+1:]; len(next) == 0 || next[0].Feature != FeatureOnboardProfiles || next[0].Function != 1 {
+				t.Error("the request for host mode is not followed at once by the way back")
+			}
+		}
+	}
+	if len(modes) != 2 || modes[0] != params(ModeHost) || modes[1] != params(ModeOnboard) {
+		t.Errorf("the onboard mode was set with % x, want 02 then 01", modes)
+	}
+	if m.Mode != ModeOnboard {
+		t.Errorf("the mouse is left in mode %02x", m.Mode)
 	}
 }

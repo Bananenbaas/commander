@@ -67,20 +67,33 @@ func TestFakeMouseStored(t *testing.T) {
 	}
 }
 
-func TestFakeMouseHasNoModeSwitch(t *testing.T) {
+func TestFakeMouseSetsTheMode(t *testing.T) {
 	m := NewFakeMouse()
 	d := m.Device()
 	ix, err := d.Feature(FeatureOnboardProfiles)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = d.Request(ix, 1, ModeHost)
-	var e *Error
-	if !errors.As(err, &e) || e.Code != 7 {
-		t.Fatalf("err = %v, want error code 7", err)
+	if _, err := d.Request(ix, 1, ModeHost); err != nil || m.Mode != ModeHost {
+		t.Fatalf("mode %d, %v", m.Mode, err)
 	}
-	if m.Mode != ModeOnboard {
-		t.Fatalf("mode %d", m.Mode)
+	if mode, err := d.OnboardMode(); err != nil || mode != ModeHost {
+		t.Fatalf("mode read %d, %v", mode, err)
+	}
+	if _, err := d.Request(ix, 1, ModeOnboard); err != nil || m.Mode != ModeOnboard {
+		t.Fatalf("mode %d, %v", m.Mode, err)
+	}
+	// A mode that does not exist is refused and not recorded.
+	_, err = d.Request(ix, 1, 0x03)
+	var e *Error
+	if !errors.As(err, &e) || e.Code != 2 || m.Mode != ModeOnboard {
+		t.Fatalf("mode %d, err = %v, want error code 2", m.Mode, err)
+	}
+	if got := m.ModesSet(); !bytes.Equal(got, []byte{ModeHost, ModeOnboard}) {
+		t.Fatalf("modes set % x", got)
+	}
+	if len(m.Writes()) != 0 {
+		t.Fatal("a mode change counted as a write")
 	}
 }
 
