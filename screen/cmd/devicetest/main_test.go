@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -376,24 +377,51 @@ func TestOneDeviceWithDifferentlyNamedCollections(t *testing.T) {
 	}
 }
 
-func TestAskNumber(t *testing.T) {
+func TestAskDevices(t *testing.T) {
 	var out bytes.Buffer
-	sc := bufio.NewScanner(strings.NewReader("0\nabc\n+1\n3\n\n 2 \n"))
-	n, ok := askNumber(sc, &out, 2)
-	if !ok || n != 2 {
-		t.Fatalf("askNumber = %d, %v, want 2, true", n, ok)
+	sc := bufio.NewScanner(strings.NewReader("0\nabc\n+1\n3\n\n1,2\nall 2\n1 x\n 2 \n"))
+	got, ok := askDevices(sc, &out, 2)
+	if !ok || !slices.Equal(got, []int{2}) {
+		t.Fatalf("askDevices = %v, %v, want [2], true", got, ok)
 	}
-	want := textWhich + "\n" + strings.Repeat("Type a number from 1 to 2.\n", 5)
+	want := textWhich + "\n" + strings.Repeat("Type numbers from 1 to 2 with spaces between them, or all.\n", 8)
 	if out.String() != want {
 		t.Errorf("output %q, want %q", out.String(), want)
 	}
 
 	out.Reset()
-	if _, ok := askNumber(bufio.NewScanner(strings.NewReader("10\n")), &out, 9); ok {
-		t.Error("the end of the input gave a number")
+	if _, ok := askDevices(bufio.NewScanner(strings.NewReader("10\n")), &out, 9); ok {
+		t.Error("the end of the input gave devices")
 	}
-	if !strings.Contains(out.String(), "Type a number from 1 to 9.\n") {
+	if !strings.Contains(out.String(), "Type numbers from 1 to 9 with spaces between them, or all.\n") {
 		t.Errorf("output %q", out.String())
+	}
+}
+
+func TestParseDevices(t *testing.T) {
+	for _, c := range []struct {
+		in   string
+		want []int
+	}{
+		{"3", []int{3}},
+		{"1 3 5", []int{1, 3, 5}},
+		{"5 1 3", []int{1, 3, 5}},
+		{"  4\t2   2 4 ", []int{2, 4}},
+		{"all", []int{1, 2, 3, 4, 5}},
+		{" ALL ", []int{1, 2, 3, 4, 5}},
+		{"All", []int{1, 2, 3, 4, 5}},
+		{"", nil},
+		{"0", nil},
+		{"6", nil},
+		{"1 6", nil},
+		{"01", nil},
+		{"1,3", nil},
+		{"all 1", nil},
+		{"a l l", nil},
+	} {
+		if got := parseDevices(c.in, 5); !slices.Equal(got, c.want) {
+			t.Errorf("parseDevices(%q) = %v, want %v", c.in, got, c.want)
+		}
 	}
 }
 
@@ -403,6 +431,10 @@ func testSystem(t *testing.T, open func(vendor, product uint16) (hidpp.Transport
 		openHIDPP: open,
 		openURL: func(u string) error {
 			*opened = append(*opened, u)
+			return nil
+		},
+		showFile: func(path string) error {
+			*opened = append(*opened, "file "+path)
 			return nil
 		},
 		windows: "Windows 10.0.26200",
@@ -427,29 +459,30 @@ func TestRunReceiver(t *testing.T) {
 	if code != 0 {
 		t.Errorf("exit code %d", code)
 	}
-	name := "devicetest-046d-c539-2026-12-01.txt"
-	saved, err := os.ReadFile(filepath.Join(sys.dir, name))
+	name := "devicetest-2026-12-01-1403.txt"
+	path := filepath.Join(sys.dir, name)
+	saved, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	o := out.String()
-	for _, want := range []string{
-		textTitle + "\n" + textIntro + "\n\n" + textList + "\n1. Test device (1234:5678)\n2. USB Receiver (046d:c539)\n\n" + textWhich + "\n",
-		"Reading the USB Receiver. Do not unplug it.\n",
-		"The report is below. It is saved as " + name + " next to this program.\n\n" + string(saved),
-		textAsk + "\n",
-		textEnd + "\n",
-	} {
-		if !strings.Contains(o, want) {
-			t.Errorf("output lacks %q", want)
-		}
-	}
-	if strings.Contains(o, textNoAnswer) {
-		t.Error("said the device did not answer")
+	wantOut := textTitle + "\n" + textIntro + "\n\n" + textList + "\n1. Test device (1234:5678)\n2. USB Receiver (046d:c539)\n\n" + textWhich + "\n" +
+		"\n" +
+		"Reading device 1 of 1: the USB Receiver. Do not unplug it.\n" +
+		"USB Receiver (046d:c539): read.\n" +
+		"\n" +
+		"The report of 1 device is saved as " + name + " next to this program.\n" +
+		"\n" +
+		textAsk + "\n" +
+		textShown + "\n" +
+		"\n" +
+		textEnd + "\n"
+	if o != wantOut {
+		t.Errorf("output:\n%s\nwant:\n%s", o, wantOut)
 	}
 	text := string(saved)
 	for _, want := range []string{
-		"Commander device test dev\nWindows 10.0.26200\nDate 2026-12-01 14:03 +0000\nDevice USB Receiver (046d:c539), release 0000\n",
+		"Commander device test dev\nWindows 10.0.26200\nDate 2026-12-01 14:03 +0000\n\nDevice USB Receiver (046d:c539), release 0000\n",
 		"1. interface 2, collection 1, usage page ff00 usage 0001, input 7, output 7, feature 0 bytes\n",
 		"  name: G703 LIGHTSPEED Wireless Gaming Mouse w/ HERO\n",
 	} {
@@ -457,12 +490,18 @@ func TestRunReceiver(t *testing.T) {
 			t.Errorf("report lacks %q", want)
 		}
 	}
-	if !t.Failed() && len(opened) != 1 {
-		t.Fatalf("opened %q, want one page", opened)
+	if strings.Contains(o, "HID collections") {
+		t.Error("the report is shown in the window")
 	}
-	want := "https://github.com/Bananenbaas/commander/issues/new?body=Device%20test%20report%20attached.%0A%0Adevicetest-046d-c539-2026-12-01.txt&title=Device%20test%3A%20USB%20Receiver%20%28046d%3Ac539%29"
+	if !t.Failed() && len(opened) != 2 {
+		t.Fatalf("opened %q, want the page and the file", opened)
+	}
+	want := "https://github.com/Bananenbaas/commander/issues/new?body=Drag%20the%20report%20file%20here%3A%20devicetest-2026-12-01-1403.txt%0A%0ADevices%3A%0AUSB%20Receiver%20%28046d%3Ac539%29&title=Device%20test%3A%20USB%20Receiver%20%28046d%3Ac539%29"
 	if opened[0] != want {
 		t.Errorf("opened %q, want %q", opened[0], want)
+	}
+	if opened[1] != "file "+path {
+		t.Errorf("showed %q, want the file %q", opened[1], path)
 	}
 	// The serial number of 0003 is never asked for.
 	for _, r := range sentRequests(f, m) {
@@ -497,7 +536,7 @@ func TestRunOtherDeviceSendsNothing(t *testing.T) {
 	}, &opened)
 	var out bytes.Buffer
 	run(strings.NewReader("1\nn\n\n"), &out, sys)
-	saved, err := os.ReadFile(filepath.Join(sys.dir, "devicetest-1234-5678-2026-12-01.txt"))
+	saved, err := os.ReadFile(filepath.Join(sys.dir, "devicetest-2026-12-01-1403.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -581,5 +620,231 @@ func TestRunCouldNotSave(t *testing.T) {
 	}
 	if strings.Contains(o, textAsk) {
 		t.Error("asked to open the page without a file")
+	}
+}
+
+// threeDevices is testCollections plus a third device that gets nothing
+// sent: the list is Test device, USB Receiver, Zeta pad.
+func threeDevices() []device.HIDCollection {
+	return append(testCollections(), device.HIDCollection{
+		Vendor: 0x2222, Product: 0x0001, Name: "Zeta pad", Interface: -1, Number: -1, UsagePage: 0x000c, Usage: 0x0001, InputLen: 4,
+	})
+}
+
+// Three devices in one run, the receiver in the middle silent: the run goes
+// on with the third, and one file holds every part in list order.
+func TestRunSeveralDevices(t *testing.T) {
+	var opened []string
+	silent := &hidpp.Fake{}
+	sys := testSystem(t, func(v, p uint16) (hidpp.Transport, error) {
+		if v != 0x046d || p != 0xc539 {
+			t.Errorf("HID++ opened for %04x:%04x", v, p)
+		}
+		return silent, nil
+	}, &opened)
+	sys.list = func() ([]device.HIDCollection, error) { return threeDevices(), nil }
+	sys.wait = time.Millisecond
+	var out bytes.Buffer
+	// A wrong answer first, then the three in another order, one twice.
+	if code := run(strings.NewReader("1, 2\n3 1 2 1\ny\n\n"), &out, sys); code != 0 {
+		t.Errorf("exit code %d", code)
+	}
+	name := "devicetest-2026-12-01-1403.txt"
+	path := filepath.Join(sys.dir, name)
+	o := out.String()
+	wantOut := textTitle + "\n" + textIntro + "\n\n" + textList + "\n" +
+		"1. Test device (1234:5678)\n2. USB Receiver (046d:c539)\n3. Zeta pad (2222:0001)\n\n" +
+		textWhich + "\n" +
+		"Type numbers from 1 to 3 with spaces between them, or all.\n" +
+		"\n" +
+		"Reading device 1 of 3: the Test device. Do not unplug it.\n" +
+		"Test device (1234:5678): read.\n" +
+		"Reading device 2 of 3: the USB Receiver. Do not unplug it.\n" +
+		"USB Receiver (046d:c539): " + textNoAnswer + "\n" +
+		"Reading device 3 of 3: the Zeta pad. Do not unplug it.\n" +
+		"Zeta pad (2222:0001): read.\n" +
+		"\n" +
+		"The report of 3 devices is saved as " + name + " next to this program.\n" +
+		"\n" +
+		textAsk + "\n" +
+		textShown + "\n" +
+		"\n" +
+		textEnd + "\n"
+	if o != wantOut {
+		t.Errorf("output:\n%s\nwant:\n%s", o, wantOut)
+	}
+	if testing.Verbose() {
+		t.Log(o)
+	}
+
+	saved, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(saved)
+	if n := strings.Count(text, "Commander device test dev\n"); n != 1 {
+		t.Errorf("the header is there %d times", n)
+	}
+	if !strings.HasPrefix(text, "Commander device test dev\nWindows 10.0.26200\nDate 2026-12-01 14:03 +0000\n\nDevice Test device (1234:5678), release 0102\n") {
+		t.Errorf("report starts:\n%s", text)
+	}
+	// Every part as one device's report holds it, in list order.
+	at := 0
+	for _, want := range []string{
+		"\nDevice Test device (1234:5678), release 0102\n",
+		"\nSummary\nTest device (1234:5678), 1 HID collections\n",
+		"\nDevice USB Receiver (046d:c539), release 0000\n",
+		"\nHID++ requests, with the raw answer and the time each took\n",
+		"\nSummary\nUSB Receiver (046d:c539), 2 HID collections\nno HID++ device answered\n",
+		"\nDevice Zeta pad (2222:0001), release 0000\n",
+		"1. usage page 000c usage 0001, input 4, output 0, feature 0 bytes\n",
+		"\nSummary\nZeta pad (2222:0001), 1 HID collections\n",
+	} {
+		i := strings.Index(text[at:], want)
+		if i < 0 {
+			t.Errorf("report lacks %q after byte %d", want, at)
+			continue
+		}
+		at += i + len(want)
+	}
+	if !strings.HasSuffix(text, "\nSummary\nZeta pad (2222:0001), 1 HID collections\n") {
+		t.Error("the report does not end with the last device")
+	}
+	checkNoSerial(t, text)
+	checkNoSerial(t, o)
+	if t.Failed() {
+		t.Log(text)
+	}
+
+	// Only pings went out, to the receiver alone.
+	for _, w := range silent.Written() {
+		if w[2] != 0 || w[3]>>4 != 1 {
+			t.Errorf("sent % x", w)
+		}
+	}
+	if n := len(silent.Written()); n != 7 {
+		t.Errorf("%d pings, want 7", n)
+	}
+
+	if len(opened) != 2 {
+		t.Fatalf("opened %q, want the page and the file", opened)
+	}
+	want := "https://github.com/Bananenbaas/commander/issues/new?" +
+		"body=Drag%20the%20report%20file%20here%3A%20devicetest-2026-12-01-1403.txt%0A%0ADevices%3A%0A" +
+		"Test%20device%20%281234%3A5678%29%0AUSB%20Receiver%20%28046d%3Ac539%29%0AZeta%20pad%20%282222%3A0001%29" +
+		"&title=Device%20test%3A%203%20devices%20%28Test%20device%2C%20USB%20Receiver%2C%20Zeta%20pad%29"
+	if opened[0] != want {
+		t.Errorf("opened %q, want %q", opened[0], want)
+	}
+	if testing.Verbose() {
+		t.Log(opened[0])
+	}
+	if opened[1] != "file "+path {
+		t.Errorf("showed %q, want the file %q", opened[1], path)
+	}
+}
+
+// "all" reads every device; after n nothing is opened.
+func TestRunAllThenNo(t *testing.T) {
+	var opened []string
+	sys := testSystem(t, func(uint16, uint16) (hidpp.Transport, error) {
+		return nil, fmt.Errorf("busy: %w", device.ErrNoReports)
+	}, &opened)
+	sys.list = func() ([]device.HIDCollection, error) { return threeDevices(), nil }
+	var out bytes.Buffer
+	run(strings.NewReader(" All \nn\n\n"), &out, sys)
+	o := out.String()
+	for _, want := range []string{
+		"Reading device 1 of 3: the Test device.",
+		"Reading device 2 of 3: the USB Receiver.",
+		"Reading device 3 of 3: the Zeta pad.",
+		"USB Receiver (046d:c539): read.\n",
+		"The report of 3 devices is saved as devicetest-2026-12-01-1403.txt next to this program.\n",
+	} {
+		if !strings.Contains(o, want) {
+			t.Errorf("output lacks %q", want)
+		}
+	}
+	if strings.Contains(o, textShown) {
+		t.Error("said the folder is open after n")
+	}
+	if len(opened) != 0 {
+		t.Errorf("opened %q after n", opened)
+	}
+	saved, err := os.ReadFile(filepath.Join(sys.dir, "devicetest-2026-12-01-1403.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(saved), "\nDevice "); n != 3 {
+		t.Errorf("%d device parts, want 3", n)
+	}
+}
+
+// When neither the browser nor the folder opens, the address and the full
+// path of the file are shown instead.
+func TestRunNothingOpens(t *testing.T) {
+	var opened []string
+	sys := testSystem(t, nil, &opened)
+	sys.openURL = func(string) error { return errors.New("no browser") }
+	sys.showFile = func(string) error { return errors.New("no explorer") }
+	var out bytes.Buffer
+	run(strings.NewReader("1\ny\n\n"), &out, sys)
+	path := filepath.Join(sys.dir, "devicetest-2026-12-01-1403.txt")
+	want := textAsk + "\n" + issuePage + "?body=Drag%20the%20report%20file%20here%3A%20devicetest-2026-12-01-1403.txt%0A%0ADevices%3A%0ATest%20device%20%281234%3A5678%29&title=Device%20test%3A%20Test%20device%20%281234%3A5678%29\n" +
+		path + "\n\n" + textEnd + "\n"
+	if o := out.String(); !strings.HasSuffix(o, want) || strings.Contains(o, textShown) {
+		t.Errorf("output:\n%s\nwant it to end with:\n%s", o, want)
+	}
+}
+
+func TestIssueURLLength(t *testing.T) {
+	var devs []testDevice
+	for i := range 60 {
+		devs = append(devs, testDevice{Vendor: 0x1234, Product: uint16(i), Name: fmt.Sprintf("A rather long product name %02d", i)})
+	}
+	for _, n := range []int{1, 2, 5, 20, 60} {
+		u := issueURL(devs[:n], "devicetest-2026-12-03-2150.txt")
+		if len(u) >= issueMax {
+			t.Errorf("%d devices: %d characters", n, len(u))
+		}
+		q, err := url.ParseQuery(strings.TrimPrefix(u, issuePage+"?"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		title, body := q.Get("title"), q.Get("body")
+		if !strings.HasPrefix(body, "Drag the report file here: devicetest-2026-12-03-2150.txt\n\nDevices:\nA rather long product name 00 (1234:0000)") {
+			t.Errorf("%d devices: body %q", n, body)
+		}
+		if n == 1 {
+			if title != "Device test: A rather long product name 00 (1234:0000)" {
+				t.Errorf("title %q", title)
+			}
+			continue
+		}
+		prefix := fmt.Sprintf("Device test: %d devices (A rather long product name 00, ", n)
+		if !strings.HasPrefix(title, prefix) || !strings.HasSuffix(title, ")") || strings.Contains(title, "(1234:") {
+			t.Errorf("%d devices: title %q", n, title)
+		}
+		if n <= 5 {
+			// Short enough: every name in the title, every device in the body.
+			if strings.Contains(title, "...") || strings.Contains(body, "...") {
+				t.Errorf("%d devices cut short: %q, %q", n, title, body)
+			}
+			if !strings.HasSuffix(body, fmt.Sprintf("\nA rather long product name %02d (1234:%04x)", n-1, n-1)) {
+				t.Errorf("%d devices: body %q", n, body)
+			}
+		}
+		if n == 60 && (!strings.HasSuffix(title, ", ...)") || !strings.HasSuffix(body, "\n...")) {
+			t.Errorf("60 devices not cut short: %q, %q", title, body)
+		}
+		if t.Failed() {
+			t.Log(u)
+		}
+	}
+	// 20 devices: the names in the title are cut before the list in the body.
+	u := issueURL(devs[:20], "devicetest-2026-12-03-2150.txt")
+	q, _ := url.ParseQuery(strings.TrimPrefix(u, issuePage+"?"))
+	if !strings.HasSuffix(q.Get("title"), ", ...)") || strings.Contains(q.Get("body"), "...") {
+		t.Errorf("20 devices: %q, %q", q.Get("title"), q.Get("body"))
 	}
 }

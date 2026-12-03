@@ -2,9 +2,10 @@
 
 // Command devicetest is the device test, released as
 // commander-devicetest.exe: it lists the connected HID devices, reads the
-// one the tester picks, shows the report and saves it next to the program,
-// and offers to open the page for a new issue, where the tester attaches
-// the file. It writes nothing to any device. A Logitech device gets only
+// ones the tester picks one after the other into one report saved next to
+// the program, and offers to open the page for a new issue and the folder
+// with the report, so the tester drags the file onto the page. It writes
+// nothing to any device. A Logitech device gets only
 // the HID++ reads of its list (allow.go), a Razer keyboard or mouse that
 // OpenRazer lists only the reads of its list (razer.go, razer_products.go);
 // any other device only what Windows keeps about its HID collections.
@@ -33,14 +34,23 @@ const (
 	textIntro     = "This reads what a device says about itself and saves it in a file. It writes nothing to the device."
 	textNoDevices = "No devices found. Plug in the device and start the test again."
 	textList      = "Connected devices:"
-	textWhich     = "Which device do you want to test? Type its number and press Enter."
-	textRange     = "Type a number from 1 to %d."
-	textReading   = "Reading the %s. Do not unplug it."
+	textWhich     = "Which devices do you want to test? Type their numbers with spaces between them (for example 1 3 5), or all, and press Enter."
+	textRange     = "Type numbers from 1 to %d with spaces between them, or all."
+	textReading   = "Reading device %d of %d: the %s. Do not unplug it."
 	textNoAnswer  = "The device did not answer. Switch it on, and close Logitech G HUB if it is running."
-	textDone      = "The report is below. It is saved as %s next to this program."
-	textAsk       = "Open the page to report it on GitHub? You attach the file there. Type y or n and press Enter."
+	textDone      = "The report of %d devices is saved as %s next to this program."
+	textDoneOne   = "The report of 1 device is saved as %s next to this program."
+	textAsk       = "Open the page to report it on GitHub? Type y or n and press Enter."
+	textShown     = "The folder with the report is open. Drag the file into the box on the GitHub page, then press Submit."
 	textEnd       = "Press Enter to close."
 	textNotSaved  = "Could not save the report. It is shown above; copy it from there."
+)
+
+// The line after each device is read: its label, then textRead or the
+// no-answer text for its kind ("G703 LIGHTSPEED (046d:c090): read.").
+const (
+	textDeviceLine = "%s: %s"
+	textRead       = "read."
 )
 
 // textNoAnswerRazer is for a Razer device that does not answer, as
@@ -62,16 +72,19 @@ type system struct {
 	sleep func(time.Duration)
 	// openURL opens a web page in the default browser.
 	openURL func(url string) error
-	windows string    // "Windows 10.0.26200"
-	dir     string    // where the report is saved: the program's folder
-	now     time.Time // the date of the report
+	// showFile opens the folder of a file with the file selected.
+	showFile func(path string) error
+	windows  string    // "Windows 10.0.26200"
+	dir      string    // where the report is saved: the program's folder
+	now      time.Time // the date of the report
 	// clock times each request; wait bounds it (0: the hidpp default).
 	clock func() time.Time
 	wait  time.Duration
 }
 
-// run is the whole test: the list, the question, the reading, the report,
-// the issue page. It returns the exit code.
+// run is the whole test: the list, the question, the reading of each
+// device chosen, the one report, the issue page and the folder with the
+// report. It returns the exit code.
 func run(in io.Reader, out io.Writer, sys system) int {
 	sc := bufio.NewScanner(in)
 	say := func(s string) { fmt.Fprintln(out, s) }
@@ -96,23 +109,34 @@ func run(in io.Reader, out io.Writer, sys system) int {
 		say(l)
 	}
 	say("")
-	n, ok := askNumber(sc, out, len(devs))
+	picked, ok := askDevices(sc, out, len(devs))
 	if !ok {
 		return 1
 	}
-	dev := devs[n-1]
-
-	say("")
-	say(fmt.Sprintf(textReading, dev.title()))
-	text, noAnswer := readDevice(dev, sys)
-	say("")
-	if noAnswer != "" {
-		say(noAnswer)
-		say("")
+	var chosen []testDevice
+	for _, n := range picked {
+		chosen = append(chosen, devs[n-1])
 	}
 
-	name := reportName(dev, sys.now)
-	if err := os.WriteFile(filepath.Join(sys.dir, name), []byte(text), 0o644); err != nil {
+	say("")
+	text := reportHeader(sys)
+	for i, dev := range chosen {
+		say(fmt.Sprintf(textReading, i+1, len(chosen), dev.title()))
+		part, noAnswer := readDevice(dev, sys)
+		text += "\n" + part
+		if noAnswer == "" {
+			noAnswer = textRead
+		}
+		say(fmt.Sprintf(textDeviceLine, dev.label(), noAnswer))
+	}
+	say("")
+
+	name := reportName(sys.now)
+	path := filepath.Join(sys.dir, name)
+	if abs, err := filepath.Abs(path); err == nil {
+		path = abs
+	}
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
 		fmt.Fprint(out, text)
 		say("")
 		say(textNotSaved)
@@ -120,15 +144,23 @@ func run(in io.Reader, out io.Writer, sys system) int {
 		end()
 		return 1
 	}
-	say(fmt.Sprintf(textDone, name))
-	say("")
-	fmt.Fprint(out, text)
+	if len(chosen) == 1 {
+		say(fmt.Sprintf(textDoneOne, name))
+	} else {
+		say(fmt.Sprintf(textDone, len(chosen), name))
+	}
 	say("")
 	if askYes(sc, out) {
-		u := issueURL(dev, name)
+		u := issueURL(chosen, name)
 		if err := sys.openURL(u); err != nil {
 			// No browser opened: the address itself, to copy.
 			say(u)
+		}
+		if sys.showFile != nil && sys.showFile(path) == nil {
+			say(textShown)
+		} else {
+			// No folder opened: where the file is, to find it.
+			say(path)
 		}
 		say("")
 	}
@@ -136,19 +168,50 @@ func run(in io.Reader, out io.Writer, sys system) int {
 	return 0
 }
 
-// askNumber asks which device to test until the answer is a number from 1
-// to n. ok is false when the input ends first.
-func askNumber(sc *bufio.Scanner, out io.Writer, n int) (int, bool) {
+// askDevices asks which devices to test until the answer is one or more
+// numbers from 1 to n with spaces between them, or "all" in any case. It
+// returns the numbers in list order, each once. ok is false when the input
+// ends first.
+func askDevices(sc *bufio.Scanner, out io.Writer, n int) ([]int, bool) {
 	fmt.Fprintln(out, textWhich)
 	for sc.Scan() {
-		var v int
-		s := strings.TrimSpace(sc.Text())
-		if _, err := fmt.Sscan(s, &v); err == nil && fmt.Sprint(v) == s && v >= 1 && v <= n {
-			return v, true
+		if picked := parseDevices(sc.Text(), n); picked != nil {
+			return picked, true
 		}
 		fmt.Fprintf(out, textRange+"\n", n)
 	}
-	return 0, false
+	return nil, false
+}
+
+// parseDevices reads an answer to the question; nil when it is not one.
+func parseDevices(s string, n int) []int {
+	s = strings.TrimSpace(s)
+	if strings.EqualFold(s, "all") {
+		all := make([]int, n)
+		for i := range all {
+			all[i] = i + 1
+		}
+		return all
+	}
+	fields := strings.Fields(s)
+	if len(fields) == 0 {
+		return nil
+	}
+	seen := make([]bool, n+1)
+	for _, f := range fields {
+		var v int
+		if _, err := fmt.Sscan(f, &v); err != nil || fmt.Sprint(v) != f || v < 1 || v > n {
+			return nil
+		}
+		seen[v] = true
+	}
+	var picked []int
+	for v := 1; v <= n; v++ {
+		if seen[v] {
+			picked = append(picked, v)
+		}
+	}
+	return picked
 }
 
 // askYes asks whether to open the issue page until the answer is y or n.

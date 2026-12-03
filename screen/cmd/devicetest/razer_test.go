@@ -289,7 +289,7 @@ func runRazer(t *testing.T, cs []device.HIDCollection, f *fakeRazer) (out, repor
 	if code := run(strings.NewReader("1\nn\n\n"), &o, sys); code != 0 {
 		t.Errorf("exit code %d", code)
 	}
-	name := reportName(groupDevices(cs)[0], sys.now)
+	name := reportName(sys.now)
 	saved, err := os.ReadFile(filepath.Join(sys.dir, name))
 	if err != nil {
 		t.Fatal(err)
@@ -351,7 +351,7 @@ func TestRazerFullRunKeyboard(t *testing.T) {
 	}
 	checkSent(t, f, razerProducts[0x025c])
 	for _, want := range []string{
-		"Reading the Razer BlackWidow V3 Pro. Do not unplug it.\n",
+		"Reading device 1 of 1: the Razer BlackWidow V3 Pro. Do not unplug it.\n",
 		"\nRazer requests (the protocol as OpenRazer describes it), with the raw answer and the time each took\n",
 		"class 00 id 81 args 00 00 interface 2 transaction ff try 1 answer 02 ff 00 00 00 02 00 81 01 02 00 00",
 		"class 0f id 84 args 01 05 interface 2 transaction 9f try 1 answer 02 9f 00 00 00 03 0f 84 01 05 80 00",
@@ -541,7 +541,7 @@ func TestRazerNoAnswer(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			f := &fakeRazer{answer: c.answer}
 			out, text, _ := runRazer(t, razerMouseCollections(), f)
-			if !strings.Contains(out, "\n"+textNoAnswerRazer+"\n") {
+			if !strings.Contains(out, ": "+textNoAnswerRazer+"\n") {
 				t.Errorf("output lacks the Razer no-answer text:\n%s", out)
 			}
 			if strings.Contains(out, textNoAnswer) {

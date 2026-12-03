@@ -5,7 +5,9 @@ package main
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"syscall"
 	"time"
 
 	"golang.org/x/sys/windows"
@@ -26,13 +28,33 @@ func main() {
 		openFeature: func(c device.HIDCollection) (featureTransport, error) {
 			return device.OpenFeature(c.Path)
 		},
-		sleep:   time.Sleep,
-		openURL: openURL,
-		windows: fmt.Sprintf("Windows %d.%d.%d", v.MajorVersion, v.MinorVersion, v.BuildNumber),
-		dir:     dir,
-		now:     time.Now(),
-		clock:   time.Now,
+		sleep:    time.Sleep,
+		openURL:  openURL,
+		showFile: showFile,
+		windows:  fmt.Sprintf("Windows %d.%d.%d", v.MajorVersion, v.MinorVersion, v.BuildNumber),
+		dir:      dir,
+		now:      time.Now(),
+		clock:    time.Now,
 	}))
+}
+
+// showFile opens Windows Explorer on the file's folder with the file
+// selected (explorer.exe /select,"<path>"). Explorer's exit code says
+// nothing about whether the window opened, so only a start that fails is
+// an error.
+func showFile(path string) error {
+	exe := filepath.Join(os.Getenv("SystemRoot"), "explorer.exe")
+	if os.Getenv("SystemRoot") == "" {
+		exe = "explorer.exe"
+	}
+	cmd := exec.Command(exe)
+	// The path in quotes after the comma, as Explorer reads it; exec would
+	// quote the whole argument instead.
+	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `explorer.exe /select,"` + path + `"`}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	return cmd.Process.Release()
 }
 
 // openURL opens the page in the default browser (ShellExecute "open").
