@@ -34,9 +34,10 @@ func reportHeader(sys system) string {
 
 // readDevice reads the device and returns its part of the report: the
 // device, its HID collections as Windows keeps them, and for a Logitech
-// device with HID++ collections, or a Razer product of razerProducts, every
-// request with its raw answer and time, then the summary. noAnswer is the
-// text to show when such a device did not answer, "" otherwise.
+// device with HID++ collections, a Razer product of razerProducts, a Stream
+// Deck of streamDeckProducts or a Kraken of krakenProducts, every request
+// with its answer and time, then the summary. noAnswer is the text to show
+// when such a device did not answer, "" otherwise.
 func readDevice(dev testDevice, sys system) (text string, noAnswer string) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Device %s", dev.label())
@@ -104,6 +105,14 @@ func readDevice(dev testDevice, sys system) (text string, noAnswer string) {
 			noAnswer = textNoAnswerRazer
 			notes = append(notes, "the Razer device did not answer")
 		}
+	case dev.Vendor == elgatoVendor && streamDeckProducts[dev.Product] != "" && sys.openFeature != nil:
+		var rs, ns []string
+		rs, ns, noAnswer = streamDeckPart(&b, dev, sys)
+		sum, notes = append(sum, rs...), append(notes, ns...)
+	case dev.Vendor == nzxtVendor && krakenProducts[dev.Product] != "" && sys.openReports != nil:
+		var rs, ns []string
+		rs, ns, noAnswer = krakenPart(&b, dev, sys)
+		sum, notes = append(sum, rs...), append(notes, ns...)
 	}
 
 	b.WriteString("\nSummary\n")

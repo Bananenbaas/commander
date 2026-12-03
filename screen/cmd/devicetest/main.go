@@ -7,8 +7,10 @@
 // with the report, so the tester drags the file onto the page. It writes
 // nothing to any device. A Logitech device gets only
 // the HID++ reads of its list (allow.go), a Razer keyboard or mouse that
-// OpenRazer lists only the reads of its list (razer.go, razer_products.go);
-// any other device only what Windows keeps about its HID collections.
+// OpenRazer lists only the reads of its list (razer.go, razer_products.go),
+// a Stream Deck XL only the get feature reports of streamdeck.go, a Kraken
+// with a screen only the three requests of kraken.go; any other device only
+// what Windows keeps about its HID collections.
 // Design: docs/design/device-test.md.
 package main
 
@@ -57,6 +59,20 @@ const (
 // approved in docs/design/device-test.md (Razer devices).
 const textNoAnswerRazer = "The device did not answer. Switch it on, and close Razer Synapse if it is running."
 
+// textNoAnswerPlain is for a device that gets requests and did not answer
+// when there is nothing to advise: a Stream Deck, or a Kraken whose
+// collection could not be opened.
+const textNoAnswerPlain = "The device did not answer."
+
+// textNoAnswerKraken is for a Kraken that answered none of the reads, in
+// the window and in the summary, as approved in
+// docs/design/device-test.md (Stream Deck and Kraken reads).
+const textNoAnswerKraken = "The Kraken did not answer the reads. It may need a start message first, which this test does not send because it changes a setting."
+
+// textKrakenMasked is the line of the report that says what is shown of a
+// Kraken's answers.
+const textKrakenMasked = "Of each answer only the bytes the summary uses are shown; every other byte is written as .. so that no serial number can end up in this report."
+
 // system is what the test needs of the computer; tests replace all of it.
 type system struct {
 	// list lists the HID collections of every connected device.
@@ -65,8 +81,11 @@ type system struct {
 	// device.ErrNoReports when it has none.
 	openHIDPP func(vendor, product uint16) (hidpp.Transport, error)
 	// openFeature opens a collection for feature reports (a Razer
-	// device's).
+	// device's, and a Stream Deck's, which is only read).
 	openFeature func(c device.HIDCollection) (featureTransport, error)
+	// openReports opens a collection for output and input reports (a
+	// Kraken's).
+	openReports func(c device.HIDCollection) (reportTransport, error)
 	// sleep waits between a Razer request and its answer, and between
 	// tries.
 	sleep func(time.Duration)

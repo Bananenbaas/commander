@@ -111,6 +111,15 @@ written to any device.**
 - A Razer keyboard or mouse gets a fixed list of reads (firmware, device
   mode, layout, polling rate, DPI, battery, idle time, brightness), as far as
   its model is known to [OpenRazer](https://github.com/openrazer/openrazer).
+- An Elgato Stream Deck XL gets five reads (its firmware versions, its key
+  layout and its sleep time), as
+  [Elgato's HID documentation](https://docs.elgato.com/streamdeck/hid/general)
+  describes them.
+- An NZXT Kraken with a screen (Elite V2, Elite 2023, Kraken 2023) gets
+  three reads (firmware, temperature and speeds, screen brightness), as the
+  [Linux nzxt-kraken3 driver](https://docs.kernel.org/hwmon/nzxt-kraken3.html)
+  and [liquidctl](https://github.com/liquidctl/liquidctl)'s protocol notes
+  describe them.
 - Any other device gets nothing sent; the report holds what Windows already
   knows about it, which is the first step for a new device.
 

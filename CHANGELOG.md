@@ -21,6 +21,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
   its word in another language) from a short table of known ids, such as
   the Turtle Beach KB7, or from the Razer table; a name from Windows still
   wins.
+- The device test reads an Elgato Stream Deck XL (five get feature reports:
+  firmware versions, key layout, sleep time; as Elgato's HID documentation
+  describes them) and an NZXT Kraken Elite V2, Elite 2023 or Kraken 2023
+  (firmware, status and screen; as the Linux nzxt-kraken3 driver,
+  GPL-2.0-or-later, and liquidctl's protocol notes, GPL-3.0-or-later, facts
+  only, describe them). Only reads, each on a list a test pins; never a
+  serial number, never the Kraken's start messages or duty writes. Tested
+  against fakes only.
 
 ## [0.2.0-beta.1] - 2026-12-02
 

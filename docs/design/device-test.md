@@ -248,3 +248,155 @@ Built on 2026-12-03 in `screen/cmd/devicetest`, tested against fakes only.
   use the name of `known.go` (vendor and product ids we measured or saw in
   device test issues), else for a Razer product OpenRazer's name from
   `razer_products.go`; a name from Windows always wins.
+
+## Stream Deck and Kraken reads (2026-12-03)
+
+Approved on 2026-12-03 with the texts below. Built the same day
+(`streamdeck.go`, `kraken.go` in `screen/cmd/devicetest`), tested against
+fakes only; not yet run on a real device.
+
+### Why
+
+Reports of an Elgato Stream Deck XL and of NZXT Krakens with a screen came
+in through the device test, with only what Windows knows of them. Both have
+a described protocol: Elgato documents its own, and the Kraken's is in the
+Linux kernel and in liquidctl. A few reads on the real device show whether
+those descriptions are right for it (the layout of the answers, and for the
+Kraken which of two places holds the firmware version, and whether it
+answers at all without its start messages), which is what adding the device
+to Commander needs first.
+
+### Sources and licences
+
+| Source | Licence | Used for |
+|---|---|---|
+| Elgato's HID documentation (docs.elgato.com/streamdeck/hid: General Reference and the Stream Deck XL page) | Vendor documentation, all rights reserved | Its facts: the report ids and the layout of the answers |
+| python-elgato-streamdeck (github.com/abcminiuser/python-elgato-streamdeck), node-elgato-stream-deck (github.com/Julusian/node-elgato-stream-deck), muesli/streamdeck (github.com/muesli/streamdeck) | Permissive (MIT; the first one's licence file is an HPND-style text) | Confirmation only: all three read report 05 with 32 bytes and take the version from byte 6 |
+| Linux `drivers/hwmon/nzxt-kraken3.c` and its page docs.kernel.org/hwmon/nzxt-kraken3.html | GPL-2.0-or-later | The requests, the places of the values, the start messages and what they set |
+| liquidctl (github.com/liquidctl/liquidctl): `docs/developer/protocol/nzxt_x3-z3-2023.md` and `liquidctl/driver/kraken3.py` | GPL-3.0-or-later | Its facts only (the bytes of the requests, the places of the values, the limit of 12 reports); none of its code is copied, as GPL-3.0-or-later code cannot go into this GPL-2.0-or-later project |
+
+### Stream Deck XL (`0fd9:006c`)
+
+A read is a get feature report (`HidD_GetFeature`) of 32 bytes: the report
+id at byte 0, then zeros; the answer comes back in the same buffer. A get
+feature report carries no command byte, so there is nothing in it that
+could select an action.
+
+| Report id | What | Answer, as Elgato's General Reference lays it out |
+|---|---|---|
+| `05` | Firmware AP2, the main firmware | 1: data length; 2 to 5: checksum; 6 to 13: the version, 8 ASCII bytes |
+| `04` | Firmware LD | The same |
+| `07` | Firmware AP1 | The same |
+| `08` | Unit information | 1: key rows; 2: key columns; 3 and 4: key width; 5 and 6: key height (little endian) |
+| `0a` | Sleep after | 2 to 5: idle seconds, a signed 32-bit number, little endian |
+
+- The reads go to the first collection with a feature report of 32 bytes
+  that lists one of these ids. A read is sent only if Windows lists its
+  report id among the feature reports of that collection; one that is not
+  listed is written as not offered, and not sent. Windows refuses a get
+  feature report for an id the device does not declare anyway; this way the
+  report says so.
+- Never: report `06` (the unit serial number), refused by name; report `03`
+  in any direction (every command that changes the device is a set feature
+  report with id `03`, and what a get on it does is not documented); output
+  report `02` (the key images); any set feature report; reading input
+  reports (key presses). The session that reads a Stream Deck has only the
+  get half of the collection, so it has no way to set or write anything.
+- The answers are shown whole: by Elgato's documentation none of the five
+  holds a serial number.
+- Another Elgato product gets only the Windows part.
+
+### Kraken with a screen (`1e71:3012` Elite V2, `1e71:300c` Elite 2023, `1e71:300e` Kraken 2023)
+
+A request is an output report of 64 bytes: the report id, the second byte
+of the request, then zeros. Its answer is an input report of 64 bytes whose
+id is one higher and whose second byte is the same. The Linux driver
+handles all three products as one kind.
+
+| Request | Answer | What | Places in the answer |
+|---|---|---|---|
+| `10 01` | `11 01` | Firmware version | 17, 18, 19 (Linux driver and liquidctl's driver); liquidctl's protocol note says 3, 4, 5. Both are shown as they are, so the first real report settles it |
+| `74 01` | `75 01` | Status | 15 and 16: liquid temperature, whole degrees and tenths; 17 and 18: pump rpm, little endian; 19: pump duty; 23 and 24: fan rpm; 25: fan duty. `ff ff` at 15 and 16 is a reading the Linux driver does not take, and is named as not valid |
+| `30 01` | `31 01` | Screen | 24: brightness; 26: orientation in quarter turns. liquidctl sends it as a read; `30 02` is the write and is refused |
+
+- The requests go to the first collection with output and input reports of
+  64 bytes that lists the output report of one of the requests and the input
+  report of its answer. A request is sent only if Windows lists both for
+  that collection, else it is written as not offered, and not sent.
+- Before each request the input reports that are queued are dropped
+  (`HidD_FlushQueue`, which sends nothing). Then up to 12 input reports are
+  read, within two seconds in all, until the answer arrives; other reports
+  are passed over and shown by their first two bytes only. A request is sent
+  once. No answer is a normal outcome, written as such.
+- Never: the start messages `70 02 01 b8 01` and `70 01`, which the Linux
+  driver and liquidctl send before any read. The first sets the interval of
+  the status reports, so it is a write; what the second does is not
+  documented. Whether a Kraken answers the reads without them is not
+  documented either: the test shows it, and says so when it does not.
+  Never `72` (pump and fan duty: cooling), `20 03` (lighting information,
+  whose answer holds serial bytes), any lighting report (`22`, `26`, `28`,
+  `2a`), any screen write (`36`, `38`, `30 02`), and any feature report: the
+  Kraken's collection is opened for output and input reports only. These
+  report ids are refused by name; beyond that, anything that is not exactly
+  one of the three requests followed by zeros is refused.
+- Privacy: no source names a serial number in these answers, and none rules
+  it out. Of each answer the report shows only the bytes the summary uses
+  (the first two, by which the answer is recognised; for the firmware 3 to 5
+  and 17 to 19; for the status 15 to 19 and 23 to 25; for the screen 24 and
+  26). Every other byte is written as `..`, and a line of the report says
+  so.
+- Another NZXT product gets only the Windows part.
+
+### Texts (approved)
+
+| Where | Text |
+|---|---|
+| Stream Deck section heading | Stream Deck requests (the protocol as Elgato's HID documentation describes it), with the raw answer and the time each took |
+| Stream Deck summary | firmware (05): 1.01.000 |
+| Stream Deck summary | firmware LD (04): 0.01.007 |
+| Stream Deck summary | firmware AP1 (07): 1.00.004 |
+| Stream Deck summary | layout (08): 4 rows, 8 columns, keys 96 x 96 pixels |
+| Stream Deck summary | sleep after (0a): 600 s |
+| Kraken section heading | Kraken requests (the protocol as the Linux nzxt-kraken3 driver and liquidctl's protocol notes describe it), with the answer and the time each took |
+| Kraken summary | firmware (10 01): bytes 17-19 read as 2.1.0, bytes 3-5 read as 0.0.0 |
+| Kraken summary | status (74 01): liquid 31.2 °C, pump 2100 rpm at 60 %, fan 900 rpm at 40 % |
+| Kraken without an answer | The Kraken did not answer the reads. It may need a start message first, which this test does not send because it changes a setting. |
+| Both summaries | serial number: not read |
+
+### As built
+
+- New in `internal/device`: `OpenInOut`, one collection opened for writing
+  output reports and reading input reports, with `Flush`
+  (`HidD_FlushQueue`), a write bounded at one second and a read with a
+  timeout. It keeps no read outstanding in the background. The Stream Deck
+  uses the existing `OpenFeature` and only its get half.
+- The lines of the two firmware versions that the approved texts left open
+  are `firmware LD (04): ...` and `firmware AP1 (07): ...`.
+- The screen read is built in, with the summary line
+  `screen (30 01): brightness 80 %, orientation 90 degrees` (`orientation
+  code 09` for a value past three quarter turns).
+- Other summary lines: `<read>: not offered by the device, not sent`,
+  `<read>: no answer`, `status (74 01): no valid reading (liquid temperature
+  bytes ff ff)`, `<read>: an answer of 19 bytes, too short to read`, and for
+  a version without printable text `no text in the answer`. A byte of a
+  version text that is not a printable ASCII character is shown as `?`.
+- The Kraken section starts with the line `Of each answer only the bytes
+  the summary uses are shown; every other byte is written as .. so that no
+  serial number can end up in this report.`
+- The refusal of the Stream Deck's serial number is in the request lines
+  too: `feature report 06 refused, not sent: not on the device test's list
+  of reads`.
+- In the window, a Kraken that answered none of the requests gets the
+  approved sentence after its label. A Stream Deck that answered none of the
+  reads that were sent, and a device of either kind whose collection could
+  not be opened, gets `The device did not answer.` without advice: nothing
+  is known yet about what keeps one from answering. A device with no fitting
+  collection, or none of the report ids, got nothing sent and counts as
+  read.
+- Tests (`streamdeck_test.go`, `kraken_test.go`): the exact bytes of every
+  read; every one of the 256 feature report ids and every one of the 65536
+  two-byte requests tried against a collection that lists them all, of which
+  only the five and the three reach the fake; the forbidden requests by
+  name; the masked bytes; ids that Windows does not list; no answer; and the
+  Kraken fake itself fails any test in which something other than the three
+  requests is written.

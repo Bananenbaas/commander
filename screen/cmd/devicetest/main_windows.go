@@ -28,6 +28,9 @@ func main() {
 		openFeature: func(c device.HIDCollection) (featureTransport, error) {
 			return device.OpenFeature(c.Path)
 		},
+		openReports: func(c device.HIDCollection) (reportTransport, error) {
+			return device.OpenInOut(c.Path, c.InputLen, c.OutputLen)
+		},
 		sleep:    time.Sleep,
 		openURL:  openURL,
 		showFile: showFile,
