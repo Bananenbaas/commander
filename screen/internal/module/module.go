@@ -2,7 +2,7 @@
 
 // Package module is what a device module is to Commander's core: one
 // interface per protocol family, the registry of the modules built in, and
-// which of them are switched on and how the player named their devices.
+// which of them are switched on and how the user named their devices.
 // It holds no device code. Design in docs/design/device-modules.md.
 package module
 
@@ -29,7 +29,7 @@ type ID string
 type Info struct {
 	ID ID
 	// Name is the product's type name: the switch's label in Settings and
-	// the device's name until the player renames it ("DisplayPad").
+	// the device's name until the user renames it ("DisplayPad").
 	Name string
 	// Lead is the device page's lead line, shown under the switch.
 	Lead string

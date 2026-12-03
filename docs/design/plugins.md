@@ -8,7 +8,7 @@ no plugin values on the KB7 for now (see "As built").
 
 The goal is game data on the buttons (first Star Citizen: shields,
 quantum, health; also the time and CPU, GPU and RAM use), and later other
-games, without building each game into Commander, and so that players can
+games, without building each game into Commander, and so that users can
 add programs of their own. The Star
 Citizen plugin is made in its own session after this design.
 
@@ -48,7 +48,7 @@ args = []
 ```
 
 Commander ships no plugins of its own in this step. Every plugin is off
-until the player switches it on in Settings; switching on shows the
+until the user switches it on in Settings; switching on shows the
 question below once per plugin.
 
 ### The conversation
@@ -63,7 +63,7 @@ One JSON object per line, both ways, UTF-8. Commander to plugin:
 Plugin to Commander:
 
 - `{"hello": {"protocol": 1, "values": [{"id": "shields", "name": "Shields"}], "actions": [{"id": "gear", "name": "Landing gear"}], "signals": [{"id": "shields_low", "name": "Shields low"}]}}`
-  once at start: what it offers, with names as the player sees them.
+  once at start: what it offers, with names as the user sees them.
 - `{"value": {"id": "shields", "text": "74", "color": "#ff3030"}}` or with
   `"picture": "<path to a PNG>"` in place of the text; `color` optional.
 - `{"signal": {"id": "shields_low", "on": true}}`.
@@ -132,7 +132,7 @@ fake plugin program that the tests start).
   folder"); unknown keys in plugin.toml are an error.
 - **Which plugins are on** is kept in `plugins/settings.toml`
   (`[plugin.<id>] on, asked`), written only by `internal/plugin`, to a
-  temporary file renamed over it. `asked` is set when the player answers
+  temporary file renamed over it. `asked` is set when the user answers
   the question with Switch on; Cancel leaves the plugin off and the
   question is asked again next time.
 - **The process** runs with `os/exec`, its folder as working directory,

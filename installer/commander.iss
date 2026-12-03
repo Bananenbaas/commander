@@ -43,7 +43,7 @@ VersionInfoProductName=Commander
 VersionInfoDescription=Commander
 VersionInfoCopyright=Copyright 2026 Bananenbaas. GPL-2.0-or-later.
 ; Per user, without administrator rights: {autopf} is then
-; %LocalAppData%\Programs. The folder is not offered: one the player cannot
+; %LocalAppData%\Programs. The folder is not offered: one the user cannot
 ; write to would break Commander's own updates.
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
@@ -239,7 +239,7 @@ begin
 end;
 
 { DefaultFolder is the folder offered on the configuration folder page: the
-  one the settings name when it is there, so a player who already uses
+  one the settings name when it is there, so a user who already uses
   Commander keeps theirs, otherwise Documents\Commander. }
 function DefaultFolder: String;
 begin
@@ -418,7 +418,7 @@ end;
 
 { AskWhatToDelete asks whether the configuration folder goes too, focus on
   Keep folder, and whether Commander's settings and logs go; both are kept
-  unless the player says otherwise. Nothing is asked when the uninstall is
+  unless the user says otherwise. Nothing is asked when the uninstall is
   silent or the settings name no folder that may be deleted. }
 procedure AskWhatToDelete;
 var

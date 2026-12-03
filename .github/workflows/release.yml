@@ -220,7 +220,7 @@ jobs:
             echo
             echo "## Downloads"
             echo
-            echo "- Most players: the Setup."
+            echo "- Most users: the Setup."
             echo "- No install: the portable zip."
             echo "- Already running Commander: it updates itself."
             echo "- \`commander-devicetest.exe\`: the device test, to help add a device."

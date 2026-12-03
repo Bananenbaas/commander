@@ -50,7 +50,7 @@ func IsBuiltinFont(name string) bool {
 }
 
 // ErrBadFont is the error for a font file that cannot be drawn with. Its
-// text is the one the player reads.
+// text is the one the user reads.
 var ErrBadFont = errors.New("Could not use this font file.")
 
 // MaxFontSize is the largest font file Commander takes.

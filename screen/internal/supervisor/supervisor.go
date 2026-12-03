@@ -29,7 +29,7 @@
 // after the supervisor was made, unless Commander never applied anything from
 // the folder, and after Swarm II has closed. A keyboard
 // that no longer holds the layout sets State.Changed and nothing else: what
-// is done about it is for the player to ask. Changed is kept in the folder
+// is done about it is for the user to ask. Changed is kept in the folder
 // (defaults/changed), so it is set again after a restart.
 //
 // A request is looked at when Serve comes to carry it out, not when it was
@@ -133,7 +133,7 @@ type State struct {
 	// rest, and when the marker could not be read.
 	RestKind string
 	// Changed is set while the keyboard does not hold Commander's layout,
-	// until the player has chosen what to do. It is kept in the folder, so
+	// until the user has chosen what to do. It is kept in the folder, so
 	// it survives a restart.
 	Changed bool
 	// ChangedBy says why Changed is set: defaults.ChangedFound (the
@@ -172,7 +172,7 @@ const (
 	Keep
 	// SaveAgain saves the keyboard as it is now as the defaults.
 	SaveAgain
-	// Reset sends the keyboard's own factory reset, which the player asked
+	// Reset sends the keyboard's own factory reset, which the user asked
 	// for, and empties the ledger. It is no step of any other job.
 	Reset
 )
@@ -525,7 +525,7 @@ func (s *Supervisor) RestoreDefaults() { s.push(opRestoreDefaults) }
 // after any Apply. A configuration that does not load is reported and the
 // rest stays. The rest is ended before the apply: an apply that fails leaves
 // Commander using the keyboard with State.Changed set and ChangedBy
-// unfinished, which is kept in the folder, so the player is asked again
+// unfinished, which is kept in the folder, so the user is asked again
 // after a restart too.
 //
 // Not at rest it puts the layout back after the keyboard was found changed:
@@ -551,7 +551,7 @@ func (s *Supervisor) SaveDefaultsAgain() { s.push(opSaveAgain) }
 
 // FactoryReset asks Serve to stop the loop and send the keyboard's own
 // factory reset, which erases everything stored on it. It is for the
-// player's explicit request only: nothing in Commander asks for it by
+// user's explicit request only: nothing in Commander asks for it by
 // itself. When it worked Commander goes to rest, with RestKind
 // defaults.RestFactory, Changed ends and the note is FactoryResetNote; the
 // rest ends by PutProfilesBack, as any other. When it failed before the
@@ -653,7 +653,7 @@ func (s *Supervisor) resting() bool {
 }
 
 // changed reports whether the keyboard was found not to hold Commander's
-// layout and the player has not chosen yet.
+// layout and the user has not chosen yet.
 func (s *Supervisor) changed() bool {
 	s.smu.Lock()
 	defer s.smu.Unlock()
@@ -697,7 +697,7 @@ func ledgerPositions(dir string) (int, error) {
 // checked takes the outcome of a comparison by the loop, at the first connect
 // or after Swarm II has closed. A keyboard that no longer holds the layout
 // sets State.Changed, with ChangedBy found, which stays through reloads and
-// restarts of the loop and of Commander until the player has chosen: an
+// restarts of the loop and of Commander until the user has chosen: an
 // apply that works, restoring the defaults, or keeping the keyboard as it
 // is. Nothing is written here or because of it. A comparison that found no
 // difference changes nothing: it does not end a notice that is up. It is
@@ -782,7 +782,7 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 	kind, err := defaults.RestKind(s.dir)
 	rest := kind != ""
 	if err != nil {
-		// At rest then: the marker may say that the player wants the
+		// At rest then: the marker may say that the user wants the
 		// keyboard left alone, and nothing may be written without asking.
 		rest, kind = true, ""
 		s.restErr = "Commander cannot tell whether it may use the KB7: " + oneLine(err) + "; it does not use the KB7"
@@ -1200,7 +1200,7 @@ func (s *Supervisor) current() State {
 // before that, nothing was sent and nothing changes.
 //
 // Restoring the defaults that failed after a table was sent may have written
-// some profiles: Changed is set, as unfinished, so that the player is asked
+// some profiles: Changed is set, as unfinished, so that the user is asked
 // what to do with the keyboard. When it failed before any write (Swarm II
 // runs, the keyboard was not found) the keyboard is as it was and no notice
 // is raised. Putting the profiles back that failed differs (applyEnded): it
@@ -1285,10 +1285,10 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 	s.set(State{Phase: r.prev.Phase, Run: noStatus, Err: errMsg, Note: r.summary, Defaults: true})
 }
 
-// oneLine returns err's text on one line, for the player: the profiles that
-// apply names in it are counted from 1 to 5 (apply.ForPlayer).
+// oneLine returns err's text on one line, for the user: the profiles that
+// apply names in it are counted from 1 to 5 (apply.ForUser).
 func oneLine(err error) string {
-	return strings.Join(strings.Fields(strings.ReplaceAll(apply.ForPlayer(err), "\n", "; ")), " ")
+	return strings.Join(strings.Fields(strings.ReplaceAll(apply.ForUser(err), "\n", "; ")), " ")
 }
 
 // runLoop returns the real loop: run.Run with the keyboard, the given

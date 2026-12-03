@@ -13,7 +13,7 @@
 // sets the colour of the title bar and is never forwarded. So is the call
 // "__height", whose args are the height in CSS pixels the page needs to show
 // without scrolling: the window grows to fit it, to the work area of its
-// screen at most, until the player has given the window a size by hand.
+// screen at most, until the user has given the window a size by hand.
 //
 // The pages never open windows and never load anything from outside the
 // embedded files, and the window process refuses both: every new window

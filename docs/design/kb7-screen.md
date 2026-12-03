@@ -6,7 +6,7 @@ included. Built.
 ## Intent
 
 The KB7 turns its touchscreen off when it has not been touched for a while.
-Swarm II lets the player choose how long, 1 to 30 minutes. After the factory
+Swarm II lets the user choose how long, 1 to 30 minutes. After the factory
 reset of 2026-11-29 the screen turned off sooner than it had been set
 (after about 5 minutes, as seen), and Commander had no way to set it. The
 goal is to choose it in Commander, and keep it.
@@ -30,9 +30,9 @@ under "Screen timeout: report `0x0d`":
   timeout as a list of 1 to 30 minutes.
 - It opens with the value the KB7 has now.
 - Save stores the value in the configuration folder and writes it to the
-  KB7. It is part of the player's Commander settings: whenever Commander
+  KB7. It is part of the user's Commander settings: whenever Commander
   starts using the KB7 (start, replug, Restore Commander settings, after a
-  factory reset once the player restores the Commander settings) the KB7 gets
+  factory reset once the user restores the Commander settings) the KB7 gets
   it again.
 - The KB7's default settings keep the value Commander found, and Restore
   default settings writes it back.

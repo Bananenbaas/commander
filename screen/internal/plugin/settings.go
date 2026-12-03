@@ -13,7 +13,7 @@ import (
 )
 
 // SettingsFile is the file in Folder that says which plugins are on and
-// which the player was asked about.
+// which the user was asked about.
 const SettingsFile = "settings.toml"
 
 // settingsHeader starts the settings file.
@@ -21,9 +21,9 @@ const settingsHeader = "# Saved by Commander: which plugins are on. Switch them 
 
 // Entry is what the settings say of one plugin.
 type Entry struct {
-	// On: the player switched the plugin on.
+	// On: the user switched the plugin on.
 	On bool `toml:"on"`
-	// Asked: the player answered the question before switching it on for
+	// Asked: the user answered the question before switching it on for
 	// the first time, so it is not asked again.
 	Asked bool `toml:"asked"`
 }

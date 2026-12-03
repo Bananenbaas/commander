@@ -55,7 +55,7 @@ GitHub Actions from this repository. Each release lists the SHA-256 of every
 file and links to its VirusTotal scan.
 
 - `Commander-Setup-<version>.exe`: Commander with an installer. Most
-  players: the Setup.
+  users: the Setup.
 - `Commander-Portable-<version>.zip`: Commander without an install. Unzip
   it anywhere and start `commander.exe`; it keeps everything in the
   `config` folder next to it.

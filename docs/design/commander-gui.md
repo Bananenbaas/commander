@@ -1,6 +1,6 @@
 # Commander's window
 
-Design for the window in which a player sets up Commander without editing
+Design for the window in which a user sets up Commander without editing
 files. Status: approved 2026-11-22; part 2 (the window
 shell and its pages without editing) is implemented, its desktop check is still
 to do; part 3 (saving and the Buttons tab) is implemented, its desktop check is
@@ -41,13 +41,13 @@ Two things shape it:
 - **Game profiles.** A game profile names the program that starts it and, per
   device, which of that device's profiles to use, or "don't switch". When the
   program starts, every device switches together; when it ends, everything
-  goes back to the default game profile, "Desktop". A player with one device
+  goes back to the default game profile, "Desktop". A user with one device
   never has to make a game profile.
 - **Device profiles** are the building blocks: per device, reusable, not tied
   to a game. For the KB7 they are its five profile slots.
-- **Saving puts it on the device.** The player presses Save; Commander writes
+- **Saving puts it on the device.** The user presses Save; Commander writes
   the configuration and does the reload or the apply that the change needs.
-  The player never chooses between "reload" and "apply".
+  The user never chooses between "reload" and "apply".
 - **Previews from the real code.** The button grid is drawn by the same code
   as `kb7screen preview`, the keyboard picture by the same code as
   `light-preview`, so what the window shows is what the device will show.
@@ -69,7 +69,7 @@ Two things shape it:
 
 These would make it a failure even if it works:
 
-- **Showing protocol or file terms to the player**: report IDs, slot numbers
+- **Showing protocol or file terms to the user**: report IDs, slot numbers
   of pictures, `switch_when_running`, layer stacks on the first screen of the
   lighting tab, TOML errors without saying which field in the window is wrong.
 - **The maker as structure.** A Mountain device must work in the window
@@ -137,14 +137,14 @@ How the main window is organised (sketches compared):
 |---|---|
 | **Sidebar** with game profiles, devices and Commander's settings; the selection on the right | yes |
 | A home screen with a tile per device, each opening full-window | no: back-and-forth for every change |
-| Game first: pick the game profile, a tab per device inside it | no: odd for a player with one device and no game profiles |
+| Game first: pick the game profile, a tab per device inside it | no: odd for a user with one device and no game profiles |
 
 How a button is edited: **an edit panel to the right of the grid** (chosen),
-not a pop-up, because a player usually fills a whole page in one go and
+not a pop-up, because a user usually fills a whole page in one go and
 should keep seeing the other buttons.
 
 How lighting is edited: **simple first, the layers behind "Advanced"**
-(chosen), not the layer stack on the first screen, because most players want
+(chosen), not the layer stack on the first screen, because most users want
 "a wave in my colours with WASD white" and should not have to think in layers.
 
 ## Design
@@ -243,7 +243,7 @@ Switching rules (settled in the implementation, approved with this document):
 - **Edit panel** on the right, for the selected button:
   - Title.
   - Look: Commander style (a colour from a palette or any colour, and a
-    symbol) or Own picture (a PNG). The grid redraws as the player types.
+    symbol) or Own picture (a PNG). The grid redraws as the user types.
   - **When tapped**: a numbered list of steps: press keys, wait, start a
     program, open a website, file or folder. **Record keys** records a key
     combination or a sequence with its pauses; **Add step** adds one by hand.
@@ -322,7 +322,7 @@ Condensed SemiBold (already bundled, with its licence) in capitals for
 headings, tabs, chips and buttons; the system font for body text. Buttons and
 chips have the cut corner of the site's buttons and of the KB7 button style.
 The selected sidebar item has a soft accent background, no side stripe. The
-theme follows Windows unless the player chooses.
+theme follows Windows unless the user chooses.
 
 A reference mock-up was approved during the design; it used
 `site/img/panel.png` as the button grid.
@@ -366,7 +366,7 @@ A reference mock-up was approved during the design; it used
   "Progress of work on the keyboard").
 - **Files edited by hand** while the window is open: the window notices the
   change and reloads its view; unsaved edits in the window are kept and the
-  player is told the file changed.
+  user is told the file changed.
 
 ### Progress of work on the keyboard
 
@@ -407,7 +407,7 @@ the KB7`.
   done. `kb7screen apply` and `kb7screen defaults` print the lines.
 - **The dialog.** While Commander works on the keyboard the page could
   still be clicked, and a click made then was carried out afterwards, when
-  the player no longer expected it. So the window is held for as long as
+  the user no longer expected it. So the window is held for as long as
   the work lasts (decided on 2026-11-30): the page is dimmed and
   blurred, and a small dialog comes over it. Its approved texts,
   word for word: the heading `Working on the KB7`, the line with the bar,
@@ -439,7 +439,7 @@ the KB7`.
   that only moves for `stored` and `finishing` and before the first report.
   The bar has the accent colour on a track in the line colour and the cut
   corner of the buttons; the dialog has the cut corner too. The fade of the
-  dialog and the movement of the bar are left out for a player who asked
+  dialog and the movement of the bar are left out for a user who asked
   Windows for less motion.
 - **What the tabs still say.** The Defaults tab has no line "Working on the
   KB7" any more: it would repeat the heading of the dialog. The Buttons,
@@ -505,7 +505,7 @@ replaces the window process and keeps these:
   once; the outcome comes with the state. `device` is optional and, when
   given, must be `kb7`. `state()` carries `rest`, `restKind` and `changed`
   for the keyboard.
-- `factoryReset(device)`: hands the factory reset the player confirmed to
+- `factoryReset(device)`: hands the factory reset the user confirmed to
   Commander, in the same way (see `defaults.md`).
 
 No call writes to the KB7 directly: that is Commander's supervisor's work.

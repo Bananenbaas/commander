@@ -381,7 +381,7 @@ func TestDefaultsPageTexts(t *testing.T) {
 }
 
 // TestDefaultsWords keeps the words of the code for Commander leaving the
-// keyboard alone out of what a player reads in the window: the texts say
+// keyboard alone out of what a user reads in the window: the texts say
 // what is on the keyboard, its default settings or your Commander settings.
 func TestDefaultsWords(t *testing.T) {
 	for _, name := range []string{"defaults.js", "app.js", "buttons.js", "displaypad.js", "lighting.js", "profile.js", "screen.js", "mouse.js"} {
@@ -1189,7 +1189,7 @@ func TestTitleBarStatusIsNotSelectable(t *testing.T) {
 
 // TestProgressBarLook keeps the bar in Commander's look in both themes (the
 // accent colour on a track in the line colour, the cut corner of the
-// buttons) and keeps its animation to players who have not asked Windows for
+// buttons) and keeps its animation to users who have not asked Windows for
 // less motion.
 func TestProgressBarLook(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
@@ -1235,7 +1235,7 @@ func TestProgressBarLook(t *testing.T) {
 
 // TestWorkDialogLook keeps the dialog in Commander's look in both themes: the
 // page behind it dimmed and blurred, a small box with the cut corner and the
-// heading in capitals in the heading font, and no fade for players who asked
+// heading in capitals in the heading font, and no fade for users who asked
 // Windows for less motion.
 func TestWorkDialogLook(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
@@ -1289,7 +1289,7 @@ func TestWorkDialogLook(t *testing.T) {
 		t.Errorf("app.css has %d animations, want 3: the progress bar, the fade of the dialog and that of a place a button landed on", got)
 	}
 	if got := strings.Count(motion, "animation:"); got != 2 {
-		t.Errorf("%d animations are kept to players who want motion, want both", got)
+		t.Errorf("%d animations are kept to users who want motion, want both", got)
 	}
 	if !strings.Contains(css, "@keyframes work-in {") {
 		t.Errorf("app.css lacks the keyframes of the dialog")
@@ -1299,7 +1299,7 @@ func TestWorkDialogLook(t *testing.T) {
 	}
 }
 
-// forbiddenWords are the words docs/UI-TEXT.md replaced: no text a player
+// forbiddenWords are the words docs/UI-TEXT.md replaced: no text a user
 // reads may use them again. The same list guards the Go side, in
 // internal/control.
 var forbiddenWords = []string{
@@ -1338,7 +1338,7 @@ var forbiddenWords = []string{
 }
 
 // forbiddenAllowed are string literals of the pages that hold a forbidden
-// word and are not read by a player, by page. Each needs a reason. It is
+// word and are not read by a user, by page. Each needs a reason. It is
 // empty: no literal of the pages needs one today.
 var forbiddenAllowed = map[string]map[string]string{}
 

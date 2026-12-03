@@ -65,7 +65,7 @@ func filterList(kind pickKind) []uint16 {
 }
 
 // pickFile shows the open-file dialog owned by the window and returns the
-// chosen path, or "" when the player cancelled. It runs on the window thread.
+// chosen path, or "" when the user cancelled. It runs on the window thread.
 func (w *window) pickFile(kind pickKind) (string, error) {
 	filter := filterList(kind)
 	file := make([]uint16, pickBufLen)

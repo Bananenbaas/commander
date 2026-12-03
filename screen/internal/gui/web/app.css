@@ -615,7 +615,7 @@ button.chip:hover { color: var(--text); }
 
 /* Banner saying that the keyboard no longer has the Commander profiles, with
    the two choices. It keeps the warm look of a banner: something needs the
-   player. */
+   user. */
 
 .banner.notice { max-width: 640px; }
 .banner.notice p { margin: 0 0 12px; }

@@ -67,7 +67,7 @@ func (s *Service) pluginsCall() (any, error) {
 }
 
 // setPlugin answers "setPlugin": a plugin switched on or off. answered says
-// the player answered the question just now.
+// the user answered the question just now.
 func (s *Service) setPlugin(args json.RawMessage) (any, error) {
 	if s.d.Plugins == nil {
 		return nil, errors.New("setPlugin: Commander has no plugins")

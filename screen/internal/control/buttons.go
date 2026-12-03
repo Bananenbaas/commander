@@ -452,7 +452,7 @@ func (s *Service) importPicture(args json.RawMessage) (any, error) {
 	return map[string]string{"path": rel}, nil
 }
 
-// importFont copies a font file the player chose into fonts/ of the
+// importFont copies a font file the user chose into fonts/ of the
 // configuration folder.
 func (s *Service) importFont(args json.RawMessage) (any, error) {
 	var a struct {

@@ -8,7 +8,7 @@
 // signals that lighting states follow. It never reaches a device: Commander
 // draws and lights everything itself.
 //
-// Every plugin is off until the player switches it on; which ones are on,
+// Every plugin is off until the user switches it on; which ones are on,
 // and which were asked about, is kept in plugins/settings.toml, written
 // only by this package.
 package plugin
@@ -38,7 +38,7 @@ const ManifestFile = "plugin.toml"
 type Manifest struct {
 	ID      string   // the folder's name
 	Dir     string   // the folder, absolute
-	Name    string   // the name the player sees; the ID when plugin.toml gives none
+	Name    string   // the name the user sees; the ID when plugin.toml gives none
 	Program string   // absolute, inside Dir
 	Args    []string // the arguments it is started with
 	// Err says why the plugin cannot be started, such as a plugin.toml

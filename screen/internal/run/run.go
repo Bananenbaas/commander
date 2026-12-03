@@ -800,7 +800,7 @@ func (l *loop) picked() (*layout.Game, bool) {
 	return g, found
 }
 
-// lead follows the profile p the player chose on the KB7 itself, while the
+// lead follows the profile p the user chose on the KB7 itself, while the
 // KB7 leads (gameswitch.LeadKB7): the game profile that uses p becomes the
 // active one, and the other devices follow. The KB7 is sent nothing: it is
 // on p already. A profile that no game profile uses changes nothing else.

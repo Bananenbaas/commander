@@ -72,7 +72,7 @@ func ImportPicture(dir, path, kind string) (string, error) {
 // configuration folder, to fonts/, and returns its path relative to the
 // folder, with slashes, named as ImportPicture names a picture. A file
 // that cannot be read, is too large or is not a font a title can be drawn
-// with gives picture.ErrBadFont, whose text the player reads.
+// with gives picture.ErrBadFont, whose text the user reads.
 func ImportFont(dir, path string) (string, error) {
 	ext := strings.ToLower(filepath.Ext(path))
 	if ext != ".ttf" && ext != ".otf" {

@@ -124,7 +124,7 @@ func fromApp(source string) bool {
 	return strings.HasPrefix(source, AppOrigin+"/")
 }
 
-// pickKind says which file the player is asked for.
+// pickKind says which file the user is asked for.
 type pickKind int
 
 const (
@@ -197,7 +197,7 @@ func (g *pickGuard) answer(id int64, kind pickKind, dialog func(pickKind) (strin
 }
 
 // pathLine is the answer to a pick call; an empty path means the
-// player cancelled.
+// user cancelled.
 func pathLine(id int64, path string) string {
 	b, err := json.Marshal(struct {
 		ID     int64 `json:"id"`

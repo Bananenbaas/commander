@@ -144,7 +144,7 @@
   // The window grows to fit the page. When the page or the sidebar is taller
   // than its area, the height the window's inside needs goes to the window
   // process, which makes the window taller: never smaller, to the height of
-  // the screen at most, and no more once the player has sized the window.
+  // the screen at most, and no more once the user has sized the window.
 
   var fitTimer = 0;
 
@@ -387,7 +387,7 @@
     return -1;
   }
 
-  // plainError turns an error from Commander into words for the player: the
+  // plainError turns an error from Commander into words for the user: the
   // call names in front ("saveSettings: ") go, a plain lead comes first.
   function plainError(lead, err) {
     var text = String(err && err.message ? err.message : err).replace(/^([A-Za-z_]+: )+/, "");
@@ -549,7 +549,7 @@
   // The work dialog
   //
   // While Commander works on the keyboard the page could still be clicked,
-  // and a click made then was carried out afterwards, when the player no
+  // and a click made then was carried out afterwards, when the user no
   // longer expected it. So the window is held for as long as the work
   // lasts: a dialog comes over the page, which is dimmed and blurred behind
   // it, and shows how far the work is. Nothing behind it can be clicked or
@@ -1051,7 +1051,7 @@
   }
 
   // whenSaved runs go now or, while a tab has unsaved changes, once the
-  // player has answered the question in the page.
+  // user has answered the question in the page.
   function whenSaved(go) {
     if (dirtyEditors().length === 0) {
       app.leaving = null;
@@ -1273,7 +1273,7 @@
   }
 
   // The notice that the keyboard no longer has the Commander profiles: a bar
-  // at the top of the KB7 page, on every tab, until the player has chosen.
+  // at the top of the KB7 page, on every tab, until the user has chosen.
   // Its node is made once, so it is announced when it comes and not again
   // on every redraw. Nothing is written to the keyboard before the choice.
   var notice = el("div", "banner notice");
@@ -1323,7 +1323,7 @@
     }
   }
 
-  // noticeChoice hands the player's choice to Commander; how it ends comes
+  // noticeChoice hands the user's choice to Commander; how it ends comes
   // with the state. Once Commander took it, the buttons stay busy until
   // the state shows it, or for SETTLE_MS when it never does.
   function noticeChoice(name, lead) {
@@ -2130,7 +2130,7 @@
     return "Switch on the plugin \"" + name + "\"? It is a program that runs on this PC with your rights, started by Commander. Only switch on plugins you trust.";
   }
 
-  // setPlugin switches the plugin on or off; answered says the player
+  // setPlugin switches the plugin on or off; answered says the user
   // answered the question just now.
   function setPlugin(p, on, answered) {
     var key = "plugin:" + p.id;
@@ -2474,7 +2474,7 @@
       app.page = "kb7";
       out = kb7Page();
     }
-    // First what the player has to know when the work dialog gave up.
+    // First what the user has to know when the work dialog gave up.
     drawWorkSilent();
     out.unshift(workSilent);
     // The save bar comes last in every page and sticks to its bottom.

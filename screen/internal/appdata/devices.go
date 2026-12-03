@@ -8,7 +8,7 @@ import (
 )
 
 // devicesTable is the [devices] table of the settings: which device modules
-// are switched off on this PC, and the names the player gave devices.
+// are switched off on this PC, and the names the user gave devices.
 //
 //	[devices]
 //	off = ["displaypad"]

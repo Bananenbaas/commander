@@ -183,9 +183,9 @@ type window struct {
 	closeAsked bool
 	ready      bool // the page can take messages
 
-	// The window grows to fit the page until the player gives it a size.
-	handSized bool // sized by hand: the height is the player's from now on
-	moving    bool // the player is dragging the window or an edge
+	// The window grows to fit the page until the user gives it a size.
+	handSized bool // sized by hand: the height is the user's from now on
+	moving    bool // the user is dragging the window or an edge
 	given     rect // the bounds Commander or Windows last gave the window
 
 	mu     sync.Mutex
@@ -683,7 +683,7 @@ func (w *window) fit(css int32) {
 }
 
 // noteSize sees whether the window, not maximised and not minimised, has
-// another size than the one it was given: then the player sized it (an edge
+// another size than the one it was given: then the user sized it (an edge
 // dragged, snapped to a side, sized with the keyboard), and it keeps that
 // size (window thread).
 func (w *window) noteSize() {
@@ -757,13 +757,13 @@ func windowProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 	case wmDPIChanged:
 		r := *(**rect)(unsafe.Pointer(&lParam)) // the suggested bounds
 		// On a screen with another scale: Windows chose this size, not the
-		// player.
+		// user.
 		w.given = *r
 		procSetWindowPos.Call(hwnd, 0, uintptr(r.left), uintptr(r.top),
 			uintptr(r.right-r.left), uintptr(r.bottom-r.top), swpNoZOrder|swpNoActivate)
 		return 0
 	case wmSizing:
-		// The player drags an edge.
+		// The user drags an edge.
 		w.handSized = true
 	case wmEnterSizeMove:
 		w.moving = true

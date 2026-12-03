@@ -4,7 +4,7 @@
 // The Lighting tab of the KB7 page: a live preview drawn by Commander's
 // lighting engine, which doubles as the key picker, the simple view of a
 // profile's lighting, what the keyboard shows when Commander is not running,
-// and the draft the player edits until Save. Built with createElement and
+// and the draft the user edits until Save. Built with createElement and
 // textContent only.
 
 (function () {
@@ -34,7 +34,7 @@
   // A draft is {kind, simple, light, stored}. kind is "none" (no [light]:
   // the keyboard shows its own), "simple" (simple holds the simple view) or
   // "light" (the advanced view: light holds the stack as Commander sent it,
-  // with the player's edits). The keyed parts of the simple view, the highlighted
+  // with the user's edits). The keyed parts of the simple view, the highlighted
   // keys and each key state, hold {keys, orig, leds}: the names as written,
   // the LEDs those names light, and the LEDs picked now.
 
@@ -1795,7 +1795,7 @@
         }
         var wasDirty = isDirty();
         var fresh = !ed.saved || ed.saved.version !== res.version;
-        // A player in the advanced view stays there, unless the lighting
+        // A user in the advanced view stays there, unless the lighting
         // changed outside Commander and the draft follows it.
         var stay = !!ed.draft && ed.draft.kind === "light" && (wasDirty || !fresh);
         ed.loadError = "";
@@ -1871,7 +1871,7 @@
     // refresh reads the lighting again when nothing is being edited, so a
     // change made outside Commander shows.
     // outside looks whether the file was changed outside Commander while
-    // the player has unsaved edits here: the edits stay, and the bar says
+    // the user has unsaved edits here: the edits stay, and the bar says
     // so. Save then replaces that change, Discard loads it.
     function outside() {
       var was = ed.saved ? ed.saved.version : "";

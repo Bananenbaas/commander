@@ -352,7 +352,7 @@ func TestFind(t *testing.T) {
 	}
 }
 
-// TestApprovedTexts: what a player reads of a plugin is the text of
+// TestApprovedTexts: what a user reads of a plugin is the text of
 // docs/design/plugins.md.
 func TestApprovedTexts(t *testing.T) {
 	for got, want := range map[string]string{

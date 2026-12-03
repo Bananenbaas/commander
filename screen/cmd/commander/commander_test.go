@@ -227,7 +227,7 @@ func TestBalloonsFor(t *testing.T) {
 			[]balloon{{"Commander", "Could not save to the KB7: x"}}},
 		{"changed while Commander ends", running,
 			supervisor.State{Phase: supervisor.Stopped, Run: none, Changed: true}, nil},
-		// At rest the window offers no choice, so nothing sends the player there.
+		// At rest the window offers no choice, so nothing sends the user there.
 		{"restoring the defaults failed at rest", supervisor.State{Phase: supervisor.Applying, Run: none, Rest: true},
 			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Changed: true, Err: "Could not restore the default settings: x"},
 			[]balloon{{"Commander", "Could not restore the default settings: x"}}},

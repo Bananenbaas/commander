@@ -93,7 +93,7 @@ func TestFactoryResetRests(t *testing.T) {
 }
 
 // A factory reset that worked ends the notice of a changed keyboard: the
-// keyboard is as the player asked for it.
+// keyboard is as the user asked for it.
 func TestFactoryResetEndsTheNotice(t *testing.T) {
 	f := newFake()
 	s, dir := newSupervisor(t, f)

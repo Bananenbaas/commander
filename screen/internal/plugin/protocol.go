@@ -25,7 +25,7 @@ const maxText = 64
 const maxLogLine = 200
 
 // Named is a value, action or signal a plugin offers: its id and the name
-// the player sees.
+// the user sees.
 type Named struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`

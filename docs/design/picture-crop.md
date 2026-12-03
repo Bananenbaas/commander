@@ -40,7 +40,7 @@ Status: approved on 2026-12-02, texts included. Built.
 
 An own picture (a KB7 button, a DisplayPad button, the DisplayPad's lock
 picture) is fitted whole into its space today. A large photo then shows
-small, and the player cannot choose which part shows (found while choosing a
+small, and the user cannot choose which part shows (found while choosing a
 lock picture for the DisplayPad).
 
 ## Goals

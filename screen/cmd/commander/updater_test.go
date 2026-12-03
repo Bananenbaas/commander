@@ -553,7 +553,7 @@ func TestWindowCheckAnswersInTheWindow(t *testing.T) {
 	if rel, ok := u.offered(); !ok || rel.Tag != "v0.1.0-beta.2" {
 		t.Errorf("offered() = %v, %v, want v0.1.0-beta.2", rel.Tag, ok)
 	}
-	// The player has seen this version: an automatic check does not bring
+	// The user has seen this version: an automatic check does not bring
 	// it up again, a check from the tray menu still answers.
 	u.check(context.Background(), false)
 	if n := f.notified(); len(n) != 0 {

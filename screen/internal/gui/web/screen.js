@@ -41,7 +41,7 @@
 
     var ed = {
       draft: 0, // the minutes picked, 0: none
-      touched: false, // the player picked them
+      touched: false, // the user picked them
       saved: 0, // what the last save stored, until the state shows it
       saving: null, // the Promise of a save that runs
       wait: 0, // the minutes saved that the KB7 does not report yet

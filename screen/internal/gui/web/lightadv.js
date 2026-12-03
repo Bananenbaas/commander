@@ -13,7 +13,7 @@
   var NEW_COLOR = "#00AAFF";
   var SECOND_COLOR = "#FF9A3D";
 
-  // The effects' names as the player reads them; any other effect shows
+  // The effects' names as the user reads them; any other effect shows
   // its own name with a capital.
   var EFFECT_NAMES = {
     static: "One colour", fixed: "Keys in one colour", wave: "Wave",

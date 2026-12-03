@@ -55,7 +55,7 @@ These would make it a failure even if it works:
 - Sending any command that is not in `PROTOCOL.md`, and anything on the
   do-not-send list (firmware update, bootloader, Swarm II's "recover"
   function). Since 2026-11-29 the factory reset is no longer on that list:
-  it is sent only on the player's explicit request (see
+  it is sent only on the user's explicit request (see
   `docs/design/defaults.md`), and sending it at any other time is such a
   failure too.
 - Leaving an image upload open. The keyboard stops working as a keyboard until

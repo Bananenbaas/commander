@@ -1504,7 +1504,7 @@ func TestKeepAsIsFailureChangesNothing(t *testing.T) {
 	s.KeepAsIs()
 	eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
 	eventually(t, "Running", func() bool { return f.last().Phase == Running })
-	// The notice stays as it was: the player has not got what was chosen.
+	// The notice stays as it was: the user has not got what was chosen.
 	if st := f.last(); st.Rest || !st.Changed || st.ChangedBy != defaults.ChangedFound || !strings.Contains(st.Err, "lighting table: no answer") {
 		t.Fatalf("last state %+v, want Running with the failure and the notice", st)
 	}
@@ -1684,7 +1684,7 @@ func TestChangedSticksUntilChosen(t *testing.T) {
 	// A later comparison that finds nothing does not end the notice either.
 	s.checked(false)
 	if st := s.State(); !st.Changed {
-		t.Fatalf("state %+v, want Changed kept until the player chooses", st)
+		t.Fatalf("state %+v, want Changed kept until the user chooses", st)
 	}
 	if atRest(t, dir) || f.nApplies() != 0 {
 		t.Fatal("noticing a change wrote something")
@@ -2201,7 +2201,7 @@ func TestRestKindIsReported(t *testing.T) {
 }
 
 // A rest marker that is there and cannot be read counts as a rest: nothing
-// may be written to a keyboard the player may have asked to leave alone.
+// may be written to a keyboard the user may have asked to leave alone.
 func TestARestMarkerThatCannotBeReadCountsAsRest(t *testing.T) {
 	f := newFake()
 	dir := t.TempDir()

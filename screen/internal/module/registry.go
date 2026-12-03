@@ -16,7 +16,7 @@ import (
 	"unicode/utf8"
 )
 
-// MaxName is the longest name, in characters, a player may give a device.
+// MaxName is the longest name, in characters, a user may give a device.
 const MaxName = 32
 
 // Settings are what this PC keeps of the modules: which are off and the
@@ -125,7 +125,7 @@ func (r *Registry) On(id ID) bool {
 	return !slices.Contains(r.set.Off, string(id))
 }
 
-// Name is the name of module id's device: the one the player gave it, else
+// Name is the name of module id's device: the one the user gave it, else
 // the product's; "" for a module not built in.
 func (r *Registry) Name(id ID) string {
 	m, ok := r.module(id)
@@ -140,7 +140,7 @@ func (r *Registry) Name(id ID) string {
 	return m.Info().Name
 }
 
-// Renamed reports whether the player gave module id's device a name.
+// Renamed reports whether the user gave module id's device a name.
 func (r *Registry) Renamed(id ID) bool {
 	if !r.Known(id) {
 		return false

@@ -60,7 +60,7 @@ DisplayPad, and close Fusion for good.
 - No fight with RGB Fusion: while it runs, Commander sends nothing.
 - No claim on the page about what the board shows unless it was seen: the
   controller cannot be read back for effects.
-- No write to the controller at Commander's start unless the player saved
+- No write to the controller at Commander's start unless the user saved
   lighting for it in Commander.
 
 ## What is known
@@ -251,7 +251,7 @@ lighting, effect, colour, brightness as the KB7's pages do.
 ## Decisions (2026-12-02)
 
 - Approach A: the controller's built-in effects, sent once.
-- Names: the product's type name ("X570 AORUS MASTER"), and the player can
+- Names: the product's type name ("X570 AORUS MASTER"), and the user can
   rename any device (part of the module design).
 - Commander sends the saved lighting when it is saved and at every start of
   Commander, so it is back after a power loss even if the chip forgets it.

@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-// forbiddenWords are the words docs/UI-TEXT.md replaced: no text a player
+// forbiddenWords are the words docs/UI-TEXT.md replaced: no text a user
 // reads may use them again. The same list guards the window's pages, in
 // internal/gui.
 var forbiddenWords = []string{
@@ -51,7 +51,7 @@ var forbiddenWords = []string{
 	"way to put the layouts",
 }
 
-// textDirs are the packages whose strings reach a player: the status and
+// textDirs are the packages whose strings reach a user: the status and
 // progress lines and the call results (here), the notes and errors of the
 // supervisor, the errors and notes of saving the default settings and of
 // the work on the keyboard (access, apply) and on the mouse (mouse), which
@@ -73,7 +73,7 @@ var textDirs = []string{
 }
 
 // forbiddenAllowed are string literals that hold a forbidden word and are
-// not read by a player, by file (as path.Base) and literal. Each needs a
+// not read by a user, by file (as path.Base) and literal. Each needs a
 // reason. It is empty: call names and JSON fields such as putProfilesBack
 // or restKind hold none of the words as written.
 var forbiddenAllowed = map[string]map[string]string{}

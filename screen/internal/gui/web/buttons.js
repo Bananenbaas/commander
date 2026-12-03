@@ -2,7 +2,7 @@
 "use strict";
 
 // The Buttons tab of the KB7 page: the grid of one KB7 profile's buttons,
-// drawn by Commander's own renderer, and the draft the player edits until
+// drawn by Commander's own renderer, and the draft the user edits until
 // Save. Built with createElement and textContent only.
 
 (function () {
@@ -794,7 +794,7 @@
         var row = Math.floor(position / dev.columns) + 1;
         var col = (position % dev.columns) + 1;
         var where = "Row " + row + ", place " + col;
-        // While the player types, the place keeps the look it had.
+        // While the user types, the place keeps the look it had.
         var held = b && lookHold && lookHold.page === b.page && lookHold.position === b.position;
         var drawn = b ? pngs[held ? lookHold.key : lookKey(b)] : null;
         if (b && !held) {
@@ -928,7 +928,7 @@
       }
     }
 
-    // setValue changes a field the player is not typing in.
+    // setValue changes a field the user is not typing in.
     function setValue(input, v) {
       if (document.activeElement !== input && input.value !== v) {
         input.value = v;
@@ -1855,7 +1855,7 @@
     }
 
     // holdLook keeps the grid on the selected button's current look until
-    // the player has stopped typing for LOOK_PAUSE.
+    // the user has stopped typing for LOOK_PAUSE.
     function holdLook() {
       var b = selectedButton();
       if (!b) {
@@ -2887,7 +2887,7 @@
     }
 
     // outside looks whether the file was changed outside Commander while
-    // the player has unsaved edits here: the edits stay, and the bar says
+    // the user has unsaved edits here: the edits stay, and the bar says
     // so. Save then replaces that change, Discard loads it.
     function outside() {
       var was = ed.saved ? ed.saved.version : "";

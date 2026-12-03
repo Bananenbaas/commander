@@ -82,7 +82,7 @@ type Deps struct {
 	// RestoreDefaults, PutProfilesBack, KeepAsIs, SaveDefaultsAgain and
 	// FactoryReset ask the supervisor for what their names say; the outcome
 	// comes with the state. FactoryReset is handed over only by the call the
-	// window makes after the player confirmed it. Each of these six may be
+	// window makes after the user confirmed it. Each of these six may be
 	// nil: its call then answers that it is not available.
 	RestoreDefaults   func()
 	PutProfilesBack   func()
@@ -479,7 +479,7 @@ func StatusText(st supervisor.State) string {
 		case st.Run.Name != "":
 			return st.Run.Name
 		case st.Run.Profile >= 0:
-			// Commander counts the profiles from 0, the player from 1.
+			// Commander counts the profiles from 0, the user from 1.
 			return fmt.Sprintf("Profile %d", st.Run.Profile+1)
 		}
 		return "Starting"
@@ -529,7 +529,7 @@ type keyboardInfo struct {
 	// defaults.RestFactory (the keyboard was factory reset) or "".
 	RestKind string `json:"restKind"`
 	// Changed: the keyboard no longer has the Commander profiles, and the
-	// player has not chosen yet what to do.
+	// user has not chosen yet what to do.
 	Changed bool `json:"changed"`
 	// ChangedBy says why: defaults.ChangedFound, defaults.ChangedUnfinished
 	// or "" (see supervisor.State.ChangedBy).
@@ -586,7 +586,7 @@ const errorFromDefaults = "defaults"
 // deviceInfo is a device of the sidebar.
 type deviceInfo struct {
 	ID        string `json:"id"`        // "kb7", "g703"
-	Name      string `json:"name"`      // "KB7", "G703", or the name the player gave it
+	Name      string `json:"name"`      // "KB7", "G703", or the name the user gave it
 	Known     bool   `json:"known"`     // it has a place in the sidebar
 	Connected bool   `json:"connected"` // Commander reaches it
 	// Status and Tone are the line under a device module's entry and its
@@ -600,13 +600,13 @@ type deviceInfo struct {
 // page.
 type moduleInfo struct {
 	ID string `json:"id"`
-	// Name is the device's name: the one the player gave it, else
+	// Name is the device's name: the one the user gave it, else
 	// Product.
 	Name    string `json:"name"`
 	Product string `json:"product"` // the product's type name: "DisplayPad"
 	Lead    string `json:"lead"`    // the device page's lead line
 	On      bool   `json:"on"`
-	Renamed bool   `json:"renamed"` // the player gave it a name
+	Renamed bool   `json:"renamed"` // the user gave it a name
 	// Buttons: the device has buttons per game profile, which buttons
 	// can be moved or copied to.
 	Buttons bool `json:"buttons"`

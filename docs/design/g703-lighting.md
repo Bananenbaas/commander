@@ -87,7 +87,7 @@ It needs a write on the cable measured first.
 
 ## Dynamic Lighting
 
-Commander never changes Windows settings for the player. The page says
+Commander never changes Windows settings for the user. The page says
 when Dynamic Lighting may be in the way. Ways to tell, none measured yet:
 
 1. The process `logi_lamparray_service`. Weak: it was running on

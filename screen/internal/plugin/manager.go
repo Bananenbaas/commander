@@ -54,7 +54,7 @@ type Options struct {
 	Version string // Commander's version, for the hello
 	// Logf gets what happens, and what the plugins log; nil discards it.
 	Logf func(format string, args ...any)
-	// OnChange is called after anything a player can see changed: a
+	// OnChange is called after anything a user can see changed: a
 	// status, a log line, what a plugin offers, a value or a signal. It is
 	// called without a lock held, from the Manager's goroutines, and must
 	// not wait long. Nil: no calls.
@@ -245,7 +245,7 @@ func (m *Manager) List() []Info {
 }
 
 // SetOn switches plugin id on or off and saves that. Switching on needs
-// the question answered: answered says the player answered it now, and it
+// the question answered: answered says the user answered it now, and it
 // is remembered. A plugin that is on and stopped is started again.
 func (m *Manager) SetOn(id string, on, answered bool) error {
 	m.mu.Lock()

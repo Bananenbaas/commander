@@ -53,7 +53,7 @@ and the automation of Commander's own hands-on tests.
 2. A page in Commander: nicer to look at, but the tester installs all of
    Commander, which also starts using a KB7 if there is one.
 3. A command of the existing command-line tools (`g703 measure`): quickest
-   to build, too technical for most players.
+   to build, too technical for most users.
 
 ## Design
 

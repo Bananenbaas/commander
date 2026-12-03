@@ -30,7 +30,7 @@ const (
 )
 
 // GameFieldError is a refusal of a game profile that concerns one of its
-// fields: "name" or "program". Its text is a sentence for the player.
+// fields: "name" or "program". Its text is a sentence for the user.
 type GameFieldError struct {
 	Field string
 	Msg   string
@@ -370,7 +370,7 @@ func findGame(dir, id, base string) (*gameTarget, error) {
 var clash = regexp.MustCompile(`^(games/.+?) and (games/.+?) both (use the name|name the program) `)
 
 // gameRefusal turns a load error of the folder with the game file rel saved
-// into the sentence for the player: a clash names the other game of before
+// into the sentence for the user: a clash names the other game of before
 // by its name, any other error names its file.
 func gameRefusal(err error, rel string, before *layout.Config) error {
 	m := clash.FindStringSubmatch(err.Error())

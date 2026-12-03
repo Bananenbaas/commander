@@ -13,7 +13,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 )
 
-// Edit is what the player wants a profile sector to hold, with the bytes
+// Edit is what the user wants a profile sector to hold, with the bytes
 // the edit started from.
 type Edit struct {
 	Sector      uint16

@@ -33,7 +33,7 @@ The folder's name is the plugin's id: 1 to 64 letters `a` to `z`, `A` to
 `plugin.toml`:
 
 ```toml
-name = "Star Citizen"       # the name players see; the id when left out
+name = "Star Citizen"       # the name users see; the id when left out
 program = "sc-plugin.exe"   # relative to this folder, and inside it
 args = ["--quiet"]          # optional
 ```
@@ -43,7 +43,7 @@ also after following links. Commander starts it:
 
 - without a window (on Windows with `CREATE_NO_WINDOW`), with the plugin's
   folder as working directory;
-- only while the player has switched the plugin on in Settings. Every
+- only while the user has switched the plugin on in Settings. Every
   plugin is off until then, and the first time Commander asks: "Switch on
   the plugin "<name>"? It is a program that runs on this PC with your
   rights, started by Commander. Only switch on plugins you trust." The
@@ -85,7 +85,7 @@ that it is killed.
 ### The plugin to Commander
 
 **hello**, once, as the first thing: what the plugin offers, with the
-names players see.
+names users see.
 
 ```json
 {"hello": {"protocol": 1,
@@ -137,7 +137,7 @@ below). Write to standard error freely: its lines go to Commander's log.
 
 **Buttons.** In the DisplayPad's button editor a button "Shows" its Title
 or a Plugin value: the plugin, the value and a text with `{value}` in it (`{value}`
-when the player gives none). Commander draws that text with the button's
+when the user gives none). Commander draws that text with the button's
 colour (or the plugin's), title place, size and font; a text that does not
 fit is drawn small, then cut. Until the plugin has sent the value, `{value}`
 is drawn as `-`; while the plugin is off the button says "<plugin> is
@@ -175,7 +175,7 @@ are listed under each plugin's name.
 A plugin that exits, writes a line that is not a JSON object, writes a
 line longer than 64 KiB or says another protocol in its hello is stopped,
 logged, and started again after 5 s, at most 3 times in 5 minutes. After
-that it stays stopped until the player switches it off and on. Its values
+that it stays stopped until the user switches it off and on. Its values
 and signals are gone while it does not run.
 
 Settings shows the status: Running, Stopped, Off, or "Could not start: the

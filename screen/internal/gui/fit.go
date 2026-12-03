@@ -46,7 +46,7 @@ func pagePixels(css, dpi int32) int32 {
 // of page under frame pixels of title bar and border. The window only grows:
 // it keeps its width and its top edge, is never taller than the work area,
 // and moves up when it would stick out below the work area. fixed (the
-// window is maximised, or the player sized it by hand) leaves it as it is.
+// window is maximised, or the user sized it by hand) leaves it as it is.
 func fitHeight(content, frame int32, win, work rect, minHeight int32, fixed bool) rect {
 	if fixed || content <= 0 {
 		return win

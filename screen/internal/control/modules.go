@@ -29,7 +29,7 @@ func (s *Service) padOn() bool {
 	return s.d.PadReload != nil && s.moduleOn(devicePad)
 }
 
-// deviceName is the name of the device with id: the one the player gave
+// deviceName is the name of the device with id: the one the user gave
 // it, else product.
 func (s *Service) deviceName(id, product string) string {
 	if s.d.Modules != nil {

@@ -99,7 +99,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   `plugin`, `plugin_value` or `plugin_text` is refused, and a button moved
   or copied to the KB7 leaves its plugin value behind. Settings
   has a Plugins section with each plugin's switch, status and last log
-  line. Every plugin is off until the player switches it on there, and the
+  line. Every plugin is off until the user switches it on there, and the
   first time Commander asks whether the plugin is trusted. A plugin that
   exits or writes something that is not JSON is started again after 5 s,
   at most 3 times in 5 minutes; switching it off, or Commander ending,

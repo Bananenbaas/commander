@@ -156,7 +156,7 @@ func TestDisplayPadSaysOnlyApprovedTexts(t *testing.T) {
 	}
 }
 
-// isText tells a text a player reads from an id, a class, a key or a call
+// isText tells a text a user reads from an id, a class, a key or a call
 // name: it starts with a capital or a space.
 func isText(s string) bool {
 	if s == "" || strings.ContainsAny(s, "\\/[]{}#=") {

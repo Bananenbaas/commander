@@ -482,7 +482,7 @@ func doDefaults(c command, stdout io.Writer) error {
 // changed keyboard ends and it is said so. When it failed or was stopped
 // after the first table was sent, the keyboard may hold part of the defaults
 // and kb7screen has no rest to fall back on: the changed marker is set to
-// unfinished, so that Commander asks the player what to do with it.
+// unfinished, so that Commander asks the user what to do with it.
 func defaultsEnded(stdout io.Writer, dir string, rep apply.Report, err error) error {
 	if err != nil {
 		if rep.Began {
@@ -570,7 +570,7 @@ func doFactoryReset(c command, stdout io.Writer) error {
 // When it worked the folder goes to rest on factory settings, the notice of
 // a changed keyboard ends and it is said so. When it failed after the reset
 // was sent, what the keyboard holds is not known: the changed marker is set
-// to unfinished, so that Commander asks the player what to do with it. When
+// to unfinished, so that Commander asks the user what to do with it. When
 // it failed before that, nothing was sent and nothing changes.
 func factoryResetEnded(stdout io.Writer, dir string, rep apply.Report, err error) error {
 	if err != nil {

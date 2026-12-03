@@ -19,7 +19,7 @@ const resetWait = 3 * time.Second
 
 // FactoryReset sends the keyboard's own reset, which puts the whole keyboard
 // back as it left the factory, and empties the ledger. It is carried out
-// only on the player's explicit request, never as a step of other work:
+// only on the user's explicit request, never as a step of other work:
 // WriteDefaults is the way back that erases nothing but what Commander
 // wrote. What the reset erases beyond the names and the tables read
 // afterwards is not known, and it cannot be undone.

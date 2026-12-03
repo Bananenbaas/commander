@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 // Package gameswitch keeps the game profile switched to by hand: by the
-// device the player follows (Settings, "Follow the profile of"), when its
+// device the user follows (Settings, "Follow the profile of"), when its
 // profile is changed on the device itself, or by a button's "Switch game
 // profile" step. Such a switch holds until a game starts or ends, or
 // another switch is made (docs/design/switching-game-profiles.md).
@@ -20,7 +20,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
-// The devices a player can follow: none, as before there was a choice, or
+// The devices a user can follow: none, as before there was a choice, or
 // the KB7.
 const (
 	LeadNone = "none"

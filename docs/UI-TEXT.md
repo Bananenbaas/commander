@@ -4,7 +4,7 @@ Status: agreed on 2026-12-01, the four decisions at the end
 included. The program does not follow it everywhere yet; the texts that
 differ are listed and changed in a separate step.
 
-Every text a player reads goes by this page: the window, the tray menu and
+Every text a user reads goes by this page: the window, the tray menu and
 its notifications, the status in the title bar and the tooltip, dialogs,
 and the output of `kb7screen`. The log is for finding faults and may be
 terser, but it uses the same names for the same things.
@@ -14,7 +14,7 @@ has a word for.
 
 ## Principles
 
-1. **Say what happens to the device, in the player's words.** "The KB7 is on
+1. **Say what happens to the device, in the user's words.** "The KB7 is on
    its default settings", not "Commander is at rest".
 2. **Use the words common software uses.** Save, Restore, Cancel, Delete,
    default settings, factory settings, DPI. No coined phrases.
@@ -22,7 +22,7 @@ has a word for.
 4. **Short.** A notice is one or two sentences. A button is one to four
    words.
 5. **Measured only.** A text says what Commander did or will do, never what
-   the player will notice, unless that was seen on the device.
+   the user will notice, unless that was seen on the device.
 
 ## Writing
 
@@ -73,7 +73,7 @@ decision 1.
 
 | Use | For | Do not use |
 |---|---|---|
-| **save** | the player's Save: the change is stored in the configuration folder and, where it belongs there, written to the device | apply, put on, write, store |
+| **save** | the user's Save: the change is stored in the configuration folder and, where it belongs there, written to the device | apply, put on, write, store |
 | **Saving to the KB7** | the status while a save goes to the device | Putting the buttons on the KB7, Applying |
 | **restore** | writing saved settings back: default settings, Commander settings | put back (except in the decided button), bring back |
 | **uses the KB7**, **is not using the KB7** | whether Commander drives the device; "KB7 not in use by Commander" and the sidebar's "not in use by Commander" are the agreed short status forms of it (2026-12-01) | at rest, paused, leaves it alone, back on, resume |
@@ -127,7 +127,7 @@ not connected".
 
 ### Notices (a bar on a device page, a tray notification)
 
-What is the case, then why if known, then what the player can do, as a
+What is the case, then why if known, then what the user can do, as a
 button or one sentence: "The KB7 no longer has your Commander settings.
 Other software changed it, or it was reset." with "Restore Commander
 settings" and "Keep it as it is".

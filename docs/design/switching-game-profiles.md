@@ -15,7 +15,7 @@ rather than a fixed rule.
 1. A game that starts or ends switches the game profile, as today.
 2. Settings: "Follow the profile of": None (the default, as today) or a
    device that can change its profile itself (today the KB7). When the
-   player changes the profile on that device, Commander switches to the game
+   user changes the profile on that device, Commander switches to the game
    profile that uses that device profile, and the other devices follow. A
    device profile that no game profile uses changes nothing else. A game
    that starts later still switches as in 1.
@@ -66,7 +66,7 @@ loops, the setting's storage, and the tests.
   or `follow = "kb7"` in `%APPDATA%\Commander\settings.toml`; without the
   key it is None. A change in Settings takes effect at once.
 - Following the KB7: a profile change the KB7 reports (`03 00 01 <slot>`)
-  for another profile than the one Commander has it on is the player's
+  for another profile than the one Commander has it on is the user's
   choice; Commander's own switches take their notification while they wait
   for it, and a late one for the active profile is not a choice. The game
   profile that uses that profile is Desktop when Desktop's profile is it,

@@ -45,7 +45,7 @@ func (l Level) Known() bool { return l.Percent >= 0 }
 // Device is a wireless device with a battery.
 type Device struct {
 	ID   string // as in the window's calls: "g703"
-	Name string // as the player reads it: "G703"
+	Name string // as the user reads it: "G703"
 	// Read reads the level; it must only read. ErrNotConnected (wrapped)
 	// when the device is not there, ErrSkipped (wrapped) when nothing was
 	// sent because the device's own software runs.

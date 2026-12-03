@@ -127,7 +127,7 @@ func TestFollowNoneDoesNothing(t *testing.T) {
 
 // TestLateConfirmationDoesNotLead: a notification of the profile the
 // keyboard is on already is the late answer to a switch of Commander's,
-// not a choice of the player.
+// not a choice of the user.
 func TestLateConfirmationDoesNotLead(t *testing.T) {
 	test(t, func(h *harness) {
 		h.sw = gameswitch.New(gameswitch.LeadKB7)

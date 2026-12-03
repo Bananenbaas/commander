@@ -43,7 +43,7 @@ func Select(profile, selector byte) []byte {
 // as it left the factory: the one write Swarm II made for its "reset to
 // default" (captures 53-swarm-replug-reset-buttons-1 and
 // 57-swarm-full-reset-close-1). What bytes 1 to 3 mean is not known. It is
-// sent only on the player's explicit request; see "Factory reset" in
+// sent only on the user's explicit request; see "Factory reset" in
 // docs/PROTOCOL.md.
 func FactoryReset() []byte {
 	return []byte{0xa5, 0xf2, 0x00, 0x00}

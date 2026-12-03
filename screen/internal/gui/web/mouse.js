@@ -480,7 +480,7 @@
 
     var pg = {
       info: null, // the answer of the mouse call
-      draft: null, // the profile with the player's changes
+      draft: null, // the profile with the user's changes
       tab: "buttons",
       loadError: "",
       running: "", // the call that runs: "mouse", "save" or "restore"

@@ -607,7 +607,7 @@ func (k *KB) checkStatus(what string) error {
 
 // FactoryReset sends the keyboard's own reset, the feature report
 // a5 f2 00 00, and nothing else: no read and no wait, which are the
-// caller's. It is sent only on the player's explicit request, never as a
+// caller's. It is sent only on the user's explicit request, never as a
 // step of other work.
 //
 // Measured twice, as the whole of Swarm II's "reset to default" (captures

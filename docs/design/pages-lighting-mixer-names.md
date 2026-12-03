@@ -115,7 +115,7 @@ names best.
 | Where stored lighting lives | a `[stored_light]` block in the layout file, written by `apply` | written by `run` at start | `apply` already owns writes that persist on the keyboard; `run` stays a streaming loop |
 | Mixer audio access | direct COM calls through `golang.org/x/sys/windows` | a COM library | no new dependency, as with the tray |
 | Mixer refresh | Windows audio notifications (COM callbacks implemented in Go) | polling about once a second | changes appear at once and nothing runs while nothing changes; chosen over the smaller polling build |
-| Stored lighting | a still picture of the profile's own layers, per key, with `[stored_light]` to override | one colour per profile | the keyboard looks like the player's lighting when Commander is off, without extra configuration; chosen |
+| Stored lighting | a still picture of the profile's own layers, per key, with `[stored_light]` to override | one colour per profile | the keyboard looks like the user's lighting when Commander is off, without extra configuration; chosen |
 
 ## Testing
 

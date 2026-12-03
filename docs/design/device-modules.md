@@ -14,7 +14,7 @@ that supports a thousand devices and grows huge. Agreed meaning:
 1. In code, every device is a module behind one interface. The core
    (supervisor, control, window, tray) knows only a registry of modules,
    never a device by name.
-2. In Settings the player switches support per device module on or off.
+2. In Settings the user switches support per device module on or off.
    Off means no scanning, no loop, and the device appears nowhere else in
    the window.
 
@@ -245,7 +245,7 @@ The list holds the modules that are off. A missing table means every
 module is on, which is today's behaviour, so an update changes nothing.
 Unknown ids are kept (a module taken out and put back stays off). Why not
 the configuration folder: which devices are on this PC is a fact of the
-PC, as Start with Windows is; the folder holds what the player made and
+PC, as Start with Windows is; the folder holds what the user made and
 can be copied. The folder's one-writer rule is not touched.
 
 A new call `setDevice {id, on}`. Off: save, `Stop` the instance as quit
@@ -468,7 +468,7 @@ the device names stay as `docs/UI-TEXT.md` has them.
 ## Open questions
 
 1. A module that arrives with an update: on (as the three today) or off
-   until the player switches it on? With many families, off may be better.
+   until the user switches it on? With many families, off may be better.
 2. Switching off the KB7 stops its loop as quitting does, which sends its
    stored lighting. No question first (it is undone by the same switch),
    or a question?
@@ -493,7 +493,7 @@ the device names stay as `docs/UI-TEXT.md` has them.
    at a time.
 5. Model tables ship inside the program for now; downloading them as data
    is looked at again later.
-6. Every device can be renamed by the player; the name shows in the sidebar
+6. Every device can be renamed by the user; the name shows in the sidebar
    and on the device's page. Devices are named by their product's type name
    until then.
 

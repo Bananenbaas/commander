@@ -6,14 +6,14 @@ What was decided while building is under "As built"; the checklist on the
 keyboard, with what was measured so far, is under "Testing".
 
 The feature was first built under the name "standard" and renamed on
-2026-11-29. Every text a player reads says what is on the keyboard: the
-keyboard defaults, or the player's Commander profiles. The code keeps one
+2026-11-29. Every text a user reads says what is on the keyboard: the
+keyboard defaults, or the user's Commander profiles. The code keeps one
 word of its own, "rest", for the state in which Commander does not use the
-keyboard; a player never reads it.
+keyboard; a user never reads it.
 
 ## Intent
 
-A player must be able to trust Commander with the keyboard. That needs two
+A user must be able to trust Commander with the keyboard. That needs two
 things Commander did not have:
 
 1. **A way back.** Whatever Commander wrote to the keyboard can be undone
@@ -38,7 +38,7 @@ its record of what the keyboard holds.
 - **Put Commander profiles back** makes Commander use the keyboard again and
   puts the whole layout on it.
 - Commander notices at every start that the keyboard no longer holds what it
-  wrote, says so, and lets the player choose. It never overwrites silently.
+  wrote, says so, and lets the user choose. It never overwrites silently.
 - Only commands Commander already uses are sent. (The factory reset, added
   on the same day as a feature of its own, is the one command beyond those;
   see "Factory reset".)
@@ -60,13 +60,13 @@ its record of what the keyboard holds.
   its own, and never as a step of other work. "Restore keyboard defaults"
   writes the defaults table by table. Until 2026-11-29 the rule was that the
   reset is never sent at all. That changed the same day: a factory reset
-  may be sent on the player's explicit request, because someone without
+  may be sent on the user's explicit request, because someone without
   Swarm II who wants to sell the keyboard has no other way, and because
   "Restore keyboard defaults" writes back only the tables Commander knows
   (buttons, names, stored lighting) while pictures and backgrounds stay.
   Firmware update, bootloader and Swarm II's "recover" function stay
   forbidden.
-- No write without the player asking for it: noticing a difference leads to a
+- No write without the user asking for it: noticing a difference leads to a
   question, not to an apply.
 - No claim that the defaults are "factory" unless the tables read equal the
   factory tables Commander knows.
@@ -98,7 +98,7 @@ its record of what the keyboard holds.
    everything else, pictures aside. Ruled out: it is a factory reset
    command, it erases more than Commander wrote, and what else it clears is
    unknown. That still holds for restoring the defaults; since 2026-11-29
-   the reset exists as a feature of its own that the player asks for (see
+   the reset exists as a feature of its own that the user asks for (see
    "Factory reset").
 3. **Only the per-position originals the ledger keeps today.** Already there,
    but it covers positions, not names or stored lighting, and is lost with the
@@ -137,7 +137,7 @@ its record of what the keyboard holds.
   longer Commander's); the picture hashes stay, so putting the profiles back
   later need not send pictures the keyboard still holds.
 - Commander then stops using this keyboard.
-- A failure part-way is reported with the profile it stopped at. The player
+- A failure part-way is reported with the profile it stopped at. The user
   can run it again; it is written whole each time.
 
 ### While Commander is not using the KB7
@@ -182,7 +182,7 @@ its record of what the keyboard holds.
 Added 2026-11-29, after the rule about the keyboard's own reset changed (see
 "Anti-goals"). It is not part of restoring the defaults and is never used
 for it: it is a section of its own under everything else on the Defaults
-tab, for the player who wants the keyboard as it left the factory, for
+tab, for the user who wants the keyboard as it left the factory, for
 example to sell it.
 
 - Asked in the window, behind a question that says what is lost, or with
@@ -543,14 +543,14 @@ The notice:
   longer using it, a change of the notice, an error), for at most 15
   seconds.
 - Any apply while the notice is up sends every picture again and ends the
-  notice when it worked; a save is the player asking. Whether every picture
+  notice when it worked; a save is the user asking. Whether every picture
   is sent, and whether restoring the defaults doubts the picture slots, is
   decided after the run has stopped, so a comparison reported during the
   stop counts.
 - After "Keep the keyboard as it is" the ledger is emptied whole on purpose
   (every position released, every picture forgotten), so it is untouched
   again, with a snapshot present by then.
-- The tray shows a balloon ("KB7 changed") and sends the player to the
+- The tray shows a balloon ("KB7 changed") and sends the user to the
   window for the choice; its menu gains "Put Commander profiles back" while
   Commander is not using the keyboard. The balloon is left out then.
 - After a choice that failed, the bar shows the error under its buttons;
@@ -655,7 +655,7 @@ The window, the tray and the calls:
 
 The texts, 2026-12-01:
 
-- The texts a player reads now follow [`docs/UI-TEXT.md`](../UI-TEXT.md).
+- The texts a user reads now follow [`docs/UI-TEXT.md`](../UI-TEXT.md).
   The texts quoted above are as they were built and stay as the record of
   that.
 - "Keyboard defaults" became "default settings", "the Commander profiles"

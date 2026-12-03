@@ -26,7 +26,7 @@
     return parts[parts.length - 1];
   }
 
-  // draftOf is the part of a gameProfile answer the player edits.
+  // draftOf is the part of a gameProfile answer the user edits.
   function draftOf(res) {
     return {
       name: str(res && res.name),
@@ -583,7 +583,7 @@
       });
     }
 
-    // browse lets the player pick the game's program in a file dialog.
+    // browse lets the user pick the game's program in a file dialog.
     function browse() {
       if (ed.picking) {
         return;
@@ -648,7 +648,7 @@
     }
 
     // outside looks whether the file was changed outside Commander while
-    // the player has unsaved edits here: the edits stay, and the bar says
+    // the user has unsaved edits here: the edits stay, and the bar says
     // so. Save then replaces that change, Discard loads it.
     function outside() {
       var was = ed.saved ? ed.saved.version : "";

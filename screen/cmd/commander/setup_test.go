@@ -146,7 +146,7 @@ func TestRunSetupWritesWhatItShould(t *testing.T) {
 }
 
 // Off leaves the Run value of another Commander, such as a bare exe the
-// player used before installing, alone.
+// user used before installing, alone.
 func TestRunSetupOffLeavesAnotherProgram(t *testing.T) {
 	useSettings(t)
 	dir := t.TempDir()

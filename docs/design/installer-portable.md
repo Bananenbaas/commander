@@ -7,7 +7,7 @@ yet: the release workflow compiles it.
 
 ## Intent
 
-From `v0.2.0-beta.1` a player gets Commander the way Windows software usually
+From `v0.2.0-beta.1` a user gets Commander the way Windows software usually
 comes: an installer, or a portable zip for those who want no install. The
 bare `commander-windows-amd64.exe` stays, because every Commander already out
 there updates itself from that asset. The device test stays a download of its
@@ -55,7 +55,7 @@ own.
 2. `Commander-Portable-<version>.zip`: `commander.exe` with `config\` next to
    it; Commander then keeps its configuration, settings and log there.
 3. The updater works for all three kinds of install and nothing changes for
-   players who run the bare exe.
+   users who run the bare exe.
 4. VERSIONINFO in every exe; a privacy statement in the installer and README.
 5. A workflow that can take SignPath signing later without being rebuilt.
 
@@ -77,7 +77,7 @@ installer for `kb7screen` or the device test.
 | Apps list, uninstaller | built in (HKCU uninstall key, `unins000.exe`) | built in | all to write and test |
 | Custom page (folder) and questions | Pascal script, small | custom UI in WiX XML, heavy | all to write |
 | Runs on GitHub Actions | `ISCC.exe` on `windows-latest` | `dotnet tool` on Windows | anywhere |
-| Self-update of the exe | fine: the folder belongs to the player | MSI repair may put the old exe back (file version check) | fine |
+| Self-update of the exe | fine: the folder belongs to the user | MSI repair may put the old exe back (file version check) | fine |
 
 **Recommendation: Inno Setup 6.** It does exactly the decided list with the
 least code. MSI fights an exe that replaces itself, and an own installer is
@@ -87,7 +87,7 @@ a second program to maintain.
 
 | | `config\` folder next to the exe | marker file (`portable.txt`) |
 |---|---|---|
-| For the player | nothing to explain: the zip shows it | one more file whose meaning is hidden |
+| For the user | nothing to explain: the zip shows it | one more file whose meaning is hidden |
 | Risk | a bare exe that happens to sit next to an unrelated `config\` turns portable | none |
 
 **Recommendation: the `config\` folder, as decided**, with two guards: (1) a
@@ -113,7 +113,7 @@ read as a layout, so `settings.toml` cannot live there.
 `internal/appdata` gets one switch (a base folder set at start, also in the
 `--window` process, which finds `config\` the same way). A portable Commander
 never calls `SaveFolder` and never writes `%APPDATA%`. Start with Windows is
-off until the player switches it on; Commander then writes the Run value with
+off until the user switches it on; Commander then writes the Run value with
 the path of `config\`, as it does today.
 
 ## The installer
@@ -127,7 +127,7 @@ entry on it), `AppName=Commander`, `AppPublisher=Bananenbaas`,
 `UninstallDisplayIcon={app}\commander.exe`, `AppMutex=Commander-KB7`,
 `CloseApplications=no`, `WizardStyle=modern`.
 
-The install folder is not offered: one the player cannot write to would
+The install folder is not offered: one the user cannot write to would
 break the updater. Files: `{app}\commander.exe` (the release's
 `commander-windows-amd64.exe`, renamed), the licence texts and
 `THIRD-PARTY-NOTICES.txt`; `[InstallDelete]` removes `.old` and `.new`.
@@ -148,7 +148,7 @@ Shortcut: `{autoprograms}\Commander.lnk`, without an argument.
    install; on a reinstall ticked when the Run value names
    `{app}\commander.exe`.
 4. **Ready to install**: Inno's summary.
-5. **Installing**. When Commander runs, the `AppMutex` check asks the player
+5. **Installing**. When Commander runs, the `AppMutex` check asks the user
    to quit it from the tray first. The installer never closes Commander
    itself: a Save to the KB7 that is cut off needs the keyboard replugged.
 6. **Finished**: checkbox "Start Commander now", ticked.
@@ -160,7 +160,7 @@ removes the Run value through `internal/autostart`, then exits without
 taking the run lock: the TOML and the Windows quoting stay in tested Go, not
 copied into Pascal. Only the installer uses it.
 
-**A player who already runs the bare exe**: the installer offers their
+**A user who already runs the bare exe**: the installer offers their
 folder. Ticking Start with Windows moves the Run value to the installed exe;
 unticked, a Run value naming another exe is left alone. The old exe stays on
 disk; the README says it can be deleted.
@@ -212,7 +212,7 @@ The version in file names is the tag without its `v`. The zip is made with
    into `SHA256SUMS.txt`, VirusTotal as today (with seven files about two and
    a half minutes of waiting), notes, `gh release create` with the new files.
 
-The notes' Downloads part gets a line per kind (proposed): "Most players:
+The notes' Downloads part gets a line per kind (proposed): "Most users:
 the Setup. No install: the portable zip. Already running Commander: it
 updates itself." Later, with SignPath: sign the four exes between build and package, then
 the Setup between package and publish. Checksums are made after the last
@@ -255,7 +255,7 @@ uninstaller itself and the `{app}` folder when empty; the Start menu
 shortcut; the uninstall key; the Run value `Commander`, only when it names
 `{app}\commander.exe`.
 
-Kept unless the player chooses otherwise: the configuration folder, and
+Kept unless the user chooses otherwise: the configuration folder, and
 `%APPDATA%\Commander` (settings) and `%LOCALAPPDATA%\Commander` (logs,
 WebView2 data). The configuration folder holds buttons, pictures and the
 saved default settings of each device, which nothing else has. The second
@@ -296,7 +296,7 @@ nothing of it is in `commander.exe`. The Setup exe holds Inno's runtime,
 which keeps its copyright notice ("About Setup"), as the licence asks; it
 puts no condition on the installers built with it.
 
-## Texts a player reads (all proposed)
+## Texts a user reads (all proposed)
 
 Following `docs/UI-TEXT.md`: English, sentence case, no em or en dash, no
 "please". Inno's built-in texts on these pages are overridden in
@@ -340,15 +340,15 @@ The `--setup` switch shows no window. The update texts of Commander
 ("Update Commander from ... to ...?", "Commander cannot update itself in
 this folder...") stay as they are: all three kinds of install can update.
 
-## Risks for existing players
+## Risks for existing users
 
 - **Asset name**: if the release ever stops publishing
   `commander-windows-amd64.exe` or `SHA256SUMS.txt`, every Commander out
   there stops updating. The new assets are only added.
 - **An unrelated `config\` next to a bare exe** that is started without an
   argument turns it portable after the update: other folder, empty
-  settings. Guarded as above; still a change for that rare player.
-- **Two copies**: a player who installs while keeping the bare exe has two
+  settings. Guarded as above; still a change for that rare user.
+- **Two copies**: a user who installs while keeping the bare exe has two
   Commanders sharing `%APPDATA%\Commander\settings.toml`. Only one can run
   (mutex); the Run value decides which starts.
 - **First start in a new, empty folder**: today `layout.Load` refuses a
@@ -383,7 +383,7 @@ this folder...") stay as they are: all three kinds of install can update.
    `SHA256SUMS.txt` stay in every release.
 2. The installer asks about the update check: on by default, with the
    privacy sentence beside it.
-3. Uninstall keeps settings and logs unless the player ticks the box to
+3. Uninstall keeps settings and logs unless the user ticks the box to
    remove them.
 4. Portable keeps everything in its folder, WebView2's data included.
 5. The device test is in this release.

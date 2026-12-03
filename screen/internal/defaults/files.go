@@ -25,7 +25,7 @@ const (
 const (
 	RestDefaults = "defaults" // the defaults were restored on the keyboard
 	RestAsIs     = "asis"     // the keyboard was kept as something else made it
-	RestFactory  = "factory"  // the keyboard was factory reset on the player's request
+	RestFactory  = "factory"  // the keyboard was factory reset on the user's request
 )
 
 // Why the keyboard does not hold Commander's layout, the one word the
@@ -147,7 +147,7 @@ func write(config string, s *Snapshot, info Info) error {
 // which for a table that was read is exactly what was read, and defaults.toml
 // last, so that its presence means the snapshot is complete. It refuses when
 // the folder holds a snapshot already: the defaults are never replaced without
-// the player asking (see Replace).
+// the user asking (see Replace).
 func Save(config string, s *Snapshot, info Info) error {
 	if err := s.Check(); err != nil {
 		return err
