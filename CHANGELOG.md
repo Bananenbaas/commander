@@ -43,6 +43,20 @@ and the project uses [Semantic Versioning](https://semver.org/).
   only, describe them). Only reads, each on a list a test pins; never a
   serial number, never the Kraken's start messages or duty writes. Tested
   against fakes only.
+- The G703: right after a save or Restore default settings Commander sets
+  the mouse's onboard mode to host and straight back, so the mouse loads
+  its profile again. It replaces sending the lighting to the lamps after
+  a save, which did nothing visible in onboard mode. This is the only
+  time Commander sets the mode, and the mouse never stays in host mode;
+  until now the mode was never set.
+
+### Fixed
+- The G703's logo and scroll wheel show their own lighting right after a
+  save and after Restore default settings. Before, they could show each
+  other's until the mouse had lain still for about a minute and was
+  touched. For an instant after the save they can still show the other
+  way round. Measured on the mouse on 2026-12-04; the code itself is
+  tested against fakes only.
 
 ## [0.2.0-beta.1] - 2026-12-02
 

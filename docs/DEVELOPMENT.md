@@ -110,8 +110,12 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   The G703 gets only the requests listed in `docs/G703.md` (a test in
   `internal/hidpp` fails on any other); nothing is written to it without
   the player saving or restoring its default settings, every write is read
-  back, its directory sector is never written, its onboard mode is never
-  set, and no firmware feature is ever sent. The device test sends any
+  back, its directory sector is never written, and no firmware feature is
+  ever sent. Its onboard mode is set only right after a save or a
+  restore, to host mode and straight back, so the mouse loads its profile
+  again (`hidpp.ReloadProfile`); it never stays in host mode. That rule
+  changed on 2026-12-04; before that the mode was never set (see
+  `docs/design/g703-lighting.md`). The device test sends any
   Logitech device only the reads of its own list (`screen/cmd/devicetest/allow.go`,
   the table of `docs/design/device-test.md`), a Razer keyboard or mouse
   only the reads of `razerAllowlist` (`screen/cmd/devicetest/razer.go`)

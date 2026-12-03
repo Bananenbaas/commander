@@ -192,19 +192,19 @@ func (o *Owner) save(e Edit) (Outcome, error) {
 				fmt.Errorf("mouse: sector %04x was written and read back, but the mouse did not load it: %w", e.Sector, err)
 		}
 		o.logf("mouse: sector %04x written and read back", e.Sector)
-		// After every select, also of a save that leaves the lighting
-		// as it was: the select puts entries 0 and 1 on each other's
-		// lamps.
-		o.sendLive(d, next)
+		// After every write and select, also of a save that leaves the
+		// lighting as it was: they put entries 0 and 1 on each other's
+		// lamps. The mode was read as onboard above.
+		o.reload(d)
 		return Outcome{Written: true, DefaultsSaved: saved, Reading: o.fresh(c, ghub)}, nil
 	}
 
 	// What the mouse held before is written back, once. Once it is back
-	// and selected, its lighting is sent live too.
+	// and selected, the mouse loads its profile again too.
 	rerr := writeChecked(d, e.Sector, e.Base)
 	serr := d.SetCurrentProfile(e.Sector)
 	if rerr == nil && serr == nil {
-		o.sendLive(d, e.Base)
+		o.reload(d)
 	}
 	out := Outcome{DefaultsSaved: saved, Reading: o.fresh(c, ghub)}
 	if rerr != nil {

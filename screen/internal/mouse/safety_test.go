@@ -17,32 +17,56 @@ import (
 var allowed = map[uint16][]byte{
 	0x0000:                       {0, 1},
 	hidpp.FeatureName:            {0, 1},
-	hidpp.FeatureOnboardProfiles: {0, 2, 3, 4, 5, 6, 7, 8},
+	hidpp.FeatureOnboardProfiles: {0, 1, 2, 3, 4, 5, 6, 7, 8}, // 1 only as the reload after a select: 02, then 01
 	hidpp.FeatureBatteryVoltage:  {0},
 	hidpp.FeatureAdjustableDPI:   {0, 1},
 	hidpp.FeatureReportRate:      {0},
-	// The effects of a zone, and lighting a zone live after a select.
-	hidpp.FeatureRGBEffects: {0, 1},
 }
 
-// onlyAllowed fails for a request to fm outside the allow-list, a request
-// that sets the onboard mode, and a write that starts at sector 0000.
+// onlyAllowed fails for a request to fm outside the allow-list, a write
+// that starts at sector 0000, and a request that sets the onboard mode in
+// another way than the reload: host mode right after a select and onboard
+// mode right after that, with the mouse in onboard mode at the end.
 func onlyAllowed(t *testing.T, fm *hidpp.FakeMouse) {
 	t.Helper()
-	if len(fm.Requests()) == 0 {
+	rs := fm.Requests()
+	if len(rs) == 0 {
 		t.Fatal("no request recorded")
 	}
-	for _, r := range fm.Requests() {
+	onboard := func(i int, fn byte) bool {
+		return i >= 0 && i < len(rs) && rs[i].Feature == hidpp.FeatureOnboardProfiles && rs[i].Function == fn
+	}
+	for i, r := range rs {
 		fns, ok := allowed[r.Feature]
 		if !ok || !slices.Contains(fns, r.Function) {
 			t.Errorf("request outside the allow-list: feature %04x function %d", r.Feature, r.Function)
 		}
-		if r.Feature == hidpp.FeatureOnboardProfiles && r.Function == 1 {
-			t.Error("the onboard mode was set")
-		}
-		if r.Feature == hidpp.FeatureOnboardProfiles && r.Function == fnStart && r.Params[0] == 0 && r.Params[1] == 0 {
+		if onboard(i, fnStart) && r.Params[0] == 0 && r.Params[1] == 0 {
 			t.Error("a write of sector 0000")
 		}
+		if !onboard(i, fnSetMode) {
+			continue
+		}
+		var host, back [16]byte
+		host[0], back[0] = hidpp.ModeHost, hidpp.ModeOnboard
+		switch r.Params {
+		case host:
+			if !onboard(i-1, fnSelect) {
+				t.Errorf("request %d sets host mode, and not right after a select", i)
+			}
+			if !onboard(i+1, fnSetMode) || rs[i+1].Params != back {
+				t.Errorf("request %d sets host mode, and the next one does not set onboard mode", i)
+			}
+		case back:
+			if !onboard(i-1, fnSetMode) {
+				t.Errorf("request %d sets onboard mode, and not right after a request that sets the mode", i)
+			}
+		default:
+			t.Errorf("request %d sets the onboard mode with % x", i, r.Params)
+		}
+	}
+	if fm.Mode != hidpp.ModeOnboard {
+		t.Errorf("the mouse is left in mode %02x", fm.Mode)
 	}
 }
 

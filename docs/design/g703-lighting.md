@@ -110,9 +110,9 @@ short fixed note (text below).
   Lighting is on): a later research item.
 - Effects per LED, effects the mouse does not list, and lighting per game
   profile (the G703 does not follow game profiles).
-- Sending anything to `8071` other than the reads already allowed and,
-  since the evening of 2026-12-02, the live effect after a save (see
-  "The lighting right after a save").
+- Sending anything to `8071`. The live effect after a save, built on the
+  evening of 2026-12-02, was taken out on 2026-12-04: in onboard mode it
+  does nothing visible (see "The lighting right after a save").
 
 ## Approaches
 
@@ -331,14 +331,21 @@ Added on the evening of 2026-12-02, approved with the texts below.
 
 ### Decisions
 
-1. After every save and every Restore default settings, once the select
-   is done, Commander sends entries 0 and 1 live to their zones (`8071`
-   function 1, the bytes G HUB sends). The effect's position is looked up
-   in the zone's list as the mouse reports it; a zone whose mode
-   Commander does not know, or whose effect the mouse does not list, is
-   not sent, and the log says so. A failed live send is logged; the save
-   itself has succeeded. `8071` function 1 joins the allow-list of the
-   `hidpp` safety test for this call only.
+1. Replaced on 2026-12-04. After every save and every Restore default
+   settings, once the select is done, Commander makes the mouse load its
+   profile again: the onboard mode set to host and straight back to
+   onboard (`8100` function 1 with `02`, then with `01`). A reload that
+   fails is logged; the save itself has succeeded. Before that date the
+   decision was to send entries 0 and 1 live to their zones (`8071`
+   function 1); see "The live send: tried, and it did not work".
+
+   **Rule change, 2026-12-04.** Until then Commander never took the mouse
+   out of the mode it is in, and `8100` function 1 was never sent. The
+   rule is now: Commander sets the onboard mode only right after a save or
+   a restore, to host mode and straight back, so the mouse loads its
+   profile again; the mouse never stays in host mode. Nothing else sets
+   the mode, and a mouse that is not in onboard mode to begin with is
+   still left alone.
 2. Entries 2 and 3 become a setting of their own, "While lying still",
    replacing decision 6 above: Dimmed (the lighting in use at a lower
    brightness, 50 % unless chosen otherwise, which is what the mouse came
@@ -370,7 +377,9 @@ Added on the evening of 2026-12-02, approved with the texts below.
 ### As built
 
 Built on 2026-12-02 from decisions 1 to 3 and the texts above, tested
-against fakes only; decision 4 is not part of it.
+against fakes only; decision 4 is not part of it. The live send of
+decision 1 as it then was is no longer in the program; what replaced it
+is in "As built: the reload" below.
 
 - `internal/hidpp` (`rgb.go`): `ZoneEffects(zone)` reads `8071` function 0
   for the zone (`zone ff 00`) and for each of its effects
@@ -380,20 +389,14 @@ against fakes only; decision 4 is not part of it.
   for another zone or effect than asked is an error. `SetZoneEffect(zone,
   position, params)` sends function 1 with 13 bytes: the zone, the
   position, the ten parameter bytes and `01`. The safety test allows
-  `8071` functions 0 and 1 and nothing else of it, checks their
-  parameters, and still fails when the onboard mode is set; the fake
-  mouse answers both as our G703 did.
-- `internal/mouse` (`live.go`): after every select, entry 0 is sent to
-  zone 0 and entry 1 to zone 1, the ten bytes after the mode byte as the
-  entry holds them, the position looked up in the zone's list. That is
-  after a save that writes (also one that changes only a button), after
-  the write back of a save whose read back differs, and after Restore
-  default settings, also when it wrote nothing. A save that changes
-  nothing selects nothing and sends nothing. A zone whose mode is not
-  known or whose effect the zone does not list is skipped with a log line;
-  a send that fails is logged and the save stands; a mouse that stops
-  answering is not asked again. The tests check the sends against the
-  three captured ones byte for byte.
+  `8071` functions 0 and 1 and nothing else of it and checks their
+  parameters; the fake mouse answers both as our G703 did. Both calls are
+  kept for the live effects of decision 4, which need host mode; since
+  2026-12-04 nothing in the program calls them.
+- `internal/mouse` (`live.go`, removed on 2026-12-04): after every select,
+  entry 0 was sent to zone 0 and entry 1 to zone 1, the ten bytes after
+  the mode byte as the entry holds them, the position looked up in the
+  zone's list.
 - `internal/g703` (`led.go`): `Profile.Still()` reads entries 2 and 3 as
   `Still{Kind, Brightness, Zones}`, with the kinds `StillDimmed`,
   `StillOwn` and `StillOff`, as decision 3 says. Several brightnesses can
@@ -425,11 +428,68 @@ against fakes only; decision 4 is not part of it.
   save that changed the lighting still ends with "The lighting changes
   when you move the mouse.". On the mouse that is still true: the new
   lighting shows when the mouse is moved.
-- The live send waits 1.5 seconds after the select (`mouse.LiveDelay`).
-  Measured on 2026-12-02 with a write, a read back and a select as
-  Commander does: sent at once, the mouse showed entry 0 on the logo and
-  entry 1 on the scroll wheel (twice, once by Commander and once by a
-  test tool); sent 1.5 seconds later, on the right lamps (twice). Without
-  a write, a select and an at once send showed them right. Not solved: after
-  a long sleep the mouse can wake with the lamps swapped, before any
-  save; a minute lying still and a touch puts them right.
+- Not solved: after a long sleep the mouse can wake with the lamps
+  swapped, before any save; a minute lying still and a touch puts them
+  right.
+
+### The live send: tried, and it did not work
+
+From 2026-12-02 to 2026-12-04 Commander sent entries 0 and 1 live to
+their zones (`8071` function 1) after every select, from the evening of
+2026-12-02 after a wait of 1.5 seconds. The readings of 2026-12-02 that
+seemed to show it working did not hold. Measured on the mouse on
+2026-12-04:
+
+- After a profile write and a select the mouse shows entries 0 and 1 on
+  each other's lamps until it has rested about a minute and is touched.
+  The same happens when G HUB's own save sequence is replayed with its
+  timing, so it is not something in the way Commander writes.
+- A zone effect sent while the mouse is in onboard mode does nothing
+  visible: not 0.3 seconds after the select, not 1.5 seconds after it,
+  not a minute later.
+- Setting `8071` function 5 to `01 00 06` first, as G HUB does in onboard
+  mode, changes nothing either.
+
+So the live send and its wait were removed. `hidpp.ZoneEffects` and
+`hidpp.SetZoneEffect` stay for live effects in host mode.
+
+What works: after the write and the select, the onboard mode set to host
+and straight back to onboard (`8100` function 1 with `02`, then with
+`01`). The lamps are right at once. Seen three times: twice with a
+scratch tool, with different colours and 300 ms between the two requests,
+and once with a test build of Commander with no wait between them. For an
+instant the lamps can show the other way round. G HUB makes the same two
+mode changes each time it hands the mouse back.
+
+### As built: the reload
+
+Built on 2026-12-04, tested against fakes only; the sequence itself is the
+one measured above.
+
+- `internal/hidpp` (`onboard.go`): `ReloadProfile()` sends `8100`
+  function 1 with `02` and then with `01`, with no wait between. When the
+  first is refused nothing more is sent and the mode is unchanged. When
+  the second fails it is sent once more, so the mouse is not left in host
+  mode over one lost answer. An error that wraps `ErrHostMode` means the
+  mouse may be in host mode: the way back failed twice, or the request
+  for host mode got no answer at all (then the mouse is not asked again).
+  The safety test allows function 1 only as these two requests, one after
+  the other, and checks that the mode ends as onboard; the fake mouse
+  takes function 1 and records the modes it was given.
+- `internal/mouse` (`reload.go`): the reload follows every select: after
+  a save that writes (also one that changes only a button), after the
+  write back of a save whose read back differs, and after Restore default
+  settings, also when it wrote nothing. A save that changes nothing
+  selects nothing and sets no mode. Save and restore read the mode first
+  and refuse a mouse that is not in onboard mode, so the reload never
+  starts from host mode. A reload that fails is logged and the save
+  stands; when the mouse may be left in host mode the log line says so
+  ("the mouse may be left in host mode"). The reading of the outcome is
+  taken after the reload, so a mouse left in host mode shows as such. The
+  safety test of `internal/mouse` fails on a mode request that is not host mode right
+  after a select followed at once by onboard mode, and no longer allows
+  any request to `8071`.
+- Not built: a way out for a mouse that is left in host mode. It reads as
+  G HUB being in charge, and Commander writes nothing to it until it is
+  back in onboard mode (switching it off and on, or G HUB handing it
+  back).

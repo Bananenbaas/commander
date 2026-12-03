@@ -25,13 +25,15 @@ const hashScrollOnBack = "6b868c14f3a9aaed93e07c1b533e53723995cdb437327b2a7d3467
 
 var scrollLock = g703.Binding{Kind: g703.KindKey, Usage: 0x47}
 
-// The functions of the onboard profiles feature that change the mouse.
+// The functions of the onboard profiles feature that change the mouse, and
+// the read.
 const (
-	fnSelect = 3
-	fnRead   = 5
-	fnStart  = 6
-	fnData   = 7
-	fnEnd    = 8
+	fnSetMode = 1
+	fnSelect  = 3
+	fnRead    = 5
+	fnStart   = 6
+	fnData    = 7
+	fnEnd     = 8
 )
 
 func sum(b []byte) string {
