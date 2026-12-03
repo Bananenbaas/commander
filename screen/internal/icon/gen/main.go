@@ -8,8 +8,9 @@
 //	go run internal/icon/gen/main.go [-version v0.2.0]
 //
 // It writes rsrc_windows_amd64.syso in cmd/commander (the icon, the
-// application manifest and the version), cmd/devicetest (the icon and the
-// version) and cmd/kb7screen (the version), cmd/commander/commander.ico and
+// application manifest and the version), cmd/devicetest and cmd/writetest
+// (the icon and the version) and cmd/kb7screen (the version),
+// cmd/commander/commander.ico and
 // internal/icon/helmet-256.png. The committed files carry the version dev
 // (0.0.0.0); the release build runs it with the tag and does not commit the
 // result.

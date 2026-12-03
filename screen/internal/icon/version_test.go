@@ -207,7 +207,8 @@ func TestResourcesWithVersion(t *testing.T) {
 
 // The committed resource objects are what the generator writes for dev: the
 // version 0.0.0.0 and "dev", Commander with its icon and manifest, the
-// device test with the helmet, kb7screen with its version only.
+// device test and the write test with the helmet, kb7screen with its
+// version only.
 func TestCommittedResources(t *testing.T) {
 	want := map[string]struct {
 		types []uint32
@@ -216,6 +217,7 @@ func TestCommittedResources(t *testing.T) {
 	}{
 		"cmd/commander":  {[]uint32{rtIcon, rtGroupIcon, rtVersion, rtManifest}, "Commander", "commander.exe"},
 		"cmd/devicetest": {[]uint32{rtIcon, rtGroupIcon, rtVersion}, "Commander device test", "commander-devicetest.exe"},
+		"cmd/writetest":  {[]uint32{rtIcon, rtGroupIcon, rtVersion}, "Commander write test", "commander-writetest.exe"},
 		"cmd/kb7screen":  {[]uint32{rtVersion}, "kb7screen command line", "kb7screen.exe"},
 	}
 	progs := Programs("dev")
@@ -257,15 +259,17 @@ func TestFiles(t *testing.T) {
 	}
 	for _, name := range []string{
 		"cmd/commander/commander.ico", "internal/icon/helmet-256.png",
-		"cmd/commander/" + SysoName, "cmd/devicetest/" + SysoName, "cmd/kb7screen/" + SysoName,
+		"cmd/commander/" + SysoName, "cmd/devicetest/" + SysoName, "cmd/writetest/" + SysoName, "cmd/kb7screen/" + SysoName,
 	} {
 		if len(files[name]) == 0 {
 			t.Errorf("no %s", name)
 		}
 	}
-	if len(files) != 5 {
-		t.Errorf("%d files, want 5", len(files))
+	if len(files) != 6 {
+		t.Errorf("%d files, want 6", len(files))
 	}
 	sec := rsrcOf(t, files["cmd/devicetest/"+SysoName])
 	checkVersion(t, sec, "0.2.0", [4]uint16{0, 2, 0, 0}, "Commander device test", "commander-devicetest.exe")
+	sec = rsrcOf(t, files["cmd/writetest/"+SysoName])
+	checkVersion(t, sec, "0.2.0", [4]uint16{0, 2, 0, 0}, "Commander write test", "commander-writetest.exe")
 }

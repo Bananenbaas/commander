@@ -19,6 +19,13 @@ var GHub = []string{"lghub.exe", "lghub_agent.exe"}
 // its Windows service.
 var BaseCamp = []string{"Base Camp.exe", "BaseCamp.UI.exe", "BaseCamp.Service.exe", "MountainDisplayPadWorker.exe", "Makalu Monitor.exe"}
 
+// StreamDeck lists the process of Elgato's Stream Deck software on
+// Windows, which drives a Stream Deck while it runs. The name is the one
+// Elgato's own command line tool looks for to tell whether the software
+// runs (github.com/elgatosf/cli, src/stream-deck.ts, isStreamDeckRunning;
+// MIT, the name only).
+var StreamDeck = []string{"StreamDeck.exe"}
+
 // commLen is the longest process name the Linux kernel keeps in comm.
 const commLen = 15
 

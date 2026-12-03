@@ -18,6 +18,7 @@ dist/
 screen/kb7screen
 screen/kb7screen.exe
 screen/commander-devicetest.exe
+screen/commander-writetest.exe
 
 # Editor and OS cruft
 .idea/
