@@ -162,3 +162,83 @@ One more text, approved:
 | When | Text |
 |---|---|
 | A Razer device that does not answer | The device did not answer. Switch it on, and close Razer Synapse if it is running. |
+
+## Several devices in one run (2026-12-03)
+
+Decided on 2026-12-03, approved with the texts below. This section replaces
+what the parts above say about picking one device, showing the report in
+the window, the file name and the issue page.
+
+### Why
+
+The released test read one device per run and saved one file per device:
+reading several devices meant starting it again for each, and left a row of
+files. The page for a new issue already said "Device test report attached."
+while nothing said how to attach the file, so issues arrived without it.
+
+### Behaviour
+
+- The list stays as it is. The question takes one number, several numbers
+  with spaces between them (`1 3 5`), or `all` (any case, spaces around it
+  ignored). A number given twice counts once, and the devices are read in
+  the order of the list. Anything else gets the wrong-input text and the
+  question again; the end of the input ends the program.
+- Every device chosen is read, one after the other, into one report file.
+  The header (the program's version, the Windows version and the date) is
+  at the top once; then, per device, its part: exactly what one device's
+  report held before, from the line `Device <label>` to its summary. A
+  device that does not answer gets the no-answer note in its part, and the
+  run goes on with the next device. What is sent to each device is
+  unchanged.
+- The report is no longer shown in the window. Per device there is the
+  reading line, then one line with the device's label and either `read.`
+  or the no-answer text for its kind.
+- The file is `devicetest-<yyyy-mm-dd>-<hhmm>.txt` next to the program, for
+  one device or more.
+- One issue for the whole run. The title is `Device test: <label>` for one
+  device, else the count and the device names (no ids):
+  `Device test: 5 devices (G703 LIGHTSPEED, Stream Deck XL, ...)`. The body
+  is `Drag the report file here: <file name>`, an empty line, `Devices:`
+  and one line per device with its label. The whole address stays under
+  2000 characters.
+- After y, the issue page opens as before, and Windows Explorer opens on
+  the program's folder with the report selected, so the file can be
+  dragged onto the page.
+
+### Texts (approved)
+
+| Place | Text |
+|---|---|
+| Question | Which devices do you want to test? Type their numbers with spaces between them (for example 1 3 5), or all, and press Enter. |
+| Wrong input | Type numbers from 1 to 9 with spaces between them, or all. |
+| While reading | Reading device 2 of 5: the G703 LIGHTSPEED. Do not unplug it. |
+| Done | The report of 5 devices is saved as devicetest-2026-12-03-2150.txt next to this program. |
+| Issue question | Open the page to report it on GitHub? Type y or n and press Enter. |
+| After y | The folder with the report is open. Drag the file into the box on the GitHub page, then press Submit. |
+| Issue title | Device test: 5 devices (G703 LIGHTSPEED, Stream Deck XL, ...) |
+| Issue body | Drag the report file here: devicetest-2026-12-03-2150.txt, then an empty line, then "Devices:" and the list |
+
+The other texts above stay as they are.
+
+### As built
+
+Built on 2026-12-03 in `screen/cmd/devicetest`, tested against fakes only.
+
+- The line after each device is `<label>: read.` or `<label>: ` followed by
+  the no-answer text, for example
+  `G703 LIGHTSPEED (046d:c090): read.`. The reading lines and these lines
+  follow each other without empty lines.
+- With one device the texts read `Reading device 1 of 1: the ...` and
+  `The report of 1 device is saved as ... next to this program.`
+- In the file, an empty line separates the header and each device's part.
+- Two runs in the same minute give the same file name; the second replaces
+  the first.
+- To keep the address under 2000 characters, the names in the title are cut
+  first, from the end, with `, ...`, down to one name; only when that is not
+  enough is the list in the body cut too, ending in a line `...`.
+- Explorer is started as `explorer.exe /select,"<full path>"`. When the
+  browser does not open, the address is shown to copy, as before; when the
+  folder does not open, the full path of the report is shown instead of
+  the after-y text.
+- When the report cannot be saved, the whole report is shown in the window
+  with the could-not-save text, as before.

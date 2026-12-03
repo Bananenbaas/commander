@@ -12,6 +12,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   in every release, the safety rules as in the README, the Setup and the
   portable zip, and the wider aim (Razer and motherboard lighting next).
   The disclaimer names every maker.
+- The device test reads several devices in one run (numbers with spaces
+  between them, or `all`) into one report file,
+  `devicetest-<date>-<time>.txt`, and opens one issue page for all of them
+  and the folder with the report selected, so the file can be dragged onto
+  the page.
 
 ## [0.2.0-beta.1] - 2026-12-02
 
