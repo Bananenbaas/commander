@@ -175,7 +175,7 @@ switched on and off again, with the note on the page.
 | Speed value, Breathing | One breath every 4 seconds / One breath every second |
 | Brightness label and value | Brightness / 80 % |
 | A mode Commander does not know | Set in other software |
-| After a save | Saved to the G703. It works without Commander, also on another computer. The lighting changes when you move the mouse. |
+| After a save | Saved to the G703. It works without Commander, also on another computer. |
 | Note, Dynamic Lighting not detectable | While Windows Dynamic Lighting is on, it controls the lighting of the G703 instead. It is in the Windows settings under Personalization. |
 | Note, Dynamic Lighting detected | Windows Dynamic Lighting controls the lighting of the G703. To use the lighting set here, switch off Dynamic Lighting in the Windows settings under Personalization. |
 | Cable option checkbox | Different lighting while the cable is plugged in |
@@ -288,9 +288,9 @@ the scroll wheel and the bytes of a breathing are the ones measured above.
   ticked when the page opens with both zones lighting the same, and while
   it is ticked the scroll wheel shows no controls of its own and follows
   the logo; it cannot be ticked while the logo is set in other software.
-  The note on Dynamic Lighting is the fixed one. The after-save line with
-  "The lighting changes when you move the mouse." is shown when the save
-  changed the lighting; otherwise the line of before.
+  The note on Dynamic Lighting is the fixed one. The after-save line is
+  the line of before: since the reload after a save (2026-12-04) the
+  lighting shows at once, so the sentence about moving the mouse is gone.
 - The speed of a cycle of 1 second reads "One cycle every second", and of
   a breath of 1 second "One breath every second", as the KB7's breathing
   slider says; other speeds read "One cycle every 8 seconds" and "One

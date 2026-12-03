@@ -11,6 +11,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   XL, apart from the device test that only reads, and lists the Stream Deck
   XL and NZXT Kraken coolers next to Razer and the Gigabyte motherboard
   under what comes next. Its disclaimer names Elgato and NZXT too.
+- The G703: the line after a save no longer says that the lighting changes
+  when the mouse moves. Since 0.2.0-beta.2 the lighting shows at once.
 
 ## [0.2.0-beta.2] - 2026-12-04
 

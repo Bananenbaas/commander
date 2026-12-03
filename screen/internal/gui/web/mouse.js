@@ -76,7 +76,6 @@
   var BREATH_SLOW = 10; // seconds per breath at the slow end of the slider
   var BREATH_FAST = 1;
   var SAVED = "Saved to the G703. It works without Commander, also on another computer.";
-  var SAVED_LIGHTING = "Saved to the G703. It works without Commander, also on another computer. The lighting changes when you move the mouse.";
   var GHUB = "G HUB is running and controls the G703. Close G HUB to change the G703 here.";
   var NOT_FOUND = "G703 not connected. Switch it on, or plug in its receiver.";
   var UNREADABLE = "Could not read the profile in the G703. Restore the default settings to use it here.";
@@ -1418,9 +1417,7 @@
         return Promise.resolve(false);
       }
       stopRecording();
-      // A change of the lighting shows once the mouse moves: the line
-      // after the save says so.
-      var saved = sameLighting(pg.draft.lighting, profile().lighting) ? SAVED : SAVED_LIGHTING;
+      var saved = SAVED;
       pg.gen += 1;
       pg.running = "save";
       pg.note = "";

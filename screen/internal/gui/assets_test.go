@@ -1026,7 +1026,6 @@ func TestMouseLightingTab(t *testing.T) {
 		"Colour", "Speed", "Slow", "Fast", "Brightness",
 		"Same as the logo",
 		"One cycle every second", "One breath every second",
-		"Saved to the G703. It works without Commander, also on another computer. The lighting changes when you move the mouse.",
 		"While Windows Dynamic Lighting is on, it controls the lighting of the G703 instead. It is in the Windows settings under Personalization.",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {
