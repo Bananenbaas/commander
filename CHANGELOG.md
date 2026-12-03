@@ -6,6 +6,20 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- The guided write test, `commander-writetest.exe` (Windows), for an Elgato
+  Stream Deck XL: after the reads of the device test, six steps that each
+  wait for Enter (a key press it only listens for, the brightness at 30 %
+  and at 100 %, a picture on the top-left key and one on the bottom-right
+  key, the logo again), with a question after each about what the tester
+  sees. It sends only a fixed list of commands from Elgato's HID
+  documentation, which a test pins, nothing that the device keeps and no
+  serial number read; it sends nothing while the Stream Deck software
+  runs, and `stop` at any step shows the logo and ends. The steps, what was
+  sent and the answers go into `writetest-<date>-<time>.txt` next to the
+  program, with the same issue page and folder as the device test. Tested
+  against fakes only.
+
 ### Changed
 - The project site describes Commander as one program for several devices:
   the KB7, the G703 and the DisplayPad, what works on each, the device test

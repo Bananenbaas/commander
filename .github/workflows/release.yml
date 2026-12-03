@@ -59,6 +59,8 @@ jobs:
             -o ../dist/commander-windows-amd64.exe ./cmd/commander
           GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="${ldflags}" \
             -o ../dist/commander-devicetest.exe ./cmd/devicetest
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="${ldflags}" \
+            -o ../dist/commander-writetest.exe ./cmd/writetest
           GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="${ldflags}" \
             -o ../dist/kb7screen-linux-amd64 ./cmd/kb7screen
           # The title fonts are built into the executables; their licences
@@ -180,7 +182,7 @@ jobs:
         run: |
           version="${TAG#v}"
           sha256sum "Commander-Setup-${version}.exe" "Commander-Portable-${version}.zip" \
-            commander-windows-amd64.exe commander-devicetest.exe \
+            commander-windows-amd64.exe commander-devicetest.exe commander-writetest.exe \
             kb7screen-windows-amd64.exe kb7screen-linux-amd64 > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
@@ -222,6 +224,7 @@ jobs:
             echo "- No install: the portable zip."
             echo "- Already running Commander: it updates itself."
             echo "- \`commander-devicetest.exe\`: the device test, to help add a device."
+            echo "- \`commander-writetest.exe\`: the guided write test, for an Elgato Stream Deck XL."
             echo
             echo "| File | SHA-256 |"
             echo "|---|---|"
@@ -257,7 +260,7 @@ jobs:
           gh release create "${TAG}" ${pre} --verify-tag \
             --title "${TAG}" --notes-file notes.md \
             "dist/Commander-Setup-${version}.exe" "dist/Commander-Portable-${version}.zip" \
-            dist/commander-windows-amd64.exe dist/commander-devicetest.exe \
+            dist/commander-windows-amd64.exe dist/commander-devicetest.exe dist/commander-writetest.exe \
             dist/kb7screen-windows-amd64.exe dist/kb7screen-linux-amd64 \
             dist/SHA256SUMS.txt dist/LICENSE.txt dist/OFL-BarlowCondensed.txt \
             dist/OFL-Orbitron.txt dist/OFL-Rajdhani.txt dist/OFL-ShareTechMono.txt dist/THIRD-PARTY-NOTICES.txt

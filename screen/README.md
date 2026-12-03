@@ -24,6 +24,7 @@ Ready-built executables are on the
 | `Commander-Portable-<version>.zip` | Commander without an install: `commander.exe` with an empty `config` folder next to it |
 | `commander-windows-amd64.exe` | Commander, the tray program (see below), as a bare exe; installed and portable Commanders update from this file |
 | `commander-devicetest.exe` | the device test, to help add a device |
+| `commander-writetest.exe` | the guided write test, for an Elgato Stream Deck XL |
 | `kb7screen-windows-amd64.exe` | the command line for Windows |
 | `kb7screen-linux-amd64` | the command line for Linux (not yet run on a keyboard) |
 | `SHA256SUMS.txt` | the SHA-256 of each file |

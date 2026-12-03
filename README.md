@@ -61,6 +61,8 @@ file and links to its VirusTotal scan.
   `config` folder next to it.
 - `commander-devicetest.exe`: the device test, to help add a device (see
   [The device test](#the-device-test)).
+- `commander-writetest.exe`: the guided write test, for an Elgato Stream
+  Deck XL (see [The write test](#the-write-test)).
 - `commander-windows-amd64.exe`: Commander as a bare exe, as before. Already
   running Commander: it updates itself.
 - `kb7screen-windows-amd64.exe`, `kb7screen-linux-amd64`: the command line
@@ -126,6 +128,29 @@ written to any device.**
 No serial numbers go into the report. It is shown and saved next to the
 program; at the end the test offers to open a new GitHub issue where you
 attach it. Nothing is sent anywhere by the program itself.
+
+## The write test
+
+The device test shows that a device answers; it does not show that
+Commander can change anything on it. `commander-writetest.exe` is the next
+step for a device that is not ours, today only the Elgato Stream Deck XL:
+six steps, each after your Enter, and after each a question about what you
+see.
+
+- It listens for one key press, sets the brightness to 30 % and to 100 %,
+  puts one picture on the top-left key and one on the bottom-right key, and
+  shows the logo again. Type `stop` at any step and it shows the logo and
+  ends.
+- It sends only these commands, a fixed list from
+  [Elgato's HID documentation](https://docs.elgato.com/streamdeck/hid/general),
+  and nothing that the Stream Deck keeps: when the Stream Deck software
+  starts again, everything is as before.
+- The Stream Deck software must be closed; the test does not go on while
+  it runs.
+
+It reads no serial number. The steps, what was sent and your answers are
+saved next to the program, and the test offers to open a new GitHub issue
+where you attach that file.
 
 ## Where it is going
 
