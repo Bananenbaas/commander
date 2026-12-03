@@ -334,6 +334,7 @@ pre .c { color: var(--text-muted); }
 /* Download and footer */
 
 .download > p:not([class]) { color: var(--text-muted); max-width: 62ch; margin: 0 0 1rem; }
+.release-line { margin: 1rem 0 0; color: var(--text-muted); font-size: 0.95rem; }
 
 footer {
   border-top: 1px solid var(--line);

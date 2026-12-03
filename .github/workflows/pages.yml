@@ -3,6 +3,11 @@ name: Pages
 # Publishes the site/ folder to GitHub Pages (commander.work). The custom
 # domain is set in the repository's Pages settings; with this way of
 # publishing a CNAME file is not used.
+#
+# Before publishing, .github/scripts/release_links.py points the download
+# buttons at the files of the newest release, pre-releases included. The
+# Release workflow creates releases with the workflow token, which starts no
+# other workflow, so this one runs when the Release workflow has finished.
 
 on:
   push:
@@ -10,6 +15,10 @@ on:
     paths:
       - "site/**"
       - ".github/workflows/pages.yml"
+      - ".github/scripts/release_links.py"
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
   workflow_dispatch:
 
 permissions: {}
@@ -20,6 +29,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -29,9 +39,20 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Point the downloads at the newest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          cp -R site "${RUNNER_TEMP}/site"
+          if ! gh api "repos/${REPO}/releases?per_page=10" > "${RUNNER_TEMP}/releases.json"; then
+            echo "::warning::Could not read the releases; the downloads link to the releases page."
+            echo '[]' > "${RUNNER_TEMP}/releases.json"
+          fi
+          python3 .github/scripts/release_links.py "${RUNNER_TEMP}/releases.json" "${RUNNER_TEMP}/site/index.html"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: site
+          path: ${{ runner.temp }}/site
 
   deploy:
     needs: build

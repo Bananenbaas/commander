@@ -21,6 +21,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   against fakes only.
 
 ### Changed
+- The download buttons on the project site link straight to the Setup, the
+  portable zip and the device test of the newest release, pre-releases
+  included, with its version, date and a link to its release notes,
+  SHA-256 and VirusTotal. The site is published again after every
+  successful release, and its buttons fall back to the releases page when
+  the release cannot be read.
 - The project site describes Commander as one program for several devices:
   the KB7, the G703 and the DisplayPad, what works on each, the device test
   in every release, the safety rules as in the README, the Setup and the
