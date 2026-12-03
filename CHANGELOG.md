@@ -6,6 +6,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0-beta.2] - 2026-12-04
+
 ### Added
 - The guided write test, `commander-writetest.exe` (Windows), for an Elgato
   Stream Deck XL: after the reads of the device test, six steps that each
@@ -63,6 +65,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   touched. For an instant after the save they can still show the other
   way round. Measured on the mouse on 2026-12-04; the code itself is
   tested against fakes only.
+
+### Known issues
+- G703 lighting: whether the logo and the scroll wheel also show their own
+  lighting when the mouse wakes from a long sleep is not checked yet. If
+  they show each other's, a minute lying still and a touch puts them
+  right.
 
 ## [0.2.0-beta.1] - 2026-12-02
 
