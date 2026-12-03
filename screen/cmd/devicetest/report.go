@@ -6,17 +6,16 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"net/url"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
+	"github.com/Bananenbaas/commander/screen/internal/testtool"
 )
 
 // issuePage is where a new issue is opened.
-const issuePage = "https://github.com/Bananenbaas/commander/issues/new"
+const issuePage = testtool.IssuePage
 
 // issueMax is the longest address of the issue page: longer ones are not
 // opened by every browser, and GitHub cuts them.
@@ -170,13 +169,10 @@ func writeCollection(b *strings.Builder, n int, c device.HIDCollection) {
 	}
 }
 
-// devicePath matches a Windows device path or instance id, which can carry
-// a serial number. None should reach the report; scrub makes sure.
-var devicePath = regexp.MustCompile(`(?i)(\\\\[?.]\\\S*|\b(hid|usb|bth|bthle|bthledevice|swd)[\\#]\S*)`)
-
-// scrub replaces anything that looks like a device path or instance id.
+// scrub replaces anything that looks like a device path or instance id,
+// which can carry a serial number. None should reach the report.
 func scrub(s string) string {
-	return devicePath.ReplaceAllString(s, "(device path left out)")
+	return testtool.Scrub(s)
 }
 
 // reportName is "devicetest-2026-12-03-2150.txt", for one device or more.
@@ -227,10 +223,5 @@ func issueURL(devs []testDevice, file string) string {
 
 // issueAddress is the new-issue page with this title and body.
 func issueAddress(title, body string) string {
-	v := url.Values{}
-	v.Set("title", title)
-	v.Set("body", body)
-	// Encode writes a space as "+"; %20 is read as a space everywhere. A
-	// "+" of the text itself is %2B by then.
-	return issuePage + "?" + strings.ReplaceAll(v.Encode(), "+", "%20")
+	return testtool.IssueAddress(title, body)
 }

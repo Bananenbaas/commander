@@ -4,6 +4,7 @@ package device
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -28,6 +29,18 @@ type HIDCollection struct {
 	UsagePage, Usage                uint16
 	InputLen, OutputLen, FeatureLen int // report-ID byte included; 0: none
 	Caps                            []HIDCap
+}
+
+// ReportIDs is the report ids Windows lists for the collection's reports of
+// one kind, each once.
+func (c HIDCollection) ReportIDs(kind ReportKind) []byte {
+	var ids []byte
+	for _, cp := range c.Caps {
+		if cp.Kind == kind && !slices.Contains(ids, cp.ReportID) {
+			ids = append(ids, cp.ReportID)
+		}
+	}
+	return ids
 }
 
 // ReportKind is the kind of a report: input, output or feature.
