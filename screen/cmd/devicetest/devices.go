@@ -46,7 +46,7 @@ func (d testDevice) label() string {
 // sorted by name and then by ids. Windows may name each collection of one
 // device differently, with its own generic words ("HID-muis", "HID-compatible
 // mouse"); the device takes the first name that is not such a word, else the
-// first name.
+// name of knownName, else the first name.
 func groupDevices(cs []device.HIDCollection) []testDevice {
 	type key struct{ v, p uint16 }
 	at := map[key]int{}
@@ -63,6 +63,13 @@ func groupDevices(cs []device.HIDCollection) []testDevice {
 			out[i].Name = c.Name
 		}
 		out[i].Collections = append(out[i].Collections, c)
+	}
+	for i, d := range out {
+		if generic(d.Name) {
+			if n := knownName(d.Vendor, d.Product); n != "" {
+				out[i].Name = n
+			}
+		}
 	}
 	slices.SortStableFunc(out, func(a, b testDevice) int {
 		return cmp.Or(

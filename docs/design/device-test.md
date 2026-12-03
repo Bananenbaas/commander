@@ -243,3 +243,8 @@ Built on 2026-12-03 in `screen/cmd/devicetest`, tested against fakes only.
   the after-y text.
 - When the report cannot be saved, the whole report is shown in the window
   with the could-not-save text, as before.
+- When Windows names every collection of a device with a generic word
+  ("HID Device", "HID-apparaat"), the list, the report and the issue title
+  use the name of `known.go` (vendor and product ids we measured or saw in
+  device test issues), else for a Razer product OpenRazer's name from
+  `razer_products.go`; a name from Windows always wins.

@@ -17,6 +17,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   `devicetest-<date>-<time>.txt`, and opens one issue page for all of them
   and the folder with the report selected, so the file can be dragged onto
   the page.
+- The device test names devices that Windows calls only "HID Device" (or
+  its word in another language) from a short table of known ids, such as
+  the Turtle Beach KB7, or from the Razer table; a name from Windows still
+  wins.
 
 ## [0.2.0-beta.1] - 2026-12-02
 
