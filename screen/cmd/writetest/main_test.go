@@ -539,10 +539,25 @@ func TestStopAtEachPrompt(t *testing.T) {
 		if !r.deck.closed {
 			t.Errorf("%s: the Stream Deck was not closed", name)
 		}
-		// Between the two brightness steps the report says what stays.
-		dim := strings.Contains(report, "The brightness was left at 30 %")
-		if wantDim := i == 2 || i == 3; dim != wantDim {
-			t.Errorf("%s: brightness note %v, want %v", name, dim, wantDim)
+		// Between the two brightness steps the brightness goes back to
+		// full just before the logo command, and nothing is left dim.
+		if strings.Contains(report, "The brightness was left at 30 %") {
+			t.Errorf("%s: the report says the brightness was left at 30 %%", name)
+		}
+		low, full := -1, -1
+		for n, s := range r.deck.sets {
+			switch hex.EncodeToString(s) {
+			case hex.EncodeToString(brightnessReport(brightnessLow)):
+				low = n
+			case hex.EncodeToString(brightnessReport(brightnessFull)):
+				full = n
+			}
+		}
+		if low >= 0 && full < low {
+			t.Errorf("%s: the brightness went to 30 %% and not back to 100 %%", name)
+		}
+		if low < 0 && full >= 0 {
+			t.Errorf("%s: full brightness was sent without the 30 %% step", name)
 		}
 	}
 }

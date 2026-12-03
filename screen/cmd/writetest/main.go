@@ -468,10 +468,20 @@ func (t *test) abort(cause error) {
 		// The tester cannot stop the reset; stop counts as Enter here.
 		if err := t.makerClosed(false); err != nil {
 			t.note("The reset was not sent.")
-		} else if err := t.logo(); err == nil {
-			reset = true
-		} else if stopped {
-			t.say(textFailed)
+		} else {
+			// Between the two brightness steps the brightness goes back
+			// to full first: the logo command does not set it.
+			if t.dim {
+				t.note("Set Backlight Brightness, %d %%", brightnessFull)
+				if err := t.s.set(brightnessReport(brightnessFull)); err == nil {
+					t.dim = false
+				}
+			}
+			if err := t.logo(); err == nil {
+				reset = true
+			} else if stopped {
+				t.say(textFailed)
+			}
 		}
 	}
 	t.leftDim()

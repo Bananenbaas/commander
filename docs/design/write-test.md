@@ -188,8 +188,10 @@ writes a baseline JPEG with 4:2:0 colour and no JFIF header.
 - A stopped or failed test still saves its report and offers the issue
   page: what happened up to there is what a tester would report.
 - The reset does not set the brightness. A test that ends between steps 2
-  and 3 leaves it at 30 %, and the report says so; the list has no other
-  command the stop could use without a guess about the value before.
+  and 3 first sets it to 100 % (decided on 2026-12-03), then shows the
+  logo. Only when that command is not taken, or nothing more may be sent,
+  the brightness stays at 30 % and the report says so. The value before the
+  test is not known: the documentation has no read for it.
 
 ### Texts added
 
