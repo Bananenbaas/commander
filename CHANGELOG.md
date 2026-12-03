@@ -6,6 +6,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- The project site names the guided write test for the Elgato Stream Deck
+  XL, apart from the device test that only reads, and lists the Stream Deck
+  XL and NZXT Kraken coolers next to Razer and the Gigabyte motherboard
+  under what comes next. Its disclaimer names Elgato and NZXT too.
+
 ## [0.2.0-beta.2] - 2026-12-04
 
 ### Added

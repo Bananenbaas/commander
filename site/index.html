@@ -114,9 +114,9 @@
         <path class="stripes" d="M124 108L140 92M132 108L140 100"/>
         <path class="glyph" d="M71 40v30M56 55h30"/>
       </svg>
-      <h3>Razer, motherboards and more</h3>
+      <h3>Razer, Elgato, NZXT and more</h3>
       <p class="status">Next</p>
-      <p>Razer keyboards and mice, and the lighting of a Gigabyte motherboard, which is being measured. Then more devices with screens and lighting. None of these works with Commander today.</p>
+      <p>Razer keyboards and mice, the Elgato Stream Deck XL and NZXT Kraken Elite and Kraken 2023 coolers, which the device test already reads, and the lighting of a Gigabyte motherboard, which is being measured. None of these works with Commander today.</p>
     </li>
   </ol>
 
@@ -127,8 +127,17 @@
       <code>commander-devicetest.exe</code> on the releases page: pick your
       device, read the report, and add it to a new issue on GitHub. The report
       holds no serial numbers, and the program sends nothing anywhere by
-      itself. Every device follows the same safety rules:
+      itself.
     </p>
+    <p>
+      For some devices there is also a guided write test,
+      <code>commander-writetest.exe</code>, apart from the device test, which
+      only reads. Today it is for the Elgato Stream Deck XL: a short, fixed
+      list of commands, one step at a time after you press Enter, with a
+      question about what you see after each. Nothing it sends is kept by the
+      device.
+    </p>
+    <p>Every device follows the same safety rules:</p>
     <ul>
       <li>A device only gets commands that were measured on that device, or taken from a named open-source project and checked on the device. No guessing, and no fuzzing of write commands.</li>
       <li>Firmware update and bootloader commands are never implemented. A factory reset is sent only when you ask for it and confirm it.</li>
@@ -294,10 +303,11 @@ color = "#FFFFFF"</code></pre>
   </p>
   <p>
     This project is not affiliated with or endorsed by Turtle Beach, Logitech,
-    Mountain, Razer or Gigabyte. "Turtle Beach", "Swarm II" and "KB7";
-    "Logitech", "G703", "LIGHTSPEED" and "G HUB"; "Mountain", "DisplayPad" and
-    "Base Camp"; "Razer" and "Synapse"; "Gigabyte" and "RGB Fusion" are
-    trademarks of their respective owners.
+    Mountain, Razer, Gigabyte, Elgato or NZXT. "Turtle Beach", "Swarm II" and
+    "KB7"; "Logitech", "G703", "LIGHTSPEED" and "G HUB"; "Mountain",
+    "DisplayPad" and "Base Camp"; "Razer" and "Synapse"; "Gigabyte" and "RGB
+    Fusion"; "Elgato" and "Stream Deck"; "NZXT" and "Kraken" are trademarks of
+    their respective owners.
   </p>
 </footer>
 </body>

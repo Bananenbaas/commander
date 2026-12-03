@@ -286,7 +286,7 @@ figcaption { margin-top: 0.75rem; color: var(--text-muted); font-size: 0.85rem; 
 .rules li::marker { color: var(--link); }
 .rules p { margin: 0; }
 .rules code, .download code { white-space: nowrap; }
-.rules h3 + p { margin-top: 1rem; }
+.rules h3 + p, .rules p + p { margin-top: 1rem; }
 
 /* Today */
 
