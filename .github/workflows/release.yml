@@ -37,6 +37,18 @@ jobs:
         with:
           go-version: "1.27"
 
+      # Before anything is built: the notes of a release need the
+      # "### Highlights" of its version in CHANGELOG.md.
+      - name: Highlights
+        run: |
+          python3 - "${TAG}" <<'EOF'
+          import sys
+          sys.path.insert(0, ".github/scripts")
+          import release_notes
+          with open("CHANGELOG.md", encoding="utf-8") as f:
+              print("\n".join(release_notes.highlights(f.read(), sys.argv[1].lstrip("v"))))
+          EOF
+
       - name: Test
         working-directory: screen
         run: |
@@ -190,10 +202,15 @@ jobs:
           zip -X LICENSES.zip LICENSE.txt OFL-BarlowCondensed.txt OFL-Orbitron.txt \
             OFL-Rajdhani.txt OFL-ShareTechMono.txt THIRD-PARTY-NOTICES.txt
           chmod 755 kb7screen-linux-amd64
-          zip -X kb7screen-cli.zip kb7screen-windows-amd64.exe kb7screen-linux-amd64 LICENSE.txt
+          # The fonts are built into the command line too, so their
+          # licences travel in its zip as well.
+          zip -X kb7screen-cli.zip kb7screen-windows-amd64.exe kb7screen-linux-amd64 \
+            LICENSE.txt OFL-BarlowCondensed.txt OFL-Orbitron.txt \
+            OFL-Rajdhani.txt OFL-ShareTechMono.txt THIRD-PARTY-NOTICES.txt
           unzip -Z LICENSES.zip
           unzip -Z kb7screen-cli.zip
-          unzip -Z kb7screen-cli.zip kb7screen-linux-amd64 | grep -q '^-rwxr-xr-x'
+          unzip -Z kb7screen-cli.zip kb7screen-linux-amd64 > "${RUNNER_TEMP}/mode.txt"
+          grep -q '^-rwxr-xr-x' "${RUNNER_TEMP}/mode.txt"
 
       - name: Checksums
         working-directory: dist

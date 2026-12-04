@@ -206,7 +206,7 @@ release has eight files:
 | `commander-windows-amd64.exe` | yes | the bare exe; **the name must never change** (update path) |
 | `commander-devicetest.exe` | yes | the device test |
 | `commander-writetest.exe` | yes | the guided write test |
-| `kb7screen-cli.zip` | yes | `kb7screen-windows-amd64.exe`, `kb7screen-linux-amd64` (with its executable bit), `LICENSE.txt`; flat |
+| `kb7screen-cli.zip` | yes | `kb7screen-windows-amd64.exe`, `kb7screen-linux-amd64` (with its executable bit), the licence texts; flat |
 | `LICENSES.zip` | no | `LICENSE.txt`, the four `OFL-*.txt`, `THIRD-PARTY-NOTICES.txt`; flat |
 | `SHA256SUMS.txt` | no | **the name must never change** (update path) |
 
@@ -477,7 +477,7 @@ required, to buy a licence. No conditions on the installers it builds.
 - **Release, 2026-12-04.** From the release after v0.2.0-beta.2 on, a
   release has eight files, not fourteen: the publish job packs the licence
   texts into `LICENSES.zip` and the two `kb7screen` executables with
-  `LICENSE.txt` into `kb7screen-cli.zip`. `SHA256SUMS.txt` lists the Setup,
+  the same texts into `kb7screen-cli.zip`. `SHA256SUMS.txt` lists the Setup,
   the portable zip, the three Commander executables and
   `kb7screen-cli.zip`. The Setup and the portable zip keep their loose
   licence texts. The notes are short and built by
