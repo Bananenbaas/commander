@@ -1159,7 +1159,6 @@ func TestMouseServiceTexts(t *testing.T) {
 		"Switch the service back on",
 		"The Logitech LampArray Service is on again and starts with Windows.",
 		"The service could not be switched back on. Nothing was changed.",
-		"Advanced",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {
 			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
@@ -1169,9 +1168,9 @@ func TestMouseServiceTexts(t *testing.T) {
 
 // TestMouseServiceOnThePage keeps where the service shows on the G703's
 // Lighting tab and what each state shows: the note with its button and the
-// sentence under it on top while the service runs; at the end, behind
-// Advanced, the line and the way back while it is switched off; nothing
-// otherwise. The lines after a switch are the page's status line.
+// sentence under it on top while the service runs; in the same place one
+// slim line with the way back while it is switched off; nothing otherwise.
+// The lines after a switch are the page's status line.
 func TestMouseServiceOnThePage(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	fn := regexp.MustCompile(`(?s)\n    function lightingTab\(\) \{\n.*?\n    \}\n`).FindString(js)
@@ -1181,11 +1180,11 @@ func TestMouseServiceOnThePage(t *testing.T) {
 	order := []string{
 		`if (pg.service === "running") {`,
 		`out.push(serviceNote());`,
+		`} else if (pg.service === "off") {`,
+		`out.push(serviceOffLine());`,
 		`partSection(IN_USE,`,
 		`out.push(stillPart());`,
 		`out.push(el("p", "note", DYNAMIC_LIGHTING));`,
-		`if (pg.service === "off") {`,
-		`out.push(advancedPart());`,
 	}
 	at := 0
 	for _, want := range order {
@@ -1197,13 +1196,10 @@ func TestMouseServiceOnThePage(t *testing.T) {
 	}
 	for _, want := range []string{
 		// The note: the sentence, the button, the sentence under it.
-		`add(box, el("p", "pline", SERVICE_RUNNING), serviceButton(SERVICE_OFF, "mp:service:off", false), el("p", "note", SERVICE_OFF_NOTE));`,
-		// Advanced: the button as on the KB7's Lighting tab, and behind it
-		// the line and the way back.
-		`var row = el("div", "row lview");`,
-		`var toggle = btn("bsmall", ADVANCED, "mp:advanced", function () {`,
-		`toggle.setAttribute("aria-expanded", pg.advanced ? "true" : "false");`,
-		`add(box, el("p", "pline", SERVICE_IS_OFF), serviceButton(SERVICE_ON, "mp:service:on", true));`,
+		`row.appendChild(serviceButton("btn", SERVICE_OFF, "mp:service:off", false));`,
+		`add(box, el("p", "pline", SERVICE_RUNNING), row, el("p", "note", SERVICE_OFF_NOTE));`,
+		// Switched off: the line and a small button beside it.
+		`add(box, el("p", "pline", SERVICE_IS_OFF), serviceButton("bsmall", SERVICE_ON, "mp:service:on", true));`,
 		// The lines after a switch.
 		`pg.note = on ? SERVICE_ON_DONE : SERVICE_OFF_DONE;`,
 		`pg.error = on ? SERVICE_ON_FAILED : SERVICE_OFF_FAILED;`,

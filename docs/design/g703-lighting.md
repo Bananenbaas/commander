@@ -555,16 +555,17 @@ On our mouse on 2026-12-04:
 | Under the button | Windows asks for permission. The service stops and no longer starts with Windows. You need it only to control Logitech devices from Windows Dynamic Lighting. |
 | After switching off | The Logitech LampArray Service is off. The G703 controls its own lighting again. |
 | Failed or refused | The service could not be switched off. Nothing was changed. |
-| Advanced, while it is off | The Logitech LampArray Service is switched off. |
-| Button there | Switch the service back on |
+| In the same place, while it is off | The Logitech LampArray Service is switched off. |
+| Button beside it | Switch the service back on |
 | After switching back on | The Logitech LampArray Service is on again and starts with Windows. |
 | Switching back on failed or refused (added while building, in the style of the others) | The service could not be switched back on. Nothing was changed. |
-| The button that opens the advanced part (added while building; the word of the KB7's Lighting tab) | Advanced |
 
 ### As built
 
-Built on 2026-12-04, tested against fakes only: no test reads or switches
-a real service, and the switch itself has not run on a PC yet.
+Built on 2026-12-04. The switch ran on a PC the same day, both ways, with
+the permission prompt and the right lines after it. A first build read the
+service's configuration into a buffer that was not aligned, which crashed
+Commander as soon as the window opened; a test now reads a real service.
 
 - `internal/winsvc`: the table (`Known`, `Lookup`, `ForDevice`) and
   `Control`, whose `State`, `Off` and `On` refuse a name outside the table
@@ -614,11 +615,11 @@ a real service, and the switch itself has not run on a PC yet.
   mouse is connected and its profile can be read. While the service runs,
   a card on top of the tab holds the note, the button "Switch the service
   off" and the sentence under it. While the service is switched off (not
-  running and the start manual), the tab ends with a small button
-  "Advanced", placed and styled as the one on the KB7's Lighting tab;
-  the G703's page had no advanced part before. It opens a card with "The
-  Logitech LampArray Service is switched off." and the button "Switch the
-  service back on". In any other state neither shows. The lines after a
+  running and the start manual), the same place holds one slim line, "The
+  Logitech LampArray Service is switched off.", with a small button
+  "Switch the service back on" beside it. A first build put the way back
+  at the end of the tab behind a button "Advanced"; one function in two
+  places was hard to find again. In any other state neither shows. The lines after a
   switch are the page's status line under the tabs, where the line after
   a save shows too. The state is read when the page is opened or
   refreshed (also when the window gets the focus back) and comes with the

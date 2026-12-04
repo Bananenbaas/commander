@@ -89,8 +89,8 @@
   var DYNAMIC_LIGHTING = "While Windows Dynamic Lighting is on, it controls the lighting of the G703 instead. It is in the Windows settings under Personalization.";
   // The Logitech LampArray Service, a Windows service that comes with
   // G HUB, as approved in docs/design/g703-lighting.md: the note with its
-  // button while it runs, and under Advanced the way back while it is
-  // switched off.
+  // button while it runs, and in the same place a line with the way back
+  // while it is switched off.
   var SERVICE_RUNNING = "The Logitech LampArray Service is running. It came with G HUB and can leave the lighting of the G703 off.";
   var SERVICE_OFF = "Switch the service off";
   var SERVICE_OFF_NOTE = "Windows asks for permission. The service stops and no longer starts with Windows. You need it only to control Logitech devices from Windows Dynamic Lighting.";
@@ -100,7 +100,6 @@
   var SERVICE_ON = "Switch the service back on";
   var SERVICE_ON_DONE = "The Logitech LampArray Service is on again and starts with Windows.";
   var SERVICE_ON_FAILED = "The service could not be switched back on. Nothing was changed.";
-  var ADVANCED = "Advanced";
   var CYCLE_SLOW = 20; // seconds per colour cycle at the slow end of the slider
   var CYCLE_FAST = 1;
   var BREATH_SLOW = 10; // seconds per breath at the slow end of the slider
@@ -577,7 +576,6 @@
       service: "none", // the service as Commander read it: "running", "off" or "none"
       serviceGen: 0, // counts reads of the service, as gen does for the mouse
       switching: false, // a switch of the service runs
-      advanced: false, // the Advanced part of the Lighting tab is open
       wasDirty: false
     };
 
@@ -1196,52 +1194,42 @@
 
     // serviceButton is one of the two buttons that switch the service.
     // While a switch runs neither takes a click.
-    function serviceButton(text, key, on) {
-      var b = btn("btn", text, key, function () {
+    function serviceButton(cls, text, key, on) {
+      var b = btn(cls, text, key, function () {
         switchService(on);
       });
       if (pg.switching) {
         b.setAttribute("aria-disabled", "true");
         b.setAttribute("aria-busy", "true");
       }
-      var row = el("div", "row");
-      row.appendChild(b);
-      return row;
+      return b;
     }
 
     // serviceNote is the note at the top of the tab while the service
     // runs: what it is, the button, and what the button does.
     function serviceNote() {
       var box = el("div", "card mpservice");
-      add(box, el("p", "pline", SERVICE_RUNNING), serviceButton(SERVICE_OFF, "mp:service:off", false), el("p", "note", SERVICE_OFF_NOTE));
+      var row = el("div", "row");
+      row.appendChild(serviceButton("btn", SERVICE_OFF, "mp:service:off", false));
+      add(box, el("p", "pline", SERVICE_RUNNING), row, el("p", "note", SERVICE_OFF_NOTE));
       return box;
     }
 
-    // advancedPart is the end of the tab while the service is switched
-    // off: the Advanced button, as on the KB7's Lighting tab, and behind
-    // it the line that says so with the way back.
-    function advancedPart() {
-      var sec = el("div", "mpadvanced");
-      var row = el("div", "row lview");
-      var toggle = btn("bsmall", ADVANCED, "mp:advanced", function () {
-        pg.advanced = !pg.advanced;
-        draw();
-      });
-      toggle.setAttribute("aria-expanded", pg.advanced ? "true" : "false");
-      row.appendChild(toggle);
-      sec.appendChild(row);
-      if (pg.advanced) {
-        var box = el("div", "card mpservice");
-        add(box, el("p", "pline", SERVICE_IS_OFF), serviceButton(SERVICE_ON, "mp:service:on", true));
-        sec.appendChild(box);
-      }
-      return sec;
+    // serviceOffLine stands in the place of the note while the service is
+    // switched off: one slim line that says so, with the way back beside
+    // it. The service has one place on the tab in both states.
+    function serviceOffLine() {
+      var box = el("div", "card mpservice mpserviceoff");
+      add(box, el("p", "pline", SERVICE_IS_OFF), serviceButton("bsmall", SERVICE_ON, "mp:service:on", true));
+      return box;
     }
 
     function lightingTab() {
       var out = [];
       if (pg.service === "running") {
         out.push(serviceNote());
+      } else if (pg.service === "off") {
+        out.push(serviceOffLine());
       }
       if (zones("use")) {
         var use = partSection(IN_USE, "mp-use-head");
@@ -1252,9 +1240,6 @@
         out.push(stillPart());
       }
       out.push(el("p", "note", DYNAMIC_LIGHTING));
-      if (pg.service === "off") {
-        out.push(advancedPart());
-      }
       return out;
     }
 

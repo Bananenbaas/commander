@@ -1752,7 +1752,15 @@ button.chip:hover { color: var(--text); }
 .mppanel > .mpservice { margin-bottom: 18px; }
 .mpservice > .row { margin: 10px 0 6px; }
 .mpservice > .row:last-child { margin-bottom: 0; }
-.mpadvanced > .mpservice { margin-top: 10px; }
+.mpserviceoff {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.mpserviceoff > .pline { margin: 0; }
 
 /* While G HUB is in charge, or while the mouse is written to, the controls
    show what the mouse holds and take no change. */
