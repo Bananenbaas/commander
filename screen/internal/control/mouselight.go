@@ -257,6 +257,35 @@ func stillLighting(in *stillIn, held *g703.Profile) (*g703.Still, error) {
 	return nil, fmt.Errorf("%w: lighting while still of kind %q", errValue, in.Kind)
 }
 
+// idleTimes are the two idle times of the mouse as the window sees them,
+// in seconds: lying still until the lighting goes to its rest set, and
+// after that moment until the lighting goes off.
+type idleTimes struct {
+	DimAfter int `json:"dimAfter"`
+	OffAfter int `json:"offAfter"`
+}
+
+// idleOut is the idle times of a profile.
+func idleOut(p *g703.Profile) *idleTimes {
+	t := p.Idle()
+	return &idleTimes{DimAfter: int(t.DimAfter), OffAfter: int(t.OffAfter)}
+}
+
+// idle turns the window's idle times into the edit's; none keeps them as
+// read. Which times the mouse takes is decided by g703.SetIdle, with the
+// sector the mouse holds: here only what two bytes cannot hold is refused.
+func idle(in *idleTimes) (*g703.Idle, error) {
+	if in == nil {
+		return nil, nil
+	}
+	for _, v := range []int{in.DimAfter, in.OffAfter} {
+		if v < 0 || v > 0xffff {
+			return nil, fmt.Errorf("%w: an idle time of %d s", errValue, v)
+		}
+	}
+	return &g703.Idle{DimAfter: uint16(in.DimAfter), OffAfter: uint16(in.OffAfter)}, nil
+}
+
 // lighting turns the window's zones into the edit's lighting; none keeps
 // the lighting as read. held is the profile in base, nil when it cannot be
 // read.

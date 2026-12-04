@@ -142,7 +142,8 @@ func TestMouseCall(t *testing.T) {
 					{"effect": "cycle", "color": "#FFFFFF", "periodMs": 8000, "brightness": 50},
 					{"effect": "cycle", "color": "#FFFFFF", "periodMs": 8000, "brightness": 50}
 				]
-			}
+			},
+			"idle": {"dimAfter": 60, "offAfter": 240}
 		},
 		"defaults": {"exists": false, "taken": ""},
 		"battery": 100,

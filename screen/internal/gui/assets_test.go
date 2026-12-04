@@ -1084,6 +1084,66 @@ func TestMouseLightingWhileStill(t *testing.T) {
 	}
 }
 
+// TestMouseIdleTimes keeps the block about the two idle times on the G703's
+// Lighting tab as approved in docs/design/g703-lighting.md ("Idle times"):
+// its texts, each written once; the four times and no other; a time the
+// mouse holds outside them said in whole minutes or else in seconds and
+// offered beside the four; the block right after While lying still; and
+// the times in the draft, so the tab's Save carries them.
+func TestMouseIdleTimes(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
+	for _, text := range []string{
+		"When the mouse lies still",
+		"Dim the lighting after",
+		"Switch the lighting off after another",
+		"1 minute", "2 minutes", "5 minutes", "10 minutes",
+		"The G703 keeps these times itself, so they also work without Commander.",
+	} {
+		if got := literals(t, "mouse.js", text); got != 1 {
+			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
+		}
+	}
+	times := regexp.MustCompile(`(?s)var IDLE_TIMES = \[\n(.*?)\n  \];`).FindStringSubmatch(js)
+	if times == nil {
+		t.Fatal("mouse.js has no IDLE_TIMES")
+	}
+	const four = `    { seconds: 60, label: "1 minute" },
+    { seconds: 120, label: "2 minutes" },
+    { seconds: 300, label: "5 minutes" },
+    { seconds: 600, label: "10 minutes" }`
+	if times[1] != four {
+		t.Errorf("IDLE_TIMES is\n%s\nwant\n%s", times[1], four)
+	}
+	for _, want := range []string{
+		// "4 minutes" for whole minutes, "90 seconds" otherwise.
+		`return s / 60 + " minutes";`,
+		`return s === 1 ? "1 second" : s + " seconds";`,
+		// The time the mouse holds and the one in the draft are choices too.
+		`idleChoices(held[c.field], times[c.field])`,
+		`{ field: "dimAfter", text: IDLE_DIM, key: "mp:idle:dim" },`,
+		`{ field: "offAfter", text: IDLE_OFF, key: "mp:idle:off" }`,
+		`var sec = partSection(IDLE, "mp-idle-head");`,
+		`sec.appendChild(el("p", "note", IDLE_NOTE));`,
+		// A changed time makes the draft differ, so Save is offered.
+		`if (!sameIdle(a.idle, b.idle)) {`,
+		`return a.dimAfter === b.dimAfter && a.offAfter === b.offAfter;`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("mouse.js lacks %s", want)
+		}
+	}
+	fn := regexp.MustCompile(`(?s)\n    function lightingTab\(\) \{\n.*?\n    \}\n`).FindString(js)
+	s, i, d := strings.Index(fn, `out.push(stillPart());`), strings.Index(fn, `out.push(idlePart());`), strings.Index(fn, `DYNAMIC_LIGHTING`)
+	if s < 0 || i < s || d < i {
+		t.Errorf("the idle times are not right after While lying still on the Lighting tab")
+	}
+	// The page saves the times with the rest of the draft: it has no call
+	// of its own for them.
+	if got := strings.Count(js, `api.call("saveMouse", { device: "g703", profile: copy(pg.draft) })`); got != 1 {
+		t.Errorf("mouse.js saves the draft %d times, want 1", got)
+	}
+}
+
 // TestMouseServiceTexts keeps the texts about the Logitech LampArray Service
 // on the G703's page as approved in docs/design/g703-lighting.md ("The
 // Logitech LampArray Service"), each written once. The sentence for a

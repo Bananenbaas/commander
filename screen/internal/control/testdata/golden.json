@@ -135,6 +135,10 @@
           1600,
           3200
         ],
+        "idle": {
+          "dimAfter": 60,
+          "offAfter": 240
+        },
         "lighting": [
           {
             "brightness": 100,

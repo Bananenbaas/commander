@@ -72,6 +72,21 @@
     { kind: "own", label: "Lighting of its own" },
     { kind: "off", label: EFFECTS[0].label } // Off
   ];
+  // The two times the mouse keeps for lying still, as approved in
+  // docs/design/g703-lighting.md ("Idle times"): how long until it dims
+  // the lighting, and how long after that until it switches the lighting
+  // off. Only these four were tried on a mouse; a time the mouse holds
+  // that is not among them is offered beside them, said by idleLine.
+  var IDLE = "When the mouse lies still";
+  var IDLE_DIM = "Dim the lighting after";
+  var IDLE_OFF = "Switch the lighting off after another";
+  var IDLE_TIMES = [
+    { seconds: 60, label: "1 minute" },
+    { seconds: 120, label: "2 minutes" },
+    { seconds: 300, label: "5 minutes" },
+    { seconds: 600, label: "10 minutes" }
+  ];
+  var IDLE_NOTE = "The G703 keeps these times itself, so they also work without Commander.";
   var DYNAMIC_LIGHTING = "While Windows Dynamic Lighting is on, it controls the lighting of the G703 instead. It is in the Windows settings under Personalization.";
   // The Logitech LampArray Service, a Windows service that comes with
   // G HUB, as approved in docs/design/g703-lighting.md: the note with its
@@ -253,7 +268,55 @@
         return false;
       }
     }
+    if (!sameIdle(a.idle, b.idle)) {
+      return false;
+    }
     return sameLighting(a.lighting, b.lighting) && sameStill(a.still, b.still);
+  }
+
+  // sameIdle: two pairs of idle times are the same.
+  function sameIdle(a, b) {
+    if (!a || !b) {
+      return !a === !b;
+    }
+    return a.dimAfter === b.dimAfter && a.offAfter === b.offAfter;
+  }
+
+  // idleLine says an idle time in seconds: one of the four as its choice
+  // says it, any other as whole minutes ("4 minutes") when it is that, or
+  // else in seconds ("90 seconds").
+  function idleLine(seconds) {
+    var known = label(IDLE_TIMES, "seconds", seconds);
+    if (known) {
+      return known;
+    }
+    var s = Number(seconds);
+    if (s > 0 && s % 60 === 0) {
+      return s / 60 + " minutes";
+    }
+    return s === 1 ? "1 second" : s + " seconds";
+  }
+
+  // idleChoices are the choices of an idle time as {value, label}, the
+  // shortest first: the four, and each time given that is not among them
+  // (the one the mouse holds, the one the draft holds), so that opening and
+  // saving the page never changes a time by itself.
+  function idleChoices() {
+    var all = IDLE_TIMES.map(function (t) {
+      return t.seconds;
+    });
+    for (var i = 0; i < arguments.length; i++) {
+      var s = arguments[i];
+      if (typeof s === "number" && isFinite(s) && all.indexOf(s) < 0) {
+        all.push(s);
+      }
+    }
+    all.sort(function (a, b) {
+      return a - b;
+    });
+    return all.map(function (s) {
+      return { value: s, label: idleLine(s) };
+    });
   }
 
   // sameStill: two settings of the lighting while still light the same:
@@ -472,6 +535,9 @@
     sameProfile: sameProfile,
     sameZone: sameZone,
     sameStill: sameStill,
+    sameIdle: sameIdle,
+    idleLine: idleLine,
+    idleChoices: idleChoices,
     wheelLikeLogo: wheelLikeLogo,
     cycleLine: cycleLine,
     breathLine: breathLine,
@@ -1089,6 +1155,40 @@
       return sec;
     }
 
+    // idlePart is the two times the mouse keeps for lying still, right
+    // under the lighting it then shows: after how long it dims the
+    // lighting, and after how long more it switches the lighting off. A
+    // time is a choice of the four, and of the time the mouse holds when
+    // that is another.
+    function idlePart() {
+      var times = pg.draft.idle;
+      var held = (profile() && profile().idle) || {};
+      var off = locked();
+      var sec = partSection(IDLE, "mp-idle-head");
+      sec.appendChild(el("p", "note", IDLE_NOTE));
+      var box = el("div", "bsec");
+      [
+        { field: "dimAfter", text: IDLE_DIM, key: "mp:idle:dim" },
+        { field: "offAfter", text: IDLE_OFF, key: "mp:idle:off" }
+      ].forEach(function (c) {
+        var row = el("div", "row");
+        var s = pick(c.key, c.text, idleChoices(held[c.field], times[c.field]), times[c.field], off, function (v) {
+          if (locked() || !pg.draft || !pg.draft.idle) {
+            return;
+          }
+          pg.draft.idle[c.field] = v;
+          changed();
+        });
+        s.id = c.key.replace(/:/g, "-");
+        var lab = el("label", "", c.text);
+        lab.htmlFor = s.id;
+        add(row, lab, s);
+        box.appendChild(row);
+      });
+      sec.appendChild(box);
+      return sec;
+    }
+
     // serviceState takes the state of the service from an answer; anything
     // the page does not know shows nothing.
     function serviceState(v) {
@@ -1151,6 +1251,9 @@
       }
       if (pg.draft.still && typeof pg.draft.still === "object") {
         out.push(stillPart());
+      }
+      if (pg.draft.idle && typeof pg.draft.idle === "object") {
+        out.push(idlePart());
       }
       out.push(el("p", "note", DYNAMIC_LIGHTING));
       if (pg.service === "off") {

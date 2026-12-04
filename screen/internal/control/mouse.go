@@ -50,7 +50,7 @@ func refusalCode(err error) string {
 		return "unreadable"
 	case errors.Is(err, g703.ErrFixed):
 		return "fixed"
-	case errors.Is(err, g703.ErrBinding), errors.Is(err, g703.ErrLED), errors.Is(err, mouse.ErrNotOffered), errors.Is(err, errValue):
+	case errors.Is(err, g703.ErrBinding), errors.Is(err, g703.ErrLED), errors.Is(err, g703.ErrIdle), errors.Is(err, mouse.ErrNotOffered), errors.Is(err, errValue):
 		return "value"
 	case errors.Is(err, mouse.ErrReadBack):
 		return "readBack"
@@ -125,6 +125,7 @@ type profileOut struct {
 	Buttons     []map[string]any `json:"buttons"`
 	Lighting    []zoneOut        `json:"lighting"` // the logo, the scroll wheel
 	Still       *stillOut        `json:"still"`    // the lighting while the mouse lies still
+	Idle        *idleTimes       `json:"idle"`     // the two idle times, in seconds
 }
 
 // bindingOut is a binding as the window sees it.
@@ -229,6 +230,7 @@ func mouseInfo(r mouse.Reading) mouseOut {
 	}
 	po.Lighting = lightingOut(p)
 	po.Still = stillLightingOut(p)
+	po.Idle = idleOut(p)
 	out.Profile = po
 	return out
 }
@@ -255,6 +257,7 @@ type profileIn struct {
 	Buttons     []buttonIn `json:"buttons"`
 	Lighting    []zoneIn   `json:"lighting"` // none keeps the lighting as read
 	Still       *stillIn   `json:"still"`    // none keeps the setting as read
+	Idle        *idleTimes `json:"idle"`     // none keeps the idle times as read
 }
 
 // nameOf finds the key of names whose value is name.
@@ -359,6 +362,11 @@ func (p profileIn) edit(base []byte) (mouse.Edit, error) {
 		return e, err
 	}
 	e.Still = still
+	times, err := idle(p.Idle)
+	if err != nil {
+		return e, err
+	}
+	e.Idle = times
 	return e, nil
 }
 
