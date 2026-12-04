@@ -24,12 +24,9 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
-	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 	"github.com/Bananenbaas/commander/screen/internal/icon"
 	"github.com/Bananenbaas/commander/screen/internal/module"
-	"github.com/Bananenbaas/commander/screen/internal/mouse"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
-	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/startenv"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
@@ -276,23 +273,25 @@ func commander(args []string) int {
 		<-trayUp
 		tr.BalloonAction(title, text, onClick)
 	}, sup.Stop, logf)
-	// The G703 has one owner, shared by the window's calls and the reads
-	// of its battery, so they never overlap.
-	mo := &mouse.Owner{Dir: dir, Version: version, Open: hidpp.Open, Running: procs.Running, Logf: logf}
-	devices := batteryDevices(mo)
 	choice, err := appdata.LoadBatteryTray()
 	if err != nil {
 		logf("the battery icon stays off: %v", err)
 		choice = ""
 	}
-	bat = newBatteryTray(devices, choice, prev, logf)
-	reader := &battery.Reader{Devices: devices, OnChange: bat.setLevels, Logf: logf}
+	bat = newBatteryTray(nil, choice, prev, logf)
 	// The window: a listener on the user's pipe, served one window at a
 	// time. Without the listener the tray works as before.
 	// The device modules that are on start now; the DisplayPad has a loop
-	// of its own, apart from the KB7's. They end with Commander.
-	svc = control.New(controlDeps(updCtx, exe, dir, upd, sup, served, reg, plugins, sw, mo, bat, logf))
+	// of its own, apart from the KB7's, and the G703 none: its module
+	// makes the one owner that the window's calls and the reads of its
+	// battery share, so they never overlap. They end with Commander.
+	svc = control.New(controlDeps(updCtx, exe, dir, upd, sup, served, reg, plugins, sw, bat, logf))
 	reg.Start(context.Background(), hostFor(dir, plugins, sw, logf, svc.SetModuleState))
+	// The batteries read are those of the modules that are on; a switch in
+	// Settings brings the list up to date.
+	reader := &battery.Reader{Devices: reg.Batteries(), OnChange: bat.setLevels, Logf: logf}
+	bat.setLevels(reader.States())
+	reg.OnSwitch(func() { reader.SetDevices(reg.Batteries()) })
 	// The plugins that are on start now; they end with Commander.
 	plugins.Start()
 	defer plugins.Close()

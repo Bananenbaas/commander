@@ -260,7 +260,7 @@
   }
 
   // moduleDevices are the devices of the sidebar that are modules and
-  // listed, in the state's order.
+  // listed, in the state's order: the G703, then the DisplayPad.
   function moduleDevices() {
     var list = app.state && Array.isArray(app.state.devices) ? app.state.devices : [];
     return list.filter(function (d) {
@@ -913,15 +913,8 @@
     } else {
       kids.push(navItem("kb7", "KB7", capital(str(st.status)) || "Not connected", "warm"));
     }
-    var mouse = device("g703");
-    if (mouseListed()) {
-      if (mouse.connected) {
-        kids.push(navItem("g703", "G703", "connected", "ok"));
-      } else {
-        kids.push(navItem("g703", "G703", "not connected", "warm"));
-      }
-    }
-    // The device modules: their name and line come with the state.
+    // The device modules that are on, the G703 first: their name and line
+    // come with the state.
     moduleDevices().forEach(function (d) {
       kids.push(navItem(str(d.id), str(d.name), str(d.status), str(d.tone)));
     });
@@ -1012,7 +1005,7 @@
       out.push({ ed: game, tab: "", panel: null, label: "Game profile" });
     }
     if (mousePg) {
-      out.push({ ed: mousePg, tab: "", panel: null, label: "G703" });
+      out.push({ ed: mousePg, tab: "", panel: null, label: mouseName() });
     }
     Object.keys(modulePgs).forEach(function (id) {
       var m = moduleOf(id);
@@ -1694,13 +1687,24 @@
     return bar;
   }
 
-  // mousePage is the G703's page: its heading with the line the page gives,
-  // then the page.
+  // mouseName is the G703's name: the one the user gave it, else the
+  // product's.
+  function mouseName() {
+    var m = moduleOf("g703");
+    return (m && str(m.name)) || "G703";
+  }
+
+  // mousePage is the G703's page: its heading with the mouse's name and
+  // the line the page gives, Rename as on every device module's page, then
+  // the page.
   function mousePage() {
-    var out = head("G703", mousePg ? mousePg.lead() : "");
+    var out = head(mouseName(), mousePg ? mousePg.lead() : "");
     if (!mousePg) {
       out.push(el("p", "note error", "Could not load the G703 page."));
       return out;
+    }
+    if (moduleOf("g703")) {
+      out.push(renameRow("g703"));
     }
     out.push(mousePg.node);
     return out;
@@ -2077,8 +2081,13 @@
   var FOLLOW_EXPLAINED = "When you change the profile on the KB7 itself, Commander switches to the game profile that uses it, and the other devices follow.";
 
   // switchingSection is the choice of the device whose own profile changes
-  // switch the game profile: none (as before) or the KB7.
+  // switch the game profile: none (as before) or one of the devices
+  // Commander offers for it, which are those that are switched on and have
+  // profiles of their own.
   function switchingSection(s) {
+    var devices = (Array.isArray(s.followDevices) ? s.followDevices : []).filter(function (d) {
+      return d && typeof d === "object" && str(d.id) && str(d.name);
+    });
     var sec = el("section", "section");
     sec.appendChild(el("h2", "", "Switching game profiles"));
     var card = el("div", "card");
@@ -2091,7 +2100,9 @@
       seg.setAttribute("aria-busy", "true");
     }
     var follow = str(s.follow) || "none";
-    [["none", "None"], ["kb7", "KB7"]].forEach(function (o) {
+    [["none", "None"]].concat(devices.map(function (d) {
+      return [d.id, d.name];
+    })).forEach(function (o) {
       var b = el("button", "", o[1]);
       b.type = "button";
       b.setAttribute("data-key", "follow:" + o[0]);
@@ -2336,6 +2347,9 @@
       if (res && res.ok === false) {
         setNote(key, str(res.error), true);
       }
+      // What the battery setting and "Follow the profile of" offer comes
+      // from the devices that are switched on.
+      loadSettings("settings");
     });
   }
 

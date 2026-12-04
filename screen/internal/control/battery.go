@@ -24,12 +24,12 @@ func (s *Service) batteryDevices() []BatteryDevice {
 	if s.d.BatteryDevices != nil {
 		out = append(out, s.d.BatteryDevices()...)
 	}
-	if s.d.Mouse != nil {
+	if s.mouseOwner() != nil {
 		s.mu.Lock()
 		e := s.mouseEntry()
 		s.mu.Unlock()
 		if e.Known && !slices.ContainsFunc(out, func(d BatteryDevice) bool { return d.ID == mouse.ID }) {
-			out = append(out, BatteryDevice{ID: mouse.ID, Name: e.Name})
+			out = append(out, BatteryDevice{ID: mouse.ID, Name: mouseProduct})
 		}
 	}
 	return out
@@ -46,7 +46,13 @@ func (s *Service) batterySetting() (chosen string, devices []BatteryDevice, err 
 	if err != nil {
 		return "", nil, err
 	}
-	return chosen, s.batteryDevices(), nil
+	devices = s.batteryDevices()
+	if !slices.ContainsFunc(devices, func(d BatteryDevice) bool { return d.ID == chosen }) {
+		// The device chosen is not offered, as while its module is switched
+		// off: that counts as Off. What is saved is kept.
+		chosen = ""
+	}
+	return chosen, devices, nil
 }
 
 // checkBatteryTray says whether id may be saved: "" (Off) or one of the

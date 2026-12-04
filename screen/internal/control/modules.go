@@ -8,13 +8,17 @@ import (
 	"fmt"
 
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
+	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/module"
+	"github.com/Bananenbaas/commander/screen/internal/mouse"
 )
 
 // The device modules of docs/design/device-modules.md, as the window sees
-// them. Only the DisplayPad is a module so far; its window calls (its
-// buttons, its settings, its game profile row) stay here until the button
-// format they share with the KB7 moves with the KB7.
+// them. The DisplayPad and the G703 are modules; the KB7 is not yet. The
+// DisplayPad's window calls (its buttons, its settings, its game profile
+// row) stay here until the button format they share with the KB7 moves
+// with the KB7. The G703's window calls (mouse.go, mouselight.go) stay here
+// too and work on the mouse.Owner its module hands out while it is on.
 
 // moduleOn reports whether the device with id may be used: its module is
 // on, or Commander has no modules (every device it has is on).
@@ -27,6 +31,57 @@ func (s *Service) moduleOn(id string) bool {
 // entry, no game profile row, no button target, and its calls are refused.
 func (s *Service) padOn() bool {
 	return s.d.PadReload != nil && s.moduleOn(devicePad)
+}
+
+// switchedOff reports whether the device with id is a module that is
+// switched off: its calls are refused then.
+func (s *Service) switchedOff(id string) bool {
+	return s.d.Modules != nil && s.d.Modules.Known(module.ID(id)) && !s.d.Modules.On(module.ID(id))
+}
+
+// mouseProduct is the G703's product name, which it has until the user
+// renames it.
+const mouseProduct = "G703"
+
+// mouseOwner is Commander's G703: the mouse.Owner its module runs with while
+// that is on, or Deps.Mouse in a Commander whose G703 is not a module. Nil:
+// there is none, or its module is off; the G703 is then nowhere in the
+// window, its calls answer that they are not available and nothing opens
+// it.
+func (s *Service) mouseOwner() *mouse.Owner {
+	if s.d.Modules != nil && s.d.Modules.Known(mouse.ID) {
+		if m, ok := s.d.Modules.Instance(mouse.ID).(interface{ Mouse() *mouse.Owner }); ok {
+			return m.Mouse()
+		}
+		return nil
+	}
+	return s.d.Mouse
+}
+
+// followDevice is a device whose own profile changes can switch the game
+// profile, as the setting "Follow the profile of" offers it.
+type followDevice struct {
+	ID   string `json:"id"`   // "kb7"
+	Name string `json:"name"` // "KB7"
+}
+
+// followDevices are the devices the setting offers besides None: the KB7,
+// the only device with profiles of its own to follow. It is built in, so it
+// is always offered; a device module that can lead is added here once it
+// is switched on.
+func (s *Service) followDevices() []followDevice {
+	return []followDevice{{ID: gameswitch.LeadKB7, Name: "KB7"}}
+}
+
+// followed is the device the setting shows as followed: lead when it is
+// offered, else none. What is saved is kept.
+func (s *Service) followed(lead string) string {
+	for _, d := range s.followDevices() {
+		if d.ID == lead {
+			return lead
+		}
+	}
+	return gameswitch.LeadNone
 }
 
 // deviceName is the name of the device with id: the one the user gave
@@ -91,6 +146,13 @@ func (s *Service) setDevice(args json.RawMessage) (any, error) {
 		s.logf("%s switched on", product)
 	} else {
 		s.logf("%s switched off", product)
+		if a.ID == mouse.ID {
+			// Switched on again, the G703 is not connected until a check
+			// finds it.
+			s.mu.Lock()
+			s.mouseConnected = false
+			s.mu.Unlock()
+		}
 	}
 	s.queueState()
 	return map[string]any{"ok": true, "modules": s.modules()}, nil

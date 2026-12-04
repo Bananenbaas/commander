@@ -3,40 +3,14 @@
 package main
 
 import (
-	"errors"
 	"slices"
 	"sync"
 
 	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/icon"
-	"github.com/Bananenbaas/commander/screen/internal/mouse"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
-
-// batteryDevices are Commander's wireless devices with a battery: today
-// the G703, read through its owner m.
-func batteryDevices(m *mouse.Owner) []battery.Device {
-	return []battery.Device{{ID: mouse.ID, Name: "G703", Read: mouseBattery(m.Battery)}}
-}
-
-// mouseBattery turns the mouse owner's battery read into a battery.Device
-// read: G HUB running is a read skipped, a mouse not there one not
-// connected.
-func mouseBattery(read func() (mouse.Battery, error)) func() (battery.Level, error) {
-	return func() (battery.Level, error) {
-		b, err := read()
-		switch {
-		case errors.Is(err, mouse.ErrGHub):
-			return battery.Unknown, battery.ErrSkipped
-		case errors.Is(err, mouse.ErrNotFound):
-			return battery.Unknown, battery.ErrNotConnected
-		case err != nil:
-			return battery.Unknown, err
-		}
-		return battery.Level{Percent: b.Percent, Charging: b.Charging}, nil
-	}
-}
 
 // trayIcons is what batteryTray needs of the tray.
 type trayIcons interface {

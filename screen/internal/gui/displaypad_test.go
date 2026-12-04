@@ -232,9 +232,10 @@ func TestSidebarListsTheDisplayPad(t *testing.T) {
 			t.Errorf("app.js still names %s", named)
 		}
 	}
-	// Under the KB7 and the G703.
-	if strings.Index(app, `kids.push(navItem(str(d.id)`) < strings.Index(app, `navItem("g703", "G703", "not connected", "warm")`) {
-		t.Errorf("app.js lists the device modules before the G703")
+	// Under the KB7; the G703 is a module too and comes before it by its
+	// order, which control pins.
+	if strings.Index(app, `kids.push(navItem(str(d.id)`) < strings.Index(app, `navItem("kb7", "KB7", capital(str(st.status)) || "Not connected", "warm")`) {
+		t.Errorf("app.js lists the device modules before the KB7")
 	}
 	html := page(t, "index.html")
 	d := strings.Index(html, `src="displaypad.js"`)

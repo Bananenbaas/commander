@@ -11,7 +11,6 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/control"
-	"github.com/Bananenbaas/commander/screen/internal/mouse"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
@@ -53,33 +52,6 @@ func TestTipWithBatteryLongStatus(t *testing.T) {
 	// A part that leaves no room is cut with the rest.
 	if got := tipWith(supervisor.State{Phase: supervisor.Starting, Run: none}, strings.Repeat("y", 200)); units(got) != 127 {
 		t.Errorf("tip of %d units, want 127", units(got))
-	}
-}
-
-func TestMouseBattery(t *testing.T) {
-	cases := []struct {
-		b       mouse.Battery
-		err     error
-		want    battery.Level
-		wantErr error
-	}{
-		{mouse.Battery{Percent: 95}, nil, battery.Level{Percent: 95}, nil},
-		{mouse.Battery{Percent: 75, Charging: true}, nil, battery.Level{Percent: 75, Charging: true}, nil},
-		{mouse.Battery{Percent: -1}, mouse.ErrGHub, battery.Unknown, battery.ErrSkipped},
-		{mouse.Battery{Percent: -1}, fmt.Errorf("%w: off", mouse.ErrNotFound), battery.Unknown, battery.ErrNotConnected},
-	}
-	for _, c := range cases {
-		got, err := mouseBattery(func() (mouse.Battery, error) { return c.b, c.err })()
-		if got != c.want || !errors.Is(err, c.wantErr) {
-			t.Errorf("mouseBattery(%+v, %v) = %+v, %v; want %+v, %v", c.b, c.err, got, err, c.want, c.wantErr)
-		}
-	}
-	other := errors.New("no answer")
-	if got, err := mouseBattery(func() (mouse.Battery, error) { return mouse.Battery{Percent: 50}, other })(); got.Known() || !errors.Is(err, other) {
-		t.Errorf("an error gave %+v, %v", got, err)
-	}
-	if d := batteryDevices(&mouse.Owner{}); len(d) != 1 || d[0].ID != mouse.ID || d[0].Name != "G703" || d[0].Read == nil {
-		t.Errorf("devices %+v", d)
 	}
 }
 

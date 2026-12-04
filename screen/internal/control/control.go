@@ -91,8 +91,11 @@ type Deps struct {
 	SaveDefaultsAgain func()
 	FactoryReset      func()
 
-	// Mouse is Commander's G703; nil: there is none, the three calls answer
-	// that they are not available and state() lists no mouse.
+	// Mouse is the G703 of a Commander whose G703 is not a device module
+	// (the tests); nil: there is none, the three calls answer that they are
+	// not available and state() lists no mouse. With the G703's module in
+	// Modules it is not used: the module's instance hands out its mouse.Owner
+	// while it is on.
 	Mouse *mouse.Owner
 
 	// ServiceState reads a Windows service of the table of winsvc, which
@@ -606,7 +609,8 @@ type deviceInfo struct {
 	Connected bool   `json:"connected"` // Commander reaches it
 	// Status and Tone are the line under a device module's entry and its
 	// colour ("connected" and "ok", "not connected" and "warm"); left out
-	// for a device that is not a module yet, whose line the window makes.
+	// for the KB7, which is not a module yet and whose line the window
+	// makes.
 	Status string `json:"status,omitempty"`
 	Tone   string `json:"tone,omitempty"`
 }
@@ -642,8 +646,9 @@ type stateInfo struct {
 	// has said how far it is, and left out otherwise.
 	Progress *progressInfo `json:"progress,omitempty"`
 	Keyboard keyboardInfo  `json:"keyboard"`
-	// Devices are the devices of the sidebar: the KB7 first, then the G703
-	// when Commander has one. Making them never opens a device.
+	// Devices are the devices of the sidebar: the KB7 first, then the
+	// device modules that are on, in their order (the G703, the
+	// DisplayPad). Making them never opens a device.
 	Devices   []deviceInfo  `json:"devices"`
 	Folder    string        `json:"folder"`
 	LoadError string        `json:"loadError"`
@@ -689,7 +694,7 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		out.Keyboard.ScreenOff, out.Keyboard.ScreenFailed = st.Run.ScreenOff, st.Run.ScreenFailed
 	}
 	out.Devices = []deviceInfo{{ID: deviceKB7, Name: "KB7", Known: true, Connected: out.Keyboard.Connected}}
-	if s.d.Mouse != nil {
+	if s.mouseOwner() != nil {
 		s.mu.Lock()
 		out.Devices = append(out.Devices, s.mouseEntry())
 		s.mu.Unlock()
@@ -741,10 +746,12 @@ type settingsInfo struct {
 	Theme            string `json:"theme"`
 	// Follow is the device whose own profile changes switch the game
 	// profile: gameswitch.LeadNone or LeadKB7.
-	Follow   string `json:"follow"`
-	Folder   string `json:"folder"`
-	LogPath  string `json:"logPath"`
-	Portable bool   `json:"portable"`
+	Follow string `json:"follow"`
+	// FollowDevices are the devices offered for it besides None.
+	FollowDevices []followDevice `json:"followDevices"`
+	Folder        string         `json:"folder"`
+	LogPath       string         `json:"logPath"`
+	Portable      bool           `json:"portable"`
 	// BatteryTray is the device of the battery icon, "" for Off;
 	// BatteryDevices are the devices offered besides Off.
 	BatteryTray    string          `json:"batteryTray"`
@@ -788,7 +795,7 @@ func (s *Service) settings() (settingsInfo, error) {
 			follow = gameswitch.LeadNone
 		}
 	}
-	return settingsInfo{StartWithWindows: auto, CheckUpdates: upd, Theme: theme, Follow: follow, Folder: s.d.Dir, LogPath: s.d.LogPath,
+	return settingsInfo{StartWithWindows: auto, CheckUpdates: upd, Theme: theme, Follow: s.followed(follow), FollowDevices: s.followDevices(), Folder: s.d.Dir, LogPath: s.d.LogPath,
 		Portable: s.d.Portable, BatteryTray: battery, BatteryDevices: devices}, nil
 }
 

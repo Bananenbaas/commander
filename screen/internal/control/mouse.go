@@ -401,13 +401,22 @@ func (s *Service) mouseEntry() deviceInfo {
 			known = true
 		}
 	}
-	return deviceInfo{ID: mouse.ID, Name: "G703", Known: known, Connected: s.mouseConnected}
+	e := deviceInfo{ID: mouse.ID, Name: s.deviceName(mouse.ID, mouseProduct), Known: known, Connected: s.mouseConnected}
+	if s.d.Modules != nil && s.d.Modules.Known(mouse.ID) {
+		// A device module's entry carries its line and colour.
+		e.Status, e.Tone = "not connected", "warm"
+		if e.Connected {
+			e.Status, e.Tone = "connected", "ok"
+		}
+	}
+	return e
 }
 
 // checkMouse pings the mouse on a goroutine of its own, unless a check
 // runs already. The state call starts it; state events never do.
 func (s *Service) checkMouse() {
-	if s.d.Mouse == nil {
+	mo := s.mouseOwner()
+	if mo == nil {
 		return
 	}
 	s.mu.Lock()
@@ -418,7 +427,7 @@ func (s *Service) checkMouse() {
 	s.mouseChecking = true
 	s.mu.Unlock()
 	go func() {
-		found := s.d.Mouse.Check()
+		found := mo.Check()
 		s.mu.Lock()
 		s.mouseChecking = false
 		s.mu.Unlock()
@@ -428,8 +437,8 @@ func (s *Service) checkMouse() {
 
 // readMouse reads the mouse for an answer: the reading, or nil when it
 // could not be read.
-func (s *Service) readMouse() *mouseOut {
-	r, err := s.d.Mouse.Read()
+func (s *Service) readMouse(mo *mouse.Owner) *mouseOut {
+	r, err := mo.Read()
 	if err != nil {
 		s.logf("mouse: %v", err)
 		return nil
@@ -441,9 +450,9 @@ func (s *Service) readMouse() *mouseOut {
 
 // after is the mouse for the answer of a call that worked on it: r when
 // it was read, else a new reading.
-func (s *Service) after(r mouse.Reading) *mouseOut {
+func (s *Service) after(mo *mouse.Owner, r mouse.Reading) *mouseOut {
 	if !r.Found {
-		return s.readMouse()
+		return s.readMouse(mo)
 	}
 	s.noteMouse(true)
 	out := mouseInfo(r)
@@ -455,10 +464,11 @@ func (s *Service) mouseCall(args json.RawMessage) (any, error) {
 	if err := mouseDevice("mouse", args); err != nil {
 		return nil, err
 	}
-	if s.d.Mouse == nil {
+	mo := s.mouseOwner()
+	if mo == nil {
 		return notAvailable(), nil
 	}
-	r, err := s.d.Mouse.Read()
+	r, err := mo.Read()
 	if err != nil {
 		return nil, fmt.Errorf("mouse: %w", err)
 	}
@@ -482,7 +492,8 @@ func (s *Service) saveMouse(args json.RawMessage) (any, error) {
 	if err := mouseDevice("saveMouse", args); err != nil {
 		return nil, err
 	}
-	if s.d.Mouse == nil {
+	mo := s.mouseOwner()
+	if mo == nil {
 		return notAvailable(), nil
 	}
 	var a struct {
@@ -501,13 +512,13 @@ func (s *Service) saveMouse(args json.RawMessage) (any, error) {
 	s.logf("saveMouse asked in the window")
 	e, err := a.Profile.edit(base)
 	if err != nil {
-		return s.refusal("saveMouse", err, nil, s.readMouse()), nil
+		return s.refusal("saveMouse", err, nil, s.readMouse(mo)), nil
 	}
-	out, err := s.d.Mouse.Save(e)
+	out, err := mo.Save(e)
 	if err != nil {
-		return s.refusal("saveMouse", err, nil, s.after(out.Reading)), nil
+		return s.refusal("saveMouse", err, nil, s.after(mo, out.Reading)), nil
 	}
-	return map[string]any{"ok": true, "written": out.Written, "defaultsSaved": out.DefaultsSaved, "mouse": s.after(out.Reading)}, nil
+	return map[string]any{"ok": true, "written": out.Written, "defaultsSaved": out.DefaultsSaved, "mouse": s.after(mo, out.Reading)}, nil
 }
 
 // restoreMouseDefaults answers the restoreMouseDefaults call.
@@ -515,17 +526,18 @@ func (s *Service) restoreMouseDefaults(args json.RawMessage) (any, error) {
 	if err := mouseDevice("restoreMouseDefaults", args); err != nil {
 		return nil, err
 	}
-	if s.d.Mouse == nil {
+	mo := s.mouseOwner()
+	if mo == nil {
 		return notAvailable(), nil
 	}
 	s.logf("restoreMouseDefaults asked in the window")
-	res, err := s.d.Mouse.RestoreDefaults()
+	res, err := mo.RestoreDefaults()
 	if err != nil {
-		return s.refusal("restoreMouseDefaults", err, restoreRefusals, s.after(res.Reading)), nil
+		return s.refusal("restoreMouseDefaults", err, restoreRefusals, s.after(mo, res.Reading)), nil
 	}
 	written := make([]int, 0, len(res.Written))
 	for _, n := range res.Written {
 		written = append(written, int(n))
 	}
-	return map[string]any{"ok": true, "written": written, "directoryDiffers": res.DirectoryDiffers, "mouse": s.after(res.Reading)}, nil
+	return map[string]any{"ok": true, "written": written, "directoryDiffers": res.DirectoryDiffers, "mouse": s.after(mo, res.Reading)}, nil
 }

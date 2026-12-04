@@ -29,10 +29,11 @@ var updateGolden = flag.Bool("update-golden", false, "write testdata/golden.json
 // the fields that design adds (goldenAdded).
 const goldenFile = "testdata/golden.json"
 
-// goldenAdded are the fields the moves add to the state: per device of the
-// sidebar its status and tone, and the list of modules. They are left out of
-// the comparison; tests of their own pin them.
-var goldenAdded = map[string]bool{"status": true, "tone": true, "modules": true}
+// goldenAdded are the fields the moves add: per device of the sidebar its
+// status and tone, the list of modules, and in the settings the devices
+// that "Follow the profile of" offers. They are left out of the comparison;
+// tests of their own pin them.
+var goldenAdded = map[string]bool{"status": true, "tone": true, "modules": true, "followDevices": true}
 
 // goldenStep is one entry of the golden file: a call and its answer, or its
 // error.
@@ -127,11 +128,31 @@ func (g *goldenRun) clean(s string) string {
 // the G703 and the DisplayPad, and for a Commander without a DisplayPad,
 // are those of testdata/golden.json.
 func TestGolden(t *testing.T) {
+	checkGolden(t, goldenSteps(t, false))
+}
+
+// TestGoldenWithModules: with the G703 and the DisplayPad as device
+// modules, both switched on, the window gets the same.
+func TestGoldenWithModules(t *testing.T) {
+	if *updateGolden {
+		t.Skip("the file is written by TestGolden")
+	}
+	checkGolden(t, goldenSteps(t, true))
+}
+
+// goldenSteps makes the calls of the golden file. With modules, the G703
+// and the DisplayPad are device modules in a registry that runs; without,
+// Commander has them built in, as before the moves.
+func goldenSteps(t *testing.T, modules bool) []goldenStep {
 	fm := mousetest.Measured(t, mouseTestdata)
-	o := mousetest.Owner(t, fm)
 	d := (&fake{}).deps(writeFolder(t))
-	o.Dir = d.Dir
-	d.Mouse = o
+	if modules {
+		d.Modules = runningModules(t, d.Dir, fm)
+	} else {
+		o := mousetest.Owner(t, fm)
+		o.Dir = d.Dir
+		d.Mouse = o
+	}
 	d.PadReload = func() {}
 	g := &goldenRun{t: t, s: newService(t, d), dir: d.Dir}
 
@@ -173,8 +194,14 @@ func TestGolden(t *testing.T) {
 	g.call("gameProfile", `{"id":"games/sc.toml"}`)
 	g.call("placeButton", `{"mode":"copy","device":"kb7","profile":0,"page":1,"position":0,"source":`+string(source)+
 		`,"to":{"device":"displaypad","profile":"desktop"}}`)
+	return g.steps
+}
 
-	got, err := json.MarshalIndent(g.steps, "", "  ")
+// checkGolden compares steps with the golden file, or writes the file anew
+// with -update-golden.
+func checkGolden(t *testing.T, steps []goldenStep) {
+	t.Helper()
+	got, err := json.MarshalIndent(steps, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}

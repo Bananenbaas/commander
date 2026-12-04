@@ -31,7 +31,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/modules/displaypad"
-	"github.com/Bananenbaas/commander/screen/internal/mouse"
 	"github.com/Bananenbaas/commander/screen/internal/pipe"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
@@ -305,9 +304,9 @@ func (ws *windowServer) stop() {
 // controlDeps is what the window's calls use; the settings stay in step with
 // the tray menu, which reads them anew every time it opens. served is closed
 // when the supervisor's Serve has returned. sw is the game profile switched
-// to by hand. reg holds the device modules. mo is Commander's G703, which
-// the reads of its battery share; bat shows the battery icon.
-func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervisor.Supervisor, served <-chan struct{}, reg *module.Registry, plugins *plugin.Manager, sw *gameswitch.Switch, mo *mouse.Owner, bat *batteryTray, logf func(string, ...any)) control.Deps {
+// to by hand. reg holds the device modules, the G703's among them; bat shows
+// the battery icon.
+func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervisor.Supervisor, served <-chan struct{}, reg *module.Registry, plugins *plugin.Manager, sw *gameswitch.Switch, bat *batteryTray, logf func(string, ...any)) control.Deps {
 	return control.Deps{
 		Version: version,
 		Dir:     dir,
@@ -365,7 +364,6 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		KeepAsIs:          sup.KeepAsIs,
 		SaveDefaultsAgain: sup.SaveDefaultsAgain,
 
-		Mouse: mo,
 		// The state is read without administrator rights. A switch starts
 		// this program once more with them, for that one change, and only
 		// the window's two buttons ask for it.

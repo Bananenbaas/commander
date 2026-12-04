@@ -63,7 +63,10 @@ func TestRenameIsWired(t *testing.T) {
 	if want := fmt.Sprintf("var MAX_NAME = %d;", module.MaxName); !strings.Contains(app, want) {
 		t.Errorf("app.js lacks %q: the field takes other names than Commander keeps", want)
 	}
-	if n := strings.Count(app, "renameRow("); n != 2 {
-		t.Errorf("renameRow appears %d times, want 2: its function and its one use, on a device module's page", n)
+	if !strings.Contains(strings.ReplaceAll(app, "\r\n", "\n"), "if (moduleOf(\"g703\")) {\n      out.push(renameRow(\"g703\"));") {
+		t.Error("the G703's page has no Rename")
+	}
+	if n := strings.Count(app, "renameRow("); n != 3 {
+		t.Errorf("renameRow appears %d times, want 3: its function and its two uses, on a device module's page and on the G703's", n)
 	}
 }

@@ -74,7 +74,7 @@ func (s *Service) serviceCall(args json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if s.d.ServiceState == nil {
+	if s.d.ServiceState == nil || s.switchedOff(svc.Device) {
 		return notAvailable(), nil
 	}
 	return map[string]any{"ok": true, "device": svc.Device, "service": svc.Display, "state": s.serviceState(svc)}, nil
@@ -103,7 +103,7 @@ func (s *Service) switchService(args json.RawMessage) (any, error) {
 		return nil, errors.New("switchService: no on or off")
 	}
 	on := *a.On
-	if s.d.ServiceState == nil || s.d.SwitchService == nil {
+	if s.d.ServiceState == nil || s.d.SwitchService == nil || s.switchedOff(svc.Device) {
 		return notAvailable(), nil
 	}
 	// One switch at a time: a second click waits for the first.
@@ -119,8 +119,8 @@ func (s *Service) switchService(args json.RawMessage) (any, error) {
 		return map[string]any{"ok": false, "error": failed, "state": s.serviceState(svc)}, nil
 	}
 	s.logf("service %s switched %s", svc.Name, word)
-	if !on && s.d.Mouse != nil {
-		s.d.Mouse.GiveLampsBack()
+	if mo := s.mouseOwner(); !on && mo != nil {
+		mo.GiveLampsBack()
 	}
 	return map[string]any{"ok": true, "on": on, "state": s.serviceState(svc)}, nil
 }

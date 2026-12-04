@@ -73,7 +73,11 @@ func TestSwitchingReachesThePages(t *testing.T) {
 	for file, wants := range map[string][]string{
 		"app.js": {
 			"out.push(switchingSection(s));",
-			`[["none", "None"], ["kb7", "KB7"]].forEach(function (o) {`,
+			// None, then the devices Commander offers: the KB7, whose name
+			// comes with the settings.
+			"s.followDevices",
+			`[["none", "None"]].concat(devices.map(function (d) {`,
+			"return [d.id, d.name];",
 			`saveSetting("follow", { follow: o[0] });`,
 			`follow: "Could not save",`,
 			"atRest: atRest, targets: buttonTargets, plugins: plugins, games: gameProfileNames,",

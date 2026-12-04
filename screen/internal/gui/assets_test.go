@@ -754,12 +754,14 @@ func TestWorkDialogFollowsTheState(t *testing.T) {
 }
 
 // TestSidebarListsTheMouse keeps the G703 in the sidebar under the KB7, from
-// the devices of the state, with the KB7's item as it was.
+// the devices of the state, with the KB7's item as it was. The G703 is a
+// device module: its name and its line ("connected" or "not connected",
+// which control pins, as it pins its place after the KB7) come with the
+// state, and the sidebar draws it as every module.
 func TestSidebarListsTheMouse(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
-		`navItem("g703", "G703", "connected", "ok")`,
-		`navItem("g703", "G703", "not connected", "warm")`,
+		`kids.push(navItem(str(d.id), str(d.name), str(d.status), str(d.tone)));`,
 		"app.state.devices",
 		`navItem("kb7", "KB7", restSub(str(kb.restKind)), "")`,
 		`navItem("kb7", "KB7", "connected", "ok")`,
@@ -770,9 +772,13 @@ func TestSidebarListsTheMouse(t *testing.T) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	// The mouse comes after the KB7.
-	if strings.Index(app, `navItem("g703"`) < strings.Index(app, `navItem("kb7", "KB7", "connected", "ok")`) {
+	// The mouse comes after the KB7, and the sidebar no longer makes its
+	// item by hand.
+	if strings.Index(app, `kids.push(navItem(str(d.id)`) < strings.Index(app, `navItem("kb7", "KB7", "connected", "ok")`) {
 		t.Errorf("app.js lists the G703 before the KB7")
+	}
+	if strings.Contains(app, `navItem("g703"`) {
+		t.Errorf("app.js still makes the G703's sidebar item by hand")
 	}
 }
 
@@ -785,7 +791,10 @@ func TestMousePageIsRouted(t *testing.T) {
 		`page === "g703"`,
 		"window.CommanderMouse.create(",
 		`"Could not load the G703 page."`,
-		`label: "G703"`,
+		// The mouse's name: the one given to it, else the product's.
+		`return (m && str(m.name)) || "G703";`,
+		"label: mouseName()",
+		`var out = head(mouseName(), mousePg ? mousePg.lead() : "");`,
 		"mousePg.stopRecording()",
 		"mousePg.refresh()",
 		"setWork: setMouseWork",
