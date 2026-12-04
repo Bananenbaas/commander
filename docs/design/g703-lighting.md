@@ -495,3 +495,135 @@ one measured above.
   G HUB being in charge, and Commander writes nothing to it until it is
   back in onboard mode (switching it off and on, or G HUB handing it
   back).
+
+## The Logitech LampArray Service (2026-12-04)
+
+Approved on 2026-12-04, with the rules and texts below.
+
+### Measured
+
+On our mouse on 2026-12-04:
+
+- The Windows service `logi_lamparray_service` (display name "Logitech
+  LampArray Service") is installed with G HUB, has the start mode
+  automatic and runs while G HUB is closed. While it runs it takes over
+  switching the mouse's lamps on and off: feature `8071` function 5 then
+  reads `00 02 06` and function 8, the lamp power mode, reads `00 03`
+  (off), and the lamps stay off although the mouse is moved. Seen twice
+  with the service running.
+- With the service stopped, function 5 set to `01 00 06` (the mouse in
+  control; a get then reads `00 00 06`) and function 8 set to `01 01` (the
+  lamps on), the mouse ran a whole cycle by itself: power mode 1 (active),
+  2 (idle) after 60 s, 3 (off) 240 s later, and 1 again on movement. Seen
+  once, read every 15 s.
+- Function 8: the get is `00`, and byte 1 of the answer is the mode (1
+  active, 2 idle, 3 off). Function 5: the get is `00`, and byte 1 of the
+  answer is who is in control: `00` the mouse, `02` what the service sets,
+  `03` software for everything, with which the mouse neither dims nor goes
+  off by itself.
+- Function 7 (two timers) does not steer the mouse in onboard mode. It is
+  not used.
+
+### Rules
+
+1. Commander never switches a service by itself: only when the user
+   chooses the button.
+2. Only the services of one fixed table can be read or switched. It has
+   one entry: the name `logi_lamparray_service`, the display name
+   "Logitech LampArray Service", the device the G703. A name that is not
+   in it is refused before anything is asked of Windows.
+3. Commander runs without administrator rights. For a switch it starts its
+   own program file with administrator rights, which shows Windows'
+   permission prompt. That run changes nothing but that service: it reads
+   no settings, opens no device, writes no log and shows no window. A
+   prompt that is refused counts as a failure, with nothing changed.
+4. Switching off stops the service and sets its start to manual.
+   Switching back on sets its start to automatic and starts it.
+5. After switching off, and only when the mouse is found, in onboard mode
+   and G HUB does not run, Commander reads `8071` functions 5 and 8. When
+   function 5 does not read the mouse in control it sends `01 00 06`; when
+   function 8 reads the lamps off it sends `01 01`. Values that are right
+   already are left as they are. A failure here is logged and does not
+   fail the switch.
+
+### Texts (approved)
+
+| Place | Text |
+|---|---|
+| Note while the service runs | The Logitech LampArray Service is running. It came with G HUB and can leave the lighting of the G703 off. |
+| Button | Switch the service off |
+| Under the button | Windows asks for permission. The service stops and no longer starts with Windows. You need it only to control Logitech devices from Windows Dynamic Lighting. |
+| After switching off | The Logitech LampArray Service is off. The G703 controls its own lighting again. |
+| Failed or refused | The service could not be switched off. Nothing was changed. |
+| Advanced, while it is off | The Logitech LampArray Service is switched off. |
+| Button there | Switch the service back on |
+| After switching back on | The Logitech LampArray Service is on again and starts with Windows. |
+| Switching back on failed or refused (added while building, in the style of the others) | The service could not be switched back on. Nothing was changed. |
+| The button that opens the advanced part (added while building; the word of the KB7's Lighting tab) | Advanced |
+
+### As built
+
+Built on 2026-12-04, tested against fakes only: no test reads or switches
+a real service, and the switch itself has not run on a PC yet.
+
+- `internal/winsvc`: the table (`Known`, `Lookup`, `ForDevice`) and
+  `Control`, whose `State`, `Off` and `On` refuse a name outside the table
+  with `ErrUnknown` before the backend is called. The backend on Windows
+  uses the service control manager through `golang.org/x/sys/windows`,
+  which the module already had; no dependency was added. `State` opens
+  the service for its status and configuration only, which needs no
+  administrator rights: installed or not, running (anything but stopped),
+  and the start mode. `Off` stops the service, waits at most 20 s for it
+  to report that, and only then sets the start to manual, so a stop that
+  fails leaves the configuration as it was; when the start cannot be set,
+  a service that ran is started again. `On` sets the start to automatic
+  and starts the service; when it does not start, the start goes back to
+  what it was. On other systems every service is not there and a switch
+  is an error.
+- `cmd/commander` (`service.go`, `service_windows.go`): the run with
+  administrator rights is `commander.exe --service off <name>` or
+  `--service on <name>`: exactly those three arguments, the name one of
+  the table. It is the first thing `commander` tests, before the
+  settings, the log, the lock and the tray. Its exit code is 0 when the
+  change was made, 1 when it failed and 2 for arguments it does not take
+  (nothing is asked of Windows then). Commander starts it with
+  `ShellExecuteEx` and the verb `runas`, hidden, waits at most 60 s for it
+  after the prompt was answered and reads the exit code. A prompt that is
+  refused (`ERROR_CANCELLED`) starts nothing.
+- `internal/hidpp` (`rgb.go`): `LampControl` (function 5 with `00`),
+  `GiveLampControlToMouse` (function 5 with `01 00 06`), `LampPower`
+  (function 8 with `00`) and `SwitchLampsOn` (function 8 with `01 01`).
+  None takes a value, so nothing else can be sent. The safety test allows
+  functions 5 and 8 of `8071` with exactly these four parameter sets; the
+  fake mouse answers the gets as measured and keeps what a set gives it.
+- `internal/mouse` (`lamps.go`): `GiveLampsBack` is rule 5. While G HUB
+  runs, or when that cannot be known, the mouse is not opened. The safety
+  test of `internal/mouse` allows of `8071` only functions 5 and 8 with
+  the same four parameter sets.
+- `internal/control` (`service.go`): the call `service` with
+  `{device: "g703"}` answers `{service, state}`, the state `running`
+  (whatever the start mode), `off` (not running and the start manual) or
+  `none` (not installed, disabled, stopped with an automatic start, or
+  not readable). The call `switchService` with `{device: "g703", on}`
+  starts the run with administrator rights, calls `GiveLampsBack` after a
+  switch off, and answers with the state read anew; when the run did not
+  report the change it answers `ok: false` with the sentence of the
+  table. The window names the device, never a service: the table decides
+  which service a device has. One switch runs at a time.
+- `mouse.js`: all of it is on the Lighting tab, which shows while the
+  mouse is connected and its profile can be read. While the service runs,
+  a card on top of the tab holds the note, the button "Switch the service
+  off" and the sentence under it. While the service is switched off (not
+  running and the start manual), the tab ends with a small button
+  "Advanced", placed and styled as the one on the KB7's Lighting tab;
+  the G703's page had no advanced part before. It opens a card with "The
+  Logitech LampArray Service is switched off." and the button "Switch the
+  service back on". In any other state neither shows. The lines after a
+  switch are the page's status line under the tabs, where the line after
+  a save shows too. The state is read when the page is opened or
+  refreshed (also when the window gets the focus back) and comes with the
+  answer of every switch; nothing polls. While a switch runs, both
+  buttons take no click.
+- Only a run on a PC can show: the permission prompt and where it
+  appears, the stop and the start of the real service, what Windows
+  answers when G HUB itself runs, and the lamps after the two sets.

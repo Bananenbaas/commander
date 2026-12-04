@@ -6,6 +6,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- The G703: its Lighting tab says when the Logitech LampArray Service runs,
+  a Windows service of G HUB that can leave the mouse's lighting off, and
+  offers to switch it off after Windows' permission prompt. Under Advanced
+  it can be switched back on. Commander never switches a service by itself.
+
 ### Changed
 - The project site names the guided write test for the Elgato Stream Deck
   XL, apart from the device test that only reads, and lists the Stream Deck
