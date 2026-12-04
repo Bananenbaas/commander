@@ -6,6 +6,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- The project site follows 0.2.0-beta.3: the G703's idle times, the
+  Logitech LampArray Service, the battery in Commander's own icon and the
+  device switches in Settings. Its G703 known issue is spelled out, as the
+  release notes no longer list it.
+
 ## [0.2.0-beta.3] - 2026-12-05
 
 ### Highlights
