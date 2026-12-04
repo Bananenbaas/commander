@@ -34,6 +34,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/startenv"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 	"github.com/Bananenbaas/commander/screen/internal/tray"
+	"github.com/Bananenbaas/commander/screen/internal/winsvc"
 )
 
 // endSessionWait is the longest wait for the clean stop when the Windows
@@ -50,6 +51,12 @@ func main() {
 // commander runs Commander and returns the exit code: 0 after a clean stop,
 // 1 when it could not start or not stop cleanly.
 func commander(args []string) int {
+	// The run with administrator rights that switches one Windows service
+	// (service.go) comes before everything: it reads no settings, opens no
+	// log and no device, shows nothing, and ends with its exit code.
+	if hasService(args) {
+		return runService(args, winsvc.Control{})
+	}
 	// A folder config next to the program makes Commander portable, unless
 	// a folder argument names another folder.
 	exe, exeErr := os.Executable()

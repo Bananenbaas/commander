@@ -36,6 +36,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
+	"github.com/Bananenbaas/commander/screen/internal/winsvc"
 )
 
 // acceptRetry is the wait after a failed Accept before the next one.
@@ -365,6 +366,13 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		SaveDefaultsAgain: sup.SaveDefaultsAgain,
 
 		Mouse: mo,
+		// The state is read without administrator rights. A switch starts
+		// this program once more with them, for that one change, and only
+		// the window's two buttons ask for it.
+		ServiceState: winsvc.Control{}.State,
+		SwitchService: func(name string, on bool) error {
+			return switchService(exe, name, on)
+		},
 
 		BatteryTray: appdata.LoadBatteryTray,
 		SetBatteryTray: func(id string) error {

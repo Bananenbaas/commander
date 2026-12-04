@@ -1747,6 +1747,13 @@ button.chip:hover { color: var(--text); }
 .mppanel .mppart > h2 { color: var(--text); }
 .mppanel .mppart > .note { margin: 0 0 12px; }
 
+/* The note about the Windows service that can leave the lamps off, on top
+   of the Lighting tab, and the Advanced part at the tab's end. */
+.mppanel > .mpservice { margin-bottom: 18px; }
+.mpservice > .row { margin: 10px 0 6px; }
+.mpservice > .row:last-child { margin-bottom: 0; }
+.mpadvanced > .mpservice { margin-top: 10px; }
+
 /* While G HUB is in charge, or while the mouse is written to, the controls
    show what the mouse holds and take no change. */
 .mppanel .seg button:disabled,

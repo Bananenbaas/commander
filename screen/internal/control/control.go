@@ -31,6 +31,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/store"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
+	"github.com/Bananenbaas/commander/screen/internal/winsvc"
 )
 
 // replugText is the status while the keyboard does not answer.
@@ -94,6 +95,17 @@ type Deps struct {
 	// that they are not available and state() lists no mouse.
 	Mouse *mouse.Owner
 
+	// ServiceState reads a Windows service of the table of winsvc, which
+	// needs no administrator rights. SwitchService switches one off (on
+	// false) or back on by starting Commander with administrator rights for
+	// that one change; nil means the change was made, an error that nothing
+	// was changed, also when the user refused Windows' permission prompt.
+	// Only the switchService call uses it, and the window makes that call
+	// only from its buttons. Either nil: the two calls answer that they are
+	// not available.
+	ServiceState  func(name string) (winsvc.State, error)
+	SwitchService func(name string, on bool) error
+
 	// PadReload asks the DisplayPad's loop to read the configuration
 	// again, after a save of the DisplayPad; nil: Commander has no
 	// DisplayPad loop, its calls are refused and state() lists none. The
@@ -143,6 +155,9 @@ type Service struct {
 	mouseConnected bool
 	mouseSeen      bool
 	mouseChecking  bool
+
+	// serviceMu lets one service switch run at a time.
+	serviceMu sync.Mutex
 
 	// What the DisplayPad's loop reported last, and whether it was ever
 	// connected in this process; also guarded by mu.
@@ -948,6 +963,10 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 		return s.saveMouse(args)
 	case "restoreMouseDefaults":
 		return s.restoreMouseDefaults(args)
+	case "service":
+		return s.serviceCall(args)
+	case "switchService":
+		return s.switchService(args)
 	case "setDevice":
 		return s.setDevice(args)
 	case "renameDevice":

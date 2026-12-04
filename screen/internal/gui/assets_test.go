@@ -1084,6 +1084,110 @@ func TestMouseLightingWhileStill(t *testing.T) {
 	}
 }
 
+// TestMouseServiceTexts keeps the texts about the Logitech LampArray Service
+// on the G703's page as approved in docs/design/g703-lighting.md ("The
+// Logitech LampArray Service"), each written once. The sentence for a
+// switch back on that failed was added in the style of the others.
+func TestMouseServiceTexts(t *testing.T) {
+	for _, text := range []string{
+		"The Logitech LampArray Service is running. It came with G HUB and can leave the lighting of the G703 off.",
+		"Switch the service off",
+		"Windows asks for permission. The service stops and no longer starts with Windows. You need it only to control Logitech devices from Windows Dynamic Lighting.",
+		"The Logitech LampArray Service is off. The G703 controls its own lighting again.",
+		"The service could not be switched off. Nothing was changed.",
+		"The Logitech LampArray Service is switched off.",
+		"Switch the service back on",
+		"The Logitech LampArray Service is on again and starts with Windows.",
+		"The service could not be switched back on. Nothing was changed.",
+		"Advanced",
+	} {
+		if got := literals(t, "mouse.js", text); got != 1 {
+			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
+		}
+	}
+}
+
+// TestMouseServiceOnThePage keeps where the service shows on the G703's
+// Lighting tab and what each state shows: the note with its button and the
+// sentence under it on top while the service runs; at the end, behind
+// Advanced, the line and the way back while it is switched off; nothing
+// otherwise. The lines after a switch are the page's status line.
+func TestMouseServiceOnThePage(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
+	fn := regexp.MustCompile(`(?s)\n    function lightingTab\(\) \{\n.*?\n    \}\n`).FindString(js)
+	if fn == "" {
+		t.Fatal("mouse.js has no function lightingTab()")
+	}
+	order := []string{
+		`if (pg.service === "running") {`,
+		`out.push(serviceNote());`,
+		`partSection(IN_USE,`,
+		`out.push(stillPart());`,
+		`out.push(el("p", "note", DYNAMIC_LIGHTING));`,
+		`if (pg.service === "off") {`,
+		`out.push(advancedPart());`,
+	}
+	at := 0
+	for _, want := range order {
+		i := strings.Index(fn[at:], want)
+		if i < 0 {
+			t.Fatalf("lightingTab lacks %s after the parts before it", want)
+		}
+		at += i + len(want)
+	}
+	for _, want := range []string{
+		// The note: the sentence, the button, the sentence under it.
+		`add(box, el("p", "pline", SERVICE_RUNNING), serviceButton(SERVICE_OFF, "mp:service:off", false), el("p", "note", SERVICE_OFF_NOTE));`,
+		// Advanced: the button as on the KB7's Lighting tab, and behind it
+		// the line and the way back.
+		`var row = el("div", "row lview");`,
+		`var toggle = btn("bsmall", ADVANCED, "mp:advanced", function () {`,
+		`toggle.setAttribute("aria-expanded", pg.advanced ? "true" : "false");`,
+		`add(box, el("p", "pline", SERVICE_IS_OFF), serviceButton(SERVICE_ON, "mp:service:on", true));`,
+		// The lines after a switch.
+		`pg.note = on ? SERVICE_ON_DONE : SERVICE_OFF_DONE;`,
+		`pg.error = on ? SERVICE_ON_FAILED : SERVICE_OFF_FAILED;`,
+		// A state the page does not know shows nothing.
+		`return v === "running" || v === "off" ? v : "none";`,
+		`service: "none",`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("mouse.js lacks %s", want)
+		}
+	}
+}
+
+// TestMouseServiceCalls keeps the page's two calls about the service: the
+// state is read when the page is opened or refreshed and comes back with
+// every switch, and the switch is made only by the two buttons. The page
+// names the device, never a service.
+func TestMouseServiceCalls(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
+	for want, n := range map[string]int{
+		`api.call("service", { device: "g703" })`:               1,
+		`api.call("switchService", { device: "g703", on: on })`: 1,
+		// One function makes the switch, and only the button maker calls it.
+		`switchService(on);`:                1,
+		`switchService(`:                    2, // the function and its one caller
+		`serviceButton(`:                    3, // the function and the two buttons
+		`pg.service = serviceState(state);`: 1,
+	} {
+		if got := strings.Count(js, want); got != n {
+			t.Errorf("mouse.js has %s %d times, want %d", want, got, n)
+		}
+	}
+	// refresh reads the service first, whatever else it skips.
+	fn := regexp.MustCompile(`(?s)\n    function refresh\(\) \{\n.*?\n    \}\n`).FindString(js)
+	if !strings.HasPrefix(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(fn), "function refresh() {")), "loadService();") {
+		t.Errorf("refresh does not start with loadService():\n%s", fn)
+	}
+	for _, bad := range []string{"logi_lamparray_service", "setInterval", "setTimeout"} {
+		if strings.Contains(js, bad) {
+			t.Errorf("mouse.js contains %s", bad)
+		}
+	}
+}
+
 // TestBreathingSpeedText keeps the KB7's breathing speed said in words: "One
 // breath every 4 seconds", and "One breath every second" for 1.
 func TestBreathingSpeedText(t *testing.T) {
