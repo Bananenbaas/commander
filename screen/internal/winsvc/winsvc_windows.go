@@ -62,18 +62,21 @@ func stopped(h windows.Handle) (bool, error) {
 
 // startType reads the service's start type from its configuration.
 func startType(h windows.Handle) (uint32, error) {
-	buf := make([]byte, 1024)
+	// The buffer is made of 8 byte words: Windows needs it aligned, and
+	// crashes the program on a byte buffer that happens to sit elsewhere.
+	buf := make([]uint64, 128)
 	for {
 		var need uint32
+		size := uint32(len(buf) * 8)
 		cfg := (*windows.QUERY_SERVICE_CONFIG)(unsafe.Pointer(&buf[0]))
-		err := windows.QueryServiceConfig(h, cfg, uint32(len(buf)), &need)
+		err := windows.QueryServiceConfig(h, cfg, size, &need)
 		if err == nil {
 			return cfg.StartType, nil
 		}
-		if !errors.Is(err, windows.ERROR_INSUFFICIENT_BUFFER) || int(need) <= len(buf) {
+		if !errors.Is(err, windows.ERROR_INSUFFICIENT_BUFFER) || need <= size {
 			return 0, err
 		}
-		buf = make([]byte, need)
+		buf = make([]uint64, (need+7)/8)
 	}
 }
 
