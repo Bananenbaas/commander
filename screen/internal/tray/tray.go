@@ -131,6 +131,13 @@ func shownIcon(failed, alert, hasAlert, lit bool) shown {
 	return shownNormal
 }
 
+// useMain reports whether the picture of SetMain is shown in place of the
+// normal icon: only while there is one and neither an error nor an alert
+// is on, so a warning always shows on the icon it was drawn for.
+func useMain(hasMain, failed, alert bool) bool {
+	return hasMain && !failed && !alert
+}
+
 // Notification events of the tray icon.
 const (
 	wmContextMenu = 0x007B

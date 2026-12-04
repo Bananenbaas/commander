@@ -108,6 +108,9 @@ type settings struct {
 	// BatteryTray is the id of the device whose battery has an icon in the
 	// notification area; "" is off.
 	BatteryTray string `toml:"battery_tray,omitempty"`
+	// BatteryOwnIcon says that the battery has an icon of its own next to
+	// Commander's; without it Commander's icon turns into the battery.
+	BatteryOwnIcon bool `toml:"battery_own_icon,omitempty"`
 	// Follow is the device whose own profile changes switch the game
 	// profile (Settings, "Follow the profile of"): "none" or "kb7"; ""
 	// before it was ever set.
@@ -224,8 +227,31 @@ func SaveTheme(theme string) error {
 	return save(s)
 }
 
-// LoadBatteryTray returns the id of the device whose battery has an icon of
-// its own in the notification area, such as "g703"; "" (also when there
+// LoadBatteryOwnIcon reports whether the battery has an icon of its own
+// next to Commander's; false (also when there are no settings or the key
+// is missing) is Commander's icon turning into the battery.
+func LoadBatteryOwnIcon() (bool, error) {
+	s, _, err := load()
+	if err != nil {
+		return false, err
+	}
+	return s.BatteryOwnIcon, nil
+}
+
+// SaveBatteryOwnIcon remembers whether the battery has an icon of its own
+// and keeps the other settings. A settings file that cannot be read is an
+// error and is left alone.
+func SaveBatteryOwnIcon(own bool) error {
+	s, _, err := load()
+	if err != nil {
+		return err
+	}
+	s.BatteryOwnIcon = own
+	return save(s)
+}
+
+// LoadBatteryTray returns the id of the device whose battery has an icon in
+// the notification area, such as "g703"; "" (also when there
 // are no settings or the key is missing) is off.
 func LoadBatteryTray() (string, error) {
 	s, _, err := load()

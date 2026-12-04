@@ -22,6 +22,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   has no switch yet.
 
 ### Changed
+- Settings, Battery in the notification area: Commander's own icon now
+  turns into the battery, and the helmet comes back with its warning when
+  something is wrong. "Show it as" offers the icon of its own next to
+  Commander's that 0.2.0-beta.1 showed; Windows puts such a new icon behind
+  the arrow of the notification area until it is dragged to the taskbar.
+  A battery icon that was on moves into Commander's icon.
 - The project site names the guided write test for the Elgato Stream Deck
   XL, apart from the device test that only reads, and lists the Stream Deck
   XL and NZXT Kraken coolers next to Razer and the Gigabyte motherboard

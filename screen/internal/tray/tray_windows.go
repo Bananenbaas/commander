@@ -172,6 +172,10 @@ type Tray struct {
 	secondIcon  uintptr
 	secondAdded bool
 	secondShown uint64
+	// The picture of SetMain as the window thread shows it: its icon
+	// handle, 0 for none, and the mainGen it was made from.
+	mainIcon  uintptr
+	mainShown uint64
 
 	// Set from any goroutine, applied by the window thread.
 	mu        sync.Mutex
@@ -182,6 +186,8 @@ type Tray struct {
 	second    []byte // ICO file of the second icon; nil: none
 	secondTip string
 	secondGen uint64 // counts the calls of SetSecond
+	main      []byte // ICO file shown in place of the normal icon; nil: none
+	mainGen   uint64 // counts the calls of SetMain
 }
 
 var (
@@ -273,6 +279,18 @@ func (t *Tray) SetSecond(ico []byte, tip string) {
 	t.second = ico
 	t.secondTip = tip
 	t.secondGen++
+	t.mu.Unlock()
+	t.post()
+}
+
+// SetMain shows the picture of the ICO file ico in place of the normal
+// icon; with an empty ico the normal icon is back. The error icon and the
+// blinking of an alert are shown as without it: while either is on, the
+// picture waits. It may be called from any goroutine.
+func (t *Tray) SetMain(ico []byte) {
+	t.mu.Lock()
+	t.main = ico
+	t.mainGen++
 	t.mu.Unlock()
 	t.post()
 }
@@ -392,6 +410,10 @@ func (t *Tray) destroyIcons() {
 		procDestroyIcon.Call(t.secondIcon)
 		t.secondIcon = 0
 	}
+	if t.mainIcon != 0 {
+		procDestroyIcon.Call(t.mainIcon)
+		t.mainIcon = 0
+	}
 }
 
 // loadIcon makes an icon of the small system icon size from an ICO file.
@@ -432,6 +454,9 @@ func (t *Tray) data() notifyIconData {
 		flags:           nifMessage | nifIcon | nifTip | nifShowTip,
 		callbackMessage: wmTray,
 		icon:            t.icon,
+	}
+	if useMain(t.mainIcon != 0, failed, alert) {
+		n.icon = t.mainIcon
 	}
 	switch shownIcon(failed, alert, t.alertIcon != 0, t.lit) {
 	case shownAlert:
@@ -554,10 +579,40 @@ func (t *Tray) syncSecond() {
 	t.secondIcon, t.secondAdded, t.secondShown = h, true, gen
 }
 
-// update applies what SetTip, SetFailed, SetAlert, SetSecond and Balloon
-// left. Balloons and the second icon wait until the icon is there.
+// syncMain makes the icon of the picture SetMain left, or drops it. A
+// picture that cannot be made keeps the one shown.
+func (t *Tray) syncMain() {
+	t.mu.Lock()
+	ico, gen := t.main, t.mainGen
+	t.mu.Unlock()
+	if gen == t.mainShown {
+		return
+	}
+	t.mainShown = gen
+	var h uintptr
+	if len(ico) > 0 {
+		var err error
+		if h, err = loadIcon(ico); err != nil {
+			return
+		}
+	}
+	old := t.mainIcon
+	t.mainIcon = h
+	if old != 0 {
+		// The shell is given the new icon before the old one goes.
+		if t.added {
+			n := t.data()
+			shellNotify(nimModify, &n)
+		}
+		procDestroyIcon.Call(old)
+	}
+}
+
+// update applies what SetTip, SetFailed, SetAlert, SetMain, SetSecond and
+// Balloon left. Balloons and the second icon wait until the icon is there.
 func (t *Tray) update() {
 	t.syncBlink()
+	t.syncMain()
 	if !t.added {
 		return
 	}

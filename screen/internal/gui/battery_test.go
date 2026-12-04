@@ -14,7 +14,11 @@ import (
 func TestBatterySettingTexts(t *testing.T) {
 	for _, text := range []string{
 		"Battery in the notification area",
-		"Shows a battery icon next to Commander's icon. Point at it for the exact level.",
+		"Show it as",
+		"Commander's icon",
+		"Its own icon",
+		"Commander's icon turns into a battery. When something is wrong, the helmet comes back with its warning. Point at it for the exact level.",
+		"Shows a battery icon next to Commander's icon. Windows puts a new icon behind the arrow at first: drag it to the taskbar once. Point at it for the exact level.",
 	} {
 		if got := literals(t, "app.js", text); got != 1 {
 			t.Errorf("app.js has the text %q %d times, want 1", text, got)
@@ -39,6 +43,13 @@ func TestBatterySettingIsWired(t *testing.T) {
 		`saveSetting("batteryTray", { batteryTray: o[0] });`,
 		`el("h2", "", BATTERY_HEADING)`,
 		`noteLine("batteryTray")`,
+		// "Show it as" is there only while a device is chosen, Commander's
+		// icon first, and saves under the same key.
+		`if (chosen) {`,
+		`s.batteryOwnIcon === true`,
+		`[[false, "Commander's icon"], [true, "Its own icon"]]`,
+		`saveSetting("batteryTray", { batteryOwnIcon: o[0] });`,
+		`own ? BATTERY_OWN_NOTE : BATTERY_MAIN_NOTE`,
 	} {
 		if !strings.Contains(fn, want) {
 			t.Errorf("batterySection lacks %s", want)

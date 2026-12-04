@@ -278,7 +278,12 @@ func commander(args []string) int {
 		logf("the battery icon stays off: %v", err)
 		choice = ""
 	}
-	bat = newBatteryTray(nil, choice, prev, logf)
+	own, err := appdata.LoadBatteryOwnIcon()
+	if err != nil {
+		logf("the battery shows in Commander's icon: %v", err)
+		own = false
+	}
+	bat = newBatteryTray(nil, choice, own, prev, logf)
 	// The window: a listener on the user's pipe, served one window at a
 	// time. Without the listener the tray works as before.
 	// The device modules that are on start now; the DisplayPad has a loop

@@ -59,6 +59,7 @@ func TestTipWithBatteryLongStatus(t *testing.T) {
 type fakeTray struct {
 	tips    []string
 	seconds []second
+	mains   []string
 }
 
 type second struct {
@@ -72,11 +73,15 @@ func (f *fakeTray) SetSecond(ico []byte, tip string) {
 	f.seconds = append(f.seconds, second{len(ico) > 0, string(ico), tip})
 }
 
+func (f *fakeTray) SetMain(ico []byte) { f.mains = append(f.mains, string(ico)) }
+
 func (f *fakeTray) lastTip() string { return f.tips[len(f.tips)-1] }
 
+// newTestBatteryTray has the battery as an icon of its own, as the tests
+// of the second icon want it.
 func newTestBatteryTray(choice string) (*batteryTray, *fakeTray) {
 	devices := []battery.Device{{ID: "g703", Name: "G703"}}
-	b := newBatteryTray(devices, choice, supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 0}}, func(string, ...any) {})
+	b := newBatteryTray(devices, choice, true, supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 0}}, func(string, ...any) {})
 	b.draw = func(percent int, charging bool) ([]byte, error) {
 		return []byte(fmt.Sprintf("%d/%v", percent, charging)), nil
 	}
@@ -188,11 +193,46 @@ func TestBatteryTrayDevices(t *testing.T) {
 
 // The real drawing makes an ICO file for every battery state.
 func TestBatteryTrayDraws(t *testing.T) {
-	b := newBatteryTray(nil, "", supervisor.State{}, nil)
+	b := newBatteryTray(nil, "", false, supervisor.State{}, nil)
 	for _, l := range []battery.Level{{Percent: 95}, {Percent: 10, Charging: true}, battery.Unknown} {
 		ico, err := b.draw(l.Percent, l.Charging)
 		if err != nil || len(ico) < 6 || ico[2] != 1 {
 			t.Fatalf("draw %+v: %d bytes, %v", l, len(ico), err)
 		}
+	}
+}
+
+// Without an icon of its own Commander's icon turns into the battery: the
+// second icon stays away, and the choice changes both at once.
+func TestBatteryTrayInCommandersIcon(t *testing.T) {
+	b, f := newTestBatteryTray("g703")
+	b.own = false
+	b.attach(f)
+	b.setLevels(levels(battery.Level{Percent: 95}, true))
+	// The same level again changes nothing.
+	b.setLevels(levels(battery.Level{Percent: 95}, true))
+	if want := []string{"-1/false", "95/false"}; !reflect.DeepEqual(f.mains, want) {
+		t.Fatalf("mains %q, want %q", f.mains, want)
+	}
+	for _, s := range f.seconds {
+		if s.on {
+			t.Fatalf("a second icon while the battery is in Commander's icon: %+v", f.seconds)
+		}
+	}
+	if f.lastTip() != "Commander: Profile 1 · G703 95%" {
+		t.Fatalf("tip %q", f.lastTip())
+	}
+	b.setOwn(true)
+	if last := f.seconds[len(f.seconds)-1]; !last.on || last.ico != "95/false" || f.mains[len(f.mains)-1] != "" {
+		t.Fatalf("an icon of its own: second %+v, mains %q", last, f.mains)
+	}
+	b.setOwn(false)
+	if last := f.seconds[len(f.seconds)-1]; last.on || f.mains[len(f.mains)-1] != "95/false" {
+		t.Fatalf("back in Commander's icon: second %+v, mains %q", last, f.mains)
+	}
+	// Off gives the helmet back.
+	b.setChoice("")
+	if f.mains[len(f.mains)-1] != "" {
+		t.Fatalf("mains %q, want the helmet back when off", f.mains)
 	}
 }

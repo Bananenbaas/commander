@@ -139,3 +139,34 @@ func TestBatteryDevicesKnowTheMouse(t *testing.T) {
 		t.Fatalf("chosen %q", b.chosen)
 	}
 }
+
+// "Show it as": Commander's icon until an icon of its own is saved, read
+// back in the settings; without the setting a save is refused.
+func TestSaveBatteryOwnIcon(t *testing.T) {
+	d := (&fake{}).deps(writeFolder(t))
+	s := newService(t, d)
+	if m := call(t, s, "settings", ""); m["batteryOwnIcon"] != false {
+		t.Fatalf("batteryOwnIcon %v without the setting", m["batteryOwnIcon"])
+	}
+	if _, err := s.Handle(context.Background(), "saveSettings", json.RawMessage(`{"batteryOwnIcon":true}`)); err == nil {
+		t.Fatal("saved without the setting")
+	}
+	own, saves := false, 0
+	d.BatteryOwnIcon = func() (bool, error) { return own, nil }
+	d.SetBatteryOwnIcon = func(o bool) error { own = o; saves++; return nil }
+	s = newService(t, d)
+	if m := call(t, s, "settings", ""); m["batteryOwnIcon"] != false {
+		t.Fatalf("batteryOwnIcon %v, want Commander's icon first", m["batteryOwnIcon"])
+	}
+	if m := call(t, s, "saveSettings", `{"batteryOwnIcon":true}`); m["batteryOwnIcon"] != true || !own {
+		t.Fatalf("after the save: %v, own %v", m["batteryOwnIcon"], own)
+	}
+	if m := call(t, s, "saveSettings", `{"batteryOwnIcon":false}`); m["batteryOwnIcon"] != false || own {
+		t.Fatalf("back: %v, own %v", m["batteryOwnIcon"], own)
+	}
+	// Other settings leave it alone.
+	call(t, s, "saveSettings", `{"theme":"dark"}`)
+	if saves != 2 {
+		t.Fatalf("%d saves, want 2", saves)
+	}
+}

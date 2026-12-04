@@ -26,6 +26,9 @@ func (t *Tray) SetFailed(failed bool) {}
 // SetAlert does nothing on this system.
 func (t *Tray) SetAlert(on bool) {}
 
+// SetMain does nothing on this system.
+func (t *Tray) SetMain(ico []byte) {}
+
 // SetSecond does nothing on this system.
 func (t *Tray) SetSecond(ico []byte, tip string) {}
 

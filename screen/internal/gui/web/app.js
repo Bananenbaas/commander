@@ -2030,6 +2030,9 @@
   }
 
   var BATTERY_HEADING = "Battery in the notification area";
+  var BATTERY_SHOW = "Show it as";
+  var BATTERY_MAIN_NOTE = "Commander's icon turns into a battery. When something is wrong, the helmet comes back with its warning. Point at it for the exact level.";
+  var BATTERY_OWN_NOTE = "Shows a battery icon next to Commander's icon. Windows puts a new icon behind the arrow at first: drag it to the taskbar once. Point at it for the exact level.";
 
   // batterySection is the setting "Battery in the notification area": Off
   // or one of the wireless devices with a battery that Commander offers. It
@@ -2070,7 +2073,35 @@
       seg.appendChild(b);
     });
     card.appendChild(seg);
-    card.appendChild(el("p", "note", "Shows a battery icon next to Commander's icon. Point at it for the exact level."));
+    if (chosen) {
+      // "Show it as": Commander's icon turns into the battery, or the
+      // battery has an icon of its own next to it.
+      var own = s.batteryOwnIcon === true;
+      card.appendChild(el("p", "pline", BATTERY_SHOW));
+      var how = el("div", "seg");
+      how.setAttribute("role", "group");
+      how.setAttribute("aria-label", BATTERY_SHOW);
+      if (app.busy.batteryTray) {
+        how.setAttribute("aria-busy", "true");
+      }
+      [[false, "Commander's icon"], [true, "Its own icon"]].forEach(function (o) {
+        var b = el("button", "", o[1]);
+        b.type = "button";
+        b.setAttribute("data-key", "batteryOwnIcon:" + (o[0] ? "own" : "commander"));
+        b.setAttribute("aria-pressed", own === o[0] ? "true" : "false");
+        if (app.busy.batteryTray) {
+          b.setAttribute("aria-disabled", "true");
+        }
+        b.addEventListener("click", function () {
+          if (!app.busy.batteryTray && (app.settings.batteryOwnIcon === true) !== o[0]) {
+            saveSetting("batteryTray", { batteryOwnIcon: o[0] });
+          }
+        });
+        how.appendChild(b);
+      });
+      card.appendChild(how);
+      card.appendChild(el("p", "note", own ? BATTERY_OWN_NOTE : BATTERY_MAIN_NOTE));
+    }
     card.appendChild(noteLine("batteryTray"));
     sec.appendChild(card);
     return sec;

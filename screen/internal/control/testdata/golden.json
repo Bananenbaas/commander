@@ -269,6 +269,7 @@
     "name": "settings",
     "answer": {
       "batteryDevices": [],
+      "batteryOwnIcon": false,
       "batteryTray": "",
       "checkUpdates": false,
       "folder": "$DIR",

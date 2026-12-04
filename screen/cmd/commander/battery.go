@@ -16,6 +16,7 @@ import (
 type trayIcons interface {
 	SetTip(string)
 	SetSecond(ico []byte, tip string)
+	SetMain(ico []byte)
 }
 
 // batteryTray keeps the tooltip of Commander's icon and the battery icon in
@@ -27,24 +28,27 @@ type batteryTray struct {
 	st     supervisor.State
 	levels []battery.State
 	choice string // the device of the battery icon; "" is off
-	// shown is what SetSecond was given last; valid while given.
+	own    bool   // an icon of its own; else Commander's icon turns into it
+	// shown is what the tray was given last; valid while given.
 	shown batteryShown
 	given bool
 	logf  func(string, ...any)
 	draw  func(percent int, charging bool) ([]byte, error)
 }
 
-// batteryShown is the battery icon as shown: off, or a device's level.
+// batteryShown is the battery icon as shown: off, or a device's level, as
+// an icon of its own or in place of Commander's.
 type batteryShown struct {
 	on    bool
+	own   bool
 	name  string
 	level battery.Level
 }
 
 // newBatteryTray starts with every device's level not known and the loop
-// at st.
-func newBatteryTray(devices []battery.Device, choice string, st supervisor.State, logf func(string, ...any)) *batteryTray {
-	b := &batteryTray{st: st, choice: choice, logf: logf, draw: func(percent int, charging bool) ([]byte, error) {
+// at st. own says that the battery has an icon of its own.
+func newBatteryTray(devices []battery.Device, choice string, own bool, st supervisor.State, logf func(string, ...any)) *batteryTray {
+	b := &batteryTray{st: st, choice: choice, own: own, logf: logf, draw: func(percent int, charging bool) ([]byte, error) {
 		return icon.BatteryICO(icon.BatterySizes, percent, charging)
 	}}
 	for _, d := range devices {
@@ -88,6 +92,15 @@ func (b *batteryTray) setChoice(id string) {
 	b.push()
 }
 
+// setOwn takes the setting "Show it as": an icon of its own, or Commander's
+// icon.
+func (b *batteryTray) setOwn(own bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.own = own
+	b.push()
+}
+
 // devices are the devices the setting offers besides Off: those whose
 // battery was read since Commander started, and the one chosen.
 func (b *batteryTray) devices() []control.BatteryDevice {
@@ -109,12 +122,13 @@ func (b *batteryTray) push() {
 		return
 	}
 	b.tr.SetTip(tipWith(b.st, battery.TipPart(b.levels)))
-	want := batteryIconFor(b.choice, b.levels)
+	want := batteryIconFor(b.choice, b.own, b.levels)
 	if b.given && want == b.shown {
 		return
 	}
 	if !want.on {
 		b.tr.SetSecond(nil, "")
+		b.tr.SetMain(nil)
 		b.shown, b.given = want, true
 		return
 	}
@@ -123,14 +137,22 @@ func (b *batteryTray) push() {
 		b.logf("cannot draw the battery icon: %v", err)
 		return
 	}
-	b.tr.SetSecond(ico, battery.IconTip(want.name, want.level))
+	if want.own {
+		b.tr.SetMain(nil)
+		b.tr.SetSecond(ico, battery.IconTip(want.name, want.level))
+	} else {
+		// Commander's icon turns into the battery; its tooltip names the
+		// level already.
+		b.tr.SetSecond(nil, "")
+		b.tr.SetMain(ico)
+	}
 	b.shown, b.given = want, true
 }
 
 // batteryIconFor is what the battery icon shows for the setting choice:
 // off for "" or an id that is not a device, else the device's level, not
-// known until it is read.
-func batteryIconFor(choice string, levels []battery.State) batteryShown {
+// known until it is read, as an icon of its own or not.
+func batteryIconFor(choice string, own bool, levels []battery.State) batteryShown {
 	if choice == "" {
 		return batteryShown{}
 	}
@@ -138,5 +160,5 @@ func batteryIconFor(choice string, levels []battery.State) batteryShown {
 	if i < 0 {
 		return batteryShown{}
 	}
-	return batteryShown{on: true, name: levels[i].Name, level: levels[i].Level}
+	return batteryShown{on: true, own: own, name: levels[i].Name, level: levels[i].Level}
 }

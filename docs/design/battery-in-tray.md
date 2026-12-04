@@ -81,3 +81,29 @@ removed with the setting), the drawing at the sizes the tray asks for, the
   the inside of the battery is dark, so the white outline also shows on a
   light taskbar. A click on it does what a click on Commander's icon does:
   the left button opens the window, the right one the menu.
+
+## Commander's icon or an icon of its own (2026-12-04)
+
+Tried on our PC on 2026-12-04, the second icon surprised: Commander has one
+window and one icon, and Windows 11 puts every new icon behind the arrow of
+the notification area, so the battery looked as if it never came. Since
+then the setting has a second choice, shown while a device is chosen.
+
+| Place | Text |
+|---|---|
+| Label | Show it as |
+| Choices | Commander's icon (the default) / Its own icon |
+| Explanation, Commander's icon | Commander's icon turns into a battery. When something is wrong, the helmet comes back with its warning. Point at it for the exact level. |
+| Explanation, its own icon | Shows a battery icon next to Commander's icon. Windows puts a new icon behind the arrow at first: drag it to the taskbar once. Point at it for the exact level. |
+
+- **Commander's icon** shows the same battery drawing in place of the
+  helmet (`tray.SetMain`), and there is no second icon. While the loop has
+  failed or the KB7 does not answer, the helmet is back with its red dot or
+  its blinking lamp (`useMain`): a warning always wins. The tooltip is
+  Commander's own, which names the level already.
+- **A helmet with a bar under it** was drawn and dropped: at 16 px the bar
+  has no room for a fill (`kb7-transfer/drafts/tray-battery-preview.png`).
+- **The choice** is `battery_own_icon = true` in `settings.toml`, absent
+  for Commander's icon. A settings file from before the choice has
+  `battery_tray` alone, so its battery moves into Commander's icon.
+- Tested against fakes; the icon itself is checked by eye.

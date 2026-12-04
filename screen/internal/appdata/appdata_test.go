@@ -594,3 +594,34 @@ func TestThemeRefusesUnknown(t *testing.T) {
 		t.Errorf("LoadTheme = %q after a refused save, want system", got)
 	}
 }
+
+// The battery shows in Commander's icon until an icon of its own is saved;
+// that keeps the other settings and leaves no key in the file while off.
+func TestBatteryOwnIconRoundTrip(t *testing.T) {
+	setDirs(t)
+	if own, err := LoadBatteryOwnIcon(); err != nil || own {
+		t.Fatalf("LoadBatteryOwnIcon = %v, %v; want Commander's icon", own, err)
+	}
+	if err := SaveBatteryTray("g703"); err != nil {
+		t.Fatal(err)
+	}
+	path, _ := settingsPath()
+	if raw, _ := os.ReadFile(path); strings.Contains(string(raw), "battery_own_icon") {
+		t.Fatalf("battery_own_icon written while off:\n%s", raw)
+	}
+	if err := SaveBatteryOwnIcon(true); err != nil {
+		t.Fatal(err)
+	}
+	if own, err := LoadBatteryOwnIcon(); err != nil || !own {
+		t.Fatalf("LoadBatteryOwnIcon = %v, %v; want an icon of its own", own, err)
+	}
+	if got, _ := LoadBatteryTray(); got != "g703" {
+		t.Errorf("battery_tray = %q, want it kept", got)
+	}
+	if err := SaveBatteryOwnIcon(false); err != nil {
+		t.Fatal(err)
+	}
+	if own, _ := LoadBatteryOwnIcon(); own {
+		t.Fatal("still an icon of its own after saving Commander's icon")
+	}
+}

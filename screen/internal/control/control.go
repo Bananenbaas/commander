@@ -124,14 +124,20 @@ type Deps struct {
 	// the lists are empty.
 	Plugins Plugins
 
-	// BatteryTray is the device whose battery has an icon of its own in
-	// the notification area, by id; "" is off. SetBatteryTray saves it and
+	// BatteryTray is the device whose battery has an icon in the
+	// notification area, by id; "" is off. SetBatteryTray saves it and
 	// shows or takes away the icon. BatteryDevices are the devices Commander
 	// offers for it: those whose battery it read, and the one chosen. Each
 	// may be nil: the setting is then Off and offers nothing.
 	BatteryTray    func() (string, error)
 	SetBatteryTray func(id string) error
 	BatteryDevices func() []BatteryDevice
+	// BatteryOwnIcon says whether that battery icon is one of its own next
+	// to Commander's; false is Commander's icon turning into the battery.
+	// SetBatteryOwnIcon saves it and changes the icons at once. Nil without
+	// the setting.
+	BatteryOwnIcon    func() (bool, error)
+	SetBatteryOwnIcon func(own bool) error
 }
 
 // Service answers the window's calls and queues its events.
@@ -756,6 +762,9 @@ type settingsInfo struct {
 	// BatteryDevices are the devices offered besides Off.
 	BatteryTray    string          `json:"batteryTray"`
 	BatteryDevices []BatteryDevice `json:"batteryDevices"`
+	// BatteryOwnIcon says that the battery has an icon of its own; without
+	// it Commander's icon turns into the battery.
+	BatteryOwnIcon bool `json:"batteryOwnIcon"`
 }
 
 type updateInfo struct {
@@ -786,6 +795,12 @@ func (s *Service) settings() (settingsInfo, error) {
 	if err != nil {
 		return settingsInfo{}, fmt.Errorf("settings: %w", err)
 	}
+	own := false
+	if s.d.BatteryOwnIcon != nil {
+		if own, err = s.d.BatteryOwnIcon(); err != nil {
+			return settingsInfo{}, fmt.Errorf("settings: %w", err)
+		}
+	}
 	follow := gameswitch.LeadNone
 	if s.d.Follow != nil {
 		if follow, err = s.d.Follow(); err != nil {
@@ -796,7 +811,7 @@ func (s *Service) settings() (settingsInfo, error) {
 		}
 	}
 	return settingsInfo{StartWithWindows: auto, CheckUpdates: upd, Theme: theme, Follow: s.followed(follow), FollowDevices: s.followDevices(), Folder: s.d.Dir, LogPath: s.d.LogPath,
-		Portable: s.d.Portable, BatteryTray: battery, BatteryDevices: devices}, nil
+		Portable: s.d.Portable, BatteryTray: battery, BatteryDevices: devices, BatteryOwnIcon: own}, nil
 }
 
 func (s *Service) update() updateInfo {
@@ -835,6 +850,7 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 			CheckUpdates     *bool   `json:"checkUpdates"`
 			Theme            *string `json:"theme"`
 			BatteryTray      *string `json:"batteryTray"`
+			BatteryOwnIcon   *bool   `json:"batteryOwnIcon"`
 			Follow           *string `json:"follow"`
 		}
 		if !noArgs(args) {
@@ -856,6 +872,9 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 		if a.Follow != nil && s.d.SetFollow == nil {
 			return nil, fmt.Errorf("saveSettings: following a device is not available")
 		}
+		if a.BatteryOwnIcon != nil && s.d.SetBatteryOwnIcon == nil {
+			return nil, fmt.Errorf("saveSettings: the battery icon is not available")
+		}
 		if a.StartWithWindows != nil {
 			if err := s.d.SetAutostart(*a.StartWithWindows); err != nil {
 				return nil, fmt.Errorf("saveSettings: %w", err)
@@ -873,6 +892,11 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 		}
 		if a.BatteryTray != nil {
 			if err := s.saveBatteryTray(*a.BatteryTray); err != nil {
+				return nil, fmt.Errorf("saveSettings: %w", err)
+			}
+		}
+		if a.BatteryOwnIcon != nil {
+			if err := s.d.SetBatteryOwnIcon(*a.BatteryOwnIcon); err != nil {
 				return nil, fmt.Errorf("saveSettings: %w", err)
 			}
 		}

@@ -407,3 +407,19 @@ func TestShownIcon(t *testing.T) {
 		}
 	}
 }
+
+// The picture of SetMain stands in for the normal icon only: an error or
+// an alert shows on the helmet.
+func TestUseMain(t *testing.T) {
+	for _, c := range []struct{ has, failed, alert, want bool }{
+		{false, false, false, false},
+		{true, false, false, true},
+		{true, true, false, false},
+		{true, false, true, false},
+		{true, true, true, false},
+	} {
+		if got := useMain(c.has, c.failed, c.alert); got != c.want {
+			t.Errorf("useMain(%v, %v, %v) = %v, want %v", c.has, c.failed, c.alert, got, c.want)
+		}
+	}
+}
