@@ -106,4 +106,6 @@ then the setting has a second choice, shown while a device is chosen.
 - **The choice** is `battery_own_icon = true` in `settings.toml`, absent
   for Commander's icon. A settings file from before the choice has
   `battery_tray` alone, so its battery moves into Commander's icon.
-- Tested against fakes; the icon itself is checked by eye.
+- Tried on our PC on 2026-12-05: the helmet turns into the battery, and
+  the choice changes both icons at once, both ways, without a restart.
+  The helmet coming back for a warning is tested against fakes only.
