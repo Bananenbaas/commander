@@ -16,6 +16,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   offers to switch it off after Windows' permission prompt. In the same
   place it can be switched back on. Commander never switches a service by
   itself.
+- Settings, Devices: the G703 has a switch next to the DisplayPad's. Switched
+  off, Commander does not look for the mouse or read its battery, and it is
+  not in the sidebar or the battery choice. Its page has Rename. The KB7
+  has no switch yet.
 
 ### Changed
 - The project site names the guided write test for the Elgato Stream Deck

@@ -2,8 +2,9 @@
 
 Status: approved on 2026-12-02, with the decisions
 and the added texts at the end. Phase 1 (the golden test, the interface,
-the registry, the switches, renaming and the DisplayPad's move) is built;
-see "As built". The G703 and the KB7 have not moved.
+the registry, the switches, renaming and the DisplayPad's move) and phase 2
+(the G703's module) are built; see "As built". The KB7 has not moved, and
+"As built" says why it was not moved together with the G703.
 
 ## Intent
 
@@ -597,3 +598,95 @@ Added texts, approved:
   and `buttonJSON` out of `control` (with the KB7), "No devices switched
   on" in the sidebar (unreachable while the KB7 is not a module), the
   KB7's question and refusal, the tray texts, and the per-user lock move.
+
+### Phase 2 (2026-12-04): the G703
+
+- **The module** (`internal/modules/logitech`, id `g703`, `Order` 20, so
+  between the KB7 and the DisplayPad as before) makes the one
+  `mouse.Owner` at `Start`, from the host's folder, version, log and
+  process check. `Start` opens nothing and sends nothing: the G703 has no
+  loop, so the mouse is still opened only for a window call or a read of
+  its battery. `Stop` marks the instance: from then on its owner opens
+  nothing, also for work that still holds it; a write that runs is not cut
+  short. Its switch's line is the approved "Logitech G703 LIGHTSPEED ·
+  wireless mouse". No text was added in this phase.
+- **`internal/module`** gained the `Battery` capability
+  (`BatteryDevice() battery.Device`), `Registry.Instance`,
+  `Registry.Batteries` (the batteries of the modules that run, in their
+  order) and `Registry.OnSwitch` (told after every switch). `Entry`,
+  `State` and `Calls` on `Instance` and the `Defaults` capability are still
+  not there: see the next point.
+- **What stayed in `control`.** The G703's window calls (`mouse`,
+  `saveMouse`, `restoreMouseDefaults`, `checkMouse`, the lighting and idle
+  code of `mouselight.go`, and `GiveLampsBack` after a service switch) did
+  not move into the module. They changed on `main` on the day of this
+  phase (idle times, the Logitech service), and moving 27 KB of code and
+  its 36 KB of tests under them would have mixed a move with fresh work.
+  As with the DisplayPad's calls in phase 1 they work through one gate:
+  `Service.mouseOwner()` is the `mouse.Owner` of the module's running instance,
+  and nil while the module is off. `control` names no module package; it
+  asks the instance for `Mouse() *mouse.Owner`. `Deps.Mouse` stays for a
+  Commander without the module (the tests); Commander itself no longer
+  sets it. The existing G703 tests of `control`, `mouse`, `hidpp` and
+  `g703` pass unchanged.
+- **Off.** With the module off the window gets what it gets from a
+  Commander without a G703 (a test compares the two, and counts that the
+  mouse is never opened): no sidebar entry, `mouse`, `saveMouse` and
+  `restoreMouseDefaults` answer "not available", the state call starts no
+  check, `service` and `switchService` for the G703 answer "not available"
+  and neither read nor switch the Windows service, and the battery choice
+  does not offer it. A saved choice of it for the battery icon is kept and
+  counts as Off: the settings answer says Off and the icon is gone.
+- **Battery.** `cmd/commander` no longer builds the G703's
+  `battery.Device` by hand: the reader's devices are `Registry.Batteries()`
+  after the modules started, and `battery.Reader.SetDevices` brings them
+  up to date after a switch (a device that went is no longer read and
+  leaves the tooltip; one that came is read at once). With everything on
+  the reader has the same one device and makes the same first read, after
+  the tray is up. The battery choice and the tooltip keep the product's
+  name "G703", also for a renamed mouse.
+- **The choices in Settings.** "Battery in the notification area" already
+  offered what Commander handed it; that list now holds only devices
+  whose module is on. "Follow the profile of" is no longer a fixed list in
+  the window: the settings answer carries `followDevices`, and the window
+  draws None and those. Today that is the KB7 alone, which `control`
+  offers itself because the KB7 is built in; the `Leader` capability comes
+  with the KB7's module. With every switch on, both look as before. After
+  a switch the Settings page reads the settings again.
+- **State.** The G703's entry carries `status` and `tone` when it is a
+  module, and the name given to it. `modules` lists it first, with
+  `buttons` false.
+- **Window.** The sidebar no longer makes the G703's item by hand: it is
+  drawn with the other modules, from the state. The G703's page shows the
+  name given as its heading and has Rename under it; the unsaved changes
+  bar uses that name too. The page itself is still made by `app.js` from
+  `window.CommanderMouse` at start (`mouseListed`, `mousePage`): `mouse.js`
+  changed on `main` on the same day and was left as it is, so `app.js`
+  still names the G703's page. Registering it in `window.CommanderPages`
+  is a later, small step.
+- **Golden test.** `TestGoldenWithModules` runs the same calls with the
+  G703 and the DisplayPad as modules in a running registry, both on, and
+  compares with the same file, which did not change. The settings' new
+  `followDevices` is left out of the comparison like `status`, `tone` and
+  `modules`, and has a test of its own.
+
+### Phase 3: the KB7, not built
+
+The KB7 was not moved in the pass that built phase 2, and nothing of it
+was moved in part. The reasons, in the design's own terms:
+
+- The design puts this move on a branch of its own, merged only after a
+  checklist on the keyboard, one step at a time. That checklist needs the
+  keyboard; it cannot be replaced by tests.
+- A KB7 that can be switched off needs every one of these at once: the
+  per-user lock out of `supervisor.New` (with `newWithRetry` after an
+  update), a supervisor that can stop and start its loop while Commander
+  keeps running (today the end of `Serve` is the end of Commander), the
+  tray's tooltip, balloons and two menu items from a `Tray` capability, the
+  KB7's status strings moved from `app.js` to Go byte for byte, the window
+  opening on another page when the KB7 is off, and the game profile pages
+  without a KB7 row. A switch that does only some of these would leave a
+  KB7 that is off but still opened, or a window that still shows it.
+- Until then the Devices section shows a switch for the G703 and the
+  DisplayPad, as decision 4 says: a module's switch shows as soon as that
+  module is moved.
