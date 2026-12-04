@@ -10,6 +10,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
@@ -115,6 +116,14 @@ type Instance interface {
 // that changed. It never blocks.
 type Values interface {
 	Values()
+}
+
+// Battery is an Instance whose device has a battery. Commander reads it
+// every few minutes while the module is on, for the tooltip of its icon and
+// the setting "Battery in the notification area".
+type Battery interface {
+	// BatteryDevice is the device with its read, which only reads.
+	BatteryDevice() battery.Device
 }
 
 // Match is the models of table whose vendor and product ids are in list.

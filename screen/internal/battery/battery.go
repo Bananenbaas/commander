@@ -74,6 +74,7 @@ type Reader struct {
 	last   map[string]time.Time // when each device was read last
 	states []State
 	wake   chan struct{}
+	again  chan struct{} // SetDevices changed the devices
 }
 
 func (r *Reader) logf(format string, args ...any) {
@@ -89,6 +90,7 @@ func (r *Reader) init() {
 	}
 	r.last = map[string]time.Time{}
 	r.wake = make(chan struct{}, 1)
+	r.again = make(chan struct{}, 1)
 	for _, d := range r.Devices {
 		r.states = append(r.states, State{ID: d.ID, Name: d.Name, Level: Unknown})
 	}
@@ -142,6 +144,11 @@ func (r *Reader) Poll(now time.Time, all bool) {
 		level, err := read(d)
 		r.mu.Lock()
 		i := slices.IndexFunc(r.states, func(s State) bool { return s.ID == d.ID })
+		if i < 0 {
+			// SetDevices took the device away while it was read.
+			r.mu.Unlock()
+			continue
+		}
 		before := r.states[i]
 		s := before
 		s.Level = level
@@ -192,6 +199,40 @@ func describe(l Level) string {
 	return fmt.Sprintf("%d%%", l.Percent)
 }
 
+// SetDevices replaces the devices read, as device support is switched on or
+// off. What is known of a device that stays is kept; a device that is new
+// is read as soon as Run comes to it, and one that went is no longer read.
+// OnChange gets the states when the list changed. It may be called from any
+// goroutine.
+func (r *Reader) SetDevices(devices []Device) {
+	r.mu.Lock()
+	r.init()
+	states := make([]State, 0, len(devices))
+	for _, d := range devices {
+		if i := slices.IndexFunc(r.states, func(s State) bool { return s.ID == d.ID }); i >= 0 {
+			states = append(states, r.states[i])
+		} else {
+			states = append(states, State{ID: d.ID, Name: d.Name, Level: Unknown})
+		}
+	}
+	for id := range r.last {
+		if !slices.ContainsFunc(devices, func(d Device) bool { return d.ID == id }) {
+			delete(r.last, id)
+		}
+	}
+	changed := !slices.Equal(states, r.states)
+	r.Devices, r.states = slices.Clone(devices), states
+	again := r.again
+	r.mu.Unlock()
+	select {
+	case again <- struct{}{}:
+	default:
+	}
+	if changed && r.OnChange != nil {
+		r.OnChange(r.States())
+	}
+}
+
 // Changed asks for a read of every device shortly: Windows reported that a
 // device came or went. It may be called from any goroutine and never waits.
 func (r *Reader) Changed() {
@@ -210,7 +251,7 @@ func (r *Reader) Changed() {
 func (r *Reader) Run(ctx context.Context) {
 	r.mu.Lock()
 	r.init()
-	wake := r.wake
+	wake, again := r.wake, r.again
 	r.mu.Unlock()
 	timer := time.NewTimer(0)
 	defer timer.Stop()
@@ -224,6 +265,9 @@ func (r *Reader) Run(ctx context.Context) {
 				settled = time.After(settle)
 			}
 			continue
+		case <-again:
+			// The devices changed: only the wait is worked out anew, so a
+			// device that is new is read now.
 		case <-settled:
 			settled = nil
 			r.Poll(time.Now(), true)

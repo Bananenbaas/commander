@@ -14,6 +14,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/Bananenbaas/commander/screen/internal/battery"
 )
 
 // MaxName is the longest name, in characters, a user may give a device.
@@ -51,6 +53,7 @@ type Registry struct {
 	host    func(Info) Host
 	started bool
 	stopped bool
+	watch   func() // called after a switch; nil: nothing
 }
 
 // NewRegistry checks that the modules have an id and a name, each id once,
@@ -219,7 +222,44 @@ func (r *Registry) SetOn(id ID, on bool, wait time.Duration) error {
 	if on && live {
 		r.start(m)
 	}
+	r.mu.Lock()
+	watch := r.watch
+	r.mu.Unlock()
+	if watch != nil {
+		watch()
+	}
 	return nil
+}
+
+// OnSwitch has fn called after every switch of a module, once the module
+// has stopped or started. fn must not switch a module itself.
+func (r *Registry) OnSwitch(fn func()) {
+	r.mu.Lock()
+	r.watch = fn
+	r.mu.Unlock()
+}
+
+// Instance is module id as it runs now; nil while it is off, not started
+// or not built in.
+func (r *Registry) Instance(id ID) Instance {
+	if r == nil {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.running[id]
+}
+
+// Batteries are the devices with a battery of the modules that run now, in
+// their Order.
+func (r *Registry) Batteries() []battery.Device {
+	var out []battery.Device
+	for _, inst := range r.instances() {
+		if b, ok := inst.(Battery); ok {
+			out = append(out, b.BatteryDevice())
+		}
+	}
+	return out
 }
 
 // Rename gives module id's device a name; "" or the product's name goes

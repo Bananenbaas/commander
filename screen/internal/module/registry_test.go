@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
@@ -223,5 +224,62 @@ func TestMatch(t *testing.T) {
 	got := Match(table, []device.HIDCollection{{Vendor: 1, Product: 3}, {Vendor: 1, Product: 3}, {Vendor: 2, Product: 2}})
 	if len(got) != 1 || got[0].Name != "B" {
 		t.Fatalf("Match = %+v", got)
+	}
+}
+
+// batteryInstance is an instance whose device has a battery.
+type batteryInstance struct {
+	fakeInstance
+	id string
+}
+
+func (b *batteryInstance) BatteryDevice() battery.Device {
+	return battery.Device{ID: b.id, Name: strings.ToUpper(b.id)}
+}
+
+// batteryModule starts batteryInstances.
+type batteryModule struct{ fakeModule }
+
+func (b *batteryModule) Start(context.Context, Host) (Instance, error) {
+	return &batteryInstance{id: string(b.info.ID)}, nil
+}
+
+// TestInstanceBatteriesAndOnSwitch: the instance and the batteries are
+// those of the modules that run now, in their Order, and OnSwitch is told
+// after each switch, once the module has stopped or started.
+func TestInstanceBatteriesAndOnSwitch(t *testing.T) {
+	a, b, c := &batteryModule{*mod("a", 20)}, &batteryModule{*mod("b", 10)}, mod("c", 30)
+	r, err := NewRegistry([]Module{a, b, c}, Settings{Off: []string{"a"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Instance("b") != nil || len(r.Batteries()) != 0 {
+		t.Fatal("an instance before Start")
+	}
+	r.Start(context.Background(), host)
+	ids := func() string {
+		var out []string
+		for _, d := range r.Batteries() {
+			out = append(out, d.ID)
+		}
+		return strings.Join(out, ",")
+	}
+	if r.Instance("a") != nil || r.Instance("b") == nil || r.Instance("c") == nil || r.Instance("nope") != nil || ids() != "b" {
+		t.Fatalf("after Start: batteries %q", ids())
+	}
+	var seen []string
+	r.OnSwitch(func() { seen = append(seen, ids()) })
+	if err := r.SetOn("a", true, time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.SetOn("b", false, time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(seen, []string{"b,a", "a"}) {
+		t.Fatalf("OnSwitch saw %q", seen)
+	}
+	r.Stop(time.Second)
+	if r.Instance("a") != nil || ids() != "" {
+		t.Fatal("an instance after Stop")
 	}
 }

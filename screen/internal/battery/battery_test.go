@@ -265,3 +265,41 @@ func TestTipPart(t *testing.T) {
 		}
 	}
 }
+
+// SetDevices: a device taken away is no longer read and its level is gone;
+// put back, it is read again at the next poll, and a device that stays
+// keeps what is known of it.
+func TestSetDevices(t *testing.T) {
+	src := &source{level: Level{Percent: 80}}
+	r, changes := newReader(src)
+	r.Poll(t0, false)
+	if s := r.States(); len(s) != 1 || s[0].Level.Percent != 80 || !s[0].Seen {
+		t.Fatalf("states after the read: %+v", s)
+	}
+	devices := r.Devices
+	n := len(*changes)
+
+	r.SetDevices(devices)
+	if len(*changes) != n || r.States()[0].Level.Percent != 80 {
+		t.Fatalf("the same devices changed something: %+v", r.States())
+	}
+
+	r.SetDevices(nil)
+	if len(r.States()) != 0 || len(*changes) != n+1 || len((*changes)[n]) != 0 {
+		t.Fatalf("after taking the device away: states %+v, changes %+v", r.States(), (*changes)[n:])
+	}
+	r.Poll(t0.Add(Every), true)
+	if src.count() != 1 {
+		t.Fatalf("a device taken away was read: %d reads", src.count())
+	}
+
+	r.SetDevices(devices)
+	if s := r.States(); len(s) != 1 || s[0].Level.Known() || s[0].Seen {
+		t.Fatalf("put back, before a read: %+v", s)
+	}
+	// Not due by the clock of its earlier read: it counts as never read.
+	r.Poll(t0.Add(Every+time.Second), false)
+	if src.count() != 2 || r.States()[0].Level.Percent != 80 {
+		t.Fatalf("put back: %d reads, states %+v", src.count(), r.States())
+	}
+}
