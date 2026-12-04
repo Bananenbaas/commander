@@ -6,6 +6,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0-beta.3] - 2026-12-05
+
+### Highlights
+- G703: set after how many minutes of lying still the lighting dims and switches off.
+- G703: Commander names the Logitech service that can leave the lighting off, and can switch it off and back on.
+- Battery in the notification area: Commander's icon turns into the battery, or pick an icon of its own.
+- Settings: the G703 has a switch of its own under Devices.
+- A release is smaller: eight files instead of fourteen.
+
 ### Added
 - The G703: its Lighting tab sets after how long of lying still the mouse
   dims its lighting and after how long more it switches the lighting off:
