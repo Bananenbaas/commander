@@ -690,3 +690,163 @@ was moved in part. The reasons, in the design's own terms:
 - Until then the Devices section shows a switch for the G703 and the
   DisplayPad, as decision 4 says: a module's switch shows as soon as that
   module is moved.
+
+## Phase 3: design (2026-12-05, proposed)
+
+Status: proposed, not approved, nothing built. It replaces the plan of
+"3. KB7 (last, own branch)" above where the two differ. The branch of its
+own and the checklist on the keyboard stay.
+
+### Intent
+
+Commander started with the KB7, and its aim is one program for any device.
+So the KB7 must be a device like the others, for two users: one who has a
+KB7 and wants Commander to leave it alone for a while, and one who has no
+KB7 at all and uses Commander for a G703 or a DisplayPad. The second must
+never see a keyboard that is not there.
+
+### Goals
+
+- A switch for the KB7 under Settings, Devices, first in the list.
+- Off: its loop is stopped, nothing is opened or sent, and the KB7 shows
+  nowhere in the window or the tray. Its files are kept and not written.
+- On but never seen: Commander looks for it, and shows nothing of it until
+  it is there once.
+- With the KB7 off or never seen, the rest works in full: the game
+  profiles, the DisplayPad, the G703, the status at the top.
+
+### Non-goals
+
+- Moving the KB7's code out of `control`, or its status strings out of
+  `app.js`. As for the DisplayPad and the G703, the code stays behind a
+  gate. The move is a later step that users do not see.
+- Letting `kb7screen` use the keyboard while Commander runs with the KB7
+  off. It stays refused, as today.
+- A change to the protocol, a timing or what is sent.
+
+### Anti-goals
+
+- A KB7 that is off but still opened, or a window that still shows it.
+- A switch that cuts a save short: the keyboard is never left with half a
+  layout.
+- A save of a shared file that reaches the keyboard while it is off.
+- Commander believing, after switching on, what it knew before switching
+  off.
+
+### Approaches
+
+1. **Off as a state of the one supervisor** (chosen). Rest already is a
+   supervisor that serves without a loop and with nothing opened. Off is a
+   second state of that kind: the loop is stopped through the queue, and
+   every keyboard job is dropped while off. The per-user lock, `Serve`,
+   quitting and the restart after an update do not change.
+2. **A supervisor made and ended with the switch**, as the first plan had
+   it. It needs the per-user lock out of `supervisor.New`, a new way to end
+   Commander, and a rebinding of every use of the supervisor. A stop that
+   takes too long leaves the lock held, and the next switch on then fails
+   until Commander restarts. Rejected: more risk for the same switch.
+3. **Moving all KB7 code into the module first.** Rejected for now: a
+   large move with no change a user sees, and the gate gives the switch
+   without it.
+
+### How it works
+
+- **Supervisor.** A new phase `Off`, an option to start in it, and two
+  queued requests, switch off and switch on. Switch off stops the loop as
+  a reload does, forgets the profile it would resume and what it compared
+  with the keyboard, and reports `Off`. Switch on is a reload. While off,
+  starting the loop and every keyboard job (save, the default settings
+  jobs, the factory reset) do nothing; one check in front of all of them.
+- **The module** (`internal/modules/kb7`, first in the order) only passes
+  the switch on to the supervisor and waits for its answer. Stopping on
+  quit does not wait for a supervisor that has ended already.
+- **Refusal.** While Commander saves to the KB7 or restores its default
+  settings, switching off is refused before anything is saved.
+- **Control.** One gate: the KB7 counts as there when its module is on and
+  the keyboard is known. Without it the state has no KB7 entry, no status,
+  no progress and no profiles, its calls answer "not available", a save
+  that would ask for an upload asks for none, and "Follow the profile of"
+  does not offer it. A test compares the answers with those of a Commander
+  that never had a KB7.
+- **Known.** As for the other two devices: the KB7 is known once Commander
+  reached it in this process, or once the folder has its files. The build
+  checks first what a new folder holds before any KB7 was seen, so a user
+  without a KB7 starts with none.
+- **The active game profile without the KB7.** Today the window learns the
+  active game profile from the KB7's loop only, so it is lost with the
+  keyboard unplugged too. The DisplayPad's loop already works it out for
+  itself; it now reports it, and the window takes it from the first device
+  that has it, the KB7 first. With no device that follows, there is none.
+- **Window.** The KB7's sidebar item, its target for moving buttons, and
+  its row on the game profile pages are drawn only when it is listed. The
+  window opens on the KB7 when listed, else on the first listed device,
+  else on Settings.
+- **"Follow the profile of"** is the place where the leading device is
+  chosen, so it stays on the Settings page also while the KB7, today the
+  only device that can lead, is off or not seen. It then offers None
+  alone, keeps what was saved, and says why. Its explanation no longer
+  names the KB7, so a later device that can lead needs no new words.
+- **Tray.** The tooltip is "Commander" and what the other devices add.
+  "Save to the KB7" and "Restore Commander settings" are not shown. No
+  balloons about the KB7, no error icon, no blinking.
+
+### Risks and how each is held
+
+| Risk | What could happen on a real keyboard | Held by |
+|---|---|---|
+| Old knowledge after switching on | The wrong profile's buttons and lighting, and a save that skips pictures | Everything remembered is forgotten at off; a test per item; a checklist step |
+| A way around the gate | A keyboard at its default settings gets every picture uploaded while off | One check in front of all jobs, a test per job, and a fake keyboard that fails the test when opened |
+| Switching off during a save | Half a layout, or a keyboard that needs replugging | Off goes through the queue; refused while saving |
+
+### Texts
+
+Approved on 2026-12-02 and used as they are:
+
+| Place | Text |
+|---|---|
+| Switch label | KB7 |
+| Line under the switch | Turtle Beach Command Series · touchscreen, per-key lighting, volume mixer |
+| Line under the switch, off | Switched off. Commander does not look for the KB7. |
+| Question when switching off | Switch off the KB7? Commander stops using it, and it shows its stored lighting. |
+| Its buttons | Switch off, Cancel |
+| Refusal while saving | Could not switch off the KB7. Commander is saving to it. Nothing has been changed. |
+| Switch could not be saved | Could not switch off the KB7. The reason is in the log. / Could not switch on the KB7. The reason is in the log. |
+| Sidebar, every device off | No devices switched on. Switch one on in Settings. |
+| Tray tooltip, KB7 off | Commander (and what other devices add) |
+
+New, to be approved:
+
+| Place | Text |
+|---|---|
+| Sidebar, devices on but none seen yet | No devices found yet. A device shows here once it is connected. |
+| Status at the top, KB7 off or not seen | The game profile alone, as "Desktop"; nothing while no device follows |
+| Tray tooltip, KB7 on but never seen | Commander (and what other devices add), as when off |
+| "Follow the profile of", explanation (replaces the one naming the KB7) | When you change the profile on that device itself, Commander switches to the game profile that uses it, and the other devices follow. |
+| "Follow the profile of", no device to offer | None of the devices that are switched on has profiles of its own. |
+
+### Order of building
+
+On a branch of its own, each step with its tests green before the next:
+
+1. The supervisor's `Off`, with tests for every job.
+2. The gate in `control`, with the comparison test.
+3. The module, the start option, the refusal.
+4. The DisplayPad's report of the active game profile.
+5. The window and the tray.
+6. A test build, and the checklist below on the keyboard, one step at a
+   time. Merged only after it.
+
+### Checklist on the keyboard
+
+1. Everything on: Commander behaves as before (profiles, a save, the
+   screen, the mixer).
+2. Switch off: the question, then the stored lighting, no KB7 in the
+   window or the tray.
+3. While off: change the profile on the keyboard, save a game profile in
+   Commander; nothing reaches the keyboard.
+4. Switch on: Commander shows the profile the keyboard is on now.
+5. A save right after: it lands in full.
+6. Switch off while a save runs: refused, the save ends well.
+7. Quit and start with the KB7 off: nothing is opened; the DisplayPad and
+   the G703 work, the active game profile shows.
+8. At default settings (rest), switch off and on: still at rest.
