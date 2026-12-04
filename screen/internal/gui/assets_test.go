@@ -1058,7 +1058,7 @@ func TestMouseLightingWhileStill(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	for _, text := range []string{
 		"In use", "While lying still",
-		"After about a minute without moving, the G703 switches to this lighting. When you move it, the lighting in use comes back.",
+		"When the G703 lies still, it switches to this lighting. When you move it, the lighting in use comes back. The G703 keeps the times itself, so they also work without Commander.",
 		"Dimmed", "Lighting of its own",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {
@@ -1093,11 +1093,9 @@ func TestMouseLightingWhileStill(t *testing.T) {
 func TestMouseIdleTimes(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	for _, text := range []string{
-		"When the mouse lies still",
 		"Dim the lighting after",
 		"Switch the lighting off after another",
 		"1 minute", "2 minutes", "5 minutes", "10 minutes",
-		"The G703 keeps these times itself, so they also work without Commander.",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {
 			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
@@ -1122,8 +1120,6 @@ func TestMouseIdleTimes(t *testing.T) {
 		`idleChoices(held[c.field], times[c.field])`,
 		`{ field: "dimAfter", text: IDLE_DIM, key: "mp:idle:dim" },`,
 		`{ field: "offAfter", text: IDLE_OFF, key: "mp:idle:off" }`,
-		`var sec = partSection(IDLE, "mp-idle-head");`,
-		`sec.appendChild(el("p", "note", IDLE_NOTE));`,
 		// A changed time makes the draft differ, so Save is offered.
 		`if (!sameIdle(a.idle, b.idle)) {`,
 		`return a.dimAfter === b.dimAfter && a.offAfter === b.offAfter;`,
@@ -1132,10 +1128,14 @@ func TestMouseIdleTimes(t *testing.T) {
 			t.Errorf("mouse.js lacks %s", want)
 		}
 	}
-	fn := regexp.MustCompile(`(?s)\n    function lightingTab\(\) \{\n.*?\n    \}\n`).FindString(js)
-	s, i, d := strings.Index(fn, `out.push(stillPart());`), strings.Index(fn, `out.push(idlePart());`), strings.Index(fn, `DYNAMIC_LIGHTING`)
-	if s < 0 || i < s || d < i {
-		t.Errorf("the idle times are not right after While lying still on the Lighting tab")
+	// The times stand under the heading While lying still, between its
+	// explanation and the choice of lighting.
+	n, i, c := strings.Index(js, `sec.appendChild(el("p", "note", STILL_NOTE));`), strings.Index(js, `sec.appendChild(idlePart());`), strings.Index(js, `STILL_KINDS.forEach(`)
+	if n < 0 || i < n || c < i {
+		t.Errorf("the idle times are not between the explanation and the choice of While lying still")
+	}
+	if strings.Contains(js, "When the mouse lies still") {
+		t.Errorf("the idle times have a heading of their own again")
 	}
 	// The page saves the times with the rest of the draft: it has no call
 	// of its own for them.

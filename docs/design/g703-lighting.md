@@ -368,7 +368,7 @@ Added on the evening of 2026-12-02, approved with the texts below.
 |---|---|
 | Heading, first part | In use |
 | Heading, second part | While lying still |
-| Explanation, second part | After about a minute without moving, the G703 switches to this lighting. When you move it, the lighting in use comes back. |
+| Explanation, second part (replaced on 2026-12-04, see Idle times) | After about a minute without moving, the G703 switches to this lighting. When you move it, the lighting in use comes back. |
 | Choices, second part | Dimmed / Lighting of its own / Off |
 | With Dimmed | Brightness / 50 % |
 | With Lighting of its own | Logo / Scroll wheel, with the controls of the first part and "Same as the logo" |
@@ -672,11 +672,16 @@ On our mouse on 2026-12-04:
 
 | Place | Text |
 |---|---|
-| Heading | When the mouse lies still |
 | First choice | Dim the lighting after |
 | Second choice | Switch the lighting off after another |
 | Values for both | 1 minute, 2 minutes, 5 minutes, 10 minutes |
-| Explanation | The G703 keeps these times itself, so they also work without Commander. |
+| Explanation under While lying still (replaces its second part) | When the G703 lies still, it switches to this lighting. When you move it, the lighting in use comes back. The G703 keeps the times itself, so they also work without Commander. |
+
+The two choices have no heading of their own: they stand under "While
+lying still", between its explanation and the choice of lighting. A first
+build gave them the heading "When the mouse lies still" at the end of the
+tab; seen in the window that read as a second subject, and the old
+explanation named a minute that is now a setting.
 
 A time outside the four reads in whole minutes when it is that ("4
 minutes"), else in seconds ("90 seconds").
@@ -705,20 +710,14 @@ mouse is 60 and 120.
   the times as read. A time the mouse was not seen to take is the refusal
   "value". `testdata/golden.json` gained only the `idle` of the mouse
   answer.
-- `mouse.js`: the block is a part of its own on the Lighting tab, right
-  under While lying still and above the note on Dynamic Lighting: the
-  heading, the explanation, then the two choices as dropdowns, each with
-  its text as its label. The times are part of the draft, so Save, the
+- `mouse.js`: the two choices are dropdowns under the heading While lying
+  still, after its explanation and before the choice of lighting, each
+  with its text as its label. The times are part of the draft, so Save, the
   unsaved changes bar and what follows a save or a restore treat them as
   the lighting. A dropdown lists the four and, in its place by length,
   the time the mouse holds when that is another: our mouse shows "4
   minutes" between "2 minutes" and "5 minutes" in the second dropdown
   until another time is saved.
-- The two headings stand one under the other, "While lying still" and
-  "When the mouse lies still", both as approved. They say nearly the same.
-- The explanation under "While lying still" still says "After about a
-  minute without moving", which holds only while the first time is 1
-  minute. It is an approved text and is not changed here.
 - Only a mouse can show: that 300 and 600 behave as 60 and 120 did (they
   were never written), that the mouse takes the first time at 120 or
   more (only 60 was seen there), and a second reading of the one pair

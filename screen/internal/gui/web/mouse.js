@@ -66,7 +66,7 @@
   // the mouse lies still, as approved in docs/design/g703-lighting.md.
   var IN_USE = "In use";
   var STILL = "While lying still";
-  var STILL_NOTE = "After about a minute without moving, the G703 switches to this lighting. When you move it, the lighting in use comes back.";
+  var STILL_NOTE = "When the G703 lies still, it switches to this lighting. When you move it, the lighting in use comes back. The G703 keeps the times itself, so they also work without Commander.";
   var STILL_KINDS = [
     { kind: "dimmed", label: "Dimmed" },
     { kind: "own", label: "Lighting of its own" },
@@ -76,8 +76,8 @@
   // docs/design/g703-lighting.md ("Idle times"): how long until it dims
   // the lighting, and how long after that until it switches the lighting
   // off. Only these four were tried on a mouse; a time the mouse holds
-  // that is not among them is offered beside them, said by idleLine.
-  var IDLE = "When the mouse lies still";
+  // that is not among them is offered beside them, said by idleLine. The
+  // two choices stand under the heading of the lighting while lying still.
   var IDLE_DIM = "Dim the lighting after";
   var IDLE_OFF = "Switch the lighting off after another";
   var IDLE_TIMES = [
@@ -86,7 +86,6 @@
     { seconds: 300, label: "5 minutes" },
     { seconds: 600, label: "10 minutes" }
   ];
-  var IDLE_NOTE = "The G703 keeps these times itself, so they also work without Commander.";
   var DYNAMIC_LIGHTING = "While Windows Dynamic Lighting is on, it controls the lighting of the G703 instead. It is in the Windows settings under Personalization.";
   // The Logitech LampArray Service, a Windows service that comes with
   // G HUB, as approved in docs/design/g703-lighting.md: the note with its
@@ -1116,6 +1115,9 @@
       var off = locked();
       var sec = partSection(STILL, "mp-still-head");
       sec.appendChild(el("p", "note", STILL_NOTE));
+      if (pg.draft.idle && typeof pg.draft.idle === "object") {
+        sec.appendChild(idlePart());
+      }
       var choice = el("div", "bsec");
       var seg = el("div", "seg");
       seg.setAttribute("role", "group");
@@ -1156,7 +1158,7 @@
     }
 
     // idlePart is the two times the mouse keeps for lying still, right
-    // under the lighting it then shows: after how long it dims the
+    // under the heading of the lighting it then shows: after how long it dims the
     // lighting, and after how long more it switches the lighting off. A
     // time is a choice of the four, and of the time the mouse holds when
     // that is another.
@@ -1164,8 +1166,6 @@
       var times = pg.draft.idle;
       var held = (profile() && profile().idle) || {};
       var off = locked();
-      var sec = partSection(IDLE, "mp-idle-head");
-      sec.appendChild(el("p", "note", IDLE_NOTE));
       var box = el("div", "bsec");
       [
         { field: "dimAfter", text: IDLE_DIM, key: "mp:idle:dim" },
@@ -1185,8 +1185,7 @@
         add(row, lab, s);
         box.appendChild(row);
       });
-      sec.appendChild(box);
-      return sec;
+      return box;
     }
 
     // serviceState takes the state of the service from an answer; anything
@@ -1251,9 +1250,6 @@
       }
       if (pg.draft.still && typeof pg.draft.still === "object") {
         out.push(stillPart());
-      }
-      if (pg.draft.idle && typeof pg.draft.idle === "object") {
-        out.push(idlePart());
       }
       out.push(el("p", "note", DYNAMIC_LIGHTING));
       if (pg.service === "off") {
