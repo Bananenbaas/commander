@@ -28,6 +28,8 @@ type Edit struct {
 	// Still is the lighting while the mouse lies still; nil keeps the
 	// setting as read, so Dimmed follows a changed lighting in use.
 	Still *g703.Still
+	// Idle is the two idle times; nil keeps them as read.
+	Idle *g703.Idle
 }
 
 // Outcome is what a save did.
@@ -59,7 +61,8 @@ func writeChecked(d *hidpp.Device, sector uint16, data []byte) error {
 // first write request: the mouse not found, G HUB in charge, a sector that
 // is not what the edit started from, a bad check value, Left or Right
 // click changed, a value the mouse does not offer, lighting the mouse
-// cannot hold, the mouse defaults that could not be saved. The first save of a folder saves the mouse defaults
+// cannot hold, an idle time that was never tried, the mouse defaults that
+// could not be saved. The first save of a folder saves the mouse defaults
 // before it writes. The sector is read back; when it differs, what it held
 // before is written back once and the error wraps ErrReadBack.
 func (o *Owner) Save(e Edit) (Outcome, error) {
@@ -131,6 +134,11 @@ func (o *Owner) save(e Edit) (Outcome, error) {
 			still = *e.Still
 		}
 		if err := p.SetLighting(zones[g703.ZoneLogo], zones[g703.ZoneWheel], still); err != nil {
+			return refuse(err)
+		}
+	}
+	if e.Idle != nil {
+		if err := p.SetIdle(*e.Idle); err != nil {
 			return refuse(err)
 		}
 	}
