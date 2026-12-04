@@ -627,3 +627,99 @@ a real service, and the switch itself has not run on a PC yet.
 - Only a run on a PC can show: the permission prompt and where it
   appears, the stop and the start of the real service, what Windows
   answers when G HUB itself runs, and the lamps after the two sets.
+
+## Idle times (2026-12-04)
+
+Approved on 2026-12-04, with the rules and texts below.
+
+### Measured
+
+On our mouse on 2026-12-04:
+
+- The profile sector (`0001` on our mouse) holds two timers. Bytes 28 and
+  29 are the seconds of lying still until the lighting goes to its rest
+  set (LED entries 2 and 3), little endian; the mouse came with 60. Bytes
+  30 and 31 are the seconds after that moment until the lighting goes
+  off, little endian; the mouse came with 240. libratbag (MIT licence)
+  names them `powersave_timeout` and `poweroff_timeout` in the profile
+  struct of `src/hidpp20.h`.
+- Written as 60 and 120 through the save path Commander already has
+  (write the sector, read it back, select the profile, the onboard mode
+  to host and straight back): the mouse went to rest about 60 s after it
+  was let go and the lamps went off about 130 s after that, read every
+  15 s, where it was 240 s before. Seen once.
+- Not measured: times under 60 s, 0, and times above 600 s.
+- The two timers of feature `8071` function 7 are others. They do not
+  steer the mouse in onboard mode and are not used.
+
+### Rules
+
+1. A time is set only to 60, 120, 300 or 600 s, or left as the mouse
+   holds it. Anything else is refused before any write.
+2. A change of the times alters bytes 28 to 31 and the CRC of the profile
+   sector and nothing else.
+3. The times are saved by the tab's Save, in the write that carries the
+   lighting: one write, its read back, the select and the reload. There is
+   no request of their own.
+4. A time the mouse holds that is not one of the four, such as the 240 s
+   it came with, is offered as one more choice, so that opening and saving
+   the page never changes a time by itself. Once another time is saved,
+   that choice is gone.
+5. Restore default settings brings the times back with the rest of the
+   sector.
+
+### Texts (approved)
+
+| Place | Text |
+|---|---|
+| Heading | When the mouse lies still |
+| First choice | Dim the lighting after |
+| Second choice | Switch the lighting off after another |
+| Values for both | 1 minute, 2 minutes, 5 minutes, 10 minutes |
+| Explanation | The G703 keeps these times itself, so they also work without Commander. |
+
+A time outside the four reads in whole minutes when it is that ("4
+minutes"), else in seconds ("90 seconds").
+
+### As built
+
+Built on 2026-12-04, tested against fakes only; the one pair seen on the
+mouse is 60 and 120.
+
+- `internal/g703` (`idle.go`): `Profile.Idle()` reads the two times as
+  `Idle{DimAfter, OffAfter}`, in seconds. `Profile.SetIdle` leaves a time
+  that equals the one held untouched and takes any other only from
+  `IdleTimes` (60, 120, 300, 600); else it changes nothing and gives
+  `ErrIdle`. Tests on the exact bytes of each pair, on the CRC (`49 17`
+  for our sector with 60 and 120, worked out apart from the package) and
+  on which bytes change.
+- `internal/mouse`: `Edit.Idle`, nil to keep the times as read. They are
+  set with the buttons and the lighting before the sector is compared
+  with what the mouse holds, so a refusal comes before the first write
+  and times as read write nothing. The safety test fails when a change of
+  the times alters a byte outside 28 to 31, 253 and 254, when it takes
+  more than one sector write, when lighting and times of one save take
+  more than one, and when a refused time writes anything.
+- `internal/control`: the profile of `mouse()` and of `saveMouse` carries
+  `idle`, `{dimAfter, offAfter}` in seconds. A saveMouse without it keeps
+  the times as read. A time the mouse was not seen to take is the refusal
+  "value". `testdata/golden.json` gained only the `idle` of the mouse
+  answer.
+- `mouse.js`: the block is a part of its own on the Lighting tab, right
+  under While lying still and above the note on Dynamic Lighting: the
+  heading, the explanation, then the two choices as dropdowns, each with
+  its text as its label. The times are part of the draft, so Save, the
+  unsaved changes bar and what follows a save or a restore treat them as
+  the lighting. A dropdown lists the four and, in its place by length,
+  the time the mouse holds when that is another: our mouse shows "4
+  minutes" between "2 minutes" and "5 minutes" in the second dropdown
+  until another time is saved.
+- The two headings stand one under the other, "While lying still" and
+  "When the mouse lies still", both as approved. They say nearly the same.
+- The explanation under "While lying still" still says "After about a
+  minute without moving", which holds only while the first time is 1
+  minute. It is an approved text and is not changed here.
+- Only a mouse can show: that 300 and 600 behave as 60 and 120 did (they
+  were never written), that the mouse takes the first time at 120 or
+  more (only 60 was seen there), and a second reading of the one pair
+  that was written.

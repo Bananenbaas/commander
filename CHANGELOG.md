@@ -7,6 +7,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- The G703: its Lighting tab sets after how long of lying still the mouse
+  dims its lighting and after how long more it switches the lighting off:
+  1, 2, 5 or 10 minutes each. The mouse keeps both times itself, and they
+  are saved with the lighting.
 - The G703: its Lighting tab says when the Logitech LampArray Service runs,
   a Windows service of G HUB that can leave the mouse's lighting off, and
   offers to switch it off after Windows' permission prompt. Under Advanced
