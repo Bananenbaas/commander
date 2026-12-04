@@ -49,6 +49,12 @@ type FakeMouse struct {
 	// Zones holds the effect ids of each zone of the RGB effects (8071),
 	// by position: 0000, 0001, 0003 and 000a for both zones, as measured.
 	Zones [][]uint16
+	// LampControl and LampPower are what functions 5 and 8 of the RGB
+	// effects read: 00 (the mouse in control) and 01 (active), as our G703
+	// read on 2026-12-04 after both were set. While the Logitech LampArray
+	// Service ran it read 02 and 03.
+	LampControl byte
+	LampPower   byte
 	// Canned holds the 16 answer bytes of other features, by id and function.
 	Canned map[uint16]map[byte][]byte
 	// Noise is put in front of every answer: other software's traffic.
@@ -125,6 +131,8 @@ func NewFakeMouse() *FakeMouse {
 		Current:     0x0001,
 		Sectors:     map[uint16][]byte{},
 		Zones:       [][]uint16{slices.Clone(measuredEffects), slices.Clone(measuredEffects)},
+		LampControl: LampControlMouse,
+		LampPower:   LampPowerActive,
 		Canned:      measuredAnswers(),
 	}
 }
@@ -360,7 +368,8 @@ func (m *FakeMouse) onboard(fn byte, p [16]byte) ([]byte, byte) {
 // rgb answers the RGB effects feature: function 0 for the device, a zone
 // and an effect as our G703 answered on 2026-12-01, and function 1, which
 // lights a zone and answers nothing. The bytes after an effect's id are
-// the measured ones for effects 2 and 3, zeros for the others.
+// the measured ones for effects 2 and 3, zeros for the others. Functions 5
+// and 8 read and set LampControl and LampPower.
 func (m *FakeMouse) rgb(fn byte, p [16]byte) ([]byte, byte) {
 	zone, what := p[0], p[1]
 	switch fn {
@@ -393,6 +402,26 @@ func (m *FakeMouse) rgb(fn byte, p [16]byte) ([]byte, byte) {
 			return nil, codeInvalidArgument
 		}
 		return nil, 0
+	case rgbControl:
+		// The get answers 00, who is in control, 06, as measured. A set
+		// is kept; what the mouse answers to it is not interpreted.
+		switch p[0] {
+		case rgbGet:
+			return []byte{0x00, m.LampControl, rgbControlEnd}, 0
+		case rgbSet:
+			m.LampControl = p[1]
+			return nil, 0
+		}
+		return nil, codeInvalidArgument
+	case rgbPower:
+		switch p[0] {
+		case rgbGet:
+			return []byte{0x00, m.LampPower}, 0
+		case rgbSet:
+			m.LampPower = p[1]
+			return nil, 0
+		}
+		return nil, codeInvalidArgument
 	}
 	return nil, codeInvalidFunction
 }

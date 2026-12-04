@@ -21,10 +21,22 @@ var allowed = map[uint16][]byte{
 	hidpp.FeatureBatteryVoltage:  {0},
 	hidpp.FeatureAdjustableDPI:   {0, 1},
 	hidpp.FeatureReportRate:      {0},
+	// Who is in control of the lamps (5) and their power mode (8), only
+	// as GiveLampsBack sends them: the get 00, and the sets 01 00 06 and
+	// 01 01. No info read and no zone effect.
+	hidpp.FeatureRGBEffects: {5, 8},
+}
+
+// lampParams lists the parameters functions 5 and 8 of the RGB effects may
+// carry, byte for byte.
+var lampParams = map[byte][][16]byte{
+	5: {{0x00}, {0x01, 0x00, 0x06}},
+	8: {{0x00}, {0x01, 0x01}},
 }
 
 // onlyAllowed fails for a request to fm outside the allow-list, a write
-// that starts at sector 0000, and a request that sets the onboard mode in
+// that starts at sector 0000, a request to the lamps with other bytes than
+// lampParams, and a request that sets the onboard mode in
 // another way than the reload: host mode right after a select and onboard
 // mode right after that, with the mouse in onboard mode at the end.
 func onlyAllowed(t *testing.T, fm *hidpp.FakeMouse) {
@@ -43,6 +55,9 @@ func onlyAllowed(t *testing.T, fm *hidpp.FakeMouse) {
 		}
 		if onboard(i, fnStart) && r.Params[0] == 0 && r.Params[1] == 0 {
 			t.Error("a write of sector 0000")
+		}
+		if r.Feature == hidpp.FeatureRGBEffects && !slices.Contains(lampParams[r.Function], r.Params) {
+			t.Errorf("request %d to the lamps, function %d, with % x", i, r.Function, r.Params)
 		}
 		if !onboard(i, fnSetMode) {
 			continue
@@ -88,6 +103,12 @@ func TestOwnerSendsOnlyKnownRequests(t *testing.T) {
 	}
 	if got, err := o.RestoreDefaults(); err != nil || len(got.Written) != 1 {
 		t.Fatalf("RestoreDefaults: %+v, %v", got, err)
+	}
+	// As the mouse read while the Logitech LampArray Service ran, so both
+	// sets are sent.
+	fm.LampControl, fm.LampPower = hidpp.LampControlService, hidpp.LampPowerOff
+	if got := o.GiveLampsBack(); !got.ControlTo || !got.LampsOn {
+		t.Fatalf("GiveLampsBack: %+v", got)
 	}
 	onlyAllowed(t, fm)
 	allClosed(t, fm)

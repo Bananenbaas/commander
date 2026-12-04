@@ -18,9 +18,40 @@ const FeatureRGBEffects uint16 = 0x8071
 // the profile sector only. Nothing calls ZoneEffects and SetZoneEffect
 // now: they are kept for live effects in host mode, as in onboard mode a
 // zone effect does nothing visible (measured 2026-12-04).
+//
+// Functions 5 and 8 say who switches the lamps on and off and whether they
+// are on, as measured on our G703 on 2026-12-04 with and without the
+// Logitech LampArray Service (docs/design/g703-lighting.md). Each is a get
+// with 00; the only sets are 01 00 06 for function 5 (the mouse in
+// control) and 01 01 for function 8 (the lamps on). Function 7, two
+// timers, does not steer the mouse in onboard mode and is never sent.
 const (
 	rgbInfo       = 0
 	rgbZoneEffect = 1
+	rgbControl    = 5
+	rgbPower      = 8
+)
+
+// Who is in control of the lamps, byte 1 of function 5's answer.
+const (
+	LampControlMouse    byte = 0x00 // the mouse dims and switches off by itself
+	LampControlService  byte = 0x02 // as read while the LampArray service ran
+	LampControlSoftware byte = 0x03 // software for everything
+)
+
+// The lamp power modes, byte 1 of function 8's answer.
+const (
+	LampPowerActive byte = 0x01 // the lighting in use
+	LampPowerIdle   byte = 0x02 // the lighting while lying still
+	LampPowerOff    byte = 0x03 // the lamps off
+)
+
+// The parameter bytes of functions 5 and 8: the get, and the one set of
+// each.
+const (
+	rgbGet        = 0x00
+	rgbSet        = 0x01
+	rgbControlEnd = 0x06 // the third byte of function 5, sent and read as 06
 )
 
 // rgbAll asks function 0 for the zone itself rather than for an effect.
@@ -85,5 +116,60 @@ func (d *Device) SetZoneEffect(zone, position byte, params [ZoneEffectParams]byt
 	p = append(p, params[:]...)
 	p = append(p, zoneEffectEnd)
 	_, err = d.Request(ix, rgbZoneEffect, p...)
+	return err
+}
+
+// LampControl reads who switches the lamps on and off (8071 function 5
+// with 00): LampControlMouse, LampControlService or LampControlSoftware.
+// Our G703 answered 00 02 06 while the Logitech LampArray Service ran and
+// 00 00 06 once the mouse was given control (measured 2026-12-04).
+func (d *Device) LampControl() (byte, error) {
+	ix, err := d.Feature(FeatureRGBEffects)
+	if err != nil {
+		return 0, err
+	}
+	r, err := d.Request(ix, rgbControl, rgbGet)
+	if err != nil {
+		return 0, err
+	}
+	return r[1], nil
+}
+
+// GiveLampControlToMouse puts the mouse in control of its lamps (8071
+// function 5 with 01 00 06): it then dims them and switches them off and
+// on by itself, as measured on 2026-12-04. No other value is ever sent.
+func (d *Device) GiveLampControlToMouse() error {
+	ix, err := d.Feature(FeatureRGBEffects)
+	if err != nil {
+		return err
+	}
+	_, err = d.Request(ix, rgbControl, rgbSet, LampControlMouse, rgbControlEnd)
+	return err
+}
+
+// LampPower reads the lamp power mode (8071 function 8 with 00):
+// LampPowerActive, LampPowerIdle or LampPowerOff. Our G703 answered 00 03
+// while the Logitech LampArray Service kept its lamps off (measured
+// 2026-12-04).
+func (d *Device) LampPower() (byte, error) {
+	ix, err := d.Feature(FeatureRGBEffects)
+	if err != nil {
+		return 0, err
+	}
+	r, err := d.Request(ix, rgbPower, rgbGet)
+	if err != nil {
+		return 0, err
+	}
+	return r[1], nil
+}
+
+// SwitchLampsOn sets the lamp power mode to active (8071 function 8 with
+// 01 01). No other mode is ever sent.
+func (d *Device) SwitchLampsOn() error {
+	ix, err := d.Feature(FeatureRGBEffects)
+	if err != nil {
+		return err
+	}
+	_, err = d.Request(ix, rgbPower, rgbSet, LampPowerActive)
 	return err
 }

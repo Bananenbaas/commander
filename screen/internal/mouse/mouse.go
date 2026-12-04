@@ -7,7 +7,9 @@
 // with a read back, keeps the mouse defaults in the configuration folder
 // and writes them back. While G HUB is in charge nothing is written. The
 // onboard mode is set only right after a save or a restore, to host and
-// straight back, so the mouse loads its profile again.
+// straight back, so the mouse loads its profile again. After the user
+// switched the Logitech LampArray Service off, the mouse is put in control
+// of its own lamps again (GiveLampsBack).
 package mouse
 
 import (
