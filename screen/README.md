@@ -25,16 +25,15 @@ Ready-built executables are on the
 | `commander-windows-amd64.exe` | Commander, the tray program (see below), as a bare exe; installed and portable Commanders update from this file |
 | `commander-devicetest.exe` | the device test, to help add a device |
 | `commander-writetest.exe` | the guided write test, for an Elgato Stream Deck XL |
-| `kb7screen-windows-amd64.exe` | the command line for Windows |
-| `kb7screen-linux-amd64` | the command line for Linux (not yet run on a keyboard) |
-| `SHA256SUMS.txt` | the SHA-256 of each file |
-| `LICENSE.txt`, `OFL-BarlowCondensed.txt`, `OFL-Orbitron.txt`, `OFL-Rajdhani.txt`, `OFL-ShareTechMono.txt` | the licences of the program and of its built-in fonts |
-| `THIRD-PARTY-NOTICES.txt` | the licences of the libraries built into the executables |
+| `kb7screen-cli.zip` | the command line: `kb7screen-windows-amd64.exe` for Windows, `kb7screen-linux-amd64` for Linux (not yet run on a keyboard) and `LICENSE.txt` |
+| `LICENSES.zip` | the licences: `LICENSE.txt` of the program, `OFL-BarlowCondensed.txt`, `OFL-Orbitron.txt`, `OFL-Rajdhani.txt` and `OFL-ShareTechMono.txt` of its built-in fonts, `THIRD-PARTY-NOTICES.txt` of the libraries built into the executables |
+| `SHA256SUMS.txt` | the SHA-256 of each file above except `LICENSES.zip` |
 
-Rename them as you like, for example to `commander.exe` and `kb7screen.exe`;
-the examples below use those names. Check a download against its SHA-256 with
-`Get-FileHash <file> -Algorithm SHA256` in PowerShell (or `sha256sum` on
-Linux), and see the release notes for the VirusTotal scans. The files are not
+Rename the executables as you like, for example to `commander.exe` and
+`kb7screen.exe`; the examples below use those names. Check a download against
+its SHA-256 with `Get-FileHash <file> -Algorithm SHA256` in PowerShell (or
+`sha256sum` on Linux), and see the release notes, under "SHA-256 checksums
+and VirusTotal", for the VirusTotal scans. The files are not
 code-signed, so Windows SmartScreen may ask before the first start ("More
 info", then "Run anyway"). `kb7screen --version` prints the version; Commander
 writes it to its log when it starts.
@@ -1263,6 +1262,7 @@ Mono (`OFL-ShareTechMono.txt`). The fonts are built into the executable, so
 whoever publishes a `kb7screen` or Commander executable must ship those
 texts with it, for example next to the executable in the same archive; the
 releases do so as `OFL-BarlowCondensed.txt`, `OFL-Orbitron.txt`,
-`OFL-Rajdhani.txt` and `OFL-ShareTechMono.txt`. The libraries built into the
+`OFL-Rajdhani.txt` and `OFL-ShareTechMono.txt`, in `LICENSES.zip`, in the
+Setup and in the portable zip. The libraries built into the
 executables have their own licences, collected in `THIRD-PARTY-NOTICES.txt`
-(next to this file); the releases ship it too.
+(next to this file); the releases ship it in the same three places.

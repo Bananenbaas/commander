@@ -13,8 +13,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
   under what comes next. Its disclaimer names Elgato and NZXT too.
 - The G703: the line after a save no longer says that the lighting changes
   when the mouse moves. Since 0.2.0-beta.2 the lighting shows at once.
+- A release has eight files, down from fourteen: the licence texts are in
+  `LICENSES.zip` and the command line for Windows and Linux in
+  `kb7screen-cli.zip`. Its notes are short: the highlights, the downloads
+  and, folded away, the checksums; the details stay in this file.
 
 ## [0.2.0-beta.2] - 2026-12-04
+
+### Highlights
+- G703: the logo and the scroll wheel show the right colours straight after a save.
+- Device test: pick several devices or all of them; one report file, one issue.
+- Device test: also reads an Elgato Stream Deck XL and NZXT Kraken coolers with a screen.
+- New: a guided write test for the Elgato Stream Deck XL.
 
 ### Added
 - The guided write test, `commander-writetest.exe` (Windows), for an Elgato

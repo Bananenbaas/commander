@@ -2,13 +2,15 @@ name: Release
 
 # A tag such as v0.1.0 or v0.1.0-beta.1 builds the executables, the Setup
 # and the portable zip, writes their SHA-256 checksums, submits them to
-# VirusTotal and publishes a GitHub release. A tag with a hyphen
-# (v0.1.0-beta.1) becomes a pre-release.
+# VirusTotal and publishes a GitHub release of eight files, with short
+# notes built from the "### Highlights" of that version in CHANGELOG.md.
+# A tag with a hyphen (v0.1.0-beta.1) becomes a pre-release.
 #
 # Three jobs, so that code signing can slot in between them later: build
 # (the executables), package (the Setup and the portable zip, on Windows)
-# and publish (checksums, VirusTotal, the release). The checksums are made
-# last, after anything that could change the files.
+# and publish (the two zips of loose files, checksums, VirusTotal, the
+# release). The checksums are made last, after anything that could change
+# the files.
 #
 # commander-windows-amd64.exe and SHA256SUMS.txt must stay in every
 # release under these names: every Commander out there updates from them.
@@ -177,13 +179,29 @@ jobs:
           path: dist
           merge-multiple: true
 
+      # Fewer loose files in a release: the licence texts go into one zip,
+      # the command line for both systems into another. Both are flat, with
+      # no folder inside. Artifacts do not keep file modes, so the Linux
+      # executable gets its bit back before zip stores it. The Setup and
+      # the portable zip already hold their own licence texts.
+      - name: Pack
+        working-directory: dist
+        run: |
+          zip -X LICENSES.zip LICENSE.txt OFL-BarlowCondensed.txt OFL-Orbitron.txt \
+            OFL-Rajdhani.txt OFL-ShareTechMono.txt THIRD-PARTY-NOTICES.txt
+          chmod 755 kb7screen-linux-amd64
+          zip -X kb7screen-cli.zip kb7screen-windows-amd64.exe kb7screen-linux-amd64 LICENSE.txt
+          unzip -Z LICENSES.zip
+          unzip -Z kb7screen-cli.zip
+          unzip -Z kb7screen-cli.zip kb7screen-linux-amd64 | grep -q '^-rwxr-xr-x'
+
       - name: Checksums
         working-directory: dist
         run: |
           version="${TAG#v}"
           sha256sum "Commander-Setup-${version}.exe" "Commander-Portable-${version}.zip" \
             commander-windows-amd64.exe commander-devicetest.exe commander-writetest.exe \
-            kb7screen-windows-amd64.exe kb7screen-linux-amd64 > SHA256SUMS.txt
+            kb7screen-cli.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Submit to VirusTotal
@@ -208,46 +226,13 @@ jobs:
             echo "- [\`${name}\`](https://www.virustotal.com/gui/file/${sum})" >> ../virustotal.md
           done < SHA256SUMS.txt
 
+      # The highlights of this version from CHANGELOG.md, the downloads and,
+      # folded away, the checksums and the VirusTotal links. Fails when the
+      # version has no "### Highlights".
       - name: Release notes
         run: |
-          version="${TAG#v}"
-          {
-            awk -v head="## [${version}]" '
-              index($0, head) == 1 { on = 1; next }
-              on && /^## \[/ { exit }
-              on { print }
-            ' CHANGELOG.md
-            echo
-            echo "## Downloads"
-            echo
-            echo "- Most users: the Setup."
-            echo "- No install: the portable zip."
-            echo "- Already running Commander: it updates itself."
-            echo "- \`commander-devicetest.exe\`: the device test, to help add a device."
-            echo "- \`commander-writetest.exe\`: the guided write test, for an Elgato Stream Deck XL."
-            echo
-            echo "| File | SHA-256 |"
-            echo "|---|---|"
-            while read -r sum name; do
-              echo "| \`${name}\` | \`${sum}\` |"
-            done < dist/SHA256SUMS.txt
-            echo
-            echo "The executables are not code-signed, so Windows SmartScreen may warn"
-            echo "before the first start. Check a download against its SHA-256:"
-            echo "\`Get-FileHash <file> -Algorithm SHA256\` (PowerShell) or \`sha256sum <file>\`."
-            echo
-            echo "\`LICENSE.txt\` is the licence of this software (GPL-2.0-or-later);"
-            echo "\`OFL-BarlowCondensed.txt\`, \`OFL-Orbitron.txt\`, \`OFL-Rajdhani.txt\` and \`OFL-ShareTechMono.txt\` are the licences of the title fonts built into the executables;"
-            echo "\`THIRD-PARTY-NOTICES.txt\` has the licences of the libraries built into them."
-            if [ -s virustotal.md ]; then
-              echo
-              echo "## VirusTotal"
-              echo
-              echo "Scans of these exact files (results can take a few minutes to appear):"
-              echo
-              cat virustotal.md
-            fi
-          } > notes.md
+          python3 .github/scripts/release_notes.py "${TAG}" CHANGELOG.md \
+            dist/SHA256SUMS.txt virustotal.md > notes.md
           cat notes.md
 
       - name: Publish
@@ -261,6 +246,4 @@ jobs:
             --title "${TAG}" --notes-file notes.md \
             "dist/Commander-Setup-${version}.exe" "dist/Commander-Portable-${version}.zip" \
             dist/commander-windows-amd64.exe dist/commander-devicetest.exe dist/commander-writetest.exe \
-            dist/kb7screen-windows-amd64.exe dist/kb7screen-linux-amd64 \
-            dist/SHA256SUMS.txt dist/LICENSE.txt dist/OFL-BarlowCondensed.txt \
-            dist/OFL-Orbitron.txt dist/OFL-Rajdhani.txt dist/OFL-ShareTechMono.txt dist/THIRD-PARTY-NOTICES.txt
+            dist/kb7screen-cli.zip dist/LICENSES.zip dist/SHA256SUMS.txt

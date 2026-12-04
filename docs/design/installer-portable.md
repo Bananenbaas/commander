@@ -194,6 +194,22 @@ The version in file names is the tag without its `v`. The zip is made with
 `System.IO.Compression.ZipFile`, which keeps the empty `config\` folder
 (`Compress-Archive` drops empty folders).
 
+### Release files since 2026-12-04
+
+From the release after v0.2.0-beta.2 on, the loose files are packed, so a
+release has eight files:
+
+| Asset | In `SHA256SUMS.txt` | Notes |
+|---|---|---|
+| `Commander-Setup-<version>.exe` | yes | the installer |
+| `Commander-Portable-<version>.zip` | yes | as above, licence texts included |
+| `commander-windows-amd64.exe` | yes | the bare exe; **the name must never change** (update path) |
+| `commander-devicetest.exe` | yes | the device test |
+| `commander-writetest.exe` | yes | the guided write test |
+| `kb7screen-cli.zip` | yes | `kb7screen-windows-amd64.exe`, `kb7screen-linux-amd64` (with its executable bit), `LICENSE.txt`; flat |
+| `LICENSES.zip` | no | `LICENSE.txt`, the four `OFL-*.txt`, `THIRD-PARTY-NOTICES.txt`; flat |
+| `SHA256SUMS.txt` | no | **the name must never change** (update path) |
+
 ## CI steps
 
 `release.yml` becomes three jobs, so signing can slot in between them later.
@@ -458,6 +474,16 @@ required, to buy a licence. No conditions on the installers it builds.
   at its root; the step fails when the zip has no `config/` entry.
   `SHA256SUMS.txt` lists the Setup, the zip and the four executables, not
   the licence texts, as before.
+- **Release, 2026-12-04.** From the release after v0.2.0-beta.2 on, a
+  release has eight files, not fourteen: the publish job packs the licence
+  texts into `LICENSES.zip` and the two `kb7screen` executables with
+  `LICENSE.txt` into `kb7screen-cli.zip`. `SHA256SUMS.txt` lists the Setup,
+  the portable zip, the three Commander executables and
+  `kb7screen-cli.zip`. The Setup and the portable zip keep their loose
+  licence texts. The notes are short and built by
+  `.github/scripts/release_notes.py` from the `### Highlights` of the
+  version in `CHANGELOG.md`. See the table "Release files since
+  2026-12-04" above.
 
 Still open:
 

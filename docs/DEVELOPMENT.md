@@ -266,8 +266,11 @@ ISCC /DAppVersion=0.2.0 /DAppNumVersion=0.2.0.0 /DSourceDir=<full path of dist> 
 
 A release is made by pushing a tag `vX.Y.Z` (or `vX.Y.Z-beta.N` for a
 pre-release) on a commit of `main` whose `CHANGELOG.md` has a section
-`## [X.Y.Z…] - date`. `.github/workflows/release.yml` then runs three jobs,
-so that code signing can slot in between them later:
+`## [X.Y.Z…] - date`. That section starts with `### Highlights`: at most
+five bullets of one line each, in plain words for users. The release notes
+are built from them; the rest of the section is the detail the notes link
+to. `.github/workflows/release.yml` then runs three jobs, so that code
+signing can slot in between them later:
 
 1. **build** (Ubuntu): tests, writes the tag into the version information,
    builds the executables with the version stamped in
@@ -277,11 +280,26 @@ so that code signing can slot in between them later:
    copy), compiles `Commander-Setup-<version>.exe` and builds
    `Commander-Portable-<version>.zip` with `System.IO.Compression.ZipFile`,
    which keeps the empty `config\` folder.
-3. **publish** (Ubuntu): writes `SHA256SUMS.txt` over the Setup, the zip
-   and the executables, submits them to VirusTotal when the repository
-   secret `VIRUSTOTAL` (a VirusTotal API key) is set, and publishes the
-   GitHub release with the changelog section, the checksums and the
-   VirusTotal links as its notes.
+3. **publish** (Ubuntu): packs the licence texts into `LICENSES.zip` and
+   the two `kb7screen` executables with `LICENSE.txt` into
+   `kb7screen-cli.zip` (both flat, the Linux file with its executable
+   bit), writes `SHA256SUMS.txt`, submits the files it lists to VirusTotal
+   when the repository secret `VIRUSTOTAL` (a VirusTotal API key) is set,
+   writes the notes and publishes the GitHub release.
+
+A release has exactly eight files: `Commander-Setup-<version>.exe`,
+`Commander-Portable-<version>.zip`, `commander-windows-amd64.exe`,
+`commander-devicetest.exe`, `commander-writetest.exe`, `kb7screen-cli.zip`,
+`LICENSES.zip` and `SHA256SUMS.txt`. `SHA256SUMS.txt` lists the first six.
+The Setup and the portable zip carry the licence texts themselves, loose,
+next to the program.
+
+The notes come from `.github/scripts/release_notes.py` (tested in
+`tests/test_release_notes.py`): the bullets under `### Highlights`, a link
+to `CHANGELOG.md` at the tag, which download is for whom, and, folded
+away, the checksums and the VirusTotal links. The script fails, and with
+it the release, when the version's section has no `### Highlights` with
+bullets.
 
 `<version>` is the tag without its `v`. The executables are not
 code-signed.

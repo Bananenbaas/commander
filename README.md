@@ -51,8 +51,8 @@ builds for Linux, but has not been run on a keyboard there.
 
 Ready-built programs are on the
 [releases page](https://github.com/Bananenbaas/commander/releases), built by
-GitHub Actions from this repository. Each release lists the SHA-256 of every
-file and links to its VirusTotal scan.
+GitHub Actions from this repository. Each release lists the SHA-256 of its
+downloads and links to their VirusTotal scans, folded away under its notes.
 
 - `Commander-Setup-<version>.exe`: Commander with an installer. Most
   users: the Setup.
@@ -65,8 +65,11 @@ file and links to its VirusTotal scan.
   Deck XL (see [The write test](#the-write-test)).
 - `commander-windows-amd64.exe`: Commander as a bare exe, as before. Already
   running Commander: it updates itself.
-- `kb7screen-windows-amd64.exe`, `kb7screen-linux-amd64`: the command line
-  for the KB7.
+- `kb7screen-cli.zip`: the command line for the KB7, for Windows
+  (`kb7screen-windows-amd64.exe`) and Linux (`kb7screen-linux-amd64`).
+- `LICENSES.zip`: the licence of the programs and those of the fonts and
+  libraries built into them. The Setup and the portable zip hold them too.
+- `SHA256SUMS.txt`: the SHA-256 of each download above.
 
 The programs are not code-signed yet, so Windows SmartScreen may warn before
 the first start. How to set Commander up is in
