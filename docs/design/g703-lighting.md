@@ -442,8 +442,9 @@ seemed to show it working did not hold. Measured on the mouse on
 
 - After a profile write and a select the mouse shows entries 0 and 1 on
   each other's lamps until it has rested about a minute and is touched.
-  The same happens when G HUB's own save sequence is replayed with its
-  timing, so it is not something in the way Commander writes.
+  The same happens when the save sequence of capture 73 is replayed with
+  its timing. That sequence turned out to be Commander's own save, not
+  G HUB's, so it says nothing about how G HUB saves.
 - A zone effect sent while the mouse is in onboard mode does nothing
   visible: not 0.3 seconds after the select, not 1.5 seconds after it,
   not a minute later.
@@ -458,8 +459,9 @@ and straight back to onboard (`8100` function 1 with `02`, then with
 `01`). The lamps are right at once. Seen three times: twice with a
 scratch tool, with different colours and 300 ms between the two requests,
 and once with a test build of Commander with no wait between them. For an
-instant the lamps can show the other way round. G HUB makes the same two
-mode changes each time it hands the mouse back.
+instant the lamps can show the other way round. G HUB sets the same
+two modes, but apart: onboard when it hands the mouse back, host when it
+takes the mouse again (captures 72 and 73).
 
 ### As built: the reload
 

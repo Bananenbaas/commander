@@ -85,7 +85,8 @@ var ErrHostMode = errors.New("hidpp: the mouse may be in host mode")
 
 // ReloadProfile makes the mouse load its profile again: the onboard mode
 // set to host and straight back to onboard (function 1 with 02, then with
-// 01), as G HUB does each time it hands the mouse back. On our G703 this
+// 01). G HUB sets the same two modes, but apart: onboard when it hands
+// the mouse back, host when it takes it again. On our G703 this
 // puts the lamps right at once after a profile write and a select
 // (measured 2026-12-04); for an instant they can show the other way round.
 // Call it only while the mouse is in onboard mode.

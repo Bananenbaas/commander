@@ -9,8 +9,8 @@ import (
 )
 
 // reload makes the mouse load its profile again after a select: the
-// onboard mode to host and straight back (hidpp.ReloadProfile), as G HUB
-// does when it hands the mouse back. After a profile write and a select
+// onboard mode to host and straight back (hidpp.ReloadProfile). G HUB
+// sets the same two modes, but apart. After a profile write and a select
 // our G703 shows LED entries 0 and 1 on each other's lamps until it has
 // rested about a minute and is touched; this puts them right at once
 // (measured on 2026-12-04). It is called only after a save or a restore
