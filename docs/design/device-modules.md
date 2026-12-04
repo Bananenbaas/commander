@@ -691,9 +691,10 @@ was moved in part. The reasons, in the design's own terms:
   DisplayPad, as decision 4 says: a module's switch shows as soon as that
   module is moved.
 
-## Phase 3: design (2026-12-05, proposed)
+## Phase 3: design (2026-12-05)
 
-Status: proposed, not approved, nothing built. It replaces the plan of
+Status: approved on 2026-12-05 with the texts below, nothing built yet.
+It replaces the plan of
 "3. KB7 (last, own branch)" above where the two differ. The branch of its
 own and the checklist on the keyboard stay.
 
@@ -777,6 +778,10 @@ never see a keyboard that is not there.
   keyboard unplugged too. The DisplayPad's loop already works it out for
   itself; it now reports it, and the window takes it from the first device
   that has it, the KB7 first. With no device that follows, there is none.
+  That fixed order (the KB7, then the DisplayPad) is for now only: with
+  more devices the user must be able to choose the device that is asked,
+  as "Follow the profile of" lets the user choose the one that leads. It
+  is built so that the order comes from one place.
 - **Window.** The KB7's sidebar item, its target for moving buttons, and
   its row on the game profile pages are drawn only when it is listed. The
   window opens on the KB7 when listed, else on the first listed device,
@@ -814,7 +819,7 @@ Approved on 2026-12-02 and used as they are:
 | Sidebar, every device off | No devices switched on. Switch one on in Settings. |
 | Tray tooltip, KB7 off | Commander (and what other devices add) |
 
-New, to be approved:
+New, approved on 2026-12-05:
 
 | Place | Text |
 |---|---|
