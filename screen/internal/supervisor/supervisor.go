@@ -9,6 +9,13 @@
 // loop is started and nothing is applied, so nothing opens the keyboard; the
 // requests are still carried out as far as they need no keyboard.
 //
+// While the KB7 is switched off (Options.Off, SwitchOff) there is no loop
+// either, and every request that would load the configuration for the
+// keyboard or open the keyboard is dropped: a reload, an Apply, the work for
+// the defaults and the factory reset. The locks are kept, so kb7screen stays
+// refused. SwitchOn is a reload that starts from nothing: no profile to
+// resume, and the keyboard is compared with the layout again.
+//
 // A Supervisor holds the per-user lock and the folder's run lock from New
 // until Serve returns. Requests come from its methods (Reload, Apply, Stop,
 // and RestoreDefaults, PutProfilesBack, KeepAsIs and SaveDefaultsAgain for
@@ -86,6 +93,10 @@ const (
 	// keyboard: its defaults were restored, or it was kept as it is, and
 	// nothing opens it until the Commander profiles are put back.
 	Resting
+	// Off: no loop runs and no work for the keyboard is carried out, because
+	// the KB7 is switched off: Commander does not look for it. Rest and
+	// Changed stay in the state as the folder has them.
+	Off
 )
 
 func (p Phase) String() string {
@@ -102,6 +113,8 @@ func (p Phase) String() string {
 		return "stopped"
 	case Resting:
 		return "resting"
+	case Off:
+		return "off"
 	}
 	return fmt.Sprintf("phase %d", int(p))
 }
@@ -250,6 +263,9 @@ type Options struct {
 	// its SwitchTo carries out a "Switch game profile" step of the real
 	// loop's executor. Nil: only games switch the game profile.
 	Switch *gameswitch.Switch
+	// Off starts the supervisor with the KB7 switched off: Serve loads
+	// nothing, starts no loop and reports Off, until SwitchOn.
+	Off bool
 }
 
 const defaultPoll = 2 * time.Second
@@ -282,7 +298,42 @@ const (
 	opKeepAsIs
 	opSaveAgain
 	opFactoryReset
+	opSwitchOff
+	opSwitchOn
 )
+
+func (o op) String() string {
+	switch o {
+	case opReload:
+		return "reload"
+	case opApply:
+		return "save to the KB7"
+	case opStop:
+		return "stop"
+	case opRestoreDefaults:
+		return "restore default settings"
+	case opPutProfilesBack:
+		return "restore Commander settings"
+	case opKeepAsIs:
+		return "keep the KB7 as it is"
+	case opSaveAgain:
+		return "save the KB7 as it is now as its default settings"
+	case opFactoryReset:
+		return "factory reset the KB7"
+	case opSwitchOff:
+		return "switch off the KB7"
+	case opSwitchOn:
+		return "switch on the KB7"
+	}
+	return fmt.Sprintf("request %d", int(o))
+}
+
+// queued is a request in the queue. done, when not nil, is closed once Serve
+// has carried the request out or dropped it, and when Serve ends before that.
+type queued struct {
+	op   op
+	done chan struct{}
+}
 
 // loopRun is a running loop.
 type loopRun struct {
@@ -331,8 +382,17 @@ type Supervisor struct {
 	served atomic.Bool
 
 	qmu   sync.Mutex
-	queue []op
+	queue []queued
 	wake  chan struct{} // signalled when queue grows
+	// over is set once Serve has returned, or Close was called in its place:
+	// nothing carries out a request any more, so nobody is left waiting for
+	// one. Guarded by qmu.
+	over bool
+
+	// off says that the KB7 is switched off (Phase Off): no loop is started
+	// and no work for the keyboard is carried out. Used by Serve's goroutine
+	// only, and by New before it.
+	off bool
 
 	smu      sync.Mutex
 	state    State
@@ -428,6 +488,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 		positions: o.Positions,
 		poll:      o.Poll,
 		version:   o.Version,
+		off:       o.Off,
 		wake:      make(chan struct{}, 1),
 		state:     State{Phase: Starting, Run: noStatus},
 		now:       time.Now,
@@ -493,6 +554,7 @@ func (s *Supervisor) Close() error {
 	if !s.served.CompareAndSwap(false, true) {
 		return nil
 	}
+	s.endQueue()
 	return s.release()
 }
 
@@ -564,32 +626,84 @@ func (s *Supervisor) FactoryReset() { s.push(opFactoryReset) }
 // Stop asks Serve to stop the loop and return.
 func (s *Supervisor) Stop() { s.push(opStop) }
 
+// SwitchOff asks Serve to stop using the keyboard while Commander keeps
+// running: the loop is stopped as a reload stops it, the profile it would
+// resume and the comparison with the layout are forgotten, and the state
+// becomes Off. From then on no loop is started and no work for the keyboard
+// is carried out, so nothing opens it, until SwitchOn. It waits its turn
+// behind an Apply or work for the defaults that runs, which is never cut
+// short. Rest and Changed stay as they are, in the state and in the folder.
+//
+// The channel returned is closed once Serve has carried the request out, and
+// also when Serve has ended, or ends, without doing so.
+func (s *Supervisor) SwitchOff() <-chan struct{} { return s.pushWait(opSwitchOff) }
+
+// SwitchOn asks Serve to use the keyboard again after SwitchOff, or after a
+// start with Options.Off: a reload, with nothing kept from before. While the
+// KB7 is not off it does nothing. The channel returned is as that of
+// SwitchOff.
+func (s *Supervisor) SwitchOn() <-chan struct{} { return s.pushWait(opSwitchOn) }
+
 func (s *Supervisor) push(o op) {
 	s.qmu.Lock()
-	s.queue = append(s.queue, o)
+	s.queue = append(s.queue, queued{op: o})
 	s.qmu.Unlock()
+	s.wakeUp()
+}
+
+// pushWait queues o and returns a channel that is closed once Serve is done
+// with it; it is closed already when nothing serves any more.
+func (s *Supervisor) pushWait(o op) <-chan struct{} {
+	done := make(chan struct{})
+	s.qmu.Lock()
+	if s.over {
+		s.qmu.Unlock()
+		close(done)
+		return done
+	}
+	s.queue = append(s.queue, queued{op: o, done: done})
+	s.qmu.Unlock()
+	s.wakeUp()
+	return done
+}
+
+func (s *Supervisor) wakeUp() {
 	select {
 	case s.wake <- struct{}{}:
 	default:
 	}
 }
 
+// endQueue lets go of everyone who waits for a queued request: nothing
+// carries one out any more.
+func (s *Supervisor) endQueue() {
+	s.qmu.Lock()
+	defer s.qmu.Unlock()
+	s.over = true
+	for _, q := range s.queue {
+		if q.done != nil {
+			close(q.done)
+		}
+	}
+	s.queue = nil
+}
+
 // stopNext reports whether the next queued request is a stop.
 func (s *Supervisor) stopNext() bool {
 	s.qmu.Lock()
 	defer s.qmu.Unlock()
-	return len(s.queue) > 0 && s.queue[0] == opStop
+	return len(s.queue) > 0 && s.queue[0].op == opStop
 }
 
-func (s *Supervisor) pop() (op, bool) {
+func (s *Supervisor) pop() (queued, bool) {
 	s.qmu.Lock()
 	defer s.qmu.Unlock()
 	if len(s.queue) == 0 {
-		return 0, false
+		return queued{}, false
 	}
-	o := s.queue[0]
+	q := s.queue[0]
 	s.queue = s.queue[1:]
-	return o, true
+	return q, true
 }
 
 // update changes the state with fn and reports it when fn returns true.
@@ -772,6 +886,7 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 			err = fmt.Errorf("giving back the locks: %w", rerr)
 		}
 	}()
+	defer s.endQueue()
 	defer func() {
 		s.stopLoop()
 		s.update(func(st *State) bool {
@@ -804,8 +919,14 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 		st.Changed, st.ChangedBy = reason != "", reason
 		return false
 	})
-	s.set(State{Phase: Starting, Run: noStatus})
-	s.reload(ctx)
+	if s.off {
+		// Nothing is loaded and no loop starts: the KB7 is switched off.
+		s.logf("the KB7 is switched off: Commander does not look for it")
+		s.set(State{Phase: Off, Run: noStatus})
+	} else {
+		s.set(State{Phase: Starting, Run: noStatus})
+		s.reload(ctx)
+	}
 	tick := time.NewTicker(s.poll)
 	defer tick.Stop()
 	for !s.runQueue(ctx) {
@@ -843,29 +964,76 @@ func (s *Supervisor) runQueue(ctx context.Context) bool {
 		if ctx.Err() != nil {
 			return true
 		}
-		o, ok := s.pop()
+		q, ok := s.pop()
 		if !ok {
 			return false
 		}
-		switch o {
-		case opStop:
+		if q.op == opStop {
 			s.logf("stopping")
 			return true
-		case opReload:
-			s.reload(ctx)
-		case opApply, opPutProfilesBack, opRestoreDefaults, opKeepAsIs, opSaveAgain, opFactoryReset:
-			if why := s.overtaken(o); why != "" {
-				s.logf("%s", why)
-				continue
-			}
-			if _, ok := jobOf(o); ok {
-				s.startDefaults(ctx, o)
-			} else {
-				s.startApply(ctx, o)
-			}
+		}
+		s.carryOut(ctx, q.op)
+		if q.done != nil {
+			close(q.done)
 		}
 	}
 	return false
+}
+
+// carryOut carries out request o, which is not a stop. An Apply and work
+// for the defaults have only begun when it returns.
+func (s *Supervisor) carryOut(ctx context.Context, o op) {
+	switch o {
+	case opSwitchOff:
+		s.switchOff()
+	case opSwitchOn:
+		s.switchOn(ctx)
+	case opReload:
+		if s.off {
+			s.logf("reload: not carried out, the KB7 is switched off")
+			return
+		}
+		s.reload(ctx)
+	case opApply, opPutProfilesBack, opRestoreDefaults, opKeepAsIs, opSaveAgain, opFactoryReset:
+		if why := s.overtaken(o); why != "" {
+			s.logf("%s", why)
+			return
+		}
+		if _, ok := jobOf(o); ok {
+			s.startDefaults(ctx, o)
+		} else {
+			s.startApply(ctx, o)
+		}
+	}
+}
+
+// switchOff stops the loop and forgets what Commander knew of the keyboard:
+// the profile the next loop would resume, and that the keyboard was compared
+// with the layout. While off the keyboard may be used by hand or by other
+// software, so after switching on the first connect is compared again and no
+// profile is taken to be the active one.
+func (s *Supervisor) switchOff() {
+	if s.off {
+		return
+	}
+	s.logf("switching off the KB7")
+	s.stopLoop()
+	s.off = true
+	s.resume, s.resumeName = nil, ""
+	s.compared.Store(false)
+	s.update(func(*State) bool { s.lastRun = noStatus; return false })
+	s.set(State{Phase: Off, Run: noStatus})
+}
+
+// switchOn ends Off with a reload: the configuration is loaded and the loop
+// started, or the state becomes Resting or Failed, as at the start of Serve.
+func (s *Supervisor) switchOn(ctx context.Context) {
+	if !s.off {
+		return
+	}
+	s.logf("switching on the KB7")
+	s.off = false
+	s.reload(ctx)
 }
 
 // overtaken says why request o is not carried out, "" when it is. It looks
@@ -875,7 +1043,15 @@ func (s *Supervisor) runQueue(ctx context.Context) bool {
 // dropped once that notice is gone, so that asking twice does not empty the
 // ledger of a keyboard that holds the layout, or apply everything twice.
 // At rest PutProfilesBack is what ends the rest and is always carried out.
+//
+// While the KB7 is switched off nothing is carried out. That is looked at
+// first, and here for every request that would open the keyboard, so that no
+// request has a way around it: PutProfilesBack would otherwise end the rest
+// before it applies.
 func (s *Supervisor) overtaken(o op) string {
+	if s.off {
+		return o.String() + ": not carried out, the KB7 is switched off"
+	}
 	st := s.current()
 	switch o {
 	case opKeepAsIs:
@@ -948,6 +1124,12 @@ func (s *Supervisor) reload(ctx context.Context) {
 // Resting instead. forDefaults says that errMsg and note are the outcome of
 // work for the defaults.
 func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg, note string, forDefaults bool) {
+	if s.off {
+		// Switched off: no loop, whatever asked for one.
+		s.resume = nil
+		s.set(State{Phase: Off, Run: noStatus})
+		return
+	}
 	if s.resting() {
 		s.resume = nil
 		if errMsg == "" {
