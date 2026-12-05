@@ -4,8 +4,8 @@ Status: approved on 2026-12-02, with the decisions
 and the added texts at the end. Phase 1 (the golden test, the interface,
 the registry, the switches, renaming and the DisplayPad's move) and phase 2
 (the G703's module) are built, and so are steps 1 to 5 of phase 3 (the KB7's
-module, designed in "Phase 3: design" below); see "As built". Phase 3 is
-not merged: its checklist on the keyboard has not been run.
+module, designed in "Phase 3: design" below); see "As built". The
+checklist of phase 3 was run on a real KB7 on 2026-12-05.
 
 ## Intent
 
@@ -673,11 +673,30 @@ Added texts, approved:
 
 ### Phase 3 (2026-12-05): the KB7, as built
 
-Steps 1 to 5 of "Phase 3: design" below are built on a branch of their
-own. Everything here is tested against fakes only: no keyboard was opened
-while building, and step 6, the checklist on the keyboard, is still to be
-run. Until it is, nothing below is known to work on a real KB7, and the
-branch is not merged.
+Steps 1 to 5 of "Phase 3: design" below are built, with tests against
+fakes: no keyboard was opened while building. Step 6, the checklist on the
+keyboard, was run on a real KB7 on 2026-12-05 with a DisplayPad and a G703
+connected:
+
+- With everything on, Commander behaves as before.
+- Switching off asks first; after it the keyboard shows its stored
+  lighting and the KB7 is in neither the window nor the tray menu.
+- While off, a profile change on the keyboard and a save of a game profile
+  reach nothing: the log has "reload: not carried out, the KB7 is switched
+  off", and no file of the KB7 is written.
+- Switching on starts the loop as a start of Commander does: with no game
+  running the keyboard goes to Desktop's profile, whatever profile it was
+  put on by hand while off.
+- A save right after switching on lands in full.
+- Switching off while a save runs could not be tried from the window: the
+  work dialog keeps the user on the page until the save has ended. The
+  refusal itself is tested against fakes only.
+- A start with the KB7 off opens no keyboard; the DisplayPad and the G703
+  work and the active game profile follows the DisplayPad.
+- At rest, switching off and on keeps the rest and sends nothing.
+
+The tray's tooltip, and a folder without files of the KB7, were not part
+of that run.
 
 - **Supervisor** (`internal/supervisor`). A phase `Off`, `Options.Off` to
   start in it, and `SwitchOff` and `SwitchOn`, which go through the queue
@@ -787,8 +806,8 @@ Known limits:
 ## Phase 3: design (2026-12-05)
 
 Status: approved on 2026-12-05 with the texts below. Steps 1 to 5 of the
-order of building are built, against fakes only (see "Phase 3 (2026-12-05):
-the KB7, as built" above); step 6, the checklist on the keyboard, is open.
+order of building are built, and step 6, the checklist on the keyboard, was
+run on 2026-12-05 (see "Phase 3 (2026-12-05): the KB7, as built" above).
 It replaces the plan of
 "3. KB7 (last, own branch)" above where the two differ. The branch of its
 own and the checklist on the keyboard stay.
