@@ -104,11 +104,15 @@ func TestNewFolderHasNoKB7Files(t *testing.T) {
 		t.Fatal("game profiles and DisplayPad buttons count as a KB7's")
 	}
 	for name, make := range map[string]func(dir string) error{
-		"a layout":             func(dir string) error { return os.WriteFile(filepath.Join(dir, "kb7-1.toml"), []byte("profile = 0\n"), 0o600) },
-		"kb7/":                 func(dir string) error { return os.MkdirAll(filepath.Join(dir, "kb7"), 0o700) },
-		"the record of writes": func(dir string) error { return os.WriteFile(filepath.Join(dir, access.LedgerName), []byte("{}"), 0o600) },
-		"the rest marker":      func(dir string) error { return defaults.SetRest(dir, defaults.RestDefaults) },
-		"the changed marker":   func(dir string) error { return defaults.SetChanged(dir, defaults.ChangedFound) },
+		"a layout": func(dir string) error {
+			return os.WriteFile(filepath.Join(dir, "kb7-1.toml"), []byte("profile = 0\n"), 0o600)
+		},
+		"kb7/": func(dir string) error { return os.MkdirAll(filepath.Join(dir, "kb7"), 0o700) },
+		"the record of writes": func(dir string) error {
+			return os.WriteFile(filepath.Join(dir, access.LedgerName), []byte("{}"), 0o600)
+		},
+		"the rest marker":    func(dir string) error { return defaults.SetRest(dir, defaults.RestDefaults) },
+		"the changed marker": func(dir string) error { return defaults.SetChanged(dir, defaults.ChangedFound) },
 	} {
 		dir := gamesOnly(t)
 		if err := make(dir); err != nil {
