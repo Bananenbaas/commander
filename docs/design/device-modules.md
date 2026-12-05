@@ -3,8 +3,9 @@
 Status: approved on 2026-12-02, with the decisions
 and the added texts at the end. Phase 1 (the golden test, the interface,
 the registry, the switches, renaming and the DisplayPad's move) and phase 2
-(the G703's module) are built; see "As built". The KB7 has not moved, and
-"As built" says why it was not moved together with the G703.
+(the G703's module) are built, and so are steps 1 to 5 of phase 3 (the KB7's
+module, designed in "Phase 3: design" below); see "As built". Phase 3 is
+not merged: its checklist on the keyboard has not been run.
 
 ## Intent
 
@@ -670,30 +671,124 @@ Added texts, approved:
   `followDevices` is left out of the comparison like `status`, `tone` and
   `modules`, and has a test of its own.
 
-### Phase 3: the KB7, not built
+### Phase 3 (2026-12-05): the KB7, as built
 
-The KB7 was not moved in the pass that built phase 2, and nothing of it
-was moved in part. The reasons, in the design's own terms:
+Steps 1 to 5 of "Phase 3: design" below are built on a branch of their
+own. Everything here is tested against fakes only: no keyboard was opened
+while building, and step 6, the checklist on the keyboard, is still to be
+run. Until it is, nothing below is known to work on a real KB7, and the
+branch is not merged.
 
-- The design puts this move on a branch of its own, merged only after a
-  checklist on the keyboard, one step at a time. That checklist needs the
-  keyboard; it cannot be replaced by tests.
-- A KB7 that can be switched off needs every one of these at once: the
-  per-user lock out of `supervisor.New` (with `newWithRetry` after an
-  update), a supervisor that can stop and start its loop while Commander
-  keeps running (today the end of `Serve` is the end of Commander), the
-  tray's tooltip, balloons and two menu items from a `Tray` capability, the
-  KB7's status strings moved from `app.js` to Go byte for byte, the window
-  opening on another page when the KB7 is off, and the game profile pages
-  without a KB7 row. A switch that does only some of these would leave a
-  KB7 that is off but still opened, or a window that still shows it.
-- Until then the Devices section shows a switch for the G703 and the
-  DisplayPad, as decision 4 says: a module's switch shows as soon as that
-  module is moved.
+- **Supervisor** (`internal/supervisor`). A phase `Off`, `Options.Off` to
+  start in it, and `SwitchOff` and `SwitchOn`, which go through the queue
+  and give a channel that closes when the supervisor came to the request,
+  or when `Serve` ended or `Close` ran. Switch off stops the loop as a
+  reload does, forgets the profile it would resume, its name and what it
+  compared with the keyboard, drops the last status, and reports `Off`.
+  Switch on does nothing unless off, and is a reload otherwise. While off,
+  one check each stands in front of starting the loop, in front of a
+  reload, and in front of every keyboard job (save, restore the default
+  settings, restore the Commander settings, keep as it is, save the
+  default settings again, factory reset); a job that was queued before the
+  switch is dropped with a log line. The rest marker is neither read nor
+  cleared by the switch. The locks, `Serve`, the request file, Quit and
+  `newWithRetry` did not change.
+- **The module** (`internal/modules/kb7`, id `kb7`, `Order` 10, first in
+  the list) opens nothing itself. `Start` asks the supervisor to switch on
+  and `Stop` asks it to switch off, through a new `Host.Keyboard`
+  (`module.Switcher`). Commander makes the supervisor with
+  `Options.Off` when the module is off at start, so a KB7 that is switched
+  off is not opened from the first moment.
+- **Control: the gate.** `kb7Listed` is true while the module is on, the
+  supervisor is not `Off`, and the KB7 is known. While it is false the
+  state has no KB7 entry in `devices`, an empty keyboard, no phase, status,
+  error or progress, no profiles and no KB7 screen timeout; the KB7's
+  calls (profiles, lighting, mixer, screen, default settings, factory
+  reset, a button move to or from the KB7) are refused; a save of a shared
+  file that would ask for an upload asks for a reload instead; and
+  "Follow the profile of" offers no device. A test runs the same calls
+  against a Commander whose KB7 is off, in seven states of the supervisor,
+  and against one that never had a KB7, and compares the answers.
+- **Known.** A brand-new configuration folder is empty: the installer's
+  setup only makes the folder, and Commander writes nothing into it at
+  start (read in the code, not measured on a fresh install). So the rule
+  is: the KB7 is known once Commander reached it in this process (the loop
+  reported one of its profiles), or once the folder has a file of the KB7: a
+  layout (a `.toml` file directly in the folder), `kb7/`, `defaults/`, or
+  the ledger of what was sent. `games/` and `displaypad/` do not count.
+- **Refusal.** `setDevice` refuses to switch the KB7 off while the
+  supervisor's phase is `Applying` (a save, or a job for the default
+  settings), with the approved sentence, before the switch is saved.
+- **The active game profile.** `displaypad.Status` gained `Game`, the name
+  of the active game profile while the DisplayPad is in use ("" for
+  Desktop), reported at start, after every switch and after a reload. The
+  state has a new field `activeGame`: the device that follows now and the
+  game profile's name, or null while none follows. `control` works it out
+  from one list, `followOrder` (the KB7, then the DisplayPad), which is the
+  one place that order lives. The window reads only that field.
+- **Window.** The KB7's sidebar item (the four hand-made lines, unchanged,
+  inside one condition), its page, its button target and its row on a game
+  profile's page are drawn only while the state lists it. The window opens
+  on the KB7's page when listed, else on the first listed device module,
+  else on Settings, and falls back the same way when the page it is on can
+  no longer show. Switching the KB7 off in Settings asks first. The
+  sidebar's Devices shows one of the two approved lines while it lists
+  nothing. The status at the top is the game profile alone while the KB7
+  is not listed. "Follow the profile of" stays, with its new explanation,
+  or the line that no device has profiles of its own.
+- **Tray.** While the KB7 is not listed the tooltip is "Commander" and the
+  batteries' part, the error icon and the blinking antenna are off, no
+  balloon shows (also none for the switch itself, in either direction),
+  and "Save to the KB7" and "Restore Commander settings" are not in the
+  menu.
+
+What differs from the design, and why:
+
+- **The module does not wait at `Start`.** The modules start before
+  `Serve` runs, so a `Start` that waited for the supervisor's answer would
+  never return at boot. `Stop` waits, up to the registry's wait, so a
+  switch off answers after the loop has stopped.
+- **The gate also asks the supervisor's phase.** The design names the
+  module's switch and "known". With the phase in it, the window and the
+  tray show nothing of the KB7 either while the supervisor is off for any
+  other reason than the switch.
+- **A save that would upload reloads instead of doing nothing.** The
+  reload in Commander is the supervisor's and the device modules'
+  together, so dropping it would leave the DisplayPad on the old files.
+  The supervisor does nothing with it while off.
+- **A game profile's page.** While the gate is closed `gameProfile` lists
+  no KB7 profiles, and a save makes no empty KB7 layout for the slot the
+  game profile names (`store.GameEdit.NoLayout`): no KB7 file is written
+  while the KB7 is off, and a user without one does not get one by saving
+  a game profile. The KB7 profile a game profile names is sent back as it
+  came.
+- **The active game profile is a field of the state**, not of the
+  DisplayPad's own state, so that the order of the devices is in Go and in
+  one place.
+- **The refusal of a KB7 call** while the gate is closed is an error with
+  the words "the KB7 is not available", as the DisplayPad's calls answer
+  for a DisplayPad that is off. The window makes no such call while the
+  KB7 is not listed, so a user does not read it.
+- **"None of the devices that are switched on has profiles of its own."**
+  stands in the place of the explanation, not under it: the explanation
+  speaks of "that device", and there is none to choose.
+
+Known limits:
+
+- "Reached in this process" is not kept between runs. A user with a KB7
+  whose folder has no KB7 file yet sees it in each run only once it is
+  connected.
+- A save of a game profile in a folder that still has layouts with
+  `switch_when_running` runs the migration, which rewrites those layouts,
+  also while the KB7 is off. Nothing is sent to the keyboard.
+- The golden file did not change. `activeGame` is left out of the
+  comparison, like `modules`, and has tests of its own.
 
 ## Phase 3: design (2026-12-05)
 
-Status: approved on 2026-12-05 with the texts below, nothing built yet.
+Status: approved on 2026-12-05 with the texts below. Steps 1 to 5 of the
+order of building are built, against fakes only (see "Phase 3 (2026-12-05):
+the KB7, as built" above); step 6, the checklist on the keyboard, is open.
 It replaces the plan of
 "3. KB7 (last, own branch)" above where the two differ. The branch of its
 own and the checklist on the keyboard stay.

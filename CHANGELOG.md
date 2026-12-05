@@ -6,7 +6,32 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Settings, Devices: the KB7 has a switch, first in the list. Switched off,
+  Commander stops using the keyboard and does not look for it, and the KB7
+  is not in the sidebar, on the game profile pages, among the places a
+  button can be moved to, in "Follow the profile of" or in the tray.
+  Switching off asks first, and is refused while Commander saves to the
+  KB7. Its files are kept. Switched on again, Commander reads the keyboard
+  anew and keeps nothing of what it knew before.
+- Commander without a KB7: a KB7 that was never connected and has no files
+  in the configuration folder shows nowhere in the window or the tray. It
+  appears once it is connected.
+- The sidebar says so when no device is switched on, or when none has been
+  found yet.
+
 ### Changed
+- The active game profile also shows without the KB7: the DisplayPad
+  reports it too, so the sidebar and the status at the top follow the game
+  that runs while the KB7 is unplugged, switched off or not there.
+- The window opens on the KB7's page when the KB7 is listed, else on the
+  first device in the sidebar, else on Settings.
+- Settings, "Follow the profile of": its explanation no longer names the
+  KB7, and it says so when none of the devices that are switched on has
+  profiles of its own.
+- The tray: while the KB7 is switched off or was never seen, the tooltip is
+  "Commander" with the batteries, and "Save to the KB7" and "Restore
+  Commander settings" are not in the menu.
 - The project site follows 0.2.0-beta.3: the G703's idle times, the
   Logitech LampArray Service, the battery in Commander's own icon and the
   device switches in Settings. Its G703 known issue is spelled out, as the
