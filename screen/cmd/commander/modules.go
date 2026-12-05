@@ -6,13 +6,19 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/modules/displaypad"
+	"github.com/Bananenbaas/commander/screen/internal/modules/kb7"
 	"github.com/Bananenbaas/commander/screen/internal/modules/logitech"
 )
 
 // modules are the device modules built in: the only place that names
 // them. Taking one out is deleting its line, its import and its folder
-// under internal/modules/. The KB7 is not a module yet.
-var modules = []module.Module{logitech.Module{}, displaypad.Module{}}
+// under internal/modules/. The KB7's module is its switch alone: its loop
+// and its window calls are still the core's (docs/design/device-modules.md).
+var modules = []module.Module{kb7.Module{}, logitech.Module{}, displaypad.Module{}}
+
+// kb7On reports whether the KB7's module is switched on: the supervisor
+// starts with the keyboard off when it is not.
+func kb7On(reg *module.Registry) bool { return reg.On(kb7.ID) }
 
 // newRegistry is the registry of the modules built in, with the switches
 // and names of settings.toml; when those cannot be read, every module is

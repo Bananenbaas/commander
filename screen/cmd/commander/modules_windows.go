@@ -20,9 +20,11 @@ import (
 // hostFor makes what each device module gets from Commander: the folder,
 // the log, a step runner of its own that presses keys, starts programs,
 // runs plugin actions and switches game profiles, the plugin values,
-// Windows' lock notices, the game profile switched to by hand, and report,
-// which takes the module's state for the window.
-func hostFor(dir string, plugins *plugin.Manager, sw *gameswitch.Switch, logf func(string, ...any), report func(module.ID, any)) func(module.Info) module.Host {
+// Windows' lock notices, the game profile switched to by hand, report,
+// which takes the module's state for the window, and keyboard, the switch of
+// the KB7's loop (the supervisor), which the KB7's module passes its own
+// switch on to.
+func hostFor(dir string, plugins *plugin.Manager, sw *gameswitch.Switch, logf func(string, ...any), report func(module.ID, any), keyboard module.Switcher) func(module.Info) module.Host {
 	return func(in module.Info) module.Host {
 		return module.Host{
 			Dir: dir, Version: version, Logf: logf,
@@ -42,6 +44,7 @@ func hostFor(dir string, plugins *plugin.Manager, sw *gameswitch.Switch, logf fu
 			WatchLocks: session.Watch,
 			Switch:     sw,
 			Report:     func(state any) { report(in.ID, state) },
+			Keyboard:   keyboard,
 		}
 	}
 }

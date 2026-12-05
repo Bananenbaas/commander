@@ -166,6 +166,9 @@ func commander(args []string) int {
 		Plugin:  func(p, a string) error { return plugins.Action(p, a) },
 		Signals: func() map[string]bool { return plugins.Signals() },
 		Switch:  sw,
+		// With the KB7 switched off in Settings nothing is loaded for it
+		// and nothing opens it, from the start.
+		Off: !kb7On(reg),
 		OnState: func(st supervisor.State) {
 			defer func() {
 				if v := recover(); v != nil {
@@ -291,7 +294,9 @@ func commander(args []string) int {
 	// makes the one owner that the window's calls and the reads of its
 	// battery share, so they never overlap. They end with Commander.
 	svc = control.New(controlDeps(updCtx, exe, dir, upd, sup, served, reg, plugins, sw, bat, logf))
-	reg.Start(context.Background(), hostFor(dir, plugins, sw, logf, svc.SetModuleState))
+	// The KB7's module only passes its switch on to the supervisor, which
+	// was made on or off above as that switch says.
+	reg.Start(context.Background(), hostFor(dir, plugins, sw, logf, svc.SetModuleState, sup))
 	// The batteries read are those of the modules that are on; a switch in
 	// Settings brings the list up to date.
 	reader := &battery.Reader{Devices: reg.Batteries(), OnChange: bat.setLevels, Logf: logf}
@@ -329,8 +334,10 @@ func commander(args []string) int {
 	})
 	if err != nil {
 		win.stop()
-		reg.Stop(module.StopWait)
+		// The supervisor never served: closed first, so that the KB7's
+		// module does not wait for an answer to its switch.
 		sup.Close()
+		reg.Stop(module.StopWait)
 		logf("cannot show the tray icon: %v", err)
 		messageBox("Commander cannot show its icon in the notification area:\n\n"+err.Error(), windows.MB_ICONWARNING)
 		return 1

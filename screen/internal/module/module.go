@@ -91,6 +91,18 @@ type Host struct {
 	// Report hands the core the module's newest state for the window. It
 	// must not block.
 	Report func(state any)
+	// Keyboard is the switch of the KB7's loop, which the core still runs
+	// itself (package supervisor): the KB7's module passes its own switch on
+	// to it. No other module uses it. Nil: there is no such loop.
+	Keyboard Switcher
+}
+
+// Switcher switches a loop that the core runs off and on. Each call returns
+// at once with a channel that is closed once the loop came to the request,
+// and also when the loop has ended, or ends, without doing so.
+type Switcher interface {
+	SwitchOff() <-chan struct{}
+	SwitchOn() <-chan struct{}
 }
 
 // Plugins are what a module may use of the plugins.
