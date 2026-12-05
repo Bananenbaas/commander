@@ -175,6 +175,9 @@ func (s *Service) placeButton(args json.RawMessage) (any, error) {
 		if d != "kb7" && d != devicePad {
 			return nil, errors.New("placeButton: unknown device")
 		}
+		if d == deviceKB7 && !s.kb7Open() {
+			return nil, errors.New("placeButton: the KB7 is not available")
+		}
 	}
 	same := a.Device == a.To.Device && string(a.Profile) == string(a.To.Profile)
 	version, states := "", []string{}
@@ -264,6 +267,9 @@ func (s *Service) saveDeviceProfiles(args json.RawMessage) (any, error) {
 		}
 		switch sd.Device {
 		case "kb7":
+			if !s.kb7Open() {
+				return nil, errors.New("saveDeviceProfiles: the KB7 is not available")
+			}
 			var n int
 			if err := json.Unmarshal(sd.Profile, &n); err != nil {
 				return nil, fmt.Errorf("saveDeviceProfiles: bad arguments: %w", err)

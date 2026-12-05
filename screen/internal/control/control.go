@@ -173,6 +173,10 @@ type Service struct {
 	pad     displaypad.Status
 	padSeen bool
 
+	// kb7Seen: Commander reached the KB7 in this process (see kb7Known);
+	// also guarded by mu.
+	kb7Seen bool
+
 	// pluginMark is the plugins as the last state event that PluginsChanged
 	// queued saw them, as JSON; also guarded by mu.
 	pluginMark string
@@ -333,7 +337,7 @@ func (s *Service) changed(c store.Change) {
 }
 
 func (s *Service) act(c store.Change) {
-	switch c {
+	switch s.noUpload(c) {
 	case store.Reload:
 		if s.d.Reload != nil {
 			s.d.Reload()
@@ -361,6 +365,9 @@ func (s *Service) SetState(st supervisor.State) {
 		return
 	}
 	s.st = st
+	if kb7Reached(st) {
+		s.kb7Seen = true
+	}
 	switch {
 	case st.Defaults && st.Err != "":
 		s.defaultsErr = st.Err
@@ -652,9 +659,10 @@ type stateInfo struct {
 	// has said how far it is, and left out otherwise.
 	Progress *progressInfo `json:"progress,omitempty"`
 	Keyboard keyboardInfo  `json:"keyboard"`
-	// Devices are the devices of the sidebar: the KB7 first, then the
-	// device modules that are on, in their order (the G703, the
-	// DisplayPad). Making them never opens a device.
+	// Devices are the devices of the sidebar: the KB7 first, while it is
+	// switched on and known, then the other device modules that are on, in
+	// their order (the G703, the DisplayPad). Making them never opens a
+	// device.
 	Devices   []deviceInfo  `json:"devices"`
 	Folder    string        `json:"folder"`
 	LoadError string        `json:"loadError"`
@@ -669,16 +677,34 @@ type stateInfo struct {
 	Modules []moduleInfo `json:"modules,omitempty"`
 	// Plugins are the plugins found, with their status.
 	Plugins []plugin.Info `json:"plugins"`
+	// ActiveGame is the game profile that is active now and the device that
+	// says so; null while no device follows the game profiles.
+	ActiveGame *activeGameInfo `json:"activeGame"`
 }
 
+// state is what the window gets for the supervisor's state st. While the
+// KB7 is not listed (kb7Listed) nothing of it is in there: the phase, the
+// status, the error and the progress are empty, the keyboard is the zero
+// one on no profile, and there are no profiles. The game profiles keep the
+// KB7 profile they name: the window sends it back as it is.
 func (s *Service) state(st supervisor.State) stateInfo {
+	kb7 := s.kb7Listed(st)
 	out := stateInfo{
-		Version: s.d.Version,
-		Phase:   st.Phase.String(),
-		Status:  StatusText(st),
-		Failed:  st.Phase == supervisor.Failed,
-		Error:   st.Err,
-		Keyboard: keyboardInfo{
+		Version:  s.d.Version,
+		Keyboard: keyboardInfo{Profile: -1},
+		Devices:  []deviceInfo{},
+		Folder:   s.d.Dir,
+		Profiles: []profileInfo{},
+		Games:    []gameInfo{},
+		Desktop:  desktopInfo{Name: "Desktop"},
+		Plugins:  s.pluginList(),
+	}
+	if kb7 {
+		out.Phase = st.Phase.String()
+		out.Status = StatusText(st)
+		out.Failed = st.Phase == supervisor.Failed
+		out.Error = st.Err
+		out.Keyboard = keyboardInfo{
 			Connected: st.Phase == supervisor.Running && st.Run.Waiting == "",
 			Waiting:   st.Run.Waiting,
 			Profile:   st.Run.Profile,
@@ -688,48 +714,50 @@ func (s *Service) state(st supervisor.State) stateInfo {
 			RestKind:  st.RestKind,
 			Changed:   st.Changed,
 			ChangedBy: st.ChangedBy,
-		},
-		Folder:   s.d.Dir,
-		Profiles: []profileInfo{},
-		Games:    []gameInfo{},
-		Desktop:  desktopInfo{Name: "Desktop"},
-		Plugins:  s.pluginList(),
+		}
+		out.ErrorFrom = s.errorFrom(st)
+		if out.Keyboard.Connected {
+			out.Keyboard.ScreenOff, out.Keyboard.ScreenFailed = st.Run.ScreenOff, st.Run.ScreenFailed
+		}
+		out.Devices = append(out.Devices, deviceInfo{ID: deviceKB7, Name: "KB7", Known: true, Connected: out.Keyboard.Connected})
+		if text := ProgressText(st.Progress); text != "" && st.Phase == supervisor.Applying {
+			out.Progress = &progressInfo{Stage: st.Progress.Stage, Done: st.Progress.Done, Total: st.Progress.Total, Text: text}
+		}
 	}
-	out.ErrorFrom = s.errorFrom(st)
-	if out.Keyboard.Connected {
-		out.Keyboard.ScreenOff, out.Keyboard.ScreenFailed = st.Run.ScreenOff, st.Run.ScreenFailed
-	}
-	out.Devices = []deviceInfo{{ID: deviceKB7, Name: "KB7", Known: true, Connected: out.Keyboard.Connected}}
 	if s.mouseOwner() != nil {
 		s.mu.Lock()
 		out.Devices = append(out.Devices, s.mouseEntry())
 		s.mu.Unlock()
 	}
-	if s.padOn() {
+	var pad displaypad.Status
+	padOn := s.padOn()
+	if padOn {
 		s.mu.Lock()
 		entry, ps := s.padEntry(), s.pad
 		s.mu.Unlock()
 		out.Devices = append(out.Devices, entry)
 		pi := padState(s.d.Dir, ps)
 		out.DisplayPad = &pi
+		pad = ps
 	}
+	out.ActiveGame = activeGame(out.Keyboard, kb7, pad, padOn)
 	out.Modules = s.modules()
-	if text := ProgressText(st.Progress); text != "" && st.Phase == supervisor.Applying {
-		out.Progress = &progressInfo{Stage: st.Progress.Stage, Done: st.Progress.Done, Total: st.Progress.Total, Text: text}
-	}
 	cfg, err := s.d.Load(s.d.Dir)
 	if err != nil {
 		out.LoadError = err.Error()
 		return out
 	}
-	for _, p := range cfg.Profiles {
-		out.Profiles = append(out.Profiles, profileInfo{
-			Number: int(p.Number), Name: p.Name, File: p.File,
-			Buttons: len(p.Buttons), Lit: p.Light != nil,
-		})
+	if kb7 {
+		for _, p := range cfg.Profiles {
+			out.Profiles = append(out.Profiles, profileInfo{
+				Number: int(p.Number), Name: p.Name, File: p.File,
+				Buttons: len(p.Buttons), Lit: p.Light != nil,
+			})
+		}
+		// By slot, as the keyboard has them; the folder lists them by file name.
+		sort.SliceStable(out.Profiles, func(i, j int) bool { return out.Profiles[i].Number < out.Profiles[j].Number })
+		out.KB7.ScreenOffAfter = cfg.KB7.ScreenOffAfter
 	}
-	// By slot, as the keyboard has them; the folder lists them by file name.
-	sort.SliceStable(out.Profiles, func(i, j int) bool { return out.Profiles[i].Number < out.Profiles[j].Number })
 	for _, g := range cfg.Games {
 		gi := gameInfo{ID: gameID(cfg, g), Name: g.Name, Program: g.Program, File: g.File}
 		if g.KB7 != nil {
@@ -738,7 +766,6 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		}
 		out.Games = append(out.Games, gi)
 	}
-	out.KB7.ScreenOffAfter = cfg.KB7.ScreenOffAfter
 	out.Desktop.KB7 = int(cfg.DesktopProfile())
 	if cfg.Desktop != nil && cfg.Desktop.Name != "" {
 		out.Desktop.Name = cfg.Desktop.Name
@@ -828,8 +855,31 @@ func noArgs(args json.RawMessage) bool {
 	return len(a) == 0 || string(a) == "null" || string(a) == "{}"
 }
 
+// kb7Calls are the calls that work on the KB7 alone: its profiles, buttons,
+// lighting, screen, mixer and default settings. They are refused while the
+// KB7 is not listed. deviceProfile and saveDeviceProfile are the DisplayPad's
+// too, by their device. placeButton and saveDeviceProfiles refuse their KB7
+// side themselves. The previews and imports only draw or copy a file, and
+// the game profiles are every device's: those are not refused.
+var kb7Calls = map[string]bool{
+	"deviceProfile": true, "saveDeviceProfile": true,
+	"deviceLight": true, "saveDeviceLight": true, "lightFrames": true,
+	"mixer":       true,
+	"profileInfo": true, "saveProfileName": true, "duplicateProfile": true, "newProfile": true, "deleteProfile": true,
+	"saveScreen": true,
+	"defaults":   true, "restoreDefaults": true, "putProfilesBack": true, "keepAsIs": true, "saveDefaultsAgain": true, "factoryReset": true,
+}
+
 // Handle answers one call; it is a bridge.Handler.
 func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage) (any, error) {
+	if kb7Calls[call] && !isPad(args) {
+		return s.kb7Call(call, func() (any, error) { return s.handle(ctx, call, args) })
+	}
+	return s.handle(ctx, call, args)
+}
+
+// handle answers one call, after Handle's check of the KB7's.
+func (s *Service) handle(ctx context.Context, call string, args json.RawMessage) (any, error) {
 	switch call {
 	case "state":
 		s.mu.Lock()

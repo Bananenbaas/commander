@@ -18,6 +18,10 @@ type GameEdit struct {
 	Name    string
 	Program string // "" only for Desktop
 	KB7     *byte  // nil = don't switch (not allowed for Desktop)
+	// NoLayout: no empty layout is made for a KB7 slot that has none. It is
+	// set while the KB7 is switched off or was never seen: the game profile
+	// keeps the profile it names, and no file of the KB7 is written.
+	NoLayout bool
 }
 
 // Game ids: "desktop", the game's file relative to the folder
@@ -46,7 +50,9 @@ func (e *GameFieldError) Error() string { return e.Msg }
 // and a saved game keeps its file. A new game is placed after the games
 // there are (its order). When g.KB7 is a slot that has no layout yet, an
 // empty layout is made for it, named after the game, and the change is an
-// Apply. Nothing is written unless the folder with every new file loads.
+// Apply; not with g.NoLayout, which leaves the slot without a layout and
+// the change a Reload. Nothing is written unless the folder with every new
+// file loads.
 func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err error) {
 	name, program, err := checkGame(isDesktop(id), g)
 	if err != nil {
@@ -113,7 +119,7 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 		writes = append(writes, Write{Rel: rel, Data: data})
 	}
 	change := Reload
-	if g.KB7 != nil && profileOf(t.before, *g.KB7) == nil {
+	if g.KB7 != nil && !g.NoLayout && profileOf(t.before, *g.KB7) == nil {
 		w, err := emptyLayout(t.abs, *g.KB7, name)
 		if err != nil {
 			return "", Result{}, err

@@ -284,7 +284,8 @@ func TestStateNotConnectedWhileWaiting(t *testing.T) {
 }
 
 func TestStateWithLoadError(t *testing.T) {
-	d := (&fake{}).deps(t.TempDir())
+	// A folder with a KB7 layout: the KB7 is known, so its error shows.
+	d := (&fake{}).deps(writeFolder(t))
 	d.Load = func(string) (*layout.Config, error) { return nil, os.ErrNotExist }
 	s := newService(t, d)
 	s.SetState(supervisor.State{Phase: supervisor.Failed, Run: run.Status{Profile: -1}, Err: "boom"})

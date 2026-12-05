@@ -14,8 +14,9 @@ import (
 )
 
 // The device modules of docs/design/device-modules.md, as the window sees
-// them. The DisplayPad and the G703 are modules; the KB7 is not yet. The
-// DisplayPad's window calls (its buttons, its settings, its game profile
+// them. The KB7, the G703 and the DisplayPad are modules. The KB7's window
+// calls stay in this package behind one gate (kb7.go). The DisplayPad's
+// window calls (its buttons, its settings, its game profile
 // row) stay here until the button format they share with the KB7 moves
 // with the KB7. The G703's window calls (mouse.go, mouselight.go) stay here
 // too and work on the mouse.Owner its module hands out while it is on.
@@ -66,10 +67,14 @@ type followDevice struct {
 }
 
 // followDevices are the devices the setting offers besides None: the KB7,
-// the only device with profiles of its own to follow. It is built in, so it
-// is always offered; a device module that can lead is added here once it
-// is switched on.
+// the only device with profiles of its own to follow, while it is listed
+// (kb7Listed). Switched off or never seen it is not offered, and the list
+// is empty; a device module that can lead is added here once it is
+// switched on.
 func (s *Service) followDevices() []followDevice {
+	if !s.kb7Open() {
+		return []followDevice{}
+	}
 	return []followDevice{{ID: gameswitch.LeadKB7, Name: "KB7"}}
 }
 
@@ -138,6 +143,12 @@ func (s *Service) setDevice(args json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("setDevice: unknown device %q", a.ID)
 	}
 	product := s.productOf(module.ID(a.ID))
+	if a.ID == deviceKB7 && !*a.On && s.kb7Busy() {
+		// Before anything is saved: the save on the keyboard is never cut
+		// short, and the switch stays as it is.
+		s.logf("%s not switched off: Commander is saving to it", product)
+		return map[string]any{"ok": false, "error": kb7BusyText, "modules": s.modules()}, nil
+	}
 	if err := s.d.Modules.SetOn(module.ID(a.ID), *a.On, module.StopWait); err != nil {
 		s.logf("control: setDevice %s on=%v: %v", a.ID, *a.On, err)
 		return map[string]any{"ok": false, "error": switchFailedText(*a.On, product), "modules": s.modules()}, nil

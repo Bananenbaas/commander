@@ -104,8 +104,12 @@ func (s *Service) gameProfile(args json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("gameProfile: %w", err)
 	}
 	out := gameProfileOut{ID: a.ID, Profiles: []profileName{}}
-	for _, p := range cfg.Profiles {
-		out.Profiles = append(out.Profiles, profileName{int(p.Number), p.Name})
+	if s.kb7Open() {
+		// Without the KB7 the game profile has no KB7 row to choose from;
+		// the profile it names is still answered, and saved back as it is.
+		for _, p := range cfg.Profiles {
+			out.Profiles = append(out.Profiles, profileName{int(p.Number), p.Name})
+		}
 	}
 
 	var g *layout.Game
@@ -161,7 +165,11 @@ func (s *Service) saveGameProfile(args json.RawMessage) (any, error) {
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("saveGameProfile: bad arguments: %w", err)
 	}
-	g := store.GameEdit{Name: a.Name, Program: a.Program}
+	// Without the KB7 the game profile keeps the KB7 profile the window
+	// sent back, and no layout is made for it: no file of the KB7 is
+	// written while it is switched off, and a user who never had one does
+	// not get one by saving a game profile.
+	g := store.GameEdit{Name: a.Name, Program: a.Program, NoLayout: !s.kb7Open()}
 	if a.KB7 != nil {
 		if *a.KB7 < 0 || *a.KB7 > 4 {
 			return nil, fmt.Errorf("saveGameProfile: unknown profile %d", *a.KB7)

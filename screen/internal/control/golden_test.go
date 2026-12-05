@@ -30,10 +30,11 @@ var updateGolden = flag.Bool("update-golden", false, "write testdata/golden.json
 const goldenFile = "testdata/golden.json"
 
 // goldenAdded are the fields the moves add: per device of the sidebar its
-// status and tone, the list of modules, and in the settings the devices
-// that "Follow the profile of" offers. They are left out of the comparison;
-// tests of their own pin them.
-var goldenAdded = map[string]bool{"status": true, "tone": true, "modules": true, "followDevices": true}
+// status and tone, the list of modules, in the settings the devices that
+// "Follow the profile of" offers, and the active game profile with the
+// device that reports it. They are left out of the comparison; tests of
+// their own pin them.
+var goldenAdded = map[string]bool{"status": true, "tone": true, "modules": true, "followDevices": true, "activeGame": true}
 
 // goldenStep is one entry of the golden file: a call and its answer, or its
 // error.
