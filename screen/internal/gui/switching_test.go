@@ -14,7 +14,11 @@ var switchingTexts = map[string][]string{
 		"Switching game profiles",
 		"Follow the profile of",
 		"None", "KB7",
-		"When you change the profile on the KB7 itself, Commander switches to the game profile that uses it, and the other devices follow.",
+		// The explanation names no device since the KB7 can be switched
+		// off, and another line stands in its place while Commander has no
+		// device to offer (docs/design/device-modules.md, 2026-12-05).
+		"When you change the profile on that device itself, Commander switches to the game profile that uses it, and the other devices follow.",
+		"None of the devices that are switched on has profiles of its own.",
 	},
 	"buttons.js": {
 		"Switch game profile",

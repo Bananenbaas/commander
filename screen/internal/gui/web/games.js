@@ -450,7 +450,12 @@
       var listed = typeof api.listed === "function" ? api.listed : function () {
         return false;
       };
+      // Without the KB7 in the sidebar its row is not shown; the profile
+      // the game profile names stays in the draft and is saved back as it
+      // is, and a new game profile names none.
+      devRow.hidden = !listed("kb7");
       var rows = deviceRows(ed.saved, ed.desktop, listed);
+      devSec.node.hidden = devRow.hidden && rows.length === 0;
       var shape = JSON.stringify(rows);
       if (shape !== otherShape) {
         otherShape = shape;

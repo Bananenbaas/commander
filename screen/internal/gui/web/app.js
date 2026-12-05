@@ -18,7 +18,7 @@
     settingsError: "",
     update: null,
     updateError: "",
-    page: "kb7", // "kb7", "g703", "desktop", "game:<id>", "new", "settings", "updates"
+    page: "kb7", // "kb7", a device module's id, "desktop", "game:<id>", "new", "settings", "updates"; homePage() while it cannot show
     tab: "buttons",
     kb7Profile: -1, // the KB7 profile the Buttons tab shows
     kb7Want: -1, // a profile just made, shown before the state lists it
@@ -36,6 +36,7 @@
     mouseWork: false, // a call of the mouse page that writes to the mouse runs
     workSilent: "", // the line after the work dialog gave up waiting for a state
     pluginAsk: "", // the plugin whose question shows in Settings
+    deviceAsk: "", // the device whose switch-off question shows in Settings
     started: false // the first state and settings answers are in
   };
 
@@ -260,11 +261,33 @@
   }
 
   // moduleDevices are the devices of the sidebar that are modules and
-  // listed, in the state's order: the G703, then the DisplayPad.
+  // listed, in the state's order: the G703, then the DisplayPad. The KB7 is
+  // a module too, but its item and its page are made by hand, so it is not
+  // among them.
   function moduleDevices() {
     var list = app.state && Array.isArray(app.state.devices) ? app.state.devices : [];
     return list.filter(function (d) {
-      return d && moduleOf(str(d.id)) && listed(str(d.id));
+      return d && str(d.id) !== "kb7" && moduleOf(str(d.id)) && listed(str(d.id));
+    });
+  }
+
+  // homePage is the page the window opens on, and falls back to when the
+  // page it was on cannot show: the KB7's while the sidebar lists it, else
+  // the first device module's, else Settings, where the devices are
+  // switched on.
+  function homePage() {
+    if (listed("kb7")) {
+      return "kb7";
+    }
+    var list = moduleDevices();
+    return list.length > 0 ? str(list[0].id) : "settings";
+  }
+
+  // everyDeviceOff: Commander has device modules and each is switched off.
+  function everyDeviceOff() {
+    var list = app.state && Array.isArray(app.state.modules) ? app.state.modules : [];
+    return list.length > 0 && list.every(function (m) {
+      return !(m && m.on);
     });
   }
 
@@ -334,7 +357,7 @@
   function buttonTargets() {
     var st = app.state || {};
     var out = [];
-    if (!str(st.loadError) && profiles().length > 0) {
+    if (listed("kb7") && !str(st.loadError) && profiles().length > 0) {
       out.push({
         id: "kb7", name: "KB7", profiles: profiles().map(function (p) {
           return { id: p.number, name: profileLabel(p.number) };
@@ -355,6 +378,15 @@
     return out;
   }
 
+  // follower is what the state says of the active game profile: the device
+  // that follows the game profiles now and the game profile's name ("" for
+  // Desktop), or null while no device follows. Commander picks the device;
+  // the window does not.
+  function follower() {
+    var a = app.state && app.state.activeGame;
+    return a && typeof a === "object" ? a : null;
+  }
+
   // gameProfileNames are the names of the game profiles as the sidebar
   // lists them, Desktop first, for the "Switch game profile" step.
   function gameProfileNames() {
@@ -370,12 +402,12 @@
   }
 
   // activeGame is the index of the game profile that is active now, as
-  // Commander reports it (the game started last, whatever it does with the
-  // keyboard), or -1 for Desktop.
+  // Commander reports it (the game started last, whatever a device does
+  // with it), or -1 for Desktop and while no device follows.
   function activeGame() {
-    var kb = keyboard();
-    var name = str(kb.game);
-    if (!kb.connected || !name) {
+    var f = follower();
+    var name = f ? str(f.name) : "";
+    if (!name) {
       return -1;
     }
     var list = games();
@@ -799,6 +831,15 @@
     var text;
     if (!st) {
       text = app.stateError ? "Commander did not answer" : "Connecting to Commander";
+    } else if (!listed("kb7")) {
+      // Without the KB7 in the window: the game profile alone, as the
+      // device that follows reports it, and nothing while none does.
+      var act = follower();
+      text = "";
+      if (act) {
+        cls += " ok";
+        text = str(act.name) || str((st.desktop || {}).name) || "Desktop";
+      }
     } else {
       if (st.failed) {
         cls += " bad";
@@ -889,13 +930,18 @@
     return kind === "factory" ? "on factory settings" : "on default settings";
   }
 
+  // The lines of the sidebar's Devices while it lists none, as approved in
+  // docs/design/device-modules.md.
+  var NO_DEVICES_ON = "No devices switched on. Switch one on in Settings.";
+  var NO_DEVICES_FOUND = "No devices found yet. A device shows here once it is connected.";
+
   function renderNav() {
     var st = app.state || {};
     var kids = [];
     kids.push(el("h2", "", "Game profiles"));
     var desk = st.desktop || {};
     var active = activeGame();
-    var onDesktop = keyboard().connected && active < 0;
+    var onDesktop = !!follower() && active < 0;
     kids.push(navItem("desktop", str(desk.name) || "Desktop", onDesktop ? "active" : ""));
     games().forEach(function (g, i) {
       kids.push(navItem("game:" + str(g.id), gameName(g), i === active ? "active" : ""));
@@ -904,18 +950,24 @@
 
     kids.push(el("h2", "", "Devices"));
     var kb = keyboard();
-    if (kb.rest && !st.failed) {
-      kids.push(navItem("kb7", "KB7", restSub(str(kb.restKind)), ""));
-    } else if (kb.connected) {
-      kids.push(navItem("kb7", "KB7", "connected", "ok"));
-    } else if (st.failed) {
-      kids.push(navItem("kb7", "KB7", capital(str(st.status)) || "Error", "bad"));
-    } else {
-      kids.push(navItem("kb7", "KB7", capital(str(st.status)) || "Not connected", "warm"));
+    var others = moduleDevices();
+    // The KB7 only while it is switched on and Commander knows it.
+    if (listed("kb7")) {
+      if (kb.rest && !st.failed) {
+        kids.push(navItem("kb7", "KB7", restSub(str(kb.restKind)), ""));
+      } else if (kb.connected) {
+        kids.push(navItem("kb7", "KB7", "connected", "ok"));
+      } else if (st.failed) {
+        kids.push(navItem("kb7", "KB7", capital(str(st.status)) || "Error", "bad"));
+      } else {
+        kids.push(navItem("kb7", "KB7", capital(str(st.status)) || "Not connected", "warm"));
+      }
+    } else if (app.state && others.length === 0) {
+      kids.push(el("p", "nav-note", everyDeviceOff() ? NO_DEVICES_ON : NO_DEVICES_FOUND));
     }
     // The device modules that are on, the G703 first: their name and line
     // come with the state.
-    moduleDevices().forEach(function (d) {
+    others.forEach(function (d) {
       kids.push(navItem(str(d.id), str(d.name), str(d.status), str(d.tone)));
     });
 
@@ -2109,7 +2161,10 @@
 
   // The texts of "Switching game profiles", as approved in
   // docs/design/switching-game-profiles.md.
-  var FOLLOW_EXPLAINED = "When you change the profile on the KB7 itself, Commander switches to the game profile that uses it, and the other devices follow.";
+  var FOLLOW_EXPLAINED = "When you change the profile on that device itself, Commander switches to the game profile that uses it, and the other devices follow.";
+  // In its place while Commander has no device to offer, so that None is
+  // the one choice.
+  var FOLLOW_NO_DEVICE = "None of the devices that are switched on has profiles of its own.";
 
   // switchingSection is the choice of the device whose own profile changes
   // switch the game profile: none (as before) or one of the devices
@@ -2149,7 +2204,7 @@
       seg.appendChild(b);
     });
     f.appendChild(seg);
-    f.appendChild(el("p", "note", FOLLOW_EXPLAINED));
+    f.appendChild(el("p", "note", devices.length > 0 ? FOLLOW_EXPLAINED : FOLLOW_NO_DEVICE));
     f.appendChild(noteLine("follow"));
     card.appendChild(f);
     sec.appendChild(card);
@@ -2367,6 +2422,10 @@
     return "Switched off. Commander does not look for the " + product + ".";
   }
 
+  // The question before the KB7 is switched off, as approved in
+  // docs/design/device-modules.md. The other devices have none.
+  var KB7_OFF_QUESTION = "Switch off the KB7? Commander stops using it, and it shows its stored lighting.";
+
   // setDevice switches the device module m on or off.
   function setDevice(m, on) {
     var key = "device:" + m.id;
@@ -2416,14 +2475,49 @@
       sw.appendChild(track);
       sw.appendChild(el("span", "", m.on ? "On" : "Off"));
       sw.addEventListener("click", function () {
-        if (!app.busy[key]) {
-          setDevice(m, !m.on);
+        if (app.busy[key]) {
+          return;
         }
+        if (m.on && m.id === "kb7") {
+          delete app.notes[key];
+          app.deviceAsk = m.id;
+          render();
+          var cancel = document.querySelector('[data-key="deviceAsk:cancel"]');
+          if (cancel) {
+            cancel.focus();
+          }
+          return;
+        }
+        app.deviceAsk = "";
+        setDevice(m, !m.on);
       });
       row.appendChild(el("span", "plugin-name", product));
       row.appendChild(sw);
       f.appendChild(row);
       f.appendChild(el("p", "note", m.on ? str(m.lead) : switchedOffLine(product)));
+      if (app.deviceAsk === m.id && m.on) {
+        var ask = el("div", "banner ask");
+        ask.setAttribute("role", "group");
+        ask.setAttribute("aria-label", product);
+        var q = el("p", "", KB7_OFF_QUESTION);
+        q.setAttribute("role", "alert");
+        var acts = el("div", "row");
+        acts.appendChild(button("deviceAsk:go", "btn primary", "Switch off", "Switch off", function () {
+          app.deviceAsk = "";
+          setDevice(m, false);
+        }));
+        acts.appendChild(button("deviceAsk:cancel", "btn", "Cancel", "Cancel", function () {
+          app.deviceAsk = "";
+          render();
+          var back = document.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]');
+          if (back) {
+            back.focus();
+          }
+        }));
+        ask.appendChild(q);
+        ask.appendChild(acts);
+        f.appendChild(ask);
+      }
       f.appendChild(noteLine(key));
       card.appendChild(f);
     });
@@ -2511,13 +2605,18 @@
       out = settingsPage();
     } else if (page === "updates") {
       out = updatesPage();
+    } else if (page === "kb7" && listed("kb7")) {
+      out = kb7Page();
     } else if (page === "g703" && mouseListed()) {
       out = mousePage();
     } else if (moduleOf(page) && listed(page)) {
       out = modulePage(page);
     } else {
-      app.page = "kb7";
-      out = kb7Page();
+      // The page cannot show (its device is off or not known): the page
+      // the window opens on, which always can.
+      app.page = homePage();
+      renderMain();
+      return;
     }
     // First what the user has to know when the work dialog gave up.
     drawWorkSilent();

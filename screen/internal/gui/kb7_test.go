@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package gui
+
+import (
+	"strings"
+	"testing"
+)
+
+// kb7ModuleTexts are the window's texts of the KB7 as a device that can be
+// switched off, as docs/design/device-modules.md has them (approved on
+// 2026-12-02 and 2026-12-05). The switch's label, the line under it and the
+// refusals come with the state and the setDevice answer.
+var kb7ModuleTexts = []string{
+	"Switch off the KB7? Commander stops using it, and it shows its stored lighting.",
+	"No devices switched on. Switch one on in Settings.",
+	"No devices found yet. A device shows here once it is connected.",
+	"When you change the profile on that device itself, Commander switches to the game profile that uses it, and the other devices follow.",
+	"None of the devices that are switched on has profiles of its own.",
+}
+
+// TestKB7ModuleTexts: each of the texts is in app.js once, and the
+// explanation that named the KB7 is gone.
+func TestKB7ModuleTexts(t *testing.T) {
+	count := map[string]int{}
+	for _, lit := range jsStrings(t, "app.js", page(t, "app.js")) {
+		count[lit]++
+	}
+	for _, want := range kb7ModuleTexts {
+		if count[want] != 1 {
+			t.Errorf("app.js says %q %d times, want once", want, count[want])
+		}
+	}
+	for _, name := range textPages {
+		src := page(t, name)
+		if strings.Contains(src, "When you change the profile on the KB7 itself") {
+			t.Errorf("%s still names the KB7 in the explanation of the device to follow", name)
+		}
+		if name == "app.js" {
+			continue
+		}
+		for _, text := range kb7ModuleTexts {
+			if strings.Contains(src, text) {
+				t.Errorf("%s says %q as well", name, text)
+			}
+		}
+	}
+}
+
+// TestKB7ShowsOnlyWhileListed: the window draws the KB7 from the state's
+// devices, as every other device: its sidebar item, its page, its place
+// among the button targets and its row on a game profile's page.
+func TestKB7ShowsOnlyWhileListed(t *testing.T) {
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
+		// The sidebar: the four items made by hand, inside the condition,
+		// and a line while it lists no device at all.
+		"    if (listed(\"kb7\")) {\n      if (kb.rest && !st.failed) {\n        kids.push(navItem(\"kb7\", \"KB7\", restSub(str(kb.restKind)), \"\"));",
+		"    } else if (app.state && others.length === 0) {\n      kids.push(el(\"p\", \"nav-note\", everyDeviceOff() ? NO_DEVICES_ON : NO_DEVICES_FOUND));",
+		// Every device off is read from the modules, not from an empty
+		// sidebar.
+		"var list = app.state && Array.isArray(app.state.modules) ? app.state.modules : [];\n    return list.length > 0 && list.every(function (m) {\n      return !(m && m.on);",
+		// The KB7 is a module now, and still not drawn as one.
+		`return d && str(d.id) !== "kb7" && moduleOf(str(d.id)) && listed(str(d.id));`,
+		// Its page, and the page the window falls back to.
+		"} else if (page === \"kb7\" && listed(\"kb7\")) {\n      out = kb7Page();",
+		"app.page = homePage();\n      renderMain();\n      return;",
+		"if (listed(\"kb7\")) {\n      return \"kb7\";\n    }\n    var list = moduleDevices();\n    return list.length > 0 ? str(list[0].id) : \"settings\";",
+		// The button targets.
+		`if (listed("kb7") && !str(st.loadError) && profiles().length > 0) {`,
+		// The status at the top: the game profile alone.
+		"} else if (!listed(\"kb7\")) {",
+		`text = str(act.name) || str((st.desktop || {}).name) || "Desktop";`,
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	// The KB7's page comes before the device modules' pages, which would
+	// take it for one of theirs.
+	if strings.Index(app, `} else if (page === "kb7" && listed("kb7")) {`) > strings.Index(app, "} else if (moduleOf(page) && listed(page)) {") {
+		t.Error("app.js routes the KB7's page after the device modules' pages")
+	}
+	if strings.Contains(app, `app.page = "kb7";`+"\n      out = kb7Page();") {
+		t.Error("app.js still falls back to the KB7's page whatever the state")
+	}
+
+	games := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")
+	for _, want := range []string{
+		`devRow.hidden = !listed("kb7");`,
+		"devSec.node.hidden = devRow.hidden && rows.length === 0;",
+		// The KB7 profile a game profile names goes back as it came.
+		"id: ed.id, version: str(ed.saved.version), name: sent.name, program: sent.program, kb7: sent.kb7",
+		`kb7: res && typeof res.kb7 === "number" ? res.kb7 : null`,
+	} {
+		if !strings.Contains(games, want) {
+			t.Errorf("games.js lacks %s", want)
+		}
+	}
+}
+
+// TestActiveGameComesWithTheState: the window takes the active game profile
+// from the state's activeGame and does not choose the device itself.
+func TestActiveGameComesWithTheState(t *testing.T) {
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"var a = app.state && app.state.activeGame;",
+		"var f = follower();\n    var name = f ? str(f.name) : \"\";",
+		"var onDesktop = !!follower() && active < 0;",
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	if n := strings.Count(app, "app.state.activeGame"); n != 1 {
+		t.Errorf("app.js reads the state's activeGame in %d places, want one", n)
+	}
+	a, b := strings.Index(app, "function activeGame() {"), strings.Index(app, "// plainError turns an error")
+	if a < 0 || b < a {
+		t.Fatal("app.js lacks activeGame before plainError")
+	}
+	if strings.Contains(app[a:b], "keyboard()") {
+		t.Error("activeGame still asks the keyboard")
+	}
+	if strings.Contains(app, "keyboard().connected && active < 0") {
+		t.Error("the sidebar still takes Desktop's line from the keyboard")
+	}
+}
+
+// TestKB7SwitchOffIsAsked: switching the KB7 off asks first, and only the
+// question's own button switches it off; the other devices have no
+// question, and a refusal shows under the switch as every answer's error.
+func TestKB7SwitchOffIsAsked(t *testing.T) {
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"if (m.on && m.id === \"kb7\") {\n          delete app.notes[key];\n          app.deviceAsk = m.id;\n          render();",
+		`var cancel = document.querySelector('[data-key="deviceAsk:cancel"]');`,
+		"if (app.deviceAsk === m.id && m.on) {",
+		`var q = el("p", "", KB7_OFF_QUESTION);`,
+		"button(\"deviceAsk:go\", \"btn primary\", \"Switch off\", \"Switch off\", function () {\n          app.deviceAsk = \"\";\n          setDevice(m, false);",
+		"button(\"deviceAsk:cancel\", \"btn\", \"Cancel\", \"Cancel\", function () {\n          app.deviceAsk = \"\";\n          render();",
+		"app.deviceAsk = \"\";\n        setDevice(m, !m.on);",
+		"setNote(key, str(res.error), true);",
+		`deviceAsk: "", // the device whose switch-off question shows in Settings`,
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+}
+
+// TestFollowLineWithoutADevice: "Follow the profile of" stays on the
+// Settings page whatever is switched on, with the other line under it while
+// None is the one choice.
+func TestFollowLineWithoutADevice(t *testing.T) {
+	app := page(t, "app.js")
+	for _, want := range []string{
+		"out.push(switchingSection(s));",
+		`f.appendChild(el("p", "note", devices.length > 0 ? FOLLOW_EXPLAINED : FOLLOW_NO_DEVICE));`,
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+}
+
+// TestNavNoteIsStyled keeps the sidebar's line a style of its own.
+func TestNavNoteIsStyled(t *testing.T) {
+	if !strings.Contains(page(t, "app.css"), ".nav-note {") {
+		t.Error("app.css lacks .nav-note")
+	}
+}

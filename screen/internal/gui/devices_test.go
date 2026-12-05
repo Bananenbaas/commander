@@ -32,6 +32,10 @@ func TestDevicesSectionTexts(t *testing.T) {
 		"Devices": true, "On": true, "Off": true, "Could not save": true,
 		"Commander only looks for the devices switched on here. A device switched off is not used and does not appear anywhere else in the window.": true,
 		"Switched off. Commander does not look for the ": true,
+		// The question before the KB7 is switched off, approved on
+		// 2026-12-02 with its two buttons.
+		"Switch off the KB7? Commander stops using it, and it shows its stored lighting.": true,
+		"Switch off": true, "Cancel": true,
 	}
 	a, b := strings.Index(app, "var DEVICES_NOTE"), strings.Index(app, "function setUpdate(result) {")
 	if a < 0 || b < a {

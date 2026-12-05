@@ -278,6 +278,15 @@ button[aria-disabled="true"] { cursor: default; }
 .nav-item[aria-current="page"] .sub.warm { color: var(--warm-on-glow); }
 .nav-item[aria-current="page"] .sub.bad { color: var(--bad-on-glow); }
 
+/* The line under Devices while the sidebar lists none. */
+.nav-note {
+  margin: 4px 10px 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
 .main {
   flex: 1 1 auto;
   min-width: 0;
