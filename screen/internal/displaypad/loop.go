@@ -24,6 +24,10 @@ type Status struct {
 	// PicturesFailed: the DisplayPad did not take the pictures last sent;
 	// it is started again after Retry. It ends when pictures go through.
 	PicturesFailed bool
+	// Game is the name of the game profile that is active while Connected:
+	// the one switched to by hand while that holds, else the game started
+	// last; "" for Desktop, and while the DisplayPad is not in use.
+	Game string
 }
 
 // Runner runs the steps of buttons: run.Steps, the KB7's runner.
@@ -238,6 +242,11 @@ func Run(ctx context.Context, d Deps) error {
 
 func (l *loop) report() {
 	s := Status{Connected: l.ready, BaseCamp: l.paused, PicturesFailed: l.failed}
+	if l.ready {
+		if g := l.game(); g != nil {
+			s.Game = g.Name
+		}
+	}
 	if l.started && s == l.last {
 		return
 	}
@@ -410,8 +419,10 @@ func (l *loop) poll() {
 
 // follow sends the twelve pictures of the active game profile when the
 // keys show another's, unless Windows is locked or the DisplayPad is not
-// in use.
+// in use. The active game profile is reported first: it can change while the
+// keys show the same buttons, and while Windows is locked.
 func (l *loop) follow() {
+	l.report()
 	if l.t == nil || !l.ready || l.locked {
 		return
 	}
@@ -713,7 +724,12 @@ func (l *loop) lock(locked bool) {
 // game profile's file is another).
 func (l *loop) reloaded() {
 	lock, crop := l.setup.Pad.LockPicture, l.setup.Pad.LockCrop
-	if !l.load() || l.t == nil || !l.ready {
+	if !l.load() {
+		return
+	}
+	// The active game profile may have another name now.
+	l.report()
+	if l.t == nil || !l.ready {
 		return
 	}
 	if !l.brightness() {
