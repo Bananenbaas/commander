@@ -178,11 +178,15 @@ func commander(args []string) int {
 				}
 			}()
 			// SetTip, SetFailed and Balloon only post to the tray's thread.
-			// The tooltip carries the batteries as well.
-			bat.setState(st)
-			tr.SetFailed(st.Phase == supervisor.Failed)
-			tr.SetAlert(notAnswering(st))
-			for _, b := range balloonsFor(prev, st) {
+			// The tooltip carries the batteries as well. A KB7 that is
+			// switched off or was never seen shows nowhere in the tray: no
+			// status in the tooltip, no error icon, no blinking antenna and
+			// no balloons.
+			shown := svc.KB7Listed(st)
+			bat.setState(st, shown)
+			tr.SetFailed(shown && st.Phase == supervisor.Failed)
+			tr.SetAlert(shown && notAnswering(st))
+			for _, b := range balloonsShown(prev, st, shown) {
 				tr.Balloon(b.title, b.text)
 			}
 			prev = st
@@ -297,6 +301,12 @@ func commander(args []string) int {
 	// The KB7's module only passes its switch on to the supervisor, which
 	// was made on or off above as that switch says.
 	reg.Start(context.Background(), hostFor(dir, plugins, sw, logf, svc.SetModuleState, sup))
+	// kb7Shown: the tray shows the KB7 for the state the supervisor is in.
+	kb7Shown := func() (supervisor.State, bool) {
+		st := sup.State()
+		return st, svc.KB7Listed(st)
+	}
+	bat.setState(kb7Shown())
 	// The batteries read are those of the modules that are on; a switch in
 	// Settings brings the list up to date.
 	reader := &battery.Reader{Devices: reg.Batteries(), OnChange: bat.setLevels, Logf: logf}
@@ -310,8 +320,8 @@ func commander(args []string) int {
 		Icon:       normal,
 		FailedIcon: failed,
 		AlertIcon:  lamp,
-		Tip:        tipFor(prev),
-		Items:      menu(sup, reg.ReloadAll, dir, exe, logf, win.ctl.open, updateItems(updCtx, upd, logf)),
+		Tip:        tipShown(prev, svc.KB7Listed(prev), ""),
+		Items:      menu(sup, func() (save, restore bool) { return kb7Items(kb7Shown()) }, reg.ReloadAll, dir, exe, logf, win.ctl.open, updateItems(updCtx, upd, logf)),
 		OnClick:    win.ctl.open,
 		// A device that came may be one with a battery: read it.
 		OnDeviceChange: reader.Changed,
@@ -456,10 +466,11 @@ func setupMain(args []string, exe string, sa *setupArgs) int {
 	return 0
 }
 
-// menu builds the tray menu; reloadModules has the device modules that run
-// read the configuration again, openWindow is what Open Commander runs, and
+// menu builds the tray menu; kb7 says which of the two items of the KB7
+// show now (kb7Items), reloadModules has the device modules that run read
+// the configuration again, openWindow is what Open Commander runs, and
 // updates are the items for updates, put after Start with Windows.
-func menu(sup *supervisor.Supervisor, reloadModules func(), dir, exe string, logf func(string, ...any), openWindow func(), updates []tray.Item) []tray.Item {
+func menu(sup *supervisor.Supervisor, kb7 func() (save, restore bool), reloadModules func(), dir, exe string, logf func(string, ...any), openWindow func(), updates []tray.Item) []tray.Item {
 	items := []tray.Item{
 		{Label: "Open Commander", OnClick: func() {
 			logf("Open Commander chosen")
@@ -471,15 +482,20 @@ func menu(sup *supervisor.Supervisor, reloadModules func(), dir, exe string, log
 			sup.Reload()
 			reloadModules()
 		}},
-		{Label: "Save to the KB7", OnClick: func() {
-			logf("Save to the KB7 chosen")
-			sup.Apply()
-		}},
 		{
-			// Shown only at rest: it ends the rest and puts the whole
-			// layout back, every picture included.
+			// Not shown while the KB7 is switched off or was never seen.
+			Label:   "Save to the KB7",
+			Visible: func() bool { save, _ := kb7(); return save },
+			OnClick: func() {
+				logf("Save to the KB7 chosen")
+				sup.Apply()
+			},
+		},
+		{
+			// Shown only at rest, and only with the KB7: it ends the rest
+			// and puts the whole layout back, every picture included.
 			Label:   "Restore Commander settings",
-			Visible: func() bool { return sup.State().Rest },
+			Visible: func() bool { _, restore := kb7(); return restore },
 			OnClick: func() {
 				logf("Restore Commander settings chosen")
 				sup.PutProfilesBack()

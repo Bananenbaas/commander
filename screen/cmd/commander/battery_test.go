@@ -95,7 +95,7 @@ func levels(l battery.Level, seen bool) []battery.State {
 
 func TestBatteryTrayOff(t *testing.T) {
 	b, f := newTestBatteryTray("")
-	b.setState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}})
+	b.setState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}}, true)
 	if len(f.tips) != 0 {
 		t.Fatal("a tip before the tray is there")
 	}
@@ -114,7 +114,7 @@ func TestBatteryTrayOff(t *testing.T) {
 	if len(f.seconds) != 1 {
 		t.Fatalf("the battery icon was given again while off: %+v", f.seconds)
 	}
-	b.setState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: "SC"}})
+	b.setState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: "SC"}}, true)
 	if f.lastTip() != "Commander: SC · G703 95%" {
 		t.Fatalf("tip %q", f.lastTip())
 	}

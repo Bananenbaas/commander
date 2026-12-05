@@ -216,6 +216,25 @@ func tipWith(st supervisor.State, part string) string {
 	return cutTipTo(tipPrefix+control.StatusText(st), room) + part
 }
 
+// tipShown is the tooltip for st with the batteries' part after it. shown
+// says whether the tray shows the KB7 (control.Service.KB7Listed): switched
+// off, or never seen, the tooltip is "Commander" and what the other devices
+// add, and nothing of the keyboard.
+func tipShown(st supervisor.State, shown bool, part string) string {
+	if !shown {
+		return cutTip(appTitle + part)
+	}
+	return tipWith(st, part)
+}
+
+// kb7Items says which of the tray menu's two items of the KB7 show: "Save
+// to the KB7" while the tray shows the KB7, and "Restore Commander settings"
+// while it does and Commander is at rest for it. The rest stays in the state
+// while the KB7 is switched off, so it alone does not show the item.
+func kb7Items(st supervisor.State, shown bool) (save, restore bool) {
+	return shown, shown && st.Rest
+}
+
 // cutTip cuts s to maxTip UTF-16 units, ending it with an ellipsis when it
 // was cut. A character is never split.
 func cutTip(s string) string { return cutTipTo(s, maxTip) }
@@ -269,6 +288,16 @@ func balloonsFor(prev, st supervisor.State) []balloon {
 		out = append(out, balloon{changedTitle, changedText(st.ChangedBy)})
 	}
 	return out
+}
+
+// balloonsShown is balloonsFor while the tray shows the KB7 (shown), and
+// nothing otherwise: a KB7 that is switched off or was never seen has no
+// balloons, and neither has the switch itself, into Off or out of it.
+func balloonsShown(prev, st supervisor.State, shown bool) []balloon {
+	if !shown || st.Phase == supervisor.Off {
+		return nil
+	}
+	return balloonsFor(prev, st)
 }
 
 // outcomeBalloons is balloonsFor without the notice of a changed keyboard.

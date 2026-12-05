@@ -26,6 +26,7 @@ type batteryTray struct {
 	mu     sync.Mutex
 	tr     trayIcons // nil until attach
 	st     supervisor.State
+	kb7    bool // the tooltip names the KB7's status (see tipShown)
 	levels []battery.State
 	choice string // the device of the battery icon; "" is off
 	own    bool   // an icon of its own; else Commander's icon turns into it
@@ -46,9 +47,10 @@ type batteryShown struct {
 }
 
 // newBatteryTray starts with every device's level not known and the loop
-// at st. own says that the battery has an icon of its own.
+// at st, its status in the tooltip until setState says otherwise. own says
+// that the battery has an icon of its own.
 func newBatteryTray(devices []battery.Device, choice string, own bool, st supervisor.State, logf func(string, ...any)) *batteryTray {
-	b := &batteryTray{st: st, choice: choice, own: own, logf: logf, draw: func(percent int, charging bool) ([]byte, error) {
+	b := &batteryTray{st: st, kb7: true, choice: choice, own: own, logf: logf, draw: func(percent int, charging bool) ([]byte, error) {
 		return icon.BatteryICO(icon.BatterySizes, percent, charging)
 	}}
 	for _, d := range devices {
@@ -66,13 +68,14 @@ func (b *batteryTray) attach(tr trayIcons) {
 	b.push()
 }
 
-// setState takes the loop's new state.
-func (b *batteryTray) setState(st supervisor.State) {
+// setState takes the loop's new state. kb7 says whether the tray shows the
+// KB7: without it the tooltip is "Commander" and the batteries.
+func (b *batteryTray) setState(st supervisor.State, kb7 bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.st = st
+	b.st, b.kb7 = st, kb7
 	if b.tr != nil {
-		b.tr.SetTip(tipWith(b.st, battery.TipPart(b.levels)))
+		b.tr.SetTip(tipShown(b.st, b.kb7, battery.TipPart(b.levels)))
 	}
 }
 
@@ -121,7 +124,7 @@ func (b *batteryTray) push() {
 	if b.tr == nil {
 		return
 	}
-	b.tr.SetTip(tipWith(b.st, battery.TipPart(b.levels)))
+	b.tr.SetTip(tipShown(b.st, b.kb7, battery.TipPart(b.levels)))
 	want := batteryIconFor(b.choice, b.own, b.levels)
 	if b.given && want == b.shown {
 		return
