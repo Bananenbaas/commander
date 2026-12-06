@@ -1,7 +1,7 @@
 # The window, redesigned: stage and dock
 
-Status: proposed on 2026-12-06. Nothing is built. The texts in "Texts" need
-approval before building starts.
+Status: approved on 2026-12-06, with the texts in "Texts". Nothing is built
+yet.
 
 ## Intent
 
