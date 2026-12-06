@@ -2109,7 +2109,7 @@
     if (devices.length === 0 && !chosen) {
       return null;
     }
-    var sec = el("section", "section");
+    var sec = el("section", "section half");
     sec.appendChild(el("h2", "", BATTERY_HEADING));
     var card = el("div", "card");
     var seg = el("div", "seg");
@@ -2186,7 +2186,7 @@
     var devices = (Array.isArray(s.followDevices) ? s.followDevices : []).filter(function (d) {
       return d && typeof d === "object" && str(d.id) && str(d.name);
     });
-    var sec = el("section", "section");
+    var sec = el("section", "section half");
     sec.appendChild(el("h2", "", "Switching game profiles"));
     var card = el("div", "card");
     var f = el("div", "field");
@@ -2254,7 +2254,7 @@
   // pluginsSection is each plugin found with its switch, its status and its
   // last log line. Switching a plugin on the first time asks first, once.
   function pluginsSection() {
-    var sec = el("section", "section");
+    var sec = el("section", "section cols");
     sec.appendChild(el("h2", "", "Plugins"));
     var card = el("div", "card");
     var list = plugins();
@@ -2347,7 +2347,7 @@
       return out;
     }
 
-    var general = el("section", "section");
+    var general = el("section", "section half");
     general.appendChild(el("h2", "", "General"));
     var card = el("div", "card");
     card.appendChild(toggle("startWithWindows", "Start with Windows", !!s.startWithWindows, "startWithWindows"));
@@ -2355,7 +2355,7 @@
     general.appendChild(card);
     out.push(general);
 
-    var look = el("section", "section");
+    var look = el("section", "section half");
     look.appendChild(el("h2", "", "Theme"));
     var lc = el("div", "card");
     var seg = el("div", "seg");
@@ -2423,7 +2423,31 @@
     fc.appendChild(log);
     files.appendChild(fc);
     out.push(files);
-    return out;
+    // The title, then the cards in rows.
+    var title = out.shift();
+    return [title, settingsGrid(out)];
+  }
+
+  // settingsGrid puts the cards of the Settings page in rows, in the order
+  // they come, which is also the order of the focus: two short cards (class
+  // half) beside each other, every other card over the full width. A short
+  // card without a partner has the row to itself.
+  function settingsGrid(cards) {
+    var grid = el("div", "sgrid");
+    var pair = null;
+    cards.forEach(function (c) {
+      if (!c.classList.contains("half")) {
+        pair = null;
+        grid.appendChild(c);
+        return;
+      }
+      if (!pair || pair.children.length === 2) {
+        pair = el("div", "spair");
+        grid.appendChild(pair);
+      }
+      pair.appendChild(c);
+    });
+    return grid;
   }
 
   var DEVICES_NOTE = "Commander only looks for the devices switched on here. A device switched off is not used and does not appear anywhere else in the window.";
@@ -2463,7 +2487,7 @@
     if (list.length === 0) {
       return null;
     }
-    var sec = el("section", "section");
+    var sec = el("section", "section cols");
     sec.appendChild(el("h2", "", "Devices"));
     var card = el("div", "card");
     card.appendChild(el("p", "note", DEVICES_NOTE));

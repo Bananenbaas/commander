@@ -51,6 +51,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   to use its default, and Remove and No key leave out an optional colour
   or key. A layer that misses a value says "Needs a fix" on its row. What
   is saved did not change.
+- Settings: the cards use the width of the window, a step of the redesign.
+  General and Theme stand beside each other, and so do "Battery in the
+  notification area" and "Switching game profiles"; Devices and Plugins
+  have their devices and plugins side by side, and Files shows the paths
+  over the full width. In a narrow window the cards stand under each other
+  as before. No text and no option changed or moved.
 - The active game profile also shows without the KB7: the DisplayPad
   reports it too, so the sidebar and the status in the sidebar follow the game
   that runs while the KB7 is unplugged, switched off or not there.

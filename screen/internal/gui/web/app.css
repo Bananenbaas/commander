@@ -1324,6 +1324,48 @@ button.chip:hover { color: var(--text); }
 .plugin-name { font-weight: 600; }
 .plugin-log { overflow-wrap: anywhere; }
 
+/* Settings: the cards in rows over the page's width, up to 1100 px, in the
+   order of the page. Two short cards stand beside each other while each
+   gets at least 340 px, and are equally high; below that, and for the
+   other cards, a card has the row to itself. */
+.sgrid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--card-gap);
+  max-width: 1100px;
+  margin-top: var(--card-gap);
+}
+
+.sgrid .section {
+  max-width: none;
+  margin-top: 0;
+}
+
+.spair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: var(--card-gap);
+}
+
+/* Devices and Plugins over the full width: the line of explanation over
+   it, the devices or plugins beside each other under it, at most three
+   to a row, in the same columns in both cards. */
+.sgrid .cols > .card {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(230px, 30%), 1fr));
+  align-items: start;
+  gap: var(--s4) var(--s5);
+}
+
+.sgrid .cols > .card > .note { grid-column: 1 / -1; margin: 0; }
+.sgrid .cols .field { margin: 0; }
+
+/* Files: the two paths end at the same place. */
+.sgrid .path + .bsmall {
+  min-width: 7em;
+  text-align: center;
+}
+
 /* Lighting tab: the tools, the stage with the picture of the keyboard, and
    under it the dock of cards. */
 

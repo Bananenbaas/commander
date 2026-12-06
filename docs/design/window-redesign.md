@@ -1,7 +1,7 @@
 # The window, redesigned: stage and dock
 
-Status: approved on 2026-12-06, with the texts in "Texts". Steps 1 to 3 are
-built, see "As built".
+Status: approved on 2026-12-06, with the texts in "Texts". Steps 1 to 3 and
+step 6 are built, see "As built".
 
 ## Intent
 
@@ -553,7 +553,82 @@ scrolls by up to 46 px, for its line about the picked keys. One colour,
 Breathing and Highlight keys fit their cards. The simple view measures as
 in step 2.
 
+### Step 6, Settings
+
+Built in `web/app.js` (the functions of the Settings page only) and
+`web/app.css`. No call, no state, no file and no text changed, and every
+card keeps its heading and its controls.
+
+- The cards stand in rows in a grid (`.sgrid`) over the page's width, up
+  to 1100 px, in the order they had: General, Theme, Battery in the
+  notification area, Switching game profiles, Devices, Plugins, Files. The
+  order of the focus is that order, so it runs left to right and top to
+  bottom.
+- The four short cards (class `half`) stand two beside each other: General
+  with Theme, the battery with Switching game profiles. The two of a row
+  are equally high. Each needs at least 340 px; below that, as at 900 px,
+  every card has the row to itself. A short card without a partner, the
+  switching card while there is no battery to show, has its row alone.
+- Devices and Plugins (class `cols`) are over the full width, with the
+  devices and the plugins beside each other in at most three columns, the
+  same columns in both cards; the line of explanation of Devices and the
+  line that no plugin was found stand over the columns. The question
+  before the KB7 is switched off, and the one before a plugin is switched
+  on, stand under their switch in its column.
+- Files is over the full width, the two paths under each other. Open
+  folder and Open log have the same width, so the two paths end at the
+  same place.
+
+Where it differs from the text above:
+
+- The design names five cards. Theme and "Battery in the notification
+  area" are cards of their own as well; they stay so, each in a pair, as no
+  option moves to another card.
+- Devices is not one of the cards beside each other: its explanation and
+  its three devices need the width, and with the devices under each other
+  the card was 331 px high at 760 px wide, against 186 for Plugins, so a
+  pair of the two leaves Plugins half empty. Its devices stand in
+  columns inside it, a change of the inside of the card. Plugins follows
+  it so the two cards share their columns.
+- The grid stops at 1100 px, the width the Advanced view had, and not at
+  the page's width: at 1600 px the cards of General and Theme are 542 px
+  wide, and wider would only add empty room.
+
+Measured, on renderings without a window (a headless browser, the page's
+own content security policy in force, a stand-in for Commander with three
+devices, two plugins and the battery of the G703 chosen) of 12 states: the
+page as it is, the KB7 switched off, every device switched off, no plugins,
+a plugin with a long log line on a portable Commander, the battery in its
+own icon, no battery to show, and the two questions open.
+
+| Window | Page against its view (was) | Notes |
+|---|---|---|
+| 1150 x 1060, dark and light | 1134 of 1060 (1621) | cards 417 and 850 wide; General and Theme 164 high, the battery and switching 245 |
+| 1150 x 1060, no battery to show | 1060 of 1060 | Switching game profiles over the full width |
+| 1150 x 1060, every device off | 1060 of 1060 | |
+| 1150 x 1060, no plugins | 1094 of 1060 | |
+| 1150 x 1060, a long log line | 1233 of 1060 | the line takes four lines in its column |
+| 1150 x 1060, both questions open | 1468 of 1060 | |
+| 1600 x 1060 | 1079 of 1060 (1621) | cards 542 and 1100 wide |
+| 900 x 600 | 1517 of 600 (1621): the page scrolls as a whole | every card 600 wide, the devices in two columns |
+
+So at the usual size the page scrolls by 74 px while a battery is shown
+in the notification area, by 34 px without plugins, and not at all while
+there is no battery to show. Nothing is wider than the page in any of
+them, and nothing scrolls inside a card.
+
 ## Left open
+
+- From step 6: at 1150 x 1060 the Settings page scrolls by 74 px with a
+  battery shown, three devices and two plugins; the Files card is the part
+  under the fold. Fitting it needs one row less: two short cards under
+  each other in one column, which takes the focus out of the order of
+  reading, or Devices beside Plugins, which leaves Plugins half empty.
+- From step 6: the cards of Theme and of Switching game profiles have
+  54 px and 44 px of empty room at their foot, as high as their partner.
+- From step 6: a plugin's log line wraps in its column, four lines for a
+  path of about 130 characters.
+- From step 6: the page was rendered, not yet used in a test build.
 
 - From step 3: on the selected row "Up" and "Down" leave the summary less
   room, and at 1150 px it is cut ("Everyw..."); the other rows show it
