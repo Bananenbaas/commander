@@ -729,7 +729,7 @@
     var baseErr = errLine();
     add(baseCtl, oneRow, baseColors.node, speedRow, dirRow, offNote, baseErr);
 
-    var removeBtn = bigBtn("Remove lighting", "danger");
+    var removeBtn = smallBtn("Remove lighting", "danger");
     removeBtn.addEventListener("click", function () {
       stopPicking();
       stopRecording();
@@ -1058,7 +1058,7 @@
           d.simple.states[i].name = v;
         });
       });
-      var remove = smallBtn("Remove");
+      var remove = smallBtn("Remove", "danger");
       remove.setAttribute("aria-label", "Remove this key state");
       remove.addEventListener("click", function () {
         stopRecording();

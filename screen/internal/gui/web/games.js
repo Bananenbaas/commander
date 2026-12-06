@@ -298,11 +298,11 @@
         changed();
       }
     });
-    var refreshBtn = btn("Refresh", "btn", function () {
+    var refreshBtn = btn("Refresh", "bsmall", function () {
       loadRunning();
     });
     refreshBtn.setAttribute("aria-label", "Refresh the running programs");
-    var browseBtn = btn("Browse", "btn", function () {
+    var browseBtn = btn("Browse", "bsmall", function () {
       browse();
     });
     add(progRow, progIn, refreshBtn, browseBtn);
@@ -324,7 +324,7 @@
         changed();
       }
     });
-    var editBtn = btn("Edit", "btn", function () {
+    var editBtn = btn("Edit", "bsmall", function () {
       if (ed.draft && typeof ed.draft.kb7 === "number" && api.openProfile) {
         api.openProfile(ed.draft.kb7);
       }
@@ -342,7 +342,7 @@
 
     // Delete (saving is the window's own bar)
     var acts = el("div", "row gacts");
-    var deleteBtn = btn("Delete", "btn danger", function () {
+    var deleteBtn = btn("Delete", "bsmall danger", function () {
       askDelete();
     });
     add(acts, deleteBtn);

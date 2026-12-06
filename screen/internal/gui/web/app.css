@@ -32,6 +32,29 @@
   --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
   /* The width kept for a scroll bar. */
   --scroll: 10px;
+  /* The type scale: page title, card heading, tabs and names, labels and
+     text, notes. */
+  --t-title: 34px;
+  --t-head: 18px;
+  --t-name: 15px;
+  --t-body: 14.5px;
+  --t-note: 13px;
+  /* The spacing steps. */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 28px;
+  /* The card, the page's margin, and the corners of a card, of a tile or
+     row, and of a field or small button. */
+  --card-pad: 20px;
+  --card-gap: 16px;
+  --page: 28px;
+  --r-card: 10px;
+  --r-tile: 8px;
+  --r-ctl: 6px;
+  /* The widest a card of fields, and the picture of the keyboard, gets. */
+  --measure: 760px;
   color-scheme: dark;
 }
 
@@ -87,7 +110,7 @@ body {
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
-  font: 15px/1.5 var(--sans);
+  font: var(--t-body)/1.45 var(--sans);
 }
 
 button {
@@ -138,24 +161,35 @@ button[aria-disabled="true"] { cursor: default; }
   background: var(--text-muted) padding-box;
 }
 
-/* Top strip */
+/* The shell: the sidebar and the page. The sidebar is a panel of its own
+   with the mark on top, the pages in the middle, which scroll when they do
+   not fit, and Commander's status at its foot. */
 
-.top {
-  flex: 0 0 auto;
+.body {
+  flex: 1 1 auto;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  height: 52px;
-  padding: 0 20px 0 16px;
-  border-bottom: 1px solid var(--line);
+  min-height: 0;
+}
+
+.side {
+  flex: 0 0 232px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: var(--s3) 0 var(--s3) var(--s3);
+  padding: var(--s4) 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--bg-raised);
 }
 
 .brand {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 10px;
-  font: 600 21px var(--display);
+  margin: 0 var(--card-pad) var(--card-pad);
+  font: 600 22px var(--display);
   letter-spacing: 0.05em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -164,15 +198,20 @@ button[aria-disabled="true"] { cursor: default; }
 .brand img {
   width: 28px;
   height: 28px;
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
 }
 
 .runstate {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
   min-width: 0;
-  font-size: 14px;
+  min-height: 20px;
+  margin: var(--s2) var(--s3) 0;
+  padding: var(--s3) var(--s2) 0 11px;
+  border-top: 1px solid var(--line);
+  font-size: var(--t-note);
   color: var(--text-muted);
   /* The status changes by itself: dragging over it selects nothing. */
   user-select: none;
@@ -203,28 +242,20 @@ button[aria-disabled="true"] { cursor: default; }
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 25%, transparent);
 }
 
-/* Body: sidebar and page */
-
-.body {
-  flex: 1 1 auto;
-  display: flex;
-  min-height: 0;
-}
+/* The pages in the sidebar */
 
 .nav {
-  flex: 0 0 230px;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 18px calc(12px - var(--scroll)) 18px 12px;
-  border-right: 1px solid var(--line);
+  padding: 0 calc(var(--s3) - var(--scroll)) 0 var(--s3);
 }
 
 .nav h2 {
-  font: 600 15px var(--display);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font: 600 var(--t-note) var(--sans);
   color: var(--text-muted);
-  margin: 18px 10px 6px;
+  margin: var(--card-pad) 10px var(--s1);
 }
 
 .nav h2:first-child { margin-top: 0; }
@@ -239,14 +270,14 @@ button[aria-disabled="true"] { cursor: default; }
   justify-content: space-between;
   gap: 0 8px;
   width: 100%;
-  min-height: 40px;
-  padding: 5px 10px;
-  border-radius: 6px;
-  font-size: 15px;
+  min-height: 38px;
+  padding: var(--s1) 10px;
+  border-radius: var(--r-ctl);
+  font-size: var(--t-body);
   color: var(--text);
 }
 
-.nav-item:hover { background: var(--bg-raised); }
+.nav-item:hover { background: color-mix(in srgb, var(--bg-raised) 90%, var(--text)); }
 
 .nav-item[aria-current="page"] {
   background: var(--glow);
@@ -265,7 +296,7 @@ button[aria-disabled="true"] { cursor: default; }
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
-  font-size: 13px;
+  font-size: var(--t-note);
   line-height: 1.35;
   color: var(--text-muted);
   white-space: normal;
@@ -280,8 +311,8 @@ button[aria-disabled="true"] { cursor: default; }
 
 /* The line under Devices while the sidebar lists none. */
 .nav-note {
-  margin: 4px 10px 0;
-  font-size: 13px;
+  margin: var(--s1) 10px 0;
+  font-size: var(--t-note);
   line-height: 1.35;
   color: var(--text-muted);
   overflow-wrap: anywhere;
@@ -292,7 +323,7 @@ button[aria-disabled="true"] { cursor: default; }
   min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 22px calc(26px - var(--scroll)) 32px 26px;
+  padding: 24px calc(var(--page) - var(--scroll)) var(--page) var(--page);
 }
 
 .main:focus { outline: none; }
@@ -300,44 +331,81 @@ button[aria-disabled="true"] { cursor: default; }
 /* Page heads */
 
 h1 {
-  font: 600 46px/0.95 var(--display);
-  text-transform: uppercase;
-  letter-spacing: -0.005em;
+  font: 600 var(--t-title)/1.05 var(--display);
+  letter-spacing: 0.01em;
   margin: 0;
   overflow-wrap: anywhere;
 }
 
 .lead {
-  margin: 8px 0 0;
+  margin: var(--s1) 0 0;
+  font-size: var(--t-note);
   color: var(--text-muted);
 }
 
 /* Rename, under a device module's heading */
-.rename-row, .field.rename { margin-top: 12px; }
+.rename-row, .field.rename { margin-top: var(--s3); }
 .field.rename { max-width: 360px; }
-.field.rename .binput { display: block; width: 100%; margin: 6px 0 10px; }
+.field.rename .binput { display: block; width: 100%; margin: var(--s1) 0 var(--s3); }
 
-.section {
-  margin-top: 26px;
-  max-width: 640px;
+/* The card: one look for every block of the page that stands on its own.
+   A section is a card with its heading inside; the block of rows in it
+   has no edge of its own. */
+
+.section,
+.card,
+.mixer,
+.bleft,
+.bpanel,
+.lsec,
+.lnotset,
+.llist,
+.ldetail {
+  padding: var(--card-pad);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--bg-raised);
 }
 
+.section {
+  margin-top: var(--card-gap);
+  max-width: var(--measure);
+}
+
+.section > .card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+/* The card's heading. */
 .section > h2,
+.lsec > h3,
+.llist > h3,
+.msec > h3 {
+  font: 600 var(--t-head)/1.2 var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+  margin: 0 0 var(--s3);
+}
+
+/* A label over a control or a group of rows. */
 .label-caps {
-  font: 600 15px var(--display);
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  margin: 0 0 8px;
+  font: 600 var(--t-body)/1.45 var(--sans);
+  color: var(--text);
+  margin: 0 0 var(--s2);
 }
 
 /* Banner */
 
 .banner {
-  margin-top: 18px;
-  padding: 12px 16px;
+  max-width: var(--measure);
+  margin-top: var(--s4);
+  padding: var(--s3) var(--s4);
   border: 1px solid var(--warm);
-  border-radius: 8px;
+  border-radius: var(--r-tile);
   background: color-mix(in srgb, var(--warm) 12%, transparent);
   color: var(--text);
   overflow-wrap: anywhere;
@@ -345,9 +413,7 @@ h1 {
 
 .banner strong {
   display: block;
-  font: 600 17px var(--display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font: 600 var(--t-name) var(--sans);
   color: var(--warm-on-glow);
 }
 
@@ -357,7 +423,7 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 18px;
+  margin-top: var(--s4);
 }
 
 .chip {
@@ -423,19 +489,18 @@ button.chip:hover { color: var(--text); }
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 18px;
+  gap: 0 22px;
+  margin-top: var(--s3);
   border-bottom: 1px solid var(--line);
 }
 
 .tab {
-  padding: 10px 14px;
+  padding: 9px 0 10px;
   margin-bottom: -1px;
   border-bottom: 2px solid transparent;
-  font: 600 18px var(--display);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font: 600 var(--t-name) var(--sans);
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .tab:hover { color: var(--text); }
@@ -447,23 +512,16 @@ button.chip:hover { color: var(--text); }
 
 .tab:focus-visible { outline-offset: -2px; }
 
+/* The panel of a tab has no edge of its own: the cards in it stand on the
+   page. Its first card starts where the panel starts. */
 .tabpanel {
-  margin-top: 20px;
-  padding: 18px 20px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--bg-raised);
+  margin-top: var(--card-gap);
   color: var(--text-muted);
 }
 
-/* Cards and rows */
+.tabpanel section.section:first-of-type { margin-top: 0; }
 
-.card {
-  padding: 16px 20px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--bg-raised);
-}
+/* Rows */
 
 .devices {
   list-style: none;
@@ -480,34 +538,45 @@ button.chip:hover { color: var(--text); }
 .devices li:first-child { border-top: 0; padding-top: 0; }
 .devices li:last-child { padding-bottom: 0; }
 
-.field { margin-bottom: 18px; }
+.field { margin-bottom: var(--s4); }
 .field:last-child { margin-bottom: 0; }
+
+/* In a card: the line of explanation over its rows, a second choice
+   under the first, and the explanation under a choice. */
+.card > .note:first-child { margin: 0 0 var(--s3); }
+.card > .seg + .pline { margin: var(--s3) 0 var(--s1); }
+.seg + .note { margin-top: var(--s2); }
+.bpanel .seg + .row { margin-top: var(--s2); }
 
 .row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: var(--s2);
 }
 
 .path {
   flex: 1 1 260px;
   min-width: 0;
-  padding: 9px 12px;
+  padding: 7px var(--s3);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   background: var(--bg-sunk);
-  font: 14px var(--mono);
+  font: var(--t-note)/1.45 var(--mono);
   overflow-wrap: anywhere;
 }
 
 .note {
-  min-height: 1.5em;
-  margin: 4px 0 0;
-  font-size: 13px;
+  margin: var(--s1) 0 0;
+  font-size: var(--t-note);
+  line-height: 1.4;
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
+
+/* A line that has nothing to say takes no room. It stays in the page, so
+   a screen reader hears it when its text comes. */
+.note:empty { margin: 0; }
 
 .note.error { color: var(--bad); }
 
@@ -516,10 +585,10 @@ button.chip:hover { color: var(--text); }
 .toggle {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--s3);
   min-height: 36px;
-  border-radius: 6px;
-  font-size: 15px;
+  border-radius: var(--r-ctl);
+  font-size: var(--t-body);
 }
 
 .track {
@@ -560,12 +629,12 @@ button.chip:hover { color: var(--text); }
   display: inline-flex;
   flex-wrap: wrap;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
 }
 
 .seg button {
-  padding: 7px 14px;
-  font-size: 14px;
+  padding: 6px 14px;
+  font-size: var(--t-body);
   color: var(--text-muted);
 }
 
@@ -581,15 +650,18 @@ button.chip:hover { color: var(--text); }
 .seg button:focus-visible { outline-offset: -2px; }
 .seg[aria-busy="true"] { opacity: 0.6; }
 
-/* Buttons with the cut corner. The shape is drawn behind the button, so
-   the focus outline around it is not clipped. */
+/* Buttons have two ranks. The button with the cut corner is for the
+   actions that commit: Save, Discard, the answer to a question. Everything
+   that helps is the small button (.bsmall, further down), and an action
+   that destroys is the small button as red text. The cut corner's shape is
+   drawn behind the button, so the focus outline around it is not clipped. */
 
 .btn {
   position: relative;
   isolation: isolate;
   display: inline-flex;
   align-items: center;
-  min-height: 42px;
+  min-height: 40px;
   padding: 0 18px;
   color: var(--text);
   font: 600 18px var(--display);
@@ -626,7 +698,7 @@ button.chip:hover { color: var(--text); }
    the two choices. It keeps the warm look of a banner: something needs the
    user. */
 
-.banner.notice { max-width: 640px; }
+.banner.notice { max-width: var(--measure); }
 .banner.notice p { margin: 0 0 12px; }
 .banner.notice .note { min-height: 0; margin: 10px 0 0; }
 .banner.notice .btn[aria-busy="true"] { cursor: default; }
@@ -636,11 +708,11 @@ button.chip:hover { color: var(--text); }
    corner of the buttons. A stage without a count fills the track, dimmed;
    where motion is welcome, a part of it slides instead. */
 
-.progress { max-width: 640px; }
+.progress { max-width: var(--measure); }
 
 .progress-text {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--t-note);
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
@@ -722,36 +794,34 @@ button.chip:hover { color: var(--text); }
 }
 
 .work-title {
-  margin: 0 0 14px;
-  font: 600 26px/1 var(--display);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  margin: 0 0 var(--s3);
+  font: 600 var(--t-head)/1.2 var(--sans);
   overflow-wrap: anywhere;
 }
 
 .work .progress { max-width: none; }
-.work .progress-text { font-size: 15px; color: var(--text); }
+.work .progress-text { font-size: var(--t-body); color: var(--text); }
 .work .progress-bar { margin-top: 10px; }
 
 .work-note {
-  margin: 16px 0 0;
-  font-size: 13px;
+  margin: var(--s4) 0 0;
+  font-size: var(--t-note);
   color: var(--text-muted);
 }
 
 /* The line in the page after the dialog gave up waiting for Commander. */
-.worksilent { margin: 0 0 14px; }
+.worksilent { margin: 0 0 var(--s3); }
 
 /* The line after a save made while Commander is not using the KB7. */
 
-.restsaved { margin-top: 14px; }
+.restsaved { margin-top: var(--s3); }
 
 /* The save bar: the one place to save or drop changes, in view at the
    bottom of every page while something is unsaved. */
 
 .savebar {
   position: sticky;
-  bottom: -32px;
+  bottom: calc(var(--page) * -1);
   z-index: 5;
   display: flex;
   flex-wrap: wrap;
@@ -760,8 +830,8 @@ button.chip:hover { color: var(--text); }
   gap: 12px;
   /* Pushed to the bottom of the page when the page is shorter than the
      window, so the bar is always in the same place. */
-  margin: auto calc(var(--scroll) - 26px) -32px -26px;
-  padding: 12px calc(26px - var(--scroll)) 12px 26px;
+  margin: auto calc(var(--scroll) - var(--page)) calc(var(--page) * -1) calc(var(--page) * -1);
+  padding: var(--s3) calc(var(--page) - var(--scroll)) var(--s3) var(--page);
   border-top: 1px solid var(--accent);
   background: var(--bg-raised);
 }
@@ -781,7 +851,7 @@ button.chip:hover { color: var(--text); }
 
 .savebar-acts {
   display: flex;
-  gap: 8px;
+  gap: var(--s2);
 }
 
 /* Buttons tab */
@@ -791,12 +861,13 @@ button.chip:hover { color: var(--text); }
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
-  padding: 10px 14px;
+  gap: var(--s3);
+  max-width: var(--measure);
+  margin-bottom: var(--card-gap);
+  padding: var(--s3) var(--s4);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg-sunk);
+  border-radius: var(--r-tile);
+  background: var(--bg-raised);
 }
 
 .bbar.dirty { border-color: var(--accent); }
@@ -814,31 +885,46 @@ button.chip:hover { color: var(--text); }
 
 .bbar-acts {
   display: flex;
-  gap: 8px;
+  gap: var(--s2);
 }
 
 .bwork {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 24px;
+  gap: var(--card-gap);
 }
 
-.bleft { flex: 0 1 auto; }
+/* The grid's card is as wide as the grid: the lines under it wrap. */
+.bleft { flex: 0 0 auto; width: min-content; }
 
 .chips.pages { margin-top: 0; }
+
+/* The DisplayPad's game profiles, over its grid. */
+.dpage .chips:not(.pages) { margin: 0 0 var(--card-gap); }
 .chips.pages .chip { min-width: 44px; justify-content: center; }
 
 .bgrid {
   display: grid;
   grid-template-columns: repeat(3, 120px);
-  gap: 8px;
-  margin-top: 12px;
+  gap: var(--s2);
+  margin-top: var(--s3);
 }
 
 /* The DisplayPad: two rows of six square keys, 102 x 102 on the device. */
 .bgrid.pad { grid-template-columns: repeat(6, 88px); }
 .bgrid.pad .bplace { aspect-ratio: 1 / 1; }
+
+/* Six places and the card's padding do not fit beside the sidebar in the
+   smallest window: there the grid stands without its card. */
+@media (max-width: 939px) {
+  .dpage .bleft {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+}
 
 /* A place is the button's picture, 142 x 148 like the keyboard draws it. */
 .bplace {
@@ -873,7 +959,7 @@ button.chip:hover { color: var(--text); }
 .bmark {
   position: absolute;
   inset: auto 6px 6px;
-  font-size: 13px;
+  font-size: var(--t-note);
   color: var(--text);
   text-align: center;
   overflow: hidden;
@@ -922,21 +1008,21 @@ button.chip:hover { color: var(--text); }
 
 /* The dialog of Copy to... and Move to...: the work dialog's look, with a
    field for the device and one for the game profile. */
-.bdialog .binput { display: block; width: 100%; margin: 6px 0 14px; }
-.bdialog .bacts { margin-top: 6px; }
+.bdialog .binput { display: block; width: 100%; margin: var(--s1) 0 var(--s3); }
+.bdialog .bacts { margin-top: var(--s2); }
 
-.bpictures { margin-top: 10px; }
+.bpictures { margin-top: var(--s2); }
 
+/* The panel takes the room beside the grid, to a width at which its fields
+   still read as fields. */
 .bpanel {
   flex: 1 1 280px;
   min-width: 0;
+  max-width: 610px;
   min-height: 120px;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
 }
 
-.bpanel p { margin: 0 0 8px; overflow-wrap: anywhere; }
+.bpanel p { margin: 0 0 var(--s2); overflow-wrap: anywhere; }
 
 @media (max-width: 899px) {
   .bpanel { flex-basis: 100%; }
@@ -948,15 +1034,15 @@ button.chip:hover { color: var(--text); }
 
 /* The toggle that folds the button settings away; folded, the panel is
    only as tall as the toggle. */
-.bpanel-toggle { display: block; margin: -4px 0 8px; }
+.bpanel-toggle { display: block; margin: -4px 0 var(--s2); }
 .bpanel:has(> .bpanel-body[hidden]) { min-height: 0; }
 .bpanel:has(> .bpanel-body[hidden]) .bpanel-toggle { margin-bottom: -4px; }
-.bpanel .note { margin: 4px 0 8px; white-space: pre-line; }
+.bpanel .note { margin: var(--s1) 0 var(--s2); white-space: pre-line; }
 .bpanel .note.error { color: var(--bad); }
 
 .bsec {
-  margin-bottom: 18px;
-  padding-bottom: 16px;
+  margin-bottom: var(--s4);
+  padding-bottom: var(--s4);
   border-bottom: 1px solid var(--line);
 }
 
@@ -966,10 +1052,10 @@ button.chip:hover { color: var(--text); }
   min-height: 34px;
   padding: 5px 10px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   background: var(--bg-sunk);
   color: var(--text);
-  font: 14px var(--sans);
+  font: var(--t-body) var(--sans);
 }
 
 .binput:hover { border-color: var(--text-muted); }
@@ -977,27 +1063,49 @@ button.chip:hover { color: var(--text); }
 .binput.bwide { flex: 1 1 160px; min-width: 0; }
 .binput.bms { width: 96px; }
 
+/* The small button: everything that helps a field or a card. */
 .bsmall {
   min-height: 30px;
   padding: 3px 10px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   background: var(--bg-raised);
-  font-size: 14px;
+  font-size: var(--t-body);
+  white-space: nowrap;
 }
 
 .bsmall:hover { border-color: var(--text-muted); }
-.bsmall:disabled { opacity: 0.4; cursor: default; }
+.bsmall:disabled,
+.bsmall[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+.bsmall[aria-disabled="true"]:hover { border-color: var(--line); }
+.bsmall[aria-busy="true"] { opacity: 0.65; }
 .bsmall.bicon { min-width: 30px; padding: 3px 0; text-align: center; }
 
+/* An action that destroys: the small button as red text, at the edge of
+   the row it stands in. */
+.bsmall.danger {
+  padding: 3px var(--s1);
+  border-color: transparent;
+  background: none;
+  color: var(--bad);
+  font-size: var(--t-note);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.bsmall.danger:hover { border-color: transparent; color: var(--text); }
+.bsmall.danger[aria-disabled="true"]:hover { border-color: transparent; color: var(--bad); }
+.row > .bsmall.danger { margin-left: auto; }
+
+/* The answer that destroys, to a question. */
 .btn.danger { color: var(--bad); }
 
-.blook { margin-top: 10px; }
+.blook { margin-top: var(--s2); }
 
 /* The title on the preview: dragged with the pointer, moved with the arrow
    keys. The DisplayPad's preview is the whole key, rim included. */
-.btitlelook { margin-top: 12px; }
-.btitlelook .bhead { margin-top: 12px; }
+.btitlelook { margin-top: var(--s3); }
+.btitlelook .bhead { margin-top: var(--s3); }
 
 .bpreview {
   position: relative;
@@ -1023,14 +1131,14 @@ button.chip:hover { color: var(--text); }
   pointer-events: none;
 }
 
-#bp-font { width: 100%; margin-bottom: 8px; }
+#bp-font { width: 100%; margin-bottom: var(--s2); }
 
 /* The part of an own picture that shows: the same preview, dragged to
    move the picture. On the DisplayPad a dashed line marks where the rim
    of the key starts to hide it; the lock picture's preview has the
    panel's shape, 800 x 240. */
-.bcropbox { margin: 10px 0 4px; }
-.bcropbox .brange { display: block; width: 100%; max-width: 260px; margin: 4px 0 10px; }
+.bcropbox { margin: var(--s2) 0 var(--s1); }
+.bcropbox .brange { display: block; width: 100%; max-width: 260px; margin: var(--s1) 0 var(--s2); }
 
 .bpreview-rim {
   position: absolute;
@@ -1064,7 +1172,7 @@ button.chip:hover { color: var(--text); }
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 14px;
+  font-size: var(--t-body);
   cursor: pointer;
 }
 
@@ -1073,7 +1181,7 @@ button.chip:hover { color: var(--text); }
   height: 28px;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   background: none;
   cursor: pointer;
 }
@@ -1089,16 +1197,16 @@ button.chip:hover { color: var(--text); }
 .bstep {
   display: grid;
   grid-template-columns: 28px 1fr auto;
-  gap: 8px;
+  gap: var(--s2);
   align-items: start;
-  padding: 8px 0;
+  padding: var(--s2) 0;
   border-top: 1px solid var(--line);
 }
 
 .bstep:first-child { border-top: 0; padding-top: 0; }
 
 .bstep-num {
-  font: 600 22px/30px var(--display);
+  font: 600 20px/30px var(--display);
   color: var(--accent);
   text-align: right;
 }
@@ -1132,7 +1240,7 @@ button.chip:hover { color: var(--text); }
   min-width: 28px;
   padding: 2px 9px 3px;
   color: var(--text);
-  font: 13px/20px var(--sans);
+  font: var(--t-note)/20px var(--sans);
   text-align: center;
 }
 
@@ -1147,20 +1255,20 @@ button.chip:hover { color: var(--text); }
 .bcap::before { inset: 0; background: var(--line); }
 .bcap::after { inset: 1px; background: var(--bg-sunk); }
 
-.bsec > .row { margin-top: 10px; }
+.bsec > .row { margin-top: var(--s2); }
 
 .bmenu {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 8px;
+  margin-top: var(--s2);
 }
 
 .brec {
-  margin-top: 10px;
-  padding: 10px 12px;
+  margin-top: var(--s2);
+  padding: var(--s2) var(--s3);
   border: 1px dashed var(--accent);
-  border-radius: 8px;
+  border-radius: var(--r-tile);
   background: var(--glow);
 }
 
@@ -1175,7 +1283,7 @@ button.chip:hover { color: var(--text); }
   vertical-align: 1px;
 }
 
-.brec .bcaps { margin-bottom: 8px; }
+.brec .bcaps { margin-bottom: var(--s2); }
 
 .bcheck {
   display: inline-flex;
@@ -1190,7 +1298,7 @@ button.chip:hover { color: var(--text); }
 
 .bcheck input:disabled + span { color: var(--text-muted); }
 
-.bconfirm { margin: 0 0 8px; }
+.bconfirm { margin: 0 0 var(--s2); }
 .brange { flex: 1 1 160px; max-width: 260px; }
 .bconfirm-val { min-width: 44px; font-variant-numeric: tabular-nums; }
 
@@ -1198,20 +1306,20 @@ button.chip:hover { color: var(--text); }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-top: 6px;
+  gap: var(--s2);
+  margin-top: var(--s2);
 }
 
 .bstate .note { flex-basis: 100%; margin: 0; }
-.bacts { gap: 10px; }
+.bacts { gap: var(--s2); }
 
 /* What a button shows: its title or a plugin value */
-.bshows { margin-bottom: 8px; }
-.bvalue { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.bshows { margin-bottom: var(--s2); }
+.bvalue { display: flex; flex-direction: column; gap: var(--s1); margin-bottom: var(--s2); }
 .bvalue .note { margin: 0; }
 
 /* Settings: the plugins */
-.field.plugin .row { justify-content: space-between; }
+.field.plugin > .row { justify-content: space-between; }
 .plugin-name { font-weight: 600; }
 .plugin-log { overflow-wrap: anywhere; }
 
@@ -1223,9 +1331,10 @@ button.chip:hover { color: var(--text); }
 /* The board is in the theme's raised colour; the picture reads the same
    colours (lighting.js themeColor). */
 .lboard {
+  max-width: var(--measure);
   padding: 6px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-card);
   background: var(--bg-raised);
 }
 
@@ -1238,32 +1347,31 @@ button.chip:hover { color: var(--text); }
 .lcanvas.picking { cursor: pointer; }
 
 .lnotset {
-  margin-top: 16px;
-  padding: 16px;
-  border: 1px dashed var(--line);
-  border-radius: 8px;
+  max-width: var(--measure);
+  margin-top: var(--card-gap);
+  border-style: dashed;
 }
 
-.lnotset p { margin: 0 0 12px; }
+.lnotset p { margin: 0 0 var(--s3); }
 
 .lview {
   justify-content: flex-end;
-  margin-top: 12px;
+  max-width: var(--measure);
+  margin-top: var(--s3);
 }
 
 .lsec {
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
+  max-width: var(--measure);
+  margin-top: var(--card-gap);
 }
 
-.lsec h3 { margin: 0 0 10px; }
-.lsub { margin: 14px 0 6px; }
+.lsub { margin: var(--s4) 0 var(--s2); }
+.lsec > .seg + .row { margin-top: var(--s2); }
 
 .lcards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 10px;
+  gap: var(--s2);
 }
 
 /* A card with the cut corner: the line colour drawn behind, the face on
@@ -1271,8 +1379,8 @@ button.chip:hover { color: var(--text); }
 .lcard {
   position: relative;
   isolation: isolate;
-  min-height: 64px;
-  padding: 10px 14px;
+  min-height: 52px;
+  padding: var(--s2) 14px;
   color: var(--text-muted);
   text-align: left;
 }
@@ -1293,28 +1401,25 @@ button.chip:hover { color: var(--text); }
 .lcard.on::before { background: var(--accent); }
 .lcard.on::after { inset: 2px; background: color-mix(in srgb, var(--bg-sunk) 84%, var(--accent)); }
 
-.lcard-name {
-  font: 600 20px var(--display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
+.lcard-name { font: 600 var(--t-name) var(--sans); }
 
 .lctl {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 12px;
+  gap: var(--s2);
+  margin-top: var(--s3);
 }
 
 .lctl .note { margin: 0; }
-.lremove { margin-top: 14px; }
+.lremove { margin-top: var(--s3); }
 
 .lextra {
-  padding: 10px 0;
+  padding: var(--s3) 0;
   border-top: 1px solid var(--line);
 }
 
 .lextra:first-of-type { border-top: 0; padding-top: 0; }
+.lextra:last-child { padding-bottom: 0; }
 .lextra > .lctl { margin-left: 28px; }
 
 .lcolor {
@@ -1322,7 +1427,7 @@ button.chip:hover { color: var(--text); }
   height: 30px;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   background: none;
   cursor: pointer;
 }
@@ -1330,14 +1435,14 @@ button.chip:hover { color: var(--text); }
 .lcolor-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: var(--s2);
+  margin-bottom: var(--s2);
 }
 
 .lcolor-row {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--s1);
 }
 
 .lrange-row .brange { flex: 1 1 160px; }
@@ -1360,48 +1465,49 @@ button.chip:hover { color: var(--text); }
 .lstate {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 0;
+  gap: var(--s2);
+  padding: var(--s3) 0;
   border-top: 1px solid var(--line);
 }
 
 .lstate:first-child { border-top: 0; padding-top: 0; }
 .lstate .binput[type="text"] { flex: 1 1 160px; min-width: 0; }
 
-.ladv { margin-top: 16px; }
+.ladv { max-width: 1100px; margin-top: var(--card-gap); }
 
 /* The advanced view: the layers, top first, beside the selected layer's
    settings when there is room. */
 .ladv-stack {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
-  margin-bottom: 14px;
+  align-items: start;
+  gap: var(--card-gap);
+  margin-bottom: var(--s3);
 }
 
 @media (min-width: 900px) {
-  .ladv-stack { grid-template-columns: minmax(260px, 2fr) minmax(0, 3fr); }
+  .ladv-stack { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 
-.llist h3 { margin: 0 0 4px; }
-.llist > .note { margin: 0 0 10px; }
+.llist > h3 { margin-bottom: var(--s1); }
+.llist > .note { margin: 0 0 var(--s3); }
 
 .llayers {
   list-style: none;
-  margin: 0 0 10px;
+  margin: 0 0 var(--s3);
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s2);
 }
 
 .llayer {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 8px 6px 4px;
+  padding: 6px var(--s2) 6px var(--s1);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-tile);
   background: var(--bg-sunk);
 }
 
@@ -1429,18 +1535,14 @@ button.chip:hover { color: var(--text); }
   padding: 4px 6px;
   border-radius: 5px;
   text-align: left;
-  font: 600 17px var(--display);
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  font: 600 var(--t-name) var(--sans);
   color: var(--text);
 }
 
 .llayer.off .llayer-name { color: var(--text-muted); }
 
 .llayer-state {
-  font: 12px var(--sans);
-  letter-spacing: 0;
-  text-transform: none;
+  font: var(--t-note) var(--sans);
   color: var(--text-muted);
 }
 
@@ -1449,20 +1551,14 @@ button.chip:hover { color: var(--text); }
 .lswitch { min-height: 30px; }
 .ladd .binput { flex: 1 1 160px; min-width: 0; }
 
-.ldetail {
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
+.ldetail { min-width: 0; }
 
 .ldetail-name {
   margin: 0;
-  font: 600 22px var(--display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font: 600 var(--t-head)/1.2 var(--sans);
 }
 
-.ldetail > .note { margin: 2px 0 10px; }
+.ldetail > .note { margin: var(--s1) 0 var(--s3); }
 
 .lfields {
   display: flex;
@@ -1470,13 +1566,14 @@ button.chip:hover { color: var(--text); }
 }
 
 .lfield {
-  padding: 10px 0;
+  padding: var(--s3) 0;
   border-top: 1px solid var(--line);
 }
 
 .lfield:first-child { border-top: 0; padding-top: 0; }
-.lfield .note { margin: 4px 0 0; }
-.lfield-head { margin-bottom: 6px; gap: 8px; }
+.lfield:last-child { padding-bottom: 0; }
+.lfield .note { margin: var(--s1) 0 0; }
+.lfield-head { margin-bottom: var(--s1); gap: var(--s2); }
 .lfield-label { font-weight: 600; }
 .lfield-ctl .lcolor-list { margin-bottom: 0; }
 .lnum { width: 110px; }
@@ -1485,7 +1582,7 @@ button.chip:hover { color: var(--text); }
   padding: 1px 6px;
   border: 1px solid var(--warm);
   border-radius: 4px;
-  font-size: 12px;
+  font-size: var(--t-note);
   color: var(--warm-on-glow);
 }
 
@@ -1495,7 +1592,7 @@ button.chip:hover { color: var(--text); }
   padding: 1px 6px;
   border: 1px solid var(--line);
   border-radius: 4px;
-  font-size: 12px;
+  font-size: var(--t-note);
   color: var(--text-muted);
 }
 
@@ -1507,75 +1604,70 @@ button.chip:hover { color: var(--text); }
   padding: 2px 6px;
   border-radius: 4px;
   background: var(--bg-sunk);
-  font: 13px var(--mono);
+  font: var(--t-note) var(--mono);
   overflow-wrap: anywhere;
 }
 
 .lreason {
-  margin: 0 0 10px;
-  padding: 10px 14px;
+  margin: 0 0 var(--s3);
+  padding: var(--s3) var(--s4);
   border: 1px solid var(--warm);
-  border-radius: 8px;
+  border-radius: var(--r-tile);
   color: var(--text);
 }
 
 .version {
-  font: 600 28px var(--display);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  margin: 0 0 12px;
+  font: 600 var(--t-head)/1.2 var(--sans);
+  margin: 0 0 var(--s3);
 }
 
 .offer {
-  margin-top: 18px;
-  padding-top: 16px;
+  margin-top: var(--s4);
+  padding-top: var(--s4);
   border-top: 1px solid var(--line);
 }
 
-.offer p { margin: 0 0 12px; }
+.offer p { margin: 0 0 var(--s3); }
 
 /* Game profile pages */
 
-.gedit .bbar { margin-top: 18px; max-width: 640px; }
+.gedit .bbar { margin-top: var(--card-gap); margin-bottom: 0; }
 
 .gname { width: 100%; max-width: 360px; }
 
 .gprogram { flex: 1 1 220px; min-width: 0; }
 
 .gdevice-name {
-  min-width: 48px;
-  font: 600 17px var(--display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  min-width: 96px;
+  font: 600 var(--t-body) var(--sans);
 }
 
-.gdevices .gdevice { margin-top: 12px; }
+.gdevices .gdevice { margin-top: var(--s3); }
 
 .gline {
-  margin: 18px 0 0;
+  margin: var(--s3) 0 0;
+  font-size: var(--t-note);
   color: var(--text-muted);
 }
 
-.gacts { margin-top: 22px; }
+.gacts { max-width: var(--measure); margin-top: var(--s4); }
 
-.gedit .banner.ask { max-width: 640px; }
+.gedit .banner.ask { max-width: var(--measure); }
 
 /* Mixer tab */
 
-.mixer { color: var(--text); }
+.mixer { max-width: var(--measure); color: var(--text); }
 
-.mixer-lead { margin: 0 0 14px; }
+.mixer-lead { margin: 0 0 var(--s4); font-size: var(--t-note); color: var(--text-muted); }
 
-.msec + .msec { margin-top: 18px; }
-
-.msec h3 { margin: 0 0 8px; }
+.msec + .msec { margin-top: var(--card-pad); }
 
 .mrow {
   display: grid;
   grid-template-columns: minmax(120px, 220px) minmax(120px, 1fr) 48px 64px;
   align-items: center;
-  gap: 12px;
-  padding: 6px 0;
+  gap: var(--s3);
+  padding: var(--s1) 0;
 }
 
 .mname {
@@ -1602,22 +1694,21 @@ button.chip:hover { color: var(--text); }
 
 .mlevel { text-align: right; font-variant-numeric: tabular-nums; }
 
-.mstate { color: var(--text-muted); font-size: 13px; }
+.mstate { color: var(--text-muted); font-size: var(--t-note); }
 
 /* Profile tab */
 
 .pedit { color: var(--text); }
 
-.pedit .bbar { max-width: 640px; }
 
 .pname { flex: 1 1 220px; min-width: 0; max-width: 360px; }
 
-.pline { margin: 0 0 6px; }
+.pline { margin: 0 0 var(--s1); }
 .pline:last-child { margin-bottom: 0; }
 
-.pacts { margin-top: 22px; }
+.pacts { max-width: var(--measure); margin-top: var(--s4); }
 
-.pedit .banner.ask { margin-top: 14px; max-width: 640px; }
+.pedit .banner.ask { margin-top: var(--s3); max-width: var(--measure); }
 
 .pedit .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.5; }
 .pedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--line); }
@@ -1629,15 +1720,15 @@ button.chip:hover { color: var(--text); }
 .sedit { color: var(--text); }
 
 .sedit > *,
-.srest > * { max-width: 640px; }
+.srest > * { max-width: var(--measure); }
 
 .sedit > .srest,
 .sedit > .sact,
 .srest > .sact { max-width: none; }
 
-.sedit > .note { margin-top: 14px; }
+.sedit > .note { margin-top: var(--s3); }
 
-.sact { margin-top: 22px; }
+.sact { margin-top: var(--s4); }
 
 /* What a button does, next to it: the rest of the row, to a measure that
    reads well. */
@@ -1649,12 +1740,12 @@ button.chip:hover { color: var(--text); }
   text-wrap: pretty;
 }
 
-.srest { margin-top: 26px; }
-.srest .sact { margin-top: 10px; }
+.srest { margin-top: var(--s5); }
+.srest .sact { margin-top: var(--s2); }
 
-.sfoot { margin-top: 30px; color: var(--text-muted); }
+.sfoot { margin-top: var(--s5); color: var(--text-muted); }
 
-.sedit .banner.ask { margin-top: 14px; }
+.sedit .banner.ask { margin-top: var(--s3); }
 
 .sedit .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.5; }
 .sedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--line); }
@@ -1665,6 +1756,18 @@ button.chip:hover { color: var(--text); }
 
 .mppanel { color: var(--text); }
 
+/* The Buttons and Pointer tabs are one card; the Lighting and Defaults
+   tabs are made of cards of their own. */
+.mppanel:not(:has(> .section, > .sedit)) {
+  max-width: var(--measure);
+  padding: var(--card-pad);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--bg-raised);
+}
+
+.mppanel > .note { max-width: var(--measure); margin-top: var(--s3); }
+
 .mpbuttons {
   list-style: none;
   margin: 0;
@@ -1674,9 +1777,9 @@ button.chip:hover { color: var(--text); }
 .mpbutton {
   display: grid;
   grid-template-columns: minmax(110px, 160px) minmax(0, 1fr);
-  gap: 8px 18px;
+  gap: var(--s2) var(--s4);
   align-items: start;
-  padding: 14px 0;
+  padding: var(--s3) 0;
   border-top: 1px solid var(--line);
 }
 
@@ -1684,9 +1787,7 @@ button.chip:hover { color: var(--text); }
 .mpbutton:last-child { padding-bottom: 0; }
 
 .mpname {
-  font: 600 17px/34px var(--display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font: 600 var(--t-name)/34px var(--sans);
   overflow-wrap: anywhere;
 }
 
@@ -1739,14 +1840,14 @@ button.chip:hover { color: var(--text); }
 .mpnum { width: 110px; font-variant-numeric: tabular-nums; }
 .mpunit { color: var(--text-muted); }
 
-.bsec > .mplevels + .row { margin-top: 10px; }
+.bsec > .mplevels + .row { margin-top: var(--s2); }
 
 /* The Lighting tab: per zone the effect, then its colour, speed and
    brightness, their labels in one column. */
 .mppanel .bsec > .row > label:first-child,
 .mppanel .bsec > .row > span:first-child { min-width: 90px; }
-.mppanel .bsec > .bcheck + .row { margin-top: 10px; }
-.mppanel .bsec > .mpother { margin: 10px 0 0; }
+.mppanel .bsec > .bcheck + .row { margin-top: var(--s2); }
+.mppanel .bsec > .mpother { margin: var(--s2) 0 0; }
 .mppanel .bsec:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
 
 /* Its two parts, In use and While lying still, each under a heading of
@@ -1754,20 +1855,18 @@ button.chip:hover { color: var(--text); }
    choice. */
 .mppanel > .mppart:first-child { margin-top: 0; }
 .mppanel .mppart > h2 { color: var(--text); }
-.mppanel .mppart > .note { margin: 0 0 12px; }
+.mppanel .mppart > .note { margin: 0 0 var(--s3); }
 
 /* The note about the Windows service that can leave the lamps off, on top
    of the Lighting tab, and the Advanced part at the tab's end. */
-.mppanel > .mpservice { margin-bottom: 18px; }
-.mpservice > .row { margin: 10px 0 6px; }
+.mppanel > .mpservice { max-width: var(--measure); margin-bottom: var(--card-gap); padding: var(--s3) var(--s4); }
+.mpservice > .row { margin: var(--s2) 0 var(--s1); }
 .mpservice > .row:last-child { margin-bottom: 0; }
 .mpserviceoff {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding-top: 10px;
-  padding-bottom: 10px;
+  gap: var(--s3);
 }
 .mpserviceoff > .pline { margin: 0; }
 

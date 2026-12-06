@@ -552,7 +552,7 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 	for _, want := range []string{
 		`section("Factory reset")`,
 		"Erases everything on the KB7 and restores its factory settings: buttons, names, lighting effects, pictures and backgrounds.",
-		`btn("Factory reset the KB7", "btn danger", function () {`,
+		`btn("Factory reset the KB7", "bsmall danger", function () {`,
 		"Factory reset the KB7? Everything stored on the keyboard is erased, also what other software put on it. This cannot be undone. Commander then stops using the KB7 until you restore your Commander settings.",
 		`question("Factory reset the KB7", "Factory reset", "Cancel", function () {`,
 		"The KB7 is on factory settings. Commander is not using it.",
@@ -1205,7 +1205,7 @@ func TestMouseServiceOnThePage(t *testing.T) {
 	}
 	for _, want := range []string{
 		// The note: the sentence, the button, the sentence under it.
-		`row.appendChild(serviceButton("btn", SERVICE_OFF, "mp:service:off", false));`,
+		`row.appendChild(serviceButton("bsmall", SERVICE_OFF, "mp:service:off", false));`,
 		`add(box, el("p", "pline", SERVICE_RUNNING), row, el("p", "note", SERVICE_OFF_NOTE));`,
 		// Switched off: the line and a small button beside it.
 		`add(box, el("p", "pline", SERVICE_IS_OFF), serviceButton("bsmall", SERVICE_ON, "mp:service:on", true));`,
@@ -1430,10 +1430,17 @@ func TestWorkDialogLook(t *testing.T) {
 	if !strings.Contains(css, ".work::before,\n.work::after {\n  content: \"\";\n  position: absolute;\n  z-index: -1;\n  clip-path: polygon(") {
 		t.Errorf("app.css does not give the dialog the cut corner")
 	}
+	// The heading is a card heading: the system face on the scale, in
+	// ordinary letters.
 	title := rule(".work-title")
-	for _, want := range []string{"var(--display)", "text-transform: uppercase;"} {
+	for _, want := range []string{"var(--t-head)", "var(--sans)"} {
 		if !strings.Contains(title, want) {
 			t.Errorf(".work-title %q lacks %s", title, want)
+		}
+	}
+	for _, bad := range []string{"var(--display)", "text-transform"} {
+		if strings.Contains(title, bad) {
+			t.Errorf(".work-title %q still has %s", title, bad)
 		}
 	}
 	if note := rule(".work-note"); !strings.Contains(note, "color: var(--text-muted);") {

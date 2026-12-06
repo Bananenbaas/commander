@@ -1832,7 +1832,7 @@
     });
     r.save = el("button", "btn primary", "Save");
     r.cancel = el("button", "btn", "Cancel");
-    r.product = el("button", "btn", "Use the product name");
+    r.product = el("button", "bsmall", "Use the product name");
     [r.save, r.cancel, r.product].forEach(function (b) {
       b.type = "button";
     });
@@ -1894,7 +1894,7 @@
     var key = "rename:" + id;
     if (app.renaming !== id) {
       var row = el("div", "rename-row");
-      row.appendChild(button(key, "btn", "Rename", "Rename", function () {
+      row.appendChild(button(key, "bsmall", "Rename", "Rename", function () {
         renameOpen(id);
       }));
       row.appendChild(noteLine(key));
@@ -2389,7 +2389,7 @@
     folder.appendChild(el("p", "label-caps", "Configuration folder"));
     var row = el("div", "row");
     row.appendChild(el("span", "path", str(s.folder)));
-    row.appendChild(button("openFolder", "btn", "Open folder", "Opening", function () {
+    row.appendChild(button("openFolder", "bsmall", "Open folder", "Opening", function () {
       run("openFolder", "openFolder", undefined, function () {});
     }));
     folder.appendChild(row);
@@ -2403,7 +2403,7 @@
     log.appendChild(el("p", "label-caps", "Log"));
     var lrow = el("div", "row");
     lrow.appendChild(el("span", "path", str(s.logPath)));
-    lrow.appendChild(button("openLog", "btn", "Open log", "Opening", function () {
+    lrow.appendChild(button("openLog", "bsmall", "Open log", "Opening", function () {
       run("openLog", "openLog", undefined, function () {});
     }));
     log.appendChild(lrow);
@@ -2566,7 +2566,7 @@
       card.appendChild(el("p", "", "This is a development build; it does not look for updates."));
     }
     if (!dev) {
-      card.appendChild(button("checkUpdate", "btn", "Check now", "Checking", function () {
+      card.appendChild(button("checkUpdate", "bsmall", "Check now", "Checking", function () {
         run("checkUpdate", "checkUpdate", undefined, function (result) {
           setUpdate(result);
           if (!(result && str(result.available)) && !(result && result.current === "dev")) {

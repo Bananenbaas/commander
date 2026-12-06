@@ -369,7 +369,7 @@
     var dupBtn = btn("Duplicate", "btn", function () {
       duplicate();
     });
-    var deleteBtn = btn("Delete", "btn danger", function () {
+    var deleteBtn = btn("Delete", "bsmall danger", function () {
       askDelete();
     });
     add(acts, dupBtn, deleteBtn);

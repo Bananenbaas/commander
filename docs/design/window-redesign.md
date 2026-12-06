@@ -142,8 +142,8 @@ Both themes keep working; the values above are sizes, not colours.
 
 Below the height at which the dock would get under about 300 px, the page
 scrolls as a whole, as now, so that nothing becomes unreachable. The
-smallest window the page is drawn for is to be settled while building the
-first step, from measurements, and written down here.
+smallest window the pages are drawn for is 900 x 600, the smallest
+Commander allows; the measurements are under "As built".
 
 ## The pages
 
@@ -289,9 +289,68 @@ Each step can be shipped and judged on its own.
 6. Settings.
 7. The other pages, with a drawing first where their structure changes.
 
+## As built
+
+### Step 1, the foundations
+
+Built as a change of `web/index.html`, `web/app.css` and the class of a
+number of buttons in the scripts. No text, no call and no structure of a
+page changed.
+
+- The shell. The top bar is gone. The sidebar is a raised panel, 232 px
+  wide with 12 px around it: the helmet and the name at its top, the three
+  groups in the middle (the part that scrolls when the window is low), the
+  status at its foot. The dot and the text of the status are set by the
+  same code as before, so a dot without a text still shows while the KB7 is
+  not listed and no other device reports a game profile.
+- The scale. The values of "Type, spacing, shapes" are custom properties at
+  the top of `app.css`, and the rules take their sizes from them. The
+  headings in muted capitals are ordinary letters now: the title, the card
+  heading, the label in semibold at the size of the text, the note.
+- The card. A section is one card with its heading inside; the card that
+  used to stand inside a section and the panel around a tab have no frame
+  of their own any more. Cards of fields are at most 760 px wide, and so is
+  the picture of the keyboard; the panel of a button's settings is at most
+  610 px, the Advanced view 1100 px.
+- The buttons. Cut-corner: Save, Discard, Set lighting, Update, Duplicate,
+  Restore default settings, Restore Commander settings, and the answers to
+  a question. Small: Rename, Use the product name, Open folder, Open log,
+  Check now, Refresh, Browse, Edit, Add step, Record keys, Copy to, Move
+  to, Choose picture, Remove picture, Fit, Fill, Reset, Switch the service
+  off. Small red text at the edge: Remove lighting, Delete (a button, a
+  game profile, a profile of the KB7), Remove (a layer, a key state), and
+  Factory reset the KB7 in its own card.
+
+Where it differs from the text above:
+
+- The group headings of the sidebar are 13 px semibold, the size of a
+  note, so that they stay under the items they head.
+- "Duplicate" kept the cut-corner button: it makes a profile at once.
+  "Check now" and "Use the product name" are small buttons.
+- Lighting and Buttons show their existing parts as cards, one under the
+  other or side by side as before. Their stage and dock come with their
+  own steps.
+- The grid of the DisplayPad stands without its card below a window width
+  of 940 px, because six places and the card's padding do not fit there.
+
+Measured, on renderings of every page and tab at 1150 x 1060 and
+1600 x 1060 in the dark theme and of the main pages in the light theme: no
+page is wider than the window, and nothing is clipped.
+
+The smallest window: Commander does not let the window get smaller than
+900 x 600, which leaves the page about 884 x 561 px. At that size every
+page was rendered: nothing is wider than the page, the sidebar scrolls its
+groups by 26 px and keeps the name and the status in view, and the page
+scrolls as a whole. The settings of a button stand under the grid there
+instead of beside it. Tried below it as well, at 800 x 561 and 720 x 480:
+all pages hold except the DisplayPad's grid, which needs 572 px and is cut
+off by 61 px at 800. So 900 x 600 stays the smallest window, and the
+pages are drawn for it.
+
 ## Left open
 
-- The smallest window the pages are drawn for (see "Smaller windows").
+- From step 1: on the DisplayPad's Buttons tab the label "Title" stands
+  directly over the label "Shows"; step 5 rearranges that panel.
 - Whether the stage of the keyboard stays the present drawing at a capped
   size or is redrawn; the drawings used an invented keyboard.
 - The G703's stage needs a drawing of the mouse with its two lamps, a new

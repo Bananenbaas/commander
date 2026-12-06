@@ -280,7 +280,7 @@
     var resetSec = section("Factory reset");
     var resetIntro = el("p", "pline", "Erases everything on the KB7 and restores its factory settings: buttons, names, lighting effects, pictures and backgrounds.");
     var resetRow = el("div", "row sact");
-    var resetBtn = btn("Factory reset the KB7", "btn danger", function () {
+    var resetBtn = btn("Factory reset the KB7", "bsmall danger", function () {
       ask("reset");
     });
     add(resetRow, resetBtn);

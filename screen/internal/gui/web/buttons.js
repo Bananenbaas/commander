@@ -1673,12 +1673,12 @@
     var noSteps = el("p", "note", "No steps yet: add one, or record keys.");
     var stepsErr = errLine();
     var stepActs = el("div", "row");
-    var addStepBtn = bigBtn("Add step");
+    var addStepBtn = smallBtn("Add step");
     addStepBtn.setAttribute("aria-expanded", "false");
     addStepBtn.addEventListener("click", function () {
       setMenu(addMenu.hidden);
     });
-    var recordBtn = bigBtn("Record keys");
+    var recordBtn = smallBtn("Record keys");
     recordBtn.addEventListener("click", function () {
       if (rec && rec.mode === "steps") {
         stopRecording(true);
@@ -1806,19 +1806,19 @@
 
     // Copy to..., Move to... and Delete (saving is the window's own bar)
     var panelActs = el("div", "row bacts");
-    var copyToBtn = bigBtn(COPY_TO);
+    var copyToBtn = smallBtn(COPY_TO);
     copyToBtn.setAttribute("aria-haspopup", "dialog");
     copyToBtn.addEventListener("click", function () {
       openDialog("copy", copyToBtn);
     });
-    var moveToBtn = bigBtn(MOVE_TO);
+    var moveToBtn = smallBtn(MOVE_TO);
     moveToBtn.setAttribute("aria-haspopup", "dialog");
     moveToBtn.addEventListener("click", function () {
       openDialog("move", moveToBtn);
     });
     // Without the window's list of devices there is nowhere to send to.
     copyToBtn.hidden = moveToBtn.hidden = typeof api.targets !== "function";
-    var panelDelete = bigBtn("Delete", "danger");
+    var panelDelete = smallBtn("Delete", "danger");
     panelDelete.addEventListener("click", deleteSelected);
     add(panelActs, copyToBtn, moveToBtn, panelDelete);
 

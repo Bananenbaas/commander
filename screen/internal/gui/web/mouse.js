@@ -1210,7 +1210,7 @@
     function serviceNote() {
       var box = el("div", "card mpservice");
       var row = el("div", "row");
-      row.appendChild(serviceButton("btn", SERVICE_OFF, "mp:service:off", false));
+      row.appendChild(serviceButton("bsmall", SERVICE_OFF, "mp:service:off", false));
       add(box, el("p", "pline", SERVICE_RUNNING), row, el("p", "note", SERVICE_OFF_NOTE));
       return box;
     }

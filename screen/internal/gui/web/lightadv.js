@@ -526,7 +526,7 @@
       sw.appendChild(track);
       var up = smallBtn("Up");
       var down = smallBtn("Down");
-      var remove = smallBtn("Remove");
+      var remove = smallBtn("Remove", "danger");
       add(li, grip, nameBtn, sw, up, down, remove);
 
       function index() {

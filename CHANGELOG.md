@@ -21,8 +21,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
   found yet.
 
 ### Changed
+- The window has a new look, the first step of its redesign. The bar at
+  the top is gone: the helmet and the name are at the top of the sidebar
+  and the status is at its foot. Headings are in ordinary letters, every
+  group of options is one card, and wide windows no longer stretch the
+  cards or the picture of the keyboard. The cut-corner button is for the
+  actions that commit, such as Save and Discard; helpers such as Rename,
+  Browse and Record keys are small buttons, and Delete, Remove and Remove
+  lighting are small red texts at the edge. No text and no option changed
+  or moved.
 - The active game profile also shows without the KB7: the DisplayPad
-  reports it too, so the sidebar and the status at the top follow the game
+  reports it too, so the sidebar and the status in the sidebar follow the game
   that runs while the KB7 is unplugged, switched off or not there.
 - The window opens on the KB7's page when the KB7 is listed, else on the
   first device in the sidebar, else on Settings.
