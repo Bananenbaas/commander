@@ -62,6 +62,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The tray: while the KB7 is switched off or was never seen, the tooltip is
   "Commander" with the batteries, and "Save to the KB7" and "Restore
   Commander settings" are not in the menu.
+- KB7: after a save that the keyboard takes in a few seconds without
+  sending it anything, such as the lighting of a profile with its own
+  colour, a game profile or the screen timeout, the window shows "Working
+  on the KB7" until the keyboard is back, as it does while saving buttons
+  and pictures. Before, the window showed nothing for those seconds and
+  the status said "KB7 not connected". The same goes for "Reload
+  configuration" in the tray.
 - The project site follows 0.2.0-beta.3: the G703's idle times, the
   Logitech LampArray Service, the battery in Commander's own icon and the
   device switches in Settings. Its G703 known issue is spelled out, as the

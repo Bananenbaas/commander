@@ -588,7 +588,9 @@
   // reached with the keyboard. It has nothing to press and closes by
   // itself when the work is done, also when the work failed: the error
   // shows where it always does. It follows the state, so it comes for work
-  // started from the tray menu as well. For the mouse, which has no loop
+  // started from the tray menu as well. It also comes while the KB7 is away
+  // because Commander reloaded its configuration, as a save does that the
+  // keyboard takes without sending it anything. For the mouse, which has no loop
   // that reports, it shows while the mouse page's call that writes to the
   // mouse runs, with the line that says nothing about how far it is.
 
@@ -682,9 +684,19 @@
     syncWork();
   }
 
+  // reloading: the KB7 is away because Commander reloaded its
+  // configuration, after a save here or for any other reason. Commander
+  // says so only while the keyboard was in use before and until it is back,
+  // has stopped answering, or did not come back in time; never at the
+  // start, while the KB7 is unplugged or switched off, while Commander
+  // leaves it alone, or while it is not listed.
+  function reloading() {
+    return !!app.state && app.state.reloading === true;
+  }
+
   // wantWork: the dialog belongs over the page now.
   function wantWork() {
-    return (working() || mouseWorking()) && !work.gaveUp && !app.lost;
+    return (working() || reloading() || mouseWorking()) && !work.gaveUp && !app.lost;
   }
 
   // drawWorkWho names the device worked on: the mouse while its call runs,

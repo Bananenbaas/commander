@@ -733,7 +733,7 @@ func TestWorkDialogFollowsTheState(t *testing.T) {
 		"var WORK_SHOW_MS = 150;",
 		"var WORK_MIN_MS = 400;",
 		"var WORK_SILENT_MS = 180000;",
-		"return (working() || mouseWorking()) && !work.gaveUp && !app.lost;",
+		"return (working() || reloading() || mouseWorking()) && !work.gaveUp && !app.lost;",
 		"}, WORK_SHOW_MS);",
 		"var left = WORK_MIN_MS - (Date.now() - work.shownAt);",
 		"}, WORK_SILENT_MS);",
@@ -750,6 +750,31 @@ func TestWorkDialogFollowsTheState(t *testing.T) {
 	}
 	if got := strings.Count(app, "syncWork();"); got < 5 {
 		t.Errorf("app.js brings the dialog up to date in %d places, want the two kinds of state, the start, a lost connection and the timers", got)
+	}
+}
+
+// TestWorkDialogWhileReloading keeps the dialog over the page while the KB7
+// is away because Commander reloaded its configuration: the state says so
+// (control's "reloading"), so the window guesses nothing from a save or from
+// a keyboard that is not connected. The dialog has the KB7's title and note,
+// and "One moment" for its line: a reload says nothing about how far it is.
+// The notice's buttons still follow only the work that is an Apply or for
+// the defaults.
+func TestWorkDialogWhileReloading(t *testing.T) {
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"function reloading() {\n    return !!app.state && app.state.reloading === true;\n  }",
+		"return (working() || reloading() || mouseWorking()) && !work.gaveUp && !app.lost;",
+		// The line has a progress only while Applying.
+		`var p = st && st.phase === "applying" ? st.progress : null;`,
+		"var off = !!app.noticeRunning || !!app.noticeWait || working();",
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	if got := strings.Count(app, "reloading()"); got != 2 {
+		t.Errorf("app.js has reloading() %d times, want 2: its definition and the dialog", got)
 	}
 }
 
@@ -841,7 +866,7 @@ func TestWorkDialogKnowsTheMouse(t *testing.T) {
 	for _, want := range []string{
 		`var WORK_TITLE_MOUSE = "Working on the G703";`,
 		`var WORK_NOTE_MOUSE = "Keep the mouse switched on. This closes by itself when it is done.";`,
-		"return (working() || mouseWorking()) && !work.gaveUp && !app.lost;",
+		"return (working() || reloading() || mouseWorking()) && !work.gaveUp && !app.lost;",
 		"function setMouseWork(on) {",
 	} {
 		if !strings.Contains(app, want) {

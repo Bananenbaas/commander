@@ -421,7 +421,22 @@ the KB7`.
 - **It follows the state.** The dialog is up while the phase of the state
   is `applying`, whoever started the work: a save, the Defaults tab, the
   notice, or the tray menu while the window is open. A window opened during
-  the work shows it too. A save that only reloads shows nothing.
+  the work shows it too.
+- **And the reload.** A save that the KB7 takes without an upload has
+  Commander reload the configuration, and the keyboard is away for 2 to 3
+  seconds while the new loop opens it (decided on 2026-12-06). The dialog
+  is up then too, with `One moment` for its line, because the state says
+  `reloading`: the supervisor sets `State.Reloading` when a reload stops a
+  loop that had the keyboard in use on a profile, and ends it with the
+  loop's first status that says more than that it looks for the keyboard
+  (in use, not answering, or left to Swarm II), with any other phase, or
+  after 15 s, when the keyboard was unplugged or switched off meanwhile.
+  It does not come at the start, after switching the KB7 on, for a reload
+  while the keyboard is not connected, at rest or while the KB7 is not
+  listed. It comes for every reload of a keyboard in use, also one from the
+  tray menu or a request file: the page cannot be used meanwhile either
+  way. A reload whose configuration does not load keeps the old loop and
+  shows its error as before.
 - **It does not blink.** It comes once the work has lasted 150 ms, so work
   that is over at once shows nothing, and once up it stays at least 400 ms.
 - **It does not hold the window for ever.** When a call fails because the

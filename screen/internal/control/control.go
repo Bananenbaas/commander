@@ -499,6 +499,9 @@ func StatusText(st supervisor.State) string {
 		return "Starting"
 	case supervisor.Running:
 		switch {
+		case st.Reloading:
+			// The keyboard is away because of a reload, not unplugged.
+			return "Working on the KB7"
 		case st.Run.Waiting == "keyboard":
 			return "KB7 not connected"
 		case st.Run.Waiting == "Swarm II":
@@ -658,7 +661,11 @@ type stateInfo struct {
 	// Progress is set while Commander works on the keyboard and the work
 	// has said how far it is, and left out otherwise.
 	Progress *progressInfo `json:"progress,omitempty"`
-	Keyboard keyboardInfo  `json:"keyboard"`
+	// Reloading is set while the KB7 is away because Commander reloaded
+	// its configuration (supervisor.State.Reloading), and left out
+	// otherwise. The window holds the page meanwhile, as while Applying.
+	Reloading bool         `json:"reloading,omitempty"`
+	Keyboard  keyboardInfo `json:"keyboard"`
 	// Devices are the devices of the sidebar: the KB7 first, while it is
 	// switched on and known, then the other device modules that are on, in
 	// their order (the G703, the DisplayPad). Making them never opens a
@@ -703,6 +710,7 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		out.Phase = st.Phase.String()
 		out.Status = StatusText(st)
 		out.Failed = st.Phase == supervisor.Failed
+		out.Reloading = st.Phase == supervisor.Running && st.Reloading
 		out.Error = st.Err
 		out.Keyboard = keyboardInfo{
 			Connected: st.Phase == supervisor.Running && st.Run.Waiting == "",
