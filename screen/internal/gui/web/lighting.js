@@ -1064,13 +1064,15 @@
     var storedColorRow = field("Colour", "", storedColor);
     add(storedCard.node, storedSeg, storedColorRow);
 
-    add(dock, notSet, simpleBox, storedCard.node);
-
-    // The advanced view (lightadv.js), with why the lighting opened there.
-    // It stands under the stage in place of the dock.
+    // The advanced view (lightadv.js): its three cards stand in the dock in
+    // the places of the simple view's. Why the lighting opened there is a
+    // line under the stage.
     var advBox = el("div", "ladv");
     var advReason = el("p", "lreason");
-    var advBody = el("div", "ladv-body");
+    advReason.hidden = true;
+
+    add(dock, notSet, simpleBox, advBox, storedCard.node);
+
     var adv = A.create({
       el: el,
       keys: K,
@@ -1125,10 +1127,9 @@
         paint();
       }
     });
-    advBody.appendChild(adv.node);
-    add(advBox, advReason, advBody);
+    advBox.appendChild(adv.node);
 
-    add(work, tools, stage, previewNote, wholeErr, storedErr, dock, advBox);
+    add(work, tools, stage, advReason, previewNote, wholeErr, storedErr, dock);
     add(node, bar, problem, work);
 
     // A list of colour pickers with add and remove. get and set reach the
@@ -1981,23 +1982,21 @@
         advancedBtn.disabled = !advanced && (switching() || !!ed.toAdvanced);
         noSimple.hidden = !advanced || !!fit;
 
-        // The dock holds the cards of the situation; the advanced view
-        // stands in its place.
+        // The dock holds the cards of the situation and the view.
         notSet.hidden = !(none && use);
         simpleBox.hidden = !(d.kind === "simple" && use);
         storedCard.node.hidden = use;
-        dock.hidden = advanced && use;
-        dock.classList.toggle("lfill", d.kind === "simple" && use);
+        dock.classList.toggle("lfill", (d.kind === "simple" || advanced) && use);
         advBox.hidden = !(advanced && use);
         if (d.kind === "simple") {
           drawSimple(d.simple);
         }
+        // Why the saved stack opened in Advanced; empty when it fits the
+        // simple view.
+        var reason = advanced && use && !ed.saved.simple ? str(ed.saved.reason) : "";
+        setText(advReason, reason);
+        advReason.hidden = !reason;
         if (advanced) {
-          // Why the saved stack opened here; empty when it fits the simple
-          // view.
-          var reason = ed.saved.simple ? "" : str(ed.saved.reason);
-          setText(advReason, reason);
-          advReason.hidden = !reason;
           adv.draw();
         }
         // Also without lighting: one colour for when Commander is not

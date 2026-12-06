@@ -1,6 +1,6 @@
 # The window, redesigned: stage and dock
 
-Status: approved on 2026-12-06, with the texts in "Texts". Steps 1 and 2 are
+Status: approved on 2026-12-06, with the texts in "Texts". Steps 1 to 3 are
 built, see "As built".
 
 ## Intent
@@ -451,8 +451,121 @@ scroll: the list of six key states (369 of 302 px), and the card
 The key caps in a summary are one line and are cut at the row's end; with
 sixteen highlighted keys that happens at 1150 px.
 
+### Step 3, KB7 Lighting, Advanced
+
+Built in `web/lightadv.js`, `web/lighting.js` and `web/app.css`. No call, no
+state and no file changed: the stack, its checks, the errors and what is
+saved are the code they were, and the engine's declarations of the effects
+are untouched. Which layer is selected and whether one is being added is
+kept in the page and is not saved.
+
+- The cards. The three cards stand in the dock in the places of the simple
+  view's, with the same classes: the dock fills the height the same way,
+  and below 1100 px the list takes the full width and the other two stand
+  under it. The advanced view no longer has a width or a layout of its
+  own.
+- Layers. A row per layer, top first, as a part of the simple view: the
+  grip, the name over its summary, and the switch. The summary is the
+  colours as dots, the name of a key state, and where it shows: the keys
+  as key caps, "Everywhere", or "No keys yet" for a kind that lights only
+  keys. A layer that is switched off says "Off", one that misses a value or
+  has a line from Commander says "Needs a fix" in red, with a red edge.
+  "Up" and "Down" show on the selected row only. Dragging a row still
+  reorders. "Top first" stands beside the heading, with the old sentence
+  as its tooltip. "Add layer" and "Remove lighting" are at the foot; the
+  list scrolls inside the card from about five layers.
+- Effect. The kinds as tiles, in the order One colour, Highlight keys,
+  Wave, Breathing, Ripple, Key state, each with a bar in its colours. For a
+  layer that exists, its tile shows as chosen and the others are disabled
+  and dimmed. Under the tiles stands "Where it shows" for the selected
+  layer: "Pick keys on the picture", under it the keys or "Everywhere"
+  ("No keys yet" for a kind that lights only keys), and an "Everywhere"
+  button beside the first while keys are picked, so a layer goes back to
+  the whole keyboard with one click.
+- Adding a layer. "Add layer" is a switch: pressed, the card of the layer
+  goes, the Effect card takes its room, every tile is offered and the
+  focus moves to the first one. Choosing a tile puts a layer of that kind
+  on top and selects it, and a kind that lights only keys starts the
+  picking on the picture, as the select and its button did. Pressing "Add
+  layer" again, or selecting a layer, leaves it without a change. A
+  lighting without layers is always adding.
+- The layer's card, named after its kind, with "Remove" in its head. Each
+  setting is a label over its control, as in the simple view. The row of
+  colours, the colour, Direction and "Where it shows" are the simple
+  view's controls. A speed slider runs from Slow to Fast, on the same log
+  scale as the simple view's for a speed that spans a wide range (the
+  wave's and the ripple's), and the wave's length from Short to Long. A
+  slider's exact value is a number field beside its label.
+- The words. The labels come from the names of the settings in the
+  engine's declarations; the page maps `color`, `colors` and `toggle` to
+  Colour, Colours and Key and keeps every other name as it was. The kind
+  `fixed` is called Highlight keys. A key state's colour has "Colour while
+  the state is on" as its accessible name, as in the simple view.
+- Removed: "Required", "Default", "Use default" and the line of the engine
+  under each field. The default stays in reach without them: a number
+  field shows the default as its placeholder and emptying it leaves the
+  setting out, as before; an optional colour has "Remove" beside it (the
+  ripple's, which then shows "Add colour"), removing the last colour of an
+  optional list leaves the list out, and an optional key has "No key". A
+  choice keeps its list; picking the value the default has writes that
+  value.
+
+Where it differs from the text above:
+
+- "Where it shows" stands in the Effect card, under the tiles, as in the
+  drawing, not in the layer's card. With it the layer's card holds only
+  the effect's own settings, and the Effect card is not half empty.
+- The engine's description of a kind ("A colour gradient that travels
+  across the keyboard.") is the tooltip of the layer card's heading, where
+  it was a line under it: the removal names the lines under the fields,
+  this one had the same look and took two to three lines of the card.
+  "Commander does not know this effect." stays a line.
+- "Off" stays on the row of a layer that is switched off, as it was. In the
+  simple view an extra that is off cannot be selected; a layer can, so its
+  row says why it shows nothing.
+- The engine's own text "Colour while on." is not changed: no line under a
+  field is shown any more, and the new words are the colour's accessible
+  name in the window, where the simple view has them.
+- "Remove lighting" is new in Advanced, as the design says; before, the
+  lighting went only with its last layer, which still works.
+- "Up" and "Down" keep their words where the drawing had arrows; arrows
+  would be a text that is not in "Texts".
+
+Measured, on renderings without a window (a headless browser, the page's
+own content security policy in force, a stand-in for Commander) of 23
+states: each of the six kinds selected, adding a layer, a new Highlight
+keys layer that needs a fix with picking on, picking on a wave, nine
+layers, a lighting that does not fit the simple view, an unsaved change,
+and the simple view with a wave and with six key states.
+
+| Window | Page against its view | Notes |
+|---|---|---|
+| 1150 x 1060, dark and light | 1060 of 1060 in every state (was 1531 of 1060) | cards 322, 248 and 248 wide, dock 413 high, 360 with the save bar, 350 with the line that a lighting does not fit |
+| 1600 x 1060 | 1060 of 1060 | cards 500, 384 and 384 wide |
+| 900 x 600 | 1145 to 1640 of 600: the page scrolls as a whole | the list 600 wide, two cards of 292 under it |
+
+Nothing is wider than the page in any of them. What scrolls inside its
+card at 1150 x 1060: the layer's card for a wave (448 of 411 px), a key
+state with Hold, Start and Blink (513 of 411) and a ripple with its eight
+settings (717 of 411; 679 at 1600); the list of nine layers (534 of
+301). With the save bar the Effect card of a kind that lights only keys
+scrolls by up to 46 px, for its line about the picked keys. One colour,
+Breathing and Highlight keys fit their cards. The simple view measures as
+in step 2.
+
 ## Left open
 
+- From step 3: on the selected row "Up" and "Down" leave the summary less
+  room, and at 1150 px it is cut ("Everyw..."); the other rows show it
+  whole and the cards beside it show it in full.
+- From step 3: a choice (Mode, Start, Direction) has no way back to "left
+  out" once it is written; picking the default's value has the same
+  effect but is written to the file. Before, "Use default" removed it.
+- From step 3: the layer's card of a wave scrolls by 37 px at the usual
+  size, so Length is half under the fold; a ripple and a key state with
+  all their settings scroll, as the design expects.
+- From step 3: the page was rendered, not yet used in a test build on a
+  real KB7.
 - From step 1: on the DisplayPad's Buttons tab the label "Title" stands
   directly over the label "Shows"; step 5 rearranges that panel.
 - From step 2: the stage is the present drawing. It is 518 px wide at the

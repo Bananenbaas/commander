@@ -39,6 +39,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
   when Commander is not running, and Simple view and Advanced are a switch
   in the same row. A long list of key states scrolls inside its card. Every
   option is still there; what is saved did not change.
+- KB7, Lighting, Advanced: the third step of the redesign. Advanced is now
+  the same page as Simple view, with the same three cards: the layers, top
+  first, each with its colours, where it shows and a switch, and Up and
+  Down on the selected one; the kinds of layer as tiles, which is also
+  where you choose the kind of a layer you add; and the settings of the
+  selected layer, with Remove in its head. Colours, Speed, Direction and
+  "Where it shows" are the same controls as in Simple view, and the words
+  are the same: Colour, Colours, Key and Highlight keys. The marks
+  Required and Default and the button Use default are gone: empty a number
+  to use its default, and Remove and No key leave out an optional colour
+  or key. A layer that misses a value says "Needs a fix" on its row. What
+  is saved did not change.
 - The active game profile also shows without the KB7: the DisplayPad
   reports it too, so the sidebar and the status in the sidebar follow the game
   that runs while the KB7 is unplugged, switched off or not there.

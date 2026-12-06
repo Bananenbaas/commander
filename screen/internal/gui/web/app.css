@@ -1483,13 +1483,15 @@ button.chip:hover { color: var(--text); }
     scrollbar-gutter: stable;
   }
 
-  .ldock.lfill .lstatelist {
+  .ldock.lfill .lstatelist,
+  .ldock.lfill .llist {
     padding-right: var(--card-pad);
     overflow-y: hidden;
     scrollbar-gutter: auto;
   }
 
-  .ldock.lfill .lstates {
+  .ldock.lfill .lstates,
+  .ldock.lfill .llayers {
     flex: 1 1 0;
     min-height: 0;
     max-height: none;
@@ -1500,6 +1502,7 @@ button.chip:hover { color: var(--text); }
   .ldock { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 
   .lparts,
+  .llist,
   .lsec.lwide { grid-column: 1 / -1; }
 }
 
@@ -1752,46 +1755,39 @@ button.chip:hover { color: var(--text); }
 
 .lstatelist > .ladd { margin-top: var(--s3); }
 
-.ladv { max-width: 1100px; }
+/* The advanced view: its three cards stand in the dock, in the places of
+   the simple view's: Layers, Effect and the layer's own card. */
+.ladv,
+.ladv-stack { display: contents; }
 
-/* The advanced view: the layers, top first, beside the selected layer's
-   settings when there is room. */
-.ladv-stack {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: var(--card-gap);
-  margin-bottom: var(--s3);
+.lsec-head > .ltop {
+  align-self: center;
+  margin: 0;
+  cursor: help;
 }
 
-@media (min-width: 900px) {
-  .ladv-stack { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-}
-
-.llist > h3 { margin-bottom: var(--s1); }
-.llist > .note { margin: 0 0 var(--s3); }
-
+/* The layers, top first: a row each, as the parts of the simple view, with
+   a grip to drag it. The list scrolls inside its card, its scroll bar in
+   the card's padding. */
 .llayers {
   list-style: none;
-  margin: 0 0 var(--s3);
-  padding: 0;
+  margin: -3px calc(-3px - var(--scroll)) -3px -3px;
+  padding: 3px;
+  scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
   gap: var(--s2);
+  max-height: 300px;
+  overflow-y: auto;
 }
 
-.llayer {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px var(--s2) 6px var(--s1);
-  border: 1px solid var(--line);
-  border-radius: var(--r-tile);
-  background: var(--bg-sunk);
-}
+.llayer { padding-left: var(--s1); }
 
-.llayer.on { border-color: var(--accent); background: color-mix(in srgb, var(--bg-sunk) 88%, var(--accent)); }
-.llayer.flagged { border-color: var(--bad); }
+.llayer > .bsmall {
+  flex: 0 0 auto;
+  padding: 3px 6px;
+}
+.llayer.off .lpart-title { color: var(--text-muted); }
 .llayer.dragging { opacity: 0.5; }
 .llayer.drop { border: 2px dashed var(--accent); background: var(--glow); }
 
@@ -1805,79 +1801,53 @@ button.chip:hover { color: var(--text); }
   background-size: 5px 5px;
 }
 
-.llayer-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 4px 6px;
-  border-radius: 5px;
-  text-align: left;
-  font: 600 var(--t-name) var(--sans);
-  color: var(--text);
-}
-
-.llayer.off .llayer-name { color: var(--text-muted); }
-
-.llayer-state {
-  font: var(--t-note) var(--sans);
-  color: var(--text-muted);
-}
-
+.llayer-state { color: var(--text-muted); }
 .llayer.flagged .llayer-state { color: var(--bad); }
-
 .lswitch { min-height: 30px; }
-.ladd .binput { flex: 1 1 160px; min-width: 0; }
 
-.ldetail { min-width: 0; }
-
-.ldetail-name {
-  margin: 0;
-  font: 600 var(--t-head)/1.2 var(--sans);
-}
-
-.ldetail > .note { margin: var(--s1) 0 var(--s3); }
-
-.lfields {
+.lfoot {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
 }
 
-.lfield {
-  padding: var(--s3) 0;
-  border-top: 1px solid var(--line);
+/* The kinds of a layer: the kind of an existing layer shows as chosen, the
+   others are not offered. While a layer is added the card is wider. */
+.ltile:disabled { cursor: default; }
+.ltile:disabled:not(.on) { opacity: 0.4; }
+.ltile:disabled:not(.on):hover { border-color: var(--line); color: var(--text-muted); }
+.ltile.on:disabled:hover { color: var(--link-on-glow); }
+.leffect .ltile {
+  min-height: 48px;
+  gap: var(--s2);
+  padding-bottom: var(--s2);
+}
+.leffect.lwide .ltiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.lwhere { margin-top: var(--s3); }
+.lwhere .lkeys { margin-top: var(--s2); min-height: 24px; }
+
+/* A setting with a slider has its exact value beside its label. */
+.lfld-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  margin-bottom: var(--s1);
 }
 
-.lfield:first-child { border-top: 0; padding-top: 0; }
-.lfield:last-child { padding-bottom: 0; }
-.lfield .note { margin: var(--s1) 0 0; }
-.lfield-head { margin-bottom: var(--s1); gap: var(--s2); }
-.lfield-label { font-weight: 600; }
-.lfield-ctl .lcolor-list { margin-bottom: 0; }
+.lfld-head > .label-caps { margin: 0; }
+
+.lfld-head > .lnum {
+  width: 84px;
+  min-height: 30px;
+  padding: 3px 8px;
+}
+
+.lfield-ctl .lcolors { min-width: 0; }
 .lnum { width: 110px; }
-
-.lreq {
-  padding: 1px 6px;
-  border: 1px solid var(--warm);
-  border-radius: 4px;
-  font-size: var(--t-note);
-  color: var(--warm-on-glow);
-}
-
-.lfield.lmissing .lreq { background: color-mix(in srgb, transparent 80%, var(--warm)); }
-
-.ldef-tag {
-  padding: 1px 6px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  font-size: var(--t-note);
-  color: var(--text-muted);
-}
-
-/* An optional setting left out shows its default, greyed. */
-.lfield.ldef .lfield-ctl { opacity: 0.55; }
-.lfield.ldef .lfield-ctl:focus-within { opacity: 1; }
 
 .lraw {
   padding: 2px 6px;
@@ -1888,7 +1858,7 @@ button.chip:hover { color: var(--text); }
 }
 
 .lreason {
-  margin: 0 0 var(--s3);
+  margin: 0;
   padding: var(--s3) var(--s4);
   border: 1px solid var(--warm);
   border-radius: var(--r-tile);

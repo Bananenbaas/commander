@@ -1276,8 +1276,8 @@ func TestLightingStageAndDock(t *testing.T) {
 		"add(strip, brightHead, brightRow, keepBright.node);",
 		"add(stage, board, strip);",
 		"add(simpleBox, partsCard.node, effectCard.node, ownCard.node, statesCard.node, stateCard);",
-		"add(dock, notSet, simpleBox, storedCard.node);",
-		"add(work, tools, stage, previewNote, wholeErr, storedErr, dock, advBox);",
+		"add(dock, notSet, simpleBox, advBox, storedCard.node);",
+		"add(work, tools, stage, advReason, previewNote, wholeErr, storedErr, dock);",
 		// The texts the design adds.
 		`segBtn("In use", function () {`,
 		`segBtn("When Commander is not running", function () {`,
@@ -1329,6 +1329,71 @@ func TestLightingStageAndDock(t *testing.T) {
 		rule := regexp.MustCompile(`(?s)\n` + regexp.QuoteMeta(sel) + ` \{.*?\}`).FindString(css)
 		if !strings.Contains(rule, "border-radius: var(--r-tile);") {
 			t.Errorf("%s %q does not take its corner from the scale", sel, rule)
+		}
+	}
+}
+
+// TestLightingAdvancedStageAndDock keeps the Advanced view of the KB7's
+// Lighting tab as built in step 3 of docs/design/window-redesign.md: three
+// cards of the dock in the simple view's places, the texts of the design,
+// none of the removed marks, and the layer list scrolling inside its card.
+func TestLightingAdvancedStageAndDock(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "lightadv.js"), "\r\n", "\n")
+	for _, want := range []string{
+		// The cards, in the order of the focus.
+		"add(node, listSec, effSec, detail);",
+		"add(listSec, listHeadRow, list, listFoot);",
+		"add(listFoot, addBtn, clearBtn);",
+		"add(effSec, effHead, tiles, whereSlot);",
+		"add(detailHeadRow, detailHead, detailRemove);",
+		// The texts the design adds or changes.
+		`el("span", "note ltop", "Top first")`,
+		`topFirst.title = "The top layer covers the ones below it. Drag a layer, or use Up and Down, to change the order.";`,
+		`fixed: "Highlight keys"`,
+		`var SETTING_LABELS = { color: "Colour", colors: "Colours", toggle: "Key" };`,
+		`var SLIDER_ENDS = { speed: ["Slow", "Fast"], length: ["Short", "Long"] };`,
+		`var COLOR_NAMES = { state: "Colour while the state is on" };`,
+		`(flagged ? "Needs a fix" : "")`,
+		`(spec && spec.needsKeys ? "No keys yet" : "Everywhere")`,
+		// A new layer's kind is chosen on the tiles.
+		`tiles.setAttribute("aria-label", "Effect of the new layer");`,
+		// What destroys is the small red text.
+		`smallBtn("Remove lighting", "danger")`,
+		`smallBtn("Remove", "danger")`,
+		// Both ways of reordering stay.
+		`li.draggable = true;`,
+		`smallBtn("Up")`,
+		`smallBtn("Down")`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("lightadv.js lacks %s", want)
+		}
+	}
+	for _, bad := range []string{`"Use default"`, `"Required"`, `"Default"`, `"Keys in one colour"`, `"Colour while on."`, "str(st.help)", "addSel"} {
+		if strings.Contains(js, bad) {
+			t.Errorf("lightadv.js still has %s", bad)
+		}
+	}
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		".ladv,\n.ladv-stack { display: contents; }",
+		"  .ldock.lfill .lstatelist,\n  .ldock.lfill .llist {",
+		"  .ldock.lfill .lstates,\n  .ldock.lfill .llayers {",
+		"  .lparts,\n  .llist,\n  .lsec.lwide { grid-column: 1 / -1; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %q", want)
+		}
+	}
+	list := regexp.MustCompile(`(?s)\n\.llayers \{.*?\}`).FindString(css)
+	for _, want := range []string{"overflow-y: auto;", "max-height: 300px;"} {
+		if !strings.Contains(list, want) {
+			t.Errorf(".llayers %q lacks %s", list, want)
+		}
+	}
+	for _, bad := range []string{".lreq", ".ldef-tag", ".ladv { max-width"} {
+		if strings.Contains(css, bad) {
+			t.Errorf("app.css still has %s", bad)
 		}
 	}
 }

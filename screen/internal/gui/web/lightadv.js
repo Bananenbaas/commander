@@ -3,22 +3,39 @@
 
 // The advanced view of the Lighting tab: the whole layer stack, top first,
 // with on/off, reordering and removing, and the selected layer's settings.
-// Every field is drawn from the effect's settings as lightingInfo lists them
-// (the lighting engine's own declarations), so a new effect needs no code
-// here. The Lighting tab (lighting.js) holds the draft, the preview and the
-// key picker; this view edits the draft's stack through it. Built with
-// createElement and textContent only.
+// It is three cards of the tab's dock, in the places of the simple view's
+// (docs/design/window-redesign.md): Layers, Effect and the layer's own
+// card. Every field is drawn from the effect's settings as lightingInfo
+// lists them (the lighting engine's own declarations), so a new effect needs
+// no code here. The Lighting tab (lighting.js) holds the draft, the preview
+// and the key picker; this view edits the draft's stack through it. Built
+// with createElement and textContent only.
 
 (function () {
   var NEW_COLOR = "#00AAFF";
   var SECOND_COLOR = "#FF9A3D";
+  var RIPPLE_COLOR = "#FFFFFF"; // the rings' colour when neither color nor colors is given
 
-  // The effects' names as the user reads them; any other effect shows
-  // its own name with a capital.
+  // The effects' names as the user reads them, the same as in the simple
+  // view; any other effect shows its own name with a capital.
   var EFFECT_NAMES = {
-    static: "One colour", fixed: "Keys in one colour", wave: "Wave",
+    static: "One colour", fixed: "Highlight keys", wave: "Wave",
     breathing: "Breathing", ripple: "Ripple", state: "Key state"
   };
+
+  // The order of the effects' tiles; any other effect follows in the
+  // engine's order.
+  var EFFECT_ORDER = ["static", "fixed", "wave", "breathing", "ripple", "state"];
+
+  // The settings' labels in the simple view's words; any other setting
+  // shows its own name with a capital.
+  var SETTING_LABELS = { color: "Colour", colors: "Colours", toggle: "Key" };
+
+  // The words at the ends of a slider, for the settings that have them.
+  var SLIDER_ENDS = { speed: ["Slow", "Fast"], length: ["Short", "Long"] };
+
+  // The accessible name of a colour where the label alone says too little.
+  var COLOR_NAMES = { state: "Colour while the state is on" };
 
   // Logic: plain functions, no page involved.
   //
@@ -45,13 +62,17 @@
     return s.charAt(0).toUpperCase() + s.slice(1);
   }
 
+  function has(map, key) {
+    return Object.prototype.hasOwnProperty.call(map, key);
+  }
+
   function effectName(name) {
-    return Object.prototype.hasOwnProperty.call(EFFECT_NAMES, name) ? EFFECT_NAMES[name] : capital(name);
+    return has(EFFECT_NAMES, name) ? EFFECT_NAMES[name] : capital(name);
   }
 
   // settingLabel is a setting's name as a label.
   function settingLabel(name) {
-    return capital(str(name).replace(/_/g, " "));
+    return has(SETTING_LABELS, name) ? SETTING_LABELS[name] : capital(str(name).replace(/_/g, " "));
   }
 
   function layersOf(light) {
@@ -70,6 +91,20 @@
 
   function settingsOf(spec) {
     return spec && Array.isArray(spec.settings) ? spec.settings : [];
+  }
+
+  // effectOrder lists the effects in the order of their tiles.
+  function effectOrder(effects) {
+    var list = (Array.isArray(effects) ? effects : []).filter(function (e) {
+      return e && typeof e.name === "string";
+    });
+    var rank = function (e) {
+      var at = EFFECT_ORDER.indexOf(e.name);
+      return at < 0 ? EFFECT_ORDER.length + list.indexOf(e) : at;
+    };
+    return list.slice().sort(function (a, b) {
+      return rank(a) - rank(b);
+    });
   }
 
   // displayOrder lists the file's layer indexes (bottom first) as the page
@@ -148,7 +183,9 @@
     return 0.1;
   }
 
-  // fieldOf says what the page draws for a setting, from its kind.
+  // fieldOf says what the page draws for a setting, from its kind. A range
+  // may have words at its ends; a speed that spans a wide range moves on a
+  // log scale, as the simple view's does.
   function fieldOf(setting) {
     var min = num(setting.min);
     var max = num(setting.max);
@@ -159,7 +196,14 @@
         return { type: "colors" };
       case "number":
         if (bounded(setting)) {
-          return { type: "range", min: min, max: max, step: stepFor(min, max) };
+          var f = { type: "range", min: min, max: max, step: stepFor(min, max) };
+          if (has(SLIDER_ENDS, setting.name)) {
+            f.ends = SLIDER_ENDS[setting.name].slice();
+          }
+          if (setting.name === "speed" && min > 0 && max / min >= 10) {
+            f.log = true;
+          }
+          return f;
         }
         return { type: "number" };
       case "choice":
@@ -172,6 +216,23 @@
         return { type: "text" };
     }
     return { type: "text" };
+  }
+
+  // Sliders on a log scale run from 0 to 100.
+  function toSlider(f, v) {
+    if (!f.log) {
+      return Math.min(f.max, Math.max(f.min, v));
+    }
+    var s = Math.min(f.max, Math.max(f.min, v));
+    return Math.round(100 * Math.log(s / f.min) / Math.log(f.max / f.min));
+  }
+
+  function fromSlider(f, p) {
+    if (!f.log) {
+      return Math.round(p * 1000) / 1000;
+    }
+    var s = f.min * Math.pow(f.max / f.min, Math.min(100, Math.max(0, p)) / 100);
+    return Math.round(s * 100) / 100;
   }
 
   function given(settings, name) {
@@ -194,6 +255,56 @@
       }
     });
     return { effect: str(spec && spec.name), enabled: true, keys: [], leds: [], settings: settings };
+  }
+
+  // colorsOf are the colours a layer shows, for its summary and its tile:
+  // its colours, or its colour, else the effect's defaults.
+  function colorsOf(layer, spec) {
+    var s = (layer && layer.settings) || {};
+    var out = [];
+    var pick = function (v) {
+      if (Array.isArray(v)) {
+        out = v.filter(function (c) {
+          return typeof c === "string";
+        });
+        return true;
+      }
+      if (typeof v === "string" && v) {
+        out = [v];
+        return true;
+      }
+      return false;
+    };
+    var cols = settingsOf(spec).filter(function (st) {
+      return st.kind === "colors" || st.kind === "color";
+    });
+    var found = cols.some(function (st) {
+      return given(s, st.name) && pick(s[st.name]);
+    }) || cols.some(function (st) {
+      return pick(st.default);
+    });
+    if (!found && !spec) {
+      found = pick(s.colors) || pick(s.color);
+    }
+    if (!found && layer && layer.effect === "ripple") {
+      out = [RIPPLE_COLOR];
+    }
+    return out;
+  }
+
+  // lacksValue says whether a layer misses a value it must have: a setting
+  // its effect requires, or keys for an effect that lights only keys.
+  function lacksValue(layer, spec) {
+    if (!layer || !spec) {
+      return false;
+    }
+    var keys = Array.isArray(layer.keys) ? layer.keys : [];
+    if (spec.needsKeys && keys.length === 0) {
+      return true;
+    }
+    return settingsOf(spec).some(function (st) {
+      return st.required && !given(layer.settings, st.name);
+    });
   }
 
   function ledSet(list) {
@@ -332,10 +443,11 @@
   }
 
   var logic = {
-    effectName: effectName, settingLabel: settingLabel, displayOrder: displayOrder,
+    effectName: effectName, settingLabel: settingLabel, effectOrder: effectOrder, displayOrder: displayOrder,
     moveLayer: moveLayer, parseDuration: parseDuration, formatSeconds: formatSeconds,
-    fieldOf: fieldOf,
-    newLayer: newLayer, pickLed: pickLed, showEverywhere: showEverywhere, payload: payload,
+    fieldOf: fieldOf, toSlider: toSlider, fromSlider: fromSlider,
+    newLayer: newLayer, colorsOf: colorsOf, lacksValue: lacksValue,
+    pickLed: pickLed, showEverywhere: showEverywhere, payload: payload,
     layerKey: layerKey, settingKey: settingKey, parseKey: parseKey,
     errorsByLayer: errorsByLayer, layersWithErrors: layersWithErrors
   };
@@ -361,6 +473,9 @@
     var selected = -1; // the selected layer, bottom first
     var stackGen = 0; // counts changes that move layers, so the fields are made again
     var dragFrom = -1;
+    // adding: the Effect card offers the kinds for a new layer, which is
+    // made when one is chosen. A stack without layers is always adding.
+    var adding = false;
 
     function add(parent) {
       for (var i = 1; i < arguments.length; i++) {
@@ -379,6 +494,10 @@
       if (document.activeElement !== input && input.value !== v) {
         input.value = v;
       }
+    }
+
+    function setPressed(b, on) {
+      b.setAttribute("aria-pressed", on ? "true" : "false");
     }
 
     function smallBtn(text, cls) {
@@ -418,26 +537,138 @@
       return (host.errors() || {})[key] || [];
     }
 
+    function isAdding() {
+      return adding || layers().length === 0;
+    }
+
+    function isColor(c) {
+      return /^#[0-9A-F]{6}$/i.test(str(c));
+    }
+
+    // drawDots shows colours as a row of dots, as the simple view does.
+    function drawDots(box, colors) {
+      var key = colors.join(" ");
+      if (box.getAttribute("data-colors") === key) {
+        return;
+      }
+      box.setAttribute("data-colors", key);
+      box.replaceChildren.apply(box, colors.map(function (c) {
+        var d = el("span", "ldot");
+        d.style.backgroundColor = isColor(c) ? c : "transparent";
+        return d;
+      }));
+      box.hidden = colors.length === 0;
+    }
+
+    function drawCaps(box, keys) {
+      if (box.getAttribute("data-keys") !== keys.join(" ")) {
+        box.setAttribute("data-keys", keys.join(" "));
+        K.caps(keys, box);
+      }
+      box.hidden = keys.length === 0;
+    }
+
+    // tileBar paints the bar of an effect's tile in its colours.
+    function tileBar(barNode, name, cols) {
+      cols = cols.filter(isColor);
+      var look = "";
+      if (cols.length === 1 && name === "breathing") {
+        look = "linear-gradient(90deg, transparent, " + cols[0] + ")";
+      } else if (cols.length === 1) {
+        look = cols[0];
+      } else if (cols.length > 1) {
+        look = "linear-gradient(90deg, " + cols.join(", ") + ")";
+      }
+      if (barNode.getAttribute("data-look") !== look) {
+        barNode.setAttribute("data-look", look);
+        barNode.style.background = look;
+      }
+    }
+
+    // The three cards stand in the dock; this box only holds them.
     var node = el("div", "ladv-stack");
 
-    // The list of layers, top first.
-    var listSec = el("div", "llist");
+    // Layers: the stack, top first, with the way to add a layer and to
+    // remove the lighting at its foot.
+    var listSec = el("div", "lsec llist");
+    var listHeadRow = el("div", "lsec-head");
     var listHead = el("h3", "label-caps", "Layers");
-    var listNote = el("p", "note", "The top layer covers the ones below it. Drag a layer, or use Up and Down, to change the order.");
+    var topFirst = el("span", "note ltop", "Top first");
+    topFirst.title = "The top layer covers the ones below it. Drag a layer, or use Up and Down, to change the order.";
+    add(listHeadRow, listHead, topFirst);
     var list = el("ol", "llayers");
     list.setAttribute("aria-label", "Layers, top first");
     var rows = [];
 
-    var addRow = el("div", "row ladd");
-    var addId = nextId("l-add-");
-    var addSel = el("select", "binput");
-    addSel.id = addId;
-    addSel.setAttribute("aria-label", "Effect of the new layer");
+    var listFoot = el("div", "lremove lfoot");
     var addBtn = smallBtn("Add layer");
-    var shownEffects = "";
     addBtn.addEventListener("click", function () {
-      var spec = specOf(effects(), addSel.value);
-      if (!spec || !host.light()) {
+      if (!host.light()) {
+        return;
+      }
+      host.stopPicking();
+      stopRecording();
+      adding = !isAdding();
+      host.redraw();
+      if (isAdding()) {
+        focusFirstTile();
+      }
+    });
+    var clearBtn = smallBtn("Remove lighting", "danger");
+    clearBtn.addEventListener("click", function () {
+      host.stopPicking();
+      stopRecording();
+      adding = false;
+      host.clear();
+    });
+    add(listFoot, addBtn, clearBtn);
+    add(listSec, listHeadRow, list, listFoot);
+
+    // Effect: the kinds as tiles. The kind of a layer cannot change: its
+    // tile shows as chosen and the others are not offered. While a layer
+    // is being added, choosing a tile makes it. Under the tiles, where the
+    // selected layer shows.
+    var effSec = el("div", "lsec leffect");
+    var effHead = el("h3", "label-caps", "Effect");
+    effHead.id = nextId("l-effect-");
+    var tiles = el("div", "ltiles");
+    tiles.setAttribute("role", "group");
+    var tileList = []; // {spec, node, bar}
+    var shownEffects = "";
+    var whereSlot = el("div", "lwhere");
+    add(effSec, effHead, tiles, whereSlot);
+
+    function buildTiles(effs) {
+      tileList = effectOrder(effs).map(function (spec) {
+        var b = el("button", "ltile");
+        b.type = "button";
+        var bar = el("span", "ltile-bar");
+        add(b, el("span", "ltile-name", effectName(str(spec.name))), bar);
+        b.addEventListener("click", function () {
+          if (isAdding()) {
+            addLayer(spec);
+          }
+        });
+        return { spec: spec, node: b, bar: bar };
+      });
+      tiles.replaceChildren.apply(tiles, tileList.map(function (t) {
+        return t.node;
+      }));
+    }
+
+    function focusFirstTile() {
+      for (var i = 0; i < tileList.length; i++) {
+        if (!tileList[i].node.disabled) {
+          tileList[i].node.focus();
+          return;
+        }
+      }
+    }
+
+    // addLayer puts a new layer of the effect on top and selects it; an
+    // effect that lights only keys starts the picking of them.
+    function addLayer(spec) {
+      if (!host.light()) {
         return;
       }
       host.stopPicking();
@@ -447,27 +678,38 @@
         light.layers = layersOf(light).concat([newLayer(spec)]);
       });
       selected = n;
+      adding = false;
       stackGen += 1;
       if (spec.needsKeys) {
         host.startPicking(settingKey(n + 1, "keys"));
       }
       host.redraw();
-    });
-    add(addRow, addSel, addBtn);
-    add(listSec, listHead, listNote, list, addRow);
+      if (rows[0]) {
+        rows[0].pick.focus();
+      }
+    }
 
-    // The selected layer.
-    var detail = el("div", "ldetail");
-    var detailHead = el("h3", "ldetail-name");
+    // The selected layer's own card, named after its effect, with Remove
+    // in its head.
+    var detail = el("div", "lsec ldetail");
+    var detailHeadRow = el("div", "lsec-head");
+    var detailHead = el("h3", "label-caps");
+    var detailRemove = smallBtn("Remove", "danger");
+    detailRemove.addEventListener("click", function () {
+      if (selected >= 0 && selected < layers().length) {
+        removeLayer(selected);
+      }
+    });
+    add(detailHeadRow, detailHead, detailRemove);
     var detailHelp = el("p", "note");
     var detailErr = errLine(); // errors about the layer, or a setting not shown
-    var detailBody = el("div", "lfields");
-    add(detail, detailHead, detailHelp, detailErr, detailBody);
+    var detailBody = el("div", "lctl lfields");
+    add(detail, detailHeadRow, detailHelp, detailErr, detailBody);
     var detailKey = "";
     var fields = []; // {name, draw(layer)} per field shown
     var where = null;
 
-    add(node, listSec, detail);
+    add(node, listSec, effSec, detail);
 
     // Moving and removing layers.
 
@@ -494,6 +736,7 @@
       if (n <= 1) {
         host.stopPicking();
         stopRecording();
+        adding = false;
         host.clear();
         return;
       }
@@ -507,38 +750,46 @@
       }, Math.max(0, Math.min(next, n - 2)));
     }
 
-    // A layer's row in the list, at a place counted from the top.
+    // A layer's row in the list, at a place counted from the top: the grip,
+    // the name over the summary, the arrows on the selected layer, and the
+    // switch.
     function makeRow(pos) {
-      var li = el("li", "llayer");
+      var li = el("li", "lpart llayer");
       li.draggable = true;
       var grip = el("span", "lgrip");
       grip.setAttribute("aria-hidden", "true");
-      var nameBtn = el("button", "llayer-name");
-      nameBtn.type = "button";
-      var nameText = el("span", "", "");
+      var pick = el("button", "lpart-name llayer-name");
+      pick.type = "button";
+      var title = el("span", "lpart-title");
+      var sum = el("span", "lpart-sum");
       var state = el("span", "llayer-state");
-      add(nameBtn, nameText, state);
+      var dots = el("span", "ldots");
+      var stateName = el("span", "lpart-text");
+      var whereText = el("span", "lpart-text");
+      var caps = el("span", "bcaps");
+      add(sum, state, dots, stateName, whereText, caps);
+      add(pick, title, sum);
+      var up = smallBtn("Up");
+      var down = smallBtn("Down");
       var sw = el("button", "toggle lswitch");
       sw.type = "button";
       sw.setAttribute("role", "switch");
       var track = el("span", "track");
       track.appendChild(el("span", "knob"));
       sw.appendChild(track);
-      var up = smallBtn("Up");
-      var down = smallBtn("Down");
-      var remove = smallBtn("Remove", "danger");
-      add(li, grip, nameBtn, sw, up, down, remove);
+      add(li, grip, pick, up, down, sw);
 
       function index() {
         return layers().length - 1 - pos;
       }
 
-      nameBtn.addEventListener("click", function () {
+      pick.addEventListener("click", function () {
         var i = index();
-        if (i !== selected) {
+        if (i !== selected || isAdding()) {
           host.stopPicking();
           stopRecording();
           selected = i;
+          adding = false;
         }
         host.redraw();
       });
@@ -562,9 +813,6 @@
       down.addEventListener("click", function () {
         move(index(), index() - 1);
         follow(rows[pos + 1], "down");
-      });
-      remove.addEventListener("click", function () {
-        removeLayer(index());
       });
 
       li.addEventListener("dragstart", function (e) {
@@ -606,35 +854,46 @@
       });
 
       return {
-        node: li, up: up, down: down,
+        node: li, pick: pick, up: up, down: down,
         draw: function () {
           var all = layers();
           var i = index();
           var layer = all[i];
+          var spec = specOf(effects(), str(layer.effect));
           var name = effectName(str(layer.effect));
           var on = layer.enabled !== false;
-          var flagged = layersWithErrors(host.errors()).indexOf(i + 1) >= 0;
-          setText(nameText, name);
-          var words = [];
-          if (!on) {
-            words.push("Off");
-          }
-          if (flagged) {
-            words.push("Needs a fix");
-          }
-          setText(state, words.join(", "));
-          state.hidden = words.length === 0;
-          nameBtn.setAttribute("aria-pressed", i === selected ? "true" : "false");
-          li.classList.toggle("on", i === selected);
+          var flagged = layersWithErrors(host.errors()).indexOf(i + 1) >= 0 || lacksValue(layer, spec);
+          var chosen = i === selected && !isAdding();
+          setText(title, name);
+          var word = !on ? "Off" : (flagged ? "Needs a fix" : "");
+          setText(state, word);
+          state.hidden = !word;
+          // The summary: the colours, the state's name, and where it
+          // shows; an off layer says only that, and one that needs a fix
+          // says so in place of where it shows.
+          var keys = on && !flagged && Array.isArray(layer.keys) ? layer.keys.filter(function (k) {
+            return typeof k === "string";
+          }) : [];
+          drawDots(dots, on ? colorsOf(layer, spec) : []);
+          var sName = on && layer.effect === "state" ? str((layer.settings || {}).name).trim() : "";
+          setText(stateName, sName);
+          stateName.hidden = !sName;
+          var w = !on || flagged || keys.length > 0 ? "" : (spec && spec.needsKeys ? "No keys yet" : "Everywhere");
+          setText(whereText, w);
+          whereText.hidden = !w;
+          drawCaps(caps, keys);
+          setPressed(pick, chosen);
+          li.classList.toggle("on", chosen);
           li.classList.toggle("off", !on);
           li.classList.toggle("flagged", flagged);
           sw.setAttribute("aria-checked", on ? "true" : "false");
           sw.setAttribute("aria-label", name + " on");
+          up.hidden = !chosen;
+          down.hidden = !chosen;
           up.disabled = i >= all.length - 1;
           down.disabled = i <= 0;
           up.setAttribute("aria-label", "Move " + name + " up");
           down.setAttribute("aria-label", "Move " + name + " down");
-          remove.setAttribute("aria-label", "Remove " + name);
         }
       };
     }
@@ -671,7 +930,9 @@
     }
 
     // Fields of the selected layer. Each gets the layer's index (bottom
-    // first) and its setting, and draws from the layer it is given.
+    // first) and its setting, and draws from the layer it is given. A
+    // setting that is left out shows the effect's default; emptying a
+    // field, or removing an optional colour or key, leaves it out again.
 
     function setSetting(i, name, v) {
       host.edit(settingKey(i + 1, name), function (light) {
@@ -707,52 +968,37 @@
       return /^#[0-9a-fA-F]{6}$/.test(s) ? s.toLowerCase() : "#000000";
     }
 
-    function makeField(i, st) {
+    // makeField is a setting as the simple view shows one: its label over
+    // its control. A slider's exact value stands beside the label.
+    function makeField(i, st, effect) {
       var name = st.name;
       var f = fieldOf(st);
       var label = settingLabel(name);
       var id = nextId("l-set-");
-      var box = el("div", "lfield");
-      var head = el("div", "row lfield-head");
-      var lab = el("label", "lfield-label", label);
+      var box = el("div", "lfld");
+      var head = el("div", "lfld-head");
+      var lab = el("label", "label-caps", label);
       lab.htmlFor = id;
-      var req = el("span", "lreq", "Required");
-      req.hidden = !st.required;
-      var defTag = el("span", "ldef-tag", "Default");
-      var useDef = smallBtn("Use default");
-      useDef.setAttribute("aria-label", "Use the default " + label.toLowerCase());
-      useDef.addEventListener("click", function () {
-        if (rec && rec.index === i && rec.name === name) {
-          stopRecording();
-        }
-        clearSetting(i, name);
-      });
-      add(head, lab, req, defTag, useDef);
+      head.appendChild(lab);
       var ctl = el("div", "row lfield-ctl");
-      var help = el("p", "note", str(st.help));
-      help.hidden = !st.help;
       var err = errLine();
-      add(box, head, ctl, help, err);
+      add(box, head, ctl, err);
 
-      var drawCtl = makeControl(i, st, f, id, label, ctl);
+      var aria = st.kind === "color" && has(COLOR_NAMES, effect) ? COLOR_NAMES[effect] : label;
+      var drawCtl = makeControl(i, st, f, id, label, aria, head, ctl);
       return {
         name: name,
         node: box,
         draw: function (layer) {
-          var has = given(layer.settings, name);
-          defTag.hidden = has || !!st.required;
-          useDef.hidden = !has || !!st.required;
-          box.classList.toggle("ldef", !has);
-          box.classList.toggle("lmissing", !has && !!st.required);
-          drawCtl(layer, has);
+          drawCtl(layer, given(layer.settings, name));
           showErr(err, errs(settingKey(i + 1, name)));
         }
       };
     }
 
-    // makeControl puts the control for a setting into ctl and returns how
-    // it draws: draw(layer, has).
-    function makeControl(i, st, f, id, label, ctl) {
+    // makeControl puts the control for a setting into ctl (and a slider's
+    // number into head) and returns how it draws: draw(layer, has).
+    function makeControl(i, st, f, id, label, aria, head, ctl) {
       var name = st.name;
       var def = st.default;
 
@@ -761,23 +1007,43 @@
       }
 
       if (f.type === "color") {
-        var c = colorInput(label, function (v) {
+        // An optional colour that is left out has only Add colour; a given
+        // one can be removed again.
+        var c = colorInput(aria, function (v) {
           setSetting(i, name, v);
         });
         c.id = id;
-        ctl.appendChild(c);
+        var addOne = smallBtn("Add colour");
+        addOne.addEventListener("click", function () {
+          setSetting(i, name, NEW_COLOR);
+        });
+        var rmOne = smallBtn("Remove");
+        rmOne.setAttribute("aria-label", "Remove " + label.toLowerCase());
+        rmOne.addEventListener("click", function () {
+          clearSetting(i, name);
+        });
+        var one = el("div", "lcolor-row");
+        add(one, c, rmOne);
+        add(ctl, one, addOne);
         return function (layer, has) {
-          setValue(c, colorValue(has ? value(layer) : def));
+          var shown = has ? value(layer) : def;
+          var blank = !st.required && !has && !isColor(shown);
+          one.hidden = blank;
+          addOne.hidden = !blank;
+          rmOne.hidden = !!st.required || !has;
+          setValue(c, colorValue(shown));
         };
       }
 
       if (f.type === "colors") {
+        var colorsBox = el("div", "lcolors");
         var listBox = el("div", "lcolor-list");
         var addC = smallBtn("Add colour");
         addC.id = id;
         var crow = [];
         var shown = [];
-        add(ctl, listBox, addC);
+        add(colorsBox, listBox, addC);
+        ctl.appendChild(colorsBox);
         var current = function () {
           var layer = layers()[i];
           var v = layer && given(layer.settings, name) ? value(layer) : def;
@@ -799,8 +1065,11 @@
           rm.setAttribute("aria-label", "Remove " + label.toLowerCase() + " " + (at + 1));
           rm.addEventListener("click", function () {
             var cur = current();
-            if (cur.length > 1) {
-              cur.splice(at, 1);
+            cur.splice(at, 1);
+            // The last colour of an optional list leaves the setting out.
+            if (cur.length === 0) {
+              clearSetting(i, name);
+            } else {
               setSetting(i, name, cur);
             }
           });
@@ -818,9 +1087,10 @@
               return r.node;
             }));
           }
+          listBox.hidden = shown.length === 0;
           crow.forEach(function (r, at) {
             setValue(r.input, colorValue(shown[at]));
-            r.remove.disabled = shown.length <= 1;
+            r.remove.disabled = !has || (!!st.required && shown.length <= 1);
           });
         };
       }
@@ -830,17 +1100,23 @@
         if (f.type === "range") {
           range = el("input", "brange");
           range.type = "range";
-          range.min = String(f.min);
-          range.max = String(f.max);
-          range.step = String(f.step);
+          range.min = f.log ? "0" : String(f.min);
+          range.max = f.log ? "100" : String(f.max);
+          range.step = f.log ? "1" : String(f.step);
           range.setAttribute("aria-label", label);
           range.addEventListener("input", function () {
             var v = parseFloat(range.value);
             if (isFinite(v)) {
-              setSetting(i, name, Math.round(v * 1000) / 1000);
+              setSetting(i, name, fromSlider(f, v));
             }
           });
-          ctl.appendChild(range);
+          var line = el("div", "row lrange-row");
+          if (f.ends) {
+            add(line, el("span", "muted", f.ends[0]), range, el("span", "muted", f.ends[1]));
+          } else {
+            line.appendChild(range);
+          }
+          ctl.appendChild(line);
         }
         var n = el("input", "binput lnum");
         n.type = "number";
@@ -849,6 +1125,9 @@
         if (f.type === "range") {
           n.min = String(f.min);
           n.max = String(f.max);
+          head.appendChild(n);
+        } else {
+          ctl.appendChild(n);
         }
         n.addEventListener("input", function () {
           var raw = String(n.value).trim();
@@ -863,12 +1142,12 @@
             setSetting(i, name, v);
           }
         });
-        ctl.appendChild(n);
         return function (layer, has) {
           var v = has ? value(layer) : def;
           var shownNum = typeof v === "number" ? v : NaN;
           if (range) {
-            setValue(range, String(isFinite(shownNum) ? shownNum : f.min));
+            setValue(range, String(toSlider(f, isFinite(shownNum) ? shownNum : f.min)));
+            range.setAttribute("aria-valuetext", isFinite(shownNum) ? String(shownNum) : "");
           }
           if (has) {
             setValue(n, typeof v === "number" ? String(v) : "");
@@ -961,10 +1240,19 @@
       }
 
       if (f.type === "chord") {
+        // As the key of a key state in the simple view: the keys, Record
+        // key, and No key to leave it out again.
         var caps = el("div", "bcaps");
         var none = el("span", "muted", "None");
         var recBtn = smallBtn("Record key");
         recBtn.id = id;
+        var noKey = smallBtn("No key");
+        noKey.addEventListener("click", function () {
+          if (rec && rec.index === i && rec.name === name) {
+            stopRecording();
+          }
+          clearSetting(i, name);
+        });
         var recText = el("p", "note", "Press the key or keys.");
         recText.hidden = true;
         recText.setAttribute("aria-live", "polite");
@@ -978,7 +1266,7 @@
           recorder.start();
           host.redraw();
         });
-        add(ctl, caps, none, recBtn, recText);
+        add(ctl, caps, none, recBtn, noKey, recText);
         return function (layer, has) {
           var recording = !!(rec && rec.index === i && rec.name === name);
           var v = has ? value(layer) : def;
@@ -991,6 +1279,7 @@
           recText.hidden = !recording;
           setText(recBtn, recording ? "Cancel" : "Record key");
           recBtn.setAttribute("aria-pressed", recording ? "true" : "false");
+          noKey.hidden = recording || !has || !!st.required;
         };
       }
 
@@ -1032,15 +1321,15 @@
 
     // A setting the effect does not have, as written, with Remove.
     function makeUnknown(i, name) {
-      var box = el("div", "lfield");
-      var head = el("div", "row lfield-head");
+      var box = el("div", "lfld");
+      var head = el("div", "row lfld-head");
       var raw = el("code", "lraw");
       var rm = smallBtn("Remove");
       rm.setAttribute("aria-label", "Remove " + name);
       rm.addEventListener("click", function () {
         clearSetting(i, name);
       });
-      add(head, el("span", "lfield-label", settingLabel(name)), raw, rm);
+      add(head, el("span", "label-caps", settingLabel(name)), raw, rm);
       var note = el("p", "note", "This effect does not have this setting.");
       add(box, head, note);
       return {
@@ -1052,23 +1341,18 @@
       };
     }
 
-    // Where the layer shows: everywhere or on the keys picked on the picture.
+    // Where the layer shows, as in the simple view: "Pick keys on the
+    // picture", and under it the keys, or Everywhere. A layer on picked
+    // keys goes back to everywhere with one click.
     function makeWhere(i, spec) {
       var key = settingKey(i + 1, "keys");
-      var box = el("div", "lfield");
-      var head = el("div", "row lfield-head");
-      head.appendChild(el("span", "lfield-label", "Where it shows"));
-      var req = el("span", "lreq", "Required");
-      req.hidden = !(spec && spec.needsKeys);
-      head.appendChild(req);
-      var seg = el("div", "seg");
-      seg.setAttribute("role", "group");
-      seg.setAttribute("aria-label", "Where it shows");
-      var every = el("button", "", "Everywhere");
-      every.type = "button";
-      var pick = el("button", "", "Pick keys on the picture");
-      pick.type = "button";
-      add(seg, every, pick);
+      var needs = !!(spec && spec.needsKeys);
+      var box = el("div", "lfld");
+      var lab = el("span", "label-caps", "Where it shows");
+      var row = el("div", "row");
+      var pick = smallBtn("Pick keys on the picture");
+      var every = smallBtn("Everywhere");
+      add(row, pick, every);
       every.addEventListener("click", function () {
         host.stopPicking();
         host.edit(key, function (light) {
@@ -1086,29 +1370,26 @@
           host.startPicking(key);
         }
       });
-      var capsRow = el("div", "row lkeys");
+      var shownRow = el("div", "row lkeys");
       var caps = el("div", "bcaps");
-      var none = el("span", "muted", "No keys yet");
-      add(capsRow, caps, none);
+      var none = el("span", "muted", needs ? "No keys yet" : "Everywhere");
+      add(shownRow, caps, none);
       var note = el("p", "note", "This effect lights only the keys picked on the picture.");
-      note.hidden = !(spec && spec.needsKeys);
+      note.hidden = !needs;
       var err = errLine();
-      add(box, head, seg, capsRow, note, err);
+      add(box, lab, row, shownRow, note, err);
       return {
         name: "keys",
         node: box,
         draw: function (layer) {
           var keys = Array.isArray(layer.keys) ? layer.keys : [];
-          var picking = host.picking() === key;
-          var picked = keys.length > 0 || picking;
-          every.setAttribute("aria-pressed", picked ? "false" : "true");
-          pick.setAttribute("aria-pressed", picked ? "true" : "false");
-          every.disabled = !!(spec && spec.needsKeys);
-          capsRow.hidden = !picked;
+          setPressed(pick, host.picking() === key);
+          every.hidden = needs || keys.length === 0;
           if (caps.getAttribute("data-keys") !== keys.join(" ")) {
             caps.setAttribute("data-keys", keys.join(" "));
             K.caps(keys, caps);
           }
+          caps.hidden = keys.length === 0;
           none.hidden = keys.length > 0;
           showErr(err, errs(key));
         }
@@ -1120,14 +1401,15 @@
       fields = [];
       if (spec) {
         settingsOf(spec).forEach(function (st) {
-          fields.push(makeField(i, st));
+          fields.push(makeField(i, st, str(layer.effect)));
         });
       }
-      where = makeWhere(i, spec);
-      fields.unshift(where);
       detailBody.replaceChildren.apply(detailBody, fields.map(function (fl) {
         return fl.node;
       }));
+      where = makeWhere(i, spec);
+      whereSlot.replaceChildren(where.node);
+      fields.unshift(where);
     }
 
     // Settings in the layer the effect does not have get a row each; they
@@ -1170,6 +1452,7 @@
       if (selected < 0 || selected >= all.length) {
         selected = all.length - 1;
       }
+      var addMode = isAdding();
 
       if (rows.length !== all.length) {
         rows = displayOrder(all.length).map(function (fileIndex, pos) {
@@ -1189,21 +1472,39 @@
       }).join(" ");
       if (wanted !== shownEffects) {
         shownEffects = wanted;
-        addSel.replaceChildren.apply(addSel, effs.map(function (e) {
-          var o = el("option", "", effectName(str(e.name)));
-          o.value = str(e.name);
-          return o;
-        }));
+        buildTiles(effs);
       }
-      addRow.hidden = effs.length === 0;
+      addBtn.hidden = effs.length === 0;
+      setPressed(addBtn, addMode);
 
-      detail.hidden = selected < 0;
-      if (selected < 0) {
+      // The Effect card: the kinds for a new layer, or the kind of the
+      // selected one.
+      var layer = !addMode && selected >= 0 ? all[selected] : null;
+      if (layer) {
+        layer.settings = layer.settings || {};
+      }
+      var spec = layer ? specOf(effs, str(layer.effect)) : null;
+      if (addMode) {
+        tiles.removeAttribute("aria-labelledby");
+        tiles.setAttribute("aria-label", "Effect of the new layer");
+      } else {
+        tiles.removeAttribute("aria-label");
+        tiles.setAttribute("aria-labelledby", effHead.id);
+      }
+      tileList.forEach(function (t) {
+        var chosen = !!layer && str(layer.effect) === t.spec.name;
+        t.node.disabled = !addMode;
+        t.node.classList.toggle("on", chosen);
+        setPressed(t.node, chosen);
+        tileBar(t.bar, t.spec.name, chosen ? colorsOf(layer, spec) : colorsOf(newLayer(t.spec), t.spec));
+      });
+      effSec.classList.toggle("lwide", addMode);
+      whereSlot.hidden = !layer;
+      detail.hidden = !layer;
+      if (!layer) {
         return;
       }
-      var layer = all[selected];
-      layer.settings = layer.settings || {};
-      var spec = specOf(effs, str(layer.effect));
+
       var key = selected + ":" + str(layer.effect) + ":" + stackGen + ":" + (spec ? "known" : "unknown");
       if (key !== detailKey) {
         if (rec) {
@@ -1212,8 +1513,13 @@
         detailKey = key;
         buildDetail(selected, layer);
       }
-      setText(detailHead, effectName(str(layer.effect)));
-      var helpText = spec ? str(spec.help) : (effs.length > 0 ? "Commander does not know this effect." : "");
+      var name = effectName(str(layer.effect));
+      setText(detailHead, name);
+      detailRemove.setAttribute("aria-label", "Remove " + name);
+      // The effect's own description is the heading's tooltip; a line
+      // says when Commander does not know the effect.
+      detailHead.title = spec ? str(spec.help) : "";
+      var helpText = !spec && effs.length > 0 ? "Commander does not know this effect." : "";
       setText(detailHelp, helpText);
       detailHelp.hidden = !helpText;
       var known = drawUnknown(selected, layer, spec);
@@ -1243,6 +1549,7 @@
     function reset() {
       stopRecording();
       selected = -1;
+      adding = false;
       stackGen += 1;
     }
 
@@ -1254,6 +1561,7 @@
           stopRecording();
         }
         selected = bad[bad.length - 1] - 1;
+        adding = false;
       }
     }
 
