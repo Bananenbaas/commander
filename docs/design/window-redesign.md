@@ -1,7 +1,7 @@
 # The window, redesigned: stage and dock
 
-Status: approved on 2026-12-06, with the texts in "Texts". Nothing is built
-yet.
+Status: approved on 2026-12-06, with the texts in "Texts". Steps 1 and 2 are
+built, see "As built".
 
 ## Intent
 
@@ -347,11 +347,123 @@ all pages hold except the DisplayPad's grid, which needs 572 px and is cut
 off by 61 px at 800. So 900 x 600 stays the smallest window, and the
 pages are drawn for it.
 
+### Step 2, KB7 Lighting, Simple view
+
+Built in `web/lighting.js` and `web/app.css`. No call, no state and no file
+changed: the draft, its checks and what is saved are the code they were.
+Which situation, which part and which key state the tab shows is kept in
+the page and is not saved.
+
+- The tools. One row under the tabs: on the left "In use" and "When
+  Commander is not running", on the right "Simple view" and "Advanced" as
+  one switch, in place of the two buttons that stood in different places.
+  Between them stand the hint while keys are picked on the picture, and the
+  line that a lighting does not fit the simple view.
+- The stage. The present drawing of the keyboard in the middle of a card
+  over the page's width, with "Brightness" and "Keep the KB7's brightness"
+  in a strip along its lower edge, in both situations.
+- The dock, in use. "Lighting" holds the four parts as rows: the name, the
+  summary, and for the three extras a switch, which replaces the tick box.
+  The summary is the colours as dots and the effect for Base effect,
+  "1 colour" or "3 colours" for Ripple, the keys as key caps for Highlight
+  keys ("Everywhere" when they are all keys, "No keys yet" when there are
+  none), and for Key states their names, or "6 key states" from four.
+  "Remove lighting" is at the card's foot. "Effect" holds the four choices
+  as tiles, each with a bar in the colours it has or would get. The third
+  card is named after the choice and holds its settings.
+- Key states. The middle card is the list, each state with its colour, its
+  name and its key, and "Add key state" under it. The right card is named
+  after the selected state, with "Remove" in its head and Name, Key, Where
+  it shows and Colour under each other.
+- The dock, when Commander is not running: one card "Shows" with the two
+  choices and, for One colour, the colour. It is as high as its content.
+- No lighting set: the dock holds the card with its line and "Set
+  lighting". The situation switch stays, the view switch is not shown.
+- The lines. The bar with the lines after a save, about a change outside
+  Commander and about a save that failed stands above the tools. The lines
+  about the preview and about the lighting as a whole stand under the
+  stage. The line of a part stands in that part's card; the row of a part
+  with such a line gets a red edge, and a save that fails shows "In use"
+  with the first such part selected.
+- The height. From a window of 1100 by 950 px the tab takes the rest of
+  the page's height: the dock fills it, its cards are equally high, and
+  what does not fit a card scrolls inside it, the list of key states
+  first. The picture's width follows the window's height
+  (`190vh - 1496px`, between 420 and 760 px): the drawing is about ten
+  keys high for nineteen wide, so every pixel of its height is one the
+  dock loses. In a lower window the page scrolls as a whole and the cards
+  are as high as their content, the list of key states to 300 px. In a
+  window narrower than 1100 px the list of parts takes the full width and
+  the cards of the selected part stand under it, two beside each other.
+
+Where it differs from the text above:
+
+- The heading "Extras" is gone with the section it headed: the three
+  extras are rows of the card "Lighting". "Base effect" is the name of a
+  row and "When Commander is not running" a choice of the situation
+  switch, where both were headings.
+- An extra that is switched off cannot be selected: it has nothing to
+  show in the other cards. Its row carries the name and the switch;
+  switching it on selects it.
+- Ripple and Highlight keys have no choice to make, so they have no
+  "Effect" card: their own card, named after the part, takes the room of
+  both cards. It is mostly empty at the usual size.
+- "Where it shows" is the label over the keys of Highlight keys too, not
+  only of a key state, and in both cards the labels stand over their
+  control where they stood beside it.
+- Selecting another part or another key state ends a pick on the picture
+  and a recording of a key, since their buttons are no longer in view.
+- The tools and the stage are shared with Advanced, so that the view
+  switch has one place. In Advanced the situation switch shows the card
+  "Shows" in place of the layers; nothing else of Advanced changed, and it
+  keeps its width of 1100 px and scrolls with the page as before.
+- The picture shows the lighting in use in both situations, as it did. It
+  does not draw what the keyboard shows without Commander.
+- The tiles of the base effect and the rows have the corner of the scale,
+  8 px, in place of the cut-corner cards the choices were.
+- The dock's least height is 288 px, 300 less one spacing step, so that
+  the page does not scroll by a few pixels while both the save bar and the
+  bar of a failed save show.
+
+Measured, on renderings without a window (a headless browser, the page's
+own content security policy in force, a stand-in for Commander) of 24
+states: Base effect with each of its four choices, each extra selected,
+one, three and six key states, a key being recorded, picking on, all
+extras off, no lighting set, both choices for when Commander is not
+running, an unsaved change, a failed save, the lines after a save, and
+Advanced.
+
+| Window | Page against its view | Notes |
+|---|---|---|
+| 1150 x 1060, dark and light | 1060 of 1060 in every state of Simple view | picture 518 x 283, dock 413 high, 360 with the save bar, 350 with the lines after a save, 297 after a failed save |
+| 1134 x 1021, the page of a window of 1150 x 1060 | 1021 of 1021 | picture 444 x 244, dock as above |
+| 1600 x 1060 | 1060 of 1060 | picture 518 x 283, cards 500, 384 and 384 wide |
+| 900 x 600 | 1102 to 1370 of 600: the page scrolls as a whole | picture 420 x 231, the list of parts 600 wide, two cards of 292 under it |
+| Advanced, 1150 x 1060 | 1531 of 1060, it scrolls with the page | not restructured in this step |
+
+A card that can scroll keeps the room of its scroll bar in its padding, so
+nothing in it moves or wraps when the bar appears. At 1100 x 1000, the
+least size that fills, the card of a key state scrolls inside by 2 px.
+
+Nothing is wider than the page in any of them. Inside a card two things
+scroll: the list of six key states (369 of 302 px), and the card
+"Lighting" after a failed save while the save bar shows (346 of 295 px).
+The key caps in a summary are one line and are cut at the row's end; with
+sixteen highlighted keys that happens at 1150 px.
+
 ## Left open
 
 - From step 1: on the DisplayPad's Buttons tab the label "Title" stands
   directly over the label "Shows"; step 5 rearranges that panel.
-- Whether the stage of the keyboard stays the present drawing at a capped
-  size or is redrawn; the drawings used an invented keyboard.
+- From step 2: the stage is the present drawing. It is 518 px wide at the
+  usual size because of its height; a drawing that is less high would
+  leave the keyboard larger. The drawings used an invented keyboard.
+- From step 2: whether the stage draws what the keyboard shows without
+  Commander while "When Commander is not running" is chosen. That needs
+  the still from Commander, a call the window does not have.
+- From step 2: the card of Ripple and of Highlight keys is mostly empty.
+  A second card needs a heading, a text that is not in "Texts".
+- From step 2: the page was rendered, not yet used in a test build on a
+  real KB7.
 - The G703's stage needs a drawing of the mouse with its two lamps, a new
   element.

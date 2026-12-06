@@ -1264,6 +1264,75 @@ func TestBreathingSpeedText(t *testing.T) {
 	}
 }
 
+// TestLightingStageAndDock keeps the KB7's Lighting tab as built in step 2 of
+// docs/design/window-redesign.md: the tools, the stage and the dock in that
+// order, the advanced view in the dock's place, the texts of the design, and
+// a dock that fills the page's height only where the window has the room.
+func TestLightingStageAndDock(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "lighting.js"), "\r\n", "\n")
+	for _, want := range []string{
+		// The order of the page, which is also the order of the focus.
+		"add(tools, sitSeg, pickNote, noSimple, viewSeg);",
+		"add(strip, brightHead, brightRow, keepBright.node);",
+		"add(stage, board, strip);",
+		"add(simpleBox, partsCard.node, effectCard.node, ownCard.node, statesCard.node, stateCard);",
+		"add(dock, notSet, simpleBox, storedCard.node);",
+		"add(work, tools, stage, previewNote, wholeErr, storedErr, dock, advBox);",
+		// The texts the design adds.
+		`segBtn("In use", function () {`,
+		`segBtn("When Commander is not running", function () {`,
+		`card("lparts", "Lighting")`,
+		`card("lshows", "Shows")`,
+		`n === 1 ? "1 colour" : n + " colours"`,
+		`s.states.length > 3 ? s.states.length + " key states" : stNames.join(", ")`,
+		`hlAll ? "Everywhere" : (hlKeys.length === 0 ? "No keys yet" : "")`,
+		// The extras keep their names, on a switch.
+		`makePart("ripple", "Ripple when a key is pressed", function () {`,
+		`makePart("highlight", "Highlight keys", function () {`,
+		`makePart("states", "Key states", function () {`,
+		// What destroys is the small red text.
+		`smallBtn("Remove lighting", "danger")`,
+		`smallBtn("Remove", "danger")`,
+		// A failed save shows the part its line is about.
+		"showFirstError();",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("lighting.js lacks %s", want)
+		}
+	}
+	// The page shows a situation and a part; neither is saved.
+	for _, bad := range []string{"situation: ed.situation", "part: ed.part", "args.situation", "args.part"} {
+		if strings.Contains(js, bad) {
+			t.Errorf("lighting.js sends %s to Commander", bad)
+		}
+	}
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		".main > .tabpanel:has(> .ledit),\n.ledit,\n.ledit > .lwork {\n  flex: 1 0 auto;",
+		"@media (min-width: 1100px) and (min-height: 950px) {\n  .ldock.lfill {\n    flex: 1 1 0;",
+		".lsimple { display: contents; }",
+		"@media (max-width: 1099px) {\n  .ldock { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %q", want)
+		}
+	}
+	// The list of key states scrolls inside its card.
+	list := regexp.MustCompile(`(?s)\n\.lstates \{.*?\}`).FindString(css)
+	for _, want := range []string{"overflow-y: auto;", "max-height: 300px;"} {
+		if !strings.Contains(list, want) {
+			t.Errorf(".lstates %q lacks %s", list, want)
+		}
+	}
+	// Tiles and rows have the corner of the scale; no button is a pill.
+	for _, sel := range []string{".lpart", ".ltile", ".lstate-item"} {
+		rule := regexp.MustCompile(`(?s)\n` + regexp.QuoteMeta(sel) + ` \{.*?\}`).FindString(css)
+		if !strings.Contains(rule, "border-radius: var(--r-tile);") {
+			t.Errorf("%s %q does not take its corner from the scale", sel, rule)
+		}
+	}
+}
+
 // TestMouseLeadHasTheBattery keeps the battery in the line under the heading
 // when Commander knows it, and the line without it otherwise.
 func TestMouseLeadHasTheBattery(t *testing.T) {

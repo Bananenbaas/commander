@@ -4,8 +4,9 @@
 // The Lighting tab of the KB7 page: a live preview drawn by Commander's
 // lighting engine, which doubles as the key picker, the simple view of a
 // profile's lighting, what the keyboard shows when Commander is not running,
-// and the draft the user edits until Save. Built with createElement and
-// textContent only.
+// and the draft the user edits until Save. The page is the tools, the stage
+// with the picture, and the dock of cards (docs/design/window-redesign.md).
+// Built with createElement and textContent only.
 
 (function () {
   var K = window.CommanderKeys; // key caps and the recorder (keys.js)
@@ -516,6 +517,10 @@
       toAdvanced: "", // the draft key waiting for its stack to open in Advanced
       reloading: false, // a save went through and its reload has not answered yet
       gen: 0, // counts profile loads, so an overtaken answer is ignored
+      // What the page shows of the draft; none of it is saved.
+      situation: "use", // "use", or "stored" for when Commander is not running
+      part: "base", // the part of the simple view shown beside the list
+      stateAt: 0, // the key state shown, while the part is "states"
       wasDirty: false
     };
 
@@ -599,6 +604,70 @@
       return prefix + uid;
     }
 
+    function segBtn(text, onClick) {
+      var b = el("button", "", text);
+      b.type = "button";
+      b.addEventListener("click", onClick);
+      return b;
+    }
+
+    function setPressed(b, on) {
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+
+    // A switch, as the layers of the advanced view have one.
+    function switchBtn(label) {
+      var sw = el("button", "toggle lswitch");
+      sw.type = "button";
+      sw.setAttribute("role", "switch");
+      sw.setAttribute("aria-label", label);
+      var track = el("span", "track");
+      track.appendChild(el("span", "knob"));
+      sw.appendChild(track);
+      return sw;
+    }
+
+    // A label over its control.
+    function field(text, forId) {
+      var box = el("div", "lfld");
+      var lab = el(forId ? "label" : "span", "label-caps", text);
+      if (forId) {
+        lab.htmlFor = forId;
+      }
+      box.appendChild(lab);
+      for (var i = 2; i < arguments.length; i++) {
+        box.appendChild(arguments[i]);
+      }
+      return box;
+    }
+
+    function isColor(c) {
+      return /^#[0-9A-F]{6}$/i.test(str(c));
+    }
+
+    // drawDots shows colours as a row of dots.
+    function drawDots(box, colors) {
+      var key = colors.join(" ");
+      if (box.getAttribute("data-colors") === key) {
+        return;
+      }
+      box.setAttribute("data-colors", key);
+      box.replaceChildren.apply(box, colors.map(function (c) {
+        var d = el("span", "ldot");
+        d.style.backgroundColor = isColor(c) ? c : "transparent";
+        return d;
+      }));
+      box.hidden = colors.length === 0;
+    }
+
+    // A card of the dock: its heading, then what it holds.
+    function card(cls, title) {
+      var box = el("div", "lsec" + (cls ? " " + cls : ""));
+      var head = el("h3", "label-caps", title);
+      box.appendChild(head);
+      return { node: box, head: head };
+    }
+
     var node = el("div", "ledit");
 
     // The bar with Save and Discard, as in the Buttons tab.
@@ -613,19 +682,79 @@
     var problem = el("p", "note error");
     problem.hidden = true;
 
+    // The page from the tools down: the tools, the stage with the picture,
+    // and the dock of cards.
     var work = el("div", "lwork");
     work.hidden = true;
 
-    // The preview, which is also the key picker.
+    // The tools: the situation on the left, the view on the right, and
+    // between them the hint while keys are picked on the picture.
+    var tools = el("div", "ltools");
+    var sitSeg = el("div", "seg");
+    var sitUse = segBtn("In use", function () {
+      setSituation("use");
+    });
+    var sitStored = segBtn("When Commander is not running", function () {
+      setSituation("stored");
+    });
+    add(sitSeg, sitUse, sitStored);
+    var pickNote = el("p", "note lhint lpickhint", "Click keys on the picture to add or remove them.");
+    pickNote.hidden = true;
+    var noSimple = el("p", "note lhint", "This lighting does not fit the simple view.");
+    noSimple.hidden = true;
+    var viewSeg = el("div", "seg lviewseg");
+    var simpleBtn = segBtn("Simple view", function () {
+      backToSimple();
+    });
+    var advancedBtn = segBtn("Advanced", function () {
+      enterAdvanced();
+    });
+    add(viewSeg, simpleBtn, advancedBtn);
+    add(tools, sitSeg, pickNote, noSimple, viewSeg);
+
+    // The stage: the preview, which is also the key picker, and along its
+    // lower edge the brightness, which holds in both situations.
+    var stage = el("div", "lstage");
     var board = el("div", "lboard");
     var canvas = el("canvas", "lcanvas");
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", "Preview of the lighting on the KB7");
     board.appendChild(canvas);
-    var pickNote = el("p", "note", "Click keys on the picture to add or remove them.");
-    pickNote.hidden = true;
+    var strip = el("div", "lstrip");
+    var brightHead = el("span", "label-caps", "Brightness");
+    var brightRow = el("div", "lbright");
+    var brightIn = el("input", "brange");
+    brightIn.type = "range";
+    brightIn.min = "0";
+    brightIn.max = "100";
+    brightIn.step = "1";
+    brightIn.setAttribute("aria-label", "Brightness");
+    brightIn.addEventListener("input", function () {
+      var v = Math.round(parseFloat(brightIn.value));
+      edit("stored", function (d) {
+        d.stored.brightness = Math.min(100, Math.max(0, v));
+      });
+    });
+    var brightVal = el("span", "lrange-val");
+    add(brightRow, brightIn, brightVal);
+    var keepBright = checkbox("Keep the KB7's brightness");
+    keepBright.box.addEventListener("change", function () {
+      var keep = !!keepBright.box.checked;
+      edit("stored", function (d) {
+        d.stored.brightness = keep ? null : 100;
+      });
+    });
+    add(strip, brightHead, brightRow, keepBright.node);
+    add(stage, board, strip);
+
+    // The lines under the stage: about the preview, about the lighting as a
+    // whole, and about what the keyboard shows without Commander.
     var previewNote = errLine();
-    var wholeErr = errLine(); // errors about the lighting as a whole
+    var wholeErr = errLine();
+    var storedErr = errLine();
+
+    // The dock.
+    var dock = el("div", "ldock");
 
     // Not set
     var notSet = el("div", "lnotset");
@@ -640,26 +769,128 @@
     });
     add(notSet, el("p", "", "Commander does not control this profile's lighting; the KB7 shows its own."), setBtn);
 
-    // The way to the advanced view.
-    var viewRow = el("div", "row lview");
-    var advancedBtn = smallBtn("Advanced");
-    advancedBtn.addEventListener("click", function () {
-      enterAdvanced();
-    });
-    viewRow.appendChild(advancedBtn);
-
-    // The simple view.
+    // The simple view: the card of the four parts, and beside it the cards
+    // of the part that is selected.
     var simpleBox = el("div", "lsimple");
 
-    var baseSec = el("div", "lsec");
-    baseSec.appendChild(el("h3", "label-caps", "Base effect"));
-    var cards = el("div", "lcards");
+    // The parts. An extra that is off has only its switch: there is nothing
+    // of it to show beside the list.
+    var partsCard = card("lparts", "Lighting");
+    var partList = el("div", "lpartlist");
+    var partRows = {};
+
+    function makePart(id, name, flip) {
+      var row = el("div", "lpart");
+      var pick = el("button", "lpart-name");
+      pick.type = "button";
+      var sum = el("span", "lpart-sum");
+      var dotsBox = el("span", "ldots");
+      var text = el("span", "lpart-text");
+      var caps = el("span", "bcaps");
+      add(sum, dotsBox, text, caps);
+      add(pick, el("span", "lpart-title", name), sum);
+      pick.addEventListener("click", function () {
+        selectPart(id);
+      });
+      row.appendChild(pick);
+      var sw = null;
+      if (flip) {
+        sw = switchBtn(name);
+        sw.addEventListener("click", flip);
+        row.appendChild(sw);
+      }
+      partList.appendChild(row);
+      partRows[id] = {
+        pick: pick,
+        // draw shows the part: whether it is on, its colours, and its
+        // summary as a text or as key caps.
+        draw: function (on, colors, words, keys, flagged) {
+          var selected = ed.part === id;
+          row.classList.toggle("on", selected);
+          row.classList.toggle("off", !on);
+          row.classList.toggle("flagged", !!flagged);
+          pick.disabled = !on;
+          setPressed(pick, selected);
+          if (sw) {
+            sw.setAttribute("aria-checked", on ? "true" : "false");
+          }
+          drawDots(dotsBox, on ? colors : []);
+          setText(text, on ? words : "");
+          text.hidden = !on || !words;
+          var shown = on && keys ? keys : [];
+          if (caps.getAttribute("data-keys") !== shown.join(" ")) {
+            caps.setAttribute("data-keys", shown.join(" "));
+            K.caps(shown, caps);
+          }
+          caps.hidden = shown.length === 0;
+        }
+      };
+    }
+
+    makePart("base", "Base effect", null);
+    makePart("ripple", "Ripple when a key is pressed", function () {
+      var on = !(simple() && simple().ripple);
+      edit("ripple", function (d) {
+        d.simple.ripple = on ? { colors: [RIPPLE_COLOR] } : null;
+      });
+      if (on) {
+        selectPart("ripple");
+      }
+    });
+    makePart("highlight", "Highlight keys", function () {
+      var on = !(simple() && simple().highlight);
+      if (!on && ed.picking === "highlight") {
+        stopPicking();
+      }
+      edit("highlight", function (d) {
+        d.simple.highlight = on ? keyed([], [], HIGHLIGHT_COLOR) : null;
+      });
+      if (on) {
+        selectPart("highlight");
+        startPicking("highlight");
+      }
+    });
+    makePart("states", "Key states", function () {
+      var on = !(simple() && simple().states.length > 0);
+      stopRecording();
+      if (!on && ed.picking.indexOf("state:") === 0) {
+        stopPicking();
+      }
+      edit("", function (d) {
+        d.simple.states = on ? [newState([])] : [];
+      });
+      if (on) {
+        selectPart("states", 0);
+      }
+    });
+
+    var removeBtn = smallBtn("Remove lighting", "danger");
+    removeBtn.addEventListener("click", function () {
+      stopPicking();
+      stopRecording();
+      edit("", function (d) {
+        d.kind = "none";
+        d.simple = null;
+        d.light = null;
+      });
+    });
+    var removeRow = el("div", "lremove");
+    removeRow.appendChild(removeBtn);
+    add(partsCard.node, partList, removeRow);
+
+    // The base effect's choices, as tiles: the name and a bar in the
+    // colours the choice would have.
+    var effectCard = card("", "Effect");
+    var cards = el("div", "ltiles");
     cards.setAttribute("role", "group");
     cards.setAttribute("aria-label", "Base effect");
+    var cardBars = [];
     var cardBtns = BASES.map(function (b) {
-      var c = el("button", "lcard");
+      var c = el("button", "ltile");
       c.type = "button";
-      c.appendChild(el("span", "lcard-name", b[1]));
+      var barNode = el("span", "ltile-bar");
+      cardBars.push(barNode);
+      add(c, el("span", "ltile-name", b[1]), barNode);
       c.addEventListener("click", function () {
         if (!simple() || simple().base === b[0]) {
           return;
@@ -671,17 +902,19 @@
       cards.appendChild(c);
       return c;
     });
+    effectCard.node.appendChild(cards);
 
-    // The base effect's controls.
+    // The card of what is chosen, named after it: the base effect's
+    // settings, the ripple's or those of the highlighted keys.
+    var ownCard = card("", "");
+
     var baseCtl = el("div", "lctl");
-    var oneRow = el("div", "row");
-    var oneLabel = el("span", "", "Colour");
     var oneColor = colorInput("Colour", function (v) {
       edit("base", function (d) {
         d.simple.colors = [v];
       });
     });
-    add(oneRow, oneColor, oneLabel);
+    var oneRow = field("Colour", "", oneColor);
 
     var baseColors = makeColorList("Colour", "base", function (d) {
       return d.simple.colors;
@@ -690,9 +923,6 @@
     });
 
     var speedId = nextId("l-speed-");
-    var speedRow = el("div", "row lrange-row");
-    var speedLabel = el("label", "", "Speed");
-    speedLabel.htmlFor = speedId;
     var speedIn = el("input", "brange");
     speedIn.type = "range";
     speedIn.id = speedId;
@@ -708,12 +938,11 @@
         }
       });
     });
-    add(speedRow, speedLabel, el("span", "muted", "Slow"), speedIn, el("span", "muted", "Fast"));
+    var speedLine = el("div", "row lrange-row");
+    add(speedLine, el("span", "muted", "Slow"), speedIn, el("span", "muted", "Fast"));
+    var speedRow = field("Speed", speedId, speedLine);
 
     var dirId = nextId("l-dir-");
-    var dirRow = el("div", "row");
-    var dirLabel = el("label", "", "Direction");
-    dirLabel.htmlFor = dirId;
     var dirIn = el("select", "binput");
     dirIn.id = dirId;
     dirIn.addEventListener("change", function () {
@@ -722,40 +951,14 @@
         d.simple.direction = v;
       });
     });
-    add(dirRow, dirLabel, dirIn);
+    var dirRow = field("Direction", dirId, dirIn);
     var shownDirections = "";
 
     var offNote = el("p", "note", "Every key stays dark.");
     var baseErr = errLine();
     add(baseCtl, oneRow, baseColors.node, speedRow, dirRow, offNote, baseErr);
 
-    var removeBtn = smallBtn("Remove lighting", "danger");
-    removeBtn.addEventListener("click", function () {
-      stopPicking();
-      stopRecording();
-      edit("", function (d) {
-        d.kind = "none";
-        d.simple = null;
-        d.light = null;
-      });
-    });
-    var removeRow = el("div", "row lremove");
-    removeRow.appendChild(removeBtn);
-    add(baseSec, cards, baseCtl, removeRow);
-
-    // Extras
-    var extraSec = el("div", "lsec");
-    extraSec.appendChild(el("h3", "label-caps", "Extras"));
-
     // Ripple when a key is pressed
-    var rippleBox = el("div", "lextra");
-    var rippleTick = checkbox("Ripple when a key is pressed");
-    rippleTick.box.addEventListener("change", function () {
-      var on = !!rippleTick.box.checked;
-      edit("ripple", function (d) {
-        d.simple.ripple = on ? { colors: [RIPPLE_COLOR] } : null;
-      });
-    });
     var rippleCtl = el("div", "lctl");
     var rippleColors = makeColorList("Ripple colour", "ripple", function (d) {
       return d.simple.ripple.colors;
@@ -764,72 +967,107 @@
     });
     var rippleErr = errLine();
     add(rippleCtl, rippleColors.node, rippleErr);
-    add(rippleBox, rippleTick.node, rippleCtl);
 
     // Highlight keys
-    var hlBox = el("div", "lextra");
-    var hlTick = checkbox("Highlight keys");
-    hlTick.box.addEventListener("change", function () {
-      var on = !!hlTick.box.checked;
-      if (!on && ed.picking === "highlight") {
-        stopPicking();
-      }
-      edit("highlight", function (d) {
-        d.simple.highlight = on ? keyed([], [], HIGHLIGHT_COLOR) : null;
-      });
-      if (on) {
-        startPicking("highlight");
-      }
-    });
     var hlCtl = el("div", "lctl");
     var hl = makeKeysRow("highlight");
-    var hlColorRow = el("div", "row");
     var hlColor = colorInput("Colour of the highlighted keys", function (v) {
       edit("highlight", function (d) {
         d.simple.highlight.color = v;
       });
     });
-    add(hlColorRow, hlColor, el("span", "", "Colour"));
     var hlErr = errLine();
-    add(hlCtl, hl.node, hlColorRow, hlErr);
-    add(hlBox, hlTick.node, hlCtl);
+    add(hlCtl, field("Where it shows", "", hl.node), field("Colour", "", hlColor), hlErr);
 
-    // Key states
-    var stBox = el("div", "lextra");
-    var stTick = checkbox("Key states");
-    stTick.box.addEventListener("change", function () {
-      var on = !!stTick.box.checked;
-      stopRecording();
-      if (!on && ed.picking.indexOf("state:") === 0) {
-        stopPicking();
-      }
-      edit("", function (d) {
-        d.simple.states = on ? [newState([])] : [];
-      });
-    });
-    var stCtl = el("div", "lctl");
+    add(ownCard.node, baseCtl, rippleCtl, hlCtl);
+
+    // Key states: the list of them, which scrolls inside its card, and
+    // beside it the one that is selected.
+    var statesCard = card("lstatelist", "Key states");
     var stList = el("ol", "lstates");
+    var stItems = [];
     var stRows = [];
     var addStateBtn = smallBtn("Add key state");
     addStateBtn.addEventListener("click", function () {
+      if (!simple()) {
+        return;
+      }
+      stopRecording();
+      stopPicking();
       edit("", function (d) {
         d.simple.states.push(newState(d.simple.states));
       });
+      ed.part = "states";
+      ed.stateAt = simple().states.length - 1;
+      draw();
       var last = stRows[stRows.length - 1];
       if (last) {
+        showStateItem();
         last.name.focus();
       }
     });
-    var addStateRow = el("div", "row");
+    var addStateRow = el("div", "row ladd");
     addStateRow.appendChild(addStateBtn);
-    add(stCtl, stList, addStateRow);
-    add(stBox, stTick.node, stCtl);
+    add(statesCard.node, stList, addStateRow);
 
-    add(extraSec, rippleBox, hlBox, stBox);
-    add(simpleBox, baseSec, extraSec);
+    var stateCard = el("div", "lsec");
+    var stateHeadRow = el("div", "lsec-head");
+    var stateHead = el("h3", "label-caps");
+    var removeStateBtn = smallBtn("Remove", "danger");
+    removeStateBtn.setAttribute("aria-label", "Remove this key state");
+    removeStateBtn.addEventListener("click", function () {
+      var i = ed.stateAt;
+      if (!simple() || !simple().states[i]) {
+        return;
+      }
+      stopRecording();
+      if (ed.picking.indexOf("state:") === 0) {
+        stopPicking();
+      }
+      edit("", function (d) {
+        d.simple.states.splice(i, 1);
+      });
+      // The errors named the states by their place; those moved.
+      ed.errors = {};
+      draw();
+      if (!simple() || simple().states.length === 0) {
+        partRows.base.pick.focus();
+      }
+    });
+    add(stateHeadRow, stateHead, removeStateBtn);
+    var stateBody = el("div", "lstate-body");
+    add(stateCard, stateHeadRow, stateBody);
 
-    // The advanced view (lightadv.js), with why the lighting opened there
-    // and the way back to the simple view.
+    add(simpleBox, partsCard.node, effectCard.node, ownCard.node, statesCard.node, stateCard);
+
+    // What the keyboard shows when Commander is not running.
+    var storedCard = card("lshows", "Shows");
+    var storedSeg = el("div", "seg");
+    storedSeg.setAttribute("role", "group");
+    storedSeg.setAttribute("aria-label", "When Commander is not running");
+    var stillBtn = segBtn("A still of this lighting", function () {
+      edit("stored", function (d) {
+        d.stored.mode = "still";
+      });
+    });
+    var oneBtn = segBtn("One colour", function () {
+      edit("stored", function (d) {
+        d.stored.mode = "color";
+      });
+    });
+    add(storedSeg, stillBtn, oneBtn);
+    var storedColor = colorInput("Colour when Commander is not running", function (v) {
+      edit("stored", function (d) {
+        d.stored.color = v;
+      });
+    });
+    var storedColorRow = field("Colour", "", storedColor);
+    add(storedCard.node, storedSeg, storedColorRow);
+
+    add(dock, notSet, simpleBox, storedCard.node);
+
+    // The advanced view (lightadv.js), with why the lighting opened there.
+    // It stands under the stage in place of the dock.
     var advBox = el("div", "ladv");
     var advReason = el("p", "lreason");
     var advBody = el("div", "ladv-body");
@@ -888,70 +1126,9 @@
       }
     });
     advBody.appendChild(adv.node);
-    var simpleRow = el("div", "row");
-    var simpleBtn = smallBtn("Simple view");
-    simpleBtn.addEventListener("click", function () {
-      backToSimple();
-    });
-    var noSimple = el("p", "note", "This lighting does not fit the simple view.");
-    add(simpleRow, simpleBtn, noSimple);
-    add(advBox, advReason, advBody, simpleRow);
+    add(advBox, advReason, advBody);
 
-    // When Commander is not running
-    var storedSec = el("div", "lsec");
-    storedSec.appendChild(el("h3", "label-caps", "When Commander is not running"));
-    var storedSeg = el("div", "seg");
-    storedSeg.setAttribute("role", "group");
-    storedSeg.setAttribute("aria-label", "When Commander is not running");
-    var stillBtn = el("button", "", "A still of this lighting");
-    stillBtn.type = "button";
-    stillBtn.addEventListener("click", function () {
-      edit("stored", function (d) {
-        d.stored.mode = "still";
-      });
-    });
-    var oneBtn = el("button", "", "One colour");
-    oneBtn.type = "button";
-    oneBtn.addEventListener("click", function () {
-      edit("stored", function (d) {
-        d.stored.mode = "color";
-      });
-    });
-    add(storedSeg, stillBtn, oneBtn);
-    var storedColorRow = el("div", "row");
-    var storedColor = colorInput("Colour when Commander is not running", function (v) {
-      edit("stored", function (d) {
-        d.stored.color = v;
-      });
-    });
-    add(storedColorRow, storedColor, el("span", "", "Colour"));
-    var brightHead = el("p", "label-caps lsub", "Brightness");
-    var keepBright = checkbox("Keep the KB7's brightness");
-    keepBright.box.addEventListener("change", function () {
-      var keep = !!keepBright.box.checked;
-      edit("stored", function (d) {
-        d.stored.brightness = keep ? null : 100;
-      });
-    });
-    var brightRow = el("div", "row lrange-row");
-    var brightIn = el("input", "brange");
-    brightIn.type = "range";
-    brightIn.min = "0";
-    brightIn.max = "100";
-    brightIn.step = "1";
-    brightIn.setAttribute("aria-label", "Brightness");
-    brightIn.addEventListener("input", function () {
-      var v = Math.round(parseFloat(brightIn.value));
-      edit("stored", function (d) {
-        d.stored.brightness = Math.min(100, Math.max(0, v));
-      });
-    });
-    var brightVal = el("span", "lrange-val");
-    add(brightRow, brightIn, brightVal);
-    var storedErr = errLine();
-    add(storedSec, storedSeg, storedColorRow, brightHead, keepBright.node, brightRow, storedErr);
-
-    add(work, board, pickNote, previewNote, wholeErr, notSet, viewRow, simpleBox, advBox, storedSec);
+    add(work, tools, stage, previewNote, wholeErr, storedErr, dock, advBox);
     add(node, bar, problem, work);
 
     // A list of colour pickers with add and remove. get and set reach the
@@ -1039,15 +1216,50 @@
       };
     }
 
-    // A key state's row: name, the key that flips it, the keys it lights,
-    // its colour, and Remove.
+    // A key state in the list: its colour, its name, and the key that
+    // flips it.
+    function makeStateItem(i) {
+      var li = el("li", "");
+      var b = el("button", "lstate-item");
+      b.type = "button";
+      var dot = el("span", "ldots");
+      var body = el("span", "lstate-text");
+      var name = el("span", "lstate-name");
+      var caps = el("span", "bcaps");
+      var noKey = el("span", "lstate-none", "None: only a screen button flips it");
+      add(body, name, caps, noKey);
+      add(b, dot, body);
+      li.appendChild(b);
+      b.addEventListener("click", function () {
+        selectPart("states", i);
+      });
+      return {
+        node: li,
+        draw: function (st, flagged) {
+          var selected = ed.stateAt === i;
+          b.classList.toggle("on", selected);
+          b.classList.toggle("flagged", !!flagged);
+          setPressed(b, selected);
+          drawDots(dot, [st.color]);
+          setText(name, st.name);
+          var shown = st.toggle ? st.toggle.split("+") : [];
+          if (caps.getAttribute("data-keys") !== shown.join(" ")) {
+            caps.setAttribute("data-keys", shown.join(" "));
+            K.caps(shown, caps);
+          }
+          caps.hidden = shown.length === 0;
+          noKey.hidden = shown.length > 0;
+        }
+      };
+    }
+
+    // The selected key state's settings: name, the key that flips it, the
+    // keys it lights, and its colour.
     function makeStateRow(i) {
       var control = "state:" + i;
-      var li = el("li", "lstate");
+      var li = el("div", "lctl");
       var nameId = nextId("l-state-");
       var nameRow = el("div", "row");
-      var nameLabel = el("label", "", "Name");
-      nameLabel.htmlFor = nameId;
       var name = el("input", "binput");
       name.type = "text";
       name.id = nameId;
@@ -1058,30 +1270,15 @@
           d.simple.states[i].name = v;
         });
       });
-      var remove = smallBtn("Remove", "danger");
-      remove.setAttribute("aria-label", "Remove this key state");
-      remove.addEventListener("click", function () {
-        stopRecording();
-        if (ed.picking.indexOf("state:") === 0) {
-          stopPicking();
-        }
-        edit("", function (d) {
-          d.simple.states.splice(i, 1);
-        });
-        // The errors named the states by their place; those moved.
-        ed.errors = {};
-        draw();
-      });
       // The name can be a plugin's signal, which the state then follows.
       var signal = A.signalPicker(el, "Name", api.plugins, function (v) {
         edit(control, function (d) {
           d.simple.states[i].name = v;
         });
       });
-      add(nameRow, nameLabel, name, signal.node, remove);
+      add(nameRow, name, signal.node);
 
       var toggleRow = el("div", "row");
-      toggleRow.appendChild(el("span", "", "Key"));
       var toggleCaps = el("div", "bcaps");
       var noKey = el("span", "muted", "None: only a screen button flips it");
       var recordBtn = smallBtn("Record key");
@@ -1105,15 +1302,14 @@
       recText.setAttribute("aria-live", "polite");
 
       var keys = makeKeysRow(control);
-      var colorRow = el("div", "row");
       var color = colorInput("Colour while the state is on", function (v) {
         edit(control, function (d) {
           d.simple.states[i].color = v;
         });
       });
-      add(colorRow, color, el("span", "", "Colour"));
       var err = errLine();
-      add(li, nameRow, toggleRow, recText, keys.node, colorRow, err);
+      add(li, field("Name", nameId, nameRow), field("Key", "", toggleRow, recText),
+        field("Where it shows", "", keys.node), field("Colour", "", color), err);
 
       return {
         node: li, name: name,
@@ -1195,6 +1391,78 @@
 
     function simple() {
       return ed.draft && ed.draft.kind === "simple" ? ed.draft.simple : null;
+    }
+
+    // What the page shows of the draft; none of it is saved.
+
+    // pickerOf is the control whose keys the picture picks for a part of
+    // the simple view, or "" when the part has no keys.
+    function pickerOf(part, at) {
+      if (part === "highlight") {
+        return "highlight";
+      }
+      return part === "states" ? "state:" + at : "";
+    }
+
+    // selectPart shows a part of the simple view in the cards beside the
+    // list; at is the key state for the part "states". A recording or a
+    // pick that belongs to what was shown ends.
+    function selectPart(part, at) {
+      var to = typeof at === "number" ? at : ed.stateAt;
+      if (part !== ed.part || to !== ed.stateAt) {
+        ed.part = part;
+        ed.stateAt = to;
+        toggleRec.stop(false);
+        if (ed.picking && ed.picking !== pickerOf(part, to)) {
+          ed.picking = "";
+        }
+      }
+      draw();
+      paint();
+    }
+
+    // setSituation shows the lighting in use or what the keyboard shows
+    // when Commander is not running.
+    function setSituation(to) {
+      if (ed.situation === to) {
+        return;
+      }
+      ed.situation = to;
+      stopRecording();
+      if (ed.picking) {
+        ed.picking = "";
+      }
+      draw();
+      paint();
+    }
+
+    // showStateItem scrolls the list of key states to the selected one.
+    function showStateItem() {
+      var item = stItems[ed.stateAt];
+      if (item && item.node.scrollIntoView) {
+        item.node.scrollIntoView({ block: "nearest" });
+      }
+    }
+
+    // showFirstError selects the first part of the simple view an error
+    // names, so the line shows.
+    function showFirstError() {
+      var s = simple();
+      if (!s) {
+        return;
+      }
+      var found = "";
+      controlsOf(s).forEach(function (c) {
+        if (!found && (ed.errors[c] || []).length > 0) {
+          found = c;
+        }
+      });
+      if (found.indexOf("state:") === 0) {
+        ed.part = "states";
+        ed.stateAt = Number(found.slice(6));
+      } else if (found) {
+        ed.part = found;
+      }
     }
 
     // itemOf is the keyed part of the simple view a control edits.
@@ -1506,13 +1774,102 @@
       bar.classList.toggle("dirty", !!ed.changed);
     }
 
+    function baseName(base) {
+      var name = "";
+      BASES.forEach(function (b) {
+        if (b[0] === base) {
+          name = b[1];
+        }
+      });
+      return name;
+    }
+
+    // baseColorsOf are the colours a base effect shows: one for one colour,
+    // the list for a wave or breathing, none for off.
+    function baseColorsOf(s) {
+      if (s.base === "static") {
+        return s.colors.slice(0, 1);
+      }
+      return s.base === "wave" || s.base === "breathing" ? s.colors.slice() : [];
+    }
+
+    // tileBar paints the bar of a base effect's tile in the colours the
+    // choice has, or would have when picked.
+    function tileBar(barNode, base, s) {
+      var cols = baseColorsOf(s.base === base ? s : switchBase(s, base, defaults)).filter(isColor);
+      var look = "";
+      if (cols.length === 1 && base === "breathing") {
+        look = "linear-gradient(90deg, transparent, " + cols[0] + ")";
+      } else if (cols.length === 1) {
+        look = cols[0];
+      } else if (cols.length > 1) {
+        look = "linear-gradient(90deg, " + cols.join(", ") + ")";
+      }
+      if (barNode.getAttribute("data-look") !== look) {
+        barNode.setAttribute("data-look", look);
+        barNode.style.background = look;
+      }
+    }
+
+    // everywhere says whether a keyed part lights every key there is.
+    function everywhere(item) {
+      var all = ledList();
+      return all.length > 0 && ledSet(item.leds).length === all.length;
+    }
+
+    function anyErrors(controls) {
+      return controls.some(function (c) {
+        return errorsFor(c).length > 0;
+      });
+    }
+
+    // drawParts shows the four parts in the first card, each with its
+    // summary.
+    function drawParts(s) {
+      partRows.base.draw(true, baseColorsOf(s), baseName(s.base), null, anyErrors(["base"]));
+      var n = s.ripple ? s.ripple.colors.length : 0;
+      partRows.ripple.draw(!!s.ripple, s.ripple ? s.ripple.colors : [],
+        n === 1 ? "1 colour" : n + " colours", null, anyErrors(["ripple"]));
+      var hlKeys = s.highlight ? keysOf(s.highlight, names) : [];
+      var hlAll = !!s.highlight && everywhere(s.highlight);
+      partRows.highlight.draw(!!s.highlight, s.highlight ? [s.highlight.color] : [],
+        hlAll ? "Everywhere" : (hlKeys.length === 0 ? "No keys yet" : ""),
+        hlAll ? null : hlKeys, anyErrors(["highlight"]));
+      var stNames = s.states.map(function (st) {
+        return st.name.trim();
+      }).filter(Boolean);
+      partRows.states.draw(s.states.length > 0, s.states.slice(0, 6).map(function (st) {
+        return st.color;
+      }), s.states.length > 3 ? s.states.length + " key states" : stNames.join(", "), null,
+      anyErrors(s.states.map(function (st, i) {
+        return "state:" + i;
+      })));
+    }
+
     function drawSimple(s) {
+      // The part shown beside the list is one that is on.
+      if ((ed.part === "ripple" && !s.ripple) || (ed.part === "highlight" && !s.highlight) ||
+        (ed.part === "states" && s.states.length === 0) || !partRows[ed.part]) {
+        ed.part = "base";
+      }
+      ed.stateAt = Math.max(0, Math.min(ed.stateAt, s.states.length - 1));
+      var part = ed.part;
+      drawParts(s);
+
+      effectCard.node.hidden = part !== "base";
+      ownCard.node.hidden = part === "states" || (part === "base" && !s.base);
+      ownCard.node.classList.toggle("lwide", part !== "base");
+      setText(ownCard.head, part === "base" ? baseName(s.base) :
+        (part === "ripple" ? "Ripple when a key is pressed" : "Highlight keys"));
+      statesCard.node.hidden = part !== "states";
+
       cardBtns.forEach(function (c, i) {
         var on = s.base === BASES[i][0];
         c.setAttribute("aria-pressed", on ? "true" : "false");
         c.classList.toggle("on", on);
+        tileBar(cardBars[i], BASES[i][0], s);
       });
-      baseCtl.hidden = !s.base;
+      baseCtl.hidden = part !== "base" || !s.base;
       oneRow.hidden = s.base !== "static";
       if (s.base === "static") {
         setColorValue(oneColor, s.colors[0]);
@@ -1549,34 +1906,42 @@
       offNote.hidden = s.base !== "off";
       showErr(baseErr, errorsFor("base"));
 
-      rippleTick.box.checked = !!s.ripple;
-      rippleCtl.hidden = !s.ripple;
+      rippleCtl.hidden = part !== "ripple";
       if (s.ripple) {
         rippleColors.draw(s.ripple.colors, 1);
       }
       showErr(rippleErr, errorsFor("ripple"));
 
-      hlTick.box.checked = !!s.highlight;
-      hlCtl.hidden = !s.highlight;
+      hlCtl.hidden = part !== "highlight";
       if (s.highlight) {
         hl.draw(s.highlight);
         setColorValue(hlColor, s.highlight.color);
       }
       showErr(hlErr, errorsFor("highlight"));
 
-      stTick.box.checked = s.states.length > 0;
-      stCtl.hidden = s.states.length === 0;
       if (stRows.length !== s.states.length) {
         stRows = s.states.map(function (st, i) {
           return makeStateRow(i);
         });
-        stList.replaceChildren.apply(stList, stRows.map(function (r) {
+        stItems = s.states.map(function (st, i) {
+          return makeStateItem(i);
+        });
+        stList.replaceChildren.apply(stList, stItems.map(function (r) {
           return r.node;
         }));
       }
       stRows.forEach(function (r, i) {
         r.draw(s.states[i], errorsFor("state:" + i));
+        stItems[i].draw(s.states[i], errorsFor("state:" + i).length > 0);
       });
+      var shown = part === "states" ? stRows[ed.stateAt] : null;
+      stateCard.hidden = !shown;
+      if (shown) {
+        if (stateBody.firstChild !== shown.node) {
+          stateBody.replaceChildren(shown.node);
+        }
+        setText(stateHead, s.states[ed.stateAt].name);
+      }
     }
 
     function drawStored(st) {
@@ -1602,12 +1967,28 @@
       if (ready) {
         var d = ed.draft;
         var none = d.kind === "none";
-        notSet.hidden = !none;
         var advanced = d.kind === "light";
-        viewRow.hidden = none || advanced;
-        advancedBtn.disabled = switching() || !!ed.toAdvanced;
-        simpleBox.hidden = none || advanced;
-        advBox.hidden = !advanced;
+        var use = ed.situation !== "stored";
+        setPressed(sitUse, use);
+        setPressed(sitStored, !use);
+        // The view switch: there is no view to choose while no lighting is
+        // set.
+        var fit = advanced ? currentFit() : null;
+        viewSeg.hidden = none;
+        setPressed(simpleBtn, !advanced);
+        setPressed(advancedBtn, advanced);
+        simpleBtn.disabled = advanced && (!fit || switching());
+        advancedBtn.disabled = !advanced && (switching() || !!ed.toAdvanced);
+        noSimple.hidden = !advanced || !!fit;
+
+        // The dock holds the cards of the situation; the advanced view
+        // stands in its place.
+        notSet.hidden = !(none && use);
+        simpleBox.hidden = !(d.kind === "simple" && use);
+        storedCard.node.hidden = use;
+        dock.hidden = advanced && use;
+        dock.classList.toggle("lfill", d.kind === "simple" && use);
+        advBox.hidden = !(advanced && use);
         if (d.kind === "simple") {
           drawSimple(d.simple);
         }
@@ -1618,13 +1999,9 @@
           setText(advReason, reason);
           advReason.hidden = !reason;
           adv.draw();
-          var fit = currentFit();
-          simpleBtn.disabled = !fit || switching();
-          noSimple.hidden = !!fit;
         }
         // Also without lighting: one colour for when Commander is not
         // running is a setting of its own.
-        storedSec.hidden = false;
         drawStored(d.stored);
         pickNote.hidden = !ed.picking;
         canvas.classList.toggle("picking", !!ed.picking);
@@ -1857,6 +2234,8 @@
       ed.fit = null;
       ed.toAdvanced = "";
       ed.reloading = false;
+      ed.part = "base";
+      ed.stateAt = 0;
       adv.reset();
       frames = [];
       frameAt = 0;
@@ -1919,10 +2298,15 @@
       ed.errors = byControl;
       ed.notes = [];
       ed.barError = "Could not save: the lighting needs a fix.";
+      // The lines are about the lighting in use: that is what shows.
+      ed.situation = "use";
       if (ed.draft && ed.draft.kind === "light") {
         adv.showFirstError();
+      } else {
+        showFirstError();
       }
       draw();
+      showStateItem();
     }
 
     // save saves the whole draft. Its Promise says whether it went through.

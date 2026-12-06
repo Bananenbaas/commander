@@ -30,6 +30,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
   Browse and Record keys are small buttons, and Delete, Remove and Remove
   lighting are small red texts at the edge. No text and no option changed
   or moved.
+- KB7, Lighting: the tab is rebuilt, the second step of the redesign. The
+  picture of the keyboard stays in view with the brightness under it, and
+  the options stand beside each other below it: the four parts of the
+  lighting with a summary and a switch each, the choices for the part that
+  is selected, and only the settings of that choice. A switch above the
+  picture chooses between the lighting in use and what the keyboard shows
+  when Commander is not running, and Simple view and Advanced are a switch
+  in the same row. A long list of key states scrolls inside its card. Every
+  option is still there; what is saved did not change.
 - The active game profile also shows without the KB7: the DisplayPad
   reports it too, so the sidebar and the status in the sidebar follow the game
   that runs while the KB7 is unplugged, switched off or not there.
