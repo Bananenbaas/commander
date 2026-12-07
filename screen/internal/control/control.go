@@ -959,7 +959,9 @@ var kb7Calls = map[string]bool{
 }
 
 // Handle answers one call; it is a bridge.Handler.
-func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage) (any, error) {
+func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage) (out any, err error) {
+	detailAsked(call, args)
+	defer func() { detailAnswered(call, out, err) }()
 	if kb7Calls[call] && !isPad(args) {
 		return s.kb7Call(call, func() (any, error) { return s.handle(ctx, call, args) })
 	}

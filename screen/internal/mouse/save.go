@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/g703"
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 )
@@ -43,7 +44,22 @@ type Outcome struct {
 var errDiffers = errors.New("the read back differs")
 
 // writeChecked writes data whole into sector and reads it back.
-func writeChecked(d *hidpp.Device, sector uint16, data []byte) error {
+func writeChecked(d *hidpp.Device, sector uint16, data []byte) (err error) {
+	start := time.Now()
+	defer func() {
+		if !appdata.Detailed() {
+			return
+		}
+		ms := time.Since(start).Milliseconds()
+		switch {
+		case err == nil:
+			appdata.Detailf("mouse: wrote sector %04x in %dms, and the read back is the same", sector, ms)
+		case errors.Is(err, errDiffers):
+			appdata.Detailf("mouse: wrote sector %04x in %dms, but the read back differs", sector, ms)
+		default:
+			appdata.Detailf("mouse: writing sector %04x failed after %dms", sector, ms)
+		}
+	}()
 	if err := d.WriteSector(sector, data); err != nil {
 		return err
 	}
@@ -195,7 +211,14 @@ func (o *Owner) save(e Edit) (Outcome, error) {
 
 	werr := writeChecked(d, e.Sector, next)
 	if werr == nil {
-		if err := d.SetCurrentProfile(e.Sector); err != nil {
+		start := time.Now()
+		err := d.SetCurrentProfile(e.Sector)
+		if err == nil {
+			appdata.Detailf("mouse: selected sector %04x as the profile in %dms, acknowledged", e.Sector, time.Since(start).Milliseconds())
+		} else {
+			appdata.Detailf("mouse: selecting sector %04x as the profile failed after %dms", e.Sector, time.Since(start).Milliseconds())
+		}
+		if err != nil {
 			return Outcome{Written: true, DefaultsSaved: saved, Reading: o.fresh(c, ghub)},
 				fmt.Errorf("mouse: sector %04x was written and read back, but the mouse did not load it: %w", e.Sector, err)
 		}
