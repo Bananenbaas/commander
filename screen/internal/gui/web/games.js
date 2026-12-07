@@ -302,7 +302,7 @@
     var nameErr = el("p", "note error");
     nameErr.hidden = true;
     add(nameField, nameIn, nameErr);
-    var shortField = el("div", "field");
+    var shortField = el("div", "field lfld");
     var shortLabel = el("label", "label-caps", "Short name");
     shortLabel.htmlFor = "gp-short";
     var shortIn = el("input", "binput gname");

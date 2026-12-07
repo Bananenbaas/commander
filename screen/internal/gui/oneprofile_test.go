@@ -21,6 +21,7 @@ func TestShortNameField(t *testing.T) {
 		`shortIn.setAttribute("aria-describedby", "gp-short-hint");`,
 		`setText(shortErr, ed.fieldErrors.shortName || "");`,
 		`shortIn.setAttribute("aria-invalid", "true");`,
+		`var shortField = el("div", "field lfld");`,
 		"add(nameSec.card, nameField, shortField);",
 		// The draft holds it, compares it and saves it without spaces.
 		"shortName: str(res && res.shortName),",
