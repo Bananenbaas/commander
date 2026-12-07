@@ -108,6 +108,9 @@ func (s *Service) deleteProfile(args json.RawMessage) (any, error) {
 	var a struct {
 		Profile *int   `json:"profile"`
 		Version string `json:"version"`
+		// Files: delete the game profile's files from the disk as well, as
+		// deleteGameProfile does.
+		Files bool `json:"files"`
 	}
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("deleteProfile: bad arguments: %w", err)
@@ -119,6 +122,6 @@ func (s *Service) deleteProfile(args json.RawMessage) (any, error) {
 	if a.Version == "" {
 		return nil, errors.New("deleteProfile: bad arguments: no version")
 	}
-	res, err := deleteLayout(s.d.Dir, slot, a.Version)
+	res, err := deleteLayout(s.d.Dir, slot, a.Version, store.DeleteOpts{Files: a.Files, NoPad: !s.padOn()})
 	return s.saveAnswer("deleteProfile", profileChangedText, res, err, noRefusals), nil
 }

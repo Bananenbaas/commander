@@ -244,12 +244,53 @@ func (s *Service) deleteGameProfile(args json.RawMessage) (any, error) {
 	var a struct {
 		ID      string `json:"id"`
 		Version string `json:"version"`
+		// Files: delete its files from the disk as well; without it they
+		// are kept, and New can load the game profile again.
+		Files bool `json:"files"`
 	}
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("deleteGameProfile: bad arguments: %w", err)
 	}
-	res, err := store.DeleteGame(s.d.Dir, a.ID, a.Version, !s.kb7Open())
+	res, err := store.DeleteGame(s.d.Dir, a.ID, a.Version, store.DeleteOpts{Files: a.Files, NoLayout: !s.kb7Open(), NoPad: !s.padOn()})
 	return s.saveAnswer("deleteGameProfile", gameChangedText, res, err, noRefusals), nil
+}
+
+type keptOut struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// keptGameProfiles answers the game profiles deleted with their files
+// kept, by name, for New.
+func (s *Service) keptGameProfiles() (any, error) {
+	list, err := store.ListKept(s.d.Dir)
+	if err != nil {
+		return nil, fmt.Errorf("keptGameProfiles: %w", err)
+	}
+	out := []keptOut{}
+	for _, k := range list {
+		out = append(out, keptOut{k.ID, k.Name})
+	}
+	return map[string]any{"profiles": out}, nil
+}
+
+// loadGameProfile puts a kept game profile back. Its answer is a save's,
+// with the id of the game profile's page; a name or a program that
+// another game profile has now is refused as a save refuses it. Without
+// the KB7 the folder is not rewritten, as for saveGameProfile.
+func (s *Service) loadGameProfile(args json.RawMessage) (any, error) {
+	var a struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(args, &a); err != nil {
+		return nil, fmt.Errorf("loadGameProfile: bad arguments: %w", err)
+	}
+	file, res, err := store.LoadKept(s.d.Dir, a.ID, !s.kb7Open())
+	out := s.saveAnswer("loadGameProfile", gameChangedText, res, err, noRefusals)
+	if out["ok"] == true {
+		out["id"] = file
+	}
+	return out, nil
 }
 
 // setDefaultProfile makes the game profile with the window's id the default

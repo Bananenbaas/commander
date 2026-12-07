@@ -320,6 +320,61 @@ func TestDeleteGameProfile(t *testing.T) {
 	}
 }
 
+// TestKeptGameProfiles: a delete without "files" keeps the game profile for
+// New, keptGameProfiles lists it, and loadGameProfile puts it back with the
+// id of its page; a delete with "files" keeps nothing.
+func TestKeptGameProfiles(t *testing.T) {
+	dir := gamesFolder(t)
+	rewrite(t, dir)
+	s, c := countingDeps(t, dir)
+	if m := call(t, s, "keptGameProfiles", ""); !reflect.DeepEqual(m, map[string]any{"profiles": []any{}}) {
+		t.Errorf("none kept: %v", m)
+	}
+	m := call(t, s, "deleteGameProfile", argsOf(t, map[string]any{"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml")}))
+	if m["ok"] != true || c.apply != 1 {
+		t.Fatalf("delete: %v apply %d", m, c.apply)
+	}
+	want := map[string]any{"profiles": []any{map[string]any{"id": "sc", "name": "Star Citizen"}}}
+	if m := call(t, s, "keptGameProfiles", ""); !reflect.DeepEqual(m, want) {
+		t.Errorf("kept: %v", m)
+	}
+	m = call(t, s, "loadGameProfile", `{"id":"sc"}`)
+	if m["ok"] != true || m["id"] != "games/sc.toml" || m["change"] != "apply" || c.apply != 2 {
+		t.Fatalf("load: %v apply %d", m, c.apply)
+	}
+	if m := call(t, s, "keptGameProfiles", ""); !reflect.DeepEqual(m, map[string]any{"profiles": []any{}}) {
+		t.Errorf("kept after the load: %v", m)
+	}
+	// A kept game profile that is not there is no save.
+	if m := call(t, s, "loadGameProfile", `{"id":"sc"}`); m["ok"] != false || c.apply != 2 {
+		t.Errorf("load again: %v", m)
+	}
+
+	m = call(t, s, "deleteGameProfile", argsOf(t, map[string]any{"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml"), "files": true}))
+	if m["ok"] != true {
+		t.Fatalf("delete with its files: %v", m)
+	}
+	if m := call(t, s, "keptGameProfiles", ""); !reflect.DeepEqual(m, map[string]any{"profiles": []any{}}) {
+		t.Errorf("kept after a delete with its files: %v", m)
+	}
+}
+
+// TestLoadGameProfileRefused: a name that another game profile has now is
+// refused with the sentence a save gives.
+func TestLoadGameProfileRefused(t *testing.T) {
+	dir := gamesFolder(t)
+	rewrite(t, dir)
+	s, _ := countingDeps(t, dir)
+	call(t, s, "deleteGameProfile", argsOf(t, map[string]any{"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml")}))
+	if m := call(t, s, "saveGameProfile", argsOf(t, map[string]any{"id": "", "version": "", "name": "Star Citizen", "program": "Other.exe"})); m["ok"] != true {
+		t.Fatalf("save: %v", m)
+	}
+	m := call(t, s, "loadGameProfile", `{"id":"sc"}`)
+	if m["ok"] != false || m["error"] != "Another game profile is called Star Citizen." {
+		t.Errorf("load: %v", m)
+	}
+}
+
 func TestRunningPrograms(t *testing.T) {
 	t.Setenv("SystemRoot", `C:\Windows`)
 	d := (&fake{}).deps(gamesFolder(t))

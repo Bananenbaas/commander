@@ -1132,6 +1132,10 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		return s.deleteGameProfile(args)
 	case "setDefaultProfile":
 		return s.setDefaultProfile(args)
+	case "keptGameProfiles":
+		return s.keptGameProfiles()
+	case "loadGameProfile":
+		return s.loadGameProfile(args)
 	case "runningPrograms":
 		return s.runningPrograms()
 	case "mixer":

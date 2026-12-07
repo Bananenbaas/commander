@@ -156,12 +156,36 @@ func TestDeleteProfile(t *testing.T) {
 			t.Error("the game profile Desk is still there")
 		}
 	}
+	// Without "files" its files are kept, for New to load again.
+	want = map[string]any{"profiles": []any{map[string]any{"id": "desk", "name": "Desk"}}}
+	if m := call(t, s, "keptGameProfiles", ""); !reflect.DeepEqual(m, want) {
+		t.Errorf("kept: %v", m)
+	}
 }
+
+// TestDeleteProfileFiles: "files" is handed to the store as a delete of a
+// game profile does.
+func TestDeleteProfileFiles(t *testing.T) {
+	s, _ := countingDeps(t, usedFolder(t))
+	orig := deleteLayout
+	t.Cleanup(func() { deleteLayout = orig })
+	var got []store.DeleteOpts
+	deleteLayout = func(_ string, _ byte, _ string, o store.DeleteOpts) (store.Result, error) {
+		got = append(got, o)
+		return store.Result{Change: store.Apply}, nil
+	}
+	call(t, s, "deleteProfile", `{"profile":0,"version":"v"}`)
+	call(t, s, "deleteProfile", `{"profile":0,"version":"v","files":true}`)
+	if len(got) != 2 || got[0].Files || !got[1].Files {
+		t.Errorf("opts = %+v", got)
+	}
+}
+
 func TestDeleteProfileFailureAfterWriteReloads(t *testing.T) {
 	s, c := countingDeps(t, usedFolder(t))
 	orig := deleteLayout
 	t.Cleanup(func() { deleteLayout = orig })
-	deleteLayout = func(string, byte, string) (store.Result, error) {
+	deleteLayout = func(string, byte, string, store.DeleteOpts) (store.Result, error) {
 		return store.Result{Written: true, Change: store.Apply}, errors.New("disk full")
 	}
 	m := call(t, s, "deleteProfile", `{"profile":0,"version":"v"}`)

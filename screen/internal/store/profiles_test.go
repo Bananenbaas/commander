@@ -92,7 +92,7 @@ func TestDeleteProfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := DeleteProfile(dir, 2, Version(data))
+	res, err := DeleteProfile(dir, 2, Version(data), DeleteOpts{Files: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestDeleteProfileInUse(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := DeleteProfile(dir, c.slot, Version(data)); err == nil || err.Error() != c.want {
+		if _, err := DeleteProfile(dir, c.slot, Version(data), DeleteOpts{Files: true}); err == nil || err.Error() != c.want {
 			t.Errorf("err = %v, want %q", err, c.want)
 		}
 		if after := snapshot(t, dir); !reflect.DeepEqual(after, before) {
@@ -144,13 +144,13 @@ func TestDeleteProfileRefuses(t *testing.T) {
 		"kb7/profiles/desktop.toml": "",
 	})
 	base := fileVersion(t, dir, "kb7/profiles/desktop.toml")
-	if _, err := DeleteProfile(dir, 0, "0000000000000000"); !errors.Is(err, ErrChanged) {
+	if _, err := DeleteProfile(dir, 0, "0000000000000000", DeleteOpts{Files: true}); !errors.Is(err, ErrChanged) {
 		t.Errorf("stale base: %v", err)
 	}
-	if _, err := DeleteProfile(dir, 1, base); err == nil || err.Error() != "There is no layout for profile 2." {
+	if _, err := DeleteProfile(dir, 1, base, DeleteOpts{Files: true}); err == nil || err.Error() != "There is no layout for profile 2." {
 		t.Errorf("missing slot: %v", err)
 	}
-	if _, err := DeleteProfile(dir, 0, base); err == nil || err.Error() != "The last profile cannot be deleted." {
+	if _, err := DeleteProfile(dir, 0, base, DeleteOpts{Files: true}); err == nil || err.Error() != "The last profile cannot be deleted." {
 		t.Errorf("last profile: %v", err)
 	}
 }

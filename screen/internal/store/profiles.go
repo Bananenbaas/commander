@@ -181,10 +181,13 @@ func (v *view) newProfileGame(name string, data []byte) (byte, Result, error) {
 // DeleteProfile deletes KB7 profile slot (0-4) after checking its file
 // still has version base (the Version of the whole file). It is refused for
 // the last profile, and while it belongs to Desktop or to a game profile
-// with a program; a game profile without a program is deleted with it. The
-// files are moved to backup/, so they can be restored. The change is an
-// Apply.
-func DeleteProfile(dir string, slot byte, base string) (Result, error) {
+// with a program; a game profile without a program is deleted with it, as
+// DeleteGame deletes one: its files, the DisplayPad's included, are kept in
+// layout.KeptFolder, or with o.Files moved to backup/ (the game file too,
+// also when Commander wrote it). o.NoLayout does not apply: the KB7 is in
+// use. The change is an Apply.
+func DeleteProfile(dir string, slot byte, base string, o DeleteOpts) (Result, error) {
+	o.NoLayout = false
 	saveMu.Lock()
 	defer saveMu.Unlock()
 	v, err := openView(dir, viewOpts{rewrite: true, pin: true})
@@ -212,14 +215,24 @@ func DeleteProfile(dir string, slot byte, base string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	f, err := filesOf(v, filepath.ToSlash(rel), g, o)
+	if err != nil {
+		return Result{}, err
+	}
+	if f.kb7 == "" {
+		f.kb7 = saved.rel
+	}
 	// The game file first: should the save stop between the two, the KB7
 	// file is one that no game profile uses, which is kept and not used.
-	writes := []Write{{Rel: filepath.ToSlash(rel)}, {Rel: saved.rel}}
+	writes := []Write{{Rel: f.game}, {Rel: f.kb7}}
 	if _, err := layout.LoadWith(v.abs, v.files(writes)); err != nil {
 		return Result{}, otherFile(err)
 	}
 	res := Result{Change: Apply}
-	if err := v.commit(writes, &res); err != nil {
+	if err := v.commit(nil, &res); err != nil {
+		return res, err
+	}
+	if err := removeGame(v.abs, f, o, false, &res); err != nil {
 		return res, err
 	}
 	return res, nil

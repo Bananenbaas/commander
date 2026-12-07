@@ -369,13 +369,17 @@ func checkGame(def bool, g GameEdit) (name, short, program string, err error) {
 	return name, short, program, nil
 }
 
-// DeleteGame removes the game id names (as SaveGame) after checking base,
-// backing its file up when it is hand-written. Its KB7 file is moved to
-// backup/, unless keepKB7 (the KB7 is switched off): then it stays as a
-// file that no game profile uses. The folder is migrated and rewritten
-// first as SaveGame does; a game still built from a layout is then left out
-// of the migration. The default profile cannot be deleted.
-func DeleteGame(dir, id, base string, keepKB7 bool) (Result, error) {
+// DeleteGame removes the game id names (as SaveGame) after checking base.
+// The game profile leaves the folder with its KB7 file and its DisplayPad
+// file. Without o.Files they are kept in layout.KeptFolder (see
+// keepFiles); with it the game file is backed up when it is hand-written
+// and removed, and the other two are moved to backup/. Its KB7 file stays
+// where it is when o.NoLayout (the KB7 is switched off), and its
+// DisplayPad file when o.NoPad: then each is a file that no game profile
+// uses. The folder is migrated and rewritten first as SaveGame does; a
+// game still built from a layout is then left out of the migration. The
+// default profile cannot be deleted.
+func DeleteGame(dir, id, base string, o DeleteOpts) (Result, error) {
 	if id == "" {
 		return Result{}, errors.New("store: no game to delete")
 	}
@@ -386,7 +390,7 @@ func DeleteGame(dir, id, base string, keepKB7 bool) (Result, error) {
 
 	saveMu.Lock()
 	defer saveMu.Unlock()
-	t, err := findGame(dir, id, base, viewOpts{rewrite: !keepKB7, pin: true})
+	t, err := findGame(dir, id, base, viewOpts{rewrite: !o.NoLayout, pin: true})
 	if err != nil {
 		return Result{}, err
 	}
@@ -394,15 +398,23 @@ func DeleteGame(dir, id, base string, keepKB7 bool) (Result, error) {
 		return Result{}, defaultText(errors.New(noDeleteDefault), t.v.cfg)
 	}
 	v := t.v
-	var writes []Write
+	var g *layout.Game
+	for i := range v.cfg.Games {
+		if r, err := filepath.Rel(v.abs, v.cfg.Games[i].File); err == nil && filepath.ToSlash(r) == t.rel {
+			g = &v.cfg.Games[i]
+		}
+	}
+	if g == nil {
+		return Result{}, ErrChanged
+	}
+	f, err := filesOf(v, t.rel, g, o)
+	if err != nil {
+		return Result{}, err
+	}
 	gone := v.files(nil)
 	gone[t.rel] = nil
-	if !keepKB7 && !v.cfg.Legacy {
-		kb7rel := layout.KB7FileOf(&layout.Game{File: filepath.Join(v.abs, filepath.FromSlash(t.rel))})
-		if _, err := v.read(kb7rel); err == nil {
-			writes = append(writes, Write{Rel: kb7rel})
-			gone[kb7rel] = nil
-		}
+	if f.kb7 != "" {
+		gone[f.kb7] = nil
 	}
 	cfg, err := layout.LoadWith(v.abs, gone)
 	if err != nil {
@@ -413,21 +425,7 @@ func DeleteGame(dir, id, base string, keepKB7 bool) (Result, error) {
 	if err := v.commit(nil, &res); err != nil {
 		return res, err
 	}
-	// The game file first, backed up when it is hand-written; then its KB7
-	// file, which is then one that no game profile uses.
-	w := newSaveWriter(v.abs)
-	b, err := w.backup(t.rel, gameLossless)
-	if err != nil {
-		return res, err
-	}
-	if b != "" {
-		res.Backups = append(res.Backups, b)
-	}
-	if err := os.Remove(w.abs(t.rel)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return res, err
-	}
-	res.Written = true
-	if err := commit(v.abs, writes, &res); err != nil {
+	if err := removeGame(v.abs, f, o, true, &res); err != nil {
 		return res, err
 	}
 	return res, nil

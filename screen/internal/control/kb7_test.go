@@ -381,7 +381,10 @@ func TestKB7ModuleOffIsNoKB7(t *testing.T) {
 				}
 			}
 			for rel := range after {
-				if _, ok := kb7Before[rel]; !ok && !strings.HasPrefix(rel, "games/") && !strings.HasPrefix(rel, "backup/games-") {
+				// A game profile deleted with its files kept: its game
+				// file alone goes to kept/, its KB7 file stays.
+				keptGame := strings.HasPrefix(rel, "kept/") && strings.Contains(rel, "/games/")
+				if _, ok := kb7Before[rel]; !ok && !strings.HasPrefix(rel, "games/") && !strings.HasPrefix(rel, "backup/games-") && !keptGame {
 					t.Errorf("%s was written while the KB7 is off", rel)
 				}
 			}
