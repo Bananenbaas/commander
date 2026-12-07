@@ -36,6 +36,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   Logitech LampArray Service, the battery in Commander's own icon and the
   device switches in Settings. Its G703 known issue is spelled out, as the
   release notes no longer list it.
+- The project site is in American English, like the rest of the project,
+  and writes the date in its release line month first ("December 4,
+  2026").
 
 ## [0.2.0-beta.3] - 2026-12-05
 

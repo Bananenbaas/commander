@@ -52,7 +52,7 @@ class ReleaseLinksTest(unittest.TestCase):
         self.assertIn(f'data-asset="setup" href="{tag}Commander-Setup-0.2.0-beta.1.exe"', page)
         self.assertIn(f'data-asset="portable" href="{tag}Commander-Portable-0.2.0-beta.1.zip"', page)
         self.assertIn(f'data-asset="devicetest" href="{tag}commander-devicetest.exe"', page)
-        self.assertIn("Version 0.2.0-beta.1, 2 December 2026.", page)
+        self.assertIn("Version 0.2.0-beta.1, December 2, 2026.", page)
         self.assertIn(RELEASES + "/tag/v0.2.0-beta.1", page)
 
     def test_drafts_and_odd_tags_are_skipped(self):
