@@ -333,7 +333,9 @@ A reference mock-up was approved during the design; it used
 
 - **KB7 device profiles stay the layout files they are today**, one per slot,
   in the configuration folder, so `kb7screen` keeps working on the same
-  folder.
+  folder. (Changed since: the KB7's settings are kept per game profile in
+  `kb7/profiles/`, and the first save rewrites an older folder; see
+  `one-profile.md`, "As built". `kb7screen` reads both forms.)
 - **Game profiles** go in a subfolder `games/` of the configuration folder,
   one TOML file per game profile: its name, its program, and per device the
   device profile (for the KB7 by slot number) or nothing for "don't switch".

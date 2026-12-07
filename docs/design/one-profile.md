@@ -1,8 +1,8 @@
 # One profile on every device
 
-Status: proposal, not approved. Nothing of this is built. The KB7 and the
-DisplayPad come first; the G703 as a device that holds profiles is a later
-round.
+Status: approved. Steps 2 and 3 of "Order of building" are built (see "As
+built"); steps 4 and 5 are not. The KB7 and the DisplayPad come first; the
+G703 as a device that holds profiles is a later round.
 
 ## The problem
 
@@ -185,6 +185,7 @@ Texts that go: "Name on the KB7", "Empty means: leave the KB7's name as it
 is.", "(don't switch)" as a choice for the KB7, "{name} (slot {n})",
 "Profile {n} (slot {n})", "New profile (slot {n})", "Used by: ...", "No
 game profile uses this profile.", "Shown when no game runs.".
+
 ## Order of building
 
 After approval of the whole, and each step with its own check in the real
@@ -212,3 +213,80 @@ window:
 - "Follow the profile of" keeps its name; it is the choice of the main
   device.
 - The G703 comes later.
+
+## As built
+
+Steps 2 and 3, the files and one name. Of the texts, 1 and 2 are in the
+window; the others wait for step 4.
+
+### The files
+
+- The KB7's settings of a game profile are in
+  `kb7/profiles/<game file name>.toml`, named after the game profile's file
+  in `games/` in lower case (`desktop.toml` for Desktop). Such a file holds
+  what a layout held, without `name`: the name on the keyboard comes from
+  the game profile. `[devices] kb7` in the game file stays the slot the
+  profile has on the keyboard, and two game profiles never have the same
+  slot.
+- A folder with layouts in its root and no `kb7/profiles/` is read as before
+  until the first save from the window, which rewrites it. Loading never
+  rewrites or repairs anything by itself, and the rewrite writes nothing to
+  a device; the next Apply does.
+- The rewrite:
+  - runs the older migration (layouts to game profiles) first when the
+    folder still needs it;
+  - gives each slot to the first game profile on it in the sidebar's order,
+    Desktop first; that game profile gets the layout as its file;
+  - gives a game profile a short name when the layout's name differs from
+    the game profile's name (case counts) and it has no short name yet;
+  - gives every other game profile on that slot a copy on the lowest free
+    slot, or takes it off the KB7 with its copy kept when no slot is free;
+  - makes a layout that no game profile used a game profile without a
+    program, named after the layout's name, or "Profile N", made unique;
+  - puts every old file it replaces in `backup/`;
+  - leaves a folder that already has `kb7/profiles/` alone.
+- The rewrite is staged in `kb7/.rewrite/` with a `ready` mark, and
+  `kb7/profiles/` appears in one rename. A rewrite that stops half way is
+  finished by the next save. A test stops it at every write and rename and
+  checks that the folder still loads and ends the same as an uninterrupted
+  rewrite.
+- `kb7screen` reads both forms.
+
+On a copy of a real folder (Desktop renamed to Desktop5, StarCitizen,
+DayZ): Desktop5 got the short name "Desktop" and `kb7/profiles/desktop.toml`,
+StarCitizen kept its 13 buttons in `kb7/profiles/starcitizen.toml` without a
+short name (its layout was called StarCitizen too), DayZ got
+`kb7/profiles/dayz.toml`, and the three old layouts went to `backup/`.
+
+### One name
+
+- A game profile's page has the field "Short name" under its name. The
+  keyboard gets the short name, or else the name made to fit. A short name
+  longer than 19 characters or with other than printable ASCII is refused at
+  the field with the texts the KB7's name field had.
+- A rename or a new short name of a game profile on the KB7 is a change for
+  Apply; of one that is not on the KB7 it writes nothing to the keyboard.
+- The KB7's Profile tab has no name field. The names in the window, the
+  KB7's chips included, are the game profiles' names.
+- The KB7 choice on a game profile's page shows the slots of other game
+  profiles and does not let them be chosen; the store refuses them too.
+- A rename changes every "Switch game profile" step that names the old name,
+  in the KB7's and the DisplayPad's files. Steps are still matched by name,
+  without regard to case.
+- Duplicate and New on the KB7's page make a game profile without a
+  program; Delete there deletes such a game profile and refuses one with a
+  program, which is deleted from its own page.
+- Desktop stays Desktop: it is shown when no game runs and cannot be
+  deleted.
+
+Differences from the text above:
+
+- "Names that differ": a name on the keyboard that differs from the game
+  profile's becomes its short name, so the keyboard keeps showing it, rather
+  than being replaced by the game profile's name.
+- A game profile without a program can only be made by the rewrite and by
+  Duplicate and New on the KB7's page; New in the sidebar still asks for a
+  program.
+- A game profile on "(don't switch)" keeps the behavior of today until
+  step 4.
+

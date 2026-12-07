@@ -179,6 +179,10 @@ config/
   .kb7screen-state.json   the slot ledger; not under version control
 ```
 
+(Changed since: Commander keeps these layouts per game profile in
+`kb7/profiles/`, without `profile` and `name`; see `one-profile.md`, "As
+built". `kb7screen` reads both forms.)
+
 A layout file:
 
 ```toml

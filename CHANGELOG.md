@@ -23,8 +23,29 @@ and the project uses [Semantic Versioning](https://semver.org/).
   profile, and shows the DisplayPad's row ("own buttons"). Renamed, Desktop
   is still what shows when no game runs, and the texts on the other pages
   that speak of Desktop use its new name.
+- A game profile has a short name, under its name on its page, for devices
+  with a small screen. The KB7 shows the short name, or else the name made
+  to fit. A short name the keyboard cannot keep is refused at the field.
 
 ### Changed
+- One name for a profile: the KB7 shows the game profile's name, so a
+  rename on its page is a rename on the keyboard (saved to the KB7 with
+  Apply). The KB7's Profile tab no longer has "Name on the KB7", and the
+  KB7's page shows the game profiles' names.
+- The KB7's settings are kept per game profile, in `kb7/profiles/`. The
+  first save from the window rewrites a folder of an earlier version: the
+  old layouts go to `backup/`, a name on the keyboard that differs from the
+  game profile's becomes its short name, game profiles that shared a KB7
+  profile each get their own copy (on a free profile, or off the KB7 when
+  none is free), and a layout that no game profile used becomes a game
+  profile of its own. Nothing is written to the keyboard until Apply.
+- Two game profiles can no longer be on the same KB7 profile: the KB7
+  choice on a game profile's page shows the profiles of other game profiles
+  but does not let them be chosen.
+- Duplicate and New on the KB7's page make a game profile without a
+  program, switched to by hand; Delete there deletes it.
+- A "Switch game profile" step follows a rename of the game profile it
+  names.
 - With the window open, Windows no longer shows a notification for every
   save to the KB7 or reload that worked. The window shows the work itself,
   as it does for the G703 and the DisplayPad. Notifications about something

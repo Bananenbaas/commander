@@ -399,6 +399,8 @@ profiles: `switch_when_running = "StarCitizen.exe"` becomes the game
 the original layout is kept in `backup/` when it holds something Commander
 would not keep, such as comments. If a save is interrupted during this, a program's link to
 its profile can be missing until you restore the layout from `backup/`.
+Right after that, the same save moves the layouts into `kb7/profiles/`, one
+file per game profile (see "The configuration folder").
 
 The window needs the Microsoft Edge WebView2 Runtime. Windows 11 has it; if
 it is missing, Commander says so and where to get it
@@ -521,9 +523,8 @@ and Commander asks what to do with it.
 
 ```
 config/
-  desktop.toml            one file per managed profile
-  game.toml
-  games/                  optional: one file per game profile
+  games/                  one file per game profile
+  kb7/profiles/           the KB7's settings of each game profile, one file each
   kb7/settings.toml       optional: the KB7's settings that are not per profile
   pictures/               own pictures (PNG, any size)
   symbols/                symbols (PNG, white on transparent)
@@ -534,7 +535,23 @@ config/
   .kb7screen-state.json   the slot ledger, written by kb7screen
 ```
 
-Every `*.toml` file directly in the folder is the layout of one profile.
+`kb7/profiles/` holds the layout of each game profile that is on the KB7,
+named after the game profile's file in `games/` in lower case
+(`desktop.toml` for Desktop); `[devices] kb7` in the game file says which of
+the keyboard's five profiles it goes to, and two game profiles never share
+one. The name on the keyboard is the game profile's short name, or else its
+name made to fit.
+
+A folder of an earlier version has its layouts directly in the folder, one
+`*.toml` per profile, and no `kb7/profiles/`. It is read as before until the
+first save from the window, which rewrites it into `kb7/profiles/` and puts
+the old files in `backup/`; nothing is written to the keyboard until the
+next Apply. A layout's `name` that differs from its game profile's name
+becomes the game profile's short name. A game profile that shared a profile
+with one before it gets a copy on a free profile, or leaves the KB7 with its
+copy kept when none is free, and a layout that no game profile used becomes
+a game profile without a program.
+
 Paths inside a file are relative to the folder. The ledger records which
 picture is in which of the keyboard's picture slots and what each position held
 before kb7screen took it over, so `restore` can give it back. Keep it with the
@@ -644,9 +661,12 @@ title = "Map"
 action = ["M"]
 ```
 
-Each file needs a `profile`. `name` is optional: `apply` gives the profile that
-name (1 to 19 printable ASCII characters, the length the keyboard stores) when
-it differs from the one on the keyboard, and leaves the name alone without it.
+In a folder of an earlier version each file needs a `profile`, and `name` is
+optional: `apply` gives the profile that name (1 to 19 printable ASCII
+characters, the length the keyboard stores) when it differs from the one on
+the keyboard, and leaves the name alone without it. A file in
+`kb7/profiles/` has neither: the game profile says which profile and which
+name.
 Each button needs `page`, `position` and at least
 one step in `action`, unless it has a `state` (see Lighting). Buttons without `symbol` or `picture` get the frame and
 the title only.
@@ -695,6 +715,7 @@ per game:
 
 ```toml
 name = "Star Citizen"
+short_name = "SC"                    # optional: the name on a device with a small screen
 program = "StarCitizen.exe"
 
 [devices]
@@ -711,10 +732,17 @@ kb7 = 0
 
 The rules:
 
-- `name` and `program` are required, except in `desktop.toml`, where `name`
-  defaults to "Desktop". `program` is matched like `switch_when_running`:
-  upper or lower case, with or without `.exe`. Unknown top-level keys are
-  refused.
+- `name` is required, except in `desktop.toml`, where it defaults to
+  "Desktop". `program` is matched like `switch_when_running`: upper or lower
+  case, with or without `.exe`. A game without `program` is only switched to
+  by hand, with the KB7's profile key or a "Switch game profile" step; the
+  window makes such games from the KB7's page (Duplicate and New). Unknown
+  top-level keys are refused.
+- `short_name` is optional: the name the KB7 shows, 1 to 19 printable ASCII
+  characters. Without it the KB7 shows `name`, made to fit. Its screen cuts
+  off a name that is too wide.
+- Two games, Desktop included, cannot name the same `kb7` profile when the
+  KB7's settings are in `kb7/profiles/`.
 - `kb7` is optional in a game. A game without `kb7` leaves the keyboard
   alone: while it runs, the other running games, or the desktop profile,
   decide. Other keys under `[devices]` are ignored, so a file can already
