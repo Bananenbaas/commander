@@ -1770,8 +1770,27 @@
     if (moduleOf("g703")) {
       out.push(renameRow("g703"));
     }
+    out = besideHead(out);
     out.push(mousePg.node);
     return out;
+  }
+
+  // besideHead puts Rename on the right of the head, where the skeleton
+  // of a device page has the device's own action. The open field stays
+  // under the head.
+  function besideHead(out) {
+    var last = out[out.length - 1];
+    if (!last || !last.classList || !last.classList.contains("rename-row")) {
+      return out;
+    }
+    var box = el("div", "phead");
+    var text = el("div", "phead-text");
+    out.slice(0, -1).forEach(function (n) {
+      text.appendChild(n);
+    });
+    box.appendChild(text);
+    box.appendChild(last);
+    return [box];
   }
 
   // modulePg is the page of the device module with this id, made the
@@ -1810,6 +1829,7 @@
     }
     var out = head(name, pg.lead());
     out.push(renameRow(id));
+    out = besideHead(out);
     pg.draw();
     out.push(pg.node);
     return out;

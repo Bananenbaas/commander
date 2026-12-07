@@ -1,7 +1,7 @@
 # The window, redesigned: stage and dock
 
-Status: approved on 2026-12-06, with the texts in "Texts". Steps 1 to 3, 5
-and 6 are built, see "As built".
+Status: approved on 2026-12-06, with the texts in "Texts". Steps 1 to 6
+are built, see "As built".
 
 ## Intent
 
@@ -553,6 +553,91 @@ scrolls by up to 46 px, for its line about the picked keys. One colour,
 Breathing and Highlight keys fit their cards. The simple view measures as
 in step 2.
 
+### Step 4, G703 Lighting and Buttons
+
+Built in `web/mousepic.js` (new), `web/mouse.js`, `web/app.js` (the head of
+a device module's page) and `web/app.css`. No call, no state and no file
+changed; which zone, button and situation is selected is kept in the page
+and is not saved. The only new text is "Idle times".
+
+- The picture of the mouse. A line drawing made by the page's own script
+  as SVG: an outline (a rounded superellipse), the two main buttons as the
+  areas left and right of the middle line above an arc, the wheel, the DPI
+  button behind it, the two side buttons, and the logo lamp as a plain dot.
+  Nothing of it is taken from the maker. A lit lamp is filled with its
+  colour at its brightness (a colour cycle as a gradient); a lamp that is
+  off is drawn open. The selected part has a ring in the accent colour.
+- The table. `MODELS` in `mousepic.js` holds per model where its buttons
+  and lamps are, in the drawing's units (the outline is 194 by 326): an
+  `area` for a main button, a `wheel`, a `top` button behind it, a `side`
+  button on the left edge, a `dot` lamp, and a lamp `on` a button (the
+  G703's scroll wheel lights the wheel), each with the side its summary
+  stands on. The order is the order of the page's `BUTTON_NAMES` and
+  `ZONE_NAMES`; the table holds no names, so every text stays in
+  `mouse.js`.
+- The stage. The mouse in the middle of the card, at the same size and the
+  same place across on both tabs, with each summary on the left or right
+  and a line from the part to it. Summaries that would touch move as a
+  block, centred on their parts, so the lines fan out and never cross.
+  The stage is 300 px high at the usual size, 264 to 312 px by the
+  window's height. The summaries are the keyboard's way in: each is a
+  button with the part's name, and the picture is hidden from screen
+  readers. A click on a part or its summary selects it.
+- Lighting. A notice strip for the Logitech service on top, its two
+  sentences beside its button (or the line that it is switched off). The
+  tools: "In use" and "While lying still", and beside them while lying
+  still is chosen "Dimmed", "Lighting of its own", "Off". The stage shows
+  the lamps of the chosen situation, each with its summary (effect, speed
+  in words, brightness, joined by " · "; "Same as the logo" for a scroll
+  wheel that follows it). The dock: Effect with the effects as tiles in
+  the KB7's order (One colour, Colour cycle, Breathing, Off), with "Same
+  as the logo" for the scroll wheel; the effect's own card (Colour, Speed,
+  Brightness); Idle times with the two times over their explanation, in
+  the third place in every situation. The line about Windows Dynamic
+  Lighting stands under the dock.
+- Buttons. The stage shows every button with what it does today. Left
+  click and Right click keep their function: their summaries are muted
+  with a dashed edge, and their card shows the binding as before. Under
+  the stage the selected button's card, over the full width, with its
+  controls as they were: Mouse button, Key, DPI function, Nothing and what
+  each needs, Record and Stop for a key.
+- Rename stands on the right of the page's head, on every device module's
+  page (the G703 and the DisplayPad).
+
+Where it differs from the text above:
+
+- Under Dimmed the stage shows the lighting in use at the dimmed
+  brightness and selects nothing; the dock holds a card "Dimmed" (the
+  choice's own label) with its Brightness, and Idle times. Under Off the
+  lamps are drawn open and the dock holds only Idle times. A lighting of
+  its own selects a zone as In use does.
+- When the effect has no card of its own (Off, set in other software, or
+  "Same as the logo") the Effect card takes the room of two.
+- The Buttons tab has no tools above the stage; the mouse stands higher
+  there than on the Lighting tab. See "Left open".
+- The main buttons' anchors sit near their front, so the line of Right
+  click passes over the wheel's line; Wheel click and DPI button cross the
+  right button's surface, not a line of the drawing.
+
+Measured, on renderings without a window (a headless browser, the page's
+own content security policy in force, a stand-in for Commander) of 17
+states: Lighting with the logo selected, the scroll wheel selected with
+"Same as the logo" off and on, every effect, the service running, switched
+off and absent, while lying still with Dimmed, a lighting of its own and
+Off, a lamp off, an unsaved change, an effect set in other software, G HUB
+in charge; Buttons with a mouse button, a key, a DPI function, Nothing, a
+fixed button selected and a recording.
+
+| Window | Page against its view | Notes |
+|---|---|---|
+| 1150 x 1060, dark and light | 1060 of 1060 in every state but G HUB in charge (1093) | stage 824 x 300, mouse 164 x 276; Lighting cards 256, 256 and 307 wide, 294 to 455 high; the button's card 850 wide, 110 to 153 high |
+| 1600 x 1060 | 1060 of 1060 | stage 1274 x 300, cards 396, 396 and 476 wide |
+| 900 x 600 | Lighting 968 to 1195 of 600, Buttons 630 of 600: the page scrolls as a whole | stage 574 x 264; Effect and its card side by side, Idle times under them |
+
+Nothing is wider than the page in any of them, no summary touches another
+or the mouse, and no card scrolls inside except Idle times with G HUB in
+charge, by 2 px.
+
 ### Step 5, Buttons (KB7 and DisplayPad)
 
 Built in `web/buttons.js`, `web/displaypad.js` (a class on the tab's
@@ -742,5 +827,17 @@ them, and nothing scrolls inside a card.
   A second card needs a heading, a text that is not in "Texts".
 - From step 2: the page was rendered, not yet used in a test build on a
   real KB7.
-- The G703's stage needs a drawing of the mouse with its two lamps, a new
-  element.
+- From step 4: on the Lighting tab the notice strip and the situation
+  switch stand above the stage, so the mouse stands 166 px lower there
+  than on the Buttons tab (the same size and the same place across).
+- From step 4: under the Buttons tab's card the page keeps empty room at
+  the usual size, about 420 px; the card is as high as the button's
+  controls.
+- From step 4: the lines of Wheel click and DPI button run over the right
+  button's surface on their way out; they cross no line of the drawing.
+- From step 4: under Dimmed and Off the dock does not fill the page's
+  height.
+- From step 4: with G HUB in charge the Lighting tab scrolls by 33 px at
+  the usual size, for the line about G HUB.
+- From step 4: the page was rendered, not yet used in a test build on a
+  real G703; the keyboard order was checked in the source.

@@ -61,6 +61,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
   DisplayPad, Shows now comes before Title. The line about the keys
   Windows keeps for itself shows while Record keys is on. Every option is
   still there; what is saved did not change.
+- G703, Lighting and Buttons: the tabs are rebuilt, the fourth step of the
+  redesign. A drawing of the mouse stays in view with a summary beside
+  each lamp or button; click a lamp, a button or its summary to choose it.
+  On Lighting, "In use" and "While lying still" are a switch above the
+  drawing, and the cards under it show the effect as tiles, the settings
+  of that effect, and the two idle times under the new heading "Idle
+  times". On Buttons, the selected button's choices stand in one card
+  under the drawing; Left click and Right click show that they keep their
+  function. Rename now stands at the right of the page's head on the G703
+  and the DisplayPad. Every option is still there; what is saved did not
+  change.
 - Settings: the cards use the width of the window, a step of the redesign.
   General and Theme stand beside each other, and so do "Battery in the
   notification area" and "Switching game profiles"; Devices and Plugins

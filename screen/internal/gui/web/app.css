@@ -2409,14 +2409,17 @@ button.chip:hover { color: var(--text); }
 .sedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--line); }
 .sedit .btn.primary[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--accent); }
 
-/* The G703's page. The Buttons tab is a list of the six buttons: the name
-   beside what it does, the choice above what the choice needs. */
+/* The G703's page. Buttons and Lighting are built as stage and dock, as
+   the KB7's Lighting tab: the picture of the mouse on the stage
+   (mousepic.js), a summary beside each part with a line to it, and the
+   cards of what is selected under it. Pointer and Defaults stand in cards
+   as before. */
 
 .mppanel { color: var(--text); }
 
-/* The Buttons and Pointer tabs are one card; the Lighting and Defaults
-   tabs are made of cards of their own. */
-.mppanel:not(:has(> .section, > .sedit)) {
+/* The Pointer tab is one card; the Defaults tab is made of cards of its
+   own. */
+.mppanel:not(.mpstaged):not(:has(> .section, > .sedit)) {
   max-width: var(--measure);
   padding: var(--card-pad);
   border: 1px solid var(--line);
@@ -2426,29 +2429,161 @@ button.chip:hover { color: var(--text); }
 
 .mppanel > .note { max-width: var(--measure); margin-top: var(--s3); }
 
-.mpbuttons {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+/* The head of a device module's page: the name and its line on the left,
+   Rename on the right. */
+.phead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s4);
 }
 
-.mpbutton {
+.phead-text { min-width: 0; }
+.phead > .rename-row { flex: 0 0 auto; margin-top: 6px; text-align: right; }
+.phead > .rename-row .note { max-width: 260px; }
+
+/* Buttons and Lighting take what is left of the page's height, so the
+   dock can fill it. */
+.main > .mpedit:has(.mpwork),
+.mpedit > .mpstaged,
+.mpstaged > .mpwork {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.mpedit > * { flex: 0 0 auto; }
+.mpwork { gap: var(--card-gap); }
+.mpwork > * { flex: 0 0 auto; }
+.mpwork > .note { margin: 0; }
+.mpedit > .mpstaged + .note:not(:empty) { margin-top: var(--s3); }
+
+/* Room between the dock and the save bar, which lies on the page's
+   margin. */
+.main > .mpedit:has(.mpwork):has(~ .savebar:not([hidden])) { margin-bottom: var(--s4); }
+
+/* The notice strip about the Windows service, above the tools: its two
+   sentences on the left, its button on the right. */
+.mpwork > .mpservice {
   display: grid;
-  grid-template-columns: minmax(110px, 160px) minmax(0, 1fr);
-  gap: var(--s2) var(--s4);
-  align-items: start;
-  padding: var(--s3) 0;
-  border-top: 1px solid var(--line);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--s4);
+  padding: var(--s2) var(--card-pad);
 }
 
-.mpbutton:first-child { border-top: 0; padding-top: 0; }
-.mpbutton:last-child { padding-bottom: 0; }
+.mpservice > .pline,
+.mpservice > .note { grid-column: 1; margin: 0; }
+.mpservice > .row { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
 
-.mpname {
-  font: 600 var(--t-name)/34px var(--sans);
-  overflow-wrap: anywhere;
+.mpwork > .mpserviceoff {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
 }
 
+.mpserviceoff > .pline { margin: 0; }
+
+/* The stage of the mouse. Its height follows the window's, the same on
+   both tabs, so the mouse stands in the same place on each: about 300 px
+   at the usual size. */
+.mpstagecard { padding: var(--s2) var(--s3); }
+
+.mpstage {
+  position: relative;
+  height: clamp(264px, calc(100vh - 760px), 312px);
+}
+
+.mpstage > .mpic {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* A summary on the stage: a part's row of the KB7's Lighting tab,
+   standing on its own; a long summary takes a second line. */
+.mplabel { position: absolute; top: 0; left: 0; }
+.mplabel .lpart { background: var(--bg-sunk); }
+.mplabel .lpart-sum { white-space: normal; align-items: flex-start; }
+.mplabel .lpart-sum .ldots { margin-top: 4px; }
+.mplabel .lpart-text { overflow: visible; }
+div.lpart-name { cursor: default; }
+
+/* A button that keeps its function: muted, with a dashed edge. */
+.lpart.mpfixedpart:not(.on) { border-style: dashed; background: transparent; }
+.mpfixedpart .lpart-title { color: var(--text-muted); }
+
+.mpnopic { padding: var(--s2) 0; }
+
+/* The drawing: a line drawing in the theme's muted colour on the stage's
+   own colour. Only a lit lamp is filled, in its colour at its brightness,
+   and the selected part has a ring in the accent colour. Its sizes are in
+   the drawing's units, about 0.9 px each at the usual size. */
+.mpic {
+  --mp-ink: color-mix(in srgb, var(--text-muted) 85%, var(--bg-raised));
+}
+
+.mpic .mp-body {
+  fill: var(--bg-raised);
+  stroke: var(--mp-ink);
+  stroke-width: 2.8;
+  stroke-linejoin: round;
+}
+
+.mpic .mp-seam {
+  fill: none;
+  stroke: var(--mp-ink);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.mpic .mp-well { fill: none; stroke: var(--bg-raised); stroke-linecap: round; }
+.mpic .mp-edge { fill: none; stroke: var(--mp-ink); stroke-linecap: round; stroke-linejoin: round; }
+.mpic .mp-in { fill: none; stroke: var(--bg-raised); stroke-linecap: round; stroke-linejoin: round; }
+.mpic .mp-ring { fill: none; stroke: var(--accent); stroke-linecap: round; stroke-linejoin: round; }
+.mpic .mp-hit { fill: transparent; stroke: transparent; cursor: pointer; }
+
+/* The lines from a part to its summary, in the page's units. */
+.mpic .mp-line {
+  fill: none;
+  stroke: color-mix(in srgb, var(--text-muted) 60%, transparent);
+  stroke-width: 1.25;
+}
+
+.mpic .mp-dot { fill: var(--text-muted); }
+.mpic .mp-line.on { stroke: var(--accent); stroke-width: 1.5; }
+.mpic .mp-dot.on { fill: var(--accent); }
+
+/* The dock of the mouse: Effect, the effect's own card, Idle times. Idle
+   times keeps the third place in every situation. */
+.mpdock { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr); }
+.mpdock > .mpidle { grid-column: 3; }
+.mpdock > .lsec.lwide { grid-column: 1 / span 2; }
+.mpdock .bcheck { margin: 0 0 var(--s3); }
+.mpdock .lfld > .binput { display: block; max-width: 100%; }
+.mpdock .lctl > .note { margin: 0; }
+.mpdock .lfld > .note { margin-top: var(--s1); }
+.mpdock .mpother { margin: var(--s3) 0 0; }
+
+/* The card of the selected button takes the dock's width. */
+.mpbtndock > .mpbtncard { grid-column: 1 / -1; }
+
+@media (max-width: 1099px) {
+  .mpdock { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mpdock > .mpidle,
+  .mpdock > .lsec.lwide { grid-column: 1 / -1; }
+}
+
+@media (max-width: 759px) {
+  .mpdock { grid-template-columns: minmax(0, 1fr); }
+  .mpdock > .mpidle,
+  .mpdock > .lsec.lwide { grid-column: auto; }
+}
+
+/* What a button does: the choice above what the choice needs. */
 .mpbody {
   display: flex;
   flex-direction: column;
@@ -2499,34 +2634,7 @@ button.chip:hover { color: var(--text); }
 .mpunit { color: var(--text-muted); }
 
 .bsec > .mplevels + .row { margin-top: var(--s2); }
-
-/* The Lighting tab: per zone the effect, then its colour, speed and
-   brightness, their labels in one column. */
-.mppanel .bsec > .row > label:first-child,
-.mppanel .bsec > .row > span:first-child { min-width: 90px; }
-.mppanel .bsec > .bcheck + .row { margin-top: var(--s2); }
-.mppanel .bsec > .mpother { margin: var(--s2) 0 0; }
 .mppanel .bsec:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
-
-/* Its two parts, In use and While lying still, each under a heading of
-   its own; the explanation of the second sits between its heading and its
-   choice. */
-.mppanel > .mppart:first-child { margin-top: 0; }
-.mppanel .mppart > h2 { color: var(--text); }
-.mppanel .mppart > .note { margin: 0 0 var(--s3); }
-
-/* The note about the Windows service that can leave the lamps off, on top
-   of the Lighting tab, and the Advanced part at the tab's end. */
-.mppanel > .mpservice { max-width: var(--measure); margin-bottom: var(--card-gap); padding: var(--s3) var(--s4); }
-.mpservice > .row { margin: var(--s2) 0 var(--s1); }
-.mpservice > .row:last-child { margin-bottom: 0; }
-.mpserviceoff {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s3);
-}
-.mpserviceoff > .pline { margin: 0; }
 
 /* While G HUB is in charge, or while the mouse is written to, the controls
    show what the mouse holds and take no change. */
@@ -2537,11 +2645,6 @@ button.chip:hover { color: var(--text); }
 }
 
 .mppanel .binput:disabled:hover { border-color: var(--line); }
-
-@media (max-width: 560px) {
-  .mpbutton { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .mpname { line-height: 1.4; }
-}
 
 /* A button that reads as a link: something done seldom, kept out of the
    way. */

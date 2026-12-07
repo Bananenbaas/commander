@@ -137,6 +137,7 @@ var pageFiles = []string{
 	"profile.js",
 	"screen.js",
 	"defaults.js",
+	"mousepic.js",
 	"mouse.js",
 	"BarlowCondensed-SemiBold.ttf",
 	"OFL.txt",
@@ -144,7 +145,7 @@ var pageFiles = []string{
 }
 
 // textPages are the pages written by hand, checked for their content.
-var textPages = []string{"index.html", "app.css", "app.js", "keys.js", "buttons.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mouse.js"}
+var textPages = []string{"index.html", "app.css", "app.js", "keys.js", "buttons.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "mouse.js"}
 
 func page(t *testing.T, name string) string {
 	t.Helper()
@@ -171,6 +172,11 @@ func TestPagesLoadNothingExternal(t *testing.T) {
 			if strings.HasPrefix(u, AppOrigin) {
 				continue
 			}
+			// The name of SVG's namespace, which the picture of the mouse
+			// draws in: nothing is loaded from it.
+			if u == "http://www.w3.org/2000/svg" && name == "mousepic.js" {
+				continue
+			}
 			t.Errorf("%s: refers to %q", name, u)
 		}
 	}
@@ -192,7 +198,7 @@ func TestPagesHaveCSP(t *testing.T) {
 	if regexp.MustCompile(`\son[a-z]+=`).MatchString(html) {
 		t.Errorf("index.html has an inline event handler")
 	}
-	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="displaypad.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="games.js" defer>`, `<script src="profile.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mouse.js" defer>`, `<script src="app.js" defer>`} {
+	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="displaypad.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="games.js" defer>`, `<script src="profile.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mousepic.js" defer>`, `<script src="mouse.js" defer>`, `<script src="app.js" defer>`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html lacks %s", want)
 		}
@@ -441,6 +447,7 @@ func TestPagesHaveSPDX(t *testing.T) {
 		"profile.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"screen.js":     "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"defaults.js":   "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"mousepic.js":   "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"mouse.js":      "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 	}
 	for name, line := range want {
@@ -533,7 +540,7 @@ func TestDefaultsHintHasRoom(t *testing.T) {
 }
 
 func TestPagesUseNoUnsafeDOM(t *testing.T) {
-	for _, name := range []string{"app.js", "keys.js", "buttons.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mouse.js"} {
+	for _, name := range []string{"app.js", "keys.js", "buttons.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "mouse.js"} {
 		js := page(t, name)
 		for _, bad := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "window.open", "eval(", "new Function", "_blank", "alert(", "confirm(", "prompt("} {
 			if strings.Contains(js, bad) {
@@ -1104,17 +1111,22 @@ func TestMouseLightingWhileStill(t *testing.T) {
 		`{ kind: "own", label: "Lighting of its own" }`,
 		`{ kind: "off", label: EFFECTS[0].label }`,
 		`slider("mp:still:dim", lab.id, 1, 100, st.brightness,`,
-		`add(sec, zoneSection("still", 0), zoneSection("still", 1));`,
-		`add(use, zoneSection("use", 0), zoneSection("use", 1));`,
 		`return sameLighting(a.lighting, b.lighting) && sameStill(a.still, b.still);`,
+		// Since the redesign (docs/design/window-redesign.md, step 4) the two
+		// parts are the situation switch of the tools, In use first, with
+		// the three choices beside it while lying still is chosen. A
+		// lighting of its own sets the zones of the second part with the
+		// cards of the first; Dimmed has a card of its own.
+		`[{ id: "use", text: IN_USE }, { id: "still", text: STILL }]`,
+		`tools.appendChild(stillKinds());`,
+		`return stillOf().kind === "own" && zones("still") ? "still" : "";`,
+		`var own = ownCard(part, i);`,
+		`var eff = effectCard(part, i);`,
+		`dock.appendChild(dimmedCard());`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("mouse.js lacks %s", want)
 		}
-	}
-	// The first part comes before the second.
-	if u, s := strings.Index(js, `partSection(IN_USE,`), strings.Index(js, `out.push(stillPart());`); u < 0 || s < 0 || u > s {
-		t.Errorf("the parts are not In use, then While lying still")
 	}
 }
 
@@ -1162,11 +1174,19 @@ func TestMouseIdleTimes(t *testing.T) {
 			t.Errorf("mouse.js lacks %s", want)
 		}
 	}
-	// The times stand under the heading While lying still, between its
-	// explanation and the choice of lighting.
-	n, i, c := strings.Index(js, `sec.appendChild(el("p", "note", STILL_NOTE));`), strings.Index(js, `sec.appendChild(idlePart());`), strings.Index(js, `STILL_KINDS.forEach(`)
-	if n < 0 || i < n || c < i {
-		t.Errorf("the idle times are not between the explanation and the choice of While lying still")
+	// Since the redesign (docs/design/window-redesign.md, step 4) the times
+	// are the third card of the dock, "Idle times", the two times over
+	// their explanation, in every situation.
+	if got := literals(t, "mouse.js", "Idle times"); got != 1 {
+		t.Errorf("mouse.js has the text %q %d times, want 1", "Idle times", got)
+	}
+	fn := regexp.MustCompile(`(?s)\n    function idleCard\(\) \{\n.*?\n    \}\n`).FindString(js)
+	h, i, n := strings.Index(fn, `card("mpidle", IDLE_HEAD)`), strings.Index(fn, `idleChoices(`), strings.Index(fn, `ctl.appendChild(el("p", "note", STILL_NOTE));`)
+	if h < 0 || i < h || n < i {
+		t.Errorf("idleCard is not the heading, the two times, then their explanation")
+	}
+	if !strings.Contains(js, "dock.appendChild(idleCard());") {
+		t.Errorf("the dock of the Lighting tab has no Idle times")
 	}
 	if strings.Contains(js, "When the mouse lies still") {
 		t.Errorf("the idle times have a heading of their own again")
@@ -1216,8 +1236,12 @@ func TestMouseServiceOnThePage(t *testing.T) {
 		`out.push(serviceNote());`,
 		`} else if (pg.service === "off") {`,
 		`out.push(serviceOffLine());`,
-		`partSection(IN_USE,`,
-		`out.push(stillPart());`,
+		// Since the redesign (docs/design/window-redesign.md, step 4): the
+		// notice strip above the tools, the stage, the dock, and the line
+		// about Windows Dynamic Lighting under the dock.
+		`tools.appendChild(sit);`,
+		`out.push(picStage(`,
+		`out.push(dock);`,
 		`out.push(el("p", "note", DYNAMIC_LIGHTING));`,
 	}
 	at := 0
@@ -1274,6 +1298,62 @@ func TestMouseServiceCalls(t *testing.T) {
 	for _, bad := range []string{"logi_lamparray_service", "setInterval", "setTimeout"} {
 		if strings.Contains(js, bad) {
 			t.Errorf("mouse.js contains %s", bad)
+		}
+	}
+}
+
+// TestMousePicture keeps the picture of the mouse as built in step 4 of
+// docs/design/window-redesign.md: its own file, loaded before the page that
+// uses it; a table per model that holds places and no names, so the names
+// stay the page's; the G703's six buttons and two lamps; and no markup.
+func TestMousePicture(t *testing.T) {
+	html := page(t, "index.html")
+	if p, m := strings.Index(html, `src="mousepic.js"`), strings.Index(html, `src="mouse.js"`); p < 0 || p > m {
+		t.Errorf("index.html does not load mousepic.js before mouse.js")
+	}
+	pic := strings.ReplaceAll(page(t, "mousepic.js"), "\r\n", "\n")
+	table := regexp.MustCompile(`(?s)\n    g703: \{\n.*?\n    \}\n`).FindString(pic)
+	if table == "" {
+		t.Fatal("mousepic.js has no table for the G703")
+	}
+	buttons := regexp.MustCompile(`(?s)buttons: \[(.*?)\n      \]`).FindStringSubmatch(table)
+	lamps := regexp.MustCompile(`(?s)lamps: \[(.*?)\n      \]`).FindStringSubmatch(table)
+	if buttons == nil || lamps == nil {
+		t.Fatalf("the G703's table has no buttons or no lamps:\n%s", table)
+	}
+	if n := strings.Count(buttons[1], "\n        {"); n != 6 {
+		t.Errorf("the G703's table has %d buttons, want 6", n)
+	}
+	if n := strings.Count(lamps[1], "\n        {"); n != 2 {
+		t.Errorf("the G703's table has %d lamps, want 2", n)
+	}
+	// The names are the page's: the picture holds none of them.
+	for _, lit := range jsStrings(t, "mousepic.js", pic) {
+		for _, name := range []string{"Left click", "Right click", "Wheel click", "Back", "Forward", "DPI button", "Logo", "Scroll wheel"} {
+			if strings.Contains(lit, name) {
+				t.Errorf("mousepic.js: %q holds the name %q", lit, name)
+			}
+		}
+	}
+	for _, bad := range []string{`setAttribute("style"`, "cssText", "innerHTML"} {
+		if strings.Contains(pic, bad) {
+			t.Errorf("mousepic.js contains %s", bad)
+		}
+	}
+	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"var MODEL = PIC ? PIC.MODELS[DEVICE] : null;",
+		// The effects as tiles in the order of the KB7's: One colour first,
+		// Off last.
+		`var TILE_ORDER = ["color", "cycle", "breathing", "off"];`,
+		// Every part on the picture is a button of its summary, which the
+		// keyboard reaches.
+		`pick.setAttribute("data-key", "mp:part:" + key);`,
+		`var row = partRow("b" + i, BUTTON_NAMES[i],`,
+		`node: partRow("l" + n, name, lampSummary(n),`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("mouse.js lacks %s", want)
 		}
 	}
 }
