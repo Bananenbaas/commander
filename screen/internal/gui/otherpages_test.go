@@ -48,3 +48,43 @@ func TestProfileCardHoldsItsActions(t *testing.T) {
 		}
 	}
 }
+
+// TestScreenLineInItsCard keeps the KB7's Screen tab one card: the choice,
+// its explanation and the line after a save under each other.
+func TestScreenLineInItsCard(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "screen.js"), "\r\n", "\n")
+	want := "card.appendChild(pick);\n    card.appendChild(hint);\n    card.appendChild(line);"
+	if !strings.Contains(js, want) {
+		t.Errorf("screen.js does not put the choice, its explanation and the line in the card in that order")
+	}
+	if strings.Contains(js, "node.appendChild(line);") {
+		t.Errorf("screen.js still puts the line under the card")
+	}
+}
+
+// TestDisplayPadScreenCards keeps the DisplayPad's Screen tab two cards,
+// Brightness and the picture while the PC is locked, with the line after a
+// save under them.
+func TestDisplayPadScreenCards(t *testing.T) {
+	js := page(t, "displaypad.js")
+	for _, want := range []string{
+		"screenPanel.appendChild(brightSec);",
+		"screenPanel.appendChild(lockSec);",
+		"screenPanel.appendChild(screenLine);",
+		"lockCard.appendChild(lockHint);",
+		"lockCard.appendChild(lockText);",
+		"lockCard.appendChild(lockRow);",
+		"lockCard.appendChild(cropBox);",
+		"lockCard.appendChild(lockErr);",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("displaypad.js lacks %s", want)
+		}
+	}
+	css := page(t, "app.css")
+	for _, want := range []string{".pedit .card > .note + .row", ".pedit .card > .bcropbox"} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+}

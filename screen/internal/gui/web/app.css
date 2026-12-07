@@ -2371,7 +2371,16 @@ button.chip:hover { color: var(--text); }
 
 .pedit .banner.ask { margin-top: var(--s3); }
 
-.pedit .banner.ask { margin-top: var(--s3); max-width: var(--measure); }
+/* The Screen tabs, the KB7's and the DisplayPad's: in a card the control
+   under its heading, its explanation under it, and the line after a save
+   under that. */
+.pedit .card > .binput + .note,
+.pedit .card > .row + .note { margin-top: var(--s2); }
+.pedit .card > .note + .row { margin-top: var(--s2); }
+.pedit .card > .note + .note:not(:empty) { margin-top: var(--s3); }
+.pedit .card > .bcropbox { margin: var(--s3) 0 0; }
+.pedit .bcropbox > .note { margin: var(--s1) 0 var(--s3); }
+.pedit .bcropbox > .label-caps { display: block; margin: 0; }
 
 .pedit .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.5; }
 .pedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--line); }
