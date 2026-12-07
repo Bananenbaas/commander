@@ -19,6 +19,7 @@
 <link rel="preload" href="fonts/BarlowCondensed-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script src="theme.js"></script>
+<script src="tour.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -64,11 +65,55 @@
       the SHA-256 of every file and links to its VirusTotal scan.
     </p>
   </div>
-  <figure class="hero-shot">
-    <img class="shot-dark" src="img/kb7-lighting.png" alt="Commander's window on the KB7's Lighting tab, in the advanced view. A drawing of the keyboard shows every key lit in a wave of blue, purple and pink, with W, A, S and D in orange. Below it are the layers, top first: Key state, Highlight keys, Ripple and Wave, and the settings of the wave: three colors, speed, direction and length." width="1400" height="1060">
-    <img class="shot-light" src="img/kb7-lighting-light.png" alt="Commander's window on the KB7's Lighting tab, in the advanced view. A drawing of the keyboard shows every key lit in a wave of blue, purple and pink, with W, A, S and D in orange. Below it are the layers, top first: Key state, Highlight keys, Ripple and Wave, and the settings of the wave: three colors, speed, direction and length." width="1400" height="1060" loading="lazy">
-    <figcaption>Commander's window, on the Lighting tab of a KB7 game profile: lighting built from layers. Rendered from the window's own pages with example profiles, not taken from the running program.</figcaption>
-  </figure>
+  <div class="tour" id="tour" aria-label="Pictures of Commander's window">
+    <div class="tour-head">
+      <nav class="tour-tabs" aria-label="Pictures">
+        <a class="tour-tab" href="#shot-kb7-lighting"><span class="tour-num">01</span> KB7 <span class="tour-view">Lighting</span></a>
+        <a class="tour-tab" href="#shot-kb7-buttons"><span class="tour-num">02</span> KB7 <span class="tour-view">Buttons</span></a>
+        <a class="tour-tab" href="#shot-g703-lighting"><span class="tour-num">03</span> G703 <span class="tour-view">Lighting</span></a>
+        <a class="tour-tab" href="#shot-displaypad-buttons"><span class="tour-num">04</span> DisplayPad <span class="tour-view">Buttons</span></a>
+      </nav>
+      <div class="tour-arrows" hidden>
+        <button type="button" class="icon-btn" data-tour="prev" aria-label="Previous picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <button type="button" class="icon-btn" data-tour="next" aria-label="Next picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+      </div>
+    </div>
+    <div class="tour-track">
+      <figure class="tour-slide" id="shot-kb7-lighting">
+        <a class="tour-zoom" href="img/kb7-lighting.png">
+          <img class="shot-dark" src="img/kb7-lighting.png" alt="Commander's window on the KB7's Lighting tab, in the advanced view. A drawing of the keyboard shows every key lit in a wave of blue, purple and pink, with W, A, S and D in orange. Below it are the layers, top first: Key state, Highlight keys, Ripple and Wave, and the settings of the wave: three colors, speed, direction and length." width="1400" height="1060">
+          <img class="shot-light" src="img/kb7-lighting-light.png" alt="Commander's window on the KB7's Lighting tab, in the advanced view. A drawing of the keyboard shows every key lit in a wave of blue, purple and pink, with W, A, S and D in orange. Below it are the layers, top first: Key state, Highlight keys, Ripple and Wave, and the settings of the wave: three colors, speed, direction and length." width="1400" height="1060" loading="lazy">
+          <span class="zoom-hint" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Enlarge</span>
+        </a>
+        <figcaption><h3>Lighting in layers</h3><p>Stack effects on the KB7, top first: a wave across the keyboard, ripples from the keys you press, W, A, S and D picked out, and a key that lights up with a state such as mining mode.</p></figcaption>
+      </figure>
+      <figure class="tour-slide" id="shot-kb7-buttons">
+        <a class="tour-zoom" href="img/kb7-buttons.png">
+          <img class="shot-dark" src="img/kb7-buttons.png" alt="The KB7's Buttons tab. Page 1 of the touchscreen holds buttons such as Landing gear, Quantum, Mining, Eject, Doors and Night vision. The selected button, Mining, has a title, font, look and color, and runs seven steps when tapped: press keys, wait, start a program, open a file, a plugin action and switch game profile." width="1400" height="1060" loading="lazy">
+          <img class="shot-light" src="img/kb7-buttons-light.png" alt="The KB7's Buttons tab. Page 1 of the touchscreen holds buttons such as Landing gear, Quantum, Mining, Eject, Doors and Night vision. The selected button, Mining, has a title, font, look and color, and runs seven steps when tapped: press keys, wait, start a program, open a file, a plugin action and switch game profile." width="1400" height="1060" loading="lazy">
+          <span class="zoom-hint" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Enlarge</span>
+        </a>
+        <figcaption><h3>Your own touchscreen</h3><p>Twelve buttons on each of its three pages, with a title, font, color and symbol, or a picture of your own. A tap runs steps: press keys, wait, start a program, open a file, ask a plugin, switch the game profile.</p></figcaption>
+      </figure>
+      <figure class="tour-slide" id="shot-g703-lighting">
+        <a class="tour-zoom" href="img/g703-lighting.png">
+          <img class="shot-dark" src="img/g703-lighting.png" alt="The G703's Lighting tab. A drawing of the mouse shows the logo in one color at 100 percent and the scroll wheel breathing at 80 percent. Below are the effects, the color and brightness, and the idle times: dim after 1 minute, off after another 4 minutes." width="1400" height="1060" loading="lazy">
+          <img class="shot-light" src="img/g703-lighting-light.png" alt="The G703's Lighting tab. A drawing of the mouse shows the logo in one color at 100 percent and the scroll wheel breathing at 80 percent. Below are the effects, the color and brightness, and the idle times: dim after 1 minute, off after another 4 minutes." width="1400" height="1060" loading="lazy">
+          <span class="zoom-hint" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Enlarge</span>
+        </a>
+        <figcaption><h3>Logo and scroll wheel</h3><p>An effect for each lamp, and how long the mouse lies still before its lighting dims and goes off. The mouse keeps it all, so it also works without Commander.</p></figcaption>
+      </figure>
+      <figure class="tour-slide" id="shot-displaypad-buttons">
+        <a class="tour-zoom" href="img/displaypad-buttons.png">
+          <img class="shot-dark" src="img/displaypad-buttons.png" alt="The DisplayPad's Buttons tab for the Star Citizen profile: twelve keys with screens, such as Power, Shields, Weapons, Engines, Quantum and Eject, the selected button Power enlarged, and its title, look and the keys a tap presses." width="1400" height="1060" loading="lazy">
+          <img class="shot-light" src="img/displaypad-buttons-light.png" alt="The DisplayPad's Buttons tab for the Star Citizen profile: twelve keys with screens, such as Power, Shields, Weapons, Engines, Quantum and Eject, the selected button Power enlarged, and its title, look and the keys a tap presses." width="1400" height="1060" loading="lazy">
+          <span class="zoom-hint" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Enlarge</span>
+        </a>
+        <figcaption><h3>Twelve screens per game</h3><p>A picture and an action on each of the DisplayPad's twelve keys, for every game profile. Drag a button to another key, or onto another profile to move it there.</p></figcaption>
+      </figure>
+    </div>
+    <p class="tour-note">Rendered from the window's own pages with example game profiles, not taken from the running program.</p>
+  </div>
 </section>
 
 <section id="direction" class="direction" aria-labelledby="direction-h">
@@ -190,23 +235,6 @@
       <dd>Everything the window saves is a readable text file in a folder you choose. Edit it by hand if you like. Commander saves files in its own form, without comments, so it first puts a copy of a file you wrote yourself in a backup folder.</dd>
     </div>
   </dl>
-  <div class="shots">
-    <figure class="is-wide">
-      <a class="shot-dark" href="img/kb7-buttons.png"><img src="img/kb7-buttons.png" alt="The KB7's Buttons tab. Page 1 of the touchscreen holds buttons such as Landing gear, Quantum, Mining, Eject, Doors and Night vision. The selected button, Mining, has a title, font, look and color, and runs seven steps when tapped: press keys, wait, start a program, open a file, a plugin action and switch game profile." width="1400" height="1060" loading="lazy"></a>
-      <a class="shot-light" href="img/kb7-buttons-light.png"><img src="img/kb7-buttons-light.png" alt="The KB7's Buttons tab. Page 1 of the touchscreen holds buttons such as Landing gear, Quantum, Mining, Eject, Doors and Night vision. The selected button, Mining, has a title, font, look and color, and runs seven steps when tapped: press keys, wait, start a program, open a file, a plugin action and switch game profile." width="1400" height="1060" loading="lazy"></a>
-      <figcaption>KB7: buttons for the touchscreen, and the steps a tap runs.</figcaption>
-    </figure>
-    <figure>
-      <a class="shot-dark" href="img/g703-lighting.png"><img src="img/g703-lighting.png" alt="The G703's Lighting tab. A drawing of the mouse shows the logo in one color at 100 percent and the scroll wheel breathing at 80 percent. Below are the effects, the color and brightness, and the idle times: dim after 1 minute, off after another 4 minutes." width="1400" height="1060" loading="lazy"></a>
-      <a class="shot-light" href="img/g703-lighting-light.png"><img src="img/g703-lighting-light.png" alt="The G703's Lighting tab. A drawing of the mouse shows the logo in one color at 100 percent and the scroll wheel breathing at 80 percent. Below are the effects, the color and brightness, and the idle times: dim after 1 minute, off after another 4 minutes." width="1400" height="1060" loading="lazy"></a>
-      <figcaption>G703: the logo and scroll wheel, and when the lighting dims and goes off.</figcaption>
-    </figure>
-    <figure>
-      <a class="shot-dark" href="img/displaypad-buttons.png"><img src="img/displaypad-buttons.png" alt="The DisplayPad's Buttons tab for the Star Citizen profile: twelve keys with screens, such as Power, Shields, Weapons, Engines, Quantum and Eject, the selected button Power enlarged, and its title, look and the keys a tap presses." width="1400" height="1060" loading="lazy"></a>
-      <a class="shot-light" href="img/displaypad-buttons-light.png"><img src="img/displaypad-buttons-light.png" alt="The DisplayPad's Buttons tab for the Star Citizen profile: twelve keys with screens, such as Power, Shields, Weapons, Engines, Quantum and Eject, the selected button Power enlarged, and its title, look and the keys a tap presses." width="1400" height="1060" loading="lazy"></a>
-      <figcaption>DisplayPad: a picture and an action on each of the twelve keys.</figcaption>
-    </figure>
-  </div>
 </section>
 
 <section id="example" aria-labelledby="example-h">
@@ -308,6 +336,19 @@ color = "#FFFFFF"</code></pre>
 </section>
 
 </main>
+
+<dialog class="lightbox" id="lightbox" aria-labelledby="lightbox-title">
+  <div class="lightbox-bar">
+    <p class="lightbox-title" id="lightbox-title"></p>
+    <button type="button" class="icon-btn" data-lightbox="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+  </div>
+  <div class="lightbox-stage">
+    <button type="button" class="icon-btn" data-lightbox="prev" aria-label="Previous picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <img class="lightbox-img" alt="">
+    <button type="button" class="icon-btn" data-lightbox="next" aria-label="Next picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+  </div>
+  <p class="lightbox-text"></p>
+</dialog>
 
 <footer>
   <p>
