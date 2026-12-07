@@ -130,7 +130,7 @@
       big.alt = pic.alt;
       title.textContent = tabs[shown].textContent.replace(/^\s*\d+\s*/, '').replace(/\s+/g, ' ') +
         ' · ' + (shown + 1) + ' of ' + slides.length;
-      text.textContent = slides[shown].querySelector('figcaption p').textContent;
+      text.textContent = slides[shown].querySelector('figcaption p:not(.tour-title)').textContent;
     }
 
     slides.forEach(function (slide, i) {
@@ -164,7 +164,6 @@
         go(shown);
         slides[shown].querySelector('.tour-zoom').focus({ preventScroll: true });
       }
-      big.removeAttribute('src');
     });
   });
 })();
