@@ -30,3 +30,21 @@ func TestMixerCards(t *testing.T) {
 		t.Errorf("app.css still draws the whole Mixer tab as one card")
 	}
 }
+
+// TestProfileCardHoldsItsActions keeps Duplicate and Delete, their lines and
+// the question before a delete in the Profile tab's card, in their order.
+func TestProfileCardHoldsItsActions(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "profile.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"add(aboutSec.card, slot, users);",
+		`var acts = el("div", "row pacts");`,
+		`var dupBtn = btn("Duplicate", "btn", function () {`,
+		`var deleteBtn = btn("Delete", "bsmall danger", function () {`,
+		"add(aboutSec.card, acts, dupNote, ask, deleteNote);",
+		"add(form, aboutSec.node);",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("profile.js lacks %s", want)
+		}
+	}
+}

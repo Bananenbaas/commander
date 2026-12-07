@@ -361,7 +361,10 @@
     var deleteNote = el("p", "note error");
     deleteNote.hidden = true;
 
-    add(form, aboutSec.node, acts, dupNote, ask, deleteNote);
+    // Duplicate and Delete, their lines and the question before a delete
+    // stand in the profile's card, under the lines they act on.
+    add(aboutSec.card, acts, dupNote, ask, deleteNote);
+    add(form, aboutSec.node);
     add(node, bar, problem, form);
 
     // Drawing

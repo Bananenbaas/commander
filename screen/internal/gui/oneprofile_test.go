@@ -97,7 +97,7 @@ func TestProfileTabHasNoName(t *testing.T) {
 			t.Errorf("profile.js still has %q", gone)
 		}
 	}
-	for _, want := range []string{"add(form, aboutSec.node, acts, dupNote, ask, deleteNote);", "function isDirty() {\n      return false;\n    }"} {
+	for _, want := range []string{"add(aboutSec.card, acts, dupNote, ask, deleteNote);", "add(form, aboutSec.node);", "function isDirty() {\n      return false;\n    }"} {
 		if !strings.Contains(strings.ReplaceAll(js, "\r\n", "\n"), want) {
 			t.Errorf("profile.js lacks %s", want)
 		}

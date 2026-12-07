@@ -2362,13 +2362,14 @@ button.chip:hover { color: var(--text); }
 
 .pedit { color: var(--text); }
 
-
-.pname { flex: 1 1 220px; min-width: 0; max-width: 360px; }
-
 .pline { margin: 0 0 var(--s1); }
 .pline:last-child { margin-bottom: 0; }
 
-.pacts { max-width: var(--measure); margin-top: var(--s4); }
+/* Duplicate and Delete at the foot of the profile's card, Delete at its
+   right edge; their lines and the question under them. */
+.pacts { margin-top: var(--s4); }
+
+.pedit .banner.ask { margin-top: var(--s3); }
 
 .pedit .banner.ask { margin-top: var(--s3); max-width: var(--measure); }
 
