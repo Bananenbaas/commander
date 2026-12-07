@@ -100,6 +100,12 @@ type Config struct {
 	Games    []Game      // without Desktop; games/ files by file name, then games built from layouts by profile number
 	Desktop  *Game       // from games/desktop.toml, nil when there is none; when set, its KB7 is set
 	KB7      KB7Settings // from kb7/settings.toml; zero when there is none
+	// Legacy: the KB7's layouts are files in the folder's root, each giving
+	// its profile number and its name on the keyboard, as before the KB7's
+	// settings were kept per game profile. Otherwise Profiles come from
+	// KB7ProfilesFolder: one for each game profile on the KB7 that has a
+	// file there, named on the keyboard by KeyboardName.
+	Legacy bool
 }
 
 type rawFile struct {
@@ -238,25 +244,43 @@ func LoadWith(dir string, files map[string][]byte) (*Config, error) {
 	}
 	sort.Strings(names)
 	cfg := &Config{Dir: abs}
-	owner := map[byte]string{}
-	for _, name := range names {
-		data, err := fileBytes(abs, name, files)
-		if err != nil {
-			return nil, err
-		}
-		p, err := loadFile(abs, filepath.Join(abs, name), data)
-		if err != nil {
-			return nil, err
-		}
-		if prev, ok := owner[p.Number]; ok {
-			return nil, fmt.Errorf("%s and %s both define profile %d", prev, name, p.Number)
-		}
-		owner[p.Number] = name
-		cfg.Profiles = append(cfg.Profiles, *p)
-	}
-	cfg.Games, cfg.Desktop, err = loadGames(abs, cfg.Profiles, files)
+	byProfile, err := hasProfilesFolder(abs, files)
 	if err != nil {
 		return nil, err
+	}
+	cfg.Legacy = len(names) > 0 && !byProfile
+	if cfg.Legacy {
+		owner := map[byte]string{}
+		for _, name := range names {
+			data, err := fileBytes(abs, name, files)
+			if err != nil {
+				return nil, err
+			}
+			p, err := loadFile(abs, filepath.Join(abs, name), name, data, nil)
+			if err != nil {
+				return nil, err
+			}
+			if prev, ok := owner[p.Number]; ok {
+				return nil, fmt.Errorf("%s and %s both define profile %d", prev, name, p.Number)
+			}
+			owner[p.Number] = name
+			cfg.Profiles = append(cfg.Profiles, *p)
+		}
+		cfg.Games, cfg.Desktop, err = loadGames(abs, cfg.Profiles, files)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		if err := checkLeftovers(abs, names, files); err != nil {
+			return nil, err
+		}
+		cfg.Games, cfg.Desktop, err = loadGames(abs, nil, files)
+		if err != nil {
+			return nil, err
+		}
+		if cfg.Profiles, err = loadProfiles(abs, cfg.Games, cfg.Desktop, files); err != nil {
+			return nil, err
+		}
 	}
 	if cfg.Desktop == nil && len(cfg.claimed()) == maxProfile+1 {
 		return nil, fmt.Errorf("every profile 0 to %d is the kb7 profile of a game (switch_when_running or games/), so no profile is left for the desktop; free one or add games/desktop.toml", maxProfile)
@@ -277,8 +301,11 @@ func fileBytes(dir, rel string, files map[string][]byte) ([]byte, error) {
 	return os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
 }
 
-func loadFile(dir, path string, data []byte) (*Profile, error) {
-	name := filepath.Base(path)
+// loadFile reads the layout at path, named name in errors. With number nil
+// it is a layout in the folder's root, which gives its profile number and
+// may give its name; otherwise it is the KB7 file of a game profile, which
+// gives neither, and number is its profile.
+func loadFile(dir, path, name string, data []byte, number *byte) (*Profile, error) {
 	var raw rawFile
 	md, err := toml.Decode(string(data), &raw)
 	if err != nil {
@@ -290,6 +317,24 @@ func loadFile(dir, path string, data []byte) (*Profile, error) {
 			keys[i] = k.String()
 		}
 		return nil, fmt.Errorf("%s: unknown key(s): %s", name, strings.Join(keys, ", "))
+	}
+	if number != nil {
+		// The game profile's file gives these.
+		var keys []string
+		if raw.Profile != nil {
+			keys = append(keys, "profile")
+		}
+		if raw.Name != nil {
+			keys = append(keys, "name")
+		}
+		if raw.SwitchWhenRunning != "" {
+			keys = append(keys, "switch_when_running")
+		}
+		if len(keys) > 0 {
+			return nil, fmt.Errorf("%s: unknown key(s): %s", name, strings.Join(keys, ", "))
+		}
+		n := int(*number)
+		raw.Profile = &n
 	}
 	if raw.Profile == nil {
 		return nil, fmt.Errorf("%s: profile is required", name)

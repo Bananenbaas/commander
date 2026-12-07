@@ -10,16 +10,60 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
+
+	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
 // Game is one game profile: a program to watch and the keyboard profile to
 // show while it runs.
 type Game struct {
-	Name    string
-	File    string // absolute path; for a game built from a layout, that layout's path
-	Program string // "" only for the Desktop game
-	KB7     *byte  // KB7 profile 0-4; nil = don't switch
-	Order   int    // place among the games: lower first, 0 (not given) before all
+	Name string
+	// ShortName is the name for devices with a small screen, such as the
+	// KB7; "" means they show Name. When set it is a valid keyboard name
+	// (proto.CheckName).
+	ShortName string
+	File      string // absolute path; for a game built from a layout, that layout's path
+	// Program is the program that switches to the game profile. It is ""
+	// for Desktop, and for a game profile that is only switched to by hand:
+	// by a button's step or from a device.
+	Program string
+	KB7     *byte // KB7 profile 0-4; nil = don't switch
+	Order   int   // place among the games: lower first, 0 (not given) before all
+}
+
+// KeyboardName is the name a device with a small screen shows for game
+// profile g: its short name, or else its name as far as the KB7 can show it
+// (FitName). "" when nothing of the name can be shown.
+func KeyboardName(g *Game) string {
+	if g == nil {
+		return ""
+	}
+	if g.ShortName != "" {
+		return g.ShortName
+	}
+	return FitName(g.Name)
+}
+
+// FitName is name as the KB7 can show it: printable ASCII only, without
+// surrounding spaces, at most proto.MaxNameLen characters.
+func FitName(name string) string {
+	var b strings.Builder
+	for _, r := range name {
+		if r >= 0x20 && r <= 0x7e {
+			b.WriteRune(r)
+		}
+	}
+	n := strings.TrimSpace(b.String())
+	if len(n) > proto.MaxNameLen {
+		n = strings.TrimSpace(n[:proto.MaxNameLen])
+	}
+	return n
+}
+
+// IsDesktopFile reports whether file (an absolute path) is games/desktop.toml
+// of a configuration folder, the file of Desktop.
+func IsDesktopFile(file string) bool {
+	return strings.EqualFold(filepath.Base(file), desktopGameFile) && filepath.Base(filepath.Dir(file)) == gamesFolder
 }
 
 // gamesFolder is the folder of game profiles inside the configuration folder.
@@ -32,10 +76,11 @@ const maxGameOrder = 1 << 30
 const desktopGameFile = "desktop.toml"
 
 type rawGame struct {
-	Name    string         `toml:"name"`
-	Program *string        `toml:"program"`
-	Order   int64          `toml:"order"`
-	Devices map[string]any `toml:"devices"`
+	Name      string         `toml:"name"`
+	ShortName *string        `toml:"short_name"`
+	Program   *string        `toml:"program"`
+	Order     int64          `toml:"order"`
+	Devices   map[string]any `toml:"devices"`
 }
 
 // programKey normalizes a program name the way procs.Running compares them:
@@ -101,11 +146,12 @@ func loadGames(dir string, profiles []Profile, files map[string][]byte) (games [
 		if err != nil {
 			return nil, nil, err
 		}
-		g, err := loadGame(filepath.Join(gdir, fn), label, data, strings.EqualFold(fn, desktopGameFile))
+		isDesktop := strings.EqualFold(fn, desktopGameFile)
+		g, err := loadGame(filepath.Join(gdir, fn), label, data, isDesktop)
 		if err != nil {
 			return nil, nil, err
 		}
-		if g.Program == "" {
+		if isDesktop {
 			if desktopLabel != "" {
 				return nil, nil, fmt.Errorf("%s and %s are both the desktop game; keep one", desktopLabel, label)
 			}
@@ -115,14 +161,16 @@ func loadGames(dir string, profiles []Profile, files map[string][]byte) (games [
 			return nil, nil, fmt.Errorf("%s and %s both use the name %q", prev, label, g.Name)
 		}
 		byName[strings.ToLower(g.Name)] = label
-		if g.Program == "" {
+		if isDesktop {
 			desktop = g
 			continue
 		}
-		if prev, ok := byProgram[programKey(g.Program)]; ok {
-			return nil, nil, fmt.Errorf("%s and %s both name the program %q", prev, label, g.Program)
+		if g.Program != "" {
+			if prev, ok := byProgram[programKey(g.Program)]; ok {
+				return nil, nil, fmt.Errorf("%s and %s both name the program %q", prev, label, g.Program)
+			}
+			byProgram[programKey(g.Program)] = label
 		}
-		byProgram[programKey(g.Program)] = label
 		games = append(games, *g)
 	}
 	// Games are listed in the order they were made: by their order, and by
@@ -153,7 +201,8 @@ func loadGames(dir string, profiles []Profile, files map[string][]byte) (games [
 }
 
 // loadGame reads one file of games/. The Desktop game has no program and must
-// give a kb7 profile.
+// give a kb7 profile. Another game without a program is switched to by hand
+// only.
 func loadGame(path, label string, data []byte, isDesktop bool) (*Game, error) {
 	var raw rawGame
 	md, err := toml.Decode(string(data), &raw)
@@ -171,6 +220,12 @@ func loadGame(path, label string, data []byte, isDesktop bool) (*Game, error) {
 		return nil, fmt.Errorf("%s: order must be 0 to %d, got %d", label, maxGameOrder, raw.Order)
 	}
 	g := &Game{Name: raw.Name, File: path, Order: int(raw.Order)}
+	if raw.ShortName != nil && *raw.ShortName != "" {
+		if err := proto.CheckName(*raw.ShortName); err != nil {
+			return nil, fmt.Errorf("%s: short_name: %w", label, err)
+		}
+		g.ShortName = *raw.ShortName
+	}
 	if v, ok := raw.Devices["kb7"]; ok {
 		n, isInt := v.(int64)
 		if !isInt || n < 0 || n > maxProfile {
@@ -194,10 +249,10 @@ func loadGame(path, label string, data []byte, isDesktop bool) (*Game, error) {
 	if g.Name == "" {
 		return nil, fmt.Errorf("%s: name is required", label)
 	}
-	if raw.Program == nil || *raw.Program == "" {
-		return nil, fmt.Errorf("%s: program is required", label)
+	// Without a program the game profile is only switched to by hand.
+	if raw.Program != nil {
+		g.Program = *raw.Program
 	}
-	g.Program = *raw.Program
 	return g, nil
 }
 
@@ -228,6 +283,9 @@ func StartOrder(prev []string, running map[string]bool, games []Game) []string {
 // (nil for Desktop): the first program in order whose game has KB7 set.
 func (c *Config) Choose(order []string) (profile byte, g *Game) {
 	for _, p := range order {
+		if p == "" {
+			continue // a game without a program is switched to by hand only
+		}
 		for i := range c.Games {
 			if c.Games[i].Program == p && c.Games[i].KB7 != nil {
 				return *c.Games[i].KB7, &c.Games[i]

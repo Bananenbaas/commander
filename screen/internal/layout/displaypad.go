@@ -137,7 +137,7 @@ type Pad struct {
 // built from a layout, that layout's), and PadDesktopFile for Desktop or a
 // nil g.
 func PadFileOf(g *Game) string {
-	if g == nil || g.Program == "" || g.File == "" {
+	if g == nil || g.File == "" || IsDesktopFile(g.File) {
 		return PadDesktopFile
 	}
 	return strings.ToLower(filepath.Base(g.File))

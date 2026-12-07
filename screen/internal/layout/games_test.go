@@ -95,7 +95,12 @@ func TestGamesErrors(t *testing.T) {
 		want    []string
 	}{
 		{"no name", nil, map[string]string{"a.toml": "program = \"A.exe\"\n"}, []string{"games/a.toml", "name is required"}},
-		{"no program", nil, map[string]string{"a.toml": "name = \"A\"\n"}, []string{"games/a.toml", "program is required"}},
+		{"short name too long", nil, map[string]string{"a.toml": "name = \"A\"\nshort_name = \"ABCDEFGHIJKLMNOPQRST\"\n"}, []string{"games/a.toml: short_name: a profile name is 1 to 19 characters"}},
+		{"short name with an accent", nil, map[string]string{"a.toml": "name = \"A\"\nshort_name = \"Café\"\n"}, []string{"games/a.toml: short_name: a profile name is printable ASCII"}},
+		{"two without a program, same name", nil, map[string]string{
+			"a.toml": "name = \"Notes\"\n",
+			"b.toml": "name = \"notes\"\n",
+		}, []string{"games/a.toml", "games/b.toml"}},
 		{"desktop with program", nil, map[string]string{"desktop.toml": "program = \"A.exe\"\n[devices]\nkb7 = 0\n"}, []string{"games/desktop.toml: the desktop game has no program"}},
 		{"desktop without kb7", nil, map[string]string{"desktop.toml": "name = \"Home\"\n"}, []string{"kb7 is required"}},
 		{"kb7 too high", nil, map[string]string{"a.toml": "name = \"A\"\nprogram = \"A.exe\"\n[devices]\nkb7 = 5\n"}, []string{"kb7 must be 0 to 4"}},
