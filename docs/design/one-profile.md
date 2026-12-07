@@ -131,7 +131,7 @@ KB7:
   number of characters. "StarCitizen" and "Star Citizen" show in full;
   "ABCDEFGHIJKLMNOPQRS" shows as "ABCDEFGHI...". A limit in characters
   cannot say whether a name fits, so the page says that the screen cuts off
-  a name that is too wide;
+  a name that is too wide, without promising how it shows the cut;
 - whether the names can be written without stopping the keyboard's loop, so
   a rename does not take a full save;
 - what a place keeps after Commander stops using it.

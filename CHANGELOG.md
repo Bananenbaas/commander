@@ -25,6 +25,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   that speak of Desktop use its new name.
 
 ### Changed
+- With the window open, Windows no longer shows a notification for every
+  save to the KB7 or reload that worked. The window shows the work itself,
+  as it does for the G703 and the DisplayPad. Notifications about something
+  that went wrong stay.
 - The texts of the window are in American spelling: "Color" where it said
   "Colour".
 - The window has a new look, the first step of its redesign. The bar at

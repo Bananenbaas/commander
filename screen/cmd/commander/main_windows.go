@@ -160,6 +160,9 @@ func commander(args []string) int {
 		lead = gameswitch.LeadNone
 	}
 	sw := gameswitch.New(lead)
+	// windowOpen says whether the window is open; set once its server
+	// exists.
+	var windowOpen atomic.Pointer[func() bool]
 	opts := supervisor.Options{
 		Logf:    logf,
 		Version: version,
@@ -186,7 +189,12 @@ func commander(args []string) int {
 			bat.setState(st, shown)
 			tr.SetFailed(shown && st.Phase == supervisor.Failed)
 			tr.SetAlert(shown && notAnswering(st))
-			for _, b := range balloonsShown(prev, st, shown) {
+			bs := balloonsShown(prev, st, shown)
+			if open := windowOpen.Load(); open != nil && (*open)() {
+				// The window shows a save itself.
+				bs = withoutSaved(bs)
+			}
+			for _, b := range bs {
 				tr.Balloon(b.title, b.text)
 			}
 			prev = st
@@ -316,6 +324,8 @@ func commander(args []string) int {
 	plugins.Start()
 	defer plugins.Close()
 	win := newWindowServer(svc, exe, logf)
+	isOpen := win.conn.connected
+	windowOpen.Store(&isOpen)
 	tr, err = tray.Run(ctx, tray.Options{
 		Icon:       normal,
 		FailedIcon: failed,

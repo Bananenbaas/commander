@@ -51,6 +51,10 @@ const (
 	// applyingTitle and applyingText make the balloon shown when Save to
 	// the KB7 starts.
 	applyingTitle = "Saving to the KB7"
+	// savedTitle is the title of the balloon after a save that worked, and
+	// reloadedText the text of the one after a reload that worked.
+	savedTitle   = "Saved to the KB7"
+	reloadedText = "Configuration reloaded"
 	applyingText  = "Keep the keyboard plugged in. It does not type while pictures are sent."
 	// changedTitle is the title of the balloon shown when the keyboard does
 	// not hold Commander's layout; changedText makes its text. The choice
@@ -308,7 +312,7 @@ func outcomeBalloons(prev, st supervisor.State) []balloon {
 	// the supervisor reports a Run of {Profile: -1} without waiting.
 	restarted := st.Phase == supervisor.Running && st.Run == (run.Status{Profile: -1}) && st.Err == "" && st.Note == ""
 	if restarted && (prev.Phase == supervisor.Running || prev.Phase == supervisor.Failed) {
-		return []balloon{{appTitle, "Configuration reloaded"}}
+		return []balloon{{appTitle, reloadedText}}
 	}
 	if notAnswering(st) && prev.Run.Waiting != run.WaitReplug {
 		return []balloon{{replugTitle, replugText}}
@@ -341,9 +345,27 @@ func outcomeBalloons(prev, st supervisor.State) []balloon {
 		// Apply asked at rest.
 		return []balloon{{appTitle, st.Note}}
 	case st.Note != "":
-		return []balloon{{"Saved to the KB7", st.Note}}
+		return []balloon{{savedTitle, st.Note}}
 	}
 	return nil
+}
+
+// withoutSaved is bs without the balloons that only say a save or a reload
+// went as asked: saving to the KB7, saved to it, and the configuration
+// reloaded. With the window open they are left out: the window shows the
+// work and its outcome itself, as it does for every other device. Balloons
+// about something that went wrong stay.
+func withoutSaved(bs []balloon) []balloon {
+	var out []balloon
+	for _, b := range bs {
+		switch {
+		case b.title == applyingTitle, b.title == savedTitle:
+		case b.title == appTitle && b.text == reloadedText:
+		default:
+			out = append(out, b)
+		}
+	}
+	return out
 }
 
 // withNote adds the outcome of an Apply to an error, in brackets, without

@@ -112,7 +112,9 @@ Right-click the icon for the menu:
   KB7". Meanwhile the tooltip says how far it is, for example "Sending
   pictures to the KB7: 7 of 13". An open window shows the same line with a progress bar in a dialog
   over its page. The window cannot be used until the work is done; the
-  dialog closes by itself then.
+  dialog closes by itself then. While the window is open, the balloons of
+  a save or a reload that worked are left out: the window shows them
+  itself. A balloon about something that went wrong always shows.
 - **Restore Commander settings**: shown only while Commander is not using
   the KB7 (see "The Defaults tab" below). Your buttons, names, lighting and
   every picture go to the KB7 again, and Commander uses it again.
