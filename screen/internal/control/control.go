@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/apply"
 	"github.com/Bananenbaas/commander/screen/internal/audio"
 	"github.com/Bananenbaas/commander/screen/internal/bridge"
@@ -138,6 +139,21 @@ type Deps struct {
 	// the setting.
 	BatteryOwnIcon    func() (bool, error)
 	SetBatteryOwnIcon func(own bool) error
+
+	// LogDetail is the level of Commander's log (appdata.LogNormal or
+	// LogDetailed); SetLogDetail saves it and puts the log at it at once.
+	// Nil: the settings say Normal and saving one is refused.
+	LogDetail    func() (string, error)
+	SetLogDetail func(level string) error
+	// LogLimit is the most the logs may take together in MB and whether
+	// "No limit" is on; SetLogLimit and SetLogNoLimit save one of them and
+	// apply it at once. LogsSize is what the logs take now, in bytes. Nil:
+	// the settings say the default and saving is refused; nil LogsSize
+	// counts nothing.
+	LogLimit      func() (mb int, none bool, err error)
+	SetLogLimit   func(mb int) error
+	SetLogNoLimit func(none bool) error
+	LogsSize      func() int64
 }
 
 // Service answers the window's calls and queues its events.
@@ -833,6 +849,14 @@ type settingsInfo struct {
 	// BatteryOwnIcon says that the battery has an icon of its own; without
 	// it Commander's icon turns into the battery.
 	BatteryOwnIcon bool `json:"batteryOwnIcon"`
+	// LogDetail is the level of the log: "normal" or "detailed".
+	LogDetail string `json:"logDetail"`
+	// LogLimitMB is the most the logs may take together, in MB; LogNoLimit
+	// says "No limit" is on, which keeps the value for when it is cleared.
+	// LogUsedMB is what they take now in whole MB, 0 under 1 MB.
+	LogLimitMB int  `json:"logLimitMB"`
+	LogNoLimit bool `json:"logNoLimit"`
+	LogUsedMB  int  `json:"logUsedMB"`
 }
 
 type updateInfo struct {
@@ -878,9 +902,32 @@ func (s *Service) settings() (settingsInfo, error) {
 			follow = gameswitch.LeadNone
 		}
 	}
+	detail := appdata.LogNormal
+	if s.d.LogDetail != nil {
+		if detail, err = s.d.LogDetail(); err != nil {
+			return settingsInfo{}, fmt.Errorf("settings: %w", err)
+		}
+		if detail != appdata.LogDetailed {
+			detail = appdata.LogNormal
+		}
+	}
+	limit, none := appdata.DefaultLogLimitMB, false
+	if s.d.LogLimit != nil {
+		if limit, none, err = s.d.LogLimit(); err != nil {
+			return settingsInfo{}, fmt.Errorf("settings: %w", err)
+		}
+	}
+	used := 0
+	if s.d.LogsSize != nil {
+		used = appdata.RoundMB(s.d.LogsSize())
+	}
 	return settingsInfo{StartWithWindows: auto, CheckUpdates: upd, Theme: theme, Follow: s.followed(follow), FollowDevices: s.followDevices(), Folder: s.d.Dir, LogPath: s.d.LogPath,
-		Portable: s.d.Portable, BatteryTray: battery, BatteryDevices: devices, BatteryOwnIcon: own}, nil
+		Portable: s.d.Portable, BatteryTray: battery, BatteryDevices: devices, BatteryOwnIcon: own,
+		LogDetail: detail, LogLimitMB: limit, LogNoLimit: none, LogUsedMB: used}, nil
 }
+
+// validLogDetail reports whether l is a level of the log.
+func validLogDetail(l string) bool { return l == appdata.LogNormal || l == appdata.LogDetailed }
 
 func (s *Service) update() updateInfo {
 	u := updateInfo{Current: s.d.Version}
@@ -912,7 +959,9 @@ var kb7Calls = map[string]bool{
 }
 
 // Handle answers one call; it is a bridge.Handler.
-func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage) (any, error) {
+func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage) (out any, err error) {
+	detailAsked(call, args)
+	defer func() { detailAnswered(call, out, err) }()
 	if kb7Calls[call] && !isPad(args) {
 		return s.kb7Call(call, func() (any, error) { return s.handle(ctx, call, args) })
 	}
@@ -943,6 +992,9 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 			BatteryTray      *string `json:"batteryTray"`
 			BatteryOwnIcon   *bool   `json:"batteryOwnIcon"`
 			Follow           *string `json:"follow"`
+			LogDetail        *string `json:"logDetail"`
+			LogLimitMB       *int    `json:"logLimitMB"`
+			LogNoLimit       *bool   `json:"logNoLimit"`
 		}
 		if !noArgs(args) {
 			if err := json.Unmarshal(args, &a); err != nil {
@@ -965,6 +1017,18 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		}
 		if a.BatteryOwnIcon != nil && s.d.SetBatteryOwnIcon == nil {
 			return nil, fmt.Errorf("saveSettings: the battery icon is not available")
+		}
+		if a.LogDetail != nil && !validLogDetail(*a.LogDetail) {
+			return nil, fmt.Errorf("saveSettings: unknown log detail %q", *a.LogDetail)
+		}
+		if a.LogDetail != nil && s.d.SetLogDetail == nil {
+			return nil, fmt.Errorf("saveSettings: the log detail is not available")
+		}
+		if a.LogLimitMB != nil && !appdata.ValidLogLimit(*a.LogLimitMB) {
+			return nil, fmt.Errorf("saveSettings: a log limit of %d MB is outside %d to %d MB", *a.LogLimitMB, appdata.MinLogLimitMB, appdata.MaxLogLimitMB)
+		}
+		if (a.LogLimitMB != nil && s.d.SetLogLimit == nil) || (a.LogNoLimit != nil && s.d.SetLogNoLimit == nil) {
+			return nil, fmt.Errorf("saveSettings: the log limit is not available")
 		}
 		if a.StartWithWindows != nil {
 			if err := s.d.SetAutostart(*a.StartWithWindows); err != nil {
@@ -993,6 +1057,21 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		}
 		if a.Follow != nil {
 			if err := s.d.SetFollow(*a.Follow); err != nil {
+				return nil, fmt.Errorf("saveSettings: %w", err)
+			}
+		}
+		if a.LogDetail != nil {
+			if err := s.d.SetLogDetail(*a.LogDetail); err != nil {
+				return nil, fmt.Errorf("saveSettings: %w", err)
+			}
+		}
+		if a.LogLimitMB != nil {
+			if err := s.d.SetLogLimit(*a.LogLimitMB); err != nil {
+				return nil, fmt.Errorf("saveSettings: %w", err)
+			}
+		}
+		if a.LogNoLimit != nil {
+			if err := s.d.SetLogNoLimit(*a.LogNoLimit); err != nil {
 				return nil, fmt.Errorf("saveSettings: %w", err)
 			}
 		}

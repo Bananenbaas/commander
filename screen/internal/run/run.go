@@ -33,11 +33,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"unicode"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
@@ -272,6 +275,9 @@ type loop struct {
 	ownEnd   bool               // this loop's poll ended the switch by hand since switched was last read
 	programs []string           // the programs of cfg.Games, for sw.Seen
 	lostMsg  string             // the switch by hand whose game profile was not found, as last logged
+	gameWas  string             // the active game profile last told in the detailed log ("" for Desktop)
+	gameTold bool               // gameWas was told
+	orderWas []string           // the order when gameWas was told
 
 	ended   string    // the game's program last seen ending, until the switch that follows
 	endedAt time.Time // when it was seen ending
@@ -523,8 +529,26 @@ func (l *loop) report(s Status) {
 	if l.status == nil || s == l.last {
 		return
 	}
+	l.whyGame(s)
 	l.last = s
 	l.status(s)
+}
+
+// whyGame writes the detailed line of a change of the active game profile
+// that s reports, with its reason (gameswitch.Why).
+func (l *loop) whyGame(s Status) {
+	if !appdata.Detailed() || s.Waiting != "" || s.Profile < 0 {
+		return
+	}
+	if l.gameTold && s.Game == l.gameWas {
+		return
+	}
+	name := s.Game
+	if name == "" {
+		name = gameswitch.DesktopName(l.cfg.Desktop)
+	}
+	appdata.Detailf("KB7: the active game profile is %s: %s", name, gameswitch.Why(l.sw, l.cfg.Games, l.cfg.Desktop, l.order, l.gameWas, l.orderWas))
+	l.gameWas, l.orderWas, l.gameTold = s.Game, slices.Clone(l.order), true
 }
 
 // ready reports the active profile, with the keyboard in use, unless the

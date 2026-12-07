@@ -11,24 +11,14 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"sync"
-	"time"
 
 	"github.com/BurntSushi/toml"
 )
 
-const (
-	appName     = "Commander"
-	stampLayout = "2006-01-02 15:04:05"
-	// maxLog is the size the log may reach before it is rotated.
-	maxLog = 1 << 20
-)
-
-// now is the clock of the log; tests replace it.
-var now = time.Now
+const appName = "Commander"
 
 // errPortableFolder is SaveFolder's error for a portable Commander.
 var errPortableFolder = errors.New("a portable Commander does not remember its configuration folder")
@@ -115,6 +105,15 @@ type settings struct {
 	// profile (Settings, "Follow the profile of"): "none" or "kb7"; ""
 	// before it was ever set.
 	Follow string `toml:"follow,omitempty"`
+	// LogDetail is the level of the log (Settings, "Log detail"): LogNormal
+	// or LogDetailed; "" before it was ever set, which is LogNormal.
+	LogDetail string `toml:"log_detail,omitempty"`
+	// LogLimitMB is the most all of Commander's logs together may take on
+	// disk, in MB (Settings, "Maximum log size"); 0 before it was ever set,
+	// which is DefaultLogLimitMB. LogNoLimit ("No limit") keeps every part of
+	// the logs, whatever their size.
+	LogLimitMB int  `toml:"log_limit_mb,omitempty"`
+	LogNoLimit bool `toml:"log_no_limit,omitempty"`
 	// Devices are the device modules switched off and the names given to
 	// devices on this PC (devices.go); nil while there are none.
 	Devices *devicesTable `toml:"devices,omitempty"`
@@ -333,146 +332,3 @@ func save(s settings) error {
 	return nil
 }
 
-// LogPath is the path of Commander's log file.
-func LogPath() string {
-	return localPath("commander.log")
-}
-
-// OpenLog opens the log for appending. Every line written gets the date and
-// time in front; when the next line would take the file past 1 MB, the file
-// is renamed to commander.log.1 (replacing an older one) and a new one is
-// started. Callers write whole lines (as log.Logger does): the size check is
-// made at the start of a line, so a line is never split over two files. When
-// the rename fails the current file keeps growing and the rotation is tried
-// again at most once a minute; when the file cannot be opened again, the next
-// Write tries once more. The writer is safe for concurrent use.
-func OpenLog() (io.WriteCloser, error) {
-	return openLogAt(LogPath())
-}
-
-// WindowLogPath is the path of the window process's log file.
-func WindowLogPath() string {
-	return localPath("window.log")
-}
-
-// OpenWindowLog opens the log of the window process (commander.exe
-// --window), %LOCALAPPDATA%\Commander\window.log, which works and rotates
-// as OpenLog does. The window has a log of its own so that two processes
-// never write and rotate the same file.
-func OpenWindowLog() (io.WriteCloser, error) {
-	return openLogAt(WindowLogPath())
-}
-
-// WebView2Dir is the folder WebView2 keeps the window's data in.
-func WebView2Dir() string {
-	return localPath("WebView2")
-}
-
-// openLogAt opens the log at path for appending; see OpenLog.
-func openLogAt(path string) (io.WriteCloser, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return nil, fmt.Errorf("opening the log: %w", err)
-	}
-	l := &logFile{path: path, lineStart: true}
-	if err := l.open(); err != nil {
-		return nil, err
-	}
-	return l, nil
-}
-
-// rotateRetry is how long a failed rotation waits before it is tried again.
-const rotateRetry = time.Minute
-
-type logFile struct {
-	mu        sync.Mutex
-	path      string
-	f         *os.File // nil after a failed open; the next Write opens it
-	size      int64
-	lineStart bool      // the next byte written starts a line
-	retryAt   time.Time // no rotation before this, after a failed rename
-	closed    bool
-}
-
-func (l *logFile) open() error {
-	f, err := os.OpenFile(l.path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o644)
-	if err != nil {
-		return fmt.Errorf("opening the log: %w", err)
-	}
-	fi, err := f.Stat()
-	if err != nil {
-		f.Close()
-		return fmt.Errorf("opening the log: %w", err)
-	}
-	l.f, l.size = f, fi.Size()
-	return nil
-}
-
-// rotate moves the full log aside and starts a new one. The file is closed
-// first, as Windows does not rename an open file. When the rename fails the
-// same file is opened again and keeps growing until the next attempt.
-func (l *logFile) rotate() error {
-	l.f.Close()
-	l.f = nil
-	if err := os.Rename(l.path, l.path+".1"); err != nil {
-		l.retryAt = now().Add(rotateRetry)
-	}
-	return l.open()
-}
-
-// Write writes p, putting a timestamp in front of every line. n counts the
-// bytes of p written, not the timestamps.
-func (l *logFile) Write(p []byte) (n int, err error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if l.closed {
-		return 0, os.ErrClosed
-	}
-	if l.f == nil {
-		if err := l.open(); err != nil {
-			return 0, err
-		}
-	}
-	for len(p) > 0 {
-		seg := p
-		if i := bytes.IndexByte(p, '\n'); i >= 0 {
-			seg = p[:i+1]
-		}
-		var chunk []byte
-		if l.lineStart {
-			t := now()
-			chunk = append(t.AppendFormat(chunk, stampLayout), ' ')
-			full := l.size > 0 && l.size+int64(len(chunk)+len(seg)) > maxLog
-			if full && !t.Before(l.retryAt) {
-				if err := l.rotate(); err != nil {
-					return n, err
-				}
-			}
-		}
-		chunk = append(chunk, seg...)
-		w, err := l.f.Write(chunk)
-		l.size += int64(w)
-		if err != nil {
-			return n, err
-		}
-		n += len(seg)
-		p = p[len(seg):]
-		l.lineStart = seg[len(seg)-1] == '\n'
-	}
-	return n, nil
-}
-
-// Close closes the log file.
-func (l *logFile) Close() error {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if l.closed {
-		return os.ErrClosed
-	}
-	l.closed = true
-	if l.f == nil {
-		return nil
-	}
-	err := l.f.Close()
-	l.f = nil
-	return err
-}

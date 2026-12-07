@@ -274,7 +274,11 @@
       "checkUpdates": false,
       "folder": "$DIR",
       "follow": "none",
+      "logDetail": "normal",
+      "logLimitMB": 4,
+      "logNoLimit": false,
       "logPath": "/logs/commander.log",
+      "logUsedMB": 0,
       "portable": false,
       "startWithWindows": false,
       "theme": "system"

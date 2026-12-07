@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
@@ -184,7 +185,35 @@ func (k *KB) Upload(slot byte, data []byte) error {
 	if err != nil {
 		return fmt.Errorf("keyboard: upload: %w", err)
 	}
-	return k.send(frames)
+	start := k.now()
+	err = k.send(frames)
+	k.wrote("a picture to picture slot %d", int(slot), start, true, err)
+	return err
+}
+
+// wrote writes the detailed line of a write to the KB7 that began at start
+// (appdata.Detailf): what it was, how long it took and whether the KB7
+// acknowledged it. what holds %d for n when n is 0 or more. acked says
+// the KB7 acknowledges this write; without, a write that went through says
+// so. It costs nothing more than the check while the log is at Normal.
+func (k *KB) wrote(what string, n int, start time.Time, acked bool, err error) {
+	if !appdata.Detailed() {
+		return
+	}
+	if n >= 0 {
+		what = fmt.Sprintf(what, n)
+	}
+	ms := k.now().Sub(start).Milliseconds()
+	switch {
+	case err == nil && acked:
+		appdata.Detailf("KB7: wrote %s in %dms, acknowledged", what, ms)
+	case err == nil:
+		appdata.Detailf("KB7: wrote %s in %dms (the KB7 does not acknowledge it)", what, ms)
+	case errors.Is(err, device.ErrTimeout):
+		appdata.Detailf("KB7: wrote %s; not acknowledged within %dms", what, ms)
+	default:
+		appdata.Detailf("KB7: writing %s failed after %dms", what, ms)
+	}
 }
 
 // UploadBackground sends a screen background (proto.BackgroundSize bytes)
@@ -199,7 +228,10 @@ func (k *KB) UploadBackground(full, thumb []byte) error {
 	if err != nil {
 		return fmt.Errorf("keyboard: background: %w", err)
 	}
-	return k.send(frames)
+	start := k.now()
+	err = k.send(frames)
+	k.wrote("the screen background", -1, start, true, err)
+	return err
 }
 
 // send writes upload frames one by one, each after the previous one was
@@ -322,8 +354,10 @@ func (k *KB) ReadNamesTable() (*proto.Table16, error) {
 // WriteNamesTable writes report 0x16, the names of all five profiles, and
 // then reads the status register as Swarm II does, which must read
 // 05 01 00 00.
-func (k *KB) WriteNamesTable(t *proto.Table16) error {
+func (k *KB) WriteNamesTable(t *proto.Table16) (err error) {
 	k.settle()
+	start := k.now()
+	defer func() { k.wrote("the profile names", -1, start, true, err) }()
 	if err := k.d.SetFeature(t.Bytes()); err != nil {
 		return fmt.Errorf("keyboard: writing profile names: %w", err)
 	}
@@ -352,8 +386,10 @@ func (k *KB) ReadScreen() (*proto.Table0d, error) {
 // the status register as Swarm II does, which must read 05 01 00 00. Write
 // only right after ReadScreen or another table read: see "No table write
 // directly after a keyboard event" in docs/PROTOCOL.md.
-func (k *KB) WriteScreen(t *proto.Table0d) error {
+func (k *KB) WriteScreen(t *proto.Table0d) (err error) {
 	k.settle()
+	start := k.now()
+	defer func() { k.wrote("the screen settings", -1, start, true, err) }()
 	if err := k.d.SetFeature(t.Bytes()); err != nil {
 		return fmt.Errorf("keyboard: writing screen settings: %w", err)
 	}
@@ -363,8 +399,10 @@ func (k *KB) WriteScreen(t *proto.Table0d) error {
 // SwitchProfile makes p the active profile and waits up to 3 s for the
 // keyboard to say so. Input that is already queued is dropped first, and
 // other events that arrive while waiting are discarded.
-func (k *KB) SwitchProfile(p byte) error {
+func (k *KB) SwitchProfile(p byte) (err error) {
 	k.settle()
+	start := k.now()
+	defer func() { k.wrote("the switch to profile %d", int(p), start, true, err) }()
 	if err := k.drainInput(); err != nil {
 		return err
 	}
@@ -388,8 +426,12 @@ func (k *KB) SwitchProfileFresh(p byte) error {
 	if p >= profiles {
 		return fmt.Errorf("keyboard: profile %d: profiles are 0 to %d", p, profiles-1)
 	}
-	if err := k.SwitchProfile((p + 1) % profiles); err != nil && !errors.Is(err, device.ErrTimeout) {
-		return err
+	via := (p + 1) % profiles
+	if err := k.SwitchProfile(via); err != nil {
+		if !errors.Is(err, device.ErrTimeout) {
+			return err
+		}
+		appdata.Detailf("KB7: the switch to profile %d, the step before the switch to profile %d, was not confirmed in time; the KB7 was most likely on it already, so the switch to profile %d is sent", via, p, p)
 	}
 	return k.SwitchProfile(p)
 }
@@ -397,8 +439,10 @@ func (k *KB) SwitchProfileFresh(p byte) error {
 // EnableNotifications switches touch notifications on and waits up to 5 s for
 // the keyboard's redraw request. Other events that arrive meanwhile are
 // discarded.
-func (k *KB) EnableNotifications() error {
+func (k *KB) EnableNotifications() (err error) {
 	k.settle()
+	start := k.now()
+	defer func() { k.wrote("the touch notifications on", -1, start, true, err) }()
 	if err := k.d.SetFeature(proto.Notifications(true)); err != nil {
 		return fmt.Errorf("keyboard: enabling notifications: %w", err)
 	}
@@ -433,8 +477,10 @@ func (k *KB) waitFor(timeout time.Duration, what string, match func(any) bool) e
 
 // WriteButtons writes a button table. The keyboard needs 200 ms before the
 // next report, which every later report waits for.
-func (k *KB) WriteButtons(t *proto.Table29) error {
+func (k *KB) WriteButtons(t *proto.Table29) (err error) {
 	k.settle()
+	start := k.now()
+	defer func() { k.wrote("the button table of profile %d", int(t.Profile()), start, false, err) }()
 	if err := k.d.SetFeature(t.Bytes()); err != nil {
 		return fmt.Errorf("keyboard: writing button table: %w", err)
 	}
@@ -460,8 +506,10 @@ func (k *KB) settle() {
 // sent: it names no profile and is queued in the same way.) Input that is already queued
 // is dropped first, so that an older redraw request is not taken for the
 // keyboard's answer to this table; see WaitRedraw.
-func (k *KB) WriteTypes(t *proto.Table25) error {
+func (k *KB) WriteTypes(t *proto.Table25) (err error) {
 	k.settle()
+	start := k.now()
+	defer func() { k.wrote("the type table of profile %d", int(t.Profile()), start, false, err) }()
 	if err := k.drainInput(); err != nil {
 		return err
 	}
@@ -582,8 +630,10 @@ func (k *KB) ReadLightsTable(p byte) (*proto.Table11, error) {
 // WriteLightsTable writes report 0x11, the stored lighting of the profile it
 // names, and then reads the status register as Swarm II does, which must
 // read 05 01 00 00.
-func (k *KB) WriteLightsTable(t *proto.Table11) error {
+func (k *KB) WriteLightsTable(t *proto.Table11) (err error) {
 	k.settle()
+	start := k.now()
+	defer func() { k.wrote("the stored lighting of profile %d", int(t.Profile()), start, true, err) }()
 	if err := k.d.SetFeature(t.Bytes()); err != nil {
 		return fmt.Errorf("keyboard: writing lighting report: %w", err)
 	}
@@ -616,8 +666,10 @@ func (k *KB) checkStatus(what string) error {
 // afterward the names read DEFAULT 01 to DEFAULT 05 and all sixteen tables
 // were the factory ones. What else it erases is not known, and it cannot be
 // undone.
-func (k *KB) FactoryReset() error {
+func (k *KB) FactoryReset() (err error) {
 	k.settle()
+	start := k.now()
+	defer func() { k.wrote("the factory reset", -1, start, false, err) }()
 	if err := k.d.SetFeature(proto.FactoryReset()); err != nil {
 		return fmt.Errorf("keyboard: sending the factory reset: %w", err)
 	}
@@ -641,10 +693,15 @@ func (k *KB) WriteMixerList(b []byte) error {
 		return fmt.Errorf("keyboard: the read before the mixer list failed, nothing was written: %w", err)
 	}
 	k.settle()
-	if err := k.d.SetFeature(b); err != nil {
-		return fmt.Errorf("keyboard: writing the mixer list: %w", err)
+	start := k.now()
+	err := k.d.SetFeature(b)
+	if err != nil {
+		err = fmt.Errorf("keyboard: writing the mixer list: %w", err)
+	} else {
+		err = k.checkStatus("mixer list")
 	}
-	return k.checkStatus("mixer list")
+	k.wrote("the mixer list", -1, start, true, err)
+	return err
 }
 
 // SendFrame writes one a3 frame, such as a volume level, to the stream. The

@@ -47,6 +47,8 @@ type harness struct {
 	sw *gameswitch.Switch
 	// steps runs the buttons' steps when prepare sets it; nil: runner.
 	steps Runner
+	// logf is the loop's log when prepare sets it; nil: the test's.
+	logf func(string, ...any)
 }
 
 func start(t *testing.T, setup *Setup, prepare func(h *harness)) *harness {
@@ -62,6 +64,10 @@ func start(t *testing.T, setup *Setup, prepare func(h *harness)) *harness {
 	ctx, cancel := context.WithCancel(context.Background())
 	h.cancel = cancel
 	var steps Runner = h.runner
+	logf := h.logf
+	if logf == nil {
+		logf = t.Logf
+	}
 	if h.steps != nil {
 		steps = h.steps
 	}
@@ -89,7 +95,7 @@ func start(t *testing.T, setup *Setup, prepare func(h *harness)) *harness {
 			defer h.mu.Unlock()
 			h.statuses = append(h.statuses, s)
 		},
-		Logf:    t.Logf,
+		Logf:    logf,
 		Poll:    20 * time.Millisecond,
 		Retry:   60 * time.Millisecond,
 		Answer:  80 * time.Millisecond,

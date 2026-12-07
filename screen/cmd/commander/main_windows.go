@@ -113,6 +113,7 @@ func commander(args []string) int {
 		messageBox("Commander cannot read its settings:\n\n"+err.Error(), windows.MB_ICONWARNING)
 		return 1
 	}
+	startLogSettings(logf)
 
 	// The tray exists before Serve starts, and OnState is only called by
 	// Serve. Its calls never overlap, so prev needs no lock.

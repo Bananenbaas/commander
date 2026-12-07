@@ -400,6 +400,13 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 			return nil
 		},
 
+		LogDetail:     appdata.LoadLogDetail,
+		SetLogDetail:  func(level string) error { return setLogDetail(level, logf) },
+		LogLimit:      appdata.LoadLogLimit,
+		SetLogLimit:   func(mb int) error { return setLogLimit(mb, logf) },
+		SetLogNoLimit: func(none bool) error { return setLogNoLimit(none, logf) },
+		LogsSize:      appdata.LogsSize,
+
 		PadReload: func() { reg.Reload(displaypad.ID) },
 		Modules:   reg,
 

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
@@ -84,6 +85,7 @@ func (l *loop) healthStep(ctx context.Context) {
 	case h.missAt.IsZero():
 		h.missAt = began
 		h.at = l.now().Add(healthRetry)
+		appdata.Detailf("checking that the keyboard answers commands: the read of the buttons of profile %d timed out; one more read in %v", l.active, healthRetry)
 	default:
 		h.silent = true
 		reads := "reads"
