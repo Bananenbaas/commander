@@ -2510,6 +2510,21 @@ button.chip:hover { color: var(--text); }
 .mplabel .lpart-sum { white-space: normal; align-items: flex-start; }
 .mplabel .lpart-sum .ldots { margin-top: 4px; }
 .mplabel .lpart-text { overflow: visible; }
+/* A lamp's summary is a list: each line has its sign in a column of its
+   own, so the texts start under each other. */
+.mplist { display: grid; gap: 2px; min-width: 0; }
+.mprow { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.mprow .ldots { width: 14px; justify-content: center; }
+.mplabel .mprow .ldots { margin-top: 0; }
+.mpicon {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 div.lpart-name { cursor: default; }
 
 /* A button that keeps its function: muted, with a dashed edge. */

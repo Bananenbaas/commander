@@ -87,6 +87,22 @@
     return n;
   }
 
+  // ICONS are the small signs in front of a line of a lamp's summary: a
+  // gauge for the speed and a bulb for the brightness, drawn as strokes
+  // like the mouse.
+  var ICONS = {
+    speed: ["M2.5 12a5.5 5.5 0 0 1 11 0", "M8 12l2.9-4.4"],
+    brightness: ["M5.6 9.7a4.2 4.2 0 1 1 4.8 0v1.7H5.6z", "M6.6 13.8h2.8"]
+  };
+
+  function icon(kind) {
+    var svg = node("svg", { "class": "mpicon", viewBox: "0 0 16 16", "aria-hidden": "true" });
+    (ICONS[kind] || []).forEach(function (d) {
+      node("path", { d: d }, svg);
+    });
+    return svg;
+  }
+
   function f1(v) {
     return (Math.round(v * 10) / 10).toString();
   }
@@ -549,6 +565,7 @@
     cycleLook: cycleLook,
     levelOpacity: levelOpacity,
     shapes: shapes,
+    icon: icon,
     draw: draw,
     stage: stage
   };

@@ -1160,8 +1160,8 @@
       return out;
     }
 
-    // lampSummary is the line beside lamp i: its colour, then the effect,
-    // its speed in words and the brightness.
+    // lampSummary is the text beside lamp i: the effect, its speed in
+    // words and the brightness.
     function lampSummary(i) {
       var l = lampOf(i);
       if (!l) {
@@ -1179,12 +1179,30 @@
       if (!name) {
         return [el("span", "lpart-text", OTHER)];
       }
-      var words = [name];
+      // A list, one line each with its sign in front: the effect with its
+      // colour, the speed with a gauge, the brightness with a bulb.
+      var list = el("span", "mplist");
+      list.appendChild(sumLine(dot(z.color, z.effect === "cycle"), name));
       if (speedEnds(z.effect)) {
-        words.push(speedLine(z.effect, z.periodMs));
+        list.appendChild(sumLine(sign("speed"), speedLine(z.effect, z.periodMs)));
       }
-      words.push(brightnessLine(l.level));
-      return [dot(z.color, z.effect === "cycle"), el("span", "lpart-text", words.join(" · "))];
+      list.appendChild(sumLine(sign("brightness"), brightnessLine(l.level)));
+      return [list];
+    }
+
+    function sign(kind) {
+      var box = el("span", "ldots");
+      if (PIC) {
+        box.appendChild(PIC.icon(kind));
+      }
+      return box;
+    }
+
+    function sumLine(mark, text) {
+      var row = el("span", "mprow");
+      row.appendChild(mark);
+      row.appendChild(el("span", "lpart-text", text));
+      return row;
     }
 
     // slider makes a range input with its value beside it. The value is
