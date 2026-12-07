@@ -65,13 +65,13 @@ def asset_links(release):
 
 
 def version_line(release):
-    """'Version 0.2.0-beta.1, 2 December 2026. Release notes, ...'"""
+    """'Version 0.2.0-beta.1, December 2, 2026. Release notes, ...'"""
     tag = release["tag_name"]
     text = f"Version {html.escape(tag[1:])}"
     published = release.get("published_at")
     if published:
         when = datetime.datetime.fromisoformat(published.replace("Z", "+00:00"))
-        text += f", {when.day} {MONTHS[when.month - 1]} {when.year}"
+        text += f", {MONTHS[when.month - 1]} {when.day}, {when.year}"
     page = html.escape(f"{REPO_URL}/releases/tag/{tag}")
     return (f'{text}. <a href="{page}" rel="noopener noreferrer">'
             "Release notes, SHA-256 and VirusTotal</a>.")
