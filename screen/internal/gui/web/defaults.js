@@ -292,7 +292,11 @@
       keep(resetBtn);
     }, "btn danger");
 
-    add(node, problem, aboutSec.node, toRow, toAsk.box, rest, failure, foot, saveAsk.box, resetSec.node, resetAsk.box);
+    // Each card holds its own buttons, lines and questions, in this order;
+    // the factory reset is the card under the others.
+    add(aboutSec.card, toRow, toAsk.box, rest, failure, foot, saveAsk.box);
+    add(resetSec.card, resetAsk.box);
+    add(node, problem, aboutSec.node, resetSec.node);
 
     // What Commander says now
 

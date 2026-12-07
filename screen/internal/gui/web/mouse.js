@@ -1732,7 +1732,8 @@
         go.setAttribute("aria-busy", "true");
       }
       row.appendChild(go);
-      box.appendChild(row);
+      // The button and its question stand in the card, under its lines.
+      card.appendChild(row);
 
       if (pg.asking) {
         var ask = el("div", "banner ask");
@@ -1757,7 +1758,7 @@
         }
         add(acts, yes, no);
         add(ask, text, acts);
-        box.appendChild(ask);
+        card.appendChild(ask);
       }
       return [box];
     }

@@ -62,6 +62,39 @@ func TestScreenLineInItsCard(t *testing.T) {
 	}
 }
 
+// TestDefaultsCards keeps the KB7's Defaults tab two cards, each with its
+// own buttons, lines and questions in their order, and the G703's Defaults
+// tab one card with its button and question.
+func TestDefaultsCards(t *testing.T) {
+	js := page(t, "defaults.js")
+	for _, want := range []string{
+		"add(aboutSec.card, intro, status);",
+		"add(aboutSec.card, toRow, toAsk.box, rest, failure, foot, saveAsk.box);",
+		"add(resetSec.card, resetIntro, resetRow);",
+		"add(resetSec.card, resetAsk.box);",
+		"add(node, problem, aboutSec.node, resetSec.node);",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("defaults.js lacks %s", want)
+		}
+	}
+	mouse := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"      row.appendChild(go);\n      // The button and its question stand in the card, under its lines.\n      card.appendChild(row);",
+		"        add(ask, text, acts);\n        card.appendChild(ask);",
+	} {
+		if !strings.Contains(mouse, want) {
+			t.Errorf("mouse.js lacks %s", want)
+		}
+	}
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{".srest,\n.sfoot {", "border-top: 1px solid var(--line);"} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+}
+
 // TestDisplayPadScreenCards keeps the DisplayPad's Screen tab two cards,
 // Brightness and the picture while the PC is locked, with the line after a
 // save under them.

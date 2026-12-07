@@ -533,8 +533,12 @@ func TestDefaultsHintHasRoom(t *testing.T) {
 			t.Errorf(".shint %q lacks %s", hint, want)
 		}
 	}
-	if !strings.Contains(css, ".sedit > .sact,\n.srest > .sact { max-width: none; }") {
-		t.Errorf("app.css keeps the button rows of the Defaults tab in the text column")
+	// The rows of a button with its hint stand in the card, which gives them
+	// its whole width: no rule narrows them to a column of their own.
+	for _, bad := range []string{".sedit > *,", ".srest > * {"} {
+		if strings.Contains(css, bad) {
+			t.Errorf("app.css keeps the button rows of the Defaults tab in the text column: %s", bad)
+		}
 	}
 }
 
@@ -583,8 +587,14 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 		t.Errorf("defaults.js does not put the focus on Cancel")
 	}
 	// The section comes under everything else on the tab.
-	if !strings.Contains(js, "foot, saveAsk.box, resetSec.node, resetAsk.box);") {
-		t.Errorf("defaults.js does not add the Factory reset section after the foot of the tab")
+	for _, want := range []string{
+		"failure, foot, saveAsk.box);",
+		"add(resetSec.card, resetAsk.box);",
+		"add(node, problem, aboutSec.node, resetSec.node);",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("defaults.js does not add the Factory reset section after the foot of the tab: lacks %s", want)
+		}
 	}
 	// The button is held while Commander is busy, like the others, and the
 	// guard against asking twice covers it: every request goes through
@@ -1528,7 +1538,7 @@ func TestPagesLeaveTheProgressToTheDialog(t *testing.T) {
 			t.Errorf("defaults.js still has %s", bad)
 		}
 	}
-	if !strings.Contains(js, "add(node, problem, aboutSec.node, toRow, toAsk.box,") {
+	if !strings.Contains(js, "add(aboutSec.card, toRow, toAsk.box,") {
 		t.Errorf("defaults.js keeps room between the card and its first button")
 	}
 	for name, lines := range map[string][2]string{
