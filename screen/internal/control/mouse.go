@@ -403,7 +403,7 @@ func (s *Service) mouseEntry() deviceInfo {
 	}
 	e := deviceInfo{ID: mouse.ID, Name: s.deviceName(mouse.ID, mouseProduct), Known: known, Connected: s.mouseConnected}
 	if s.d.Modules != nil && s.d.Modules.Known(mouse.ID) {
-		// A device module's entry carries its line and colour.
+		// A device module's entry carries its line and color.
 		e.Status, e.Tone = "not connected", "warm"
 		if e.Connected {
 			e.Status, e.Tone = "connected", "ok"

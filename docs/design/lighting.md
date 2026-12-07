@@ -7,10 +7,10 @@ acceptance pending. Builds on [`screen-app.md`](screen-app.md).
 ## Intent
 
 The keyboard should light the way I want per profile, static or animated, and
-react to what I do: a colour wave or a slow breathing glow as the base, a
-ripple of colour running out from every key I press, and on the Star Citizen
+react to what I do: a color wave or a slow breathing glow as the base, a
+ripple of color running out from every key I press, and on the Star Citizen
 profile lights that follow ship states (landing gear, quantum, shields). Some
-keys, WASD first of all, must always stay lit in a fixed colour so they can be
+keys, WASD first of all, must always stay lit in a fixed color so they can be
 found in the dark, whatever the effect does.
 
 New effects must be easy to add. Everything has to be settable from the
@@ -20,12 +20,12 @@ effect describes its own settings.
 ## Goals
 
 - Per profile, a stack of lighting layers, from bottom to top:
-  1. **Base**: one colour, a colour wave, or breathing.
-  2. **Ripple**: on each key press a ring of colour runs out from that key
+  1. **Base**: one color, a color wave, or breathing.
+  2. **Ripple**: on each key press a ring of color runs out from that key
      over the keyboard and fades; the rest of the keyboard shows the base.
   3. **States**: named on/off states (gear, quantum, shields) that light
-     chosen keys in a colour while on.
-  4. **Fixed keys**: chosen keys always in a fixed colour (WASD), on top of
+     chosen keys in a color while on.
+  4. **Fixed keys**: chosen keys always in a fixed color (WASD), on top of
      everything.
 - `kb7screen run` streams the result to the keyboard and follows profile
   switches, the keyboard's brightness, and the RGB on/off button.
@@ -66,10 +66,10 @@ report `0x11`", "LED map" and "Device notifications":
 
 | What | Fact |
 |---|---|
-| Live colours | `a1` frames on interface 1 (`0x0d` out, `0x85` acknowledgement in): six 64-byte frames `a1 <bank 1-6> <len>` + 60 bytes, length `68 01` (360) on bank 1 only. The 360-byte payload is seven 48-byte blocks of R[16] G[16] B[16] (112 LEDs) followed by 24 bytes; those were all zero in every Swarm II frame of `03-rgb-perkey-esc-1040c0-1` |
+| Live colors | `a1` frames on interface 1 (`0x0d` out, `0x85` acknowledgement in): six 64-byte frames `a1 <bank 1-6> <len>` + 60 bytes, length `68 01` (360) on bank 1 only. The 360-byte payload is seven 48-byte blocks of R[16] G[16] B[16] (112 LEDs) followed by 24 bytes; those were all zero in every Swarm II frame of `03-rgb-perkey-esc-1040c0-1` |
 | Rate | Swarm II sends 20 Hz; our own 30 Hz stream rendered without lost frames. The keyboard shows the most recent frame |
-| Stored colours | report `0x11`, 348 bytes, written as a feature report; with nobody streaming, a written table appears and stays. Header bytes 3 and 7 unknown, byte 6 brightness |
-| Brightness | the host scales the colours it streams. Fn + Up/Down: the keyboard reports the new level as `03 00 0c <percent>` (only after `0x0e`, which `run` writes) in steps of ten from 20 to 100. The exact curve Swarm II uses is unknown; nine points are known |
+| Stored colors | report `0x11`, 348 bytes, written as a feature report; with nobody streaming, a written table appears and stays. Header bytes 3 and 7 unknown, byte 6 brightness |
+| Brightness | the host scales the colors it streams. Fn + Up/Down: the keyboard reports the new level as `03 00 0c <percent>` (only after `0x0e`, which `run` writes) in steps of ten from 20 to 100. The exact curve Swarm II uses is unknown; nine points are known |
 | RGB on/off | the keyboard switches its LEDs off and on itself and reports `03 00 11 <off>` |
 | Key positions | LED index of 94 keys and lights, rows of fourteen; Escape is 0, WASD are 30, 43, 44, 45, H and J are 48 and 49 |
 | Key presses | the keyboard sends ordinary keyboard reports to the operating system; not read by our code so far |
@@ -196,13 +196,13 @@ type Spec struct {
 }
 ```
 
-- `Frame` holds 112 colours with alpha per LED; layers are composed bottom to
+- `Frame` holds 112 colors with alpha per LED; layers are composed bottom to
   top with straight alpha, so an effect that only touches a few keys leaves
   the rest of the layer below visible.
 - `Input` carries the key presses since the last frame (LED index and time)
   and the current states, so effects stay pure functions of time and input
   and can be tested without a keyboard.
-- Setting kinds: colour, colour list, number with range, choice (e.g.
+- Setting kinds: color, color list, number with range, choice (e.g.
   direction), key list, duration. That list is what a GUI has to draw.
 - Each LED has a position in key units (from the LED map's rows of fourteen,
   with the real offsets of the rows and the wider keys), used by the wave and
@@ -258,14 +258,14 @@ Nothing about the keys is stored or logged.
   profile's layers at its `fps`; on `03 00 01 <profile>` switch to that
   profile's layers at the next frame.
 - Brightness: start from the active profile's `0x11` byte 6 (once measured,
-  otherwise 100 %), follow `03 00 0c`, and scale every colour with
+  otherwise 100 %), follow `03 00 0c`, and scale every color with
   `v x percent / 100`. Whether the level is per profile is not known; `run`
   reads byte 6 again after every profile switch (one selector read on the
   feature interface, not on the stream's) and falls back to the last level if
   that read fails.
 - When the stream stops (Ctrl+C, closing the keyboard for Swarm II, a switch
   to a profile without `[light]`), `run` sends one last frame: the stored
-  `0x11` colours of the profile that is (or, after a switch, becomes) active,
+  `0x11` colors of the profile that is (or, after a switch, becomes) active,
   scaled by the brightness like the stream, because the keyboard keeps the
   last frame streamed (measurement 1). The table is read with the brightness
   in the selector read after each profile switch and kept until the keyboard

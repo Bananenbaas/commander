@@ -156,7 +156,7 @@ Drawn in `picture.go` with Go's standard library: 96 x 96 pixels, red
 digits from a built-in table of 5 by 7 cells of 8 pixels. They do not look
 the same mirrored or turned, so "upright" has one answer. The picture is
 turned 180 degrees and encoded with `image/jpeg` at quality 90, which
-writes a baseline JPEG with 4:2:0 colour and no JFIF header.
+writes a baseline JPEG with 4:2:0 color and no JFIF header.
 
 ### The flow
 

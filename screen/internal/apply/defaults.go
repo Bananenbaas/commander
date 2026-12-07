@@ -131,7 +131,7 @@ func hasSnapshot(dir string) bool {
 // profile names, and after a type table the keyboard did not redraw for, no
 // switch follows. The profiles done before it stay released, so the ledger
 // is true after a failure, and WriteDefaults can be run again: it writes
-// what the keyboard does not hold yet. A cancelled ctx stops it only before
+// what the keyboard does not hold yet. A canceled ctx stops it only before
 // a profile of either pass or before the names, never within a profile; it
 // then returns ErrStopped.
 //
@@ -283,7 +283,7 @@ func writeScreen(kb screenKeyboard, want *proto.Table0d) (sent bool, err error) 
 // note.
 //
 // A snapshot that does not load is an error, and nothing is written or
-// forgotten then. Going to rest afterwards is the caller's.
+// forgotten then. Going to rest afterward is the caller's.
 func RestoreDefaults(ctx context.Context, kb Keyboard, l *ledger.Ledger, save func() error, dir string, info defaults.Info, doubt bool, active int) (Report, error) {
 	rep := Report{On: NoProfile}
 	s, have, err := defaults.Resolve(dir, !l.Untouched())

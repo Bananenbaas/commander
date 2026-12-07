@@ -78,7 +78,7 @@
 
     // saved is what the configuration folder holds: the brightness, the
     // lock picture and the part of it that shows (lockZoom, lockX and
-    // lockY; null: Fit, the centre).
+    // lockY; null: Fit, the center).
     function saved() {
       var p = pad();
       return {
@@ -334,7 +334,7 @@
         if (cropPreview.setPointerCapture) {
           cropPreview.setPointerCapture(e.pointerId);
         }
-        lockDrag = { x0: e.clientX, y0: e.clientY, from: L.cropCentre(f, s.lockZoom, s.lockX, s.lockY), at: null, timer: null };
+        lockDrag = { x0: e.clientX, y0: e.clientY, from: L.cropCenter(f, s.lockZoom, s.lockX, s.lockY), at: null, timer: null };
         L.dragSignal(true);
       });
       cropPreview.addEventListener("pointermove", function (e) {
@@ -381,11 +381,11 @@
         }
         e.preventDefault();
         var step = e.shiftKey ? 10 : 1;
-        placeLock(L.cropMove(f, s.lockZoom, L.cropCentre(f, s.lockZoom, s.lockX, s.lockY), dx * step, dy * step));
+        placeLock(L.cropMove(f, s.lockZoom, L.cropCenter(f, s.lockZoom, s.lockX, s.lockY), dx * step, dy * step));
       });
     }
 
-    // placeLock makes at the point of the lock picture shown at the centre.
+    // placeLock makes at the point of the lock picture shown at the center.
     function placeLock(at) {
       if (!at) {
         return;
@@ -481,7 +481,7 @@
       api.call("__pickPicture").then(function (res) {
         var path = res && typeof res.path === "string" ? res.path : "";
         if (!path) {
-          return null; // cancelled
+          return null; // canceled
         }
         return api.call("importPicture", { path: path, kind: "lock" });
       }).then(function (res) {
@@ -535,7 +535,7 @@
       dirtyChanged();
     }
 
-    // noCrop puts the lock picture back to Fit, centred.
+    // noCrop puts the lock picture back to Fit, centered.
     function noCrop(d) {
       d.lockZoom = null;
       d.lockX = null;

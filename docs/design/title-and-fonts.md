@@ -48,7 +48,7 @@ missed on the KB7 too, as were fonts of the user's own.
 
 ## Fonts that ship with Commander
 
-All under the SIL Open Font License, with the licence text next to each:
+All under the SIL Open Font License, with the license text next to each:
 Barlow Condensed SemiBold (the default, already in Commander), Orbitron,
 Rajdhani, Share Tech Mono. Downloaded from the Google Fonts repository on
 GitHub, each file named with its size before downloading.
@@ -57,7 +57,7 @@ Fonts a user adds are the user's own responsibility (decided on
 
 ## Stored
 
-Per button in the layout file: `title_x`, `title_y` (the title's centre, as
+Per button in the layout file: `title_x`, `title_y` (the title's center, as
 a fraction of the picture's width and height, 0 to 1; absent means the
 default place), `title_size` (`small`, `medium`, `large`; absent means
 medium), `font` (a built-in font's name, or a path relative to the

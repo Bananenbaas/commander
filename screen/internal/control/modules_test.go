@@ -34,7 +34,7 @@ func moduleService(t *testing.T, dir string, off bool) (*Service, *module.Regist
 	return newService(t, d), reg, &reloads
 }
 
-// TestPadEntryLine: the DisplayPad's entry carries its line and colour,
+// TestPadEntryLine: the DisplayPad's entry carries its line and color,
 // the sidebar's words for a device module.
 func TestPadEntryLine(t *testing.T) {
 	s, _, _ := moduleService(t, writeFolder(t), false)

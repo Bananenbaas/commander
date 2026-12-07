@@ -14,7 +14,7 @@ import (
 )
 
 // useTestKey points the package at a scratch key under HKCU instead of the
-// real Run key, and removes it afterwards.
+// real Run key, and removes it afterward.
 func useTestKey(t *testing.T) {
 	t.Helper()
 	path := fmt.Sprintf(`Software\Commander-autostart-test-%d-%d`, os.Getpid(), time.Now().UnixNano())

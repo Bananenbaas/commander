@@ -126,7 +126,7 @@ func sameChord(a, b action.Chord) bool {
 }
 
 // keysStopped notes that the key channel closed. It is called once, as the
-// channel is no longer read afterwards.
+// channel is no longer read afterward.
 func (l *loop) keysStopped() {
 	l.keys = nil
 	l.logf("key input stopped; ripple and key toggles are off until run restarts")
@@ -149,7 +149,7 @@ func (l *loop) drainKeys() {
 	}
 }
 
-// idle waits for d or until ctx is cancelled, passing key events to the
+// idle waits for d or until ctx is canceled, passing key events to the
 // engine meanwhile.
 func (l *loop) idle(ctx context.Context, d time.Duration) {
 	if l.keys == nil {
@@ -334,12 +334,12 @@ func (l *loop) readLights() error {
 	case errors.Is(err, device.ErrDisconnected) || errors.Is(err, device.ErrClosed):
 		return err
 	case err != nil:
-		colours := "using the last lit profile's colours"
+		colors := "using the last lit profile's colors"
 		if l.stored[l.active] != nil {
-			colours = "the stored lighting read before"
+			colors = "the stored lighting read before"
 		}
 		l.logOnce(&l.brightMsg, fmt.Sprintf("reading the stored lighting of profile %d: %v; keeping the last brightness and %s",
-			l.active, err, colours))
+			l.active, err, colors))
 		return nil
 	}
 	l.brightMsg = ""

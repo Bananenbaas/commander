@@ -26,7 +26,7 @@ action: Commander has to run for the buttons to show and to work.
 - A DisplayPad page with, per game profile (Desktop, StarCitizen, DayZ, and
   any new one), twelve buttons in two rows of six, as on the pad.
 - A button is made and edited as a KB7 screen button is: title, label,
-  colour, symbol or picture, and its steps (press keys, wait, start a
+  color, symbol or picture, and its steps (press keys, wait, start a
   program, open a website, with Hold while touched where it applies). The
   editor of the KB7's Buttons tab is used for it.
 - When the game profile changes (a game starts or ends), Commander sends

@@ -144,7 +144,7 @@ func (l *Listener) connect(h windows.Handle) error {
 	}
 	defer windows.CloseHandle(ev)
 	// Every return below happens after the operation has completed or was
-	// cancelled and waited for, so ov can then be dropped.
+	// canceled and waited for, so ov can then be dropped.
 	ov := &windows.Overlapped{HEvent: ev}
 	l.mu.Lock()
 	l.pending[ov] = struct{}{}

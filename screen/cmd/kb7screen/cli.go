@@ -48,7 +48,7 @@ Commands:
   run <config>                   carry out the buttons' actions until stopped
                                  with Ctrl+C
   background <image>             upload a PNG or JPEG as the screen background
-                                 (about 30 s); choose it afterwards on the
+                                 (about 30 s); choose it afterward on the
                                  KB7's own background settings
   clear-launchers <config> --profile N
                                  empty the application, website and

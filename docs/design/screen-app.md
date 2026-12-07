@@ -36,7 +36,7 @@ just no longer manages the screen buttons.
   and back when it ends.
 - One executable for Windows, and the same code built for Linux. Nothing to
   install besides the executable.
-- A built-in simple button style (coloured frame with a cut corner, a symbol,
+- A built-in simple button style (colored frame with a cut corner, a symbol,
   the title in a condensed font), and own PNG pictures as an alternative.
 
 ## Non-goals for now
@@ -114,7 +114,7 @@ Further constraints:
 - **The picture area is 142 pixels wide**, a little narrower than a grid cell
   (about 160), so these buttons stand slightly apart.
 - **Fonts.** The title font is bundled with the program and must be under a
-  licence that allows that: Barlow Condensed (SIL Open Font License).
+  license that allows that: Barlow Condensed (SIL Open Font License).
   Bahnschrift, used in the trial, is part of Windows and cannot be bundled.
 - **Linux is not measured.** The plan there is `/dev/hidraw*` for the keyboard
   and `/dev/uinput` for keystrokes, which needs udev rules.
@@ -346,12 +346,12 @@ path has not been replayed yet and must be tested before it is relied on.
   II's uploads and the confirmed test pictures.
 - Built-in style, as in the trial on the keyboard (rendered 4x and box-filtered
   down; coordinates in the 142 x 148 picture):
-  - frame: box from (12, 3) to (130, 111), 4-px stroke in the button's colour,
+  - frame: box from (12, 3) to (130, 111), 4-px stroke in the button's color,
     lower-right corner cut by 20 px, with two accent bands outside the cut at
     5-9 and 13-17 px from it
   - inside of the frame: black at 82% opacity
-  - symbol: inside the frame, in the button's colour
-  - title: white, Barlow Condensed SemiBold, 23 px, centred in the band from
+  - symbol: inside the frame, in the button's color
+  - title: white, Barlow Condensed SemiBold, 23 px, centered in the band from
     y = 114 to 146, with a black outline of radius 2 px at 90% opacity
   - a title that does not fit is set smaller, down to 17 px; if it still does
     not fit, apply refuses with a message. Titles are never cut.

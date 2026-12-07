@@ -568,7 +568,7 @@ func TestFullUploadsEverything(t *testing.T) {
 	rep := mustApply(t, f, cfg, l, true)
 	checkCalls(t, f, n, "notify, read29 1, read25 1, fresh 1, upload 1, upload 2, write25 1, redraw 1")
 	sameOwners(t, "Uploaded", rep.Uploaded, []ledger.Owner{own(1, 3), own(1, 4)})
-	// The ledger knows the pictures again afterwards.
+	// The ledger knows the pictures again afterward.
 	n = len(f.calls)
 	mustApply(t, f, cfg, l, false)
 	if got := f.since(n); strings.Contains(got, "upload") {

@@ -51,7 +51,7 @@ func Background(src image.Image) (full, thumb []byte, err error) {
 }
 
 // coverRect is where an sw x sh image goes, scaled uniformly, so that it
-// covers a w x h area centred on it; the parts outside the area are cut off.
+// covers a w x h area centered on it; the parts outside the area are cut off.
 func coverRect(sw, sh, w, h int) image.Rectangle {
 	nw, nh := w, h
 	if sw*h > sh*w { // wider than the area: height limits, sides are cut

@@ -77,7 +77,7 @@ jobs:
             -o ../dist/commander-writetest.exe ./cmd/writetest
           GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="${ldflags}" \
             -o ../dist/kb7screen-linux-amd64 ./cmd/kb7screen
-          # The title fonts are built into the executables; their licences
+          # The title fonts are built into the executables; their licenses
           # ship with them, as the SIL Open Font License asks.
           cp ../LICENSE ../dist/LICENSE.txt
           cp internal/picture/fonts/OFL.txt ../dist/OFL-BarlowCondensed.txt
@@ -191,11 +191,11 @@ jobs:
           path: dist
           merge-multiple: true
 
-      # Fewer loose files in a release: the licence texts go into one zip,
+      # Fewer loose files in a release: the license texts go into one zip,
       # the command line for both systems into another. Both are flat, with
       # no folder inside. Artifacts do not keep file modes, so the Linux
       # executable gets its bit back before zip stores it. The Setup and
-      # the portable zip already hold their own licence texts.
+      # the portable zip already hold their own license texts.
       - name: Pack
         working-directory: dist
         run: |
@@ -203,7 +203,7 @@ jobs:
             OFL-Rajdhani.txt OFL-ShareTechMono.txt THIRD-PARTY-NOTICES.txt
           chmod 755 kb7screen-linux-amd64
           # The fonts are built into the command line too, so their
-          # licences travel in its zip as well.
+          # licenses travel in its zip as well.
           zip -X kb7screen-cli.zip kb7screen-windows-amd64.exe kb7screen-linux-amd64 \
             LICENSE.txt OFL-BarlowCondensed.txt OFL-Orbitron.txt \
             OFL-Rajdhani.txt OFL-ShareTechMono.txt THIRD-PARTY-NOTICES.txt

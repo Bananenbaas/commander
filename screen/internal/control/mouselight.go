@@ -11,7 +11,7 @@ import (
 )
 
 // The G703's lighting as the window sees it: per zone, the logo and the
-// scroll wheel, an effect with a colour, a speed and a brightness.
+// scroll wheel, an effect with a color, a speed and a brightness.
 
 // The effects of a zone in the calls. A mode the mouse holds that
 // Commander does not know is "other" and is kept as read.
@@ -23,7 +23,7 @@ const (
 	effectOther     = "other"
 )
 
-// The speeds the window offers, in whole seconds: a colour cycle 1 to 20,
+// The speeds the window offers, in whole seconds: a color cycle 1 to 20,
 // a breathing 1 to 10.
 const (
 	cycleMinMs  = 1000
@@ -40,14 +40,14 @@ const (
 	zoneBrightness = 100
 )
 
-// zoneOut is a zone as the window sees it. One colour has no brightness
-// of its own in the mouse: its brightness scales the colour, and a colour
+// zoneOut is a zone as the window sees it. One color has no brightness
+// of its own in the mouse: its brightness scales the color, and a color
 // read is shown at full strength with the brightness that gives it. A
-// colour cycle and a breathing have an intensity, which is the brightness.
+// color cycle and a breathing have an intensity, which is the brightness.
 type zoneOut struct {
 	Effect     string `json:"effect"`
 	Color      string `json:"color"`      // "#RRGGBB"
-	PeriodMs   int    `json:"periodMs"`   // one colour cycle or one breath
+	PeriodMs   int    `json:"periodMs"`   // one color cycle or one breath
 	Brightness int    `json:"brightness"` // 1 to 100
 }
 
@@ -130,7 +130,7 @@ func (z zoneIn) same(held zoneOut) bool {
 // led turns the window's zone into an LED entry. held is the entry the
 // zone holds in base: a zone the window leaves as it is keeps it byte for
 // byte, "other" included, and so does a breathing's waveform. A changed
-// colour cycle takes a speed of whole seconds from 1 to 20, a changed
+// color cycle takes a speed of whole seconds from 1 to 20, a changed
 // breathing 1 to 10, or the speed held in that effect; the brightness is
 // 1 to 100 and is written as it is, also 100. A changed breathing has
 // waveform 00, libratbag's default.
@@ -147,7 +147,7 @@ func (z zoneIn) led(held g703.LED) (g703.LED, error) {
 	case effectColor:
 		r, g, b, ok := parseColor(z.Color)
 		if !ok {
-			return g703.LED{}, fmt.Errorf("%w: the colour %q", errValue, z.Color)
+			return g703.LED{}, fmt.Errorf("%w: the color %q", errValue, z.Color)
 		}
 		scale := func(c byte) byte {
 			return byte((int(c)*z.Brightness + 50) / 100)
@@ -156,13 +156,13 @@ func (z zoneIn) led(held g703.LED) (g703.LED, error) {
 	case effectCycle:
 		keep := held.Mode == g703.LEDCycle && z.PeriodMs == int(held.PeriodMs)
 		if !keep && (z.PeriodMs < cycleMinMs || z.PeriodMs > cycleMaxMs || z.PeriodMs%1000 != 0) {
-			return g703.LED{}, fmt.Errorf("%w: a colour cycle of %d ms", errValue, z.PeriodMs)
+			return g703.LED{}, fmt.Errorf("%w: a color cycle of %d ms", errValue, z.PeriodMs)
 		}
 		return g703.LED{Mode: g703.LEDCycle, PeriodMs: uint16(z.PeriodMs), Intensity: byte(z.Brightness)}, nil
 	case effectBreathing:
 		r, g, b, ok := parseColor(z.Color)
 		if !ok {
-			return g703.LED{}, fmt.Errorf("%w: the colour %q", errValue, z.Color)
+			return g703.LED{}, fmt.Errorf("%w: the color %q", errValue, z.Color)
 		}
 		keep := held.Mode == g703.LEDBreathing && z.PeriodMs == int(held.PeriodMs)
 		if !keep && (z.PeriodMs < breathMinMs || z.PeriodMs > breathMaxMs || z.PeriodMs%1000 != 0) {

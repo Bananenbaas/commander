@@ -11,17 +11,17 @@ const (
 	lightBlock      = 48
 	lightBanks      = 6
 	lightPerFrame   = 60
-	lightColours    = 7 * lightBlock // the colour bytes, before the zero tail
+	lightColors    = 7 * lightBlock // the color bytes, before the zero tail
 
 	// Len11 is the length of report 0x11 as GetFeature returns it.
 	Len11     = 348
-	colours11 = 10 // where the colours start in report 0x11
+	colors11 = 10 // where the colors start in report 0x11
 )
 
-// LightPayload is the 360 byte colour payload of one lighting update.
+// LightPayload is the 360 byte color payload of one lighting update.
 type LightPayload [LightPayloadLen]byte
 
-// SetLED sets the colour of LED led. LEDs outside the payload are ignored.
+// SetLED sets the color of LED led. LEDs outside the payload are ignored.
 func SetLED(p *LightPayload, led int, r, g, b byte) {
 	if led < 0 || led >= LightPayloadLen/lightBlock*16 {
 		return
@@ -52,23 +52,23 @@ func IsLightAck(fr [64]byte, bank byte) bool { return fr[0] == 0x32 && fr[1] == 
 func IsLightLate(fr [64]byte) bool { return fr[0] == 0x32 && fr[1] == 0xff }
 
 // Lights11 parses report 0x11, given as GetFeature returns it (report ID
-// first): the stored colours, bytes 10 to 345, in the layout of the a1
+// first): the stored colors, bytes 10 to 345, in the layout of the a1
 // payload's first 336 bytes (the 24-byte tail stays zero), and the brightness
-// percentage, byte 6. The colours are as configured, not scaled by the
+// percentage, byte 6. The colors are as configured, not scaled by the
 // brightness.
 func Lights11(b []byte) (*LightPayload, int, error) {
 	t, err := ParseTable11(b)
 	if err != nil {
 		return nil, 0, err
 	}
-	return t.Colours(), t.Brightness(), nil
+	return t.Colors(), t.Brightness(), nil
 }
 
 // brightness11 is where report 0x11 holds the brightness percentage.
 const brightness11 = 6
 
 // Table11 is report 0x11, a profile's stored lighting: byte 3 the profile,
-// byte 6 the brightness in percent, the colours from byte 10 and a 16-bit
+// byte 6 the brightness in percent, the colors from byte 10 and a 16-bit
 // little-endian sum of the other bytes at the end. The bytes it does not
 // interpret are kept as read.
 type Table11 struct{ b [Len11]byte }
@@ -93,18 +93,18 @@ func ParseTable11(b []byte) (*Table11, error) {
 // Profile is the profile the table belongs to.
 func (t *Table11) Profile() byte { return t.b[3] }
 
-// Colours returns the stored colours in the layout of a LightPayload; the
+// Colors returns the stored colors in the layout of a LightPayload; the
 // 24-byte tail is zero.
-func (t *Table11) Colours() *LightPayload {
+func (t *Table11) Colors() *LightPayload {
 	p := new(LightPayload)
-	copy(p[:lightColours], t.b[colours11:colours11+lightColours])
+	copy(p[:lightColors], t.b[colors11:colors11+lightColors])
 	return p
 }
 
-// SetColours stores the colours of p; its 24-byte tail is not part of the
+// SetColors stores the colors of p; its 24-byte tail is not part of the
 // table.
-func (t *Table11) SetColours(p *LightPayload) {
-	copy(t.b[colours11:colours11+lightColours], p[:lightColours])
+func (t *Table11) SetColors(p *LightPayload) {
+	copy(t.b[colors11:colors11+lightColors], p[:lightColors])
 }
 
 // Brightness is the stored brightness in percent.

@@ -73,7 +73,7 @@ and a test pins the list:
 | `0x1b04` reprogrammable controls | 0 (count), 1 (control info) |
 | `0x2201` adjustable DPI | 0 (sensor count), 1 (DPI list), 2 (current DPI) |
 | `0x8060` report rate | 0 (rate list), 1 (current rate) |
-| `0x8070` colour LED effects | 0 (info) and the zone info function as libratbag names it; the implementation checks the number there |
+| `0x8070` color LED effects | 0 (info) and the zone info function as libratbag names it; the implementation checks the number there |
 | `0x8071` RGB effects | 0 (info of the device, each zone and each effect), as read on the G703 on 2026-12-01 |
 | `0x8100` onboard profiles | 0 (description), 2 (mode), 4 (current profile), 5 (memory read: the directory sector, then every sector it lists) |
 
@@ -176,7 +176,7 @@ reading several devices meant starting it again for each, and left a row of
 files. The page for a new issue already said "Device test report attached."
 while nothing said how to attach the file, so issues arrived without it.
 
-### Behaviour
+### Behavior
 
 - The list stays as it is. The question takes one number, several numbers
   with spaces between them (`1 3 5`), or `all` (any case, spaces around it
@@ -266,12 +266,12 @@ Kraken which of two places holds the firmware version, and whether it
 answers at all without its start messages), which is what adding the device
 to Commander needs first.
 
-### Sources and licences
+### Sources and licenses
 
-| Source | Licence | Used for |
+| Source | License | Used for |
 |---|---|---|
 | Elgato's HID documentation (docs.elgato.com/streamdeck/hid: General Reference and the Stream Deck XL page) | Vendor documentation, all rights reserved | Its facts: the report ids and the layout of the answers |
-| python-elgato-streamdeck (github.com/abcminiuser/python-elgato-streamdeck), node-elgato-stream-deck (github.com/Julusian/node-elgato-stream-deck), muesli/streamdeck (github.com/muesli/streamdeck) | Permissive (MIT; the first one's licence file is an HPND-style text) | Confirmation only: all three read report 05 with 32 bytes and take the version from byte 6 |
+| python-elgato-streamdeck (github.com/abcminiuser/python-elgato-streamdeck), node-elgato-stream-deck (github.com/Julusian/node-elgato-stream-deck), muesli/streamdeck (github.com/muesli/streamdeck) | Permissive (MIT; the first one's license file is an HPND-style text) | Confirmation only: all three read report 05 with 32 bytes and take the version from byte 6 |
 | Linux `drivers/hwmon/nzxt-kraken3.c` and its page docs.kernel.org/hwmon/nzxt-kraken3.html | GPL-2.0-or-later | The requests, the places of the values, the start messages and what they set |
 | liquidctl (github.com/liquidctl/liquidctl): `docs/developer/protocol/nzxt_x3-z3-2023.md` and `liquidctl/driver/kraken3.py` | GPL-3.0-or-later | Its facts only (the bytes of the requests, the places of the values, the limit of 12 reports); none of its code is copied, as GPL-3.0-or-later code cannot go into this GPL-2.0-or-later project |
 
@@ -341,7 +341,7 @@ handles all three products as one kind.
   one of the three requests followed by zeros is refused.
 - Privacy: no source names a serial number in these answers, and none rules
   it out. Of each answer the report shows only the bytes the summary uses
-  (the first two, by which the answer is recognised; for the firmware 3 to 5
+  (the first two, by which the answer is recognized; for the firmware 3 to 5
   and 17 to 19; for the status 15 to 19 and 23 to 25; for the screen 24 and
   26). Every other byte is written as `..`, and a line of the report says
   so.

@@ -11,7 +11,7 @@ with one heading level, no fixed place for labels, and a different build of
 the same subject on each device. Lighting is the worst of them, and its
 Advanced view differs from its Simple view in layout, wording and controls.
 
-The controls themselves (switches, segments, colour swatches, sliders, the
+The controls themselves (switches, segments, color swatches, sliders, the
 cut-corner buttons, the pictures on the screen buttons) work well and stay.
 What changes is the structure of a page, the type scale and the spacing.
 
@@ -131,12 +131,12 @@ cut-corner buttons for a commit (Save, Discard), the profile chips, the
 key caps. Headings, labels and card titles are in ordinary letters.
 
 Buttons have two ranks. The cut-corner button is for the actions that
-commit. Everything that helps (Add colour, Record key, Choose symbol,
+commit. Everything that helps (Add color, Record key, Choose symbol,
 Rename) is the small button. An action that destroys (Remove lighting,
 Delete, Remove of a layer or a key state) is a small red text at the edge
 of its card, never a large button among the options.
 
-Both themes keep working; the values above are sizes, not colours.
+Both themes keep working; the values above are sizes, not colors.
 
 ### Smaller windows
 
@@ -156,19 +156,19 @@ Commander allows; the measurements are under "As built".
   shows in both situations.
 - Dock, in use:
   - **Lighting**: the four parts as rows, each with its name, a one-line
-    summary (colour dots and the effect, the keys, the names of the key
+    summary (color dots and the effect, the keys, the names of the key
     states) and, for the three extras, its switch. "Remove lighting" at
     the foot of this card.
   - **Effect**: the choices for the selected part as tiles. For Base
-    effect: One colour, Wave, Breathing, Off.
+    effect: One color, Wave, Breathing, Off.
   - **The choice's own card**, named after it ("Wave"): its settings and
     nothing else.
 - Key states: the middle card is the list of key states with "Add key
   state", the right card the selected one (Name, Key, Where it shows,
-  Colour), with Remove in its head. The list scrolls inside its card from
+  Color), with Remove in its head. The list scrolls inside its card from
   about five.
 - Dock, when Commander is not running: one card with "A still of this
-  lighting" or "One colour", and the colour. The cards are as high as
+  lighting" or "One color", and the color. The cards are as high as
   their content.
 - The hint for picking keys on the picture stands in the tools row while
   picking is on.
@@ -186,11 +186,11 @@ The same page: same stage, same three cards in the same places.
   are not offered.
 - **The layer's own card**: its settings, with Remove in its head.
 - The same control for the same thing as in Simple view: the row of
-  colours, Speed from Slow to Fast, Direction, and "Where it shows" with
+  colors, Speed from Slow to Fast, Direction, and "Where it shows" with
   "Pick keys on the picture" and the keys below it or "Everywhere".
-- The same words as in Simple view: Colour and Colours; Key for the key
+- The same words as in Simple view: Color and Colors; Key for the key
   that flips a state; Highlight keys for the layer that lights keys in one
-  colour; "Colour while the state is on".
+  color; "Color while the state is on".
 - Removed: the marks "Required", "Default" and "Use default" beside each
   field and the line of explanation from the lighting engine under each
   field. A layer that lacks a value says so on its row.
@@ -218,7 +218,7 @@ The same page: same stage, same three cards in the same places.
   selected button with "Reset title position", "Copy to...", "Move to..."
   and Delete.
 - Cards: **the selected button** (Title, Title size, Font, the look, the
-  colour, the symbol), **When tapped** (the steps; the controls for
+  color, the symbol), **When tapped** (the steps; the controls for
   moving and removing show on the selected step; the list scrolls inside
   the card from about five steps), **Options** (Hold while touched, Hold
   to confirm, Flips lighting state).
@@ -244,15 +244,15 @@ Every text that is not in this table stays as it is in the window today.
 |---|---|---|
 | KB7 Lighting, situation switch | In use | new on the KB7 (the G703 has it) |
 | KB7 Lighting, first card | Lighting | new heading |
-| KB7 Lighting, summary of Ripple | 1 colour / 3 colours | new |
+| KB7 Lighting, summary of Ripple | 1 color / 3 colors | new |
 | KB7 Lighting, summary of Key states | the names, or "6 key states" from four | new |
 | KB7 Lighting, summary of a part or layer on all keys | Everywhere | existing word, new place |
 | KB7 Lighting, card when Commander is not running | Shows | new heading |
 | Advanced, beside Layers | Top first | replaces "The top layer covers the ones below it. Drag a layer, or use Up and Down, to change the order.", which becomes its tooltip |
-| Advanced, layer kind | Highlight keys | replaces "Keys in one colour" |
-| Advanced, labels | Colour, Colours | replace Color, Colors |
+| Advanced, layer kind | Highlight keys | replaces "Keys in one color" |
+| Advanced, labels | Color, Colors | replace Color, Colors |
 | Advanced, key state | Key | replaces Toggle |
-| Advanced, key state | Colour while the state is on | replaces "Colour while on." |
+| Advanced, key state | Color while the state is on | replaces "Color while on." |
 | Advanced, Length of a wave | Short, Long | new ends of the slider |
 | Advanced | (removed) Required, Default, Use default | removed |
 | Advanced, a layer that lacks a value | Needs a fix | new |
@@ -364,19 +364,19 @@ the page and is not saved.
   in a strip along its lower edge, in both situations.
 - The dock, in use. "Lighting" holds the four parts as rows: the name, the
   summary, and for the three extras a switch, which replaces the tick box.
-  The summary is the colours as dots and the effect for Base effect,
-  "1 colour" or "3 colours" for Ripple, the keys as key caps for Highlight
+  The summary is the colors as dots and the effect for Base effect,
+  "1 color" or "3 colors" for Ripple, the keys as key caps for Highlight
   keys ("Everywhere" when they are all keys, "No keys yet" when there are
   none), and for Key states their names, or "6 key states" from four.
   "Remove lighting" is at the card's foot. "Effect" holds the four choices
-  as tiles, each with a bar in the colours it has or would get. The third
+  as tiles, each with a bar in the colors it has or would get. The third
   card is named after the choice and holds its settings.
-- Key states. The middle card is the list, each state with its colour, its
+- Key states. The middle card is the list, each state with its color, its
   name and its key, and "Add key state" under it. The right card is named
   after the selected state, with "Remove" in its head and Name, Key, Where
-  it shows and Colour under each other.
+  it shows and Color under each other.
 - The dock, when Commander is not running: one card "Shows" with the two
-  choices and, for One colour, the colour. It is as high as its content.
+  choices and, for One color, the color. It is as high as its content.
 - No lighting set: the dock holds the card with its line and "Set
   lighting". The situation switch stays, the view switch is not shown.
 - The lines. The bar with the lines after a save, about a change outside
@@ -466,7 +466,7 @@ kept in the page and is not saved.
   own.
 - Layers. A row per layer, top first, as a part of the simple view: the
   grip, the name over its summary, and the switch. The summary is the
-  colours as dots, the name of a key state, and where it shows: the keys
+  colors as dots, the name of a key state, and where it shows: the keys
   as key caps, "Everywhere", or "No keys yet" for a kind that lights only
   keys. A layer that is switched off says "Off", one that misses a value or
   has a line from Commander says "Needs a fix" in red, with a red edge.
@@ -474,8 +474,8 @@ kept in the page and is not saved.
   reorders. "Top first" stands beside the heading, with the old sentence
   as its tooltip. "Add layer" and "Remove lighting" are at the foot; the
   list scrolls inside the card from about five layers.
-- Effect. The kinds as tiles, in the order One colour, Highlight keys,
-  Wave, Breathing, Ripple, Key state, each with a bar in its colours. For a
+- Effect. The kinds as tiles, in the order One color, Highlight keys,
+  Wave, Breathing, Ripple, Key state, each with a bar in its colors. For a
   layer that exists, its tile shows as chosen and the others are disabled
   and dimmed. Under the tiles stands "Where it shows" for the selected
   layer: "Pick keys on the picture", under it the keys or "Everywhere"
@@ -491,21 +491,21 @@ kept in the page and is not saved.
   lighting without layers is always adding.
 - The layer's card, named after its kind, with "Remove" in its head. Each
   setting is a label over its control, as in the simple view. The row of
-  colours, the colour, Direction and "Where it shows" are the simple
+  colors, the color, Direction and "Where it shows" are the simple
   view's controls. A speed slider runs from Slow to Fast, on the same log
   scale as the simple view's for a speed that spans a wide range (the
   wave's and the ripple's), and the wave's length from Short to Long. A
   slider's exact value is a number field beside its label.
 - The words. The labels come from the names of the settings in the
   engine's declarations; the page maps `color`, `colors` and `toggle` to
-  Colour, Colours and Key and keeps every other name as it was. The kind
-  `fixed` is called Highlight keys. A key state's colour has "Colour while
+  Color, Colors and Key and keeps every other name as it was. The kind
+  `fixed` is called Highlight keys. A key state's color has "Color while
   the state is on" as its accessible name, as in the simple view.
 - Removed: "Required", "Default", "Use default" and the line of the engine
   under each field. The default stays in reach without them: a number
   field shows the default as its placeholder and emptying it leaves the
-  setting out, as before; an optional colour has "Remove" beside it (the
-  ripple's, which then shows "Add colour"), removing the last colour of an
+  setting out, as before; an optional color has "Remove" beside it (the
+  ripple's, which then shows "Add color"), removing the last color of an
   optional list leaves the list out, and an optional key has "No key". A
   choice keeps its list; picking the value the default has writes that
   value.
@@ -515,7 +515,7 @@ Where it differs from the text above:
 - "Where it shows" stands in the Effect card, under the tiles, as in the
   drawing, not in the layer's card. With it the layer's card holds only
   the effect's own settings, and the Effect card is not half empty.
-- The engine's description of a kind ("A colour gradient that travels
+- The engine's description of a kind ("A color gradient that travels
   across the keyboard.") is the tooltip of the layer card's heading, where
   it was a line under it: the removal names the lines under the fields,
   this one had the same look and took two to three lines of the card.
@@ -523,8 +523,8 @@ Where it differs from the text above:
 - "Off" stays on the row of a layer that is switched off, as it was. In the
   simple view an extra that is off cannot be selected; a layer can, so its
   row says why it shows nothing.
-- The engine's own text "Colour while on." is not changed: no line under a
-  field is shown any more, and the new words are the colour's accessible
+- The engine's own text "Color while on." is not changed: no line under a
+  field is shown any more, and the new words are the color's accessible
   name in the window, where the simple view has them.
 - "Remove lighting" is new in Advanced, as the design says; before, the
   lighting went only with its last layer, which still works.
@@ -549,7 +549,7 @@ card at 1150 x 1060: the layer's card for a wave (448 of 411 px), a key
 state with Hold, Start and Blink (513 of 411) and a ripple with its eight
 settings (717 of 411; 679 at 1600); the list of nine layers (534 of
 301). With the save bar the Effect card of a kind that lights only keys
-scrolls by up to 46 px, for its line about the picked keys. One colour,
+scrolls by up to 46 px, for its line about the picked keys. One color,
 Breathing and Highlight keys fit their cards. The simple view measures as
 in step 2.
 
@@ -565,8 +565,8 @@ and is not saved. The only new text is "Idle times".
   areas left and right of the middle line above an arc, the wheel, the DPI
   button behind it, the two side buttons, and the logo lamp as a plain dot.
   Nothing of it is taken from the maker. A lit lamp is filled with its
-  colour at its brightness (a colour cycle as a gradient); a lamp that is
-  off is drawn open. The selected part has a ring in the accent colour.
+  color at its brightness (a color cycle as a gradient); a lamp that is
+  off is drawn open. The selected part has a ring in the accent color.
 - The table. `MODELS` in `mousepic.js` holds per model where its buttons
   and lamps are, in the drawing's units (the outline is 194 by 326): an
   `area` for a main button, a `wheel`, a `top` button behind it, a `side`
@@ -578,7 +578,7 @@ and is not saved. The only new text is "Idle times".
 - The stage. The mouse in the middle of the card, at the same size and the
   same place across on both tabs, with each summary on the left or right
   and a line from the part to it. Summaries that would touch move as a
-  block, centred on their parts, so the lines fan out and never cross.
+  block, centered on their parts, so the lines fan out and never cross.
   The stage is 300 px high at the usual size, 264 to 312 px by the
   window's height. The summaries are the keyboard's way in: each is a
   button with the part's name, and the picture is hidden from screen
@@ -590,8 +590,8 @@ and is not saved. The only new text is "Idle times".
   the lamps of the chosen situation, each with its summary (effect, speed
   in words, brightness, joined by " · "; "Same as the logo" for a scroll
   wheel that follows it). The dock: Effect with the effects as tiles in
-  the KB7's order (One colour, Colour cycle, Breathing, Off), with "Same
-  as the logo" for the scroll wheel; the effect's own card (Colour, Speed,
+  the KB7's order (One color, Color cycle, Breathing, Off), with "Same
+  as the logo" for the scroll wheel; the effect's own card (Color, Speed,
   Brightness); Idle times with the two times over their explanation, in
   the third place in every situation. The line about Windows Dynamic
   Lighting stands under the dock.
@@ -658,7 +658,7 @@ selected is kept in the page and is not saved.
 - The selected button's card: its title, or the place's name for a button
   without one, with "Selected button" beside it. Its settings are rows of
   a label and a control: Shows (DisplayPad), Title, or Plugin, Value and
-  Text for a plugin value, Title size, Font, Look. The colours and the
+  Text for a plugin value, Title size, Font, Look. The colors and the
   symbol, or the own picture with Zoom, Fit, Fill and "Reset picture",
   take the card's width under the row of Look.
 - When tapped. The steps as tiles, as the parts of the Lighting tab;

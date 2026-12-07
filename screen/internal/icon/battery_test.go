@@ -13,7 +13,7 @@ import (
 // the gap.
 func barRoom(size int) image.Rectangle { return batteryShape(size).bar }
 
-// count counts the pixels of r in img that have colour c.
+// count counts the pixels of r in img that have color c.
 func count(img *image.NRGBA, r image.Rectangle, c color.NRGBA) int {
 	n := 0
 	for y := r.Min.Y; y < r.Max.Y; y++ {
@@ -26,7 +26,7 @@ func count(img *image.NRGBA, r image.Rectangle, c color.NRGBA) int {
 	return n
 }
 
-func TestBatteryBarColour(t *testing.T) {
+func TestBatteryBarColor(t *testing.T) {
 	cases := []struct {
 		percent  int
 		charging bool
@@ -52,12 +52,12 @@ func TestBatteryBarColour(t *testing.T) {
 }
 
 // The bar fills its room from the left with the level, in the level's
-// colour, and the rest of the room is the dark inside.
+// color, and the rest of the room is the dark inside.
 func TestDrawBatteryBar(t *testing.T) {
 	cases := []struct {
 		percent  int
 		charging bool
-		colour   color.NRGBA
+		color   color.NRGBA
 	}{
 		{95, false, BatteryFull},
 		{25, false, BatteryLow},
@@ -84,7 +84,7 @@ func TestDrawBatteryBar(t *testing.T) {
 					got := img.NRGBAAt(x, y)
 					exp := BatteryInside
 					if x-room.Min.X < want {
-						exp = c.colour
+						exp = c.color
 					}
 					if got != exp {
 						t.Fatalf("size %d, %d%% charging %v: pixel (%d,%d) %v, want %v", size, c.percent, c.charging, x, y, got, exp)
@@ -128,7 +128,7 @@ func TestDrawBatteryLevelsDiffer(t *testing.T) {
 	}
 }
 
-// A level that is not known is a grey outline without a bar.
+// A level that is not known is a gray outline without a bar.
 func TestDrawBatteryUnknown(t *testing.T) {
 	for _, size := range BatterySizes {
 		img := DrawBattery(size, -1, false)
@@ -138,10 +138,10 @@ func TestDrawBatteryUnknown(t *testing.T) {
 		}
 		b := batteryShape(size)
 		if got := img.NRGBAAt(b.body.Min.X, b.body.Min.Y); got != BatteryUnknown {
-			t.Errorf("size %d: outline %v, want grey", size, got)
+			t.Errorf("size %d: outline %v, want gray", size, got)
 		}
 		if got := img.NRGBAAt(size-1, (b.nub.Min.Y+b.nub.Max.Y)/2); got != BatteryUnknown {
-			t.Errorf("size %d: nub %v, want grey", size, got)
+			t.Errorf("size %d: nub %v, want gray", size, got)
 		}
 		if n := count(img, img.Bounds(), BatteryOutline); n != 0 {
 			t.Errorf("size %d: %d white pixels while the level is not known", size, n)

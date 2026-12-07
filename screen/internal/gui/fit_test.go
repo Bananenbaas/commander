@@ -74,7 +74,7 @@ func TestFitHeight(t *testing.T) {
 			rect{370, 140, 1550, 900}},
 		{"already as tall as the work area", 3000, rect{370, 0, 1550, 1040}, work, false,
 			rect{370, 0, 1550, 1040}},
-		{"maximised or sized by hand", 900, rect{370, 140, 1550, 900}, work, true,
+		{"maximized or sized by hand", 900, rect{370, 140, 1550, 900}, work, true,
 			rect{370, 140, 1550, 900}},
 		{"no height reported", 0, rect{370, 140, 1550, 900}, work, false,
 			rect{370, 140, 1550, 900}},

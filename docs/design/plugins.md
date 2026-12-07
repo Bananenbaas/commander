@@ -81,7 +81,7 @@ most 3 times in 5 minutes; after that it stays stopped with its status.
 The button editor (KB7 and DisplayPad) gets a choice "Shows": the title, as
 today, or a plugin value. For a plugin value: the plugin, the value, and a
 text with `{value}` in it (default `{value}`). Commander draws it with the
-button's colour (or the plugin's colour when it gives one), title place, size
+button's color (or the plugin's color when it gives one), title place, size
 and font. A plugin picture replaces the drawn picture. Without an answer from
 the plugin the button shows its text with `{value}` as `-`.
 
@@ -143,7 +143,7 @@ fake plugin program that the tests start).
 - **The line reader** takes at most 64 KiB a line; a longer line counts as
   output that is not JSON. A value's text is cut at 64 characters, names at
   64, a log line kept for Settings at 200. A picture outside the plugin's
-  folder (links followed) is refused and the value stays; a colour that is
+  folder (links followed) is refused and the value stays; a color that is
   not `#rrggbb` is ignored. Messages to a plugin wait in a queue of 64; more
   are dropped with one log line.
 - **Restart rule**: after an exit or bad output the plugin waits 5 s and is
@@ -156,7 +156,7 @@ fake plugin program that the tests start).
   below); such a button needs no
   step. `plugin.Manager.Fill` turns it into what is drawn: the text with
   the value (or `-`), "<plugin name> is off." while the plugin is off or
-  not found, the plugin's colour, or its picture in place of the drawing.
+  not found, the plugin's color, or its picture in place of the drawing.
   A text that does not fit at the button's title size is drawn small,
   then cut (`picture.TitleFits`).
 - **No plugin values on the KB7 (decided on 2026-12-02).**

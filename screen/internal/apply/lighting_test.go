@@ -135,7 +135,7 @@ func TestApplyWritesStoredLighting(t *testing.T) {
 
 	// Profile 1: the still picture of its layers, its brightness kept.
 	t1 := f.b11[1]
-	if *t1.Colours() != *light.Still(cfg.Profiles[0].Light) {
+	if *t1.Colors() != *light.Still(cfg.Profiles[0].Light) {
 		t.Error("profile 1 does not hold the still picture of its layers")
 	}
 	if t1.Brightness() != 99 {
@@ -152,8 +152,8 @@ func TestApplyWritesStoredLighting(t *testing.T) {
 	for led := range 112 {
 		proto.SetLED(&want, led, 255, 255, 255)
 	}
-	if *t0.Colours() != want || t0.Brightness() != 80 {
-		t.Errorf("profile 0 brightness %d, colours % x", t0.Brightness(), t0.Colours()[:48])
+	if *t0.Colors() != want || t0.Brightness() != 80 {
+		t.Errorf("profile 0 brightness %d, colors % x", t0.Brightness(), t0.Colors()[:48])
 	}
 
 	n := len(f.calls)
@@ -177,7 +177,7 @@ func TestApplyStoredLightOverridesLight(t *testing.T) {
 	if !slices.Equal(rep.Lighting, []byte{1}) {
 		t.Fatalf("Lighting = %v", rep.Lighting)
 	}
-	if c := f.b11[1].Colours(); c[0] != 255 || c[16] != 255 || c[32] != 255 || f.b11[1].Brightness() != 99 {
+	if c := f.b11[1].Colors(); c[0] != 255 || c[16] != 255 || c[32] != 255 || f.b11[1].Brightness() != 99 {
 		t.Errorf("LED 0 % x brightness %d", []byte{c[0], c[16], c[32]}, f.b11[1].Brightness())
 	}
 }
@@ -187,8 +187,8 @@ func TestApplyStoredBrightnessOnly(t *testing.T) {
 	p := prof(3, "stored.toml", "")
 	p.StoredLight = &layout.StoredLight{Brightness: 20}
 	mustApply(t, f, cfgOf(p), &ledger.Ledger{}, false)
-	if got := f.b11[3]; got.Brightness() != 20 || *got.Colours() != *stored11(t, 3).Colours() {
-		t.Errorf("brightness %d, colours changed: %v", got.Brightness(), *got.Colours() != *stored11(t, 3).Colours())
+	if got := f.b11[3]; got.Brightness() != 20 || *got.Colors() != *stored11(t, 3).Colors() {
+		t.Errorf("brightness %d, colors changed: %v", got.Brightness(), *got.Colors() != *stored11(t, 3).Colors())
 	}
 }
 

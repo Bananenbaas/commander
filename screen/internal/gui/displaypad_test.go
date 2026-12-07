@@ -209,7 +209,7 @@ func TestDisplayPadUsesTheButtonsEditor(t *testing.T) {
 
 // TestSidebarListsTheDisplayPad: the DisplayPad is a device module, so the
 // sidebar draws it from the state like every module: its name, its line
-// ("connected" or "not connected", which control pins) and its colour come
+// ("connected" or "not connected", which control pins) and its color come
 // with the state, and its page is the one displaypad.js registers.
 func TestSidebarListsTheDisplayPad(t *testing.T) {
 	app := page(t, "app.js")

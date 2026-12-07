@@ -581,7 +581,7 @@
   // The work dialog
   //
   // While Commander works on the keyboard the page could still be clicked,
-  // and a click made then was carried out afterwards, when the user no
+  // and a click made then was carried out afterward, when the user no
   // longer expected it. So the window is held for as long as the work
   // lasts: a dialog comes over the page, which is dimmed and blurred behind
   // it, and shows how far the work is. Nothing behind it can be clicked or
@@ -2736,7 +2736,7 @@
     });
   }
 
-  // A drag in progress is cancelled by the browser when the element being
+  // A drag in progress is canceled by the browser when the element being
   // dragged, or the one it is over, leaves the page; a redraw replaces
   // both. While a drag runs, redraws wait and one follows when it ends
   // (seen 2026-12-02: dragging a button on the KB7 and the DisplayPad did

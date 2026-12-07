@@ -686,7 +686,7 @@ func (m *Manager) value(p *plug, body json.RawMessage) {
 	if v.Color != nil {
 		c, err := parseColor(*v.Color)
 		if err != nil {
-			m.logOnce(p, "colour "+*v.Color, fmt.Sprintf("value %q: %v; the button's colour is used", v.ID, err))
+			m.logOnce(p, "color "+*v.Color, fmt.Sprintf("value %q: %v; the button's color is used", v.ID, err))
 		} else {
 			nv.Color = &c
 		}

@@ -77,7 +77,7 @@ func TestLights11(t *testing.T) {
 		t.Fatalf("got level %d, %v", level, err)
 	}
 	if *p != want {
-		t.Error("colours differ from the table")
+		t.Error("colors differ from the table")
 	}
 	if got := [3]byte{p[17/16*48+17%16], p[17/16*48+17%16+16], p[17/16*48+17%16+32]}; got != [3]byte{1, 2, 3} {
 		t.Errorf("LED 17 is % x", got)
@@ -134,9 +134,9 @@ func TestTable11RoundTrip(t *testing.T) {
 	if !bytes.Equal(tb.Bytes(), orig) {
 		t.Fatal("Bytes does not give the block back")
 	}
-	c := tb.Colours()
+	c := tb.Colors()
 	if c[0] != 0x1c || c[16] != 0x36 || c[32] != 0xff || c[6*48+15+32] != 0xff {
-		t.Errorf("colours % x", c[:48])
+		t.Errorf("colors % x", c[:48])
 	}
 	for i := 336; i < LightPayloadLen; i++ {
 		if c[i] != 0 {
@@ -167,24 +167,24 @@ func TestTable11RoundTrip(t *testing.T) {
 	}
 
 	before := tb.Bytes()
-	p := tb.Colours()
+	p := tb.Colors()
 	SetLED(p, 0, 0x10, 0x40, 0xc0)
 	SetLED(p, 111, 1, 2, 3)
-	tb.SetColours(p)
+	tb.SetColors(p)
 	after := tb.Bytes()
 	for _, i := range differing(before, after) {
 		if i < 10 || i > 347 {
-			t.Errorf("SetColours changed byte %d", i)
+			t.Errorf("SetColors changed byte %d", i)
 		}
 	}
 	if after[10] != 0x10 || after[26] != 0x40 || after[42] != 0xc0 {
 		t.Errorf("LED 0 % x", []byte{after[10], after[26], after[42]})
 	}
-	if *tb.Colours() != *p {
-		t.Error("Colours differ from what was set")
+	if *tb.Colors() != *p {
+		t.Error("Colors differ from what was set")
 	}
 	if _, err := ParseTable11(after); err != nil {
-		t.Errorf("sum after SetColours: %v", err)
+		t.Errorf("sum after SetColors: %v", err)
 	}
 	// The table keeps its own copy.
 	after[7] = 0x99

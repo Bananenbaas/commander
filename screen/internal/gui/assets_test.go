@@ -501,7 +501,7 @@ func TestScrollBars(t *testing.T) {
 	}
 	thumb := regexp.MustCompile(`(?s)::-webkit-scrollbar-thumb \{.*?\}`).FindString(css)
 	if !strings.Contains(thumb, "var(--line)") {
-		t.Errorf("the scroll bar's thumb %q is not in the line colour", thumb)
+		t.Errorf("the scroll bar's thumb %q is not in the line color", thumb)
 	}
 }
 
@@ -1063,8 +1063,8 @@ func TestMouseLightingTab(t *testing.T) {
 	}
 	for _, text := range []string{
 		"Logo", "Scroll wheel",
-		"Effect", "Off", "One colour", "Colour cycle", "Breathing",
-		"Colour", "Speed", "Slow", "Fast", "Brightness",
+		"Effect", "Off", "One color", "Color cycle", "Breathing",
+		"Color", "Speed", "Slow", "Fast", "Brightness",
 		"Same as the logo",
 		"One cycle every second", "One breath every second",
 		"While Windows Dynamic Lighting is on, it controls the lighting of the G703 instead. It is in the Windows settings under Personalization.",
@@ -1080,7 +1080,7 @@ func TestMouseLightingTab(t *testing.T) {
 			t.Errorf("mouse.js lacks %s", want)
 		}
 	}
-	// The speed: whole seconds, a colour cycle from 20 to 1 and a breathing
+	// The speed: whole seconds, a color cycle from 20 to 1 and a breathing
 	// from 10 to 1; the brightness 1 to 100, 0 being the effect Off.
 	for _, want := range []string{"var CYCLE_SLOW = 20;", "var CYCLE_FAST = 1;", "var BREATH_SLOW = 10;", "var BREATH_FAST = 1;", `slider(pre + "bright:" + i, brightLabel.id, 1, 100,`} {
 		if !strings.Contains(js, want) {
@@ -1343,7 +1343,7 @@ func TestMousePicture(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	for _, want := range []string{
 		"var MODEL = PIC ? PIC.MODELS[DEVICE] : null;",
-		// The effects as tiles in the order of the KB7's: One colour first,
+		// The effects as tiles in the order of the KB7's: One color first,
 		// Off last.
 		`var TILE_ORDER = ["color", "cycle", "breathing", "off"];`,
 		// Every part on the picture is a button of its summary, which the
@@ -1388,7 +1388,7 @@ func TestLightingStageAndDock(t *testing.T) {
 		`segBtn("When Commander is not running", function () {`,
 		`card("lparts", "Lighting")`,
 		`card("lshows", "Shows")`,
-		`n === 1 ? "1 colour" : n + " colours"`,
+		`n === 1 ? "1 color" : n + " colors"`,
 		`s.states.length > 3 ? s.states.length + " key states" : stNames.join(", ")`,
 		`hlAll ? "Everywhere" : (hlKeys.length === 0 ? "No keys yet" : "")`,
 		// The extras keep their names, on a switch.
@@ -1455,9 +1455,9 @@ func TestLightingAdvancedStageAndDock(t *testing.T) {
 		`el("span", "note ltop", "Top first")`,
 		`topFirst.title = "The top layer covers the ones below it. Drag a layer, or use Up and Down, to change the order.";`,
 		`fixed: "Highlight keys"`,
-		`var SETTING_LABELS = { color: "Colour", colors: "Colours", toggle: "Key" };`,
+		`var SETTING_LABELS = { color: "Color", colors: "Colors", toggle: "Key" };`,
 		`var SLIDER_ENDS = { speed: ["Slow", "Fast"], length: ["Short", "Long"] };`,
-		`var COLOR_NAMES = { state: "Colour while the state is on" };`,
+		`var COLOR_NAMES = { state: "Color while the state is on" };`,
 		`(flagged ? "Needs a fix" : "")`,
 		`(spec && spec.needsKeys ? "No keys yet" : "Everywhere")`,
 		// A new layer's kind is chosen on the tiles.
@@ -1474,7 +1474,7 @@ func TestLightingAdvancedStageAndDock(t *testing.T) {
 			t.Errorf("lightadv.js lacks %s", want)
 		}
 	}
-	for _, bad := range []string{`"Use default"`, `"Required"`, `"Default"`, `"Keys in one colour"`, `"Colour while on."`, "str(st.help)", "addSel"} {
+	for _, bad := range []string{`"Use default"`, `"Required"`, `"Default"`, `"Keys in one color"`, `"Color while on."`, "str(st.help)", "addSel"} {
 		if strings.Contains(js, bad) {
 			t.Errorf("lightadv.js still has %s", bad)
 		}
@@ -1596,7 +1596,7 @@ func TestTitleBarStatusIsNotSelectable(t *testing.T) {
 }
 
 // TestProgressBarLook keeps the bar in Commander's look in both themes (the
-// accent colour on a track in the line colour, the cut corner of the
+// accent color on a track in the line color, the cut corner of the
 // buttons) and keeps its animation to users who have not asked Windows for
 // less motion.
 func TestProgressBarLook(t *testing.T) {
@@ -1611,12 +1611,12 @@ func TestProgressBarLook(t *testing.T) {
 		}
 	}
 	if fill := rule(".progress-fill"); !strings.Contains(fill, "background: var(--accent);") {
-		t.Errorf(".progress-fill %q is not in the accent colour", fill)
+		t.Errorf(".progress-fill %q is not in the accent color", fill)
 	}
-	// The colours are the tokens both themes set: none of its own.
+	// The colors are the tokens both themes set: none of its own.
 	for _, sel := range []string{".progress", ".progress-text", ".progress-bar", ".progress-fill"} {
 		if strings.Contains(rule(sel), "#") {
-			t.Errorf("%s has a colour of its own: %q", sel, rule(sel))
+			t.Errorf("%s has a color of its own: %q", sel, rule(sel))
 		}
 	}
 	// No room is kept for a bar that does not show: it is in the dialog only.
@@ -1688,10 +1688,10 @@ func TestWorkDialogLook(t *testing.T) {
 	if bar := rule(".work .progress"); !strings.Contains(bar, "max-width: none;") {
 		t.Errorf(".work .progress %q does not give the bar the width of the dialog", bar)
 	}
-	// The colours are the tokens both themes set: none of its own.
+	// The colors are the tokens both themes set: none of its own.
 	for _, sel := range []string{".work", ".work::backdrop", ".work::before", ".work::after", ".work-title", ".work-note"} {
 		if strings.Contains(rule(sel), "#") {
-			t.Errorf("%s has a colour of its own: %q", sel, rule(sel))
+			t.Errorf("%s has a color of its own: %q", sel, rule(sel))
 		}
 	}
 	// The dialog fades in only where motion is welcome; with less motion it

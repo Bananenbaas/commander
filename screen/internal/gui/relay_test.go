@@ -88,11 +88,11 @@ func TestRelayError(t *testing.T) {
 	if *a.ID != 3 || a.Error == nil || *a.Error != "no keyboard" || a.Result != nil {
 		t.Fatalf("got id %d result %s error %v", *a.ID, a.Result, a.Error)
 	}
-	// A cancelled context ends the wait.
+	// A canceled context ends the wait.
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if a := decode(t, Relay(ctx, c, `{"id":5,"call":"state"}`)); *a.ID != 5 || a.Error == nil {
-		t.Fatalf("cancelled: got id %d error %v", *a.ID, a.Error)
+		t.Fatalf("canceled: got id %d error %v", *a.ID, a.Error)
 	}
 	// A call after the connection ended is answered with an error, too.
 	c.Close()

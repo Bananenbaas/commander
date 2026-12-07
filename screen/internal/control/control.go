@@ -624,7 +624,7 @@ type deviceInfo struct {
 	Known     bool   `json:"known"`     // it has a place in the sidebar
 	Connected bool   `json:"connected"` // Commander reaches it
 	// Status and Tone are the line under a device module's entry and its
-	// colour ("connected" and "ok", "not connected" and "warm"); left out
+	// color ("connected" and "ok", "not connected" and "warm"); left out
 	// for the KB7, which is not a module yet and whose line the window
 	// makes.
 	Status string `json:"status,omitempty"`

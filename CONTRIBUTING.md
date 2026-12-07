@@ -57,7 +57,7 @@ evidence is fine, just say which capture did it.
   python -m unittest discover -s tests -t .
   ```
 
-- New parsing behaviour needs a test. Tests build their own synthetic captures
+- New parsing behavior needs a test. Tests build their own synthetic captures
   via `tests/synth.py` with the fake VID:PID **1234:5678**, and must not encode
   guesses about the real KB7 protocol.
 - Keep pull requests focused: one capture area, parser fix or feature per PR.
@@ -77,7 +77,7 @@ someone's privacy:
   `docs/PROTOCOL.md`).
 - **Clean room.** The protocol is derived solely from observing USB traffic of
   hardware we own (EU Directive 2009/24/EC art. 5(3)). Swarm II binaries,
-  firmware images and assets are not analysed, decompiled or included, not in
+  firmware images and assets are not analyzed, decompiled or included, not in
   the repository, not in issues and not in pull requests.
 - **No raw captures in public**, ever.
 

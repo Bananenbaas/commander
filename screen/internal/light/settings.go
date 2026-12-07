@@ -30,7 +30,7 @@ const (
 )
 
 var kindNames = map[Kind]string{
-	KindColor: "colour", KindColors: "colour list", KindNumber: "number",
+	KindColor: "color", KindColors: "color list", KindNumber: "number",
 	KindChoice: "choice", KindDuration: "duration", KindChord: "chord", KindName: "name",
 }
 
@@ -46,8 +46,8 @@ type Setting struct {
 	Name string
 	Kind Kind
 	// Default is used when the setting is absent, written in configuration
-	// form: a string for colours, choices, durations, chords and names, a
-	// []string for colour lists, a float64 for numbers. Nil means no default:
+	// form: a string for colors, choices, durations, chords and names, a
+	// []string for color lists, a float64 for numbers. Nil means no default:
 	// the setting is then absent from Values unless Required.
 	Default any
 	// Min and Max bound a number, or a duration in seconds. Both zero means
@@ -161,7 +161,7 @@ func parseColor(r any) (color.NRGBA, error) {
 			return color.NRGBA{uint8(n >> 16), uint8(n >> 8), uint8(n), 255}, nil
 		}
 	}
-	return color.NRGBA{}, fmt.Errorf("%s is not a colour such as \"#FF8000\"", show(r))
+	return color.NRGBA{}, fmt.Errorf("%s is not a color such as \"#FF8000\"", show(r))
 }
 
 func parseColors(r any) ([]color.NRGBA, error) {
@@ -174,10 +174,10 @@ func parseColors(r any) ([]color.NRGBA, error) {
 			items = append(items, s)
 		}
 	default:
-		return nil, fmt.Errorf("%s is not a list of colours such as [\"#FF8000\", \"#0040FF\"]", show(r))
+		return nil, fmt.Errorf("%s is not a list of colors such as [\"#FF8000\", \"#0040FF\"]", show(r))
 	}
 	if len(items) == 0 {
-		return nil, fmt.Errorf("the list of colours is empty")
+		return nil, fmt.Errorf("the list of colors is empty")
 	}
 	out := make([]color.NRGBA, len(items))
 	for i, it := range items {

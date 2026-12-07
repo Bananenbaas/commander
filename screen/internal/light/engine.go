@@ -329,7 +329,7 @@ func (e *Engine) payload(s *Stack, t time.Duration, in *Input) *proto.LightPaylo
 	return renderPayload(s, t, in, e.scale)
 }
 
-// renderPayload renders s at time t into a payload, each colour value passed
+// renderPayload renders s at time t into a payload, each color value passed
 // through scale.
 func renderPayload(s *Stack, t time.Duration, in *Input, scale func(uint8) byte) *proto.LightPayload {
 	out := new(proto.LightPayload)
@@ -339,7 +339,7 @@ func renderPayload(s *Stack, t time.Duration, in *Input, scale func(uint8) byte)
 	return out
 }
 
-// Scaled returns a copy of p with every colour scaled by the brightness, as
+// Scaled returns a copy of p with every color scaled by the brightness, as
 // the payloads the engine renders are.
 func (e *Engine) Scaled(p *proto.LightPayload) *proto.LightPayload {
 	out := new(proto.LightPayload)

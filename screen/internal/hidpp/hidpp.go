@@ -7,7 +7,7 @@
 // the G703. It does not open anything itself on other systems than Windows.
 //
 // The report layout, the function numbers and the error reports follow
-// libratbag (src/hidpp20.c and src/hidpp20.h, MIT licence,
+// libratbag (src/hidpp20.c and src/hidpp20.h, MIT license,
 // github.com/libratbag/libratbag) and were checked on our G703.
 package hidpp
 

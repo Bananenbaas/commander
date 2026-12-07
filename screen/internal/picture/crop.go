@@ -10,13 +10,13 @@ import (
 )
 
 // Crop says which part of an own picture shows in its space. The zero Crop
-// is Fit: the whole picture, centred, as FitInto draws it.
+// is Fit: the whole picture, centered, as FitInto draws it.
 type Crop struct {
 	// Zoom is 1 for Fit (0 counts as 1); larger values zoom in. Drawn, it
 	// is at most PastFill times Fill (see MaxZoomFor).
 	Zoom float64
-	// At is the point of the picture shown at the centre of the space, as
-	// fractions of its width and height; unset, the centre. It is moved
+	// At is the point of the picture shown at the center of the space, as
+	// fractions of its width and height; unset, the center. It is moved
 	// as far as needed for the picture to leave no empty edge that Fit
 	// would not leave.
 	At Place
@@ -50,12 +50,12 @@ func MaxZoomFor(sw, sh, w, h int) float64 {
 	return math.Min(MaxZoom, PastFill*FillZoom(sw, sh, w, h))
 }
 
-// ClampCentre is the point of a picture, along its width or its height,
-// that shows at the centre of the space when at is asked for and that side
+// ClampCenter is the point of a picture, along its width or its height,
+// that shows at the center of the space when at is asked for and that side
 // of the picture is drawn size pixels long in a space of space pixels: a
-// picture smaller than its space is centred, a larger one is kept covering
+// picture smaller than its space is centered, a larger one is kept covering
 // it.
-func ClampCentre(at, size, space float64) float64 {
+func ClampCenter(at, size, space float64) float64 {
 	if size <= space || size <= 0 {
 		return 0.5
 	}
@@ -84,8 +84,8 @@ func CropInto(src image.Image, w, h int, c Crop) *image.NRGBA {
 		at = Place{X: clamp01(c.At.X), Y: clamp01(c.At.Y)}
 	}
 	// left and top are where the picture's corner lands in the space.
-	left := float64(w)/2 - ClampCentre(at.X, float64(sw)*s, float64(w))*float64(sw)*s
-	top := float64(h)/2 - ClampCentre(at.Y, float64(sh)*s, float64(h))*float64(sh)*s
+	left := float64(w)/2 - ClampCenter(at.X, float64(sw)*s, float64(w))*float64(sw)*s
+	top := float64(h)/2 - ClampCenter(at.Y, float64(sh)*s, float64(h))*float64(sh)*s
 
 	// Only the part of the picture that shows is scaled, with a margin
 	// for the filter: the whole of a large picture zoomed in would take

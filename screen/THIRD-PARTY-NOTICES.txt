@@ -2,9 +2,9 @@ Third-party notices
 ===================
 
 Commander is licensed under GPL-2.0-or-later (see LICENSE.txt). The
-executables also contain the following software, under these licences.
+executables also contain the following software, under these licenses.
 The title fonts are under the SIL Open Font License 1.1, each with its own
-licence text next to the executables: Barlow Condensed SemiBold
+license text next to the executables: Barlow Condensed SemiBold
 (OFL-BarlowCondensed.txt), Orbitron (OFL-Orbitron.txt), Rajdhani SemiBold
 (OFL-Rajdhani.txt) and Share Tech Mono (OFL-ShareTechMono.txt).
 
@@ -60,7 +60,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 golang.org/x/sys v0.50.0, golang.org/x/image v0.48.0 and golang.org/x/text v0.44.0
-(BSD-3-Clause; the three licence texts are identical)
+(BSD-3-Clause; the three license texts are identical)
 ----------------------------------------------------------------------------------
 
 Copyright 2009 The Go Authors.
@@ -105,5 +105,5 @@ Copyright (C) 2014-2024  Solaar Contributors https://pwr-solaar.github.io/Solaar
 Solaar is free software; you can redistribute it and/or modify it under
 the terms of the GNU General Public License as published by the Free
 Software Foundation; either version 2 of the License, or (at your option)
-any later version. That is the licence of Commander itself (see
+any later version. That is the license of Commander itself (see
 LICENSE.txt).

@@ -40,7 +40,7 @@ var ErrClosed = errors.New("bridge: connection closed")
 // Handler answers one call. A returned error becomes the answer's Error text.
 type Handler func(ctx context.Context, call string, args json.RawMessage) (any, error)
 
-// writer serialises writes of whole lines to a connection.
+// writer serializes writes of whole lines to a connection.
 type writer struct {
 	mu sync.Mutex
 	w  io.Writer

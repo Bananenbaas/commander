@@ -135,7 +135,7 @@ button[aria-disabled="true"] { cursor: default; }
 
 [hidden] { display: none !important; }
 
-/* Scroll bars: slim, no track, the thumb in the colour of the lines. The
+/* Scroll bars: slim, no track, the thumb in the color of the lines. The
    sidebar and the page always keep the bar's room, so nothing moves
    sideways when a bar appears; their padding on that side is that much
    less. */
@@ -704,7 +704,7 @@ button.chip:hover { color: var(--text); }
 .banner.notice .btn[aria-busy="true"] { cursor: default; }
 
 /* How far Commander is with its work on the keyboard: a line and, under it,
-   a bar in the accent colour on a track in the line colour, with the cut
+   a bar in the accent color on a track in the line color, with the cut
    corner of the buttons. A stage without a count fills the track, dimmed;
    where motion is welcome, a part of it slides instead. */
 
@@ -1402,7 +1402,7 @@ button.chip:hover { color: var(--text); }
 /* The answer that destroys, to a question. */
 .btn.danger { color: var(--bad); }
 
-/* Under the choice of the look: the colours and the symbol, or the own
+/* Under the choice of the look: the colors and the symbol, or the own
    picture with Zoom, Fit, Fill and Reset picture. */
 .blook {
   align-self: stretch;
@@ -1554,7 +1554,7 @@ button.chip:hover { color: var(--text); }
 .bstep-unit { color: var(--text-muted); }
 .bstep-acts { display: flex; gap: 4px; }
 
-/* Key caps with the cut corner: the line colour drawn behind, the face on
+/* Key caps with the cut corner: the line color drawn behind, the face on
    top of it. */
 .bcaps {
   display: inline-flex;
@@ -1782,8 +1782,8 @@ button.chip:hover { color: var(--text); }
   cursor: default;
 }
 
-/* The stage. The board is in the theme's raised colour; the picture reads
-   the same colours (lighting.js themeColor). */
+/* The stage. The board is in the theme's raised color; the picture reads
+   the same colors (lighting.js themeColor). */
 .lstage {
   border: 1px solid var(--line);
   border-radius: var(--r-card);
@@ -2024,7 +2024,7 @@ button.chip:hover { color: var(--text); }
 }
 
 /* The choices of the base effect: a tile each, with a bar in its
-   colours. */
+   colors. */
 .ltiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2533,9 +2533,9 @@ div.lpart-name { cursor: default; }
 
 .mpnopic { padding: var(--s2) 0; }
 
-/* The drawing: a line drawing in the theme's muted colour on the stage's
-   own colour. Only a lit lamp is filled, in its colour at its brightness,
-   and the selected part has a ring in the accent colour. Its sizes are in
+/* The drawing: a line drawing in the theme's muted color on the stage's
+   own color. Only a lit lamp is filled, in its color at its brightness,
+   and the selected part has a ring in the accent color. Its sizes are in
    the drawing's units, about 0.9 px each at the usual size. */
 .mpic {
   --mp-ink: color-mix(in srgb, var(--text-muted) 85%, var(--bg-raised));

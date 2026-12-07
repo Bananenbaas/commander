@@ -1406,7 +1406,7 @@ func storedBlue() proto.LightPayload {
 	return p
 }
 
-// scaledBy returns p with every colour at pct percent, rounding down.
+// scaledBy returns p with every color at pct percent, rounding down.
 func scaledBy(p proto.LightPayload, pct int) proto.LightPayload {
 	for i := range p {
 		p[i] = byte(int(p[i]) * pct / 100)
@@ -1779,7 +1779,7 @@ func TestRestFallsBackWhenTheReadFails(t *testing.T) {
 				h.t.Error("the frame sent on the switch is not profile 0's rest frame")
 			}
 			h.wantLogged(1, "no answer")
-			h.wantLogged(1, "stored lighting of profile 4", "no answer", "last lit profile's colours")
+			h.wantLogged(1, "stored lighting of profile 4", "no answer", "last lit profile's colors")
 		})
 	})
 	t.Run("a table read before on this connection stays", func(t *testing.T) {
@@ -2287,7 +2287,7 @@ func TestNoLightingWhileALockKeyIsHeld(t *testing.T) {
 }
 
 // The time the effects run on stands still while lighting is paused and goes
-// on from there afterwards.
+// on from there afterward.
 func TestLightTimeSkipsPauses(t *testing.T) {
 	t0 := time.Unix(1000, 0)
 	l := &loop{}

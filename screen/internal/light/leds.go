@@ -15,7 +15,7 @@ import (
 const NumLEDs = 112
 
 // Point is a position in key units: X grows to the right, Y downwards. The
-// origin is the centre of the Escape key.
+// origin is the center of the Escape key.
 type Point struct{ X, Y float64 }
 
 type led struct {
@@ -49,7 +49,7 @@ func setNamed(i int, name string, x, y float64) {
 }
 
 // row places keys of the given widths side by side starting at the left edge
-// -0.5 (so that a one-unit key starts centred on an integer column).
+// -0.5 (so that a one-unit key starts centered on an integer column).
 func row(first int, y float64, keys []action.Key, widths []float64) {
 	left := -0.5
 	for n, k := range keys {

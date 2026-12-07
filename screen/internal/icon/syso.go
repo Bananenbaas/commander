@@ -18,7 +18,7 @@ const (
 var le = binary.LittleEndian
 
 type iconEntry struct {
-	width, height, colours, reserved byte
+	width, height, colors, reserved byte
 	planes, bits                     uint16
 	data                             []byte
 }
@@ -72,7 +72,7 @@ func Resources(ico, manifest []byte, ver *Version) ([]byte, error) {
 	le.PutUint16(grp[4:], uint16(n))
 	for i, ic := range icons {
 		e := grp[6+14*i:]
-		e[0], e[1], e[2], e[3] = ic.width, ic.height, ic.colours, ic.reserved
+		e[0], e[1], e[2], e[3] = ic.width, ic.height, ic.colors, ic.reserved
 		le.PutUint16(e[4:], ic.planes)
 		le.PutUint16(e[6:], ic.bits)
 		le.PutUint32(e[8:], uint32(len(ic.data)))

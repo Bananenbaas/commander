@@ -298,14 +298,14 @@ type loop struct {
 	brightMsg  string                       // why report 0x11 could not be read, as last logged
 	profNames  [5]string                    // the profile names read when the keyboard was opened; "" when unknown
 	namesRead  bool                         // the profile names were read when the keyboard was opened
-	stored     map[byte]*proto.LightPayload // each profile's 0x11 colours read since the keyboard was opened, unscaled
+	stored     map[byte]*proto.LightPayload // each profile's 0x11 colors read since the keyboard was opened, unscaled
 
 	mix    mixer  // the volume mixer page
 	health health // whether the keyboard still answers commands
 	scr    screen // the KB7's screen timeout
 }
 
-// Run carries out the actions of the buttons of cfg until ctx is cancelled,
+// Run carries out the actions of the buttons of cfg until ctx is canceled,
 // then releases every held key, closes the keyboard and returns nil. It
 // returns an error only when cfg or d is incomplete.
 //
@@ -638,7 +638,7 @@ func cleanName(n string) string {
 	return strings.TrimSpace(n)
 }
 
-// sleep waits for d or until ctx is cancelled.
+// sleep waits for d or until ctx is canceled.
 func sleep(ctx context.Context, d time.Duration) {
 	if d <= 0 {
 		return
@@ -954,7 +954,7 @@ func (l *loop) drop(ctx context.Context) {
 }
 
 // shut releases held keys, sends the rest frame if rest is set and closes
-// the keyboard. If ctx is cancelled first, the keyboard stays open for stop
+// the keyboard. If ctx is canceled first, the keyboard stays open for stop
 // to close after the release.
 func (l *loop) shut(ctx context.Context, rest bool) {
 	if !l.release(ctx) || l.kb == nil {
@@ -974,7 +974,7 @@ func (l *loop) shut(ctx context.Context, rest bool) {
 }
 
 // release has the worker release every held key, after the actions queued
-// before it, and waits until it has. It returns false if ctx is cancelled
+// before it, and waits until it has. It returns false if ctx is canceled
 // first.
 func (l *loop) release(ctx context.Context) bool {
 	clear(l.held)

@@ -132,7 +132,7 @@ func TestSaveSidesRefusesBeforeWriting(t *testing.T) {
 	var se *SideError
 	var be *ButtonError
 	if !errors.As(err, &se) || se.Side != 1 || !errors.As(err, &be) || be.Err.Field != "color" {
-		t.Fatalf("a wrong colour on the second side: %v", err)
+		t.Fatalf("a wrong color on the second side: %v", err)
 	}
 	if after := snapshot(t, dir); !reflect.DeepEqual(before, after) {
 		t.Fatalf("the folder changed:\nbefore %v\nafter  %v", keys(before), keys(after))

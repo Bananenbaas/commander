@@ -21,14 +21,14 @@ DisplayPad, and close Fusion for good.
   digital LED headers and the board's own strips (exact names and count from
   our Fusion screen, see questions):
   - Off.
-  - Static colour (in Commander's words: One colour).
+  - Static color (in Commander's words: One color).
   - Brightness.
   - "Not set by Commander": the zone is not written and keeps what it has.
 - Effects: static first. Then, only for effects the controller has built in
   (OpenRGB's effect ids for `CC 20`..`CC 27`), and each one measured before
-  it is offered: pulse (Breathing), flash, colour cycle. Built-in effects
+  it is offered: pulse (Breathing), flash, color cycle. Built-in effects
   run in the controller, so they need no program running.
-- The streamed effects of the digital headers (per-LED colours, `CC 58` and
+- The streamed effects of the digital headers (per-LED colors, `CC 58` and
   `CC 59`) later, through Commander's own lighting engine (the KB7's layers
   and effects), as a second step.
 - The lighting stays on the board after Commander closes, as far as the
@@ -72,10 +72,10 @@ DisplayPad, and close Fusion for good.
 | `CC 20`..`CC 27`: one zone each; byte 2 zone bit, byte 11 effect (`01` static), byte 12 brightness (`5a` seen), bytes 14..16 blue, green, red | measured for static; layout as OpenRGB's `PktEffect` |
 | Fusion clears `CC 20`..`CC 27` to zero, then writes, then `CC 28 ff` | observed |
 | `CC 28 ff` applies | measured; OpenRGB: fast apply |
-| Static colours stay after Fusion closes; Fusion sends nothing on close | seen (65) |
+| Static colors stay after Fusion closes; Fusion sends nothing on close | seen (65) |
 | `CC 32 nn` built-in effect of a digital header on or off | observed; meaning from OpenRGB |
 | `CC 34` LEDs per digital header | observed at Fusion's start; meaning from OpenRGB |
-| `CC 58`, `CC 59` per-LED colours, 19 LEDs a report; about 7700 during a rainbow | observed; meaning from OpenRGB |
+| `CC 58`, `CC 59` per-LED colors, 19 LEDs a report; about 7700 during a rainbow | observed; meaning from OpenRGB |
 | Effect ids other than `01`, their speed and timing fields | OpenRGB only (GPL-2.0-or-later controller source); to be copied into `docs/RGBFUSION.md` as "taken from OpenRGB" before use |
 | `CC 5E` save to flash | OpenRGB only, not seen |
 
@@ -85,12 +85,12 @@ Still to measure:
    digital headers, each board strip).
 2. What Fusion sends for Off: effect `00`, or static black.
 3. The range of the brightness byte (`5a` seen at Fusion's default).
-4. Whether a digital header takes a static colour through `CC 2x`, or needs
+4. Whether a digital header takes a static color through `CC 2x`, or needs
    `CC 32` or a stream.
 5. Whether writing one zone and `CC 28 ff` leaves the other zones as they
    are.
-6. Whether colours survive a restart, a full power off, sleep.
-7. The built-in effects: whether the controller runs pulse, flash and colour
+6. Whether colors survive a restart, a full power off, sleep.
+7. The built-in effects: whether the controller runs pulse, flash and color
    cycle by itself, and on which zones.
 8. The process names of RGB Fusion on our computer.
 
@@ -102,19 +102,19 @@ nothing is read back: what we see is the check, and every step has a
 positive control (a zone that must change) in the same step.
 
 1. Capture only, no write by Commander: in Fusion, set one zone at a time
-   to a distinct static colour (LED_C1 red, LED_C2 green, and so on), one
+   to a distinct static color (LED_C1 red, LED_C2 green, and so on), one
    capture per zone. Gives the register per zone (1). Then Off on one zone
    (2), and the brightness slider at its lowest and highest (3).
-2. Write: Commander's test tool sends one static colour to LED_C1 and
+2. Write: Commander's test tool sends one static color to LED_C1 and
    `CC 28 ff`. We note what LED_C1 and every other zone show (5).
-3. Write: the same for one digital header with a static colour (4).
+3. Write: the same for one digital header with a static color (4).
 4. Write: Off on LED_C1 as Fusion sent it.
 5. Write: one brightness value below Fusion's default on LED_C1.
-6. No write: restart the computer and note the colours before
+6. No write: restart the computer and note the colors before
    Windows starts and after; then once from full power off (6). Commander's
    start-up send is off for this step.
 7. Write, one per message: each built-in effect on LED_C1 (7).
-8. Only if step 6 shows the colours are lost, and only after a separate
+8. Only if step 6 shows the colors are lost, and only after a separate
    decision: `CC 5E` once, then step 6 again.
 
 ## The page
@@ -126,10 +126,10 @@ says so in one line.
 
 The Lighting tab lists the zones in Fusion's order, each a row with: the
 zone's name as Fusion shows it, the effect (Not set by Commander, Off, One
-colour, and later Breathing, Flash, Colour cycle), the colour, the
+color, and later Breathing, Flash, Color cycle), the color, the
 brightness slider in % and, for the moving effects, Speed. Save and Discard
 as on the KB7's Lighting tab. A small preview swatch per zone shows the
-saved colour; the page does not draw the board.
+saved color; the page does not draw the board.
 
 Zones the board has but our Fusion screen does not show are not
 listed. Digital headers show the same choices as the others until the
@@ -144,7 +144,7 @@ In the configuration folder, `rgbfusion/settings.toml`, written only by
 [[zone]]
 name = "LED_C1"        # as Fusion shows it; the key in the file
 effect = "static"      # "unset", "off", "static"; later "pulse", "flash", "cycle"
-colour = "#FF2100"
+color = "#FF2100"
 brightness = 90        # percent
 ```
 
@@ -159,7 +159,7 @@ Whether the module is on is in the Settings of the module design.
   `CC 28 ff`. Nothing else. The controller is opened for this and closed.
 - On Save: the same, for all set zones.
 - When the controller arrives again (USB), and after resume from sleep if
-  measurement 6 shows the colours are lost then.
+  measurement 6 shows the colors are lost then.
 - When RGB Fusion closes: the same, if Commander is to take the
   lighting back then (question 4).
 - Zones set to "Not set by Commander" are not written. Whether they are
@@ -187,7 +187,7 @@ of Gigabyte's services may stay). `docs/VENDOR-SOFTWARE.md` gets a section.
 
 **Recommendation: A now**, static and Off first, the built-in effects one by
 one as measured. **B later** for the digital headers only, as part of the
-lighting engine, once A works. D only if measurement 6 shows the colours are
+lighting engine, once A works. D only if measurement 6 shows the colors are
 lost and it is decided so. C not.
 
 ## Texts (proposed)
@@ -204,8 +204,8 @@ kind word is "motherboard". All proposed, none decided.
 | Line under the heading | Gigabyte X570 AORUS MASTER · motherboard lighting |
 | Tab | Lighting |
 | Zone names | as RGB Fusion shows them: LED_C1, LED_C2, the digital LED headers, the board's strips |
-| Effect choices | Not set by Commander / Off / One colour / Breathing / Flash / Colour cycle |
-| Labels | Effect, Colour, Brightness, Speed |
+| Effect choices | Not set by Commander / Off / One color / Breathing / Flash / Color cycle |
+| Labels | Effect, Color, Brightness, Speed |
 | Brightness value | 90 % |
 | Not set by Commander, hint | Commander does not change this part. |
 | Line on the tab | Commander cannot read the lighting from the motherboard. This page shows what you saved here. |
@@ -218,11 +218,11 @@ kind word is "motherboard". All proposed, none decided.
 | Not connected | X570 AORUS MASTER not connected. |
 | Save failed | Could not save. The X570 AORUS MASTER did not answer. The lighting may be partly changed. |
 | Unknown answer to `CC 60` | Could not use this motherboard. Its lighting controller is not the one Commander knows. |
-| Module switched off | Commander no longer changes the lighting of the X570 AORUS MASTER. It keeps the colours it has. |
+| Module switched off | Commander no longer changes the lighting of the X570 AORUS MASTER. It keeps the colors it has. |
 | Later, streamed effect hint | This effect needs Commander to run. |
 
 "RGB" appears only inside the product name "RGB Fusion"; the page says
-lighting, effect, colour, brightness as the KB7's pages do.
+lighting, effect, color, brightness as the KB7's pages do.
 
 ## Testing
 
@@ -244,7 +244,7 @@ lighting, effect, colour, brightness as the KB7's pages do.
 4. When RGB Fusion closes: should Commander put the saved lighting back,
    or leave what Fusion set?
 5. Should Commander send the lighting at every start, or only on Save
-   (static colours stay while powered)?
+   (static colors stay while powered)?
 6. Is "Not set by Commander" per zone wanted, or does Commander always set
    every zone?
 

@@ -79,7 +79,7 @@ var krakenNever = map[byte]string{
 
 // krakenKept is the bytes of each answer that the summary uses, and that
 // the report shows; every other byte is written as "..". The first two
-// are how the answer is recognised.
+// are how the answer is recognized.
 var krakenKept = map[krakenCmd][]int{
 	krakenFirmware: {0, 1, 3, 4, 5, 17, 18, 19},
 	krakenStatus:   {0, 1, 15, 16, 17, 18, 19, 23, 24, 25},

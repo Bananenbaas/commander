@@ -286,7 +286,7 @@ func TestSaveDeviceLightPickedKeys(t *testing.T) {
 	off["settings"].(map[string]any)["length"] = 30
 	args := map[string]any{"device": "kb7", "profile": 0, "version": m["version"], "light": m["light"], "stored": m["stored"]}
 	out := call(t, s, "saveDeviceLight", jsonOf(t, args))
-	// The profile has a stored colour: a change to [light] is a reload.
+	// The profile has a stored color: a change to [light] is a reload.
 	if out["ok"] != true || out["change"] != "reload" || c.reload != 1 || c.apply != 0 {
 		t.Fatalf("answer %v %+v", out, *c)
 	}
@@ -331,14 +331,14 @@ func TestSaveDeviceLightErrors(t *testing.T) {
 	m := lightCall(t, s)
 	v := m["version"]
 
-	// A wave of one colour: the error names the layer and the setting.
+	// A wave of one color: the error names the layer and the setting.
 	simple := map[string]any{"base": "wave", "colors": []string{"#FF0000"}}
 	out := call(t, s, "saveDeviceLight", jsonOf(t, map[string]any{"device": "kb7", "profile": 0, "version": v, "simple": simple}))
 	errs, _ := out["errors"].([]any)
 	if out["ok"] != false || len(errs) != 1 {
-		t.Fatalf("one colour wave: %v", out)
+		t.Fatalf("one color wave: %v", out)
 	}
-	if e := errs[0].(map[string]any); e["layer"] != float64(1) || e["setting"] != "colors" || !strings.Contains(e["message"].(string), "two colours") {
+	if e := errs[0].(map[string]any); e["layer"] != float64(1) || e["setting"] != "colors" || !strings.Contains(e["message"].(string), "two colors") {
 		t.Errorf("error %v", e)
 	}
 

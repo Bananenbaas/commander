@@ -3,7 +3,7 @@
 `kb7screen` puts your own buttons on the touchscreen of the Turtle Beach
 Command Series KB7 and carries out what they do on your computer, without
 Swarm II. Each of the keyboard's five profiles can have its own buttons, with
-your own pictures or a built-in style (a coloured frame, a symbol and a title
+your own pictures or a built-in style (a colored frame, a symbol and a title
 in a condensed font). A button presses a key or a combination, plays a sequence
 of keys with pauses, starts a program, or opens a website, file or folder. The
 program can switch the keyboard to a profile while a given program runs, for
@@ -25,8 +25,8 @@ Ready-built executables are on the
 | `commander-windows-amd64.exe` | Commander, the tray program (see below), as a bare exe; installed and portable Commanders update from this file |
 | `commander-devicetest.exe` | the device test, to help add a device |
 | `commander-writetest.exe` | the guided write test, for an Elgato Stream Deck XL |
-| `kb7screen-cli.zip` | the command line: `kb7screen-windows-amd64.exe` for Windows, `kb7screen-linux-amd64` for Linux (not yet run on a keyboard) and the licence texts |
-| `LICENSES.zip` | the licences: `LICENSE.txt` of the program, `OFL-BarlowCondensed.txt`, `OFL-Orbitron.txt`, `OFL-Rajdhani.txt` and `OFL-ShareTechMono.txt` of its built-in fonts, `THIRD-PARTY-NOTICES.txt` of the libraries built into the executables |
+| `kb7screen-cli.zip` | the command line: `kb7screen-windows-amd64.exe` for Windows, `kb7screen-linux-amd64` for Linux (not yet run on a keyboard) and the license texts |
+| `LICENSES.zip` | the licenses: `LICENSE.txt` of the program, `OFL-BarlowCondensed.txt`, `OFL-Orbitron.txt`, `OFL-Rajdhani.txt` and `OFL-ShareTechMono.txt` of its built-in fonts, `THIRD-PARTY-NOTICES.txt` of the libraries built into the executables |
 | `SHA256SUMS.txt` | the SHA-256 of each file above except `LICENSES.zip` |
 
 Rename the executables as you like, for example to `commander.exe` and
@@ -141,7 +141,7 @@ When the G703 is connected, the tooltip adds its battery: "· G703 95%" or
 "· G703 95%, charging". Commander reads it when it starts and every 5
 minutes, and not while G HUB runs. Settings > **Battery in the notification
 area** (Off by default) adds a battery icon next to Commander's: green,
-orange below 30 %, red below 15 %, blue while charging, grey while the
+orange below 30 %, red below 15 %, blue while charging, gray while the
 level is not known. Point at it for the exact level; clicking it opens the
 window, as Commander's icon does.
 
@@ -172,7 +172,7 @@ is one (see "The G703" below) and Commander's own pages. The top of the window s
 - **KB7**: the profiles on the keyboard as chips; the one it is on is
   highlighted. The Buttons tab shows the profile's buttons and edits them:
   title (dragged to its place on the preview, its size and its font), look
-  (colour, symbol or your own picture), steps (press keys, wait,
+  (color, symbol or your own picture), steps (press keys, wait,
   start a program, open a website, file or folder) and options. The Lighting
   tab edits the profile's lighting (below). The Mixer, Profile and Defaults
   tabs are described below.
@@ -206,7 +206,7 @@ or removed outside Commander shows by itself. If that happens to what you are
 editing, your edits stay and the tab says so; Save then replaces that change
 and Discard loads it. After a save Commander reloads the configuration
 (steps, modes, confirmation, states) or applies it to the keyboard (buttons
-added, removed or moved, or a title, label, colour, symbol or picture
+added, removed or moved, or a title, label, color, symbol or picture
 changed).
 
 **The Lighting tab.** It shows the profile's lighting on a picture of the
@@ -216,10 +216,10 @@ then every state flipped), looped. A profile without `[light]` says "Not set:
 the keyboard shows its own lighting"; **Set lighting** starts one and **Remove
 lighting** goes back to that.
 
-The simple view covers a base effect (One colour, Wave or Breathing, or Off), an
-optional ripple when a key is pressed, keys in one colour (Highlight keys,
+The simple view covers a base effect (One color, Wave or Breathing, or Off), an
+optional ripple when a key is pressed, keys in one color (Highlight keys,
 picked on the picture) and Key states: a name, the key or keys that flip it
-(recorded like a button's keys), the keys it lights and a colour. Wave and
+(recorded like a button's keys), the keys it lights and a color. Wave and
 Breathing have a speed slider (Breathing from slow, 10 s a breath, to fast,
 1 s). Lighting the simple view cannot show (another order, other effects, an
 effect twice, settings it has no control for, a layer switched off) opens in
@@ -232,14 +232,14 @@ stack fits it.
 **When Commander is not running** sets what the keyboard shows then: "A still of
 this lighting" (the lighting frozen as it is, which Commander writes to the
 keyboard's stored lighting when it applies the profile; `[stored_light]` then
-holds at most a brightness) or "One colour" (the `[stored_light]` colour),
+holds at most a brightness) or "One color" (the `[stored_light]` color),
 with a brightness from 0 to 100 %, or "Keep the KB7's brightness".
 
 A lighting save is checked and written like a buttons save, and it only
 looks at the lighting: buttons and lighting of one profile are saved
 separately, and an unsaved draft of the one never makes the other "changed".
 After it, Commander applies the keyboard when the profile has no stored
-colour (the stored still must follow the new lighting) or when `[stored_light]`
+color (the stored still must follow the new lighting) or when `[stored_light]`
 changed, and otherwise reloads the configuration.
 
 A layer can be switched off with `enabled = false` in the layer: Commander keeps it
@@ -329,7 +329,7 @@ for a keyboard you hand on: restoring the default settings leaves pictures and
 backgrounds on it. **Factory reset the KB7** asks first:
 "Everything stored on the keyboard is erased, also what other software put
 on it. This cannot be undone." Only **Factory reset** in that question
-sends it; **Cancel** changes nothing. Afterwards Commander stops using the
+sends it; **Cancel** changes nothing. Afterward Commander stops using the
 KB7, as after restoring the default settings, the tab says "The KB7 is on
 factory settings. Commander is not using it.", and **Restore Commander
 settings** puts everything of yours on it again. Swarm II must be
@@ -463,7 +463,7 @@ kb7screen <command> [flags] [config-folder]
 | `kb7screen run <config>` | carries out the buttons' actions and streams the lighting until you press Ctrl+C |
 | `kb7screen stop <config>` | asks the run for that folder to stop and waits up to 10 s for the request to be taken |
 | `kb7screen reload <config>` | asks the run for that folder to read its configuration again and waits up to 10 s for the request to be taken; the run's output or Commander's log says whether the new configuration loaded |
-| `kb7screen background <image>` | uploads a PNG or JPEG as the screen background (scaled to cover 480 x 800 and cropped in the middle; about 30 s). Choose it afterwards in the keyboard's own background settings. Refuses while Commander or `run` runs |
+| `kb7screen background <image>` | uploads a PNG or JPEG as the screen background (scaled to cover 480 x 800 and cropped in the middle; about 30 s). Choose it afterward in the keyboard's own background settings. Refuses while Commander or `run` runs |
 | `kb7screen clear-launchers <config> --profile N` | empties the application, website and third-party application buttons on all pages of profile N, freeing their picture slots. The positions the folder manages are left as they are; use `restore` for those |
 | `kb7screen keytest [--seconds N]` | prints the keys pressed on the KB7 for N seconds (default 20, 1 to 120), to check that the key reader sees the keyboard. Nothing is saved |
 | `kb7screen light-preview <config> --profile N [--out FILE]` | writes a 4 second animated GIF of the lighting of profile N, with simulated key presses. Default file: `<config>/previews/light-N.gif`. Touches no keyboard |
@@ -492,7 +492,7 @@ it gave up as restored, and ends with "The KB7 is on its default settings
 (factory settings)." or "(the KB7 as Commander found it)". Ctrl+C stops it between two profiles; run it again
 to finish. When it fails or is stopped after it began to write, the folder
 records that the keyboard was left unfinished, and Commander asks what to do
-with it. Afterwards `run` waits without opening the keyboard, and `apply`
+with it. Afterward `run` waits without opening the keyboard, and `apply`
 without `--full` is refused, so nothing is put on the keyboard by accident.
 `apply --full` makes Commander and `run` use the keyboard again only when it
 worked: when it fails, the error ends with "Commander is still not using
@@ -504,7 +504,7 @@ what it would do and ends with "this erases everything stored on the KB7
 and cannot be undone; add --yes to do it". With `--yes` it reads the profile
 names, sends the reset, waits 3 seconds, reads the names again and prints
 them as a note, empties the ledger and ends with "The KB7 is on
-factory settings." Afterwards the folder is as after `defaults`: `run`
+factory settings." Afterward the folder is as after `defaults`: `run`
 waits, `apply` without `--full` is refused, and `apply --full` puts your
 layouts and every picture on the keyboard again. Ctrl+C stops it only
 before it has sent anything. When the keyboard does not answer after the
@@ -621,7 +621,7 @@ page = 1                             # 1 to 3, the pages of the button screen
 position = 0                         # 0 to 11, row by row from the top left (page 3: 0 to 10)
 title = "Power"
 color = "#00AAFF"                    # #RRGGBB, default #00AAFF
-symbol = "symbols/power.png"         # white-on-transparent symbol, drawn in the colour
+symbol = "symbols/power.png"         # white-on-transparent symbol, drawn in the color
 action = ["P", "wait 600ms", "I"]
 
 [[button]]
@@ -650,14 +650,14 @@ the title only.
 | `page` | the page of the button screen, 1 to 3 |
 | `position` | 0 to 11, row by row from the top left; page 3 has positions 0 to 10 only. Two buttons of one file cannot share a page and position |
 | `title` | drawn into the picture in a condensed font, 23 px, set smaller (down to 17 px) when it is long. A title that still does not fit is refused, never cut |
-| `title_x`, `title_y` | where the title's centre is, as a fraction of the picture's width and height, 0 to 1; both or neither. Without them the title is in the band at the bottom. A title placed near an edge is moved in until all of it, with its outline, is in the picture |
+| `title_x`, `title_y` | where the title's center is, as a fraction of the picture's width and height, 0 to 1; both or neither. Without them the title is in the band at the bottom. A title placed near an edge is moved in until all of it, with its outline, is in the picture |
 | `title_size` | `small` (17 px down to 13 px), `medium` (the default, 23 px down to 17 px) or `large` (30 px down to 17 px) |
 | `font` | the title's font: `Barlow Condensed SemiBold` (the default), `Orbitron`, `Rajdhani SemiBold` or `Share Tech Mono`, all built in, or a `.ttf` or `.otf` file relative to the folder, such as `fonts/my-font.ttf` |
-| `color` | colour of the frame and the symbol |
-| `symbol` | PNG drawn inside the frame in the button's colour |
+| `color` | color of the frame and the symbol |
+| `symbol` | PNG drawn inside the frame in the button's color |
 | `picture` | own PNG of any size, fitted into 142 x 148 pixels keeping its transparency. Cannot be combined with `symbol` |
 | `picture_zoom` | how far the picture is zoomed in: 1 is Fit (the whole picture, as without the key), larger values zoom in, up to 64 in the file. What is drawn stops at 4 times Fill, the zoom at which the picture just covers the button. Only with `picture` |
-| `picture_x`, `picture_y` | the point of the picture shown at the centre of the button, as a fraction of the picture's width and height, 0 to 1; both or neither, only with `picture`. Without them the centre. The picture is kept covering the button: it shows no empty edge that Fit would not show |
+| `picture_x`, `picture_y` | the point of the picture shown at the center of the button, as a fraction of the picture's width and height, 0 to 1; both or neither, only with `picture`. Without them the center. The picture is kept covering the button: it shows no empty edge that Fit would not show |
 | `label` | optional firmware label, at most 11 printable ASCII characters. Empty by default |
 | `action` | the steps, see below |
 | `mode` | `tap` presses the steps once; `hold` keeps one key chord down for as long as the touch lasts |
@@ -901,7 +901,7 @@ and `Menu`. Three groups name many LEDs at once: `all` (every LED), `keys`
 and RAlt) and `wrist` (the ten wrist rest segments). Names are
 not case sensitive.
 
-Setting kinds: a *colour* is `"#RRGGBB"`; a *colour list* is a non-empty list
+Setting kinds: a *color* is `"#RRGGBB"`; a *color list* is a non-empty list
 of those; a *number* is an integer or decimal number; a *duration* is text such
 as `"4s"` or `"600ms"`; a *chord* is a key chord as in the action steps, such as
 `"N"` or `"LAlt+N"`; a *choice* is one of a fixed list of words.
@@ -910,40 +910,40 @@ as `"4s"` or `"600ms"`; a *chord* is a key chord as in the action steps, such as
 
 #### `static`
 
-Every LED in one colour.
+Every LED in one color.
 
 | Setting | Kind | Default | Range | Meaning |
 |---|---|---|---|---|
-| `color` | colour | required | | The colour |
+| `color` | color | required | | The color |
 
 #### `fixed`
 
-The listed keys in one colour. Needs `keys`. Put it last, so the keys stay in
-this colour whatever the layers below do.
+The listed keys in one color. Needs `keys`. Put it last, so the keys stay in
+this color whatever the layers below do.
 
 | Setting | Kind | Default | Range | Meaning |
 |---|---|---|---|---|
-| `color` | colour | required | | The colour |
+| `color` | color | required | | The color |
 
 #### `breathing`
 
-All LEDs fade between a dim level and full brightness; the colour changes at
+All LEDs fade between a dim level and full brightness; the color changes at
 each minimum.
 
 | Setting | Kind | Default | Range | Meaning |
 |---|---|---|---|---|
-| `colors` | colour list | `["#FFFFFF"]` | | Colours used one per breath |
+| `colors` | color list | `["#FFFFFF"]` | | Colors used one per breath |
 | `period` | duration | `"4s"` | 0.5 s to 60 s | Length of one breath |
 | `low` | number | 0.1 | 0 to 1 | Brightness at the minimum |
 
 #### `wave`
 
-A colour gradient that travels across the keyboard, following the real
+A color gradient that travels across the keyboard, following the real
 positions of the keys.
 
 | Setting | Kind | Default | Range | Meaning |
 |---|---|---|---|---|
-| `colors` | colour list | required | at least two | Colours, blended in a cycle |
+| `colors` | color list | required | at least two | Colors, blended in a cycle |
 | `speed` | number | 0.5 | 0.05 to 5 | Cycles per second |
 | `direction` | choice | `"right"` | `right`, `left`, `up`, `down` | Direction of travel |
 | `length` | number | 14 | 2 to 40 | Key units per cycle |
@@ -954,20 +954,20 @@ A ring that spreads from every key you press and fades. It needs the key
 reader (see Key presses below). Only keys of the KB7 count. Give `color` or
 `colors`, not both; with neither the rings are white.
 
-With `mode = "wave"` the ring runs through `colors` as it spreads: the colour at
+With `mode = "wave"` the ring runs through `colors` as it spreads: the color at
 each key is the cyclic blend of the list at the key's distance from the pressed
 key, `spread` keys per full run. Wave mode needs `colors` with at least two
-colours and no `color`. With `drift` above 0 the colours also move with time;
+colors and no `color`. With `drift` above 0 the colors also move with time;
 give it the `speed` of a `wave` layer with the same `colors` and the ring shows
-the colours that layer shows at that moment, so the two keep in step.
+the colors that layer shows at that moment, so the two keep in step.
 
 | Setting | Kind | Default | Range | Meaning |
 |---|---|---|---|---|
-| `color` | colour | white | | Colour of the rings |
-| `colors` | colour list | | not together with `color` | Colours of the rings in turn, by press number |
-| `mode` | choice | `"press"` | `press`, `wave` | `press`: one colour per press; `wave`: the ring runs through `colors` |
+| `color` | color | white | | Color of the rings |
+| `colors` | color list | | not together with `color` | Colors of the rings in turn, by press number |
+| `mode` | choice | `"press"` | `press`, `wave` | `press`: one color per press; `wave`: the ring runs through `colors` |
 | `spread` | number | 8 | 2 to 30 | Wave mode: keys per full run through `colors` |
-| `drift` | number | 0 | 0 to 5 | Wave mode: cycles per second the colours move through `colors` |
+| `drift` | number | 0 | 0 to 5 | Wave mode: cycles per second the colors move through `colors` |
 | `speed` | number | 12 | 2 to 60 | Keys per second the ring spreads |
 | `width` | number | 1.5 | 0.5 to 6 | Width of the ring in keys |
 | `life` | duration | `"1.2s"` | 0.2 s to 5 s | How long a ring lasts |
@@ -981,7 +981,7 @@ spread = 8
 
 #### `state`
 
-Lights its keys in a colour while a named on/off state is on. Needs `keys`.
+Lights its keys in a color while a named on/off state is on. Needs `keys`.
 
 | Setting | Kind | Default | Range | Meaning |
 |---|---|---|---|---|
@@ -989,7 +989,7 @@ Lights its keys in a colour while a named on/off state is on. Needs `keys`.
 | `toggle` | chord | none | | Key chord that flips the state; without it only a screen button flips it |
 | `hold` | duration | none | 100ms to 3s | How long the toggle key must be held; the state flips when it is released. Without it the state flips as the key goes down |
 | `start` | choice | `"off"` | `on`, `off` | Value when the profile starts |
-| `color` | colour | required | | Colour while the state is on |
+| `color` | color | required | | Color while the state is on |
 | `blink` | number | 0 | 0 to 10 | Blinks per second while on; 0 is steady |
 
 ### States
@@ -1061,7 +1061,7 @@ KB7 for the given time (20 seconds by default) and saves nothing.
 
 ### Brightness, RGB button and when `run` stops
 
-`run` scales the streamed colours by the keyboard's brightness level. It reads
+`run` scales the streamed colors by the keyboard's brightness level. It reads
 the level at start and after each profile switch, and follows the notifications
 that Fn+Up and Fn+Down cause (steps of ten from 20 to 100 percent). When the
 RGB button reports the lights off, `run` keeps streaming. Hardware acceptance
@@ -1098,13 +1098,13 @@ keyboard for that profile. `apply` sets it:
 
 ```toml
 [stored_light]
-color = "#FFFFFF"     # every LED in one colour
+color = "#FFFFFF"     # every LED in one color
 brightness = 80       # percent, 0-100; optional
 ```
 
 `color` and `brightness` are both optional, but one of them must be given.
 Without `brightness` the keyboard keeps the brightness it holds; without
-`color` the colours come from `[light]`, or stay as they are. A layout file may
+`color` the colors come from `[light]`, or stay as they are. A layout file may
 hold only `profile = N` and `[stored_light]`, to set a profile kb7screen has no
 buttons on.
 
@@ -1138,7 +1138,7 @@ the lighting. Not yet checked on the keyboard.
 
 `kb7screen light-preview <config> --profile N` writes a 4 second GIF of the
 profile's lighting with simulated key presses (W at 0.5 s, Space at 1.5 s, and
-every state flipped at 2.5 s), so effects and colours can be checked without
+every state flipped at 2.5 s), so effects and colors can be checked without
 the keyboard. The GIF does not follow the keyboard's brightness.
 
 ## Safety
@@ -1186,7 +1186,7 @@ the keyboard. The GIF does not follow the keyboard's brightness.
   window and `kb7screen factory-reset <config> --yes` send the keyboard's
   own reset, the one command Swarm II sends for its "reset to default", and
   only when you ask for it and confirm. What is known from two captures of
-  Swarm II's reset: afterwards the five profile names read `DEFAULT 01` to
+  Swarm II's reset: afterward the five profile names read `DEFAULT 01` to
   `DEFAULT 05`, and the buttons, widget types and stored lighting of every
   profile are the factory ones, whoever wrote them. What else it erases is
   not measured; count on everything stored on the keyboard being gone,
@@ -1252,10 +1252,10 @@ go test ./...
 
 No test opens the keyboard.
 
-## Licence
+## License
 
 GPL-2.0-or-later, like the rest of the repository. The bundled title fonts
-are under the SIL Open Font License, each with its licence text in
+are under the SIL Open Font License, each with its license text in
 `internal/picture/fonts/`: Barlow Condensed SemiBold (`OFL.txt`), Orbitron
 (`OFL-Orbitron.txt`), Rajdhani SemiBold (`OFL-Rajdhani.txt`) and Share Tech
 Mono (`OFL-ShareTechMono.txt`). The fonts are built into the executable, so
@@ -1264,5 +1264,5 @@ texts with it, for example next to the executable in the same archive; the
 releases do so as `OFL-BarlowCondensed.txt`, `OFL-Orbitron.txt`,
 `OFL-Rajdhani.txt` and `OFL-ShareTechMono.txt`, in `LICENSES.zip`, in the
 Setup and in the portable zip. The libraries built into the
-executables have their own licences, collected in `THIRD-PARTY-NOTICES.txt`
+executables have their own licenses, collected in `THIRD-PARTY-NOTICES.txt`
 (next to this file); the releases ship it in the same three places.

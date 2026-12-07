@@ -14,12 +14,12 @@
 (function () {
   var NEW_COLOR = "#00AAFF";
   var SECOND_COLOR = "#FF9A3D";
-  var RIPPLE_COLOR = "#FFFFFF"; // the rings' colour when neither color nor colors is given
+  var RIPPLE_COLOR = "#FFFFFF"; // the rings' color when neither color nor colors is given
 
   // The effects' names as the user reads them, the same as in the simple
   // view; any other effect shows its own name with a capital.
   var EFFECT_NAMES = {
-    static: "One colour", fixed: "Highlight keys", wave: "Wave",
+    static: "One color", fixed: "Highlight keys", wave: "Wave",
     breathing: "Breathing", ripple: "Ripple", state: "Key state"
   };
 
@@ -29,13 +29,13 @@
 
   // The settings' labels in the simple view's words; any other setting
   // shows its own name with a capital.
-  var SETTING_LABELS = { color: "Colour", colors: "Colours", toggle: "Key" };
+  var SETTING_LABELS = { color: "Color", colors: "Colors", toggle: "Key" };
 
   // The words at the ends of a slider, for the settings that have them.
   var SLIDER_ENDS = { speed: ["Slow", "Fast"], length: ["Short", "Long"] };
 
-  // The accessible name of a colour where the label alone says too little.
-  var COLOR_NAMES = { state: "Colour while the state is on" };
+  // The accessible name of a color where the label alone says too little.
+  var COLOR_NAMES = { state: "Color while the state is on" };
 
   // Logic: plain functions, no page involved.
   //
@@ -240,8 +240,8 @@
       settings[name] !== null && settings[name] !== undefined;
   }
 
-  // newLayer is a new layer of an effect, on and everywhere, with a colour
-  // for each colour setting it must have.
+  // newLayer is a new layer of an effect, on and everywhere, with a color
+  // for each color setting it must have.
   function newLayer(spec) {
     var settings = {};
     settingsOf(spec).forEach(function (st) {
@@ -257,8 +257,8 @@
     return { effect: str(spec && spec.name), enabled: true, keys: [], leds: [], settings: settings };
   }
 
-  // colorsOf are the colours a layer shows, for its summary and its tile:
-  // its colours, or its colour, else the effect's defaults.
+  // colorsOf are the colors a layer shows, for its summary and its tile:
+  // its colors, or its color, else the effect's defaults.
   function colorsOf(layer, spec) {
     var s = (layer && layer.settings) || {};
     var out = [];
@@ -545,7 +545,7 @@
       return /^#[0-9A-F]{6}$/i.test(str(c));
     }
 
-    // drawDots shows colours as a row of dots, as the simple view does.
+    // drawDots shows colors as a row of dots, as the simple view does.
     function drawDots(box, colors) {
       var key = colors.join(" ");
       if (box.getAttribute("data-colors") === key) {
@@ -568,7 +568,7 @@
       box.hidden = keys.length === 0;
     }
 
-    // tileBar paints the bar of an effect's tile in its colours.
+    // tileBar paints the bar of an effect's tile in its colors.
     function tileBar(barNode, name, cols) {
       cols = cols.filter(isColor);
       var look = "";
@@ -868,7 +868,7 @@
           var word = !on ? "Off" : (flagged ? "Needs a fix" : "");
           setText(state, word);
           state.hidden = !word;
-          // The summary: the colours, the state's name, and where it
+          // The summary: the colors, the state's name, and where it
           // shows; an off layer says only that, and one that needs a fix
           // says so in place of where it shows.
           var keys = on && !flagged && Array.isArray(layer.keys) ? layer.keys.filter(function (k) {
@@ -932,7 +932,7 @@
     // Fields of the selected layer. Each gets the layer's index (bottom
     // first) and its setting, and draws from the layer it is given. A
     // setting that is left out shows the effect's default; emptying a
-    // field, or removing an optional colour or key, leaves it out again.
+    // field, or removing an optional color or key, leaves it out again.
 
     function setSetting(i, name, v) {
       host.edit(settingKey(i + 1, name), function (light) {
@@ -1007,13 +1007,13 @@
       }
 
       if (f.type === "color") {
-        // An optional colour that is left out has only Add colour; a given
+        // An optional color that is left out has only Add color; a given
         // one can be removed again.
         var c = colorInput(aria, function (v) {
           setSetting(i, name, v);
         });
         c.id = id;
-        var addOne = smallBtn("Add colour");
+        var addOne = smallBtn("Add color");
         addOne.addEventListener("click", function () {
           setSetting(i, name, NEW_COLOR);
         });
@@ -1038,7 +1038,7 @@
       if (f.type === "colors") {
         var colorsBox = el("div", "lcolors");
         var listBox = el("div", "lcolor-list");
-        var addC = smallBtn("Add colour");
+        var addC = smallBtn("Add color");
         addC.id = id;
         var crow = [];
         var shown = [];
@@ -1066,7 +1066,7 @@
           rm.addEventListener("click", function () {
             var cur = current();
             cur.splice(at, 1);
-            // The last colour of an optional list leaves the setting out.
+            // The last color of an optional list leaves the setting out.
             if (cur.length === 0) {
               clearSetting(i, name);
             } else {

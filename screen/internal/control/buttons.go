@@ -71,7 +71,7 @@ type buttonJSON struct {
 	Color     string   `json:"color"`
 	Symbol    string   `json:"symbol"`
 	Picture   string   `json:"picture"`
-	// The part of the own picture that shows: null for Fit and the centre.
+	// The part of the own picture that shows: null for Fit and the center.
 	PictureZoom *float64   `json:"pictureZoom"`
 	PictureX    *float64   `json:"pictureX"`
 	PictureY    *float64   `json:"pictureY"`

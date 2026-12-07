@@ -291,13 +291,13 @@ the rest marker; without `--yes` it only says what it would do.
 ### Measured on the keyboard
 
 Measured on 2026-11-29, on our keyboard after a factory reset in
-Swarm II, with the build before the rename to "defaults" (the same behaviour
+Swarm II, with the build before the rename to "defaults" (the same behavior
 under the old names and texts):
 
 - At the first start the comparison found the factory-reset keyboard changed
   and nothing was written.
 - "Keep the keyboard as it is" (then called "Leave the keyboard as it is")
-  saved a snapshot that was recognised as the factory layout: all sixteen
+  saved a snapshot that was recognized as the factory layout: all sixteen
   tables equal to the embedded ones. Commander stopped using the keyboard.
 
 Apart from the restore that failed, described under "As built", nothing else
@@ -318,14 +318,14 @@ with Commander's log and a capture alongside. Times are from the log.
 - Put Commander profiles back after that (22:13): 52 s, 13 pictures, stored
   lighting of two profiles, three names, no failed transfer.
 - Factory reset (22:34, capture `58-commander-factory-reset-1`): 4 s; the
-  names read `DEFAULT 01` to `DEFAULT 05` afterwards, and the
-  keyboard played its colour wave again.
+  names read `DEFAULT 01` to `DEFAULT 05` afterward, and the
+  keyboard played its color wave again.
 - Put Commander profiles back after the factory reset (22:36): 52 s, as
   above.
 - Seen on the keyboard: after "Restore keyboard defaults" the keyboard went on
   showing the last lighting Commander had sent, not the effect stored in its
-  `0x11` table (profile 0 holds a colour wave, byte 4 `0a`; the others a
-  still colour, byte 4 `01`: as seen on profiles 1 and 2). What
+  `0x11` table (profile 0 holds a color wave, byte 4 `0a`; the others a
+  still color, byte 4 `01`: as seen on profiles 1 and 2). What
   makes the keyboard play its own effect again short of a reset is not
   known.
 - Not tried: a restart of the computer with the keyboard on its defaults,
@@ -581,7 +581,7 @@ The factory reset:
   the wait) leaves a keyboard nobody knows the contents of: the ledger is
   left as it was, the notice of a changed keyboard is raised with the reason
   `unfinished`, and the error is "the factory reset was sent, but the
-  keyboard did not answer afterwards: ...". The choice in the notice, or a
+  keyboard did not answer afterward: ...". The choice in the notice, or a
   second factory reset, settles it.
 - It can be asked while Commander is not using the keyboard; the rest then
   becomes one on factory settings. A request is not dropped when it was

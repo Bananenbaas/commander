@@ -30,7 +30,7 @@ has a word for.
   capital ("Restore default settings", not "Restore Default Settings").
   Headings and tabs are shown in capitals by the style; they are written in
   sentence case.
-- British spelling, as the project already uses: colour.
+- British spelling, as the project already uses: color.
 - No em dash and no en dash. Use a colon, a full stop or "to" (1 to 5).
 - The middle dot `·` only between parts of one status or description line:
   "Running · Desktop", "Saved 29 Nov 2026 · factory settings".

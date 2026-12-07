@@ -254,7 +254,7 @@ func TestSaveDeviceProfilesErrors(t *testing.T) {
 		map[string]any{"device": "kb7", "profile": 2, "version": to["version"], "buttons": bad},
 	}}))
 	if errs, _ := res["errors"].([]any); res["ok"] != false || res["side"] != float64(1) || len(errs) != 1 || errs[0].(map[string]any)["field"] != "color" {
-		t.Fatalf("a wrong colour: %v", res)
+		t.Fatalf("a wrong color: %v", res)
 	}
 	// A side changed on disk.
 	res = call(t, s, "saveDeviceProfiles", js(t, map[string]any{"sides": []any{

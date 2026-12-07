@@ -25,7 +25,7 @@ const (
 )
 
 // Executor carries out action steps. It is safe for concurrent use: a single
-// mutex serialises everything, and Tap holds it for its whole duration
+// mutex serializes everything, and Tap holds it for its whole duration
 // (including waits), so other calls block until the tap has finished.
 type Executor struct {
 	In    Injector

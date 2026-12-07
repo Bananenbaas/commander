@@ -54,7 +54,7 @@ func TestDecide(t *testing.T) {
 		{"confirm", func(p *layout.Profile) { p.Buttons[0].Confirm = time.Second }, Reload},
 		{"state", func(p *layout.Profile) { p.Buttons[2].State = "quantum" }, Reload},
 		{"title", func(p *layout.Profile) { p.Buttons[0].Title = "Wheels" }, Apply},
-		{"colour", func(p *layout.Profile) { p.Buttons[0].Color = color.NRGBA{B: 0xFF, A: 0xFF} }, Apply},
+		{"color", func(p *layout.Profile) { p.Buttons[0].Color = color.NRGBA{B: 0xFF, A: 0xFF} }, Apply},
 		{"symbol", func(p *layout.Profile) { p.Buttons[0].Symbol = "s.png" }, Apply},
 		{"picture", func(p *layout.Profile) { p.Buttons[2].Picture = "q.png" }, Apply},
 		{"label", func(p *layout.Profile) { p.Buttons[0].Label = "WHEELS" }, Apply},
@@ -296,7 +296,7 @@ func TestSaveButtonsRefuses(t *testing.T) {
 		}
 		return bs
 	}
-	badColour := func(t *testing.T, dir string) []layout.FileButton {
+	badColor := func(t *testing.T, dir string) []layout.FileButton {
 		bs, _ := buttonsOf(t, dir, "kb7-sc.toml")
 		bs[1].Color = "red"
 		return bs
@@ -319,15 +319,15 @@ func TestSaveButtonsRefuses(t *testing.T) {
 					t.Fatalf("err = %v, want ErrChanged", err)
 				}
 			}},
-		{"bad colour", handFolder, 1, false, badColour, func(t *testing.T, err error) {
+		{"bad color", handFolder, 1, false, badColor, func(t *testing.T, err error) {
 			var be *ButtonError
 			if !errors.As(err, &be) || be.Page != 1 || be.Position != 1 || be.Err.Field != "color" {
 				t.Fatalf("err = %#v, want a ButtonError for page 1 position 1, field color", err)
 			}
 		}},
-		{"bad colour before migrating", func(t *testing.T) string {
+		{"bad color before migrating", func(t *testing.T) string {
 			return migrationFolder(t, map[string]string{"kb7-sc.toml": "profile = 3\n[[button]]\npage = 1\nposition = 0\naction = [\"A\"]\n[[button]]\npage = 1\nposition = 1\naction = [\"A\"]\n"})
-		}, 3, false, badColour, func(t *testing.T, err error) {
+		}, 3, false, badColor, func(t *testing.T, err error) {
 			var be *ButtonError
 			if !errors.As(err, &be) || be.Err.Field != "color" {
 				t.Fatalf("err = %v, want a ButtonError for color", err)
@@ -473,9 +473,9 @@ func TestSaveButtonsFirstWriteFails(t *testing.T) {
 	}
 }
 
-func stack(t *testing.T, colour string) *light.Stack {
+func stack(t *testing.T, color string) *light.Stack {
 	t.Helper()
-	st, err := light.Build(light.Config{Layers: []light.LayerConfig{{Effect: "static", Settings: map[string]any{"color": colour}}}})
+	st, err := light.Build(light.Config{Layers: []light.LayerConfig{{Effect: "static", Settings: map[string]any{"color": color}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -497,8 +497,8 @@ func TestDecideLighting(t *testing.T) {
 		{"nothing changed", base(solid()), base(solid()), NoChange},
 		{"light changed, no stored light", base(nil), &layout.Profile{Number: 1, Light: stack(t, "#0000FF")}, Apply},
 		{"light changed, stored still", base(still()), &layout.Profile{Number: 1, Light: stack(t, "#0000FF"), StoredLight: still()}, Apply},
-		{"light changed, stored colour", base(solid()), &layout.Profile{Number: 1, Light: stack(t, "#0000FF"), StoredLight: solid()}, Reload},
-		{"light removed, stored colour", base(solid()), &layout.Profile{Number: 1, StoredLight: solid()}, Reload},
+		{"light changed, stored color", base(solid()), &layout.Profile{Number: 1, Light: stack(t, "#0000FF"), StoredLight: solid()}, Reload},
+		{"light removed, stored color", base(solid()), &layout.Profile{Number: 1, StoredLight: solid()}, Reload},
 		{"stored brightness changed", base(still()), base(&layout.StoredLight{Brightness: 80}), Apply},
 	}
 	for _, c := range cases {
@@ -554,7 +554,7 @@ func TestSaveProfileVersionsPerSection(t *testing.T) {
 			t.Error("the buttons version changed in a lighting save")
 		}
 		if res.Change != Reload {
-			t.Errorf("Change = %v, want reload (the profile has a stored colour)", res.Change)
+			t.Errorf("Change = %v, want reload (the profile has a stored color)", res.Change)
 		}
 	})
 
@@ -618,7 +618,7 @@ func TestSaveProfileLightError(t *testing.T) {
 	if !errors.As(err, &le) || le.Layer != 1 || le.Setting != "colors" {
 		t.Fatalf("err = %#v, want a LightError for layer 1, setting colors", err)
 	}
-	if want := "light.layer 1: wave: wave: colors: needs at least two colours"; err.Error() != want {
+	if want := "light.layer 1: wave: wave: colors: needs at least two colors"; err.Error() != want {
 		t.Errorf("err = %q, want %q", err, want)
 	}
 	if res.Written {

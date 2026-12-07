@@ -253,7 +253,7 @@ type Options struct {
 	// For Reset began says that the factory reset was sent, and its summary
 	// is not used: the note is FactoryResetNote.
 	// doubt: the record of the picture slots is not trusted. Going to rest
-	// afterwards is the supervisor's. It stops between two profiles once ctx
+	// afterward is the supervisor's. It stops between two profiles once ctx
 	// ends, never within one. Its ctx carries a reporter, as that of Apply.
 	Defaults func(ctx context.Context, job DefaultsJob, doubt bool) (summary string, began bool, err error)
 	// Positions says how many positions the ledger of dir holds (nil: the
@@ -361,7 +361,7 @@ type loopRun struct {
 // its goroutine.
 type applyResult struct {
 	op op // the request that was carried out
-	// cfg is the configuration to start the loop with afterwards. After
+	// cfg is the configuration to start the loop with afterward. After
 	// work for the defaults it is that of the loop that was stopped for it,
 	// nil when none ran.
 	cfg     *layout.Config
@@ -602,7 +602,7 @@ func (s *Supervisor) Apply() { s.push(opApply) }
 func (s *Supervisor) RestoreDefaults() { s.push(opRestoreDefaults) }
 
 // PutProfilesBack asks Serve to end the rest and apply the whole
-// configuration, every picture sent again; the loop starts afterwards, as
+// configuration, every picture sent again; the loop starts afterward, as
 // after any Apply. A configuration that does not load is reported and the
 // rest stays. The rest is ended before the apply: an apply that fails leaves
 // Commander using the keyboard with State.Changed set and ChangedBy
@@ -626,7 +626,7 @@ func (s *Supervisor) PutProfilesBack() { s.push(opPutProfilesBack) }
 func (s *Supervisor) KeepAsIs() { s.push(opKeepAsIs) }
 
 // SaveDefaultsAgain asks Serve to stop the loop and save the keyboard as it
-// is now as the defaults. Afterwards Commander is at rest or running as it
+// is now as the defaults. Afterward Commander is at rest or running as it
 // was before.
 func (s *Supervisor) SaveDefaultsAgain() { s.push(opSaveAgain) }
 
@@ -1299,7 +1299,7 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 	s.applyFrom, s.applyOn = apply.NoProfile, apply.NoProfile
 	if s.resume != nil {
 		// Apply may switch profiles: the profile is chosen again, and where
-		// the keyboard is afterwards is what the Apply says (applyEnded).
+		// the keyboard is afterward is what the Apply says (applyEnded).
 		if s.resume.Active {
 			s.applyFrom = int(s.resume.Profile)
 		}
@@ -1470,7 +1470,7 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 			Reset:     "Could not factory reset the KB7: ",
 		}[job]
 		if job == Reset && r.began {
-			lead = "The factory reset was sent, but the KB7 did not answer afterwards: "
+			lead = "The factory reset was sent, but the KB7 did not answer afterward: "
 		}
 		errMsg = lead + oneLine(r.err)
 	case job != SaveAgain:

@@ -39,7 +39,7 @@ const (
 type Button struct {
 	Page, Position int
 	Title, Label   string
-	TitleAt        picture.Place // where the title's centre is; unset: the band at the bottom
+	TitleAt        picture.Place // where the title's center is; unset: the band at the bottom
 	TitleSize      string        // "small", "medium", "large", or "" for medium
 	Font           string        // a built-in font's name, the absolute path of a font file, or "" for the default
 	Symbol         string        // absolute path, or empty
@@ -476,8 +476,8 @@ func buildLight(rl *rawLight) (*light.Stack, error) {
 	return stack, nil
 }
 
-// buildStored checks the [stored_light] table. It must give a colour, a
-// brightness or both; the LEDs have no transparency, so the colour must be
+// buildStored checks the [stored_light] table. It must give a color, a
+// brightness or both; the LEDs have no transparency, so the color must be
 // opaque.
 func buildStored(rs *rawStored) (*StoredLight, error) {
 	sl := &StoredLight{Brightness: -1}
@@ -710,7 +710,7 @@ func fieldErr(field string, err error) *FieldError {
 }
 
 // PreviewButton builds what a button's picture shows (position, title and
-// where it is, its size and font, label, colour, symbol and picture, the
+// where it is, its size and font, label, color, symbol and picture, the
 // files resolved against dir) with the rules of Load. Its steps, mode,
 // state and confirm are not looked at, so a button that is still being
 // made can be drawn. A plugin value is taken, as the DisplayPad shows one.

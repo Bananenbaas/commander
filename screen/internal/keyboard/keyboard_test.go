@@ -919,7 +919,7 @@ func TestReadLights(t *testing.T) {
 		t.Fatalf("got level %d, %v", level, err)
 	}
 	if *p != want {
-		t.Error("stored colours differ from the report")
+		t.Error("stored colors differ from the report")
 	}
 	if sf := f.Features(); len(sf) != 1 || !bytes.Equal(sf[0], []byte{0x05, 0x02, 0xb0, 0x00}) {
 		t.Errorf("select frames % x", sf)

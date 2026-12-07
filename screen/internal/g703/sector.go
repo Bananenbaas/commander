@@ -8,7 +8,7 @@
 // a sector written back differs only where something was changed.
 //
 // The layout follows libratbag (src/hidpp20.c and src/hidpp20.h, MIT
-// licence, github.com/libratbag/libratbag), profile format 4, and was
+// license, github.com/libratbag/libratbag), profile format 4, and was
 // checked against our G703 on 2026-11-30.
 package g703
 

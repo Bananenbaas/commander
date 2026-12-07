@@ -40,8 +40,8 @@ type FileButton struct {
 	Page      int      `toml:"page"`
 	Position  int      `toml:"position"`
 	Title     string   `toml:"title,omitempty"`
-	TitleX    *float64 `toml:"title_x,omitempty"`    // the title's centre as a fraction of the width, 0 to 1; nil with TitleY: the default place
-	TitleY    *float64 `toml:"title_y,omitempty"`    // the title's centre as a fraction of the height, 0 to 1
+	TitleX    *float64 `toml:"title_x,omitempty"`    // the title's center as a fraction of the width, 0 to 1; nil with TitleY: the default place
+	TitleY    *float64 `toml:"title_y,omitempty"`    // the title's center as a fraction of the height, 0 to 1
 	TitleSize string   `toml:"title_size,omitempty"` // "small", "medium" or "large"; "" is medium
 	Font      string   `toml:"font,omitempty"`       // a built-in font's name, or a font file relative to the folder, slashes; "" is the default font
 	Label     string   `toml:"label,omitempty"`
@@ -50,9 +50,9 @@ type FileButton struct {
 	Picture   string   `toml:"picture,omitempty"` // relative to the folder, slashes
 	// The part of the own picture that shows: picture_zoom is 1 for Fit
 	// and larger to zoom in, 1 to picture.MaxZoom (nil: Fit); picture_x
-	// and picture_y are the point of the picture shown at the centre of
+	// and picture_y are the point of the picture shown at the center of
 	// the button, as fractions of its width and height, 0 to 1, set
-	// together (nil: the centre). Only with a picture.
+	// together (nil: the center). Only with a picture.
 	PictureZoom *float64 `toml:"picture_zoom,omitempty"`
 	PictureX    *float64 `toml:"picture_x,omitempty"`
 	PictureY    *float64 `toml:"picture_y,omitempty"`

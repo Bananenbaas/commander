@@ -28,7 +28,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/internal/displaypad/` | The Mountain DisplayPad: the commands of `docs/DISPLAYPAD.md` and `Allowed`, the check every command passes before it is written; the key report; a key's picture (the KB7's drawing, or the chosen part of an own picture, inside the 13 px rim of the 102 x 102 key, on black) and the lock picture (800 x 240, the chosen part of it); the loop that Commander runs apart from the KB7's (start, brightness, pictures one key at a time after each answer, key presses through `run.Steps`, Base Camp, Windows' lock and unlock); opening it with `device.OpenPair` on Windows. The loop's `Status.Game` names the game profile that is active while the DisplayPad is in use, so the window knows it without the KB7 |
 | `screen/internal/module/` | What a device module is to the core (design in `docs/design/device-modules.md`): the `Module` interface (`Info`, `Identify`, `Start`), the `Host` the core gives a module, the `Instance` it runs as, the optional capabilities `Values` and `Battery`, and the `Registry`: the modules built in, in their order, which are on, the names given to their devices, switching on and off (`OnSwitch` is told after each), the instance and the batteries of the modules that run, reloads and the stop on quit. `Host.Keyboard` (`Switcher`) is the switch of the KB7's loop, for the KB7's module. No device code |
 | `screen/internal/modules/` | One folder per device module, each listed in `screen/cmd/commander/modules.go` (a test fails on a folder that is not). `displaypad/` wires the loop of `internal/displaypad` into Commander; the protocol, `Allowed` and the loop stay in that package. `logitech/` is the G703: it makes the one `mouse.Owner` while it is on, hands it to `control` and to the battery reads, and has it open nothing once it is switched off; it has no loop, and the requests stay in `internal/hidpp` and `internal/mouse`. `kb7/` is the KB7, first in the order: it opens nothing and only passes its switch on to the supervisor (`SwitchOn` at `Start`, `SwitchOff` at `Stop`); the loop stays in `run` and `supervisor`, the window calls in `control` |
-| `screen/internal/plugin/` | The plugins of the configuration folder (`plugins/<id>/plugin.toml`, protocol in `docs/PLUGINS.md`): finding them, `plugins/settings.toml` (which are on, which were asked about), starting each that is on hidden in its folder with `os/exec`, the line protocol (64 KiB a line, pictures inside the plugin's folder, colours `#rrggbb`), the restart rule (5 s, at most 3 in 5 minutes), the stop (input closed, killed after 2 s), `Fill` (a button that shows a plugin value as it is drawn now) and `Signals` (the lighting states `<plugin>.<signal>` that are on). The tests start the test binary itself as a fake plugin |
+| `screen/internal/plugin/` | The plugins of the configuration folder (`plugins/<id>/plugin.toml`, protocol in `docs/PLUGINS.md`): finding them, `plugins/settings.toml` (which are on, which were asked about), starting each that is on hidden in its folder with `os/exec`, the line protocol (64 KiB a line, pictures inside the plugin's folder, colors `#rrggbb`), the restart rule (5 s, at most 3 in 5 minutes), the stop (input closed, killed after 2 s), `Fill` (a button that shows a plugin value as it is drawn now) and `Signals` (the lighting states `<plugin>.<signal>` that are on). The tests start the test binary itself as a fake plugin |
 | `screen/internal/gameswitch/` | The game profile switched to by hand, by the device the user follows (Settings, "Follow the profile of") or by a button's "Switch game profile" step (`game <name>`), which the KB7's loop and the DisplayPad's loop share for the life of Commander: it holds until a loop sees a game start or end, or another switch is made. Design in `docs/design/switching-game-profiles.md` |
 | `screen/internal/session/` | Windows' notices that the session is locked or unlocked, on a hidden window of its own (`WTSRegisterSessionNotification`); nothing on other systems |
 | `screen/cmd/g703/` | A console tool for the G703, not released: `measure` (prints the raw answers of a fixed list of reads) and `import-defaults` (makes a sector file kept from before a write the G703's default settings; only reads the mouse) |
@@ -72,7 +72,9 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 ## Conventions
 
 - **Language**: everything in the repository is English: code, comments,
-  documentation, commit messages.
+  documentation, commit messages. The spelling is American ("color",
+  "center", "license"), in the window's texts as well. A name from elsewhere
+  keeps its own spelling.
 - **License**: GPL-2.0-or-later, for compatibility with OpenRGB. Every source
   file starts with `# SPDX-License-Identifier: GPL-2.0-or-later`; in Go files
   it is `// SPDX-License-Identifier: GPL-2.0-or-later`, followed by a blank
@@ -90,7 +92,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   default instance is drawn), Rajdhani SemiBold (`OFL-Rajdhani.txt`) and
   Share Tech Mono (`OFL-ShareTechMono.txt`); a published executable must
   come with those four texts (the release workflow copies them), and with
-  `screen/THIRD-PARTY-NOTICES.txt` (the licences of the libraries built in;
+  `screen/THIRD-PARTY-NOTICES.txt` (the licenses of the libraries built in;
   update it when a dependency changes).
 - **No deployment pipeline**: CI runs the tests and nothing else.
 
@@ -212,11 +214,11 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   tooling.
 - **Clean room**: the KB7's protocol is derived solely from observing USB
   traffic of hardware we own (EU Directive 2009/24/EC art. 5(3)). Swarm II
-  binaries, firmware images and assets are not analysed, decompiled or
+  binaries, firmware images and assets are not analyzed, decompiled or
   included. The G703's protocol and memory layout come from the public
   sources named in `docs/G703.md` (libratbag, Solaar), each checked on the
   our mouse or marked as not checked; no Logitech software, firmware or
-  file is analysed.
+  file is analyzed.
 - **Knowledge discipline**: every claim in `PROTOCOL.md` carries a status tag
   (`confirmed` / `observed` / `hypothesis` / `unknown`) and names the capture(s)
   it rests on.
@@ -243,13 +245,13 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   both draw frames with `light.Frames`; the window never reimplements an
   effect. The advanced view draws its fields from `light.Spec`, so a new effect or
   setting needs no code there; it only maps names to the simple view's words
-  (the effects, Colour, Colours and Key, the ends of a slider) and the order of
+  (the effects, Color, Colors and Key, the ends of a slider) and the order of
   the tiles, and shows any other name with a capital.
 - **Section versions**: a profile's buttons and its lighting (`[light]` plus
   `[stored_light]`) have separate versions in `store`; a save checks only its
   own section, so saving one never makes a draft of the other "changed".
   `store.Decide` turns a changed `[light]` into an apply when the profile has
-  no `[stored_light]` colour, else a reload; a changed `[stored_light]` is an apply.
+  no `[stored_light]` color, else a reload; a changed `[stored_light]` is an apply.
 - **Screen timeout**: report `0x0d` is written only right after it was read
   (`keyboard.ReadScreen`, which selects the names table first), never
   without that read in between: by `run` at most once per connect, when
@@ -311,7 +313,7 @@ signing can slot in between them later:
    copy), compiles `Commander-Setup-<version>.exe` and builds
    `Commander-Portable-<version>.zip` with `System.IO.Compression.ZipFile`,
    which keeps the empty `config\` folder.
-3. **publish** (Ubuntu): packs the licence texts into `LICENSES.zip` and
+3. **publish** (Ubuntu): packs the license texts into `LICENSES.zip` and
    the two `kb7screen` executables with `LICENSE.txt` into
    `kb7screen-cli.zip` (both flat, the Linux file with its executable
    bit), writes `SHA256SUMS.txt`, submits the files it lists to VirusTotal
@@ -322,7 +324,7 @@ A release has exactly eight files: `Commander-Setup-<version>.exe`,
 `Commander-Portable-<version>.zip`, `commander-windows-amd64.exe`,
 `commander-devicetest.exe`, `commander-writetest.exe`, `kb7screen-cli.zip`,
 `LICENSES.zip` and `SHA256SUMS.txt`. `SHA256SUMS.txt` lists the first six.
-The Setup and the portable zip carry the licence texts themselves, loose,
+The Setup and the portable zip carry the license texts themselves, loose,
 next to the program.
 
 The notes come from `.github/scripts/release_notes.py` (tested in
@@ -408,7 +410,7 @@ episode.
   report descriptors and string descriptors appear solely in a real enumeration,
   so `01-plug-in` cannot be skipped.
 - **Keystroke hiding fails closed.** A report counts as typing when its
-  descriptor draws on the keyboard usage page (`0x07`) anywhere; the summariser
+  descriptor draws on the keyboard usage page (`0x07`) anywhere; the summarizer
   records every page a report's main items use, including pages carried in the
   high half of four-byte Usage / Usage Minimum / Usage Maximum items. Recording
   only the page in effect at a report's first item, as an earlier version did,
@@ -419,11 +421,11 @@ episode.
   Report descriptors are only fetched during enumeration, so this hides all
   device-to-host HID traffic in captures started with the device already
   connected; `--show-keystrokes` reveals it, and `dump` labels the reason. A
-  device with no configuration descriptor in the capture is not recognised as
+  device with no configuration descriptor in the capture is not recognized as
   HID and is not filtered. Treat the filter as a safety net, not a guarantee:
   review output before sharing it.
 - **Injected descriptors can carry the wrong device address.** After a reboot
-  of the PC, `--inject-descriptors` labelled the KB7 as device `3.5` while all
+  of the PC, `--inject-descriptors` labeled the KB7 as device `3.5` while all
   of its traffic came from `3.4`. `summary` then shows `3.5` with descriptors
   and no traffic, and `3.4` with traffic but "(no device descriptor)", and,
   per the previous point, `3.4` is then not filtered for keystrokes at all.

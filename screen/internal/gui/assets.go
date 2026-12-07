@@ -70,7 +70,7 @@ func Resource(rawURL string) (status int, contentType string, body []byte) {
 
 // fileName turns the unescaped URL path into a name in files. A path with a
 // ".." segment, a backslash or a NUL is refused outright, so nothing can
-// climb out of the root however it is spelt.
+// climb out of the root however it is spelled.
 func fileName(p string) (string, bool) {
 	if strings.ContainsAny(p, "\\\x00") {
 		return "", false

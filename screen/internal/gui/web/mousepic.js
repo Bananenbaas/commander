@@ -9,10 +9,10 @@
 // are strokes: one along the middle from the front to where the two main
 // buttons end, and an arc where they end. A part (a button, a lamp) is
 // outlined; only a lit lamp is filled in, and the selected part gets a ring
-// in the accent colour. It is a line drawing of no product in particular.
+// in the accent color. It is a line drawing of no product in particular.
 // Everything is made with createElementNS and the classes in app.css, with
 // no markup and no style attribute, so the page's content security policy
-// holds; a lit lamp's colour is set through the element's style object.
+// holds; a lit lamp's color is set through the element's style object.
 //
 // A model is one table in MODELS. It lists the model's buttons and lamps in
 // the order the page names them (the page passes the names, this file has
@@ -56,7 +56,7 @@
   };
 
   // The shared outline: a super-ellipse (exponent n; 2 is an ellipse,
-  // higher is squarer) that widens towards the rear by k, w wide and h long.
+  // higher is squarer) that widens toward the rear by k, w wide and h long.
   var OUTLINE = { w: 194, h: 326, n: 2.7, k: 0.03 };
   var MID = 100;
   var FRONT = 4;
@@ -69,9 +69,9 @@
   var EDGE = 2.2; // the stroke of a part's outline
   var GAP = 3; // between a part and its ring
   var RING = 2.6; // the ring
-  var DIP = 26; // how far the arc dips towards the rear, and rises at the edge
+  var DIP = 26; // how far the arc dips toward the rear, and rises at the edge
 
-  // The colours a colour cycle runs through, for a lamp and its summary.
+  // The colors a color cycle runs through, for a lamp and its summary.
   var CYCLE = ["#ff3d3d", "#ffd23d", "#3ddc84", "#00aaff", "#7a3dff", "#ff3d9a"];
 
   var uid = 0;
@@ -367,7 +367,7 @@
     return Math.round((0.3 + 0.7 * b / 100) * 100) / 100;
   }
 
-  // gradient adds the colours of a colour cycle over the box of a part,
+  // gradient adds the colors of a color cycle over the box of a part,
   // along its longer side, and returns its id.
   function gradient(defs, gid, box) {
     var b = box || [0, 0, 200, 330];
@@ -382,7 +382,7 @@
     return gid;
   }
 
-  // cycleLook is the colours of a colour cycle as a CSS background.
+  // cycleLook is the colors of a color cycle as a CSS background.
   function cycleLook() {
     return "linear-gradient(90deg, " + CYCLE.join(", ") + ")";
   }
@@ -390,7 +390,7 @@
   // place sets the top of each summary on one side (list: from the top,
   // each with h, its height, and ay, the height of its part): as near to
   // its part as it can be, the summaries sp apart and between lo and hi.
-  // Summaries that would touch move as a block, centred on their parts, so
+  // Summaries that would touch move as a block, centered on their parts, so
   // their lines fan out and never cross.
   function place(list, lo, hi, sp) {
     var blocks = [];

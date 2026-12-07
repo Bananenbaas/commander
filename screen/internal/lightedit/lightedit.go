@@ -32,10 +32,10 @@ type Simple struct {
 
 // Ripple is a ripple when a key is pressed.
 type Ripple struct {
-	Colors []string `json:"colors"` // one colour is written as color
+	Colors []string `json:"colors"` // one color is written as color
 }
 
-// Highlight is a set of keys in one colour.
+// Highlight is a set of keys in one color.
 type Highlight struct {
 	Keys  []string `json:"keys"`
 	Color string   `json:"color"`
@@ -92,7 +92,7 @@ var twice = map[int]string{
 
 // noun names an effect in a sentence.
 var noun = map[string]string{
-	"static": "one colour", "wave": "wave", "breathing": "breathing",
+	"static": "one color", "wave": "wave", "breathing": "breathing",
 	"ripple": "ripple", "fixed": "highlighted keys", "state": "key state",
 }
 
@@ -108,8 +108,8 @@ var controls = map[string]map[string]bool{
 
 // words are plain words for settings; "effect.setting" wins over "setting".
 var words = map[string]string{
-	"color": "colour", "colors": "colours", "period": "speed",
-	"low": "lowest brightness", "mode": "colour mode", "width": "ring width",
+	"color": "color", "colors": "colors", "period": "speed",
+	"low": "lowest brightness", "mode": "color mode", "width": "ring width",
 	"life": "ring lifetime", "ripple.speed": "spreading speed",
 	"hold": "hold time", "start": "starting state", "blink": "blinking",
 	"toggle": "key",
@@ -127,7 +127,7 @@ var specs = func() map[string]light.Spec {
 // FromFile returns the simple view of l, or ok false and a one-line reason
 // in gamer words (e.g. "This lighting has two base effects, so it opens in
 // Advanced.", "The wave's length is changed, which the simple view has no
-// control for."). A nil l is a Simple with Base "" and ok true. Colours come
+// control for."). A nil l is a Simple with Base "" and ok true. Colors come
 // out upper case; settings left out of the file come out at their default.
 func FromFile(l *layout.FileLight) (s Simple, ok bool, reason string) {
 	s = Simple{Colors: []string{}, States: []State{}}
@@ -233,7 +233,7 @@ func readLayer(s *Simple, m map[string]any, last *int) string {
 		r := &Ripple{Colors: []string{"#FFFFFF"}}
 		switch {
 		case hasOne && hasList:
-			return "The ripple has both one colour and a list of colours, so it opens in Advanced."
+			return "The ripple has both one color and a list of colors, so it opens in Advanced."
 		case hasOne:
 			c, ok := colorOf(one)
 			if !ok {
@@ -313,7 +313,7 @@ func checkOthers(e string, m map[string]any) string {
 
 // ToFile builds the [light] table for s, bottom first in the pattern order;
 // settings at their default are left out, and so are a zero Speed or Period
-// and an empty Direction. Colours are written upper case. A Base other than
+// and an empty Direction. Colors are written upper case. A Base other than
 // the four named ones writes no base layer, as "" does, and the ripple,
 // highlighted keys and key states are written all the same. A Simple with
 // nothing in it returns nil (no [light]).
@@ -514,7 +514,7 @@ func choiceOf(e, name string, v any) (string, bool) {
 	return "", false
 }
 
-// colorOf returns a "#RRGGBB" colour upper case.
+// colorOf returns a "#RRGGBB" color upper case.
 func colorOf(v any) (string, bool) {
 	s, ok := v.(string)
 	if !ok || len(s) != 7 || s[0] != '#' {
@@ -526,7 +526,7 @@ func colorOf(v any) (string, bool) {
 	return strings.ToUpper(s), true
 }
 
-// colorsOf returns a non-empty list of colours upper case.
+// colorsOf returns a non-empty list of colors upper case.
 func colorsOf(v any) ([]string, bool) {
 	items, ok := stringList(v)
 	if !ok || len(items) == 0 {

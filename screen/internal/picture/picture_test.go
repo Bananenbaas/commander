@@ -64,7 +64,7 @@ func TestFitExact(t *testing.T) {
 		t.Fatalf("bounds %v", out.Bounds())
 	}
 	if c := out.NRGBAAt(70, 70); c.A != 255 {
-		t.Errorf("centre %v", c)
+		t.Errorf("center %v", c)
 	}
 }
 
@@ -80,7 +80,7 @@ func TestFitLetterbox(t *testing.T) {
 		t.Errorf("bottom padding alpha %d", a)
 	}
 	if c := out.NRGBAAt(70, H/2); c.A < 250 || c.R < 190 {
-		t.Errorf("centre %v", c)
+		t.Errorf("center %v", c)
 	}
 	if a := out.NRGBAAt(1, H/2).A; a < 250 {
 		t.Errorf("left edge alpha %d", a)

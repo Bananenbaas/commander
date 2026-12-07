@@ -116,9 +116,9 @@
     return { w: f.w * s, h: f.h * s };
   }
 
-  // clampCentre keeps the point shown at the centre where the picture
-  // leaves no empty edge Fit would not leave (picture.ClampCentre).
-  function clampCentre(at, size, space) {
+  // clampCenter keeps the point shown at the center where the picture
+  // leaves no empty edge Fit would not leave (picture.ClampCenter).
+  function clampCenter(at, size, space) {
     if (size <= space || size <= 0) {
       return 0.5;
     }
@@ -126,22 +126,22 @@
     return Math.max(half, Math.min(1 - half, at));
   }
 
-  // cropCentre is the point of the picture shown at the centre, as drawn.
-  function cropCentre(f, zoom, x, y) {
+  // cropCenter is the point of the picture shown at the center, as drawn.
+  function cropCenter(f, zoom, x, y) {
     var size = cropSize(f, zoom);
     return {
-      x: clampCentre(typeof x === "number" ? x : 0.5, size.w, f.spaceW),
-      y: clampCentre(typeof y === "number" ? y : 0.5, size.h, f.spaceH)
+      x: clampCenter(typeof x === "number" ? x : 0.5, size.w, f.spaceW),
+      y: clampCenter(typeof y === "number" ? y : 0.5, size.h, f.spaceH)
     };
   }
 
-  // cropMove is the centre after the picture moved dx, dy pixels of its
-  // space, from the centre from.
+  // cropMove is the center after the picture moved dx, dy pixels of its
+  // space, from the center from.
   function cropMove(f, zoom, from, dx, dy) {
     var size = cropSize(f, zoom);
     return {
-      x: fraction(clampCentre(from.x - dx / size.w, size.w, f.spaceW)),
-      y: fraction(clampCentre(from.y - dy / size.h, size.h, f.spaceH))
+      x: fraction(clampCenter(from.x - dx / size.w, size.w, f.spaceW)),
+      y: fraction(clampCenter(from.y - dy / size.h, size.h, f.spaceH))
     };
   }
 
@@ -386,7 +386,7 @@
     hasPlace: hasPlace, find: find, newButton: newButton, move: move,
     same: same, sorted: sorted, saveNotes: saveNotes,
     FONTS: FONTS, titlePlace: titlePlace, fraction: fraction, pictureBox: pictureBox,
-    validFrame: validFrame, cropZoom: cropZoom, cropCentre: cropCentre, cropMove: cropMove,
+    validFrame: validFrame, cropZoom: cropZoom, cropCenter: cropCenter, cropMove: cropMove,
     zoomOfStep: zoomOfStep, stepOfZoom: stepOfZoom, fillZoom: fillZoom, ZOOM_STEPS: ZOOM_STEPS,
     CROP_TEXTS: CROP_TEXTS, dragSignal: dragSignal, holdRedraws: holdRedraws,
     KEY_CODES: K.KEY_CODES, KEY_LIST: K.KEY_LIST, keyCap: K.keyCap, keyWords: K.keyWords,
@@ -1076,7 +1076,7 @@
     var titleRow = frow(titleSec.firstChild, titleIn, titleErr);
 
     // What the button shows: its title, or a value of a plugin, drawn with
-    // the button's colour, title place, size and font. The texts are those
+    // the button's color, title place, size and font. The texts are those
     // of docs/design/plugins.md.
     function plugins() {
       var list = typeof api.plugins === "function" ? api.plugins() : [];
@@ -1342,7 +1342,7 @@
       placeTitle({ x: fraction(at.x + dx * step / PIC_W), y: fraction(at.y + dy * step / PIC_H) });
     });
 
-    // showMark puts the mark of the title's centre on the preview.
+    // showMark puts the mark of the title's center on the preview.
     function showMark(at) {
       var box = dev.box;
       previewMark.style.left = ((box.x + at.x * box.pw) / box.w * 100) + "%";
@@ -1482,12 +1482,12 @@
     var styleBox = el("div", "blook");
     var swatches = el("div", "bswatches");
     swatches.setAttribute("role", "group");
-    swatches.setAttribute("aria-label", "Colour");
+    swatches.setAttribute("aria-label", "Color");
     var swatchBtns = PALETTE.map(function (c) {
       var s = el("button", "bswatch");
       s.type = "button";
       s.style.backgroundColor = c;
-      s.setAttribute("aria-label", "Colour " + c);
+      s.setAttribute("aria-label", "Color " + c);
       s.title = c;
       s.addEventListener("click", function () {
         edit("color", function (b) {
@@ -1507,7 +1507,7 @@
         b.color = v;
       });
     });
-    add(anyWrap, anyIn, el("span", "", "Any colour"));
+    add(anyWrap, anyIn, el("span", "", "Any color"));
     swatches.appendChild(anyWrap);
     var colorErr = errLine();
     var symbolText = el("p", "note");
@@ -1542,7 +1542,7 @@
     // a line where its rim starts to hide it), the picture is dragged on it
     // or moved with the arrow keys (a pixel of the space at a time, ten
     // with Shift), and Zoom makes it larger. The picture file stays as it
-    // is; the button keeps the zoom and the point shown at the centre.
+    // is; the button keeps the zoom and the point shown at the center.
     var cropBox = el("div", "bcropbox");
     var cropPreview = el("div", "bpreview bcrop" + (dev.gridClass ? " " + dev.gridClass : ""));
     cropPreview.tabIndex = 0;
@@ -1674,7 +1674,7 @@
       if (cropPreview.setPointerCapture) {
         cropPreview.setPointerCapture(e.pointerId);
       }
-      cropDrag = { x0: e.clientX, y0: e.clientY, from: cropCentre(f, b.pictureZoom, b.pictureX, b.pictureY), at: null, timer: null };
+      cropDrag = { x0: e.clientX, y0: e.clientY, from: cropCenter(f, b.pictureZoom, b.pictureX, b.pictureY), at: null, timer: null };
       dragSignal(true);
     });
     cropPreview.addEventListener("pointermove", function (e) {
@@ -1701,7 +1701,7 @@
       }
       e.preventDefault();
       var step = e.shiftKey ? 10 : 1;
-      placePicture(cropMove(f, b.pictureZoom, cropCentre(f, b.pictureZoom, b.pictureX, b.pictureY), dx * step, dy * step));
+      placePicture(cropMove(f, b.pictureZoom, cropCenter(f, b.pictureZoom, b.pictureX, b.pictureY), dx * step, dy * step));
     });
 
     // drawCrop shows the part of the selected button's picture that shows.
@@ -1727,8 +1727,8 @@
 
     add(pictureBox, el("p", "note", "The title is not drawn on own pictures."), chooseRow, cropBox, pictureErr);
     lookSec.firstChild.id = "bp-look-head";
-    // The colours and the symbol, or the own picture, take the card's whole
-    // width under the row of the look, so the colours stay one row.
+    // The colors and the symbol, or the own picture, take the card's whole
+    // width under the row of the look, so the colors stay one row.
     var lookRow = frow(lookSec.firstChild, lookSeg);
 
     // When tapped
@@ -1994,7 +1994,7 @@
       api.call("__pickPicture").then(function (res) {
         var path = res && typeof res.path === "string" ? res.path : "";
         if (!path) {
-          return null; // cancelled
+          return null; // canceled
         }
         return api.call("importPicture", { path: path, kind: kind });
       }).then(function (res) {
@@ -2031,7 +2031,7 @@
       });
     }
 
-    // noCrop puts b's own picture back to Fit, centred: the fields left out.
+    // noCrop puts b's own picture back to Fit, centered: the fields left out.
     function noCrop(b) {
       b.pictureZoom = null;
       b.pictureX = null;
@@ -2065,7 +2065,7 @@
       api.call("__pickFont").then(function (res) {
         var path = res && typeof res.path === "string" ? res.path : "";
         if (!path) {
-          return null; // cancelled
+          return null; // canceled
         }
         return api.call("importFont", { path: path });
       }).then(function (res) {

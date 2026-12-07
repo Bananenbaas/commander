@@ -52,11 +52,11 @@
   var EFFECT = "Effect";
   var EFFECTS = [
     { effect: "off", label: "Off" },
-    { effect: "color", label: "One colour" },
-    { effect: "cycle", label: "Colour cycle" },
+    { effect: "color", label: "One color" },
+    { effect: "cycle", label: "Color cycle" },
     { effect: "breathing", label: "Breathing" }
   ];
-  var COLOUR = "Colour";
+  var COLOR = "Color";
   var SPEED = "Speed";
   var SLOW = "Slow";
   var FAST = "Fast";
@@ -90,7 +90,7 @@
   // docs/design/window-redesign.md: the two times and their explanation.
   var IDLE_HEAD = "Idle times";
   // The effects as tiles, in the order the KB7's Lighting tab has them:
-  // One colour first, Off last.
+  // One color first, Off last.
   var TILE_ORDER = ["color", "cycle", "breathing", "off"];
   var DYNAMIC_LIGHTING = "While Windows Dynamic Lighting is on, it controls the lighting of the G703 instead. It is in the Windows settings under Personalization.";
   // The Logitech LampArray Service, a Windows service that comes with
@@ -106,7 +106,7 @@
   var SERVICE_ON = "Switch the service back on";
   var SERVICE_ON_DONE = "The Logitech LampArray Service is on again and starts with Windows.";
   var SERVICE_ON_FAILED = "The service could not be switched back on. Nothing was changed.";
-  var CYCLE_SLOW = 20; // seconds per colour cycle at the slow end of the slider
+  var CYCLE_SLOW = 20; // seconds per color cycle at the slow end of the slider
   var CYCLE_FAST = 1;
   var BREATH_SLOW = 10; // seconds per breath at the slow end of the slider
   var BREATH_FAST = 1;
@@ -381,7 +381,7 @@
       lighting[0].effect !== "other" && sameZone(lighting[0], lighting[1]);
   }
 
-  // cycleLine says the speed of a colour cycle: "One cycle every 8 seconds",
+  // cycleLine says the speed of a color cycle: "One cycle every 8 seconds",
   // "One cycle every second" for 1. A speed set in other software is said as
   // it is.
   function cycleLine(periodMs) {
@@ -402,7 +402,7 @@
   }
 
   // speedEnds are the ends of an effect's speed slider in seconds: a
-  // colour cycle 20 to 1, a breathing 10 to 1; null for an effect without
+  // color cycle 20 to 1, a breathing 10 to 1; null for an effect without
   // a speed.
   function speedEnds(effect) {
     switch (effect) {
@@ -415,8 +415,8 @@
   }
 
   // The speed slider: whole seconds, the slow end at Slow (0) to the fast
-  // end at Fast; for a colour cycle 20 s at 0 to 1 s at 19. A speed outside
-  // the range sits at the nearest end. ends is a colour cycle's when
+  // end at Fast; for a color cycle 20 s at 0 to 1 s at 19. A speed outside
+  // the range sits at the nearest end. ends is a color cycle's when
   // left out.
   function periodToSlider(periodMs, ends) {
     ends = ends || speedEnds("cycle");
@@ -808,7 +808,7 @@
       return row;
     }
 
-    // dot is a colour dot of a summary; a colour cycle shows its colours.
+    // dot is a color dot of a summary; a color cycle shows its colors.
     function dot(color, cycle) {
       var d = el("span", "ldot");
       if (cycle && PIC) {
@@ -1180,7 +1180,7 @@
         return [el("span", "lpart-text", OTHER)];
       }
       // A list, one line each with its sign in front: the effect with its
-      // colour, the speed with a gauge, the brightness with a bulb.
+      // color, the speed with a gauge, the brightness with a bulb.
       var list = el("span", "mplist");
       list.appendChild(sumLine(dot(z.color, z.effect === "cycle"), name));
       if (speedEnds(z.effect)) {
@@ -1249,7 +1249,7 @@
 
     // effectCard is the Effect card of zone i of a part: "Same as the logo"
     // for the scroll wheel, and the effects as tiles, each with a bar in
-    // the colours it shows. The keys and ids of the part in use are
+    // the colors it shows. The keys and ids of the part in use are
     // "mp:..." and "mp-...", those while still "mp:still:..." and
     // "mp-still-...".
     function effectCard(part, i) {
@@ -1318,7 +1318,7 @@
     }
 
     // ownCard is the card of the effect of zone i, named after it: its
-    // colour, speed and brightness. None for Off, for an effect set in
+    // color, speed and brightness. None for Off, for an effect set in
     // other software, and for the scroll wheel while it follows the logo.
     function ownCard(part, i) {
       var z = zones(part);
@@ -1346,7 +1346,7 @@
             zz.color = v;
           });
         });
-        var colLabel = el("label", "label-caps", COLOUR);
+        var colLabel = el("label", "label-caps", COLOR);
         colLabel.htmlFor = col.id;
         ctl.appendChild(fieldOf(colLabel, col));
       }
@@ -1777,7 +1777,7 @@
     }
 
     // draw makes the page anew from what is known. The control that had
-    // the focus has it again afterwards.
+    // the focus has it again afterward.
     function draw() {
       var active = document.activeElement;
       var key = active && inside(active) && active.getAttribute ? active.getAttribute("data-key") : null;
@@ -2006,7 +2006,7 @@
           take(res.mouse, false);
           pg.note = saved;
         } else if (ok) {
-          // Saved, but Commander could not read the mouse afterwards: what
+          // Saved, but Commander could not read the mouse afterward: what
           // was saved is what it holds, and it is read again.
           pg.info.profile = copy(pg.draft);
           pg.note = saved;

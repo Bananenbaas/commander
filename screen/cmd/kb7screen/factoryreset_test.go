@@ -192,7 +192,7 @@ func TestApplyAfterAFactoryResetIsRefused(t *testing.T) {
 		t.Errorf("with --full: %v, %v, want the rest reported and no refusal", rest, err)
 	}
 	if rest, _ := markers(t, dir); rest != defaults.RestFactory {
-		t.Errorf("rest %q afterwards, want it kept", rest)
+		t.Errorf("rest %q afterward, want it kept", rest)
 	}
 	// The rest ends once apply --full worked, as any other.
 	if err := applied(&out, dir, true, nil); err != nil {

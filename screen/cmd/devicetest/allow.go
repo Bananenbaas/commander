@@ -38,7 +38,7 @@ const readChunk = 16
 // functions, all of them reads. ask refuses anything else before it is
 // sent, and allow_test.go pins the list. The function numbers:
 //
-//   - libratbag (src/hidpp20.c, MIT licence): root 0 and 1, feature set 0
+//   - libratbag (src/hidpp20.c, MIT license): root 0 and 1, feature set 0
 //     and 1, 1000 function 0 (CMD_BATTERY_LEVEL_STATUS_GET_BATTERY_LEVEL_STATUS),
 //     1001 function 0, 1b04 functions 0 and 1
 //     (CMD_SPECIAL_KEYS_BUTTONS_GET_COUNT, _GET_INFO), 2201 functions 0, 1

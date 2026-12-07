@@ -22,8 +22,8 @@ type Change int
 
 const (
 	NoChange Change = iota
-	Reload          // actions, modes, confirm, states, game profiles, or the lighting of a profile with a stored colour changed
-	Apply           // buttons added, removed or moved, a title, label, colour, symbol or picture, [stored_light], or the lighting of a profile without a stored colour changed
+	Reload          // actions, modes, confirm, states, game profiles, or the lighting of a profile with a stored color changed
+	Apply           // buttons added, removed or moved, a title, label, color, symbol or picture, [stored_light], or the lighting of a profile without a stored color changed
 )
 
 func (c Change) String() string {
@@ -41,7 +41,7 @@ func (c Change) String() string {
 // Decide compares one profile before and after a save. Buttons are matched
 // by page and position. A nil profile (one that did not load) counts as
 // changed in every way. A changed [light] is an apply when the new profile
-// has no [stored_light] colour (the stored still follows the lighting), else
+// has no [stored_light] color (the stored still follows the lighting), else
 // a reload.
 func Decide(old, new *layout.Profile) Change {
 	if old == nil || new == nil {

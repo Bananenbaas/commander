@@ -197,7 +197,7 @@ func (g *pickGuard) answer(id int64, kind pickKind, dialog func(pickKind) (strin
 }
 
 // pathLine is the answer to a pick call; an empty path means the
-// user cancelled.
+// user canceled.
 func pathLine(id int64, path string) string {
 	b, err := json.Marshal(struct {
 		ID     int64 `json:"id"`

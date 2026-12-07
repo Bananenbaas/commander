@@ -100,7 +100,7 @@ func TestConfirmFiresWithoutOtherInput(t *testing.T) {
 	})
 }
 
-func TestConfirmIsCancelled(t *testing.T) {
+func TestConfirmIsCanceled(t *testing.T) {
 	for _, c := range []struct {
 		name    string
 		input   []item

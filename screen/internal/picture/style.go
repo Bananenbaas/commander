@@ -17,21 +17,21 @@ import (
 )
 
 //go:embed fonts/OFL.txt
-var fontLicence string
+var fontLicense string
 
-// FontLicence is the licence text that travels with the default font. The
+// FontLicense is the license text that travels with the default font. The
 // other built-in fonts have theirs next to it in fonts/.
-func FontLicence() string { return fontLicence }
+func FontLicense() string { return fontLicense }
 
 // ErrTitleTooLong is returned when a title does not fit at the smallest size.
 var ErrTitleTooLong = errors.New("picture: title does not fit on the button")
 
 // Style describes a built-in button picture.
 type Style struct {
-	Color  color.NRGBA // frame, accents and symbol colour
+	Color  color.NRGBA // frame, accents and symbol color
 	Symbol image.Image // optional, white on transparent; tinted with Color
 	Title  string
-	// TitleAt is where the title's centre is; unset, the title is in the
+	// TitleAt is where the title's center is; unset, the title is in the
 	// band at the bottom.
 	TitleAt Place
 	// TitleSize is SizeSmall, SizeMedium or SizeLarge; "" is SizeMedium.
@@ -96,7 +96,7 @@ func Render(s Style) (*image.NRGBA, error) {
 	const k = 130 + 111 - 20
 	inset := 4 * math.Sqrt2
 
-	// Shapes are tested at the centre of each supersampled pixel.
+	// Shapes are tested at the center of each supersampled pixel.
 	inFrame := func(x, y float64) bool {
 		return x >= 12 && x <= 130 && y >= 3 && y <= 111 && x+y <= k
 	}
@@ -217,14 +217,14 @@ func drawTitle(dst *image.RGBA, s Style) error {
 		// A font without a cap height: about that of most fonts.
 		capH = face.Metrics().Ascent * 7 / 10
 	}
-	// Unset, the title is centred in the band at the bottom.
-	centreY := fixed.I((bandTop + bandBot) * ss / 2)
+	// Unset, the title is centered in the band at the bottom.
+	centerY := fixed.I((bandTop + bandBot) * ss / 2)
 	x := (fixed.I(W*ss) - w) / 2
 	if s.TitleAt.Set {
 		x = fixed.Int26_6(math.Round(clamp01(s.TitleAt.X)*W*ss*64)) - w/2
-		centreY = fixed.Int26_6(math.Round(clamp01(s.TitleAt.Y) * H * ss * 64))
+		centerY = fixed.Int26_6(math.Round(clamp01(s.TitleAt.Y) * H * ss * 64))
 	}
-	y := centreY + capH/2
+	y := centerY + capH/2
 	// The default title, as drawn before it could be moved, sized or set in
 	// another font, keeps its exact place; every other one is kept inside
 	// the picture, outline included.
@@ -276,7 +276,7 @@ func drawTitle(dst *image.RGBA, s Style) error {
 
 // keepInside moves pos so that the ink from pos+lo to pos+hi, with the
 // outline around it, lies within 0 and limit; ink wider than that is
-// centred.
+// centered.
 func keepInside(pos, lo, hi, limit fixed.Int26_6) fixed.Int26_6 {
 	pad := fixed.I(outlineR * ss)
 	if hi-lo+2*pad >= limit {

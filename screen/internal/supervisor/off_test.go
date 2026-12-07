@@ -170,7 +170,7 @@ func checkUntouched(t *testing.T, g *guarded, s *Supervisor, dir string, rest, c
 		t.Fatal(err)
 	}
 	// The request file is looked for at every poll, and a switch off asked
-	// afterwards is carried out behind what was queued: once it is done, so
+	// afterward is carried out behind what was queued: once it is done, so
 	// is the job.
 	if poll {
 		time.Sleep(3 * testPoll)

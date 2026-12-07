@@ -38,7 +38,7 @@ type rawGame struct {
 	Devices map[string]any `toml:"devices"`
 }
 
-// programKey normalises a program name the way procs.Running compares them:
+// programKey normalizes a program name the way procs.Running compares them:
 // lower case, without directory parts, ".exe" optional.
 func programKey(s string) string {
 	if i := strings.LastIndexAny(s, `/\`); i >= 0 {

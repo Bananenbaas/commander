@@ -10,7 +10,7 @@
 // ...}, and gets back {"id": n, "result": ...} or {"id": n, "error": "..."}.
 // Events from Commander arrive as {"event": "...", "data": ...}. The call
 // "__theme" with args "dark" or "light" is answered by the window itself: it
-// sets the colour of the title bar and is never forwarded. So is the call
+// sets the color of the title bar and is never forwarded. So is the call
 // "__height", whose args are the height in CSS pixels the page needs to show
 // without scrolling: the window grows to fit it, to the work area of its
 // screen at most, until the user has given the window a size by hand.

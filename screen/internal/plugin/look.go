@@ -18,7 +18,7 @@ const NoValue = "-"
 func OffText(name string) string { return name + " is off." }
 
 // Fill returns b as it is to be drawn now: for a button that shows a
-// plugin value, its text with the value in it, in the plugin's colour when
+// plugin value, its text with the value in it, in the plugin's color when
 // it gives one, or the plugin's picture. Any other button is returned as
 // it is. A text that does not fit is drawn small, and cut when it does not
 // fit then either.

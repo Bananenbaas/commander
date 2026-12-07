@@ -12,7 +12,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/action"
 )
 
-// testSolid fills the whole layer with one colour at one alpha.
+// testSolid fills the whole layer with one color at one alpha.
 type testSolid struct{ c color.NRGBA }
 
 func (s testSolid) Render(l *Layer, _ time.Duration, _ *Input) {
@@ -31,9 +31,9 @@ func (s testState) State() StateDef                    { return s.def }
 func init() {
 	Register(Spec{
 		Name: "test-solid",
-		Help: "Test only: one colour everywhere.",
+		Help: "Test only: one color everywhere.",
 		Settings: []Setting{
-			{Name: "color", Kind: KindColor, Required: true, Help: "The colour."},
+			{Name: "color", Kind: KindColor, Required: true, Help: "The color."},
 			{Name: "alpha", Kind: KindNumber, Default: 255.0, Min: 0, Max: 255, Help: "Opacity."},
 		},
 		New: func(v Values) (Effect, error) {

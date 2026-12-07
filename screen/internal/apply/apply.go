@@ -8,7 +8,7 @@
 // caller's save function at fixed points, and the caller saves it once more
 // when Apply or Restore returns.
 //
-// Cancelling the context stops Apply and Restore only where nothing is left
+// Canceling the context stops Apply and Restore only where nothing is left
 // half done: never during a picture upload, and never between a profile's
 // table writes. They then return ErrStopped.
 package apply
@@ -55,10 +55,10 @@ type Keyboard interface {
 }
 
 // ErrStopped is returned, wrapping the context's error, when Apply or Restore
-// stopped because its context was cancelled.
+// stopped because its context was canceled.
 var ErrStopped = errors.New("apply: stopped")
 
-// stopped returns ErrStopped once ctx is cancelled, and nil before.
+// stopped returns ErrStopped once ctx is canceled, and nil before.
 func stopped(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("%w (%w)", ErrStopped, err)
@@ -251,7 +251,7 @@ func where(o ledger.Owner) string {
 //
 // Last, Apply sets the stored lighting (report 0x11) of every profile whose
 // layout has [light] or [stored_light], in ascending order, where the
-// keyboard holds other colours or another brightness than the layout asks
+// keyboard holds other colors or another brightness than the layout asks
 // for; see storeLighting. Other profiles' stored lighting is neither read
 // nor written.
 //
@@ -264,7 +264,7 @@ func where(o ledger.Owner) string {
 // nothing to write, the keyboard stays on the profile it is on. running may
 // be nil when no program is checked.
 //
-// Once ctx is cancelled, Apply stops before the next profile of either pass,
+// Once ctx is canceled, Apply stops before the next profile of either pass,
 // or before the next picture. A profile whose pictures it stops between
 // still gets its tables written for the pictures already sent, and a slot
 // sent in this Apply that a position not yet written shows is no longer
@@ -486,8 +486,8 @@ func writeStored(s *session, t *proto.Table11) error {
 
 // storeLighting reads the stored lighting of p (readStored) and writes it
 // back when it differs from what the layout asks for, switching to p first
-// (writeStored). The colours
-// asked for are the [stored_light] colour on every LED when it gives one,
+// (writeStored). The colors
+// asked for are the [stored_light] color on every LED when it gives one,
 // else the still picture of the [light] layers (light.Still), else the ones
 // the keyboard holds; the brightness is the [stored_light] one when given,
 // else the keyboard's. Every byte the table does not interpret is written
@@ -497,25 +497,25 @@ func storeLighting(s *session, p layout.Profile) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	have := t.Colours()
-	colours, brightness := have, t.Brightness()
+	have := t.Colors()
+	colors, brightness := have, t.Brightness()
 	sl := p.StoredLight
 	switch {
 	case sl != nil && sl.Color.A != 0:
-		colours = new(proto.LightPayload)
+		colors = new(proto.LightPayload)
 		for led := range light.NumLEDs {
-			proto.SetLED(colours, led, sl.Color.R, sl.Color.G, sl.Color.B)
+			proto.SetLED(colors, led, sl.Color.R, sl.Color.G, sl.Color.B)
 		}
 	case p.Light != nil:
-		colours = light.Still(p.Light)
+		colors = light.Still(p.Light)
 	}
 	if sl != nil && sl.Brightness >= 0 {
 		brightness = sl.Brightness
 	}
-	if *colours == *have && brightness == t.Brightness() {
+	if *colors == *have && brightness == t.Brightness() {
 		return false, nil
 	}
-	t.SetColours(colours)
+	t.SetColors(colors)
 	if err := t.SetBrightness(brightness); err != nil {
 		return false, profileErr(p.Number, err)
 	}
@@ -828,7 +828,7 @@ func prepare(s *session, l *ledger.Ledger, p byte, jobs []job, rep *Report) (tab
 // collects the slots
 // sent during this Apply, so every position showing one is redrawn.
 //
-// Once ctx is cancelled, send takes no further job, writes the tables for
+// Once ctx is canceled, send takes no further job, writes the tables for
 // the jobs it has taken and returns ErrStopped. It returns the number of jobs
 // taken; the positions of the others are left as they are.
 func send(ctx context.Context, s *session, l *ledger.Ledger, p byte, jobs []job, t tables, uploaded map[byte]bool, rep *Report, count *tally) (int, error) {
@@ -966,7 +966,7 @@ func finalProfile(cfg *layout.Config, running func(string) bool) byte {
 // and does not switch back.
 //
 // Restore works on one profile, whose tables are written together, so a
-// cancelled ctx stops it only before it touches the keyboard; it then returns
+// canceled ctx stops it only before it touches the keyboard; it then returns
 // ErrStopped and nothing was changed.
 //
 // save, which may be nil, is called once the positions are restored; an error

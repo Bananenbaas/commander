@@ -40,7 +40,7 @@ type padInfo struct {
 	// none.
 	LockPicture string `json:"lockPicture"`
 	// LockZoom, LockX and LockY are the part of the lock picture that
-	// shows; null: Fit, the centre.
+	// shows; null: Fit, the center.
 	LockZoom *float64 `json:"lockZoom"`
 	LockX    *float64 `json:"lockX"`
 	LockY    *float64 `json:"lockY"`
@@ -238,7 +238,7 @@ func (s *Service) padAnswer(call, changed string, res store.Result, err error) m
 // saveDisplayPad saves the DisplayPad's settings: the brightness in
 // percent, 0 to 100, and the lock picture, relative to the folder (""
 // for none), with the part of it that shows (lockZoom, lockX and lockY;
-// null or absent: Fit, the centre).
+// null or absent: Fit, the center).
 func (s *Service) saveDisplayPad(args json.RawMessage) (any, error) {
 	var a struct {
 		Brightness  *int     `json:"brightness"`
@@ -278,7 +278,7 @@ func pngAnswer(img image.Image) (map[string]any, error) {
 // renderLockPicture draws the lock picture as the DisplayPad shows it,
 // with the part of it that shows, for the Screen tab's preview: the
 // picture relative to the folder, and its zoom, x and y (null: Fit, the
-// centre), checked as the settings file is. The answer has the picture
+// center), checked as the settings file is. The answer has the picture
 // in "png" and its frame in "picture".
 func (s *Service) renderLockPicture(args json.RawMessage) (any, error) {
 	var a struct {

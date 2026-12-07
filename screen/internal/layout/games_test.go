@@ -99,7 +99,7 @@ func TestGamesErrors(t *testing.T) {
 		{"desktop with program", nil, map[string]string{"desktop.toml": "program = \"A.exe\"\n[devices]\nkb7 = 0\n"}, []string{"games/desktop.toml: the desktop game has no program"}},
 		{"desktop without kb7", nil, map[string]string{"desktop.toml": "name = \"Home\"\n"}, []string{"kb7 is required"}},
 		{"kb7 too high", nil, map[string]string{"a.toml": "name = \"A\"\nprogram = \"A.exe\"\n[devices]\nkb7 = 5\n"}, []string{"kb7 must be 0 to 4"}},
-		{"unknown key", nil, map[string]string{"a.toml": "name = \"A\"\nprogram = \"A.exe\"\ncolour = 1\n"}, []string{"games/a.toml", "unknown key"}},
+		{"unknown key", nil, map[string]string{"a.toml": "name = \"A\"\nprogram = \"A.exe\"\ncolor = 1\n"}, []string{"games/a.toml", "unknown key"}},
 		{"same program", nil, map[string]string{
 			"a.toml": "name = \"A\"\nprogram = \"StarCitizen.exe\"\n",
 			"b.toml": "name = \"B\"\nprogram = \"starcitizen\"\n",

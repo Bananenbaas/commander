@@ -24,7 +24,7 @@
   var FRAME_MS = 50;
 
   var BASES = [
-    ["static", "One colour"],
+    ["static", "One color"],
     ["wave", "Wave"],
     ["breathing", "Breathing"],
     ["off", "Off"]
@@ -101,13 +101,13 @@
     return ledSet(out);
   }
 
-  // Colour lists: each returns a new list.
+  // Color lists: each returns a new list.
 
   function addColor(list, c) {
     return list.concat([upper(c)]);
   }
 
-  // removeColor takes out the colour at i, unless the list would get
+  // removeColor takes out the color at i, unless the list would get
   // shorter than min.
   function removeColor(list, i, min) {
     if (list.length <= min || i < 0 || i >= list.length) {
@@ -220,7 +220,7 @@
     };
   }
 
-  // switchBase picks another base effect, keeping the colours that still
+  // switchBase picks another base effect, keeping the colors that still
   // fit. defaults may hold the engine's defaults: {speed, direction, period}.
   function switchBase(s, base, defaults) {
     var d = defaults || {};
@@ -387,7 +387,7 @@
     }
     var s = draft.simple;
     if (s.base === "wave" && s.colors.length < 2) {
-      out.push({ control: "base", message: "A wave needs two colours or more." });
+      out.push({ control: "base", message: "A wave needs two colors or more." });
     }
     if (s.highlight && keysOf(s.highlight, names || {}).length === 0) {
       out.push({ control: "highlight", message: "Pick at least one key on the picture." });
@@ -433,7 +433,7 @@
     return out;
   }
 
-  // boardGeometry scales the LED positions (key units, centres) to a
+  // boardGeometry scales the LED positions (key units, centers) to a
   // picture width in pixels.
   function boardGeometry(leds, width, pad) {
     if (!leds.length || !(width > 0)) {
@@ -645,7 +645,7 @@
       return /^#[0-9A-F]{6}$/i.test(str(c));
     }
 
-    // drawDots shows colours as a row of dots.
+    // drawDots shows colors as a row of dots.
     function drawDots(box, colors) {
       var key = colors.join(" ");
       if (box.getAttribute("data-colors") === key) {
@@ -802,7 +802,7 @@
       partList.appendChild(row);
       partRows[id] = {
         pick: pick,
-        // draw shows the part: whether it is on, its colours, and its
+        // draw shows the part: whether it is on, its colors, and its
         // summary as a text or as key caps.
         draw: function (on, colors, words, keys, flagged) {
           var selected = ed.part === id;
@@ -879,7 +879,7 @@
     add(partsCard.node, partList, removeRow);
 
     // The base effect's choices, as tiles: the name and a bar in the
-    // colours the choice would have.
+    // colors the choice would have.
     var effectCard = card("", "Effect");
     var cards = el("div", "ltiles");
     cards.setAttribute("role", "group");
@@ -909,14 +909,14 @@
     var ownCard = card("", "");
 
     var baseCtl = el("div", "lctl");
-    var oneColor = colorInput("Colour", function (v) {
+    var oneColor = colorInput("Color", function (v) {
       edit("base", function (d) {
         d.simple.colors = [v];
       });
     });
-    var oneRow = field("Colour", "", oneColor);
+    var oneRow = field("Color", "", oneColor);
 
-    var baseColors = makeColorList("Colour", "base", function (d) {
+    var baseColors = makeColorList("Color", "base", function (d) {
       return d.simple.colors;
     }, function (d, list) {
       d.simple.colors = list;
@@ -960,7 +960,7 @@
 
     // Ripple when a key is pressed
     var rippleCtl = el("div", "lctl");
-    var rippleColors = makeColorList("Ripple colour", "ripple", function (d) {
+    var rippleColors = makeColorList("Ripple color", "ripple", function (d) {
       return d.simple.ripple.colors;
     }, function (d, list) {
       d.simple.ripple.colors = list;
@@ -971,13 +971,13 @@
     // Highlight keys
     var hlCtl = el("div", "lctl");
     var hl = makeKeysRow("highlight");
-    var hlColor = colorInput("Colour of the highlighted keys", function (v) {
+    var hlColor = colorInput("Color of the highlighted keys", function (v) {
       edit("highlight", function (d) {
         d.simple.highlight.color = v;
       });
     });
     var hlErr = errLine();
-    add(hlCtl, field("Where it shows", "", hl.node), field("Colour", "", hlColor), hlErr);
+    add(hlCtl, field("Where it shows", "", hl.node), field("Color", "", hlColor), hlErr);
 
     add(ownCard.node, baseCtl, rippleCtl, hlCtl);
 
@@ -1050,18 +1050,18 @@
         d.stored.mode = "still";
       });
     });
-    var oneBtn = segBtn("One colour", function () {
+    var oneBtn = segBtn("One color", function () {
       edit("stored", function (d) {
         d.stored.mode = "color";
       });
     });
     add(storedSeg, stillBtn, oneBtn);
-    var storedColor = colorInput("Colour when Commander is not running", function (v) {
+    var storedColor = colorInput("Color when Commander is not running", function (v) {
       edit("stored", function (d) {
         d.stored.color = v;
       });
     });
-    var storedColorRow = field("Colour", "", storedColor);
+    var storedColorRow = field("Color", "", storedColor);
     add(storedCard.node, storedSeg, storedColorRow);
 
     // The advanced view (lightadv.js): its three cards stand in the dock in
@@ -1132,12 +1132,12 @@
     add(work, tools, stage, advReason, previewNote, wholeErr, storedErr, dock);
     add(node, bar, problem, work);
 
-    // A list of colour pickers with add and remove. get and set reach the
+    // A list of color pickers with add and remove. get and set reach the
     // list in a draft; control names it for its errors.
     function makeColorList(label, control, get, set) {
       var box = el("div", "lcolors");
       var list = el("div", "lcolor-list");
-      var addBtn = smallBtn("Add colour");
+      var addBtn = smallBtn("Add color");
       var rows = [];
       var min = 1;
       addBtn.addEventListener("click", function () {
@@ -1217,7 +1217,7 @@
       };
     }
 
-    // A key state in the list: its colour, its name, and the key that
+    // A key state in the list: its color, its name, and the key that
     // flips it.
     function makeStateItem(i) {
       var li = el("li", "");
@@ -1255,7 +1255,7 @@
     }
 
     // The selected key state's settings: name, the key that flips it, the
-    // keys it lights, and its colour.
+    // keys it lights, and its color.
     function makeStateRow(i) {
       var control = "state:" + i;
       var li = el("div", "lctl");
@@ -1303,14 +1303,14 @@
       recText.setAttribute("aria-live", "polite");
 
       var keys = makeKeysRow(control);
-      var color = colorInput("Colour while the state is on", function (v) {
+      var color = colorInput("Color while the state is on", function (v) {
         edit(control, function (d) {
           d.simple.states[i].color = v;
         });
       });
       var err = errLine();
       add(li, field("Name", nameId, nameRow), field("Key", "", toggleRow, recText),
-        field("Where it shows", "", keys.node), field("Colour", "", color), err);
+        field("Where it shows", "", keys.node), field("Color", "", color), err);
 
       return {
         node: li, name: name,
@@ -1529,7 +1529,7 @@
     var playingKey = "";
     var framesWanted = false;
 
-    // themeColor reads a colour of the current theme from the page's CSS,
+    // themeColor reads a color of the current theme from the page's CSS,
     // so the picture follows the theme; fallback when there is none.
     function themeColor(name, fallback) {
       var cs = window.getComputedStyle && document.documentElement ?
@@ -1785,7 +1785,7 @@
       return name;
     }
 
-    // baseColorsOf are the colours a base effect shows: one for one colour,
+    // baseColorsOf are the colors a base effect shows: one for one color,
     // the list for a wave or breathing, none for off.
     function baseColorsOf(s) {
       if (s.base === "static") {
@@ -1794,7 +1794,7 @@
       return s.base === "wave" || s.base === "breathing" ? s.colors.slice() : [];
     }
 
-    // tileBar paints the bar of a base effect's tile in the colours the
+    // tileBar paints the bar of a base effect's tile in the colors the
     // choice has, or would have when picked.
     function tileBar(barNode, base, s) {
       var cols = baseColorsOf(s.base === base ? s : switchBase(s, base, defaults)).filter(isColor);
@@ -1830,7 +1830,7 @@
       partRows.base.draw(true, baseColorsOf(s), baseName(s.base), null, anyErrors(["base"]));
       var n = s.ripple ? s.ripple.colors.length : 0;
       partRows.ripple.draw(!!s.ripple, s.ripple ? s.ripple.colors : [],
-        n === 1 ? "1 colour" : n + " colours", null, anyErrors(["ripple"]));
+        n === 1 ? "1 color" : n + " colors", null, anyErrors(["ripple"]));
       var hlKeys = s.highlight ? keysOf(s.highlight, names) : [];
       var hlAll = !!s.highlight && everywhere(s.highlight);
       partRows.highlight.draw(!!s.highlight, s.highlight ? [s.highlight.color] : [],
@@ -1999,7 +1999,7 @@
         if (advanced) {
           adv.draw();
         }
-        // Also without lighting: one colour for when Commander is not
+        // Also without lighting: one color for when Commander is not
         // running is a setting of its own.
         drawStored(d.stored);
         pickNote.hidden = !ed.picking;
@@ -2400,7 +2400,7 @@
       paint();
     });
 
-    // A theme change redraws the picture in the new theme's colours.
+    // A theme change redraws the picture in the new theme's colors.
     if (typeof window.MutationObserver === "function" && document.documentElement) {
       new window.MutationObserver(function () {
         paint();

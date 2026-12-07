@@ -613,7 +613,7 @@ func (k *KB) checkStatus(what string) error {
 // Measured twice, as the whole of Swarm II's "reset to default" (captures
 // 53-swarm-replug-reset-buttons-1 and 57-swarm-full-reset-close-1): 2.7 s
 // after it the keyboard took the next command (0x0e) normally, and
-// afterwards the names read DEFAULT 01 to DEFAULT 05 and all sixteen tables
+// afterward the names read DEFAULT 01 to DEFAULT 05 and all sixteen tables
 // were the factory ones. What else it erases is not known, and it cannot be
 // undone.
 func (k *KB) FactoryReset() error {

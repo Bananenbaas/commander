@@ -45,7 +45,7 @@ func (e *GameFieldError) Error() string { return e.Msg }
 // SaveGame saves the game id names ("desktop", "games/x.toml",
 // "layout:<program>", or "" for a new one) after checking base (the
 // Version of its file; "" for a new game or a game not in a file yet).
-// It returns the game's file afterwards. It migrates first when any layout
+// It returns the game's file afterward. It migrates first when any layout
 // has switch_when_running; a new game's file is games/<slug of its name>.toml
 // and a saved game keeps its file. A new game is placed after the games
 // there are (its order). When g.KB7 is a slot that has no layout yet, an

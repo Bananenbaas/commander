@@ -22,7 +22,7 @@ func init() {
 			{Name: "toggle", Kind: KindChord, Help: "Chord that flips the state; without it only a screen button does."},
 			{Name: "hold", Kind: KindDuration, Min: 0.1, Max: 3, Help: "How long the toggle key must be held; the state flips when it is released. Without it the state flips as the key goes down."},
 			{Name: "start", Kind: KindChoice, Default: "off", Choices: []string{"on", "off"}, Help: "Value when the profile starts."},
-			{Name: "color", Kind: KindColor, Required: true, Help: "Colour while on."},
+			{Name: "color", Kind: KindColor, Required: true, Help: "Color while on."},
 			{Name: "blink", Kind: KindNumber, Default: 0.0, Min: 0, Max: 10, Help: "Blinks per second while on; 0 for steady."},
 		},
 		New: func(v Values) (Effect, error) {

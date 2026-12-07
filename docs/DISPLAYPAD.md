@@ -5,7 +5,7 @@ keys, each with its own 102 x 102 pixel screen.
 
 ## Where it comes from
 
-- **JeLuF/mountain-displaypad** (npm `mountain-displaypad`, MIT licence,
+- **JeLuF/mountain-displaypad** (npm `mountain-displaypad`, MIT license,
   github.com/JeLuF/mountain-displaypad): the start command, the key report,
   the image announce, the image upload and its acknowledgements.
 - **Captures of our DisplayPad**, firmware v. 8: `60-basecamp-displaypad-start-1`
@@ -14,7 +14,7 @@ keys, each with its own 102 x 102 pixel screen.
   `62-commander-displaypad-proof-2` (a proof program of this project: start,
   one key image, key reports). Only the DisplayPad's own USB address was
   captured (USBPcap `--devices`), so nothing of the keyboard is in them.
-- Not used: projects that say they come from analysing Base Camp itself,
+- Not used: projects that say they come from analyzing Base Camp itself,
   and the forks built on them; Mountain's own SDK demo. See the clean-room
   rule in `DEVELOPMENT.md`.
 

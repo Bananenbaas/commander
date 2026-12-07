@@ -14,11 +14,11 @@ func init() {
 		Name: "ripple",
 		Help: "A ring that spreads from every key you press and fades.",
 		Settings: []Setting{
-			{Name: "color", Kind: KindColor, Help: "Colour of the rings; white when neither color nor colors is given."},
-			{Name: "colors", Kind: KindColors, Help: "Colours of the rings in turn, by press number. Not together with color."},
-			{Name: "mode", Kind: KindChoice, Default: "press", Choices: []string{"press", "wave"}, Help: "press: one colour per press; wave: the ring runs through colors as it spreads."},
+			{Name: "color", Kind: KindColor, Help: "Color of the rings; white when neither color nor colors is given."},
+			{Name: "colors", Kind: KindColors, Help: "Colors of the rings in turn, by press number. Not together with color."},
+			{Name: "mode", Kind: KindChoice, Default: "press", Choices: []string{"press", "wave"}, Help: "press: one color per press; wave: the ring runs through colors as it spreads."},
 			{Name: "spread", Kind: KindNumber, Default: 8.0, Min: 2, Max: 30, Help: "Wave mode: keys per full run through colors."},
-			{Name: "drift", Kind: KindNumber, Default: 0.0, Min: 0, Max: 5, Help: "Wave mode: cycles per second the colours move through colors; the speed of a wave layer with the same colors keeps them in step."},
+			{Name: "drift", Kind: KindNumber, Default: 0.0, Min: 0, Max: 5, Help: "Wave mode: cycles per second the colors move through colors; the speed of a wave layer with the same colors keeps them in step."},
 			{Name: "speed", Kind: KindNumber, Default: 12.0, Min: 2, Max: 60, Help: "Keys per second the ring spreads."},
 			{Name: "width", Kind: KindNumber, Default: 1.5, Min: 0.5, Max: 6, Help: "Width of the ring in keys."},
 			{Name: "life", Kind: KindDuration, Default: "1.2s", Min: 0.2, Max: 5, Help: "How long a ring lasts."},
@@ -35,7 +35,7 @@ func init() {
 					return nil, fmt.Errorf("ripple: mode: wave uses colors, not color")
 				}
 				if len(list) < 2 {
-					return nil, fmt.Errorf("ripple: mode: wave needs colors with at least two colours")
+					return nil, fmt.Errorf("ripple: mode: wave needs colors with at least two colors")
 				}
 			}
 			if mode != "wave" && v["drift"].(float64) != 0 {
