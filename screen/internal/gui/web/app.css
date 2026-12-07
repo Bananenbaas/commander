@@ -354,7 +354,7 @@ h1 {
 
 .section,
 .card,
-.mixer,
+.msec,
 .bstage,
 .bcard,
 .lsec,
@@ -2312,13 +2312,17 @@ button.chip:hover { color: var(--text); }
 
 .gedit .banner.ask { max-width: var(--measure); }
 
-/* Mixer tab */
+/* Mixer tab: the line about the KB7's mixer page over two cards, System
+   volume and Programs, each a row per volume. */
 
 .mixer { max-width: var(--measure); color: var(--text); }
 
-.mixer-lead { margin: 0 0 var(--s4); font-size: var(--t-note); color: var(--text-muted); }
+.mixer-lead { margin: 0 0 var(--s3); font-size: var(--t-note); color: var(--text-muted); }
 
-.msec + .msec { margin-top: var(--card-pad); }
+.mixer > .note.error { margin: 0 0 var(--s3); }
+.mixer-body > .note { margin: 0; }
+
+.msec + .msec { margin-top: var(--card-gap); }
 
 .mrow {
   display: grid;
