@@ -1,7 +1,7 @@
 # The window, redesigned: stage and dock
 
-Status: approved on 2026-12-06, with the texts in "Texts". Steps 1 to 3 and
-step 6 are built, see "As built".
+Status: approved on 2026-12-06, with the texts in "Texts". Steps 1 to 3, 5
+and 6 are built, see "As built".
 
 ## Intent
 
@@ -553,6 +553,89 @@ scrolls by up to 46 px, for its line about the picked keys. One colour,
 Breathing and Highlight keys fit their cards. The simple view measures as
 in step 2.
 
+### Step 5, Buttons (KB7 and DisplayPad)
+
+Built in `web/buttons.js`, `web/displaypad.js` (a class on the tab's
+editor) and `web/app.css`. No call, no state and no file changed; the
+pictures on the buttons are requested and drawn as before. Which step is
+selected is kept in the page and is not saved.
+
+- The tools. Above the stage, as on the Lighting tab: the hint about
+  moving a button and the device's line on the left, "Hide button
+  settings" on the right.
+- The stage. "Page" with the page choice and "Pictures: 4 of 15 used" over
+  the grid; under the grid the selected button's preview with "Drag the
+  title to place it." (or the line for dragging an own picture), "Reset
+  title position", "Copy to...", "Move to..." and Delete. On the
+  DisplayPad the preview stands beside the grid, as high as it, and the
+  actions in a strip along the stage's lower edge; the crop preview of an
+  own picture takes the preview's place.
+- The selected button's card: its title, or the place's name for a button
+  without one, with "Selected button" beside it. Its settings are rows of
+  a label and a control: Shows (DisplayPad), Title, or Plugin, Value and
+  Text for a plugin value, Title size, Font, Look. The colours and the
+  symbol, or the own picture with Zoom, Fit, Fill and "Reset picture",
+  take the card's width under the row of Look.
+- When tapped. The steps as tiles, as the parts of the Lighting tab;
+  clicking or tabbing into one selects it, and only the selected step shows
+  Up, Down and Remove. A new step is selected. "Add step" and "Record
+  keys" stand under the list.
+- Options. Hold while touched and Hold to confirm side by side where the
+  card allows, each with its line, then Flips lighting state.
+- With nothing selected the dock holds one dashed card with "Pick a
+  button, or an empty place to add one."
+- The layout. The KB7's stage stands left of the dock. Below 1400 px the
+  cards stand under each other, from 1400 px in two columns: the selected
+  button over Options, When tapped beside them. The DisplayPad's dock
+  stands under its stage: from 1100 px the selected button beside When
+  tapped over Options, from 1400 px the three in a row. From a window of
+  1100 by 950 px the tab takes the rest of the page's height and the dock
+  fills it; the list of steps gives up its room first, down to about two
+  steps, then the selected button's card scrolls. The KB7's places are
+  drawn 96 to 120 px wide by the window's height (106 px at 1060), so the
+  stage fits.
+
+Where it differs from the text above:
+
+- "Hide button settings" stays, in the tools: it folds the dock. The
+  preview and its actions stay on the stage when the settings are folded.
+- The KB7's preview is drawn at 142 px (was 213) and the DisplayPad's at
+  182 px (was 204), so it fits under or beside the grid without making
+  the stage higher.
+- The line "Windows keeps some keys for itself, ..." stands in the box of
+  a recording, where a missed key shows, instead of always under the
+  steps. Without it the card of the steps has room for one more step at
+  the usual size.
+- The selected button's card is named after the button's title; a button
+  without a title takes the name its place has in the grid ("Row 2, place
+  1"), an existing text.
+- While the menu of "Add step" or a recording is open at the usual size,
+  the steps keep about two rows and the selected button's card scrolls, so
+  the menu and the recording are whole.
+- The picture shown while the PC is locked is on the DisplayPad's Screen
+  tab, as before; this step does not change it.
+
+Measured, on renderings without a window (a headless browser, the page's
+own content security policy in force, a stand-in for Commander whose
+button pictures were drawn by Commander's own renderer) of 25 states: the
+KB7 with nothing selected, a button selected, a button with seven steps of
+every kind, a selected step, the menu of Add step, a recording, the "Copy
+to..." dialog, an unsaved change, Own picture; the DisplayPad with nothing
+selected, a button selected, a button with an own picture, and the Screen
+tab with a picture for a locked PC.
+
+| Window | Page against its view | Notes |
+|---|---|---|
+| 1150 x 1060, dark and light | 1060 of 1060 in every state (a selected button was 1550 on the KB7, 1852 on the DisplayPad) | KB7: stage 377 wide, dock 457, cards 328, 232 and 192 high; DisplayPad: stage 850 x 269, cards 446, 388 and 388 wide |
+| 1600 x 1060 | 1060 of 1060 (was 1514 and 1576) | KB7: cards 445 wide in two columns; DisplayPad: three in a row |
+| 900 x 600 | 668 to 2049 of 600: the page scrolls as a whole | cards 600 wide under the stage |
+
+Nothing is wider than the page in any of them. What scrolls inside its
+card at 1150 x 1060: the seven steps (434 of 120 px, all of them at 1600);
+the selected button's card by up to 18 px beside seven steps, by 98 px
+with the menu of Add step open and by 128 px during a recording. With the
+save bar and a one-step button nothing scrolls.
+
 ### Step 6, Settings
 
 Built in `web/app.js` (the functions of the Settings page only) and
@@ -641,8 +724,14 @@ them, and nothing scrolls inside a card.
   all their settings scroll, as the design expects.
 - From step 3: the page was rendered, not yet used in a test build on a
   real KB7.
-- From step 1: on the DisplayPad's Buttons tab the label "Title" stands
-  directly over the label "Shows"; step 5 rearranges that panel.
+- From step 5: at 1150 x 1060 the KB7's list of steps shows about two and
+  a half steps, not five, as the selected button's card and Options stand
+  in the same column; from 1400 px wide it shows all seven of the test.
+- From step 5: beside a short dock the KB7's stage keeps empty room under
+  the preview at the usual size.
+- From step 5: dragging buttons, the keyboard order and the dialogs were
+  checked in the source and by clicks in the renderings, not by dragging;
+  the page was not yet used in a test build on a real KB7 or DisplayPad.
 - From step 2: the stage is the present drawing. It is 518 px wide at the
   usual size because of its height; a drawing that is less high would
   leave the keyboard larger. The drawings used an invented keyboard.

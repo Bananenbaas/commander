@@ -105,7 +105,7 @@ func TestDisplayPadNoteWithoutOwnButtons(t *testing.T) {
 	for _, want := range []string{
 		`line: typeof d.line === "function" ? d.line : null`,
 		"var line = ready && dev.line ? str(dev.line(ed.saved, ed.profile)) : \"\";",
-		"left.appendChild(devLine);",
+		"toolsText.appendChild(devLine);",
 	} {
 		if !strings.Contains(buttons, want) {
 			t.Errorf("buttons.js lacks %s", want)

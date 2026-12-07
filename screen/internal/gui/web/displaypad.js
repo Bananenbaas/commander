@@ -179,7 +179,9 @@
     var chips = el("div", "chips");
     chips.setAttribute("role", "group");
     chips.setAttribute("aria-label", "Game profiles");
-    var buttonsPanel = el("div", "");
+    // The Buttons tab's editor; the tab takes the rest of the page's height
+    // through it (app.css).
+    var buttonsPanel = el("div", "bhost");
 
     // The Screen tab.
     var screenPanel = el("div", "pedit");

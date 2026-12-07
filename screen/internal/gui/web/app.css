@@ -355,8 +355,8 @@ h1 {
 .section,
 .card,
 .mixer,
-.bleft,
-.bpanel,
+.bstage,
+.bcard,
 .lsec,
 .lnotset,
 .llist,
@@ -547,7 +547,6 @@ button.chip:hover { color: var(--text); }
 .card > .note:first-child { margin: 0 0 var(--s3); }
 .card > .seg + .pline { margin: var(--s3) 0 var(--s1); }
 .seg + .note { margin-top: var(--s2); }
-.bpanel .seg + .row { margin-top: var(--s2); }
 
 .row {
   display: flex;
@@ -889,43 +888,376 @@ button.chip:hover { color: var(--text); }
   gap: var(--s2);
 }
 
+/* The tab as stage and dock: the tools, then the stage with the grid and
+   the selected button's preview, and the dock of cards with its settings.
+   A tall grid (.bdev-tall, the KB7's three by four) has the cards beside
+   the stage, a wide one (.bdev-wide, the DisplayPad's six by two) under
+   it. */
+.bedit { color: var(--text); }
+
 .bwork {
+  display: flex;
+  flex-direction: column;
+  gap: var(--card-gap);
+}
+
+.bwork > *,
+.bedit > * { flex: 0 0 auto; }
+
+/* The tools: the hint about moving a button and the device's note on the
+   left, the toggle of the button settings on the right. */
+.btools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s1) var(--s4);
+}
+
+.btools-text {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.btools .note { margin: 0; }
+.btools .bpanel-toggle { flex: 0 0 auto; }
+
+.bbody {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--card-gap);
 }
 
-/* The grid's card is as wide as the grid: the lines under it wrap. */
-.bleft { flex: 0 0 auto; width: min-content; }
+.bdev-wide .bbody {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+
+/* The stage: the page choice and the pictures count over the grid; under
+   it the selected button's preview, with its note, Reset title position,
+   Copy to..., Move to... and Delete beside it. */
+.bstage {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
+.bstage-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  margin-bottom: var(--s3);
+}
+
+.bstage-top > .label-caps { margin: 0; }
+.bstage-top > .bpictures { margin: 0 0 0 auto; }
 
 .chips.pages { margin-top: 0; }
 
-/* The DisplayPad's game profiles, over its grid. */
+/* The DisplayPad's game profiles, over its tools. */
 .dpage .chips:not(.pages) { margin: 0 0 var(--card-gap); }
 .chips.pages .chip { min-width: 44px; justify-content: center; }
 
+.bstage-main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "grid grid" "pic acts";
+  align-items: start;
+  gap: var(--s4) var(--s3);
+}
+
+.bstage-main > .bgrid { grid-area: grid; }
+.bsel-pic { grid-area: pic; }
+
+.bsel-acts {
+  grid-area: acts;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.bsel-acts .note { margin: 0; }
+
+/* Copy to... and Move to... side by side, Delete under them. */
+.bsel-acts > .bacts {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  justify-content: start;
+  gap: var(--s2);
+}
+
+.bsel-acts > .bacts > .bsmall.danger {
+  grid-column: 1;
+  justify-self: start;
+  margin: 0;
+}
+
+/* A place is 120 px wide; the KB7's grid is drawn smaller in a window
+   whose height leaves it less room (see the media rule below). */
 .bgrid {
   display: grid;
-  grid-template-columns: repeat(3, 120px);
+  grid-template-columns: repeat(3, var(--bplace, 120px));
   gap: var(--s2);
-  margin-top: var(--s3);
 }
 
 /* The DisplayPad: two rows of six square keys, 102 x 102 on the device. */
 .bgrid.pad { grid-template-columns: repeat(6, 88px); }
 .bgrid.pad .bplace { aspect-ratio: 1 / 1; }
 
+/* A wide window: the DisplayPad's preview stands beside its grid, as high
+   as the grid, and its note and actions in a strip along the stage's
+   lower edge, Delete at its end. */
+@media (min-width: 1120px) {
+  .bdev-wide .bstage-main {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "grid pic" "acts acts";
+  }
+
+  .bdev-wide .bsel-acts {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2) var(--s3);
+    margin: 0 calc(var(--card-pad) * -1) calc(var(--card-pad) * -1);
+    padding: var(--s2) var(--card-pad);
+    border-top: 1px solid var(--line);
+  }
+
+  .bdev-wide .bsel-acts > .bacts {
+    flex: 1 1 auto;
+    display: flex;
+  }
+
+  .bdev-wide .bsel-acts > .bacts > .bsmall.danger { margin-left: auto; }
+}
+
 /* Six places and the card's padding do not fit beside the sidebar in the
    smallest window: there the grid stands without its card. */
 @media (max-width: 939px) {
-  .dpage .bleft {
+  .dpage .bstage {
     padding: 0;
     border: 0;
     border-radius: 0;
     background: none;
   }
 }
+
+/* The dock. Beside the KB7's stage its cards stand under each other, and
+   in a wide window in two columns: the selected button and Options, and
+   When tapped beside them. Under the DisplayPad's stage the selected
+   button stands beside When tapped and Options, and in a wide window the
+   three stand in a row. */
+.bdock {
+  flex: 1 1 340px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--card-gap);
+}
+
+.bdock > .bcard { min-width: 0; }
+.bdev-wide .bdock { flex: 0 0 auto; }
+
+@media (min-width: 1100px) {
+  .bdev-wide .bdock {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-areas: "sel steps" "sel opts";
+    align-items: start;
+  }
+}
+
+@media (min-width: 1400px) {
+  .bdev-tall .bdock {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "sel steps" "opts steps";
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+
+  .bdev-tall .bdock > .bstepcard { align-self: stretch; }
+
+  .bdev-wide .bdock {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "sel steps opts";
+  }
+}
+
+.bdock > .bselcard { grid-area: sel; }
+.bdock > .bstepcard { grid-area: steps; }
+.bdock > .boptcard { grid-area: opts; }
+.bdock > .bnone { grid-column: 1 / -1; }
+
+/* With no button selected the dock holds one card with the hint. */
+.bnone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  border-style: dashed;
+  text-align: center;
+}
+
+.bnone p { margin: 0; }
+
+/* At the usual size of the window the tab takes the rest of the page's
+   height: the dock fills it, and what does not fit a card scrolls inside
+   it, the list of steps first. The KB7's grid is drawn smaller in a lower
+   window, so the stage keeps the dock its room. In a lower window the
+   page scrolls as a whole. */
+@media (min-width: 1100px) and (min-height: 950px) {
+  .main > .tabpanel:has(> .bedit),
+  .main > .dpage:has(> .tabpanel > .bhost > .bedit),
+  .dpage > .tabpanel:has(> .bhost > .bedit),
+  .tabpanel > .bhost,
+  .bedit,
+  .bedit > .bwork {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .bedit > .bwork > .bbody {
+    flex: 1 1 0;
+    min-height: 288px;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+
+  .bdev-tall { --bplace: clamp(96px, calc(24vh - 148px), 120px); }
+  .bdev-tall .bstage { align-self: stretch; }
+  .bdev-wide .bstage { flex: 0 0 auto; }
+
+  .bedit .bdock {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .bdev-tall .bdock { align-self: stretch; }
+
+  .bdev-wide .bdock {
+    grid-template-rows: minmax(0, 1fr) auto;
+    align-items: stretch;
+  }
+
+  .bdev-wide .bdock > .boptcard { align-self: end; }
+
+  @media (min-width: 1400px) {
+    .bdev-tall .bdock { grid-template-rows: auto minmax(0, 1fr); }
+    .bdev-wide .bdock { grid-template-rows: minmax(0, 1fr); }
+    .bdev-wide .bdock > .boptcard { align-self: start; }
+  }
+
+  .bdock > .bnone { flex: 1 1 auto; grid-row: 1 / -1; }
+
+  /* The steps give up their room first, down to about two rows; then the
+     card of the selected button scrolls. A card keeps the room of its
+     scroll bar in its padding, so nothing in it moves or wraps when the bar
+     appears. */
+  .bdock > .bselcard {
+    flex: 0 1 auto;
+    min-height: 200px;
+    padding-right: calc(var(--card-pad) - var(--scroll));
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+
+  .bdock > .bstepcard {
+    flex: 1 10 auto;
+    min-height: 160px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .bdock > .bstepcard:has(> .bsteps > .bstep:nth-child(3)) { min-height: 230px; }
+
+  .bdock > .bstepcard > .bsteps {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: none;
+  }
+
+  /* While the menu of Add step or a recording is open, the card takes
+     what it needs and the card of the selected button scrolls instead;
+     the steps keep about two rows. */
+  .bdock > .bstepcard:has(> .bmenu:not([hidden])),
+  .bdock > .bstepcard:has(> .brec:not([hidden])) { flex: 1 0 auto; }
+
+  .bdock > .bstepcard:has(> .bmenu:not([hidden])) > .bsteps,
+  .bdock > .bstepcard:has(> .brec:not([hidden])) > .bsteps { max-height: 90px; }
+
+  .bdock > .boptcard { flex: 0 0 auto; }
+}
+
+/* Room between the dock and the save bar, which lies on the page's
+   margin. */
+.main > .tabpanel:has(> .bedit):has(~ .savebar:not([hidden])),
+.main > .dpage:has(> .tabpanel > .bhost > .bedit):has(~ .savebar:not([hidden])) { margin-bottom: var(--s4); }
+
+/* A card of the dock: its heading, and in the selected button's card the
+   words "Selected button" beside it. */
+.bcard-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s2);
+  margin-bottom: var(--s3);
+}
+
+.bcard-head > h3 {
+  min-width: 0;
+  margin: 0;
+  font: 600 var(--t-head)/1.2 var(--sans);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.bcard-head > .bsel-tag {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.bcard .note {
+  margin: 0;
+  white-space: pre-line;
+}
+
+/* The selected button's settings: a row each, its label beside its
+   control. */
+.bform {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s3) var(--s4);
+}
+
+.bfrow,
+.bvalue,
+.btitlelook { display: contents; }
+
+.bform > .note.error,
+.bform > .blook { grid-column: 1 / -1; }
+
+.bfrow > .label-caps {
+  margin: 0;
+  padding-top: 6px;
+}
+
+.bfctl {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+}
+
+.bfctl > .binput,
+.bfctl > .row { align-self: stretch; }
 
 /* A place is the button's picture, 142 x 148 like the keyboard draws it. */
 .bplace {
@@ -1012,40 +1344,9 @@ button.chip:hover { color: var(--text); }
 .bdialog .binput { display: block; width: 100%; margin: var(--s1) 0 var(--s3); }
 .bdialog .bacts { margin-top: var(--s2); }
 
-.bpictures { margin-top: var(--s2); }
-
-/* The panel takes the room beside the grid, to a width at which its fields
-   still read as fields. */
-.bpanel {
-  flex: 1 1 280px;
-  min-width: 0;
-  max-width: 610px;
-  min-height: 120px;
-}
-
-.bpanel p { margin: 0 0 var(--s2); overflow-wrap: anywhere; }
-
-@media (max-width: 899px) {
-  .bpanel { flex-basis: 100%; }
-}
-
-/* The edit panel */
-
-.bpanel { color: var(--text); }
-
-/* The toggle that folds the button settings away; folded, the panel is
-   only as tall as the toggle. */
-.bpanel-toggle { display: block; margin: -4px 0 var(--s2); }
-.bpanel:has(> .bpanel-body[hidden]) { min-height: 0; }
-.bpanel:has(> .bpanel-body[hidden]) .bpanel-toggle { margin-bottom: -4px; }
-.bpanel .note { margin: var(--s1) 0 var(--s2); white-space: pre-line; }
-.bpanel .note.error { color: var(--bad); }
-
-.bsec {
-  margin-bottom: var(--s4);
-  padding-bottom: var(--s4);
-  border-bottom: 1px solid var(--line);
-}
+.bstage .note,
+.bcard .note { overflow-wrap: anywhere; }
+.bcard .note.error { color: var(--bad); }
 
 .bhead { display: block; }
 
@@ -1101,16 +1402,24 @@ button.chip:hover { color: var(--text); }
 /* The answer that destroys, to a question. */
 .btn.danger { color: var(--bad); }
 
-.blook { margin-top: var(--s2); }
+/* Under the choice of the look: the colours and the symbol, or the own
+   picture with Zoom, Fit, Fill and Reset picture. */
+.blook {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+}
+
+.blook > .row { align-self: stretch; }
 
 /* The title on the preview: dragged with the pointer, moved with the arrow
-   keys. The DisplayPad's preview is the whole key, rim included. */
-.btitlelook { margin-top: var(--s3); }
-.btitlelook .bhead { margin-top: var(--s3); }
-
+   keys. The KB7's preview is its picture at its own size, 142 x 148; the
+   DisplayPad's is the whole key, rim included, as high as its grid. */
 .bpreview {
   position: relative;
-  width: 213px;
+  width: 142px;
   aspect-ratio: 142 / 148;
   box-sizing: content-box;
   border: 1px solid var(--line);
@@ -1119,7 +1428,7 @@ button.chip:hover { color: var(--text); }
   touch-action: none;
 }
 
-.bpreview.pad { width: 204px; aspect-ratio: 1 / 1; background: #000; }
+.bpreview.pad { width: 182px; aspect-ratio: 1 / 1; background: #000; }
 .bpreview img { display: block; width: 100%; height: 100%; }
 
 .bpreview-mark {
@@ -1132,7 +1441,7 @@ button.chip:hover { color: var(--text); }
   pointer-events: none;
 }
 
-#bp-font { width: 100%; margin-bottom: var(--s2); }
+#bp-font { flex: 1 1 160px; min-width: 0; }
 
 /* The part of an own picture that shows: the same preview, dragged to
    move the picture. On the DisplayPad a dashed line marks where the rim
@@ -1187,24 +1496,43 @@ button.chip:hover { color: var(--text); }
   cursor: pointer;
 }
 
-/* Steps: a numbered list, each a sentence with its value. */
+/* Steps: a numbered list, each a sentence with its value, as rows like
+   the Lighting tab's. The selected step shows Up, Down and Remove. The
+   list scrolls inside its card from about five steps, its scroll bar in
+   the card's padding. */
 
 .bsteps {
   list-style: none;
-  margin: 0;
-  padding: 0;
+  margin: -3px calc(-3px - var(--scroll)) -3px -3px;
+  padding: 3px;
+  scrollbar-gutter: stable;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  max-height: 300px;
+  overflow-y: auto;
 }
+
+.bsteps:empty { display: none; }
 
 .bstep {
   display: grid;
-  grid-template-columns: 28px 1fr auto;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
   gap: var(--s2);
   align-items: start;
-  padding: var(--s2) 0;
-  border-top: 1px solid var(--line);
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-tile);
+  background: var(--bg-sunk);
 }
 
-.bstep:first-child { border-top: 0; padding-top: 0; }
+.bstep:hover { border-color: var(--text-muted); }
+
+.bstep.on,
+.bstep.on:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--bg-sunk) 88%, var(--accent));
+}
 
 .bstep-num {
   font: 600 20px/30px var(--display);
@@ -1256,7 +1584,9 @@ button.chip:hover { color: var(--text); }
 .bcap::before { inset: 0; background: var(--line); }
 .bcap::after { inset: 1px; background: var(--bg-sunk); }
 
-.bsec > .row { margin-top: var(--s2); }
+.bstepcard > .row,
+.bstepcard > .note { margin-top: var(--s3); }
+.bstepcard > .bsteps + .note { margin-top: 0; }
 
 .bmenu {
   display: flex;
@@ -1307,17 +1637,34 @@ button.chip:hover { color: var(--text); }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s2);
-  margin-top: var(--s2);
+  gap: var(--s2) var(--s3);
+  margin-top: var(--s3);
 }
 
 .bstate .note { flex-basis: 100%; margin: 0; }
 .bacts { gap: var(--s2); }
 
-/* What a button shows: its title or a plugin value */
-.bshows { margin-bottom: var(--s2); }
-.bvalue { display: flex; flex-direction: column; gap: var(--s1); margin-bottom: var(--s2); }
-.bvalue .note { margin: 0; }
+/* Options: Hold while touched and Hold to confirm beside each other where
+   the card allows, each with its line under it. */
+.bholds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--s3) var(--s4);
+}
+
+.bhold {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.bhold > .bconfirm {
+  align-self: stretch;
+  flex-wrap: nowrap;
+  margin: var(--s1) 0 0;
+}
 
 /* Settings: the plugins */
 .field.plugin > .row { justify-content: space-between; }

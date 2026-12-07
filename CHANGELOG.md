@@ -51,6 +51,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
   to use its default, and Remove and No key leave out an optional colour
   or key. A layer that misses a value says "Needs a fix" on its row. What
   is saved did not change.
+- KB7 and DisplayPad, Buttons: the tab is rebuilt, the fifth step of the
+  redesign. The grid of buttons stays in view with the page choice and the
+  count of pictures above it, and under it the selected button's preview
+  with Copy to..., Move to... and Delete. The settings stand in cards
+  beside the grid on the KB7 and under it on the DisplayPad: the selected
+  button, When tapped and Options. Up, Down and Remove show on the step you
+  select, and a long list of steps scrolls inside its card. On the
+  DisplayPad, Shows now comes before Title. The line about the keys
+  Windows keeps for itself shows while Record keys is on. Every option is
+  still there; what is saved did not change.
 - Settings: the cards use the width of the window, a step of the redesign.
   General and Theme stand beside each other, and so do "Battery in the
   notification area" and "Switching game profiles"; Devices and Plugins

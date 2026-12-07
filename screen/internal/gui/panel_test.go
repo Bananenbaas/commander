@@ -51,7 +51,8 @@ func TestButtonSettingsFold(t *testing.T) {
 		`panelToggle.setAttribute("aria-expanded", settingsFolded ? "false" : "true");`,
 		"panelBody.hidden = settingsFolded;",
 		"writeFolded(settingsFolded);",
-		"add(panel, panelToggle, panelBody);",
+		"tools.appendChild(panelToggle);",
+		"add(panelBody, noneCard, selCard.node, stepsSec, optSec);",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("buttons.js lacks %s", want)

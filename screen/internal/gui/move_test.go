@@ -70,7 +70,7 @@ func TestMoveAndCopyIsWired(t *testing.T) {
 		"api.onPlaced(profile)",
 		"dropOn: dropOn,",
 		"dlg.showModal();",
-		"left.appendChild(moveHint);",
+		"toolsText.appendChild(moveHint);",
 		"add(panelActs, copyToBtn, moveToBtn, panelDelete);",
 		// Discard and another profile drop what a move or copy changed.
 		"ed.others = [];",
