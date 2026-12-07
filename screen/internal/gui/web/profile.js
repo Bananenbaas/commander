@@ -269,7 +269,6 @@
       notes: [],
       duplicating: false,
       dupNote: "",
-      asking: false, // the delete question shows
       deleting: false,
       deleteNote: "",
       gen: 0 // counts shows, so an overtaken answer is ignored
@@ -339,29 +338,13 @@
     var dupNote = el("p", "note");
     dupNote.hidden = true;
 
-    var ask = el("div", "banner ask");
-    ask.setAttribute("role", "group");
-    ask.setAttribute("aria-label", "Delete profile");
-    ask.hidden = true;
-    var askText = el("p", "");
-    askText.setAttribute("role", "alert");
-    var askRow = el("div", "row");
-    var askDelBtn = btn("Delete", "btn danger", function () {
-      doDelete();
-    });
-    var askKeepBtn = btn("Keep", "btn", function () {
-      if (!ed.deleting) {
-        ed.asking = false;
-        draw();
-        deleteBtn.focus();
-      }
-    });
-    add(askRow, askDelBtn, askKeepBtn);
-    add(ask, askText, askRow);
+    // The question before Delete: the dialog of a game profile's Delete
+    // (games.js), as Delete here deletes a game profile too.
+    var deleteDlg = window.CommanderGames && window.CommanderGames.deleteDialog ? window.CommanderGames.deleteDialog(el) : null;
     var deleteNote = el("p", "note error");
     deleteNote.hidden = true;
 
-    add(form, aboutSec.node, acts, dupNote, ask, deleteNote);
+    add(form, aboutSec.node, acts, dupNote, deleteNote);
     add(node, bar, problem, form);
 
     // Drawing
@@ -395,9 +378,11 @@
         }
         dupNote.classList.toggle("error", !full && !!ed.dupNote);
         setText(dupNote, full ? FIVE : ed.dupNote);
-        ask.hidden = !ed.asking;
-        setText(askText, "Delete " + label() + "? Its file is moved to the backup folder, so it can be restored.");
-        busy(askDelBtn, ed.deleting, "Delete", "Deleting");
+        if (ed.deleting || !deleteDlg) {
+          deleteBtn.setAttribute("aria-disabled", "true");
+        } else {
+          deleteBtn.removeAttribute("aria-disabled");
+        }
         setText(deleteNote, ed.deleteNote);
       }
       drawBar();
@@ -441,7 +426,6 @@
       ed.loadError = "";
       ed.notes = [];
       ed.dupNote = "";
-      ed.asking = false;
       ed.deleteNote = "";
       draw();
       if (n >= 0) {
@@ -513,39 +497,41 @@
       }
     }
 
+    // askDelete asks in the dialog before the game profile of this KB7
+    // profile is deleted.
     function askDelete() {
-      if (!ed.saved || ed.duplicating || ed.deleting) {
+      if (!ed.saved || ed.duplicating || ed.deleting || !deleteDlg) {
         return;
       }
-      ed.asking = true;
       ed.deleteNote = "";
       draw();
-      askKeepBtn.focus();
+      deleteDlg.open(label(), deleteBtn, doDelete);
     }
 
-    function doDelete() {
+    // doDelete deletes the profile with its game profile; with files set
+    // their files go too. Its Promise says whether it was deleted.
+    function doDelete(files) {
       if (!ed.saved || ed.duplicating || ed.deleting) {
-        return;
+        return Promise.resolve(false);
       }
       var gen = ed.gen;
       var n = ed.profile;
       var name = label();
       ed.deleting = true;
       draw();
-      api.call("deleteProfile", { profile: n, version: str(ed.saved.version) }).then(function (res) {
+      return api.call("deleteProfile", { profile: n, version: str(ed.saved.version), files: !!files }).then(function (res) {
         ed.deleting = false;
         if (gen !== ed.gen) {
-          return;
+          return false;
         }
         res = res && typeof res === "object" ? res : {};
-        ed.asking = false;
         if (res.ok) {
           if (api.onDeleted) {
             api.onDeleted(n);
           }
           ed.notes = deleteNotes(name, res, atRest());
           draw();
-          return;
+          return true;
         }
         if (res.changed) {
           ed.deleteNote = "This profile was changed outside Commander since you opened it. Check it and delete again if you still want to.";
@@ -554,13 +540,14 @@
           ed.deleteNote = refusal("Could not delete", res);
         }
         draw();
+        return false;
       }, function (err) {
         ed.deleting = false;
         if (gen === ed.gen) {
-          ed.asking = false;
           ed.deleteNote = api.plainError("Could not delete", err);
           draw();
         }
+        return false;
       });
     }
 

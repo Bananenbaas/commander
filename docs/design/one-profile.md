@@ -2,8 +2,9 @@
 
 Status: approved. Steps 2 and 3 of "Order of building" are built, and of
 step 4 the default profile (points 5 and 6 of the model, for the KB7 and the
-DisplayPad as they are today; see "As built"). The rest of step 4 (on and
-off a device, the count, the delete with its box) and step 5 are not. The
+DisplayPad as they are today) and "Deleting and loading" (the delete with
+its box, and loading a kept profile under New; see "As built"). The rest of
+step 4 (on and off a device, the count) and step 5 are not. The
 KB7 and the DisplayPad come first; the G703 as a device that holds
 profiles is a later round.
 
@@ -219,8 +220,9 @@ window:
 
 ## As built
 
-Steps 2 and 3, the files and one name, and of step 4 the default profile. Of
-the texts, 1 to 5 are in the window; the others wait for the rest of step 4.
+Steps 2 and 3, the files and one name, and of step 4 the default profile and
+deleting and loading. Of the texts, 1 to 5 and 13 to 17 are in the window;
+the others wait for the rest of step 4.
 
 ### The files
 
@@ -343,4 +345,86 @@ Differences from the text above:
   KB7 the button is hidden without a word. With profiles put on and taken
   off a device, the page has to say why the button is missing or offer the
   way to it; that needs a text of its own.
+
+### Deleting and loading
+
+- **The question.** Delete on a game profile's page asks text 13 in a dialog
+  over the page, in the look of the work dialog: the page dimmed behind it,
+  the question as its heading (the dialog is labeled by it), the box of
+  text 14 with text 15 under it, then "Delete" (red) and "Keep", the words of
+  the question before. The box is not ticked each time the dialog opens, and
+  the focus starts on Keep. Tab and Shift+Tab go round the box and the two
+  buttons; Keep and Escape close it without a delete, and the focus goes
+  back to Delete. While the delete runs, "Delete" reads "Deleting" and the
+  dialog stays. A refusal closes it and shows under the page's buttons, as
+  before.
+- **Delete on the KB7's page** deletes a game profile without a program
+  (one that New or Duplicate there made). It asks the same question and
+  does the same delete, so a delete has one meaning; its old question ("Its
+  file is moved to the backup folder, so it can be restored.") is gone. It
+  still refuses a profile of the default profile or of a game profile with a
+  program, after the question, with the sentence of before.
+- **Without the box** the game profile leaves the folder: it is no longer in
+  the sidebar, on a KB7 profile, shown on the DisplayPad, or a target of a
+  switch. Its KB7 profile is free, as after any delete; the change is an
+  Apply. Its files move into `kept/<name>/` at the paths they had:
+  `kept/sc/games/sc.toml`, `kept/sc/kb7/profiles/sc.toml`,
+  `kept/sc/displaypad/sc.toml`. `kept/` is a folder of its own in the root
+  because loading reads only the root's `*.toml`, `games/`, `kb7/`,
+  `profiles/settings.toml` and `displaypad/`, so nothing in `kept/` is ever
+  taken for a game profile or a layout; `backup/` is for copies that are
+  restored by hand, and `kb7/.rewrite/` belongs to the rewrite. The game
+  file is moved there in one rename after the other two are copied, then
+  those two are removed: a delete that stops half way leaves a folder that
+  loads, a kept folder without its game file is not listed, and a copy left
+  in place is a file that no game profile uses.
+- **Two kept game profiles with one file name** never overwrite each other:
+  the kept folder is named after the game file, and numbered when that
+  name is taken (`kept/sc/`, then `kept/sc-2/`).
+- **With the box** the files go to `backup/` as a delete did before: the game
+  file only when it was written by hand (on the KB7's page always, as there
+  before), the KB7 file always. The DisplayPad file now goes to `backup/`
+  with them; before this step it stayed in `displaypad/`, unused.
+- **A device that is switched off** keeps its file where it is, with or
+  without the box: the KB7 file stays in `kb7/profiles/` and the DisplayPad
+  file in `displaypad/`, each a file that no game profile uses, and loading
+  the game profile under its old file name finds it there again.
+- **Load a kept game profile** (text 16) is the second part of New's page:
+  the kept game profiles by name, each a small button; text 17 when there
+  are none. Choosing one asks about unsaved changes first, as leaving the
+  page does, puts it back with its files and opens its page. Loading:
+  - puts every file of the kept folder back, the DisplayPad file also while
+    the DisplayPad is switched off: it comes back as it was and no file of
+    `displaypad/` that is there changes. The KB7 file and the DisplayPad
+    file are written first and the game file after them; then the kept
+    folder goes;
+  - keeps the game file's name, unless a file of that name is in `games/`
+    (or in `kb7/profiles/` or `displaypad/` while the kept folder holds such
+    a file too): then the files get the next free name, as a new game
+    profile gets one (`sc-2`). `games/desktop.toml` is never given back, so
+    a deleted Desktop that had become an ordinary game profile comes back as
+    `desktop-2`;
+  - on the KB7, as the table above says, gives it a free place: the KB7
+    profile it had when that is free, else the lowest free one, else it is
+    not on the KB7 with its KB7 file kept. A game profile on the KB7 without
+    a KB7 file gets an empty one, as a save gives. In a folder whose layouts
+    are still in its root (the KB7 switched off since before the rewrite) it
+    keeps the profile it had when that is free, and is otherwise not on the
+    KB7;
+  - refuses a name or a program that another game profile has now with the
+    sentences a save gives ("Another game profile is called SC.", "Star
+    Citizen already switches on StarCitizen.exe."), under the list after
+    "Could not save:"; nothing is written.
+- The window's calls: `deleteGameProfile` and `deleteProfile` take `files`;
+  `keptGameProfiles` lists the kept game profiles and `loadGameProfile`
+  loads one, with the answer of a save and the id of its page. Loading the
+  folder, the window's view of it and the list write nothing.
+- A "Switch game profile" step that names a deleted game profile does what
+  it did: the step still switches to that name, no game profile has it, so
+  the KB7 stays where it is (the log says so once) and the DisplayPad shows
+  what the running programs choose. The button editor keeps listing the
+  name. Once the game profile is loaded again, the step works again.
+- Not done here: a deleted game profile's files elsewhere (pictures,
+  symbols, fonts) stay where they are, shared as before; a kept game profile
+  cannot be deleted from the window, only by removing its folder.
 

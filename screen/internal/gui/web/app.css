@@ -1344,6 +1344,17 @@ button.chip:hover { color: var(--text); }
 .bdialog .binput { display: block; width: 100%; margin: var(--s1) 0 var(--s3); }
 .bdialog .bacts { margin-top: var(--s2); }
 
+/* The question before deleting a game profile: the work dialog's look,
+   the question as its heading, the box with its line under it, and the
+   answers. */
+.gdialog .bcheck { display: flex; }
+.gdialog .note { margin: 2px 0 0 26px; }
+.gdialog .bacts { margin-top: var(--s4); }
+
+/* Load a kept game profile, on the page of New: the kept game profiles as
+   small buttons by name. */
+.gkept { gap: var(--s2); }
+
 .bstage .note,
 .bcard .note { overflow-wrap: anywhere; }
 .bcard .note.error { color: var(--bad); }

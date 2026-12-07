@@ -258,7 +258,21 @@ Windows' own programs are left out of the list) and **What each device does**
 holds the slots that have no profile yet, as "New profile (slot 3)": choosing
 one makes an empty profile there when the game is saved, named after the game,
 and Commander then puts it on the keyboard. **+ New** in the
-sidebar makes a game profile, and **Delete** on its page removes it. The
+sidebar makes a game profile, and **Delete** on its page removes it. Delete
+asks first in a dialog over the page: "Delete Elite? It leaves Commander and
+every device.", with the box "Also delete its files from the disk" (never
+ticked when the dialog opens) and under it "Without this its files are kept,
+and New can load it again." **Keep** or Escape closes it. Without the box
+the game profile's file, its KB7 file and its DisplayPad file move to
+`kept/<name>/` in the configuration folder, which Commander does not load;
+with the box they go to `backup/` as a delete always did (the game file only
+when it was written by hand). A device that is switched off keeps its file
+where it is. The page of **+ New** has **Load a kept game profile**: the kept
+game profiles by name ("No kept game profiles." when there are none);
+choosing one puts it back with its files and opens its page. It gets its old
+KB7 profile when that is free, else the lowest free one, else it is not on
+the KB7; a name or a program another game profile has now is refused as a
+save refuses it ("Another game profile is called Elite."). The
 sidebar lists the game profiles in the order they were made, the default
 profile first. The default profile, Desktop until another is chosen, is the
 profile shown when no game runs ("When the program ends: back to Desktop",
@@ -296,7 +310,10 @@ slot as `kb7-<slot>.toml` named "... copy" (refused when all five slots are in u
 removes it. A profile a game profile uses (Desktop included) cannot be deleted:
 "Desktop and Star Citizen use this profile; choose another profile there
 first." Neither can the last one: "The last profile cannot be deleted." A
-deleted profile's layout is moved to `backup/`, so it can be restored. A name
+profile that belongs to a game profile without a program is deleted with
+that game profile, after the same dialog as Delete on a game profile's page:
+its files are kept for **+ New** unless the box is ticked, and then they go
+to `backup/`, so they can be restored. A name
 change, a duplicate and a delete apply the keyboard; a duplicate and a delete
 pin Desktop in `games/desktop.toml` first when it is not there yet.
 
@@ -578,8 +595,15 @@ config/
   defaults/               the keyboard as it was, written by kb7screen
   g703/defaults/          the G703 as it was, written by Commander
   displaypad/             optional: the DisplayPad's buttons per game profile, and its settings
+  kept/                   game profiles deleted with their files kept, one folder each
   .kb7screen-state.json   the slot ledger, written by kb7screen
 ```
+
+`kept/<name>/` holds the files of a game profile deleted without "Also delete
+its files from the disk", at the paths they had (`kept/sc/games/sc.toml`,
+`kept/sc/kb7/profiles/sc.toml`, `kept/sc/displaypad/sc.toml`). Commander
+never loads them; **Load a kept game profile** under **+ New** puts them back.
+A second game profile kept under the same file name gets `kept/sc-2/`.
 
 `kb7/profiles/` holds the layout of each game profile that is on the KB7,
 named after the game profile's file in `games/` in lower case

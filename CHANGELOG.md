@@ -46,8 +46,19 @@ and the project uses [Semantic Versioning](https://semver.org/).
   (4 MB by default). When the logs reach it, Commander deletes the oldest
   part; lowering it cleans up at once. "No limit" deletes nothing. Under
   them the window says how much the logs use.
+- New has "Load a kept game profile": the game profiles deleted with their
+  files kept, by name. Choosing one puts it back with its KB7 and
+  DisplayPad settings and opens its page; on the KB7 it gets its old
+  profile when that is free, else another free one, else it is not on the
+  KB7.
 
 ### Changed
+- Deleting a game profile asks in a dialog over the page: "Delete Elite? It
+  leaves Commander and every device.", with the box "Also delete its files
+  from the disk", never ticked when it opens. Without the box its files are
+  kept in `kept/` in the configuration folder, which Commander does not
+  load; with it they go to `backup/` as before, now with its DisplayPad
+  buttons too. Delete on the KB7's page asks the same and does the same.
 - A new game profile on the KB7, and New on the KB7's page, start as a copy
   of the default profile's KB7 settings instead of an empty profile.
 - The default profile's page says "This is the default profile. It shows when no

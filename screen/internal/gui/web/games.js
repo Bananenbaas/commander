@@ -196,6 +196,25 @@
     return lines;
   }
 
+  // The texts of deleting and loading, as approved in
+  // docs/design/one-profile.md (texts 13 to 17).
+  var DELETE_FILES = "Also delete its files from the disk";
+  var DELETE_FILES_HINT = "Without this its files are kept, and New can load it again.";
+  var LOAD_KEPT = "Load a kept game profile";
+  var NO_KEPT = "No kept game profiles.";
+
+  // deleteQuestion is the question asked before name is deleted.
+  function deleteQuestion(name) {
+    return "Delete " + name + "? It leaves Commander and every device.";
+  }
+
+  // keptList is the keptGameProfiles answer as a list of {id, name}.
+  function keptList(res) {
+    return (res && Array.isArray(res.profiles) ? res.profiles : []).filter(function (k) {
+      return k && typeof k.id === "string" && k.id && typeof k.name === "string" && k.name;
+    });
+  }
+
   var logic = {
     fileName: fileName,
     draftOf: draftOf,
@@ -208,14 +227,146 @@
     defaultQuestion: defaultQuestion,
     canBeDefault: canBeDefault,
     saveNotes: saveNotes,
-    deleteNotes: deleteNotes
+    deleteNotes: deleteNotes,
+    deleteQuestion: deleteQuestion,
+    keptList: keptList
   };
+
+  // The question before a game profile is deleted: a dialog over the page in
+  // the work dialog's look, with the box that deletes its files as well. It
+  // is the one question of every Delete of a game profile: on its page and
+  // on the KB7's page. The box starts unticked every time, the focus starts
+  // on Keep and stays in the dialog, and Escape or Keep closes it without a
+  // delete, the focus back on the control that opened it.
+  var dialogs = 0;
+
+  function createDeleteDialog(el) {
+    dialogs += 1;
+    var key = "gdel-" + dialogs;
+    var dlg = el("dialog", "work gdialog");
+    dlg.setAttribute("role", "dialog");
+    dlg.setAttribute("aria-modal", "true");
+    var question = el("h2", "work-title");
+    question.id = key + "-q";
+    dlg.setAttribute("aria-labelledby", question.id);
+    var check = el("label", "bcheck");
+    var filesBox = el("input");
+    filesBox.type = "checkbox";
+    filesBox.id = key + "-files";
+    check.appendChild(filesBox);
+    check.appendChild(el("span", "", DELETE_FILES));
+    var hint = el("p", "note", DELETE_FILES_HINT);
+    hint.id = key + "-hint";
+    filesBox.setAttribute("aria-describedby", hint.id);
+    var row = el("div", "row bacts");
+    var delBtn = el("button", "btn danger", "Delete");
+    delBtn.type = "button";
+    var keepBtn = el("button", "btn", "Keep");
+    keepBtn.type = "button";
+    row.appendChild(delBtn);
+    row.appendChild(keepBtn);
+    dlg.appendChild(question);
+    dlg.appendChild(check);
+    dlg.appendChild(hint);
+    dlg.appendChild(row);
+    document.body.appendChild(dlg);
+
+    var ask = null; // {back, onDelete, busy, done} while the dialog is open
+
+    function setBusy(on) {
+      delBtn.textContent = on ? "Deleting" : "Delete";
+      if (on) {
+        delBtn.setAttribute("aria-busy", "true");
+        delBtn.setAttribute("aria-disabled", "true");
+      } else {
+        delBtn.removeAttribute("aria-busy");
+        delBtn.removeAttribute("aria-disabled");
+      }
+      filesBox.disabled = on;
+    }
+
+    // open asks before name is deleted. onDelete(files) makes the call; its
+    // Promise says whether the game profile was deleted. back gets the focus
+    // when the dialog closes without a delete.
+    function open(name, back, onDelete) {
+      if (dlg.open) {
+        return;
+      }
+      ask = { back: back, onDelete: onDelete, busy: false, done: false };
+      question.textContent = deleteQuestion(name);
+      filesBox.checked = false;
+      setBusy(false);
+      dlg.showModal();
+      keepBtn.focus();
+    }
+
+    keepBtn.addEventListener("click", function () {
+      if (ask && !ask.busy) {
+        dlg.close();
+      }
+    });
+    delBtn.addEventListener("click", function () {
+      if (!ask || ask.busy) {
+        return;
+      }
+      var a = ask;
+      a.busy = true;
+      setBusy(true);
+      Promise.resolve(a.onDelete(!!filesBox.checked)).then(function (done) {
+        return done;
+      }, function () {
+        return false;
+      }).then(function (done) {
+        a.busy = false;
+        a.done = !!done;
+        setBusy(false);
+        if (dlg.open) {
+          dlg.close();
+        }
+      });
+    });
+    // Escape closes it, as Keep does; not while the delete runs.
+    dlg.addEventListener("cancel", function (e) {
+      if (ask && ask.busy) {
+        e.preventDefault();
+      }
+    });
+    // Tab and Shift+Tab go round the dialog's controls.
+    dlg.addEventListener("keydown", function (e) {
+      if (e.key !== "Tab") {
+        return;
+      }
+      var stops = [filesBox, delBtn, keepBtn].filter(function (n) {
+        return !n.disabled;
+      });
+      var at = stops.indexOf(document.activeElement);
+      var next = e.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : (at < 0 || at === stops.length - 1 ? 0 : at + 1);
+      e.preventDefault();
+      stops[next].focus();
+    });
+    dlg.addEventListener("close", function () {
+      var a = ask;
+      ask = null;
+      if (a && !a.done && a.back && a.back.isConnected) {
+        a.back.focus();
+      }
+    });
+
+    return {
+      node: dlg,
+      open: open,
+      isOpen: function () {
+        return dlg.open;
+      }
+    };
+  }
 
   // The editor: one for the window's life, shown on the page of the game it
   // holds. api: call, el, plainError, onDirtyChange, and
   // onSaved(oldId, newId) when a save gives the game another id,
   // onDeleted() after a delete, openProfile(n) for an Edit link,
-  // listed(id) whether the sidebar lists the device with that id.
+  // listed(id) whether the sidebar lists the device with that id,
+  // whenSaved(go) to run go once unsaved changes are dealt with.
 
   function create(api) {
     var el = api.el;
@@ -228,8 +379,10 @@
       loadError: "",
       saving: null, // the Promise of a save that runs
       deleting: false,
-      asking: false, // the delete question shows
       deleteNote: "",
+      kept: null, // the kept game profiles, [{id, name}], on the page of New; null before the answer
+      keptError: "",
+      loading: "", // the id of the kept game profile being loaded
       askingDefault: false, // the question before making this the default profile shows
       making: false, // the call that makes this the default profile runs
       notes: [], // lines after a save or a delete
@@ -435,30 +588,26 @@
     add(defaultAskRow, defaultAskGo, defaultAskCancel);
     add(defaultAsk, defaultAskText, defaultAskRow);
 
-    var ask = el("div", "banner ask");
-    ask.setAttribute("role", "group");
-    ask.setAttribute("aria-label", "Delete game profile");
-    ask.hidden = true;
-    var askText = el("p", "");
-    askText.setAttribute("role", "alert");
-    var askRow = el("div", "row");
-    var askDelBtn = btn("Delete", "btn danger", function () {
-      doDelete();
-    });
-    var askKeepBtn = btn("Keep", "btn", function () {
-      if (!ed.deleting) {
-        ed.asking = false;
-        draw();
-        deleteBtn.focus();
-      }
-    });
-    add(askRow, askDelBtn, askKeepBtn);
-    add(ask, askText, askRow);
+    // The question before Delete: the dialog over the page.
+    var deleteDlg = createDeleteDialog(el);
     var deleteNote = el("p", "note error");
     deleteNote.hidden = true;
 
-    add(form, nameSec.node, progSec.node, devSec.node, endLine, acts, defaultAsk, ask, deleteNote);
-    add(node, bar, problem, form);
+    add(form, nameSec.node, progSec.node, devSec.node, endLine, acts, defaultAsk, deleteNote);
+
+    // Load a kept game profile: on the page of New, the game profiles
+    // deleted with their files kept, by name. Choosing one puts it back.
+    var keptSec = section(LOAD_KEPT);
+    keptSec.node.hidden = true;
+    var keptRow = el("div", "row gkept");
+    var keptNone = el("p", "note");
+    keptNone.hidden = true;
+    var keptErr = el("p", "note error");
+    keptErr.hidden = true;
+    add(keptSec.card, keptRow, keptNone, keptErr);
+    var keptShape = null;
+
+    add(node, bar, problem, form, keptSec.node);
 
     // Drawing
 
@@ -587,6 +736,41 @@
       bar.classList.toggle("dirty", !!ed.changed);
     }
 
+    // drawKept draws Load a kept game profile, on the page of New only.
+    function drawKept() {
+      keptSec.node.hidden = ed.id !== "" || (ed.kept === null && !ed.keptError);
+      if (keptSec.node.hidden) {
+        return;
+      }
+      var list = ed.kept || [];
+      var shape = JSON.stringify(list);
+      if (shape !== keptShape) {
+        keptShape = shape;
+        keptRow.replaceChildren.apply(keptRow, list.map(function (k) {
+          var b = btn(k.name, "bsmall", function () {
+            loadKept(k.id);
+          });
+          b.setAttribute("data-kept", k.id);
+          return b;
+        }));
+      }
+      Array.prototype.forEach.call(keptRow.children, function (b) {
+        if (ed.loading) {
+          b.setAttribute("aria-disabled", "true");
+        } else {
+          b.removeAttribute("aria-disabled");
+        }
+        if (ed.loading && b.getAttribute("data-kept") === ed.loading) {
+          b.setAttribute("aria-busy", "true");
+        } else {
+          b.removeAttribute("aria-busy");
+        }
+      });
+      keptRow.hidden = list.length === 0;
+      setText(keptNone, ed.kept !== null && list.length === 0 ? NO_KEPT : "");
+      setText(keptErr, ed.keptError);
+    }
+
     function draw() {
       var t = title();
       if (head.textContent !== t) {
@@ -636,11 +820,15 @@
         defaultAsk.hidden = !ed.askingDefault || defaultBtn.hidden;
         setText(defaultAskText, defaultQuestion(savedName(), deskName()));
         deleteBtn.hidden = ed.desktop || ed.id === "";
-        ask.hidden = !ed.asking || deleteBtn.hidden;
-        setText(askText, "Delete " + savedName() + "?");
-        busy(askDelBtn, ed.deleting, "Delete", "Deleting");
+        acts.hidden = defaultBtn.hidden && deleteBtn.hidden;
+        if (ed.deleting) {
+          deleteBtn.setAttribute("aria-disabled", "true");
+        } else {
+          deleteBtn.removeAttribute("aria-disabled");
+        }
         setText(deleteNote, ed.deleteNote);
       }
+      drawKept();
       drawBar();
       var dirty = isDirty();
       if (dirty !== ed.wasDirty) {
@@ -753,14 +941,85 @@
       ed.barError = "";
       ed.fieldErrors = {};
       ed.changed = false;
-      ed.asking = false;
       ed.askingDefault = false;
       ed.deleteNote = "";
       ed.pickError = "";
+      ed.kept = null;
+      ed.keptError = "";
       draw();
       load();
       if (!ed.desktop) {
         loadRunning();
+      }
+      if (id === "") {
+        loadKeptList();
+      }
+    }
+
+    // loadKeptList asks for the kept game profiles, for the page of New.
+    function loadKeptList() {
+      var gen = ed.gen;
+      api.call("keptGameProfiles").then(function (res) {
+        if (gen !== ed.gen) {
+          return;
+        }
+        ed.kept = keptList(res);
+        ed.keptError = "";
+        draw();
+      }, function (err) {
+        if (gen !== ed.gen) {
+          return;
+        }
+        ed.kept = null;
+        ed.keptError = api.plainError("Could not load the game profiles", err);
+        draw();
+      });
+    }
+
+    // loadKept puts the kept game profile id back, once unsaved changes are
+    // dealt with, and opens its page.
+    function loadKept(id) {
+      if (ed.loading) {
+        return;
+      }
+      var go = function () {
+        if (ed.loading) {
+          return;
+        }
+        var gen = ed.gen;
+        ed.loading = id;
+        ed.keptError = "";
+        draw();
+        api.call("loadGameProfile", { id: id }).then(function (res) {
+          ed.loading = "";
+          if (gen !== ed.gen) {
+            return;
+          }
+          res = res && typeof res === "object" ? res : {};
+          if (res.ok && str(res.id)) {
+            // The editor holds the game profile put back, so its page
+            // opens before the state names it.
+            show(res.id);
+            if (api.onSaved) {
+              api.onSaved("", res.id);
+            }
+            return;
+          }
+          ed.keptError = api.plainError("Could not save", str(res.error) || "Commander did not say why");
+          draw();
+          loadKeptList();
+        }, function (err) {
+          ed.loading = "";
+          if (gen === ed.gen) {
+            ed.keptError = api.plainError("Could not save", err);
+            draw();
+          }
+        });
+      };
+      if (api.whenSaved) {
+        api.whenSaved(go);
+      } else {
+        go();
       }
     }
 
@@ -799,7 +1058,6 @@
       }
       ed.draft = draftOf(ed.saved);
       ed.changed = false;
-      ed.asking = false;
       ed.askingDefault = false;
       changed();
     }
@@ -881,15 +1139,15 @@
       return ed.saving;
     }
 
+    // askDelete asks in the dialog before the game profile is deleted.
     function askDelete() {
-      if (ed.saving || ed.deleting || ed.making) {
+      if (ed.saving || ed.deleting || ed.making || !ed.saved) {
         return;
       }
-      ed.asking = true;
       ed.askingDefault = false;
       ed.deleteNote = "";
       draw();
-      askKeepBtn.focus();
+      deleteDlg.open(savedName(), deleteBtn, doDelete);
     }
 
     function askDefault() {
@@ -897,7 +1155,6 @@
         return;
       }
       ed.askingDefault = true;
-      ed.asking = false;
       ed.barError = "";
       draw();
       defaultAskCancel.focus();
@@ -956,21 +1213,22 @@
       });
     }
 
-    function doDelete() {
+    // doDelete deletes the game profile; with files set its files go too.
+    // Its Promise says whether it was deleted.
+    function doDelete(files) {
       if (ed.saving || ed.deleting || !ed.saved) {
-        return;
+        return Promise.resolve(false);
       }
       var gen = ed.gen;
       var name = savedName();
       ed.deleting = true;
       draw();
-      api.call("deleteGameProfile", { id: ed.id, version: str(ed.saved.version) }).then(function (res) {
+      return api.call("deleteGameProfile", { id: ed.id, version: str(ed.saved.version), files: !!files }).then(function (res) {
         ed.deleting = false;
         if (gen !== ed.gen) {
-          return;
+          return false;
         }
         res = res && typeof res === "object" ? res : {};
-        ed.asking = false;
         if (res.ok) {
           // Nothing is left to save.
           ed.draft = draftOf(ed.saved);
@@ -980,7 +1238,7 @@
           }
           ed.notes = deleteNotes(name, res);
           draw();
-          return;
+          return true;
         }
         if (res.changed) {
           ed.deleteNote = "This game profile was changed outside Commander since you opened it. Check it and delete again if you still want to.";
@@ -989,13 +1247,14 @@
           ed.deleteNote = api.plainError("Could not delete", str(res.error) || "Commander did not say why");
         }
         draw();
+        return false;
       }, function (err) {
         ed.deleting = false;
         if (gen === ed.gen) {
-          ed.asking = false;
           ed.deleteNote = api.plainError("Could not delete", err);
           draw();
         }
+        return false;
       });
     }
 
@@ -1016,5 +1275,5 @@
     };
   }
 
-  window.CommanderGames = { create: create, logic: logic };
+  window.CommanderGames = { create: create, logic: logic, deleteDialog: createDeleteDialog };
 })();
