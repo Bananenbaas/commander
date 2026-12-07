@@ -1,6 +1,8 @@
 # One profile on every device
 
-Status: proposal, not approved. Nothing of this is built.
+Status: proposal, not approved. Nothing of this is built. The KB7 and the
+DisplayPad come first; the G703 as a device that holds profiles is a later
+round.
 
 ## The problem
 
@@ -32,10 +34,14 @@ it has one name wherever it shows.
    keeps nothing itself and has no limit.
 4. **When there are more profiles than places, the user chooses** which
    profiles are on the device. Commander never picks one to drop.
-5. **A profile that is not on a device uses Desktop's there.** This is the
-   DisplayPad's rule today, and it becomes the rule for every device. Desktop
-   is on every device and cannot be taken off.
-6. **One profile is active, and every device follows it.** A game that
+5. **One profile is the main profile, and the user chooses which.** It is
+   what shows when no game runs, what a new profile is a copy of, and what a
+   device shows for a profile that is not on it. Today this is always
+   Desktop. The main profile is on every device and cannot be taken off or
+   deleted.
+6. **A profile that is not on a device uses the main profile's there.** This
+   is the DisplayPad's rule today, and it becomes the rule for every device.
+7. **One profile is active, and every device follows it.** A game that
    starts, a button step and the device chosen under "Follow the profile of"
    all switch the one profile; each device then shows its own part of it.
 
@@ -47,15 +53,18 @@ it has one name wherever it shows.
 | Rename | one name | the name on the keyboard and its screen | a name only if the mouse turns out to keep one | nothing to do, it shows no name |
 | Take off a device | the settings for that device are kept in the configuration folder | the place is free; the keyboard shows Desktop while the profile is active | the same | does not apply |
 | Put on a device | the kept settings come back, or Desktop's when there are none | written to a free place | the same | does not apply |
-| Delete | the profile and its files go to `backup/` | its place is free | its place is free | its buttons go to `backup/` as well |
+| Delete | the profile leaves the window; its files are kept unless the user ticks the box to delete them too | its place is free | its place is free | its buttons are kept or deleted with the rest |
+| Load a kept profile | under New: a profile that was deleted from the window comes back with everything it had | a free place, or not on the KB7 | the same | its buttons are back |
 | Switch | one active profile | switches to its place, or to Desktop's | the same | shows its buttons, or Desktop's |
 
 Things that follow from this:
 
-- **The name.** The KB7 stores a name of at most 19 printable ASCII
-  characters. Proposal: that is the limit for every profile name, so the
-  name is the same letter for letter on every device. The other way, a free
-  name that the keyboard shows shortened, brings back two names.
+- **The name and the short name.** The KB7 stores a name of at most 19
+  printable ASCII characters and its screen shows fewer (to measure: a name
+  as long as StarCitizen lost letters). A profile has its name, and beside
+  it an optional short name for screens, both on the profile's page. A
+  device with a small screen shows the short name when there is one and the
+  name otherwise. The short name is limited to what the screen shows.
 - **"Name on the KB7" goes.** The KB7's Profile tab loses its name field and
   the line "Empty means: leave the KB7's name as it is.".
 - **Button steps keep working after a rename.** A "Switch game profile" step
@@ -66,6 +75,20 @@ Things that follow from this:
 - **"Follow the profile of" stays** as the user's own choice of which device
   leads. The G703 joins the list only if the mouse can change profile by
   itself (to measure).
+
+## Deleting and loading
+
+Deleting a profile asks first. The question has a box, not ticked, to
+delete the profile's files from the disk as well. Without it the profile
+only leaves the window and the devices: its files stay in the configuration
+folder, and New offers to load a kept profile next to making a new one.
+
+## The main device
+
+Which device leads a switch is the user's choice too: the main device. It is
+"Follow the profile of" today, with None and the KB7 to choose from. It
+stays one setting, and every device that can change profile by itself can be
+chosen.
 
 ## The limit on the page
 
@@ -154,10 +177,11 @@ window:
 5. The G703 measurements, and then the G703 as a device that holds
    profiles.
 
-## Open decisions
+## Decided
 
-1. A new profile starts as a copy of Desktop (proposed) or empty.
-2. One name limit of 19 characters for every profile (proposed) or a free
-   name that the keyboard shortens.
-3. A profile that is not on a device shows Desktop there (proposed), also
-   for profiles that say "(don't switch)" today.
+- A new profile starts as a copy of the main profile.
+- A profile has a name and an optional short name for screens.
+- A profile that is not on a device shows the main profile there.
+- Deleting keeps the files unless the box is ticked; New can load a kept
+  profile.
+- The G703 comes later.
