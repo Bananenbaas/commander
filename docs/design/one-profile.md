@@ -147,24 +147,38 @@ Until the G703 is measured, its row keeps saying what is true today.
 
 ## Texts
 
-Proposed, for approval. `{n}` is a number, `{device}` a device's name.
+Proposed, for approval. `{name}` is the game profile, `{main}` the main
+profile, `{n}` a number. The KB7 stands for any device that holds profiles.
 
-| Where | Text |
-|---|---|
-| Profile page, device row, on the device | {device} · on the device |
-| Profile page, device row, not on it | {device} · not on the device, shows Desktop |
-| Profile page, device row, count | {n} of 5 profiles in use |
-| Profile page, button | Put on the {device} |
-| Profile page, button | Take off the {device} |
-| Profile page, all places in use | The {device} holds five profiles and all five are in use. Take another profile off the {device} first. |
-| Question before taking off | Take this game profile off the {device}? Its settings are kept, and the {device} shows Desktop while this game profile is active. |
-| Name, too long or other characters | A name has at most 19 characters: letters, digits and common signs. |
-| Device page, list of profiles | Profiles on the {device} |
+| # | Where | Text |
+|---|---|---|
+| 1 | Profile page, card "Name", second field | Short name |
+| 2 | Under that field | For the screen of the KB7. Empty means: the KB7 shows the name. The screen cuts off a name that is too wide. |
+| 3 | Profile page, the main profile, under the cards | This is the main profile. It shows when no game runs, and a new game profile starts as a copy of it. |
+| 4 | Profile page, any other profile, button | Make this the main profile |
+| 5 | Question for 4 | Make {name} the main profile? It shows when no game runs, and {main} becomes an ordinary game profile. |
+| 6 | "What each device does", KB7 row, on the KB7 | KB7 · own profile |
+| 7 | The same row, not on the KB7 | KB7 · {main}'s profile |
+| 8 | Under the rows | The KB7 holds 5 profiles, {n} in use. |
+| 9 | Button in the row, on the KB7 | Take off the KB7 |
+| 10 | Button in the row, not on the KB7 | Put on the KB7 |
+| 11 | Put on, with no place free | The KB7 holds 5 profiles and all 5 are in use. Take another game profile off the KB7 first. |
+| 12 | Question for 9 | Take {name} off the KB7? Its keys, buttons and lighting are kept in Commander. The KB7 shows {main} while {name} is active. |
+| 13 | Question for Delete | Delete {name}? It leaves Commander and every device. |
+| 14 | Box in that question, not ticked | Also delete its files from the disk |
+| 15 | Under the box | Without this its files are kept, and New can load it again. |
+| 16 | New, second choice | Load a kept game profile |
+| 17 | New, nothing kept | No kept game profiles. |
+
+Texts that stay as they are: "Name", "What each device does", "Switch to
+this when", "When the program ends: back to {main}.", "DisplayPad · own
+buttons", "DisplayPad · {main}'s buttons", "Follow the profile of" (the
+choice of the main device), "Duplicate", "Delete", "Cancel".
 
 Texts that go: "Name on the KB7", "Empty means: leave the KB7's name as it
-is.", "(don't switch)", "{name} (slot {n})", "Profile {n} (slot {n})",
-"New profile (slot {n})".
-
+is.", "(don't switch)" as a choice for the KB7, "{name} (slot {n})",
+"Profile {n} (slot {n})", "New profile (slot {n})", "Used by: ...", "No
+game profile uses this profile.", "Shown when no game runs.".
 ## Order of building
 
 After approval of the whole, and each step with its own check in the real
