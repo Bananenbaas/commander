@@ -1,0 +1,163 @@
+# One profile on every device
+
+Status: proposal, not approved. Nothing of this is built.
+
+## The problem
+
+A profile in Commander is two things today, and they show.
+
+- A game profile has a name and points at a slot of the KB7. That slot has a
+  name of its own, which is what the keyboard's screen shows. Renaming the
+  game profile leaves the keyboard's name as it was: Desktop renamed to
+  Desktop5 still reads "Desktop" on the KB7.
+- Several game profiles can point at one slot, and a game profile can point
+  at none ("(don't switch)").
+- The G703 has room for five profiles and Commander uses one. Its row on a
+  game profile page says "(don't switch)" and nothing is behind it.
+- The DisplayPad already works the right way: its buttons belong to the game
+  profile, and a rename takes them along.
+
+Users make their profiles in Commander. For them a profile is one thing, and
+it has one name wherever it shows.
+
+## The model
+
+1. **A profile is one thing with one name.** It is made, renamed and deleted
+   in Commander, in one place: its page in the sidebar.
+2. **A profile is on a device or it is not.** On a device it has a place of
+   its own there, with its own settings for that device: keys, buttons,
+   lighting. Two profiles never share a place.
+3. **Every device shows how many profiles it holds.** The KB7 holds five.
+   The G703's memory describes five (see "To measure first"). The DisplayPad
+   keeps nothing itself and has no limit.
+4. **When there are more profiles than places, the user chooses** which
+   profiles are on the device. Commander never picks one to drop.
+5. **A profile that is not on a device uses Desktop's there.** This is the
+   DisplayPad's rule today, and it becomes the rule for every device. Desktop
+   is on every device and cannot be taken off.
+6. **One profile is active, and every device follows it.** A game that
+   starts, a button step and the device chosen under "Follow the profile of"
+   all switch the one profile; each device then shows its own part of it.
+
+## What each action does
+
+| Action | Commander | KB7 | G703 | DisplayPad |
+|---|---|---|---|---|
+| Make a profile | the profile, as a copy of Desktop | a free place gets Desktop's keys, buttons and lighting under the new name; with no place free the profile is not on the KB7 | the same, once measured | Desktop's buttons until it gets its own, as today |
+| Rename | one name | the name on the keyboard and its screen | a name only if the mouse turns out to keep one | nothing to do, it shows no name |
+| Take off a device | the settings for that device are kept in the configuration folder | the place is free; the keyboard shows Desktop while the profile is active | the same | does not apply |
+| Put on a device | the kept settings come back, or Desktop's when there are none | written to a free place | the same | does not apply |
+| Delete | the profile and its files go to `backup/` | its place is free | its place is free | its buttons go to `backup/` as well |
+| Switch | one active profile | switches to its place, or to Desktop's | the same | shows its buttons, or Desktop's |
+
+Things that follow from this:
+
+- **The name.** The KB7 stores a name of at most 19 printable ASCII
+  characters. Proposal: that is the limit for every profile name, so the
+  name is the same letter for letter on every device. The other way, a free
+  name that the keyboard shows shortened, brings back two names.
+- **"Name on the KB7" goes.** The KB7's Profile tab loses its name field and
+  the line "Empty means: leave the KB7's name as it is.".
+- **Button steps keep working after a rename.** A "Switch game profile" step
+  names the profile by its name today and stops working when it is renamed.
+  It will refer to the profile itself.
+- **A place the keyboard has and Commander does not use** stays as it is.
+  The profile key on the keyboard still passes it; nothing follows it.
+- **"Follow the profile of" stays** as the user's own choice of which device
+  leads. The G703 joins the list only if the mouse can change profile by
+  itself (to measure).
+
+## The limit on the page
+
+On a profile's page, "What each device does" gets one row for each device
+that holds profiles. The row says whether the profile is on the device and
+how many of the device's places are in use, and has the button to put it on
+or take it off. With all places in use, the row says so and names what to do:
+take another profile off first. Taking a profile off asks first, since the
+device loses it until it is put back.
+
+The device's own page lists the profiles that are on it, as the KB7's chips
+do today, with the same count.
+
+## Existing configuration folders
+
+Nothing is lost and nothing changes on a device until the user saves.
+
+- **Names that differ.** The profile's name in Commander wins and is written
+  to the keyboard: Desktop5 over "Desktop", StarCitizen over "SC". A name
+  that does not fit the limit is shown with the request to shorten it; until
+  then the keyboard keeps its old name.
+- **Profiles that share a place.** The first in the list keeps it. Each of
+  the others gets a place of its own with a copy while places are free, and
+  is otherwise not on the KB7; the page says so.
+- **Profiles with "(don't switch)".** They are not on the KB7. The behavior
+  changes here: the keyboard used to stay where it was, and now shows
+  Desktop while such a profile is active.
+- **Files.** The KB7's settings of a profile are found by the profile, not
+  by a slot number, so that a profile can leave a device and come back. The
+  folder is rewritten on the first save from the window, with the old files
+  in `backup/`, as the earlier migration did.
+
+## To measure first
+
+On real hardware, each only after a "start", with the stored defaults as the
+way back. The firmware is never touched.
+
+KB7:
+- how many characters of a name the screen shows, and which characters;
+- whether the names can be written without stopping the keyboard's loop, so
+  a rename does not take a full save;
+- what a place keeps after Commander stops using it.
+
+G703:
+- whether a second profile can be enabled and written, and read back;
+- whether Commander can switch between two profiles, and how long it takes;
+- whether the mouse keeps a name for a profile;
+- whether anything on the mouse changes profile by itself;
+- what Logitech's software does to such profiles when it starts.
+
+Until the G703 is measured, its row keeps saying what is true today.
+
+## Texts
+
+Proposed, for approval. `{n}` is a number, `{device}` a device's name.
+
+| Where | Text |
+|---|---|
+| Profile page, device row, on the device | {device} · on the device |
+| Profile page, device row, not on it | {device} · not on the device, shows Desktop |
+| Profile page, device row, count | {n} of 5 profiles in use |
+| Profile page, button | Put on the {device} |
+| Profile page, button | Take off the {device} |
+| Profile page, all places in use | The {device} holds five profiles and all five are in use. Take another profile off the {device} first. |
+| Question before taking off | Take this game profile off the {device}? Its settings are kept, and the {device} shows Desktop while this game profile is active. |
+| Name, too long or other characters | A name has at most 19 characters: letters, digits and common signs. |
+| Device page, list of profiles | Profiles on the {device} |
+
+Texts that go: "Name on the KB7", "Empty means: leave the KB7's name as it
+is.", "(don't switch)", "{name} (slot {n})", "Profile {n} (slot {n})",
+"New profile (slot {n})".
+
+## Order of building
+
+After approval of the whole, and each step with its own check in the real
+window:
+
+1. The KB7 measurements.
+2. The files: settings by profile, and the rewrite of an existing folder.
+   Nothing visible changes.
+3. One name: the limit, the name written to the keyboard, the Profile tab
+   without its name field, button steps that survive a rename.
+4. One place for each profile: on or off a device, the count, the choice,
+   Desktop's as the fallback, making a profile as a copy of Desktop, a
+   delete that leaves nothing behind.
+5. The G703 measurements, and then the G703 as a device that holds
+   profiles.
+
+## Open decisions
+
+1. A new profile starts as a copy of Desktop (proposed) or empty.
+2. One name limit of 19 characters for every profile (proposed) or a free
+   name that the keyboard shortens.
+3. A profile that is not on a device shows Desktop there (proposed), also
+   for profiles that say "(don't switch)" today.
