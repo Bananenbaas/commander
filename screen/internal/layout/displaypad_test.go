@@ -166,13 +166,42 @@ func TestShownFile(t *testing.T) {
 		{dayz, "desktop.toml"}, // a file without buttons
 		{&Game{Name: "New", Program: "new.exe", File: filepath.Join("c", "games", "new.toml")}, "desktop.toml"}, // no file
 	} {
-		if got := p.ShownFile(c.g); got != c.want {
+		if got := p.ShownFile(c.g, nil); got != c.want {
 			t.Errorf("ShownFile(%+v) = %q, want %q", c.g, got, c.want)
 		}
 	}
 	// Desktop shows its own, also without buttons.
-	if got := (&Pad{}).ShownFile(nil); got != "desktop.toml" {
+	if got := (&Pad{}).ShownFile(nil, nil); got != "desktop.toml" {
 		t.Errorf("Desktop shows %q", got)
+	}
+}
+
+// TestShownFileOfAnotherMain: with another game profile as the main
+// profile, a game profile without buttons of its own shows the main
+// profile's, the main profile always shows its own, and Desktop is an
+// ordinary game profile with its own buttons.
+func TestShownFileOfAnotherMain(t *testing.T) {
+	sc := &Game{Name: "Star Citizen", File: filepath.Join("c", "games", "sc.toml")}
+	desk := &Game{Name: "Desktop", File: filepath.Join("c", "games", "desktop.toml")}
+	dayz := &Game{Name: "DayZ", Program: "DayZ_x64.exe", File: filepath.Join("c", "games", "dayz.toml")}
+	p := &Pad{Buttons: map[string][]Button{
+		"desktop.toml": {{Page: 1, Position: 1}},
+	}}
+	for _, c := range []struct {
+		g    *Game
+		want string
+	}{
+		{nil, "sc.toml"},
+		{sc, "sc.toml"},
+		{dayz, "sc.toml"},
+		{desk, "desktop.toml"},
+	} {
+		if got := p.ShownFile(c.g, sc); got != c.want {
+			t.Errorf("ShownFile(%+v) = %q, want %q", c.g, got, c.want)
+		}
+	}
+	if got := (&Pad{}).ShownFile(desk, sc); got != "sc.toml" {
+		t.Errorf("Desktop without buttons shows %q", got)
 	}
 }
 

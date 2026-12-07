@@ -22,8 +22,8 @@ type GameEdit struct {
 	// ShortName is the name for devices with a small screen; "" for none,
 	// when they show Name.
 	ShortName string
-	Program   string // "" for Desktop, and for a game profile that has none
-	KB7       *byte  // nil = not on the KB7 (not allowed for Desktop)
+	Program   string // "" for the main profile, and for a game profile that has none
+	KB7       *byte  // nil = not on the KB7 (not allowed for the main profile)
 	// NoLayout: no file of the KB7 is written. It is set while the KB7 is
 	// switched off or was never seen: the game profile keeps the profile it
 	// names, no KB7 file is made for it, and the folder is not rewritten
@@ -76,8 +76,12 @@ var (
 // the keyboard included, else a Reload. Nothing is written unless the
 // folder with every new file loads.
 func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err error) {
-	name, short, program, err := checkGame(isDesktop(id), g)
+	name, short, program, err := checkGame(id == desktopID, g)
 	if err != nil {
+		if id == desktopID {
+			cfg, _ := layout.Load(dir) // only for the main profile's name
+			err = mainText(err, cfg)
+		}
 		return "", Result{}, err
 	}
 	if id == "" && program == "" {
@@ -91,6 +95,13 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 		return "", Result{}, err
 	}
 	v := t.v
+	if t.desktop {
+		// What the main profile needs is checked once the folder says which
+		// game profile that is.
+		if _, _, _, err := checkGame(true, g); err != nil {
+			return "", Result{}, mainText(err, v.cfg)
+		}
+	}
 	if !t.desktop && program == "" && (t.old == nil || t.old.Program != "") {
 		return "", Result{}, &GameFieldError{"program", "Choose the program that starts it."}
 	}
@@ -138,18 +149,24 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 		return "", Result{}, err
 	}
 	var writes []Write
-	// A game profile put on the KB7 without a KB7 file gets an empty one,
-	// written first: should the save stop after it, it is a file that no
-	// game profile uses, which is kept and not used.
+	// A game profile put on the KB7 without a KB7 file gets one, written
+	// first: should the save stop after it, it is a file that no game
+	// profile uses, which is kept and not used. A new game profile starts
+	// as a copy of the main profile's; any other gets an empty one.
 	abs := filepath.Join(v.abs, filepath.FromSlash(rel))
 	if g.KB7 != nil && !g.NoLayout && !v.cfg.Legacy {
 		kb7rel := layout.KB7FileOf(&layout.Game{File: abs})
 		if _, err := v.read(kb7rel); errors.Is(err, os.ErrNotExist) {
-			empty, err := (&layout.ProfileFile{}).Encode()
+			data, err := (&layout.ProfileFile{}).Encode()
 			if err != nil {
 				return "", Result{}, err
 			}
-			writes = append(writes, Write{Rel: kb7rel, Data: empty})
+			if id == "" {
+				if data, err = v.mainKB7(data); err != nil {
+					return "", Result{}, err
+				}
+			}
+			writes = append(writes, Write{Rel: kb7rel, Data: data})
 		} else if err != nil {
 			return "", Result{}, err
 		}
@@ -286,17 +303,51 @@ func renameSteps(v *view, from, to string, kb7, pad bool) ([]Write, error) {
 	return writes, nil
 }
 
-// isDesktop reports whether id names the Desktop game: "desktop" or its file.
-func isDesktop(id string) bool { return id == desktopID || strings.EqualFold(id, desktopRel) }
+// isMain reports whether id names the main profile of cfg: "desktop", or the
+// main profile's file (games/desktop.toml while cfg has no main profile's
+// file).
+func isMain(cfg *layout.Config, id string) bool {
+	if id == desktopID {
+		return true
+	}
+	if cfg.Desktop == nil {
+		return strings.EqualFold(id, desktopRel)
+	}
+	r, err := filepath.Rel(cfg.Dir, cfg.Desktop.File)
+	return err == nil && strings.EqualFold(id, filepath.ToSlash(r))
+}
 
-// checkGame checks an edit before anything is loaded and returns its name,
-// short name and program without surrounding spaces. Desktop needs a name
-// as every game profile does; a file of Desktop without one still loads as
-// Desktop. Whether a program is needed depends on the game profile saved
-// (see SaveGame).
-func checkGame(desktop bool, g GameEdit) (name, short, program string, err error) {
+// noDeleteMain refuses to delete the main profile; mainText puts in its
+// name.
+const noDeleteMain = "Desktop cannot be deleted."
+
+// mainText puts the name of the main profile of cfg into a refusal that
+// speaks of Desktop, as the window does with its texts. A main profile
+// called Desktop, or a cfg of nil, leaves it as it is.
+func mainText(err error, cfg *layout.Config) error {
+	if cfg == nil {
+		return err
+	}
+	name := gameswitch.DesktopName(cfg.Desktop)
+	if name == "Desktop" {
+		return err
+	}
+	var fe *GameFieldError
+	if errors.As(err, &fe) {
+		return &GameFieldError{fe.Field, strings.ReplaceAll(fe.Msg, "Desktop", name)}
+	}
+	return errors.New(strings.ReplaceAll(err.Error(), "Desktop", name))
+}
+
+// checkGame checks an edit and returns its name, short name and program
+// without surrounding spaces. Every game profile needs a name; a file of
+// games/desktop.toml without one still loads as Desktop. With main set it
+// checks what the main profile needs besides: no program and a KB7
+// profile. Whether another game profile needs a program depends on the game
+// profile saved (see SaveGame).
+func checkGame(main bool, g GameEdit) (name, short, program string, err error) {
 	name, short, program = strings.TrimSpace(g.Name), strings.TrimSpace(g.ShortName), strings.TrimSpace(g.Program)
-	if desktop {
+	if main {
 		if program != "" {
 			return "", "", "", errors.New("Desktop has no program.")
 		}
@@ -323,13 +374,14 @@ func checkGame(desktop bool, g GameEdit) (name, short, program string, err error
 // backup/, unless keepKB7 (the KB7 is switched off): then it stays as a
 // file that no game profile uses. The folder is migrated and rewritten
 // first as SaveGame does; a game still built from a layout is then left out
-// of the migration. Desktop cannot be deleted.
+// of the migration. The main profile cannot be deleted.
 func DeleteGame(dir, id, base string, keepKB7 bool) (Result, error) {
-	if isDesktop(id) {
-		return Result{}, errors.New("Desktop cannot be deleted.")
-	}
 	if id == "" {
 		return Result{}, errors.New("store: no game to delete")
+	}
+	if id == desktopID {
+		cfg, _ := layout.Load(dir) // only for the main profile's name
+		return Result{}, mainText(errors.New(noDeleteMain), cfg)
 	}
 
 	saveMu.Lock()
@@ -339,7 +391,7 @@ func DeleteGame(dir, id, base string, keepKB7 bool) (Result, error) {
 		return Result{}, err
 	}
 	if t.desktop {
-		return Result{}, errors.New("Desktop cannot be deleted.")
+		return Result{}, mainText(errors.New(noDeleteMain), t.v.cfg)
 	}
 	v := t.v
 	var writes []Write
@@ -381,11 +433,85 @@ func DeleteGame(dir, id, base string, keepKB7 bool) (Result, error) {
 	return res, nil
 }
 
+// SetMain makes the game id names (as SaveGame; not a new one) the main
+// profile, after checking base as SaveGame does. The game profile must be
+// on the KB7: the main profile has a KB7 profile. The main profile has no
+// program, so its program goes. The main profile of before becomes an
+// ordinary game profile without a program, which can be deleted and given
+// a program. The folder is migrated and rewritten first as SaveGame does
+// (not when noLayout). Making the main profile the main profile again
+// changes nothing.
+//
+// The choice is written to layout.ProfilesSettingsFile first, then the
+// game file without its program: a main profile's program is not used, so
+// the folder means the same should the save stop between the two. The
+// change is a Reload: what the devices show when no game runs, and the
+// DisplayPad's buttons for a game profile without its own, follow the main
+// profile.
+func SetMain(dir, id, base string, noLayout bool) (Result, error) {
+	if id == "" {
+		return Result{}, errors.New("store: no game to make the main profile")
+	}
+	if id == desktopID {
+		return Result{Change: NoChange}, nil
+	}
+	saveMu.Lock()
+	defer saveMu.Unlock()
+	t, err := findGame(dir, id, base, viewOpts{rewrite: !noLayout, pin: true})
+	if err != nil {
+		return Result{}, err
+	}
+	if t.desktop {
+		return Result{Change: NoChange}, nil
+	}
+	v := t.v
+	if t.rel == "" || t.old == nil {
+		return Result{}, errors.New("store: the game profile has no file to make the main profile")
+	}
+	if _, ok := t.old.Devices["kb7"]; !ok {
+		return Result{}, errors.New("store: the main profile needs a KB7 profile")
+	}
+	choice, err := (&layout.ProfilesFile{Main: t.rel}).Encode()
+	if err != nil {
+		return Result{}, err
+	}
+	writes := []Write{{Rel: layout.ProfilesSettingsFile, Data: choice}}
+	gf := *t.old
+	gameData, err := v.read(t.rel)
+	if err != nil {
+		return Result{}, err
+	}
+	if gf.Program != "" {
+		gf.Program = ""
+		if gameData, err = gf.Encode(); err != nil {
+			return Result{}, err
+		}
+		writes = append(writes, Write{Rel: t.rel, Data: gameData})
+	}
+	cfg, err := layout.LoadWith(v.abs, v.files(writes))
+	if err != nil {
+		return Result{}, otherFile(err)
+	}
+	if cfg.Desktop == nil || !isMain(cfg, t.rel) {
+		return Result{}, fmt.Errorf("store: %s is not the main profile after the save", t.rel)
+	}
+	if _, err := layout.LoadPad(v.abs, v.files(writes)); err != nil {
+		return Result{}, otherFile(err)
+	}
+
+	res := Result{Change: max(Reload, v.change(), changeOf(v.cfg, cfg, true))}
+	if err := v.commit(writes, &res); err != nil {
+		return res, err
+	}
+	res.Version = Version(gameData)
+	return res, nil
+}
+
 // gameTarget is the game a save or delete works on.
 type gameTarget struct {
 	v       *view
-	rel     string // the game's file (after the writes that come first); "" for a new game
-	desktop bool
+	rel     string           // the game's file (after the writes that come first); "" for a new game
+	desktop bool             // the game is the main profile
 	old     *layout.GameFile // the game's file after the writes that come first, nil when there is none
 	oldName string           // the game profile's name as the sidebar shows it; "" for a new one
 }
@@ -409,7 +535,7 @@ func findGame(dir, id, base string, o viewOpts) (*gameTarget, error) {
 	}
 	inFile := true // the game has a file whose version base is
 	switch {
-	case isDesktop(id):
+	case isMain(cfg, id):
 		t.desktop = true
 		t.oldName = gameswitch.DesktopName(cfg.Desktop)
 		if cfg.Desktop != nil {
@@ -516,6 +642,16 @@ func gameRefusal(err error, rel string, before *layout.Config) error {
 	return otherFile(err)
 }
 
+// profilesLossless is layoutLossless for layout.ProfilesSettingsFile.
+func profilesLossless(data []byte) bool {
+	f, err := layout.DecodeProfilesFile(data)
+	if err != nil {
+		return false
+	}
+	out, err := f.Encode()
+	return err == nil && string(out) == string(data)
+}
+
 // commit backs up and writes writes in order; res records the backups and
 // whether anything was written. A Write without Data moves its file to
 // backup/ and removes it.
@@ -543,6 +679,8 @@ func commitOne(w *writer, wr Write, res *Result) error {
 		lossless = gameLossless
 	case wr.Rel == layout.KB7SettingsFile:
 		lossless = kb7Lossless
+	case wr.Rel == layout.ProfilesSettingsFile:
+		lossless = profilesLossless
 	case strings.HasPrefix(wr.Rel, layout.PadFolder+"/"):
 		lossless = padLossless
 	}

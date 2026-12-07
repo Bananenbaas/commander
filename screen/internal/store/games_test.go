@@ -63,7 +63,8 @@ func TestSaveGameNew(t *testing.T) {
 	if file != "games/star-citizen.toml" {
 		t.Fatalf("file = %q", file)
 	}
-	// On the KB7 it gets an empty KB7 file: a new KB7 profile.
+	// On the KB7 it gets a KB7 file, a copy of the main profile's (empty
+	// here): a new KB7 profile.
 	if res.Change != Apply || res.Migrated || !res.Written || len(res.Backups) != 0 {
 		t.Errorf("result = %+v", res)
 	}

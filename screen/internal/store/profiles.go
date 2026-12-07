@@ -5,6 +5,7 @@ package store
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"path/filepath"
 	"strings"
 
@@ -46,10 +47,13 @@ func DuplicateProfile(dir string, slot byte) (newSlot byte, r Result, err error)
 	return n, res, err
 }
 
-// NewProfile makes an empty KB7 profile on the lowest profile that no game
-// profile uses and returns that profile. It belongs to a new game profile
-// without a program, named "Profile N" (N the profile, 1 to 5, made
-// unique). Desktop stays on its profile. The change is an Apply.
+// NewProfile makes a KB7 profile on the lowest profile that no game profile
+// uses and returns that profile. It belongs to a new game profile without a
+// program, named "Profile N" (N the profile, 1 to 5, made unique), and
+// starts as a copy of the main profile's KB7 settings (empty when the main
+// profile has none). A game profile on the KB7 without a KB7 file, such as
+// Desktop in a new folder, gets an empty one first instead. The main profile
+// stays on its profile. The change is an Apply.
 func NewProfile(dir string) (newSlot byte, r Result, err error) {
 	saveMu.Lock()
 	defer saveMu.Unlock()
@@ -83,7 +87,33 @@ func NewProfile(dir string) (newSlot byte, r Result, err error) {
 	if !ok {
 		return 0, Result{}, errors.New(fiveProfiles)
 	}
+	// A new game profile starts as a copy of the main profile.
+	if data, err = v.mainKB7(data); err != nil {
+		return 0, Result{}, err
+	}
 	return v.newProfileGame(fmt.Sprintf("Profile %d", free+1), data)
+}
+
+// mainKB7 is the KB7 file a new game profile starts with: a copy of the main
+// profile's after the writes that come first, or none when the main profile
+// has no KB7 file (or the folder is not kept per game profile yet).
+func (v *view) mainKB7(none []byte) ([]byte, error) {
+	if v.cfg.Legacy || v.cfg.Desktop == nil {
+		return none, nil
+	}
+	rel := layout.KB7FileOf(v.cfg.Desktop)
+	data, err := v.read(rel)
+	if errors.Is(err, fs.ErrNotExist) {
+		return none, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	f, err := layout.DecodeProfileFile(data)
+	if err != nil {
+		return nil, otherFile(fmt.Errorf("%s: %w", rel, err))
+	}
+	return f.Encode()
 }
 
 // freeSlot is the lowest KB7 profile that no game profile uses.
