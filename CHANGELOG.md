@@ -64,7 +64,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Settings: the cards use the width of the window, a step of the redesign.
   General and Theme stand beside each other, and so do "Battery in the
   notification area" and "Switching game profiles"; Devices and Plugins
-  have their devices and plugins side by side, and Files shows the paths
+  have their devices and plugins side by side, each in a tile of its own,
+  and Files shows the paths
   over the full width. In a narrow window the cards stand under each other
   as before. No text and no option changed or moved.
 - The active game profile also shows without the KB7: the DisplayPad

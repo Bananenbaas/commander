@@ -1700,12 +1700,21 @@ button.chip:hover { color: var(--text); }
 .sgrid .cols > .card {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(max(230px, 30%), 1fr));
-  align-items: start;
-  gap: var(--s4) var(--s5);
+  align-items: stretch;
+  gap: var(--s3);
 }
 
 .sgrid .cols > .card > .note { grid-column: 1 / -1; margin: 0; }
-.sgrid .cols .field { margin: 0; }
+
+/* Each device and each plugin is a tile of its own, as the parts of the
+   Lighting tab are, so that one is told from the next. */
+.sgrid .cols .field {
+  margin: 0;
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-tile);
+  background: var(--bg-sunk);
+}
 
 /* Files: the two paths end at the same place. */
 .sgrid .path + .bsmall {
