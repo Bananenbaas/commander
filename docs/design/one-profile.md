@@ -127,7 +127,11 @@ On real hardware, each only after a "start", with the stored defaults as the
 way back. The firmware is never touched.
 
 KB7:
-- how many characters of a name the screen shows, and which characters;
+- measured on 2026-12-07: the screen cuts a name by its width, not by a
+  number of characters. "StarCitizen" and "Star Citizen" show in full;
+  "ABCDEFGHIJKLMNOPQRS" shows as "ABCDEFGHI...". A limit in characters
+  cannot say whether a name fits, so the page says that the screen cuts off
+  a name that is too wide;
 - whether the names can be written without stopping the keyboard's loop, so
   a rename does not take a full save;
 - what a place keeps after Commander stops using it.
