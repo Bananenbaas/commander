@@ -3,11 +3,11 @@
 
 // The KB7 page's Mixer and Profile tabs: the volumes the keyboard's mixer
 // page follows, read every second while the tab shows, and the profile's
-// name on the keyboard, its slot, the game profiles that use it, Duplicate
-// and Delete. Built with createElement and textContent only.
+// slot, the game profiles that use it, Duplicate and Delete. The name on
+// the keyboard is the game profile's, set on its page. Built with
+// createElement and textContent only.
 
 (function () {
-  var MAX_NAME = 19; // the longest name the keyboard keeps
   var POLL_MS = 1000;
   var FIVE = "The KB7 has five profiles and all five are in use.";
 
@@ -68,17 +68,6 @@
     return Array.isArray(res.backups) ? res.backups : [];
   }
 
-  // nameNotes are the lines after a name save that went through.
-  function nameNotes(res, rest) {
-    var lines = ["Saved.", changeLine(res, rest)];
-    var b = backups(res);
-    if (b.length > 0) {
-      lines.push("Your original file was copied to " + b.join(", ") + " before saving; Commander does not keep comments.");
-    }
-    lines.push(migratedLine(res));
-    return lines.filter(Boolean);
-  }
-
   // duplicateNotes are the lines after a duplicate, shown on the new
   // profile.
   function duplicateNotes(from, res, rest) {
@@ -115,7 +104,6 @@
     orderPrograms: orderPrograms,
     slotLine: slotLine,
     usedByLine: usedByLine,
-    nameNotes: nameNotes,
     duplicateNotes: duplicateNotes,
     deleteNotes: deleteNotes,
     refusal: refusal
@@ -277,19 +265,14 @@
     var ed = {
       profile: -1,
       saved: null, // the profileInfo answer
-      draft: "", // the name being edited
       loadError: "",
-      saving: null, // the Promise of a name save that runs
       notes: [],
-      barError: "",
-      changed: false, // the name changed outside Commander since it was read
       duplicating: false,
       dupNote: "",
       asking: false, // the delete question shows
       deleting: false,
       deleteNote: "",
-      gen: 0, // counts shows, so an overtaken answer is ignored
-      wasDirty: false
+      gen: 0 // counts shows, so an overtaken answer is ignored
     };
 
     function btn(text, cls, onClick) {
@@ -340,26 +323,6 @@
 
     var form = el("div", "pform");
 
-    var nameSec = section("Name on the KB7");
-    var nameRow = el("div", "row");
-    var nameIn = el("input", "binput pname");
-    nameIn.type = "text";
-    nameIn.id = "pf-name";
-    nameIn.autocomplete = "off";
-    nameIn.maxLength = MAX_NAME;
-    nameIn.setAttribute("aria-label", "Name on the KB7");
-    nameIn.setAttribute("aria-describedby", "pf-name-hint");
-    nameIn.addEventListener("input", function () {
-      if (ed.saved) {
-        ed.draft = nameIn.value;
-        changed();
-      }
-    });
-    add(nameRow, nameIn);
-    var hint = el("p", "note", "Empty means: leave the KB7's name as it is.");
-    hint.id = "pf-name-hint";
-    add(nameSec.card, nameRow, hint);
-
     var aboutSec = section("Profile");
     var slot = el("p", "pline");
     var users = el("p", "pline");
@@ -398,7 +361,7 @@
     var deleteNote = el("p", "note error");
     deleteNote.hidden = true;
 
-    add(form, nameSec.node, aboutSec.node, acts, dupNote, ask, deleteNote);
+    add(form, aboutSec.node, acts, dupNote, ask, deleteNote);
     add(node, bar, problem, form);
 
     // Drawing
@@ -409,26 +372,13 @@
     }
 
     function drawBar() {
-      var dirty = isDirty();
-      var lines = [];
-      var cls = "bbar-text";
-      if (ed.changed) {
-        lines.push("This profile's name was changed outside Commander since you opened it. Save to replace that change, or Discard to load it.");
-        cls += " warm";
-      } else if (!dirty) {
-        lines = ed.notes.slice();
-      }
-      if (ed.barError) {
-        lines.push(ed.barError);
-        cls += " error";
-      }
+      var lines = ed.notes.slice();
       var text = lines.join("\n");
       if (barText.textContent !== text) {
         barText.textContent = text;
       }
-      barText.className = cls;
+      barText.className = "bbar-text";
       bar.hidden = lines.length === 0;
-      bar.classList.toggle("dirty", !!ed.changed);
     }
 
     function draw() {
@@ -436,9 +386,6 @@
       var ready = !!ed.saved;
       form.hidden = !ready;
       if (ready) {
-        if (nameIn.value !== ed.draft) {
-          nameIn.value = ed.draft;
-        }
         setText(slot, slotLine(ed.profile));
         setText(users, usedByLine(ed.saved.usedBy));
         var full = !ed.saved.canDuplicate;
@@ -454,55 +401,25 @@
         setText(deleteNote, ed.deleteNote);
       }
       drawBar();
-      var dirty = isDirty();
-      if (dirty !== ed.wasDirty) {
-        ed.wasDirty = dirty;
-        if (api.onDirtyChange) {
-          api.onDirtyChange(dirty);
-        }
-      }
     }
 
-    function changed() {
-      ed.notes = [];
-      ed.barError = "";
-      ed.dupNote = "";
-      ed.deleteNote = "";
-      draw();
-    }
+    // Loading
 
-    // Loading and saving
-
+    // Nothing on this tab is edited: the profile's name is its game
+    // profile's, set on that page.
     function isDirty() {
-      return !!ed.saved && ed.draft.trim() !== str(ed.saved.name);
+      return false;
     }
 
-    // load fetches the profile. A name with changes stays (an edit may have
-    // come in while the call ran); otherwise the field becomes the file's.
+    // load fetches the profile.
     function load() {
       var gen = ed.gen;
       return api.call("profileInfo", { profile: ed.profile }).then(function (res) {
         if (gen !== ed.gen || !res || typeof res !== "object") {
           return;
         }
-        var wasDirty = isDirty();
         ed.loadError = "";
-        if (ed.saved && wasDirty && str(res.name) === str(ed.saved.name)) {
-          // Only another part of the file changed: the name being edited
-          // still replaces the one it started from.
-          ed.saved.version = str(res.version);
-          ed.saved.usedBy = res.usedBy;
-          ed.saved.canDuplicate = res.canDuplicate;
-        } else if (!wasDirty || !ed.saved) {
-          ed.saved = res;
-          ed.draft = str(res.name);
-        } else {
-          // The name was changed outside Commander while it is edited
-          // here: the edit stays and the bar says so. Save replaces that
-          // change, Discard loads it.
-          ed.saved = res;
-          ed.changed = true;
-        }
+        ed.saved = res;
         draw();
       }, function (err) {
         if (gen !== ed.gen) {
@@ -521,11 +438,8 @@
       ed.gen += 1;
       ed.profile = n;
       ed.saved = null;
-      ed.draft = "";
       ed.loadError = "";
       ed.notes = [];
-      ed.barError = "";
-      ed.changed = false;
       ed.dupNote = "";
       ed.asking = false;
       ed.deleteNote = "";
@@ -536,107 +450,28 @@
     }
 
     // refresh reads the profile again when nothing runs, so a change made
-    // elsewhere (the Buttons tab, another program) shows. A name being
-    // edited stays.
+    // elsewhere (the Buttons tab, a game profile's page, another program)
+    // shows.
     function refresh() {
-      if (ed.profile < 0 || ed.saving || ed.duplicating || ed.deleting || ed.changed) {
+      if (ed.profile < 0 || ed.duplicating || ed.deleting) {
         return;
       }
       load();
     }
 
+    function discard() {}
 
-    function discard() {
-      if (!ed.saved) {
-        return;
-      }
-      var outside = ed.changed;
-      ed.draft = str(ed.saved.name);
-      ed.changed = false;
-      changed();
-      // The name as it is in the file now.
-      if (outside && ed.profile >= 0) {
-        load();
-      }
-    }
-
-    // save saves the name. The file is read first: a save of the Buttons or
-    // Lighting tab changes the file's version but not its name, and only
-    // the name is replaced. Its Promise says whether it went through.
+    // save has nothing to save: its Promise says it went through.
     function save() {
-      if (ed.saving) {
-        return ed.saving;
-      }
-      if (!ed.saved || ed.duplicating || ed.deleting) {
-        return Promise.resolve(false);
-      }
-      var gen = ed.gen;
-      var sent = ed.draft.trim();
-      ed.barError = "";
-      ed.dupNote = "";
-      ed.deleteNote = "";
-      var fail = function (err) {
-        ed.saving = null;
-        if (gen === ed.gen) {
-          ed.barError = api.plainError("Could not save", err);
-          draw();
-        }
-        return false;
-      };
-      ed.saving = api.call("profileInfo", { profile: ed.profile }).then(function (now) {
-        if (gen !== ed.gen) {
-          ed.saving = null;
-          return false;
-        }
-        var version = str(ed.saved.version);
-        if (now && typeof now === "object" && str(now.name) === str(ed.saved.name) && str(now.version)) {
-          version = now.version;
-        }
-        return api.call("saveProfileName", { profile: ed.profile, version: version, name: sent }).then(function (res) {
-          ed.saving = null;
-          if (gen !== ed.gen) {
-            return false;
-          }
-          res = res && typeof res === "object" ? res : {};
-          if (res.ok) {
-            ed.changed = false;
-            ed.saved.name = sent;
-            ed.saved.version = str(res.version);
-            if (ed.draft.trim() === sent) {
-              ed.draft = sent;
-            }
-            ed.notes = nameNotes(res, atRest());
-            draw();
-            load();
-            return true;
-          }
-          if (res.changed) {
-            ed.changed = true;
-            draw();
-            // The file's version now, so Save again replaces that change;
-            // Discard loads it.
-            api.call("profileInfo", { profile: ed.profile }).then(function (now) {
-              if (gen === ed.gen && ed.saved && now && typeof now === "object") {
-                ed.saved.version = str(now.version);
-              }
-            }, function () {});
-            return false;
-          }
-          ed.barError = refusal("Could not save", res);
-          draw();
-          return false;
-        }, fail);
-      }, fail);
-      draw();
-      return ed.saving;
+      return Promise.resolve(true);
     }
 
     function duplicate() {
-      if (!ed.saved || ed.saving || ed.duplicating || ed.deleting || !ed.saved.canDuplicate) {
+      if (!ed.saved || ed.duplicating || ed.deleting || !ed.saved.canDuplicate) {
         return;
       }
       var go = function () {
-        if (!ed.saved || ed.saving || ed.duplicating || ed.deleting) {
+        if (!ed.saved || ed.duplicating || ed.deleting) {
           return;
         }
         var gen = ed.gen;
@@ -679,7 +514,7 @@
     }
 
     function askDelete() {
-      if (!ed.saved || ed.saving || ed.duplicating || ed.deleting) {
+      if (!ed.saved || ed.duplicating || ed.deleting) {
         return;
       }
       ed.asking = true;
@@ -689,7 +524,7 @@
     }
 
     function doDelete() {
-      if (!ed.saved || ed.saving || ed.duplicating || ed.deleting) {
+      if (!ed.saved || ed.duplicating || ed.deleting) {
         return;
       }
       var gen = ed.gen;
@@ -705,9 +540,6 @@
         res = res && typeof res === "object" ? res : {};
         ed.asking = false;
         if (res.ok) {
-          // Nothing is left to save.
-          ed.draft = str(ed.saved.name);
-          draw();
           if (api.onDeleted) {
             api.onDeleted(n);
           }

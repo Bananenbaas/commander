@@ -26,6 +26,7 @@ type counts struct{ reload, apply int }
 func buttonDeps(t *testing.T) (*Service, string, *counts) {
 	t.Helper()
 	dir := writeFolder(t)
+	rewrite(t, dir)
 	c := &counts{}
 	d := (&fake{}).deps(dir)
 	d.Reload = func() { c.reload++ }
@@ -102,10 +103,10 @@ func TestSaveTitleAppliesStepReloads(t *testing.T) {
 	if m["version"] == v || m["migrated"] != false {
 		t.Errorf("answer: %v", m)
 	}
-	if b, ok := m["backups"].([]any); !ok || len(b) != 1 {
-		t.Errorf("backups (the fixture is hand-written): %v", m["backups"])
+	if b, ok := m["backups"].([]any); !ok || len(b) != 0 {
+		t.Errorf("backups (the file is Commander's own): %v", m["backups"])
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "desk.toml"))
+	data, err := os.ReadFile(filepath.Join(dir, deskRel))
 	if err != nil || !strings.Contains(string(data), `title = "Web"`) {
 		t.Errorf("file: %v\n%s", err, data)
 	}
@@ -125,7 +126,7 @@ func TestSaveTitleAppliesStepReloads(t *testing.T) {
 func TestSaveStale(t *testing.T) {
 	s, dir, c := buttonDeps(t)
 	p := profileCall(t, s)
-	f := filepath.Join(dir, "desk.toml")
+	f := filepath.Join(dir, deskRel)
 	data, _ := os.ReadFile(f)
 	// A button added by hand changes the buttons section.
 	if err := os.WriteFile(f, append(data, "\n[[button]]\npage = 3\nposition = 0\naction = [\"A\"]\n"...), 0o600); err != nil {
@@ -143,7 +144,7 @@ func TestSaveStale(t *testing.T) {
 func TestSaveBadColor(t *testing.T) {
 	s, dir, c := buttonDeps(t)
 	p := profileCall(t, s)
-	before, _ := os.ReadFile(filepath.Join(dir, "desk.toml"))
+	before, _ := os.ReadFile(filepath.Join(dir, deskRel))
 	m := call(t, s, "saveDeviceProfile", saveArgs(t, p, p["version"].(string), func(b []any) { b[1].(map[string]any)["color"] = "red" }))
 	errs, _ := m["errors"].([]any)
 	if m["ok"] != false || len(errs) != 1 {
@@ -153,7 +154,7 @@ func TestSaveBadColor(t *testing.T) {
 	if e["field"] != "color" || e["page"] != float64(1) || e["position"] != float64(1) || e["step"] != float64(-1) || e["message"] == "" {
 		t.Errorf("error: %v", e)
 	}
-	after, _ := os.ReadFile(filepath.Join(dir, "desk.toml"))
+	after, _ := os.ReadFile(filepath.Join(dir, deskRel))
 	if !bytes.Equal(before, after) || c.apply+c.reload != 0 {
 		t.Error("a refused save changed something")
 	}
@@ -439,6 +440,7 @@ func TestSaveUnchanged(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "rich.toml"), []byte(richProfile), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	rewrite(t, dir)
 	c := &counts{}
 	d := (&fake{}).deps(dir)
 	d.Reload = func() { c.reload++ }

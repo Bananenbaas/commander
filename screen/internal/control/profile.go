@@ -45,11 +45,11 @@ func (s *Service) profileInfo(args json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, f, err := layoutOf(s.d.Dir, slot)
+	data, _, err := layoutOf(s.d.Dir, slot)
 	if err != nil {
 		return nil, fmt.Errorf("profileInfo: %w", err)
 	}
-	cfg, err := s.d.Load(s.d.Dir)
+	cfg, err := s.load()
 	if err != nil {
 		return nil, fmt.Errorf("profileInfo: %w", err)
 	}
@@ -57,9 +57,7 @@ func (s *Service) profileInfo(args json.RawMessage) (any, error) {
 		Profile: int(slot), Version: store.Version(data),
 		UsedBy: usedBy(cfg, slot), CanDuplicate: len(cfg.Profiles) < 5,
 	}
-	if f.Name != nil {
-		out.Name = *f.Name
-	}
+	out.Name = profileNameOf(cfg, slot)
 	return out, nil
 }
 
@@ -76,26 +74,6 @@ func usedBy(cfg *layout.Config, slot byte) []string {
 		}
 	}
 	return names
-}
-
-func (s *Service) saveProfileName(args json.RawMessage) (any, error) {
-	var a struct {
-		Profile *int   `json:"profile"`
-		Version string `json:"version"`
-		Name    string `json:"name"`
-	}
-	if err := json.Unmarshal(args, &a); err != nil {
-		return nil, fmt.Errorf("saveProfileName: bad arguments: %w", err)
-	}
-	slot, err := profileSlot("saveProfileName", a.Profile)
-	if err != nil {
-		return nil, err
-	}
-	if a.Version == "" {
-		return nil, errors.New("saveProfileName: bad arguments: no version")
-	}
-	res, err := store.SaveProfileName(s.d.Dir, slot, a.Version, a.Name)
-	return s.saveAnswer("saveProfileName", profileChangedText, res, err, noRefusals), nil
 }
 
 func (s *Service) duplicateProfile(args json.RawMessage) (any, error) {

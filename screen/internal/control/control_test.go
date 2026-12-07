@@ -70,6 +70,27 @@ func writeFolder(t *testing.T) string {
 	return dir
 }
 
+// deskRel is the KB7 file of Desktop once the folder of writeFolder is
+// rewritten into settings per game profile.
+const deskRel = "kb7/profiles/desktop.toml"
+
+// rewrite makes the rewrite that the first save from the window makes: the
+// buttons of profile 0 saved as they are.
+func rewrite(t *testing.T, dir string) {
+	t.Helper()
+	_, data, err := store.LayoutFile(dir, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := layout.DecodeFile(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SaveButtons(dir, 0, store.ButtonsVersion(f), f.Buttons); err != nil {
+		t.Fatal(err)
+	}
+}
+
 type fake struct {
 	autostart, updates bool
 	theme              string
@@ -172,7 +193,8 @@ func TestStateCall(t *testing.T) {
 		t.Fatalf("profiles: %v", ps)
 	}
 	p := ps[0].(map[string]any)
-	if p["number"] != float64(0) || p["buttons"] != float64(2) || p["lit"] != true || p["file"] == "" || p["name"] != "" {
+	// Named after its game profile, Desktop.
+	if p["number"] != float64(0) || p["buttons"] != float64(2) || p["lit"] != true || p["file"] == "" || p["name"] != "Desktop" {
 		t.Errorf("profile: %v", p)
 	}
 	gs := m["games"].([]any)

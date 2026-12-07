@@ -111,7 +111,7 @@ func (s *Service) padFileOf(id string) (string, error) {
 	if id == desktopID || id == desktopRel {
 		return layout.PadDesktopFile, nil
 	}
-	cfg, err := s.d.Load(s.d.Dir)
+	cfg, err := s.load()
 	if err != nil {
 		return "", err
 	}

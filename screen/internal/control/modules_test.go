@@ -224,7 +224,7 @@ func TestGameSaveKeepsThePadFiles(t *testing.T) {
 	s, _, _ := moduleService(t, dir, true)
 	m := call(t, s, "saveGameProfile", argsOf(t, map[string]any{
 		"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml"),
-		"name": "Star Citizen 2", "program": "StarCitizen.exe", "kb7": 0,
+		"name": "Star Citizen 2", "program": "StarCitizen.exe", "kb7": 2,
 	}))
 	if m["ok"] != true {
 		t.Fatalf("save: %v", m)

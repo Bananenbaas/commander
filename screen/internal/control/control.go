@@ -261,7 +261,7 @@ func (s *Service) watch(last string) {
 // was added, removed or written.
 func folderMark(dir string) string {
 	var b strings.Builder
-	for _, sub := range []string{"", "games", "kb7", layout.PadFolder} {
+	for _, sub := range []string{"", "games", "kb7", layout.KB7ProfilesFolder, layout.PadFolder} {
 		entries, err := os.ReadDir(filepath.Join(dir, sub))
 		if err != nil {
 			continue
@@ -689,6 +689,39 @@ type stateInfo struct {
 	ActiveGame *activeGameInfo `json:"activeGame"`
 }
 
+// load is the configuration folder as the window shows it. While the KB7
+// is in the window, a folder whose layouts are still in its root shows as
+// its first save will write it (store.Load): the KB7's settings per game
+// profile, its names from the game profiles. Otherwise it is the folder on
+// disk.
+func (s *Service) load() (*layout.Config, error) {
+	cfg, err := s.d.Load(s.d.Dir)
+	if err != nil || !cfg.Legacy || !s.kb7Open() {
+		return cfg, err
+	}
+	return store.Load(s.d.Dir)
+}
+
+// profileNameOf is the name the window shows for KB7 profile n: the name of
+// the game profile on it (Desktop, else the first in the sidebar's order),
+// else the profile's own name on the keyboard; "" for none.
+func profileNameOf(cfg *layout.Config, n byte) string {
+	if cfg.DesktopProfile() == n {
+		return gameswitch.DesktopName(cfg.Desktop)
+	}
+	for _, g := range cfg.Games {
+		if g.KB7 != nil && *g.KB7 == n {
+			return g.Name
+		}
+	}
+	for _, p := range cfg.Profiles {
+		if p.Number == n {
+			return p.Name
+		}
+	}
+	return ""
+}
+
 // state is what the window gets for the supervisor's state st. While the
 // KB7 is not listed (kb7Listed) nothing of it is in there: the phase, the
 // status, the error and the progress are empty, the keyboard is the zero
@@ -750,7 +783,7 @@ func (s *Service) state(st supervisor.State) stateInfo {
 	}
 	out.ActiveGame = activeGame(out.Keyboard, kb7, pad, padOn)
 	out.Modules = s.modules()
-	cfg, err := s.d.Load(s.d.Dir)
+	cfg, err := s.load()
 	if err != nil {
 		out.LoadError = err.Error()
 		return out
@@ -758,7 +791,7 @@ func (s *Service) state(st supervisor.State) stateInfo {
 	if kb7 {
 		for _, p := range cfg.Profiles {
 			out.Profiles = append(out.Profiles, profileInfo{
-				Number: int(p.Number), Name: p.Name, File: p.File,
+				Number: int(p.Number), Name: profileNameOf(cfg, p.Number), File: p.File,
 				Buttons: len(p.Buttons), Lit: p.Light != nil,
 			})
 		}
@@ -873,7 +906,7 @@ var kb7Calls = map[string]bool{
 	"deviceProfile": true, "saveDeviceProfile": true,
 	"deviceLight": true, "saveDeviceLight": true, "lightFrames": true,
 	"mixer":       true,
-	"profileInfo": true, "saveProfileName": true, "duplicateProfile": true, "newProfile": true, "deleteProfile": true,
+	"profileInfo": true, "duplicateProfile": true, "newProfile": true, "deleteProfile": true,
 	"saveScreen": true,
 	"defaults":   true, "restoreDefaults": true, "putProfilesBack": true, "keepAsIs": true, "saveDefaultsAgain": true, "factoryReset": true,
 }
@@ -1024,8 +1057,6 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		return s.mixer(), nil
 	case "profileInfo":
 		return s.profileInfo(args)
-	case "saveProfileName":
-		return s.saveProfileName(args)
 	case "duplicateProfile":
 		return s.duplicateProfile(args)
 	case "newProfile":

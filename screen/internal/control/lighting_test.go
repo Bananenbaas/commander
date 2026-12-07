@@ -77,6 +77,7 @@ func lightDeps(t *testing.T, content string) (*Service, string, *counts) {
 	if err := os.WriteFile(filepath.Join(dir, "desk.toml"), []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	rewrite(t, dir)
 	c := &counts{}
 	d := (&fake{}).deps(dir)
 	d.Reload = func() { c.reload++ }
@@ -100,7 +101,7 @@ func jsonOf(t *testing.T, v any) string {
 
 func savedFile(t *testing.T, dir string) *layout.File {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(dir, "desk.toml"))
+	data, err := os.ReadFile(filepath.Join(dir, deskRel))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,8 +236,8 @@ func TestSaveDeviceLightSimple(t *testing.T) {
 	if out["ok"] != true || out["change"] != "apply" || c.apply != 1 || c.reload != 0 {
 		t.Fatalf("answer %v %+v", out, *c)
 	}
-	// The fixture is hand-written, so it is backed up first.
-	if bs, _ := out["backups"].([]any); len(bs) != 1 || !strings.HasPrefix(bs[0].(string), "backup/desk-") {
+	// The file is Commander's own since the rewrite: no backup.
+	if bs, _ := out["backups"].([]any); len(bs) != 0 {
 		t.Errorf("backups %v", out["backups"])
 	}
 	f := savedFile(t, dir)

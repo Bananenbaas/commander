@@ -261,9 +261,6 @@ func (s *Service) deviceProfile(args json.RawMessage) (any, error) {
 		Device: "kb7", Profile: int(slot), Version: store.ButtonsVersion(f),
 		Buttons: []buttonJSON{}, States: []string{}, PictureSlots: pictureSlots,
 	}
-	if f.Name != nil {
-		out.Name = *f.Name
-	}
 	for _, fb := range f.Buttons {
 		b, err := fromFile(fb)
 		if err != nil {
@@ -271,13 +268,11 @@ func (s *Service) deviceProfile(args json.RawMessage) (any, error) {
 		}
 		out.Buttons = append(out.Buttons, b)
 	}
-	if cfg, err := s.d.Load(s.d.Dir); err == nil {
+	if cfg, err := s.load(); err == nil {
+		out.Name = profileNameOf(cfg, slot)
 		for _, p := range cfg.Profiles {
 			if p.Number != slot {
 				continue
-			}
-			if out.Name == "" {
-				out.Name = p.Name
 			}
 			if p.Light != nil {
 				for _, d := range p.Light.States() {

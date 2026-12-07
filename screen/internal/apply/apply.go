@@ -634,7 +634,13 @@ func renderJobs(cfg *layout.Config) (map[byte][]job, int, error) {
 		for _, b := range p.Buttons {
 			data, err := render(b)
 			if err != nil {
-				return nil, 0, fmt.Errorf("%s: page %d position %d: %w", filepath.Base(p.File), b.Page, b.Position, err)
+				// The file as the folder names it: a layout in its root, or
+				// a KB7 file such as kb7/profiles/x.toml.
+				name := filepath.Base(p.File)
+				if rel, rerr := filepath.Rel(cfg.Dir, p.File); rerr == nil && !strings.HasPrefix(rel, "..") {
+					name = filepath.ToSlash(rel)
+				}
+				return nil, 0, fmt.Errorf("%s: page %d position %d: %w", name, b.Page, b.Position, err)
 			}
 			h := picture.Hash(data)
 			hashes[h] = true

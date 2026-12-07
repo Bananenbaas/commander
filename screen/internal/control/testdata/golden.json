@@ -72,9 +72,9 @@
       "profiles": [
         {
           "buttons": 2,
-          "file": "$DIR/desk.toml",
+          "file": "$DIR/kb7/profiles/desktop.toml",
           "lit": true,
-          "name": "",
+          "name": "Desktop",
           "number": 0
         }
       ],
@@ -256,9 +256,9 @@
       "profiles": [
         {
           "buttons": 2,
-          "file": "$DIR/desk.toml",
+          "file": "$DIR/kb7/profiles/desktop.toml",
           "lit": true,
-          "name": "",
+          "name": "Desktop",
           "number": 0
         }
       ],
@@ -345,7 +345,7 @@
         }
       ],
       "device": "kb7",
-      "name": "",
+      "name": "Desktop",
       "pictureSlots": 15,
       "picturesUsed": 2,
       "profile": 0,
@@ -382,18 +382,25 @@
     "args": "{\"id\":\"desktop\"}",
     "answer": {
       "desktop": true,
-      "file": "",
+      "file": "games/desktop.toml",
       "id": "desktop",
       "kb7": 0,
       "name": "Desktop",
       "profiles": [
         {
-          "name": "",
+          "name": "Desktop",
           "number": 0
         }
       ],
       "program": "",
-      "version": ""
+      "shortName": "",
+      "taken": [
+        {
+          "name": "Star Citizen",
+          "number": 2
+        }
+      ],
+      "version": "c224bdc2510990b7"
     }
   },
   {
@@ -408,11 +415,18 @@
       "name": "Star Citizen",
       "profiles": [
         {
-          "name": "",
+          "name": "Desktop",
           "number": 0
         }
       ],
       "program": "StarCitizen.exe",
+      "shortName": "",
+      "taken": [
+        {
+          "name": "Desktop",
+          "number": 0
+        }
+      ],
       "version": "82e65737f3712d95"
     }
   },
@@ -428,11 +442,22 @@
       "name": "",
       "profiles": [
         {
-          "name": "",
+          "name": "Desktop",
           "number": 0
         }
       ],
       "program": "",
+      "shortName": "",
+      "taken": [
+        {
+          "name": "Desktop",
+          "number": 0
+        },
+        {
+          "name": "Star Citizen",
+          "number": 2
+        }
+      ],
       "version": ""
     }
   },
@@ -592,11 +617,18 @@
       "name": "Star Citizen",
       "profiles": [
         {
-          "name": "",
+          "name": "Desktop",
           "number": 0
         }
       ],
       "program": "StarCitizen.exe",
+      "shortName": "",
+      "taken": [
+        {
+          "name": "Desktop",
+          "number": 0
+        }
+      ],
       "version": "82e65737f3712d95"
     }
   },
@@ -673,9 +705,9 @@
       "profiles": [
         {
           "buttons": 2,
-          "file": "$DIR/desk.toml",
+          "file": "$DIR/kb7/profiles/desktop.toml",
           "lit": true,
-          "name": "",
+          "name": "Desktop",
           "number": 0
         }
       ],
@@ -738,9 +770,9 @@
       "profiles": [
         {
           "buttons": 2,
-          "file": "$DIR/desk.toml",
+          "file": "$DIR/kb7/profiles/desktop.toml",
           "lit": true,
-          "name": "",
+          "name": "Desktop",
           "number": 0
         }
       ],
@@ -768,11 +800,18 @@
       "name": "Star Citizen",
       "profiles": [
         {
-          "name": "",
+          "name": "Desktop",
           "number": 0
         }
       ],
       "program": "StarCitizen.exe",
+      "shortName": "",
+      "taken": [
+        {
+          "name": "Desktop",
+          "number": 0
+        }
+      ],
       "version": "82e65737f3712d95"
     }
   },

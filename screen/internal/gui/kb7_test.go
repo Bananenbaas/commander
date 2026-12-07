@@ -90,7 +90,7 @@ func TestKB7ShowsOnlyWhileListed(t *testing.T) {
 		`devRow.hidden = !listed("kb7");`,
 		"devSec.node.hidden = devRow.hidden && rows.length === 0;",
 		// The KB7 profile a game profile names goes back as it came.
-		"id: ed.id, version: str(ed.saved.version), name: sent.name, program: sent.program, kb7: sent.kb7",
+		"id: ed.id, version: str(ed.saved.version), name: sent.name, shortName: sent.shortName, program: sent.program, kb7: sent.kb7",
 		`kb7: res && typeof res.kb7 === "number" ? res.kb7 : null`,
 	} {
 		if !strings.Contains(games, want) {

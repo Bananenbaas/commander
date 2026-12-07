@@ -171,20 +171,19 @@ func SaveButtons(dir string, slot byte, base string, buttons []layout.FileButton
 // SaveProfile replaces the sections e gives of the layout of KB7 profile slot
 // (0-4), after checking each replaced section still has its base version
 // (bases maps "buttons" and "light" to it; ErrChanged when one differs). It
-// migrates first when any layout has switch_when_running. Nothing is written
-// unless the folder with every new file loads and its pictures fit.
+// migrates first when any layout has switch_when_running, and rewrites a
+// folder whose layouts are in its root into settings per game profile
+// (see view). Nothing is written unless the folder with every new file
+// loads and its pictures fit.
 func SaveProfile(dir string, slot byte, bases map[string]string, e Edit) (Result, error) {
 	saveMu.Lock()
 	defer saveMu.Unlock()
-	abs, err := filepath.Abs(dir)
+	v, err := openView(dir, viewOpts{rewrite: true})
 	if err != nil {
 		return Result{}, err
 	}
-	layouts, err := readLayouts(abs)
-	if err != nil {
-		return Result{}, err
-	}
-	saved, err := pickLayout(abs, layouts, slot)
+	abs := v.abs
+	saved, err := v.kb7File(slot)
 	if err != nil {
 		return Result{}, err
 	}
@@ -210,46 +209,14 @@ func SaveProfile(dir string, slot byte, bases map[string]string, e Edit) (Result
 		edited.StoredLight = *e.StoredLight
 	}
 	buttons := edited.Buttons
-	data, err := edited.Encode()
+	data, err := encodeKB7(saved.rel, &edited)
 	if err != nil {
 		return Result{}, err
 	}
 	writes := []Write{{Rel: saved.rel, Data: data}}
-	cfg, err := layout.LoadWith(abs, map[string][]byte{saved.rel: data})
+	cfg, err := layout.LoadWith(abs, v.files(writes))
 	if err != nil {
 		return Result{}, refusal(err, saved.rel, buttons)
-	}
-
-	migrated := false
-	for _, p := range cfg.Profiles {
-		migrated = migrated || p.SwitchWhenRunning != ""
-	}
-	if migrated {
-		files := map[string]*layout.File{saved.rel: &edited}
-		for _, l := range layouts {
-			if l.file != nil && l.rel != saved.rel {
-				files[l.rel] = l.file
-			}
-		}
-		if writes, err = Migration(cfg, files); err != nil {
-			return Result{}, err
-		}
-		found := false
-		for _, w := range writes {
-			if w.Rel == saved.rel {
-				data, found = w.Data, true
-			}
-		}
-		if !found {
-			writes = append(writes, Write{Rel: saved.rel, Data: data})
-		}
-		all := map[string][]byte{}
-		for _, w := range writes {
-			all[w.Rel] = w.Data
-		}
-		if cfg, err = layout.LoadWith(abs, all); err != nil {
-			return Result{}, refusal(err, saved.rel, buttons)
-		}
 	}
 
 	n, err := apply.CheckPictures(cfg)
@@ -268,35 +235,23 @@ func SaveProfile(dir string, slot byte, bases map[string]string, e Edit) (Result
 		version = LightVersion(final)
 	}
 
-	var oldP, newP *layout.Profile
-	if old, err := layout.Load(abs); err == nil {
-		oldP = profileOf(old, slot)
-	}
-	newP = profileOf(cfg, slot)
-	res := Result{Change: Decide(oldP, newP), Migrated: migrated}
-	if migrated && res.Change < Reload {
-		res.Change = Reload
-	}
-
-	if err := commit(abs, writes, &res); err != nil {
+	res := Result{Change: max(v.change(), Decide(profileOf(v.cfg, slot), profileOf(cfg, slot)))}
+	if err := v.commit(writes, &res); err != nil {
 		return res, err
 	}
 	res.Version = version
 	return res, nil
 }
 
-// LayoutFile returns the name (relative to dir) and the bytes of the layout
-// file of KB7 profile slot (0-4), the file SaveButtons replaces.
+// LayoutFile returns the name (relative to dir) and the bytes of the KB7
+// file of KB7 profile slot (0-4), the file SaveButtons replaces, as the
+// folder will be after its rewrite into settings per game profile.
 func LayoutFile(dir string, slot byte) (rel string, data []byte, err error) {
-	abs, err := filepath.Abs(dir)
+	v, err := openView(dir, viewOpts{rewrite: true})
 	if err != nil {
 		return "", nil, err
 	}
-	layouts, err := readLayouts(abs)
-	if err != nil {
-		return "", nil, err
-	}
-	l, err := pickLayout(abs, layouts, slot)
+	l, err := v.kb7File(slot)
 	if err != nil {
 		return "", nil, err
 	}
@@ -437,6 +392,16 @@ func fileNamed(msg string) string {
 // bytes gives the same bytes, so overwriting it loses nothing.
 func layoutLossless(data []byte) bool {
 	f, err := layout.DecodeFile(data)
+	if err != nil {
+		return false
+	}
+	out, err := f.Encode()
+	return err == nil && string(out) == string(data)
+}
+
+// profileLossless is layoutLossless for a KB7 file of a game profile.
+func profileLossless(data []byte) bool {
+	f, err := layout.DecodeProfileFile(data)
 	if err != nil {
 		return false
 	}

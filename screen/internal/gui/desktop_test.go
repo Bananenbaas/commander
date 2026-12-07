@@ -19,15 +19,16 @@ func TestDesktopPageHasName(t *testing.T) {
 		"progSec.node.hidden = ed.desktop;",
 		`deleteBtn.hidden = ed.desktop || ed.id === "";`,
 		// The refusal of a name shows at the name on every page, Desktop's too.
-		"        setText(nameErr, ed.fieldErrors.name || \"\");\n        if (!ed.desktop) {\n          drawProgram();",
-		`if (res.field === "name" || res.field === "program") {`,
+		"        setText(nameErr, ed.fieldErrors.name || \"\");\n        if (shortIn.value !== ed.draft.shortName) {",
+		"        if (!ed.desktop) {\n          drawProgram();",
+		`if (res.field === "name" || res.field === "shortName" || res.field === "program") {`,
 		// The same call saves Desktop's name; only its program is kept empty.
-		"id: ed.id, version: str(ed.saved.version), name: sent.name, program: sent.program, kb7: sent.kb7",
+		"id: ed.id, version: str(ed.saved.version), name: sent.name, shortName: sent.shortName, program: sent.program, kb7: sent.kb7",
 		"if (ed.desktop) {\n        sent.program = \"\";\n      }",
 		// The heading is the name being typed, else Desktop's name as the
 		// sidebar shows it.
 		`return (typeof api.desktopName === "function" && api.desktopName()) || "Desktop";`,
-		`setText(endLine, ed.desktop ? "Shown when no game runs." : namedDesktop("When the program ends: back to Desktop.", deskName()));`,
+		`setText(endLine, !ends ? "" : ed.desktop ? "Shown when no game runs." : namedDesktop("When the program ends: back to Desktop.", deskName()));`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("games.js lacks %s", want)

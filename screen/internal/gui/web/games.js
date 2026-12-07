@@ -7,6 +7,7 @@
 
 (function () {
   var SLOTS = 5; // the KB7 has five profiles
+  var MAX_SHORT = 19; // the longest name the keyboard keeps
   var NONE = "none"; // the "(don't switch)" choice of a device
   // The rows of the devices that have no choice here, under the KB7's.
   var PAD_DESKTOP = "DisplayPad \u00b7 Desktop's buttons";
@@ -30,22 +31,23 @@
   function draftOf(res) {
     return {
       name: str(res && res.name),
+      shortName: str(res && res.shortName),
       program: str(res && res.program),
       kb7: res && typeof res.kb7 === "number" ? res.kb7 : null
     };
   }
 
   function same(a, b) {
-    return a.name === b.name && a.program === b.program && a.kb7 === b.kb7;
+    return a.name === b.name && a.shortName === b.shortName && a.program === b.program && a.kb7 === b.kb7;
   }
 
   function copy(d) {
-    return { name: d.name, program: d.program, kb7: d.kb7 };
+    return { name: d.name, shortName: d.shortName, program: d.program, kb7: d.kb7 };
   }
 
   // tidy is the draft as it is saved: without surrounding spaces.
   function tidy(d) {
-    return { name: d.name.trim(), program: d.program.trim(), kb7: d.kb7 };
+    return { name: d.name.trim(), shortName: d.shortName.trim(), program: d.program.trim(), kb7: d.kb7 };
   }
 
   // programChoices are the programs the select offers: the running ones,
@@ -76,8 +78,15 @@
   // profileChoices are the KB7 profiles a game can switch to, by name and
   // slot, after "(don't switch)" (which Desktop does not have), then the
   // slots that have no profile yet: choosing one makes a new, empty profile
-  // there when the game is saved.
-  function profileChoices(profiles, desktop) {
+  // there when the game is saved. A KB7 profile belongs to one game profile:
+  // the slots in taken (another game profile's) show and cannot be chosen.
+  function profileChoices(profiles, desktop, taken) {
+    var held = {};
+    (Array.isArray(taken) ? taken : []).forEach(function (t) {
+      if (t && typeof t.number === "number") {
+        held[t.number] = true;
+      }
+    });
     var out = [];
     if (!desktop) {
       out.push({ value: NONE, label: "(don't switch)" });
@@ -88,11 +97,11 @@
       return a.number - b.number;
     });
     list.forEach(function (p) {
-      out.push({ value: String(p.number), label: (str(p.name) || "Profile " + (p.number + 1)) + " (slot " + (p.number + 1) + ")" });
+      out.push({ value: String(p.number), label: (str(p.name) || "Profile " + (p.number + 1)) + " (slot " + (p.number + 1) + ")", disabled: !!held[p.number] });
     });
     for (var n = 0; n < SLOTS; n++) {
       if (!list.some(function (p) { return p.number === n; })) {
-        out.push({ value: String(n), label: "New profile (slot " + (n + 1) + ")" });
+        out.push({ value: String(n), label: "New profile (slot " + (n + 1) + ")", disabled: !!held[n] });
       }
     }
     return out;
@@ -201,7 +210,7 @@
       deleteNote: "",
       notes: [], // lines after a save or a delete
       barError: "",
-      fieldErrors: {}, // a refusal of the last save per field: name, program
+      fieldErrors: {}, // a refusal of the last save per field: name, shortName, program
       changed: false, // the file changed outside Commander since it was read
       gen: 0, // counts shows, so an overtaken answer is ignored
       wasDirty: false,
@@ -276,8 +285,9 @@
 
     var form = el("div", "gform");
 
-    // Name
+    // Name, and the short name for devices with a small screen
     var nameSec = section("Name");
+    var nameField = el("div", "field");
     var nameIn = el("input", "binput gname");
     nameIn.type = "text";
     nameIn.id = "gp-name";
@@ -291,7 +301,29 @@
     });
     var nameErr = el("p", "note error");
     nameErr.hidden = true;
-    add(nameSec.card, nameIn, nameErr);
+    add(nameField, nameIn, nameErr);
+    var shortField = el("div", "field");
+    var shortLabel = el("label", "label-caps", "Short name");
+    shortLabel.htmlFor = "gp-short";
+    var shortIn = el("input", "binput gname");
+    shortIn.type = "text";
+    shortIn.id = "gp-short";
+    shortIn.autocomplete = "off";
+    shortIn.maxLength = MAX_SHORT;
+    shortIn.setAttribute("aria-describedby", "gp-short-hint");
+    shortIn.addEventListener("input", function () {
+      if (ed.draft) {
+        ed.draft.shortName = shortIn.value;
+        changed();
+      }
+    });
+    var shortHint = el("p", "note", "For devices with a small screen. Empty means: they show the name. A screen cuts off a name that is too wide.");
+    shortHint.id = "gp-short-hint";
+    var shortErr = el("p", "note error");
+    shortErr.hidden = true;
+    shortErr.id = "gp-short-error";
+    add(shortField, shortLabel, shortIn, shortHint, shortErr);
+    add(nameSec.card, nameField, shortField);
 
     // Switch to this when
     var progSec = section("Switch to this when");
@@ -407,6 +439,7 @@
       sel.replaceChildren.apply(sel, choices.map(function (c) {
         var o = el("option", "", c.label);
         o.value = c.value;
+        o.disabled = !!c.disabled;
         return o;
       }));
     }
@@ -432,7 +465,7 @@
     }
 
     function drawDevices() {
-      var choices = profileChoices(ed.saved.profiles, ed.desktop);
+      var choices = profileChoices(ed.saved.profiles, ed.desktop, ed.saved.taken);
       var shape = JSON.stringify(choices);
       if (shape !== kb7Shape) {
         kb7Shape = shape;
@@ -522,11 +555,25 @@
           nameIn.value = ed.draft.name;
         }
         setText(nameErr, ed.fieldErrors.name || "");
+        if (shortIn.value !== ed.draft.shortName) {
+          shortIn.value = ed.draft.shortName;
+        }
+        setText(shortErr, ed.fieldErrors.shortName || "");
+        if (ed.fieldErrors.shortName) {
+          shortIn.setAttribute("aria-invalid", "true");
+          shortIn.setAttribute("aria-describedby", "gp-short-hint gp-short-error");
+        } else {
+          shortIn.removeAttribute("aria-invalid");
+          shortIn.setAttribute("aria-describedby", "gp-short-hint");
+        }
         if (!ed.desktop) {
           drawProgram();
         }
         drawDevices();
-        setText(endLine, ed.desktop ? "Shown when no game runs." : namedDesktop("When the program ends: back to Desktop.", deskName()));
+        // A game profile without a program is switched to by hand only:
+        // no program ends.
+        var ends = ed.desktop || !!ed.draft.program;
+        setText(endLine, !ends ? "" : ed.desktop ? "Shown when no game runs." : namedDesktop("When the program ends: back to Desktop.", deskName()));
         deleteBtn.hidden = ed.desktop || ed.id === "";
         ask.hidden = !ed.asking || deleteBtn.hidden;
         setText(askText, "Delete " + savedName() + "?");
@@ -713,7 +760,7 @@
       ed.fieldErrors = {};
       ed.deleteNote = "";
       ed.saving = api.call("saveGameProfile", {
-        id: ed.id, version: str(ed.saved.version), name: sent.name, program: sent.program, kb7: sent.kb7
+        id: ed.id, version: str(ed.saved.version), name: sent.name, shortName: sent.shortName, program: sent.program, kb7: sent.kb7
       }).then(function (res) {
         ed.saving = null;
         if (gen !== ed.gen) {
@@ -728,6 +775,7 @@
           ed.saved.id = ed.id;
           ed.saved.version = str(res.version);
           ed.saved.name = sent.name;
+          ed.saved.shortName = sent.shortName;
           ed.saved.program = sent.program;
           ed.saved.kb7 = sent.kb7;
           if (same(ed.draft, before)) {
@@ -750,7 +798,7 @@
           return false;
         }
         // A refusal about one field is said at that field.
-        if (res.field === "name" || res.field === "program") {
+        if (res.field === "name" || res.field === "shortName" || res.field === "program") {
           ed.fieldErrors[res.field] = str(res.error);
           draw();
           return false;

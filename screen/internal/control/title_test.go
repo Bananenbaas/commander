@@ -52,7 +52,7 @@ func TestSaveTitlePlaceApplies(t *testing.T) {
 	if m["ok"] != true || m["change"] != "apply" || c.apply != 1 {
 		t.Fatalf("save: %v %+v", m, *c)
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "desk.toml"))
+	data, err := os.ReadFile(filepath.Join(dir, deskRel))
 	if err != nil {
 		t.Fatal(err)
 	}
