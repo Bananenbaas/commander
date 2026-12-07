@@ -184,7 +184,8 @@ is one (see "The G703" below) and Commander's own pages. The top of the window s
   others (below).
 - **Settings**: Start with Windows, Check for updates automatically, the theme
   (Follow Windows, Light or Dark) and buttons that open the configuration
-  folder and the log.
+  folder and the log. The Files card also has the log settings, described
+  under "The logs" below.
 - **Updates**: the version, Check now, and Update when a newer one is found.
   Check now says its result on the page, without a balloon.
 
@@ -413,9 +414,45 @@ Windows account, can reach Commander from it. Its own data is in
 `%LOCALAPPDATA%\Commander\window.log`.
 
 Settings are in `%APPDATA%\Commander\settings.toml`. The log is
-`%LOCALAPPDATA%\Commander\commander.log`; it is moved to `commander.log.1`
-once it passes 1 MB, as is `window.log`. A portable Commander keeps all of
+`%LOCALAPPDATA%\Commander\commander.log`. A portable Commander keeps all of
 these in `config\commander` instead.
+
+**The logs.** Settings, card Files, has three settings for them, kept in
+`settings.toml` and applied at once:
+
+- **Log detail**: Normal or Detailed (`log_detail`, Normal by default).
+  Detailed also writes to `commander.log` what was saved and what was sent
+  to each device: which fields a save from the window changed (values only
+  when they are short and say which device or game profile, never names,
+  pictures, programs or paths), each file written to the configuration
+  folder and each backup by its path in that folder, each write to the KB7,
+  the DisplayPad and the mouse with how long it took and whether the device
+  answered, why the active game profile changed, and retries and timeouts
+  with the step where they happened. It writes no raw USB data. The lighting
+  that streams many times a second is left out. Switch it on when something
+  goes wrong, so the log shows what happened. The change itself is logged
+  as "log detail: detailed" or "log detail: normal". `window.log` has no
+  detailed lines.
+- **Maximum log size**: 2 to 128 MB in whole MB (`log_limit_mb`, 4 MB by
+  default). It counts `commander.log`, `window.log` and their older parts
+  (`commander.log.1`, `commander.log.2`, ...); WebView2's own files are not
+  counted. When the logs reach it, Commander deletes the oldest part, so
+  they stay at or under it. `window.log` has parts of a quarter of the limit,
+  at most 1 MB, and keeps one older part; `commander.log` takes
+  the rest, in parts of half of that, at most 8 MB. At 4 MB that is a file of
+  1 MB and one older file each. A full part is renamed to `.1` after the
+  older parts moved up one number, and a new file is started; the oldest
+  parts are then deleted until the rest fits. Lowering the limit cleans up
+  at once, oldest first. Each log is rotated only by the process that writes
+  it; the window reads a new limit within a minute, and Commander deletes
+  the window's older parts at once. A single line longer than a part, or a
+  rotation that failed (the file is retried a minute later and nothing is
+  deleted meanwhile), can pass the limit for a while.
+- **No limit** (`log_no_limit`, off by default): nothing is deleted; the
+  logs still rotate in parts. The slider is disabled but keeps its value.
+
+Under them, the window says how much the logs use now, in whole MB ("Less
+than 1 MB" below that), counted when Settings opens and after a change.
 
 Only one program owns the keyboard per user: a second Commander, or a `run`
 while Commander runs, refuses to start. `apply`, `restore`, `defaults` and

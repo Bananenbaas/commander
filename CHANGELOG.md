@@ -26,8 +26,22 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - A game profile has a short name, under its name on its page, for devices
   with a small screen. The KB7 shows the short name, or else the name made
   to fit. A short name the keyboard cannot keep is refused at the field.
+- Settings, Files: Log detail, Normal or Detailed. Detailed also writes to
+  the log what was saved and what was sent to each device: the fields a
+  save from the window changed, each file written to the configuration
+  folder, each write to the KB7, the DisplayPad and the mouse with how long
+  it took and whether it was answered, why the active game profile changed,
+  and retries and timeouts. It writes no raw USB data and no names,
+  pictures or programs. Normal writes what it always wrote.
+- Settings, Files: Maximum log size, 2 to 128 MB for all logs together
+  (4 MB by default). When the logs reach it, Commander deletes the oldest
+  part; lowering it cleans up at once. "No limit" deletes nothing. Under
+  them the window says how much the logs use.
 
 ### Changed
+- The logs no longer rotate at a fixed 1 MB each: they share the Maximum
+  log size. At the default of 4 MB they keep what they kept before, a file
+  of 1 MB and one older file each.
 - One name for a profile: the KB7 shows the game profile's name, so a
   rename on its page is a rename on the keyboard (saved to the KB7 with
   Apply). The KB7's Profile tab no longer has "Name on the KB7", and the

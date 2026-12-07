@@ -48,7 +48,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/internal/tray/` | The notification-area icon, menu, tooltip and balloons, the second icon (`SetSecond`, id 2, the battery) and the device change messages (Windows) |
 | `screen/internal/autostart/` | Start with Windows (the per-user Run key) |
 | `screen/internal/update/` | Commander updates: release versions, picking the update from GitHub's release list, `SHA256SUMS.txt`, the checked download (no Windows calls; the swap and restart are in `cmd/commander`) |
-| `screen/internal/appdata/` | Settings (`%APPDATA%\Commander\settings.toml`: the folder, updates, theme, the battery icon, the device followed, and in `[devices]` the device modules switched off and the names given to devices), the logs (`%LOCALAPPDATA%\Commander\commander.log`, `window.log`) and the WebView2 data; `SetPortable` moves all of them to `config\commander` of a portable Commander, which never saves its folder |
+| `screen/internal/appdata/` | Settings (`%APPDATA%\Commander\settings.toml`: the folder, updates, theme, the battery icon, the device followed, the log detail and the log size limit, and in `[devices]` the device modules switched off and the names given to devices), the logs (`%LOCALAPPDATA%\Commander\commander.log`, `window.log`; `logs.go`: their rotation in parts under one size limit for all logs together, `SetLogLimit`, `LogsSize`), the log detail (`detail.go`: `Detailed`, `Detailf`) and the WebView2 data; `SetPortable` moves all of them to `config\commander` of a portable Commander, which never saves its folder |
 | `screen/internal/bridge/` | The line protocol between Commander and its window: one JSON object per line (calls, answers, events) over any byte stream |
 | `screen/internal/pipe/` | The per-user named pipe `\\.\pipe\Commander-<SID>` between Commander and its window: only the signed-in user can open it, remote clients are rejected, and the dialling side checks that the pipe's owner is the user |
 | `screen/internal/control/` | Answers the window's calls (state, settings, updates, and for the G703 `mouse`, `saveMouse` and `restoreMouseDefaults`, on the `mouse.Owner` its module hands out while it is on; for the DisplayPad `deviceProfile` and `saveDeviceProfile` with the device `displaypad`, and `saveDisplayPad`; `placeButton` works out a move or copy of a button on the window's drafts and writes nothing, `saveDeviceProfiles` saves the game profiles it changed as one; `plugins` and `setPlugin` for the plugins, which the state lists too; `setDevice` and `renameDevice` for the device modules; `service` and `switchService` for the Windows service of a device, by the device's id) and turns what happens in Commander into events; `state` lists the devices of the sidebar and the device modules built in, and `activeGame`, the game profile that is active and the device that says so (the order of the devices asked is `followOrder` in `kb7.go`, the one place for it). The KB7's part of the state and its calls are behind one gate, `kb7Listed` (`kb7.go`): its module is on, the supervisor is not `Off`, and the KB7 is known (reached in this process, or the folder has a layout, `kb7/`, `defaults/` or the ledger); while the gate is closed the window gets what it gets from a Commander that never had a KB7, which a test compares. No window code and no Windows code. `testdata/golden.json` is the state and the device call answers the window gets for the KB7, the G703 and the DisplayPad (`go test ./internal/control -run TestGolden -update-golden` writes it anew; a move of a device into a module must not change it, and `TestGoldenWithModules` compares the same calls with the G703 and the DisplayPad as modules that run) |
@@ -394,6 +394,31 @@ switch, and at most once per five minutes. When the replug advice comes after
 the trace was written, only the entries since then are written, once per
 episode.
 
+**Detailed lines.** The setting Log detail (Normal or Detailed) is read
+through `appdata`: `appdata.Detailed()` says whether it is Detailed, and
+`appdata.Detailf(format, args...)` writes one line to Commander's log only
+then. Both are safe from any goroutine and do nothing at Normal, so a call
+costs one atomic load there; wrap work that is needed only for the line,
+such as a description or a diff, in `if appdata.Detailed()`. Commander
+registers its log with `appdata.SetDetailLog` when it starts; a tool or test
+that registers nothing writes nothing. A detailed line:
+
+- starts with what it is about, as the Normal lines do: `KB7: `,
+  `DisplayPad: `, `mouse: `, `window: ` or `configuration folder: `;
+- names the kind of write and the place (a profile, a position, a sector, a
+  path in the configuration folder), how long it took in ms, and whether
+  the device acknowledged or answered it;
+- holds no raw USB bytes, no key presses, no picture data and no names,
+  programs, pictures or full paths that a user typed; a save from the window
+  is told by its field names (`window: saveDeviceProfile asked: ...`), with
+  values only for numbers, switches and the short texts that say which
+  device or game profile (`control/detail.go`);
+- is never written for calls that run many times a second (the lighting
+  stream), and never replaces a Normal line: the log at Normal must stay as
+  it is, line for line (`TestNormalLogUnchanged` in `internal/displaypad`).
+
+Tests that set the level set it back to Normal and register `nil` in a
+`t.Cleanup`, as the level is one for the whole process.
 ## Known gaps and pitfalls
 
 - **USBPcap control-transfer layout: checked, and it bit us once.** USBPcap
