@@ -1595,9 +1595,10 @@
       changed();
     }
 
+    // section is a card of the Pointer tab with its heading.
     function section(title) {
-      var sec = el("div", "bsec");
-      sec.appendChild(el("h3", "label-caps bhead", title));
+      var sec = el("section", "section");
+      sec.appendChild(el("h2", "", title));
       return sec;
     }
 
@@ -1642,7 +1643,7 @@
           add(li, input, el("span", "mpunit", "DPI"));
         }
         if (choices && d.dpi.length > 1) {
-          var rm = btn("bsmall", "Remove", "mp:remove:" + n, function () {
+          var rm = btn("bsmall danger", "Remove", "mp:remove:" + n, function () {
             setPointer(function (p) {
               p.dpi.splice(n, 1);
               if (p.defaultStep > n || p.defaultStep >= p.dpi.length) {
@@ -1821,8 +1822,8 @@
         } else if (pg.draft) {
           parts = pg.tab === "pointer" ? pointerTab() : pg.tab === "lighting" ? lightingTab() : buttonsTab();
         }
-        // Buttons and Lighting are a stage with cards of their own; the
-        // other tabs stand in one card.
+        // Buttons and Lighting are a stage with cards of their own; Pointer
+        // and Defaults are cards without a stage.
         panel.classList.toggle("mpstaged", pg.tab === "buttons" || pg.tab === "lighting");
         parts.forEach(function (n) {
           panel.appendChild(n);

@@ -95,6 +95,34 @@ func TestDefaultsCards(t *testing.T) {
 	}
 }
 
+// TestPointerCards keeps the G703's Pointer tab a card for each of its
+// settings, in the order DPI levels, Default DPI, Report rate, with Remove
+// of a DPI level as the small red text of an action that destroys.
+func TestPointerCards(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"    function section(title) {\n      var sec = el(\"section\", \"section\");\n      sec.appendChild(el(\"h2\", \"\", title));",
+		`var rm = btn("bsmall danger", "Remove", "mp:remove:" + n, function () {`,
+		`var addBtn = btn("bsmall", "Add DPI level", "mp:add", function () {`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("mouse.js lacks %s", want)
+		}
+	}
+	levels := strings.Index(js, "var levels = section(DPI_LEVELS);")
+	def := strings.Index(js, "var def = section(DEFAULT_DPI);")
+	rate := strings.Index(js, "var rate = section(REPORT_RATE);")
+	if levels < 0 || def < 0 || rate < 0 || !(levels < def && def < rate) {
+		t.Errorf("mouse.js does not make the cards DPI levels, Default DPI and Report rate in that order")
+	}
+	css := page(t, "app.css")
+	for _, bad := range []string{".bsec", ".mppanel:not(.mpstaged)"} {
+		if strings.Contains(css, bad) {
+			t.Errorf("app.css still has %s", bad)
+		}
+	}
+}
+
 // TestDisplayPadScreenCards keeps the DisplayPad's Screen tab two cards,
 // Brightness and the picture while the PC is locked, with the line after a
 // save under them.

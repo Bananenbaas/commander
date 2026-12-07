@@ -2431,20 +2431,11 @@ button.chip:hover { color: var(--text); }
 /* The G703's page. Buttons and Lighting are built as stage and dock, as
    the KB7's Lighting tab: the picture of the mouse on the stage
    (mousepic.js), a summary beside each part with a line to it, and the
-   cards of what is selected under it. Pointer and Defaults stand in cards
-   as before. */
+   cards of what is selected under it. Pointer and Defaults are cards
+   without a stage: Pointer one for each of its settings, Defaults one with
+   its button. */
 
 .mppanel { color: var(--text); }
-
-/* The Pointer tab is one card; the Defaults tab is made of cards of its
-   own. */
-.mppanel:not(.mpstaged):not(:has(> .section, > .sedit)) {
-  max-width: var(--measure);
-  padding: var(--card-pad);
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--bg-raised);
-}
 
 .mppanel > .note { max-width: var(--measure); margin-top: var(--s3); }
 
@@ -2645,7 +2636,8 @@ div.lpart-name { cursor: default; }
 .mpother,
 .mppress { color: var(--text-muted); }
 
-/* The Pointer tab: the DPI levels as a short list of fields. */
+/* The Pointer tab: the DPI levels as a short list of fields, each with
+   Remove at its end, and Add DPI level under them. */
 
 .mplevels {
   list-style: none;
@@ -2667,8 +2659,7 @@ div.lpart-name { cursor: default; }
 .mpnum { width: 110px; font-variant-numeric: tabular-nums; }
 .mpunit { color: var(--text-muted); }
 
-.bsec > .mplevels + .row { margin-top: var(--s2); }
-.mppanel .bsec:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+.mplevels + .row { margin-top: var(--s3); }
 
 /* While G HUB is in charge, or while the mouse is written to, the controls
    show what the mouse holds and take no change. */
