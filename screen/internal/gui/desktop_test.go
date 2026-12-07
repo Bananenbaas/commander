@@ -28,10 +28,10 @@ func TestDesktopPageHasName(t *testing.T) {
 		// The heading is the name being typed, else Desktop's name as the
 		// sidebar shows it.
 		`return (typeof api.desktopName === "function" && api.desktopName()) || "Desktop";`,
-		// The main profile's page says what it is (text 3 of
-		// docs/design/one-profile.md); another page names the main profile
+		// The default profile's page says what it is (text 3 of
+		// docs/design/one-profile.md); another page names the default profile
 		// where the program ends.
-		`setText(endLine, !ends ? "" : ed.desktop ? MAIN_LINE : namedDesktop("When the program ends: back to Desktop.", deskName()));`,
+		`setText(endLine, !ends ? "" : ed.desktop ? DEFAULT_LINE : namedDesktop("When the program ends: back to Desktop.", deskName()));`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("games.js lacks %s", want)

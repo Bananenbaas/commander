@@ -22,8 +22,8 @@ type GameEdit struct {
 	// ShortName is the name for devices with a small screen; "" for none,
 	// when they show Name.
 	ShortName string
-	Program   string // "" for the main profile, and for a game profile that has none
-	KB7       *byte  // nil = not on the KB7 (not allowed for the main profile)
+	Program   string // "" for the default profile, and for a game profile that has none
+	KB7       *byte  // nil = not on the KB7 (not allowed for the default profile)
 	// NoLayout: no file of the KB7 is written. It is set while the KB7 is
 	// switched off or was never seen: the game profile keeps the profile it
 	// names, no KB7 file is made for it, and the folder is not rewritten
@@ -79,8 +79,8 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 	name, short, program, err := checkGame(id == desktopID, g)
 	if err != nil {
 		if id == desktopID {
-			cfg, _ := layout.Load(dir) // only for the main profile's name
-			err = mainText(err, cfg)
+			cfg, _ := layout.Load(dir) // only for the default profile's name
+			err = defaultText(err, cfg)
 		}
 		return "", Result{}, err
 	}
@@ -96,10 +96,10 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 	}
 	v := t.v
 	if t.desktop {
-		// What the main profile needs is checked once the folder says which
+		// What the default profile needs is checked once the folder says which
 		// game profile that is.
 		if _, _, _, err := checkGame(true, g); err != nil {
-			return "", Result{}, mainText(err, v.cfg)
+			return "", Result{}, defaultText(err, v.cfg)
 		}
 	}
 	if !t.desktop && program == "" && (t.old == nil || t.old.Program != "") {
@@ -152,7 +152,7 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 	// A game profile put on the KB7 without a KB7 file gets one, written
 	// first: should the save stop after it, it is a file that no game
 	// profile uses, which is kept and not used. A new game profile starts
-	// as a copy of the main profile's; any other gets an empty one.
+	// as a copy of the default profile's; any other gets an empty one.
 	abs := filepath.Join(v.abs, filepath.FromSlash(rel))
 	if g.KB7 != nil && !g.NoLayout && !v.cfg.Legacy {
 		kb7rel := layout.KB7FileOf(&layout.Game{File: abs})
@@ -162,7 +162,7 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 				return "", Result{}, err
 			}
 			if id == "" {
-				if data, err = v.mainKB7(data); err != nil {
+				if data, err = v.defaultKB7(data); err != nil {
 					return "", Result{}, err
 				}
 			}
@@ -303,10 +303,10 @@ func renameSteps(v *view, from, to string, kb7, pad bool) ([]Write, error) {
 	return writes, nil
 }
 
-// isMain reports whether id names the main profile of cfg: "desktop", or the
-// main profile's file (games/desktop.toml while cfg has no main profile's
+// isDefault reports whether id names the default profile of cfg: "desktop", or the
+// default profile's file (games/desktop.toml while cfg has no default profile's
 // file).
-func isMain(cfg *layout.Config, id string) bool {
+func isDefault(cfg *layout.Config, id string) bool {
 	if id == desktopID {
 		return true
 	}
@@ -317,14 +317,14 @@ func isMain(cfg *layout.Config, id string) bool {
 	return err == nil && strings.EqualFold(id, filepath.ToSlash(r))
 }
 
-// noDeleteMain refuses to delete the main profile; mainText puts in its
+// noDeleteDefault refuses to delete the default profile; defaultText puts in its
 // name.
-const noDeleteMain = "Desktop cannot be deleted."
+const noDeleteDefault = "Desktop cannot be deleted."
 
-// mainText puts the name of the main profile of cfg into a refusal that
-// speaks of Desktop, as the window does with its texts. A main profile
+// defaultText puts the name of the default profile of cfg into a refusal that
+// speaks of Desktop, as the window does with its texts. A default profile
 // called Desktop, or a cfg of nil, leaves it as it is.
-func mainText(err error, cfg *layout.Config) error {
+func defaultText(err error, cfg *layout.Config) error {
 	if cfg == nil {
 		return err
 	}
@@ -341,13 +341,13 @@ func mainText(err error, cfg *layout.Config) error {
 
 // checkGame checks an edit and returns its name, short name and program
 // without surrounding spaces. Every game profile needs a name; a file of
-// games/desktop.toml without one still loads as Desktop. With main set it
-// checks what the main profile needs besides: no program and a KB7
+// games/desktop.toml without one still loads as Desktop. With def set it
+// checks what the default profile needs besides: no program and a KB7
 // profile. Whether another game profile needs a program depends on the game
 // profile saved (see SaveGame).
-func checkGame(main bool, g GameEdit) (name, short, program string, err error) {
+func checkGame(def bool, g GameEdit) (name, short, program string, err error) {
 	name, short, program = strings.TrimSpace(g.Name), strings.TrimSpace(g.ShortName), strings.TrimSpace(g.Program)
-	if main {
+	if def {
 		if program != "" {
 			return "", "", "", errors.New("Desktop has no program.")
 		}
@@ -374,14 +374,14 @@ func checkGame(main bool, g GameEdit) (name, short, program string, err error) {
 // backup/, unless keepKB7 (the KB7 is switched off): then it stays as a
 // file that no game profile uses. The folder is migrated and rewritten
 // first as SaveGame does; a game still built from a layout is then left out
-// of the migration. The main profile cannot be deleted.
+// of the migration. The default profile cannot be deleted.
 func DeleteGame(dir, id, base string, keepKB7 bool) (Result, error) {
 	if id == "" {
 		return Result{}, errors.New("store: no game to delete")
 	}
 	if id == desktopID {
-		cfg, _ := layout.Load(dir) // only for the main profile's name
-		return Result{}, mainText(errors.New(noDeleteMain), cfg)
+		cfg, _ := layout.Load(dir) // only for the default profile's name
+		return Result{}, defaultText(errors.New(noDeleteDefault), cfg)
 	}
 
 	saveMu.Lock()
@@ -391,7 +391,7 @@ func DeleteGame(dir, id, base string, keepKB7 bool) (Result, error) {
 		return Result{}, err
 	}
 	if t.desktop {
-		return Result{}, mainText(errors.New(noDeleteMain), t.v.cfg)
+		return Result{}, defaultText(errors.New(noDeleteDefault), t.v.cfg)
 	}
 	v := t.v
 	var writes []Write
@@ -433,24 +433,24 @@ func DeleteGame(dir, id, base string, keepKB7 bool) (Result, error) {
 	return res, nil
 }
 
-// SetMain makes the game id names (as SaveGame; not a new one) the main
+// SetDefault makes the game id names (as SaveGame; not a new one) the default
 // profile, after checking base as SaveGame does. The game profile must be
-// on the KB7: the main profile has a KB7 profile. The main profile has no
-// program, so its program goes. The main profile of before becomes an
+// on the KB7: the default profile has a KB7 profile. The default profile has no
+// program, so its program goes. The default profile of before becomes an
 // ordinary game profile without a program, which can be deleted and given
 // a program. The folder is migrated and rewritten first as SaveGame does
-// (not when noLayout). Making the main profile the main profile again
+// (not when noLayout). Making the default profile the default profile again
 // changes nothing.
 //
 // The choice is written to layout.ProfilesSettingsFile first, then the
-// game file without its program: a main profile's program is not used, so
+// game file without its program: a default profile's program is not used, so
 // the folder means the same should the save stop between the two. The
 // change is a Reload: what the devices show when no game runs, and the
-// DisplayPad's buttons for a game profile without its own, follow the main
+// DisplayPad's buttons for a game profile without its own, follow the default
 // profile.
-func SetMain(dir, id, base string, noLayout bool) (Result, error) {
+func SetDefault(dir, id, base string, noLayout bool) (Result, error) {
 	if id == "" {
-		return Result{}, errors.New("store: no game to make the main profile")
+		return Result{}, errors.New("store: no game to make the default profile")
 	}
 	if id == desktopID {
 		return Result{Change: NoChange}, nil
@@ -466,12 +466,12 @@ func SetMain(dir, id, base string, noLayout bool) (Result, error) {
 	}
 	v := t.v
 	if t.rel == "" || t.old == nil {
-		return Result{}, errors.New("store: the game profile has no file to make the main profile")
+		return Result{}, errors.New("store: the game profile has no file to make the default profile")
 	}
 	if _, ok := t.old.Devices["kb7"]; !ok {
-		return Result{}, errors.New("store: the main profile needs a KB7 profile")
+		return Result{}, errors.New("store: the default profile needs a KB7 profile")
 	}
-	choice, err := (&layout.ProfilesFile{Main: t.rel}).Encode()
+	choice, err := (&layout.ProfilesFile{Default: t.rel}).Encode()
 	if err != nil {
 		return Result{}, err
 	}
@@ -492,8 +492,8 @@ func SetMain(dir, id, base string, noLayout bool) (Result, error) {
 	if err != nil {
 		return Result{}, otherFile(err)
 	}
-	if cfg.Desktop == nil || !isMain(cfg, t.rel) {
-		return Result{}, fmt.Errorf("store: %s is not the main profile after the save", t.rel)
+	if cfg.Desktop == nil || !isDefault(cfg, t.rel) {
+		return Result{}, fmt.Errorf("store: %s is not the default profile after the save", t.rel)
 	}
 	if _, err := layout.LoadPad(v.abs, v.files(writes)); err != nil {
 		return Result{}, otherFile(err)
@@ -511,7 +511,7 @@ func SetMain(dir, id, base string, noLayout bool) (Result, error) {
 type gameTarget struct {
 	v       *view
 	rel     string           // the game's file (after the writes that come first); "" for a new game
-	desktop bool             // the game is the main profile
+	desktop bool             // the game is the default profile
 	old     *layout.GameFile // the game's file after the writes that come first, nil when there is none
 	oldName string           // the game profile's name as the sidebar shows it; "" for a new one
 }
@@ -535,7 +535,7 @@ func findGame(dir, id, base string, o viewOpts) (*gameTarget, error) {
 	}
 	inFile := true // the game has a file whose version base is
 	switch {
-	case isMain(cfg, id):
+	case isDefault(cfg, id):
 		t.desktop = true
 		t.oldName = gameswitch.DesktopName(cfg.Desktop)
 		if cfg.Desktop != nil {

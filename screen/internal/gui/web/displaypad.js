@@ -157,14 +157,14 @@
           return lines.concat(more);
         },
         line: function (res, profile) {
-          // A game profile without buttons of its own shows the main
+          // A game profile without buttons of its own shows the default
           // profile's (the profile "desktop"); the grid stays editable, and
           // a button gives it its own.
           var none = !Array.isArray(res.buttons) || res.buttons.length === 0;
           if (profile === "desktop" || !none) {
             return "";
           }
-          // "Desktop" in the text is the main profile, under its name.
+          // "Desktop" in the text is the default profile, under its name.
           var desk = games()[0].name;
           return desk === "Desktop" ? NONE_OWN : NONE_OWN.split("Desktop").join(desk);
         }

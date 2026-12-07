@@ -17,7 +17,7 @@ import (
 var savingCalls = map[string]bool{
 	"saveSettings": true, "saveDeviceProfile": true, "saveDisplayPad": true,
 	"placeButton": true, "saveDeviceProfiles": true, "importPicture": true, "importFont": true,
-	"saveDeviceLight": true, "saveGameProfile": true, "deleteGameProfile": true,
+	"saveDeviceLight": true, "saveGameProfile": true, "deleteGameProfile": true, "setDefaultProfile": true,
 	"duplicateProfile": true, "newProfile": true, "deleteProfile": true, "saveScreen": true,
 	"restoreDefaults": true, "putProfilesBack": true, "keepAsIs": true, "saveDefaultsAgain": true,
 	"factoryReset": true, "saveMouse": true, "restoreMouseDefaults": true,

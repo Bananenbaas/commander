@@ -45,7 +45,7 @@ type Runner interface {
 // follows them, and the DisplayPad's part of the configuration folder.
 type Setup struct {
 	Games []layout.Game
-	// Desktop is the main profile (layout.Config.Desktop), nil when there
+	// Desktop is the default profile (layout.Config.Desktop), nil when there
 	// is none: its name is what a switch to it by name looks for, and its
 	// buttons show for a game profile without buttons of its own.
 	Desktop *layout.Game
@@ -372,7 +372,7 @@ func (l *loop) game() *layout.Game {
 }
 
 // file is the file of displaypad/ whose buttons the keys show for the
-// active game profile: its own, or the main profile's while it has none of
+// active game profile: its own, or the default profile's while it has none of
 // its own. Two game profiles without buttons of their own have the same
 // file, so a switch between them sends nothing.
 func (l *loop) file() string { return l.setup.Pad.ShownFile(l.game(), l.setup.Desktop) }

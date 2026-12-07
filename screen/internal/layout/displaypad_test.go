@@ -176,11 +176,11 @@ func TestShownFile(t *testing.T) {
 	}
 }
 
-// TestShownFileOfAnotherMain: with another game profile as the main
-// profile, a game profile without buttons of its own shows the main
-// profile's, the main profile always shows its own, and Desktop is an
+// TestShownFileOfAnotherDefault: with another game profile as the default
+// profile, a game profile without buttons of its own shows the default
+// profile's, the default profile always shows its own, and Desktop is an
 // ordinary game profile with its own buttons.
-func TestShownFileOfAnotherMain(t *testing.T) {
+func TestShownFileOfAnotherDefault(t *testing.T) {
 	sc := &Game{Name: "Star Citizen", File: filepath.Join("c", "games", "sc.toml")}
 	desk := &Game{Name: "Desktop", File: filepath.Join("c", "games", "desktop.toml")}
 	dayz := &Game{Name: "DayZ", Program: "DayZ_x64.exe", File: filepath.Join("c", "games", "dayz.toml")}

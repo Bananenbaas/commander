@@ -26,15 +26,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - A game profile has a short name, under its name on its page, for devices
   with a small screen. The KB7 shows the short name, or else the name made
   to fit. A short name the keyboard cannot keep is refused at the field.
-- The main profile: any game profile on the KB7 can be made the main
-  profile with "Make this the main profile" on its page, after a question.
-  The main profile is what shows when no game runs and when a game's
+- The default profile: any game profile on the KB7 can be made the default
+  profile with "Make this the default profile" on its page, after a question.
+  The default profile is what shows when no game runs and when a game's
   program ends, and its DisplayPad buttons show for a game profile without
   its own. It cannot be deleted, and it has no program: making a game
-  profile the main profile removes its program. The main profile of before,
+  profile the default profile removes its program. The default profile of before,
   Desktop at first, becomes an ordinary game profile that can be deleted or
   given a program. The choice is kept in `profiles/settings.toml`; a folder
-  without it keeps Desktop as the main profile.
+  without it keeps Desktop as the default profile.
 - Settings, Files: Log detail, Normal or Detailed. Detailed also writes to
   the log what was saved and what was sent to each device: the fields a
   save from the window changed, each file written to the configuration
@@ -49,11 +49,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 - A new game profile on the KB7, and New on the KB7's page, start as a copy
-  of the main profile's KB7 settings instead of an empty profile.
-- The main profile's page says "This is the main profile. It shows when no
+  of the default profile's KB7 settings instead of an empty profile.
+- The default profile's page says "This is the default profile. It shows when no
   game runs, and a new game profile starts as a copy of it." in place of
   "Shown when no game runs.", and the texts that spoke of Desktop as the
-  fallback name the main profile.
+  fallback name the default profile.
 - The logs no longer rotate at a fixed 1 MB each: they share the Maximum
   log size. At the default of 4 MB they keep what they kept before, a file
   of 1 MB and one older file each.

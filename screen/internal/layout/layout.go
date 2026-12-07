@@ -97,8 +97,8 @@ type StoredLight struct {
 type Config struct {
 	Dir      string
 	Profiles []Profile
-	Games    []Game // without the main profile; games/ files by file name, then games built from layouts by profile number
-	// Desktop is the main profile, shown when no game runs: the game file
+	Games    []Game // without the default profile; games/ files by file name, then games built from layouts by profile number
+	// Desktop is the default profile, shown when no game runs: the game file
 	// that ProfilesSettingsFile names when it is there and on the KB7, else
 	// games/desktop.toml; nil when there is neither. When set, its KB7 is
 	// set and its Program is "".
@@ -856,7 +856,7 @@ func (c *Config) claimed() map[byte]bool {
 }
 
 // DesktopProfile returns the profile the keyboard is to show while no game
-// runs. With a main profile (Desktop) it is its kb7. Otherwise it is the
+// runs. With a default profile (Desktop) it is its kb7. Otherwise it is the
 // lowest profile that has a layout and that no program is tied to, by its
 // switch_when_running or by a game's kb7. When every layout's profile has a
 // program, it is the lowest profile, 0 to 4, that has none; that profile has

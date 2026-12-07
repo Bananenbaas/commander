@@ -64,9 +64,9 @@ type gameProfileOut struct {
 	// game profile's name: a KB7 profile belongs to one game profile.
 	Taken []profileName `json:"taken"`
 	// DisplayPad says whose buttons the DisplayPad shows while a game
-	// profile other than the main profile is active: padOwn, padDesktop
-	// (the main profile's), or padDesktopNone when the main profile has none
-	// either. Left out for the main profile, without a DisplayPad loop, and
+	// profile other than the default profile is active: padOwn, padDesktop
+	// (the default profile's), or padDesktopNone when the default profile has none
+	// either. Left out for the default profile, without a DisplayPad loop, and
 	// when displaypad/ cannot be read.
 	DisplayPad string `json:"displaypad,omitempty"`
 }
@@ -79,7 +79,7 @@ const (
 )
 
 // padShows is gameProfileOut.DisplayPad for game profile g of cfg, which is
-// not the main profile; nil for a new one, which has no buttons yet.
+// not the default profile; nil for a new one, which has no buttons yet.
 func (s *Service) padShows(cfg *layout.Config, g *layout.Game) string {
 	if !s.padOn() {
 		return ""
@@ -89,20 +89,20 @@ func (s *Service) padShows(cfg *layout.Config, g *layout.Game) string {
 		s.logf("control: gameProfile: %v", err)
 		return ""
 	}
-	main := layout.PadFileOf(cfg.Desktop)
+	def := layout.PadFileOf(cfg.Desktop)
 	switch {
-	case g != nil && pad.ShownFile(g, cfg.Desktop) != main:
+	case g != nil && pad.ShownFile(g, cfg.Desktop) != def:
 		return padOwn
-	case len(pad.Buttons[main]) == 0:
+	case len(pad.Buttons[def]) == 0:
 		return padDesktopNone
 	}
 	return padDesktop
 }
 
-// isMain reports whether the window's id names the main profile of cfg:
-// "desktop", or the main profile's file (games/desktop.toml in a folder
-// without a main profile's file).
-func isMain(cfg *layout.Config, id string) bool {
+// isDefault reports whether the window's id names the default profile of cfg:
+// "desktop", or the default profile's file (games/desktop.toml in a folder
+// without a default profile's file).
+func isDefault(cfg *layout.Config, id string) bool {
 	if id == desktopID {
 		return true
 	}
@@ -159,7 +159,7 @@ func (s *Service) gameProfile(args json.RawMessage) (any, error) {
 
 	var g *layout.Game
 	switch {
-	case isMain(cfg, a.ID):
+	case isDefault(cfg, a.ID):
 		out.ID, out.Desktop = desktopID, true
 		if cfg.Desktop == nil {
 			n := int(cfg.DesktopProfile())
@@ -252,19 +252,19 @@ func (s *Service) deleteGameProfile(args json.RawMessage) (any, error) {
 	return s.saveAnswer("deleteGameProfile", gameChangedText, res, err, noRefusals), nil
 }
 
-// setMainProfile makes the game profile with the window's id the main
+// setDefaultProfile makes the game profile with the window's id the default
 // profile, after checking its version as a save does. Without the KB7 the
 // folder is not rewritten, as for saveGameProfile.
-func (s *Service) setMainProfile(args json.RawMessage) (any, error) {
+func (s *Service) setDefaultProfile(args json.RawMessage) (any, error) {
 	var a struct {
 		ID      string `json:"id"`
 		Version string `json:"version"`
 	}
 	if err := json.Unmarshal(args, &a); err != nil {
-		return nil, fmt.Errorf("setMainProfile: bad arguments: %w", err)
+		return nil, fmt.Errorf("setDefaultProfile: bad arguments: %w", err)
 	}
-	res, err := store.SetMain(s.d.Dir, a.ID, a.Version, !s.kb7Open())
-	return s.saveAnswer("setMainProfile", gameChangedText, res, err, noRefusals), nil
+	res, err := store.SetDefault(s.d.Dir, a.ID, a.Version, !s.kb7Open())
+	return s.saveAnswer("setDefaultProfile", gameChangedText, res, err, noRefusals), nil
 }
 
 // noRefusals is a saveAnswer refusal function for calls whose refusals are
