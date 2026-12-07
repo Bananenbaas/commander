@@ -227,9 +227,10 @@ section { padding: 5.5rem 0; border-top: 1px solid var(--line); }
   background: radial-gradient(closest-side, var(--glow), transparent);
   z-index: -1;
 }
-.hero-shot .shot-light { display: none; }
-:root[data-theme="light"] .hero-shot .shot-dark { display: none; }
-:root[data-theme="light"] .hero-shot .shot-light { display: block; }
+/* Each picture comes as a dark and a light one; the theme shows one. */
+.hero-shot .shot-light, .shots .shot-light { display: none; }
+:root[data-theme="light"] .shot-dark { display: none; }
+:root[data-theme="light"] .shot-light { display: block; }
 .hero-shot img {
   display: block;
   width: 100%;
@@ -302,6 +303,24 @@ figcaption { margin-top: 0.75rem; color: var(--text-muted); font-size: 0.85rem; 
 }
 .features dd { margin: 0.6rem 0 0; max-width: 52ch; color: var(--text-muted); font-size: 0.97rem; }
 
+.shots {
+  margin: 3.5rem 0 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2.5rem 1.5rem;
+}
+.shots .is-wide { grid-column: 1 / -1; }
+.shots a { display: block; }
+.shots img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 20px 50px -24px var(--shadow);
+}
+.shots a:hover img { border-color: var(--link); }
+
 /* Example */
 
 .wide img {
@@ -354,6 +373,7 @@ footer p { margin: 0 0 0.6rem; max-width: 75ch; }
   .slots { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
   .slot svg { width: 170px; }
   .code-pair { grid-template-columns: minmax(0, 1fr); }
+  .shots { grid-template-columns: minmax(0, 1fr); }
   .top nav a[href^="#"] { display: none; }
 }
 @media (max-width: 560px) {

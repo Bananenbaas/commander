@@ -39,6 +39,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The project site is in American English, like the rest of the project,
   and writes the date in its release line month first ("December 4,
   2026").
+- The project site shows new pictures of the window, dark and light: the
+  KB7's lighting layers at the top, and the KB7's buttons, the G703's
+  lighting and the DisplayPad's buttons under what works today.
 
 ## [0.2.0-beta.3] - 2026-12-05
 
