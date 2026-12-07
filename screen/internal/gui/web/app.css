@@ -1716,6 +1716,17 @@ button.chip:hover { color: var(--text); }
   background: var(--bg-sunk);
 }
 
+/* One that is switched off steps back: no ground of its own, a dashed
+   edge and its name muted. */
+.sgrid .cols .field:has(.toggle[aria-checked="false"]) {
+  border-style: dashed;
+  background: transparent;
+}
+
+.sgrid .cols .field:has(.toggle[aria-checked="false"]) .plugin-name {
+  color: var(--text-muted);
+}
+
 /* Files: the two paths end at the same place. */
 .sgrid .path + .bsmall {
   min-width: 7em;
