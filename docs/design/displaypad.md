@@ -162,10 +162,12 @@ the KB7's size).
   nothing; a switch that changes the file sends all twelve, and a save
   that changes it (a first button, or the last one removed) too.
 - The game profile page, under "What each device does", has plain rows
-  below the KB7's, in its style: the DisplayPad's for a game profile other
-  than Desktop while the sidebar lists the DisplayPad, and the G703's for
-  every game profile while the sidebar lists the G703. The `gameProfile`
-  call says which DisplayPad row (`displaypad`: `own` or `desktop`).
+  below the KB7's, in its style: the DisplayPad's for every game profile
+  while the sidebar lists the DisplayPad, and the G703's for every game
+  profile while the sidebar lists the G703. For a game profile other than
+  Desktop the `gameProfile` call says which DisplayPad row (`displaypad`:
+  `own` or `desktop`); Desktop's row is always "own buttons", as Desktop
+  always shows its own.
 - The DisplayPad page keeps the grid of such a game profile empty and
   editable (adding a button gives it its own) and shows a note under it.
 

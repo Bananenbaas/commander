@@ -224,6 +224,48 @@ func TestSaveGameProfileRefused(t *testing.T) {
 	}
 }
 
+func TestSaveGameProfileRenamesDesktop(t *testing.T) {
+	dir := gamesFolder(t)
+	s, c := countingDeps(t, dir)
+	// Desktop has no file yet: the window shows it as Desktop.
+	if st := call(t, s, "state", ""); st["desktop"].(map[string]any)["name"] != "Desktop" {
+		t.Fatalf("state desktop before: %v", st["desktop"])
+	}
+	m := call(t, s, "saveGameProfile", `{"id":"desktop","version":"","name":"Home","program":"","kb7":0}`)
+	if m["ok"] != true || m["id"] != "games/desktop.toml" || m["change"] != "reload" || c.reload != 1 {
+		t.Fatalf("answer: %v reload %d", m, c.reload)
+	}
+	got := call(t, s, "gameProfile", `{"id":"desktop"}`)
+	if got["id"] != "desktop" || got["name"] != "Home" || got["desktop"] != true || got["kb7"] != float64(0) {
+		t.Errorf("renamed: %v", got)
+	}
+	st := call(t, s, "state", "")
+	if d := st["desktop"].(map[string]any); d["name"] != "Home" || d["kb7"] != float64(0) {
+		t.Errorf("state desktop: %v", d)
+	}
+	// The profile it uses names it by its new name.
+	if info := call(t, s, "profileInfo", `{"profile":0}`); !reflect.DeepEqual(info["usedBy"], []any{"Home"}) {
+		t.Errorf("usedBy %v", info["usedBy"])
+	}
+
+	// Refusals are said at the name, as for every game profile.
+	v := versionOf(t, dir, "games/desktop.toml")
+	for _, c := range []struct{ args, want string }{
+		{argsOf(t, map[string]any{"id": "desktop", "version": v, "name": " ", "program": "", "kb7": 0}), "Give the game profile a name."},
+		{argsOf(t, map[string]any{"id": "desktop", "version": v, "name": "star citizen", "program": "", "kb7": 0}), "Another game profile is called Star Citizen."},
+		{argsOf(t, map[string]any{"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml"), "name": "HOME", "program": "StarCitizen.exe", "kb7": 1}), "Another game profile is called Home."},
+	} {
+		m := call(t, s, "saveGameProfile", c.args)
+		want := map[string]any{"ok": false, "error": c.want, "field": "name"}
+		if !reflect.DeepEqual(m, want) {
+			t.Errorf("%s: %v, want %v", c.args, m, want)
+		}
+	}
+	if c.reload != 1 {
+		t.Errorf("reload %d after refusals", c.reload)
+	}
+}
+
 func TestDeleteGameProfile(t *testing.T) {
 	dir := gamesFolder(t)
 	s, c := countingDeps(t, dir)

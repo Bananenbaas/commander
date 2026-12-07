@@ -101,3 +101,32 @@ func TestPluginButtonTellsThePlugin(t *testing.T) {
 		t.Errorf("steps %q", got)
 	}
 }
+
+// TestPluginButtonOfRenamedDesktop: a renamed Desktop's buttons are told
+// by its name, as the sidebar shows it.
+func TestPluginButtonOfRenamedDesktop(t *testing.T) {
+	var mu sync.Mutex
+	var told []string
+	setup := setupWith(map[string][]layout.Button{"desktop.toml": {pluginButton(4)}})
+	setup.Desktop = &layout.Game{Name: "Home", File: "games/desktop.toml"}
+	h := start(t, setup, func(h *harness) {
+		h.pressed = func(v layout.PluginValue, button string, down bool) {
+			mu.Lock()
+			defer mu.Unlock()
+			told = append(told, button)
+		}
+	})
+	h.until("twelve pictures", func() bool { return keysSent(h.pad.writes()) == Keys })
+	h.pad.press(4)
+	h.pad.press()
+	h.until("the release", func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(told) == 2
+	})
+	mu.Lock()
+	defer mu.Unlock()
+	if want := []string{"displaypad/Home/4", "displaypad/Home/4"}; !reflect.DeepEqual(told, want) {
+		t.Errorf("told %q, want %q", told, want)
+	}
+}

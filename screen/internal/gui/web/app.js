@@ -2866,7 +2866,11 @@
     game = window.CommanderGames.create({
       call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
       onSaved: gameSaved, onDeleted: gameDeleted, openProfile: openProfile,
-      listed: listed
+      listed: listed,
+      // Desktop's name as the sidebar shows it, for its page's heading.
+      desktopName: function () {
+        return gameProfileNames()[0];
+      }
     });
   }
   if (window.CommanderProfile) {

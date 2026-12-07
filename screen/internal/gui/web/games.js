@@ -103,14 +103,15 @@
   // has none either.
   var padRows = { "own": PAD_OWN, "desktop": PAD_DESKTOP, "desktop-none": PAD_DESKTOP_NONE };
 
-  // deviceRows are the plain rows under the KB7's: the DisplayPad's for a
-  // game profile other than Desktop, from the gameProfile answer's
-  // "displaypad", and the G703's for every game profile. listed(id) says
-  // whether the sidebar lists the device.
+  // deviceRows are the plain rows under the KB7's: the DisplayPad's, for a
+  // game profile other than Desktop from the gameProfile answer's
+  // "displaypad" and for Desktop its own buttons (Desktop always shows its
+  // own, layout.Pad.ShownFile), and the G703's for every game profile.
+  // listed(id) says whether the sidebar lists the device.
   function deviceRows(res, desktop, listed) {
     var out = [];
-    var pad = res && res.displaypad;
-    if (!desktop && listed("displaypad") && padRows.hasOwnProperty(pad)) {
+    var pad = desktop ? "own" : res && res.displaypad;
+    if (listed("displaypad") && padRows.hasOwnProperty(pad)) {
       out.push(padRows[pad]);
     }
     if (listed("g703")) {
@@ -380,13 +381,14 @@
     }
 
     function title() {
-      if (ed.desktop) {
-        return "Desktop";
-      }
       var d = ed.draft;
       var name = d ? d.name.trim() || d.program.trim() : "";
       if (name) {
         return name;
+      }
+      if (ed.desktop) {
+        // Desktop's name as the sidebar shows it.
+        return (typeof api.desktopName === "function" && api.desktopName()) || "Desktop";
       }
       return ed.id === "" ? "New game profile" : "Game profile";
     }
@@ -417,7 +419,6 @@
       busy(refreshBtn, ed.runningBusy, "Refresh", "Refreshing");
       busy(browseBtn, ed.picking, "Browse", "Choosing");
       setText(progErr, [ed.runningError, ed.pickError, ed.fieldErrors.program].filter(Boolean).join("\n"));
-      setText(nameErr, ed.fieldErrors.name || "");
     }
 
     function drawDevices() {
@@ -501,11 +502,14 @@
       var ready = !!ed.saved && !!ed.draft;
       form.hidden = !ready;
       if (ready) {
-        nameSec.node.hidden = ed.desktop;
+        // Desktop has a name like every game profile, but no program:
+        // nothing starts it.
+        nameSec.node.hidden = false;
         progSec.node.hidden = ed.desktop;
         if (nameIn.value !== ed.draft.name) {
           nameIn.value = ed.draft.name;
         }
+        setText(nameErr, ed.fieldErrors.name || "");
         if (!ed.desktop) {
           drawProgram();
         }

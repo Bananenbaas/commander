@@ -810,7 +810,7 @@ func (l *loop) tell(b *layout.Button, k int, down bool) {
 	if b.Shows == nil || l.d.Pressed == nil {
 		return
 	}
-	game := "Desktop"
+	game := gameswitch.DesktopName(l.setup.Desktop)
 	if g := l.game(); g != nil {
 		game = g.Name
 	}

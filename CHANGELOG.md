@@ -19,6 +19,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   appears once it is connected.
 - The sidebar says so when no device is switched on, or when none has been
   found yet.
+- Desktop can be renamed: its page has the Name card of every game
+  profile, and shows the DisplayPad's row ("own buttons"). Renamed, Desktop
+  is still what shows when no game runs.
 
 ### Changed
 - The texts of the window are in American spelling: "Color" where it said

@@ -37,9 +37,10 @@ var gameDeviceRows = []string{
 	`"G703 ` + jsDot + ` (don't switch)"`,
 }
 
-// TestGameProfileDeviceRows: the DisplayPad's row only for a game profile
-// other than Desktop, the G703's for every one, each only while the
-// sidebar lists the device, as plain rows in the KB7 row's style.
+// TestGameProfileDeviceRows: the DisplayPad's row for every game profile,
+// Desktop's saying its own buttons (Desktop always shows its own), the
+// G703's for every one, each only while the sidebar lists the device, as
+// plain rows in the KB7 row's style.
 func TestGameProfileDeviceRows(t *testing.T) {
 	js := page(t, "games.js")
 	for _, want := range gameDeviceRows {
@@ -49,7 +50,8 @@ func TestGameProfileDeviceRows(t *testing.T) {
 	}
 	for _, want := range []string{
 		`var padRows = { "own": PAD_OWN, "desktop": PAD_DESKTOP, "desktop-none": PAD_DESKTOP_NONE };`,
-		`if (!desktop && listed("displaypad") && padRows.hasOwnProperty(pad)) {`,
+		`var pad = desktop ? "own" : res && res.displaypad;`,
+		`if (listed("displaypad") && padRows.hasOwnProperty(pad)) {`,
 		`if (listed("g703")) {`,
 		`var row = el("div", "row gdevice");`,
 		`row.appendChild(el("span", "gdevice-name", text.slice(0, at)));`,

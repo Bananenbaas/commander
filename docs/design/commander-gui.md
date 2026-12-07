@@ -218,7 +218,9 @@ How lighting is edited: **simple first, the layers behind "Advanced"**
   not connected keeps its choice.
 - When the program ends: back to Desktop.
 - Desktop is the default game profile: it has no program and cannot be
-  deleted. It names a profile for every device (it has no "don't switch") and
+  deleted. Its page has the Name as every game profile's, so it can be
+  renamed (its id stays `desktop`); a file without a name shows "Desktop".
+  It names a profile for every device (it has no "don't switch") and
   decides what each device shows when no game runs. Desktop and a game may
   use the same device profile.
 - Save, Delete.

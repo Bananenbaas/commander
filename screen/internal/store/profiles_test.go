@@ -281,6 +281,9 @@ func TestDeleteProfileInUse(t *testing.T) {
 			"Star Citizen uses this profile; choose another profile there first."},
 		{map[string]string{"games/desktop.toml": "[devices]\nkb7 = 1\n"},
 			"Desktop uses this profile; choose another profile there first."},
+		// A renamed Desktop is named by its name.
+		{map[string]string{"games/desktop.toml": "name = \"Home\"\n[devices]\nkb7 = 1\n"},
+			"Home uses this profile; choose another profile there first."},
 		{map[string]string{
 			"kb7-2.toml":         "profile = 2\n",
 			"games/desktop.toml": "[devices]\nkb7 = 1\n",

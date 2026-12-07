@@ -258,7 +258,11 @@ and Commander then puts it on the keyboard. **+ New** in the
 sidebar makes a game profile, and **Delete** on its page removes it. The
 sidebar lists the game profiles in the order they were made. Desktop is the
 profile shown when no game runs ("When the program ends: back to Desktop"): it
-always has a KB7 profile, has no program and cannot be deleted. When
+always has a KB7 profile, has no program and cannot be deleted. Its page has
+**Name** like every game profile, so Desktop can be renamed; the name is
+checked the same way (not empty, not the name of another game profile), and
+Desktop stays the profile shown when no game runs. Its DisplayPad row says
+"own buttons": Desktop always shows its own. When
 `games/desktop.toml` does not exist yet, the Desktop page shows the profile
 Commander uses now, and the first game profile or Desktop save, game profile delete, or KB7
 profile duplicate or delete writes that file so that Desktop stays where it is. A new game's file is

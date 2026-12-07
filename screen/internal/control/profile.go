@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/store"
 )
@@ -67,7 +68,7 @@ func (s *Service) profileInfo(args json.RawMessage) (any, error) {
 func usedBy(cfg *layout.Config, slot byte) []string {
 	names := []string{}
 	if cfg.DesktopProfile() == slot {
-		names = append(names, "Desktop")
+		names = append(names, gameswitch.DesktopName(cfg.Desktop))
 	}
 	for _, g := range cfg.Games {
 		if g.KB7 != nil && *g.KB7 == slot {

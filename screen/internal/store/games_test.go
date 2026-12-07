@@ -165,6 +165,7 @@ func TestSaveGameRefusesBeforeLoading(t *testing.T) {
 		{"", GameEdit{Name: " ", Program: "x.exe"}, "Give the game profile a name."},
 		{"", GameEdit{Name: "X"}, "Choose the program that starts it."},
 		{"desktop", GameEdit{Name: "Desktop"}, "Desktop needs a KB7 profile."},
+		{"desktop", GameEdit{Name: " ", KB7: kb7(0)}, "Give the game profile a name."},
 	}
 	for _, c := range cases {
 		if _, _, err := SaveGame(dir, c.id, "", c.g); err == nil || err.Error() != c.want {
@@ -250,6 +251,91 @@ func TestSaveDesktop(t *testing.T) {
 	}
 	if p, _ := mustLoad(t, dir).Choose(nil); p != 0 {
 		t.Errorf("desktop profile = %d, want 0", p)
+	}
+}
+
+func TestRenameDesktop(t *testing.T) {
+	hand := "name = \"Desktop\"\norder = 3\n\n[devices]\nkb7 = 1\nother = \"kept\"\n"
+	dir := gameFolder(t, map[string]string{"games/desktop.toml": hand})
+	file, res, err := SaveGame(dir, "desktop", fileVersion(t, dir, "games/desktop.toml"), GameEdit{Name: " Home ", KB7: kb7(1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if file != "games/desktop.toml" || res.Change != Reload {
+		t.Fatalf("file %q, result %+v", file, res)
+	}
+	// The name changes; every other field of the file stays.
+	g := gameOf(t, dir, file)
+	want := &layout.GameFile{Name: "Home", Order: 3, Devices: map[string]any{"kb7": int64(1), "other": "kept"}}
+	if !reflect.DeepEqual(g, want) {
+		t.Errorf("desktop.toml = %+v, want %+v", g, want)
+	}
+	// Renamed, Desktop is still what shows when no game runs.
+	cfg := mustLoad(t, dir)
+	if cfg.Desktop == nil || cfg.Desktop.Name != "Home" {
+		t.Fatalf("Desktop = %+v", cfg.Desktop)
+	}
+	if p, g := cfg.Choose(nil); p != 1 || g != nil {
+		t.Errorf("Choose(nil) = %d, %+v, want Desktop's 1", p, g)
+	}
+	// Its file keeps its id: a later save by "desktop" finds it.
+	if _, _, err := SaveGame(dir, "desktop", res.Version, GameEdit{Name: "Home", KB7: kb7(0)}); err != nil {
+		t.Errorf("second save: %v", err)
+	}
+}
+
+func TestDesktopNameRefusals(t *testing.T) {
+	dir := gameFolder(t, map[string]string{
+		"games/desktop.toml": "name = \"Home\"\n[devices]\nkb7 = 0\n",
+		"games/sc.toml":      "name = \"Star Citizen\"\nprogram = \"StarCitizen.exe\"\n[devices]\nkb7 = 1\n",
+	})
+	before := snapshot(t, dir)
+	desk, sc := fileVersion(t, dir, "games/desktop.toml"), fileVersion(t, dir, "games/sc.toml")
+	cases := []struct {
+		id, base string
+		g        GameEdit
+		want     string
+	}{
+		{"desktop", desk, GameEdit{Name: "", KB7: kb7(0)}, "Give the game profile a name."},
+		{"desktop", desk, GameEdit{Name: "  ", KB7: kb7(0)}, "Give the game profile a name."},
+		{"desktop", desk, GameEdit{Name: "star citizen", KB7: kb7(0)}, "Another game profile is called Star Citizen."},
+		{"games/desktop.toml", desk, GameEdit{Name: "STAR CITIZEN", KB7: kb7(0)}, "Another game profile is called Star Citizen."},
+		{"games/sc.toml", sc, GameEdit{Name: "home", Program: "StarCitizen.exe", KB7: kb7(1)}, "Another game profile is called Home."},
+		{"", "", GameEdit{Name: "HOME", Program: "x.exe"}, "Another game profile is called Home."},
+	}
+	for _, c := range cases {
+		_, res, err := SaveGame(dir, c.id, c.base, c.g)
+		var fe *GameFieldError
+		if !errors.As(err, &fe) || fe.Field != "name" || fe.Msg != c.want {
+			t.Errorf("SaveGame(%q, %+v) = %v, want a name refusal %q", c.id, c.g, err, c.want)
+		}
+		if res.Written {
+			t.Errorf("SaveGame(%q, %+v) wrote", c.id, c.g)
+		}
+	}
+	if after := snapshot(t, dir); !reflect.DeepEqual(before, after) {
+		t.Errorf("files changed: %v", keys(after))
+	}
+
+	// Without a file of its own, Desktop is called Desktop, and no game
+	// profile can take that name.
+	dir = gameFolder(t, map[string]string{"games/sc.toml": "name = \"Star Citizen\"\nprogram = \"StarCitizen.exe\"\n[devices]\nkb7 = 1\n"})
+	if cfg := mustLoad(t, dir); cfg.Desktop != nil {
+		t.Fatalf("Desktop has a file: %+v", cfg.Desktop)
+	}
+	if _, _, err := SaveGame(dir, "", "", GameEdit{Name: "desktop", Program: "x.exe"}); err == nil || err.Error() != "Another game profile is called Desktop." {
+		t.Errorf("a game called desktop: %v", err)
+	}
+}
+
+func TestDesktopFileWithoutName(t *testing.T) {
+	dir := gameFolder(t, map[string]string{"games/desktop.toml": "[devices]\nkb7 = 1\n"})
+	cfg := mustLoad(t, dir)
+	if cfg.Desktop == nil || cfg.Desktop.Name != "Desktop" {
+		t.Fatalf("Desktop = %+v, want the name Desktop", cfg.Desktop)
+	}
+	if p, g := cfg.Choose(nil); p != 1 || g != nil {
+		t.Errorf("Choose(nil) = %d, %+v", p, g)
 	}
 }
 

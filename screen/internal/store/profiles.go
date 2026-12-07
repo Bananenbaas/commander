@@ -244,7 +244,7 @@ func DeleteProfile(dir string, slot byte, base string) (Result, error) {
 	}
 	var users []string
 	if with.Desktop != nil && *with.Desktop.KB7 == slot {
-		users = append(users, "Desktop")
+		users = append(users, with.Desktop.Name) // "Desktop" when its file gives none
 	}
 	for _, g := range with.Games {
 		if g.KB7 != nil && *g.KB7 == slot {

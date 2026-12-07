@@ -148,7 +148,8 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 func isDesktop(id string) bool { return id == desktopID || strings.EqualFold(id, desktopRel) }
 
 // checkGame checks an edit before anything is loaded and returns its name
-// and program without surrounding spaces.
+// and program without surrounding spaces. Desktop needs a name as every
+// game profile does; a file of Desktop without one still loads as Desktop.
 func checkGame(desktop bool, g GameEdit) (name, program string, err error) {
 	name, program = strings.TrimSpace(g.Name), strings.TrimSpace(g.Program)
 	if desktop {
@@ -158,13 +159,12 @@ func checkGame(desktop bool, g GameEdit) (name, program string, err error) {
 		if g.KB7 == nil {
 			return "", "", errors.New("Desktop needs a KB7 profile.")
 		}
-		if name == "" {
-			name = "Desktop"
-		}
-		return name, "", nil
 	}
 	if name == "" {
 		return "", "", &GameFieldError{"name", "Give the game profile a name."}
+	}
+	if desktop {
+		return name, "", nil
 	}
 	if program == "" {
 		return "", "", &GameFieldError{"program", "Choose the program that starts it."}

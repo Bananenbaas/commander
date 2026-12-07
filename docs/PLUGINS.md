@@ -74,7 +74,8 @@ object has exactly one key, the kind of message. Empty lines are skipped.
 
 `button` is `<device>/<game profile>/<place>`: the device is `displaypad`
 (the only device that shows plugin values for now), the game profile the
-name of the one that is active (`Desktop` while no game runs), and the
+name of the one that is active as the sidebar shows it (Desktop's name,
+`Desktop` unless it was renamed, while no game runs), and the
 place the key's `<position>` (0 to 11, 0 at the top left, 6 the first of
 the bottom row).
 
