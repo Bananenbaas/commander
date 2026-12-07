@@ -106,14 +106,19 @@ func padState(dir string, st displaypad.Status) padInfo {
 }
 
 // padFileOf is the file of displaypad/ of the game profile with the
-// window's id: "desktop", a file of games/ or "layout:<program>".
+// window's id: "desktop" (the main profile), a file of games/ or
+// "layout:<program>".
 func (s *Service) padFileOf(id string) (string, error) {
-	if id == desktopID || id == desktopRel {
-		return layout.PadDesktopFile, nil
-	}
 	cfg, err := s.load()
 	if err != nil {
+		if id == desktopID || id == desktopRel {
+			// A folder that does not load names no other main profile.
+			return layout.PadDesktopFile, nil
+		}
 		return "", err
+	}
+	if isMain(cfg, id) {
+		return layout.PadFileOf(cfg.Desktop), nil
 	}
 	for i, g := range cfg.Games {
 		if gameID(cfg, g) == id {

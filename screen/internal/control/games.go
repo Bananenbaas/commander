@@ -64,9 +64,10 @@ type gameProfileOut struct {
 	// game profile's name: a KB7 profile belongs to one game profile.
 	Taken []profileName `json:"taken"`
 	// DisplayPad says whose buttons the DisplayPad shows while a game
-	// profile other than Desktop is active: padOwn, padDesktop, or
-	// padDesktopNone when Desktop has none either. Left out for Desktop,
-	// without a DisplayPad loop, and when displaypad/ cannot be read.
+	// profile other than the main profile is active: padOwn, padDesktop
+	// (the main profile's), or padDesktopNone when the main profile has none
+	// either. Left out for the main profile, without a DisplayPad loop, and
+	// when displaypad/ cannot be read.
 	DisplayPad string `json:"displaypad,omitempty"`
 }
 
@@ -77,9 +78,9 @@ const (
 	padDesktopNone = "desktop-none"
 )
 
-// padShows is gameProfileOut.DisplayPad for game profile g, which is not
-// Desktop; nil for a new one, which has no buttons yet.
-func (s *Service) padShows(g *layout.Game) string {
+// padShows is gameProfileOut.DisplayPad for game profile g of cfg, which is
+// not the main profile; nil for a new one, which has no buttons yet.
+func (s *Service) padShows(cfg *layout.Config, g *layout.Game) string {
 	if !s.padOn() {
 		return ""
 	}
@@ -88,13 +89,27 @@ func (s *Service) padShows(g *layout.Game) string {
 		s.logf("control: gameProfile: %v", err)
 		return ""
 	}
+	main := layout.PadFileOf(cfg.Desktop)
 	switch {
-	case g != nil && pad.ShownFile(g) != layout.PadDesktopFile:
+	case g != nil && pad.ShownFile(g, cfg.Desktop) != main:
 		return padOwn
-	case len(pad.Buttons[layout.PadDesktopFile]) == 0:
+	case len(pad.Buttons[main]) == 0:
 		return padDesktopNone
 	}
 	return padDesktop
+}
+
+// isMain reports whether the window's id names the main profile of cfg:
+// "desktop", or the main profile's file (games/desktop.toml in a folder
+// without a main profile's file).
+func isMain(cfg *layout.Config, id string) bool {
+	if id == desktopID {
+		return true
+	}
+	if cfg.Desktop == nil {
+		return strings.EqualFold(id, desktopRel)
+	}
+	return strings.EqualFold(id, relOf(cfg.Dir, cfg.Desktop.File))
 }
 
 // taken lists the KB7 profiles another game profile than g (nil for a new
@@ -144,7 +159,7 @@ func (s *Service) gameProfile(args json.RawMessage) (any, error) {
 
 	var g *layout.Game
 	switch {
-	case a.ID == desktopID || strings.EqualFold(a.ID, desktopRel):
+	case isMain(cfg, a.ID):
 		out.ID, out.Desktop = desktopID, true
 		if cfg.Desktop == nil {
 			n := int(cfg.DesktopProfile())
@@ -153,7 +168,7 @@ func (s *Service) gameProfile(args json.RawMessage) (any, error) {
 		}
 		g = cfg.Desktop
 	case a.ID == "":
-		out.DisplayPad = s.padShows(nil)
+		out.DisplayPad = s.padShows(cfg, nil)
 		out.Taken = s.taken(cfg, nil)
 		return out, nil
 	default:
@@ -170,7 +185,7 @@ func (s *Service) gameProfile(args json.RawMessage) (any, error) {
 	out.File, out.Name, out.ShortName, out.Program = relOf(cfg.Dir, g.File), g.Name, g.ShortName, g.Program
 	out.Taken = s.taken(cfg, g)
 	if !out.Desktop {
-		out.DisplayPad = s.padShows(g)
+		out.DisplayPad = s.padShows(cfg, g)
 	}
 	if g.KB7 != nil {
 		n := int(*g.KB7)
@@ -235,6 +250,21 @@ func (s *Service) deleteGameProfile(args json.RawMessage) (any, error) {
 	}
 	res, err := store.DeleteGame(s.d.Dir, a.ID, a.Version, !s.kb7Open())
 	return s.saveAnswer("deleteGameProfile", gameChangedText, res, err, noRefusals), nil
+}
+
+// setMainProfile makes the game profile with the window's id the main
+// profile, after checking its version as a save does. Without the KB7 the
+// folder is not rewritten, as for saveGameProfile.
+func (s *Service) setMainProfile(args json.RawMessage) (any, error) {
+	var a struct {
+		ID      string `json:"id"`
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(args, &a); err != nil {
+		return nil, fmt.Errorf("setMainProfile: bad arguments: %w", err)
+	}
+	res, err := store.SetMain(s.d.Dir, a.ID, a.Version, !s.kb7Open())
+	return s.saveAnswer("setMainProfile", gameChangedText, res, err, noRefusals), nil
 }
 
 // noRefusals is a saveAnswer refusal function for calls whose refusals are
