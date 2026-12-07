@@ -339,4 +339,8 @@ Differences from the text above:
 - The main profile is chosen only among game profiles on the KB7, so with
   the KB7 switched off or never seen only a game profile that still names a
   KB7 profile can become the main profile.
+- Still open for the rest of step 4: on a game profile that is not on the
+  KB7 the button is hidden without a word. With profiles put on and taken
+  off a device, the page has to say why the button is missing or offer the
+  way to it; that needs a text of its own.
 
