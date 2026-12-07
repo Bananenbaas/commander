@@ -1,7 +1,7 @@
 # One profile on every device
 
 Status: approved. Steps 2 and 3 of "Order of building" are built, and of
-step 4 the main profile (points 5 and 6 of the model, for the KB7 and the
+step 4 the default profile (points 5 and 6 of the model, for the KB7 and the
 DisplayPad as they are today; see "As built"). The rest of step 4 (on and
 off a device, the count, the delete with its box) and step 5 are not. The
 KB7 and the DisplayPad come first; the G703 as a device that holds
@@ -37,12 +37,12 @@ it has one name wherever it shows.
    keeps nothing itself and has no limit.
 4. **When there are more profiles than places, the user chooses** which
    profiles are on the device. Commander never picks one to drop.
-5. **One profile is the main profile, and the user chooses which.** It is
+5. **One profile is the default profile, and the user chooses which.** It is
    what shows when no game runs, what a new profile is a copy of, and what a
    device shows for a profile that is not on it. Today this is always
-   Desktop. The main profile is on every device and cannot be taken off or
+   Desktop. The default profile is on every device and cannot be taken off or
    deleted.
-6. **A profile that is not on a device uses the main profile's there.** This
+6. **A profile that is not on a device uses the default profile's there.** This
    is the DisplayPad's rule today, and it becomes the rule for every device.
 7. **One profile is active, and every device follows it.** A game that
    starts, a button step and the device chosen under "Follow the profile of"
@@ -152,23 +152,23 @@ Until the G703 is measured, its row keeps saying what is true today.
 
 Proposed, for approval. No text names a device by itself: `{device}` is the
 name of the device the row or the question is about, so every module that
-holds profiles gets the same texts. `{name}` is the game profile, `{main}`
-the main profile, `{n}` and `{max}` numbers that the device's module gives.
+holds profiles gets the same texts. `{name}` is the game profile, `{default}`
+the default profile, `{n}` and `{max}` numbers that the device's module gives.
 
 | # | Where | Text |
 |---|---|---|
 | 1 | Profile page, card "Name", second field | Short name |
 | 2 | Under that field | For devices with a small screen. Empty means: they show the name. A screen cuts off a name that is too wide. |
-| 3 | Profile page, the main profile, under the cards | This is the main profile. It shows when no game runs, and a new game profile starts as a copy of it. |
-| 4 | Profile page, any other profile, button | Make this the main profile |
-| 5 | Question for 4 | Make {name} the main profile? It shows when no game runs, and {main} becomes an ordinary game profile. |
+| 3 | Profile page, the default profile, under the cards | This is the default profile. It shows when no game runs, and a new game profile starts as a copy of it. |
+| 4 | Profile page, any other profile, button | Make this the default profile |
+| 5 | Question for 4 | Make {name} the default profile? It shows when no game runs, and {default} becomes an ordinary game profile. |
 | 6 | "What each device does", device row, on the device | {device} · own profile |
-| 7 | The same row, not on the device | {device} · {main}'s profile |
+| 7 | The same row, not on the device | {device} · {default}'s profile |
 | 8 | In the row | {n} of {max} profiles in use |
 | 9 | Button in the row, on the device | Take off the {device} |
 | 10 | Button in the row, not on the device | Put on the {device} |
 | 11 | Put on, with no place free | The {device} holds {max} profiles and all {max} are in use. Take another game profile off the {device} first. |
-| 12 | Question for 9 | Take {name} off the {device}? Its settings for the {device} are kept in Commander. The {device} shows {main} while {name} is active. |
+| 12 | Question for 9 | Take {name} off the {device}? Its settings for the {device} are kept in Commander. The {device} shows {default} while {name} is active. |
 | 13 | Question for Delete | Delete {name}? It leaves Commander and every device. |
 | 14 | Box in that question, not ticked | Also delete its files from the disk |
 | 15 | Under the box | Without this its files are kept, and New can load it again. |
@@ -180,8 +180,8 @@ it shows names on a screen and what a name may hold there; the field's
 limit is the tightest of the devices that are switched on.
 
 Texts that stay as they are: "Name", "What each device does", "Switch to
-this when", "When the program ends: back to {main}.", "DisplayPad · own
-buttons", "DisplayPad · {main}'s buttons", "Follow the profile of" (the
+this when", "When the program ends: back to {default}.", "DisplayPad · own
+buttons", "DisplayPad · {default}'s buttons", "Follow the profile of" (the
 choice of the main device), "Duplicate", "Delete", "Cancel".
 
 Texts that go: "Name on the KB7", "Empty means: leave the KB7's name as it
@@ -207,9 +207,9 @@ window:
 
 ## Decided
 
-- A new profile starts as a copy of the main profile.
+- A new profile starts as a copy of the default profile.
 - A profile has a name and an optional short name for screens.
-- A profile that is not on a device shows the main profile there.
+- A profile that is not on a device shows the default profile there.
 - Deleting keeps the files unless the box is ticked; New can load a kept
   profile.
 - The short name is one field for the profile, not one for each device.
@@ -219,7 +219,7 @@ window:
 
 ## As built
 
-Steps 2 and 3, the files and one name, and of step 4 the main profile. Of
+Steps 2 and 3, the files and one name, and of step 4 the default profile. Of
 the texts, 1 to 5 are in the window; the others wait for the rest of step 4.
 
 ### The files
@@ -280,8 +280,8 @@ short name (its layout was called StarCitizen too), DayZ got
   program; Delete there deletes such a game profile and refuses one with a
   program, which is deleted from its own page.
 - Desktop stays Desktop: it is shown when no game runs and cannot be
-  deleted, until another game profile is made the main profile (see "The
-  main profile").
+  deleted, until another game profile is made the default profile (see "The
+  default profile").
 
 Differences from the text above:
 
@@ -294,51 +294,51 @@ Differences from the text above:
 - A game profile on "(don't switch)" keeps the behavior of today until
   step 4.
 
-### The main profile
+### The default profile
 
-- `profiles/settings.toml` says which game profile is the main profile:
-  `main = "games/sc.toml"`, the main profile's file. A folder without the
+- `profiles/settings.toml` says which game profile is the default profile:
+  `default = "games/sc.toml"`, the default profile's file. A folder without the
   file, as every folder before this step, has Desktop
-  (`games/desktop.toml`) as its main profile. Loading never writes the
-  file; **Make this the main profile** does.
-- A choice that names no game file that can be the main profile (a file
+  (`games/desktop.toml`) as its default profile. Loading never writes the
+  file; **Make this the default profile** does.
+- A choice that names no game file that can be the default profile (a file
   that is gone, a game profile that is not on the KB7, a path outside
-  `games/`) loads, with `games/desktop.toml` as the main profile; a folder
+  `games/`) loads, with `games/desktop.toml` as the default profile; a folder
   without that file then has none, as a folder that never had one, and the
   next save pins Desktop as before.
-- The main profile has a KB7 profile and no program. Making a game profile
-  the main profile removes its program; a program left in the main
+- The default profile has a KB7 profile and no program. Making a game profile
+  the default profile removes its program; a program left in the default
   profile's file (a save that stopped half way, or a file edited by hand)
   is not used. The choice is written first and the game file after it, so
   the folder means the same at either point.
-- The main profile of before becomes an ordinary game profile without a
+- The default profile of before becomes an ordinary game profile without a
   program: it can be deleted, given a program, or taken off the KB7 with
-  "(don't switch)". `games/desktop.toml` that is not the main profile is an
+  "(don't switch)". `games/desktop.toml` that is not the default profile is an
   ordinary game file; without a name it is still called Desktop.
-- The main profile cannot be deleted; the refusal names it ("Star Citizen
+- The default profile cannot be deleted; the refusal names it ("Star Citizen
   cannot be deleted.").
-- In the window the main profile's page stays the page "desktop", first in
+- In the window the default profile's page stays the page "desktop", first in
   the sidebar under its own name. Its page has text 3 under the cards in
   place of "Shown when no game runs.". Another game profile's page has
   text 4 when the game profile is saved and on the KB7; it asks text 5 in
   the window's question with the action's wording on its first button and
   "Cancel", as the Defaults tab and Settings ask. Unsaved changes on the
-  page are saved first; then the window opens the main profile's page.
+  page are saved first; then the window opens the default profile's page.
 - The texts that spoke of Desktop as the fallback ("When the program ends:
   back to Desktop.", the DisplayPad's rows on a game profile's page and the
-  line of the DisplayPad's Buttons tab) put in the main profile's name, as
+  line of the DisplayPad's Buttons tab) put in the default profile's name, as
   they did for a renamed Desktop.
 - A new game profile on the KB7, from New in the sidebar or New on the
-  KB7's page, gets a copy of the main profile's KB7 file (empty when the
-  main profile has none). A game profile put on the KB7 later without a
+  KB7's page, gets a copy of the default profile's KB7 file (empty when the
+  default profile has none). A game profile put on the KB7 later without a
   file of its own still gets an empty one until the rest of step 4.
-- The DisplayPad shows the main profile's buttons when no game runs and
+- The DisplayPad shows the default profile's buttons when no game runs and
   for a game profile without buttons of its own; Desktop, once ordinary,
-  shows its own buttons, or the main profile's while it has none. Nothing
+  shows its own buttons, or the default profile's while it has none. Nothing
   is copied on the DisplayPad, as the table above says.
-- The main profile is chosen only among game profiles on the KB7, so with
+- The default profile is chosen only among game profiles on the KB7, so with
   the KB7 switched off or never seen only a game profile that still names a
-  KB7 profile can become the main profile.
+  KB7 profile can become the default profile.
 - Still open for the rest of step 4: on a game profile that is not on the
   KB7 the button is hidden without a word. With profiles put on and taken
   off a device, the page has to say why the button is missing or offer the

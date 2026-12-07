@@ -50,9 +50,9 @@ func DuplicateProfile(dir string, slot byte) (newSlot byte, r Result, err error)
 // NewProfile makes a KB7 profile on the lowest profile that no game profile
 // uses and returns that profile. It belongs to a new game profile without a
 // program, named "Profile N" (N the profile, 1 to 5, made unique), and
-// starts as a copy of the main profile's KB7 settings (empty when the main
+// starts as a copy of the default profile's KB7 settings (empty when the default
 // profile has none). A game profile on the KB7 without a KB7 file, such as
-// Desktop in a new folder, gets an empty one first instead. The main profile
+// Desktop in a new folder, gets an empty one first instead. The default profile
 // stays on its profile. The change is an Apply.
 func NewProfile(dir string) (newSlot byte, r Result, err error) {
 	saveMu.Lock()
@@ -87,17 +87,17 @@ func NewProfile(dir string) (newSlot byte, r Result, err error) {
 	if !ok {
 		return 0, Result{}, errors.New(fiveProfiles)
 	}
-	// A new game profile starts as a copy of the main profile.
-	if data, err = v.mainKB7(data); err != nil {
+	// A new game profile starts as a copy of the default profile.
+	if data, err = v.defaultKB7(data); err != nil {
 		return 0, Result{}, err
 	}
 	return v.newProfileGame(fmt.Sprintf("Profile %d", free+1), data)
 }
 
-// mainKB7 is the KB7 file a new game profile starts with: a copy of the main
-// profile's after the writes that come first, or none when the main profile
+// defaultKB7 is the KB7 file a new game profile starts with: a copy of the default
+// profile's after the writes that come first, or none when the default profile
 // has no KB7 file (or the folder is not kept per game profile yet).
-func (v *view) mainKB7(none []byte) ([]byte, error) {
+func (v *view) defaultKB7(none []byte) ([]byte, error) {
 	if v.cfg.Legacy || v.cfg.Desktop == nil {
 		return none, nil
 	}

@@ -53,26 +53,26 @@ func TestTakenSlotsCannotBeChosen(t *testing.T) {
 	}
 }
 
-// TestMainProfileTexts: texts 3, 4 and 5 of docs/design/one-profile.md, as
-// approved: the line on the main profile's page, the button on any other
+// TestDefaultProfileTexts: texts 3, 4 and 5 of docs/design/one-profile.md, as
+// approved: the line on the default profile's page, the button on any other
 // saved game profile's page that is on the KB7, and the question before it
 // with the window's Cancel. The question names the game profile and the
-// main profile, and the call it makes is setMainProfile.
-func TestMainProfileTexts(t *testing.T) {
+// default profile, and the call it makes is setDefaultProfile.
+func TestDefaultProfileTexts(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")
 	for _, want := range []string{
-		`var MAIN_LINE = "This is the main profile. It shows when no game runs, and a new game profile starts as a copy of it.";`,
-		`var MAKE_MAIN = "Make this the main profile";`,
-		`return "Make " + name + " the main profile? It shows when no game runs, and " + main + " becomes an ordinary game profile.";`,
-		`var mainBtn = btn(MAKE_MAIN, "bsmall", function () {`,
-		`var mainAskGo = btn(MAKE_MAIN, "btn primary", function () {`,
-		`var mainAskCancel = btn("Cancel", "btn", function () {`,
-		`setText(mainAskText, mainQuestion(savedName(), deskName()));`,
+		`var DEFAULT_LINE = "This is the default profile. It shows when no game runs, and a new game profile starts as a copy of it.";`,
+		`var MAKE_DEFAULT = "Make this the default profile";`,
+		`return "Make " + name + " the default profile? It shows when no game runs, and " + def + " becomes an ordinary game profile.";`,
+		`var defaultBtn = btn(MAKE_DEFAULT, "bsmall", function () {`,
+		`var defaultAskGo = btn(MAKE_DEFAULT, "btn primary", function () {`,
+		`var defaultAskCancel = btn("Cancel", "btn", function () {`,
+		`setText(defaultAskText, defaultQuestion(savedName(), deskName()));`,
 		`return id !== "" && id !== "desktop" && !!res && typeof res.kb7 === "number";`,
-		`mainBtn.hidden = !canBeMain(ed.saved, ed.id);`,
-		`api.call("setMainProfile", { id: ed.id, version: str(ed.saved.version) })`,
+		`defaultBtn.hidden = !canBeDefault(ed.saved, ed.id);`,
+		`api.call("setDefaultProfile", { id: ed.id, version: str(ed.saved.version) })`,
 		`api.onSaved(oldId, "desktop");`,
-		// The rows that fall back to the main profile name it.
+		// The rows that fall back to the default profile name it.
 		`return namedDesktop(row, deskName());`,
 	} {
 		if !strings.Contains(js, want) {
@@ -81,7 +81,7 @@ func TestMainProfileTexts(t *testing.T) {
 	}
 	// No other new text: the question's buttons and the refusals reuse the
 	// window's.
-	for _, gone := range []string{"Making", "main profile.\"", "Could not make"} {
+	for _, gone := range []string{"Making", "default profile.\"", "Could not make"} {
 		if strings.Contains(js, gone) {
 			t.Errorf("games.js has %q", gone)
 		}

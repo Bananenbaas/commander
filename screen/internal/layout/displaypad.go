@@ -135,7 +135,7 @@ type Pad struct {
 // PadFileOf is the name of the file of displaypad/ that holds the buttons
 // of game profile g, in lower case: that of its file in games/ (for a game
 // built from a layout, that layout's), and PadDesktopFile for
-// games/desktop.toml or a nil g (a folder without a main profile's file).
+// games/desktop.toml or a nil g (a folder without a default profile's file).
 func PadFileOf(g *Game) string {
 	if g == nil || g.File == "" || IsDesktopFile(g.File) {
 		return PadDesktopFile
@@ -144,12 +144,12 @@ func PadFileOf(g *Game) string {
 }
 
 // ShownFile is the file of displaypad/ whose buttons the DisplayPad shows
-// while game profile g is active (nil for the main profile), with main the
-// main profile (Config.Desktop): the game profile's own once it holds at
-// least one button, the main profile's while it holds none. The main
+// while game profile g is active (nil for the default profile), with def the
+// default profile (Config.Desktop): the game profile's own once it holds at
+// least one button, the default profile's while it holds none. The default
 // profile always shows its own.
-func (p *Pad) ShownFile(g, main *Game) string {
-	fallback := PadFileOf(main)
+func (p *Pad) ShownFile(g, def *Game) string {
+	fallback := PadFileOf(def)
 	if g == nil {
 		return fallback
 	}

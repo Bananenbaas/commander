@@ -11,15 +11,15 @@ import (
 
 // ProfilesSettingsFile holds the settings of the game profiles that are not
 // per game profile, relative to the configuration folder with slashes. Today
-// it says which game profile is the main profile.
+// it says which game profile is the default profile.
 const ProfilesSettingsFile = "profiles/settings.toml"
 
 // ProfilesFile is ProfilesSettingsFile as it is written.
 type ProfilesFile struct {
-	// Main is the file of the main profile, relative to the configuration
+	// Default is the file of the default profile, relative to the configuration
 	// folder with slashes, such as "games/sc.toml". "" (or no file at all)
 	// means games/desktop.toml.
-	Main string `toml:"main,omitempty"`
+	Default string `toml:"default,omitempty"`
 }
 
 // Encode returns the file as TOML: Header, a blank line, then the keys.
@@ -35,17 +35,17 @@ func DecodeProfilesFile(data []byte) (*ProfilesFile, error) {
 	return &f, nil
 }
 
-// MainRel is the value ProfilesFile.Main has for the game file name in
+// DefaultRel is the value ProfilesFile.Default has for the game file name in
 // games/ (such as "sc.toml").
-func MainRel(name string) string { return gamesFolder + "/" + name }
+func DefaultRel(name string) string { return gamesFolder + "/" + name }
 
-// loadMainChoice reads ProfilesSettingsFile and returns the name in games/
-// of the file it names as the main profile, such as "sc.toml"; "" when there
+// loadDefaultChoice reads ProfilesSettingsFile and returns the name in games/
+// of the file it names as the default profile, such as "sc.toml"; "" when there
 // is no file, when it names none, or when what it names is not a file
-// directly in games/. Whether that file is there and can be the main profile
+// directly in games/. Whether that file is there and can be the default profile
 // is for loadGames to say. An absent file sets nothing; a file that does not
 // decode is an error that names it.
-func loadMainChoice(dir string, files map[string][]byte) (string, error) {
+func loadDefaultChoice(dir string, files map[string][]byte) (string, error) {
 	if b, ok := files[ProfilesSettingsFile]; ok && b == nil {
 		return "", nil // removed by the caller
 	}
@@ -60,7 +60,7 @@ func loadMainChoice(dir string, files map[string][]byte) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", ProfilesSettingsFile, err)
 	}
-	name, ok := strings.CutPrefix(strings.ReplaceAll(f.Main, `\`, "/"), gamesFolder+"/")
+	name, ok := strings.CutPrefix(strings.ReplaceAll(f.Default, `\`, "/"), gamesFolder+"/")
 	if !ok || name == "" || strings.Contains(name, "/") || !strings.EqualFold(pathExt(name), ".toml") {
 		return "", nil
 	}

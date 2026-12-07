@@ -24,7 +24,7 @@ type Game struct {
 	ShortName string
 	File      string // absolute path; for a game built from a layout, that layout's path
 	// Program is the program that switches to the game profile. It is ""
-	// for the main profile, and for a game profile that is only switched to by hand:
+	// for the default profile, and for a game profile that is only switched to by hand:
 	// by a button's step or from a device.
 	Program string
 	KB7     *byte // KB7 profile 0-4; nil = don't switch
@@ -137,7 +137,7 @@ func loadGames(dir string, profiles []Profile, files map[string][]byte) (games [
 		return names[i] < names[j]
 	})
 
-	choice, err := loadMainChoice(dir, files)
+	choice, err := loadDefaultChoice(dir, files)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -168,30 +168,30 @@ func loadGames(dir string, profiles []Profile, files map[string][]byte) (games [
 		}
 		all = append(all, loaded{label: label, fn: fn, g: g, desktop: isDesktop})
 	}
-	// The main profile: the game file ProfilesSettingsFile names, when it
+	// The default profile: the game file ProfilesSettingsFile names, when it
 	// is there and on the KB7; else games/desktop.toml, as in a folder
-	// without that file. The main profile has no program: one left in its
+	// without that file. The default profile has no program: one left in its
 	// file is not used.
-	main := -1
+	def := -1
 	if choice != "" {
 		for i, l := range all {
 			if strings.EqualFold(l.fn, choice) && l.g.KB7 != nil {
-				main = i
+				def = i
 			}
 		}
 	}
-	if main < 0 {
+	if def < 0 {
 		for i, l := range all {
 			if l.desktop {
-				main = i
+				def = i
 			}
 		}
 	}
-	if main >= 0 {
-		if all[main].g.KB7 == nil {
-			return nil, nil, fmt.Errorf("%s: kb7 is required in [devices]", all[main].label)
+	if def >= 0 {
+		if all[def].g.KB7 == nil {
+			return nil, nil, fmt.Errorf("%s: kb7 is required in [devices]", all[def].label)
 		}
-		all[main].g.Program = ""
+		all[def].g.Program = ""
 	}
 
 	byProgram := map[string]string{} // program key -> file label
@@ -202,7 +202,7 @@ func loadGames(dir string, profiles []Profile, files map[string][]byte) (games [
 			return nil, nil, fmt.Errorf("%s and %s both use the name %q", prev, label, g.Name)
 		}
 		byName[strings.ToLower(g.Name)] = label
-		if i == main {
+		if i == def {
 			desktop = g
 			continue
 		}
@@ -243,7 +243,7 @@ func loadGames(dir string, profiles []Profile, files map[string][]byte) (games [
 
 // loadGame reads one file of games/. games/desktop.toml without a name is
 // called Desktop; any other file needs a name. A game without a program is
-// switched to by hand only. What the main profile needs (a kb7 profile, no
+// switched to by hand only. What the default profile needs (a kb7 profile, no
 // program) is loadGames' to check.
 func loadGame(path, label string, data []byte, isDesktop bool) (*Game, error) {
 	var raw rawGame
