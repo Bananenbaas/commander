@@ -21,7 +21,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   found yet.
 - Desktop can be renamed: its page has the Name card of every game
   profile, and shows the DisplayPad's row ("own buttons"). Renamed, Desktop
-  is still what shows when no game runs.
+  is still what shows when no game runs, and the texts on the other pages
+  that speak of Desktop use its new name.
 
 ### Changed
 - The texts of the window are in American spelling: "Color" where it said

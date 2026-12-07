@@ -160,7 +160,12 @@
           // A game profile without buttons of its own shows Desktop's; the
           // grid stays editable, and a button gives it its own.
           var none = !Array.isArray(res.buttons) || res.buttons.length === 0;
-          return profile !== "desktop" && none ? NONE_OWN : "";
+          if (profile === "desktop" || !none) {
+            return "";
+          }
+          // Desktop under the name it has been given.
+          var desk = games()[0].name;
+          return desk === "Desktop" ? NONE_OWN : NONE_OWN.split("Desktop").join(desk);
         }
       }
     }) : null;

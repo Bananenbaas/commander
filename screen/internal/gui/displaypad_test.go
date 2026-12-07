@@ -97,7 +97,8 @@ func TestDisplayPadNoteWithoutOwnButtons(t *testing.T) {
 	js := page(t, "displaypad.js")
 	for _, want := range []string{
 		"line: function (res, profile) {",
-		`return profile !== "desktop" && none ? NONE_OWN : "";`,
+		`if (profile === "desktop" || !none) {`,
+		`return desk === "Desktop" ? NONE_OWN : NONE_OWN.split("Desktop").join(desk);`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("displaypad.js lacks %s", want)

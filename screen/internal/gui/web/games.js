@@ -120,6 +120,12 @@
     return out;
   }
 
+  // namedDesktop puts the name Desktop has been given into a text that
+  // speaks of Desktop. A Desktop that was never renamed leaves it as it is.
+  function namedDesktop(text, name) {
+    return name && name !== "Desktop" ? text.split("Desktop").join(name) : text;
+  }
+
   function choiceValue(kb7) {
     return typeof kb7 === "number" ? String(kb7) : NONE;
   }
@@ -380,6 +386,11 @@
       return str(s.name) || str(s.program) || "this game profile";
     }
 
+    // deskName is Desktop's name as the sidebar shows it.
+    function deskName() {
+      return (typeof api.desktopName === "function" && api.desktopName()) || "Desktop";
+    }
+
     function title() {
       var d = ed.draft;
       var name = d ? d.name.trim() || d.program.trim() : "";
@@ -387,8 +398,7 @@
         return name;
       }
       if (ed.desktop) {
-        // Desktop's name as the sidebar shows it.
-        return (typeof api.desktopName === "function" && api.desktopName()) || "Desktop";
+        return deskName();
       }
       return ed.id === "" ? "New game profile" : "Game profile";
     }
@@ -455,7 +465,9 @@
       // the game profile names stays in the draft and is saved back as it
       // is, and a new game profile names none.
       devRow.hidden = !listed("kb7");
-      var rows = deviceRows(ed.saved, ed.desktop, listed);
+      var rows = deviceRows(ed.saved, ed.desktop, listed).map(function (row) {
+        return namedDesktop(row, deskName());
+      });
       devSec.node.hidden = devRow.hidden && rows.length === 0;
       var shape = JSON.stringify(rows);
       if (shape !== otherShape) {
@@ -514,7 +526,7 @@
           drawProgram();
         }
         drawDevices();
-        setText(endLine, ed.desktop ? "Shown when no game runs." : "When the program ends: back to Desktop.");
+        setText(endLine, ed.desktop ? "Shown when no game runs." : namedDesktop("When the program ends: back to Desktop.", deskName()));
         deleteBtn.hidden = ed.desktop || ed.id === "";
         ask.hidden = !ed.asking || deleteBtn.hidden;
         setText(askText, "Delete " + savedName() + "?");

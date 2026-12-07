@@ -27,7 +27,7 @@ func TestDesktopPageHasName(t *testing.T) {
 		// The heading is the name being typed, else Desktop's name as the
 		// sidebar shows it.
 		`return (typeof api.desktopName === "function" && api.desktopName()) || "Desktop";`,
-		`setText(endLine, ed.desktop ? "Shown when no game runs." : "When the program ends: back to Desktop.");`,
+		`setText(endLine, ed.desktop ? "Shown when no game runs." : namedDesktop("When the program ends: back to Desktop.", deskName()));`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("games.js lacks %s", want)
