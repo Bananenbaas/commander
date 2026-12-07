@@ -217,6 +217,51 @@ func Find(p Pick, games []layout.Game, desktop *layout.Game) (*layout.Game, bool
 	return nil, false
 }
 
+// Why says, for the detailed log, why the game profile now is the one it
+// is: a switch made by hand (on the KB7 itself, or by a button's step), the
+// program of a game profile that runs and started last, or no game's
+// program running. order is the games' programs that run, the one started
+// last first, as layout.StartOrder keeps them. before is the name of the
+// game profile active before ("" for Desktop) and was the order then: when
+// its program ran then and no longer runs, that is said too. It names game
+// profiles, never programs.
+func Why(s *Switch, games []layout.Game, desktop *layout.Game, order []string, before string, was []string) string {
+	if p, ok := s.Get(); ok {
+		if _, found := Find(p, games, desktop); found {
+			if p.By == ByKB7 {
+				return "switched by hand, on the KB7 itself"
+			}
+			return "switched by hand, by a button's Switch game profile step"
+		}
+	}
+	running, ran := map[string]bool{}, map[string]bool{}
+	for _, p := range order {
+		running[strings.ToLower(p)] = true
+	}
+	for _, p := range was {
+		ran[strings.ToLower(p)] = true
+	}
+	why := "no game profile's program runs"
+	now := ""
+	if len(order) > 0 {
+		for _, g := range games {
+			if strings.EqualFold(g.Program, order[0]) {
+				now = g.Name
+				why = "its program runs and started last"
+				break
+			}
+		}
+	}
+	if before != "" && before != now {
+		for _, g := range games {
+			if g.Name == before && ran[strings.ToLower(g.Program)] && !running[strings.ToLower(g.Program)] {
+				return why + "; the program of " + before + " ended"
+			}
+		}
+	}
+	return why
+}
+
 // UsingKB7 is the switch to the game profile that uses KB7 profile n, the
 // one listed first in the sidebar when several do: Desktop when its profile
 // is n, else the first game whose kb7 is n. ok is false when no game
