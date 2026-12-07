@@ -258,13 +258,21 @@ holds the slots that have no profile yet, as "New profile (slot 3)": choosing
 one makes an empty profile there when the game is saved, named after the game,
 and Commander then puts it on the keyboard. **+ New** in the
 sidebar makes a game profile, and **Delete** on its page removes it. The
-sidebar lists the game profiles in the order they were made. Desktop is the
-profile shown when no game runs ("When the program ends: back to Desktop"): it
-always has a KB7 profile, has no program and cannot be deleted. Its page has
-**Name** like every game profile, so Desktop can be renamed; the name is
-checked the same way (not empty, not the name of another game profile), and
-Desktop stays the profile shown when no game runs. Its DisplayPad row says
-"own buttons": Desktop always shows its own. When
+sidebar lists the game profiles in the order they were made, the main
+profile first. The main profile, Desktop until another is chosen, is the
+profile shown when no game runs ("When the program ends: back to Desktop",
+with the main profile's name): it always has a KB7 profile, has no program
+and cannot be deleted. Its page has **Name** like every game profile, so it
+can be renamed; the name is checked the same way (not empty, not the name of
+another game profile), and it stays the main profile. Under its cards it
+says "This is the main profile. It shows when no game runs, and a new game
+profile starts as a copy of it." Its DisplayPad row says "own buttons": the
+main profile always shows its own. Another game profile that is on the KB7
+has **Make this the main profile**, which asks first ("Make Elite the main
+profile? It shows when no game runs, and Desktop becomes an ordinary game
+profile.") and then opens the main profile's page; unsaved changes on the
+page are saved first. A new game profile on the KB7 gets a copy of the main
+profile's KB7 settings, and the KB7 page's **+** does the same. When
 `games/desktop.toml` does not exist yet, the Desktop page shows the profile
 Commander uses now, and the first game profile or Desktop save, game profile delete, or KB7
 profile duplicate or delete writes that file so that Desktop stays where it is. A new game's file is
@@ -277,8 +285,8 @@ keyboard's mixer page shows, and asks Commander every second while it is open.
 Nothing is set from the window. Without Windows audio, or when Commander is not
 running, it says "The volume mixer is not available right now."
 
-**+** after the profiles on the KB7 page adds an empty profile in the lowest
-free slot (not shown when all five are in use).
+**+** after the profiles on the KB7 page adds a profile in the lowest free
+slot, a copy of the main profile's (not shown when all five are in use).
 
 **The Profile tab** sets the name shown on the KB7 (empty leaves the
 KB7's name as it is), **Duplicate** copies the profile into the lowest free
@@ -524,6 +532,7 @@ and Commander asks what to do with it.
 ```
 config/
   games/                  one file per game profile
+  profiles/settings.toml  optional: which game profile is the main profile
   kb7/profiles/           the KB7's settings of each game profile, one file each
   kb7/settings.toml       optional: the KB7's settings that are not per profile
   pictures/               own pictures (PNG, any size)
@@ -722,13 +731,29 @@ program = "StarCitizen.exe"
 kb7 = 2                              # the KB7 profile (0 to 4) to show while it runs
 ```
 
-`games/desktop.toml` is the Desktop game, the profile to show while no game
-runs. It has no `program`, and `kb7` is required:
+One game profile is the main profile: the profile to show while no game
+runs, what a new game profile's KB7 settings start as a copy of, and whose
+DisplayPad buttons show for a game profile without its own. In a folder
+without a choice it is `games/desktop.toml`, the Desktop game. Its `kb7` is
+required, and it has no `program` (one left in its file is not used):
 
 ```toml
 [devices]
 kb7 = 0
 ```
+
+Which game profile is the main profile is kept in `profiles/settings.toml`,
+which **Make this the main profile** on a game profile's page writes:
+
+```toml
+main = "games/sc.toml" # the main profile's file; without it: games/desktop.toml
+```
+
+Without the file, or when `main` names no file of `games/` that has a `kb7`,
+the main profile is `games/desktop.toml`. Making a game profile the main
+profile removes its `program`; the main profile of before becomes an
+ordinary game profile, which can be deleted and given a program. The main
+profile cannot be deleted. Unknown keys in the file are refused.
 
 The rules:
 
@@ -766,7 +791,7 @@ The rules:
   layout's profile. A program that is both in a layout's
   `switch_when_running` and in a file of `games/` is refused when the
   configuration is read; remove one of them.
-- Without `games/desktop.toml` the desktop profile follows the rule below.
+- Without a main profile's file the desktop profile follows the rule below.
 
 ### Action steps
 
@@ -824,7 +849,8 @@ game that is listed first and has a `kb7` profile (`apply` cannot know which
 started last), otherwise the desktop profile. When there was nothing to write,
 the keyboard stays on the profile it is on.
 
-The desktop profile is the `kb7` of `games/desktop.toml`. Without that file
+The desktop profile is the `kb7` of the main profile (`games/desktop.toml`
+unless `profiles/settings.toml` names another game file). Without that file
 it is the lowest profile whose layout has no
 `switch_when_running`. When every layout has one, as in a folder with only the
 `game.toml` above, it is the lowest profile that no layout names (profile 0 in

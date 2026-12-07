@@ -26,8 +26,23 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - A game profile has a short name, under its name on its page, for devices
   with a small screen. The KB7 shows the short name, or else the name made
   to fit. A short name the keyboard cannot keep is refused at the field.
+- The main profile: any game profile on the KB7 can be made the main
+  profile with "Make this the main profile" on its page, after a question.
+  The main profile is what shows when no game runs and when a game's
+  program ends, and its DisplayPad buttons show for a game profile without
+  its own. It cannot be deleted, and it has no program: making a game
+  profile the main profile removes its program. The main profile of before,
+  Desktop at first, becomes an ordinary game profile that can be deleted or
+  given a program. The choice is kept in `profiles/settings.toml`; a folder
+  without it keeps Desktop as the main profile.
 
 ### Changed
+- A new game profile on the KB7, and New on the KB7's page, start as a copy
+  of the main profile's KB7 settings instead of an empty profile.
+- The main profile's page says "This is the main profile. It shows when no
+  game runs, and a new game profile starts as a copy of it." in place of
+  "Shown when no game runs.", and the texts that spoke of Desktop as the
+  fallback name the main profile.
 - One name for a profile: the KB7 shows the game profile's name, so a
   rename on its page is a rename on the keyboard (saved to the KB7 with
   Apply). The KB7's Profile tab no longer has "Name on the KB7", and the

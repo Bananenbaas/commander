@@ -1,8 +1,11 @@
 # One profile on every device
 
-Status: approved. Steps 2 and 3 of "Order of building" are built (see "As
-built"); steps 4 and 5 are not. The KB7 and the DisplayPad come first; the
-G703 as a device that holds profiles is a later round.
+Status: approved. Steps 2 and 3 of "Order of building" are built, and of
+step 4 the main profile (points 5 and 6 of the model, for the KB7 and the
+DisplayPad as they are today; see "As built"). The rest of step 4 (on and
+off a device, the count, the delete with its box) and step 5 are not. The
+KB7 and the DisplayPad come first; the G703 as a device that holds
+profiles is a later round.
 
 ## The problem
 
@@ -216,8 +219,8 @@ window:
 
 ## As built
 
-Steps 2 and 3, the files and one name. Of the texts, 1 and 2 are in the
-window; the others wait for step 4.
+Steps 2 and 3, the files and one name, and of step 4 the main profile. Of
+the texts, 1 to 5 are in the window; the others wait for the rest of step 4.
 
 ### The files
 
@@ -277,7 +280,8 @@ short name (its layout was called StarCitizen too), DayZ got
   program; Delete there deletes such a game profile and refuses one with a
   program, which is deleted from its own page.
 - Desktop stays Desktop: it is shown when no game runs and cannot be
-  deleted.
+  deleted, until another game profile is made the main profile (see "The
+  main profile").
 
 Differences from the text above:
 
@@ -289,4 +293,50 @@ Differences from the text above:
   program.
 - A game profile on "(don't switch)" keeps the behavior of today until
   step 4.
+
+### The main profile
+
+- `profiles/settings.toml` says which game profile is the main profile:
+  `main = "games/sc.toml"`, the main profile's file. A folder without the
+  file, as every folder before this step, has Desktop
+  (`games/desktop.toml`) as its main profile. Loading never writes the
+  file; **Make this the main profile** does.
+- A choice that names no game file that can be the main profile (a file
+  that is gone, a game profile that is not on the KB7, a path outside
+  `games/`) loads, with `games/desktop.toml` as the main profile; a folder
+  without that file then has none, as a folder that never had one, and the
+  next save pins Desktop as before.
+- The main profile has a KB7 profile and no program. Making a game profile
+  the main profile removes its program; a program left in the main
+  profile's file (a save that stopped half way, or a file edited by hand)
+  is not used. The choice is written first and the game file after it, so
+  the folder means the same at either point.
+- The main profile of before becomes an ordinary game profile without a
+  program: it can be deleted, given a program, or taken off the KB7 with
+  "(don't switch)". `games/desktop.toml` that is not the main profile is an
+  ordinary game file; without a name it is still called Desktop.
+- The main profile cannot be deleted; the refusal names it ("Star Citizen
+  cannot be deleted.").
+- In the window the main profile's page stays the page "desktop", first in
+  the sidebar under its own name. Its page has text 3 under the cards in
+  place of "Shown when no game runs.". Another game profile's page has
+  text 4 when the game profile is saved and on the KB7; it asks text 5 in
+  the window's question with the action's wording on its first button and
+  "Cancel", as the Defaults tab and Settings ask. Unsaved changes on the
+  page are saved first; then the window opens the main profile's page.
+- The texts that spoke of Desktop as the fallback ("When the program ends:
+  back to Desktop.", the DisplayPad's rows on a game profile's page and the
+  line of the DisplayPad's Buttons tab) put in the main profile's name, as
+  they did for a renamed Desktop.
+- A new game profile on the KB7, from New in the sidebar or New on the
+  KB7's page, gets a copy of the main profile's KB7 file (empty when the
+  main profile has none). A game profile put on the KB7 later without a
+  file of its own still gets an empty one until the rest of step 4.
+- The DisplayPad shows the main profile's buttons when no game runs and
+  for a game profile without buttons of its own; Desktop, once ordinary,
+  shows its own buttons, or the main profile's while it has none. Nothing
+  is copied on the DisplayPad, as the table above says.
+- The main profile is chosen only among game profiles on the KB7, so with
+  the KB7 switched off or never seen only a game profile that still names a
+  KB7 profile can become the main profile.
 
