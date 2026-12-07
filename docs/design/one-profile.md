@@ -208,4 +208,7 @@ window:
 - A profile that is not on a device shows the main profile there.
 - Deleting keeps the files unless the box is ticked; New can load a kept
   profile.
+- The short name is one field for the profile, not one for each device.
+- "Follow the profile of" keeps its name; it is the choice of the main
+  device.
 - The G703 comes later.
