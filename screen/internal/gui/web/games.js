@@ -2,13 +2,17 @@
 "use strict";
 
 // The game profile pages: a game's name, the program that switches to it and
-// what each device does, or the profile Desktop shows, edited as a draft
-// until Save. Built with createElement and textContent only.
+// what each device does, or the main profile (the page "desktop"), edited
+// as a draft until Save. Built with createElement and textContent only.
 
 (function () {
   var SLOTS = 5; // the KB7 has five profiles
   var MAX_SHORT = 19; // the longest name the keyboard keeps
   var NONE = "none"; // the "(don't switch)" choice of a device
+  // The texts of the main profile, as approved in docs/design/one-profile.md.
+  // "Desktop" in a text stands for the main profile (namedDesktop).
+  var MAIN_LINE = "This is the main profile. It shows when no game runs, and a new game profile starts as a copy of it.";
+  var MAKE_MAIN = "Make this the main profile";
   // The rows of the devices that have no choice here, under the KB7's.
   var PAD_DESKTOP = "DisplayPad \u00b7 Desktop's buttons";
   var PAD_DESKTOP_NONE = "DisplayPad \u00b7 Desktop's buttons (Desktop has none yet)";
@@ -76,7 +80,7 @@
   }
 
   // profileChoices are the KB7 profiles a game can switch to, by name and
-  // slot, after "(don't switch)" (which Desktop does not have), then the
+  // slot, after "(don't switch)" (which the main profile does not have), then the
   // slots that have no profile yet: choosing one makes a new, empty profile
   // there when the game is saved. A KB7 profile belongs to one game profile:
   // the slots in taken (another game profile's) show and cannot be chosen.
@@ -108,14 +112,15 @@
   }
 
   // padRows are the DisplayPad's rows by the gameProfile answer's
-  // "displaypad": its own buttons, Desktop's, or Desktop's while Desktop
-  // has none either.
+  // "displaypad": its own buttons, the main profile's, or the main
+  // profile's while it has none either ("Desktop" in the texts names the
+  // main profile, namedDesktop).
   var padRows = { "own": PAD_OWN, "desktop": PAD_DESKTOP, "desktop-none": PAD_DESKTOP_NONE };
 
   // deviceRows are the plain rows under the KB7's: the DisplayPad's, for a
-  // game profile other than Desktop from the gameProfile answer's
-  // "displaypad" and for Desktop its own buttons (Desktop always shows its
-  // own, layout.Pad.ShownFile), and the G703's for every game profile.
+  // game profile other than the main profile from the gameProfile answer's
+  // "displaypad" and for the main profile its own buttons (it always shows
+  // its own, layout.Pad.ShownFile), and the G703's for every game profile.
   // listed(id) says whether the sidebar lists the device.
   function deviceRows(res, desktop, listed) {
     var out = [];
@@ -129,10 +134,24 @@
     return out;
   }
 
-  // namedDesktop puts the name Desktop has been given into a text that
-  // speaks of Desktop. A Desktop that was never renamed leaves it as it is.
+  // namedDesktop puts the main profile's name into a text that speaks of
+  // Desktop: Desktop renamed, or another game profile made the main
+  // profile. A main profile called Desktop leaves it as it is.
   function namedDesktop(text, name) {
     return name && name !== "Desktop" ? text.split("Desktop").join(name) : text;
+  }
+
+  // mainQuestion is the question asked before name becomes the main
+  // profile in place of main.
+  function mainQuestion(name, main) {
+    return "Make " + name + " the main profile? It shows when no game runs, and " + main + " becomes an ordinary game profile.";
+  }
+
+  // canBeMain says whether the gameProfile answer res, of a page other than
+  // the main profile's, offers to make it the main profile: a game profile
+  // that is saved and on the KB7, as the main profile has a KB7 profile.
+  function canBeMain(res, id) {
+    return id !== "" && id !== "desktop" && !!res && typeof res.kb7 === "number";
   }
 
   function choiceValue(kb7) {
@@ -185,6 +204,9 @@
     programChoices: programChoices,
     profileChoices: profileChoices,
     deviceRows: deviceRows,
+    namedDesktop: namedDesktop,
+    mainQuestion: mainQuestion,
+    canBeMain: canBeMain,
     saveNotes: saveNotes,
     deleteNotes: deleteNotes
   };
@@ -208,6 +230,8 @@
       deleting: false,
       asking: false, // the delete question shows
       deleteNote: "",
+      askingMain: false, // the question before making this the main profile shows
+      making: false, // the call that makes this the main profile runs
       notes: [], // lines after a save or a delete
       barError: "",
       fieldErrors: {}, // a refusal of the last save per field: name, shortName, program
@@ -379,12 +403,37 @@
 
     var endLine = el("p", "gline");
 
-    // Delete (saving is the window's own bar)
+    // Make this the main profile, and Delete (saving is the window's own bar)
     var acts = el("div", "row gacts");
+    var mainBtn = btn(MAKE_MAIN, "bsmall", function () {
+      askMain();
+    });
     var deleteBtn = btn("Delete", "bsmall danger", function () {
       askDelete();
     });
-    add(acts, deleteBtn);
+    add(acts, mainBtn, deleteBtn);
+
+    // The question before making this the main profile: the window's
+    // question, whose first button repeats the action.
+    var mainAsk = el("div", "banner ask");
+    mainAsk.setAttribute("role", "group");
+    mainAsk.setAttribute("aria-label", MAKE_MAIN);
+    mainAsk.hidden = true;
+    var mainAskText = el("p", "");
+    mainAskText.setAttribute("role", "alert");
+    var mainAskRow = el("div", "row");
+    var mainAskGo = btn(MAKE_MAIN, "btn primary", function () {
+      doMain();
+    });
+    var mainAskCancel = btn("Cancel", "btn", function () {
+      if (!ed.making) {
+        ed.askingMain = false;
+        draw();
+        mainBtn.focus();
+      }
+    });
+    add(mainAskRow, mainAskGo, mainAskCancel);
+    add(mainAsk, mainAskText, mainAskRow);
 
     var ask = el("div", "banner ask");
     ask.setAttribute("role", "group");
@@ -408,7 +457,7 @@
     var deleteNote = el("p", "note error");
     deleteNote.hidden = true;
 
-    add(form, nameSec.node, progSec.node, devSec.node, endLine, acts, ask, deleteNote);
+    add(form, nameSec.node, progSec.node, devSec.node, endLine, acts, mainAsk, ask, deleteNote);
     add(node, bar, problem, form);
 
     // Drawing
@@ -418,7 +467,7 @@
       return str(s.name) || str(s.program) || "this game profile";
     }
 
-    // deskName is Desktop's name as the sidebar shows it.
+    // deskName is the main profile's name as the sidebar shows it.
     function deskName() {
       return (typeof api.desktopName === "function" && api.desktopName()) || "Desktop";
     }
@@ -547,7 +596,7 @@
       var ready = !!ed.saved && !!ed.draft;
       form.hidden = !ready;
       if (ready) {
-        // Desktop has a name like every game profile, but no program:
+        // The main profile has a name like every game profile, but no program:
         // nothing starts it.
         nameSec.node.hidden = false;
         progSec.node.hidden = ed.desktop;
@@ -573,7 +622,19 @@
         // A game profile without a program is switched to by hand only:
         // no program ends.
         var ends = ed.desktop || !!ed.draft.program;
-        setText(endLine, !ends ? "" : ed.desktop ? "Shown when no game runs." : namedDesktop("When the program ends: back to Desktop.", deskName()));
+        setText(endLine, !ends ? "" : ed.desktop ? MAIN_LINE : namedDesktop("When the program ends: back to Desktop.", deskName()));
+        mainBtn.hidden = !canBeMain(ed.saved, ed.id);
+        if (ed.making) {
+          mainBtn.setAttribute("aria-disabled", "true");
+          mainAskGo.setAttribute("aria-busy", "true");
+          mainAskGo.setAttribute("aria-disabled", "true");
+        } else {
+          mainBtn.removeAttribute("aria-disabled");
+          mainAskGo.removeAttribute("aria-busy");
+          mainAskGo.removeAttribute("aria-disabled");
+        }
+        mainAsk.hidden = !ed.askingMain || mainBtn.hidden;
+        setText(mainAskText, mainQuestion(savedName(), deskName()));
         deleteBtn.hidden = ed.desktop || ed.id === "";
         ask.hidden = !ed.asking || deleteBtn.hidden;
         setText(askText, "Delete " + savedName() + "?");
@@ -693,6 +754,7 @@
       ed.fieldErrors = {};
       ed.changed = false;
       ed.asking = false;
+      ed.askingMain = false;
       ed.deleteNote = "";
       ed.pickError = "";
       draw();
@@ -738,6 +800,7 @@
       ed.draft = draftOf(ed.saved);
       ed.changed = false;
       ed.asking = false;
+      ed.askingMain = false;
       changed();
     }
 
@@ -819,13 +882,78 @@
     }
 
     function askDelete() {
-      if (ed.saving || ed.deleting) {
+      if (ed.saving || ed.deleting || ed.making) {
         return;
       }
       ed.asking = true;
+      ed.askingMain = false;
       ed.deleteNote = "";
       draw();
       askKeepBtn.focus();
+    }
+
+    function askMain() {
+      if (ed.saving || ed.deleting || ed.making) {
+        return;
+      }
+      ed.askingMain = true;
+      ed.asking = false;
+      ed.barError = "";
+      draw();
+      mainAskCancel.focus();
+    }
+
+    // doMain makes this game profile the main profile: after a save of what
+    // is unsaved on the page, as a save before leaving it would. The page
+    // then follows it to the main profile's page.
+    function doMain() {
+      if (ed.saving || ed.deleting || ed.making || !ed.saved) {
+        return;
+      }
+      var gen = ed.gen;
+      ed.making = true;
+      draw();
+      var saved = isDirty() ? save() : Promise.resolve(true);
+      saved.then(function (ok) {
+        if (gen !== ed.gen) {
+          ed.making = false;
+          return null;
+        }
+        if (!ok) {
+          ed.making = false;
+          ed.askingMain = false;
+          draw();
+          return null;
+        }
+        var oldId = ed.id;
+        return api.call("setMainProfile", { id: ed.id, version: str(ed.saved.version) }).then(function (res) {
+          ed.making = false;
+          if (gen !== ed.gen) {
+            return;
+          }
+          res = res && typeof res === "object" ? res : {};
+          ed.askingMain = false;
+          if (res.ok) {
+            draw();
+            if (api.onSaved) {
+              api.onSaved(oldId, "desktop");
+            }
+            return;
+          }
+          ed.barError = api.plainError("Could not save", str(res.error) || "Commander did not say why");
+          if (res.changed) {
+            load();
+          }
+          draw();
+        });
+      }).then(null, function (err) {
+        ed.making = false;
+        if (gen === ed.gen) {
+          ed.askingMain = false;
+          ed.barError = api.plainError("Could not save", err);
+          draw();
+        }
+      });
     }
 
     function doDelete() {

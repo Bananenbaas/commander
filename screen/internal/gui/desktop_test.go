@@ -28,7 +28,10 @@ func TestDesktopPageHasName(t *testing.T) {
 		// The heading is the name being typed, else Desktop's name as the
 		// sidebar shows it.
 		`return (typeof api.desktopName === "function" && api.desktopName()) || "Desktop";`,
-		`setText(endLine, !ends ? "" : ed.desktop ? "Shown when no game runs." : namedDesktop("When the program ends: back to Desktop.", deskName()));`,
+		// The main profile's page says what it is (text 3 of
+		// docs/design/one-profile.md); another page names the main profile
+		// where the program ends.
+		`setText(endLine, !ends ? "" : ed.desktop ? MAIN_LINE : namedDesktop("When the program ends: back to Desktop.", deskName()));`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("games.js lacks %s", want)
@@ -36,6 +39,10 @@ func TestDesktopPageHasName(t *testing.T) {
 	}
 	if strings.Contains(js, `return "Desktop";`) {
 		t.Error("games.js still heads Desktop's page with a fixed name")
+	}
+	// The line that text 3 replaced is gone.
+	if strings.Contains(js, "Shown when no game runs.") {
+		t.Error("games.js still says \"Shown when no game runs.\"")
 	}
 	// The program's refusals stay with the program, which Desktop does not show.
 	prog := js[strings.Index(js, "function drawProgram("):strings.Index(js, "function drawDevices(")]
