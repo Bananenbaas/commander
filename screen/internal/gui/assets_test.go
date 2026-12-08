@@ -1967,3 +1967,20 @@ func regexStart(prev byte, word string) bool {
 	}
 	return prev == 0 || strings.IndexByte("(,=:[!&|?{};+-*%<>~^", prev) >= 0
 }
+
+// TestStepHelpTexts keeps the texts that say what each kind of step does,
+// shown on hover over a step's name and over its choice in the menu of Add
+// step, each written once.
+func TestStepHelpTexts(t *testing.T) {
+	for _, text := range []string{
+		"Presses a key or a key combination, as if you typed it.",
+		"Waits this long before the next step.",
+		"Starts a program. Arguments are options the program takes, and can stay empty.",
+		"Opens a web address, a file or a folder the way Windows does: in your browser, in the program for that file, or in Explorer.",
+		"Makes another game profile the active one on every device.",
+	} {
+		if got := literals(t, "buttons.js", text); got != 1 {
+			t.Errorf("buttons.js has the text %q %d times, want 1", text, got)
+		}
+	}
+}

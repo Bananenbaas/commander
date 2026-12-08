@@ -7,6 +7,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Buttons: the name of a step, and its choice in the menu of Add step,
+  says on hover what the step does.
 - Settings, Devices: the KB7 has a switch, first in the list. Switched off,
   Commander stops using the keyboard and does not look for it, and the KB7
   is not in the sidebar, on the game profile pages, among the places a

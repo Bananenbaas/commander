@@ -1588,6 +1588,14 @@ button.chip:hover { color: var(--text); }
 
 .bstep-body .note { flex-basis: 100%; margin: 0; }
 .bstep-what { font-weight: 600; }
+
+/* A step's name says what the step does on hover; the dotted line under it
+   shows that there is something to read. */
+.bstep-what.bstep-help {
+  cursor: help;
+  text-decoration: underline dotted var(--text-muted);
+  text-underline-offset: 4px;
+}
 .bstep-unit { color: var(--text-muted); }
 .bstep-acts { display: flex; gap: 4px; }
 

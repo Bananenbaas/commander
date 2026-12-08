@@ -1771,6 +1771,7 @@
       ["game", "Switch game profile"]
     ].forEach(function (k) {
       var b = smallBtn(k[1]);
+      stepHelp(b, k[0]);
       b.addEventListener("click", function () {
         setMenu(false);
         addStep(k[0]);
@@ -2268,7 +2269,24 @@
 
     // The steps
 
-    // gameNames are the names of the game profiles a "Switch game profile"
+    // stepHelp gives a step's name, or its choice in the menu of Add step,
+  // the text that says what the step does: it shows on hover and is read
+  // out. The texts stand inside the function, so they are there whenever
+  // it is called.
+  function stepHelp(node, kind) {
+    var help = {
+      keys: "Presses a key or a key combination, as if you typed it.",
+      wait: "Waits this long before the next step.",
+      run: "Starts a program. Arguments are options the program takes, and can stay empty.",
+      open: "Opens a web address, a file or a folder the way Windows does: in your browser, in the program for that file, or in Explorer.",
+      game: "Makes another game profile the active one on every device."
+    };
+    if (Object.prototype.hasOwnProperty.call(help, kind)) {
+      node.title = help[kind];
+      node.classList.add("bstep-help");
+    }
+  }
+  // gameNames are the names of the game profiles a "Switch game profile"
     // step can switch to, Desktop first, as the sidebar lists them.
     function gameNames() {
       var list = typeof api.games === "function" ? api.games() : [];
@@ -2334,6 +2352,7 @@
       }
       if (kind === "keys") {
         body.appendChild(el("span", "bstep-what", "Press keys"));
+        stepHelp(body.lastChild, "keys");
         var caps = el("span", "bcaps");
         K.caps(s.keys, caps);
         body.appendChild(caps);
@@ -2346,6 +2365,7 @@
         row.first = change;
       } else if (kind === "wait") {
         body.appendChild(el("span", "bstep-what", "Wait"));
+        stepHelp(body.lastChild, "wait");
         var ms = input("bms", "Wait in milliseconds", function (st, v) {
           var n = Number(v);
           st.waitMs = v.trim() === "" || !isFinite(n) ? 0 : n;
@@ -2360,6 +2380,7 @@
         row.first = ms;
       } else if (kind === "run") {
         body.appendChild(el("span", "bstep-what", "Start a program"));
+        stepHelp(body.lastChild, "run");
         var prog = input("bwide", "Program to start", function (st, v) {
           st.run = v;
         });
@@ -2374,6 +2395,7 @@
         row.first = prog;
       } else if (kind === "open") {
         body.appendChild(el("span", "bstep-what", "Open"));
+        stepHelp(body.lastChild, "open");
         var target = input("bwide", "Website, file or folder to open", function (st, v) {
           st.open = v;
         });
@@ -2411,6 +2433,7 @@
         row.first = psel;
       } else if (kind === "game") {
         body.appendChild(el("span", "bstep-what", "Switch game profile"));
+        stepHelp(body.lastChild, "game");
         var gsel = el("select", "binput");
         gsel.setAttribute("aria-label", "Game profile, step " + (i + 1));
         gsel.addEventListener("change", function () {
