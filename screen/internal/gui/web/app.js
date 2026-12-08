@@ -31,6 +31,9 @@
     noticeStale: "", // the state's error when the choice was made; null once its work showed
     noticeShown: "", // the state's error that shows under the notice's buttons
     noticeError: "",
+    owedRunning: false, // the Try again of the notice of a save not on the KB7 yet runs
+    owedWait: null, // the mark of that Try again, until the state shows it
+    owedError: "",
     savedAtRest: false, // the last save was made while Commander is not using the KB7
     lost: false, // a call failed because the connection to Commander is gone
     mouseWork: false, // a call of the mouse page that writes to the mouse runs
@@ -83,6 +86,8 @@
         app.stateError = "";
         heardState();
         noticeState();
+        owedState();
+        saveEnded();
         if (app.started) {
           if (before === withoutProgress(app.state)) {
             renderTop();
@@ -422,8 +427,18 @@
   // plainError turns an error from Commander into words for the user: the
   // call names in front ("saveSettings: ") go, a plain lead comes first.
   function plainError(lead, err) {
-    var text = String(err && err.message ? err.message : err).replace(/^([A-Za-z_]+: )+/, "");
-    return lead + ": " + text;
+    return lead + ": " + plainText(err);
+  }
+
+  // plainText is an error from Commander without the call names in front.
+  function plainText(err) {
+    return String(err && err.message ? err.message : err).replace(/^([A-Za-z_]+: )+/, "");
+  }
+
+  // kb7Name is the KB7's name as the sidebar's devices give it.
+  function kb7Name() {
+    var d = device("kb7");
+    return (d && str(d.name)) || "KB7";
   }
 
   // leads are the words in front of an error, per control.
@@ -596,6 +611,36 @@
   // keyboard takes without sending it anything. For the mouse, which has no loop
   // that reports, it shows while the mouse page's call that writes to the
   // mouse runs, with the line that says nothing about how far it is.
+  //
+  // One end is said in the dialog itself: a save to the KB7 that was asked
+  // for and did not reach it (the state's saveFails grew). The dialog then
+  // says so, with Try again and Close, and stays until one is chosen. Try
+  // again asks for the save once more and the dialog waits again; Close lets
+  // go of the window, also while the KB7 is still away after the save.
+  // Commander writes the save by itself once the KB7 answers, and the KB7's
+  // page says it is not there yet until then.
+
+  // The texts of a save that did not reach the KB7. device is the KB7's name
+  // as the window shows it, why the middle sentence: noAnswerText, or the
+  // plain error. No text names the device by itself.
+  function saveFailLead(device) {
+    return "Could not save to the " + device;
+  }
+
+  function saveFailText(device, why) {
+    return saveFailLead(device) + ". " + why + " Your changes are saved in Commander and will be written when the " + device + " answers.";
+  }
+
+  function noAnswerText(device) {
+    return "The " + device + " did not answer.";
+  }
+
+  function owedLine(device) {
+    return "Not on the " + device + " yet. Commander writes it as soon as the " + device + " answers.";
+  }
+
+  var TRY_AGAIN = "Try again";
+  var CLOSE = "Close";
 
   var WORK_TITLE = "Working on the KB7";
   var WORK_IDLE = "One moment";
@@ -620,7 +665,13 @@
     silentTimer: 0, // runs from one state to the next while the dialog is up
     gaveUp: false, // no state arrived for WORK_SILENT_MS; the next one clears it
     back: null, // what had the focus when the dialog came
-    backKey: "" // its data-key, to find it again when the page was redrawn
+    backKey: "", // its data-key, to find it again when the page was redrawn
+    failed: false, // it says that a save did not reach the KB7, until Try again or Close
+    fails: -1, // the state's saveFails as last seen; -1 before the first state
+    retry: false, // Try again was chosen and the state does not show the work yet
+    retryTimer: 0, // ends retry after SETTLE_MS when no state shows the work
+    held: false, // Close was chosen while the KB7 is still away after the save
+    mode: "" // what the dialog shows: "work" or "fail"
   };
 
   var workBox = el("dialog", "work");
@@ -633,9 +684,23 @@
   workBox.setAttribute("aria-labelledby", workTitle.id);
   workBox.setAttribute("aria-describedby", workLine.text.id);
   var workNote = el("p", "work-note", WORK_NOTE);
+  // The end of a save that did not reach the KB7, with its two buttons.
+  var workFail = el("p", "work-fail");
+  workFail.id = "work-fail";
+  workFail.hidden = true;
+  var workActs = el("div", "row work-acts");
+  workActs.hidden = true;
+  var workTry = el("button", "btn primary", TRY_AGAIN);
+  workTry.type = "button";
+  var workClose = el("button", "btn", CLOSE);
+  workClose.type = "button";
+  workActs.appendChild(workTry);
+  workActs.appendChild(workClose);
   workBox.appendChild(workTitle);
   workBox.appendChild(workLine.node);
   workBox.appendChild(workNote);
+  workBox.appendChild(workFail);
+  workBox.appendChild(workActs);
   // Escape asks a dialog to close. This one closes when the work is done.
   workBox.setAttribute("closedby", "none");
   workBox.addEventListener("cancel", function (e) {
@@ -644,8 +709,14 @@
   workBox.addEventListener("keydown", function (e) {
     if (e.key === "Escape") {
       e.preventDefault();
+      // The end of a failed save has a Close, which Escape chooses.
+      if (work.failed) {
+        closeFail();
+      }
     }
   });
+  workTry.addEventListener("click", tryAgain);
+  workClose.addEventListener("click", closeFail);
   // Closed by anything but hideWork, it comes back.
   workBox.addEventListener("close", function () {
     if (work.up) {
@@ -714,6 +785,130 @@
     if (workNote.textContent !== note) {
       workNote.textContent = note;
     }
+    drawWorkEnd();
+  }
+
+  // failWhy is the middle sentence of a failed save: the KB7 did not
+  // answer, or the error as Commander gives it, in plain words.
+  function failWhy() {
+    var kb = keyboard();
+    var why = capital(plainText(str(kb.saveError)).trim());
+    if (kb.noAnswer || !why) {
+      return noAnswerText(kb7Name());
+    }
+    return /[.!?]$/.test(why) ? why : why + ".";
+  }
+
+  // drawWorkEnd shows either the work or the end of a failed save, and
+  // moves the focus when that changes while the dialog shows: to Try again
+  // for a failed save, to the dialog when it waits again.
+  function drawWorkEnd() {
+    var fail = work.failed;
+    workTitle.hidden = fail;
+    workLine.node.hidden = fail;
+    workNote.hidden = fail;
+    workFail.hidden = !fail;
+    workActs.hidden = !fail;
+    if (fail) {
+      var text = saveFailText(kb7Name(), failWhy());
+      if (workFail.textContent !== text) {
+        workFail.textContent = text;
+      }
+    }
+    var mode = fail ? "fail" : "work";
+    if (mode === work.mode) {
+      return;
+    }
+    work.mode = mode;
+    workBox.setAttribute("aria-labelledby", fail ? workFail.id : workTitle.id);
+    if (fail) {
+      workBox.removeAttribute("aria-describedby");
+    } else {
+      workBox.setAttribute("aria-describedby", workLine.text.id);
+    }
+    if (work.up && workBox.open) {
+      (fail ? workTry : workBox).focus();
+    }
+  }
+
+  // saveEnded looks at a state that just arrived: a save asked for that did
+  // not reach the KB7 turns the dialog into its end, and the work of Try
+  // again showing ends the wait for it. The first state only gives the count.
+  function saveEnded() {
+    var kb = keyboard();
+    var n = typeof kb.saveFails === "number" ? kb.saveFails : 0;
+    var grew = work.fails >= 0 && n > work.fails;
+    work.fails = n;
+    if (grew && kb.owed) {
+      endRetry();
+      work.held = false;
+      work.failed = true;
+      return;
+    }
+    if (work.retry && working()) {
+      endRetry();
+    }
+  }
+
+  function endRetry() {
+    work.retry = false;
+    stopTimer("retryTimer");
+  }
+
+  // tryAgain asks Commander for the save once more, as the tray's Save to
+  // the KB7 does; the dialog waits for it as for any work.
+  function tryAgain() {
+    if (!work.failed) {
+      return;
+    }
+    work.failed = false;
+    work.retry = true;
+    stopTimer("retryTimer");
+    work.retryTimer = setTimeout(function () {
+      work.retryTimer = 0;
+      work.retry = false;
+      syncWork();
+    }, SETTLE_MS);
+    syncWork();
+    call("saveToKB7", { device: "kb7" }).then(function (res) {
+      if (!(res && res.ok) && work.retry) {
+        // Nothing was asked: the save is still not on the KB7.
+        endRetry();
+        work.failed = true;
+        syncWork();
+      }
+    }, function () {
+      if (work.retry) {
+        endRetry();
+        work.failed = !app.lost;
+        syncWork();
+      }
+    });
+  }
+
+  // closeFail lets go of the window. While the KB7 is still away after the
+  // save the dialog does not come back for that; new work brings it.
+  function closeFail() {
+    if (!work.failed) {
+      return;
+    }
+    work.failed = false;
+    work.held = true;
+    hideWork();
+    syncWork();
+  }
+
+  // workWanted: the dialog belongs over the page now, for work, for the end
+  // of a failed save or for Try again, and not for the KB7 being away after
+  // a save whose end the user closed.
+  function workWanted() {
+    if (app.lost) {
+      return false;
+    }
+    if (work.failed || work.retry) {
+      return true;
+    }
+    return wantWork() && !(work.held && !working() && !mouseWorking());
   }
 
   function stopTimer(name) {
@@ -765,7 +960,11 @@
     drawWorkWho();
     workLine.draw();
     workBox.showModal();
-    workBox.focus();
+    if (work.failed) {
+      workTry.focus();
+    } else {
+      workBox.focus();
+    }
     watchSilence();
   }
 
@@ -806,16 +1005,24 @@
   // syncWork brings the dialog in step with the state: after every state,
   // and when one of its timers ends.
   function syncWork() {
-    if (wantWork()) {
+    if (work.held && !(wantWork() && !working() && !mouseWorking())) {
+      // The KB7 is back, or new work began: the dialog follows it again.
+      work.held = false;
+    }
+    if (workWanted()) {
       // The work goes on, or started again while the dialog was kept up.
       stopTimer("hideTimer");
       if (work.up) {
         drawWorkWho();
         workLine.draw();
+      } else if (work.failed) {
+        // The end of a failed save shows at once.
+        stopTimer("showTimer");
+        showWork();
       } else if (!work.showTimer) {
         work.showTimer = setTimeout(function () {
           work.showTimer = 0;
-          if (wantWork()) {
+          if (workWanted()) {
             showWork();
           }
         }, WORK_SHOW_MS);
@@ -1454,6 +1661,98 @@
   notice.appendChild(noticeActs);
   notice.appendChild(noticeNote);
 
+  // The notice that a save did not reach the KB7 yet: the same bar, at the
+  // same place, until Commander has written it (the state's owed). Its Try
+  // again asks for the save as the tray's Save to the KB7 does, and waits
+  // for the state as the other notice's buttons do. When the KB7 no longer
+  // has the Commander settings at all, that notice shows and this one not.
+  var owed = el("div", "banner notice");
+  owed.setAttribute("role", "alert");
+  var owedText = el("p", "");
+  var owedActs = el("div", "row");
+  var owedNote = el("p", "note error");
+  owedNote.hidden = true;
+  var owedBtn = el("button", "btn primary", TRY_AGAIN);
+  owedBtn.type = "button";
+  owedBtn.setAttribute("data-key", "notice:saveToKB7");
+  owedBtn.addEventListener("click", owedChoice);
+  owedActs.appendChild(owedBtn);
+  owed.appendChild(owedText);
+  owed.appendChild(owedActs);
+  owed.appendChild(owedNote);
+
+  var owedTimer = 0;
+
+  // owedChoice hands Try again to Commander; how it ends comes with the
+  // state. Once Commander took it, the button stays busy until the state
+  // shows it, or for SETTLE_MS when it never does.
+  function owedChoice() {
+    if (app.owedRunning || app.owedWait || working()) {
+      return;
+    }
+    var m = mark();
+    var lead = saveFailLead(kb7Name());
+    app.owedRunning = true;
+    app.owedError = "";
+    render();
+    call("saveToKB7", { device: "kb7" }).then(function (res) {
+      app.owedRunning = false;
+      if (res && res.ok) {
+        app.owedWait = m;
+        owedTimer = setTimeout(function () {
+          owedTimer = 0;
+          app.owedWait = null;
+          render();
+        }, SETTLE_MS);
+      } else {
+        app.owedError = plainError(lead, (res && res.error) || "no answer");
+      }
+      render();
+    }, function (err) {
+      app.owedRunning = false;
+      app.owedError = plainError(lead, err);
+      render();
+    });
+  }
+
+  // owedState ends the wait for Try again once the state has moved.
+  function owedState() {
+    if (app.owedWait && moved(app.owedWait)) {
+      app.owedWait = null;
+      if (owedTimer) {
+        clearTimeout(owedTimer);
+        owedTimer = 0;
+      }
+    }
+  }
+
+  // drawOwed brings the bar up to date and says whether it shows.
+  function drawOwed() {
+    var kb = keyboard();
+    if (!kb.owed || kb.rest || kb.changed) {
+      app.owedError = "";
+      return false;
+    }
+    // Only a real change, so the notice is not announced on every redraw.
+    var line = owedLine(kb7Name());
+    if (owedText.textContent !== line) {
+      owedText.textContent = line;
+    }
+    if (app.owedRunning || app.owedWait || working()) {
+      owedBtn.setAttribute("aria-busy", "true");
+      owedBtn.setAttribute("aria-disabled", "true");
+    } else {
+      owedBtn.removeAttribute("aria-busy");
+      owedBtn.removeAttribute("aria-disabled");
+    }
+    var text = str(app.owedError);
+    if (owedNote.textContent !== text) {
+      owedNote.textContent = text;
+    }
+    owedNote.hidden = !text;
+    return true;
+  }
+
   // working: Commander works on the keyboard now.
   function working() {
     return !!app.state && app.state.phase === "applying";
@@ -1506,6 +1805,8 @@
     var out = head("KB7", "Turtle Beach Command Series \u00b7 touchscreen, per-key lighting, volume mixer");
     if (drawNotice()) {
       out.push(notice);
+    } else if (drawOwed()) {
+      out.push(owed);
     }
     if (str(st.loadError)) {
       var banner = el("div", "banner");
@@ -3102,6 +3403,7 @@
     // A "state" event may have come first: it is newer than this answer.
     if (result && typeof result === "object" && !app.state) {
       app.state = result;
+      saveEnded();
     }
   }, function (err) {
     app.stateError = err.message;

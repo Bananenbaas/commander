@@ -4,7 +4,7 @@
 // profile's button, type and lighting tables and the screen settings as the
 // keyboard held them before Commander first wrote to it. It knows the factory tables, tells
 // factory defaults from ones that were found, keeps the snapshot in
-// defaults/ in the configuration folder and keeps the two markers there:
+// defaults/ in the configuration folder and keeps the three markers there:
 //
 //   - rest says that Commander leaves the keyboard alone. "Rest" is the
 //     code's name for that state and is never shown: the words a user
@@ -14,6 +14,9 @@
 //   - changed says that the keyboard no longer holds what Commander wrote.
 //     The words a user reads are "The KB7 no longer has your Commander
 //     profiles."
+//   - owed says that a save to the keyboard did not reach it, so Commander
+//     writes it again once the keyboard answers. The words a user reads are
+//     "Not on the KB7 yet."
 //
 // The package has no keyboard code: reading a snapshot from the keyboard and
 // writing it back are the apply package's.

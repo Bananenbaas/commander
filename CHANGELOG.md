@@ -282,6 +282,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
   one when it is renamed. Before, the sidebar and the DisplayPad fell back
   to the default profile after the save while the KB7 stayed on the game
   profile, and the log said that no game profile had the old name.
+- KB7: a save that does not reach the keyboard, because it did not answer
+  or for another reason, is written again by itself as soon as the KB7
+  answers. The first try comes when the KB7 is back; when that fails too,
+  the next ones wait at least 1, 5 and then 15 minutes. Commander keeps
+  this across a restart (`defaults/owed`) and drops it when it stops using
+  the KB7. Until it has worked, the KB7's page shows "Not on the KB7 yet"
+  with Try again, and the work dialog of the save says that it failed,
+  with Try again and Close, instead of closing as if it had worked. Before,
+  only a notification said so, the window showed the game profile as on
+  the KB7, and nothing tried again.
 
 ## [0.2.0-beta.3] - 2026-12-05
 

@@ -39,6 +39,13 @@
 // is done about it is for the user to ask. Changed is kept in the folder
 // (defaults/changed), so it is set again after a restart.
 //
+// A save to the keyboard (an Apply) that fails after the configuration
+// loaded sets State.Owed, kept in the folder as well (defaults/owed).
+// Commander then tries it again by itself once the loop reports the
+// keyboard in use: at once for the first try, and later ones only when the
+// last Apply began at least 1, 5 and then 15 minutes before. An Apply that
+// works ends it, and so does the rest.
+//
 // A request is looked at when Serve comes to carry it out, not when it was
 // asked: keeping the keyboard as it is, and putting the layout back while
 // Commander is on, are dropped when the notice they answer is gone by then.
@@ -173,6 +180,22 @@ type State struct {
 	// switching on and a reload while the keyboard was not in use do not set
 	// it.
 	Reloading bool
+	// Owed is set while a save to the KB7 did not reach it: an Apply asked
+	// for by a save, the tray or Try again failed after the configuration
+	// loaded. Commander does it again by itself once the keyboard answers
+	// (retryOwed). It is kept in the folder (defaults/owed), so it survives
+	// a restart, and it ends with an Apply that works and with the rest.
+	Owed bool
+	// SaveErr says why the last save to the KB7 failed, as one line without
+	// a lead, and NoAnswer that it failed because the keyboard did not
+	// answer: it timed out, was disconnected or was not found. Both are set
+	// with Owed and cleared with it.
+	SaveErr  string
+	NoAnswer bool
+	// SaveFails counts the saves to the KB7 asked for in this process that
+	// failed, the automatic ones left out: the window shows each new one in
+	// its work dialog.
+	SaveFails int
 }
 
 // reloadLimit is how long State.Reloading lasts at most: a keyboard that is
@@ -315,6 +338,9 @@ const (
 	opFactoryReset
 	opSwitchOff
 	opSwitchOn
+	// opRetry is an Apply that Commander asks for by itself, for a save that
+	// is still owed (State.Owed). It is carried out as opApply.
+	opRetry
 )
 
 func (o op) String() string {
@@ -339,6 +365,8 @@ func (o op) String() string {
 		return "switch off the KB7"
 	case opSwitchOn:
 		return "switch on the KB7"
+	case opRetry:
+		return "save to the KB7 again"
 	}
 	return fmt.Sprintf("request %d", int(o))
 }
@@ -443,6 +471,13 @@ type Supervisor struct {
 	// reloadAt is when the last reload that set State.Reloading began. Used
 	// by Serve's goroutine only.
 	reloadAt time.Time
+
+	// retries is how many times Commander tried an owed save again by
+	// itself since the user last asked for one, and triedAt when the last
+	// Apply began, so that the next try waits retryGap. Used by Serve's
+	// goroutine only.
+	retries int
+	triedAt time.Time
 
 	// applyFrom is the profile the keyboard was on when the Apply began and
 	// applyOn the one the Apply left it on, apply.NoProfile: not known. Set
@@ -593,7 +628,9 @@ func (s *Supervisor) Reload() { s.push(opReload) }
 // apply was refused or failed; not when the next request is a stop. Requests
 // made meanwhile wait for it. While State.Changed is set every picture is
 // sent again, and an apply that works ends Changed. At rest nothing is
-// applied: the state then carries RestNote.
+// applied: the state then carries RestNote. An apply that fails after the
+// configuration loaded sets State.Owed, and one that works ends it. It is
+// also the user's Try again, which starts the automatic tries anew.
 func (s *Supervisor) Apply() { s.push(opApply) }
 
 // RestoreDefaults asks Serve to stop the loop and write the defaults to the
@@ -748,12 +785,14 @@ func (s *Supervisor) update(fn func(*State) bool) {
 }
 
 // set replaces the state and reports it. Rest and Changed, with how the rest
-// began and why the keyboard changed, are not part of what is replaced: they
-// stay as they are, so that every state reported carries them.
+// began and why the keyboard changed, and the owed save with why it failed,
+// are not part of what is replaced: they stay as they are, so that every
+// state reported carries them.
 func (s *Supervisor) set(st State) {
 	s.update(func(p *State) bool {
 		st.Rest, st.RestKind = p.Rest, p.RestKind
 		st.Changed, st.ChangedBy = p.Changed, p.ChangedBy
+		st.Owed, st.SaveErr, st.NoAnswer, st.SaveFails = p.Owed, p.SaveErr, p.NoAnswer, p.SaveFails
 		*p = st
 		return true
 	})
@@ -772,6 +811,81 @@ func (s *Supervisor) markChanged(st *State, reason string) {
 	if err := defaults.SetChanged(s.dir, reason); err != nil {
 		s.logf("the changed marker could not be written, so a restart forgets it: %v", err)
 	}
+}
+
+// markOwed sets State.Owed, or ends it with why, and writes that through to
+// the owed marker in the folder, so that the save is still owed after a
+// restart. It must be called from the function given to update. Ending it
+// also forgets why the save failed. A marker that cannot be written is
+// logged: the state is then right until Commander restarts.
+func (s *Supervisor) markOwed(st *State, owed bool, why string) {
+	if st.Owed == owed {
+		return
+	}
+	st.Owed = owed
+	if owed {
+		s.logf("the KB7 does not have the last save yet: Commander writes it once the KB7 answers")
+	} else {
+		st.SaveErr, st.NoAnswer = "", false
+		s.logf("the KB7 no longer waits for a save: %s", why)
+	}
+	if err := defaults.SetOwed(s.dir, owed); err != nil {
+		s.logf("the owed marker could not be written, so a restart forgets it: %v", err)
+	}
+}
+
+// noAnswer reports whether err says that the keyboard did not answer: it
+// timed out, was disconnected or was not found.
+func noAnswer(err error) bool {
+	return errors.Is(err, device.ErrTimeout) || errors.Is(err, device.ErrDisconnected) || errors.Is(err, device.ErrNotFound)
+}
+
+// retryGaps are the least times between the start of the last Apply and an
+// automatic try of an owed save: none for the first try after a save failed,
+// then 1, 5 and 15 minutes, and 15 minutes from then on.
+var retryGaps = []time.Duration{0, time.Minute, 5 * time.Minute, 15 * time.Minute}
+
+// retryGap is the gap before automatic try n+1, n tries having been made.
+func retryGap(n int) time.Duration {
+	return retryGaps[min(n, len(retryGaps)-1)]
+}
+
+// retryOwed asks for an Apply of an owed save when it is due: the save is
+// owed, the loop runs and its last status says the keyboard is in use (it
+// answers), no Apply or work for the defaults runs or waits, Commander uses
+// the keyboard, and retryGap has passed since the last Apply began. It is
+// called by Serve's goroutine after everything Serve waits for, and the loop
+// wakes Serve when it reports the keyboard in use while a save is owed.
+func (s *Supervisor) retryOwed() {
+	if s.off || s.applyDone != nil || s.cur == nil {
+		return
+	}
+	s.smu.Lock()
+	st, r := s.state, s.lastRun
+	s.smu.Unlock()
+	if !st.Owed || st.Rest || st.Phase != Running || r.Profile < 0 || r.Waiting != "" {
+		return
+	}
+	gap := retryGap(s.retries)
+	if s.now().Sub(s.triedAt) < gap {
+		return
+	}
+	s.qmu.Lock()
+	busy := len(s.queue) > 0
+	s.qmu.Unlock()
+	if busy {
+		return // what waits goes first; the try comes after, if still owed
+	}
+	if s.retries == 0 {
+		s.logf("the KB7 answers again: writing the save it does not have yet")
+	} else {
+		s.logf("the KB7 answers and the last try began at least %d min ago: writing the save it does not have yet", int(gap.Minutes()))
+	}
+	s.retries++
+	// Also when the try is dropped, or ends before the Apply begins (the
+	// configuration does not load): the next one waits its gap all the same.
+	s.triedAt = s.now()
+	s.push(opRetry)
 }
 
 // State returns the state as last reported to Options.OnState, its Note
@@ -855,12 +969,17 @@ func (s *Supervisor) checked(changed bool) {
 }
 
 // status takes a status report of the loop. A report that says more than
-// that the loop looks for the keyboard ends State.Reloading.
+// that the loop looks for the keyboard ends State.Reloading. A report of the
+// keyboard in use while a save is owed wakes Serve, which may try it again
+// (retryOwed).
 func (s *Supervisor) status(rs run.Status) {
 	s.update(func(st *State) bool {
 		s.lastRun = rs
 		if st.Phase != Running {
 			return false
+		}
+		if st.Owed && rs.Profile >= 0 && rs.Waiting == "" {
+			s.wakeUp()
 		}
 		back := st.Reloading && rs.Waiting != "keyboard"
 		if st.Run == rs && !back {
@@ -961,9 +1080,27 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 	if reason != "" {
 		s.logf("the KB7 did not have your Commander settings when Commander last ran (%s); no choice was made yet", reason)
 	}
+	owed, err := defaults.Owed(s.dir)
+	if err != nil {
+		// A marker that is there says a save is owed; trying it again only
+		// writes what is saved in the folder.
+		s.logf("the owed marker could not be read, so a save counts as owed: %v", err)
+		owed = true
+	}
+	if owed && kind != "" {
+		// Commander stopped using the keyboard after the save failed.
+		s.logf("the KB7 no longer waits for a save: Commander is not using the KB7")
+		if err := defaults.SetOwed(s.dir, false); err != nil {
+			s.logf("the owed marker could not be removed: %v", err)
+		}
+		owed = false
+	} else if owed {
+		s.logf("the KB7 did not have the last save when Commander last ran: Commander writes it once the KB7 answers")
+	}
 	s.update(func(st *State) bool {
 		st.Rest, st.RestKind = rest, kind
 		st.Changed, st.ChangedBy = reason != "", reason
+		st.Owed = owed
 		return false
 	})
 	if s.off {
@@ -1000,6 +1137,7 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 				s.applyEnded(ctx, r)
 			}
 		}
+		s.retryOwed()
 	}
 	return nil
 }
@@ -1042,7 +1180,7 @@ func (s *Supervisor) carryOut(ctx context.Context, o op) {
 			return
 		}
 		s.reload(ctx)
-	case opApply, opPutProfilesBack, opRestoreDefaults, opKeepAsIs, opSaveAgain, opFactoryReset:
+	case opApply, opRetry, opPutProfilesBack, opRestoreDefaults, opKeepAsIs, opSaveAgain, opFactoryReset:
 		if why := s.overtaken(o); why != "" {
 			s.logf("%s", why)
 			return
@@ -1112,6 +1250,15 @@ func (s *Supervisor) overtaken(o op) string {
 	case opPutProfilesBack:
 		if !st.Rest && !st.Changed {
 			return "restore Commander settings: no longer asked for, the KB7 has your Commander settings"
+		}
+	case opRetry:
+		// Asked by Commander itself, for an owed save: not at rest, and not
+		// once a save in between has worked.
+		switch {
+		case st.Rest:
+			return "save to the KB7 again: not carried out, Commander is not using the KB7"
+		case !st.Owed:
+			return "save to the KB7 again: no longer needed, the KB7 has the last save"
 		}
 	}
 	return ""
@@ -1269,7 +1416,7 @@ func (s *Supervisor) loopEnded(ctx context.Context, err error) {
 // opened: the configuration is loaded, so that a mistake in it is still
 // reported, and the state says that it goes on the keyboard later.
 //
-// o is opApply or opPutProfilesBack. PutProfilesBack ends the rest first,
+// o is opApply, opRetry or opPutProfilesBack. PutProfilesBack ends the rest first,
 // once the configuration has loaded, and sends every picture again. An Apply
 // does so too while the keyboard was found changed: the ledger's record of
 // the picture slots cannot be trusted then. That is decided once the loop
@@ -1299,6 +1446,12 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 		s.update(func(st *State) bool { st.Rest, st.RestKind = false, ""; return false })
 	}
 	s.stopLoop()
+	s.triedAt = s.now()
+	if o != opRetry {
+		// Asked for by the user: the automatic tries start from the first
+		// again.
+		s.retries = 0
+	}
 	full := o == opPutProfilesBack || s.changed()
 	s.applyFrom, s.applyOn, s.applyNames = apply.NoProfile, apply.NoProfile, nil
 	if s.resume != nil {
@@ -1333,6 +1486,10 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 // sent, unlike restoring the defaults (defaultsEnded): the keyboard then
 // still holds the defaults, and the error in the state says why nothing was
 // put back.
+//
+// An Apply that worked also ends State.Owed. A save (opApply or opRetry)
+// that failed sets it, with why it failed: the configuration loaded, so the
+// keyboard did not take it, and Commander tries again once it answers.
 func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 	s.applyDone = nil
 	if s.resume != nil && s.applyOn >= 0 {
@@ -1351,14 +1508,26 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 		errMsg = "Could not save to the KB7: " + oneLine(r.err)
 		s.logf("%s", errMsg)
 	}
+	if r.err == nil {
+		s.retries = 0
+	}
 	s.update(func(st *State) bool {
 		// The work is over, also when no new state follows but Stopped.
 		st.Progress = apply.Progress{}
 		switch {
 		case r.err == nil:
 			s.markChanged(st, "")
+			s.markOwed(st, false, "the save worked")
 		case r.op == opPutProfilesBack:
 			s.markChanged(st, defaults.ChangedUnfinished)
+		default:
+			// A save that did not reach the keyboard: what is saved in the
+			// folder is written again once the keyboard answers.
+			s.markOwed(st, true, "")
+			st.SaveErr, st.NoAnswer = oneLine(r.err), noAnswer(r.err)
+			if r.op == opApply {
+				st.SaveFails++
+			}
 		}
 		return false
 	})
@@ -1510,6 +1679,7 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 		case job != SaveAgain:
 			st.Rest, st.RestKind = true, kind
 			s.markChanged(st, "")
+			s.markOwed(st, false, "Commander is not using the KB7")
 		}
 		return false
 	})

@@ -810,6 +810,17 @@ button.chip:hover { color: var(--text); }
   color: var(--text-muted);
 }
 
+/* The end of a save that did not reach the KB7: its sentences in the body
+   size, and Try again and Close under them. */
+.work-fail {
+  margin: 0;
+  font-size: var(--t-body);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.work-acts { margin-top: var(--s4); }
+
 /* The line in the page after the dialog gave up waiting for Commander. */
 .worksilent { margin: 0 0 var(--s3); }
 

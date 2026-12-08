@@ -417,11 +417,33 @@ the KB7`.
   word for word: the heading `Working on the KB7`, the line with the bar,
   which is the progress line unchanged or `One moment` while the work has
   not said how far it is, and under them `Keep the keyboard plugged in.
-  This closes by itself when it is done.` It has no button. It closes by
+  This closes by itself when it is done.` It has no button while it shows
+  the work. It closes by
   itself when the work is done, also when the work failed: the error shows
   where it showed before. Nothing behind it can be clicked or reached with
   the keyboard, Escape does not close it, and Ctrl+S saves nothing
   meanwhile.
+- **A save that did not reach the KB7** (approved on 2026-12-08) is the
+  one end the dialog says itself. When a save to the KB7 that was asked
+  for (a save in the window, the tray's Save to the KB7 or Try again)
+  fails after the configuration loaded, the state's `keyboard.saveFails`
+  grows and `keyboard.owed` is set, and the dialog turns into
+  `Could not save to the KB7. The KB7 did not answer. Your changes are
+  saved in Commander and will be written when the KB7 answers.` with
+  **Try again** and **Close**, the focus on Try again. The middle sentence
+  is for a keyboard that timed out, was disconnected or was not found
+  (`keyboard.noAnswer`); for any other error it is the error in plain
+  words (`keyboard.saveError` without the call names). The device's name
+  in these texts is the KB7's entry among the state's devices. Try again
+  makes the `saveToKB7` call, the request of the tray's Save to the KB7,
+  and the dialog waits again; Close, or Escape, lets go of the window,
+  also while the KB7 is still away after the save. A try Commander makes
+  by itself shows the dialog as any work and does not turn it into this
+  end. Until the save is on the KB7, its page shows the notice
+  `Not on the KB7 yet. Commander writes it as soon as the KB7 answers.`
+  with **Try again**, in the bar of the notice of a changed keyboard,
+  which wins when both apply. How Commander tries again is in
+  `internal/supervisor` (`retryOwed`).
 - **It follows the state.** The dialog is up while the phase of the state
   is `applying`, whoever started the work: a save, the Defaults tab, the
   notice, or the tray menu while the window is open. A window opened during
