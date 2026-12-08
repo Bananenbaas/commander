@@ -84,11 +84,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 - The DisplayPad's page says one thing about the Base Camp service, in one
-  place. While the service has the DisplayPad, the notice says so in
-  orange and offers the switch; the separate banner about Base Camp and
-  the line at the bottom of the page are gone, and how a switch ended
-  stands in the notice. On the DisplayPad and the G703, what the switch
-  does is on the "?" of the notice, on hover.
+  place: one short sentence with the "?" and the switch beside it. It says
+  that the service runs, that it has taken the DisplayPad (in orange), or
+  that it is switched off. What that means and what the switch does is on
+  the "?", on hover. The separate banner about Base Camp, the line at the
+  bottom of the page and the line after a switch that worked are gone; a
+  switch that failed says so in the sentence's place. On the G703, what
+  the switch does is on the "?" of its notice as well.
 - Take off the KB7 saves as soon as its question is answered, as Delete
   does. Before, the question only prepared the change and Save had to
   follow it.

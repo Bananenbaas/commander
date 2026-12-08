@@ -2544,7 +2544,7 @@ button.chip:hover { color: var(--text); }
 .mpservice > .pline,
 .mpservice > .note { grid-column: 1; margin: 0; }
 /* The "?" and the switch stay together on one line, in both states. */
-.mpservice > .row { grid-column: 2; grid-row: 1 / span 2; margin: 0; flex-wrap: nowrap; }
+.mpservice > .row { grid-column: 2; grid-row: 1; margin: 0; flex-wrap: nowrap; }
 
 .mpwork > .mpserviceoff,
 .dpage > .tabpanel > .mpserviceoff {
@@ -2556,16 +2556,14 @@ button.chip:hover { color: var(--text); }
 
 .mpserviceoff > .pline { margin: 0; }
 
-/* The notice's text with, under it, how the last switch ended. */
-.mpservice > .mpservicetext { grid-column: 1; min-width: 0; }
-.mpservicetext > p { margin: 0; }
+/* A switch that failed says so in the notice's one line. */
+.mpservice > .pline.error { color: var(--bad); }
 /* The service has taken the device: the notice stands out. */
 .mpservice.mpservicewarn { border-color: var(--warm); }
 
 /* On the DisplayPad's page the strip keeps the room of a card above the
-   tab's content, and the line after a switch stands under the tabs. */
+   tab's content. */
 .dpage > .tabpanel > .mpservice { flex: 0 0 auto; margin: 0 0 var(--card-gap); }
-.dpage > .dpstatus:not([hidden]) { max-width: var(--measure); margin: var(--s3) 0 0; }
 
 /* The stage of the mouse. Its height follows the window's, the same on
    both tabs, so the mouse stands in the same place on each: about 300 px
