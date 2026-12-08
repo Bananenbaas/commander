@@ -87,9 +87,9 @@ func TestGamePagesCards(t *testing.T) {
 		"add(form, nameSec.node, progSec.node, devSec.node, endLine, acts, defaultAsk, deleteNote);",
 		"add(node, bar, problem, form, keptSec.node);",
 		`r.row = el("div", "row gdevice");`,
-		"add(r.row, r.name, r.what, r.count, r.act, r.edit);",
+		"add(r.row, r.name, r.what, r.help, r.count, r.act, r.edit);",
 		`r.what = el("span", "gdevice-what");`,
-		`row.appendChild(el("span", "gdevice-what", text.slice(at + 1)));`,
+		`var what = el("span", "gdevice-what", r.text.slice(at + 1));`,
 		`var keptRow = el("div", "row gkept");`,
 	} {
 		if !strings.Contains(js, want) {
@@ -108,7 +108,7 @@ func TestGamePagesCards(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, want := range []string{
 		".gdevice { min-height: 30px; }",
-		".gdevice-what { flex: 1 1 auto; min-width: 0; }",
+		".gdevice-what { flex: 0 1 auto; min-width: 0; }",
 		".gplace .gfull { margin: var(--s1) 0 0 calc(var(--gname) + var(--s2)); }",
 		".gacts { max-width: var(--measure); margin-top: var(--s4); }",
 		".gdialog .note { margin: 0 0 0 21px; }",

@@ -55,7 +55,7 @@ func TestDefaultProfileTexts(t *testing.T) {
 		`api.call("setDefaultProfile", { id: ed.id, version: str(ed.saved.version) })`,
 		`api.onSaved(oldId, "desktop");`,
 		// The rows that fall back to the default profile name it.
-		`return namedDesktop(row, deskName());`,
+		`return { text: namedDesktop(row, deskName()), help: namedDesktop(rowHelp[row] || "", deskName()) };`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("games.js lacks %s", want)

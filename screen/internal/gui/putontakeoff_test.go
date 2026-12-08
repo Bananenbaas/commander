@@ -13,8 +13,8 @@ import (
 func TestPlaceTexts(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")
 	for _, want := range []string{
-		`return device + " ` + jsDot + ` own profile";`,
-		`return device + " ` + jsDot + ` " + def + "'s profile";`,
+		`return device + " ` + jsDot + ` Uses this profile's settings";`,
+		`return device + " ` + jsDot + ` Uses " + def + "'s settings";`,
 		`return n + " of " + max + " profiles in use";`,
 		`return "Take off the " + device;`,
 		`return "Put on the " + device;`,
@@ -116,7 +116,7 @@ func TestTakeOffDialogWiring(t *testing.T) {
 // TestPlaceTextsThatGo: the texts of "Texts that go" that this step
 // replaces are nowhere in the window: the KB7's "(don't switch)" choice,
 // the slot choices, and the KB7 Profile tab's slot and users. The G703's
-// row keeps its "(don't switch)" until the G703 is measured.
+// row says "Not affected" until the G703 is measured.
 func TestPlaceTextsThatGo(t *testing.T) {
 	games := page(t, "games.js")
 	for _, gone := range []string{
@@ -126,8 +126,8 @@ func TestPlaceTextsThatGo(t *testing.T) {
 			t.Errorf("games.js still has %s", gone)
 		}
 	}
-	if n := strings.Count(games, "(don't switch)"); n != 1 || !strings.Contains(games, `var G703_ROW = "G703 `+jsDot+` (don't switch)";`) {
-		t.Errorf("games.js has \"(don't switch)\" %d times, want once, in the G703's row", n)
+	if strings.Contains(games, "(don't switch)") || !strings.Contains(games, `var G703_ROW = "G703 `+jsDot+` Not affected";`) {
+		t.Errorf("games.js still has \"(don't switch)\", or lacks the G703's row")
 	}
 	prof := page(t, "profile.js")
 	for _, gone := range []string{"Used by: ", "No game profile uses this profile.", `"Slot "`, "usedBy", "slotLine"} {

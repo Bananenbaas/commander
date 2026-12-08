@@ -12,10 +12,14 @@
   var DEFAULT_LINE = "This is the default profile. It shows when no game runs, and a new game profile starts as a copy of it.";
   var MAKE_DEFAULT = "Make this the default profile";
   // The rows of the devices that have no choice here, under the KB7's.
-  var PAD_DESKTOP = "DisplayPad \u00b7 Desktop's buttons";
-  var PAD_DESKTOP_NONE = "DisplayPad \u00b7 Desktop's buttons (Desktop has none yet)";
-  var PAD_OWN = "DisplayPad \u00b7 own buttons";
-  var G703_ROW = "G703 \u00b7 (don't switch)";
+  var PAD_DESKTOP = "DisplayPad \u00b7 Uses Desktop's buttons";
+  var PAD_DESKTOP_NONE = "DisplayPad \u00b7 Uses Desktop's buttons (none yet)";
+  var PAD_OWN = "DisplayPad \u00b7 Uses this profile's buttons";
+  var G703_ROW = "G703 \u00b7 Not affected";
+  // What a row means, shown on hover behind the row's "?".
+  var PAD_OWN_HELP = "The DisplayPad shows this profile's buttons when the profile is active.";
+  var PAD_DESKTOP_HELP = "This profile has no DisplayPad buttons, so the DisplayPad shows Desktop's.";
+  var G703_HELP = "The G703 keeps its current settings when this profile is active.";
 
   // Draft logic: plain functions, no page involved.
 
@@ -82,11 +86,37 @@
   // the device's name as the window shows it, def the default profile's.
   // No text names a device by itself.
   function ownLine(device) {
-    return device + " \u00b7 own profile";
+    return device + " \u00b7 Uses this profile's settings";
+  }
+
+  function ownHelp(device) {
+    return "This profile is stored on the " + device + ". The " + device + " switches to it when the profile is active.";
+  }
+
+  function defaultHelp(device, def) {
+    return "This profile isn't stored on the " + device + ", so the " + device + " stays on " + def + ".";
+  }
+
+  // helpMark is the small "?" behind a row; the row's text carries the
+  // help as its title, and the mark shows it on hover too.
+  function helpMark() {
+    var m = document.createElement("span");
+    m.className = "bstep-q";
+    m.textContent = "?";
+    m.setAttribute("aria-hidden", "true");
+    return m;
+  }
+
+  // setHelp puts the help text on a row's text and on its mark.
+  function setHelp(what, mark, text) {
+    if (what.title !== text) {
+      what.title = text;
+      mark.title = text;
+    }
   }
 
   function defaultLine(device, def) {
-    return device + " \u00b7 " + def + "'s profile";
+    return device + " \u00b7 Uses " + def + "'s settings";
   }
 
   function inUseLine(n, max) {
@@ -168,6 +198,11 @@
   // profile's while it has none either ("Desktop" in the texts names the
   // default profile, namedDesktop).
   var padRows = { "own": PAD_OWN, "desktop": PAD_DESKTOP, "desktop-none": PAD_DESKTOP_NONE };
+  var rowHelp = {};
+  rowHelp[PAD_OWN] = PAD_OWN_HELP;
+  rowHelp[PAD_DESKTOP] = PAD_DESKTOP_HELP;
+  rowHelp[PAD_DESKTOP_NONE] = PAD_DESKTOP_HELP;
+  rowHelp[G703_ROW] = G703_HELP;
 
   // deviceRows are the plain rows under the KB7's: the DisplayPad's, for a
   // game profile other than the default profile from the gameProfile answer's
@@ -680,6 +715,7 @@
       r.row.setAttribute("role", "group");
       r.name = el("span", "gdevice-name");
       r.what = el("span", "gdevice-what");
+      r.help = helpMark();
       r.count = el("span", "gcount");
       r.act = btn("", "bsmall", function () {
         if (r.p && typeof placeOf(ed.draft, r.p.id) === "number") {
@@ -695,7 +731,7 @@
           api.openProfile(n);
         }
       });
-      add(r.row, r.name, r.what, r.count, r.act, r.edit);
+      add(r.row, r.name, r.what, r.help, r.count, r.act, r.edit);
       // Text 11, after Put on with every place in use.
       r.full = el("p", "note gfull");
       r.full.setAttribute("role", "status");
@@ -846,6 +882,7 @@
         var at = text.indexOf(" \u00b7 ");
         setText(r.name, text.slice(0, at));
         setText(r.what, text.slice(at + 1));
+        setHelp(r.what, r.help, on ? ownHelp(p.name) : defaultHelp(p.name, deskName()));
         setText(r.count, inUseLine(inUse(p, on), p.max));
         r.row.setAttribute("aria-label", p.name);
         var act = on ? takeOffText(p.name) : putOnText(p.name);
@@ -911,17 +948,23 @@
         return false;
       };
       var rows = deviceRows(ed.saved, ed.desktop, listed).map(function (row) {
-        return namedDesktop(row, deskName());
+        return { text: namedDesktop(row, deskName()), help: namedDesktop(rowHelp[row] || "", deskName()) };
       });
       devSec.node.hidden = holders === 0 && rows.length === 0;
       var shape = JSON.stringify(rows);
       if (shape !== otherShape) {
         otherShape = shape;
-        otherRows.replaceChildren.apply(otherRows, rows.map(function (text) {
-          var at = text.indexOf(" \u00b7 ");
+        otherRows.replaceChildren.apply(otherRows, rows.map(function (r) {
+          var at = r.text.indexOf(" \u00b7 ");
           var row = el("div", "row gdevice");
-          row.appendChild(el("span", "gdevice-name", text.slice(0, at)));
-          row.appendChild(el("span", "gdevice-what", text.slice(at + 1)));
+          row.appendChild(el("span", "gdevice-name", r.text.slice(0, at)));
+          var what = el("span", "gdevice-what", r.text.slice(at + 1));
+          row.appendChild(what);
+          if (r.help) {
+            var mark = helpMark();
+            setHelp(what, mark, r.help);
+            row.appendChild(mark);
+          }
           return row;
         }));
       }

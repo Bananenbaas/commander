@@ -270,10 +270,14 @@ func TestPadServiceCalls(t *testing.T) {
 // approved on 2026-12-02 (the one for Desktop without
 // buttons in docs/design/switching-game-profiles.md).
 var gameDeviceRows = []string{
-	`"DisplayPad ` + jsDot + ` Desktop's buttons"`,
-	`"DisplayPad ` + jsDot + ` Desktop's buttons (Desktop has none yet)"`,
-	`"DisplayPad ` + jsDot + ` own buttons"`,
-	`"G703 ` + jsDot + ` (don't switch)"`,
+	`"DisplayPad ` + jsDot + ` Uses Desktop's buttons"`,
+	`"DisplayPad ` + jsDot + ` Uses Desktop's buttons (none yet)"`,
+	`"DisplayPad ` + jsDot + ` Uses this profile's buttons"`,
+	`"G703 ` + jsDot + ` Not affected"`,
+	// What a row means, behind its "?" (approved 2026-12-08).
+	`"The DisplayPad shows this profile's buttons when the profile is active."`,
+	`"This profile has no DisplayPad buttons, so the DisplayPad shows Desktop's."`,
+	`"The G703 keeps its current settings when this profile is active."`,
 }
 
 // TestGameProfileDeviceRows: the DisplayPad's row for every game profile,
@@ -293,7 +297,7 @@ func TestGameProfileDeviceRows(t *testing.T) {
 		`if (listed("displaypad") && padRows.hasOwnProperty(pad)) {`,
 		`if (listed("g703")) {`,
 		`var row = el("div", "row gdevice");`,
-		`row.appendChild(el("span", "gdevice-name", text.slice(0, at)));`,
+		`row.appendChild(el("span", "gdevice-name", r.text.slice(0, at)));`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("games.js lacks %s", want)

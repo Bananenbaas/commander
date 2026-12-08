@@ -2330,7 +2330,12 @@ button.chip:hover { color: var(--text); }
   font: 600 var(--t-body) var(--sans);
 }
 
-.gdevice-what { flex: 1 1 auto; min-width: 0; }
+.gdevice-what { flex: 0 1 auto; min-width: 0; }
+
+/* The "?" behind what a row says; it takes the room that is left, so the
+   count and the buttons stay at the row's right end. */
+.gdevice-what[title] { cursor: help; }
+.gdevice > .bstep-q { flex: 0 0 auto; margin-left: 0; margin-right: auto; cursor: help; }
 
 .gdevice + .gdevice,
 .gplace + .gplace,

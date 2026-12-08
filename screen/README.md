@@ -257,7 +257,7 @@ lighting").
 program: pick one of the running programs, with Refresh, or choose its file;
 Windows' own programs are left out of the list) and **What each device does**.
 A game profile is on the KB7 at a place of its own, or not on it. Its KB7 row
-says which ("KB7 · own profile", or "KB7 · Desktop's profile" with the
+says which ("KB7 · Uses this profile's settings", or "KB7 · Uses Desktop's settings" with the
 default profile's name), how many of the KB7's places are in use ("3 of 5
 profiles in use"), and has **Take off the KB7** or **Put on the KB7**. Take
 off asks first ("Take Elite off the KB7? Its settings for the KB7 are kept in
@@ -295,7 +295,7 @@ and cannot be deleted. Its page has **Name** like every game profile, so it
 can be renamed; the name is checked the same way (not empty, not the name of
 another game profile), and it stays the default profile. Under its cards it
 says "This is the default profile. It shows when no game runs, and a new game
-profile starts as a copy of it." Its DisplayPad row says "own buttons": the
+profile starts as a copy of it." Its DisplayPad row says "Uses this profile's buttons": the
 default profile always shows its own. Another game profile that is on the KB7
 has **Make this the default profile**, which asks first ("Make Elite the default
 profile? It shows when no game runs, and Desktop becomes an ordinary game

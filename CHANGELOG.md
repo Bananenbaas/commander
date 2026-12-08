@@ -83,6 +83,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   opens the page on GitHub for a new issue in the browser.
 
 ### Changed
+- A game profile's page says what each device does in plain words: "Uses
+  this profile's settings" or "Uses Desktop's settings" for the KB7 (with
+  the default profile's name), "Uses this profile's buttons" or "Uses
+  Desktop's buttons" for the DisplayPad, and "Not affected" for the G703.
+  Before, the rows said "own profile", "own buttons" and "(don't
+  switch)". A small "?" behind each row explains it on hover.
 - The log says at once when the KB7 stops answering the lighting stream
   (two sets in a row without an answer) and writes the trace of the
   minutes before it; before, only a count followed a minute later. It

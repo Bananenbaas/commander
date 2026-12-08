@@ -166,16 +166,16 @@ the KB7's size).
   while the sidebar lists the DisplayPad, and the G703's for every game
   profile while the sidebar lists the G703. For a game profile other than
   Desktop the `gameProfile` call says which DisplayPad row (`displaypad`:
-  `own` or `desktop`); Desktop's row is always "own buttons", as Desktop
+  `own` or `desktop`); Desktop's row is always "Uses this profile's buttons", as Desktop
   always shows its own.
 - The DisplayPad page keeps the grid of such a game profile empty and
   editable (adding a button gives it its own) and shows a note under it.
 
 | Place | Text |
 |---|---|
-| Game profile page, DisplayPad row | DisplayPad · Desktop's buttons |
-| Game profile page, DisplayPad row | DisplayPad · own buttons |
-| Game profile page, G703 row | G703 · (don't switch) |
+| Game profile page, DisplayPad row | DisplayPad · Uses Desktop's buttons |
+| Game profile page, DisplayPad row | DisplayPad · Uses this profile's buttons |
+| Game profile page, G703 row | G703 · Not affected |
 | DisplayPad page, game profile without buttons of its own | No buttons of its own yet. The DisplayPad shows Desktop's buttons while this game profile is active. |
 
 ## The Base Camp service (2026-12-08)

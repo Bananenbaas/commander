@@ -159,8 +159,8 @@ the default profile, `{n}` and `{max}` numbers that the device's module gives.
 | 3 | Profile page, the default profile, under the cards | This is the default profile. It shows when no game runs, and a new game profile starts as a copy of it. |
 | 4 | Profile page, any other profile, button | Make this the default profile |
 | 5 | Question for 4 | Make {name} the default profile? It shows when no game runs, and {default} becomes an ordinary game profile. |
-| 6 | "What each device does", device row, on the device | {device} · own profile |
-| 7 | The same row, not on the device | {device} · {default}'s profile |
+| 6 | "What each device does", device row, on the device | {device} · Uses this profile's settings |
+| 7 | The same row, not on the device | {device} · Uses {default}'s settings |
 | 8 | In the row | {n} of {max} profiles in use |
 | 9 | Button in the row, on the device | Take off the {device} |
 | 10 | Button in the row, not on the device | Put on the {device} |
