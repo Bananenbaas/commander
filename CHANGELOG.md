@@ -139,6 +139,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   and Files shows the paths
   over the full width. In a narrow window the cards stand under each other
   as before. No text and no option changed or moved.
+- KB7 Mixer, Profile, Screen and Defaults, G703 Pointer and Defaults, and
+  the DisplayPad's Screen tab: the cards of the redesign, its seventh
+  step. Each card holds its own buttons, lines and questions, where they
+  stood under it; the Mixer shows System volume and Programs as two cards,
+  and the G703's Pointer has a card for each setting. Removing a DPI level
+  is a small red text. No text and no option changed or moved.
 - The active game profile also shows without the KB7: the DisplayPad
   reports it too, so the sidebar and the status in the sidebar follow the game
   that runs while the KB7 is unplugged, switched off or not there.
