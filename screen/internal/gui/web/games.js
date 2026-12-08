@@ -679,7 +679,7 @@
       r.row = el("div", "row gdevice");
       r.row.setAttribute("role", "group");
       r.name = el("span", "gdevice-name");
-      r.what = el("span", "");
+      r.what = el("span", "gdevice-what");
       r.count = el("span", "gcount");
       r.act = btn("", "bsmall", function () {
         if (r.p && typeof placeOf(ed.draft, r.p.id) === "number") {
@@ -921,7 +921,7 @@
           var at = text.indexOf(" \u00b7 ");
           var row = el("div", "row gdevice");
           row.appendChild(el("span", "gdevice-name", text.slice(0, at)));
-          row.appendChild(el("span", "", text.slice(at + 1)));
+          row.appendChild(el("span", "gdevice-what", text.slice(at + 1)));
           return row;
         }));
       }

@@ -49,6 +49,67 @@ func TestProfileCardHoldsItsActions(t *testing.T) {
 	}
 }
 
+// TestGamePagesCards keeps the game profile pages and New as
+// docs/design/window-redesign.md has them built in step 7: the cards Name,
+// Switch to this when and What each device does in that order, the line
+// under them, Make this the default profile with Delete as the small red
+// text, the question under them, and on New the card of the kept game
+// profiles; each device's row a label column, what it does, and the rest
+// at its right end; the two dialogs in the work dialog's look.
+func TestGamePagesCards(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")
+	for _, want := range []string{
+		`var nameSec = section("Name");`,
+		`var progSec = section("Switch to this when");`,
+		`var devSec = section("What each device does");`,
+		`var keptSec = section(LOAD_KEPT);`,
+		`var endLine = el("p", "gline");`,
+		`var acts = el("div", "row gacts");`,
+		`var defaultBtn = btn(MAKE_DEFAULT, "bsmall", function () {`,
+		`var deleteBtn = btn("Delete", "bsmall danger", function () {`,
+		`var defaultAsk = el("div", "banner ask");`,
+		`var defaultAskGo = btn(MAKE_DEFAULT, "btn primary", function () {`,
+		"add(form, nameSec.node, progSec.node, devSec.node, endLine, acts, defaultAsk, deleteNote);",
+		"add(node, bar, problem, form, keptSec.node);",
+		`r.row = el("div", "row gdevice");`,
+		"add(r.row, r.name, r.what, r.count, r.act, r.edit);",
+		`r.what = el("span", "gdevice-what");`,
+		`row.appendChild(el("span", "gdevice-what", text.slice(at + 1)));`,
+		`var keptRow = el("div", "row gkept");`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("games.js lacks %s", want)
+		}
+	}
+	for want, n := range map[string]int{
+		`el("dialog", "work gdialog");`: 2,
+		`el("h2", "work-title");`:       2,
+		`el("div", "row bacts");`:       2,
+	} {
+		if got := strings.Count(js, want); got != n {
+			t.Errorf("games.js has %s %d times, want %d", want, got, n)
+		}
+	}
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		".gdevice { min-height: 30px; }",
+		".gdevice-what { flex: 1 1 auto; min-width: 0; }",
+		".gplace .gfull { margin: var(--s1) 0 0 calc(var(--gname) + var(--s2)); }",
+		".gacts { max-width: var(--measure); margin-top: var(--s4); }",
+		".gdialog .note { margin: 0 0 0 21px; }",
+		".bcheck input { margin: 0; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+	for _, gone := range []string{".gedit .banner.ask", ".gkept { gap"} {
+		if strings.Contains(css, gone) {
+			t.Errorf("app.css still has %s", gone)
+		}
+	}
+}
+
 // TestScreenLineInItsCard keeps the KB7's Screen tab one card: the choice,
 // its explanation and the line after a save under each other.
 func TestScreenLineInItsCard(t *testing.T) {

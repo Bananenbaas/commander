@@ -1344,12 +1344,13 @@ button.chip:hover { color: var(--text); }
    the question as its heading, the box with its line under it, and the
    answers. */
 .gdialog .bcheck { display: flex; }
-.gdialog .note { margin: 2px 0 0 26px; }
+.gdialog .note { margin: 0 0 0 21px; }
 .gdialog .bacts { margin-top: var(--s4); }
 
 /* Load a kept game profile, on the page of New: the kept game profiles as
-   small buttons by name. */
-.gkept { gap: var(--s2); }
+   small buttons by name, or the line that there are none right under the
+   heading. */
+.gkept[hidden] + .note { margin-top: 0; }
 
 .bstage .note,
 .bcard .note { overflow-wrap: anywhere; }
@@ -1633,6 +1634,9 @@ button.chip:hover { color: var(--text); }
 
 .bcheck input,
 .brange { accent-color: var(--accent); }
+
+/* The box starts where the column starts, as the labels over it do. */
+.bcheck input { margin: 0; }
 
 .bcheck input:disabled + span { color: var(--text-muted); }
 
@@ -2302,31 +2306,43 @@ button.chip:hover { color: var(--text); }
 
 .gprogram { flex: 1 1 220px; min-width: 0; }
 
+/* What each device does: a row per device, its name in a label column,
+   what it does, and at the row's right end the count of its places in use
+   with Put on or Take off and Edit. Every row has the height of a small
+   button, so the rows keep one pitch with or without buttons. */
+.gedit { --gname: 96px; }
+
+.gdevice { min-height: 30px; }
+
 .gdevice-name {
-  min-width: 96px;
+  flex: 0 0 auto;
+  min-width: var(--gname);
   font: 600 var(--t-body) var(--sans);
 }
 
-.gdevices .gdevice { margin-top: var(--s3); }
+.gdevice-what { flex: 1 1 auto; min-width: 0; }
 
-/* A device that holds game profiles: whether this one is on it, the count
-   of its places in use, and the button that puts it on or takes it off. */
-.gplace + .gplace { margin-top: var(--s3); }
+.gdevice + .gdevice,
+.gplace + .gplace,
+.gplaces:not([hidden]) + .gdevices { margin-top: var(--s3); }
+
 .gcount {
   font-size: var(--t-note);
   color: var(--text-muted);
 }
-.gplace .gfull { margin: var(--s2) 0 0; }
+
+/* The line under a row that cannot be put on, under what the row says. */
+.gplace .gfull { margin: var(--s1) 0 0 calc(var(--gname) + var(--s2)); }
 
 .gline {
+  max-width: var(--measure);
   margin: var(--s3) 0 0;
   font-size: var(--t-note);
   color: var(--text-muted);
 }
 
+/* Make this the default profile, and Delete at the right edge. */
 .gacts { max-width: var(--measure); margin-top: var(--s4); }
-
-.gedit .banner.ask { max-width: var(--measure); }
 
 /* Mixer tab: the line about the KB7's mixer page over two cards, System
    volume and Programs, each a row per volume. */
