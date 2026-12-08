@@ -718,7 +718,7 @@ own content security policy in force, a stand-in for Commander whose
 button pictures were drawn by Commander's own renderer) of 25 states: the
 KB7 with nothing selected, a button selected, a button with seven steps of
 every kind, a selected step, the menu of Add step, a recording, the "Copy
-to..." dialog, an unsaved change, Own picture; the DisplayPad with nothing
+to..." dialog, an unsaved change, Custom picture; the DisplayPad with nothing
 selected, a button selected, a button with an own picture, and the Screen
 tab with a picture for a locked PC.
 
@@ -877,10 +877,10 @@ for each game profile (`docs/design/one-profile.md`). No call, no state, no
 file and no text changed; every control kept its card, its order and its
 place in the order of the focus.
 
-- The cards. Name, "Switch to this when" and "What each device does" are
+- The cards. Name, "Linked program" and "What each device does" are
   cards of fields with their heading inside, at most 760 px wide; on New
   "Load a kept game profile" follows them. The default profile's page has
-  no "Switch to this when", as before. The labels, fields and hints are the
+  no "Linked program", as before. The labels, fields and hints are the
   ones of the other pages: "Short name" over its field, its hint under it.
 - What each device does. Each row has the device's name in a label column
   of 96 px, what the device does in the rest of the row, and at the row's

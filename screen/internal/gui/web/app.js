@@ -2194,7 +2194,7 @@
       if (app.busy.batteryTray) {
         how.setAttribute("aria-busy", "true");
       }
-      [[false, "Commander's icon"], [true, "Its own icon"]].forEach(function (o) {
+      [[false, "Commander's icon"], [true, "Separate icon"]].forEach(function (o) {
         var b = el("button", "", o[1]);
         b.type = "button";
         b.setAttribute("data-key", "batteryOwnIcon:" + (o[0] ? "own" : "commander"));

@@ -102,7 +102,7 @@ again after 5 s; nothing else is sent to it meanwhile.
 | Not connected | DisplayPad not connected. |
 | Screen tab heading | Brightness |
 | Screen tab explanation | The brightness of the twelve screens. This applies to all game profiles. |
-| Screen tab heading | Picture while the PC is locked |
+| Screen tab heading | Lock screen picture |
 | Screen tab explanation | Shown over all twelve screens while Windows is locked. Without a picture they are black. |
 | Buttons | Choose picture, Remove picture |
 | No picture | No picture chosen yet. |
@@ -176,7 +176,7 @@ the KB7's size).
 | Game profile page, DisplayPad row | DisplayPad · Uses Desktop's buttons |
 | Game profile page, DisplayPad row | DisplayPad · Uses this profile's buttons |
 | Game profile page, G703 row | G703 · Not affected |
-| DisplayPad page, game profile without buttons of its own | No buttons of its own yet. The DisplayPad shows Desktop's buttons while this game profile is active. |
+| DisplayPad page, game profile without buttons of its own | This profile has no buttons yet. The DisplayPad shows Desktop's buttons while it's active. |
 
 ## The Base Camp service (2026-12-08)
 

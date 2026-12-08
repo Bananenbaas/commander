@@ -9,7 +9,7 @@ import (
 
 // TestDesktopPageHasName: Desktop's page shows the card "Name" as every
 // game profile's page does, saved and refused the same way, and is headed
-// by Desktop's name; "Switch to this when" and Delete stay away, as nothing
+// by Desktop's name; "Linked program" and Delete stay away, as nothing
 // starts Desktop and it cannot be removed.
 func TestDesktopPageHasName(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")

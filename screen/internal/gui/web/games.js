@@ -662,7 +662,7 @@
         changed();
       }
     });
-    var shortHint = el("p", "note", "For devices with a small screen. Empty means: they show the name. A screen cuts off a name that is too wide.");
+    var shortHint = el("p", "note", "Shown on devices with a small screen. Leave it empty to use the name. A name that's too wide gets cut off.");
     shortHint.id = "gp-short-hint";
     var shortErr = el("p", "note error");
     shortErr.hidden = true;
@@ -670,8 +670,8 @@
     add(shortField, shortLabel, shortIn, shortHint, shortErr);
     add(nameSec.card, nameField, shortField);
 
-    // Switch to this when
-    var progSec = section("Switch to this when");
+    // Linked program
+    var progSec = section("Linked program");
     var progRow = el("div", "row");
     var progIn = el("select", "binput gprogram");
     progIn.id = "gp-program";
@@ -692,7 +692,7 @@
     add(progRow, progIn, refreshBtn, browseBtn);
     var progErr = el("p", "note error");
     progErr.hidden = true;
-    add(progSec.card, progRow, progErr);
+    add(progSec.card, progRow, el("p", "note", "Commander switches to this profile while this program is running."), progErr);
     var progShape = null;
 
     // What each device does: first a row for each device that holds game

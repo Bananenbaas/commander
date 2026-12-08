@@ -1463,7 +1463,7 @@
     lookSeg.setAttribute("aria-label", "Look");
     var styleChoice = el("button", "", "Commander style");
     styleChoice.type = "button";
-    var pictureChoice = el("button", "", "Own picture");
+    var pictureChoice = el("button", "", "Custom picture");
     pictureChoice.type = "button";
     styleChoice.addEventListener("click", function () {
       lookMode = "style";
@@ -1729,7 +1729,7 @@
       resetCrop.disabled = typeof b.pictureZoom !== "number" && typeof b.pictureX !== "number";
     }
 
-    add(pictureBox, el("p", "note", "The title is not drawn on own pictures."), chooseRow, cropBox, pictureErr);
+    add(pictureBox, el("p", "note", "The title isn't shown on a custom picture."), chooseRow, cropBox, pictureErr);
     lookSec.firstChild.id = "bp-look-head";
     // The colors and the symbol, or the own picture, take the card's whole
     // width under the row of the look, so the colors stay one row.

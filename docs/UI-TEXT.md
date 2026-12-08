@@ -30,7 +30,7 @@ has a word for.
   capital ("Restore default settings", not "Restore Default Settings").
   Headings and tabs are shown in capitals by the style; they are written in
   sentence case.
-- British spelling, as the project already uses: color.
+- American spelling: color.
 - No em dash and no en dash. Use a colon, a full stop or "to" (1 to 5).
 - The middle dot `·` only between parts of one status or description line:
   "Running · Desktop", "Saved 29 Nov 2026 · factory settings".
@@ -131,6 +131,31 @@ What is the case, then why if known, then what the user can do, as a
 button or one sentence: "The KB7 no longer has your Commander settings.
 Other software changed it, or it was reset." with "Restore Commander
 settings" and "Keep it as it is".
+
+### Explaining things (2026-12-08)
+
+Three forms, each with one job. A thing gets one of them, never two.
+
+- **A heading** names what is in the card, as a noun: "Linked program",
+  "Screen timeout", "Lock screen picture". Not half a sentence that the
+  control below has to finish ("Switch to this when").
+- **A note** under a field or a row of buttons says what the user needs to
+  know before choosing: what the setting does, and what it applies to. It
+  is always visible and one or two short sentences: "Commander switches to
+  this profile while this program is running."
+- **A "?"** behind a word or a line says what it means, for whoever does
+  not know yet. It shows on hover only, so the page stays quiet: the "?"
+  behind a step's name, behind a row of "What each device does", and in a
+  vendor service notice (there it opens the help page).
+
+A line that says what a device does names the device and uses a verb:
+"Uses this profile's settings", "Uses Desktop's buttons", "Not affected".
+Never "own" without saying whose: "this profile's", "Desktop's", "custom"
+(a picture the user chose) or "separate" (an icon beside Commander's).
+
+Write the sentence as shipped software would, with contractions where
+they read naturally ("isn't", "it's"). Every text must be clear at first
+read to someone who never saw the design.
 
 ### A device page
 

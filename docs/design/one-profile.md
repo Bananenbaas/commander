@@ -155,7 +155,7 @@ the default profile, `{n}` and `{max}` numbers that the device's module gives.
 | # | Where | Text |
 |---|---|---|
 | 1 | Profile page, card "Name", second field | Short name |
-| 2 | Under that field | For devices with a small screen. Empty means: they show the name. A screen cuts off a name that is too wide. |
+| 2 | Under that field | Shown on devices with a small screen. Leave it empty to use the name. A name that's too wide gets cut off. |
 | 3 | Profile page, the default profile, under the cards | This is the default profile. It shows when no game runs, and a new game profile starts as a copy of it. |
 | 4 | Profile page, any other profile, button | Make this the default profile |
 | 5 | Question for 4 | Make {name} the default profile? It shows when no game runs, and {default} becomes an ordinary game profile. |

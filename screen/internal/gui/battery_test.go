@@ -16,7 +16,7 @@ func TestBatterySettingTexts(t *testing.T) {
 		"Battery in the notification area",
 		"Show it as",
 		"Commander's icon",
-		"Its own icon",
+		"Separate icon",
 		"Commander's icon turns into a battery. When something is wrong, the helmet comes back with its warning. Point at it for the exact level.",
 		"Shows a battery icon next to Commander's icon. Windows puts a new icon behind the arrow at first: drag it to the taskbar once. Point at it for the exact level.",
 	} {
@@ -47,7 +47,7 @@ func TestBatterySettingIsWired(t *testing.T) {
 		// icon first, and saves under the same key.
 		`if (chosen) {`,
 		`s.batteryOwnIcon === true`,
-		`[[false, "Commander's icon"], [true, "Its own icon"]]`,
+		`[[false, "Commander's icon"], [true, "Separate icon"]]`,
 		`saveSetting("batteryTray", { batteryOwnIcon: o[0] });`,
 		`own ? BATTERY_OWN_NOTE : BATTERY_MAIN_NOTE`,
 	} {

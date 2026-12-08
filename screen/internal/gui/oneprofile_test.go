@@ -17,7 +17,7 @@ func TestShortNameField(t *testing.T) {
 		`var shortLabel = el("label", "label-caps", "Short name");`,
 		`shortLabel.htmlFor = "gp-short";`,
 		"shortIn.maxLength = MAX_SHORT;",
-		`var shortHint = el("p", "note", "For devices with a small screen. Empty means: they show the name. A screen cuts off a name that is too wide.");`,
+		`var shortHint = el("p", "note", "Shown on devices with a small screen. Leave it empty to use the name. A name that's too wide gets cut off.");`,
 		`shortIn.setAttribute("aria-describedby", "gp-short-hint");`,
 		`setText(shortErr, ed.fieldErrors.shortName || "");`,
 		`shortIn.setAttribute("aria-invalid", "true");`,

@@ -66,7 +66,7 @@ func TestProfileCardLooksLikeTheOthers(t *testing.T) {
 
 // TestGamePagesCards keeps the game profile pages and New as
 // docs/design/window-redesign.md has them built in step 7: the cards Name,
-// Switch to this when and What each device does in that order, the line
+// Linked program and What each device does in that order, the line
 // under them, Make this the default profile with Delete as the small red
 // text, the question under them, and on New the card of the kept game
 // profiles; each device's row a label column, what it does, and the rest
@@ -75,7 +75,7 @@ func TestGamePagesCards(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")
 	for _, want := range []string{
 		`var nameSec = section("Name");`,
-		`var progSec = section("Switch to this when");`,
+		`var progSec = section("Linked program");`,
 		`var devSec = section("What each device does");`,
 		`var keptSec = section(LOAD_KEPT);`,
 		`var endLine = el("p", "gline");`,

@@ -87,7 +87,7 @@
 
     var node = el("div", "pedit");
     var sec = el("section", "section");
-    var heading = el("h2", "", "Turn off screen after");
+    var heading = el("h2", "", "Screen timeout");
     heading.id = "sc-off-label";
     var card = el("div", "card");
     var pick = el("select", "binput");

@@ -83,6 +83,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
   opens the page on GitHub for a new issue in the browser.
 
 ### Changed
+- Headings and notes follow one rule (docs/UI-TEXT.md, Explaining things):
+  a heading names what is in the card, a note under a field says what it
+  does, and a "?" explains a word on hover. "Switch to this when" is now
+  "Linked program" with a note under it, "Turn off screen after" is
+  "Screen timeout", "Picture while the PC is locked" is "Lock screen
+  picture", "Own picture" is "Custom picture" and the battery's "Its own
+  icon" is "Separate icon". The notes under Short name and under a
+  DisplayPad game profile without buttons read more plainly.
 - A game profile's page says what each device does in plain words: "Uses
   this profile's settings" or "Uses Desktop's settings" for the KB7 (with
   the default profile's name), "Uses this profile's buttons" or "Uses

@@ -253,7 +253,7 @@ version refuses that key ("unknown setting"). A stack whose layers are all off
 is an error ("every lighting layer is off; turn one on or remove the
 lighting").
 
-**Game profile pages.** Each game has a page with **Switch to this when** (the
+**Game profile pages.** Each game has a page with **Linked program** (the
 program: pick one of the running programs, with Refresh, or choose its file;
 Windows' own programs are left out of the list) and **What each device does**.
 A game profile is on the KB7 at a place of its own, or not on it. Its KB7 row

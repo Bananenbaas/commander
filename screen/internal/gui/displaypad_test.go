@@ -19,7 +19,7 @@ var padTexts = []string{
 	`"DisplayPad not connected."`,
 	`"Brightness"`,
 	`"The brightness of the twelve screens. This applies to all game profiles."`,
-	`"Picture while the PC is locked"`,
+	`"Lock screen picture"`,
 	`"Shown over all twelve screens while Windows is locked. Without a picture they are black."`,
 	`"Choose picture"`,
 	`"Remove picture"`,
@@ -27,7 +27,7 @@ var padTexts = []string{
 	`"Saved. It goes to the DisplayPad when it is connected."`,
 	`"Could not send the pictures to the DisplayPad. The reason is in the log."`,
 	// Approved 2026-12-02: a game profile without buttons of its own.
-	`"No buttons of its own yet. The DisplayPad shows Desktop's buttons while this game profile is active."`,
+	`"This profile has no buttons yet. The DisplayPad shows Desktop's buttons while it's active."`,
 }
 
 // padServiceTexts are the texts about the Base Camp service on the

@@ -92,7 +92,7 @@ then the setting has a second choice, shown while a device is chosen.
 | Place | Text |
 |---|---|
 | Label | Show it as |
-| Choices | Commander's icon (the default) / Its own icon |
+| Choices | Commander's icon (the default) / Separate icon |
 | Explanation, Commander's icon | Commander's icon turns into a battery. When something is wrong, the helmet comes back with its warning. Point at it for the exact level. |
 | Explanation, its own icon | Shows a battery icon next to Commander's icon. Windows puts a new icon behind the arrow at first: drag it to the taskbar once. Point at it for the exact level. |
 
