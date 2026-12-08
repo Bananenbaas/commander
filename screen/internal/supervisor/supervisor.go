@@ -450,6 +450,10 @@ type Supervisor struct {
 	// by the Apply's goroutine and read once its result has arrived. Work
 	// for the defaults uses them in the same way.
 	applyFrom, applyOn int
+	// applyNames is the profiles the Apply renamed, so that the profile the
+	// loop resumes is logged by its new name. Written by the Apply's
+	// goroutine and read once its result has arrived, as applyOn.
+	applyNames []apply.Rename
 }
 
 // Audio returns the computer's sound that the volume mixer follows, or nil
@@ -1296,7 +1300,7 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 	}
 	s.stopLoop()
 	full := o == opPutProfilesBack || s.changed()
-	s.applyFrom, s.applyOn = apply.NoProfile, apply.NoProfile
+	s.applyFrom, s.applyOn, s.applyNames = apply.NoProfile, apply.NoProfile, nil
 	if s.resume != nil {
 		// Apply may switch profiles: the profile is chosen again, and where
 		// the keyboard is afterward is what the Apply says (applyEnded).
@@ -1333,6 +1337,11 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 	s.applyDone = nil
 	if s.resume != nil && s.applyOn >= 0 {
 		s.resume.Known, s.resume.On = true, byte(s.applyOn)
+	}
+	for _, n := range s.applyNames {
+		if s.resume != nil && n.Profile == s.resume.Profile {
+			s.resumeName = n.Name // the name read before the Apply is gone
+		}
 	}
 	errMsg := ""
 	if r.summary != "" {
@@ -1627,7 +1636,7 @@ func (s *Supervisor) applyButtons(ctx context.Context, cfg *layout.Config, full 
 		s.logf("%s", saved)
 	}
 	rep, err := apply.ApplyOn(ctx, kb, cfg, l, full, access.ProgramRunning, save, s.applyFrom)
-	s.applyOn = rep.On
+	s.applyOn, s.applyNames = rep.On, rep.Renamed
 	err = access.SaveAfter(err, save, access.ErrApplyStopped)
 	for _, p := range rep.Lighting {
 		s.logf("stored lighting written: profile %d", p)

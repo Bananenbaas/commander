@@ -808,7 +808,9 @@ func (l *loop) program() (byte, bool) {
 
 // picked is the game profile switched to by hand (nil for Desktop) and
 // true, or false when there is no such switch, or its game profile is not
-// in the configuration (renamed or deleted since; logged once).
+// in the configuration (deleted since; logged once). A switch found by name
+// is pinned to the game profile's file (gameswitch.Switch.Pin), so it stays
+// on that game profile when it is renamed.
 func (l *loop) picked() (*layout.Game, bool) {
 	p, ok := l.sw.Get()
 	if !ok {
@@ -819,6 +821,7 @@ func (l *loop) picked() (*layout.Game, bool) {
 		l.logOnce(&l.lostMsg, fmt.Sprintf("no game profile is called %q; the game profile stays", p.Name))
 	} else {
 		l.lostMsg = ""
+		l.sw.Pin(p, g)
 	}
 	return g, found
 }

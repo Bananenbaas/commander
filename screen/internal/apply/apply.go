@@ -256,7 +256,9 @@ func where(o ledger.Owner) string {
 // nor written.
 //
 // Then it renames the profiles whose layout has a name that differs from the
-// keyboard's, in one write of report 0x16; see rename.
+// keyboard's, and gives a profile that a game profile no longer uses its
+// factory name back when the ledger says apply named it, in one write of
+// report 0x16; see rename.
 //
 // Apply switches to a profile only to write to it. When it switched and
 // succeeds, it ends on the profile the run command would choose: the first
@@ -354,7 +356,7 @@ func ApplyOn(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Led
 			return rep, err
 		}
 	}
-	if len(lit(cfg)) > 0 || hasNames(cfg) {
+	if len(lit(cfg)) > 0 || hasNames(cfg, l) {
 		ReportProgress(ctx, Progress{Stage: StageStored})
 	}
 	for _, p := range lit(cfg) {
@@ -372,7 +374,7 @@ func ApplyOn(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Led
 	if err := stopped(ctx); err != nil {
 		return rep, err
 	}
-	if err := rename(kb, cfg, &rep); err != nil {
+	if err := rename(kb, cfg, l, &rep); err != nil {
 		return rep, err
 	}
 	if err := stopped(ctx); err != nil {
@@ -390,54 +392,115 @@ func ApplyOn(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Led
 	return rep, s.switchTo(finalProfile(cfg, running))
 }
 
-// hasNames reports whether a layout of cfg names its profile, so that rename
-// has the names table to read.
-func hasNames(cfg *layout.Config) bool {
+// hasNames reports whether rename has the names table to read: a layout of
+// cfg names its profile, or a profile whose name the ledger says apply
+// manages is no longer used (freed).
+func hasNames(cfg *layout.Config, l *ledger.Ledger) bool {
 	for _, p := range cfg.Profiles {
 		if p.Name != "" {
 			return true
 		}
 	}
-	return false
+	return len(freed(cfg, l)) > 0
+}
+
+// FactoryName is the name a factory-fresh keyboard gives profile p:
+// "DEFAULT 01" to "DEFAULT 05".
+func FactoryName(p byte) string { return fmt.Sprintf("DEFAULT %02d", int(p)+1) }
+
+// used returns the profiles cfg uses: those with a layout, and those a game
+// profile is on, also one without a KB7 file.
+func used(cfg *layout.Config) map[byte]bool {
+	out := map[byte]bool{}
+	for _, p := range cfg.Profiles {
+		out[p.Number] = true
+	}
+	if cfg.Desktop != nil && cfg.Desktop.KB7 != nil {
+		out[*cfg.Desktop.KB7] = true
+	}
+	for _, g := range cfg.Games {
+		if g.KB7 != nil {
+			out[*g.KB7] = true
+		}
+	}
+	return out
+}
+
+// freed returns, in ascending order, the profiles whose name the ledger says
+// apply manages and that cfg no longer uses: a game profile that was on it
+// was taken off the KB7, moved to another profile or deleted.
+func freed(cfg *layout.Config, l *ledger.Ledger) []byte {
+	in := used(cfg)
+	var out []byte
+	for _, p := range l.Named() {
+		if !in[p] {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // rename gives every profile whose layout has a name that differs from the
 // keyboard's that name, in one write of report 0x16 (the keyboard holds all
-// five names in it, and the write needs no profile switch). Nothing is read
-// when no layout has a name, and nothing written when every name already
-// matches.
-func rename(kb Keyboard, cfg *layout.Config, rep *Report) error {
-	var named []layout.Profile
+// five names in it, and the write needs no profile switch). A profile that is
+// freed (see freed) gets its factory name back in the same write, so the
+// keyboard no longer shows the name of a game profile that left it. A profile
+// no game profile ever used keeps the name it has. Nothing is read when no
+// layout has a name and no profile is freed, and nothing written when every
+// name already matches.
+//
+// The ledger records every profile a layout names (Name), and forgets a freed
+// profile once its factory name is on the keyboard, and a profile in use
+// whose layout has no name: that name is the keyboard's own.
+func rename(kb Keyboard, cfg *layout.Config, l *ledger.Ledger, rep *Report) error {
+	type want struct {
+		p    byte
+		name string
+	}
+	var wants []want
 	for _, p := range cfg.Profiles {
 		if p.Name != "" {
-			named = append(named, p)
+			wants = append(wants, want{p.Number, p.Name})
+		} else {
+			l.Unname(p.Number)
 		}
 	}
-	if len(named) == 0 {
+	gone := freed(cfg, l)
+	for _, p := range gone {
+		wants = append(wants, want{p, FactoryName(p)})
+	}
+	if len(wants) == 0 {
 		return nil
 	}
-	sort.Slice(named, func(i, j int) bool { return named[i].Number < named[j].Number })
+	sort.Slice(wants, func(i, j int) bool { return wants[i].p < wants[j].p })
 	t, err := kb.ReadNamesTable()
 	if err != nil {
 		return fmt.Errorf("profile names: %w", err)
 	}
+	for _, p := range cfg.Profiles {
+		if p.Name != "" {
+			l.Name(p.Number)
+		}
+	}
 	var done []Rename
-	for _, p := range named {
-		if t.Name(int(p.Number)) == p.Name {
+	for _, w := range wants {
+		if t.Name(int(w.p)) == w.name {
 			continue
 		}
-		if err := t.SetName(int(p.Number), p.Name); err != nil {
-			return profileErr(p.Number, err)
+		if err := t.SetName(int(w.p), w.name); err != nil {
+			return profileErr(w.p, err)
 		}
-		done = append(done, Rename{p.Number, p.Name})
+		done = append(done, Rename{w.p, w.name})
 	}
-	if len(done) == 0 {
-		return nil
+	if len(done) > 0 {
+		if err := kb.WriteNamesTable(t); err != nil {
+			return fmt.Errorf("profile names: %w", err)
+		}
+		rep.Renamed = append(rep.Renamed, done...)
 	}
-	if err := kb.WriteNamesTable(t); err != nil {
-		return fmt.Errorf("profile names: %w", err)
+	for _, p := range gone {
+		l.Unname(p)
 	}
-	rep.Renamed = append(rep.Renamed, done...)
 	return nil
 }
 

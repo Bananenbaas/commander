@@ -275,6 +275,13 @@ short name (its layout was called StarCitizen too), DayZ got
 - A rename changes every "Switch game profile" step that names the old name,
   in the KB7's and the DisplayPad's files. Steps are still matched by name,
   without regard to case.
+- A game profile switched to by hand (chosen on the KB7 or by a step) stays
+  the active one when it is renamed: once found, the switch holds the game
+  profile's file, and is looked up by it first. Before, the loops looked
+  for the old name after the save, logged that no game profile had it, and
+  every device but the KB7 fell back to the default profile. The log line
+  that names the profile the KB7 stays on after an Apply now gives the
+  name the Apply wrote.
 - Duplicate and New on the KB7's page make a game profile without a
   program; Delete there deletes such a game profile and refuses one with a
   program, which is deleted from its own page.
@@ -478,6 +485,21 @@ Differences from the text above:
   Before, the running games decided and the keyboard stayed where it was.
   The end of such a game's program is marked in the trace too, since it
   can now cause a switch.
+- **A freed place.** A place that no game profile uses any more (its game
+  profile was taken off, put on another place or deleted, on its page or
+  on the KB7's page) gets the keyboard's factory name back at the next
+  Apply: `DEFAULT 01` for the first place to `DEFAULT 05` for the fifth, in
+  the one write of the names that Apply makes anyway, logged as any other
+  rename. The ledger (`.kb7screen-state.json`) lists under `named` every
+  place whose name Apply manages, written when Apply finds a game profile's
+  name for it; a place in that list that nothing uses is freed, and leaves
+  the list once its factory name is on the keyboard. A place given to
+  another game profile before the Apply simply gets that one's name. A
+  place Commander never named keeps the name the keyboard has, and so does
+  every place of a ledger without the list, as before. Restoring the
+  defaults, keeping the keyboard as it is and a factory reset empty the
+  list. The buttons of a freed place get their originals back through the
+  ledger, as before; its stored lighting is not written.
 - **New.** The page of New shows the row as the game profile will be
   saved: text 6 with the count when a place is free (it is put on the
   lowest), text 7 when none is. It has no button, as "Make a profile" gives

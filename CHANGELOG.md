@@ -211,6 +211,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
   device switches in Settings. Its G703 known issue is spelled out, as the
   release notes no longer list it.
 
+### Fixed
+- KB7: a place that a game profile leaves, taken off the KB7 or deleted,
+  gets its factory name back (`DEFAULT 01` to `DEFAULT 05`) at the next
+  save to the keyboard. Before, the keyboard kept showing the game
+  profile's name there. A place Commander never named keeps its name.
+- A game profile chosen on the KB7 or by a button's step stays the active
+  one when it is renamed. Before, the sidebar and the DisplayPad fell back
+  to the default profile after the save while the KB7 stayed on the game
+  profile, and the log said that no game profile had the old name.
+
 ## [0.2.0-beta.3] - 2026-12-05
 
 ### Highlights

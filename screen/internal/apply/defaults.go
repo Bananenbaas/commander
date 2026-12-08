@@ -211,6 +211,10 @@ func WriteDefaults(ctx context.Context, kb Keyboard, s *defaults.Snapshot, l *le
 	if err != nil {
 		return rep, err
 	}
+	// The names are the defaults' now, so no profile's name is kb7screen's.
+	for _, p := range l.Named() {
+		l.Unname(p)
+	}
 	if sk, ok := kb.(screenKeyboard); ok && s.Screen != nil {
 		wrote, err := writeScreen(sk, s.Screen)
 		rep.Began = rep.Began || wrote
