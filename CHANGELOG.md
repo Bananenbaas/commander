@@ -223,6 +223,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   release notes no longer list it.
 
 ### Fixed
+- The DisplayPad's buttons: the choices of Add step and a recording no
+  longer lie under Options in a window of the usual size; the page grows
+  and scrolls instead.
+- The save bar is a card like the others, as wide as the page's content,
+  instead of a bar across the window that cut through the sidebar's edge.
 - The battery in the notification area no longer stays "not known" for up
   to five minutes after a wireless device slept at a read: while the level
   is not known it is read again every 20 seconds, and a level the window

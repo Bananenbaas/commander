@@ -818,11 +818,14 @@ button.chip:hover { color: var(--text); }
 .restsaved { margin-top: var(--s3); }
 
 /* The save bar: the one place to save or drop changes, in view at the
-   bottom of every page while something is unsaved. */
+   bottom of every page while something is unsaved. It is a card like the
+   others, as wide as the page's content, and floats above the window's
+   edge at the distance the sidebar keeps. */
 
 .savebar {
+  --savebar-off: calc(var(--s3) - var(--page));
   position: sticky;
-  bottom: calc(var(--page) * -1);
+  bottom: var(--savebar-off);
   z-index: 5;
   display: flex;
   flex-wrap: wrap;
@@ -831,10 +834,12 @@ button.chip:hover { color: var(--text); }
   gap: 12px;
   /* Pushed to the bottom of the page when the page is shorter than the
      window, so the bar is always in the same place. */
-  margin: auto calc(var(--scroll) - var(--page)) calc(var(--page) * -1) calc(var(--page) * -1);
-  padding: var(--s3) calc(var(--page) - var(--scroll)) var(--s3) var(--page);
-  border-top: 1px solid var(--accent);
+  margin: auto 0 var(--savebar-off);
+  padding: var(--s3) var(--card-pad);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-card);
   background: var(--bg-raised);
+  box-shadow: 0 0 0 var(--s3) var(--bg);
 }
 
 .main { display: flex; flex-direction: column; }
@@ -1193,6 +1198,20 @@ button.chip:hover { color: var(--text); }
   .bdock > .bstepcard:has(> .brec:not([hidden])) > .bsteps { max-height: 90px; }
 
   .bdock > .boptcard { flex: 0 0 auto; }
+
+  /* Where the dock is a grid (under the DisplayPad's stage) the same holds
+     for its rows: with the menu or a recording open, the row of When tapped
+     is as high as the card needs, and the dock and the page grow with it,
+     so nothing lies under Options. */
+  @media (max-width: 1399.98px) {
+    .bdev-wide .bbody:has(.bstepcard > .bmenu:not([hidden])),
+    .bdev-wide .bbody:has(.bstepcard > .brec:not([hidden])),
+    .bdev-wide .bdock:has(> .bstepcard > .bmenu:not([hidden])),
+    .bdev-wide .bdock:has(> .bstepcard > .brec:not([hidden])) { flex: 1 0 auto; }
+
+    .bdev-wide .bdock:has(> .bstepcard > .bmenu:not([hidden])),
+    .bdev-wide .bdock:has(> .bstepcard > .brec:not([hidden])) { grid-template-rows: auto auto; }
+  }
 }
 
 /* Room between the dock and the save bar, which lies on the page's
