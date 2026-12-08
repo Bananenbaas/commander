@@ -106,6 +106,9 @@
   var SERVICE_ON = "Switch the service back on";
   var SERVICE_ON_DONE = "The Logitech LampArray Service is on again and starts with Windows.";
   var SERVICE_ON_FAILED = "The service could not be switched back on. Nothing was changed.";
+  // The tooltip and the name of the "?" button in both states, which opens
+  // the section about the service on the help page in the browser.
+  var SERVICE_HELP = "About this service";
   var CYCLE_SLOW = 20; // seconds per color cycle at the slow end of the slider
   var CYCLE_FAST = 1;
   var BREATH_SLOW = 10; // seconds per breath at the slow end of the slider
@@ -1487,7 +1490,7 @@
     function serviceNote() {
       var box = el("div", "card mpservice");
       var row = el("div", "row");
-      row.appendChild(serviceButton("bsmall", SERVICE_OFF, "mp:service:off", false));
+      add(row, helpButton(), serviceButton("bsmall", SERVICE_OFF, "mp:service:off", false));
       add(box, el("p", "pline", SERVICE_RUNNING), row, el("p", "note", SERVICE_OFF_NOTE));
       return box;
     }
@@ -1497,8 +1500,23 @@
     // it. The service has one place on the tab in both states.
     function serviceOffLine() {
       var box = el("div", "card mpservice mpserviceoff");
-      add(box, el("p", "pline", SERVICE_IS_OFF), serviceButton("bsmall", SERVICE_ON, "mp:service:on", true));
+      var row = el("div", "row");
+      add(row, helpButton(), serviceButton("bsmall", SERVICE_ON, "mp:service:on", true));
+      add(box, el("p", "pline", SERVICE_IS_OFF), row);
       return box;
+    }
+
+    // helpButton is the small square "?" of the notice, after its text and
+    // before the switch: the section about the service on the help page
+    // opens in the browser. Commander picks the address from its table;
+    // the page names the device only.
+    function helpButton() {
+      var b = btn("bsmall bicon", "?", "mp:service:help", function () {
+        api.call("serviceHelp", { device: "g703" }).then(null, function () {});
+      });
+      b.title = SERVICE_HELP;
+      b.setAttribute("aria-label", SERVICE_HELP);
+      return b;
     }
 
     // lightingTab is the tab from top to bottom: the notice about the

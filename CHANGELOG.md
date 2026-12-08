@@ -70,7 +70,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
   runs, a Windows service of Mountain Base Camp that also talks to the
   DisplayPad, and offers to switch it off after Windows' permission prompt:
   it stops and no longer starts with Windows. In the same place it can be
-  switched back on. Commander never switches a service by itself.
+  switched back on. Commander never switches a service by itself. The
+  notice names the service as `services.msc` shows it, `BaseCampService`.
+- The notices about a Windows service, on the G703's Lighting tab and on
+  the DisplayPad's page, have a "?" button that opens the service's section
+  of the new page [`docs/vendor-services.md`](docs/vendor-services.md) in
+  the browser: what the service is, what the buttons do, how to do the
+  same by hand, and questions and answers.
+- Help, in the sidebar after Updates and in the tray menu after Open log:
+  opens the page on GitHub for a new issue in the browser.
 
 ### Changed
 - A game profile that is not on the KB7 (before: "(don't switch)") makes

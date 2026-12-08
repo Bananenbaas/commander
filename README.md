@@ -81,7 +81,10 @@ Commander and a maker's program should not drive the same device at the same
 time. While the maker's program runs, Commander leaves that device alone and
 the window says so; it takes the device back when the program has closed.
 How to close each maker's software and keep it from starting by itself is
-in [`docs/VENDOR-SOFTWARE.md`](docs/VENDOR-SOFTWARE.md).
+in [`docs/VENDOR-SOFTWARE.md`](docs/VENDOR-SOFTWARE.md). Some of that
+software installs a Windows service that talks to the device too; what
+Commander says about it and what its buttons do is in
+[`docs/vendor-services.md`](docs/vendor-services.md).
 
 ## Plugins
 

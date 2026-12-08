@@ -937,6 +937,21 @@
     return b;
   }
 
+  // helpItem is the row Help, which is no page: a click makes the openHelp
+  // call, and Commander opens its help address in the browser (for now the
+  // chooser of a new issue on GitHub). The page shown stays as it is, and
+  // the row is never the current one.
+  function helpItem() {
+    var b = el("button", "nav-item");
+    b.type = "button";
+    b.setAttribute("data-key", "nav:help");
+    b.appendChild(el("span", "label", "Help"));
+    b.addEventListener("click", function () {
+      call("openHelp").then(null, function () {});
+    });
+    return b;
+  }
+
   // restSub is the line under the KB7 item while Commander leaves the
   // keyboard alone: kind is "asis" after the keyboard was kept as it is,
   // and the defaults were restored otherwise.
@@ -989,6 +1004,7 @@
     kids.push(el("h2", "", "Commander"));
     kids.push(navItem("settings", "Settings", ""));
     kids.push(navItem("updates", "Updates", str(st.version)));
+    kids.push(helpItem());
     nav.replaceChildren.apply(nav, kids);
   }
 

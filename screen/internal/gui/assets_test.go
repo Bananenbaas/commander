@@ -1222,6 +1222,7 @@ func TestMouseServiceTexts(t *testing.T) {
 		"Switch the service back on",
 		"The Logitech LampArray Service is on again and starts with Windows.",
 		"The service could not be switched back on. Nothing was changed.",
+		"About this service",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {
 			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
@@ -1262,11 +1263,13 @@ func TestMouseServiceOnThePage(t *testing.T) {
 		at += i + len(want)
 	}
 	for _, want := range []string{
-		// The note: the sentence, the button, the sentence under it.
-		`row.appendChild(serviceButton("bsmall", SERVICE_OFF, "mp:service:off", false));`,
+		// The note: the sentence, the "?" and the button, the sentence under
+		// it.
+		`add(row, helpButton(), serviceButton("bsmall", SERVICE_OFF, "mp:service:off", false));`,
 		`add(box, el("p", "pline", SERVICE_RUNNING), row, el("p", "note", SERVICE_OFF_NOTE));`,
-		// Switched off: the line and a small button beside it.
-		`add(box, el("p", "pline", SERVICE_IS_OFF), serviceButton("bsmall", SERVICE_ON, "mp:service:on", true));`,
+		// Switched off: the line, and beside it the "?" and a small button.
+		`add(row, helpButton(), serviceButton("bsmall", SERVICE_ON, "mp:service:on", true));`,
+		`add(box, el("p", "pline", SERVICE_IS_OFF), row);`,
 		// The lines after a switch.
 		`pg.note = on ? SERVICE_ON_DONE : SERVICE_OFF_DONE;`,
 		`pg.error = on ? SERVICE_ON_FAILED : SERVICE_OFF_FAILED;`,
@@ -1276,6 +1279,54 @@ func TestMouseServiceOnThePage(t *testing.T) {
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("mouse.js lacks %s", want)
+		}
+	}
+}
+
+// TestMouseServiceHelp keeps the "?" of the notice in both states: a small
+// square button after the text and before the switch, named and titled
+// "About this service", whose click makes only the serviceHelp call with
+// the device. Commander opens the address of its table (internal/control,
+// serviceHelp); the page names no address.
+func TestMouseServiceHelp(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
+	fn := regexp.MustCompile(`(?s)\n    function helpButton\(\) \{\n.*?\n    \}\n`).FindString(js)
+	if fn == "" {
+		t.Fatal("mouse.js has no function helpButton()")
+	}
+	for _, want := range []string{
+		`var b = btn("bsmall bicon", "?", "mp:service:help", function () {`,
+		`api.call("serviceHelp", { device: "g703" }).then(null, function () {});`,
+		`b.title = SERVICE_HELP;`,
+		`b.setAttribute("aria-label", SERVICE_HELP);`,
+	} {
+		if !strings.Contains(fn, want) {
+			t.Errorf("helpButton lacks %s", want)
+		}
+	}
+	for _, name := range []string{"serviceNote", "serviceOffLine"} {
+		body := regexp.MustCompile(`(?s)\n    function ` + name + `\(\) \{\n.*?\n    \}\n`).FindString(js)
+		at := 0
+		for _, want := range []string{`var row = el("div", "row");`, `add(row, helpButton(), serviceButton("bsmall", SERVICE_`, `add(box, el("p", "pline", SERVICE_`, `row`} {
+			i := strings.Index(body[at:], want)
+			if i < 0 {
+				t.Fatalf("%s lacks %s after the parts before it", name, want)
+			}
+			at += i + len(want)
+		}
+	}
+	for want, n := range map[string]int{
+		`api.call("serviceHelp", { device: "g703" })`: 1,
+		`helpButton(`:  3, // the function and the two states
+		`SERVICE_HELP`: 3,
+	} {
+		if got := strings.Count(js, want); got != n {
+			t.Errorf("mouse.js has %s %d times, want %d", want, got, n)
+		}
+	}
+	for _, bad := range []string{"vendor-services", "github.com", "https://"} {
+		if strings.Contains(js, bad) {
+			t.Errorf("mouse.js contains %s", bad)
 		}
 	}
 }

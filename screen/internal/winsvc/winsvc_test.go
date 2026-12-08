@@ -4,8 +4,12 @@ package winsvc
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
+	"unicode"
 )
 
 // fakeBackend records what it is asked. No test of this package reaches a
@@ -34,8 +38,8 @@ func (f *fakeBackend) On(name string) error {
 // decision, and this test is where it shows.
 func TestTheTable(t *testing.T) {
 	want := []Service{
-		{Name: "logi_lamparray_service", Display: "Logitech LampArray Service", Device: "g703"},
-		{Name: "BaseCampService", Display: "BaseCampService", Device: "displaypad"},
+		{Name: "logi_lamparray_service", Display: "Logitech LampArray Service", Device: "g703", Help: "logitech-lamparray-service"},
+		{Name: "BaseCampService", Display: "BaseCampService", Device: "displaypad", Help: "base-camp-service"},
 	}
 	if got := Known(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("the table is %+v, want %+v", got, want)
@@ -65,6 +69,53 @@ func TestTheTable(t *testing.T) {
 			t.Fatalf("the device %s has two services", s.Device)
 		}
 		seen[s.Device] = true
+	}
+}
+
+// headingAnchor is the anchor GitHub gives a heading of a Markdown file:
+// lower case, spaces as hyphens, and every character but letters, digits,
+// hyphens and underscores left out.
+func headingAnchor(heading string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(strings.TrimSpace(heading)) {
+		switch {
+		case r == ' ':
+			b.WriteRune('-')
+		case r == '-' || r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r):
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// TestHelpPages keeps the help of every service of the table: its address
+// is HelpPage with the service's anchor, and that anchor is a heading of
+// docs/vendor-services.md, the file HelpPage shows.
+func TestHelpPages(t *testing.T) {
+	if HelpPage != "https://github.com/Bananenbaas/commander/blob/main/docs/vendor-services.md" {
+		t.Fatalf("HelpPage is %q", HelpPage)
+	}
+	doc, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "vendor-services.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	anchors := map[string]int{}
+	for _, line := range strings.Split(strings.ReplaceAll(string(doc), "\r\n", "\n"), "\n") {
+		if strings.HasPrefix(line, "#") {
+			anchors[headingAnchor(strings.TrimLeft(line, "#"))]++
+		}
+	}
+	for _, s := range Known() {
+		if s.Help == "" {
+			t.Errorf("%s has no anchor", s.Name)
+			continue
+		}
+		if want := HelpPage + "#" + s.Help; s.HelpURL() != want {
+			t.Errorf("%s: HelpURL %q, want %q", s.Name, s.HelpURL(), want)
+		}
+		if n := anchors[s.Help]; n != 1 {
+			t.Errorf("%s: docs/vendor-services.md has %d headings with the anchor %q, want 1", s.Name, n, s.Help)
+		}
 	}
 }
 
