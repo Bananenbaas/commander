@@ -1567,6 +1567,19 @@ button.chip:hover { color: var(--text); }
 .bstep-unit { color: var(--text-muted); }
 .bstep-acts { display: flex; gap: 4px; }
 
+/* A field with its Browse buttons: they stand beside it, or together
+   under it in a narrow step; the field shrinks first. */
+.bstep-path {
+  display: flex;
+  flex: 1 1 160px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+.bstep-path > .binput.bwide { flex: 1 1 140px; }
+.bstep-browse { display: flex; flex: 0 0 auto; gap: 8px; }
+
 /* Key caps with the cut corner: the line color drawn behind, the face on
    top of it. */
 .bcaps {

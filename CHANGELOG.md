@@ -60,6 +60,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   do: take another game profile off the KB7 first. Both are saved with
   Save, as any change of the page. The default profile is always on the
   KB7. The KB7's page shows the same count under its profiles.
+- Buttons, KB7 and DisplayPad: the step "Start a program" has Browse beside
+  its Program field, and the step "Open" has Browse file and Browse folder
+  beside its field. Each opens a Windows dialog and puts the full path of
+  the program, file or folder chosen in the field, as typing it would;
+  Cancel changes nothing. While the dialog is open the button reads
+  Choosing, and no other dialog opens.
 
 ### Changed
 - A game profile that is not on the KB7 (before: "(don't switch)") makes

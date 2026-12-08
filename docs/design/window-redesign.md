@@ -664,7 +664,10 @@ selected is kept in the page and is not saved.
 - When tapped. The steps as tiles, as the parts of the Lighting tab;
   clicking or tabbing into one selects it, and only the selected step shows
   Up, Down and Remove. A new step is selected. "Add step" and "Record
-  keys" stand under the list.
+  keys" stand under the list. "Start a program" has the small button
+  Browse beside its Program field, "Open" has Browse file and Browse
+  folder beside its field; in a narrow step they stand together under the
+  field.
 - Options. Hold while touched and Hold to confirm side by side where the
   card allows, each with its line, then Flips lighting state.
 - With nothing selected the dock holds one dashed card with "Pick a

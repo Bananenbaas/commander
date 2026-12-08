@@ -935,8 +935,12 @@
 
     var shownPlace = ""; // profile:page:position of the button shown
     var lookMode = "style"; // "style" (Commander style) or "picture" (own picture)
-    var pickBusy = ""; // "symbol", "picture" or "font" while the file dialog is open
+    var pickBusy = ""; // "symbol", "picture", "font" or "step" while a dialog is open
     var pickError = { symbol: "", picture: "", font: "" };
+    // stepPick is the step whose dialog is open, with its call; a dialog
+    // that failed tells it under that step.
+    var stepPick = null;
+    var stepPickError = null;
     var drag = null; // {at, timer} while the title is dragged on the preview
     var rec = null; // the recording that runs: {mode, target}
     var recNoteText = "";
@@ -2287,7 +2291,32 @@
       var num = el("span", "bstep-num", String(i + 1));
       num.setAttribute("aria-hidden", "true");
       var body = el("div", "bstep-body");
-      var row = { node: li, kind: kind, first: null, inputs: {} };
+      var row = { node: li, kind: kind, first: null, inputs: {}, browse: [] };
+      // withBrowse keeps field n together with its small Browse buttons, each
+      // a [text, call] pair, which put the path chosen in a dialog in the
+      // step's field. The buttons stand beside the field, or together under
+      // it when the step is too narrow.
+      function withBrowse(n, field, pairs) {
+        var group = el("span", "bstep-path");
+        var btns = el("span", "bstep-browse");
+        pairs.forEach(function (p) {
+          var b = smallBtn(p[0]);
+          // A press does not focus the button: the focus would select the
+          // step, which narrows it and moves the button away before the
+          // release. The click focuses it instead.
+          b.addEventListener("mousedown", function (e) {
+            e.preventDefault();
+          });
+          b.addEventListener("click", function () {
+            b.focus();
+            browseStep(i, kind, field, p[1]);
+          });
+          row.browse.push({ node: b, text: p[0], call: p[1] });
+          btns.appendChild(b);
+        });
+        add(group, n, btns);
+        return group;
+      }
       function input(cls, label, onInput) {
         var n = el("input", "binput " + cls);
         n.type = "text";
@@ -2339,7 +2368,7 @@
           st.args = splitArgs(v);
         });
         args.placeholder = "Arguments, if any";
-        add(body, prog, args);
+        add(body, withBrowse(prog, "run", [["Browse", "__pickProgram"]]), args);
         row.inputs.run = prog;
         row.inputs.args = args;
         row.first = prog;
@@ -2349,7 +2378,7 @@
           st.open = v;
         });
         target.placeholder = "A website, file or folder";
-        body.appendChild(target);
+        add(body, withBrowse(target, "open", [["Browse file", "__pickFile"], ["Browse folder", "__pickFolder"]]));
         row.inputs.open = target;
         row.first = target;
       } else if (kind === "plugin") {
@@ -2437,6 +2466,64 @@
       return row;
     }
 
+    // busy shows a Browse button of step i while its dialog is open, as
+    // Browse on the game profile page does. Its name is what it reads, with
+    // the step, so two steps of the same kind tell their buttons apart.
+    function busy(b, on, text, i) {
+      var shown = on ? "Choosing" : text;
+      b.textContent = shown;
+      b.setAttribute("aria-label", shown + ", step " + (i + 1));
+      if (on) {
+        b.setAttribute("aria-busy", "true");
+        b.setAttribute("aria-disabled", "true");
+      } else {
+        b.removeAttribute("aria-busy");
+        b.removeAttribute("aria-disabled");
+      }
+    }
+
+    // browseStep asks for a path with a dialog and puts it in field of step
+    // i, as typing it there would. Cancel changes nothing.
+    function browseStep(i, kind, field, call) {
+      var b = selectedButton();
+      if (!b || pickBusy) {
+        return;
+      }
+      var gen = ed.gen;
+      var page = b.page;
+      var position = b.position;
+      pickBusy = "step";
+      stepPick = { step: i, call: call };
+      stepPickError = null;
+      draw();
+      function done() {
+        pickBusy = "";
+        stepPick = null;
+        if (gen === ed.gen) {
+          draw();
+        }
+      }
+      api.call(call).then(function (res) {
+        var path = res && typeof res.path === "string" ? res.path : "";
+        var cur = selectedButton();
+        if (!path || gen !== ed.gen || !cur || cur.page !== page || cur.position !== position ||
+          !cur.steps[i] || stepKind(cur.steps[i]) !== kind) {
+          done();
+          return;
+        }
+        pickBusy = "";
+        stepPick = null;
+        edit("action", function (x) {
+          if (x.steps[i]) {
+            x.steps[i][field] = path;
+          }
+        });
+      }, function (err) {
+        stepPickError = { step: i, text: api.plainError("Could not open the file dialog", err) };
+        done();
+      });
+    }
+
     function drawSteps(b, errs, fresh) {
       var shape = stepsShape(b);
       if (fresh || shape !== stepShape) {
@@ -2474,11 +2561,14 @@
             return [n, n];
           }), str(s.game));
         }
+        row.browse.forEach(function (x) {
+          busy(x.node, !!stepPick && stepPick.step === i && stepPick.call === x.call, x.text, i);
+        });
         showErr(row.err, errs.filter(function (e) {
           return e.field === "action" && e.step === i;
         }).map(function (e) {
           return e.message;
-        }).join("\n"));
+        }).concat(stepPickError && stepPickError.step === i ? [stepPickError.text] : []).join("\n"));
       });
       noSteps.hidden = b.steps.length > 0;
       // A button that is picked starts with its first step selected.
@@ -2553,6 +2643,7 @@
         recNoteText = "";
         setMenu(false);
         pickError = { symbol: "", picture: "", font: "" };
+        stepPickError = null;
         lookMode = b && b.picture ? "picture" : "style";
         // A drag does not carry over to another button.
         if (drag) {
