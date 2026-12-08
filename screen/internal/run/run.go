@@ -294,6 +294,8 @@ type loop struct {
 	ackMissed  int                          // missing acknowledgements since ackSince, not yet logged
 	ackSince   time.Time                    // when the missing acknowledgements were last logged
 	lockHeld   func() bool                  // Deps.LockHeld
+	lockFrom   time.Time                    // when the lock key that is held was first seen held
+	silentSets int                          // lighting sets in a row that got no answer at all
 	lockOn     bool                         // a lock key was held when last asked
 	lockUntil  time.Time                    // nothing is sent before this: lockWait after a lock key was last seen held
 	lockLogged bool                         // a pause for a lock key was logged since the keyboard was opened

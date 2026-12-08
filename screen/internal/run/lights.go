@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/keyboard"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
@@ -31,6 +32,11 @@ const quiet = 2500 * time.Millisecond
 // all the same.
 const lockWait = 250 * time.Millisecond
 
+// silentDump is the number of lighting sets in a row without any answer after
+// which the keyboard counts as having stopped answering the stream: the log
+// says so and the trace is written. One such set alone happens in passing.
+const silentDump = 2
+
 // locked reports whether nothing is to be sent because a lock key is held, or
 // was until less than lockWait ago. The first pause since the keyboard was
 // opened is logged, later ones as a count at most once a minute; which key it
@@ -41,6 +47,14 @@ func (l *loop) locked() bool {
 	}
 	now := l.now()
 	if !l.lockHeld() {
+		if l.lockOn {
+			// In the trace, and in the detailed log, every time: what the
+			// lock keys did shortly before the keyboard stopped answering
+			// is what one wants to read then.
+			held := now.Sub(l.lockFrom).Milliseconds()
+			l.trace.Mark(fmt.Sprintf("lock key released after %dms", held))
+			appdata.Detailf("a lock key was held for %dms: no lighting was sent meanwhile", held)
+		}
 		l.lockOn = false
 		return now.Before(l.lockUntil)
 	}
@@ -48,7 +62,8 @@ func (l *loop) locked() bool {
 	if l.lockOn {
 		return true
 	}
-	l.lockOn = true
+	l.lockOn, l.lockFrom = true, now
+	l.trace.Mark("lock key held: lighting paused")
 	l.lockPauses++
 	if !l.lockLogged {
 		l.lockLogged = true
@@ -264,10 +279,27 @@ func (l *loop) frame(ctx context.Context) {
 // ones as a count at most once a minute.
 func (l *loop) stream(p *proto.LightPayload) (silent bool, err error) {
 	err = l.kb.StreamLights(p)
+	if err == nil {
+		if l.silentSets >= silentDump {
+			l.logf("lighting the keyboard: the keyboard answers again, after %d sets without an answer", l.silentSets)
+		}
+		l.silentSets = 0
+	}
 	if err == nil || errors.Is(err, keyboard.ErrStreamStalled) || !errors.Is(err, device.ErrTimeout) {
 		return false, err
 	}
 	now := l.now()
+	if errors.Is(err, keyboard.ErrStreamSilent) {
+		// The second set in a row without any answer: the keyboard stopped
+		// answering the stream. That is said at once, with the trace of the
+		// minutes before it, and not only in the count a minute later.
+		if l.silentSets++; l.silentSets == silentDump {
+			l.logf("lighting the keyboard: the keyboard stopped answering: %d sets in a row got no answer", silentDump)
+			l.trace.Dump("the keyboard stopped answering the lighting stream")
+		}
+	} else {
+		l.silentSets = 0
+	}
 	l.ackMissed++
 	if !l.ackLogged {
 		l.ackLogged = true

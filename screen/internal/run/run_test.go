@@ -1659,6 +1659,8 @@ func TestStreamErrors(t *testing.T) {
 				h.t.Errorf("polls at %v, want %v", h.pollTimes, want)
 			}
 			h.wantLogged(1, "bank 1 acknowledgement")
+			// The second set in a row without an answer is said at once, once.
+			h.wantLogged(1, "the keyboard stopped answering: 2 sets in a row got no answer")
 		})
 	})
 	t.Run("stalled write", func(t *testing.T) {

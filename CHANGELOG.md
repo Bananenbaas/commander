@@ -83,6 +83,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   opens the page on GitHub for a new issue in the browser.
 
 ### Changed
+- The log says at once when the KB7 stops answering the lighting stream
+  (two sets in a row without an answer) and writes the trace of the
+  minutes before it; before, only a count followed a minute later. It
+  also says when the keyboard answers again. Every pause of the lighting
+  for a held lock key is in the trace, and in the detailed log with how
+  long the key was held.
 - A game profile that is not on the KB7 (before: "(don't switch)") makes
   the KB7 show the default profile while it is active: when its game runs,
   also over a game started before it, and when it is switched to by a
