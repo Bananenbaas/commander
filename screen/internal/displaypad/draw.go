@@ -17,7 +17,7 @@ import (
 
 // KeyPicture draws a button as its key shows it, 102 x 102 and opaque: the
 // part of its own picture its crop chooses, or the KB7's built-in style
-// with its colour, symbol and title, fitted. Both go into the part of the
+// with its color, symbol and title, fitted. Both go into the part of the
 // key inside its rim. The screens show no transparency, so what is not
 // drawn is black. A nil button is a black key.
 func KeyPicture(b *layout.Button) (*image.NRGBA, error) {
@@ -54,7 +54,7 @@ func KeyPicture(b *layout.Button) (*image.NRGBA, error) {
 const Margin = 13
 
 // inset fits img into the part of a key that can be seen: Side minus Margin
-// on every side, centred, on a Side x Side transparent image.
+// on every side, centered, on a Side x Side transparent image.
 func inset(img image.Image) *image.NRGBA {
 	return insetCrop(img, picture.Crop{})
 }

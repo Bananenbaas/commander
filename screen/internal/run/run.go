@@ -33,11 +33,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"unicode"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
@@ -272,6 +275,9 @@ type loop struct {
 	ownEnd   bool               // this loop's poll ended the switch by hand since switched was last read
 	programs []string           // the programs of cfg.Games, for sw.Seen
 	lostMsg  string             // the switch by hand whose game profile was not found, as last logged
+	gameWas  string             // the active game profile last told in the detailed log ("" for Desktop)
+	gameTold bool               // gameWas was told
+	orderWas []string           // the order when gameWas was told
 
 	ended   string    // the game's program last seen ending, until the switch that follows
 	endedAt time.Time // when it was seen ending
@@ -288,6 +294,8 @@ type loop struct {
 	ackMissed  int                          // missing acknowledgements since ackSince, not yet logged
 	ackSince   time.Time                    // when the missing acknowledgements were last logged
 	lockHeld   func() bool                  // Deps.LockHeld
+	lockFrom   time.Time                    // when the lock key that is held was first seen held
+	silentSets int                          // lighting sets in a row that got no answer at all
 	lockOn     bool                         // a lock key was held when last asked
 	lockUntil  time.Time                    // nothing is sent before this: lockWait after a lock key was last seen held
 	lockLogged bool                         // a pause for a lock key was logged since the keyboard was opened
@@ -298,14 +306,14 @@ type loop struct {
 	brightMsg  string                       // why report 0x11 could not be read, as last logged
 	profNames  [5]string                    // the profile names read when the keyboard was opened; "" when unknown
 	namesRead  bool                         // the profile names were read when the keyboard was opened
-	stored     map[byte]*proto.LightPayload // each profile's 0x11 colours read since the keyboard was opened, unscaled
+	stored     map[byte]*proto.LightPayload // each profile's 0x11 colors read since the keyboard was opened, unscaled
 
 	mix    mixer  // the volume mixer page
 	health health // whether the keyboard still answers commands
 	scr    screen // the KB7's screen timeout
 }
 
-// Run carries out the actions of the buttons of cfg until ctx is cancelled,
+// Run carries out the actions of the buttons of cfg until ctx is canceled,
 // then releases every held key, closes the keyboard and returns nil. It
 // returns an error only when cfg or d is incomplete.
 //
@@ -523,8 +531,26 @@ func (l *loop) report(s Status) {
 	if l.status == nil || s == l.last {
 		return
 	}
+	l.whyGame(s)
 	l.last = s
 	l.status(s)
+}
+
+// whyGame writes the detailed line of a change of the active game profile
+// that s reports, with its reason (gameswitch.Why).
+func (l *loop) whyGame(s Status) {
+	if !appdata.Detailed() || s.Waiting != "" || s.Profile < 0 {
+		return
+	}
+	if l.gameTold && s.Game == l.gameWas {
+		return
+	}
+	name := s.Game
+	if name == "" {
+		name = gameswitch.DesktopName(l.cfg.Desktop)
+	}
+	appdata.Detailf("KB7: the active game profile is %s: %s", name, gameswitch.Why(l.sw, l.cfg.Games, l.cfg.Desktop, l.order, l.gameWas, l.orderWas))
+	l.gameWas, l.orderWas, l.gameTold = s.Game, slices.Clone(l.order), true
 }
 
 // ready reports the active profile, with the keyboard in use, unless the
@@ -638,7 +664,7 @@ func cleanName(n string) string {
 	return strings.TrimSpace(n)
 }
 
-// sleep waits for d or until ctx is cancelled.
+// sleep waits for d or until ctx is canceled.
 func sleep(ctx context.Context, d time.Duration) {
 	if d <= 0 {
 		return
@@ -758,26 +784,25 @@ func anyOf(running map[string]bool, names []string) bool {
 
 // expect returns the profile the keyboard should be on: that of the game
 // profile switched to by hand while that holds, else that of the most
-// recently started game with a kb7 profile, else the desktop profile.
+// recently started game, else the desktop profile. A game profile that is
+// not on the KB7 has the desktop profile.
 func (l *loop) expect() byte {
 	p, _ := l.program()
 	return p
 }
 
 // program returns the profile of the game profile switched to by hand and
-// true, while that holds and has a kb7 profile (Desktop always has one);
-// else the profile of the most recently started game with a kb7 profile and
-// true, or the desktop profile and false when no such game runs. A game
-// profile switched to by hand that leaves the KB7 alone has the running
-// games decide, as it does while its game runs.
+// true, while that holds; else the profile of the most recently started
+// game and true, or the desktop profile and false when no game runs. A game
+// profile that is not on the KB7 has the desktop profile there
+// (docs/design/one-profile.md), whether it was switched to by hand or its
+// game runs; before, the keyboard stayed where it was.
 func (l *loop) program() (byte, bool) {
 	if g, ok := l.picked(); ok {
-		if g == nil {
+		if g == nil || g.KB7 == nil {
 			return l.cfg.DesktopProfile(), true
 		}
-		if g.KB7 != nil {
-			return *g.KB7, true
-		}
+		return *g.KB7, true
 	}
 	p, g := l.cfg.Choose(l.order)
 	return p, g != nil
@@ -785,7 +810,9 @@ func (l *loop) program() (byte, bool) {
 
 // picked is the game profile switched to by hand (nil for Desktop) and
 // true, or false when there is no such switch, or its game profile is not
-// in the configuration (renamed or deleted since; logged once).
+// in the configuration (deleted since; logged once). A switch found by name
+// is pinned to the game profile's file (gameswitch.Switch.Pin), so it stays
+// on that game profile when it is renamed.
 func (l *loop) picked() (*layout.Game, bool) {
 	p, ok := l.sw.Get()
 	if !ok {
@@ -796,6 +823,7 @@ func (l *loop) picked() (*layout.Game, bool) {
 		l.logOnce(&l.lostMsg, fmt.Sprintf("no game profile is called %q; the game profile stays", p.Name))
 	} else {
 		l.lostMsg = ""
+		l.sw.Pin(p, g)
 	}
 	return g, found
 }
@@ -954,7 +982,7 @@ func (l *loop) drop(ctx context.Context) {
 }
 
 // shut releases held keys, sends the rest frame if rest is set and closes
-// the keyboard. If ctx is cancelled first, the keyboard stays open for stop
+// the keyboard. If ctx is canceled first, the keyboard stays open for stop
 // to close after the release.
 func (l *loop) shut(ctx context.Context, rest bool) {
 	if !l.release(ctx) || l.kb == nil {
@@ -974,7 +1002,7 @@ func (l *loop) shut(ctx context.Context, rest bool) {
 }
 
 // release has the worker release every held key, after the actions queued
-// before it, and waits until it has. It returns false if ctx is cancelled
+// before it, and waits until it has. It returns false if ctx is canceled
 // first.
 func (l *loop) release(ctx context.Context) bool {
 	clear(l.held)

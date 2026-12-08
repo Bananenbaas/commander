@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 )
 
 // Version is the first 16 hex digits of the SHA-256 of data.
@@ -106,6 +108,7 @@ func (w *writer) backup(rel string, lossless func([]byte) bool) (string, error) 
 			os.Remove(w.abs(name))
 			return "", errors.Join(werr, cerr)
 		}
+		appdata.Detailf("configuration folder: copied %s to %s before writing it", rel, name)
 		return name, nil
 	}
 }
@@ -141,5 +144,6 @@ func (w *writer) put(rel string, data []byte) error {
 		os.Remove(name)
 		return err
 	}
+	appdata.Detailf("configuration folder: wrote %s", rel)
 	return nil
 }

@@ -248,7 +248,6 @@ func kb7Steps(t *testing.T, s *Service, dir string) []goldenStep {
 	do("lightFrames", `{"device":"kb7","profile":0}`)
 	do("mixer", "")
 	do("profileInfo", `{"profile":0}`)
-	do("saveProfileName", `{"profile":0,"name":"Desk"}`)
 	do("duplicateProfile", `{"profile":0}`)
 	do("newProfile", "")
 	do("deleteProfile", `{"profile":0}`)
@@ -274,7 +273,7 @@ func kb7Steps(t *testing.T, s *Service, dir string) []goldenStep {
 		"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml"),
 		"name": "Star Citizen", "program": "StarCitizen.exe", "kb7": 3,
 	}))
-	do("saveGameProfile", argsOf(t, map[string]any{"id": "", "version": "", "name": "Elite", "program": "Elite.exe", "kb7": 1}))
+	do("saveGameProfile", argsOf(t, map[string]any{"id": "", "version": "", "name": "Elite", "program": "Elite.exe"}))
 	do("gameProfile", `{"id":"games/sc.toml"}`)
 	do("deleteGameProfile", argsOf(t, map[string]any{"id": "games/elite.toml", "version": versionOf(t, dir, "games/elite.toml")}))
 	return steps
@@ -382,7 +381,10 @@ func TestKB7ModuleOffIsNoKB7(t *testing.T) {
 				}
 			}
 			for rel := range after {
-				if _, ok := kb7Before[rel]; !ok && !strings.HasPrefix(rel, "games/") && !strings.HasPrefix(rel, "backup/games-") {
+				// A game profile deleted with its files kept: its game
+				// file alone goes to kept/, its KB7 file stays.
+				keptGame := strings.HasPrefix(rel, "kept/") && strings.Contains(rel, "/games/")
+				if _, ok := kb7Before[rel]; !ok && !strings.HasPrefix(rel, "games/") && !strings.HasPrefix(rel, "backup/games-") && !keptGame {
 					t.Errorf("%s was written while the KB7 is off", rel)
 				}
 			}
@@ -465,15 +467,19 @@ func TestNoUploadWhileTheKB7IsNotListed(t *testing.T) {
 			t.Fatalf("save: %v", m)
 		}
 	}
-	// A game profile that names a KB7 profile without a layout: listed, the
-	// layout is made and uploaded; not listed, no file of the KB7 is made.
+	// A game profile that names a KB7 profile without a KB7 file: listed,
+	// the file is made and uploaded; not listed, no file of the KB7 is made.
 	layouts := func(dir string) int {
 		t.Helper()
 		got, err := filepath.Glob(filepath.Join(dir, "*.toml"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		return len(got)
+		files, err := filepath.Glob(filepath.Join(dir, "kb7", "profiles", "*.toml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(got) + len(files)
 	}
 	dir := writeFolder(t)
 	on, _, asked := kb7Service(t, dir)

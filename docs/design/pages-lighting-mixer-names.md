@@ -8,7 +8,7 @@ see `docs/PROTOCOL.md`). Status: approved 2026-11-19; implemented, desktop check
 ## Intent
 
 Wanted: more buttons for Star Citizen than fit on one page (power
-triangle, defence, mining), the keyboard to look right when Commander is not
+triangle, defense, mining), the keyboard to look right when Commander is not
 running (today every profile shows a red stored table), the keyboard's volume
 mixer page to show and control the real programs (today it shows
 "APP NAME 1" to "6" at 50), and the profiles to carry their own names.
@@ -33,12 +33,12 @@ profile's stored `0x11` table. `apply` sets it per key:
 - **A profile with `[light]`** gets a still picture of its own layers: the
   layers drawn at their starting point (no ripples, states at their `start`
   value, waves and breathing at time zero). White keys stay white, the rim
-  and WASD keep their colours. Nothing extra to configure.
+  and WASD keep their colors. Nothing extra to configure.
 - **`[stored_light]`** overrides that, or sets a profile without `[light]`:
 
 ```toml
 [stored_light]
-color = "#FFFFFF"     # every LED in one colour
+color = "#FFFFFF"     # every LED in one color
 brightness = 80       # percent, 0-100; optional
 ```
 
@@ -105,7 +105,7 @@ names best.
 
 - Changing anything the layout files do not ask for: no `[stored_light]`
   means the stored table is untouched; no `name` means the name is untouched.
-- Breaking the existing page 1 behaviour or the ledger format.
+- Breaking the existing page 1 behavior or the ledger format.
 - Logging or storing which programs play sound beyond the running process.
 
 ## Approaches considered
@@ -115,7 +115,7 @@ names best.
 | Where stored lighting lives | a `[stored_light]` block in the layout file, written by `apply` | written by `run` at start | `apply` already owns writes that persist on the keyboard; `run` stays a streaming loop |
 | Mixer audio access | direct COM calls through `golang.org/x/sys/windows` | a COM library | no new dependency, as with the tray |
 | Mixer refresh | Windows audio notifications (COM callbacks implemented in Go) | polling about once a second | changes appear at once and nothing runs while nothing changes; chosen over the smaller polling build |
-| Stored lighting | a still picture of the profile's own layers, per key, with `[stored_light]` to override | one colour per profile | the keyboard looks like the user's lighting when Commander is off, without extra configuration; chosen |
+| Stored lighting | a still picture of the profile's own layers, per key, with `[stored_light]` to override | one color per profile | the keyboard looks like the user's lighting when Commander is off, without extra configuration; chosen |
 
 ## Testing
 

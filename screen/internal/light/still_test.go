@@ -27,7 +27,7 @@ func TestStillStates(t *testing.T) {
 	}
 	for led := range NumLEDs {
 		if c := rgbOf(p, led); c[0] != 0 {
-			t.Fatalf("LED %d is % x: ripple colour in the still picture", led, c)
+			t.Fatalf("LED %d is % x: ripple color in the still picture", led, c)
 		}
 	}
 	for i := NumLEDs / 16 * 48; i < len(p); i++ {

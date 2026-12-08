@@ -51,6 +51,8 @@
         }
       ],
       "kb7": {
+        "inUse": 2,
+        "places": 5,
         "screenOffAfter": 0
       },
       "keyboard": {
@@ -72,9 +74,9 @@
       "profiles": [
         {
           "buttons": 2,
-          "file": "$DIR/desk.toml",
+          "file": "$DIR/kb7/profiles/desktop.toml",
           "lit": true,
-          "name": "",
+          "name": "Desktop",
           "number": 0
         }
       ],
@@ -235,6 +237,8 @@
         }
       ],
       "kb7": {
+        "inUse": 2,
+        "places": 5,
         "screenOffAfter": 0
       },
       "keyboard": {
@@ -256,9 +260,9 @@
       "profiles": [
         {
           "buttons": 2,
-          "file": "$DIR/desk.toml",
+          "file": "$DIR/kb7/profiles/desktop.toml",
           "lit": true,
-          "name": "",
+          "name": "Desktop",
           "number": 0
         }
       ],
@@ -274,7 +278,11 @@
       "checkUpdates": false,
       "folder": "$DIR",
       "follow": "none",
+      "logDetail": "normal",
+      "logLimitMB": 4,
+      "logNoLimit": false,
       "logPath": "/logs/commander.log",
+      "logUsedMB": 0,
       "portable": false,
       "startWithWindows": false,
       "theme": "system"
@@ -345,7 +353,7 @@
         }
       ],
       "device": "kb7",
-      "name": "",
+      "name": "Desktop",
       "pictureSlots": 15,
       "picturesUsed": 2,
       "profile": 0,
@@ -382,18 +390,35 @@
     "args": "{\"id\":\"desktop\"}",
     "answer": {
       "desktop": true,
-      "file": "",
+      "file": "games/desktop.toml",
       "id": "desktop",
       "kb7": 0,
       "name": "Desktop",
+      "places": [
+        {
+          "id": "kb7",
+          "max": 5,
+          "name": "KB7",
+          "taken": [
+            2
+          ]
+        }
+      ],
       "profiles": [
         {
-          "name": "",
+          "name": "Desktop",
           "number": 0
         }
       ],
       "program": "",
-      "version": ""
+      "shortName": "",
+      "taken": [
+        {
+          "name": "Star Citizen",
+          "number": 2
+        }
+      ],
+      "version": "c224bdc2510990b7"
     }
   },
   {
@@ -406,13 +431,30 @@
       "id": "games/sc.toml",
       "kb7": 2,
       "name": "Star Citizen",
+      "places": [
+        {
+          "id": "kb7",
+          "max": 5,
+          "name": "KB7",
+          "taken": [
+            0
+          ]
+        }
+      ],
       "profiles": [
         {
-          "name": "",
+          "name": "Desktop",
           "number": 0
         }
       ],
       "program": "StarCitizen.exe",
+      "shortName": "",
+      "taken": [
+        {
+          "name": "Desktop",
+          "number": 0
+        }
+      ],
       "version": "82e65737f3712d95"
     }
   },
@@ -426,13 +468,35 @@
       "id": "",
       "kb7": null,
       "name": "",
+      "places": [
+        {
+          "id": "kb7",
+          "max": 5,
+          "name": "KB7",
+          "taken": [
+            0,
+            2
+          ]
+        }
+      ],
       "profiles": [
         {
-          "name": "",
+          "name": "Desktop",
           "number": 0
         }
       ],
       "program": "",
+      "shortName": "",
+      "taken": [
+        {
+          "name": "Desktop",
+          "number": 0
+        },
+        {
+          "name": "Star Citizen",
+          "number": 2
+        }
+      ],
       "version": ""
     }
   },
@@ -590,13 +654,30 @@
       "id": "games/sc.toml",
       "kb7": 2,
       "name": "Star Citizen",
+      "places": [
+        {
+          "id": "kb7",
+          "max": 5,
+          "name": "KB7",
+          "taken": [
+            0
+          ]
+        }
+      ],
       "profiles": [
         {
-          "name": "",
+          "name": "Desktop",
           "number": 0
         }
       ],
       "program": "StarCitizen.exe",
+      "shortName": "",
+      "taken": [
+        {
+          "name": "Desktop",
+          "number": 0
+        }
+      ],
       "version": "82e65737f3712d95"
     }
   },
@@ -652,6 +733,8 @@
         }
       ],
       "kb7": {
+        "inUse": 2,
+        "places": 5,
         "screenOffAfter": 0
       },
       "keyboard": {
@@ -673,9 +756,9 @@
       "profiles": [
         {
           "buttons": 2,
-          "file": "$DIR/desk.toml",
+          "file": "$DIR/kb7/profiles/desktop.toml",
           "lit": true,
-          "name": "",
+          "name": "Desktop",
           "number": 0
         }
       ],
@@ -717,6 +800,8 @@
         }
       ],
       "kb7": {
+        "inUse": 2,
+        "places": 5,
         "screenOffAfter": 0
       },
       "keyboard": {
@@ -738,9 +823,9 @@
       "profiles": [
         {
           "buttons": 2,
-          "file": "$DIR/desk.toml",
+          "file": "$DIR/kb7/profiles/desktop.toml",
           "lit": true,
-          "name": "",
+          "name": "Desktop",
           "number": 0
         }
       ],
@@ -766,13 +851,30 @@
       "id": "games/sc.toml",
       "kb7": 2,
       "name": "Star Citizen",
+      "places": [
+        {
+          "id": "kb7",
+          "max": 5,
+          "name": "KB7",
+          "taken": [
+            0
+          ]
+        }
+      ],
       "profiles": [
         {
-          "name": "",
+          "name": "Desktop",
           "number": 0
         }
       ],
       "program": "StarCitizen.exe",
+      "shortName": "",
+      "taken": [
+        {
+          "name": "Desktop",
+          "number": 0
+        }
+      ],
       "version": "82e65737f3712d95"
     }
   },

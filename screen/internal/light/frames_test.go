@@ -14,15 +14,15 @@ func TestBuildErrorsAreLayerErrors(t *testing.T) {
 		setting string
 		text    string
 	}{
-		{"one colour", LayerConfig{Effect: "wave", Settings: map[string]any{"colors": []any{"#FF0000"}}},
-			"colors", "layer 2: wave: wave: colors: needs at least two colours"},
+		{"one color", LayerConfig{Effect: "wave", Settings: map[string]any{"colors": []any{"#FF0000"}}},
+			"colors", "layer 2: wave: wave: colors: needs at least two colors"},
 		{"unknown effect", LayerConfig{Effect: "nope"}, "effect", `layer 2: unknown effect "nope"`},
 		{"fixed without keys", LayerConfig{Effect: "fixed", Settings: map[string]any{"color": "#FF0000"}},
 			"keys", "layer 2: fixed: keys: required but not given"},
 		{"unknown setting", LayerConfig{Effect: "static", Settings: map[string]any{"color": "#FF0000", "zzz": 1}},
 			"zzz", `layer 2: static: unknown setting "zzz"`},
 		{"bad value", LayerConfig{Effect: "static", Settings: map[string]any{"color": "red"}},
-			"color", `layer 2: static: color: "red" is not a colour such as "#FF8000"`},
+			"color", `layer 2: static: color: "red" is not a color such as "#FF8000"`},
 		{"missing", LayerConfig{Effect: "wave"}, "colors", "layer 2: wave: colors: required but not given"},
 	}
 	base := LayerConfig{Effect: "static", Settings: map[string]any{"color": "#000000"}}

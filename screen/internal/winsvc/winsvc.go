@@ -22,14 +22,30 @@ type Service struct {
 	Name    string // the service's name in Windows
 	Display string // its display name, as texts name it
 	Device  string // the id of the device whose page shows it
+	Help    string // the anchor of its section in docs/vendor-services.md, without "#"
 }
 
-// known is the table. logi_lamparray_service comes with G HUB, starts with
-// Windows and runs on while G HUB is closed; while it runs it can leave the
-// lamps of the G703 off (measured on 2026-12-04, see
-// docs/design/g703-lighting.md).
+// HelpPage is the page for users about the services of the table, as
+// GitHub shows docs/vendor-services.md of the main branch.
+const HelpPage = "https://github.com/Bananenbaas/commander/blob/main/docs/vendor-services.md"
+
+// HelpURL is the address of the service's section on HelpPage.
+func (s Service) HelpURL() string {
+	return HelpPage + "#" + s.Help
+}
+
+// known is the table, one service per device at most.
+//
+// logi_lamparray_service comes with G HUB, starts with Windows and runs on
+// while G HUB is closed; while it runs it can leave the lamps of the G703
+// off (measured on 2026-12-04, see docs/design/g703-lighting.md).
+//
+// BaseCampService comes with Mountain Base Camp (its program is
+// BaseCamp.Service.exe) and also talks to the DisplayPad, so buttons and
+// pictures can fail while it runs (see docs/design/displaypad.md).
 var known = []Service{
-	{Name: "logi_lamparray_service", Display: "Logitech LampArray Service", Device: "g703"},
+	{Name: "logi_lamparray_service", Display: "Logitech LampArray Service", Device: "g703", Help: "logitech-lamparray-service"},
+	{Name: "BaseCampService", Display: "BaseCampService", Device: "displaypad", Help: "base-camp-service"},
 }
 
 // Known returns the table.

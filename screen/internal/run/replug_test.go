@@ -268,8 +268,9 @@ func TestProgramEndIsMarked(t *testing.T) {
 	})
 }
 
-// A game without a kb7 profile cannot cause a switch, so its end is not marked.
-func TestProgramEndWithoutProfileIsNotMarked(t *testing.T) {
+// A game that is not on the KB7 has the default profile there, so its end
+// can cause a switch too, and is marked.
+func TestProgramEndWithoutProfileIsMarked(t *testing.T) {
 	test(t, func(h *harness) {
 		cfg := &layout.Config{
 			Profiles: []layout.Profile{{Number: 0}},
@@ -285,8 +286,8 @@ func TestProgramEndWithoutProfileIsNotMarked(t *testing.T) {
 		if err := Run(h.ctx, cfg, d); err != nil {
 			h.t.Fatalf("Run: %v", err)
 		}
-		if len(tr.marks) != 0 {
-			t.Errorf("marks %q, want none", tr.marks)
+		if len(tr.marks) != 1 || tr.marks[0] != "program "+game+" ended" {
+			t.Errorf("marks %q, want the end of %s", tr.marks, game)
 		}
 	})
 }

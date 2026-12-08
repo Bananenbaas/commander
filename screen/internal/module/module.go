@@ -36,6 +36,11 @@ type Info struct {
 	Lead string
 	// Order is the module's place in the sidebar and in Settings.
 	Order int
+	// Places is how many game profiles the device holds, each on a place
+	// of its own (the KB7: 5); 0 for a device that keeps no profiles
+	// itself (the DisplayPad). A game profile's page has a row for each
+	// device with places, docs/design/one-profile.md.
+	Places int
 	// Vendor is the software that has the device while it runs.
 	Vendor Vendor
 	// Models is the model table.

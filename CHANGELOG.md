@@ -7,6 +7,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Buttons: the name of a step, and its choice in the menu of Add step,
+  says on hover what the step does.
 - Settings, Devices: the KB7 has a switch, first in the list. Switched off,
   Commander stops using the keyboard and does not look for it, and the KB7
   is not in the sidebar, on the game profile pages, among the places a
@@ -19,10 +21,225 @@ and the project uses [Semantic Versioning](https://semver.org/).
   appears once it is connected.
 - The sidebar says so when no device is switched on, or when none has been
   found yet.
+- Desktop can be renamed: its page has the Name card of every game
+  profile, and shows the DisplayPad's row ("own buttons"). Renamed, Desktop
+  is still what shows when no game runs, and the texts on the other pages
+  that speak of Desktop use its new name.
+- A game profile has a short name, under its name on its page, for devices
+  with a small screen. The KB7 shows the short name, or else the name made
+  to fit. A short name the keyboard cannot keep is refused at the field.
+- The default profile: any game profile on the KB7 can be made the default
+  profile with "Make this the default profile" on its page, after a question.
+  The default profile is what shows when no game runs and when a game's
+  program ends, and its DisplayPad buttons show for a game profile without
+  its own. It cannot be deleted, and it has no program: making a game
+  profile the default profile removes its program. The default profile of before,
+  Desktop at first, becomes an ordinary game profile that can be deleted or
+  given a program. The choice is kept in `profiles/settings.toml`; a folder
+  without it keeps Desktop as the default profile.
+- Settings, Files: Log detail, Normal or Detailed. Detailed also writes to
+  the log what was saved and what was sent to each device: the fields a
+  save from the window changed, each file written to the configuration
+  folder, each write to the KB7, the DisplayPad and the mouse with how long
+  it took and whether it was answered, why the active game profile changed,
+  and retries and timeouts. It writes no raw USB data and no names,
+  pictures or programs. Normal writes what it always wrote.
+- Settings, Files: Maximum log size, 2 to 128 MB for all logs together
+  (4 MB by default). When the logs reach it, Commander deletes the oldest
+  part; lowering it cleans up at once. "No limit" deletes nothing. Under
+  them the window says how much the logs use.
+- New has "Load a kept game profile": the game profiles deleted with their
+  files kept, by name. Choosing one puts it back with its KB7 and
+  DisplayPad settings and opens its page; on the KB7 it gets its old
+  profile when that is free, else another free one, else it is not on the
+  KB7.
+- A game profile's page says for the KB7 whether the game profile is on it
+  ("KB7 · own profile") or not ("KB7 · Desktop's profile", with the default
+  profile's name), and how many of its places are in use ("3 of 5 profiles
+  in use"). "Take off the KB7" asks first and keeps the game profile's KB7
+  settings; "Put on the KB7" brings them back on a free place that
+  Commander picks. With all five places in use the row says so and what to
+  do: take another game profile off the KB7 first. Both are saved with
+  Save, as any change of the page. The default profile is always on the
+  KB7. The KB7's page shows the same count under its profiles.
+- Buttons, KB7 and DisplayPad: the step "Start a program" has Browse beside
+  its Program field, and the step "Open" has Browse file and Browse folder
+  beside its field. Each opens a Windows dialog and puts the full path of
+  the program, file or folder chosen in the field, as typing it would;
+  Cancel changes nothing. While the dialog is open the button reads
+  Choosing, and no other dialog opens.
+- The DisplayPad: every tab of its page says when the Base Camp service
+  runs, a Windows service of Mountain Base Camp that also talks to the
+  DisplayPad, and offers to switch it off after Windows' permission prompt:
+  it stops and no longer starts with Windows. In the same place it can be
+  switched back on. Commander never switches a service by itself. The
+  notice names the service as `services.msc` shows it, `BaseCampService`.
+- The notices about a Windows service, on the G703's Lighting tab and on
+  the DisplayPad's page, have a "?" button that opens the service's section
+  of the new page [`docs/vendor-services.md`](docs/vendor-services.md) in
+  the browser: what the service is, what the buttons do, how to do the
+  same by hand, and questions and answers.
+- Help, in the sidebar after Updates and in the tray menu after Open log:
+  opens the page on GitHub for a new issue in the browser.
 
 ### Changed
+- The DisplayPad's page says one thing about the Base Camp service, in one
+  place. While the service has the DisplayPad, the notice says so in
+  orange and offers the switch; the separate banner about Base Camp and
+  the line at the bottom of the page are gone, and how a switch ended
+  stands in the notice. On the DisplayPad and the G703, what the switch
+  does is on the "?" of the notice, on hover.
+- Take off the KB7 saves as soon as its question is answered, as Delete
+  does. Before, the question only prepared the change and Save had to
+  follow it.
+- Headings and notes follow one rule (docs/UI-TEXT.md, Explaining things):
+  a heading names what is in the card, a note under a field says what it
+  does, and a "?" explains a word on hover. "Switch to this when" is now
+  "Linked program" with a note under it, "Turn off screen after" is
+  "Screen timeout", "Picture while the PC is locked" is "Lock screen
+  picture", "Own picture" is "Custom picture" and the battery's "Its own
+  icon" is "Separate icon". The notes under Short name and under a
+  DisplayPad game profile without buttons read more plainly.
+- A game profile's page says what each device does in plain words: "Uses
+  this profile's settings" or "Uses Desktop's settings" for the KB7 (with
+  the default profile's name), "Uses this profile's buttons" or "Uses
+  Desktop's buttons" for the DisplayPad, and "Not affected" for the G703.
+  Before, the rows said "own profile", "own buttons" and "(don't
+  switch)". A small "?" behind each row explains it on hover.
+- The log says at once when the KB7 stops answering the lighting stream
+  (two sets in a row without an answer) and writes the trace of the
+  minutes before it; before, only a count followed a minute later. It
+  also says when the keyboard answers again. Every pause of the lighting
+  for a held lock key is in the trace, and in the detailed log with how
+  long the key was held.
+- A game profile that is not on the KB7 (before: "(don't switch)") makes
+  the KB7 show the default profile while it is active: when its game runs,
+  also over a game started before it, and when it is switched to by a
+  button. Before, the keyboard stayed where it was. Folders of an earlier
+  version keep what they say: a game profile without a KB7 profile is a
+  game profile that is not on the KB7.
+- A game profile no longer chooses a KB7 slot: the choice with "(don't
+  switch)", "Elite (slot 3)" and "New profile (slot 4)" is gone, and a new
+  game profile goes on the KB7 by itself when a place is free. A game
+  profile put on the KB7 without settings of its own, also one loaded under
+  New, starts as a copy of the default profile's instead of an empty
+  profile.
+- The KB7's page no longer shows the slot number on its profiles, and its
+  Profile tab no longer says "Slot 3 of 5" and which game profiles use the
+  profile: each profile on the KB7 is one game profile's.
+- Deleting a game profile asks in a dialog over the page: "Delete Elite? It
+  leaves Commander and every device.", with the box "Also delete its files
+  from the disk", never ticked when it opens. Without the box its files are
+  kept in `kept/` in the configuration folder, which Commander does not
+  load; with it they go to `backup/` as before, now with its DisplayPad
+  buttons too. Delete on the KB7's page asks the same and does the same.
+- A new game profile on the KB7, and New on the KB7's page, start as a copy
+  of the default profile's KB7 settings instead of an empty profile.
+- The default profile's page says "This is the default profile. It shows when no
+  game runs, and a new game profile starts as a copy of it." in place of
+  "Shown when no game runs.", and the texts that spoke of Desktop as the
+  fallback name the default profile.
+- The logs no longer rotate at a fixed 1 MB each: they share the Maximum
+  log size. At the default of 4 MB they keep what they kept before, a file
+  of 1 MB and one older file each.
+- One name for a profile: the KB7 shows the game profile's name, so a
+  rename on its page is a rename on the keyboard (saved to the KB7 with
+  Apply). The KB7's Profile tab no longer has "Name on the KB7", and the
+  KB7's page shows the game profiles' names.
+- The KB7's settings are kept per game profile, in `kb7/profiles/`. The
+  first save from the window rewrites a folder of an earlier version: the
+  old layouts go to `backup/`, a name on the keyboard that differs from the
+  game profile's becomes its short name, game profiles that shared a KB7
+  profile each get their own copy (on a free profile, or off the KB7 when
+  none is free), and a layout that no game profile used becomes a game
+  profile of its own. Nothing is written to the keyboard until Apply.
+- Two game profiles can no longer be on the same KB7 profile.
+- Duplicate and New on the KB7's page make a game profile without a
+  program, switched to by hand; Delete there deletes it.
+- A "Switch game profile" step follows a rename of the game profile it
+  names.
+- The dialog "Working on the KB7" stays until the keyboard is back after a
+  save to it. Before, it closed when the save ended and the KB7 showed as
+  not connected for a moment.
+- With the window open, Windows no longer shows a notification for every
+  save to the KB7 or reload that worked. The window shows the work itself,
+  as it does for the G703 and the DisplayPad. Notifications about something
+  that went wrong stay.
+- The texts of the window are in American spelling: "Color" where it said
+  "Colour".
+- The window has a new look, the first step of its redesign. The bar at
+  the top is gone: the helmet and the name are at the top of the sidebar
+  and the status is at its foot. Headings are in ordinary letters, every
+  group of options is one card, and wide windows no longer stretch the
+  cards or the picture of the keyboard. The cut-corner button is for the
+  actions that commit, such as Save and Discard; helpers such as Rename,
+  Browse and Record keys are small buttons, and Delete, Remove and Remove
+  lighting are small red texts at the edge. No text and no option changed
+  or moved.
+- KB7, Lighting: the tab is rebuilt, the second step of the redesign. The
+  picture of the keyboard stays in view with the brightness under it, and
+  the options stand beside each other below it: the four parts of the
+  lighting with a summary and a switch each, the choices for the part that
+  is selected, and only the settings of that choice. A switch above the
+  picture chooses between the lighting in use and what the keyboard shows
+  when Commander is not running, and Simple view and Advanced are a switch
+  in the same row. A long list of key states scrolls inside its card. Every
+  option is still there; what is saved did not change.
+- KB7, Lighting, Advanced: the third step of the redesign. Advanced is now
+  the same page as Simple view, with the same three cards: the layers, top
+  first, each with its colors, where it shows and a switch, and Up and
+  Down on the selected one; the kinds of layer as tiles, which is also
+  where you choose the kind of a layer you add; and the settings of the
+  selected layer, with Remove in its head. Colors, Speed, Direction and
+  "Where it shows" are the same controls as in Simple view, and the words
+  are the same: Color, Colors, Key and Highlight keys. The marks
+  Required and Default and the button Use default are gone: empty a number
+  to use its default, and Remove and No key leave out an optional color
+  or key. A layer that misses a value says "Needs a fix" on its row. What
+  is saved did not change.
+- KB7 and DisplayPad, Buttons: the tab is rebuilt, the fifth step of the
+  redesign. The grid of buttons stays in view with the page choice and the
+  count of pictures above it, and under it the selected button's preview
+  with Copy to..., Move to... and Delete. The settings stand in cards
+  beside the grid on the KB7 and under it on the DisplayPad: the selected
+  button, When tapped and Options. Up, Down and Remove show on the step you
+  select, and a long list of steps scrolls inside its card. On the
+  DisplayPad, Shows now comes before Title. The line about the keys
+  Windows keeps for itself shows while Record keys is on. Every option is
+  still there; what is saved did not change.
+- G703, Lighting and Buttons: the tabs are rebuilt, the fourth step of the
+  redesign. A drawing of the mouse stays in view with a summary beside
+  each lamp or button; click a lamp, a button or its summary to choose it.
+  On Lighting, "In use" and "While lying still" are a switch above the
+  drawing, and the cards under it show the effect as tiles, the settings
+  of that effect, and the two idle times under the new heading "Idle
+  times". On Buttons, the selected button's choices stand in one card
+  under the drawing; Left click and Right click show that they keep their
+  function. Rename now stands at the right of the page's head on the G703
+  and the DisplayPad. Every option is still there; what is saved did not
+  change.
+- Settings: the cards use the width of the window, a step of the redesign.
+  General and Theme stand beside each other, and so do "Battery in the
+  notification area" and "Switching game profiles"; Devices and Plugins
+  have their devices and plugins side by side, each in a tile of its own,
+  and Files shows the paths
+  over the full width. In a narrow window the cards stand under each other
+  as before. No text and no option changed or moved.
+- KB7 Mixer, Profile, Screen and Defaults, G703 Pointer and Defaults, and
+  the DisplayPad's Screen tab: the cards of the redesign, its seventh
+  step. Each card holds its own buttons, lines and questions, where they
+  stood under it; the Mixer shows System volume and Programs as two cards,
+  and the G703's Pointer has a card for each setting. Removing a DPI level
+  is a small red text. No text and no option changed or moved.
+- The game profile pages and New: the cards of the redesign, the end of
+  its seventh step. In "What each device does" each device's name stands
+  in a column of its own and the count of the places in use with Put on,
+  Take off and Edit at the row's right end; the rows keep one height. The
+  KB7's Profile card is as wide as the other cards. Tick boxes line up
+  with the labels of their column, and "Show it as" in Settings looks like
+  every other label. No text and no option changed or moved.
 - The active game profile also shows without the KB7: the DisplayPad
-  reports it too, so the sidebar and the status at the top follow the game
+  reports it too, so the sidebar and the status in the sidebar follow the game
   that runs while the KB7 is unplugged, switched off or not there.
 - The window opens on the KB7's page when the KB7 is listed, else on the
   first device in the sidebar, else on Settings.
@@ -32,6 +249,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The tray: while the KB7 is switched off or was never seen, the tooltip is
   "Commander" with the batteries, and "Save to the KB7" and "Restore
   Commander settings" are not in the menu.
+- KB7: after a save that the keyboard takes in a few seconds without
+  sending it anything, such as the lighting of a profile with its own
+  color, a game profile or the screen timeout, the window shows "Working
+  on the KB7" until the keyboard is back, as it does while saving buttons
+  and pictures. Before, the window showed nothing for those seconds and
+  the status said "KB7 not connected". The same goes for "Reload
+  configuration" in the tray.
 - The project site follows 0.2.0-beta.3: the G703's idle times, the
   Logitech LampArray Service, the battery in Commander's own icon and the
   device switches in Settings. Its G703 known issue is spelled out, as the
@@ -44,6 +268,28 @@ and the project uses [Semantic Versioning](https://semver.org/).
   and the DisplayPad's buttons, one at a time with tabs, arrows and a short
   description each. A click opens a picture large, with a close button and
   arrows to the next one.
+
+### Fixed
+- Buttons: a step is never cut off any more. The cards under and beside
+  the buttons are as high as what is in them and no card scrolls inside;
+  when they are higher than the window, the page scrolls. Before, a high
+  step, the choices of Add step or a recording could lie under Options or
+  be cut off by a small list that scrolled.
+- The save bar is a card like the others, as wide as the page's content,
+  instead of a bar across the window that cut through the sidebar's edge.
+- The battery in the notification area no longer stays "not known" for up
+  to five minutes after a wireless device slept at a read: while the level
+  is not known it is read again every 20 seconds, and a level the window
+  read is shown there at once. The log says when a level goes away and
+  when it is back.
+- KB7: a place that a game profile leaves, taken off the KB7 or deleted,
+  gets its factory name back (`DEFAULT 01` to `DEFAULT 05`) at the next
+  save to the keyboard. Before, the keyboard kept showing the game
+  profile's name there. A place Commander never named keeps its name.
+- A game profile chosen on the KB7 or by a button's step stays the active
+  one when it is renamed. Before, the sidebar and the DisplayPad fell back
+  to the default profile after the save while the KB7 stayed on the game
+  profile, and the log said that no game profile had the old name.
 
 ## [0.2.0-beta.3] - 2026-12-05
 
@@ -82,7 +328,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   under what comes next. Its disclaimer names Elgato and NZXT too.
 - The G703: the line after a save no longer says that the lighting changes
   when the mouse moves. Since 0.2.0-beta.2 the lighting shows at once.
-- A release has eight files, down from fourteen: the licence texts are in
+- A release has eight files, down from fourteen: the license texts are in
   `LICENSES.zip` and the command line for Windows and Linux in
   `kb7screen-cli.zip`. Its notes are short: the highlights, the downloads
   and, folded away, the checksums; the details stay in this file.
@@ -90,7 +336,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [0.2.0-beta.2] - 2026-12-04
 
 ### Highlights
-- G703: the logo and the scroll wheel show the right colours straight after a save.
+- G703: the logo and the scroll wheel show the right colors straight after a save.
 - Device test: pick several devices or all of them; one report file, one issue.
 - Device test: also reads an Elgato Stream Deck XL and NZXT Kraken coolers with a screen.
 - New: a guided write test for the Elgato Stream Deck XL.
@@ -165,7 +411,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Plugins: programs in `plugins\<id>\` of the configuration folder that
   Commander starts, without a window, and talks to over their standard
   input and output, one JSON object per line (`docs/PLUGINS.md`). A plugin
-  gives values that buttons of the DisplayPad show, with a text, a colour
+  gives values that buttons of the DisplayPad show, with a text, a color
   or a picture; it is told when such a button is pressed; it carries out
   the actions of the new step "Plugin action" (on the KB7 and the
   DisplayPad); and it switches signals that lighting states named
@@ -213,7 +459,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   into `fonts/` of the configuration folder, as own pictures are copied;
   a file that cannot be drawn with is refused with "Could not use this
   font file." Default font goes back to Barlow Condensed. The layout files
-  keep this per button as `title_x` and `title_y` (the title's centre as a
+  keep this per button as `title_x` and `title_y` (the title's center as a
   fraction of the picture, 0 to 1), `title_size` and `font`; a title
   placed near an edge is moved in until all of it is in the picture. New
   DisplayPad buttons have the title in the middle; new KB7 buttons, and
@@ -234,7 +480,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The Mountain DisplayPad as Commander's third device (Windows only), in
   place of Mountain's Base Camp. Its page has, per game profile, twelve
   buttons in two rows of six, made with the KB7's button editor (title,
-  label, colour, symbol or picture, steps, Hold while touched, Hold to
+  label, color, symbol or picture, steps, Hold while touched, Hold to
   confirm) and kept in `displaypad/<game profile>.toml`. Commander starts
   the DisplayPad, sends the pictures of the active game profile one key at
   a time (all twelve when a game starts or ends, the changed ones after a
@@ -299,7 +545,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   "· G703 95%" or "· G703 95%, charging". Settings has "Battery in the
   notification area": Off (the default) or the G703, which shows a battery
   icon of its own next to Commander's: green, orange below 30 %, red below
-  15 %, blue while charging, grey without a bar while the level is not
+  15 %, blue while charging, gray without a bar while the level is not
   known. Its tooltip gives the level ("G703 battery: 95%"); clicking it does
   what clicking Commander's icon does. The choice is kept in
   `%APPDATA%\Commander\settings.toml`. Tested against fakes only.
@@ -320,8 +566,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   none yet)" when neither that game profile nor Desktop has DisplayPad
   buttons.
 - The G703's lighting. The G703 page has a Lighting tab between Buttons and
-  Pointer with the Logo and the Scroll wheel: the effect (Off, One colour,
-  Colour cycle or Breathing), the colour (One colour and Breathing), the
+  Pointer with the Logo and the Scroll wheel: the effect (Off, One color,
+  Color cycle or Breathing), the color (One color and Breathing), the
   speed (Slow to Fast: 20 to 1 seconds a cycle, 10 to 1 seconds a
   breath), the brightness (1 to 100 %) and "Same as the logo" for the
   scroll wheel. Save stores it in the mouse's profile like the buttons, so
@@ -453,7 +699,7 @@ the window meanwhile.
   progress bar and a line that says what is being done, such as "Sending
   pictures to the KB7: 7 of 13" or "Restoring keyboard defaults: profile 2 of
   5". The page behind it is dimmed and cannot be used until the work is
-  done, so a click made meanwhile is no longer carried out afterwards. The
+  done, so a click made meanwhile is no longer carried out afterward. The
   dialog closes by itself. The title bar of the window and the tooltip of
   the tray icon show the same line. `kb7screen apply` and `kb7screen
   defaults` print the lines as they happen.
@@ -525,7 +771,7 @@ release was measured on one keyboard in one evening; see Known limits.
 - Factory reset: a section at the bottom of the Defaults tab sends the
   keyboard's own reset, which erases everything stored on the KB7, also what
   other software put on it, and cannot be undone. It asks first, and
-  afterwards Commander leaves the KB7 alone until you put your Commander
+  afterward Commander leaves the KB7 alone until you put your Commander
   profiles back; the window and the tray then say "KB7 on factory settings".
   It is for a keyboard you hand on: "Restore keyboard defaults" leaves
   pictures and backgrounds on it. From the command line: `kb7screen
@@ -552,7 +798,7 @@ release was measured on one keyboard in one evening; see Known limits.
   switch at all, and then leaves the keyboard on the profile it is on.
 - Commander tells a save which profile the keyboard is on, so a save that
   only changes that profile sends no switch, and the lighting and the buttons
-  come back afterwards without a switch too. The keyboard cannot be asked
+  come back afterward without a switch too. The keyboard cannot be asked
   which profile is active, only reports changes: Commander keeps every
   profile notification it reads, also while it waits for something else. A
   profile changed on the keyboard in the fraction of a second between
@@ -562,7 +808,7 @@ release was measured on one keyboard in one evening; see Known limits.
   opened).
 - Commander's window grows in height to fit the page, to the height of the
   screen at most, until you size it by hand. When a page does not fit, a slim
-  scroll bar in Commander's colours shows, and the page no longer moves
+  scroll bar in Commander's colors shows, and the page no longer moves
   sideways when it appears.
 - The line beside a device in the sidebar is no longer cut off.
 
@@ -601,21 +847,21 @@ runtime that Windows 11 has.
   WebView2 Runtime, which Windows 11 has; without it Commander says so. It
   runs as a separate process (`commander.exe --window`) and keeps its log in
   `%LOCALAPPDATA%\Commander\window.log`.
-- `THIRD-PARTY-NOTICES.txt` is published with each release: the licences of
+- `THIRD-PARTY-NOTICES.txt` is published with each release: the licenses of
   the libraries built into the executables.
 - Game profiles: a `games/` folder in the configuration folder holds one file
   per game with its program and the KB7 profile to show while it runs, and
   `games/desktop.toml` sets the desktop profile. `switch_when_running` in a
   layout keeps working for programs that have no game file.
 - Commander's window: the Lighting tab edits a KB7 profile's lighting in a
-  simple view (One colour, Wave, Breathing or Off, ripple when a key is
+  simple view (One color, Wave, Breathing or Off, ripple when a key is
   pressed, Highlight keys, Key states) or an advanced view with the whole
   layer stack, shows it on a live preview drawn by the lighting engine, and
   sets what the keyboard shows when Commander is not running.
 - A lighting layer can be switched off with `enabled = false`. Older versions
   of `kb7screen` refuse that key.
 - Commander's window can edit and save: the Buttons tab of a KB7 profile edits
-  each button's title, look (colour, symbol or picture), steps (press keys,
+  each button's title, look (color, symbol or picture), steps (press keys,
   wait, start a program, open a website, file or folder) and options, and
   Save writes them. A save is checked first (the folder must load, the
   pictures must fit the 15 different pictures the KB7 holds), files are
@@ -784,7 +1030,7 @@ once: that version does not have the update feature yet.
 ### Changed
 - Release builds keep their symbol tables (no `-s -w`), to see whether fewer
   virus scanners flag them.
-- Releases ship `LICENSE.txt` and the title font's licence,
+- Releases ship `LICENSE.txt` and the title font's license,
   `OFL-BarlowCondensed.txt`, next to the executables.
 - The READMEs say where to download the executables, how to check them, and
   that `--version` prints the version.
@@ -815,7 +1061,7 @@ The first release: `kb7screen` and Commander as ready-built executables.
   block with a stack of effects (`static`, `fixed`, `breathing`, `wave`,
   `ripple`, `state`), each declaring its own settings, which `run` streams to
   the LEDs. `run` reads the brightness at start and after a profile switch,
-  scales the colours by the brightness notifications, keeps streaming while
+  scales the colors by the brightness notifications, keeps streaming while
   the RGB button has the LEDs off, and when the stream stops leaves the active
   profile's stored lighting (report `0x11`, read with the brightness) on the
   LEDs, or the last lit profile's layers at rest when that cannot be read.
@@ -893,7 +1139,7 @@ The first release: `kb7screen` and Commander as ready-built executables.
 - The clean-room rule stated precisely in the README, `CONTRIBUTING.md` and
   `docs/DEVELOPMENT.md`: the protocol is derived solely from observing USB
   traffic of hardware we own (EU Directive 2009/24/EC art. 5(3)), and Swarm II
-  binaries, firmware images and assets are not analysed, decompiled or
+  binaries, firmware images and assets are not analyzed, decompiled or
   included.
 - Screen pixel order: row by row from the top left. The second, smaller image
   upload is the keyboard's thumbnail of the background: the image squashed to
@@ -942,7 +1188,7 @@ The first release: `kb7screen` and Commander as ready-built executables.
   identifies the mute byte of the volume frame and the mute-state frame.
 - Who handles which key: the keyboard reports Fn, its own keys and the new LED
   brightness through notification `0x03`; Swarm II applies brightness by scaling
-  the colours it streams, the keyboard switches its LEDs off by itself, and
+  the colors it streams, the keyboard switches its LEDs off by itself, and
   Microphone Off is carried out on the host alone. Header byte 6 of report
   `0x11` is the brightness in percent.
 - Default key and button functions from Turtle Beach's public support
@@ -968,7 +1214,7 @@ The first release: `kb7screen` and Commander as ready-built executables.
   on the keyboard, contending with Swarm II's 20 Hz for a 56% share of the
   frames. Whoever streams last owns the LEDs.
 - What actually drives the lighting: the `a1` stream on interface 1 carries the
-  live 112-LED colour table, in the same layout as report `0x11` and scaled by
+  live 112-LED color table, in the same layout as report `0x11` and scaled by
   the current brightness. Report `0x11` is stored configuration, which is why writing it only
   makes the keyboard flicker before the stream wins.
 - The LED addressing scheme, proved by lighting a single key: an LED's red,
@@ -1004,7 +1250,7 @@ The first release: `kb7screen` and Commander as ready-built executables.
 - USBPcap control transfers lost their payload. USBPcap 1.5.4 attaches the data
   of a control transfer to the COMPLETE stage and emits no DATA stage at all, so
   every control transfer in a real capture was parsed as empty and no device or
-  configuration descriptor was ever recognised. `tests/synth.py` can now build
+  configuration descriptor was ever recognized. `tests/synth.py` can now build
   both layouts, and the device-inventory test runs against each.
 - `PROTOCOL.md` gave the selector write as `05 00 <selector> 00`. Byte 1 is the
   profile: Swarm II writes every selector with `00` to `04` at startup

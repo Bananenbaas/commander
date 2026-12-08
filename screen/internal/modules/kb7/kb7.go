@@ -26,6 +26,9 @@ const Name = "KB7"
 // Lead is the KB7 page's lead line, shown under its switch too.
 const Lead = "Turtle Beach Command Series · touchscreen, per-key lighting, volume mixer"
 
+// Places is how many game profiles the KB7 holds: its five profiles.
+const Places = 5
+
 // Module is the KB7's module.
 type Module struct{}
 
@@ -37,6 +40,7 @@ func (Module) Info() module.Info {
 		Name:   Name,
 		Lead:   Lead,
 		Order:  10,
+		Places: Places,
 		Vendor: module.Vendor{Name: "Swarm II", Processes: procs.Swarm},
 		Models: []module.Model{{VID: device.VendorID, PID: device.ProductID, Name: "Turtle Beach Command Series KB7", Kind: "keyboard"}},
 	}

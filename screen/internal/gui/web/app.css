@@ -32,6 +32,29 @@
   --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
   /* The width kept for a scroll bar. */
   --scroll: 10px;
+  /* The type scale: page title, card heading, tabs and names, labels and
+     text, notes. */
+  --t-title: 34px;
+  --t-head: 18px;
+  --t-name: 15px;
+  --t-body: 14.5px;
+  --t-note: 13px;
+  /* The spacing steps. */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 28px;
+  /* The card, the page's margin, and the corners of a card, of a tile or
+     row, and of a field or small button. */
+  --card-pad: 20px;
+  --card-gap: 16px;
+  --page: 28px;
+  --r-card: 10px;
+  --r-tile: 8px;
+  --r-ctl: 6px;
+  /* The widest a card of fields, and the picture of the keyboard, gets. */
+  --measure: 760px;
   color-scheme: dark;
 }
 
@@ -87,7 +110,7 @@ body {
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
-  font: 15px/1.5 var(--sans);
+  font: var(--t-body)/1.45 var(--sans);
 }
 
 button {
@@ -112,7 +135,7 @@ button[aria-disabled="true"] { cursor: default; }
 
 [hidden] { display: none !important; }
 
-/* Scroll bars: slim, no track, the thumb in the colour of the lines. The
+/* Scroll bars: slim, no track, the thumb in the color of the lines. The
    sidebar and the page always keep the bar's room, so nothing moves
    sideways when a bar appears; their padding on that side is that much
    less. */
@@ -138,24 +161,35 @@ button[aria-disabled="true"] { cursor: default; }
   background: var(--text-muted) padding-box;
 }
 
-/* Top strip */
+/* The shell: the sidebar and the page. The sidebar is a panel of its own
+   with the mark on top, the pages in the middle, which scroll when they do
+   not fit, and Commander's status at its foot. */
 
-.top {
-  flex: 0 0 auto;
+.body {
+  flex: 1 1 auto;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  height: 52px;
-  padding: 0 20px 0 16px;
-  border-bottom: 1px solid var(--line);
+  min-height: 0;
+}
+
+.side {
+  flex: 0 0 232px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: var(--s3) 0 var(--s3) var(--s3);
+  padding: var(--s4) 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--bg-raised);
 }
 
 .brand {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 10px;
-  font: 600 21px var(--display);
+  margin: 0 var(--card-pad) var(--card-pad);
+  font: 600 22px var(--display);
   letter-spacing: 0.05em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -164,15 +198,20 @@ button[aria-disabled="true"] { cursor: default; }
 .brand img {
   width: 28px;
   height: 28px;
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
 }
 
 .runstate {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
   min-width: 0;
-  font-size: 14px;
+  min-height: 20px;
+  margin: var(--s2) var(--s3) 0;
+  padding: var(--s3) var(--s2) 0 11px;
+  border-top: 1px solid var(--line);
+  font-size: var(--t-note);
   color: var(--text-muted);
   /* The status changes by itself: dragging over it selects nothing. */
   user-select: none;
@@ -203,28 +242,20 @@ button[aria-disabled="true"] { cursor: default; }
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 25%, transparent);
 }
 
-/* Body: sidebar and page */
-
-.body {
-  flex: 1 1 auto;
-  display: flex;
-  min-height: 0;
-}
+/* The pages in the sidebar */
 
 .nav {
-  flex: 0 0 230px;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 18px calc(12px - var(--scroll)) 18px 12px;
-  border-right: 1px solid var(--line);
+  padding: 0 calc(var(--s3) - var(--scroll)) 0 var(--s3);
 }
 
 .nav h2 {
-  font: 600 15px var(--display);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font: 600 var(--t-note) var(--sans);
   color: var(--text-muted);
-  margin: 18px 10px 6px;
+  margin: var(--card-pad) 10px var(--s1);
 }
 
 .nav h2:first-child { margin-top: 0; }
@@ -239,14 +270,14 @@ button[aria-disabled="true"] { cursor: default; }
   justify-content: space-between;
   gap: 0 8px;
   width: 100%;
-  min-height: 40px;
-  padding: 5px 10px;
-  border-radius: 6px;
-  font-size: 15px;
+  min-height: 38px;
+  padding: var(--s1) 10px;
+  border-radius: var(--r-ctl);
+  font-size: var(--t-body);
   color: var(--text);
 }
 
-.nav-item:hover { background: var(--bg-raised); }
+.nav-item:hover { background: color-mix(in srgb, var(--bg-raised) 90%, var(--text)); }
 
 .nav-item[aria-current="page"] {
   background: var(--glow);
@@ -265,7 +296,7 @@ button[aria-disabled="true"] { cursor: default; }
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
-  font-size: 13px;
+  font-size: var(--t-note);
   line-height: 1.35;
   color: var(--text-muted);
   white-space: normal;
@@ -280,8 +311,8 @@ button[aria-disabled="true"] { cursor: default; }
 
 /* The line under Devices while the sidebar lists none. */
 .nav-note {
-  margin: 4px 10px 0;
-  font-size: 13px;
+  margin: var(--s1) 10px 0;
+  font-size: var(--t-note);
   line-height: 1.35;
   color: var(--text-muted);
   overflow-wrap: anywhere;
@@ -292,7 +323,7 @@ button[aria-disabled="true"] { cursor: default; }
   min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 22px calc(26px - var(--scroll)) 32px 26px;
+  padding: 24px calc(var(--page) - var(--scroll)) var(--page) var(--page);
 }
 
 .main:focus { outline: none; }
@@ -300,44 +331,82 @@ button[aria-disabled="true"] { cursor: default; }
 /* Page heads */
 
 h1 {
-  font: 600 46px/0.95 var(--display);
-  text-transform: uppercase;
-  letter-spacing: -0.005em;
+  font: 600 var(--t-title)/1.05 var(--display);
+  letter-spacing: 0.01em;
   margin: 0;
   overflow-wrap: anywhere;
 }
 
 .lead {
-  margin: 8px 0 0;
+  margin: var(--s1) 0 0;
+  font-size: var(--t-note);
   color: var(--text-muted);
 }
 
 /* Rename, under a device module's heading */
-.rename-row, .field.rename { margin-top: 12px; }
+.rename-row, .field.rename { margin-top: var(--s3); }
 .field.rename { max-width: 360px; }
-.field.rename .binput { display: block; width: 100%; margin: 6px 0 10px; }
+.field.rename .binput { display: block; width: 100%; margin: var(--s1) 0 var(--s3); }
 
-.section {
-  margin-top: 26px;
-  max-width: 640px;
+/* The card: one look for every block of the page that stands on its own.
+   A section is a card with its heading inside; the block of rows in it
+   has no edge of its own. */
+
+.section,
+.card,
+.msec,
+.bstage,
+.bcard,
+.lsec,
+.lnotset,
+.llist,
+.ldetail {
+  padding: var(--card-pad);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--bg-raised);
 }
 
+.section {
+  margin-top: var(--card-gap);
+  max-width: var(--measure);
+}
+
+.section > .card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+/* The card's heading. */
 .section > h2,
+.lsec > h3,
+.lsec-head > h3,
+.llist > h3,
+.msec > h3 {
+  font: 600 var(--t-head)/1.2 var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+  margin: 0 0 var(--s3);
+}
+
+/* A label over a control or a group of rows. */
 .label-caps {
-  font: 600 15px var(--display);
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  margin: 0 0 8px;
+  font: 600 var(--t-body)/1.45 var(--sans);
+  color: var(--text);
+  margin: 0 0 var(--s2);
 }
 
 /* Banner */
 
 .banner {
-  margin-top: 18px;
-  padding: 12px 16px;
+  max-width: var(--measure);
+  margin-top: var(--s4);
+  padding: var(--s3) var(--s4);
   border: 1px solid var(--warm);
-  border-radius: 8px;
+  border-radius: var(--r-tile);
   background: color-mix(in srgb, var(--warm) 12%, transparent);
   color: var(--text);
   overflow-wrap: anywhere;
@@ -345,9 +414,7 @@ h1 {
 
 .banner strong {
   display: block;
-  font: 600 17px var(--display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font: 600 var(--t-name) var(--sans);
   color: var(--warm-on-glow);
 }
 
@@ -357,7 +424,7 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 18px;
+  margin-top: var(--s4);
 }
 
 .chip {
@@ -381,12 +448,8 @@ h1 {
   white-space: nowrap;
 }
 
-.chip .slot {
-  margin-left: 8px;
-  font: 12px var(--sans);
-  text-transform: none;
-  opacity: 0.75;
-}
+/* The count of the KB7's places in use, under its chips. */
+.kb7count { margin: var(--s2) 0 0; }
 
 button.chip:hover { color: var(--text); }
 
@@ -423,19 +486,18 @@ button.chip:hover { color: var(--text); }
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 18px;
+  gap: 0 22px;
+  margin-top: var(--s3);
   border-bottom: 1px solid var(--line);
 }
 
 .tab {
-  padding: 10px 14px;
+  padding: 9px 0 10px;
   margin-bottom: -1px;
   border-bottom: 2px solid transparent;
-  font: 600 18px var(--display);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font: 600 var(--t-name) var(--sans);
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .tab:hover { color: var(--text); }
@@ -447,23 +509,16 @@ button.chip:hover { color: var(--text); }
 
 .tab:focus-visible { outline-offset: -2px; }
 
+/* The panel of a tab has no edge of its own: the cards in it stand on the
+   page. Its first card starts where the panel starts. */
 .tabpanel {
-  margin-top: 20px;
-  padding: 18px 20px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--bg-raised);
+  margin-top: var(--card-gap);
   color: var(--text-muted);
 }
 
-/* Cards and rows */
+.tabpanel section.section:first-of-type { margin-top: 0; }
 
-.card {
-  padding: 16px 20px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--bg-raised);
-}
+/* Rows */
 
 .devices {
   list-style: none;
@@ -480,34 +535,49 @@ button.chip:hover { color: var(--text); }
 .devices li:first-child { border-top: 0; padding-top: 0; }
 .devices li:last-child { padding-bottom: 0; }
 
-.field { margin-bottom: 18px; }
+.field { margin-bottom: var(--s4); }
 .field:last-child { margin-bottom: 0; }
+
+/* In a card: the line of explanation over its rows, a second choice
+   under the first with its label in the look of every label over a
+   control, and the explanation under a choice. */
+.card > .note:first-child { margin: 0 0 var(--s3); }
+.card > .seg + .pline {
+  margin: var(--s3) 0 var(--s2);
+  font-weight: 600;
+  color: var(--text);
+}
+.seg + .note { margin-top: var(--s2); }
 
 .row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: var(--s2);
 }
 
 .path {
   flex: 1 1 260px;
   min-width: 0;
-  padding: 9px 12px;
+  padding: 7px var(--s3);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   background: var(--bg-sunk);
-  font: 14px var(--mono);
+  font: var(--t-note)/1.45 var(--mono);
   overflow-wrap: anywhere;
 }
 
 .note {
-  min-height: 1.5em;
-  margin: 4px 0 0;
-  font-size: 13px;
+  margin: var(--s1) 0 0;
+  font-size: var(--t-note);
+  line-height: 1.4;
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
+
+/* A line that has nothing to say takes no room. It stays in the page, so
+   a screen reader hears it when its text comes. */
+.note:empty { margin: 0; }
 
 .note.error { color: var(--bad); }
 
@@ -516,10 +586,10 @@ button.chip:hover { color: var(--text); }
 .toggle {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--s3);
   min-height: 36px;
-  border-radius: 6px;
-  font-size: 15px;
+  border-radius: var(--r-ctl);
+  font-size: var(--t-body);
 }
 
 .track {
@@ -560,12 +630,12 @@ button.chip:hover { color: var(--text); }
   display: inline-flex;
   flex-wrap: wrap;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
 }
 
 .seg button {
-  padding: 7px 14px;
-  font-size: 14px;
+  padding: 6px 14px;
+  font-size: var(--t-body);
   color: var(--text-muted);
 }
 
@@ -581,15 +651,18 @@ button.chip:hover { color: var(--text); }
 .seg button:focus-visible { outline-offset: -2px; }
 .seg[aria-busy="true"] { opacity: 0.6; }
 
-/* Buttons with the cut corner. The shape is drawn behind the button, so
-   the focus outline around it is not clipped. */
+/* Buttons have two ranks. The button with the cut corner is for the
+   actions that commit: Save, Discard, the answer to a question. Everything
+   that helps is the small button (.bsmall, further down), and an action
+   that destroys is the small button as red text. The cut corner's shape is
+   drawn behind the button, so the focus outline around it is not clipped. */
 
 .btn {
   position: relative;
   isolation: isolate;
   display: inline-flex;
   align-items: center;
-  min-height: 42px;
+  min-height: 40px;
   padding: 0 18px;
   color: var(--text);
   font: 600 18px var(--display);
@@ -626,21 +699,21 @@ button.chip:hover { color: var(--text); }
    the two choices. It keeps the warm look of a banner: something needs the
    user. */
 
-.banner.notice { max-width: 640px; }
+.banner.notice { max-width: var(--measure); }
 .banner.notice p { margin: 0 0 12px; }
 .banner.notice .note { min-height: 0; margin: 10px 0 0; }
 .banner.notice .btn[aria-busy="true"] { cursor: default; }
 
 /* How far Commander is with its work on the keyboard: a line and, under it,
-   a bar in the accent colour on a track in the line colour, with the cut
+   a bar in the accent color on a track in the line color, with the cut
    corner of the buttons. A stage without a count fills the track, dimmed;
    where motion is welcome, a part of it slides instead. */
 
-.progress { max-width: 640px; }
+.progress { max-width: var(--measure); }
 
 .progress-text {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--t-note);
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
@@ -722,36 +795,37 @@ button.chip:hover { color: var(--text); }
 }
 
 .work-title {
-  margin: 0 0 14px;
-  font: 600 26px/1 var(--display);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  margin: 0 0 var(--s3);
+  font: 600 var(--t-head)/1.2 var(--sans);
   overflow-wrap: anywhere;
 }
 
 .work .progress { max-width: none; }
-.work .progress-text { font-size: 15px; color: var(--text); }
+.work .progress-text { font-size: var(--t-body); color: var(--text); }
 .work .progress-bar { margin-top: 10px; }
 
 .work-note {
-  margin: 16px 0 0;
-  font-size: 13px;
+  margin: var(--s4) 0 0;
+  font-size: var(--t-note);
   color: var(--text-muted);
 }
 
 /* The line in the page after the dialog gave up waiting for Commander. */
-.worksilent { margin: 0 0 14px; }
+.worksilent { margin: 0 0 var(--s3); }
 
 /* The line after a save made while Commander is not using the KB7. */
 
-.restsaved { margin-top: 14px; }
+.restsaved { margin-top: var(--s3); }
 
 /* The save bar: the one place to save or drop changes, in view at the
-   bottom of every page while something is unsaved. */
+   bottom of every page while something is unsaved. It is a card like the
+   others, as wide as the page's content, and floats above the window's
+   edge at the distance the sidebar keeps. */
 
 .savebar {
+  --savebar-off: calc(var(--s3) - var(--page));
   position: sticky;
-  bottom: -32px;
+  bottom: var(--savebar-off);
   z-index: 5;
   display: flex;
   flex-wrap: wrap;
@@ -760,10 +834,12 @@ button.chip:hover { color: var(--text); }
   gap: 12px;
   /* Pushed to the bottom of the page when the page is shorter than the
      window, so the bar is always in the same place. */
-  margin: auto calc(var(--scroll) - 26px) -32px -26px;
-  padding: 12px calc(26px - var(--scroll)) 12px 26px;
-  border-top: 1px solid var(--accent);
+  margin: auto 0 var(--savebar-off);
+  padding: var(--s3) var(--card-pad);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-card);
   background: var(--bg-raised);
+  box-shadow: 0 0 0 var(--s3) var(--bg);
 }
 
 .main { display: flex; flex-direction: column; }
@@ -781,7 +857,7 @@ button.chip:hover { color: var(--text); }
 
 .savebar-acts {
   display: flex;
-  gap: 8px;
+  gap: var(--s2);
 }
 
 /* Buttons tab */
@@ -791,12 +867,13 @@ button.chip:hover { color: var(--text); }
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
-  padding: 10px 14px;
+  gap: var(--s3);
+  max-width: var(--measure);
+  margin-bottom: var(--card-gap);
+  padding: var(--s3) var(--s4);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg-sunk);
+  border-radius: var(--r-tile);
+  background: var(--bg-raised);
 }
 
 .bbar.dirty { border-color: var(--accent); }
@@ -814,31 +891,352 @@ button.chip:hover { color: var(--text); }
 
 .bbar-acts {
   display: flex;
-  gap: 8px;
+  gap: var(--s2);
 }
+
+/* The tab as stage and dock: the tools, then the stage with the grid and
+   the selected button's preview, and the dock of cards with its settings.
+   A tall grid (.bdev-tall, the KB7's three by four) has the cards beside
+   the stage, a wide one (.bdev-wide, the DisplayPad's six by two) under
+   it. */
+.bedit { color: var(--text); }
 
 .bwork {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 24px;
+  flex-direction: column;
+  gap: var(--card-gap);
 }
 
-.bleft { flex: 0 1 auto; }
+.bwork > *,
+.bedit > * { flex: 0 0 auto; }
+
+/* The tools: the hint about moving a button and the device's note on the
+   left, the toggle of the button settings on the right. */
+.btools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s1) var(--s4);
+}
+
+.btools-text {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.btools .note { margin: 0; }
+.btools .bpanel-toggle { flex: 0 0 auto; }
+
+.bbody {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--card-gap);
+}
+
+.bdev-wide .bbody {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+
+/* The stage: the page choice and the pictures count over the grid; under
+   it the selected button's preview, with its note, Reset title position,
+   Copy to..., Move to... and Delete beside it. */
+.bstage {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
+.bstage-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  margin-bottom: var(--s3);
+}
+
+.bstage-top > .label-caps { margin: 0; }
+.bstage-top > .bpictures { margin: 0 0 0 auto; }
 
 .chips.pages { margin-top: 0; }
+
+/* The DisplayPad's game profiles, over its tools. */
+.dpage .chips:not(.pages) { margin: 0 0 var(--card-gap); }
 .chips.pages .chip { min-width: 44px; justify-content: center; }
 
+.bstage-main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "grid grid" "pic acts";
+  align-items: start;
+  gap: var(--s4) var(--s3);
+}
+
+.bstage-main > .bgrid { grid-area: grid; }
+.bsel-pic { grid-area: pic; }
+
+.bsel-acts {
+  grid-area: acts;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.bsel-acts .note { margin: 0; }
+
+/* Copy to... and Move to... side by side, Delete under them. */
+.bsel-acts > .bacts {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  justify-content: start;
+  gap: var(--s2);
+}
+
+.bsel-acts > .bacts > .bsmall.danger {
+  grid-column: 1;
+  justify-self: start;
+  margin: 0;
+}
+
+/* A place is 120 px wide; the KB7's grid is drawn smaller in a window
+   whose height leaves it less room (see the media rule below). */
 .bgrid {
   display: grid;
-  grid-template-columns: repeat(3, 120px);
-  gap: 8px;
-  margin-top: 12px;
+  grid-template-columns: repeat(3, var(--bplace, 120px));
+  gap: var(--s2);
 }
 
 /* The DisplayPad: two rows of six square keys, 102 x 102 on the device. */
 .bgrid.pad { grid-template-columns: repeat(6, 88px); }
 .bgrid.pad .bplace { aspect-ratio: 1 / 1; }
+
+/* A wide window: the DisplayPad's preview stands beside its grid, as high
+   as the grid, and its note and actions in a strip along the stage's
+   lower edge, Delete at its end. */
+@media (min-width: 1120px) {
+  .bdev-wide .bstage-main {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "grid pic" "acts acts";
+  }
+
+  .bdev-wide .bsel-acts {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2) var(--s3);
+    margin: 0 calc(var(--card-pad) * -1) calc(var(--card-pad) * -1);
+    padding: var(--s2) var(--card-pad);
+    border-top: 1px solid var(--line);
+  }
+
+  .bdev-wide .bsel-acts > .bacts {
+    flex: 1 1 auto;
+    display: flex;
+  }
+
+  .bdev-wide .bsel-acts > .bacts > .bsmall.danger { margin-left: auto; }
+}
+
+/* Six places and the card's padding do not fit beside the sidebar in the
+   smallest window: there the grid stands without its card. */
+@media (max-width: 939px) {
+  .dpage .bstage {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+}
+
+/* The dock. Beside the KB7's stage its cards stand under each other, and
+   in a wide window in two columns: the selected button and Options, and
+   When tapped beside them. Under the DisplayPad's stage the selected
+   button stands beside When tapped and Options, and in a wide window the
+   three stand in a row. */
+.bdock {
+  flex: 1 1 340px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--card-gap);
+}
+
+.bdock > .bcard { min-width: 0; }
+.bdev-wide .bdock { flex: 0 0 auto; }
+
+@media (min-width: 1100px) {
+  .bdev-wide .bdock {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-areas: "sel steps" "sel opts";
+    align-items: start;
+  }
+}
+
+@media (min-width: 1400px) {
+  .bdev-tall .bdock {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "sel steps" "opts steps";
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+
+  .bdev-tall .bdock > .bstepcard { align-self: stretch; }
+
+  .bdev-wide .bdock {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "sel steps opts";
+  }
+}
+
+.bdock > .bselcard { grid-area: sel; }
+.bdock > .bstepcard { grid-area: steps; }
+.bdock > .boptcard { grid-area: opts; }
+.bdock > .bnone { grid-column: 1 / -1; }
+
+/* With no button selected the dock holds one card with the hint. */
+.bnone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  border-style: dashed;
+  text-align: center;
+}
+
+.bnone p { margin: 0; }
+
+/* One rule for the cards of the dock, at every size of the window: a card
+   is as high as what is in it. Nothing in a card is cut off and no card
+   scrolls inside; when the cards are higher than the window, the page
+   scrolls as a whole. At the usual size of the window the tab also takes
+   the rest of the page's height, so the cards fill the window when they
+   are lower than it. The KB7's grid is drawn smaller in a lower window. */
+@media (min-width: 1100px) and (min-height: 950px) {
+  .main > .tabpanel:has(> .bedit),
+  .main > .dpage:has(> .tabpanel > .bhost > .bedit),
+  .dpage > .tabpanel:has(> .bhost > .bedit),
+  .tabpanel > .bhost,
+  .bedit,
+  .bedit > .bwork {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .bedit > .bwork > .bbody {
+    flex: 1 0 auto;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+
+  .bdev-tall { --bplace: clamp(96px, calc(24vh - 148px), 120px); }
+  .bdev-tall .bstage { align-self: stretch; }
+  .bdev-wide .bstage { flex: 0 0 auto; }
+
+  /* Beside the KB7's stage the dock takes the rest of the width; under the
+     DisplayPad's stage it takes the rest of the height, and more when its
+     cards need more. */
+  .bdev-tall .bdock { flex: 1 1 0; align-self: stretch; }
+  .bdev-wide .bdock { flex: 1 0 auto; }
+
+  .bdev-wide .bdock {
+    grid-template-rows: minmax(min-content, 1fr) auto;
+    align-items: stretch;
+  }
+
+  .bdev-wide .bdock > .boptcard { align-self: end; }
+
+  @media (min-width: 1400px) {
+    .bdev-tall .bdock { grid-template-rows: auto minmax(min-content, 1fr); }
+    .bdev-wide .bdock { grid-template-rows: minmax(min-content, 1fr); }
+    .bdev-wide .bdock > .boptcard { align-self: start; }
+  }
+
+  .bdock > .bnone { flex: 1 1 auto; grid-row: 1 / -1; }
+
+  /* When tapped takes the room that is left over; no card gives room up. */
+  .bdock > .bselcard,
+  .bdock > .boptcard { flex: 0 0 auto; }
+
+  .bdock > .bstepcard {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .bdock > .bstepcard > .bsteps { flex: 0 0 auto; }
+}
+
+/* Room between the dock and the save bar, which lies on the page's
+   margin. */
+.main > .tabpanel:has(> .bedit):has(~ .savebar:not([hidden])),
+.main > .dpage:has(> .tabpanel > .bhost > .bedit):has(~ .savebar:not([hidden])) { margin-bottom: var(--s4); }
+
+/* A card of the dock: its heading, and in the selected button's card the
+   words "Selected button" beside it. */
+.bcard-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s2);
+  margin-bottom: var(--s3);
+}
+
+.bcard-head > h3 {
+  min-width: 0;
+  margin: 0;
+  font: 600 var(--t-head)/1.2 var(--sans);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.bcard-head > .bsel-tag {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.bcard .note {
+  margin: 0;
+  white-space: pre-line;
+}
+
+/* The selected button's settings: a row each, its label beside its
+   control. */
+.bform {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s3) var(--s4);
+}
+
+.bfrow,
+.bvalue,
+.btitlelook { display: contents; }
+
+.bform > .note.error,
+.bform > .blook { grid-column: 1 / -1; }
+
+.bfrow > .label-caps {
+  margin: 0;
+  padding-top: 6px;
+}
+
+.bfctl {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+}
+
+.bfctl > .binput,
+.bfctl > .row { align-self: stretch; }
 
 /* A place is the button's picture, 142 x 148 like the keyboard draws it. */
 .bplace {
@@ -873,7 +1271,7 @@ button.chip:hover { color: var(--text); }
 .bmark {
   position: absolute;
   inset: auto 6px 6px;
-  font-size: 13px;
+  font-size: var(--t-note);
   color: var(--text);
   text-align: center;
   overflow: hidden;
@@ -922,43 +1320,24 @@ button.chip:hover { color: var(--text); }
 
 /* The dialog of Copy to... and Move to...: the work dialog's look, with a
    field for the device and one for the game profile. */
-.bdialog .binput { display: block; width: 100%; margin: 6px 0 14px; }
-.bdialog .bacts { margin-top: 6px; }
+.bdialog .binput { display: block; width: 100%; margin: var(--s1) 0 var(--s3); }
+.bdialog .bacts { margin-top: var(--s2); }
 
-.bpictures { margin-top: 10px; }
+/* The question before deleting a game profile: the work dialog's look,
+   the question as its heading, the box with its line under it, and the
+   answers. */
+.gdialog .bcheck { display: flex; }
+.gdialog .note { margin: 0 0 0 21px; }
+.gdialog .bacts { margin-top: var(--s4); }
 
-.bpanel {
-  flex: 1 1 280px;
-  min-width: 0;
-  min-height: 120px;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
+/* Load a kept game profile, on the page of New: the kept game profiles as
+   small buttons by name, or the line that there are none right under the
+   heading. */
+.gkept[hidden] + .note { margin-top: 0; }
 
-.bpanel p { margin: 0 0 8px; overflow-wrap: anywhere; }
-
-@media (max-width: 899px) {
-  .bpanel { flex-basis: 100%; }
-}
-
-/* The edit panel */
-
-.bpanel { color: var(--text); }
-
-/* The toggle that folds the button settings away; folded, the panel is
-   only as tall as the toggle. */
-.bpanel-toggle { display: block; margin: -4px 0 8px; }
-.bpanel:has(> .bpanel-body[hidden]) { min-height: 0; }
-.bpanel:has(> .bpanel-body[hidden]) .bpanel-toggle { margin-bottom: -4px; }
-.bpanel .note { margin: 4px 0 8px; white-space: pre-line; }
-.bpanel .note.error { color: var(--bad); }
-
-.bsec {
-  margin-bottom: 18px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--line);
-}
+.bstage .note,
+.bcard .note { overflow-wrap: anywhere; }
+.bcard .note.error { color: var(--bad); }
 
 .bhead { display: block; }
 
@@ -966,10 +1345,10 @@ button.chip:hover { color: var(--text); }
   min-height: 34px;
   padding: 5px 10px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   background: var(--bg-sunk);
   color: var(--text);
-  font: 14px var(--sans);
+  font: var(--t-body) var(--sans);
 }
 
 .binput:hover { border-color: var(--text-muted); }
@@ -977,31 +1356,61 @@ button.chip:hover { color: var(--text); }
 .binput.bwide { flex: 1 1 160px; min-width: 0; }
 .binput.bms { width: 96px; }
 
+/* The small button: everything that helps a field or a card. */
 .bsmall {
   min-height: 30px;
   padding: 3px 10px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   background: var(--bg-raised);
-  font-size: 14px;
+  font-size: var(--t-body);
+  white-space: nowrap;
 }
 
 .bsmall:hover { border-color: var(--text-muted); }
-.bsmall:disabled { opacity: 0.4; cursor: default; }
+.bsmall:disabled,
+.bsmall[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+.bsmall[aria-disabled="true"]:hover { border-color: var(--line); }
+.bsmall[aria-busy="true"] { opacity: 0.65; }
 .bsmall.bicon { min-width: 30px; padding: 3px 0; text-align: center; }
 
+/* An action that destroys: the small button as red text, at the edge of
+   the row it stands in. */
+.bsmall.danger {
+  padding: 3px var(--s1);
+  border-color: transparent;
+  background: none;
+  color: var(--bad);
+  font-size: var(--t-note);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.bsmall.danger:hover { border-color: transparent; color: var(--text); }
+.bsmall.danger[aria-disabled="true"]:hover { border-color: transparent; color: var(--bad); }
+.row > .bsmall.danger { margin-left: auto; }
+
+/* The answer that destroys, to a question. */
 .btn.danger { color: var(--bad); }
 
-.blook { margin-top: 10px; }
+/* Under the choice of the look: the colors and the symbol, or the own
+   picture with Zoom, Fit, Fill and Reset picture. */
+.blook {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+}
+
+.blook > .row { align-self: stretch; }
 
 /* The title on the preview: dragged with the pointer, moved with the arrow
-   keys. The DisplayPad's preview is the whole key, rim included. */
-.btitlelook { margin-top: 12px; }
-.btitlelook .bhead { margin-top: 12px; }
-
+   keys. The KB7's preview is its picture at its own size, 142 x 148; the
+   DisplayPad's is the whole key, rim included, as high as its grid. */
 .bpreview {
   position: relative;
-  width: 213px;
+  width: 142px;
   aspect-ratio: 142 / 148;
   box-sizing: content-box;
   border: 1px solid var(--line);
@@ -1010,7 +1419,7 @@ button.chip:hover { color: var(--text); }
   touch-action: none;
 }
 
-.bpreview.pad { width: 204px; aspect-ratio: 1 / 1; background: #000; }
+.bpreview.pad { width: 182px; aspect-ratio: 1 / 1; background: #000; }
 .bpreview img { display: block; width: 100%; height: 100%; }
 
 .bpreview-mark {
@@ -1023,14 +1432,14 @@ button.chip:hover { color: var(--text); }
   pointer-events: none;
 }
 
-#bp-font { width: 100%; margin-bottom: 8px; }
+#bp-font { flex: 1 1 160px; min-width: 0; }
 
 /* The part of an own picture that shows: the same preview, dragged to
    move the picture. On the DisplayPad a dashed line marks where the rim
    of the key starts to hide it; the lock picture's preview has the
    panel's shape, 800 x 240. */
-.bcropbox { margin: 10px 0 4px; }
-.bcropbox .brange { display: block; width: 100%; max-width: 260px; margin: 4px 0 10px; }
+.bcropbox { margin: var(--s2) 0 var(--s1); }
+.bcropbox .brange { display: block; width: 100%; max-width: 260px; margin: var(--s1) 0 var(--s2); }
 
 .bpreview-rim {
   position: absolute;
@@ -1064,7 +1473,7 @@ button.chip:hover { color: var(--text); }
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 14px;
+  font-size: var(--t-body);
   cursor: pointer;
 }
 
@@ -1073,32 +1482,47 @@ button.chip:hover { color: var(--text); }
   height: 28px;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   background: none;
   cursor: pointer;
 }
 
-/* Steps: a numbered list, each a sentence with its value. */
+/* Steps: a numbered list, each a sentence with its value, as rows like
+   the Lighting tab's. The selected step shows Up, Down and Remove. The
+   list is as high as its steps: it never scrolls inside its card. */
 
 .bsteps {
   list-style: none;
-  margin: 0;
-  padding: 0;
+  margin: -3px;
+  padding: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
 }
+
+.bsteps:empty { display: none; }
 
 .bstep {
   display: grid;
-  grid-template-columns: 28px 1fr auto;
-  gap: 8px;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: var(--s2);
   align-items: start;
-  padding: 8px 0;
-  border-top: 1px solid var(--line);
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-tile);
+  background: var(--bg-sunk);
 }
 
-.bstep:first-child { border-top: 0; padding-top: 0; }
+.bstep:hover { border-color: var(--text-muted); }
+
+.bstep.on,
+.bstep.on:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--bg-sunk) 88%, var(--accent));
+}
 
 .bstep-num {
-  font: 600 22px/30px var(--display);
+  font: 600 20px/30px var(--display);
   color: var(--accent);
   text-align: right;
 }
@@ -1114,10 +1538,41 @@ button.chip:hover { color: var(--text); }
 
 .bstep-body .note { flex-basis: 100%; margin: 0; }
 .bstep-what { font-weight: 600; }
+
+/* A step's name says what the step does on hover; the small "?" behind it
+   shows that there is something to read. The two stay on one line. */
+.bstep-what.bstep-help { cursor: help; white-space: nowrap; }
+.bstep-q {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--bg-raised);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  text-align: center;
+}
+.bstep-help:hover > .bstep-q { border-color: var(--text-muted); color: var(--text); }
 .bstep-unit { color: var(--text-muted); }
 .bstep-acts { display: flex; gap: 4px; }
 
-/* Key caps with the cut corner: the line colour drawn behind, the face on
+/* A field with its Browse buttons: they stand beside it, or together
+   under it in a narrow step; the field shrinks first. */
+.bstep-path {
+  display: flex;
+  flex: 1 1 160px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+.bstep-path > .binput.bwide { flex: 1 1 140px; }
+.bstep-browse { display: flex; flex: 0 0 auto; gap: 8px; }
+
+/* Key caps with the cut corner: the line color drawn behind, the face on
    top of it. */
 .bcaps {
   display: inline-flex;
@@ -1132,7 +1587,7 @@ button.chip:hover { color: var(--text); }
   min-width: 28px;
   padding: 2px 9px 3px;
   color: var(--text);
-  font: 13px/20px var(--sans);
+  font: var(--t-note)/20px var(--sans);
   text-align: center;
 }
 
@@ -1147,20 +1602,22 @@ button.chip:hover { color: var(--text); }
 .bcap::before { inset: 0; background: var(--line); }
 .bcap::after { inset: 1px; background: var(--bg-sunk); }
 
-.bsec > .row { margin-top: 10px; }
+.bstepcard > .row,
+.bstepcard > .note { margin-top: var(--s3); }
+.bstepcard > .bsteps + .note { margin-top: 0; }
 
 .bmenu {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 8px;
+  margin-top: var(--s2);
 }
 
 .brec {
-  margin-top: 10px;
-  padding: 10px 12px;
+  margin-top: var(--s2);
+  padding: var(--s2) var(--s3);
   border: 1px dashed var(--accent);
-  border-radius: 8px;
+  border-radius: var(--r-tile);
   background: var(--glow);
 }
 
@@ -1175,7 +1632,7 @@ button.chip:hover { color: var(--text); }
   vertical-align: 1px;
 }
 
-.brec .bcaps { margin-bottom: 8px; }
+.brec .bcaps { margin-bottom: var(--s2); }
 
 .bcheck {
   display: inline-flex;
@@ -1188,9 +1645,12 @@ button.chip:hover { color: var(--text); }
 .bcheck input,
 .brange { accent-color: var(--accent); }
 
+/* The box starts where the column starts, as the labels over it do. */
+.bcheck input { margin: 0; }
+
 .bcheck input:disabled + span { color: var(--text-muted); }
 
-.bconfirm { margin: 0 0 8px; }
+.bconfirm { margin: 0 0 var(--s2); }
 .brange { flex: 1 1 160px; max-width: 260px; }
 .bconfirm-val { min-width: 44px; font-variant-numeric: tabular-nums; }
 
@@ -1198,131 +1658,449 @@ button.chip:hover { color: var(--text); }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-top: 6px;
+  gap: var(--s2) var(--s3);
+  margin-top: var(--s3);
 }
 
 .bstate .note { flex-basis: 100%; margin: 0; }
-.bacts { gap: 10px; }
+.bacts { gap: var(--s2); }
 
-/* What a button shows: its title or a plugin value */
-.bshows { margin-bottom: 8px; }
-.bvalue { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
-.bvalue .note { margin: 0; }
+/* Options: Hold while touched and Hold to confirm beside each other where
+   the card allows, each with its line under it. */
+.bholds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--s3) var(--s4);
+}
+
+.bhold {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.bhold > .bconfirm {
+  align-self: stretch;
+  flex-wrap: nowrap;
+  margin: var(--s1) 0 0;
+}
 
 /* Settings: the plugins */
-.field.plugin .row { justify-content: space-between; }
+.field.plugin > .row { justify-content: space-between; }
 .plugin-name { font-weight: 600; }
 .plugin-log { overflow-wrap: anywhere; }
 
-/* Lighting tab */
+/* Settings: the cards in rows over the page's width, up to 1100 px, in the
+   order of the page. Two short cards stand beside each other while each
+   gets at least 340 px, and are equally high; below that, and for the
+   other cards, a card has the row to itself. */
+.sgrid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--card-gap);
+  max-width: 1100px;
+  margin-top: var(--card-gap);
+}
+
+.sgrid .section {
+  max-width: none;
+  margin-top: 0;
+}
+
+.spair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: var(--card-gap);
+}
+
+/* Devices and Plugins over the full width: the line of explanation over
+   it, the devices or plugins beside each other under it, at most three
+   to a row, in the same columns in both cards. */
+.sgrid .cols > .card {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(230px, 30%), 1fr));
+  align-items: stretch;
+  gap: var(--s3);
+}
+
+.sgrid .cols > .card > .note { grid-column: 1 / -1; margin: 0; }
+
+/* Each device and each plugin is a tile of its own, as the parts of the
+   Lighting tab are, so that one is told from the next. */
+.sgrid .cols .field {
+  margin: 0;
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-tile);
+  background: var(--bg-sunk);
+}
+
+/* One that is switched off steps back: no ground of its own, a dashed
+   edge and its name muted. */
+.sgrid .cols .field:has(.toggle[aria-checked="false"]) {
+  border-style: dashed;
+  background: transparent;
+}
+
+.sgrid .cols .field:has(.toggle[aria-checked="false"]) .plugin-name {
+  color: var(--text-muted);
+}
+
+/* Files: the two paths end at the same place. */
+.sgrid .path + .bsmall {
+  min-width: 7em;
+  text-align: center;
+}
+
+/* Lighting tab: the tools, the stage with the picture of the keyboard, and
+   under it the dock of cards. */
 
 .ledit { color: var(--text); }
 .ledit .note { white-space: pre-line; }
 
-/* The board is in the theme's raised colour; the picture reads the same
-   colours (lighting.js themeColor). */
-.lboard {
-  padding: 6px;
+.ledit > *,
+.lwork > * { flex: 0 0 auto; }
+
+/* The tab takes what is left of the page's height, so the dock can fill
+   it. */
+.main > .tabpanel:has(> .ledit),
+.ledit,
+.ledit > .lwork {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.lwork { gap: var(--card-gap); }
+.lwork > .note { margin: 0; }
+
+/* Room between the dock and the save bar, which lies on the page's
+   margin. */
+.main > .tabpanel:has(> .ledit):has(~ .savebar:not([hidden])) { margin-bottom: var(--s4); }
+
+/* The tools: the situation on the left, the view on the right, the hint
+   between them. */
+.ltools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+}
+
+.ltools .lhint {
+  flex: 1 1 200px;
+  margin: 0;
+  text-align: center;
+}
+
+.ltools .lpickhint { color: var(--link); }
+.ltools .lviewseg { margin-left: auto; }
+
+.ltools .seg button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* The stage. The board is in the theme's raised color; the picture reads
+   the same colors (lighting.js themeColor). */
+.lstage {
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-card);
   background: var(--bg-raised);
 }
 
+.lboard { padding: var(--s2) var(--s3); }
+
+/* The picture is as wide as the window's height allows: about ten keys
+   high for nineteen wide, it leaves the dock its room at the usual
+   height, and is never wider than a card of fields. */
 .lcanvas {
   display: block;
-  width: 100%;
+  width: min(100%, clamp(420px, calc(190vh - 1496px), var(--measure)));
   height: 160px;
+  margin: 0 auto;
 }
 
 .lcanvas.picking { cursor: pointer; }
 
-.lnotset {
-  margin-top: 16px;
-  padding: 16px;
-  border: 1px dashed var(--line);
-  border-radius: 8px;
-}
-
-.lnotset p { margin: 0 0 12px; }
-
-.lview {
-  justify-content: flex-end;
-  margin-top: 12px;
-}
-
-.lsec {
-  margin-top: 18px;
-  padding-top: 16px;
+.lstrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s4);
+  padding: var(--s2) var(--card-pad);
   border-top: 1px solid var(--line);
 }
 
-.lsec h3 { margin: 0 0 10px; }
-.lsub { margin: 14px 0 6px; }
+.lstrip .label-caps { margin: 0; }
 
-.lcards {
+.lbright {
+  flex: 0 1 240px;
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+/* The dock: the card of the parts, and beside it the cards of the part
+   that is selected. */
+.ldock {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 10px;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--card-gap);
 }
 
-/* A card with the cut corner: the line colour drawn behind, the face on
-   top of it; the selected card's line is the accent. */
-.lcard {
-  position: relative;
-  isolation: isolate;
-  min-height: 64px;
-  padding: 10px 14px;
+.lsimple { display: contents; }
+
+.lsec {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lsec.lwide { grid-column: span 2; }
+
+.lnotset,
+.lshows {
+  grid-column: 1 / -1;
+  justify-self: start;
+  max-width: 100%;
+}
+
+.lnotset { border-style: dashed; }
+.lnotset p { margin: 0 0 var(--s3); }
+.lshows { min-width: min(100%, 330px); }
+.lshows > .seg { align-self: flex-start; }
+.lshows > .lfld { margin-top: var(--s3); }
+
+.lsec-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-height: 22px;
+  margin-bottom: var(--s3);
+}
+
+.lsec-head > h3 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.lsec-head > .bsmall.danger { margin: -4px 0; }
+
+/* At the usual size of the window the dock takes the rest of the height
+   and its cards are equally high; what does not fit a card scrolls inside
+   it. In a lower window the page scrolls as a whole, and in a narrower one
+   the cards of the selected part stand under the list. */
+@media (min-width: 1100px) and (min-height: 950px) {
+  .ldock.lfill {
+    flex: 1 1 0;
+    min-height: 288px;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  /* A card keeps the room of its scroll bar in its padding, so nothing in
+     it moves or wraps when the bar appears. */
+  .ldock.lfill .lsec {
+    min-height: 0;
+    padding-right: calc(var(--card-pad) - var(--scroll));
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+
+  .ldock.lfill .lstatelist,
+  .ldock.lfill .llist {
+    padding-right: var(--card-pad);
+    overflow-y: hidden;
+    scrollbar-gutter: auto;
+  }
+
+  .ldock.lfill .lstates,
+  .ldock.lfill .llayers {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+  }
+}
+
+@media (max-width: 1099px) {
+  .ldock { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+
+  .lparts,
+  .llist,
+  .lsec.lwide { grid-column: 1 / -1; }
+}
+
+@media (max-width: 759px) {
+  .ldock { grid-template-columns: minmax(0, 1fr); }
+  .lsec.lwide { grid-column: auto; }
+}
+
+/* A part in the list: its name over its summary, and the switch of an
+   extra. */
+.lpartlist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.lpart {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding-right: var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-tile);
+  background: var(--bg-sunk);
+}
+
+.lpart.on,
+.lstate-item.on,
+.ltile.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--bg-sunk) 88%, var(--accent));
+}
+
+.lpart.flagged,
+.lstate-item.flagged { border-color: var(--bad); }
+
+.lpart-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--s1) var(--s1) var(--s1) var(--s2);
+  border-radius: var(--r-tile);
+  font: 600 var(--t-name)/1.3 var(--sans);
+  color: var(--text);
+}
+
+.lpart-name:disabled {
   color: var(--text-muted);
-  text-align: left;
+  cursor: default;
 }
 
-.lcard::before,
-.lcard::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%);
+.lpart-title {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
-.lcard::before { inset: 0; background: var(--line); }
-.lcard::after { inset: 1px; background: var(--bg-sunk); }
-.lcard:hover { color: var(--text); }
-.lcard:hover::before { background: var(--text-muted); }
-.lcard.on { color: var(--link-on-glow); }
-.lcard.on::before { background: var(--accent); }
-.lcard.on::after { inset: 2px; background: color-mix(in srgb, var(--bg-sunk) 84%, var(--accent)); }
-
-.lcard-name {
-  font: 600 20px var(--display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+.lpart-sum {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  max-width: 100%;
+  min-height: 20px;
+  font: var(--t-note)/1.4 var(--sans);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
 }
 
+.lpart-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The key caps of a summary: one line, a little smaller. */
+.lpart-sum .bcaps,
+.lstate-text .bcaps {
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.lpart-sum .bcap,
+.lstate-text .bcap {
+  flex: 0 0 auto;
+  min-width: 24px;
+  padding: 0 6px 1px;
+  line-height: 18px;
+}
+
+.ldots {
+  flex: 0 0 auto;
+  display: inline-flex;
+  gap: 3px;
+}
+
+.ldot {
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+
+.lremove {
+  margin-top: auto;
+  padding-top: var(--s3);
+}
+
+/* The choices of the base effect: a tile each, with a bar in its
+   colors. */
+.ltiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2);
+}
+
+.ltile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--s3);
+  min-height: 64px;
+  padding: var(--s2) var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-tile);
+  background: var(--bg-sunk);
+  color: var(--text-muted);
+  font: 600 var(--t-name)/1.3 var(--sans);
+}
+
+.ltile:hover { border-color: var(--text-muted); color: var(--text); }
+.ltile.on { color: var(--link-on-glow); }
+.ltile.on:hover { border-color: var(--accent); }
+
+.ltile-bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+/* The settings in a card: each a label over its control. */
 .lctl {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 12px;
+  gap: var(--s3);
 }
 
 .lctl .note { margin: 0; }
-.lremove { margin-top: 14px; }
 
-.lextra {
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
+.lfld > .label-caps {
+  display: block;
+  margin: 0 0 var(--s1);
 }
 
-.lextra:first-of-type { border-top: 0; padding-top: 0; }
-.lextra > .lctl { margin-left: 28px; }
+.lfld .binput[type="text"] { flex: 1 1 140px; min-width: 0; }
+.lfld > .note { margin-top: var(--s1); }
 
 .lcolor {
+  display: block;
   width: 36px;
   height: 30px;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   background: none;
   cursor: pointer;
 }
@@ -1330,20 +2108,22 @@ button.chip:hover { color: var(--text); }
 .lcolor-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: var(--s2);
+  margin-bottom: var(--s2);
 }
 
 .lcolor-row {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--s1);
 }
 
-.lrange-row .brange { flex: 1 1 160px; }
+.lrange-row { flex-wrap: nowrap; }
+.lrange-row .brange { flex: 1 1 100px; min-width: 0; }
 .lrange-val { min-width: 44px; font-variant-numeric: tabular-nums; }
 
-.lkeys .bcaps { flex: 1 1 200px; }
+.lkeys .bcaps { flex: 1 1 100px; }
+.lfld .bcaps:empty { display: none; }
 
 .bsmall[aria-pressed="true"] {
   border-color: var(--accent);
@@ -1351,62 +2131,93 @@ button.chip:hover { color: var(--text); }
   color: var(--link-on-glow);
 }
 
+/* The key states: the list, which scrolls from about five, with the way
+   to add one under it. The list's scroll bar stands in the card's
+   padding. */
 .lstates {
   list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.lstate {
+  margin: -3px calc(-3px - var(--scroll)) -3px -3px;
+  padding: 3px;
+  scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 0;
-  border-top: 1px solid var(--line);
+  gap: var(--s2);
+  max-height: 300px;
+  overflow-y: auto;
 }
 
-.lstate:first-child { border-top: 0; padding-top: 0; }
-.lstate .binput[type="text"] { flex: 1 1 160px; min-width: 0; }
-
-.ladv { margin-top: 16px; }
-
-/* The advanced view: the layers, top first, beside the selected layer's
-   settings when there is room. */
-.ladv-stack {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
-  margin-bottom: 14px;
-}
-
-@media (min-width: 900px) {
-  .ladv-stack { grid-template-columns: minmax(260px, 2fr) minmax(0, 3fr); }
-}
-
-.llist h3 { margin: 0 0 4px; }
-.llist > .note { margin: 0 0 10px; }
-
-.llayers {
-  list-style: none;
-  margin: 0 0 10px;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.llayer {
+.lstate-item {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 8px 6px 4px;
+  gap: var(--s3);
+  width: 100%;
+  padding: var(--s1) var(--s3);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-tile);
   background: var(--bg-sunk);
 }
 
-.llayer.on { border-color: var(--accent); background: color-mix(in srgb, var(--bg-sunk) 88%, var(--accent)); }
-.llayer.flagged { border-color: var(--bad); }
+.lstate-item:hover { border-color: var(--text-muted); }
+.lstate-item.on:hover { border-color: var(--accent); }
+
+.lstate-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.lstate-name {
+  max-width: 100%;
+  min-height: 20px;
+  font: 600 var(--t-name)/1.3 var(--sans);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lstate-none {
+  font: var(--t-note)/1.4 var(--sans);
+  color: var(--text-muted);
+}
+
+.lstatelist > .ladd { margin-top: var(--s3); }
+
+/* The advanced view: its three cards stand in the dock, in the places of
+   the simple view's: Layers, Effect and the layer's own card. */
+.ladv,
+.ladv-stack { display: contents; }
+
+.lsec-head > .ltop {
+  align-self: center;
+  margin: 0;
+  cursor: help;
+}
+
+/* The layers, top first: a row each, as the parts of the simple view, with
+   a grip to drag it. The list scrolls inside its card, its scroll bar in
+   the card's padding. */
+.llayers {
+  list-style: none;
+  margin: -3px calc(-3px - var(--scroll)) -3px -3px;
+  padding: 3px;
+  scrollbar-gutter: stable;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.llayer { padding-left: var(--s1); }
+
+.llayer > .bsmall {
+  flex: 0 0 auto;
+  padding: 3px 6px;
+}
+.llayer.off .lpart-title { color: var(--text-muted); }
 .llayer.dragging { opacity: 0.5; }
 .llayer.drop { border: 2px dashed var(--accent); background: var(--glow); }
 
@@ -1420,162 +2231,152 @@ button.chip:hover { color: var(--text); }
   background-size: 5px 5px;
 }
 
-.llayer-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 4px 6px;
-  border-radius: 5px;
-  text-align: left;
-  font: 600 17px var(--display);
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  color: var(--text);
-}
-
-.llayer.off .llayer-name { color: var(--text-muted); }
-
-.llayer-state {
-  font: 12px var(--sans);
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--text-muted);
-}
-
+.llayer-state { color: var(--text-muted); }
 .llayer.flagged .llayer-state { color: var(--bad); }
-
 .lswitch { min-height: 30px; }
-.ladd .binput { flex: 1 1 160px; min-width: 0; }
 
-.ldetail {
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
-.ldetail-name {
-  margin: 0;
-  font: 600 22px var(--display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.ldetail > .note { margin: 2px 0 10px; }
-
-.lfields {
+.lfoot {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
 }
 
-.lfield {
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
+/* The kinds of a layer: the kind of an existing layer shows as chosen, the
+   others are not offered. While a layer is added the card is wider. */
+.ltile:disabled { cursor: default; }
+.ltile:disabled:not(.on) { opacity: 0.4; }
+.ltile:disabled:not(.on):hover { border-color: var(--line); color: var(--text-muted); }
+.ltile.on:disabled:hover { color: var(--link-on-glow); }
+.leffect .ltile {
+  min-height: 48px;
+  gap: var(--s2);
+  padding-bottom: var(--s2);
+}
+.leffect.lwide .ltiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.lwhere { margin-top: var(--s3); }
+.lwhere .lkeys { margin-top: var(--s2); min-height: 24px; }
+
+/* A setting with a slider has its exact value beside its label. */
+.lfld-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  margin-bottom: var(--s1);
 }
 
-.lfield:first-child { border-top: 0; padding-top: 0; }
-.lfield .note { margin: 4px 0 0; }
-.lfield-head { margin-bottom: 6px; gap: 8px; }
-.lfield-label { font-weight: 600; }
-.lfield-ctl .lcolor-list { margin-bottom: 0; }
+.lfld-head > .label-caps { margin: 0; }
+
+.lfld-head > .lnum {
+  width: 84px;
+  min-height: 30px;
+  padding: 3px 8px;
+}
+
+.lfield-ctl .lcolors { min-width: 0; }
 .lnum { width: 110px; }
-
-.lreq {
-  padding: 1px 6px;
-  border: 1px solid var(--warm);
-  border-radius: 4px;
-  font-size: 12px;
-  color: var(--warm-on-glow);
-}
-
-.lfield.lmissing .lreq { background: color-mix(in srgb, transparent 80%, var(--warm)); }
-
-.ldef-tag {
-  padding: 1px 6px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-/* An optional setting left out shows its default, greyed. */
-.lfield.ldef .lfield-ctl { opacity: 0.55; }
-.lfield.ldef .lfield-ctl:focus-within { opacity: 1; }
 
 .lraw {
   padding: 2px 6px;
   border-radius: 4px;
   background: var(--bg-sunk);
-  font: 13px var(--mono);
+  font: var(--t-note) var(--mono);
   overflow-wrap: anywhere;
 }
 
 .lreason {
-  margin: 0 0 10px;
-  padding: 10px 14px;
+  margin: 0;
+  padding: var(--s3) var(--s4);
   border: 1px solid var(--warm);
-  border-radius: 8px;
+  border-radius: var(--r-tile);
   color: var(--text);
 }
 
 .version {
-  font: 600 28px var(--display);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  margin: 0 0 12px;
+  font: 600 var(--t-head)/1.2 var(--sans);
+  margin: 0 0 var(--s3);
 }
 
 .offer {
-  margin-top: 18px;
-  padding-top: 16px;
+  margin-top: var(--s4);
+  padding-top: var(--s4);
   border-top: 1px solid var(--line);
 }
 
-.offer p { margin: 0 0 12px; }
+.offer p { margin: 0 0 var(--s3); }
 
 /* Game profile pages */
 
-.gedit .bbar { margin-top: 18px; max-width: 640px; }
+.gedit .bbar { margin-top: var(--card-gap); margin-bottom: 0; }
 
 .gname { width: 100%; max-width: 360px; }
 
 .gprogram { flex: 1 1 220px; min-width: 0; }
 
+/* What each device does: a row per device, its name in a label column,
+   what it does, and at the row's right end the count of its places in use
+   with Put on or Take off and Edit. Every row has the height of a small
+   button, so the rows keep one pitch with or without buttons. */
+.gedit { --gname: 96px; }
+
+.gdevice { min-height: 30px; }
+
 .gdevice-name {
-  min-width: 48px;
-  font: 600 17px var(--display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  flex: 0 0 auto;
+  min-width: var(--gname);
+  font: 600 var(--t-body) var(--sans);
 }
 
-.gdevices .gdevice { margin-top: 12px; }
+.gdevice-what { flex: 0 1 auto; min-width: 0; }
 
-.gline {
-  margin: 18px 0 0;
+/* The "?" behind what a row says; it takes the room that is left, so the
+   count and the buttons stay at the row's right end. */
+.gdevice-what[title] { cursor: help; }
+.gdevice > .bstep-q { flex: 0 0 auto; margin-left: 0; margin-right: auto; cursor: help; }
+
+.gdevice + .gdevice,
+.gplace + .gplace,
+.gplaces:not([hidden]) + .gdevices { margin-top: var(--s3); }
+
+.gcount {
+  font-size: var(--t-note);
   color: var(--text-muted);
 }
 
-.gacts { margin-top: 22px; }
+/* The line under a row that cannot be put on, under what the row says. */
+.gplace .gfull { margin: var(--s1) 0 0 calc(var(--gname) + var(--s2)); }
 
-.gedit .banner.ask { max-width: 640px; }
+.gline {
+  max-width: var(--measure);
+  margin: var(--s3) 0 0;
+  font-size: var(--t-note);
+  color: var(--text-muted);
+}
 
-/* Mixer tab */
+/* Make this the default profile, and Delete at the right edge. */
+.gacts { max-width: var(--measure); margin-top: var(--s4); }
 
-.mixer { color: var(--text); }
+/* Mixer tab: the line about the KB7's mixer page over two cards, System
+   volume and Programs, each a row per volume. */
 
-.mixer-lead { margin: 0 0 14px; }
+.mixer { max-width: var(--measure); color: var(--text); }
 
-.msec + .msec { margin-top: 18px; }
+.mixer-lead { margin: 0 0 var(--s3); font-size: var(--t-note); color: var(--text-muted); }
 
-.msec h3 { margin: 0 0 8px; }
+.mixer > .note.error { margin: 0 0 var(--s3); }
+.mixer-body > .note { margin: 0; }
+
+.msec + .msec { margin-top: var(--card-gap); }
 
 .mrow {
   display: grid;
   grid-template-columns: minmax(120px, 220px) minmax(120px, 1fr) 48px 64px;
   align-items: center;
-  gap: 12px;
-  padding: 6px 0;
+  gap: var(--s3);
+  padding: var(--s1) 0;
 }
 
 .mname {
@@ -1602,42 +2403,44 @@ button.chip:hover { color: var(--text); }
 
 .mlevel { text-align: right; font-variant-numeric: tabular-nums; }
 
-.mstate { color: var(--text-muted); font-size: 13px; }
+.mstate { color: var(--text-muted); font-size: var(--t-note); }
 
 /* Profile tab */
 
 .pedit { color: var(--text); }
 
-.pedit .bbar { max-width: 640px; }
-
-.pname { flex: 1 1 220px; min-width: 0; max-width: 360px; }
-
-.pline { margin: 0 0 6px; }
+.pline { margin: 0 0 var(--s1); }
 .pline:last-child { margin-bottom: 0; }
 
-.pacts { margin-top: 22px; }
+/* The card of Duplicate and Delete, as wide as every card of fields:
+   the two at its top, Delete at its right edge, their lines under them. */
+.pform > .card { max-width: var(--measure); }
+.pacts { margin: 0; }
 
-.pedit .banner.ask { margin-top: 14px; max-width: 640px; }
+/* The Screen tabs, the KB7's and the DisplayPad's: in a card the control
+   under its heading, its explanation under it, and the line after a save
+   under that. */
+.pedit .card > .binput + .note,
+.pedit .card > .row + .note { margin-top: var(--s2); }
+.pedit .card > .note + .row { margin-top: var(--s2); }
+.pedit .card > .note + .note:not(:empty) { margin-top: var(--s3); }
+.pedit .card > .bcropbox { margin: var(--s3) 0 0; }
+.pedit .bcropbox > .note { margin: var(--s1) 0 var(--s3); }
+.pedit .bcropbox > .label-caps { display: block; margin: 0; }
 
 .pedit .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.5; }
 .pedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--line); }
 
 /* Defaults tab */
 
-/* The text column, except the rows of a button with its hint: those may use
-   the width of the page, so the hint has room. */
+/* The KB7's and the G703's: a card for the defaults with its buttons, its
+   lines and its questions, and on the KB7 the card of the factory reset
+   under it. */
 .sedit { color: var(--text); }
 
-.sedit > *,
-.srest > * { max-width: 640px; }
+.sedit > .note { max-width: var(--measure); margin-top: var(--s3); }
 
-.sedit > .srest,
-.sedit > .sact,
-.srest > .sact { max-width: none; }
-
-.sedit > .note { margin-top: 14px; }
-
-.sact { margin-top: 22px; }
+.sact { margin-top: var(--s4); }
 
 /* What a button does, next to it: the rest of the row, to a measure that
    reads well. */
@@ -1649,47 +2452,224 @@ button.chip:hover { color: var(--text); }
   text-wrap: pretty;
 }
 
-.srest { margin-top: 26px; }
-.srest .sact { margin-top: 10px; }
+/* The parts of the card under its buttons, each over a line: what is on
+   the KB7 while Commander leaves it alone, and the card's foot. */
+.srest,
+.sfoot {
+  margin-top: var(--s4);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
 
-.sfoot { margin-top: 30px; color: var(--text-muted); }
+.srest .sact { margin-top: var(--s2); }
+.sedit .card > .note.error { margin-top: var(--s3); }
 
-.sedit .banner.ask { margin-top: 14px; }
+.sfoot { color: var(--text-muted); }
+.sfoot > .linkbtn { margin-top: var(--s1); }
+
+.sedit .banner.ask { margin-top: var(--s3); }
+.sedit .card > .banner { max-width: none; }
 
 .sedit .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.5; }
 .sedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--line); }
 .sedit .btn.primary[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--accent); }
 
-/* The G703's page. The Buttons tab is a list of the six buttons: the name
-   beside what it does, the choice above what the choice needs. */
+/* The G703's page. Buttons and Lighting are built as stage and dock, as
+   the KB7's Lighting tab: the picture of the mouse on the stage
+   (mousepic.js), a summary beside each part with a line to it, and the
+   cards of what is selected under it. Pointer and Defaults are cards
+   without a stage: Pointer one for each of its settings, Defaults one with
+   its button. */
 
 .mppanel { color: var(--text); }
 
-.mpbuttons {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.mppanel > .note { max-width: var(--measure); margin-top: var(--s3); }
+
+/* The head of a device module's page: the name and its line on the left,
+   Rename on the right. */
+.phead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s4);
 }
 
-.mpbutton {
+.phead-text { min-width: 0; }
+.phead > .rename-row { flex: 0 0 auto; margin-top: 6px; text-align: right; }
+.phead > .rename-row .note { max-width: 260px; }
+
+/* Buttons and Lighting take what is left of the page's height, so the
+   dock can fill it. */
+.main > .mpedit:has(.mpwork),
+.mpedit > .mpstaged,
+.mpstaged > .mpwork {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.mpedit > * { flex: 0 0 auto; }
+.mpwork { gap: var(--card-gap); }
+.mpwork > * { flex: 0 0 auto; }
+.mpwork > .note { margin: 0; }
+.mpedit > .mpstaged + .note:not(:empty) { margin-top: var(--s3); }
+
+/* Room between the dock and the save bar, which lies on the page's
+   margin. */
+.main > .mpedit:has(.mpwork):has(~ .savebar:not([hidden])) { margin-bottom: var(--s4); }
+
+/* The notice strip about the Windows service, above the tools: its two
+   sentences on the left, its button on the right. The DisplayPad's page
+   has the same strip on top of every tab. */
+.mpwork > .mpservice,
+.dpage > .tabpanel > .mpservice {
   display: grid;
-  grid-template-columns: minmax(110px, 160px) minmax(0, 1fr);
-  gap: 8px 18px;
-  align-items: start;
-  padding: 14px 0;
-  border-top: 1px solid var(--line);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--s4);
+  padding: var(--s2) var(--card-pad);
 }
 
-.mpbutton:first-child { border-top: 0; padding-top: 0; }
-.mpbutton:last-child { padding-bottom: 0; }
+.mpservice > .pline,
+.mpservice > .note { grid-column: 1; margin: 0; }
+/* The "?" and the switch stay together on one line, in both states. */
+.mpservice > .row { grid-column: 2; grid-row: 1 / span 2; margin: 0; flex-wrap: nowrap; }
 
-.mpname {
-  font: 600 17px/34px var(--display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  overflow-wrap: anywhere;
+.mpwork > .mpserviceoff,
+.dpage > .tabpanel > .mpserviceoff {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
 }
 
+.mpserviceoff > .pline { margin: 0; }
+
+/* The notice's text with, under it, how the last switch ended. */
+.mpservice > .mpservicetext { grid-column: 1; min-width: 0; }
+.mpservicetext > p { margin: 0; }
+/* The service has taken the device: the notice stands out. */
+.mpservice.mpservicewarn { border-color: var(--warm); }
+
+/* On the DisplayPad's page the strip keeps the room of a card above the
+   tab's content, and the line after a switch stands under the tabs. */
+.dpage > .tabpanel > .mpservice { flex: 0 0 auto; margin: 0 0 var(--card-gap); }
+.dpage > .dpstatus:not([hidden]) { max-width: var(--measure); margin: var(--s3) 0 0; }
+
+/* The stage of the mouse. Its height follows the window's, the same on
+   both tabs, so the mouse stands in the same place on each: about 300 px
+   at the usual size. */
+.mpstagecard { padding: var(--s2) var(--s3); }
+
+.mpstage {
+  position: relative;
+  height: clamp(264px, calc(100vh - 760px), 312px);
+}
+
+.mpstage > .mpic {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* A summary on the stage: a part's row of the KB7's Lighting tab,
+   standing on its own; a long summary takes a second line. */
+.mplabel { position: absolute; top: 0; left: 0; }
+.mplabel .lpart { background: var(--bg-sunk); }
+.mplabel .lpart-sum { white-space: normal; align-items: flex-start; }
+.mplabel .lpart-sum .ldots { margin-top: 4px; }
+.mplabel .lpart-text { overflow: visible; }
+/* A lamp's summary is a list: each line has its sign in a column of its
+   own, so the texts start under each other. */
+.mplist { display: grid; gap: 2px; min-width: 0; }
+.mprow { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.mprow .ldots { width: 14px; justify-content: center; }
+.mplabel .mprow .ldots { margin-top: 0; }
+.mpicon {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+div.lpart-name { cursor: default; }
+
+/* A button that keeps its function: muted, with a dashed edge. */
+.lpart.mpfixedpart:not(.on) { border-style: dashed; background: transparent; }
+.mpfixedpart .lpart-title { color: var(--text-muted); }
+
+.mpnopic { padding: var(--s2) 0; }
+
+/* The drawing: a line drawing in the theme's muted color on the stage's
+   own color. Only a lit lamp is filled, in its color at its brightness,
+   and the selected part has a ring in the accent color. Its sizes are in
+   the drawing's units, about 0.9 px each at the usual size. */
+.mpic {
+  --mp-ink: color-mix(in srgb, var(--text-muted) 85%, var(--bg-raised));
+}
+
+.mpic .mp-body {
+  fill: var(--bg-raised);
+  stroke: var(--mp-ink);
+  stroke-width: 2.8;
+  stroke-linejoin: round;
+}
+
+.mpic .mp-seam {
+  fill: none;
+  stroke: var(--mp-ink);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.mpic .mp-well { fill: none; stroke: var(--bg-raised); stroke-linecap: round; }
+.mpic .mp-edge { fill: none; stroke: var(--mp-ink); stroke-linecap: round; stroke-linejoin: round; }
+.mpic .mp-in { fill: none; stroke: var(--bg-raised); stroke-linecap: round; stroke-linejoin: round; }
+.mpic .mp-ring { fill: none; stroke: var(--accent); stroke-linecap: round; stroke-linejoin: round; }
+.mpic .mp-hit { fill: transparent; stroke: transparent; cursor: pointer; }
+
+/* The lines from a part to its summary, in the page's units. */
+.mpic .mp-line {
+  fill: none;
+  stroke: color-mix(in srgb, var(--text-muted) 60%, transparent);
+  stroke-width: 1.25;
+}
+
+.mpic .mp-dot { fill: var(--text-muted); }
+.mpic .mp-line.on { stroke: var(--accent); stroke-width: 1.5; }
+.mpic .mp-dot.on { fill: var(--accent); }
+
+/* The dock of the mouse: Effect, the effect's own card, Idle times. Idle
+   times keeps the third place in every situation. */
+.mpdock { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr); }
+.mpdock > .mpidle { grid-column: 3; }
+.mpdock > .lsec.lwide { grid-column: 1 / span 2; }
+.mpdock .bcheck { margin: 0 0 var(--s3); }
+.mpdock .lfld > .binput { display: block; max-width: 100%; }
+.mpdock .lctl > .note { margin: 0; }
+.mpdock .lfld > .note { margin-top: var(--s1); }
+.mpdock .mpother { margin: var(--s3) 0 0; }
+
+/* The card of the selected button takes the dock's width. */
+.mpbtndock > .mpbtncard { grid-column: 1 / -1; }
+
+@media (max-width: 1099px) {
+  .mpdock { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mpdock > .mpidle,
+  .mpdock > .lsec.lwide { grid-column: 1 / -1; }
+}
+
+@media (max-width: 759px) {
+  .mpdock { grid-template-columns: minmax(0, 1fr); }
+  .mpdock > .mpidle,
+  .mpdock > .lsec.lwide { grid-column: auto; }
+}
+
+/* What a button does: the choice above what the choice needs. */
 .mpbody {
   display: flex;
   flex-direction: column;
@@ -1717,7 +2697,8 @@ button.chip:hover { color: var(--text); }
 .mpother,
 .mppress { color: var(--text-muted); }
 
-/* The Pointer tab: the DPI levels as a short list of fields. */
+/* The Pointer tab: the DPI levels as a short list of fields, each with
+   Remove at its end, and Add DPI level under them. */
 
 .mplevels {
   list-style: none;
@@ -1739,37 +2720,7 @@ button.chip:hover { color: var(--text); }
 .mpnum { width: 110px; font-variant-numeric: tabular-nums; }
 .mpunit { color: var(--text-muted); }
 
-.bsec > .mplevels + .row { margin-top: 10px; }
-
-/* The Lighting tab: per zone the effect, then its colour, speed and
-   brightness, their labels in one column. */
-.mppanel .bsec > .row > label:first-child,
-.mppanel .bsec > .row > span:first-child { min-width: 90px; }
-.mppanel .bsec > .bcheck + .row { margin-top: 10px; }
-.mppanel .bsec > .mpother { margin: 10px 0 0; }
-.mppanel .bsec:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
-
-/* Its two parts, In use and While lying still, each under a heading of
-   its own; the explanation of the second sits between its heading and its
-   choice. */
-.mppanel > .mppart:first-child { margin-top: 0; }
-.mppanel .mppart > h2 { color: var(--text); }
-.mppanel .mppart > .note { margin: 0 0 12px; }
-
-/* The note about the Windows service that can leave the lamps off, on top
-   of the Lighting tab, and the Advanced part at the tab's end. */
-.mppanel > .mpservice { margin-bottom: 18px; }
-.mpservice > .row { margin: 10px 0 6px; }
-.mpservice > .row:last-child { margin-bottom: 0; }
-.mpserviceoff {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 10px;
-  padding-bottom: 10px;
-}
-.mpserviceoff > .pline { margin: 0; }
+.mplevels + .row { margin-top: var(--s3); }
 
 /* While G HUB is in charge, or while the mouse is written to, the controls
    show what the mouse holds and take no change. */
@@ -1780,11 +2731,6 @@ button.chip:hover { color: var(--text); }
 }
 
 .mppanel .binput:disabled:hover { border-color: var(--line); }
-
-@media (max-width: 560px) {
-  .mpbutton { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .mpname { line-height: 1.4; }
-}
 
 /* A button that reads as a link: something done seldom, kept out of the
    way. */

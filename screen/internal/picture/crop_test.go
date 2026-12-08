@@ -17,7 +17,7 @@ var (
 	qWhite = color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
 )
 
-// quadrants is a w x h picture of four colours: red at the top left,
+// quadrants is a w x h picture of four colors: red at the top left,
 // green at the top right, blue at the bottom left and white at the bottom
 // right.
 func quadrants(w, h int) *image.NRGBA {
@@ -67,7 +67,7 @@ func TestFillAndMaxZoom(t *testing.T) {
 }
 
 // TestCropAtFitIsFitInto: without a crop, and at a zoom of 1 wherever the
-// centre is asked for, a picture is drawn exactly as FitInto draws it.
+// center is asked for, a picture is drawn exactly as FitInto draws it.
 func TestCropAtFitIsFitInto(t *testing.T) {
 	for _, src := range []image.Image{quadrants(200, 100), quadrants(37, 91), quadrants(142, 148)} {
 		want := FitInto(src, W, H)
@@ -116,7 +116,7 @@ func TestCropZoomIn(t *testing.T) {
 }
 
 // TestCropBetweenFitAndFill: the side that is still smaller than the space
-// is centred with empty bands, as Fit leaves them; the other is covered.
+// is centered with empty bands, as Fit leaves them; the other is covered.
 func TestCropBetweenFitAndFill(t *testing.T) {
 	img := CropInto(quadrants(200, 100), 100, 100, Crop{Zoom: 1.5, At: Place{X: 0.5, Y: 0, Set: true}})
 	// 150 x 75: 12.5 pixels empty above and below.

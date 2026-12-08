@@ -19,7 +19,7 @@ icon of its own whose bar moves with the level.
 - A setting "Battery in the notification area": Off (the default) or one of
   the wireless devices with a battery. When one is chosen, a second icon
   next to Commander's shows a battery whose bar fills with the level: green,
-  orange below 30 %, red below 15 %, blue while charging; grey without a bar
+  orange below 30 %, red below 15 %, blue while charging; gray without a bar
   while the level is not known. Its tooltip gives the exact level.
 - One battery icon at a time. A device that appears later shows up in the
   choice by itself.
@@ -92,7 +92,7 @@ then the setting has a second choice, shown while a device is chosen.
 | Place | Text |
 |---|---|
 | Label | Show it as |
-| Choices | Commander's icon (the default) / Its own icon |
+| Choices | Commander's icon (the default) / Separate icon |
 | Explanation, Commander's icon | Commander's icon turns into a battery. When something is wrong, the helmet comes back with its warning. Point at it for the exact level. |
 | Explanation, its own icon | Shows a battery icon next to Commander's icon. Windows puts a new icon behind the arrow at first: drag it to the taskbar once. Point at it for the exact level. |
 

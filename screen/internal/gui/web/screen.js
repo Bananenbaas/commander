@@ -87,7 +87,7 @@
 
     var node = el("div", "pedit");
     var sec = el("section", "section");
-    var heading = el("h2", "", "Turn off screen after");
+    var heading = el("h2", "", "Screen timeout");
     heading.id = "sc-off-label";
     var card = el("div", "card");
     var pick = el("select", "binput");
@@ -108,15 +108,16 @@
     });
     var hint = el("p", "note", "The KB7 turns its screen off when it has not been touched for this long. This applies to all profiles.");
     hint.id = "sc-off-hint";
-    card.appendChild(pick);
-    card.appendChild(hint);
-    sec.appendChild(heading);
-    sec.appendChild(card);
     var line = el("p", "note");
     line.setAttribute("aria-live", "polite");
     line.hidden = true;
+    // The line after a save stands in the card, under the explanation.
+    card.appendChild(pick);
+    card.appendChild(hint);
+    card.appendChild(line);
+    sec.appendChild(heading);
+    sec.appendChild(card);
     node.appendChild(sec);
-    node.appendChild(line);
 
     // statusLine is the line under the card, and whether it is an error.
     function statusLine() {

@@ -23,7 +23,7 @@ type Program struct {
 // Programs are the programs with resources, for the release tag (or "dev"):
 // Commander with its icon, manifest and version; the device test and the
 // write test with the helmet and their version; kb7screen with its version
-// only, so that its behaviour does not change.
+// only, so that its behavior does not change.
 func Programs(tag string) []Program {
 	return []Program{
 		{"cmd/commander", Version{tag, "Commander", "commander.exe"}, true, true},

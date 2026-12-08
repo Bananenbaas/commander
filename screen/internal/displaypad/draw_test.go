@@ -72,7 +72,7 @@ func TestLockPictureFitsThePanel(t *testing.T) {
 	if img.Bounds() != image.Rect(0, 0, PanelW, PanelH) {
 		t.Fatalf("%v", img.Bounds())
 	}
-	// A square picture is 240 high and centred: black at the sides.
+	// A square picture is 240 high and centered: black at the sides.
 	if c := img.NRGBAAt(100, 120); c != (color.NRGBA{A: 0xff}) {
 		t.Errorf("left side %v, want black", c)
 	}

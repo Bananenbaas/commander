@@ -17,7 +17,7 @@ import (
 // plain save of the profile, and the KB7 gets them again.
 func TestSaveButtonsSwapsWithinAPage(t *testing.T) {
 	dir := handFolder(t)
-	buttons, base := buttonsOf(t, dir, "kb7-sc.toml")
+	buttons, base := buttonsOf(t, dir, scRel)
 	buttons[0].Position, buttons[1].Position = 1, 0
 	res, err := SaveButtons(dir, 1, base, buttons)
 	if err != nil {
@@ -26,7 +26,7 @@ func TestSaveButtonsSwapsWithinAPage(t *testing.T) {
 	if res.Change != Apply {
 		t.Errorf("Change = %v, want apply", res.Change)
 	}
-	after, _ := buttonsOf(t, dir, "kb7-sc.toml")
+	after, _ := buttonsOf(t, dir, scRel)
 	at := map[int]string{}
 	for _, b := range after {
 		if b.Page == 1 {
@@ -53,8 +53,8 @@ func without(buttons []layout.FileButton, page, position int) []layout.FileButto
 // another leaves the one and is in the other after one save.
 func TestSaveSidesMovesBetweenProfiles(t *testing.T) {
 	dir := handFolder(t)
-	sc, scBase := buttonsOf(t, dir, "kb7-sc.toml")
-	desk, deskBase := buttonsOf(t, dir, "kb7-desk.toml")
+	sc, scBase := buttonsOf(t, dir, scRel)
+	desk, deskBase := buttonsOf(t, dir, deskRel)
 	boost := sc[1]
 	boost.Page, boost.Position = 1, 1
 	res, err := SaveSides(dir, []Side{
@@ -67,8 +67,8 @@ func TestSaveSidesMovesBetweenProfiles(t *testing.T) {
 	if res.Change != Apply || res.Pad || !res.Written {
 		t.Errorf("result %+v", res)
 	}
-	scAfter, scVersion := buttonsOf(t, dir, "kb7-sc.toml")
-	deskAfter, deskVersion := buttonsOf(t, dir, "kb7-desk.toml")
+	scAfter, scVersion := buttonsOf(t, dir, scRel)
+	deskAfter, deskVersion := buttonsOf(t, dir, deskRel)
 	if !reflect.DeepEqual(res.Versions, []string{scVersion, deskVersion}) {
 		t.Errorf("Versions = %v, want %v", res.Versions, []string{scVersion, deskVersion})
 	}
@@ -102,7 +102,7 @@ func TestSaveSidesCopiesToTheDisplayPad(t *testing.T) {
 	if err != nil || len(saved.Buttons) != 1 || res.Versions[0] != PadButtonsVersion(saved) {
 		t.Fatalf("saved %+v, %v; versions %v", saved, err, res.Versions)
 	}
-	if data, _ := os.ReadFile(filepath.Join(dir, "kb7-sc.toml")); string(data) != handSC {
+	if data, _ := os.ReadFile(filepath.Join(dir, scRel)); string(data) != kb7Part(handSC) {
 		t.Error("the KB7's layout was written")
 	}
 }
@@ -112,8 +112,8 @@ func TestSaveSidesCopiesToTheDisplayPad(t *testing.T) {
 // names the side.
 func TestSaveSidesRefusesBeforeWriting(t *testing.T) {
 	dir := handFolder(t)
-	sc, scBase := buttonsOf(t, dir, "kb7-sc.toml")
-	desk, deskBase := buttonsOf(t, dir, "kb7-desk.toml")
+	sc, scBase := buttonsOf(t, dir, scRel)
+	desk, deskBase := buttonsOf(t, dir, deskRel)
 	before := snapshot(t, dir)
 
 	_, err := SaveSides(dir, []Side{
@@ -132,7 +132,7 @@ func TestSaveSidesRefusesBeforeWriting(t *testing.T) {
 	var se *SideError
 	var be *ButtonError
 	if !errors.As(err, &se) || se.Side != 1 || !errors.As(err, &be) || be.Err.Field != "color" {
-		t.Fatalf("a wrong colour on the second side: %v", err)
+		t.Fatalf("a wrong color on the second side: %v", err)
 	}
 	if after := snapshot(t, dir); !reflect.DeepEqual(before, after) {
 		t.Fatalf("the folder changed:\nbefore %v\nafter  %v", keys(before), keys(after))
@@ -164,8 +164,8 @@ func TestSaveSidesPutsTheFirstFileBack(t *testing.T) {
 
 	t.Run("two KB7 profiles", func(t *testing.T) {
 		dir := handFolder(t)
-		sc, scBase := buttonsOf(t, dir, "kb7-sc.toml")
-		desk, deskBase := buttonsOf(t, dir, "kb7-desk.toml")
+		sc, scBase := buttonsOf(t, dir, scRel)
+		desk, deskBase := buttonsOf(t, dir, deskRel)
 		boost := sc[1]
 		boost.Page, boost.Position = 1, 1
 		failSecond(t)
@@ -179,7 +179,7 @@ func TestSaveSidesPutsTheFirstFileBack(t *testing.T) {
 		if res.Written {
 			t.Error("Written = true, but the first file was put back")
 		}
-		for rel, want := range map[string]string{"kb7-sc.toml": handSC, "kb7-desk.toml": handDesk} {
+		for rel, want := range map[string]string{scRel: kb7Part(handSC), deskRel: kb7Part(handDesk)} {
 			if data, _ := os.ReadFile(filepath.Join(dir, rel)); string(data) != want {
 				t.Errorf("%s after the failed save:\n%s", rel, data)
 			}
@@ -193,7 +193,7 @@ func TestSaveSidesPutsTheFirstFileBack(t *testing.T) {
 
 	t.Run("a KB7 profile and the DisplayPad", func(t *testing.T) {
 		dir := handFolder(t)
-		desk, deskBase := buttonsOf(t, dir, "kb7-desk.toml")
+		desk, deskBase := buttonsOf(t, dir, deskRel)
 		empty, _ := PadFile(dir, "desktop.toml")
 		failSecond(t)
 		// The KB7's layout is written first, the DisplayPad's file second.
@@ -204,8 +204,8 @@ func TestSaveSidesPutsTheFirstFileBack(t *testing.T) {
 		if !errors.Is(err, broken) {
 			t.Fatalf("err = %v, want the write error", err)
 		}
-		if data, _ := os.ReadFile(filepath.Join(dir, "kb7-desk.toml")); string(data) != handDesk {
-			t.Errorf("kb7-desk.toml after the failed save:\n%s", data)
+		if data, _ := os.ReadFile(filepath.Join(dir, deskRel)); string(data) != kb7Part(handDesk) {
+			t.Errorf("desktop.toml after the failed save:\n%s", data)
 		}
 		if _, err := os.Stat(filepath.Join(dir, "displaypad", "desktop.toml")); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("displaypad/desktop.toml: %v, want it not there", err)

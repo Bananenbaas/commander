@@ -53,7 +53,7 @@ func withNamedDefaults(s Style) Style {
 	return s
 }
 
-// whites returns the number of white title pixels and their centre.
+// whites returns the number of white title pixels and their center.
 func whites(img *image.NRGBA) (n int, cx, cy float64) {
 	b := img.Bounds()
 	for y := b.Min.Y; y < b.Max.Y; y++ {
@@ -97,7 +97,7 @@ func TestTitleAtPlace(t *testing.T) {
 		t.Fatalf("only %d white title pixels", n)
 	}
 	if wantX, wantY := 0.4*W, 0.3*H; cx < wantX-4 || cx > wantX+4 || cy < wantY-4 || cy > wantY+4 {
-		t.Errorf("title centre at %.1f, %.1f; want about %.1f, %.1f", cx, cy, wantX, wantY)
+		t.Errorf("title center at %.1f, %.1f; want about %.1f, %.1f", cx, cy, wantX, wantY)
 	}
 	// The band at the bottom holds no title now.
 	for y := bandTop; y < bandBot; y++ {
@@ -115,7 +115,7 @@ func TestTitleStaysInside(t *testing.T) {
 	col := color.NRGBA{0x00, 0xAA, 0xFF, 0xFF}
 	for _, at := range []Place{{X: 0, Y: 0, Set: true}, {X: 1, Y: 1, Set: true}, {X: 0, Y: 1, Set: true}, {X: 1, Y: 0, Set: true}} {
 		for _, size := range []string{SizeSmall, SizeMedium, SizeLarge} {
-			centre, err := Render(Style{Color: col, Title: "Quantum", TitleAt: Place{X: 0.5, Y: 0.5, Set: true}, TitleSize: size})
+			center, err := Render(Style{Color: col, Title: "Quantum", TitleAt: Place{X: 0.5, Y: 0.5, Set: true}, TitleSize: size})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -123,9 +123,9 @@ func TestTitleStaysInside(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			// The whole title: its white pixels span as much as at the centre.
-			if got, want := whiteBox(img), whiteBox(centre); got.Dx() < want.Dx()-1 || got.Dy() < want.Dy()-1 {
-				t.Errorf("at %v size %s: the title spans %v, at the centre %v: it is cut", at, size, got.Size(), want.Size())
+			// The whole title: its white pixels span as much as at the center.
+			if got, want := whiteBox(img), whiteBox(center); got.Dx() < want.Dx()-1 || got.Dy() < want.Dy()-1 {
+				t.Errorf("at %v size %s: the title spans %v, at the center %v: it is cut", at, size, got.Size(), want.Size())
 			}
 			// No title pixel on the outermost rows and columns but the outline's.
 			for i := 0; i < W; i++ {

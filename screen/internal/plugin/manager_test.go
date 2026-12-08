@@ -96,7 +96,7 @@ func TestStartAndHello(t *testing.T) {
 		t.Errorf("names: %+v %+v", in.Actions, in.Signals)
 	}
 	if got := m.Fill(button("{value}")).Color; got != (color.NRGBA{R: 0xff, G: 0x30, B: 0x30, A: 0xff}) {
-		t.Errorf("colour %v", got)
+		t.Errorf("color %v", got)
 	}
 	waitFor(t, "the log line", lg, func() bool { return info(m, "fake").Log == "ready" })
 	pic := button("{value}")
@@ -326,7 +326,7 @@ func TestFind(t *testing.T) {
 	write("good/p.exe", "x")
 	write("has space/plugin.toml", "program = \"p.exe\"\n")
 	write("away/plugin.toml", "program = \"../good/p.exe\"\n")
-	write("odd/plugin.toml", "program = \"p.exe\"\ncolour = 1\n")
+	write("odd/plugin.toml", "program = \"p.exe\"\ncolor = 1\n")
 	write("none/readme.txt", "")
 	found, err := Find(dir)
 	if err != nil {

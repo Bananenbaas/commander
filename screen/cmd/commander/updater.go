@@ -107,7 +107,7 @@ func (u *updater) offered() (update.Release, bool) {
 }
 
 // waitSwap returns once no swap is in progress. After the updater's context
-// is cancelled no new swap starts, so main can then end safely.
+// is canceled no new swap starts, so main can then end safely.
 func (u *updater) waitSwap() {
 	u.swapMu.Lock()
 	u.swapMu.Unlock() //nolint:staticcheck // waiting is the point
@@ -277,7 +277,7 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 	if err := ctx.Err(); err != nil {
 		u.swapMu.Unlock()
 		os.Remove(newFile)
-		err = fmt.Errorf("cancelled, Commander is ending: %w", err)
+		err = fmt.Errorf("canceled, Commander is ending: %w", err)
 		return fail(err.Error(), err)
 	}
 	undo, err := swapIn(u.exe)

@@ -57,7 +57,7 @@ func newLightCanvas() lightCanvas {
 	}
 }
 
-// pixel returns the centre of an LED in the image.
+// pixel returns the center of an LED in the image.
 func (c lightCanvas) pixel(pt light.Point) (x, y int) {
 	return lightMargin + int(math.Round((pt.X-c.minX)*lightCell)),
 		lightMargin + int(math.Round((pt.Y-c.minY)*lightCell))
@@ -107,19 +107,19 @@ func renderLightGIF(p byte, stack *light.Stack) *gif.GIF {
 	cv := newLightCanvas()
 	w, h := cv.w, cv.h
 
-	var colours [][]color.RGBA
+	var colors [][]color.RGBA
 	for _, pl := range frames {
 		cols := make([]color.RGBA, len(leds))
 		for n, i := range leds {
-			r, gr, b := ledColour(pl, i)
+			r, gr, b := ledColor(pl, i)
 			cols[n] = color.RGBA{R: r, G: gr, B: b, A: 0xFF}
 		}
-		colours = append(colours, cols)
+		colors = append(colors, cols)
 	}
 
-	pal, index := lightPalette(colours)
+	pal, index := lightPalette(colors)
 	g := &gif.GIF{}
-	for _, cols := range colours {
+	for _, cols := range colors {
 		frame := image.NewPaletted(image.Rect(0, 0, w, h), pal)
 		bg := index(lightBoard)
 		for k := range frame.Pix {
@@ -137,10 +137,10 @@ func renderLightGIF(p byte, stack *light.Stack) *gif.GIF {
 }
 
 // lightPalette returns the palette for the whole GIF and a function that maps
-// a colour to its index. The squares are flat colours, so no dithering is
-// needed: when the board and all LED colours of all frames number at most 256,
-// the palette holds exactly those colours; otherwise it is palette.Plan9 and
-// each colour maps to its nearest entry (looked up once per distinct colour).
+// a color to its index. The squares are flat colors, so no dithering is
+// needed: when the board and all LED colors of all frames number at most 256,
+// the palette holds exactly those colors; otherwise it is palette.Plan9 and
+// each color maps to its nearest entry (looked up once per distinct color).
 func lightPalette(frames [][]color.RGBA) (color.Palette, func(color.RGBA) uint8) {
 	board := lightBoard
 	seen := map[color.RGBA]uint8{board: 0}
@@ -177,13 +177,13 @@ func lightPalette(frames [][]color.RGBA) (color.Palette, func(color.RGBA) uint8)
 	}
 }
 
-// ledColour reads the colour of LED i from a payload.
-func ledColour(pl *proto.LightPayload, i int) (r, g, b byte) {
+// ledColor reads the color of LED i from a payload.
+func ledColor(pl *proto.LightPayload, i int) (r, g, b byte) {
 	base := i/16*48 + i%16
 	return pl[base], pl[base+16], pl[base+32]
 }
 
-// fillSquare draws a square of lightSquare pixels centred on (cx, cy) with
+// fillSquare draws a square of lightSquare pixels centered on (cx, cy) with
 // rounded corners.
 func fillSquare(img *image.Paletted, cx, cy int, c uint8) {
 	half := lightSquare / 2

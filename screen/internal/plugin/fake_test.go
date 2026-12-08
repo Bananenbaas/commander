@@ -19,7 +19,7 @@ import (
 // behaves:
 //
 //   - "normal": waits for Commander's hello, answers with its own, a value
-//     with a colour, a value with a picture, a signal on and a log line,
+//     with a color, a value with a picture, a signal on and a log line,
 //     then logs every message it gets ("got pressed shields kb7/x/1.0",
 //     "got action gear"). The actions "set" (shields to 50), "off" (the
 //     signal off), "outside" (a picture outside its folder), "bad" (a line

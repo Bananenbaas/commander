@@ -113,6 +113,7 @@ func commander(args []string) int {
 		messageBox("Commander cannot read its settings:\n\n"+err.Error(), windows.MB_ICONWARNING)
 		return 1
 	}
+	startLogSettings(logf)
 
 	// The tray exists before Serve starts, and OnState is only called by
 	// Serve. Its calls never overlap, so prev needs no lock.
@@ -160,6 +161,9 @@ func commander(args []string) int {
 		lead = gameswitch.LeadNone
 	}
 	sw := gameswitch.New(lead)
+	// windowOpen says whether the window is open; set once its server
+	// exists.
+	var windowOpen atomic.Pointer[func() bool]
 	opts := supervisor.Options{
 		Logf:    logf,
 		Version: version,
@@ -186,7 +190,12 @@ func commander(args []string) int {
 			bat.setState(st, shown)
 			tr.SetFailed(shown && st.Phase == supervisor.Failed)
 			tr.SetAlert(shown && notAnswering(st))
-			for _, b := range balloonsShown(prev, st, shown) {
+			bs := balloonsShown(prev, st, shown)
+			if open := windowOpen.Load(); open != nil && (*open)() {
+				// The window shows a save itself.
+				bs = withoutSaved(bs)
+			}
+			for _, b := range bs {
 				tr.Balloon(b.title, b.text)
 			}
 			prev = st
@@ -316,6 +325,8 @@ func commander(args []string) int {
 	plugins.Start()
 	defer plugins.Close()
 	win := newWindowServer(svc, exe, logf)
+	isOpen := win.conn.connected
+	windowOpen.Store(&isOpen)
 	tr, err = tray.Run(ctx, tray.Options{
 		Icon:       normal,
 		FailedIcon: failed,
@@ -518,6 +529,11 @@ func menu(sup *supervisor.Supervisor, kb7 func() (save, restore bool), reloadMod
 	return append(items, []tray.Item{
 		{Label: "Open configuration folder", OnClick: func() { openPath(dir, logf) }},
 		{Label: "Open log", OnClick: func() { openPath(appdata.LogPath(), logf) }},
+		// The same address and the same opening as the window's Help row.
+		{Label: "Help", OnClick: func() {
+			logf("Help chosen")
+			openPath(control.HelpURL, logf)
+		}},
 		{Separator: true},
 		{Label: "Quit", OnClick: func() {
 			logf("Quit chosen")
@@ -567,7 +583,8 @@ func setAutostart(exe, dir string, on bool, logf func(string, ...any)) error {
 	return nil
 }
 
-// openPath opens a folder or file the way Explorer does; a failure is shown.
+// openPath opens a folder or file the way Explorer does, or one of
+// Commander's own web addresses in the browser; a failure is shown.
 func openPath(path string, logf func(string, ...any)) {
 	if err := shellOpen(path); err != nil {
 		logf("cannot open %s: %v", path, err)

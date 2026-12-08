@@ -232,7 +232,7 @@ start = "on"
 effect = "ripple"
 colors = ["#FF0000", "#0000FF"]
 mode = "wave"
-`, "The ripple's colour mode is changed, which the simple view has no control for."},
+`, "The ripple's color mode is changed, which the simple view has no control for."},
 		"low": {`
 [[light.layer]]
 effect = "breathing"
@@ -243,7 +243,7 @@ low = 0.3
 effect = "static"
 keys = ["W"]
 color = "#FF0000"
-`, "The one colour covers only some keys, which the simple view has no control for."},
+`, "The one color covers only some keys, which the simple view has no control for."},
 		"unknown effect": {`
 [[light.layer]]
 effect = "sparkle"
@@ -270,7 +270,7 @@ period = "30s"
 func TestReasonsAreSentences(t *testing.T) {
 	f := decode(t, "[[light.layer]]\neffect = \"wave\"\ncolors = \"#FF0000\"\n")
 	_, ok, reason := FromFile(f.Light)
-	if ok || reason != "The wave's colours are not valid, so it opens in Advanced." || strings.ContainsRune(reason, 0x2014) {
+	if ok || reason != "The wave's colors are not valid, so it opens in Advanced." || strings.ContainsRune(reason, 0x2014) {
 		t.Fatalf("got ok %v, reason %q", ok, reason)
 	}
 }
@@ -410,6 +410,6 @@ func TestStored(t *testing.T) {
 		t.Fatalf("StoredFromFile(nil) = %#v", got)
 	}
 	if got := StoredFromFile(&layout.FileStored{Color: "#ff8000"}); got.Color != "#FF8000" || got.Mode != "color" {
-		t.Fatalf("lower-case colour: got %#v", got)
+		t.Fatalf("lower-case color: got %#v", got)
 	}
 }

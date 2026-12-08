@@ -131,13 +131,20 @@ const (
 	pickPNG  pickKind = iota + 1 // "__pickPicture"
 	pickEXE                      // "__pickProgram"
 	pickFont                     // "__pickFont"
+	pickAny                      // "__pickFile"
+	pickDir                      // "__pickFolder"
 )
 
-// filter is the name shown in the dialog and the pattern it lists.
+// filter is the name shown in the dialog and the pattern it lists. The
+// folder dialog lists no files.
 func (k pickKind) filter() (name, pattern string) {
 	switch k {
 	case pickEXE:
 		return "Programs (*.exe)", "*.exe"
+	case pickAny:
+		return "All files (*.*)", "*.*"
+	case pickDir:
+		return "", ""
 	case pickFont:
 		// The patterns alone: the approved texts have no name for them.
 		return "*.ttf, *.otf", "*.ttf;*.otf"
@@ -153,13 +160,18 @@ func (k pickKind) title() string {
 		return "Choose a program"
 	case pickFont:
 		return "Choose font"
+	case pickAny:
+		return "Choose a file"
+	case pickDir:
+		return "Choose a folder"
 	default:
 		return "Choose a picture"
 	}
 }
 
-// pickOf reports whether raw is a "__pickPicture", "__pickProgram" or
-// "__pickFont" call, with its page id and which file it asks for.
+// pickOf reports whether raw is a "__pickPicture", "__pickProgram",
+// "__pickFont", "__pickFile" or "__pickFolder" call, with its page id and
+// which file or folder it asks for. Each answers with the full path.
 func pickOf(raw string) (id int64, kind pickKind, ok bool) {
 	var pc struct {
 		ID   int64  `json:"id"`
@@ -175,11 +187,15 @@ func pickOf(raw string) (id int64, kind pickKind, ok bool) {
 		return pc.ID, pickEXE, true
 	case "__pickFont":
 		return pc.ID, pickFont, true
+	case "__pickFile":
+		return pc.ID, pickAny, true
+	case "__pickFolder":
+		return pc.ID, pickDir, true
 	}
 	return 0, 0, false
 }
 
-// pickGuard lets one file dialog be open at a time.
+// pickGuard lets one file or folder dialog be open at a time.
 type pickGuard struct{ busy atomic.Bool }
 
 // answer runs dialog and returns the line to post for the call. While a
@@ -197,7 +213,7 @@ func (g *pickGuard) answer(id int64, kind pickKind, dialog func(pickKind) (strin
 }
 
 // pathLine is the answer to a pick call; an empty path means the
-// user cancelled.
+// user canceled.
 func pathLine(id int64, path string) string {
 	b, err := json.Marshal(struct {
 		ID     int64 `json:"id"`

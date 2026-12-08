@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/apply"
 	"github.com/Bananenbaas/commander/screen/internal/audio"
 	"github.com/Bananenbaas/commander/screen/internal/bridge"
@@ -40,6 +41,11 @@ const replugText = "KB7 not answering: unplug it and plug it back in"
 // eventBuffer is the number of events that wait for the window.
 const eventBuffer = 16
 
+// HelpURL is what Help opens in the browser, the row in the window's
+// sidebar (the openHelp call) and the item of the tray menu: the chooser
+// of a new issue on GitHub, until Commander has a help page of its own.
+const HelpURL = "https://github.com/Bananenbaas/commander/issues/new/choose"
+
 // Deps is what Commander supplies. All fields are called from the bridge's
 // goroutines, also concurrently.
 type Deps struct {
@@ -55,7 +61,7 @@ type Deps struct {
 	CheckNow        func(ctx context.Context) error   // the check asked in the window, which answers there and shows no balloon; nil = it checked, an error = it failed or was skipped
 	Offered         func() (tag, url string, ok bool) // the update on offer, if any
 	Install         func(ctx context.Context)         // installs the offered update after the confirmation box
-	Open            func(path string) error           // opens a folder or file with its default program
+	Open            func(path string) error           // opens a folder or file with its default program, or a service's help page (winsvc.HelpURL) in the browser
 	Reload          func()                            // asks the supervisor to reload the configuration; nil does nothing
 	Apply           func()                            // asks the supervisor to send the buttons again; nil does nothing
 	LogPath         string
@@ -138,6 +144,21 @@ type Deps struct {
 	// the setting.
 	BatteryOwnIcon    func() (bool, error)
 	SetBatteryOwnIcon func(own bool) error
+
+	// LogDetail is the level of Commander's log (appdata.LogNormal or
+	// LogDetailed); SetLogDetail saves it and puts the log at it at once.
+	// Nil: the settings say Normal and saving one is refused.
+	LogDetail    func() (string, error)
+	SetLogDetail func(level string) error
+	// LogLimit is the most the logs may take together in MB and whether
+	// "No limit" is on; SetLogLimit and SetLogNoLimit save one of them and
+	// apply it at once. LogsSize is what the logs take now, in bytes. Nil:
+	// the settings say the default and saving is refused; nil LogsSize
+	// counts nothing.
+	LogLimit      func() (mb int, none bool, err error)
+	SetLogLimit   func(mb int) error
+	SetLogNoLimit func(none bool) error
+	LogsSize      func() int64
 }
 
 // Service answers the window's calls and queues its events.
@@ -261,7 +282,7 @@ func (s *Service) watch(last string) {
 // was added, removed or written.
 func folderMark(dir string) string {
 	var b strings.Builder
-	for _, sub := range []string{"", "games", "kb7", layout.PadFolder} {
+	for _, sub := range []string{"", "games", "kb7", layout.KB7ProfilesFolder, layout.PadFolder} {
 		entries, err := os.ReadDir(filepath.Join(dir, sub))
 		if err != nil {
 			continue
@@ -499,6 +520,9 @@ func StatusText(st supervisor.State) string {
 		return "Starting"
 	case supervisor.Running:
 		switch {
+		case st.Reloading:
+			// The keyboard is away because of a reload, not unplugged.
+			return "Working on the KB7"
 		case st.Run.Waiting == "keyboard":
 			return "KB7 not connected"
 		case st.Run.Waiting == "Swarm II":
@@ -578,6 +602,10 @@ type kb7Info struct {
 	// ScreenOffAfter is the saved screen timeout in minutes; 0 when none
 	// is saved and the KB7 is left as it is.
 	ScreenOffAfter int `json:"screenOffAfter"`
+	// Places is how many game profiles the KB7 holds, and InUse how many
+	// are on it, for the count on its page (docs/design/one-profile.md).
+	Places int `json:"places"`
+	InUse  int `json:"inUse"`
 }
 
 type profileInfo struct {
@@ -621,7 +649,7 @@ type deviceInfo struct {
 	Known     bool   `json:"known"`     // it has a place in the sidebar
 	Connected bool   `json:"connected"` // Commander reaches it
 	// Status and Tone are the line under a device module's entry and its
-	// colour ("connected" and "ok", "not connected" and "warm"); left out
+	// color ("connected" and "ok", "not connected" and "warm"); left out
 	// for the KB7, which is not a module yet and whose line the window
 	// makes.
 	Status string `json:"status,omitempty"`
@@ -658,7 +686,11 @@ type stateInfo struct {
 	// Progress is set while Commander works on the keyboard and the work
 	// has said how far it is, and left out otherwise.
 	Progress *progressInfo `json:"progress,omitempty"`
-	Keyboard keyboardInfo  `json:"keyboard"`
+	// Reloading is set while the KB7 is away because Commander reloaded
+	// its configuration (supervisor.State.Reloading), and left out
+	// otherwise. The window holds the page meanwhile, as while Applying.
+	Reloading bool         `json:"reloading,omitempty"`
+	Keyboard  keyboardInfo `json:"keyboard"`
 	// Devices are the devices of the sidebar: the KB7 first, while it is
 	// switched on and known, then the other device modules that are on, in
 	// their order (the G703, the DisplayPad). Making them never opens a
@@ -682,6 +714,39 @@ type stateInfo struct {
 	ActiveGame *activeGameInfo `json:"activeGame"`
 }
 
+// load is the configuration folder as the window shows it. While the KB7
+// is in the window, a folder whose layouts are still in its root shows as
+// its first save will write it (store.Load): the KB7's settings per game
+// profile, its names from the game profiles. Otherwise it is the folder on
+// disk.
+func (s *Service) load() (*layout.Config, error) {
+	cfg, err := s.d.Load(s.d.Dir)
+	if err != nil || !cfg.Legacy || !s.kb7Open() {
+		return cfg, err
+	}
+	return store.Load(s.d.Dir)
+}
+
+// profileNameOf is the name the window shows for KB7 profile n: the name of
+// the game profile on it (Desktop, else the first in the sidebar's order),
+// else the profile's own name on the keyboard; "" for none.
+func profileNameOf(cfg *layout.Config, n byte) string {
+	if cfg.DesktopProfile() == n {
+		return gameswitch.DesktopName(cfg.Desktop)
+	}
+	for _, g := range cfg.Games {
+		if g.KB7 != nil && *g.KB7 == n {
+			return g.Name
+		}
+	}
+	for _, p := range cfg.Profiles {
+		if p.Number == n {
+			return p.Name
+		}
+	}
+	return ""
+}
+
 // state is what the window gets for the supervisor's state st. While the
 // KB7 is not listed (kb7Listed) nothing of it is in there: the phase, the
 // status, the error and the progress are empty, the keyboard is the zero
@@ -703,6 +768,7 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		out.Phase = st.Phase.String()
 		out.Status = StatusText(st)
 		out.Failed = st.Phase == supervisor.Failed
+		out.Reloading = st.Phase == supervisor.Running && st.Reloading
 		out.Error = st.Err
 		out.Keyboard = keyboardInfo{
 			Connected: st.Phase == supervisor.Running && st.Run.Waiting == "",
@@ -742,7 +808,7 @@ func (s *Service) state(st supervisor.State) stateInfo {
 	}
 	out.ActiveGame = activeGame(out.Keyboard, kb7, pad, padOn)
 	out.Modules = s.modules()
-	cfg, err := s.d.Load(s.d.Dir)
+	cfg, err := s.load()
 	if err != nil {
 		out.LoadError = err.Error()
 		return out
@@ -750,13 +816,15 @@ func (s *Service) state(st supervisor.State) stateInfo {
 	if kb7 {
 		for _, p := range cfg.Profiles {
 			out.Profiles = append(out.Profiles, profileInfo{
-				Number: int(p.Number), Name: p.Name, File: p.File,
+				Number: int(p.Number), Name: profileNameOf(cfg, p.Number), File: p.File,
 				Buttons: len(p.Buttons), Lit: p.Light != nil,
 			})
 		}
 		// By slot, as the keyboard has them; the folder lists them by file name.
 		sort.SliceStable(out.Profiles, func(i, j int) bool { return out.Profiles[i].Number < out.Profiles[j].Number })
 		out.KB7.ScreenOffAfter = cfg.KB7.ScreenOffAfter
+		p := s.kb7PlacesOf(cfg, nil)
+		out.KB7.Places, out.KB7.InUse = p.Max, len(p.Taken)
 	}
 	for _, g := range cfg.Games {
 		gi := gameInfo{ID: gameID(cfg, g), Name: g.Name, Program: g.Program, File: g.File}
@@ -792,6 +860,14 @@ type settingsInfo struct {
 	// BatteryOwnIcon says that the battery has an icon of its own; without
 	// it Commander's icon turns into the battery.
 	BatteryOwnIcon bool `json:"batteryOwnIcon"`
+	// LogDetail is the level of the log: "normal" or "detailed".
+	LogDetail string `json:"logDetail"`
+	// LogLimitMB is the most the logs may take together, in MB; LogNoLimit
+	// says "No limit" is on, which keeps the value for when it is cleared.
+	// LogUsedMB is what they take now in whole MB, 0 under 1 MB.
+	LogLimitMB int  `json:"logLimitMB"`
+	LogNoLimit bool `json:"logNoLimit"`
+	LogUsedMB  int  `json:"logUsedMB"`
 }
 
 type updateInfo struct {
@@ -837,9 +913,32 @@ func (s *Service) settings() (settingsInfo, error) {
 			follow = gameswitch.LeadNone
 		}
 	}
+	detail := appdata.LogNormal
+	if s.d.LogDetail != nil {
+		if detail, err = s.d.LogDetail(); err != nil {
+			return settingsInfo{}, fmt.Errorf("settings: %w", err)
+		}
+		if detail != appdata.LogDetailed {
+			detail = appdata.LogNormal
+		}
+	}
+	limit, none := appdata.DefaultLogLimitMB, false
+	if s.d.LogLimit != nil {
+		if limit, none, err = s.d.LogLimit(); err != nil {
+			return settingsInfo{}, fmt.Errorf("settings: %w", err)
+		}
+	}
+	used := 0
+	if s.d.LogsSize != nil {
+		used = appdata.RoundMB(s.d.LogsSize())
+	}
 	return settingsInfo{StartWithWindows: auto, CheckUpdates: upd, Theme: theme, Follow: s.followed(follow), FollowDevices: s.followDevices(), Folder: s.d.Dir, LogPath: s.d.LogPath,
-		Portable: s.d.Portable, BatteryTray: battery, BatteryDevices: devices, BatteryOwnIcon: own}, nil
+		Portable: s.d.Portable, BatteryTray: battery, BatteryDevices: devices, BatteryOwnIcon: own,
+		LogDetail: detail, LogLimitMB: limit, LogNoLimit: none, LogUsedMB: used}, nil
 }
+
+// validLogDetail reports whether l is a level of the log.
+func validLogDetail(l string) bool { return l == appdata.LogNormal || l == appdata.LogDetailed }
 
 func (s *Service) update() updateInfo {
 	u := updateInfo{Current: s.d.Version}
@@ -865,13 +964,15 @@ var kb7Calls = map[string]bool{
 	"deviceProfile": true, "saveDeviceProfile": true,
 	"deviceLight": true, "saveDeviceLight": true, "lightFrames": true,
 	"mixer":       true,
-	"profileInfo": true, "saveProfileName": true, "duplicateProfile": true, "newProfile": true, "deleteProfile": true,
+	"profileInfo": true, "duplicateProfile": true, "newProfile": true, "deleteProfile": true,
 	"saveScreen": true,
 	"defaults":   true, "restoreDefaults": true, "putProfilesBack": true, "keepAsIs": true, "saveDefaultsAgain": true, "factoryReset": true,
 }
 
 // Handle answers one call; it is a bridge.Handler.
-func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage) (any, error) {
+func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage) (out any, err error) {
+	detailAsked(call, args)
+	defer func() { detailAnswered(call, out, err) }()
 	if kb7Calls[call] && !isPad(args) {
 		return s.kb7Call(call, func() (any, error) { return s.handle(ctx, call, args) })
 	}
@@ -902,6 +1003,9 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 			BatteryTray      *string `json:"batteryTray"`
 			BatteryOwnIcon   *bool   `json:"batteryOwnIcon"`
 			Follow           *string `json:"follow"`
+			LogDetail        *string `json:"logDetail"`
+			LogLimitMB       *int    `json:"logLimitMB"`
+			LogNoLimit       *bool   `json:"logNoLimit"`
 		}
 		if !noArgs(args) {
 			if err := json.Unmarshal(args, &a); err != nil {
@@ -924,6 +1028,18 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		}
 		if a.BatteryOwnIcon != nil && s.d.SetBatteryOwnIcon == nil {
 			return nil, fmt.Errorf("saveSettings: the battery icon is not available")
+		}
+		if a.LogDetail != nil && !validLogDetail(*a.LogDetail) {
+			return nil, fmt.Errorf("saveSettings: unknown log detail %q", *a.LogDetail)
+		}
+		if a.LogDetail != nil && s.d.SetLogDetail == nil {
+			return nil, fmt.Errorf("saveSettings: the log detail is not available")
+		}
+		if a.LogLimitMB != nil && !appdata.ValidLogLimit(*a.LogLimitMB) {
+			return nil, fmt.Errorf("saveSettings: a log limit of %d MB is outside %d to %d MB", *a.LogLimitMB, appdata.MinLogLimitMB, appdata.MaxLogLimitMB)
+		}
+		if (a.LogLimitMB != nil && s.d.SetLogLimit == nil) || (a.LogNoLimit != nil && s.d.SetLogNoLimit == nil) {
+			return nil, fmt.Errorf("saveSettings: the log limit is not available")
 		}
 		if a.StartWithWindows != nil {
 			if err := s.d.SetAutostart(*a.StartWithWindows); err != nil {
@@ -952,6 +1068,21 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		}
 		if a.Follow != nil {
 			if err := s.d.SetFollow(*a.Follow); err != nil {
+				return nil, fmt.Errorf("saveSettings: %w", err)
+			}
+		}
+		if a.LogDetail != nil {
+			if err := s.d.SetLogDetail(*a.LogDetail); err != nil {
+				return nil, fmt.Errorf("saveSettings: %w", err)
+			}
+		}
+		if a.LogLimitMB != nil {
+			if err := s.d.SetLogLimit(*a.LogLimitMB); err != nil {
+				return nil, fmt.Errorf("saveSettings: %w", err)
+			}
+		}
+		if a.LogNoLimit != nil {
+			if err := s.d.SetLogNoLimit(*a.LogNoLimit); err != nil {
 				return nil, fmt.Errorf("saveSettings: %w", err)
 			}
 		}
@@ -1010,14 +1141,18 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		return s.saveGameProfile(args)
 	case "deleteGameProfile":
 		return s.deleteGameProfile(args)
+	case "setDefaultProfile":
+		return s.setDefaultProfile(args)
+	case "keptGameProfiles":
+		return s.keptGameProfiles()
+	case "loadGameProfile":
+		return s.loadGameProfile(args)
 	case "runningPrograms":
 		return s.runningPrograms()
 	case "mixer":
 		return s.mixer(), nil
 	case "profileInfo":
 		return s.profileInfo(args)
-	case "saveProfileName":
-		return s.saveProfileName(args)
 	case "duplicateProfile":
 		return s.duplicateProfile(args)
 	case "newProfile":
@@ -1048,6 +1183,8 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		return s.serviceCall(args)
 	case "switchService":
 		return s.switchService(args)
+	case "serviceHelp":
+		return s.serviceHelp(args)
 	case "setDevice":
 		return s.setDevice(args)
 	case "renameDevice":
@@ -1064,6 +1201,12 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 	case "openLog":
 		if err := s.d.Open(s.d.LogPath); err != nil {
 			return nil, fmt.Errorf("openLog: %w", err)
+		}
+		return nil, nil
+	case "openHelp":
+		// The window names no address: Help opens HelpURL only.
+		if err := s.d.Open(HelpURL); err != nil {
+			return nil, fmt.Errorf("openHelp: %w", err)
 		}
 		return nil, nil
 	}

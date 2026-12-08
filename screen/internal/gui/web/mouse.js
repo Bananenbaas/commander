@@ -52,11 +52,11 @@
   var EFFECT = "Effect";
   var EFFECTS = [
     { effect: "off", label: "Off" },
-    { effect: "color", label: "One colour" },
-    { effect: "cycle", label: "Colour cycle" },
+    { effect: "color", label: "One color" },
+    { effect: "cycle", label: "Color cycle" },
     { effect: "breathing", label: "Breathing" }
   ];
-  var COLOUR = "Colour";
+  var COLOR = "Color";
   var SPEED = "Speed";
   var SLOW = "Slow";
   var FAST = "Fast";
@@ -86,6 +86,12 @@
     { seconds: 300, label: "5 minutes" },
     { seconds: 600, label: "10 minutes" }
   ];
+  // The third card of the Lighting tab, as approved in
+  // docs/design/window-redesign.md: the two times and their explanation.
+  var IDLE_HEAD = "Idle times";
+  // The effects as tiles, in the order the KB7's Lighting tab has them:
+  // One color first, Off last.
+  var TILE_ORDER = ["color", "cycle", "breathing", "off"];
   var DYNAMIC_LIGHTING = "While Windows Dynamic Lighting is on, it controls the lighting of the G703 instead. It is in the Windows settings under Personalization.";
   // The Logitech LampArray Service, a Windows service that comes with
   // G HUB, as approved in docs/design/g703-lighting.md: the note with its
@@ -100,7 +106,11 @@
   var SERVICE_ON = "Switch the service back on";
   var SERVICE_ON_DONE = "The Logitech LampArray Service is on again and starts with Windows.";
   var SERVICE_ON_FAILED = "The service could not be switched back on. Nothing was changed.";
-  var CYCLE_SLOW = 20; // seconds per colour cycle at the slow end of the slider
+  // The tooltip and the name of the "?" button in both states, which opens
+  // the section about the service on the help page in the browser.
+  var SERVICE_HELP = "About this service";
+  var SERVICE_MORE = "{note} Click to read more.";
+  var CYCLE_SLOW = 20; // seconds per color cycle at the slow end of the slider
   var CYCLE_FAST = 1;
   var BREATH_SLOW = 10; // seconds per breath at the slow end of the slider
   var BREATH_FAST = 1;
@@ -375,7 +385,7 @@
       lighting[0].effect !== "other" && sameZone(lighting[0], lighting[1]);
   }
 
-  // cycleLine says the speed of a colour cycle: "One cycle every 8 seconds",
+  // cycleLine says the speed of a color cycle: "One cycle every 8 seconds",
   // "One cycle every second" for 1. A speed set in other software is said as
   // it is.
   function cycleLine(periodMs) {
@@ -396,7 +406,7 @@
   }
 
   // speedEnds are the ends of an effect's speed slider in seconds: a
-  // colour cycle 20 to 1, a breathing 10 to 1; null for an effect without
+  // color cycle 20 to 1, a breathing 10 to 1; null for an effect without
   // a speed.
   function speedEnds(effect) {
     switch (effect) {
@@ -409,8 +419,8 @@
   }
 
   // The speed slider: whole seconds, the slow end at Slow (0) to the fast
-  // end at Fast; for a colour cycle 20 s at 0 to 1 s at 19. A speed outside
-  // the range sits at the nearest end. ends is a colour cycle's when
+  // end at Fast; for a color cycle 20 s at 0 to 1 s at 19. A speed outside
+  // the range sits at the nearest end. ends is a color cycle's when
   // left out.
   function periodToSlider(periodMs, ends) {
     ends = ends || speedEnds("cycle");
@@ -576,7 +586,14 @@
       service: "none", // the service as Commander read it: "running", "off" or "none"
       serviceGen: 0, // counts reads of the service, as gen does for the mouse
       switching: false, // a switch of the service runs
-      wasDirty: false
+      wasDirty: false,
+      // What the Buttons and Lighting tabs show, kept in the page only: the
+      // selected button (-1: the first that can be changed), the
+      // situation ("use" or "still") and the selected zone.
+      button: -1,
+      sit: "use",
+      zone: 0,
+      stage: null // the stage on the page now, so it can be let go
     };
 
     // The nodes that stay, so what they say is announced once.
@@ -766,12 +783,107 @@
       }
     }
 
-    // The Buttons tab
+    // The stage of the Buttons and Lighting tabs: the picture of the mouse
+    // (mousepic.js) with a summary per part. A summary is a row as a part of
+    // the KB7's Lighting tab has: the part's name over what it does. One
+    // that can be selected is a button; key is "b" and the button's number,
+    // or "l" and the zone's.
 
+    var PIC = window.CommanderMousePic || null;
+    var MODEL = PIC ? PIC.MODELS[DEVICE] : null;
+
+    function partRow(key, title, sum, on, onPick, cls) {
+      var row = el("div", "lpart" + (on ? " on" : "") + (cls ? " " + cls : ""));
+      var pick = el(onPick ? "button" : "div", "lpart-name");
+      if (onPick) {
+        pick.type = "button";
+        pick.setAttribute("data-key", "mp:part:" + key);
+        pick.setAttribute("aria-pressed", on ? "true" : "false");
+        pick.addEventListener("click", onPick);
+      }
+      var name = el("span", "lpart-title", title);
+      name.id = "mp-part-" + key;
+      var line = el("span", "lpart-sum");
+      sum.forEach(function (n) {
+        line.appendChild(n);
+      });
+      add(pick, name, line);
+      row.appendChild(pick);
+      return row;
+    }
+
+    // dot is a color dot of a summary; a color cycle shows its colors.
+    function dot(color, cycle) {
+      var d = el("span", "ldot");
+      if (cycle && PIC) {
+        d.style.background = PIC.cycleLook();
+      } else {
+        d.style.backgroundColor = /^#[0-9A-F]{6}$/i.test(str(color)) ? color : "transparent";
+      }
+      var box = el("span", "ldots");
+      box.appendChild(d);
+      return box;
+    }
+
+    // picStage makes the stage. items: [{key, node}]; selected: the key of
+    // the selected part; pickable: the keys a click on the picture selects.
+    function picStage(items, selected, pickable, onPick) {
+      var card = el("div", "lstage mpstagecard");
+      if (!PIC || !MODEL) {
+        var list = el("div", "lpartlist mpnopic");
+        items.forEach(function (it) {
+          list.appendChild(it.node);
+        });
+        card.appendChild(list);
+        return card;
+      }
+      var st = PIC.stage(MODEL, { items: items, lit: litLamps(), selected: selected, pickable: pickable, onPick: onPick });
+      pg.stage = st;
+      card.appendChild(st.node);
+      return card;
+    }
+
+    // The Buttons tab: the mouse with each button and what it does, and
+    // under it the card of the selected button.
+
+    function buttonCount() {
+      return Math.min(BUTTON_NAMES.length, pg.draft.buttons.length);
+    }
+
+    // selectedButton is the selected button; at first the first one that
+    // can be changed.
+    function selectedButton() {
+      var n = buttonCount();
+      if (pg.button >= 0 && pg.button < n) {
+        return pg.button;
+      }
+      for (var i = 0; i < n; i++) {
+        if (!fixedButton(i, pg.draft.buttons[i])) {
+          return i;
+        }
+      }
+      return 0;
+    }
+
+    // selectButton selects button i. A recording for another button ends,
+    // as its Stop is no longer in view.
+    function selectButton(i) {
+      if (i === selectedButton()) {
+        return;
+      }
+      pg.button = i;
+      if (pg.rec >= 0 && pg.rec !== i) {
+        stopRecording();
+      }
+      draw();
+    }
+
+    // buttonRow is the card of button i: its name, the choice of what it
+    // does, and what the choice needs.
     function buttonRow(i) {
       var b = pg.draft.buttons[i] || {};
-      var row = el("li", "mpbutton");
-      var name = el("span", "mpname", BUTTON_NAMES[i]);
+      var row = el("div", "lsec mpbtncard");
+      var name = el("h3", "label-caps", BUTTON_NAMES[i]);
       name.id = "mp-name-" + i;
       var body = el("div", "mpbody");
       add(row, name, body);
@@ -881,11 +993,28 @@
     }
 
     function buttonsTab() {
-      var list = el("ul", "mpbuttons");
-      for (var i = 0; i < BUTTON_NAMES.length && i < pg.draft.buttons.length; i++) {
-        list.appendChild(buttonRow(i));
+      var sel = selectedButton();
+      var items = [];
+      var keys = [];
+      for (var i = 0; i < buttonCount(); i++) {
+        (function (i) {
+          var b = pg.draft.buttons[i] || {};
+          // A button that keeps its function says so as the page did: in
+          // muted words, on a row with a dashed edge.
+          var row = partRow("b" + i, BUTTON_NAMES[i], [el("span", "lpart-text", bindingLine(b))], i === sel, function () {
+            selectButton(i);
+          }, fixedButton(i, b) ? "mpfixedpart" : "");
+          items.push({ key: "b" + i, node: row });
+          keys.push("b" + i);
+        })(i);
       }
-      return [list];
+      var work = el("div", "mpwork");
+      var dock = el("div", "ldock mpdock mpbtndock");
+      dock.appendChild(buttonRow(sel));
+      add(work, picStage(items, "b" + sel, keys, function (key) {
+        selectButton(Number(key.slice(1)));
+      }), dock);
+      return [work];
     }
 
     // The Lighting tab: the logo and the scroll wheel in use, and while the
@@ -959,6 +1088,127 @@
       changed();
     }
 
+    // stillOf is the lighting while the mouse lies still, when the profile
+    // has it.
+    function stillOf() {
+      var st = pg.draft && pg.draft.still;
+      return st && typeof st === "object" ? st : null;
+    }
+
+    // situation is the situation the tab shows: "use", or "still" while
+    // that is chosen and the profile has it.
+    function situation() {
+      return pg.sit === "still" && stillOf() ? "still" : "use";
+    }
+
+    // zonePart is the part whose zones the stage selects and the dock
+    // sets: "use", "still" for a lighting of its own while still, or ""
+    // while still is Dimmed or Off, which have no zone to set.
+    function zonePart() {
+      if (situation() === "use") {
+        return zones("use") ? "use" : "";
+      }
+      return stillOf().kind === "own" && zones("still") ? "still" : "";
+    }
+
+    function setSituation(to) {
+      if (pg.sit !== to) {
+        pg.sit = to;
+        draw();
+      }
+    }
+
+    function selectZone(i) {
+      if (pg.zone !== i) {
+        pg.zone = i;
+        draw();
+      }
+    }
+
+    // lampOf is zone i as the mouse shows it in the situation on the tab,
+    // with the brightness it lights at: {zone, level}. Dimmed is the
+    // lighting in use at its brightness scaled by Dimmed's; Off is dark.
+    // Null when the profile has no such zone.
+    function lampOf(i) {
+      var level = function (z, scale) {
+        return Math.max(1, Math.round(Number(z.brightness) * scale / 100));
+      };
+      if (situation() === "still") {
+        var st = stillOf();
+        if (st.kind === "own") {
+          var own = zones("still");
+          return own ? { zone: own[i], level: level(own[i], 100) } : null;
+        }
+        if (st.kind === "dimmed") {
+          var use = zones("use");
+          return use ? { zone: use[i], level: level(use[i], Number(st.brightness)) } : null;
+        }
+        return { zone: { effect: "off" }, level: 0 };
+      }
+      var z = zones("use");
+      return z ? { zone: z[i], level: level(z[i], 100) } : null;
+    }
+
+    // litLamps are the lamps that light in the situation on the Lighting
+    // tab, and in use on the other tabs, for the picture.
+    function litLamps() {
+      var out = {};
+      var still = pg.tab === "lighting" && situation() === "still";
+      for (var i = 0; i < ZONE_NAMES.length; i++) {
+        var l = still ? lampOf(i) : (zones("use") ? { zone: zones("use")[i], level: Number(zones("use")[i].brightness) } : null);
+        var e = l ? l.zone.effect : "";
+        if (e === "color" || e === "cycle" || e === "breathing") {
+          out["l" + i] = { color: str(l.zone.color) || "#FFFFFF", cycle: e === "cycle", level: l.level };
+        }
+      }
+      return out;
+    }
+
+    // lampSummary is the text beside lamp i: the effect, its speed in
+    // words and the brightness.
+    function lampSummary(i) {
+      var l = lampOf(i);
+      if (!l) {
+        return [];
+      }
+      var z = l.zone;
+      var part = zonePart();
+      if (i === 1 && part && following(part)) {
+        return [dot(z.color, z.effect === "cycle"), el("span", "lpart-text", SAME_AS_LOGO)];
+      }
+      if (z.effect === "off") {
+        return [el("span", "lpart-text", label(EFFECTS, "effect", "off"))];
+      }
+      var name = label(EFFECTS, "effect", z.effect);
+      if (!name) {
+        return [el("span", "lpart-text", OTHER)];
+      }
+      // A list, one line each with its sign in front: the effect with its
+      // color, the speed with a gauge, the brightness with a bulb.
+      var list = el("span", "mplist");
+      list.appendChild(sumLine(dot(z.color, z.effect === "cycle"), name));
+      if (speedEnds(z.effect)) {
+        list.appendChild(sumLine(sign("speed"), speedLine(z.effect, z.periodMs)));
+      }
+      list.appendChild(sumLine(sign("brightness"), brightnessLine(l.level)));
+      return [list];
+    }
+
+    function sign(kind) {
+      var box = el("span", "ldots");
+      if (PIC) {
+        box.appendChild(PIC.icon(kind));
+      }
+      return box;
+    }
+
+    function sumLine(mark, text) {
+      var row = el("span", "mprow");
+      row.appendChild(mark);
+      row.appendChild(el("span", "lpart-text", text));
+      return row;
+    }
+
     // slider makes a range input with its value beside it. The value is
     // said while it moves; the draft changes when it is let go, so the
     // page is not drawn anew under the pointer.
@@ -985,63 +1235,109 @@
       return { input: input, value: shown };
     }
 
-    // zoneSection is zone i of a part: its effect, colour, speed and
-    // brightness. The keys and ids of the part in use are "mp:..." and
-    // "mp-...", those while still "mp:still:..." and "mp-still-...".
-    function zoneSection(part, i) {
+    // card is a card of the dock with its heading.
+    function card(cls, title) {
+      var box = el("div", "lsec" + (cls ? " " + cls : ""));
+      box.appendChild(el("h3", "label-caps", title));
+      return box;
+    }
+
+    // fieldOf is a label over its control.
+    function fieldOf(lab) {
+      var box = el("div", "lfld");
+      for (var i = 0; i < arguments.length; i++) {
+        box.appendChild(arguments[i]);
+      }
+      return box;
+    }
+
+    // effectCard is the Effect card of zone i of a part: "Same as the logo"
+    // for the scroll wheel, and the effects as tiles, each with a bar in
+    // the colors it shows. The keys and ids of the part in use are
+    // "mp:..." and "mp-...", those while still "mp:still:..." and
+    // "mp-still-...".
+    function effectCard(part, i) {
       var z = zones(part);
       var zone = z[i];
       var off = locked();
       var pre = part === "still" ? "mp:still:" : "mp:";
       var idp = part === "still" ? "mp-still-" : "mp-";
       var same = following(part);
-      var sec = section(ZONE_NAMES[i]);
-      var headId = idp + "zone-" + i;
-      sec.firstChild.id = headId;
+      var box = card("mpeffect", EFFECT);
+      box.firstChild.id = idp + "effect-" + i;
 
       if (i === 1) {
         var wrap = el("label", "bcheck");
-        var box = el("input");
-        box.type = "checkbox";
-        box.checked = same;
+        var check = el("input");
+        check.type = "checkbox";
+        check.checked = same;
         // The logo set in other software cannot be copied.
-        box.disabled = off || (!same && z[0].effect === "other");
-        box.setAttribute("data-key", pre + "same");
-        box.addEventListener("change", function () {
-          setSame(part, !!box.checked);
+        check.disabled = off || (!same && z[0].effect === "other");
+        check.setAttribute("data-key", pre + "same");
+        check.addEventListener("change", function () {
+          setSame(part, !!check.checked);
         });
-        add(wrap, box, el("span", "", SAME_AS_LOGO));
-        sec.appendChild(wrap);
+        add(wrap, check, el("span", "", SAME_AS_LOGO));
+        box.appendChild(wrap);
         if (same) {
-          return sec;
+          return box;
         }
       }
 
-      var effRow = el("div", "row");
-      var effLabel = el("span", "", EFFECT);
-      effLabel.id = idp + "effect-" + i;
-      var seg = el("div", "seg");
-      seg.setAttribute("role", "group");
-      seg.setAttribute("aria-labelledby", headId + " " + effLabel.id);
-      EFFECTS.forEach(function (e) {
-        var s = btn("", e.label, pre + "effect:" + i + ":" + e.effect, function () {
-          if (zone.effect !== e.effect) {
+      var tiles = el("div", "ltiles");
+      tiles.setAttribute("role", "group");
+      tiles.setAttribute("aria-labelledby", "mp-part-l" + i + " " + box.firstChild.id);
+      TILE_ORDER.forEach(function (effect) {
+        var on = zone.effect === effect;
+        var t = el("button", "ltile" + (on ? " on" : ""));
+        t.type = "button";
+        t.setAttribute("data-key", pre + "effect:" + i + ":" + effect);
+        t.setAttribute("aria-pressed", on ? "true" : "false");
+        t.disabled = off;
+        var bar = el("span", "ltile-bar");
+        if (effect === "cycle" && PIC) {
+          bar.style.background = PIC.cycleLook();
+        } else if (effect === "color") {
+          bar.style.background = str(zone.color) || "";
+        } else if (effect === "breathing") {
+          bar.style.background = "linear-gradient(90deg, transparent, " + (str(zone.color) || "#FFFFFF") + ")";
+        }
+        add(t, el("span", "ltile-name", label(EFFECTS, "effect", effect)), bar);
+        t.addEventListener("click", function () {
+          if (zone.effect !== effect) {
             var held = heldZone(part, i);
             setZone(part, i, function (zz) {
-              zz.effect = e.effect;
-              zz.periodMs = fitPeriod(e.effect, zz.periodMs, held);
+              zz.effect = effect;
+              zz.periodMs = fitPeriod(effect, zz.periodMs, held);
             });
           }
         });
-        s.setAttribute("aria-pressed", zone.effect === e.effect ? "true" : "false");
-        s.disabled = off;
-        seg.appendChild(s);
+        tiles.appendChild(t);
       });
-      add(effRow, effLabel, seg);
-      sec.appendChild(effRow);
+      box.appendChild(tiles);
+      if (zone.effect === "other") {
+        box.appendChild(el("p", "mpother", OTHER));
+      }
+      return box;
+    }
+
+    // ownCard is the card of the effect of zone i, named after it: its
+    // color, speed and brightness. None for Off, for an effect set in
+    // other software, and for the scroll wheel while it follows the logo.
+    function ownCard(part, i) {
+      var z = zones(part);
+      var zone = z[i];
+      var name = label(EFFECTS, "effect", zone.effect);
+      if (zone.effect === "off" || !name || (i === 1 && following(part))) {
+        return null;
+      }
+      var off = locked();
+      var pre = part === "still" ? "mp:still:" : "mp:";
+      var idp = part === "still" ? "mp-still-" : "mp-";
+      var box = card("mpown", name);
+      var ctl = el("div", "lctl");
 
       if (zone.effect === "color" || zone.effect === "breathing") {
-        var colRow = el("div", "row");
         var col = el("input", "lcolor");
         col.type = "color";
         col.id = idp + "color-" + i;
@@ -1054,15 +1350,13 @@
             zz.color = v;
           });
         });
-        var colLabel = el("label", "", COLOUR);
+        var colLabel = el("label", "label-caps", COLOR);
         colLabel.htmlFor = col.id;
-        add(colRow, colLabel, col);
-        sec.appendChild(colRow);
+        ctl.appendChild(fieldOf(colLabel, col));
       }
       var ends = speedEnds(zone.effect);
       if (ends) {
-        var speedRow = el("div", "row lrange-row");
-        var speedLabel = el("label", "", SPEED);
+        var speedLabel = el("label", "label-caps", SPEED);
         speedLabel.id = idp + "speed-label-" + i;
         var speed = slider(pre + "speed:" + i, speedLabel.id, 0, ends.slow - ends.fast, periodToSlider(zone.periodMs, ends), function (v) {
           return speedLine(zone.effect, v === null ? zone.periodMs : sliderToPeriod(v, ends));
@@ -1072,54 +1366,38 @@
           });
         });
         speedLabel.htmlFor = speed.input.id;
-        add(speedRow, speedLabel, el("span", "muted", SLOW), speed.input, el("span", "muted", FAST), speed.value);
-        sec.appendChild(speedRow);
+        var speedRow = el("div", "row lrange-row");
+        add(speedRow, el("span", "muted", SLOW), speed.input, el("span", "muted", FAST));
+        var said = el("p", "note");
+        said.appendChild(speed.value);
+        ctl.appendChild(fieldOf(speedLabel, speedRow, said));
       }
-      if (zone.effect === "other") {
-        sec.appendChild(el("p", "mpother", OTHER));
-      }
-
-      if (zone.effect === "color" || zone.effect === "cycle" || zone.effect === "breathing") {
-        var brightRow = el("div", "row lrange-row");
-        var brightLabel = el("label", "", BRIGHTNESS);
-        brightLabel.id = idp + "bright-label-" + i;
-        var bright = slider(pre + "bright:" + i, brightLabel.id, 1, 100, zone.brightness, function (v) {
-          return brightnessLine(v === null ? zone.brightness : Math.round(Number(v)));
-        }, off, function (v) {
-          setZone(part, i, function (zz) {
-            zz.brightness = Math.min(100, Math.max(1, Math.round(v)));
-          });
+      var brightLabel = el("label", "label-caps", BRIGHTNESS);
+      brightLabel.id = idp + "bright-label-" + i;
+      var bright = slider(pre + "bright:" + i, brightLabel.id, 1, 100, zone.brightness, function (v) {
+        return brightnessLine(v === null ? zone.brightness : Math.round(Number(v)));
+      }, off, function (v) {
+        setZone(part, i, function (zz) {
+          zz.brightness = Math.min(100, Math.max(1, Math.round(v)));
         });
-        brightLabel.htmlFor = bright.input.id;
-        add(brightRow, brightLabel, bright.input, bright.value);
-        sec.appendChild(brightRow);
-      }
-      return sec;
+      });
+      brightLabel.htmlFor = bright.input.id;
+      var brightRow = el("div", "row lrange-row");
+      add(brightRow, bright.input, bright.value);
+      ctl.appendChild(fieldOf(brightLabel, brightRow));
+      box.appendChild(ctl);
+      return box;
     }
 
-    // partSection makes one part of the tab with its heading.
-    function partSection(title, id) {
-      var sec = el("section", "section mppart");
-      var head = el("h2", "", title);
-      head.id = id;
-      sec.appendChild(head);
-      return sec;
-    }
-
-    // stillPart is the lighting while the mouse lies still: the choice of
-    // Dimmed, a lighting of its own or Off, then what the choice needs.
-    function stillPart() {
-      var st = pg.draft.still;
+    // stillKinds is the choice of the lighting while the mouse lies still:
+    // Dimmed, a lighting of its own or Off. It stands in the tools, beside
+    // the situation.
+    function stillKinds() {
+      var st = stillOf();
       var off = locked();
-      var sec = partSection(STILL, "mp-still-head");
-      sec.appendChild(el("p", "note", STILL_NOTE));
-      if (pg.draft.idle && typeof pg.draft.idle === "object") {
-        sec.appendChild(idlePart());
-      }
-      var choice = el("div", "bsec");
       var seg = el("div", "seg");
       seg.setAttribute("role", "group");
-      seg.setAttribute("aria-labelledby", "mp-still-head");
+      seg.setAttribute("aria-label", STILL);
       STILL_KINDS.forEach(function (k) {
         var s = btn("", k.label, "mp:still:" + k.kind, function () {
           if (st.kind !== k.kind) {
@@ -1132,44 +1410,46 @@
         s.disabled = off;
         seg.appendChild(s);
       });
-      choice.appendChild(seg);
-      if (st.kind === "dimmed") {
-        var row = el("div", "row lrange-row");
-        var lab = el("label", "", BRIGHTNESS);
-        lab.id = "mp-still-dim-label";
-        var dim = slider("mp:still:dim", lab.id, 1, 100, st.brightness, function (v) {
-          return brightnessLine(v === null ? st.brightness : Math.round(Number(v)));
-        }, off, function (v) {
-          setStill(function (d) {
-            d.brightness = Math.min(100, Math.max(1, Math.round(v)));
-          });
-        });
-        lab.htmlFor = dim.input.id;
-        add(row, lab, dim.input, dim.value);
-        choice.appendChild(row);
-      }
-      sec.appendChild(choice);
-      if (st.kind === "own" && zones("still")) {
-        add(sec, zoneSection("still", 0), zoneSection("still", 1));
-      }
-      return sec;
+      return seg;
     }
 
-    // idlePart is the two times the mouse keeps for lying still, right
-    // under the heading of the lighting it then shows: after how long it dims the
-    // lighting, and after how long more it switches the lighting off. A
-    // time is a choice of the four, and of the time the mouse holds when
-    // that is another.
-    function idlePart() {
+    // dimmedCard is the card of Dimmed: its brightness.
+    function dimmedCard() {
+      var st = stillOf();
+      var off = locked();
+      var box = card("mpdimmed lwide", label(STILL_KINDS, "kind", "dimmed"));
+      var lab = el("label", "label-caps", BRIGHTNESS);
+      lab.id = "mp-still-dim-label";
+      var dim = slider("mp:still:dim", lab.id, 1, 100, st.brightness, function (v) {
+        return brightnessLine(v === null ? st.brightness : Math.round(Number(v)));
+      }, off, function (v) {
+        setStill(function (d) {
+          d.brightness = Math.min(100, Math.max(1, Math.round(v)));
+        });
+      });
+      lab.htmlFor = dim.input.id;
+      var row = el("div", "row lrange-row");
+      add(row, dim.input, dim.value);
+      var ctl = el("div", "lctl");
+      ctl.appendChild(fieldOf(lab, row));
+      box.appendChild(ctl);
+      return box;
+    }
+
+    // idleCard is the two times the mouse keeps for lying still: after how
+    // long it dims the lighting, and after how long more it switches the
+    // lighting off, then what they do. A time is a choice of the four, and
+    // of the time the mouse holds when that is another.
+    function idleCard() {
       var times = pg.draft.idle;
       var held = (profile() && profile().idle) || {};
       var off = locked();
-      var box = el("div", "bsec");
+      var box = card("mpidle", IDLE_HEAD);
+      var ctl = el("div", "lctl");
       [
         { field: "dimAfter", text: IDLE_DIM, key: "mp:idle:dim" },
         { field: "offAfter", text: IDLE_OFF, key: "mp:idle:off" }
       ].forEach(function (c) {
-        var row = el("div", "row");
         var s = pick(c.key, c.text, idleChoices(held[c.field], times[c.field]), times[c.field], off, function (v) {
           if (locked() || !pg.draft || !pg.draft.idle) {
             return;
@@ -1178,11 +1458,12 @@
           changed();
         });
         s.id = c.key.replace(/:/g, "-");
-        var lab = el("label", "", c.text);
+        var lab = el("label", "label-caps", c.text);
         lab.htmlFor = s.id;
-        add(row, lab, s);
-        box.appendChild(row);
+        ctl.appendChild(fieldOf(lab, s));
       });
+      ctl.appendChild(el("p", "note", STILL_NOTE));
+      box.appendChild(ctl);
       return box;
     }
 
@@ -1210,8 +1491,8 @@
     function serviceNote() {
       var box = el("div", "card mpservice");
       var row = el("div", "row");
-      row.appendChild(serviceButton("btn", SERVICE_OFF, "mp:service:off", false));
-      add(box, el("p", "pline", SERVICE_RUNNING), row, el("p", "note", SERVICE_OFF_NOTE));
+      add(row, helpButton(SERVICE_OFF_NOTE), serviceButton("bsmall", SERVICE_OFF, "mp:service:off", false));
+      add(box, el("p", "pline", SERVICE_RUNNING), row);
       return box;
     }
 
@@ -1220,10 +1501,29 @@
     // it. The service has one place on the tab in both states.
     function serviceOffLine() {
       var box = el("div", "card mpservice mpserviceoff");
-      add(box, el("p", "pline", SERVICE_IS_OFF), serviceButton("bsmall", SERVICE_ON, "mp:service:on", true));
+      var row = el("div", "row");
+      add(row, helpButton(), serviceButton("bsmall", SERVICE_ON, "mp:service:on", true));
+      add(box, el("p", "pline", SERVICE_IS_OFF), row);
       return box;
     }
 
+    // helpButton is the small square "?" of the notice, after its text and
+    // before the switch: the section about the service on the help page
+    // opens in the browser. Commander picks the address from its table;
+    // the page names the device only.
+    function helpButton(note) {
+      var b = btn("bsmall bicon", "?", "mp:service:help", function () {
+        api.call("serviceHelp", { device: "g703" }).then(null, function () {});
+      });
+      // On hover it says what the switch does; a click opens the help page.
+      b.title = note ? SERVICE_MORE.split("{note}").join(note) : SERVICE_HELP;
+      b.setAttribute("aria-label", SERVICE_HELP);
+      return b;
+    }
+
+    // lightingTab is the tab from top to bottom: the notice about the
+    // service, the tools, the stage, the dock and the line about Windows
+    // Dynamic Lighting.
     function lightingTab() {
       var out = [];
       if (pg.service === "running") {
@@ -1231,16 +1531,78 @@
       } else if (pg.service === "off") {
         out.push(serviceOffLine());
       }
+
+      // The tools: the situation, and beside it, while lying still is
+      // chosen, what the mouse then shows.
+      if (stillOf()) {
+        var tools = el("div", "ltools");
+        var sit = el("div", "seg");
+        sit.setAttribute("role", "group");
+        [{ id: "use", text: IN_USE }, { id: "still", text: STILL }].forEach(function (s) {
+          var b = btn("", s.text, "mp:sit:" + s.id, function () {
+            setSituation(s.id);
+          });
+          b.setAttribute("aria-pressed", situation() === s.id ? "true" : "false");
+          sit.appendChild(b);
+        });
+        tools.appendChild(sit);
+        if (situation() === "still") {
+          tools.appendChild(stillKinds());
+        }
+        out.push(tools);
+      }
+
+      // The stage: a summary per lamp. While still is Dimmed or Off there
+      // is no zone to set, and a summary only says what the lamp shows.
+      var part = zonePart();
+      var i = pg.zone === 1 ? 1 : 0;
+      var items = [];
+      var keys = [];
       if (zones("use")) {
-        var use = partSection(IN_USE, "mp-use-head");
-        add(use, zoneSection("use", 0), zoneSection("use", 1));
-        out.push(use);
+        ZONE_NAMES.forEach(function (name, n) {
+          items.push({
+            key: "l" + n,
+            node: partRow("l" + n, name, lampSummary(n), !!part && n === i, part ? function () {
+              selectZone(n);
+            } : null)
+          });
+          if (part) {
+            keys.push("l" + n);
+          }
+        });
       }
-      if (pg.draft.still && typeof pg.draft.still === "object") {
-        out.push(stillPart());
+      out.push(picStage(items, part ? "l" + i : "", keys, function (key) {
+        selectZone(Number(key.slice(1)));
+      }));
+
+      // The dock: Effect, the effect's own card, and Idle times. While
+      // still is Dimmed, Dimmed's card; while it is Off, the times alone.
+      var dock = el("div", "ldock mpdock");
+      if (part) {
+        dock.classList.add("lfill");
+        var own = ownCard(part, i);
+        var eff = effectCard(part, i);
+        if (!own) {
+          eff.classList.add("lwide");
+        }
+        add(dock, eff);
+        if (own) {
+          dock.appendChild(own);
+        }
+      } else if (situation() === "still" && stillOf().kind === "dimmed") {
+        dock.appendChild(dimmedCard());
       }
+      if (pg.draft.idle && typeof pg.draft.idle === "object") {
+        dock.appendChild(idleCard());
+      }
+      out.push(dock);
       out.push(el("p", "note", DYNAMIC_LIGHTING));
-      return out;
+
+      var work = el("div", "mpwork");
+      out.forEach(function (n) {
+        work.appendChild(n);
+      });
+      return [work];
     }
 
     // The Pointer tab
@@ -1253,9 +1615,10 @@
       changed();
     }
 
+    // section is a card of the Pointer tab with its heading.
     function section(title) {
-      var sec = el("div", "bsec");
-      sec.appendChild(el("h3", "label-caps bhead", title));
+      var sec = el("section", "section");
+      sec.appendChild(el("h2", "", title));
       return sec;
     }
 
@@ -1300,7 +1663,7 @@
           add(li, input, el("span", "mpunit", "DPI"));
         }
         if (choices && d.dpi.length > 1) {
-          var rm = btn("bsmall", "Remove", "mp:remove:" + n, function () {
+          var rm = btn("bsmall danger", "Remove", "mp:remove:" + n, function () {
             setPointer(function (p) {
               p.dpi.splice(n, 1);
               if (p.defaultStep > n || p.defaultStep >= p.dpi.length) {
@@ -1390,7 +1753,8 @@
         go.setAttribute("aria-busy", "true");
       }
       row.appendChild(go);
-      box.appendChild(row);
+      // The button and its question stand in the card, under its lines.
+      card.appendChild(row);
 
       if (pg.asking) {
         var ask = el("div", "banner ask");
@@ -1415,7 +1779,7 @@
         }
         add(acts, yes, no);
         add(ask, text, acts);
-        box.appendChild(ask);
+        card.appendChild(ask);
       }
       return [box];
     }
@@ -1435,7 +1799,7 @@
     }
 
     // draw makes the page anew from what is known. The control that had
-    // the focus has it again afterwards.
+    // the focus has it again afterward.
     function draw() {
       var active = document.activeElement;
       var key = active && inside(active) && active.getAttribute ? active.getAttribute("data-key") : null;
@@ -1468,11 +1832,19 @@
         panel.setAttribute("role", "tabpanel");
         panel.setAttribute("aria-labelledby", "tab-" + DEVICE + "-" + pg.tab);
         var parts = [];
+        // The stage drawn before goes; the tab makes its own.
+        if (pg.stage) {
+          pg.stage.dispose();
+          pg.stage = null;
+        }
         if (pg.tab === "defaults") {
           parts = defaultsTab();
         } else if (pg.draft) {
           parts = pg.tab === "pointer" ? pointerTab() : pg.tab === "lighting" ? lightingTab() : buttonsTab();
         }
+        // Buttons and Lighting are a stage with cards of their own; Pointer
+        // and Defaults are cards without a stage.
+        panel.classList.toggle("mpstaged", pg.tab === "buttons" || pg.tab === "lighting");
         parts.forEach(function (n) {
           panel.appendChild(n);
         });
@@ -1656,7 +2028,7 @@
           take(res.mouse, false);
           pg.note = saved;
         } else if (ok) {
-          // Saved, but Commander could not read the mouse afterwards: what
+          // Saved, but Commander could not read the mouse afterward: what
           // was saved is what it holds, and it is read again.
           pg.info.profile = copy(pg.draft);
           pg.note = saved;

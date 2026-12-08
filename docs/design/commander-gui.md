@@ -51,7 +51,7 @@ Two things shape it:
 - **Previews from the real code.** The button grid is drawn by the same code
   as `kb7screen preview`, the keyboard picture by the same code as
   `light-preview`, so what the window shows is what the device will show.
-- **Looks like commander.work.** The site's colours, Barlow Condensed for
+- **Looks like commander.work.** The site's colors, Barlow Condensed for
   headings, the cut-corner buttons, a light and a dark theme.
 
 ## Non-goals for now
@@ -84,7 +84,7 @@ These would make it a failure even if it works:
   reopened by this design.
 - **Breaking hand-edited configurations or the command line.** `kb7screen`
   keeps reading the same files and keeps working without Commander.
-- **Templated styling** such as a thick coloured stripe along one side of the
+- **Templated styling** such as a thick colored stripe along one side of the
   selected item.
 
 ## Constraints
@@ -104,7 +104,7 @@ These would make it a failure even if it works:
   desktop (`layout.Load` refuses otherwise); game profiles replace that rule
   (see Switching rules).
 - Every lighting effect already declares its settings (`light.Spec`, with a
-  `Kind` per setting: colour, colour list, number, choice, duration, chord,
+  `Kind` per setting: color, color list, number, choice, duration, chord,
   name). The advanced lighting editor draws its fields from those
   declarations, so a new effect needs no window code.
 - The mixer page follows Windows by itself while Commander runs; it has no
@@ -116,8 +116,8 @@ How the window is built:
 
 | Approach | For | Against |
 |---|---|---|
-| **A Windows window hosting WebView2** (chosen) | The site's CSS carries over almost as is, light and dark included; lists, drag and drop, text fields and colour pickers exist; previews are the PNGs the preview code already makes; new device pages are cheap | One new dependency (a Go binding to WebView2 without cgo); needs the WebView2 runtime, which ships with Windows 11 and an updated Windows 10; Linux would need another route later |
-| Gio, a GUI toolkit in pure Go | No outside rendering engine; full control of every pixel | Many controls built by hand (sortable lists, text fields with selection, colour picker, key recording); several times the work; every new device page costs more; the site's style redone in code |
+| **A Windows window hosting WebView2** (chosen) | The site's CSS carries over almost as is, light and dark included; lists, drag and drop, text fields and color pickers exist; previews are the PNGs the preview code already makes; new device pages are cheap | One new dependency (a Go binding to WebView2 without cgo); needs the WebView2 runtime, which ships with Windows 11 and an updated Windows 10; Linux would need another route later |
+| Gio, a GUI toolkit in pure Go | No outside rendering engine; full control of every pixel | Many controls built by hand (sortable lists, text fields with selection, color picker, key recording); several times the work; every new device page costs more; the site's style redone in code |
 | Native Windows controls | No new dependency at all | Cannot carry this style; looks like stock Windows |
 | Fyne | A full toolkit | Needs cgo |
 
@@ -131,7 +131,7 @@ Chosen: WebView2. The door to Gio is kept
 open: the window talks to Go through a narrow, fixed set of calls (below), so
 switching later means rebuilding the screens, not Commander.
 
-How the main window is organised (sketches compared):
+How the main window is organized (sketches compared):
 
 | Option | Chosen |
 |---|---|
@@ -145,7 +145,7 @@ should keep seeing the other buttons.
 
 How lighting is edited: **simple first, the layers behind "Advanced"**
 (chosen), not the layer stack on the first screen, because most users want
-"a wave in my colours with WASD white" and should not have to think in layers.
+"a wave in my colors with WASD white" and should not have to think in layers.
 
 ## Design
 
@@ -211,14 +211,16 @@ How lighting is edited: **simple first, the layers behind "Advanced"**
 ### Game profile page
 
 - Name.
-- **Switch to this when**: a program, picked from the programs running now or
+- **Linked program**: a program, picked from the programs running now or
   by browsing to an `.exe`.
 - **What each device does**: per known device, one of its profiles or
   "(don't switch)", with an Edit link to that device profile. A device that is
   not connected keeps its choice.
 - When the program ends: back to Desktop.
 - Desktop is the default game profile: it has no program and cannot be
-  deleted. It names a profile for every device (it has no "don't switch") and
+  deleted. Its page has the Name as every game profile's, so it can be
+  renamed (its id stays `desktop`); a file without a name shows "Desktop".
+  It names a profile for every device (it has no "don't switch") and
   decides what each device shows when no game runs. Desktop and a game may
   use the same device profile.
 - Save, Delete.
@@ -242,8 +244,8 @@ Switching rules (settled in the implementation, approved with this document):
   moves it (to an empty place) or swaps the two.
 - **Edit panel** on the right, for the selected button:
   - Title.
-  - Look: Commander style (a colour from a palette or any colour, and a
-    symbol) or Own picture (a PNG). The grid redraws as the user types.
+  - Look: Commander style (a color from a palette or any color, and a
+    symbol) or Custom picture (a PNG). The grid redraws as the user types.
   - **When tapped**: a numbered list of steps: press keys, wait, start a
     program, open a website, file or folder. **Record keys** records a key
     combination or a sequence with its pauses; **Add step** adds one by hand.
@@ -258,11 +260,11 @@ Switching rules (settled in the implementation, approved with this document):
 - A live preview of the keyboard on top, animated, drawn by the lighting
   engine.
 - **Simple view** (default):
-  - Base effect as cards: One colour, Wave, Breathing, Off; with its colours
+  - Base effect as cards: One color, Wave, Breathing, Off; with its colors
     and speed.
   - Extras with a tick: Ripple when a key is pressed; Highlight keys (pick
-    keys on the picture, one colour); Key states (each a name, the key that
-    flips it, the keys it lights, a colour).
+    keys on the picture, one color); Key states (each a name, the key that
+    flips it, the keys it lights, a color).
 - **Advanced** opens the full layer stack: a list of layers, top first, with
   on/off and drag to reorder; the selected layer's settings drawn from its
   effect's `Spec`; where a layer shows is picked by clicking keys on the
@@ -270,7 +272,7 @@ Switching rules (settled in the implementation, approved with this document):
   effect, layers in an order the simple view does not produce, settings it
   does not have) opens in Advanced directly, with a note why.
 - **When Commander is not running** the keyboard shows: a still of this
-  lighting (the default), or one colour with a brightness (`[stored_light]`).
+  lighting (the default), or one color with a brightness (`[stored_light]`).
 
 ### KB7, Mixer tab
 
@@ -310,7 +312,7 @@ nothing otherwise.
   folder"); Open log; theme: follow Windows (default), light, dark.
 - **Updates**: the running version, Check for updates automatically, Check
   now, and when one is found, Update to v… with the same confirmation as the
-  tray. All behaviour as in `commander-update.md`, except that Check now
+  tray. All behavior as in `commander-update.md`, except that Check now
   here says its result under the button and shows no balloon.
 
 ### Look
@@ -318,7 +320,7 @@ nothing otherwise.
 The site's tokens, in `site/style.css`, carried over: dark `--bg #080c18`,
 raised `#10172a`, lines `#222c47`, text `#e8edf7` and muted `#9ba8c2`, accent
 `#00aaff` with ink `#00121c`, warm `#ff9a3d`; and the light set. Barlow
-Condensed SemiBold (already bundled, with its licence) in capitals for
+Condensed SemiBold (already bundled, with its license) in capitals for
 headings, tabs, chips and buttons; the system font for body text. Buttons and
 chips have the cut corner of the site's buttons and of the KB7 button style.
 The selected sidebar item has a soft accent background, no side stripe. The
@@ -331,7 +333,9 @@ A reference mock-up was approved during the design; it used
 
 - **KB7 device profiles stay the layout files they are today**, one per slot,
   in the configuration folder, so `kb7screen` keeps working on the same
-  folder.
+  folder. (Changed since: the KB7's settings are kept per game profile in
+  `kb7/profiles/`, and the first save rewrites an older folder; see
+  `one-profile.md`, "As built". `kb7screen` reads both forms.)
 - **Game profiles** go in a subfolder `games/` of the configuration folder,
   one TOML file per game profile: its name, its program, and per device the
   device profile (for the KB7 by slot number) or nothing for "don't switch".
@@ -406,7 +410,7 @@ the KB7`.
   line names the picture or profile being worked on, one more than those
   done. `kb7screen apply` and `kb7screen defaults` print the lines.
 - **The dialog.** While Commander works on the keyboard the page could
-  still be clicked, and a click made then was carried out afterwards, when
+  still be clicked, and a click made then was carried out afterward, when
   the user no longer expected it. So the window is held for as long as
   the work lasts (decided on 2026-11-30): the page is dimmed and
   blurred, and a small dialog comes over it. Its approved texts,
@@ -421,7 +425,22 @@ the KB7`.
 - **It follows the state.** The dialog is up while the phase of the state
   is `applying`, whoever started the work: a save, the Defaults tab, the
   notice, or the tray menu while the window is open. A window opened during
-  the work shows it too. A save that only reloads shows nothing.
+  the work shows it too.
+- **And the reload.** A save that the KB7 takes without an upload has
+  Commander reload the configuration, and the keyboard is away for 2 to 3
+  seconds while the new loop opens it (decided on 2026-12-06). The dialog
+  is up then too, with `One moment` for its line, because the state says
+  `reloading`: the supervisor sets `State.Reloading` when a reload stops a
+  loop that had the keyboard in use on a profile, and ends it with the
+  loop's first status that says more than that it looks for the keyboard
+  (in use, not answering, or left to Swarm II), with any other phase, or
+  after 15 s, when the keyboard was unplugged or switched off meanwhile.
+  It does not come at the start, after switching the KB7 on, for a reload
+  while the keyboard is not connected, at rest or while the KB7 is not
+  listed. It comes for every reload of a keyboard in use, also one from the
+  tray menu or a request file: the page cannot be used meanwhile either
+  way. A reload whose configuration does not load keeps the old loop and
+  shows its error as before.
 - **It does not blink.** It comes once the work has lasted 150 ms, so work
   that is over at once shows nothing, and once up it stays at least 400 ms.
 - **It does not hold the window for ever.** When a call fails because the
@@ -435,9 +454,9 @@ the KB7`.
   that had it, or the one drawn in its place, else to the selected tab.
 - **The bar.** One piece of the window draws the line and the bar under
   it, in the dialog only: filled as far as `done` of `total` when the stage
-  counts (a `progressbar` with its value, labelled by the line), and a bar
+  counts (a `progressbar` with its value, labeled by the line), and a bar
   that only moves for `stored` and `finishing` and before the first report.
-  The bar has the accent colour on a track in the line colour and the cut
+  The bar has the accent color on a track in the line color and the cut
   corner of the buttons; the dialog has the cut corner too. The fade of the
   dialog and the movement of the bar are left out for a user who asked
   Windows for less motion.

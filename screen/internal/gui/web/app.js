@@ -433,6 +433,9 @@
     theme: "Could not save",
     batteryTray: "Could not save",
     follow: "Could not save",
+    logDetail: "Could not save",
+    logLimit: "Could not save",
+    logNoLimit: "Could not save",
     openFolder: "Could not open the folder",
     openLog: "Could not open the log",
     checkUpdate: "Could not check for updates",
@@ -581,14 +584,16 @@
   // The work dialog
   //
   // While Commander works on the keyboard the page could still be clicked,
-  // and a click made then was carried out afterwards, when the user no
+  // and a click made then was carried out afterward, when the user no
   // longer expected it. So the window is held for as long as the work
   // lasts: a dialog comes over the page, which is dimmed and blurred behind
   // it, and shows how far the work is. Nothing behind it can be clicked or
   // reached with the keyboard. It has nothing to press and closes by
   // itself when the work is done, also when the work failed: the error
   // shows where it always does. It follows the state, so it comes for work
-  // started from the tray menu as well. For the mouse, which has no loop
+  // started from the tray menu as well. It also comes while the KB7 is away
+  // because Commander reloaded its configuration, as a save does that the
+  // keyboard takes without sending it anything. For the mouse, which has no loop
   // that reports, it shows while the mouse page's call that writes to the
   // mouse runs, with the line that says nothing about how far it is.
 
@@ -682,9 +687,19 @@
     syncWork();
   }
 
+  // reloading: the KB7 is away because Commander reloaded its
+  // configuration, after a save here or for any other reason. Commander
+  // says so only while the keyboard was in use before and until it is back,
+  // has stopped answering, or did not come back in time; never at the
+  // start, while the KB7 is unplugged or switched off, while Commander
+  // leaves it alone, or while it is not listed.
+  function reloading() {
+    return !!app.state && app.state.reloading === true;
+  }
+
   // wantWork: the dialog belongs over the page now.
   function wantWork() {
-    return (working() || mouseWorking()) && !work.gaveUp && !app.lost;
+    return (working() || reloading() || mouseWorking()) && !work.gaveUp && !app.lost;
   }
 
   // drawWorkWho names the device worked on: the mouse while its call runs,
@@ -922,6 +937,21 @@
     return b;
   }
 
+  // helpItem is the row Help, which is no page: a click makes the openHelp
+  // call, and Commander opens its help address in the browser (for now the
+  // chooser of a new issue on GitHub). The page shown stays as it is, and
+  // the row is never the current one.
+  function helpItem() {
+    var b = el("button", "nav-item");
+    b.type = "button";
+    b.setAttribute("data-key", "nav:help");
+    b.appendChild(el("span", "label", "Help"));
+    b.addEventListener("click", function () {
+      call("openHelp").then(null, function () {});
+    });
+    return b;
+  }
+
   // restSub is the line under the KB7 item while Commander leaves the
   // keyboard alone: kind is "asis" after the keyboard was kept as it is,
   // and the defaults were restored otherwise.
@@ -974,6 +1004,7 @@
     kids.push(el("h2", "", "Commander"));
     kids.push(navItem("settings", "Settings", ""));
     kids.push(navItem("updates", "Updates", str(st.version)));
+    kids.push(helpItem());
     nav.replaceChildren.apply(nav, kids);
   }
 
@@ -1505,7 +1536,6 @@
       var n = el("span", "name", name);
       n.title = live ? name + ", on the keyboard now" : name;
       c.appendChild(n);
-      c.appendChild(el("span", "slot", p.number + 1));
       if (live) {
         c.appendChild(el("span", "sr-only", ", on the keyboard now"));
       }
@@ -1528,7 +1558,12 @@
       });
       chips.appendChild(c);
     });
-    if (profiles().length > 0 && profiles().length < 5 && !str(st.loadError)) {
+    // The game profiles on the KB7 and how many of its places are in use
+    // (text 8 of docs/design/one-profile.md), as Commander counts them.
+    var places = st.kb7 && typeof st.kb7.places === "number" ? st.kb7.places : 0;
+    var inUse = st.kb7 && typeof st.kb7.inUse === "number" ? st.kb7.inUse : 0;
+    var gamesLogic = window.CommanderGames && window.CommanderGames.logic;
+    if (profiles().length > 0 && inUse < places && !str(st.loadError)) {
       var plus = el("button", "chip", app.making ? "Adding" : "+");
       plus.type = "button";
       plus.disabled = !!app.making;
@@ -1564,6 +1599,9 @@
       chips.setAttribute("role", "group");
       chips.setAttribute("aria-label", "Profiles on the keyboard");
       out.push(chips);
+      if (places > 0 && gamesLogic) {
+        out.push(el("p", "gcount kb7count", gamesLogic.inUseLine(inUse, places)));
+      }
     } else if (!str(st.loadError)) {
       out.push(el("p", "lead", "There are no profiles in the configuration folder yet."));
     }
@@ -1758,8 +1796,27 @@
     if (moduleOf("g703")) {
       out.push(renameRow("g703"));
     }
+    out = besideHead(out);
     out.push(mousePg.node);
     return out;
+  }
+
+  // besideHead puts Rename on the right of the head, where the skeleton
+  // of a device page has the device's own action. The open field stays
+  // under the head.
+  function besideHead(out) {
+    var last = out[out.length - 1];
+    if (!last || !last.classList || !last.classList.contains("rename-row")) {
+      return out;
+    }
+    var box = el("div", "phead");
+    var text = el("div", "phead-text");
+    out.slice(0, -1).forEach(function (n) {
+      text.appendChild(n);
+    });
+    box.appendChild(text);
+    box.appendChild(last);
+    return [box];
   }
 
   // modulePg is the page of the device module with this id, made the
@@ -1798,6 +1855,7 @@
     }
     var out = head(name, pg.lead());
     out.push(renameRow(id));
+    out = besideHead(out);
     pg.draw();
     out.push(pg.node);
     return out;
@@ -1832,7 +1890,7 @@
     });
     r.save = el("button", "btn primary", "Save");
     r.cancel = el("button", "btn", "Cancel");
-    r.product = el("button", "btn", "Use the product name");
+    r.product = el("button", "bsmall", "Use the product name");
     [r.save, r.cancel, r.product].forEach(function (b) {
       b.type = "button";
     });
@@ -1894,7 +1952,7 @@
     var key = "rename:" + id;
     if (app.renaming !== id) {
       var row = el("div", "rename-row");
-      row.appendChild(button(key, "btn", "Rename", "Rename", function () {
+      row.appendChild(button(key, "bsmall", "Rename", "Rename", function () {
         renameOpen(id);
       }));
       row.appendChild(noteLine(key));
@@ -2097,7 +2155,7 @@
     if (devices.length === 0 && !chosen) {
       return null;
     }
-    var sec = el("section", "section");
+    var sec = el("section", "section half");
     sec.appendChild(el("h2", "", BATTERY_HEADING));
     var card = el("div", "card");
     var seg = el("div", "seg");
@@ -2136,7 +2194,7 @@
       if (app.busy.batteryTray) {
         how.setAttribute("aria-busy", "true");
       }
-      [[false, "Commander's icon"], [true, "Its own icon"]].forEach(function (o) {
+      [[false, "Commander's icon"], [true, "Separate icon"]].forEach(function (o) {
         var b = el("button", "", o[1]);
         b.type = "button";
         b.setAttribute("data-key", "batteryOwnIcon:" + (o[0] ? "own" : "commander"));
@@ -2174,7 +2232,7 @@
     var devices = (Array.isArray(s.followDevices) ? s.followDevices : []).filter(function (d) {
       return d && typeof d === "object" && str(d.id) && str(d.name);
     });
-    var sec = el("section", "section");
+    var sec = el("section", "section half");
     sec.appendChild(el("h2", "", "Switching game profiles"));
     var card = el("div", "card");
     var f = el("div", "field");
@@ -2242,7 +2300,7 @@
   // pluginsSection is each plugin found with its switch, its status and its
   // last log line. Switching a plugin on the first time asks first, once.
   function pluginsSection() {
-    var sec = el("section", "section");
+    var sec = el("section", "section cols");
     sec.appendChild(el("h2", "", "Plugins"));
     var card = el("div", "card");
     var list = plugins();
@@ -2335,7 +2393,7 @@
       return out;
     }
 
-    var general = el("section", "section");
+    var general = el("section", "section half");
     general.appendChild(el("h2", "", "General"));
     var card = el("div", "card");
     card.appendChild(toggle("startWithWindows", "Start with Windows", !!s.startWithWindows, "startWithWindows"));
@@ -2343,7 +2401,7 @@
     general.appendChild(card);
     out.push(general);
 
-    var look = el("section", "section");
+    var look = el("section", "section half");
     look.appendChild(el("h2", "", "Theme"));
     var lc = el("div", "card");
     var seg = el("div", "seg");
@@ -2389,7 +2447,7 @@
     folder.appendChild(el("p", "label-caps", "Configuration folder"));
     var row = el("div", "row");
     row.appendChild(el("span", "path", str(s.folder)));
-    row.appendChild(button("openFolder", "btn", "Open folder", "Opening", function () {
+    row.appendChild(button("openFolder", "bsmall", "Open folder", "Opening", function () {
       run("openFolder", "openFolder", undefined, function () {});
     }));
     folder.appendChild(row);
@@ -2403,15 +2461,190 @@
     log.appendChild(el("p", "label-caps", "Log"));
     var lrow = el("div", "row");
     lrow.appendChild(el("span", "path", str(s.logPath)));
-    lrow.appendChild(button("openLog", "btn", "Open log", "Opening", function () {
+    lrow.appendChild(button("openLog", "bsmall", "Open log", "Opening", function () {
       run("openLog", "openLog", undefined, function () {});
     }));
     log.appendChild(lrow);
     log.appendChild(noteLine("openLog"));
     fc.appendChild(log);
+    fc.appendChild(logDetailField(s));
+    fc.appendChild(logLimitField(s));
     files.appendChild(fc);
     out.push(files);
-    return out;
+    // The title, then the cards in rows.
+    var title = out.shift();
+    return [title, settingsGrid(out)];
+  }
+
+  // The texts of the log settings in the Files card, as approved for "Log
+  // detail" and "Maximum log size".
+  var LOG_DETAIL = "Log detail";
+  var LOG_DETAIL_NOTE = "Detailed also writes what was saved and what was sent to each device. Switch it on when something goes wrong, so the log shows what happened.";
+  var LOG_LIMIT = "Maximum log size";
+  var LOG_LIMIT_NOTE = "When the logs reach this size, Commander deletes the oldest part.";
+  var LOG_NO_LIMIT = "No limit";
+  var LOG_USED_LESS = "Less than 1 MB used for logs";
+
+  function logMB(n) {
+    return n + " MB";
+  }
+
+  function logUsed(n) {
+    return n > 0 ? n + " MB used for logs" : LOG_USED_LESS;
+  }
+
+  // The range of "Maximum log size" in whole MB, as Commander takes it.
+  var LOG_MIN = 2;
+  var LOG_MAX = 128;
+
+  // logDetailField is the choice of the log's level, as the Theme's.
+  function logDetailField(s) {
+    var f = el("div", "field");
+    var label = el("p", "label-caps", LOG_DETAIL);
+    label.id = "log-detail-label";
+    f.appendChild(label);
+    var seg = el("div", "seg");
+    seg.setAttribute("role", "group");
+    seg.setAttribute("aria-labelledby", "log-detail-label");
+    seg.setAttribute("aria-describedby", "log-detail-hint");
+    if (app.busy.logDetail) {
+      seg.setAttribute("aria-busy", "true");
+    }
+    var level = s.logDetail === "detailed" ? "detailed" : "normal";
+    [["normal", "Normal"], ["detailed", "Detailed"]].forEach(function (o) {
+      var b = el("button", "", o[1]);
+      b.type = "button";
+      b.setAttribute("data-key", "logDetail:" + o[0]);
+      b.setAttribute("aria-pressed", level === o[0] ? "true" : "false");
+      if (app.busy.logDetail) {
+        b.setAttribute("aria-disabled", "true");
+      }
+      b.addEventListener("click", function () {
+        var now = app.settings && app.settings.logDetail === "detailed" ? "detailed" : "normal";
+        if (!app.busy.logDetail && now !== o[0]) {
+          saveSetting("logDetail", { logDetail: o[0] });
+        }
+      });
+      seg.appendChild(b);
+    });
+    f.appendChild(seg);
+    var hint = el("p", "note", LOG_DETAIL_NOTE);
+    hint.id = "log-detail-hint";
+    f.appendChild(hint);
+    f.appendChild(noteLine("logDetail"));
+    return f;
+  }
+
+  // saveLogLimit saves the limit; a value chosen while the last one is
+  // still being saved goes once that answered, so arrow keys pressed in a
+  // row end at the last one.
+  function saveLogLimit(v) {
+    app.logLimitDraft = v;
+    if (app.busy.logLimit) {
+      return;
+    }
+    run("logLimit", "saveSettings", { logLimitMB: v }, function (result) {
+      setSettings(result);
+      setNote("logLimit", "Saved", false);
+      var next = app.logLimitDraft;
+      app.logLimitDraft = undefined;
+      if (typeof next === "number" && result && next !== result.logLimitMB) {
+        saveLogLimit(next);
+      }
+    });
+  }
+
+  // logLimitField is the slider of the logs' limit, "No limit" under it,
+  // the hint and what the logs take now.
+  function logLimitField(s) {
+    var f = el("div", "field");
+    var label = el("p", "label-caps", LOG_LIMIT);
+    label.id = "log-limit-label";
+    f.appendChild(label);
+    var saved = typeof s.logLimitMB === "number" ? s.logLimitMB : 4;
+    var v = app.busy.logLimit && typeof app.logLimitDraft === "number" ? app.logLimitDraft : saved;
+    var row = el("div", "row");
+    var range = el("input", "brange");
+    range.type = "range";
+    range.min = String(LOG_MIN);
+    range.max = String(LOG_MAX);
+    range.step = "1";
+    range.value = String(v);
+    range.id = "log-limit";
+    range.setAttribute("data-key", "logLimit");
+    range.setAttribute("aria-labelledby", "log-limit-label");
+    range.setAttribute("aria-describedby", "log-limit-hint");
+    range.setAttribute("aria-valuetext", logMB(v));
+    range.disabled = s.logNoLimit === true;
+    if (app.busy.logLimit) {
+      range.setAttribute("aria-busy", "true");
+    }
+    var val = el("span", "bconfirm-val", logMB(v));
+    range.addEventListener("input", function () {
+      var n = parseInt(range.value, 10);
+      if (n >= LOG_MIN && n <= LOG_MAX) {
+        val.textContent = logMB(n);
+        range.setAttribute("aria-valuetext", logMB(n));
+      }
+    });
+    range.addEventListener("change", function () {
+      var n = parseInt(range.value, 10);
+      if (n >= LOG_MIN && n <= LOG_MAX && app.settings && !app.settings.logNoLimit) {
+        saveLogLimit(n);
+      }
+    });
+    row.appendChild(range);
+    row.appendChild(val);
+    f.appendChild(row);
+    var check = el("label", "bcheck");
+    var box = el("input");
+    box.type = "checkbox";
+    box.id = "log-no-limit";
+    box.checked = s.logNoLimit === true;
+    box.setAttribute("data-key", "logNoLimit");
+    box.setAttribute("aria-describedby", "log-limit-hint");
+    if (app.busy.logNoLimit) {
+      box.setAttribute("aria-busy", "true");
+    }
+    box.addEventListener("change", function () {
+      if (app.busy.logNoLimit || !app.settings) {
+        box.checked = !!(app.settings && app.settings.logNoLimit);
+        return;
+      }
+      saveSetting("logNoLimit", { logNoLimit: box.checked });
+    });
+    check.appendChild(box);
+    check.appendChild(el("span", "", LOG_NO_LIMIT));
+    f.appendChild(check);
+    var hint = el("p", "note", LOG_LIMIT_NOTE);
+    hint.id = "log-limit-hint";
+    f.appendChild(hint);
+    f.appendChild(el("p", "note", logUsed(typeof s.logUsedMB === "number" ? s.logUsedMB : 0)));
+    f.appendChild(noteLine("logLimit"));
+    f.appendChild(noteLine("logNoLimit"));
+    return f;
+  }
+
+  // settingsGrid puts the cards of the Settings page in rows, in the order
+  // they come, which is also the order of the focus: two short cards (class
+  // half) beside each other, every other card over the full width. A short
+  // card without a partner has the row to itself.
+  function settingsGrid(cards) {
+    var grid = el("div", "sgrid");
+    var pair = null;
+    cards.forEach(function (c) {
+      if (!c.classList.contains("half")) {
+        pair = null;
+        grid.appendChild(c);
+        return;
+      }
+      if (!pair || pair.children.length === 2) {
+        pair = el("div", "spair");
+        grid.appendChild(pair);
+      }
+      pair.appendChild(c);
+    });
+    return grid;
   }
 
   var DEVICES_NOTE = "Commander only looks for the devices switched on here. A device switched off is not used and does not appear anywhere else in the window.";
@@ -2451,7 +2684,7 @@
     if (list.length === 0) {
       return null;
     }
-    var sec = el("section", "section");
+    var sec = el("section", "section cols");
     sec.appendChild(el("h2", "", "Devices"));
     var card = el("div", "card");
     card.appendChild(el("p", "note", DEVICES_NOTE));
@@ -2566,7 +2799,7 @@
       card.appendChild(el("p", "", "This is a development build; it does not look for updates."));
     }
     if (!dev) {
-      card.appendChild(button("checkUpdate", "btn", "Check now", "Checking", function () {
+      card.appendChild(button("checkUpdate", "bsmall", "Check now", "Checking", function () {
         run("checkUpdate", "checkUpdate", undefined, function (result) {
           setUpdate(result);
           if (!(result && str(result.available)) && !(result && result.current === "dev")) {
@@ -2680,7 +2913,7 @@
     });
   }
 
-  // A drag in progress is cancelled by the browser when the element being
+  // A drag in progress is canceled by the browser when the element being
   // dragged, or the one it is over, leaves the page; a redraw replaces
   // both. While a drag runs, redraws wait and one follows when it ends
   // (seen 2026-12-02: dragging a button on the KB7 and the DisplayPad did
@@ -2810,7 +3043,11 @@
     game = window.CommanderGames.create({
       call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
       onSaved: gameSaved, onDeleted: gameDeleted, openProfile: openProfile,
-      listed: listed
+      whenSaved: whenSaved, listed: listed,
+      // Desktop's name as the sidebar shows it, for its page's heading.
+      desktopName: function () {
+        return gameProfileNames()[0];
+      }
     });
   }
   if (window.CommanderProfile) {

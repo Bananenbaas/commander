@@ -589,11 +589,11 @@ func TestLightPreviewFlipState(t *testing.T) {
 	}
 }
 
-func TestLedColourMatchesSetLED(t *testing.T) {
+func TestLedColorMatchesSetLED(t *testing.T) {
 	var pl proto.LightPayload
 	for _, i := range []int{0, 15, 16, 30, 47, 93} {
 		proto.SetLED(&pl, i, byte(i+1), byte(i+2), byte(i+3))
-		r, g, b := ledColour(&pl, i)
+		r, g, b := ledColor(&pl, i)
 		if r != byte(i+1) || g != byte(i+2) || b != byte(i+3) {
 			t.Errorf("LED %d: %d %d %d", i, r, g, b)
 		}
@@ -740,7 +740,7 @@ func TestRefuseAtRest(t *testing.T) {
 		}
 		// Asking does not end the rest.
 		if got, err := defaults.RestKind(dir); err != nil || got != kind {
-			t.Errorf("rest afterwards: %q, %v, want %q", got, err, kind)
+			t.Errorf("rest afterward: %q, %v, want %q", got, err, kind)
 		}
 	}
 }
@@ -774,7 +774,7 @@ func TestApplyAtRestLeftAsItIsIsRefused(t *testing.T) {
 		t.Fatalf("stderr: %q", errOut.String())
 	}
 	if rest, err := defaults.AtRest(dir); err != nil || !rest {
-		t.Fatalf("at rest afterwards: %v, %v", rest, err)
+		t.Fatalf("at rest afterward: %v, %v", rest, err)
 	}
 }
 
@@ -796,7 +796,7 @@ func TestApplyAtRestIsRefused(t *testing.T) {
 		t.Fatalf("stdout: %q", out.String())
 	}
 	if rest, err := defaults.AtRest(dir); err != nil || !rest {
-		t.Fatalf("at rest afterwards: %v, %v", rest, err)
+		t.Fatalf("at rest afterward: %v, %v", rest, err)
 	}
 }
 

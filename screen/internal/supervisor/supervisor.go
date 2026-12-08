@@ -163,7 +163,22 @@ type State struct {
 	// keyboard, as the work last reported it; the zero value when there is
 	// nothing to tell. It is set only while Applying.
 	Progress apply.Progress
+	// Reloading is set while the keyboard is away because of a reload: the
+	// keyboard was in use on a profile when the reload stopped the loop, and
+	// the loop started with the configuration reloaded has not reported it
+	// back yet. It is set in the Running state the reload begins with and
+	// ends with the first status of the loop that says more than that it
+	// looks for the keyboard (the keyboard in use, not answering, or left to
+	// Swarm II), with any other phase, or after reloadLimit. The first start,
+	// switching on and a reload while the keyboard was not in use do not set
+	// it.
+	Reloading bool
 }
+
+// reloadLimit is how long State.Reloading lasts at most: a keyboard that is
+// not back by then was unplugged or switched off during the reload, and the
+// state then says what the loop says.
+const reloadLimit = 15 * time.Second
 
 // RestNote is State.Note after an Apply asked while at rest: nothing was
 // applied. It does not say "saved": an Apply asked from the tray saved
@@ -238,7 +253,7 @@ type Options struct {
 	// For Reset began says that the factory reset was sent, and its summary
 	// is not used: the note is FactoryResetNote.
 	// doubt: the record of the picture slots is not trusted. Going to rest
-	// afterwards is the supervisor's. It stops between two profiles once ctx
+	// afterward is the supervisor's. It stops between two profiles once ctx
 	// ends, never within one. Its ctx carries a reporter, as that of Apply.
 	Defaults func(ctx context.Context, job DefaultsJob, doubt bool) (summary string, began bool, err error)
 	// Positions says how many positions the ledger of dir holds (nil: the
@@ -346,7 +361,7 @@ type loopRun struct {
 // its goroutine.
 type applyResult struct {
 	op op // the request that was carried out
-	// cfg is the configuration to start the loop with afterwards. After
+	// cfg is the configuration to start the loop with afterward. After
 	// work for the defaults it is that of the loop that was stopped for it,
 	// nil when none ran.
 	cfg     *layout.Config
@@ -425,12 +440,20 @@ type Supervisor struct {
 	now        func() time.Time
 	progressAt time.Time
 
+	// reloadAt is when the last reload that set State.Reloading began. Used
+	// by Serve's goroutine only.
+	reloadAt time.Time
+
 	// applyFrom is the profile the keyboard was on when the Apply began and
 	// applyOn the one the Apply left it on, apply.NoProfile: not known. Set
 	// by Serve's goroutine before the Apply starts; applyOn is then written
 	// by the Apply's goroutine and read once its result has arrived. Work
 	// for the defaults uses them in the same way.
 	applyFrom, applyOn int
+	// applyNames is the profiles the Apply renamed, so that the profile the
+	// loop resumes is logged by its new name. Written by the Apply's
+	// goroutine and read once its result has arrived, as applyOn.
+	applyNames []apply.Rename
 }
 
 // Audio returns the computer's sound that the volume mixer follows, or nil
@@ -583,7 +606,7 @@ func (s *Supervisor) Apply() { s.push(opApply) }
 func (s *Supervisor) RestoreDefaults() { s.push(opRestoreDefaults) }
 
 // PutProfilesBack asks Serve to end the rest and apply the whole
-// configuration, every picture sent again; the loop starts afterwards, as
+// configuration, every picture sent again; the loop starts afterward, as
 // after any Apply. A configuration that does not load is reported and the
 // rest stays. The rest is ended before the apply: an apply that fails leaves
 // Commander using the keyboard with State.Changed set and ChangedBy
@@ -607,7 +630,7 @@ func (s *Supervisor) PutProfilesBack() { s.push(opPutProfilesBack) }
 func (s *Supervisor) KeepAsIs() { s.push(opKeepAsIs) }
 
 // SaveDefaultsAgain asks Serve to stop the loop and save the keyboard as it
-// is now as the defaults. Afterwards Commander is at rest or running as it
+// is now as the defaults. Afterward Commander is at rest or running as it
 // was before.
 func (s *Supervisor) SaveDefaultsAgain() { s.push(opSaveAgain) }
 
@@ -831,14 +854,38 @@ func (s *Supervisor) checked(changed bool) {
 	})
 }
 
-// status takes a status report of the loop.
+// status takes a status report of the loop. A report that says more than
+// that the loop looks for the keyboard ends State.Reloading.
 func (s *Supervisor) status(rs run.Status) {
 	s.update(func(st *State) bool {
 		s.lastRun = rs
-		if st.Phase != Running || st.Run == rs {
+		if st.Phase != Running {
+			return false
+		}
+		back := st.Reloading && rs.Waiting != "keyboard"
+		if st.Run == rs && !back {
 			return false
 		}
 		st.Run = rs
+		if back {
+			st.Reloading = false
+		}
+		return true
+	})
+}
+
+// reloadOver ends State.Reloading once it has lasted reloadLimit: the
+// keyboard did not come back after the reload.
+func (s *Supervisor) reloadOver() {
+	if s.now().Sub(s.reloadAt) < reloadLimit {
+		return
+	}
+	s.update(func(st *State) bool {
+		if !st.Reloading {
+			return false
+		}
+		st.Reloading = false
+		s.logf("the KB7 is not back %v after the reload", reloadLimit)
 		return true
 	})
 }
@@ -890,7 +937,7 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 	defer func() {
 		s.stopLoop()
 		s.update(func(st *State) bool {
-			st.Phase, st.Run = Stopped, noStatus
+			st.Phase, st.Run, st.Reloading = Stopped, noStatus, false
 			return true
 		})
 	}()
@@ -943,6 +990,7 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 		case <-s.wake:
 		case <-tick.C:
 			s.takeRequest()
+			s.reloadOver()
 		case err := <-loopDone:
 			s.loopEnded(ctx, err)
 		case r := <-s.applyDone:
@@ -1115,15 +1163,22 @@ func (s *Supervisor) reload(ctx context.Context) {
 	if s.cur != nil {
 		s.logf("reloading the configuration")
 	}
+	// The keyboard is away while the new loop opens it: so when it was in
+	// use, or still away because of a reload before this one.
+	away := s.current().Reloading
 	s.stopLoop()
-	s.start(ctx, cfg, "", "", false)
+	away = away || s.resume != nil
+	if away {
+		s.reloadAt = s.now()
+	}
+	s.start(ctx, cfg, "", "", false, away)
 }
 
 // start starts the loop with cfg and reports Running with errMsg and note.
 // At rest it starts no loop, so that nothing opens the keyboard, and reports
 // Resting instead. forDefaults says that errMsg and note are the outcome of
-// work for the defaults.
-func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg, note string, forDefaults bool) {
+// work for the defaults. reloading is State.Reloading of the Running state.
+func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg, note string, forDefaults, reloading bool) {
 	if s.off {
 		// Switched off: no loop, whatever asked for one.
 		s.resume = nil
@@ -1140,7 +1195,7 @@ func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg, note
 	}
 	// Running is reported first, so the loop's status reports are taken,
 	// and so a panic in OnState leaves no loop behind.
-	s.set(State{Phase: Running, Run: noStatus, Err: errMsg, Note: note, Defaults: forDefaults})
+	s.set(State{Phase: Running, Run: noStatus, Err: errMsg, Note: note, Defaults: forDefaults, Reloading: reloading})
 	s.update(func(*State) bool { s.lastRun = noStatus; return false })
 	resume := s.resume
 	s.resume = nil
@@ -1245,10 +1300,10 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 	}
 	s.stopLoop()
 	full := o == opPutProfilesBack || s.changed()
-	s.applyFrom, s.applyOn = apply.NoProfile, apply.NoProfile
+	s.applyFrom, s.applyOn, s.applyNames = apply.NoProfile, apply.NoProfile, nil
 	if s.resume != nil {
 		// Apply may switch profiles: the profile is chosen again, and where
-		// the keyboard is afterwards is what the Apply says (applyEnded).
+		// the keyboard is afterward is what the Apply says (applyEnded).
 		if s.resume.Active {
 			s.applyFrom = int(s.resume.Profile)
 		}
@@ -1283,6 +1338,11 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 	if s.resume != nil && s.applyOn >= 0 {
 		s.resume.Known, s.resume.On = true, byte(s.applyOn)
 	}
+	for _, n := range s.applyNames {
+		if s.resume != nil && n.Profile == s.resume.Profile {
+			s.resumeName = n.Name // the name read before the Apply is gone
+		}
+	}
 	errMsg := ""
 	if r.summary != "" {
 		s.logf("apply: %s", r.summary)
@@ -1310,7 +1370,14 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 		})
 		return
 	}
-	s.start(ctx, r.cfg, errMsg, r.summary, false)
+	// The keyboard is away while the new loop opens it, as after a reload:
+	// when it was in use before the Apply, the state says so until the loop
+	// reports it back.
+	away := s.resume != nil
+	if away {
+		s.reloadAt = s.now()
+	}
+	s.start(ctx, r.cfg, errMsg, r.summary, false, away)
 }
 
 // jobOf returns the work for the defaults that request o asks for.
@@ -1419,7 +1486,7 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 			Reset:     "Could not factory reset the KB7: ",
 		}[job]
 		if job == Reset && r.began {
-			lead = "The factory reset was sent, but the KB7 did not answer afterwards: "
+			lead = "The factory reset was sent, but the KB7 did not answer afterward: "
 		}
 		errMsg = lead + oneLine(r.err)
 	case job != SaveAgain:
@@ -1456,7 +1523,7 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 	}
 	if r.cfg != nil || s.resting() {
 		// At rest start starts no loop and reports Resting.
-		s.start(ctx, r.cfg, errMsg, r.summary, true)
+		s.start(ctx, r.cfg, errMsg, r.summary, true, false)
 		return
 	}
 	// No loop ran before and none can be started: the failure that was
@@ -1569,7 +1636,7 @@ func (s *Supervisor) applyButtons(ctx context.Context, cfg *layout.Config, full 
 		s.logf("%s", saved)
 	}
 	rep, err := apply.ApplyOn(ctx, kb, cfg, l, full, access.ProgramRunning, save, s.applyFrom)
-	s.applyOn = rep.On
+	s.applyOn, s.applyNames = rep.On, rep.Renamed
 	err = access.SaveAfter(err, save, access.ErrApplyStopped)
 	for _, p := range rep.Lighting {
 		s.logf("stored lighting written: profile %d", p)

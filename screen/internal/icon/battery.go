@@ -11,7 +11,7 @@ import (
 // of the notification area at 100 % to 200 % scaling.
 var BatterySizes = []int{16, 20, 24, 32}
 
-// The colours of the battery icon.
+// The colors of the battery icon.
 var (
 	BatteryOutline  = color.NRGBA{240, 242, 250, 255} // the outline and the nub
 	BatteryUnknown  = color.NRGBA{128, 132, 144, 255} // the outline and the nub while the level is not known
@@ -22,7 +22,7 @@ var (
 	BatteryCharging = color.NRGBA{77, 178, 255, 255}  // blue: while charging
 )
 
-// BatteryBar is the colour of the bar for a level in percent: blue while
+// BatteryBar is the color of the bar for a level in percent: blue while
 // charging, else green, orange below 30 and red below 15.
 func BatteryBar(percent int, charging bool) color.NRGBA {
 	switch {
@@ -66,8 +66,8 @@ func batteryShape(size int) batteryBox {
 
 // DrawBattery draws a horizontal battery at size x size pixels, its nub on
 // the right: a white outline and a bar inside that fills with percent, in
-// the colour of BatteryBar. A percent below 0 is a level that is not known:
-// the outline is grey and there is no bar. Outside the battery the picture
+// the color of BatteryBar. A percent below 0 is a level that is not known:
+// the outline is gray and there is no bar. Outside the battery the picture
 // is clear.
 func DrawBattery(size int, percent int, charging bool) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))

@@ -39,7 +39,7 @@ own.
 - **Resources**: `internal/icon/gen` writes the committed
   `cmd/commander/rsrc_windows_amd64.syso` (icon and manifest, `asInvoker`).
   No VERSIONINFO; `kb7screen` and `devicetest` have no resources.
-- **Release** (`release.yml`, ubuntu): test, build three exes, licence texts,
+- **Release** (`release.yml`, ubuntu): test, build three exes, license texts,
   `SHA256SUMS.txt`, VirusTotal (20 s apart), notes, `gh release create`.
   `commander-devicetest.exe` is not released yet.
 - **Compatibility contract** (`docs/DEVELOPMENT.md`): `--updated-from`, the
@@ -129,14 +129,14 @@ entry on it), `AppName=Commander`, `AppPublisher=Bananenbaas`,
 
 The install folder is not offered: one the user cannot write to would
 break the updater. Files: `{app}\commander.exe` (the release's
-`commander-windows-amd64.exe`, renamed), the licence texts and
+`commander-windows-amd64.exe`, renamed), the license texts and
 `THIRD-PARTY-NOTICES.txt`; `[InstallDelete]` removes `.old` and `.new`.
 Shortcut: `{autoprograms}\Commander.lnk`, without an argument.
 
 ### Pages and questions, in order
 
-1. **Before you install**: the privacy statement and the licence line
-   (`InfoBeforeFile`). No licence to accept: GPL asks no acceptance for use.
+1. **Before you install**: the privacy statement and the license line
+   (`InfoBeforeFile`). No license to accept: GPL asks no acceptance for use.
 2. **Configuration folder** (custom `CreateInputDirPage`): one folder field
    with Browse. Default: the `folder` in `%APPDATA%\Commander\settings.toml`
    when it exists and the folder is there (so
@@ -170,7 +170,7 @@ disk; the README says it can be deleted.
 | Kind | How Commander tells | What the update does |
 |---|---|---|
 | Installed | the key `HKCU\...\Uninstall\Bananenbaas.Commander_is1` exists and its `InstallLocation` is the exe's folder | as today; after the swap it also writes the new version to `DisplayVersion` of that key, so the apps list stays right (a failure is only logged) |
-| Portable | `config\` next to the exe and no folder argument for another folder | as today; the restart passes `config\` as folder, which the new exe recognises as portable and does not save |
+| Portable | `config\` next to the exe and no folder argument for another folder | as today; the restart passes `config\` as folder, which the new exe recognizes as portable and does not save |
 | Bare exe | neither | exactly as today |
 
 All three download the same asset, `commander-windows-amd64.exe`, and keep
@@ -183,7 +183,7 @@ does not know, and `SumFor` finds its line among more lines.
 | Asset | New | Notes |
 |---|---|---|
 | `Commander-Setup-0.2.0-beta.1.exe` | yes | the installer |
-| `Commander-Portable-0.2.0-beta.1.zip` | yes | `commander.exe`, `config\` (empty), `README.txt`, licence texts |
+| `Commander-Portable-0.2.0-beta.1.zip` | yes | `commander.exe`, `config\` (empty), `README.txt`, license texts |
 | `commander-windows-amd64.exe` | no | the bare exe; **the name must never change** (update path) |
 | `commander-devicetest.exe` | yes | separate download, as before outside releases |
 | `kb7screen-windows-amd64.exe`, `kb7screen-linux-amd64` | no | unchanged |
@@ -202,11 +202,11 @@ release has eight files:
 | Asset | In `SHA256SUMS.txt` | Notes |
 |---|---|---|
 | `Commander-Setup-<version>.exe` | yes | the installer |
-| `Commander-Portable-<version>.zip` | yes | as above, licence texts included |
+| `Commander-Portable-<version>.zip` | yes | as above, license texts included |
 | `commander-windows-amd64.exe` | yes | the bare exe; **the name must never change** (update path) |
 | `commander-devicetest.exe` | yes | the device test |
 | `commander-writetest.exe` | yes | the guided write test |
-| `kb7screen-cli.zip` | yes | `kb7screen-windows-amd64.exe`, `kb7screen-linux-amd64` (with its executable bit), the licence texts; flat |
+| `kb7screen-cli.zip` | yes | `kb7screen-windows-amd64.exe`, `kb7screen-linux-amd64` (with its executable bit), the license texts; flat |
 | `LICENSES.zip` | no | `LICENSE.txt`, the four `OFL-*.txt`, `THIRD-PARTY-NOTICES.txt`; flat |
 | `SHA256SUMS.txt` | no | **the name must never change** (update path) |
 
@@ -244,7 +244,7 @@ and manifest. The generator takes `-version <tag>` and writes a `.syso` for
 carry `0.0.0.0` / `dev`; the release build regenerates them with the tag
 and does not commit them. `kb7screen` and `devicetest` get the version block
 only (and the icon for devicetest, if wanted), not the manifest,
-so their behaviour does not change.
+so their behavior does not change.
 
 | Field | commander.exe | commander-devicetest.exe | kb7screen.exe |
 |---|---|---|---|
@@ -266,7 +266,7 @@ Inno's uninstaller (`{app}\unins000.exe`, also reached from the apps list)
 first asks its own question, in Inno's box with Windows' Yes and No buttons,
 then checks the mutex, as Setup does, then asks the second question below.
 
-Removed: `{app}\commander.exe`, `.old` and `.new`, the licence texts, the
+Removed: `{app}\commander.exe`, `.old` and `.new`, the license texts, the
 uninstaller itself and the `{app}` folder when empty; the Start menu
 shortcut; the uninstall key; the Run value `Commander`, only when it names
 `{app}\commander.exe`.
@@ -302,14 +302,14 @@ Shown on the installer's first page, in the README and in the portable
 requests of its own (SmartScreen, for one), so the first sentence is
 measured, not assumed.
 
-## Inno Setup's licence
+## Inno Setup's license
 
-Inno Setup is free under its own permissive licence (Jordan Russell, Martijn
+Inno Setup is free under its own permissive license (Jordan Russell, Martijn
 Laan): any use, commercial included. Its order page asks for-profit users
-above USD 5000 a year to buy a licence, not non-commercial users; Commander
+above USD 5000 a year to buy a license, not non-commercial users; Commander
 is a personal, non-commercial GPL project. Inno Setup is only a build tool:
 nothing of it is in `commander.exe`. The Setup exe holds Inno's runtime,
-which keeps its copyright notice ("About Setup"), as the licence asks; it
+which keeps its copyright notice ("About Setup"), as the license asks; it
 puts no condition on the installers built with it.
 
 ## Texts a user reads (all proposed)
@@ -324,7 +324,7 @@ default.
 | Setup window title | Install Commander |
 | Page 1 heading | Before you install |
 | Page 1 subheading | What Commander does with your data. |
-| Page 1 body | the privacy statement, then: "Commander is free software under the GPL 2.0 or later. The licence is in LICENSE.txt next to the program." |
+| Page 1 body | the privacy statement, then: "Commander is free software under the GPL 2.0 or later. The license is in LICENSE.txt next to the program." |
 | Page 2 heading | Configuration folder |
 | Page 2 subheading | Where Commander keeps your buttons, pictures and settings. |
 | Page 2 body | Commander uses this folder. If it does not exist, it is created. A folder you already use stays as it is. |
@@ -418,10 +418,10 @@ Decided later on 2026-12-02, after the build:
 11. The checkbox "Also delete Commander's settings and logs" on the second
     question is approved.
 
-Inno Setup's licence (jrsoftware.org/files/is/license.txt, read
+Inno Setup's license (jrsoftware.org/files/is/license.txt, read
 2026-12-02): free for non-commercial use, also on CI; commercial users (for
 profit, or over USD 5000 a year, donations included) are asked, not
-required, to buy a licence. No conditions on the installers it builds.
+required, to buy a license. No conditions on the installers it builds.
 
 ## As built
 
@@ -473,14 +473,14 @@ required, to buy a licence. No conditions on the installers it builds.
 - **Release.** `release.yml` has the three jobs above. The zip has its files
   at its root; the step fails when the zip has no `config/` entry.
   `SHA256SUMS.txt` lists the Setup, the zip and the four executables, not
-  the licence texts, as before.
+  the license texts, as before.
 - **Release, 2026-12-04.** From the release after v0.2.0-beta.2 on, a
-  release has eight files, not fourteen: the publish job packs the licence
+  release has eight files, not fourteen: the publish job packs the license
   texts into `LICENSES.zip` and the two `kb7screen` executables with
   the same texts into `kb7screen-cli.zip`. `SHA256SUMS.txt` lists the Setup,
   the portable zip, the three Commander executables and
   `kb7screen-cli.zip`. The Setup and the portable zip keep their loose
-  licence texts. The notes are short and built by
+  license texts. The notes are short and built by
   `.github/scripts/release_notes.py` from the `### Highlights` of the
   version in `CHANGELOG.md`. See the table "Release files since
   2026-12-04" above.

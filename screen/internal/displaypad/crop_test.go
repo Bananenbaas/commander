@@ -17,7 +17,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
-// gradient is a picture whose every pixel differs from its neighbours, so
+// gradient is a picture whose every pixel differs from its neighbors, so
 // that any change to how it is scaled or placed changes the result;
 // alpha gives every other column half transparency.
 func gradient(w, h int, alpha bool) *image.NRGBA {
@@ -34,7 +34,7 @@ func gradient(w, h int, alpha bool) *image.NRGBA {
 	return img
 }
 
-// quadrants is a w x h picture of four colours: red at the top left,
+// quadrants is a w x h picture of four colors: red at the top left,
 // green at the top right, blue at the bottom left and white at the bottom
 // right.
 func quadrants(w, h int) *image.NRGBA {
@@ -85,7 +85,7 @@ func TestUncroppedPicturesUnchanged(t *testing.T) {
 		{50, 50, false, "89eb675d28af13db6c0a7b2624a039ba221c16bd527ea30d439f5f168ab21441", "cc51c591c757bb99a50ce35617fc35b11ec9a8e805bfb31a471d31aaffbec2c8"},
 	} {
 		p := savePNG(t, gradient(c.w, c.h, c.alpha))
-		// Fit given in full (zoom 1, the centre) draws as no crop at all.
+		// Fit given in full (zoom 1, the center) draws as no crop at all.
 		for _, crop := range []picture.Crop{{}, {Zoom: 1, At: picture.Place{X: 0.5, Y: 0.5, Set: true}}} {
 			name := fmt.Sprintf("%dx%d %+v", c.w, c.h, crop)
 			key, err := KeyPicture(&layout.Button{Picture: p, Crop: crop})

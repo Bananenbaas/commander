@@ -355,7 +355,7 @@ var (
 
 // uploadBackground runs upload, which must never be cut short: an upload
 // left open stops the keyboard working as a keyboard until it is replugged.
-// ctx is cancelled by Ctrl+C or a terminate request, which stopOnSignal keeps
+// ctx is canceled by Ctrl+C or a terminate request, which stopOnSignal keeps
 // from ending the program. A stop asked before the upload sends nothing; a
 // stop asked during it is reported once the upload is done.
 func uploadBackground(ctx context.Context, stdout io.Writer, upload func() error) error {

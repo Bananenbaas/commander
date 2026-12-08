@@ -22,7 +22,7 @@ const resetWait = 3 * time.Second
 // only on the user's explicit request, never as a step of other work:
 // WriteDefaults is the way back that erases nothing but what Commander
 // wrote. What the reset erases beyond the names and the tables read
-// afterwards is not known, and it cannot be undone.
+// afterward is not known, and it cannot be undone.
 //
 // The steps: the names table is read, which shows that the keyboard answers
 // and puts a read before the command; the reset is sent; the keyboard is
@@ -35,7 +35,7 @@ const resetWait = 3 * time.Second
 // from then on the keyboard may have been reset. When the keyboard does not
 // answer the read that follows, the error says so and the ledger is left as
 // it was: what the keyboard holds is then not known. Nothing is retried. A
-// cancelled ctx stops it only before the first read; it then returns
+// canceled ctx stops it only before the first read; it then returns
 // ErrStopped.
 func FactoryReset(ctx context.Context, kb Keyboard, l *ledger.Ledger, save func() error) (Report, error) {
 	return factoryReset(ctx, kb, l, save, time.Sleep)

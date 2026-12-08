@@ -280,7 +280,7 @@
     var resetSec = section("Factory reset");
     var resetIntro = el("p", "pline", "Erases everything on the KB7 and restores its factory settings: buttons, names, lighting effects, pictures and backgrounds.");
     var resetRow = el("div", "row sact");
-    var resetBtn = btn("Factory reset the KB7", "btn danger", function () {
+    var resetBtn = btn("Factory reset the KB7", "bsmall danger", function () {
       ask("reset");
     });
     add(resetRow, resetBtn);
@@ -292,7 +292,11 @@
       keep(resetBtn);
     }, "btn danger");
 
-    add(node, problem, aboutSec.node, toRow, toAsk.box, rest, failure, foot, saveAsk.box, resetSec.node, resetAsk.box);
+    // Each card holds its own buttons, lines and questions, in this order;
+    // the factory reset is the card under the others.
+    add(aboutSec.card, toRow, toAsk.box, rest, failure, foot, saveAsk.box);
+    add(resetSec.card, resetAsk.box);
+    add(node, problem, aboutSec.node, resetSec.node);
 
     // What Commander says now
 

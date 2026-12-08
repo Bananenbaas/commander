@@ -81,6 +81,12 @@ func (m Module) Start(_ context.Context, h module.Host) (module.Instance, error)
 			}
 			return open()
 		},
+		// A level the window's read gave goes to whoever listens for it.
+		OnBattery: func(b mouse.Battery) {
+			if report := i.report.Load(); report != nil {
+				(*report)(battery.Level{Percent: b.Percent, Charging: b.Charging})
+			}
+		},
 	}
 	return i, nil
 }
@@ -89,6 +95,9 @@ func (m Module) Start(_ context.Context, h module.Host) (module.Instance, error)
 type instance struct {
 	owner   *mouse.Owner
 	stopped atomic.Bool
+	// report is where the levels go that a read for the window gave; nil
+	// until the batteries' reader listens.
+	report atomic.Pointer[func(battery.Level)]
 }
 
 // Mouse is the one owner of the G703, which the window's calls in package
@@ -108,7 +117,10 @@ func (i *instance) Stop(time.Duration) bool {
 
 // BatteryDevice is the G703 for the reads of its battery.
 func (i *instance) BatteryDevice() battery.Device {
-	return battery.Device{ID: mouse.ID, Name: Name, Read: batteryRead(i.owner.Battery)}
+	return battery.Device{
+		ID: mouse.ID, Name: Name, Read: batteryRead(i.owner.Battery),
+		Listen: func(report func(battery.Level)) { i.report.Store(&report) },
+	}
 }
 
 // batteryRead turns the mouse owner's battery read into a battery.Device

@@ -163,7 +163,7 @@ func TestWinReadStreamTimeout(t *testing.T) {
 	if _, err := k.d.ReadStream(0); err != ErrTimeout {
 		t.Fatalf("ReadStream(0) on silence: %v, want ErrTimeout", err)
 	}
-	// The cancelled reads are finished: the next one gets the next frame.
+	// The canceled reads are finished: the next one gets the next frame.
 	kbWrite(t, k.stream, report(65, 0x00, 0xa5, 0xf1))
 	got, err := k.d.ReadStream(time.Second)
 	if err != nil || got != frame(0xa5, 0xf1) {

@@ -74,7 +74,8 @@ object has exactly one key, the kind of message. Empty lines are skipped.
 
 `button` is `<device>/<game profile>/<place>`: the device is `displaypad`
 (the only device that shows plugin values for now), the game profile the
-name of the one that is active (`Desktop` while no game runs), and the
+name of the one that is active as the sidebar shows it (Desktop's name,
+`Desktop` unless it was renamed, while no game runs), and the
 place the key's `<position>` (0 to 11, 0 at the top left, 6 the first of
 the bottom row).
 
@@ -113,7 +114,7 @@ without one is named by its id. A later hello replaces the lists.
   outside it is refused with a line in the log and the value stays as it
   was. A picture takes the place of the whole drawn button.
 - `color` is optional, `#rrggbb`; without it the button keeps its own
-  colour. Another form is ignored with a line in the log.
+  color. Another form is ignored with a line in the log.
 - A value whose id is not in the hello is ignored.
 
 **signal**: a signal on or off.
@@ -138,7 +139,7 @@ below). Write to standard error freely: its lines go to Commander's log.
 **Buttons.** In the DisplayPad's button editor a button "Shows" its Title
 or a Plugin value: the plugin, the value and a text with `{value}` in it (`{value}`
 when the user gives none). Commander draws that text with the button's
-colour (or the plugin's), title place, size and font; a text that does not
+color (or the plugin's), title place, size and font; a text that does not
 fit is drawn small, then cut. Until the plugin has sent the value, `{value}`
 is drawn as `-`; while the plugin is off the button says "<plugin> is
 off.". Such a button needs no step: a press only tells the plugin.

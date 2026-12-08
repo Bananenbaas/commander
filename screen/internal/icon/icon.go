@@ -18,7 +18,7 @@ type rgb [3]float64
 
 type layer struct {
 	in      func(x, y float64) bool
-	colour  func(x, y float64) rgb
+	color  func(x, y float64) rgb
 	opacity float64
 }
 
@@ -118,7 +118,7 @@ func helmet(size int, mark Mark) []layer {
 			in: and(glass, func(x, y float64) bool {
 				return math.Abs((x-37)+(y-51)*1.4) < 2.0 && y < 60
 			}),
-			colour:  flat(rgb{255, 235, 200}),
+			color:  flat(rgb{255, 235, 200}),
 			opacity: 0.7,
 		})
 	}
@@ -162,7 +162,7 @@ func helmet(size int, mark Mark) []layer {
 const trayScale = 1.22
 
 // trayDesign is the helmet of the tray: without the tile, scaled up about
-// the centre and moved up a little so the antenna stays inside. The red dot
+// the center and moved up a little so the antenna stays inside. The red dot
 // of an error keeps its place in the square.
 func trayDesign(size int, mark Mark) []layer {
 	inner := MarkNone
@@ -174,10 +174,10 @@ func trayDesign(size int, mark Mark) []layer {
 	ty := func(y float64) float64 { return (y-1)/trayScale + 3.5 }
 	L := make([]layer, 0, len(H)+2)
 	for _, l := range H {
-		in, colour := l.in, l.colour
+		in, color := l.in, l.color
 		L = append(L, layer{
 			in:      func(x, y float64) bool { return in(tx(x), ty(y)) },
-			colour:  func(x, y float64) rgb { return colour(tx(x), ty(y)) },
+			color:  func(x, y float64) rgb { return color(tx(x), ty(y)) },
 			opacity: l.opacity,
 		})
 	}
@@ -213,7 +213,7 @@ func render(L []layer, size int) *image.NRGBA {
 						if !l.in(u, v) {
 							continue
 						}
-						c := l.colour(u, v)
+						c := l.color(u, v)
 						if !seen {
 							col, a, seen = c, l.opacity, true
 						} else {

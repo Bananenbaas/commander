@@ -12,7 +12,7 @@ import (
 )
 
 // TestCropFieldsRoundTrip: picture_zoom, picture_x and picture_y are
-// written, read back and loaded; a picture without them is Fit, centred.
+// written, read back and loaded; a picture without them is Fit, centered.
 func TestCropFieldsRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, "p.png", "a picture")

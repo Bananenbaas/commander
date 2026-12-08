@@ -41,7 +41,7 @@ rather than a fixed rule.
 | Explanation | When you change the profile on the KB7 itself, Commander switches to the game profile that uses it, and the other devices follow. |
 | New step | Switch game profile |
 | Step field | Game profile |
-| Game profile page, DisplayPad row, Desktop empty | DisplayPad · Desktop's buttons (Desktop has none yet) |
+| Game profile page, DisplayPad row, Desktop empty | DisplayPad · Uses Desktop's buttons (none yet) |
 
 ## Open for the implementation
 

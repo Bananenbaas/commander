@@ -47,7 +47,7 @@ func TestKeyPictureTitleInTheMiddle(t *testing.T) {
 		t.Fatal("no title pixels")
 	}
 	if cx, cy := sx/n, sy/n; cx < Side/2-3 || cx > Side/2+3 || cy < Side/2-3 || cy > Side/2+3 {
-		t.Errorf("title centre at %d, %d; want about %d, %d", cx, cy, Side/2, Side/2)
+		t.Errorf("title center at %d, %d; want about %d, %d", cx, cy, Side/2, Side/2)
 	}
 	for _, at := range []picture.Place{{X: 0, Y: 0, Set: true}, {X: 1, Y: 1, Set: true}} {
 		img, err := KeyPicture(&layout.Button{Title: "Quantum", Color: col, TitleAt: at, TitleSize: picture.SizeLarge})

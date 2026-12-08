@@ -262,7 +262,7 @@ func (s *session) readLED() {
 		return
 	}
 	n := min(int(r[0]), maxZones)
-	s.note("  colour LED effects (8070): %d zones", r[0])
+	s.note("  color LED effects (8070): %d zones", r[0])
 	for z := range n {
 		r, err := s.ask(featLED, 1, byte(z))
 		if err != nil {

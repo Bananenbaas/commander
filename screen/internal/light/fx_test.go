@@ -73,11 +73,11 @@ func TestBreathing(t *testing.T) {
 	}
 	l = render(e, 8*time.Second)
 	if c := l[0]; !near8(c.R, 25) {
-		t.Errorf("colour list must wrap: %v", c)
+		t.Errorf("color list must wrap: %v", c)
 	}
 }
 
-func TestWaveColourPeriodicInSpace(t *testing.T) {
+func TestWaveColorPeriodicInSpace(t *testing.T) {
 	cols := []color.NRGBA{{255, 0, 0, 255}, {0, 0, 255, 255}}
 	a := waveColor(cols, 3.0, 14, 0.5, 0)
 	b := waveColor(cols, 3.0+14, 14, 0.5, 0)
@@ -121,13 +121,13 @@ func TestWaveRender(t *testing.T) {
 	}
 }
 
-func TestWaveNeedsTwoColours(t *testing.T) {
+func TestWaveNeedsTwoColors(t *testing.T) {
 	s := registry["wave"]
 	v, err := parseValues(s, map[string]any{"colors": []any{"#FF0000"}})
 	if err == nil {
 		_, err = s.New(v)
 	}
 	if err == nil {
-		t.Error("one colour accepted")
+		t.Error("one color accepted")
 	}
 }

@@ -79,7 +79,7 @@ func Build(c Config) (*Stack, error) {
 
 // LayerError is a Build error tied to one layer (1-based, bottom first)
 // and, when it concerns one, a setting. Error is the text Build has always
-// returned, such as "layer 2: wave: colors: needs at least two colours".
+// returned, such as "layer 2: wave: colors: needs at least two colors".
 type LayerError struct {
 	Layer   int
 	Setting string // "" when the error is not about one setting ("effect" and "keys" count as settings here)

@@ -34,7 +34,7 @@ builds for Linux, but has not been run on a keyboard there.
   switches to what you set for it, and back when it ends. A game profile
   without buttons of its own on the DisplayPad shows Desktop's.
 - **Buttons with pictures.** On the KB7's screen and the DisplayPad's keys:
-  a title you can place and size, your own fonts, colours, symbols or your
+  a title you can place and size, your own fonts, colors, symbols or your
   own picture. Drag buttons around, or move and copy them to another game
   profile or the other device.
 - **Actions.** Press a key combination, play a sequence with pauses (macros),
@@ -67,7 +67,7 @@ downloads and links to their VirusTotal scans, folded away under its notes.
   running Commander: it updates itself.
 - `kb7screen-cli.zip`: the command line for the KB7, for Windows
   (`kb7screen-windows-amd64.exe`) and Linux (`kb7screen-linux-amd64`).
-- `LICENSES.zip`: the licence of the programs and those of the fonts and
+- `LICENSES.zip`: the license of the programs and those of the fonts and
   libraries built into them. The Setup and the portable zip hold them too.
 - `SHA256SUMS.txt`: the SHA-256 of each download above.
 
@@ -81,13 +81,16 @@ Commander and a maker's program should not drive the same device at the same
 time. While the maker's program runs, Commander leaves that device alone and
 the window says so; it takes the device back when the program has closed.
 How to close each maker's software and keep it from starting by itself is
-in [`docs/VENDOR-SOFTWARE.md`](docs/VENDOR-SOFTWARE.md).
+in [`docs/VENDOR-SOFTWARE.md`](docs/VENDOR-SOFTWARE.md). Some of that
+software installs a Windows service that talks to the device too; what
+Commander says about it and what its buttons do is in
+[`docs/vendor-services.md`](docs/vendor-services.md).
 
 ## Plugins
 
 A plugin is a program that gives Commander values and actions: shields or
 quantum fuel from a game, the time, CPU use. It can put values on
-DisplayPad buttons, with a text, a colour or a picture of its own; it is told
+DisplayPad buttons, with a text, a color or a picture of its own; it is told
 when such a button is pressed; it carries out the actions a button's step
 "Plugin action" asks for, on the KB7 and the DisplayPad; and it switches
 signals that lighting follows. A plugin never talks to a device: Commander
@@ -211,7 +214,7 @@ than a public issue. Participation is covered by the
 - Protocols come from observing USB traffic of hardware we own (EU Directive
   2009/24/EC art. 5(3)) and from open-source projects that are named where
   they are used. The makers' programs, firmware and assets are not
-  analysed, decompiled or included.
+  analyzed, decompiled or included.
 - Before Commander first changes a device that stores settings, it saves
   what the device held, so you can restore it.
 - Nothing is written to a device while its maker's software runs.

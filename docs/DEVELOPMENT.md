@@ -23,12 +23,12 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/internal/hidpp/` | HID++ 2.0 over a transport: one request at a time, the answer matched on device index, feature, function and software id, the error reports, feature lookup, and only the calls listed in `docs/G703.md`; opening the mouse (cable first, then the receiver) on Windows only. `FakeMouse` answers as our G703 did, for tests |
 | `screen/internal/g703/` | The G703's onboard memory as values, without device access: the profile sector (report rate, DPI steps, default step, the two idle times, the six bindings, the LED entries, the CRC), the directory, the battery level from a voltage, the DPI list and the report rates |
 | `screen/internal/mouse/` | The owner of the G703 in Commander's process: opens it on demand and closes it after, one thing at a time, no loop; reads it, saves its default settings to `g703/defaults/`, writes a profile sector with a read back, restores the default settings, and refuses while G HUB is in charge. `Battery` reads only the voltage, under the same lock, and opens nothing while G HUB runs. `GiveLampsBack` puts the mouse in control of its own lamps again after the user switched the Logitech LampArray Service off |
-| `screen/internal/winsvc/` | The Windows services Commander knows: a fixed table (one entry, `logi_lamparray_service` for the G703) that is the allow-list, reading a service's state and start mode without administrator rights, and stopping it with its start set to manual, or setting its start to automatic and starting it, which need them. A name outside the table is refused before anything is asked of Windows. On other systems every service is not there |
+| `screen/internal/winsvc/` | The Windows services Commander knows: a fixed table (`logi_lamparray_service` for the G703, `BaseCampService` for the DisplayPad, each with the anchor of its section in `docs/vendor-services.md`) that is the allow-list, reading a service's state and start mode without administrator rights, and stopping it with its start set to manual, or setting its start to automatic and starting it, which need them. A name outside the table is refused before anything is asked of Windows. On other systems every service is not there |
 | `screen/internal/battery/` | Reads the battery of each wireless device every 5 minutes (`Reader`; `Poll` is given the time, so the tests set the clock), and the tooltip texts of the battery; it knows no device itself. Its devices are the batteries of the device modules that are on (`Registry.Batteries`), today the G703; `SetDevices` brings them up to date after a switch in Settings |
 | `screen/internal/displaypad/` | The Mountain DisplayPad: the commands of `docs/DISPLAYPAD.md` and `Allowed`, the check every command passes before it is written; the key report; a key's picture (the KB7's drawing, or the chosen part of an own picture, inside the 13 px rim of the 102 x 102 key, on black) and the lock picture (800 x 240, the chosen part of it); the loop that Commander runs apart from the KB7's (start, brightness, pictures one key at a time after each answer, key presses through `run.Steps`, Base Camp, Windows' lock and unlock); opening it with `device.OpenPair` on Windows. The loop's `Status.Game` names the game profile that is active while the DisplayPad is in use, so the window knows it without the KB7 |
-| `screen/internal/module/` | What a device module is to the core (design in `docs/design/device-modules.md`): the `Module` interface (`Info`, `Identify`, `Start`), the `Host` the core gives a module, the `Instance` it runs as, the optional capabilities `Values` and `Battery`, and the `Registry`: the modules built in, in their order, which are on, the names given to their devices, switching on and off (`OnSwitch` is told after each), the instance and the batteries of the modules that run, reloads and the stop on quit. `Host.Keyboard` (`Switcher`) is the switch of the KB7's loop, for the KB7's module. No device code |
+| `screen/internal/module/` | What a device module is to the core (design in `docs/design/device-modules.md`): the `Module` interface (`Info`, `Identify`, `Start`; `Info.Places` is how many game profiles the device holds, each on a place of its own, 5 for the KB7 and 0 for a device that keeps none), the `Host` the core gives a module, the `Instance` it runs as, the optional capabilities `Values` and `Battery`, and the `Registry`: the modules built in, in their order, which are on, the names given to their devices, switching on and off (`OnSwitch` is told after each), the instance and the batteries of the modules that run, reloads and the stop on quit. `Host.Keyboard` (`Switcher`) is the switch of the KB7's loop, for the KB7's module. No device code |
 | `screen/internal/modules/` | One folder per device module, each listed in `screen/cmd/commander/modules.go` (a test fails on a folder that is not). `displaypad/` wires the loop of `internal/displaypad` into Commander; the protocol, `Allowed` and the loop stay in that package. `logitech/` is the G703: it makes the one `mouse.Owner` while it is on, hands it to `control` and to the battery reads, and has it open nothing once it is switched off; it has no loop, and the requests stay in `internal/hidpp` and `internal/mouse`. `kb7/` is the KB7, first in the order: it opens nothing and only passes its switch on to the supervisor (`SwitchOn` at `Start`, `SwitchOff` at `Stop`); the loop stays in `run` and `supervisor`, the window calls in `control` |
-| `screen/internal/plugin/` | The plugins of the configuration folder (`plugins/<id>/plugin.toml`, protocol in `docs/PLUGINS.md`): finding them, `plugins/settings.toml` (which are on, which were asked about), starting each that is on hidden in its folder with `os/exec`, the line protocol (64 KiB a line, pictures inside the plugin's folder, colours `#rrggbb`), the restart rule (5 s, at most 3 in 5 minutes), the stop (input closed, killed after 2 s), `Fill` (a button that shows a plugin value as it is drawn now) and `Signals` (the lighting states `<plugin>.<signal>` that are on). The tests start the test binary itself as a fake plugin |
+| `screen/internal/plugin/` | The plugins of the configuration folder (`plugins/<id>/plugin.toml`, protocol in `docs/PLUGINS.md`): finding them, `plugins/settings.toml` (which are on, which were asked about), starting each that is on hidden in its folder with `os/exec`, the line protocol (64 KiB a line, pictures inside the plugin's folder, colors `#rrggbb`), the restart rule (5 s, at most 3 in 5 minutes), the stop (input closed, killed after 2 s), `Fill` (a button that shows a plugin value as it is drawn now) and `Signals` (the lighting states `<plugin>.<signal>` that are on). The tests start the test binary itself as a fake plugin |
 | `screen/internal/gameswitch/` | The game profile switched to by hand, by the device the user follows (Settings, "Follow the profile of") or by a button's "Switch game profile" step (`game <name>`), which the KB7's loop and the DisplayPad's loop share for the life of Commander: it holds until a loop sees a game start or end, or another switch is made. Design in `docs/design/switching-game-profiles.md` |
 | `screen/internal/session/` | Windows' notices that the session is locked or unlocked, on a hidden window of its own (`WTSRegisterSessionNotification`); nothing on other systems |
 | `screen/cmd/g703/` | A console tool for the G703, not released: `measure` (prints the raw answers of a fixed list of reads) and `import-defaults` (makes a sector file kept from before a write the G703's default settings; only reads the mouse) |
@@ -42,21 +42,21 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/internal/keys/` | The KB7's key presses, for the ripple and the states: Raw Input on Windows, `/dev/input/event*` on Linux; what `kb7screen keytest` prints |
 | `screen/internal/runlock/` | The lock file `.kb7screen-run.lock` that makes `apply`, `restore`, `defaults` and `factory-reset` refuse while `run` runs |
 | `screen/internal/defaults/` | The defaults of a keyboard: the snapshot of its tables (names `0x16`, and per profile `0x29`, `0x25` and `0x11`) and of its screen settings (`0x0d`, `screen.bin`, absent from snapshots taken before Commander read it and from the factory tables), the factory tables in `factory/` as read on 2026-11-29 from our keyboard, the `kind` of a snapshot (`factory`, `found` or `builtin`), the files in `defaults/` of the configuration folder and its two markers: `defaults/rest` (Commander does not use the keyboard; one word, how that began: `defaults`, `asis` or `factory`) and `defaults/changed` (one word, why the keyboard does not hold Commander's layout: `found` or `unfinished`). "Rest" is the code's word and is never shown: a user reads "KB7 on default settings", "KB7 on factory settings" or "Commander is not using the KB7". No keyboard code: reading and writing the tables is in `apply` |
-| `screen/internal/supervisor/` | Starts, stops and restarts `run` inside Commander, and stops it for the time of an apply. While the rest marker is there it starts no loop, so nothing opens the keyboard; a rest marker that cannot be read counts as one that is there. It also carries the requests for the defaults (restore the default settings, restore the Commander settings, keep the KB7 as it is, save the KB7 as it is now as its default settings), the factory reset the user asked for, and the notice that the keyboard no longer holds Commander's layout, which it writes to `defaults/changed` and reads back at start. A request that no longer applies when the supervisor comes to it is dropped with a log line. `Off` is the phase of a KB7 that is switched off in Settings (`Options.Off` at start, `SwitchOff` and `SwitchOn` through the queue): no loop is started and every keyboard job is dropped, so nothing opens the keyboard, and what was known of it (the profile to resume, the comparison with the keyboard) is forgotten; switching on is a reload |
+| `screen/internal/supervisor/` | Starts, stops and restarts `run` inside Commander, and stops it for the time of an apply. While the rest marker is there it starts no loop, so nothing opens the keyboard; a rest marker that cannot be read counts as one that is there. It also carries the requests for the defaults (restore the default settings, restore the Commander settings, keep the KB7 as it is, save the KB7 as it is now as its default settings), the factory reset the user asked for, and the notice that the keyboard no longer holds Commander's layout, which it writes to `defaults/changed` and reads back at start. A request that no longer applies when the supervisor comes to it is dropped with a log line. `Off` is the phase of a KB7 that is switched off in Settings (`Options.Off` at start, `SwitchOff` and `SwitchOn` through the queue): no loop is started and every keyboard job is dropped, so nothing opens the keyboard, and what was known of it (the profile to resume, the comparison with the keyboard) is forgotten; switching on is a reload. A reload that stops a loop with the keyboard in use sets `State.Reloading` until the new loop reports the keyboard back, not answering or left to Swarm II, at most 15 s; the window holds its page with the work dialog meanwhile |
 | `screen/internal/request/` | The `stop` and `reload` requests a running `run` answers (`kb7screen stop \| reload <folder>`) |
 | `screen/internal/access/` | What the commands that use the keyboard share: the Swarm II check, opening the keyboard, the ledger of a folder |
 | `screen/internal/tray/` | The notification-area icon, menu, tooltip and balloons, the second icon (`SetSecond`, id 2, the battery) and the device change messages (Windows) |
 | `screen/internal/autostart/` | Start with Windows (the per-user Run key) |
 | `screen/internal/update/` | Commander updates: release versions, picking the update from GitHub's release list, `SHA256SUMS.txt`, the checked download (no Windows calls; the swap and restart are in `cmd/commander`) |
-| `screen/internal/appdata/` | Settings (`%APPDATA%\Commander\settings.toml`: the folder, updates, theme, the battery icon, the device followed, and in `[devices]` the device modules switched off and the names given to devices), the logs (`%LOCALAPPDATA%\Commander\commander.log`, `window.log`) and the WebView2 data; `SetPortable` moves all of them to `config\commander` of a portable Commander, which never saves its folder |
+| `screen/internal/appdata/` | Settings (`%APPDATA%\Commander\settings.toml`: the folder, updates, theme, the battery icon, the device followed, the log detail and the log size limit, and in `[devices]` the device modules switched off and the names given to devices), the logs (`%LOCALAPPDATA%\Commander\commander.log`, `window.log`; `logs.go`: their rotation in parts under one size limit for all logs together, `SetLogLimit`, `LogsSize`), the log detail (`detail.go`: `Detailed`, `Detailf`) and the WebView2 data; `SetPortable` moves all of them to `config\commander` of a portable Commander, which never saves its folder |
 | `screen/internal/bridge/` | The line protocol between Commander and its window: one JSON object per line (calls, answers, events) over any byte stream |
 | `screen/internal/pipe/` | The per-user named pipe `\\.\pipe\Commander-<SID>` between Commander and its window: only the signed-in user can open it, remote clients are rejected, and the dialling side checks that the pipe's owner is the user |
-| `screen/internal/control/` | Answers the window's calls (state, settings, updates, and for the G703 `mouse`, `saveMouse` and `restoreMouseDefaults`, on the `mouse.Owner` its module hands out while it is on; for the DisplayPad `deviceProfile` and `saveDeviceProfile` with the device `displaypad`, and `saveDisplayPad`; `placeButton` works out a move or copy of a button on the window's drafts and writes nothing, `saveDeviceProfiles` saves the game profiles it changed as one; `plugins` and `setPlugin` for the plugins, which the state lists too; `setDevice` and `renameDevice` for the device modules; `service` and `switchService` for the Windows service of a device, by the device's id) and turns what happens in Commander into events; `state` lists the devices of the sidebar and the device modules built in, and `activeGame`, the game profile that is active and the device that says so (the order of the devices asked is `followOrder` in `kb7.go`, the one place for it). The KB7's part of the state and its calls are behind one gate, `kb7Listed` (`kb7.go`): its module is on, the supervisor is not `Off`, and the KB7 is known (reached in this process, or the folder has a layout, `kb7/`, `defaults/` or the ledger); while the gate is closed the window gets what it gets from a Commander that never had a KB7, which a test compares. No window code and no Windows code. `testdata/golden.json` is the state and the device call answers the window gets for the KB7, the G703 and the DisplayPad (`go test ./internal/control -run TestGolden -update-golden` writes it anew; a move of a device into a module must not change it, and `TestGoldenWithModules` compares the same calls with the G703 and the DisplayPad as modules that run) |
-| `screen/internal/layout/` | Loads the configuration folder: the layouts, `games/` and `kb7/settings.toml` (the KB7's settings that are not per profile, today the screen timeout); `LoadPad` loads `displaypad/` (per game profile its buttons, and `settings.toml`) |
+| `screen/internal/control/` | Answers the window's calls (state, settings, updates, and for the G703 `mouse`, `saveMouse` and `restoreMouseDefaults`, on the `mouse.Owner` its module hands out while it is on; for the DisplayPad `deviceProfile` and `saveDeviceProfile` with the device `displaypad`, and `saveDisplayPad`; `placeButton` works out a move or copy of a button on the window's drafts and writes nothing, `saveDeviceProfiles` saves the game profiles it changed as one; `plugins` and `setPlugin` for the plugins, which the state lists too; `setDevice` and `renameDevice` for the device modules; `service` and `switchService` for the Windows service of a device, by the device's id) and turns what happens in Commander into events; `state` lists the devices of the sidebar and the device modules built in, and `activeGame`, the game profile that is active and the device that says so; `gameProfile` answers `places`, the devices that hold game profiles with their number of places and the places the other game profiles are on, for the rows of "What each device does", and the state's `kb7` has `places` and `inUse` for the count on the KB7's page (the order of the devices asked is `followOrder` in `kb7.go`, the one place for it). The KB7's part of the state and its calls are behind one gate, `kb7Listed` (`kb7.go`): its module is on, the supervisor is not `Off`, and the KB7 is known (reached in this process, or the folder has a layout, `kb7/`, `defaults/` or the ledger); while the gate is closed the window gets what it gets from a Commander that never had a KB7, which a test compares. No window code and no Windows code. `testdata/golden.json` is the state and the device call answers the window gets for the KB7, the G703 and the DisplayPad (`go test ./internal/control -run TestGolden -update-golden` writes it anew; a move of a device into a module must not change it, and `TestGoldenWithModules` compares the same calls with the G703 and the DisplayPad as modules that run) |
+| `screen/internal/layout/` | Loads the configuration folder: the KB7's settings per game profile in `kb7/profiles/` (or, in a folder not yet rewritten, the layouts in its root; `Config.Legacy` tells the two apart), `games/` with the default profile that `profiles/settings.toml` names (`Config.Desktop`; `games/desktop.toml` without a choice), and `kb7/settings.toml` (the KB7's settings that are not per profile, today the screen timeout); `LoadPad` loads `displaypad/` (per game profile its buttons, and `settings.toml`) |
 | `screen/internal/run/screen.go` | The loop's read of the KB7's screen timeout once per connect, and the write of the saved one right after it |
 | `screen/internal/gui/web/screen.js` | The KB7 page's Screen tab; it learns the KB7's value from the state, and saves through the `saveScreen` call |
-| `screen/internal/store/` | The only code that writes the configuration folder: building files, `kb7/settings.toml`, the files of `displaypad/`, the `switch_when_running` migration, picture, symbol and font import (fonts to `fonts/`, refused with "Could not use this font file." unless `picture.ParseFont` takes them), backups and atomic writes. A save is validated with `layout.LoadWith` plus `apply.CheckPictures` before anything is written. `SaveSides` saves the buttons of several game profiles of the KB7 and the DisplayPad as one: when a file cannot be written, the ones written before it get their old bytes back. `GameEdit.NoLayout` saves a game profile without making an empty KB7 layout for the slot it names, for a Commander whose KB7 is off or was never seen |
-| `screen/internal/gui/` | The window: `commander.exe --window` shows the embedded page (`web/`) in a WebView2 control and relays its calls to Commander over the pipe; nothing outside the embedded files is loaded, new windows, dropped files and permission requests are refused, only messages from the embedded page are relayed, DevTools only in `dev` builds |
+| `screen/internal/store/` | The only code that writes the configuration folder: building files, `kb7/settings.toml`, the files of `displaypad/`, the `switch_when_running` migration, picture, symbol and font import (fonts to `fonts/`, refused with "Could not use this font file." unless `picture.ParseFont` takes them), backups and atomic writes. A save is validated with `layout.LoadWith` plus `apply.CheckPictures` before anything is written. `SaveSides` saves the buttons of several game profiles of the KB7 and the DisplayPad as one: when a file cannot be written, the ones written before it get their old bytes back. A game profile saved with `GameEdit.KB7` nil is off the KB7 and keeps its KB7 file; put on again without one it gets a copy of the default profile's. `GameEdit.NoLayout` saves a game profile without making a KB7 file for the place it names, for a Commander whose KB7 is off or was never seen, and `GameEdit.NoPad` leaves the DisplayPad's files alone. `kept.go` keeps a deleted game profile's files in `kept/<name>/` (`DeleteOpts`; `Files` sends them to `backup/` instead), lists them (`ListKept`) and puts one back (`LoadKept`). `view.go` is the folder as a save sees it: the older migration and the Desktop pin first, then the rewrite of a folder with layouts in its root into `kb7/profiles/` (staged in `kb7/.rewrite/`, finished by the next save when it stopped half way); `store.Load` gives that view without writing, for the window |
+| `screen/internal/gui/` | The window: `commander.exe --window` shows the embedded page (`web/`) in a WebView2 control and relays its calls to Commander over the pipe; nothing outside the embedded files is loaded, new windows, dropped files and permission requests are refused, only messages from the embedded page are relayed, DevTools only in `dev` builds. The page has no top bar: the sidebar (`.side` in `web/index.html`) carries the helmet and the name at its top, the pages in the middle (`#nav`, the part that scrolls) and the status (`#dot`, `#status`) at its foot. `web/app.css` starts with the scale every rule takes its sizes from: `--t-title`, `--t-head`, `--t-name`, `--t-body` and `--t-note` for type, `--s1` to `--s5` for spacing, `--card-pad`, `--card-gap`, `--page`, `--r-card`, `--r-tile`, `--r-ctl`, and `--measure`, the widest a card of fields gets. A `.section` is the card, with its heading inside. The Settings page puts its cards in rows (`.sgrid`, up to 1100 px wide): two cards with the class `half` that follow each other stand side by side (`.spair`), every other card takes the full width. Buttons have two ranks: `.btn`, the cut-corner button, for an action that commits, and `.bsmall` for one that helps; `.bsmall.danger` is the red text of an action that destroys. The KB7's Lighting tab (`web/lighting.js`) is built as stage and dock: the tools (`.ltools`: the situation, the view), the stage (`.lstage`: the picture and the strip with the brightness) and the dock (`.ldock`) of cards (`.lsec`), in both views: the advanced view (`web/lightadv.js`) puts its three cards (`.llist`, `.leffect`, `.ldetail`) in the places of the simple view's. Which situation, part, key state and layer the tab shows, and whether a layer is being added, is kept in the page only and is never sent to Commander. From a window of 1100 by 950 px the tab takes the rest of the page's height and the dock fills it; below that the page scrolls as a whole. The Buttons tab of the KB7 and the DisplayPad (`web/buttons.js`) is built the same way: the tools (`.btools`: the hint about moving, the device's line, the fold of the button settings), the stage (`.bstage`: the page choice, the grid, the selected button's preview and its actions) and the dock (`.bdock`) of cards (`.bcard`: `.bselcard`, `.bstepcard`, `.boptcard`, or `.bnone` with nothing selected). The KB7's stage stands beside its dock (`.bdev-tall`), the DisplayPad's above it (`.bdev-wide`). Which step is selected is kept in the page only. The G703's Buttons and Lighting tabs (`web/mouse.js`) are built the same way around a picture of the mouse from `web/mousepic.js`, which `index.html` loads before `mouse.js`: a line drawing in SVG (`.mpic`) on the stage (`.mpstage`), a summary per button or lamp beside it with a line to it, the cards in `.mpdock`. `mousepic.js` holds the drawing and, in `MODELS`, a table per model of where its buttons and lamps are; to add a mouse, add its key (the page's device id) to `MODELS` with its `buttons` and `lamps` in the order of the page's `BUTTON_NAMES` and `ZONE_NAMES` (`area` for a main button, `wheel`, `top`, `side` for a button on the left edge, `dot` for a lamp, `on` for a lamp that lights a button), each with the side its summary stands on. The table holds no names: every text stays in `mouse.js`. Which zone, button and situation is selected is kept in the page only. See `docs/design/window-redesign.md` |
 | `screen/internal/startenv/` | Records the five `WEBVIEW2_*` environment variables before the WebView2 binding's package init sets them, so the tray can put them back and the programs it starts from a KB7 button do not inherit them |
 | `screen/internal/icon/` | The helmet icon: the generator (`gen/`, `-version <tag>` in the release build), the ICO and the Windows resources: the DPI manifest and the version information (`version.go`) of `commander.exe`, `commander-devicetest.exe`, `commander-writetest.exe` and `kb7screen`. The committed `.syso` files carry the version `dev` (0.0.0.0); a test checks them. `helmet-256.png` is the reference render. `DrawBattery` draws the battery icon, pixel by pixel, at 16 to 32 px |
 | `screen/cmd/commander/` | Commander, the windowless tray program; design in `docs/design/commander-tray.md`. `portable.go` finds `config\` next to the exe; `setup.go` is the switch `--setup` the installer runs; `installed_windows.go` writes the new version to the apps list after an installed Commander updated itself; `service.go` is the run with administrator rights that switches one Windows service (`--service off\|on <name>`), and `service_windows.go` starts it |
@@ -72,7 +72,9 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 ## Conventions
 
 - **Language**: everything in the repository is English: code, comments,
-  documentation, commit messages.
+  documentation, commit messages. The spelling is American ("color",
+  "center", "license"), in the window's texts as well. A name from elsewhere
+  keeps its own spelling.
 - **License**: GPL-2.0-or-later, for compatibility with OpenRGB. Every source
   file starts with `# SPDX-License-Identifier: GPL-2.0-or-later`; in Go files
   it is `// SPDX-License-Identifier: GPL-2.0-or-later`, followed by a blank
@@ -90,7 +92,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   default instance is drawn), Rajdhani SemiBold (`OFL-Rajdhani.txt`) and
   Share Tech Mono (`OFL-ShareTechMono.txt`); a published executable must
   come with those four texts (the release workflow copies them), and with
-  `screen/THIRD-PARTY-NOTICES.txt` (the licences of the libraries built in;
+  `screen/THIRD-PARTY-NOTICES.txt` (the licenses of the libraries built in;
   update it when a dependency changes).
 - **No deployment pipeline**: CI runs the tests and nothing else.
 
@@ -175,7 +177,19 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   thing `commander` tests and changes nothing but that service: no
   settings, no log, no device, no window. A prompt that is refused
   changes nothing. No test reads or switches a real service: the tests
-  use fakes.
+  use fakes. Every device added to Commander names its vendor's background
+  service in the table of `internal/winsvc` (one per device, found with
+  `ForDevice`) and shows the notice about it on its page, in the three
+  states and with the structure the G703 and the DisplayPad have (the note
+  with its button while the service runs, one slim line with the way back
+  while Commander's switch left it off, nothing otherwise). The table has
+  the G703's Logitech LampArray Service and the DisplayPad's Base Camp
+  service. Each service of the table gets a section in
+  `docs/vendor-services.md`, the page for users, and its anchor in the
+  table (`Help`); a test keeps every anchor a heading of that page. The
+  notice's "?" button makes the `serviceHelp` call with the device, and
+  Commander opens that section through `Deps.Open`, as `openFolder` and
+  `openLog` open theirs: the window never names an address.
 - **Device modules**: a device module (`internal/modules/<folder>`) is
   Go in this repository, built in through the one list in
   `screen/cmd/commander/modules.go`; no device code is loaded at run time
@@ -212,16 +226,17 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   tooling.
 - **Clean room**: the KB7's protocol is derived solely from observing USB
   traffic of hardware we own (EU Directive 2009/24/EC art. 5(3)). Swarm II
-  binaries, firmware images and assets are not analysed, decompiled or
+  binaries, firmware images and assets are not analyzed, decompiled or
   included. The G703's protocol and memory layout come from the public
   sources named in `docs/G703.md` (libratbag, Solaar), each checked on the
   our mouse or marked as not checked; no Logitech software, firmware or
-  file is analysed.
+  file is analyzed.
 - **Knowledge discipline**: every claim in `PROTOCOL.md` carries a status tag
   (`confirmed` / `observed` / `hypothesis` / `unknown`) and names the capture(s)
   it rests on.
 - **One writer**: only `screen/internal/store` writes the layouts, game
-  files, `kb7/settings.toml`, the files of `displaypad/` (and the lock
+  files, `profiles/settings.toml` (the default profile), `kb7/settings.toml`,
+  the files of `displaypad/` and of `kept/` (and the lock
   picture imported there), pictures, symbols and fonts of the configuration folder (the window process
   never writes there). Five things in the folder have a writer of their own,
   and nothing else writes them: the ledger (`internal/ledger`), the request
@@ -237,17 +252,38 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   so an interruption leaves every file loadable, but a program's link can be
   missing until the layout is restored from `backup/`.
   Game saves, deletes and profile duplicates and deletes pin Desktop in
-  `games/desktop.toml` first when there is none; a deleted profile's layout is
-  moved to `backup/`, never removed.
+  `games/desktop.toml` first when the folder has no default profile's file. A
+  deleted game profile's files (its game file, KB7 file and DisplayPad file)
+  move into `kept/<name>/`, which loading never reads, unless the user ticks
+  the box to delete them as well; then they go to `backup/`, never removed
+  outright. The game file moves there in one rename after the other files
+  are copied, so a delete that stops half way leaves a folder that loads. A
+  device that is switched off keeps its file in place. Loading a kept game
+  profile writes its KB7 and DisplayPad files first, then its game file,
+  then removes its kept folder (`docs/design/one-profile.md`, "As built").
+  Making a
+  game profile the default profile writes `profiles/settings.toml` first and
+  then the game file without its program; loading never writes it, and a
+  choice that names no game file on the KB7 counts as none (Desktop).
+  The first save from the window in a folder with layouts in its root
+  rewrites it into `kb7/profiles/<game file>.toml`, one file per game
+  profile (`docs/design/one-profile.md`, "As built"): every file is staged in
+  `kb7/.rewrite/` with a `ready` mark, the game files are written, the staged
+  folder is renamed to `kb7/profiles/` (the point after which the new form
+  counts), and the old layouts go to `backup/`. A save that finds a `ready`
+  mark finishes that rewrite first. Loading never rewrites or repairs a
+  folder, and the rewrite writes nothing to a device.
 - **One preview path**: the Lighting tab's preview and `kb7screen light-preview`
   both draw frames with `light.Frames`; the window never reimplements an
-  effect. The advanced view draws its fields from `light.Spec`, so no effect or
-  setting name is hard-coded there (the simple view may name its six effects).
+  effect. The advanced view draws its fields from `light.Spec`, so a new effect or
+  setting needs no code there; it only maps names to the simple view's words
+  (the effects, Color, Colors and Key, the ends of a slider) and the order of
+  the tiles, and shows any other name with a capital.
 - **Section versions**: a profile's buttons and its lighting (`[light]` plus
   `[stored_light]`) have separate versions in `store`; a save checks only its
   own section, so saving one never makes a draft of the other "changed".
   `store.Decide` turns a changed `[light]` into an apply when the profile has
-  no `[stored_light]` colour, else a reload; a changed `[stored_light]` is an apply.
+  no `[stored_light]` color, else a reload; a changed `[stored_light]` is an apply.
 - **Screen timeout**: report `0x0d` is written only right after it was read
   (`keyboard.ReadScreen`, which selects the names table first), never
   without that read in between: by `run` at most once per connect, when
@@ -309,7 +345,7 @@ signing can slot in between them later:
    copy), compiles `Commander-Setup-<version>.exe` and builds
    `Commander-Portable-<version>.zip` with `System.IO.Compression.ZipFile`,
    which keeps the empty `config\` folder.
-3. **publish** (Ubuntu): packs the licence texts into `LICENSES.zip` and
+3. **publish** (Ubuntu): packs the license texts into `LICENSES.zip` and
    the two `kb7screen` executables with `LICENSE.txt` into
    `kb7screen-cli.zip` (both flat, the Linux file with its executable
    bit), writes `SHA256SUMS.txt`, submits the files it lists to VirusTotal
@@ -320,7 +356,7 @@ A release has exactly eight files: `Commander-Setup-<version>.exe`,
 `Commander-Portable-<version>.zip`, `commander-windows-amd64.exe`,
 `commander-devicetest.exe`, `commander-writetest.exe`, `kb7screen-cli.zip`,
 `LICENSES.zip` and `SHA256SUMS.txt`. `SHA256SUMS.txt` lists the first six.
-The Setup and the portable zip carry the licence texts themselves, loose,
+The Setup and the portable zip carry the license texts themselves, loose,
 next to the program.
 
 The notes come from `.github/scripts/release_notes.py` (tested in
@@ -382,6 +418,31 @@ switch, and at most once per five minutes. When the replug advice comes after
 the trace was written, only the entries since then are written, once per
 episode.
 
+**Detailed lines.** The setting Log detail (Normal or Detailed) is read
+through `appdata`: `appdata.Detailed()` says whether it is Detailed, and
+`appdata.Detailf(format, args...)` writes one line to Commander's log only
+then. Both are safe from any goroutine and do nothing at Normal, so a call
+costs one atomic load there; wrap work that is needed only for the line,
+such as a description or a diff, in `if appdata.Detailed()`. Commander
+registers its log with `appdata.SetDetailLog` when it starts; a tool or test
+that registers nothing writes nothing. A detailed line:
+
+- starts with what it is about, as the Normal lines do: `KB7: `,
+  `DisplayPad: `, `mouse: `, `window: ` or `configuration folder: `;
+- names the kind of write and the place (a profile, a position, a sector, a
+  path in the configuration folder), how long it took in ms, and whether
+  the device acknowledged or answered it;
+- holds no raw USB bytes, no key presses, no picture data and no names,
+  programs, pictures or full paths that a user typed; a save from the window
+  is told by its field names (`window: saveDeviceProfile asked: ...`), with
+  values only for numbers, switches and the short texts that say which
+  device or game profile (`control/detail.go`);
+- is never written for calls that run many times a second (the lighting
+  stream), and never replaces a Normal line: the log at Normal must stay as
+  it is, line for line (`TestNormalLogUnchanged` in `internal/displaypad`).
+
+Tests that set the level set it back to Normal and register `nil` in a
+`t.Cleanup`, as the level is one for the whole process.
 ## Known gaps and pitfalls
 
 - **USBPcap control-transfer layout: checked, and it bit us once.** USBPcap
@@ -406,7 +467,7 @@ episode.
   report descriptors and string descriptors appear solely in a real enumeration,
   so `01-plug-in` cannot be skipped.
 - **Keystroke hiding fails closed.** A report counts as typing when its
-  descriptor draws on the keyboard usage page (`0x07`) anywhere; the summariser
+  descriptor draws on the keyboard usage page (`0x07`) anywhere; the summarizer
   records every page a report's main items use, including pages carried in the
   high half of four-byte Usage / Usage Minimum / Usage Maximum items. Recording
   only the page in effect at a report's first item, as an earlier version did,
@@ -417,11 +478,11 @@ episode.
   Report descriptors are only fetched during enumeration, so this hides all
   device-to-host HID traffic in captures started with the device already
   connected; `--show-keystrokes` reveals it, and `dump` labels the reason. A
-  device with no configuration descriptor in the capture is not recognised as
+  device with no configuration descriptor in the capture is not recognized as
   HID and is not filtered. Treat the filter as a safety net, not a guarantee:
   review output before sharing it.
 - **Injected descriptors can carry the wrong device address.** After a reboot
-  of the PC, `--inject-descriptors` labelled the KB7 as device `3.5` while all
+  of the PC, `--inject-descriptors` labeled the KB7 as device `3.5` while all
   of its traffic came from `3.4`. `summary` then shows `3.5` with descriptors
   and no traffic, and `3.4` with traffic but "(no device descriptor)", and,
   per the previous point, `3.4` is then not filtered for keystrokes at all.

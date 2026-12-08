@@ -15,7 +15,7 @@ import (
 )
 
 // useTestUninstallKey points setAppsListVersion at a scratch key under HKCU
-// and removes it afterwards.
+// and removes it afterward.
 func useTestUninstallKey(t *testing.T) string {
 	t.Helper()
 	path := fmt.Sprintf(`Software\Commander-uninstall-test-%d-%d`, os.Getpid(), time.Now().UnixNano())

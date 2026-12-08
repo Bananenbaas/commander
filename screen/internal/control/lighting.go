@@ -304,7 +304,7 @@ func (s *Service) deviceLight(args json.RawMessage) (any, error) {
 	} else {
 		out.Reason = reason
 	}
-	if cfg, err := s.d.Load(s.d.Dir); err == nil {
+	if cfg, err := s.load(); err == nil {
 		for _, p := range cfg.Profiles {
 			if p.Number == slot && p.Light != nil {
 				for _, d := range p.Light.States() {

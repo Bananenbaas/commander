@@ -274,7 +274,7 @@ func TestPressedKeys(t *testing.T) {
 	}
 }
 
-// near reports whether a pixel is close to a colour: a JPEG does not keep
+// near reports whether a pixel is close to a color: a JPEG does not keep
 // the exact values.
 func near(got color.Color, want color.RGBA) bool {
 	r, g, b, _ := got.RGBA()
@@ -330,7 +330,7 @@ func TestKeyPictures(t *testing.T) {
 		}
 		for _, p := range c.colored {
 			if !near(at(p), c.field) {
-				t.Errorf("%s: %v is %v, want the field colour", c.name, p, at(p))
+				t.Errorf("%s: %v is %v, want the field color", c.name, p, at(p))
 			}
 		}
 	}

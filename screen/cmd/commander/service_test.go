@@ -15,6 +15,9 @@ import (
 
 const lampService = "logi_lamparray_service"
 
+// padService is the DisplayPad's service in the table.
+const padService = "BaseCampService"
+
 // fakeServices records what the elevated run asks of Windows. No test
 // touches a real service.
 type fakeServices struct {
@@ -44,6 +47,8 @@ func TestParseService(t *testing.T) {
 	}{
 		{[]string{"--service", "off", lampService}, serviceArgs{name: lampService}},
 		{[]string{"--service", "on", lampService}, serviceArgs{on: true, name: lampService}},
+		{[]string{"--service", "off", padService}, serviceArgs{name: padService}},
+		{[]string{"--service", "on", padService}, serviceArgs{on: true, name: padService}},
 	} {
 		got, err := parseService(c.args)
 		if err != nil || got != c.want {
@@ -83,6 +88,17 @@ func TestServiceRunRefusesEverythingElse(t *testing.T) {
 		{`C:\config`, "--service", "off", lampService},
 		{"--service", "off", lampService, `C:\config`},
 		{"--setup", "--service", "off"},
+		{"--service", "off", padService, "extra"},
+		{"--service", "stop", padService},
+		{"--service", "delete", padService},
+		{"--service", padService, "on"},
+		{"--service", "off", "basecampservice"},
+		{"--service", "off", "BASECAMPSERVICE"},
+		{"--service", "off", padService + " "},
+		{"--service", "off", "BaseCamp.Service.exe"},
+		{"--service", "off", "Base Camp service"},
+		{"--service", "off", "displaypad"},
+		{"--service", "on", "g703"},
 	} {
 		if !hasService(args) {
 			t.Errorf("%q is not taken as the service run", args)
@@ -110,21 +126,26 @@ func TestServiceRunRefusesEverythingElse(t *testing.T) {
 func TestServiceRunDoesOneChange(t *testing.T) {
 	for _, c := range []struct {
 		action string
+		name   string
 		fail   error
 		code   int
 	}{
-		{"off", nil, serviceDone},
-		{"on", nil, serviceDone},
-		{"off", errors.New("access denied"), serviceFailed},
-		{"on", errors.New("access denied"), serviceFailed},
+		{"off", lampService, nil, serviceDone},
+		{"on", lampService, nil, serviceDone},
+		{"off", lampService, errors.New("access denied"), serviceFailed},
+		{"on", lampService, errors.New("access denied"), serviceFailed},
+		{"off", padService, nil, serviceDone},
+		{"on", padService, nil, serviceDone},
+		{"off", padService, errors.New("access denied"), serviceFailed},
+		{"on", padService, errors.New("access denied"), serviceFailed},
 	} {
 		f := &fakeServices{fail: c.fail}
-		code := runService([]string{"--service", c.action, lampService}, winsvc.Control{Backend: f})
+		code := runService([]string{"--service", c.action, c.name}, winsvc.Control{Backend: f})
 		if code != c.code {
-			t.Errorf("%s (%v): code %d, want %d", c.action, c.fail, code, c.code)
+			t.Errorf("%s %s (%v): code %d, want %d", c.action, c.name, c.fail, code, c.code)
 		}
-		if want := []string{c.action + " " + lampService}; !reflect.DeepEqual(f.calls, want) {
-			t.Errorf("%s: Windows got %v, want %v", c.action, f.calls, want)
+		if want := []string{c.action + " " + c.name}; !reflect.DeepEqual(f.calls, want) {
+			t.Errorf("%s %s: Windows got %v, want %v", c.action, c.name, f.calls, want)
 		}
 	}
 	if serviceDone != 0 || serviceFailed == 0 || serviceBadArgs == 0 || serviceFailed == serviceBadArgs {

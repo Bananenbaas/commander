@@ -107,3 +107,18 @@ func TestBatteryNotFound(t *testing.T) {
 		})
 	}
 }
+
+// A read of the mouse for the window hands its battery level to OnBattery,
+// so the battery in the notification area knows it too.
+func TestReadReportsTheBattery(t *testing.T) {
+	o := mousetest.Owner(t, measured(t))
+	var got []mouse.Battery
+	o.OnBattery = func(b mouse.Battery) { got = append(got, b) }
+	r, err := o.Read()
+	if err != nil || r.Battery != 100 {
+		t.Fatalf("read: battery %d, %v", r.Battery, err)
+	}
+	if len(got) != 1 || got[0] != (mouse.Battery{Percent: 100}) {
+		t.Fatalf("reported %+v, want one level of 100", got)
+	}
+}

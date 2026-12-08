@@ -204,7 +204,7 @@ func TestDisplayPadFollowsTheKB7(t *testing.T) {
 	sw.SetLead(gameswitch.LeadKB7)
 	kb.events <- proto.ProfileChanged{Profile: 3}
 	h.shows("DayZ's pictures", before, 8)
-	if p, ok := sw.Get(); !ok || p != (gameswitch.Pick{Name: "DayZ", By: gameswitch.ByKB7}) {
+	if p, ok := sw.Get(); !ok || p.Name != "DayZ" || p.By != gameswitch.ByKB7 || p.File == "" {
 		t.Fatalf("switch %+v %v", p, ok)
 	}
 	// A profile no game profile uses changes nothing else.
@@ -254,7 +254,7 @@ func TestSwitchGameStepAllDevicesFollow(t *testing.T) {
 	h.until("the KB7 on Desktop's profile", func() bool {
 		return slices.Equal(kb.sent(), []string{"fresh 0", "switch 2", "switch 0"})
 	})
-	if p, ok := sw.Get(); !ok || p != (gameswitch.Pick{Name: "Desktop", By: gameswitch.ByButton}) {
+	if p, ok := sw.Get(); !ok || p != (gameswitch.Pick{Desktop: true, Name: "Desktop", By: gameswitch.ByButton}) {
 		t.Fatalf("switch %+v %v", p, ok)
 	}
 }

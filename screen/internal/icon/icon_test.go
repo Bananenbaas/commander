@@ -20,7 +20,7 @@ func TestDrawSizes(t *testing.T) {
 	}
 }
 
-func TestDrawColours(t *testing.T) {
+func TestDrawColors(t *testing.T) {
 	for _, s := range Sizes {
 		img := Draw(s, false)
 		at := func(fx, fy float64) (r, g, b, a uint8) {
@@ -31,7 +31,7 @@ func TestDrawColours(t *testing.T) {
 			t.Errorf("size %d: corner alpha %d, want 0", s, a)
 		}
 		if r, g, b, a := at(0.5, 0.57); !(a == 255 && r > g && g > b) {
-			t.Errorf("size %d: visor centre %d,%d,%d,%d not amber", s, r, g, b, a)
+			t.Errorf("size %d: visor center %d,%d,%d,%d not amber", s, r, g, b, a)
 		}
 		if r, _, b, a := at(0.33, 0.40); !(a == 255 && b > r) {
 			t.Errorf("size %d: dome %d,_,%d,%d not blue", s, r, b, a)
@@ -55,7 +55,7 @@ func TestDrawFailed(t *testing.T) {
 }
 
 // The tray icon has no tile: left of the helmet it is clear where the window
-// icon has its tile. It is larger: the visor is still amber at the centre.
+// icon has its tile. It is larger: the visor is still amber at the center.
 func TestDrawTrayHasNoTile(t *testing.T) {
 	for _, s := range Sizes {
 		x, y := s*8/100, s*40/100
@@ -73,7 +73,7 @@ func TestDrawTrayHasNoTile(t *testing.T) {
 }
 
 // red reports whether c is the red of the dot or of the lamp, whose light
-// centre is pink: green and blue alike and well below red. The orange of the
+// center is pink: green and blue alike and well below red. The orange of the
 // antenna ball has far more green than blue.
 func red(c color.NRGBA) bool {
 	g, b := int(c.G), int(c.B)

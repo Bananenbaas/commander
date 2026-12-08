@@ -63,7 +63,7 @@ func TestTipWithoutTheKB7(t *testing.T) {
 }
 
 // TestBatteryTrayWithoutTheKB7: the tooltip the tray gets follows the
-// switch, also when only the batteries change afterwards.
+// switch, also when only the batteries change afterward.
 func TestBatteryTrayWithoutTheKB7(t *testing.T) {
 	b, f := newTestBatteryTray("")
 	b.attach(f)

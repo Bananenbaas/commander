@@ -58,9 +58,14 @@ func SaveSides(dir string, sides []Side) (SidesResult, error) {
 	if err != nil {
 		return SidesResult{}, err
 	}
-	layouts, err := readLayouts(abs)
-	if err != nil {
-		return SidesResult{}, err
+	// Only a save with buttons of the KB7 rewrites the folder.
+	var v *view
+	for _, sd := range sides {
+		if sd.Pad == "" && v == nil {
+			if v, err = openView(abs, viewOpts{rewrite: true}); err != nil {
+				return SidesResult{}, err
+			}
+		}
 	}
 	type kb7Side struct {
 		i    int
@@ -98,7 +103,7 @@ func SaveSides(dir string, sides []Side) (SidesResult, error) {
 			res.Versions[i] = PadButtonsVersion(f)
 			continue
 		}
-		saved, err := pickLayout(abs, layouts, sd.Slot)
+		saved, err := v.kb7File(sd.Slot)
 		if err != nil {
 			return SidesResult{}, err
 		}
@@ -129,43 +134,17 @@ func SaveSides(dir string, sides []Side) (SidesResult, error) {
 			return otherFile(err)
 		}
 		for _, k := range kb7 {
-			data, err := k.file.Encode()
+			data, err := encodeKB7(k.rel, k.file)
 			if err != nil {
 				return SidesResult{}, err
 			}
 			writes = append(writes, Write{Rel: k.rel, Data: data})
 		}
-		cfg, err := layout.LoadWith(abs, asFiles(writes))
+		cfg, err := layout.LoadWith(abs, v.files(writes))
 		if err != nil {
 			return SidesResult{}, refuse(err)
 		}
-		for _, p := range cfg.Profiles {
-			res.Migrated = res.Migrated || p.SwitchWhenRunning != ""
-		}
-		if res.Migrated {
-			files := map[string]*layout.File{}
-			for _, l := range layouts {
-				if l.file != nil {
-					files[l.rel] = l.file
-				}
-			}
-			for _, k := range kb7 {
-				files[k.rel] = k.file
-			}
-			migration, err := Migration(cfg, files)
-			if err != nil {
-				return SidesResult{}, err
-			}
-			for _, w := range writes {
-				if fileBytes(migration, w.Rel) == nil {
-					migration = append(migration, w)
-				}
-			}
-			writes = migration
-			if cfg, err = layout.LoadWith(abs, asFiles(writes)); err != nil {
-				return SidesResult{}, refuse(err)
-			}
-		}
+		res.Migrated = v.migrated()
 		n, err := apply.CheckPictures(cfg)
 		if err != nil {
 			return SidesResult{}, refuse(err)
@@ -173,21 +152,14 @@ func SaveSides(dir string, sides []Side) (SidesResult, error) {
 		if n > ledger.MaxSlot {
 			return SidesResult{}, fmt.Errorf("The KB7 holds %d different pictures; this would be %d.", ledger.MaxSlot, n)
 		}
-		old, oldErr := layout.Load(abs)
+		res.Change = v.change()
 		for _, k := range kb7 {
 			final, err := layout.DecodeFile(fileBytes(writes, k.rel))
 			if err != nil {
 				return SidesResult{}, err
 			}
 			res.Versions[k.i] = ButtonsVersion(final)
-			var oldP *layout.Profile
-			if oldErr == nil {
-				oldP = profileOf(old, k.slot)
-			}
-			res.Change = max(res.Change, Decide(oldP, profileOf(cfg, k.slot)))
-		}
-		if res.Migrated && res.Change < Reload {
-			res.Change = Reload
+			res.Change = max(res.Change, Decide(profileOf(v.cfg, k.slot), profileOf(cfg, k.slot)))
 		}
 	}
 	if len(padWrites) > 0 {
@@ -197,6 +169,11 @@ func SaveSides(dir string, sides []Side) (SidesResult, error) {
 		res.Pad = true
 	}
 	writes = append(writes, padWrites...)
+	if v != nil && v.rw != nil {
+		if err := v.rw.commit(abs, &res.Result); err != nil {
+			return res, err
+		}
+	}
 	if err := commitAll(abs, writes, &res.Result); err != nil {
 		return res, err
 	}

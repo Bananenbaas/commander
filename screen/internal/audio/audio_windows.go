@@ -65,7 +65,7 @@ type winSession struct {
 	seen   bool   // listed by the latest enumeration
 }
 
-// openEngine initialises COM (multithreaded) on the calling thread, which
+// openEngine initializes COM (multithreaded) on the calling thread, which
 // the caller keeps for the engine, and starts listening for changes of the
 // output devices. A missing device is not an error here: it is ErrNoDevice
 // from the calls until one appears.

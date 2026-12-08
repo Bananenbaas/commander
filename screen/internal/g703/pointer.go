@@ -10,7 +10,7 @@ import (
 
 // stepMark is the base of a step word in a DPI list: a word above it is the
 // step (the word minus stepMark), as libratbag reads the list
-// (hidpp20_adjustable_dpi_get_dpi_list in src/hidpp20.c, MIT licence).
+// (hidpp20_adjustable_dpi_get_dpi_list in src/hidpp20.c, MIT license).
 const stepMark = 0xe000
 
 // DPIChoices is what the mouse offers: a list, or a range with a step.

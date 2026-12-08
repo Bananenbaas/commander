@@ -105,7 +105,7 @@ func TestTitleIsPlacedOnThePreview(t *testing.T) {
 		}
 	}
 	css := page(t, "app.css")
-	for _, want := range []string{".bpreview.pad { width: 204px; aspect-ratio: 1 / 1; background: #000; }", "touch-action: none;"} {
+	for _, want := range []string{".bpreview.pad { width: 182px; aspect-ratio: 1 / 1; background: #000; }", "touch-action: none;"} {
 		if !strings.Contains(css, want) {
 			t.Errorf("app.css lacks %s", want)
 		}

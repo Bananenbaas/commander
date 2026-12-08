@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -54,7 +55,7 @@ func TestDecide(t *testing.T) {
 		{"confirm", func(p *layout.Profile) { p.Buttons[0].Confirm = time.Second }, Reload},
 		{"state", func(p *layout.Profile) { p.Buttons[2].State = "quantum" }, Reload},
 		{"title", func(p *layout.Profile) { p.Buttons[0].Title = "Wheels" }, Apply},
-		{"colour", func(p *layout.Profile) { p.Buttons[0].Color = color.NRGBA{B: 0xFF, A: 0xFF} }, Apply},
+		{"color", func(p *layout.Profile) { p.Buttons[0].Color = color.NRGBA{B: 0xFF, A: 0xFF} }, Apply},
 		{"symbol", func(p *layout.Profile) { p.Buttons[0].Symbol = "s.png" }, Apply},
 		{"picture", func(p *layout.Profile) { p.Buttons[2].Picture = "q.png" }, Apply},
 		{"label", func(p *layout.Profile) { p.Buttons[0].Label = "WHEELS" }, Apply},
@@ -142,7 +143,60 @@ action = ["open https://example.org", "wait 600ms", "LCtrl+H"]
 const handDesk = "profile = 0\n[[button]]\npage = 1\nposition = 0\ntitle = \"Mail\"\naction = [\"A\"]\n"
 
 func handFolder(t *testing.T) string {
-	return folder(t, map[string]string{"kb7-desk.toml": handDesk, "kb7-sc.toml": handSC})
+	return folder(t, perGame(map[string]string{"kb7-desk.toml": handDesk, "kb7-sc.toml": handSC}))
+}
+
+// The KB7 files of the layouts of handFolder.
+const (
+	scRel   = "kb7/profiles/kb7-sc.toml"
+	deskRel = "kb7/profiles/desktop.toml"
+)
+
+var (
+	layoutProfile = regexp.MustCompile(`(?m)^profile = (\d)\n`)
+	layoutName    = regexp.MustCompile(`(?m)^name = "([^"]*)".*\n`)
+)
+
+// kb7Part is a layout without its profile and name: what a KB7 file of a
+// game profile holds.
+func kb7Part(s string) string {
+	head, rest := s, ""
+	if i := strings.Index(s, "\n["); i >= 0 {
+		head, rest = s[:i+1], s[i+1:]
+	}
+	return layoutName.ReplaceAllString(layoutProfile.ReplaceAllString(head, ""), "") + rest
+}
+
+// perGame turns layouts in the root of files into the same folder kept per
+// game profile: profile 0 is Desktop's, each other layout belongs to a game
+// profile without a program, named after the layout's name (else its file).
+// Other files stay as they are.
+func perGame(files map[string]string) map[string]string {
+	out := map[string]string{}
+	for rel, data := range files {
+		m := layoutProfile.FindStringSubmatch(data)
+		if strings.Contains(rel, "/") || !strings.HasSuffix(rel, ".toml") || m == nil {
+			out[rel] = data
+			continue
+		}
+		stem := strings.TrimSuffix(rel, ".toml")
+		name := stem
+		head := data
+		if i := strings.Index(data, "\n["); i >= 0 {
+			head = data[:i]
+		}
+		if n := layoutName.FindStringSubmatch(head); n != nil && n[1] != "" {
+			name = n[1]
+		}
+		if m[1] == "0" {
+			stem = "desktop"
+			out["games/desktop.toml"] = "[devices]\nkb7 = 0\n"
+		} else {
+			out["games/"+stem+".toml"] = fmt.Sprintf("name = %q\n[devices]\nkb7 = %s\n", name, m[1])
+		}
+		out["kb7/profiles/"+stem+".toml"] = kb7Part(data)
+	}
+	return out
 }
 
 // buttonsOf returns the buttons of the layout file rel and their version.
@@ -193,14 +247,14 @@ func snapshot(t *testing.T, dir string) map[string]string {
 func TestSaveButtons(t *testing.T) {
 	dir := handFolder(t)
 	before := mustLoad(t, dir)
-	buttons, base := buttonsOf(t, dir, "kb7-sc.toml")
+	buttons, base := buttonsOf(t, dir, scRel)
 	buttons[1].Title = "Afterburner"
 
 	res, err := SaveButtons(dir, 1, base, buttons)
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "kb7-sc.toml"))
+	data, err := os.ReadFile(filepath.Join(dir, scRel))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,10 +274,10 @@ func TestSaveButtons(t *testing.T) {
 	if res.Migrated {
 		t.Error("Migrated without any switch_when_running")
 	}
-	if len(res.Backups) != 1 || !strings.HasPrefix(res.Backups[0], "backup/kb7-sc-") {
+	if len(res.Backups) != 1 || !strings.HasPrefix(res.Backups[0], "backup/kb7-profiles-kb7-sc-") {
 		t.Fatalf("Backups = %v", res.Backups)
 	}
-	if b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(res.Backups[0]))); err != nil || string(b) != handSC {
+	if b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(res.Backups[0]))); err != nil || string(b) != kb7Part(handSC) {
 		t.Fatalf("backup does not hold the original (%v)", err)
 	}
 
@@ -239,7 +293,7 @@ func TestSaveButtons(t *testing.T) {
 	if !reflect.DeepEqual(before.Profiles, after.Profiles) {
 		t.Errorf("profiles differ beyond the title:\nbefore %+v\nafter  %+v", before.Profiles, after.Profiles)
 	}
-	if desk, _ := os.ReadFile(filepath.Join(dir, "kb7-desk.toml")); string(desk) != handDesk {
+	if desk, _ := os.ReadFile(filepath.Join(dir, deskRel)); string(desk) != kb7Part(handDesk) {
 		t.Error("the other layout was rewritten")
 	}
 }
@@ -296,8 +350,8 @@ func TestSaveButtonsRefuses(t *testing.T) {
 		}
 		return bs
 	}
-	badColour := func(t *testing.T, dir string) []layout.FileButton {
-		bs, _ := buttonsOf(t, dir, "kb7-sc.toml")
+	badColor := func(t *testing.T, dir string) []layout.FileButton {
+		bs, _ := buttonsOf(t, dir, scRel)
 		bs[1].Color = "red"
 		return bs
 	}
@@ -311,7 +365,7 @@ func TestSaveButtonsRefuses(t *testing.T) {
 	}{
 		{"stale version", handFolder, 1, true,
 			func(t *testing.T, dir string) []layout.FileButton {
-				bs, _ := buttonsOf(t, dir, "kb7-sc.toml")
+				bs, _ := buttonsOf(t, dir, scRel)
 				return bs
 			},
 			func(t *testing.T, err error) {
@@ -319,22 +373,26 @@ func TestSaveButtonsRefuses(t *testing.T) {
 					t.Fatalf("err = %v, want ErrChanged", err)
 				}
 			}},
-		{"bad colour", handFolder, 1, false, badColour, func(t *testing.T, err error) {
+		{"bad color", handFolder, 1, false, badColor, func(t *testing.T, err error) {
 			var be *ButtonError
 			if !errors.As(err, &be) || be.Page != 1 || be.Position != 1 || be.Err.Field != "color" {
 				t.Fatalf("err = %#v, want a ButtonError for page 1 position 1, field color", err)
 			}
 		}},
-		{"bad colour before migrating", func(t *testing.T) string {
+		{"bad color before migrating", func(t *testing.T) string {
 			return migrationFolder(t, map[string]string{"kb7-sc.toml": "profile = 3\n[[button]]\npage = 1\nposition = 0\naction = [\"A\"]\n[[button]]\npage = 1\nposition = 1\naction = [\"A\"]\n"})
-		}, 3, false, badColour, func(t *testing.T, err error) {
+		}, 3, false, func(t *testing.T, dir string) []layout.FileButton {
+			bs, _ := buttonsOf(t, dir, "kb7-sc.toml")
+			bs[1].Color = "red"
+			return bs
+		}, func(t *testing.T, err error) {
 			var be *ButtonError
 			if !errors.As(err, &be) || be.Err.Field != "color" {
 				t.Fatalf("err = %v, want a ButtonError for color", err)
 			}
 		}},
 		{"duplicate position", handFolder, 1, false, func(t *testing.T, dir string) []layout.FileButton {
-			bs, _ := buttonsOf(t, dir, "kb7-sc.toml")
+			bs, _ := buttonsOf(t, dir, scRel)
 			bs[1].Position = 0
 			return bs
 		}, func(t *testing.T, err error) {
@@ -344,16 +402,16 @@ func TestSaveButtonsRefuses(t *testing.T) {
 			}
 		}},
 		{"another layout has an error", func(t *testing.T) string {
-			return folder(t, map[string]string{
+			return folder(t, perGame(map[string]string{
 				"kb7-sc.toml":  handSC,
 				"kb7-bad.toml": "profile = 2\n[[button]]\npage = 1\nposition = 0\ncolor = \"red\"\naction = [\"A\"]\n",
-			})
+			}))
 		}, 1, false, func(t *testing.T, dir string) []layout.FileButton {
-			bs, _ := buttonsOf(t, dir, "kb7-sc.toml")
+			bs, _ := buttonsOf(t, dir, scRel)
 			return bs
 		},
 			func(t *testing.T, err error) {
-				want := `kb7-bad.toml has an error, fix it first: kb7-bad.toml: page 1 position 0: color must be #RRGGBB or #RRGGBBAA, got "red"`
+				want := `kb7/profiles/kb7-bad.toml has an error, fix it first: kb7/profiles/kb7-bad.toml: page 1 position 0: color must be #RRGGBB or #RRGGBBAA, got "red"`
 				var be *ButtonError
 				if err == nil || err.Error() != want || errors.As(err, &be) {
 					t.Fatalf("err = %v, want %q", err, want)
@@ -365,9 +423,9 @@ func TestSaveButtonsRefuses(t *testing.T) {
 			}
 		}},
 		{"picture that does not render", func(t *testing.T) string {
-			return folder(t, map[string]string{"kb7-sc.toml": handSC, "pictures/bad.png": "not a PNG"})
+			return folder(t, perGame(map[string]string{"kb7-sc.toml": handSC, "pictures/bad.png": "not a PNG"}))
 		}, 1, false, func(t *testing.T, dir string) []layout.FileButton {
-			bs, _ := buttonsOf(t, dir, "kb7-sc.toml")
+			bs, _ := buttonsOf(t, dir, scRel)
 			bs[2].Picture = "pictures/bad.png"
 			return bs
 		}, func(t *testing.T, err error) {
@@ -387,9 +445,8 @@ func TestSaveButtonsRefuses(t *testing.T) {
 			dir := c.dir(t)
 			base := "0000000000000000"
 			if !c.stale {
-				for _, n := range names(t, dir) {
-					data, _ := os.ReadFile(filepath.Join(dir, n))
-					if f, err := layout.DecodeFile(data); err == nil && f.Profile == int(c.slot) {
+				if _, data, err := LayoutFile(dir, c.slot); err == nil {
+					if f, err := layout.DecodeFile(data); err == nil {
 						base = ButtonsVersion(f)
 					}
 				}
@@ -473,9 +530,9 @@ func TestSaveButtonsFirstWriteFails(t *testing.T) {
 	}
 }
 
-func stack(t *testing.T, colour string) *light.Stack {
+func stack(t *testing.T, color string) *light.Stack {
 	t.Helper()
-	st, err := light.Build(light.Config{Layers: []light.LayerConfig{{Effect: "static", Settings: map[string]any{"color": colour}}}})
+	st, err := light.Build(light.Config{Layers: []light.LayerConfig{{Effect: "static", Settings: map[string]any{"color": color}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -497,8 +554,8 @@ func TestDecideLighting(t *testing.T) {
 		{"nothing changed", base(solid()), base(solid()), NoChange},
 		{"light changed, no stored light", base(nil), &layout.Profile{Number: 1, Light: stack(t, "#0000FF")}, Apply},
 		{"light changed, stored still", base(still()), &layout.Profile{Number: 1, Light: stack(t, "#0000FF"), StoredLight: still()}, Apply},
-		{"light changed, stored colour", base(solid()), &layout.Profile{Number: 1, Light: stack(t, "#0000FF"), StoredLight: solid()}, Reload},
-		{"light removed, stored colour", base(solid()), &layout.Profile{Number: 1, StoredLight: solid()}, Reload},
+		{"light changed, stored color", base(solid()), &layout.Profile{Number: 1, Light: stack(t, "#0000FF"), StoredLight: solid()}, Reload},
+		{"light removed, stored color", base(solid()), &layout.Profile{Number: 1, StoredLight: solid()}, Reload},
 		{"stored brightness changed", base(still()), base(&layout.StoredLight{Brightness: 80}), Apply},
 	}
 	for _, c := range cases {
@@ -537,13 +594,13 @@ func TestSaveProfileVersionsPerSection(t *testing.T) {
 
 	t.Run("lighting with a stale buttons version", func(t *testing.T) {
 		dir := handFolder(t)
-		f := fileOf(t, dir, "kb7-sc.toml")
+		f := fileOf(t, dir, scRel)
 		bases := map[string]string{"buttons": "0000000000000000", "light": LightVersion(f)}
 		res, err := SaveProfile(dir, 1, bases, Edit{Light: lightPtr(blue)})
 		if err != nil {
 			t.Fatal(err)
 		}
-		saved := fileOf(t, dir, "kb7-sc.toml")
+		saved := fileOf(t, dir, scRel)
 		if res.Version != LightVersion(saved) {
 			t.Errorf("Version = %q, want the lighting version %q", res.Version, LightVersion(saved))
 		}
@@ -554,26 +611,26 @@ func TestSaveProfileVersionsPerSection(t *testing.T) {
 			t.Error("the buttons version changed in a lighting save")
 		}
 		if res.Change != Reload {
-			t.Errorf("Change = %v, want reload (the profile has a stored colour)", res.Change)
+			t.Errorf("Change = %v, want reload (the profile has a stored color)", res.Change)
 		}
 	})
 
 	t.Run("buttons with a stale lighting version", func(t *testing.T) {
 		dir := handFolder(t)
-		f := fileOf(t, dir, "kb7-sc.toml")
+		f := fileOf(t, dir, scRel)
 		f.Buttons[1].Title = "Afterburner"
-		bases := map[string]string{"buttons": ButtonsVersion(fileOf(t, dir, "kb7-sc.toml")), "light": "0000000000000000"}
+		bases := map[string]string{"buttons": ButtonsVersion(fileOf(t, dir, scRel)), "light": "0000000000000000"}
 		if _, err := SaveProfile(dir, 1, bases, Edit{Buttons: &f.Buttons}); err != nil {
 			t.Fatal(err)
 		}
-		if got := fileOf(t, dir, "kb7-sc.toml").Buttons[1].Title; got != "Afterburner" {
+		if got := fileOf(t, dir, scRel).Buttons[1].Title; got != "Afterburner" {
 			t.Errorf("title = %q", got)
 		}
 	})
 
 	t.Run("stale lighting version", func(t *testing.T) {
 		dir := handFolder(t)
-		f := fileOf(t, dir, "kb7-sc.toml")
+		f := fileOf(t, dir, scRel)
 		before := snapshot(t, dir)
 		bases := map[string]string{"buttons": ButtonsVersion(f), "light": "0000000000000000"}
 		if _, err := SaveProfile(dir, 1, bases, Edit{Light: lightPtr(blue)}); !errors.Is(err, ErrChanged) {
@@ -607,7 +664,7 @@ func TestSaveProfileVersionsPerSection(t *testing.T) {
 
 func TestSaveProfileLightError(t *testing.T) {
 	dir := handFolder(t)
-	f := fileOf(t, dir, "kb7-sc.toml")
+	f := fileOf(t, dir, scRel)
 	before := snapshot(t, dir)
 	wave := &layout.FileLight{Layers: []map[string]any{
 		{"effect": "wave", "colors": []string{"#FF0000"}},
@@ -618,7 +675,7 @@ func TestSaveProfileLightError(t *testing.T) {
 	if !errors.As(err, &le) || le.Layer != 1 || le.Setting != "colors" {
 		t.Fatalf("err = %#v, want a LightError for layer 1, setting colors", err)
 	}
-	if want := "light.layer 1: wave: wave: colors: needs at least two colours"; err.Error() != want {
+	if want := "light.layer 1: wave: wave: colors: needs at least two colors"; err.Error() != want {
 		t.Errorf("err = %q, want %q", err, want)
 	}
 	if res.Written {
@@ -630,8 +687,8 @@ func TestSaveProfileLightError(t *testing.T) {
 
 	// An error about the lighting as a whole.
 	off := &layout.FileLight{Layers: []map[string]any{{"effect": "static", "color": "#FF0000", "enabled": false}}}
-	dir = folder(t, map[string]string{"kb7-sc.toml": noState})
-	f = fileOf(t, dir, "kb7-sc.toml")
+	dir = folder(t, perGame(map[string]string{"kb7-sc.toml": noState}))
+	f = fileOf(t, dir, scRel)
 	_, err = SaveProfile(dir, 1, map[string]string{"light": LightVersion(f)}, Edit{Light: lightPtr(off)})
 	if !errors.As(err, &le) || le.Layer != 0 || le.Setting != "" {
 		t.Fatalf("err = %#v, want a LightError for the lighting as a whole", err)
@@ -653,14 +710,14 @@ func TestSaveProfileLightError(t *testing.T) {
 }
 
 func TestSaveProfileRemovesLight(t *testing.T) {
-	dir := folder(t, map[string]string{"kb7-sc.toml": noState})
-	f := fileOf(t, dir, "kb7-sc.toml")
+	dir := folder(t, perGame(map[string]string{"kb7-sc.toml": noState}))
+	f := fileOf(t, dir, scRel)
 	var none *layout.FileLight
 	res, err := SaveProfile(dir, 1, map[string]string{"light": LightVersion(f)}, Edit{Light: &none})
 	if err != nil {
 		t.Fatal(err)
 	}
-	saved := fileOf(t, dir, "kb7-sc.toml")
+	saved := fileOf(t, dir, scRel)
 	if saved.Light != nil {
 		t.Errorf("[light] kept: %+v", saved.Light)
 	}
@@ -700,9 +757,9 @@ action = ["A"]
 `
 
 func TestSaveProfileUnchangedLight(t *testing.T) {
-	dir := folder(t, map[string]string{"kb7-light.toml": handLight})
+	dir := folder(t, perGame(map[string]string{"kb7-light.toml": handLight}))
 	before := mustLoad(t, dir)
-	f := fileOf(t, dir, "kb7-light.toml")
+	f := fileOf(t, dir, "kb7/profiles/kb7-light.toml")
 	decoded := f.Light
 	res, err := SaveProfile(dir, 2, map[string]string{"light": LightVersion(f)}, Edit{Light: &decoded})
 	if err != nil {
@@ -711,7 +768,7 @@ func TestSaveProfileUnchangedLight(t *testing.T) {
 	if res.Change != NoChange {
 		t.Errorf("Change = %v, want none", res.Change)
 	}
-	saved := fileOf(t, dir, "kb7-light.toml")
+	saved := fileOf(t, dir, "kb7/profiles/kb7-light.toml")
 	if !reflect.DeepEqual(saved.Light, f.Light) {
 		t.Errorf("[light] changed:\nbefore %#v\nafter  %#v", f.Light, saved.Light)
 	}
@@ -756,7 +813,7 @@ func TestSaveLeavesTheDefaultsFolderAlone(t *testing.T) {
 		t.Fatalf("%d files in defaults/, want the sixteen tables, defaults.toml and rest: %v", len(before), keys(before))
 	}
 
-	buttons, base := buttonsOf(t, dir, "kb7-sc.toml")
+	buttons, base := buttonsOf(t, dir, scRel)
 	buttons[1].Title = "Afterburner"
 	res, err := SaveButtons(dir, 1, base, buttons)
 	if err != nil {
@@ -765,7 +822,7 @@ func TestSaveLeavesTheDefaultsFolderAlone(t *testing.T) {
 	if res.Change != Apply {
 		t.Errorf("Change = %v, want apply", res.Change)
 	}
-	if rel, _, err := LayoutFile(dir, 0); err != nil || rel != "kb7-desk.toml" {
+	if rel, _, err := LayoutFile(dir, 0); err != nil || rel != deskRel {
 		t.Errorf("LayoutFile(0) = %q, %v", rel, err)
 	}
 	if got := mustLoad(t, dir).Profiles[1].Buttons[1].Title; got != "Afterburner" {

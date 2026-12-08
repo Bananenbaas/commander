@@ -116,9 +116,9 @@
     return { w: f.w * s, h: f.h * s };
   }
 
-  // clampCentre keeps the point shown at the centre where the picture
-  // leaves no empty edge Fit would not leave (picture.ClampCentre).
-  function clampCentre(at, size, space) {
+  // clampCenter keeps the point shown at the center where the picture
+  // leaves no empty edge Fit would not leave (picture.ClampCenter).
+  function clampCenter(at, size, space) {
     if (size <= space || size <= 0) {
       return 0.5;
     }
@@ -126,22 +126,22 @@
     return Math.max(half, Math.min(1 - half, at));
   }
 
-  // cropCentre is the point of the picture shown at the centre, as drawn.
-  function cropCentre(f, zoom, x, y) {
+  // cropCenter is the point of the picture shown at the center, as drawn.
+  function cropCenter(f, zoom, x, y) {
     var size = cropSize(f, zoom);
     return {
-      x: clampCentre(typeof x === "number" ? x : 0.5, size.w, f.spaceW),
-      y: clampCentre(typeof y === "number" ? y : 0.5, size.h, f.spaceH)
+      x: clampCenter(typeof x === "number" ? x : 0.5, size.w, f.spaceW),
+      y: clampCenter(typeof y === "number" ? y : 0.5, size.h, f.spaceH)
     };
   }
 
-  // cropMove is the centre after the picture moved dx, dy pixels of its
-  // space, from the centre from.
+  // cropMove is the center after the picture moved dx, dy pixels of its
+  // space, from the center from.
   function cropMove(f, zoom, from, dx, dy) {
     var size = cropSize(f, zoom);
     return {
-      x: fraction(clampCentre(from.x - dx / size.w, size.w, f.spaceW)),
-      y: fraction(clampCentre(from.y - dy / size.h, size.h, f.spaceH))
+      x: fraction(clampCenter(from.x - dx / size.w, size.w, f.spaceW)),
+      y: fraction(clampCenter(from.y - dy / size.h, size.h, f.spaceH))
     };
   }
 
@@ -386,7 +386,7 @@
     hasPlace: hasPlace, find: find, newButton: newButton, move: move,
     same: same, sorted: sorted, saveNotes: saveNotes,
     FONTS: FONTS, titlePlace: titlePlace, fraction: fraction, pictureBox: pictureBox,
-    validFrame: validFrame, cropZoom: cropZoom, cropCentre: cropCentre, cropMove: cropMove,
+    validFrame: validFrame, cropZoom: cropZoom, cropCenter: cropCenter, cropMove: cropMove,
     zoomOfStep: zoomOfStep, stepOfZoom: stepOfZoom, fillZoom: fillZoom, ZOOM_STEPS: ZOOM_STEPS,
     CROP_TEXTS: CROP_TEXTS, dragSignal: dragSignal, holdRedraws: holdRedraws,
     KEY_CODES: K.KEY_CODES, KEY_LIST: K.KEY_LIST, keyCap: K.keyCap, keyWords: K.keyWords,
@@ -526,7 +526,13 @@
     // Nodes, made once and kept: a redraw only changes them, so focus and
     // a drag in progress survive.
 
-    var node = el("div", "bedit");
+    // The page is built as stage and dock (docs/design/window-redesign.md):
+    // the tools, the stage with the grid and the selected button's preview,
+    // and the dock of cards with its settings. The stage takes the device's
+    // shape: a tall grid (the KB7's) has the cards beside it, a wide one
+    // (the DisplayPad's) has them under it.
+    var tall = dev.places / dev.columns > dev.columns;
+    var node = el("div", "bedit " + (tall ? "bdev-tall" : "bdev-wide"));
 
     var bar = el("div", "bbar");
     bar.hidden = true;
@@ -540,7 +546,19 @@
     problem.hidden = true;
 
     var work = el("div", "bwork");
-    var left = el("div", "bleft");
+    // The tools: the hint about moving a button and the device's note on
+    // the left, the toggle of the button settings on the right.
+    var tools = el("div", "btools");
+    var toolsText = el("div", "btools-text");
+    var body = el("div", "bbody");
+    // The stage: the page choice and the pictures count over the grid, and
+    // the selected button's preview with what can be done with it.
+    var stage = el("div", "bstage");
+    var stageTop = el("div", "bstage-top");
+    var stageMain = el("div", "bstage-main");
+    var pageLabel = el("span", "label-caps bpage-label", "Page");
+    // The group names itself ("Pages"); the label is for the eye.
+    pageLabel.setAttribute("aria-hidden", "true");
 
     var pageChips = el("div", "chips pages");
     pageChips.setAttribute("role", "group");
@@ -575,19 +593,27 @@
 
     var moveHint = el("p", "note", MOVE_HINT);
 
-    left.appendChild(pageChips);
-    left.appendChild(grid);
-    left.appendChild(moveHint);
-    left.appendChild(pictures);
-    left.appendChild(devLine);
+    toolsText.appendChild(moveHint);
+    toolsText.appendChild(devLine);
+    tools.appendChild(toolsText);
+    stageTop.appendChild(pageLabel);
+    stageTop.appendChild(pageChips);
+    stageTop.appendChild(pictures);
+    // Neither a page to choose nor a pictures count: no row over the grid.
+    stageTop.hidden = pageChips.hidden && pictures.hidden;
+    stageMain.appendChild(grid);
+    stage.appendChild(stageTop);
+    stage.appendChild(stageMain);
 
-    // The edit panel to the right of the grid. panelShow is the one place
-    // that hears of a change of the selected button.
-    var panel = el("div", "bpanel");
-    panel.setAttribute("aria-label", "Selected button");
+    // The dock: the cards of the selected button, beside the stage or under
+    // it. panelShow is the one place that hears of a change of the
+    // selected button.
+    var panel = el("div", "bdock");
 
-    work.appendChild(left);
-    work.appendChild(panel);
+    body.appendChild(stage);
+    body.appendChild(panel);
+    work.appendChild(tools);
+    work.appendChild(body);
     node.appendChild(bar);
     node.appendChild(problem);
     node.appendChild(work);
@@ -783,6 +809,13 @@
       });
     }
 
+    // placeName names a place by its row and its place in the row.
+    function placeName(position) {
+      var row = Math.floor(position / dev.columns) + 1;
+      var col = (position % dev.columns) + 1;
+      return "Row " + row + ", place " + col;
+    }
+
     function drawGrid() {
       grid.setAttribute("aria-label", dev.pages.length > 1 ? "Buttons on page " + ed.page : "Buttons");
       var focusAt = ed.selected >= 0 ? ed.selected : 0;
@@ -791,9 +824,7 @@
         var shown = dev.hasPlace(ed.page, position);
         n.hidden = !shown;
         var b = shown ? current(position) : null;
-        var row = Math.floor(position / dev.columns) + 1;
-        var col = (position % dev.columns) + 1;
-        var where = "Row " + row + ", place " + col;
+        var where = placeName(position);
         // While the user types, the place keeps the look it had.
         var held = b && lookHold && lookHold.page === b.page && lookHold.position === b.position;
         var drawn = b ? pngs[held ? lookHold.key : lookKey(b)] : null;
@@ -904,13 +935,18 @@
 
     var shownPlace = ""; // profile:page:position of the button shown
     var lookMode = "style"; // "style" (Commander style) or "picture" (own picture)
-    var pickBusy = ""; // "symbol", "picture" or "font" while the file dialog is open
+    var pickBusy = ""; // "symbol", "picture", "font" or "step" while a dialog is open
     var pickError = { symbol: "", picture: "", font: "" };
+    // stepPick is the step whose dialog is open, with its call; a dialog
+    // that failed tells it under that step.
+    var stepPick = null;
+    var stepPickError = null;
     var drag = null; // {at, timer} while the title is dragged on the preview
     var rec = null; // the recording that runs: {mode, target}
     var recNoteText = "";
     var stepShape = null;
     var stepRows = [];
+    var stepSel = -1; // the selected step, which shows Up, Down and Remove
     var stateShape = null;
     var lookHold = null; // {page, position, key}: the look a place keeps while typing
     var lookTimer = null;
@@ -968,6 +1004,17 @@
       return sec;
     }
 
+    // card makes a card of the dock with its heading; its head row can
+    // take more beside the heading.
+    function card(title, cls) {
+      var box = el("div", "bcard" + (cls ? " " + cls : ""));
+      var head = el("div", "bcard-head");
+      var h = el("h3", "", title);
+      head.appendChild(h);
+      box.appendChild(head);
+      return { node: box, head: head, title: h };
+    }
+
     function checkbox(id, text) {
       var wrap = el("label", "bcheck");
       var box = el("input");
@@ -977,14 +1024,17 @@
       return { node: wrap, box: box };
     }
 
+    // With no button selected the dock holds one card with the hint.
     var pnone = el("p", "muted");
+    var noneCard = el("div", "bcard bnone");
+    noneCard.appendChild(pnone);
     var form = el("div", "bform");
     var otherErr = errLine(); // errors for fields the panel has no control for
 
-    // The panel's settings fold away with the toggle at its top, and stay
+    // The panel's settings fold away with the toggle in the tools, and stay
     // folded for every button picked until opened again; the window
     // remembers the choice across restarts.
-    var panelBody = el("div", "bpanel-body");
+    var panelBody = panel;
     panelBody.id = "bp-settings-" + dev.id;
     var panelToggle = el("button", "linkbtn bpanel-toggle");
     panelToggle.type = "button";
@@ -1016,9 +1066,21 @@
     });
     var titleErr = errLine();
     titleSec.firstChild.id = "bp-title-head";
+    // The card holds its settings as rows, a label beside its control:
+    // frow makes one, with the controls in its second column.
+    function frow(head) {
+      var r = el("div", "bfrow");
+      var ctl = el("div", "bfctl");
+      for (var i = 1; i < arguments.length; i++) {
+        ctl.appendChild(arguments[i]);
+      }
+      add(r, head, ctl);
+      return r;
+    }
+    var titleRow = frow(titleSec.firstChild, titleIn, titleErr);
 
     // What the button shows: its title, or a value of a plugin, drawn with
-    // the button's colour, title place, size and font. The texts are those
+    // the button's color, title place, size and font. The texts are those
     // of docs/design/plugins.md.
     function plugins() {
       var list = typeof api.plugins === "function" ? api.plugins() : [];
@@ -1079,7 +1141,7 @@
       });
     }
 
-    var showsBox = el("div", "bshows");
+    var showsBox = el("div", "bfrow bshows");
     var showsSeg = el("div", "seg");
     showsSeg.setAttribute("role", "group");
     showsSeg.setAttribute("aria-label", "Shows");
@@ -1109,7 +1171,7 @@
       });
     });
     add(showsSeg, showsTitle, showsValue);
-    add(showsBox, el("h3", "label-caps bhead", "Shows"), showsSeg);
+    add(showsBox, el("h3", "label-caps bhead", "Shows"), add(el("div", "bfctl"), showsSeg));
 
     var valueBox = el("div", "bvalue");
     var pluginLabel = el("label", "label-caps bhead", "Plugin");
@@ -1151,7 +1213,7 @@
     var textHint = el("p", "note", "{value} is replaced by the plugin's value.");
     textHint.id = "bp-ptext-hint";
     var pluginErr = errLine();
-    add(valueBox, pluginLabel, pluginIn, valueLabel, valueIn, textLabel, textIn, textHint, pluginErr);
+    add(valueBox, frow(pluginLabel, pluginIn), frow(valueLabel, valueIn), frow(textLabel, textIn, textHint, pluginErr));
 
     // drawShows shows the choice and the plugin value's fields of b; only
     // on a device whose buttons may show a plugin value (not the KB7).
@@ -1162,7 +1224,7 @@
       showsValue.setAttribute("aria-pressed", on ? "true" : "false");
       // Only a plugin that runs has said which values it has.
       showsValue.disabled = !on && !firstOffering("values");
-      titleIn.hidden = on;
+      titleRow.hidden = on;
       valueBox.hidden = !on;
       if (!on) {
         return;
@@ -1284,7 +1346,7 @@
       placeTitle({ x: fraction(at.x + dx * step / PIC_W), y: fraction(at.y + dy * step / PIC_H) });
     });
 
-    // showMark puts the mark of the title's centre on the preview.
+    // showMark puts the mark of the title's center on the preview.
     function showMark(at) {
       var box = dev.box;
       previewMark.style.left = ((box.x + at.x * box.pw) / box.w * 100) + "%";
@@ -1338,11 +1400,12 @@
         b.font = "";
       });
     });
-    add(fontRow, chooseFontBtn, defaultFont);
+    add(fontRow, fontIn, chooseFontBtn, defaultFont);
     var fontErr = errLine();
 
-    add(titleLook, preview, dragNote, sizeHead, sizeSeg, resetRow, fontHead, fontIn, fontRow, fontErr);
-    add(titleSec, showsBox, titleIn, valueBox, titleErr, titleLook);
+    // The preview, its note and Reset title position stand on the stage;
+    // the size and the font are rows of the card.
+    add(titleLook, frow(sizeHead, sizeSeg), frow(fontHead, fontRow, fontErr));
 
     // drawFonts fills the font list: the built-in fonts, the default as
     // "", and the button's own font file when it has one.
@@ -1400,7 +1463,7 @@
     lookSeg.setAttribute("aria-label", "Look");
     var styleChoice = el("button", "", "Commander style");
     styleChoice.type = "button";
-    var pictureChoice = el("button", "", "Own picture");
+    var pictureChoice = el("button", "", "Custom picture");
     pictureChoice.type = "button";
     styleChoice.addEventListener("click", function () {
       lookMode = "style";
@@ -1423,12 +1486,12 @@
     var styleBox = el("div", "blook");
     var swatches = el("div", "bswatches");
     swatches.setAttribute("role", "group");
-    swatches.setAttribute("aria-label", "Colour");
+    swatches.setAttribute("aria-label", "Color");
     var swatchBtns = PALETTE.map(function (c) {
       var s = el("button", "bswatch");
       s.type = "button";
       s.style.backgroundColor = c;
-      s.setAttribute("aria-label", "Colour " + c);
+      s.setAttribute("aria-label", "Color " + c);
       s.title = c;
       s.addEventListener("click", function () {
         edit("color", function (b) {
@@ -1448,7 +1511,7 @@
         b.color = v;
       });
     });
-    add(anyWrap, anyIn, el("span", "", "Any colour"));
+    add(anyWrap, anyIn, el("span", "", "Any color"));
     swatches.appendChild(anyWrap);
     var colorErr = errLine();
     var symbolText = el("p", "note");
@@ -1464,9 +1527,9 @@
         b.symbol = "";
       });
     });
-    add(symbolRow, chooseSymbol, noSymbol);
+    add(symbolRow, chooseSymbol, noSymbol, symbolText);
     var symbolErr = errLine();
-    add(styleBox, swatches, colorErr, symbolText, symbolRow, symbolErr);
+    add(styleBox, swatches, colorErr, symbolRow, symbolErr);
 
     var pictureBox = el("div", "blook");
     var pictureText = el("p", "note");
@@ -1475,7 +1538,7 @@
     choosePicture.addEventListener("click", function () {
       choose("picture");
     });
-    chooseRow.appendChild(choosePicture);
+    add(chooseRow, choosePicture, pictureText);
     var pictureErr = errLine();
 
     // What part of the own picture shows: the preview has the shape of the
@@ -1483,7 +1546,7 @@
     // a line where its rim starts to hide it), the picture is dragged on it
     // or moved with the arrow keys (a pixel of the space at a time, ten
     // with Shift), and Zoom makes it larger. The picture file stays as it
-    // is; the button keeps the zoom and the point shown at the centre.
+    // is; the button keeps the zoom and the point shown at the center.
     var cropBox = el("div", "bcropbox");
     var cropPreview = el("div", "bpreview bcrop" + (dev.gridClass ? " " + dev.gridClass : ""));
     cropPreview.tabIndex = 0;
@@ -1516,7 +1579,9 @@
     var fillBtn = smallBtn(CROP_TEXTS.fill);
     var resetCrop = smallBtn(CROP_TEXTS.reset);
     add(cropRow, fitBtn, fillBtn, resetCrop);
-    add(cropBox, cropPreview, cropNote, zoomHead, zoomIn, cropRow);
+    // The preview and its note stand on the stage, in the place of the
+    // title's; Zoom, Fit, Fill and Reset picture stay in the card.
+    add(cropBox, zoomHead, zoomIn, cropRow);
 
     // cropFrame is what Commander said of the selected button's picture in
     // its space, or null while it has not drawn it yet.
@@ -1613,7 +1678,7 @@
       if (cropPreview.setPointerCapture) {
         cropPreview.setPointerCapture(e.pointerId);
       }
-      cropDrag = { x0: e.clientX, y0: e.clientY, from: cropCentre(f, b.pictureZoom, b.pictureX, b.pictureY), at: null, timer: null };
+      cropDrag = { x0: e.clientX, y0: e.clientY, from: cropCenter(f, b.pictureZoom, b.pictureX, b.pictureY), at: null, timer: null };
       dragSignal(true);
     });
     cropPreview.addEventListener("pointermove", function (e) {
@@ -1640,12 +1705,13 @@
       }
       e.preventDefault();
       var step = e.shiftKey ? 10 : 1;
-      placePicture(cropMove(f, b.pictureZoom, cropCentre(f, b.pictureZoom, b.pictureX, b.pictureY), dx * step, dy * step));
+      placePicture(cropMove(f, b.pictureZoom, cropCenter(f, b.pictureZoom, b.pictureX, b.pictureY), dx * step, dy * step));
     });
 
     // drawCrop shows the part of the selected button's picture that shows.
     function drawCrop(b, src) {
       cropBox.hidden = !b.picture;
+      cropPreview.hidden = cropNote.hidden = !b.picture;
       if (!b.picture) {
         return;
       }
@@ -1663,22 +1729,25 @@
       resetCrop.disabled = typeof b.pictureZoom !== "number" && typeof b.pictureX !== "number";
     }
 
-    add(pictureBox, el("p", "note", "The title is not drawn on own pictures."), pictureText, chooseRow, cropBox, pictureErr);
-    add(lookSec, lookSeg, styleBox, pictureBox);
+    add(pictureBox, el("p", "note", "The title isn't shown on a custom picture."), chooseRow, cropBox, pictureErr);
     lookSec.firstChild.id = "bp-look-head";
+    // The colors and the symbol, or the own picture, take the card's whole
+    // width under the row of the look, so the colors stay one row.
+    var lookRow = frow(lookSec.firstChild, lookSeg);
 
     // When tapped
-    var stepsSec = section("When tapped");
+    var stepsCard = card("When tapped", "bstepcard");
+    var stepsSec = stepsCard.node;
     var stepList = el("ol", "bsteps");
     var noSteps = el("p", "note", "No steps yet: add one, or record keys.");
     var stepsErr = errLine();
     var stepActs = el("div", "row");
-    var addStepBtn = bigBtn("Add step");
+    var addStepBtn = smallBtn("Add step");
     addStepBtn.setAttribute("aria-expanded", "false");
     addStepBtn.addEventListener("click", function () {
       setMenu(addMenu.hidden);
     });
-    var recordBtn = bigBtn("Record keys");
+    var recordBtn = smallBtn("Record keys");
     recordBtn.addEventListener("click", function () {
       if (rec && rec.mode === "steps") {
         stopRecording(true);
@@ -1702,6 +1771,7 @@
       ["game", "Switch game profile"]
     ].forEach(function (k) {
       var b = smallBtn(k[1]);
+      stepHelp(b, k[0]);
       b.addEventListener("click", function () {
         setMenu(false);
         addStep(k[0]);
@@ -1744,14 +1814,17 @@
       stopRecording(false);
     });
     add(recRow, recPick, recDoneBtn, recCancel);
-    add(recBox, recText, recCaps, recRow);
     var recNote = el("p", "note");
     recNote.hidden = true;
+    // The line about the keys Windows keeps stands in the box of a
+    // recording, where such a key is missed, so the card keeps its room for
+    // the steps.
     var winNote = el("p", "note", "Windows keeps some keys for itself, such as the Windows key combinations and Print Screen; add those with Add step.");
-    add(stepsSec, stepList, noSteps, stepsErr, stepActs, addMenu, recBox, recNote, winNote);
+    add(recBox, recText, recCaps, recRow, winNote);
+    add(stepsSec, stepList, noSteps, stepsErr, stepActs, addMenu, recBox, recNote);
 
     // Options
-    var optSec = section("Options");
+    var optSec = card("Options", "boptcard").node;
     var hold = checkbox("bp-hold", "Hold while touched");
     var holdWhy = el("p", "note");
     var holdErr = errLine();
@@ -1802,29 +1875,52 @@
     });
     var stateErr = errLine();
     add(stateWrap, stateLabel, stateIn, stateErr);
-    add(optSec, hold.node, holdWhy, holdErr, confirmBox.node, confirmWhy, confirmRow, confirmErr, stateWrap);
+    // The two ways to hold stand beside each other where the card allows.
+    var holds = el("div", "bholds");
+    add(holds, add(el("div", "bhold"), hold.node, holdWhy, holdErr), add(el("div", "bhold"), confirmBox.node, confirmWhy, confirmRow, confirmErr));
+    add(optSec, holds, stateWrap);
 
     // Copy to..., Move to... and Delete (saving is the window's own bar)
     var panelActs = el("div", "row bacts");
-    var copyToBtn = bigBtn(COPY_TO);
+    var copyToBtn = smallBtn(COPY_TO);
     copyToBtn.setAttribute("aria-haspopup", "dialog");
     copyToBtn.addEventListener("click", function () {
       openDialog("copy", copyToBtn);
     });
-    var moveToBtn = bigBtn(MOVE_TO);
+    var moveToBtn = smallBtn(MOVE_TO);
     moveToBtn.setAttribute("aria-haspopup", "dialog");
     moveToBtn.addEventListener("click", function () {
       openDialog("move", moveToBtn);
     });
     // Without the window's list of devices there is nowhere to send to.
     copyToBtn.hidden = moveToBtn.hidden = typeof api.targets !== "function";
-    var panelDelete = bigBtn("Delete", "danger");
+    var panelDelete = smallBtn("Delete", "danger");
     panelDelete.addEventListener("click", deleteSelected);
     add(panelActs, copyToBtn, moveToBtn, panelDelete);
 
-    add(form, otherErr, titleSec, lookSec, stepsSec, optSec, panelActs);
-    add(panelBody, pnone, form);
-    add(panel, panelToggle, panelBody);
+    // The stage's part of the selected button: its preview, which shows
+    // the title to drag or, for an own picture, the part that shows; and
+    // beside it or under it, its note, Reset title position, Copy to...,
+    // Move to... and Delete.
+    var selPic = el("div", "bsel-pic");
+    add(selPic, preview, cropPreview);
+    var selActs = el("div", "bsel-acts");
+    add(selActs, dragNote, cropNote, resetRow, panelActs);
+    add(stageMain, selPic, selActs);
+
+    // The card of the selected button: its name with "Selected button"
+    // beside it, and its settings as rows.
+    var selCard = card("", "bselcard");
+    selCard.node.setAttribute("role", "group");
+    selCard.node.setAttribute("aria-labelledby", "bp-sel-name-" + dev.id);
+    selCard.title.id = "bp-sel-name-" + dev.id;
+    selCard.title.className = "bsel-name";
+    selCard.head.appendChild(el("span", "note bsel-tag", "Selected button"));
+    add(form, otherErr, showsBox, titleRow, valueBox, titleLook, lookRow, styleBox, pictureBox);
+    selCard.node.appendChild(form);
+
+    add(panelBody, noneCard, selCard.node, stepsSec, optSec);
+    tools.appendChild(panelToggle);
     drawFold();
 
     // edit changes the selected button: fn changes it in place. The
@@ -1903,7 +1999,7 @@
       api.call("__pickPicture").then(function (res) {
         var path = res && typeof res.path === "string" ? res.path : "";
         if (!path) {
-          return null; // cancelled
+          return null; // canceled
         }
         return api.call("importPicture", { path: path, kind: kind });
       }).then(function (res) {
@@ -1940,7 +2036,7 @@
       });
     }
 
-    // noCrop puts b's own picture back to Fit, centred: the fields left out.
+    // noCrop puts b's own picture back to Fit, centered: the fields left out.
     function noCrop(b) {
       b.pictureZoom = null;
       b.pictureX = null;
@@ -1974,7 +2070,7 @@
       api.call("__pickFont").then(function (res) {
         var path = res && typeof res.path === "string" ? res.path : "";
         if (!path) {
-          return null; // cancelled
+          return null; // canceled
         }
         return api.call("importFont", { path: path });
       }).then(function (res) {
@@ -2027,6 +2123,7 @@
       }
       edit("action", function (b) {
         b.steps.push(step);
+        stepSel = b.steps.length - 1;
       });
       var row = stepRows[stepRows.length - 1];
       if (row && row.first) {
@@ -2040,6 +2137,8 @@
       if (!b || j < 0 || j >= b.steps.length) {
         return;
       }
+      // The moved step stays selected, so its arrows stay under the focus.
+      stepSel = j;
       edit("action", function (x) {
         var s = x.steps[i];
         x.steps[i] = x.steps[j];
@@ -2055,6 +2154,9 @@
     function removeStep(i) {
       edit("action", function (b) {
         b.steps.splice(i, 1);
+        // The step that takes its place is selected, so Remove stays
+        // under the focus.
+        stepSel = Math.min(i, b.steps.length - 1);
       });
       var row = stepRows[Math.min(i, stepRows.length - 1)];
       (row ? row.remove : addStepBtn).focus();
@@ -2167,7 +2269,31 @@
 
     // The steps
 
-    // gameNames are the names of the game profiles a "Switch game profile"
+    // stepHelp gives a step's name, or its choice in the menu of Add step,
+  // the text that says what the step does: it shows on hover and is read
+  // out. The texts stand inside the function, so they are there whenever
+  // it is called.
+  function stepHelp(node, kind) {
+    var help = {
+      keys: "Presses a key or a key combination, as if you typed it.",
+      wait: "Waits this long before the next step.",
+      run: "Starts a program. Arguments are options the program takes, and can stay empty.",
+      open: "Opens a web address, a file or a folder the way Windows does: in your browser, in the program for that file, or in Explorer.",
+      game: "Makes another game profile the active one on every device."
+    };
+    if (Object.prototype.hasOwnProperty.call(help, kind)) {
+      node.title = help[kind];
+      node.classList.add("bstep-help");
+      // A step's name gets a small "?" behind it, which shows that there
+      // is something to read; a choice in the menu is a button already.
+      if (node.tagName !== "BUTTON") {
+        var mark = el("span", "bstep-q", "?");
+        mark.setAttribute("aria-hidden", "true");
+        node.appendChild(mark);
+      }
+    }
+  }
+  // gameNames are the names of the game profiles a "Switch game profile"
     // step can switch to, Desktop first, as the sidebar lists them.
     function gameNames() {
       var list = typeof api.games === "function" ? api.games() : [];
@@ -2190,7 +2316,32 @@
       var num = el("span", "bstep-num", String(i + 1));
       num.setAttribute("aria-hidden", "true");
       var body = el("div", "bstep-body");
-      var row = { node: li, kind: kind, first: null, inputs: {} };
+      var row = { node: li, kind: kind, first: null, inputs: {}, browse: [] };
+      // withBrowse keeps field n together with its small Browse buttons, each
+      // a [text, call] pair, which put the path chosen in a dialog in the
+      // step's field. The buttons stand beside the field, or together under
+      // it when the step is too narrow.
+      function withBrowse(n, field, pairs) {
+        var group = el("span", "bstep-path");
+        var btns = el("span", "bstep-browse");
+        pairs.forEach(function (p) {
+          var b = smallBtn(p[0]);
+          // A press does not focus the button: the focus would select the
+          // step, which narrows it and moves the button away before the
+          // release. The click focuses it instead.
+          b.addEventListener("mousedown", function (e) {
+            e.preventDefault();
+          });
+          b.addEventListener("click", function () {
+            b.focus();
+            browseStep(i, kind, field, p[1]);
+          });
+          row.browse.push({ node: b, text: p[0], call: p[1] });
+          btns.appendChild(b);
+        });
+        add(group, n, btns);
+        return group;
+      }
       function input(cls, label, onInput) {
         var n = el("input", "binput " + cls);
         n.type = "text";
@@ -2208,6 +2359,7 @@
       }
       if (kind === "keys") {
         body.appendChild(el("span", "bstep-what", "Press keys"));
+        stepHelp(body.lastChild, "keys");
         var caps = el("span", "bcaps");
         K.caps(s.keys, caps);
         body.appendChild(caps);
@@ -2220,6 +2372,7 @@
         row.first = change;
       } else if (kind === "wait") {
         body.appendChild(el("span", "bstep-what", "Wait"));
+        stepHelp(body.lastChild, "wait");
         var ms = input("bms", "Wait in milliseconds", function (st, v) {
           var n = Number(v);
           st.waitMs = v.trim() === "" || !isFinite(n) ? 0 : n;
@@ -2234,6 +2387,7 @@
         row.first = ms;
       } else if (kind === "run") {
         body.appendChild(el("span", "bstep-what", "Start a program"));
+        stepHelp(body.lastChild, "run");
         var prog = input("bwide", "Program to start", function (st, v) {
           st.run = v;
         });
@@ -2242,17 +2396,18 @@
           st.args = splitArgs(v);
         });
         args.placeholder = "Arguments, if any";
-        add(body, prog, args);
+        add(body, withBrowse(prog, "run", [["Browse", "__pickProgram"]]), args);
         row.inputs.run = prog;
         row.inputs.args = args;
         row.first = prog;
       } else if (kind === "open") {
         body.appendChild(el("span", "bstep-what", "Open"));
+        stepHelp(body.lastChild, "open");
         var target = input("bwide", "Website, file or folder to open", function (st, v) {
           st.open = v;
         });
         target.placeholder = "A website, file or folder";
-        body.appendChild(target);
+        add(body, withBrowse(target, "open", [["Browse file", "__pickFile"], ["Browse folder", "__pickFolder"]]));
         row.inputs.open = target;
         row.first = target;
       } else if (kind === "plugin") {
@@ -2285,6 +2440,7 @@
         row.first = psel;
       } else if (kind === "game") {
         body.appendChild(el("span", "bstep-what", "Switch game profile"));
+        stepHelp(body.lastChild, "game");
         var gsel = el("select", "binput");
         gsel.setAttribute("aria-label", "Game profile, step " + (i + 1));
         gsel.addEventListener("change", function () {
@@ -2320,13 +2476,82 @@
         removeStep(i);
       });
       add(acts, row.up, row.down, row.remove);
+      row.acts = acts;
       row.err = errLine();
       body.appendChild(row.err);
       add(li, num, body, acts);
+      // A click on the step, or the focus in it, selects it: its Up, Down
+      // and Remove show then, after its own controls in the focus order.
+      function selectStep() {
+        if (stepSel !== i) {
+          stepSel = i;
+          markSteps();
+        }
+      }
+      li.addEventListener("click", selectStep);
+      li.addEventListener("focusin", selectStep);
       if (!row.first) {
         row.first = row.up.disabled ? row.remove : row.up;
       }
       return row;
+    }
+
+    // busy shows a Browse button of step i while its dialog is open, as
+    // Browse on the game profile page does. Its name is what it reads, with
+    // the step, so two steps of the same kind tell their buttons apart.
+    function busy(b, on, text, i) {
+      var shown = on ? "Choosing" : text;
+      b.textContent = shown;
+      b.setAttribute("aria-label", shown + ", step " + (i + 1));
+      if (on) {
+        b.setAttribute("aria-busy", "true");
+        b.setAttribute("aria-disabled", "true");
+      } else {
+        b.removeAttribute("aria-busy");
+        b.removeAttribute("aria-disabled");
+      }
+    }
+
+    // browseStep asks for a path with a dialog and puts it in field of step
+    // i, as typing it there would. Cancel changes nothing.
+    function browseStep(i, kind, field, call) {
+      var b = selectedButton();
+      if (!b || pickBusy) {
+        return;
+      }
+      var gen = ed.gen;
+      var page = b.page;
+      var position = b.position;
+      pickBusy = "step";
+      stepPick = { step: i, call: call };
+      stepPickError = null;
+      draw();
+      function done() {
+        pickBusy = "";
+        stepPick = null;
+        if (gen === ed.gen) {
+          draw();
+        }
+      }
+      api.call(call).then(function (res) {
+        var path = res && typeof res.path === "string" ? res.path : "";
+        var cur = selectedButton();
+        if (!path || gen !== ed.gen || !cur || cur.page !== page || cur.position !== position ||
+          !cur.steps[i] || stepKind(cur.steps[i]) !== kind) {
+          done();
+          return;
+        }
+        pickBusy = "";
+        stepPick = null;
+        edit("action", function (x) {
+          if (x.steps[i]) {
+            x.steps[i][field] = path;
+          }
+        });
+      }, function (err) {
+        stepPickError = { step: i, text: api.plainError("Could not open the file dialog", err) };
+        done();
+      });
     }
 
     function drawSteps(b, errs, fresh) {
@@ -2366,13 +2591,31 @@
             return [n, n];
           }), str(s.game));
         }
+        row.browse.forEach(function (x) {
+          busy(x.node, !!stepPick && stepPick.step === i && stepPick.call === x.call, x.text, i);
+        });
         showErr(row.err, errs.filter(function (e) {
           return e.field === "action" && e.step === i;
         }).map(function (e) {
           return e.message;
-        }).join("\n"));
+        }).concat(stepPickError && stepPickError.step === i ? [stepPickError.text] : []).join("\n"));
       });
       noSteps.hidden = b.steps.length > 0;
+      // A button that is picked starts with its first step selected.
+      if (fresh || stepSel >= b.steps.length) {
+        stepSel = fresh ? 0 : b.steps.length - 1;
+      }
+      markSteps();
+    }
+
+    // markSteps shows which step is selected: only that one shows its Up,
+    // Down and Remove. A step Commander cannot show has nothing else to
+    // focus, so it always shows them.
+    function markSteps() {
+      stepRows.forEach(function (row, i) {
+        row.node.classList.toggle("on", i === stepSel);
+        row.acts.hidden = i !== stepSel && row.kind !== "";
+      });
     }
 
     function drawOptions(b) {
@@ -2430,6 +2673,7 @@
         recNoteText = "";
         setMenu(false);
         pickError = { symbol: "", picture: "", font: "" };
+        stepPickError = null;
         lookMode = b && b.picture ? "picture" : "style";
         // A drag does not carry over to another button.
         if (drag) {
@@ -2440,16 +2684,21 @@
         cropDragEnd(false);
       }
       drawFold();
-      pnone.hidden = !!b;
+      noneCard.hidden = !!b;
       setText(pnone, ed.saved ? "Pick a button, or an empty place to add one." : "");
-      form.hidden = !b;
+      form.hidden = selCard.node.hidden = stepsSec.hidden = optSec.hidden = !b;
+      selPic.hidden = selActs.hidden = !b;
       if (!b) {
         stepShape = null;
+        stepSel = -1;
         return;
       }
       if (b.picture) {
         lookMode = "picture";
       }
+      // The card is named after the button, or its place while it has no
+      // title.
+      setText(selCard.title, str(b.title) || placeName(b.position));
       setValue(titleIn, str(b.title));
       showErr(titleErr, messages(errs, "title"));
       drawShows(b);
@@ -2458,7 +2707,7 @@
         pluginStepBtn.hidden = !firstOffering("actions");
       }
       // Own pictures show no title: nothing to place, size or set in a font.
-      titleLook.hidden = lookMode !== "style";
+      titleLook.hidden = preview.hidden = dragNote.hidden = resetRow.hidden = lookMode !== "style";
       drawPreview();
       var size = str(b.titleSize) || "medium";
       sizeBtns.forEach(function (s, i) {
@@ -2514,7 +2763,9 @@
 
     function panelOpen() {
       // Folded away, the toggle that shows the settings takes the focus.
-      var first = settingsFolded ? panelToggle : panelBody.querySelector("button, input, select, textarea");
+      var first = settingsFolded ? panelToggle : Array.prototype.filter.call(panelBody.querySelectorAll("button, input, select, textarea"), function (n) {
+        return !n.closest("[hidden]");
+      })[0];
       if (first) {
         first.focus();
       }

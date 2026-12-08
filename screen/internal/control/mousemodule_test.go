@@ -234,6 +234,33 @@ func TestServiceOfAModuleSwitchedOff(t *testing.T) {
 	}
 }
 
+// TestPadServiceOfAModuleSwitchedOff: the DisplayPad's Windows service is
+// neither read nor switched while its module is off, as the G703's.
+func TestPadServiceOfAModuleSwitchedOff(t *testing.T) {
+	for _, off := range []bool{true, false} {
+		var asked atomic.Int32
+		dir := writeFolder(t)
+		var list []string
+		if off {
+			list = []string{"displaypad"}
+		}
+		d := (&fake{}).deps(dir)
+		d.Modules = runningModules(t, dir, mousetest.Measured(t, mouseTestdata), list...)
+		d.PadReload = func() {}
+		s := newService(t, d)
+		s.d.ServiceState = func(string) (winsvc.State, error) { asked.Add(1); return winsvc.State{}, nil }
+		s.d.SwitchService = func(string, bool) error { asked.Add(1); return nil }
+		a := call(t, s, "service", `{"device":"displaypad"}`)
+		b := call(t, s, "switchService", `{"device":"displaypad","on":true}`)
+		if off && (a["ok"] != false || b["ok"] != false || asked.Load() != 0) {
+			t.Fatalf("off: service %v, switchService %v, asked %d times", a, b, asked.Load())
+		}
+		if !off && (a["ok"] != true || b["ok"] != true) {
+			t.Fatalf("on: service %v, switchService %v", a, b)
+		}
+	}
+}
+
 // TestSettingsFollowDevices: "Follow the profile of" offers the KB7 besides
 // None.
 func TestSettingsFollowDevices(t *testing.T) {

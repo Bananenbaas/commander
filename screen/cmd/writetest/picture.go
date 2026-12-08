@@ -10,7 +10,7 @@ import (
 	"image/jpeg"
 )
 
-// The two pictures of the test, drawn here: a field of one colour with a
+// The two pictures of the test, drawn here: a field of one color with a
 // number in white. The digits are not the same when mirrored or turned, so
 // a tester can say whether a picture is upright.
 
@@ -55,7 +55,7 @@ const (
 	jpegQuality = 90
 )
 
-// The colours of the pictures.
+// The colors of the pictures.
 var (
 	fieldRed   = color.RGBA{200, 0, 0, 255}
 	fieldGreen = color.RGBA{0, 140, 0, 255}
@@ -63,7 +63,7 @@ var (
 )
 
 // drawKey draws a key's picture as the tester should see it: 96 by 96
-// pixels of the field colour with the number in white in the middle.
+// pixels of the field color with the number in white in the middle.
 func drawKey(field color.RGBA, number string) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, keySize, keySize))
 	draw.Draw(img, img.Bounds(), image.NewUniform(field), image.Point{}, draw.Src)

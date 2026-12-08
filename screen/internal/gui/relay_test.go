@@ -88,11 +88,11 @@ func TestRelayError(t *testing.T) {
 	if *a.ID != 3 || a.Error == nil || *a.Error != "no keyboard" || a.Result != nil {
 		t.Fatalf("got id %d result %s error %v", *a.ID, a.Result, a.Error)
 	}
-	// A cancelled context ends the wait.
+	// A canceled context ends the wait.
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if a := decode(t, Relay(ctx, c, `{"id":5,"call":"state"}`)); *a.ID != 5 || a.Error == nil {
-		t.Fatalf("cancelled: got id %d error %v", *a.ID, a.Error)
+		t.Fatalf("canceled: got id %d error %v", *a.ID, a.Error)
 	}
 	// A call after the connection ended is answered with an error, too.
 	c.Close()
@@ -198,7 +198,11 @@ func TestPickOf(t *testing.T) {
 		{`{"id":8,"call":"__pickPicture","args":null}`, 8, pickPNG, true},
 		{`{"id":4,"call":"__pickProgram"}`, 4, pickEXE, true},
 		{`{"id":3,"call":"__pickFont"}`, 3, pickFont, true},
+		{`{"id":5,"call":"__pickFile"}`, 5, pickAny, true},
+		{`{"id":6,"call":"__pickFolder"}`, 6, pickDir, true},
 		{`{"id":1,"call":"__pickFonts"}`, 0, 0, false},
+		{`{"id":1,"call":"__pickFiles"}`, 0, 0, false},
+		{`{"id":1,"call":"__pickFolders"}`, 0, 0, false},
 		{`{"id":9,"call":"__theme","args":"dark"}`, 0, 0, false},
 		{`{"id":1,"call":"state"}`, 0, 0, false},
 		{`{"id":1,"call":"__pickPictures"}`, 0, 0, false},
@@ -241,6 +245,8 @@ func TestPickKinds(t *testing.T) {
 		{pickPNG, "PNG pictures (*.png)", "*.png", "Choose a picture"},
 		{pickEXE, "Programs (*.exe)", "*.exe", "Choose a program"},
 		{pickFont, "*.ttf, *.otf", "*.ttf;*.otf", "Choose font"},
+		{pickAny, "All files (*.*)", "*.*", "Choose a file"},
+		{pickDir, "", "", "Choose a folder"},
 	}
 	for _, c := range cases {
 		name, pattern := c.kind.filter()
@@ -289,5 +295,32 @@ func TestPickGuard(t *testing.T) {
 		if got != s.want {
 			t.Errorf("answer = %s, want %s", got, s.want)
 		}
+	}
+}
+
+// A file or folder pick shares the one guard with the other dialogs, and
+// its full path goes back to the page as the dialog gave it.
+func TestPickGuardFileAndFolder(t *testing.T) {
+	var g pickGuard
+	var inner string
+	line := g.answer(7, pickDir, func(k pickKind) (string, error) {
+		if k != pickDir {
+			t.Errorf("dialog got kind %v", k)
+		}
+		inner = g.answer(8, pickAny, func(pickKind) (string, error) {
+			t.Error("a second dialog opened")
+			return "", nil
+		})
+		return `C:\Users\me\Music`, nil
+	})
+	if inner != pathLine(8, "") {
+		t.Errorf("busy answer = %s", inner)
+	}
+	if line != pathLine(7, `C:\Users\me\Music`) {
+		t.Errorf("answer = %s", line)
+	}
+	got := g.answer(9, pickAny, func(pickKind) (string, error) { return `D:\Notes\list.txt`, nil })
+	if got != pathLine(9, `D:\Notes\list.txt`) {
+		t.Errorf("answer = %s", got)
 	}
 }

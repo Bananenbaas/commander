@@ -112,7 +112,7 @@ This applies to all profiles.
 | Place | Text | Status |
 |---|---|---|
 | Tab | Screen | approved |
-| Heading | Turn off screen after | approved |
+| Heading | Screen timeout | approved |
 | List | 1 minute, 2 minutes ... 30 minutes | approved |
 | Explanation | The KB7 turns its screen off when it has not been touched for this long. This applies to all profiles. | approved |
 | Button | Save | approved |

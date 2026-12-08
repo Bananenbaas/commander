@@ -50,19 +50,74 @@ type profileName struct {
 }
 
 type gameProfileOut struct {
-	ID       string        `json:"id"`
-	File     string        `json:"file"`
-	Version  string        `json:"version"`
-	Name     string        `json:"name"`
-	Program  string        `json:"program"`
-	KB7      *int          `json:"kb7"`
-	Desktop  bool          `json:"desktop"`
-	Profiles []profileName `json:"profiles"`
+	ID      string `json:"id"`
+	File    string `json:"file"`
+	Version string `json:"version"`
+	Name    string `json:"name"`
+	// ShortName is the name for devices with a small screen; "" for none.
+	ShortName string        `json:"shortName"`
+	Program   string        `json:"program"`
+	KB7       *int          `json:"kb7"`
+	Desktop   bool          `json:"desktop"`
+	Profiles  []profileName `json:"profiles"`
+	// Taken are the KB7 profiles that another game profile is on, by that
+	// game profile's name: a KB7 profile belongs to one game profile.
+	Taken []profileName `json:"taken"`
 	// DisplayPad says whose buttons the DisplayPad shows while a game
-	// profile other than Desktop is active: padOwn, padDesktop, or
-	// padDesktopNone when Desktop has none either. Left out for Desktop,
-	// without a DisplayPad loop, and when displaypad/ cannot be read.
+	// profile other than the default profile is active: padOwn, padDesktop
+	// (the default profile's), or padDesktopNone when the default profile has none
+	// either. Left out for the default profile, without a DisplayPad loop, and
+	// when displaypad/ cannot be read.
 	DisplayPad string `json:"displaypad,omitempty"`
+	// Places are the devices in the window that hold game profiles, each on
+	// a place of its own (module.Info.Places), for the rows of "What each
+	// device does": whether the game profile is on a device is its own part
+	// (kb7 for the KB7).
+	Places []placesOut `json:"places"`
+}
+
+// placesOut is a device that holds game profiles: its id and name as the
+// sidebar shows it, how many places it has, and the places the other game
+// profiles are on, lowest first.
+type placesOut struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Max   int    `json:"max"`
+	Taken []int  `json:"taken"`
+}
+
+// kb7ProfileCount is how many game profiles the KB7 holds when Commander has no
+// modules to say so (modules/kb7.Places).
+const kb7ProfileCount = 5
+
+// places are the devices of gameProfileOut.Places for game profile g of cfg
+// (nil for a new one). Today that is the KB7 while it is in the window; a
+// device module with places that is not the KB7 has no part of a game file
+// yet that says where a game profile is on it, so it gets no row until it
+// has one.
+func (s *Service) places(cfg *layout.Config, g *layout.Game) []placesOut {
+	if !s.kb7Open() {
+		return []placesOut{}
+	}
+	return []placesOut{s.kb7PlacesOf(cfg, g)}
+}
+
+// kb7PlacesOf is the KB7's entry of places, without the gate.
+func (s *Service) kb7PlacesOf(cfg *layout.Config, g *layout.Game) placesOut {
+	max := kb7ProfileCount
+	if s.d.Modules != nil {
+		for _, in := range s.d.Modules.Modules() {
+			if in.ID == deviceKB7 && in.Places > 0 {
+				max = in.Places
+			}
+		}
+	}
+	taken := []int{}
+	for _, t := range takenOf(cfg, g) {
+		taken = append(taken, t.Number)
+	}
+	sort.Ints(taken)
+	return placesOut{ID: deviceKB7, Name: "KB7", Max: max, Taken: taken}
 }
 
 // The values of gameProfileOut.DisplayPad.
@@ -72,9 +127,9 @@ const (
 	padDesktopNone = "desktop-none"
 )
 
-// padShows is gameProfileOut.DisplayPad for game profile g, which is not
-// Desktop; nil for a new one, which has no buttons yet.
-func (s *Service) padShows(g *layout.Game) string {
+// padShows is gameProfileOut.DisplayPad for game profile g of cfg, which is
+// not the default profile; nil for a new one, which has no buttons yet.
+func (s *Service) padShows(cfg *layout.Config, g *layout.Game) string {
 	if !s.padOn() {
 		return ""
 	}
@@ -83,13 +138,57 @@ func (s *Service) padShows(g *layout.Game) string {
 		s.logf("control: gameProfile: %v", err)
 		return ""
 	}
+	def := layout.PadFileOf(cfg.Desktop)
 	switch {
-	case g != nil && pad.ShownFile(g) != layout.PadDesktopFile:
+	case g != nil && pad.ShownFile(g, cfg.Desktop) != def:
 		return padOwn
-	case len(pad.Buttons[layout.PadDesktopFile]) == 0:
+	case len(pad.Buttons[def]) == 0:
 		return padDesktopNone
 	}
 	return padDesktop
+}
+
+// isDefault reports whether the window's id names the default profile of cfg:
+// "desktop", or the default profile's file (games/desktop.toml in a folder
+// without a default profile's file).
+func isDefault(cfg *layout.Config, id string) bool {
+	if id == desktopID {
+		return true
+	}
+	if cfg.Desktop == nil {
+		return strings.EqualFold(id, desktopRel)
+	}
+	return strings.EqualFold(id, relOf(cfg.Dir, cfg.Desktop.File))
+}
+
+// taken lists the KB7 profiles another game profile than g (nil for a new
+// one) is on, while the KB7 is in the window.
+func (s *Service) taken(cfg *layout.Config, g *layout.Game) []profileName {
+	if !s.kb7Open() {
+		return []profileName{}
+	}
+	return takenOf(cfg, g)
+}
+
+// takenOf is taken without the gate.
+func takenOf(cfg *layout.Config, g *layout.Game) []profileName {
+	out := []profileName{}
+	all := append([]layout.Game(nil), cfg.Games...)
+	if cfg.Desktop != nil {
+		all = append([]layout.Game{*cfg.Desktop}, all...)
+	} else {
+		n := cfg.DesktopProfile()
+		all = append([]layout.Game{{Name: "Desktop", KB7: &n}}, all...)
+	}
+	seen := map[byte]bool{}
+	for _, o := range all {
+		if o.KB7 == nil || seen[*o.KB7] || (g != nil && o.File == g.File && o.Name == g.Name) {
+			continue
+		}
+		seen[*o.KB7] = true
+		out = append(out, profileName{int(*o.KB7), o.Name})
+	}
+	return out
 }
 
 func (s *Service) gameProfile(args json.RawMessage) (any, error) {
@@ -99,31 +198,36 @@ func (s *Service) gameProfile(args json.RawMessage) (any, error) {
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("gameProfile: bad arguments: %w", err)
 	}
-	cfg, err := s.d.Load(s.d.Dir)
+	cfg, err := s.load()
 	if err != nil {
 		return nil, fmt.Errorf("gameProfile: %w", err)
 	}
-	out := gameProfileOut{ID: a.ID, Profiles: []profileName{}}
+	out := gameProfileOut{ID: a.ID, Profiles: []profileName{}, Taken: []profileName{}, Places: []placesOut{}}
 	if s.kb7Open() {
 		// Without the KB7 the game profile has no KB7 row to choose from;
 		// the profile it names is still answered, and saved back as it is.
 		for _, p := range cfg.Profiles {
-			out.Profiles = append(out.Profiles, profileName{int(p.Number), p.Name})
+			out.Profiles = append(out.Profiles, profileName{int(p.Number), profileNameOf(cfg, p.Number)})
 		}
 	}
 
 	var g *layout.Game
 	switch {
-	case a.ID == desktopID || strings.EqualFold(a.ID, desktopRel):
+	case isDefault(cfg, a.ID):
 		out.ID, out.Desktop = desktopID, true
 		if cfg.Desktop == nil {
 			n := int(cfg.DesktopProfile())
 			out.Name, out.KB7 = "Desktop", &n
+			// The default profile without a file of its own: s.taken lists
+			// it by this name and no file.
+			out.Places = s.places(cfg, &layout.Game{Name: "Desktop"})
 			return out, nil
 		}
 		g = cfg.Desktop
 	case a.ID == "":
-		out.DisplayPad = s.padShows(nil)
+		out.DisplayPad = s.padShows(cfg, nil)
+		out.Taken = s.taken(cfg, nil)
+		out.Places = s.places(cfg, nil)
 		return out, nil
 	default:
 		for i := range cfg.Games {
@@ -136,16 +240,18 @@ func (s *Service) gameProfile(args json.RawMessage) (any, error) {
 		}
 	}
 
-	out.File, out.Name, out.Program = relOf(cfg.Dir, g.File), g.Name, g.Program
+	out.File, out.Name, out.ShortName, out.Program = relOf(cfg.Dir, g.File), g.Name, g.ShortName, g.Program
+	out.Taken = s.taken(cfg, g)
+	out.Places = s.places(cfg, g)
 	if !out.Desktop {
-		out.DisplayPad = s.padShows(g)
+		out.DisplayPad = s.padShows(cfg, g)
 	}
 	if g.KB7 != nil {
 		n := int(*g.KB7)
 		out.KB7 = &n
 	}
 	if !strings.HasPrefix(a.ID, layoutPrefix) {
-		data, err := os.ReadFile(g.File)
+		data, err := store.GameData(s.d.Dir, relOf(cfg.Dir, g.File), s.kb7Open())
 		if err != nil {
 			return nil, fmt.Errorf("gameProfile: %w", err)
 		}
@@ -156,11 +262,12 @@ func (s *Service) gameProfile(args json.RawMessage) (any, error) {
 
 func (s *Service) saveGameProfile(args json.RawMessage) (any, error) {
 	var a struct {
-		ID      string `json:"id"`
-		Version string `json:"version"`
-		Name    string `json:"name"`
-		Program string `json:"program"`
-		KB7     *int   `json:"kb7"`
+		ID        string `json:"id"`
+		Version   string `json:"version"`
+		Name      string `json:"name"`
+		ShortName string `json:"shortName"`
+		Program   string `json:"program"`
+		KB7       *int   `json:"kb7"`
 	}
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("saveGameProfile: bad arguments: %w", err)
@@ -169,7 +276,7 @@ func (s *Service) saveGameProfile(args json.RawMessage) (any, error) {
 	// sent back, and no layout is made for it: no file of the KB7 is
 	// written while it is switched off, and a user who never had one does
 	// not get one by saving a game profile.
-	g := store.GameEdit{Name: a.Name, Program: a.Program, NoLayout: !s.kb7Open()}
+	g := store.GameEdit{Name: a.Name, ShortName: a.ShortName, Program: a.Program, NoLayout: !s.kb7Open(), NoPad: !s.padOn()}
 	if a.KB7 != nil {
 		if *a.KB7 < 0 || *a.KB7 > 4 {
 			return nil, fmt.Errorf("saveGameProfile: unknown profile %d", *a.KB7)
@@ -196,12 +303,68 @@ func (s *Service) deleteGameProfile(args json.RawMessage) (any, error) {
 	var a struct {
 		ID      string `json:"id"`
 		Version string `json:"version"`
+		// Files: delete its files from the disk as well; without it they
+		// are kept, and New can load the game profile again.
+		Files bool `json:"files"`
 	}
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("deleteGameProfile: bad arguments: %w", err)
 	}
-	res, err := store.DeleteGame(s.d.Dir, a.ID, a.Version)
+	res, err := store.DeleteGame(s.d.Dir, a.ID, a.Version, store.DeleteOpts{Files: a.Files, NoLayout: !s.kb7Open(), NoPad: !s.padOn()})
 	return s.saveAnswer("deleteGameProfile", gameChangedText, res, err, noRefusals), nil
+}
+
+type keptOut struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// keptGameProfiles answers the game profiles deleted with their files
+// kept, by name, for New.
+func (s *Service) keptGameProfiles() (any, error) {
+	list, err := store.ListKept(s.d.Dir)
+	if err != nil {
+		return nil, fmt.Errorf("keptGameProfiles: %w", err)
+	}
+	out := []keptOut{}
+	for _, k := range list {
+		out = append(out, keptOut{k.ID, k.Name})
+	}
+	return map[string]any{"profiles": out}, nil
+}
+
+// loadGameProfile puts a kept game profile back. Its answer is a save's,
+// with the id of the game profile's page; a name or a program that
+// another game profile has now is refused as a save refuses it. Without
+// the KB7 the folder is not rewritten, as for saveGameProfile.
+func (s *Service) loadGameProfile(args json.RawMessage) (any, error) {
+	var a struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(args, &a); err != nil {
+		return nil, fmt.Errorf("loadGameProfile: bad arguments: %w", err)
+	}
+	file, res, err := store.LoadKept(s.d.Dir, a.ID, !s.kb7Open())
+	out := s.saveAnswer("loadGameProfile", gameChangedText, res, err, noRefusals)
+	if out["ok"] == true {
+		out["id"] = file
+	}
+	return out, nil
+}
+
+// setDefaultProfile makes the game profile with the window's id the default
+// profile, after checking its version as a save does. Without the KB7 the
+// folder is not rewritten, as for saveGameProfile.
+func (s *Service) setDefaultProfile(args json.RawMessage) (any, error) {
+	var a struct {
+		ID      string `json:"id"`
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(args, &a); err != nil {
+		return nil, fmt.Errorf("setDefaultProfile: bad arguments: %w", err)
+	}
+	res, err := store.SetDefault(s.d.Dir, a.ID, a.Version, !s.kb7Open())
+	return s.saveAnswer("setDefaultProfile", gameChangedText, res, err, noRefusals), nil
 }
 
 // noRefusals is a saveAnswer refusal function for calls whose refusals are

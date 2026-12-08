@@ -92,7 +92,7 @@ func TestInstallerScript(t *testing.T) {
 
 func TestInstallerTexts(t *testing.T) {
 	before := oneLine(installerFile(t, "before-install.txt"))
-	want := privacyStatement + " Commander is free software under the GPL 2.0 or later. The licence is in LICENSE.txt next to the program."
+	want := privacyStatement + " Commander is free software under the GPL 2.0 or later. The license is in LICENSE.txt next to the program."
 	if before != want {
 		t.Errorf("before-install.txt =\n%s\nwant\n%s", before, want)
 	}

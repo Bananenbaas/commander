@@ -12,14 +12,14 @@ func init() {
 		name, help string
 		keys       bool
 	}{
-		{"static", "Every LED in one colour.", false},
-		{"fixed", "The listed keys in one colour.", true},
+		{"static", "Every LED in one color.", false},
+		{"fixed", "The listed keys in one color.", true},
 	} {
 		Register(Spec{
 			Name:      s.name,
 			Help:      s.help,
 			NeedsKeys: s.keys,
-			Settings:  []Setting{{Name: "color", Kind: KindColor, Required: true, Help: "The colour."}},
+			Settings:  []Setting{{Name: "color", Kind: KindColor, Required: true, Help: "The color."}},
 			New: func(v Values) (Effect, error) {
 				return fillEffect{v["color"].(color.NRGBA)}, nil
 			},
@@ -27,7 +27,7 @@ func init() {
 	}
 }
 
-// fillEffect paints every mapped LED in one colour.
+// fillEffect paints every mapped LED in one color.
 type fillEffect struct{ c color.NRGBA }
 
 func (s fillEffect) Render(l *Layer, _ time.Duration, _ *Input) {

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -68,6 +69,27 @@ func writeFolder(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return dir
+}
+
+// deskRel is the KB7 file of Desktop once the folder of writeFolder is
+// rewritten into settings per game profile.
+const deskRel = "kb7/profiles/desktop.toml"
+
+// rewrite makes the rewrite that the first save from the window makes: the
+// buttons of profile 0 saved as they are.
+func rewrite(t *testing.T, dir string) {
+	t.Helper()
+	_, data, err := store.LayoutFile(dir, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := layout.DecodeFile(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SaveButtons(dir, 0, store.ButtonsVersion(f), f.Buttons); err != nil {
+		t.Fatal(err)
+	}
 }
 
 type fake struct {
@@ -172,7 +194,8 @@ func TestStateCall(t *testing.T) {
 		t.Fatalf("profiles: %v", ps)
 	}
 	p := ps[0].(map[string]any)
-	if p["number"] != float64(0) || p["buttons"] != float64(2) || p["lit"] != true || p["file"] == "" || p["name"] != "" {
+	// Named after its game profile, Desktop.
+	if p["number"] != float64(0) || p["buttons"] != float64(2) || p["lit"] != true || p["file"] == "" || p["name"] != "Desktop" {
 		t.Errorf("profile: %v", p)
 	}
 	gs := m["games"].([]any)
@@ -565,6 +588,49 @@ func TestOpenCalls(t *testing.T) {
 	}
 	if len(f.opened) != 2 || f.opened[0] != dir || f.opened[1] != "/logs/commander.log" {
 		t.Errorf("opened %v", f.opened)
+	}
+}
+
+// TestOpenHelp keeps the window's Help row: the openHelp call opens
+// HelpURL through Deps.Open, as openFolder and openLog open theirs, and an
+// address in the arguments changes nothing.
+func TestOpenHelp(t *testing.T) {
+	if HelpURL != "https://github.com/Bananenbaas/commander/issues/new/choose" {
+		t.Fatalf("HelpURL is %q", HelpURL)
+	}
+	f := &fake{}
+	s := newService(t, f.deps(writeFolder(t)))
+	for _, args := range []string{``, `{"url":"https://example.com"}`} {
+		v, err := s.Handle(context.Background(), "openHelp", json.RawMessage(args))
+		if err != nil || v != nil {
+			t.Errorf("openHelp %s: %v %v", args, v, err)
+		}
+	}
+	if len(f.opened) != 2 || f.opened[0] != HelpURL || f.opened[1] != HelpURL {
+		t.Errorf("opened %v, want HelpURL twice", f.opened)
+	}
+}
+
+// TestHelpURLOnce keeps the address of Help in one place in Go: HelpURL,
+// which the window's row and the tray's item both open.
+func TestHelpURLOnce(t *testing.T) {
+	n := 0
+	err := filepath.WalkDir(filepath.Join("..", ".."), func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		n += strings.Count(string(b), "issues/new/choose")
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Errorf("the Go files name the issue chooser %d times, want 1 (HelpURL)", n)
 	}
 }
 

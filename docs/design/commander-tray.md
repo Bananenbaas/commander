@@ -166,7 +166,7 @@ All on our PC with our Star Citizen configuration folder.
 |---|---|
 | Icon in the notification area, tooltip | Seen; tooltip followed the profile (`profile 0`, then `profile 1`) |
 | Menu | Reload configuration, Apply buttons, Start with Windows, Open configuration folder, Open log, Quit |
-| Reload after a lighting change | The changed colour showed once back on the lit profile |
+| Reload after a lighting change | The changed color showed once back on the lit profile |
 | Reload with a syntax error | Balloon with the parse error; the old lighting kept running; Reload after the fix took the new one |
 | Apply buttons | Balloon and log: 0 pictures uploaded, 9 unchanged; loop running again |
 | Second Commander on the same folder | Refused with a message box; the first one kept running |

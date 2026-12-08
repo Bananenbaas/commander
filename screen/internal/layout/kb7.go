@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path/filepath"
+	"strings"
 
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
@@ -13,6 +15,36 @@ import (
 // KB7SettingsFile is the file of the KB7's settings that are not per
 // profile, relative to the configuration folder, with slashes.
 const KB7SettingsFile = "kb7/settings.toml"
+
+// KB7ProfilesFolder holds the KB7's settings of each game profile: its
+// buttons and lighting, one file per game profile, named after the game
+// profile's file in games/ in lower case (desktop.toml for Desktop). The
+// game profile's own file says whether it is on the KB7 and in which
+// profile (its kb7 in [devices]). A file of a game profile that is not on
+// the KB7, or of no game profile, is kept and checked, and not used.
+const KB7ProfilesFolder = "kb7/profiles"
+
+// RewriteFolder is where store prepares the rewrite of a folder whose
+// layouts are in its root into KB7ProfilesFolder. Load reads nothing in it
+// but LeftoversFile.
+const RewriteFolder = "kb7/.rewrite"
+
+// LeftoversFile lists, one name a line, the layouts in the folder's root
+// that a rewrite moved into KB7ProfilesFolder and has still to move to
+// backup/. Load passes over those; any other file directly in the folder is
+// an error once KB7ProfilesFolder is there.
+const LeftoversFile = RewriteFolder + "/root-layouts.txt"
+
+// KB7FileOf is the KB7 file of game profile g, relative to the folder with
+// slashes: KB7ProfilesFolder and the name of g's file in games/ in lower
+// case; desktop.toml for a nil g.
+func KB7FileOf(g *Game) string {
+	name := desktopGameFile
+	if g != nil && g.File != "" {
+		name = strings.ToLower(filepath.Base(g.File))
+	}
+	return KB7ProfilesFolder + "/" + name
+}
 
 // KB7Settings are the KB7's settings that are not per profile, from
 // kb7/settings.toml.

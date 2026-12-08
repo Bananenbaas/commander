@@ -4,7 +4,9 @@ package mouse
 
 import (
 	"errors"
+	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 )
 
@@ -19,7 +21,13 @@ import (
 // A failure is logged and nothing more: what was saved is in the mouse.
 // When the mouse may be left in host mode the log line says so.
 func (o *Owner) reload(d *hidpp.Device) {
+	start := time.Now()
 	err := d.ReloadProfile()
+	if err == nil {
+		appdata.Detailf("mouse: the onboard mode was set to host mode and back in %dms, and the mouse confirmed both", time.Since(start).Milliseconds())
+	} else {
+		appdata.Detailf("mouse: setting the onboard mode to host mode and back failed after %dms", time.Since(start).Milliseconds())
+	}
 	switch {
 	case err == nil:
 		o.logf("mouse: the profile was loaded again (host mode and straight back)")

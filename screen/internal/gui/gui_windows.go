@@ -276,7 +276,7 @@ func webviewErr(format string, args ...any) error {
 }
 
 // create registers the class and makes the window, shown at once on the
-// page's background colour.
+// page's background color.
 func (w *window) create() error {
 	procOnce.Do(func() { wndProc = syscall.NewCallback(windowProc) })
 	w.inst, _, _ = procGetModuleHandle.Call(0)
@@ -657,7 +657,7 @@ func (w *window) drain() {
 
 // fit makes the window tall enough for a page of css CSS pixels (window
 // thread). It only grows the window, to the work area of its screen at
-// most, and leaves a maximised, a minimised and a hand-sized window alone.
+// most, and leaves a maximized, a minimized and a hand-sized window alone.
 func (w *window) fit(css int32) {
 	if w.handSized || w.moving {
 		return
@@ -682,7 +682,7 @@ func (w *window) fit(css int32) {
 		uintptr(next.right-next.left), uintptr(next.bottom-next.top), swpNoZOrder|swpNoActivate)
 }
 
-// noteSize sees whether the window, not maximised and not minimised, has
+// noteSize sees whether the window, not maximized and not minimized, has
 // another size than the one it was given: then the user sized it (an edge
 // dragged, snapped to a side, sized with the keyboard), and it keeps that
 // size (window thread).
@@ -734,7 +734,7 @@ func workArea(hwnd uintptr, win rect) rect {
 	return work
 }
 
-// bringForward restores a minimised window and puts it in front.
+// bringForward restores a minimized window and puts it in front.
 func (w *window) bringForward() {
 	if r, _, _ := procIsIconic.Call(w.hwnd); r != 0 {
 		procShowWindow.Call(w.hwnd, swRestore)
@@ -840,7 +840,7 @@ func dpiOf(hwnd uintptr) int32 {
 
 func scale(v, dpi int32) int32 { return v * dpi / 96 }
 
-// startBounds centres the start size in the work area of the main screen.
+// startBounds centers the start size in the work area of the main screen.
 func startBounds() (x, y, cx, cy int32) {
 	dpi := dpiOf(0)
 	cx, cy = scale(startWidth, dpi), scale(startHeight, dpi)

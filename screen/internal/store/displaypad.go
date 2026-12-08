@@ -117,7 +117,7 @@ type PadLock struct {
 	// Picture is relative to the folder, with slashes; "" for none.
 	Picture string
 	// Zoom, X and Y are lock_picture_zoom, lock_picture_x and
-	// lock_picture_y; nil leaves the key out (Fit, the centre).
+	// lock_picture_y; nil leaves the key out (Fit, the center).
 	Zoom, X, Y *float64
 }
 

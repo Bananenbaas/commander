@@ -83,7 +83,7 @@ func TestLoad(t *testing.T) {
 		t.Fatalf("profile: %+v", sc)
 	}
 	if sc.Buttons[0].Color != (color.NRGBA{0x00, 0xAA, 0xFF, 0xFF}) {
-		t.Fatalf("default colour: %v", sc.Buttons[0].Color)
+		t.Fatalf("default color: %v", sc.Buttons[0].Color)
 	}
 	if got := sc.Buttons[0].Action[1]; got != (action.Wait{D: 600 * time.Millisecond}) {
 		t.Fatalf("step: %#v", got)
@@ -228,7 +228,7 @@ func TestLoadErrors(t *testing.T) {
 			[]string{"a.toml", "colour"}},
 		{"bad step", map[string]string{"a.toml": "profile = 0\n[[button]]\npage = 1\nposition = 2\naction = [\"Foo\"]\n"},
 			[]string{"a.toml", "page 1 position 2", "Foo"}},
-		{"bad colour", map[string]string{"a.toml": btn("color = \"red\"\n")},
+		{"bad color", map[string]string{"a.toml": btn("color = \"red\"\n")},
 			[]string{"a.toml", "color"}},
 		{"missing profile", map[string]string{"a.toml": "[[button]]\npage = 1\nposition = 2\naction = [\"A\"]\n"},
 			[]string{"a.toml", "profile"}},
@@ -514,8 +514,8 @@ func TestStoredLightErrors(t *testing.T) {
 	}{
 		{"brightness 101", "profile = 0\n[stored_light]\ncolor = \"#FFFFFF\"\nbrightness = 101\n", []string{"a.toml", "stored_light", "brightness"}},
 		{"brightness -1", "profile = 0\n[stored_light]\ncolor = \"#FFFFFF\"\nbrightness = -1\n", []string{"a.toml", "stored_light", "brightness"}},
-		{"bad colour", "profile = 0\n[stored_light]\ncolor = \"white\"\n", []string{"a.toml", "stored_light", "color"}},
-		{"transparent colour", "profile = 0\n[stored_light]\ncolor = \"#FFFFFF80\"\n", []string{"a.toml", "stored_light", "color"}},
+		{"bad color", "profile = 0\n[stored_light]\ncolor = \"white\"\n", []string{"a.toml", "stored_light", "color"}},
+		{"transparent color", "profile = 0\n[stored_light]\ncolor = \"#FFFFFF80\"\n", []string{"a.toml", "stored_light", "color"}},
 		{"empty", "profile = 0\n[stored_light]\n", []string{"a.toml", "stored_light"}},
 		{"unknown key", "profile = 0\n[stored_light]\ncolour = \"#FFFFFF\"\n", []string{"a.toml", "colour"}},
 	}
@@ -653,7 +653,7 @@ func TestBuildLight(t *testing.T) {
 		{"effect": "wave", "colors": []string{"#FF0000"}},
 	}})
 	if err == nil || !strings.HasPrefix(err.Error(), "light.layer 2: ") {
-		t.Fatalf("one colour wave: %v", err)
+		t.Fatalf("one color wave: %v", err)
 	}
 	if layer, setting, ok := LightError(err); !ok || layer != 2 || setting != "colors" {
 		t.Errorf("LightError = %d %q %v", layer, setting, ok)

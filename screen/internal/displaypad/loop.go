@@ -3,13 +3,17 @@
 package displaypad
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
@@ -41,8 +45,9 @@ type Runner interface {
 // follows them, and the DisplayPad's part of the configuration folder.
 type Setup struct {
 	Games []layout.Game
-	// Desktop is games/desktop.toml, nil when there is none: its name is
-	// what a switch to Desktop by name looks for.
+	// Desktop is the default profile (layout.Config.Desktop), nil when there
+	// is none: its name is what a switch to it by name looks for, and its
+	// buttons show for a game profile without buttons of its own.
 	Desktop *layout.Game
 	Pad     *layout.Pad
 }
@@ -135,6 +140,9 @@ type loop struct {
 	confirm  *pending
 	switched <-chan struct{} // signalled when a switch by hand is made or ends
 	ownEnd   bool            // this loop's poll ended the switch by hand since switched was last read
+	gameWas  string          // the active game profile last told in the detailed log ("" for Desktop)
+	gameTold bool            // gameWas was told
+	orderWas []string        // the order when gameWas was told
 	openMsg  string
 	runMsg   string
 	loadMsg  string
@@ -250,6 +258,14 @@ func (l *loop) report() {
 	if l.started && s == l.last {
 		return
 	}
+	if s.Connected && appdata.Detailed() && (!l.gameTold || s.Game != l.gameWas) {
+		name := s.Game
+		if name == "" {
+			name = gameswitch.DesktopName(l.setup.Desktop)
+		}
+		appdata.Detailf("DisplayPad: the active game profile is %s: %s", name, gameswitch.Why(l.d.Switch, l.setup.Games, l.setup.Desktop, l.order, l.gameWas, l.orderWas))
+		l.gameWas, l.orderWas, l.gameTold = s.Game, slices.Clone(l.order), true
+	}
 	l.started, l.last = true, s
 	if l.d.Status != nil {
 		l.d.Status(s)
@@ -337,10 +353,13 @@ func (l *loop) switchedBy() {
 }
 
 // game is the game profile switched to by hand while that holds, else the
-// game profile started last among those running; nil for Desktop.
+// game profile started last among those running; nil for Desktop. A switch
+// found by name is pinned to the game profile's file, so it stays on that
+// game profile when it is renamed.
 func (l *loop) game() *layout.Game {
 	if p, ok := l.d.Switch.Get(); ok {
 		if g, found := gameswitch.Find(p, l.setup.Games, l.setup.Desktop); found {
+			l.d.Switch.Pin(p, g)
 			return g
 		}
 	}
@@ -356,10 +375,10 @@ func (l *loop) game() *layout.Game {
 }
 
 // file is the file of displaypad/ whose buttons the keys show for the
-// active game profile: its own, or Desktop's while it has none of its own.
-// Two game profiles without buttons of their own have the same file, so a
-// switch between them sends nothing.
-func (l *loop) file() string { return l.setup.Pad.ShownFile(l.game()) }
+// active game profile: its own, or the default profile's while it has none of
+// its own. Two game profiles without buttons of their own have the same
+// file, so a switch between them sends nothing.
+func (l *loop) file() string { return l.setup.Pad.ShownFile(l.game(), l.setup.Desktop) }
 
 // buttonAt is the button at key k of what the keys show, nil for none.
 func (l *loop) buttonAt(k int) *layout.Button {
@@ -509,6 +528,14 @@ func where(k int) string { return fmt.Sprintf("DisplayPad position %d", k) }
 // command writes c and waits for its echo, taking the key reports that
 // come meanwhile.
 func (l *loop) command(c []byte) error {
+	start := time.Now()
+	err := l.send(c)
+	l.wrote(c, false, start, err)
+	return err
+}
+
+// send is command without its detailed line.
+func (l *loop) send(c []byte) error {
 	if !Allowed(c) {
 		return errRefused
 	}
@@ -516,6 +543,43 @@ func (l *loop) command(c []byte) error {
 		return err
 	}
 	return l.await(func(r []byte) bool { return echoes(c, r) })
+}
+
+// wrote writes the detailed line of the command c, or of the picture it
+// announced when picture is set, that began at start: what it was, how
+// long it took, and whether the DisplayPad answered. No bytes of it.
+func (l *loop) wrote(c []byte, picture bool, start time.Time, err error) {
+	if !appdata.Detailed() {
+		return
+	}
+	what := describe(c)
+	if picture {
+		what = "the picture of " + strings.TrimPrefix(what, "the announce of the picture of ")
+	}
+	ms := time.Since(start).Milliseconds()
+	switch {
+	case err == nil:
+		appdata.Detailf("DisplayPad: wrote %s in %dms, answered", what, ms)
+	case errors.Is(err, errNoAnswer):
+		appdata.Detailf("DisplayPad: wrote %s; not answered within %dms", what, ms)
+	default:
+		appdata.Detailf("DisplayPad: writing %s failed after %dms", what, ms)
+	}
+}
+
+// describe names a command for the detailed log.
+func describe(c []byte) string {
+	switch {
+	case bytes.Equal(c, startCommand()):
+		return "the start"
+	case bytes.Equal(c, panelCommand()):
+		return "the announce of the picture of the whole panel"
+	case len(c) > 4 && c[4] <= 100 && bytes.Equal(c, brightnessCommand(int(c[4]))):
+		return fmt.Sprintf("the brightness %d %%", c[4])
+	case len(c) > 4 && c[4] < Keys && bytes.Equal(c, keyCommand(int(c[4]))):
+		return fmt.Sprintf("the announce of the picture of position %d", c[4])
+	}
+	return "a command that is not allowed"
 }
 
 // await reads until an answer for which match is true, for at most
@@ -544,7 +608,15 @@ func (l *loop) await(match func([]byte) bool) error {
 // image announces an image with c, sends its data and waits until the
 // DisplayPad took it.
 func (l *loop) image(c, data []byte) error {
-	if err := l.command(c); err != nil {
+	start := time.Now()
+	err := l.sendImage(c, data)
+	l.wrote(c, true, start, err)
+	return err
+}
+
+// sendImage is image without its detailed line.
+func (l *loop) sendImage(c, data []byte) error {
+	if err := l.send(c); err != nil {
 		return err
 	}
 	for at := 0; at < len(data); at += DataLen {
@@ -810,7 +882,7 @@ func (l *loop) tell(b *layout.Button, k int, down bool) {
 	if b.Shows == nil || l.d.Pressed == nil {
 		return
 	}
-	game := "Desktop"
+	game := gameswitch.DesktopName(l.setup.Desktop)
 	if g := l.game(); g != nil {
 		game = g.Name
 	}

@@ -95,11 +95,15 @@ func TestGamesErrors(t *testing.T) {
 		want    []string
 	}{
 		{"no name", nil, map[string]string{"a.toml": "program = \"A.exe\"\n"}, []string{"games/a.toml", "name is required"}},
-		{"no program", nil, map[string]string{"a.toml": "name = \"A\"\n"}, []string{"games/a.toml", "program is required"}},
-		{"desktop with program", nil, map[string]string{"desktop.toml": "program = \"A.exe\"\n[devices]\nkb7 = 0\n"}, []string{"games/desktop.toml: the desktop game has no program"}},
+		{"short name too long", nil, map[string]string{"a.toml": "name = \"A\"\nshort_name = \"ABCDEFGHIJKLMNOPQRST\"\n"}, []string{"games/a.toml: short_name: a profile name is 1 to 19 characters"}},
+		{"short name with an accent", nil, map[string]string{"a.toml": "name = \"A\"\nshort_name = \"Café\"\n"}, []string{"games/a.toml: short_name: a profile name is printable ASCII"}},
+		{"two without a program, same name", nil, map[string]string{
+			"a.toml": "name = \"Notes\"\n",
+			"b.toml": "name = \"notes\"\n",
+		}, []string{"games/a.toml", "games/b.toml"}},
 		{"desktop without kb7", nil, map[string]string{"desktop.toml": "name = \"Home\"\n"}, []string{"kb7 is required"}},
 		{"kb7 too high", nil, map[string]string{"a.toml": "name = \"A\"\nprogram = \"A.exe\"\n[devices]\nkb7 = 5\n"}, []string{"kb7 must be 0 to 4"}},
-		{"unknown key", nil, map[string]string{"a.toml": "name = \"A\"\nprogram = \"A.exe\"\ncolour = 1\n"}, []string{"games/a.toml", "unknown key"}},
+		{"unknown key", nil, map[string]string{"a.toml": "name = \"A\"\nprogram = \"A.exe\"\ncolor = 1\n"}, []string{"games/a.toml", "unknown key"}},
 		{"same program", nil, map[string]string{
 			"a.toml": "name = \"A\"\nprogram = \"StarCitizen.exe\"\n",
 			"b.toml": "name = \"B\"\nprogram = \"starcitizen\"\n",
@@ -269,8 +273,10 @@ func TestChoose(t *testing.T) {
 	}{
 		{"nothing running", nil, 0, nil},
 		{"most recent game with a profile", []string{"c.exe", "a.exe"}, 3, &g[2]},
-		{"game without kb7 does not switch", []string{"b.exe", "a.exe"}, 2, &g[0]},
-		{"only a game without kb7", []string{"b.exe"}, 0, nil},
+		// A game profile that is not on the KB7 shows the default profile's,
+		// also over a game started before it that is on the KB7.
+		{"game without kb7 shows the default profile", []string{"b.exe", "a.exe"}, 0, &g[1]},
+		{"only a game without kb7", []string{"b.exe"}, 0, &g[1]},
 	}
 	for _, tc := range tests {
 		p, got := c.Choose(tc.order)

@@ -2,7 +2,7 @@
 
 Working notes on the Turtle Beach Command Series KB7 USB protocol, derived from
 captures (see `CAPTURE-GUIDE.md`). The protocol itself comes from observed
-traffic only. Where the user-facing behaviour of a key or button is taken from
+traffic only. Where the user-facing behavior of a key or button is taken from
 Turtle Beach's public support documentation, the section says so and cites it.
 
 **Status legend**
@@ -37,7 +37,7 @@ Every entry names the capture(s) it is based on.
 
 Not from captures, and not from file contents: these rest only on the folder
 names, file names and file sizes of the Swarm II installation. No file is
-opened, analysed or reproduced. Every row is a hypothesis about the hardware
+opened, analyzed or reproduced. Every row is a hypothesis about the hardware
 unless a capture or the USB descriptors confirm it, and none of it is used to
 derive protocol.
 
@@ -150,7 +150,7 @@ still suggest what the reports are *for*, not how they are used.
 Neither has been tied to a Swarm II action. That work starts at scenario 03,
 where a single deliberate change is diffed between two captures.
 
-## Command catalogue
+## Command catalog
 
 Each command: direction, transport (SET_REPORT / interrupt / bulk), byte layout,
 example hex, reply, captures.
@@ -199,7 +199,7 @@ report-descriptor entries are byte-identical between the captures, so the map in
 this document does not depend on a single capture.
 
 Nothing else differed between the takes. Total traffic was 109 transfers in
-take 1 against 113 in take 2, with the extra ones belonging to neighbouring
+take 1 against 113 in take 2, with the extra ones belonging to neighboring
 devices on the same root hub, not to the KB7.
 
 ### Interface 1: the Swarm II state stream
@@ -235,7 +235,7 @@ second; it does not animate and it does not stream anything that varies.
 
 **The payload is the live LED table.** An earlier reading of this section
 treated `0xfe` as filler marking an unassigned slot. That was wrong. The 360
-bytes are per-LED colour, and `0xfe` is simply red at full brightness.
+bytes are per-LED color, and `0xfe` is simply red at full brightness.
 
 Setting a single key proved it. With the keyboard at 255, 51, 51 and **only
 Escape** changed to 16, 64, 192, the reassembled payload moved in exactly three
@@ -263,7 +263,7 @@ three bytes can therefore straddle two banks. Always concatenate all six banks
 into the 360-byte payload first and index into that; reading LED positions
 straight out of a single bank only works by accident.
 
-**The values are the colours scaled by the current brightness.** At the 99 %
+**The values are the colors scaled by the current brightness.** At the 99 %
 brightness these captures were made at, every value came out one lower than
 configured:
 
@@ -289,8 +289,8 @@ are LEDs that are off, and the seven `0x7f` are LEDs sitting at 128.
 
 | Finding | Status |
 |---|---|
-| The `a1` stream carries the live 112-LED colour table, in the same layout as report `0x11` | **confirmed** (`03-rgb-perkey-esc-1040c0-1`) |
-| The host applies the brightness itself, by scaling the colours it streams | observed (`04-rgb-fn-keys-and-mic-1`) |
+| The `a1` stream carries the live 112-LED color table, in the same layout as report `0x11` | **confirmed** (`03-rgb-perkey-esc-1040c0-1`) |
+| The host applies the brightness itself, by scaling the colors it streams | observed (`04-rgb-fn-keys-and-mic-1`) |
 | The exact brightness curve | unknown, nine points observed for a value of 255 |
 | What the trailing 24 bytes hold | unknown |
 | Why the table is resent 20 times a second rather than on change | unknown |
@@ -306,7 +306,7 @@ Swarm II's.
 
 **And the lighting barely changes.** What is actually visible is a brief
 flicker: the keyboard jumps to the written table and is back to Swarm II's
-colours before you can make out what it showed. That is the stream winning.
+colors before you can make out what it showed. That is the stream winning.
 Swarm II pushes its own copy every 50 ms, so anything written to `0x11` survives
 at most one frame.
 
@@ -315,7 +315,7 @@ reach the LEDs, so `0x11` is not ignored. It is stored configuration that the
 device applies once, and the stream is what the LEDs obey from then on.
 
 **How Swarm II stores a profile's lighting** (`46-light-save-static-blue-1`):
-setting `DEFAULT 04` to a static colour (red 28, green 54, blue 255) and then
+setting `DEFAULT 04` to a static color (red 28, green 54, blue 255) and then
 moving the brightness slider produced nothing but `SET_REPORT` feature `0x11`
 writes, each followed about 150 ms later by a `GET_REPORT` feature `0x05` that
 read `05 01 00 00`. There is no separate save step: every change in Swarm II's
@@ -323,7 +323,7 @@ lighting page is one complete `0x11` block.
 
 | Finding | Status |
 |---|---|
-| Storing a profile's lighting is a write of the whole `0x11` block for that profile (byte 3 the slot, `03` for `DEFAULT 04`), with the colours in the usual layout (`1c`, `36`, `ff` for 28, 54, 255) | observed (`46-light-save-static-blue-1`) |
+| Storing a profile's lighting is a write of the whole `0x11` block for that profile (byte 3 the slot, `03` for `DEFAULT 04`), with the colors in the usual layout (`1c`, `36`, `ff` for 28, 54, 255) | observed (`46-light-save-static-blue-1`) |
 | **Byte 6 is the profile's brightness in percent**: the brightness slider wrote `63`, `46`, `2a`, `1b`, `63` (99, 70, 42, 27, 99), nothing else changing | observed (`46-light-save-static-blue-1`) |
 | Bytes 4-5 `01 06` and 7-9 `0b 01 00` stayed the same through every write | observed; meaning unknown |
 | The stored table survives unplugging the keyboard | not yet checked |
@@ -356,7 +356,7 @@ whichever frame arrived last, roughly twenty-eight times a second.
 last owns the LEDs, so taking over the keyboard means Swarm II has to stop
 streaming first, which is the whole point of the project, but it also means a
 replacement must *keep* streaming at 20 Hz or better for as long as it wants the
-lighting to hold. There is no fire-and-forget equivalent for colour, unlike the
+lighting to hold. There is no fire-and-forget equivalent for color, unlike the
 volume frame.
 
 Do not run this test while Swarm II is open unless the strobing is wanted: it is
@@ -410,10 +410,10 @@ In the capture, after about nine seconds of holding and releasing:
 | Finding | Status |
 |---|---|
 | A held lock key makes Windows send the LED report about 31 times a second, from half a second after the press | observed (`52-swarm-start-scrolllock-1`) |
-| With a lighting stream running, the keyboard then stops acknowledging the stream for about 0.9 s at a time, and afterwards answers `32 ff` to the next four frames before normal acknowledgements return | observed (same capture; Commander's log shows the same `32 ff`) |
+| With a lighting stream running, the keyboard then stops acknowledging the stream for about 0.9 s at a time, and afterward answers `32 ff` to the next four frames before normal acknowledgements return | observed (same capture; Commander's log shows the same `32 ff`) |
 | From then on feature reports on interface 2 are not answered (each times out after 5 s) until the keyboard is unplugged; the stream stays acknowledged, typing works, and the lock icons on the screen no longer follow | observed with Swarm II (capture) and with Commander (log, and what the screen showed) |
 | Swarm II is hit the same way: its profile switch and stored lighting write failed in the capture | observed |
-| Without a stream the same key presses do no harm: with Commander closed, and with Commander open on a profile without lighting, the icons kept following and commands were answered afterwards | observed (Commander's log), no capture |
+| Without a stream the same key presses do no harm: with Commander closed, and with Commander open on a profile without lighting, the icons kept following and commands were answered afterward | observed (Commander's log), no capture |
 | A single short press during a stream did no harm | observed once (Commander's log) |
 | Swarm II waits about 300 ms for an acknowledgement and then writes the next bank all the same; it does not drop the rest of the set | observed (same capture) |
 | `32 ff` means "taken while the frames before were not acknowledged" | hypothesis |
@@ -443,7 +443,7 @@ as `05 00 <selector> 00`, `05 01 <selector> 00` … `05 04 <selector> 00`.
 Report `0x05` is a 3-byte feature report, which matches the 4 bytes on the wire
 including the report ID. The reply block's own report ID and length match the
 report map exactly, **all nineteen observed reads, without exception**, which is
-what ties the report map to real behaviour.
+what ties the report map to real behavior.
 
 | Selector (byte 2) | Report | Payload | Selector − report |
 |---|---|---|---|
@@ -659,7 +659,7 @@ Byte 2 selects the kind of event. Seen so far:
 running and sent nothing to the keyboard but its lighting stream throughout.
 
 - **Brightness**: the keyboard computes the new level from Fn + Up/Down and
-  reports it (`0c`); Swarm II applies it by scaling the colours it streams.
+  reports it (`0c`); Swarm II applies it by scaling the colors it streams.
 - **RGB on/off**: the keyboard switches its LEDs off and on by itself, the
   stream carried on unchanged throughout.
 - **Microphone Off**: the keyboard only reports the press; the host mutes the
@@ -680,12 +680,12 @@ the stable ones the way they were for `01-plug-in`.
 
 ### RGB lighting: report `0x11`
 
-Setting a static colour writes **report `0x11`** as a feature report over the
+Setting a static color writes **report `0x11`** as a feature report over the
 control endpoint, the same report the startup sequence *reads* with selector
 `b0`. It is read/write, 347 bytes of payload, and the device acknowledges each
 write with `05 01 00 00` on `0x80`.
 
-Nothing lighting-related appears on interface 1: with a static colour the `a1`
+Nothing lighting-related appears on interface 1: with a static color the `a1`
 stream stays unchanged, so lighting is configuration, not a per-frame stream.
 
 **Frame layout**, from `03-rgb-static-ff0000-1`, a static 255, 51, 51:
@@ -712,14 +712,14 @@ block n:  R[0..15]  G[0..15]  B[0..15]
 7 blocks  ->  112 LEDs
 ```
 
-The run lengths prove it. A single colour of (255, 51, 51) produces repeating
+The run lengths prove it. A single color of (255, 51, 51) produces repeating
 `ff` × 16 followed by `33` × 32, the 1:2 ratio of one channel at 255 against
 two at 51, with the boundary falling every 48 bytes. The plane order is
 therefore **R, G, B**.
 
-Individual bytes depart from the set colour (`0x80` and `0x00` appear in the red
+Individual bytes depart from the set color (`0x80` and `0x00` appear in the red
 plane, `0x00` in the others), which is why the table is per-LED rather than a
-single colour triplet.
+single color triplet.
 
 **Addressing one LED.** Setting a single key proved the scheme outright. In
 `03-rgb-perkey-esc-1040c0-1` the keyboard stayed at 255, 51, 51 and **only
@@ -746,13 +746,13 @@ def offsets(led):           # led = 0 .. 111
 | Finding | Status |
 |---|---|
 | An LED's three bytes sit sixteen apart inside its own 48-byte block | **confirmed** (`03-rgb-perkey-esc-1040c0-1`) |
-| The plane order is R, G, B | **confirmed**: a colour with three distinct channel values landed in that order |
+| The plane order is R, G, B | **confirmed**: a color with three distinct channel values landed in that order |
 | **Escape is LED index 0** | **confirmed** (`03-rgb-perkey-esc-1040c0-1`) |
-| The checksum covers the colour bytes: changing three data bytes changed the trailer | **confirmed** |
+| The checksum covers the color bytes: changing three data bytes changed the trailer | **confirmed** |
 | Which key each of the 112 slots drives | **confirmed**: see the LED map below |
 
-While the colour picker is dragged, Swarm II writes the **whole table** each
-time, and it sends partial colours on the way: of the seven frames in that
+While the color picker is dragged, Swarm II writes the **whole table** each
+time, and it sends partial colors on the way: of the seven frames in that
 capture the first carries only the new red, the fourth red and green, and the
 last all three channels. Writing the table is evidently cheap enough to do on
 every mouse move. The checksum held for all seven.
@@ -781,13 +781,13 @@ program; the factory tables are in `screen/internal/defaults/factory/`):
 
 | Profile | Header (first 12 bytes) | What we saw on that profile, no software running |
 |---|---|---|
-| 0 | `11 5c 01 00 0a 06 64 09 01 00 10 1c` | a colour wave |
-| 1 | `11 5c 01 01 01 06 64 02 01 00 10 1c` | one still colour (red) |
+| 0 | `11 5c 01 00 0a 06 64 09 01 00 10 1c` | a color wave |
+| 1 | `11 5c 01 01 01 06 64 02 01 00 10 1c` | one still color (red) |
 | 2 to 4 | as profile 1 with byte 3 the profile and byte 7 `06`, `08`, `03` | not looked at |
 
 | Finding | Status |
 |---|---|
-| Byte 4 is `0a` where the keyboard shows a colour wave and `01` where it shows a still colour | observed (two profiles, seen on the keyboard) |
+| Byte 4 is `0a` where the keyboard shows a color wave and `01` where it shows a still color | observed (two profiles, seen on the keyboard) |
 | Byte 4 selects the stored effect | hypothesis |
 | Byte 7 differs per profile (`09`, `02`, `06`, `08`, `03`) | observed; meaning unknown |
 | After a program has streamed `a1` frames and stopped, the keyboard went on showing the last frame, also after its `0x11` table was written back byte for byte; after a factory reset it played the stored effect again | observed (2026-11-29) |
@@ -1037,7 +1037,7 @@ block) after about 34 ms.
 #### Replayed: a background uploaded from our own code
 
 `20-replay-background-stripes-1`, with no Swarm II component running: a test
-pattern of eight horizontal colour bands (red, orange, yellow, green, cyan,
+pattern of eight horizontal color bands (red, orange, yellow, green, cyan,
 blue, purple, white) uploaded as background and thumbnail, framed exactly as
 above. Before sending anything, the framing was checked by re-framing the
 image from `06-screen-background-quadrants-1` and comparing: all 14,006 frames
@@ -1067,7 +1067,7 @@ background is chosen on its screen**, and it has its own fixed format:
 Swarm II offers no animated formats: its file picker allows only `.png`,
 `.jpg` and `.jpeg`.
 
-Choosing the image on the screen afterwards sends no image data. It produces
+Choosing the image on the screen afterward sends no image data. It produces
 only notification events, after each of which Swarm II re-sends the live values.
 
 ### Touchscreen: application buttons: an image per button
@@ -1121,7 +1121,7 @@ Swarm II's own pixels: all 1065 frames were byte-identical.
 | Finding | Status |
 |---|---|
 | Report `0x0e` from our own code is enough: with it written, every tap gave the `0x33` and `f1` events above, and the dial its `cc` events as a control | **confirmed** (`28-touch-app-0e-1`) |
-| An `a5 41` upload of our own picture, followed by the `0x29` block Swarm II wrote, is stored and drawn on the button: a test picture with an opaque border in four colours, an opaque black square and a white square with alpha `ff` on its left half and `80` on its right half appeared exactly so, with the background showing everywhere else | **confirmed** (`30-replay-app-icon-alpha-1`, screen) |
+| An `a5 41` upload of our own picture, followed by the `0x29` block Swarm II wrote, is stored and drawn on the button: a test picture with an opaque border in four colors, an opaque black square and a white square with alpha `ff` on its left half and `80` on its right half appeared exactly so, with the background showing everywhere else | **confirmed** (`30-replay-app-icon-alpha-1`, screen) |
 | Black is not transparent by itself; only the alpha decides | confirmed |
 | The alpha mask is honoured per pixel: a first test picture had magenta (`1f f8`) in the mask, and showed vertical stripes of alternately 12% and 97% opacity | observed (`29-replay-app-icon-2`, screen) |
 | The new picture appears at the button's next redraw: after a tap, also with the notifications off, or after unplugging | observed |
@@ -1145,7 +1145,7 @@ Three things went wrong on the way, and each is a rule now:
   keyboard until it was unplugged. Opening the upload without sending data did
   not clear the stored picture.
 - **Wait 200 ms between `0x29` and `0x25`**, as Swarm II does. Sent 1 ms after
-  `0x29`, the `0x25` control transfer was not accepted and Windows cancelled it
+  `0x29`, the `0x25` control transfer was not accepted and Windows canceled it
   after 5 s; a retry was stalled. The keyboard kept working
   (`29-replay-app-icon-2`).
 
@@ -1178,7 +1178,7 @@ SET_REPORT 0x0e                        notifications on
 
 | Finding | Status |
 |---|---|
-| `0x29` plus `0x35` turned a key position of the active profile into an application button; `0x25` was not needed there. With nothing sent afterwards this works, but `0x35` is queued and names no profile, so it is not a safe recipe: see "Type writes are queued" below | observed (`32-convert-ins-slot3-1`, screen) |
+| `0x29` plus `0x35` turned a key position of the active profile into an application button; `0x25` was not needed there. With nothing sent afterward this works, but `0x35` is queued and names no profile, so it is not a safe recipe: see "Type writes are queued" below | observed (`32-convert-ins-slot3-1`, screen) |
 | INS showed the new picture and its label at once; the `app3` button showed the same picture after the next full redraw: **positions can share a slot** | confirmed (screen) |
 | Taps on both are reported: `33 01 06 05 …` with `f1 … 62 12` for INS, `33 01 05 05 …` with `f1 … 61 12` for `app3` | **confirmed** |
 
@@ -1413,7 +1413,7 @@ that the keyboard shows the stored table, and photographing the result. Each
 pass lit sixteen consecutive indices in a repeating red, green, blue, white
 cycle, which pins every lit key to its index modulo four; the order along the
 row fixes the rest. Ambiguous slots were then resolved by lighting only the
-candidates, each in its own colour.
+candidates, each in its own color.
 
 | Index | LED | Index | LED |
 |---|---|---|---|
@@ -1487,7 +1487,7 @@ reassign some of them.
 | Fn + F4 … F12 | Print Screen, Scroll Lock, Pause, Page Up, Page Down, Insert, Home, End, Delete |
 | Fn + Left / Right | previous / next RGB effect |
 | Fn + Down / Up | RGB brightness down / up |
-| Fn + Right Alt | colour cycle |
+| Fn + Right Alt | color cycle |
 | Fn + Menu | Copilot shortcut |
 | Dial, clockwise / counter-clockwise / push | volume up / volume down / play-pause |
 | Action bar, left to right | Previous Track, Next Track, Game Mode toggle, Profile Cycle, Microphone Off, RGB on/off |
@@ -1533,7 +1533,7 @@ data or leftover content, as in the `ALT\0K` button label, is unknown.
 | The keyboard switches profiles **itself**: tapping the profile name on the screen steps through the five slots in order and wraps around | observed (`08-profile-switch-desktop-sc-1`) |
 | **Renaming a profile is one write of the whole block**: `SET_REPORT` feature `0x16`, 104 bytes (`16 68`, then the five 20-byte name fields from offset 2, then a 16-bit little-endian sum of the first 102 bytes). Renaming `DEFAULT 03` to `TEST` and back changed only slot 2's field, which Swarm II wrote zero-filled after the name; the other fields went back with their bytes after the NUL unchanged. Nothing else was written for it; a `GET_REPORT` feature `0x05` (4 bytes) followed about 150 ms later | observed (`43-rename-profile-1`, `-2`) |
 | Each switch is announced with notification `03 00 01 <slot>`, followed by the `03 00 31 20 …` "profile loaded" event | observed |
-| Swarm II writes and reads nothing on a switch. It only follows: the `a1` lighting stream changes to the new profile's colours, and it re-sends the mute state, both application volumes and the system volume | observed |
+| Swarm II writes and reads nothing on a switch. It only follows: the `a1` lighting stream changes to the new profile's colors, and it re-sends the mute state, both application volumes and the system volume | observed |
 
 So the slots are complete profiles held on the device, and the host's only job
 on a switch is to resume streaming for the new one. **The host can switch too**:
@@ -1620,7 +1620,7 @@ and its reason are in `docs/design/defaults.md`.
 |---|---|
 | `SET_REPORT 0xa5`, 4 bytes `a5 f2 00 00`, is the only write Swarm II made for the reset, at the moment it was chosen | observed twice (`53-swarm-replug-reset-buttons-1`, `57-swarm-full-reset-close-1`) |
 | 2.7 s after it the keyboard took the next command (`0x0e`) normally | observed (same captures) |
-| Afterwards the names read `DEFAULT 01` to `DEFAULT 05` and all sixteen tables (the names, and per profile `0x29`, `0x25` and `0x11`) equal the factory ones, none of which Swarm II wrote | observed (same captures, with the tables read afterwards) |
+| Afterward the names read `DEFAULT 01` to `DEFAULT 05` and all sixteen tables (the names, and per profile `0x29`, `0x25` and `0x11`) equal the factory ones, none of which Swarm II wrote | observed (same captures, with the tables read afterward) |
 | The meaning of bytes 1 to 3 | unknown |
 | What else it erases: pictures, backgrounds, any other setting | unknown |
 | Sent from our own code | not yet: covered by unit tests only |

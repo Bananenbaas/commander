@@ -12,7 +12,7 @@ import (
 // seconds: how long the mouse lies still until its lighting goes to the
 // rest set (entries 2 and 3), and how long after that moment until the
 // lighting goes off. libratbag names them powersave_timeout and
-// poweroff_timeout (struct hidpp20_profile in src/hidpp20.h, MIT licence).
+// poweroff_timeout (struct hidpp20_profile in src/hidpp20.h, MIT license).
 // Our G703 came with 60 and 240. Written as 60 and 120 on 2026-12-04: the
 // mouse went to rest about 60 s after it was let go and the lamps went off
 // about 130 s after that, read every 15 s. Seen once.

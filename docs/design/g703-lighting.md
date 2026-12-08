@@ -7,7 +7,7 @@ the mouse is not yet done.
 ## Intent
 
 The G703 has two lights, the logo and the scroll wheel. Today they show
-what G HUB last stored: a colour cycle of 8 seconds. The goal is to set
+what G HUB last stored: a color cycle of 8 seconds. The goal is to set
 them in Commander, stored in the mouse like the buttons, so they stay when
 Commander, G HUB and the PC are not involved (a laptop, through the USB
 switch).
@@ -19,9 +19,9 @@ explicit start:
 
 - The profile sector holds four LED entries of 11 bytes at offsets 208,
   219, 230 and 241. Layout from libratbag: a mode byte, then the mode's
-  fields, big endian. Mode `01` fixed colour: R G B. Mode `03` colour
+  fields, big endian. Mode `01` fixed color: R G B. Mode `03` color
   cycle: the period in ms at bytes 6 and 7, the intensity at byte 8. Mode
-  `0a` breathing (libratbag): colour, period, waveform, intensity.
+  `0a` breathing (libratbag): color, period, waveform, intensity.
 - Entries 0 and 1 are the lighting in use. Which is which was measured
   later that day, see "Measured later".
 - Entries 2 and 3 (libratbag's `alt_leds`; they held intensity 50) are
@@ -30,7 +30,7 @@ explicit start:
   again after a while, then red and green (about 16:17 to 16:19,
   observed on the cable only). In normal use the mouse shows 0 and 1.
   Commander writes 2 and 3 equal to 0 and 1, as libratbag does, so the
-  alternate set shows no other colours.
+  alternate set shows no other colors.
 - A write shows only after the profile is selected again (function 3, the
   load Commander already sends after a save) and the mouse is then moved.
 - Windows' Dynamic Lighting (Settings, Personalization, Dynamic Lighting;
@@ -46,9 +46,9 @@ intensity byte is a percentage (the reads of 100 and 50 suggest it).
 ## Goals
 
 - A Lighting tab on the G703 page, between Buttons and Pointer.
-- Per zone, Logo and Scroll wheel: the effect (Off, One colour, Colour
-  cycle, Breathing), the colour (One colour and Breathing), the speed in
-  seconds per cycle (Colour cycle and Breathing) and the brightness.
+- Per zone, Logo and Scroll wheel: the effect (Off, One color, Color
+  cycle, Breathing), the color (One color and Breathing), the speed in
+  seconds per cycle (Color cycle and Breathing) and the brightness.
 - Saved into the mouse's profile sector by the same Save, write, read back
   and select as the buttons. It works without Commander.
 - Restore default settings brings the lighting back too: it already writes
@@ -135,7 +135,7 @@ a write on the cable is measured.
 ## Design
 
 - `internal/g703`: `LED{Mode, R, G, B, PeriodMs, Intensity, Waveform}` for
-  entries 0 and 1; encode writes entries 2 and 3 as copies. One colour has
+  entries 0 and 1; encode writes entries 2 and 3 as copies. One color has
   no intensity field, so its brightness scales R, G and B. Bytes a mode
   does not use are written `00` (libratbag); the breathing waveform keeps
   what was read when the entry was already breathing.
@@ -143,9 +143,9 @@ a write on the cable is measured.
   In the module design this rides on the profile save, so the KB7-shaped
   `Lighting` capability (with preview frames) is not needed.
 - `mouse.js`: the Lighting tab, same controls as the KB7's simple lighting
-  where they mean the same (colour input, Slow and Fast slider, brightness
-  slider). No preview stream; the chosen colour shows next to the zone.
-- Speed: Colour cycle 1 to 20 s, Breathing 1 to 10 s (the KB7's breathing
+  where they mean the same (color input, Slow and Fast slider, brightness
+  slider). No preview stream; the chosen color shows next to the zone.
+- Speed: Color cycle 1 to 20 s, Breathing 1 to 10 s (the KB7's breathing
   range), whole seconds; to be narrowed if the mouse refuses an end. A
   speed read outside the range is shown as read and kept until changed.
 - Brightness 1 to 100 %; 0 is the effect Off.
@@ -155,10 +155,10 @@ a write on the cable is measured.
   always equal, an unknown mode kept byte for byte, the CRC; the `hidpp`
   safety test unchanged.
 
-Checklist on the mouse, one step at a time: Logo One colour red, Save, move
-the mouse; Scroll wheel Breathing; a Colour cycle speed at both ends of the
+Checklist on the mouse, one step at a time: Logo One color red, Save, move
+the mouse; Scroll wheel Breathing; a Color cycle speed at both ends of the
 slider; a brightness change; Restore default settings gives the 8 second
-colour cycle back; G HUB started and the tab disabled; Dynamic Lighting
+color cycle back; G HUB started and the tab disabled; Dynamic Lighting
 switched on and off again, with the note on the page.
 
 ## Texts (approved)
@@ -168,10 +168,10 @@ switched on and off again, with the note on the page.
 | Tabs | Buttons, Lighting, Pointer, Defaults |
 | Zone headings | Logo / Scroll wheel |
 | Effect label | Effect |
-| Effect choices | Off / One colour / Colour cycle / Breathing |
-| Colour label | Colour |
+| Effect choices | Off / One color / Color cycle / Breathing |
+| Color label | Color |
 | Speed label and slider ends | Speed / Slow / Fast |
-| Speed value, Colour cycle | One cycle every 8 seconds / One cycle every second |
+| Speed value, Color cycle | One cycle every 8 seconds / One cycle every second |
 | Speed value, Breathing | One breath every 4 seconds / One breath every second |
 | Brightness label and value | Brightness / 80 % |
 | A mode Commander does not know | Set in other software |
@@ -184,15 +184,15 @@ switched on and off again, with the note on the page.
 | Cable switch failed (tray notification) | Could not change the lighting of the G703. The reason is in the log. |
 | Defaults question (changed) | Restore the default settings of the G703? The buttons, lighting and pointer settings go back to how they were before using Commander. / Restore default settings / Cancel |
 
-"One colour" in place of "Colour" for the effect: the KB7 page already uses
+"One color" in place of "Color" for the effect: the KB7 page already uses
 it, and `docs/UI-TEXT.md` gives a new device no word of its own for a thing
 that has one.
 
 ## Open questions
 
-1. "One colour" (the KB7's word) or "Colour" for the effect?
+1. "One color" (the KB7's word) or "Color" for the effect?
 2. Today's writes: was Breathing among them? If not, its fields
-   (colour, period, waveform) are libratbag's only, and the checklist
+   (color, period, waveform) are libratbag's only, and the checklist
    measures them.
 3. The cable option: wanted, and built after the tab? It costs a sector
    write on every plug and unplug.
@@ -203,16 +203,16 @@ that has one.
 6. Should the page offer "Same as the logo" for the scroll wheel? Not in
    this draft.
 7. Waking lighting (entries 2 and 3) as a choice of its own? Not in this
-   draft: it shows for a moment only, and a separate colour there would
+   draft: it shows for a moment only, and a separate color there would
    look like a flicker. Kept equal to the normal lighting.
 8. The texts above.
 
 ## Decisions (2026-12-02)
 
-1. The effect is called "One colour", as on the KB7.
+1. The effect is called "One color", as on the KB7.
 2. Different lighting on the cable: later, after a measured write on the
    cable.
-3. Speed: Colour cycle 1 to 20 seconds a cycle, Breathing 1 to 10 seconds
+3. Speed: Color cycle 1 to 20 seconds a cycle, Breathing 1 to 10 seconds
    a breath.
 4. Windows Dynamic Lighting: a fixed note on the tab now; showing whether it
    is on comes later.
@@ -253,9 +253,9 @@ the scroll wheel and the bytes of a breathing are the ones measured above.
   the lighting as read keeps all four entries byte for byte, so entries 2
   and 3 keep their intensity of 50 until the lighting is first changed. An
   entry unchanged keeps its bytes, also bytes its mode does not use; a
-  changed one has them `00`. A mode other than off, one colour, colour
+  changed one has them `00`. A mode other than off, one color, color
   cycle and breathing is taken only as read for its own zone; anything
-  else is `ErrLED`. Off is mode `00`. A colour cycle and a breathing are
+  else is `ErrLED`. Off is mode `00`. A color cycle and a breathing are
   written with the intensity chosen, 1 to 100: libratbag reads 0 as 100,
   and 0 is never written. A breathing is R G B at bytes 1 to 3, the period
   at 4 and 5, the waveform at 6 and the intensity at 7.
@@ -267,19 +267,19 @@ the scroll wheel and the bytes of a breathing are the ones measured above.
   `saveMouse` carries `lighting`, two zones of `{effect, color, periodMs,
   brightness}`, the logo first, with the effects `off`, `color`, `cycle`,
   `breathing` and `other`. A zone the window leaves as it was is kept as
-  read, a breathing's waveform included. One colour has no brightness in
-  the mouse: a colour read is shown at full strength with the brightness
-  that gives it (`cc 00 00` is `#FF0000` at 80 %), and the colour chosen
-  is scaled by the brightness when written. A breathing's colour is
-  written as chosen and its brightness as the intensity. A changed colour
+  read, a breathing's waveform included. One color has no brightness in
+  the mouse: a color read is shown at full strength with the brightness
+  that gives it (`cc 00 00` is `#FF0000` at 80 %), and the color chosen
+  is scaled by the brightness when written. A breathing's color is
+  written as chosen and its brightness as the intensity. A changed color
   cycle takes whole seconds from 1 to 20, a changed breathing 1 to 10, or
   the period the zone held in that effect; a changed breathing is written
   with waveform `00`. Anything else, and a zone of another effect, is the
   refusal "value". A saveMouse without `lighting` keeps it as read.
 - `mouse.js`: the Lighting tab. The effect is a row of four buttons; the
-  colour a colour input (One colour and Breathing); the speed a slider
+  color a color input (One color and Breathing); the speed a slider
   from Slow to Fast, 20 to 1 s with "One cycle every 8 seconds" beside it
-  for a colour cycle and 10 to 1 s with "One breath every 4 seconds" for a
+  for a color cycle and 10 to 1 s with "One breath every 4 seconds" for a
   breathing; the brightness a slider from 1 to 100 with "80 %". When the
   effect changes, a speed the new effect's slider does not offer moves to
   its nearest end, unless the zone held that effect at that speed. The
@@ -314,7 +314,7 @@ Added on the evening of 2026-12-02, approved with the texts below.
   position in the zone's list of effects (0 off, 1 fixed, 2 cycle, 3
   breathing on our mouse), ten parameter bytes and `01`. The parameter
   bytes are those of the profile's LED entry after its mode byte (one
-  colour: R G B `02`, then zeros). G HUB sent the logo's colour to zone 1
+  color: R G B `02`, then zeros). G HUB sent the logo's color to zone 1
   and the scroll wheel's to zone 0, which settles the order. It wrote
   nothing to the onboard memory: the six sectors read before and after
   were equal.
@@ -351,8 +351,8 @@ Added on the evening of 2026-12-02, approved with the texts below.
    brightness, 50 % unless chosen otherwise, which is what the mouse came
    with), Lighting of its own (Logo and Scroll wheel with the same
    controls as in use, "Same as the logo" included), or Off.
-3. Dimmed: a colour cycle and a breathing keep their effect and speed with
-   the intensity scaled by the brightness (at least 1); one colour is
+3. Dimmed: a color cycle and a breathing keep their effect and speed with
+   the intensity scaled by the brightness (at least 1); one color is
    scaled in R, G and B; a zone that is off stays off. Read from the
    mouse, entries 2 and 3 that are both off show as Off; entries that are
    the lighting in use scaled by one brightness show as Dimmed with that
@@ -400,7 +400,7 @@ is in "As built: the reload" below.
 - `internal/g703` (`led.go`): `Profile.Still()` reads entries 2 and 3 as
   `Still{Kind, Brightness, Zones}`, with the kinds `StillDimmed`,
   `StillOwn` and `StillOff`, as decision 3 says. Several brightnesses can
-  give the same bytes (a dim colour, a low intensity): then 100 is taken
+  give the same bytes (a dim color, a low intensity): then 100 is taken
   when it fits, else 50, else the middle of those that fit; any of them
   writes the same bytes. `Dim(l, brightness)` is the scaling of decision 3.
   `Profile.SetLighting(logo, wheel, still)` replaces the copy of entries 0
@@ -457,7 +457,7 @@ So the live send and its wait were removed. `hidpp.ZoneEffects` and
 What works: after the write and the select, the onboard mode set to host
 and straight back to onboard (`8100` function 1 with `02`, then with
 `01`). The lamps are right at once. Seen three times: twice with a
-scratch tool, with different colours and 300 ms between the two requests,
+scratch tool, with different colors and 300 ms between the two requests,
 and once with a test build of Commander with no wait between them. For an
 instant the lamps can show the other way round. G HUB sets the same
 two modes, but apart: onboard when it hands the mouse back, host when it
@@ -559,6 +559,16 @@ On our mouse on 2026-12-04:
 | Button beside it | Switch the service back on |
 | After switching back on | The Logitech LampArray Service is on again and starts with Windows. |
 | Switching back on failed or refused (added while building, in the style of the others) | The service could not be switched back on. Nothing was changed. |
+| Tooltip and name of the "?" button, in both states (2026-12-08) | About this service |
+
+The "?" button (2026-12-08): both states have a small square button "?"
+(`bsmall bicon`) after the text and before the switch button. A click
+makes the `serviceHelp` call with `{device: "g703"}`; Commander opens the
+section `#logitech-lamparray-service` of `docs/vendor-services.md` on
+GitHub in the user's browser through `Deps.Open`, as `openFolder` and
+`openLog` open theirs. The address and the anchor are in the table of
+`internal/winsvc`; the window never names one. A failure to open shows
+nothing.
 
 ### As built
 
@@ -641,7 +651,7 @@ On our mouse on 2026-12-04:
   29 are the seconds of lying still until the lighting goes to its rest
   set (LED entries 2 and 3), little endian; the mouse came with 60. Bytes
   30 and 31 are the seconds after that moment until the lighting goes
-  off, little endian; the mouse came with 240. libratbag (MIT licence)
+  off, little endian; the mouse came with 240. libratbag (MIT license)
   names them `powersave_timeout` and `poweroff_timeout` in the profile
   struct of `src/hidpp20.h`.
 - Written as 60 and 120 through the save path Commander already has

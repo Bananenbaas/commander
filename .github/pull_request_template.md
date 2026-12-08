@@ -10,7 +10,7 @@
 
 - [ ] `python -m compileall -q kb7tools tests` passes
 - [ ] `python -m unittest discover -s tests -t .` passes
-- [ ] New or changed parsing behaviour is covered by a test
+- [ ] New or changed parsing behavior is covered by a test
 - [ ] Tests use the fake VID:PID 1234:5678 and encode no guesses about the real protocol
 - [ ] New source files carry `# SPDX-License-Identifier: GPL-2.0-or-later`
 - [ ] Standard library only: no new dependencies
@@ -20,7 +20,7 @@
 
 - [ ] Every claim has a status tag (`confirmed` / `observed` / `hypothesis` / `unknown`)
 - [ ] Every claim names the capture(s) it is based on
-- [ ] `confirmed` is only used for behaviour reproduced by replay from this project's own code
+- [ ] `confirmed` is only used for behavior reproduced by replay from this project's own code
 - [ ] Hex excerpts are short and were reviewed for keystrokes
 
 ### Safety and privacy

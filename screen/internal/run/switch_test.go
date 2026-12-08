@@ -3,6 +3,7 @@
 package run
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
@@ -184,7 +185,7 @@ func TestSwitchGameStepToDesktop(t *testing.T) {
 		h.onPoll[2] = h.cancel
 		h.run(switchConfig())
 		h.want("poll", "open", "notify", "fresh 2", "switch 0", "poll", "poll", "close")
-		h.wantPick(gameswitch.Pick{Name: "Desktop", By: gameswitch.ByButton}, true)
+		h.wantPick(gameswitch.Pick{Desktop: true, Name: "Desktop", By: gameswitch.ByButton}, true)
 		if st := h.shown(); st.Profile != 0 || st.Game != "" {
 			t.Errorf("status %+v, want profile 0 and Desktop", st)
 		}
@@ -205,6 +206,74 @@ func TestSwitchGameStepToUnknownChangesNothing(t *testing.T) {
 			t.Errorf("status %+v, want profile 0 and Desktop", st)
 		}
 	})
+}
+
+// TestRenamedGameProfileStaysActive: a game profile chosen on the keyboard
+// stays the active one when it is renamed and the configuration is read
+// again, as after "Star Citizens" became "Star Citizen" with short name SC:
+// the switch names the game profile's file. Before, the loop looked for the
+// old name, logged `no game profile is called "Star Citizens"; the game
+// profile stays`, and the status, the sidebar and the other devices fell
+// back to Desktop while the KB7 stayed on the game profile's place.
+func TestRenamedGameProfileStaysActive(t *testing.T) {
+	test(t, func(h *harness) {
+		file := filepath.Join("cfg", "games", "starcitizens.toml")
+		named := func(name string) *layout.Config {
+			cfg := testConfig()
+			for i := range cfg.Games {
+				if cfg.Games[i].Program == game {
+					cfg.Games[i].Name, cfg.Games[i].File = name, file
+				}
+			}
+			return cfg
+		}
+		pick, ok := gameswitch.UsingKB7(named("Star Citizens"), 2)
+		if !ok || pick.File != file {
+			t.Fatalf("UsingKB7 = %+v %v, want the game profile's file", pick, ok)
+		}
+		h.sw = gameswitch.New(gameswitch.LeadKB7)
+		h.sw.Set(pick)
+		h.onPoll[1] = h.cancel
+		h.run(named("Star Citizen"))
+		h.want("poll", "open", "notify", "fresh 2", "poll", "close")
+		h.wantLogged(0, "no game profile is called")
+		if st := h.shown(); st.Profile != 2 || st.Game != "Star Citizen" {
+			t.Errorf("status %+v, want profile 2 and the game profile Star Citizen", st)
+		}
+	})
+}
+
+// TestSwitchGameStepFollowsARename: a button's step names the game profile
+// by name; once found, the switch is pinned to the game profile's file, so a
+// rename after it keeps the game profile active.
+func TestSwitchGameStepFollowsARename(t *testing.T) {
+	test(t, func(h *harness) {
+		file := filepath.Join("cfg", "games", "game.toml")
+		cfg := switchConfig()
+		for i := range cfg.Games {
+			if cfg.Games[i].Program == game {
+				cfg.Games[i].File = file
+			}
+		}
+		h.sw = gameswitch.New(gameswitch.LeadNone)
+		h.scripts = [][]item{tap(9)}
+		h.onPoll[2] = h.cancel
+		h.run(cfg)
+		h.wantPick(gameswitch.Pick{Name: game, File: file, By: gameswitch.ByButton}, true)
+		renamed := []layout.Game{{Name: "Renamed", Program: game, File: file}}
+		if g, ok := gameswitch.Find(mustPick(t, h.sw), renamed, nil); !ok || g.Name != "Renamed" {
+			t.Errorf("Find after the rename = %+v %v", g, ok)
+		}
+	})
+}
+
+func mustPick(t *testing.T, sw *gameswitch.Switch) gameswitch.Pick {
+	t.Helper()
+	p, ok := sw.Get()
+	if !ok {
+		t.Fatal("no switch by hand")
+	}
+	return p
 }
 
 // TestSwitchGameStepWithoutSwitch: without a Switch the step fails, as a

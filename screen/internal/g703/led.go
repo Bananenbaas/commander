@@ -14,7 +14,7 @@ import (
 // 0002 (the logo): entry 0 is the scroll wheel, entry 1 the logo, and
 // entries 2 and 3 are theirs while resting. Each is a mode byte and that
 // mode's fields, big endian (libratbag, struct hidpp20_internal_led in
-// src/hidpp20.c, MIT licence). Measured on our G703 on 2026-12-02.
+// src/hidpp20.c, MIT license). Measured on our G703 on 2026-12-02.
 const (
 	LEDSize  = 11
 	LEDZones = 2 // logo and scroll wheel
@@ -50,9 +50,9 @@ const (
 
 // The places of the fields in an entry, after the mode byte at 0.
 const (
-	ledColour    = 1 // R, G, B of a fixed colour and of a breathing
-	ledPeriod    = 6 // the period of a colour cycle in ms, two bytes
-	ledIntensity = 8 // the intensity of a colour cycle, 1 to 100
+	ledColor    = 1 // R, G, B of a fixed color and of a breathing
+	ledPeriod    = 6 // the period of a color cycle in ms, two bytes
+	ledIntensity = 8 // the intensity of a color cycle, 1 to 100
 
 	ledBreathPeriod    = 4 // the period of a breathing in ms, two bytes
 	ledBreathWaveform  = 6 // the waveform of a breathing
@@ -81,12 +81,12 @@ func ParseLED(raw [LEDSize]byte) LED {
 	l := LED{Mode: raw[0], raw: raw, read: true}
 	switch l.Mode {
 	case LEDFixed:
-		l.R, l.G, l.B = raw[ledColour], raw[ledColour+1], raw[ledColour+2]
+		l.R, l.G, l.B = raw[ledColor], raw[ledColor+1], raw[ledColor+2]
 	case LEDCycle:
 		l.PeriodMs = uint16(raw[ledPeriod])<<8 | uint16(raw[ledPeriod+1])
 		l.Intensity = raw[ledIntensity]
 	case LEDBreathing:
-		l.R, l.G, l.B = raw[ledColour], raw[ledColour+1], raw[ledColour+2]
+		l.R, l.G, l.B = raw[ledColor], raw[ledColor+1], raw[ledColor+2]
 		l.PeriodMs = uint16(raw[ledBreathPeriod])<<8 | uint16(raw[ledBreathPeriod+1])
 		l.Waveform = raw[ledBreathWaveform]
 		l.Intensity = raw[ledBreathIntensity]
@@ -131,10 +131,10 @@ func (l LED) Bytes() ([LEDSize]byte, error) {
 	switch l.Mode {
 	case LEDOff:
 	case LEDFixed:
-		out[ledColour], out[ledColour+1], out[ledColour+2] = l.R, l.G, l.B
+		out[ledColor], out[ledColor+1], out[ledColor+2] = l.R, l.G, l.B
 	case LEDCycle:
 		if l.PeriodMs == 0 {
-			return out, fmt.Errorf("%w: a colour cycle of 0 ms", ErrLED)
+			return out, fmt.Errorf("%w: a color cycle of 0 ms", ErrLED)
 		}
 		if l.Intensity == 0 || l.Intensity > 100 {
 			return out, fmt.Errorf("%w: an intensity of %d", ErrLED, l.Intensity)
@@ -150,7 +150,7 @@ func (l LED) Bytes() ([LEDSize]byte, error) {
 		if l.Intensity == 0 || l.Intensity > 100 {
 			return out, fmt.Errorf("%w: an intensity of %d", ErrLED, l.Intensity)
 		}
-		out[ledColour], out[ledColour+1], out[ledColour+2] = l.R, l.G, l.B
+		out[ledColor], out[ledColor+1], out[ledColor+2] = l.R, l.G, l.B
 		out[ledBreathPeriod], out[ledBreathPeriod+1] = byte(l.PeriodMs>>8), byte(l.PeriodMs)
 		out[ledBreathWaveform] = l.Waveform
 		out[ledBreathIntensity] = l.Intensity
@@ -188,7 +188,7 @@ const (
 )
 
 // StillBrightness is the brightness of Dimmed unless another is chosen:
-// 50 %, which is what our G703 came with (a colour cycle at intensity 50
+// 50 %, which is what our G703 came with (a color cycle at intensity 50
 // under one at 100).
 const StillBrightness = 50
 
@@ -214,9 +214,9 @@ func intensityOf(i byte) byte {
 	return i
 }
 
-// Dim is l at a brightness of 1 to 100: a colour cycle and a breathing
+// Dim is l at a brightness of 1 to 100: a color cycle and a breathing
 // keep their effect and speed with the intensity scaled (at least 1), one
-// colour is scaled in R, G and B. A zone that is off stays off, a mode not
+// color is scaled in R, G and B. A zone that is off stays off, a mode not
 // known stays as it is, and at 100 l is returned as it is.
 func Dim(l LED, brightness int) LED {
 	if brightness >= 100 {

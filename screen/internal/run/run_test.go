@@ -910,7 +910,8 @@ func TestNewestGameWins(t *testing.T) {
 	})
 }
 
-// A game without a kb7 profile leaves the keyboard where it is.
+// A game profile that is not on the KB7 has the desktop's profile there:
+// with no other game running the keyboard stays on it.
 func TestDontSwitchGame(t *testing.T) {
 	test(t, func(h *harness) {
 		cfg := &layout.Config{
@@ -925,7 +926,7 @@ func TestDontSwitchGame(t *testing.T) {
 		h.onPoll[2] = h.cancel
 		h.run(cfg)
 		h.want("poll", "open", "notify", "fresh 1", "poll", "poll", "close")
-		// Control: the game was polled, so staying on 1 is the rule at work.
+		// Control: the game was polled, so being on 1 is the rule at work.
 		if want := append(slices.Clone(procs.Swarm), game); !slices.Equal(h.names, want) {
 			h.t.Errorf("Running(%q), want Running(%q)", h.names, want)
 		}
@@ -1406,7 +1407,7 @@ func storedBlue() proto.LightPayload {
 	return p
 }
 
-// scaledBy returns p with every colour at pct percent, rounding down.
+// scaledBy returns p with every color at pct percent, rounding down.
 func scaledBy(p proto.LightPayload, pct int) proto.LightPayload {
 	for i := range p {
 		p[i] = byte(int(p[i]) * pct / 100)
@@ -1658,6 +1659,8 @@ func TestStreamErrors(t *testing.T) {
 				h.t.Errorf("polls at %v, want %v", h.pollTimes, want)
 			}
 			h.wantLogged(1, "bank 1 acknowledgement")
+			// The second set in a row without an answer is said at once, once.
+			h.wantLogged(1, "the keyboard stopped answering: 2 sets in a row got no answer")
 		})
 	})
 	t.Run("stalled write", func(t *testing.T) {
@@ -1779,7 +1782,7 @@ func TestRestFallsBackWhenTheReadFails(t *testing.T) {
 				h.t.Error("the frame sent on the switch is not profile 0's rest frame")
 			}
 			h.wantLogged(1, "no answer")
-			h.wantLogged(1, "stored lighting of profile 4", "no answer", "last lit profile's colours")
+			h.wantLogged(1, "stored lighting of profile 4", "no answer", "last lit profile's colors")
 		})
 	})
 	t.Run("a table read before on this connection stays", func(t *testing.T) {
@@ -2287,7 +2290,7 @@ func TestNoLightingWhileALockKeyIsHeld(t *testing.T) {
 }
 
 // The time the effects run on stands still while lighting is paused and goes
-// on from there afterwards.
+// on from there afterward.
 func TestLightTimeSkipsPauses(t *testing.T) {
 	t0 := time.Unix(1000, 0)
 	l := &loop{}

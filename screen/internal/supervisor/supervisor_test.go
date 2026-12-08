@@ -372,7 +372,7 @@ func TestStartsAndStopsCleanly(t *testing.T) {
 		t.Fatalf("%d starts, want 1", n)
 	}
 	if f.loopCtx(0).Err() == nil {
-		t.Fatal("the loop's context was not cancelled")
+		t.Fatal("the loop's context was not canceled")
 	}
 	if st := f.last(); st.Phase != Stopped || st.Err != "" {
 		t.Fatalf("last state %+v, want Stopped without error", st)
@@ -1895,7 +1895,7 @@ func TestDefaultsMarksItsStates(t *testing.T) {
 }
 
 // TestDefaultsMarksItsOutcomeAtRest: the outcome of restoring the defaults is
-// the defaults', a save at rest afterwards is not.
+// the defaults', a save at rest afterward is not.
 func TestDefaultsMarksItsOutcomeAtRest(t *testing.T) {
 	f := newFake()
 	s, _ := newSupervisor(t, f)

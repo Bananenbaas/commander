@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/keyboard"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
@@ -31,6 +32,11 @@ const quiet = 2500 * time.Millisecond
 // all the same.
 const lockWait = 250 * time.Millisecond
 
+// silentDump is the number of lighting sets in a row without any answer after
+// which the keyboard counts as having stopped answering the stream: the log
+// says so and the trace is written. One such set alone happens in passing.
+const silentDump = 2
+
 // locked reports whether nothing is to be sent because a lock key is held, or
 // was until less than lockWait ago. The first pause since the keyboard was
 // opened is logged, later ones as a count at most once a minute; which key it
@@ -41,6 +47,14 @@ func (l *loop) locked() bool {
 	}
 	now := l.now()
 	if !l.lockHeld() {
+		if l.lockOn {
+			// In the trace, and in the detailed log, every time: what the
+			// lock keys did shortly before the keyboard stopped answering
+			// is what one wants to read then.
+			held := now.Sub(l.lockFrom).Milliseconds()
+			l.trace.Mark(fmt.Sprintf("lock key released after %dms", held))
+			appdata.Detailf("a lock key was held for %dms: no lighting was sent meanwhile", held)
+		}
 		l.lockOn = false
 		return now.Before(l.lockUntil)
 	}
@@ -48,7 +62,8 @@ func (l *loop) locked() bool {
 	if l.lockOn {
 		return true
 	}
-	l.lockOn = true
+	l.lockOn, l.lockFrom = true, now
+	l.trace.Mark("lock key held: lighting paused")
 	l.lockPauses++
 	if !l.lockLogged {
 		l.lockLogged = true
@@ -126,7 +141,7 @@ func sameChord(a, b action.Chord) bool {
 }
 
 // keysStopped notes that the key channel closed. It is called once, as the
-// channel is no longer read afterwards.
+// channel is no longer read afterward.
 func (l *loop) keysStopped() {
 	l.keys = nil
 	l.logf("key input stopped; ripple and key toggles are off until run restarts")
@@ -149,7 +164,7 @@ func (l *loop) drainKeys() {
 	}
 }
 
-// idle waits for d or until ctx is cancelled, passing key events to the
+// idle waits for d or until ctx is canceled, passing key events to the
 // engine meanwhile.
 func (l *loop) idle(ctx context.Context, d time.Duration) {
 	if l.keys == nil {
@@ -179,9 +194,9 @@ func (l *loop) idle(ctx context.Context, d time.Duration) {
 
 // noteStarts sets the states of the kb7 profile of every game whose program
 // was not running at the last poll and is now (or is at the first poll) to
-// their start values, and marks in the trace the program of a game with a kb7
-// profile that was running at the last poll and is not now; only such a game
-// can cause a switch.
+// their start values, and marks in the trace the program of a game that was
+// running at the last poll and is not now: its end can cause a switch, also
+// for a game that is not on the KB7, which has the default profile there.
 func (l *loop) noteStarts(running map[string]bool) {
 	for _, g := range l.cfg.Games {
 		n := g.Program
@@ -190,7 +205,7 @@ func (l *loop) noteStarts(running map[string]bool) {
 		}
 		if !running[n] && l.wasRunning[n] {
 			l.wasRunning[n] = false // marked once, also when two games share it
-			if g.KB7 != nil {
+			if n != "" {
 				l.ended, l.endedAt = n, l.now()
 				l.trace.Mark(fmt.Sprintf("program %s ended", n))
 			}
@@ -264,10 +279,27 @@ func (l *loop) frame(ctx context.Context) {
 // ones as a count at most once a minute.
 func (l *loop) stream(p *proto.LightPayload) (silent bool, err error) {
 	err = l.kb.StreamLights(p)
+	if err == nil {
+		if l.silentSets >= silentDump {
+			l.logf("lighting the keyboard: the keyboard answers again, after %d sets without an answer", l.silentSets)
+		}
+		l.silentSets = 0
+	}
 	if err == nil || errors.Is(err, keyboard.ErrStreamStalled) || !errors.Is(err, device.ErrTimeout) {
 		return false, err
 	}
 	now := l.now()
+	if errors.Is(err, keyboard.ErrStreamSilent) {
+		// The second set in a row without any answer: the keyboard stopped
+		// answering the stream. That is said at once, with the trace of the
+		// minutes before it, and not only in the count a minute later.
+		if l.silentSets++; l.silentSets == silentDump {
+			l.logf("lighting the keyboard: the keyboard stopped answering: %d sets in a row got no answer", silentDump)
+			l.trace.Dump("the keyboard stopped answering the lighting stream")
+		}
+	} else {
+		l.silentSets = 0
+	}
 	l.ackMissed++
 	if !l.ackLogged {
 		l.ackLogged = true
@@ -334,12 +366,12 @@ func (l *loop) readLights() error {
 	case errors.Is(err, device.ErrDisconnected) || errors.Is(err, device.ErrClosed):
 		return err
 	case err != nil:
-		colours := "using the last lit profile's colours"
+		colors := "using the last lit profile's colors"
 		if l.stored[l.active] != nil {
-			colours = "the stored lighting read before"
+			colors = "the stored lighting read before"
 		}
 		l.logOnce(&l.brightMsg, fmt.Sprintf("reading the stored lighting of profile %d: %v; keeping the last brightness and %s",
-			l.active, err, colours))
+			l.active, err, colors))
 		return nil
 	}
 	l.brightMsg = ""

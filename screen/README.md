@@ -3,7 +3,7 @@
 `kb7screen` puts your own buttons on the touchscreen of the Turtle Beach
 Command Series KB7 and carries out what they do on your computer, without
 Swarm II. Each of the keyboard's five profiles can have its own buttons, with
-your own pictures or a built-in style (a coloured frame, a symbol and a title
+your own pictures or a built-in style (a colored frame, a symbol and a title
 in a condensed font). A button presses a key or a combination, plays a sequence
 of keys with pauses, starts a program, or opens a website, file or folder. The
 program can switch the keyboard to a profile while a given program runs, for
@@ -25,8 +25,8 @@ Ready-built executables are on the
 | `commander-windows-amd64.exe` | Commander, the tray program (see below), as a bare exe; installed and portable Commanders update from this file |
 | `commander-devicetest.exe` | the device test, to help add a device |
 | `commander-writetest.exe` | the guided write test, for an Elgato Stream Deck XL |
-| `kb7screen-cli.zip` | the command line: `kb7screen-windows-amd64.exe` for Windows, `kb7screen-linux-amd64` for Linux (not yet run on a keyboard) and the licence texts |
-| `LICENSES.zip` | the licences: `LICENSE.txt` of the program, `OFL-BarlowCondensed.txt`, `OFL-Orbitron.txt`, `OFL-Rajdhani.txt` and `OFL-ShareTechMono.txt` of its built-in fonts, `THIRD-PARTY-NOTICES.txt` of the libraries built into the executables |
+| `kb7screen-cli.zip` | the command line: `kb7screen-windows-amd64.exe` for Windows, `kb7screen-linux-amd64` for Linux (not yet run on a keyboard) and the license texts |
+| `LICENSES.zip` | the licenses: `LICENSE.txt` of the program, `OFL-BarlowCondensed.txt`, `OFL-Orbitron.txt`, `OFL-Rajdhani.txt` and `OFL-ShareTechMono.txt` of its built-in fonts, `THIRD-PARTY-NOTICES.txt` of the libraries built into the executables |
 | `SHA256SUMS.txt` | the SHA-256 of each file above except `LICENSES.zip` |
 
 Rename the executables as you like, for example to `commander.exe` and
@@ -112,7 +112,9 @@ Right-click the icon for the menu:
   KB7". Meanwhile the tooltip says how far it is, for example "Sending
   pictures to the KB7: 7 of 13". An open window shows the same line with a progress bar in a dialog
   over its page. The window cannot be used until the work is done; the
-  dialog closes by itself then.
+  dialog closes by itself then. While the window is open, the balloons of
+  a save or a reload that worked are left out: the window shows them
+  itself. A balloon about something that went wrong always shows.
 - **Restore Commander settings**: shown only while Commander is not using
   the KB7 (see "The Defaults tab" below). Your buttons, names, lighting and
   every picture go to the KB7 again, and Commander uses it again.
@@ -127,6 +129,8 @@ Right-click the icon for the menu:
 - **Update to v...**: shown only when a newer release was found. A balloon
   says so too, once per version; clicking it does the same as this item.
 - **Open configuration folder** and **Open log**.
+- **Help**: opens the page on GitHub for a new issue in your browser, as
+  the row Help in the window's sidebar does.
 - **Quit**: stops cleanly, releases held keys and puts the stored lighting
   back.
 
@@ -141,7 +145,7 @@ When the G703 is connected, the tooltip adds its battery: "· G703 95%" or
 "· G703 95%, charging". Commander reads it when it starts and every 5
 minutes, and not while G HUB runs. Settings > **Battery in the notification
 area** (Off by default) adds a battery icon next to Commander's: green,
-orange below 30 %, red below 15 %, blue while charging, grey while the
+orange below 30 %, red below 15 %, blue while charging, gray while the
 level is not known. Point at it for the exact level; clicking it opens the
 window, as Commander's icon does.
 
@@ -172,7 +176,7 @@ is one (see "The G703" below) and Commander's own pages. The top of the window s
 - **KB7**: the profiles on the keyboard as chips; the one it is on is
   highlighted. The Buttons tab shows the profile's buttons and edits them:
   title (dragged to its place on the preview, its size and its font), look
-  (colour, symbol or your own picture), steps (press keys, wait,
+  (color, symbol or your own picture), steps (press keys, wait,
   start a program, open a website, file or folder) and options. The Lighting
   tab edits the profile's lighting (below). The Mixer, Profile and Defaults
   tabs are described below.
@@ -182,7 +186,8 @@ is one (see "The G703" below) and Commander's own pages. The top of the window s
   others (below).
 - **Settings**: Start with Windows, Check for updates automatically, the theme
   (Follow Windows, Light or Dark) and buttons that open the configuration
-  folder and the log.
+  folder and the log. The Files card also has the log settings, described
+  under "The logs" below.
 - **Updates**: the version, Check now, and Update when a newer one is found.
   Check now says its result on the page, without a balloon.
 
@@ -206,7 +211,7 @@ or removed outside Commander shows by itself. If that happens to what you are
 editing, your edits stay and the tab says so; Save then replaces that change
 and Discard loads it. After a save Commander reloads the configuration
 (steps, modes, confirmation, states) or applies it to the keyboard (buttons
-added, removed or moved, or a title, label, colour, symbol or picture
+added, removed or moved, or a title, label, color, symbol or picture
 changed).
 
 **The Lighting tab.** It shows the profile's lighting on a picture of the
@@ -216,10 +221,10 @@ then every state flipped), looped. A profile without `[light]` says "Not set:
 the keyboard shows its own lighting"; **Set lighting** starts one and **Remove
 lighting** goes back to that.
 
-The simple view covers a base effect (One colour, Wave or Breathing, or Off), an
-optional ripple when a key is pressed, keys in one colour (Highlight keys,
+The simple view covers a base effect (One color, Wave or Breathing, or Off), an
+optional ripple when a key is pressed, keys in one color (Highlight keys,
 picked on the picture) and Key states: a name, the key or keys that flip it
-(recorded like a button's keys), the keys it lights and a colour. Wave and
+(recorded like a button's keys), the keys it lights and a color. Wave and
 Breathing have a speed slider (Breathing from slow, 10 s a breath, to fast,
 1 s). Lighting the simple view cannot show (another order, other effects, an
 effect twice, settings it has no control for, a layer switched off) opens in
@@ -232,14 +237,14 @@ stack fits it.
 **When Commander is not running** sets what the keyboard shows then: "A still of
 this lighting" (the lighting frozen as it is, which Commander writes to the
 keyboard's stored lighting when it applies the profile; `[stored_light]` then
-holds at most a brightness) or "One colour" (the `[stored_light]` colour),
+holds at most a brightness) or "One color" (the `[stored_light]` color),
 with a brightness from 0 to 100 %, or "Keep the KB7's brightness".
 
 A lighting save is checked and written like a buttons save, and it only
 looks at the lighting: buttons and lighting of one profile are saved
 separately, and an unsaved draft of the one never makes the other "changed".
 After it, Commander applies the keyboard when the profile has no stored
-colour (the stored still must follow the new lighting) or when `[stored_light]`
+color (the stored still must follow the new lighting) or when `[stored_light]`
 changed, and otherwise reloads the configuration.
 
 A layer can be switched off with `enabled = false` in the layer: Commander keeps it
@@ -248,17 +253,59 @@ version refuses that key ("unknown setting"). A stack whose layers are all off
 is an error ("every lighting layer is off; turn one on or remove the
 lighting").
 
-**Game profile pages.** Each game has a page with **Switch to this when** (the
+**Game profile pages.** Each game has a page with **Linked program** (the
 program: pick one of the running programs, with Refresh, or choose its file;
-Windows' own programs are left out of the list) and **What each device does**
-(the KB7 profile to show, or "(don't switch)"). The list of KB7 profiles also
-holds the slots that have no profile yet, as "New profile (slot 3)": choosing
-one makes an empty profile there when the game is saved, named after the game,
-and Commander then puts it on the keyboard. **+ New** in the
-sidebar makes a game profile, and **Delete** on its page removes it. The
-sidebar lists the game profiles in the order they were made. Desktop is the
-profile shown when no game runs ("When the program ends: back to Desktop"): it
-always has a KB7 profile, has no program and cannot be deleted. When
+Windows' own programs are left out of the list) and **What each device does**.
+A game profile is on the KB7 at a place of its own, or not on it. Its KB7 row
+says which ("KB7 · Uses this profile's settings", or "KB7 · Uses Desktop's settings" with the
+default profile's name), how many of the KB7's places are in use ("3 of 5
+profiles in use"), and has **Take off the KB7** or **Put on the KB7**. Take
+off asks first ("Take Elite off the KB7? Its settings for the KB7 are kept in
+Commander. The KB7 shows Desktop while Elite is active.", **Take off the
+KB7** or **Cancel**); its KB7 file stays in `kb7/profiles/`, and while the
+game profile is active the KB7 shows the default profile. Put on gives it a
+free place: the one it had while that is free, else the lowest free one, with
+its kept KB7 settings, or a copy of the default profile's when it has none.
+With all five places in use the row says "The KB7 holds 5 profiles and all 5
+are in use. Take another game profile off the KB7 first." and nothing
+changes. Take off is saved as soon as its question is answered, together
+with any other change waiting on the page; Put on is saved with **Save**.
+Commander then puts the change on the keyboard. **Edit** beside it opens the KB7's page for
+the game profile's place. The default profile is always on the KB7 and has
+no button there. **+ New** in the
+sidebar makes a game profile, and **Delete** on its page removes it. Delete
+asks first in a dialog over the page: "Delete Elite? It leaves Commander and
+every device.", with the box "Also delete its files from the disk" (never
+ticked when the dialog opens) and under it "Without this its files are kept,
+and New can load it again." **Keep** or Escape closes it. Without the box
+the game profile's file, its KB7 file and its DisplayPad file move to
+`kept/<name>/` in the configuration folder, which Commander does not load;
+with the box they go to `backup/` as a delete always did (the game file only
+when it was written by hand). A device that is switched off keeps its file
+where it is. The page of **+ New** has **Load a kept game profile**: the kept
+game profiles by name ("No kept game profiles." when there are none);
+choosing one puts it back with its files and opens its page. It gets its old
+KB7 profile when that is free, else the lowest free one, else it is not on
+the KB7; a name or a program another game profile has now is refused as a
+save refuses it ("Another game profile is called Elite."). The
+sidebar lists the game profiles in the order they were made, the default
+profile first. The default profile, Desktop until another is chosen, is the
+profile shown when no game runs ("When the program ends: back to Desktop",
+with the default profile's name): it always has a KB7 profile, has no program
+and cannot be deleted. Its page has **Name** like every game profile, so it
+can be renamed; the name is checked the same way (not empty, not the name of
+another game profile), and it stays the default profile. Under its cards it
+says "This is the default profile. It shows when no game runs, and a new game
+profile starts as a copy of it." Its DisplayPad row says "Uses this profile's buttons": the
+default profile always shows its own. Another game profile that is on the KB7
+has **Make this the default profile**, which asks first ("Make Elite the default
+profile? It shows when no game runs, and Desktop becomes an ordinary game
+profile.") and then opens the default profile's page; unsaved changes on the
+page are saved first; a game profile that is not on the KB7 has no such
+button. A new game profile goes on the KB7 when a place is free, with a copy
+of the default profile's KB7 settings, and its page shows it so before it is
+saved; with no place free it is not on the KB7. The KB7 page's **+** does the
+same. When
 `games/desktop.toml` does not exist yet, the Desktop page shows the profile
 Commander uses now, and the first game profile or Desktop save, game profile delete, or KB7
 profile duplicate or delete writes that file so that Desktop stays where it is. A new game's file is
@@ -271,17 +318,21 @@ keyboard's mixer page shows, and asks Commander every second while it is open.
 Nothing is set from the window. Without Windows audio, or when Commander is not
 running, it says "The volume mixer is not available right now."
 
-**+** after the profiles on the KB7 page adds an empty profile in the lowest
-free slot (not shown when all five are in use).
+The KB7 page lists the game profiles on the KB7 by name, with the count under
+them ("3 of 5 profiles in use"). **+** after them adds a profile in the
+lowest free place, a copy of the default profile's (not shown when all five
+are in use).
 
-**The Profile tab** sets the name shown on the KB7 (empty leaves the
-KB7's name as it is), **Duplicate** copies the profile into the lowest free
+**The Profile tab** has **Duplicate**, which copies the profile into the lowest free
 slot as `kb7-<slot>.toml` named "... copy" (refused when all five slots are in use:
 "The KB7 has five profiles and all five are in use."), and **Delete**
 removes it. A profile a game profile uses (Desktop included) cannot be deleted:
 "Desktop and Star Citizen use this profile; choose another profile there
 first." Neither can the last one: "The last profile cannot be deleted." A
-deleted profile's layout is moved to `backup/`, so it can be restored. A name
+profile that belongs to a game profile without a program is deleted with
+that game profile, after the same dialog as Delete on a game profile's page:
+its files are kept for **+ New** unless the box is ticked, and then they go
+to `backup/`, so they can be restored. A name
 change, a duplicate and a delete apply the keyboard; a duplicate and a delete
 pin Desktop in `games/desktop.toml` first when it is not there yet.
 
@@ -329,7 +380,7 @@ for a keyboard you hand on: restoring the default settings leaves pictures and
 backgrounds on it. **Factory reset the KB7** asks first:
 "Everything stored on the keyboard is erased, also what other software put
 on it. This cannot be undone." Only **Factory reset** in that question
-sends it; **Cancel** changes nothing. Afterwards Commander stops using the
+sends it; **Cancel** changes nothing. Afterward Commander stops using the
 KB7, as after restoring the default settings, the tab says "The KB7 is on
 factory settings. Commander is not using it.", and **Restore Commander
 settings** puts everything of yours on it again. Swarm II must be
@@ -393,6 +444,8 @@ profiles: `switch_when_running = "StarCitizen.exe"` becomes the game
 the original layout is kept in `backup/` when it holds something Commander
 would not keep, such as comments. If a save is interrupted during this, a program's link to
 its profile can be missing until you restore the layout from `backup/`.
+Right after that, the same save moves the layouts into `kb7/profiles/`, one
+file per game profile (see "The configuration folder").
 
 The window needs the Microsoft Edge WebView2 Runtime. Windows 11 has it; if
 it is missing, Commander says so and where to get it
@@ -405,9 +458,45 @@ Windows account, can reach Commander from it. Its own data is in
 `%LOCALAPPDATA%\Commander\window.log`.
 
 Settings are in `%APPDATA%\Commander\settings.toml`. The log is
-`%LOCALAPPDATA%\Commander\commander.log`; it is moved to `commander.log.1`
-once it passes 1 MB, as is `window.log`. A portable Commander keeps all of
+`%LOCALAPPDATA%\Commander\commander.log`. A portable Commander keeps all of
 these in `config\commander` instead.
+
+**The logs.** Settings, card Files, has three settings for them, kept in
+`settings.toml` and applied at once:
+
+- **Log detail**: Normal or Detailed (`log_detail`, Normal by default).
+  Detailed also writes to `commander.log` what was saved and what was sent
+  to each device: which fields a save from the window changed (values only
+  when they are short and say which device or game profile, never names,
+  pictures, programs or paths), each file written to the configuration
+  folder and each backup by its path in that folder, each write to the KB7,
+  the DisplayPad and the mouse with how long it took and whether the device
+  answered, why the active game profile changed, and retries and timeouts
+  with the step where they happened. It writes no raw USB data. The lighting
+  that streams many times a second is left out. Switch it on when something
+  goes wrong, so the log shows what happened. The change itself is logged
+  as "log detail: detailed" or "log detail: normal". `window.log` has no
+  detailed lines.
+- **Maximum log size**: 2 to 128 MB in whole MB (`log_limit_mb`, 4 MB by
+  default). It counts `commander.log`, `window.log` and their older parts
+  (`commander.log.1`, `commander.log.2`, ...); WebView2's own files are not
+  counted. When the logs reach it, Commander deletes the oldest part, so
+  they stay at or under it. `window.log` has parts of a quarter of the limit,
+  at most 1 MB, and keeps one older part; `commander.log` takes
+  the rest, in parts of half of that, at most 8 MB. At 4 MB that is a file of
+  1 MB and one older file each. A full part is renamed to `.1` after the
+  older parts moved up one number, and a new file is started; the oldest
+  parts are then deleted until the rest fits. Lowering the limit cleans up
+  at once, oldest first. Each log is rotated only by the process that writes
+  it; the window reads a new limit within a minute, and Commander deletes
+  the window's older parts at once. A single line longer than a part, or a
+  rotation that failed (the file is retried a minute later and nothing is
+  deleted meanwhile), can pass the limit for a while.
+- **No limit** (`log_no_limit`, off by default): nothing is deleted; the
+  logs still rotate in parts. The slider is disabled but keeps its value.
+
+Under them, the window says how much the logs use now, in whole MB ("Less
+than 1 MB" below that), counted when Settings opens and after a change.
 
 Only one program owns the keyboard per user: a second Commander, or a `run`
 while Commander runs, refuses to start. `apply`, `restore`, `defaults` and
@@ -463,7 +552,7 @@ kb7screen <command> [flags] [config-folder]
 | `kb7screen run <config>` | carries out the buttons' actions and streams the lighting until you press Ctrl+C |
 | `kb7screen stop <config>` | asks the run for that folder to stop and waits up to 10 s for the request to be taken |
 | `kb7screen reload <config>` | asks the run for that folder to read its configuration again and waits up to 10 s for the request to be taken; the run's output or Commander's log says whether the new configuration loaded |
-| `kb7screen background <image>` | uploads a PNG or JPEG as the screen background (scaled to cover 480 x 800 and cropped in the middle; about 30 s). Choose it afterwards in the keyboard's own background settings. Refuses while Commander or `run` runs |
+| `kb7screen background <image>` | uploads a PNG or JPEG as the screen background (scaled to cover 480 x 800 and cropped in the middle; about 30 s). Choose it afterward in the keyboard's own background settings. Refuses while Commander or `run` runs |
 | `kb7screen clear-launchers <config> --profile N` | empties the application, website and third-party application buttons on all pages of profile N, freeing their picture slots. The positions the folder manages are left as they are; use `restore` for those |
 | `kb7screen keytest [--seconds N]` | prints the keys pressed on the KB7 for N seconds (default 20, 1 to 120), to check that the key reader sees the keyboard. Nothing is saved |
 | `kb7screen light-preview <config> --profile N [--out FILE]` | writes a 4 second animated GIF of the lighting of profile N, with simulated key presses. Default file: `<config>/previews/light-N.gif`. Touches no keyboard |
@@ -492,7 +581,7 @@ it gave up as restored, and ends with "The KB7 is on its default settings
 (factory settings)." or "(the KB7 as Commander found it)". Ctrl+C stops it between two profiles; run it again
 to finish. When it fails or is stopped after it began to write, the folder
 records that the keyboard was left unfinished, and Commander asks what to do
-with it. Afterwards `run` waits without opening the keyboard, and `apply`
+with it. Afterward `run` waits without opening the keyboard, and `apply`
 without `--full` is refused, so nothing is put on the keyboard by accident.
 `apply --full` makes Commander and `run` use the keyboard again only when it
 worked: when it fails, the error ends with "Commander is still not using
@@ -504,7 +593,7 @@ what it would do and ends with "this erases everything stored on the KB7
 and cannot be undone; add --yes to do it". With `--yes` it reads the profile
 names, sends the reset, waits 3 seconds, reads the names again and prints
 them as a note, empties the ledger and ends with "The KB7 is on
-factory settings." Afterwards the folder is as after `defaults`: `run`
+factory settings." Afterward the folder is as after `defaults`: `run`
 waits, `apply` without `--full` is refused, and `apply --full` puts your
 layouts and every picture on the keyboard again. Ctrl+C stops it only
 before it has sent anything. When the keyboard does not answer after the
@@ -515,9 +604,9 @@ and Commander asks what to do with it.
 
 ```
 config/
-  desktop.toml            one file per managed profile
-  game.toml
-  games/                  optional: one file per game profile
+  games/                  one file per game profile
+  profiles/settings.toml  optional: which game profile is the default profile
+  kb7/profiles/           the KB7's settings of each game profile, one file each
   kb7/settings.toml       optional: the KB7's settings that are not per profile
   pictures/               own pictures (PNG, any size)
   symbols/                symbols (PNG, white on transparent)
@@ -525,10 +614,33 @@ config/
   defaults/               the keyboard as it was, written by kb7screen
   g703/defaults/          the G703 as it was, written by Commander
   displaypad/             optional: the DisplayPad's buttons per game profile, and its settings
+  kept/                   game profiles deleted with their files kept, one folder each
   .kb7screen-state.json   the slot ledger, written by kb7screen
 ```
 
-Every `*.toml` file directly in the folder is the layout of one profile.
+`kept/<name>/` holds the files of a game profile deleted without "Also delete
+its files from the disk", at the paths they had (`kept/sc/games/sc.toml`,
+`kept/sc/kb7/profiles/sc.toml`, `kept/sc/displaypad/sc.toml`). Commander
+never loads them; **Load a kept game profile** under **+ New** puts them back.
+A second game profile kept under the same file name gets `kept/sc-2/`.
+
+`kb7/profiles/` holds the layout of each game profile that is on the KB7,
+named after the game profile's file in `games/` in lower case
+(`desktop.toml` for Desktop); `[devices] kb7` in the game file says which of
+the keyboard's five profiles it goes to, and two game profiles never share
+one. The name on the keyboard is the game profile's short name, or else its
+name made to fit.
+
+A folder of an earlier version has its layouts directly in the folder, one
+`*.toml` per profile, and no `kb7/profiles/`. It is read as before until the
+first save from the window, which rewrites it into `kb7/profiles/` and puts
+the old files in `backup/`; nothing is written to the keyboard until the
+next Apply. A layout's `name` that differs from its game profile's name
+becomes the game profile's short name. A game profile that shared a profile
+with one before it gets a copy on a free profile, or leaves the KB7 with its
+copy kept when none is free, and a layout that no game profile used becomes
+a game profile without a program.
+
 Paths inside a file are relative to the folder. The ledger records which
 picture is in which of the keyboard's picture slots and what each position held
 before kb7screen took it over, so `restore` can give it back. Keep it with the
@@ -621,7 +733,7 @@ page = 1                             # 1 to 3, the pages of the button screen
 position = 0                         # 0 to 11, row by row from the top left (page 3: 0 to 10)
 title = "Power"
 color = "#00AAFF"                    # #RRGGBB, default #00AAFF
-symbol = "symbols/power.png"         # white-on-transparent symbol, drawn in the colour
+symbol = "symbols/power.png"         # white-on-transparent symbol, drawn in the color
 action = ["P", "wait 600ms", "I"]
 
 [[button]]
@@ -638,9 +750,12 @@ title = "Map"
 action = ["M"]
 ```
 
-Each file needs a `profile`. `name` is optional: `apply` gives the profile that
-name (1 to 19 printable ASCII characters, the length the keyboard stores) when
-it differs from the one on the keyboard, and leaves the name alone without it.
+In a folder of an earlier version each file needs a `profile`, and `name` is
+optional: `apply` gives the profile that name (1 to 19 printable ASCII
+characters, the length the keyboard stores) when it differs from the one on
+the keyboard, and leaves the name alone without it. A file in
+`kb7/profiles/` has neither: the game profile says which profile and which
+name.
 Each button needs `page`, `position` and at least
 one step in `action`, unless it has a `state` (see Lighting). Buttons without `symbol` or `picture` get the frame and
 the title only.
@@ -650,14 +765,14 @@ the title only.
 | `page` | the page of the button screen, 1 to 3 |
 | `position` | 0 to 11, row by row from the top left; page 3 has positions 0 to 10 only. Two buttons of one file cannot share a page and position |
 | `title` | drawn into the picture in a condensed font, 23 px, set smaller (down to 17 px) when it is long. A title that still does not fit is refused, never cut |
-| `title_x`, `title_y` | where the title's centre is, as a fraction of the picture's width and height, 0 to 1; both or neither. Without them the title is in the band at the bottom. A title placed near an edge is moved in until all of it, with its outline, is in the picture |
+| `title_x`, `title_y` | where the title's center is, as a fraction of the picture's width and height, 0 to 1; both or neither. Without them the title is in the band at the bottom. A title placed near an edge is moved in until all of it, with its outline, is in the picture |
 | `title_size` | `small` (17 px down to 13 px), `medium` (the default, 23 px down to 17 px) or `large` (30 px down to 17 px) |
 | `font` | the title's font: `Barlow Condensed SemiBold` (the default), `Orbitron`, `Rajdhani SemiBold` or `Share Tech Mono`, all built in, or a `.ttf` or `.otf` file relative to the folder, such as `fonts/my-font.ttf` |
-| `color` | colour of the frame and the symbol |
-| `symbol` | PNG drawn inside the frame in the button's colour |
+| `color` | color of the frame and the symbol |
+| `symbol` | PNG drawn inside the frame in the button's color |
 | `picture` | own PNG of any size, fitted into 142 x 148 pixels keeping its transparency. Cannot be combined with `symbol` |
 | `picture_zoom` | how far the picture is zoomed in: 1 is Fit (the whole picture, as without the key), larger values zoom in, up to 64 in the file. What is drawn stops at 4 times Fill, the zoom at which the picture just covers the button. Only with `picture` |
-| `picture_x`, `picture_y` | the point of the picture shown at the centre of the button, as a fraction of the picture's width and height, 0 to 1; both or neither, only with `picture`. Without them the centre. The picture is kept covering the button: it shows no empty edge that Fit would not show |
+| `picture_x`, `picture_y` | the point of the picture shown at the center of the button, as a fraction of the picture's width and height, 0 to 1; both or neither, only with `picture`. Without them the center. The picture is kept covering the button: it shows no empty edge that Fit would not show |
 | `label` | optional firmware label, at most 11 printable ASCII characters. Empty by default |
 | `action` | the steps, see below |
 | `mode` | `tap` presses the steps once; `hold` keeps one key chord down for as long as the touch lasts |
@@ -689,26 +804,50 @@ per game:
 
 ```toml
 name = "Star Citizen"
+short_name = "SC"                    # optional: the name on a device with a small screen
 program = "StarCitizen.exe"
 
 [devices]
 kb7 = 2                              # the KB7 profile (0 to 4) to show while it runs
 ```
 
-`games/desktop.toml` is the Desktop game, the profile to show while no game
-runs. It has no `program`, and `kb7` is required:
+One game profile is the default profile: the profile to show while no game
+runs, what a new game profile's KB7 settings start as a copy of, and whose
+DisplayPad buttons show for a game profile without its own. In a folder
+without a choice it is `games/desktop.toml`, the Desktop game. Its `kb7` is
+required, and it has no `program` (one left in its file is not used):
 
 ```toml
 [devices]
 kb7 = 0
 ```
 
+Which game profile is the default profile is kept in `profiles/settings.toml`,
+which **Make this the default profile** on a game profile's page writes:
+
+```toml
+default = "games/sc.toml" # the default profile's file; without it: games/desktop.toml
+```
+
+Without the file, or when `default` names no file of `games/` that has a `kb7`,
+the default profile is `games/desktop.toml`. Making a game profile the default
+profile removes its `program`; the default profile of before becomes an
+ordinary game profile, which can be deleted and given a program. The default
+profile cannot be deleted. Unknown keys in the file are refused.
+
 The rules:
 
-- `name` and `program` are required, except in `desktop.toml`, where `name`
-  defaults to "Desktop". `program` is matched like `switch_when_running`:
-  upper or lower case, with or without `.exe`. Unknown top-level keys are
-  refused.
+- `name` is required, except in `desktop.toml`, where it defaults to
+  "Desktop". `program` is matched like `switch_when_running`: upper or lower
+  case, with or without `.exe`. A game without `program` is only switched to
+  by hand, with the KB7's profile key or a "Switch game profile" step; the
+  window makes such games from the KB7's page (Duplicate and New). Unknown
+  top-level keys are refused.
+- `short_name` is optional: the name the KB7 shows, 1 to 19 printable ASCII
+  characters. Without it the KB7 shows `name`, made to fit. Its screen cuts
+  off a name that is too wide.
+- Two games, Desktop included, cannot name the same `kb7` profile when the
+  KB7's settings are in `kb7/profiles/`.
 - `kb7` is optional in a game. A game without `kb7` leaves the keyboard
   alone: while it runs, the other running games, or the desktop profile,
   decide. Other keys under `[devices]` are ignored, so a file can already
@@ -732,7 +871,7 @@ The rules:
   layout's profile. A program that is both in a layout's
   `switch_when_running` and in a file of `games/` is refused when the
   configuration is read; remove one of them.
-- Without `games/desktop.toml` the desktop profile follows the rule below.
+- Without a default profile's file the desktop profile follows the rule below.
 
 ### Action steps
 
@@ -790,7 +929,8 @@ game that is listed first and has a `kb7` profile (`apply` cannot know which
 started last), otherwise the desktop profile. When there was nothing to write,
 the keyboard stays on the profile it is on.
 
-The desktop profile is the `kb7` of `games/desktop.toml`. Without that file
+The desktop profile is the `kb7` of the default profile (`games/desktop.toml`
+unless `profiles/settings.toml` names another game file). Without that file
 it is the lowest profile whose layout has no
 `switch_when_running`. When every layout has one, as in a folder with only the
 `game.toml` above, it is the lowest profile that no layout names (profile 0 in
@@ -901,7 +1041,7 @@ and `Menu`. Three groups name many LEDs at once: `all` (every LED), `keys`
 and RAlt) and `wrist` (the ten wrist rest segments). Names are
 not case sensitive.
 
-Setting kinds: a *colour* is `"#RRGGBB"`; a *colour list* is a non-empty list
+Setting kinds: a *color* is `"#RRGGBB"`; a *color list* is a non-empty list
 of those; a *number* is an integer or decimal number; a *duration* is text such
 as `"4s"` or `"600ms"`; a *chord* is a key chord as in the action steps, such as
 `"N"` or `"LAlt+N"`; a *choice* is one of a fixed list of words.
@@ -910,40 +1050,40 @@ as `"4s"` or `"600ms"`; a *chord* is a key chord as in the action steps, such as
 
 #### `static`
 
-Every LED in one colour.
+Every LED in one color.
 
 | Setting | Kind | Default | Range | Meaning |
 |---|---|---|---|---|
-| `color` | colour | required | | The colour |
+| `color` | color | required | | The color |
 
 #### `fixed`
 
-The listed keys in one colour. Needs `keys`. Put it last, so the keys stay in
-this colour whatever the layers below do.
+The listed keys in one color. Needs `keys`. Put it last, so the keys stay in
+this color whatever the layers below do.
 
 | Setting | Kind | Default | Range | Meaning |
 |---|---|---|---|---|
-| `color` | colour | required | | The colour |
+| `color` | color | required | | The color |
 
 #### `breathing`
 
-All LEDs fade between a dim level and full brightness; the colour changes at
+All LEDs fade between a dim level and full brightness; the color changes at
 each minimum.
 
 | Setting | Kind | Default | Range | Meaning |
 |---|---|---|---|---|
-| `colors` | colour list | `["#FFFFFF"]` | | Colours used one per breath |
+| `colors` | color list | `["#FFFFFF"]` | | Colors used one per breath |
 | `period` | duration | `"4s"` | 0.5 s to 60 s | Length of one breath |
 | `low` | number | 0.1 | 0 to 1 | Brightness at the minimum |
 
 #### `wave`
 
-A colour gradient that travels across the keyboard, following the real
+A color gradient that travels across the keyboard, following the real
 positions of the keys.
 
 | Setting | Kind | Default | Range | Meaning |
 |---|---|---|---|---|
-| `colors` | colour list | required | at least two | Colours, blended in a cycle |
+| `colors` | color list | required | at least two | Colors, blended in a cycle |
 | `speed` | number | 0.5 | 0.05 to 5 | Cycles per second |
 | `direction` | choice | `"right"` | `right`, `left`, `up`, `down` | Direction of travel |
 | `length` | number | 14 | 2 to 40 | Key units per cycle |
@@ -954,20 +1094,20 @@ A ring that spreads from every key you press and fades. It needs the key
 reader (see Key presses below). Only keys of the KB7 count. Give `color` or
 `colors`, not both; with neither the rings are white.
 
-With `mode = "wave"` the ring runs through `colors` as it spreads: the colour at
+With `mode = "wave"` the ring runs through `colors` as it spreads: the color at
 each key is the cyclic blend of the list at the key's distance from the pressed
 key, `spread` keys per full run. Wave mode needs `colors` with at least two
-colours and no `color`. With `drift` above 0 the colours also move with time;
+colors and no `color`. With `drift` above 0 the colors also move with time;
 give it the `speed` of a `wave` layer with the same `colors` and the ring shows
-the colours that layer shows at that moment, so the two keep in step.
+the colors that layer shows at that moment, so the two keep in step.
 
 | Setting | Kind | Default | Range | Meaning |
 |---|---|---|---|---|
-| `color` | colour | white | | Colour of the rings |
-| `colors` | colour list | | not together with `color` | Colours of the rings in turn, by press number |
-| `mode` | choice | `"press"` | `press`, `wave` | `press`: one colour per press; `wave`: the ring runs through `colors` |
+| `color` | color | white | | Color of the rings |
+| `colors` | color list | | not together with `color` | Colors of the rings in turn, by press number |
+| `mode` | choice | `"press"` | `press`, `wave` | `press`: one color per press; `wave`: the ring runs through `colors` |
 | `spread` | number | 8 | 2 to 30 | Wave mode: keys per full run through `colors` |
-| `drift` | number | 0 | 0 to 5 | Wave mode: cycles per second the colours move through `colors` |
+| `drift` | number | 0 | 0 to 5 | Wave mode: cycles per second the colors move through `colors` |
 | `speed` | number | 12 | 2 to 60 | Keys per second the ring spreads |
 | `width` | number | 1.5 | 0.5 to 6 | Width of the ring in keys |
 | `life` | duration | `"1.2s"` | 0.2 s to 5 s | How long a ring lasts |
@@ -981,7 +1121,7 @@ spread = 8
 
 #### `state`
 
-Lights its keys in a colour while a named on/off state is on. Needs `keys`.
+Lights its keys in a color while a named on/off state is on. Needs `keys`.
 
 | Setting | Kind | Default | Range | Meaning |
 |---|---|---|---|---|
@@ -989,7 +1129,7 @@ Lights its keys in a colour while a named on/off state is on. Needs `keys`.
 | `toggle` | chord | none | | Key chord that flips the state; without it only a screen button flips it |
 | `hold` | duration | none | 100ms to 3s | How long the toggle key must be held; the state flips when it is released. Without it the state flips as the key goes down |
 | `start` | choice | `"off"` | `on`, `off` | Value when the profile starts |
-| `color` | colour | required | | Colour while the state is on |
+| `color` | color | required | | Color while the state is on |
 | `blink` | number | 0 | 0 to 10 | Blinks per second while on; 0 is steady |
 
 ### States
@@ -1061,7 +1201,7 @@ KB7 for the given time (20 seconds by default) and saves nothing.
 
 ### Brightness, RGB button and when `run` stops
 
-`run` scales the streamed colours by the keyboard's brightness level. It reads
+`run` scales the streamed colors by the keyboard's brightness level. It reads
 the level at start and after each profile switch, and follows the notifications
 that Fn+Up and Fn+Down cause (steps of ten from 20 to 100 percent). When the
 RGB button reports the lights off, `run` keeps streaming. Hardware acceptance
@@ -1098,13 +1238,13 @@ keyboard for that profile. `apply` sets it:
 
 ```toml
 [stored_light]
-color = "#FFFFFF"     # every LED in one colour
+color = "#FFFFFF"     # every LED in one color
 brightness = 80       # percent, 0-100; optional
 ```
 
 `color` and `brightness` are both optional, but one of them must be given.
 Without `brightness` the keyboard keeps the brightness it holds; without
-`color` the colours come from `[light]`, or stay as they are. A layout file may
+`color` the colors come from `[light]`, or stay as they are. A layout file may
 hold only `profile = N` and `[stored_light]`, to set a profile kb7screen has no
 buttons on.
 
@@ -1138,7 +1278,7 @@ the lighting. Not yet checked on the keyboard.
 
 `kb7screen light-preview <config> --profile N` writes a 4 second GIF of the
 profile's lighting with simulated key presses (W at 0.5 s, Space at 1.5 s, and
-every state flipped at 2.5 s), so effects and colours can be checked without
+every state flipped at 2.5 s), so effects and colors can be checked without
 the keyboard. The GIF does not follow the keyboard's brightness.
 
 ## Safety
@@ -1186,7 +1326,7 @@ the keyboard. The GIF does not follow the keyboard's brightness.
   window and `kb7screen factory-reset <config> --yes` send the keyboard's
   own reset, the one command Swarm II sends for its "reset to default", and
   only when you ask for it and confirm. What is known from two captures of
-  Swarm II's reset: afterwards the five profile names read `DEFAULT 01` to
+  Swarm II's reset: afterward the five profile names read `DEFAULT 01` to
   `DEFAULT 05`, and the buttons, widget types and stored lighting of every
   profile are the factory ones, whoever wrote them. What else it erases is
   not measured; count on everything stored on the keyboard being gone,
@@ -1252,10 +1392,10 @@ go test ./...
 
 No test opens the keyboard.
 
-## Licence
+## License
 
 GPL-2.0-or-later, like the rest of the repository. The bundled title fonts
-are under the SIL Open Font License, each with its licence text in
+are under the SIL Open Font License, each with its license text in
 `internal/picture/fonts/`: Barlow Condensed SemiBold (`OFL.txt`), Orbitron
 (`OFL-Orbitron.txt`), Rajdhani SemiBold (`OFL-Rajdhani.txt`) and Share Tech
 Mono (`OFL-ShareTechMono.txt`). The fonts are built into the executable, so
@@ -1264,5 +1404,5 @@ texts with it, for example next to the executable in the same archive; the
 releases do so as `OFL-BarlowCondensed.txt`, `OFL-Orbitron.txt`,
 `OFL-Rajdhani.txt` and `OFL-ShareTechMono.txt`, in `LICENSES.zip`, in the
 Setup and in the portable zip. The libraries built into the
-executables have their own licences, collected in `THIRD-PARTY-NOTICES.txt`
+executables have their own licenses, collected in `THIRD-PARTY-NOTICES.txt`
 (next to this file); the releases ship it in the same three places.

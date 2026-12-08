@@ -77,6 +77,7 @@ func lightDeps(t *testing.T, content string) (*Service, string, *counts) {
 	if err := os.WriteFile(filepath.Join(dir, "desk.toml"), []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	rewrite(t, dir)
 	c := &counts{}
 	d := (&fake{}).deps(dir)
 	d.Reload = func() { c.reload++ }
@@ -100,7 +101,7 @@ func jsonOf(t *testing.T, v any) string {
 
 func savedFile(t *testing.T, dir string) *layout.File {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(dir, "desk.toml"))
+	data, err := os.ReadFile(filepath.Join(dir, deskRel))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,8 +236,8 @@ func TestSaveDeviceLightSimple(t *testing.T) {
 	if out["ok"] != true || out["change"] != "apply" || c.apply != 1 || c.reload != 0 {
 		t.Fatalf("answer %v %+v", out, *c)
 	}
-	// The fixture is hand-written, so it is backed up first.
-	if bs, _ := out["backups"].([]any); len(bs) != 1 || !strings.HasPrefix(bs[0].(string), "backup/desk-") {
+	// The file is Commander's own since the rewrite: no backup.
+	if bs, _ := out["backups"].([]any); len(bs) != 0 {
 		t.Errorf("backups %v", out["backups"])
 	}
 	f := savedFile(t, dir)
@@ -286,7 +287,7 @@ func TestSaveDeviceLightPickedKeys(t *testing.T) {
 	off["settings"].(map[string]any)["length"] = 30
 	args := map[string]any{"device": "kb7", "profile": 0, "version": m["version"], "light": m["light"], "stored": m["stored"]}
 	out := call(t, s, "saveDeviceLight", jsonOf(t, args))
-	// The profile has a stored colour: a change to [light] is a reload.
+	// The profile has a stored color: a change to [light] is a reload.
 	if out["ok"] != true || out["change"] != "reload" || c.reload != 1 || c.apply != 0 {
 		t.Fatalf("answer %v %+v", out, *c)
 	}
@@ -331,14 +332,14 @@ func TestSaveDeviceLightErrors(t *testing.T) {
 	m := lightCall(t, s)
 	v := m["version"]
 
-	// A wave of one colour: the error names the layer and the setting.
+	// A wave of one color: the error names the layer and the setting.
 	simple := map[string]any{"base": "wave", "colors": []string{"#FF0000"}}
 	out := call(t, s, "saveDeviceLight", jsonOf(t, map[string]any{"device": "kb7", "profile": 0, "version": v, "simple": simple}))
 	errs, _ := out["errors"].([]any)
 	if out["ok"] != false || len(errs) != 1 {
-		t.Fatalf("one colour wave: %v", out)
+		t.Fatalf("one color wave: %v", out)
 	}
-	if e := errs[0].(map[string]any); e["layer"] != float64(1) || e["setting"] != "colors" || !strings.Contains(e["message"].(string), "two colours") {
+	if e := errs[0].(map[string]any); e["layer"] != float64(1) || e["setting"] != "colors" || !strings.Contains(e["message"].(string), "two colors") {
 		t.Errorf("error %v", e)
 	}
 

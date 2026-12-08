@@ -11,9 +11,9 @@ Status: approved on 2026-12-02, texts included. Built.
   logarithm; for a picture whose Fill is past 16 times Fit, the slider and
   Fill stop at 64. Fill rounds up to three places, so the space stays
   covered.
-- The point at the centre is moved as far as needed for the picture to
+- The point at the center is moved as far as needed for the picture to
   show no empty edge Fit would not show: a side still smaller than its
-  space (between Fit and Fill) is centred, a side larger than its space
+  space (between Fit and Fill) is centered, a side larger than its space
   keeps covering it. The editor stores the point as drawn, to three
   places.
 - Pictures without the keys, and pictures at zoom 1, are drawn by the same
@@ -59,8 +59,8 @@ lock picture for the DisplayPad).
 
 Per own picture: `picture_zoom` (1 = Fit, larger values zoom in; absent
 means Fit) and `picture_x`, `picture_y` (the point of the picture shown at
-the centre of the space, as fractions 0 to 1 of its width and height;
-absent means the centre). For the lock picture the same keys in
+the center of the space, as fractions 0 to 1 of its width and height;
+absent means the center). For the lock picture the same keys in
 `displaypad/settings.toml` with `lock_` in front.
 
 ## Texts (approved)

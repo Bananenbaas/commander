@@ -12,7 +12,7 @@ import (
 func TestScreenTabTexts(t *testing.T) {
 	js := page(t, "screen.js")
 	for _, want := range []string{
-		`"Turn off screen after"`,
+		`"Screen timeout"`,
 		`n === 1 ? "1 minute" : n + " minutes"`,
 		`"The KB7 turns its screen off when it has not been touched for this long. This applies to all profiles."`,
 		`var SAVING = "Saving to the KB7";`,

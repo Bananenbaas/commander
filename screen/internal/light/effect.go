@@ -12,7 +12,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/action"
 )
 
-// Layer holds one colour per LED with straight (not premultiplied) alpha.
+// Layer holds one color per LED with straight (not premultiplied) alpha.
 // Alpha 0 is transparent: the layers below show through.
 type Layer [NumLEDs]color.NRGBA
 

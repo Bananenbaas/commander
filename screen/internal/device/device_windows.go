@@ -303,7 +303,7 @@ func (o *overlapped) free() {
 
 // do reads into o.buf, or writes it, on h, waiting at most ms milliseconds
 // (windows.INFINITE: no limit) or until stop is signalled. An operation that
-// does not finish in time is cancelled, and do waits for the cancellation,
+// does not finish in time is canceled, and do waits for the cancellation,
 // so o can be used again; data that arrived before the cancellation took
 // effect is returned rather than lost. It returns the number of bytes
 // moved, or ErrTimeout, or errStopped.

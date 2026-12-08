@@ -26,7 +26,7 @@ action: Commander has to run for the buttons to show and to work.
 - A DisplayPad page with, per game profile (Desktop, StarCitizen, DayZ, and
   any new one), twelve buttons in two rows of six, as on the pad.
 - A button is made and edited as a KB7 screen button is: title, label,
-  colour, symbol or picture, and its steps (press keys, wait, start a
+  color, symbol or picture, and its steps (press keys, wait, start a
   program, open a website, with Hold while touched where it applies). The
   editor of the KB7's Buttons tab is used for it.
 - When the game profile changes (a game starts or ends), Commander sends
@@ -102,7 +102,7 @@ again after 5 s; nothing else is sent to it meanwhile.
 | Not connected | DisplayPad not connected. |
 | Screen tab heading | Brightness |
 | Screen tab explanation | The brightness of the twelve screens. This applies to all game profiles. |
-| Screen tab heading | Picture while the PC is locked |
+| Screen tab heading | Lock screen picture |
 | Screen tab explanation | Shown over all twelve screens while Windows is locked. Without a picture they are black. |
 | Buttons | Choose picture, Remove picture |
 | No picture | No picture chosen yet. |
@@ -162,16 +162,109 @@ the KB7's size).
   nothing; a switch that changes the file sends all twelve, and a save
   that changes it (a first button, or the last one removed) too.
 - The game profile page, under "What each device does", has plain rows
-  below the KB7's, in its style: the DisplayPad's for a game profile other
-  than Desktop while the sidebar lists the DisplayPad, and the G703's for
-  every game profile while the sidebar lists the G703. The `gameProfile`
-  call says which DisplayPad row (`displaypad`: `own` or `desktop`).
+  below the KB7's, in its style: the DisplayPad's for every game profile
+  while the sidebar lists the DisplayPad, and the G703's for every game
+  profile while the sidebar lists the G703. For a game profile other than
+  Desktop the `gameProfile` call says which DisplayPad row (`displaypad`:
+  `own` or `desktop`); Desktop's row is always "Uses this profile's buttons", as Desktop
+  always shows its own.
 - The DisplayPad page keeps the grid of such a game profile empty and
   editable (adding a button gives it its own) and shows a note under it.
 
 | Place | Text |
 |---|---|
-| Game profile page, DisplayPad row | DisplayPad · Desktop's buttons |
-| Game profile page, DisplayPad row | DisplayPad · own buttons |
-| Game profile page, G703 row | G703 · (don't switch) |
-| DisplayPad page, game profile without buttons of its own | No buttons of its own yet. The DisplayPad shows Desktop's buttons while this game profile is active. |
+| Game profile page, DisplayPad row | DisplayPad · Uses Desktop's buttons |
+| Game profile page, DisplayPad row | DisplayPad · Uses this profile's buttons |
+| Game profile page, G703 row | G703 · Not affected |
+| DisplayPad page, game profile without buttons of its own | This profile has no buttons yet. The DisplayPad shows Desktop's buttons while it's active. |
+
+## The Base Camp service (2026-12-08)
+
+Mountain Base Camp installs one Windows service, `BaseCampService` (display
+name the same, program `BaseCamp.Service.exe`). It starts with Windows and
+also talks to the DisplayPad, so buttons and pictures can fail while it
+runs. Its program is one of the five that count as Base Camp running
+(`procs.BaseCamp`), so while it runs Commander leaves the DisplayPad to it
+and the page shows "Base Camp is running".
+
+### Rules
+
+The rules of the G703's Logitech LampArray Service hold unchanged
+(`docs/design/g703-lighting.md`, "The Logitech LampArray Service"):
+
+1. Commander never switches the service by itself: only when the user
+   chooses the button.
+2. The service is an entry of the one table in `internal/winsvc`: the name
+   `BaseCampService`, the device `displaypad`. The window names the device,
+   never a service; the table decides which service it has.
+3. A switch goes through the same run with administrator rights
+   (`commander.exe --service off BaseCampService` or `--service on
+   BaseCampService`), which shows Windows' permission prompt and changes
+   nothing but that service. A prompt that is refused changes nothing.
+4. Switching off stops the service and sets its start to manual, so it no
+   longer starts with Windows. Switching back on sets its start to
+   automatic and starts it.
+5. A switch of this service sends no device anything. Once no program of
+   Base Camp runs, the DisplayPad's loop takes the DisplayPad back by
+   itself, as after Base Camp was closed.
+
+### Window
+
+- The notice shows on top of every tab of the DisplayPad's page (Buttons,
+  Screen), above the tab's own content, in the three states of the G703's:
+  while the service runs, a card with the note, the button "Switch the
+  service off" and the sentence under it; while it is switched off (not
+  running and the start manual), in the same place one slim line with the
+  button "Switch the service back on" beside it; in any other state
+  nothing. It has the G703's structure and classes (`mpservice`,
+  `mpserviceoff`).
+- The lines after a switch are the page's status line under the tabs, on
+  every tab.
+- As on the G703's page, nothing about the service shows while the
+  DisplayPad is not connected, unless Base Camp has it (the page then
+  shows "Base Camp is running", and the service is often why). While the
+  DisplayPad is switched off in Settings it has no page, and the service is
+  neither read nor switched.
+- The state is read when the page is made or refreshed (when Commander's
+  state changes and when the window gets the focus back) and comes with
+  the answer of every switch; nothing polls. While a switch runs, both
+  buttons take no click.
+- "DisplayPad" in the texts is the device's name as Commander shows it,
+  which the user can rename.
+
+### Texts (approved)
+
+| Place | Text |
+|---|---|
+| Note while the service runs | The Base Camp service (BaseCampService) is running. It came with Mountain Base Camp and also talks to the DisplayPad, so buttons and pictures can fail. |
+| Button | Switch the service off |
+| Under the button | Windows asks for permission. The service stops and no longer starts with Windows. You need it only to use Base Camp. |
+| After switching off | The Base Camp service is off. Commander has the DisplayPad to itself. |
+| Switching off failed or refused | The service could not be switched off. Nothing was changed. |
+| In the same place, while it is off | The Base Camp service (BaseCampService) is switched off. |
+| Button beside it | Switch the service back on |
+| After switching back on | The Base Camp service is on again and starts with Windows. |
+| Switching back on failed or refused | The service could not be switched back on. Nothing was changed. |
+| Tooltip and name of the "?" button, in both states | About this service |
+
+### The service's name and the "?" button (2026-12-08)
+
+- The two standing texts name the service as `services.msc` shows it, so
+  users find it there. The name comes from the table of `internal/winsvc`
+  (its `Display`, `BaseCampService`), which the `service` call's answer
+  carries as `service`; the page puts it in place of `{service}` and does
+  not hold the name itself. Without a name in the answer the parentheses
+  are left out.
+- Both states have a small square button "?" (`bsmall bicon`, the look of
+  the step buttons Up, Down and Remove) after the text and before the
+  switch button, its tooltip and accessible name "About this service". A
+  click makes the `serviceHelp` call with the device; Commander opens the
+  section `#base-camp-service` of `docs/vendor-services.md` on GitHub in
+  the user's browser through `Deps.Open`, as `openFolder` and `openLog`
+  open theirs. The address and the anchor are in the table; the window
+  never names one. The G703's notice has the same button.
+
+### Not tried
+
+The real service, the permission prompt and the DisplayPad after a switch
+were not tried on a PC when this was built; the tests use fakes.

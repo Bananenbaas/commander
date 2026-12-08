@@ -137,6 +137,7 @@ var pageFiles = []string{
 	"profile.js",
 	"screen.js",
 	"defaults.js",
+	"mousepic.js",
 	"mouse.js",
 	"BarlowCondensed-SemiBold.ttf",
 	"OFL.txt",
@@ -144,7 +145,7 @@ var pageFiles = []string{
 }
 
 // textPages are the pages written by hand, checked for their content.
-var textPages = []string{"index.html", "app.css", "app.js", "keys.js", "buttons.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mouse.js"}
+var textPages = []string{"index.html", "app.css", "app.js", "keys.js", "buttons.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "mouse.js"}
 
 func page(t *testing.T, name string) string {
 	t.Helper()
@@ -171,6 +172,11 @@ func TestPagesLoadNothingExternal(t *testing.T) {
 			if strings.HasPrefix(u, AppOrigin) {
 				continue
 			}
+			// The name of SVG's namespace, which the picture of the mouse
+			// draws in: nothing is loaded from it.
+			if u == "http://www.w3.org/2000/svg" && name == "mousepic.js" {
+				continue
+			}
 			t.Errorf("%s: refers to %q", name, u)
 		}
 	}
@@ -192,7 +198,7 @@ func TestPagesHaveCSP(t *testing.T) {
 	if regexp.MustCompile(`\son[a-z]+=`).MatchString(html) {
 		t.Errorf("index.html has an inline event handler")
 	}
-	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="displaypad.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="games.js" defer>`, `<script src="profile.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mouse.js" defer>`, `<script src="app.js" defer>`} {
+	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="displaypad.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="games.js" defer>`, `<script src="profile.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mousepic.js" defer>`, `<script src="mouse.js" defer>`, `<script src="app.js" defer>`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html lacks %s", want)
 		}
@@ -406,7 +412,6 @@ func TestSaveLinesKnowTheRest(t *testing.T) {
 		"buttons.js":  {"ed.notes = saveNotes(res, atRest());"},
 		"lighting.js": {"ed.notes = saveNotes(res, atRest());"},
 		"profile.js": {
-			"ed.notes = nameNotes(res, atRest());",
 			"ed.notes = duplicateNotes(from, res, atRest());",
 			"ed.notes = deleteNotes(name, res, atRest());",
 		},
@@ -441,6 +446,7 @@ func TestPagesHaveSPDX(t *testing.T) {
 		"profile.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"screen.js":     "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"defaults.js":   "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"mousepic.js":   "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"mouse.js":      "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 	}
 	for name, line := range want {
@@ -494,7 +500,7 @@ func TestScrollBars(t *testing.T) {
 	}
 	thumb := regexp.MustCompile(`(?s)::-webkit-scrollbar-thumb \{.*?\}`).FindString(css)
 	if !strings.Contains(thumb, "var(--line)") {
-		t.Errorf("the scroll bar's thumb %q is not in the line colour", thumb)
+		t.Errorf("the scroll bar's thumb %q is not in the line color", thumb)
 	}
 }
 
@@ -527,13 +533,17 @@ func TestDefaultsHintHasRoom(t *testing.T) {
 			t.Errorf(".shint %q lacks %s", hint, want)
 		}
 	}
-	if !strings.Contains(css, ".sedit > .sact,\n.srest > .sact { max-width: none; }") {
-		t.Errorf("app.css keeps the button rows of the Defaults tab in the text column")
+	// The rows of a button with its hint stand in the card, which gives them
+	// its whole width: no rule narrows them to a column of their own.
+	for _, bad := range []string{".sedit > *,", ".srest > * {"} {
+		if strings.Contains(css, bad) {
+			t.Errorf("app.css keeps the button rows of the Defaults tab in the text column: %s", bad)
+		}
 	}
 }
 
 func TestPagesUseNoUnsafeDOM(t *testing.T) {
-	for _, name := range []string{"app.js", "keys.js", "buttons.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mouse.js"} {
+	for _, name := range []string{"app.js", "keys.js", "buttons.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "mouse.js"} {
 		js := page(t, name)
 		for _, bad := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "window.open", "eval(", "new Function", "_blank", "alert(", "confirm(", "prompt("} {
 			if strings.Contains(js, bad) {
@@ -552,7 +562,7 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 	for _, want := range []string{
 		`section("Factory reset")`,
 		"Erases everything on the KB7 and restores its factory settings: buttons, names, lighting effects, pictures and backgrounds.",
-		`btn("Factory reset the KB7", "btn danger", function () {`,
+		`btn("Factory reset the KB7", "bsmall danger", function () {`,
 		"Factory reset the KB7? Everything stored on the keyboard is erased, also what other software put on it. This cannot be undone. Commander then stops using the KB7 until you restore your Commander settings.",
 		`question("Factory reset the KB7", "Factory reset", "Cancel", function () {`,
 		"The KB7 is on factory settings. Commander is not using it.",
@@ -577,8 +587,14 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 		t.Errorf("defaults.js does not put the focus on Cancel")
 	}
 	// The section comes under everything else on the tab.
-	if !strings.Contains(js, "foot, saveAsk.box, resetSec.node, resetAsk.box);") {
-		t.Errorf("defaults.js does not add the Factory reset section after the foot of the tab")
+	for _, want := range []string{
+		"failure, foot, saveAsk.box);",
+		"add(resetSec.card, resetAsk.box);",
+		"add(node, problem, aboutSec.node, resetSec.node);",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("defaults.js does not add the Factory reset section after the foot of the tab: lacks %s", want)
+		}
 	}
 	// The button is held while Commander is busy, like the others, and the
 	// guard against asking twice covers it: every request goes through
@@ -733,7 +749,7 @@ func TestWorkDialogFollowsTheState(t *testing.T) {
 		"var WORK_SHOW_MS = 150;",
 		"var WORK_MIN_MS = 400;",
 		"var WORK_SILENT_MS = 180000;",
-		"return (working() || mouseWorking()) && !work.gaveUp && !app.lost;",
+		"return (working() || reloading() || mouseWorking()) && !work.gaveUp && !app.lost;",
 		"}, WORK_SHOW_MS);",
 		"var left = WORK_MIN_MS - (Date.now() - work.shownAt);",
 		"}, WORK_SILENT_MS);",
@@ -750,6 +766,31 @@ func TestWorkDialogFollowsTheState(t *testing.T) {
 	}
 	if got := strings.Count(app, "syncWork();"); got < 5 {
 		t.Errorf("app.js brings the dialog up to date in %d places, want the two kinds of state, the start, a lost connection and the timers", got)
+	}
+}
+
+// TestWorkDialogWhileReloading keeps the dialog over the page while the KB7
+// is away because Commander reloaded its configuration: the state says so
+// (control's "reloading"), so the window guesses nothing from a save or from
+// a keyboard that is not connected. The dialog has the KB7's title and note,
+// and "One moment" for its line: a reload says nothing about how far it is.
+// The notice's buttons still follow only the work that is an Apply or for
+// the defaults.
+func TestWorkDialogWhileReloading(t *testing.T) {
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"function reloading() {\n    return !!app.state && app.state.reloading === true;\n  }",
+		"return (working() || reloading() || mouseWorking()) && !work.gaveUp && !app.lost;",
+		// The line has a progress only while Applying.
+		`var p = st && st.phase === "applying" ? st.progress : null;`,
+		"var off = !!app.noticeRunning || !!app.noticeWait || working();",
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	if got := strings.Count(app, "reloading()"); got != 2 {
+		t.Errorf("app.js has reloading() %d times, want 2: its definition and the dialog", got)
 	}
 }
 
@@ -841,7 +882,7 @@ func TestWorkDialogKnowsTheMouse(t *testing.T) {
 	for _, want := range []string{
 		`var WORK_TITLE_MOUSE = "Working on the G703";`,
 		`var WORK_NOTE_MOUSE = "Keep the mouse switched on. This closes by itself when it is done.";`,
-		"return (working() || mouseWorking()) && !work.gaveUp && !app.lost;",
+		"return (working() || reloading() || mouseWorking()) && !work.gaveUp && !app.lost;",
 		"function setMouseWork(on) {",
 	} {
 		if !strings.Contains(app, want) {
@@ -1031,8 +1072,8 @@ func TestMouseLightingTab(t *testing.T) {
 	}
 	for _, text := range []string{
 		"Logo", "Scroll wheel",
-		"Effect", "Off", "One colour", "Colour cycle", "Breathing",
-		"Colour", "Speed", "Slow", "Fast", "Brightness",
+		"Effect", "Off", "One color", "Color cycle", "Breathing",
+		"Color", "Speed", "Slow", "Fast", "Brightness",
 		"Same as the logo",
 		"One cycle every second", "One breath every second",
 		"While Windows Dynamic Lighting is on, it controls the lighting of the G703 instead. It is in the Windows settings under Personalization.",
@@ -1048,7 +1089,7 @@ func TestMouseLightingTab(t *testing.T) {
 			t.Errorf("mouse.js lacks %s", want)
 		}
 	}
-	// The speed: whole seconds, a colour cycle from 20 to 1 and a breathing
+	// The speed: whole seconds, a color cycle from 20 to 1 and a breathing
 	// from 10 to 1; the brightness 1 to 100, 0 being the effect Off.
 	for _, want := range []string{"var CYCLE_SLOW = 20;", "var CYCLE_FAST = 1;", "var BREATH_SLOW = 10;", "var BREATH_FAST = 1;", `slider(pre + "bright:" + i, brightLabel.id, 1, 100,`} {
 		if !strings.Contains(js, want) {
@@ -1079,17 +1120,22 @@ func TestMouseLightingWhileStill(t *testing.T) {
 		`{ kind: "own", label: "Lighting of its own" }`,
 		`{ kind: "off", label: EFFECTS[0].label }`,
 		`slider("mp:still:dim", lab.id, 1, 100, st.brightness,`,
-		`add(sec, zoneSection("still", 0), zoneSection("still", 1));`,
-		`add(use, zoneSection("use", 0), zoneSection("use", 1));`,
 		`return sameLighting(a.lighting, b.lighting) && sameStill(a.still, b.still);`,
+		// Since the redesign (docs/design/window-redesign.md, step 4) the two
+		// parts are the situation switch of the tools, In use first, with
+		// the three choices beside it while lying still is chosen. A
+		// lighting of its own sets the zones of the second part with the
+		// cards of the first; Dimmed has a card of its own.
+		`[{ id: "use", text: IN_USE }, { id: "still", text: STILL }]`,
+		`tools.appendChild(stillKinds());`,
+		`return stillOf().kind === "own" && zones("still") ? "still" : "";`,
+		`var own = ownCard(part, i);`,
+		`var eff = effectCard(part, i);`,
+		`dock.appendChild(dimmedCard());`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("mouse.js lacks %s", want)
 		}
-	}
-	// The first part comes before the second.
-	if u, s := strings.Index(js, `partSection(IN_USE,`), strings.Index(js, `out.push(stillPart());`); u < 0 || s < 0 || u > s {
-		t.Errorf("the parts are not In use, then While lying still")
 	}
 }
 
@@ -1137,11 +1183,19 @@ func TestMouseIdleTimes(t *testing.T) {
 			t.Errorf("mouse.js lacks %s", want)
 		}
 	}
-	// The times stand under the heading While lying still, between its
-	// explanation and the choice of lighting.
-	n, i, c := strings.Index(js, `sec.appendChild(el("p", "note", STILL_NOTE));`), strings.Index(js, `sec.appendChild(idlePart());`), strings.Index(js, `STILL_KINDS.forEach(`)
-	if n < 0 || i < n || c < i {
-		t.Errorf("the idle times are not between the explanation and the choice of While lying still")
+	// Since the redesign (docs/design/window-redesign.md, step 4) the times
+	// are the third card of the dock, "Idle times", the two times over
+	// their explanation, in every situation.
+	if got := literals(t, "mouse.js", "Idle times"); got != 1 {
+		t.Errorf("mouse.js has the text %q %d times, want 1", "Idle times", got)
+	}
+	fn := regexp.MustCompile(`(?s)\n    function idleCard\(\) \{\n.*?\n    \}\n`).FindString(js)
+	h, i, n := strings.Index(fn, `card("mpidle", IDLE_HEAD)`), strings.Index(fn, `idleChoices(`), strings.Index(fn, `ctl.appendChild(el("p", "note", STILL_NOTE));`)
+	if h < 0 || i < h || n < i {
+		t.Errorf("idleCard is not the heading, the two times, then their explanation")
+	}
+	if !strings.Contains(js, "dock.appendChild(idleCard());") {
+		t.Errorf("the dock of the Lighting tab has no Idle times")
 	}
 	if strings.Contains(js, "When the mouse lies still") {
 		t.Errorf("the idle times have a heading of their own again")
@@ -1168,6 +1222,7 @@ func TestMouseServiceTexts(t *testing.T) {
 		"Switch the service back on",
 		"The Logitech LampArray Service is on again and starts with Windows.",
 		"The service could not be switched back on. Nothing was changed.",
+		"About this service",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {
 			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
@@ -1191,8 +1246,12 @@ func TestMouseServiceOnThePage(t *testing.T) {
 		`out.push(serviceNote());`,
 		`} else if (pg.service === "off") {`,
 		`out.push(serviceOffLine());`,
-		`partSection(IN_USE,`,
-		`out.push(stillPart());`,
+		// Since the redesign (docs/design/window-redesign.md, step 4): the
+		// notice strip above the tools, the stage, the dock, and the line
+		// about Windows Dynamic Lighting under the dock.
+		`tools.appendChild(sit);`,
+		`out.push(picStage(`,
+		`out.push(dock);`,
 		`out.push(el("p", "note", DYNAMIC_LIGHTING));`,
 	}
 	at := 0
@@ -1204,11 +1263,13 @@ func TestMouseServiceOnThePage(t *testing.T) {
 		at += i + len(want)
 	}
 	for _, want := range []string{
-		// The note: the sentence, the button, the sentence under it.
-		`row.appendChild(serviceButton("btn", SERVICE_OFF, "mp:service:off", false));`,
-		`add(box, el("p", "pline", SERVICE_RUNNING), row, el("p", "note", SERVICE_OFF_NOTE));`,
-		// Switched off: the line and a small button beside it.
-		`add(box, el("p", "pline", SERVICE_IS_OFF), serviceButton("bsmall", SERVICE_ON, "mp:service:on", true));`,
+		// The note: the sentence, the "?" and the button, the sentence under
+		// it.
+		`add(row, helpButton(SERVICE_OFF_NOTE), serviceButton("bsmall", SERVICE_OFF, "mp:service:off", false));`,
+		`add(box, el("p", "pline", SERVICE_RUNNING), row);`,
+		// Switched off: the line, and beside it the "?" and a small button.
+		`add(row, helpButton(), serviceButton("bsmall", SERVICE_ON, "mp:service:on", true));`,
+		`add(box, el("p", "pline", SERVICE_IS_OFF), row);`,
 		// The lines after a switch.
 		`pg.note = on ? SERVICE_ON_DONE : SERVICE_OFF_DONE;`,
 		`pg.error = on ? SERVICE_ON_FAILED : SERVICE_OFF_FAILED;`,
@@ -1218,6 +1279,54 @@ func TestMouseServiceOnThePage(t *testing.T) {
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("mouse.js lacks %s", want)
+		}
+	}
+}
+
+// TestMouseServiceHelp keeps the "?" of the notice in both states: a small
+// square button after the text and before the switch, named and titled
+// "About this service", whose click makes only the serviceHelp call with
+// the device. Commander opens the address of its table (internal/control,
+// serviceHelp); the page names no address.
+func TestMouseServiceHelp(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
+	fn := regexp.MustCompile(`(?s)\n    function helpButton\(note\) \{\n.*?\n    \}\n`).FindString(js)
+	if fn == "" {
+		t.Fatal("mouse.js has no function helpButton(note)")
+	}
+	for _, want := range []string{
+		`var b = btn("bsmall bicon", "?", "mp:service:help", function () {`,
+		`api.call("serviceHelp", { device: "g703" }).then(null, function () {});`,
+		`b.title = note ? SERVICE_MORE.split("{note}").join(note) : SERVICE_HELP;`,
+		`b.setAttribute("aria-label", SERVICE_HELP);`,
+	} {
+		if !strings.Contains(fn, want) {
+			t.Errorf("helpButton lacks %s", want)
+		}
+	}
+	for _, name := range []string{"serviceNote", "serviceOffLine"} {
+		body := regexp.MustCompile(`(?s)\n    function ` + name + `\(\) \{\n.*?\n    \}\n`).FindString(js)
+		at := 0
+		for _, want := range []string{`var row = el("div", "row");`, `add(row, helpButton(`, `serviceButton("bsmall", SERVICE_`, `add(box, el("p", "pline", SERVICE_`, `row`} {
+			i := strings.Index(body[at:], want)
+			if i < 0 {
+				t.Fatalf("%s lacks %s after the parts before it", name, want)
+			}
+			at += i + len(want)
+		}
+	}
+	for want, n := range map[string]int{
+		`api.call("serviceHelp", { device: "g703" })`: 1,
+		`helpButton(`:  3, // the function and the two states
+		`SERVICE_HELP`: 3,
+	} {
+		if got := strings.Count(js, want); got != n {
+			t.Errorf("mouse.js has %s %d times, want %d", want, got, n)
+		}
+	}
+	for _, bad := range []string{"vendor-services", "github.com", "https://"} {
+		if strings.Contains(js, bad) {
+			t.Errorf("mouse.js contains %s", bad)
 		}
 	}
 }
@@ -1253,6 +1362,62 @@ func TestMouseServiceCalls(t *testing.T) {
 	}
 }
 
+// TestMousePicture keeps the picture of the mouse as built in step 4 of
+// docs/design/window-redesign.md: its own file, loaded before the page that
+// uses it; a table per model that holds places and no names, so the names
+// stay the page's; the G703's six buttons and two lamps; and no markup.
+func TestMousePicture(t *testing.T) {
+	html := page(t, "index.html")
+	if p, m := strings.Index(html, `src="mousepic.js"`), strings.Index(html, `src="mouse.js"`); p < 0 || p > m {
+		t.Errorf("index.html does not load mousepic.js before mouse.js")
+	}
+	pic := strings.ReplaceAll(page(t, "mousepic.js"), "\r\n", "\n")
+	table := regexp.MustCompile(`(?s)\n    g703: \{\n.*?\n    \}\n`).FindString(pic)
+	if table == "" {
+		t.Fatal("mousepic.js has no table for the G703")
+	}
+	buttons := regexp.MustCompile(`(?s)buttons: \[(.*?)\n      \]`).FindStringSubmatch(table)
+	lamps := regexp.MustCompile(`(?s)lamps: \[(.*?)\n      \]`).FindStringSubmatch(table)
+	if buttons == nil || lamps == nil {
+		t.Fatalf("the G703's table has no buttons or no lamps:\n%s", table)
+	}
+	if n := strings.Count(buttons[1], "\n        {"); n != 6 {
+		t.Errorf("the G703's table has %d buttons, want 6", n)
+	}
+	if n := strings.Count(lamps[1], "\n        {"); n != 2 {
+		t.Errorf("the G703's table has %d lamps, want 2", n)
+	}
+	// The names are the page's: the picture holds none of them.
+	for _, lit := range jsStrings(t, "mousepic.js", pic) {
+		for _, name := range []string{"Left click", "Right click", "Wheel click", "Back", "Forward", "DPI button", "Logo", "Scroll wheel"} {
+			if strings.Contains(lit, name) {
+				t.Errorf("mousepic.js: %q holds the name %q", lit, name)
+			}
+		}
+	}
+	for _, bad := range []string{`setAttribute("style"`, "cssText", "innerHTML"} {
+		if strings.Contains(pic, bad) {
+			t.Errorf("mousepic.js contains %s", bad)
+		}
+	}
+	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"var MODEL = PIC ? PIC.MODELS[DEVICE] : null;",
+		// The effects as tiles in the order of the KB7's: One color first,
+		// Off last.
+		`var TILE_ORDER = ["color", "cycle", "breathing", "off"];`,
+		// Every part on the picture is a button of its summary, which the
+		// keyboard reaches.
+		`pick.setAttribute("data-key", "mp:part:" + key);`,
+		`var row = partRow("b" + i, BUTTON_NAMES[i],`,
+		`node: partRow("l" + n, name, lampSummary(n),`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("mouse.js lacks %s", want)
+		}
+	}
+}
+
 // TestBreathingSpeedText keeps the KB7's breathing speed said in words: "One
 // breath every 4 seconds", and "One breath every second" for 1.
 func TestBreathingSpeedText(t *testing.T) {
@@ -1260,6 +1425,140 @@ func TestBreathingSpeedText(t *testing.T) {
 	for _, want := range []string{`"One breath every second"`, `"One breath every " + s.period + " seconds"`} {
 		if !strings.Contains(js, want) {
 			t.Errorf("lighting.js lacks %s", want)
+		}
+	}
+}
+
+// TestLightingStageAndDock keeps the KB7's Lighting tab as built in step 2 of
+// docs/design/window-redesign.md: the tools, the stage and the dock in that
+// order, the advanced view in the dock's place, the texts of the design, and
+// a dock that fills the page's height only where the window has the room.
+func TestLightingStageAndDock(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "lighting.js"), "\r\n", "\n")
+	for _, want := range []string{
+		// The order of the page, which is also the order of the focus.
+		"add(tools, sitSeg, pickNote, noSimple, viewSeg);",
+		"add(strip, brightHead, brightRow, keepBright.node);",
+		"add(stage, board, strip);",
+		"add(simpleBox, partsCard.node, effectCard.node, ownCard.node, statesCard.node, stateCard);",
+		"add(dock, notSet, simpleBox, advBox, storedCard.node);",
+		"add(work, tools, stage, advReason, previewNote, wholeErr, storedErr, dock);",
+		// The texts the design adds.
+		`segBtn("In use", function () {`,
+		`segBtn("When Commander is not running", function () {`,
+		`card("lparts", "Lighting")`,
+		`card("lshows", "Shows")`,
+		`n === 1 ? "1 color" : n + " colors"`,
+		`s.states.length > 3 ? s.states.length + " key states" : stNames.join(", ")`,
+		`hlAll ? "Everywhere" : (hlKeys.length === 0 ? "No keys yet" : "")`,
+		// The extras keep their names, on a switch.
+		`makePart("ripple", "Ripple when a key is pressed", function () {`,
+		`makePart("highlight", "Highlight keys", function () {`,
+		`makePart("states", "Key states", function () {`,
+		// What destroys is the small red text.
+		`smallBtn("Remove lighting", "danger")`,
+		`smallBtn("Remove", "danger")`,
+		// A failed save shows the part its line is about.
+		"showFirstError();",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("lighting.js lacks %s", want)
+		}
+	}
+	// The page shows a situation and a part; neither is saved.
+	for _, bad := range []string{"situation: ed.situation", "part: ed.part", "args.situation", "args.part"} {
+		if strings.Contains(js, bad) {
+			t.Errorf("lighting.js sends %s to Commander", bad)
+		}
+	}
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		".main > .tabpanel:has(> .ledit),\n.ledit,\n.ledit > .lwork {\n  flex: 1 0 auto;",
+		"@media (min-width: 1100px) and (min-height: 950px) {\n  .ldock.lfill {\n    flex: 1 1 0;",
+		".lsimple { display: contents; }",
+		"@media (max-width: 1099px) {\n  .ldock { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %q", want)
+		}
+	}
+	// The list of key states scrolls inside its card.
+	list := regexp.MustCompile(`(?s)\n\.lstates \{.*?\}`).FindString(css)
+	for _, want := range []string{"overflow-y: auto;", "max-height: 300px;"} {
+		if !strings.Contains(list, want) {
+			t.Errorf(".lstates %q lacks %s", list, want)
+		}
+	}
+	// Tiles and rows have the corner of the scale; no button is a pill.
+	for _, sel := range []string{".lpart", ".ltile", ".lstate-item"} {
+		rule := regexp.MustCompile(`(?s)\n` + regexp.QuoteMeta(sel) + ` \{.*?\}`).FindString(css)
+		if !strings.Contains(rule, "border-radius: var(--r-tile);") {
+			t.Errorf("%s %q does not take its corner from the scale", sel, rule)
+		}
+	}
+}
+
+// TestLightingAdvancedStageAndDock keeps the Advanced view of the KB7's
+// Lighting tab as built in step 3 of docs/design/window-redesign.md: three
+// cards of the dock in the simple view's places, the texts of the design,
+// none of the removed marks, and the layer list scrolling inside its card.
+func TestLightingAdvancedStageAndDock(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "lightadv.js"), "\r\n", "\n")
+	for _, want := range []string{
+		// The cards, in the order of the focus.
+		"add(node, listSec, effSec, detail);",
+		"add(listSec, listHeadRow, list, listFoot);",
+		"add(listFoot, addBtn, clearBtn);",
+		"add(effSec, effHead, tiles, whereSlot);",
+		"add(detailHeadRow, detailHead, detailRemove);",
+		// The texts the design adds or changes.
+		`el("span", "note ltop", "Top first")`,
+		`topFirst.title = "The top layer covers the ones below it. Drag a layer, or use Up and Down, to change the order.";`,
+		`fixed: "Highlight keys"`,
+		`var SETTING_LABELS = { color: "Color", colors: "Colors", toggle: "Key" };`,
+		`var SLIDER_ENDS = { speed: ["Slow", "Fast"], length: ["Short", "Long"] };`,
+		`var COLOR_NAMES = { state: "Color while the state is on" };`,
+		`(flagged ? "Needs a fix" : "")`,
+		`(spec && spec.needsKeys ? "No keys yet" : "Everywhere")`,
+		// A new layer's kind is chosen on the tiles.
+		`tiles.setAttribute("aria-label", "Effect of the new layer");`,
+		// What destroys is the small red text.
+		`smallBtn("Remove lighting", "danger")`,
+		`smallBtn("Remove", "danger")`,
+		// Both ways of reordering stay.
+		`li.draggable = true;`,
+		`smallBtn("Up")`,
+		`smallBtn("Down")`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("lightadv.js lacks %s", want)
+		}
+	}
+	for _, bad := range []string{`"Use default"`, `"Required"`, `"Default"`, `"Keys in one color"`, `"Color while on."`, "str(st.help)", "addSel"} {
+		if strings.Contains(js, bad) {
+			t.Errorf("lightadv.js still has %s", bad)
+		}
+	}
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		".ladv,\n.ladv-stack { display: contents; }",
+		"  .ldock.lfill .lstatelist,\n  .ldock.lfill .llist {",
+		"  .ldock.lfill .lstates,\n  .ldock.lfill .llayers {",
+		"  .lparts,\n  .llist,\n  .lsec.lwide { grid-column: 1 / -1; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %q", want)
+		}
+	}
+	list := regexp.MustCompile(`(?s)\n\.llayers \{.*?\}`).FindString(css)
+	for _, want := range []string{"overflow-y: auto;", "max-height: 300px;"} {
+		if !strings.Contains(list, want) {
+			t.Errorf(".llayers %q lacks %s", list, want)
+		}
+	}
+	for _, bad := range []string{".lreq", ".ldef-tag", ".ladv { max-width"} {
+		if strings.Contains(css, bad) {
+			t.Errorf("app.css still has %s", bad)
 		}
 	}
 }
@@ -1290,7 +1589,7 @@ func TestPagesLeaveTheProgressToTheDialog(t *testing.T) {
 			t.Errorf("defaults.js still has %s", bad)
 		}
 	}
-	if !strings.Contains(js, "add(node, problem, aboutSec.node, toRow, toAsk.box,") {
+	if !strings.Contains(js, "add(aboutSec.card, toRow, toAsk.box,") {
 		t.Errorf("defaults.js keeps room between the card and its first button")
 	}
 	for name, lines := range map[string][2]string{
@@ -1357,7 +1656,7 @@ func TestTitleBarStatusIsNotSelectable(t *testing.T) {
 }
 
 // TestProgressBarLook keeps the bar in Commander's look in both themes (the
-// accent colour on a track in the line colour, the cut corner of the
+// accent color on a track in the line color, the cut corner of the
 // buttons) and keeps its animation to users who have not asked Windows for
 // less motion.
 func TestProgressBarLook(t *testing.T) {
@@ -1372,12 +1671,12 @@ func TestProgressBarLook(t *testing.T) {
 		}
 	}
 	if fill := rule(".progress-fill"); !strings.Contains(fill, "background: var(--accent);") {
-		t.Errorf(".progress-fill %q is not in the accent colour", fill)
+		t.Errorf(".progress-fill %q is not in the accent color", fill)
 	}
-	// The colours are the tokens both themes set: none of its own.
+	// The colors are the tokens both themes set: none of its own.
 	for _, sel := range []string{".progress", ".progress-text", ".progress-bar", ".progress-fill"} {
 		if strings.Contains(rule(sel), "#") {
-			t.Errorf("%s has a colour of its own: %q", sel, rule(sel))
+			t.Errorf("%s has a color of its own: %q", sel, rule(sel))
 		}
 	}
 	// No room is kept for a bar that does not show: it is in the dialog only.
@@ -1430,10 +1729,17 @@ func TestWorkDialogLook(t *testing.T) {
 	if !strings.Contains(css, ".work::before,\n.work::after {\n  content: \"\";\n  position: absolute;\n  z-index: -1;\n  clip-path: polygon(") {
 		t.Errorf("app.css does not give the dialog the cut corner")
 	}
+	// The heading is a card heading: the system face on the scale, in
+	// ordinary letters.
 	title := rule(".work-title")
-	for _, want := range []string{"var(--display)", "text-transform: uppercase;"} {
+	for _, want := range []string{"var(--t-head)", "var(--sans)"} {
 		if !strings.Contains(title, want) {
 			t.Errorf(".work-title %q lacks %s", title, want)
+		}
+	}
+	for _, bad := range []string{"var(--display)", "text-transform"} {
+		if strings.Contains(title, bad) {
+			t.Errorf(".work-title %q still has %s", title, bad)
 		}
 	}
 	if note := rule(".work-note"); !strings.Contains(note, "color: var(--text-muted);") {
@@ -1442,10 +1748,10 @@ func TestWorkDialogLook(t *testing.T) {
 	if bar := rule(".work .progress"); !strings.Contains(bar, "max-width: none;") {
 		t.Errorf(".work .progress %q does not give the bar the width of the dialog", bar)
 	}
-	// The colours are the tokens both themes set: none of its own.
+	// The colors are the tokens both themes set: none of its own.
 	for _, sel := range []string{".work", ".work::backdrop", ".work::before", ".work::after", ".work-title", ".work-note"} {
 		if strings.Contains(rule(sel), "#") {
-			t.Errorf("%s has a colour of its own: %q", sel, rule(sel))
+			t.Errorf("%s has a color of its own: %q", sel, rule(sel))
 		}
 	}
 	// The dialog fades in only where motion is welcome; with less motion it
@@ -1660,4 +1966,60 @@ func regexStart(prev byte, word string) bool {
 		return false
 	}
 	return prev == 0 || strings.IndexByte("(,=:[!&|?{};+-*%<>~^", prev) >= 0
+}
+
+// TestStepHelpTexts keeps the texts that say what each kind of step does,
+// shown on hover over a step's name and over its choice in the menu of Add
+// step, each written once.
+func TestStepHelpTexts(t *testing.T) {
+	for _, text := range []string{
+		"Presses a key or a key combination, as if you typed it.",
+		"Waits this long before the next step.",
+		"Starts a program. Arguments are options the program takes, and can stay empty.",
+		"Opens a web address, a file or a folder the way Windows does: in your browser, in the program for that file, or in Explorer.",
+		"Makes another game profile the active one on every device.",
+	} {
+		if got := literals(t, "buttons.js", text); got != 1 {
+			t.Errorf("buttons.js has the text %q %d times, want 1", text, got)
+		}
+	}
+}
+
+// TestDockCardsAreAsHighAsTheirContent keeps the one rule of the cards under
+// and beside the buttons: a card is as high as what is in it, nothing in it
+// is cut off and no card scrolls inside; the page scrolls instead. A card or
+// the list of steps that may shrink or scroll cuts a high step off.
+func TestDockCardsAreAsHighAsTheirContent(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	list := regexp.MustCompile(`(?s)\n\.bsteps \{.*?\}`).FindString(css)
+	if list == "" {
+		t.Fatal("app.css has no rule for .bsteps")
+	}
+	for _, not := range []string{"overflow", "max-height", "scrollbar-gutter"} {
+		if strings.Contains(list, not) {
+			t.Errorf(".bsteps %q has %s: the list of steps must not scroll inside its card", list, not)
+		}
+	}
+	start := strings.Index(css, "/* One rule for the cards of the dock")
+	end := strings.Index(css, "/* Room between the dock and the save bar")
+	if start < 0 || end < start {
+		t.Fatal("app.css lacks the rules of the dock's cards")
+	}
+	dock := css[start:end]
+	for _, want := range []string{
+		".bedit > .bwork > .bbody {\n    flex: 1 0 auto;",
+		".bdev-wide .bdock { flex: 1 0 auto; }",
+		".bdock > .bselcard,\n  .bdock > .boptcard { flex: 0 0 auto; }",
+		".bdock > .bstepcard {\n    flex: 1 0 auto;",
+		".bdock > .bstepcard > .bsteps { flex: 0 0 auto; }",
+	} {
+		if !strings.Contains(dock, want) {
+			t.Errorf("the dock's rules lack %q", want)
+		}
+	}
+	for _, not := range []string{"overflow", "max-height", "min-height: 0", "minmax(0,", ":has(> .bmenu"} {
+		if strings.Contains(dock, not) {
+			t.Errorf("the dock's rules have %q: a card would shrink or scroll inside", not)
+		}
+	}
 }

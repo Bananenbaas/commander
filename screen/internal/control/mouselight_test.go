@@ -67,12 +67,12 @@ func TestZoneInLED(t *testing.T) {
 		"other over a cycle":     {Effect: "other"},
 		"brightness 0":           {"color", "#FF0000", 0, 0},
 		"brightness 101":         {"cycle", "", 8000, 101},
-		"a bad colour":           {"color", "red", 0, 50},
+		"a bad color":           {"color", "red", 0, 50},
 		"a cycle of 1.5 s":       {"cycle", "", 1500, 100},
 		"a cycle of 21 s":        {"cycle", "", 21000, 100},
 		"a cycle of 0 s":         {"cycle", "", 0, 100},
 		"an effect not known":    {"wave", "", 8000, 100},
-		"a colour without one":   {"color", "", 0, 100},
+		"a color without one":   {"color", "", 0, 100},
 		"a breathing of 11 s":    {"breathing", "#FF0000", 11000, 100},
 		"a breathing of 1.5 s":   {"breathing", "#FF0000", 1500, 100},
 		"a breathing of 0 s":     {"breathing", "#FF0000", 0, 100},
@@ -108,7 +108,7 @@ func TestZoneInBreathing(t *testing.T) {
 	got, err = z.led(held)
 	want = [g703.LEDSize]byte{0x0a, 0x00, 0xff, 0x00, 0x01, 0xf4, 0x00, 0x50, 0x00, 0x00, 0x00}
 	if b, _ := got.Bytes(); err != nil || b != want {
-		t.Errorf("colour changed: % x, %v; want % x", b, err, want)
+		t.Errorf("color changed: % x, %v; want % x", b, err, want)
 	}
 }
 

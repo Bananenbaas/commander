@@ -11,9 +11,9 @@ import (
 func init() {
 	Register(Spec{
 		Name: "breathing",
-		Help: "All LEDs fade between a dim level and full brightness; the colour changes at each minimum.",
+		Help: "All LEDs fade between a dim level and full brightness; the color changes at each minimum.",
 		Settings: []Setting{
-			{Name: "colors", Kind: KindColors, Default: []string{"#FFFFFF"}, Help: "Colours used one per breath."},
+			{Name: "colors", Kind: KindColors, Default: []string{"#FFFFFF"}, Help: "Colors used one per breath."},
 			{Name: "period", Kind: KindDuration, Default: "4s", Min: 0.5, Max: 60, Help: "Length of one breath."},
 			{Name: "low", Kind: KindNumber, Default: 0.1, Min: 0, Max: 1, Help: "Brightness at the minimum, 0 to 1."},
 		},

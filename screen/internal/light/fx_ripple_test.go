@@ -75,7 +75,7 @@ func TestRippleColors(t *testing.T) {
 	}
 }
 
-func TestRippleIgnoresFuturePressAndBothColours(t *testing.T) {
+func TestRippleIgnoresFuturePressAndBothColors(t *testing.T) {
 	e := makeFx(t, "ripple", map[string]any{})
 	l := renderIn(e, 0, &Input{Presses: []Press{{LED: spaceLED, At: time.Second}}})
 	if l[spaceLED].A != 0 {
@@ -91,7 +91,7 @@ func TestRippleIgnoresFuturePressAndBothColours(t *testing.T) {
 	}
 }
 
-func TestRippleWaveColours(t *testing.T) {
+func TestRippleWaveColors(t *testing.T) {
 	e := makeFx(t, "ripple", map[string]any{
 		"mode": "wave", "colors": []any{"#FF0000", "#00FF00", "#0000FF"},
 		"spread": 8.0, "speed": 12.0, "width": 6.0, "life": "5s",
@@ -108,7 +108,7 @@ func TestRippleWaveColours(t *testing.T) {
 		d := math.Hypot(p.X-sp.X, p.Y-sp.Y)
 		want := waveColor([]color.NRGBA{{255, 0, 0, 255}, {0, 255, 0, 255}, {0, 0, 255, 255}}, d, 8, 0, 0)
 		if c.R != want.R || c.G != want.G || c.B != want.B {
-			t.Errorf("LED %d at d=%.2f: %v, want colour %v", i, d, c, want)
+			t.Errorf("LED %d at d=%.2f: %v, want color %v", i, d, c, want)
 		}
 		key := fmt.Sprint(c.R, c.G, c.B)
 		if !same[key] {
@@ -117,7 +117,7 @@ func TestRippleWaveColours(t *testing.T) {
 		}
 	}
 	if len(seen) < 2 {
-		t.Errorf("ring has %d distinct colours, want several", len(seen))
+		t.Errorf("ring has %d distinct colors, want several", len(seen))
 	}
 }
 
@@ -256,7 +256,7 @@ func TestStateHoldNeedsToggle(t *testing.T) {
 	}
 }
 
-func rippleDriftColour(t *testing.T, drift float64, at time.Duration) color.NRGBA {
+func rippleDriftColor(t *testing.T, drift float64, at time.Duration) color.NRGBA {
 	t.Helper()
 	e := makeFx(t, "ripple", map[string]any{
 		"mode": "wave", "colors": []any{"#FF0000", "#00FF00", "#0000FF"},
@@ -268,23 +268,23 @@ func rippleDriftColour(t *testing.T, drift float64, at time.Duration) color.NRGB
 
 func TestRippleDrift(t *testing.T) {
 	cols := []color.NRGBA{{255, 0, 0, 255}, {0, 255, 0, 255}, {0, 0, 255, 255}}
-	a := rippleDriftColour(t, 0.5, 500*time.Millisecond)
-	b := rippleDriftColour(t, 0.5, 1500*time.Millisecond)
-	c := rippleDriftColour(t, 0.5, 2500*time.Millisecond)
+	a := rippleDriftColor(t, 0.5, 500*time.Millisecond)
+	b := rippleDriftColor(t, 0.5, 1500*time.Millisecond)
+	c := rippleDriftColor(t, 0.5, 2500*time.Millisecond)
 	if a.R == b.R && a.G == b.G && a.B == b.B {
-		t.Errorf("colour at the pressed key does not change over 1 s: %v", a)
+		t.Errorf("color at the pressed key does not change over 1 s: %v", a)
 	}
 	if a.R != c.R || a.G != c.G || a.B != c.B {
-		t.Errorf("colour after 2 s = %v, want %v", c, a)
+		t.Errorf("color after 2 s = %v, want %v", c, a)
 	}
 	want := waveColor(cols, 0, 8, 0.5, 0.5)
 	if a.R != want.R || a.G != want.G || a.B != want.B {
-		t.Errorf("colour = %v, want the wave layer's %v", a, want)
+		t.Errorf("color = %v, want the wave layer's %v", a, want)
 	}
-	z0 := rippleDriftColour(t, 0, 500*time.Millisecond)
-	z1 := rippleDriftColour(t, 0, 1500*time.Millisecond)
+	z0 := rippleDriftColor(t, 0, 500*time.Millisecond)
+	z1 := rippleDriftColor(t, 0, 1500*time.Millisecond)
 	if z0.R != z1.R || z0.G != z1.G || z0.B != z1.B {
-		t.Errorf("drift 0 changes the colour: %v then %v", z0, z1)
+		t.Errorf("drift 0 changes the color: %v then %v", z0, z1)
 	}
 }
 

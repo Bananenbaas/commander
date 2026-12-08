@@ -70,6 +70,38 @@ func TestGameChangesWhileTheKeysStay(t *testing.T) {
 	}
 }
 
+// TestAnotherDefaultProfile: with another game profile than Desktop as the default
+// profile, its buttons show when no game runs and for a game profile
+// without buttons of its own, so a switch to such a game profile sends
+// nothing; Desktop, an ordinary game profile with buttons of its own, shows
+// its own.
+func TestAnotherDefaultProfile(t *testing.T) {
+	def := layout.Game{Name: "Elite", File: "games/elite.toml"}
+	desktop := layout.Game{Name: "Desktop", Program: "Home.exe", File: "games/desktop.toml"}
+	setup := setupWith(map[string][]layout.Button{
+		"elite.toml":   {tapButton(0, "a.exe")},
+		"desktop.toml": {tapButton(1, "b.exe")},
+	}, starCitizen, desktop)
+	setup.Desktop = &def
+	h := start(t, setup, nil)
+	h.game("the default profile", "")
+	h.quiet()
+	before := len(h.pad.writes())
+	h.setRunning(starCitizen.Program, true)
+	h.game("Star Citizen", "Star Citizen")
+	if n := len(h.pad.writes()[before:]); n != 0 {
+		t.Fatalf("%d reports sent for a game profile that shows the default profile's buttons", n)
+	}
+	h.setRunning(desktop.Program, true)
+	h.game("Desktop", "Desktop")
+	// Desktop's own buttons differ from what showed: its pictures are sent.
+	h.until("Desktop's own pictures", func() bool { return keysSent(h.pad.writes()[before:]) == Keys })
+	h.setRunning(desktop.Program, false)
+	h.setRunning(starCitizen.Program, false)
+	h.game("the default profile again", "")
+	h.until("the default profile's pictures", func() bool { return keysSent(h.pad.writes()[before:]) == 2*Keys })
+}
+
 // TestNoGameWhileNotInUse: a DisplayPad left to Base Camp follows no game
 // profile. While Windows is locked it stays in use, and still follows.
 func TestNoGameWhileNotInUse(t *testing.T) {

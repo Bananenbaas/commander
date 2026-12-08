@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// The LED entries of our G703 as read on 2026-11-30: a colour cycle of 8000 ms,
+// The LED entries of our G703 as read on 2026-11-30: a color cycle of 8000 ms,
 // intensity 100 in entries 0 and 1 and 50 in entries 2 and 3.
 var (
 	measuredLED     = [LEDSize]byte{0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1f, 0x40, 0x64, 0x00, 0x00}
@@ -42,7 +42,7 @@ func TestLEDBytes(t *testing.T) {
 		"cycle": {LED{Mode: LEDCycle, PeriodMs: 20000, Intensity: 1}, [LEDSize]byte{0x03, 0, 0, 0, 0, 0, 0x4e, 0x20, 0x01}},
 		// The fields of another mode are not written.
 		"fixed with cycle fields": {LED{Mode: LEDFixed, R: 1, PeriodMs: 8000, Intensity: 50}, [LEDSize]byte{0x01, 0x01}},
-		"cycle with a colour":     {LED{Mode: LEDCycle, R: 9, G: 9, B: 9, PeriodMs: 1000, Intensity: 100}, [LEDSize]byte{0x03, 0, 0, 0, 0, 0, 0x03, 0xe8, 0x64}},
+		"cycle with a color":     {LED{Mode: LEDCycle, R: 9, G: 9, B: 9, PeriodMs: 1000, Intensity: 100}, [LEDSize]byte{0x03, 0, 0, 0, 0, 0, 0x03, 0xe8, 0x64}},
 		// The breathing written and seen working on our G703 on
 		// 2026-12-02: blue, 4000 ms, waveform 00, 100.
 		"breathing":             {LED{Mode: LEDBreathing, B: 0xff, PeriodMs: 4000, Intensity: 100}, [LEDSize]byte{0x0a, 0x00, 0x00, 0xff, 0x0f, 0xa0, 0x00, 0x64, 0x00, 0x00, 0x00}},
@@ -103,7 +103,7 @@ func TestLEDKeepsWhatItWasReadWith(t *testing.T) {
 	}
 	// The other fields of a breathing make it light otherwise.
 	for name, f := range map[string]func(*LED){
-		"colour":    func(l *LED) { l.G = 1 },
+		"color":    func(l *LED) { l.G = 1 },
 		"period":    func(l *LED) { l.PeriodMs = 4001 },
 		"intensity": func(l *LED) { l.Intensity = 99 },
 		"waveform":  func(l *LED) { l.Waveform = 0 },
@@ -149,9 +149,9 @@ func TestDim(t *testing.T) {
 		"a cycle at intensity 0":  {LED{Mode: LEDCycle, PeriodMs: 8000}, 30, LED{Mode: LEDCycle, PeriodMs: 8000, Intensity: 30}},
 		"a cycle at least 1":      {LED{Mode: LEDCycle, PeriodMs: 1000, Intensity: 10}, 1, LED{Mode: LEDCycle, PeriodMs: 1000, Intensity: 1}},
 		"a breathing":             {LED{Mode: LEDBreathing, R: 0xff, B: 0x10, PeriodMs: 4000, Waveform: 2, Intensity: 80}, 25, LED{Mode: LEDBreathing, R: 0xff, B: 0x10, PeriodMs: 4000, Waveform: 2, Intensity: 20}},
-		"one colour":              {LED{Mode: LEDFixed, R: 0xff, G: 0x80, B: 0x01}, 50, LED{Mode: LEDFixed, R: 0x80, G: 0x40, B: 0x01}},
+		"one color":              {LED{Mode: LEDFixed, R: 0xff, G: 0x80, B: 0x01}, 50, LED{Mode: LEDFixed, R: 0x80, G: 0x40, B: 0x01}},
 		"off":                     {LED{Mode: LEDOff}, 50, LED{Mode: LEDOff}},
-		"one colour at 100":       {LED{Mode: LEDFixed, R: 0xff}, 100, LED{Mode: LEDFixed, R: 0xff}},
+		"one color at 100":       {LED{Mode: LEDFixed, R: 0xff}, 100, LED{Mode: LEDFixed, R: 0xff}},
 		"a breathing at 100 kept": {LED{Mode: LEDBreathing, G: 1, PeriodMs: 1000, Intensity: 0}, 100, LED{Mode: LEDBreathing, G: 1, PeriodMs: 1000, Intensity: 0}},
 	} {
 		if got := Dim(c.l, c.brightness); !got.Same(c.want) {
@@ -179,17 +179,17 @@ func TestStillAsRead(t *testing.T) {
 		kind       int
 		brightness int
 	}{
-		// What our G703 came with: a colour cycle at 50 under one at 100.
+		// What our G703 came with: a color cycle at 50 under one at 100.
 		"factory": {[4][LEDSize]byte{cycle100, cycle100, cycle50, cycle50}, StillDimmed, 50},
 		// What Commander wrote before this setting: copies.
 		"copies":                     {[4][LEDSize]byte{red, cycle100, red, cycle100}, StillDimmed, 100},
 		"copies of a mode not known": {[4][LEDSize]byte{other, red, other, red}, StillDimmed, 100},
-		"one colour at half":         {[4][LEDSize]byte{red, cycle100, redHalf, cycle50}, StillDimmed, 50},
+		"one color at half":         {[4][LEDSize]byte{red, cycle100, redHalf, cycle50}, StillDimmed, 50},
 		"a breathing at 37":          {[4][LEDSize]byte{off, blue, off, blue37}, StillDimmed, 37},
 		"both off":                   {[4][LEDSize]byte{red, cycle100, off, off}, StillOff, StillBrightness},
 		"all off":                    {[4][LEDSize]byte{off, off, off, off}, StillOff, StillBrightness},
 		"two brightnesses":           {[4][LEDSize]byte{red, cycle100, redHalf, blue}, StillOwn, StillBrightness},
-		"another colour":             {[4][LEDSize]byte{red, cycle100, blue, cycle100}, StillOwn, StillBrightness},
+		"another color":             {[4][LEDSize]byte{red, cycle100, blue, cycle100}, StillOwn, StillBrightness},
 		"one off, one copied":        {[4][LEDSize]byte{red, cycle100, off, cycle100}, StillOwn, StillBrightness},
 		"brighter than in use":       {[4][LEDSize]byte{cycle50, cycle50, cycle100, cycle100}, StillOwn, StillBrightness},
 	} {

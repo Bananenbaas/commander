@@ -34,7 +34,7 @@ never talk to a device, and that stays.
   pictures and fonts are data, never code.
 - A "Devices" section in Settings with one switch per module.
 - The existing devices move in the decided order: DisplayPad, G703, then
-  the KB7 on a branch of its own. Each move keeps behaviour identical,
+  the KB7 on a branch of its own. Each move keeps behavior identical,
   pinned by the existing tests plus a golden state test added first.
 - New devices after that, as modules: Razer, Gigabyte RGB Fusion 2
   lighting, G703 lighting.
@@ -244,7 +244,7 @@ off = ["g703"]
 ```
 
 The list holds the modules that are off. A missing table means every
-module is on, which is today's behaviour, so an update changes nothing.
+module is on, which is today's behavior, so an update changes nothing.
 Unknown ids are kept (a module taken out and put back stays off). Why not
 the configuration folder: which devices are on this PC is a fact of the
 PC, as Start with Windows is; the folder holds what the user made and

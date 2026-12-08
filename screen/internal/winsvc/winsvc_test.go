@@ -4,8 +4,12 @@ package winsvc
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
+	"unicode"
 )
 
 // fakeBackend records what it is asked. No test of this package reaches a
@@ -30,23 +34,88 @@ func (f *fakeBackend) On(name string) error {
 	return nil
 }
 
-// TestTheTable keeps the table at its one entry: adding a service is a
+// TestTheTable keeps the table at its entries: adding a service is a
 // decision, and this test is where it shows.
 func TestTheTable(t *testing.T) {
-	want := []Service{{Name: "logi_lamparray_service", Display: "Logitech LampArray Service", Device: "g703"}}
+	want := []Service{
+		{Name: "logi_lamparray_service", Display: "Logitech LampArray Service", Device: "g703", Help: "logitech-lamparray-service"},
+		{Name: "BaseCampService", Display: "BaseCampService", Device: "displaypad", Help: "base-camp-service"},
+	}
 	if got := Known(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("the table is %+v, want %+v", got, want)
 	}
 	// What Known gives is a copy.
 	Known()[0].Name = "other"
-	if _, ok := Lookup("logi_lamparray_service"); !ok {
-		t.Fatal("the table was changed through Known")
+	Known()[1].Name = "other"
+	for _, name := range []string{"logi_lamparray_service", "BaseCampService"} {
+		if _, ok := Lookup(name); !ok {
+			t.Fatalf("the table was changed through Known: %s is gone", name)
+		}
 	}
-	if s, ok := ForDevice("g703"); !ok || s.Name != "logi_lamparray_service" {
-		t.Fatalf("ForDevice(g703) = %+v, %v", s, ok)
+	for device, name := range map[string]string{"g703": "logi_lamparray_service", "displaypad": "BaseCampService"} {
+		if s, ok := ForDevice(device); !ok || s.Name != name {
+			t.Fatalf("ForDevice(%s) = %+v, %v", device, s, ok)
+		}
 	}
-	if _, ok := ForDevice("kb7"); ok {
-		t.Fatal("the KB7 has a service")
+	for _, device := range []string{"kb7", "", "G703", "DisplayPad", "BaseCampService"} {
+		if _, ok := ForDevice(device); ok {
+			t.Fatalf("the device %q has a service", device)
+		}
+	}
+	// One service per device at most: ForDevice finds the first only.
+	seen := map[string]bool{}
+	for _, s := range Known() {
+		if seen[s.Device] {
+			t.Fatalf("the device %s has two services", s.Device)
+		}
+		seen[s.Device] = true
+	}
+}
+
+// headingAnchor is the anchor GitHub gives a heading of a Markdown file:
+// lower case, spaces as hyphens, and every character but letters, digits,
+// hyphens and underscores left out.
+func headingAnchor(heading string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(strings.TrimSpace(heading)) {
+		switch {
+		case r == ' ':
+			b.WriteRune('-')
+		case r == '-' || r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r):
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// TestHelpPages keeps the help of every service of the table: its address
+// is HelpPage with the service's anchor, and that anchor is a heading of
+// docs/vendor-services.md, the file HelpPage shows.
+func TestHelpPages(t *testing.T) {
+	if HelpPage != "https://github.com/Bananenbaas/commander/blob/main/docs/vendor-services.md" {
+		t.Fatalf("HelpPage is %q", HelpPage)
+	}
+	doc, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "vendor-services.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	anchors := map[string]int{}
+	for _, line := range strings.Split(strings.ReplaceAll(string(doc), "\r\n", "\n"), "\n") {
+		if strings.HasPrefix(line, "#") {
+			anchors[headingAnchor(strings.TrimLeft(line, "#"))]++
+		}
+	}
+	for _, s := range Known() {
+		if s.Help == "" {
+			t.Errorf("%s has no anchor", s.Name)
+			continue
+		}
+		if want := HelpPage + "#" + s.Help; s.HelpURL() != want {
+			t.Errorf("%s: HelpURL %q, want %q", s.Name, s.HelpURL(), want)
+		}
+		if n := anchors[s.Help]; n != 1 {
+			t.Errorf("%s: docs/vendor-services.md has %d headings with the anchor %q, want 1", s.Name, n, s.Help)
+		}
 	}
 }
 
@@ -57,6 +126,9 @@ func TestUnknownNamesNeverReachTheBackend(t *testing.T) {
 		"", "Spooler", "wuauserv", "WinDefend",
 		"LOGI_LAMPARRAY_SERVICE", "logi_lamparray_service ", " logi_lamparray_service",
 		"logi_lamparray_service\x00", "Logitech LampArray Service", "lghub_updater",
+		"basecampservice", "BASECAMPSERVICE", "BaseCampService ", " BaseCampService",
+		"BaseCampService\x00", "BaseCamp.Service.exe", "BaseCamp.Service", "Base Camp service",
+		"BaseCampServic", "displaypad",
 	} {
 		f := &fakeBackend{}
 		c := Control{Backend: f}
@@ -76,22 +148,23 @@ func TestUnknownNamesNeverReachTheBackend(t *testing.T) {
 }
 
 func TestKnownNamesReachTheBackend(t *testing.T) {
-	f := &fakeBackend{state: State{Installed: true, Running: true, Start: StartAuto}}
-	c := Control{Backend: f}
-	const name = "logi_lamparray_service"
-	st, err := c.State(name)
-	if err != nil || st != f.state {
-		t.Fatalf("State: %+v, %v", st, err)
-	}
-	if err := c.Off(name); err != nil {
-		t.Fatal(err)
-	}
-	if err := c.On(name); err != nil {
-		t.Fatal(err)
-	}
-	want := []string{"state " + name, "off " + name, "on " + name}
-	if !reflect.DeepEqual(f.calls, want) {
-		t.Fatalf("the backend got %v, want %v", f.calls, want)
+	for _, name := range []string{"logi_lamparray_service", "BaseCampService"} {
+		f := &fakeBackend{state: State{Installed: true, Running: true, Start: StartAuto}}
+		c := Control{Backend: f}
+		st, err := c.State(name)
+		if err != nil || st != f.state {
+			t.Fatalf("State(%s): %+v, %v", name, st, err)
+		}
+		if err := c.Off(name); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.On(name); err != nil {
+			t.Fatal(err)
+		}
+		want := []string{"state " + name, "off " + name, "on " + name}
+		if !reflect.DeepEqual(f.calls, want) {
+			t.Fatalf("the backend got %v, want %v", f.calls, want)
+		}
 	}
 }
 

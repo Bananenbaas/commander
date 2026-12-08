@@ -66,7 +66,7 @@ Naming: `<NN>-<area>-<action>[-<variant>]-<take>.pcapng`, for example
 | 00 | `00-idle` | Swarm II open, do nothing for 30 s | Periodic traffic (keep-alive, live stats pushed to the screen?) |
 | 01 | `01-plug-in` | Swarm II **closed**; start capture, then plug the KB7 in | Full enumeration and descriptors |
 | 02 | `02-swarm-start` | Start Swarm II with the KB7 connected | Handshake, device-info queries |
-| 03 | `03-rgb-static-<rrggbb>` | Set the whole keyboard to one static colour: `ff0000`, `00ff00`, `0000ff` | Simplest write command; colour bytes are easy to spot |
+| 03 | `03-rgb-static-<rrggbb>` | Set the whole keyboard to one static color: `ff0000`, `00ff00`, `0000ff` | Simplest write command; color bytes are easy to spot |
 | 04 | `04-rgb-brightness-<pct>` | Change only the brightness: `100`, `50` | Second variable in the same command family |
 | 05 | `05-touch-tap-<button>` | Tap one touchscreen button (Swarm II open), then the same with Swarm II closed | How touch input reaches the PC |
 | 06 | `06-screen-background-<image>` | Upload one image from `docs/test-images/` as the screen background, then choose it on the keyboard's screen. Swarm II accepts custom images only as the background, not as button icons. `solid-ff0000` shows the pixel format, `quadrants-480x800` (the screen's exact size) the pixel order and the thumbnail layout | Upload mechanism, pixel format and order |
@@ -145,7 +145,7 @@ sudo cat /sys/kernel/debug/hid/*/rdesc # HID report descriptors (needs debugfs)
 Capturing on Linux: `sudo modprobe usbmon`, then capture on `usbmonN` (N = bus
 number) in Wireshark. `kb7cap` reads usbmon captures too.
 
-## Analysing a capture
+## Analyzing a capture
 
 ```sh
 python -m kb7tools summary captures/01-plug-in-1.pcapng

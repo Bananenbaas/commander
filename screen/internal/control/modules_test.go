@@ -34,7 +34,7 @@ func moduleService(t *testing.T, dir string, off bool) (*Service, *module.Regist
 	return newService(t, d), reg, &reloads
 }
 
-// TestPadEntryLine: the DisplayPad's entry carries its line and colour,
+// TestPadEntryLine: the DisplayPad's entry carries its line and color,
 // the sidebar's words for a device module.
 func TestPadEntryLine(t *testing.T) {
 	s, _, _ := moduleService(t, writeFolder(t), false)
@@ -224,7 +224,7 @@ func TestGameSaveKeepsThePadFiles(t *testing.T) {
 	s, _, _ := moduleService(t, dir, true)
 	m := call(t, s, "saveGameProfile", argsOf(t, map[string]any{
 		"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml"),
-		"name": "Star Citizen 2", "program": "StarCitizen.exe", "kb7": 0,
+		"name": "Star Citizen 2", "program": "StarCitizen.exe", "kb7": 2,
 	}))
 	if m["ok"] != true {
 		t.Fatalf("save: %v", m)

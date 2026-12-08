@@ -12,9 +12,9 @@ import (
 func init() {
 	Register(Spec{
 		Name: "wave",
-		Help: "A colour gradient that travels across the keyboard.",
+		Help: "A color gradient that travels across the keyboard.",
 		Settings: []Setting{
-			{Name: "colors", Kind: KindColors, Required: true, Help: "At least two colours, blended in a cycle."},
+			{Name: "colors", Kind: KindColors, Required: true, Help: "At least two colors, blended in a cycle."},
 			{Name: "speed", Kind: KindNumber, Default: 0.5, Min: 0.05, Max: 5, Help: "Cycles per second."},
 			{Name: "direction", Kind: KindChoice, Default: "right", Choices: []string{"right", "left", "up", "down"}, Help: "Direction of travel."},
 			{Name: "length", Kind: KindNumber, Default: 14.0, Min: 2, Max: 40, Help: "Key units per cycle."},
@@ -22,7 +22,7 @@ func init() {
 		New: func(v Values) (Effect, error) {
 			cols := v["colors"].([]color.NRGBA)
 			if len(cols) < 2 {
-				return nil, fmt.Errorf("wave: colors: needs at least two colours")
+				return nil, fmt.Errorf("wave: colors: needs at least two colors")
 			}
 			return wave{cols, v["speed"].(float64), v["direction"].(string), v["length"].(float64)}, nil
 		},
@@ -58,8 +58,8 @@ func (w wave) Render(l *Layer, t time.Duration, _ *Input) {
 	}
 }
 
-// waveColor returns the colour at projected position proj (key units) at time
-// t seconds: the cyclic colour list blended linearly in RGB at phase
+// waveColor returns the color at projected position proj (key units) at time
+// t seconds: the cyclic color list blended linearly in RGB at phase
 // frac(proj/length - speed*t).
 func waveColor(cols []color.NRGBA, proj, length, speed, t float64) color.NRGBA {
 	ph := proj/length - speed*t

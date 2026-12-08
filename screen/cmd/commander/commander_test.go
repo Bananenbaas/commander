@@ -176,8 +176,8 @@ func TestBalloonsFor(t *testing.T) {
 			supervisor.State{Phase: supervisor.Running, Run: none, Err: "Could not factory reset the KB7: x", Defaults: true},
 			[]balloon{{"Commander", "Could not factory reset the KB7: x"}}},
 		{"factory reset without an answer", supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true},
-			supervisor.State{Phase: supervisor.Running, Run: none, Err: "The factory reset was sent, but the KB7 did not answer afterwards: x", Defaults: true, Changed: true, ChangedBy: defaults.ChangedUnfinished},
-			[]balloon{{"Commander", "The factory reset was sent, but the KB7 did not answer afterwards: x"}, {changedTitle, unfinishedText}}},
+			supervisor.State{Phase: supervisor.Running, Run: none, Err: "The factory reset was sent, but the KB7 did not answer afterward: x", Defaults: true, Changed: true, ChangedBy: defaults.ChangedUnfinished},
+			[]balloon{{"Commander", "The factory reset was sent, but the KB7 did not answer afterward: x"}, {changedTitle, unfinishedText}}},
 		{"restoring the defaults failed", supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true},
 			supervisor.State{Phase: supervisor.Running, Run: none, Err: "Could not restore the default settings: x", Defaults: true},
 			[]balloon{{"Commander", "Could not restore the default settings: x"}}},
@@ -406,5 +406,29 @@ func TestNotAnswering(t *testing.T) {
 		if got := notAnswering(c.st); got != c.want {
 			t.Errorf("notAnswering(%+v) = %v, want %v", c.st, got, c.want)
 		}
+	}
+}
+
+// TestWithoutSaved: with the window open the balloons of a save or a reload
+// that worked are left out, and those about something wrong stay.
+func TestWithoutSaved(t *testing.T) {
+	in := []balloon{
+		{applyingTitle, applyingText},
+		{savedTitle, "3 pictures sent, 9 unchanged."},
+		{appTitle, reloadedText},
+		{failedTitle, "bad layout"},
+		{appTitle, "not reloaded: x"},
+		{replugTitle, replugText},
+	}
+	want := []balloon{
+		{failedTitle, "bad layout"},
+		{appTitle, "not reloaded: x"},
+		{replugTitle, replugText},
+	}
+	if got := withoutSaved(in); !reflect.DeepEqual(got, want) {
+		t.Fatalf("withoutSaved = %v, want %v", got, want)
+	}
+	if got := withoutSaved(nil); len(got) != 0 {
+		t.Fatalf("withoutSaved(nil) = %v", got)
 	}
 }

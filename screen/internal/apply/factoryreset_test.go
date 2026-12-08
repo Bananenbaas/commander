@@ -77,7 +77,7 @@ func TestFactoryResetOrder(t *testing.T) {
 	fakeHolds(t, f, defaults.Factory())
 
 	// The ledger is emptied whole: no position, no original, no picture
-	// known. An apply afterwards sends every picture again.
+	// known. An apply afterward sends every picture again.
 	if !l.Untouched() {
 		t.Error("the ledger still records something after the reset")
 	}
