@@ -1211,6 +1211,11 @@ button.chip:hover { color: var(--text); }
 
     .bdev-wide .bdock:has(> .bstepcard > .bmenu:not([hidden])),
     .bdev-wide .bdock:has(> .bstepcard > .brec:not([hidden])) { grid-template-rows: auto auto; }
+
+    /* The page grows here, so the steps need not give up room: a step is
+       never cut off while the menu or a recording is open. */
+    .bdev-wide .bdock > .bstepcard:has(> .bmenu:not([hidden])) > .bsteps,
+    .bdev-wide .bdock > .bstepcard:has(> .brec:not([hidden])) > .bsteps { max-height: none; }
   }
 }
 
