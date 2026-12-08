@@ -49,6 +49,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   named Commander.
 - The README's legal notice also names Elgato and NZXT and their marks,
   as the project site already did.
+- The legal notice on the project site and in the README also names
+  Microsoft and Windows, and the games in the examples, Star Citizen and
+  Elite Dangerous, with their makers Cloud Imperium and Frontier
+  Developments.
 
 ## [0.2.0-beta.3] - 2026-12-05
 
