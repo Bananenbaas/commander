@@ -233,6 +233,8 @@ Commander sends nothing else anywhere unless you ask for it.
 
 ## Legal
 
+Commander is an independent open-source project and is not affiliated with
+other products or companies named Commander.
 This project is not affiliated with or endorsed by Turtle Beach, Logitech,
 Mountain, Razer or Gigabyte. "Turtle Beach", "Swarm II" and "KB7";
 "Logitech", "G703", "LIGHTSPEED" and "G HUB"; "Mountain", "DisplayPad" and
