@@ -354,7 +354,7 @@ h1 {
 
 .section,
 .card,
-.mixer,
+.msec,
 .bstage,
 .bcard,
 .lsec,
@@ -2323,13 +2323,17 @@ button.chip:hover { color: var(--text); }
 
 .gedit .banner.ask { max-width: var(--measure); }
 
-/* Mixer tab */
+/* Mixer tab: the line about the KB7's mixer page over two cards, System
+   volume and Programs, each a row per volume. */
 
 .mixer { max-width: var(--measure); color: var(--text); }
 
-.mixer-lead { margin: 0 0 var(--s4); font-size: var(--t-note); color: var(--text-muted); }
+.mixer-lead { margin: 0 0 var(--s3); font-size: var(--t-note); color: var(--text-muted); }
 
-.msec + .msec { margin-top: var(--card-pad); }
+.mixer > .note.error { margin: 0 0 var(--s3); }
+.mixer-body > .note { margin: 0; }
+
+.msec + .msec { margin-top: var(--card-gap); }
 
 .mrow {
   display: grid;
@@ -2369,33 +2373,37 @@ button.chip:hover { color: var(--text); }
 
 .pedit { color: var(--text); }
 
-
-.pname { flex: 1 1 220px; min-width: 0; max-width: 360px; }
-
 .pline { margin: 0 0 var(--s1); }
 .pline:last-child { margin-bottom: 0; }
 
-.pacts { max-width: var(--measure); margin-top: var(--s4); }
+/* Duplicate and Delete at the foot of the profile's card, Delete at its
+   right edge; their lines and the question under them. */
+.pacts { margin-top: var(--s4); }
 
-.pedit .banner.ask { margin-top: var(--s3); max-width: var(--measure); }
+.pedit .banner.ask { margin-top: var(--s3); }
+
+/* The Screen tabs, the KB7's and the DisplayPad's: in a card the control
+   under its heading, its explanation under it, and the line after a save
+   under that. */
+.pedit .card > .binput + .note,
+.pedit .card > .row + .note { margin-top: var(--s2); }
+.pedit .card > .note + .row { margin-top: var(--s2); }
+.pedit .card > .note + .note:not(:empty) { margin-top: var(--s3); }
+.pedit .card > .bcropbox { margin: var(--s3) 0 0; }
+.pedit .bcropbox > .note { margin: var(--s1) 0 var(--s3); }
+.pedit .bcropbox > .label-caps { display: block; margin: 0; }
 
 .pedit .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.5; }
 .pedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--line); }
 
 /* Defaults tab */
 
-/* The text column, except the rows of a button with its hint: those may use
-   the width of the page, so the hint has room. */
+/* The KB7's and the G703's: a card for the defaults with its buttons, its
+   lines and its questions, and on the KB7 the card of the factory reset
+   under it. */
 .sedit { color: var(--text); }
 
-.sedit > *,
-.srest > * { max-width: var(--measure); }
-
-.sedit > .srest,
-.sedit > .sact,
-.srest > .sact { max-width: none; }
-
-.sedit > .note { margin-top: var(--s3); }
+.sedit > .note { max-width: var(--measure); margin-top: var(--s3); }
 
 .sact { margin-top: var(--s4); }
 
@@ -2409,12 +2417,23 @@ button.chip:hover { color: var(--text); }
   text-wrap: pretty;
 }
 
-.srest { margin-top: var(--s5); }
-.srest .sact { margin-top: var(--s2); }
+/* The parts of the card under its buttons, each over a line: what is on
+   the KB7 while Commander leaves it alone, and the card's foot. */
+.srest,
+.sfoot {
+  margin-top: var(--s4);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
 
-.sfoot { margin-top: var(--s5); color: var(--text-muted); }
+.srest .sact { margin-top: var(--s2); }
+.sedit .card > .note.error { margin-top: var(--s3); }
+
+.sfoot { color: var(--text-muted); }
+.sfoot > .linkbtn { margin-top: var(--s1); }
 
 .sedit .banner.ask { margin-top: var(--s3); }
+.sedit .card > .banner { max-width: none; }
 
 .sedit .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.5; }
 .sedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--line); }
@@ -2423,20 +2442,11 @@ button.chip:hover { color: var(--text); }
 /* The G703's page. Buttons and Lighting are built as stage and dock, as
    the KB7's Lighting tab: the picture of the mouse on the stage
    (mousepic.js), a summary beside each part with a line to it, and the
-   cards of what is selected under it. Pointer and Defaults stand in cards
-   as before. */
+   cards of what is selected under it. Pointer and Defaults are cards
+   without a stage: Pointer one for each of its settings, Defaults one with
+   its button. */
 
 .mppanel { color: var(--text); }
-
-/* The Pointer tab is one card; the Defaults tab is made of cards of its
-   own. */
-.mppanel:not(.mpstaged):not(:has(> .section, > .sedit)) {
-  max-width: var(--measure);
-  padding: var(--card-pad);
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--bg-raised);
-}
 
 .mppanel > .note { max-width: var(--measure); margin-top: var(--s3); }
 
@@ -2637,7 +2647,8 @@ div.lpart-name { cursor: default; }
 .mpother,
 .mppress { color: var(--text-muted); }
 
-/* The Pointer tab: the DPI levels as a short list of fields. */
+/* The Pointer tab: the DPI levels as a short list of fields, each with
+   Remove at its end, and Add DPI level under them. */
 
 .mplevels {
   list-style: none;
@@ -2659,8 +2670,7 @@ div.lpart-name { cursor: default; }
 .mpnum { width: 110px; font-variant-numeric: tabular-nums; }
 .mpunit { color: var(--text-muted); }
 
-.bsec > .mplevels + .row { margin-top: var(--s2); }
-.mppanel .bsec:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+.mplevels + .row { margin-top: var(--s3); }
 
 /* While G HUB is in charge, or while the mouse is written to, the controls
    show what the mouse holds and take no change. */

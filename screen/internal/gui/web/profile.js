@@ -344,7 +344,10 @@
     var deleteNote = el("p", "note error");
     deleteNote.hidden = true;
 
-    add(form, aboutSec.node, acts, dupNote, deleteNote);
+    // Duplicate and Delete and their lines stand in the profile's card,
+    // under the lines they act on.
+    add(aboutSec.card, acts, dupNote, deleteNote);
+    add(form, aboutSec.node);
     add(node, bar, problem, form);
 
     // Drawing

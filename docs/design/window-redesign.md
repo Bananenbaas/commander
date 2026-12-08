@@ -1,7 +1,8 @@
 # The window, redesigned: stage and dock
 
-Status: approved on 2026-12-06, with the texts in "Texts". Steps 1 to 6
-are built, see "As built".
+Status: approved on 2026-12-06, with the texts in "Texts". Steps 1 to 7
+are built, see "As built", except the game profile pages and New, which
+follow separately.
 
 ## Intent
 
@@ -785,7 +786,91 @@ in the notification area, by 34 px without plugins, and not at all while
 there is no battery to show. Nothing is wider than the page in any of
 them, and nothing scrolls inside a card.
 
+### Step 7, the other pages
+
+Built in `web/profile.js`, `web/screen.js`, `web/defaults.js`, `web/mouse.js`
+and `web/app.css`, for the KB7's Mixer, Profile, Screen and Defaults tabs,
+the G703's Pointer and Defaults tabs, the DisplayPad's Screen tab and
+Updates. No call, no state, no file and no text changed. Every control
+stayed on its tab, in its order, and the order of the focus is the order it
+was. None of these tabs has a stage: they are cards, at most 760 px wide as
+every card of fields.
+
+- KB7, Mixer. The line about the KB7's mixer page stands over two cards,
+  System volume and Programs, each with its heading and a row per volume.
+  The tab was one card with the two as groups in it.
+- KB7, Profile. One card: Slot, Used by, and at its foot Duplicate with
+  Delete at the card's right edge. The line of a duplicate, the question
+  before a delete and the line of a delete stand under them in the card,
+  where they stood under it.
+- KB7, Screen. One card: the choice, its explanation, and the line after a
+  save, which stood under the card.
+- KB7, Defaults. The Defaults card holds its two lines, Restore default
+  settings with its hint, the question, then over a line what is on the
+  KB7 while Commander leaves it alone with Restore Commander settings, and
+  over a line its foot: the line about pictures and "Save the KB7 as it is
+  now as its default settings", with its question. The Factory reset card
+  holds its question. The buttons and questions stood between and under
+  the cards.
+- G703, Pointer. A card each for DPI levels, Default DPI and Report rate,
+  in that order, where the tab was one card with three labels. Remove of a
+  DPI level is the small red text of an action that destroys.
+- G703, Defaults. One card with its two lines, Restore default settings
+  and its question, which stood under it.
+- G703, Buttons. Checked against step 4: the stage and the card of the
+  selected button are in the same language; nothing changed.
+- DisplayPad, Screen. The two cards, Brightness and Picture while the PC
+  is locked, kept their content; the parts in them keep the steps of the
+  scale (the file's name, its buttons, the preview, its line, Zoom).
+- Updates. Nothing changed: the page was already one card with the
+  version at the size of a card heading, Check now as the small button and
+  Update as the one primary button.
+
+Where it differs from the text above:
+
+- The design asks for two cards beside each other where the content
+  allows. None of these tabs has such a pair: System volume and
+  Brightness are one row each beside a card several times as high, and
+  Default DPI beside Report rate leaves its choice of up to five levels
+  too narrow at 1150 px, so it would wrap. They stand under each other.
+- The questions before Delete, Restore default settings, saving the
+  defaults again and Factory reset keep their look, a box in the accent
+  color with the two answers, in the card of what they ask about.
+- "Save the KB7 as it is now as its default settings" keeps the look of a
+  link, as "Hide button settings" on the Buttons tab: something done
+  seldom.
+
+Measured, on renderings without a window (a headless browser, the page's
+own content security policy in force, a stand-in for Commander) of 19
+states, each before and after: every tab as it opens, the delete question,
+an unsaved Screen tab, the KB7 not in use by Commander, each question of
+the Defaults tabs, an unsaved Pointer tab, a lock picture, and Updates with
+a newer version, without one and as a development build. The visible texts
+and the order of the focus are the same before and after in all of them.
+
+| Window | Page against its view | Notes |
+|---|---|---|
+| 1150 x 1060, dark and light | 1060 of 1060 in every state | cards 760 wide; the KB7's Defaults card 271 high, 424 with its question |
+| 1600 x 1060, dark and light | 1060 of 1060 | as at 1150 |
+| 900 x 600 | Mixer, Profile, both Screen tabs without a lock picture, the G703's Defaults and Updates fit; the KB7's Defaults 682 of 600 (673 before), Pointer 703 (600), the DisplayPad's Screen with a picture 752 (732): the page scrolls as a whole | cards 600 wide |
+
+Nothing is wider than the page in any of them, and nothing scrolls inside
+a card.
+
 ## Left open
+
+- From step 7: the game profile pages and New are not part of this step;
+  they follow separately, with the dialog for a delete.
+- From step 7: at 1600 px these tabs use 760 px and leave the rest of the
+  width empty, as before. Using it needs cards beside each other, which
+  none of them has the content for (see step 7).
+- From step 7: the questions of the Profile and Defaults tabs stay boxes
+  in their card. If the delete of a game profile becomes a dialog over the
+  page, whether these follow is a choice of its own.
+- From step 7: while the G703's settings cannot be read, the Pointer tab
+  shows nothing under the line that says so; before, it showed an empty
+  card.
+- From step 7: the pages were rendered, not yet used in a test build.
 
 - From step 6: at 1150 x 1060 the Settings page scrolls by 74 px with a
   battery shown, three devices and two plugins; the Files card is the part
