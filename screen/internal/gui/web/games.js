@@ -928,7 +928,9 @@
     }
 
     // askTakeOff asks text 12 before the game profile is taken off the
-    // device of row r in the draft; Save then does it, as any change.
+    // device of row r, and saves at once when the answer is yes: the
+    // question is the confirmation, as with Delete, so no Save follows it.
+    // Other changes waiting in the draft are saved with it.
     function askTakeOff(r) {
       if (!ed.draft || ed.saving || ed.deleting || ed.making) {
         return;
@@ -938,6 +940,7 @@
         if (ed.draft) {
           setPlace(ed.draft, p.id, null);
           changed();
+          save();
         }
       });
     }

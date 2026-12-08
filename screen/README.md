@@ -268,8 +268,9 @@ free place: the one it had while that is free, else the lowest free one, with
 its kept KB7 settings, or a copy of the default profile's when it has none.
 With all five places in use the row says "The KB7 holds 5 profiles and all 5
 are in use. Take another game profile off the KB7 first." and nothing
-changes. Both are changes of the page, saved with **Save**, and Commander
-then puts them on the keyboard. **Edit** beside it opens the KB7's page for
+changes. Take off is saved as soon as its question is answered, together
+with any other change waiting on the page; Put on is saved with **Save**.
+Commander then puts the change on the keyboard. **Edit** beside it opens the KB7's page for
 the game profile's place. The default profile is always on the KB7 and has
 no button there. **+ New** in the
 sidebar makes a game profile, and **Delete** on its page removes it. Delete

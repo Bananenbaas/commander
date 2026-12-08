@@ -83,6 +83,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   opens the page on GitHub for a new issue in the browser.
 
 ### Changed
+- Take off the KB7 saves as soon as its question is answered, as Delete
+  does. Before, the question only prepared the change and Save had to
+  follow it.
 - Headings and notes follow one rule (docs/UI-TEXT.md, Explaining things):
   a heading names what is in the card, a note under a field says what it
   does, and a "?" explains a word on hover. "Switch to this when" is now

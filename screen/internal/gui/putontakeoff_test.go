@@ -52,8 +52,8 @@ func TestPlaceTexts(t *testing.T) {
 
 // TestPlaceRules: Put on takes the saved place while it is free, else the
 // lowest free one, and with none free shows text 11 and changes nothing;
-// Take off asks first and then only changes the draft, which Save saves as
-// any change. The default profile and a new game profile have no button;
+// Take off asks first and saves at once on yes, as Delete does; Put on is
+// saved by Save as any change. The default profile and a new game profile have no button;
 // a new game profile is on the device when a place is free.
 func TestPlaceRules(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")
@@ -73,11 +73,15 @@ func TestPlaceRules(t *testing.T) {
 			t.Errorf("games.js lacks %s", want)
 		}
 	}
-	// The question's Take off makes no call of its own.
+	// The question is the confirmation: its Take off saves at once, through
+	// the page's own save and with no call of its own.
 	ask := js[strings.Index(js, "function askTakeOff(r) {"):]
 	ask = ask[:strings.Index(ask, "\n    }\n")]
-	if strings.Contains(ask, "api.call") || strings.Contains(ask, "save(") {
-		t.Errorf("Take off does more than change the draft: %s", ask)
+	if strings.Contains(ask, "api.call") {
+		t.Errorf("Take off makes a call of its own: %s", ask)
+	}
+	if !strings.Contains(ask, "setPlace(ed.draft, p.id, null);\n          changed();\n          save();") {
+		t.Errorf("Take off does not save at once: %s", ask)
 	}
 }
 
