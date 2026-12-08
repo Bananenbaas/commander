@@ -47,6 +47,10 @@ type Owner struct {
 	Running func(names []string) (map[string]bool, error)
 	Now     func() time.Time                 // nil: time.Now
 	Logf    func(format string, args ...any) // nil discards
+	// OnBattery, when set, gets the level each time a read of the mouse for
+	// the window gave one, so the battery in the notification area knows
+	// it too. It runs while the mouse is held and must not use the owner.
+	OnBattery func(Battery)
 
 	mu          sync.Mutex // one piece of work at a time
 	otherLogged bool       // another device was logged
@@ -281,6 +285,9 @@ func (o *Owner) readOn(c *conn, ghub bool) (Reading, error) {
 	// None of the three is an error. When the mouse stops answering, the
 	// rest is not asked, so a mouse switched off now costs one wait.
 	if r.Battery, err = battery(c.d); !gone(err) {
+		if r.Battery >= 0 && o.OnBattery != nil {
+			o.OnBattery(Battery{Percent: r.Battery})
+		}
 		if r.DPI, err = dpiChoices(c.d); !gone(err) {
 			r.Rates, _ = rates(c.d)
 		}

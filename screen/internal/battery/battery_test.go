@@ -303,3 +303,100 @@ func TestSetDevices(t *testing.T) {
 		t.Fatalf("put back: %d reads, states %+v", src.count(), r.States())
 	}
 }
+
+// While a level is not known the device is read again after Retry, not
+// after Every: a device that slept at a read is back soon after it wakes.
+func TestRetryWhileNotKnown(t *testing.T) {
+	src := &source{err: ErrNotConnected}
+	r, _ := newReader(src)
+	r.Poll(t0, false)
+	r.Poll(t0.Add(Retry-time.Second), false)
+	if src.count() != 1 {
+		t.Fatalf("%d reads before Retry passed, want 1", src.count())
+	}
+	r.mu.Lock()
+	if got := r.next(t0.Add(time.Second)); !got.Equal(t0.Add(Retry)) {
+		t.Errorf("next while not known %v, want %v", got, t0.Add(Retry))
+	}
+	r.mu.Unlock()
+	src.set(Level{Percent: 95}, nil)
+	r.Poll(t0.Add(Retry), false)
+	if src.count() != 2 || r.States()[0].Level != (Level{Percent: 95}) {
+		t.Fatalf("after Retry: %d reads, state %+v", src.count(), r.States()[0])
+	}
+	// Known again: back to Every.
+	r.Poll(t0.Add(2*Retry), false)
+	if src.count() != 2 {
+		t.Fatalf("%d reads Retry after a level was read, want 2", src.count())
+	}
+}
+
+// A level read elsewhere counts as a read of the reader's own: the state,
+// one change, a line in the log, and the next read Every later.
+func TestReport(t *testing.T) {
+	src := &source{err: ErrNotConnected}
+	var report func(Level)
+	var changes [][]State
+	var lines []string
+	r := &Reader{
+		Devices:  []Device{{ID: "g703", Name: "G703", Read: src.read, Listen: func(f func(Level)) { report = f }}},
+		OnChange: func(s []State) { changes = append(changes, s) },
+		Logf:     func(f string, a ...any) { lines = append(lines, fmt.Sprintf(f, a...)) },
+	}
+	r.Poll(t0, false)
+	if report == nil {
+		t.Fatal("the device was not given the function to report with")
+	}
+	report(Level{Percent: 95})
+	report(Level{Percent: 95})
+	report(Level{Percent: -1})
+	report(Level{Percent: 101})
+	r.Report("other", Level{Percent: 50})
+	s := r.States()[0]
+	if s.Level != (Level{Percent: 95}) || !s.Seen {
+		t.Fatalf("state after a report %+v", s)
+	}
+	if len(changes) != 1 {
+		t.Fatalf("%d changes, want 1", len(changes))
+	}
+	if want := []string{"battery of the G703: 95%"}; !slicesEqual(lines, want) {
+		t.Fatalf("log %q, want %q", lines, want)
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.every("g703") != Every {
+		t.Error("still read every Retry after a report")
+	}
+}
+
+// The log says when a level that was known is no longer known, once.
+func TestLogSaysTheLevelWentAway(t *testing.T) {
+	src := &source{level: Level{Percent: 95}}
+	var lines []string
+	r := &Reader{
+		Devices: []Device{{ID: "g703", Name: "G703", Read: src.read}},
+		Logf:    func(f string, a ...any) { lines = append(lines, fmt.Sprintf(f, a...)) },
+	}
+	r.Poll(t0, false)
+	src.set(Unknown, ErrNotConnected)
+	r.Poll(t0.Add(Every), false)
+	r.Poll(t0.Add(Every+Retry), false)
+	src.set(Level{Percent: 94}, nil)
+	r.Poll(t0.Add(Every+2*Retry), false)
+	want := []string{"battery of the G703: 95%", "battery of the G703: not known", "battery of the G703: 94%"}
+	if !slicesEqual(lines, want) {
+		t.Fatalf("log %q, want %q", lines, want)
+	}
+}
+
+func slicesEqual(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}

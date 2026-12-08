@@ -18,6 +18,10 @@ import (
 // Every is how often a device's battery is read.
 const Every = 5 * time.Minute
 
+// Retry is how soon a device is read again while its level is not known:
+// a wireless device that slept at a read is back within seconds of use.
+const Retry = 20 * time.Second
+
 // settle is how long a read waits after Windows reported a device change,
 // so the device has its collections ready.
 const settle = 2 * time.Second
@@ -50,6 +54,10 @@ type Device struct {
 	// when the device is not there, ErrSkipped (wrapped) when nothing was
 	// sent because the device's own software runs.
 	Read func() (Level, error)
+	// Listen, when set, is given the function to call with a level that
+	// was read elsewhere (the window read the device), so the reader knows
+	// it at once. The function may be called from any goroutine.
+	Listen func(report func(Level))
 }
 
 // State is what is known of one device.
@@ -70,11 +78,14 @@ type Reader struct {
 	OnChange func([]State)
 	Logf     func(format string, args ...any) // nil discards
 
-	mu     sync.Mutex
-	last   map[string]time.Time // when each device was read last
-	states []State
-	wake   chan struct{}
-	again  chan struct{} // SetDevices changed the devices
+	mu   sync.Mutex
+	last map[string]time.Time // when each device was read last
+	// skipped: the last read sent nothing, as the device's own software
+	// runs. Such a device is not read sooner.
+	skipped map[string]bool
+	states  []State
+	wake    chan struct{}
+	again   chan struct{} // SetDevices changed the devices
 }
 
 func (r *Reader) logf(format string, args ...any) {
@@ -89,10 +100,71 @@ func (r *Reader) init() {
 		return
 	}
 	r.last = map[string]time.Time{}
+	r.skipped = map[string]bool{}
 	r.wake = make(chan struct{}, 1)
 	r.again = make(chan struct{}, 1)
 	for _, d := range r.Devices {
 		r.states = append(r.states, State{ID: d.ID, Name: d.Name, Level: Unknown})
+		r.listen(d)
+	}
+}
+
+// listen has d report the levels read elsewhere.
+func (r *Reader) listen(d Device) {
+	if d.Listen != nil {
+		id := d.ID
+		d.Listen(func(l Level) { r.Report(id, l) })
+	}
+}
+
+// every is how long after a read device id is read again: Retry while its
+// level is not known, else Every, and Every too while the device's own
+// software runs. r.mu is held.
+func (r *Reader) every(id string) time.Duration {
+	if r.skipped[id] {
+		return Every
+	}
+	for _, s := range r.states {
+		if s.ID == id && !s.Level.Known() {
+			return Retry
+		}
+	}
+	return Every
+}
+
+// Report takes a level of device id that was read elsewhere, as a read of
+// the reader's own that went well. A level that is not known, or of a
+// device that is not read, is dropped. It may be called from any goroutine.
+func (r *Reader) Report(id string, level Level) {
+	if level.Percent < 0 || level.Percent > 100 {
+		return
+	}
+	r.mu.Lock()
+	r.init()
+	i := slices.IndexFunc(r.states, func(s State) bool { return s.ID == id })
+	if i < 0 {
+		r.mu.Unlock()
+		return
+	}
+	before := r.states[i]
+	r.states[i].Level, r.states[i].Seen = level, true
+	r.last[id] = time.Now()
+	r.skipped[id] = false
+	changed := r.states[i] != before
+	name := before.Name
+	again := r.again
+	r.mu.Unlock()
+	if !changed {
+		return
+	}
+	r.logf("battery of the %s: %s", name, describe(level))
+	// Run works out its wait anew: the device is no longer read every Retry.
+	select {
+	case again <- struct{}{}:
+	default:
+	}
+	if r.OnChange != nil {
+		r.OnChange(r.States())
 	}
 }
 
@@ -105,10 +177,11 @@ func (r *Reader) States() []State {
 }
 
 // due reports whether device id is to be read at now: never read yet, or
-// read Every or longer ago. r.mu is held.
+// read Every or longer ago, or Retry while its level is not known. r.mu is
+// held.
 func (r *Reader) due(id string, now time.Time) bool {
 	last, ok := r.last[id]
-	return !ok || now.Sub(last) >= Every
+	return !ok || now.Sub(last) >= r.every(id)
 }
 
 // next is when the next device is due, after now. r.mu is held.
@@ -119,7 +192,7 @@ func (r *Reader) next(now time.Time) time.Time {
 		if !ok {
 			return now
 		}
-		if t := last.Add(Every); t.Before(at) {
+		if t := last.Add(r.every(d.ID)); t.Before(at) {
 			at = t
 		}
 	}
@@ -152,6 +225,7 @@ func (r *Reader) Poll(now time.Time, all bool) {
 		before := r.states[i]
 		s := before
 		s.Level = level
+		r.skipped[d.ID] = errors.Is(err, ErrSkipped)
 		switch {
 		case err == nil:
 			s.Seen = true
@@ -163,7 +237,8 @@ func (r *Reader) Poll(now time.Time, all bool) {
 		r.mu.Unlock()
 		if s != before {
 			changed = true
-			if err == nil {
+			// A level read, and a level that was known and no longer is.
+			if err == nil || before.Level.Known() {
 				r.logf("battery of the %s: %s", d.Name, describe(level))
 			}
 		}
@@ -214,10 +289,12 @@ func (r *Reader) SetDevices(devices []Device) {
 		} else {
 			states = append(states, State{ID: d.ID, Name: d.Name, Level: Unknown})
 		}
+		r.listen(d)
 	}
 	for id := range r.last {
 		if !slices.ContainsFunc(devices, func(d Device) bool { return d.ID == id }) {
 			delete(r.last, id)
+			delete(r.skipped, id)
 		}
 	}
 	changed := !slices.Equal(states, r.states)

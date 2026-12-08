@@ -223,6 +223,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   release notes no longer list it.
 
 ### Fixed
+- The battery in the notification area no longer stays "not known" for up
+  to five minutes after a wireless device slept at a read: while the level
+  is not known it is read again every 20 seconds, and a level the window
+  read is shown there at once. The log says when a level goes away and
+  when it is back.
 - KB7: a place that a game profile leaves, taken off the KB7 or deleted,
   gets its factory name back (`DEFAULT 01` to `DEFAULT 05`) at the next
   save to the keyboard. Before, the keyboard kept showing the game
