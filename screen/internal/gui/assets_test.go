@@ -703,7 +703,7 @@ func TestWorkDialogTexts(t *testing.T) {
 
 // TestWorkDialogHoldsTheWindow keeps the dialog a real modal one: the page
 // behind it cannot be clicked or reached with the keyboard, Escape does not
-// close it, and it has no button.
+// close it, and it has no button while it shows the work.
 func TestWorkDialogHoldsTheWindow(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
@@ -734,8 +734,15 @@ func TestWorkDialogHoldsTheWindow(t *testing.T) {
 	if box == "" {
 		t.Fatalf("app.js has no section for the work dialog")
 	}
-	if strings.Contains(box, `"button"`) {
-		t.Errorf("the work dialog has a button")
+	// Its only buttons are those of a save that did not reach the KB7,
+	// hidden while it shows the work.
+	if got := strings.Count(box, `el("button"`); got != 2 {
+		t.Errorf("the work dialog has %d buttons, want 2: Try again and Close", got)
+	}
+	for _, want := range []string{"workActs.hidden = true;", "workActs.hidden = !fail;"} {
+		if !strings.Contains(box, want) {
+			t.Errorf("the work dialog lacks %s", want)
+		}
 	}
 }
 
@@ -898,8 +905,9 @@ func TestWorkDialogKnowsTheMouse(t *testing.T) {
 	if box == "" {
 		t.Fatalf("app.js has no section for the work dialog")
 	}
-	if strings.Contains(box, `"button"`) {
-		t.Errorf("the work dialog has a button")
+	// Its buttons are those of a save to the KB7 only (TestOwedSaveDialogWiring).
+	if got := strings.Count(box, `el("button"`); got != 2 {
+		t.Errorf("the work dialog has %d buttons, want Try again and Close only", got)
 	}
 	if !strings.Contains(box, "WORK_TITLE_MOUSE") || !strings.Contains(box, "WORK_NOTE_MOUSE") {
 		t.Errorf("the work dialog does not use the mouse's texts")

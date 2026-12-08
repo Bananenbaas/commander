@@ -20,7 +20,7 @@ var savingCalls = map[string]bool{
 	"saveDeviceLight": true, "saveGameProfile": true, "deleteGameProfile": true, "setDefaultProfile": true,
 	"loadGameProfile": true, "duplicateProfile": true, "newProfile": true, "deleteProfile": true, "saveScreen": true,
 	"restoreDefaults": true, "putProfilesBack": true, "keepAsIs": true, "saveDefaultsAgain": true,
-	"factoryReset": true, "saveMouse": true, "restoreMouseDefaults": true,
+	"factoryReset": true, "saveToKB7": true, "saveMouse": true, "restoreMouseDefaults": true,
 	"switchService": true, "setDevice": true, "renameDevice": true, "setPlugin": true,
 }
 
