@@ -129,6 +129,8 @@ Right-click the icon for the menu:
 - **Update to v...**: shown only when a newer release was found. A balloon
   says so too, once per version; clicking it does the same as this item.
 - **Open configuration folder** and **Open log**.
+- **Help**: opens the page on GitHub for a new issue in your browser, as
+  the row Help in the window's sidebar does.
 - **Quit**: stops cleanly, releases held keys and puts the stored lighting
   back.
 

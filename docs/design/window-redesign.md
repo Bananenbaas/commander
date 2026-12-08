@@ -111,6 +111,16 @@ and the status ("Running · StarCitizen", the game profile alone while the
 KB7 is not listed) at its foot. The sidebar's three groups and their
 texts stay.
 
+Help (2026-12-08): the Commander group ends with a row "Help", after
+Updates. It is no page: a click opens the chooser of a new issue on GitHub
+(`https://github.com/Bananenbaas/commander/issues/new/choose`) in the
+browser and leaves the page shown as it is, and the row is never the
+current one. It has no line under it and no tooltip. The tray menu has an
+item "Help" after "Open log" that opens the same address. Both go through
+Commander (the window's `openHelp` call, the tray's `openPath`), which
+opens `control.HelpURL`, the one place the address is written in Go. A
+help page of its own is planned for later; the row will then open that.
+
 ### Type, spacing, shapes
 
 | | Value |

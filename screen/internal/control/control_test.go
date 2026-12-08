@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -587,6 +588,49 @@ func TestOpenCalls(t *testing.T) {
 	}
 	if len(f.opened) != 2 || f.opened[0] != dir || f.opened[1] != "/logs/commander.log" {
 		t.Errorf("opened %v", f.opened)
+	}
+}
+
+// TestOpenHelp keeps the window's Help row: the openHelp call opens
+// HelpURL through Deps.Open, as openFolder and openLog open theirs, and an
+// address in the arguments changes nothing.
+func TestOpenHelp(t *testing.T) {
+	if HelpURL != "https://github.com/Bananenbaas/commander/issues/new/choose" {
+		t.Fatalf("HelpURL is %q", HelpURL)
+	}
+	f := &fake{}
+	s := newService(t, f.deps(writeFolder(t)))
+	for _, args := range []string{``, `{"url":"https://example.com"}`} {
+		v, err := s.Handle(context.Background(), "openHelp", json.RawMessage(args))
+		if err != nil || v != nil {
+			t.Errorf("openHelp %s: %v %v", args, v, err)
+		}
+	}
+	if len(f.opened) != 2 || f.opened[0] != HelpURL || f.opened[1] != HelpURL {
+		t.Errorf("opened %v, want HelpURL twice", f.opened)
+	}
+}
+
+// TestHelpURLOnce keeps the address of Help in one place in Go: HelpURL,
+// which the window's row and the tray's item both open.
+func TestHelpURLOnce(t *testing.T) {
+	n := 0
+	err := filepath.WalkDir(filepath.Join("..", ".."), func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		n += strings.Count(string(b), "issues/new/choose")
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Errorf("the Go files name the issue chooser %d times, want 1 (HelpURL)", n)
 	}
 }
 

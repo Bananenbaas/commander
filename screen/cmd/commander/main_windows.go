@@ -529,6 +529,11 @@ func menu(sup *supervisor.Supervisor, kb7 func() (save, restore bool), reloadMod
 	return append(items, []tray.Item{
 		{Label: "Open configuration folder", OnClick: func() { openPath(dir, logf) }},
 		{Label: "Open log", OnClick: func() { openPath(appdata.LogPath(), logf) }},
+		// The same address and the same opening as the window's Help row.
+		{Label: "Help", OnClick: func() {
+			logf("Help chosen")
+			openPath(control.HelpURL, logf)
+		}},
 		{Separator: true},
 		{Label: "Quit", OnClick: func() {
 			logf("Quit chosen")
@@ -578,7 +583,8 @@ func setAutostart(exe, dir string, on bool, logf func(string, ...any)) error {
 	return nil
 }
 
-// openPath opens a folder or file the way Explorer does; a failure is shown.
+// openPath opens a folder or file the way Explorer does, or one of
+// Commander's own web addresses in the browser; a failure is shown.
 func openPath(path string, logf func(string, ...any)) {
 	if err := shellOpen(path); err != nil {
 		logf("cannot open %s: %v", path, err)

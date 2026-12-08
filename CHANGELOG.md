@@ -77,6 +77,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   of the new page [`docs/vendor-services.md`](docs/vendor-services.md) in
   the browser: what the service is, what the buttons do, how to do the
   same by hand, and questions and answers.
+- Help, in the sidebar after Updates and in the tray menu after Open log:
+  opens the page on GitHub for a new issue in the browser.
 
 ### Changed
 - A game profile that is not on the KB7 (before: "(don't switch)") makes

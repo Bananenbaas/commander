@@ -41,6 +41,11 @@ const replugText = "KB7 not answering: unplug it and plug it back in"
 // eventBuffer is the number of events that wait for the window.
 const eventBuffer = 16
 
+// HelpURL is what Help opens in the browser, the row in the window's
+// sidebar (the openHelp call) and the item of the tray menu: the chooser
+// of a new issue on GitHub, until Commander has a help page of its own.
+const HelpURL = "https://github.com/Bananenbaas/commander/issues/new/choose"
+
 // Deps is what Commander supplies. All fields are called from the bridge's
 // goroutines, also concurrently.
 type Deps struct {
@@ -1196,6 +1201,12 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 	case "openLog":
 		if err := s.d.Open(s.d.LogPath); err != nil {
 			return nil, fmt.Errorf("openLog: %w", err)
+		}
+		return nil, nil
+	case "openHelp":
+		// The window names no address: Help opens HelpURL only.
+		if err := s.d.Open(HelpURL); err != nil {
+			return nil, fmt.Errorf("openHelp: %w", err)
 		}
 		return nil, nil
 	}
