@@ -47,6 +47,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The project site and the README say that Commander is an independent
   open-source project, not affiliated with other products or companies
   named Commander.
+- The README's legal notice also names Elgato and NZXT and their marks,
+  as the project site already did.
 
 ## [0.2.0-beta.3] - 2026-12-05
 

@@ -236,10 +236,11 @@ Commander sends nothing else anywhere unless you ask for it.
 Commander is an independent open-source project and is not affiliated with
 other products or companies named Commander.
 This project is not affiliated with or endorsed by Turtle Beach, Logitech,
-Mountain, Razer or Gigabyte. "Turtle Beach", "Swarm II" and "KB7";
-"Logitech", "G703", "LIGHTSPEED" and "G HUB"; "Mountain", "DisplayPad" and
-"Base Camp"; "Razer" and "Synapse"; "Gigabyte" and "RGB Fusion" are
-trademarks of their respective owners. Protocol analysis is done for
+Mountain, Razer, Gigabyte, Elgato or NZXT. "Turtle Beach", "Swarm II" and
+"KB7"; "Logitech", "G703", "LIGHTSPEED" and "G HUB"; "Mountain",
+"DisplayPad" and "Base Camp"; "Razer" and "Synapse"; "Gigabyte" and "RGB
+Fusion"; "Elgato" and "Stream Deck"; "NZXT" and "Kraken" are trademarks of
+their respective owners. Protocol analysis is done for
 interoperability, on hardware we own.
 
 ## License
