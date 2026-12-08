@@ -6,6 +6,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0-beta.1] - 2026-12-08
+
+### Highlights
+- One profile everywhere: a game profile has one name on every device, and the KB7 shows it.
+- A new look for the whole window, with rebuilt Buttons and Lighting tabs for the KB7, the G703 and the DisplayPad.
+- Put a game profile on the KB7 or take it off without losing its settings, and make any of them the default profile.
+- DisplayPad: Commander names the Base Camp service that can get in the way, and can switch it off and back on.
+- Help where you need it: a "?" explains steps and settings, and a Detailed log shows what happened when something goes wrong.
+
 ### Added
 - Buttons: the name of a step, and its choice in the menu of Add step,
   says on hover what the step does.
