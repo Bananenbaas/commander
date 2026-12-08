@@ -253,11 +253,23 @@ lighting").
 
 **Game profile pages.** Each game has a page with **Switch to this when** (the
 program: pick one of the running programs, with Refresh, or choose its file;
-Windows' own programs are left out of the list) and **What each device does**
-(the KB7 profile to show, or "(don't switch)"). The list of KB7 profiles also
-holds the slots that have no profile yet, as "New profile (slot 3)": choosing
-one makes an empty profile there when the game is saved, named after the game,
-and Commander then puts it on the keyboard. **+ New** in the
+Windows' own programs are left out of the list) and **What each device does**.
+A game profile is on the KB7 at a place of its own, or not on it. Its KB7 row
+says which ("KB7 · own profile", or "KB7 · Desktop's profile" with the
+default profile's name), how many of the KB7's places are in use ("3 of 5
+profiles in use"), and has **Take off the KB7** or **Put on the KB7**. Take
+off asks first ("Take Elite off the KB7? Its settings for the KB7 are kept in
+Commander. The KB7 shows Desktop while Elite is active.", **Take off the
+KB7** or **Cancel**); its KB7 file stays in `kb7/profiles/`, and while the
+game profile is active the KB7 shows the default profile. Put on gives it a
+free place: the one it had while that is free, else the lowest free one, with
+its kept KB7 settings, or a copy of the default profile's when it has none.
+With all five places in use the row says "The KB7 holds 5 profiles and all 5
+are in use. Take another game profile off the KB7 first." and nothing
+changes. Both are changes of the page, saved with **Save**, and Commander
+then puts them on the keyboard. **Edit** beside it opens the KB7's page for
+the game profile's place. The default profile is always on the KB7 and has
+no button there. **+ New** in the
 sidebar makes a game profile, and **Delete** on its page removes it. Delete
 asks first in a dialog over the page: "Delete Elite? It leaves Commander and
 every device.", with the box "Also delete its files from the disk" (never
@@ -286,8 +298,11 @@ default profile always shows its own. Another game profile that is on the KB7
 has **Make this the default profile**, which asks first ("Make Elite the default
 profile? It shows when no game runs, and Desktop becomes an ordinary game
 profile.") and then opens the default profile's page; unsaved changes on the
-page are saved first. A new game profile on the KB7 gets a copy of the default
-profile's KB7 settings, and the KB7 page's **+** does the same. When
+page are saved first; a game profile that is not on the KB7 has no such
+button. A new game profile goes on the KB7 when a place is free, with a copy
+of the default profile's KB7 settings, and its page shows it so before it is
+saved; with no place free it is not on the KB7. The KB7 page's **+** does the
+same. When
 `games/desktop.toml` does not exist yet, the Desktop page shows the profile
 Commander uses now, and the first game profile or Desktop save, game profile delete, or KB7
 profile duplicate or delete writes that file so that Desktop stays where it is. A new game's file is
@@ -300,11 +315,12 @@ keyboard's mixer page shows, and asks Commander every second while it is open.
 Nothing is set from the window. Without Windows audio, or when Commander is not
 running, it says "The volume mixer is not available right now."
 
-**+** after the profiles on the KB7 page adds a profile in the lowest free
-slot, a copy of the default profile's (not shown when all five are in use).
+The KB7 page lists the game profiles on the KB7 by name, with the count under
+them ("3 of 5 profiles in use"). **+** after them adds a profile in the
+lowest free place, a copy of the default profile's (not shown when all five
+are in use).
 
-**The Profile tab** sets the name shown on the KB7 (empty leaves the
-KB7's name as it is), **Duplicate** copies the profile into the lowest free
+**The Profile tab** has **Duplicate**, which copies the profile into the lowest free
 slot as `kb7-<slot>.toml` named "... copy" (refused when all five slots are in use:
 "The KB7 has five profiles and all five are in use."), and **Delete**
 removes it. A profile a game profile uses (Desktop included) cannot be deleted:

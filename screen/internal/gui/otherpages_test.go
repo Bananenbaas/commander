@@ -36,12 +36,12 @@ func TestMixerCards(t *testing.T) {
 func TestProfileCardHoldsItsActions(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "profile.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"add(aboutSec.card, slot, users);",
 		`var acts = el("div", "row pacts");`,
 		`var dupBtn = btn("Duplicate", "btn", function () {`,
 		`var deleteBtn = btn("Delete", "bsmall danger", function () {`,
-		"add(aboutSec.card, acts, dupNote, deleteNote);",
-		"add(form, aboutSec.node);",
+		`var actCard = el("div", "card");`,
+		"add(actCard, acts, dupNote, deleteNote);",
+		"add(form, actCard);",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("profile.js lacks %s", want)

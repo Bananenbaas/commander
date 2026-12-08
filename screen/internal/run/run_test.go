@@ -910,7 +910,8 @@ func TestNewestGameWins(t *testing.T) {
 	})
 }
 
-// A game without a kb7 profile leaves the keyboard where it is.
+// A game profile that is not on the KB7 has the desktop's profile there:
+// with no other game running the keyboard stays on it.
 func TestDontSwitchGame(t *testing.T) {
 	test(t, func(h *harness) {
 		cfg := &layout.Config{
@@ -925,7 +926,7 @@ func TestDontSwitchGame(t *testing.T) {
 		h.onPoll[2] = h.cancel
 		h.run(cfg)
 		h.want("poll", "open", "notify", "fresh 1", "poll", "poll", "close")
-		// Control: the game was polled, so staying on 1 is the rule at work.
+		// Control: the game was polled, so being on 1 is the rule at work.
 		if want := append(slices.Clone(procs.Swarm), game); !slices.Equal(h.names, want) {
 			h.t.Errorf("Running(%q), want Running(%q)", h.names, want)
 		}

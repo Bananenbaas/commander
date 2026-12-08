@@ -782,26 +782,25 @@ func anyOf(running map[string]bool, names []string) bool {
 
 // expect returns the profile the keyboard should be on: that of the game
 // profile switched to by hand while that holds, else that of the most
-// recently started game with a kb7 profile, else the desktop profile.
+// recently started game, else the desktop profile. A game profile that is
+// not on the KB7 has the desktop profile.
 func (l *loop) expect() byte {
 	p, _ := l.program()
 	return p
 }
 
 // program returns the profile of the game profile switched to by hand and
-// true, while that holds and has a kb7 profile (Desktop always has one);
-// else the profile of the most recently started game with a kb7 profile and
-// true, or the desktop profile and false when no such game runs. A game
-// profile switched to by hand that leaves the KB7 alone has the running
-// games decide, as it does while its game runs.
+// true, while that holds; else the profile of the most recently started
+// game and true, or the desktop profile and false when no game runs. A game
+// profile that is not on the KB7 has the desktop profile there
+// (docs/design/one-profile.md), whether it was switched to by hand or its
+// game runs; before, the keyboard stayed where it was.
 func (l *loop) program() (byte, bool) {
 	if g, ok := l.picked(); ok {
-		if g == nil {
+		if g == nil || g.KB7 == nil {
 			return l.cfg.DesktopProfile(), true
 		}
-		if g.KB7 != nil {
-			return *g.KB7, true
-		}
+		return *g.KB7, true
 	}
 	p, g := l.cfg.Choose(l.order)
 	return p, g != nil

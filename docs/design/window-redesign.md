@@ -799,10 +799,11 @@ every card of fields.
 - KB7, Mixer. The line about the KB7's mixer page stands over two cards,
   System volume and Programs, each with its heading and a row per volume.
   The tab was one card with the two as groups in it.
-- KB7, Profile. One card: Slot, Used by, and at its foot Duplicate with
-  Delete at the card's right edge. The line of a duplicate and the line of
-  a delete stand under them in the card, where they stood under it. The
-  question before a delete is the dialog of the game profile's delete.
+- KB7, Profile. One card without a heading: Duplicate with Delete at the
+  card's right edge, and under them the line of a duplicate and the line
+  of a delete, which stood under the card. The lines Slot and Used by went
+  with one place for each game profile, and the question before a delete
+  is the dialog of the game profile's delete.
 - KB7, Screen. One card: the choice, its explanation, and the line after a
   save, which stood under the card.
 - KB7, Defaults. The Defaults card holds its two lines, Restore default

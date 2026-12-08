@@ -1520,7 +1520,6 @@
       var n = el("span", "name", name);
       n.title = live ? name + ", on the keyboard now" : name;
       c.appendChild(n);
-      c.appendChild(el("span", "slot", p.number + 1));
       if (live) {
         c.appendChild(el("span", "sr-only", ", on the keyboard now"));
       }
@@ -1543,7 +1542,12 @@
       });
       chips.appendChild(c);
     });
-    if (profiles().length > 0 && profiles().length < 5 && !str(st.loadError)) {
+    // The game profiles on the KB7 and how many of its places are in use
+    // (text 8 of docs/design/one-profile.md), as Commander counts them.
+    var places = st.kb7 && typeof st.kb7.places === "number" ? st.kb7.places : 0;
+    var inUse = st.kb7 && typeof st.kb7.inUse === "number" ? st.kb7.inUse : 0;
+    var gamesLogic = window.CommanderGames && window.CommanderGames.logic;
+    if (profiles().length > 0 && inUse < places && !str(st.loadError)) {
       var plus = el("button", "chip", app.making ? "Adding" : "+");
       plus.type = "button";
       plus.disabled = !!app.making;
@@ -1579,6 +1583,9 @@
       chips.setAttribute("role", "group");
       chips.setAttribute("aria-label", "Profiles on the keyboard");
       out.push(chips);
+      if (places > 0 && gamesLogic) {
+        out.push(el("p", "gcount kb7count", gamesLogic.inUseLine(inUse, places)));
+      }
     } else if (!str(st.loadError)) {
       out.push(el("p", "lead", "There are no profiles in the configuration folder yet."));
     }

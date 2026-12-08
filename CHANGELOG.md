@@ -51,8 +51,32 @@ and the project uses [Semantic Versioning](https://semver.org/).
   DisplayPad settings and opens its page; on the KB7 it gets its old
   profile when that is free, else another free one, else it is not on the
   KB7.
+- A game profile's page says for the KB7 whether the game profile is on it
+  ("KB7 · own profile") or not ("KB7 · Desktop's profile", with the default
+  profile's name), and how many of its places are in use ("3 of 5 profiles
+  in use"). "Take off the KB7" asks first and keeps the game profile's KB7
+  settings; "Put on the KB7" brings them back on a free place that
+  Commander picks. With all five places in use the row says so and what to
+  do: take another game profile off the KB7 first. Both are saved with
+  Save, as any change of the page. The default profile is always on the
+  KB7. The KB7's page shows the same count under its profiles.
 
 ### Changed
+- A game profile that is not on the KB7 (before: "(don't switch)") makes
+  the KB7 show the default profile while it is active: when its game runs,
+  also over a game started before it, and when it is switched to by a
+  button. Before, the keyboard stayed where it was. Folders of an earlier
+  version keep what they say: a game profile without a KB7 profile is a
+  game profile that is not on the KB7.
+- A game profile no longer chooses a KB7 slot: the choice with "(don't
+  switch)", "Elite (slot 3)" and "New profile (slot 4)" is gone, and a new
+  game profile goes on the KB7 by itself when a place is free. A game
+  profile put on the KB7 without settings of its own, also one loaded under
+  New, starts as a copy of the default profile's instead of an empty
+  profile.
+- The KB7's page no longer shows the slot number on its profiles, and its
+  Profile tab no longer says "Slot 3 of 5" and which game profiles use the
+  profile: each profile on the KB7 is one game profile's.
 - Deleting a game profile asks in a dialog over the page: "Delete Elite? It
   leaves Commander and every device.", with the box "Also delete its files
   from the disk", never ticked when it opens. Without the box its files are
@@ -79,9 +103,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   profile each get their own copy (on a free profile, or off the KB7 when
   none is free), and a layout that no game profile used becomes a game
   profile of its own. Nothing is written to the keyboard until Apply.
-- Two game profiles can no longer be on the same KB7 profile: the KB7
-  choice on a game profile's page shows the profiles of other game profiles
-  but does not let them be chosen.
+- Two game profiles can no longer be on the same KB7 profile.
 - Duplicate and New on the KB7's page make a game profile without a
   program, switched to by hand; Delete there deletes it.
 - A "Switch game profile" step follows a rename of the game profile it

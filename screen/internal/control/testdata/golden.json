@@ -51,6 +51,8 @@
         }
       ],
       "kb7": {
+        "inUse": 2,
+        "places": 5,
         "screenOffAfter": 0
       },
       "keyboard": {
@@ -235,6 +237,8 @@
         }
       ],
       "kb7": {
+        "inUse": 2,
+        "places": 5,
         "screenOffAfter": 0
       },
       "keyboard": {
@@ -390,6 +394,16 @@
       "id": "desktop",
       "kb7": 0,
       "name": "Desktop",
+      "places": [
+        {
+          "id": "kb7",
+          "max": 5,
+          "name": "KB7",
+          "taken": [
+            2
+          ]
+        }
+      ],
       "profiles": [
         {
           "name": "Desktop",
@@ -417,6 +431,16 @@
       "id": "games/sc.toml",
       "kb7": 2,
       "name": "Star Citizen",
+      "places": [
+        {
+          "id": "kb7",
+          "max": 5,
+          "name": "KB7",
+          "taken": [
+            0
+          ]
+        }
+      ],
       "profiles": [
         {
           "name": "Desktop",
@@ -444,6 +468,17 @@
       "id": "",
       "kb7": null,
       "name": "",
+      "places": [
+        {
+          "id": "kb7",
+          "max": 5,
+          "name": "KB7",
+          "taken": [
+            0,
+            2
+          ]
+        }
+      ],
       "profiles": [
         {
           "name": "Desktop",
@@ -619,6 +654,16 @@
       "id": "games/sc.toml",
       "kb7": 2,
       "name": "Star Citizen",
+      "places": [
+        {
+          "id": "kb7",
+          "max": 5,
+          "name": "KB7",
+          "taken": [
+            0
+          ]
+        }
+      ],
       "profiles": [
         {
           "name": "Desktop",
@@ -688,6 +733,8 @@
         }
       ],
       "kb7": {
+        "inUse": 2,
+        "places": 5,
         "screenOffAfter": 0
       },
       "keyboard": {
@@ -753,6 +800,8 @@
         }
       ],
       "kb7": {
+        "inUse": 2,
+        "places": 5,
         "screenOffAfter": 0
       },
       "keyboard": {
@@ -802,6 +851,16 @@
       "id": "games/sc.toml",
       "kb7": 2,
       "name": "Star Citizen",
+      "places": [
+        {
+          "id": "kb7",
+          "max": 5,
+          "name": "KB7",
+          "taken": [
+            0
+          ]
+        }
+      ],
       "profiles": [
         {
           "name": "Desktop",

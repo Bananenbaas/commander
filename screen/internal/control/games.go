@@ -69,6 +69,55 @@ type gameProfileOut struct {
 	// either. Left out for the default profile, without a DisplayPad loop, and
 	// when displaypad/ cannot be read.
 	DisplayPad string `json:"displaypad,omitempty"`
+	// Places are the devices in the window that hold game profiles, each on
+	// a place of its own (module.Info.Places), for the rows of "What each
+	// device does": whether the game profile is on a device is its own part
+	// (kb7 for the KB7).
+	Places []placesOut `json:"places"`
+}
+
+// placesOut is a device that holds game profiles: its id and name as the
+// sidebar shows it, how many places it has, and the places the other game
+// profiles are on, lowest first.
+type placesOut struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Max   int    `json:"max"`
+	Taken []int  `json:"taken"`
+}
+
+// kb7ProfileCount is how many game profiles the KB7 holds when Commander has no
+// modules to say so (modules/kb7.Places).
+const kb7ProfileCount = 5
+
+// places are the devices of gameProfileOut.Places for game profile g of cfg
+// (nil for a new one). Today that is the KB7 while it is in the window; a
+// device module with places that is not the KB7 has no part of a game file
+// yet that says where a game profile is on it, so it gets no row until it
+// has one.
+func (s *Service) places(cfg *layout.Config, g *layout.Game) []placesOut {
+	if !s.kb7Open() {
+		return []placesOut{}
+	}
+	return []placesOut{s.kb7PlacesOf(cfg, g)}
+}
+
+// kb7PlacesOf is the KB7's entry of places, without the gate.
+func (s *Service) kb7PlacesOf(cfg *layout.Config, g *layout.Game) placesOut {
+	max := kb7ProfileCount
+	if s.d.Modules != nil {
+		for _, in := range s.d.Modules.Modules() {
+			if in.ID == deviceKB7 && in.Places > 0 {
+				max = in.Places
+			}
+		}
+	}
+	taken := []int{}
+	for _, t := range takenOf(cfg, g) {
+		taken = append(taken, t.Number)
+	}
+	sort.Ints(taken)
+	return placesOut{ID: deviceKB7, Name: "KB7", Max: max, Taken: taken}
 }
 
 // The values of gameProfileOut.DisplayPad.
@@ -115,10 +164,15 @@ func isDefault(cfg *layout.Config, id string) bool {
 // taken lists the KB7 profiles another game profile than g (nil for a new
 // one) is on, while the KB7 is in the window.
 func (s *Service) taken(cfg *layout.Config, g *layout.Game) []profileName {
-	out := []profileName{}
 	if !s.kb7Open() {
-		return out
+		return []profileName{}
 	}
+	return takenOf(cfg, g)
+}
+
+// takenOf is taken without the gate.
+func takenOf(cfg *layout.Config, g *layout.Game) []profileName {
+	out := []profileName{}
 	all := append([]layout.Game(nil), cfg.Games...)
 	if cfg.Desktop != nil {
 		all = append([]layout.Game{*cfg.Desktop}, all...)
@@ -148,7 +202,7 @@ func (s *Service) gameProfile(args json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("gameProfile: %w", err)
 	}
-	out := gameProfileOut{ID: a.ID, Profiles: []profileName{}, Taken: []profileName{}}
+	out := gameProfileOut{ID: a.ID, Profiles: []profileName{}, Taken: []profileName{}, Places: []placesOut{}}
 	if s.kb7Open() {
 		// Without the KB7 the game profile has no KB7 row to choose from;
 		// the profile it names is still answered, and saved back as it is.
@@ -164,12 +218,16 @@ func (s *Service) gameProfile(args json.RawMessage) (any, error) {
 		if cfg.Desktop == nil {
 			n := int(cfg.DesktopProfile())
 			out.Name, out.KB7 = "Desktop", &n
+			// The default profile without a file of its own: s.taken lists
+			// it by this name and no file.
+			out.Places = s.places(cfg, &layout.Game{Name: "Desktop"})
 			return out, nil
 		}
 		g = cfg.Desktop
 	case a.ID == "":
 		out.DisplayPad = s.padShows(cfg, nil)
 		out.Taken = s.taken(cfg, nil)
+		out.Places = s.places(cfg, nil)
 		return out, nil
 	default:
 		for i := range cfg.Games {
@@ -184,6 +242,7 @@ func (s *Service) gameProfile(args json.RawMessage) (any, error) {
 
 	out.File, out.Name, out.ShortName, out.Program = relOf(cfg.Dir, g.File), g.Name, g.ShortName, g.Program
 	out.Taken = s.taken(cfg, g)
+	out.Places = s.places(cfg, g)
 	if !out.Desktop {
 		out.DisplayPad = s.padShows(cfg, g)
 	}
