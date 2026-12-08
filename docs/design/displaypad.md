@@ -236,15 +236,33 @@ The rules of the G703's Logitech LampArray Service hold unchanged
 
 | Place | Text |
 |---|---|
-| Note while the service runs | The Base Camp service is running. It came with Mountain Base Camp and also talks to the DisplayPad, so buttons and pictures can fail. |
+| Note while the service runs | The Base Camp service (BaseCampService) is running. It came with Mountain Base Camp and also talks to the DisplayPad, so buttons and pictures can fail. |
 | Button | Switch the service off |
 | Under the button | Windows asks for permission. The service stops and no longer starts with Windows. You need it only to use Base Camp. |
 | After switching off | The Base Camp service is off. Commander has the DisplayPad to itself. |
 | Switching off failed or refused | The service could not be switched off. Nothing was changed. |
-| In the same place, while it is off | The Base Camp service is switched off. |
+| In the same place, while it is off | The Base Camp service (BaseCampService) is switched off. |
 | Button beside it | Switch the service back on |
 | After switching back on | The Base Camp service is on again and starts with Windows. |
 | Switching back on failed or refused | The service could not be switched back on. Nothing was changed. |
+| Tooltip and name of the "?" button, in both states | About this service |
+
+### The service's name and the "?" button (2026-12-08)
+
+- The two standing texts name the service as `services.msc` shows it, so
+  users find it there. The name comes from the table of `internal/winsvc`
+  (its `Display`, `BaseCampService`), which the `service` call's answer
+  carries as `service`; the page puts it in place of `{service}` and does
+  not hold the name itself. Without a name in the answer the parentheses
+  are left out.
+- Both states have a small square button "?" (`bsmall bicon`, the look of
+  the step buttons Up, Down and Remove) after the text and before the
+  switch button, its tooltip and accessible name "About this service". A
+  click makes the `serviceHelp` call with the device; Commander opens the
+  section `#base-camp-service` of `docs/vendor-services.md` on GitHub in
+  the user's browser through `Deps.Open`, as `openFolder` and `openLog`
+  open theirs. The address and the anchor are in the table; the window
+  never names one. The G703's notice has the same button.
 
 ### Not tried
 

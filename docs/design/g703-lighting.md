@@ -559,6 +559,16 @@ On our mouse on 2026-12-04:
 | Button beside it | Switch the service back on |
 | After switching back on | The Logitech LampArray Service is on again and starts with Windows. |
 | Switching back on failed or refused (added while building, in the style of the others) | The service could not be switched back on. Nothing was changed. |
+| Tooltip and name of the "?" button, in both states (2026-12-08) | About this service |
+
+The "?" button (2026-12-08): both states have a small square button "?"
+(`bsmall bicon`) after the text and before the switch button. A click
+makes the `serviceHelp` call with `{device: "g703"}`; Commander opens the
+section `#logitech-lamparray-service` of `docs/vendor-services.md` on
+GitHub in the user's browser through `Deps.Open`, as `openFolder` and
+`openLog` open theirs. The address and the anchor are in the table of
+`internal/winsvc`; the window never names one. A failure to open shows
+nothing.
 
 ### As built
 

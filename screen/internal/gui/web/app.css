@@ -2535,7 +2535,8 @@ button.chip:hover { color: var(--text); }
 
 .mpservice > .pline,
 .mpservice > .note { grid-column: 1; margin: 0; }
-.mpservice > .row { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+/* The "?" and the switch stay together on one line, in both states. */
+.mpservice > .row { grid-column: 2; grid-row: 1 / span 2; margin: 0; flex-wrap: nowrap; }
 
 .mpwork > .mpserviceoff,
 .dpage > .tabpanel > .mpserviceoff {

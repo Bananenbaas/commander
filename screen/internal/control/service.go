@@ -82,6 +82,27 @@ func (s *Service) serviceCall(args json.RawMessage) (any, error) {
 	return map[string]any{"ok": true, "device": svc.Device, "service": svc.Display, "state": s.serviceState(svc)}, nil
 }
 
+// serviceHelp answers the serviceHelp call, which the window makes only
+// from the "?" button of a service's notice: the section about the
+// device's service in docs/vendor-services.md opens in the user's browser,
+// through Deps.Open as the openFolder and openLog calls open theirs. The
+// window names the device, never an address: the table gives the page and
+// the anchor, so no call can open anything else. It reads and switches
+// nothing.
+func (s *Service) serviceHelp(args json.RawMessage) (any, error) {
+	svc, err := serviceOf("serviceHelp", args)
+	if err != nil {
+		return nil, err
+	}
+	if s.switchedOff(svc.Device) {
+		return notAvailable(), nil
+	}
+	if err := s.d.Open(svc.HelpURL()); err != nil {
+		return nil, fmt.Errorf("serviceHelp: %w", err)
+	}
+	return nil, nil
+}
+
 // switchService answers the switchService call, which the window makes
 // only from its two buttons: the service of the device is switched off
 // (stopped, its start set to manual) or back on (its start automatic,

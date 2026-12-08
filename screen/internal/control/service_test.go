@@ -401,3 +401,52 @@ func TestNothingElseSwitchesAService(t *testing.T) {
 		t.Fatalf("switched %v without the switchService call", f.switches)
 	}
 }
+
+// TestServiceHelp keeps the "?" button's call: it opens, through the one
+// Deps.Open of openFolder and openLog, the address the table gives for the
+// device's service, and nothing else. The window names the device only;
+// an address or a service in the arguments changes nothing, and a call
+// without a device of the table opens nothing.
+func TestServiceHelp(t *testing.T) {
+	f := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}}
+	s, fm := serviceService(t, f)
+	var opened []string
+	s.d.Open = func(p string) error { opened = append(opened, p); return nil }
+	page := "https://github.com/Bananenbaas/commander/blob/main/docs/vendor-services.md"
+	for _, c := range []struct{ args, want string }{
+		{`{"device":"g703"}`, page + "#logitech-lamparray-service"},
+		{`{"device":"displaypad"}`, page + "#base-camp-service"},
+		{`{"device":"displaypad","url":"https://example.com","service":"Spooler","help":"x"}`, page + "#base-camp-service"},
+	} {
+		opened = nil
+		v, err := s.Handle(context.Background(), "serviceHelp", json.RawMessage(c.args))
+		if err != nil || v != nil {
+			t.Errorf("%s: %v %v", c.args, v, err)
+		}
+		if !reflect.DeepEqual(opened, []string{c.want}) {
+			t.Errorf("%s opened %v, want %s", c.args, opened, c.want)
+		}
+	}
+	opened = nil
+	for _, args := range []string{
+		``, `{}`, `{"device":"kb7"}`, `{"device":"DisplayPad"}`, `{"device":""}`,
+		`{"url":"https://example.com"}`, `{"device":"https://example.com"}`,
+		`{"device":"BaseCampService"}`, `{"device":"g703 "}`, `{bad`,
+	} {
+		if _, err := s.Handle(context.Background(), "serviceHelp", json.RawMessage(args)); err == nil {
+			t.Errorf("serviceHelp %s was answered", args)
+		}
+	}
+	if len(opened) != 0 {
+		t.Errorf("opened %v for calls that were refused", opened)
+	}
+	// The help reads no service, switches none and sends no device anything.
+	if len(f.reads) != 0 || len(f.switches) != 0 || len(fm.Requests()) != 0 {
+		t.Errorf("read %v, switched %v, sent the mouse %d requests", f.reads, f.switches, len(fm.Requests()))
+	}
+	// A failure to open is the call's error.
+	s.d.Open = func(string) error { return errors.New("no browser") }
+	if _, err := s.Handle(context.Background(), "serviceHelp", json.RawMessage(`{"device":"g703"}`)); err == nil {
+		t.Error("serviceHelp answered without an error when nothing opened")
+	}
+}

@@ -32,16 +32,21 @@
   // Camp, as approved in docs/design/displaypad.md: the note with its
   // button while it runs, and in the same place a line with the way back
   // while it is switched off. "DisplayPad" in a text is the device under
-  // the name Commander shows for it (padNamed).
-  var SERVICE_RUNNING = "The Base Camp service is running. It came with Mountain Base Camp and also talks to the DisplayPad, so buttons and pictures can fail.";
+  // the name Commander shows for it (padNamed); {service} is the service's
+  // name as Windows shows it, which the service call's answer carries from
+  // the table (serviceNamed), so users find it in services.msc.
+  var SERVICE_RUNNING = "The Base Camp service ({service}) is running. It came with Mountain Base Camp and also talks to the DisplayPad, so buttons and pictures can fail.";
   var SERVICE_OFF = "Switch the service off";
   var SERVICE_OFF_NOTE = "Windows asks for permission. The service stops and no longer starts with Windows. You need it only to use Base Camp.";
   var SERVICE_OFF_DONE = "The Base Camp service is off. Commander has the DisplayPad to itself.";
   var SERVICE_OFF_FAILED = "The service could not be switched off. Nothing was changed.";
-  var SERVICE_IS_OFF = "The Base Camp service is switched off.";
+  var SERVICE_IS_OFF = "The Base Camp service ({service}) is switched off.";
   var SERVICE_ON = "Switch the service back on";
   var SERVICE_ON_DONE = "The Base Camp service is on again and starts with Windows.";
   var SERVICE_ON_FAILED = "The service could not be switched back on. Nothing was changed.";
+  // The tooltip and the name of the "?" button in both states, which opens
+  // the section about the service on the help page in the browser.
+  var SERVICE_HELP = "About this service";
 
   function str(v) {
     return typeof v === "string" ? v : "";
@@ -82,6 +87,7 @@
       error: "",
       wasDirty: false,
       service: "none", // the service as Commander read it: "running", "off" or "none"
+      serviceName: "", // its name as Windows shows it, from the service call's answer
       serviceGen: 0, // counts reads of the service
       switching: false, // a switch of the service runs
       serviceLine: "", // the line after a switch
@@ -689,10 +695,33 @@
       return !name || name === "DisplayPad" ? text : text.split("DisplayPad").join(name);
     }
 
+    // serviceNamed is a text with {service} as the service's name the
+    // service call answered; without one the parentheses are left out.
+    function serviceNamed(text) {
+      var name = pg.serviceName;
+      return name ? text.split("{service}").join(name) : text.split(" ({service})").join("");
+    }
+
     // serviceState takes the state of the service from an answer; anything
     // the page does not know shows nothing.
     function serviceState(v) {
       return v === "running" || v === "off" ? v : "none";
+    }
+
+    // helpButton is the small square "?" of the notice, after its text and
+    // before the switch: the section about the service on the help page
+    // opens in the browser. Commander picks the address from its table;
+    // the page names the device only.
+    function helpButton(key) {
+      var b = el("button", "bsmall bicon", "?");
+      b.type = "button";
+      b.setAttribute("data-key", key);
+      b.title = SERVICE_HELP;
+      b.setAttribute("aria-label", SERVICE_HELP);
+      b.addEventListener("click", function () {
+        api.call("serviceHelp", { device: "displaypad" }).then(null, function () {});
+      });
+      return b;
     }
 
     // serviceButton is one of the two buttons that switch the service.
@@ -718,8 +747,9 @@
     function serviceNote() {
       var box = el("div", "card mpservice");
       var row = el("div", "row");
+      row.appendChild(helpButton("displaypad:service:help"));
       row.appendChild(serviceButton("bsmall", SERVICE_OFF, "displaypad:service:off", false));
-      box.appendChild(el("p", "pline", padNamed(SERVICE_RUNNING)));
+      box.appendChild(el("p", "pline", serviceNamed(padNamed(SERVICE_RUNNING))));
       box.appendChild(row);
       box.appendChild(el("p", "note", SERVICE_OFF_NOTE));
       return box;
@@ -730,8 +760,11 @@
     // it. The service has one place on the page in both states.
     function serviceOffLine() {
       var box = el("div", "card mpservice mpserviceoff");
-      box.appendChild(el("p", "pline", SERVICE_IS_OFF));
-      box.appendChild(serviceButton("bsmall", SERVICE_ON, "displaypad:service:on", true));
+      var row = el("div", "row");
+      row.appendChild(helpButton("displaypad:service:help"));
+      row.appendChild(serviceButton("bsmall", SERVICE_ON, "displaypad:service:on", true));
+      box.appendChild(el("p", "pline", serviceNamed(SERVICE_IS_OFF)));
+      box.appendChild(row);
       return box;
     }
 
@@ -764,9 +797,12 @@
         if (gen !== pg.serviceGen) {
           return;
         }
-        var next = serviceState(res && typeof res === "object" && res.ok ? res.state : "none");
-        if (next !== pg.service) {
+        var ok = res && typeof res === "object" && res.ok;
+        var next = serviceState(ok ? res.state : "none");
+        var name = ok ? str(res.service) : "";
+        if (next !== pg.service || name !== pg.serviceName) {
           pg.service = next;
+          pg.serviceName = name;
           draw();
         }
       }, function () {

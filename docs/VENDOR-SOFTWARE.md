@@ -7,7 +7,9 @@ You can keep the maker's software installed and start it whenever you need
 it, for instance for a firmware update.
 
 This page lists, per maker, what to close and how to keep it from starting
-by itself. A device added to Commander gets its section here.
+by itself. A device added to Commander gets its section here. The Windows
+services that Commander shows on a device's page are explained in
+[`vendor-services.md`](vendor-services.md).
 
 ## Turtle Beach Swarm II (KB7)
 
