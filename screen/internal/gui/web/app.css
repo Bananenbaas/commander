@@ -2545,6 +2545,12 @@ button.chip:hover { color: var(--text); }
 
 .mpserviceoff > .pline { margin: 0; }
 
+/* The notice's text with, under it, how the last switch ended. */
+.mpservice > .mpservicetext { grid-column: 1; min-width: 0; }
+.mpservicetext > p { margin: 0; }
+/* The service has taken the device: the notice stands out. */
+.mpservice.mpservicewarn { border-color: var(--warm); }
+
 /* On the DisplayPad's page the strip keeps the room of a card above the
    tab's content, and the line after a switch stands under the tabs. */
 .dpage > .tabpanel > .mpservice { flex: 0 0 auto; margin: 0 0 var(--card-gap); }

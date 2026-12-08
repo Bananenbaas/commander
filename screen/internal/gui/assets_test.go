@@ -1265,8 +1265,8 @@ func TestMouseServiceOnThePage(t *testing.T) {
 	for _, want := range []string{
 		// The note: the sentence, the "?" and the button, the sentence under
 		// it.
-		`add(row, helpButton(), serviceButton("bsmall", SERVICE_OFF, "mp:service:off", false));`,
-		`add(box, el("p", "pline", SERVICE_RUNNING), row, el("p", "note", SERVICE_OFF_NOTE));`,
+		`add(row, helpButton(SERVICE_OFF_NOTE), serviceButton("bsmall", SERVICE_OFF, "mp:service:off", false));`,
+		`add(box, el("p", "pline", SERVICE_RUNNING), row);`,
 		// Switched off: the line, and beside it the "?" and a small button.
 		`add(row, helpButton(), serviceButton("bsmall", SERVICE_ON, "mp:service:on", true));`,
 		`add(box, el("p", "pline", SERVICE_IS_OFF), row);`,
@@ -1290,14 +1290,14 @@ func TestMouseServiceOnThePage(t *testing.T) {
 // serviceHelp); the page names no address.
 func TestMouseServiceHelp(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
-	fn := regexp.MustCompile(`(?s)\n    function helpButton\(\) \{\n.*?\n    \}\n`).FindString(js)
+	fn := regexp.MustCompile(`(?s)\n    function helpButton\(note\) \{\n.*?\n    \}\n`).FindString(js)
 	if fn == "" {
-		t.Fatal("mouse.js has no function helpButton()")
+		t.Fatal("mouse.js has no function helpButton(note)")
 	}
 	for _, want := range []string{
 		`var b = btn("bsmall bicon", "?", "mp:service:help", function () {`,
 		`api.call("serviceHelp", { device: "g703" }).then(null, function () {});`,
-		`b.title = SERVICE_HELP;`,
+		`b.title = note ? SERVICE_MORE.split("{note}").join(note) : SERVICE_HELP;`,
 		`b.setAttribute("aria-label", SERVICE_HELP);`,
 	} {
 		if !strings.Contains(fn, want) {
@@ -1307,7 +1307,7 @@ func TestMouseServiceHelp(t *testing.T) {
 	for _, name := range []string{"serviceNote", "serviceOffLine"} {
 		body := regexp.MustCompile(`(?s)\n    function ` + name + `\(\) \{\n.*?\n    \}\n`).FindString(js)
 		at := 0
-		for _, want := range []string{`var row = el("div", "row");`, `add(row, helpButton(), serviceButton("bsmall", SERVICE_`, `add(box, el("p", "pline", SERVICE_`, `row`} {
+		for _, want := range []string{`var row = el("div", "row");`, `add(row, helpButton(`, `serviceButton("bsmall", SERVICE_`, `add(box, el("p", "pline", SERVICE_`, `row`} {
 			i := strings.Index(body[at:], want)
 			if i < 0 {
 				t.Fatalf("%s lacks %s after the parts before it", name, want)

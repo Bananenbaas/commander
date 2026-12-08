@@ -46,6 +46,10 @@ var padServiceTexts = []string{
 	"The Base Camp service is on again and starts with Windows.",
 	"The service could not be switched back on. Nothing was changed.",
 	"About this service",
+	// The one notice while the service has the DisplayPad, and what the
+	// "?" says on hover (2026-12-08).
+	"The Base Camp service ({service}) is running and controls the DisplayPad. Switch it off to use the DisplayPad here.",
+	"{note} Click to read more.",
 }
 
 // padServiceNamed are the two standing texts as approved, with the name of
@@ -79,8 +83,8 @@ func TestPadServiceTexts(t *testing.T) {
 		`return name ? text.split("{service}").join(name) : text.split(" ({service})").join("");`,
 		`var name = ok ? str(res.service) : "";`,
 		`pg.serviceName = name;`,
-		`box.appendChild(el("p", "pline", serviceNamed(padNamed(SERVICE_RUNNING))));`,
-		`box.appendChild(el("p", "pline", serviceNamed(SERVICE_IS_OFF)));`,
+		`box.appendChild(serviceText(serviceNamed(padNamed(taken ? SERVICE_CONTROLS : SERVICE_RUNNING))));`,
+		`box.appendChild(serviceText(serviceNamed(SERVICE_IS_OFF)));`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("displaypad.js lacks %s", want)
@@ -95,14 +99,14 @@ func TestPadServiceTexts(t *testing.T) {
 // serviceHelp); the page names no address.
 func TestPadServiceHelp(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "displaypad.js"), "\r\n", "\n")
-	fn := regexp.MustCompile(`(?s)\n    function helpButton\(key\) \{\n.*?\n    \}\n`).FindString(js)
+	fn := regexp.MustCompile(`(?s)\n    function helpButton\(key, note\) \{\n.*?\n    \}\n`).FindString(js)
 	if fn == "" {
-		t.Fatal("displaypad.js has no function helpButton(key)")
+		t.Fatal("displaypad.js has no function helpButton(key, note)")
 	}
 	for _, want := range []string{
 		`var b = el("button", "bsmall bicon", "?");`,
 		`b.type = "button";`,
-		`b.title = SERVICE_HELP;`,
+		`b.title = note ? SERVICE_MORE.split("{note}").join(note) : SERVICE_HELP;`,
 		`b.setAttribute("aria-label", SERVICE_HELP);`,
 		`api.call("serviceHelp", { device: "displaypad" }).then(null, function () {});`,
 	} {
@@ -113,16 +117,16 @@ func TestPadServiceHelp(t *testing.T) {
 	for name, order := range map[string][]string{
 		"serviceNote": {
 			`var row = el("div", "row");`,
-			`row.appendChild(helpButton("displaypad:service:help"));`,
+			`row.appendChild(helpButton("displaypad:service:help"`,
 			`row.appendChild(serviceButton("bsmall", SERVICE_OFF, "displaypad:service:off", false));`,
-			`box.appendChild(el("p", "pline", serviceNamed(padNamed(SERVICE_RUNNING))));`,
+			`box.appendChild(serviceText(serviceNamed(padNamed(taken ? SERVICE_CONTROLS : SERVICE_RUNNING))));`,
 			`box.appendChild(row);`,
 		},
 		"serviceOffLine": {
 			`var row = el("div", "row");`,
-			`row.appendChild(helpButton("displaypad:service:help"));`,
+			`row.appendChild(helpButton("displaypad:service:help"`,
 			`row.appendChild(serviceButton("bsmall", SERVICE_ON, "displaypad:service:on", true));`,
-			`box.appendChild(el("p", "pline", serviceNamed(SERVICE_IS_OFF)));`,
+			`box.appendChild(serviceText(serviceNamed(SERVICE_IS_OFF)));`,
 			`box.appendChild(row);`,
 		},
 	} {
@@ -201,13 +205,13 @@ func TestPadServiceOnThePage(t *testing.T) {
 	for _, want := range []string{
 		// The note: the sentence, the button, the sentence under it, with the
 		// G703's classes.
-		`var box = el("div", "card mpservice");`,
+		`var box = el("div", taken ? "card mpservice mpservicewarn" : "card mpservice");`,
 		`row.appendChild(serviceButton("bsmall", SERVICE_OFF, "displaypad:service:off", false));`,
-		`box.appendChild(el("p", "pline", serviceNamed(padNamed(SERVICE_RUNNING))));`,
-		`box.appendChild(el("p", "note", SERVICE_OFF_NOTE));`,
+		`box.appendChild(serviceText(serviceNamed(padNamed(taken ? SERVICE_CONTROLS : SERVICE_RUNNING))));`,
+		`row.appendChild(helpButton("displaypad:service:help", SERVICE_OFF_NOTE));`,
 		// Switched off: the line and a small button beside it.
 		`var box = el("div", "card mpservice mpserviceoff");`,
-		`box.appendChild(el("p", "pline", serviceNamed(SERVICE_IS_OFF)));`,
+		`box.appendChild(serviceText(serviceNamed(SERVICE_IS_OFF)));`,
 		`row.appendChild(serviceButton("bsmall", SERVICE_ON, "displaypad:service:on", true));`,
 		// The lines after a switch, with the device's name.
 		`pg.serviceLine = padNamed(on ? SERVICE_ON_DONE : SERVICE_OFF_DONE);`,

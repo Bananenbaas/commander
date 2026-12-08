@@ -36,6 +36,10 @@
   // name as Windows shows it, which the service call's answer carries from
   // the table (serviceNamed), so users find it in services.msc.
   var SERVICE_RUNNING = "The Base Camp service ({service}) is running. It came with Mountain Base Camp and also talks to the DisplayPad, so buttons and pictures can fail.";
+  // While the service has taken the DisplayPad, the one notice says so in
+  // place of the banner about Base Camp.
+  var SERVICE_CONTROLS = "The Base Camp service ({service}) is running and controls the DisplayPad. Switch it off to use the DisplayPad here.";
+  var SERVICE_MORE = "{note} Click to read more.";
   var SERVICE_OFF = "Switch the service off";
   var SERVICE_OFF_NOTE = "Windows asks for permission. The service stops and no longer starts with Windows. You need it only to use Base Camp.";
   var SERVICE_OFF_DONE = "The Base Camp service is off. Commander has the DisplayPad to itself.";
@@ -712,11 +716,12 @@
     // before the switch: the section about the service on the help page
     // opens in the browser. Commander picks the address from its table;
     // the page names the device only.
-    function helpButton(key) {
+    function helpButton(key, note) {
       var b = el("button", "bsmall bicon", "?");
       b.type = "button";
       b.setAttribute("data-key", key);
-      b.title = SERVICE_HELP;
+      // On hover it says what the switch does; a click opens the help page.
+      b.title = note ? SERVICE_MORE.split("{note}").join(note) : SERVICE_HELP;
       b.setAttribute("aria-label", SERVICE_HELP);
       b.addEventListener("click", function () {
         api.call("serviceHelp", { device: "displaypad" }).then(null, function () {});
@@ -745,14 +750,27 @@
     // serviceNote is the note at the top of the tab while the service
     // runs: what it is, the button, and what the button does.
     function serviceNote() {
-      var box = el("div", "card mpservice");
+      var taken = !!pad().baseCamp;
+      var box = el("div", taken ? "card mpservice mpservicewarn" : "card mpservice");
       var row = el("div", "row");
-      row.appendChild(helpButton("displaypad:service:help"));
+      row.appendChild(helpButton("displaypad:service:help", SERVICE_OFF_NOTE));
       row.appendChild(serviceButton("bsmall", SERVICE_OFF, "displaypad:service:off", false));
-      box.appendChild(el("p", "pline", serviceNamed(padNamed(SERVICE_RUNNING))));
+      box.appendChild(serviceText(serviceNamed(padNamed(taken ? SERVICE_CONTROLS : SERVICE_RUNNING))));
       box.appendChild(row);
-      box.appendChild(el("p", "note", SERVICE_OFF_NOTE));
       return box;
+    }
+
+    // serviceText is the notice's text: what is the case, and under it how
+    // the last switch ended, so that all about the service is in one place.
+    function serviceText(line) {
+      var text = el("div", "mpservicetext");
+      text.appendChild(el("p", "pline", line));
+      if (pg.serviceLine) {
+        var done = el("p", pg.serviceFailed ? "note error" : "note", pg.serviceLine);
+        done.setAttribute("role", "status");
+        text.appendChild(done);
+      }
+      return text;
     }
 
     // serviceOffLine stands in the place of the note while the service is
@@ -763,7 +781,7 @@
       var row = el("div", "row");
       row.appendChild(helpButton("displaypad:service:help"));
       row.appendChild(serviceButton("bsmall", SERVICE_ON, "displaypad:service:on", true));
-      box.appendChild(el("p", "pline", serviceNamed(SERVICE_IS_OFF)));
+      box.appendChild(serviceText(serviceNamed(SERVICE_IS_OFF)));
       box.appendChild(row);
       return box;
     }
@@ -852,6 +870,11 @@
     function draw() {
       var kids = [];
       var line = bannerLine();
+      // The notice about the service says it already while the service
+      // has the DisplayPad: one message, not two.
+      if (line === BASE_CAMP && pg.service === "running") {
+        line = "";
+      }
       if (line) {
         if (bannerText.textContent !== line) {
           bannerText.textContent = line;
@@ -903,7 +926,9 @@
         status.textContent = pg.serviceLine;
       }
       status.classList.toggle("error", pg.serviceFailed);
-      status.hidden = !pg.serviceLine;
+      // The line after a switch stands in the notice; under the page only
+      // while no notice shows.
+      status.hidden = !pg.serviceLine || !!notice;
       kids.push(status);
       var focused = document.activeElement;
       var key = focused && focused.getAttribute ? focused.getAttribute("data-key") : null;

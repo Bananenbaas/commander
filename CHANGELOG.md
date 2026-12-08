@@ -83,6 +83,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   opens the page on GitHub for a new issue in the browser.
 
 ### Changed
+- The DisplayPad's page says one thing about the Base Camp service, in one
+  place. While the service has the DisplayPad, the notice says so in
+  orange and offers the switch; the separate banner about Base Camp and
+  the line at the bottom of the page are gone, and how a switch ended
+  stands in the notice. On the DisplayPad and the G703, what the switch
+  does is on the "?" of the notice, on hover.
 - Take off the KB7 saves as soon as its question is answered, as Delete
   does. Before, the question only prepared the change and Save had to
   follow it.
