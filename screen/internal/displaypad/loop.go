@@ -353,10 +353,13 @@ func (l *loop) switchedBy() {
 }
 
 // game is the game profile switched to by hand while that holds, else the
-// game profile started last among those running; nil for Desktop.
+// game profile started last among those running; nil for Desktop. A switch
+// found by name is pinned to the game profile's file, so it stays on that
+// game profile when it is renamed.
 func (l *loop) game() *layout.Game {
 	if p, ok := l.d.Switch.Get(); ok {
 		if g, found := gameswitch.Find(p, l.setup.Games, l.setup.Desktop); found {
+			l.d.Switch.Pin(p, g)
 			return g
 		}
 	}

@@ -275,6 +275,13 @@ short name (its layout was called StarCitizen too), DayZ got
 - A rename changes every "Switch game profile" step that names the old name,
   in the KB7's and the DisplayPad's files. Steps are still matched by name,
   without regard to case.
+- A game profile switched to by hand (chosen on the KB7 or by a step) stays
+  the active one when it is renamed: once found, the switch holds the game
+  profile's file, and is looked up by it first. Before, the loops looked
+  for the old name after the save, logged that no game profile had it, and
+  every device but the KB7 fell back to the default profile. The log line
+  that names the profile the KB7 stays on after an Apply now gives the
+  name the Apply wrote.
 - Duplicate and New on the KB7's page make a game profile without a
   program; Delete there deletes such a game profile and refuses one with a
   program, which is deleted from its own page.

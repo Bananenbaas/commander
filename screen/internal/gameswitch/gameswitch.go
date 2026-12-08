@@ -42,6 +42,10 @@ type Pick struct {
 	// profile called Name, as Find looks it up.
 	Desktop bool
 	Name    string
+	// File is the game profile's file (layout.Game.File) once it is known:
+	// Find then looks the game profile up by its file first, so the switch
+	// stays on it when it is renamed. "" until then.
+	File string
 	// By is who made it: ByKB7 or ByButton.
 	By string
 }
@@ -173,6 +177,32 @@ func (s *Switch) Watch() (<-chan struct{}, func()) {
 	}
 }
 
+// Pin settles the switch p, which Find found as g (nil for Desktop), on the
+// game profile itself: on Desktop, or on g's file. Find then finds it also
+// after a rename, which a switch made by name (a button's step) would not
+// survive. Nothing changes when the switch is no longer p, when p is settled
+// already, or when g has no file. The watchers are not told: the switch
+// names the same game profile as before.
+func (s *Switch) Pin(p Pick, g *layout.Game) {
+	if s == nil || p.Desktop || p.File != "" {
+		return
+	}
+	now := p
+	switch {
+	case g == nil:
+		now.Desktop = true
+	case g.File != "":
+		now.File = g.File
+	default:
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.has && s.pick == p {
+		s.pick = now
+	}
+}
+
 // SwitchTo is a button's "Switch game profile" step: it switches to the
 // game profile called name (Find looks it up). It never fails; a name that
 // no game profile has is logged by the loops. It is action.Executor.Game.
@@ -200,13 +230,28 @@ func DesktopName(desktop *layout.Game) string {
 	return "Desktop"
 }
 
-// Find is the game profile p switches to, looked up as the sidebar lists
-// them: Desktop first, then games in their order, names compared without
-// regard to case. It returns nil and true for Desktop, the game and true,
-// or false when no game profile has that name (it was renamed or deleted
-// since).
+// Find is the game profile p switches to: by its file when p names one and
+// a game profile has it, so a renamed game profile is still found, else by
+// name, looked up as the sidebar lists them: Desktop first, then games in
+// their order, names compared without regard to case. It returns nil and
+// true for Desktop, the game and true, or false when no game profile has
+// that file or name (it was deleted since, or renamed before p knew its
+// file).
 func Find(p Pick, games []layout.Game, desktop *layout.Game) (*layout.Game, bool) {
-	if p.Desktop || strings.EqualFold(p.Name, DesktopName(desktop)) {
+	if p.Desktop {
+		return nil, true
+	}
+	if p.File != "" {
+		if desktop != nil && strings.EqualFold(desktop.File, p.File) {
+			return nil, true
+		}
+		for i := range games {
+			if strings.EqualFold(games[i].File, p.File) {
+				return &games[i], true
+			}
+		}
+	}
+	if strings.EqualFold(p.Name, DesktopName(desktop)) {
 		return nil, true
 	}
 	for i := range games {
@@ -272,7 +317,7 @@ func UsingKB7(cfg *layout.Config, n byte) (p Pick, ok bool) {
 	}
 	for _, g := range cfg.Games {
 		if g.KB7 != nil && *g.KB7 == n {
-			return Pick{Name: g.Name, By: ByKB7}, true
+			return Pick{Name: g.Name, File: g.File, By: ByKB7}, true
 		}
 	}
 	return Pick{}, false
