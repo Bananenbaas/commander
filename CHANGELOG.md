@@ -178,6 +178,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
   stood under it; the Mixer shows System volume and Programs as two cards,
   and the G703's Pointer has a card for each setting. Removing a DPI level
   is a small red text. No text and no option changed or moved.
+- The game profile pages and New: the cards of the redesign, the end of
+  its seventh step. In "What each device does" each device's name stands
+  in a column of its own and the count of the places in use with Put on,
+  Take off and Edit at the row's right end; the rows keep one height. The
+  KB7's Profile card is as wide as the other cards. Tick boxes line up
+  with the labels of their column, and "Show it as" in Settings looks like
+  every other label. No text and no option changed or moved.
 - The active game profile also shows without the KB7: the DisplayPad
   reports it too, so the sidebar and the status in the sidebar follow the game
   that runs while the KB7 is unplugged, switched off or not there.

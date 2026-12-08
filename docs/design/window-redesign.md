@@ -1,8 +1,7 @@
 # The window, redesigned: stage and dock
 
 Status: approved on 2026-12-06, with the texts in "Texts". Steps 1 to 7
-are built, see "As built", except the game profile pages and New, which
-follow separately.
+are built, see "As built".
 
 ## Intent
 
@@ -858,10 +857,90 @@ and the order of the focus are the same before and after in all of them.
 Nothing is wider than the page in any of them, and nothing scrolls inside
 a card.
 
+#### The game profile pages, New and the dialogs
+
+Built in `web/games.js` (two class names) and `web/app.css`, after one place
+for each game profile (`docs/design/one-profile.md`). No call, no state, no
+file and no text changed; every control kept its card, its order and its
+place in the order of the focus.
+
+- The cards. Name, "Switch to this when" and "What each device does" are
+  cards of fields with their heading inside, at most 760 px wide; on New
+  "Load a kept game profile" follows them. The default profile's page has
+  no "Switch to this when", as before. The labels, fields and hints are the
+  ones of the other pages: "Short name" over its field, its hint under it.
+- What each device does. Each row has the device's name in a label column
+  of 96 px, what the device does in the rest of the row, and at the row's
+  right end the count of the places in use with "Put on the {device}" or
+  "Take off the {device}" and Edit. Every row is as high as a small button,
+  so the rows have one pitch whether or not they hold buttons. The line
+  that all places are in use stands under what its row says, not under the
+  device's name. The count and the buttons stood right after the text, so
+  they moved with its length.
+- Under the cards: the line about what happens when the program ends, then
+  "Make this the default profile" as a small button with Delete as the
+  small red text at the right edge, at the width of the cards. The question
+  before making a game profile the default profile is the window's banner
+  with its two answers, the first the one primary button of the page, as
+  the questions of the Defaults tabs. The line was as wide as the page.
+- The dialogs. The delete and the Take off question are the work dialog,
+  420 px wide, with the question as its heading and the answers in a row
+  under it; the delete has the box that deletes the files and its line
+  between them. The box now starts at the heading's left edge and its line
+  under the box's label, where the box stood 4 px in.
+- New. The kept game profiles are small buttons in a row; the line that
+  there are none stands right under the heading.
+- KB7, Profile. The card without a heading holds Duplicate and Delete at
+  its top, where they had the space of a heading above them (36 px against
+  20 below), and it is at most 760 px wide as the other cards; it took the
+  page's width.
+
+Found in the pass over the whole window and fixed, as style alone:
+
+- Every tick box stood 4 px in from its column (the browser's margin): on
+  the Buttons tab, the Lighting tab's strip, the G703's tabs, Settings and
+  the delete dialog. It starts at the column's edge now, as the labels over
+  it.
+- "Show it as" under the battery's choice in Settings was plain text,
+  where every label over a control is semibold, and stood 4 px over its
+  choice where the others stand 8 px.
+- Gone, as nothing used them any more: the width of the banner on the game
+  profile pages (the banner has it), the gap of the kept game profiles (the
+  row has it), and the question in the Profile tab.
+
+Measured, on renderings without a window (a headless browser, the page's
+own content security policy in force, a stand-in for Commander) of 18
+states before and after: a game profile on the KB7 and one off it, all
+places in use after Put on, an unsaved change, the question before making
+the default profile, both dialogs, the default profile's page, New with and
+without kept game profiles and with no place free, the KB7's Profile tab
+with and without a free place and with its dialog, and 16 views of every
+page and tab of the window for the pass. The visible texts, the
+accessible names and the order of the focus are the same before and after
+in all of them.
+
+| Window | Page against its view | Notes |
+|---|---|---|
+| 1150 x 1060, dark and light | 1060 of 1060 on every game profile page and New | cards 760 wide; What each device does 190 high (was 172); the dialogs 420 x 205 and 420 x 188 |
+| 1600 x 1060, dark and light | 1060 of 1060 | as at 1150 |
+| 900 x 600 | a game profile 737 of 600 (719 before), New with kept game profiles 781 (755): the page scrolls as a whole | cards 600 wide |
+
+Nothing is wider than the page in any of them, and nothing scrolls inside
+a card.
+
 ## Left open
 
-- From step 7: the game profile pages and New are not part of this step;
-  they follow separately, with the dialog for a delete.
+- From step 7: the Take off question is the dialog's heading and takes
+  four lines at the size of a heading. A short heading with the question
+  under it needs a text that is not in "Texts".
+- From step 7: the small red text of an action that destroys keeps 4 px of
+  padding on each side, so where it starts a line (Remove lighting, Delete
+  under a button's preview) its text stands 4 px in from the column.
+  Taking the padding off narrows the gap to its neighbors in a row.
+- From step 7: a slider (Brightness, Maximum log size) starts 2 px in from
+  its column, the browser's margin of a range.
+- From step 7: the game profile pages, New and the dialogs were rendered,
+  not yet used in a test build.
 - From step 7: at 1600 px these tabs use 760 px and leave the rest of the
   width empty, as before. Using it needs cards beside each other, which
   none of them has the content for (see step 7).
