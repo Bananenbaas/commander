@@ -29,28 +29,37 @@
   // The brightness the slider starts at while none is saved.
   var START_BRIGHTNESS = 100;
   // The Base Camp service, a Windows service that comes with Mountain Base
-  // Camp, as approved in docs/design/displaypad.md: the note with its
-  // button while it runs, and in the same place a line with the way back
-  // while it is switched off. "DisplayPad" in a text is the device under
-  // the name Commander shows for it (padNamed); {service} is the service's
-  // name as Windows shows it, which the service call's answer carries from
-  // the table (serviceNamed), so users find it in services.msc.
-  var SERVICE_RUNNING = "The Base Camp service ({service}) is running. It came with Mountain Base Camp and also talks to the DisplayPad, so buttons and pictures can fail.";
-  // While the service has taken the DisplayPad, the one notice says so in
-  // place of the banner about Base Camp.
-  var SERVICE_CONTROLS = "The Base Camp service ({service}) is running and controls the DisplayPad. Switch it off to use the DisplayPad here.";
-  var SERVICE_MORE = "{note} Click to read more.";
+  // Camp, as approved in docs/design/displaypad.md. The notice about it is
+  // one line of one sentence, with a "?" and the switch beside it; what the
+  // service means and what the switch does is behind the "?". "DisplayPad"
+  // in a text is the device under the name Commander shows for it
+  // (padNamed); {service} is the service's name as Windows shows it, which
+  // the service call's answer carries from the table (serviceNamed), so
+  // users find it in services.msc.
+  var SERVICE_RUNNING = "Mountain's Base Camp service ({service}) is running.";
+  var SERVICE_TAKEN = "Mountain's Base Camp service ({service}) has taken the DisplayPad.";
+  var SERVICE_IS_OFF = "Mountain's Base Camp service ({service}) is switched off.";
   var SERVICE_OFF = "Switch the service off";
-  var SERVICE_OFF_NOTE = "Windows asks for permission. The service stops and no longer starts with Windows. You need it only to use Base Camp.";
-  var SERVICE_OFF_DONE = "The Base Camp service is off. Commander has the DisplayPad to itself.";
-  var SERVICE_OFF_FAILED = "The service could not be switched off. Nothing was changed.";
-  var SERVICE_IS_OFF = "The Base Camp service ({service}) is switched off.";
   var SERVICE_ON = "Switch the service back on";
-  var SERVICE_ON_DONE = "The Base Camp service is on again and starts with Windows.";
-  var SERVICE_ON_FAILED = "The service could not be switched back on. Nothing was changed.";
-  // The tooltip and the name of the "?" button in both states, which opens
-  // the section about the service on the help page in the browser.
+  // A switch that failed: the line says so in place of the sentence, and
+  // what the service still is.
+  var SERVICE_OFF_FAILED = "The service wasn't switched off and is still running.";
+  var SERVICE_ON_FAILED = "The service wasn't switched on and is still off.";
+  // What the "?" says on hover, one text per case.
+  var SERVICE_RUNNING_HELP = "This service also talks to the DisplayPad, so buttons and pictures can fail. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more.";
+  var SERVICE_TAKEN_HELP = "Commander can't use the DisplayPad while this service has it. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more.";
+  var SERVICE_OFF_HELP = "You only need this service for Base Camp. Switching it back on makes it start with Windows again. Windows asks for permission. Click to read more.";
+  // The name of the "?" button, which opens the section about the service
+  // on the help page in the browser.
   var SERVICE_HELP = "About this service";
+  // SERVICE_CASES is all the notice shows, per case: the service runs, it
+  // has taken the DisplayPad, or it is switched off. fails is the switch
+  // whose failure the case can show: the one its button makes.
+  var SERVICE_CASES = {
+    running: { cls: "card mpservice", line: SERVICE_RUNNING, help: SERVICE_RUNNING_HELP, button: SERVICE_OFF, key: "displaypad:service:off", on: false, failed: SERVICE_OFF_FAILED },
+    taken: { cls: "card mpservice mpservicewarn", line: SERVICE_TAKEN, help: SERVICE_TAKEN_HELP, button: SERVICE_OFF, key: "displaypad:service:off", on: false, failed: SERVICE_OFF_FAILED },
+    off: { cls: "card mpservice mpserviceoff", line: SERVICE_IS_OFF, help: SERVICE_OFF_HELP, button: SERVICE_ON, key: "displaypad:service:on", on: true, failed: SERVICE_ON_FAILED }
+  };
 
   function str(v) {
     return typeof v === "string" ? v : "";
@@ -94,8 +103,8 @@
       serviceName: "", // its name as Windows shows it, from the service call's answer
       serviceGen: 0, // counts reads of the service
       switching: false, // a switch of the service runs
-      serviceLine: "", // the line after a switch
-      serviceFailed: false // that line says the switch failed
+      held: "", // the case the notice shows while a switch runs
+      failed: "" // the switch that failed last: "off", "on" or none
     };
 
     function state() {
@@ -213,10 +222,6 @@
     var folderText = el("span", "");
     folderBanner.appendChild(el("strong", "", "Could not read the configuration folder"));
     folderBanner.appendChild(folderText);
-    // The page's status line under the tabs: the line after a switch of the
-    // service, on every tab.
-    var status = el("p", "note dpstatus");
-    status.setAttribute("aria-live", "polite");
 
     var chips = el("div", "chips");
     chips.setAttribute("role", "group");
@@ -573,7 +578,7 @@
       fn(pg.draft);
       pg.note = "";
       pg.error = "";
-      pg.serviceLine = "";
+      pg.failed = "";
       drawLock();
       dirtyChanged();
     }
@@ -713,15 +718,15 @@
     }
 
     // helpButton is the small square "?" of the notice, after its text and
-    // before the switch: the section about the service on the help page
-    // opens in the browser. Commander picks the address from its table;
+    // before the switch. On hover it says what the service means and what
+    // the switch does; a click opens the section about the service on the
+    // help page in the browser. Commander picks the address from its table;
     // the page names the device only.
-    function helpButton(key, note) {
+    function helpButton(note) {
       var b = el("button", "bsmall bicon", "?");
       b.type = "button";
-      b.setAttribute("data-key", key);
-      // On hover it says what the switch does; a click opens the help page.
-      b.title = note ? SERVICE_MORE.split("{note}").join(note) : SERVICE_HELP;
+      b.setAttribute("data-key", "displaypad:service:help");
+      b.title = note;
       b.setAttribute("aria-label", SERVICE_HELP);
       b.addEventListener("click", function () {
         api.call("serviceHelp", { device: "displaypad" }).then(null, function () {});
@@ -747,60 +752,45 @@
       return b;
     }
 
-    // serviceNote is the note at the top of the tab while the service
-    // runs: what it is, the button, and what the button does.
-    function serviceNote() {
-      var taken = !!pad().baseCamp;
-      var box = el("div", taken ? "card mpservice mpservicewarn" : "card mpservice");
-      var row = el("div", "row");
-      row.appendChild(helpButton("displaypad:service:help", SERVICE_OFF_NOTE));
-      row.appendChild(serviceButton("bsmall", SERVICE_OFF, "displaypad:service:off", false));
-      box.appendChild(serviceText(serviceNamed(padNamed(taken ? SERVICE_CONTROLS : SERVICE_RUNNING))));
-      box.appendChild(row);
-      return box;
-    }
-
-    // serviceText is the notice's text: what is the case, and under it how
-    // the last switch ended, so that all about the service is in one place.
-    function serviceText(line) {
-      var text = el("div", "mpservicetext");
-      text.appendChild(el("p", "pline", line));
-      if (pg.serviceLine) {
-        var done = el("p", pg.serviceFailed ? "note error" : "note", pg.serviceLine);
-        done.setAttribute("role", "status");
-        text.appendChild(done);
+    // serviceCase is the one case the notice shows, a key of SERVICE_CASES,
+    // or "" for no notice. While a switch runs it is the case from before
+    // the click, so that the notice does not change until the switch ended.
+    function serviceCase() {
+      if (pg.switching) {
+        return pg.held;
       }
-      return text;
+      if (pg.service === "running") {
+        return pad().baseCamp ? "taken" : "running";
+      }
+      return pg.service === "off" ? "off" : "";
     }
 
-    // serviceOffLine stands in the place of the note while the service is
-    // switched off: one slim line that says so, with the way back beside
-    // it. The service has one place on the page in both states.
-    function serviceOffLine() {
-      var box = el("div", "card mpservice mpserviceoff");
-      var row = el("div", "row");
-      row.appendChild(helpButton("displaypad:service:help"));
-      row.appendChild(serviceButton("bsmall", SERVICE_ON, "displaypad:service:on", true));
-      box.appendChild(serviceText(serviceNamed(SERVICE_IS_OFF)));
-      box.appendChild(row);
-      return box;
-    }
-
-    // serviceNotice is what the top of every tab shows about the service:
-    // the note, the slim line or nothing. As on the G703's page, it shows
-    // only while Commander has the device or its vendor's software has it;
-    // a DisplayPad that is not connected shows nothing about the service.
+    // serviceNotice is all the page says about the service, on top of every
+    // tab: one line of one sentence, the "?" and the switch, or nothing. A
+    // switch that worked shows as the next case; one that failed shows as
+    // its line in place of the sentence, for as long as the case stays. As
+    // on the G703's page, it shows only while Commander has the device or
+    // its vendor's software has it; a DisplayPad that is not connected
+    // shows nothing about the service.
     function serviceNotice() {
       var p = pad();
       if (!p.connected && !p.baseCamp) {
         return null;
       }
-      if (pg.service === "running") {
-        return serviceNote();
-      } else if (pg.service === "off") {
-        return serviceOffLine();
+      var c = SERVICE_CASES[serviceCase()];
+      if (!c) {
+        return null;
       }
-      return null;
+      var failed = pg.failed === (c.on ? "on" : "off");
+      var box = el("div", c.cls);
+      var line = el("p", failed ? "pline error" : "pline", failed ? c.failed : serviceNamed(padNamed(c.line)));
+      line.setAttribute("role", "status");
+      var row = el("div", "row");
+      row.appendChild(helpButton(padNamed(c.help)));
+      row.appendChild(serviceButton("bsmall", c.button, c.key, c.on));
+      box.appendChild(line);
+      box.appendChild(row);
+      return box;
     }
 
     // loadService reads the state of the service. It asks nothing of the
@@ -838,22 +828,18 @@
       if (pg.switching) {
         return;
       }
+      pg.held = serviceCase();
       pg.switching = true;
       pg.serviceGen += 1;
-      pg.serviceLine = "";
-      pg.serviceFailed = false;
+      pg.failed = "";
       draw();
       var end = function (ok, state) {
         pg.switching = false;
+        pg.held = "";
         if (state !== undefined) {
           pg.service = serviceState(state);
         }
-        if (ok) {
-          pg.serviceLine = padNamed(on ? SERVICE_ON_DONE : SERVICE_OFF_DONE);
-        } else {
-          pg.serviceLine = on ? SERVICE_ON_FAILED : SERVICE_OFF_FAILED;
-        }
-        pg.serviceFailed = !ok;
+        pg.failed = ok ? "" : (on ? "on" : "off");
         draw();
         if (state === undefined) {
           loadService();
@@ -871,8 +857,9 @@
       var kids = [];
       var line = bannerLine();
       // The notice about the service says it already while the service
-      // has the DisplayPad: one message, not two.
-      if (line === BASE_CAMP && pg.service === "running") {
+      // runs: one message, not two. While a switch runs the page stays as
+      // it was.
+      if (line === BASE_CAMP && (pg.switching || pg.service === "running")) {
         line = "";
       }
       if (line) {
@@ -922,14 +909,6 @@
         panel.appendChild(buttonsPanel);
       }
       kids.push(panel);
-      if (status.textContent !== pg.serviceLine) {
-        status.textContent = pg.serviceLine;
-      }
-      status.classList.toggle("error", pg.serviceFailed);
-      // The line after a switch stands in the notice; under the page only
-      // while no notice shows.
-      status.hidden = !pg.serviceLine || !!notice;
-      kids.push(status);
       var focused = document.activeElement;
       var key = focused && focused.getAttribute ? focused.getAttribute("data-key") : null;
       node.replaceChildren.apply(node, kids);

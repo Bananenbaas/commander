@@ -36,33 +36,34 @@ var padTexts = []string{
 // shows it, and {service} the service's name the service call answers,
 // from the table of internal/winsvc (padServiceNamed).
 var padServiceTexts = []string{
-	"The Base Camp service ({service}) is running. It came with Mountain Base Camp and also talks to the DisplayPad, so buttons and pictures can fail.",
+	// The one line of the notice, per case.
+	"Mountain's Base Camp service ({service}) is running.",
+	"Mountain's Base Camp service ({service}) has taken the DisplayPad.",
+	"Mountain's Base Camp service ({service}) is switched off.",
+	// The switch, and its line when it failed.
 	"Switch the service off",
-	"Windows asks for permission. The service stops and no longer starts with Windows. You need it only to use Base Camp.",
-	"The Base Camp service is off. Commander has the DisplayPad to itself.",
-	"The service could not be switched off. Nothing was changed.",
-	"The Base Camp service ({service}) is switched off.",
 	"Switch the service back on",
-	"The Base Camp service is on again and starts with Windows.",
-	"The service could not be switched back on. Nothing was changed.",
+	"The service wasn't switched off and is still running.",
+	"The service wasn't switched on and is still off.",
+	// What the "?" says on hover, per case, and its name.
+	"This service also talks to the DisplayPad, so buttons and pictures can fail. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more.",
+	"Commander can't use the DisplayPad while this service has it. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more.",
+	"You only need this service for Base Camp. Switching it back on makes it start with Windows again. Windows asks for permission. Click to read more.",
 	"About this service",
-	// The one notice while the service has the DisplayPad, and what the
-	// "?" says on hover (2026-12-08).
-	"The Base Camp service ({service}) is running and controls the DisplayPad. Switch it off to use the DisplayPad here.",
-	"{note} Click to read more.",
 }
 
-// padServiceNamed are the two standing texts as approved, with the name of
-// the service users find in services.msc.
+// padServiceNamed are the three standing texts as approved, with the name
+// of the service users find in services.msc.
 var padServiceNamed = map[string]string{
-	"The Base Camp service ({service}) is running. It came with Mountain Base Camp and also talks to the DisplayPad, so buttons and pictures can fail.": "The Base Camp service (BaseCampService) is running. It came with Mountain Base Camp and also talks to the DisplayPad, so buttons and pictures can fail.",
-	"The Base Camp service ({service}) is switched off.": "The Base Camp service (BaseCampService) is switched off.",
+	"Mountain's Base Camp service ({service}) is running.":               "Mountain's Base Camp service (BaseCampService) is running.",
+	"Mountain's Base Camp service ({service}) has taken the DisplayPad.": "Mountain's Base Camp service (BaseCampService) has taken the DisplayPad.",
+	"Mountain's Base Camp service ({service}) is switched off.":          "Mountain's Base Camp service (BaseCampService) is switched off.",
 }
 
 // TestPadServiceTexts keeps the texts about the Base Camp service, each
-// written once, and the two standing texts with the name the table gives:
-// the service call answers the table's Display, which the page puts in
-// place of {service}.
+// written once, and the standing texts with the name the table gives: the
+// service call answers the table's Display, which the page puts in place
+// of {service}.
 func TestPadServiceTexts(t *testing.T) {
 	for _, text := range padServiceTexts {
 		if got := literals(t, "displaypad.js", text); got != 1 {
@@ -83,8 +84,7 @@ func TestPadServiceTexts(t *testing.T) {
 		`return name ? text.split("{service}").join(name) : text.split(" ({service})").join("");`,
 		`var name = ok ? str(res.service) : "";`,
 		`pg.serviceName = name;`,
-		`box.appendChild(serviceText(serviceNamed(padNamed(taken ? SERVICE_CONTROLS : SERVICE_RUNNING))));`,
-		`box.appendChild(serviceText(serviceNamed(SERVICE_IS_OFF)));`,
+		`failed ? c.failed : serviceNamed(padNamed(c.line))`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("displaypad.js lacks %s", want)
@@ -92,21 +92,23 @@ func TestPadServiceTexts(t *testing.T) {
 	}
 }
 
-// TestPadServiceHelp keeps the "?" of the notice in both states: a small
-// square button after the text and before the switch, named and titled
-// "About this service", whose click makes only the serviceHelp call with
-// the device. Commander opens the address of its table (internal/control,
-// serviceHelp); the page names no address.
+// TestPadServiceHelp keeps the "?" of the notice: a small square button
+// after the text and before the switch, named "About this service", which
+// says on hover what the case means and what the switch does, and whose
+// click makes only the serviceHelp call with the device. Commander opens
+// the address of its table (internal/control, serviceHelp); the page names
+// no address.
 func TestPadServiceHelp(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "displaypad.js"), "\r\n", "\n")
-	fn := regexp.MustCompile(`(?s)\n    function helpButton\(key, note\) \{\n.*?\n    \}\n`).FindString(js)
+	fn := regexp.MustCompile(`(?s)\n    function helpButton\(note\) \{\n.*?\n    \}\n`).FindString(js)
 	if fn == "" {
-		t.Fatal("displaypad.js has no function helpButton(key, note)")
+		t.Fatal("displaypad.js has no function helpButton(note)")
 	}
 	for _, want := range []string{
 		`var b = el("button", "bsmall bicon", "?");`,
 		`b.type = "button";`,
-		`b.title = note ? SERVICE_MORE.split("{note}").join(note) : SERVICE_HELP;`,
+		`b.setAttribute("data-key", "displaypad:service:help");`,
+		`b.title = note;`,
 		`b.setAttribute("aria-label", SERVICE_HELP);`,
 		`api.call("serviceHelp", { device: "displaypad" }).then(null, function () {});`,
 	} {
@@ -114,36 +116,10 @@ func TestPadServiceHelp(t *testing.T) {
 			t.Errorf("helpButton lacks %s", want)
 		}
 	}
-	for name, order := range map[string][]string{
-		"serviceNote": {
-			`var row = el("div", "row");`,
-			`row.appendChild(helpButton("displaypad:service:help"`,
-			`row.appendChild(serviceButton("bsmall", SERVICE_OFF, "displaypad:service:off", false));`,
-			`box.appendChild(serviceText(serviceNamed(padNamed(taken ? SERVICE_CONTROLS : SERVICE_RUNNING))));`,
-			`box.appendChild(row);`,
-		},
-		"serviceOffLine": {
-			`var row = el("div", "row");`,
-			`row.appendChild(helpButton("displaypad:service:help"`,
-			`row.appendChild(serviceButton("bsmall", SERVICE_ON, "displaypad:service:on", true));`,
-			`box.appendChild(serviceText(serviceNamed(SERVICE_IS_OFF)));`,
-			`box.appendChild(row);`,
-		},
-	} {
-		body := regexp.MustCompile(`(?s)\n    function ` + name + `\(\) \{\n.*?\n    \}\n`).FindString(js)
-		at := 0
-		for _, want := range order {
-			i := strings.Index(body[at:], want)
-			if i < 0 {
-				t.Fatalf("%s lacks %s after the parts before it", name, want)
-			}
-			at += i + len(want)
-		}
-	}
 	for want, n := range map[string]int{
 		`api.call("serviceHelp", { device: "displaypad" })`: 1,
-		`helpButton(`:  3, // the function and the two states
-		`SERVICE_HELP`: 3,
+		`helpButton(`:  2, // the function and the notice
+		`SERVICE_HELP`: 2,
 	} {
 		if got := strings.Count(js, want); got != n {
 			t.Errorf("displaypad.js has %s %d times, want %d", want, got, n)
@@ -157,12 +133,10 @@ func TestPadServiceHelp(t *testing.T) {
 }
 
 // TestPadServiceOnThePage keeps where the service shows on the DisplayPad's
-// page and what each state shows, as on the G703's Lighting tab: on top of
-// every tab, before the tab's own content, the note with its button and
-// the sentence under it while the service runs; in the same place one slim
-// line with the way back while it is switched off; nothing otherwise, and
-// nothing while the DisplayPad is not connected (unless Base Camp has it).
-// The lines after a switch are the page's status line under the tabs.
+// page and what it shows: on top of every tab, before the tab's own
+// content, one notice that is one line of one sentence with the "?" and
+// the switch beside it; nothing otherwise, and nothing while the DisplayPad
+// is not connected (unless Base Camp has it).
 func TestPadServiceOnThePage(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "displaypad.js"), "\r\n", "\n")
 	fn := regexp.MustCompile(`(?s)\n    function draw\(\) \{\n.*?\n    \}\n`).FindString(js)
@@ -170,6 +144,7 @@ func TestPadServiceOnThePage(t *testing.T) {
 		t.Fatal("displaypad.js has no function draw()")
 	}
 	order := []string{
+		`if (line === BASE_CAMP && (pg.switching || pg.service === "running")) {`,
 		`kids.push(api.tabBar(DEVICE, TABS, pg.tab, function (id) {`,
 		`var panel = el("div", "tabpanel");`,
 		`var notice = serviceNotice();`,
@@ -178,9 +153,6 @@ func TestPadServiceOnThePage(t *testing.T) {
 		`panel.appendChild(screenPanel);`,
 		`panel.appendChild(chips);`,
 		`kids.push(panel);`,
-		`status.textContent = pg.serviceLine;`,
-		`status.classList.toggle("error", pg.serviceFailed);`,
-		`kids.push(status);`,
 	}
 	at := 0
 	for _, want := range order {
@@ -191,33 +163,58 @@ func TestPadServiceOnThePage(t *testing.T) {
 		at += i + len(want)
 	}
 	notice := regexp.MustCompile(`(?s)\n    function serviceNotice\(\) \{\n.*?\n    \}\n`).FindString(js)
+	if notice == "" {
+		t.Fatal("displaypad.js has no function serviceNotice()")
+	}
+	at = 0
 	for _, want := range []string{
 		`if (!p.connected && !p.baseCamp) {`,
-		`if (pg.service === "running") {`,
-		`return serviceNote();`,
-		`} else if (pg.service === "off") {`,
-		`return serviceOffLine();`,
+		`var c = SERVICE_CASES[serviceCase()];`,
+		`var failed = pg.failed === (c.on ? "on" : "off");`,
+		`var box = el("div", c.cls);`,
+		`var line = el("p", failed ? "pline error" : "pline", failed ? c.failed : serviceNamed(padNamed(c.line)));`,
+		`var row = el("div", "row");`,
+		`row.appendChild(helpButton(padNamed(c.help)));`,
+		`row.appendChild(serviceButton("bsmall", c.button, c.key, c.on));`,
+		`box.appendChild(line);`,
+		`box.appendChild(row);`,
 	} {
-		if !strings.Contains(notice, want) {
-			t.Errorf("serviceNotice lacks %s", want)
+		i := strings.Index(notice[at:], want)
+		if i < 0 {
+			t.Fatalf("serviceNotice lacks %s after the parts before it", want)
+		}
+		at += i + len(want)
+	}
+	// One line and no more: the notice adds two children, and the page has
+	// no second place for a text about the service.
+	if got := strings.Count(notice, "box.appendChild("); got != 2 {
+		t.Errorf("serviceNotice adds %d children to the notice, want 2: the line and the row", got)
+	}
+	for _, bad := range []string{"serviceLine", "dpstatus", "mpservicetext", "serviceText"} {
+		if strings.Contains(js, bad) {
+			t.Errorf("displaypad.js still has %s: a second text about the service", bad)
+		}
+	}
+	which := regexp.MustCompile(`(?s)\n    function serviceCase\(\) \{\n.*?\n    \}\n`).FindString(js)
+	for _, want := range []string{
+		// While a switch runs the notice stays as it was.
+		`if (pg.switching) {`,
+		`return pg.held;`,
+		`return pad().baseCamp ? "taken" : "running";`,
+		`return pg.service === "off" ? "off" : "";`,
+	} {
+		if !strings.Contains(which, want) {
+			t.Errorf("serviceCase lacks %s", want)
 		}
 	}
 	for _, want := range []string{
-		// The note: the sentence, the button, the sentence under it, with the
-		// G703's classes.
-		`var box = el("div", taken ? "card mpservice mpservicewarn" : "card mpservice");`,
-		`row.appendChild(serviceButton("bsmall", SERVICE_OFF, "displaypad:service:off", false));`,
-		`box.appendChild(serviceText(serviceNamed(padNamed(taken ? SERVICE_CONTROLS : SERVICE_RUNNING))));`,
-		`row.appendChild(helpButton("displaypad:service:help", SERVICE_OFF_NOTE));`,
-		// Switched off: the line and a small button beside it.
-		`var box = el("div", "card mpservice mpserviceoff");`,
-		`box.appendChild(serviceText(serviceNamed(SERVICE_IS_OFF)));`,
-		`row.appendChild(serviceButton("bsmall", SERVICE_ON, "displaypad:service:on", true));`,
-		// The lines after a switch, with the device's name.
-		`pg.serviceLine = padNamed(on ? SERVICE_ON_DONE : SERVICE_OFF_DONE);`,
-		`pg.serviceLine = on ? SERVICE_ON_FAILED : SERVICE_OFF_FAILED;`,
-		`var status = el("p", "note dpstatus");`,
-		`status.setAttribute("aria-live", "polite");`,
+		// The three cases, each with its own class, line, help and switch.
+		`running: { cls: "card mpservice", line: SERVICE_RUNNING, help: SERVICE_RUNNING_HELP, button: SERVICE_OFF, key: "displaypad:service:off", on: false, failed: SERVICE_OFF_FAILED },`,
+		`taken: { cls: "card mpservice mpservicewarn", line: SERVICE_TAKEN, help: SERVICE_TAKEN_HELP, button: SERVICE_OFF, key: "displaypad:service:off", on: false, failed: SERVICE_OFF_FAILED },`,
+		`off: { cls: "card mpservice mpserviceoff", line: SERVICE_IS_OFF, help: SERVICE_OFF_HELP, button: SERVICE_ON, key: "displaypad:service:on", on: true, failed: SERVICE_ON_FAILED }`,
+		// A switch: the notice is held, and only a failure leaves a line.
+		`pg.held = serviceCase();`,
+		`pg.failed = ok ? "" : (on ? "on" : "off");`,
 		// The name the user gave the device.
 		`if (m && m.id === DEVICE) {`,
 		`return !name || name === "DisplayPad" ? text : text.split("DisplayPad").join(name);`,
@@ -229,12 +226,14 @@ func TestPadServiceOnThePage(t *testing.T) {
 			t.Errorf("displaypad.js lacks %s", want)
 		}
 	}
-	css := page(t, "app.css")
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, want := range []string{
 		".mpwork > .mpservice,\n.dpage > .tabpanel > .mpservice {",
 		".mpwork > .mpserviceoff,\n.dpage > .tabpanel > .mpserviceoff {",
+		".mpservice > .pline.error { color: var(--bad); }",
+		".mpservice.mpservicewarn { border-color: var(--warm); }",
 	} {
-		if !strings.Contains(strings.ReplaceAll(css, "\r\n", "\n"), want) {
+		if !strings.Contains(css, want) {
 			t.Errorf("app.css lacks %s", want)
 		}
 	}
@@ -251,7 +250,7 @@ func TestPadServiceCalls(t *testing.T) {
 		`api.call("switchService", { device: "displaypad", on: on })`: 1,
 		`switchService(on);`:                1,
 		`switchService(`:                    2, // the function and its one caller
-		`serviceButton(`:                    3, // the function and the two buttons
+		`serviceButton(`:                    2, // the function and the notice's one switch
 		`pg.service = serviceState(state);`: 1,
 		`loadService();`:                    3, // made, refreshed, and after a switch without a state
 	} {
