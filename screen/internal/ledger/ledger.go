@@ -2,7 +2,8 @@
 
 // Package ledger remembers what each picture slot on the keyboard holds, so
 // unchanged pictures are never uploaded twice, and keeps the original table
-// entries of every position kb7screen has taken over.
+// entries of every position kb7screen has taken over and the profiles whose
+// names it manages.
 package ledger
 
 import (
@@ -19,6 +20,9 @@ import (
 // MaxSlot is the highest picture slot. Slots 9-15 were seen taking uploads
 // (40-swarm-slots-pages-1); Swarm II itself allows 15 application buttons.
 const MaxSlot = 15
+
+// maxProfile is the highest profile number of the keyboard.
+const maxProfile = 4
 
 // ErrNoSlot is returned by Assign when every slot is in use.
 var ErrNoSlot = errors.New("ledger: no free picture slot")
@@ -56,7 +60,32 @@ type slotState struct {
 type Ledger struct {
 	slots     map[byte]*slotState
 	originals map[Owner]Original
+	named     map[byte]bool // profiles whose name on the keyboard apply manages
 	blocked   map[byte]bool // slots Assign must not use; not saved
+}
+
+// Name records that apply manages the name of profile p on the keyboard: a
+// layout names it. Once no layout and no game profile uses p any more, the
+// next apply gives it its factory name back (see apply.Apply).
+func (l *Ledger) Name(p byte) {
+	if l.named == nil {
+		l.named = map[byte]bool{}
+	}
+	l.named[p] = true
+}
+
+// Unname drops the record of Name for profile p: its name is the keyboard's
+// own again.
+func (l *Ledger) Unname(p byte) { delete(l.named, p) }
+
+// Named returns, in ascending order, the profiles recorded with Name.
+func (l *Ledger) Named() []byte {
+	out := make([]byte, 0, len(l.named))
+	for p := range l.named {
+		out = append(out, p)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	return out
 }
 
 // Clone returns a copy of the ledger that shares nothing with it, blocks
@@ -74,6 +103,9 @@ func (l *Ledger) Clone() *Ledger {
 	}
 	for o, orig := range l.originals {
 		c.RecordOriginal(o, orig)
+	}
+	for p := range l.named {
+		c.Name(p)
 	}
 	for n := range l.blocked {
 		if c.blocked == nil {
@@ -188,9 +220,11 @@ func (l *Ledger) ReleaseProfile(profile int) {
 	l.release(func(o Owner) bool { return o.Profile == profile })
 }
 
-// ReleaseAll does so for every position the ledger holds.
+// ReleaseAll does so for every position the ledger holds, and drops the
+// record of the names apply manages: the keyboard is no longer kb7screen's.
 func (l *Ledger) ReleaseAll() {
 	l.release(func(Owner) bool { return true })
+	l.named = nil
 }
 
 // release removes the owners that gone accepts from their slots and drops
@@ -291,7 +325,8 @@ func (l *Ledger) Positions() int {
 }
 
 // Untouched reports whether the ledger records nothing kb7screen did to the
-// keyboard: no position, no slot whose content is known and no original. A
+// keyboard: no position, no slot whose content is known, no original and no
+// name it manages. A
 // ledger without positions is not enough for that: after a restore of every
 // profile, or once every button was removed, it still knows pictures it
 // uploaded, and the names and stored lighting it wrote are still on the
@@ -302,7 +337,7 @@ func (l *Ledger) Untouched() bool {
 			return false
 		}
 	}
-	return len(l.originals) == 0
+	return len(l.originals) == 0 && len(l.named) == 0
 }
 
 type fileSlot struct {
@@ -317,9 +352,12 @@ type fileOriginal struct {
 	Type  proto.TypeEntry `json:"type"`
 }
 
+// fileFormat is the ledger file. Named is left out while empty, so the file
+// of a ledger without it is as before; older versions skip it when reading.
 type fileFormat struct {
 	Slots     []fileSlot     `json:"slots"`
 	Originals []fileOriginal `json:"originals"`
+	Named     []int          `json:"named,omitempty"`
 }
 
 // Load reads a ledger file. A missing file gives an empty ledger; an
@@ -361,6 +399,12 @@ func Load(path string) (*Ledger, error) {
 		}
 		l.RecordOriginal(o, Original{Entry: fo.Entry, Type: fo.Type})
 	}
+	for _, p := range f.Named {
+		if p < 0 || p > maxProfile {
+			return nil, fmt.Errorf("ledger: %s: named profile %d out of range", path, p)
+		}
+		l.Name(byte(p))
+	}
 	return l, nil
 }
 
@@ -387,6 +431,9 @@ func (l *Ledger) Save(path string) error {
 	for _, o := range sortedOwners(keys) {
 		orig := l.originals[o]
 		f.Originals = append(f.Originals, fileOriginal{Owner: o.String(), Entry: orig.Entry, Type: orig.Type})
+	}
+	for _, p := range l.Named() {
+		f.Named = append(f.Named, int(p))
 	}
 	data, err := json.MarshalIndent(f, "", "  ")
 	if err != nil {

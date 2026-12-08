@@ -208,6 +208,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   device switches in Settings. Its G703 known issue is spelled out, as the
   release notes no longer list it.
 
+### Fixed
+- KB7: a place that a game profile leaves, taken off the KB7 or deleted,
+  gets its factory name back (`DEFAULT 01` to `DEFAULT 05`) at the next
+  save to the keyboard. Before, the keyboard kept showing the game
+  profile's name there. A place Commander never named keeps its name.
+
 ## [0.2.0-beta.3] - 2026-12-05
 
 ### Highlights

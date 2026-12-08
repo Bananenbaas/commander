@@ -351,10 +351,15 @@ func noOriginals(t *testing.T, l *ledger.Ledger, owners []ledger.Owner) {
 func TestWriteDefaultsOrder(t *testing.T) {
 	f := newFake(t)
 	l := seeded(t)
+	l.Name(2)
 	s := defaults.Factory()
 	rep, err := WriteDefaults(context.Background(), f, s, l, f.save, NoProfile)
 	if err != nil {
 		t.Fatal(err)
+	}
+	// The names are the defaults' now: no profile's name is kb7screen's.
+	if len(l.Named()) != 0 {
+		t.Errorf("named = %v after the defaults were written", l.Named())
 	}
 	// The tables of every profile first, then the stored lighting in a pass
 	// of its own, and the names last. Each table is read before it is
