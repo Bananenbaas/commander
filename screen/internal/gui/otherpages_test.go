@@ -125,6 +125,17 @@ func TestGamePagesCards(t *testing.T) {
 	}
 }
 
+// TestSecondChoiceLabel keeps the label of a second choice in a card ("Show
+// it as" under the battery's choice) in the look of every label over a
+// control.
+func TestSecondChoiceLabel(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	want := ".card > .seg + .pline {\n  margin: var(--s3) 0 var(--s2);\n  font-weight: 600;\n  color: var(--text);\n}"
+	if !strings.Contains(css, want) {
+		t.Errorf("app.css lacks %s", want)
+	}
+}
+
 // TestScreenLineInItsCard keeps the KB7's Screen tab one card: the choice,
 // its explanation and the line after a save under each other.
 func TestScreenLineInItsCard(t *testing.T) {

@@ -539,9 +539,14 @@ button.chip:hover { color: var(--text); }
 .field:last-child { margin-bottom: 0; }
 
 /* In a card: the line of explanation over its rows, a second choice
-   under the first, and the explanation under a choice. */
+   under the first with its label in the look of every label over a
+   control, and the explanation under a choice. */
 .card > .note:first-child { margin: 0 0 var(--s3); }
-.card > .seg + .pline { margin: var(--s3) 0 var(--s1); }
+.card > .seg + .pline {
+  margin: var(--s3) 0 var(--s2);
+  font-weight: 600;
+  color: var(--text);
+}
 .seg + .note { margin-top: var(--s2); }
 
 .row {
