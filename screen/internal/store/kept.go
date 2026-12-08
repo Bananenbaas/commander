@@ -383,11 +383,15 @@ func LoadKept(dir, id string, noLayout bool) (file string, r Result, err error) 
 		}
 		writes = append(writes, Write{Rel: layout.KB7FileOf(game), Data: b})
 	} else if _, on := gf.Devices["kb7"]; on && !noLayout && !v.cfg.Legacy {
-		// On the KB7 without a KB7 file: an empty one, as a save gives.
+		// On the KB7 without a KB7 file: a copy of the default profile's,
+		// as a save gives.
 		kb7rel := layout.KB7FileOf(game)
 		if _, err := v.read(kb7rel); errors.Is(err, fs.ErrNotExist) {
 			b, err := (&layout.ProfileFile{}).Encode()
 			if err != nil {
+				return "", Result{}, err
+			}
+			if b, err = v.defaultKB7(b); err != nil {
 				return "", Result{}, err
 			}
 			writes = append(writes, Write{Rel: kb7rel, Data: b})

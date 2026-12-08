@@ -6,9 +6,7 @@
 // as a draft until Save. Built with createElement and textContent only.
 
 (function () {
-  var SLOTS = 5; // the KB7 has five profiles
   var MAX_SHORT = 19; // the longest name the keyboard keeps
-  var NONE = "none"; // the "(don't switch)" choice of a device
   // The texts of the default profile, as approved in docs/design/one-profile.md.
   // "Desktop" in a text stands for the default profile (namedDesktop).
   var DEFAULT_LINE = "This is the default profile. It shows when no game runs, and a new game profile starts as a copy of it.";
@@ -79,36 +77,90 @@
     return out;
   }
 
-  // profileChoices are the KB7 profiles a game can switch to, by name and
-  // slot, after "(don't switch)" (which the default profile does not have), then the
-  // slots that have no profile yet: choosing one makes a new, empty profile
-  // there when the game is saved. A KB7 profile belongs to one game profile:
-  // the slots in taken (another game profile's) show and cannot be chosen.
-  function profileChoices(profiles, desktop, taken) {
-    var held = {};
-    (Array.isArray(taken) ? taken : []).forEach(function (t) {
-      if (t && typeof t.number === "number") {
-        held[t.number] = true;
-      }
+  // The rows of the devices that hold game profiles, each on a place of its
+  // own: texts 6 to 12 of docs/design/one-profile.md, as approved. device is
+  // the device's name as the window shows it, def the default profile's.
+  // No text names a device by itself.
+  function ownLine(device) {
+    return device + " \u00b7 own profile";
+  }
+
+  function defaultLine(device, def) {
+    return device + " \u00b7 " + def + "'s profile";
+  }
+
+  function inUseLine(n, max) {
+    return n + " of " + max + " profiles in use";
+  }
+
+  function takeOffText(device) {
+    return "Take off the " + device;
+  }
+
+  function putOnText(device) {
+    return "Put on the " + device;
+  }
+
+  function fullLine(device, max) {
+    return "The " + device + " holds " + max + " profiles and all " + max + " are in use. Take another game profile off the " + device + " first.";
+  }
+
+  function takeOffQuestion(name, device, def) {
+    return "Take " + name + " off the " + device + "? Its settings for the " + device + " are kept in Commander. The " + device + " shows " + def + " while " + name + " is active.";
+  }
+
+  // placesOf are the devices of the gameProfile answer that hold game
+  // profiles, as {id, name, max, taken}: taken are the places the other
+  // game profiles are on. Today that is the KB7 while the sidebar lists it.
+  function placesOf(res) {
+    return (res && Array.isArray(res.places) ? res.places : []).filter(function (p) {
+      return p && typeof p.id === "string" && p.id && typeof p.name === "string" && p.name && typeof p.max === "number" && p.max > 0;
+    }).map(function (p) {
+      return {
+        id: p.id, name: p.name, max: p.max,
+        taken: (Array.isArray(p.taken) ? p.taken : []).filter(function (n) {
+          return typeof n === "number";
+        })
+      };
     });
-    var out = [];
-    if (!desktop) {
-      out.push({ value: NONE, label: "(don't switch)" });
+  }
+
+  // placeOf is the place of the draft d on the device with id, or null when
+  // it is not on it. The KB7's is the draft's kb7, the part of the game file
+  // that says where the game profile is on it.
+  function placeOf(d, id) {
+    return id === "kb7" && d && typeof d.kb7 === "number" ? d.kb7 : null;
+  }
+
+  function setPlace(d, id, n) {
+    if (id === "kb7") {
+      d.kb7 = n;
     }
-    var list = (Array.isArray(profiles) ? profiles : []).filter(function (p) {
-      return p && typeof p.number === "number";
-    }).sort(function (a, b) {
-      return a.number - b.number;
+  }
+
+  // freePlace is the place a game profile is put on: the one it has saved
+  // (back) while that is free, else the lowest free one; null when every
+  // place is in use. The user never chooses a place.
+  function freePlace(p, back) {
+    var taken = {};
+    p.taken.forEach(function (n) {
+      taken[n] = true;
     });
-    list.forEach(function (p) {
-      out.push({ value: String(p.number), label: (str(p.name) || "Profile " + (p.number + 1)) + " (slot " + (p.number + 1) + ")", disabled: !!held[p.number] });
-    });
-    for (var n = 0; n < SLOTS; n++) {
-      if (!list.some(function (p) { return p.number === n; })) {
-        out.push({ value: String(n), label: "New profile (slot " + (n + 1) + ")", disabled: !!held[n] });
+    if (typeof back === "number" && back >= 0 && back < p.max && !taken[back]) {
+      return back;
+    }
+    for (var n = 0; n < p.max; n++) {
+      if (!taken[n]) {
+        return n;
       }
     }
-    return out;
+    return null;
+  }
+
+  // inUse is how many places of p are in use with the game profile on the
+  // device (on) or not.
+  function inUse(p, on) {
+    return p.taken.length + (on ? 1 : 0);
   }
 
   // padRows are the DisplayPad's rows by the gameProfile answer's
@@ -152,14 +204,6 @@
   // that is saved and on the KB7, as the default profile has a KB7 profile.
   function canBeDefault(res, id) {
     return id !== "" && id !== "desktop" && !!res && typeof res.kb7 === "number";
-  }
-
-  function choiceValue(kb7) {
-    return typeof kb7 === "number" ? String(kb7) : NONE;
-  }
-
-  function choiceKB7(value) {
-    return value === NONE || value === "" ? null : Number(value);
   }
 
   function backupLine(res, done) {
@@ -221,7 +265,17 @@
     same: same,
     tidy: tidy,
     programChoices: programChoices,
-    profileChoices: profileChoices,
+    ownLine: ownLine,
+    defaultLine: defaultLine,
+    inUseLine: inUseLine,
+    takeOffText: takeOffText,
+    putOnText: putOnText,
+    fullLine: fullLine,
+    takeOffQuestion: takeOffQuestion,
+    placesOf: placesOf,
+    placeOf: placeOf,
+    freePlace: freePlace,
+    inUse: inUse,
     deviceRows: deviceRows,
     namedDesktop: namedDesktop,
     defaultQuestion: defaultQuestion,
@@ -361,6 +415,84 @@
     };
   }
 
+  // The question before a game profile is taken off a device (text 12): a
+  // dialog over the page in the look of the delete dialog, with the
+  // action's own wording on its first button and Cancel. The focus starts
+  // on Cancel and stays in the dialog; Escape or Cancel closes it without a
+  // change. The focus then goes back to the control that opened it, which
+  // reads "Put on the {device}" once the game profile is taken off.
+  function createAskDialog(el) {
+    dialogs += 1;
+    var key = "gask-" + dialogs;
+    var dlg = el("dialog", "work gdialog");
+    dlg.setAttribute("role", "dialog");
+    dlg.setAttribute("aria-modal", "true");
+    var question = el("h2", "work-title");
+    question.id = key + "-q";
+    dlg.setAttribute("aria-labelledby", question.id);
+    var row = el("div", "row bacts");
+    var goBtn = el("button", "btn primary", "");
+    goBtn.type = "button";
+    var cancelBtn = el("button", "btn", "Cancel");
+    cancelBtn.type = "button";
+    row.appendChild(goBtn);
+    row.appendChild(cancelBtn);
+    dlg.appendChild(question);
+    dlg.appendChild(row);
+    document.body.appendChild(dlg);
+
+    var ask = null; // {back, onGo} while the dialog is open
+
+    // open asks text; goText is the first button's wording. onGo makes the
+    // change; back gets the focus when the dialog closes.
+    function open(text, goText, back, onGo) {
+      if (dlg.open) {
+        return;
+      }
+      ask = { back: back, onGo: onGo };
+      question.textContent = text;
+      goBtn.textContent = goText;
+      dlg.showModal();
+      cancelBtn.focus();
+    }
+
+    cancelBtn.addEventListener("click", function () {
+      dlg.close();
+    });
+    goBtn.addEventListener("click", function () {
+      var a = ask;
+      if (!a) {
+        return;
+      }
+      ask = { back: a.back, onGo: null };
+      dlg.close();
+      a.onGo();
+    });
+    // Tab and Shift+Tab go round the two buttons.
+    dlg.addEventListener("keydown", function (e) {
+      if (e.key !== "Tab") {
+        return;
+      }
+      e.preventDefault();
+      (document.activeElement === goBtn ? cancelBtn : goBtn).focus();
+    });
+    dlg.addEventListener("close", function () {
+      var a = ask;
+      ask = null;
+      if (a && a.back && a.back.isConnected) {
+        a.back.focus();
+      }
+    });
+
+    return {
+      node: dlg,
+      open: open,
+      isOpen: function () {
+        return dlg.open;
+      }
+    };
+  }
+
   // The editor: one for the window's life, shown on the page of the game it
   // holds. api: call, el, plainError, onDirtyChange, and
   // onSaved(oldId, newId) when a save gives the game another id,
@@ -383,6 +515,7 @@
       kept: null, // the kept game profiles, [{id, name}], on the page of New; null before the answer
       keptError: "",
       loading: "", // the id of the kept game profile being loaded
+      fullAt: "", // the id of the device whose row says that all its places are in use
       askingDefault: false, // the question before making this the default profile shows
       making: false, // the call that makes this the default profile runs
       notes: [], // lines after a save or a delete
@@ -527,28 +660,53 @@
     add(progSec.card, progRow, progErr);
     var progShape = null;
 
-    // What each device does
+    // What each device does: first a row for each device that holds game
+    // profiles (placesOf), whether this one is on it, how many places are
+    // in use, and the button that puts it on or takes it off. Made once per
+    // device and kept, so the focus stays on its button.
     var devSec = section("What each device does");
-    var devRow = el("div", "row gdevice");
-    var kb7Label = el("label", "gdevice-name", "KB7");
-    kb7Label.htmlFor = "gp-kb7";
-    var kb7In = el("select", "binput");
-    kb7In.id = "gp-kb7";
-    kb7In.addEventListener("change", function () {
-      if (ed.draft) {
-        ed.draft.kb7 = choiceKB7(kb7In.value);
-        changed();
+    var placeRows = el("div", "gplaces");
+    devSec.card.appendChild(placeRows);
+    var placeNodes = {}; // by device id
+    var placeShape = null;
+
+    function placeRow(id) {
+      if (placeNodes[id]) {
+        return placeNodes[id];
       }
-    });
-    var editBtn = btn("Edit", "bsmall", function () {
-      if (ed.draft && typeof ed.draft.kb7 === "number" && api.openProfile) {
-        api.openProfile(ed.draft.kb7);
-      }
-    });
-    add(devRow, kb7Label, kb7In, editBtn);
-    devSec.card.appendChild(devRow);
-    var kb7Shape = null;
-    // The other devices: plain rows in the KB7 row's style, the device's
+      var r = { p: null };
+      r.node = el("div", "gplace");
+      r.row = el("div", "row gdevice");
+      r.row.setAttribute("role", "group");
+      r.name = el("span", "gdevice-name");
+      r.what = el("span", "");
+      r.count = el("span", "gcount");
+      r.act = btn("", "bsmall", function () {
+        if (r.p && typeof placeOf(ed.draft, r.p.id) === "number") {
+          askTakeOff(r);
+        } else if (r.p) {
+          putOn(r.p);
+        }
+      });
+      // Edit opens the device's page for this game profile (the KB7's).
+      r.edit = btn("Edit", "bsmall", function () {
+        var n = r.p ? placeOf(ed.draft, r.p.id) : null;
+        if (typeof n === "number" && api.openProfile) {
+          api.openProfile(n);
+        }
+      });
+      add(r.row, r.name, r.what, r.count, r.act, r.edit);
+      // Text 11, after Put on with every place in use.
+      r.full = el("p", "note gfull");
+      r.full.setAttribute("role", "status");
+      r.full.hidden = true;
+      add(r.node, r.row, r.full);
+      placeNodes[id] = r;
+      return r;
+    }
+
+    var askDlg = createAskDialog(el);
+    // The other devices: plain rows in the same style, the device's
     // name and then what it does.
     var otherRows = el("div", "gdevices");
     devSec.card.appendChild(otherRows);
@@ -662,44 +820,100 @@
       setText(progErr, [ed.runningError, ed.pickError, ed.fieldErrors.program].filter(Boolean).join("\n"));
     }
 
-    function drawDevices() {
-      var choices = profileChoices(ed.saved.profiles, ed.desktop, ed.saved.taken);
-      var shape = JSON.stringify(choices);
-      if (shape !== kb7Shape) {
-        kb7Shape = shape;
-        fillSelect(kb7In, choices);
-      }
-      var v = choiceValue(ed.draft.kb7);
-      if (kb7In.value !== v) {
-        kb7In.value = v;
-      }
-      var n = ed.draft.kb7;
-      // A slot without a profile gets one when the game is saved; until
-      // then there is nothing to edit.
-      var made = (Array.isArray(ed.saved.profiles) ? ed.saved.profiles : []).some(function (p) {
+    // made says whether the KB7 has a profile at place n now: a place put
+    // on gets one when the game profile is saved, and until then there is
+    // nothing to edit.
+    function made(n) {
+      return typeof n === "number" && (Array.isArray(ed.saved.profiles) ? ed.saved.profiles : []).some(function (p) {
         return p && p.number === n;
       });
-      editBtn.hidden = typeof n !== "number" || !made;
-      if (typeof n === "number") {
-        var label = "Profile " + (n + 1);
-        choices.forEach(function (c) {
-          if (c.value === String(n)) {
-            label = c.label;
-          }
-        });
-        editBtn.setAttribute("aria-label", "Edit " + label);
+    }
+
+    function drawPlaces() {
+      // Without the KB7 in the sidebar Commander answers no places, so it
+      // has no row; the place the game profile names stays in the draft and
+      // is saved back as it is, and a new game profile names none.
+      var list = placesOf(ed.saved);
+      // The default profile is on every device, and a new game profile is
+      // put on as "Make a profile" says: neither has a choice here.
+      var choose = !ed.desktop && ed.id !== "";
+      var nodes = list.map(function (p) {
+        var r = placeRow(p.id);
+        r.p = p;
+        var n = placeOf(ed.draft, p.id);
+        var on = typeof n === "number";
+        var text = on ? ownLine(p.name) : defaultLine(p.name, deskName());
+        var at = text.indexOf(" \u00b7 ");
+        setText(r.name, text.slice(0, at));
+        setText(r.what, text.slice(at + 1));
+        setText(r.count, inUseLine(inUse(p, on), p.max));
+        r.row.setAttribute("aria-label", p.name);
+        var act = on ? takeOffText(p.name) : putOnText(p.name);
+        if (r.act.textContent !== act) {
+          r.act.textContent = act;
+        }
+        r.act.hidden = !choose;
+        if (ed.saving || ed.deleting || ed.making) {
+          r.act.setAttribute("aria-disabled", "true");
+        } else {
+          r.act.removeAttribute("aria-disabled");
+        }
+        r.edit.hidden = p.id !== "kb7" || !on || ed.id === "" || !made(n);
+        setText(r.full, choose && !on && ed.fullAt === p.id ? fullLine(p.name, p.max) : "");
+        return r.node;
+      });
+      var shape = list.map(function (p) {
+        return p.id;
+      }).join(" ");
+      if (shape !== placeShape) {
+        placeShape = shape;
+        placeRows.replaceChildren.apply(placeRows, nodes);
       }
+      placeRows.hidden = list.length === 0;
+      return list.length;
+    }
+
+    // putOn puts the game profile on device p in the draft: on the place it
+    // has saved while that is free, else the lowest free one. With every
+    // place in use the row says so (text 11) and nothing else changes.
+    function putOn(p) {
+      if (!ed.draft || ed.saving || ed.deleting || ed.making) {
+        return;
+      }
+      var n = freePlace(p, placeOf(draftOf(ed.saved), p.id));
+      if (n === null) {
+        ed.fullAt = p.id;
+        draw();
+        return;
+      }
+      setPlace(ed.draft, p.id, n);
+      changed();
+    }
+
+    // askTakeOff asks text 12 before the game profile is taken off the
+    // device of row r in the draft; Save then does it, as any change.
+    function askTakeOff(r) {
+      if (!ed.draft || ed.saving || ed.deleting || ed.making) {
+        return;
+      }
+      var p = r.p;
+      askDlg.open(takeOffQuestion(savedName(), p.name, deskName()), takeOffText(p.name), r.act, function () {
+        if (ed.draft) {
+          setPlace(ed.draft, p.id, null);
+          changed();
+        }
+      });
+    }
+
+    function drawDevices() {
+      var holders = drawPlaces();
       var listed = typeof api.listed === "function" ? api.listed : function () {
         return false;
       };
-      // Without the KB7 in the sidebar its row is not shown; the profile
-      // the game profile names stays in the draft and is saved back as it
-      // is, and a new game profile names none.
-      devRow.hidden = !listed("kb7");
       var rows = deviceRows(ed.saved, ed.desktop, listed).map(function (row) {
         return namedDesktop(row, deskName());
       });
-      devSec.node.hidden = devRow.hidden && rows.length === 0;
+      devSec.node.hidden = holders === 0 && rows.length === 0;
       var shape = JSON.stringify(rows);
       if (shape !== otherShape) {
         otherShape = shape;
@@ -807,7 +1021,9 @@
         // no program ends.
         var ends = ed.desktop || !!ed.draft.program;
         setText(endLine, !ends ? "" : ed.desktop ? DEFAULT_LINE : namedDesktop("When the program ends: back to Desktop.", deskName()));
-        defaultBtn.hidden = !canBeDefault(ed.saved, ed.id);
+        // Only a game profile on the KB7 can be the default profile; off it,
+        // the row above offers to put it on.
+        defaultBtn.hidden = !canBeDefault(ed.saved, ed.id) || typeof ed.draft.kb7 !== "number";
         if (ed.making) {
           defaultBtn.setAttribute("aria-disabled", "true");
           defaultAskGo.setAttribute("aria-busy", "true");
@@ -845,6 +1061,7 @@
       ed.barError = "";
       ed.fieldErrors = {};
       ed.deleteNote = "";
+      ed.fullAt = "";
       draw();
     }
 
@@ -865,6 +1082,13 @@
         var wasDirty = isDirty();
         if (!Array.isArray(res.profiles)) {
           res.profiles = [];
+        }
+        // A new game profile is on the KB7 when a place is free ("Make a
+        // profile"): its page shows it as it will be saved.
+        if (ed.id === "") {
+          placesOf(res).forEach(function (p) {
+            setPlace(res, p.id, freePlace(p, null));
+          });
         }
         ed.loadError = "";
         ed.saved = res;
@@ -942,6 +1166,7 @@
       ed.fieldErrors = {};
       ed.changed = false;
       ed.askingDefault = false;
+      ed.fullAt = "";
       ed.deleteNote = "";
       ed.pickError = "";
       ed.kept = null;

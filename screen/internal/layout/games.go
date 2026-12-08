@@ -27,7 +27,7 @@ type Game struct {
 	// for the default profile, and for a game profile that is only switched to by hand:
 	// by a button's step or from a device.
 	Program string
-	KB7     *byte // KB7 profile 0-4; nil = don't switch
+	KB7     *byte // KB7 profile 0-4; nil = not on the KB7, which then shows the default profile's
 	Order   int   // place among the games: lower first, 0 (not given) before all
 }
 
@@ -319,16 +319,23 @@ func StartOrder(prev []string, running map[string]bool, games []Game) []string {
 }
 
 // Choose returns the KB7 profile to show and the game that decided it
-// (nil for Desktop): the first program in order whose game has KB7 set.
+// (nil for Desktop): the game of the first program in order that a game
+// has, on its own KB7 profile, or on the default profile's when it is not
+// on the KB7 (docs/design/one-profile.md: a profile that is not on a
+// device uses the default profile's there).
 func (c *Config) Choose(order []string) (profile byte, g *Game) {
 	for _, p := range order {
 		if p == "" {
 			continue // a game without a program is switched to by hand only
 		}
 		for i := range c.Games {
-			if c.Games[i].Program == p && c.Games[i].KB7 != nil {
+			if c.Games[i].Program != p {
+				continue
+			}
+			if c.Games[i].KB7 != nil {
 				return *c.Games[i].KB7, &c.Games[i]
 			}
+			return c.DesktopProfile(), &c.Games[i]
 		}
 	}
 	return c.DesktopProfile(), nil

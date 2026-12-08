@@ -68,8 +68,10 @@ var (
 // its file. A new game is placed after the games there are (its order).
 //
 // On the KB7 a game profile's settings move with it: a game profile put on
-// another profile takes its KB7 file along. A game profile put on the KB7
-// without a KB7 file gets an empty one, unless g.NoLayout. A rename changes
+// another profile takes its KB7 file along, and one taken off the KB7 (KB7
+// nil) keeps it, unused, until it is put on again. A game profile put on the
+// KB7 without a KB7 file gets a copy of the default profile's, unless
+// g.NoLayout. The default profile cannot be taken off. A rename changes
 // every "Switch game profile" step that names the old name to the new one,
 // in the KB7's files (unless g.NoLayout) and the DisplayPad's (unless
 // g.NoPad). The change is an Apply when a KB7 profile changes, its name on
@@ -151,8 +153,11 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 	var writes []Write
 	// A game profile put on the KB7 without a KB7 file gets one, written
 	// first: should the save stop after it, it is a file that no game
-	// profile uses, which is kept and not used. A new game profile starts
-	// as a copy of the default profile's; any other gets an empty one.
+	// profile uses, which is kept and not used. It is a copy of the default
+	// profile's (empty when that has none), for a new game profile and for
+	// one put on the KB7 without settings kept from before. A game profile
+	// taken off the KB7 keeps its file, so putting it on again brings its
+	// settings back as they were.
 	abs := filepath.Join(v.abs, filepath.FromSlash(rel))
 	if g.KB7 != nil && !g.NoLayout && !v.cfg.Legacy {
 		kb7rel := layout.KB7FileOf(&layout.Game{File: abs})
@@ -161,10 +166,8 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 			if err != nil {
 				return "", Result{}, err
 			}
-			if id == "" {
-				if data, err = v.defaultKB7(data); err != nil {
-					return "", Result{}, err
-				}
+			if data, err = v.defaultKB7(data); err != nil {
+				return "", Result{}, err
 			}
 			writes = append(writes, Write{Rel: kb7rel, Data: data})
 		} else if err != nil {

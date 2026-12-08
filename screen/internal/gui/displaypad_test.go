@@ -27,7 +27,7 @@ var padTexts = []string{
 	`"No buttons of its own yet. The DisplayPad shows Desktop's buttons while this game profile is active."`,
 }
 
-// gameDeviceRows are the rows under the KB7's on a game profile's page, as
+// gameDeviceRows are the rows under the places rows on a game profile's page, as
 // approved on 2026-12-02 (the one for Desktop without
 // buttons in docs/design/switching-game-profiles.md).
 var gameDeviceRows = []string{
@@ -40,7 +40,7 @@ var gameDeviceRows = []string{
 // TestGameProfileDeviceRows: the DisplayPad's row for every game profile,
 // Desktop's saying its own buttons (Desktop always shows its own), the
 // G703's for every one, each only while the sidebar lists the device, as
-// plain rows in the KB7 row's style.
+// plain rows in the style of the rows above them.
 func TestGameProfileDeviceRows(t *testing.T) {
 	js := page(t, "games.js")
 	for _, want := range gameDeviceRows {
@@ -61,7 +61,7 @@ func TestGameProfileDeviceRows(t *testing.T) {
 		}
 	}
 	// No new controls: the rows are text only.
-	rows := js[strings.Index(js, "function deviceRows("):strings.Index(js, "function choiceValue(")]
+	rows := js[strings.Index(js, "function deviceRows("):strings.Index(js, "function namedDesktop(")]
 	for _, control := range []string{`"select"`, `"button"`, `"input"`} {
 		if strings.Contains(rows, control) {
 			t.Errorf("the device rows make a %s", control)

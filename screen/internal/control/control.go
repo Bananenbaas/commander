@@ -597,6 +597,10 @@ type kb7Info struct {
 	// ScreenOffAfter is the saved screen timeout in minutes; 0 when none
 	// is saved and the KB7 is left as it is.
 	ScreenOffAfter int `json:"screenOffAfter"`
+	// Places is how many game profiles the KB7 holds, and InUse how many
+	// are on it, for the count on its page (docs/design/one-profile.md).
+	Places int `json:"places"`
+	InUse  int `json:"inUse"`
 }
 
 type profileInfo struct {
@@ -814,6 +818,8 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		// By slot, as the keyboard has them; the folder lists them by file name.
 		sort.SliceStable(out.Profiles, func(i, j int) bool { return out.Profiles[i].Number < out.Profiles[j].Number })
 		out.KB7.ScreenOffAfter = cfg.KB7.ScreenOffAfter
+		p := s.kb7PlacesOf(cfg, nil)
+		out.KB7.Places, out.KB7.InUse = p.Max, len(p.Taken)
 	}
 	for _, g := range cfg.Games {
 		gi := gameInfo{ID: gameID(cfg, g), Name: g.Name, Program: g.Program, File: g.File}

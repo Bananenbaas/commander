@@ -1,12 +1,8 @@
 # One profile on every device
 
-Status: approved. Steps 2 and 3 of "Order of building" are built, and of
-step 4 the default profile (points 5 and 6 of the model, for the KB7 and the
-DisplayPad as they are today) and "Deleting and loading" (the delete with
-its box, and loading a kept profile under New; see "As built"). The rest of
-step 4 (on and off a device, the count) and step 5 are not. The
-KB7 and the DisplayPad come first; the G703 as a device that holds
-profiles is a later round.
+Status: approved. Steps 2, 3 and 4 of "Order of building" are built for the
+KB7 and the DisplayPad (see "As built"); step 5 is not. The G703 as a
+device that holds profiles is a later round.
 
 ## The problem
 
@@ -220,9 +216,9 @@ window:
 
 ## As built
 
-Steps 2 and 3, the files and one name, and of step 4 the default profile and
-deleting and loading. Of the texts, 1 to 5 and 13 to 17 are in the window;
-the others wait for the rest of step 4.
+Steps 2, 3 and 4: the files, one name, the default profile, deleting and
+loading, and one place for each profile on a device. Texts 1 to 17 are in
+the window.
 
 ### The files
 
@@ -273,8 +269,9 @@ short name (its layout was called StarCitizen too), DayZ got
   Apply; of one that is not on the KB7 it writes nothing to the keyboard.
 - The KB7's Profile tab has no name field. The names in the window, the
   KB7's chips included, are the game profiles' names.
-- The KB7 choice on a game profile's page shows the slots of other game
-  profiles and does not let them be chosen; the store refuses them too.
+- Two game profiles never have the same place on the KB7; the store
+  refuses a place another game profile has (see "One place for each
+  profile").
 - A rename changes every "Switch game profile" step that names the old name,
   in the KB7's and the DisplayPad's files. Steps are still matched by name,
   without regard to case.
@@ -293,8 +290,8 @@ Differences from the text above:
 - A game profile without a program can only be made by the rewrite and by
   Duplicate and New on the KB7's page; New in the sidebar still asks for a
   program.
-- A game profile on "(don't switch)" keeps the behavior of today until
-  step 4.
+- A game profile on "(don't switch)" kept the behavior of before until
+  step 4, which made it a game profile that is not on the KB7.
 
 ### The default profile
 
@@ -314,8 +311,8 @@ Differences from the text above:
   is not used. The choice is written first and the game file after it, so
   the folder means the same at either point.
 - The default profile of before becomes an ordinary game profile without a
-  program: it can be deleted, given a program, or taken off the KB7 with
-  "(don't switch)". `games/desktop.toml` that is not the default profile is an
+  program: it can be deleted, given a program, or taken off the KB7.
+  `games/desktop.toml` that is not the default profile is an
   ordinary game file; without a name it is still called Desktop.
 - The default profile cannot be deleted; the refusal names it ("Star Citizen
   cannot be deleted.").
@@ -332,8 +329,8 @@ Differences from the text above:
   they did for a renamed Desktop.
 - A new game profile on the KB7, from New in the sidebar or New on the
   KB7's page, gets a copy of the default profile's KB7 file (empty when the
-  default profile has none). A game profile put on the KB7 later without a
-  file of its own still gets an empty one until the rest of step 4.
+  default profile has none), and so does a game profile put on the KB7
+  later without a file of its own (see "One place for each profile").
 - The DisplayPad shows the default profile's buttons when no game runs and
   for a game profile without buttons of its own; Desktop, once ordinary,
   shows its own buttons, or the default profile's while it has none. Nothing
@@ -341,10 +338,12 @@ Differences from the text above:
 - The default profile is chosen only among game profiles on the KB7, so with
   the KB7 switched off or never seen only a game profile that still names a
   KB7 profile can become the default profile.
-- Still open for the rest of step 4: on a game profile that is not on the
-  KB7 the button is hidden without a word. With profiles put on and taken
-  off a device, the page has to say why the button is missing or offer the
-  way to it; that needs a text of its own.
+- On a game profile that is not on the KB7 the button is hidden. That was
+  open until the rest of step 4; it is settled without a text of its own:
+  the KB7's row right above it says "KB7 · {default}'s profile" and offers
+  "Put on the KB7", which is the way to it. A game profile taken off in
+  the page and not saved yet has no button either. The store keeps its
+  rule: the default profile is on the KB7.
 
 ### Deleting and loading
 
@@ -407,7 +406,8 @@ Differences from the text above:
   - on the KB7, as the table above says, gives it a free place: the KB7
     profile it had when that is free, else the lowest free one, else it is
     not on the KB7 with its KB7 file kept. A game profile on the KB7 without
-    a KB7 file gets an empty one, as a save gives. In a folder whose layouts
+    a KB7 file gets a copy of the default profile's, as a save gives (an
+    empty one before step 4 was finished). In a folder whose layouts
     are still in its root (the KB7 switched off since before the rewrite) it
     keeps the profile it had when that is free, and is otherwise not on the
     KB7;
@@ -427,4 +427,67 @@ Differences from the text above:
 - Not done here: a deleted game profile's files elsewhere (pictures,
   symbols, fonts) stay where they are, shared as before; a kept game profile
   cannot be deleted from the window, only by removing its folder.
+
+### One place for each profile
+
+- **The rows.** On a game profile's page, "What each device does" starts
+  with a row for each device that holds game profiles, then the
+  DisplayPad's and the G703's rows as before. A device module says how many
+  game profiles it holds in `module.Info.Places` (the KB7: 5, the
+  DisplayPad: 0). The `gameProfile` answer has `places`: per device its id,
+  its name as the sidebar shows it, `max`, and `taken`, the places the other
+  game profiles are on. The window builds the row from that alone and
+  writes no device's name into a text. Today only the KB7 has a row: a
+  module with places has no part of a game file yet that says where a game
+  profile is on it, and gets its row once it has one. Without the KB7 in
+  the window there is no row, as before.
+- **What a row shows.** Text 6 or 7, then text 8 counted with the game
+  profile as the page has it (a profile taken off in the page and not saved
+  yet counts as off), then text 9 or 10, then **Edit** while the game
+  profile is on the KB7 and has a KB7 profile there. The default profile's
+  row has no button: it is on every device. The G703's row keeps saying
+  "G703 · (don't switch)" until the G703 is measured.
+- **Put on.** The game profile gets the place it has saved while that is
+  free, so Take off and Put on before Save change nothing, and otherwise
+  the lowest free place; the user never chooses a number. With every place
+  in use the row shows text 11 under it and nothing else changes; the text
+  goes with the next change of the page. A place another game profile has
+  is refused by the store as before, should the window's view be old.
+- **Take off** asks text 12 in a dialog over the page in the delete
+  dialog's look, labeled by its question, with "Take off the {device}" and
+  "Cancel". The focus starts on Cancel and stays in the dialog; Cancel and
+  Escape close it with nothing changed, and the focus goes back to the
+  row's button, which after a Take off reads "Put on the {device}".
+- **Saving.** Both are changes of the page, as the KB7 choice was: the bar
+  of unsaved changes, Save or Discard, the version check and the refusals
+  of a save, and Commander then puts the change on the keyboard (an
+  Apply). No call is new; `saveGameProfile` sends the place in `kb7`, null
+  for off the KB7.
+- **The files.** Taken off, the game file loses `[devices] kb7`; its file
+  in `kb7/profiles/` stays as it is and no game profile uses it, so its
+  place is free and Put on finds the file again, byte for byte. Put on
+  without such a file writes a copy of the default profile's (empty when
+  that has none) first, then the game file; loading a kept game profile
+  does the same. The form of the files did not change: a game file with
+  `[devices] kb7 = <n>` is on the KB7 at place n, one without it is not on
+  the KB7, in folders of every earlier version, and loading writes nothing.
+- **The keyboard.** A game profile that is not on the KB7 shows the default
+  profile there while it is active: when its program is the one started
+  last (`layout.Config.Choose` returns the default profile's place and the
+  game profile), and when it is switched to by hand or by a button's step.
+  Before, the running games decided and the keyboard stayed where it was.
+  The end of such a game's program is marked in the trace too, since it
+  can now cause a switch.
+- **New.** The page of New shows the row as the game profile will be
+  saved: text 6 with the count when a place is free (it is put on the
+  lowest), text 7 when none is. It has no button, as "Make a profile" gives
+  no choice; once saved, its own page has the button.
+- **The KB7's page** lists the game profiles on the KB7 as before, without
+  the place number on the chips, with text 8 under them (the state's
+  `kb7.places` and `kb7.inUse`). The Profile tab lost the card "Profile"
+  with "Slot 3 of 5" and "Used by: ..." or "No game profile uses this
+  profile.": every KB7 profile is one game profile's, named on its chip.
+  With all five in use **+** is not shown and Duplicate keeps its line of
+  before, "The KB7 has five profiles and all five are in use.", a text from
+  before this design that names the KB7.
 

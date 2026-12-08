@@ -179,9 +179,9 @@ func (l *loop) idle(ctx context.Context, d time.Duration) {
 
 // noteStarts sets the states of the kb7 profile of every game whose program
 // was not running at the last poll and is now (or is at the first poll) to
-// their start values, and marks in the trace the program of a game with a kb7
-// profile that was running at the last poll and is not now; only such a game
-// can cause a switch.
+// their start values, and marks in the trace the program of a game that was
+// running at the last poll and is not now: its end can cause a switch, also
+// for a game that is not on the KB7, which has the default profile there.
 func (l *loop) noteStarts(running map[string]bool) {
 	for _, g := range l.cfg.Games {
 		n := g.Program
@@ -190,7 +190,7 @@ func (l *loop) noteStarts(running map[string]bool) {
 		}
 		if !running[n] && l.wasRunning[n] {
 			l.wasRunning[n] = false // marked once, also when two games share it
-			if g.KB7 != nil {
+			if n != "" {
 				l.ended, l.endedAt = n, l.now()
 				l.trace.Mark(fmt.Sprintf("program %s ended", n))
 			}

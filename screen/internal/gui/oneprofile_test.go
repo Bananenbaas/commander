@@ -35,27 +35,9 @@ func TestShortNameField(t *testing.T) {
 	}
 }
 
-// TestTakenSlotsCannotBeChosen: a KB7 profile that another game profile is
-// on shows in the KB7's choice, by that game profile's name, and cannot be
-// chosen.
-func TestTakenSlotsCannotBeChosen(t *testing.T) {
-	js := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")
-	for _, want := range []string{
-		"function profileChoices(profiles, desktop, taken) {",
-		`label: (str(p.name) || "Profile " + (p.number + 1)) + " (slot " + (p.number + 1) + ")", disabled: !!held[p.number] });`,
-		`label: "New profile (slot " + (n + 1) + ")", disabled: !!held[n] });`,
-		"o.disabled = !!c.disabled;",
-		"var choices = profileChoices(ed.saved.profiles, ed.desktop, ed.saved.taken);",
-	} {
-		if !strings.Contains(js, want) {
-			t.Errorf("games.js lacks %s", want)
-		}
-	}
-}
-
 // TestDefaultProfileTexts: texts 3, 4 and 5 of docs/design/one-profile.md, as
 // approved: the line on the default profile's page, the button on any other
-// saved game profile's page that is on the KB7, and the question before it
+// saved game profile's page that is on the KB7 (in the draft too), and the question before it
 // with the window's Cancel. The question names the game profile and the
 // default profile, and the call it makes is setDefaultProfile.
 func TestDefaultProfileTexts(t *testing.T) {
@@ -69,7 +51,7 @@ func TestDefaultProfileTexts(t *testing.T) {
 		`var defaultAskCancel = btn("Cancel", "btn", function () {`,
 		`setText(defaultAskText, defaultQuestion(savedName(), deskName()));`,
 		`return id !== "" && id !== "desktop" && !!res && typeof res.kb7 === "number";`,
-		`defaultBtn.hidden = !canBeDefault(ed.saved, ed.id);`,
+		`defaultBtn.hidden = !canBeDefault(ed.saved, ed.id) || typeof ed.draft.kb7 !== "number";`,
 		`api.call("setDefaultProfile", { id: ed.id, version: str(ed.saved.version) })`,
 		`api.onSaved(oldId, "desktop");`,
 		// The rows that fall back to the default profile name it.
@@ -97,7 +79,7 @@ func TestProfileTabHasNoName(t *testing.T) {
 			t.Errorf("profile.js still has %q", gone)
 		}
 	}
-	for _, want := range []string{"add(form, aboutSec.node, acts, dupNote, deleteNote);", "function isDirty() {\n      return false;\n    }"} {
+	for _, want := range []string{"add(form, acts, dupNote, deleteNote);", "function isDirty() {\n      return false;\n    }"} {
 		if !strings.Contains(strings.ReplaceAll(js, "\r\n", "\n"), want) {
 			t.Errorf("profile.js lacks %s", want)
 		}

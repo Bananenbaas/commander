@@ -87,8 +87,10 @@ func TestKB7ShowsOnlyWhileListed(t *testing.T) {
 
 	games := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")
 	for _, want := range []string{
-		`devRow.hidden = !listed("kb7");`,
-		"devSec.node.hidden = devRow.hidden && rows.length === 0;",
+		// Without the KB7 in the window Commander answers no places, so the
+		// page has no row for it.
+		"placeRows.hidden = list.length === 0;",
+		"devSec.node.hidden = holders === 0 && rows.length === 0;",
 		// The KB7 profile a game profile names goes back as it came.
 		"id: ed.id, version: str(ed.saved.version), name: sent.name, shortName: sent.shortName, program: sent.program, kb7: sent.kb7",
 		`kb7: res && typeof res.kb7 === "number" ? res.kb7 : null`,

@@ -76,6 +76,16 @@ var wantProfiles = []any{
 	map[string]any{"number": float64(1), "name": "Star Citizen"},
 }
 
+// wantPlaces is the KB7's entry of a gameProfile answer: five places, with
+// the other game profiles on taken.
+func wantPlaces(taken ...float64) []any {
+	list := []any{}
+	for _, n := range taken {
+		list = append(list, n)
+	}
+	return []any{map[string]any{"id": "kb7", "name": "KB7", "max": float64(5), "taken": list}}
+}
+
 // Before the first save the window shows the folder as that save will
 // write it: Desktop with a file of its own, whose short name keeps the name
 // the KB7 showed.
@@ -90,7 +100,8 @@ func TestGameProfileDesktopWithoutFile(t *testing.T) {
 	want := map[string]any{
 		"id": "desktop", "file": "games/desktop.toml", "version": store.Version(data), "name": "Desktop", "shortName": "Desk", "program": "",
 		"kb7": float64(0), "desktop": true, "profiles": wantProfiles,
-		"taken": []any{map[string]any{"number": float64(1), "name": "Star Citizen"}},
+		"taken":  []any{map[string]any{"number": float64(1), "name": "Star Citizen"}},
+		"places": wantPlaces(1),
 	}
 	if !reflect.DeepEqual(m, want) {
 		t.Errorf("got  %v\nwant %v", m, want)
@@ -117,7 +128,8 @@ func TestGameProfileFile(t *testing.T) {
 	want := map[string]any{
 		"id": "games/sc.toml", "file": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml"),
 		"name": "Star Citizen", "shortName": "", "program": "StarCitizen.exe", "kb7": float64(1), "desktop": false, "profiles": wantProfiles,
-		"taken": []any{map[string]any{"number": float64(0), "name": "Desktop"}},
+		"taken":  []any{map[string]any{"number": float64(0), "name": "Desktop"}},
+		"places": wantPlaces(0),
 	}
 	if !reflect.DeepEqual(m, want) {
 		t.Errorf("got  %v\nwant %v", m, want)
@@ -164,7 +176,8 @@ func TestGameProfileNew(t *testing.T) {
 	want := map[string]any{
 		"id": "", "file": "", "version": "", "name": "", "shortName": "", "program": "",
 		"kb7": nil, "desktop": false, "profiles": wantProfiles,
-		"taken": []any{map[string]any{"number": float64(0), "name": "Desktop"}, map[string]any{"number": float64(1), "name": "Star Citizen"}},
+		"taken":  []any{map[string]any{"number": float64(0), "name": "Desktop"}, map[string]any{"number": float64(1), "name": "Star Citizen"}},
+		"places": wantPlaces(0, 1),
 	}
 	if !reflect.DeepEqual(m, want) {
 		t.Errorf("got  %v\nwant %v", m, want)

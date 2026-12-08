@@ -3,8 +3,8 @@
 
 // The KB7 page's Mixer and Profile tabs: the volumes the keyboard's mixer
 // page follows, read every second while the tab shows, and the profile's
-// slot, the game profiles that use it, Duplicate and Delete. The name on
-// the keyboard is the game profile's, set on its page. Built with
+// Duplicate and Delete. The name on the keyboard is the game profile's,
+// set on its page, and so is whether it is on the KB7. Built with
 // createElement and textContent only.
 
 (function () {
@@ -37,20 +37,6 @@
     }).concat(progs.filter(function (p) {
       return !p.active;
     }));
-  }
-
-  function slotLine(n) {
-    return "Slot " + (n + 1) + " of 5";
-  }
-
-  function usedByLine(names) {
-    var list = (Array.isArray(names) ? names : []).filter(function (n) {
-      return typeof n === "string" && n;
-    });
-    if (list.length === 0) {
-      return "No game profile uses this profile.";
-    }
-    return "Used by: " + list.join(", ");
   }
 
   // changeLine is the line after a change that went through. While
@@ -102,8 +88,6 @@
   var logic = {
     level: level,
     orderPrograms: orderPrograms,
-    slotLine: slotLine,
-    usedByLine: usedByLine,
     duplicateNotes: duplicateNotes,
     deleteNotes: deleteNotes,
     refusal: refusal
@@ -296,14 +280,6 @@
       }
     }
 
-    function section(title) {
-      var sec = el("section", "section");
-      sec.appendChild(el("h2", "", title));
-      var card = el("div", "card");
-      sec.appendChild(card);
-      return { node: sec, card: card };
-    }
-
     // Nodes, made once and kept: a redraw only changes them, so the name
     // being typed keeps its focus and text.
 
@@ -322,11 +298,6 @@
 
     var form = el("div", "pform");
 
-    var aboutSec = section("Profile");
-    var slot = el("p", "pline");
-    var users = el("p", "pline");
-    add(aboutSec.card, slot, users);
-
     var acts = el("div", "row pacts");
     var dupBtn = btn("Duplicate", "btn", function () {
       duplicate();
@@ -344,7 +315,10 @@
     var deleteNote = el("p", "note error");
     deleteNote.hidden = true;
 
-    add(form, aboutSec.node, acts, dupNote, deleteNote);
+    // A KB7 profile is one game profile's place on the KB7: its name, and the
+    // count of places in use beside the chips, say what the card "Profile"
+    // with its slot and its users said before.
+    add(form, acts, dupNote, deleteNote);
     add(node, bar, problem, form);
 
     // Drawing
@@ -369,8 +343,6 @@
       var ready = !!ed.saved;
       form.hidden = !ready;
       if (ready) {
-        setText(slot, slotLine(ed.profile));
-        setText(users, usedByLine(ed.saved.usedBy));
         var full = !ed.saved.canDuplicate;
         busy(dupBtn, ed.duplicating, "Duplicate", "Duplicating");
         if (full && !ed.duplicating) {

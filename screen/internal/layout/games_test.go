@@ -273,8 +273,10 @@ func TestChoose(t *testing.T) {
 	}{
 		{"nothing running", nil, 0, nil},
 		{"most recent game with a profile", []string{"c.exe", "a.exe"}, 3, &g[2]},
-		{"game without kb7 does not switch", []string{"b.exe", "a.exe"}, 2, &g[0]},
-		{"only a game without kb7", []string{"b.exe"}, 0, nil},
+		// A game profile that is not on the KB7 shows the default profile's,
+		// also over a game started before it that is on the KB7.
+		{"game without kb7 shows the default profile", []string{"b.exe", "a.exe"}, 0, &g[1]},
+		{"only a game without kb7", []string{"b.exe"}, 0, &g[1]},
 	}
 	for _, tc := range tests {
 		p, got := c.Choose(tc.order)

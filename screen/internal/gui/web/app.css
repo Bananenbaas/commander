@@ -448,12 +448,8 @@ h1 {
   white-space: nowrap;
 }
 
-.chip .slot {
-  margin-left: 8px;
-  font: 12px var(--sans);
-  text-transform: none;
-  opacity: 0.75;
-}
+/* The count of the KB7's places in use, under its chips. */
+.kb7count { margin: var(--s2) 0 0; }
 
 button.chip:hover { color: var(--text); }
 
@@ -2312,6 +2308,15 @@ button.chip:hover { color: var(--text); }
 }
 
 .gdevices .gdevice { margin-top: var(--s3); }
+
+/* A device that holds game profiles: whether this one is on it, the count
+   of its places in use, and the button that puts it on or takes it off. */
+.gplace + .gplace { margin-top: var(--s3); }
+.gcount {
+  font-size: var(--t-note);
+  color: var(--text-muted);
+}
+.gplace .gfull { margin: var(--s2) 0 0; }
 
 .gline {
   margin: var(--s3) 0 0;
