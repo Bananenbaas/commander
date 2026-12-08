@@ -1361,7 +1361,14 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 		})
 		return
 	}
-	s.start(ctx, r.cfg, errMsg, r.summary, false, false)
+	// The keyboard is away while the new loop opens it, as after a reload:
+	// when it was in use before the Apply, the state says so until the loop
+	// reports it back.
+	away := s.resume != nil
+	if away {
+		s.reloadAt = s.now()
+	}
+	s.start(ctx, r.cfg, errMsg, r.summary, false, away)
 }
 
 // jobOf returns the work for the defaults that request o asks for.

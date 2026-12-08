@@ -252,6 +252,26 @@ func TestReloadEndsWhenServeStops(t *testing.T) {
 	}
 }
 
+// After an Apply the keyboard is away while the new loop opens it, as after
+// a reload: the state says so until the loop reports it back.
+func TestApplyOfAKeyboardInUseSaysItIsAwayUntilItIsBack(t *testing.T) {
+	f := newFake()
+	h := newHandLoop()
+	s := startInUse(t, f, h, nil)
+	s.Apply()
+	eventually(t, "the loop started again", func() bool {
+		return h.nStarts() == 2 && f.last().Phase == Running && f.last().Run.Waiting == "keyboard"
+	})
+	if st := f.last(); !st.Reloading {
+		t.Fatalf("state %+v after the Apply, want Reloading until the keyboard is back", st)
+	}
+	h.report(inUse)
+	eventually(t, "the keyboard back", func() bool { return f.last().Run == inUse })
+	if st := f.last(); st.Reloading {
+		t.Fatalf("state %+v once the keyboard is back, want Reloading ended", st)
+	}
+}
+
 func TestApplyDuringAReloadEndsIt(t *testing.T) {
 	f := newFake()
 	h := newHandLoop()

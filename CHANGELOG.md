@@ -108,6 +108,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   program, switched to by hand; Delete there deletes it.
 - A "Switch game profile" step follows a rename of the game profile it
   names.
+- The dialog "Working on the KB7" stays until the keyboard is back after a
+  save to it. Before, it closed when the save ended and the KB7 showed as
+  not connected for a moment.
 - With the window open, Windows no longer shows a notification for every
   save to the KB7 or reload that worked. The window shows the work itself,
   as it does for the G703 and the DisplayPad. Notifications about something
