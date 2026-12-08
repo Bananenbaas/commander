@@ -800,9 +800,9 @@ every card of fields.
   System volume and Programs, each with its heading and a row per volume.
   The tab was one card with the two as groups in it.
 - KB7, Profile. One card: Slot, Used by, and at its foot Duplicate with
-  Delete at the card's right edge. The line of a duplicate, the question
-  before a delete and the line of a delete stand under them in the card,
-  where they stood under it.
+  Delete at the card's right edge. The line of a duplicate and the line of
+  a delete stand under them in the card, where they stood under it. The
+  question before a delete is the dialog of the game profile's delete.
 - KB7, Screen. One card: the choice, its explanation, and the line after a
   save, which stood under the card.
 - KB7, Defaults. The Defaults card holds its two lines, Restore default
@@ -833,8 +833,8 @@ Where it differs from the text above:
   Brightness are one row each beside a card several times as high, and
   Default DPI beside Report rate leaves its choice of up to five levels
   too narrow at 1150 px, so it would wrap. They stand under each other.
-- The questions before Delete, Restore default settings, saving the
-  defaults again and Factory reset keep their look, a box in the accent
+- The questions before Restore default settings, saving the defaults
+  again and Factory reset keep their look, a box in the accent
   color with the two answers, in the card of what they ask about.
 - "Save the KB7 as it is now as its default settings" keeps the look of a
   link, as "Hide button settings" on the Buttons tab: something done
@@ -864,9 +864,9 @@ a card.
 - From step 7: at 1600 px these tabs use 760 px and leave the rest of the
   width empty, as before. Using it needs cards beside each other, which
   none of them has the content for (see step 7).
-- From step 7: the questions of the Profile and Defaults tabs stay boxes
-  in their card. If the delete of a game profile becomes a dialog over the
-  page, whether these follow is a choice of its own.
+- From step 7: the questions of the Defaults tabs stay boxes in their
+  card. The delete of a game profile is a dialog over the page; whether
+  these follow is a choice of its own.
 - From step 7: while the G703's settings cannot be read, the Pointer tab
   shows nothing under the line that says so; before, it showed an empty
   card.
