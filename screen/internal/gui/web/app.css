@@ -2522,8 +2522,10 @@ button.chip:hover { color: var(--text); }
 .main > .mpedit:has(.mpwork):has(~ .savebar:not([hidden])) { margin-bottom: var(--s4); }
 
 /* The notice strip about the Windows service, above the tools: its two
-   sentences on the left, its button on the right. */
-.mpwork > .mpservice {
+   sentences on the left, its button on the right. The DisplayPad's page
+   has the same strip on top of every tab. */
+.mpwork > .mpservice,
+.dpage > .tabpanel > .mpservice {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -2535,7 +2537,8 @@ button.chip:hover { color: var(--text); }
 .mpservice > .note { grid-column: 1; margin: 0; }
 .mpservice > .row { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
 
-.mpwork > .mpserviceoff {
+.mpwork > .mpserviceoff,
+.dpage > .tabpanel > .mpserviceoff {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2543,6 +2546,11 @@ button.chip:hover { color: var(--text); }
 }
 
 .mpserviceoff > .pline { margin: 0; }
+
+/* On the DisplayPad's page the strip keeps the room of a card above the
+   tab's content, and the line after a switch stands under the tabs. */
+.dpage > .tabpanel > .mpservice { flex: 0 0 auto; margin: 0 0 var(--card-gap); }
+.dpage > .dpstatus:not([hidden]) { max-width: var(--measure); margin: var(--s3) 0 0; }
 
 /* The stage of the mouse. Its height follows the window's, the same on
    both tabs, so the mouse stands in the same place on each: about 300 px

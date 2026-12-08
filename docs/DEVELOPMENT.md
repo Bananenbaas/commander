@@ -177,7 +177,14 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   thing `commander` tests and changes nothing but that service: no
   settings, no log, no device, no window. A prompt that is refused
   changes nothing. No test reads or switches a real service: the tests
-  use fakes.
+  use fakes. Every device added to Commander names its vendor's background
+  service in the table of `internal/winsvc` (one per device, found with
+  `ForDevice`) and shows the notice about it on its page, in the three
+  states and with the structure the G703 and the DisplayPad have (the note
+  with its button while the service runs, one slim line with the way back
+  while Commander's switch left it off, nothing otherwise). The table has
+  the G703's Logitech LampArray Service and the DisplayPad's Base Camp
+  service.
 - **Device modules**: a device module (`internal/modules/<folder>`) is
   Go in this repository, built in through the one list in
   `screen/cmd/commander/modules.go`; no device code is loaded at run time

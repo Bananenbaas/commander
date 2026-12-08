@@ -119,9 +119,10 @@ func TestServiceCallsKnowOnlyTheTable(t *testing.T) {
 	f := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}}
 	s, _ := serviceService(t, f)
 	for _, args := range []string{
-		``, `{}`, `{"device":"kb7"}`, `{"device":"displaypad"}`, `{"device":""}`,
+		``, `{}`, `{"device":"kb7"}`, `{"device":"DisplayPad"}`, `{"device":""}`,
 		`{"name":"Spooler"}`, `{"device":"Spooler"}`, `{"device":"logi_lamparray_service"}`,
-		`{"device":"g703 "}`, `{bad`,
+		`{"device":"BaseCampService"}`, `{"name":"BaseCampService"}`,
+		`{"device":"g703 "}`, `{"device":"displaypad "}`, `{bad`,
 	} {
 		for _, name := range []string{"service", "switchService"} {
 			a := args
@@ -281,14 +282,109 @@ func TestSwitchServiceOffLeavesTheLampsWhenItMust(t *testing.T) {
 // and nothing is switched.
 func TestServiceCallsNotAvailable(t *testing.T) {
 	s, _, _ := mouseService(t)
-	for name, args := range map[string]string{
-		"service":       `{"device":"g703"}`,
-		"switchService": `{"device":"g703","on":false}`,
-	} {
-		got := call(t, s, name, args)
-		if got["ok"] != false || got["error"] != notAvailableText {
-			t.Errorf("%s: %v", name, got)
+	for _, device := range []string{"g703", "displaypad"} {
+		for name, args := range map[string]string{
+			"service":       `{"device":"` + device + `"}`,
+			"switchService": `{"device":"` + device + `","on":false}`,
+		} {
+			got := call(t, s, name, args)
+			if got["ok"] != false || got["error"] != notAvailableText {
+				t.Errorf("%s %s: %v", name, device, got)
+			}
 		}
+	}
+}
+
+// The service of the DisplayPad in the table.
+const baseCampService = "BaseCampService"
+
+// TestPadServiceStates: the DisplayPad's service is read through the same
+// call and told to the window in the same three states; the window names
+// the device, the table gives the service.
+func TestPadServiceStates(t *testing.T) {
+	for _, c := range []struct {
+		st   winsvc.State
+		err  error
+		want string
+	}{
+		{winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}, nil, "running"},
+		{winsvc.State{Installed: true, Running: true, Start: winsvc.StartManual}, nil, "running"},
+		{winsvc.State{Installed: true, Start: winsvc.StartManual}, nil, "off"},
+		{winsvc.State{Installed: true, Start: winsvc.StartAuto}, nil, "none"},
+		{winsvc.State{Installed: true, Start: winsvc.StartDisabled}, nil, "none"},
+		{winsvc.State{}, nil, "none"},
+		{winsvc.State{Installed: true, Running: true}, errors.New("no access"), "none"},
+	} {
+		f := &fakeServices{state: c.st, stateErr: c.err}
+		s, fm := serviceService(t, f)
+		got := call(t, s, "service", `{"device":"displaypad"}`)
+		want := map[string]any{"ok": true, "device": "displaypad", "service": "BaseCampService", "state": c.want}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v: %v, want %v", c.st, got, want)
+		}
+		if !reflect.DeepEqual(f.reads, []string{baseCampService}) {
+			t.Errorf("read %v", f.reads)
+		}
+		if len(f.switches) != 0 || len(fm.Requests()) != 0 {
+			t.Errorf("the service call switched %v and sent the mouse %d requests", f.switches, len(fm.Requests()))
+		}
+	}
+}
+
+// TestSwitchPadService: the DisplayPad's service is switched off and back
+// on through the same elevated run, with the answers of the G703's, and a
+// switch of it sends the mouse nothing, also while the mouse reads as it
+// did under its own service. A service name in the arguments changes
+// nothing.
+func TestSwitchPadService(t *testing.T) {
+	f := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}}
+	s, fm := serviceService(t, f)
+	got := call(t, s, "switchService", `{"device":"displaypad","name":"Spooler","service":"logi_lamparray_service","on":false}`)
+	if want := map[string]any{"ok": true, "on": false, "state": "off"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("off: %v, want %v", got, want)
+	}
+	got = call(t, s, "switchService", `{"device":"displaypad","on":true}`)
+	if want := map[string]any{"ok": true, "on": true, "state": "running"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("on: %v, want %v", got, want)
+	}
+	if want := []string{"off " + baseCampService, "on " + baseCampService}; !reflect.DeepEqual(f.switches, want) {
+		t.Errorf("switched %v, want %v", f.switches, want)
+	}
+	for _, r := range f.reads {
+		if r != baseCampService {
+			t.Errorf("read %q", r)
+		}
+	}
+	if n := len(fm.Requests()); n != 0 {
+		t.Errorf("the mouse got %d requests after a switch of the DisplayPad's service", n)
+	}
+
+	// Failed or refused: the approved sentences and the state as it is.
+	f.fail = errors.New("the permission prompt was refused")
+	f.state = winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}
+	got = call(t, s, "switchService", `{"device":"displaypad","on":false}`)
+	if want := map[string]any{"ok": false, "error": "The service could not be switched off. Nothing was changed.", "state": "running"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("off failed: %v, want %v", got, want)
+	}
+	f.state = winsvc.State{Installed: true, Start: winsvc.StartManual}
+	got = call(t, s, "switchService", `{"device":"displaypad","on":true}`)
+	if want := map[string]any{"ok": false, "error": "The service could not be switched back on. Nothing was changed.", "state": "off"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("on failed: %v, want %v", got, want)
+	}
+	if n := len(fm.Requests()); n != 0 {
+		t.Errorf("the mouse got %d requests after switches that failed", n)
+	}
+}
+
+// Nothing but the switchService call switches the DisplayPad's service.
+func TestNothingElseSwitchesThePadService(t *testing.T) {
+	f := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}}
+	s, _ := serviceService(t, f)
+	call(t, s, "state", "")
+	call(t, s, "service", `{"device":"displaypad"}`)
+	call(t, s, "service", `{"device":"g703"}`)
+	if len(f.switches) != 0 {
+		t.Fatalf("switched %v without the switchService call", f.switches)
 	}
 }
 

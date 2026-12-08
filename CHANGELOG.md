@@ -66,6 +66,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the program, file or folder chosen in the field, as typing it would;
   Cancel changes nothing. While the dialog is open the button reads
   Choosing, and no other dialog opens.
+- The DisplayPad: every tab of its page says when the Base Camp service
+  runs, a Windows service of Mountain Base Camp that also talks to the
+  DisplayPad, and offers to switch it off after Windows' permission prompt:
+  it stops and no longer starts with Windows. In the same place it can be
+  switched back on. Commander never switches a service by itself.
 
 ### Changed
 - A game profile that is not on the KB7 (before: "(don't switch)") makes

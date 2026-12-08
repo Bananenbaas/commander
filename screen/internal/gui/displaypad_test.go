@@ -3,6 +3,7 @@
 package gui
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 	"unicode"
@@ -25,6 +26,146 @@ var padTexts = []string{
 	`"Could not send the pictures to the DisplayPad. The reason is in the log."`,
 	// Approved 2026-12-02: a game profile without buttons of its own.
 	`"No buttons of its own yet. The DisplayPad shows Desktop's buttons while this game profile is active."`,
+}
+
+// padServiceTexts are the texts about the Base Camp service on the
+// DisplayPad's page, as approved in docs/design/displaypad.md ("The Base
+// Camp service"). "DisplayPad" in them is the device's name as Commander
+// shows it.
+var padServiceTexts = []string{
+	"The Base Camp service is running. It came with Mountain Base Camp and also talks to the DisplayPad, so buttons and pictures can fail.",
+	"Switch the service off",
+	"Windows asks for permission. The service stops and no longer starts with Windows. You need it only to use Base Camp.",
+	"The Base Camp service is off. Commander has the DisplayPad to itself.",
+	"The service could not be switched off. Nothing was changed.",
+	"The Base Camp service is switched off.",
+	"Switch the service back on",
+	"The Base Camp service is on again and starts with Windows.",
+	"The service could not be switched back on. Nothing was changed.",
+}
+
+// TestPadServiceTexts keeps the texts about the Base Camp service, each
+// written once.
+func TestPadServiceTexts(t *testing.T) {
+	for _, text := range padServiceTexts {
+		if got := literals(t, "displaypad.js", text); got != 1 {
+			t.Errorf("displaypad.js has the text %q %d times, want 1", text, got)
+		}
+	}
+}
+
+// TestPadServiceOnThePage keeps where the service shows on the DisplayPad's
+// page and what each state shows, as on the G703's Lighting tab: on top of
+// every tab, before the tab's own content, the note with its button and
+// the sentence under it while the service runs; in the same place one slim
+// line with the way back while it is switched off; nothing otherwise, and
+// nothing while the DisplayPad is not connected (unless Base Camp has it).
+// The lines after a switch are the page's status line under the tabs.
+func TestPadServiceOnThePage(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "displaypad.js"), "\r\n", "\n")
+	fn := regexp.MustCompile(`(?s)\n    function draw\(\) \{\n.*?\n    \}\n`).FindString(js)
+	if fn == "" {
+		t.Fatal("displaypad.js has no function draw()")
+	}
+	order := []string{
+		`kids.push(api.tabBar(DEVICE, TABS, pg.tab, function (id) {`,
+		`var panel = el("div", "tabpanel");`,
+		`var notice = serviceNotice();`,
+		`panel.appendChild(notice);`,
+		`if (pg.tab === "screen") {`,
+		`panel.appendChild(screenPanel);`,
+		`panel.appendChild(chips);`,
+		`kids.push(panel);`,
+		`status.textContent = pg.serviceLine;`,
+		`status.classList.toggle("error", pg.serviceFailed);`,
+		`kids.push(status);`,
+	}
+	at := 0
+	for _, want := range order {
+		i := strings.Index(fn[at:], want)
+		if i < 0 {
+			t.Fatalf("draw lacks %s after the parts before it", want)
+		}
+		at += i + len(want)
+	}
+	notice := regexp.MustCompile(`(?s)\n    function serviceNotice\(\) \{\n.*?\n    \}\n`).FindString(js)
+	for _, want := range []string{
+		`if (!p.connected && !p.baseCamp) {`,
+		`if (pg.service === "running") {`,
+		`return serviceNote();`,
+		`} else if (pg.service === "off") {`,
+		`return serviceOffLine();`,
+	} {
+		if !strings.Contains(notice, want) {
+			t.Errorf("serviceNotice lacks %s", want)
+		}
+	}
+	for _, want := range []string{
+		// The note: the sentence, the button, the sentence under it, with the
+		// G703's classes.
+		`var box = el("div", "card mpservice");`,
+		`row.appendChild(serviceButton("bsmall", SERVICE_OFF, "displaypad:service:off", false));`,
+		`box.appendChild(el("p", "pline", padNamed(SERVICE_RUNNING)));`,
+		`box.appendChild(el("p", "note", SERVICE_OFF_NOTE));`,
+		// Switched off: the line and a small button beside it.
+		`var box = el("div", "card mpservice mpserviceoff");`,
+		`box.appendChild(el("p", "pline", SERVICE_IS_OFF));`,
+		`box.appendChild(serviceButton("bsmall", SERVICE_ON, "displaypad:service:on", true));`,
+		// The lines after a switch, with the device's name.
+		`pg.serviceLine = padNamed(on ? SERVICE_ON_DONE : SERVICE_OFF_DONE);`,
+		`pg.serviceLine = on ? SERVICE_ON_FAILED : SERVICE_OFF_FAILED;`,
+		`var status = el("p", "note dpstatus");`,
+		`status.setAttribute("aria-live", "polite");`,
+		// The name the user gave the device.
+		`if (m && m.id === DEVICE) {`,
+		`return !name || name === "DisplayPad" ? text : text.split("DisplayPad").join(name);`,
+		// A state the page does not know shows nothing.
+		`return v === "running" || v === "off" ? v : "none";`,
+		`service: "none",`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("displaypad.js lacks %s", want)
+		}
+	}
+	css := page(t, "app.css")
+	for _, want := range []string{
+		".mpwork > .mpservice,\n.dpage > .tabpanel > .mpservice {",
+		".mpwork > .mpserviceoff,\n.dpage > .tabpanel > .mpserviceoff {",
+	} {
+		if !strings.Contains(strings.ReplaceAll(css, "\r\n", "\n"), want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+}
+
+// TestPadServiceCalls keeps the page's two calls about the service: the
+// state is read when the page is made or refreshed and comes back with
+// every switch, and the switch is made only by the two buttons. The page
+// names the device, never a service.
+func TestPadServiceCalls(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "displaypad.js"), "\r\n", "\n")
+	for want, n := range map[string]int{
+		`api.call("service", { device: "displaypad" })`:               1,
+		`api.call("switchService", { device: "displaypad", on: on })`: 1,
+		`switchService(on);`:                1,
+		`switchService(`:                    2, // the function and its one caller
+		`serviceButton(`:                    3, // the function and the two buttons
+		`pg.service = serviceState(state);`: 1,
+		`loadService();`:                    3, // made, refreshed, and after a switch without a state
+	} {
+		if got := strings.Count(js, want); got != n {
+			t.Errorf("displaypad.js has %s %d times, want %d", want, got, n)
+		}
+	}
+	fn := regexp.MustCompile(`(?s)\n    function refresh\(\) \{\n.*?\n    \}\n`).FindString(js)
+	if !strings.HasPrefix(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(fn), "function refresh() {")), "loadService();") {
+		t.Errorf("refresh does not start with loadService():\n%s", fn)
+	}
+	for _, bad := range []string{"BaseCampService", "BaseCamp.Service", "setInterval", "runas"} {
+		if strings.Contains(js, bad) {
+			t.Errorf("displaypad.js contains %s", bad)
+		}
+	}
 }
 
 // gameDeviceRows are the rows under the places rows on a game profile's page, as
@@ -138,6 +279,11 @@ func TestDisplayPadSaysOnlyApprovedTexts(t *testing.T) {
 		// The reader of literals keeps an escape without its backslash.
 		allowed[strings.ReplaceAll(strings.Trim(s, `"`), jsDot, "u00b7")] = true
 	}
+	for _, s := range padServiceTexts {
+		allowed[s] = true
+	}
+	// The product's name, which a text with the device's name replaces.
+	allowed["DisplayPad"] = true
 	// The KB7's texts the page reuses, as the design says, and the words of
 	// the sidebar and the game profiles.
 	for _, s := range []string{

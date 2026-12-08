@@ -7,12 +7,14 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Bananenbaas/commander/screen/internal/mouse"
 	"github.com/Bananenbaas/commander/screen/internal/winsvc"
 )
 
 // The texts of a service switch that did not go through, as approved in
-// docs/design/g703-lighting.md. The window words what it shows itself;
-// these say the same for anyone reading the answer.
+// docs/design/g703-lighting.md and, for the Base Camp service of the
+// DisplayPad, docs/design/displaypad.md. The window words what it shows
+// itself; these say the same for anyone reading the answer.
 const (
 	serviceOffFailed = "The service could not be switched off. Nothing was changed."
 	serviceOnFailed  = "The service could not be switched back on. Nothing was changed."
@@ -86,8 +88,9 @@ func (s *Service) serviceCall(args json.RawMessage) (any, error) {
 // started), by Commander started with administrator rights for that one
 // change. Nothing else calls Deps.SwitchService.
 //
-// After a switch off the G703 is put in control of its own lamps again; a
-// failure there is logged and does not fail the switch.
+// After a switch off of the G703's service the G703 is put in control of
+// its own lamps again; a failure there is logged and does not fail the
+// switch. A switch of another device's service sends no device anything.
 func (s *Service) switchService(args json.RawMessage) (any, error) {
 	svc, err := serviceOf("switchService", args)
 	if err != nil {
@@ -119,7 +122,7 @@ func (s *Service) switchService(args json.RawMessage) (any, error) {
 		return map[string]any{"ok": false, "error": failed, "state": s.serviceState(svc)}, nil
 	}
 	s.logf("service %s switched %s", svc.Name, word)
-	if mo := s.mouseOwner(); !on && mo != nil {
+	if mo := s.mouseOwner(); !on && svc.Device == mouse.ID && mo != nil {
 		mo.GiveLampsBack()
 	}
 	return map[string]any{"ok": true, "on": on, "state": s.serviceState(svc)}, nil

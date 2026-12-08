@@ -177,3 +177,76 @@ the KB7's size).
 | Game profile page, DisplayPad row | DisplayPad · own buttons |
 | Game profile page, G703 row | G703 · (don't switch) |
 | DisplayPad page, game profile without buttons of its own | No buttons of its own yet. The DisplayPad shows Desktop's buttons while this game profile is active. |
+
+## The Base Camp service (2026-12-08)
+
+Mountain Base Camp installs one Windows service, `BaseCampService` (display
+name the same, program `BaseCamp.Service.exe`). It starts with Windows and
+also talks to the DisplayPad, so buttons and pictures can fail while it
+runs. Its program is one of the five that count as Base Camp running
+(`procs.BaseCamp`), so while it runs Commander leaves the DisplayPad to it
+and the page shows "Base Camp is running".
+
+### Rules
+
+The rules of the G703's Logitech LampArray Service hold unchanged
+(`docs/design/g703-lighting.md`, "The Logitech LampArray Service"):
+
+1. Commander never switches the service by itself: only when the user
+   chooses the button.
+2. The service is an entry of the one table in `internal/winsvc`: the name
+   `BaseCampService`, the device `displaypad`. The window names the device,
+   never a service; the table decides which service it has.
+3. A switch goes through the same run with administrator rights
+   (`commander.exe --service off BaseCampService` or `--service on
+   BaseCampService`), which shows Windows' permission prompt and changes
+   nothing but that service. A prompt that is refused changes nothing.
+4. Switching off stops the service and sets its start to manual, so it no
+   longer starts with Windows. Switching back on sets its start to
+   automatic and starts it.
+5. A switch of this service sends no device anything. Once no program of
+   Base Camp runs, the DisplayPad's loop takes the DisplayPad back by
+   itself, as after Base Camp was closed.
+
+### Window
+
+- The notice shows on top of every tab of the DisplayPad's page (Buttons,
+  Screen), above the tab's own content, in the three states of the G703's:
+  while the service runs, a card with the note, the button "Switch the
+  service off" and the sentence under it; while it is switched off (not
+  running and the start manual), in the same place one slim line with the
+  button "Switch the service back on" beside it; in any other state
+  nothing. It has the G703's structure and classes (`mpservice`,
+  `mpserviceoff`).
+- The lines after a switch are the page's status line under the tabs, on
+  every tab.
+- As on the G703's page, nothing about the service shows while the
+  DisplayPad is not connected, unless Base Camp has it (the page then
+  shows "Base Camp is running", and the service is often why). While the
+  DisplayPad is switched off in Settings it has no page, and the service is
+  neither read nor switched.
+- The state is read when the page is made or refreshed (when Commander's
+  state changes and when the window gets the focus back) and comes with
+  the answer of every switch; nothing polls. While a switch runs, both
+  buttons take no click.
+- "DisplayPad" in the texts is the device's name as Commander shows it,
+  which the user can rename.
+
+### Texts (approved)
+
+| Place | Text |
+|---|---|
+| Note while the service runs | The Base Camp service is running. It came with Mountain Base Camp and also talks to the DisplayPad, so buttons and pictures can fail. |
+| Button | Switch the service off |
+| Under the button | Windows asks for permission. The service stops and no longer starts with Windows. You need it only to use Base Camp. |
+| After switching off | The Base Camp service is off. Commander has the DisplayPad to itself. |
+| Switching off failed or refused | The service could not be switched off. Nothing was changed. |
+| In the same place, while it is off | The Base Camp service is switched off. |
+| Button beside it | Switch the service back on |
+| After switching back on | The Base Camp service is on again and starts with Windows. |
+| Switching back on failed or refused | The service could not be switched back on. Nothing was changed. |
+
+### Not tried
+
+The real service, the permission prompt and the DisplayPad after a switch
+were not tried on a PC when this was built; the tests use fakes.

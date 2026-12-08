@@ -24,12 +24,18 @@ type Service struct {
 	Device  string // the id of the device whose page shows it
 }
 
-// known is the table. logi_lamparray_service comes with G HUB, starts with
-// Windows and runs on while G HUB is closed; while it runs it can leave the
-// lamps of the G703 off (measured on 2026-12-04, see
-// docs/design/g703-lighting.md).
+// known is the table, one service per device at most.
+//
+// logi_lamparray_service comes with G HUB, starts with Windows and runs on
+// while G HUB is closed; while it runs it can leave the lamps of the G703
+// off (measured on 2026-12-04, see docs/design/g703-lighting.md).
+//
+// BaseCampService comes with Mountain Base Camp (its program is
+// BaseCamp.Service.exe) and also talks to the DisplayPad, so buttons and
+// pictures can fail while it runs (see docs/design/displaypad.md).
 var known = []Service{
 	{Name: "logi_lamparray_service", Display: "Logitech LampArray Service", Device: "g703"},
+	{Name: "BaseCampService", Display: "BaseCampService", Device: "displaypad"},
 }
 
 // Known returns the table.
