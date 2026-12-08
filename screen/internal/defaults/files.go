@@ -19,7 +19,11 @@ const (
 	infoFile    = "defaults.toml"
 	restFile    = "rest"
 	changedFile = "changed"
+	owedFile    = "owed"
 )
+
+// owedWord is the one word the owed marker holds: a save is owed.
+const owedWord = "save"
 
 // How a rest began, the one word the rest marker holds.
 const (
@@ -401,4 +405,22 @@ func SetChanged(config, reason string) error {
 		return setMarker(config, changedFile, reason)
 	}
 	return fmt.Errorf("defaults: unknown reason %q for a changed keyboard", reason)
+}
+
+// Owed says whether a save to the keyboard of config is still owed:
+// defaults/owed exists, because a save from Commander did not reach the
+// keyboard. That the file is there is the whole state, whatever it holds.
+func Owed(config string) (bool, error) {
+	_, ok, err := readMarker(config, owedFile)
+	return ok, err
+}
+
+// SetOwed records that a save to the keyboard of config is still owed, or
+// that it is not when owed is false, so that it is known after a restart.
+// Removing a marker that is not there is no error.
+func SetOwed(config string, owed bool) error {
+	if !owed {
+		return setMarker(config, owedFile, "")
+	}
+	return setMarker(config, owedFile, owedWord)
 }

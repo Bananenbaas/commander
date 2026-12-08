@@ -115,6 +115,17 @@ Right-click the icon for the menu:
   dialog closes by itself then. While the window is open, the balloons of
   a save or a reload that worked are left out: the window shows them
   itself. A balloon about something that went wrong always shows.
+  A save that does not reach the KB7 (it did not answer, for example
+  because its own menu was open) stays in the dialog instead: "Could not
+  save to the KB7. The KB7 did not answer. Your changes are saved in
+  Commander and will be written when the KB7 answers.", with **Try again**
+  and **Close**. Commander then writes the save by itself as soon as the
+  KB7 answers again: the first time it is back, and when that fails too,
+  again at the earliest 1, 5 and then every 15 minutes after the last try.
+  Until then the KB7's page says "Not on the KB7 yet. Commander writes it
+  as soon as the KB7 answers." with **Try again**. Commander remembers
+  this across a restart (`defaults/owed` in the configuration folder) and
+  forgets it when it stops using the KB7.
 - **Restore Commander settings**: shown only while Commander is not using
   the KB7 (see "The Defaults tab" below). Your buttons, names, lighting and
   every picture go to the KB7 again, and Commander uses it again.

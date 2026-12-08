@@ -363,6 +363,9 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		PutProfilesBack:   sup.PutProfilesBack,
 		KeepAsIs:          sup.KeepAsIs,
 		SaveDefaultsAgain: sup.SaveDefaultsAgain,
+		// Try again after a save that did not reach the KB7: the request of
+		// the tray's Save to the KB7.
+		SaveToKB7: sup.Apply,
 
 		// The state is read without administrator rights. A switch starts
 		// this program once more with them, for that one change, and only

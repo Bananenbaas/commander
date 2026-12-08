@@ -96,6 +96,10 @@ type Deps struct {
 	KeepAsIs          func()
 	SaveDefaultsAgain func()
 	FactoryReset      func()
+	// SaveToKB7 asks the supervisor to save to the KB7 again, as the tray's
+	// Save to the KB7 does: the window's Try again after a save that did not
+	// reach it. Nil: the saveToKB7 call answers that it is not available.
+	SaveToKB7 func()
 
 	// Mouse is the G703 of a Commander whose G703 is not a device module
 	// (the tests); nil: there is none, the three calls answer that they are
@@ -589,6 +593,17 @@ type keyboardInfo struct {
 	// ChangedBy says why: defaults.ChangedFound, defaults.ChangedUnfinished
 	// or "" (see supervisor.State.ChangedBy).
 	ChangedBy string `json:"changedBy"`
+	// Owed: a save did not reach the KB7, and Commander writes it once the
+	// KB7 answers (supervisor.State.Owed); never at rest. Left out while
+	// false, as are the three after it while empty.
+	Owed bool `json:"owed,omitempty"`
+	// SaveError is why the last save to the KB7 failed, as one line without
+	// a lead, and NoAnswer that it failed because the KB7 did not answer.
+	SaveError string `json:"saveError,omitempty"`
+	NoAnswer  bool   `json:"noAnswer,omitempty"`
+	// SaveFails counts the saves asked for that failed since Commander
+	// started: the window's work dialog shows each new one.
+	SaveFails int `json:"saveFails,omitempty"`
 	// ScreenOff is the screen timeout the KB7 has, in minutes, as the loop
 	// read or wrote it since the keyboard was opened; 0 while not known.
 	ScreenOff int `json:"screenOff"`
@@ -780,6 +795,11 @@ func (s *Service) state(st supervisor.State) stateInfo {
 			RestKind:  st.RestKind,
 			Changed:   st.Changed,
 			ChangedBy: st.ChangedBy,
+			SaveFails: st.SaveFails,
+		}
+		if !st.Rest {
+			// At rest nothing goes to the keyboard, and nothing is owed.
+			out.Keyboard.Owed, out.Keyboard.SaveError, out.Keyboard.NoAnswer = st.Owed, st.SaveErr, st.NoAnswer
 		}
 		out.ErrorFrom = s.errorFrom(st)
 		if out.Keyboard.Connected {
@@ -967,6 +987,7 @@ var kb7Calls = map[string]bool{
 	"profileInfo": true, "duplicateProfile": true, "newProfile": true, "deleteProfile": true,
 	"saveScreen": true,
 	"defaults":   true, "restoreDefaults": true, "putProfilesBack": true, "keepAsIs": true, "saveDefaultsAgain": true, "factoryReset": true,
+	"saveToKB7": true,
 }
 
 // Handle answers one call; it is a bridge.Handler.
@@ -1173,6 +1194,8 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		return s.defaultsRequest(call, args, s.d.SaveDefaultsAgain)
 	case "factoryReset":
 		return s.defaultsRequest(call, args, s.d.FactoryReset)
+	case "saveToKB7":
+		return s.defaultsRequest(call, args, s.d.SaveToKB7)
 	case "mouse":
 		return s.mouseCall(args)
 	case "saveMouse":

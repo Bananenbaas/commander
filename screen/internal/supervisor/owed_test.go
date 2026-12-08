@@ -1,0 +1,288 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package supervisor
+
+import (
+	"errors"
+	"fmt"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/defaults"
+	"github.com/Bananenbaas/commander/screen/internal/device"
+	"github.com/Bananenbaas/commander/screen/internal/run"
+)
+
+// errNoAnswer is how a save fails when the KB7 does not answer, as in the
+// log of the save made while the keyboard's own menu was open.
+var errNoAnswer = fmt.Errorf("keyboard: waiting for the redraw request: %w", device.ErrTimeout)
+
+// clock is a time the test moves by hand, for Supervisor.now.
+type clock struct {
+	mu  sync.Mutex
+	now time.Time
+}
+
+func newClock() *clock { return &clock{now: time.Date(2026, 12, 8, 22, 58, 0, 0, time.UTC)} }
+
+func (c *clock) get() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
+func (c *clock) pass(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = c.now.Add(d)
+}
+
+// owedOnDisk reports whether the owed marker is in the folder of s.
+func owedOnDisk(t *testing.T, s *Supervisor) bool {
+	t.Helper()
+	owed, err := defaults.Owed(s.Dir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return owed
+}
+
+// failSave has the next Apply fail with err, asks for one and waits until
+// its loop has started again and looks for the keyboard.
+func failSave(t *testing.T, s *Supervisor, f *fake, h *handLoop, err error) {
+	t.Helper()
+	f.set(func() { f.applyErr = err })
+	n, starts := f.nApplies(), h.nStarts()
+	s.Apply()
+	eventually(t, "the save done and the loop started again", func() bool {
+		return f.nApplies() == n+1 && h.nStarts() == starts+1 && f.last().Phase == Running
+	})
+}
+
+// backAfter reports the keyboard in use once the loop started after the
+// Apply that started loop number starts-1 runs.
+func backAfter(t *testing.T, f *fake, h *handLoop, starts int) {
+	t.Helper()
+	eventually(t, "the loop started again", func() bool { return h.nStarts() == starts && f.last().Phase == Running })
+	h.report(inUse)
+}
+
+func TestFailedSaveIsOwed(t *testing.T) {
+	f := newFake()
+	h := newHandLoop()
+	s := startInUse(t, f, h, nil)
+	failSave(t, s, f, h, errNoAnswer)
+	st := f.last()
+	if !st.Owed || !st.NoAnswer || st.SaveFails != 1 || st.SaveErr != "keyboard: waiting for the redraw request: device: timed out" {
+		t.Fatalf("state %+v, want the save owed, failed once because the KB7 did not answer", st)
+	}
+	if st.Err != "Could not save to the KB7: keyboard: waiting for the redraw request: device: timed out" {
+		t.Errorf("Err = %q, want the error the tray shows, as before", st.Err)
+	}
+	if !owedOnDisk(t, s) {
+		t.Error("the owed marker is not in the folder")
+	}
+	if f.logged("the KB7 does not have the last save yet") != 1 {
+		t.Error("the owed save is not logged")
+	}
+	// The loop looks for the keyboard: nothing is tried yet.
+	time.Sleep(4 * testPoll)
+	if n := f.nApplies(); n != 1 {
+		t.Fatalf("%d Applies before the KB7 answered, want 1", n)
+	}
+}
+
+func TestOtherFailureSaysWhy(t *testing.T) {
+	f := newFake()
+	h := newHandLoop()
+	s := startInUse(t, f, h, nil)
+	failSave(t, s, f, h, errors.New("apply: profile 2: no free picture slot"))
+	if st := f.last(); !st.Owed || st.NoAnswer || st.SaveErr != "apply: profile 2: no free picture slot" {
+		t.Fatalf("state %+v, want the save owed with its own reason", st)
+	}
+	for _, err := range []error{device.ErrDisconnected, device.ErrNotFound, fmt.Errorf("open: %w", device.ErrTimeout)} {
+		if !noAnswer(err) {
+			t.Errorf("noAnswer(%v) = false, want true", err)
+		}
+	}
+}
+
+func TestBrokenConfigurationIsNotOwed(t *testing.T) {
+	f := newFake()
+	h := newHandLoop()
+	s := startInUse(t, f, h, nil)
+	f.set(func() { f.loadErr = errors.New("b.toml: duplicate button") })
+	s.Apply()
+	eventually(t, "the error", func() bool { return f.last().Err != "" })
+	if st := f.last(); st.Owed || st.SaveFails != 0 {
+		t.Fatalf("state %+v, want nothing owed: the mistake is in the files", st)
+	}
+	if owedOnDisk(t, s) || f.nApplies() != 0 {
+		t.Fatal("a configuration that does not load made a save owed or reached the keyboard")
+	}
+}
+
+func TestSaveThatWorksEndsOwed(t *testing.T) {
+	f := newFake()
+	h := newHandLoop()
+	s := startInUse(t, f, h, nil)
+	failSave(t, s, f, h, errNoAnswer)
+	f.set(func() { f.applyErr = nil })
+	s.Apply()
+	eventually(t, "the save done", func() bool { return f.nApplies() == 2 && f.last().Phase == Running })
+	if st := f.last(); st.Owed || st.SaveErr != "" || st.NoAnswer || st.SaveFails != 1 {
+		t.Fatalf("state %+v, want nothing owed, the one failure still counted", st)
+	}
+	if owedOnDisk(t, s) {
+		t.Error("the owed marker is still in the folder")
+	}
+	if f.logged("the KB7 no longer waits for a save: the save worked") != 1 {
+		t.Error("the end of the owed save is not logged")
+	}
+}
+
+func TestOwedSaveIsTriedWhenTheKB7Answers(t *testing.T) {
+	f := newFake()
+	h := newHandLoop()
+	s := startInUse(t, f, h, nil)
+	failSave(t, s, f, h, errNoAnswer)
+	f.set(func() { f.applyErr = nil })
+	h.report(inUse)
+	eventually(t, "the save tried again", func() bool { return f.nApplies() == 2 })
+	eventually(t, "the save done", func() bool { return !f.last().Owed && f.last().Phase == Running })
+	if f.logged("the KB7 answers again: writing the save it does not have yet") != 1 {
+		t.Error("the try is not logged with why")
+	}
+	// An automatic try is not one the user asked for: it is not counted.
+	if st := f.last(); st.SaveFails != 1 {
+		t.Errorf("SaveFails = %d, want 1", st.SaveFails)
+	}
+	if owedOnDisk(t, s) {
+		t.Error("the owed marker is still in the folder")
+	}
+	time.Sleep(4 * testPoll)
+	if n := f.nApplies(); n != 2 {
+		t.Fatalf("%d Applies, want 2: nothing more is owed", n)
+	}
+}
+
+// The automatic tries wait 1, 5 and then 15 minutes after the last one; a
+// save the user asks for is made at once and starts the count anew.
+func TestOwedTriesAreSpaced(t *testing.T) {
+	f := newFake()
+	h := newHandLoop()
+	c := newClock()
+	s := startInUse(t, f, h, func(s *Supervisor) { s.now = c.get })
+	failSave(t, s, f, h, errNoAnswer)
+	starts := h.nStarts()
+	// The first try comes as soon as the KB7 answers.
+	h.report(inUse)
+	eventually(t, "the first try", func() bool { return f.nApplies() == 2 })
+	starts++
+	for i, gap := range []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, 15 * time.Minute} {
+		backAfter(t, f, h, starts)
+		c.pass(gap - time.Second)
+		time.Sleep(4 * testPoll)
+		if n := f.nApplies(); n != 2+i {
+			t.Fatalf("try %d: %d Applies before %v had passed, want %d", i+2, n, gap, 2+i)
+		}
+		c.pass(time.Second)
+		eventually(t, fmt.Sprintf("try %d after %v", i+2, gap), func() bool { return f.nApplies() == 3+i })
+		starts++
+	}
+	if f.logged("the last try began at least 15 min ago") != 2 {
+		t.Error("the later tries do not say why in the log")
+	}
+	// Try again: at once, and the next automatic try is the first again.
+	backAfter(t, f, h, starts)
+	s.Apply()
+	eventually(t, "the save asked for", func() bool { return f.nApplies() == 7 })
+	starts++
+	backAfter(t, f, h, starts)
+	eventually(t, "the first try again", func() bool { return f.nApplies() == 8 })
+}
+
+// The KB7 that answers is no reason for a try while Commander works on it.
+func TestNoTryWhileTheLoopLooksForTheKB7(t *testing.T) {
+	f := newFake()
+	h := newHandLoop()
+	s := startInUse(t, f, h, nil)
+	failSave(t, s, f, h, errNoAnswer)
+	h.report(run.Status{Profile: -1, Waiting: "Swarm II"})
+	time.Sleep(4 * testPoll)
+	if n := f.nApplies(); n != 1 {
+		t.Fatalf("%d Applies while the KB7 is left to Swarm II, want 1", n)
+	}
+}
+
+func TestOwedSurvivesARestart(t *testing.T) {
+	dir := t.TempDir()
+	if err := defaults.SetOwed(dir, true); err != nil {
+		t.Fatal(err)
+	}
+	f := newFake()
+	h := newHandLoop()
+	o := f.options()
+	o.Loop = h.loop
+	s, err := New(dir, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serve(t, s)
+	eventually(t, "the first loop", func() bool { return h.nStarts() == 1 })
+	if st := f.last(); !st.Owed || st.SaveFails != 0 {
+		t.Fatalf("state %+v at the start, want the save owed and no failure of this run", st)
+	}
+	if f.logged("the KB7 did not have the last save when Commander last ran") != 1 {
+		t.Error("the owed save found at the start is not logged")
+	}
+	h.report(inUse)
+	eventually(t, "the save tried", func() bool { return f.nApplies() == 1 })
+	eventually(t, "the save done", func() bool { return !f.last().Owed })
+	if owedOnDisk(t, s) {
+		t.Error("the owed marker is still in the folder")
+	}
+}
+
+func TestNoTryAtRest(t *testing.T) {
+	dir := t.TempDir()
+	if err := defaults.SetOwed(dir, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := defaults.SetRest(dir, defaults.RestDefaults); err != nil {
+		t.Fatal(err)
+	}
+	f := newFake()
+	o := f.options()
+	s, err := New(dir, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serve(t, s)
+	eventually(t, "Resting", func() bool { return f.last().Phase == Resting })
+	time.Sleep(4 * testPoll)
+	if st := f.last(); st.Owed || f.nApplies() != 0 || owedOnDisk(t, s) {
+		t.Fatalf("state %+v, %d Applies: want nothing owed or tried at rest", st, f.nApplies())
+	}
+}
+
+// Going to rest ends the owed save: Commander no longer uses the KB7.
+func TestRestEndsOwed(t *testing.T) {
+	f := newFake()
+	h := newHandLoop()
+	s := startInUse(t, f, h, nil)
+	failSave(t, s, f, h, errNoAnswer)
+	s.RestoreDefaults()
+	eventually(t, "Resting", func() bool { return f.last().Phase == Resting })
+	if st := f.last(); st.Owed || owedOnDisk(t, s) {
+		t.Fatalf("state %+v, want nothing owed at rest", st)
+	}
+	if f.logged("the KB7 no longer waits for a save: Commander is not using the KB7") != 1 {
+		t.Error("the end of the owed save is not logged")
+	}
+	time.Sleep(4 * testPoll)
+	if n := f.nApplies(); n != 1 {
+		t.Fatalf("%d Applies, want 1", n)
+	}
+}

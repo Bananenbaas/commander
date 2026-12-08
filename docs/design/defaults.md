@@ -417,7 +417,7 @@ The snapshot:
   request file have their own writers; the "One writer" invariant in
   `docs/DEVELOPMENT.md` says so.
 
-The two markers in `defaults/`:
+The three markers in `defaults/` (the third, `owed`, since 2026-12-08):
 
 - `defaults/rest` holds one word, how Commander came to leave the keyboard
   alone: `defaults` (the defaults were restored), `asis` (the keyboard was
@@ -433,6 +433,14 @@ The two markers in `defaults/`:
   again after a restart without a new comparison, also when the ledger holds
   no position. A marker with another word, or one that cannot be read, counts
   as `found`.
+- `defaults/owed` says that a save to the KB7 did not reach it (an Apply
+  that failed after the configuration loaded); it holds the word `save`,
+  and only that it is there counts. Commander writes the save again by
+  itself once the keyboard answers (see `docs/design/commander-gui.md`, "A
+  save that did not reach the KB7"). An Apply that works removes it, and
+  so does going to rest; one found at start together with the rest marker
+  is removed. One that cannot be read counts as there: trying the save
+  again only writes what the folder holds.
 - A rest marker that is there and cannot be read counts as one that is
   there: no run is started, the phase is `resting`, and the error says
   "Commander cannot tell whether it may use the KB7: ...; it leaves the KB7
