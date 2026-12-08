@@ -49,6 +49,21 @@ func TestProfileCardHoldsItsActions(t *testing.T) {
 	}
 }
 
+// TestProfileCardLooksLikeTheOthers keeps the Profile tab's card as wide as
+// every card of fields, with Duplicate and Delete at its top and nothing of
+// the question that stood in the tab before the dialog.
+func TestProfileCardLooksLikeTheOthers(t *testing.T) {
+	css := page(t, "app.css")
+	for _, want := range []string{".pform > .card { max-width: var(--measure); }", ".pacts { margin: 0; }"} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+	if strings.Contains(css, ".pedit .banner.ask") {
+		t.Errorf("app.css still styles a question in the Profile tab")
+	}
+}
+
 // TestGamePagesCards keeps the game profile pages and New as
 // docs/design/window-redesign.md has them built in step 7: the cards Name,
 // Switch to this when and What each device does in that order, the line

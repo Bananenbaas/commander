@@ -2397,11 +2397,10 @@ button.chip:hover { color: var(--text); }
 .pline { margin: 0 0 var(--s1); }
 .pline:last-child { margin-bottom: 0; }
 
-/* Duplicate and Delete at the foot of the profile's card, Delete at its
-   right edge; their lines and the question under them. */
-.pacts { margin-top: var(--s4); }
-
-.pedit .banner.ask { margin-top: var(--s3); }
+/* The card of Duplicate and Delete, as wide as every card of fields:
+   the two at its top, Delete at its right edge, their lines under them. */
+.pform > .card { max-width: var(--measure); }
+.pacts { margin: 0; }
 
 /* The Screen tabs, the KB7's and the DisplayPad's: in a card the control
    under its heading, its explanation under it, and the line after a save
