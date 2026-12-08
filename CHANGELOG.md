@@ -233,9 +233,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   release notes no longer list it.
 
 ### Fixed
-- The DisplayPad's buttons: the choices of Add step and a recording no
-  longer lie under Options in a window of the usual size; the page grows
-  and scrolls instead.
+- Buttons: a step is never cut off any more. The cards under and beside
+  the buttons are as high as what is in them and no card scrolls inside;
+  when they are higher than the window, the page scrolls. Before, a high
+  step, the choices of Add step or a recording could lie under Options or
+  be cut off by a small list that scrolled.
 - The save bar is a card like the others, as wide as the page's content,
   instead of a bar across the window that cut through the sidebar's edge.
 - The battery in the notification area no longer stays "not known" for up

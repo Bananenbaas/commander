@@ -1111,11 +1111,12 @@ button.chip:hover { color: var(--text); }
 
 .bnone p { margin: 0; }
 
-/* At the usual size of the window the tab takes the rest of the page's
-   height: the dock fills it, and what does not fit a card scrolls inside
-   it, the list of steps first. The KB7's grid is drawn smaller in a lower
-   window, so the stage keeps the dock its room. In a lower window the
-   page scrolls as a whole. */
+/* One rule for the cards of the dock, at every size of the window: a card
+   is as high as what is in it. Nothing in a card is cut off and no card
+   scrolls inside; when the cards are higher than the window, the page
+   scrolls as a whole. At the usual size of the window the tab also takes
+   the rest of the page's height, so the cards fill the window when they
+   are lower than it. The KB7's grid is drawn smaller in a lower window. */
 @media (min-width: 1100px) and (min-height: 950px) {
   .main > .tabpanel:has(> .bedit),
   .main > .dpage:has(> .tabpanel > .bhost > .bedit),
@@ -1129,8 +1130,7 @@ button.chip:hover { color: var(--text); }
   }
 
   .bedit > .bwork > .bbody {
-    flex: 1 1 0;
-    min-height: 288px;
+    flex: 1 0 auto;
     flex-wrap: nowrap;
     align-items: stretch;
   }
@@ -1139,84 +1139,38 @@ button.chip:hover { color: var(--text); }
   .bdev-tall .bstage { align-self: stretch; }
   .bdev-wide .bstage { flex: 0 0 auto; }
 
-  .bedit .bdock {
-    flex: 1 1 0;
-    min-height: 0;
-  }
-
-  .bdev-tall .bdock { align-self: stretch; }
+  /* Beside the KB7's stage the dock takes the rest of the width; under the
+     DisplayPad's stage it takes the rest of the height, and more when its
+     cards need more. */
+  .bdev-tall .bdock { flex: 1 1 0; align-self: stretch; }
+  .bdev-wide .bdock { flex: 1 0 auto; }
 
   .bdev-wide .bdock {
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(min-content, 1fr) auto;
     align-items: stretch;
   }
 
   .bdev-wide .bdock > .boptcard { align-self: end; }
 
   @media (min-width: 1400px) {
-    .bdev-tall .bdock { grid-template-rows: auto minmax(0, 1fr); }
-    .bdev-wide .bdock { grid-template-rows: minmax(0, 1fr); }
+    .bdev-tall .bdock { grid-template-rows: auto minmax(min-content, 1fr); }
+    .bdev-wide .bdock { grid-template-rows: minmax(min-content, 1fr); }
     .bdev-wide .bdock > .boptcard { align-self: start; }
   }
 
   .bdock > .bnone { flex: 1 1 auto; grid-row: 1 / -1; }
 
-  /* The steps give up their room first, down to about two rows; then the
-     card of the selected button scrolls. A card keeps the room of its
-     scroll bar in its padding, so nothing in it moves or wraps when the bar
-     appears. */
-  .bdock > .bselcard {
-    flex: 0 1 auto;
-    min-height: 200px;
-    padding-right: calc(var(--card-pad) - var(--scroll));
-    overflow-y: auto;
-    scrollbar-gutter: stable;
-  }
+  /* When tapped takes the room that is left over; no card gives room up. */
+  .bdock > .bselcard,
+  .bdock > .boptcard { flex: 0 0 auto; }
 
   .bdock > .bstepcard {
-    flex: 1 10 auto;
-    min-height: 160px;
+    flex: 1 0 auto;
     display: flex;
     flex-direction: column;
   }
 
-  .bdock > .bstepcard:has(> .bsteps > .bstep:nth-child(3)) { min-height: 230px; }
-
-  .bdock > .bstepcard > .bsteps {
-    flex: 0 1 auto;
-    min-height: 0;
-    max-height: none;
-  }
-
-  /* While the menu of Add step or a recording is open, the card takes
-     what it needs and the card of the selected button scrolls instead;
-     the steps keep about two rows. */
-  .bdock > .bstepcard:has(> .bmenu:not([hidden])),
-  .bdock > .bstepcard:has(> .brec:not([hidden])) { flex: 1 0 auto; }
-
-  .bdock > .bstepcard:has(> .bmenu:not([hidden])) > .bsteps,
-  .bdock > .bstepcard:has(> .brec:not([hidden])) > .bsteps { max-height: 90px; }
-
-  .bdock > .boptcard { flex: 0 0 auto; }
-
-  /* Where the dock is a grid (under the DisplayPad's stage) the same holds
-     for its rows: with the menu or a recording open, the row of When tapped
-     is as high as the card needs, and the dock and the page grow with it,
-     so nothing lies under Options. */
-  @media (max-width: 1399.98px) {
-    .bdev-wide .bbody:has(.bstepcard > .bmenu:not([hidden])),
-    .bdev-wide .bbody:has(.bstepcard > .brec:not([hidden])),
-    .bdev-wide .bdock:has(> .bstepcard > .bmenu:not([hidden])),
-    .bdev-wide .bdock:has(> .bstepcard > .brec:not([hidden])) { flex: 1 0 auto; }
-
-    .bdev-wide .bdock:has(> .bstepcard > .bmenu:not([hidden])),
-    .bdev-wide .bdock:has(> .bstepcard > .brec:not([hidden])) { grid-template-rows: auto auto; }
-
-    /* The page grows here, so the steps need not give up room: a step is
-       never cut off while the menu or a recording is open. */
-    .bdev-wide .bdock > .bstepcard:has(> .bmenu:not([hidden])) > .bsteps,
-    .bdev-wide .bdock > .bstepcard:has(> .brec:not([hidden])) > .bsteps { max-height: none; }
-  }
+  .bdock > .bstepcard > .bsteps { flex: 0 0 auto; }
 }
 
 /* Room between the dock and the save bar, which lies on the page's
@@ -1535,19 +1489,15 @@ button.chip:hover { color: var(--text); }
 
 /* Steps: a numbered list, each a sentence with its value, as rows like
    the Lighting tab's. The selected step shows Up, Down and Remove. The
-   list scrolls inside its card from about five steps, its scroll bar in
-   the card's padding. */
+   list is as high as its steps: it never scrolls inside its card. */
 
 .bsteps {
   list-style: none;
-  margin: -3px calc(-3px - var(--scroll)) -3px -3px;
+  margin: -3px;
   padding: 3px;
-  scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
   gap: var(--s2);
-  max-height: 300px;
-  overflow-y: auto;
 }
 
 .bsteps:empty { display: none; }
