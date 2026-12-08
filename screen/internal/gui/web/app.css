@@ -1539,13 +1539,23 @@ button.chip:hover { color: var(--text); }
 .bstep-body .note { flex-basis: 100%; margin: 0; }
 .bstep-what { font-weight: 600; }
 
-/* A step's name says what the step does on hover; the dotted line under it
-   shows that there is something to read. */
-.bstep-what.bstep-help {
-  cursor: help;
-  text-decoration: underline dotted var(--text-muted);
-  text-underline-offset: 4px;
+/* A step's name says what the step does on hover; the small "?" behind it
+   shows that there is something to read. The two stay on one line. */
+.bstep-what.bstep-help { cursor: help; white-space: nowrap; }
+.bstep-q {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--bg-raised);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  text-align: center;
 }
+.bstep-help:hover > .bstep-q { border-color: var(--text-muted); color: var(--text); }
 .bstep-unit { color: var(--text-muted); }
 .bstep-acts { display: flex; gap: 4px; }
 

@@ -2284,6 +2284,13 @@
     if (Object.prototype.hasOwnProperty.call(help, kind)) {
       node.title = help[kind];
       node.classList.add("bstep-help");
+      // A step's name gets a small "?" behind it, which shows that there
+      // is something to read; a choice in the menu is a button already.
+      if (node.tagName !== "BUTTON") {
+        var mark = el("span", "bstep-q", "?");
+        mark.setAttribute("aria-hidden", "true");
+        node.appendChild(mark);
+      }
     }
   }
   // gameNames are the names of the game profiles a "Switch game profile"
