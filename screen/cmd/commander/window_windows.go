@@ -486,9 +486,9 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 			rel, ok := u.offered()
 			return rel.Tag, rel.Page, ok
 		},
-		Install: func(context.Context) {
+		Install: func(context.Context) error {
 			logf("Update chosen in the window")
-			u.installOffer(ctx)
+			return u.installOffer(ctx)
 		},
 		Open: shellOpen,
 		// A save the KB7 takes can change the game profiles, which the

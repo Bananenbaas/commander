@@ -354,12 +354,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
   with Try again and Close, instead of closing as if it had worked. Before,
   only a notification said so, the window showed the game profile as on
   the KB7, and nothing tried again.
+- After an update that could not be installed, the Updates card now says why.
+  Before, only the notification did.
 
 ### Security
 - Updates: Commander downloads an update only from the project's own
   release download address and follows a redirect only on https, to
-  GitHub's hosts and at most three times. Anything else counts as an
-  update that cannot be downloaded.
+  GitHub's hosts and at most three times. For any other address Commander
+  does not download the update and says that its download link does not
+  lead to Commander's releases on GitHub.
 - Commander serves only a window it started itself on its pipe. Another
   program, also one of the same user, is cut off at once, so it can call
   nothing and cannot keep the window from connecting; the log names the
