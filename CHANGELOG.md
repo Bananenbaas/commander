@@ -306,6 +306,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
   Developments.
 
 ### Fixed
+- A picture whose file claims a huge size (for example 60000 by 60000 pixels)
+  can no longer make Commander run out of memory and stop at every start.
+  Every picture a profile names, and the picture of kb7screen background,
+  is now checked in the same way as an imported one (at most 4096 by 4096
+  pixels and 20 MB) before it is read, and one over the limit is refused
+  like a picture that cannot be read.
+- Plugins: a plugin that sends endless different ids, hello or log messages can no
+  longer fill Commander's memory or log file. A plugin may send 100 `log`
+  messages per 10 seconds, ids in its messages are cut at 64 characters, each
+  plugin has at most 256 "logged once" problems per run, and a later hello
+  forgets the values and signals it no longer offers.
 - Switching a service on now waits until it runs, and Commander sends
   nothing to a service that is starting or stopping, nor for 10 seconds
   after a switch, also one that failed. Before, switching Base Camp's service off right after
@@ -343,6 +354,19 @@ and the project uses [Semantic Versioning](https://semver.org/).
   with Try again and Close, instead of closing as if it had worked. Before,
   only a notification said so, the window showed the game profile as on
   the KB7, and nothing tried again.
+
+### Security
+- Updates: Commander downloads an update only from the project's own
+  release download address and follows a redirect only on https, to
+  GitHub's hosts and at most three times. Anything else counts as an
+  update that cannot be downloaded.
+- Commander serves only a window it started itself on its pipe. Another
+  program, also one of the same user, is cut off at once, so it can call
+  nothing and cannot keep the window from connecting; the log names the
+  program's file, at most once a minute.
+- The pipe's name gets a random part at each start, which Commander hands
+  only to the window it starts. Another account on the computer can no
+  longer take the name first and so keep the window from opening.
 
 ## [0.2.0-beta.3] - 2026-12-05
 

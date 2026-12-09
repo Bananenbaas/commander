@@ -98,7 +98,8 @@ names users see.
 `protocol` must be 1; any other stops the plugin. Ids follow the rule of
 plugin ids; an entry with another id, or an id that comes twice, is left
 out with a line in the log. A name is cut at 64 characters, and an entry
-without one is named by its id. A later hello replaces the lists.
+without one is named by its id. A later hello replaces the lists, and the
+values and signals it no longer offers are forgotten.
 
 **value**: the latest of one of its values.
 
@@ -133,6 +134,14 @@ the plugin.
 Anything else that is a JSON object is an unknown message: it is logged
 once and ignored. A line that is not a JSON object stops the plugin (see
 below). Write to standard error freely: its lines go to Commander's log.
+
+**Limits.** A plugin may send up to 100 `log` messages in each 10 seconds;
+the rest of that window is dropped, with one line in Commander's log saying
+how many. Values are not limited: a value is drawn at most 4 times a second
+per button, and the last one you send always shows. An id in a message that
+Commander logs is cut at 64 characters, and Commander logs at most 256
+different problems of one plugin per run (each problem once), then says so
+once and logs no more. Only the first 5 hello messages of a run are logged.
 
 ## What Commander does with it
 

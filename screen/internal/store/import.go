@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,12 +13,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
-
-// maxPictureSize is the largest file ImportPicture takes.
-const maxPictureSize = 20 << 20
-
-// maxPictureSide is the most pixels a picture may have in width or height.
-const maxPictureSide = 4096
 
 // ImportPicture copies the PNG file at path into the configuration folder, to
 // pictures/ (kind "picture"), symbols/ (kind "symbol") or displaypad/ (kind
@@ -48,21 +41,17 @@ func ImportPicture(dir, path, kind string) (string, error) {
 	if fi.IsDir() {
 		return "", errors.New("That is a folder, not a picture.")
 	}
-	if fi.Size() > maxPictureSize {
-		return "", errors.New("That file is larger than 20 MB.")
+	if fi.Size() > picture.MaxFileSize {
+		return "", picture.ErrFileTooLarge
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return "", errors.New("That file cannot be read.")
 	}
-	cfg, err := png.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		return "", errors.New("That file is not a PNG picture.")
-	}
-	if cfg.Width > maxPictureSide || cfg.Height > maxPictureSide {
-		return "", errors.New("This picture is too large; use one of at most 4096 by 4096 pixels.")
-	}
-	if _, err := png.Decode(bytes.NewReader(data)); err != nil {
+	if _, err := picture.DecodePNG(data); err != nil {
+		if errors.Is(err, picture.ErrTooLarge) {
+			return "", err
+		}
 		return "", errors.New("That file is not a PNG picture.")
 	}
 	return copyIn(dir, sub, path, ".png", data)

@@ -134,7 +134,7 @@ func TestImportPictureRefuses(t *testing.T) {
 	if _, err := ImportPicture(dir, filepath.Join(dir, "missing.png"), "picture"); err == nil {
 		t.Error("a missing file was accepted")
 	}
-	big := writeSrc(t, "big.png", make([]byte, maxPictureSize+1))
+	big := writeSrc(t, "big.png", make([]byte, picture.MaxFileSize+1))
 	if _, err := ImportPicture(dir, big, "picture"); err == nil {
 		t.Error("a file over 20 MiB was accepted")
 	}
