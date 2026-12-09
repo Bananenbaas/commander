@@ -386,3 +386,109 @@ func TestFillFitsTheTitle(t *testing.T) {
 		t.Errorf("long: %q at %q", got.Title, got.TitleSize)
 	}
 }
+
+// limitPlug is a plugin that runs without a program: handle takes its
+// lines, and clock is the time the Manager sees.
+func limitPlug(t *testing.T, clock *time.Time) (*Manager, *plug, *logs) {
+	t.Helper()
+	lg := &logs{}
+	m := New(Options{Logf: lg.logf, Now: func() time.Time { return *clock }})
+	p := &plug{
+		man:    Manifest{ID: "lim", Name: "Lim"},
+		values: map[string]Value{}, signals: map[string]bool{}, logged: map[string]bool{},
+		out:    make(chan []byte, 1),
+		offers: &helloIn{Values: []Named{{ID: "v"}}},
+	}
+	return m, p, lg
+}
+
+// TestLogOnceIsBounded: a flood of different ids, long ones too, keeps at
+// most logOnceMax keys, each cut, and says once that the rest are not
+// logged.
+func TestLogOnceIsBounded(t *testing.T) {
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	m, p, lg := limitPlug(t, &clock)
+	for i := 0; i < 5*logOnceMax; i++ {
+		id := fmt.Sprintf("%06d", i) + strings.Repeat("x", 20000)
+		m.handle(p, []byte(`{"value":{"id":"`+id+`","text":"1"}}`))
+	}
+	if len(p.logged) != logOnceMax {
+		t.Errorf("%d keys, want %d", len(p.logged), logOnceMax)
+	}
+	for k := range p.logged {
+		if n := len([]rune(k)); n > maxKey {
+			t.Fatalf("key of %d characters", n)
+		}
+	}
+	if n := lg.count("is not in its hello"); n != logOnceMax {
+		t.Errorf("%d problem lines, want %d", n, logOnceMax)
+	}
+	if n := lg.count("the rest are not logged"); n != 1 {
+		t.Errorf("%d lines about the full map, want 1", n)
+	}
+	for _, s := range lg.lines {
+		if len(s) > 1000 {
+			t.Fatalf("a log line of %d bytes", len(s))
+		}
+	}
+	// A key it knows is still not logged twice.
+	before := len(lg.lines)
+	m.handle(p, []byte(`{"value":{"id":"`+fmt.Sprintf("%06d", 0)+strings.Repeat("x", 20000)+`","text":"1"}}`))
+	if len(lg.lines) != before {
+		t.Error("a known key was logged again")
+	}
+}
+
+// TestLogLimit: a flood of log messages gives logMax lines and one line
+// with the rest per window; a plugin at a normal rate loses nothing.
+func TestLogLimit(t *testing.T) {
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	m, p, lg := limitPlug(t, &clock)
+	for i := 0; i < 1000; i++ {
+		m.handle(p, []byte(fmt.Sprintf(`{"log":"line %d"}`, i)))
+	}
+	if n := lg.count("lim: line "); n != logMax {
+		t.Errorf("%d lines kept, want %d", n, logMax)
+	}
+	if n := lg.count("dropped"); n != 0 {
+		t.Errorf("the dropped line came before the window ended")
+	}
+	if p.lastLog != fmt.Sprintf("line %d", logMax-1) {
+		t.Errorf("last log %q", p.lastLog)
+	}
+	clock = clock.Add(logWindow)
+	m.handle(p, []byte(`{"log":"next"}`))
+	if n := lg.count("900 log messages dropped"); n != 1 {
+		t.Errorf("%d dropped lines, want 1:\n%s", n, lg)
+	}
+	if n := lg.count("lim: next"); n != 1 || p.lastLog != "next" {
+		t.Errorf("the next window did not start: %d, %q", n, p.lastLog)
+	}
+	// A plugin that logs once a second, for a minute, loses nothing.
+	m2, p2, lg2 := limitPlug(t, &clock)
+	for i := 0; i < 60; i++ {
+		clock = clock.Add(time.Second)
+		m2.handle(p2, []byte(`{"log":"tick"}`))
+	}
+	if lg2.count("lim: tick") != 60 || lg2.count("dropped") != 0 {
+		t.Errorf("a normal rate lost lines:\n%s", lg2)
+	}
+}
+
+// TestValueBurstKeepsLast: values are not limited here; a burst for one key
+// ends with the last one, and one that did not change is not a change.
+func TestValueBurstKeepsLast(t *testing.T) {
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	m, p, _ := limitPlug(t, &clock)
+	changes := 0
+	m.o.OnChange = func() { changes++ }
+	for i := 0; i < 10000; i++ {
+		m.handle(p, []byte(fmt.Sprintf(`{"value":{"id":"v","text":"%d"}}`, i)))
+	}
+	if got := p.values["v"].Text; got != "9999" {
+		t.Errorf("last value %q", got)
+	}
+	if changes != 10000 {
+		t.Errorf("%d changes", changes)
+	}
+}

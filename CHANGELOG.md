@@ -280,6 +280,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   release notes no longer list it.
 
 ### Fixed
+- Plugins: a plugin that sends endless different ids or log messages can no
+  longer fill Commander's memory or log file. A plugin may send 100 `log`
+  messages per 10 seconds, ids in its messages are cut at 64 characters, and
+  each plugin has at most 256 "logged once" problems per run.
 - Switching a service on now waits until it runs, and Commander sends
   nothing to a service that is starting or stopping, nor for 10 seconds
   after a switch, also one that failed. Before, switching Base Camp's service off right after
@@ -419,6 +423,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   until now the mode was never set.
 
 ### Fixed
+- Plugins: a plugin that sends endless different ids or log messages can no
+  longer fill Commander's memory or log file. A plugin may send 100 `log`
+  messages per 10 seconds, ids in its messages are cut at 64 characters, and
+  each plugin has at most 256 "logged once" problems per run.
 - The G703's logo and scroll wheel show their own lighting right after a
   save and after Restore default settings. Before, they could show each
   other's until the mouse had lain still for about a minute and was
@@ -690,6 +698,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   window is opened again.
 
 ### Fixed
+- Plugins: a plugin that sends endless different ids or log messages can no
+  longer fill Commander's memory or log file. A plugin may send 100 `log`
+  messages per 10 seconds, ids in its messages are cut at 64 characters, and
+  each plugin has at most 256 "logged once" problems per run.
 - Commander started on a configuration folder without any layout file
   refused with "no *.toml layout files". It now starts with nothing set up,
   so a new, empty folder can be filled from the window. `kb7screen` still
@@ -750,6 +762,10 @@ Commander notices when other software changed the keyboard. Much of this
 release was measured on one keyboard in one evening; see Known limits.
 
 ### Fixed
+- Plugins: a plugin that sends endless different ids or log messages can no
+  longer fill Commander's memory or log file. A plugin may send 100 `log`
+  messages per 10 seconds, ids in its messages are cut at 64 characters, and
+  each plugin has at most 256 "logged once" problems per run.
 - The keyboard stopped answering commands, and the lighting and the keys
   stalled, when Scroll Lock, Num Lock or Caps Lock was held while Commander
   streamed lighting, for example as a push-to-talk key. Windows repeats the
@@ -1257,6 +1273,10 @@ The first release: `kb7screen` and Commander as ready-built executables.
   host-side state.
 
 ### Fixed
+- Plugins: a plugin that sends endless different ids or log messages can no
+  longer fill Commander's memory or log file. A plugin may send 100 `log`
+  messages per 10 seconds, ids in its messages are cut at 64 characters, and
+  each plugin has at most 256 "logged once" problems per run.
 - Transfers were timestamped and ordered by when the request was queued rather
   than when it completed. For interrupt IN that is wrong by up to the gap
   between two reports, so touch events appeared as duplicates and the order of
