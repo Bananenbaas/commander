@@ -20,7 +20,7 @@ import (
 // newUpdater returns the updater that talks to GitHub and shows its
 // questions and balloons; notify must not be called before the tray exists.
 func newUpdater(exe, dir string, notify func(title, text string, onClick func()), stop func(), logf func(string, ...any)) *updater {
-	client := &update.Client{HTTP: &http.Client{}, UserAgent: "Commander/" + version}
+	client := &update.Client{HTTP: &http.Client{}, UserAgent: "Commander/" + version, Logf: logf}
 	return &updater{
 		releases: client.Releases,
 		download: client.Download,

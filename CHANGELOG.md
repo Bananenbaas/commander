@@ -6,6 +6,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+- Updates: Commander downloads an update only from the project's own release download address and follows a redirect only on https, to GitHub's hosts and at most three times. Anything else counts as an update that cannot be downloaded.
+
 ### Added
 - Buttons: the name of a step, and its choice in the menu of Add step,
   says on hover what the step does.
