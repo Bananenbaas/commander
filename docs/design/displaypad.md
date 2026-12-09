@@ -258,7 +258,8 @@ The rules of the G703's Logitech LampArray Service hold unchanged
 - The "?" while it is switched off: You only need this service for Base
   Camp. Switching it back on makes it start with Windows again. Windows
   asks for permission. Click to read more.
-- Buttons: Switch the service off, Switch the service back on.
+- Buttons: Switch the service off, Switch the service back on. They are the
+  title and the accessible name of the power button (see below).
 - Name of the "?" button: About this service.
 - Switching off refused at Windows' prompt: You didn't allow the change at
   the Windows prompt, so the service is still running.
@@ -311,7 +312,14 @@ same notice; a test keeps one entry per device of the table of
 The form: one card (`card mpservice`, with `mpservicewarn` in the case
 "taken"), one `<p>` line, then a row with the "?" (`bsmall bicon`, named
 "About this service", its tooltip the case's text, a click makes the
-`serviceHelp` call) and the switch (`bsmall`). Every sentence is a span of
+`serviceHelp` call) and the switch, a square icon button of the same size
+(`bsmall bicon bpower`) that holds the power symbol (IEC 5009) as inline
+SVG built with `createElementNS`, stroke `currentColor`. Its title and
+accessible name are the case's button text ("Switch the service off" or
+"Switch the service back on"). The symbol is lit with `--link` while the
+service runs (cases running and taken, class `lit`), has the color of the
+"?" while it is switched off, and shows the usual dimmed look while a
+switch runs or the service settles (`aria-disabled`, `aria-busy`). Every sentence is a span of
 its own (`mpservicesent`) that keeps its width in the line, so the text
 breaks between two sentences, and inside one only when it is wider than a
 whole text column. The buttons always stand to the right of the text, in

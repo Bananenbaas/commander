@@ -236,19 +236,40 @@ func TestServiceNoticeForm(t *testing.T) {
 		`api.call("serviceHelp", { device: device }).then(null, function () {});`,
 	})
 	inOrder(t, "switchButton", fnBody(t, js, "service.js", "switchButton", "c"), []string{
-		`var b = el("button", "bsmall", c.button);`,
+		`var b = el("button", "bsmall bicon bpower");`,
+		`b.classList.add("lit");`,
+		`b.title = c.button;`,
+		`b.setAttribute("aria-label", c.button);`,
+		`b.appendChild(powerIcon());`,
 		`b.setAttribute("data-key", device + ":service:" + c.key);`,
 		`switchService(c.on);`,
 		`if (sv.switching || sv.busy) {`,
 		`b.setAttribute("aria-disabled", "true");`,
 		`b.setAttribute("aria-busy", "true");`,
 	})
+	inOrder(t, "powerIcon", fnBody(t, js, "service.js", "powerIcon", ""), []string{
+		`var svg = document.createElementNS(ns, "svg");`,
+		`svg.setAttribute("viewBox", "0 0 24 24");`,
+		`svg.setAttribute("width", "16");`,
+		`svg.setAttribute("stroke", "currentColor");`,
+		`svg.setAttribute("stroke-width", "1.8");`,
+		`svg.setAttribute("stroke-linecap", "round");`,
+		`svg.setAttribute("aria-hidden", "true");`,
+		`arc.setAttribute("d", "m7.05 6.05a8 8 0 1 0 9.9 0");`,
+		`bar.setAttribute("d", "m12 3v8");`,
+	})
+	if strings.Contains(js, "innerHTML") {
+		t.Error("service.js builds markup with innerHTML")
+	}
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, want := range []string{
 		".mpwork > .mpservice,\n.dpage > .tabpanel > .mpservice {\n  display: flex;\n  flex-wrap: nowrap;\n  align-items: flex-start;",
 		".mpservice > .pline { flex: 1 1 0; min-width: 0; margin: 0; padding-top: calc((30px - 1lh) / 2); }",
 		".mpservicesent { display: inline-block; width: max-content; max-width: 100%; }",
 		".mpservice > .row { flex: 0 0 auto; margin: 0; flex-wrap: nowrap; }",
+		".mpservice .bpower { display: inline-flex; align-items: center; justify-content: center; }",
+		".mpservice .bpower svg { display: block; flex: none; }",
+		".mpservice .bpower.lit { color: var(--link); }",
 		".mpservice > .pline.error { color: var(--bad); }",
 		".mpservice.mpservicewarn { border-color: var(--warm); }",
 		".mpservicemore { display: inline-block; }",

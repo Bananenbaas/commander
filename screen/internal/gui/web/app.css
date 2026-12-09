@@ -2554,6 +2554,12 @@ button.chip:hover { color: var(--text); }
 /* The "?" and the switch stay together on one line, always beside the text. */
 .mpservice > .row { flex: 0 0 auto; margin: 0; flex-wrap: nowrap; }
 
+/* The switch is a square button like the "?": the power symbol in the text
+   color, lit while the service runs. */
+.mpservice .bpower { display: inline-flex; align-items: center; justify-content: center; }
+.mpservice .bpower svg { display: block; flex: none; }
+.mpservice .bpower.lit { color: var(--link); }
+
 /* A switch that failed says so in the notice's one line. */
 .mpservice > .pline.error { color: var(--bad); }
 /* The second sentence stays together: it goes to a line of its own when

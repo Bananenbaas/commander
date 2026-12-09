@@ -189,12 +189,44 @@
       return b;
     }
 
-    // switchButton is the switch of the case. It takes no click while a
+    // powerIcon is the standard power symbol (IEC 5009): an open circle
+    // with a stroke through the gap at the top. It takes the color of the
+    // button's text.
+    function powerIcon() {
+      var ns = "http://www.w3.org/2000/svg";
+      var svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("width", "16");
+      svg.setAttribute("height", "16");
+      svg.setAttribute("fill", "none");
+      svg.setAttribute("stroke", "currentColor");
+      svg.setAttribute("stroke-width", "1.8");
+      svg.setAttribute("stroke-linecap", "round");
+      svg.setAttribute("stroke-linejoin", "round");
+      svg.setAttribute("aria-hidden", "true");
+      var arc = document.createElementNS(ns, "path");
+      arc.setAttribute("d", "m7.05 6.05a8 8 0 1 0 9.9 0");
+      var bar = document.createElementNS(ns, "path");
+      bar.setAttribute("d", "m12 3v8");
+      svg.appendChild(arc);
+      svg.appendChild(bar);
+      return svg;
+    }
+
+    // switchButton is the switch of the case: a small square button with
+    // the power symbol, lit while the service runs. Its text is its title
+    // and its name.    // It takes no click while a
     // switch runs, while the service settles after one, and while it is
     // starting or stopping: Commander says so with busy.
     function switchButton(c) {
-      var b = el("button", "bsmall", c.button);
+      var b = el("button", "bsmall bicon bpower");
+      if (!c.on) {
+        b.classList.add("lit");
+      }
       b.type = "button";
+      b.title = c.button;
+      b.setAttribute("aria-label", c.button);
+      b.appendChild(powerIcon());
       b.setAttribute("data-key", device + ":service:" + c.key);
       b.addEventListener("click", function () {
         if (b.getAttribute("aria-disabled") !== "true") {

@@ -551,18 +551,19 @@ On our mouse on 2026-12-04:
 | Place | Text |
 |---|---|
 | Note while the service runs | The Logitech LampArray Service is running. It came with G HUB and can leave the lighting of the G703 off. |
-| Button | Switch the service off |
+| Button (a power symbol; this is its title and name) | Switch the service off |
 | Under the button | Windows asks for permission. The service stops and no longer starts with Windows. You need it only to control Logitech devices from Windows Dynamic Lighting. |
 | After switching off | The Logitech LampArray Service is off. The G703 controls its own lighting again. |
 | Failed or refused | The service could not be switched off. Nothing was changed. |
 | In the same place, while it is off | The Logitech LampArray Service is switched off. |
-| Button beside it | Switch the service back on |
+| Button beside it (a power symbol; this is its title and name) | Switch the service back on |
 | After switching back on | The Logitech LampArray Service is on again and starts with Windows. |
 | Switching back on failed or refused (added while building, in the style of the others) | The service could not be switched back on. Nothing was changed. |
 | Tooltip and name of the "?" button, in both states (2026-12-08) | About this service |
 
 The "?" button (2026-12-08): both states have a small square button "?"
-(`bsmall bicon`) after the text and before the switch button. A click
+(`bsmall bicon`) after the text and before the switch button, which is a square power button of the
+same size (see `displaypad.md`). A click
 makes the `serviceHelp` call with `{device: "g703"}`; Commander opens the
 section `#logitech-lamparray-service` of `docs/vendor-services.md` on
 GitHub in the user's browser through `Deps.Open`, as `openFolder` and

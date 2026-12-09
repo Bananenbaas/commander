@@ -83,6 +83,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   opens the page on GitHub for a new issue in the browser.
 
 ### Changed
+- The notice about a device's vendor service has a small square power
+  button in place of the text button, the same size as the "?" beside it.
+  The symbol is lit while the service runs. The button's tooltip and name
+  are still "Switch the service off" and "Switch the service back on".
 - The G703 and the DisplayPad show the same notice about their vendor's
   Windows service: one sentence that names the vendor and the service,
   then the "?" and the switch, in the same place on every page. The G703's
