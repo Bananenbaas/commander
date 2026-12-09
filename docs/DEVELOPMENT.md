@@ -386,7 +386,10 @@ only when they are `https` and start with the project's release download address
 stay on `https`, lead to `github.com` or a subdomain of `githubusercontent.com`
 (the release list: only `api.github.com`) and number at most three. A refused
 address makes `Download` return `ErrAssetAddress`, whose text is shown to the user
-as it is; only tests replace the rules (`useTestRules`).
+as it is; only tests replace the rules (`useTestRules`). A failed install has one
+text: the body of the notification "Update not installed" is also the error that
+`Deps.Install` returns, and `installUpdate` passes it on, so the Updates card shows the
+same words after "Could not install the update".
 
 Compatibility contract: from v0.1.0-beta.2 on, released Commanders rely on
 every later release keeping the `--updated-from <version>` argument, the asset

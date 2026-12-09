@@ -328,6 +328,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   with Try again and Close, instead of closing as if it had worked. Before,
   only a notification said so, the window showed the game profile as on
   the KB7, and nothing tried again.
+- After an update that could not be installed, the Updates card now says why.
+  Before, only the notification did.
 
 ### Security
 - Updates: Commander downloads an update only from the project's own

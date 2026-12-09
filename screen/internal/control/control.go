@@ -60,7 +60,7 @@ type Deps struct {
 	SetTheme        func(string) error
 	CheckNow        func(ctx context.Context) error   // the check asked in the window, which answers there and shows no balloon; nil = it checked, an error = it failed or was skipped
 	Offered         func() (tag, url string, ok bool) // the update on offer, if any
-	Install         func(ctx context.Context)         // installs the offered update after the confirmation box
+	Install         func(ctx context.Context) error   // installs the offered update after the confirmation box; nil = installed or declined, an error = it failed, in the words of the notification
 	Open            func(path string) error           // opens a folder or file with its default program, or a service's help page (winsvc.HelpURL) in the browser
 	Reload          func()                            // asks the supervisor to reload the configuration; nil does nothing
 	Apply           func()                            // asks the supervisor to send the buttons again; nil does nothing
@@ -1129,7 +1129,9 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		}
 		return s.update(), nil
 	case "installUpdate":
-		s.d.Install(ctx)
+		if err := s.d.Install(ctx); err != nil {
+			return nil, fmt.Errorf("installUpdate: %w", err)
+		}
 		return s.update(), nil
 	case "deviceProfile":
 		if isPad(args) {

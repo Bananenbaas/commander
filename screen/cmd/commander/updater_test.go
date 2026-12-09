@@ -311,6 +311,27 @@ func TestInstallRefusedAddressNotifiesItsText(t *testing.T) {
 	}
 }
 
+// The error of a failed install reads as the notification's body, which is
+// what the window shows, and still has its cause.
+func TestInstallErrorIsTheNotificationText(t *testing.T) {
+	cause := errors.New("checksum of commander-windows-amd64.exe does not match SHA256SUMS")
+	for name, setup := range map[string]func(u *updater){
+		"folder":   func(u *updater) { u.exe = filepath.Join(t.TempDir(), "missing", "commander.exe") },
+		"download": func(u *updater) { u.download = func(context.Context, update.Release, string) error { return cause } },
+	} {
+		u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+		setup(u)
+		_, err := u.install(context.Background(), beta2())
+		n := f.notified()
+		if err == nil || len(n) != 1 || err.Error() != n[0].text {
+			t.Errorf("%s: error %v, notified %v, want the same text", name, err, n)
+		}
+		if name == "download" && !errors.Is(err, cause) {
+			t.Errorf("download error lost its cause: %v", err)
+		}
+	}
+}
+
 func TestInstallCanceledAfterDownload(t *testing.T) {
 	u, _ := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())
