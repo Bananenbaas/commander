@@ -38,7 +38,7 @@ var padTexts = []string{
 var padServiceTexts = []string{
 	// The one line of the notice, per case.
 	"Mountain's Base Camp service ({service}) is running.",
-	"Mountain's Base Camp service ({service}) has taken the DisplayPad.",
+	"Mountain's Base Camp service ({service}) is running, so Commander can't use the DisplayPad.",
 	"Mountain's Base Camp service ({service}) is switched off.",
 	// The switch, and its line when it failed.
 	"Switch the service off",
@@ -56,7 +56,7 @@ var padServiceTexts = []string{
 // of the service users find in services.msc.
 var padServiceNamed = map[string]string{
 	"Mountain's Base Camp service ({service}) is running.":               "Mountain's Base Camp service (BaseCampService) is running.",
-	"Mountain's Base Camp service ({service}) has taken the DisplayPad.": "Mountain's Base Camp service (BaseCampService) has taken the DisplayPad.",
+	"Mountain's Base Camp service ({service}) is running, so Commander can't use the DisplayPad.": "Mountain's Base Camp service (BaseCampService) is running, so Commander can't use the DisplayPad.",
 	"Mountain's Base Camp service ({service}) is switched off.":          "Mountain's Base Camp service (BaseCampService) is switched off.",
 }
 
