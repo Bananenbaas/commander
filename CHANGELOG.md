@@ -83,6 +83,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   opens the page on GitHub for a new issue in the browser.
 
 ### Changed
+- Settings shows one group at a time, in tabs as on the device pages:
+  General, Devices, Game profiles, Plugins, and Logging & Files. General
+  holds the cards General and Theme and, under them, the card
+  "Notification area" with the battery setting, now labeled "Battery".
+  The window remembers the open tab while it stays open; with every
+  device switched off it opens Settings on the Devices tab.
 - The notice about a device's vendor service has a small square power
   button in place of the text button, the same size as the "?" beside it.
   The symbol is lit while the service runs. The button's tooltip and name

@@ -2732,16 +2732,6 @@
     lc.appendChild(seg);
     lc.appendChild(noteLine("theme"));
     look.appendChild(lc);
-    // The blocks of each tab, in the order they show.
-    var blocks = { general: [general, look], devices: [], games: [switchingSection(s)], plugins: [pluginsSection()], files: [] };
-    var battery = batterySection(s);
-    if (battery) {
-      blocks.general.push(battery);
-    }
-    var devices = devicesSection();
-    if (devices) {
-      blocks.devices.push(devices);
-    }
 
     var files = el("section", "section");
     files.appendChild(el("h2", "", "Files"));
@@ -2773,13 +2763,30 @@
     fc.appendChild(logDetailField(s));
     fc.appendChild(logLimitField(s));
     files.appendChild(fc);
-    blocks.files.push(files);
+
+    // The cards of each tab, in the order they show. A card left out today
+    // (the battery while no device offers one, Devices while Commander has
+    // no device module) stays out; a tab left without cards is not shown,
+    // as the KB7's Screen tab without its script.
+    var blocks = {
+      general: [general, look, batterySection(s)],
+      devices: [devicesSection()],
+      games: [switchingSection(s)],
+      plugins: [pluginsSection()],
+      files: [files]
+    };
+    var shown = SETTINGS_TABS.filter(function (t) {
+      blocks[t.id] = blocks[t.id].filter(Boolean);
+      return blocks[t.id].length > 0;
+    });
+    if (!shown.some(function (t) {
+      return t.id === app.settingsTab;
+    })) {
+      app.settingsTab = shown[0].id;
+    }
     // The title, the row of tabs as on a device page, then the cards of the
     // tab that shows in rows.
-    if (!blocks[app.settingsTab]) {
-      app.settingsTab = SETTINGS_TABS[0].id;
-    }
-    out.push(tabBar("Settings", SETTINGS_TABS, app.settingsTab, function (id) {
+    out.push(tabBar("Settings", shown, app.settingsTab, function (id) {
       app.settingsTab = id;
       render();
     }));
@@ -3173,6 +3180,11 @@
       // The page cannot show (its device is off or not known): the page
       // the window opens on, which always can.
       app.page = homePage();
+      if (app.page === "settings") {
+        // Settings is the home page while no device is listed: it opens on
+        // the tab where the devices are switched on.
+        app.settingsTab = "devices";
+      }
       renderMain();
       return;
     }

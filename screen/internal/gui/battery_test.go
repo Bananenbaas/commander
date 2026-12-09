@@ -8,12 +8,12 @@ import (
 	"testing"
 )
 
-// TestBatterySettingTexts keeps the texts of the setting "Battery in the
-// notification area" as approved in docs/design/battery-in-tray.md, each
-// written once.
+// TestBatterySettingTexts keeps the texts of the setting "Battery" in the
+// card "Notification area" as approved in docs/design/battery-in-tray.md,
+// each written once.
 func TestBatterySettingTexts(t *testing.T) {
 	for _, text := range []string{
-		"Battery in the notification area",
+		"Notification area",
 		"Show it as",
 		"Commander's icon",
 		"Separate icon",
@@ -23,6 +23,10 @@ func TestBatterySettingTexts(t *testing.T) {
 		if got := literals(t, "app.js", text); got != 1 {
 			t.Errorf("app.js has the text %q %d times, want 1", text, got)
 		}
+	}
+	// The label of the setting itself, over Off and the devices.
+	if !strings.Contains(page(t, "app.js"), `var BATTERY_LABEL = "Battery";`) {
+		t.Error("app.js lacks the label Battery")
 	}
 }
 
@@ -42,6 +46,8 @@ func TestBatterySettingIsWired(t *testing.T) {
 		`[d.id, d.name]`,
 		`saveSetting("batteryTray", { batteryTray: o[0] });`,
 		`el("h2", "", BATTERY_HEADING)`,
+		`card.appendChild(el("p", "label-caps", BATTERY_LABEL));`,
+		`seg.setAttribute("aria-label", BATTERY_LABEL);`,
 		`noteLine("batteryTray")`,
 		// "Show it as" is there only while a device is chosen, Commander's
 		// icon first, and saves under the same key.
