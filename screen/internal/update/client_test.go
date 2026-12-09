@@ -6,9 +6,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -67,6 +69,17 @@ func TestReleasesErrors(t *testing.T) {
 	}
 }
 
+// useTestRules lets the rules accept the plain http test servers on 127.0.0.1.
+// The prefix is the one given; any other address is still refused.
+func useTestRules(t *testing.T, prefix string) {
+	t.Helper()
+	p, s, a, r, ap := assetPrefix, redirectScheme, assetRedirectHost, apiRedirectHost, anyPort
+	assetPrefix, redirectScheme, anyPort = prefix, "http", true
+	assetRedirectHost = func(h string) bool { return h == "127.0.0.1" }
+	apiRedirectHost = assetRedirectHost
+	t.Cleanup(func() { assetPrefix, redirectScheme, assetRedirectHost, apiRedirectHost, anyPort = p, s, a, r, ap })
+}
+
 // downloadServer serves a sums file and an executable and returns a release
 // pointing at them.
 func downloadServer(t *testing.T, exe func(w http.ResponseWriter), sums string) Release {
@@ -76,6 +89,7 @@ func downloadServer(t *testing.T, exe func(w http.ResponseWriter), sums string) 
 	mux.HandleFunc("/sums", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, sums) })
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
+	useTestRules(t, srv.URL+"/")
 	return Release{Tag: "v0.2.0", Assets: []Asset{
 		{Name: ExeAsset, URL: srv.URL + "/exe"},
 		{Name: SumsAsset, URL: srv.URL + "/sums"},
@@ -160,5 +174,257 @@ func TestDownloadDstExists(t *testing.T) {
 	got, _ := os.ReadFile(dst)
 	if string(got) != "precious" {
 		t.Errorf("existing file changed: %q", got)
+	}
+}
+
+func TestDefaultRulesBuildTheProjectPrefix(t *testing.T) {
+	want := "https://github.com/Bananenbaas/commander/releases/download/"
+	if assetPrefix != want {
+		t.Errorf("assetPrefix = %q", assetPrefix)
+	}
+}
+
+// refusedText is what the user reads when a release's download link is refused.
+const refusedText = "Commander didn't download this update, because its download link doesn't lead to Commander's releases on GitHub. Your current version keeps working. You can download the new version yourself from Commander's releases page on GitHub."
+
+func TestDownloadRefusesAddress(t *testing.T) {
+	good := assetPrefix
+	for _, addr := range []string{
+		"https://evil.example/Bananenbaas/commander/releases/download/v1/x",
+		"http://github.com/Bananenbaas/commander/releases/download/v1/x",
+		"https://github.com/Other/commander/releases/download/v1/x",
+		good + "../../../../Other/repo/x",
+		"",
+	} {
+		var logged []string
+		c := &Client{Logf: func(f string, a ...any) { logged = append(logged, fmt.Sprintf(f, a...)) }}
+		rel := Release{Tag: "v0.2.0", Assets: []Asset{{Name: ExeAsset, URL: addr}, {Name: SumsAsset, URL: good + "v1/s"}}}
+		dst := filepath.Join(t.TempDir(), "x.new")
+		err := c.Download(context.Background(), rel, dst)
+		if !errors.Is(err, ErrAssetAddress) || err.Error() != refusedText {
+			t.Errorf("%q: err = %v", addr, err)
+		}
+		if len(logged) != 1 || strings.Contains(logged[0], "?") {
+			t.Errorf("%q: log = %q", addr, logged)
+		}
+		if _, serr := os.Stat(dst); !os.IsNotExist(serr) {
+			t.Errorf("%q: dst created", addr)
+		}
+	}
+}
+
+// A release that really lacks the file keeps the old text.
+func TestDownloadMissingAssetKeepsText(t *testing.T) {
+	c := &Client{}
+	for name, rel := range map[string]Release{
+		"exe":  {Tag: "v0.2.0", Assets: []Asset{{Name: SumsAsset}}},
+		"sums": {Tag: "v0.2.0", Assets: []Asset{{Name: ExeAsset}}},
+	} {
+		err := c.Download(context.Background(), rel, filepath.Join(t.TempDir(), "x.new"))
+		want := "release v0.2.0 has no " + ExeAsset
+		if name == "sums" {
+			want = "release v0.2.0 has no " + SumsAsset
+		}
+		if err == nil || errors.Is(err, ErrAssetAddress) || err.Error() != want {
+			t.Errorf("%s: err = %v, want %q", name, err, want)
+		}
+	}
+}
+
+// redirectServer serves the sums and the executable behind redirects of the
+// given length; the chain ends on target (another server) when it is not empty.
+func redirectServer(t *testing.T, hops int, target string, data, sumData []byte) (*httptest.Server, Release) {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/hop/", func(w http.ResponseWriter, r *http.Request) {
+		var n int
+		var file string
+		fmt.Sscanf(strings.TrimPrefix(r.URL.Path, "/hop/"), "%d/%s", &n, &file)
+		if n >= hops {
+			if target != "" {
+				http.Redirect(w, r, target+"/"+file, http.StatusFound)
+				return
+			}
+			http.Redirect(w, r, "/final/"+file, http.StatusFound)
+			return
+		}
+		http.Redirect(w, r, fmt.Sprintf("/hop/%d/%s", n+1, file), http.StatusFound)
+	})
+	mux.HandleFunc("/final/exe", func(w http.ResponseWriter, r *http.Request) { w.Write(data) })
+	mux.HandleFunc("/final/sums", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, sumLine(sumData, ExeAsset))
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	useTestRules(t, srv.URL+"/")
+	return srv, Release{Tag: "v0.2.0", Assets: []Asset{
+		{Name: ExeAsset, URL: srv.URL + "/hop/0/exe"},
+		{Name: SumsAsset, URL: srv.URL + "/hop/0/sums"},
+	}}
+}
+
+func TestDownloadFollowsAllowedRedirect(t *testing.T) {
+	data := []byte("good")
+	_, rel := redirectServer(t, 1, "", data, []byte("other"))
+	// The sums file served by redirectServer names another body: the checksum
+	// check must still run after a redirect.
+	dst := filepath.Join(t.TempDir(), "x.new")
+	err := (&Client{}).Download(context.Background(), rel, dst)
+	if err == nil || !strings.Contains(err.Error(), "checksum") {
+		t.Fatalf("err = %v, want a checksum error", err)
+	}
+	if _, serr := os.Stat(dst); !os.IsNotExist(serr) {
+		t.Errorf("dst still there")
+	}
+}
+
+func TestDownloadInstallsAfterRedirect(t *testing.T) {
+	data := []byte("MZ redirected")
+	mux := http.NewServeMux()
+	mux.HandleFunc("/files/exe", func(w http.ResponseWriter, r *http.Request) { w.Write(data) })
+	mux.HandleFunc("/files/sums", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, sumLine(data, ExeAsset)) })
+	mux.HandleFunc("/dl/", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/files/"+strings.TrimPrefix(r.URL.Path, "/dl/"), http.StatusFound)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	useTestRules(t, srv.URL+"/dl/")
+	rel := Release{Tag: "v0.2.0", Assets: []Asset{
+		{Name: ExeAsset, URL: srv.URL + "/dl/exe"},
+		{Name: SumsAsset, URL: srv.URL + "/dl/sums"},
+	}}
+	dst := filepath.Join(t.TempDir(), "x.new")
+	if err := (&Client{}).Download(context.Background(), rel, dst); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(dst); string(got) != string(data) {
+		t.Errorf("dst = %q", got)
+	}
+}
+
+func TestDownloadRefusesRedirectToOtherHost(t *testing.T) {
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "x") }))
+	defer other.Close()
+	ou, _ := url.Parse(other.URL)
+	// Allow only the name "localhost" as a redirect host; the other server is
+	// reached as 127.0.0.1 and so is another host.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL+"/x", http.StatusFound)
+	}))
+	defer srv.Close()
+	useTestRules(t, srv.URL+"/")
+	assetRedirectHost = func(h string) bool { return h == "localhost" }
+	var logged []string
+	c := &Client{Logf: func(f string, a ...any) { logged = append(logged, fmt.Sprintf(f, a...)) }}
+	rel := Release{Tag: "v0.2.0", Assets: []Asset{
+		{Name: ExeAsset, URL: srv.URL + "/exe"}, {Name: SumsAsset, URL: srv.URL + "/sums"}}}
+	err := c.Download(context.Background(), rel, filepath.Join(t.TempDir(), "x.new"))
+	if err == nil {
+		t.Fatal("no error")
+	}
+	if len(logged) != 1 || !strings.Contains(logged[0], ou.Hostname()) || strings.Contains(logged[0], "/x") {
+		t.Errorf("log = %q", logged)
+	}
+}
+
+func TestDownloadAllowsExactlyMaxRedirects(t *testing.T) {
+	data := []byte("three hops")
+	_, rel := redirectServer(t, maxRedirects-1, "", data, data)
+	dst := filepath.Join(t.TempDir(), "x.new")
+	if err := (&Client{}).Download(context.Background(), rel, dst); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDownloadRefusesRedirectWithPortOrUserinfo(t *testing.T) {
+	for _, loc := range []string{"http://u@127.0.0.1/x", "http://127.0.0.1:8443/x"} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, loc, http.StatusFound)
+		}))
+		useTestRules(t, srv.URL+"/")
+		anyPort = false
+		rel := Release{Tag: "v0.2.0", Assets: []Asset{
+			{Name: ExeAsset, URL: srv.URL + "/exe"}, {Name: SumsAsset, URL: srv.URL + "/sums"}}}
+		err := (&Client{}).Download(context.Background(), rel, filepath.Join(t.TempDir(), "x.new"))
+		srv.Close()
+		if err == nil || !strings.Contains(err.Error(), "not allowed") {
+			t.Errorf("%s: err = %v", loc, err)
+		}
+	}
+}
+
+func TestAssetAddressParsed(t *testing.T) {
+	good := "https://github.com/Bananenbaas/commander/releases/download/"
+	for _, raw := range []string{
+		good + "%2e%2e/%2e%2e/x",
+		good + "v1/%2e%2e/x",
+		"https://u@github.com/Bananenbaas/commander/releases/download/v1/x",
+		"https://github.com:8443/Bananenbaas/commander/releases/download/v1/x",
+		good + "..",
+	} {
+		if assetAddressOK(raw) {
+			t.Errorf("accepted %q", raw)
+		}
+	}
+	if !assetAddressOK(good + "v1/commander-windows-amd64.exe?x=1") {
+		t.Error("refused a normal address")
+	}
+}
+
+func TestErrorsCarryNoQueryString(t *testing.T) {
+	// A refused redirect.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "https://evil.example/x?token=SECRET", http.StatusFound)
+	}))
+	useTestRules(t, srv.URL+"/")
+	rel := Release{Tag: "v0.2.0", Assets: []Asset{
+		{Name: ExeAsset, URL: srv.URL + "/exe?sig=SECRET"}, {Name: SumsAsset, URL: srv.URL + "/sums?sig=SECRET"}}}
+	errs := []error{(&Client{}).Download(context.Background(), rel, filepath.Join(t.TempDir(), "a.new"))}
+	_, err := (&Client{ListURL: srv.URL + "/l?sig=SECRET"}).Releases(context.Background())
+	errs = append(errs, err)
+	// A failed request, the server being gone.
+	srv.Close()
+	errs = append(errs, (&Client{}).Download(context.Background(), rel, filepath.Join(t.TempDir(), "b.new")))
+	_, err = (&Client{ListURL: srv.URL + "/l?sig=SECRET"}).Releases(context.Background())
+	errs = append(errs, err)
+	for i, err := range errs {
+		if err == nil || strings.Contains(err.Error(), "SECRET") || strings.Contains(err.Error(), "?") {
+			t.Errorf("error %d = %v", i, err)
+		}
+	}
+}
+
+func TestDownloadRefusesRedirectToHttp(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/x", http.StatusFound)
+	}))
+	defer srv.Close()
+	useTestRules(t, srv.URL+"/")
+	redirectScheme = "https"
+	rel := Release{Tag: "v0.2.0", Assets: []Asset{
+		{Name: ExeAsset, URL: srv.URL + "/exe"}, {Name: SumsAsset, URL: srv.URL + "/sums"}}}
+	if err := (&Client{}).Download(context.Background(), rel, filepath.Join(t.TempDir(), "x.new")); err == nil {
+		t.Fatal("no error")
+	}
+}
+
+func TestDownloadRefusesLongRedirectChain(t *testing.T) {
+	_, rel := redirectServer(t, maxRedirects+1, "", []byte("d"), []byte("d"))
+	err := (&Client{}).Download(context.Background(), rel, filepath.Join(t.TempDir(), "x.new"))
+	if err == nil || !strings.Contains(err.Error(), "redirects") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestReleasesRefusesRedirectToOtherHost(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "https://evil.example/releases", http.StatusFound)
+	}))
+	defer srv.Close()
+	useTestRules(t, srv.URL+"/")
+	redirectScheme = "https"
+	c := &Client{ListURL: srv.URL}
+	if _, err := c.Releases(context.Background()); err == nil {
+		t.Fatal("no error")
 	}
 }

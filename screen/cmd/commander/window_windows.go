@@ -10,9 +10,11 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -84,16 +86,124 @@ func clientPID(c io.ReadWriteCloser) uint32 {
 	return pid
 }
 
-// startWindow starts commander.exe --window in the program's folder and
-// lets it come to the front.
-func startWindow(exe string, logf func(string, ...any)) error {
+// windowPipeEnv is the environment variable in which Commander hands the
+// name of its pipe to the window process it starts. Only that child gets
+// it: Commander's own environment does not hold it.
+const windowPipeEnv = "COMMANDER_WINDOW_PIPE"
+
+// startWindow starts commander.exe --window in the program's folder, with
+// the pipe name in its environment, lists it in kids and lets it come to
+// the front.
+func startWindow(exe, pipeName string, kids *windowKids, logf func(string, ...any)) error {
 	cmd := exec.Command(exe, "--window")
 	cmd.Dir = filepath.Dir(exe)
+	cmd.Env = append(withoutEnv(os.Environ(), windowPipeEnv), windowPipeEnv+"="+pipeName)
+	return kids.start(cmd, logf)
+}
+
+// withoutEnv is env without the variable name.
+func withoutEnv(env []string, name string) []string {
+	out := make([]string, 0, len(env))
+	for _, kv := range env {
+		if k, _, _ := strings.Cut(kv, "="); !strings.EqualFold(k, name) {
+			out = append(out, kv)
+		}
+	}
+	return out
+}
+
+// windowPipeName is the pipe the window process dials: the one the
+// Commander that started it handed over, else the user's fixed name, on
+// which a Commander older than this one listens. That happens during an
+// update, when the old Commander, still running, starts the new program as
+// its window. The variable is taken out of the environment, so the
+// processes the window starts do not get it.
+func windowPipeName(logf func(string, ...any)) (string, error) {
+	v, ok := os.LookupEnv(windowPipeEnv)
+	os.Unsetenv(windowPipeEnv)
+	if ok && pipe.IsNewName(v) {
+		return v, nil
+	}
+	if ok {
+		logf("the pipe name handed to the window is not usable; trying the fixed one")
+	}
+	return pipe.Name()
+}
+
+// windowKids are the window processes this Commander started that still
+// run. Only they are served on the pipe. Each keeps an open handle while it
+// is listed, so Windows cannot give its process ID to another process.
+type windowKids struct {
+	mu sync.Mutex
+	m  map[uint32]windows.Handle // 0 when the handle could not be opened
+}
+
+// start starts cmd and lists it until it ends. The lock is held across the
+// start, so a connection from the new process waits in has until it is
+// listed.
+func (k *windowKids) start(cmd *exec.Cmd, logf func(string, ...any)) error {
+	k.mu.Lock()
 	if err := cmd.Start(); err != nil {
+		k.mu.Unlock()
 		return err
 	}
-	allowForeground(uint32(cmd.Process.Pid), logf)
-	return cmd.Process.Release()
+	pid := uint32(cmd.Process.Pid)
+	h, err := windows.OpenProcess(windows.SYNCHRONIZE, false, pid)
+	if err != nil {
+		// cmd still holds a handle of its own until Wait returns.
+		logf("cannot hold the window process %d: %v", pid, err)
+		h = 0
+	}
+	if k.m == nil {
+		k.m = make(map[uint32]windows.Handle)
+	}
+	if old := k.m[pid]; old != 0 {
+		windows.CloseHandle(old)
+	}
+	k.m[pid] = h
+	k.mu.Unlock()
+	allowForeground(pid, logf)
+	go func() {
+		cmd.Wait()
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		if k.m[pid] == h {
+			delete(k.m, pid)
+			if h != 0 {
+				windows.CloseHandle(h)
+			}
+		}
+	}()
+	return nil
+}
+
+// has reports whether pid is a window process this Commander started and
+// that still runs.
+func (k *windowKids) has(pid uint32) bool {
+	if pid == 0 {
+		return false
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	_, ok := k.m[pid]
+	return ok
+}
+
+// imageName is the file name of the program that runs as process pid,
+// without its folder (which holds the user's name), or "an unknown program".
+func imageName(pid uint32) string {
+	const unknown = "an unknown program"
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		return unknown
+	}
+	defer windows.CloseHandle(h)
+	buf := make([]uint16, windows.MAX_LONG_PATH)
+	n := uint32(len(buf))
+	if err := windows.QueryFullProcessImageName(h, 0, &buf[0], &n); err != nil || n == 0 {
+		return unknown
+	}
+	return filepath.Base(windows.UTF16ToString(buf[:n]))
 }
 
 // webviewRuntime is the version of the installed WebView2 runtime; "" or an
@@ -120,7 +230,7 @@ func windowMain() int {
 		messageBox(webviewMissingText, windows.MB_ICONINFORMATION)
 		return 1
 	}
-	name, err := pipe.Name()
+	name, err := windowPipeName(logf)
 	if err != nil {
 		logf("no pipe name: %v", err)
 		messageBox("Commander's window cannot find its connection to Commander:\n\n"+err.Error(), windows.MB_ICONWARNING)
@@ -159,19 +269,28 @@ type windowServer struct {
 	conn windowConn
 	ctl  *windowCtl
 	logf func(string, ...any)
+	// kids are the window processes started, the only clients served.
+	kids windowKids
+	// refused keeps the lines about refused clients to one a minute.
+	refused refusalLog
+	// newName makes the name of a new pipe: pipe.NewName, set only by
+	// newWindowServer. Tests set their own; nothing in a setting, the
+	// environment or a file reaches it.
+	newName func() (string, error)
 
 	mu      sync.Mutex
 	ln      *pipe.Listener // nil until listening works
+	name    string         // the pipe ln listens on
 	stopped bool           // stop was called: no new listener
 	loops   sync.WaitGroup // the running accept loop
 }
 
-// newWindowServer listens on the user's pipe. A failure is logged and the
-// tray goes on; Open Commander tries to listen again before it says why
-// there is no window (after an update's restart the old Commander may still
-// have held the pipe).
+// newWindowServer listens on a pipe of the user's whose name is new for
+// this start. A failure is logged and the tray goes on; Open Commander
+// tries to listen again, on another new name, before it says why there is
+// no window.
 func newWindowServer(svc *control.Service, exe string, logf func(string, ...any)) *windowServer {
-	ws := &windowServer{svc: svc, logf: logf}
+	ws := &windowServer{svc: svc, logf: logf, newName: pipe.NewName}
 	ws.ctl = &windowCtl{
 		connected: ws.conn.connected,
 		show: func() {
@@ -188,7 +307,7 @@ func newWindowServer(svc *control.Service, exe string, logf func(string, ...any)
 				return errNoExe
 			}
 			logf("starting the window")
-			return startWindow(exe, logf)
+			return startWindow(exe, ws.pipeName(), &ws.kids, logf)
 		},
 		tell: func(text string) {
 			messageBox(text, windows.MB_ICONINFORMATION|windows.MB_SETFOREGROUND|windows.MB_TOPMOST)
@@ -212,18 +331,34 @@ func (ws *windowServer) listen() error {
 	if ws.stopped {
 		return errors.New("Commander is stopping")
 	}
-	name, err := pipe.Name()
-	if err != nil {
-		return err
+	// A name that is taken after all (it cannot be foreseen, so only by
+	// chance) is given up for another new one.
+	var err error
+	for range listenTries {
+		var name string
+		if name, err = ws.newName(); err != nil {
+			return err
+		}
+		var ln *pipe.Listener
+		if ln, err = pipe.Listen(name); err != nil {
+			continue
+		}
+		ws.ln, ws.name = ln, name
+		ws.loops.Add(1)
+		go ws.serve(ln)
+		return nil
 	}
-	ln, err := pipe.Listen(name)
-	if err != nil {
-		return err
-	}
-	ws.ln = ln
-	ws.loops.Add(1)
-	go ws.serve(ln)
-	return nil
+	return err
+}
+
+// listenTries is how many new names listen tries.
+const listenTries = 2
+
+// pipeName is the name of the pipe listened on, "" before listening works.
+func (ws *windowServer) pipeName() string {
+	ws.mu.Lock()
+	defer ws.mu.Unlock()
+	return ws.name
 }
 
 // serve accepts window connections on ln until it is closed, serving one at
@@ -252,7 +387,16 @@ func (ws *windowServer) acceptOne(ln *pipe.Listener) (more bool) {
 		time.Sleep(acceptRetry)
 		return true
 	}
-	sc := &servedConn{ReadWriteCloser: c, wc: &ws.conn, pid: clientPID(c)}
+	pid := clientPID(c)
+	// Only a window this Commander started is served; any other client,
+	// even one of the same user, is cut off before it can call anything or
+	// hold the one connection.
+	if !ws.kids.has(pid) {
+		c.Close()
+		ws.refused.note(time.Now(), imageName(pid), pid, ws.logf)
+		return true
+	}
+	sc := &servedConn{ReadWriteCloser: c, wc: &ws.conn, pid: pid}
 	if !ws.conn.take(sc) {
 		ws.logf("a second window connection was closed: a window is already connected")
 		c.Close()
@@ -342,9 +486,9 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 			rel, ok := u.offered()
 			return rel.Tag, rel.Page, ok
 		},
-		Install: func(context.Context) {
+		Install: func(context.Context) error {
 			logf("Update chosen in the window")
-			u.installOffer(ctx)
+			return u.installOffer(ctx)
 		},
 		Open: shellOpen,
 		// A save the KB7 takes can change the game profiles, which the
