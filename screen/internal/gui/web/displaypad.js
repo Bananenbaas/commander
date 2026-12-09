@@ -37,7 +37,7 @@
   // the service call's answer carries from the table (serviceNamed), so
   // users find it in services.msc.
   var SERVICE_RUNNING = "Mountain's Base Camp service ({service}) is running.";
-  var SERVICE_TAKEN = "Mountain's Base Camp service ({service}) has taken the DisplayPad.";
+  var SERVICE_TAKEN = "Mountain's Base Camp service ({service}) is running, so Commander can't use the DisplayPad.";
   var SERVICE_IS_OFF = "Mountain's Base Camp service ({service}) is switched off.";
   var SERVICE_OFF = "Switch the service off";
   var SERVICE_ON = "Switch the service back on";
