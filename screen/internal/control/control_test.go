@@ -100,6 +100,7 @@ type fake struct {
 	opened             []string
 	tag, url           string
 	checkErr           error
+	installErr         error
 
 	// What DefaultsInfo answers, and how often each request for the
 	// defaults was handed over.
@@ -138,7 +139,7 @@ func (f *fake) deps(dir string) Deps {
 		Offered: func() (string, string, bool) {
 			return f.tag, f.url, f.tag != ""
 		},
-		Install: func(context.Context) { f.installed++ },
+		Install: func(context.Context) error { f.installed++; return f.installErr },
 		Open:    func(p string) error { f.opened = append(f.opened, p); return nil },
 		LogPath: "/logs/commander.log",
 
@@ -573,6 +574,19 @@ func TestCheckUpdateReportsFailure(t *testing.T) {
 	}
 	if f.checked != 1 {
 		t.Errorf("checked %d times", f.checked)
+	}
+}
+
+func TestInstallUpdateReportsFailure(t *testing.T) {
+	text := "Commander cannot update itself in this folder. Move Commander to a folder of your own."
+	f := &fake{installErr: errors.New(text)}
+	s := newService(t, f.deps(writeFolder(t)))
+	_, err := s.Handle(context.Background(), "installUpdate", nil)
+	if err == nil || err.Error() != "installUpdate: "+text {
+		t.Errorf("installUpdate after a failed install: %v, want the text", err)
+	}
+	if f.installed != 1 {
+		t.Errorf("installed %d times", f.installed)
 	}
 }
 

@@ -41,6 +41,17 @@ const (
 // errUpdateBusy means another check, confirmation or install runs.
 var errUpdateBusy = errors.New(busyText)
 
+// installError is an install that failed: its text is the body of the
+// notification, which is also what the window shows, so the user reads one
+// text for one failure. Unwrap gives the cause for errors.Is and the log.
+type installError struct {
+	text string
+	err  error
+}
+
+func (e *installError) Error() string { return e.text }
+func (e *installError) Unwrap() error { return e.err }
+
 // updater checks for and installs Commander updates, one operation at a
 // time. Its functions are set by the caller; the Windows ones talk to GitHub,
 // show message boxes and balloons and start processes.
@@ -228,7 +239,8 @@ func (u *updater) confirmText(rel update.Release) string {
 
 // install asks the user, downloads rel next to the running program as
 // <exe>.new and swaps it in, keeping the old program as <exe>.old. A failure
-// is notified and returned; the running Commander is left as it was. When
+// is notified and returned, with the notification's text as the error's;
+// the running Commander is left as it was. When
 // the user declines, restart and err are both nil and the offer stays.
 //
 // After a good install the updater stays busy: Commander is about to end.
@@ -249,7 +261,7 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 	fail := func(text string, err error) (func() error, error) {
 		u.logf("update to %s not installed: %v", rel.Tag, err)
 		u.notify(installFailed, text, nil)
-		return nil, err
+		return nil, &installError{text: text, err: err}
 	}
 
 	if !u.confirm(u.confirmText(rel)) {
@@ -324,21 +336,22 @@ func (u *updater) restartWith(undo func() error, tag string) error {
 
 // installOffer installs the offered update, if there is one, and on success
 // remembers the restart and stops the loop. It is what the menu item and the
-// offer's balloon run.
-func (u *updater) installOffer(ctx context.Context) {
+// offer's balloon run. A failed install is returned, for the window to show.
+func (u *updater) installOffer(ctx context.Context) error {
 	rel, ok := u.offered()
 	if !ok {
-		return
+		return nil
 	}
 	restart, err := u.install(ctx, rel)
 	if err != nil || restart == nil {
-		return
+		return err
 	}
 	u.mu.Lock()
 	u.restart = restart
 	u.mu.Unlock()
 	u.logf("stopping to restart as Commander %s", rel.Tag)
 	u.stop()
+	return nil
 }
 
 // newWithRetry calls newSup. When retry is set and it fails because another
