@@ -511,6 +511,42 @@ func TestInstallOffer(t *testing.T) {
 	}
 }
 
+// installOffer hands the window what install returned: the failure, in the
+// words of its notification, and nil for a declined or a good install.
+func TestInstallOfferReturnsTheFailure(t *testing.T) {
+	// A failing download.
+	u, f := newTestUpdater(t, "v0.1.0-beta.1", []update.Release{beta2()}, nil)
+	u.stop = func() {}
+	u.download = func(context.Context, update.Release, string) error { return update.ErrAssetAddress }
+	u.check(context.Background(), false)
+	before := len(f.notified())
+	err := u.installOffer(context.Background())
+	n := f.notified()
+	if err == nil || len(n) != before+1 || err.Error() != n[len(n)-1].text {
+		t.Errorf("failed install: error %v, notified %v, want an error with the notified text", err, n)
+	}
+	if !errors.Is(err, update.ErrAssetAddress) {
+		t.Errorf("failed install: %v lost its cause", err)
+	}
+
+	// A declined confirmation.
+	u, f = newTestUpdater(t, "v0.1.0-beta.1", []update.Release{beta2()}, nil)
+	u.stop = func() {}
+	u.check(context.Background(), false)
+	f.answer = false
+	if err := u.installOffer(context.Background()); err != nil {
+		t.Errorf("declined install returned %v", err)
+	}
+
+	// A good install.
+	u, _ = newTestUpdater(t, "v0.1.0-beta.1", []update.Release{beta2()}, nil)
+	u.stop = func() {}
+	u.check(context.Background(), false)
+	if err := u.installOffer(context.Background()); err != nil {
+		t.Errorf("good install returned %v", err)
+	}
+}
+
 func TestUpdatedFromRetry(t *testing.T) {
 	held := fmt.Errorf("already running: %w", runlock.ErrHeld)
 	userHeld := fmt.Errorf("already running: %w", runlock.ErrUserHeld)

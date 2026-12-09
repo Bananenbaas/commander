@@ -387,7 +387,7 @@ stay on `https`, lead to `github.com` or a subdomain of `githubusercontent.com`
 (the release list: only `api.github.com`) and number at most three. A refused
 address makes `Download` return `ErrAssetAddress`, whose text is shown to the user
 as it is; only tests replace the rules (`useTestRules`). A failed install has one
-text: the body of the notification "Update not installed" is also the error that
+text: the body of the notification shown for it is also the error that
 `Deps.Install` returns, and `installUpdate` passes it on, so the Updates card shows the
 same words after "Could not install the update".
 
