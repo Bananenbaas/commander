@@ -380,6 +380,14 @@ bullets.
 `<version>` is the tag without its `v`. The executables are not
 code-signed.
 
+Where an update may come from: the asset addresses in GitHub's answer are used
+only when they are `https` and start with the project's release download address
+(built from `ReleasesURL` in `screen/internal/update/client.go`). Redirects must
+stay on `https`, lead to `github.com` or a subdomain of `githubusercontent.com`
+(the release list: only `api.github.com`) and number at most three. A refused
+address fails as an update that cannot be downloaded; only tests replace the
+rules (`useTestRules`).
+
 Compatibility contract: from v0.1.0-beta.2 on, released Commanders rely on
 every later release keeping the `--updated-from <version>` argument, the asset
 names `commander-windows-amd64.exe` and `SHA256SUMS.txt`, the `sha256sum` line
