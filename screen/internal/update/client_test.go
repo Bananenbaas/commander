@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -183,6 +184,9 @@ func TestDefaultRulesBuildTheProjectPrefix(t *testing.T) {
 	}
 }
 
+// refusedText is what the user reads when a release's download link is refused.
+const refusedText = "Commander didn't download this update, because its download link doesn't lead to Commander's releases on GitHub. Your current version keeps working. You can download the new version yourself from Commander's releases page on GitHub."
+
 func TestDownloadRefusesAddress(t *testing.T) {
 	good := assetPrefix
 	for _, addr := range []string{
@@ -197,7 +201,7 @@ func TestDownloadRefusesAddress(t *testing.T) {
 		rel := Release{Tag: "v0.2.0", Assets: []Asset{{Name: ExeAsset, URL: addr}, {Name: SumsAsset, URL: good + "v1/s"}}}
 		dst := filepath.Join(t.TempDir(), "x.new")
 		err := c.Download(context.Background(), rel, dst)
-		if err == nil || err.Error() != "release v0.2.0 has no "+ExeAsset {
+		if !errors.Is(err, ErrAssetAddress) || err.Error() != refusedText {
 			t.Errorf("%q: err = %v", addr, err)
 		}
 		if len(logged) != 1 || strings.Contains(logged[0], "?") {
@@ -205,6 +209,24 @@ func TestDownloadRefusesAddress(t *testing.T) {
 		}
 		if _, serr := os.Stat(dst); !os.IsNotExist(serr) {
 			t.Errorf("%q: dst created", addr)
+		}
+	}
+}
+
+// A release that really lacks the file keeps the old text.
+func TestDownloadMissingAssetKeepsText(t *testing.T) {
+	c := &Client{}
+	for name, rel := range map[string]Release{
+		"exe":  {Tag: "v0.2.0", Assets: []Asset{{Name: SumsAsset}}},
+		"sums": {Tag: "v0.2.0", Assets: []Asset{{Name: ExeAsset}}},
+	} {
+		err := c.Download(context.Background(), rel, filepath.Join(t.TempDir(), "x.new"))
+		want := "release v0.2.0 has no " + ExeAsset
+		if name == "sums" {
+			want = "release v0.2.0 has no " + SumsAsset
+		}
+		if err == nil || errors.Is(err, ErrAssetAddress) || err.Error() != want {
+			t.Errorf("%s: err = %v, want %q", name, err, want)
 		}
 	}
 }

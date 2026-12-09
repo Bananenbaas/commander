@@ -332,8 +332,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Security
 - Updates: Commander downloads an update only from the project's own
   release download address and follows a redirect only on https, to
-  GitHub's hosts and at most three times. Anything else counts as an
-  update that cannot be downloaded.
+  GitHub's hosts and at most three times. For any other address Commander
+  does not download the update and says that its download link does not
+  lead to Commander's releases on GitHub.
 - Commander serves only a window it started itself on its pipe. Another
   program, also one of the same user, is cut off at once, so it can call
   nothing and cannot keep the window from connecting; the log names the

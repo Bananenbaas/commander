@@ -297,6 +297,20 @@ func TestInstallDownloadFails(t *testing.T) {
 	}
 }
 
+// A refused download link reaches the notification as the error's text, with
+// nothing before or after it.
+func TestInstallRefusedAddressNotifiesItsText(t *testing.T) {
+	u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+	u.download = func(context.Context, update.Release, string) error { return update.ErrAssetAddress }
+	if _, err := u.install(context.Background(), beta2()); !errors.Is(err, update.ErrAssetAddress) {
+		t.Fatalf("install = %v", err)
+	}
+	n := f.notified()
+	if len(n) != 1 || n[0].title != installFailed || n[0].text != update.ErrAssetAddress.Error() {
+		t.Errorf("notified %v, want the refused-link text alone", n)
+	}
+}
+
 func TestInstallCanceledAfterDownload(t *testing.T) {
 	u, _ := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())

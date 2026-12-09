@@ -192,6 +192,11 @@ func (c *Client) Releases(ctx context.Context) ([]Release, error) {
 	return rels, nil
 }
 
+// ErrAssetAddress is what Download returns for a release whose asset address
+// is not the project's own release download address. Its text is shown to the
+// user as it is, in the notification and in the window.
+var ErrAssetAddress = errors.New("Commander didn't download this update, because its download link doesn't lead to Commander's releases on GitHub. Your current version keeps working. You can download the new version yourself from Commander's releases page on GitHub.")
+
 // Download fetches SumsAsset, then streams ExeAsset of rel into dst and checks
 // it against the sum. dst must not exist; on any failure it is removed again.
 func (c *Client) Download(ctx context.Context, rel Release, dst string) error {
@@ -205,7 +210,7 @@ func (c *Client) Download(ctx context.Context, rel Release, dst string) error {
 	}
 
 	if !c.checkAsset(exe.URL) || !c.checkAsset(sumsAsset.URL) {
-		return fmt.Errorf("release %s has no %s", rel.Tag, ExeAsset)
+		return ErrAssetAddress
 	}
 
 	sums, err := c.fetchSums(ctx, sumsAsset.URL)
