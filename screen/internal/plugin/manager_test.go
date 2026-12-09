@@ -3,6 +3,7 @@
 package plugin
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image/color"
@@ -490,5 +491,54 @@ func TestValueBurstKeepsLast(t *testing.T) {
 	}
 	if changes != 10000 {
 		t.Errorf("%d changes", changes)
+	}
+}
+
+// TestPluginStringsAreCutBeforeLogging: a backslash path, a color and an
+// id of 60 KB reach the log cut short.
+func TestPluginStringsAreCutBeforeLogging(t *testing.T) {
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	m, p, lg := limitPlug(t, &clock)
+	p.man.Dir = t.TempDir()
+	big := strings.Repeat(`a\"é`, 15000)
+	for _, v := range []map[string]any{
+		{"id": "v", "picture": `..\..\` + big},
+		{"id": "v", "picture": big},
+		{"id": "v", "text": "x", "color": `\` + big},
+		{"id": big, "text": "x"},
+	} {
+		b, _ := json.Marshal(map[string]any{"value": v})
+		m.handle(p, b)
+	}
+	if len(lg.lines) != 4 {
+		t.Fatalf("%d lines:\n%.2000s", len(lg.lines), lg)
+	}
+	for _, s := range lg.lines {
+		if len(s) > 1500 {
+			t.Errorf("a log line of %d bytes", len(s))
+		}
+	}
+}
+
+// TestHelloFlood: a later hello replaces the lists; the values and signals
+// of ids it no longer offers are forgotten, and only the first lines about
+// it are logged.
+func TestHelloFlood(t *testing.T) {
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	m, p, lg := limitPlug(t, &clock)
+	for i := 0; i < 1000; i++ {
+		id := fmt.Sprintf("v%d", i)
+		m.handle(p, []byte(`{"hello":{"protocol":1,"values":[{"id":"`+id+`"}],"signals":[{"id":"s`+id+`"}]}}`))
+		m.handle(p, []byte(`{"value":{"id":"`+id+`","text":"1"}}`))
+		m.handle(p, []byte(`{"signal":{"id":"s`+id+`","on":true}}`))
+	}
+	if len(p.values) != 1 || len(p.signals) != 1 {
+		t.Errorf("%d values, %d signals kept", len(p.values), len(p.signals))
+	}
+	if n := lg.count("offers 1 values"); n != helloLines {
+		t.Errorf("%d offers lines, want %d", n, helloLines)
+	}
+	if n := lg.count("sends hello again"); n != 1 {
+		t.Errorf("%d lines about it, want 1", n)
 	}
 }

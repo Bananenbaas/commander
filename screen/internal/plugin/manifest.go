@@ -129,7 +129,7 @@ func inside(dir, rel string) (string, error) {
 		p = filepath.Clean(rel)
 	}
 	if !within(dir, p) {
-		return "", fmt.Errorf("%q is outside the plugin's folder", rel)
+		return "", fmt.Errorf("%q is outside the plugin's folder", shortPath(rel))
 	}
 	realDir, err := filepath.EvalSymlinks(dir)
 	if err != nil {
@@ -137,14 +137,14 @@ func inside(dir, rel string) (string, error) {
 	}
 	real, err := filepath.EvalSymlinks(p)
 	if err != nil {
-		return "", fmt.Errorf("%q does not exist", rel)
+		return "", fmt.Errorf("%q does not exist", shortPath(rel))
 	}
 	if !within(realDir, real) {
-		return "", fmt.Errorf("%q is outside the plugin's folder", rel)
+		return "", fmt.Errorf("%q is outside the plugin's folder", shortPath(rel))
 	}
 	fi, err := os.Stat(real)
 	if err != nil || fi.IsDir() {
-		return "", fmt.Errorf("%q is not a file", rel)
+		return "", fmt.Errorf("%q is not a file", shortPath(rel))
 	}
 	return p, nil
 }

@@ -11,7 +11,6 @@ import (
 	"io"
 	"os/exec"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
@@ -52,6 +51,11 @@ const (
 
 	// logOnceMax is the most keys a plugin has in the log-once map.
 	logOnceMax = 256
+	// maxPathShown is the longest path of a plugin in an error, in characters.
+	maxPathShown = 200
+	// helloLines is the most "offers" lines of one plugin run; a hello may
+	// come again and replaces the lists.
+	helloLines = 5
 	// logMax is the most `log` messages a plugin may write in each logWindow;
 	// the rest of the window is dropped.
 	logMax    = 100
@@ -119,6 +123,7 @@ type plug struct {
 	logged  map[string]bool // messages logged once, at most logOnceMax
 	// loggedFull: the line that says logged is full was written.
 	loggedFull bool
+	hellos     int // hello messages taken in this run
 	// The window of the log limit: when it began, the messages kept and
 	// the ones dropped in it.
 	logStart   time.Time
@@ -443,7 +448,7 @@ func (m *Manager) once(p *plug, r *runner) bool {
 	m.mu.Lock()
 	p.out = out
 	p.logged = map[string]bool{}
-	p.loggedFull = false
+	p.loggedFull, p.hellos = false, 0
 	m.mu.Unlock()
 	m.setStatus(p, r, StatusRunning)
 
@@ -622,13 +627,10 @@ func (m *Manager) logOnce(p *plug, key, msg string) {
 	}
 }
 
-// short is a string a plugin chose, cut for a key or a log line.
-func short(s string) string { return cleanText(s, action.MaxIDLen) }
-
-// scrub is err's text with the plugin's own string s in it cut short.
-func scrub(err error, s string) string {
-	return strings.ReplaceAll(err.Error(), s, short(s))
-}
+// short is an id or other string a plugin chose, cut before it goes into a
+// key, an error or a log line; shortPath is the same for a path.
+func short(s string) string     { return cleanText(s, action.MaxIDLen) }
+func shortPath(s string) string { return cleanText(s, maxPathShown) }
 
 // logDropped logs how many `log` messages of plugin id were dropped; none:
 // no line.
@@ -688,10 +690,37 @@ func (m *Manager) hello(p *plug, body json.RawMessage) (bool, string) {
 	h.Signals = m.named(p, "signal", h.Signals)
 	m.mu.Lock()
 	p.offers = &h
+	// The lists are replaced: what is no longer offered is forgotten.
+	for id := range p.values {
+		if !listed(h.Values, id) {
+			delete(p.values, id)
+		}
+	}
+	for id := range p.signals {
+		if !listed(h.Signals, id) {
+			delete(p.signals, id)
+		}
+	}
+	p.hellos++
+	say := p.hellos <= helloLines
 	m.mu.Unlock()
-	m.logf("plugin %s: offers %d values, %d actions, %d signals", p.man.ID, len(h.Values), len(h.Actions), len(h.Signals))
+	if say {
+		m.logf("plugin %s: offers %d values, %d actions, %d signals", p.man.ID, len(h.Values), len(h.Actions), len(h.Signals))
+	} else {
+		m.logOnce(p, "hellos", "sends hello again and again; the rest are not logged")
+	}
 	m.changed()
 	return true, ""
+}
+
+// listed reports whether list has id.
+func listed(list []Named, id string) bool {
+	for _, n := range list {
+		if n.ID == id {
+			return true
+		}
+	}
+	return false
 }
 
 // named keeps the entries of a hello list with a valid id, once each, and
@@ -750,7 +779,7 @@ func (m *Manager) value(p *plug, body json.RawMessage) {
 	if v.Color != nil {
 		c, err := parseColor(*v.Color)
 		if err != nil {
-			m.logOnce(p, "color "+short(*v.Color), fmt.Sprintf("value %q: %s; the button's color is used", id, scrub(err, *v.Color)))
+			m.logOnce(p, "color "+short(*v.Color), fmt.Sprintf("value %q: %s; the button's color is used", id, err))
 		} else {
 			nv.Color = &c
 		}
@@ -759,7 +788,7 @@ func (m *Manager) value(p *plug, body json.RawMessage) {
 	case v.Picture != nil:
 		path, err := inside(dir, *v.Picture)
 		if err != nil {
-			m.logOnce(p, "picture "+short(*v.Picture), fmt.Sprintf("value %q: picture refused: %s", id, scrub(err, *v.Picture)))
+			m.logOnce(p, "picture "+short(*v.Picture), fmt.Sprintf("value %q: picture refused: %s", id, err))
 			return
 		}
 		nv.Picture = path
