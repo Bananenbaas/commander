@@ -332,6 +332,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
   only a notification said so, the window showed the game profile as on
   the KB7, and nothing tried again.
 
+### Security
+- Commander serves only a window it started itself on its pipe. Another
+  program, also one of the same user, is cut off at once, so it can call
+  nothing and cannot keep the window from connecting; the log names the
+  program's file, at most once a minute.
+- The pipe's name gets a random part at each start, which Commander hands
+  only to the window it starts. Another account on the computer can no
+  longer take the name first and so keep the window from opening.
+
 ## [0.2.0-beta.3] - 2026-12-05
 
 ### Highlights

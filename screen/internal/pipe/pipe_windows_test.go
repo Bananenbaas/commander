@@ -220,6 +220,45 @@ func TestNameHasTheUserSID(t *testing.T) {
 	}
 }
 
+func TestNewNameDiffersEachTime(t *testing.T) {
+	base, err := Name()
+	if err != nil {
+		t.Fatalf("Name: %v", err)
+	}
+	a, err := NewName()
+	if err != nil {
+		t.Fatalf("NewName: %v", err)
+	}
+	b, err := NewName()
+	if err != nil {
+		t.Fatalf("NewName: %v", err)
+	}
+	if a == b {
+		t.Fatalf("NewName gave %q twice", a)
+	}
+	for _, n := range []string{a, b} {
+		if !strings.HasPrefix(n, base+"-") || len(n) != len(base)+1+randomLen {
+			t.Fatalf("NewName() = %q; want %q, a hyphen and %d hex digits", n, base, randomLen)
+		}
+		if !IsNewName(n) {
+			t.Fatalf("IsNewName(%q) = false; want true", n)
+		}
+	}
+	for _, n := range []string{
+		base,
+		base + "-",
+		base + "-" + strings.Repeat("0", randomLen-1),
+		base + "-" + strings.Repeat("A", randomLen),
+		base + "-" + strings.Repeat("0", randomLen) + "0",
+		`\\.\pipe\Commander-S-1-5-18-` + strings.Repeat("0", randomLen),
+		`\\.\pipe\Other-` + a[len(`\\.\pipe\Commander-`):],
+	} {
+		if IsNewName(n) {
+			t.Fatalf("IsNewName(%q) = true; want false", n)
+		}
+	}
+}
+
 func TestCloseUnblocksRead(t *testing.T) {
 	l, name := listen(t)
 	ch := acceptAsync(l)
