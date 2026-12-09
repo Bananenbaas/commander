@@ -215,9 +215,11 @@
 
     // switchButton is the switch of the case: a small square button with
     // the power symbol, lit while the service runs. Its text is its title
-    // and its name.    // It takes no click while a
-    // switch runs, while the service settles after one, and while it is
-    // starting or stopping: Commander says so with busy.
+    // and its name.
+    //
+    // It takes no click while a switch runs, while the service settles
+    // after one, and while it is starting or stopping: Commander says so
+    // with busy.
     function switchButton(c) {
       var b = el("button", "bsmall bicon bpower");
       if (!c.on) {
