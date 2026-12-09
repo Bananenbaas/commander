@@ -37,7 +37,9 @@
   // the service call's answer carries from the table (serviceNamed), so
   // users find it in services.msc.
   var SERVICE_RUNNING = "Mountain's Base Camp service ({service}) is running.";
-  var SERVICE_TAKEN = "Mountain's Base Camp service ({service}) is running, so Commander can't use the DisplayPad.";
+  // The second sentence while Commander can't use the DisplayPad: it stays
+  // together and goes to a line of its own when the notice is too narrow.
+  var SERVICE_TAKEN_MORE = "Commander can't use the DisplayPad.";
   var SERVICE_IS_OFF = "Mountain's Base Camp service ({service}) is switched off.";
   var SERVICE_OFF = "Switch the service off";
   var SERVICE_ON = "Switch the service back on";
@@ -47,7 +49,7 @@
   var SERVICE_ON_FAILED = "The service wasn't switched on and is still off.";
   // What the "?" says on hover, one text per case.
   var SERVICE_RUNNING_HELP = "This service also talks to the DisplayPad, so buttons and pictures can fail. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more.";
-  var SERVICE_TAKEN_HELP = "Commander can't use the DisplayPad while this service has it. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more.";
+  var SERVICE_TAKEN_HELP = "Switching this service off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more.";
   var SERVICE_OFF_HELP = "You only need this service for Base Camp. Switching it back on makes it start with Windows again. Windows asks for permission. Click to read more.";
   // The name of the "?" button, which opens the section about the service
   // on the help page in the browser.
@@ -57,7 +59,7 @@
   // whose failure the case can show: the one its button makes.
   var SERVICE_CASES = {
     running: { cls: "card mpservice", line: SERVICE_RUNNING, help: SERVICE_RUNNING_HELP, button: SERVICE_OFF, key: "displaypad:service:off", on: false, failed: SERVICE_OFF_FAILED },
-    taken: { cls: "card mpservice mpservicewarn", line: SERVICE_TAKEN, help: SERVICE_TAKEN_HELP, button: SERVICE_OFF, key: "displaypad:service:off", on: false, failed: SERVICE_OFF_FAILED },
+    taken: { cls: "card mpservice mpservicewarn", line: SERVICE_RUNNING, more: SERVICE_TAKEN_MORE, help: SERVICE_TAKEN_HELP, button: SERVICE_OFF, key: "displaypad:service:off", on: false, failed: SERVICE_OFF_FAILED },
     off: { cls: "card mpservice mpserviceoff", line: SERVICE_IS_OFF, help: SERVICE_OFF_HELP, button: SERVICE_ON, key: "displaypad:service:on", on: true, failed: SERVICE_ON_FAILED }
   };
 
@@ -784,6 +786,10 @@
       var failed = pg.failed === (c.on ? "on" : "off");
       var box = el("div", c.cls);
       var line = el("p", failed ? "pline error" : "pline", failed ? c.failed : serviceNamed(padNamed(c.line)));
+      if (!failed && c.more) {
+        line.appendChild(document.createTextNode(" "));
+        line.appendChild(el("span", "mpservicemore", padNamed(c.more)));
+      }
       line.setAttribute("role", "status");
       var row = el("div", "row");
       row.appendChild(helpButton(padNamed(c.help)));

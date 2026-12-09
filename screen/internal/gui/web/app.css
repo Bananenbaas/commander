@@ -2558,7 +2558,10 @@ button.chip:hover { color: var(--text); }
 
 /* A switch that failed says so in the notice's one line. */
 .mpservice > .pline.error { color: var(--bad); }
-/* The service has taken the device: the notice stands out. */
+/* The second sentence stays together: it goes to a line of its own when
+   it does not fit beside the first. */
+.mpservicemore { display: inline-block; }
+/* Commander can't use the device: the notice stands out. */
 .mpservice.mpservicewarn { border-color: var(--warm); }
 
 /* On the DisplayPad's page the strip keeps the room of a card above the
