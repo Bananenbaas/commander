@@ -295,6 +295,13 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   default settings when the snapshot has `screen.bin` and the KB7 holds
   other bytes. `run` writes it whole, with every byte but the minutes as
   just read; Restore default settings writes the bytes of `screen.bin`.
+- **Pictures are size-checked before they are decoded**: every picture read
+  from a file or from bytes of a file, a profile or a plugin goes through
+  picture.LoadPNG (LoadImage, DecodePNG), which reads the header
+  first and refuses a file over picture.MaxFileSize (20 MB) or a width or
+  height over picture.MaxSide (4096 px) before any pixel is allocated. A
+  refused picture is an error like one that cannot be decoded. Never call
+  png.Decode or image.Decode on such input directly.
 - **Tests** use the fake VID:PID 1234:5678 and must not encode guesses about
   the real protocol.
 
