@@ -1,0 +1,332 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+"use strict";
+
+// The notice about a device's Windows service: the one notice every device
+// page shows for the background service of its vendor, the same in form
+// and wording on every device. One card, one line of text, then the "?"
+// and the switch. Its texts come from DEVICES, one entry per device; a
+// device added to Commander adds its entry and gets the same notice. The
+// state comes from the service call; only the switch button makes the
+// switchService call, and only the "?" the serviceHelp call. A page names
+// its device, never a service: Commander's table decides which service a
+// device has. Built with createElement and textContent only.
+
+(function () {
+  // The texts every device shares, as approved in docs/design/displaypad.md
+  // and docs/design/g703-lighting.md. {phrase} is how the device's entry
+  // names the service, {service} the service's name as Windows shows it,
+  // which the service call's answer carries from Commander's table, so
+  // users find it in services.msc. Without a name the parentheses are left
+  // out.
+  var RUNNING = "{phrase} ({service}) is running.";
+  var IS_OFF = "{phrase} ({service}) is switched off.";
+  var SWITCH_OFF = "Switch the service off";
+  var SWITCH_ON = "Switch the service back on";
+  var ABOUT = "About this service";
+  // A switch that failed, per kind of failure in the answer, in place of
+  // the line. The user did not allow it at Windows' prompt:
+  var REFUSED_OFF = "You didn't allow the change at the Windows prompt, so the service is still running.";
+  var REFUSED_ON = "You didn't allow the change at the Windows prompt, so the service is still off.";
+  // Any other failure, and a service that does not respond on a device
+  // whose entry has no sentence for that:
+  var OTHER_OFF = "{phrase} wasn't switched off and is still running.";
+  var OTHER_ON = "{phrase} wasn't switched on and is still off.";
+
+  // DEVICES, by the device's id in the calls:
+  //   product   the device's name in the texts; the name the user gave the
+  //             device takes its place
+  //   phrase    how the texts name the service
+  //   taken     the second sentence while the service has taken the
+  //             device, only for a device where Commander measures that
+  //             its vendor's software has it (the page's taken())
+  //   help      what the "?" says on hover, per case
+  //   stuck     the line when the service does not respond, or none
+  var DEVICES = {
+    displaypad: {
+      product: "DisplayPad",
+      phrase: "Mountain's Base Camp service",
+      taken: "Commander can't use the DisplayPad.",
+      help: {
+        running: "This service also talks to the DisplayPad, so buttons and pictures can fail. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more.",
+        taken: "Switching this service off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more.",
+        off: "You only need this service for Base Camp. Switching it back on makes it start with Windows again. Windows asks for permission. Click to read more."
+      },
+      stuck: "Mountain's Base Camp service isn't responding. Restart the PC, or end BaseCamp.Service.exe in Task Manager."
+    },
+    g703: {
+      product: "G703",
+      phrase: "Logitech's LampArray service",
+      taken: "",
+      help: {
+        running: "This service came with G HUB and can leave the G703's lighting off. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it to control Logitech devices from Windows Dynamic Lighting. Click to read more.",
+        off: "You only need this service to control Logitech devices from Windows Dynamic Lighting. Switching it back on makes it start with Windows again. Windows asks for permission. Click to read more."
+      },
+      stuck: ""
+    }
+  };
+
+  // CASES is the form of the notice per case, the same for every device:
+  // the service runs, it has taken the device, or it is switched off. on is
+  // the switch its button makes; a failure of that switch is what the case
+  // can show.
+  var CASES = {
+    running: { cls: "card mpservice", line: RUNNING, help: "running", button: SWITCH_OFF, key: "off", on: false },
+    taken: { cls: "card mpservice mpservicewarn", line: RUNNING, taken: true, help: "taken", button: SWITCH_OFF, key: "off", on: false },
+    off: { cls: "card mpservice", line: IS_OFF, help: "off", button: SWITCH_ON, key: "on", on: true }
+  };
+
+  // LOOK_AGAIN_MS is when the notice reads the service again while
+  // Commander says it is busy without saying for how long (a switch runs
+  // in another window, or the service is starting or stopping), so the
+  // button takes clicks again once it may.
+  var LOOK_AGAIN_MS = 2000;
+
+  function str(v) {
+    return typeof v === "string" ? v : "";
+  }
+
+  // stateOf takes the state of the service from an answer; anything the
+  // notice does not know shows nothing.
+  function stateOf(v) {
+    return v === "running" || v === "off" ? v : "none";
+  }
+
+  // sentences puts text into the line as its sentences, each a span that
+  // stays whole, with a space between them: the line breaks only between
+  // two sentences. cls is added to the class of every span.
+  function sentences(el, line, text, cls) {
+    text.split(/(?<=\.) /).forEach(function (s, i) {
+      if (i > 0 || line.firstChild) {
+        line.appendChild(document.createTextNode(" "));
+      }
+      line.appendChild(el("span", "mpservicesent" + (cls ? " " + cls : ""), s));
+    });
+  }
+
+  // create makes the notice for one device. api: call, el, state() for the
+  // state Commander sent last (for the name the user gave the device).
+  // opts: device, the device's id; redraw(), the page's draw; shown() (may
+  // be left out) whether the page shows the notice now at all; taken() (may
+  // be left out) whether the device's vendor software has it.
+  function create(api, opts) {
+    var el = api.el;
+    var device = opts.device;
+    var dev = DEVICES[device];
+    var sv = {
+      state: "none", // the service as Commander read it: "running", "off" or "none"
+      name: "", // its name as Windows shows it
+      busy: false, // Commander does not switch it now
+      gen: 0, // counts reads, so an overtaken answer is ignored
+      switching: false, // a switch made here runs
+      held: "", // the case the notice shows while a switch runs
+      failed: null, // the switch that failed last: { on, kind }
+      timer: 0 // the next read while busy
+    };
+
+    function redraw() {
+      if (typeof opts.redraw === "function") {
+        opts.redraw();
+      }
+    }
+
+    // named is a text with the device's product name as the name Commander
+    // shows for the device, which the user can rename.
+    function named(text) {
+      var st = typeof api.state === "function" ? api.state() : null;
+      var list = st && Array.isArray(st.modules) ? st.modules : [];
+      var name = "";
+      list.forEach(function (m) {
+        if (m && m.id === device) {
+          name = str(m.name);
+        }
+      });
+      return !name || name === dev.product ? text : text.split(dev.product).join(name);
+    }
+
+    // phrased is a text with {phrase} and {service} filled in.
+    function phrased(text) {
+      text = text.split("{phrase}").join(dev.phrase);
+      return sv.name ? text.split("{service}").join(sv.name) : text.split(" ({service})").join("");
+    }
+
+    // failedLine is the line of a switch that failed, by its kind.
+    function failedLine(f) {
+      if (f.kind === "refused") {
+        return f.on ? REFUSED_ON : REFUSED_OFF;
+      }
+      if (f.kind === "notResponding" && dev.stuck) {
+        return named(dev.stuck);
+      }
+      return phrased(f.on ? OTHER_ON : OTHER_OFF);
+    }
+
+    // which is the one case the notice shows, a key of CASES, or "" for no
+    // notice. While a switch runs it is the case from before the click, so
+    // the notice does not change until the switch ended.
+    function which() {
+      if (sv.switching) {
+        return sv.held;
+      }
+      if (sv.state === "running") {
+        return dev.taken && typeof opts.taken === "function" && opts.taken() ? "taken" : "running";
+      }
+      return sv.state === "off" ? "off" : "";
+    }
+
+    // helpButton is the small square "?" after the text and before the
+    // switch. On hover it says what the case means and what the switch
+    // does; a click opens the section about the service on the help page in
+    // the browser. Commander picks the address from its table.
+    function helpButton(note) {
+      var b = el("button", "bsmall bicon", "?");
+      b.type = "button";
+      b.setAttribute("data-key", device + ":service:help");
+      b.title = note;
+      b.setAttribute("aria-label", ABOUT);
+      b.addEventListener("click", function () {
+        api.call("serviceHelp", { device: device }).then(null, function () {});
+      });
+      return b;
+    }
+
+    // switchButton is the switch of the case. It takes no click while a
+    // switch runs, while the service settles after one, and while it is
+    // starting or stopping: Commander says so with busy.
+    function switchButton(c) {
+      var b = el("button", "bsmall", c.button);
+      b.type = "button";
+      b.setAttribute("data-key", device + ":service:" + c.key);
+      b.addEventListener("click", function () {
+        if (b.getAttribute("aria-disabled") !== "true") {
+          switchService(c.on);
+        }
+      });
+      if (sv.switching || sv.busy) {
+        b.setAttribute("aria-disabled", "true");
+        b.setAttribute("aria-busy", "true");
+      }
+      return b;
+    }
+
+    // node is the notice as it is now, or null for none: one card, one
+    // line, the "?" and the switch. A switch that worked shows as the next
+    // case; one that failed shows as its line in red, in place of the
+    // sentence, for as long as the case stays.
+    function node() {
+      if (typeof opts.shown === "function" && !opts.shown()) {
+        return null;
+      }
+      var c = CASES[which()];
+      if (!c) {
+        return null;
+      }
+      var failed = sv.failed && sv.failed.on === c.on ? failedLine(sv.failed) : "";
+      var box = el("div", c.cls);
+      var line = el("p", failed ? "pline error" : "pline");
+      sentences(el, line, failed || named(phrased(c.line)), "");
+      if (!failed && c.taken) {
+        sentences(el, line, named(dev.taken), "mpservicemore");
+      }
+      line.setAttribute("role", "status");
+      var row = el("div", "row");
+      row.appendChild(helpButton(named(dev.help[c.help])));
+      row.appendChild(switchButton(c));
+      box.appendChild(line);
+      box.appendChild(row);
+      return box;
+    }
+
+    // takeBusy takes busy from an answer. While busy the notice reads the
+    // service again when the settle time is over, or after LOOK_AGAIN_MS
+    // when Commander gives no time.
+    function takeBusy(res) {
+      sv.busy = !!res.busy;
+      if (sv.timer) {
+        clearTimeout(sv.timer);
+        sv.timer = 0;
+      }
+      if (sv.busy) {
+        var ms = typeof res.busyMs === "number" && res.busyMs > 0 ? res.busyMs + 100 : LOOK_AGAIN_MS;
+        sv.timer = setTimeout(function () {
+          sv.timer = 0;
+          load();
+        }, ms);
+      }
+    }
+
+    // load reads the state of the service. It asks nothing of the device
+    // and changes nothing; a read that fails shows nothing.
+    function load() {
+      if (sv.switching) {
+        return;
+      }
+      sv.gen += 1;
+      var gen = sv.gen;
+      api.call("service", { device: device }).then(function (res) {
+        if (gen !== sv.gen) {
+          return;
+        }
+        res = res && typeof res === "object" && res.ok ? res : {};
+        var before = sv.state + "|" + sv.name + "|" + sv.busy;
+        sv.state = stateOf(res.state);
+        sv.name = str(res.service);
+        takeBusy(res);
+        if (sv.state + "|" + sv.name + "|" + sv.busy !== before) {
+          redraw();
+        }
+      }, function () {
+        if (gen === sv.gen && (sv.state !== "none" || sv.busy)) {
+          sv.state = "none";
+          takeBusy({});
+          redraw();
+        }
+      });
+    }
+
+    // switchService is what the switch button does, and nothing else calls
+    // it: Commander asks Windows for permission and switches the service
+    // off (on false) or back on. The answer carries the state read anew,
+    // whether Commander leaves the service alone for a while, and the kind
+    // of a failure. A switch Commander did not make because the service
+    // was not ready for it leaves no line: the button shows it busy.
+    function switchService(on) {
+      if (sv.switching || sv.busy) {
+        return;
+      }
+      sv.held = which();
+      sv.switching = true;
+      sv.gen += 1;
+      sv.failed = null;
+      redraw();
+      var end = function (res) {
+        sv.switching = false;
+        sv.held = "";
+        if (typeof res.state === "string") {
+          sv.state = stateOf(res.state);
+        }
+        takeBusy(res);
+        sv.failed = res.ok || (res.busy && !res.failure) ? null : { on: on, kind: str(res.failure) };
+        redraw();
+        if (typeof res.state !== "string") {
+          load();
+        }
+      };
+      api.call("switchService", { device: device, on: on }).then(function (res) {
+        end(res && typeof res === "object" ? res : {});
+      }, function () {
+        end({});
+      });
+    }
+
+    return {
+      node: node,
+      load: load,
+      // switching says whether a switch made here runs.
+      switching: function () {
+        return sv.switching;
+      }
+    };
+  }
+
+  window.CommanderService = { create: create };
+})();

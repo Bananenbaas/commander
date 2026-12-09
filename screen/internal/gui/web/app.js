@@ -3370,7 +3370,10 @@
   if (window.CommanderMouse) {
     mousePg = window.CommanderMouse.create({
       call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
-      tabBar: tabBar, setWork: setMouseWork, keys: window.CommanderKeys
+      tabBar: tabBar, setWork: setMouseWork, keys: window.CommanderKeys,
+      state: function () {
+        return app.state;
+      }
     });
   }
   if (window.CommanderDefaults) {

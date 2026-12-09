@@ -130,6 +130,7 @@ var pageFiles = []string{
 	"app.js",
 	"keys.js",
 	"buttons.js",
+	"service.js",
 	"displaypad.js",
 	"lightadv.js",
 	"lighting.js",
@@ -145,7 +146,7 @@ var pageFiles = []string{
 }
 
 // textPages are the pages written by hand, checked for their content.
-var textPages = []string{"index.html", "app.css", "app.js", "keys.js", "buttons.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "mouse.js"}
+var textPages = []string{"index.html", "app.css", "app.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "mouse.js"}
 
 func page(t *testing.T, name string) string {
 	t.Helper()
@@ -198,7 +199,7 @@ func TestPagesHaveCSP(t *testing.T) {
 	if regexp.MustCompile(`\son[a-z]+=`).MatchString(html) {
 		t.Errorf("index.html has an inline event handler")
 	}
-	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="displaypad.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="games.js" defer>`, `<script src="profile.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mousepic.js" defer>`, `<script src="mouse.js" defer>`, `<script src="app.js" defer>`} {
+	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="service.js" defer>`, `<script src="displaypad.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="games.js" defer>`, `<script src="profile.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mousepic.js" defer>`, `<script src="mouse.js" defer>`, `<script src="app.js" defer>`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html lacks %s", want)
 		}
@@ -439,6 +440,7 @@ func TestPagesHaveSPDX(t *testing.T) {
 		"app.js":        "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"keys.js":       "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"buttons.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"service.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"displaypad.js": "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"lightadv.js":   "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"lighting.js":   "/* SPDX-License-Identifier: GPL-2.0-or-later */",
@@ -543,7 +545,7 @@ func TestDefaultsHintHasRoom(t *testing.T) {
 }
 
 func TestPagesUseNoUnsafeDOM(t *testing.T) {
-	for _, name := range []string{"app.js", "keys.js", "buttons.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "mouse.js"} {
+	for _, name := range []string{"app.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "mouse.js"} {
 		js := page(t, name)
 		for _, bad := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "window.open", "eval(", "new Function", "_blank", "alert(", "confirm(", "prompt("} {
 			if strings.Contains(js, bad) {
@@ -1215,45 +1217,20 @@ func TestMouseIdleTimes(t *testing.T) {
 	}
 }
 
-// TestMouseServiceTexts keeps the texts about the Logitech LampArray Service
-// on the G703's page as approved in docs/design/g703-lighting.md ("The
-// Logitech LampArray Service"), each written once. The sentence for a
-// switch back on that failed was added in the style of the others.
-func TestMouseServiceTexts(t *testing.T) {
-	for _, text := range []string{
-		"The Logitech LampArray Service is running. It came with G HUB and can leave the lighting of the G703 off.",
-		"Switch the service off",
-		"Windows asks for permission. The service stops and no longer starts with Windows. You need it only to control Logitech devices from Windows Dynamic Lighting.",
-		"The Logitech LampArray Service is off. The G703 controls its own lighting again.",
-		"The service could not be switched off. Nothing was changed.",
-		"The Logitech LampArray Service is switched off.",
-		"Switch the service back on",
-		"The Logitech LampArray Service is on again and starts with Windows.",
-		"The service could not be switched back on. Nothing was changed.",
-		"About this service",
-	} {
-		if got := literals(t, "mouse.js", text); got != 1 {
-			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
-		}
-	}
-}
-
-// TestMouseServiceOnThePage keeps where the service shows on the G703's
-// Lighting tab and what each state shows: the note with its button and the
-// sentence under it on top while the service runs; in the same place one
-// slim line with the way back while it is switched off; nothing otherwise.
-// The lines after a switch are the page's status line.
-func TestMouseServiceOnThePage(t *testing.T) {
+// TestMouseServiceNotice keeps the G703's page on the notice every device
+// shares (service.js, TestServiceNoticeForm): the page makes it with its
+// device and puts it on top of the Lighting tab, above the tools. A switch
+// writes no line into the page's status line, and the page holds no text
+// and no call about the service of its own.
+func TestMouseServiceNotice(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
-	fn := regexp.MustCompile(`(?s)\n    function lightingTab\(\) \{\n.*?\n    \}\n`).FindString(js)
-	if fn == "" {
-		t.Fatal("mouse.js has no function lightingTab()")
-	}
-	order := []string{
-		`if (pg.service === "running") {`,
-		`out.push(serviceNote());`,
-		`} else if (pg.service === "off") {`,
-		`out.push(serviceOffLine());`,
+	inOrder(t, "mouse.js", js, []string{
+		`var notice = window.CommanderService ? window.CommanderService.create(api, {`,
+		`device: DEVICE,`,
+	})
+	inOrder(t, "lightingTab", fnBody(t, js, "mouse.js", "lightingTab", ""), []string{
+		`var box = notice ? notice.node() : null;`,
+		`out.push(box);`,
 		// Since the redesign (docs/design/window-redesign.md, step 4): the
 		// notice strip above the tools, the stage, the dock, and the line
 		// about Windows Dynamic Lighting under the dock.
@@ -1261,112 +1238,20 @@ func TestMouseServiceOnThePage(t *testing.T) {
 		`out.push(picStage(`,
 		`out.push(dock);`,
 		`out.push(el("p", "note", DYNAMIC_LIGHTING));`,
+	})
+	fn := fnBody(t, js, "mouse.js", "refresh", "")
+	if !strings.HasPrefix(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(fn), "function refresh() {")), "if (notice) {\n        notice.load();") {
+		t.Errorf("refresh does not start with reading the service:\n%s", fn)
 	}
-	at := 0
-	for _, want := range order {
-		i := strings.Index(fn[at:], want)
-		if i < 0 {
-			t.Fatalf("lightingTab lacks %s after the parts before it", want)
-		}
-		at += i + len(want)
-	}
-	for _, want := range []string{
-		// The note: the sentence, the "?" and the button, the sentence under
-		// it.
-		`add(row, helpButton(SERVICE_OFF_NOTE), serviceButton("bsmall", SERVICE_OFF, "mp:service:off", false));`,
-		`add(box, el("p", "pline", SERVICE_RUNNING), row);`,
-		// Switched off: the line, and beside it the "?" and a small button.
-		`add(row, helpButton(), serviceButton("bsmall", SERVICE_ON, "mp:service:on", true));`,
-		`add(box, el("p", "pline", SERVICE_IS_OFF), row);`,
-		// The lines after a switch.
-		`pg.note = on ? SERVICE_ON_DONE : SERVICE_OFF_DONE;`,
-		`pg.error = on ? SERVICE_ON_FAILED : SERVICE_OFF_FAILED;`,
-		// A state the page does not know shows nothing.
-		`return v === "running" || v === "off" ? v : "none";`,
-		`service: "none",`,
-	} {
-		if !strings.Contains(js, want) {
-			t.Errorf("mouse.js lacks %s", want)
-		}
-	}
-}
-
-// TestMouseServiceHelp keeps the "?" of the notice in both states: a small
-// square button after the text and before the switch, named and titled
-// "About this service", whose click makes only the serviceHelp call with
-// the device. Commander opens the address of its table (internal/control,
-// serviceHelp); the page names no address.
-func TestMouseServiceHelp(t *testing.T) {
-	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
-	fn := regexp.MustCompile(`(?s)\n    function helpButton\(note\) \{\n.*?\n    \}\n`).FindString(js)
-	if fn == "" {
-		t.Fatal("mouse.js has no function helpButton(note)")
-	}
-	for _, want := range []string{
-		`var b = btn("bsmall bicon", "?", "mp:service:help", function () {`,
-		`api.call("serviceHelp", { device: "g703" }).then(null, function () {});`,
-		`b.title = note ? SERVICE_MORE.split("{note}").join(note) : SERVICE_HELP;`,
-		`b.setAttribute("aria-label", SERVICE_HELP);`,
-	} {
-		if !strings.Contains(fn, want) {
-			t.Errorf("helpButton lacks %s", want)
-		}
-	}
-	for _, name := range []string{"serviceNote", "serviceOffLine"} {
-		body := regexp.MustCompile(`(?s)\n    function ` + name + `\(\) \{\n.*?\n    \}\n`).FindString(js)
-		at := 0
-		for _, want := range []string{`var row = el("div", "row");`, `add(row, helpButton(`, `serviceButton("bsmall", SERVICE_`, `add(box, el("p", "pline", SERVICE_`, `row`} {
-			i := strings.Index(body[at:], want)
-			if i < 0 {
-				t.Fatalf("%s lacks %s after the parts before it", name, want)
-			}
-			at += i + len(want)
-		}
-	}
-	for want, n := range map[string]int{
-		`api.call("serviceHelp", { device: "g703" })`: 1,
-		`helpButton(`:  3, // the function and the two states
-		`SERVICE_HELP`: 3,
-	} {
-		if got := strings.Count(js, want); got != n {
-			t.Errorf("mouse.js has %s %d times, want %d", want, got, n)
-		}
-	}
-	for _, bad := range []string{"vendor-services", "github.com", "https://"} {
+	for _, bad := range []string{"switchService", `"service"`, "serviceHelp", "LampArray", "Switch the service", "About this service", "logi_lamparray_service", "setTimeout", "mpservice", "SERVICE_", "pg.switching"} {
 		if strings.Contains(js, bad) {
-			t.Errorf("mouse.js contains %s", bad)
+			t.Errorf("mouse.js still has %s: a notice of its own", bad)
 		}
 	}
-}
-
-// TestMouseServiceCalls keeps the page's two calls about the service: the
-// state is read when the page is opened or refreshed and comes back with
-// every switch, and the switch is made only by the two buttons. The page
-// names the device, never a service.
-func TestMouseServiceCalls(t *testing.T) {
-	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
-	for want, n := range map[string]int{
-		`api.call("service", { device: "g703" })`:               1,
-		`api.call("switchService", { device: "g703", on: on })`: 1,
-		// One function makes the switch, and only the button maker calls it.
-		`switchService(on);`:                1,
-		`switchService(`:                    2, // the function and its one caller
-		`serviceButton(`:                    3, // the function and the two buttons
-		`pg.service = serviceState(state);`: 1,
-	} {
-		if got := strings.Count(js, want); got != n {
-			t.Errorf("mouse.js has %s %d times, want %d", want, got, n)
-		}
-	}
-	// refresh reads the service first, whatever else it skips.
-	fn := regexp.MustCompile(`(?s)\n    function refresh\(\) \{\n.*?\n    \}\n`).FindString(js)
-	if !strings.HasPrefix(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(fn), "function refresh() {")), "loadService();") {
-		t.Errorf("refresh does not start with loadService():\n%s", fn)
-	}
-	for _, bad := range []string{"logi_lamparray_service", "setInterval", "setTimeout"} {
-		if strings.Contains(js, bad) {
-			t.Errorf("mouse.js contains %s", bad)
-		}
+	// The page gets the state, for the name the user gave the G703.
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	if !strings.Contains(app, "tabBar: tabBar, setWork: setMouseWork, keys: window.CommanderKeys,\n      state: function () {\n        return app.state;\n      }") {
+		t.Error("app.js does not hand the G703's page the state")
 	}
 }
 

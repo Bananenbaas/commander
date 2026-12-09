@@ -18,12 +18,14 @@ import (
 )
 
 // elevatedWait is the longest wait for the elevated run to end once the
-// user allowed it. The run itself waits at most 20 s for a service to stop.
+// user allowed it. The run itself waits at most 20 s for a service to stop
+// or to start.
 const elevatedWait = 60 * time.Second
 
 // errRefused means the user refused Windows' permission prompt: nothing was
-// started and nothing was changed.
-var errRefused = errors.New("the permission prompt was refused")
+// started and nothing was changed. It is winsvc's, so the window's call can
+// tell it from a switch that failed.
+var errRefused = winsvc.ErrRefused
 
 var procShellExecuteExW = windows.NewLazySystemDLL("shell32.dll").NewProc("ShellExecuteExW")
 
@@ -112,7 +114,9 @@ func runElevated(exe string, args []string) (uint32, error) {
 
 // switchService switches a service of the table off or on by starting
 // Commander's own program file with administrator rights for that one
-// change, and waits for it. nil means the run reported the change made.
+// change, and waits for it. nil means the run reported the change made;
+// errRefused that the user did not allow it; a *winsvc.SwitchError the step
+// and the Windows error the run reported in its exit code (exitError).
 // It is called only for the window's switchService call, which the user's
 // button makes.
 func switchService(exe, name string, on bool) error {
@@ -127,8 +131,5 @@ func switchService(exe, name string, on bool) error {
 	if err != nil {
 		return err
 	}
-	if code != serviceDone {
-		return fmt.Errorf("the run with administrator rights ended with code %d", code)
-	}
-	return nil
+	return exitError(code)
 }

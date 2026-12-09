@@ -83,6 +83,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
   opens the page on GitHub for a new issue in the browser.
 
 ### Changed
+- The G703 and the DisplayPad show the same notice about their vendor's
+  Windows service: one sentence that names the vendor and the service,
+  then the "?" and the switch, in the same place on every page. The G703's
+  notice now says "Logitech's LampArray service (Logitech LampArray
+  Service) is running." or "... is switched off.", and a switch that worked
+  no longer writes a line under the page. Both texts use the name the
+  device was given. In a narrow window the buttons move under the text
+  rather than breaking a sentence.
+- A switch of a service that failed says why: that the Windows prompt was
+  refused, that Base Camp's service isn't responding (with what to do), or
+  that the service wasn't switched. Commander's log names the step that
+  failed and Windows' error.
 - The DisplayPad's page says one thing about the Base Camp service, in one
   place: one short sentence with the "?" and the switch beside it. It says
   that the service runs, that Commander can't use the DisplayPad (in orange), or
@@ -264,6 +276,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
   release notes no longer list it.
 
 ### Fixed
+- Switching a service on now waits until it runs, and Commander sends
+  nothing to a service that is starting or stopping, nor for 10 seconds
+  after a switch. Before, switching Base Camp's service off right after
+  switching it on could leave it running and refusing every control until
+  its process was ended. The switch stays blocked in that time.
+- The banner about Base Camp no longer shows above the notice about Base
+  Camp's service while a switch runs or after it.
 - Buttons: a step is never cut off any more. The cards under and beside
   the buttons are as high as what is in them and no card scrolls inside;
   when they are higher than the window, the page scrolls. Before, a high

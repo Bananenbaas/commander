@@ -211,46 +211,69 @@ The rules of the G703's Logitech LampArray Service hold unchanged
 ### Window
 
 - The notice shows on top of every tab of the DisplayPad's page (Buttons,
-  Screen), above the tab's own content. It is always one line of one
-  sentence, in one text size, with the "?" and the switch beside it, and
-  it has three cases: the service runs, the service has taken the
-  DisplayPad (an orange border), or the service is switched off (not
-  running and the start manual). In any other state nothing shows. It has
-  the G703's classes (`mpservice`, `mpserviceoff`).
+  Screen), above the tab's own content. It is the notice every device
+  shares (`web/service.js`, see "One notice for every device" below): one
+  card, one line of text in one size, then the "?" and the switch. It has
+  three cases: the service runs, the service has taken the DisplayPad (an
+  orange border), or the service is switched off (not running and the
+  start manual). In any other state nothing shows.
 - The page says nothing else about the service. What the case means and
   what the switch does is on the "?", on hover. A switch that worked shows
-  as the next case and leaves no line. A switch that failed shows as its
-  line, in red, in place of the sentence.
-- While a switch runs the notice stays as it was before the click, and the
-  banner about Base Camp does not come up.
+  as the next case and leaves no line. A switch that failed shows as one
+  red sentence in place of the line, for as long as the case stays.
+- The banner "Base Camp is running and controls the DisplayPad. Close Base
+  Camp to use the DisplayPad here." never shows while the notice shows, in
+  any case, with a failed switch, and while a switch runs: one message
+  about one thing. It shows only when no notice shows at all. Its other
+  uses (the pictures failed, not connected) are as they were.
 - As on the G703's page, nothing about the service shows while the
-  DisplayPad is not connected, unless Base Camp has it (the page then
-  shows "Base Camp is running", and the service is often why). While the
+  DisplayPad is not connected, unless Base Camp has it. While the
   DisplayPad is switched off in Settings it has no page, and the service is
   neither read nor switched.
 - The state is read when the page is made or refreshed (when Commander's
   state changes and when the window gets the focus back) and comes with
-  the answer of every switch; nothing polls. While a switch runs, both
-  buttons take no click.
+  the answer of every switch. While a switch runs, the switch button takes
+  no click.
 - "DisplayPad" in the texts is the device's name as Commander shows it,
   which the user can rename.
 
-### Texts (approved)
+### Texts (approved, 2026-12-09)
 
-| Place | Text |
-|---|---|
-| The service runs | Mountain's Base Camp service (BaseCampService) is running. |
-| Its "?" | This service also talks to the DisplayPad, so buttons and pictures can fail. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more. |
-| The service has taken the DisplayPad | Mountain's Base Camp service (BaseCampService) is running. Commander can't use the DisplayPad. (The second sentence stays together and goes to a line of its own when the notice is too narrow.) |
-| Its "?" | Switching this service off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more. |
-| Button in both | Switch the service off |
-| Switching off failed or refused | The service wasn't switched off and is still running. |
-| The service is switched off | Mountain's Base Camp service (BaseCampService) is switched off. |
-| Its "?" | You only need this service for Base Camp. Switching it back on makes it start with Windows again. Windows asks for permission. Click to read more. |
-| Button | Switch the service back on |
-| Switching back on failed or refused | The service wasn't switched on and is still off. |
-| Name of the "?" button | About this service |
+`{service}` is the service's name from the table of `internal/winsvc`
+(`BaseCampService`); without it the parentheses are left out.
 
+- The service runs: Mountain's Base Camp service ({service}) is running.
+- The service has taken the DisplayPad: the same sentence, then
+  Commander can't use the DisplayPad. (This second sentence stays together
+  and goes to a line of its own when the notice is too narrow.)
+- The service is switched off: Mountain's Base Camp service ({service}) is
+  switched off.
+- The "?" while it runs: This service also talks to the DisplayPad, so
+  buttons and pictures can fail. Switching it off stops it and keeps it
+  from starting with Windows. Windows asks for permission. You only need
+  it for Base Camp. Click to read more.
+- The "?" while it has taken the DisplayPad: Switching this service off
+  stops it and keeps it from starting with Windows. Windows asks for
+  permission. You only need it for Base Camp. Click to read more.
+- The "?" while it is switched off: You only need this service for Base
+  Camp. Switching it back on makes it start with Windows again. Windows
+  asks for permission. Click to read more.
+- Buttons: Switch the service off, Switch the service back on.
+- Name of the "?" button: About this service.
+- Switching off refused at Windows' prompt: You didn't allow the change at
+  the Windows prompt, so the service is still running.
+- Switching on refused at Windows' prompt: You didn't allow the change at
+  the Windows prompt, so the service is still off.
+- The service does not respond: Mountain's Base Camp service isn't
+  responding. Restart the PC, or end BaseCamp.Service.exe in Task Manager.
+- Switching off failed otherwise: Mountain's Base Camp service wasn't
+  switched off and is still running.
+- Switching on failed otherwise: Mountain's Base Camp service wasn't
+  switched on and is still off.
+
+The texts of 2026-12-08 for a failed switch ("The service wasn't switched
+off and is still running." and "The service wasn't switched on and is
+still off.") are replaced by these.
 ### The service's name and the "?" button (2026-12-08)
 
 - The three standing texts name the service as `services.msc` shows it, so
@@ -268,7 +291,89 @@ The rules of the G703's Logitech LampArray Service hold unchanged
   open theirs. The address and the anchor are in the table; the window
   never names one. The G703's notice has the same button.
 
+### One notice for every device (2026-12-09)
+
+The DisplayPad and the G703 had a copy each of the notice, with different
+structure and texts. There is one now, `web/service.js`
+(`window.CommanderService`), which both pages make with their device's id.
+Its table `DEVICES` has one entry per device: the device's product name
+(which the name the user gave it replaces), how the texts name the
+service, the second sentence of the case "taken" (only for a device where
+Commander measures that its vendor's software has it; today the DisplayPad,
+from `pad().baseCamp`), the "?" texts per case, and the sentence for a
+service that does not respond (none for the G703). The sentence forms are
+shared: "{phrase} ({service}) is running.", "{phrase} ({service}) is
+switched off.", the two sentences of a refused prompt and the two of any
+other failure. A device added to Commander adds its entry and gets the
+same notice; a test keeps one entry per device of the table of
+`internal/winsvc`.
+
+The form: one card (`card mpservice`, with `mpservicewarn` in the case
+"taken"), one `<p>` line, then a row with the "?" (`bsmall bicon`, named
+"About this service", its tooltip the case's text, a click makes the
+`serviceHelp` call) and the switch (`bsmall`). Every sentence is a span of
+its own (`mpservicesent`) that keeps its width in the line, so the text
+breaks between two sentences, and inside one only when it is wider than a
+whole line. The line asks for the width of its longest sentence: when that
+sentence and the buttons do not fit side by side, the buttons go to a row
+of their own under the text, on the right. Measured on 2026-12-09 with the
+window from 800 to 1600 px wide: from 1143 px every case stands on one row,
+at 900 and 800 px the buttons stand under the text, and at 800 px three
+sentences are wider than the line and break inside (the two of a refused
+prompt, and the G703's "is switched off." sentence).
+### What happened on 2026-12-09
+
+On a PC the service was switched on from the window, and about one second
+later "Switch the service off" was clicked. Windows' event log recorded
+that the service failed to stop, with a `NullReferenceException` in
+`BaseCamp.Service.BaseCampService.OnStop()`, three seconds after its
+start. From then on the service stayed running and refused every control
+(Windows error 1061, `ERROR_SERVICE_CANNOT_ACCEPT_CTRL`, also from
+`services.msc`) until its process was ended. Commander's log said only that
+the run with administrator rights ended with code 1, and the window showed
+the same red sentence after every try. After the switch off, the banner
+about Base Camp also showed above the notice for some seconds.
+
+### The switch no longer hangs the service (2026-12-09)
+
+- Commander never sends a stop or a start to a service that is not ready
+  for it. `winsvc` reads whether the service is starting or stopping
+  (`State.Pending`: Windows' START_PENDING, STOP_PENDING, PAUSE_PENDING
+  and CONTINUE_PENDING) and sends such a service nothing. Switching off
+  returns once the service reports that it stopped (at most 20 s);
+  switching on returns once it reports that it runs (at most 20 s). A
+  start that does not reach running is a failure of its own step.
+- After a switch that worked, Commander leaves the service alone for a
+  settle time (`serviceSettle` in `internal/control`, 10 s): a switch asked
+  in that time does not reach the run with administrator rights, whatever
+  the window does (a second window, a window opened anew, a fast double
+  click), and neither does one while a switch of the service runs or while
+  it is starting or stopping. The length of the settle time is an
+  assumption: what was measured is only that a stop one to three seconds
+  after the start crashed the service. It can be measured and changed
+  later.
+- The `service` call's answer has `busy` while Commander does not switch
+  the service, with `busyMs`, the time until the settle time is over when
+  that is known. The notice shows its switch button blocked then (the busy
+  look, no text), also in a window opened or refreshed in that time, and
+  reads the service again when the time is over, or after 2 s while it
+  has no time (a switch in another window, a service starting or
+  stopping).
+- A switch that failed says why. The run with administrator rights still
+  writes no log and shows nothing; its exit code carries the failing step
+  (open, status, stop, wait for stop, set start, start, wait for start),
+  Windows' error number, and whether the service did not report in time or
+  was starting or stopping (the encoding is documented in
+  `cmd/commander/service.go`). Commander's log names the step and the
+  error with its symbolic name, for example `service BaseCampService not
+  switched off: stop: Windows error 1061
+  (ERROR_SERVICE_CANNOT_ACCEPT_CTRL)`. The `switchService` answer has
+  `failure`: `refused` (the user did not allow the prompt),
+  `notResponding` (Windows error 1061 or 1053, or the service did not
+  report in time) or `other`, and the notice shows the sentence for it.
+
 ### Not tried
 
 The real service, the permission prompt and the DisplayPad after a switch
-were not tried on a PC when this was built; the tests use fakes.
+were not tried on a PC when the notice was first built; the tests use
+fakes. The changes of 2026-12-09 were not tried on a PC either.

@@ -639,6 +639,52 @@ Commander as soon as the window opened; a test now reads a real service.
   appears, the stop and the start of the real service, what Windows
   answers when G HUB itself runs, and the lamps after the two sets.
 
+### The notice since 2026-12-09
+
+The G703's notice is now the notice every device shares (`web/service.js`;
+the form, the table per device, the settle time and the failure kinds are
+described in `docs/design/displaypad.md`, "One notice for every device"
+and "The switch no longer hangs the service"). It stays on top of the
+Lighting tab. Some points of "As built" above no longer hold:
+
+- The texts of 2026-12-04 above are replaced, and a switch that worked no
+  longer writes a line into the page's status line: it shows as the next
+  case. The texts (approved 2026-12-09), with `{service}` the name from the
+  table of `internal/winsvc` ("Logitech LampArray Service"):
+  - The service runs: Logitech's LampArray service ({service}) is running.
+  - The service is switched off: Logitech's LampArray service ({service})
+    is switched off.
+  - The "?" while it runs: This service came with G HUB and can leave the
+    G703's lighting off. Switching it off stops it and keeps it from
+    starting with Windows. Windows asks for permission. You only need it
+    to control Logitech devices from Windows Dynamic Lighting. Click to
+    read more.
+  - The "?" while it is switched off: You only need this service to
+    control Logitech devices from Windows Dynamic Lighting. Switching it
+    back on makes it start with Windows again. Windows asks for
+    permission. Click to read more.
+  - Buttons: Switch the service off, Switch the service back on. Name of
+    the "?" button: About this service.
+  - Switching off refused at Windows' prompt: You didn't allow the change
+    at the Windows prompt, so the service is still running.
+  - Switching on refused at Windows' prompt: You didn't allow the change
+    at the Windows prompt, so the service is still off.
+  - Switching off failed otherwise, also when the service does not
+    respond: Logitech's LampArray service wasn't switched off and is still
+    running.
+  - Switching on failed otherwise, also when the service does not respond:
+    Logitech's LampArray service wasn't switched on and is still off.
+- "G703" in the texts is the device's name as Commander shows it, which
+  the user can rename, as on the DisplayPad's page.
+- The service has no case "taken": Commander does not measure whether the
+  service has the mouse.
+- The exit code of the run with administrator rights carries the failing
+  step and Windows' error number (`cmd/commander/service.go`); 0, 1 and 2
+  keep their meaning. `On` returns once the service reports that it runs,
+  and neither switch is sent to a service that is starting or stopping.
+- After a switch that worked, the service is left alone for the settle
+  time of 10 s, an assumption that was measured only for Base Camp's
+  service (see `docs/design/displaypad.md`).
 ## Idle times (2026-12-04)
 
 Approved on 2026-12-04, with the rules and texts below.

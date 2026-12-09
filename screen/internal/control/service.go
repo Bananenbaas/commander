@@ -6,18 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
 	"github.com/Bananenbaas/commander/screen/internal/winsvc"
-)
-
-// The texts of a service switch that did not go through, as approved in
-// docs/design/g703-lighting.md and, for the Base Camp service of the
-// DisplayPad, docs/design/displaypad.md. The window words what it shows
-// itself; these say the same for anyone reading the answer.
-const (
-	serviceOffFailed = "The service could not be switched off. Nothing was changed."
-	serviceOnFailed  = "The service could not be switched back on. Nothing was changed."
 )
 
 // The states of a service in the answers: it runs, it is as Commander's
@@ -28,6 +20,27 @@ const (
 	serviceOff     = "off"
 	serviceNone    = "none"
 )
+
+// The kinds of a switch that failed, in the answer's failure: the user did
+// not allow it at Windows' permission prompt, the service does not respond
+// (winsvc.SwitchError.NotResponding), or anything else. The window words
+// what it shows itself, per kind.
+const (
+	failRefused       = "refused"
+	failNotResponding = "notResponding"
+	failOther         = "other"
+)
+
+// serviceSettle is how long Commander leaves a service alone after a switch
+// that worked: no switch of it reaches the run with administrator rights
+// before that time is over, whatever the window asks.
+//
+// The length is an assumption, not a measurement. What was measured on
+// 2026-12-09 is only that a stop one to three seconds after Base Camp's
+// service was started crashed the service in its stop, after which it
+// refused every control until its process was ended. 10 seconds is a margin
+// over that; the shortest safe time is not known and can be measured later.
+const serviceSettle = 10 * time.Second
 
 // serviceOf finds the service of a call's device argument in the table of
 // winsvc. The window never names a service: the table decides which one a
@@ -52,21 +65,50 @@ func serviceOf(call string, args json.RawMessage) (winsvc.Service, error) {
 	return svc, nil
 }
 
-// serviceState reads the service for an answer. A state that cannot be read
-// is logged and shown as nothing.
-func (s *Service) serviceState(svc winsvc.Service) string {
+// serviceState reads the service for an answer: its state as the window
+// knows it, and whether it is starting or stopping. A state that cannot be
+// read is logged and shown as nothing.
+func (s *Service) serviceState(svc winsvc.Service) (state string, pending bool) {
 	st, err := s.d.ServiceState(svc.Name)
 	if err != nil {
 		s.logf("service %s: %v", svc.Name, err)
-		return serviceNone
+		return serviceNone, false
 	}
 	switch {
 	case st.Installed && st.Running:
-		return serviceRunning
+		return serviceRunning, st.Pending
 	case st.SwitchedOff():
-		return serviceOff
+		return serviceOff, false
 	}
-	return serviceNone
+	return serviceNone, false
+}
+
+// serviceWait says whether Commander leaves the service alone now, and for
+// how long more when that is known: a switch of it runs (time not known),
+// or it was switched less than serviceSettle ago.
+func (s *Service) serviceWait(name string) (busy bool, left time.Duration) {
+	s.svcMu.Lock()
+	defer s.svcMu.Unlock()
+	if left := s.svcUntil[name].Sub(s.now()); left > 0 {
+		return true, left
+	}
+	return s.svcRunning[name], 0
+}
+
+// serviceAnswer is the state of the service as every answer about it
+// carries it: the state, and busy while Commander does not switch it (a
+// switch runs, it settles, or it is starting or stopping), with busyMs the
+// milliseconds until it settled when that is known, else 0.
+func (s *Service) serviceAnswer(svc winsvc.Service, out map[string]any) map[string]any {
+	state, pending := s.serviceState(svc)
+	busy, left := s.serviceWait(svc.Name)
+	if pending && !busy {
+		busy = true
+	}
+	out["state"] = state
+	out["busy"] = busy
+	out["busyMs"] = left.Milliseconds()
+	return out
 }
 
 // serviceCall answers the service call: the state of the service that
@@ -79,7 +121,7 @@ func (s *Service) serviceCall(args json.RawMessage) (any, error) {
 	if s.d.ServiceState == nil || s.switchedOff(svc.Device) {
 		return notAvailable(), nil
 	}
-	return map[string]any{"ok": true, "device": svc.Device, "service": svc.Display, "state": s.serviceState(svc)}, nil
+	return s.serviceAnswer(svc, map[string]any{"ok": true, "device": svc.Device, "service": svc.Display}), nil
 }
 
 // serviceHelp answers the serviceHelp call, which the window makes only
@@ -103,11 +145,29 @@ func (s *Service) serviceHelp(args json.RawMessage) (any, error) {
 	return nil, nil
 }
 
+// failureOf is the kind of a switch that failed with err.
+func failureOf(err error) string {
+	if errors.Is(err, winsvc.ErrRefused) {
+		return failRefused
+	}
+	var se *winsvc.SwitchError
+	if errors.As(err, &se) && se.NotResponding() {
+		return failNotResponding
+	}
+	return failOther
+}
+
 // switchService answers the switchService call, which the window makes
 // only from its two buttons: the service of the device is switched off
 // (stopped, its start set to manual) or back on (its start automatic,
 // started), by Commander started with administrator rights for that one
 // change. Nothing else calls Deps.SwitchService.
+//
+// A service is never sent a switch it is not ready for: while a switch of
+// it runs, for serviceSettle after a switch of it worked, and while it is
+// starting or stopping, the call answers ok false and busy true, and the
+// run with administrator rights is not started. This holds whatever the
+// window does: a second window, a window opened anew, a double click.
 //
 // After a switch off of the G703's service the G703 is put in control of
 // its own lamps again; a failure there is logged and does not fail the
@@ -130,21 +190,54 @@ func (s *Service) switchService(args json.RawMessage) (any, error) {
 	if s.d.ServiceState == nil || s.d.SwitchService == nil || s.switchedOff(svc.Device) {
 		return notAvailable(), nil
 	}
-	// One switch at a time: a second click waits for the first.
-	s.serviceMu.Lock()
-	defer s.serviceMu.Unlock()
-	word, failed := "off", serviceOffFailed
+	word := "off"
 	if on {
-		word, failed = "on", serviceOnFailed
+		word = "on"
 	}
 	s.logf("switchService asked in the window: %s %s", svc.Name, word)
+
+	s.svcMu.Lock()
+	if s.svcRunning[svc.Name] || s.now().Before(s.svcUntil[svc.Name]) {
+		s.svcMu.Unlock()
+		s.logf("service %s not switched %s: switched less than %v ago, or a switch of it runs", svc.Name, word, serviceSettle)
+		return s.serviceAnswer(svc, map[string]any{"ok": false}), nil
+	}
+	s.svcRunning[svc.Name] = true
+	s.svcMu.Unlock()
+	out := func() map[string]any {
+		defer func() {
+			s.svcMu.Lock()
+			delete(s.svcRunning, svc.Name)
+			s.svcMu.Unlock()
+		}()
+		return s.runSwitch(svc, on, word)
+	}()
+	// The answer is read once the switch is no longer running: it says busy
+	// only while the service settles or is starting or stopping.
+	return s.serviceAnswer(svc, out), nil
+}
+
+// runSwitch makes the switch for switchService, while svcRunning holds the
+// service, and gives the answer without the state.
+func (s *Service) runSwitch(svc winsvc.Service, on bool, word string) map[string]any {
+	// One switch at a time: a switch of another service waits for the
+	// first.
+	s.serviceMu.Lock()
+	defer s.serviceMu.Unlock()
+	if _, pending := s.serviceState(svc); pending {
+		s.logf("service %s not switched %s: it is starting or stopping", svc.Name, word)
+		return map[string]any{"ok": false}
+	}
 	if err := s.d.SwitchService(svc.Name, on); err != nil {
 		s.logf("service %s not switched %s: %v", svc.Name, word, err)
-		return map[string]any{"ok": false, "error": failed, "state": s.serviceState(svc)}, nil
+		return map[string]any{"ok": false, "failure": failureOf(err)}
 	}
+	s.svcMu.Lock()
+	s.svcUntil[svc.Name] = s.now().Add(serviceSettle)
+	s.svcMu.Unlock()
 	s.logf("service %s switched %s", svc.Name, word)
 	if mo := s.mouseOwner(); !on && svc.Device == mouse.ID && mo != nil {
 		mo.GiveLampsBack()
 	}
-	return map[string]any{"ok": true, "on": on, "state": s.serviceState(svc)}, nil
+	return map[string]any{"ok": true, "on": on}
 }

@@ -94,8 +94,8 @@ The service is not running. Switch it back on, then start Base Camp.
 **Can I use Base Camp and Commander at the same time?**
 Not for the DisplayPad. While any part of Base Camp runs (such as Base Camp
 itself, its service or Makalu Monitor), Commander closes the DisplayPad and sends it
-nothing, and the DisplayPad's page in Commander says "Base Camp is running
-and controls the DisplayPad. Close Base Camp to use the DisplayPad here."
+nothing. While the service runs, the DisplayPad's page in Commander says
+"Commander can't use the DisplayPad." next to the service's name.
 Commander's other devices are not affected. Once no part of Base Camp runs
 any more, its service included, Commander takes the DisplayPad back by
 itself.
