@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"image"
 	_ "image/jpeg" // background images
 	_ "image/png"
 	"io"
@@ -324,12 +323,10 @@ func doBackground(c command, stdout io.Writer) error {
 	} else if held {
 		return errRunHoldsKeyboard
 	}
-	f, err := os.Open(c.config)
-	if err != nil {
+	img, err := picture.LoadImage(c.config)
+	if picture.IsOpenError(err) {
 		return err
 	}
-	img, _, err := image.Decode(f)
-	f.Close()
 	if err != nil {
 		return fmt.Errorf("%s: %w", c.config, err)
 	}

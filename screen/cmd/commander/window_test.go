@@ -273,3 +273,23 @@ func TestMixerOf(t *testing.T) {
 		t.Errorf("after Serve: ok %v err %v reads %d", ok, err, a.reads)
 	}
 }
+
+func TestRefusalLogKeepsToOneLineAMinute(t *testing.T) {
+	var lines []string
+	logf := func(format string, args ...any) { lines = append(lines, fmt.Sprintf(format, args...)) }
+	var r refusalLog
+	t0 := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	r.note(t0, "evil.exe", 10, logf)
+	r.note(t0.Add(time.Second), "evil.exe", 11, logf)
+	r.note(t0.Add(59*time.Second), "evil.exe", 12, logf)
+	r.note(t0.Add(61*time.Second), "other.exe", 13, logf)
+	r.note(t0.Add(3*time.Minute), "evil.exe", 14, logf)
+	want := []string{
+		"a window connection was refused: \"evil.exe\" (process 10) is not a window Commander started",
+		"a window connection was refused: \"other.exe\" (process 13) is not a window Commander started; 2 more were refused since the last line",
+		"a window connection was refused: \"evil.exe\" (process 14) is not a window Commander started",
+	}
+	if strings.Join(lines, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("lines =\n%s\nwant\n%s", strings.Join(lines, "\n"), strings.Join(want, "\n"))
+	}
+}

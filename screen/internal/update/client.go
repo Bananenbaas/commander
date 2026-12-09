@@ -7,10 +7,14 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
+	"path"
+	"strings"
 	"time"
 )
 
@@ -24,7 +28,38 @@ const (
 	downloadTimeout = 5 * time.Minute
 	maxListBody     = 4 << 20
 	maxSumsBody     = 1 << 20
+	maxRedirects    = 3
 )
+
+// The rules for where the updater may fetch from. A release asset address
+// from the API answer must start with assetPrefix, which is the project's own
+// release download address built from ReleasesURL. A redirect must stay on
+// https and lead to a host these functions accept. Only tests replace them
+// (see useTestRules); nothing in the shipped program reads a setting, an
+// environment variable or a file for them.
+var (
+	assetPrefix    = releasePrefix(ReleasesURL)
+	redirectScheme = "https"
+	// anyPort lets a test server's port pass; the shipped program accepts
+	// no port or 443 only.
+	anyPort = false
+	// assetRedirectHost: GitHub's release downloads answer with a redirect to
+	// its storage hosts, which are subdomains of githubusercontent.com, and a
+	// repository that was renamed redirects within github.com.
+	assetRedirectHost = func(h string) bool {
+		return h == "github.com" || h == "githubusercontent.com" || strings.HasSuffix(h, ".githubusercontent.com")
+	}
+	// apiRedirectHost: the API redirects a renamed repository to itself.
+	apiRedirectHost = func(h string) bool { return h == "api.github.com" }
+)
+
+// releasePrefix turns ReleasesURL into
+// https://github.com/<owner>/<repo>/releases/download/.
+func releasePrefix(apiURL string) string {
+	rest := strings.TrimPrefix(apiURL, "https://api.github.com/repos/")
+	repo, _, _ := strings.Cut(rest, "/releases")
+	return "https://github.com/" + repo + "/releases/download/"
+}
 
 // Client talks to GitHub. The zero value of HTTP is a client without a timeout
 // of its own; every call sets its own deadline on the context it is given.
@@ -32,6 +67,76 @@ type Client struct {
 	HTTP      *http.Client
 	ListURL   string
 	UserAgent string
+	// Logf, when set, receives the line that says which rule refused an address.
+	Logf func(string, ...any)
+}
+
+func (c *Client) logf(format string, args ...any) {
+	if c.Logf != nil {
+		c.Logf(format, args...)
+	}
+}
+
+// checkAsset reports whether an asset address of a release may be fetched: it
+// starts with assetPrefix, and the parsed address has the scheme and host of
+// the prefix, no userinfo, and a path that, decoded, has no dot segments and
+// stays under the prefix's path.
+func (c *Client) checkAsset(raw string) bool {
+	if assetAddressOK(raw) {
+		return true
+	}
+	host := "unknown"
+	if u, err := url.Parse(raw); err == nil && u.Hostname() != "" {
+		host = u.Hostname()
+	}
+	c.logf("update refused: asset address on host %s is not the project's release download address", host)
+	return false
+}
+
+func assetAddressOK(raw string) bool {
+	if !strings.HasPrefix(raw, assetPrefix) {
+		return false
+	}
+	want, err := url.Parse(assetPrefix)
+	if err != nil {
+		return false
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != want.Scheme || u.Host != want.Host || u.User != nil {
+		return false
+	}
+	return path.Clean(u.Path) == u.Path && strings.HasPrefix(u.Path, strings.TrimSuffix(want.Path, "/")+"/")
+}
+
+// plain drops the address from an error of the HTTP client: a *url.Error
+// carries the address of the failed request in full, query string included,
+// which may hold a token. Every error that leaves this package from a request
+// goes through it.
+func plain(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return ue.Err
+	}
+	return err
+}
+// redirectPolicy limits redirects to maxRedirects, to redirectScheme and to
+// hosts that allowed accepts.
+func (c *Client) redirectPolicy(allowed func(string) bool) func(*http.Request, []*http.Request) error {
+	return func(req *http.Request, via []*http.Request) error {
+		host := strings.ToLower(req.URL.Hostname())
+		switch {
+		case len(via) > maxRedirects:
+			c.logf("update refused: more than %d redirects", maxRedirects)
+			return fmt.Errorf("stopped after %d redirects", maxRedirects)
+		case req.URL.Scheme != redirectScheme:
+			c.logf("update refused: redirect to host %s does not use %s", host, redirectScheme)
+			return fmt.Errorf("redirect to host %s does not use %s", host, redirectScheme)
+		case !allowed(host) || req.URL.User != nil || !(anyPort || req.URL.Port() == "" || req.URL.Port() == "443"):
+			c.logf("update refused: redirect to host %s is not allowed", host)
+			return fmt.Errorf("redirect to host %s is not allowed", host)
+		}
+		return nil
+	}
 }
 
 func (c *Client) httpClient() *http.Client {
@@ -43,10 +148,10 @@ func (c *Client) httpClient() *http.Client {
 
 // get starts a GET and returns the response, which the caller must close. A
 // status outside 2xx is an error.
-func (c *Client) get(ctx context.Context, url, accept string) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+func (c *Client) get(ctx context.Context, addr, accept string, allowed func(string) bool) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, addr, nil)
 	if err != nil {
-		return nil, err
+		return nil, plain(err)
 	}
 	if c.UserAgent != "" {
 		req.Header.Set("User-Agent", c.UserAgent)
@@ -54,9 +159,11 @@ func (c *Client) get(ctx context.Context, url, accept string) (*http.Response, e
 	if accept != "" {
 		req.Header.Set("Accept", accept)
 	}
-	resp, err := c.httpClient().Do(req)
+	hc := *c.httpClient()
+	hc.CheckRedirect = c.redirectPolicy(allowed)
+	resp, err := hc.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, plain(err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		resp.Body.Close()
@@ -67,13 +174,13 @@ func (c *Client) get(ctx context.Context, url, accept string) (*http.Response, e
 
 // Releases fetches the release list.
 func (c *Client) Releases(ctx context.Context) ([]Release, error) {
-	url := c.ListURL
-	if url == "" {
-		url = ReleasesURL
+	addr := c.ListURL
+	if addr == "" {
+		addr = ReleasesURL
 	}
 	ctx, cancel := context.WithTimeout(ctx, listTimeout)
 	defer cancel()
-	resp, err := c.get(ctx, url, "application/vnd.github+json")
+	resp, err := c.get(ctx, addr, "application/vnd.github+json", apiRedirectHost)
 	if err != nil {
 		return nil, fmt.Errorf("fetching the release list: %w", err)
 	}
@@ -95,6 +202,10 @@ func (c *Client) Download(ctx context.Context, rel Release, dst string) error {
 	sumsAsset, ok := rel.Asset(SumsAsset)
 	if !ok {
 		return fmt.Errorf("release %s has no %s", rel.Tag, SumsAsset)
+	}
+
+	if !c.checkAsset(exe.URL) || !c.checkAsset(sumsAsset.URL) {
+		return fmt.Errorf("release %s has no %s", rel.Tag, ExeAsset)
 	}
 
 	sums, err := c.fetchSums(ctx, sumsAsset.URL)
@@ -121,10 +232,10 @@ func (c *Client) Download(ctx context.Context, rel Release, dst string) error {
 	return nil
 }
 
-func (c *Client) fetchSums(ctx context.Context, url string) ([]byte, error) {
+func (c *Client) fetchSums(ctx context.Context, addr string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, listTimeout)
 	defer cancel()
-	resp, err := c.get(ctx, url, "")
+	resp, err := c.get(ctx, addr, "", assetRedirectHost)
 	if err != nil {
 		return nil, err
 	}
@@ -136,10 +247,10 @@ func (c *Client) fetchSums(ctx context.Context, url string) ([]byte, error) {
 	return b, nil
 }
 
-func (c *Client) fetchExe(ctx context.Context, url string, w io.Writer, want [32]byte) error {
+func (c *Client) fetchExe(ctx context.Context, addr string, w io.Writer, want [32]byte) error {
 	ctx, cancel := context.WithTimeout(ctx, downloadTimeout)
 	defer cancel()
-	resp, err := c.get(ctx, url, "")
+	resp, err := c.get(ctx, addr, "", assetRedirectHost)
 	if err != nil {
 		return fmt.Errorf("downloading %s: %w", ExeAsset, err)
 	}

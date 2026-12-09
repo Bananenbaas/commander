@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"reflect"
 	"sort"
 	"sync"
 	"time"
@@ -41,6 +42,27 @@ const (
 // more are dropped.
 const outQueue = 64
 
+// What a plugin may make Commander remember or write. A real id is at most
+// action.MaxIDLen characters, so a longer key is cut; the plugins that ship
+// with Commander log a few lines a minute, at most.
+const (
+	// maxKey is the longest key of the log-once map, in characters: a
+	// prefix of ours and an id cut at 64.
+	maxKey = 96
+
+	// logOnceMax is the most keys a plugin has in the log-once map.
+	logOnceMax = 256
+	// maxPathShown is the longest path of a plugin in an error, in characters.
+	maxPathShown = 200
+	// helloLines is the most "offers" lines of one plugin run; a hello may
+	// come again and replaces the lists.
+	helloLines = 5
+	// logMax is the most `log` messages a plugin may write in each logWindow;
+	// the rest of the window is dropped.
+	logMax    = 100
+	logWindow = 10 * time.Second
+)
+
 // Errors of SetOn and Action.
 var (
 	ErrUnknown  = errors.New("there is no such plugin")
@@ -62,6 +84,8 @@ type Options struct {
 	// The restart rule and the stop, for tests; zero: the constants.
 	RestartWait, Window, Grace time.Duration
 	Restarts                   int
+	// Now is the clock of the log limit, for tests; nil: time.Now.
+	Now func() time.Time
 }
 
 // Info is a plugin as the window shows it.
@@ -97,7 +121,15 @@ type plug struct {
 	signals map[string]bool
 	run     *runner // the goroutine that runs it; nil while off
 	out     chan []byte
-	logged  map[string]bool // messages logged once
+	logged  map[string]bool // messages logged once, at most logOnceMax
+	// loggedFull: the line that says logged is full was written.
+	loggedFull bool
+	hellos     int // hello messages taken in this run
+	// The window of the log limit: when it began, the messages kept and
+	// the ones dropped in it.
+	logStart   time.Time
+	logCount   int
+	logDropped int
 }
 
 // runner is the goroutine that keeps a plugin running.
@@ -124,6 +156,9 @@ func alive(r *runner) bool {
 func New(o Options) *Manager {
 	if o.Logf == nil {
 		o.Logf = func(string, ...any) {}
+	}
+	if o.Now == nil {
+		o.Now = time.Now
 	}
 	if o.RestartWait <= 0 {
 		o.RestartWait = RestartWait
@@ -414,6 +449,7 @@ func (m *Manager) once(p *plug, r *runner) bool {
 	m.mu.Lock()
 	p.out = out
 	p.logged = map[string]bool{}
+	p.loggedFull, p.hellos = false, 0
 	m.mu.Unlock()
 	m.setStatus(p, r, StatusRunning)
 
@@ -489,7 +525,10 @@ func (m *Manager) end(p *plug, out chan []byte) {
 	if p.out == out {
 		p.out = nil
 	}
+	n := p.logDropped
+	p.logDropped = 0
 	m.mu.Unlock()
+	m.logDropped(p.man.ID, n)
 	close(out)
 }
 
@@ -565,13 +604,40 @@ func (m *Manager) readErr(id string, r io.Reader) {
 }
 
 // once logs msg the first time key comes up for the current process of p.
+// The key is cut and p remembers at most logOnceMax keys;
+// once it is full, new keys are not logged, and one line says so.
 func (m *Manager) logOnce(p *plug, key, msg string) {
+	key = cleanText(key, maxKey)
 	m.mu.Lock()
 	seen := p.logged[key]
-	p.logged[key] = true
+	room := len(p.logged) < logOnceMax
+	if !seen && room {
+		p.logged[key] = true
+	}
+	first := !seen && !room && !p.loggedFull
+	if first {
+		p.loggedFull = true
+	}
 	m.mu.Unlock()
-	if !seen {
+	switch {
+	case seen:
+	case room:
 		m.logf("plugin %s: %s", p.man.ID, msg)
+	case first:
+		m.logf("plugin %s: more kinds of message than it can log once each; the rest are not logged", p.man.ID)
+	}
+}
+
+// short is an id or other string a plugin chose, cut before it goes into a
+// key, an error or a log line; shortPath is the same for a path.
+func short(s string) string     { return cleanText(s, action.MaxIDLen) }
+func shortPath(s string) string { return cleanText(s, maxPathShown) }
+
+// logDropped logs how many `log` messages of plugin id were dropped; none:
+// no line.
+func (m *Manager) logDropped(id string, n int) {
+	if n > 0 {
+		m.logf("plugin %s: %d log messages dropped (more than %d in %v)", id, n, logMax, logWindow)
 	}
 }
 
@@ -601,7 +667,7 @@ func (m *Manager) handle(p *plug, ln []byte) (hello bool, bad string) {
 		case "log":
 			m.log(p, body)
 		default:
-			m.logOnce(p, "kind "+kind, fmt.Sprintf("unknown message %q; ignored", kind))
+			m.logOnce(p, "kind "+short(kind), fmt.Sprintf("unknown message %q; ignored", short(kind)))
 		}
 	}
 	return false, ""
@@ -624,11 +690,43 @@ func (m *Manager) hello(p *plug, body json.RawMessage) (bool, string) {
 	h.Actions = m.named(p, "action", h.Actions)
 	h.Signals = m.named(p, "signal", h.Signals)
 	m.mu.Lock()
+	changed := !reflect.DeepEqual(p.offers, &h)
 	p.offers = &h
+	// The lists are replaced: what is no longer offered is forgotten.
+	for id := range p.values {
+		if !listed(h.Values, id) {
+			delete(p.values, id)
+			changed = true
+		}
+	}
+	for id := range p.signals {
+		if !listed(h.Signals, id) {
+			delete(p.signals, id)
+			changed = true
+		}
+	}
+	p.hellos++
+	say := p.hellos <= helloLines
 	m.mu.Unlock()
-	m.logf("plugin %s: offers %d values, %d actions, %d signals", p.man.ID, len(h.Values), len(h.Actions), len(h.Signals))
-	m.changed()
+	if say {
+		m.logf("plugin %s: offers %d values, %d actions, %d signals", p.man.ID, len(h.Values), len(h.Actions), len(h.Signals))
+	} else {
+		m.logOnce(p, "hellos", "sends hello again and again; the rest are not logged")
+	}
+	if changed {
+		m.changed()
+	}
 	return true, ""
+}
+
+// listed reports whether list has id.
+func listed(list []Named, id string) bool {
+	for _, n := range list {
+		if n.ID == id {
+			return true
+		}
+	}
+	return false
 }
 
 // named keeps the entries of a hello list with a valid id, once each, and
@@ -638,7 +736,7 @@ func (m *Manager) named(p *plug, what string, list []Named) []Named {
 	seen := map[string]bool{}
 	for _, n := range list {
 		if !action.ValidID(n.ID) || seen[n.ID] {
-			m.logOnce(p, what+" id "+n.ID, fmt.Sprintf("%s id %q is not letters, digits, - and _, or comes twice; left out", what, n.ID))
+			m.logOnce(p, what+" id "+short(n.ID), fmt.Sprintf("%s id %q is not letters, digits, - and _, or comes twice; left out", what, short(n.ID)))
 			continue
 		}
 		seen[n.ID] = true
@@ -678,15 +776,16 @@ func (m *Manager) value(p *plug, body json.RawMessage) {
 	known := offered(p, v.ID, valuesOf)
 	dir := p.man.Dir
 	m.mu.Unlock()
+	id := short(v.ID)
 	if !known {
-		m.logOnce(p, "value id "+v.ID, fmt.Sprintf("value %q is not in its hello; ignored", v.ID))
+		m.logOnce(p, "value id "+id, fmt.Sprintf("value %q is not in its hello; ignored", id))
 		return
 	}
 	var nv Value
 	if v.Color != nil {
 		c, err := parseColor(*v.Color)
 		if err != nil {
-			m.logOnce(p, "color "+*v.Color, fmt.Sprintf("value %q: %v; the button's color is used", v.ID, err))
+			m.logOnce(p, "color "+short(*v.Color), fmt.Sprintf("value %q: %s; the button's color is used", id, err))
 		} else {
 			nv.Color = &c
 		}
@@ -695,21 +794,26 @@ func (m *Manager) value(p *plug, body json.RawMessage) {
 	case v.Picture != nil:
 		path, err := inside(dir, *v.Picture)
 		if err != nil {
-			m.logOnce(p, "picture "+*v.Picture, fmt.Sprintf("value %q: picture refused: %v", v.ID, err))
+			m.logOnce(p, "picture "+short(*v.Picture), fmt.Sprintf("value %q: picture refused: %s", id, err))
 			return
 		}
 		nv.Picture = path
 	case v.Text != nil:
 		nv.Text = cleanText(*v.Text, maxText)
 	default:
-		m.logOnce(p, "value empty "+v.ID, fmt.Sprintf("value %q has neither text nor picture; ignored", v.ID))
+		m.logOnce(p, "value empty "+id, fmt.Sprintf("value %q has neither text nor picture; ignored", id))
 		return
 	}
 	m.mu.Lock()
 	old, had := p.values[v.ID]
 	same := had && sameValue(old, nv)
+	// A hello may have come since the check above: offered again.
 	if !same && p.out != nil {
-		p.values[v.ID] = nv
+		if offered(p, v.ID, valuesOf) {
+			p.values[v.ID] = nv
+		} else {
+			same = true // dropped by that hello: nothing stored, nothing changed
+		}
 	}
 	m.mu.Unlock()
 	if !same {
@@ -738,7 +842,7 @@ func (m *Manager) signal(p *plug, body json.RawMessage) {
 	}
 	m.mu.Unlock()
 	if !known {
-		m.logOnce(p, "signal id "+s.ID, fmt.Sprintf("signal %q is not in its hello; ignored", s.ID))
+		m.logOnce(p, "signal id "+short(s.ID), fmt.Sprintf("signal %q is not in its hello; ignored", short(s.ID)))
 		return
 	}
 	if changed {
@@ -756,10 +860,26 @@ func (m *Manager) log(p *plug, body json.RawMessage) {
 	if text == "" {
 		return
 	}
-	m.logf("plugin %s: %s", p.man.ID, text)
+	now := m.o.Now()
 	m.mu.Lock()
-	p.lastLog = text
+	dropped := 0
+	if p.logStart.IsZero() || now.Sub(p.logStart) >= logWindow {
+		dropped = p.logDropped
+		p.logStart, p.logCount, p.logDropped = now, 0, 0
+	}
+	keep := p.logCount < logMax
+	if keep {
+		p.logCount++
+		p.lastLog = text
+	} else {
+		p.logDropped++
+	}
 	m.mu.Unlock()
+	m.logDropped(p.man.ID, dropped)
+	if !keep {
+		return
+	}
+	m.logf("plugin %s: %s", p.man.ID, text)
 	m.changed()
 }
 

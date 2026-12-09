@@ -147,6 +147,7 @@ type loop struct {
 	runMsg   string
 	loadMsg  string
 	brighMsg string
+	picMsg   [Keys]string // why key k's picture could not be drawn, as last logged
 }
 
 // pending is the press of a button with Confirm, until it is released.
@@ -680,8 +681,10 @@ func (l *loop) keyImage(file string, k int) ([]byte, [32]byte) {
 	}
 	img, err := KeyPicture(b)
 	if err != nil {
-		l.logf("DisplayPad position %d: the picture cannot be drawn, the key goes black: %v", k, err)
+		l.logOnce(&l.picMsg[k], fmt.Sprintf("DisplayPad position %d: the picture cannot be drawn, the key goes black: %v", k, err))
 		img = nil
+	} else {
+		l.picMsg[k] = ""
 	}
 	data := keyData(img)
 	return data, sha256.Sum256(data)

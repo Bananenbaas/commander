@@ -3,6 +3,7 @@
 package plugin
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image/color"
@@ -384,5 +385,180 @@ func TestFillFitsTheTitle(t *testing.T) {
 	got := m.Fill(button(strings.Repeat("W", 40) + "{value}"))
 	if got.TitleSize != "small" || len(got.Title) >= 40 || got.Title == "" {
 		t.Errorf("long: %q at %q", got.Title, got.TitleSize)
+	}
+}
+
+// limitPlug is a plugin that runs without a program: handle takes its
+// lines, and clock is the time the Manager sees.
+func limitPlug(t *testing.T, clock *time.Time) (*Manager, *plug, *logs) {
+	t.Helper()
+	lg := &logs{}
+	m := New(Options{Logf: lg.logf, Now: func() time.Time { return *clock }})
+	p := &plug{
+		man:    Manifest{ID: "lim", Name: "Lim"},
+		values: map[string]Value{}, signals: map[string]bool{}, logged: map[string]bool{},
+		out:    make(chan []byte, 1),
+		offers: &helloIn{Values: []Named{{ID: "v"}}},
+	}
+	return m, p, lg
+}
+
+// TestLogOnceIsBounded: a flood of different ids, long ones too, keeps at
+// most logOnceMax keys, each cut, and says once that the rest are not
+// logged.
+func TestLogOnceIsBounded(t *testing.T) {
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	m, p, lg := limitPlug(t, &clock)
+	for i := 0; i < 5*logOnceMax; i++ {
+		id := fmt.Sprintf("%06d", i) + strings.Repeat("x", 20000)
+		m.handle(p, []byte(`{"value":{"id":"`+id+`","text":"1"}}`))
+	}
+	if len(p.logged) != logOnceMax {
+		t.Errorf("%d keys, want %d", len(p.logged), logOnceMax)
+	}
+	for k := range p.logged {
+		if n := len([]rune(k)); n > maxKey {
+			t.Fatalf("key of %d characters", n)
+		}
+	}
+	if n := lg.count("is not in its hello"); n != logOnceMax {
+		t.Errorf("%d problem lines, want %d", n, logOnceMax)
+	}
+	if n := lg.count("the rest are not logged"); n != 1 {
+		t.Errorf("%d lines about the full map, want 1", n)
+	}
+	for _, s := range lg.lines {
+		if len(s) > 1000 {
+			t.Fatalf("a log line of %d bytes", len(s))
+		}
+	}
+	// A key it knows is still not logged twice.
+	before := len(lg.lines)
+	m.handle(p, []byte(`{"value":{"id":"`+fmt.Sprintf("%06d", 0)+strings.Repeat("x", 20000)+`","text":"1"}}`))
+	if len(lg.lines) != before {
+		t.Error("a known key was logged again")
+	}
+}
+
+// TestLogLimit: a flood of log messages gives logMax lines and one line
+// with the rest per window; a plugin at a normal rate loses nothing.
+func TestLogLimit(t *testing.T) {
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	m, p, lg := limitPlug(t, &clock)
+	for i := 0; i < 1000; i++ {
+		m.handle(p, []byte(fmt.Sprintf(`{"log":"line %d"}`, i)))
+	}
+	if n := lg.count("lim: line "); n != logMax {
+		t.Errorf("%d lines kept, want %d", n, logMax)
+	}
+	if n := lg.count("dropped"); n != 0 {
+		t.Errorf("the dropped line came before the window ended")
+	}
+	if p.lastLog != fmt.Sprintf("line %d", logMax-1) {
+		t.Errorf("last log %q", p.lastLog)
+	}
+	clock = clock.Add(logWindow)
+	m.handle(p, []byte(`{"log":"next"}`))
+	if n := lg.count("900 log messages dropped"); n != 1 {
+		t.Errorf("%d dropped lines, want 1:\n%s", n, lg)
+	}
+	if n := lg.count("lim: next"); n != 1 || p.lastLog != "next" {
+		t.Errorf("the next window did not start: %d, %q", n, p.lastLog)
+	}
+	// A plugin that logs once a second, for a minute, loses nothing.
+	m2, p2, lg2 := limitPlug(t, &clock)
+	for i := 0; i < 60; i++ {
+		clock = clock.Add(time.Second)
+		m2.handle(p2, []byte(`{"log":"tick"}`))
+	}
+	if lg2.count("lim: tick") != 60 || lg2.count("dropped") != 0 {
+		t.Errorf("a normal rate lost lines:\n%s", lg2)
+	}
+}
+
+// TestValueBurstKeepsLast: values are not limited here; a burst for one key
+// ends with the last one, and one that did not change is not a change.
+func TestValueBurstKeepsLast(t *testing.T) {
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	m, p, _ := limitPlug(t, &clock)
+	changes := 0
+	m.o.OnChange = func() { changes++ }
+	for i := 0; i < 10000; i++ {
+		m.handle(p, []byte(fmt.Sprintf(`{"value":{"id":"v","text":"%d"}}`, i)))
+	}
+	if got := p.values["v"].Text; got != "9999" {
+		t.Errorf("last value %q", got)
+	}
+	if changes != 10000 {
+		t.Errorf("%d changes", changes)
+	}
+}
+
+// TestPluginStringsAreCutBeforeLogging: a backslash path, a color and an
+// id of 60 KB reach the log cut short.
+func TestPluginStringsAreCutBeforeLogging(t *testing.T) {
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	m, p, lg := limitPlug(t, &clock)
+	p.man.Dir = t.TempDir()
+	big := strings.Repeat(`a\"é`, 15000)
+	for _, v := range []map[string]any{
+		{"id": "v", "picture": `..\..\` + big},
+		{"id": "v", "picture": big},
+		{"id": "v", "text": "x", "color": `\` + big},
+		{"id": big, "text": "x"},
+	} {
+		b, _ := json.Marshal(map[string]any{"value": v})
+		m.handle(p, b)
+	}
+	if len(lg.lines) != 4 {
+		t.Fatalf("%d lines:\n%.2000s", len(lg.lines), lg)
+	}
+	for _, s := range lg.lines {
+		if len(s) > 1500 {
+			t.Errorf("a log line of %d bytes", len(s))
+		}
+	}
+}
+
+// TestHelloFlood: a later hello replaces the lists; the values and signals
+// of ids it no longer offers are forgotten, and only the first lines about
+// it are logged.
+func TestHelloFlood(t *testing.T) {
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	m, p, lg := limitPlug(t, &clock)
+	for i := 0; i < 1000; i++ {
+		id := fmt.Sprintf("v%d", i)
+		m.handle(p, []byte(`{"hello":{"protocol":1,"values":[{"id":"`+id+`"}],"signals":[{"id":"s`+id+`"}]}}`))
+		m.handle(p, []byte(`{"value":{"id":"`+id+`","text":"1"}}`))
+		m.handle(p, []byte(`{"signal":{"id":"s`+id+`","on":true}}`))
+	}
+	if len(p.values) != 1 || len(p.signals) != 1 {
+		t.Errorf("%d values, %d signals kept", len(p.values), len(p.signals))
+	}
+	if n := lg.count("offers 1 values"); n != helloLines {
+		t.Errorf("%d offers lines, want %d", n, helloLines)
+	}
+	if n := lg.count("sends hello again"); n != 1 {
+		t.Errorf("%d lines about it, want 1", n)
+	}
+}
+
+// TestIdenticalHelloIsNoChange: a hello that offers what is offered already
+// and drops nothing gives no change notice.
+func TestIdenticalHelloIsNoChange(t *testing.T) {
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	m, p, _ := limitPlug(t, &clock)
+	changes := 0
+	m.o.OnChange = func() { changes++ }
+	h := []byte(`{"hello":{"protocol":1,"values":[{"id":"a"}]}}`)
+	m.handle(p, h)
+	if changes != 1 {
+		t.Fatalf("%d notices for the first hello", changes)
+	}
+	for i := 0; i < 100; i++ {
+		m.handle(p, h)
+	}
+	if changes != 1 {
+		t.Errorf("%d notices after 100 identical hellos, want 1", changes)
 	}
 }
