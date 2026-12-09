@@ -7,17 +7,10 @@ package winsvc
 import (
 	"errors"
 	"fmt"
-	"time"
+	"syscall"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
-)
-
-// stopWait is the longest wait for a service to report that it stopped;
-// stopPoll is the time between two looks.
-const (
-	stopWait = 20 * time.Second
-	stopPoll = 250 * time.Millisecond
 )
 
 // System is Windows' service control manager.
@@ -51,17 +44,20 @@ func open(name string, access uint32) (h windows.Handle, done func(), found bool
 	}, true, nil
 }
 
-// stopped reports whether the service is stopped.
-func stopped(h windows.Handle) (bool, error) {
+// handle is a service opened through the service control manager, as the
+// switch of switch.go asks it.
+type handle struct{ h windows.Handle }
+
+func (s handle) status() (uint32, error) {
 	var st windows.SERVICE_STATUS
-	if err := windows.QueryServiceStatus(h, &st); err != nil {
-		return false, err
+	if err := windows.QueryServiceStatus(s.h, &st); err != nil {
+		return 0, err
 	}
-	return st.CurrentState == windows.SERVICE_STOPPED, nil
+	return st.CurrentState, nil
 }
 
 // startType reads the service's start type from its configuration.
-func startType(h windows.Handle) (uint32, error) {
+func (s handle) startType() (uint32, error) {
 	// The buffer is made of 8 byte words: Windows needs it aligned, and
 	// crashes the program on a byte buffer that happens to sit elsewhere.
 	buf := make([]uint64, 128)
@@ -69,7 +65,7 @@ func startType(h windows.Handle) (uint32, error) {
 		var need uint32
 		size := uint32(len(buf) * 8)
 		cfg := (*windows.QUERY_SERVICE_CONFIG)(unsafe.Pointer(&buf[0]))
-		err := windows.QueryServiceConfig(h, cfg, size, &need)
+		err := windows.QueryServiceConfig(s.h, cfg, size, &need)
 		if err == nil {
 			return cfg.StartType, nil
 		}
@@ -81,8 +77,17 @@ func startType(h windows.Handle) (uint32, error) {
 }
 
 // setStart changes only the service's start type.
-func setStart(h windows.Handle, start uint32) error {
-	return windows.ChangeServiceConfig(h, windows.SERVICE_NO_CHANGE, start, windows.SERVICE_NO_CHANGE, nil, nil, nil, nil, nil, nil, nil)
+func (s handle) setStart(start uint32) error {
+	return windows.ChangeServiceConfig(s.h, windows.SERVICE_NO_CHANGE, start, windows.SERVICE_NO_CHANGE, nil, nil, nil, nil, nil, nil, nil)
+}
+
+func (s handle) stop() error {
+	var st windows.SERVICE_STATUS
+	return windows.ControlService(s.h, windows.SERVICE_CONTROL_STOP, &st)
+}
+
+func (s handle) start() error {
+	return windows.StartService(s.h, 0, nil)
 }
 
 func (scm) State(name string) (State, error) {
@@ -91,12 +96,12 @@ func (scm) State(name string) (State, error) {
 		return State{}, err
 	}
 	defer done()
-	off, err := stopped(h)
+	cur, err := handle{h}.status()
 	if err != nil {
 		return State{}, fmt.Errorf("winsvc: the status of %s: %w", name, err)
 	}
-	st := State{Installed: true, Running: !off}
-	start, err := startType(h)
+	st := State{Installed: true, Running: cur != windows.SERVICE_STOPPED, Pending: pendingState(cur)}
+	start, err := handle{h}.startType()
 	if err != nil {
 		return State{}, fmt.Errorf("winsvc: the configuration of %s: %w", name, err)
 	}
@@ -115,71 +120,36 @@ func (scm) State(name string) (State, error) {
 const switchAccess = windows.SERVICE_QUERY_STATUS | windows.SERVICE_QUERY_CONFIG |
 	windows.SERVICE_STOP | windows.SERVICE_START | windows.SERVICE_CHANGE_CONFIG
 
-// Off stops the service first and changes its start only once it has
-// stopped, so a stop that fails leaves the configuration as it was. When
-// the start cannot be set after that, a service that ran is started again.
-func (scm) Off(name string) error {
+// openForSwitch opens the service for Off and On. A failure is a
+// *SwitchError of the step open; a service Windows does not have is
+// ERROR_SERVICE_DOES_NOT_EXIST.
+func openForSwitch(name string) (handle, func(), error) {
 	h, done, found, err := open(name, switchAccess)
 	if err != nil {
-		return err
+		return handle{}, nil, failed(StepOpen, err)
 	}
 	if !found {
-		return fmt.Errorf("winsvc: Windows has no service %s", name)
+		return handle{}, nil, failed(StepOpen, syscall.Errno(windows.ERROR_SERVICE_DOES_NOT_EXIST))
 	}
-	defer done()
-	off, err := stopped(h)
-	if err != nil {
-		return fmt.Errorf("winsvc: the status of %s: %w", name, err)
-	}
-	ran := !off
-	if ran {
-		var st windows.SERVICE_STATUS
-		if err := windows.ControlService(h, windows.SERVICE_CONTROL_STOP, &st); err != nil && !errors.Is(err, windows.ERROR_SERVICE_NOT_ACTIVE) {
-			return fmt.Errorf("winsvc: stop %s: %w", name, err)
-		}
-		for end := time.Now().Add(stopWait); ; {
-			if off, err = stopped(h); err != nil {
-				return fmt.Errorf("winsvc: the status of %s: %w", name, err)
-			}
-			if off {
-				break
-			}
-			if time.Now().After(end) {
-				return fmt.Errorf("winsvc: %s did not stop within %v", name, stopWait)
-			}
-			time.Sleep(stopPoll)
-		}
-	}
-	if err := setStart(h, windows.SERVICE_DEMAND_START); err != nil {
-		if ran {
-			windows.StartService(h, 0, nil)
-		}
-		return fmt.Errorf("winsvc: set the start of %s to manual: %w", name, err)
-	}
-	return nil
+	return handle{h}, done, nil
 }
 
-// On sets the start to automatic and starts the service. When it does not
-// start, the start goes back to what it was.
-func (scm) On(name string) error {
-	h, done, found, err := open(name, switchAccess)
+// Off: see switchOff.
+func (scm) Off(name string) error {
+	h, done, err := openForSwitch(name)
 	if err != nil {
 		return err
 	}
-	if !found {
-		return fmt.Errorf("winsvc: Windows has no service %s", name)
+	defer done()
+	return switchOff(h, realClock)
+}
+
+// On: see switchOn.
+func (scm) On(name string) error {
+	h, done, err := openForSwitch(name)
+	if err != nil {
+		return err
 	}
 	defer done()
-	was, err := startType(h)
-	if err != nil {
-		return fmt.Errorf("winsvc: the configuration of %s: %w", name, err)
-	}
-	if err := setStart(h, windows.SERVICE_AUTO_START); err != nil {
-		return fmt.Errorf("winsvc: set the start of %s to automatic: %w", name, err)
-	}
-	if err := windows.StartService(h, 0, nil); err != nil && !errors.Is(err, windows.ERROR_SERVICE_ALREADY_RUNNING) {
-		setStart(h, was)
-		return fmt.Errorf("winsvc: start %s: %w", name, err)
-	}
-	return nil
+	return switchOn(h, realClock)
 }

@@ -6,8 +6,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 	"github.com/Bananenbaas/commander/screen/internal/winsvc"
@@ -56,7 +58,15 @@ func serviceService(t *testing.T, f *fakeServices) (*Service, *hidpp.FakeMouse) 
 	fm.LampControl, fm.LampPower = hidpp.LampControlService, hidpp.LampPowerOff
 	s.d.ServiceState = f.read
 	s.d.SwitchService = f.change
+	at := time.Date(2026, 12, 9, 22, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return at }
 	return s, fm
+}
+
+// advance moves the clock of the settle guard on by d.
+func advance(s *Service, d time.Duration) {
+	at := s.now().Add(d)
+	s.now = func() time.Time { return at }
 }
 
 // lampSets counts the sets of functions 5 and 8 the mouse got.
@@ -70,12 +80,228 @@ func lampSets(fm *hidpp.FakeMouse) int {
 	return n
 }
 
-func TestServiceTexts(t *testing.T) {
-	if serviceOffFailed != "The service could not be switched off. Nothing was changed." {
-		t.Errorf("serviceOffFailed is %q", serviceOffFailed)
+// TestServiceFailureKinds keeps the three kinds of a switch that failed,
+// which the window words: the prompt refused, the service not responding
+// (a control it cannot accept, a start that timed out in Windows, a wait
+// that ran out), and anything else.
+func TestServiceFailureKinds(t *testing.T) {
+	for _, c := range []struct {
+		err  error
+		want string
+	}{
+		{winsvc.ErrRefused, "refused"},
+		{&winsvc.SwitchError{Step: winsvc.StepStop, Errno: 1061}, "notResponding"},
+		{&winsvc.SwitchError{Step: winsvc.StepStart, Errno: 1053}, "notResponding"},
+		{&winsvc.SwitchError{Step: winsvc.StepStopWait, Timeout: true}, "notResponding"},
+		{&winsvc.SwitchError{Step: winsvc.StepStartWait, Timeout: true}, "notResponding"},
+		{&winsvc.SwitchError{Step: winsvc.StepStop, Errno: 5}, "other"},
+		{&winsvc.SwitchError{Step: winsvc.StepStatus, Pending: true}, "other"},
+		{&winsvc.SwitchError{Step: winsvc.StepStartWait}, "other"},
+		{errors.New("the run with administrator rights ended with code 1, without saying why"), "other"},
+	} {
+		f := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}, fail: c.err}
+		s, _ := serviceService(t, f)
+		got := call(t, s, "switchService", `{"device":"displaypad","on":false}`)
+		// What holds the service after a failure is for
+		// TestServiceSettlesAfterAFailure.
+		delete(got, "busy")
+		delete(got, "busyMs")
+		want := map[string]any{"ok": false, "failure": c.want, "state": "running"}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%v: %v, want %v", c.err, got, want)
+		}
 	}
-	if serviceOnFailed != "The service could not be switched back on. Nothing was changed." {
-		t.Errorf("serviceOnFailed is %q", serviceOnFailed)
+}
+
+// TestServiceSettles keeps the guard of the backend: after a switch that
+// worked, a second switch of the same service within serviceSettle does
+// not reach the run with administrator rights, whatever the window asks;
+// the service call says busy meanwhile, with the time left, so a window
+// opened then blocks its button too; after the time it is switched again.
+// A switch that failed starts no settle time.
+func TestServiceSettles(t *testing.T) {
+	if serviceSettle != 10*time.Second {
+		t.Fatalf("serviceSettle is %v", serviceSettle)
+	}
+	f := &fakeServices{state: winsvc.State{Installed: true, Start: winsvc.StartManual}}
+	s, _ := serviceService(t, f)
+	got := call(t, s, "switchService", `{"device":"displaypad","on":true}`)
+	if want := map[string]any{"ok": true, "on": true, "state": "running", "busy": true, "busyMs": 10000.0}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("on: %v, want %v", got, want)
+	}
+	advance(s, 3*time.Second)
+	got = call(t, s, "service", `{"device":"displaypad"}`)
+	if got["busy"] != true || got["busyMs"] != 7000.0 {
+		t.Fatalf("the service call 3 s after: %v", got)
+	}
+	got = call(t, s, "switchService", `{"device":"displaypad","on":false}`)
+	if want := map[string]any{"ok": false, "state": "running", "busy": true, "busyMs": 7000.0}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("off 3 s after: %v, want %v", got, want)
+	}
+	if want := []string{"on " + baseCampService}; !reflect.DeepEqual(f.switches, want) {
+		t.Fatalf("switched %v, want %v", f.switches, want)
+	}
+	// The G703's service is another: it is not held by the DisplayPad's.
+	f.state = winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}
+	if got := call(t, s, "switchService", `{"device":"g703","on":false}`); got["ok"] != true {
+		t.Fatalf("the G703's service was held: %v", got)
+	}
+	advance(s, 7*time.Second)
+	f.state = winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}
+	got = call(t, s, "service", `{"device":"displaypad"}`)
+	if got["busy"] != false || got["busyMs"] != 0.0 {
+		t.Fatalf("the service call after the settle time: %v", got)
+	}
+	if got := call(t, s, "switchService", `{"device":"displaypad","on":false}`); got["ok"] != true {
+		t.Fatalf("off after the settle time: %v", got)
+	}
+	if want := []string{"on " + baseCampService, "off " + lampService, "off " + baseCampService}; !reflect.DeepEqual(f.switches, want) {
+		t.Fatalf("switched %v, want %v", f.switches, want)
+	}
+
+	// A refused switch: the next one may follow at once.
+	f2 := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}, fail: winsvc.ErrRefused}
+	s2, _ := serviceService(t, f2)
+	call(t, s2, "switchService", `{"device":"displaypad","on":false}`)
+	f2.fail = nil
+	if got := call(t, s2, "switchService", `{"device":"displaypad","on":false}`); got["ok"] != true {
+		t.Fatalf("a switch after one that failed: %v", got)
+	}
+	if len(f2.switches) != 2 {
+		t.Fatalf("switched %v", f2.switches)
+	}
+}
+
+// TestServiceSettlesAfterAFailure: a switch that failed after it may have
+// sent the service a control holds the service as one that worked does,
+// and a run Commander stopped waiting for holds it until that run must have
+// ended and the service settled. A switch known to have sent nothing (the
+// prompt refused, the service starting or stopping, not opened or read)
+// lets the next one follow at once.
+func TestServiceSettlesAfterAFailure(t *testing.T) {
+	if serviceHoldUnended != winsvc.LongestSwitch+serviceSettle || winsvc.LongestSwitch < 60*time.Second {
+		t.Fatalf("serviceHoldUnended is %v, LongestSwitch %v", serviceHoldUnended, winsvc.LongestSwitch)
+	}
+	for _, c := range []struct {
+		name string
+		on   bool
+		fail error
+		hold time.Duration
+	}{
+		// The stop worked, the start type could not be set.
+		{"off, set start", false, &winsvc.SwitchError{Step: winsvc.StepSetStart, Errno: 5}, serviceSettle},
+		// The service was still starting when the wait was over.
+		{"on, wait for start", true, &winsvc.SwitchError{Step: winsvc.StepStartWait, Timeout: true}, serviceSettle},
+		{"off, stop refused by the service", false, &winsvc.SwitchError{Step: winsvc.StepStop, Errno: 1061}, serviceSettle},
+		{"on, start", true, &winsvc.SwitchError{Step: winsvc.StepStart, Errno: 1053}, serviceSettle},
+		// The run ended with a code that says nothing.
+		{"off, code 1", false, errors.New("the run with administrator rights ended with code 1, without saying why"), serviceSettle},
+		// Commander stopped waiting for the run.
+		{"off, run not ended", false, fmt.Errorf("%w: waited 1m0s", winsvc.ErrRunNotEnded), serviceHoldUnended},
+		{"on, run not ended", true, fmt.Errorf("%w: waited 1m0s", winsvc.ErrRunNotEnded), serviceHoldUnended},
+		// Nothing was sent.
+		{"off, refused", false, winsvc.ErrRefused, 0},
+		{"on, refused", true, winsvc.ErrRefused, 0},
+		{"off, pending", false, &winsvc.SwitchError{Step: winsvc.StepStatus, Pending: true}, 0},
+		{"on, not opened", true, &winsvc.SwitchError{Step: winsvc.StepOpen, Errno: 5}, 0},
+		{"on, start type not read", true, &winsvc.SwitchError{Step: winsvc.StepStatus, Errno: 5}, 0},
+	} {
+		st := winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}
+		if c.on {
+			st = winsvc.State{Installed: true, Start: winsvc.StartManual}
+		}
+		f := &fakeServices{state: st, fail: c.fail}
+		s, _ := serviceService(t, f)
+		args := fmt.Sprintf(`{"device":"displaypad","on":%v}`, c.on)
+		got := call(t, s, "switchService", args)
+		if got["ok"] != false || got["busy"] != (c.hold > 0) || got["busyMs"] != float64(c.hold.Milliseconds()) {
+			t.Errorf("%s: %v, want busy for %v", c.name, got, c.hold)
+			continue
+		}
+		f.fail = nil
+		if c.hold > 0 {
+			advance(s, c.hold-time.Second)
+			if got := call(t, s, "switchService", args); got["ok"] != false || got["busy"] != true || got["busyMs"] != 1000.0 {
+				t.Errorf("%s: a switch 1 s before the time is over: %v", c.name, got)
+			}
+			if len(f.switches) != 1 {
+				t.Errorf("%s: switched %v, want one switch", c.name, f.switches)
+			}
+			advance(s, time.Second)
+		}
+		if got := call(t, s, "switchService", args); got["ok"] != true {
+			t.Errorf("%s: the switch after the time: %v", c.name, got)
+		}
+		if len(f.switches) != 2 {
+			t.Errorf("%s: switched %v, want two switches", c.name, f.switches)
+		}
+	}
+}
+
+// TestServiceNotSwitchedWhilePending: a service that is starting or
+// stopping is not switched, and the service call says busy.
+func TestServiceNotSwitchedWhilePending(t *testing.T) {
+	for _, st := range []winsvc.State{
+		{Installed: true, Running: true, Pending: true, Start: winsvc.StartAuto},
+		{Installed: true, Running: true, Pending: true, Start: winsvc.StartManual},
+	} {
+		f := &fakeServices{state: st}
+		s, _ := serviceService(t, f)
+		got := call(t, s, "service", `{"device":"displaypad"}`)
+		if want := map[string]any{"ok": true, "device": "displaypad", "service": "BaseCampService", "state": "running", "busy": true, "busyMs": 0.0}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v: %v, want %v", st, got, want)
+		}
+		for _, on := range []string{"true", "false"} {
+			got := call(t, s, "switchService", `{"device":"displaypad","on":`+on+`}`)
+			if want := map[string]any{"ok": false, "state": "running", "busy": true, "busyMs": 0.0}; !reflect.DeepEqual(got, want) {
+				t.Errorf("%+v on %s: %v, want %v", st, on, got, want)
+			}
+		}
+		if len(f.switches) != 0 {
+			t.Errorf("%+v: switched %v", st, f.switches)
+		}
+	}
+}
+
+// TestServiceBusyWhileASwitchRuns: while a switch of a service runs, the
+// service call says busy (a window opened meanwhile blocks its button),
+// and a second switch of it does not reach the run with administrator
+// rights.
+func TestServiceBusyWhileASwitchRuns(t *testing.T) {
+	f := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}}
+	s, _ := serviceService(t, f)
+	inside := make(chan struct{})
+	release := make(chan struct{})
+	var second, during map[string]any
+	s.d.SwitchService = func(name string, on bool) error {
+		close(inside)
+		<-release
+		return f.change(name, on)
+	}
+	done := make(chan map[string]any)
+	go func() {
+		v, _ := s.Handle(context.Background(), "switchService", json.RawMessage(`{"device":"displaypad","on":false}`))
+		b, _ := json.Marshal(v)
+		var m map[string]any
+		json.Unmarshal(b, &m)
+		done <- m
+	}()
+	<-inside
+	during = call(t, s, "service", `{"device":"displaypad"}`)
+	second = call(t, s, "switchService", `{"device":"displaypad","on":false}`)
+	close(release)
+	first := <-done
+	if during["busy"] != true || during["busyMs"] != 0.0 {
+		t.Errorf("the service call during the switch: %v", during)
+	}
+	if second["ok"] != false || second["busy"] != true {
+		t.Errorf("a second switch during the first: %v", second)
+	}
+	if first["ok"] != true {
+		t.Errorf("the first switch: %v", first)
+	}
+	if len(f.switches) != 1 {
+		t.Errorf("switched %v", f.switches)
 	}
 }
 
@@ -98,7 +324,7 @@ func TestServiceStates(t *testing.T) {
 		f := &fakeServices{state: c.st, stateErr: c.err}
 		s, fm := serviceService(t, f)
 		got := call(t, s, "service", `{"device":"g703"}`)
-		want := map[string]any{"ok": true, "device": "g703", "service": "Logitech LampArray Service", "state": c.want}
+		want := map[string]any{"ok": true, "device": "g703", "service": "Logitech LampArray Service", "state": c.want, "busy": false, "busyMs": 0.0}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%+v: %v, want %v", c.st, got, want)
 		}
@@ -165,7 +391,7 @@ func TestSwitchServiceOff(t *testing.T) {
 	f := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}}
 	s, fm := serviceService(t, f)
 	got := call(t, s, "switchService", `{"device":"g703","on":false}`)
-	want := map[string]any{"ok": true, "on": false, "state": "off"}
+	want := map[string]any{"ok": true, "on": false, "state": "off", "busy": true, "busyMs": 10000.0}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("%v, want %v", got, want)
 	}
@@ -180,16 +406,16 @@ func TestSwitchServiceOff(t *testing.T) {
 	}
 }
 
-// A switch that failed, or a prompt that was refused: the approved
-// sentence, the state as it is, and nothing sent to the mouse.
+// A prompt that was refused: its kind, the state as it is, and nothing
+// sent to the mouse.
 func TestSwitchServiceOffFailed(t *testing.T) {
 	f := &fakeServices{
 		state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto},
-		fail:  errors.New("the permission prompt was refused"),
+		fail:  winsvc.ErrRefused,
 	}
 	s, fm := serviceService(t, f)
 	got := call(t, s, "switchService", `{"device":"g703","on":false}`)
-	want := map[string]any{"ok": false, "error": "The service could not be switched off. Nothing was changed.", "state": "running"}
+	want := map[string]any{"ok": false, "failure": "refused", "state": "running", "busy": false, "busyMs": 0.0}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("%v, want %v", got, want)
 	}
@@ -203,7 +429,7 @@ func TestSwitchServiceOn(t *testing.T) {
 	f := &fakeServices{state: winsvc.State{Installed: true, Start: winsvc.StartManual}}
 	s, fm := serviceService(t, f)
 	got := call(t, s, "switchService", `{"device":"g703","on":true}`)
-	want := map[string]any{"ok": true, "on": true, "state": "running"}
+	want := map[string]any{"ok": true, "on": true, "state": "running", "busy": true, "busyMs": 10000.0}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("%v, want %v", got, want)
 	}
@@ -214,10 +440,11 @@ func TestSwitchServiceOn(t *testing.T) {
 		t.Errorf("the mouse got %d requests after switching the service on", n)
 	}
 
+	advance(s, serviceSettle)
 	f.fail = errors.New("no")
 	f.state = winsvc.State{Installed: true, Start: winsvc.StartManual}
 	got = call(t, s, "switchService", `{"device":"g703","on":true}`)
-	want = map[string]any{"ok": false, "error": "The service could not be switched back on. Nothing was changed.", "state": "off"}
+	want = map[string]any{"ok": false, "failure": "other", "state": "off", "busy": true, "busyMs": 10000.0}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("%v, want %v", got, want)
 	}
@@ -228,7 +455,7 @@ func TestSwitchServiceOn(t *testing.T) {
 // the switch itself still succeeded.
 func TestSwitchServiceOffLeavesTheLampsWhenItMust(t *testing.T) {
 	off := `{"device":"g703","on":false}`
-	want := map[string]any{"ok": true, "on": false, "state": "off"}
+	want := map[string]any{"ok": true, "on": false, "state": "off", "busy": true, "busyMs": 10000.0}
 	running := winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}
 
 	t.Run("host mode", func(t *testing.T) {
@@ -318,7 +545,7 @@ func TestPadServiceStates(t *testing.T) {
 		f := &fakeServices{state: c.st, stateErr: c.err}
 		s, fm := serviceService(t, f)
 		got := call(t, s, "service", `{"device":"displaypad"}`)
-		want := map[string]any{"ok": true, "device": "displaypad", "service": "BaseCampService", "state": c.want}
+		want := map[string]any{"ok": true, "device": "displaypad", "service": "BaseCampService", "state": c.want, "busy": false, "busyMs": 0.0}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%+v: %v, want %v", c.st, got, want)
 		}
@@ -340,11 +567,12 @@ func TestSwitchPadService(t *testing.T) {
 	f := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}}
 	s, fm := serviceService(t, f)
 	got := call(t, s, "switchService", `{"device":"displaypad","name":"Spooler","service":"logi_lamparray_service","on":false}`)
-	if want := map[string]any{"ok": true, "on": false, "state": "off"}; !reflect.DeepEqual(got, want) {
+	if want := map[string]any{"ok": true, "on": false, "state": "off", "busy": true, "busyMs": 10000.0}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("off: %v, want %v", got, want)
 	}
+	advance(s, serviceSettle)
 	got = call(t, s, "switchService", `{"device":"displaypad","on":true}`)
-	if want := map[string]any{"ok": true, "on": true, "state": "running"}; !reflect.DeepEqual(got, want) {
+	if want := map[string]any{"ok": true, "on": true, "state": "running", "busy": true, "busyMs": 10000.0}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("on: %v, want %v", got, want)
 	}
 	if want := []string{"off " + baseCampService, "on " + baseCampService}; !reflect.DeepEqual(f.switches, want) {
@@ -359,16 +587,18 @@ func TestSwitchPadService(t *testing.T) {
 		t.Errorf("the mouse got %d requests after a switch of the DisplayPad's service", n)
 	}
 
-	// Failed or refused: the approved sentences and the state as it is.
-	f.fail = errors.New("the permission prompt was refused")
+	// Failed or refused: the kind and the state as it is.
+	advance(s, serviceSettle)
+	f.fail = winsvc.ErrRefused
 	f.state = winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}
 	got = call(t, s, "switchService", `{"device":"displaypad","on":false}`)
-	if want := map[string]any{"ok": false, "error": "The service could not be switched off. Nothing was changed.", "state": "running"}; !reflect.DeepEqual(got, want) {
+	if want := map[string]any{"ok": false, "failure": "refused", "state": "running", "busy": false, "busyMs": 0.0}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("off failed: %v, want %v", got, want)
 	}
+	f.fail = &winsvc.SwitchError{Step: winsvc.StepStart, Errno: 1053}
 	f.state = winsvc.State{Installed: true, Start: winsvc.StartManual}
 	got = call(t, s, "switchService", `{"device":"displaypad","on":true}`)
-	if want := map[string]any{"ok": false, "error": "The service could not be switched back on. Nothing was changed.", "state": "off"}; !reflect.DeepEqual(got, want) {
+	if want := map[string]any{"ok": false, "failure": "notResponding", "state": "off", "busy": true, "busyMs": 10000.0}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("on failed: %v, want %v", got, want)
 	}
 	if n := len(fm.Requests()); n != 0 {

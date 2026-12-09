@@ -111,11 +111,12 @@ type Deps struct {
 	// ServiceState reads a Windows service of the table of winsvc, which
 	// needs no administrator rights. SwitchService switches one off (on
 	// false) or back on by starting Commander with administrator rights for
-	// that one change; nil means the change was made, an error that nothing
-	// was changed, also when the user refused Windows' permission prompt.
-	// Only the switchService call uses it, and the window makes that call
-	// only from its buttons. Either nil: the two calls answer that they are
-	// not available.
+	// that one change; nil means the change was made, an error that it was
+	// not: winsvc.ErrRefused when the user refused Windows' permission
+	// prompt, a *winsvc.SwitchError with the step and the Windows error when
+	// the switch failed. Only the switchService call uses it, and the window
+	// makes that call only from its buttons. Either nil: the two calls
+	// answer that they are not available.
 	ServiceState  func(name string) (winsvc.State, error)
 	SwitchService func(name string, on bool) error
 
@@ -192,6 +193,14 @@ type Service struct {
 
 	// serviceMu lets one service switch run at a time.
 	serviceMu sync.Mutex
+	// svcMu guards svcRunning, the services a switch runs for, and
+	// svcUntil, the time until which a service that was switched is left
+	// alone (serviceSettle). now is the clock of that guard: time.Now, and a
+	// fake one in tests.
+	svcMu      sync.Mutex
+	svcRunning map[string]bool
+	svcUntil   map[string]time.Time
+	now        func() time.Time
 
 	// What the DisplayPad's loop reported last, and whether it was ever
 	// connected in this process; also guarded by mu.
@@ -240,6 +249,10 @@ func New(d Deps) *Service {
 		wake:    make(chan struct{}, 1),
 		done:    make(chan struct{}),
 		stopped: make(chan struct{}),
+
+		svcRunning: map[string]bool{},
+		svcUntil:   map[string]time.Time{},
+		now:        time.Now,
 	}
 	go s.worker()
 	go s.watch(folderMark(d.Dir))

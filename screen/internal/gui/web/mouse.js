@@ -5,10 +5,10 @@
 // tabs are one editor: one draft of the profile the mouse holds, saved with
 // one call. The page never talks to the mouse; it asks Commander with the calls
 // mouse, saveMouse and restoreMouseDefaults, and hands back the profile as
-// it read it, with the changes. The Lighting tab also shows the Windows
-// service that can leave the lamps off: its state comes from the service
-// call, and only its two buttons make the switchService call. Built with
-// createElement and textContent only.
+// it read it, with the changes. The Lighting tab also shows the notice
+// about the Windows service that can leave the lamps off: the notice every
+// device shares (service.js). Built with createElement and textContent
+// only.
 
 (function () {
   // The device's id: the name of its tab row, and its id in the calls.
@@ -93,23 +93,6 @@
   // One color first, Off last.
   var TILE_ORDER = ["color", "cycle", "breathing", "off"];
   var DYNAMIC_LIGHTING = "While Windows Dynamic Lighting is on, it controls the lighting of the G703 instead. It is in the Windows settings under Personalization.";
-  // The Logitech LampArray Service, a Windows service that comes with
-  // G HUB, as approved in docs/design/g703-lighting.md: the note with its
-  // button while it runs, and in the same place a line with the way back
-  // while it is switched off.
-  var SERVICE_RUNNING = "The Logitech LampArray Service is running. It came with G HUB and can leave the lighting of the G703 off.";
-  var SERVICE_OFF = "Switch the service off";
-  var SERVICE_OFF_NOTE = "Windows asks for permission. The service stops and no longer starts with Windows. You need it only to control Logitech devices from Windows Dynamic Lighting.";
-  var SERVICE_OFF_DONE = "The Logitech LampArray Service is off. The G703 controls its own lighting again.";
-  var SERVICE_OFF_FAILED = "The service could not be switched off. Nothing was changed.";
-  var SERVICE_IS_OFF = "The Logitech LampArray Service is switched off.";
-  var SERVICE_ON = "Switch the service back on";
-  var SERVICE_ON_DONE = "The Logitech LampArray Service is on again and starts with Windows.";
-  var SERVICE_ON_FAILED = "The service could not be switched back on. Nothing was changed.";
-  // The tooltip and the name of the "?" button in both states, which opens
-  // the section about the service on the help page in the browser.
-  var SERVICE_HELP = "About this service";
-  var SERVICE_MORE = "{note} Click to read more.";
   var CYCLE_SLOW = 20; // seconds per color cycle at the slow end of the slider
   var CYCLE_FAST = 1;
   var BREATH_SLOW = 10; // seconds per breath at the slow end of the slider
@@ -560,7 +543,9 @@
   };
 
   // The page. api: call, el, str, plainError, onDirtyChange, tabBar,
-  // setWork and keys (keys.js). refresh reads the mouse again; the window
+  // setWork, keys (keys.js) and state() for the state Commander sent last,
+  // which the notice about the service reads the mouse's name from.
+  // refresh reads the mouse again; the window
   // calls it when the page is opened, when the window gets the focus while
   // the page shows, and when Commander has just found the mouse.
 
@@ -583,9 +568,6 @@
       recError: {}, // button: why the last recorded chord cannot be used
       same: false, // the scroll wheel follows the logo
       stillSame: false, // the same, in the lighting of its own while still
-      service: "none", // the service as Commander read it: "running", "off" or "none"
-      serviceGen: 0, // counts reads of the service, as gen does for the mouse
-      switching: false, // a switch of the service runs
       wasDirty: false,
       // What the Buttons and Lighting tabs show, kept in the page only: the
       // selected button (-1: the first that can be changed), the
@@ -595,6 +577,18 @@
       zone: 0,
       stage: null // the stage on the page now, so it can be let go
     };
+
+    // The notice about Logitech's service that can leave the lamps off,
+    // the one every device shares (service.js), on top of the Lighting
+    // tab. It shows only
+    // while that tab shows, so while the mouse is connected and its profile
+    // can be read.
+    var notice = window.CommanderService ? window.CommanderService.create(api, {
+      device: DEVICE,
+      redraw: function () {
+        draw();
+      }
+    }) : null;
 
     // The nodes that stay, so what they say is announced once.
     var node = el("div", "mpedit");
@@ -1467,69 +1461,14 @@
       return box;
     }
 
-    // serviceState takes the state of the service from an answer; anything
-    // the page does not know shows nothing.
-    function serviceState(v) {
-      return v === "running" || v === "off" ? v : "none";
-    }
-
-    // serviceButton is one of the two buttons that switch the service.
-    // While a switch runs neither takes a click.
-    function serviceButton(cls, text, key, on) {
-      var b = btn(cls, text, key, function () {
-        switchService(on);
-      });
-      if (pg.switching) {
-        b.setAttribute("aria-disabled", "true");
-        b.setAttribute("aria-busy", "true");
-      }
-      return b;
-    }
-
-    // serviceNote is the note at the top of the tab while the service
-    // runs: what it is, the button, and what the button does.
-    function serviceNote() {
-      var box = el("div", "card mpservice");
-      var row = el("div", "row");
-      add(row, helpButton(SERVICE_OFF_NOTE), serviceButton("bsmall", SERVICE_OFF, "mp:service:off", false));
-      add(box, el("p", "pline", SERVICE_RUNNING), row);
-      return box;
-    }
-
-    // serviceOffLine stands in the place of the note while the service is
-    // switched off: one slim line that says so, with the way back beside
-    // it. The service has one place on the tab in both states.
-    function serviceOffLine() {
-      var box = el("div", "card mpservice mpserviceoff");
-      var row = el("div", "row");
-      add(row, helpButton(), serviceButton("bsmall", SERVICE_ON, "mp:service:on", true));
-      add(box, el("p", "pline", SERVICE_IS_OFF), row);
-      return box;
-    }
-
-    // helpButton is the small square "?" of the notice, after its text and
-    // before the switch: the section about the service on the help page
-    // opens in the browser. Commander picks the address from its table;
-    // the page names the device only.
-    function helpButton(note) {
-      var b = btn("bsmall bicon", "?", "mp:service:help", function () {
-        api.call("serviceHelp", { device: "g703" }).then(null, function () {});
-      });
-      // On hover it says what the switch does; a click opens the help page.
-      b.title = note ? SERVICE_MORE.split("{note}").join(note) : SERVICE_HELP;
-      b.setAttribute("aria-label", SERVICE_HELP);
-      return b;
-    }
-
     // lightingTab is the tab from top to bottom: the notice about the
     // service, the tools, the stage, the dock and the line about Windows
     // Dynamic Lighting.
     function lightingTab() {
       var out = [];
-      if (pg.service === "running") {
-        out.push(serviceNote());
-      } else if (pg.service === "off") {
-        out.push(serviceOffLine());
+      var box = notice ? notice.node() : null;
+      if (box) {
+        out.push(box);
       }
 
       // The tools: the situation, and beside it, while lying still is
@@ -1911,72 +1850,12 @@
       });
     }
 
-    // The Windows service
-
-    // loadService reads the state of the service. It asks nothing of the
-    // mouse and changes nothing; a read that fails shows nothing.
-    function loadService() {
-      if (pg.switching) {
-        return;
-      }
-      pg.serviceGen += 1;
-      var gen = pg.serviceGen;
-      api.call("service", { device: "g703" }).then(function (res) {
-        if (gen !== pg.serviceGen) {
-          return;
-        }
-        var next = serviceState(res && typeof res === "object" && res.ok ? res.state : "none");
-        if (next !== pg.service) {
-          pg.service = next;
-          draw();
-        }
-      }, function () {
-        if (gen === pg.serviceGen && pg.service !== "none") {
-          pg.service = "none";
-          draw();
-        }
-      });
-    }
-
-    // switchService is what the two buttons do, and nothing else calls
-    // it: Commander asks Windows for permission and switches the service
-    // off (on false) or back on. The answer carries the state read anew.
-    function switchService(on) {
-      if (pg.switching) {
-        return;
-      }
-      pg.switching = true;
-      pg.serviceGen += 1;
-      pg.note = "";
-      pg.error = "";
-      draw();
-      var end = function (ok, state) {
-        pg.switching = false;
-        if (state !== undefined) {
-          pg.service = serviceState(state);
-        }
-        if (ok) {
-          pg.note = on ? SERVICE_ON_DONE : SERVICE_OFF_DONE;
-        } else {
-          pg.error = on ? SERVICE_ON_FAILED : SERVICE_OFF_FAILED;
-        }
-        draw();
-        if (state === undefined) {
-          loadService();
-        }
-      };
-      api.call("switchService", { device: "g703", on: on }).then(function (res) {
-        res = res && typeof res === "object" ? res : {};
-        end(!!res.ok, res.state);
-      }, function () {
-        end(false);
-      });
-    }
-
     // refresh reads the mouse again, unless the draft has changes or a
     // call runs. The service is read again either way.
     function refresh() {
-      loadService();
+      if (notice) {
+        notice.load();
+      }
       if (pg.running || isDirty()) {
         return;
       }

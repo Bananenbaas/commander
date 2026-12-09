@@ -151,6 +151,88 @@ func TestServiceRunDoesOneChange(t *testing.T) {
 	if serviceDone != 0 || serviceFailed == 0 || serviceBadArgs == 0 || serviceFailed == serviceBadArgs {
 		t.Error("the exit codes do not tell success from failure")
 	}
+
+	// A switch that failed with its step says so in the exit code, and
+	// Commander reads the same back.
+	f := &fakeServices{fail: &winsvc.SwitchError{Step: winsvc.StepStop, Errno: 1061, Err: errors.New("localized text")}}
+	code := runService([]string{"--service", "off", padService}, winsvc.Control{Backend: f})
+	if code != 0x10030425 {
+		t.Fatalf("code 0x%08X, want 0x10030425", code)
+	}
+	err := exitError(uint32(code))
+	if got, want := err.Error(), "stop: Windows error 1061 (ERROR_SERVICE_CANNOT_ACCEPT_CTRL)"; got != want {
+		t.Errorf("Commander reads %q, want %q", got, want)
+	}
+}
+
+// TestExitCodeCarriesTheFailure keeps the encoding of a failed switch in
+// the exit code, both ways: every step, the Windows error, a timeout and a
+// pending service come back as they went in; a Windows error too large for
+// the code comes back as none; and any other code is not taken for one.
+func TestExitCodeCarriesTheFailure(t *testing.T) {
+	for _, e := range []winsvc.SwitchError{
+		{Step: winsvc.StepOpen, Errno: 5},
+		{Step: winsvc.StepOpen, Errno: 1060},
+		{Step: winsvc.StepStatus, Pending: true},
+		{Step: winsvc.StepStop, Errno: 1061},
+		{Step: winsvc.StepStopWait, Timeout: true},
+		{Step: winsvc.StepSetStart, Errno: 5},
+		{Step: winsvc.StepStart, Errno: 1053},
+		{Step: winsvc.StepStart, Errno: 0xFFFF},
+		{Step: winsvc.StepStartWait},
+		{Step: winsvc.StepStartWait, Timeout: true},
+	} {
+		code := encodeFailure(&e)
+		if code == serviceDone || code == serviceFailed || code == serviceBadArgs || code&0x80000000 != 0 {
+			t.Errorf("%+v: code 0x%08X is one of the other codes or a crash's", e, code)
+		}
+		var back *winsvc.SwitchError
+		if err := exitError(code); !errors.As(err, &back) {
+			t.Fatalf("%+v: 0x%08X reads as %v", e, code, err)
+		}
+		if *back != e {
+			t.Errorf("%+v: 0x%08X reads as %+v", e, code, *back)
+		}
+		if back.NotResponding() != e.NotResponding() {
+			t.Errorf("%+v: not responding %v after the code", e, back.NotResponding())
+		}
+	}
+	// The cases of the evidence of 2026-12-09.
+	for e, want := range map[winsvc.SwitchError]uint32{
+		{Step: winsvc.StepStop, Errno: 1061}:       0x10030425,
+		{Step: winsvc.StepStopWait, Timeout: true}: 0x11040000,
+		{Step: winsvc.StepStatus, Pending: true}:   0x12020000,
+	} {
+		if got := encodeFailure(&e); got != want {
+			t.Errorf("%+v: 0x%08X, want 0x%08X", e, got, want)
+		}
+	}
+	big := encodeFailure(&winsvc.SwitchError{Step: winsvc.StepStart, Errno: 0x80070005})
+	if got := exitError(big).(*winsvc.SwitchError); got.Errno != 0 || got.Step != winsvc.StepStart {
+		t.Errorf("a large Windows error reads as %+v", got)
+	}
+
+	if err := exitError(serviceDone); err != nil {
+		t.Errorf("0 reads as %v", err)
+	}
+	// Bad arguments have a code of their own, and a plain 2, what a Go
+	// program that panicked ends with, is not taken for them.
+	if serviceBadArgs == 2 || serviceBadArgs&0xF0000000 != 0x10000000 {
+		t.Errorf("bad arguments end with 0x%08X, a code a crash can give", serviceBadArgs)
+	}
+	if got, want := exitError(serviceBadArgs).Error(), "the run with administrator rights did not take its arguments"; got != want {
+		t.Errorf("bad arguments read as %q, want %q", got, want)
+	}
+	if got, want := exitError(2).Error(), "the run with administrator rights ended with code 0x00000002"; got != want {
+		t.Errorf("a plain 2 reads as %q, want %q", got, want)
+	}
+	for _, code := range []uint32{serviceFailed, serviceBadArgs, 2, 3, 259, 0xC0000005, 0x10000000, 0x10080000, 0x20030425, 0x14030425, 0x90030425} {
+		err := exitError(code)
+		var se *winsvc.SwitchError
+		if err == nil || errors.As(err, &se) {
+			t.Errorf("0x%08X reads as %v", code, err)
+		}
+	}
 }
 
 // TestServiceRunComesFirst keeps the elevated run in front of everything

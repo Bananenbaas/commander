@@ -2529,32 +2529,28 @@ button.chip:hover { color: var(--text); }
    margin. */
 .main > .mpedit:has(.mpwork):has(~ .savebar:not([hidden])) { margin-bottom: var(--s4); }
 
-/* The notice strip about the Windows service, above the tools: its two
-   sentences on the left, its button on the right. The DisplayPad's page
-   has the same strip on top of every tab. */
+/* The notice about a device's Windows service (service.js), the same on
+   every device: one line of text on the left, the "?" and the switch on
+   the right. Every sentence is a block of its own width in the line, so
+   the text breaks between two sentences, and inside one only when it is
+   wider than a whole line. The line asks for the width of its longest
+   sentence (width: min-content): when that sentence and the buttons do not
+   fit side by side, the buttons go to a row of their own under the text,
+   on the right. One text size throughout. The G703's Lighting tab has it
+   above the tools, the DisplayPad's page on top of every tab. */
 .mpwork > .mpservice,
 .dpage > .tabpanel > .mpservice {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 2px var(--s4);
+  gap: var(--s2) var(--s4);
   padding: var(--s2) var(--card-pad);
 }
 
-.mpservice > .pline,
-.mpservice > .note { grid-column: 1; margin: 0; }
-/* The "?" and the switch stay together on one line, in both states. */
-.mpservice > .row { grid-column: 2; grid-row: 1; margin: 0; flex-wrap: nowrap; }
-
-.mpwork > .mpserviceoff,
-.dpage > .tabpanel > .mpserviceoff {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s3);
-}
-
-.mpserviceoff > .pline { margin: 0; }
+.mpservice > .pline { flex: 1 1 auto; width: min-content; min-width: 0; margin: 0; }
+.mpservicesent { display: inline-block; width: max-content; max-width: 100%; }
+/* The "?" and the switch stay together on one line. */
+.mpservice > .row { flex: 0 0 auto; margin: 0 0 0 auto; flex-wrap: nowrap; }
 
 /* A switch that failed says so in the notice's one line. */
 .mpservice > .pline.error { color: var(--bad); }
@@ -2567,7 +2563,6 @@ button.chip:hover { color: var(--text); }
 /* On the DisplayPad's page the strip keeps the room of a card above the
    tab's content. */
 .dpage > .tabpanel > .mpservice { flex: 0 0 auto; margin: 0 0 var(--card-gap); }
-
 /* The stage of the mouse. Its height follows the window's, the same on
    both tabs, so the mouse stands in the same place on each: about 300 px
    at the usual size. */

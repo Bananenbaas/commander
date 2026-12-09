@@ -1,0 +1,349 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package gui
+
+import (
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/Bananenbaas/commander/screen/internal/winsvc"
+)
+
+// serviceShared are the texts of the notice about a device's Windows
+// service that every device shares (service.js), as approved in
+// docs/design/displaypad.md and docs/design/g703-lighting.md. {phrase} is
+// how a device's entry names the service, {service} the name the service
+// call answers from the table of internal/winsvc.
+var serviceShared = []string{
+	"{phrase} ({service}) is running.",
+	"{phrase} ({service}) is switched off.",
+	"Switch the service off",
+	"Switch the service back on",
+	"About this service",
+	"You didn't allow the change at the Windows prompt, so the service is still running.",
+	"You didn't allow the change at the Windows prompt, so the service is still off.",
+	"{phrase} wasn't switched off and is still running.",
+	"{phrase} wasn't switched on and is still off.",
+}
+
+// serviceDevice is a device's entry in the table of service.js: its texts
+// as approved.
+type serviceDevice struct {
+	product, phrase, taken, stuck string
+	help                          map[string]string
+}
+
+var serviceDevices = map[string]serviceDevice{
+	"displaypad": {
+		product: "DisplayPad",
+		phrase:  "Mountain's Base Camp service",
+		taken:   "Commander can't use the DisplayPad.",
+		stuck:   "Mountain's Base Camp service isn't responding. Restart the PC, or end BaseCamp.Service.exe in Task Manager.",
+		help: map[string]string{
+			"running": "This service also talks to the DisplayPad, so buttons and pictures can fail. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more.",
+			"taken":   "Switching this service off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more.",
+			"off":     "You only need this service for Base Camp. Switching it back on makes it start with Windows again. Windows asks for permission. Click to read more.",
+		},
+	},
+	"g703": {
+		product: "G703",
+		phrase:  "Logitech's LampArray service",
+		help: map[string]string{
+			"running": "This service came with G HUB and can leave the G703's lighting off. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it to control Logitech devices from Windows Dynamic Lighting. Click to read more.",
+			"off":     "You only need this service to control Logitech devices from Windows Dynamic Lighting. Switching it back on makes it start with Windows again. Windows asks for permission. Click to read more.",
+		},
+	},
+}
+
+// serviceSentences are the sentences on screen as approved, per device,
+// with the name the table of internal/winsvc gives the service.
+var serviceSentences = map[string][]string{
+	"displaypad": {
+		"Mountain's Base Camp service (BaseCampService) is running.",
+		"Mountain's Base Camp service (BaseCampService) is switched off.",
+		"Mountain's Base Camp service wasn't switched off and is still running.",
+		"Mountain's Base Camp service wasn't switched on and is still off.",
+	},
+	"g703": {
+		"Logitech's LampArray service (Logitech LampArray Service) is running.",
+		"Logitech's LampArray service (Logitech LampArray Service) is switched off.",
+		"Logitech's LampArray service wasn't switched off and is still running.",
+		"Logitech's LampArray service wasn't switched on and is still off.",
+	},
+}
+
+// TestServiceNoticeTexts keeps the texts of the notice, each written once
+// in service.js and nowhere else, and the sentences they make on screen
+// for each device with the name of its service from the table.
+func TestServiceNoticeTexts(t *testing.T) {
+	var all []string
+	all = append(all, serviceShared...)
+	for _, d := range serviceDevices {
+		all = append(all, d.product, d.phrase)
+		for _, s := range []string{d.taken, d.stuck} {
+			if s != "" {
+				all = append(all, s)
+			}
+		}
+		for _, h := range d.help {
+			all = append(all, h)
+		}
+	}
+	for _, text := range all {
+		if got := literals(t, "service.js", text); got != 1 {
+			t.Errorf("service.js has the text %q %d times, want 1", text, got)
+		}
+		for _, other := range []string{"displaypad.js", "mouse.js", "app.js"} {
+			if text != "DisplayPad" && text != "G703" && literals(t, other, text) != 0 {
+				t.Errorf("%s has the notice's text %q", other, text)
+			}
+		}
+	}
+	for device, d := range serviceDevices {
+		svc, ok := winsvc.ForDevice(device)
+		if !ok {
+			t.Fatalf("%s has no service in the table", device)
+		}
+		var got []string
+		for _, s := range []string{serviceShared[0], serviceShared[1], serviceShared[7], serviceShared[8]} {
+			s = strings.ReplaceAll(s, "{phrase}", d.phrase)
+			got = append(got, strings.ReplaceAll(s, "{service}", svc.Display))
+		}
+		if !slices.Equal(got, serviceSentences[device]) {
+			t.Errorf("%s says %q, want %q", device, got, serviceSentences[device])
+		}
+	}
+	js := strings.ReplaceAll(page(t, "service.js"), "\r\n", "\n")
+	for _, want := range []string{
+		`text = text.split("{phrase}").join(dev.phrase);`,
+		`return sv.name ? text.split("{service}").join(sv.name) : text.split(" ({service})").join("");`,
+		// The name the user gave the device.
+		`if (m && m.id === device) {`,
+		`return !name || name === dev.product ? text : text.split(dev.product).join(name);`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("service.js lacks %s", want)
+		}
+	}
+	// Every sentence and label of service.js is one of the approved texts.
+	allowed := map[string]bool{" ": true} // the space between two sentences
+	for _, s := range all {
+		allowed[s] = true
+	}
+	for _, lit := range jsStrings(t, "service.js", js) {
+		if isText(lit) && !allowed[lit] {
+			t.Errorf("service.js says %q, which is not an approved text", lit)
+		}
+	}
+}
+
+// TestServiceNoticeTable keeps one entry per device of the table of
+// internal/winsvc, and only those: every device with a vendor service gets
+// the same notice from its entry.
+func TestServiceNoticeTable(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "service.js"), "\r\n", "\n")
+	var got []string
+	for _, m := range regexp.MustCompile(`\n    (\w+): \{\n      product: `).FindAllStringSubmatch(js, -1) {
+		got = append(got, m[1])
+	}
+	var want []string
+	for _, s := range winsvc.Known() {
+		want = append(want, s.Device)
+	}
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("service.js has entries for %v, the table of winsvc has %v", got, want)
+	}
+	for device := range serviceDevices {
+		if !slices.Contains(got, device) {
+			t.Errorf("service.js has no entry for %s", device)
+		}
+	}
+	// Only a device whose vendor software Commander measures has the case
+	// taken: the DisplayPad (Base Camp).
+	for _, want := range []string{`taken: "Commander can't use the DisplayPad."`, `taken: "",`, `stuck: ""`} {
+		if !strings.Contains(js, want) {
+			t.Errorf("service.js lacks %s", want)
+		}
+	}
+}
+
+// TestServiceNoticeForm keeps the form of the notice, the same for every
+// device: one card, one line of one text size, then the "?" and the
+// switch; the three cases; a failure in red in place of the sentence, by
+// its kind; the case held while a switch runs; and the switch blocked
+// while it runs, settles or the service is starting or stopping.
+func TestServiceNoticeForm(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "service.js"), "\r\n", "\n")
+	for _, want := range []string{
+		`running: { cls: "card mpservice", line: RUNNING, help: "running", button: SWITCH_OFF, key: "off", on: false },`,
+		`taken: { cls: "card mpservice mpservicewarn", line: RUNNING, taken: true, help: "taken", button: SWITCH_OFF, key: "off", on: false },`,
+		`off: { cls: "card mpservice", line: IS_OFF, help: "off", button: SWITCH_ON, key: "on", on: true }`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("service.js lacks the case %s", want)
+		}
+	}
+	node := fnBody(t, js, "service.js", "node", "")
+	order := []string{
+		`if (typeof opts.shown === "function" && !opts.shown()) {`,
+		`var c = CASES[which()];`,
+		`var failed = sv.failed && sv.failed.on === c.on ? failedLine(sv.failed) : "";`,
+		`var box = el("div", c.cls);`,
+		`var line = el("p", failed ? "pline error" : "pline");`,
+		`sentences(el, line, failed || named(phrased(c.line)), "");`,
+		`if (!failed && c.taken) {`,
+		`sentences(el, line, named(dev.taken), "mpservicemore");`,
+		`var row = el("div", "row");`,
+		`row.appendChild(helpButton(named(dev.help[c.help])));`,
+		`row.appendChild(switchButton(c));`,
+		`box.appendChild(line);`,
+		`box.appendChild(row);`,
+	}
+	inOrder(t, "node", node, order)
+	// One line and no more: the card has two children, the line and the row.
+	if got := strings.Count(node, "box.appendChild("); got != 2 {
+		t.Errorf("node adds %d children to the card, want 2", got)
+	}
+	// Each sentence is a span that stays whole.
+	inOrder(t, "sentences", fnBody(t, js, "service.js", "sentences", "el, line, text, cls"), []string{
+		`text.split(/(?<=\.) /).forEach(function (s, i) {`,
+		`line.appendChild(document.createTextNode(" "));`,
+		`line.appendChild(el("span", "mpservicesent" + (cls ? " " + cls : ""), s));`,
+	})
+	inOrder(t, "which", fnBody(t, js, "service.js", "which", ""), []string{
+		`if (sv.switching) {`,
+		`return sv.held;`,
+		`return dev.taken && typeof opts.taken === "function" && opts.taken() ? "taken" : "running";`,
+		`return sv.state === "off" ? "off" : "";`,
+	})
+	inOrder(t, "failedLine", fnBody(t, js, "service.js", "failedLine", "f"), []string{
+		`if (f.kind === "refused") {`,
+		`return f.on ? REFUSED_ON : REFUSED_OFF;`,
+		`if (f.kind === "notResponding" && dev.stuck) {`,
+		`return named(dev.stuck);`,
+		`return phrased(f.on ? OTHER_ON : OTHER_OFF);`,
+	})
+	inOrder(t, "helpButton", fnBody(t, js, "service.js", "helpButton", "note"), []string{
+		`var b = el("button", "bsmall bicon", "?");`,
+		`b.type = "button";`,
+		`b.setAttribute("data-key", device + ":service:help");`,
+		`b.title = note;`,
+		`b.setAttribute("aria-label", ABOUT);`,
+		`api.call("serviceHelp", { device: device }).then(null, function () {});`,
+	})
+	inOrder(t, "switchButton", fnBody(t, js, "service.js", "switchButton", "c"), []string{
+		`var b = el("button", "bsmall", c.button);`,
+		`b.setAttribute("data-key", device + ":service:" + c.key);`,
+		`switchService(c.on);`,
+		`if (sv.switching || sv.busy) {`,
+		`b.setAttribute("aria-disabled", "true");`,
+		`b.setAttribute("aria-busy", "true");`,
+	})
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		".mpwork > .mpservice,\n.dpage > .tabpanel > .mpservice {\n  display: flex;\n  flex-wrap: wrap;",
+		".mpservice > .pline { flex: 1 1 auto; width: min-content; min-width: 0; margin: 0; }",
+		".mpservicesent { display: inline-block; width: max-content; max-width: 100%; }",
+		".mpservice > .row { flex: 0 0 auto; margin: 0 0 0 auto; flex-wrap: nowrap; }",
+		".mpservice > .pline.error { color: var(--bad); }",
+		".mpservice.mpservicewarn { border-color: var(--warm); }",
+		".mpservicemore { display: inline-block; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %q", want)
+		}
+	}
+	// One text size: no rule of the notice sets one.
+	for _, rule := range regexp.MustCompile(`(?m)^[^\n{]*mpservice[^\n{]*\{[^}]*\}`).FindAllString(css, -1) {
+		if strings.Contains(rule, "font") {
+			t.Errorf("a rule of the notice sets the font: %s", rule)
+		}
+	}
+	for _, gone := range []string{"mpserviceoff", "grid-template-columns: minmax(0, 1fr) auto;"} {
+		if strings.Contains(css, gone) || strings.Contains(js, gone) {
+			t.Errorf("the notice still has %s", gone)
+		}
+	}
+}
+
+// TestServiceNoticeCalls keeps the notice's three calls: the state is read
+// when the page asks (made, refreshed) and again while Commander says it is
+// busy, the switch is made only by its button and the help only by the
+// "?". It names the device, never a service or an address.
+func TestServiceNoticeCalls(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "service.js"), "\r\n", "\n")
+	for want, n := range map[string]int{
+		`api.call("service", { device: device })`:               1,
+		`api.call("switchService", { device: device, on: on })`: 1,
+		`api.call("serviceHelp", { device: device })`:           1,
+		`switchService(c.on);`:                                  1,
+		`switchService(`:                                        2, // the function and its one caller
+	} {
+		if got := strings.Count(js, want); got != n {
+			t.Errorf("service.js has %s %d times, want %d", want, got, n)
+		}
+	}
+	inOrder(t, "switchService", fnBody(t, js, "service.js", "switchService", "on"), []string{
+		`if (sv.switching || sv.busy) {`,
+		`sv.held = which();`,
+		`sv.switching = true;`,
+		`sv.failed = null;`,
+		`sv.switching = false;`,
+		`takeBusy(res);`,
+		// A switch Commander did not make because the service was not ready
+		// leaves no line.
+		`sv.failed = res.ok || (res.busy && !res.failure) ? null : { on: on, kind: str(res.failure) };`,
+	})
+	inOrder(t, "takeBusy", fnBody(t, js, "service.js", "takeBusy", "res"), []string{
+		`sv.busy = !!res.busy;`,
+		`clearTimeout(sv.timer);`,
+		`var ms = typeof res.busyMs === "number" && res.busyMs > 0 ? res.busyMs + 100 : LOOK_AGAIN_MS;`,
+		`load();`,
+	})
+	if !strings.Contains(js, "var LOOK_AGAIN_MS = 2000;") {
+		t.Error("service.js lacks LOOK_AGAIN_MS")
+	}
+	for _, bad := range []string{"https://", "github.com", "vendor-services", "BaseCampService", "logi_lamparray_service", "runas", "setInterval"} {
+		if strings.Contains(js, bad) {
+			t.Errorf("service.js contains %s", bad)
+		}
+	}
+	html := page(t, "index.html")
+	s := strings.Index(html, `src="service.js"`)
+	if s < 0 || s > strings.Index(html, `src="displaypad.js"`) || s > strings.Index(html, `src="mouse.js"`) {
+		t.Errorf("index.html does not load service.js before displaypad.js and mouse.js")
+	}
+}
+
+// fnBody is the body of the function name(params) in js, indented by four
+// spaces as the functions inside create are, or by two for the module's
+// own.
+func fnBody(t *testing.T, js, file, name, params string) string {
+	t.Helper()
+	for _, indent := range []string{"    ", "  "} {
+		re := regexp.MustCompile(`(?s)\n` + indent + `function ` + name + `\(` + regexp.QuoteMeta(params) + `\) \{\n.*?\n` + indent + `\}\n`)
+		if fn := re.FindString(js); fn != "" {
+			return fn
+		}
+	}
+	t.Fatalf("%s has no function %s(%s)", file, name, params)
+	return ""
+}
+
+// inOrder checks that body holds every part of want, in that order.
+func inOrder(t *testing.T, what, body string, want []string) {
+	t.Helper()
+	at := 0
+	for _, w := range want {
+		i := strings.Index(body[at:], w)
+		if i < 0 {
+			t.Errorf("%s lacks %s after the parts before it", what, w)
+			return
+		}
+		at += i + len(w)
+	}
+}
