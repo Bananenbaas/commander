@@ -258,7 +258,8 @@ The rules of the G703's Logitech LampArray Service hold unchanged
 - The "?" while it is switched off: You only need this service for Base
   Camp. Switching it back on makes it start with Windows again. Windows
   asks for permission. Click to read more.
-- Buttons: Switch the service off, Switch the service back on.
+- Buttons: Switch the service off, Switch the service back on. They are the
+  title and the accessible name of the power button (see below).
 - Name of the "?" button: About this service.
 - Switching off refused at Windows' prompt: You didn't allow the change at
   the Windows prompt, so the service is still running.
@@ -311,16 +312,23 @@ same notice; a test keeps one entry per device of the table of
 The form: one card (`card mpservice`, with `mpservicewarn` in the case
 "taken"), one `<p>` line, then a row with the "?" (`bsmall bicon`, named
 "About this service", its tooltip the case's text, a click makes the
-`serviceHelp` call) and the switch (`bsmall`). Every sentence is a span of
+`serviceHelp` call) and the switch, a square icon button of the same size
+(`bsmall bicon bpower`) that holds the power symbol (IEC 5009) as inline
+SVG built with `createElementNS`, stroke `currentColor`. Its title and
+accessible name are the case's button text ("Switch the service off" or
+"Switch the service back on"). The symbol is lit with `--link` while the
+service runs (cases running and taken, class `lit`), has the color of the
+"?" while it is switched off, and shows the usual dimmed look while a
+switch runs or the service settles (`aria-disabled`, `aria-busy`). Every sentence is a span of
 its own (`mpservicesent`) that keeps its width in the line, so the text
 breaks between two sentences, and inside one only when it is wider than a
-whole line. The line asks for the width of its longest sentence: when that
-sentence and the buttons do not fit side by side, the buttons go to a row
-of their own under the text, on the right. Measured on 2026-12-09 with the
-window from 800 to 1600 px wide: from 1143 px every case stands on one row,
-at 900 and 800 px the buttons stand under the text, and at 800 px three
-sentences are wider than the line and break inside (the two of a refused
-prompt, and the G703's "is switched off." sentence).
+whole text column. The buttons always stand to the right of the text, in
+the same card row, at every window width, and keep their natural width;
+only the text wraps, in a column that takes the remaining width. Measured
+on 2026-12-09 with the window from 800 to 1600 px wide: the buttons sit
+beside the text in every case, their top 4 px above the first line's
+glyphs as at one line, and at 800 and 900 px a sentence wider than the
+column breaks inside.
 ### What happened on 2026-12-09
 
 On a PC the service was switched on from the window, and about one second

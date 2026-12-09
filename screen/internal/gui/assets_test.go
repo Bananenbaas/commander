@@ -173,9 +173,10 @@ func TestPagesLoadNothingExternal(t *testing.T) {
 			if strings.HasPrefix(u, AppOrigin) {
 				continue
 			}
-			// The name of SVG's namespace, which the picture of the mouse
-			// draws in: nothing is loaded from it.
-			if u == "http://www.w3.org/2000/svg" && name == "mousepic.js" {
+			// The name of SVG's namespace, which the picture of the mouse and
+			// the power symbol of the service notice draw in: nothing is loaded
+			// from it.
+			if u == "http://www.w3.org/2000/svg" && (name == "mousepic.js" || name == "service.js") {
 				continue
 			}
 			t.Errorf("%s: refers to %q", name, u)
