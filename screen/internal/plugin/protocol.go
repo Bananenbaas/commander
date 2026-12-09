@@ -63,7 +63,7 @@ var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 // parseColor reads "#rrggbb".
 func parseColor(s string) (color.NRGBA, error) {
 	if !hexColor.MatchString(s) {
-		return color.NRGBA{}, fmt.Errorf("color %q is not #rrggbb", s)
+		return color.NRGBA{}, fmt.Errorf("color %q is not #rrggbb", short(s))
 	}
 	v, _ := strconv.ParseUint(s[1:], 16, 32)
 	return color.NRGBA{R: byte(v >> 16), G: byte(v >> 8), B: byte(v), A: 0xFF}, nil

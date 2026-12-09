@@ -286,6 +286,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   is now checked in the same way as an imported one (at most 4096 by 4096
   pixels and 20 MB) before it is read, and one over the limit is refused
   like a picture that cannot be read.
+- Plugins: a plugin that sends endless different ids, hello or log messages can no
+  longer fill Commander's memory or log file. A plugin may send 100 `log`
+  messages per 10 seconds, ids in its messages are cut at 64 characters, each
+  plugin has at most 256 "logged once" problems per run, and a later hello
+  forgets the values and signals it no longer offers.
 - Switching a service on now waits until it runs, and Commander sends
   nothing to a service that is starting or stopping, nor for 10 seconds
   after a switch, also one that failed. Before, switching Base Camp's service off right after
