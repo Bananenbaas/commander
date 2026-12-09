@@ -6,9 +6,6 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Security
-- Updates: Commander downloads an update only from the project's own release download address and follows a redirect only on https, to GitHub's hosts and at most three times. Anything else counts as an update that cannot be downloaded.
-
 ### Added
 - Buttons: the name of a step, and its choice in the menu of Add step,
   says on hover what the step does.
@@ -333,6 +330,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the KB7, and nothing tried again.
 
 ### Security
+- Updates: Commander downloads an update only from the project's own
+  release download address and follows a redirect only on https, to
+  GitHub's hosts and at most three times. Anything else counts as an
+  update that cannot be downloaded.
 - Commander serves only a window it started itself on its pipe. Another
   program, also one of the same user, is cut off at once, so it can call
   nothing and cannot keep the window from connecting; the log names the
