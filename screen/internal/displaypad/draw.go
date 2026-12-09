@@ -92,6 +92,9 @@ func onBlack(img image.Image, w, h int) *image.NRGBA {
 
 func loadPNG(path string) (image.Image, error) {
 	img, err := picture.LoadPNG(path)
+	if picture.IsOpenError(err) {
+		return nil, err
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}

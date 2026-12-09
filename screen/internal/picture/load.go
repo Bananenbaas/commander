@@ -8,6 +8,7 @@ import (
 	"image"
 	"image/png"
 	"io"
+	"io/fs"
 	"os"
 )
 
@@ -53,7 +54,18 @@ func anyImage(r io.Reader) (image.Image, error) {
 // DecodePNG decodes PNG bytes after the same checks as LoadPNG, except the
 // byte limit, which the caller has applied to the file before reading it.
 func DecodePNG(data []byte) (image.Image, error) {
-	return decode(bytes.NewReader(data), png.DecodeConfig, png.Decode)
+	if len(data) > MaxFileSize {
+		return nil, ErrFileTooLarge
+	}
+	return decode(data, png.DecodeConfig, png.Decode)
+}
+
+// IsOpenError reports whether err is a picture file that could not be
+// opened. Callers that wrap a decode error with the file's name leave this
+// one as the operating system words it, which already names the path.
+func IsOpenError(err error) bool {
+	var pe *fs.PathError
+	return errors.As(err, &pe) && pe.Op == "open"
 }
 
 func load(path string, cfg func(io.Reader) (image.Config, error), dec func(io.Reader) (image.Image, error)) (image.Image, error) {
@@ -69,19 +81,25 @@ func load(path string, cfg func(io.Reader) (image.Config, error), dec func(io.Re
 	if fi.Size() > MaxFileSize {
 		return nil, ErrFileTooLarge
 	}
-	return decode(f, cfg, dec)
+	// Read the file once and check and decode the same bytes, so a file
+	// rewritten meanwhile is not decoded unchecked.
+	data, err := io.ReadAll(io.LimitReader(f, MaxFileSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > MaxFileSize {
+		return nil, ErrFileTooLarge
+	}
+	return decode(data, cfg, dec)
 }
 
-func decode(r io.ReadSeeker, cfg func(io.Reader) (image.Config, error), dec func(io.Reader) (image.Image, error)) (image.Image, error) {
-	c, err := cfg(r)
+func decode(data []byte, cfg func(io.Reader) (image.Config, error), dec func(io.Reader) (image.Image, error)) (image.Image, error) {
+	c, err := cfg(bytes.NewReader(data))
 	if err != nil {
 		return nil, err
 	}
 	if c.Width > MaxSide || c.Height > MaxSide {
 		return nil, ErrTooLarge
 	}
-	if _, err := r.Seek(0, io.SeekStart); err != nil {
-		return nil, err
-	}
-	return dec(r)
+	return dec(bytes.NewReader(data))
 }

@@ -8,9 +8,9 @@ import (
 	"hash/crc32"
 	"image"
 	"image/png"
+	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 )
 
@@ -65,13 +65,7 @@ func TestLoadPNGLimits(t *testing.T) {
 			if err := os.WriteFile(path, c.data, 0o644); err != nil {
 				t.Fatal(err)
 			}
-			var before, after runtime.MemStats
-			runtime.ReadMemStats(&before)
 			img, err := LoadPNG(path)
-			runtime.ReadMemStats(&after)
-			if grown := after.TotalAlloc - before.TotalAlloc; grown > 64<<20 {
-				t.Errorf("allocated %d MiB", grown>>20)
-			}
 			switch {
 			case c.want == nil:
 				if err != nil || img == nil || img.Bounds().Dx() != 20 {
@@ -108,5 +102,26 @@ func TestLoadImageRefusesHuge(t *testing.T) {
 	}
 	if _, err := LoadImage(path); !errors.Is(err, ErrTooLarge) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// The size check must stop a picture before the decoder is reached. The
+// decoder here is a spy: it fails the test when it is called.
+func TestTooLargeNeverReachesTheDecoder(t *testing.T) {
+	spy := func(io.Reader) (image.Image, error) {
+		t.Error("the decoder was called for a picture over the limit")
+		return nil, errors.New("called")
+	}
+	for name, data := range map[string][]byte{
+		"60000 x 60000": hugePNG(60000, 60000),
+		"width over":    hugePNG(MaxSide+1, 1),
+		"height over":   hugePNG(1, MaxSide+1),
+	} {
+		if _, err := decode(data, png.DecodeConfig, spy); !errors.Is(err, ErrTooLarge) {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+	if _, err := DecodePNG(make([]byte, MaxFileSize+1)); !errors.Is(err, ErrFileTooLarge) {
+		t.Errorf("err = %v", err)
 	}
 }

@@ -324,6 +324,9 @@ func doBackground(c command, stdout io.Writer) error {
 		return errRunHoldsKeyboard
 	}
 	img, err := picture.LoadImage(c.config)
+	if picture.IsOpenError(err) {
+		return err
+	}
 	if err != nil {
 		return fmt.Errorf("%s: %w", c.config, err)
 	}

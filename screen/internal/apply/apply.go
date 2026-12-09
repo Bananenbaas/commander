@@ -752,6 +752,9 @@ func RenderButton(b layout.Button) (*image.NRGBA, error) {
 
 func loadPNG(path string) (image.Image, error) {
 	img, err := picture.LoadPNG(path)
+	if picture.IsOpenError(err) {
+		return nil, err
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
