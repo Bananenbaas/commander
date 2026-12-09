@@ -7,8 +7,6 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
-	"image/png"
-	"os"
 	"path/filepath"
 
 	"github.com/Bananenbaas/commander/screen/internal/layout"
@@ -93,12 +91,7 @@ func onBlack(img image.Image, w, h int) *image.NRGBA {
 }
 
 func loadPNG(path string) (image.Image, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	img, err := png.Decode(f)
+	img, err := picture.LoadPNG(path)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}

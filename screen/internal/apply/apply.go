@@ -18,8 +18,6 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"image/png"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -753,12 +751,7 @@ func RenderButton(b layout.Button) (*image.NRGBA, error) {
 }
 
 func loadPNG(path string) (image.Image, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	img, err := png.Decode(f)
+	img, err := picture.LoadPNG(path)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}

@@ -280,6 +280,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   release notes no longer list it.
 
 ### Fixed
+- A picture whose file claims a huge size (for example 60000 by 60000 pixels)
+  can no longer make Commander run out of memory and stop at every start.
+  Every picture a profile names, and the picture of kb7screen background,
+  is now checked in the same way as an imported one (at most 4096 by 4096
+  pixels and 20 MB) before it is read, and one over the limit is refused
+  like a picture that cannot be read.
 - Switching a service on now waits until it runs, and Commander sends
   nothing to a service that is starting or stopping, nor for 10 seconds
   after a switch, also one that failed. Before, switching Base Camp's service off right after
