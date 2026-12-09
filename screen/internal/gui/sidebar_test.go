@@ -231,9 +231,19 @@ func TestSidebarPopover(t *testing.T) {
 	if !strings.Contains(sidebarFunc(t, js, "renderNav"), "replaceNav(kids);") {
 		t.Error("renderNav does not make the sidebar through replaceNav")
 	}
+	// Escape dismisses the keyboard's row only when the popover it closed was
+	// that row's, and the dismissal ends once that row has no focus (also
+	// when it became a dot or went away), except while a redraw gives the
+	// focus back.
 	dis := sidebarFunc(t, js, "dismissTip")
-	if !strings.Contains(dis, "dismissed = kbKey;") || !strings.Contains(dis, "hoverKey = \"\";") {
-		t.Errorf("dismissTip %q does not keep the popover closed", dis)
+	if !strings.Contains(dis, "if (kbKey && tipKey === kbKey) {") || !strings.Contains(dis, "dismissed = kbKey;") || !strings.Contains(dis, "hoverKey = \"\";") {
+		t.Errorf("dismissTip %q does not dismiss only the keyboard's own popover", dis)
+	}
+	if !strings.Contains(sync, "if (dismissed && refocusKey !== dismissed && document.activeElement !== rowOf(dismissed)) {\n      dismissed = \"\";") {
+		t.Error("syncTip keeps a dismissal for a row without the focus")
+	}
+	if !strings.Contains(sidebarFunc(t, js, "replaceNav"), "          kbKey = \"\";\n        }\n        syncTip();") {
+		t.Error("replaceNav does not settle the popover once the focus is back")
 	}
 	// The state follows the name without the name again.
 	sp := sidebarFunc(t, js, "spoken")

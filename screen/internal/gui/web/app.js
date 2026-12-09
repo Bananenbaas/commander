@@ -1353,6 +1353,11 @@
   // syncTip shows the popover for the row that should have it now, with
   // that row's lines, or closes it. It never cancels a pending close.
   function syncTip() {
+    // Escape's dismissal lasts while its row has the focus, or gets it back
+    // from a redraw.
+    if (dismissed && refocusKey !== dismissed && document.activeElement !== rowOf(dismissed)) {
+      dismissed = "";
+    }
     if (hoverKey) {
       var h = rowOf(hoverKey);
       if (h && h.tipLines) {
@@ -1434,14 +1439,15 @@
     });
   }
 
-  // dismissTip is Escape: the popover closes, and the keyboard's row keeps
-  // it closed until it loses the focus.
+  // dismissTip is Escape: the popover closes, and when it was the keyboard's
+  // row's, that row keeps it closed until it loses the focus.
   function dismissTip() {
     keepOpen();
-    hoverKey = "";
-    if (kbKey) {
+    if (kbKey && tipKey === kbKey) {
+      // The popover closed was the keyboard's row's.
       dismissed = kbKey;
     }
+    hoverKey = "";
     syncTip();
   }
 
@@ -1539,8 +1545,8 @@
         var row = rowOf(kbKey);
         if (kbKey && document.activeElement !== row) {
           kbKey = "";
-          syncTip();
         }
+        syncTip();
       }, 0);
     }
     syncTip();
