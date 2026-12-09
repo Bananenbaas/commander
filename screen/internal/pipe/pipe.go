@@ -5,7 +5,16 @@
 // open the pipe, and remote clients are rejected.
 package pipe
 
-import "errors"
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"strings"
+)
+
+// randomLen is the number of hex digits NewName puts after the user's name.
+const randomLen = 32
 
 // ErrClosed is returned by Accept after the listener is closed.
 var ErrClosed = errors.New("pipe: listener closed")
@@ -20,4 +29,39 @@ func Name() (string, error) {
 		return "", err
 	}
 	return `\\.\pipe\Commander-` + sid, nil
+}
+
+// NewName is a pipe of the signed-in user that no other account can foresee:
+// Name, a hyphen and 32 random hex digits, new for each call. Commander
+// listens on one of these and hands it to the window process it starts, so
+// another account cannot take the name first.
+func NewName() (string, error) {
+	base, err := Name()
+	if err != nil {
+		return "", err
+	}
+	b := make([]byte, randomLen/2)
+	if _, err := rand.Read(b); err != nil {
+		return "", fmt.Errorf("pipe: make a name: %w", err)
+	}
+	return base + "-" + hex.EncodeToString(b), nil
+}
+
+// IsNewName reports whether name has the form NewName gives the signed-in
+// user.
+func IsNewName(name string) bool {
+	base, err := Name()
+	if err != nil {
+		return false
+	}
+	rest, ok := strings.CutPrefix(name, base+"-")
+	if !ok || len(rest) != randomLen {
+		return false
+	}
+	for _, r := range rest {
+		if (r < '0' || r > '9') && (r < 'a' || r > 'f') {
+			return false
+		}
+	}
+	return true
 }

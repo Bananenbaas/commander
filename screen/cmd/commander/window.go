@@ -180,6 +180,38 @@ func (s *servedConn) Close() error {
 	return err
 }
 
+// refuseEvery is the least time between two log lines about refused window
+// connections.
+const refuseEvery = time.Minute
+
+// refusalLog writes the lines about refused window connections: the first
+// at once, then at most one per refuseEvery, which counts the ones it did
+// not name, so a program that keeps trying does not fill the log.
+type refusalLog struct {
+	mu     sync.Mutex
+	last   time.Time // when the last line was written; zero before the first
+	unsaid int       // refusals since then that no line named
+}
+
+// note records the refusal at now of the program name (a file name only)
+// as process pid.
+func (r *refusalLog) note(now time.Time, name string, pid uint32, logf func(string, ...any)) {
+	r.mu.Lock()
+	if !r.last.IsZero() && now.Sub(r.last) < refuseEvery {
+		r.unsaid++
+		r.mu.Unlock()
+		return
+	}
+	unsaid := r.unsaid
+	r.last, r.unsaid = now, 0
+	r.mu.Unlock()
+	if unsaid > 0 {
+		logf("a window connection was refused: %s (process %d) is not a window Commander started; %d more were refused since the last line", name, pid, unsaid)
+		return
+	}
+	logf("a window connection was refused: %s (process %d) is not a window Commander started", name, pid)
+}
+
 // mixerOf is the window's mixer over the supervisor's audio: ok is false
 // when there is none, and once served is closed (Serve has returned and
 // closed the audio) it is not read again.
