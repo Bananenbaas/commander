@@ -25,7 +25,7 @@ func TestHelpRow(t *testing.T) {
 		`kids.push(navItem("settings", "Settings", ""));`,
 		`kids.push(navItem("updates", "Updates", str(st.version)));`,
 		`kids.push(helpItem());`,
-		`nav.replaceChildren.apply(nav, kids);`,
+		`replaceNav(kids);`,
 	} {
 		i := strings.Index(nav[at:], want)
 		if i < 0 {

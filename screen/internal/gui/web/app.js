@@ -1312,66 +1312,142 @@
       delete alertSince[page];
       slot.appendChild(el("span", "pip ring"));
     }
-    var said = el("span", "sr-only", " " + mark.lines[0]);
+    var said = el("span", "sr-only", spoken(name, mark.lines[0]));
     item.appendChild(said);
-    markTip(item, slot, said, mark.lines);
+    markTip(item, slot, said, name, mark.lines);
     return item;
   }
 
-  // The popover: one element for the whole window, opened while a row with
-  // a ring or a triangle has the keyboard's focus, and while the pointer is
-  // over that mark; never by a click. It stands to the right of the sidebar
-  // over the page, centered on the row. Escape, the row losing the focus and
-  // the pointer leaving the mark close it.
+  // spoken is what follows the row's name for a screen reader: the state,
+  // without the device's name when the line starts with it ("not
+  // responding" after "KB7"), else the whole line ("Stopped").
+  function spoken(name, line) {
+    if (line.indexOf(name + " ") === 0) {
+      return " " + line.slice(name.length + 1);
+    }
+    return " " + line;
+  }
+
+  // The popover: one element for the whole window. It shows for the row
+  // whose mark the pointer is over, else for the row the keyboard brought
+  // the focus to, unless Escape dismissed it there; never because of a
+  // click. It stands to the right of the sidebar over the page, centered
+  // on the row.
   var tip = el("div", "nav-tip");
   tip.id = "nav-tip";
   tip.setAttribute("role", "tooltip");
   tip.hidden = true;
   document.body.appendChild(tip);
-  var tipKey = "";
+  var tipKey = ""; // the row the popover shows for
+  var hoverKey = ""; // the row whose mark the pointer opened it for
+  var kbKey = ""; // the row the keyboard brought the focus to
+  var dismissed = ""; // the row whose popover Escape closed, until it loses the focus
+  var refocusKey = ""; // the row a redraw of the sidebar gives the focus back to
+  var redrawing = false;
   var tipTimer = 0;
 
-  // tipRow is the row the popover is open for, as the sidebar has it now.
-  function tipRow() {
-    return tipKey ? nav.querySelector('[data-key="' + tipKey + '"]') : null;
+  function rowOf(key) {
+    return key ? nav.querySelector('[data-key="' + key + '"]') : null;
+  }
+
+  // syncTip shows the popover for the row that should have it now, with
+  // that row's lines, or closes it. It never cancels a pending close.
+  function syncTip() {
+    if (hoverKey) {
+      var h = rowOf(hoverKey);
+      if (h && h.tipLines) {
+        showTip(h);
+        return;
+      }
+      hoverKey = "";
+    }
+    var k = kbKey && kbKey !== dismissed ? rowOf(kbKey) : null;
+    if (k && k.tipLines && document.activeElement === k) {
+      showTip(k);
+      return;
+    }
+    hideTip();
+  }
+
+  // closeLater ends what the pointer opened, after a moment in which the
+  // pointer can move onto the popover.
+  function closeLater() {
+    if (!hoverKey || tipTimer) {
+      return;
+    }
+    tipTimer = setTimeout(function () {
+      tipTimer = 0;
+      hoverKey = "";
+      syncTip();
+    }, 300);
+  }
+
+  function keepOpen() {
+    clearTimeout(tipTimer);
+    tipTimer = 0;
   }
 
   // markTip makes the row open the popover with its lines, which a redraw
   // of the status alone may change (drawNavStatus).
-  function markTip(row, slot, said, lines) {
+  function markTip(row, slot, said, name, lines) {
     row.tipLines = lines;
     row.tipSaid = said;
+    row.tipName = name;
     var key = row.getAttribute("data-key");
     row.addEventListener("focus", function () {
-      if (row.matches(":focus-visible")) {
-        showTip(row, row.tipLines);
+      if (refocusKey === key) {
+        // The redraw gives the focus back: it stays as it was.
+        refocusKey = "";
+      } else {
+        kbKey = row.matches(":focus-visible") ? key : "";
       }
+      syncTip();
     });
     row.addEventListener("blur", function () {
-      if (tipKey === key) {
-        hideTip();
+      if (redrawing || !row.isConnected) {
+        return;
       }
+      if (kbKey === key) {
+        kbKey = "";
+      }
+      if (dismissed === key) {
+        dismissed = "";
+      }
+      syncTip();
     });
     row.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && tipKey === key && !tip.hidden) {
+      if (e.key === "Escape" && !tip.hidden) {
         e.preventDefault();
         e.stopPropagation();
-        hideTip();
+        dismissTip();
       }
     });
     slot.addEventListener("mouseenter", function () {
-      showTip(row, row.tipLines);
+      keepOpen();
+      hoverKey = key;
+      syncTip();
     });
     slot.addEventListener("mouseleave", function () {
-      if (tipKey === key) {
-        tipLater();
+      if (hoverKey === key) {
+        closeLater();
       }
     });
   }
 
-  function showTip(row, lines) {
-    clearTimeout(tipTimer);
-    var was = tipRow();
+  // dismissTip is Escape: the popover closes, and the keyboard's row keeps
+  // it closed until it loses the focus.
+  function dismissTip() {
+    keepOpen();
+    hoverKey = "";
+    if (kbKey) {
+      dismissed = kbKey;
+    }
+    syncTip();
+  }
+
+  function showTip(row) {
+    var lines = row.tipLines;
+    var was = rowOf(tipKey);
     if (was && was !== row) {
       was.removeAttribute("aria-describedby");
     }
@@ -1402,8 +1478,7 @@
   }
 
   function hideTip() {
-    clearTimeout(tipTimer);
-    var row = tipRow();
+    var row = rowOf(tipKey);
     if (row) {
       row.removeAttribute("aria-describedby");
     }
@@ -1411,57 +1486,64 @@
     tip.hidden = true;
   }
 
-  // keyboardOn says whether the popover's row has the keyboard's focus, so
-  // the popover stays while the pointer comes and goes.
-  function keyboardOn() {
-    var row = tipRow();
-    return !!row && document.activeElement === row && row.matches(":focus-visible");
-  }
-
-  // tipLater closes a popover the pointer opened, after a moment in which
-  // the pointer can move over it; one opened by the keyboard stays.
-  function tipLater() {
-    if (tip.hidden || keyboardOn()) {
+  tip.addEventListener("mouseenter", function () {
+    if (hoverKey) {
+      keepOpen();
+    }
+  });
+  tip.addEventListener("mouseleave", closeLater);
+  // A redraw puts a new mark under a pointer that has not moved, which
+  // then may not hear the pointer leave: the pointer's moves say it.
+  document.addEventListener("mousemove", function (e) {
+    if (!hoverKey || tipTimer) {
       return;
     }
-    clearTimeout(tipTimer);
-    tipTimer = setTimeout(hideTip, 300);
-  }
-
-  tip.addEventListener("mouseenter", function () {
-    clearTimeout(tipTimer);
+    var t = e.target;
+    var over = t && t.closest && t.closest(".nav-mark");
+    var row = over && over.parentNode;
+    if (tip.contains(t) || (row && row.getAttribute && row.getAttribute("data-key") === hoverKey)) {
+      return;
+    }
+    closeLater();
   });
-  tip.addEventListener("mouseleave", tipLater);
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && !tip.hidden) {
-      hideTip();
+      dismissTip();
     }
   });
   nav.addEventListener("scroll", function () {
-    var row = tipRow();
+    var row = rowOf(tipKey);
     if (row && !tip.hidden) {
       placeTip(row);
     }
   });
   window.addEventListener("resize", function () {
-    var row = tipRow();
+    var row = rowOf(tipKey);
     if (row && !tip.hidden) {
       placeTip(row);
     }
   });
 
-  // syncTip keeps an open popover with its row after the sidebar was made
-  // anew: with the row's lines now, or closed when its mark is gone.
-  function syncTip() {
-    if (tip.hidden) {
-      return;
+  // replaceNav makes the sidebar anew. The row with the focus is given it
+  // back by render: that is no blur and no new focus for the popover.
+  function replaceNav(kids) {
+    var had = document.activeElement;
+    refocusKey = had && nav.contains(had) ? had.getAttribute("data-key") || "" : "";
+    redrawing = true;
+    nav.replaceChildren.apply(nav, kids);
+    redrawing = false;
+    if (refocusKey) {
+      setTimeout(function () {
+        // The row did not come back: its focus is gone.
+        refocusKey = "";
+        var row = rowOf(kbKey);
+        if (kbKey && document.activeElement !== row) {
+          kbKey = "";
+          syncTip();
+        }
+      }, 0);
     }
-    var row = tipRow();
-    if (!row || !row.tipLines) {
-      hideTip();
-      return;
-    }
-    showTip(row, row.tipLines);
+    syncTip();
   }
 
   function renderNav() {
@@ -1498,8 +1580,7 @@
     kids.push(navItem("settings", "Settings", ""));
     kids.push(navItem("updates", "Updates", str(st.version)));
     kids.push(helpItem());
-    nav.replaceChildren.apply(nav, kids);
-    syncTip();
+    replaceNav(kids);
   }
 
   // drawNavStatus brings the KB7's popover and the state's words in its row
@@ -1517,12 +1598,11 @@
       return;
     }
     row.tipLines = mark.lines;
-    row.tipSaid.textContent = " " + mark.lines[0];
+    row.tipSaid.textContent = spoken(row.tipName, mark.lines[0]);
     if (tipKey === "nav:kb7" && !tip.hidden) {
-      showTip(row, mark.lines);
+      showTip(row);
     }
   }
-
   // Pages
 
   function head(title, lead) {

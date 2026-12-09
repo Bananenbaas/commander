@@ -128,9 +128,9 @@ func TestSidebarMarkRule(t *testing.T) {
 		"slot.classList.add(mark.kind);",
 		"slot.appendChild(triangleMark(page));",
 		`slot.appendChild(el("span", "pip ring"));`,
-		`var said = el("span", "sr-only", " " + mark.lines[0]);`,
+		`var said = el("span", "sr-only", spoken(name, mark.lines[0]));`,
 		"item.appendChild(said);",
-		"markTip(item, slot, said, mark.lines);",
+		"markTip(item, slot, said, name, mark.lines);",
 		"return item;",
 	} {
 		if !strings.Contains(row, want) {
@@ -184,7 +184,6 @@ func TestSidebarPopover(t *testing.T) {
 		`var kids = [el("strong", "", lines[0])];`,
 		"var left = side.right + 12;",
 		"var top = Math.max(8, Math.min(mid - h / 2, window.innerHeight - h - 8));",
-		"return !!row && document.activeElement === row && row.matches(\":focus-visible\");",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("app.js lacks %s", want)
@@ -192,15 +191,57 @@ func TestSidebarPopover(t *testing.T) {
 	}
 	mt := sidebarFunc(t, js, "markTip")
 	for _, want := range []string{
-		"row.addEventListener(\"focus\", function () {\n      if (row.matches(\":focus-visible\")) {\n        showTip(row, row.tipLines);",
-		"row.addEventListener(\"blur\", function () {\n      if (tipKey === key) {\n        hideTip();",
-		`if (e.key === "Escape" && tipKey === key && !tip.hidden) {`,
-		"slot.addEventListener(\"mouseenter\", function () {\n      showTip(row, row.tipLines);",
-		"slot.addEventListener(\"mouseleave\", function () {\n      if (tipKey === key) {\n        tipLater();",
+		// Keyboard focus opens it; the redraw's refocus keeps what was.
+		"if (refocusKey === key) {",
+		"kbKey = row.matches(\":focus-visible\") ? key : \"\";",
+		// A real blur ends the keyboard's popover and its dismissal; the
+		// redraw's is none.
+		"if (redrawing || !row.isConnected) {\n        return;\n      }\n      if (kbKey === key) {\n        kbKey = \"\";\n      }\n      if (dismissed === key) {\n        dismissed = \"\";\n      }",
+		`if (e.key === "Escape" && !tip.hidden) {`,
+		"dismissTip();",
+		// The pointer over the mark opens it; leaving closes only its own.
+		"slot.addEventListener(\"mouseenter\", function () {\n      keepOpen();\n      hoverKey = key;\n      syncTip();",
+		"slot.addEventListener(\"mouseleave\", function () {\n      if (hoverKey === key) {\n        closeLater();",
 	} {
 		if !strings.Contains(mt, want) {
 			t.Errorf("markTip lacks %s", want)
 		}
+	}
+	// Who has the popover is remembered, not read again from the focus: the
+	// pointer's row first, else the keyboard's while it has the focus and
+	// was not dismissed. A redraw refreshes it and never cancels a close.
+	sync := sidebarFunc(t, js, "syncTip")
+	for _, want := range []string{
+		"if (hoverKey) {",
+		"var k = kbKey && kbKey !== dismissed ? rowOf(kbKey) : null;",
+		"if (k && k.tipLines && document.activeElement === k) {",
+	} {
+		if !strings.Contains(sync, want) {
+			t.Errorf("syncTip lacks %s", want)
+		}
+	}
+	for _, fn := range []string{"syncTip", "showTip", "hideTip", "placeTip", "replaceNav"} {
+		body := sidebarFunc(t, js, fn)
+		for _, bad := range []string{"clearTimeout", "keepOpen", ":focus-visible"} {
+			if strings.Contains(body, bad) {
+				t.Errorf("%s has %s", fn, bad)
+			}
+		}
+	}
+	if !strings.Contains(sidebarFunc(t, js, "renderNav"), "replaceNav(kids);") {
+		t.Error("renderNav does not make the sidebar through replaceNav")
+	}
+	dis := sidebarFunc(t, js, "dismissTip")
+	if !strings.Contains(dis, "dismissed = kbKey;") || !strings.Contains(dis, "hoverKey = \"\";") {
+		t.Errorf("dismissTip %q does not keep the popover closed", dis)
+	}
+	// The state follows the name without the name again.
+	sp := sidebarFunc(t, js, "spoken")
+	if !strings.Contains(sp, "if (line.indexOf(name + \" \") === 0) {\n      return \" \" + line.slice(name.length + 1);") {
+		t.Errorf("spoken %q repeats the device's name", sp)
+	}
+	if !strings.Contains(sidebarFunc(t, js, "drawNavStatus"), "row.tipSaid.textContent = spoken(row.tipName, mark.lines[0]);") {
+		t.Error("drawNavStatus does not say the state as the row does")
 	}
 	for _, bad := range []string{`"click"`, `"mousedown"`, `"pointerdown"`} {
 		if strings.Contains(mt, bad) {
