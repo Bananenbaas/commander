@@ -7,11 +7,13 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"strings"
 	"time"
 )
@@ -38,6 +40,9 @@ const (
 var (
 	assetPrefix    = releasePrefix(ReleasesURL)
 	redirectScheme = "https"
+	// anyPort lets a test server's port pass; the shipped program accepts
+	// no port or 443 only.
+	anyPort = false
 	// assetRedirectHost: GitHub's release downloads answer with a redirect to
 	// its storage hosts, which are subdomains of githubusercontent.com, and a
 	// repository that was renamed redirects within github.com.
@@ -72,9 +77,12 @@ func (c *Client) logf(format string, args ...any) {
 	}
 }
 
-// checkAsset reports whether an asset address of a release may be fetched.
+// checkAsset reports whether an asset address of a release may be fetched: it
+// starts with assetPrefix, and the parsed address has the scheme and host of
+// the prefix, no userinfo, and a path that, decoded, has no dot segments and
+// stays under the prefix's path.
 func (c *Client) checkAsset(raw string) bool {
-	if strings.HasPrefix(raw, assetPrefix) && !strings.Contains(raw, "..") {
+	if assetAddressOK(raw) {
 		return true
 	}
 	host := "unknown"
@@ -85,6 +93,32 @@ func (c *Client) checkAsset(raw string) bool {
 	return false
 }
 
+func assetAddressOK(raw string) bool {
+	if !strings.HasPrefix(raw, assetPrefix) {
+		return false
+	}
+	want, err := url.Parse(assetPrefix)
+	if err != nil {
+		return false
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != want.Scheme || u.Host != want.Host || u.User != nil {
+		return false
+	}
+	return path.Clean(u.Path) == u.Path && strings.HasPrefix(u.Path, strings.TrimSuffix(want.Path, "/")+"/")
+}
+
+// plain drops the address from an error of the HTTP client: a *url.Error
+// carries the address of the failed request in full, query string included,
+// which may hold a token. Every error that leaves this package from a request
+// goes through it.
+func plain(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return ue.Err
+	}
+	return err
+}
 // redirectPolicy limits redirects to maxRedirects, to redirectScheme and to
 // hosts that allowed accepts.
 func (c *Client) redirectPolicy(allowed func(string) bool) func(*http.Request, []*http.Request) error {
@@ -96,10 +130,10 @@ func (c *Client) redirectPolicy(allowed func(string) bool) func(*http.Request, [
 			return fmt.Errorf("stopped after %d redirects", maxRedirects)
 		case req.URL.Scheme != redirectScheme:
 			c.logf("update refused: redirect to host %s does not use %s", host, redirectScheme)
-			return fmt.Errorf("redirect does not use %s", redirectScheme)
-		case !allowed(host):
+			return fmt.Errorf("redirect to host %s does not use %s", host, redirectScheme)
+		case !allowed(host) || req.URL.User != nil || !(anyPort || req.URL.Port() == "" || req.URL.Port() == "443"):
 			c.logf("update refused: redirect to host %s is not allowed", host)
-			return fmt.Errorf("redirect to another host")
+			return fmt.Errorf("redirect to host %s is not allowed", host)
 		}
 		return nil
 	}
@@ -117,7 +151,7 @@ func (c *Client) httpClient() *http.Client {
 func (c *Client) get(ctx context.Context, addr, accept string, allowed func(string) bool) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, addr, nil)
 	if err != nil {
-		return nil, err
+		return nil, plain(err)
 	}
 	if c.UserAgent != "" {
 		req.Header.Set("User-Agent", c.UserAgent)
@@ -129,7 +163,7 @@ func (c *Client) get(ctx context.Context, addr, accept string, allowed func(stri
 	hc.CheckRedirect = c.redirectPolicy(allowed)
 	resp, err := hc.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, plain(err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		resp.Body.Close()
