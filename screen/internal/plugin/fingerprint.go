@@ -76,10 +76,7 @@ func Fingerprint(dir string) (string, error) {
 		}
 		rel := relOf(dir, path)
 		name := d.Name()
-		if !strings.Contains(rel, "/") && strings.EqualFold(name, DataFolder) {
-			if !d.IsDir() {
-				return fmt.Errorf("%s: %w", rel, ErrPluginLink)
-			}
+		if d.IsDir() && !strings.Contains(rel, "/") && strings.EqualFold(name, DataFolder) {
 			return filepath.SkipDir
 		}
 		if d.IsDir() {

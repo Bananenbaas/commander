@@ -258,11 +258,6 @@ func TestFingerprintRefusesLinks(t *testing.T) {
 		mklink(t, filepath.Join(d, "data"), tree(t, map[string]string{"x": "1"}))
 		refuse(t, d)
 	})
-	t.Run("data is a file", func(t *testing.T) {
-		d := tree(t, base)
-		put(t, d, map[string]string{"data": "not a folder"})
-		refuse(t, d)
-	})
 	if runtime.GOOS != "windows" {
 		return
 	}
@@ -287,6 +282,19 @@ func TestFingerprintRefusesLinks(t *testing.T) {
 		junction(t, filepath.Join(d, "data"), tree(t, map[string]string{"x": "1"}))
 		refuse(t, d)
 	})
+}
+
+func TestFingerprintDataFile(t *testing.T) {
+	d := tree(t, base)
+	put(t, d, map[string]string{"data": "one"})
+	a := fp(t, d)
+	if a == fp(t, tree(t, base)) {
+		t.Fatal("a file named data must be hashed")
+	}
+	put(t, d, map[string]string{"data": "two"})
+	if fp(t, d) == a {
+		t.Fatal("changing a file named data must change the fingerprint")
+	}
 }
 
 func TestFingerprintFromOrder(t *testing.T) {
