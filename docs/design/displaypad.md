@@ -343,14 +343,25 @@ about Base Camp also showed above the notice for some seconds.
   returns once the service reports that it stopped (at most 20 s);
   switching on returns once it reports that it runs (at most 20 s). A
   start that does not reach running is a failure of its own step.
-- After a switch that worked, Commander leaves the service alone for a
-  settle time (`serviceSettle` in `internal/control`, 10 s): a switch asked
-  in that time does not reach the run with administrator rights, whatever
-  the window does (a second window, a window opened anew, a fast double
+- After a switch that may have sent the service a control, whether it
+  worked or failed, Commander leaves the service alone for a settle time
+  (`serviceSettle` in `internal/control`, 10 s): a switch asked in that
+  time does not reach the run with administrator rights, whatever the
+  window does (a second window, a window opened anew, a fast double
   click), and neither does one while a switch of the service runs or while
-  it is starting or stopping. The length of the settle time is an
+  it is starting or stopping. A failure counts too because the stop may
+  have worked before setting the start failed, or the service may still be
+  starting when the wait for it ran out. Only a switch known to have sent
+  nothing lets the next follow at once: the prompt was refused, the
+  service was starting or stopping, or it could not be opened or read.
+  When Commander stopped waiting for the run with administrator rights
+  (after 60 s), that run may still be going: the service is then left
+  alone for the longest time the run can take (`winsvc.LongestSwitch`,
+  90 s) plus the settle time. The length of the settle time is an
   assumption: what was measured is only that a stop one to three seconds
-  after the start crashed the service. It can be measured and changed
+  after the start crashed the service, not that a service is as fragile
+  after a switch that failed. `LongestSwitch` assumes that Windows answers
+  each control within its default 30 s. Both can be measured and changed
   later.
 - The `service` call's answer has `busy` while Commander does not switch
   the service, with `busyMs`, the time until the settle time is over when

@@ -597,7 +597,8 @@ Commander as soon as the window opened; a test now reads a real service.
   the table. It is the first thing `commander` tests, before the
   settings, the log, the lock and the tray. Its exit code is 0 when the
   change was made, 1 when it failed and 2 for arguments it does not take
-  (nothing is asked of Windows then). Commander starts it with
+  (nothing is asked of Windows then). (Since 2026-12-09 the code for
+  arguments it does not take is 0x10FF0000, see below.) Commander starts it with
   `ShellExecuteEx` and the verb `runas`, hidden, waits at most 60 s for it
   after the prompt was answered and reads the exit code. A prompt that is
   refused (`ERROR_CANCELLED`) starts nothing.
@@ -679,12 +680,19 @@ Lighting tab. Some points of "As built" above no longer hold:
 - The service has no case "taken": Commander does not measure whether the
   service has the mouse.
 - The exit code of the run with administrator rights carries the failing
-  step and Windows' error number (`cmd/commander/service.go`); 0, 1 and 2
-  keep their meaning. `On` returns once the service reports that it runs,
-  and neither switch is sent to a service that is starting or stopping.
-- After a switch that worked, the service is left alone for the settle
-  time of 10 s, an assumption that was measured only for Base Camp's
-  service (see `docs/design/displaypad.md`).
+  step and Windows' error number (`cmd/commander/service.go`); 0 and 1
+  keep their meaning. Arguments it does not take end with 0x10FF0000, a
+  code no crash gives: 2 is also what a Go program that panicked ends
+  with, so a plain 2 is now logged as an unknown code. `On` returns once
+  the service reports that it runs, and neither switch is sent to a
+  service that is starting or stopping.
+- After a switch that may have sent the service a control, whether it
+  worked or failed, the service is left alone for the settle time of
+  10 s, and for 90 s plus that time when Commander stopped waiting for the
+  run with administrator rights. These lengths are assumptions, measured
+  only in part and only for Base Camp's service (see
+  `docs/design/displaypad.md`).
+
 ## Idle times (2026-12-04)
 
 Approved on 2026-12-04, with the rules and texts below.

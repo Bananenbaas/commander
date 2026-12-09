@@ -215,7 +215,18 @@ func TestExitCodeCarriesTheFailure(t *testing.T) {
 	if err := exitError(serviceDone); err != nil {
 		t.Errorf("0 reads as %v", err)
 	}
-	for _, code := range []uint32{serviceFailed, serviceBadArgs, 3, 259, 0xC0000005, 0x10000000, 0x10080000, 0x20030425, 0x14030425, 0x90030425} {
+	// Bad arguments have a code of their own, and a plain 2, what a Go
+	// program that panicked ends with, is not taken for them.
+	if serviceBadArgs == 2 || serviceBadArgs&0xF0000000 != 0x10000000 {
+		t.Errorf("bad arguments end with 0x%08X, a code a crash can give", serviceBadArgs)
+	}
+	if got, want := exitError(serviceBadArgs).Error(), "the run with administrator rights did not take its arguments"; got != want {
+		t.Errorf("bad arguments read as %q, want %q", got, want)
+	}
+	if got, want := exitError(2).Error(), "the run with administrator rights ended with code 0x00000002"; got != want {
+		t.Errorf("a plain 2 reads as %q, want %q", got, want)
+	}
+	for _, code := range []uint32{serviceFailed, serviceBadArgs, 2, 3, 259, 0xC0000005, 0x10000000, 0x10080000, 0x20030425, 0x14030425, 0x90030425} {
 		err := exitError(code)
 		var se *winsvc.SwitchError
 		if err == nil || errors.As(err, &se) {

@@ -19,7 +19,9 @@ import (
 
 // elevatedWait is the longest wait for the elevated run to end once the
 // user allowed it. The run itself waits at most 20 s for a service to stop
-// or to start.
+// or to start, but it may take up to winsvc.LongestSwitch; a run not ended
+// by then is winsvc.ErrRunNotEnded, and Commander leaves the service alone
+// until that run must have ended.
 const elevatedWait = 60 * time.Second
 
 // errRefused means the user refused Windows' permission prompt: nothing was
@@ -103,7 +105,7 @@ func runElevated(exe string, args []string) (uint32, error) {
 		return 0, err
 	}
 	if ev != windows.WAIT_OBJECT_0 {
-		return 0, fmt.Errorf("the run with administrator rights did not end within %v", elevatedWait)
+		return 0, fmt.Errorf("%w: waited %v", winsvc.ErrRunNotEnded, elevatedWait)
 	}
 	var code uint32
 	if err := windows.GetExitCodeProcess(info.process, &code); err != nil {
@@ -115,8 +117,9 @@ func runElevated(exe string, args []string) (uint32, error) {
 // switchService switches a service of the table off or on by starting
 // Commander's own program file with administrator rights for that one
 // change, and waits for it. nil means the run reported the change made;
-// errRefused that the user did not allow it; a *winsvc.SwitchError the step
-// and the Windows error the run reported in its exit code (exitError).
+// errRefused that the user did not allow it; winsvc.ErrRunNotEnded that the
+// run did not end within elevatedWait; a *winsvc.SwitchError the step and
+// the Windows error the run reported in its exit code (exitError).
 // It is called only for the window's switchService call, which the user's
 // button makes.
 func switchService(exe, name string, on bool) error {

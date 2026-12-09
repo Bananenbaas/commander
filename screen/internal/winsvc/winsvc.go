@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 )
 
 // Service is one service Commander knows.
@@ -110,7 +111,22 @@ var (
 	// prompt: nothing was started and nothing was changed. The run with
 	// administrator rights (cmd/commander) returns it.
 	ErrRefused = errors.New("the permission prompt was refused")
+	// ErrRunNotEnded is a run with administrator rights that Commander
+	// stopped waiting for while it may still be switching the service
+	// (cmd/commander returns it). What it did, and when it ends, is not
+	// known; it ends within LongestSwitch of its start.
+	ErrRunNotEnded = errors.New("the run with administrator rights did not end in time")
 )
+
+// LongestSwitch is the longest time Off or On can take in the run with
+// administrator rights. Off waits at most stopWait for the stop, On at most
+// startWait for the start, and each control sent to a service (a stop, a
+// start, the start Off sends back when it cannot set the start type) is
+// assumed to return within the 30 s that Windows gives a service to answer
+// one: at most 30 + 20 + 30 s for Off, 30 + 20 s for On. 90 s leaves a
+// margin over the longer; the 30 s per control is Windows' default, not a
+// measurement of the services in the table.
+const LongestSwitch = 90 * time.Second
 
 // Step is the part of a switch that failed.
 type Step uint8

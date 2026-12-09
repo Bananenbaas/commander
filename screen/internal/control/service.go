@@ -32,15 +32,45 @@ const (
 )
 
 // serviceSettle is how long Commander leaves a service alone after a switch
-// that worked: no switch of it reaches the run with administrator rights
-// before that time is over, whatever the window asks.
+// that may have sent it a control, whether the switch worked or failed: no
+// switch of it reaches the run with administrator rights before that time
+// is over, whatever the window asks. Only a switch that is known to have
+// sent nothing is not followed by it (settles).
 //
 // The length is an assumption, not a measurement. What was measured on
 // 2026-12-09 is only that a stop one to three seconds after Base Camp's
 // service was started crashed the service in its stop, after which it
 // refused every control until its process was ended. 10 seconds is a margin
 // over that; the shortest safe time is not known and can be measured later.
+// That a service is just as fragile after a switch that failed is assumed
+// too.
 const serviceSettle = 10 * time.Second
+
+// serviceHoldUnended is how long Commander leaves a service alone after it
+// stopped waiting for the run with administrator rights
+// (winsvc.ErrRunNotEnded): that run may still be switching the service, for
+// at most winsvc.LongestSwitch from its start, and the service then settles.
+// Counted from when Commander stopped waiting, it is longer than needed.
+const serviceHoldUnended = winsvc.LongestSwitch + serviceSettle
+
+// settleAfter is how long Commander leaves a service alone after a switch
+// that failed with err: 0 when the switch is known to have sent the service
+// nothing (the user refused the prompt; the service was starting or
+// stopping; it could not be opened or read), serviceHoldUnended when the run
+// with administrator rights may still go on, and serviceSettle otherwise.
+func settleAfter(err error) time.Duration {
+	if errors.Is(err, winsvc.ErrRefused) {
+		return 0
+	}
+	if errors.Is(err, winsvc.ErrRunNotEnded) {
+		return serviceHoldUnended
+	}
+	var se *winsvc.SwitchError
+	if errors.As(err, &se) && (se.Pending || se.Step == winsvc.StepOpen || se.Step == winsvc.StepStatus) {
+		return 0
+	}
+	return serviceSettle
+}
 
 // serviceOf finds the service of a call's device argument in the table of
 // winsvc. The window never names a service: the table decides which one a
@@ -85,7 +115,8 @@ func (s *Service) serviceState(svc winsvc.Service) (state string, pending bool) 
 
 // serviceWait says whether Commander leaves the service alone now, and for
 // how long more when that is known: a switch of it runs (time not known),
-// or it was switched less than serviceSettle ago.
+// or a switch of it may have sent it a control less than serviceSettle ago
+// (longer after a run Commander stopped waiting for).
 func (s *Service) serviceWait(name string) (busy bool, left time.Duration) {
 	s.svcMu.Lock()
 	defer s.svcMu.Unlock()
@@ -164,7 +195,8 @@ func failureOf(err error) string {
 // change. Nothing else calls Deps.SwitchService.
 //
 // A service is never sent a switch it is not ready for: while a switch of
-// it runs, for serviceSettle after a switch of it worked, and while it is
+// it runs, for serviceSettle after a switch that may have sent it a
+// control (settleAfter), and while it is
 // starting or stopping, the call answers ok false and busy true, and the
 // run with administrator rights is not started. This holds whatever the
 // window does: a second window, a window opened anew, a double click.
@@ -199,7 +231,7 @@ func (s *Service) switchService(args json.RawMessage) (any, error) {
 	s.svcMu.Lock()
 	if s.svcRunning[svc.Name] || s.now().Before(s.svcUntil[svc.Name]) {
 		s.svcMu.Unlock()
-		s.logf("service %s not switched %s: switched less than %v ago, or a switch of it runs", svc.Name, word, serviceSettle)
+		s.logf("service %s not switched %s: a switch of it runs or ended less than %v ago", svc.Name, word, serviceSettle)
 		return s.serviceAnswer(svc, map[string]any{"ok": false}), nil
 	}
 	s.svcRunning[svc.Name] = true
@@ -230,14 +262,22 @@ func (s *Service) runSwitch(svc winsvc.Service, on bool, word string) map[string
 	}
 	if err := s.d.SwitchService(svc.Name, on); err != nil {
 		s.logf("service %s not switched %s: %v", svc.Name, word, err)
+		if d := settleAfter(err); d > 0 {
+			s.settle(svc.Name, d)
+		}
 		return map[string]any{"ok": false, "failure": failureOf(err)}
 	}
-	s.svcMu.Lock()
-	s.svcUntil[svc.Name] = s.now().Add(serviceSettle)
-	s.svcMu.Unlock()
+	s.settle(svc.Name, serviceSettle)
 	s.logf("service %s switched %s", svc.Name, word)
 	if mo := s.mouseOwner(); !on && svc.Device == mouse.ID && mo != nil {
 		mo.GiveLampsBack()
 	}
 	return map[string]any{"ok": true, "on": on}
+}
+
+// settle leaves the service alone for d from now.
+func (s *Service) settle(name string, d time.Duration) {
+	s.svcMu.Lock()
+	s.svcUntil[name] = s.now().Add(d)
+	s.svcMu.Unlock()
 }

@@ -29,9 +29,13 @@ const serviceFlag = "--service"
 // nothing, so its exit code is all Commander learns of it: a switch that
 // failed says in it why.
 const (
-	serviceDone    = 0 // the change was made
-	serviceFailed  = 1 // it failed, and the run cannot say more; see winsvc for what is undone
-	serviceBadArgs = 2 // the arguments were not usable; nothing was asked of Windows
+	serviceDone   = 0 // the change was made
+	serviceFailed = 1 // it failed, and the run cannot say more; see winsvc for what is undone
+	// serviceBadArgs: the arguments were not usable; nothing was asked of
+	// Windows. It has the mark of the codes below with the step 0xFF, which
+	// no step has, so it is never the 2 a Go program ends with when it
+	// panics or meets a fatal error: such a 2 reads as an unknown code.
+	serviceBadArgs = 0x10FF0000
 )
 
 // A switch that failed with a *winsvc.SwitchError ends with a code that
@@ -45,7 +49,7 @@ const (
 //	bits 0 to 15   Windows' error number, 0 when there is none or it is larger
 //
 // So "stop: Windows error 1061" is 0x1003_0425. The mark keeps these codes
-// apart from 0, 1 and 2, and from the codes Windows gives a process that
+// apart from 0 and 1, from the 2 of a Go program that crashed, and from the codes Windows gives a process that
 // crashed (0xC0000005 and the like, with bit 31 set).
 const (
 	failMark      = 0x10000000
@@ -76,7 +80,7 @@ func encodeFailure(e *winsvc.SwitchError) uint32 {
 
 // exitError is what the exit code of the elevated run says: nil when the
 // change was made, a *winsvc.SwitchError when the code carries one, and
-// otherwise an error that names the code.
+// otherwise an error that names the code (a plain 2 too: a Go crash).
 func exitError(code uint32) error {
 	switch code {
 	case serviceDone:

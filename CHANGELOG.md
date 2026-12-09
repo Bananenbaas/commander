@@ -278,7 +278,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Fixed
 - Switching a service on now waits until it runs, and Commander sends
   nothing to a service that is starting or stopping, nor for 10 seconds
-  after a switch. Before, switching Base Camp's service off right after
+  after a switch, also one that failed. Before, switching Base Camp's service off right after
   switching it on could leave it running and refusing every control until
   its process was ended. The switch stays blocked in that time.
 - The banner about Base Camp no longer shows above the notice about Base

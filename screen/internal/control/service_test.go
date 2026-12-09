@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -101,7 +102,11 @@ func TestServiceFailureKinds(t *testing.T) {
 		f := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}, fail: c.err}
 		s, _ := serviceService(t, f)
 		got := call(t, s, "switchService", `{"device":"displaypad","on":false}`)
-		want := map[string]any{"ok": false, "failure": c.want, "state": "running", "busy": false, "busyMs": 0.0}
+		// What holds the service after a failure is for
+		// TestServiceSettlesAfterAFailure.
+		delete(got, "busy")
+		delete(got, "busyMs")
+		want := map[string]any{"ok": false, "failure": c.want, "state": "running"}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%v: %v, want %v", c.err, got, want)
 		}
@@ -154,7 +159,7 @@ func TestServiceSettles(t *testing.T) {
 		t.Fatalf("switched %v, want %v", f.switches, want)
 	}
 
-	// A failed switch: the next one may follow at once.
+	// A refused switch: the next one may follow at once.
 	f2 := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}, fail: winsvc.ErrRefused}
 	s2, _ := serviceService(t, f2)
 	call(t, s2, "switchService", `{"device":"displaypad","on":false}`)
@@ -164,6 +169,72 @@ func TestServiceSettles(t *testing.T) {
 	}
 	if len(f2.switches) != 2 {
 		t.Fatalf("switched %v", f2.switches)
+	}
+}
+
+// TestServiceSettlesAfterAFailure: a switch that failed after it may have
+// sent the service a control holds the service as one that worked does,
+// and a run Commander stopped waiting for holds it until that run must have
+// ended and the service settled. A switch known to have sent nothing (the
+// prompt refused, the service starting or stopping, not opened or read)
+// lets the next one follow at once.
+func TestServiceSettlesAfterAFailure(t *testing.T) {
+	if serviceHoldUnended != winsvc.LongestSwitch+serviceSettle || winsvc.LongestSwitch < 60*time.Second {
+		t.Fatalf("serviceHoldUnended is %v, LongestSwitch %v", serviceHoldUnended, winsvc.LongestSwitch)
+	}
+	for _, c := range []struct {
+		name string
+		on   bool
+		fail error
+		hold time.Duration
+	}{
+		// The stop worked, the start type could not be set.
+		{"off, set start", false, &winsvc.SwitchError{Step: winsvc.StepSetStart, Errno: 5}, serviceSettle},
+		// The service was still starting when the wait was over.
+		{"on, wait for start", true, &winsvc.SwitchError{Step: winsvc.StepStartWait, Timeout: true}, serviceSettle},
+		{"off, stop refused by the service", false, &winsvc.SwitchError{Step: winsvc.StepStop, Errno: 1061}, serviceSettle},
+		{"on, start", true, &winsvc.SwitchError{Step: winsvc.StepStart, Errno: 1053}, serviceSettle},
+		// The run ended with a code that says nothing.
+		{"off, code 1", false, errors.New("the run with administrator rights ended with code 1, without saying why"), serviceSettle},
+		// Commander stopped waiting for the run.
+		{"off, run not ended", false, fmt.Errorf("%w: waited 1m0s", winsvc.ErrRunNotEnded), serviceHoldUnended},
+		{"on, run not ended", true, fmt.Errorf("%w: waited 1m0s", winsvc.ErrRunNotEnded), serviceHoldUnended},
+		// Nothing was sent.
+		{"off, refused", false, winsvc.ErrRefused, 0},
+		{"on, refused", true, winsvc.ErrRefused, 0},
+		{"off, pending", false, &winsvc.SwitchError{Step: winsvc.StepStatus, Pending: true}, 0},
+		{"on, not opened", true, &winsvc.SwitchError{Step: winsvc.StepOpen, Errno: 5}, 0},
+		{"on, start type not read", true, &winsvc.SwitchError{Step: winsvc.StepStatus, Errno: 5}, 0},
+	} {
+		st := winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}
+		if c.on {
+			st = winsvc.State{Installed: true, Start: winsvc.StartManual}
+		}
+		f := &fakeServices{state: st, fail: c.fail}
+		s, _ := serviceService(t, f)
+		args := fmt.Sprintf(`{"device":"displaypad","on":%v}`, c.on)
+		got := call(t, s, "switchService", args)
+		if got["ok"] != false || got["busy"] != (c.hold > 0) || got["busyMs"] != float64(c.hold.Milliseconds()) {
+			t.Errorf("%s: %v, want busy for %v", c.name, got, c.hold)
+			continue
+		}
+		f.fail = nil
+		if c.hold > 0 {
+			advance(s, c.hold-time.Second)
+			if got := call(t, s, "switchService", args); got["ok"] != false || got["busy"] != true || got["busyMs"] != 1000.0 {
+				t.Errorf("%s: a switch 1 s before the time is over: %v", c.name, got)
+			}
+			if len(f.switches) != 1 {
+				t.Errorf("%s: switched %v, want one switch", c.name, f.switches)
+			}
+			advance(s, time.Second)
+		}
+		if got := call(t, s, "switchService", args); got["ok"] != true {
+			t.Errorf("%s: the switch after the time: %v", c.name, got)
+		}
+		if len(f.switches) != 2 {
+			t.Errorf("%s: switched %v, want two switches", c.name, f.switches)
+		}
 	}
 }
 
@@ -373,7 +444,7 @@ func TestSwitchServiceOn(t *testing.T) {
 	f.fail = errors.New("no")
 	f.state = winsvc.State{Installed: true, Start: winsvc.StartManual}
 	got = call(t, s, "switchService", `{"device":"g703","on":true}`)
-	want = map[string]any{"ok": false, "failure": "other", "state": "off", "busy": false, "busyMs": 0.0}
+	want = map[string]any{"ok": false, "failure": "other", "state": "off", "busy": true, "busyMs": 10000.0}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("%v, want %v", got, want)
 	}
@@ -527,7 +598,7 @@ func TestSwitchPadService(t *testing.T) {
 	f.fail = &winsvc.SwitchError{Step: winsvc.StepStart, Errno: 1053}
 	f.state = winsvc.State{Installed: true, Start: winsvc.StartManual}
 	got = call(t, s, "switchService", `{"device":"displaypad","on":true}`)
-	if want := map[string]any{"ok": false, "failure": "notResponding", "state": "off", "busy": false, "busyMs": 0.0}; !reflect.DeepEqual(got, want) {
+	if want := map[string]any{"ok": false, "failure": "notResponding", "state": "off", "busy": true, "busyMs": 10000.0}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("on failed: %v, want %v", got, want)
 	}
 	if n := len(fm.Requests()); n != 0 {
