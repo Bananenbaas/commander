@@ -1795,8 +1795,8 @@ button.chip:hover { color: var(--text); }
    between them. */
 .ltools {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-wrap: nowrap;
+  align-items: flex-start;
   gap: var(--s2) var(--s4);
 }
 
@@ -2541,16 +2541,18 @@ button.chip:hover { color: var(--text); }
 .mpwork > .mpservice,
 .dpage > .tabpanel > .mpservice {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-wrap: nowrap;
+  align-items: flex-start;
   gap: var(--s2) var(--s4);
   padding: var(--s2) var(--card-pad);
 }
 
-.mpservice > .pline { flex: 1 1 auto; width: min-content; min-width: 0; margin: 0; }
+/* The text's first line is centered on the buttons (30 px high), and the
+   buttons stay at the top when the text takes more lines. */
+.mpservice > .pline { flex: 1 1 0; min-width: 0; margin: 0; padding-top: calc((30px - 1lh) / 2); }
 .mpservicesent { display: inline-block; width: max-content; max-width: 100%; }
-/* The "?" and the switch stay together on one line. */
-.mpservice > .row { flex: 0 0 auto; margin: 0 0 0 auto; flex-wrap: nowrap; }
+/* The "?" and the switch stay together on one line, always beside the text. */
+.mpservice > .row { flex: 0 0 auto; margin: 0; flex-wrap: nowrap; }
 
 /* A switch that failed says so in the notice's one line. */
 .mpservice > .pline.error { color: var(--bad); }

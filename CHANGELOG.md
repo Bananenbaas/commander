@@ -89,8 +89,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   notice now says "Logitech's LampArray service (Logitech LampArray
   Service) is running." or "... is switched off.", and a switch that worked
   no longer writes a line under the page. Both texts use the name the
-  device was given. In a narrow window the buttons move under the text
-  rather than breaking a sentence.
+  device was given. The buttons always stay beside the text, on
+  the right, and only the text wraps, between sentences where it can.
 - A switch of a service that failed says why: that the Windows prompt was
   refused, that Base Camp's service isn't responding (with what to do), or
   that the service wasn't switched. Commander's log names the step that
