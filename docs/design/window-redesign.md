@@ -941,6 +941,66 @@ in all of them.
 Nothing is wider than the page in any of them, and nothing scrolls inside
 a card.
 
+### The sidebar, step 1: marks before the names
+
+Every row of the sidebar (the game profiles, "+ New", the devices,
+Settings, Updates, Help) has one 16 px column before its name, 10 px from
+the row's edge, so every name starts 36 px into its row, at the same x in
+every group. "+ New" has its plus in that column; a device has its mark
+there; the other rows leave it empty for now. "active" and the version stay
+beside their names.
+
+A device's row has its name and its mark, and no words beside it. The mark
+follows one rule for every device, decided in `app.js` from the state's
+fields (`phase`, `failed`, `reloading`, and the keyboard's `waiting`,
+`connected` and `rest`; for a device module, its `connected`), never from
+the status text:
+
+| Mark | Means | KB7 | G703, DisplayPad |
+|---|---|---|---|
+| green dot (`--ok`), 10 px | the device works | connected and running; also while Commander writes to it (applying, reloading), when the work dialog shows how far | connected |
+| hollow ring (`--text-muted`), 10 px, 2 px line | not in use or not connected | not connected, starting, stopped, and the three rest states | not connected |
+| warning triangle (`--warm`) | something is wrong and the user must act | not responding (`waiting` "replug"), failed, waiting for Swarm II or another program | |
+
+The marks differ in shape, so the state is never carried by color alone.
+The dot is no button; for a screen reader the row's name is followed by
+"connected". A ring or a triangle is a button of its own (24 px round, its
+focus ring inside), beside the row's button in a wrapper, never inside it,
+with the state as its name ("KB7 not responding", "G703 not connected").
+Its hover, focus and click open the sidebar's one popover, an element of
+its own in the body with the role `tooltip` and the mark's
+`aria-describedby`. It opens 12 px to the right of the sidebar over the
+page, centered on the row where the window has the room, and never over the
+sidebar. Escape, blur, and leaving the mark and the popover close it. Its
+first line, in semibold, names the state; then the explanation:
+
+| State | Popover |
+|---|---|
+| not responding | KB7 not responding / Close the menu on the KB7's screen. / If that doesn't help, unplug the KB7 and plug it back in. |
+| failed | KB7 error / the error Commander has, when it has one |
+| any other | the status as the title bar shows it ("Waiting for Swarm II to close", "KB7 not connected", "Stopped", "KB7 on factory settings"); for a module, its name and "not connected" |
+
+The triangle pulses when its state appears: from the warning color to the
+error color (`--bad`) and back, 1.6 s, three times, then still, in CSS and
+only where motion is welcome. The time the state began is kept per device,
+and a redraw of the sidebar gives the new triangle a negative delay from
+it, so the pulses go on where they were instead of starting again. On the
+row of the page shown the triangle takes `--warm-on-glow` and
+`--bad-on-glow`.
+
+The sidebar keeps 232 px: no text makes it wider (it has `min-width: 0`;
+before, a long status pushed it past 500 px). Every row and the status at
+its foot are one line, cut with an ellipsis, with the whole text in their
+title.
+
+Measured on renderings in both themes at 1143 x 760 and 900 x 760: the
+sidebar 232 px wide in every state, every name at x 61, the popover from
+x 256 (the sidebar ends at 244) to at most 598. Contrast against the row
+(and against the glow of the page shown): dot 10.0 (7.7) dark, 5.9 (4.9)
+light; ring 7.5 (5.7), 7.8 (6.4); triangle 8.4 (6.5), 4.9 (5.3); the
+triangle at its error color 5.9 (4.5), 5.6 (6.1); the popover's text 15.2
+and 18.2.
+
 ## Left open
 
 - From step 7: the Take off question is the dialog's heading and takes

@@ -913,6 +913,24 @@ func TestStatusTextAtRest(t *testing.T) {
 	}
 }
 
+// TestStatusTextNotResponding keeps the status while the KB7 does not
+// respond, which the title bar and the tray tooltip show, and the fields the
+// window's sidebar decides its mark from: a triangle for the waiting
+// "replug" while running, not for a status text.
+func TestStatusTextNotResponding(t *testing.T) {
+	st := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: run.WaitReplug}}
+	if got, want := StatusText(st), "KB7 not responding: close the menu on its screen, or unplug it and plug it back in"; got != want {
+		t.Errorf("StatusText = %q, want %q", got, want)
+	}
+	s := newService(t, (&fake{}).deps(writeFolder(t)))
+	s.SetState(st)
+	m := call(t, s, "state", "")
+	kb, _ := m["keyboard"].(map[string]any)
+	if m["phase"] != "running" || m["failed"] != false || kb["waiting"] != "replug" || kb["connected"] != false {
+		t.Errorf("state while not responding: phase %v, failed %v, keyboard %v", m["phase"], m["failed"], kb)
+	}
+}
+
 // Work for the defaults puts nothing on the keyboard: the status, which the
 // sidebar, the title bar and the tray show, says so.
 func TestStatusTextWhileWorking(t *testing.T) {

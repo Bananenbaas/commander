@@ -1094,19 +1094,32 @@
   }
 
   // Sidebar
+  //
+  // Every row has one column before its name for a mark, so every name in
+  // the sidebar starts on the same left edge. The devices put their mark in
+  // it and "+ New" its plus; the other rows leave it empty. A row is one
+  // line: a name that does not fit is cut, and its title has it whole.
 
-  function navItem(page, label, sub, subClass) {
+  // markSlot is a row's place in that column.
+  function markSlot() {
+    var m = el("span", "nav-mark");
+    m.setAttribute("aria-hidden", "true");
+    return m;
+  }
+
+  function navItem(page, label, sub) {
     var b = el("button", "nav-item");
     b.type = "button";
     b.setAttribute("data-key", "nav:" + page);
     if (app.page === page) {
       b.setAttribute("aria-current", "page");
     }
+    b.appendChild(markSlot());
     var l = el("span", "label", label);
     l.title = label;
     b.appendChild(l);
     if (sub) {
-      var s = el("span", "sub" + (subClass ? " " + subClass : ""), sub);
+      var s = el("span", "sub", sub);
       s.title = sub;
       b.appendChild(s);
     }
@@ -1152,6 +1165,7 @@
     var b = el("button", "nav-item");
     b.type = "button";
     b.setAttribute("data-key", "nav:help");
+    b.appendChild(markSlot());
     b.appendChild(el("span", "label", "Help"));
     b.addEventListener("click", function () {
       call("openHelp").then(null, function () {});
@@ -1159,18 +1173,277 @@
     return b;
   }
 
-  // restSub is the line under the KB7 item while Commander leaves the
-  // keyboard alone: kind is "asis" after the keyboard was kept as it is,
-  // and the defaults were restored otherwise.
-  function restSub(kind) {
-    if (kind === "asis") return "not in use by Commander";
-    return kind === "factory" ? "on factory settings" : "on default settings";
-  }
-
   // The lines of the sidebar's Devices while it lists none, as approved in
   // docs/design/device-modules.md.
   var NO_DEVICES_ON = "No devices switched on. Switch one on in Settings.";
   var NO_DEVICES_FOUND = "No devices found yet. A device shows here once it is connected.";
+
+  // The device marks. One rule for every device, decided from the state's
+  // fields and never from its words:
+  //
+  //   "ok"     a green dot: the device works. For the KB7 also while
+  //            Commander writes to it; the work dialog shows how far.
+  //   "off"    a hollow ring: the device is not in use or not connected.
+  //   "alert"  a warning triangle: something is wrong and the user must
+  //            act. It pulses three times when its state appears.
+  //
+  // The row says no words of its own. Behind a ring or a triangle is the
+  // explanation: the mark is a button of its own, beside the row's button,
+  // and opens the sidebar's one popover. The dot is no button.
+  var KB7_NOT_RESPONDING = "KB7 not responding";
+  var KB7_REPLUG_HELP = ["Close the menu on the KB7's screen.", "If that doesn't help, unplug the KB7 and plug it back in."];
+  var KB7_ERROR = "KB7 error";
+  var NOT_CONNECTED = " not connected";
+  var CONNECTED = "connected";
+
+  // kb7Mark is the KB7's mark from the state: its kind and, for a ring or a
+  // triangle, the popover's lines, the first of which names the state.
+  function kb7Mark() {
+    var st = app.state || {};
+    var kb = keyboard();
+    var status = capital(str(st.status));
+    if (st.failed) {
+      var reason = capital(str(st.error));
+      return { kind: "alert", lines: reason ? [KB7_ERROR, reason] : [KB7_ERROR] };
+    }
+    if (st.phase === "applying" || st.reloading) {
+      return { kind: "ok" };
+    }
+    if (kb.rest) {
+      return { kind: "off", lines: [status] };
+    }
+    if (st.phase === "running") {
+      if (kb.waiting === "replug") {
+        return { kind: "alert", lines: [KB7_NOT_RESPONDING].concat(KB7_REPLUG_HELP) };
+      }
+      if (kb.waiting === "keyboard") {
+        return { kind: "off", lines: [status] };
+      }
+      if (str(kb.waiting)) {
+        // Another program has the KB7: Swarm II, or the one named.
+        return { kind: "alert", lines: [status] };
+      }
+      if (kb.connected) {
+        return { kind: "ok" };
+      }
+    }
+    // Starting, Stopped.
+    return { kind: "off", lines: [status] };
+  }
+
+  // moduleMark is a device module's mark: connected or not, with the name
+  // the sidebar shows.
+  function moduleMark(d) {
+    if (d.connected) {
+      return { kind: "ok" };
+    }
+    return { kind: "off", lines: [str(d.name) + NOT_CONNECTED] };
+  }
+
+  var SVG_NS = "http://www.w3.org/2000/svg";
+
+  function svgEl(tag, attrs) {
+    var n = document.createElementNS(SVG_NS, tag);
+    Object.keys(attrs).forEach(function (k) {
+      n.setAttribute(k, attrs[k]);
+    });
+    return n;
+  }
+
+  function markSvg() {
+    return svgEl("svg", { viewBox: "0 0 16 16", width: "16", height: "16", "aria-hidden": "true", focusable: "false" });
+  }
+
+  // The plus of "+ New", in the column.
+  function plusMark() {
+    var s = markSvg();
+    s.appendChild(svgEl("path", { d: "M8 3.5v9M3.5 8h9", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round" }));
+    return s;
+  }
+
+  // The warning triangle with its exclamation mark cut out, so the row's
+  // own background shows through it on every row and in both themes. The
+  // cut has an id per device: one triangle per row.
+  function triangleMark(page) {
+    var id = "nav-cut-" + page.replace(/[^a-z0-9]/gi, "");
+    var s = markSvg();
+    var mask = svgEl("mask", { id: id, maskUnits: "userSpaceOnUse", x: "0", y: "0", width: "16", height: "16" });
+    mask.appendChild(svgEl("rect", { x: "0", y: "0", width: "16", height: "16", fill: "#fff" }));
+    mask.appendChild(svgEl("rect", { x: "7.05", y: "5.2", width: "1.9", height: "4.9", rx: "0.95", fill: "#000" }));
+    mask.appendChild(svgEl("circle", { cx: "8", cy: "12.15", r: "1.1", fill: "#000" }));
+    s.appendChild(mask);
+    s.appendChild(svgEl("path", { "class": "sign", d: "M8 2.1 L14.6 13.9 H1.4 Z", fill: "currentColor", stroke: "currentColor", "stroke-width": "1.6", "stroke-linejoin": "round", mask: "url(#" + id + ")" }));
+    return s;
+  }
+
+  // Since when each device shows its triangle, by the state it names: the
+  // pulses run from then, so a redraw of the sidebar goes on where they are
+  // instead of starting them again.
+  var PULSE_MS = 3 * 1600;
+  var alertSince = {};
+
+  // deviceRow is a device's row: its button with the name, and its mark.
+  function deviceRow(page, name, mark) {
+    var item = navItem(page, name, "");
+    if (mark.kind === "ok") {
+      delete alertSince[page];
+      item.firstChild.appendChild(el("span", "pip"));
+      item.firstChild.classList.add("ok");
+      item.appendChild(el("span", "sr-only", " " + CONNECTED));
+      return item;
+    }
+    var b = el("button", "nav-mark-btn " + mark.kind);
+    b.type = "button";
+    b.setAttribute("data-key", "mark:" + page);
+    b.setAttribute("aria-label", mark.lines[0]);
+    if (mark.kind === "alert") {
+      b.appendChild(triangleMark(page));
+      var seen = alertSince[page];
+      if (!seen || seen.label !== mark.lines[0]) {
+        seen = alertSince[page] = { label: mark.lines[0], at: Date.now() };
+      }
+      var gone = Date.now() - seen.at;
+      if (gone < PULSE_MS) {
+        b.classList.add("pulse");
+        b.style.setProperty("--pulse-at", "-" + gone + "ms");
+      }
+    } else {
+      delete alertSince[page];
+      b.appendChild(el("span", "pip ring"));
+    }
+    markTip(b, mark.lines);
+    var row = el("div", "nav-row");
+    row.appendChild(b);
+    row.appendChild(item);
+    row.addEventListener("mouseleave", function () {
+      tipLater();
+    });
+    return row;
+  }
+
+  // The popover: one element for the whole window, opened by a mark's
+  // hover, focus or click, to the right of the sidebar over the page and
+  // centered on the row. Escape and leaving the mark close it.
+  var tip = el("div", "nav-tip");
+  tip.id = "nav-tip";
+  tip.setAttribute("role", "tooltip");
+  tip.hidden = true;
+  document.body.appendChild(tip);
+  var tipKey = "";
+  var tipTimer = 0;
+
+  function tipButton() {
+    return tipKey ? nav.querySelector('[data-key="' + tipKey + '"]') : null;
+  }
+
+  // markTip makes b open the popover with its lines, which a redraw of the
+  // status alone may change (drawNavStatus).
+  function markTip(b, lines) {
+    b.tipLines = lines;
+    var show = function () {
+      showTip(b, b.tipLines);
+    };
+    b.addEventListener("mouseenter", show);
+    b.addEventListener("focus", show);
+    b.addEventListener("click", show);
+    b.addEventListener("blur", hideTip);
+    b.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !tip.hidden) {
+        e.preventDefault();
+        e.stopPropagation();
+        hideTip();
+      }
+    });
+  }
+
+  function showTip(b, lines) {
+    clearTimeout(tipTimer);
+    var was = tipButton();
+    if (was && was !== b) {
+      was.removeAttribute("aria-describedby");
+    }
+    var kids = [el("strong", "", lines[0])];
+    lines.slice(1).forEach(function (l) {
+      kids.push(el("span", "", l));
+    });
+    tip.replaceChildren.apply(tip, kids);
+    tipKey = b.getAttribute("data-key");
+    b.setAttribute("aria-describedby", tip.id);
+    tip.hidden = false;
+    placeTip(b);
+  }
+
+  // placeTip puts the popover beside the sidebar, never over it, with its
+  // middle on the row's where the window has the room.
+  function placeTip(b) {
+    var side = document.querySelector(".side").getBoundingClientRect();
+    var row = b.parentNode.getBoundingClientRect();
+    var left = side.right + 12;
+    tip.style.left = left + "px";
+    tip.style.maxWidth = Math.max(160, Math.min(380, window.innerWidth - left - 12)) + "px";
+    var h = tip.offsetHeight;
+    var mid = row.top + row.height / 2;
+    var top = Math.max(8, Math.min(mid - h / 2, window.innerHeight - h - 8));
+    tip.style.top = top + "px";
+    tip.style.setProperty("--tip-y", (mid - top) + "px");
+  }
+
+  function hideTip() {
+    clearTimeout(tipTimer);
+    var b = tipButton();
+    if (b) {
+      b.removeAttribute("aria-describedby");
+    }
+    tipKey = "";
+    tip.hidden = true;
+  }
+
+  // tipLater closes a popover the pointer opened, after a moment in which
+  // the pointer can move over it; one opened by the keyboard stays.
+  function tipLater() {
+    var b = tipButton();
+    if (tip.hidden || (b && document.activeElement === b)) {
+      return;
+    }
+    clearTimeout(tipTimer);
+    tipTimer = setTimeout(hideTip, 300);
+  }
+
+  tip.addEventListener("mouseenter", function () {
+    clearTimeout(tipTimer);
+  });
+  tip.addEventListener("mouseleave", tipLater);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !tip.hidden) {
+      hideTip();
+    }
+  });
+  nav.addEventListener("scroll", function () {
+    var b = tipButton();
+    if (b && !tip.hidden) {
+      placeTip(b);
+    }
+  });
+  window.addEventListener("resize", function () {
+    var b = tipButton();
+    if (b && !tip.hidden) {
+      placeTip(b);
+    }
+  });
+
+  // syncTip keeps an open popover with its mark after the sidebar was made
+  // anew: with the mark's lines now, or closed when the mark is gone.
+  function syncTip() {
+    if (tip.hidden) {
+      return;
+    }
+    var b = tipButton();
+    if (!b) {
+      hideTip();
+      return;
+    }
+    showTip(b, b.tipLines);
+  }
 
   function renderNav() {
     var st = app.state || {};
@@ -1183,29 +1456,22 @@
     games().forEach(function (g, i) {
       kids.push(navItem("game:" + str(g.id), gameName(g), i === active ? "active" : ""));
     });
-    kids.push(navItem("new", "+ New", ""));
+    var add = navItem("new", "New", "");
+    add.firstChild.appendChild(plusMark());
+    kids.push(add);
 
     kids.push(el("h2", "", "Devices"));
-    var kb = keyboard();
     var others = moduleDevices();
     // The KB7 only while it is switched on and Commander knows it.
     if (listed("kb7")) {
-      if (kb.rest && !st.failed) {
-        kids.push(navItem("kb7", "KB7", restSub(str(kb.restKind)), ""));
-      } else if (kb.connected) {
-        kids.push(navItem("kb7", "KB7", "connected", "ok"));
-      } else if (st.failed) {
-        kids.push(navItem("kb7", "KB7", capital(str(st.status)) || "Error", "bad"));
-      } else {
-        kids.push(navItem("kb7", "KB7", capital(str(st.status)) || "Not connected", "warm"));
-      }
+      kids.push(deviceRow("kb7", str(device("kb7").name) || "KB7", kb7Mark()));
     } else if (app.state && others.length === 0) {
       kids.push(el("p", "nav-note", everyDeviceOff() ? NO_DEVICES_ON : NO_DEVICES_FOUND));
     }
-    // The device modules that are on, the G703 first: their name and line
-    // come with the state.
+    // The device modules that are on, the G703 first: their name comes
+    // with the state.
     others.forEach(function (d) {
-      kids.push(navItem(str(d.id), str(d.name), str(d.status), str(d.tone)));
+      kids.push(deviceRow(str(d.id), str(d.name), moduleMark(d)));
     });
 
     kids.push(el("h2", "", "Commander"));
@@ -1213,22 +1479,26 @@
     kids.push(navItem("updates", "Updates", str(st.version)));
     kids.push(helpItem());
     nav.replaceChildren.apply(nav, kids);
+    syncTip();
   }
 
-  // drawNavStatus brings the line under the KB7 item up to date where it is
+  // drawNavStatus brings the KB7's mark up to date where its popover says
   // Commander's status, without making the sidebar anew: for a state that
-  // only tells how far the work on the keyboard is.
+  // only tells how far the work on the keyboard is. The kind of mark comes
+  // from fields such a state does not change.
   function drawNavStatus() {
-    var st = app.state || {};
-    var kb = keyboard();
-    if (kb.connected || (kb.rest && !st.failed)) {
+    var b = nav.querySelector('[data-key="mark:kb7"]');
+    if (!b) {
       return;
     }
-    var sub = nav.querySelector('[data-key="nav:kb7"] .sub');
-    var text = capital(str(st.status));
-    if (sub && text && sub.textContent !== text) {
-      sub.textContent = text;
-      sub.title = text;
+    var mark = kb7Mark();
+    if (!mark.lines || mark.lines.join("\n") === b.tipLines.join("\n")) {
+      return;
+    }
+    b.setAttribute("aria-label", mark.lines[0]);
+    b.tipLines = mark.lines;
+    if (tipKey === "mark:kb7" && !tip.hidden) {
+      showTip(b, mark.lines);
     }
   }
 

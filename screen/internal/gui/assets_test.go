@@ -174,9 +174,9 @@ func TestPagesLoadNothingExternal(t *testing.T) {
 				continue
 			}
 			// The name of SVG's namespace, which the picture of the mouse and
-			// the power symbol of the service notice draw in: nothing is loaded
-			// from it.
-			if u == "http://www.w3.org/2000/svg" && (name == "mousepic.js" || name == "service.js") {
+			// the power symbol of the service notice and the sidebar's marks draw
+			// in: nothing is loaded from it.
+			if u == "http://www.w3.org/2000/svg" && (name == "mousepic.js" || name == "service.js" || name == "app.js") {
 				continue
 			}
 			t.Errorf("%s: refers to %q", name, u)
@@ -255,10 +255,6 @@ func TestDefaultsPageCalls(t *testing.T) {
 		"Keep the KB7 as it is",
 		"Saved. It goes to the KB7 when you restore your Commander settings.",
 		`{ id: "defaults", label: "Defaults" }`,
-		// The KB7 item of the sidebar while Commander leaves the keyboard alone.
-		`"on default settings"`,
-		`"on factory settings"`,
-		`"not in use by Commander"`,
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
@@ -507,22 +503,35 @@ func TestScrollBars(t *testing.T) {
 	}
 }
 
-// TestSidebarSubLineWraps keeps the line beside a sidebar item whole: it
-// goes under the name when it does not fit, and is never cut.
-func TestSidebarSubLineWraps(t *testing.T) {
+// TestSidebarRowsAreOneLine keeps every row of the sidebar on one line and
+// the sidebar's width its own: a name or a word that does not fit is cut
+// with an ellipsis (its title has it whole), and no text makes the sidebar
+// wider.
+func TestSidebarRowsAreOneLine(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
-	item := regexp.MustCompile(`(?s)\n\.nav-item \{.*?\}`).FindString(css)
-	if !strings.Contains(item, "flex-wrap: wrap;") {
-		t.Errorf(".nav-item %q does not wrap", item)
-	}
-	sub := regexp.MustCompile(`(?s)\n\.nav-item \.sub \{.*?\}`).FindString(css)
-	for _, bad := range []string{"nowrap", "ellipsis", "55%"} {
-		if strings.Contains(sub, bad) {
-			t.Errorf(".nav-item .sub %q still has %s", sub, bad)
+	side := regexp.MustCompile(`(?s)\n\.side \{.*?\}`).FindString(css)
+	for _, want := range []string{"flex: 0 0 232px;", "min-width: 0;"} {
+		if !strings.Contains(side, want) {
+			t.Errorf(".side %q lacks %s", side, want)
 		}
 	}
-	if !strings.Contains(sub, "white-space: normal;") {
-		t.Errorf(".nav-item .sub %q does not wrap", sub)
+	item := regexp.MustCompile(`(?s)\n\.nav-item \{.*?\}`).FindString(css)
+	if strings.Contains(item, "flex-wrap: wrap;") {
+		t.Errorf(".nav-item %q still wraps", item)
+	}
+	for _, rule := range []string{`\.nav-item \.label`, `\.nav-item \.sub`, `\.runstate #status`} {
+		r := regexp.MustCompile(`(?s)\n` + rule + ` \{.*?\}`).FindString(css)
+		for _, want := range []string{"overflow: hidden;", "text-overflow: ellipsis;", "white-space: nowrap;"} {
+			if !strings.Contains(r, want) {
+				t.Errorf("%s %q lacks %s", rule, r, want)
+			}
+		}
+	}
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{"l.title = label;", "s.title = sub;", "statusText.title = text;"} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
 	}
 }
 
@@ -805,19 +814,15 @@ func TestWorkDialogWhileReloading(t *testing.T) {
 }
 
 // TestSidebarListsTheMouse keeps the G703 in the sidebar under the KB7, from
-// the devices of the state, with the KB7's item as it was. The G703 is a
-// device module: its name and its line ("connected" or "not connected",
-// which control pins, as it pins its place after the KB7) come with the
-// state, and the sidebar draws it as every module.
+// the devices of the state. The G703 is a device module: its name and whether
+// it is connected come with the state (control pins its place after the
+// KB7), and the sidebar draws it as every module.
 func TestSidebarListsTheMouse(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
-		`kids.push(navItem(str(d.id), str(d.name), str(d.status), str(d.tone)));`,
+		`kids.push(deviceRow(str(d.id), str(d.name), moduleMark(d)));`,
 		"app.state.devices",
-		`navItem("kb7", "KB7", restSub(str(kb.restKind)), "")`,
-		`navItem("kb7", "KB7", "connected", "ok")`,
-		`navItem("kb7", "KB7", capital(str(st.status)) || "Error", "bad")`,
-		`navItem("kb7", "KB7", capital(str(st.status)) || "Not connected", "warm")`,
+		`kids.push(deviceRow("kb7", str(device("kb7").name) || "KB7", kb7Mark()));`,
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
@@ -825,7 +830,7 @@ func TestSidebarListsTheMouse(t *testing.T) {
 	}
 	// The mouse comes after the KB7, and the sidebar no longer makes its
 	// item by hand.
-	if strings.Index(app, `kids.push(navItem(str(d.id)`) < strings.Index(app, `navItem("kb7", "KB7", "connected", "ok")`) {
+	if strings.Index(app, `kids.push(deviceRow(str(d.id)`) < strings.Index(app, `kids.push(deviceRow("kb7"`) {
 		t.Errorf("app.js lists the G703 before the KB7")
 	}
 	if strings.Contains(app, `navItem("g703"`) {
@@ -1516,9 +1521,9 @@ func TestProgressDoesNotReadThePagesAgain(t *testing.T) {
 		`if (k !== "progress" && k !== "status") {`,
 		"if (before === withoutProgress(app.state)) {",
 		"renderTop();\n            drawNavStatus();\n            syncWork();\n            return;",
-		// The status under the KB7 item of the sidebar follows too.
+		// The status in the popover of the KB7's mark follows too.
 		"drawNavStatus();",
-		`nav.querySelector('[data-key="nav:kb7"] .sub')`,
+		`var b = nav.querySelector('[data-key="mark:kb7"]');`,
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
@@ -1654,8 +1659,8 @@ func TestWorkDialogLook(t *testing.T) {
 	if !strings.Contains(motion, "  .work[open],\n  .work[open]::backdrop { animation: work-in ") {
 		t.Errorf("the motion rules %q lack the fade of the dialog", motion)
 	}
-	if got := strings.Count(css, "animation:"); got != 3 {
-		t.Errorf("app.css has %d animations, want 3: the progress bar, the fade of the dialog and that of a place a button landed on", got)
+	if got := strings.Count(css, "animation:"); got != 4 {
+		t.Errorf("app.css has %d animations, want 4: the progress bar, the fade of the dialog, that of a place a button landed on and the pulse of a sidebar mark", got)
 	}
 	if got := strings.Count(motion, "animation:"); got != 2 {
 		t.Errorf("%d animations are kept to users who want motion, want both", got)

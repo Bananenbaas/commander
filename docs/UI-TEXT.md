@@ -76,7 +76,7 @@ decision 1.
 | **save** | the user's Save: the change is stored in the configuration folder and, where it belongs there, written to the device | apply, put on, write, store |
 | **Saving to the KB7** | the status while a save goes to the device | Putting the buttons on the KB7, Applying |
 | **restore** | writing saved settings back: default settings, Commander settings | put back (except in the decided button), bring back |
-| **uses the KB7**, **is not using the KB7** | whether Commander drives the device; "KB7 not in use by Commander" and the sidebar's "not in use by Commander" are the agreed short status forms of it (2026-12-01) | at rest, paused, leaves it alone, back on, resume |
+| **uses the KB7**, **is not using the KB7** | whether Commander drives the device; "KB7 not in use by Commander" is the agreed short status form of it (2026-12-01) | at rest, paused, leaves it alone, back on, resume |
 | **changed outside Commander** | a file or a device changed by something else | changed by other software (in one place and not the other) |
 | **reload** | reading the configuration folder again | refresh (refresh is only for a list, such as the running programs) |
 
@@ -119,12 +119,33 @@ did or did not change:
 Never "Something went wrong" when the reason is known. Never the raw error
 text of Windows; it goes to the log.
 
-### Status (title bar, sidebar, tray tooltip)
+### Status (title bar, tray tooltip, the sidebar's popover)
 
 Short, sentence case, what the device is doing now: "Running · Desktop",
 "Saving to the KB7: 7 of 13 pictures", "KB7 on default settings", "KB7
 not connected".
 
+### The sidebar's devices (2026-12-09)
+
+A device's row has its name and a mark before it, and no words beside it.
+One rule for every device:
+
+- **a green dot**: the device works (for the KB7 also while Commander
+  writes to it);
+- **a hollow ring**: the device is not in use or not connected;
+- **a warning triangle**: something is wrong and the user must act.
+
+The dot says nothing more. A ring or a triangle explains itself on hover,
+focus or click, in a popover whose first line names the state in the
+status's words: "KB7 not responding", "KB7 error", "Waiting for Swarm II
+to close", "Stopped", "G703 not connected". Only where the user must do
+something more does a sentence follow: "Close the menu on the KB7's screen.
+If that doesn't help, unplug the KB7 and plug it back in." After "KB7
+error" follows the error Commander has.
+
+A KB7 whose control interface stops answering is **not responding**, in
+every text: the title bar, the tray tooltip and its notification, the
+popover.
 ### Notices (a bar on a device page, a tray notification)
 
 What is the case, then why if known, then what the user can do, as a

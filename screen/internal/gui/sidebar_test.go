@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package gui
+
+import (
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// sidebarTexts are the texts of the sidebar's device marks and their
+// popover, as agreed for the sidebar's first step (2026-12-09), each written
+// once. The other lines of the popover are Commander's status and error as
+// they come with the state, and the device's name with " not connected".
+var sidebarTexts = []string{
+	"KB7 not responding",
+	"Close the menu on the KB7's screen.",
+	"If that doesn't help, unplug the KB7 and plug it back in.",
+	"KB7 error",
+	" not connected",
+	"connected",
+}
+
+// sidebarFunc returns the function name of app.js, from its line to the
+// closing brace at its indent.
+func sidebarFunc(t *testing.T, js, name string) string {
+	t.Helper()
+	fn := regexp.MustCompile(`(?s)\n  function ` + name + `\([^)]*\) \{\n.*?\n  \}\n`).FindString(js)
+	if fn == "" {
+		t.Fatalf("app.js has no function %s", name)
+	}
+	return fn
+}
+
+// TestSidebarMarkTexts keeps the texts of the marks and their popover, and
+// no other text in the part of app.js that makes them.
+func TestSidebarMarkTexts(t *testing.T) {
+	for _, text := range sidebarTexts {
+		if got := literals(t, "app.js", text); got != 1 {
+			t.Errorf("app.js has the text %q %d times, want 1", text, got)
+		}
+	}
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	a := strings.Index(js, "  // The device marks.")
+	b := strings.Index(js, "  function renderNav() {")
+	if a < 0 || b < a {
+		t.Fatal("app.js lacks the device marks before renderNav")
+	}
+	// What the part says that is no text: drawings, a class, a key.
+	allowed := map[string]bool{"M8 3.5v9M3.5 8h9": true, "M8 2.1 L14.6 13.9 H1.4 Z": true, "pip ring": true, "Escape": true}
+	for _, text := range sidebarTexts {
+		allowed[text] = true
+	}
+	for _, lit := range jsStrings(t, "app.js", js[a:b]) {
+		// Words for the reader: a capital, or a space between two words.
+		if !regexp.MustCompile(`^[A-Z]|[a-z] [a-z]`).MatchString(lit) || allowed[lit] {
+			continue
+		}
+		t.Errorf("the sidebar's marks say %q, which is not an agreed text", lit)
+	}
+	// The old wording is gone from the window.
+	for _, name := range textPages {
+		if strings.Contains(page(t, name), "not answering") {
+			t.Errorf("%s still says not answering", name)
+		}
+	}
+}
+
+// TestSidebarMarkRule keeps one rule for the device marks, decided from the
+// state's fields and never from its words, and device rows without words of
+// their own.
+func TestSidebarMarkRule(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	kb7 := sidebarFunc(t, js, "kb7Mark")
+	at := 0
+	for _, want := range []string{
+		"if (st.failed) {",
+		`return { kind: "alert", lines: reason ? [KB7_ERROR, reason] : [KB7_ERROR] };`,
+		`if (st.phase === "applying" || st.reloading) {`,
+		`return { kind: "ok" };`,
+		"if (kb.rest) {",
+		`return { kind: "off", lines: [status] };`,
+		`if (st.phase === "running") {`,
+		`if (kb.waiting === "replug") {`,
+		`return { kind: "alert", lines: [KB7_NOT_RESPONDING].concat(KB7_REPLUG_HELP) };`,
+		`if (kb.waiting === "keyboard") {`,
+		`return { kind: "off", lines: [status] };`,
+		"if (str(kb.waiting)) {",
+		`return { kind: "alert", lines: [status] };`,
+		"if (kb.connected) {",
+		`return { kind: "ok" };`,
+		`return { kind: "off", lines: [status] };`,
+	} {
+		i := strings.Index(kb7[at:], want)
+		if i < 0 {
+			t.Fatalf("kb7Mark lacks %s after the parts before it", want)
+		}
+		at += i + len(want)
+	}
+	// The status is only shown, never read to decide.
+	if n := strings.Count(kb7, "st.status"); n != 1 {
+		t.Errorf("kb7Mark reads st.status %d times, want once, for its line", n)
+	}
+	for _, bad := range []string{"indexOf", ".match(", ".test(", "status ===", "startsWith"} {
+		if strings.Contains(kb7, bad) {
+			t.Errorf("kb7Mark decides from the words: %s", bad)
+		}
+	}
+	mod := sidebarFunc(t, js, "moduleMark")
+	for _, want := range []string{"if (d.connected) {", `return { kind: "off", lines: [str(d.name) + NOT_CONNECTED] };`} {
+		if !strings.Contains(mod, want) {
+			t.Errorf("moduleMark lacks %s", want)
+		}
+	}
+	if strings.Contains(mod, "d.status") || strings.Contains(mod, "d.tone") {
+		t.Error("moduleMark reads the module's words")
+	}
+	// A device row has its name and its mark, and no words on the right.
+	row := sidebarFunc(t, js, "deviceRow")
+	for _, want := range []string{
+		`var item = navItem(page, name, "");`,
+		// The dot: no button, its state in words for a screen reader.
+		`item.firstChild.appendChild(el("span", "pip"));`,
+		`item.appendChild(el("span", "sr-only", " " + CONNECTED));`,
+		// A ring or a triangle: a button of its own beside the row's.
+		`var b = el("button", "nav-mark-btn " + mark.kind);`,
+		`b.type = "button";`,
+		`b.setAttribute("aria-label", mark.lines[0]);`,
+		"b.appendChild(triangleMark(page));",
+		`b.appendChild(el("span", "pip ring"));`,
+		`var row = el("div", "nav-row");`,
+		"row.appendChild(b);",
+		"row.appendChild(item);",
+	} {
+		if !strings.Contains(row, want) {
+			t.Errorf("deviceRow lacks %s", want)
+		}
+	}
+	if strings.Contains(row, "item.appendChild(b)") {
+		t.Error("deviceRow puts the mark's button in the row's button")
+	}
+	nav := sidebarFunc(t, js, "renderNav")
+	if strings.Contains(nav, "d.status") || strings.Contains(nav, "d.tone") || strings.Contains(nav, "restSub") {
+		t.Error("renderNav still gives a device row words")
+	}
+	// Every row has the column for a mark.
+	for _, fn := range []string{"navItem", "helpItem"} {
+		if !strings.Contains(sidebarFunc(t, js, fn), "b.appendChild(markSlot());") {
+			t.Errorf("%s has no column for a mark", fn)
+		}
+	}
+}
+
+// TestSidebarPopover keeps the one popover of the sidebar's marks: an
+// element of its own in the body, a tooltip that describes the mark it is
+// open for, opened by hover, focus and click, closed by Escape and blur,
+// beside the sidebar and never over it.
+func TestSidebarPopover(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	if n := strings.Count(js, `el("div", "nav-tip")`); n != 1 {
+		t.Errorf("app.js makes %d popovers, want one", n)
+	}
+	for _, want := range []string{
+		`tip.setAttribute("role", "tooltip");`,
+		"document.body.appendChild(tip);",
+		`b.addEventListener("mouseenter", show);`,
+		`b.addEventListener("focus", show);`,
+		`b.addEventListener("click", show);`,
+		`b.addEventListener("blur", hideTip);`,
+		`if (e.key === "Escape" && !tip.hidden) {`,
+		`b.setAttribute("aria-describedby", tip.id);`,
+		`var kids = [el("strong", "", lines[0])];`,
+		"var left = side.right + 12;",
+		"var top = Math.max(8, Math.min(mid - h / 2, window.innerHeight - h - 8));",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	tip := regexp.MustCompile(`(?s)\n\.nav-tip \{.*?\}`).FindString(css)
+	for _, want := range []string{"position: fixed;", "color: var(--text);", "background: var(--bg-raised);"} {
+		if !strings.Contains(tip, want) {
+			t.Errorf(".nav-tip %q lacks %s", tip, want)
+		}
+	}
+}
+
+// TestSidebarMarkLook keeps the three marks apart by shape, in colors of
+// the window, and the triangle's three pulses in CSS, which a redraw goes
+// on with and which users who asked Windows for less motion do not get.
+func TestSidebarMarkLook(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		".nav-mark.ok { color: var(--ok); }",
+		"  border: 2px solid currentColor;",
+		"  --a0: var(--warm);\n  --a1: var(--bad);",
+		"  --a0: var(--warm-on-glow);\n  --a1: var(--bad-on-glow);",
+		"@keyframes mark-pulse {\n  0%, 100% { color: var(--a0); }\n  50% { color: var(--a1); }\n}",
+		"@media (prefers-reduced-motion: no-preference) {\n  .nav-mark-btn.pulse .sign {\n    animation: mark-pulse 1.6s cubic-bezier(0.45, 0, 0.55, 1) var(--pulse-at, 0ms) 3;\n  }\n}",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+	pip := regexp.MustCompile(`(?s)\n\.pip \{.*?\}`).FindString(css)
+	if !strings.Contains(pip, "width: 10px;") || !strings.Contains(pip, "height: 10px;") {
+		t.Errorf(".pip %q is not 10 px", pip)
+	}
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	row := sidebarFunc(t, js, "deviceRow")
+	for _, want := range []string{
+		"if (!seen || seen.label !== mark.lines[0]) {",
+		`b.style.setProperty("--pulse-at", "-" + gone + "ms");`,
+	} {
+		if !strings.Contains(row, want) {
+			t.Errorf("deviceRow lacks %s", want)
+		}
+	}
+	for _, bad := range []string{"setTimeout", "setInterval", "requestAnimationFrame"} {
+		if strings.Contains(row, bad) {
+			t.Errorf("deviceRow times the pulse with %s", bad)
+		}
+	}
+}

@@ -418,7 +418,8 @@ wrote to.
 **The G703.** Commander's second device is the Logitech G703 LIGHTSPEED
 mouse, on Windows only, through its receiver or on its USB cable. It shows
 in the sidebar once Commander has reached it, or when the configuration
-folder holds `g703/`; the sidebar says connected or not connected. The line
+folder holds `g703/`; its mark in the sidebar is a green dot while it is
+connected and a ring while it is not. The line
 under the heading shows the battery ("battery 100%"), except while it
 charges. What the page sets is stored in the mouse itself, in the profile
 it uses, so it works without Commander, also on another computer; nothing
@@ -973,9 +974,12 @@ keyboard. If the keyboard is unplugged, `run` waits for it and sets it up
 again. When three attempts in a row to set it up or switch its profile fail
 for another reason (the keyboard is there but its control interface times
 out, while typing may still work), `run` logs "the keyboard does not answer;
-unplug it and plug it back in", Commander's tooltip says "KB7 not answering:
-unplug it and plug it back in" and a balloon "Unplug the KB7 and plug it
-back in." `run` keeps trying meanwhile; the message ends as soon as the keyboard
+unplug it and plug it back in", Commander's tooltip says "KB7 not responding:
+close the menu on its screen, or unplug it and plug it back in", a balloon
+"KB7 not responding" says "Close the menu on the KB7's screen. If that
+doesn't help, unplug the KB7 and plug it back in.", and the window's
+sidebar shows a warning triangle before the KB7 with the same advice behind
+it. `run` keeps trying meanwhile; the message ends as soon as the keyboard
 answers again.
 
 `run` reads the configuration folder once, when it starts. After changing the

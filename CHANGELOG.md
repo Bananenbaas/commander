@@ -83,6 +83,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
   opens the page on GitHub for a new issue in the browser.
 
 ### Changed
+- The sidebar: a device's row shows a mark before its name and no words
+  beside it. A green dot: the device works. A ring: it is not in use or not
+  connected. A warning triangle, which pulses three times when it appears:
+  something needs you, such as a KB7 that is not responding, an error, or
+  another program holding the KB7. Hover, focus or click a ring or a
+  triangle to see what it means. Every name in the sidebar starts at the
+  same edge, "+ New" has its plus in front, and no text makes the sidebar
+  wider: a name or status that does not fit is cut, and shows whole on
+  hover. A KB7 that does not respond is now worded "KB7 not responding" in
+  the window, the tray tooltip and the notification, which also says to
+  close the menu on the KB7's screen first.
 - The notice about a device's vendor service has a small square power
   button in place of the text button, the same size as the "?" beside it.
   The symbol is lit while the service runs. The button's tooltip and name

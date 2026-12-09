@@ -173,6 +173,8 @@ button[aria-disabled="true"] { cursor: default; }
 
 .side {
   flex: 0 0 232px;
+  /* Its width is its own: no text in it makes it wider. */
+  min-width: 0;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -260,54 +262,169 @@ button[aria-disabled="true"] { cursor: default; }
 
 .nav h2:first-child { margin-top: 0; }
 
-/* The name with its line beside it; a line that does not fit there goes
-   under the name, whole. */
+/* A row of the sidebar is one line: the column for a mark, the name, and
+   beside it a short word ("active", the version). What does not fit is cut
+   with an ellipsis; the title has it whole. */
 .nav-item {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  align-content: center;
   justify-content: space-between;
-  gap: 0 8px;
+  gap: 8px;
   width: 100%;
+  min-width: 0;
   min-height: 38px;
-  padding: var(--s1) 10px;
+  padding: var(--s1) 10px var(--s1) 36px;
   border-radius: var(--r-ctl);
   font-size: var(--t-body);
   color: var(--text);
 }
 
-.nav-item:hover { background: color-mix(in srgb, var(--bg-raised) 90%, var(--text)); }
+.nav-item:hover,
+.nav-row:has(.nav-mark-btn:hover) .nav-item { background: color-mix(in srgb, var(--bg-raised) 90%, var(--text)); }
 
-.nav-item[aria-current="page"] {
+.nav-item[aria-current="page"],
+.nav-row:has(.nav-mark-btn:hover) .nav-item[aria-current="page"] {
   background: var(--glow);
   color: var(--link-on-glow);
 }
 
 .nav-item .label {
+  flex: 1 1 auto;
   min-width: 0;
-  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .nav-item .sub {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 100%;
+  flex: 0 0 auto;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--t-note);
-  line-height: 1.35;
   color: var(--text-muted);
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 
-.nav-item .sub.ok { color: var(--ok); }
-.nav-item .sub.warm { color: var(--warm); }
-.nav-item .sub.bad { color: var(--bad); }
-.nav-item[aria-current="page"] .sub.warm { color: var(--warm-on-glow); }
-.nav-item[aria-current="page"] .sub.bad { color: var(--bad-on-glow); }
+/* The column for a mark before every name: 16 px at 10 px from the row's
+   edge, so every name starts 36 px into its row. */
+.nav-mark {
+  position: absolute;
+  left: 10px;
+  top: calc(50% - 8px);
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+
+.nav-item[aria-current="page"] .nav-mark:not(.ok) { color: var(--link-on-glow); }
+
+.nav-mark svg,
+.nav-mark-btn svg { display: block; }
+
+/* The device marks: a filled dot while the device works, a hollow ring of
+   the same size while it is not in use or not connected, a warning
+   triangle while the user must act. They differ in shape, not only in
+   color. */
+.pip {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.pip.ring {
+  background: none;
+  border: 2px solid currentColor;
+}
+
+.nav-mark.ok { color: var(--ok); }
+
+/* A ring or a triangle is a button of its own over the row's column (a
+   button holds no button): 24 px round, its focus ring inside that circle
+   so it stays clear of the name. */
+.nav-row { position: relative; }
+
+.nav-mark-btn {
+  --a0: var(--warm);
+  --a1: var(--bad);
+  position: absolute;
+  z-index: 1;
+  left: 6px;
+  top: calc(50% - 12px);
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--text-muted);
+}
+
+.nav-mark-btn:focus-visible { outline-offset: -2px; }
+
+.nav-mark-btn.alert { color: var(--a0); }
+
+.nav-row:has(.nav-item[aria-current="page"]) .nav-mark-btn {
+  --a0: var(--warm-on-glow);
+  --a1: var(--bad-on-glow);
+}
+
+/* A triangle draws attention when its state appears: from the warning
+   color to the error color and back, 1.6 s, three times, then still; only
+   where motion is welcome. */
+@media (prefers-reduced-motion: no-preference) {
+  .nav-mark-btn.pulse .sign {
+    animation: mark-pulse 1.6s cubic-bezier(0.45, 0, 0.55, 1) var(--pulse-at, 0ms) 3;
+  }
+}
+
+@keyframes mark-pulse {
+  0%, 100% { color: var(--a0); }
+  50% { color: var(--a1); }
+}
+
+/* What a mark means: to the right of the sidebar, over the page, centered
+   on the row, with a point at it. The first line names the state. */
+.nav-tip {
+  position: fixed;
+  z-index: 50;
+  max-width: 380px;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--bg-raised);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--bg-sunk) 70%, transparent);
+  color: var(--text);
+  font-size: var(--t-note);
+  line-height: 1.4;
+}
+
+:root[data-theme="light"] .nav-tip {
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--text) 14%, transparent);
+}
+
+.nav-tip::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: calc(var(--tip-y, 50%) - 4px);
+  width: 8px;
+  height: 8px;
+  border-left: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-raised);
+  transform: rotate(45deg);
+}
+
+.nav-tip strong,
+.nav-tip span { display: block; }
+
+.nav-tip strong { font-weight: 600; }
 
 /* The line under Devices while the sidebar lists none. */
 .nav-note {

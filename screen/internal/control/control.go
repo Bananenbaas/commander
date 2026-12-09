@@ -35,8 +35,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/winsvc"
 )
 
-// replugText is the status while the keyboard does not answer.
-const replugText = "KB7 not answering: unplug it and plug it back in"
+// replugText is the status while the keyboard does not respond.
+const replugText = "KB7 not responding: close the menu on its screen, or unplug it and plug it back in"
 
 // eventBuffer is the number of events that wait for the window.
 const eventBuffer = 16
