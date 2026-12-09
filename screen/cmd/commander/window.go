@@ -206,10 +206,10 @@ func (r *refusalLog) note(now time.Time, name string, pid uint32, logf func(stri
 	r.last, r.unsaid = now, 0
 	r.mu.Unlock()
 	if unsaid > 0 {
-		logf("a window connection was refused: %s (process %d) is not a window Commander started; %d more were refused since the last line", name, pid, unsaid)
+		logf("a window connection was refused: %q (process %d) is not a window Commander started; %d more were refused since the last line", name, pid, unsaid)
 		return
 	}
-	logf("a window connection was refused: %s (process %d) is not a window Commander started", name, pid)
+	logf("a window connection was refused: %q (process %d) is not a window Commander started", name, pid)
 }
 
 // mixerOf is the window's mixer over the supervisor's audio: ok is false

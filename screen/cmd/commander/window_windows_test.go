@@ -149,7 +149,7 @@ func TestWindowServerRefusesOtherClients(t *testing.T) {
 	if err != nil {
 		t.Fatalf("os.Executable: %v", err)
 	}
-	want := fmt.Sprintf("a window connection was refused: %s (process %d) is not a window Commander started", filepath.Base(self), os.Getpid())
+	want := fmt.Sprintf("a window connection was refused: %q (process %d) is not a window Commander started", filepath.Base(self), os.Getpid())
 	if lines[0] != want {
 		t.Fatalf("refusal line = %q; want %q", lines[0], want)
 	}
