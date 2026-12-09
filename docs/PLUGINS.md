@@ -98,7 +98,8 @@ names users see.
 `protocol` must be 1; any other stops the plugin. Ids follow the rule of
 plugin ids; an entry with another id, or an id that comes twice, is left
 out with a line in the log. A name is cut at 64 characters, and an entry
-without one is named by its id. A later hello replaces the lists, and the values and signals it no longer offers are forgotten.
+without one is named by its id. A later hello replaces the lists, and the
+values and signals it no longer offers are forgotten.
 
 **value**: the latest of one of its values.
 

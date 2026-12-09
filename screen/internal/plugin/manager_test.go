@@ -542,3 +542,23 @@ func TestHelloFlood(t *testing.T) {
 		t.Errorf("%d lines about it, want 1", n)
 	}
 }
+
+// TestIdenticalHelloIsNoChange: a hello that offers what is offered already
+// and drops nothing gives no change notice.
+func TestIdenticalHelloIsNoChange(t *testing.T) {
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	m, p, _ := limitPlug(t, &clock)
+	changes := 0
+	m.o.OnChange = func() { changes++ }
+	h := []byte(`{"hello":{"protocol":1,"values":[{"id":"a"}]}}`)
+	m.handle(p, h)
+	if changes != 1 {
+		t.Fatalf("%d notices for the first hello", changes)
+	}
+	for i := 0; i < 100; i++ {
+		m.handle(p, h)
+	}
+	if changes != 1 {
+		t.Errorf("%d notices after 100 identical hellos, want 1", changes)
+	}
+}

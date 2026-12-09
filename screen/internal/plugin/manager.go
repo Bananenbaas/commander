@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"reflect"
 	"sort"
 	"sync"
 	"time"
@@ -689,16 +690,19 @@ func (m *Manager) hello(p *plug, body json.RawMessage) (bool, string) {
 	h.Actions = m.named(p, "action", h.Actions)
 	h.Signals = m.named(p, "signal", h.Signals)
 	m.mu.Lock()
+	changed := !reflect.DeepEqual(p.offers, &h)
 	p.offers = &h
 	// The lists are replaced: what is no longer offered is forgotten.
 	for id := range p.values {
 		if !listed(h.Values, id) {
 			delete(p.values, id)
+			changed = true
 		}
 	}
 	for id := range p.signals {
 		if !listed(h.Signals, id) {
 			delete(p.signals, id)
+			changed = true
 		}
 	}
 	p.hellos++
@@ -709,7 +713,9 @@ func (m *Manager) hello(p *plug, body json.RawMessage) (bool, string) {
 	} else {
 		m.logOnce(p, "hellos", "sends hello again and again; the rest are not logged")
 	}
-	m.changed()
+	if changed {
+		m.changed()
+	}
 	return true, ""
 }
 
@@ -801,8 +807,13 @@ func (m *Manager) value(p *plug, body json.RawMessage) {
 	m.mu.Lock()
 	old, had := p.values[v.ID]
 	same := had && sameValue(old, nv)
+	// A hello may have come since the check above: offered again.
 	if !same && p.out != nil {
-		p.values[v.ID] = nv
+		if offered(p, v.ID, valuesOf) {
+			p.values[v.ID] = nv
+		} else {
+			same = true // dropped by that hello: nothing stored, nothing changed
+		}
 	}
 	m.mu.Unlock()
 	if !same {
