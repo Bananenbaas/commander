@@ -51,8 +51,7 @@ func anyImage(r io.Reader) (image.Image, error) {
 	return i, err
 }
 
-// DecodePNG decodes PNG bytes after the same checks as LoadPNG, except the
-// byte limit, which the caller has applied to the file before reading it.
+// DecodePNG decodes PNG bytes after the same checks as LoadPNG.
 func DecodePNG(data []byte) (image.Image, error) {
 	if len(data) > MaxFileSize {
 		return nil, ErrFileTooLarge
