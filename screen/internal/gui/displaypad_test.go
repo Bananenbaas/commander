@@ -38,7 +38,7 @@ var padTexts = []string{
 var padServiceTexts = []string{
 	// The one line of the notice, per case.
 	"Mountain's Base Camp service ({service}) is running.",
-	"Mountain's Base Camp service ({service}) is running, so Commander can't use the DisplayPad.",
+	"Commander can't use the DisplayPad.",
 	"Mountain's Base Camp service ({service}) is switched off.",
 	// The switch, and its line when it failed.
 	"Switch the service off",
@@ -47,17 +47,16 @@ var padServiceTexts = []string{
 	"The service wasn't switched on and is still off.",
 	// What the "?" says on hover, per case, and its name.
 	"This service also talks to the DisplayPad, so buttons and pictures can fail. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more.",
-	"Commander can't use the DisplayPad while this service has it. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more.",
+	"Switching this service off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more.",
 	"You only need this service for Base Camp. Switching it back on makes it start with Windows again. Windows asks for permission. Click to read more.",
 	"About this service",
 }
 
-// padServiceNamed are the three standing texts as approved, with the name
+// padServiceNamed are the two standing texts as approved, with the name
 // of the service users find in services.msc.
 var padServiceNamed = map[string]string{
-	"Mountain's Base Camp service ({service}) is running.":               "Mountain's Base Camp service (BaseCampService) is running.",
-	"Mountain's Base Camp service ({service}) is running, so Commander can't use the DisplayPad.": "Mountain's Base Camp service (BaseCampService) is running, so Commander can't use the DisplayPad.",
-	"Mountain's Base Camp service ({service}) is switched off.":          "Mountain's Base Camp service (BaseCampService) is switched off.",
+	"Mountain's Base Camp service ({service}) is running.":      "Mountain's Base Camp service (BaseCampService) is running.",
+	"Mountain's Base Camp service ({service}) is switched off.": "Mountain's Base Camp service (BaseCampService) is switched off.",
 }
 
 // TestPadServiceTexts keeps the texts about the Base Camp service, each
@@ -173,6 +172,7 @@ func TestPadServiceOnThePage(t *testing.T) {
 		`var failed = pg.failed === (c.on ? "on" : "off");`,
 		`var box = el("div", c.cls);`,
 		`var line = el("p", failed ? "pline error" : "pline", failed ? c.failed : serviceNamed(padNamed(c.line)));`,
+		`line.appendChild(el("span", "mpservicemore", padNamed(c.more)));`,
 		`var row = el("div", "row");`,
 		`row.appendChild(helpButton(padNamed(c.help)));`,
 		`row.appendChild(serviceButton("bsmall", c.button, c.key, c.on));`,
@@ -210,7 +210,7 @@ func TestPadServiceOnThePage(t *testing.T) {
 	for _, want := range []string{
 		// The three cases, each with its own class, line, help and switch.
 		`running: { cls: "card mpservice", line: SERVICE_RUNNING, help: SERVICE_RUNNING_HELP, button: SERVICE_OFF, key: "displaypad:service:off", on: false, failed: SERVICE_OFF_FAILED },`,
-		`taken: { cls: "card mpservice mpservicewarn", line: SERVICE_TAKEN, help: SERVICE_TAKEN_HELP, button: SERVICE_OFF, key: "displaypad:service:off", on: false, failed: SERVICE_OFF_FAILED },`,
+		`taken: { cls: "card mpservice mpservicewarn", line: SERVICE_RUNNING, more: SERVICE_TAKEN_MORE, help: SERVICE_TAKEN_HELP, button: SERVICE_OFF, key: "displaypad:service:off", on: false, failed: SERVICE_OFF_FAILED },`,
 		`off: { cls: "card mpservice mpserviceoff", line: SERVICE_IS_OFF, help: SERVICE_OFF_HELP, button: SERVICE_ON, key: "displaypad:service:on", on: true, failed: SERVICE_ON_FAILED }`,
 		// A switch: the notice is held, and only a failure leaves a line.
 		`pg.held = serviceCase();`,
@@ -232,6 +232,7 @@ func TestPadServiceOnThePage(t *testing.T) {
 		".mpwork > .mpserviceoff,\n.dpage > .tabpanel > .mpserviceoff {",
 		".mpservice > .pline.error { color: var(--bad); }",
 		".mpservice.mpservicewarn { border-color: var(--warm); }",
+		".mpservicemore { display: inline-block; }",
 	} {
 		if !strings.Contains(css, want) {
 			t.Errorf("app.css lacks %s", want)
@@ -399,6 +400,8 @@ func TestDisplayPadSaysOnlyApprovedTexts(t *testing.T) {
 		// the keys the lock picture's preview answers.
 		"Could not",
 		"ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown",
+		// Not a text: the space between the notice's two sentences.
+		" ",
 	} {
 		allowed[s] = true
 	}

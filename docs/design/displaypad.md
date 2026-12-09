@@ -241,8 +241,8 @@ The rules of the G703's Logitech LampArray Service hold unchanged
 |---|---|
 | The service runs | Mountain's Base Camp service (BaseCampService) is running. |
 | Its "?" | This service also talks to the DisplayPad, so buttons and pictures can fail. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more. |
-| The service has taken the DisplayPad | Mountain's Base Camp service (BaseCampService) is running, so Commander can't use the DisplayPad. |
-| Its "?" | Commander can't use the DisplayPad while this service has it. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more. |
+| The service has taken the DisplayPad | Mountain's Base Camp service (BaseCampService) is running. Commander can't use the DisplayPad. (The second sentence stays together and goes to a line of its own when the notice is too narrow.) |
+| Its "?" | Switching this service off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more. |
 | Button in both | Switch the service off |
 | Switching off failed or refused | The service wasn't switched off and is still running. |
 | The service is switched off | Mountain's Base Camp service (BaseCampService) is switched off. |
