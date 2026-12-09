@@ -963,16 +963,23 @@ the status text:
 | warning triangle (`--warm`) | something is wrong and the user must act | not responding (`waiting` "replug"), failed, waiting for Swarm II or another program | |
 
 The marks differ in shape, so the state is never carried by color alone.
-The dot is no button; for a screen reader the row's name is followed by
-"connected". A ring or a triangle is a button of its own (24 px round, its
-focus ring inside), beside the row's button in a wrapper, never inside it,
-with the state as its name ("KB7 not responding", "G703 not connected").
-Its hover, focus and click open the sidebar's one popover, an element of
-its own in the body with the role `tooltip` and the mark's
+Every mark is a plain element in the row's column, inside the row's one
+button: a device row is one Tab stop, like every other row, and its focus
+shows as the row's outline. Clicking the mark is clicking the row. For a
+screen reader the row's name is followed by the state: "connected" after
+a dot, the popover's first line after a ring or a triangle ("KB7 not
+responding", "G703 not connected"). The sidebar's one popover, an element
+of its own in the body with the role `tooltip`, opens when a row with a
+ring or a triangle gets the keyboard's focus (the row matches
+`:focus-visible`) and while the pointer is over the mark; a click on the
+row never opens it. While it shows, the row points to it with
 `aria-describedby`. It opens 12 px to the right of the sidebar over the
-page, centered on the row where the window has the room, and never over the
-sidebar. Escape, blur, and leaving the mark and the popover close it. Its
-first line, in semibold, names the state; then the explanation:
+page, centered on the row where the window has the room, and never over
+the sidebar. Escape, the row losing the focus, and the pointer leaving the
+mark (after a short grace in which it can move onto the popover) close it;
+a row closes only its own popover. A redraw of the sidebar keeps it with
+the same row. Its first line, in semibold, names the state; then the
+explanation:
 
 | State | Popover |
 |---|---|

@@ -87,8 +87,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   beside it. A green dot: the device works. A ring: it is not in use or not
   connected. A warning triangle, which pulses three times when it appears:
   something needs you, such as a KB7 that is not responding, an error, or
-  another program holding the KB7. Hover, focus or click a ring or a
-  triangle to see what it means. Every name in the sidebar starts at the
+  another program holding the KB7. Point at a ring or a triangle, or move to
+  its row with the keyboard, to see what it means. Every name in the sidebar starts at the
   same edge, "+ New" has its plus in front, and no text makes the sidebar
   wider: a name or status that does not fit is cut, and shows whole on
   hover. A KB7 that does not respond is now worded "KB7 not responding" in

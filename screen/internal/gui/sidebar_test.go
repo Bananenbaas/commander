@@ -115,29 +115,42 @@ func TestSidebarMarkRule(t *testing.T) {
 	if strings.Contains(mod, "d.status") || strings.Contains(mod, "d.tone") {
 		t.Error("moduleMark reads the module's words")
 	}
-	// A device row has its name and its mark, and no words on the right.
+	// A device row is one button with its mark and its name, and no words
+	// on the right; the state's words follow the name for a screen reader.
 	row := sidebarFunc(t, js, "deviceRow")
 	for _, want := range []string{
 		`var item = navItem(page, name, "");`,
-		// The dot: no button, its state in words for a screen reader.
-		`item.firstChild.appendChild(el("span", "pip"));`,
+		"var slot = item.firstChild;",
+		// The dot.
+		`slot.appendChild(el("span", "pip"));`,
 		`item.appendChild(el("span", "sr-only", " " + CONNECTED));`,
-		// A ring or a triangle: a button of its own beside the row's.
-		`var b = el("button", "nav-mark-btn " + mark.kind);`,
-		`b.type = "button";`,
-		`b.setAttribute("aria-label", mark.lines[0]);`,
-		"b.appendChild(triangleMark(page));",
-		`b.appendChild(el("span", "pip ring"));`,
-		`var row = el("div", "nav-row");`,
-		"row.appendChild(b);",
-		"row.appendChild(item);",
+		// A ring or a triangle: in the same column of the same button.
+		"slot.classList.add(mark.kind);",
+		"slot.appendChild(triangleMark(page));",
+		`slot.appendChild(el("span", "pip ring"));`,
+		`var said = el("span", "sr-only", " " + mark.lines[0]);`,
+		"item.appendChild(said);",
+		"markTip(item, slot, said, mark.lines);",
+		"return item;",
 	} {
 		if !strings.Contains(row, want) {
 			t.Errorf("deviceRow lacks %s", want)
 		}
 	}
-	if strings.Contains(row, "item.appendChild(b)") {
-		t.Error("deviceRow puts the mark's button in the row's button")
+	// No button inside or beside the row's button: one Tab stop per row.
+	for _, bad := range []string{`el("button"`, "nav-row", "tabIndex", "tabindex", "aria-label"} {
+		if strings.Contains(row, bad) {
+			t.Errorf("deviceRow has %s", bad)
+		}
+	}
+	if n := strings.Count(js, `el("button", "nav-item")`); n != 2 {
+		t.Errorf("app.js makes %d kinds of sidebar row button, want 2 (navItem, helpItem)", n)
+	}
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, bad := range []string{".nav-mark-btn", ".nav-row"} {
+		if strings.Contains(css, bad) {
+			t.Errorf("app.css still styles %s", bad)
+		}
 	}
 	nav := sidebarFunc(t, js, "renderNav")
 	if strings.Contains(nav, "d.status") || strings.Contains(nav, "d.tone") || strings.Contains(nav, "restSub") {
@@ -152,9 +165,12 @@ func TestSidebarMarkRule(t *testing.T) {
 }
 
 // TestSidebarPopover keeps the one popover of the sidebar's marks: an
-// element of its own in the body, a tooltip that describes the mark it is
-// open for, opened by hover, focus and click, closed by Escape and blur,
-// beside the sidebar and never over it.
+// element of its own in the body, a tooltip that describes the row it is
+// open for while it shows. It opens when the row gets the keyboard's focus
+// and when the pointer is over the mark, never because of a click; it
+// closes on Escape, when the row loses the focus and when the pointer
+// leaves the mark, and only for its own row. It stands beside the sidebar
+// and never over it.
 func TestSidebarPopover(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	if n := strings.Count(js, `el("div", "nav-tip")`); n != 1 {
@@ -163,18 +179,32 @@ func TestSidebarPopover(t *testing.T) {
 	for _, want := range []string{
 		`tip.setAttribute("role", "tooltip");`,
 		"document.body.appendChild(tip);",
-		`b.addEventListener("mouseenter", show);`,
-		`b.addEventListener("focus", show);`,
-		`b.addEventListener("click", show);`,
-		`b.addEventListener("blur", hideTip);`,
-		`if (e.key === "Escape" && !tip.hidden) {`,
-		`b.setAttribute("aria-describedby", tip.id);`,
+		`row.setAttribute("aria-describedby", tip.id);`,
+		`row.removeAttribute("aria-describedby");`,
 		`var kids = [el("strong", "", lines[0])];`,
 		"var left = side.right + 12;",
 		"var top = Math.max(8, Math.min(mid - h / 2, window.innerHeight - h - 8));",
+		"return !!row && document.activeElement === row && row.matches(\":focus-visible\");",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	mt := sidebarFunc(t, js, "markTip")
+	for _, want := range []string{
+		"row.addEventListener(\"focus\", function () {\n      if (row.matches(\":focus-visible\")) {\n        showTip(row, row.tipLines);",
+		"row.addEventListener(\"blur\", function () {\n      if (tipKey === key) {\n        hideTip();",
+		`if (e.key === "Escape" && tipKey === key && !tip.hidden) {`,
+		"slot.addEventListener(\"mouseenter\", function () {\n      showTip(row, row.tipLines);",
+		"slot.addEventListener(\"mouseleave\", function () {\n      if (tipKey === key) {\n        tipLater();",
+	} {
+		if !strings.Contains(mt, want) {
+			t.Errorf("markTip lacks %s", want)
+		}
+	}
+	for _, bad := range []string{`"click"`, `"mousedown"`, `"pointerdown"`} {
+		if strings.Contains(mt, bad) {
+			t.Errorf("markTip opens the popover on %s", bad)
 		}
 	}
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
@@ -193,11 +223,12 @@ func TestSidebarMarkLook(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, want := range []string{
 		".nav-mark.ok { color: var(--ok); }",
+		".nav-item[aria-current=\"page\"] .nav-mark.icon { color: var(--link-on-glow); }",
 		"  border: 2px solid currentColor;",
 		"  --a0: var(--warm);\n  --a1: var(--bad);",
 		"  --a0: var(--warm-on-glow);\n  --a1: var(--bad-on-glow);",
 		"@keyframes mark-pulse {\n  0%, 100% { color: var(--a0); }\n  50% { color: var(--a1); }\n}",
-		"@media (prefers-reduced-motion: no-preference) {\n  .nav-mark-btn.pulse .sign {\n    animation: mark-pulse 1.6s cubic-bezier(0.45, 0, 0.55, 1) var(--pulse-at, 0ms) 3;\n  }\n}",
+		"@media (prefers-reduced-motion: no-preference) {\n  .nav-mark.pulse .sign {\n    animation: mark-pulse 1.6s cubic-bezier(0.45, 0, 0.55, 1) var(--pulse-at, 0ms) 3;\n  }\n}",
 	} {
 		if !strings.Contains(css, want) {
 			t.Errorf("app.css lacks %s", want)
@@ -211,7 +242,7 @@ func TestSidebarMarkLook(t *testing.T) {
 	row := sidebarFunc(t, js, "deviceRow")
 	for _, want := range []string{
 		"if (!seen || seen.label !== mark.lines[0]) {",
-		`b.style.setProperty("--pulse-at", "-" + gone + "ms");`,
+		`slot.style.setProperty("--pulse-at", "-" + gone + "ms");`,
 	} {
 		if !strings.Contains(row, want) {
 			t.Errorf("deviceRow lacks %s", want)

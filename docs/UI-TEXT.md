@@ -135,8 +135,9 @@ One rule for every device:
 - **a hollow ring**: the device is not in use or not connected;
 - **a warning triangle**: something is wrong and the user must act.
 
-The dot says nothing more. A ring or a triangle explains itself on hover,
-focus or click, in a popover whose first line names the state in the
+The dot says nothing more. A ring or a triangle explains itself while the
+pointer is over it or its row has the keyboard's focus, in a popover whose
+first line names the state in the
 status's words: "KB7 not responding", "KB7 error", "Waiting for Swarm II
 to close", "Stopped", "G703 not connected". Only where the user must do
 something more does a sentence follow: "Close the menu on the KB7's screen.

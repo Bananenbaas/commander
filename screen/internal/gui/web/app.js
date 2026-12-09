@@ -1282,48 +1282,47 @@
   var PULSE_MS = 3 * 1600;
   var alertSince = {};
 
-  // deviceRow is a device's row: its button with the name, and its mark.
+  // deviceRow is a device's row: one button with its mark and its name.
+  // The mark is part of the row, as every row's column is: clicking it is
+  // clicking the row. The state's words follow the name for a screen
+  // reader.
   function deviceRow(page, name, mark) {
     var item = navItem(page, name, "");
+    var slot = item.firstChild;
     if (mark.kind === "ok") {
       delete alertSince[page];
-      item.firstChild.appendChild(el("span", "pip"));
-      item.firstChild.classList.add("ok");
+      slot.appendChild(el("span", "pip"));
+      slot.classList.add("ok");
       item.appendChild(el("span", "sr-only", " " + CONNECTED));
       return item;
     }
-    var b = el("button", "nav-mark-btn " + mark.kind);
-    b.type = "button";
-    b.setAttribute("data-key", "mark:" + page);
-    b.setAttribute("aria-label", mark.lines[0]);
+    slot.classList.add(mark.kind);
     if (mark.kind === "alert") {
-      b.appendChild(triangleMark(page));
+      slot.appendChild(triangleMark(page));
       var seen = alertSince[page];
       if (!seen || seen.label !== mark.lines[0]) {
         seen = alertSince[page] = { label: mark.lines[0], at: Date.now() };
       }
       var gone = Date.now() - seen.at;
       if (gone < PULSE_MS) {
-        b.classList.add("pulse");
-        b.style.setProperty("--pulse-at", "-" + gone + "ms");
+        slot.classList.add("pulse");
+        slot.style.setProperty("--pulse-at", "-" + gone + "ms");
       }
     } else {
       delete alertSince[page];
-      b.appendChild(el("span", "pip ring"));
+      slot.appendChild(el("span", "pip ring"));
     }
-    markTip(b, mark.lines);
-    var row = el("div", "nav-row");
-    row.appendChild(b);
-    row.appendChild(item);
-    row.addEventListener("mouseleave", function () {
-      tipLater();
-    });
-    return row;
+    var said = el("span", "sr-only", " " + mark.lines[0]);
+    item.appendChild(said);
+    markTip(item, slot, said, mark.lines);
+    return item;
   }
 
-  // The popover: one element for the whole window, opened by a mark's
-  // hover, focus or click, to the right of the sidebar over the page and
-  // centered on the row. Escape and leaving the mark close it.
+  // The popover: one element for the whole window, opened while a row with
+  // a ring or a triangle has the keyboard's focus, and while the pointer is
+  // over that mark; never by a click. It stands to the right of the sidebar
+  // over the page, centered on the row. Escape, the row losing the focus and
+  // the pointer leaving the mark close it.
   var tip = el("div", "nav-tip");
   tip.id = "nav-tip";
   tip.setAttribute("role", "tooltip");
@@ -1332,34 +1331,48 @@
   var tipKey = "";
   var tipTimer = 0;
 
-  function tipButton() {
+  // tipRow is the row the popover is open for, as the sidebar has it now.
+  function tipRow() {
     return tipKey ? nav.querySelector('[data-key="' + tipKey + '"]') : null;
   }
 
-  // markTip makes b open the popover with its lines, which a redraw of the
-  // status alone may change (drawNavStatus).
-  function markTip(b, lines) {
-    b.tipLines = lines;
-    var show = function () {
-      showTip(b, b.tipLines);
-    };
-    b.addEventListener("mouseenter", show);
-    b.addEventListener("focus", show);
-    b.addEventListener("click", show);
-    b.addEventListener("blur", hideTip);
-    b.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && !tip.hidden) {
+  // markTip makes the row open the popover with its lines, which a redraw
+  // of the status alone may change (drawNavStatus).
+  function markTip(row, slot, said, lines) {
+    row.tipLines = lines;
+    row.tipSaid = said;
+    var key = row.getAttribute("data-key");
+    row.addEventListener("focus", function () {
+      if (row.matches(":focus-visible")) {
+        showTip(row, row.tipLines);
+      }
+    });
+    row.addEventListener("blur", function () {
+      if (tipKey === key) {
+        hideTip();
+      }
+    });
+    row.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && tipKey === key && !tip.hidden) {
         e.preventDefault();
         e.stopPropagation();
         hideTip();
       }
     });
+    slot.addEventListener("mouseenter", function () {
+      showTip(row, row.tipLines);
+    });
+    slot.addEventListener("mouseleave", function () {
+      if (tipKey === key) {
+        tipLater();
+      }
+    });
   }
 
-  function showTip(b, lines) {
+  function showTip(row, lines) {
     clearTimeout(tipTimer);
-    var was = tipButton();
-    if (was && was !== b) {
+    var was = tipRow();
+    if (was && was !== row) {
       was.removeAttribute("aria-describedby");
     }
     var kids = [el("strong", "", lines[0])];
@@ -1367,22 +1380,22 @@
       kids.push(el("span", "", l));
     });
     tip.replaceChildren.apply(tip, kids);
-    tipKey = b.getAttribute("data-key");
-    b.setAttribute("aria-describedby", tip.id);
+    tipKey = row.getAttribute("data-key");
+    row.setAttribute("aria-describedby", tip.id);
     tip.hidden = false;
-    placeTip(b);
+    placeTip(row);
   }
 
   // placeTip puts the popover beside the sidebar, never over it, with its
   // middle on the row's where the window has the room.
-  function placeTip(b) {
+  function placeTip(row) {
     var side = document.querySelector(".side").getBoundingClientRect();
-    var row = b.parentNode.getBoundingClientRect();
+    var box = row.getBoundingClientRect();
     var left = side.right + 12;
     tip.style.left = left + "px";
     tip.style.maxWidth = Math.max(160, Math.min(380, window.innerWidth - left - 12)) + "px";
     var h = tip.offsetHeight;
-    var mid = row.top + row.height / 2;
+    var mid = box.top + box.height / 2;
     var top = Math.max(8, Math.min(mid - h / 2, window.innerHeight - h - 8));
     tip.style.top = top + "px";
     tip.style.setProperty("--tip-y", (mid - top) + "px");
@@ -1390,19 +1403,25 @@
 
   function hideTip() {
     clearTimeout(tipTimer);
-    var b = tipButton();
-    if (b) {
-      b.removeAttribute("aria-describedby");
+    var row = tipRow();
+    if (row) {
+      row.removeAttribute("aria-describedby");
     }
     tipKey = "";
     tip.hidden = true;
   }
 
+  // keyboardOn says whether the popover's row has the keyboard's focus, so
+  // the popover stays while the pointer comes and goes.
+  function keyboardOn() {
+    var row = tipRow();
+    return !!row && document.activeElement === row && row.matches(":focus-visible");
+  }
+
   // tipLater closes a popover the pointer opened, after a moment in which
   // the pointer can move over it; one opened by the keyboard stays.
   function tipLater() {
-    var b = tipButton();
-    if (tip.hidden || (b && document.activeElement === b)) {
+    if (tip.hidden || keyboardOn()) {
       return;
     }
     clearTimeout(tipTimer);
@@ -1419,30 +1438,30 @@
     }
   });
   nav.addEventListener("scroll", function () {
-    var b = tipButton();
-    if (b && !tip.hidden) {
-      placeTip(b);
+    var row = tipRow();
+    if (row && !tip.hidden) {
+      placeTip(row);
     }
   });
   window.addEventListener("resize", function () {
-    var b = tipButton();
-    if (b && !tip.hidden) {
-      placeTip(b);
+    var row = tipRow();
+    if (row && !tip.hidden) {
+      placeTip(row);
     }
   });
 
-  // syncTip keeps an open popover with its mark after the sidebar was made
-  // anew: with the mark's lines now, or closed when the mark is gone.
+  // syncTip keeps an open popover with its row after the sidebar was made
+  // anew: with the row's lines now, or closed when its mark is gone.
   function syncTip() {
     if (tip.hidden) {
       return;
     }
-    var b = tipButton();
-    if (!b) {
+    var row = tipRow();
+    if (!row || !row.tipLines) {
       hideTip();
       return;
     }
-    showTip(b, b.tipLines);
+    showTip(row, row.tipLines);
   }
 
   function renderNav() {
@@ -1457,6 +1476,7 @@
       kids.push(navItem("game:" + str(g.id), gameName(g), i === active ? "active" : ""));
     });
     var add = navItem("new", "New", "");
+    add.firstChild.classList.add("icon");
     add.firstChild.appendChild(plusMark());
     kids.push(add);
 
@@ -1482,23 +1502,24 @@
     syncTip();
   }
 
-  // drawNavStatus brings the KB7's mark up to date where its popover says
-  // Commander's status, without making the sidebar anew: for a state that
-  // only tells how far the work on the keyboard is. The kind of mark comes
-  // from fields such a state does not change.
+  // drawNavStatus brings the KB7's popover and the state's words in its row
+  // up to date where they are Commander's status, without making the
+  // sidebar anew: for a state that only tells how far the work on the
+  // keyboard is. The kind of mark comes from fields such a state does not
+  // change.
   function drawNavStatus() {
-    var b = nav.querySelector('[data-key="mark:kb7"]');
-    if (!b) {
+    var row = nav.querySelector('[data-key="nav:kb7"]');
+    if (!row || !row.tipLines) {
       return;
     }
     var mark = kb7Mark();
-    if (!mark.lines || mark.lines.join("\n") === b.tipLines.join("\n")) {
+    if (!mark.lines || mark.lines.join("\n") === row.tipLines.join("\n")) {
       return;
     }
-    b.setAttribute("aria-label", mark.lines[0]);
-    b.tipLines = mark.lines;
-    if (tipKey === "mark:kb7" && !tip.hidden) {
-      showTip(b, mark.lines);
+    row.tipLines = mark.lines;
+    row.tipSaid.textContent = " " + mark.lines[0];
+    if (tipKey === "nav:kb7" && !tip.hidden) {
+      showTip(row, mark.lines);
     }
   }
 

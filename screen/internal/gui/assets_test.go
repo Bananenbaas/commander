@@ -1521,9 +1521,9 @@ func TestProgressDoesNotReadThePagesAgain(t *testing.T) {
 		`if (k !== "progress" && k !== "status") {`,
 		"if (before === withoutProgress(app.state)) {",
 		"renderTop();\n            drawNavStatus();\n            syncWork();\n            return;",
-		// The status in the popover of the KB7's mark follows too.
+		// The status in the popover of the KB7's row follows too.
 		"drawNavStatus();",
-		`var b = nav.querySelector('[data-key="mark:kb7"]');`,
+		`var row = nav.querySelector('[data-key="nav:kb7"]');`,
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)

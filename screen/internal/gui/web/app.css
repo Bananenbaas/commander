@@ -280,11 +280,9 @@ button[aria-disabled="true"] { cursor: default; }
   color: var(--text);
 }
 
-.nav-item:hover,
-.nav-row:has(.nav-mark-btn:hover) .nav-item { background: color-mix(in srgb, var(--bg-raised) 90%, var(--text)); }
+.nav-item:hover { background: color-mix(in srgb, var(--bg-raised) 90%, var(--text)); }
 
-.nav-item[aria-current="page"],
-.nav-row:has(.nav-mark-btn:hover) .nav-item[aria-current="page"] {
+.nav-item[aria-current="page"] {
   background: var(--glow);
   color: var(--link-on-glow);
 }
@@ -321,10 +319,10 @@ button[aria-disabled="true"] { cursor: default; }
   color: var(--text-muted);
 }
 
-.nav-item[aria-current="page"] .nav-mark:not(.ok) { color: var(--link-on-glow); }
+/* An icon (the plus of "+ New") takes the color of the page shown. */
+.nav-item[aria-current="page"] .nav-mark.icon { color: var(--link-on-glow); }
 
-.nav-mark svg,
-.nav-mark-btn svg { display: block; }
+.nav-mark svg { display: block; }
 
 /* The device marks: a filled dot while the device works, a hollow ring of
    the same size while it is not in use or not connected, a warning
@@ -344,32 +342,15 @@ button[aria-disabled="true"] { cursor: default; }
 
 .nav-mark.ok { color: var(--ok); }
 
-/* A ring or a triangle is a button of its own over the row's column (a
-   button holds no button): 24 px round, its focus ring inside that circle
-   so it stays clear of the name. */
-.nav-row { position: relative; }
-
-.nav-mark-btn {
+/* The triangle is in the warning color, on the row of the page shown in
+   the one for the glow. */
+.nav-mark.alert {
   --a0: var(--warm);
   --a1: var(--bad);
-  position: absolute;
-  z-index: 1;
-  left: 6px;
-  top: calc(50% - 12px);
-  width: 24px;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  color: var(--text-muted);
+  color: var(--a0);
 }
 
-.nav-mark-btn:focus-visible { outline-offset: -2px; }
-
-.nav-mark-btn.alert { color: var(--a0); }
-
-.nav-row:has(.nav-item[aria-current="page"]) .nav-mark-btn {
+.nav-item[aria-current="page"] .nav-mark.alert {
   --a0: var(--warm-on-glow);
   --a1: var(--bad-on-glow);
 }
@@ -378,7 +359,7 @@ button[aria-disabled="true"] { cursor: default; }
    color to the error color and back, 1.6 s, three times, then still; only
    where motion is welcome. */
 @media (prefers-reduced-motion: no-preference) {
-  .nav-mark-btn.pulse .sign {
+  .nav-mark.pulse .sign {
     animation: mark-pulse 1.6s cubic-bezier(0.45, 0, 0.55, 1) var(--pulse-at, 0ms) 3;
   }
 }
