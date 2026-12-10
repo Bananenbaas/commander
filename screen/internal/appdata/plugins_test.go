@@ -125,7 +125,7 @@ func TestPluginConsentRoundTrip(t *testing.T) {
 // nothing is written.
 func TestPluginConsentRefused(t *testing.T) {
 	path := consentSettings(t)
-	for _, c := range [][2]string{{"", "fp"}, {"", ""}, {"a\nb", "fp"}, {"a", "f\np"}, {"a\n", ""}} {
+	for _, c := range [][2]string{{"", "fp"}, {"", ""}, {"a\nb", "fp"}, {"a", "f\np"}} {
 		if err := SavePluginConsent(c[0], c[1]); !errors.Is(err, errBadConsent) {
 			t.Errorf("SavePluginConsent(%q, %q) = %v", c[0], c[1], err)
 		}
@@ -173,15 +173,47 @@ func TestPluginConsentIgnored(t *testing.T) {
 		{"damaged", "fp", "!!not base64"},
 		{"empty-seal", "fp", ""},
 		{"empty-fingerprint", "", fakeSeal("mine:", "empty-fingerprint", "")},
+		// Sealed over their own text: only the newline check stops them.
+		{"new\nline", "fp", fakeSeal("mine:", "new\nline", "fp")},
+		{"fp-newline", "f\np", fakeSeal("mine:", "fp-newline", "f\np")},
 	} {
-		fmt.Fprintf(&b, "\n[plugin_consent.%s]\nfingerprint = %q\nseal = %q\n", r.id, r.fp, r.seal)
+		fmt.Fprintf(&b, "\n[plugin_consent.%q]\nfingerprint = %q\nseal = %q\n", r.id, r.fp, r.seal)
 	}
 	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	allowed, ignored := loadConsents(t)
-	if !reflect.DeepEqual(allowed, map[string]string{"good": "fp-good"}) || ignored != 6 {
-		t.Fatalf("LoadPluginConsents = %v, %d; want only good, 6 ignored\n%s", allowed, ignored, b.String())
+	if !reflect.DeepEqual(allowed, map[string]string{"good": "fp-good"}) || ignored != 8 {
+		t.Fatalf("LoadPluginConsents = %v, %d; want only good, 8 ignored\n%s", allowed, ignored, b.String())
+	}
+}
+
+// A record typed by hand with a newline in its id is ignored, and
+// SavePluginConsent with "" takes it out and keeps the other settings.
+func TestPluginConsentRemoveHandTyped(t *testing.T) {
+	path := consentSettings(t)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	raw := fmt.Sprintf("theme = \"dark\"\n\n[devices]\noff = [\"g703\"]\n\n[plugin_consent.%q]\nfingerprint = \"fp\"\nseal = %q\n",
+		"bad\nid", fakeSeal("mine:", "bad\nid", "fp"))
+	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if allowed, ignored := loadConsents(t); len(allowed) != 0 || ignored != 1 {
+		t.Fatalf("before: %v, %d; want 1 ignored\n%s", allowed, ignored, raw)
+	}
+	if err := SavePluginConsent("bad\nid", ""); err != nil {
+		t.Fatalf("taking out the hand-typed record: %v", err)
+	}
+	if allowed, ignored := loadConsents(t); len(allowed) != 0 || ignored != 0 {
+		t.Fatalf("after: %v, %d; want none", allowed, ignored)
+	}
+	if theme, err := LoadTheme(); err != nil || theme != "dark" {
+		t.Fatalf("LoadTheme = %q, %v", theme, err)
+	}
+	if off, _, err := LoadDevices(); err != nil || !reflect.DeepEqual(off, []string{"g703"}) {
+		t.Fatalf("LoadDevices = %v, %v", off, err)
 	}
 }
 

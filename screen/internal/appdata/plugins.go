@@ -97,19 +97,23 @@ func checkConsent(id, fingerprint string) error {
 // SavePluginConsent remembers that the user allowed plugin id to start
 // with the files of fingerprint, sealed for the current user, and keeps the
 // other settings; it replaces an earlier record of id. An empty fingerprint
-// takes the record of id out. A settings file that cannot be read is an
-// error and is left alone.
+// takes the record of id out, whatever id holds, so a record typed by hand
+// with a newline in its id can be taken out too. A settings file that
+// cannot be read is an error and is left alone.
 func SavePluginConsent(id, fingerprint string) error {
-	if err := checkConsent(id, fingerprint); err != nil {
-		return err
-	}
 	if fingerprint == "" {
+		if id == "" {
+			return fmt.Errorf("%w: the plugin id is empty", errBadConsent)
+		}
 		return update(func(s *settings) {
 			delete(s.PluginConsent, id)
 			if len(s.PluginConsent) == 0 {
 				s.PluginConsent = nil
 			}
 		})
+	}
+	if err := checkConsent(id, fingerprint); err != nil {
+		return err
 	}
 	sealed, err := sealer.seal(consentText(id, fingerprint))
 	if err != nil {

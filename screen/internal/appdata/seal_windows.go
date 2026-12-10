@@ -15,7 +15,7 @@ import (
 const consentEntropy = "Commander plugin consent v1"
 
 // sealer seals consent records with DPAPI for the current Windows user:
-// only that user on this PC can open them.
+// only that user can open them.
 var sealer consentSealer = dpapiSealer{}
 
 type dpapiSealer struct{}
