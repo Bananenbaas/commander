@@ -1100,9 +1100,16 @@ Commander keeps the width in `settings.toml` (`side_width`, through
 `appdata.SaveSideWidth`, the `saveSettings` call's `sideWidth`), and the
 `settings` answer brings it back with the limits and the default. A width
 outside the limits is held to them, on load and on save; a missing value
-is the default. The window saves when the drag or the key is let go, never
-while it moves. A save that fails leaves the width as it is for that
-window and is tried again at the next release.
+is the default. The window process reads the width before the page loads
+and serves it as `start.css` (`:root { --side-w: ... }`, linked after
+`app.css`), so the first paint already has it; the page starts from that
+and the `settings` answer brings the same value. The window saves when the
+drag or the key is let go, or when the separator loses the focus, never
+while it moves. Escape during a drag puts back the width it started from
+and saves nothing. While a drag runs, the document has the resize cursor
+and selects no text. Ctrl, Alt or Meta with a key leave the width alone.
+A save that fails leaves the width as it is for that window and is tried
+again at the next release, also of the same width.
 
 ## Left open
 

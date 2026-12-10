@@ -1736,11 +1736,17 @@
   // back. Commander keeps the width (saveSettings), saved when the drag or
   // the key is let go, never on every pixel. The limits come with the
   // settings; the window also keeps PAGE_ROOM for the page, so the width
-  // shown can be less than the width kept.
+  // shown can be less than the width kept. The width kept is there before
+  // the first paint: the window serves it as start.css, which sets --side-w
+  // on the root, and the page starts from that.
   var sideGrip = document.getElementById("side-grip");
-  var sideW = { want: 232, def: 232, min: 180, max: 480, shown: 232, saved: 232, dragging: false };
+  var sideW = { want: 232, def: 232, min: 180, max: 480, shown: 232, saved: 232, dragging: false, failed: false };
   var SIDE_STEP = 8;
   var PAGE_ROOM = 600;
+  var startSide = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--side-w"), 10);
+  if (isFinite(startSide) && startSide > 0) {
+    sideW.want = sideW.saved = sideW.shown = startSide;
+  }
 
   function sideMax() {
     return Math.max(sideW.min, Math.min(sideW.max, window.innerWidth - PAGE_ROOM));
@@ -1779,24 +1785,33 @@
 
   // saveSide keeps the width shown, when it changed. A save that fails
   // leaves the width as it is for this window and is tried again at the
-  // next release: the window has no words for it.
+  // next release, also of the same width: the window has no words for it.
   function saveSide() {
     sideW.want = sideW.shown;
-    if (sideW.shown === sideW.saved) {
+    if (sideW.shown === sideW.saved && !sideW.failed) {
       return;
     }
-    var was = sideW.saved;
     sideW.saved = sideW.shown;
+    sideW.failed = false;
     call("saveSettings", { sideWidth: sideW.shown }).then(function (result) {
       setSettings(result);
     }, function () {
-      sideW.saved = was;
+      sideW.failed = true;
     });
+  }
+
+  // While a drag runs the whole document has the resize cursor and selects
+  // no text; dragStyle(false) gives both back.
+  function dragStyle(on) {
+    var s = document.documentElement.style;
+    s.cursor = on ? "col-resize" : "";
+    s.userSelect = on ? "none" : "";
   }
 
   if (sideGrip) {
     var dragFrom = 0;
     var dragWidth = 0;
+    var dragWant = 0;
     sideGrip.addEventListener("pointerdown", function (e) {
       if (e.button !== 0) {
         return;
@@ -1804,8 +1819,10 @@
       e.preventDefault();
       sideGrip.setPointerCapture(e.pointerId);
       sideW.dragging = true;
+      dragStyle(true);
       dragFrom = e.clientX;
       dragWidth = sideW.shown;
+      dragWant = sideW.want;
     });
     sideGrip.addEventListener("pointermove", function (e) {
       if (!sideW.dragging) {
@@ -1819,17 +1836,34 @@
         return;
       }
       sideW.dragging = false;
+      dragStyle(false);
       saveSide();
     };
     sideGrip.addEventListener("pointerup", endDrag);
     sideGrip.addEventListener("pointercancel", endDrag);
     sideGrip.addEventListener("lostpointercapture", endDrag);
+    // Escape during a drag puts back the width it started from and saves
+    // nothing, as in VS Code.
+    window.addEventListener("keydown", function (e) {
+      if (!sideW.dragging || e.key !== "Escape") {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      sideW.dragging = false;
+      dragStyle(false);
+      sideW.want = dragWant;
+      showSide();
+    }, true);
     sideGrip.addEventListener("dblclick", function () {
       sideW.want = sideW.def;
       showSide();
       saveSide();
     });
     sideGrip.addEventListener("keydown", function (e) {
+      if (e.ctrlKey || e.altKey || e.metaKey) {
+        return;
+      }
       var to = { ArrowLeft: sideW.shown - SIDE_STEP, ArrowRight: sideW.shown + SIDE_STEP, Home: sideW.min, End: sideMax() }[e.key];
       if (to === undefined) {
         return;
@@ -1840,6 +1874,12 @@
     });
     sideGrip.addEventListener("keyup", function (e) {
       if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Home" || e.key === "End") {
+        saveSide();
+      }
+    });
+    // A width the keys changed is kept also when the focus leaves first.
+    sideGrip.addEventListener("blur", function () {
+      if (!sideW.dragging) {
         saveSide();
       }
     });

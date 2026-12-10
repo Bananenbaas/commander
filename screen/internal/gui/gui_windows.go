@@ -497,7 +497,7 @@ func (w *window) fromPage(msg string) {
 func (w *window) serve(req *edge.ICoreWebView2WebResourceRequest, args *edge.ICoreWebView2WebResourceRequestedEventArgs) {
 	status, ctype, body := 403, textPlain, []byte("forbidden")
 	if uri, err := req.GetUri(); err == nil {
-		status, ctype, body = Resource(uri)
+		status, ctype, body = pageResource(uri, w.opts.SideWidth)
 	}
 	// A request left unanswered would go to the network: fail closed.
 	resp, err := newResponse(w.wv.Environment(), body, status, reasonPhrase(status), responseHeaders(ctype))

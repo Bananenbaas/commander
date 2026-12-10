@@ -475,6 +475,45 @@ func TestSidebarWidth(t *testing.T) {
 	if !strings.Contains(keys, "ArrowLeft: sideW.shown - SIDE_STEP, ArrowRight: sideW.shown + SIDE_STEP, Home: sideW.min, End: sideMax()") {
 		t.Errorf("the separator's keys %q", keys)
 	}
+	// Ctrl, Alt and Meta with a key are left to whoever else takes them.
+	if !strings.Contains(keys, "if (e.ctrlKey || e.altKey || e.metaKey) {\n        return;\n      }") {
+		t.Errorf("the separator's keys do not skip Ctrl, Alt and Meta: %q", keys)
+	}
+	// The width the page starts from is start.css's, there before any call.
+	if !strings.Contains(js, `var startSide = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--side-w"), 10);`) {
+		t.Error("app.js does not start from the width start.css sets")
+	}
+	// During a drag the document selects no text and has the resize cursor,
+	// until the drag ends.
+	for _, want := range []string{
+		`s.cursor = on ? "col-resize" : "";`,
+		`s.userSelect = on ? "none" : "";`,
+		"sideW.dragging = true;\n      dragStyle(true);",
+		"sideW.dragging = false;\n      dragStyle(false);\n      saveSide();",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	// Escape ends a drag at the width it started from, without a save.
+	esc := regexp.MustCompile(`(?s)window\.addEventListener\("keydown", function \(e\) \{\n      if \(!sideW\.dragging \|\| e\.key !== "Escape"\) \{.*?\n    \}, true\);`).FindString(js)
+	if esc == "" || !strings.Contains(esc, "sideW.want = dragWant;") || !strings.Contains(esc, "dragStyle(false);") {
+		t.Errorf("app.js has no Escape that puts the drag's start back: %q", esc)
+	}
+	if strings.Contains(esc, "saveSide") || strings.Contains(esc, "saveSettings") {
+		t.Errorf("Escape saves the width: %q", esc)
+	}
+	// Leaving the separator keeps what the keys did; a failed save is tried
+	// again at the next release, also of the same width.
+	blur := regexp.MustCompile(`(?s)sideGrip\.addEventListener\("blur", function \(\) \{.*?\n    \}\);`).FindString(js)
+	if !strings.Contains(blur, "saveSide();") {
+		t.Errorf("the separator does not save when it loses the focus: %q", blur)
+	}
+	for _, want := range []string{"if (sideW.shown === sideW.saved && !sideW.failed) {", "sideW.failed = true;"} {
+		if !strings.Contains(js, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
 }
 
 // TestSidebarMarkLook keeps the three marks apart by shape, in colors of
