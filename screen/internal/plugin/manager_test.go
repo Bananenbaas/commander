@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"image/color"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -473,6 +474,131 @@ func TestLogLimit(t *testing.T) {
 	}
 	if lg2.count("lim: tick") != 60 || lg2.count("dropped") != 0 {
 		t.Errorf("a normal rate lost lines:\n%s", lg2)
+	}
+}
+
+// TestErrorOutputLimit: standard error gets the same limit as `log`
+// messages, with its own count, and a plugin that floods it is not blocked.
+func TestErrorOutputLimit(t *testing.T) {
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	m, p, lg := limitPlug(t, &clock)
+	flood := func(n int) {
+		var b strings.Builder
+		for i := 0; i < n; i++ {
+			fmt.Fprintf(&b, "err %d\n", i)
+		}
+		m.readErr(p, strings.NewReader(b.String()))
+	}
+	// The reader ends after 100 lines: all are kept, nothing is dropped.
+	flood(logMax)
+	if n := lg.count("(error output): err "); n != logMax {
+		t.Errorf("%d lines kept, want %d", n, logMax)
+	}
+	if lg.count("dropped") != 0 {
+		t.Errorf("a dropped line without drops:\n%s", lg)
+	}
+	// The same window: the 101st and later are dropped, one line at the end.
+	flood(50)
+	if n := lg.count("(error output): err "); n != logMax {
+		t.Errorf("%d lines kept, want %d", n, logMax)
+	}
+	if n := lg.count("plugin lim: 50 standard error lines dropped (more than 100 in 10s)"); n != 1 {
+		t.Errorf("%d dropped lines, want 1:\n%s", n, lg)
+	}
+	// `log` messages have their own allowance, and the other way round.
+	for i := 0; i < 1000; i++ {
+		m.handle(p, []byte(fmt.Sprintf(`{"log":"msg %d"}`, i)))
+	}
+	if n := lg.count("lim: msg "); n != logMax {
+		t.Errorf("%d log messages kept, want %d", n, logMax)
+	}
+	flood(10)
+	if n := lg.count("(error output): err "); n != logMax {
+		t.Errorf("standard error was not over its limit yet: %d", n)
+	}
+	// A new window allows lines again. What the old window dropped was
+	// already reported when the earlier reader reached the end of its pipe.
+	clock = clock.Add(logWindow)
+	m.readErr(p, strings.NewReader("fresh 1\n"+strings.Repeat("more\n", 200)))
+	if n := lg.count("(error output): fresh 1"); n != 1 {
+		t.Errorf("the new window did not start:\n%s", lg)
+	}
+	if n := lg.count("10 standard error lines dropped"); n != 1 {
+		t.Errorf("%d dropped lines for the old window, want 1:\n%s", n, lg)
+	}
+	if n := lg.count("101 standard error lines dropped"); n != 1 {
+		t.Errorf("the new window's drops were not counted once:\n%s", lg)
+	}
+	// Log messages, now over their limit, do not use up standard error.
+	clock = clock.Add(logWindow)
+	m.readErr(p, strings.NewReader("last\n"))
+	if n := lg.count("(error output): last"); n != 1 {
+		t.Errorf("standard error blocked by log messages:\n%s", lg)
+	}
+	// The line about the drops comes at the moment the window ends, while
+	// the pipe is still open.
+	m2, p2, lg2 := limitPlug(t, &clock)
+	// The clock moves on after logMax+7 lines have asked for it, so the
+	// moment does not depend on how fast the reader is.
+	var cmu sync.Mutex
+	asked := 0
+	base := clock
+	m2.o.Now = func() time.Time {
+		cmu.Lock()
+		defer cmu.Unlock()
+		asked++
+		if asked > logMax+7 {
+			return base.Add(logWindow)
+		}
+		return base
+	}
+	pr, pw := io.Pipe()
+	done := make(chan struct{})
+	go func() {
+		m2.readErr(p2, pr)
+		close(done)
+	}()
+	for i := 0; i < logMax+7; i++ {
+		fmt.Fprintf(pw, "e %d\n", i)
+	}
+	fmt.Fprintln(pw, "after")
+	waitFor(t, "the dropped line", lg2, func() bool { return lg2.count("7 standard error lines dropped") == 1 })
+	pw.Close()
+	<-done
+	if n := lg2.count("(error output): after"); n != 1 {
+		t.Errorf("the line of the new window is missing:\n%s", lg2)
+	}
+	if lg2.count("dropped") != 1 {
+		t.Errorf("more than one dropped line:\n%s", lg2)
+	}
+}
+
+// TestErrorOutputFlood: a plugin that writes 10000 lines to standard error
+// at once is not blocked and ends normally; the log gets the first logMax
+// and one line with the rest.
+func TestErrorOutputFlood(t *testing.T) {
+	frozen := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	o := Options{RestartWait: time.Hour, Now: func() time.Time { return frozen }}
+	_, lg := start(t, fakeDir(t, "noisy", true), o)
+	waitFor(t, "the dropped line", lg, func() bool { return lg.count("9900 standard error lines dropped") == 1 })
+	waitFor(t, "its end", lg, func() bool { return lg.count("plugin fake: ended") >= 1 })
+	if n := lg.count("(error output): noise "); n != logMax {
+		t.Errorf("%d lines kept, want %d", n, logMax)
+	}
+}
+
+// TestErrorOutputTooLong: a standard error line over MaxLine stops the
+// reading of the log, one line says so, and the plugin is still drained and
+// ends normally.
+func TestErrorOutputTooLong(t *testing.T) {
+	o := Options{RestartWait: time.Hour}
+	_, lg := start(t, fakeDir(t, "longerr", true), o)
+	waitFor(t, "its end", lg, func() bool { return lg.count("plugin fake: ended") >= 1 })
+	if n := lg.count("a standard error line was longer than"); n != 1 {
+		t.Errorf("%d too-long lines in the log, want 1:\n%s", n, lg)
+	}
+	if lg.count("(error output): after") != 0 {
+		t.Errorf("a line after the long one was logged:\n%s", lg)
 	}
 }
 
