@@ -15,7 +15,8 @@ var pluginTexts = map[string][]string{
 		`No plugins found. A plugin is a folder in plugins\ in the configuration folder.`,
 		"On", "Off",
 		`Switch on the plugin "`,
-		`"? It is a program that runs on this PC with your rights, started by Commander. Only switch on plugins you trust.`,
+		`"?`,
+		`It is a program that runs on this PC with your rights, started by Commander. Only switch on plugins you trust.`,
 		"Switch on", "Cancel",
 	},
 	"buttons.js": {
@@ -82,6 +83,7 @@ func TestPluginsReachTheEditors(t *testing.T) {
 			"atRest: atRest, plugins: plugins",
 			"plugins: plugins\n",
 			"if (!p.on && !p.asked) {",
+			"askPlugin(p, name, sw);",
 			"setPlugin(p, true, true);",
 			`call("plugins")`,
 		},
@@ -104,5 +106,47 @@ func TestPluginsReachTheEditors(t *testing.T) {
 				t.Errorf("%s lacks %s", file, want)
 			}
 		}
+	}
+}
+
+// TestPluginQuestionDialog: the question before a plugin is switched on is
+// the ask dialog over the window (the work dialog's look), not a block in
+// the plugin's tile: its first sentence is the title, the two after it the
+// body that describes the dialog. The switch stays off until Switch on, and
+// the focus goes back to the switch when the dialog closes.
+func TestPluginQuestionDialog(t *testing.T) {
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"return \"Switch on the plugin \\\"\" + name + \"\\\"?\";",
+		"pluginAskDlg = window.CommanderGames.askDialog(el);",
+		"pluginAskDlg.open(pluginQuestion(name), \"Switch on\", back, function () {\n      setPlugin(p, true, true);\n    }, PLUGIN_QUESTION_MORE);",
+		"askPlugin(p, name, sw);\n          return;",
+		`sw.setAttribute("aria-checked", p.on ? "true" : "false");`,
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	for _, gone := range []string{"pluginAsk:", "app.pluginAsk"} {
+		if strings.Contains(app, gone) {
+			t.Errorf("app.js still asks in the plugin's tile: %s", gone)
+		}
+	}
+	games := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")
+	dlg := games[strings.Index(games, "function createAskDialog(el) {"):]
+	dlg = dlg[:strings.Index(dlg, "\n  }\n")]
+	for _, want := range []string{
+		`var body = el("p", "work-note");`,
+		"body.hidden = !more;",
+		`dlg.setAttribute("aria-describedby", body.id);`,
+		`dlg.removeAttribute("aria-describedby");`,
+		"dlg.appendChild(question);\n    dlg.appendChild(body);\n    dlg.appendChild(row);",
+	} {
+		if !strings.Contains(dlg, want) {
+			t.Errorf("the ask dialog lacks %s", want)
+		}
+	}
+	if !strings.Contains(games, "askDialog: createAskDialog") {
+		t.Error("games.js does not offer the ask dialog to the window")
 	}
 }

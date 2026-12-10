@@ -455,7 +455,9 @@
   // action's own wording on its first button and Cancel. The focus starts
   // on Cancel and stays in the dialog; Escape or Cancel closes it without a
   // change. The focus then goes back to the control that opened it, which
-  // reads "Put on the {device}" once the game profile is taken off.
+  // reads "Put on the {device}" once the game profile is taken off. The
+  // question before a plugin is switched on is the same dialog, with the
+  // sentences after its question under it, in the work dialog's note.
   function createAskDialog(el) {
     dialogs += 1;
     var key = "gask-" + dialogs;
@@ -465,6 +467,9 @@
     var question = el("h2", "work-title");
     question.id = key + "-q";
     dlg.setAttribute("aria-labelledby", question.id);
+    var body = el("p", "work-note");
+    body.id = key + "-b";
+    body.hidden = true;
     var row = el("div", "row bacts");
     var goBtn = el("button", "btn primary", "");
     goBtn.type = "button";
@@ -473,19 +478,28 @@
     row.appendChild(goBtn);
     row.appendChild(cancelBtn);
     dlg.appendChild(question);
+    dlg.appendChild(body);
     dlg.appendChild(row);
     document.body.appendChild(dlg);
 
     var ask = null; // {back, onGo} while the dialog is open
 
     // open asks text; goText is the first button's wording. onGo makes the
-    // change; back gets the focus when the dialog closes.
-    function open(text, goText, back, onGo) {
+    // change; back gets the focus when the dialog closes. more, if given, is
+    // what the question says after it, and describes the dialog.
+    function open(text, goText, back, onGo, more) {
       if (dlg.open) {
         return;
       }
       ask = { back: back, onGo: onGo };
       question.textContent = text;
+      body.textContent = more || "";
+      body.hidden = !more;
+      if (more) {
+        dlg.setAttribute("aria-describedby", body.id);
+      } else {
+        dlg.removeAttribute("aria-describedby");
+      }
       goBtn.textContent = goText;
       dlg.showModal();
       cancelBtn.focus();
@@ -1546,5 +1560,5 @@
     };
   }
 
-  window.CommanderGames = { create: create, logic: logic, deleteDialog: createDeleteDialog };
+  window.CommanderGames = { create: create, logic: logic, deleteDialog: createDeleteDialog, askDialog: createAskDialog };
 })();

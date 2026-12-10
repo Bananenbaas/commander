@@ -86,6 +86,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   opens the page on GitHub for a new issue in the browser.
 
 ### Changed
+- Settings, Plugins: the question before a plugin is switched on opens as
+  a dialog over the window, so the plugin tiles keep their size and place.
 - The sidebar: a device's row shows a mark before its name and no words
   beside it. A green dot: the device works. A ring: it is not in use or not
   connected. A warning triangle, which pulses three times when it appears:

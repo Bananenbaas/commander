@@ -39,7 +39,6 @@
     lost: false, // a call failed because the connection to Commander is gone
     mouseWork: false, // a call of the mouse page that writes to the mouse runs
     workSilent: "", // the line after the work dialog gave up waiting for a state
-    pluginAsk: "", // the plugin whose question shows in Settings
     deviceAsk: "", // the device whose switch-off question shows in Settings
     started: false // the first state and settings answers are in
   };
@@ -3272,8 +3271,25 @@
   // The texts of the Plugins section, as approved in docs/design/plugins.md.
   var NO_PLUGINS = "No plugins found. A plugin is a folder in plugins\\ in the configuration folder.";
 
+  // The question before a plugin is switched on: its first sentence is the
+  // dialog's title, the two after it its body.
   function pluginQuestion(name) {
-    return "Switch on the plugin \"" + name + "\"? It is a program that runs on this PC with your rights, started by Commander. Only switch on plugins you trust.";
+    return "Switch on the plugin \"" + name + "\"?";
+  }
+
+  var PLUGIN_QUESTION_MORE = "It is a program that runs on this PC with your rights, started by Commander. Only switch on plugins you trust.";
+
+  // pluginAskDlg is the dialog over the window that asks the question, made
+  // the first time it is needed; the tiles stay as they are.
+  var pluginAskDlg = null;
+
+  function askPlugin(p, name, back) {
+    if (!pluginAskDlg) {
+      pluginAskDlg = window.CommanderGames.askDialog(el);
+    }
+    pluginAskDlg.open(pluginQuestion(name), "Switch on", back, function () {
+      setPlugin(p, true, true);
+    }, PLUGIN_QUESTION_MORE);
   }
 
   // setPlugin switches the plugin on or off; answered says the user
@@ -3322,15 +3338,9 @@
           return;
         }
         if (!p.on && !p.asked) {
-          app.pluginAsk = p.id;
-          render();
-          var cancel = document.querySelector('[data-key="pluginAsk:cancel"]');
-          if (cancel) {
-            cancel.focus();
-          }
+          askPlugin(p, name, sw);
           return;
         }
-        app.pluginAsk = "";
         setPlugin(p, !p.on, false);
       });
       row.appendChild(el("span", "plugin-name", name));
@@ -3339,31 +3349,6 @@
       f.appendChild(el("p", "note", str(p.status)));
       if (str(p.log)) {
         f.appendChild(el("p", "note muted plugin-log", p.log));
-      }
-      if (app.pluginAsk === p.id && !p.on) {
-        var ask = el("div", "banner ask");
-        ask.setAttribute("role", "group");
-        ask.setAttribute("aria-label", name);
-        var q = el("p", "", pluginQuestion(name));
-        q.setAttribute("role", "alert");
-        var acts = el("div", "row");
-        var go = button("pluginAsk:go", "btn primary", "Switch on", "Switch on", function () {
-          app.pluginAsk = "";
-          setPlugin(p, true, true);
-        });
-        var keep = button("pluginAsk:cancel", "btn", "Cancel", "Cancel", function () {
-          app.pluginAsk = "";
-          render();
-          var back = document.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]');
-          if (back) {
-            back.focus();
-          }
-        });
-        acts.appendChild(go);
-        acts.appendChild(keep);
-        ask.appendChild(q);
-        ask.appendChild(acts);
-        f.appendChild(ask);
       }
       f.appendChild(noteLine(key));
       card.appendChild(f);
