@@ -94,6 +94,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   hover. A KB7 that does not respond is now worded "KB7 not responding" in
   the window, the tray tooltip and the notification, which also says to
   close the menu on the KB7's screen first.
+- The sidebar has a foot under the status: GitHub's mark, which opens
+  Commander's page on GitHub in the browser, and Commander's version, with
+  "update ready" beside it while an update is on offer. The version is no
+  longer beside Updates, where it was cut off. A version that does not fit
+  is cut, and shows whole on hover.
 - Settings shows one group at a time, in tabs as on the device pages:
   General, Devices, Game profiles, Plugins, and Logging & Files. General
   holds the cards General and Theme and, under them, the card

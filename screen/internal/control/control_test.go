@@ -625,6 +625,26 @@ func TestOpenHelp(t *testing.T) {
 	}
 }
 
+// TestOpenProject keeps the GitHub mark in the foot of the window's
+// sidebar: the openProject call opens ProjectURL through Deps.Open, and an
+// address in the arguments changes nothing.
+func TestOpenProject(t *testing.T) {
+	if ProjectURL != "https://github.com/Bananenbaas/commander" {
+		t.Fatalf("ProjectURL is %q", ProjectURL)
+	}
+	f := &fake{}
+	s := newService(t, f.deps(writeFolder(t)))
+	for _, args := range []string{``, `{"url":"https://example.com"}`} {
+		v, err := s.Handle(context.Background(), "openProject", json.RawMessage(args))
+		if err != nil || v != nil {
+			t.Errorf("openProject %s: %v %v", args, v, err)
+		}
+	}
+	if len(f.opened) != 2 || f.opened[0] != ProjectURL || f.opened[1] != ProjectURL {
+		t.Errorf("opened %v, want ProjectURL twice", f.opened)
+	}
+}
+
 // TestHelpURLOnce keeps the address of Help in one place in Go: HelpURL,
 // which the window's row and the tray's item both open.
 func TestHelpURLOnce(t *testing.T) {

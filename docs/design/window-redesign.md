@@ -952,8 +952,8 @@ Every row of the sidebar (the game profiles, "+ New", the devices,
 Settings, Updates, Help) has one 16 px column before its name, 10 px from
 the row's edge, so every name starts 36 px into its row, at the same x in
 every group. "+ New" has its plus in that column; a device has its mark
-there; the other rows leave it empty for now. "active" and the version stay
-beside their names.
+there; the other rows leave it empty for now. "active" stays beside its
+name; the version moved to the sidebar's foot (step 2).
 
 A device's row has its name and its mark, and no words beside it. The mark
 follows one rule for every device, decided in `app.js` from the state's
@@ -1017,6 +1017,28 @@ x 256 (the sidebar ends at 244) to at most 598. Contrast against the row
 light; ring 7.5 (5.7), 7.8 (6.4); triangle 8.4 (6.5), 4.9 (5.3); the
 triangle at its error color 5.9 (4.5), 5.6 (6.1); the popover's text 15.2
 and 18.2.
+
+### The sidebar, step 2: the foot
+
+Under the status, at the bottom of the sidebar, is its foot: one line
+with GitHub's mark (the Octicons mark-github path) in the column of the
+marks, Commander's version where the names start, and "update ready" in
+`--warm` beside it while an update is on offer (the `update` answer has
+`available`). The version left the Updates row. The mark is a 24 px
+button around the 16 px column, named "Commander on GitHub", with the
+focus ring inside it; it takes `--text-muted`, and `--text` under the
+pointer. Its click makes the `openProject` call, and Commander opens
+`ProjectURL` (`internal/control`) through `Deps.Open`: the window names no
+address. The foot's nodes are made once, so a redraw keeps the focus on
+the mark. What does not fit is cut with an ellipsis, the version first,
+and the title has it whole; the foot sets no width.
+
+Measured on renderings in both themes at 900 x 760 and 1600 x 760: the
+mark's 16 px at x 35 to 51, centered on the column's axis (x 43) as the
+marks of the rows; the version at x 61, as every name. Contrast against
+the sidebar: the mark and the version 7.4 dark, 7.8 light; "update ready"
+8.4 dark, 4.9 light. With the sidebar at 232 px, "v0.3.0-beta.0.18"
+beside "update ready" is cut to "v0.3.0-beta…".
 
 ## Left open
 

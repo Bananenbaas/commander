@@ -267,6 +267,68 @@ func TestSidebarPopover(t *testing.T) {
 	}
 }
 
+// TestSidebarFoot keeps the foot of the sidebar: under the status, GitHub's
+// mark as a button named "Commander on GitHub" that makes only the
+// openProject call (Commander has the address; the page names none), the
+// version, which left the Updates row, and "update ready" beside it while
+// an update is on offer. Its nodes are made once, so a redraw keeps the
+// focus, and what does not fit is cut, with the whole text in its title.
+func TestSidebarFoot(t *testing.T) {
+	html := page(t, "index.html")
+	status := strings.Index(html, `<div class="runstate" role="status">`)
+	foot := strings.Index(html, `<div class="side-foot" id="foot"></div>`)
+	if status < 0 || foot < status || foot > strings.Index(html, "</aside>") {
+		t.Error("index.html has no foot under the status at the end of the sidebar")
+	}
+	for _, text := range []string{"update ready", "Commander on GitHub"} {
+		if got := literals(t, "app.js", text); got != 1 {
+			t.Errorf("app.js has the text %q %d times, want 1", text, got)
+		}
+	}
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
+		`var footLink = el("button", "foot-link");`,
+		`footLink.setAttribute("aria-label", "Commander on GitHub");`,
+		`call("openProject").then(null, function () {});`,
+		`footUpdate.title = UPDATE_READY;`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	if got := strings.Count(js, `call("openProject")`); got != 1 {
+		t.Errorf("app.js makes the openProject call %d times, want 1", got)
+	}
+	fn := sidebarFunc(t, js, "renderFoot")
+	for _, want := range []string{
+		"footVersion.textContent = version;",
+		"footVersion.title = version;",
+		"var offer = !!(app.update && str(app.update.available));",
+	} {
+		if !strings.Contains(fn, want) {
+			t.Errorf("renderFoot lacks %s", want)
+		}
+	}
+	for _, bad := range []string{"el(", "replaceChildren", "innerHTML"} {
+		if strings.Contains(fn, bad) {
+			t.Errorf("renderFoot makes its nodes anew: %s", bad)
+		}
+	}
+	if strings.Contains(sidebarFunc(t, js, "renderNav"), "st.version") {
+		t.Error("renderNav still shows the version in a row")
+	}
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	cut := regexp.MustCompile(`(?s)\n\.foot-version,\n\.foot-update \{.*?\}`).FindString(css)
+	for _, want := range []string{"min-width: 0;", "overflow: hidden;", "text-overflow: ellipsis;", "white-space: nowrap;"} {
+		if !strings.Contains(cut, want) {
+			t.Errorf(".foot-version, .foot-update %q lacks %s", cut, want)
+		}
+	}
+	if strings.Contains(regexp.MustCompile(`(?s)\n\.side-foot \{.*?\}`).FindString(css), "\n  width:") {
+		t.Error(".side-foot sets a width")
+	}
+}
+
 // TestSidebarMarkLook keeps the three marks apart by shape, in colors of
 // the window, and the triangle's three pulses in CSS, which a redraw goes
 // on with and which users who asked Windows for less motion do not get.

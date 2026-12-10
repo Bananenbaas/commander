@@ -163,7 +163,7 @@ button[aria-disabled="true"] { cursor: default; }
 
 /* The shell: the sidebar and the page. The sidebar is a panel of its own
    with the mark on top, the pages in the middle, which scroll when they do
-   not fit, and Commander's status at its foot. */
+   not fit, and Commander's status and version at its foot. */
 
 .body {
   flex: 1 1 auto;
@@ -244,6 +244,56 @@ button[aria-disabled="true"] { cursor: default; }
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 25%, transparent);
 }
 
+/* The foot under the status: GitHub's mark in the column of the marks,
+   Commander's version where the names start, and "update ready" beside it.
+   What does not fit is cut with an ellipsis; the title has it whole. */
+.side-foot {
+  flex: 0 0 auto;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  min-height: 32px;
+  margin: var(--s1) var(--s3) 0;
+  padding: 0 0 0 36px;
+  font-size: var(--t-note);
+  color: var(--text-muted);
+}
+
+.foot-link {
+  position: absolute;
+  left: 6px;
+  top: calc(50% - 12px);
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-ctl);
+  color: var(--text-muted);
+}
+
+.foot-link:hover { color: var(--text); }
+.foot-link:focus-visible { outline-offset: -2px; }
+.foot-link svg { display: block; }
+
+.foot-version,
+.foot-update {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The version gives way first: its title has it whole. */
+.foot-update {
+  flex-shrink: 0;
+  max-width: 100%;
+  color: var(--warm);
+}
+
 /* The pages in the sidebar */
 
 .nav {
@@ -263,7 +313,7 @@ button[aria-disabled="true"] { cursor: default; }
 .nav h2:first-child { margin-top: 0; }
 
 /* A row of the sidebar is one line: the column for a mark, the name, and
-   beside it a short word ("active", the version). What does not fit is cut
+   beside it a short word ("active"). What does not fit is cut
    with an ellipsis; the title has it whole. */
 .nav-item {
   position: relative;

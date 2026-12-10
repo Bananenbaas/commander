@@ -23,9 +23,10 @@ func TestHelpRow(t *testing.T) {
 	for _, want := range []string{
 		`kids.push(el("h2", "", "Commander"));`,
 		`kids.push(navItem("settings", "Settings", ""));`,
-		`kids.push(navItem("updates", "Updates", str(st.version)));`,
+		`kids.push(navItem("updates", "Updates", ""));`,
 		`kids.push(helpItem());`,
 		`replaceNav(kids);`,
+		`renderFoot();`,
 	} {
 		i := strings.Index(nav[at:], want)
 		if i < 0 {

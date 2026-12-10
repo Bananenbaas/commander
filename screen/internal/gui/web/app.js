@@ -1585,9 +1585,10 @@
 
     kids.push(el("h2", "", "Commander"));
     kids.push(navItem("settings", "Settings", ""));
-    kids.push(navItem("updates", "Updates", str(st.version)));
+    kids.push(navItem("updates", "Updates", ""));
     kids.push(helpItem());
     replaceNav(kids);
+    renderFoot();
   }
 
   // drawNavStatus brings the KB7's popover and the state's words in its row
@@ -1608,6 +1609,48 @@
     row.tipSaid.textContent = spoken(row.tipName, mark.lines[0]);
     if (tipKey === "nav:kb7" && !tip.hidden) {
       showTip(row);
+    }
+  }
+
+  // The foot of the sidebar: GitHub's mark in the column of the marks, which
+  // opens Commander's page on GitHub (the openProject call; Commander has
+  // the address), and Commander's version where the names start, with
+  // "update ready" beside it while an update is on offer. What does not fit
+  // is cut, and its title has it whole. Its nodes are made once, so a
+  // redraw keeps the focus on the mark.
+  var GITHUB_MARK = "M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z";
+  var UPDATE_READY = "update ready";
+  var foot = document.getElementById("foot");
+  var footLink = el("button", "foot-link");
+  footLink.type = "button";
+  footLink.setAttribute("aria-label", "Commander on GitHub");
+  footLink.setAttribute("data-key", "foot:github");
+  footLink.appendChild(markSvg()).appendChild(svgEl("path", { d: GITHUB_MARK, fill: "currentColor" }));
+  footLink.addEventListener("click", function () {
+    call("openProject").then(null, function () {});
+  });
+  var footVersion = el("span", "foot-version");
+  var footUpdate = el("span", "foot-update", UPDATE_READY);
+  footUpdate.title = UPDATE_READY;
+  if (foot) {
+    foot.appendChild(footLink);
+    foot.appendChild(footVersion);
+  }
+
+  function renderFoot() {
+    if (!foot) {
+      return;
+    }
+    var version = str((app.state || {}).version);
+    if (footVersion.textContent !== version) {
+      footVersion.textContent = version;
+      footVersion.title = version;
+    }
+    var offer = !!(app.update && str(app.update.available));
+    if (offer && !footUpdate.isConnected) {
+      foot.appendChild(footUpdate);
+    } else if (!offer && footUpdate.isConnected) {
+      footUpdate.remove();
     }
   }
   // Pages

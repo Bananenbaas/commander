@@ -46,6 +46,10 @@ const eventBuffer = 16
 // of a new issue on GitHub, until Commander has a help page of its own.
 const HelpURL = "https://github.com/Bananenbaas/commander/issues/new/choose"
 
+// ProjectURL is what the GitHub mark in the foot of the window's sidebar
+// opens in the browser (the openProject call): Commander's page on GitHub.
+const ProjectURL = "https://github.com/Bananenbaas/commander"
+
 // Deps is what Commander supplies. All fields are called from the bridge's
 // goroutines, also concurrently.
 type Deps struct {
@@ -1245,6 +1249,12 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		// The window names no address: Help opens HelpURL only.
 		if err := s.d.Open(HelpURL); err != nil {
 			return nil, fmt.Errorf("openHelp: %w", err)
+		}
+		return nil, nil
+	case "openProject":
+		// The window names no address: the GitHub mark opens ProjectURL only.
+		if err := s.d.Open(ProjectURL); err != nil {
+			return nil, fmt.Errorf("openProject: %w", err)
 		}
 		return nil, nil
 	}
