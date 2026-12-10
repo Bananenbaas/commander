@@ -134,11 +134,19 @@ func TestRedactLeftBoundary(t *testing.T) {
 		{"x=\"" + home + "\"\n", "x=\"" + homeToken + "\"\n"},
 		{"(" + home + ")\n", "(" + homeToken + ")\n"},
 		{"file://" + pre + fwd + "/x\n", "file://" + pre + homeToken + "/x\n"},
-		{"a" + home + sep + "x\n", "a" + home + sep + "x\n"},
-		{"7" + home + sep + "x\n", "7" + home + sep + "x\n"},
-		{"." + home + sep + "x\n", "." + home + sep + "x\n"},
-		{"_" + home + sep + "x\n", "_" + home + sep + "x\n"},
-		{"-" + home + sep + "x\n", "-" + home + sep + "x\n"},
+	}
+	// What stands before the folder decides only outside Windows (see
+	// startsFolder).
+	for _, pre := range []string{"a", "7", ".", "_", "-", "x-", "opt."} {
+		in := pre + home + sep + "x\n"
+		want := in
+		if homeFoldsCase {
+			want = pre + homeToken + sep + "x\n"
+		}
+		cases = append(cases, struct{ in, want string }{in, want})
+	}
+	if !homeFoldsCase {
+		cases = append(cases, struct{ in, want string }{"dir=/home/ann/x and :/home/ann and ,/home/ann\n", "dir=~/x and :~ and ,~\n"})
 	}
 	if homeFoldsCase {
 		cases = append(cases, struct{ in, want string }{"\\\\?\\" + home + "\\x\n", "\\\\?\\" + homeToken + "\\x\n"})

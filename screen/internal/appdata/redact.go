@@ -118,10 +118,16 @@ func endsFolder(s []byte, j int) bool {
 	return isSep(rune(b))
 }
 
-// startsFolder reports whether a folder may start at s[i]: at the start of
-// the line or after a byte that cannot be the end of a longer name.
+// startsFolder reports whether a folder may start at s[i]. On Windows it
+// always may: the folder starts with a drive letter and a colon, which is
+// never the continuation of a longer path, so it is replaced whatever
+// stands before it. Elsewhere it starts with "/", which can continue a
+// longer path: a match right after a letter, a digit, ".", "_" or "-" is
+// refused (so /var/root is not taken for the home /root, which would
+// corrupt it). That leaves -I/home/ann unreplaced there; this is accepted,
+// because the other choice damages longer paths.
 func startsFolder(s []byte, i int) bool {
-	if i == 0 {
+	if homeFoldsCase || i == 0 {
 		return true
 	}
 	b := s[i-1]
