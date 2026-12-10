@@ -479,6 +479,23 @@ func (s *Service) Show() {
 	}
 }
 
+// UpdateFound queues an "update" event with what the update call answers
+// now: a check found an update, and the window shows it without asking.
+func (s *Service) UpdateFound() {
+	s.mu.Lock()
+	closed := s.closed
+	s.mu.Unlock()
+	if closed {
+		return
+	}
+	data, err := json.Marshal(s.update())
+	if err != nil {
+		s.logf("control: update event: %v", err)
+		return
+	}
+	s.push(bridge.Message{Event: "update", Data: data})
+}
+
 // push queues m; when the queue is full the oldest event is dropped.
 func (s *Service) push(m bridge.Message) {
 	s.qmu.Lock()

@@ -689,6 +689,29 @@ func TestShowEvent(t *testing.T) {
 	}
 }
 
+// TestUpdateFoundEvent checks that an update found in the background
+// reaches the window as an "update" event with what the update call answers.
+func TestUpdateFoundEvent(t *testing.T) {
+	f := &fake{tag: "v2.0.0", url: "https://example.invalid/r"}
+	s := newService(t, f.deps(writeFolder(t)))
+	s.UpdateFound()
+	select {
+	case msg := <-s.Events():
+		if msg.Event != "update" {
+			t.Fatalf("event %q", msg.Event)
+		}
+		var u updateInfo
+		if err := json.Unmarshal(msg.Data, &u); err != nil {
+			t.Fatal(err)
+		}
+		if want := s.update(); u != want || u.Available != "v2.0.0" {
+			t.Errorf("update event %+v, want %+v", u, want)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("no event")
+	}
+}
+
 // TestDropEventsEmptiesTheQueue checks that events built while no window was
 // connected (a stale "show" among them) never reach the next window.
 func TestDropEventsEmptiesTheQueue(t *testing.T) {

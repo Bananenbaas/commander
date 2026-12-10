@@ -128,6 +128,31 @@ func TestManualCheckDev(t *testing.T) {
 	}
 }
 
+// TestOnOffer checks that every check that finds an update tells the
+// window's hook, the automatic one and a second find of the same version
+// included, and that a check finding none does not.
+func TestOnOffer(t *testing.T) {
+	u, _ := newTestUpdater(t, "v0.1.0-beta.1", []update.Release{beta2()}, nil)
+	n := 0
+	u.setOnOffer(func() {
+		if _, ok := u.offered(); !ok {
+			t.Error("the hook ran before the offer was set")
+		}
+		n++
+	})
+	u.check(context.Background(), false)
+	u.check(context.Background(), false)
+	if err := u.windowCheck(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if n != 3 {
+		t.Errorf("hook ran %d times, want 3", n)
+	}
+	none, _ := newTestUpdater(t, "v0.1.0-beta.2", []update.Release{beta2()}, nil)
+	none.setOnOffer(func() { t.Error("the hook ran without an update") })
+	none.check(context.Background(), false)
+}
+
 func TestCheckUpToDate(t *testing.T) {
 	older := beta1()
 	older.Tag = "v0.0.9"

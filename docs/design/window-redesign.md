@@ -1024,7 +1024,11 @@ Under the status, at the bottom of the sidebar, is its foot: one line
 with GitHub's mark (the Octicons mark-github path) in the column of the
 marks, Commander's version where the names start, and "update ready" in
 `--warm` beside it while an update is on offer (the `update` answer has
-`available`). The version left the Updates row. The mark is a 24 px
+`available`). Every check that finds an update, the automatic ones
+included, has Commander send the window the `update` event with that
+answer (`updater.setOnOffer`, `control.Service.UpdateFound`), so the foot
+and the Updates row show it without a visit to Updates. The version left
+the Updates row. The mark is a 24 px
 button around the 16 px column, named "Commander on GitHub", with the
 focus ring inside it; it takes `--text-muted`, and `--text` under the
 pointer. Its click makes the `openProject` call, and Commander opens

@@ -291,6 +291,8 @@ func TestSidebarFoot(t *testing.T) {
 		`footLink.setAttribute("aria-label", "Commander on GitHub");`,
 		`call("openProject").then(null, function () {});`,
 		`footUpdate.title = UPDATE_READY;`,
+		// An update found in the background reaches the foot and the row.
+		"if (m.event === \"update\" && m.data && typeof m.data === \"object\") {\n        setUpdate(m.data);\n        if (app.started) {\n          render();",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("app.js lacks %s", want)

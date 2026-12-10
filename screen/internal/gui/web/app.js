@@ -108,6 +108,14 @@
           syncWork();
         }
       }
+      // A check found an update, also one in the background: the foot and
+      // the Updates row show it without a visit to Updates.
+      if (m.event === "update" && m.data && typeof m.data === "object") {
+        setUpdate(m.data);
+        if (app.started) {
+          render();
+        }
+      }
       return;
     }
     if (typeof m.id !== "number" || !Object.prototype.hasOwnProperty.call(pending, m.id)) {

@@ -90,6 +90,15 @@ type updater struct {
 	hasOff  bool
 	shown   map[string]bool // versions whose balloon was shown
 	restart func() error    // set by installOffer after a good install
+	onOffer func()          // told after every check that found an update (setOnOffer)
+}
+
+// setOnOffer has f called after every check that found an update, whoever
+// asked for it, so the window learns of an update found in the background.
+func (u *updater) setOnOffer(f func()) {
+	u.mu.Lock()
+	u.onOffer = f
+	u.mu.Unlock()
 }
 
 // begin takes the one-operation guard; false means another one runs.
@@ -220,7 +229,11 @@ func (u *updater) checkOutcome(ctx context.Context, by asker) error {
 		u.shown = map[string]bool{}
 	}
 	u.shown[rel.Tag] = true
+	found := u.onOffer
 	u.mu.Unlock()
+	if found != nil {
+		found()
+	}
 	if manual || (by == askedAuto && !again) {
 		u.notify("Commander "+rel.Tag+" is available",
 			"Click here, or choose Update to "+rel.Tag+" in the menu, to install it.",
