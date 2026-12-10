@@ -72,6 +72,14 @@ func fakePlugin(args []string) int {
 			fmt.Fprintf(os.Stderr, "noise %d\n", i)
 		}
 		return 0
+	case "longerr":
+		say(out, hello)
+		out.Flush()
+		fmt.Fprintf(os.Stderr, "%s\n", strings.Repeat("x", MaxLine+10))
+		for i := 0; i < 50; i++ {
+			fmt.Fprintf(os.Stderr, "after %d\n", i)
+		}
+		return 0
 	case "deaf":
 		say(out, hello)
 		out.Flush()

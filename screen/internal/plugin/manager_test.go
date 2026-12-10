@@ -516,8 +516,8 @@ func TestErrorOutputLimit(t *testing.T) {
 	if n := lg.count("(error output): err "); n != logMax {
 		t.Errorf("standard error was not over its limit yet: %d", n)
 	}
-	// A new window allows lines again, and says what the old one dropped
-	// when the first line of the new one comes.
+	// A new window allows lines again. What the old window dropped was
+	// already reported when the earlier reader reached the end of its pipe.
 	clock = clock.Add(logWindow)
 	m.readErr(p, strings.NewReader("fresh 1\n"+strings.Repeat("more\n", 200)))
 	if n := lg.count("(error output): fresh 1"); n != 1 {
@@ -577,12 +577,28 @@ func TestErrorOutputLimit(t *testing.T) {
 // at once is not blocked and ends normally; the log gets the first logMax
 // and one line with the rest.
 func TestErrorOutputFlood(t *testing.T) {
-	o := Options{RestartWait: time.Hour}
+	frozen := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	o := Options{RestartWait: time.Hour, Now: func() time.Time { return frozen }}
 	_, lg := start(t, fakeDir(t, "noisy", true), o)
 	waitFor(t, "the dropped line", lg, func() bool { return lg.count("9900 standard error lines dropped") == 1 })
 	waitFor(t, "its end", lg, func() bool { return lg.count("plugin fake: ended") >= 1 })
 	if n := lg.count("(error output): noise "); n != logMax {
 		t.Errorf("%d lines kept, want %d", n, logMax)
+	}
+}
+
+// TestErrorOutputTooLong: a standard error line over MaxLine stops the
+// reading of the log, one line says so, and the plugin is still drained and
+// ends normally.
+func TestErrorOutputTooLong(t *testing.T) {
+	o := Options{RestartWait: time.Hour}
+	_, lg := start(t, fakeDir(t, "longerr", true), o)
+	waitFor(t, "its end", lg, func() bool { return lg.count("plugin fake: ended") >= 1 })
+	if n := lg.count("a standard error line was longer than"); n != 1 {
+		t.Errorf("%d too-long lines in the log, want 1:\n%s", n, lg)
+	}
+	if lg.count("(error output): after") != 0 {
+		t.Errorf("a line after the long one was logged:\n%s", lg)
 	}
 }
 

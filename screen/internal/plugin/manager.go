@@ -635,6 +635,10 @@ func (m *Manager) readErr(p *plug, r io.Reader) {
 			m.logf("plugin %s (error output): %s", id, t)
 		}
 	}
+	if errors.Is(sc.Err(), bufio.ErrTooLong) {
+		// Written once per run, and not counted against the limit.
+		m.logf("plugin %s: a standard error line was longer than %d bytes; the rest of its standard error in this run is not logged", id, MaxLine)
+	}
 	io.Copy(io.Discard, r)
 	m.mu.Lock()
 	n := p.errLim.dropped
