@@ -642,6 +642,8 @@
 
   var TRY_AGAIN = "Try again";
   var CLOSE = "Close";
+  // What to do when the save did not reach the KB7, under the end's sentences.
+  var SAVE_FAIL_ADVICE = "Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in.";
 
   var WORK_TITLE = "Working on the KB7";
   var WORK_IDLE = "One moment";
@@ -689,6 +691,8 @@
   var workFail = el("p", "work-fail");
   workFail.id = "work-fail";
   workFail.hidden = true;
+  var workAdvice = el("p", "work-note", SAVE_FAIL_ADVICE);
+  workAdvice.hidden = true;
   var workActs = el("div", "row work-acts");
   workActs.hidden = true;
   var workTry = el("button", "btn primary", TRY_AGAIN);
@@ -701,6 +705,7 @@
   workBox.appendChild(workLine.node);
   workBox.appendChild(workNote);
   workBox.appendChild(workFail);
+  workBox.appendChild(workAdvice);
   workBox.appendChild(workActs);
   // Escape asks a dialog to close. This one closes when the work is done.
   workBox.setAttribute("closedby", "none");
@@ -809,6 +814,7 @@
     workLine.node.hidden = fail;
     workNote.hidden = fail;
     workFail.hidden = !fail;
+    workAdvice.hidden = !fail;
     workActs.hidden = !fail;
     if (fail) {
       var text = saveFailText(kb7Name(), failWhy());
