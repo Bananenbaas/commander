@@ -510,7 +510,7 @@ func TestScrollBars(t *testing.T) {
 func TestSidebarRowsAreOneLine(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	side := regexp.MustCompile(`(?s)\n\.side \{.*?\}`).FindString(css)
-	for _, want := range []string{"flex: 0 0 232px;", "min-width: 0;"} {
+	for _, want := range []string{"flex: 0 0 var(--side-w, 232px);", "min-width: 0;"} {
 		if !strings.Contains(side, want) {
 			t.Errorf(".side %q lacks %s", side, want)
 		}

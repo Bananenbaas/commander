@@ -1005,7 +1005,8 @@ it, so the pulses go on where they were instead of starting again. On the
 row of the page shown the triangle takes `--warm-on-glow` and
 `--bad-on-glow`.
 
-The sidebar keeps 232 px: no text makes it wider (it has `min-width: 0`;
+The sidebar keeps its width (232 px, or what step 5 lets the user drag it
+to): no text makes it wider (it has `min-width: 0`;
 before, a long status pushed it past 500 px). Every row and the status at
 its foot are one line, cut with an ellipsis, with the whole text in their
 title.
@@ -1075,6 +1076,33 @@ profile no row has the bar.
 Measured from the pixels of renderings at 900 x 760: the bar against its
 row 6.96 dark and 5.35 light, on the glow of the page shown 5.42 and
 5.57, on a row under the pointer 5.41 and 4.36.
+
+### The sidebar, step 5: its width
+
+The sidebar's right edge can be dragged, in the form of the side panes of
+VS Code and Explorer: a strip of 9 px over the edge (`.side-grip`, nothing
+to see) shows the resize cursor, and the pointer drags it; a double click
+puts the default back. The strip is a `separator` (`aria-orientation`
+vertical, with `aria-valuenow`, `aria-valuemin` and `aria-valuemax`) and a
+Tab stop: its focus outline shows the keyboard's focus, the arrow keys move
+it 8 px, Home and End go to the limits. It has no accessible name yet: the
+window has no word for it.
+
+The width is between 180 px (VS Code's side bar stops at 170; the marks,
+a few letters of every name and the foot stay in view) and 480 px, and
+232 px, the width it always had, by default. The window also keeps 600 px
+for the page, so in a narrow window the width shown can be less than the
+one kept; it comes back when the window is wider. Nothing in the sidebar
+sets its width: a name, the status or the version that does not fit is
+cut with an ellipsis and has the whole text in its title.
+
+Commander keeps the width in `settings.toml` (`side_width`, through
+`appdata.SaveSideWidth`, the `saveSettings` call's `sideWidth`), and the
+`settings` answer brings it back with the limits and the default. A width
+outside the limits is held to them, on load and on save; a missing value
+is the default. The window saves when the drag or the key is let go, never
+while it moves. A save that fails leaves the width as it is for that
+window and is tried again at the next release.
 
 ## Left open
 

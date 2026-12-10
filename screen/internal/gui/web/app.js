@@ -1727,6 +1727,123 @@
     foot.appendChild(footVersion);
   }
 
+  // The sidebar's width, as the side panes of VS Code and Explorer: its
+  // right edge is a separator that the pointer drags and the arrow keys
+  // move (Home and End: the limits), and a double click puts the default
+  // back. Commander keeps the width (saveSettings), saved when the drag or
+  // the key is let go, never on every pixel. The limits come with the
+  // settings; the window also keeps PAGE_ROOM for the page, so the width
+  // shown can be less than the width kept.
+  var sideGrip = document.getElementById("side-grip");
+  var sideW = { want: 232, def: 232, min: 180, max: 480, shown: 232, saved: 232, dragging: false };
+  var SIDE_STEP = 8;
+  var PAGE_ROOM = 600;
+
+  function sideMax() {
+    return Math.max(sideW.min, Math.min(sideW.max, window.innerWidth - PAGE_ROOM));
+  }
+
+  function clampSide(w) {
+    return Math.round(Math.min(Math.max(w, sideW.min), sideMax()));
+  }
+
+  // showSide shows want, held to the limits and the window.
+  function showSide() {
+    sideW.shown = clampSide(sideW.want);
+    document.documentElement.style.setProperty("--side-w", sideW.shown + "px");
+    if (sideGrip) {
+      sideGrip.setAttribute("aria-valuemin", String(sideW.min));
+      sideGrip.setAttribute("aria-valuemax", String(sideMax()));
+      sideGrip.setAttribute("aria-valuenow", String(sideW.shown));
+    }
+  }
+
+  // sideFromSettings takes the width Commander keeps, unless a drag runs.
+  function sideFromSettings(s) {
+    if (!s || typeof s.sideWidth !== "number" || sideW.dragging) {
+      return;
+    }
+    if (typeof s.sideWidthMin === "number" && typeof s.sideWidthMax === "number" && s.sideWidthMin <= s.sideWidthMax) {
+      sideW.min = s.sideWidthMin;
+      sideW.max = s.sideWidthMax;
+    }
+    if (typeof s.sideWidthDefault === "number") {
+      sideW.def = s.sideWidthDefault;
+    }
+    sideW.want = sideW.saved = s.sideWidth;
+    showSide();
+  }
+
+  // saveSide keeps the width shown, when it changed. A save that fails
+  // leaves the width as it is for this window and is tried again at the
+  // next release: the window has no words for it.
+  function saveSide() {
+    sideW.want = sideW.shown;
+    if (sideW.shown === sideW.saved) {
+      return;
+    }
+    var was = sideW.saved;
+    sideW.saved = sideW.shown;
+    call("saveSettings", { sideWidth: sideW.shown }).then(function (result) {
+      setSettings(result);
+    }, function () {
+      sideW.saved = was;
+    });
+  }
+
+  if (sideGrip) {
+    var dragFrom = 0;
+    var dragWidth = 0;
+    sideGrip.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0) {
+        return;
+      }
+      e.preventDefault();
+      sideGrip.setPointerCapture(e.pointerId);
+      sideW.dragging = true;
+      dragFrom = e.clientX;
+      dragWidth = sideW.shown;
+    });
+    sideGrip.addEventListener("pointermove", function (e) {
+      if (!sideW.dragging) {
+        return;
+      }
+      sideW.want = dragWidth + e.clientX - dragFrom;
+      showSide();
+    });
+    var endDrag = function () {
+      if (!sideW.dragging) {
+        return;
+      }
+      sideW.dragging = false;
+      saveSide();
+    };
+    sideGrip.addEventListener("pointerup", endDrag);
+    sideGrip.addEventListener("pointercancel", endDrag);
+    sideGrip.addEventListener("lostpointercapture", endDrag);
+    sideGrip.addEventListener("dblclick", function () {
+      sideW.want = sideW.def;
+      showSide();
+      saveSide();
+    });
+    sideGrip.addEventListener("keydown", function (e) {
+      var to = { ArrowLeft: sideW.shown - SIDE_STEP, ArrowRight: sideW.shown + SIDE_STEP, Home: sideW.min, End: sideMax() }[e.key];
+      if (to === undefined) {
+        return;
+      }
+      e.preventDefault();
+      sideW.want = to;
+      showSide();
+    });
+    sideGrip.addEventListener("keyup", function (e) {
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Home" || e.key === "End") {
+        saveSide();
+      }
+    });
+    window.addEventListener("resize", showSide);
+    showSide();
+  }
+
   function renderFoot() {
     if (!foot) {
       return;
@@ -2894,6 +3011,7 @@
       app.settings = result;
       app.settingsError = "";
       applyTheme();
+      sideFromSettings(result);
     }
   }
 

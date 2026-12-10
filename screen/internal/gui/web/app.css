@@ -172,9 +172,11 @@ button[aria-disabled="true"] { cursor: default; }
 }
 
 .side {
-  flex: 0 0 232px;
+  /* The width the user dragged (--side-w, set by app.js), else 232 px. */
+  flex: 0 0 var(--side-w, 232px);
   /* Its width is its own: no text in it makes it wider. */
   min-width: 0;
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -242,6 +244,22 @@ button[aria-disabled="true"] { cursor: default; }
 .dot.bad {
   background: var(--bad);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 25%, transparent);
+}
+
+/* The sidebar's right edge can be dragged, as the side panes of VS Code and
+   Explorer: an invisible strip over the edge shows the resize cursor, and
+   its focus outline shows the keyboard's focus. The edge itself looks as
+   it does without it. While it is dragged the strip holds the pointer, so
+   the cursor stays; the press selects no text (app.js). */
+.side-grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -5px;
+  width: 9px;
+  z-index: 1;
+  cursor: col-resize;
+  touch-action: none;
 }
 
 /* The foot under the status: GitHub's mark in the column of the marks,

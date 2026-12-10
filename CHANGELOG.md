@@ -106,6 +106,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The sidebar: the game profile that is active has a short bar before its
   name, in place of the word "active" beside it. The word is still there
   for screen readers, and shows when you point at the bar.
+- The sidebar's width can be changed: drag its right edge, or move to the
+  edge with Tab and use the arrow keys, Home and End. A double click on the
+  edge puts the usual width back. The width is kept for the next start. A
+  name that does not fit is cut, and shows whole on hover.
 - Settings shows one group at a time, in tabs as on the device pages:
   General, Devices, Game profiles, Plugins, and Logging & Files. General
   holds the cards General and Theme and, under them, the card

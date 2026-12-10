@@ -478,6 +478,9 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 			logf("Follow the profile of: %s", device)
 			return nil
 		},
+		// The sidebar's width, as the user dragged it.
+		SideWidth:    appdata.LoadSideWidth,
+		SetSideWidth: appdata.SaveSideWidth,
 		CheckNow: func(context.Context) error {
 			logf("Check now chosen in the window")
 			return u.windowCheck(ctx)

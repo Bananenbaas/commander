@@ -284,6 +284,10 @@
       "logPath": "/logs/commander.log",
       "logUsedMB": 0,
       "portable": false,
+      "sideWidth": 232,
+      "sideWidthDefault": 232,
+      "sideWidthMax": 480,
+      "sideWidthMin": 180,
       "startWithWindows": false,
       "theme": "system"
     }

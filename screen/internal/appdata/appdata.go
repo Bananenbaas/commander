@@ -114,6 +114,9 @@ type settings struct {
 	// the logs, whatever their size.
 	LogLimitMB int  `toml:"log_limit_mb,omitempty"`
 	LogNoLimit bool `toml:"log_no_limit,omitempty"`
+	// SideWidth is the width of the window's sidebar in CSS pixels, as the
+	// user dragged it; 0 before it was ever set, which is DefaultSideWidth.
+	SideWidth int `toml:"side_width,omitempty"`
 	// Devices are the device modules switched off and the names given to
 	// devices on this PC (devices.go); nil while there are none.
 	Devices *devicesTable `toml:"devices,omitempty"`
@@ -246,6 +249,42 @@ func SaveTheme(theme string) error {
 		return fmt.Errorf("unknown theme %q", theme)
 	}
 	return update(func(s *settings) { s.Theme = theme })
+}
+
+// The width of the window's sidebar, in CSS pixels. DefaultSideWidth is the
+// width it always had. MinSideWidth keeps the marks, a few letters of every
+// name and the GitHub mark in view (VS Code's side bar stops at 170);
+// MaxSideWidth keeps the page the larger part of a window of 1100 px.
+const (
+	DefaultSideWidth = 232
+	MinSideWidth     = 180
+	MaxSideWidth     = 480
+)
+
+// ClampSideWidth returns w within MinSideWidth and MaxSideWidth.
+func ClampSideWidth(w int) int {
+	return min(max(w, MinSideWidth), MaxSideWidth)
+}
+
+// LoadSideWidth returns the width of the window's sidebar: DefaultSideWidth
+// when there are no settings or the key is missing or 0, else the value
+// kept within MinSideWidth and MaxSideWidth.
+func LoadSideWidth() (int, error) {
+	s, _, err := load()
+	if err != nil {
+		return 0, err
+	}
+	if s.SideWidth == 0 {
+		return DefaultSideWidth, nil
+	}
+	return ClampSideWidth(s.SideWidth), nil
+}
+
+// SaveSideWidth remembers the width of the window's sidebar, kept within
+// MinSideWidth and MaxSideWidth, and keeps the other settings. A settings
+// file that cannot be read is an error and is left alone.
+func SaveSideWidth(w int) error {
+	return update(func(s *settings) { s.SideWidth = ClampSideWidth(w) })
 }
 
 // LoadBatteryOwnIcon reports whether the battery has an icon of its own

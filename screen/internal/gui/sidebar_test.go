@@ -418,6 +418,61 @@ func TestSidebarActiveProfile(t *testing.T) {
 	}
 }
 
+// TestSidebarWidth keeps the sidebar's draggable edge in the form of VS
+// Code's and Explorer's side panes: a separator over the right edge with the
+// resize cursor and nothing to see, reachable by Tab, with its value and
+// limits for a screen reader; the pointer drags it, the arrow keys, Home
+// and End move it, a double click puts the default back. The width comes
+// from Commander's settings and is saved there when the drag or the key is
+// let go, never while it moves.
+func TestSidebarWidth(t *testing.T) {
+	html := page(t, "index.html")
+	if !strings.Contains(html, `<div class="side-grip" id="side-grip" role="separator" aria-orientation="vertical" tabindex="0"></div>`) {
+		t.Error("index.html has no separator on the sidebar's edge")
+	}
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	grip := regexp.MustCompile(`(?s)\n\.side-grip \{.*?\}`).FindString(css)
+	for _, want := range []string{"position: absolute;", "cursor: col-resize;"} {
+		if !strings.Contains(grip, want) {
+			t.Errorf(".side-grip %q lacks %s", grip, want)
+		}
+	}
+	for _, bad := range []string{"background", "border"} {
+		if strings.Contains(grip, bad) {
+			t.Errorf(".side-grip %q can be seen: %s", grip, bad)
+		}
+	}
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
+		`sideGrip.setAttribute("aria-valuenow", String(sideW.shown));`,
+		`sideGrip.setAttribute("aria-valuemin", String(sideW.min));`,
+		`sideGrip.setAttribute("aria-valuemax", String(sideMax()));`,
+		`document.documentElement.style.setProperty("--side-w", sideW.shown + "px");`,
+		`sideGrip.setPointerCapture(e.pointerId);`,
+		`sideGrip.addEventListener("pointerup", endDrag);`,
+		`sideGrip.addEventListener("dblclick", function () {`,
+		`call("saveSettings", { sideWidth: sideW.shown })`,
+		"sideFromSettings(result);",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	move := regexp.MustCompile(`(?s)sideGrip\.addEventListener\("pointermove", function \(e\) \{.*?\n    \}\);`).FindString(js)
+	keys := regexp.MustCompile(`(?s)sideGrip\.addEventListener\("keydown", function \(e\) \{.*?\n    \}\);`).FindString(js)
+	if move == "" || keys == "" {
+		t.Fatal("app.js has no pointer move or key handler for the separator")
+	}
+	for _, h := range []string{move, keys} {
+		if strings.Contains(h, "saveSide") || strings.Contains(h, "saveSettings") {
+			t.Errorf("the separator saves while it moves: %q", h)
+		}
+	}
+	if !strings.Contains(keys, "ArrowLeft: sideW.shown - SIDE_STEP, ArrowRight: sideW.shown + SIDE_STEP, Home: sideW.min, End: sideMax()") {
+		t.Errorf("the separator's keys %q", keys)
+	}
+}
+
 // TestSidebarMarkLook keeps the three marks apart by shape, in colors of
 // the window, and the triangle's three pulses in CSS, which a redraw goes
 // on with and which users who asked Windows for less motion do not get.

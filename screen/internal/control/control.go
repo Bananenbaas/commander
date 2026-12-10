@@ -81,6 +81,12 @@ type Deps struct {
 	Follow    func() (string, error)
 	SetFollow func(string) error
 
+	// SideWidth is the width of the window's sidebar in CSS pixels, within
+	// appdata.MinSideWidth and MaxSideWidth; SetSideWidth saves it. Nil:
+	// the sidebar has appdata.DefaultSideWidth, and saving one is refused.
+	SideWidth    func() (int, error)
+	SetSideWidth func(int) error
+
 	// Mixer reads the system volume and the programs with sound; ok is
 	// false when there is no audio now. nil: there is no mixer.
 	Mixer func() (system audio.Session, programs []audio.Session, ok bool, err error)
@@ -922,6 +928,12 @@ type settingsInfo struct {
 	LogLimitMB int  `json:"logLimitMB"`
 	LogNoLimit bool `json:"logNoLimit"`
 	LogUsedMB  int  `json:"logUsedMB"`
+	// SideWidth is the width of the window's sidebar in CSS pixels, with
+	// the limits a drag keeps to and the default a double click puts back.
+	SideWidth        int `json:"sideWidth"`
+	SideWidthMin     int `json:"sideWidthMin"`
+	SideWidthMax     int `json:"sideWidthMax"`
+	SideWidthDefault int `json:"sideWidthDefault"`
 }
 
 type updateInfo struct {
@@ -986,9 +998,17 @@ func (s *Service) settings() (settingsInfo, error) {
 	if s.d.LogsSize != nil {
 		used = appdata.RoundMB(s.d.LogsSize())
 	}
+	side := appdata.DefaultSideWidth
+	if s.d.SideWidth != nil {
+		if side, err = s.d.SideWidth(); err != nil {
+			return settingsInfo{}, fmt.Errorf("settings: %w", err)
+		}
+		side = appdata.ClampSideWidth(side)
+	}
 	return settingsInfo{StartWithWindows: auto, CheckUpdates: upd, Theme: theme, Follow: s.followed(follow), FollowDevices: s.followDevices(), Folder: s.d.Dir, LogPath: s.d.LogPath,
 		Portable: s.d.Portable, BatteryTray: battery, BatteryDevices: devices, BatteryOwnIcon: own,
-		LogDetail: detail, LogLimitMB: limit, LogNoLimit: none, LogUsedMB: used}, nil
+		LogDetail: detail, LogLimitMB: limit, LogNoLimit: none, LogUsedMB: used,
+		SideWidth: side, SideWidthMin: appdata.MinSideWidth, SideWidthMax: appdata.MaxSideWidth, SideWidthDefault: appdata.DefaultSideWidth}, nil
 }
 
 // validLogDetail reports whether l is a level of the log.
@@ -1061,6 +1081,7 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 			LogDetail        *string `json:"logDetail"`
 			LogLimitMB       *int    `json:"logLimitMB"`
 			LogNoLimit       *bool   `json:"logNoLimit"`
+			SideWidth        *int    `json:"sideWidth"`
 		}
 		if !noArgs(args) {
 			if err := json.Unmarshal(args, &a); err != nil {
@@ -1095,6 +1116,9 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		}
 		if (a.LogLimitMB != nil && s.d.SetLogLimit == nil) || (a.LogNoLimit != nil && s.d.SetLogNoLimit == nil) {
 			return nil, fmt.Errorf("saveSettings: the log limit is not available")
+		}
+		if a.SideWidth != nil && s.d.SetSideWidth == nil {
+			return nil, fmt.Errorf("saveSettings: the sidebar's width is not available")
 		}
 		if a.StartWithWindows != nil {
 			if err := s.d.SetAutostart(*a.StartWithWindows); err != nil {
@@ -1138,6 +1162,12 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		}
 		if a.LogNoLimit != nil {
 			if err := s.d.SetLogNoLimit(*a.LogNoLimit); err != nil {
+				return nil, fmt.Errorf("saveSettings: %w", err)
+			}
+		}
+		if a.SideWidth != nil {
+			// A width outside the limits is held to them.
+			if err := s.d.SetSideWidth(appdata.ClampSideWidth(*a.SideWidth)); err != nil {
 				return nil, fmt.Errorf("saveSettings: %w", err)
 			}
 		}
