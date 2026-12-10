@@ -268,7 +268,8 @@ func TestSidebarPopover(t *testing.T) {
 }
 
 // TestSidebarFoot keeps the foot of the sidebar: under the status, GitHub's
-// mark as a button named "Commander on GitHub" that makes only the
+// mark as a button named "Commander on GitHub", with the same words as its
+// hover text, that makes only the
 // openProject call (Commander has the address; the page names none), the
 // version, which left the Updates row, and "update ready" beside it while
 // an update is on offer. Its nodes are made once, so a redraw keeps the
@@ -288,7 +289,10 @@ func TestSidebarFoot(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
 		`var footLink = el("button", "foot-link");`,
-		`footLink.setAttribute("aria-label", "Commander on GitHub");`,
+		// One text names the mark and is its hover text.
+		`var ON_GITHUB = "Commander on GitHub";`,
+		`footLink.setAttribute("aria-label", ON_GITHUB);`,
+		`footLink.title = ON_GITHUB;`,
 		`call("openProject").then(null, function () {});`,
 		`footUpdate.title = UPDATE_READY;`,
 		// An update found in the background reaches the foot and the row.

@@ -90,11 +90,12 @@ type updater struct {
 	hasOff  bool
 	shown   map[string]bool // versions whose balloon was shown
 	restart func() error    // set by installOffer after a good install
-	onOffer func()          // told after every check that found an update (setOnOffer)
+	onOffer func()          // told when the offer is set or cleared (setOnOffer)
 }
 
 // setOnOffer has f called after every check that found an update, whoever
-// asked for it, so the window learns of an update found in the background.
+// asked for it, so the window learns of an update found in the background,
+// and after an install cleared the offer, so the window stops offering it.
 func (u *updater) setOnOffer(f func()) {
 	u.mu.Lock()
 	u.onOffer = f
@@ -314,8 +315,12 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 	installed = true
 	u.mu.Lock()
 	u.offer, u.hasOff = update.Release{}, false
+	cleared := u.onOffer
 	u.mu.Unlock()
 	u.swapMu.Unlock()
+	if cleared != nil {
+		cleared()
+	}
 	u.logf("Commander %s is in place; the old program is kept as %s", rel.Tag, u.exe+".old")
 	return func() error { return u.restartWith(undo, rel.Tag) }, nil
 }

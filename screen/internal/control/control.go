@@ -486,7 +486,8 @@ func (s *Service) Show() {
 }
 
 // UpdateFound queues an "update" event with what the update call answers
-// now: a check found an update, and the window shows it without asking.
+// now: a check found an update, or an install cleared the offer, and the
+// window shows it without asking.
 func (s *Service) UpdateFound() {
 	s.mu.Lock()
 	closed := s.closed

@@ -153,6 +153,34 @@ func TestOnOffer(t *testing.T) {
 	none.check(context.Background(), false)
 }
 
+// TestOnOfferCleared checks that a good install, which clears the offer,
+// tells the window's hook too, after the clear, and that a declined install,
+// which keeps the offer, does not.
+func TestOnOfferCleared(t *testing.T) {
+	u, f := newTestUpdater(t, "v0.1.0-beta.1", []update.Release{beta2()}, nil)
+	u.check(context.Background(), false)
+	var seen []bool
+	u.setOnOffer(func() {
+		_, ok := u.offered()
+		seen = append(seen, ok)
+	})
+	f.answer = false
+	if _, err := u.install(context.Background(), beta2()); err != nil {
+		t.Fatal(err)
+	}
+	if len(seen) != 0 {
+		t.Fatalf("a declined install told the hook %d times", len(seen))
+	}
+	f.answer = true
+	restart, err := u.install(context.Background(), beta2())
+	if err != nil || restart == nil {
+		t.Fatalf("install = %v, %v", restart != nil, err)
+	}
+	if len(seen) != 1 || seen[0] {
+		t.Errorf("after a good install the hook saw an offer %v, want once without", seen)
+	}
+}
+
 func TestCheckUpToDate(t *testing.T) {
 	older := beta1()
 	older.Tag = "v0.0.9"

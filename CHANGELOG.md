@@ -99,6 +99,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   "update ready" beside it while an update is on offer. The version is no
   longer beside Updates, where it was cut off. A version that does not fit
   is cut, and shows whole on hover.
+- The foot and the Updates row show an update as soon as Commander finds
+  it, also when the check ran by itself, without a visit to Updates. Once
+  the update is installed they no longer offer it.
 - The sidebar: Settings, Updates and Help have an icon before their name,
   in the same column as the marks of the devices: a gear, a download arrow
   and a question mark. While an update is on offer, the arrow has an
