@@ -11,7 +11,13 @@
 (function () {
   var DEVICE = "displaypad";
   var LEAD = "Mountain DisplayPad \u00b7 12 buttons with a screen each";
-  var BASE_CAMP = "Base Camp is running and controls the DisplayPad. Close Base Camp to use the DisplayPad here.";
+  // What it says while Base Camp has the DisplayPad, as two sentences: the
+  // banner of this page joins them, and the sidebar's popover (app.js) shows
+  // them as they are, through window.CommanderHeld, by the device's id.
+  var BASE_CAMP_LINES = ["Base Camp is running and controls the DisplayPad.", "Close Base Camp to use the DisplayPad here."];
+  var BASE_CAMP = BASE_CAMP_LINES.join(" ");
+  window.CommanderHeld = window.CommanderHeld || {};
+  window.CommanderHeld[DEVICE] = BASE_CAMP_LINES;
   var NOT_CONNECTED = "DisplayPad not connected.";
   var PICTURES_FAILED = "Could not send the pictures to the DisplayPad. The reason is in the log.";
   var SAVED_LATER = "Saved. It goes to the DisplayPad when it is connected.";

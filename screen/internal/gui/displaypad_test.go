@@ -12,7 +12,9 @@ import (
 // docs/design/displaypad.md.
 var padTexts = []string{
 	`"Mountain DisplayPad ` + jsDot + ` 12 buttons with a screen each"`,
-	`"Base Camp is running and controls the DisplayPad. Close Base Camp to use the DisplayPad here."`,
+	// The banner joins these two; the sidebar's popover shows them apart.
+	`"Base Camp is running and controls the DisplayPad."`,
+	`"Close Base Camp to use the DisplayPad here."`,
 	`"DisplayPad not connected."`,
 	`"Brightness"`,
 	`"The brightness of the twelve screens. This applies to all game profiles."`,
@@ -195,6 +197,8 @@ func TestDisplayPadSaysOnlyApprovedTexts(t *testing.T) {
 		"Buttons", "Screen", "Choosing", "Picture: ", "Could not use this file", "Could not save",
 		"Could not save: ", "Commander did not say why", "Could not read the configuration folder",
 		"Desktop", "Game profile", "Game profiles", " %",
+			// What joins the banner's two sentences.
+			" ",
 		// Not shown: how the page tells an error line by its start, and
 		// the keys the lock picture's preview answers.
 		"Could not",
