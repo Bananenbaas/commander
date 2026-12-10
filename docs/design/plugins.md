@@ -188,7 +188,7 @@ fake plugin program that the tests start).
   (`run.Deps.Signals`), whatever its start value or toggle. The simple and
   the advanced lighting view offer the signals in a list next to a state's
   name, under each plugin's name ("Choose" first, as other lists there).
-- **Settings**: the Plugins section sits after Theme; the switch reads On
+- **Settings**: the Plugins section is the one card of the tab Plugins; the switch reads On
   or Off next to the plugin's name, with the status and the last log line
   under it, and the question shows under the plugin with Switch on and
   Cancel, the focus on Cancel. Opening Settings has Commander look for

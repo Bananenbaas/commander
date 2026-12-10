@@ -64,7 +64,9 @@ func TestKB7ShowsOnlyWhileListed(t *testing.T) {
 		`return d && str(d.id) !== "kb7" && moduleOf(str(d.id)) && listed(str(d.id));`,
 		// Its page, and the page the window falls back to.
 		"} else if (page === \"kb7\" && listed(\"kb7\")) {\n      out = kb7Page();",
-		"app.page = homePage();\n      renderMain();\n      return;",
+		// Settings as the page fallen back to opens on the tab Devices.
+		"app.page = homePage();\n      if (app.page === \"settings\") {",
+		"app.settingsTab = \"devices\";\n      }\n      renderMain();\n      return;",
 		"if (listed(\"kb7\")) {\n      return \"kb7\";\n    }\n    var list = moduleDevices();\n    return list.length > 0 ? str(list[0].id) : \"settings\";",
 		// The button targets.
 		`if (listed("kb7") && !str(st.loadError) && profiles().length > 0) {`,
@@ -157,7 +159,7 @@ func TestKB7SwitchOffIsAsked(t *testing.T) {
 func TestFollowLineWithoutADevice(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
-		"out.push(switchingSection(s));",
+		"games: [switchingSection(s)],",
 		`f.appendChild(el("p", "note", devices.length > 0 ? FOLLOW_EXPLAINED : FOLLOW_NO_DEVICE));`,
 	} {
 		if !strings.Contains(app, want) {

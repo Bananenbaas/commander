@@ -76,7 +76,7 @@ func TestSwitchingTexts(t *testing.T) {
 func TestSwitchingReachesThePages(t *testing.T) {
 	for file, wants := range map[string][]string{
 		"app.js": {
-			"out.push(switchingSection(s));",
+			"games: [switchingSection(s)],",
 			// None, then the devices Commander offers: the KB7, whose name
 			// comes with the settings.
 			"s.followDevices",
@@ -104,10 +104,11 @@ func TestSwitchingReachesThePages(t *testing.T) {
 			}
 		}
 	}
-	// The Settings section comes after Theme and before Plugins.
+	// The Settings section is the one card of the tab Game profiles, after
+	// Devices and before Plugins.
 	app := page(t, "app.js")
-	sw, look, plugins := strings.Index(app, "out.push(switchingSection(s));"), strings.Index(app, "out.push(look);"), strings.Index(app, "out.push(pluginsSection());")
-	if !(look < sw && sw < plugins) {
-		t.Errorf("app.js does not put Switching game profiles between Theme and Plugins")
+	dev, sw, plugins := strings.Index(app, "devices: [devicesSection()],"), strings.Index(app, "games: [switchingSection(s)],"), strings.Index(app, "plugins: [pluginsSection()],")
+	if !(0 <= dev && dev < sw && sw < plugins) {
+		t.Errorf("app.js does not put Switching game profiles on its tab between Devices and Plugins")
 	}
 }
