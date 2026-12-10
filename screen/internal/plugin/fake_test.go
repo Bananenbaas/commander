@@ -28,6 +28,7 @@ import (
 //     It ends when its input is closed.
 //   - "crash": its hello, then it exits with 1.
 //   - "nohello": exits with 1 at once.
+//   - "noisy": its hello, 10000 lines on standard error, then it exits with 0.
 //   - "deaf": its hello, then it never ends by itself.
 const fakeEnv = "COMMANDER_FAKE_PLUGIN"
 
@@ -64,6 +65,13 @@ func fakePlugin(args []string) int {
 		say(out, hello)
 		out.Flush()
 		return 1
+	case "noisy":
+		say(out, hello)
+		out.Flush()
+		for i := 0; i < 10000; i++ {
+			fmt.Fprintf(os.Stderr, "noise %d\n", i)
+		}
+		return 0
 	case "deaf":
 		say(out, hello)
 		out.Flush()

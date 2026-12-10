@@ -133,7 +133,8 @@ the plugin.
 
 Anything else that is a JSON object is an unknown message: it is logged
 once and ignored. A line that is not a JSON object stops the plugin (see
-below). Write to standard error freely: its lines go to Commander's log.
+below). Standard error lines go to Commander's log, up to 100 lines in each
+10 seconds; more are dropped, and one line in the log says how many.
 
 **Limits.** A plugin may send up to 100 `log` messages in each 10 seconds;
 the rest of that window is dropped, with one line in Commander's log saying
