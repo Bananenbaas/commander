@@ -759,6 +759,11 @@ card keeps its heading and its controls.
 - Files is over the full width, the two paths under each other. Open
   folder and Open log have the same width, so the two paths end at the
   same place.
+- Later the page got tabs, as the device pages have (`tabBar`): General
+  (General and Theme beside each other, under them the card "Notification
+  area", the battery's card with the label "Battery"), Devices, Game
+  profiles, Plugins, and Logging & Files (the card Files). Each tab's cards
+  stand in the grid as above.
 
 Where it differs from the text above:
 

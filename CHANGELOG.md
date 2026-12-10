@@ -94,6 +94,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   hover. A KB7 that does not respond is now worded "KB7 not responding" in
   the window, the tray tooltip and the notification, which also says to
   close the menu on the KB7's screen first.
+- Settings shows one group at a time, in tabs as on the device pages:
+  General, Devices, Game profiles, Plugins, and Logging & Files. General
+  holds the cards General and Theme and, under them, the card
+  "Notification area" with the battery setting, now labeled "Battery".
+  The window remembers the open tab while it stays open; with every
+  device switched off it opens Settings on the Devices tab.
 - The notice about a device's vendor service has a small square power
   button in place of the text button, the same size as the "?" beside it.
   The symbol is lit while the service runs. The button's tooltip and name
@@ -301,7 +307,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   longer fill Commander's memory or log file. A plugin may send 100 `log`
   messages per 10 seconds, ids in its messages are cut at 64 characters, each
   plugin has at most 256 "logged once" problems per run, and a later hello
-  forgets the values and signals it no longer offers.
+  forgets the values and signals it no longer offers. Its standard error
+  lines are limited the same way, to 100 per 10 seconds.
 - Switching a service on now waits until it runs, and Commander sends
   nothing to a service that is starting or stopping, nor for 10 seconds
   after a switch, also one that failed. Before, switching Base Camp's service off right after
@@ -355,6 +362,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The pipe's name gets a random part at each start, which Commander hands
   only to the window it starts. Another account on the computer can no
   longer take the name first and so keep the window from opening.
+- The log no longer holds the Windows user's profile folder, which often
+  has the user's real name in it. Where a path starts with it, the log
+  shows `%USERPROFILE%` in its place.
 
 ## [0.2.0-beta.3] - 2026-12-05
 

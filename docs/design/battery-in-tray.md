@@ -35,7 +35,8 @@ charging is the blue bar.
 
 | Place | Text |
 |---|---|
-| Settings heading | Battery in the notification area |
+| Settings heading | Notification area (on the tab General) |
+| Label | Battery |
 | Choice | Off, or the device's name (G703) |
 | Explanation | Shows a battery icon next to Commander's icon. Point at it for the exact level. |
 | Battery icon tooltip | G703 battery: 95% / G703 battery: 95%, charging |

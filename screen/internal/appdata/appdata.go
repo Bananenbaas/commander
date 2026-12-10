@@ -117,6 +117,31 @@ type settings struct {
 	// Devices are the device modules switched off and the names given to
 	// devices on this PC (devices.go); nil while there are none.
 	Devices *devicesTable `toml:"devices,omitempty"`
+	// PluginConsent are the plugins the user allowed to start, by plugin
+	// id, each sealed for the Windows user (plugins.go); nil while there
+	// are none.
+	PluginConsent map[string]pluginConsent `toml:"plugin_consent,omitempty"`
+}
+
+// settingsMu is held around every read of the settings file and around
+// every read, change and save of it, so two saves in this process never
+// lose each other's change and a read never meets the file while it is
+// replaced. Only load and update take it; load and save themselves never
+// call a function that takes it again.
+var settingsMu sync.Mutex
+
+// update reads the settings, lets change change them and saves them, all
+// under settingsMu. A settings file that cannot be read is an error and is
+// left alone.
+func update(change func(s *settings)) error {
+	settingsMu.Lock()
+	defer settingsMu.Unlock()
+	s, _, err := loadUnlocked()
+	if err != nil {
+		return err
+	}
+	change(&s)
+	return save(s)
 }
 
 // The values of Follow, as package gameswitch names its leads.
@@ -148,17 +173,19 @@ func SaveFollow(device string) error {
 	default:
 		return fmt.Errorf("unknown device to follow %q", device)
 	}
-	s, _, err := load()
-	if err != nil {
-		return err
-	}
-	s.Follow = device
-	return save(s)
+	return update(func(s *settings) { s.Follow = device })
 }
 
-// load reads the settings. found is false when there is no file yet; a file
-// that cannot be read or parsed is an error.
+// load reads the settings under settingsMu. found is false when there is no
+// file yet; a file that cannot be read or parsed is an error.
 func load() (s settings, found bool, err error) {
+	settingsMu.Lock()
+	defer settingsMu.Unlock()
+	return loadUnlocked()
+}
+
+// loadUnlocked is load for a caller that holds settingsMu.
+func loadUnlocked() (s settings, found bool, err error) {
 	path, err := settingsPath()
 	if err != nil {
 		return settings{}, false, err
@@ -218,12 +245,7 @@ func SaveTheme(theme string) error {
 	default:
 		return fmt.Errorf("unknown theme %q", theme)
 	}
-	s, _, err := load()
-	if err != nil {
-		return err
-	}
-	s.Theme = theme
-	return save(s)
+	return update(func(s *settings) { s.Theme = theme })
 }
 
 // LoadBatteryOwnIcon reports whether the battery has an icon of its own
@@ -241,12 +263,7 @@ func LoadBatteryOwnIcon() (bool, error) {
 // and keeps the other settings. A settings file that cannot be read is an
 // error and is left alone.
 func SaveBatteryOwnIcon(own bool) error {
-	s, _, err := load()
-	if err != nil {
-		return err
-	}
-	s.BatteryOwnIcon = own
-	return save(s)
+	return update(func(s *settings) { s.BatteryOwnIcon = own })
 }
 
 // LoadBatteryTray returns the id of the device whose battery has an icon in
@@ -265,12 +282,7 @@ func LoadBatteryTray() (string, error) {
 // settings. A settings file that cannot be read is an error and is left
 // alone. Which ids are devices is for the caller to know.
 func SaveBatteryTray(id string) error {
-	s, _, err := load()
-	if err != nil {
-		return err
-	}
-	s.BatteryTray = id
-	return save(s)
+	return update(func(s *settings) { s.BatteryTray = id })
 }
 
 // SaveFolder remembers dir as the configuration folder and keeps the other
@@ -282,27 +294,18 @@ func SaveFolder(dir string) error {
 	if Portable() != "" {
 		return errPortableFolder
 	}
-	s, _, err := load()
-	if err != nil {
-		return err
-	}
-	s.Folder = dir
-	return save(s)
+	return update(func(s *settings) { s.Folder = dir })
 }
 
 // SaveCheckUpdates remembers whether Commander checks for updates by itself
 // and keeps the other settings. A settings file that cannot be read is an
 // error and is left alone.
 func SaveCheckUpdates(on bool) error {
-	s, _, err := load()
-	if err != nil {
-		return err
-	}
-	s.CheckUpdates = on
-	return save(s)
+	return update(func(s *settings) { s.CheckUpdates = on })
 }
 
-// save replaces the settings file in one step.
+// save replaces the settings file in one step. The caller holds settingsMu
+// (update).
 func save(s settings) error {
 	path, err := settingsPath()
 	if err != nil {

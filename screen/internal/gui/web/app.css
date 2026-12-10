@@ -1801,16 +1801,18 @@ button.chip:hover { color: var(--text); }
 .plugin-name { font-weight: 600; }
 .plugin-log { overflow-wrap: anywhere; }
 
-/* Settings: the cards in rows over the page's width, up to 1100 px, in the
-   order of the page. Two short cards stand beside each other while each
-   gets at least 340 px, and are equally high; below that, and for the
-   other cards, a card has the row to itself. */
+/* Settings: the panel of the tab that shows, its cards in rows over the
+   page's width, up to 1100 px, in the order of the tab. Two short cards
+   stand beside each other while each gets at least 340 px, and are equally
+   high; below that, and for the other cards, a card has the row to itself.
+   The text keeps the page's color, not the muted one of a tab panel. */
 .sgrid {
   display: flex;
   flex-direction: column;
   gap: var(--card-gap);
   max-width: 1100px;
   margin-top: var(--card-gap);
+  color: var(--text);
 }
 
 .sgrid .section {

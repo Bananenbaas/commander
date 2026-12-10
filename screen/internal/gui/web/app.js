@@ -20,6 +20,7 @@
     updateError: "",
     page: "kb7", // "kb7", a device module's id, "desktop", "game:<id>", "new", "settings", "updates"; homePage() while it cannot show
     tab: "buttons",
+    settingsTab: "general", // the tab of the Settings page that shows
     kb7Profile: -1, // the KB7 profile the Buttons tab shows
     kb7Want: -1, // a profile just made, shown before the state lists it
     leaving: null, // what to do once the unsaved-changes question is answered
@@ -2817,12 +2818,14 @@
     return f;
   }
 
-  var BATTERY_HEADING = "Battery in the notification area";
+  var BATTERY_HEADING = "Notification area";
+  var BATTERY_LABEL = "Battery";
   var BATTERY_SHOW = "Show it as";
   var BATTERY_MAIN_NOTE = "Commander's icon turns into a battery. When something is wrong, the helmet comes back with its warning. Point at it for the exact level.";
   var BATTERY_OWN_NOTE = "Shows a battery icon next to Commander's icon. Windows puts a new icon behind the arrow at first: drag it to the taskbar once. Point at it for the exact level.";
 
-  // batterySection is the setting "Battery in the notification area": Off
+  // batterySection is the block "Notification area" with its setting
+  // "Battery": Off
   // or one of the wireless devices with a battery that Commander offers. It
   // is left out while Commander offers none and none is chosen.
   function batterySection(s) {
@@ -2836,9 +2839,10 @@
     var sec = el("section", "section half");
     sec.appendChild(el("h2", "", BATTERY_HEADING));
     var card = el("div", "card");
+    card.appendChild(el("p", "label-caps", BATTERY_LABEL));
     var seg = el("div", "seg");
     seg.setAttribute("role", "group");
-    seg.setAttribute("aria-label", BATTERY_HEADING);
+    seg.setAttribute("aria-label", BATTERY_LABEL);
     if (app.busy.batteryTray) {
       seg.setAttribute("aria-busy", "true");
     }
@@ -3077,7 +3081,6 @@
     card.appendChild(toggle("startWithWindows", "Start with Windows", !!s.startWithWindows, "startWithWindows"));
     card.appendChild(toggle("checkUpdates", "Check for updates automatically", !!s.checkUpdates, "checkUpdates"));
     general.appendChild(card);
-    out.push(general);
 
     var look = el("section", "section half");
     look.appendChild(el("h2", "", "Theme"));
@@ -3106,17 +3109,6 @@
     lc.appendChild(seg);
     lc.appendChild(noteLine("theme"));
     look.appendChild(lc);
-    out.push(look);
-    var battery = batterySection(s);
-    if (battery) {
-      out.push(battery);
-    }
-    out.push(switchingSection(s));
-    var devices = devicesSection();
-    if (devices) {
-      out.push(devices);
-    }
-    out.push(pluginsSection());
 
     var files = el("section", "section");
     files.appendChild(el("h2", "", "Files"));
@@ -3148,11 +3140,50 @@
     fc.appendChild(logDetailField(s));
     fc.appendChild(logLimitField(s));
     files.appendChild(fc);
-    out.push(files);
-    // The title, then the cards in rows.
-    var title = out.shift();
-    return [title, settingsGrid(out)];
+
+    // The cards of each tab, in the order they show. A card left out today
+    // (the battery while no device offers one, Devices while Commander has
+    // no device module) stays out; a tab left without cards is not shown,
+    // as the KB7's Screen tab without its script.
+    var blocks = {
+      general: [general, look, batterySection(s)],
+      devices: [devicesSection()],
+      games: [switchingSection(s)],
+      plugins: [pluginsSection()],
+      files: [files]
+    };
+    var shown = SETTINGS_TABS.filter(function (t) {
+      blocks[t.id] = blocks[t.id].filter(Boolean);
+      return blocks[t.id].length > 0;
+    });
+    if (!shown.some(function (t) {
+      return t.id === app.settingsTab;
+    })) {
+      app.settingsTab = shown[0].id;
+    }
+    // The title, the row of tabs as on a device page, then the cards of the
+    // tab that shows in rows.
+    out.push(tabBar("Settings", shown, app.settingsTab, function (id) {
+      app.settingsTab = id;
+      render();
+    }));
+    var panel = settingsGrid(blocks[app.settingsTab]);
+    panel.classList.add("tabpanel");
+    panel.id = "tabpanel-Settings";
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", "tab-Settings-" + app.settingsTab);
+    out.push(panel);
+    return out;
   }
+
+  // The tabs of the Settings page, in their order.
+  var SETTINGS_TABS = [
+    { id: "general", label: "General" },
+    { id: "devices", label: "Devices" },
+    { id: "games", label: "Game profiles" },
+    { id: "plugins", label: "Plugins" },
+    { id: "files", label: "Logging & Files" }
+  ];
 
   // The texts of the log settings in the Files card, as approved for "Log
   // detail" and "Maximum log size".
@@ -3526,6 +3557,11 @@
       // The page cannot show (its device is off or not known): the page
       // the window opens on, which always can.
       app.page = homePage();
+      if (app.page === "settings") {
+        // Settings is the home page while no device is listed: it opens on
+        // the tab where the devices are switched on.
+        app.settingsTab = "devices";
+      }
       renderMain();
       return;
     }

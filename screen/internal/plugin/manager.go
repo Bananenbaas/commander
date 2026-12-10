@@ -125,11 +125,34 @@ type plug struct {
 	// loggedFull: the line that says logged is full was written.
 	loggedFull bool
 	hellos     int // hello messages taken in this run
-	// The window of the log limit: when it began, the messages kept and
-	// the ones dropped in it.
-	logStart   time.Time
-	logCount   int
-	logDropped int
+	// The windows of the log limit: one for `log` messages (guarded by
+	// Manager.mu) and one for standard error lines (the same lock).
+	logLim rateWindow
+	errLim rateWindow
+}
+
+// rateWindow counts what is kept in a window of logWindow and what is
+// dropped in it. The caller holds the lock that guards it.
+type rateWindow struct {
+	start   time.Time
+	count   int
+	dropped int
+}
+
+// take says whether one more entry at now is kept (at most logMax per
+// window). When a new window begins, flush is the number dropped in the one
+// before, which the caller must log.
+func (w *rateWindow) take(now time.Time) (keep bool, flush int) {
+	if w.start.IsZero() || now.Sub(w.start) >= logWindow {
+		flush = w.dropped
+		w.start, w.count, w.dropped = now, 0, 0
+	}
+	if w.count < logMax {
+		w.count++
+		return true, flush
+	}
+	w.dropped++
+	return false, flush
 }
 
 // runner is the goroutine that keeps a plugin running.
@@ -457,7 +480,7 @@ func (m *Manager) once(p *plug, r *runner) bool {
 	errDone := make(chan struct{})
 	go func() {
 		defer close(errDone)
-		m.readErr(man.ID, stderr)
+		m.readErr(p, stderr)
 	}()
 	lines := make(chan []byte)
 	readErr := make(chan error, 1)
@@ -525,8 +548,8 @@ func (m *Manager) end(p *plug, out chan []byte) {
 	if p.out == out {
 		p.out = nil
 	}
-	n := p.logDropped
-	p.logDropped = 0
+	n := p.logLim.dropped
+	p.logLim.dropped = 0
 	m.mu.Unlock()
 	m.logDropped(p.man.ID, n)
 	close(out)
@@ -592,15 +615,44 @@ func drain(lines <-chan []byte) {
 }
 
 // readErr logs what a plugin writes to its standard error, line by line.
-func (m *Manager) readErr(id string, r io.Reader) {
+// At most logMax lines per logWindow reach the log; the others are read and
+// dropped, so the pipe is always drained.
+func (m *Manager) readErr(p *plug, r io.Reader) {
+	id := p.man.ID
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 4096), MaxLine)
 	for sc.Scan() {
-		if t := cleanText(sc.Text(), maxLogLine); t != "" {
+		t := cleanText(sc.Text(), maxLogLine)
+		if t == "" {
+			continue
+		}
+		now := m.o.Now()
+		m.mu.Lock()
+		keep, dropped := p.errLim.take(now)
+		m.mu.Unlock()
+		m.errDropped(id, dropped)
+		if keep {
 			m.logf("plugin %s (error output): %s", id, t)
 		}
 	}
+	if errors.Is(sc.Err(), bufio.ErrTooLong) {
+		// Written once per run, and not counted against the limit.
+		m.logf("plugin %s: a standard error line was longer than %d bytes; the rest of its standard error in this run is not logged", id, MaxLine)
+	}
 	io.Copy(io.Discard, r)
+	m.mu.Lock()
+	n := p.errLim.dropped
+	p.errLim.dropped = 0
+	m.mu.Unlock()
+	m.errDropped(id, n)
+}
+
+// errDropped logs how many standard error lines of plugin id were dropped;
+// none: no line.
+func (m *Manager) errDropped(id string, n int) {
+	if n > 0 {
+		m.logf("plugin %s: %d standard error lines dropped (more than %d in %v)", id, n, logMax, logWindow)
+	}
 }
 
 // once logs msg the first time key comes up for the current process of p.
@@ -862,17 +914,9 @@ func (m *Manager) log(p *plug, body json.RawMessage) {
 	}
 	now := m.o.Now()
 	m.mu.Lock()
-	dropped := 0
-	if p.logStart.IsZero() || now.Sub(p.logStart) >= logWindow {
-		dropped = p.logDropped
-		p.logStart, p.logCount, p.logDropped = now, 0, 0
-	}
-	keep := p.logCount < logMax
+	keep, dropped := p.logLim.take(now)
 	if keep {
-		p.logCount++
 		p.lastLog = text
-	} else {
-		p.logDropped++
 	}
 	m.mu.Unlock()
 	m.logDropped(p.man.ID, dropped)

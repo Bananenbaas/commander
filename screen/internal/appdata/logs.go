@@ -104,23 +104,13 @@ func SaveLogLimit(mb int) error {
 	if !ValidLogLimit(mb) {
 		return fmt.Errorf("a log limit of %d MB is outside %d to %d MB", mb, MinLogLimitMB, MaxLogLimitMB)
 	}
-	s, _, err := load()
-	if err != nil {
-		return err
-	}
-	s.LogLimitMB = mb
-	return save(s)
+	return update(func(s *settings) { s.LogLimitMB = mb })
 }
 
 // SaveLogNoLimit remembers whether "No limit" is on and keeps the other
 // settings. It does not change the limit in use (SetLogLimit does).
 func SaveLogNoLimit(none bool) error {
-	s, _, err := load()
-	if err != nil {
-		return err
-	}
-	s.LogNoLimit = none
-	return save(s)
+	return update(func(s *settings) { s.LogNoLimit = none })
 }
 
 // SetLogLimit puts the logs at a limit of mb MB (taken into the range), or
@@ -473,6 +463,11 @@ func (l *logFile) Write(p []byte) (n int, err error) {
 		if i := bytes.IndexByte(p, '\n'); i >= 0 {
 			seg = p[:i+1]
 		}
+		// The profile folder never reaches a file (see redact.go). Writers
+		// give whole lines (log.Logger does, one Write per line), so a
+		// folder is not split over two calls; one that is, stays as it is.
+		orig := len(seg)
+		seg = redact(seg)
 		var chunk []byte
 		if l.lineStart {
 			t := now()
@@ -491,8 +486,8 @@ func (l *logFile) Write(p []byte) (n int, err error) {
 		if err != nil {
 			return n, err
 		}
-		n += len(seg)
-		p = p[len(seg):]
+		n += orig
+		p = p[orig:]
 		l.lineStart = seg[len(seg)-1] == '\n'
 	}
 	return n, nil

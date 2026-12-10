@@ -573,8 +573,9 @@ Added texts, approved:
   module that is off never gets one. `app.js` names no module. The two
   source tests of `gui` were rewritten to that shape; the sidebar's words
   are pinned in `control` now.
-- **Settings, Devices** sits between "Switching game profiles" and
-  Plugins and is left out while Commander has no module. The switch's
+- **Settings, Devices** is the one card of the tab Devices, between the
+  tabs General and Game profiles; card and tab are left out while
+  Commander has no module. The switch's
   label and the line "Switched off. Commander does not look for the ..."
   use the product's name, also for a renamed device, so the switch always
   says which support it is. No question before a switch: the KB7's
