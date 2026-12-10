@@ -99,6 +99,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   "update ready" beside it while an update is on offer. The version is no
   longer beside Updates, where it was cut off. A version that does not fit
   is cut, and shows whole on hover.
+- The sidebar: Settings, Updates and Help have an icon before their name,
+  in the same column as the marks of the devices: a gear, a download arrow
+  and a question mark. While an update is on offer, the arrow has an
+  orange dot.
 - Settings shows one group at a time, in tabs as on the device pages:
   General, Devices, Game profiles, Plugins, and Logging & Files. General
   holds the cards General and Theme and, under them, the card

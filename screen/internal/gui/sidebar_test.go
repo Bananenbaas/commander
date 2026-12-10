@@ -303,7 +303,7 @@ func TestSidebarFoot(t *testing.T) {
 	for _, want := range []string{
 		"footVersion.textContent = version;",
 		"footVersion.title = version;",
-		"var offer = !!(app.update && str(app.update.available));",
+		"var offer = updateOffered();",
 	} {
 		if !strings.Contains(fn, want) {
 			t.Errorf("renderFoot lacks %s", want)
@@ -326,6 +326,47 @@ func TestSidebarFoot(t *testing.T) {
 	}
 	if strings.Contains(regexp.MustCompile(`(?s)\n\.side-foot \{.*?\}`).FindString(css), "\n  width:") {
 		t.Error(".side-foot sets a width")
+	}
+}
+
+// TestSidebarIcons keeps the icons of "+ New", Settings, Updates and Help in
+// the column of the marks, all put there by iconRow, and the dot of an
+// update on offer on the download arrow, which does not move.
+func TestSidebarIcons(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	nav := sidebarFunc(t, js, "renderNav")
+	for _, want := range []string{
+		`kids.push(iconRow(navItem("new", "New", ""), plusMark()));`,
+		`kids.push(iconRow(navItem("settings", "Settings", ""), gearMark()));`,
+		`kids.push(iconRow(navItem("updates", "Updates", ""), updatesMark(updateOffered())));`,
+		`kids.push(iconRow(helpItem(), helpMark()));`,
+	} {
+		if !strings.Contains(nav, want) {
+			t.Errorf("renderNav lacks %s", want)
+		}
+	}
+	if n := strings.Count(js, `classList.add("icon")`); n != 1 {
+		t.Errorf("app.js marks an icon in %d places, want 1 (iconRow)", n)
+	}
+	if !strings.Contains(sidebarFunc(t, js, "iconRow"), "item.firstChild.appendChild(icon);") {
+		t.Error("iconRow does not put the icon in the row's column")
+	}
+	if !strings.Contains(sidebarFunc(t, js, "updatesMark"), `svgEl("circle", { "class": "offer-dot",`) {
+		t.Error("updatesMark has no dot for an update on offer")
+	}
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		".nav-mark .offer-dot { fill: var(--warm); }",
+		".nav-item[aria-current=\"page\"] .nav-mark .offer-dot { fill: var(--warm-on-glow); }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+	for _, line := range strings.Split(css, "\n") {
+		if strings.Contains(line, "offer-dot") && strings.Contains(line, "animation") {
+			t.Errorf("the dot of an update on offer moves: %s", line)
+		}
 	}
 }
 

@@ -369,8 +369,13 @@ button[aria-disabled="true"] { cursor: default; }
   color: var(--text-muted);
 }
 
-/* An icon (the plus of "+ New") takes the color of the page shown. */
+/* An icon (the plus of "+ New", the gear, the download arrow, the question
+   mark) takes the color of the page shown. */
 .nav-item[aria-current="page"] .nav-mark.icon { color: var(--link-on-glow); }
+
+/* An update on offer: a warm dot on the download arrow's corner. */
+.nav-mark .offer-dot { fill: var(--warm); }
+.nav-item[aria-current="page"] .nav-mark .offer-dot { fill: var(--warm-on-glow); }
 
 .nav-mark svg { display: block; }
 

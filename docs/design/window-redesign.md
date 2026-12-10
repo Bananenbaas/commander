@@ -1040,6 +1040,23 @@ the sidebar: the mark and the version 7.4 dark, 7.8 light; "update ready"
 8.4 dark, 4.9 light. With the sidebar at 232 px, "v0.3.0-beta.0.18"
 beside "update ready" is cut to "v0.3.0-beta…".
 
+### The sidebar, step 3: icons for Settings, Updates and Help
+
+Settings, Updates and Help have an icon in the column of the marks, as
+"+ New" has its plus: a gear (eight teeth, worked out in `gearPath`), a
+download arrow over a tray, and a question mark in a circle, 16 px, drawn
+with a 1.5 px line in `--text-muted`, and in `--link-on-glow` on the row
+of the page shown. `iconRow` puts every icon in its row, the plus
+included. While an update is on offer, a dot in `--warm`
+(`--warm-on-glow` on the page shown) sits on the arrow's top right
+corner; it does not move, as motion is kept for a problem, and the words
+for it are the foot's "update ready".
+
+Measured on renderings in both themes at 900 x 760 and 1600 x 760: every
+icon centered on x 43, every name at x 61. Contrast of the icons against
+the row 7.4 dark and 7.8 light, against the glow of the page shown 5.4
+and 5.6; the dot 8.4 and 4.9, on the glow 6.5 and 5.3.
+
 ## Left open
 
 - From step 7: the Take off question is the dialog's heading and takes

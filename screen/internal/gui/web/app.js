@@ -1564,10 +1564,7 @@
     games().forEach(function (g, i) {
       kids.push(navItem("game:" + str(g.id), gameName(g), i === active ? "active" : ""));
     });
-    var add = navItem("new", "New", "");
-    add.firstChild.classList.add("icon");
-    add.firstChild.appendChild(plusMark());
-    kids.push(add);
+    kids.push(iconRow(navItem("new", "New", ""), plusMark()));
 
     kids.push(el("h2", "", "Devices"));
     var others = moduleDevices();
@@ -1584,9 +1581,9 @@
     });
 
     kids.push(el("h2", "", "Commander"));
-    kids.push(navItem("settings", "Settings", ""));
-    kids.push(navItem("updates", "Updates", ""));
-    kids.push(helpItem());
+    kids.push(iconRow(navItem("settings", "Settings", ""), gearMark()));
+    kids.push(iconRow(navItem("updates", "Updates", ""), updatesMark(updateOffered())));
+    kids.push(iconRow(helpItem(), helpMark()));
     replaceNav(kids);
     renderFoot();
   }
@@ -1610,6 +1607,75 @@
     if (tipKey === "nav:kb7" && !tip.hidden) {
       showTip(row);
     }
+  }
+
+  // The icons of the rows Settings, Updates and Help, in the column of the
+  // marks as the plus of "+ New": a gear, a download arrow, a question mark,
+  // each drawn with a 1.5 px line. An update on offer puts a warm dot on the
+  // arrow's corner; it does not move.
+
+  // iconRow puts an icon in a row's column.
+  function iconRow(item, icon) {
+    item.firstChild.classList.add("icon");
+    item.firstChild.appendChild(icon);
+    return item;
+  }
+
+  function strokeMark(paths) {
+    var s = markSvg();
+    var g = svgEl("g", { fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" });
+    paths.forEach(function (p) {
+      g.appendChild(svgEl(p[0], p[1]));
+    });
+    s.appendChild(g);
+    return s;
+  }
+
+  // The gear: eight teeth around a hole, worked out so every tooth is the
+  // same.
+  function gearPath() {
+    var d = "";
+    var teeth = 8, ro = 7, ri = 5.35, half = Math.PI / teeth;
+    for (var i = 0; i < teeth; i++) {
+      var a = (i / teeth) * Math.PI * 2 - Math.PI / 2;
+      [[ri, a - half * 0.95], [ro, a - half * 0.42], [ro, a + half * 0.42], [ri, a + half * 0.95]].forEach(function (p, j) {
+        var x = (8 + p[0] * Math.cos(p[1])).toFixed(2);
+        var y = (8 + p[0] * Math.sin(p[1])).toFixed(2);
+        d += (i === 0 && j === 0 ? "M" : "L") + x + " " + y + " ";
+      });
+    }
+    return d + "Z";
+  }
+
+  function gearMark() {
+    return strokeMark([["path", { d: gearPath() }], ["circle", { cx: "8", cy: "8", r: "2.1" }]]);
+  }
+
+  function updatesMark(offer) {
+    var s = strokeMark([
+      ["path", { d: "M8 2.25v7.5" }],
+      ["path", { d: "M4.75 6.75 8 10l3.25-3.25" }],
+      ["path", { d: "M2.25 10.5v2.25a.75.75 0 0 0 .75.75h10a.75.75 0 0 0 .75-.75V10.5" }]
+    ]);
+    if (offer) {
+      s.appendChild(svgEl("circle", { "class": "offer-dot", cx: "13.4", cy: "2.9", r: "2.9" }));
+    }
+    return s;
+  }
+
+  function helpMark() {
+    var s = strokeMark([
+      ["circle", { cx: "8", cy: "8", r: "6.5" }],
+      ["path", { d: "M6.15 6.3a1.9 1.9 0 0 1 3.7.55c0 1.25-1.85 1.6-1.85 2.75" }]
+    ]);
+    s.appendChild(svgEl("circle", { cx: "8", cy: "11.55", r: "0.85", fill: "currentColor" }));
+    return s;
+  }
+
+  // Whether an update is on offer: asked when the window opens and again
+  // on every visit of Updates.
+  function updateOffered() {
+    return !!(app.update && str(app.update.available));
   }
 
   // The foot of the sidebar: GitHub's mark in the column of the marks, which
@@ -1646,7 +1712,7 @@
       footVersion.textContent = version;
       footVersion.title = version;
     }
-    var offer = !!(app.update && str(app.update.available));
+    var offer = updateOffered();
     if (offer && !footUpdate.isConnected) {
       foot.appendChild(footUpdate);
     } else if (!offer && footUpdate.isConnected) {

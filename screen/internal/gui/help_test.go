@@ -22,9 +22,9 @@ func TestHelpRow(t *testing.T) {
 	at := 0
 	for _, want := range []string{
 		`kids.push(el("h2", "", "Commander"));`,
-		`kids.push(navItem("settings", "Settings", ""));`,
-		`kids.push(navItem("updates", "Updates", ""));`,
-		`kids.push(helpItem());`,
+		`kids.push(iconRow(navItem("settings", "Settings", ""), gearMark()));`,
+		`kids.push(iconRow(navItem("updates", "Updates", ""), updatesMark(updateOffered())));`,
+		`kids.push(iconRow(helpItem(), helpMark()));`,
 		`replaceNav(kids);`,
 		`renderFoot();`,
 	} {
