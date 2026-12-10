@@ -692,6 +692,7 @@
   workFail.id = "work-fail";
   workFail.hidden = true;
   var workAdvice = el("p", "work-note", SAVE_FAIL_ADVICE);
+  workAdvice.id = "work-advice";
   workAdvice.hidden = true;
   var workActs = el("div", "row work-acts");
   workActs.hidden = true;
@@ -828,11 +829,7 @@
     }
     work.mode = mode;
     workBox.setAttribute("aria-labelledby", fail ? workFail.id : workTitle.id);
-    if (fail) {
-      workBox.removeAttribute("aria-describedby");
-    } else {
-      workBox.setAttribute("aria-describedby", workLine.text.id);
-    }
+    workBox.setAttribute("aria-describedby", fail ? workAdvice.id : workLine.text.id);
     if (work.up && workBox.open) {
       (fail ? workTry : workBox).focus();
     }
