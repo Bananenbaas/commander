@@ -51,19 +51,31 @@ type heldFile struct {
 	f   *os.File
 }
 
+// candidate is a regular file the walk found: its relative path, its full
+// path and what the walk saw of it.
+type candidate struct {
+	rel  string
+	path string
+	info fs.FileInfo
+}
+
+// beforeOpen is a test hook that runs between the walk and the opening of
+// the files.
+var beforeOpen func()
+
 // Fingerprint returns the fingerprint of every regular file under dir,
 // plugin.toml included. It leaves out a top-level folder named DataFolder
-// and files named desktop.ini or Thumbs.db. It refuses links and special
-// files (ErrPluginLink) and folders over the limits (ErrPluginTooBig).
-// Errors name files relative to dir, never by absolute path.
+// and files named desktop.ini or Thumbs.db (names compared with ASCII case
+// folding only). It refuses links and special files (ErrPluginLink) and
+// folders over the limits (ErrPluginTooBig). Errors name files relative to
+// dir, never by absolute path.
+//
+// The fingerprint does not cover NTFS alternate data streams, file
+// permission bits, empty folders, or anything under the top-level
+// DataFolder. All files are open at the same time while it runs, so a
+// folder needs one handle per file.
 func Fingerprint(dir string) (string, error) {
-	var held []heldFile
-	defer func() {
-		for _, h := range held {
-			h.f.Close()
-		}
-	}()
-
+	var cands []candidate
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return fmt.Errorf("walk %s: %w", relOf(dir, path), stripPath(err))
@@ -76,7 +88,7 @@ func Fingerprint(dir string) (string, error) {
 		}
 		rel := relOf(dir, path)
 		name := d.Name()
-		if d.IsDir() && !strings.Contains(rel, "/") && strings.EqualFold(name, DataFolder) {
+		if d.IsDir() && !strings.Contains(rel, "/") && asciiLower(name) == DataFolder {
 			return filepath.SkipDir
 		}
 		if d.IsDir() {
@@ -85,23 +97,59 @@ func Fingerprint(dir string) (string, error) {
 		if !d.Type().IsRegular() {
 			return fmt.Errorf("%s: %w", rel, ErrPluginLink)
 		}
-		if strings.EqualFold(name, "desktop.ini") || strings.EqualFold(name, "Thumbs.db") {
+		if n := asciiLower(name); n == "desktop.ini" || n == "thumbs.db" {
 			return nil
 		}
-		if len(held) >= limitFiles {
+		if len(cands) >= limitFiles {
 			return fmt.Errorf("%s: more than %d files: %w", rel, limitFiles, ErrPluginTooBig)
 		}
-		f, err := os.Open(path)
+		info, err := d.Info()
 		if err != nil {
-			return fmt.Errorf("open %s: %w", rel, stripPath(err))
+			return fmt.Errorf("stat %s: %w", rel, stripPath(err))
 		}
-		held = append(held, heldFile{rel: rel, f: f})
+		cands = append(cands, candidate{rel: rel, path: path, info: info})
 		return nil
 	})
 	if err != nil {
 		return "", err
 	}
+	if beforeOpen != nil {
+		beforeOpen()
+	}
+
+	var held []heldFile
+	defer func() {
+		for _, h := range held {
+			h.f.Close()
+		}
+	}()
+	for _, c := range cands {
+		f, err := os.Open(c.path)
+		if err != nil {
+			return "", fmt.Errorf("open %s: %w", c.rel, stripPath(err))
+		}
+		held = append(held, heldFile{rel: c.rel, f: f})
+		st, err := f.Stat()
+		if err != nil {
+			return "", fmt.Errorf("stat %s: %w", c.rel, stripPath(err))
+		}
+		if !st.Mode().IsRegular() || !os.SameFile(st, c.info) {
+			return "", fmt.Errorf("%s changed while it was read: %w", c.rel, ErrPluginLink)
+		}
+	}
 	return fingerprintFrom(held)
+}
+
+// asciiLower lowers only the letters A to Z, so names are compared the way
+// a case-insensitive Windows folder does and never by Unicode folding.
+func asciiLower(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if c >= 'A' && c <= 'Z' {
+			b[i] = c + 'a' - 'A'
+		}
+	}
+	return string(b)
 }
 
 // fingerprintFrom hashes files from their open handles, from offset 0, and
