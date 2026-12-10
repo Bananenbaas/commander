@@ -53,9 +53,9 @@ func TestKB7ModuleTexts(t *testing.T) {
 func TestKB7ShowsOnlyWhileListed(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		// The sidebar: the four items made by hand, inside the condition,
+		// The sidebar: the KB7's row, inside the condition,
 		// and a line while it lists no device at all.
-		"    if (listed(\"kb7\")) {\n      if (kb.rest && !st.failed) {\n        kids.push(navItem(\"kb7\", \"KB7\", restSub(str(kb.restKind)), \"\"));",
+		"    if (listed(\"kb7\")) {\n      kids.push(deviceRow(\"kb7\", str(device(\"kb7\").name) || \"KB7\", kb7Mark()));",
 		"    } else if (app.state && others.length === 0) {\n      kids.push(el(\"p\", \"nav-note\", everyDeviceOff() ? NO_DEVICES_ON : NO_DEVICES_FOUND));",
 		// Every device off is read from the modules, not from an empty
 		// sidebar.

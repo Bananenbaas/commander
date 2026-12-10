@@ -35,8 +35,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/winsvc"
 )
 
-// replugText is the status while the keyboard does not answer.
-const replugText = "KB7 not answering: unplug it and plug it back in"
+// replugText is the status while the keyboard does not respond.
+const replugText = "KB7 not responding: close the menu on its screen, or unplug it and plug it back in"
 
 // eventBuffer is the number of events that wait for the window.
 const eventBuffer = 16
@@ -45,6 +45,10 @@ const eventBuffer = 16
 // sidebar (the openHelp call) and the item of the tray menu: the chooser
 // of a new issue on GitHub, until Commander has a help page of its own.
 const HelpURL = "https://github.com/Bananenbaas/commander/issues/new/choose"
+
+// ProjectURL is what the GitHub mark in the foot of the window's sidebar
+// opens in the browser (the openProject call): Commander's page on GitHub.
+const ProjectURL = "https://github.com/Bananenbaas/commander"
 
 // Deps is what Commander supplies. All fields are called from the bridge's
 // goroutines, also concurrently.
@@ -76,6 +80,12 @@ type Deps struct {
 	// refused.
 	Follow    func() (string, error)
 	SetFollow func(string) error
+
+	// SideWidth is the width of the window's sidebar in CSS pixels, within
+	// appdata.MinSideWidth and MaxSideWidth; SetSideWidth saves it. Nil:
+	// the sidebar has appdata.DefaultSideWidth, and saving one is refused.
+	SideWidth    func() (int, error)
+	SetSideWidth func(int) error
 
 	// Mixer reads the system volume and the programs with sound; ok is
 	// false when there is no audio now. nil: there is no mixer.
@@ -473,6 +483,24 @@ func (s *Service) Show() {
 	if !closed {
 		s.push(bridge.Message{Event: "show"})
 	}
+}
+
+// UpdateFound queues an "update" event with what the update call answers
+// now: a check found an update, or an install cleared the offer, and the
+// window shows it without asking.
+func (s *Service) UpdateFound() {
+	s.mu.Lock()
+	closed := s.closed
+	s.mu.Unlock()
+	if closed {
+		return
+	}
+	data, err := json.Marshal(s.update())
+	if err != nil {
+		s.logf("control: update event: %v", err)
+		return
+	}
+	s.push(bridge.Message{Event: "update", Data: data})
 }
 
 // push queues m; when the queue is full the oldest event is dropped.
@@ -901,6 +929,12 @@ type settingsInfo struct {
 	LogLimitMB int  `json:"logLimitMB"`
 	LogNoLimit bool `json:"logNoLimit"`
 	LogUsedMB  int  `json:"logUsedMB"`
+	// SideWidth is the width of the window's sidebar in CSS pixels, with
+	// the limits a drag keeps to and the default a double click puts back.
+	SideWidth        int `json:"sideWidth"`
+	SideWidthMin     int `json:"sideWidthMin"`
+	SideWidthMax     int `json:"sideWidthMax"`
+	SideWidthDefault int `json:"sideWidthDefault"`
 }
 
 type updateInfo struct {
@@ -965,9 +999,17 @@ func (s *Service) settings() (settingsInfo, error) {
 	if s.d.LogsSize != nil {
 		used = appdata.RoundMB(s.d.LogsSize())
 	}
+	side := appdata.DefaultSideWidth
+	if s.d.SideWidth != nil {
+		if side, err = s.d.SideWidth(); err != nil {
+			return settingsInfo{}, fmt.Errorf("settings: %w", err)
+		}
+		side = appdata.ClampSideWidth(side)
+	}
 	return settingsInfo{StartWithWindows: auto, CheckUpdates: upd, Theme: theme, Follow: s.followed(follow), FollowDevices: s.followDevices(), Folder: s.d.Dir, LogPath: s.d.LogPath,
 		Portable: s.d.Portable, BatteryTray: battery, BatteryDevices: devices, BatteryOwnIcon: own,
-		LogDetail: detail, LogLimitMB: limit, LogNoLimit: none, LogUsedMB: used}, nil
+		LogDetail: detail, LogLimitMB: limit, LogNoLimit: none, LogUsedMB: used,
+		SideWidth: side, SideWidthMin: appdata.MinSideWidth, SideWidthMax: appdata.MaxSideWidth, SideWidthDefault: appdata.DefaultSideWidth}, nil
 }
 
 // validLogDetail reports whether l is a level of the log.
@@ -1040,6 +1082,7 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 			LogDetail        *string `json:"logDetail"`
 			LogLimitMB       *int    `json:"logLimitMB"`
 			LogNoLimit       *bool   `json:"logNoLimit"`
+			SideWidth        *int    `json:"sideWidth"`
 		}
 		if !noArgs(args) {
 			if err := json.Unmarshal(args, &a); err != nil {
@@ -1074,6 +1117,9 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		}
 		if (a.LogLimitMB != nil && s.d.SetLogLimit == nil) || (a.LogNoLimit != nil && s.d.SetLogNoLimit == nil) {
 			return nil, fmt.Errorf("saveSettings: the log limit is not available")
+		}
+		if a.SideWidth != nil && s.d.SetSideWidth == nil {
+			return nil, fmt.Errorf("saveSettings: the sidebar's width is not available")
 		}
 		if a.StartWithWindows != nil {
 			if err := s.d.SetAutostart(*a.StartWithWindows); err != nil {
@@ -1117,6 +1163,12 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		}
 		if a.LogNoLimit != nil {
 			if err := s.d.SetLogNoLimit(*a.LogNoLimit); err != nil {
+				return nil, fmt.Errorf("saveSettings: %w", err)
+			}
+		}
+		if a.SideWidth != nil {
+			// A width outside the limits is held to them.
+			if err := s.d.SetSideWidth(appdata.ClampSideWidth(*a.SideWidth)); err != nil {
 				return nil, fmt.Errorf("saveSettings: %w", err)
 			}
 		}
@@ -1245,6 +1297,12 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		// The window names no address: Help opens HelpURL only.
 		if err := s.d.Open(HelpURL); err != nil {
 			return nil, fmt.Errorf("openHelp: %w", err)
+		}
+		return nil, nil
+	case "openProject":
+		// The window names no address: the GitHub mark opens ProjectURL only.
+		if err := s.d.Open(ProjectURL); err != nil {
+			return nil, fmt.Errorf("openProject: %w", err)
 		}
 		return nil, nil
 	}

@@ -241,11 +241,19 @@ func windowMain() int {
 		logf("cannot draw the icon: %v", err)
 		ico = nil
 	}
+	// The sidebar's width is read here, before the page loads, so its first
+	// paint has it; the settings call brings the same value later.
+	side, err := appdata.LoadSideWidth()
+	if err != nil {
+		logf("the sidebar's width cannot be read, the default is used: %v", err)
+		side = appdata.DefaultSideWidth
+	}
 	err = gui.Run(name, gui.Options{
-		DataDir:  appdata.WebView2Dir(),
-		DevTools: version == "dev",
-		Icon:     ico,
-		Logf:     logf,
+		DataDir:   appdata.WebView2Dir(),
+		DevTools:  version == "dev",
+		Icon:      ico,
+		Logf:      logf,
+		SideWidth: side,
 	})
 	switch {
 	case err == nil:
@@ -478,6 +486,9 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 			logf("Follow the profile of: %s", device)
 			return nil
 		},
+		// The sidebar's width, as the user dragged it.
+		SideWidth:    appdata.LoadSideWidth,
+		SetSideWidth: appdata.SaveSideWidth,
 		CheckNow: func(context.Context) error {
 			logf("Check now chosen in the window")
 			return u.windowCheck(ctx)

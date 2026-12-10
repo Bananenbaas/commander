@@ -163,7 +163,7 @@ button[aria-disabled="true"] { cursor: default; }
 
 /* The shell: the sidebar and the page. The sidebar is a panel of its own
    with the mark on top, the pages in the middle, which scroll when they do
-   not fit, and Commander's status at its foot. */
+   not fit, and Commander's status and version at its foot. */
 
 .body {
   flex: 1 1 auto;
@@ -172,7 +172,11 @@ button[aria-disabled="true"] { cursor: default; }
 }
 
 .side {
-  flex: 0 0 232px;
+  /* The width the user dragged (--side-w, set by app.js), else 232 px. */
+  flex: 0 0 var(--side-w, 232px);
+  /* Its width is its own: no text in it makes it wider. */
+  min-width: 0;
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -242,6 +246,72 @@ button[aria-disabled="true"] { cursor: default; }
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 25%, transparent);
 }
 
+/* The sidebar's right edge can be dragged, as the side panes of VS Code and
+   Explorer: an invisible strip over the edge shows the resize cursor, and
+   its focus outline shows the keyboard's focus. The edge itself looks as
+   it does without it. While it is dragged the strip holds the pointer, so
+   the cursor stays; the press selects no text (app.js). */
+.side-grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -5px;
+  width: 9px;
+  z-index: 1;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+/* The foot under the status: GitHub's mark in the column of the marks,
+   Commander's version where the names start, and "update ready" beside it.
+   What does not fit is cut with an ellipsis; the title has it whole. */
+.side-foot {
+  flex: 0 0 auto;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  min-height: 32px;
+  margin: var(--s1) var(--s3) 0;
+  padding: 0 0 0 36px;
+  font-size: var(--t-note);
+  color: var(--text-muted);
+}
+
+.foot-link {
+  position: absolute;
+  left: 6px;
+  top: calc(50% - 12px);
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-ctl);
+  color: var(--text-muted);
+}
+
+.foot-link:hover { color: var(--text); }
+.foot-link:focus-visible { outline-offset: -2px; }
+.foot-link svg { display: block; }
+
+.foot-version,
+.foot-update {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The version gives way first: its title has it whole. */
+.foot-update {
+  flex-shrink: 0;
+  max-width: 100%;
+  color: var(--warm);
+}
+
 /* The pages in the sidebar */
 
 .nav {
@@ -260,18 +330,19 @@ button[aria-disabled="true"] { cursor: default; }
 
 .nav h2:first-child { margin-top: 0; }
 
-/* The name with its line beside it; a line that does not fit there goes
-   under the name, whole. */
+/* A row of the sidebar is one line: the column for a mark, the name, and
+   beside it a short word where one is needed. What does not fit is cut
+   with an ellipsis; the title has it whole. */
 .nav-item {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  align-content: center;
   justify-content: space-between;
-  gap: 0 8px;
+  gap: 8px;
   width: 100%;
+  min-width: 0;
   min-height: 38px;
-  padding: var(--s1) 10px;
+  padding: var(--s1) 10px var(--s1) 36px;
   border-radius: var(--r-ctl);
   font-size: var(--t-body);
   color: var(--text);
@@ -285,29 +356,141 @@ button[aria-disabled="true"] { cursor: default; }
 }
 
 .nav-item .label {
+  flex: 1 1 auto;
   min-width: 0;
-  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .nav-item .sub {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 100%;
+  flex: 0 0 auto;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--t-note);
-  line-height: 1.35;
   color: var(--text-muted);
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 
-.nav-item .sub.ok { color: var(--ok); }
-.nav-item .sub.warm { color: var(--warm); }
-.nav-item .sub.bad { color: var(--bad); }
-.nav-item[aria-current="page"] .sub.warm { color: var(--warm-on-glow); }
-.nav-item[aria-current="page"] .sub.bad { color: var(--bad-on-glow); }
+/* The column for a mark before every name: 16 px at 10 px from the row's
+   edge, so every name starts 36 px into its row. */
+.nav-mark {
+  position: absolute;
+  left: 10px;
+  top: calc(50% - 8px);
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+
+/* An icon (the plus of "+ New", the gear, the download arrow, the question
+   mark) takes the color of the page shown. */
+.nav-item[aria-current="page"] .nav-mark.icon { color: var(--link-on-glow); }
+
+/* The active game profile: a narrow bar on the column's axis, where the
+   devices have their dots, in the link color; on the row of the page shown
+   in the one for the glow. */
+.nav-mark .bar {
+  width: 3px;
+  height: 16px;
+  border-radius: 1px;
+  background: var(--link);
+}
+
+.nav-item[aria-current="page"] .nav-mark .bar { background: var(--link-on-glow); }
+
+/* An update on offer: a warm dot on the download arrow's corner. */
+.nav-mark .offer-dot { fill: var(--warm); }
+.nav-item[aria-current="page"] .nav-mark .offer-dot { fill: var(--warm-on-glow); }
+
+.nav-mark svg { display: block; }
+
+/* The device marks: a filled dot while the device works, a hollow ring of
+   the same size while it is not in use or not connected, a warning
+   triangle while the user must act. They differ in shape, not only in
+   color. */
+.pip {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.pip.ring {
+  background: none;
+  border: 2px solid currentColor;
+}
+
+.nav-mark.ok { color: var(--ok); }
+
+/* The triangle is in the warning color, on the row of the page shown in
+   the one for the glow. */
+.nav-mark.alert {
+  --a0: var(--warm);
+  --a1: var(--bad);
+  color: var(--a0);
+}
+
+.nav-item[aria-current="page"] .nav-mark.alert {
+  --a0: var(--warm-on-glow);
+  --a1: var(--bad-on-glow);
+}
+
+/* A triangle draws attention when its state appears: from the warning
+   color to the error color and back, 1.6 s, three times, then still; only
+   where motion is welcome. */
+@media (prefers-reduced-motion: no-preference) {
+  .nav-mark.pulse .sign {
+    animation: mark-pulse 1.6s cubic-bezier(0.45, 0, 0.55, 1) var(--pulse-at, 0ms) 3;
+  }
+}
+
+@keyframes mark-pulse {
+  0%, 100% { color: var(--a0); }
+  50% { color: var(--a1); }
+}
+
+/* What a mark means: to the right of the sidebar, over the page, centered
+   on the row, with a point at it. The first line names the state. */
+.nav-tip {
+  position: fixed;
+  z-index: 50;
+  max-width: 380px;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--bg-raised);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--bg-sunk) 70%, transparent);
+  color: var(--text);
+  font-size: var(--t-note);
+  line-height: 1.4;
+}
+
+:root[data-theme="light"] .nav-tip {
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--text) 14%, transparent);
+}
+
+.nav-tip::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: calc(var(--tip-y, 50%) - 4px);
+  width: 8px;
+  height: 8px;
+  border-left: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-raised);
+  transform: rotate(45deg);
+}
+
+.nav-tip strong,
+.nav-tip span { display: block; }
+
+.nav-tip strong { font-weight: 600; }
 
 /* The line under Devices while the sidebar lists none. */
 .nav-note {

@@ -192,8 +192,9 @@ How lighting is edited: **simple first, the layers behind "Advanced"**
 - **Title bar**: the helmet, the name, and what runs now ("Running · Star
   Citizen", or what is wrong, with the red state the tray icon shows today).
 - **Sidebar**: game profiles (Desktop first, marked default; the active one
-  marked), devices (connected in green, known but absent in the site's warm
-  orange, kept with their settings), Commander's Settings and Updates.
+  marked), devices (a mark before each name, no words beside it: see
+  `window-redesign.md`, "The sidebar, step 1"), Commander's Settings and
+  Updates.
 - **Device page**: name and a one-line description of what it can do, the
   device's profiles as cut-corner chips (the KB7 shows its slot number), and a
   tab per capability the device has. The KB7 has Buttons, Lighting, Mixer,
@@ -455,7 +456,7 @@ the KB7`.
   `reloading`: the supervisor sets `State.Reloading` when a reload stops a
   loop that had the keyboard in use on a profile, and ends it with the
   loop's first status that says more than that it looks for the keyboard
-  (in use, not answering, or left to Swarm II), with any other phase, or
+  (in use, not responding, or left to Swarm II), with any other phase, or
   after 15 s, when the keyboard was unplugged or switched off meanwhile.
   It does not come at the start, after switching the KB7 on, for a reload
   while the keyboard is not connected, at rest or while the KB7 is not

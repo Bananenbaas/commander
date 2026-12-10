@@ -437,6 +437,51 @@ func TestLogConcurrent(t *testing.T) {
 	checkStamped(t, lines)
 }
 
+// TestSideWidth checks the sidebar's width: the default without settings or
+// with a missing or bad value, a saved width kept, and a width outside the
+// limits held to them, on load and on save, with the other settings kept.
+func TestSideWidth(t *testing.T) {
+	setDirs(t)
+	if got, err := LoadSideWidth(); err != nil || got != DefaultSideWidth {
+		t.Fatalf("LoadSideWidth = %d, %v; want %d", got, err, DefaultSideWidth)
+	}
+	if err := SaveTheme("dark"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := LoadSideWidth(); got != DefaultSideWidth {
+		t.Errorf("a missing width reads as %d", got)
+	}
+	for _, c := range []struct{ save, want int }{{300, 300}, {MinSideWidth, MinSideWidth}, {MaxSideWidth, MaxSideWidth}, {20, MinSideWidth}, {5000, MaxSideWidth}, {-7, MinSideWidth}} {
+		if err := SaveSideWidth(c.save); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := LoadSideWidth(); err != nil || got != c.want {
+			t.Errorf("after SaveSideWidth(%d): %d, %v; want %d", c.save, got, err, c.want)
+		}
+	}
+	if th, _ := LoadTheme(); th != "dark" {
+		t.Errorf("theme = %q, want it kept", th)
+	}
+	path, _ := settingsPath()
+	for _, c := range []struct {
+		raw  string
+		want int
+	}{{"side_width = 9999\n", MaxSideWidth}, {"side_width = 12\n", MinSideWidth}, {"side_width = 0\n", DefaultSideWidth}} {
+		if err := os.WriteFile(path, []byte(c.raw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := LoadSideWidth(); err != nil || got != c.want {
+			t.Errorf("%q reads as %d, %v; want %d", c.raw, got, err, c.want)
+		}
+	}
+	if err := os.WriteFile(path, []byte("side_width = \"wide\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadSideWidth(); err == nil {
+		t.Error("a settings file that cannot be read gives no error")
+	}
+}
+
 func TestThemeDefaultAndSave(t *testing.T) {
 	setDirs(t)
 	if got, err := LoadTheme(); err != nil || got != "system" {

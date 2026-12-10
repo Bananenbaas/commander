@@ -40,6 +40,10 @@ type Options struct {
 	DevTools bool   // only for development builds (version "dev")
 	Icon     []byte // ICO for the window
 	Logf     func(string, ...any)
+
+	// SideWidth is the sidebar's width that Commander keeps, in px, read
+	// before the page loads and served as start.css; 0 leaves app.css's.
+	SideWidth int
 }
 
 func (o Options) logf(format string, args ...any) {

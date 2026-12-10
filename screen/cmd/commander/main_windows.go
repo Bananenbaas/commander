@@ -307,6 +307,9 @@ func commander(args []string) int {
 	// makes the one owner that the window's calls and the reads of its
 	// battery share, so they never overlap. They end with Commander.
 	svc = control.New(controlDeps(updCtx, exe, dir, upd, sup, served, reg, plugins, sw, bat, logf))
+	// An update found by any check, the automatic ones included, reaches
+	// the window as the "update" event.
+	upd.setOnOffer(svc.UpdateFound)
 	// The KB7's module only passes its switch on to the supervisor, which
 	// was made on or off above as that switch says.
 	reg.Start(context.Background(), hostFor(dir, plugins, sw, logf, svc.SetModuleState, sup))

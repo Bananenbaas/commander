@@ -625,6 +625,26 @@ func TestOpenHelp(t *testing.T) {
 	}
 }
 
+// TestOpenProject keeps the GitHub mark in the foot of the window's
+// sidebar: the openProject call opens ProjectURL through Deps.Open, and an
+// address in the arguments changes nothing.
+func TestOpenProject(t *testing.T) {
+	if ProjectURL != "https://github.com/Bananenbaas/commander" {
+		t.Fatalf("ProjectURL is %q", ProjectURL)
+	}
+	f := &fake{}
+	s := newService(t, f.deps(writeFolder(t)))
+	for _, args := range []string{``, `{"url":"https://example.com"}`} {
+		v, err := s.Handle(context.Background(), "openProject", json.RawMessage(args))
+		if err != nil || v != nil {
+			t.Errorf("openProject %s: %v %v", args, v, err)
+		}
+	}
+	if len(f.opened) != 2 || f.opened[0] != ProjectURL || f.opened[1] != ProjectURL {
+		t.Errorf("opened %v, want ProjectURL twice", f.opened)
+	}
+}
+
 // TestHelpURLOnce keeps the address of Help in one place in Go: HelpURL,
 // which the window's row and the tray's item both open.
 func TestHelpURLOnce(t *testing.T) {
@@ -663,6 +683,29 @@ func TestShowEvent(t *testing.T) {
 	case msg := <-s.Events():
 		if msg.Event != "show" {
 			t.Errorf("event %q", msg.Event)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("no event")
+	}
+}
+
+// TestUpdateFoundEvent checks that an update found in the background
+// reaches the window as an "update" event with what the update call answers.
+func TestUpdateFoundEvent(t *testing.T) {
+	f := &fake{tag: "v2.0.0", url: "https://example.invalid/r"}
+	s := newService(t, f.deps(writeFolder(t)))
+	s.UpdateFound()
+	select {
+	case msg := <-s.Events():
+		if msg.Event != "update" {
+			t.Fatalf("event %q", msg.Event)
+		}
+		var u updateInfo
+		if err := json.Unmarshal(msg.Data, &u); err != nil {
+			t.Fatal(err)
+		}
+		if want := s.update(); u != want || u.Available != "v2.0.0" {
+			t.Errorf("update event %+v, want %+v", u, want)
 		}
 	case <-time.After(time.Second):
 		t.Fatal("no event")
@@ -924,6 +967,24 @@ func TestStatusTextAtRest(t *testing.T) {
 	st.RestKind = ""
 	if got, want := StatusText(st), "KB7 on default settings"; got != want {
 		t.Errorf("StatusText without a kind = %q, want %q", got, want)
+	}
+}
+
+// TestStatusTextNotResponding keeps the status while the KB7 does not
+// respond, which the title bar and the tray tooltip show, and the fields the
+// window's sidebar decides its mark from: a triangle for the waiting
+// "replug" while running, not for a status text.
+func TestStatusTextNotResponding(t *testing.T) {
+	st := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: run.WaitReplug}}
+	if got, want := StatusText(st), "KB7 not responding: close the menu on its screen, or unplug it and plug it back in"; got != want {
+		t.Errorf("StatusText = %q, want %q", got, want)
+	}
+	s := newService(t, (&fake{}).deps(writeFolder(t)))
+	s.SetState(st)
+	m := call(t, s, "state", "")
+	kb, _ := m["keyboard"].(map[string]any)
+	if m["phase"] != "running" || m["failed"] != false || kb["waiting"] != "replug" || kb["connected"] != false {
+		t.Errorf("state while not responding: phase %v, failed %v, keyboard %v", m["phase"], m["failed"], kb)
 	}
 }
 

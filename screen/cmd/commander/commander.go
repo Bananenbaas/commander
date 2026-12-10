@@ -45,9 +45,9 @@ const (
 	// unplugTitle is the balloon title after an interrupted upload.
 	unplugTitle = "Unplug the KB7 and plug it back in."
 	// replugTitle and replugText make the balloon shown when the keyboard
-	// stops answering.
-	replugTitle = "KB7 not answering"
-	replugText  = "Unplug the KB7 and plug it back in."
+	// stops responding.
+	replugTitle = "KB7 not responding"
+	replugText  = "Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in."
 	// applyingTitle and applyingText make the balloon shown when Save to
 	// the KB7 starts.
 	applyingTitle = "Saving to the KB7"

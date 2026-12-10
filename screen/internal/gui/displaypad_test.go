@@ -262,13 +262,13 @@ func TestDisplayPadUsesTheButtonsEditor(t *testing.T) {
 }
 
 // TestSidebarListsTheDisplayPad: the DisplayPad is a device module, so the
-// sidebar draws it from the state like every module: its name, its line
-// ("connected" or "not connected", which control pins) and its color come
-// with the state, and its page is the one displaypad.js registers.
+// sidebar draws it from the state like every module: its name and whether
+// it is connected come with the state and decide its row and mark, and its
+// page is the one displaypad.js registers.
 func TestSidebarListsTheDisplayPad(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
-		`kids.push(navItem(str(d.id), str(d.name), str(d.status), str(d.tone)));`,
+		`kids.push(deviceRow(str(d.id), str(d.name), moduleMark(d)));`,
 		`} else if (moduleOf(page) && listed(page)) {`,
 		"modulePgs[id] = pages[id].create(pageApi());",
 		`label: m ? str(m.name) : id`,
@@ -288,7 +288,7 @@ func TestSidebarListsTheDisplayPad(t *testing.T) {
 	}
 	// Under the KB7; the G703 is a module too and comes before it by its
 	// order, which control pins.
-	if strings.Index(app, `kids.push(navItem(str(d.id)`) < strings.Index(app, `navItem("kb7", "KB7", capital(str(st.status)) || "Not connected", "warm")`) {
+	if strings.Index(app, `kids.push(deviceRow(str(d.id)`) < strings.Index(app, `kids.push(deviceRow("kb7"`) {
 		t.Errorf("app.js lists the device modules before the KB7")
 	}
 	html := page(t, "index.html")

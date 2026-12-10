@@ -7,6 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Commander</title>
 <link rel="stylesheet" href="app.css">
+<!-- Made by the window at its start, not a file here: the sidebar's kept width, so the first paint has it. -->
+<link rel="stylesheet" href="start.css">
 <script src="keys.js" defer></script>
 <script src="buttons.js" defer></script>
 <script src="service.js" defer></script>
@@ -27,6 +29,8 @@
     <div class="brand"><img src="helmet-256.png" alt="" width="28" height="28"><span>Commander</span></div>
     <nav id="nav" class="nav" aria-label="Pages"></nav>
     <div class="runstate" role="status"><span class="dot" id="dot"></span><span id="status">Connecting to Commander</span></div>
+    <div class="side-foot" id="foot"></div>
+    <div class="side-grip" id="side-grip" role="separator" aria-orientation="vertical" tabindex="0"></div>
   </aside>
   <main id="main" class="main">
     <p class="muted">Connecting to Commander</p>

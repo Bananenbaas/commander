@@ -38,7 +38,7 @@ func TestTipFor(t *testing.T) {
 		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: "keyboard"}}, "Commander: KB7 not connected"},
 		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: "Swarm II"}}, "Commander: Waiting for Swarm II to close"},
 		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: "lunch"}}, "Commander: Waiting for lunch"},
-		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: run.WaitReplug}}, "Commander: KB7 not answering: unplug it and plug it back in"},
+		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: run.WaitReplug}}, "Commander: KB7 not responding: close the menu on its screen, or unplug it and plug it back in"},
 		// A reload that failed keeps the old configuration running; the
 		// balloon says so, the tip keeps showing the loop.
 		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}, Err: "Could not reload the configuration"}, "Commander: Profile 3"},
@@ -195,15 +195,15 @@ func TestBalloonsFor(t *testing.T) {
 			[]balloon{{"Unplug the KB7 and plug it back in.", upload}}},
 		{"stopped after apply", supervisor.State{Phase: supervisor.Applying, Run: none},
 			supervisor.State{Phase: supervisor.Stopped, Run: none, Note: "done"}, nil},
-		{"keyboard stops answering", running, notAnswering,
-			[]balloon{{"KB7 not answering", "Unplug the KB7 and plug it back in."}}},
-		{"stops answering while waiting for it", supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: "keyboard"}}, notAnswering,
-			[]balloon{{"KB7 not answering", "Unplug the KB7 and plug it back in."}}},
-		{"still not answering", notAnswering,
+		{"keyboard stops responding", running, notAnswering,
+			[]balloon{{"KB7 not responding", "Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in."}}},
+		{"stops responding while waiting for it", supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: "keyboard"}}, notAnswering,
+			[]balloon{{"KB7 not responding", "Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in."}}},
+		{"still not responding", notAnswering,
 			supervisor.State{Phase: supervisor.Running, Run: notAnswering.Run, Err: "Could not reload the configuration. The previous one stays: x"},
 			[]balloon{{"Commander", "Could not reload the configuration. The previous one stays: x"}}},
-		{"answers again", notAnswering, running, nil},
-		{"unplugged while not answering", notAnswering,
+		{"responds again", notAnswering, running, nil},
+		{"unplugged while not responding", notAnswering,
 			supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: "keyboard"}}, nil},
 
 		// The keyboard no longer holds the layout: said once, and not again

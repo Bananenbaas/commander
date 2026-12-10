@@ -108,6 +108,14 @@
           syncWork();
         }
       }
+      // A check found an update, also one in the background: the foot and
+      // the Updates row show it without a visit to Updates.
+      if (m.event === "update" && m.data && typeof m.data === "object") {
+        setUpdate(m.data);
+        if (app.started) {
+          render();
+        }
+      }
       return;
     }
     if (typeof m.id !== "number" || !Object.prototype.hasOwnProperty.call(pending, m.id)) {
@@ -1095,19 +1103,32 @@
   }
 
   // Sidebar
+  //
+  // Every row has one column before its name for a mark, so every name in
+  // the sidebar starts on the same left edge. The devices put their mark in
+  // it and "+ New" its plus; the other rows leave it empty. A row is one
+  // line: a name that does not fit is cut, and its title has it whole.
 
-  function navItem(page, label, sub, subClass) {
+  // markSlot is a row's place in that column.
+  function markSlot() {
+    var m = el("span", "nav-mark");
+    m.setAttribute("aria-hidden", "true");
+    return m;
+  }
+
+  function navItem(page, label, sub) {
     var b = el("button", "nav-item");
     b.type = "button";
     b.setAttribute("data-key", "nav:" + page);
     if (app.page === page) {
       b.setAttribute("aria-current", "page");
     }
+    b.appendChild(markSlot());
     var l = el("span", "label", label);
     l.title = label;
     b.appendChild(l);
     if (sub) {
-      var s = el("span", "sub" + (subClass ? " " + subClass : ""), sub);
+      var s = el("span", "sub", sub);
       s.title = sub;
       b.appendChild(s);
     }
@@ -1153,6 +1174,7 @@
     var b = el("button", "nav-item");
     b.type = "button";
     b.setAttribute("data-key", "nav:help");
+    b.appendChild(markSlot());
     b.appendChild(el("span", "label", "Help"));
     b.addEventListener("click", function () {
       call("openHelp").then(null, function () {});
@@ -1160,18 +1182,384 @@
     return b;
   }
 
-  // restSub is the line under the KB7 item while Commander leaves the
-  // keyboard alone: kind is "asis" after the keyboard was kept as it is,
-  // and the defaults were restored otherwise.
-  function restSub(kind) {
-    if (kind === "asis") return "not in use by Commander";
-    return kind === "factory" ? "on factory settings" : "on default settings";
-  }
-
   // The lines of the sidebar's Devices while it lists none, as approved in
   // docs/design/device-modules.md.
   var NO_DEVICES_ON = "No devices switched on. Switch one on in Settings.";
   var NO_DEVICES_FOUND = "No devices found yet. A device shows here once it is connected.";
+
+  // The device marks. One rule for every device, decided from the state's
+  // fields and never from its words:
+  //
+  //   "ok"     a green dot: the device works. For the KB7 also while
+  //            Commander writes to it; the work dialog shows how far.
+  //   "off"    a hollow ring: the device is not in use or not connected.
+  //   "alert"  a warning triangle: something is wrong and the user must
+  //            act. It pulses three times when its state appears.
+  //
+  // The row says no words of its own. Behind a ring or a triangle is the
+  // explanation: the mark is a button of its own, beside the row's button,
+  // and opens the sidebar's one popover. The dot is no button.
+  var KB7_NOT_RESPONDING = "KB7 not responding";
+  var KB7_REPLUG_HELP = ["Close the menu on the KB7's screen.", "If that doesn't help, unplug the KB7 and plug it back in."];
+  var KB7_ERROR = "KB7 error";
+  var NOT_CONNECTED = " not connected";
+  var CONNECTED = "connected";
+
+  // kb7Mark is the KB7's mark from the state: its kind and, for a ring or a
+  // triangle, the popover's lines, the first of which names the state.
+  function kb7Mark() {
+    var st = app.state || {};
+    var kb = keyboard();
+    var status = capital(str(st.status));
+    if (st.failed) {
+      var reason = capital(str(st.error));
+      return { kind: "alert", lines: reason ? [KB7_ERROR, reason] : [KB7_ERROR] };
+    }
+    if (st.phase === "applying" || st.reloading) {
+      return { kind: "ok" };
+    }
+    if (kb.rest) {
+      return { kind: "off", lines: [status] };
+    }
+    if (st.phase === "running") {
+      if (kb.waiting === "replug") {
+        return { kind: "alert", lines: [KB7_NOT_RESPONDING].concat(KB7_REPLUG_HELP) };
+      }
+      if (kb.waiting === "keyboard") {
+        return { kind: "off", lines: [status] };
+      }
+      if (str(kb.waiting)) {
+        // Another program has the KB7: Swarm II, or the one named.
+        return { kind: "alert", lines: [status] };
+      }
+      if (kb.connected) {
+        return { kind: "ok" };
+      }
+    }
+    // Starting, Stopped.
+    return { kind: "off", lines: [status] };
+  }
+
+  // moduleMark is a device module's mark: connected or not, with the name
+  // the sidebar shows.
+  function moduleMark(d) {
+    if (d.connected) {
+      return { kind: "ok" };
+    }
+    return { kind: "off", lines: [str(d.name) + NOT_CONNECTED] };
+  }
+
+  var SVG_NS = "http://www.w3.org/2000/svg";
+
+  function svgEl(tag, attrs) {
+    var n = document.createElementNS(SVG_NS, tag);
+    Object.keys(attrs).forEach(function (k) {
+      n.setAttribute(k, attrs[k]);
+    });
+    return n;
+  }
+
+  function markSvg() {
+    return svgEl("svg", { viewBox: "0 0 16 16", width: "16", height: "16", "aria-hidden": "true", focusable: "false" });
+  }
+
+  // The plus of "+ New", in the column.
+  function plusMark() {
+    var s = markSvg();
+    s.appendChild(svgEl("path", { d: "M8 3.5v9M3.5 8h9", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round" }));
+    return s;
+  }
+
+  // The warning triangle with its exclamation mark cut out, so the row's
+  // own background shows through it on every row and in both themes. The
+  // cut has an id per device: one triangle per row.
+  function triangleMark(page) {
+    var id = "nav-cut-" + page.replace(/[^a-z0-9]/gi, "");
+    var s = markSvg();
+    var mask = svgEl("mask", { id: id, maskUnits: "userSpaceOnUse", x: "0", y: "0", width: "16", height: "16" });
+    mask.appendChild(svgEl("rect", { x: "0", y: "0", width: "16", height: "16", fill: "#fff" }));
+    mask.appendChild(svgEl("rect", { x: "7.05", y: "5.2", width: "1.9", height: "4.9", rx: "0.95", fill: "#000" }));
+    mask.appendChild(svgEl("circle", { cx: "8", cy: "12.15", r: "1.1", fill: "#000" }));
+    s.appendChild(mask);
+    s.appendChild(svgEl("path", { "class": "sign", d: "M8 2.1 L14.6 13.9 H1.4 Z", fill: "currentColor", stroke: "currentColor", "stroke-width": "1.6", "stroke-linejoin": "round", mask: "url(#" + id + ")" }));
+    return s;
+  }
+
+  // Since when each device shows its triangle, by the state it names: the
+  // pulses run from then, so a redraw of the sidebar goes on where they are
+  // instead of starting them again.
+  var PULSE_MS = 3 * 1600;
+  var alertSince = {};
+
+  // deviceRow is a device's row: one button with its mark and its name.
+  // The mark is part of the row, as every row's column is: clicking it is
+  // clicking the row. The state's words follow the name for a screen
+  // reader.
+  function deviceRow(page, name, mark) {
+    var item = navItem(page, name, "");
+    var slot = item.firstChild;
+    if (mark.kind === "ok") {
+      delete alertSince[page];
+      slot.appendChild(el("span", "pip"));
+      slot.classList.add("ok");
+      item.appendChild(el("span", "sr-only", " " + CONNECTED));
+      return item;
+    }
+    slot.classList.add(mark.kind);
+    if (mark.kind === "alert") {
+      slot.appendChild(triangleMark(page));
+      var seen = alertSince[page];
+      if (!seen || seen.label !== mark.lines[0]) {
+        seen = alertSince[page] = { label: mark.lines[0], at: Date.now() };
+      }
+      var gone = Date.now() - seen.at;
+      if (gone < PULSE_MS) {
+        slot.classList.add("pulse");
+        slot.style.setProperty("--pulse-at", "-" + gone + "ms");
+      }
+    } else {
+      delete alertSince[page];
+      slot.appendChild(el("span", "pip ring"));
+    }
+    var said = el("span", "sr-only", spoken(name, mark.lines[0]));
+    item.appendChild(said);
+    markTip(item, slot, said, name, mark.lines);
+    return item;
+  }
+
+  // spoken is what follows the row's name for a screen reader: the state,
+  // without the device's name when the line starts with it ("not
+  // responding" after "KB7"), else the whole line ("Stopped").
+  function spoken(name, line) {
+    if (line.indexOf(name + " ") === 0) {
+      return " " + line.slice(name.length + 1);
+    }
+    return " " + line;
+  }
+
+  // The popover: one element for the whole window. It shows for the row
+  // whose mark the pointer is over, else for the row the keyboard brought
+  // the focus to, unless Escape dismissed it there; never because of a
+  // click. It stands to the right of the sidebar over the page, centered
+  // on the row.
+  var tip = el("div", "nav-tip");
+  tip.id = "nav-tip";
+  tip.setAttribute("role", "tooltip");
+  tip.hidden = true;
+  document.body.appendChild(tip);
+  var tipKey = ""; // the row the popover shows for
+  var hoverKey = ""; // the row whose mark the pointer opened it for
+  var kbKey = ""; // the row the keyboard brought the focus to
+  var dismissed = ""; // the row whose popover Escape closed, until it loses the focus
+  var refocusKey = ""; // the row a redraw of the sidebar gives the focus back to
+  var redrawing = false;
+  var tipTimer = 0;
+
+  function rowOf(key) {
+    return key ? nav.querySelector('[data-key="' + key + '"]') : null;
+  }
+
+  // syncTip shows the popover for the row that should have it now, with
+  // that row's lines, or closes it. It never cancels a pending close.
+  function syncTip() {
+    // Escape's dismissal lasts while its row has the focus, or gets it back
+    // from a redraw.
+    if (dismissed && refocusKey !== dismissed && document.activeElement !== rowOf(dismissed)) {
+      dismissed = "";
+    }
+    if (hoverKey) {
+      var h = rowOf(hoverKey);
+      if (h && h.tipLines) {
+        showTip(h);
+        return;
+      }
+      hoverKey = "";
+    }
+    var k = kbKey && kbKey !== dismissed ? rowOf(kbKey) : null;
+    if (k && k.tipLines && document.activeElement === k) {
+      showTip(k);
+      return;
+    }
+    hideTip();
+  }
+
+  // closeLater ends what the pointer opened, after a moment in which the
+  // pointer can move onto the popover.
+  function closeLater() {
+    if (!hoverKey || tipTimer) {
+      return;
+    }
+    tipTimer = setTimeout(function () {
+      tipTimer = 0;
+      hoverKey = "";
+      syncTip();
+    }, 300);
+  }
+
+  function keepOpen() {
+    clearTimeout(tipTimer);
+    tipTimer = 0;
+  }
+
+  // markTip makes the row open the popover with its lines, which a redraw
+  // of the status alone may change (drawNavStatus).
+  function markTip(row, slot, said, name, lines) {
+    row.tipLines = lines;
+    row.tipSaid = said;
+    row.tipName = name;
+    var key = row.getAttribute("data-key");
+    row.addEventListener("focus", function () {
+      if (refocusKey === key) {
+        // The redraw gives the focus back: it stays as it was.
+        refocusKey = "";
+      } else {
+        kbKey = row.matches(":focus-visible") ? key : "";
+      }
+      syncTip();
+    });
+    row.addEventListener("blur", function () {
+      if (redrawing || !row.isConnected) {
+        return;
+      }
+      if (kbKey === key) {
+        kbKey = "";
+      }
+      if (dismissed === key) {
+        dismissed = "";
+      }
+      syncTip();
+    });
+    row.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !tip.hidden) {
+        e.preventDefault();
+        e.stopPropagation();
+        dismissTip();
+      }
+    });
+    slot.addEventListener("mouseenter", function () {
+      keepOpen();
+      hoverKey = key;
+      syncTip();
+    });
+    slot.addEventListener("mouseleave", function () {
+      if (hoverKey === key) {
+        closeLater();
+      }
+    });
+  }
+
+  // dismissTip is Escape: the popover closes, and when it was the keyboard's
+  // row's, that row keeps it closed until it loses the focus.
+  function dismissTip() {
+    keepOpen();
+    if (kbKey && tipKey === kbKey) {
+      // The popover closed was the keyboard's row's.
+      dismissed = kbKey;
+    }
+    hoverKey = "";
+    syncTip();
+  }
+
+  function showTip(row) {
+    var lines = row.tipLines;
+    var was = rowOf(tipKey);
+    if (was && was !== row) {
+      was.removeAttribute("aria-describedby");
+    }
+    var kids = [el("strong", "", lines[0])];
+    lines.slice(1).forEach(function (l) {
+      kids.push(el("span", "", l));
+    });
+    tip.replaceChildren.apply(tip, kids);
+    tipKey = row.getAttribute("data-key");
+    row.setAttribute("aria-describedby", tip.id);
+    tip.hidden = false;
+    placeTip(row);
+  }
+
+  // placeTip puts the popover beside the sidebar, never over it, with its
+  // middle on the row's where the window has the room.
+  function placeTip(row) {
+    var side = document.querySelector(".side").getBoundingClientRect();
+    var box = row.getBoundingClientRect();
+    var left = side.right + 12;
+    tip.style.left = left + "px";
+    tip.style.maxWidth = Math.max(160, Math.min(380, window.innerWidth - left - 12)) + "px";
+    var h = tip.offsetHeight;
+    var mid = box.top + box.height / 2;
+    var top = Math.max(8, Math.min(mid - h / 2, window.innerHeight - h - 8));
+    tip.style.top = top + "px";
+    tip.style.setProperty("--tip-y", (mid - top) + "px");
+  }
+
+  function hideTip() {
+    var row = rowOf(tipKey);
+    if (row) {
+      row.removeAttribute("aria-describedby");
+    }
+    tipKey = "";
+    tip.hidden = true;
+  }
+
+  tip.addEventListener("mouseenter", function () {
+    if (hoverKey) {
+      keepOpen();
+    }
+  });
+  tip.addEventListener("mouseleave", closeLater);
+  // A redraw puts a new mark under a pointer that has not moved, which
+  // then may not hear the pointer leave: the pointer's moves say it.
+  document.addEventListener("mousemove", function (e) {
+    if (!hoverKey || tipTimer) {
+      return;
+    }
+    var t = e.target;
+    var over = t && t.closest && t.closest(".nav-mark");
+    var row = over && over.parentNode;
+    if (tip.contains(t) || (row && row.getAttribute && row.getAttribute("data-key") === hoverKey)) {
+      return;
+    }
+    closeLater();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !tip.hidden) {
+      dismissTip();
+    }
+  });
+  nav.addEventListener("scroll", function () {
+    var row = rowOf(tipKey);
+    if (row && !tip.hidden) {
+      placeTip(row);
+    }
+  });
+  window.addEventListener("resize", function () {
+    var row = rowOf(tipKey);
+    if (row && !tip.hidden) {
+      placeTip(row);
+    }
+  });
+
+  // replaceNav makes the sidebar anew. The row with the focus is given it
+  // back by render: that is no blur and no new focus for the popover.
+  function replaceNav(kids) {
+    var had = document.activeElement;
+    refocusKey = had && nav.contains(had) ? had.getAttribute("data-key") || "" : "";
+    redrawing = true;
+    nav.replaceChildren.apply(nav, kids);
+    redrawing = false;
+    if (refocusKey) {
+      setTimeout(function () {
+        // The row did not come back: its focus is gone.
+        refocusKey = "";
+        var row = rowOf(kbKey);
+        if (kbKey && document.activeElement !== row) {
+          kbKey = "";
+        }
+        syncTip();
+      }, 0);
+    }
+    syncTip();
+  }
 
   function renderNav() {
     var st = app.state || {};
@@ -1180,59 +1568,353 @@
     var desk = st.desktop || {};
     var active = activeGame();
     var onDesktop = !!follower() && active < 0;
-    kids.push(navItem("desktop", str(desk.name) || "Desktop", onDesktop ? "active" : ""));
+    kids.push(profileRow("desktop", str(desk.name) || "Desktop", onDesktop));
     games().forEach(function (g, i) {
-      kids.push(navItem("game:" + str(g.id), gameName(g), i === active ? "active" : ""));
+      kids.push(profileRow("game:" + str(g.id), gameName(g), i === active));
     });
-    kids.push(navItem("new", "+ New", ""));
+    kids.push(iconRow(navItem("new", "New", ""), plusMark()));
 
     kids.push(el("h2", "", "Devices"));
-    var kb = keyboard();
     var others = moduleDevices();
     // The KB7 only while it is switched on and Commander knows it.
     if (listed("kb7")) {
-      if (kb.rest && !st.failed) {
-        kids.push(navItem("kb7", "KB7", restSub(str(kb.restKind)), ""));
-      } else if (kb.connected) {
-        kids.push(navItem("kb7", "KB7", "connected", "ok"));
-      } else if (st.failed) {
-        kids.push(navItem("kb7", "KB7", capital(str(st.status)) || "Error", "bad"));
-      } else {
-        kids.push(navItem("kb7", "KB7", capital(str(st.status)) || "Not connected", "warm"));
-      }
+      kids.push(deviceRow("kb7", str(device("kb7").name) || "KB7", kb7Mark()));
     } else if (app.state && others.length === 0) {
       kids.push(el("p", "nav-note", everyDeviceOff() ? NO_DEVICES_ON : NO_DEVICES_FOUND));
     }
-    // The device modules that are on, the G703 first: their name and line
-    // come with the state.
+    // The device modules that are on, the G703 first: their name comes
+    // with the state.
     others.forEach(function (d) {
-      kids.push(navItem(str(d.id), str(d.name), str(d.status), str(d.tone)));
+      kids.push(deviceRow(str(d.id), str(d.name), moduleMark(d)));
     });
 
     kids.push(el("h2", "", "Commander"));
-    kids.push(navItem("settings", "Settings", ""));
-    kids.push(navItem("updates", "Updates", str(st.version)));
-    kids.push(helpItem());
-    nav.replaceChildren.apply(nav, kids);
+    kids.push(iconRow(navItem("settings", "Settings", ""), gearMark()));
+    kids.push(iconRow(navItem("updates", "Updates", ""), updatesMark(updateOffered())));
+    kids.push(iconRow(helpItem(), helpMark()));
+    replaceNav(kids);
+    renderFoot();
   }
 
-  // drawNavStatus brings the line under the KB7 item up to date where it is
-  // Commander's status, without making the sidebar anew: for a state that
-  // only tells how far the work on the keyboard is.
+  // drawNavStatus brings the KB7's popover and the state's words in its row
+  // up to date where they are Commander's status, without making the
+  // sidebar anew: for a state that only tells how far the work on the
+  // keyboard is. The kind of mark comes from fields such a state does not
+  // change.
   function drawNavStatus() {
-    var st = app.state || {};
-    var kb = keyboard();
-    if (kb.connected || (kb.rest && !st.failed)) {
+    var row = nav.querySelector('[data-key="nav:kb7"]');
+    if (!row || !row.tipLines) {
       return;
     }
-    var sub = nav.querySelector('[data-key="nav:kb7"] .sub');
-    var text = capital(str(st.status));
-    if (sub && text && sub.textContent !== text) {
-      sub.textContent = text;
-      sub.title = text;
+    var mark = kb7Mark();
+    if (!mark.lines || mark.lines.join("\n") === row.tipLines.join("\n")) {
+      return;
+    }
+    row.tipLines = mark.lines;
+    row.tipSaid.textContent = spoken(row.tipName, mark.lines[0]);
+    if (tipKey === "nav:kb7" && !tip.hidden) {
+      showTip(row);
     }
   }
 
+  // The game profile that is active: a bar in the column of the marks, a
+  // shape of its own so the dot keeps its one meaning. The word "active"
+  // follows the name for a screen reader, and is the bar's title on hover.
+  var ACTIVE = "active";
+
+  function profileRow(page, name, isActive) {
+    var item = navItem(page, name, "");
+    if (isActive) {
+      var slot = item.firstChild;
+      slot.title = ACTIVE;
+      slot.appendChild(el("span", "bar"));
+      item.appendChild(el("span", "sr-only", " " + ACTIVE));
+    }
+    return item;
+  }
+
+  // The icons of the rows Settings, Updates and Help, in the column of the
+  // marks as the plus of "+ New": a gear, a download arrow, a question mark,
+  // each drawn with a 1.5 px line. An update on offer puts a warm dot on the
+  // arrow's corner; it does not move.
+
+  // iconRow puts an icon in a row's column.
+  function iconRow(item, icon) {
+    item.firstChild.classList.add("icon");
+    item.firstChild.appendChild(icon);
+    return item;
+  }
+
+  function strokeMark(paths) {
+    var s = markSvg();
+    var g = svgEl("g", { fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" });
+    paths.forEach(function (p) {
+      g.appendChild(svgEl(p[0], p[1]));
+    });
+    s.appendChild(g);
+    return s;
+  }
+
+  // The gear: eight teeth around a hole, worked out so every tooth is the
+  // same.
+  function gearPath() {
+    var d = "";
+    var teeth = 8, ro = 7, ri = 5.35, half = Math.PI / teeth;
+    for (var i = 0; i < teeth; i++) {
+      var a = (i / teeth) * Math.PI * 2 - Math.PI / 2;
+      [[ri, a - half * 0.95], [ro, a - half * 0.42], [ro, a + half * 0.42], [ri, a + half * 0.95]].forEach(function (p, j) {
+        var x = (8 + p[0] * Math.cos(p[1])).toFixed(2);
+        var y = (8 + p[0] * Math.sin(p[1])).toFixed(2);
+        d += (i === 0 && j === 0 ? "M" : "L") + x + " " + y + " ";
+      });
+    }
+    return d + "Z";
+  }
+
+  function gearMark() {
+    return strokeMark([["path", { d: gearPath() }], ["circle", { cx: "8", cy: "8", r: "2.1" }]]);
+  }
+
+  function updatesMark(offer) {
+    var s = strokeMark([
+      ["path", { d: "M8 2.25v7.5" }],
+      ["path", { d: "M4.75 6.75 8 10l3.25-3.25" }],
+      ["path", { d: "M2.25 10.5v2.25a.75.75 0 0 0 .75.75h10a.75.75 0 0 0 .75-.75V10.5" }]
+    ]);
+    if (offer) {
+      s.appendChild(svgEl("circle", { "class": "offer-dot", cx: "13.4", cy: "2.9", r: "2.9" }));
+    }
+    return s;
+  }
+
+  function helpMark() {
+    var s = strokeMark([
+      ["circle", { cx: "8", cy: "8", r: "6.5" }],
+      ["path", { d: "M6.15 6.3a1.9 1.9 0 0 1 3.7.55c0 1.25-1.85 1.6-1.85 2.75" }]
+    ]);
+    s.appendChild(svgEl("circle", { cx: "8", cy: "11.55", r: "0.85", fill: "currentColor" }));
+    return s;
+  }
+
+  // Whether an update is on offer: asked when the window opens and again
+  // on every visit of Updates.
+  function updateOffered() {
+    return !!(app.update && str(app.update.available));
+  }
+
+  // The foot of the sidebar: GitHub's mark in the column of the marks, which
+  // opens Commander's page on GitHub (the openProject call; Commander has
+  // the address; its name is its hover text too, as the "+" of the
+  // profiles has), and Commander's version where the names start, with
+  // "update ready" beside it while an update is on offer. What does not fit
+  // is cut, and its title has it whole. Its nodes are made once, so a
+  // redraw keeps the focus on the mark.
+  var GITHUB_MARK = "M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z";
+  var UPDATE_READY = "update ready";
+  var ON_GITHUB = "Commander on GitHub";
+  var foot = document.getElementById("foot");
+  var footLink = el("button", "foot-link");
+  footLink.type = "button";
+  footLink.setAttribute("aria-label", ON_GITHUB);
+  footLink.title = ON_GITHUB;
+  footLink.setAttribute("data-key", "foot:github");
+  footLink.appendChild(markSvg()).appendChild(svgEl("path", { d: GITHUB_MARK, fill: "currentColor" }));
+  footLink.addEventListener("click", function () {
+    call("openProject").then(null, function () {});
+  });
+  var footVersion = el("span", "foot-version");
+  var footUpdate = el("span", "foot-update", UPDATE_READY);
+  footUpdate.title = UPDATE_READY;
+  if (foot) {
+    foot.appendChild(footLink);
+    foot.appendChild(footVersion);
+  }
+
+  // The sidebar's width, as the side panes of VS Code and Explorer: its
+  // right edge is a separator that the pointer drags and the arrow keys
+  // move (Home and End: the limits), and a double click puts the default
+  // back. Commander keeps the width (saveSettings), saved when the drag or
+  // the key is let go, never on every pixel. The limits come with the
+  // settings; the window also keeps PAGE_ROOM for the page, so the width
+  // shown can be less than the width kept. The width kept is there before
+  // the first paint: the window serves it as start.css, which sets --side-w
+  // on the root, and the page starts from that.
+  var SIDE_GRIP_NAME = "Sidebar width";
+  var sideGrip = document.getElementById("side-grip");
+  if (sideGrip) {
+    sideGrip.setAttribute("aria-label", SIDE_GRIP_NAME);
+  }
+  var sideW = { want: 232, def: 232, min: 180, max: 480, shown: 232, saved: 232, dragging: false, failed: false, keyed: false };
+  var SIDE_STEP = 8;
+  var PAGE_ROOM = 600;
+  var startSide = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--side-w"), 10);
+  if (isFinite(startSide) && startSide > 0) {
+    sideW.want = sideW.saved = sideW.shown = startSide;
+  }
+
+  function sideMax() {
+    return Math.max(sideW.min, Math.min(sideW.max, window.innerWidth - PAGE_ROOM));
+  }
+
+  function clampSide(w) {
+    return Math.round(Math.min(Math.max(w, sideW.min), sideMax()));
+  }
+
+  // showSide shows want, held to the limits and the window.
+  function showSide() {
+    sideW.shown = clampSide(sideW.want);
+    document.documentElement.style.setProperty("--side-w", sideW.shown + "px");
+    if (sideGrip) {
+      sideGrip.setAttribute("aria-valuemin", String(sideW.min));
+      sideGrip.setAttribute("aria-valuemax", String(sideMax()));
+      sideGrip.setAttribute("aria-valuenow", String(sideW.shown));
+    }
+  }
+
+  // sideFromSettings takes the width Commander keeps, unless a drag runs.
+  function sideFromSettings(s) {
+    if (!s || typeof s.sideWidth !== "number" || sideW.dragging) {
+      return;
+    }
+    if (typeof s.sideWidthMin === "number" && typeof s.sideWidthMax === "number" && s.sideWidthMin <= s.sideWidthMax) {
+      sideW.min = s.sideWidthMin;
+      sideW.max = s.sideWidthMax;
+    }
+    if (typeof s.sideWidthDefault === "number") {
+      sideW.def = s.sideWidthDefault;
+    }
+    sideW.want = sideW.saved = s.sideWidth;
+    showSide();
+  }
+
+  // saveSide keeps the width shown, when it changed. A save that fails
+  // leaves the width as it is for this window and is tried again at the
+  // next release, also of the same width: the window has no words for it.
+  function saveSide() {
+    sideW.want = sideW.shown;
+    sideW.keyed = false;
+    if (sideW.shown === sideW.saved && !sideW.failed) {
+      return;
+    }
+    sideW.saved = sideW.shown;
+    sideW.failed = false;
+    call("saveSettings", { sideWidth: sideW.shown }).then(function (result) {
+      setSettings(result);
+    }, function () {
+      sideW.failed = true;
+    });
+  }
+
+  // While a drag runs the whole document has the resize cursor and selects
+  // no text; dragStyle(false) gives both back.
+  function dragStyle(on) {
+    var s = document.documentElement.style;
+    s.cursor = on ? "col-resize" : "";
+    s.userSelect = on ? "none" : "";
+  }
+
+  if (sideGrip) {
+    var dragFrom = 0;
+    var dragWidth = 0;
+    var dragWant = 0;
+    sideGrip.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0) {
+        return;
+      }
+      e.preventDefault();
+      sideGrip.setPointerCapture(e.pointerId);
+      sideW.dragging = true;
+      dragStyle(true);
+      dragFrom = e.clientX;
+      dragWidth = sideW.shown;
+      dragWant = sideW.want;
+    });
+    sideGrip.addEventListener("pointermove", function (e) {
+      if (!sideW.dragging) {
+        return;
+      }
+      sideW.want = dragWidth + e.clientX - dragFrom;
+      showSide();
+    });
+    var endDrag = function () {
+      if (!sideW.dragging) {
+        return;
+      }
+      sideW.dragging = false;
+      dragStyle(false);
+      saveSide();
+    };
+    sideGrip.addEventListener("pointerup", endDrag);
+    sideGrip.addEventListener("pointercancel", endDrag);
+    sideGrip.addEventListener("lostpointercapture", endDrag);
+    // Escape during a drag puts back the width it started from and saves
+    // nothing, as in VS Code.
+    window.addEventListener("keydown", function (e) {
+      if (!sideW.dragging || e.key !== "Escape") {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      sideW.dragging = false;
+      dragStyle(false);
+      sideW.want = dragWant;
+      sideW.keyed = false;
+      showSide();
+    }, true);
+    sideGrip.addEventListener("dblclick", function () {
+      sideW.want = sideW.def;
+      showSide();
+      saveSide();
+    });
+    sideGrip.addEventListener("keydown", function (e) {
+      if (e.ctrlKey || e.altKey || e.metaKey) {
+        return;
+      }
+      var to = { ArrowLeft: sideW.shown - SIDE_STEP, ArrowRight: sideW.shown + SIDE_STEP, Home: sideW.min, End: sideMax() }[e.key];
+      if (to === undefined) {
+        return;
+      }
+      e.preventDefault();
+      sideW.keyed = true;
+      sideW.want = to;
+      showSide();
+    });
+    sideGrip.addEventListener("keyup", function (e) {
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Home" || e.key === "End") {
+        saveSide();
+      }
+    });
+    // A width the keys changed is kept also when the focus leaves first. A
+    // focus that only passes by keeps nothing: in a narrow window the width
+    // shown is below the width kept, and saving it would lose the kept one.
+    sideGrip.addEventListener("focus", function () {
+      sideW.keyed = false;
+    });
+    sideGrip.addEventListener("blur", function () {
+      if (!sideW.dragging && sideW.keyed) {
+        saveSide();
+      }
+    });
+    window.addEventListener("resize", showSide);
+    showSide();
+  }
+
+  function renderFoot() {
+    if (!foot) {
+      return;
+    }
+    var version = str((app.state || {}).version);
+    if (footVersion.textContent !== version) {
+      footVersion.textContent = version;
+      footVersion.title = version;
+    }
+    var offer = updateOffered();
+    if (offer && !footUpdate.isConnected) {
+      foot.appendChild(footUpdate);
+    } else if (!offer && footUpdate.isConnected) {
+      footUpdate.remove();
+    }
+  }
   // Pages
 
   function head(title, lead) {
@@ -2384,6 +3066,7 @@
       app.settings = result;
       app.settingsError = "";
       applyTheme();
+      sideFromSettings(result);
     }
   }
 

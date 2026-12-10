@@ -946,6 +946,171 @@ in all of them.
 Nothing is wider than the page in any of them, and nothing scrolls inside
 a card.
 
+### The sidebar, step 1: marks before the names
+
+Every row of the sidebar (the game profiles, "+ New", the devices,
+Settings, Updates, Help) has one 16 px column before its name, 10 px from
+the row's edge, so every name starts 36 px into its row, at the same x in
+every group. "+ New" has its plus in that column; a device has its mark
+there; the other rows leave it empty for now. The version moved to the
+sidebar's foot (step 2), and "active" to the bar of step 4.
+
+A device's row has its name and its mark, and no words beside it. The mark
+follows one rule for every device, decided in `app.js` from the state's
+fields (`phase`, `failed`, `reloading`, and the keyboard's `waiting`,
+`connected` and `rest`; for a device module, its `connected`), never from
+the status text:
+
+| Mark | Means | KB7 | G703, DisplayPad |
+|---|---|---|---|
+| green dot (`--ok`), 10 px | the device works | connected and running; also while Commander writes to it (applying, reloading), when the work dialog shows how far | connected |
+| hollow ring (`--text-muted`), 10 px, 2 px line | not in use or not connected | not connected, starting, stopped, and the three rest states | not connected |
+| warning triangle (`--warm`) | something is wrong and the user must act | not responding (`waiting` "replug"), failed, waiting for Swarm II or another program | |
+
+The marks differ in shape, so the state is never carried by color alone.
+Every mark is a plain element in the row's column, inside the row's one
+button: a device row is one Tab stop, like every other row, and its focus
+shows as the row's outline. Clicking the mark is clicking the row. For a
+screen reader the row's name is followed by the state: "connected" after
+a dot, the popover's first line after a ring or a triangle, without the
+device's name when the line starts with it ("KB7 not responding", "G703
+not connected", "KB7 Stopped"). The sidebar's one popover, an element
+of its own in the body with the role `tooltip`, opens when a row with a
+ring or a triangle gets the keyboard's focus (the row matches
+`:focus-visible`) and while the pointer is over the mark; a click on the
+row never opens it. While it shows, the row points to it with
+`aria-describedby`. It opens 12 px to the right of the sidebar over the
+page, centered on the row where the window has the room, and never over
+the sidebar. Escape, the row losing the focus, and the pointer leaving the
+mark (after a short grace in which it can move onto the popover) close it;
+a row closes only its own popover. The pointer's mark goes first; when it
+closes, the row with the keyboard's focus shows its popover again. Escape
+keeps it closed for that row until the row loses the focus. Who opened it
+is remembered, not read again from the focus. A redraw of the sidebar
+keeps it with the same row, with the row's lines, and does not cancel a
+close that is pending. Its first line, in semibold, names the state; then the
+explanation:
+
+| State | Popover |
+|---|---|
+| not responding | KB7 not responding / Close the menu on the KB7's screen. / If that doesn't help, unplug the KB7 and plug it back in. |
+| failed | KB7 error / the error Commander has, when it has one |
+| any other | the status as the title bar shows it ("Waiting for Swarm II to close", "KB7 not connected", "Stopped", "KB7 on factory settings"); for a module, its name and "not connected" |
+
+The triangle pulses when its state appears: from the warning color to the
+error color (`--bad`) and back, 1.6 s, three times, then still, in CSS and
+only where motion is welcome. The time the state began is kept per device,
+and a redraw of the sidebar gives the new triangle a negative delay from
+it, so the pulses go on where they were instead of starting again. On the
+row of the page shown the triangle takes `--warm-on-glow` and
+`--bad-on-glow`.
+
+The sidebar keeps its width (232 px, or what step 5 lets the user drag it
+to): no text makes it wider (it has `min-width: 0`;
+before, a long status pushed it past 500 px). Every row and the status at
+its foot are one line, cut with an ellipsis, with the whole text in their
+title.
+
+Measured on renderings in both themes at 1143 x 760 and 900 x 760: the
+sidebar 232 px wide in every state, every name at x 61, the popover from
+x 256 (the sidebar ends at 244) to at most 598. Contrast against the row
+(and against the glow of the page shown): dot 10.0 (7.7) dark, 5.9 (4.9)
+light; ring 7.5 (5.7), 7.8 (6.4); triangle 8.4 (6.5), 4.9 (5.3); the
+triangle at its error color 5.9 (4.5), 5.6 (6.1); the popover's text 15.2
+and 18.2.
+
+### The sidebar, step 2: the foot
+
+Under the status, at the bottom of the sidebar, is its foot: one line
+with GitHub's mark (the Octicons mark-github path) in the column of the
+marks, Commander's version where the names start, and "update ready" in
+`--warm` beside it while an update is on offer (the `update` answer has
+`available`). Every check that finds an update, the automatic ones
+included, has Commander send the window the `update` event with that
+answer (`updater.setOnOffer`, `control.Service.UpdateFound`), so the foot
+and the Updates row show it without a visit to Updates. The version left
+the Updates row. The mark is a 24 px
+button around the 16 px column, named "Commander on GitHub", with the
+focus ring inside it; it takes `--text-muted`, and `--text` under the
+pointer. Its click makes the `openProject` call, and Commander opens
+`ProjectURL` (`internal/control`) through `Deps.Open`: the window names no
+address. The foot's nodes are made once, so a redraw keeps the focus on
+the mark. What does not fit is cut with an ellipsis, the version first,
+and the title has it whole; the foot sets no width.
+
+Measured on renderings in both themes at 900 x 760 and 1600 x 760: the
+mark's 16 px at x 35 to 51, centered on the column's axis (x 43) as the
+marks of the rows; the version at x 61, as every name. Contrast against
+the sidebar: the mark and the version 7.4 dark, 7.8 light; "update ready"
+8.4 dark, 4.9 light. With the sidebar at 232 px, "v0.3.0-beta.0.18"
+beside "update ready" is cut to "v0.3.0-beta…".
+
+### The sidebar, step 3: icons for Settings, Updates and Help
+
+Settings, Updates and Help have an icon in the column of the marks, as
+"+ New" has its plus: a gear (eight teeth, worked out in `gearPath`), a
+download arrow over a tray, and a question mark in a circle, 16 px, drawn
+with a 1.5 px line in `--text-muted`, and in `--link-on-glow` on the row
+of the page shown. `iconRow` puts every icon in its row, the plus
+included. While an update is on offer, a dot in `--warm`
+(`--warm-on-glow` on the page shown) sits on the arrow's top right
+corner; it does not move, as motion is kept for a problem, and the words
+for it are the foot's "update ready".
+
+Measured on renderings in both themes at 900 x 760 and 1600 x 760: every
+icon centered on x 43, every name at x 61. Contrast of the icons against
+the row 7.4 dark and 7.8 light, against the glow of the page shown 5.4
+and 5.6; the dot 8.4 and 4.9, on the glow 6.5 and 5.3.
+
+### The sidebar, step 4: the active game profile
+
+The game profile that is active has a bar in the column of the marks, 3
+by 16 px with 1 px rounded corners, centered on the column's axis where
+the devices have their dots: a shape of its own, so a dot keeps one
+meaning. It takes `--link`, and `--link-on-glow` on the row of the page
+shown. No word stands beside the name any more: "active" follows the name
+for a screen reader, and is the title of the bar's place in the column,
+shown when the pointer rests on it (`profileRow`). Without an active game
+profile no row has the bar.
+
+Measured from the pixels of renderings at 900 x 760: the bar against its
+row 6.96 dark and 5.35 light, on the glow of the page shown 5.42 and
+5.57, on a row under the pointer 5.41 and 4.36.
+
+### The sidebar, step 5: its width
+
+The sidebar's right edge can be dragged, in the form of the side panes of
+VS Code and Explorer: a strip of 9 px over the edge (`.side-grip`, nothing
+to see) shows the resize cursor, and the pointer drags it; a double click
+puts the default back. The strip is a `separator` (`aria-orientation`
+vertical, with `aria-valuenow`, `aria-valuemin` and `aria-valuemax`) and a
+Tab stop: its focus outline shows the keyboard's focus, the arrow keys move
+it 8 px, Home and End go to the limits. It has no accessible name yet: the
+window has no word for it.
+
+The width is between 180 px (VS Code's side bar stops at 170; the marks,
+a few letters of every name and the foot stay in view) and 480 px, and
+232 px, the width it always had, by default. The window also keeps 600 px
+for the page, so in a narrow window the width shown can be less than the
+one kept; it comes back when the window is wider. Nothing in the sidebar
+sets its width: a name, the status or the version that does not fit is
+cut with an ellipsis and has the whole text in its title.
+
+Commander keeps the width in `settings.toml` (`side_width`, through
+`appdata.SaveSideWidth`, the `saveSettings` call's `sideWidth`), and the
+`settings` answer brings it back with the limits and the default. A width
+outside the limits is held to them, on load and on save; a missing value
+is the default. The window process reads the width before the page loads
+and serves it as `start.css` (`:root { --side-w: ... }`, linked after
+`app.css`), so the first paint already has it; the page starts from that
+and the `settings` answer brings the same value. The window saves when the
+drag or the key is let go, or when the separator loses the focus, never
+while it moves. Escape during a drag puts back the width it started from
+and saves nothing. While a drag runs, the document has the resize cursor
+and selects no text. Ctrl, Alt or Meta with a key leave the width alone.
+A save that fails leaves the width as it is for that window and is tried
+again at the next release, also of the same width.
+
 ## Left open
 
 - From step 7: the Take off question is the dialog's heading and takes

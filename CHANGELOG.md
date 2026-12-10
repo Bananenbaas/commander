@@ -83,6 +83,36 @@ and the project uses [Semantic Versioning](https://semver.org/).
   opens the page on GitHub for a new issue in the browser.
 
 ### Changed
+- The sidebar: a device's row shows a mark before its name and no words
+  beside it. A green dot: the device works. A ring: it is not in use or not
+  connected. A warning triangle, which pulses three times when it appears:
+  something needs you, such as a KB7 that is not responding, an error, or
+  another program holding the KB7. Point at a ring or a triangle, or move to
+  its row with the keyboard, to see what it means. Every name in the sidebar starts at the
+  same edge, "+ New" has its plus in front, and no text makes the sidebar
+  wider: a name or status that does not fit is cut, and shows whole on
+  hover. A KB7 that does not respond is now worded "KB7 not responding" in
+  the window, the tray tooltip and the notification, which also says to
+  close the menu on the KB7's screen first.
+- The sidebar has a foot under the status: GitHub's mark, which opens
+  Commander's page on GitHub in the browser, and Commander's version, with
+  "update ready" beside it while an update is on offer. The version is no
+  longer beside Updates, where it was cut off. A version that does not fit
+  is cut, and shows whole on hover.
+- The foot and the Updates row show an update as soon as Commander finds
+  it, also when the check ran by itself, without a visit to Updates. Once
+  the update is installed they no longer offer it.
+- The sidebar: Settings, Updates and Help have an icon before their name,
+  in the same column as the marks of the devices: a gear, a download arrow
+  and a question mark. While an update is on offer, the arrow has an
+  orange dot.
+- The sidebar: the game profile that is active has a short bar before its
+  name, in place of the word "active" beside it. The word is still there
+  for screen readers, and shows when you point at the bar.
+- The sidebar's width can be changed: drag its right edge, or move to the
+  edge with Tab and use the arrow keys, Home and End. A double click on the
+  edge puts the usual width back. The width is kept for the next start. A
+  name that does not fit is cut, and shows whole on hover.
 - Settings shows one group at a time, in tabs as on the device pages:
   General, Devices, Game profiles, Plugins, and Logging & Files. General
   holds the cards General and Theme and, under them, the card
