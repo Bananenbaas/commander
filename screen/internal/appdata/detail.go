@@ -84,10 +84,5 @@ func SaveLogDetail(level string) error {
 	if !validLogDetail(level) {
 		return fmt.Errorf("unknown log detail %q", level)
 	}
-	s, _, err := load()
-	if err != nil {
-		return err
-	}
-	s.LogDetail = level
-	return save(s)
+	return update(func(s *settings) { s.LogDetail = level })
 }
