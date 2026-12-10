@@ -117,7 +117,7 @@ Right-click the icon for the menu:
   itself. A balloon about something that went wrong always shows.
   A save that does not reach the KB7 (it did not answer, for example
   because its own menu was open) stays in the dialog instead: "Could not
-  save to the KB7. The KB7 did not answer. Your changes are saved in
+  save to the KB7. The KB7 isn't responding. Your changes are saved in
   Commander and will be written when the KB7 answers.", with **Try again**
   and **Close**. Commander then writes the save by itself as soon as the
   KB7 answers again: the first time it is back, and when that fails too,
