@@ -509,6 +509,14 @@ func TestSidebarWidth(t *testing.T) {
 	if !strings.Contains(blur, "saveSide();") {
 		t.Errorf("the separator does not save when it loses the focus: %q", blur)
 	}
+	// A focus that only passes by saves nothing: the width shown can be below
+	// the width kept, and saving it would lose the kept one.
+	if !strings.Contains(blur, "sideW.keyed") || !strings.Contains(keys, "sideW.keyed = true;") {
+		t.Errorf("the separator saves on blur without a key having changed the width: %q", blur)
+	}
+	if !strings.Contains(js, `sideGrip.addEventListener("focus", function () {`+"\n      sideW.keyed = false;") {
+		t.Error("app.js does not clear the key mark when the separator gets the focus")
+	}
 	for _, want := range []string{"if (sideW.shown === sideW.saved && !sideW.failed) {", "sideW.failed = true;"} {
 		if !strings.Contains(js, want) {
 			t.Errorf("app.js lacks %s", want)

@@ -1740,7 +1740,7 @@
   // the first paint: the window serves it as start.css, which sets --side-w
   // on the root, and the page starts from that.
   var sideGrip = document.getElementById("side-grip");
-  var sideW = { want: 232, def: 232, min: 180, max: 480, shown: 232, saved: 232, dragging: false, failed: false };
+  var sideW = { want: 232, def: 232, min: 180, max: 480, shown: 232, saved: 232, dragging: false, failed: false, keyed: false };
   var SIDE_STEP = 8;
   var PAGE_ROOM = 600;
   var startSide = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--side-w"), 10);
@@ -1788,6 +1788,7 @@
   // next release, also of the same width: the window has no words for it.
   function saveSide() {
     sideW.want = sideW.shown;
+    sideW.keyed = false;
     if (sideW.shown === sideW.saved && !sideW.failed) {
       return;
     }
@@ -1853,6 +1854,7 @@
       sideW.dragging = false;
       dragStyle(false);
       sideW.want = dragWant;
+      sideW.keyed = false;
       showSide();
     }, true);
     sideGrip.addEventListener("dblclick", function () {
@@ -1869,6 +1871,7 @@
         return;
       }
       e.preventDefault();
+      sideW.keyed = true;
       sideW.want = to;
       showSide();
     });
@@ -1877,9 +1880,14 @@
         saveSide();
       }
     });
-    // A width the keys changed is kept also when the focus leaves first.
+    // A width the keys changed is kept also when the focus leaves first. A
+    // focus that only passes by keeps nothing: in a narrow window the width
+    // shown is below the width kept, and saving it would lose the kept one.
+    sideGrip.addEventListener("focus", function () {
+      sideW.keyed = false;
+    });
     sideGrip.addEventListener("blur", function () {
-      if (!sideW.dragging) {
+      if (!sideW.dragging && sideW.keyed) {
         saveSide();
       }
     });
