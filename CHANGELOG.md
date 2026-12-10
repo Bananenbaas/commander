@@ -7,6 +7,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- The dialog "Could not save to the KB7" says what to try: close the menu
+  on the KB7's screen, and if that does not help, unplug the KB7 and plug
+  it back in.
 - Buttons: the name of a step, and its choice in the menu of Add step,
   says on hover what the step does.
 - Settings, Devices: the KB7 has a switch, first in the list. Switched off,

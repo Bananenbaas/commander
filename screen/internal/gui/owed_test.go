@@ -20,6 +20,12 @@ func TestOwedSaveTexts(t *testing.T) {
 		`return "Not on the " + device + " yet. Commander writes it as soon as the " + device + " answers.";`,
 		`var TRY_AGAIN = "Try again";`,
 		`var CLOSE = "Close";`,
+		`var SAVE_FAIL_ADVICE = "Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in.";`,
+		// The advice is a note line of the work dialog, shown with the end only.
+		`var workAdvice = el("p", "work-note", SAVE_FAIL_ADVICE);`,
+		"workBox.appendChild(workFail);\n  workBox.appendChild(workAdvice);",
+		"workAdvice.hidden = !fail;",
+		`workBox.setAttribute("aria-describedby", fail ? workAdvice.id : workLine.text.id);`,
 		// The device's name is the KB7's entry among the state's devices.
 		"function kb7Name() {\n    var d = device(\"kb7\");\n    return (d && str(d.name)) || \"KB7\";\n  }",
 		"var text = saveFailText(kb7Name(), failWhy());",
@@ -36,7 +42,7 @@ func TestOwedSaveTexts(t *testing.T) {
 	for _, lit := range jsStrings(t, "app.js", app) {
 		count[lit]++
 	}
-	for _, text := range []string{"Try again", "Close", " did not answer.", " yet. Commander writes it as soon as the ", " Your changes are saved in Commander and will be written when the "} {
+	for _, text := range []string{"Try again", "Close", "Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in.", " did not answer.", " yet. Commander writes it as soon as the ", " Your changes are saved in Commander and will be written when the "} {
 		if count[text] != 1 {
 			t.Errorf("app.js says %q %d times, want once", text, count[text])
 		}
