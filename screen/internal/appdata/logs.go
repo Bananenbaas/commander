@@ -104,23 +104,13 @@ func SaveLogLimit(mb int) error {
 	if !ValidLogLimit(mb) {
 		return fmt.Errorf("a log limit of %d MB is outside %d to %d MB", mb, MinLogLimitMB, MaxLogLimitMB)
 	}
-	s, _, err := load()
-	if err != nil {
-		return err
-	}
-	s.LogLimitMB = mb
-	return save(s)
+	return update(func(s *settings) { s.LogLimitMB = mb })
 }
 
 // SaveLogNoLimit remembers whether "No limit" is on and keeps the other
 // settings. It does not change the limit in use (SetLogLimit does).
 func SaveLogNoLimit(none bool) error {
-	s, _, err := load()
-	if err != nil {
-		return err
-	}
-	s.LogNoLimit = none
-	return save(s)
+	return update(func(s *settings) { s.LogNoLimit = none })
 }
 
 // SetLogLimit puts the logs at a limit of mb MB (taken into the range), or
