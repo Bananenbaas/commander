@@ -344,6 +344,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The pipe's name gets a random part at each start, which Commander hands
   only to the window it starts. Another account on the computer can no
   longer take the name first and so keep the window from opening.
+- The log no longer holds the Windows user's profile folder, which often
+  has the user's real name in it. Where a path starts with it, the log
+  shows `%USERPROFILE%` in its place.
 
 ## [0.2.0-beta.3] - 2026-12-05
 

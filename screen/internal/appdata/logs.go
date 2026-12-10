@@ -473,6 +473,11 @@ func (l *logFile) Write(p []byte) (n int, err error) {
 		if i := bytes.IndexByte(p, '\n'); i >= 0 {
 			seg = p[:i+1]
 		}
+		// The profile folder never reaches a file (see redact.go). Writers
+		// give whole lines (log.Logger does, one Write per line), so a
+		// folder is not split over two calls; one that is, stays as it is.
+		orig := len(seg)
+		seg = redact(seg)
 		var chunk []byte
 		if l.lineStart {
 			t := now()
@@ -491,8 +496,8 @@ func (l *logFile) Write(p []byte) (n int, err error) {
 		if err != nil {
 			return n, err
 		}
-		n += len(seg)
-		p = p[len(seg):]
+		n += orig
+		p = p[orig:]
 		l.lineStart = seg[len(seg)-1] == '\n'
 	}
 	return n, nil
