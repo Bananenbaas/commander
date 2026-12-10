@@ -195,6 +195,49 @@ device's name in them:
 | The KB7 has been restored to its default settings. |
 | Factory reset the KB7 (only where the device has a factory reset) |
 
+## Marks, colors and layout
+
+### The marks "?" and "!"
+
+- **?** means more explanation of a function. **!** means something is
+  wrong, and it explains what to do. Each has one meaning, everywhere in
+  the window.
+- What is wrong always stands in words beside the "!", for example "not
+  responding". Only the "what now" sits behind it. Where there is room,
+  such as on a device's own page, the advice is written out.
+
+### Colors, icons and motion
+
+- Colors are held against WCAG 2.2 AA in the dark and the light theme: text
+  4.5:1; icons, control borders and state marks 3:1. A state is never shown
+  by color alone. Measure from rendered colors.
+- Icons are welcome, but no pill shapes, and only existing color variables.
+  A sign stays rare so that it means something: no mark of approval on
+  every row that is fine.
+- Motion only draws attention to a problem: a few pulses, then still. None
+  with reduced motion.
+
+### Notices and one form
+
+- A notice is one card, one line per sentence, with small square icon
+  buttons to the right of the text, never under it.
+- Before writing a text, a notice or a control, find the existing one of
+  that kind and use its exact form for every device. The vendor-service
+  notice is the model: "[Vendor]'s [name] service ([name in Windows]) is
+  running."
+
+### Layout
+
+- Layout must hold for any device and any name: users rename devices, more
+  devices will come, and themes may change fonts. A fit problem is never
+  solved with an exact fixed size.
+- The sidebar has a minimum width, its edge can be dragged and the width is
+  remembered. Content never sets the width. Text that does not fit is cut
+  with "…" and shown in full on hover.
+- A status word in a row comes from one fixed list.
+- Before designing a control or a layout rule, look at how common
+  applications (Explorer, Discord, VS Code) solve it and use that.
+
 ## Decisions (2026-12-01)
 
 1. **"your Commander settings"**, not "Commander profiles", with the
