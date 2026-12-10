@@ -1739,7 +1739,11 @@
   // shown can be less than the width kept. The width kept is there before
   // the first paint: the window serves it as start.css, which sets --side-w
   // on the root, and the page starts from that.
+  var SIDE_GRIP_NAME = "Sidebar width";
   var sideGrip = document.getElementById("side-grip");
+  if (sideGrip) {
+    sideGrip.setAttribute("aria-label", SIDE_GRIP_NAME);
+  }
   var sideW = { want: 232, def: 232, min: 180, max: 480, shown: 232, saved: 232, dragging: false, failed: false, keyed: false };
   var SIDE_STEP = 8;
   var PAGE_ROOM = 600;

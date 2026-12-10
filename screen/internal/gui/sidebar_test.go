@@ -448,6 +448,8 @@ func TestSidebarWidth(t *testing.T) {
 	}
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
+		`var SIDE_GRIP_NAME = "Sidebar width";`,
+		`sideGrip.setAttribute("aria-label", SIDE_GRIP_NAME);`,
 		`sideGrip.setAttribute("aria-valuenow", String(sideW.shown));`,
 		`sideGrip.setAttribute("aria-valuemin", String(sideW.min));`,
 		`sideGrip.setAttribute("aria-valuemax", String(sideMax()));`,
