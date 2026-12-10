@@ -103,6 +103,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   in the same column as the marks of the devices: a gear, a download arrow
   and a question mark. While an update is on offer, the arrow has an
   orange dot.
+- The sidebar: the game profile that is active has a short bar before its
+  name, in place of the word "active" beside it. The word is still there
+  for screen readers, and shows when you point at the bar.
 - Settings shows one group at a time, in tabs as on the device pages:
   General, Devices, Game profiles, Plugins, and Logging & Files. General
   holds the cards General and Theme and, under them, the card

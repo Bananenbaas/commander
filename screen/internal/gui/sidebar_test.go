@@ -372,6 +372,52 @@ func TestSidebarIcons(t *testing.T) {
 	}
 }
 
+// TestSidebarActiveProfile keeps the mark of the active game profile: a bar
+// in the column of the marks, never a dot, with the word "active" for a
+// screen reader and as the bar's title, and no word beside the name.
+func TestSidebarActiveProfile(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	nav := sidebarFunc(t, js, "renderNav")
+	for _, want := range []string{
+		`kids.push(profileRow("desktop", str(desk.name) || "Desktop", onDesktop));`,
+		`kids.push(profileRow("game:" + str(g.id), gameName(g), i === active));`,
+	} {
+		if !strings.Contains(nav, want) {
+			t.Errorf("renderNav lacks %s", want)
+		}
+	}
+	if strings.Contains(nav, `"active" : ""`) {
+		t.Error("renderNav still puts the word active beside a name")
+	}
+	row := sidebarFunc(t, js, "profileRow")
+	for _, want := range []string{
+		`var item = navItem(page, name, "");`,
+		"slot.title = ACTIVE;",
+		`slot.appendChild(el("span", "bar"));`,
+		`item.appendChild(el("span", "sr-only", " " + ACTIVE));`,
+	} {
+		if !strings.Contains(row, want) {
+			t.Errorf("profileRow lacks %s", want)
+		}
+	}
+	if strings.Contains(row, "pip") {
+		t.Error("profileRow uses the device dot")
+	}
+	if got := literals(t, "app.js", "active"); got != 1 {
+		t.Errorf("app.js has the text %q %d times, want 1", "active", got)
+	}
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	bar := regexp.MustCompile(`(?s)\n\.nav-mark \.bar \{.*?\}`).FindString(css)
+	for _, want := range []string{"width: 3px;", "height: 16px;", "background: var(--link);"} {
+		if !strings.Contains(bar, want) {
+			t.Errorf(".nav-mark .bar %q lacks %s", bar, want)
+		}
+	}
+	if !strings.Contains(css, ".nav-item[aria-current=\"page\"] .nav-mark .bar { background: var(--link-on-glow); }") {
+		t.Error("the bar keeps the link color on the glow")
+	}
+}
+
 // TestSidebarMarkLook keeps the three marks apart by shape, in colors of
 // the window, and the triangle's three pulses in CSS, which a redraw goes
 // on with and which users who asked Windows for less motion do not get.

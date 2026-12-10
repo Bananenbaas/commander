@@ -313,7 +313,7 @@ button[aria-disabled="true"] { cursor: default; }
 .nav h2:first-child { margin-top: 0; }
 
 /* A row of the sidebar is one line: the column for a mark, the name, and
-   beside it a short word ("active"). What does not fit is cut
+   beside it a short word where one is needed. What does not fit is cut
    with an ellipsis; the title has it whole. */
 .nav-item {
   position: relative;
@@ -372,6 +372,18 @@ button[aria-disabled="true"] { cursor: default; }
 /* An icon (the plus of "+ New", the gear, the download arrow, the question
    mark) takes the color of the page shown. */
 .nav-item[aria-current="page"] .nav-mark.icon { color: var(--link-on-glow); }
+
+/* The active game profile: a narrow bar on the column's axis, where the
+   devices have their dots, in the link color; on the row of the page shown
+   in the one for the glow. */
+.nav-mark .bar {
+  width: 3px;
+  height: 16px;
+  border-radius: 1px;
+  background: var(--link);
+}
+
+.nav-item[aria-current="page"] .nav-mark .bar { background: var(--link-on-glow); }
 
 /* An update on offer: a warm dot on the download arrow's corner. */
 .nav-mark .offer-dot { fill: var(--warm); }

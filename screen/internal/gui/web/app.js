@@ -1568,9 +1568,9 @@
     var desk = st.desktop || {};
     var active = activeGame();
     var onDesktop = !!follower() && active < 0;
-    kids.push(navItem("desktop", str(desk.name) || "Desktop", onDesktop ? "active" : ""));
+    kids.push(profileRow("desktop", str(desk.name) || "Desktop", onDesktop));
     games().forEach(function (g, i) {
-      kids.push(navItem("game:" + str(g.id), gameName(g), i === active ? "active" : ""));
+      kids.push(profileRow("game:" + str(g.id), gameName(g), i === active));
     });
     kids.push(iconRow(navItem("new", "New", ""), plusMark()));
 
@@ -1615,6 +1615,22 @@
     if (tipKey === "nav:kb7" && !tip.hidden) {
       showTip(row);
     }
+  }
+
+  // The game profile that is active: a bar in the column of the marks, a
+  // shape of its own so the dot keeps its one meaning. The word "active"
+  // follows the name for a screen reader, and is the bar's title on hover.
+  var ACTIVE = "active";
+
+  function profileRow(page, name, isActive) {
+    var item = navItem(page, name, "");
+    if (isActive) {
+      var slot = item.firstChild;
+      slot.title = ACTIVE;
+      slot.appendChild(el("span", "bar"));
+      item.appendChild(el("span", "sr-only", " " + ACTIVE));
+    }
+    return item;
   }
 
   // The icons of the rows Settings, Updates and Help, in the column of the

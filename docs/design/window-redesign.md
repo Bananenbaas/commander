@@ -952,8 +952,8 @@ Every row of the sidebar (the game profiles, "+ New", the devices,
 Settings, Updates, Help) has one 16 px column before its name, 10 px from
 the row's edge, so every name starts 36 px into its row, at the same x in
 every group. "+ New" has its plus in that column; a device has its mark
-there; the other rows leave it empty for now. "active" stays beside its
-name; the version moved to the sidebar's foot (step 2).
+there; the other rows leave it empty for now. The version moved to the
+sidebar's foot (step 2), and "active" to the bar of step 4.
 
 A device's row has its name and its mark, and no words beside it. The mark
 follows one rule for every device, decided in `app.js` from the state's
@@ -1060,6 +1060,21 @@ Measured on renderings in both themes at 900 x 760 and 1600 x 760: every
 icon centered on x 43, every name at x 61. Contrast of the icons against
 the row 7.4 dark and 7.8 light, against the glow of the page shown 5.4
 and 5.6; the dot 8.4 and 4.9, on the glow 6.5 and 5.3.
+
+### The sidebar, step 4: the active game profile
+
+The game profile that is active has a bar in the column of the marks, 3
+by 16 px with 1 px rounded corners, centered on the column's axis where
+the devices have their dots: a shape of its own, so a dot keeps one
+meaning. It takes `--link`, and `--link-on-glow` on the row of the page
+shown. No word stands beside the name any more: "active" follows the name
+for a screen reader, and is the title of the bar's place in the column,
+shown when the pointer rests on it (`profileRow`). Without an active game
+profile no row has the bar.
+
+Measured from the pixels of renderings at 900 x 760: the bar against its
+row 6.96 dark and 5.35 light, on the glow of the page shown 5.42 and
+5.57, on a row under the pointer 5.41 and 4.36.
 
 ## Left open
 
