@@ -99,10 +99,33 @@ func sameRune(a, b rune) bool {
 	return homeFoldsCase && unicode.ToLower(a) == unicode.ToLower(b)
 }
 
-// endsFolder reports whether b may follow the folder: a separator, a quote
-// or white space.
-func endsFolder(b byte) bool {
-	return isSep(rune(b)) || b == '"' || b == '\'' || b == ' ' || b == '\t' || b == '\r' || b == '\n'
+func isAlnum(b byte) bool {
+	return b >= '0' && b <= '9' || b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
+}
+
+// endsFolder reports whether the folder may end before s[j]: a separator,
+// a quote, white space or punctuation that closes a path in a sentence. A
+// dot counts only when no letter or digit follows it (name.old is another
+// name).
+func endsFolder(s []byte, j int) bool {
+	b := s[j]
+	switch b {
+	case '"', '\'', ' ', '\t', '\r', '\n', ':', ',', ';', ')', ']', '}', '>':
+		return true
+	case '.':
+		return j+1 >= len(s) || !isAlnum(s[j+1])
+	}
+	return isSep(rune(b))
+}
+
+// startsFolder reports whether a folder may start at s[i]: at the start of
+// the line or after a byte that cannot be the end of a longer name.
+func startsFolder(s []byte, i int) bool {
+	if i == 0 {
+		return true
+	}
+	b := s[i-1]
+	return !(isAlnum(b) || b == '.' || b == '_' || b == '-')
 }
 
 // match returns where the folder ends in s when it starts at i, or -1.
@@ -132,7 +155,7 @@ func (r *homeRedactor) match(s []byte, i int) int {
 		}
 		j += size
 	}
-	if j < len(s) && !endsFolder(s[j]) {
+	if j < len(s) && !endsFolder(s, j) {
 		return -1
 	}
 	return j
@@ -147,6 +170,9 @@ func (r *homeRedactor) apply(line []byte) []byte {
 	done := 0 // line[:done] is copied to out
 	for i := 0; i < len(line); i++ {
 		if b := line[i]; b != r.lo && b != r.up {
+			continue
+		}
+		if !startsFolder(line, i) {
 			continue
 		}
 		end := r.match(line, i)

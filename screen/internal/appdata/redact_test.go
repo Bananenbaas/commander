@@ -51,6 +51,15 @@ func unstamp(s string) string {
 	return strings.Join(lines, "")
 }
 
+// testHome is a profile folder of the system the test runs on, with its
+// separator and the way a folder reads in a file: URL.
+func testHome() (home, sep string) {
+	if homeFoldsCase {
+		return "C:\\Users\\ann", "\\"
+	}
+	return "/home/ann", "/"
+}
+
 func TestRedactNothingToReplace(t *testing.T) {
 	for _, home := range []string{"", "C:", "C:\\", "/", "abc"} {
 		setHome(t, home)
@@ -62,7 +71,8 @@ func TestRedactNothingToReplace(t *testing.T) {
 }
 
 func TestRedactNoMatchKeepsLine(t *testing.T) {
-	setHome(t, "/home/ann")
+	home, _ := testHome()
+	setHome(t, home)
 	in := []byte("nothing to see here\n")
 	if out := redact(in); &out[0] != &in[0] {
 		t.Error("a line with no match was copied")
@@ -70,10 +80,7 @@ func TestRedactNoMatchKeepsLine(t *testing.T) {
 }
 
 func TestRedactSeveralAndBoundary(t *testing.T) {
-	home, sep := "/home/ann", "/"
-	if homeFoldsCase {
-		home, sep = "C:\\Users\\ann", "\\"
-	}
+	home, sep := testHome()
 	setHome(t, home)
 	tok := homeToken
 	cases := []struct{ in, want string }{
@@ -89,6 +96,65 @@ func TestRedactSeveralAndBoundary(t *testing.T) {
 	for _, c := range cases {
 		if got := writeThrough(t, c.in); got != c.want {
 			t.Errorf("%q: got %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+// Punctuation that closes a path in a sentence ends the folder; a dot only
+// when no letter or digit follows it.
+func TestRedactRightBoundary(t *testing.T) {
+	home, _ := testHome()
+	setHome(t, home)
+	for _, end := range []string{":", ",", ";", ")", "]", "}", ">", ".", ". Next", ".\n"} {
+		in := "open " + home + end
+		if got, want := writeThrough(t, in), "open "+homeToken+end; got != want {
+			t.Errorf("%q: got %q, want %q", in, got, want)
+		}
+	}
+	for _, end := range []string{".old", ".1", "x", "9", "-b", "_b"} {
+		in := "open " + home + end + " now\n"
+		if got := writeThrough(t, in); got != in {
+			t.Errorf("%q: got %q, want it unchanged", in, got)
+		}
+	}
+}
+
+// A folder counts only at the start of a line or after a byte that cannot
+// end a longer name; a quote, "=", "(", a separator or white space can.
+func TestRedactLeftBoundary(t *testing.T) {
+	home, sep := testHome()
+	setHome(t, home)
+	pre := ""
+	if homeFoldsCase {
+		pre = "/"
+	}
+	fwd := strings.ReplaceAll(home, "\\", "/")
+	cases := []struct{ in, want string }{
+		{"x=" + home + sep + "y\n", "x=" + homeToken + sep + "y\n"},
+		{"x=\"" + home + "\"\n", "x=\"" + homeToken + "\"\n"},
+		{"(" + home + ")\n", "(" + homeToken + ")\n"},
+		{"file://" + pre + fwd + "/x\n", "file://" + pre + homeToken + "/x\n"},
+		{"a" + home + sep + "x\n", "a" + home + sep + "x\n"},
+		{"7" + home + sep + "x\n", "7" + home + sep + "x\n"},
+		{"." + home + sep + "x\n", "." + home + sep + "x\n"},
+		{"_" + home + sep + "x\n", "_" + home + sep + "x\n"},
+		{"-" + home + sep + "x\n", "-" + home + sep + "x\n"},
+	}
+	if homeFoldsCase {
+		cases = append(cases, struct{ in, want string }{"\\\\?\\" + home + "\\x\n", "\\\\?\\" + homeToken + "\\x\n"})
+	}
+	for _, c := range cases {
+		if got := writeThrough(t, c.in); got != c.want {
+			t.Errorf("%q: got %q, want %q", c.in, got, c.want)
+		}
+	}
+	if !homeFoldsCase {
+		setHome(t, "/root")
+		if in := "/var/root/x\n"; writeThrough(t, in) != in {
+			t.Error("/var/root matched the home /root")
+		}
+		if got := writeThrough(t, "/root/x\n"); got != "~/x\n" {
+			t.Errorf("/root/x: got %q", got)
 		}
 	}
 }
@@ -112,10 +178,11 @@ func TestRedactRestOfPathStays(t *testing.T) {
 		{"C:/Users/name/x\n", "%USERPROFILE%/x\n"},
 		{"C:/Users\\name/x\n", "%USERPROFILE%/x\n"},
 		{"folder \"C:\\\\Users\\\\name\\\\AppData\"\n", "folder \"%USERPROFILE%\\\\AppData\"\n"},
-		{"open C:\\Users\\name: no\n", "open C:\\Users\\name: no\n"},
+		{"open C:\\Users\\name: no\n", "open %USERPROFILE%: no\n"},
 		{"C:\\Users\\name\\a and c:/users/NAME and C:\\\\Users\\\\name\n", "%USERPROFILE%\\a and %USERPROFILE% and %USERPROFILE%\n"},
 		{"C:\\Users\\names\\x\n", "C:\\Users\\names\\x\n"},
 		{"D:\\Users\\name\\x\n", "D:\\Users\\name\\x\n"},
+		{"C:\\Users\\name.old\\x\n", "C:\\Users\\name.old\\x\n"},
 	}
 	for _, c := range cases {
 		if got := writeThrough(t, c.in); got != c.want {
@@ -134,31 +201,54 @@ func TestRedactBoundaryAnn(t *testing.T) {
 	}
 }
 
-// A line given in pieces: the stamp stays in front of the line only, and a
-// folder inside one piece is replaced.
-func TestRedactLineInPieces(t *testing.T) {
-	home := "/home/ann"
-	if homeFoldsCase {
-		home = "C:\\Users\\ann"
-	}
-	setHome(t, home)
+// writePieces writes the pieces to one log file, one Write each, and
+// returns the file without its stamps.
+func writePieces(t *testing.T, pieces ...string) string {
+	t.Helper()
 	l, err := openLogAt(t.TempDir()+string(os.PathSeparator)+"x.log", false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer l.Close()
-	for _, piece := range []string{"first " + home + "\\", "x second ", home + "\nnext\n"} {
+	for _, piece := range pieces {
 		if n, err := l.Write([]byte(piece)); err != nil || n != len(piece) {
 			t.Fatalf("Write(%q) = %d, %v", piece, n, err)
 		}
 	}
 	b, _ := os.ReadFile(l.path)
-	got := unstamp(string(b))
-	if want := "first " + homeToken + "\\x second " + homeToken + "\nnext\n"; got != want {
+	return unstamp(string(b))
+}
+
+// One line in several Write calls, the folder inside one piece: the stamp
+// stands in front of the line once and the folder is replaced.
+func TestRedactLineInPieces(t *testing.T) {
+	home, sep := testHome()
+	setHome(t, home)
+	got := writePieces(t, "first "+home+sep, "x second ", home+"\nnext\n")
+	if want := "first " + homeToken + sep + "x second " + homeToken + "\nnext\n"; got != want {
 		t.Errorf("got %q, want %q", got, want)
+	}
+	l, _ := openLogAt(t.TempDir()+string(os.PathSeparator)+"y.log", false)
+	defer l.Close()
+	l.Write([]byte("a "))
+	l.Write([]byte(home + "\n"))
+	b, _ := os.ReadFile(l.path)
+	if n := strings.Count(string(b), "\n"); n != 1 || len(b) != len(stampLayout)+1+len("a "+homeToken+"\n") {
+		t.Errorf("stamp or replacement wrong: %q", b)
 	}
 }
 
+// A folder split over two Write calls stays as it is. This cannot happen
+// with the loggers in use: log.Logger gives the file one Write per line.
+func TestRedactFolderSplitStaysUnreplaced(t *testing.T) {
+	home, _ := testHome()
+	setHome(t, home)
+	k := len(home) - 2
+	got := writePieces(t, "at "+home[:k], home[k:]+"\n")
+	if want := "at " + home + "\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
 func TestEveryLogKindRedacts(t *testing.T) {
 	home := "/home/ann"
 	if homeFoldsCase {
