@@ -147,10 +147,10 @@ error" follows the error Commander has.
 A KB7 whose control interface stops answering is **not responding**, in
 every text: the title bar, the tray tooltip and its notification, the
 popover.
-### Notices (a bar on a device page, a tray notification)
+### Notices (a card on a device page, a tray notification)
 
-What is the case, then why if known, then what the user can do, as a
-button or one sentence: "The KB7 no longer has your Commander settings.
+What is the case, then why if known, then what the user can do, as
+small square icon buttons to the right of the text, or one sentence: "The KB7 no longer has your Commander settings.
 Other software changed it, or it was reset." with "Restore Commander
 settings" and "Keep it as it is".
 
