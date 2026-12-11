@@ -127,3 +127,84 @@ func SavePluginConsent(id, fingerprint string) error {
 		s.PluginConsent[id] = r
 	})
 }
+
+// PluginConsentsTakenOver reports whether TakeOverPluginConsents was done
+// for these settings. Without settings it is false; only a settings file
+// that cannot be read is an error.
+func PluginConsentsTakenOver() (bool, error) {
+	s, _, err := load()
+	if err != nil {
+		return false, err
+	}
+	return s.PluginConsentTakenOver, nil
+}
+
+// TakeOverPluginConsents records a consent for each plugin of consents (id
+// to fingerprint) and marks the take-over done, in one save, so it is
+// either done whole or not at all. When it was done already, it records
+// nothing and taken is false. A consent that cannot be sealed or stored
+// fails the whole take-over and nothing is saved.
+func TakeOverPluginConsents(consents map[string]string) (taken bool, err error) {
+	recs := map[string]pluginConsent{}
+	for id, fp := range consents {
+		if err := checkConsent(id, fp); err != nil {
+			return false, err
+		}
+		if fp == "" {
+			return false, fmt.Errorf("%w: the fingerprint of plugin %q is empty", errBadConsent, id)
+		}
+		sealed, err := sealer.seal(consentText(id, fp))
+		if err != nil {
+			return false, fmt.Errorf("sealing the consent of plugin %q: %w", id, err)
+		}
+		recs[id] = pluginConsent{Fingerprint: fp, Seal: base64.StdEncoding.EncodeToString(sealed)}
+	}
+	err = update(func(s *settings) {
+		if s.PluginConsentTakenOver {
+			return
+		}
+		taken = true
+		s.PluginConsentTakenOver = true
+		if len(recs) == 0 {
+			return
+		}
+		if s.PluginConsent == nil {
+			s.PluginConsent = map[string]pluginConsent{}
+		}
+		for id, r := range recs {
+			s.PluginConsent[id] = r
+		}
+	})
+	if err != nil {
+		return false, err
+	}
+	return taken, nil
+}
+
+// PluginConsentStore is the consent store of package plugin, kept in these
+// settings: it satisfies plugin.ConsentStore.
+type PluginConsentStore struct{}
+
+// Load returns the consents (LoadPluginConsents) and whether the take-over
+// was done (PluginConsentsTakenOver).
+func (PluginConsentStore) Load() (allowed map[string]string, ignored int, takenOver bool, err error) {
+	allowed, ignored, err = LoadPluginConsents()
+	if err != nil {
+		return nil, 0, false, err
+	}
+	takenOver, err = PluginConsentsTakenOver()
+	if err != nil {
+		return nil, 0, false, err
+	}
+	return allowed, ignored, takenOver, nil
+}
+
+// Save is SavePluginConsent.
+func (PluginConsentStore) Save(id, fingerprint string) error {
+	return SavePluginConsent(id, fingerprint)
+}
+
+// TakeOver is TakeOverPluginConsents.
+func (PluginConsentStore) TakeOver(consents map[string]string) (bool, error) {
+	return TakeOverPluginConsents(consents)
+}

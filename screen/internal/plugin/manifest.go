@@ -8,9 +8,10 @@
 // signals that lighting states follow. It never reaches a device: Commander
 // draws and lights everything itself.
 //
-// Every plugin is off until the user switches it on; which ones are on,
-// and which were asked about, is kept in plugins/settings.toml, written
-// only by this package.
+// Every plugin is off until the user switches it on; which ones are on is
+// kept in plugins/settings.toml, written only by this package. A plugin
+// runs only while the ConsentStore holds the user's yes for the exact
+// files it has (Fingerprint).
 package plugin
 
 import (

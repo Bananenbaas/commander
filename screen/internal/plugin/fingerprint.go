@@ -75,6 +75,26 @@ var beforeOpen func()
 // DataFolder. All files are open at the same time while it runs, so a
 // folder needs one handle per file.
 func Fingerprint(dir string) (string, error) {
+	held, err := holdFiles(dir)
+	defer release(held)
+	if err != nil {
+		return "", err
+	}
+	return fingerprintFrom(held)
+}
+
+// release closes files that holdFiles opened.
+func release(held []heldFile) {
+	for _, h := range held {
+		h.f.Close()
+	}
+}
+
+// holdFiles opens every file the fingerprint covers with openHeld, which on
+// Windows keeps them from being changed, renamed or removed until they are
+// closed. The caller closes them with release, also after an error: the
+// files opened by then are returned with it.
+func holdFiles(dir string) ([]heldFile, error) {
 	var cands []candidate
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -111,33 +131,28 @@ func Fingerprint(dir string) (string, error) {
 		return nil
 	})
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if beforeOpen != nil {
 		beforeOpen()
 	}
 
 	var held []heldFile
-	defer func() {
-		for _, h := range held {
-			h.f.Close()
-		}
-	}()
 	for _, c := range cands {
-		f, err := os.Open(c.path)
+		f, err := openHeld(c.path)
 		if err != nil {
-			return "", fmt.Errorf("open %s: %w", c.rel, stripPath(err))
+			return held, fmt.Errorf("open %s: %w", c.rel, stripPath(err))
 		}
 		held = append(held, heldFile{rel: c.rel, f: f})
 		st, err := f.Stat()
 		if err != nil {
-			return "", fmt.Errorf("stat %s: %w", c.rel, stripPath(err))
+			return held, fmt.Errorf("stat %s: %w", c.rel, stripPath(err))
 		}
 		if !st.Mode().IsRegular() || !os.SameFile(st, c.info) {
-			return "", fmt.Errorf("%s changed while it was read: %w", c.rel, ErrPluginLink)
+			return held, fmt.Errorf("%s changed while it was read: %w", c.rel, ErrPluginLink)
 		}
 	}
-	return fingerprintFrom(held)
+	return held, nil
 }
 
 // asciiLower lowers only the letters A to Z, so names are compared the way

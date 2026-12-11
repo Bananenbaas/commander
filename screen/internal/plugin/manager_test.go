@@ -49,9 +49,15 @@ func (l *logs) String() string {
 	return strings.Join(l.lines, "\n")
 }
 
+// start starts a Manager for dir. Without o.Consent it gets a new memStore
+// that was never taken over, so a plugin fakeDir switched on (with the yes
+// of an older Commander) is taken over and runs.
 func start(t *testing.T, dir string, o Options) (*Manager, *logs) {
 	t.Helper()
 	lg := &logs{}
+	if o.Consent == nil {
+		o.Consent = &memStore{}
+	}
 	o.Dir, o.Version, o.Logf = dir, "v-test", lg.logf
 	m := New(o)
 	m.Start()
@@ -267,10 +273,12 @@ func TestPictureOutsideRefused(t *testing.T) {
 }
 
 // TestQuestionAskedOnce: switching on needs the answer the first time
-// only; the answer is kept in the settings.
+// only; the answer is kept in the consent store, and only the switch in
+// the settings.
 func TestQuestionAskedOnce(t *testing.T) {
 	dir := fakeDir(t, "normal", false)
-	m, lg := start(t, dir, Options{})
+	store := &memStore{}
+	m, lg := start(t, dir, Options{Consent: store})
 	if in := info(m, "fake"); in.On || in.Asked || in.Status != StatusOff {
 		t.Fatalf("info %+v", in)
 	}
@@ -289,13 +297,13 @@ func TestQuestionAskedOnce(t *testing.T) {
 	}
 	m.SetOn("fake", false, false)
 	e, err := LoadSettings(dir)
-	if err != nil || e["fake"] != (Entry{On: false, Asked: true}) {
+	if err != nil || e["fake"] != (Entry{On: false}) {
 		t.Fatalf("settings %+v, %v", e, err)
 	}
-	if !strings.HasPrefix(read(t, filepath.Join(dir, Folder, SettingsFile)), settingsHeader) {
-		t.Error("no header")
+	if s := read(t, filepath.Join(dir, Folder, SettingsFile)); !strings.HasPrefix(s, settingsHeader) || strings.Contains(s, "asked") {
+		t.Errorf("settings file:\n%s", s)
 	}
-	m2, _ := start(t, dir, Options{})
+	m2, _ := start(t, dir, Options{Consent: store})
 	if in := info(m2, "fake"); !in.Asked || in.On {
 		t.Errorf("after a restart %+v", in)
 	}
@@ -379,7 +387,8 @@ func TestFillFitsTheTitle(t *testing.T) {
 		t.Errorf("not found: %q", got)
 	}
 	m.plugins["fake"] = &plug{man: Manifest{ID: "fake", Name: "Fake"}, values: map[string]Value{}}
-	m.entries["fake"] = Entry{On: true, Asked: true}
+	m.entries["fake"] = Entry{On: true}
+	m.allowed["fake"] = "sha256-v1:fake"
 	if got := m.Fill(button("S {value}")); got.Title != "S -" || got.TitleSize != "" {
 		t.Errorf("short: %q at %q", got.Title, got.TitleSize)
 	}

@@ -292,6 +292,79 @@ func TestPluginConsentPortable(t *testing.T) {
 	}
 }
 
+// The take-over records its consents and the mark in one save, once: a
+// second take-over records nothing and keeps the first one's records.
+func TestTakeOverOnce(t *testing.T) {
+	consentSettings(t)
+	if err := SaveTheme("dark"); err != nil {
+		t.Fatal(err)
+	}
+	if over, err := PluginConsentsTakenOver(); err != nil || over {
+		t.Fatalf("before: %v, %v", over, err)
+	}
+	taken, err := TakeOverPluginConsents(map[string]string{"weather": "sha256-v1:aa"})
+	if err != nil || !taken {
+		t.Fatalf("first take-over: %v, %v", taken, err)
+	}
+	taken, err = TakeOverPluginConsents(map[string]string{"weather": "sha256-v1:bb", "copied": "sha256-v1:cc"})
+	if err != nil || taken {
+		t.Fatalf("second take-over: %v, %v", taken, err)
+	}
+	allowed, ignored, over, err := PluginConsentStore{}.Load()
+	if err != nil || !over || ignored != 0 || !reflect.DeepEqual(allowed, map[string]string{"weather": "sha256-v1:aa"}) {
+		t.Fatalf("Load = %v, %d, %v, %v", allowed, ignored, over, err)
+	}
+	if theme, err := LoadTheme(); err != nil || theme != "dark" {
+		t.Fatalf("LoadTheme = %q, %v", theme, err)
+	}
+}
+
+// A take-over with nothing to take over still marks it done.
+func TestTakeOverEmpty(t *testing.T) {
+	path := consentSettings(t)
+	if taken, err := TakeOverPluginConsents(nil); err != nil || !taken {
+		t.Fatalf("take-over: %v, %v", taken, err)
+	}
+	raw, _ := os.ReadFile(path)
+	if !strings.Contains(string(raw), "plugin_consent_taken_over = true") || strings.Contains(string(raw), "[plugin_consent") {
+		t.Fatalf("settings.toml:\n%s", raw)
+	}
+}
+
+// failSealer cannot seal.
+type failSealer struct{ fakeSealer }
+
+func (failSealer) seal([]byte) ([]byte, error) { return nil, errors.New("no key") }
+
+// A take-over whose consent cannot be sealed saves nothing, so it is tried
+// again; a settings file that cannot be read is an error and stays as it is.
+func TestTakeOverFails(t *testing.T) {
+	path := consentSettings(t)
+	sealer = failSealer{}
+	if taken, err := TakeOverPluginConsents(map[string]string{"weather": "sha256-v1:aa"}); err == nil || taken {
+		t.Fatalf("take-over without a seal: %v, %v", taken, err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("a failed take-over wrote the settings: %v", err)
+	}
+	sealer = fakeSealer{}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("not = = toml"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if taken, err := TakeOverPluginConsents(nil); err == nil || taken {
+		t.Fatalf("take-over with unreadable settings: %v, %v", taken, err)
+	}
+	if _, _, _, err := (PluginConsentStore{}).Load(); err == nil {
+		t.Fatal("Load of unreadable settings gave no error")
+	}
+	if raw, _ := os.ReadFile(path); string(raw) != "not = = toml" {
+		t.Fatalf("unreadable settings were changed: %s", raw)
+	}
+}
+
 // oldSettings is the settings struct of a Commander from before the
 // consent table.
 type oldSettings struct {

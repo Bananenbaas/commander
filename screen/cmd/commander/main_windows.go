@@ -221,6 +221,9 @@ func commander(args []string) int {
 	logf("configuration folder: %s", dir)
 	plugins = plugin.New(plugin.Options{
 		Dir: dir, Version: version, Logf: logf,
+		// The yes of the user is kept with Commander's own settings, sealed
+		// for this Windows user, not in the configuration folder.
+		Consent: appdata.PluginConsentStore{},
 		// Started below, once the modules and svc are there. Only the
 		// DisplayPad draws plugin values; the KB7 shows none.
 		OnChange: func() {

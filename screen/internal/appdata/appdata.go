@@ -124,6 +124,11 @@ type settings struct {
 	// id, each sealed for the Windows user (plugins.go); nil while there
 	// are none.
 	PluginConsent map[string]pluginConsent `toml:"plugin_consent,omitempty"`
+	// PluginConsentTakenOver says that the plugins switched on in the
+	// configuration folder in the old way were given a consent record once
+	// (TakeOverPluginConsents); after that a yes kept there counts for
+	// nothing.
+	PluginConsentTakenOver bool `toml:"plugin_consent_taken_over,omitempty"`
 }
 
 // settingsMu is held around every read of the settings file and around
@@ -373,4 +378,3 @@ func save(s settings) error {
 	}
 	return nil
 }
-

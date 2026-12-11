@@ -387,6 +387,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The log no longer holds the Windows user's profile folder, which often
   has the user's real name in it. Where a path starts with it, the log
   shows `%USERPROFILE%` in its place.
+- Plugins: the yes to a plugin is kept with Commander's own settings,
+  sealed for the Windows user and tied to the plugin's files, so a copied
+  configuration folder brings no yes along, and a plugin whose files
+  changed is off until you switch it on again. Plugins you switched on
+  before stay on.
 
 ## [0.2.0-beta.3] - 2026-12-05
 
