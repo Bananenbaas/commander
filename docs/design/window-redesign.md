@@ -906,6 +906,7 @@ place in the order of the focus.
   before making a game profile the default profile is the window's banner
   with its two answers, the first the one primary button of the page, as
   the questions of the Defaults tabs. The line was as wide as the page.
+  Since then the question opens as a dialog over the window.
 - The dialogs. The delete and the Take off question are the work dialog,
   420 px wide, with the question as its heading and the answers in a row
   under it; the delete has the box that deletes the files and its line

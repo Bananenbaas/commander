@@ -82,9 +82,7 @@ func TestGamePagesCards(t *testing.T) {
 		`var acts = el("div", "row gacts");`,
 		`var defaultBtn = btn(MAKE_DEFAULT, "bsmall", function () {`,
 		`var deleteBtn = btn("Delete", "bsmall danger", function () {`,
-		`var defaultAsk = el("div", "banner ask");`,
-		`var defaultAskGo = btn(MAKE_DEFAULT, "btn primary", function () {`,
-		"add(form, nameSec.node, progSec.node, devSec.node, endLine, acts, defaultAsk, deleteNote);",
+		"add(form, nameSec.node, progSec.node, devSec.node, endLine, acts, deleteNote);",
 		"add(node, bar, problem, form, keptSec.node);",
 		`r.row = el("div", "row gdevice");`,
 		"add(r.row, r.name, r.what, r.help, r.count, r.act, r.edit);",
@@ -118,7 +116,7 @@ func TestGamePagesCards(t *testing.T) {
 			t.Errorf("app.css lacks %s", want)
 		}
 	}
-	for _, gone := range []string{".gedit .banner.ask", ".gkept { gap"} {
+	for _, gone := range []string{".gedit .banner.ask", ".banner.ask", ".gkept { gap"} {
 		if strings.Contains(css, gone) {
 			t.Errorf("app.css still has %s", gone)
 		}

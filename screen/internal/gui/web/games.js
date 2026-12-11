@@ -229,9 +229,15 @@
   }
 
   // defaultQuestion is the question asked before name becomes the default
-  // profile in place of def.
-  function defaultQuestion(name, def) {
-    return "Make " + name + " the default profile? It shows when no game runs, and " + def + " becomes an ordinary game profile.";
+  // profile: the title of the ask dialog.
+  function defaultQuestion(name) {
+    return "Make " + name + " the default profile?";
+  }
+
+  // defaultQuestionMore is what the question says after it, under the
+  // title: def is the default profile that name takes the place of.
+  function defaultQuestionMore(def) {
+    return "It shows when no game runs, and " + def + " becomes an ordinary game profile.";
   }
 
   // canBeDefault says whether the gameProfile answer res, of a page other than
@@ -314,6 +320,7 @@
     deviceRows: deviceRows,
     namedDesktop: namedDesktop,
     defaultQuestion: defaultQuestion,
+    defaultQuestionMore: defaultQuestionMore,
     canBeDefault: canBeDefault,
     saveNotes: saveNotes,
     deleteNotes: deleteNotes,
@@ -457,7 +464,8 @@
   // change. The focus then goes back to the control that opened it, which
   // reads "Put on the {device}" once the game profile is taken off. The
   // question before a plugin is switched on is the same dialog, with the
-  // sentences after its question under it, in the work dialog's note.
+  // sentences after its question under it, in the work dialog's note, and
+  // so are the window's other questions before a change.
   function createAskDialog(el) {
     dialogs += 1;
     var key = "gask-" + dialogs;
@@ -568,7 +576,6 @@
       keptError: "",
       loading: "", // the id of the kept game profile being loaded
       fullAt: "", // the id of the device whose row says that all its places are in use
-      askingDefault: false, // the question before making this the default profile shows
       making: false, // the call that makes this the default profile runs
       notes: [], // lines after a save or a delete
       barError: "",
@@ -777,34 +784,12 @@
     });
     add(acts, defaultBtn, deleteBtn);
 
-    // The question before making this the default profile: the window's
-    // question, whose first button repeats the action.
-    var defaultAsk = el("div", "banner ask");
-    defaultAsk.setAttribute("role", "group");
-    defaultAsk.setAttribute("aria-label", MAKE_DEFAULT);
-    defaultAsk.hidden = true;
-    var defaultAskText = el("p", "");
-    defaultAskText.setAttribute("role", "alert");
-    var defaultAskRow = el("div", "row");
-    var defaultAskGo = btn(MAKE_DEFAULT, "btn primary", function () {
-      doDefault();
-    });
-    var defaultAskCancel = btn("Cancel", "btn", function () {
-      if (!ed.making) {
-        ed.askingDefault = false;
-        draw();
-        defaultBtn.focus();
-      }
-    });
-    add(defaultAskRow, defaultAskGo, defaultAskCancel);
-    add(defaultAsk, defaultAskText, defaultAskRow);
-
     // The question before Delete: the dialog over the page.
     var deleteDlg = createDeleteDialog(el);
     var deleteNote = el("p", "note error");
     deleteNote.hidden = true;
 
-    add(form, nameSec.node, progSec.node, devSec.node, endLine, acts, defaultAsk, deleteNote);
+    add(form, nameSec.node, progSec.node, devSec.node, endLine, acts, deleteNote);
 
     // Load a kept game profile: on the page of New, the game profiles
     // deleted with their files kept, by name. Choosing one puts it back.
@@ -1089,15 +1074,9 @@
         defaultBtn.hidden = !canBeDefault(ed.saved, ed.id) || typeof ed.draft.kb7 !== "number";
         if (ed.making) {
           defaultBtn.setAttribute("aria-disabled", "true");
-          defaultAskGo.setAttribute("aria-busy", "true");
-          defaultAskGo.setAttribute("aria-disabled", "true");
         } else {
           defaultBtn.removeAttribute("aria-disabled");
-          defaultAskGo.removeAttribute("aria-busy");
-          defaultAskGo.removeAttribute("aria-disabled");
         }
-        defaultAsk.hidden = !ed.askingDefault || defaultBtn.hidden;
-        setText(defaultAskText, defaultQuestion(savedName(), deskName()));
         deleteBtn.hidden = ed.desktop || ed.id === "";
         acts.hidden = defaultBtn.hidden && deleteBtn.hidden;
         if (ed.deleting) {
@@ -1228,7 +1207,6 @@
       ed.barError = "";
       ed.fieldErrors = {};
       ed.changed = false;
-      ed.askingDefault = false;
       ed.fullAt = "";
       ed.deleteNote = "";
       ed.pickError = "";
@@ -1346,7 +1324,6 @@
       }
       ed.draft = draftOf(ed.saved);
       ed.changed = false;
-      ed.askingDefault = false;
       changed();
     }
 
@@ -1432,20 +1409,26 @@
       if (ed.saving || ed.deleting || ed.making || !ed.saved) {
         return;
       }
-      ed.askingDefault = false;
       ed.deleteNote = "";
       draw();
       deleteDlg.open(savedName(), deleteBtn, doDelete);
     }
 
+    // askDefault asks in the ask dialog before this game profile becomes the
+    // default profile; its first button repeats the action.
     function askDefault() {
       if (ed.saving || ed.deleting || ed.making) {
         return;
       }
-      ed.askingDefault = true;
       ed.barError = "";
       draw();
-      defaultAskCancel.focus();
+      var gen = ed.gen;
+      askDlg.open(defaultQuestion(savedName()), MAKE_DEFAULT, defaultBtn, function () {
+        // Only for the game profile it was asked for.
+        if (gen === ed.gen) {
+          doDefault();
+        }
+      }, defaultQuestionMore(deskName()));
     }
 
     // doDefault makes this game profile the default profile: after a save of what
@@ -1466,7 +1449,6 @@
         }
         if (!ok) {
           ed.making = false;
-          ed.askingDefault = false;
           draw();
           return null;
         }
@@ -1477,7 +1459,6 @@
             return;
           }
           res = res && typeof res === "object" ? res : {};
-          ed.askingDefault = false;
           if (res.ok) {
             draw();
             if (api.onSaved) {
@@ -1494,7 +1475,6 @@
       }).then(null, function (err) {
         ed.making = false;
         if (gen === ed.gen) {
-          ed.askingDefault = false;
           ed.barError = api.plainError("Could not save", err);
           draw();
         }

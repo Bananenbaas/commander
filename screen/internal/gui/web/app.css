@@ -873,11 +873,6 @@ button.chip:hover { color: var(--text); }
 .btn[aria-busy="true"]:hover::before { background: var(--line); }
 .btn.primary[aria-busy="true"]:hover::before { background: var(--accent); }
 
-/* Banner asking about unsaved changes */
-
-.banner.ask { border-color: var(--accent); background: var(--glow); }
-.banner.ask p { margin: 0 0 12px; }
-
 /* Banner saying that the keyboard no longer has the Commander profiles, with
    the two choices. It keeps the warm look of a banner: something needs the
    user. */

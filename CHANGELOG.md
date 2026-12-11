@@ -90,6 +90,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   "did not answer".
 - Settings, Plugins: the question before a plugin is switched on opens as
   a dialog over the window, so the plugin tiles keep their size and place.
+- Settings, Devices; KB7 and G703, Defaults; game profile pages: the
+  questions before the KB7 is switched off, before default settings are
+  restored, before the KB7 is saved as its default settings, before a
+  factory reset of the KB7 and before a game profile is made the default
+  profile open as a dialog over the window, so nothing on the page moves.
+  The factory reset's button in it stays red.
 - The sidebar: a device's row shows a mark before its name and no words
   beside it. A green dot: the device works. A ring: it is not in use or not
   connected. A warning triangle, which pulses three times when it appears:
