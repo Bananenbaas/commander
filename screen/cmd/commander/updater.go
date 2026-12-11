@@ -283,11 +283,11 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 		return nil, nil
 	}
 	if u.exe == "" {
-		err := errors.New("Commander cannot find its own program file")
+		err := errors.New("Commander can't find its own program file")
 		return fail(err.Error()+".", err)
 	}
 	if err := checkWritable(filepath.Dir(u.exe)); err != nil {
-		return fail("Commander cannot update itself in this folder. "+
+		return fail("Commander can't update itself in this folder. "+
 			"Move Commander to a folder of your own and start it from there. ("+err.Error()+")", err)
 	}
 	newFile := u.exe + ".new"

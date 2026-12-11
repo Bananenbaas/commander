@@ -322,7 +322,7 @@ Differences from the text above:
   `games/desktop.toml` that is not the default profile is an
   ordinary game file; without a name it is still called Desktop.
 - The default profile cannot be deleted; the refusal names it ("Star Citizen
-  cannot be deleted.").
+  can't be deleted.").
 - In the window the default profile's page stays the page "desktop", first in
   the sidebar under its own name. Its page has text 3 under the cards in
   place of "Shown when no game runs.". Another game profile's page has

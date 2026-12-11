@@ -373,7 +373,7 @@ func TestDeleteDefaultKeepsNothing(t *testing.T) {
 	dir := scFolder(t, nil)
 	before := snapshot(t, dir)
 	for _, o := range []DeleteOpts{{}, {Files: true}} {
-		if _, err := DeleteGame(dir, "desktop", "", o); err == nil || err.Error() != "Desktop cannot be deleted." {
+		if _, err := DeleteGame(dir, "desktop", "", o); err == nil || err.Error() != "Desktop can't be deleted." {
 			t.Errorf("DeleteGame(desktop, %+v) = %v", o, err)
 		}
 	}

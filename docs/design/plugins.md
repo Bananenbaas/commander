@@ -173,7 +173,7 @@ fake plugin program that the tests start).
   `pluginValues`, true for the DisplayPad only); a KB7 layout button with
   `plugin`, `plugin_value` or `plugin_text` is refused by `layout.Load`
   and `layout.CheckButton` with the field error `plugin` "a KB7 button
-  cannot show a plugin value"; a button moved or copied to the KB7 leaves
+  can't show a plugin value"; a button moved or copied to the KB7 leaves
   its plugin value behind, as a status light the target lacks; and
   `supervisor.Redraw`, its rate limit, `State.Redraw`, the state's
   `pluginRedraw` and the KB7's `pressed` and `released` are gone. Plugin

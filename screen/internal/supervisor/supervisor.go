@@ -1072,7 +1072,7 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 		// At rest then: the marker may say that the user wants the
 		// keyboard left alone, and nothing may be written without asking.
 		rest, kind = true, ""
-		s.restErr = "Commander cannot tell whether it may use the KB7: " + oneLine(err) + "; it does not use the KB7"
+		s.restErr = "Commander can't tell whether it may use the KB7: " + oneLine(err) + "; it does not use the KB7"
 		s.logf("%s", s.restErr)
 	} else if rest {
 		s.logf("Commander is not using the KB7 until your Commander settings are restored")

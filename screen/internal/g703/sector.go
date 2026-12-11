@@ -36,7 +36,7 @@ const (
 var (
 	ErrSize  = errors.New("g703: a sector is 255 bytes")
 	ErrCRC   = errors.New("g703: the check value of the sector does not match")
-	ErrFixed = errors.New("g703: Left click and Right click cannot be changed")
+	ErrFixed = errors.New("g703: Left click and Right click can't be changed")
 	// ErrBinding is a binding the mouse cannot hold, or one of a kind the
 	// package does not know that is not the button's own.
 	ErrBinding = errors.New("g703: the mouse cannot hold that binding")

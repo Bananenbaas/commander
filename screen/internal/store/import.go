@@ -36,7 +36,7 @@ func ImportPicture(dir, path, kind string) (string, error) {
 	}
 	fi, err := os.Stat(path)
 	if err != nil {
-		return "", errors.New("That file cannot be read.")
+		return "", errors.New("That file can't be read.")
 	}
 	if fi.IsDir() {
 		return "", errors.New("That is a folder, not a picture.")
@@ -46,7 +46,7 @@ func ImportPicture(dir, path, kind string) (string, error) {
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return "", errors.New("That file cannot be read.")
+		return "", errors.New("That file can't be read.")
 	}
 	if _, err := picture.DecodePNG(data); err != nil {
 		if errors.Is(err, picture.ErrTooLarge) {

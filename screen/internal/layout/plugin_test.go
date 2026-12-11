@@ -81,7 +81,7 @@ func TestKB7RefusesPluginValues(t *testing.T) {
 	write(t, dir, "a.toml", "profile = 0\n\n[[button]]\npage = 1\nposition = 3\nplugin = \"sc\"\nplugin_value = \"shields\"\naction = [\"C\"]\n")
 	_, err := Load(dir)
 	var fe *FieldError
-	if !errors.As(err, &fe) || fe.Field != "plugin" || !strings.Contains(err.Error(), "a.toml: page 1 position 3: a KB7 button cannot show a plugin value") {
+	if !errors.As(err, &fe) || fe.Field != "plugin" || !strings.Contains(err.Error(), "a.toml: page 1 position 3: a KB7 button can't show a plugin value") {
 		t.Errorf("Load: %v", err)
 	}
 	write(t, dir, "a.toml", "profile = 0\n\n[[button]]\npage = 1\nposition = 3\naction = [\"plugin sc gear\"]\n")

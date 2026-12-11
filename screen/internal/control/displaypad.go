@@ -306,14 +306,14 @@ func (s *Service) renderLockPicture(args json.RawMessage) (any, error) {
 	path := filepath.Join(s.d.Dir, rel)
 	img, err := displaypad.LockPicture(path, crop)
 	if err != nil {
-		return nil, fmt.Errorf("renderLockPicture: the picture cannot be read: %w", err)
+		return nil, fmt.Errorf("renderLockPicture: the picture can't be read: %w", err)
 	}
 	out, err := pngAnswer(img)
 	if err != nil {
 		return nil, fmt.Errorf("renderLockPicture: %w", err)
 	}
 	if out["picture"], err = frameOf(path, displaypad.PanelW, displaypad.PanelH); err != nil {
-		return nil, fmt.Errorf("renderLockPicture: the picture cannot be read: %w", err)
+		return nil, fmt.Errorf("renderLockPicture: the picture can't be read: %w", err)
 	}
 	return out, nil
 }

@@ -316,7 +316,7 @@ func TestDeleteGameProfile(t *testing.T) {
 	rewrite(t, dir)
 	s, c := countingDeps(t, dir)
 	m := call(t, s, "deleteGameProfile", `{"id":"desktop","version":""}`)
-	if m["ok"] != false || m["error"] != "Desktop cannot be deleted." || c.reload != 0 {
+	if m["ok"] != false || m["error"] != "Desktop can't be deleted." || c.reload != 0 {
 		t.Errorf("desktop: %v reload %d", m, c.reload)
 	}
 	m = call(t, s, "deleteGameProfile", `{"id":"games/sc.toml","version":"stale"}`)

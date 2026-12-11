@@ -339,7 +339,7 @@ slot as `kb7-<slot>.toml` named "... copy" (refused when all five slots are in u
 "The KB7 has five profiles and all five are in use."), and **Delete**
 removes it. A profile a game profile uses (Desktop included) cannot be deleted:
 "Desktop and Star Citizen use this profile; choose another profile there
-first." Neither can the last one: "The last profile cannot be deleted." A
+first." Neither can the last one: "The last profile can't be deleted." A
 profile that belongs to a game profile without a program is deleted with
 that game profile, after the same dialog as Delete on a game profile's page:
 its files are kept for **+ New** unless the box is ticked, and then they go

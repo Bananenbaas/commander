@@ -443,7 +443,7 @@ The three markers in `defaults/` (the third, `owed`, since 2026-12-08):
   again only writes what the folder holds.
 - A rest marker that is there and cannot be read counts as one that is
   there: no run is started, the phase is `resting`, and the error says
-  "Commander cannot tell whether it may use the KB7: ...; it leaves the KB7
+  "Commander can't tell whether it may use the KB7: ...; it leaves the KB7
   alone". The status then reads "KB7 on keyboard defaults", as it does for
   every marker without the word `asis`. The command line refuses every apply
   then, `--full` included.

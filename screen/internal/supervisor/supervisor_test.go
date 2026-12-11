@@ -2219,7 +2219,7 @@ func TestARestMarkerThatCannotBeReadCountsAsRest(t *testing.T) {
 		t.Helper()
 		st := f.last()
 		if st.Phase != Resting || !st.Rest ||
-			!strings.HasPrefix(st.Err, "Commander cannot tell whether it may use the KB7: ") ||
+			!strings.HasPrefix(st.Err, "Commander can't tell whether it may use the KB7: ") ||
 			!strings.HasSuffix(st.Err, "; it does not use the KB7") {
 			t.Fatalf("%s: state %+v, want Resting with the marker that could not be read", what, st)
 		}

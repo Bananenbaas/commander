@@ -150,7 +150,7 @@ func TestDeleteProfileRefuses(t *testing.T) {
 	if _, err := DeleteProfile(dir, 1, base, DeleteOpts{Files: true}); err == nil || err.Error() != "There is no layout for profile 2." {
 		t.Errorf("missing slot: %v", err)
 	}
-	if _, err := DeleteProfile(dir, 0, base, DeleteOpts{Files: true}); err == nil || err.Error() != "The last profile cannot be deleted." {
+	if _, err := DeleteProfile(dir, 0, base, DeleteOpts{Files: true}); err == nil || err.Error() != "The last profile can't be deleted." {
 		t.Errorf("last profile: %v", err)
 	}
 }
