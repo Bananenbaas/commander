@@ -86,6 +86,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   opens the page on GitHub for a new issue in the browser.
 
 ### Changed
+- The tray message "Check for updates was not changed" and the Setup's
+  checkbox read "Check for updates automatically", as the tray menu and
+  Settings do.
 - The tray menu item that switches the daily update check reads "Check for
   updates automatically", as in Settings. The notifications read "Could not
   check for updates" and "Could not install the update" in place of "Update
@@ -140,7 +143,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   triangle in place of the ring, and its popover says what the DisplayPad's
   page says.
 - Settings shows one group at a time, in tabs as on the device pages:
-  General, Devices, Game profiles, Plugins, and Logging & Files. General
+  General, Devices, Game profiles, Plugins, and Logging and files. General
   holds the cards General and Theme and, under them, the card
   "Notification area" with the battery setting, now labeled "Battery".
   The window remembers the open tab while it stays open; with every
