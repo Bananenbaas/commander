@@ -90,6 +90,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   same by hand, and questions and answers.
 - Help, in the sidebar after Updates and in the tray menu after Open log:
   opens the page on GitHub for a new issue in the browser.
+- The project site can count visits with a self-hosted Umami, switched on
+  by the repository variables `UMAMI_SCRIPT_URL` and `UMAMI_WEBSITE_ID`
+  (and `UMAMI_HOST_URL` when visits go elsewhere). It counts only on
+  commander.work, without the query string or the part after `#`, and not
+  when the browser asks not to be tracked. The footer then says so. Without
+  the variables the site is as before.
 
 ### Changed
 - The notice about a device's vendor service has a small square power
