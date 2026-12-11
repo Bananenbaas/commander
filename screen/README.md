@@ -72,7 +72,7 @@ with nothing set up, and the window fills it.
   administrator rights, in `%LOCALAPPDATA%\Programs\Commander`, with a Start
   menu shortcut and an entry in Windows' apps list. The installer asks for
   the configuration folder (it offers the one in your settings when there is
-  one), Start with Windows and Check for updates. Uninstalling removes the
+  one), Start with Windows and Check for updates automatically. Uninstalling removes the
   program, its shortcut and Start with Windows when that starts the
   installed program; it asks before it deletes the
   configuration folder, and deletes Commander's own settings and logs only
@@ -96,7 +96,7 @@ commander.exe --setup "D:\path\to\config-folder" --start-with-windows on --check
 ```
 
 The folder must be a full path. Commander creates it when it is missing,
-saves it in the settings, sets Start with Windows and Check for updates
+saves it in the settings, sets Start with Windows and Check for updates automatically
 (each of these two switches is optional), writes
 what it did to the log and exits without starting Commander. It returns 1
 when something failed.
@@ -422,7 +422,7 @@ folder holds `g703/`; its mark in the sidebar is a green dot while it is
 connected and a ring while it is not. The line
 under the heading shows the battery ("battery 100%"), except while it
 charges. What the page sets is stored in the mouse itself, in the profile
-it uses, so it works without Commander, also on another PC; nothing
+it uses, so it works without Commander, on any PC; nothing
 of it goes into the configuration folder except the default settings.
 
 - **Buttons**: for Wheel click, Back, Forward and the DPI button, a mouse
