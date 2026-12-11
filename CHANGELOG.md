@@ -44,6 +44,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
   and the DisplayPad's buttons, one at a time with tabs, arrows and a short
   description each. A click opens a picture large, with a close button and
   arrows to the next one.
+- The project site and the README say that Commander is an independent
+  open-source project, not affiliated with other products or companies
+  named Commander.
+- The README's legal notice also names Elgato and NZXT and their marks,
+  as the project site already did.
+- The legal notice on the project site and in the README also names
+  Microsoft and Windows, and the games in the examples, Star Citizen and
+  Elite Dangerous, with their makers Cloud Imperium and Frontier
+  Developments.
 
 ## [0.2.0-beta.3] - 2026-12-05
 
