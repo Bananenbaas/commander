@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -249,6 +250,14 @@ func (u *updater) confirmText(rel update.Release) string {
 		"Commander downloads the new version, checks it against its checksum, " +
 		"puts it in place of this one and starts it again with the same configuration folder.\n\n" +
 		"Release page:\n" + rel.Page
+}
+
+// splitQuestion splits a question such as confirmText's at its first blank
+// line: the question sentence and the explanation after it. Without a blank
+// line, all of text is the question and the explanation is empty.
+func splitQuestion(text string) (question, explanation string) {
+	question, explanation, _ = strings.Cut(text, "\n\n")
+	return question, explanation
 }
 
 // install asks the user, downloads rel next to the running program as

@@ -99,6 +99,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the variables the site is as before.
 
 ### Changed
+- The question before an update ("Update Commander from ... to ...?") asks
+  with the buttons Update and Cancel, and Cancel is the default.
 - Texts: "A wave needs at least 2 colors." in place of "A wave needs two
   colors or more.", and the G703's note after a save ends "on any PC" in
   place of "also on another PC".

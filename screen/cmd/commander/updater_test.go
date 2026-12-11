@@ -305,6 +305,35 @@ func TestInstallDeclined(t *testing.T) {
 	}
 }
 
+// TestSplitQuestion checks that the question and the explanation the update
+// dialog shows apart are together confirmText, without the blank line.
+func TestSplitQuestion(t *testing.T) {
+	for _, tc := range []struct{ current, tag string }{
+		{"v0.1.0-beta.1", "v0.1.0-beta.2"},
+		{"dev", "v10.20.30-rc.1.x-y"},
+	} {
+		u := &updater{current: tc.current}
+		rel := update.Release{Tag: tc.tag, Page: "https://github.com/Bananenbaas/commander/releases/tag/" + tc.tag}
+		text := u.confirmText(rel)
+		question, explanation := splitQuestion(text)
+		if want := "Update Commander from " + tc.current + " to " + tc.tag + "?"; question != want {
+			t.Errorf("question = %q, want %q", question, want)
+		}
+		if question+"\n\n"+explanation != text {
+			t.Errorf("question %q and explanation %q are not %q", question, explanation, text)
+		}
+		if strings.HasPrefix(explanation, "\n") || !strings.HasPrefix(explanation, "Commander downloads") {
+			t.Errorf("explanation starts wrong: %q", explanation)
+		}
+		if !strings.HasSuffix(explanation, "Release page:\n"+rel.Page) {
+			t.Errorf("explanation lacks the release page: %q", explanation)
+		}
+	}
+	if q, e := splitQuestion("One line?"); q != "One line?" || e != "" {
+		t.Errorf("splitQuestion without a blank line = %q, %q", q, e)
+	}
+}
+
 func TestInstallNotWritable(t *testing.T) {
 	u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
 	u.exe = filepath.Join(t.TempDir(), "missing", "commander.exe")
