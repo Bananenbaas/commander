@@ -8,6 +8,12 @@ name: Pages
 # buttons at the files of the newest release, pre-releases included. The
 # Release workflow creates releases with the workflow token, which starts no
 # other workflow, so this one runs when the Release workflow has finished.
+#
+# Then .github/scripts/umami_tag.py adds the Umami visit counter, its
+# Content-Security-Policy sources and a line in the footer, but only when
+# the repository variable UMAMI_SCRIPT_URL is set (with UMAMI_WEBSITE_ID,
+# and UMAMI_HOST_URL when visits go elsewhere than the script's folder).
+# Changing a variable takes effect at the next run of this workflow.
 
 on:
   push:
@@ -16,6 +22,7 @@ on:
       - "site/**"
       - ".github/workflows/pages.yml"
       - ".github/scripts/release_links.py"
+      - ".github/scripts/umami_tag.py"
   workflow_run:
     workflows: [Release]
     types: [completed]
@@ -50,6 +57,12 @@ jobs:
             echo '[]' > "${RUNNER_TEMP}/releases.json"
           fi
           python3 .github/scripts/release_links.py "${RUNNER_TEMP}/releases.json" "${RUNNER_TEMP}/site/index.html"
+      - name: Add the visit counter when it is configured
+        env:
+          UMAMI_SCRIPT_URL: ${{ vars.UMAMI_SCRIPT_URL }}
+          UMAMI_WEBSITE_ID: ${{ vars.UMAMI_WEBSITE_ID }}
+          UMAMI_HOST_URL: ${{ vars.UMAMI_HOST_URL }}
+        run: python3 .github/scripts/umami_tag.py "${RUNNER_TEMP}/site/index.html"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: ${{ runner.temp }}/site
