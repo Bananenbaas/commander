@@ -52,7 +52,7 @@ func TestOwedSaveTexts(t *testing.T) {
 			continue
 		}
 		src := page(t, name)
-		for _, text := range []string{"Your changes are saved in Commander and will be written", " yet. Commander writes it as soon as the "} {
+		for _, text := range []string{"Your changes are kept in Commander and go to the", " yet. Commander writes it as soon as the "} {
 			if strings.Contains(src, text) {
 				t.Errorf("%s says %q as well", name, text)
 			}

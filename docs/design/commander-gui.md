@@ -430,7 +430,7 @@ the KB7`.
   fails after the configuration loaded, the state's `keyboard.saveFails`
   grows and `keyboard.owed` is set, and the dialog turns into
   `Could not save to the KB7. The KB7 did not answer. Your changes are
-  saved in Commander and will be written when the KB7 answers.` with
+  kept in Commander and go to the KB7 when it responds again.` with
   **Try again** and **Close**, the focus on Try again. The middle sentence
   is for a keyboard that timed out, was disconnected or was not found
   (`keyboard.noAnswer`); for any other error it is the error in plain
