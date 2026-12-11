@@ -21,7 +21,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/access"
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
-	"github.com/Bananenbaas/commander/screen/internal/keyboard"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
@@ -331,7 +330,7 @@ func outcomeBalloons(prev, st supervisor.State) []balloon {
 		return nil
 	}
 	switch {
-	case st.Err != "" && strings.Contains(st.Err, keyboard.ErrUploadLeftOpen.Error()):
+	case st.Err != "" && st.ErrUnplug:
 		return []balloon{{unplugTitle, withNote(st.Err, st.Note)}}
 	case st.Phase == supervisor.Failed:
 		msg := st.Err

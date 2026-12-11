@@ -5,12 +5,14 @@ package supervisor
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/device"
+	"github.com/Bananenbaas/commander/screen/internal/keyboard"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 )
 
@@ -90,6 +92,24 @@ func TestFailedSaveIsOwed(t *testing.T) {
 	time.Sleep(4 * testPoll)
 	if n := f.nApplies(); n != 1 {
 		t.Fatalf("%d Applies before the KB7 answered, want 1", n)
+	}
+}
+
+// A save that leaves the keyboard in upload mode is told to the tray by a flag
+// of the state, not by its text: the text is made into sentences, which
+// changes its letters.
+func TestUploadLeftOpenIsAFlag(t *testing.T) {
+	f := newFake()
+	h := newHandLoop()
+	s := startInUse(t, f, h, nil)
+	failSave(t, s, f, h, fmt.Errorf("apply: %w (frame 7 of 1065: timeout)", keyboard.ErrUploadLeftOpen))
+	st := f.last()
+	if !st.ErrUnplug || !strings.HasPrefix(st.Err, "Could not save to the KB7. Apply: ") {
+		t.Fatalf("state %+v, want ErrUnplug with the error as sentences", st)
+	}
+	failSave(t, s, f, h, errors.New("apply: profile 2: no free picture slot"))
+	if st := f.last(); st.ErrUnplug {
+		t.Fatalf("state %+v: ErrUnplug stays after another error", st)
 	}
 }
 

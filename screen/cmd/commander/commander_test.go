@@ -16,7 +16,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/access"
 	"github.com/Bananenbaas/commander/screen/internal/apply"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
-	"github.com/Bananenbaas/commander/screen/internal/keyboard"
 	"github.com/Bananenbaas/commander/screen/internal/ledger"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
@@ -106,7 +105,7 @@ func TestBalloonsFor(t *testing.T) {
 	running := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}}
 	failed := supervisor.State{Phase: supervisor.Failed, Run: none, Err: "bad layout"}
 	notAnswering := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: run.WaitReplug}}
-	upload := fmt.Errorf("Could not save to the KB7: %w (frame 7 of 1065: timeout)", keyboard.ErrUploadLeftOpen).Error()
+	upload := "Could not save to the KB7. Apply: keyboard: the picture upload was interrupted and the keyboard may be left in upload mode; unplug the keyboard and plug it back in (frame 7 of 1065: timeout)."
 	changed := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Changed: true, ChangedBy: defaults.ChangedFound}
 	unfinished := supervisor.State{Phase: supervisor.Running, Run: none, Changed: true, ChangedBy: defaults.ChangedUnfinished, Err: "Could not save to the KB7: x"}
 	const (
@@ -191,7 +190,7 @@ func TestBalloonsFor(t *testing.T) {
 			supervisor.State{Phase: supervisor.Running, Run: none, Err: "Could not save to the KB7: x", Note: "1 picture sent, 0 unchanged."},
 			[]balloon{{"Commander", "Could not save to the KB7: x (1 picture sent, 0 unchanged)"}}},
 		{"upload left open", supervisor.State{Phase: supervisor.Applying, Run: none},
-			supervisor.State{Phase: supervisor.Running, Run: none, Err: upload},
+			supervisor.State{Phase: supervisor.Running, Run: none, Err: upload, ErrUnplug: true},
 			[]balloon{{"Unplug the KB7 and plug it back in.", upload}}},
 		{"stopped after apply", supervisor.State{Phase: supervisor.Applying, Run: none},
 			supervisor.State{Phase: supervisor.Stopped, Run: none, Note: "done"}, nil},

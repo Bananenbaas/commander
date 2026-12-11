@@ -73,6 +73,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/keys"
+	"github.com/Bananenbaas/commander/screen/internal/keyboard"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/light"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
@@ -141,6 +142,10 @@ type State struct {
 	// that was refused or failed. It is cleared by a successful start,
 	// reload or Apply.
 	Err string
+	// ErrUnplug says that Err is a save that left the keyboard in upload mode
+	// (keyboard.ErrUploadLeftOpen): the user must unplug it and plug it back
+	// in. It is set wherever Err is, and only there.
+	ErrUnplug bool
 	// Note is the outcome of an Apply, such as "3 pictures sent, 9
 	// unchanged.", or of work for the defaults. It is set only in the one
 	// State reported when that work has finished.
@@ -1296,7 +1301,7 @@ func (s *Supervisor) reload(ctx context.Context) {
 		if s.cur != nil {
 			s.logf("Could not reload the configuration. The previous one stays: %s", msg)
 			s.update(func(st *State) bool {
-				st.Err = asSentences("Could not reload the configuration. The previous one stays", msg)
+				st.Err, st.ErrUnplug = asSentences("Could not reload the configuration. The previous one stays", msg), false
 				return true
 			})
 			return
@@ -1320,14 +1325,14 @@ func (s *Supervisor) reload(ctx context.Context) {
 	if away {
 		s.reloadAt = s.now()
 	}
-	s.start(ctx, cfg, "", "", false, away)
+	s.start(ctx, cfg, "", false, "", false, away)
 }
 
 // start starts the loop with cfg and reports Running with errMsg and note.
 // At rest it starts no loop, so that nothing opens the keyboard, and reports
 // Resting instead. forDefaults says that errMsg and note are the outcome of
 // work for the defaults. reloading is State.Reloading of the Running state.
-func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg, note string, forDefaults, reloading bool) {
+func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg string, unplug bool, note string, forDefaults, reloading bool) {
 	if s.off {
 		// Switched off: no loop, whatever asked for one.
 		s.resume = nil
@@ -1339,12 +1344,12 @@ func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg, note
 		if errMsg == "" {
 			errMsg = s.restErr
 		}
-		s.set(State{Phase: Resting, Run: noStatus, Err: errMsg, Note: note, Defaults: forDefaults})
+		s.set(State{Phase: Resting, Run: noStatus, Err: errMsg, ErrUnplug: unplug, Note: note, Defaults: forDefaults})
 		return
 	}
 	// Running is reported first, so the loop's status reports are taken,
 	// and so a panic in OnState leaves no loop behind.
-	s.set(State{Phase: Running, Run: noStatus, Err: errMsg, Note: note, Defaults: forDefaults, Reloading: reloading})
+	s.set(State{Phase: Running, Run: noStatus, Err: errMsg, ErrUnplug: unplug, Note: note, Defaults: forDefaults, Reloading: reloading})
 	s.update(func(*State) bool { s.lastRun = noStatus; return false })
 	resume := s.resume
 	s.resume = nil
@@ -1409,7 +1414,7 @@ func (s *Supervisor) loopEnded(ctx context.Context, err error) {
 		msg = oneLine(err)
 	}
 	s.logf("the loop stopped: %s", msg)
-	s.set(State{Phase: Failed, Run: noStatus, Err: msg})
+	s.set(State{Phase: Failed, Run: noStatus, Err: msg, ErrUnplug: err != nil && leftOpen(err)})
 }
 
 // startApply loads the configuration, stops the loop and starts applying
@@ -1428,7 +1433,7 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 	if err != nil {
 		msg := asSentences("Could not save to the KB7", oneLine(err))
 		s.logf("%s", msg)
-		s.update(func(st *State) bool { st.Err = msg; return true })
+		s.update(func(st *State) bool { st.Err, st.ErrUnplug = msg, false; return true })
 		return
 	}
 	if s.resting() {
@@ -1440,7 +1445,7 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 		if err := defaults.SetRest(s.dir, ""); err != nil {
 			msg := asSentences("Commander is still not using the KB7", oneLine(err))
 			s.logf("%s", msg)
-			s.update(func(st *State) bool { st.Err = msg; return true })
+			s.update(func(st *State) bool { st.Err, st.ErrUnplug = msg, false; return true })
 			return
 		}
 		s.logf("Commander uses the KB7 again")
@@ -1502,12 +1507,12 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 			s.resumeName = n.Name // the name read before the Apply is gone
 		}
 	}
-	errMsg := ""
+	errMsg, unplug := "", false
 	if r.summary != "" {
 		s.logf("apply: %s", r.summary)
 	}
 	if r.err != nil {
-		errMsg = asSentences("Could not save to the KB7", oneLine(r.err))
+		errMsg, unplug = asSentences("Could not save to the KB7", oneLine(r.err)), leftOpen(r.err)
 		s.logf("%s", errMsg)
 	}
 	if r.err == nil {
@@ -1536,7 +1541,7 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 	if ctx.Err() != nil || s.stopNext() {
 		// Serve is stopping: the outcome goes with the Stopped state.
 		s.update(func(st *State) bool {
-			st.Err, st.Note = errMsg, r.summary
+			st.Err, st.ErrUnplug, st.Note = errMsg, unplug, r.summary
 			return false
 		})
 		return
@@ -1548,7 +1553,7 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 	if away {
 		s.reloadAt = s.now()
 	}
-	s.start(ctx, r.cfg, errMsg, r.summary, false, away)
+	s.start(ctx, r.cfg, errMsg, unplug, r.summary, false, away)
 }
 
 // jobOf returns the work for the defaults that request o asks for.
@@ -1638,7 +1643,7 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 	if r.summary != "" {
 		s.logf("default settings: %s", r.summary)
 	}
-	errMsg := ""
+	errMsg, unplug := "", false
 	// How the rest begins: with the defaults restored, with the keyboard
 	// kept as it is, or with a factory reset.
 	kind := defaults.RestDefaults
@@ -1656,11 +1661,11 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 			SaveAgain: "Could not save the default settings",
 			Reset:     "Could not factory reset the KB7",
 		}[job]
-		errMsg = asSentences(lead, oneLine(r.err))
+		errMsg, unplug = asSentences(lead, oneLine(r.err)), leftOpen(r.err)
 		if job == Reset && r.began {
 			// The reason is for the log only.
 			s.logf("The factory reset was sent, but the KB7 did not answer afterward: %s", oneLine(r.err))
-			errMsg = "The factory reset was sent, but the KB7 isn't responding."
+			errMsg, unplug = "The factory reset was sent, but the KB7 isn't responding.", false
 		}
 	case job != SaveAgain:
 		if err := defaults.SetRest(s.dir, kind); err != nil {
@@ -1690,22 +1695,28 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 	if ctx.Err() != nil || s.stopNext() {
 		// Serve is stopping: the outcome goes with the Stopped state.
 		s.update(func(st *State) bool {
-			st.Err, st.Note, st.Defaults = errMsg, r.summary, true
+			st.Err, st.ErrUnplug, st.Note, st.Defaults = errMsg, unplug, r.summary, true
 			return false
 		})
 		return
 	}
 	if r.cfg != nil || s.resting() {
 		// At rest start starts no loop and reports Resting.
-		s.start(ctx, r.cfg, errMsg, r.summary, true, false)
+		s.start(ctx, r.cfg, errMsg, unplug, r.summary, true, false)
 		return
 	}
 	// No loop ran before and none can be started: the failure that was
 	// there stays, unless this work has one of its own.
 	if errMsg == "" {
-		errMsg = r.prev.Err
+		errMsg, unplug = r.prev.Err, r.prev.ErrUnplug
 	}
-	s.set(State{Phase: r.prev.Phase, Run: noStatus, Err: errMsg, Note: r.summary, Defaults: true})
+	s.set(State{Phase: r.prev.Phase, Run: noStatus, Err: errMsg, ErrUnplug: unplug, Note: r.summary, Defaults: true})
+}
+
+// leftOpen reports whether err says a picture upload left the keyboard in
+// upload mode, so that the user must unplug it and plug it back in.
+func leftOpen(err error) bool {
+	return errors.Is(err, keyboard.ErrUploadLeftOpen)
 }
 
 // asSentences joins a lead and the reason it failed as two sentences: the
