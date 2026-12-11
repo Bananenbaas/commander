@@ -49,9 +49,9 @@ also after following links. Commander starts it:
   rights, started by Commander. Only switch on plugins you trust." The
   answer is kept with Commander's own settings, not in the configuration
   folder, together with a fingerprint of every file in the plugin's
-  folder, and on Windows sealed for the Windows user who gave it. A
-  configuration folder copied from someone else therefore brings no yes
-  along;
+  folder, and on Windows sealed for the Windows user who gave it. A yes
+  in a configuration folder copied from someone else therefore counts for
+  nothing (see below for the one exception when upgrading);
 - only while its files are the files the user said yes to. Before every
   start Commander fingerprints the plugin's folder again; when any file
   was added, changed or removed since, the plugin is not started and is
@@ -63,7 +63,9 @@ subfolders, `plugin.toml` included, except:
 - a folder named `data` directly in the plugin's folder (in any letter
   case). This is the one place where a plugin may write while it runs,
   such as a cache or its state. Keep no code there: Commander does not
-  check it. Writing anywhere else in the plugin's folder, such as a
+  check it, and a `program` in `plugin.toml` that lies in this folder is
+  refused, so the plugin does not start (its arguments may still name
+  files there). Writing anywhere else in the plugin's folder, such as a
   Python `__pycache__` folder, makes the plugin ask again at its next
   start;
 - `desktop.ini` and `Thumbs.db`, which Windows Explorer makes.
@@ -82,10 +84,25 @@ on = true
 ```
 
 Older versions of Commander kept the yes in this file as `asked = true`.
-At the first start of a version that keeps it with its own settings,
-Commander takes each such yes over once, with the files the plugin has at
-that moment, and takes `asked` out of the file. After that, `asked` in
-this file counts for nothing.
+When Commander is updated from such a version, it takes each such yes
+over once at its first start, with the files the plugin has at that
+moment, and takes `asked` out of the file. It knows it was updated when
+its own settings file exists but lacks the mark
+`plugin_consent_taken_over`, which every settings file of a newer version
+carries. A new installation, or one whose own settings file is gone,
+takes nothing over: those plugins ask. After that, `asked` in this file
+counts for nothing.
+
+What this cannot tell apart:
+
+- Taking `plugin_consent_taken_over` out of Commander's own settings by
+  hand, or a save by an older version of Commander, which drops it, makes
+  the next start take over again.
+- A portable Commander keeps its own settings inside its folder. Such a
+  folder made by an older version and copied whole from someone else
+  brings that person's yes along once.
+- An older version that never wrote its own settings file leaves nothing
+  to show the update, so its plugins ask once.
 
 ## The conversation
 

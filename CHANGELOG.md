@@ -388,10 +388,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   has the user's real name in it. Where a path starts with it, the log
   shows `%USERPROFILE%` in its place.
 - Plugins: the yes to a plugin is kept with Commander's own settings,
-  sealed for the Windows user and tied to the plugin's files, so a copied
-  configuration folder brings no yes along, and a plugin whose files
-  changed is off until you switch it on again. Plugins you switched on
-  before stay on.
+  sealed for the Windows user and tied to the plugin's files. A yes in a
+  configuration folder copied from someone else no longer counts, and a
+  plugin whose files changed is off until you switch it on again. When
+  you update, plugins you switched on before stay on. A portable
+  Commander made by an older version and copied whole from someone else
+  still brings their yes along, once.
 
 ## [0.2.0-beta.3] - 2026-12-05
 

@@ -126,8 +126,9 @@ type settings struct {
 	PluginConsent map[string]pluginConsent `toml:"plugin_consent,omitempty"`
 	// PluginConsentTakenOver says that the plugins switched on in the
 	// configuration folder in the old way were given a consent record once
-	// (TakeOverPluginConsents); after that a yes kept there counts for
-	// nothing.
+	// (TakeOverPluginConsents), or that there were none to take over: every
+	// settings file this version makes starts with it (update). After that
+	// a yes kept there counts for nothing.
 	PluginConsentTakenOver bool `toml:"plugin_consent_taken_over,omitempty"`
 }
 
@@ -144,9 +145,14 @@ var settingsMu sync.Mutex
 func update(change func(s *settings)) error {
 	settingsMu.Lock()
 	defer settingsMu.Unlock()
-	s, _, err := loadUnlocked()
+	s, found, err := loadUnlocked()
 	if err != nil {
 		return err
+	}
+	if !found {
+		// A settings file this version makes has no consents of an older
+		// Commander to take over.
+		s.PluginConsentTakenOver = true
 	}
 	change(&s)
 	return save(s)

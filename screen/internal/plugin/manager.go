@@ -9,10 +9,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -77,17 +80,19 @@ var (
 // Fingerprint of the files allowed, outside the configuration folder
 // (appdata.PluginConsentStore).
 type ConsentStore interface {
-	// Load returns the plugins allowed, by id; ignored counts records that
-	// are not this user's on this PC. takenOver says the yes of
-	// plugins/settings.toml of a Commander from before the store was taken
-	// over already (TakeOver).
-	Load() (allowed map[string]string, ignored int, takenOver bool, err error)
+	// Load returns the plugins allowed, by id; ignored are the ids of the
+	// records that are not this user's on this PC or were changed.
+	// takenOver says there is no yes of plugins/settings.toml of an older
+	// Commander left to take over (TakeOver).
+	Load() (allowed map[string]string, ignored []string, takenOver bool, err error)
 	// Save records that id is allowed to start with the files of
 	// fingerprint.
 	Save(id, fingerprint string) error
 	// TakeOver records each consent of allowed and marks the take-over
-	// done, in one save; done before, it records nothing and taken is
-	// false.
+	// done, in one save, when the store shows an upgrade from an older
+	// Commander; taken says it recorded them. Otherwise (a new store, or
+	// one taken over before) it records nothing, marks it done and taken
+	// is false.
 	TakeOver(allowed map[string]string) (taken bool, err error)
 }
 
@@ -235,10 +240,10 @@ func (m *Manager) changed() {
 }
 
 // Start finds the plugins and starts those that are on and allowed. At the
-// first start with a ConsentStore that was never taken over, the plugins
-// that plugins/settings.toml has on with the yes of an older Commander are
-// allowed with the files they have now, once; after that such a yes counts
-// for nothing and is taken out of the file.
+// first start after an upgrade from an older Commander (ConsentStore.TakeOver
+// decides), the plugins that plugins/settings.toml has on with that
+// version's yes are allowed with the files they have now, once; after that
+// such a yes counts for nothing and is taken out of the file.
 func (m *Manager) Start() {
 	entries, err := LoadSettings(m.o.Dir)
 	settingsRead := err == nil
@@ -251,11 +256,11 @@ func (m *Manager) Start() {
 	if m.o.Consent == nil {
 		m.logf("plugins: there is no place to keep consents, so no plugin runs")
 	} else if got, ignored, over, err := m.o.Consent.Load(); err != nil {
-		m.logf("plugins: the consents cannot be read, so no plugin runs: %v", err)
+		m.logf("plugins: the consents cannot be read, so no plugin runs (switched on: %s): %v", idList(onIDs(entries)), err)
 	} else {
 		allowed, takenOver = got, over
-		if ignored > 0 {
-			m.logf("plugins: %d consents were given by another Windows user, on another PC or were changed since; those plugins ask again", ignored)
+		if len(ignored) > 0 {
+			m.logf("plugins: the consents of %s were given by another Windows user, on another PC or were changed since; those plugins ask again", idList(ignored))
 		}
 		if !takenOver && settingsRead {
 			takenOver = m.takeOver(entries, allowed)
@@ -297,21 +302,62 @@ func (m *Manager) takeOver(entries map[string]Entry, allowed map[string]string) 
 	}
 	taken, err := m.o.Consent.TakeOver(found)
 	if err != nil {
-		m.logf("plugins: the plugins switched on before were not taken over, so they do not run now; that is tried again at the next start: %v", err)
+		m.logf("plugins: the plugins switched on before (%s) were not taken over, so they do not run now; that is tried again at the next start: %v", idList(mapKeys(found)), err)
 		return false
 	}
 	if !taken {
-		m.logf("plugins: the plugins switched on before were taken over already")
+		if len(found) > 0 {
+			m.logf("plugins: the yes in %s/%s of %s is not taken over, as Commander's own settings show no earlier version; those plugins ask again", Folder, SettingsFile, idList(mapKeys(found)))
+		}
 		return true
 	}
-	ids := make([]string, 0, len(found))
 	for id, fp := range found {
 		allowed[id] = fp
-		ids = append(ids, id)
 	}
-	sort.Strings(ids)
-	m.logf("plugins: took over the yes of %d plugins switched on before %v; from now on only a yes kept with Commander's own settings counts", len(ids), ids)
+	m.logf("plugins: took over the yes of the plugins switched on before (%s); from now on only a yes kept with Commander's own settings counts", idList(mapKeys(found)))
 	return true
+}
+
+// maxIDsLogged is the most plugin ids one log line names.
+const maxIDsLogged = 20
+
+// idList is ids for a log line: sorted, each cut as short does, at most
+// maxIDsLogged of them and then how many more; "none" without any.
+func idList(ids []string) string {
+	if len(ids) == 0 {
+		return "none"
+	}
+	s := slices.Clone(ids)
+	sort.Strings(s)
+	more := 0
+	if len(s) > maxIDsLogged {
+		more = len(s) - maxIDsLogged
+		s = s[:maxIDsLogged]
+	}
+	for i := range s {
+		s[i] = short(s[i])
+	}
+	out := strings.Join(s, ", ")
+	if more > 0 {
+		out += fmt.Sprintf(" and %d more", more)
+	}
+	return out
+}
+
+// mapKeys is the ids of m.
+func mapKeys(m map[string]string) []string {
+	return slices.Collect(maps.Keys(m))
+}
+
+// onIDs is the ids that entries has switched on.
+func onIDs(entries map[string]Entry) []string {
+	var ids []string
+	for id, e := range entries {
+		if e.On {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
 // scrub drops the yes of older Commanders from entries and, when there was
@@ -423,26 +469,44 @@ func (m *Manager) allowedLocked(id string) bool { return m.allowed[id] != "" }
 func (m *Manager) onLocked(id string) bool { return m.entries[id].On && m.allowedLocked(id) }
 
 // allow records that the user allowed plugin id, in folder dir, to run with
-// the files it has now.
-func (m *Manager) allow(id, dir string) error {
+// the files it has now. undo puts back what was allowed before, for a
+// switch-on that fails after it; it is nil after an error.
+func (m *Manager) allow(id, dir string) (undo func(), err error) {
 	if m.o.Consent == nil {
 		m.logf("plugin %s: not switched on: %v", id, errNoConsent)
-		return errNoConsent
+		return nil, errNoConsent
 	}
 	fp, err := Fingerprint(dir)
 	if err != nil {
 		m.logf("plugin %s: not switched on, as its files cannot be fingerprinted: %v", id, err)
-		return fmt.Errorf("fingerprinting plugin %s: %w", id, err)
+		return nil, fmt.Errorf("fingerprinting plugin %s: %w", id, err)
 	}
+	m.mu.Lock()
+	prev := m.allowed[id]
+	m.mu.Unlock()
 	if err := m.o.Consent.Save(id, fp); err != nil {
 		m.logf("plugin %s: not switched on, as the consent cannot be saved: %v", id, err)
-		return fmt.Errorf("saving the consent of plugin %s: %w", id, err)
+		return nil, fmt.Errorf("saving the consent of plugin %s: %w", id, err)
 	}
 	m.mu.Lock()
 	m.allowed[id] = fp
 	m.mu.Unlock()
-	m.logf("plugin %s: allowed with the files of %s", id, fp)
-	return nil
+	undo = func() {
+		m.mu.Lock()
+		if m.allowed[id] == fp {
+			if prev == "" {
+				delete(m.allowed, id)
+			} else {
+				m.allowed[id] = prev
+			}
+		}
+		m.mu.Unlock()
+		// "" takes the record out.
+		if err := m.o.Consent.Save(id, prev); err != nil {
+			m.logf("plugin %s: the consent of a switch-on that failed stays saved: %v", id, err)
+		}
+	}
+	return undo, nil
 }
 
 // SetOn switches plugin id on or off and saves that. Switching on needs
@@ -461,15 +525,21 @@ func (m *Manager) SetOn(id string, on, answered bool) error {
 	if on && !allowed && !answered {
 		return ErrNotAsked
 	}
+	// undo takes back a consent saved below when the switch-on fails after
+	// it, so a failed switch-on leaves no consent.
+	undo := func() {}
 	if on && answered {
 		// Hashed without the lock: a large plugin takes a moment.
-		if err := m.allow(id, dir); err != nil {
+		u, err := m.allow(id, dir)
+		if err != nil {
 			return err
 		}
+		undo = u
 	}
 	m.mu.Lock()
 	if m.plugins[id] != p || m.closed {
 		m.mu.Unlock()
+		undo()
 		return ErrUnknown
 	}
 	e := m.entries[id]
@@ -483,6 +553,7 @@ func (m *Manager) SetOn(id string, on, answered bool) error {
 	next[id] = ne
 	if err := SaveSettings(m.o.Dir, next); err != nil {
 		m.mu.Unlock()
+		undo()
 		return fmt.Errorf("saving %s/%s: %w", Folder, SettingsFile, err)
 	}
 	m.entries = next
@@ -606,8 +677,9 @@ func (m *Manager) clear(p *plug) {
 
 // once starts p's program and talks to it until it ends or r is stopped.
 // It reports whether the plugin got as far as its hello. final, when not
-// "", is the status p stays in without being started again: its files
-// cannot be fingerprinted, or they are not the files the user allowed.
+// "", is the status p stays in without being started again: its files are
+// not the files the user allowed. Files that cannot be fingerprinted go
+// through the restart rule like a plugin that ended.
 //
 // The program starts only after its files are held (holdFiles), hashed and
 // found equal to the fingerprint allowed, and after plugin.toml is read
@@ -624,8 +696,10 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final string) {
 		fp, err = fingerprintFrom(held)
 	}
 	if err != nil {
+		// Perhaps a file is locked for a moment: the restart rule tries
+		// again, and nothing starts unhashed.
 		m.logf("plugin %s: not started, as its files cannot be fingerprinted: %v", man.ID, err)
-		return false, StatusFailed
+		return false, ""
 	}
 	if want == "" {
 		m.logf("plugin %s: not started, as it was not allowed", man.ID)

@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 )
 
@@ -48,18 +49,26 @@ func consentText(id, fingerprint string) []byte {
 // Without settings or without the table both are empty; only a settings
 // file that cannot be read is an error.
 func LoadPluginConsents() (allowed map[string]string, ignored int, err error) {
+	allowed, ids, err := loadPluginConsents()
+	return allowed, len(ids), err
+}
+
+// loadPluginConsents is LoadPluginConsents with the ids of the records
+// left out, sorted.
+func loadPluginConsents() (allowed map[string]string, ignored []string, err error) {
 	s, _, err := load()
 	if err != nil {
-		return nil, 0, err
+		return nil, nil, err
 	}
 	allowed = map[string]string{}
 	for id, r := range s.PluginConsent {
 		if consentValid(id, r) {
 			allowed[id] = r.Fingerprint
 		} else {
-			ignored++
+			ignored = append(ignored, id)
 		}
 	}
+	sort.Strings(ignored)
 	return allowed, ignored, nil
 }
 
@@ -139,62 +148,72 @@ func PluginConsentsTakenOver() (bool, error) {
 	return s.PluginConsentTakenOver, nil
 }
 
-// TakeOverPluginConsents records a consent for each plugin of consents (id
-// to fingerprint) and marks the take-over done, in one save, so it is
-// either done whole or not at all. When it was done already, it records
-// nothing and taken is false. A consent that cannot be sealed or stored
-// fails the whole take-over and nothing is saved.
+// TakeOverPluginConsents takes over the consents an older Commander kept in
+// the configuration folder, once. Every settings file this version makes
+// starts with the take-over mark (update), so only a settings file that
+// exists without it shows such an upgrade: then a consent is recorded
+// for each plugin of consents (id to fingerprint) and the mark is set, in
+// one save, so it is done whole or not at all, and taken is true. Without
+// a settings file (a new installation, or the file was deleted) only the
+// mark is saved and nothing is recorded; with the mark set nothing
+// changes. In both cases taken is false. A consent that cannot be sealed,
+// or settings that cannot be read or saved, fail the whole take-over and
+// nothing is saved.
+//
+// What it cannot tell apart: a mark taken out of the file by hand, or
+// dropped by a save of an older version, runs the take-over again, and a
+// portable Commander copied whole from someone else, with settings an
+// older version wrote, brings that person's consents along once.
 func TakeOverPluginConsents(consents map[string]string) (taken bool, err error) {
-	recs := map[string]pluginConsent{}
-	for id, fp := range consents {
-		if err := checkConsent(id, fp); err != nil {
-			return false, err
-		}
-		if fp == "" {
-			return false, fmt.Errorf("%w: the fingerprint of plugin %q is empty", errBadConsent, id)
-		}
-		sealed, err := sealer.seal(consentText(id, fp))
-		if err != nil {
-			return false, fmt.Errorf("sealing the consent of plugin %q: %w", id, err)
-		}
-		recs[id] = pluginConsent{Fingerprint: fp, Seal: base64.StdEncoding.EncodeToString(sealed)}
-	}
-	err = update(func(s *settings) {
-		if s.PluginConsentTakenOver {
-			return
-		}
-		taken = true
-		s.PluginConsentTakenOver = true
-		if len(recs) == 0 {
-			return
-		}
-		if s.PluginConsent == nil {
-			s.PluginConsent = map[string]pluginConsent{}
-		}
-		for id, r := range recs {
-			s.PluginConsent[id] = r
-		}
-	})
+	settingsMu.Lock()
+	defer settingsMu.Unlock()
+	s, found, err := loadUnlocked()
 	if err != nil {
 		return false, err
 	}
-	return taken, nil
+	if s.PluginConsentTakenOver {
+		return false, nil
+	}
+	s.PluginConsentTakenOver = true
+	if found {
+		for id, fp := range consents {
+			if err := checkConsent(id, fp); err != nil {
+				return false, err
+			}
+			if fp == "" {
+				return false, fmt.Errorf("%w: the fingerprint of plugin %q is empty", errBadConsent, id)
+			}
+			sealed, err := sealer.seal(consentText(id, fp))
+			if err != nil {
+				return false, fmt.Errorf("sealing the consent of plugin %q: %w", id, err)
+			}
+			if s.PluginConsent == nil {
+				s.PluginConsent = map[string]pluginConsent{}
+			}
+			s.PluginConsent[id] = pluginConsent{Fingerprint: fp, Seal: base64.StdEncoding.EncodeToString(sealed)}
+		}
+	}
+	if err := save(s); err != nil {
+		return false, err
+	}
+	return found, nil
 }
 
 // PluginConsentStore is the consent store of package plugin, kept in these
 // settings: it satisfies plugin.ConsentStore.
 type PluginConsentStore struct{}
 
-// Load returns the consents (LoadPluginConsents) and whether the take-over
-// was done (PluginConsentsTakenOver).
-func (PluginConsentStore) Load() (allowed map[string]string, ignored int, takenOver bool, err error) {
-	allowed, ignored, err = LoadPluginConsents()
+// Load returns the consents (LoadPluginConsents, with the ids of the
+// records left out) and whether the take-over was done
+// (PluginConsentsTakenOver).
+func (PluginConsentStore) Load() (allowed map[string]string, ignored []string, takenOver bool, err error) {
+	allowed, ignored, err = loadPluginConsents()
 	if err != nil {
-		return nil, 0, false, err
+		return nil, nil, false, err
 	}
 	takenOver, err = PluginConsentsTakenOver()
 	if err != nil {
-		return nil, 0, false, err
+		return nil, nil, false, err
 	}
 	return allowed, ignored, takenOver, nil
 }

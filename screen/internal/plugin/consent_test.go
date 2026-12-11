@@ -22,21 +22,25 @@ type memStore struct {
 	recs      map[string]string
 	takenOver bool
 	takeOvers int // take-overs that recorded something
+	// fresh: the store shows no earlier version, so a take-over only
+	// marks itself done.
+	fresh   bool
+	ignored []string
 
 	loadErr, saveErr, takeOverErr error
 }
 
-func (s *memStore) Load() (map[string]string, int, bool, error) {
+func (s *memStore) Load() (map[string]string, []string, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.loadErr != nil {
-		return nil, 0, false, s.loadErr
+		return nil, nil, false, s.loadErr
 	}
 	out := maps.Clone(s.recs)
 	if out == nil {
 		out = map[string]string{}
 	}
-	return out, 0, s.takenOver, nil
+	return out, s.ignored, s.takenOver, nil
 }
 
 func (s *memStore) Save(id, fp string) error {
@@ -44,6 +48,10 @@ func (s *memStore) Save(id, fp string) error {
 	defer s.mu.Unlock()
 	if s.saveErr != nil {
 		return s.saveErr
+	}
+	if fp == "" {
+		delete(s.recs, id)
+		return nil
 	}
 	if s.recs == nil {
 		s.recs = map[string]string{}
@@ -62,6 +70,9 @@ func (s *memStore) TakeOver(allowed map[string]string) (bool, error) {
 		return false, nil
 	}
 	s.takenOver = true
+	if s.fresh {
+		return false, nil
+	}
 	s.takeOvers++
 	if s.recs == nil {
 		s.recs = map[string]string{}
@@ -254,7 +265,7 @@ func TestFailingStore(t *testing.T) {
 		if in := info(m, "fake"); in.On || in.Asked {
 			t.Errorf("info %+v", in)
 		}
-		if lg.count("the consents cannot be read, so no plugin runs: unreadable") != 1 {
+		if lg.count("the consents cannot be read, so no plugin runs (switched on: fake): unreadable") != 1 {
 			t.Errorf("log:\n%s", lg)
 		}
 		if over, _ := store.state(); over || !strings.Contains(settingsText(t, dir), "asked = true") {
@@ -308,20 +319,126 @@ func TestFailingStore(t *testing.T) {
 	})
 }
 
-// A plugin whose files cannot be fingerprinted is not started, and says it
-// could not start.
+// A plugin whose files cannot be fingerprinted is not started; the restart
+// rule tries again as for a plugin that ended, then it could not start.
+// Once the files can be fingerprinted, switching it off and on starts it.
 func TestFingerprintFails(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
 	store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
 	old := limitFiles
 	limitFiles = 1
 	t.Cleanup(func() { limitFiles = old })
+	m, lg := start(t, dir, Options{Consent: store, RestartWait: 50 * time.Millisecond, Window: time.Minute, Restarts: 3})
+	waitFor(t, "the failure", lg, func() bool { return lg.count("stopped after 3 restarts") == 1 })
+	if in := info(m, "fake"); in.Status != StatusFailed {
+		t.Errorf("status %q", in.Status)
+	}
+	if lg.count("cannot be fingerprinted") != 4 || lg.count("plugin fake: started") != 0 {
+		t.Errorf("log:\n%s", lg)
+	}
+	if err := m.SetOn("fake", false, false); err != nil {
+		t.Fatal(err)
+	}
+	limitFiles = old
+	if err := m.SetOn("fake", true, false); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
+}
+
+// On a new installation (the store shows no earlier version) the yes in a
+// configuration folder is not taken over: the plugin asks.
+func TestFreshInstallTakesNothingOver(t *testing.T) {
+	dir := fakeDir(t, "normal", true)
+	store := &memStore{fresh: true}
 	m, lg := start(t, dir, Options{Consent: store})
-	waitFor(t, "the failure", lg, func() bool { return info(m, "fake").Status == StatusFailed })
-	if lg.count("cannot be fingerprinted") != 1 || lg.count("plugin fake: started") != 0 {
+	notRunning(t, m)
+	if in := info(m, "fake"); in.On || in.Asked {
+		t.Errorf("info %+v", in)
+	}
+	if over, _ := store.state(); !over || store.get("fake") != "" {
+		t.Errorf("store: taken over %v, record %q", over, store.get("fake"))
+	}
+	if lg.count("of fake is not taken over, as Commander's own settings show no earlier version") != 1 {
+		t.Errorf("log:\n%s", lg)
+	}
+	if s := settingsText(t, dir); strings.Contains(s, "asked") {
+		t.Errorf("the yes stays in the file:\n%s", s)
+	}
+}
+
+// The ids of records the store left out are logged.
+func TestIgnoredLogged(t *testing.T) {
+	dir := fakeDir(t, "normal", false)
+	_, lg := start(t, dir, Options{Consent: &memStore{takenOver: true, ignored: []string{"b", "a"}}})
+	if lg.count("the consents of a, b were given by another Windows user") != 1 {
 		t.Errorf("log:\n%s", lg)
 	}
 }
+
+// A switch-on whose settings cannot be saved leaves no consent: the next
+// switch-on asks again.
+func TestFailedSwitchOnLeavesNoConsent(t *testing.T) {
+	dir := fakeDir(t, "normal", false)
+	// A folder where the settings file belongs: it cannot be replaced.
+	if err := os.MkdirAll(filepath.Join(dir, Folder, SettingsFile, "x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	store := &memStore{takenOver: true}
+	m, _ := start(t, dir, Options{Consent: store})
+	if err := m.SetOn("fake", true, true); err == nil {
+		t.Fatal("switched on without saving the settings")
+	}
+	if got := store.get("fake"); got != "" {
+		t.Fatalf("the consent stays: %q", got)
+	}
+	if in := info(m, "fake"); in.On || in.Asked {
+		t.Errorf("info %+v", in)
+	}
+	if err := m.SetOn("fake", true, false); !errors.Is(err, ErrNotAsked) {
+		t.Errorf("switching on again without the question: %v", err)
+	}
+	notRunning(t, m)
+}
+
+// A program in the plugin's data folder, which the fingerprint leaves out,
+// is refused, in any spelling of the folder's name; arguments may point
+// there.
+func TestProgramInDataRefused(t *testing.T) {
+	dir := t.TempDir()
+	root := filepath.Join(dir, Folder)
+	write := func(rel, text string) {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	programs := []string{"data/p.exe", "Data/p.exe", "sub/../DATA/p.exe", "./data/deeper/p.exe"}
+	if runtime.GOOS == "windows" {
+		programs = append(programs, "data./p.exe", `data\p.exe`)
+	}
+	for i, prog := range programs {
+		id := "p" + string(rune('a'+i))
+		write(id+"/data/p.exe", "x")
+		write(id+"/data/deeper/p.exe", "x")
+		write(id+"/sub/keep", "")
+		write(id+"/plugin.toml", "program = "+tomlString(prog)+"\n")
+		if man := readManifest(root, id); !strings.Contains(man.Err, "is in the data folder") {
+			t.Errorf("program %q: %+v", prog, man)
+		}
+	}
+	write("ok/data/state.json", "{}")
+	write("ok/p.exe", "x")
+	write("ok/plugin.toml", "program = \"p.exe\"\nargs = [\"data/state.json\"]\n")
+	if man := readManifest(root, "ok"); man.Err != "" {
+		t.Errorf("args into data: %q", man.Err)
+	}
+}
+
+func tomlString(s string) string { return "'" + s + "'" }
 
 // On Windows the files held for the fingerprint cannot be renamed, and the
 // program among them can still be started.

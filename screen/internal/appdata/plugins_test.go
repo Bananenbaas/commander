@@ -116,7 +116,7 @@ func TestPluginConsentRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, _ = os.ReadFile(path)
-	if strings.Contains(string(raw), "plugin_consent") {
+	if strings.Contains(string(raw), "[plugin_consent") {
 		t.Fatalf("settings.toml without consents still has the table:\n%s", raw)
 	}
 }
@@ -292,13 +292,24 @@ func TestPluginConsentPortable(t *testing.T) {
 	}
 }
 
-// The take-over records its consents and the mark in one save, once: a
-// second take-over records nothing and keeps the first one's records.
-func TestTakeOverOnce(t *testing.T) {
-	consentSettings(t)
-	if err := SaveTheme("dark"); err != nil {
+// writeOldSettings writes a settings file as an older Commander leaves it:
+// without the take-over mark.
+func writeOldSettings(t *testing.T, path string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(path, []byte("theme = \"dark\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The take-over of settings an older Commander wrote records its consents
+// and the mark in one save, once: a second take-over records nothing and
+// keeps the first one's records.
+func TestTakeOverOnce(t *testing.T) {
+	path := consentSettings(t)
+	writeOldSettings(t, path)
 	if over, err := PluginConsentsTakenOver(); err != nil || over {
 		t.Fatalf("before: %v, %v", over, err)
 	}
@@ -311,23 +322,63 @@ func TestTakeOverOnce(t *testing.T) {
 		t.Fatalf("second take-over: %v, %v", taken, err)
 	}
 	allowed, ignored, over, err := PluginConsentStore{}.Load()
-	if err != nil || !over || ignored != 0 || !reflect.DeepEqual(allowed, map[string]string{"weather": "sha256-v1:aa"}) {
-		t.Fatalf("Load = %v, %d, %v, %v", allowed, ignored, over, err)
+	if err != nil || !over || len(ignored) != 0 || !reflect.DeepEqual(allowed, map[string]string{"weather": "sha256-v1:aa"}) {
+		t.Fatalf("Load = %v, %v, %v, %v", allowed, ignored, over, err)
 	}
 	if theme, err := LoadTheme(); err != nil || theme != "dark" {
 		t.Fatalf("LoadTheme = %q, %v", theme, err)
 	}
 }
 
-// A take-over with nothing to take over still marks it done.
-func TestTakeOverEmpty(t *testing.T) {
+// Without a settings file (a new installation, or the file was deleted)
+// nothing is taken over and only the mark is saved, each time.
+func TestTakeOverWithoutSettings(t *testing.T) {
 	path := consentSettings(t)
-	if taken, err := TakeOverPluginConsents(nil); err != nil || !taken {
+	for round := range 2 {
+		if taken, err := TakeOverPluginConsents(map[string]string{"copied": "sha256-v1:aa"}); err != nil || taken {
+			t.Fatalf("round %d: take-over %v, %v", round, taken, err)
+		}
+		raw, _ := os.ReadFile(path)
+		if !strings.Contains(string(raw), "plugin_consent_taken_over = true") || strings.Contains(string(raw), "[plugin_consent") {
+			t.Fatalf("round %d: settings.toml:\n%s", round, raw)
+		}
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// Any settings file this version makes carries the mark, so a later
+// take-over records nothing.
+func TestNewSettingsAreMarked(t *testing.T) {
+	consentSettings(t)
+	if err := SaveTheme("dark"); err != nil {
+		t.Fatal(err)
+	}
+	if over, err := PluginConsentsTakenOver(); err != nil || !over {
+		t.Fatalf("PluginConsentsTakenOver = %v, %v", over, err)
+	}
+	if taken, err := TakeOverPluginConsents(map[string]string{"copied": "sha256-v1:aa"}); err != nil || taken {
 		t.Fatalf("take-over: %v, %v", taken, err)
 	}
-	raw, _ := os.ReadFile(path)
-	if !strings.Contains(string(raw), "plugin_consent_taken_over = true") || strings.Contains(string(raw), "[plugin_consent") {
-		t.Fatalf("settings.toml:\n%s", raw)
+	if allowed, _ := loadConsents(t); len(allowed) != 0 {
+		t.Fatalf("recorded %v", allowed)
+	}
+}
+
+// The ids of the records left out come with Load, sorted.
+func TestIgnoredIDs(t *testing.T) {
+	path := consentSettings(t)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	raw := fmt.Sprintf("[plugin_consent.b]\nfingerprint = \"fp\"\nseal = %q\n\n[plugin_consent.a]\nfingerprint = \"fp\"\nseal = %q\n",
+		fakeSeal("theirs:", "b", "fp"), fakeSeal("theirs:", "a", "fp"))
+	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, ignored, _, err := (PluginConsentStore{}).Load(); err != nil || !reflect.DeepEqual(ignored, []string{"a", "b"}) {
+		t.Fatalf("ignored %v, %v", ignored, err)
 	}
 }
 
@@ -340,17 +391,15 @@ func (failSealer) seal([]byte) ([]byte, error) { return nil, errors.New("no key"
 // again; a settings file that cannot be read is an error and stays as it is.
 func TestTakeOverFails(t *testing.T) {
 	path := consentSettings(t)
+	writeOldSettings(t, path)
 	sealer = failSealer{}
 	if taken, err := TakeOverPluginConsents(map[string]string{"weather": "sha256-v1:aa"}); err == nil || taken {
 		t.Fatalf("take-over without a seal: %v, %v", taken, err)
 	}
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Fatalf("a failed take-over wrote the settings: %v", err)
+	if raw, _ := os.ReadFile(path); string(raw) != "theme = \"dark\"\n" {
+		t.Fatalf("a failed take-over wrote the settings:\n%s", raw)
 	}
 	sealer = fakeSealer{}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
-	}
 	if err := os.WriteFile(path, []byte("not = = toml"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -477,7 +526,8 @@ func TestConcurrentSaves(t *testing.T) {
 		wantS := settings{
 			Folder: `D:\config`, CheckUpdates: true, Theme: "dark", BatteryTray: "g703", BatteryOwnIcon: true,
 			Follow: "kb7", LogDetail: LogDetailed, LogLimitMB: MinLogLimitMB + 3, LogNoLimit: true,
-			Devices: &devicesTable{Off: []string{"displaypad"}},
+			Devices:                &devicesTable{Off: []string{"displaypad"}},
+			PluginConsentTakenOver: true,
 		}
 		if !reflect.DeepEqual(got, wantS) || !maps.Equal(consentsGot, want) {
 			t.Fatalf("round %d lost a save:\nsettings %+v\nconsents %d of %d", round, got, len(consentsGot), len(want))
