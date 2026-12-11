@@ -835,7 +835,8 @@ every card of fields.
   in that order, where the tab was one card with three labels. Remove of a
   DPI level is the small red text of an action that destroys.
 - G703, Defaults. One card with its two lines, Restore default settings
-  and its question, which stood under it.
+  and its question, which stood under it. Since then the question opens
+  as a dialog over the window.
 - G703, Buttons. Checked against step 4: the stage and the card of the
   selected button are in the same language; nothing changed.
 - DisplayPad, Screen. The two cards, Brightness and Picture while the PC

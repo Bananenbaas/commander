@@ -151,7 +151,7 @@ func TestScreenLineInItsCard(t *testing.T) {
 
 // TestDefaultsCards keeps the KB7's Defaults tab two cards, each with its
 // own buttons, lines and questions in their order, and the G703's Defaults
-// tab one card with its button and question.
+// tab one card with its button.
 func TestDefaultsCards(t *testing.T) {
 	js := page(t, "defaults.js")
 	for _, want := range []string{
@@ -167,8 +167,7 @@ func TestDefaultsCards(t *testing.T) {
 	}
 	mouse := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"      row.appendChild(go);\n      // The button and its question stand in the card, under its lines.\n      card.appendChild(row);",
-		"        add(ask, text, acts);\n        card.appendChild(ask);",
+		"      row.appendChild(go);\n      // The button stands in the card, under its lines.\n      card.appendChild(row);\n      return [box];",
 	} {
 		if !strings.Contains(mouse, want) {
 			t.Errorf("mouse.js lacks %s", want)

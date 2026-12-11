@@ -993,7 +993,6 @@ func TestMousePageTexts(t *testing.T) {
 		"G703 not connected. Switch it on, or plug in its receiver.",
 		"Default settings: the G703 as it was before using Commander.",
 		"Restore default settings",
-		"Cancel",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {
 			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
@@ -1009,7 +1008,8 @@ func TestMousePageOtherTexts(t *testing.T) {
 		"The G703 was changed outside Commander since you opened it. Its current settings are shown.",
 		"Could not save. The G703 did not accept the changes. Nothing has been changed.",
 		"Commander saves the default settings the first time it saves to the G703.",
-		"Restore the default settings of the G703? The buttons, lighting and pointer settings go back to how they were before using Commander.",
+		"Restore the default settings of the G703?",
+		"The buttons, lighting and pointer settings go back to how they were before using Commander.",
 		"The G703 has been restored to its default settings.",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {
@@ -1029,6 +1029,34 @@ func TestMousePageOtherTexts(t *testing.T) {
 			if strings.Contains(lit, bad) {
 				t.Errorf("mouse.js: %q holds %q", lit, bad)
 			}
+		}
+	}
+}
+
+// TestMouseRestoreDialog: the question before the G703's default settings
+// are restored is the ask dialog over the window, not a block in the
+// Defaults card: its first sentence is the title, the one after it the
+// body. Nothing is restored until Restore default settings, the question
+// goes when the mouse can no longer be restored, and the focus goes back
+// to the button when the dialog closes, also after a redraw.
+func TestMouseRestoreDialog(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
+	for _, want := range []string{
+		`var ASK = "Restore the default settings of the G703?";`,
+		`var ASK_MORE = "The buttons, lighting and pointer settings go back to how they were before using Commander.";`,
+		"if (!off) {\n          askRestore(go);\n        }",
+		"askDlg = window.CommanderGames.askDialog(el);",
+		"askDlg.node.addEventListener(\"close\", function () {\n          focusKey(\"mp:restore\");\n        });",
+		"askDlg.open(ASK, RESTORE, back, function () {\n        restore();\n      }, ASK_MORE);",
+		"if (askDlg && askDlg.isOpen()) {\n          askDlg.node.close();\n        }",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("mouse.js lacks %s", want)
+		}
+	}
+	for _, gone := range []string{"pg.asking", "mp:ask:", `"banner ask"`, "CANCEL"} {
+		if strings.Contains(js, gone) {
+			t.Errorf("mouse.js still asks in the Defaults card: %s", gone)
 		}
 	}
 }
