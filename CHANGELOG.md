@@ -148,7 +148,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The named on/off color on keys is called "status light" everywhere: "Status
   lights" and "Add status light" on the Lighting tab, the effect "Status light",
   "Flips status light" in the button editor, and the lighting messages,
-  README and docs. The configuration keeps its state keys.
+  README and docs. The configuration keeps its `state` keys.
+- The text guide says that "default profile" is the name of the role, the game
+  profile that shows when no game runs, and that "Desktop" is the name that
+  profile has at first.
 - Settings, Plugins: the question before a plugin is switched on opens as
   a dialog over the window, so the plugin tiles keep their size and place.
 - Settings, Devices; KB7 and G703, Defaults; game profile pages: the

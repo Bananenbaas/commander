@@ -64,7 +64,8 @@ has a word for.
 | **your Commander settings** | everything Commander puts on a device from the configuration folder: buttons, names, lighting, pictures, mouse buttons and DPI | Commander profiles, Commander layout, your layout |
 | **profile** | one of the KB7's five slots, "profile 1" to "profile 5" | slot (except in "Slot 1 of 5" on the Profile tab), layout |
 | **game profile** | the sidebar's entries, which choose a profile per game | game, mode |
-| **Desktop** | the game profile used when no game runs | default profile |
+| **default profile** | the role: the game profile that shows when no game runs ("This is the default profile.", "Make this the default profile") | Desktop, as the name of the role |
+| **Desktop** | the name the default profile has at first, which the user can rename | |
 
 Decided on 2026-12-01 in place of "Commander profiles"; see
 decision 1.
