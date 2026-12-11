@@ -19,6 +19,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   appears once it is connected.
 - The sidebar says so when no device is switched on, or when none has been
   found yet.
+- The project site can count visits with a self-hosted Umami, switched on
+  by the repository variables `UMAMI_SCRIPT_URL` and `UMAMI_WEBSITE_ID`
+  (and `UMAMI_HOST_URL` when visits go elsewhere). It counts only on
+  commander.work, without the query string or the part after `#`, and not
+  when the browser asks not to be tracked. The footer then says so. Without
+  the variables the site is as before.
 
 ### Changed
 - The active game profile also shows without the KB7: the DisplayPad
