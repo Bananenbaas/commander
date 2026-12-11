@@ -172,7 +172,8 @@ func TestCopiedYesCountsForNothing(t *testing.T) {
 }
 
 // A plugin whose files changed since it was allowed is not started and is
-// off until it is switched on again, which asks and allows the new files.
+// off, saying why, until it is switched on again, which asks and allows the
+// new files.
 func TestChangedFilesSwitchOff(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
 	store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
@@ -181,7 +182,12 @@ func TestChangedFilesSwitchOff(t *testing.T) {
 	}
 	m, lg := start(t, dir, Options{Consent: store})
 	waitFor(t, "the refusal", lg, func() bool { return lg.count("files changed since it was allowed") == 1 })
-	waitFor(t, "off", lg, func() bool { in := info(m, "fake"); return !in.On && !in.Asked && in.Status == StatusOff })
+	waitFor(t, "off", lg, func() bool { in := info(m, "fake"); return !in.On && !in.Asked && in.Status == StatusChanged })
+	// A look for plugins again, as a redraw of the window does, keeps it.
+	m.Refresh()
+	if in := info(m, "fake"); in.Status != StatusChanged {
+		t.Errorf("status after a refresh %q", in.Status)
+	}
 	if lg.count("plugin fake: started") != 0 {
 		t.Fatalf("started:\n%s", lg)
 	}
@@ -210,11 +216,71 @@ func TestChangedBetweenRestarts(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "the refusal", lg, func() bool { return lg.count("files changed since it was allowed") == 1 })
-	waitFor(t, "off", lg, func() bool { in := info(m, "fake"); return !in.On && in.Status == StatusOff })
+	waitFor(t, "off", lg, func() bool { in := info(m, "fake"); return !in.On && in.Status == StatusChanged })
 	time.Sleep(1500 * time.Millisecond)
 	if n := lg.count("plugin fake: started"); n != 1 {
 		t.Fatalf("started %d times:\n%s", n, lg)
 	}
+}
+
+// After Commander starts again, a plugin whose files changed still says
+// why it is off: its consent stays stored, and the check before the start
+// refuses it again. Switching it off makes it plain Off.
+func TestChangedFilesAfterRestart(t *testing.T) {
+	dir := fakeDir(t, "normal", true)
+	store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
+	if err := os.WriteFile(filepath.Join(pluginDir(dir), "extra.dll"), []byte("new"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m, lg := start(t, dir, Options{Consent: store})
+	waitFor(t, "the refusal", lg, func() bool { return info(m, "fake").Status == StatusChanged })
+	m.Close()
+	m2, lg2 := start(t, dir, Options{Consent: store})
+	waitFor(t, "the refusal after a restart", lg2, func() bool { return info(m2, "fake").Status == StatusChanged })
+	if lg2.count("plugin fake: started") != 0 {
+		t.Fatalf("started:\n%s", lg2)
+	}
+	if err := m2.SetOn("fake", false, false); err != nil {
+		t.Fatal(err)
+	}
+	if in := info(m2, "fake"); in.On || in.Status != StatusOff {
+		t.Errorf("after switching off: %+v", in)
+	}
+}
+
+// The other ways a plugin is off say only Off: never switched on, switched
+// off by the user, and a consent of another Windows user or another PC.
+func TestOtherOffCausesSayOff(t *testing.T) {
+	t.Run("never switched on", func(t *testing.T) {
+		dir := fakeDir(t, "normal", false)
+		m, _ := start(t, dir, Options{Consent: &memStore{takenOver: true}})
+		if in := info(m, "fake"); in.Status != StatusOff {
+			t.Errorf("status %q", in.Status)
+		}
+	})
+	t.Run("switched off", func(t *testing.T) {
+		dir := fakeDir(t, "normal", true)
+		store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
+		m, lg := start(t, dir, Options{Consent: store})
+		waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
+		if err := m.SetOn("fake", false, false); err != nil {
+			t.Fatal(err)
+		}
+		if in := info(m, "fake"); in.Status != StatusOff {
+			t.Errorf("status %q", in.Status)
+		}
+	})
+	t.Run("another user or PC", func(t *testing.T) {
+		dir := fakeDir(t, "normal", true)
+		m, lg := start(t, dir, Options{Consent: &memStore{takenOver: true, ignored: []string{"fake"}}})
+		if lg.count("were given by another Windows user") != 1 {
+			t.Errorf("log:\n%s", lg)
+		}
+		notRunning(t, m)
+		if in := info(m, "fake"); in.On || in.Status != StatusOff {
+			t.Errorf("info %+v", in)
+		}
+	})
 }
 
 // Switching on after the question records the fingerprint of the files,

@@ -106,6 +106,7 @@ its status and its last log line.
 | No plugins | No plugins found. A plugin is a folder in plugins\ in the configuration folder. |
 | Switch | On / Off |
 | Status | Running, Stopped, Off, Could not start: the reason is in the log. |
+| Status of a plugin whose files changed | Off. The plugin's files changed since you switched it on. Switch it on again if you trust the new files. |
 | Question when switching on | Switch on the plugin "<name>"? It is a program that runs on this PC with your rights, started by Commander. Only switch on plugins you trust. |
 | Question buttons | Switch on, Cancel |
 | Editor choice | Shows: Title / Plugin value |

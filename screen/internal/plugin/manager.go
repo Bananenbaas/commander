@@ -28,6 +28,10 @@ const (
 	StatusStopped = "Stopped"
 	StatusOff     = "Off"
 	StatusFailed  = "Could not start: the reason is in the log."
+	// StatusChanged is the status of a plugin left off because its files
+	// are not the files the user allowed. It stays until the plugin is
+	// switched on or off again.
+	StatusChanged = "Off. The plugin's files changed since you switched it on. Switch it on again if you trust the new files."
 )
 
 // The restart rule: a plugin that exits or writes something that is not
@@ -677,8 +681,8 @@ func (m *Manager) clear(p *plug) {
 
 // once starts p's program and talks to it until it ends or r is stopped.
 // It reports whether the plugin got as far as its hello. final, when not
-// "", is the status p stays in without being started again: its files are
-// not the files the user allowed. Files that cannot be fingerprinted go
+// "", is the status p stays in without being started again: StatusChanged
+// when its files are not the files the user allowed. Files that cannot be fingerprinted go
 // through the restart rule like a plugin that ended.
 //
 // The program starts only after its files are held (holdFiles), hashed and
@@ -712,7 +716,7 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final string) {
 			delete(m.allowed, man.ID)
 		}
 		m.mu.Unlock()
-		return false, StatusOff
+		return false, StatusChanged
 	}
 	man = readManifest(filepath.Dir(man.Dir), man.ID)
 	if man.Err != "" {
