@@ -362,8 +362,9 @@ func TestDefaultsPageTexts(t *testing.T) {
 		"Reading the default settings",
 		"Restore default settings",
 		"Commander stops using the KB7 until you restore your Commander settings.",
-		"Restore the default settings of the KB7? The buttons, names and stored lighting go back to how they were before using Commander. Pictures and backgrounds stay as they are. Commander then stops using the KB7 until you restore your Commander settings.",
-		`question("Restore default settings", "Restore default settings", "Cancel", function () {`,
+		`"Restore the default settings of the KB7?"`,
+		`"The buttons, names and stored lighting go back to how they were before using Commander. Pictures and backgrounds stay as they are. Commander then stops using the KB7 until you restore your Commander settings."`,
+		`askOver(ASK_RESTORE, ASK_RESTORE_MORE, "Restore default settings", toBtn, function () {`,
 		"The KB7 is on its default settings. Commander is not using it.",
 		"Commander is not using the KB7.",
 		"Restore Commander settings",
@@ -381,6 +382,32 @@ func TestDefaultsPageTexts(t *testing.T) {
 		if !strings.Contains(js, want) {
 			t.Errorf("defaults.js lacks %q", want)
 		}
+	}
+}
+
+// TestDefaultsRestoreDialog: the question before the KB7's default settings
+// are restored is the ask dialog over the window, not a block in the
+// Defaults card: its first sentence is the title, the sentences after it
+// the body. Nothing is asked of Commander until Restore default settings,
+// and the focus goes back to the tab's button when the dialog closes.
+func TestDefaultsRestoreDialog(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "defaults.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"askOver(ASK_RESTORE, ASK_RESTORE_MORE, \"Restore default settings\", toBtn, function () {\n        request(\"restoreDefaults\", \"Could not restore the default settings\", toBtn);\n      });",
+		"if (!askDlg) {\n        askDlg = window.CommanderGames.askDialog(el);\n      }",
+		"askDlg.open(text, goText, opener, onGo, more",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("defaults.js lacks %s", want)
+		}
+	}
+	for _, gone := range []string{"toAsk", `ask("restore")`} {
+		if strings.Contains(js, gone) {
+			t.Errorf("defaults.js still asks in the Defaults card: %s", gone)
+		}
+	}
+	if got := strings.Count(js, `"restoreDefaults"`); got != 1 {
+		t.Errorf("defaults.js names the restoreDefaults call %d times, want once: from the question", got)
 	}
 }
 
@@ -1516,7 +1543,7 @@ func TestPagesLeaveTheProgressToTheDialog(t *testing.T) {
 			t.Errorf("defaults.js still has %s", bad)
 		}
 	}
-	if !strings.Contains(js, "add(aboutSec.card, toRow, toAsk.box,") {
+	if !strings.Contains(js, "add(aboutSec.card, toRow, rest,") {
 		t.Errorf("defaults.js keeps room between the card and its first button")
 	}
 	for name, lines := range map[string][2]string{

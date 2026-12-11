@@ -19,7 +19,10 @@
 
   var NONE = "Commander saves the default settings the first time it saves to the KB7.";
   var BUILTIN = "Commander did not see the KB7 before it changed it. The default settings are the factory settings.";
-  var ASK_RESTORE = "Restore the default settings of the KB7? The buttons, names and stored lighting go back to how they were before using Commander. Pictures and backgrounds stay as they are. Commander then stops using the KB7 until you restore your Commander settings.";
+  // A question in the dialog over the window has its first sentence as the
+  // title and the sentences after it as the body.
+  var ASK_RESTORE = "Restore the default settings of the KB7?";
+  var ASK_RESTORE_MORE = "The buttons, names and stored lighting go back to how they were before using Commander. Pictures and backgrounds stay as they are. Commander then stops using the KB7 until you restore your Commander settings.";
   var ASK_SAVE = "Save the KB7 as it is now as its default settings? The default settings saved before are kept in the configuration folder.";
   var HAS_PROFILES = "The KB7 has your Commander settings now.";
   var ASK_RESET = "Factory reset the KB7? Everything stored on the keyboard is erased, also what other software put on it. This cannot be undone. Commander then stops using the KB7 until you restore your Commander settings.";
@@ -143,7 +146,7 @@
     var sd = {
       info: null, // the answer of the defaults call
       loadError: "",
-      asking: "", // the question that shows: "", "restore", "save" or "reset"
+      asking: "", // the question that shows in its card: "", "save" or "reset"
       running: "", // the request whose call runs
       error: "", // why the last request did not go through
       // A request Commander took: its outcome comes with the state.
@@ -228,18 +231,14 @@
 
     var toRow = el("div", "row sact");
     var toBtn = btn("Restore default settings", "btn", function () {
-      ask("restore");
+      askOver(ASK_RESTORE, ASK_RESTORE_MORE, "Restore default settings", toBtn, function () {
+        request("restoreDefaults", "Could not restore the default settings", toBtn);
+      });
     });
     var toHint = el("span", "shint", "Commander stops using the KB7 until you restore your Commander settings.");
     toHint.id = "sd-to-hint";
     toBtn.setAttribute("aria-describedby", "sd-to-hint");
     add(toRow, toBtn, toHint);
-
-    var toAsk = question("Restore default settings", "Restore default settings", "Cancel", function () {
-      request("restoreDefaults", "Could not restore the default settings", toBtn);
-    }, function () {
-      keep(toBtn);
-    });
 
     var rest = el("div", "srest");
     rest.hidden = true;
@@ -294,7 +293,7 @@
 
     // Each card holds its own buttons, lines and questions, in this order;
     // the factory reset is the card under the others.
-    add(aboutSec.card, toRow, toAsk.box, rest, failure, foot, saveAsk.box);
+    add(aboutSec.card, toRow, rest, failure, foot, saveAsk.box);
     add(resetSec.card, resetAsk.box);
     add(node, problem, aboutSec.node, resetSec.node);
 
@@ -390,11 +389,7 @@
       setText(status, sd.info ? savedLine(sd.info) : (sd.loadError ? "" : "Reading the default settings"));
 
       hold(toBtn, off, false);
-      toAsk.box.hidden = sd.asking !== "restore";
-      setText(toAsk.text, ASK_RESTORE);
       var now = active();
-      hold(toAsk.go, off && now !== "restoreDefaults", now === "restoreDefaults");
-      hold(toAsk.keep, !!sd.running, false);
 
       // The button goes away once Commander uses the keyboard again: the
       // focus moves on rather than getting lost.
@@ -516,8 +511,28 @@
       sd.error = "";
       draw();
       // The focus goes to the button that changes nothing.
-      var keeps = { restore: toAsk.keep, save: saveAsk.keep, reset: resetAsk.keep };
+      var keeps = { save: saveAsk.keep, reset: resetAsk.keep };
       keeps[what].focus();
+    }
+
+    // askDlg is the dialog over the window that asks the tab's questions,
+    // made the first time one is asked; the cards stay as they are.
+    var askDlg = null;
+
+    // askOver asks text, with more under it, in the dialog over the window.
+    // goText is the button that goes on, onGo what it does; the focus goes
+    // back to opener when the dialog closes.
+    function askOver(text, more, goText, opener, onGo) {
+      if (blocked()) {
+        return;
+      }
+      sd.asking = "";
+      sd.error = "";
+      draw();
+      if (!askDlg) {
+        askDlg = window.CommanderGames.askDialog(el);
+      }
+      askDlg.open(text, goText, opener, onGo, more);
     }
 
     // keep closes a question without doing anything; the focus goes back to

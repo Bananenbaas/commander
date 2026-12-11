@@ -156,7 +156,7 @@ func TestDefaultsCards(t *testing.T) {
 	js := page(t, "defaults.js")
 	for _, want := range []string{
 		"add(aboutSec.card, intro, status);",
-		"add(aboutSec.card, toRow, toAsk.box, rest, failure, foot, saveAsk.box);",
+		"add(aboutSec.card, toRow, rest, failure, foot, saveAsk.box);",
 		"add(resetSec.card, resetIntro, resetRow);",
 		"add(resetSec.card, resetAsk.box);",
 		"add(node, problem, aboutSec.node, resetSec.node);",
