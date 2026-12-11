@@ -641,7 +641,7 @@
   }
 
   function noAnswerText(device) {
-    return "The " + device + " did not answer.";
+    return "The " + device + " isn't responding.";
   }
 
   function owedLine(device) {

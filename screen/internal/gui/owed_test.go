@@ -16,7 +16,7 @@ func TestOwedSaveTexts(t *testing.T) {
 	for _, want := range []string{
 		"function saveFailLead(device) {\n    return \"Could not save to the \" + device;\n  }",
 		`return saveFailLead(device) + ". " + why + " Your changes are saved in Commander and will be written when the " + device + " answers.";`,
-		`return "The " + device + " did not answer.";`,
+		`return "The " + device + " isn't responding.";`,
 		`return "Not on the " + device + " yet. Commander writes it as soon as the " + device + " answers.";`,
 		`var TRY_AGAIN = "Try again";`,
 		`var CLOSE = "Close";`,
@@ -42,7 +42,7 @@ func TestOwedSaveTexts(t *testing.T) {
 	for _, lit := range jsStrings(t, "app.js", app) {
 		count[lit]++
 	}
-	for _, text := range []string{"Try again", "Close", "Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in.", " did not answer.", " yet. Commander writes it as soon as the ", " Your changes are saved in Commander and will be written when the "} {
+	for _, text := range []string{"Try again", "Close", "Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in.", " isn't responding.", " yet. Commander writes it as soon as the ", " Your changes are saved in Commander and will be written when the "} {
 		if count[text] != 1 {
 			t.Errorf("app.js says %q %d times, want once", text, count[text])
 		}

@@ -86,6 +86,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   opens the page on GitHub for a new issue in the browser.
 
 ### Changed
+- A failed save to the KB7 says the KB7 "isn't responding" where it said
+  "did not answer".
 - The sidebar: a device's row shows a mark before its name and no words
   beside it. A green dot: the device works. A ring: it is not in use or not
   connected. A warning triangle, which pulses three times when it appears:
