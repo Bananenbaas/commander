@@ -253,11 +253,18 @@ func (u *updater) confirmText(rel update.Release) string {
 }
 
 // splitQuestion splits a question such as confirmText's at its first blank
-// line: the question sentence and the explanation after it. Without a blank
-// line, all of text is the question and the explanation is empty.
+// line ("\n\n" or "\r\n\r\n"): the question sentence and the explanation
+// after it, without the newlines that start it. Without a blank line, all of
+// text is the question and the explanation is empty.
 func splitQuestion(text string) (question, explanation string) {
-	question, explanation, _ = strings.Cut(text, "\n\n")
-	return question, explanation
+	i, n := strings.Index(text, "\n\n"), 2
+	if j := strings.Index(text, "\r\n\r\n"); j >= 0 && (i < 0 || j < i) {
+		i, n = j, 4
+	}
+	if i < 0 {
+		return text, ""
+	}
+	return text[:i], strings.TrimLeft(text[i+n:], "\r\n")
 }
 
 // install asks the user, downloads rel next to the running program as

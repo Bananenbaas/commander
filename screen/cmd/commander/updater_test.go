@@ -329,8 +329,15 @@ func TestSplitQuestion(t *testing.T) {
 			t.Errorf("explanation lacks the release page: %q", explanation)
 		}
 	}
-	if q, e := splitQuestion("One line?"); q != "One line?" || e != "" {
-		t.Errorf("splitQuestion without a blank line = %q, %q", q, e)
+	for _, tc := range []struct{ text, question, explanation string }{
+		{"One line?", "One line?", ""},
+		{"Windows lines?\r\n\r\nWhy.\r\nMore.", "Windows lines?", "Why.\r\nMore."},
+		{"Extra newlines?\n\n\n\r\nWhy.", "Extra newlines?", "Why."},
+		{"Mixed?\r\n\r\nFirst.\n\nSecond.", "Mixed?", "First.\n\nSecond."},
+	} {
+		if q, e := splitQuestion(tc.text); q != tc.question || e != tc.explanation {
+			t.Errorf("splitQuestion(%q) = %q, %q, want %q, %q", tc.text, q, e, tc.question, tc.explanation)
+		}
 	}
 }
 

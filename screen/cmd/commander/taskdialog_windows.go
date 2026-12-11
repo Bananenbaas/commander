@@ -137,6 +137,12 @@ type taskDialogMemory struct {
 	config  [taskDialogConfigSize]byte
 	buttons [2 * taskDialogButtonSize]byte
 	pressed int32
+
+	// The strings live here, not in variables of taskDialog: stored in this
+	// heap object they are on the heap too, so the callback, which runs on
+	// the calling goroutine and may grow and move its stack, cannot move them
+	// while Windows holds their addresses.
+	title, instruction, content, update, cancel []uint16
 }
 
 // taskDialogCallback brings the dialog to the front and keeps it above
@@ -173,36 +179,34 @@ func taskDialog(text string) (bool, error) {
 		return false, err
 	}
 	instruction, content := splitQuestion(text)
-	title, err := windows.UTF16PtrFromString(appTitle)
-	if err != nil {
-		return false, err
-	}
-	instr, err := windows.UTF16PtrFromString(instruction)
-	if err != nil {
-		return false, err
-	}
-	var body *uint16
-	if content != "" {
-		if body, err = windows.UTF16PtrFromString(content); err != nil {
+	mem := new(taskDialogMemory)
+	for _, s := range []struct {
+		dst  *[]uint16
+		text string
+	}{
+		{&mem.title, appTitle},
+		{&mem.instruction, instruction},
+		{&mem.content, content},
+		{&mem.update, "Update"},
+		{&mem.cancel, "Cancel"},
+	} {
+		u, err := windows.UTF16FromString(s.text)
+		if err != nil {
 			return false, err
 		}
+		*s.dst = u
 	}
-	yesText, err := windows.UTF16PtrFromString("Update")
-	if err != nil {
-		return false, err
-	}
-	cancelText, err := windows.UTF16PtrFromString("Cancel")
-	if err != nil {
-		return false, err
+	var body uintptr // no content without an explanation
+	if content != "" {
+		body = uintptr(unsafe.Pointer(&mem.content[0]))
 	}
 
-	mem := new(taskDialogMemory)
-	packFields(mem.buttons[:taskDialogButtonSize], taskDialogButtonFields(idUpdateButton, uintptr(unsafe.Pointer(yesText))))
-	packFields(mem.buttons[taskDialogButtonSize:], taskDialogButtonFields(idCancel, uintptr(unsafe.Pointer(cancelText))))
+	packFields(mem.buttons[:taskDialogButtonSize], taskDialogButtonFields(idUpdateButton, uintptr(unsafe.Pointer(&mem.update[0]))))
+	packFields(mem.buttons[taskDialogButtonSize:], taskDialogButtonFields(idCancel, uintptr(unsafe.Pointer(&mem.cancel[0]))))
 	packFields(mem.config[:], taskDialogConfigFields(taskDialogConfig{
-		title:         uintptr(unsafe.Pointer(title)),
-		instruction:   uintptr(unsafe.Pointer(instr)),
-		content:       uintptr(unsafe.Pointer(body)),
+		title:         uintptr(unsafe.Pointer(&mem.title[0])),
+		instruction:   uintptr(unsafe.Pointer(&mem.instruction[0])),
+		content:       body,
 		buttons:       uintptr(unsafe.Pointer(&mem.buttons[0])),
 		buttonCount:   2,
 		defaultButton: idCancel,
@@ -215,11 +219,11 @@ func taskDialog(text string) (bool, error) {
 		uintptr(unsafe.Pointer(&mem.pressed)),
 		0, 0)
 	runtime.KeepAlive(mem)
-	runtime.KeepAlive(title)
-	runtime.KeepAlive(instr)
-	runtime.KeepAlive(body)
-	runtime.KeepAlive(yesText)
-	runtime.KeepAlive(cancelText)
+	runtime.KeepAlive(mem.title)
+	runtime.KeepAlive(mem.instruction)
+	runtime.KeepAlive(mem.content)
+	runtime.KeepAlive(mem.update)
+	runtime.KeepAlive(mem.cancel)
 	if hr := uint32(hr); hr != 0 {
 		return false, fmt.Errorf("TaskDialogIndirect failed with HRESULT 0x%08X", hr)
 	}
