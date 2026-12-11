@@ -504,6 +504,15 @@
       ask = { back: back, onGo: onGo };
       question.textContent = text;
       goBtn.className = danger ? "btn danger" : "btn primary";
+      setMore(more);
+      hold(false);
+      goBtn.textContent = goText;
+      dlg.showModal();
+      cancelBtn.focus();
+    }
+
+    // setMore puts more under the question, or nothing when it is empty.
+    function setMore(more) {
       body.textContent = more || "";
       body.hidden = !more;
       if (more) {
@@ -511,9 +520,16 @@
       } else {
         dlg.removeAttribute("aria-describedby");
       }
-      goBtn.textContent = goText;
-      dlg.showModal();
-      cancelBtn.focus();
+    }
+
+    // hold disables the first button while the change cannot be made, as
+    // the page's own buttons are, and makes it usable again after.
+    function hold(off) {
+      if (off) {
+        goBtn.setAttribute("aria-disabled", "true");
+      } else {
+        goBtn.removeAttribute("aria-disabled");
+      }
     }
 
     cancelBtn.addEventListener("click", function () {
@@ -521,7 +537,7 @@
     });
     goBtn.addEventListener("click", function () {
       var a = ask;
-      if (!a) {
+      if (!a || goBtn.getAttribute("aria-disabled") === "true") {
         return;
       }
       ask = { back: a.back, onGo: null };
@@ -547,6 +563,15 @@
     return {
       node: dlg,
       open: open,
+      hold: hold,
+      setMore: setMore,
+      // close closes the dialog without a change, when the question no
+      // longer applies.
+      close: function () {
+        if (dlg.open) {
+          dlg.close();
+        }
+      },
       isOpen: function () {
         return dlg.open;
       }
@@ -766,6 +791,27 @@
     }
 
     var askDlg = createAskDialog(el);
+    // The page's gen while the question before making this the default
+    // profile is open, -1 otherwise.
+    var defaultAsked = -1;
+    askDlg.node.addEventListener("close", function () {
+      defaultAsked = -1;
+    });
+
+    // followDefaultAsk keeps that question in step with the page, as the box
+    // under the page's buttons was: it goes with the button or the page,
+    // and its first button waits while a save, a delete or the change runs.
+    function followDefaultAsk(ready) {
+      if (defaultAsked < 0) {
+        return;
+      }
+      if (defaultAsked !== ed.gen || !ready || defaultBtn.hidden) {
+        askDlg.close();
+        return;
+      }
+      askDlg.hold(!!(ed.saving || ed.deleting || ed.making));
+    }
+
     // The other devices: plain rows in the same style, the device's
     // name and then what it does.
     var otherRows = el("div", "gdevices");
@@ -1072,9 +1118,13 @@
         // Only a game profile on the KB7 can be the default profile; off it,
         // the row above offers to put it on.
         defaultBtn.hidden = !canBeDefault(ed.saved, ed.id) || typeof ed.draft.kb7 !== "number";
+        // Busy while the change it asked for runs, as the question's button
+        // was.
         if (ed.making) {
+          defaultBtn.setAttribute("aria-busy", "true");
           defaultBtn.setAttribute("aria-disabled", "true");
         } else {
+          defaultBtn.removeAttribute("aria-busy");
           defaultBtn.removeAttribute("aria-disabled");
         }
         deleteBtn.hidden = ed.desktop || ed.id === "";
@@ -1086,6 +1136,7 @@
         }
         setText(deleteNote, ed.deleteNote);
       }
+      followDefaultAsk(ready);
       drawKept();
       drawBar();
       var dirty = isDirty();
@@ -1429,6 +1480,9 @@
           doDefault();
         }
       }, defaultQuestionMore(deskName()));
+      if (askDlg.isOpen()) {
+        defaultAsked = gen;
+      }
     }
 
     // doDefault makes this game profile the default profile: after a save of what
@@ -1539,7 +1593,14 @@
       refresh: refresh,
       dirty: isDirty,
       save: save,
-      discard: discard
+      discard: discard,
+      // leave closes the question before making this the default profile
+      // once the page no longer shows.
+      leave: function () {
+        if (defaultAsked >= 0) {
+          askDlg.close();
+        }
+      }
     };
   }
 

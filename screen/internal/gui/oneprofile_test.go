@@ -52,7 +52,7 @@ func TestDefaultProfileDialog(t *testing.T) {
 			t.Errorf("games.js lacks %s", want)
 		}
 	}
-	for _, gone := range []string{"askingDefault", "defaultAsk", `"banner ask"`} {
+	for _, gone := range []string{"askingDefault", "defaultAskGo", "defaultAskText", "defaultAskCancel", `"banner ask"`} {
 		if strings.Contains(js, gone) {
 			t.Errorf("games.js still asks under the page's buttons: %s", gone)
 		}

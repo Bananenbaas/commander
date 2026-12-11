@@ -395,7 +395,7 @@ func TestDefaultsRestoreDialog(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "defaults.js"), "\r\n", "\n")
 	for _, want := range []string{
 		"askOver(ASK_RESTORE, ASK_RESTORE_MORE, \"Restore default settings\", toBtn, function () {\n        request(\"restoreDefaults\", \"Could not restore the default settings\");\n      });",
-		"if (!askDlg) {\n        askDlg = window.CommanderGames.askDialog(el);\n      }",
+		"askDlg = window.CommanderGames.askDialog(el);",
 		"askDlg.open(text, goText, opener, onGo, more",
 	} {
 		if !strings.Contains(js, want) {
@@ -407,8 +407,8 @@ func TestDefaultsRestoreDialog(t *testing.T) {
 			t.Errorf("defaults.js still asks in the Defaults card: %s", gone)
 		}
 	}
-	if got := strings.Count(js, `"restoreDefaults"`); got != 1 {
-		t.Errorf("defaults.js names the restoreDefaults call %d times, want once: from the question", got)
+	if got := strings.Count(js, `"restoreDefaults"`); got != 3 {
+		t.Errorf("defaults.js names the restoreDefaults call %d times, want 3: the request from the question and the busy mark of its button", got)
 	}
 }
 
@@ -421,7 +421,8 @@ func TestDefaultsRestoreDialog(t *testing.T) {
 func TestDefaultsSaveDialog(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "defaults.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"var has = !flag(\"rest\") && !flag(\"changed\") && !!(sd.info && sd.info.exists);\n      askOver(ASK_SAVE, ASK_SAVE_MORE + (has ? \" \" + HAS_PROFILES : \"\"), \"Save as default settings\", saveBtn, function () {\n        request(\"saveDefaultsAgain\", \"Could not save the default settings\");\n      });",
+		"askOver(ASK_SAVE, saveMore(), \"Save as default settings\", saveBtn, function () {\n        request(\"saveDefaultsAgain\", \"Could not save the default settings\");\n      });",
+		"var has = !flag(\"rest\") && !flag(\"changed\") && !!(sd.info && sd.info.exists);\n      return ASK_SAVE_MORE + (has ? \" \" + HAS_PROFILES : \"\");",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("defaults.js lacks %s", want)
@@ -432,8 +433,8 @@ func TestDefaultsSaveDialog(t *testing.T) {
 			t.Errorf("defaults.js still asks under the card's foot: %s", gone)
 		}
 	}
-	if got := strings.Count(js, `"saveDefaultsAgain"`); got != 1 {
-		t.Errorf("defaults.js names the saveDefaultsAgain call %d times, want once: from the question", got)
+	if got := strings.Count(js, `"saveDefaultsAgain"`); got != 3 {
+		t.Errorf("defaults.js names the saveDefaultsAgain call %d times, want 3: the request from the question and the busy mark of its link", got)
 	}
 }
 
@@ -642,8 +643,8 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 	}
 	// The call is made in one place only, from the question: the button of
 	// the section opens the question and asks Commander for nothing.
-	if got := strings.Count(js, `"factoryReset"`); got != 1 {
-		t.Errorf("defaults.js names the factoryReset call %d times, want once: from the question", got)
+	if got := strings.Count(js, `"factoryReset"`); got != 3 {
+		t.Errorf("defaults.js names the factoryReset call %d times, want 3: the request from the question and the busy mark of its button", got)
 	}
 	// The section comes under everything else on the tab.
 	for _, want := range []string{
@@ -661,7 +662,7 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 	// refuses while blocked.
 	lf := strings.ReplaceAll(js, "\r\n", "\n")
 	for _, want := range []string{
-		"hold(resetBtn, off, false);",
+		`hold(resetBtn, off && now !== "factoryReset", now === "factoryReset");`,
 		"function askOver(text, more, goText, opener, onGo, danger) {\n      if (blocked()) {",
 		"function request(name, lead) {\n      if (blocked()) {",
 	} {
@@ -1123,8 +1124,9 @@ func TestMousePageOtherTexts(t *testing.T) {
 // are restored is the ask dialog over the window, not a block in the
 // Defaults card: its first sentence is the title, the one after it the
 // body. Nothing is restored until Restore default settings, the question
-// goes when the mouse can no longer be restored, and the focus goes back
-// to the button when the dialog closes, also after a redraw.
+// goes when the mouse can no longer be restored, its first button waits
+// while Commander writes to the mouse, and the focus goes back to the
+// button when the dialog closes, also after a redraw.
 func TestMouseRestoreDialog(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	for _, want := range []string{
@@ -1134,7 +1136,7 @@ func TestMouseRestoreDialog(t *testing.T) {
 		"askDlg = window.CommanderGames.askDialog(el);",
 		"askDlg.node.addEventListener(\"close\", function () {\n          focusKey(\"mp:restore\");\n        });",
 		"askDlg.open(ASK, RESTORE, back, function () {\n        restore();\n      }, ASK_MORE);",
-		"if (askDlg && askDlg.isOpen()) {\n          askDlg.node.close();\n        }",
+		"if (!pg.info || !found() || ghub() || pg.tab !== \"defaults\") {\n        askDlg.close();\n        return;\n      }\n      askDlg.hold(writing());",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("mouse.js lacks %s", want)

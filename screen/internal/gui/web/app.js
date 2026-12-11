@@ -3705,6 +3705,22 @@
     }, KB7_OFF_QUESTION_MORE);
   }
 
+  // followDeviceAsk keeps the question in step with the page after a
+  // redraw, as the box under the switch was: it goes once the KB7's switch
+  // is not in the page or reads Off, and Switch off waits while the switch
+  // is busy.
+  function followDeviceAsk() {
+    if (!deviceAskDlg || !deviceAskDlg.isOpen()) {
+      return;
+    }
+    var sw = deviceAskKey ? document.querySelector('[data-key="' + deviceAskKey.replace(/["\\]/g, "") + '"]') : null;
+    if (!sw || sw.getAttribute("aria-checked") !== "true") {
+      deviceAskDlg.close();
+      return;
+    }
+    deviceAskDlg.hold(sw.getAttribute("aria-busy") === "true");
+  }
+
   // setDevice switches the device module m on or off.
   function setDevice(m, on) {
     var key = "device:" + m.id;
@@ -3894,6 +3910,18 @@
     if (mousePg && out.indexOf(mousePg.node) < 0) {
       mousePg.stopRecording();
     }
+    // A question in a dialog over the window goes with the page it asks
+    // about, as a box in that page did.
+    if (mousePg && !mousePg.node.isConnected) {
+      mousePg.leave();
+    }
+    if (defaultsTab && !defaultsTab.node.isConnected) {
+      defaultsTab.leave();
+    }
+    if (game && !game.node.isConnected) {
+      game.leave();
+    }
+    followDeviceAsk();
     Object.keys(modulePgs).forEach(function (id) {
       var pg = modulePgs[id];
       if (out.indexOf(pg.node) < 0) {

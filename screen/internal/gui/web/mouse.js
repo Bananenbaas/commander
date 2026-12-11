@@ -1788,6 +1788,22 @@
       if (key) {
         focusKey(key.replace(/["\\]/g, ""));
       }
+      followAsk();
+    }
+
+    // followAsk keeps the question before restoring in step with the page,
+    // as the box in the Defaults card was: it goes when the mouse cannot be
+    // restored now, and its first button waits while Commander writes to
+    // the mouse.
+    function followAsk() {
+      if (!askDlg || !askDlg.isOpen()) {
+        return;
+      }
+      if (!pg.info || !found() || ghub() || pg.tab !== "defaults") {
+        askDlg.close();
+        return;
+      }
+      askDlg.hold(writing());
     }
 
     // Reading
@@ -1807,10 +1823,6 @@
       }
       if (!found() || ghub()) {
         stopRecording();
-        // The mouse cannot be restored now: the question goes.
-        if (askDlg && askDlg.isOpen()) {
-          askDlg.node.close();
-        }
       }
     }
 
@@ -1979,7 +1991,14 @@
       dirty: isDirty,
       save: save,
       discard: discard,
-      stopRecording: stopRecording
+      stopRecording: stopRecording,
+      // leave closes the question before restoring once the page no longer
+      // shows.
+      leave: function () {
+        if (askDlg) {
+          askDlg.close();
+        }
+      }
     };
   }
 

@@ -148,6 +148,7 @@
     var sd = {
       info: null, // the answer of the defaults call
       loadError: "",
+      asked: null, // the button whose question is open in the dialog
       running: "", // the request whose call runs
       error: "", // why the last request did not go through
       // A request Commander took: its outcome comes with the state.
@@ -245,10 +246,7 @@
     var foot = el("div", "sfoot");
     var pictures = el("p", "pline", "Pictures and backgrounds are not part of the default settings.");
     var saveBtn = btn("Save the KB7 as it is now as its default settings", "linkbtn", function () {
-      // The Commander profiles become the defaults when they are what is
-      // on the keyboard: said only when that is so.
-      var has = !flag("rest") && !flag("changed") && !!(sd.info && sd.info.exists);
-      askOver(ASK_SAVE, ASK_SAVE_MORE + (has ? " " + HAS_PROFILES : ""), "Save as default settings", saveBtn, function () {
+      askOver(ASK_SAVE, saveMore(), "Save as default settings", saveBtn, function () {
         request("saveDefaultsAgain", "Could not save the default settings");
       });
     });
@@ -363,8 +361,10 @@
       setText(problem, sd.loadError);
       setText(status, sd.info ? savedLine(sd.info) : (sd.loadError ? "" : "Reading the default settings"));
 
-      hold(toBtn, off, false);
+      // A button that opened a question is busy while its request runs, as
+      // the question's own button was.
       var now = active();
+      hold(toBtn, off && now !== "restoreDefaults", now === "restoreDefaults");
 
       // The button goes away once Commander uses the keyboard again: the
       // focus moves on rather than getting lost.
@@ -377,8 +377,30 @@
 
       setText(failure, sd.error);
 
-      hold(saveBtn, off, false);
-      hold(resetBtn, off, false);
+      hold(saveBtn, off && now !== "saveDefaultsAgain", now === "saveDefaultsAgain");
+      hold(resetBtn, off && now !== "factoryReset", now === "factoryReset");
+      followAsk(off);
+    }
+
+    // saveMore is what the question before saving the defaults again says
+    // after it. The Commander profiles become the defaults when they are
+    // what is on the keyboard: said only when that is so.
+    function saveMore() {
+      var has = !flag("rest") && !flag("changed") && !!(sd.info && sd.info.exists);
+      return ASK_SAVE_MORE + (has ? " " + HAS_PROFILES : "");
+    }
+
+    // followAsk keeps an open question in step with the state, as the box
+    // in the card was: its first button waits while nothing can be asked,
+    // and the question before saving the defaults again is said anew.
+    function followAsk(off) {
+      if (!askDlg || !askDlg.isOpen()) {
+        return;
+      }
+      askDlg.hold(off);
+      if (sd.asked === saveBtn) {
+        askDlg.setMore(saveMore());
+      }
     }
 
     // Reading
@@ -482,8 +504,12 @@
       draw();
       if (!askDlg) {
         askDlg = window.CommanderGames.askDialog(el);
+        askDlg.node.addEventListener("close", function () {
+          sd.asked = null;
+        });
       }
       askDlg.open(text, goText, opener, onGo, more, danger);
+      sd.asked = opener;
     }
 
     // request hands a request to Commander. Its answer only says that
@@ -527,7 +553,14 @@
 
     draw();
 
-    return { node: node, refresh: refresh };
+    // leave closes an open question once the tab no longer shows.
+    function leave() {
+      if (askDlg) {
+        askDlg.close();
+      }
+    }
+
+    return { node: node, refresh: refresh, leave: leave };
   }
 
   window.CommanderDefaults = { create: createDefaults, logic: logic };
