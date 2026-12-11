@@ -51,6 +51,9 @@ func TestSidebarMarkTexts(t *testing.T) {
 	for _, text := range sidebarTexts {
 		allowed[text] = true
 	}
+	for _, w := range statusWords {
+		allowed[w.word] = true
+	}
 	for _, lit := range jsStrings(t, "app.js", js[a:b]) {
 		// Words for the reader: a capital, or a space between two words.
 		if !regexp.MustCompile(`^[A-Z]|[a-z] [a-z]`).MatchString(lit) || allowed[lit] {
@@ -75,21 +78,25 @@ func TestSidebarMarkRule(t *testing.T) {
 	at := 0
 	for _, want := range []string{
 		"if (st.failed) {",
-		`return { kind: "alert", lines: reason ? [KB7_ERROR, reason] : [KB7_ERROR] };`,
+		`return { kind: "alert", lines: reason ? [KB7_ERROR, reason] : [KB7_ERROR], word: WORD.error };`,
 		`if (st.phase === "applying" || st.reloading) {`,
 		`return { kind: "ok" };`,
 		"if (kb.rest) {",
-		`return { kind: "off", lines: [status] };`,
+		`return { kind: "off", lines: [status], word: WORD.notInUse };`,
 		`if (st.phase === "running") {`,
 		`if (kb.waiting === "replug") {`,
-		`return { kind: "alert", lines: [KB7_NOT_RESPONDING].concat(KB7_REPLUG_HELP) };`,
+		`return { kind: "alert", lines: [KB7_NOT_RESPONDING].concat(KB7_REPLUG_HELP), word: WORD.notResponding };`,
 		`if (kb.waiting === "keyboard") {`,
-		`return { kind: "off", lines: [status] };`,
+		`return { kind: "off", lines: [status], word: WORD.notConnected };`,
 		"if (str(kb.waiting)) {",
-		`return { kind: "alert", lines: [status] };`,
+		`return { kind: "alert", lines: [status], word: WORD.waiting };`,
 		"if (kb.connected) {",
 		`return { kind: "ok" };`,
-		`return { kind: "off", lines: [status] };`,
+		`if (st.phase === "stopped") {`,
+		`return { kind: "off", lines: [status], word: WORD.stopped };`,
+		`if (st.phase === "resting") {`,
+		`return { kind: "off", lines: [status], word: WORD.notInUse };`,
+		`return { kind: "off", lines: [status], word: WORD.starting };`,
 	} {
 		i := strings.Index(kb7[at:], want)
 		if i < 0 {
@@ -107,7 +114,7 @@ func TestSidebarMarkRule(t *testing.T) {
 		}
 	}
 	mod := sidebarFunc(t, js, "moduleMark")
-	for _, want := range []string{"if (d.connected) {", `return { kind: "off", lines: [str(d.name) + NOT_CONNECTED] };`} {
+	for _, want := range []string{"if (d.connected) {", `return { kind: "off", lines: [str(d.name) + NOT_CONNECTED], word: WORD.notConnected };`} {
 		if !strings.Contains(mod, want) {
 			t.Errorf("moduleMark lacks %s", want)
 		}
@@ -121,7 +128,7 @@ func TestSidebarMarkRule(t *testing.T) {
 	// joins the same two.
 	for _, want := range []string{
 		"var held = d.held && window.CommanderHeld ? window.CommanderHeld[str(d.id)] : null;",
-		`return { kind: "alert", lines: held };`,
+		`return { kind: "alert", lines: held, word: WORD.waiting };`,
 	} {
 		if !strings.Contains(mod, want) {
 			t.Errorf("moduleMark lacks %s", want)
@@ -151,7 +158,8 @@ func TestSidebarMarkRule(t *testing.T) {
 		}
 	}
 	// A device row is one button with its mark and its name, and no words
-	// on the right; the state's words follow the name for a screen reader.
+	// on the right unless the status words are on (TestSidebarStatusWords);
+	// the state's words follow the name for a screen reader.
 	row := sidebarFunc(t, js, "deviceRow")
 	for _, want := range []string{
 		`var item = navItem(page, name, "");`,
@@ -195,6 +203,129 @@ func TestSidebarMarkRule(t *testing.T) {
 	for _, fn := range []string{"navItem", "helpItem"} {
 		if !strings.Contains(sidebarFunc(t, js, fn), "b.appendChild(markSlot());") {
 			t.Errorf("%s has no column for a mark", fn)
+		}
+	}
+}
+
+// statusWords are the words a device's row may show after its name, with
+// the key app.js has for each and the mark it goes with: one fixed list for
+// every device (2026-12-11). A green dot has no word.
+var statusWords = []struct{ key, word, kind string }{
+	{"notResponding", "not responding", "alert"},
+	{"error", "error", "alert"},
+	{"waiting", "waiting", "alert"},
+	{"notConnected", "not connected", "off"},
+	{"notInUse", "not in use", "off"},
+	{"starting", "starting", "off"},
+	{"stopped", "stopped", "off"},
+}
+
+// TestSidebarStatusWords keeps the status words of the sidebar's device
+// rows: a switch on Settings > General, off until switched on, saved as its
+// neighbors are; the seven words of one list, each picked with its mark in
+// the function that picks the mark, none for a dot; shown only while the
+// switch is on, muted after the name, hidden from a screen reader, which
+// hears the state once as without the words; and a word that gives way to
+// the name and never widens the sidebar.
+func TestSidebarStatusWords(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	// The switch, in the form of the two above it, off unless the setting
+	// says true.
+	set := sidebarFunc(t, js, "settingsPage")
+	at := 0
+	for _, want := range []string{
+		`card.appendChild(toggle("startWithWindows", "Start with Windows", !!s.startWithWindows, "startWithWindows"));`,
+		`card.appendChild(toggle("checkUpdates", "Check for updates automatically", !!s.checkUpdates, "checkUpdates"));`,
+		`card.appendChild(toggle("sideStatusText", "Show device status as text in the sidebar", !!s.sideStatusText, "sideStatusText"));`,
+		"general.appendChild(card);",
+	} {
+		i := strings.Index(set[at:], want)
+		if i < 0 {
+			t.Fatalf("the General card lacks %s after the parts before it", want)
+		}
+		at += i + len(want)
+	}
+	if got := literals(t, "app.js", "Show device status as text in the sidebar"); got != 1 {
+		t.Errorf("app.js has the switch's label %d times, want 1", got)
+	}
+	if !strings.Contains(js, `sideStatusText: "Could not save",`) {
+		t.Error("a failed save of the switch has no lead as its neighbors have")
+	}
+	if !strings.Contains(sidebarFunc(t, js, "showWords"), "return !!(app.settings && app.settings.sideStatusText === true);") {
+		t.Error("showWords is not off until the setting says true")
+	}
+
+	// The one list.
+	list := regexp.MustCompile(`(?s)\n  var WORD = \{\n(.*?)\n  \};\n`).FindStringSubmatch(js)
+	if list == nil {
+		t.Fatal("app.js has no list WORD")
+	}
+	var lines []string
+	for _, w := range statusWords {
+		lines = append(lines, "    "+w.key+`: "`+w.word+`"`)
+	}
+	if got, want := list[1], strings.Join(lines, ",\n"); got != want {
+		t.Errorf("WORD is\n%s\nwant\n%s", got, want)
+	}
+	// Each word with its mark, in the functions that pick the mark, and
+	// nowhere else.
+	marks := sidebarFunc(t, js, "kb7Mark") + sidebarFunc(t, js, "moduleMark")
+	pair := regexp.MustCompile(`return \{ kind: "(\w+)", [^}]*?word: WORD\.(\w+) \};`)
+	used := map[string]bool{}
+	for _, m := range pair.FindAllStringSubmatch(marks, -1) {
+		used[m[2]] = true
+		for _, w := range statusWords {
+			if w.key == m[2] && w.kind != m[1] {
+				t.Errorf("the word %q goes with the mark %q, want %q", w.word, m[1], w.kind)
+			}
+		}
+	}
+	for _, w := range statusWords {
+		if !used[w.key] {
+			t.Errorf("no state gives the word %q", w.word)
+		}
+	}
+	if n, m := strings.Count(marks, "return {"), len(pair.FindAllString(marks, -1)); n-m != strings.Count(marks, `return { kind: "ok" };`) {
+		t.Errorf("%d marks, %d with a word: every ring and triangle needs one, a dot none", n, m)
+	}
+	if strings.Count(js, "WORD.") != len(pair.FindAllString(marks, -1)) {
+		t.Error("a status word is picked outside kb7Mark and moduleMark")
+	}
+
+	// The row: the word only while the switch is on, after the name, hidden
+	// from a screen reader; the spoken state stays as it was.
+	row := sidebarFunc(t, js, "deviceRow")
+	at = 0
+	for _, want := range []string{
+		`var item = navItem(page, name, "");`,
+		"if (mark.word && showWords()) {",
+		`var word = el("span", "sub", mark.word);`,
+		"word.title = mark.word;",
+		`word.setAttribute("aria-hidden", "true");`,
+		"item.appendChild(word);",
+		`if (mark.kind === "ok") {`,
+		`item.appendChild(el("span", "sr-only", " " + CONNECTED));`,
+		`var said = el("span", "sr-only", spoken(name, mark.lines[0]));`,
+	} {
+		i := strings.Index(row[at:], want)
+		if i < 0 {
+			t.Fatalf("deviceRow lacks %s after the parts before it", want)
+		}
+		at += i + len(want)
+	}
+	if strings.Contains(js, "tipSaid.textContent = mark.word") || strings.Contains(sidebarFunc(t, js, "spoken"), "word") {
+		t.Error("the spoken state takes the word")
+	}
+
+	// The look: muted, small, cut with an ellipsis, taking only what the
+	// name leaves; nothing in it sets a width.
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		".nav-item:has(.sub) .label { flex: 0 1 auto; }",
+		".nav-item .sub {\n  flex: 1 1 0;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  text-align: right;\n  font-size: var(--t-note);\n  color: var(--text-muted);\n}",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
 		}
 	}
 }

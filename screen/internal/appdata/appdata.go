@@ -117,6 +117,10 @@ type settings struct {
 	// SideWidth is the width of the window's sidebar in CSS pixels, as the
 	// user dragged it; 0 before it was ever set, which is DefaultSideWidth.
 	SideWidth int `toml:"side_width,omitempty"`
+	// SideStatusText says that each device's row in the window's sidebar
+	// shows its status as a word after its name (Settings, "Show device
+	// status as text in the sidebar"); false before it was ever set.
+	SideStatusText bool `toml:"side_status_text,omitempty"`
 	// Devices are the device modules switched off and the names given to
 	// devices on this PC (devices.go); nil while there are none.
 	Devices *devicesTable `toml:"devices,omitempty"`
@@ -296,6 +300,24 @@ func LoadSideWidth() (int, error) {
 // file that cannot be read is an error and is left alone.
 func SaveSideWidth(w int) error {
 	return update(func(s *settings) { s.SideWidth = ClampSideWidth(w) })
+}
+
+// LoadSideStatusText reports whether each device's row in the window's
+// sidebar shows its status as a word after its name. It is false when there
+// are no settings or the key is missing.
+func LoadSideStatusText() (bool, error) {
+	s, _, err := load()
+	if err != nil {
+		return false, err
+	}
+	return s.SideStatusText, nil
+}
+
+// SaveSideStatusText remembers whether each device's row in the window's
+// sidebar shows its status as a word, and keeps the other settings. A
+// settings file that cannot be read is an error and is left alone.
+func SaveSideStatusText(on bool) error {
+	return update(func(s *settings) { s.SideStatusText = on })
 }
 
 // LoadBatteryOwnIcon reports whether the battery has an icon of its own

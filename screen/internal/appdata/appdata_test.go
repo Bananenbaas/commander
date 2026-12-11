@@ -482,6 +482,45 @@ func TestSideWidth(t *testing.T) {
 	}
 }
 
+// The status words in the sidebar are off until switched on, are kept with
+// the other settings, and leave those as they are.
+func TestSideStatusText(t *testing.T) {
+	roaming, _ := setDirs(t)
+	if on, err := LoadSideStatusText(); err != nil || on {
+		t.Fatalf("no file: LoadSideStatusText = %v, %v; want false, nil", on, err)
+	}
+	writeSettings(t, roaming, "theme = 'dark'\n")
+	if on, err := LoadSideStatusText(); err != nil || on {
+		t.Fatalf("theme only: LoadSideStatusText = %v, %v; want false, nil", on, err)
+	}
+	if err := SaveSideStatusText(true); err != nil {
+		t.Fatal(err)
+	}
+	if on, err := LoadSideStatusText(); err != nil || !on {
+		t.Fatalf("after SaveSideStatusText(true): %v, %v", on, err)
+	}
+	path, _ := settingsPath()
+	if raw, _ := os.ReadFile(path); !bytes.Contains(raw, []byte("side_status_text = true")) {
+		t.Errorf("settings file has no side_status_text: %s", raw)
+	}
+	if th, _ := LoadTheme(); th != "dark" {
+		t.Errorf("theme = %q, want it kept", th)
+	}
+	if err := SaveSideStatusText(false); err != nil {
+		t.Fatal(err)
+	}
+	if on, _ := LoadSideStatusText(); on {
+		t.Fatal("side_status_text still on after SaveSideStatusText(false)")
+	}
+	writeSettings(t, roaming, "theme = [")
+	if err := SaveSideStatusText(true); err == nil {
+		t.Error("no error for a broken settings file")
+	}
+	if _, err := LoadSideStatusText(); err == nil {
+		t.Error("a settings file that cannot be read gives no error")
+	}
+}
+
 func TestThemeDefaultAndSave(t *testing.T) {
 	setDirs(t)
 	if got, err := LoadTheme(); err != nil || got != "system" {
