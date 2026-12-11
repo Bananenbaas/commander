@@ -489,6 +489,9 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		// The sidebar's width, as the user dragged it.
 		SideWidth:    appdata.LoadSideWidth,
 		SetSideWidth: appdata.SaveSideWidth,
+		// The status words after the devices' names in the sidebar.
+		SideStatusText:    appdata.LoadSideStatusText,
+		SetSideStatusText: appdata.SaveSideStatusText,
 		CheckNow: func(context.Context) error {
 			logf("Check now chosen in the window")
 			return u.windowCheck(ctx)

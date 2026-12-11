@@ -24,6 +24,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
   appears once it is connected.
 - The sidebar says so when no device is switched on, or when none has been
   found yet.
+- Settings, General: "Show device status as text in the sidebar", off by
+  default. Switched on, a device's row shows a short muted word after its
+  name for a ring or a triangle, from one list for every device: not
+  responding, error, waiting, not connected, not in use, starting, stopped.
+  A green dot has no word. The word follows the state as the mark does,
+  gives way to the name when the sidebar is narrow, and is not read out a
+  second time by a screen reader.
 - Desktop can be renamed: its page has the Name card of every game
   profile, and shows the DisplayPad's row ("own buttons"). Renamed, Desktop
   is still what shows when no game runs, and the texts on the other pages

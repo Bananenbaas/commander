@@ -363,12 +363,19 @@ button[aria-disabled="true"] { cursor: default; }
   white-space: nowrap;
 }
 
+/* A device's status word (Settings, "Show device status as text in the
+   sidebar"), muted at the row's right end. The name keeps its room: the
+   word takes only what the name leaves, so it is cut first and goes
+   before the name is cut. */
+.nav-item:has(.sub) .label { flex: 0 1 auto; }
+
 .nav-item .sub {
-  flex: 0 0 auto;
-  max-width: 50%;
+  flex: 1 1 0;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  text-align: right;
   font-size: var(--t-note);
   color: var(--text-muted);
 }

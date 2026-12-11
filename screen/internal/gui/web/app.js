@@ -453,6 +453,7 @@
   var leads = {
     startWithWindows: "Could not save",
     checkUpdates: "Could not save",
+    sideStatusText: "Could not save",
     theme: "Could not save",
     batteryTray: "Could not save",
     follow: "Could not save",
@@ -1198,7 +1199,8 @@
   //   "alert"  a warning triangle: something is wrong and the user must
   //            act. It pulses three times when its state appears.
   //
-  // The row says no words of its own. Behind a ring or a triangle is the
+  // The row says no words of its own, unless Settings has the status words
+  // on (WORD below). Behind a ring or a triangle is the
   // explanation: the mark is a button of its own, beside the row's button,
   // and opens the sidebar's one popover. The dot is no button.
   var KB7_NOT_RESPONDING = "KB7 not responding";
@@ -1207,39 +1209,61 @@
   var NOT_CONNECTED = " not connected";
   var CONNECTED = "connected";
 
+  // The status words a device's row shows after its name while Settings
+  // has "Show device status as text in the sidebar" on: one fixed list for
+  // every device, each picked with the mark from the same fields. A green
+  // dot has no word.
+  var WORD = {
+    notResponding: "not responding",
+    error: "error",
+    waiting: "waiting",
+    notConnected: "not connected",
+    notInUse: "not in use",
+    starting: "starting",
+    stopped: "stopped"
+  };
+
   // kb7Mark is the KB7's mark from the state: its kind and, for a ring or a
-  // triangle, the popover's lines, the first of which names the state.
+  // triangle, the popover's lines, the first of which names the state, and
+  // the row's status word.
   function kb7Mark() {
     var st = app.state || {};
     var kb = keyboard();
     var status = capital(str(st.status));
     if (st.failed) {
       var reason = capital(str(st.error));
-      return { kind: "alert", lines: reason ? [KB7_ERROR, reason] : [KB7_ERROR] };
+      return { kind: "alert", lines: reason ? [KB7_ERROR, reason] : [KB7_ERROR], word: WORD.error };
     }
     if (st.phase === "applying" || st.reloading) {
       return { kind: "ok" };
     }
     if (kb.rest) {
-      return { kind: "off", lines: [status] };
+      // On default settings, on factory settings, not in use by Commander.
+      return { kind: "off", lines: [status], word: WORD.notInUse };
     }
     if (st.phase === "running") {
       if (kb.waiting === "replug") {
-        return { kind: "alert", lines: [KB7_NOT_RESPONDING].concat(KB7_REPLUG_HELP) };
+        return { kind: "alert", lines: [KB7_NOT_RESPONDING].concat(KB7_REPLUG_HELP), word: WORD.notResponding };
       }
       if (kb.waiting === "keyboard") {
-        return { kind: "off", lines: [status] };
+        return { kind: "off", lines: [status], word: WORD.notConnected };
       }
       if (str(kb.waiting)) {
         // Another program has the KB7: Swarm II, or the one named.
-        return { kind: "alert", lines: [status] };
+        return { kind: "alert", lines: [status], word: WORD.waiting };
       }
       if (kb.connected) {
         return { kind: "ok" };
       }
     }
-    // Starting, Stopped.
-    return { kind: "off", lines: [status] };
+    // Stopped; a rest Commander has not yet named; else Starting.
+    if (st.phase === "stopped") {
+      return { kind: "off", lines: [status], word: WORD.stopped };
+    }
+    if (st.phase === "resting") {
+      return { kind: "off", lines: [status], word: WORD.notInUse };
+    }
+    return { kind: "off", lines: [status], word: WORD.starting };
   }
 
   // moduleMark is a device module's mark: connected or not, with the name
@@ -1251,9 +1275,14 @@
     }
     var held = d.held && window.CommanderHeld ? window.CommanderHeld[str(d.id)] : null;
     if (held && held.length) {
-      return { kind: "alert", lines: held };
+      return { kind: "alert", lines: held, word: WORD.waiting };
     }
-    return { kind: "off", lines: [str(d.name) + NOT_CONNECTED] };
+    return { kind: "off", lines: [str(d.name) + NOT_CONNECTED], word: WORD.notConnected };
+  }
+
+  // showWords: Settings has "Show device status as text in the sidebar" on.
+  function showWords() {
+    return !!(app.settings && app.settings.sideStatusText === true);
   }
 
   var SVG_NS = "http://www.w3.org/2000/svg";
@@ -1301,10 +1330,18 @@
   // deviceRow is a device's row: one button with its mark and its name.
   // The mark is part of the row, as every row's column is: clicking it is
   // clicking the row. The state's words follow the name for a screen
-  // reader.
+  // reader. With the status words on, the mark's word follows the name,
+  // muted and hidden from a screen reader, which hears the state once, as
+  // without the words.
   function deviceRow(page, name, mark) {
     var item = navItem(page, name, "");
     var slot = item.firstChild;
+    if (mark.word && showWords()) {
+      var word = el("span", "sub", mark.word);
+      word.title = mark.word;
+      word.setAttribute("aria-hidden", "true");
+      item.appendChild(word);
+    }
     if (mark.kind === "ok") {
       delete alertSince[page];
       slot.appendChild(el("span", "pip"));
@@ -3391,6 +3428,7 @@
     var card = el("div", "card");
     card.appendChild(toggle("startWithWindows", "Start with Windows", !!s.startWithWindows, "startWithWindows"));
     card.appendChild(toggle("checkUpdates", "Check for updates automatically", !!s.checkUpdates, "checkUpdates"));
+    card.appendChild(toggle("sideStatusText", "Show device status as text in the sidebar", !!s.sideStatusText, "sideStatusText"));
     general.appendChild(card);
 
     var look = el("section", "section half");
