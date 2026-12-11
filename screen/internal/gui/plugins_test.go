@@ -150,3 +150,19 @@ func TestPluginQuestionDialog(t *testing.T) {
 		t.Error("games.js does not offer the ask dialog to the window")
 	}
 }
+
+// TestPluginQuestionFocusAfterRedraw: a redraw while the question is open
+// replaces the switch, so on close the focus goes to the switch with the
+// same data-key that is in the page then, and to nothing when there is none.
+func TestPluginQuestionFocusAfterRedraw(t *testing.T) {
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
+		`pluginAskKey = str(back.getAttribute("data-key"));`,
+		"pluginAskDlg.node.addEventListener(\"close\", function () {\n        var key = pluginAskKey;\n        pluginAskKey = \"\";",
+		"var now = key ? document.querySelector('[data-key=\"' + key.replace(/[\"\\\\]/g, \"\") + '\"]') : null;\n        if (now && document.activeElement !== now) {\n          now.focus();\n        }",
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+}

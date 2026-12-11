@@ -3282,11 +3282,23 @@
   // pluginAskDlg is the dialog over the window that asks the question, made
   // the first time it is needed; the tiles stay as they are.
   var pluginAskDlg = null;
+  // The data-key of the switch that opened it: a redraw while it is open
+  // replaces the switch, so the focus goes to the one in the page then.
+  var pluginAskKey = "";
 
   function askPlugin(p, name, back) {
     if (!pluginAskDlg) {
       pluginAskDlg = window.CommanderGames.askDialog(el);
+      pluginAskDlg.node.addEventListener("close", function () {
+        var key = pluginAskKey;
+        pluginAskKey = "";
+        var now = key ? document.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]') : null;
+        if (now && document.activeElement !== now) {
+          now.focus();
+        }
+      });
     }
+    pluginAskKey = str(back.getAttribute("data-key"));
     pluginAskDlg.open(pluginQuestion(name), "Switch on", back, function () {
       setPlugin(p, true, true);
     }, PLUGIN_QUESTION_MORE);
