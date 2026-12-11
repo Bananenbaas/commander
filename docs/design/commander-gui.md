@@ -429,7 +429,7 @@ the KB7`.
   for (a save in the window, the tray's Save to the KB7 or Try again)
   fails after the configuration loaded, the state's `keyboard.saveFails`
   grows and `keyboard.owed` is set, and the dialog turns into
-  `Could not save to the KB7. The KB7 did not answer. Your changes are
+  `Could not save to the KB7. The KB7 isn't responding. Your changes are
   kept in Commander and go to the KB7 when it responds again.` with
   **Try again** and **Close**, the focus on Try again. The middle sentence
   is for a keyboard that timed out, was disconnected or was not found

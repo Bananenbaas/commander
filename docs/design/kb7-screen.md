@@ -121,7 +121,7 @@ This applies to all profiles.
 | The write failed | Saved. It goes to the KB7 when you unplug the KB7 and plug it back in. | approved |
 | The KB7 is not connected | Saved. It goes to the KB7 when it is connected. | approved |
 
-The general "Could not save. The KB7 did not answer. Nothing has been
+The general "Could not save. The KB7 isn't responding. Nothing has been
 changed." does not fit: by then the value is already saved in the
 configuration folder, so something has been changed, and Commander writes
 it at the next connect.

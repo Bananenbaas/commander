@@ -90,6 +90,7 @@ decision 1.
 | **step** | one thing a KB7 button does: press keys, wait, start a program, open a website | action |
 | **lighting**, **effect**, **layer** | the KB7's lighting, as today | RGB, LED (except in technical notes) |
 | **status light** | a named on/off color on keys that a key or a screen button flips | key state, lighting state, state (for this thing) |
+| **not responding** | a device that is connected but does not reply | did not answer, not answering, no answer |
 | **DPI**, **DPI level**, **default DPI** | the mouse's pointer speed settings | step, sensitivity, CPI |
 | **report rate** | how often the mouse reports | polling rate |
 
@@ -115,7 +116,7 @@ the window for the same action.
 "Could not" and what failed, then why when Commander knows it, then what
 did or did not change:
 
-- "Could not save. The KB7 did not answer. Nothing has been changed."
+- "Could not save. The KB7 isn't responding. Nothing has been changed."
 - "Could not read the volume mixer."
 
 Never "Something went wrong" when the reason is known. Never the raw error
@@ -267,7 +268,7 @@ device's name in them:
 2. **"Save to the KB7"** in the tray menu, in place of "Apply buttons": the
    same verb as the window.
 3. **"Cancel"** is the negative button of every question, except "Keep
-   editing" in the unsaved changes bar, which is not a question about the
+   editing" in the unsaved changes card, which is not a question about the
    device.
 4. **"factory settings"** also in the line under the saved default
    settings, in place of "factory layout".
