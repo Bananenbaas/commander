@@ -129,6 +129,38 @@ and the project uses [Semantic Versioning](https://semver.org/).
   PC" in place of "another computer".
 - A failed save to the KB7 says the KB7 "isn't responding" where it said
   "did not answer".
+- The status line and the tray tooltip read "KB7 not responding" and "KB7 error";
+  the sidebar's popover keeps the advice for a KB7 that does not respond and
+  the message for a failed KB7. The notification of a failed KB7 is titled
+  "KB7 error" and reads the message, then "Fix the configuration, then choose
+  Reload configuration." The window says
+  "Commander not responding", and a factory reset that the KB7 does not
+  answer to says "The factory reset was sent, but the KB7 isn't responding."
+- Errors read as two sentences, the lead and then the reason, in the window,
+  the tray and Settings: "Could not save. The reason is in the log." and
+  "Could not start. The reason is in the log." in place of the same words
+  after a colon.
+- Texts in plainer English: "can't" in place of "cannot", "Select keys on the
+  picture", "Commander doesn't keep comments, so it copied your original file to
+  [path] first.", "G703 battery: unknown", "Delete [name]? It's removed from
+  Commander and from every device.", "Commander is already running for this
+  configuration folder.", "update available" in the sidebar's foot, "When
+  pressed" and "Hold while pressed" in place of tapped and touched, and the
+  factory reset's confirm button reads "Factory reset the KB7", as the button
+  that opens it.
+- The named on/off color on keys is called "status light" everywhere: "Status
+  lights" and "Add status light" on the Lighting tab, the effect "Status light",
+  "Flips status light" in the button editor, and the lighting messages,
+  README and docs. The configuration keeps its `state` keys.
+- The text guide says that "default profile" is the name of the role, the game
+  profile that shows when no game runs, and that "Desktop" is the name that
+  profile has at first.
+- Texts: "Not sent to the KB7 yet. It goes there when the KB7 responds again."
+  beside a setting that is not on the device, "If you leave this off, its files
+  stay on the disk, and you can load the game profile again from New." under the
+  box of the delete question, "Recording. A pause between keys becomes a Wait step.
+  It stops when you select Stop or don't press a key for 10 seconds.", and
+  "Could not keep the KB7 as it is." with the reason when keeping it fails.
 - Settings, Plugins: the question before a plugin is switched on opens as
   a dialog over the window, so the plugin tiles keep their size and place.
 - Settings, Devices; KB7 and G703, Defaults; game profile pages: the

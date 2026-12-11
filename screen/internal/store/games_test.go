@@ -399,7 +399,7 @@ func TestDeleteGame(t *testing.T) {
 func TestDeleteDesktop(t *testing.T) {
 	dir := gameFolder(t, map[string]string{"games/desktop.toml": "[devices]\nkb7 = 0\n"})
 	for _, id := range []string{"desktop", "games/desktop.toml"} {
-		if _, err := DeleteGame(dir, id, fileVersion(t, dir, "games/desktop.toml"), DeleteOpts{Files: true}); err == nil || err.Error() != "Desktop cannot be deleted." {
+		if _, err := DeleteGame(dir, id, fileVersion(t, dir, "games/desktop.toml"), DeleteOpts{Files: true}); err == nil || err.Error() != "Desktop can't be deleted." {
 			t.Errorf("DeleteGame(%q) = %v", id, err)
 		}
 	}

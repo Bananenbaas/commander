@@ -246,14 +246,14 @@
     return out;
   }
 
-  // newStateName is "State N" for the first N no state has yet.
+  // newStateName is "Status light N" for the first N no status light has yet.
   function newStateName(states) {
     var names = states.map(function (s) {
       return s.name.trim().toLowerCase();
     });
     for (var n = 1; ; n++) {
-      if (names.indexOf("state " + n) < 0) {
-        return "State " + n;
+      if (names.indexOf("status light " + n) < 0) {
+        return "Status light " + n;
       }
     }
   }
@@ -394,7 +394,7 @@
     }
     s.states.forEach(function (st, i) {
       if (!st.name.trim()) {
-        out.push({ control: "state:" + i, message: "Give the key state a name." });
+        out.push({ control: "state:" + i, message: "Give the status light a name." });
       }
       if (keysOf(st, names || {}).length === 0) {
         out.push({ control: "state:" + i, message: "Pick at least one key on the picture." });
@@ -415,7 +415,7 @@
     }
     var backups = Array.isArray(res.backups) ? res.backups : [];
     if (backups.length > 0) {
-      lines.push("Your original file was copied to " + backups.join(", ") + " before saving; Commander does not keep comments.");
+      lines.push("Commander doesn't keep comments, so it copied your original file to " + backups.join(", ") + " first.");
     }
     if (res.migrated) {
       lines.push("Programs that switch profiles are now game profiles in the sidebar.");
@@ -698,7 +698,7 @@
       setSituation("stored");
     });
     add(sitSeg, sitUse, sitStored);
-    var pickNote = el("p", "note lhint lpickhint", "Click keys on the picture to add or remove them.");
+    var pickNote = el("p", "note lhint lpickhint", "Select keys on the picture to add or remove them.");
     pickNote.hidden = true;
     var noSimple = el("p", "note lhint", "This lighting does not fit the simple view.");
     noSimple.hidden = true;
@@ -850,7 +850,7 @@
         startPicking("highlight");
       }
     });
-    makePart("states", "Key states", function () {
+    makePart("states", "Status lights", function () {
       var on = !(simple() && simple().states.length > 0);
       stopRecording();
       if (!on && ed.picking.indexOf("state:") === 0) {
@@ -983,11 +983,11 @@
 
     // Key states: the list of them, which scrolls inside its card, and
     // beside it the one that is selected.
-    var statesCard = card("lstatelist", "Key states");
+    var statesCard = card("lstatelist", "Status lights");
     var stList = el("ol", "lstates");
     var stItems = [];
     var stRows = [];
-    var addStateBtn = smallBtn("Add key state");
+    var addStateBtn = smallBtn("Add status light");
     addStateBtn.addEventListener("click", function () {
       if (!simple()) {
         return;
@@ -1014,7 +1014,7 @@
     var stateHeadRow = el("div", "lsec-head");
     var stateHead = el("h3", "label-caps");
     var removeStateBtn = smallBtn("Remove", "danger");
-    removeStateBtn.setAttribute("aria-label", "Remove this key state");
+    removeStateBtn.setAttribute("aria-label", "Remove this status light");
     removeStateBtn.addEventListener("click", function () {
       var i = ed.stateAt;
       if (!simple() || !simple().states[i]) {
@@ -1298,12 +1298,12 @@
         });
       });
       add(toggleRow, toggleCaps, noKey, recordBtn, clearBtn);
-      var recText = el("p", "note", "Press the key or keys that flip this state.");
+      var recText = el("p", "note", "Press the key or keys that flip this status light.");
       recText.hidden = true;
       recText.setAttribute("aria-live", "polite");
 
       var keys = makeKeysRow(control);
-      var color = colorInput("Color while the state is on", function (v) {
+      var color = colorInput("Color while the status light is on", function (v) {
         edit(control, function (d) {
           d.simple.states[i].color = v;
         });
@@ -1841,7 +1841,7 @@
       }).filter(Boolean);
       partRows.states.draw(s.states.length > 0, s.states.slice(0, 6).map(function (st) {
         return st.color;
-      }), s.states.length > 3 ? s.states.length + " key states" : stNames.join(", "), null,
+      }), s.states.length > 3 ? s.states.length + " status lights" : stNames.join(", "), null,
       anyErrors(s.states.map(function (st, i) {
         return "state:" + i;
       })));
@@ -2296,7 +2296,7 @@
     function showErrors(byControl) {
       ed.errors = byControl;
       ed.notes = [];
-      ed.barError = "Could not save: the lighting needs a fix.";
+      ed.barError = "Could not save. The lighting needs a fix.";
       // The lines are about the lighting in use: that is what shows.
       ed.situation = "use";
       if (ed.draft && ed.draft.kind === "light") {

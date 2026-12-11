@@ -26,8 +26,9 @@
   var ASK_SAVE = "Save the KB7 as it is now as its default settings?";
   var ASK_SAVE_MORE = "The default settings saved before are kept in the configuration folder.";
   var HAS_PROFILES = "The KB7 has your Commander settings now.";
+  var RESET_BUTTON = "Factory reset the KB7";
   var ASK_RESET = "Factory reset the KB7?";
-  var ASK_RESET_MORE = "Everything stored on the keyboard is erased, also what other software put on it. This cannot be undone. Commander then stops using the KB7 until you restore your Commander settings.";
+  var ASK_RESET_MORE = "Everything stored on the KB7 is erased, including what other software put on it. This can't be undone. Commander then stops using the KB7 until you restore your Commander settings.";
   // The line while Commander leaves the keyboard alone: after the defaults
   // were restored, after the keyboard was kept as it is, and after a factory
   // reset.
@@ -103,12 +104,6 @@
     return kind === "asis" ? NOT_IN_USE : ON_DEFAULTS;
   }
 
-  // refusal is the line for an answer that did not go through, with
-  // Commander's sentence as it is.
-  function refusal(lead, res) {
-    return lead + ": " + (str(res.error) || "Commander did not say why");
-  }
-
   // capital starts a line of Commander's with a capital letter.
   function capital(s) {
     return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
@@ -118,8 +113,7 @@
     savedLine: savedLine,
     kindLine: kindLine,
     restLine: restLine,
-    dateLine: dateLine,
-    refusal: refusal
+    dateLine: dateLine
   };
 
   function add(parent) {
@@ -258,8 +252,8 @@
     var resetSec = section("Factory reset");
     var resetIntro = el("p", "pline", "Erases everything on the KB7 and restores its factory settings: buttons, names, lighting effects, pictures and backgrounds.");
     var resetRow = el("div", "row sact");
-    var resetBtn = btn("Factory reset the KB7", "bsmall danger", function () {
-      askOver(ASK_RESET, ASK_RESET_MORE, "Factory reset", resetBtn, function () {
+    var resetBtn = btn(RESET_BUTTON, "bsmall danger", function () {
+      askOver(ASK_RESET, ASK_RESET_MORE, RESET_BUTTON, resetBtn, function () {
         request("factoryReset", "Could not factory reset the KB7");
       }, true);
     });
@@ -416,7 +410,7 @@
         if (res.ok === false) {
           // Commander has no defaults to tell about.
           sd.info = null;
-          sd.loadError = refusal("Could not read the default settings", res);
+          sd.loadError = api.sentences("Could not read the default settings", str(res.error) || "Commander did not say why");
         } else {
           sd.info = res;
           sd.loadError = "";
@@ -542,7 +536,7 @@
           sd.staleError = m && m.error !== sd.shown ? m.error : null;
           waitFor(m);
         } else {
-          sd.error = refusal(lead, res);
+          sd.error = api.sentences(lead, str(res.error) || "Commander did not say why");
         }
         done();
       }, function (err) {

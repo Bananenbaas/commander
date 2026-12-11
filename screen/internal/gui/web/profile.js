@@ -60,7 +60,7 @@
     var lines = ["This is a copy of " + from + ".", changeLine(res, rest)];
     var b = backups(res);
     if (b.length > 0) {
-      lines.push("Your original file was copied to " + b.join(", ") + " before saving; Commander does not keep comments.");
+      lines.push("Commander doesn't keep comments, so it copied your original file to " + b.join(", ") + " first.");
     }
     lines.push(migratedLine(res));
     return lines.filter(Boolean);
@@ -79,18 +79,11 @@
     return lines.filter(Boolean);
   }
 
-  // refusal is the line for an answer that did not go through: Commander's
-  // sentence as it is (it may name a game such as "Elite: Dangerous").
-  function refusal(lead, res) {
-    return lead + ": " + (str(res.error) || "Commander did not say why");
-  }
-
   var logic = {
     level: level,
     orderPrograms: orderPrograms,
     duplicateNotes: duplicateNotes,
-    deleteNotes: deleteNotes,
-    refusal: refusal
+    deleteNotes: deleteNotes
   };
 
   function add(parent) {
@@ -453,7 +446,7 @@
             draw();
             return;
           }
-          ed.dupNote = refusal("Could not duplicate", res);
+          ed.dupNote = api.sentences("Could not duplicate", str(res.error) || "Commander did not say why");
           draw();
           load();
         }, function (err) {
@@ -512,7 +505,7 @@
           ed.deleteNote = "This profile was changed outside Commander since you opened it. Check it and delete again if you still want to.";
           load();
         } else {
-          ed.deleteNote = refusal("Could not delete", res);
+          ed.deleteNote = api.sentences("Could not delete", str(res.error) || "Commander did not say why");
         }
         draw();
         return false;

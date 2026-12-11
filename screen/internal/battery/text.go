@@ -8,12 +8,11 @@ import (
 )
 
 // IconTip is the tooltip of the battery icon of the device named name:
-// "G703 battery: 95%", "G703 battery: 95%, charging" or "G703 battery: not
-// known".
+// "G703 battery: 95%", "G703 battery: 95%, charging" or "G703 battery: unknown".
 func IconTip(name string, l Level) string {
 	switch {
 	case !l.Known():
-		return name + " battery: not known"
+		return name + " battery: unknown"
 	case l.Charging:
 		return fmt.Sprintf("%s battery: %d%%, charging", name, l.Percent)
 	}

@@ -203,7 +203,7 @@ func TestRenameDevice(t *testing.T) {
 	d := (&fake{}).deps(writeFolder(t))
 	d.PadReload, d.Modules = func() {}, failing
 	_, err = newService(t, d).Handle(t.Context(), "renameDevice", []byte(`{"id":"displaypad","name":"x"}`))
-	if err == nil || err.Error() != "renameDevice: the reason is in the log" {
+	if err == nil || err.Error() != "renameDevice: The reason is in the log." {
 		t.Fatalf("not saved: %v", err)
 	}
 }

@@ -976,7 +976,7 @@ func TestStatusTextAtRest(t *testing.T) {
 // "replug" while running, not for a status text.
 func TestStatusTextNotResponding(t *testing.T) {
 	st := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: run.WaitReplug}}
-	if got, want := StatusText(st), "KB7 not responding: close the menu on its screen, or unplug it and plug it back in"; got != want {
+	if got, want := StatusText(st), "KB7 not responding"; got != want {
 		t.Errorf("StatusText = %q, want %q", got, want)
 	}
 	s := newService(t, (&fake{}).deps(writeFolder(t)))

@@ -27,7 +27,7 @@ action: Commander has to run for the buttons to show and to work.
   any new one), twelve buttons in two rows of six, as on the pad.
 - A button is made and edited as a KB7 screen button is: title, label,
   color, symbol or picture, and its steps (press keys, wait, start a
-  program, open a website, with Hold while touched where it applies). The
+  program, open a website, with Hold while pressed where it applies). The
   editor of the KB7's Buttons tab is used for it.
 - When the game profile changes (a game starts or ends), Commander sends
   the twelve pictures of that game profile (about 0.2 s).
@@ -82,7 +82,7 @@ empty buttons.
 A second loop, apart from the KB7's, owns the pad: it starts it (`11 80 00
 00 01`), sends the pictures of the active game profile one key at a time
 after each answer, reads the key reports and runs a button's steps on press
-(and release, for Hold while touched) through the same step runner as the
+(and release, for Hold while pressed) through the same step runner as the
 KB7. Base Camp's processes (`Base Camp.exe`, `BaseCamp.UI.exe`,
 `BaseCamp.Service.exe`, `MountainDisplayPadWorker.exe`, `Makalu Monitor.exe`)
 make it let go. On Windows' lock notice the loop sends the panel black,

@@ -120,16 +120,16 @@ func TestSetDefaultRefusals(t *testing.T) {
 // once another is the default profile.
 func TestDefaultCannotBeDeleted(t *testing.T) {
 	dir := defaultFolder(t, nil)
-	if _, err := DeleteGame(dir, "desktop", "", DeleteOpts{Files: true}); err == nil || err.Error() != "Desktop cannot be deleted." {
+	if _, err := DeleteGame(dir, "desktop", "", DeleteOpts{Files: true}); err == nil || err.Error() != "Desktop can't be deleted." {
 		t.Errorf("delete Desktop: %v", err)
 	}
 	if _, err := SetDefault(dir, "games/sc.toml", fileVersion(t, dir, "games/sc.toml"), false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := DeleteGame(dir, "desktop", "", DeleteOpts{Files: true}); err == nil || err.Error() != "Star Citizen cannot be deleted." {
+	if _, err := DeleteGame(dir, "desktop", "", DeleteOpts{Files: true}); err == nil || err.Error() != "Star Citizen can't be deleted." {
 		t.Errorf("delete the default profile: %v", err)
 	}
-	if _, err := DeleteGame(dir, "games/sc.toml", fileVersion(t, dir, "games/sc.toml"), DeleteOpts{Files: true}); err == nil || err.Error() != "Star Citizen cannot be deleted." {
+	if _, err := DeleteGame(dir, "games/sc.toml", fileVersion(t, dir, "games/sc.toml"), DeleteOpts{Files: true}); err == nil || err.Error() != "Star Citizen can't be deleted." {
 		t.Errorf("delete the default profile by its file: %v", err)
 	}
 	res, err := DeleteGame(dir, "games/desktop.toml", fileVersion(t, dir, "games/desktop.toml"), DeleteOpts{Files: true})

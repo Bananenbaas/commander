@@ -41,7 +41,7 @@
   var STOP = "Stop";
   var PRESS = "Press the key or combination";
   var CHORD = "Choose one key, with Ctrl, Shift, Alt or Win if you like.";
-  var NO_STORE = "This key cannot be stored in the mouse.";
+  var NO_STORE = "This key can't be stored in the G703.";
   var OTHER = "Set outside Commander";
   var DPI_LEVELS = "DPI levels";
   var DEFAULT_DPI = "Default DPI";

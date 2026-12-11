@@ -27,7 +27,7 @@ const (
 	StatusRunning = "Running"
 	StatusStopped = "Stopped"
 	StatusOff     = "Off"
-	StatusFailed  = "Could not start: the reason is in the log."
+	StatusFailed  = "Could not start. The reason is in the log."
 	// StatusChanged is the status of a plugin left off because its files
 	// are not the files the user allowed. It stays until the plugin is
 	// switched on or off again.

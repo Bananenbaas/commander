@@ -353,7 +353,7 @@ default.
 | Commander: first log lines (log, not UI) | `portable: using <path>` |
 
 The `--setup` switch shows no window. The update texts of Commander
-("Update Commander from ... to ...?", "Commander cannot update itself in
+("Update Commander from ... to ...?", "Commander can't update itself in
 this folder...") stay as they are: all three kinds of install can update.
 
 ## Risks for existing users

@@ -21,9 +21,9 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/access"
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
-	"github.com/Bananenbaas/commander/screen/internal/keyboard"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
+	"github.com/Bananenbaas/commander/screen/internal/sentence"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
@@ -40,8 +40,10 @@ const (
 	// maxTip is the tooltip limit of the notification area, in UTF-16
 	// units without the terminating zero.
 	maxTip = 127
-	// failedTitle is the balloon title when no loop runs.
-	failedTitle = "KB7 stopped. Fix the configuration, then choose Reload configuration."
+	// failedTitle is the balloon title when no loop runs, and failedAdvice the
+	// sentence after its message.
+	failedTitle  = "KB7 error"
+	failedAdvice = "Fix the configuration, then choose Reload configuration."
 	// unplugTitle is the balloon title after an interrupted upload.
 	unplugTitle = "Unplug the KB7 and plug it back in."
 	// replugTitle and replugText make the balloon shown when the keyboard
@@ -79,7 +81,7 @@ func changedText(by string) string {
 
 // errNoExe means os.Executable failed, so nothing that needs the program's
 // own path can be done.
-var errNoExe = errors.New("Commander cannot find its own program file")
+var errNoExe = errors.New("Commander can't find its own program file")
 
 // errNoFolder means Commander was not told which folder to use.
 var errNoFolder = errors.New("no configuration folder")
@@ -199,7 +201,7 @@ func parseStart(args []string, portable string, saved func() (string, error)) (s
 func heldMessage(err error) (msg string, ok bool) {
 	switch {
 	case errors.Is(err, runlock.ErrHeld):
-		return "Commander is already running.\n\nCommander or kb7screen run already runs for this configuration folder.", true
+		return "Commander is already running for this configuration folder.", true
 	case errors.Is(err, runlock.ErrUserHeld):
 		return "Commander is already running.\n\nCommander or kb7screen run already runs for another configuration folder, and only one of them can use the keyboard.", true
 	}
@@ -329,14 +331,14 @@ func outcomeBalloons(prev, st supervisor.State) []balloon {
 		return nil
 	}
 	switch {
-	case st.Err != "" && strings.Contains(st.Err, keyboard.ErrUploadLeftOpen.Error()):
+	case st.Err != "" && st.ErrUnplug:
 		return []balloon{{unplugTitle, withNote(st.Err, st.Note)}}
 	case st.Phase == supervisor.Failed:
 		msg := st.Err
 		if msg == "" {
 			msg = "Commander is not using the KB7."
 		}
-		return []balloon{{failedTitle, msg}}
+		return []balloon{{failedTitle, failedText(msg)}}
 	case st.Err != "":
 		return []balloon{{appTitle, withNote(st.Err, st.Note)}}
 	case st.Note != "" && (st.Defaults || st.Phase == supervisor.Resting):
@@ -366,6 +368,15 @@ func withoutSaved(bs []balloon) []balloon {
 		}
 	}
 	return out
+}
+
+// failedText is the text of the failed balloon: the message as a sentence,
+// then what to do.
+func failedText(msg string) string {
+	if s := sentence.One(msg); s != "" {
+		return s + " " + failedAdvice
+	}
+	return failedAdvice
 }
 
 // withNote adds the outcome of an Apply to an error, in brackets, without

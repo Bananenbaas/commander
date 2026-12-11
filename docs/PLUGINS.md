@@ -4,7 +4,7 @@ A plugin is a program that Commander starts and talks to over its standard
 input and output. It gives values that buttons of the DisplayPad show, is
 told when such a button is pressed, carries out actions that a button's
 "Plugin action" step asks for (on the KB7 and the DisplayPad), and
-switches signals that lighting states follow. It never talks to a device:
+switches signals that status lights follow. It never talks to a device:
 Commander draws, lights and sends everything itself, with its own
 hardware rules. The KB7 shows no plugin values for now (see Buttons
 below).
@@ -226,9 +226,9 @@ in a layout file it is `plugin <plugin> <action>`. It is sent to the plugin
 when the step runs, without waiting for the plugin; a plugin that does not
 run gets nothing.
 
-**Lighting.** A signal is a lighting state named `<plugin>.<signal>`, such
-as `star-citizen.shields_low`: a state layer of that name lights its keys
-while the signal is on. Such a state follows the plugin only: its start
+**Lighting.** A signal is a status light named `<plugin>.<signal>`, such
+as `star-citizen.shields_low`: a status light of that name lights its keys
+while the signal is on. Such a status light follows the plugin only: its start
 value, a toggle key and a screen button do not change it. While the plugin
 is off or stopped its signals are off. In the lighting editor the signals
 are listed under each plugin's name.
@@ -241,7 +241,7 @@ logged, and started again after 5 s, at most 3 times in 5 minutes. After
 that it stays stopped until the user switches it off and on. Its values
 and signals are gone while it does not run.
 
-Settings shows the status: Running, Stopped, Off, "Could not start: the
+Settings shows the status: Running, Stopped, Off, "Could not start. The
 reason is in the log." when it never got as far as its hello (a program
 that is missing or exits at once), or "Off. The plugin's files changed
 since you switched it on. Switch it on again if you trust the new files."

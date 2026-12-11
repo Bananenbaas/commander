@@ -759,7 +759,7 @@
         pg.saving = null;
         res = res && typeof res === "object" ? res : {};
         if (!res.ok) {
-          pg.note = "Could not save: " + (str(res.error) || "Commander did not say why");
+          pg.note = api.plainError("Could not save", str(res.error) || "Commander did not say why");
           draw();
           return false;
         }

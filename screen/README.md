@@ -122,8 +122,8 @@ Right-click the icon for the menu:
   and **Close**. Commander then writes the save by itself as soon as the
   KB7 answers again: the first time it is back, and when that fails too,
   again at the earliest 1, 5 and then every 15 minutes after the last try.
-  Until then the KB7's page says "Not on the KB7 yet. Commander writes it
-  as soon as the KB7 answers." with **Try again**. Commander remembers
+  Until then the KB7's page says "Not sent to the KB7 yet. It goes there
+  when the KB7 responds again." with **Try again**. Commander remembers
   this across a restart (`defaults/owed` in the configuration folder) and
   forgets it when it stops using the KB7.
 - **Restore Commander settings**: shown only while Commander is not using
@@ -147,8 +147,8 @@ Right-click the icon for the menu:
 
 The tooltip reads "Commander:" followed by the state. A red dot on the
 icon means no configuration is running: the start failed, for example after a
-typing mistake in a file, or the loop ended with an error. The tooltip and a
-balloon say what is wrong; fix the file and choose Reload. A reload that fails
+typing mistake in a file, or the loop ended with an error. The tooltip says
+"KB7 error" and a balloon says what is wrong; fix the file and choose Reload. A reload that fails
 while a configuration is running shows only a balloon, and the old
 configuration keeps running.
 
@@ -234,7 +234,7 @@ lighting** goes back to that.
 
 The simple view covers a base effect (One color, Wave or Breathing, or Off), an
 optional ripple when a key is pressed, keys in one color (Highlight keys,
-picked on the picture) and Key states: a name, the key or keys that flip it
+picked on the picture) and Status lights: a name, the key or keys that flip it
 (recorded like a button's keys), the keys it lights and a color. Wave and
 Breathing have a speed slider (Breathing from slow, 10 s a breath, to fast,
 1 s). Lighting the simple view cannot show (another order, other effects, an
@@ -285,10 +285,10 @@ Commander then puts the change on the keyboard. **Edit** beside it opens the KB7
 the game profile's place. The default profile is always on the KB7 and has
 no button there. **+ New** in the
 sidebar makes a game profile, and **Delete** on its page removes it. Delete
-asks first in a dialog over the page: "Delete Elite? It leaves Commander and
-every device.", with the box "Also delete its files from the disk" (never
-ticked when the dialog opens) and under it "Without this its files are kept,
-and New can load it again." **Keep** or Escape closes it. Without the box
+asks first in a dialog over the page: "Delete Elite? It's removed from Commander and
+from every device.", with the box "Also delete its files from the disk" (never
+ticked when the dialog opens) and under it "If you leave this off, its files stay on
+the disk, and you can load the game profile again from New." **Keep** or Escape closes it. Without the box
 the game profile's file, its KB7 file and its DisplayPad file move to
 `kept/<name>/` in the configuration folder, which Commander does not load;
 with the box they go to `backup/` as a delete always did (the game file only
@@ -339,7 +339,7 @@ slot as `kb7-<slot>.toml` named "... copy" (refused when all five slots are in u
 "The KB7 has five profiles and all five are in use."), and **Delete**
 removes it. A profile a game profile uses (Desktop included) cannot be deleted:
 "Desktop and Star Citizen use this profile; choose another profile there
-first." Neither can the last one: "The last profile cannot be deleted." A
+first." Neither can the last one: "The last profile can't be deleted." A
 profile that belongs to a game profile without a program is deleted with
 that game profile, after the same dialog as Delete on a game profile's page:
 its files are kept for **+ New** unless the box is ticked, and then they go
@@ -389,8 +389,8 @@ than restoring the default settings: it sends the keyboard's own reset, which
 buttons, names, lighting effects, pictures and backgrounds". It is meant
 for a keyboard you hand on: restoring the default settings leaves pictures and
 backgrounds on it. **Factory reset the KB7** asks first:
-"Everything stored on the keyboard is erased, also what other software put
-on it. This cannot be undone." Only **Factory reset** in that question
+"Everything stored on the KB7 is erased, including what other software put
+on it. This can't be undone." Only **Factory reset the KB7** in that question
 sends it; **Cancel** changes nothing. Afterward Commander stops using the
 KB7, as after restoring the default settings, the tab says "The KB7 is on
 factory settings. Commander is not using it.", and **Restore Commander
@@ -485,7 +485,7 @@ these in `config\commander` instead.
   the DisplayPad and the mouse with how long it took and whether the device
   answered, why the active game profile changed, and retries and timeouts
   with the step where they happened. It writes no raw USB data. The lighting
-  that streams many times a second is left out. Switch it on when something
+  that streams many times a second is left out. Choose it when something
   goes wrong, so the log shows what happened. The change itself is logged
   as "log detail: detailed" or "log detail: normal". `window.log` has no
   detailed lines.
@@ -788,7 +788,7 @@ the title only.
 | `label` | optional firmware label, at most 11 printable ASCII characters. Empty by default |
 | `action` | the steps, see below |
 | `mode` | `tap` presses the steps once; `hold` keeps one key chord down for as long as the touch lasts |
-| `state` | name of a lighting state the button flips; see Lighting. Without an `action` the button flips only the state |
+| `state` | name of a status light the button flips; see Lighting. Without an `action` the button flips only the status light |
 | `confirm` | `"hold 1s"`: the button acts only once the finger has stayed on it that long (200 ms to 5 s), so an accidental touch does nothing. Not with `mode = "hold"`, and needs an `action` |
 
 `kb7screen` uses up to 15 picture slots, so at most 15 different pictures can
@@ -974,8 +974,7 @@ keyboard. If the keyboard is unplugged, `run` waits for it and sets it up
 again. When three attempts in a row to set it up or switch its profile fail
 for another reason (the keyboard is there but its control interface times
 out, while typing may still work), `run` logs "the keyboard does not answer;
-unplug it and plug it back in", Commander's tooltip says "KB7 not responding:
-close the menu on its screen, or unplug it and plug it back in", a balloon
+unplug it and plug it back in", Commander's tooltip says "KB7 not responding", a balloon
 "KB7 not responding" says "Close the menu on the KB7's screen. If that
 doesn't help, unplug the KB7 and plug it back in.", and the window's
 sidebar shows a warning triangle before the KB7 with the same advice behind
@@ -1136,32 +1135,32 @@ spread = 8
 
 #### `state`
 
-Lights its keys in a color while a named on/off state is on. Needs `keys`.
+Lights its keys in a color while its status light is on. Needs `keys`.
 
 | Setting | Kind | Default | Range | Meaning |
 |---|---|---|---|---|
-| `name` | name | required | | Name of the state, unique within the profile |
-| `toggle` | chord | none | | Key chord that flips the state; without it only a screen button flips it |
-| `hold` | duration | none | 100ms to 3s | How long the toggle key must be held; the state flips when it is released. Without it the state flips as the key goes down |
+| `name` | name | required | | Name of the status light, unique within the profile |
+| `toggle` | chord | none | | Key chord that flips the status light; without it only a screen button flips it |
+| `hold` | duration | none | 100ms to 3s | How long the toggle key must be held; the status light flips when it is released. Without it the status light flips as the key goes down |
 | `start` | choice | `"off"` | `on`, `off` | Value when the profile starts |
-| `color` | color | required | | Color while the state is on |
+| `color` | color | required | | Color while the status light is on |
 | `blink` | number | 0 | 0 to 10 | Blinks per second while on; 0 is steady |
 
-### States
+### Status lights
 
-A state is an on/off switch that lights keys, for example the landing gear.
+A status light is an on/off switch that lights keys, for example the landing gear.
 It is flipped by the key chord in `toggle`, which matches when its last key
 goes down while exactly its modifiers are held (`N` does not match LAlt+N). The
 keys before the last must be modifiers, so `toggle = "A+B"` is refused. By
-default the state flips as the key goes down and how long it is held plays no
+default the status light flips as the key goes down and how long it is held plays no
 part.
 
-With `hold` the state flips only when the toggle key is released after being
+With `hold` the status light flips only when the toggle key is released after being
 held at least that long; a shorter press does nothing. The modifiers are
 checked when the key goes down. This suits a mode the game switches by holding
 a key, such as quantum travel on B (a short tap of B does something else). A
-key-up the keyboard never reported does not flip the state. A screen button
-still flips such a state at once, as it sends a tap, and switching profiles
+key-up the keyboard never reported does not flip the status light. A screen button
+still flips such a status light at once, as it sends a tap, and switching profiles
 drops a press in progress. `hold` without `toggle` is refused.
 
 ```toml
@@ -1174,10 +1173,10 @@ keys = ["B"]
 color = "#40A0FF"
 ```
 
-A button flips a state with `state = "gear"`; the name must be a `state` layer
+A button flips a status light with `state = "gear"`; the name must be a `state` layer
 of the same profile's `[light]`, or the file is refused when it is loaded. With an `action` it sends the
-action and flips the state, unless the action sends the state's own `toggle`
-chord, which flips it already. **Without an action** it flips only the state
+action and flips the status light, unless the action sends the status light's own `toggle`
+chord, which flips it already. **Without an action** it flips only the status light
 and sends nothing to the game: the way to bring the light back in line when it
 has drifted from the game.
 
@@ -1189,11 +1188,11 @@ title = "Gear"
 state = "gear"                   # no action: only the light flips
 ```
 
-States belong to their profile: two profiles may use the same name without
-sharing it, and toggle presses count only while that profile is active. A state
+Status lights belong to their profile: two profiles may use the same name without
+sharing it, and toggle presses count only while that profile is active. A status light
 takes its `start` value when its profile is switched to because its program
 started, and when `run` starts and finds that program already running;
-otherwise it keeps its value across switches back and forth. States can drift
+otherwise it keeps its value across switches back and forth. Status lights can drift
 from the game, because a key pressed on another keyboard, a binding that does
 more than one thing or a death in the game change the ship without kb7screen
 seeing it. There is no game data to correct that; use a button with only a
@@ -1201,14 +1200,14 @@ seeing it. There is no game data to correct that; use a button with only a
 
 ### Key presses
 
-The ripple and key-toggled states need to see the KB7's key presses. On
+The ripple and key-toggled status lights need to see the KB7's key presses. On
 Windows `run` reads them through Raw Input, which delivers them whatever
 program has the focus and only listens: the key still goes to the program
 unchanged. Other keyboards, and the keystrokes `run` sends itself, are not
 counted. A held key's repeats count as one press. On Linux the keyboard's
 `/dev/input/event*` node is read (see the optional udev rule above); that
 reader has not been run on a keyboard yet. Without
-key input the ripple and the key-toggled states do nothing. Key presses are used
+key input the ripple and the key-toggled status lights do nothing. Key presses are used
 in memory for the lighting and never written to disk or to the log.
 
 `kb7screen keytest` checks the key reader: it prints each key pressed on the
@@ -1359,7 +1358,7 @@ the keyboard. The GIF does not follow the keyboard's brightness.
   `g703/defaults/`; when that fails nothing is written. Every write is read
   back; when the read back differs, what the mouse held before is written
   back once and the page says "Could not save. The G703 did not accept the
-  changes. Nothing has been changed." Left click and Right click cannot be
+  changes. Nothing has been changed." Left click and Right click can't be
   changed, so the mouse can always be used to put things right. Nothing is
   written while G HUB is in charge, and a profile changed by other software
   since the page read it is not saved over. The mouse's list of profiles,

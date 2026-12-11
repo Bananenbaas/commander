@@ -247,18 +247,18 @@
     return id !== "" && id !== "desktop" && !!res && typeof res.kb7 === "number";
   }
 
-  function backupLine(res, done) {
+  function backupLine(res) {
     var backups = Array.isArray(res.backups) ? res.backups : [];
     if (backups.length === 0) {
       return "";
     }
-    return "Your original file was copied to " + backups.join(", ") + " before " + done + "; Commander does not keep comments.";
+    return "Commander doesn't keep comments, so it copied your original file to " + backups.join(", ") + " first.";
   }
 
   // saveNotes are the lines after a save that went through.
   function saveNotes(res) {
     var lines = ["Saved.", "Commander uses this game profile now."];
-    var b = backupLine(res, "saving");
+    var b = backupLine(res);
     if (b) {
       lines.push(b);
     }
@@ -271,7 +271,7 @@
   // deleteNotes are the lines after a delete that went through.
   function deleteNotes(name, res) {
     var lines = [name + " was deleted."];
-    var b = backupLine(res, "deleting");
+    var b = backupLine(res);
     if (b) {
       lines.push(b);
     }
@@ -284,13 +284,13 @@
   // The texts of deleting and loading, as approved in
   // docs/design/one-profile.md (texts 13 to 17).
   var DELETE_FILES = "Also delete its files from the disk";
-  var DELETE_FILES_HINT = "Without this its files are kept, and New can load it again.";
+  var DELETE_FILES_HINT = "If you leave this off, its files stay on the disk, and you can load the game profile again from New.";
   var LOAD_KEPT = "Load a kept game profile";
   var NO_KEPT = "No kept game profiles.";
 
   // deleteQuestion is the question asked before name is deleted.
   function deleteQuestion(name) {
-    return "Delete " + name + "? It leaves Commander and every device.";
+    return "Delete " + name + "? It's removed from Commander and from every device.";
   }
 
   // keptList is the keptGameProfiles answer as a list of {id, name}.

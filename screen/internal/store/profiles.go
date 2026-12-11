@@ -202,7 +202,7 @@ func DeleteProfile(dir string, slot byte, base string, o DeleteOpts) (Result, er
 		return Result{}, ErrChanged
 	}
 	if len(v.cfg.Profiles) < 2 {
-		return Result{}, errors.New("The last profile cannot be deleted.")
+		return Result{}, errors.New("The last profile can't be deleted.")
 	}
 	g := owner(v.cfg, slot)
 	if g == nil {

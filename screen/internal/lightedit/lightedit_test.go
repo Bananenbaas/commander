@@ -174,7 +174,7 @@ color = "#FF0000"
 effect = "fixed"
 keys = ["W"]
 color = "#FF0000"
-`, "A key state sits below the highlighted keys, so it opens in Advanced."},
+`, "A status light sits below the highlighted keys, so it opens in Advanced."},
 		"two ripples": {`
 [[light.layer]]
 effect = "ripple"
@@ -209,7 +209,7 @@ name = "caps"
 keys = ["CapsLock"]
 color = "#FF0000"
 blink = 2
-`, "The key state's blinking is changed, which the simple view has no control for."},
+`, "The status light's blinking is changed, which the simple view has no control for."},
 		"hold": {`
 [[light.layer]]
 effect = "state"
@@ -218,7 +218,7 @@ toggle = "CapsLock"
 hold = "500ms"
 keys = ["CapsLock"]
 color = "#FF0000"
-`, "The key state's hold time is set, which the simple view has no control for."},
+`, "The status light's hold time is set, which the simple view has no control for."},
 		"start on": {`
 [[light.layer]]
 effect = "state"
@@ -226,7 +226,7 @@ name = "caps"
 keys = ["CapsLock"]
 color = "#FF0000"
 start = "on"
-`, "The key state's starting state is changed, which the simple view has no control for."},
+`, "The status light's starting state is changed, which the simple view has no control for."},
 		"ripple wave mode": {`
 [[light.layer]]
 effect = "ripple"

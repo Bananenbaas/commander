@@ -46,7 +46,7 @@ func TestSetDefaultProfile(t *testing.T) {
 	}
 
 	m = call(t, s, "deleteGameProfile", `{"id":"desktop","version":""}`)
-	if m["ok"] != false || m["error"] != "Star Citizen cannot be deleted." {
+	if m["ok"] != false || m["error"] != "Star Citizen can't be deleted." {
 		t.Errorf("delete the default profile: %v", m)
 	}
 	m = call(t, s, "deleteGameProfile", argsOf(t, map[string]any{"id": "games/desktop.toml", "version": versionOf(t, dir, "games/desktop.toml")}))

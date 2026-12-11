@@ -233,7 +233,7 @@ func windowMain() int {
 	name, err := windowPipeName(logf)
 	if err != nil {
 		logf("no pipe name: %v", err)
-		messageBox("Commander's window cannot find its connection to Commander:\n\n"+err.Error(), windows.MB_ICONWARNING)
+		messageBox("Commander's window can't find its connection to Commander:\n\n"+err.Error(), windows.MB_ICONWARNING)
 		return 1
 	}
 	ico, err := icon.ICO(icon.Sizes, false)
@@ -309,7 +309,7 @@ func newWindowServer(svc *control.Service, exe string, logf func(string, ...any)
 		start: func() error {
 			if err := ws.listen(); err != nil {
 				logf("the window cannot be offered: %v", err)
-				return fmt.Errorf("Commander cannot listen for its window: %w", err)
+				return fmt.Errorf("Commander can't listen for its window: %w", err)
 			}
 			if exe == "" {
 				return errNoExe

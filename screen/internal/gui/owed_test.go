@@ -17,7 +17,7 @@ func TestOwedSaveTexts(t *testing.T) {
 		"function saveFailLead(device) {\n    return \"Could not save to the \" + device;\n  }",
 		`return saveFailLead(device) + ". " + why + " Your changes are kept in Commander and go to the " + device + " when it responds again.";`,
 		`return "The " + device + " isn't responding.";`,
-		`return "Not on the " + device + " yet. Commander writes it as soon as the " + device + " answers.";`,
+		`return "Not sent to the " + device + " yet. It goes there when the " + device + " responds again.";`,
 		`var TRY_AGAIN = "Try again";`,
 		`var CLOSE = "Close";`,
 		`var SAVE_FAIL_ADVICE = "Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in.";`,
@@ -42,7 +42,7 @@ func TestOwedSaveTexts(t *testing.T) {
 	for _, lit := range jsStrings(t, "app.js", app) {
 		count[lit]++
 	}
-	for _, text := range []string{"Try again", "Close", "Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in.", " isn't responding.", " yet. Commander writes it as soon as the ", " Your changes are kept in Commander and go to the "} {
+	for _, text := range []string{"Try again", "Close", "Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in.", " isn't responding.", " yet. It goes there when the ", " Your changes are kept in Commander and go to the "} {
 		if count[text] != 1 {
 			t.Errorf("app.js says %q %d times, want once", text, count[text])
 		}
@@ -52,7 +52,7 @@ func TestOwedSaveTexts(t *testing.T) {
 			continue
 		}
 		src := page(t, name)
-		for _, text := range []string{"Your changes are kept in Commander and go to the", " yet. Commander writes it as soon as the "} {
+		for _, text := range []string{"Your changes are kept in Commander and go to the", " yet. It goes there when the "} {
 			if strings.Contains(src, text) {
 				t.Errorf("%s says %q as well", name, text)
 			}

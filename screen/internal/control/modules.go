@@ -192,7 +192,7 @@ func (s *Service) renameDevice(args json.RawMessage) (any, error) {
 		if errors.Is(err, module.ErrName) {
 			return nil, fmt.Errorf("renameDevice: %w", err)
 		}
-		return nil, errors.New("renameDevice: the reason is in the log")
+		return nil, errors.New("renameDevice: The reason is in the log.")
 	}
 	s.logf("%s named %q", s.productOf(module.ID(a.ID)), s.d.Modules.Name(module.ID(a.ID)))
 	s.queueState()

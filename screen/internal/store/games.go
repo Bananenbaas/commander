@@ -322,7 +322,7 @@ func isDefault(cfg *layout.Config, id string) bool {
 
 // noDeleteDefault refuses to delete the default profile; defaultText puts in its
 // name.
-const noDeleteDefault = "Desktop cannot be deleted."
+const noDeleteDefault = "Desktop can't be deleted."
 
 // defaultText puts the name of the default profile of cfg into a refusal that
 // speaks of Desktop, as the window does with its texts. A default profile

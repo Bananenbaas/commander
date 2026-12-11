@@ -591,9 +591,9 @@ Added texts, approved:
 - **Texts.** Only the approved ones, plus "Save", "Cancel" and "Could
   not save" as the window uses them elsewhere. Two answers can reach the
   line under Rename that have no approved words: a save of the name that
-  failed shows "Could not save: the reason is in the log", and a name the
+  failed shows "Could not save. The reason is in the log.", and a name the
   field cannot produce (over 32 characters, a control character) would
-  show "Could not save: not a name for a device: ...".
+  show "Could not save. Not a name for a device: ...".
 - **Left for phase 2 and later.** The G703's move (its calls, `Battery`
   and `Defaults` capabilities, Rename and the switch for it), `Entry`,
   `State` and `Calls` on `Instance`, moving the DisplayPad's window calls

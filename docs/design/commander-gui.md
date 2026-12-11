@@ -247,13 +247,13 @@ Switching rules (settled in the implementation, approved with this document):
   - Title.
   - Look: Commander style (a color from a palette or any color, and a
     symbol) or Custom picture (a PNG). The grid redraws as the user types.
-  - **When tapped**: a numbered list of steps: press keys, wait, start a
+  - **When pressed**: a numbered list of steps: press keys, wait, start a
     program, open a website, file or folder. **Record keys** records a key
     combination or a sequence with its pauses; **Add step** adds one by hand.
     Steps can be reordered and removed. Keys are shown as key caps, never as
     codes.
-  - Options: Hold while touched (the `hold` mode), Hold to confirm (the
-    `confirm` duration), and the lighting state the button flips, if any.
+  - Options: Hold while pressed (the `hold` mode), Hold to confirm (the
+    `confirm` duration), and the status light the button flips, if any.
   - Save, Delete.
 
 ### KB7, Lighting tab
@@ -264,7 +264,7 @@ Switching rules (settled in the implementation, approved with this document):
   - Base effect as cards: One color, Wave, Breathing, Off; with its colors
     and speed.
   - Extras with a tick: Ripple when a key is pressed; Highlight keys (pick
-    keys on the picture, one color); Key states (each a name, the key that
+    keys on the picture, one color); Status lights (each a name, the key that
     flips it, the keys it lights, a color).
 - **Advanced** opens the full layer stack: a list of layers, top first, with
   on/off and drag to reorder; the selected layer's settings drawn from its
@@ -441,7 +441,7 @@ the KB7`.
   also while the KB7 is still away after the save. A try Commander makes
   by itself shows the dialog as any work and does not turn it into this
   end. Until the save is on the KB7, its page shows the notice
-  `Not on the KB7 yet. Commander writes it as soon as the KB7 answers.`
+  `Not sent to the KB7 yet. It goes there when the KB7 responds again.`
   with **Try again**, in the bar of the notice of a changed keyboard,
   which wins when both apply. How Commander tries again is in
   `internal/supervisor` (`retryOwed`).

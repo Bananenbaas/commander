@@ -23,7 +23,7 @@ effect describes its own settings.
   1. **Base**: one color, a color wave, or breathing.
   2. **Ripple**: on each key press a ring of color runs out from that key
      over the keyboard and fades; the rest of the keyboard shows the base.
-  3. **States**: named on/off states (gear, quantum, shields) that light
+  3. **Status lights**: named on/off switches (gear, quantum, shields) that light
      chosen keys in a color while on.
   4. **Fixed keys**: chosen keys always in a fixed color (WASD), on top of
      everything.
@@ -209,21 +209,21 @@ type Spec struct {
   the ripple so they move across the board as it looks, not along the index.
 - First set: `static`, `wave`, `breathing`, `ripple`, `state`, `fixed`.
 
-### States
+### Status lights
 
 - `toggle` is a chord in the action syntax (`N`, `LAlt+N`). It matches on
   key-down of its last key when exactly its modifiers are held: `N` does not
   match LAlt+N, which in Star Citizen is usually another binding. Key-up and
   how long a key is held play no part.
-- A state flips when its toggle chord is pressed on the KB7, or when a screen
+- A status light flips when its toggle chord is pressed on the KB7, or when a screen
   button's action sends that chord.
-- A screen button may name a state: `state = "gear"`. With an action it sends
-  the action and flips the state; **without an action it flips only the
-  state** and sends nothing to the game. That is the way to bring a state
+- A screen button may name a status light: `state = "gear"`. With an action it sends
+  the action and flips the status light; **without an action it flips only the
+  status light** and sends nothing to the game. That is the way to bring a status light
   back in line with the game.
-- **States belong to their profile.** Two profiles may use the same name
+- **Status lights belong to their profile.** Two profiles may use the same name
   without sharing it. Toggle presses count only while that profile is active.
-- A state takes its `start` value (default off) when its profile is switched
+- A status light takes its `start` value (default off) when its profile is switched
   to because its program started, and when `run` starts and finds that
   program already running. Otherwise it keeps its value across switches back
   and forth.

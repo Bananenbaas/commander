@@ -431,10 +431,34 @@
     return -1;
   }
 
+  // sentences joins a lead and the reason it failed as two sentences: the
+  // lead with a full stop, then the reason with its first letter capitalized
+  // and one full stop. A closing ":", ";" or "," of the reason is dropped. Only
+  // a first word made of lowercase letters is capitalized, so a name, a path,
+  // an identifier, a number or a quote at the start keeps its case. The pages
+  // get it as api.sentences. It is the same rule as sentence.Join in Go.
+  function sentences(lead, reason) {
+    var a = String(lead).trim();
+    if (!/[.!?]$/.test(a)) {
+      a += ".";
+    }
+    var b = String(reason).trim().replace(/[:;,]+$/, "").trim();
+    if (!b) {
+      return a;
+    }
+    if (/^\p{Ll}+$/u.test(b.split(/\s+/)[0].replace(/[:,]$/, ""))) {
+      b = b.charAt(0).toUpperCase() + b.slice(1);
+    }
+    if (!/[.!?]$/.test(b)) {
+      b += ".";
+    }
+    return a + " " + b;
+  }
   // plainError turns an error from Commander into words for the user: the
-  // call names in front ("saveSettings: ") go, a plain lead comes first.
+  // call names in front ("saveSettings: ") go, a plain lead comes first, as
+  // a sentence, and the reason follows as another.
   function plainError(lead, err) {
-    return lead + ": " + plainText(err);
+    return sentences(lead, plainText(err));
   }
 
   // plainText is an error from Commander without the call names in front.
@@ -644,7 +668,7 @@
   }
 
   function owedLine(device) {
-    return "Not on the " + device + " yet. Commander writes it as soon as the " + device + " answers.";
+    return "Not sent to the " + device + " yet. It goes there when the " + device + " responds again.";
   }
 
   var TRY_AGAIN = "Try again";
@@ -1063,7 +1087,7 @@
     var cls = "dot";
     var text;
     if (!st) {
-      text = app.stateError ? "Commander did not answer" : "Connecting to Commander";
+      text = app.stateError ? "Commander not responding" : "Connecting to Commander";
     } else if (!listed("kb7")) {
       // Without the KB7 in the window: the game profile alone, as the
       // device that follows reports it, and nothing while none does.
@@ -1753,7 +1777,7 @@
   // is cut, and its title has it whole. Its nodes are made once, so a
   // redraw keeps the focus on the mark.
   var GITHUB_MARK = "M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z";
-  var UPDATE_READY = "update ready";
+  var UPDATE_READY = "update available";
   var ON_GITHUB = "Commander on GitHub";
   var foot = document.getElementById("foot");
   var footLink = el("button", "foot-link");
@@ -2608,7 +2632,7 @@
               profileMade(res.newProfile);
               return;
             }
-            app.makeError = plainError("Could not add a profile", (res && res.error) || "no answer");
+            app.makeError = "Could not add a profile: " + plainText((res && res.error) || "no answer");
             render();
           }, function (err) {
             app.making = false;
@@ -2733,7 +2757,8 @@
       }
     } else if (str(st.loadError)) {
       panel = el("div", "tabpanel");
-      panel.appendChild(el("p", "note error", "Could not show the " + what + ": could not read the configuration folder: " + st.loadError));
+      panel.appendChild(el("p", "note error", "Could not show the " + what + ". Commander could not read the configuration folder."));
+      panel.appendChild(el("p", "note error", st.loadError));
     } else if (!shownEditor || app.kb7Profile < 0) {
       panel = el("div", "tabpanel", "There are no profiles to show.");
     } else {
@@ -3536,7 +3561,7 @@
   // The texts of the log settings in the Files card, as approved for "Log
   // detail" and "Maximum log size".
   var LOG_DETAIL = "Log detail";
-  var LOG_DETAIL_NOTE = "Detailed also writes what was saved and what was sent to each device. Switch it on when something goes wrong, so the log shows what happened.";
+  var LOG_DETAIL_NOTE = "Detailed also writes what was saved and what was sent to each device. Choose it when something goes wrong, so the log shows what happened.";
   var LOG_LIMIT = "Maximum log size";
   var LOG_LIMIT_NOTE = "When the logs reach this size, Commander deletes the oldest part.";
   var LOG_NO_LIMIT = "No limit";
@@ -3903,7 +3928,7 @@
     var page = app.page;
     var out;
     if (!app.state) {
-      out = [el("p", "note error", app.stateError ? plainError("Commander did not answer", app.stateError) : "Connecting to Commander")];
+      out = [el("p", "note error", app.stateError ? plainError("Commander not responding", app.stateError) : "Connecting to Commander")];
     } else if (gameIdOf(page) !== null) {
       out = gamePage(gameIdOf(page));
     } else if (page === "settings") {
@@ -4142,7 +4167,7 @@
   if (window.CommanderProfile) {
     mixer = window.CommanderProfile.createMixer({ call: call, el: el, plainError: plainError });
     profileEd = window.CommanderProfile.create({
-      call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
+      call: call, el: el, plainError: plainError, sentences: sentences, onDirtyChange: onDirtyChange,
       whenSaved: whenSaved, onDuplicated: profileMade, onDeleted: profileGone,
       atRest: atRest
     });
@@ -4166,7 +4191,7 @@
   }
   if (window.CommanderDefaults) {
     defaultsTab =window.CommanderDefaults.create({
-      call: call, el: el, plainError: plainError,
+      call: call, el: el, plainError: plainError, sentences: sentences,
       state: function () {
         return app.state;
       },

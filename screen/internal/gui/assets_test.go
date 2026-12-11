@@ -628,10 +628,10 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 	for _, want := range []string{
 		`section("Factory reset")`,
 		"Erases everything on the KB7 and restores its factory settings: buttons, names, lighting effects, pictures and backgrounds.",
-		`btn("Factory reset the KB7", "bsmall danger", function () {`,
+		`btn(RESET_BUTTON, "bsmall danger", function () {`,
 		`"Factory reset the KB7?"`,
-		`"Everything stored on the keyboard is erased, also what other software put on it. This cannot be undone. Commander then stops using the KB7 until you restore your Commander settings."`,
-		`askOver(ASK_RESET, ASK_RESET_MORE, "Factory reset", resetBtn, function () {`,
+		`"Everything stored on the KB7 is erased, including what other software put on it. This can't be undone. Commander then stops using the KB7 until you restore your Commander settings."`,
+		`askOver(ASK_RESET, ASK_RESET_MORE, RESET_BUTTON, resetBtn, function () {`,
 		"The KB7 is on factory settings. Commander is not using it.",
 		`request("factoryReset", "Could not factory reset the KB7");`,
 		// The rest after a reset has a line of its own.
@@ -680,7 +680,7 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 func TestFactoryResetDialog(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "defaults.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"askOver(ASK_RESET, ASK_RESET_MORE, \"Factory reset\", resetBtn, function () {\n        request(\"factoryReset\", \"Could not factory reset the KB7\");\n      }, true);",
+		"askOver(ASK_RESET, ASK_RESET_MORE, RESET_BUTTON, resetBtn, function () {\n        request(\"factoryReset\", \"Could not factory reset the KB7\");\n      }, true);",
 		"askDlg.open(text, goText, opener, onGo, more, danger);",
 	} {
 		if !strings.Contains(js, want) {
@@ -1072,7 +1072,7 @@ func TestMousePageTexts(t *testing.T) {
 		"DPI up", "DPI down", "Cycle DPI",
 		"Record", "Stop", "Press the key or combination",
 		"Choose one key, with Ctrl, Shift, Alt or Win if you like.",
-		"This key cannot be stored in the mouse.",
+		"This key can't be stored in the G703.",
 		"Set outside Commander",
 		"DPI levels", "Default DPI", "Report rate",
 		"Saved to the G703. It works without Commander, on any PC.",
@@ -1464,12 +1464,12 @@ func TestLightingStageAndDock(t *testing.T) {
 		`card("lparts", "Lighting")`,
 		`card("lshows", "Shows")`,
 		`n === 1 ? "1 color" : n + " colors"`,
-		`s.states.length > 3 ? s.states.length + " key states" : stNames.join(", ")`,
+		`s.states.length > 3 ? s.states.length + " status lights" : stNames.join(", ")`,
 		`hlAll ? "Everywhere" : (hlKeys.length === 0 ? "No keys yet" : "")`,
 		// The extras keep their names, on a switch.
 		`makePart("ripple", "Ripple when a key is pressed", function () {`,
 		`makePart("highlight", "Highlight keys", function () {`,
-		`makePart("states", "Key states", function () {`,
+		`makePart("states", "Status lights", function () {`,
 		// What destroys is the small red text.
 		`smallBtn("Remove lighting", "danger")`,
 		`smallBtn("Remove", "danger")`,
@@ -1497,7 +1497,7 @@ func TestLightingStageAndDock(t *testing.T) {
 			t.Errorf("app.css lacks %q", want)
 		}
 	}
-	// The list of key states scrolls inside its card.
+	// The list of status lights scrolls inside its card.
 	list := regexp.MustCompile(`(?s)\n\.lstates \{.*?\}`).FindString(css)
 	for _, want := range []string{"overflow-y: auto;", "max-height: 300px;"} {
 		if !strings.Contains(list, want) {
@@ -1532,7 +1532,7 @@ func TestLightingAdvancedStageAndDock(t *testing.T) {
 		`fixed: "Highlight keys"`,
 		`var SETTING_LABELS = { color: "Color", colors: "Colors", toggle: "Key" };`,
 		`var SLIDER_ENDS = { speed: ["Slow", "Fast"], length: ["Short", "Long"] };`,
-		`var COLOR_NAMES = { state: "Color while the state is on" };`,
+		`var COLOR_NAMES = { state: "Color while the status light is on" };`,
 		`(flagged ? "Needs a fix" : "")`,
 		`(spec && spec.needsKeys ? "No keys yet" : "Everywhere")`,
 		// A new layer's kind is chosen on the tiles.

@@ -110,7 +110,7 @@ func commander(args []string) int {
 	}
 	if err != nil {
 		logf("cannot read the settings: %v", err)
-		messageBox("Commander cannot read its settings:\n\n"+err.Error(), windows.MB_ICONWARNING)
+		messageBox("Commander can't read its settings:\n\n"+err.Error(), windows.MB_ICONWARNING)
 		return 1
 	}
 	startLogSettings(logf)
@@ -148,7 +148,7 @@ func commander(args []string) int {
 	reg, err := newRegistry(logf)
 	if err != nil {
 		logf("not started: %v", err)
-		messageBox("Commander cannot start:\n\n"+err.Error(), windows.MB_ICONWARNING)
+		messageBox("Commander can't start:\n\n"+err.Error(), windows.MB_ICONWARNING)
 		return 1
 	}
 	// bat keeps the tooltip and the battery icon; made below, before Serve.
@@ -213,7 +213,7 @@ func commander(args []string) int {
 		if msg, ok := heldMessage(err); ok {
 			messageBox(msg, windows.MB_ICONINFORMATION)
 		} else {
-			messageBox("Commander cannot start:\n\n"+err.Error(), windows.MB_ICONWARNING)
+			messageBox("Commander can't start:\n\n"+err.Error(), windows.MB_ICONWARNING)
 		}
 		return 1
 	}
@@ -273,7 +273,7 @@ func commander(args []string) int {
 	if err != nil {
 		sup.Close()
 		logf("cannot draw the icon: %v", err)
-		messageBox("Commander cannot draw its icon:\n\n"+err.Error(), windows.MB_ICONWARNING)
+		messageBox("Commander can't draw its icon:\n\n"+err.Error(), windows.MB_ICONWARNING)
 		return 1
 	}
 
@@ -366,7 +366,7 @@ func commander(args []string) int {
 		sup.Close()
 		reg.Stop(module.StopWait)
 		logf("cannot show the tray icon: %v", err)
-		messageBox("Commander cannot show its icon in the notification area:\n\n"+err.Error(), windows.MB_ICONWARNING)
+		messageBox("Commander can't show its icon in the notification area:\n\n"+err.Error(), windows.MB_ICONWARNING)
 		return 1
 	}
 	close(trayUp)
@@ -376,7 +376,7 @@ func commander(args []string) int {
 	bat.attach(tr)
 	go reader.Run(updCtx)
 	if logErr != nil {
-		tr.Balloon(appTitle, "The log cannot be written: "+logErr.Error())
+		tr.Balloon(appTitle, "The log can't be written: "+logErr.Error())
 	}
 	if parsed.updatedFrom != "" {
 		logf("updated from %s to %s", parsed.updatedFrom, version)
@@ -551,7 +551,7 @@ func menu(sup *supervisor.Supervisor, kb7 func() (save, restore bool), reloadMod
 // toggleAutostart switches starting with Windows on or off.
 func toggleAutostart(exe, dir string, logf func(string, ...any)) {
 	if exe == "" {
-		messageBox("Start with Windows cannot be changed: Commander cannot find its own program file.", windows.MB_ICONWARNING)
+		messageBox("Start with Windows can't be changed: Commander can't find its own program file.", windows.MB_ICONWARNING)
 		return
 	}
 	on, err := autostart.Enabled(exe)
@@ -594,7 +594,7 @@ func setAutostart(exe, dir string, on bool, logf func(string, ...any)) error {
 func openPath(path string, logf func(string, ...any)) {
 	if err := shellOpen(path); err != nil {
 		logf("cannot open %s: %v", path, err)
-		messageBox("Cannot open "+path+":\n\n"+err.Error(), windows.MB_ICONWARNING)
+		messageBox("Can't open "+path+":\n\n"+err.Error(), windows.MB_ICONWARNING)
 	}
 }
 

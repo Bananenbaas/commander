@@ -5,12 +5,14 @@ package supervisor
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/device"
+	"github.com/Bananenbaas/commander/screen/internal/keyboard"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 )
 
@@ -77,7 +79,7 @@ func TestFailedSaveIsOwed(t *testing.T) {
 	if !st.Owed || !st.NoAnswer || st.SaveFails != 1 || st.SaveErr != "keyboard: waiting for the redraw request: device: timed out" {
 		t.Fatalf("state %+v, want the save owed, failed once because the KB7 did not answer", st)
 	}
-	if st.Err != "Could not save to the KB7: keyboard: waiting for the redraw request: device: timed out" {
+	if st.Err != "Could not save to the KB7. Keyboard: waiting for the redraw request: device: timed out." {
 		t.Errorf("Err = %q, want the error the tray shows, as before", st.Err)
 	}
 	if !owedOnDisk(t, s) {
@@ -90,6 +92,53 @@ func TestFailedSaveIsOwed(t *testing.T) {
 	time.Sleep(4 * testPoll)
 	if n := f.nApplies(); n != 1 {
 		t.Fatalf("%d Applies before the KB7 answered, want 1", n)
+	}
+}
+
+// TestAsSentences: the lead ends in a full stop, the reason is a sentence of
+// its own, and only a plain lowercase first word is capitalized.
+func TestAsSentences(t *testing.T) {
+	cases := []struct{ name, lead, reason, want string }{
+		{"empty reason", "Could not save", "", "Could not save."},
+		{"lead with a full stop", "Could not save.", "the disk is full", "Could not save. The disk is full."},
+		{"lead with a question mark", "Could not save?", "x y", "Could not save? X y."},
+		{"reason with a full stop", "Could not save", "the disk is full.", "Could not save. The disk is full."},
+		{"reason with an exclamation mark", "Could not save", "no way!", "Could not save. No way!"},
+		{"reason with a question mark", "Could not save", "is it plugged in?", "Could not save. Is it plugged in?"},
+		{"reason with a colon", "Could not save", "the reason:", "Could not save. The reason."},
+		{"reason with a semicolon", "Could not save", "the reason;", "Could not save. The reason."},
+		{"reason with a comma", "Could not save", "the reason,", "Could not save. The reason."},
+		{"path first", "Could not save", `C:\x\b.toml: duplicate button`, `Could not save. C:\x\b.toml: duplicate button.`},
+		{"file name first", "Could not save", "b.toml: duplicate button", "Could not save. b.toml: duplicate button."},
+		{"kb7screen first", "Could not save", "kb7screen run is running", "Could not save. kb7screen run is running."},
+		{"camelCase first", "Could not save", "saveSettings failed", "Could not save. saveSettings failed."},
+		{"quoted name first", "Could not save", `"Elite: Dangerous" is taken`, `Could not save. "Elite: Dangerous" is taken.`},
+		{"number first", "Could not save", "3 pictures failed", "Could not save. 3 pictures failed."},
+		{"lowercase word with a colon", "Could not save", "keyboard: timed out", "Could not save. Keyboard: timed out."},
+		{"lowercase word", "Could not save", "profile 2: no redraw", "Could not save. Profile 2: no redraw."},
+	}
+	for _, c := range cases {
+		if got := asSentences(c.lead, c.reason); got != c.want {
+			t.Errorf("%s: asSentences(%q, %q) = %q, want %q", c.name, c.lead, c.reason, got, c.want)
+		}
+	}
+}
+
+// A save that leaves the keyboard in upload mode is told to the tray by a flag
+// of the state, not by its text: the text is made into sentences, which
+// changes its letters.
+func TestUploadLeftOpenIsAFlag(t *testing.T) {
+	f := newFake()
+	h := newHandLoop()
+	s := startInUse(t, f, h, nil)
+	failSave(t, s, f, h, fmt.Errorf("apply: %w (frame 7 of 1065: timeout)", keyboard.ErrUploadLeftOpen))
+	st := f.last()
+	if !st.ErrUnplug || !strings.HasPrefix(st.Err, "Could not save to the KB7. Apply: ") {
+		t.Fatalf("state %+v, want ErrUnplug with the error as sentences", st)
+	}
+	failSave(t, s, f, h, errors.New("apply: profile 2: no free picture slot"))
+	if st := f.last(); st.ErrUnplug {
+		t.Fatalf("state %+v: ErrUnplug stays after another error", st)
 	}
 }
 

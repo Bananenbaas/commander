@@ -36,17 +36,17 @@ func TestTipWithBattery(t *testing.T) {
 func TestTipWithBatteryLongStatus(t *testing.T) {
 	part := " · G703 95%, charging"
 	long := strings.Repeat("the configuration cannot be loaded ", 10)
-	got := tipWith(supervisor.State{Phase: supervisor.Failed, Run: none, Err: long}, part)
+	got := tipWith(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: long}}, part)
 	if n := units(got); n != 127 {
 		t.Errorf("tip of %d units, want 127: %q", n, got)
 	}
-	if !strings.HasPrefix(got, "Commander: Error: the configuration") || !strings.HasSuffix(got, "…"+part) {
+	if !strings.HasPrefix(got, "Commander: the configuration") || !strings.HasSuffix(got, "…"+part) {
 		t.Errorf("tip %q: want the status cut with an ellipsis, then the battery", got)
 	}
 	// A status that fits with the battery is not cut.
-	prefix := "Commander: Error: "
+	prefix := "Commander: "
 	exact := strings.Repeat("x", 127-units(prefix)-units(part))
-	if got := tipWith(supervisor.State{Phase: supervisor.Failed, Run: none, Err: exact}, part); got != prefix+exact+part {
+	if got := tipWith(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: exact}}, part); got != prefix+exact+part {
 		t.Errorf("a tip of exactly 127 units was cut: %q", got)
 	}
 	// A part that leaves no room is cut with the rest.
@@ -123,7 +123,7 @@ func TestBatteryTrayOff(t *testing.T) {
 func TestBatteryTrayIcon(t *testing.T) {
 	b, f := newTestBatteryTray("g703")
 	b.attach(f)
-	want := []second{{true, "-1/false", "G703 battery: not known"}}
+	want := []second{{true, "-1/false", "G703 battery: unknown"}}
 	if !reflect.DeepEqual(f.seconds, want) {
 		t.Fatalf("seconds %+v, want %+v", f.seconds, want)
 	}
@@ -137,14 +137,14 @@ func TestBatteryTrayIcon(t *testing.T) {
 		t.Fatalf("tip %q", f.lastTip())
 	}
 	b.setLevels(levels(battery.Unknown, true))
-	want = append(want, second{true, "-1/false", "G703 battery: not known"})
+	want = append(want, second{true, "-1/false", "G703 battery: unknown"})
 	if f.lastTip() != "Commander: Profile 1" {
 		t.Fatalf("tip %q, want no battery while not known", f.lastTip())
 	}
 	b.setChoice("")
 	want = append(want, second{})
 	b.setChoice("g703")
-	want = append(want, second{true, "-1/false", "G703 battery: not known"})
+	want = append(want, second{true, "-1/false", "G703 battery: unknown"})
 	// An id that is not a device is off.
 	b.setChoice("m2")
 	want = append(want, second{})
