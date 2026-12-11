@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -200,10 +201,52 @@ func TestChangedFilesSwitchOff(t *testing.T) {
 	if err := m.SetOn("fake", true, true); err != nil {
 		t.Fatal(err)
 	}
+	// Right after the switch-on, before or after the runner reports, the
+	// switch is On and the reason for the old Off is gone.
+	if in := info(m, "fake"); !in.On || (in.Status != StatusOff && in.Status != StatusRunning) {
+		t.Errorf("right after switching on: %+v", in)
+	}
 	if got, want := store.get("fake"), fingerprintOf(t, dir); got != want {
 		t.Fatalf("record %q, want %q", got, want)
 	}
 	waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
+}
+
+// Switched on again, a plugin whose files changed reads Off, as at a first
+// switch-on, until its runner reports: no change the window is told of,
+// from the switch-on on, shows the reason it was off.
+func TestChangedFilesClearedAtSwitchOn(t *testing.T) {
+	dir := fakeDir(t, "normal", true)
+	store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
+	if err := os.WriteFile(filepath.Join(pluginDir(dir), "extra.dll"), []byte("new"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var (
+		mu    sync.Mutex
+		armed bool
+		seen  []string
+		m     *Manager
+	)
+	m, lg := start(t, dir, Options{Consent: store, OnChange: func() {
+		mu.Lock()
+		defer mu.Unlock()
+		if armed {
+			seen = append(seen, info(m, "fake").Status)
+		}
+	}})
+	waitFor(t, "the refusal", lg, func() bool { return info(m, "fake").Status == StatusChanged })
+	mu.Lock()
+	armed = true
+	mu.Unlock()
+	if err := m.SetOn("fake", true, true); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
+	mu.Lock()
+	defer mu.Unlock()
+	if len(seen) == 0 || (seen[0] != StatusOff && seen[0] != StatusRunning) || slices.Contains(seen, StatusChanged) {
+		t.Errorf("statuses from the switch-on on: %q", seen)
+	}
 }
 
 // Files changed while a plugin waits to be started again stop it for good.

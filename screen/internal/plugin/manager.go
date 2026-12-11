@@ -570,6 +570,10 @@ func (m *Manager) SetOn(id string, on, answered bool) error {
 	if !on {
 		p.status = StatusOff
 		m.logf("plugin %s: switched off", id)
+	} else if p.status == StatusChanged {
+		// Switched on again: Off, as a plugin switched on the first time,
+		// until its runner says how it goes.
+		p.status = StatusOff
 	}
 	m.mu.Unlock()
 	if wait != nil {
@@ -682,8 +686,8 @@ func (m *Manager) clear(p *plug) {
 // once starts p's program and talks to it until it ends or r is stopped.
 // It reports whether the plugin got as far as its hello. final, when not
 // "", is the status p stays in without being started again: StatusChanged
-// when its files are not the files the user allowed. Files that cannot be fingerprinted go
-// through the restart rule like a plugin that ended.
+// when its files are not the files the user allowed. Files that cannot be
+// fingerprinted go through the restart rule like a plugin that ended.
 //
 // The program starts only after its files are held (holdFiles), hashed and
 // found equal to the fingerprint allowed, and after plugin.toml is read
