@@ -90,7 +90,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   colors or more.", and the G703's note after a save ends "on any PC" in
   place of "also on another PC".
 - A save that does not reach the KB7 because it isn't responding says
-  "Saved. It goes to the KB7 when the KB7 responds again." on the screen
+  "Saved. It goes to the KB7 when you unplug the KB7 and plug it back in." on the screen
   page, and "Your changes are kept in Commander and go to the KB7 when it
   responds again." in the dialog.
 - The tray message "Check for updates was not changed" and the Setup's

@@ -118,7 +118,7 @@ This applies to all profiles.
 | Button | Save | approved |
 | While the KB7 gets it | Saving to the KB7 | approved |
 | The read failed | Could not read the screen settings of the KB7. | approved |
-| The write failed | Saved. It goes to the KB7 when the KB7 responds again. | approved |
+| The write failed | Saved. It goes to the KB7 when you unplug the KB7 and plug it back in. | approved |
 | The KB7 is not connected | Saved. It goes to the KB7 when it is connected. | approved |
 
 The general "Could not save. The KB7 did not answer. Nothing has been
