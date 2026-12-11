@@ -91,6 +91,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   same by hand, and questions and answers.
 - Help, in the sidebar after Updates and in the tray menu after Open log:
   opens the page on GitHub for a new issue in the browser.
+- The project site can count visits with a self-hosted Umami, switched on
+  by the repository variables `UMAMI_SCRIPT_URL` and `UMAMI_WEBSITE_ID`
+  (and `UMAMI_HOST_URL` when visits go elsewhere). It counts only on
+  commander.work, without the query string or the part after `#`, and not
+  when the browser asks not to be tracked. The footer then says so. Without
+  the variables the site is as before.
 
 ### Changed
 - Texts: "A wave needs at least 2 colors." in place of "A wave needs two
@@ -363,6 +369,23 @@ and the project uses [Semantic Versioning](https://semver.org/).
   Logitech LampArray Service, the battery in Commander's own icon and the
   device switches in Settings. Its G703 known issue is spelled out, as the
   release notes no longer list it.
+- The project site is in American English, like the rest of the project,
+  and writes the date in its release line month first ("December 4,
+  2026").
+- The project site shows new pictures of the window, dark and light, at
+  the top of the page: the KB7's lighting and buttons, the G703's lighting
+  and the DisplayPad's buttons, one at a time with tabs, arrows and a short
+  description each. A click opens a picture large, with a close button and
+  arrows to the next one.
+- The project site and the README say that Commander is an independent
+  open-source project, not affiliated with other products or companies
+  named Commander.
+- The README's legal notice also names Elgato and NZXT and their marks,
+  as the project site already did.
+- The legal notice on the project site and in the README also names
+  Microsoft and Windows, and the games in the examples, Star Citizen and
+  Elite Dangerous, with their makers Cloud Imperium and Frontier
+  Developments.
 
 ### Fixed
 - A picture whose file claims a huge size (for example 60000 by 60000 pixels)
