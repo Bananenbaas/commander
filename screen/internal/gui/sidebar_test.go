@@ -115,6 +115,41 @@ func TestSidebarMarkRule(t *testing.T) {
 	if strings.Contains(mod, "d.status") || strings.Contains(mod, "d.tone") {
 		t.Error("moduleMark reads the module's words")
 	}
+	// A device another program holds is a triangle with the lines its page
+	// registered, by id: the sidebar has no sentence of any device. The
+	// DisplayPad's two sentences stand once, in displaypad.js, and its banner
+	// joins the same two.
+	for _, want := range []string{
+		"var held = d.held && window.CommanderHeld ? window.CommanderHeld[str(d.id)] : null;",
+		`return { kind: "alert", lines: held };`,
+	} {
+		if !strings.Contains(mod, want) {
+			t.Errorf("moduleMark lacks %s", want)
+		}
+	}
+	if strings.Index(mod, "d.connected") > strings.Index(mod, "d.held") {
+		t.Error("moduleMark asks whether the device is held before whether it is connected")
+	}
+	for _, text := range []string{
+		"Base Camp is running and controls the DisplayPad.",
+		"Close Base Camp to use the DisplayPad here.",
+	} {
+		if got := literals(t, "displaypad.js", text); got != 1 {
+			t.Errorf("displaypad.js has the text %q %d times, want 1", text, got)
+		}
+		if got := literals(t, "app.js", text); got != 0 {
+			t.Errorf("app.js has the text %q %d times, want 0", text, got)
+		}
+	}
+	pad := strings.ReplaceAll(page(t, "displaypad.js"), "\r\n", "\n")
+	for _, want := range []string{
+		`var BASE_CAMP = BASE_CAMP_LINES.join(" ");`,
+		"window.CommanderHeld[DEVICE] = BASE_CAMP_LINES;",
+	} {
+		if !strings.Contains(pad, want) {
+			t.Errorf("displaypad.js lacks %s", want)
+		}
+	}
 	// A device row is one button with its mark and its name, and no words
 	// on the right; the state's words follow the name for a screen reader.
 	row := sidebarFunc(t, js, "deviceRow")

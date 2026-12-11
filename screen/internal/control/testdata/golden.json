@@ -707,6 +707,7 @@
         },
         {
           "connected": false,
+          "held": true,
           "id": "displaypad",
           "known": true,
           "name": "DisplayPad"

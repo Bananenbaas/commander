@@ -116,6 +116,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   edge with Tab and use the arrow keys, Home and End. A double click on the
   edge puts the usual width back. The width is kept for the next start. A
   name that does not fit is cut, and shows whole on hover.
+- The sidebar: while Base Camp has the DisplayPad, its row shows the warning
+  triangle in place of the ring, and its popover says what the DisplayPad's
+  page says.
 - Settings shows one group at a time, in tabs as on the device pages:
   General, Devices, Game profiles, Plugins, and Logging & Files. General
   holds the cards General and Theme and, under them, the card

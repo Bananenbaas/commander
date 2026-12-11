@@ -1244,10 +1244,15 @@
   }
 
   // moduleMark is a device module's mark: connected or not, with the name
-  // the sidebar shows.
+  // the sidebar shows. A device another program holds (the entry's "held")
+  // is a triangle with the lines its page registered in window.CommanderHeld.
   function moduleMark(d) {
     if (d.connected) {
       return { kind: "ok" };
+    }
+    var held = d.held && window.CommanderHeld ? window.CommanderHeld[str(d.id)] : null;
+    if (held && held.length) {
+      return { kind: "alert", lines: held };
     }
     return { kind: "off", lines: [str(d.name) + NOT_CONNECTED] };
   }

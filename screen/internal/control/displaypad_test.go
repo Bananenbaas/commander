@@ -49,14 +49,18 @@ func TestStateListsTheDisplayPad(t *testing.T) {
 	}
 	s.SetPad(displaypad.Status{Connected: true})
 	m = call(t, s, "state", "")
-	if e := padEntryOf(m); e["known"] != true || e["connected"] != true {
+	if e := padEntryOf(m); e["known"] != true || e["connected"] != true || e["held"] != nil {
 		t.Fatalf("connected: %v", e)
 	}
 	s.SetPad(displaypad.Status{BaseCamp: true})
 	m = call(t, s, "state", "")
 	p := m["displaypad"].(map[string]any)
-	if e := padEntryOf(m); e["known"] != true || e["connected"] != false || p["baseCamp"] != true || p["brightness"] != float64(-1) {
+	if e := padEntryOf(m); e["known"] != true || e["connected"] != false || e["held"] != true || p["baseCamp"] != true || p["brightness"] != float64(-1) {
 		t.Fatalf("with Base Camp: %v, %v", e, p)
+	}
+	s.SetPad(displaypad.Status{})
+	if e := padEntryOf(call(t, s, "state", "")); e["held"] != nil {
+		t.Fatalf("unplugged and free: %v", e)
 	}
 }
 

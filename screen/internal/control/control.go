@@ -710,6 +710,10 @@ type deviceInfo struct {
 	// makes.
 	Status string `json:"status,omitempty"`
 	Tone   string `json:"tone,omitempty"`
+	// Held: another program has the device and Commander cannot use it
+	// (Base Camp, for the DisplayPad). The window marks its row with the
+	// warning triangle and the words its page gives for it.
+	Held bool `json:"held,omitempty"`
 }
 
 // moduleInfo is a device module built in, for Settings and the device's
