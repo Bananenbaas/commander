@@ -1466,7 +1466,7 @@ func TestApplyIsNotFullByDefault(t *testing.T) {
 
 func TestKeepAsIsRests(t *testing.T) {
 	f := newFake()
-	f.summaryOf = "The KB7 stays as it is"
+	f.summaryOf = "The KB7 stays as it is."
 	s, dir := newSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
@@ -1479,7 +1479,7 @@ func TestKeepAsIsRests(t *testing.T) {
 	if !atRest(t, dir) {
 		t.Fatal("not at rest after keeping the keyboard as it is")
 	}
-	if st := f.last(); st.Changed || st.Err != "" || st.Note != "The KB7 stays as it is" || st.RestKind != defaults.RestAsIs {
+	if st := f.last(); st.Changed || st.Err != "" || st.Note != "The KB7 stays as it is." || st.RestKind != defaults.RestAsIs {
 		t.Fatalf("last state %+v, want Resting, kept as it is, with the summary", st)
 	}
 	if kind, err := defaults.RestKind(dir); err != nil || kind != defaults.RestAsIs {

@@ -170,8 +170,8 @@ func TestBalloonsFor(t *testing.T) {
 		// failures are Commander's, and one that got no answer raises the
 		// notice too.
 		{"factory reset done", supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true},
-			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, RestKind: defaults.RestFactory, Note: "The KB7 is on factory settings", Defaults: true},
-			[]balloon{{"Commander", "The KB7 is on factory settings"}}},
+			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, RestKind: defaults.RestFactory, Note: "The KB7 is on factory settings.", Defaults: true},
+			[]balloon{{"Commander", "The KB7 is on factory settings."}}},
 		{"factory reset did not start", supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true},
 			supervisor.State{Phase: supervisor.Running, Run: none, Err: "Could not factory reset the KB7: x", Defaults: true},
 			[]balloon{{"Commander", "Could not factory reset the KB7: x"}}},
@@ -240,8 +240,8 @@ func TestBalloonsFor(t *testing.T) {
 			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "Default settings restored on the KB7"},
 			[]balloon{{"Commander", "Default settings restored on the KB7"}}},
 		{"kept as it is", supervisor.State{Phase: supervisor.Applying, Run: none, Changed: true},
-			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "The KB7 stays as it is"},
-			[]balloon{{"Commander", "The KB7 stays as it is"}}},
+			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "The KB7 stays as it is."},
+			[]balloon{{"Commander", "The KB7 stays as it is."}}},
 		{"defaults saved again at rest", supervisor.State{Phase: supervisor.Applying, Run: none, Rest: true},
 			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "Default settings saved (factory settings)"},
 			[]balloon{{"Commander", "Default settings saved (factory settings)"}}},

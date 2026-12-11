@@ -266,7 +266,7 @@
     if (res.change === "apply" && !rest) {
       lines.push("Saving to the KB7");
     } else if (res.change === "reload") {
-      lines.push("Commander uses the new steps now");
+      lines.push("Commander uses the new steps now.");
     }
     var backups = Array.isArray(res.backups) ? res.backups : [];
     if (backups.length > 0) {

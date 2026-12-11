@@ -209,7 +209,7 @@ const reloadLimit = 15 * time.Second
 const RestNote = "Commander is not using the KB7. Nothing goes to it until you restore your Commander settings."
 
 // FactoryResetNote is State.Note after a factory reset that worked.
-const FactoryResetNote = "The KB7 is on factory settings"
+const FactoryResetNote = "The KB7 is on factory settings."
 
 // DefaultsJob is keyboard work for the defaults that the loop is stopped for.
 type DefaultsJob int
@@ -1926,7 +1926,7 @@ func (s *Supervisor) defaultsWork(ctx context.Context, job DefaultsJob, doubt bo
 		if err := save(); err != nil {
 			return "", false, fmt.Errorf("saving the ledger: %w", err)
 		}
-		return "The KB7 stays as it is", false, nil
+		return "The KB7 stays as it is.", false, nil
 	case SaveAgain:
 		kb, err := access.OpenKeyboardTraced(s.trace, "defaults")
 		if err != nil {

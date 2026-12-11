@@ -302,7 +302,7 @@ begin
   UpdatesBox.Top := AutostartBox.Top + AutostartBox.Height + ScaleY(16);
   UpdatesBox.Width := StartPage.SurfaceWidth;
   UpdatesBox.Height := ScaleY(17);
-  UpdatesBox.Caption := 'Check for updates';
+  UpdatesBox.Caption := 'Check for updates automatically';
   UpdatesBox.Parent := StartPage.Surface;
 
   Privacy := TNewStaticText.Create(StartPage);

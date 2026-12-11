@@ -387,7 +387,7 @@
     }
     var s = draft.simple;
     if (s.base === "wave" && s.colors.length < 2) {
-      out.push({ control: "base", message: "A wave needs two colors or more." });
+      out.push({ control: "base", message: "A wave needs at least 2 colors." });
     }
     if (s.highlight && keysOf(s.highlight, names || {}).length === 0) {
       out.push({ control: "highlight", message: "Pick at least one key on the picture." });
@@ -411,7 +411,7 @@
     if (res.change === "apply" && !rest) {
       lines.push("Saving to the KB7");
     } else if (res.change === "reload") {
-      lines.push("Commander shows the new lighting now");
+      lines.push("Commander shows the new lighting now.");
     }
     var backups = Array.isArray(res.backups) ? res.backups : [];
     if (backups.length > 0) {

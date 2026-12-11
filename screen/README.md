@@ -72,7 +72,7 @@ with nothing set up, and the window fills it.
   administrator rights, in `%LOCALAPPDATA%\Programs\Commander`, with a Start
   menu shortcut and an entry in Windows' apps list. The installer asks for
   the configuration folder (it offers the one in your settings when there is
-  one), Start with Windows and Check for updates. Uninstalling removes the
+  one), Start with Windows and Check for updates automatically. Uninstalling removes the
   program, its shortcut and Start with Windows when that starts the
   installed program; it asks before it deletes the
   configuration folder, and deletes Commander's own settings and logs only
@@ -96,7 +96,7 @@ commander.exe --setup "D:\path\to\config-folder" --start-with-windows on --check
 ```
 
 The folder must be a full path. Commander creates it when it is missing,
-saves it in the settings, sets Start with Windows and Check for updates
+saves it in the settings, sets Start with Windows and Check for updates automatically
 (each of these two switches is optional), writes
 what it did to the log and exits without starting Commander. It returns 1
 when something failed.
@@ -117,8 +117,8 @@ Right-click the icon for the menu:
   itself. A balloon about something that went wrong always shows.
   A save that does not reach the KB7 (it did not answer, for example
   because its own menu was open) stays in the dialog instead: "Could not
-  save to the KB7. The KB7 isn't responding. Your changes are saved in
-  Commander and will be written when the KB7 answers.", with **Try again**
+  save to the KB7. The KB7 isn't responding. Your changes are kept in
+  Commander and go to the KB7 when it responds again.", with **Try again**
   and **Close**. Commander then writes the save by itself as soon as the
   KB7 answers again: the first time it is back, and when that fails too,
   again at the earliest 1, 5 and then every 15 minutes after the last try.
@@ -131,7 +131,7 @@ Right-click the icon for the menu:
   every picture go to the KB7 again, and Commander uses it again.
 - **Start with Windows**: ticked, Commander starts when you sign in, on the
   folder it uses now.
-- **Check for updates**: ticked, Commander looks for a newer release about a
+- **Check for updates automatically**: ticked, Commander looks for a newer release about a
   minute after it starts and once a day after that. The installer asks
   about it, with the box ticked; a Commander not installed by the Setup has
   it off until you tick it. A check that fails is only written to the log.
@@ -422,7 +422,7 @@ folder holds `g703/`; its mark in the sidebar is a green dot while it is
 connected and a ring while it is not. The line
 under the heading shows the battery ("battery 100%"), except while it
 charges. What the page sets is stored in the mouse itself, in the profile
-it uses, so it works without Commander, also on another computer; nothing
+it uses, so it works without Commander, on any PC; nothing
 of it goes into the configuration folder except the default settings.
 
 - **Buttons**: for Wheel click, Back, Forward and the DPI button, a mouse
@@ -430,7 +430,7 @@ of it goes into the configuration folder except the default settings.
   Win if you like), a DPI function (DPI up, DPI down, Cycle DPI) or
   Nothing. Left click and Right click are shown but cannot be changed. A
   button set to something the page does not know, such as a macro, shows
-  "Set in other software" and keeps it unless you choose something else.
+  "Set outside Commander" and keeps it unless you choose something else.
 - **Pointer**: the DPI levels (up to five, from the values the mouse
   offers), the default DPI and the report rate.
 - **Defaults**: "Default settings: the G703 as it was before using
@@ -440,9 +440,9 @@ of it goes into the configuration folder except the default settings.
 
 Saving the page writes to the mouse at once, with a dialog "Working on the
 G703" while it works, and reads it back; then the page says "Saved to the
-G703. It works without Commander, also on another computer." While G HUB
+G703. It works without Commander, on any PC." While G HUB
 runs it controls the mouse: the page says "G HUB is running and controls
-the G703. Close G HUB to change the G703 here." and nothing can be changed.
+the G703. Close G HUB to use the G703 here." and nothing can be changed.
 If the mouse was changed outside Commander after the page read it, the
 save is refused and the page shows what the mouse holds now.
 

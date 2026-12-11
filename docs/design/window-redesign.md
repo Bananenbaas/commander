@@ -212,7 +212,7 @@ The same page: same stage, same three cards in the same places.
 - Notice strip: the Logitech service, with both of its sentences and its
   button.
 - Situation switch: "In use" and "While lying still"; beside it, while
-  lying still is chosen, "Dimmed", "Lighting of its own", "Off".
+  lying still is chosen, "Dimmed", "Separate lighting", "Off".
 - Stage: the mouse with a line from each lamp to a summary (the effect,
   its speed in words, the brightness). A click on a summary or a lamp
   selects that zone.
@@ -596,7 +596,7 @@ and is not saved. The only new text is "Idle times".
 - Lighting. A notice strip for the Logitech service on top, its two
   sentences beside its button (or the line that it is switched off). The
   tools: "In use" and "While lying still", and beside them while lying
-  still is chosen "Dimmed", "Lighting of its own", "Off". The stage shows
+  still is chosen "Dimmed", "Separate lighting", "Off". The stage shows
   the lamps of the chosen situation, each with its summary (effect, speed
   in words, brightness, joined by " · "; "Same as the logo" for a scroll
   wheel that follows it). The dock: Effect with the effects as tiles in
@@ -763,7 +763,7 @@ card keeps its heading and its controls.
 - Later the page got tabs, as the device pages have (`tabBar`): General
   (General and Theme beside each other, under them the card "Notification
   area", the battery's card with the label "Battery"), Devices, Game
-  profiles, Plugins, and Logging & Files (the card Files). Each tab's cards
+  profiles, Plugins, and Logging and files (the card Files). Each tab's cards
   stand in the grid as above.
 
 Where it differs from the text above:

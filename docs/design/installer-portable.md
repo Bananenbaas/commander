@@ -454,7 +454,7 @@ required, to buy a license. No conditions on the installers it builds.
   "Commander".
 - **Installer.** `installer/commander.iss` for Inno Setup 6.7.4, pinned in
   the workflow by URL and SHA-256. The update check sits on the Start with
-  Windows page as a second checkbox, "Check for updates", with the first
+  Windows page as a second checkbox, "Check for updates automatically", with the first
   sentence of the privacy statement and the one on the request under it;
   that page has no
   subheading. A first install ticks both boxes; a reinstall follows the Run

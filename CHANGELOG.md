@@ -93,6 +93,32 @@ and the project uses [Semantic Versioning](https://semver.org/).
   opens the page on GitHub for a new issue in the browser.
 
 ### Changed
+- Texts: "A wave needs at least 2 colors." in place of "A wave needs two
+  colors or more.", and the G703's note after a save ends "on any PC" in
+  place of "also on another PC".
+- A save that does not reach the KB7 because it isn't responding says
+  "Saved. It goes to the KB7 when you unplug the KB7 and plug it back in." on the screen
+  page, and "Your changes are kept in Commander and go to the KB7 when it
+  responds again." in the dialog.
+- The tray message "Check for updates was not changed" and the Setup's
+  checkbox read "Check for updates automatically", as the tray menu and
+  Settings do.
+- The tray menu item that switches the daily update check reads "Check for
+  updates automatically", as in Settings. The notifications read "Could not
+  check for updates" and "Could not install the update" in place of "Update
+  check failed" and "Update not installed".
+- Texts, one name for one thing: the sidebar says "No devices connected
+  yet" in place of "No devices found yet"; the KB7's profile chips say "on
+  the KB7" in place of "on the keyboard"; the G703's "Set in other
+  software" is "Set outside Commander", "Lighting of its own" is "Separate
+  lighting", and with G HUB running it says "Close G HUB to use the G703
+  here".
+- Texts: the notes "The KB7 is on factory settings", "The KB7 stays as it
+  is", "Commander uses the new steps now" and "Commander shows the new
+  lighting now" end with a full stop. The Settings tab "Logging & Files" is
+  "Logging and files". The DisplayPad's Screen tab says "12 screens" in
+  place of "twelve screens", and the G703's note after a save says "another
+  PC" in place of "another computer".
 - A failed save to the KB7 says the KB7 "isn't responding" where it said
   "did not answer".
 - Settings, Plugins: the question before a plugin is switched on opens as
@@ -137,7 +163,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   triangle in place of the ring, and its popover says what the DisplayPad's
   page says.
 - Settings shows one group at a time, in tabs as on the device pages:
-  General, Devices, Game profiles, Plugins, and Logging & Files. General
+  General, Devices, Game profiles, Plugins, and Logging and files. General
   holds the cards General and Theme and, under them, the card
   "Notification area" with the battery setting, now labeled "Battery".
   The window remembers the open tab while it stays open; with every

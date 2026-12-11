@@ -14,7 +14,7 @@ exist yet, so for now it lives in the tray menu.
 
 ## Goals
 
-- **Opt-in checking.** A menu item **Check for updates** with a tick, off by
+- **Opt-in checking.** A menu item **Check for updates automatically** with a tick, off by
   default. While ticked, Commander checks when it starts and once a day after
   that.
 - **Check now**: a menu item that checks at once, ticked or not, and says the
@@ -196,7 +196,7 @@ our own Commander and updated itself to the published `v0.1.0-beta.2`.
 | After the restart | Same path, Start with Windows unchanged, keyboard taken over, stored lighting shown on the desktop profile |
 
 Second run, `v0.1.0-beta.2` to `v0.1.0-beta.3` on our own Commander:
-ticking **Check for updates** checked at once and offered the update;
+ticking **Check for updates automatically** checked at once and offered the update;
 **clicking the "available" balloon** opened the confirmation, Yes installed
 it (SHA-256 equal to the release, `.old` removed), and **Check now** then said
 it was up to date.

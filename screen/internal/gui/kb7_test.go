@@ -15,7 +15,7 @@ var kb7ModuleTexts = []string{
 	"Switch off the KB7?",
 	"Commander stops using it, and it shows its stored lighting.",
 	"No devices switched on. Switch one on in Settings.",
-	"No devices found yet. A device shows here once it is connected.",
+	"No devices connected yet. A device shows here once it is connected.",
 	"When you change the profile on that device itself, Commander switches to the game profile that uses it, and the other devices follow.",
 	"None of the devices that are switched on has profiles of its own.",
 }

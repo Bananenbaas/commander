@@ -47,7 +47,7 @@ func TestFactoryResetRests(t *testing.T) {
 		t.Fatalf("rest marker %q, want factory", got)
 	}
 	st := f.last()
-	if FactoryResetNote != "The KB7 is on factory settings" {
+	if FactoryResetNote != "The KB7 is on factory settings." {
 		t.Errorf("FactoryResetNote = %q", FactoryResetNote)
 	}
 	if st.Note != FactoryResetNote {

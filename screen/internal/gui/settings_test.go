@@ -64,7 +64,7 @@ func TestSettingsTabs(t *testing.T) {
     { id: "devices", label: "Devices" },
     { id: "games", label: "Game profiles" },
     { id: "plugins", label: "Plugins" },
-    { id: "files", label: "Logging & Files" }
+    { id: "files", label: "Logging and files" }
   ];
 `
 	if !strings.Contains(app, tabs) {

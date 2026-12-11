@@ -938,7 +938,7 @@ New, approved on 2026-12-05:
 
 | Place | Text |
 |---|---|
-| Sidebar, devices on but none seen yet | No devices found yet. A device shows here once it is connected. |
+| Sidebar, devices on but none seen yet | No devices connected yet. A device shows here once it is connected. |
 | Status at the top, KB7 off or not seen | The game profile alone, as "Desktop"; nothing while no device follows |
 | Tray tooltip, KB7 on but never seen | Commander (and what other devices add), as when off |
 | "Follow the profile of", explanation (replaces the one naming the KB7) | When you change the profile on that device itself, Commander switches to the game profile that uses it, and the other devices follow. |

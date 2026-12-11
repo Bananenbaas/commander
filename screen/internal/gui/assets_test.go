@@ -1073,10 +1073,10 @@ func TestMousePageTexts(t *testing.T) {
 		"Record", "Stop", "Press the key or combination",
 		"Choose one key, with Ctrl, Shift, Alt or Win if you like.",
 		"This key cannot be stored in the mouse.",
-		"Set in other software",
+		"Set outside Commander",
 		"DPI levels", "Default DPI", "Report rate",
-		"Saved to the G703. It works without Commander, also on another computer.",
-		"G HUB is running and controls the G703. Close G HUB to change the G703 here.",
+		"Saved to the G703. It works without Commander, on any PC.",
+		"G HUB is running and controls the G703. Close G HUB to use the G703 here.",
 		"G703 not connected. Switch it on, or plug in its receiver.",
 		"Default settings: the G703 as it was before using Commander.",
 		"Restore default settings",
@@ -1233,7 +1233,7 @@ func TestMouseLightingTab(t *testing.T) {
 // TestMouseLightingWhileStill keeps the two parts of the G703's Lighting tab
 // as approved in docs/design/g703-lighting.md ("The lighting right after a
 // save, and while lying still"): In use over the zones, then While lying
-// still with its explanation, the choices Dimmed, Lighting of its own and
+// still with its explanation, the choices Dimmed, Separate lighting and
 // Off, Dimmed with a brightness of 1 to 100, and a lighting of its own with
 // the zones of the first part and "Same as the logo".
 func TestMouseLightingWhileStill(t *testing.T) {
@@ -1241,7 +1241,7 @@ func TestMouseLightingWhileStill(t *testing.T) {
 	for _, text := range []string{
 		"In use", "While lying still",
 		"When the G703 lies still, it switches to this lighting. When you move it, the lighting in use comes back. The G703 keeps the times itself, so they also work without Commander.",
-		"Dimmed", "Lighting of its own",
+		"Dimmed", "Separate lighting",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {
 			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
@@ -1249,7 +1249,7 @@ func TestMouseLightingWhileStill(t *testing.T) {
 	}
 	for _, want := range []string{
 		`{ kind: "dimmed", label: "Dimmed" }`,
-		`{ kind: "own", label: "Lighting of its own" }`,
+		`{ kind: "own", label: "Separate lighting" }`,
 		`{ kind: "off", label: EFFECTS[0].label }`,
 		`slider("mp:still:dim", lab.id, 1, 100, st.brightness,`,
 		`return sameLighting(a.lighting, b.lighting) && sameStill(a.still, b.still);`,
