@@ -755,7 +755,8 @@ card keeps its heading and its controls.
   same columns in both cards; the line of explanation of Devices and the
   line that no plugin was found stand over the columns. The question
   before the KB7 is switched off, and the one before a plugin is switched
-  on, stand under their switch in its column.
+  on, stood under their switch in its column. Since then both open as a
+  dialog over the window.
 - Files is over the full width, the two paths under each other. Open
   folder and Open log have the same width, so the two paths end at the
   same place.
@@ -829,12 +830,14 @@ every card of fields.
   over a line its foot: the line about pictures and "Save the KB7 as it is
   now as its default settings", with its question. The Factory reset card
   holds its question. The buttons and questions stood between and under
-  the cards.
+  the cards. Since then the three questions open as a dialog over the
+  window.
 - G703, Pointer. A card each for DPI levels, Default DPI and Report rate,
   in that order, where the tab was one card with three labels. Remove of a
   DPI level is the small red text of an action that destroys.
 - G703, Defaults. One card with its two lines, Restore default settings
-  and its question, which stood under it.
+  and its question, which stood under it. Since then the question opens
+  as a dialog over the window.
 - G703, Buttons. Checked against step 4: the stage and the card of the
   selected button are in the same language; nothing changed.
 - DisplayPad, Screen. The two cards, Brightness and Picture while the PC
@@ -853,7 +856,9 @@ Where it differs from the text above:
   too narrow at 1150 px, so it would wrap. They stand under each other.
 - The questions before Restore default settings, saving the defaults
   again and Factory reset keep their look, a box in the accent
-  color with the two answers, in the card of what they ask about.
+  color with the two answers, in the card of what they ask about. Since
+  then they open as a dialog over the window, as the delete of a game
+  profile does.
 - "Save the KB7 as it is now as its default settings" keeps the look of a
   link, as "Hide button settings" on the Buttons tab: something done
   seldom.
@@ -901,6 +906,7 @@ place in the order of the focus.
   before making a game profile the default profile is the window's banner
   with its two answers, the first the one primary button of the page, as
   the questions of the Defaults tabs. The line was as wide as the page.
+  Since then the question opens as a dialog over the window.
 - The dialogs. The delete and the Take off question are the work dialog,
   420 px wide, with the question as its heading and the answers in a row
   under it; the delete has the box that deletes the files and its line
@@ -1129,7 +1135,8 @@ again at the next release, also of the same width.
   none of them has the content for (see step 7).
 - From step 7: the questions of the Defaults tabs stay boxes in their
   card. The delete of a game profile is a dialog over the page; whether
-  these follow is a choice of its own.
+  these follow is a choice of its own. Settled: they open as a dialog
+  over the window now.
 - From step 7: while the G703's settings cannot be read, the Pointer tab
   shows nothing under the line that says so; before, it showed an empty
   card.

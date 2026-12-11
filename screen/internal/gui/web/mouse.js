@@ -106,8 +106,10 @@
   var NO_DEFAULTS = "Commander saves the default settings the first time it saves to the G703.";
   var DEFAULTS = "Default settings: the G703 as it was before using Commander.";
   var RESTORE = "Restore default settings";
-  var ASK = "Restore the default settings of the G703? The buttons, lighting and pointer settings go back to how they were before using Commander.";
-  var CANCEL = "Cancel";
+  // The question before restoring: its first sentence is the dialog's
+  // title, the one after it its body.
+  var ASK = "Restore the default settings of the G703?";
+  var ASK_MORE = "The buttons, lighting and pointer settings go back to how they were before using Commander.";
   var RESTORED = "The G703 has been restored to its default settings.";
 
   // The leads of an error, as the other pages word them.
@@ -562,7 +564,6 @@
       gen: 0, // counts reads, so an overtaken answer is ignored
       note: "", // the line after a save or a restore
       error: "", // why the last save or restore did not go through
-      asking: false, // the question before restoring shows
       view: {}, // button: the choice shown while it has no binding of that kind yet
       rec: -1, // the button a key is recorded for
       recError: {}, // button: why the last recorded chord cannot be used
@@ -1680,9 +1681,7 @@
       var row = el("div", "row sact");
       var go = btn("btn", RESTORE, "mp:restore", function () {
         if (!off) {
-          pg.asking = true;
-          draw();
-          focusKey("mp:ask:cancel");
+          askRestore(go);
         }
       });
       if (off) {
@@ -1692,35 +1691,27 @@
         go.setAttribute("aria-busy", "true");
       }
       row.appendChild(go);
-      // The button and its question stand in the card, under its lines.
+      // The button stands in the card, under its lines.
       card.appendChild(row);
-
-      if (pg.asking) {
-        var ask = el("div", "banner ask");
-        ask.setAttribute("role", "group");
-        ask.setAttribute("aria-label", RESTORE);
-        var text = el("p", "", ASK);
-        text.setAttribute("role", "alert");
-        var acts = el("div", "row");
-        var yes = btn("btn", RESTORE, "mp:ask:go", function () {
-          restore();
-        });
-        var no = btn("btn", CANCEL, "mp:ask:cancel", function () {
-          if (!writing()) {
-            pg.asking = false;
-            draw();
-            focusKey("mp:restore");
-          }
-        });
-        if (writing()) {
-          yes.setAttribute("aria-disabled", "true");
-          no.setAttribute("aria-disabled", "true");
-        }
-        add(acts, yes, no);
-        add(ask, text, acts);
-        card.appendChild(ask);
-      }
       return [box];
+    }
+
+    // askDlg is the dialog over the window that asks before restoring, made
+    // the first time it is needed; the tab stays as it is.
+    var askDlg = null;
+
+    function askRestore(back) {
+      if (!askDlg) {
+        askDlg = window.CommanderGames.askDialog(el);
+        // A redraw while it is open replaces the button that opened it, so
+        // the focus goes to the one in the page then.
+        askDlg.node.addEventListener("close", function () {
+          focusKey("mp:restore");
+        });
+      }
+      askDlg.open(ASK, RESTORE, back, function () {
+        restore();
+      }, ASK_MORE);
     }
 
     // Drawing
@@ -1797,6 +1788,22 @@
       if (key) {
         focusKey(key.replace(/["\\]/g, ""));
       }
+      followAsk();
+    }
+
+    // followAsk keeps the question before restoring in step with the page,
+    // as the box in the Defaults card was: it goes when the mouse cannot be
+    // restored now, and its first button waits while Commander writes to
+    // the mouse.
+    function followAsk() {
+      if (!askDlg || !askDlg.isOpen()) {
+        return;
+      }
+      if (!pg.info || !found() || ghub() || pg.tab !== "defaults") {
+        askDlg.close();
+        return;
+      }
+      askDlg.hold(writing());
     }
 
     // Reading
@@ -1816,7 +1823,6 @@
       }
       if (!found() || ghub()) {
         stopRecording();
-        pg.asking = false;
       }
     }
 
@@ -1942,7 +1948,6 @@
       var end = function () {
         api.setWork(false);
         pg.running = "";
-        pg.asking = false;
         draw();
         tell();
         focusKey("mp:restore");
@@ -1986,7 +1991,14 @@
       dirty: isDirty,
       save: save,
       discard: discard,
-      stopRecording: stopRecording
+      stopRecording: stopRecording,
+      // leave closes the question before restoring once the page no longer
+      // shows.
+      leave: function () {
+        if (askDlg) {
+          askDlg.close();
+        }
+      }
     };
   }
 

@@ -229,9 +229,15 @@
   }
 
   // defaultQuestion is the question asked before name becomes the default
-  // profile in place of def.
-  function defaultQuestion(name, def) {
-    return "Make " + name + " the default profile? It shows when no game runs, and " + def + " becomes an ordinary game profile.";
+  // profile: the title of the ask dialog.
+  function defaultQuestion(name) {
+    return "Make " + name + " the default profile?";
+  }
+
+  // defaultQuestionMore is what the question says after it, under the
+  // title: def is the default profile that name takes the place of.
+  function defaultQuestionMore(def) {
+    return "It shows when no game runs, and " + def + " becomes an ordinary game profile.";
   }
 
   // canBeDefault says whether the gameProfile answer res, of a page other than
@@ -314,6 +320,7 @@
     deviceRows: deviceRows,
     namedDesktop: namedDesktop,
     defaultQuestion: defaultQuestion,
+    defaultQuestionMore: defaultQuestionMore,
     canBeDefault: canBeDefault,
     saveNotes: saveNotes,
     deleteNotes: deleteNotes,
@@ -457,7 +464,8 @@
   // change. The focus then goes back to the control that opened it, which
   // reads "Put on the {device}" once the game profile is taken off. The
   // question before a plugin is switched on is the same dialog, with the
-  // sentences after its question under it, in the work dialog's note.
+  // sentences after its question under it, in the work dialog's note, and
+  // so are the window's other questions before a change.
   function createAskDialog(el) {
     dialogs += 1;
     var key = "gask-" + dialogs;
@@ -486,13 +494,25 @@
 
     // open asks text; goText is the first button's wording. onGo makes the
     // change; back gets the focus when the dialog closes. more, if given, is
-    // what the question says after it, and describes the dialog.
-    function open(text, goText, back, onGo, more) {
+    // what the question says after it, and describes the dialog. danger
+    // gives the first button the look of Delete in the delete dialog, for
+    // an action that destroys.
+    function open(text, goText, back, onGo, more, danger) {
       if (dlg.open) {
         return;
       }
       ask = { back: back, onGo: onGo };
       question.textContent = text;
+      goBtn.className = danger ? "btn danger" : "btn primary";
+      setMore(more);
+      hold(false);
+      goBtn.textContent = goText;
+      dlg.showModal();
+      cancelBtn.focus();
+    }
+
+    // setMore puts more under the question, or nothing when it is empty.
+    function setMore(more) {
       body.textContent = more || "";
       body.hidden = !more;
       if (more) {
@@ -500,9 +520,16 @@
       } else {
         dlg.removeAttribute("aria-describedby");
       }
-      goBtn.textContent = goText;
-      dlg.showModal();
-      cancelBtn.focus();
+    }
+
+    // hold disables the first button while the change cannot be made, as
+    // the page's own buttons are, and makes it usable again after.
+    function hold(off) {
+      if (off) {
+        goBtn.setAttribute("aria-disabled", "true");
+      } else {
+        goBtn.removeAttribute("aria-disabled");
+      }
     }
 
     cancelBtn.addEventListener("click", function () {
@@ -510,7 +537,7 @@
     });
     goBtn.addEventListener("click", function () {
       var a = ask;
-      if (!a) {
+      if (!a || goBtn.getAttribute("aria-disabled") === "true") {
         return;
       }
       ask = { back: a.back, onGo: null };
@@ -536,6 +563,15 @@
     return {
       node: dlg,
       open: open,
+      hold: hold,
+      setMore: setMore,
+      // close closes the dialog without a change, when the question no
+      // longer applies.
+      close: function () {
+        if (dlg.open) {
+          dlg.close();
+        }
+      },
       isOpen: function () {
         return dlg.open;
       }
@@ -565,7 +601,6 @@
       keptError: "",
       loading: "", // the id of the kept game profile being loaded
       fullAt: "", // the id of the device whose row says that all its places are in use
-      askingDefault: false, // the question before making this the default profile shows
       making: false, // the call that makes this the default profile runs
       notes: [], // lines after a save or a delete
       barError: "",
@@ -756,6 +791,27 @@
     }
 
     var askDlg = createAskDialog(el);
+    // The page's gen while the question before making this the default
+    // profile is open, -1 otherwise.
+    var defaultAsked = -1;
+    askDlg.node.addEventListener("close", function () {
+      defaultAsked = -1;
+    });
+
+    // followDefaultAsk keeps that question in step with the page, as the box
+    // under the page's buttons was: it goes with the button or the page,
+    // and its first button waits while a save, a delete or the change runs.
+    function followDefaultAsk(ready) {
+      if (defaultAsked < 0) {
+        return;
+      }
+      if (defaultAsked !== ed.gen || !ready || defaultBtn.hidden) {
+        askDlg.close();
+        return;
+      }
+      askDlg.hold(!!(ed.saving || ed.deleting || ed.making));
+    }
+
     // The other devices: plain rows in the same style, the device's
     // name and then what it does.
     var otherRows = el("div", "gdevices");
@@ -774,34 +830,12 @@
     });
     add(acts, defaultBtn, deleteBtn);
 
-    // The question before making this the default profile: the window's
-    // question, whose first button repeats the action.
-    var defaultAsk = el("div", "banner ask");
-    defaultAsk.setAttribute("role", "group");
-    defaultAsk.setAttribute("aria-label", MAKE_DEFAULT);
-    defaultAsk.hidden = true;
-    var defaultAskText = el("p", "");
-    defaultAskText.setAttribute("role", "alert");
-    var defaultAskRow = el("div", "row");
-    var defaultAskGo = btn(MAKE_DEFAULT, "btn primary", function () {
-      doDefault();
-    });
-    var defaultAskCancel = btn("Cancel", "btn", function () {
-      if (!ed.making) {
-        ed.askingDefault = false;
-        draw();
-        defaultBtn.focus();
-      }
-    });
-    add(defaultAskRow, defaultAskGo, defaultAskCancel);
-    add(defaultAsk, defaultAskText, defaultAskRow);
-
     // The question before Delete: the dialog over the page.
     var deleteDlg = createDeleteDialog(el);
     var deleteNote = el("p", "note error");
     deleteNote.hidden = true;
 
-    add(form, nameSec.node, progSec.node, devSec.node, endLine, acts, defaultAsk, deleteNote);
+    add(form, nameSec.node, progSec.node, devSec.node, endLine, acts, deleteNote);
 
     // Load a kept game profile: on the page of New, the game profiles
     // deleted with their files kept, by name. Choosing one puts it back.
@@ -1084,17 +1118,15 @@
         // Only a game profile on the KB7 can be the default profile; off it,
         // the row above offers to put it on.
         defaultBtn.hidden = !canBeDefault(ed.saved, ed.id) || typeof ed.draft.kb7 !== "number";
+        // Busy while the change it asked for runs, as the question's button
+        // was.
         if (ed.making) {
+          defaultBtn.setAttribute("aria-busy", "true");
           defaultBtn.setAttribute("aria-disabled", "true");
-          defaultAskGo.setAttribute("aria-busy", "true");
-          defaultAskGo.setAttribute("aria-disabled", "true");
         } else {
+          defaultBtn.removeAttribute("aria-busy");
           defaultBtn.removeAttribute("aria-disabled");
-          defaultAskGo.removeAttribute("aria-busy");
-          defaultAskGo.removeAttribute("aria-disabled");
         }
-        defaultAsk.hidden = !ed.askingDefault || defaultBtn.hidden;
-        setText(defaultAskText, defaultQuestion(savedName(), deskName()));
         deleteBtn.hidden = ed.desktop || ed.id === "";
         acts.hidden = defaultBtn.hidden && deleteBtn.hidden;
         if (ed.deleting) {
@@ -1104,6 +1136,7 @@
         }
         setText(deleteNote, ed.deleteNote);
       }
+      followDefaultAsk(ready);
       drawKept();
       drawBar();
       var dirty = isDirty();
@@ -1225,7 +1258,6 @@
       ed.barError = "";
       ed.fieldErrors = {};
       ed.changed = false;
-      ed.askingDefault = false;
       ed.fullAt = "";
       ed.deleteNote = "";
       ed.pickError = "";
@@ -1343,7 +1375,6 @@
       }
       ed.draft = draftOf(ed.saved);
       ed.changed = false;
-      ed.askingDefault = false;
       changed();
     }
 
@@ -1429,20 +1460,29 @@
       if (ed.saving || ed.deleting || ed.making || !ed.saved) {
         return;
       }
-      ed.askingDefault = false;
       ed.deleteNote = "";
       draw();
       deleteDlg.open(savedName(), deleteBtn, doDelete);
     }
 
+    // askDefault asks in the ask dialog before this game profile becomes the
+    // default profile; its first button repeats the action.
     function askDefault() {
       if (ed.saving || ed.deleting || ed.making) {
         return;
       }
-      ed.askingDefault = true;
       ed.barError = "";
       draw();
-      defaultAskCancel.focus();
+      var gen = ed.gen;
+      askDlg.open(defaultQuestion(savedName()), MAKE_DEFAULT, defaultBtn, function () {
+        // Only for the game profile it was asked for.
+        if (gen === ed.gen) {
+          doDefault();
+        }
+      }, defaultQuestionMore(deskName()));
+      if (askDlg.isOpen()) {
+        defaultAsked = gen;
+      }
     }
 
     // doDefault makes this game profile the default profile: after a save of what
@@ -1463,7 +1503,6 @@
         }
         if (!ok) {
           ed.making = false;
-          ed.askingDefault = false;
           draw();
           return null;
         }
@@ -1474,7 +1513,6 @@
             return;
           }
           res = res && typeof res === "object" ? res : {};
-          ed.askingDefault = false;
           if (res.ok) {
             draw();
             if (api.onSaved) {
@@ -1491,7 +1529,6 @@
       }).then(null, function (err) {
         ed.making = false;
         if (gen === ed.gen) {
-          ed.askingDefault = false;
           ed.barError = api.plainError("Could not save", err);
           draw();
         }
@@ -1556,7 +1593,14 @@
       refresh: refresh,
       dirty: isDirty,
       save: save,
-      discard: discard
+      discard: discard,
+      // leave closes the question before making this the default profile
+      // once the page no longer shows.
+      leave: function () {
+        if (defaultAsked >= 0) {
+          askDlg.close();
+        }
+      }
     };
   }
 

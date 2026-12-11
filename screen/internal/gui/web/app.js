@@ -39,7 +39,6 @@
     lost: false, // a call failed because the connection to Commander is gone
     mouseWork: false, // a call of the mouse page that writes to the mouse runs
     workSilent: "", // the line after the work dialog gave up waiting for a state
-    deviceAsk: "", // the device whose switch-off question shows in Settings
     started: false // the first state and settings answers are in
   };
 
@@ -3714,8 +3713,51 @@
   }
 
   // The question before the KB7 is switched off, as approved in
-  // docs/design/device-modules.md. The other devices have none.
-  var KB7_OFF_QUESTION = "Switch off the KB7? Commander stops using it, and it shows its stored lighting.";
+  // docs/design/device-modules.md. The other devices have none. Its first
+  // sentence is the dialog's title, the one after it its body.
+  var KB7_OFF_QUESTION = "Switch off the KB7?";
+  var KB7_OFF_QUESTION_MORE = "Commander stops using it, and it shows its stored lighting.";
+
+  // deviceAskDlg is the dialog over the window that asks the question, made
+  // the first time it is needed; the section stays as it is.
+  var deviceAskDlg = null;
+  // The data-key of the switch that opened it: a redraw while it is open
+  // replaces the switch, so the focus goes to the one in the page then.
+  var deviceAskKey = "";
+
+  function askDevice(m, back) {
+    if (!deviceAskDlg) {
+      deviceAskDlg = window.CommanderGames.askDialog(el);
+      deviceAskDlg.node.addEventListener("close", function () {
+        var key = deviceAskKey;
+        deviceAskKey = "";
+        var now = key ? document.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]') : null;
+        if (now && document.activeElement !== now) {
+          now.focus();
+        }
+      });
+    }
+    deviceAskKey = str(back.getAttribute("data-key"));
+    deviceAskDlg.open(KB7_OFF_QUESTION, "Switch off", back, function () {
+      setDevice(m, false);
+    }, KB7_OFF_QUESTION_MORE);
+  }
+
+  // followDeviceAsk keeps the question in step with the page after a
+  // redraw, as the box under the switch was: it goes once the KB7's switch
+  // is not in the page or reads Off, and Switch off waits while the switch
+  // is busy.
+  function followDeviceAsk() {
+    if (!deviceAskDlg || !deviceAskDlg.isOpen()) {
+      return;
+    }
+    var sw = deviceAskKey ? document.querySelector('[data-key="' + deviceAskKey.replace(/["\\]/g, "") + '"]') : null;
+    if (!sw || sw.getAttribute("aria-checked") !== "true") {
+      deviceAskDlg.close();
+      return;
+    }
+    deviceAskDlg.hold(sw.getAttribute("aria-busy") === "true");
+  }
 
   // setDevice switches the device module m on or off.
   function setDevice(m, on) {
@@ -3771,44 +3813,16 @@
         }
         if (m.on && m.id === "kb7") {
           delete app.notes[key];
-          app.deviceAsk = m.id;
           render();
-          var cancel = document.querySelector('[data-key="deviceAsk:cancel"]');
-          if (cancel) {
-            cancel.focus();
-          }
+          askDevice(m, sw);
           return;
         }
-        app.deviceAsk = "";
         setDevice(m, !m.on);
       });
       row.appendChild(el("span", "plugin-name", product));
       row.appendChild(sw);
       f.appendChild(row);
       f.appendChild(el("p", "note", m.on ? str(m.lead) : switchedOffLine(product)));
-      if (app.deviceAsk === m.id && m.on) {
-        var ask = el("div", "banner ask");
-        ask.setAttribute("role", "group");
-        ask.setAttribute("aria-label", product);
-        var q = el("p", "", KB7_OFF_QUESTION);
-        q.setAttribute("role", "alert");
-        var acts = el("div", "row");
-        acts.appendChild(button("deviceAsk:go", "btn primary", "Switch off", "Switch off", function () {
-          app.deviceAsk = "";
-          setDevice(m, false);
-        }));
-        acts.appendChild(button("deviceAsk:cancel", "btn", "Cancel", "Cancel", function () {
-          app.deviceAsk = "";
-          render();
-          var back = document.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]');
-          if (back) {
-            back.focus();
-          }
-        }));
-        ask.appendChild(q);
-        ask.appendChild(acts);
-        f.appendChild(ask);
-      }
       f.appendChild(noteLine(key));
       card.appendChild(f);
     });
@@ -3934,6 +3948,18 @@
     if (mousePg && out.indexOf(mousePg.node) < 0) {
       mousePg.stopRecording();
     }
+    // A question in a dialog over the window goes with the page it asks
+    // about, as a box in that page did.
+    if (mousePg && !mousePg.node.isConnected) {
+      mousePg.leave();
+    }
+    if (defaultsTab && !defaultsTab.node.isConnected) {
+      defaultsTab.leave();
+    }
+    if (game && !game.node.isConnected) {
+      game.leave();
+    }
+    followDeviceAsk();
     Object.keys(modulePgs).forEach(function (id) {
       var pg = modulePgs[id];
       if (out.indexOf(pg.node) < 0) {

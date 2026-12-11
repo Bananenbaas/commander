@@ -82,9 +82,7 @@ func TestGamePagesCards(t *testing.T) {
 		`var acts = el("div", "row gacts");`,
 		`var defaultBtn = btn(MAKE_DEFAULT, "bsmall", function () {`,
 		`var deleteBtn = btn("Delete", "bsmall danger", function () {`,
-		`var defaultAsk = el("div", "banner ask");`,
-		`var defaultAskGo = btn(MAKE_DEFAULT, "btn primary", function () {`,
-		"add(form, nameSec.node, progSec.node, devSec.node, endLine, acts, defaultAsk, deleteNote);",
+		"add(form, nameSec.node, progSec.node, devSec.node, endLine, acts, deleteNote);",
 		"add(node, bar, problem, form, keptSec.node);",
 		`r.row = el("div", "row gdevice");`,
 		"add(r.row, r.name, r.what, r.help, r.count, r.act, r.edit);",
@@ -118,7 +116,7 @@ func TestGamePagesCards(t *testing.T) {
 			t.Errorf("app.css lacks %s", want)
 		}
 	}
-	for _, gone := range []string{".gedit .banner.ask", ".gkept { gap"} {
+	for _, gone := range []string{".gedit .banner.ask", ".banner.ask", ".gkept { gap"} {
 		if strings.Contains(css, gone) {
 			t.Errorf("app.css still has %s", gone)
 		}
@@ -150,15 +148,14 @@ func TestScreenLineInItsCard(t *testing.T) {
 }
 
 // TestDefaultsCards keeps the KB7's Defaults tab two cards, each with its
-// own buttons, lines and questions in their order, and the G703's Defaults
-// tab one card with its button and question.
+// own buttons and lines in their order, and the G703's Defaults
+// tab one card with its button.
 func TestDefaultsCards(t *testing.T) {
 	js := page(t, "defaults.js")
 	for _, want := range []string{
 		"add(aboutSec.card, intro, status);",
-		"add(aboutSec.card, toRow, toAsk.box, rest, failure, foot, saveAsk.box);",
+		"add(aboutSec.card, toRow, rest, failure, foot);",
 		"add(resetSec.card, resetIntro, resetRow);",
-		"add(resetSec.card, resetAsk.box);",
 		"add(node, problem, aboutSec.node, resetSec.node);",
 	} {
 		if !strings.Contains(js, want) {
@@ -167,8 +164,7 @@ func TestDefaultsCards(t *testing.T) {
 	}
 	mouse := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"      row.appendChild(go);\n      // The button and its question stand in the card, under its lines.\n      card.appendChild(row);",
-		"        add(ask, text, acts);\n        card.appendChild(ask);",
+		"      row.appendChild(go);\n      // The button stands in the card, under its lines.\n      card.appendChild(row);\n      return [box];",
 	} {
 		if !strings.Contains(mouse, want) {
 			t.Errorf("mouse.js lacks %s", want)

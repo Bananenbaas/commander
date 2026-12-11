@@ -880,11 +880,6 @@ button.chip:hover { color: var(--text); }
 .btn[aria-busy="true"]:hover::before { background: var(--line); }
 .btn.primary[aria-busy="true"]:hover::before { background: var(--accent); }
 
-/* Banner asking about unsaved changes */
-
-.banner.ask { border-color: var(--accent); background: var(--glow); }
-.banner.ask p { margin: 0 0 12px; }
-
 /* Banner saying that the keyboard no longer has the Commander profiles, with
    the two choices. It keeps the warm look of a banner: something needs the
    user. */
@@ -2671,12 +2666,14 @@ button.chip:hover { color: var(--text); }
 .sfoot { color: var(--text-muted); }
 .sfoot > .linkbtn { margin-top: var(--s1); }
 
-.sedit .banner.ask { margin-top: var(--s3); }
-.sedit .card > .banner { max-width: none; }
-
-.sedit .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.5; }
-.sedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--line); }
-.sedit .btn.primary[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--accent); }
+/* The same look for the first button of a question in a dialog while the
+   change cannot be made. */
+.sedit .btn[aria-disabled="true"]:not([aria-busy="true"]),
+.gdialog .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.5; }
+.sedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before,
+.gdialog .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--line); }
+.sedit .btn.primary[aria-disabled="true"]:not([aria-busy="true"]):hover::before,
+.gdialog .btn.primary[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--accent); }
 
 /* The G703's page. Buttons and Lighting are built as stage and dock, as
    the KB7's Lighting tab: the picture of the mouse on the stage

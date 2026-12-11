@@ -362,16 +362,18 @@ func TestDefaultsPageTexts(t *testing.T) {
 		"Reading the default settings",
 		"Restore default settings",
 		"Commander stops using the KB7 until you restore your Commander settings.",
-		"Restore the default settings of the KB7? The buttons, names and stored lighting go back to how they were before using Commander. Pictures and backgrounds stay as they are. Commander then stops using the KB7 until you restore your Commander settings.",
-		`question("Restore default settings", "Restore default settings", "Cancel", function () {`,
+		`"Restore the default settings of the KB7?"`,
+		`"The buttons, names and stored lighting go back to how they were before using Commander. Pictures and backgrounds stay as they are. Commander then stops using the KB7 until you restore your Commander settings."`,
+		`askOver(ASK_RESTORE, ASK_RESTORE_MORE, "Restore default settings", toBtn, function () {`,
 		"The KB7 is on its default settings. Commander is not using it.",
 		"Commander is not using the KB7.",
 		"Restore Commander settings",
 		"Restores your buttons, names, lighting and pictures on the KB7.",
 		"Pictures and backgrounds are not part of the default settings.",
 		"Save the KB7 as it is now as its default settings",
-		"Save the KB7 as it is now as its default settings? The default settings saved before are kept in the configuration folder.",
-		`"Save as default settings", "Cancel", function () {`,
+		`"Save the KB7 as it is now as its default settings?"`,
+		`"The default settings saved before are kept in the configuration folder."`,
+		`"Save as default settings", saveBtn, function () {`,
 		"The KB7 has your Commander settings now.",
 		"Could not restore the default settings",
 		"Could not restore the Commander settings",
@@ -381,6 +383,58 @@ func TestDefaultsPageTexts(t *testing.T) {
 		if !strings.Contains(js, want) {
 			t.Errorf("defaults.js lacks %q", want)
 		}
+	}
+}
+
+// TestDefaultsRestoreDialog: the question before the KB7's default settings
+// are restored is the ask dialog over the window, not a block in the
+// Defaults card: its first sentence is the title, the sentences after it
+// the body. Nothing is asked of Commander until Restore default settings,
+// and the focus goes back to the tab's button when the dialog closes.
+func TestDefaultsRestoreDialog(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "defaults.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"askOver(ASK_RESTORE, ASK_RESTORE_MORE, \"Restore default settings\", toBtn, function () {\n        request(\"restoreDefaults\", \"Could not restore the default settings\");\n      });",
+		"askDlg = window.CommanderGames.askDialog(el);",
+		"askDlg.open(text, goText, opener, onGo, more",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("defaults.js lacks %s", want)
+		}
+	}
+	for _, gone := range []string{"toAsk", `ask("restore")`} {
+		if strings.Contains(js, gone) {
+			t.Errorf("defaults.js still asks in the Defaults card: %s", gone)
+		}
+	}
+	if got := strings.Count(js, `"restoreDefaults"`); got != 3 {
+		t.Errorf("defaults.js names the restoreDefaults call %d times, want 3: the request from the question and the busy mark of its button", got)
+	}
+}
+
+// TestDefaultsSaveDialog: the question before the KB7 as it is now is saved
+// as its default settings is the ask dialog over the window, not a block
+// under the card's foot: its first sentence is the title, the sentence
+// after it the body, with the sentence that the KB7 has the Commander
+// settings only when that is so. The focus goes back to the link when the
+// dialog closes.
+func TestDefaultsSaveDialog(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "defaults.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"askOver(ASK_SAVE, saveMore(), \"Save as default settings\", saveBtn, function () {\n        request(\"saveDefaultsAgain\", \"Could not save the default settings\");\n      });",
+		"var has = !flag(\"rest\") && !flag(\"changed\") && !!(sd.info && sd.info.exists);\n      return ASK_SAVE_MORE + (has ? \" \" + HAS_PROFILES : \"\");",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("defaults.js lacks %s", want)
+		}
+	}
+	for _, gone := range []string{"saveAsk", `ask("save")`} {
+		if strings.Contains(js, gone) {
+			t.Errorf("defaults.js still asks under the card's foot: %s", gone)
+		}
+	}
+	if got := strings.Count(js, `"saveDefaultsAgain"`); got != 3 {
+		t.Errorf("defaults.js names the saveDefaultsAgain call %d times, want 3: the request from the question and the busy mark of its link", got)
 	}
 }
 
@@ -575,10 +629,11 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 		`section("Factory reset")`,
 		"Erases everything on the KB7 and restores its factory settings: buttons, names, lighting effects, pictures and backgrounds.",
 		`btn("Factory reset the KB7", "bsmall danger", function () {`,
-		"Factory reset the KB7? Everything stored on the keyboard is erased, also what other software put on it. This cannot be undone. Commander then stops using the KB7 until you restore your Commander settings.",
-		`question("Factory reset the KB7", "Factory reset", "Cancel", function () {`,
+		`"Factory reset the KB7?"`,
+		`"Everything stored on the keyboard is erased, also what other software put on it. This cannot be undone. Commander then stops using the KB7 until you restore your Commander settings."`,
+		`askOver(ASK_RESET, ASK_RESET_MORE, "Factory reset", resetBtn, function () {`,
 		"The KB7 is on factory settings. Commander is not using it.",
-		`request("factoryReset", "Could not factory reset the KB7", resetBtn);`,
+		`request("factoryReset", "Could not factory reset the KB7");`,
 		// The rest after a reset has a line of its own.
 		`if (kind === "factory") {`,
 	} {
@@ -589,19 +644,12 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 	// The call is made in one place only, from the question: the button of
 	// the section opens the question and asks Commander for nothing.
 	if got := strings.Count(js, `"factoryReset"`); got != 3 {
-		t.Errorf("defaults.js names the factoryReset call %d times, want 3: the request and its two busy marks", got)
-	}
-	if !strings.Contains(js, `ask("reset");`) {
-		t.Errorf("defaults.js: the Factory reset button does not open its question")
-	}
-	// The focus goes to the button that keeps things as they are.
-	if !strings.Contains(js, "reset: resetAsk.keep") {
-		t.Errorf("defaults.js does not put the focus on Cancel")
+		t.Errorf("defaults.js names the factoryReset call %d times, want 3: the request from the question and the busy mark of its button", got)
 	}
 	// The section comes under everything else on the tab.
 	for _, want := range []string{
-		"failure, foot, saveAsk.box);",
-		"add(resetSec.card, resetAsk.box);",
+		"failure, foot);",
+		"add(resetSec.card, resetIntro, resetRow);",
 		"add(node, problem, aboutSec.node, resetSec.node);",
 	} {
 		if !strings.Contains(js, want) {
@@ -609,16 +657,55 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 		}
 	}
 	// The button is held while Commander is busy, like the others, and the
-	// guard against asking twice covers it: every request goes through
-	// request(), which refuses while blocked.
+	// guard against asking twice covers it: the question is not opened
+	// while blocked, and every request goes through request(), which
+	// refuses while blocked.
+	lf := strings.ReplaceAll(js, "\r\n", "\n")
 	for _, want := range []string{
-		"hold(resetBtn, off, false);",
-		`hold(resetAsk.go, off && now !== "factoryReset", now === "factoryReset");`,
-		"hold(resetAsk.keep, !!sd.running, false);",
-		`resetAsk.box.hidden = sd.asking !== "reset";`,
+		`hold(resetBtn, off && now !== "factoryReset", now === "factoryReset");`,
+		"function askOver(text, more, goText, opener, onGo, danger) {\n      if (blocked()) {",
+		"function request(name, lead) {\n      if (blocked()) {",
+	} {
+		if !strings.Contains(lf, want) {
+			t.Errorf("defaults.js lacks %q", want)
+		}
+	}
+}
+
+// TestFactoryResetDialog: the question before the factory reset is the ask
+// dialog over the window, not a block in the Factory reset card: its first
+// sentence is the title, the sentences after it the body, and its button
+// that goes on is red as Delete in the delete dialog. The focus starts on
+// Cancel and goes back to the card's button when the dialog closes.
+func TestFactoryResetDialog(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "defaults.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"askOver(ASK_RESET, ASK_RESET_MORE, \"Factory reset\", resetBtn, function () {\n        request(\"factoryReset\", \"Could not factory reset the KB7\");\n      }, true);",
+		"askDlg.open(text, goText, opener, onGo, more, danger);",
 	} {
 		if !strings.Contains(js, want) {
-			t.Errorf("defaults.js lacks %q", want)
+			t.Errorf("defaults.js lacks %s", want)
+		}
+	}
+	for _, gone := range []string{"resetAsk", "sd.asking", "function question(", "function keep(", `"banner ask"`} {
+		if strings.Contains(js, gone) {
+			t.Errorf("defaults.js still asks in a card: %s", gone)
+		}
+	}
+	games := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"function open(text, goText, back, onGo, more, danger) {",
+		`goBtn.className = danger ? "btn danger" : "btn primary";`,
+		`var delBtn = el("button", "btn danger", "Delete");`,
+	} {
+		if !strings.Contains(games, want) {
+			t.Errorf("games.js lacks %s", want)
+		}
+	}
+	css := page(t, "app.css")
+	for _, gone := range []string{".sedit .banner.ask", ".sedit .card > .banner"} {
+		if strings.Contains(css, gone) {
+			t.Errorf("app.css still styles the questions in the Defaults cards: %s", gone)
 		}
 	}
 }
@@ -993,7 +1080,6 @@ func TestMousePageTexts(t *testing.T) {
 		"G703 not connected. Switch it on, or plug in its receiver.",
 		"Default settings: the G703 as it was before using Commander.",
 		"Restore default settings",
-		"Cancel",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {
 			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
@@ -1009,7 +1095,8 @@ func TestMousePageOtherTexts(t *testing.T) {
 		"The G703 was changed outside Commander since you opened it. Its current settings are shown.",
 		"Could not save. The G703 did not accept the changes. Nothing has been changed.",
 		"Commander saves the default settings the first time it saves to the G703.",
-		"Restore the default settings of the G703? The buttons, lighting and pointer settings go back to how they were before using Commander.",
+		"Restore the default settings of the G703?",
+		"The buttons, lighting and pointer settings go back to how they were before using Commander.",
 		"The G703 has been restored to its default settings.",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {
@@ -1029,6 +1116,35 @@ func TestMousePageOtherTexts(t *testing.T) {
 			if strings.Contains(lit, bad) {
 				t.Errorf("mouse.js: %q holds %q", lit, bad)
 			}
+		}
+	}
+}
+
+// TestMouseRestoreDialog: the question before the G703's default settings
+// are restored is the ask dialog over the window, not a block in the
+// Defaults card: its first sentence is the title, the one after it the
+// body. Nothing is restored until Restore default settings, the question
+// goes when the mouse can no longer be restored, its first button waits
+// while Commander writes to the mouse, and the focus goes back to the
+// button when the dialog closes, also after a redraw.
+func TestMouseRestoreDialog(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
+	for _, want := range []string{
+		`var ASK = "Restore the default settings of the G703?";`,
+		`var ASK_MORE = "The buttons, lighting and pointer settings go back to how they were before using Commander.";`,
+		"if (!off) {\n          askRestore(go);\n        }",
+		"askDlg = window.CommanderGames.askDialog(el);",
+		"askDlg.node.addEventListener(\"close\", function () {\n          focusKey(\"mp:restore\");\n        });",
+		"askDlg.open(ASK, RESTORE, back, function () {\n        restore();\n      }, ASK_MORE);",
+		"if (!pg.info || !found() || ghub() || pg.tab !== \"defaults\") {\n        askDlg.close();\n        return;\n      }\n      askDlg.hold(writing());",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("mouse.js lacks %s", want)
+		}
+	}
+	for _, gone := range []string{"pg.asking", "mp:ask:", `"banner ask"`, "CANCEL"} {
+		if strings.Contains(js, gone) {
+			t.Errorf("mouse.js still asks in the Defaults card: %s", gone)
 		}
 	}
 }
@@ -1488,7 +1604,7 @@ func TestPagesLeaveTheProgressToTheDialog(t *testing.T) {
 			t.Errorf("defaults.js still has %s", bad)
 		}
 	}
-	if !strings.Contains(js, "add(aboutSec.card, toRow, toAsk.box,") {
+	if !strings.Contains(js, "add(aboutSec.card, toRow, rest,") {
 		t.Errorf("defaults.js keeps room between the card and its first button")
 	}
 	for name, lines := range map[string][2]string{

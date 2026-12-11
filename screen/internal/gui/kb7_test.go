@@ -12,7 +12,8 @@ import (
 // 2026-12-02 and 2026-12-05). The switch's label, the line under it and the
 // refusals come with the state and the setDevice answer.
 var kb7ModuleTexts = []string{
-	"Switch off the KB7? Commander stops using it, and it shows its stored lighting.",
+	"Switch off the KB7?",
+	"Commander stops using it, and it shows its stored lighting.",
 	"No devices switched on. Switch one on in Settings.",
 	"No devices found yet. A device shows here once it is connected.",
 	"When you change the profile on that device itself, Commander switches to the game profile that uses it, and the other devices follow.",
@@ -137,18 +138,38 @@ func TestActiveGameComesWithTheState(t *testing.T) {
 func TestKB7SwitchOffIsAsked(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"if (m.on && m.id === \"kb7\") {\n          delete app.notes[key];\n          app.deviceAsk = m.id;\n          render();",
-		`var cancel = document.querySelector('[data-key="deviceAsk:cancel"]');`,
-		"if (app.deviceAsk === m.id && m.on) {",
-		`var q = el("p", "", KB7_OFF_QUESTION);`,
-		"button(\"deviceAsk:go\", \"btn primary\", \"Switch off\", \"Switch off\", function () {\n          app.deviceAsk = \"\";\n          setDevice(m, false);",
-		"button(\"deviceAsk:cancel\", \"btn\", \"Cancel\", \"Cancel\", function () {\n          app.deviceAsk = \"\";\n          render();",
-		"app.deviceAsk = \"\";\n        setDevice(m, !m.on);",
+		"if (m.on && m.id === \"kb7\") {\n          delete app.notes[key];\n          render();\n          askDevice(m, sw);\n          return;\n        }\n        setDevice(m, !m.on);",
 		"setNote(key, str(res.error), true);",
-		`deviceAsk: "", // the device whose switch-off question shows in Settings`,
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
+		}
+	}
+}
+
+// TestKB7SwitchOffDialog: the question before the KB7 is switched off is
+// the ask dialog over the window, not a block under the switch: its first
+// sentence is the title, the one after it the body. The KB7 stays on until
+// Switch off, and the focus goes back to the switch when the dialog
+// closes, also when a redraw replaced the switch meanwhile.
+func TestKB7SwitchOffDialog(t *testing.T) {
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
+		`var KB7_OFF_QUESTION = "Switch off the KB7?";`,
+		`var KB7_OFF_QUESTION_MORE = "Commander stops using it, and it shows its stored lighting.";`,
+		"deviceAskDlg = window.CommanderGames.askDialog(el);",
+		"deviceAskDlg.open(KB7_OFF_QUESTION, \"Switch off\", back, function () {\n      setDevice(m, false);\n    }, KB7_OFF_QUESTION_MORE);",
+		`deviceAskKey = str(back.getAttribute("data-key"));`,
+		"deviceAskDlg.node.addEventListener(\"close\", function () {\n        var key = deviceAskKey;\n        deviceAskKey = \"\";",
+		"var now = key ? document.querySelector('[data-key=\"' + key.replace(/[\"\\\\]/g, \"\") + '\"]') : null;\n        if (now && document.activeElement !== now) {\n          now.focus();\n        }",
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	for _, gone := range []string{"deviceAsk:", "app.deviceAsk"} {
+		if strings.Contains(app, gone) {
+			t.Errorf("app.js still asks under the KB7's switch: %s", gone)
 		}
 	}
 }
