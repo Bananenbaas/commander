@@ -234,7 +234,7 @@ lighting** goes back to that.
 
 The simple view covers a base effect (One color, Wave or Breathing, or Off), an
 optional ripple when a key is pressed, keys in one color (Highlight keys,
-picked on the picture) and Key states: a name, the key or keys that flip it
+picked on the picture) and Status lights: a name, the key or keys that flip it
 (recorded like a button's keys), the keys it lights and a color. Wave and
 Breathing have a speed slider (Breathing from slow, 10 s a breath, to fast,
 1 s). Lighting the simple view cannot show (another order, other effects, an
@@ -788,7 +788,7 @@ the title only.
 | `label` | optional firmware label, at most 11 printable ASCII characters. Empty by default |
 | `action` | the steps, see below |
 | `mode` | `tap` presses the steps once; `hold` keeps one key chord down for as long as the touch lasts |
-| `state` | name of a lighting state the button flips; see Lighting. Without an `action` the button flips only the state |
+| `state` | name of a status light the button flips; see Lighting. Without an `action` the button flips only the status light |
 | `confirm` | `"hold 1s"`: the button acts only once the finger has stayed on it that long (200 ms to 5 s), so an accidental touch does nothing. Not with `mode = "hold"`, and needs an `action` |
 
 `kb7screen` uses up to 15 picture slots, so at most 15 different pictures can
@@ -1135,32 +1135,32 @@ spread = 8
 
 #### `state`
 
-Lights its keys in a color while a named on/off state is on. Needs `keys`.
+Lights its keys in a color while its status light is on. Needs `keys`.
 
 | Setting | Kind | Default | Range | Meaning |
 |---|---|---|---|---|
-| `name` | name | required | | Name of the state, unique within the profile |
-| `toggle` | chord | none | | Key chord that flips the state; without it only a screen button flips it |
-| `hold` | duration | none | 100ms to 3s | How long the toggle key must be held; the state flips when it is released. Without it the state flips as the key goes down |
+| `name` | name | required | | Name of the status light, unique within the profile |
+| `toggle` | chord | none | | Key chord that flips the status light; without it only a screen button flips it |
+| `hold` | duration | none | 100ms to 3s | How long the toggle key must be held; the status light flips when it is released. Without it the status light flips as the key goes down |
 | `start` | choice | `"off"` | `on`, `off` | Value when the profile starts |
-| `color` | color | required | | Color while the state is on |
+| `color` | color | required | | Color while the status light is on |
 | `blink` | number | 0 | 0 to 10 | Blinks per second while on; 0 is steady |
 
-### States
+### Status lights
 
-A state is an on/off switch that lights keys, for example the landing gear.
+A status light is an on/off switch that lights keys, for example the landing gear.
 It is flipped by the key chord in `toggle`, which matches when its last key
 goes down while exactly its modifiers are held (`N` does not match LAlt+N). The
 keys before the last must be modifiers, so `toggle = "A+B"` is refused. By
-default the state flips as the key goes down and how long it is held plays no
+default the status light flips as the key goes down and how long it is held plays no
 part.
 
-With `hold` the state flips only when the toggle key is released after being
+With `hold` the status light flips only when the toggle key is released after being
 held at least that long; a shorter press does nothing. The modifiers are
 checked when the key goes down. This suits a mode the game switches by holding
 a key, such as quantum travel on B (a short tap of B does something else). A
-key-up the keyboard never reported does not flip the state. A screen button
-still flips such a state at once, as it sends a tap, and switching profiles
+key-up the keyboard never reported does not flip the status light. A screen button
+still flips such a status light at once, as it sends a tap, and switching profiles
 drops a press in progress. `hold` without `toggle` is refused.
 
 ```toml
@@ -1173,10 +1173,10 @@ keys = ["B"]
 color = "#40A0FF"
 ```
 
-A button flips a state with `state = "gear"`; the name must be a `state` layer
+A button flips a status light with `state = "gear"`; the name must be a `state` layer
 of the same profile's `[light]`, or the file is refused when it is loaded. With an `action` it sends the
-action and flips the state, unless the action sends the state's own `toggle`
-chord, which flips it already. **Without an action** it flips only the state
+action and flips the status light, unless the action sends the status light's own `toggle`
+chord, which flips it already. **Without an action** it flips only the status light
 and sends nothing to the game: the way to bring the light back in line when it
 has drifted from the game.
 
@@ -1188,11 +1188,11 @@ title = "Gear"
 state = "gear"                   # no action: only the light flips
 ```
 
-States belong to their profile: two profiles may use the same name without
-sharing it, and toggle presses count only while that profile is active. A state
+Status lights belong to their profile: two profiles may use the same name without
+sharing it, and toggle presses count only while that profile is active. A status light
 takes its `start` value when its profile is switched to because its program
 started, and when `run` starts and finds that program already running;
-otherwise it keeps its value across switches back and forth. States can drift
+otherwise it keeps its value across switches back and forth. Status lights can drift
 from the game, because a key pressed on another keyboard, a binding that does
 more than one thing or a death in the game change the ship without kb7screen
 seeing it. There is no game data to correct that; use a button with only a
@@ -1200,14 +1200,14 @@ seeing it. There is no game data to correct that; use a button with only a
 
 ### Key presses
 
-The ripple and key-toggled states need to see the KB7's key presses. On
+The ripple and key-toggled status lights need to see the KB7's key presses. On
 Windows `run` reads them through Raw Input, which delivers them whatever
 program has the focus and only listens: the key still goes to the program
 unchanged. Other keyboards, and the keystrokes `run` sends itself, are not
 counted. A held key's repeats count as one press. On Linux the keyboard's
 `/dev/input/event*` node is read (see the optional udev rule above); that
 reader has not been run on a keyboard yet. Without
-key input the ripple and the key-toggled states do nothing. Key presses are used
+key input the ripple and the key-toggled status lights do nothing. Key presses are used
 in memory for the lighting and never written to disk or to the log.
 
 `kb7screen keytest` checks the key reader: it prints each key pressed on the

@@ -364,7 +364,7 @@
       var steps = Array.isArray(b.steps) ? b.steps : [];
       // A button that shows a plugin value may only tell the plugin.
       if (steps.length === 0 && !b.state && !b.plugin) {
-        bad("action", -1, "Add at least one step, or pick a lighting state.");
+        bad("action", -1, "Add at least one step, or pick a status light.");
       }
       steps.forEach(function (s, i) {
         var kind = stepKind(s);
@@ -1863,7 +1863,7 @@
       });
     });
     var stateWrap = el("div", "bstate");
-    var stateLabel = el("label", "", "Flips lighting state");
+    var stateLabel = el("label", "", "Flips status light");
     stateLabel.htmlFor = "bp-state";
     var stateIn = el("select", "binput");
     stateIn.id = "bp-state";

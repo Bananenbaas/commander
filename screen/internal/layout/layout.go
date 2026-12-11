@@ -556,14 +556,14 @@ func buildStored(rs *rawStored) (*StoredLight, error) {
 // declares; states is nil when the layout has no [light].
 func checkState(states []string, name string) error {
 	if states == nil {
-		return fieldErr("state", fmt.Errorf("state %q: the layout has no [light]", name))
+		return fieldErr("state", fmt.Errorf("status light %q: the layout has no [light]", name))
 	}
 	for _, d := range states {
 		if d == name {
 			return nil
 		}
 	}
-	return fieldErr("state", fmt.Errorf("state %q is not declared by any light layer of this layout", name))
+	return fieldErr("state", fmt.Errorf("status light %q is not declared by any light layer of this layout", name))
 }
 
 // errKB7Value refuses a KB7 button with plugin value fields: as decided on
@@ -648,7 +648,7 @@ func buildButton(dir string, rb rawButton, preview, values bool) (Button, error)
 	case "hold":
 		b.Mode = Hold
 		if len(b.Action) == 0 {
-			return b, fieldErr("mode", fmt.Errorf("hold needs an action; a button with only a state is a tap"))
+			return b, fieldErr("mode", fmt.Errorf("hold needs an action; a button with only a status light is a tap"))
 		}
 		if _, ok := b.Action[0].(action.Chord); len(b.Action) != 1 || !ok {
 			return b, fieldErr("mode", fmt.Errorf("hold needs exactly one step and it must be a key chord"))
@@ -661,7 +661,7 @@ func buildButton(dir string, rb rawButton, preview, values bool) (Button, error)
 			return b, fieldErr("confirm", fmt.Errorf("confirm cannot be used with mode \"hold\""))
 		}
 		if len(b.Action) == 0 {
-			return b, fieldErr("confirm", fmt.Errorf("confirm needs an action; a button with only a state has nothing to confirm"))
+			return b, fieldErr("confirm", fmt.Errorf("confirm needs an action; a button with only a status light has nothing to confirm"))
 		}
 		if b.Confirm, err = parseConfirm(rb.Confirm); err != nil {
 			return b, fieldErr("confirm", err)

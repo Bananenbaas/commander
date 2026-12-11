@@ -143,7 +143,7 @@ key caps. Headings, labels and card titles are in ordinary letters.
 Buttons have two ranks. The cut-corner button is for the actions that
 commit. Everything that helps (Add color, Record key, Choose symbol,
 Rename) is the small button. An action that destroys (Remove lighting,
-Delete, Remove of a layer or a key state) is a small red text at the edge
+Delete, Remove of a layer or a status light) is a small red text at the edge
 of its card, never a large button among the options.
 
 Both themes keep working; the values above are sizes, not colors.
@@ -173,8 +173,8 @@ Commander allows; the measurements are under "As built".
     effect: One color, Wave, Breathing, Off.
   - **The choice's own card**, named after it ("Wave"): its settings and
     nothing else.
-- Key states: the middle card is the list of key states with "Add key
-  state", the right card the selected one (Name, Key, Where it shows,
+- Status lights: the middle card is the list of status lights with "Add status
+  light", the right card the selected one (Name, Key, Where it shows,
   Color), with Remove in its head. The list scrolls inside its card from
   about five.
 - Dock, when Commander is not running: one card with "A still of this
@@ -200,11 +200,11 @@ The same page: same stage, same three cards in the same places.
   "Pick keys on the picture" and the keys below it or "Everywhere".
 - The same words as in Simple view: Color and Colors; Key for the key
   that flips a state; Highlight keys for the layer that lights keys in one
-  color; "Color while the state is on".
+  color; "Color while the status light is on".
 - Removed: the marks "Required", "Default" and "Use default" beside each
   field and the line of explanation from the lighting engine under each
   field. A layer that lacks a value says so on its row.
-- A layer with more settings than the card holds (Key state with Hold,
+- A layer with more settings than the card holds (Status light with Hold,
   Start and Blink; Ripple) scrolls inside its card.
 
 ### G703, Lighting
@@ -231,7 +231,7 @@ The same page: same stage, same three cards in the same places.
   color, the symbol), **When pressed** (the steps; the controls for
   moving and removing show on the selected step; the list scrolls inside
   the card from about five steps), **Options** (Hold while pressed, Hold
-  to confirm, Flips lighting state).
+  to confirm, Flips status light).
 - The pictures on the buttons are drawn by Commander as they are now.
 
 ### Settings
@@ -255,14 +255,14 @@ Every text that is not in this table stays as it is in the window today.
 | KB7 Lighting, situation switch | In use | new on the KB7 (the G703 has it) |
 | KB7 Lighting, first card | Lighting | new heading |
 | KB7 Lighting, summary of Ripple | 1 color / 3 colors | new |
-| KB7 Lighting, summary of Key states | the names, or "6 key states" from four | new |
+| KB7 Lighting, summary of Status lights | the names, or "6 status lights" from four | new |
 | KB7 Lighting, summary of a part or layer on all keys | Everywhere | existing word, new place |
 | KB7 Lighting, card when Commander is not running | Shows | new heading |
 | Advanced, beside Layers | Top first | replaces "The top layer covers the ones below it. Drag a layer, or use Up and Down, to change the order.", which becomes its tooltip |
 | Advanced, layer kind | Highlight keys | replaces "Keys in one color" |
 | Advanced, labels | Color, Colors | replace Color, Colors |
-| Advanced, key state | Key | replaces Toggle |
-| Advanced, key state | Color while the state is on | replaces "Color while on." |
+| Advanced, status light | Key | replaces Toggle |
+| Advanced, status light | Color while the status light is on | replaces "Color while on." |
 | Advanced, Length of a wave | Short, Long | new ends of the slider |
 | Advanced | (removed) Required, Default, Use default | removed |
 | Advanced, a layer that lacks a value | Needs a fix | new |
@@ -328,7 +328,7 @@ page changed.
   Check now, Refresh, Browse, Edit, Add step, Record keys, Copy to, Move
   to, Choose picture, Remove picture, Fit, Fill, Reset, Switch the service
   off. Small red text at the edge: Remove lighting, Delete (a button, a
-  game profile, a profile of the KB7), Remove (a layer, a key state), and
+  game profile, a profile of the KB7), Remove (a layer, a status light), and
   Factory reset the KB7 in its own card.
 
 Where it differs from the text above:
@@ -361,7 +361,7 @@ pages are drawn for it.
 
 Built in `web/lighting.js` and `web/app.css`. No call, no state and no file
 changed: the draft, its checks and what is saved are the code they were.
-Which situation, which part and which key state the tab shows is kept in
+Which situation, which part and which status light the tab shows is kept in
 the page and is not saved.
 
 - The tools. One row under the tabs: on the left "In use" and "When
@@ -377,12 +377,12 @@ the page and is not saved.
   The summary is the colors as dots and the effect for Base effect,
   "1 color" or "3 colors" for Ripple, the keys as key caps for Highlight
   keys ("Everywhere" when they are all keys, "No keys yet" when there are
-  none), and for Key states their names, or "6 key states" from four.
+  none), and for Status lights their names, or "6 status lights" from four.
   "Remove lighting" is at the card's foot. "Effect" holds the four choices
   as tiles, each with a bar in the colors it has or would get. The third
   card is named after the choice and holds its settings.
-- Key states. The middle card is the list, each state with its color, its
-  name and its key, and "Add key state" under it. The right card is named
+- Status lights. The middle card is the list, each status light with its color, its
+  name and its key, and "Add status light" under it. The right card is named
   after the selected state, with "Remove" in its head and Name, Key, Where
   it shows and Color under each other.
 - The dock, when Commander is not running: one card "Shows" with the two
@@ -397,12 +397,12 @@ the page and is not saved.
   with the first such part selected.
 - The height. From a window of 1100 by 950 px the tab takes the rest of
   the page's height: the dock fills it, its cards are equally high, and
-  what does not fit a card scrolls inside it, the list of key states
+  what does not fit a card scrolls inside it, the list of status lights
   first. The picture's width follows the window's height
   (`190vh - 1496px`, between 420 and 760 px): the drawing is about ten
   keys high for nineteen wide, so every pixel of its height is one the
   dock loses. In a lower window the page scrolls as a whole and the cards
-  are as high as their content, the list of key states to 300 px. In a
+  are as high as their content, the list of status lights to 300 px. In a
   window narrower than 1100 px the list of parts takes the full width and
   the cards of the selected part stand under it, two beside each other.
 
@@ -419,9 +419,9 @@ Where it differs from the text above:
   "Effect" card: their own card, named after the part, takes the room of
   both cards. It is mostly empty at the usual size.
 - "Where it shows" is the label over the keys of Highlight keys too, not
-  only of a key state, and in both cards the labels stand over their
+  only of a status light, and in both cards the labels stand over their
   control where they stood beside it.
-- Selecting another part or another key state ends a pick on the picture
+- Selecting another part or another status light ends a pick on the picture
   and a recording of a key, since their buttons are no longer in view.
 - The tools and the stage are shared with Advanced, so that the view
   switch has one place. In Advanced the situation switch shows the card
@@ -438,7 +438,7 @@ Where it differs from the text above:
 Measured, on renderings without a window (a headless browser, the page's
 own content security policy in force, a stand-in for Commander) of 24
 states: Base effect with each of its four choices, each extra selected,
-one, three and six key states, a key being recorded, picking on, all
+one, three and six status lights, a key being recorded, picking on, all
 extras off, no lighting set, both choices for when Commander is not
 running, an unsaved change, a failed save, the lines after a save, and
 Advanced.
@@ -453,10 +453,10 @@ Advanced.
 
 A card that can scroll keeps the room of its scroll bar in its padding, so
 nothing in it moves or wraps when the bar appears. At 1100 x 1000, the
-least size that fills, the card of a key state scrolls inside by 2 px.
+least size that fills, the card of a status light scrolls inside by 2 px.
 
 Nothing is wider than the page in any of them. Inside a card two things
-scroll: the list of six key states (369 of 302 px), and the card
+scroll: the list of six status lights (369 of 302 px), and the card
 "Lighting" after a failed save while the save bar shows (346 of 295 px).
 The key caps in a summary are one line and are cut at the row's end; with
 sixteen highlighted keys that happens at 1150 px.
@@ -476,7 +476,7 @@ kept in the page and is not saved.
   own.
 - Layers. A row per layer, top first, as a part of the simple view: the
   grip, the name over its summary, and the switch. The summary is the
-  colors as dots, the name of a key state, and where it shows: the keys
+  colors as dots, the name of a status light, and where it shows: the keys
   as key caps, "Everywhere", or "No keys yet" for a kind that lights only
   keys. A layer that is switched off says "Off", one that misses a value or
   has a line from Commander says "Needs a fix" in red, with a red edge.
@@ -485,7 +485,7 @@ kept in the page and is not saved.
   as its tooltip. "Add layer" and "Remove lighting" are at the foot; the
   list scrolls inside the card from about five layers.
 - Effect. The kinds as tiles, in the order One color, Highlight keys,
-  Wave, Breathing, Ripple, Key state, each with a bar in its colors. For a
+  Wave, Breathing, Ripple, Status light, each with a bar in its colors. For a
   layer that exists, its tile shows as chosen and the others are disabled
   and dimmed. Under the tiles stands "Where it shows" for the selected
   layer: "Pick keys on the picture", under it the keys or "Everywhere"
@@ -509,7 +509,7 @@ kept in the page and is not saved.
 - The words. The labels come from the names of the settings in the
   engine's declarations; the page maps `color`, `colors` and `toggle` to
   Color, Colors and Key and keeps every other name as it was. The kind
-  `fixed` is called Highlight keys. A key state's color has "Color while
+  `fixed` is called Highlight keys. A status light's color has "Color while
   the state is on" as its accessible name, as in the simple view.
 - Removed: "Required", "Default", "Use default" and the line of the engine
   under each field. The default stays in reach without them: a number
@@ -546,7 +546,7 @@ own content security policy in force, a stand-in for Commander) of 23
 states: each of the six kinds selected, adding a layer, a new Highlight
 keys layer that needs a fix with picking on, picking on a wave, nine
 layers, a lighting that does not fit the simple view, an unsaved change,
-and the simple view with a wave and with six key states.
+and the simple view with a wave and with six status lights.
 
 | Window | Page against its view | Notes |
 |---|---|---|
@@ -679,7 +679,7 @@ selected is kept in the page and is not saved.
   folder beside its field; in a narrow step they stand together under the
   field.
 - Options. Hold while pressed and Hold to confirm side by side where the
-  card allows, each with its line, then Flips lighting state.
+  card allows, each with its line, then Flips status light.
 - With nothing selected the dock holds one dashed card with "Pick a
   button, or an empty place to add one."
 - The layout. The KB7's stage stands left of the dock. Below 1400 px the
@@ -1160,7 +1160,7 @@ again at the next release, also of the same width.
   out" once it is written; picking the default's value has the same
   effect but is written to the file. Before, "Use default" removed it.
 - From step 3: the layer's card of a wave scrolls by 37 px at the usual
-  size, so Length is half under the fold; a ripple and a key state with
+  size, so Length is half under the fold; a ripple and a status light with
   all their settings scroll, as the design expects.
 - From step 3: the page was rendered, not yet used in a test build on a
   real KB7.

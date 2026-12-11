@@ -72,7 +72,7 @@ sides are saved together, and the tests.
 - Commander works the place out (`placeButton`, in `internal/control`): on
   the window's drafts, writing nothing. It leaves out the KB7's label on
   the way to the DisplayPad (the note shows once, in the editor's line above
-  the grid, until the next change), every lighting state on the DisplayPad, and a state
+  the grid, until the next change), every status light on the DisplayPad, and a status light
   the target KB7 profile does not have. A full game profile answers the
   approved error and changes nothing.
 - The other game profiles a move or copy changed are unsaved changes of

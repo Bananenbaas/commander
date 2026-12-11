@@ -253,7 +253,7 @@ Switching rules (settled in the implementation, approved with this document):
     Steps can be reordered and removed. Keys are shown as key caps, never as
     codes.
   - Options: Hold while pressed (the `hold` mode), Hold to confirm (the
-    `confirm` duration), and the lighting state the button flips, if any.
+    `confirm` duration), and the status light the button flips, if any.
   - Save, Delete.
 
 ### KB7, Lighting tab
@@ -264,7 +264,7 @@ Switching rules (settled in the implementation, approved with this document):
   - Base effect as cards: One color, Wave, Breathing, Off; with its colors
     and speed.
   - Extras with a tick: Ripple when a key is pressed; Highlight keys (pick
-    keys on the picture, one color); Key states (each a name, the key that
+    keys on the picture, one color); Status lights (each a name, the key that
     flips it, the keys it lights, a color).
 - **Advanced** opens the full layer stack: a list of layers, top first, with
   on/off and drag to reorder; the selected layer's settings drawn from its

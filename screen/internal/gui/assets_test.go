@@ -1464,12 +1464,12 @@ func TestLightingStageAndDock(t *testing.T) {
 		`card("lparts", "Lighting")`,
 		`card("lshows", "Shows")`,
 		`n === 1 ? "1 color" : n + " colors"`,
-		`s.states.length > 3 ? s.states.length + " key states" : stNames.join(", ")`,
+		`s.states.length > 3 ? s.states.length + " status lights" : stNames.join(", ")`,
 		`hlAll ? "Everywhere" : (hlKeys.length === 0 ? "No keys yet" : "")`,
 		// The extras keep their names, on a switch.
 		`makePart("ripple", "Ripple when a key is pressed", function () {`,
 		`makePart("highlight", "Highlight keys", function () {`,
-		`makePart("states", "Key states", function () {`,
+		`makePart("states", "Status lights", function () {`,
 		// What destroys is the small red text.
 		`smallBtn("Remove lighting", "danger")`,
 		`smallBtn("Remove", "danger")`,
@@ -1497,7 +1497,7 @@ func TestLightingStageAndDock(t *testing.T) {
 			t.Errorf("app.css lacks %q", want)
 		}
 	}
-	// The list of key states scrolls inside its card.
+	// The list of status lights scrolls inside its card.
 	list := regexp.MustCompile(`(?s)\n\.lstates \{.*?\}`).FindString(css)
 	for _, want := range []string{"overflow-y: auto;", "max-height: 300px;"} {
 		if !strings.Contains(list, want) {
@@ -1532,7 +1532,7 @@ func TestLightingAdvancedStageAndDock(t *testing.T) {
 		`fixed: "Highlight keys"`,
 		`var SETTING_LABELS = { color: "Color", colors: "Colors", toggle: "Key" };`,
 		`var SLIDER_ENDS = { speed: ["Slow", "Fast"], length: ["Short", "Long"] };`,
-		`var COLOR_NAMES = { state: "Color while the state is on" };`,
+		`var COLOR_NAMES = { state: "Color while the status light is on" };`,
 		`(flagged ? "Needs a fix" : "")`,
 		`(spec && spec.needsKeys ? "No keys yet" : "Everywhere")`,
 		// A new layer's kind is chosen on the tiles.
