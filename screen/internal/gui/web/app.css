@@ -2664,9 +2664,6 @@ button.chip:hover { color: var(--text); }
 .sfoot { color: var(--text-muted); }
 .sfoot > .linkbtn { margin-top: var(--s1); }
 
-.sedit .banner.ask { margin-top: var(--s3); }
-.sedit .card > .banner { max-width: none; }
-
 .sedit .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.5; }
 .sedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--line); }
 .sedit .btn.primary[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--accent); }

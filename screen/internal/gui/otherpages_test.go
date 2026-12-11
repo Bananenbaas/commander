@@ -150,7 +150,7 @@ func TestScreenLineInItsCard(t *testing.T) {
 }
 
 // TestDefaultsCards keeps the KB7's Defaults tab two cards, each with its
-// own buttons, lines and questions in their order, and the G703's Defaults
+// own buttons and lines in their order, and the G703's Defaults
 // tab one card with its button.
 func TestDefaultsCards(t *testing.T) {
 	js := page(t, "defaults.js")
@@ -158,7 +158,6 @@ func TestDefaultsCards(t *testing.T) {
 		"add(aboutSec.card, intro, status);",
 		"add(aboutSec.card, toRow, rest, failure, foot);",
 		"add(resetSec.card, resetIntro, resetRow);",
-		"add(resetSec.card, resetAsk.box);",
 		"add(node, problem, aboutSec.node, resetSec.node);",
 	} {
 		if !strings.Contains(js, want) {

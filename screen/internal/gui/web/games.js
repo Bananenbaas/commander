@@ -486,13 +486,16 @@
 
     // open asks text; goText is the first button's wording. onGo makes the
     // change; back gets the focus when the dialog closes. more, if given, is
-    // what the question says after it, and describes the dialog.
-    function open(text, goText, back, onGo, more) {
+    // what the question says after it, and describes the dialog. danger
+    // gives the first button the look of Delete in the delete dialog, for
+    // an action that destroys.
+    function open(text, goText, back, onGo, more, danger) {
       if (dlg.open) {
         return;
       }
       ask = { back: back, onGo: onGo };
       question.textContent = text;
+      goBtn.className = danger ? "btn danger" : "btn primary";
       body.textContent = more || "";
       body.hidden = !more;
       if (more) {
