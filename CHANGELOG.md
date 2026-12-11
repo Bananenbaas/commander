@@ -86,6 +86,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   opens the page on GitHub for a new issue in the browser.
 
 ### Changed
+- Texts, one name for one thing: the sidebar says "No devices connected
+  yet" in place of "No devices found yet"; the KB7's profile chips say "on
+  the KB7" in place of "on the keyboard"; the G703's "Set in other
+  software" is "Set outside Commander", "Lighting of its own" is "Separate
+  lighting", and with G HUB running it says "Close G HUB to use the G703
+  here".
 - Texts: the notes "The KB7 is on factory settings", "The KB7 stays as it
   is", "Commander uses the new steps now" and "Commander shows the new
   lighting now" end with a full stop. The Settings tab "Logging & Files" is

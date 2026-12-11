@@ -20,7 +20,7 @@ import (
 // answer.
 var mouseRefusals = map[string]string{
 	"notFound":   "G703 not connected. Switch it on, or plug in its receiver.",
-	"ghub":       "G HUB is running and controls the G703. Close G HUB to change the G703 here.",
+	"ghub":       "G HUB is running and controls the G703. Close G HUB to use the G703 here.",
 	"changed":    "The G703 was changed outside Commander since you opened it. Its current settings are shown.",
 	"unreadable": "Could not read the profile in the G703. Restore the default settings to use it here.",
 	"fixed":      "Could not save. Left click and Right click cannot be changed.",

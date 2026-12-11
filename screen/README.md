@@ -430,7 +430,7 @@ of it goes into the configuration folder except the default settings.
   Win if you like), a DPI function (DPI up, DPI down, Cycle DPI) or
   Nothing. Left click and Right click are shown but cannot be changed. A
   button set to something the page does not know, such as a macro, shows
-  "Set in other software" and keeps it unless you choose something else.
+  "Set outside Commander" and keeps it unless you choose something else.
 - **Pointer**: the DPI levels (up to five, from the values the mouse
   offers), the default DPI and the report rate.
 - **Defaults**: "Default settings: the G703 as it was before using
@@ -442,7 +442,7 @@ Saving the page writes to the mouse at once, with a dialog "Working on the
 G703" while it works, and reads it back; then the page says "Saved to the
 G703. It works without Commander, also on another PC." While G HUB
 runs it controls the mouse: the page says "G HUB is running and controls
-the G703. Close G HUB to change the G703 here." and nothing can be changed.
+the G703. Close G HUB to use the G703 here." and nothing can be changed.
 If the mouse was changed outside Commander after the page read it, the
 save is refused and the page shows what the mouse holds now.
 

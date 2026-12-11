@@ -42,7 +42,7 @@
   var PRESS = "Press the key or combination";
   var CHORD = "Choose one key, with Ctrl, Shift, Alt or Win if you like.";
   var NO_STORE = "This key cannot be stored in the mouse.";
-  var OTHER = "Set in other software";
+  var OTHER = "Set outside Commander";
   var DPI_LEVELS = "DPI levels";
   var DEFAULT_DPI = "Default DPI";
   var REPORT_RATE = "Report rate";
@@ -69,7 +69,7 @@
   var STILL_NOTE = "When the G703 lies still, it switches to this lighting. When you move it, the lighting in use comes back. The G703 keeps the times itself, so they also work without Commander.";
   var STILL_KINDS = [
     { kind: "dimmed", label: "Dimmed" },
-    { kind: "own", label: "Lighting of its own" },
+    { kind: "own", label: "Separate lighting" },
     { kind: "off", label: EFFECTS[0].label } // Off
   ];
   // The two times the mouse keeps for lying still, as approved in
@@ -98,7 +98,7 @@
   var BREATH_SLOW = 10; // seconds per breath at the slow end of the slider
   var BREATH_FAST = 1;
   var SAVED = "Saved to the G703. It works without Commander, also on another PC.";
-  var GHUB = "G HUB is running and controls the G703. Close G HUB to change the G703 here.";
+  var GHUB = "G HUB is running and controls the G703. Close G HUB to use the G703 here.";
   var NOT_FOUND = "G703 not connected. Switch it on, or plug in its receiver.";
   var UNREADABLE = "Could not read the profile in the G703. Restore the default settings to use it here.";
   var CHANGED = "The G703 was changed outside Commander since you opened it. Its current settings are shown.";

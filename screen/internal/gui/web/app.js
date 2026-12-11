@@ -1187,7 +1187,7 @@
   // The lines of the sidebar's Devices while it lists none, as approved in
   // docs/design/device-modules.md.
   var NO_DEVICES_ON = "No devices switched on. Switch one on in Settings.";
-  var NO_DEVICES_FOUND = "No devices found yet. A device shows here once it is connected.";
+  var NO_DEVICES_FOUND = "No devices connected yet. A device shows here once it is connected.";
 
   // The device marks. One rule for every device, decided from the state's
   // fields and never from its words:
@@ -2525,10 +2525,10 @@
       c.setAttribute("aria-pressed", p.number === app.kb7Profile ? "true" : "false");
       var name = str(p.name) || "Profile " + (p.number + 1);
       var n = el("span", "name", name);
-      n.title = live ? name + ", on the keyboard now" : name;
+      n.title = live ? name + ", on the KB7 now" : name;
       c.appendChild(n);
       if (live) {
-        c.appendChild(el("span", "sr-only", ", on the keyboard now"));
+        c.appendChild(el("span", "sr-only", ", on the KB7 now"));
       }
       // A button dragged from the grid onto the chip moves there.
       if (editor) {
@@ -2588,7 +2588,7 @@
     }
     if (chips.childNodes.length > 0) {
       chips.setAttribute("role", "group");
-      chips.setAttribute("aria-label", "Profiles on the keyboard");
+      chips.setAttribute("aria-label", "Profiles on the KB7");
       out.push(chips);
       if (places > 0 && gamesLogic) {
         out.push(el("p", "gcount kb7count", gamesLogic.inUseLine(inUse, places)));
