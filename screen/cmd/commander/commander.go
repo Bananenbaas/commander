@@ -81,7 +81,7 @@ func changedText(by string) string {
 
 // errNoExe means os.Executable failed, so nothing that needs the program's
 // own path can be done.
-var errNoExe = errors.New("Commander cannot find its own program file")
+var errNoExe = errors.New("Commander can't find its own program file")
 
 // errNoFolder means Commander was not told which folder to use.
 var errNoFolder = errors.New("no configuration folder")

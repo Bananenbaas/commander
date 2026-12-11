@@ -1072,7 +1072,7 @@ func TestMousePageTexts(t *testing.T) {
 		"DPI up", "DPI down", "Cycle DPI",
 		"Record", "Stop", "Press the key or combination",
 		"Choose one key, with Ctrl, Shift, Alt or Win if you like.",
-		"This key can't be stored in the mouse.",
+		"This key can't be stored in the G703.",
 		"Set outside Commander",
 		"DPI levels", "Default DPI", "Report rate",
 		"Saved to the G703. It works without Commander, on any PC.",

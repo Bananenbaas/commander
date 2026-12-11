@@ -123,6 +123,7 @@ func TestAsSentences(t *testing.T) {
 		}
 	}
 }
+
 // A save that leaves the keyboard in upload mode is told to the tray by a flag
 // of the state, not by its text: the text is made into sentences, which
 // changes its letters.

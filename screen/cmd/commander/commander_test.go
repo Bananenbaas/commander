@@ -124,6 +124,7 @@ func TestFailedText(t *testing.T) {
 		}
 	}
 }
+
 func TestBalloonsFor(t *testing.T) {
 	running := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}}
 	failed := supervisor.State{Phase: supervisor.Failed, Run: none, Err: "bad layout"}
