@@ -105,7 +105,7 @@ its status and its last log line.
 | Settings heading | Plugins |
 | No plugins | No plugins found. A plugin is a folder in plugins\ in the configuration folder. |
 | Switch | On / Off |
-| Status | Running, Stopped, Off, Could not start: the reason is in the log. |
+| Status | Running, Stopped, Off, Could not start. The reason is in the log. |
 | Question when switching on | Switch on the plugin "<name>"? It is a program that runs on this PC with your rights, started by Commander. Only switch on plugins you trust. |
 | Question buttons | Switch on, Cancel |
 | Editor choice | Shows: Title / Plugin value |
@@ -148,7 +148,7 @@ fake plugin program that the tests start).
   are dropped with one log line.
 - **Restart rule**: after an exit or bad output the plugin waits 5 s and is
   started again, at most 3 times in 5 minutes; then it stays Stopped, or
-  "Could not start: the reason is in the log." when it never sent its
+  "Could not start. The reason is in the log." when it never sent its
   hello. Switching it off and on starts it again. Values and signals are
   dropped while it does not run, so buttons show `-` and signals are off.
 - **Buttons.** The files of `displaypad/` keep `plugin`, `plugin_value`

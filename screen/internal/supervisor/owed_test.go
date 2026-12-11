@@ -77,7 +77,7 @@ func TestFailedSaveIsOwed(t *testing.T) {
 	if !st.Owed || !st.NoAnswer || st.SaveFails != 1 || st.SaveErr != "keyboard: waiting for the redraw request: device: timed out" {
 		t.Fatalf("state %+v, want the save owed, failed once because the KB7 did not answer", st)
 	}
-	if st.Err != "Could not save to the KB7: keyboard: waiting for the redraw request: device: timed out" {
+	if st.Err != "Could not save to the KB7. Keyboard: waiting for the redraw request: device: timed out." {
 		t.Errorf("Err = %q, want the error the tray shows, as before", st.Err)
 	}
 	if !owedOnDisk(t, s) {

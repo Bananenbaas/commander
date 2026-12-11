@@ -62,6 +62,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/Bananenbaas/commander/screen/internal/access"
 	"github.com/Bananenbaas/commander/screen/internal/action"
@@ -1294,7 +1296,7 @@ func (s *Supervisor) reload(ctx context.Context) {
 		if s.cur != nil {
 			s.logf("Could not reload the configuration. The previous one stays: %s", msg)
 			s.update(func(st *State) bool {
-				st.Err = "Could not reload the configuration. The previous one stays: " + msg
+				st.Err = asSentences("Could not reload the configuration. The previous one stays", msg)
 				return true
 			})
 			return
@@ -1424,7 +1426,7 @@ func (s *Supervisor) loopEnded(ctx context.Context, err error) {
 func (s *Supervisor) startApply(ctx context.Context, o op) {
 	cfg, err := s.load(s.dir)
 	if err != nil {
-		msg := "Could not save to the KB7: " + oneLine(err)
+		msg := asSentences("Could not save to the KB7", oneLine(err))
 		s.logf("%s", msg)
 		s.update(func(st *State) bool { st.Err = msg; return true })
 		return
@@ -1436,7 +1438,7 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 			return
 		}
 		if err := defaults.SetRest(s.dir, ""); err != nil {
-			msg := "Commander is still not using the KB7: " + oneLine(err)
+			msg := asSentences("Commander is still not using the KB7", oneLine(err))
 			s.logf("%s", msg)
 			s.update(func(st *State) bool { st.Err = msg; return true })
 			return
@@ -1505,7 +1507,7 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 		s.logf("apply: %s", r.summary)
 	}
 	if r.err != nil {
-		errMsg = "Could not save to the KB7: " + oneLine(r.err)
+		errMsg = asSentences("Could not save to the KB7", oneLine(r.err))
 		s.logf("%s", errMsg)
 	}
 	if r.err == nil {
@@ -1649,12 +1651,12 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 	switch {
 	case r.err != nil:
 		lead := map[DefaultsJob]string{
-			WriteBack: "Could not restore the default settings: ",
-			Keep:      "Commander still uses the KB7: ",
-			SaveAgain: "Could not save the default settings: ",
-			Reset:     "Could not factory reset the KB7: ",
+			WriteBack: "Could not restore the default settings",
+			Keep:      "Commander still uses the KB7",
+			SaveAgain: "Could not save the default settings",
+			Reset:     "Could not factory reset the KB7",
 		}[job]
-		errMsg = lead + oneLine(r.err)
+		errMsg = asSentences(lead, oneLine(r.err))
 		if job == Reset && r.began {
 			// The reason is for the log only.
 			s.logf("The factory reset was sent, but the KB7 did not answer afterward: %s", oneLine(r.err))
@@ -1663,7 +1665,7 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 	case job != SaveAgain:
 		if err := defaults.SetRest(s.dir, kind); err != nil {
 			r.err = err
-			errMsg = "Could not record that Commander stops using the KB7, so it still uses it: " + oneLine(err)
+			errMsg = asSentences("Could not record that Commander stops using the KB7, so it still uses it", oneLine(err))
 		} else {
 			s.restErr = ""
 		}
@@ -1704,6 +1706,29 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 		errMsg = r.prev.Err
 	}
 	s.set(State{Phase: r.prev.Phase, Run: noStatus, Err: errMsg, Note: r.summary, Defaults: true})
+}
+
+// asSentences joins a lead and the reason it failed as two sentences: the
+// lead with a full stop, then the reason, capitalized and with one full
+// stop.
+func asSentences(lead, reason string) string {
+	lead = strings.TrimSpace(lead)
+	if !strings.HasSuffix(lead, ".") {
+		lead += "."
+	}
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		return lead
+	}
+	// A file name or path at the start keeps its case.
+	if first, _, _ := strings.Cut(reason, " "); !strings.ContainsAny(first, "./\\_") {
+		r, n := utf8.DecodeRuneInString(reason)
+		reason = string(unicode.ToUpper(r)) + reason[n:]
+	}
+	if !strings.HasSuffix(reason, ".") && !strings.HasSuffix(reason, "!") && !strings.HasSuffix(reason, "?") {
+		reason += "."
+	}
+	return lead + " " + reason
 }
 
 // oneLine returns err's text on one line, for the user: the profiles that

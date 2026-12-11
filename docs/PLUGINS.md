@@ -236,7 +236,7 @@ logged, and started again after 5 s, at most 3 times in 5 minutes. After
 that it stays stopped until the user switches it off and on. Its values
 and signals are gone while it does not run.
 
-Settings shows the status: Running, Stopped, Off, or "Could not start: the
+Settings shows the status: Running, Stopped, Off, or "Could not start. The
 reason is in the log." when it never got as far as its hello (a program
 that is missing or exits at once).
 

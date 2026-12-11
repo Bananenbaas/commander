@@ -431,10 +431,31 @@
     return -1;
   }
 
+  // sentences joins a lead and a reason as two sentences: the lead with a
+  // full stop, then the reason, capitalized and with one full stop. A file
+  // name or path at the start of the reason keeps its case.
+  function sentences(lead, reason) {
+    var a = String(lead).trim();
+    if (!/[.!?]$/.test(a)) {
+      a += ".";
+    }
+    var b = String(reason).trim();
+    if (!b) {
+      return a;
+    }
+    if (!/[.\/\\_]/.test(b.split(" ")[0])) {
+      b = b.charAt(0).toUpperCase() + b.slice(1);
+    }
+    if (!/[.!?]$/.test(b)) {
+      b += ".";
+    }
+    return a + " " + b;
+  }
   // plainError turns an error from Commander into words for the user: the
-  // call names in front ("saveSettings: ") go, a plain lead comes first.
+  // call names in front ("saveSettings: ") go, a plain lead comes first, as
+  // a sentence, and the reason follows as another.
   function plainError(lead, err) {
-    return lead + ": " + plainText(err);
+    return sentences(lead, plainText(err));
   }
 
   // plainText is an error from Commander without the call names in front.
@@ -2608,7 +2629,7 @@
               profileMade(res.newProfile);
               return;
             }
-            app.makeError = plainError("Could not add a profile", (res && res.error) || "no answer");
+            app.makeError = "Could not add a profile: " + plainText((res && res.error) || "no answer");
             render();
           }, function (err) {
             app.making = false;
@@ -2733,7 +2754,8 @@
       }
     } else if (str(st.loadError)) {
       panel = el("div", "tabpanel");
-      panel.appendChild(el("p", "note error", "Could not show the " + what + ": could not read the configuration folder: " + st.loadError));
+      panel.appendChild(el("p", "note error", "Could not show the " + what + ". Commander could not read the configuration folder."));
+      panel.appendChild(el("p", "note error", st.loadError));
     } else if (!shownEditor || app.kb7Profile < 0) {
       panel = el("div", "tabpanel", "There are no profiles to show.");
     } else {

@@ -1260,7 +1260,7 @@ func TestRestoreDefaultsFailureKeepsCommanderOn(t *testing.T) {
 		t.Fatal("at rest after restoring the defaults failed")
 	}
 	st := f.last()
-	if st.Err != "Could not restore the default settings: profile 2: no redraw" || !st.Changed || st.Rest {
+	if st.Err != "Could not restore the default settings. Profile 2: no redraw." || !st.Changed || st.Rest {
 		t.Fatalf("last state %+v, want Running with the failure and Changed", st)
 	}
 	f.mu.Lock()
@@ -1287,7 +1287,7 @@ func TestRestoreDefaultsAtRestRunsAgain(t *testing.T) {
 	f.set(func() { f.defaultsErr = errors.New("profile 2: no redraw") })
 	s.RestoreDefaults()
 	eventually(t, "the failure", func() bool { return f.last().Err != "" })
-	if st := f.last(); st.Phase != Resting || !st.Rest || !strings.Contains(st.Err, "profile 2") {
+	if st := f.last(); st.Phase != Resting || !st.Rest || !strings.Contains(st.Err, "rofile 2") {
 		t.Fatalf("state %+v, want Resting with the failure", st)
 	}
 	if !atRest(t, dir) || f.nStarts() != 0 {
@@ -1336,7 +1336,7 @@ func TestPutProfilesBackFailureRaisesTheNotice(t *testing.T) {
 	if atRest(t, dir) {
 		t.Fatal("still at rest after putting the profiles back")
 	}
-	if st := f.last(); !st.Changed || st.Rest || st.Err != "Could not save to the KB7: SwarmII.exe is running; close it first" {
+	if st := f.last(); !st.Changed || st.Rest || st.Err != "Could not save to the KB7. SwarmII.exe is running; close it first." {
 		t.Fatalf("last state %+v, want Running with the failure and Changed", st)
 	}
 }
@@ -1624,7 +1624,7 @@ func TestRestoreDefaultsFailureWithoutALoop(t *testing.T) {
 	serve(t, s)
 	eventually(t, "Failed", func() bool { return f.last().Phase == Failed })
 	s.RestoreDefaults()
-	eventually(t, "the failure", func() bool { return strings.Contains(f.last().Err, "profile 2") })
+	eventually(t, "the failure", func() bool { return strings.Contains(f.last().Err, "rofile 2") })
 	if st := f.last(); st.Phase != Failed || !st.Changed {
 		t.Fatalf("last state %+v, want Failed with the failure and Changed", st)
 	}
@@ -2251,7 +2251,7 @@ func TestRestoreDefaultsFailureBeforeAnyWriteRaisesNoNotice(t *testing.T) {
 		eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
 		eventually(t, "Running", func() bool { return f.last().Phase == Running })
 		st := f.last()
-		if st.Err != "Could not restore the default settings: SwarmII.exe is running; close it first" || st.Changed || st.ChangedBy != "" || st.Rest {
+		if st.Err != "Could not restore the default settings. SwarmII.exe is running; close it first." || st.Changed || st.ChangedBy != "" || st.Rest {
 			t.Fatalf("last state %+v, want Running with the failure and no notice", st)
 		}
 		if got := changedMarker(t, dir); got != "" {

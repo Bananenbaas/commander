@@ -207,7 +207,7 @@
         ed.saving = null;
         res = res && typeof res === "object" ? res : {};
         if (!res.ok) {
-          ed.error = "Could not save: " + (str(res.error) || "Commander did not say why");
+          ed.error = api.plainError("Could not save", str(res.error) || "Commander did not say why");
           draw();
           return false;
         }

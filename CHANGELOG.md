@@ -133,6 +133,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   configuration, then choose Reload configuration." The window says
   "Commander not responding", and a factory reset that the KB7 does not
   answer to says "The factory reset was sent, but the KB7 isn't responding."
+- Errors read as two sentences, the lead and then the reason, in the window,
+  the tray and Settings: "Could not save. The reason is in the log." and
+  "Could not start. The reason is in the log." in place of the same words
+  after a colon.
 - Settings, Plugins: the question before a plugin is switched on opens as
   a dialog over the window, so the plugin tiles keep their size and place.
 - Settings, Devices; KB7 and G703, Defaults; game profile pages: the

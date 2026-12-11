@@ -678,8 +678,8 @@ The texts, 2026-12-01:
 - The notes and errors read "Default settings restored on the KB7", "The KB7
   stays as it is.", "The KB7 is on factory settings.", "Commander is not using
   the KB7. Nothing goes to it until you restore your Commander settings.",
-  "Could not restore the default settings: ...", "Could not save the default
-  settings: ..." and "Could not factory reset the KB7: ...".
+  "Could not restore the default settings. ...", "Could not save the default
+  settings. ..." and "Could not factory reset the KB7. ...".
 - `kb7screen defaults` ends with "The KB7 is on its default settings
   (factory settings)." and reports "default settings restored: profile N".
 - Call names (`putProfilesBack`, `restoreDefaults`), the words in the

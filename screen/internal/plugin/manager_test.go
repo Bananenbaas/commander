@@ -369,7 +369,7 @@ func TestApprovedTexts(t *testing.T) {
 		StatusRunning:           "Running",
 		StatusStopped:           "Stopped",
 		StatusOff:               "Off",
-		StatusFailed:            "Could not start: the reason is in the log.",
+		StatusFailed:            "Could not start. The reason is in the log.",
 		OffText("Star Citizen"): "Star Citizen is off.",
 		NoValue:                 "-",
 	} {

@@ -27,7 +27,7 @@ const (
 	StatusRunning = "Running"
 	StatusStopped = "Stopped"
 	StatusOff     = "Off"
-	StatusFailed  = "Could not start: the reason is in the log."
+	StatusFailed  = "Could not start. The reason is in the log."
 )
 
 // The restart rule: a plugin that exits or writes something that is not

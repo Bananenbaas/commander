@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	resetNotStarted = "Could not factory reset the KB7: "
+	resetNotStarted = "Could not factory reset the KB7. "
 	resetNoAnswer   = "The factory reset was sent, but the KB7 isn't responding."
 )
 
@@ -150,7 +150,7 @@ func TestFactoryResetThatDidNotStart(t *testing.T) {
 		eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
 		eventually(t, "Running", func() bool { return f.last().Phase == Running })
 		st := f.last()
-		if st.Err != resetNotStarted+"SwarmII.exe is running; close it first" || st.Changed || st.Rest || !st.Defaults {
+		if st.Err != resetNotStarted+"SwarmII.exe is running; close it first." || st.Changed || st.Rest || !st.Defaults {
 			t.Fatalf("last state %+v, want Running with the failure and no notice", st)
 		}
 		if got := changedMarker(t, dir); got != "" {
@@ -176,7 +176,7 @@ func TestFactoryResetThatDidNotStart(t *testing.T) {
 		eventually(t, "the failure", func() bool { return f.last().Err != "" })
 		st := f.last()
 		if st.Phase != Resting || !st.Rest || st.RestKind != defaults.RestDefaults || st.Changed ||
-			st.Err != resetNotStarted+"the keyboard was not found" {
+			st.Err != resetNotStarted+"The keyboard was not found." {
 			t.Fatalf("last state %+v, want the rest kept as it was and no notice", st)
 		}
 		if got := restKind(t, dir); got != defaults.RestDefaults {

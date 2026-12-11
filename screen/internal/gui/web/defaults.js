@@ -106,7 +106,13 @@
   // refusal is the line for an answer that did not go through, with
   // Commander's sentence as it is.
   function refusal(lead, res) {
-    return lead + ": " + (str(res.error) || "Commander did not say why");
+    var reason = (str(res.error) || "Commander did not say why").trim();
+    var line = lead.replace(/[.!?]$/, "") + ".";
+    // A file name or path at the start keeps its case.
+    if (!/[.\/\\_]/.test(reason.split(" ")[0])) {
+      reason = reason.charAt(0).toUpperCase() + reason.slice(1);
+    }
+    return line + " " + (/[.!?]$/.test(reason) ? reason : reason + ".");
   }
 
   // capital starts a line of Commander's with a capital letter.
