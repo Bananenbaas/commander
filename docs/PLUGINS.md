@@ -55,7 +55,12 @@ also after following links. Commander starts it:
 - only while its files are the files the user said yes to. Before every
   start Commander fingerprints the plugin's folder again; when any file
   was added, changed or removed since, the plugin is not started and is
-  off until the user switches it on again, which asks again.
+  off until the user switches it on again, which asks again. Until then
+  its status in Settings reads "Off. The plugin's files changed since you
+  switched it on. Switch it on again if you trust the new files." This
+  stays after Commander restarts, as the yes is kept and the check before
+  the start refuses the files again; switching the plugin off makes it
+  plain Off.
 
 The fingerprint covers every file in the plugin's folder and its
 subfolders, `plugin.toml` included, except:
@@ -236,9 +241,11 @@ logged, and started again after 5 s, at most 3 times in 5 minutes. After
 that it stays stopped until the user switches it off and on. Its values
 and signals are gone while it does not run.
 
-Settings shows the status: Running, Stopped, Off, or "Could not start: the
+Settings shows the status: Running, Stopped, Off, "Could not start: the
 reason is in the log." when it never got as far as its hello (a program
-that is missing or exits at once).
+that is missing or exits at once), or "Off. The plugin's files changed
+since you switched it on. Switch it on again if you trust the new files."
+when its files are not the files the user said yes to.
 
 Commander drops messages to a plugin that does not read its input once 64
 are waiting, with one line in the log.

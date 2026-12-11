@@ -28,6 +28,10 @@ const (
 	StatusStopped = "Stopped"
 	StatusOff     = "Off"
 	StatusFailed  = "Could not start: the reason is in the log."
+	// StatusChanged is the status of a plugin left off because its files
+	// are not the files the user allowed. It stays until the plugin is
+	// switched on or off again.
+	StatusChanged = "Off. The plugin's files changed since you switched it on. Switch it on again if you trust the new files."
 )
 
 // The restart rule: a plugin that exits or writes something that is not
@@ -566,6 +570,10 @@ func (m *Manager) SetOn(id string, on, answered bool) error {
 	if !on {
 		p.status = StatusOff
 		m.logf("plugin %s: switched off", id)
+	} else if p.status == StatusChanged {
+		// Switched on again: Off, as a plugin switched on the first time,
+		// until its runner says how it goes.
+		p.status = StatusOff
 	}
 	m.mu.Unlock()
 	if wait != nil {
@@ -677,9 +685,9 @@ func (m *Manager) clear(p *plug) {
 
 // once starts p's program and talks to it until it ends or r is stopped.
 // It reports whether the plugin got as far as its hello. final, when not
-// "", is the status p stays in without being started again: its files are
-// not the files the user allowed. Files that cannot be fingerprinted go
-// through the restart rule like a plugin that ended.
+// "", is the status p stays in without being started again: StatusChanged
+// when its files are not the files the user allowed. Files that cannot be
+// fingerprinted go through the restart rule like a plugin that ended.
 //
 // The program starts only after its files are held (holdFiles), hashed and
 // found equal to the fingerprint allowed, and after plugin.toml is read
@@ -712,7 +720,7 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final string) {
 			delete(m.allowed, man.ID)
 		}
 		m.mu.Unlock()
-		return false, StatusOff
+		return false, StatusChanged
 	}
 	man = readManifest(filepath.Dir(man.Dir), man.ID)
 	if man.Err != "" {

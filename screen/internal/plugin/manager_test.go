@@ -370,6 +370,7 @@ func TestApprovedTexts(t *testing.T) {
 		StatusStopped:           "Stopped",
 		StatusOff:               "Off",
 		StatusFailed:            "Could not start: the reason is in the log.",
+		StatusChanged:           "Off. The plugin's files changed since you switched it on. Switch it on again if you trust the new files.",
 		OffText("Star Citizen"): "Star Citizen is off.",
 		NoValue:                 "-",
 	} {

@@ -5,6 +5,8 @@ package gui
 import (
 	"strings"
 	"testing"
+
+	"github.com/Bananenbaas/commander/screen/internal/plugin"
 )
 
 // The texts of plugins, as approved in docs/design/plugins.md, by the page that shows them. The status texts
@@ -68,6 +70,27 @@ func TestPluginTexts(t *testing.T) {
 				t.Errorf("%s says %q, which is not an approved text", part.file, lit)
 			}
 		}
+	}
+}
+
+// TestPluginTileSaysTheStatus: a plugin's tile shows the status Commander
+// gives in one note as it is, so a plugin whose files changed reads the
+// text of package plugin, which the window does not hold a copy of.
+func TestPluginTileSaysTheStatus(t *testing.T) {
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	if !strings.Contains(app, `f.appendChild(el("p", "note", str(p.status)));`) {
+		t.Error("app.js does not show the plugin's status in a note as it is")
+	}
+	if n := strings.Count(app, "p.status"); n != 1 {
+		t.Errorf("app.js reads p.status %d times, want once: as it is, in the note", n)
+	}
+	for _, s := range []string{plugin.StatusChanged, "files changed since you switched it on"} {
+		if strings.Contains(app, s) {
+			t.Errorf("app.js holds its own copy of %q", s)
+		}
+	}
+	if plugin.StatusChanged != "Off. The plugin's files changed since you switched it on. Switch it on again if you trust the new files." {
+		t.Errorf("the tile of a plugin whose files changed says %q", plugin.StatusChanged)
 	}
 }
 
