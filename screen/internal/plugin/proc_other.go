@@ -4,7 +4,14 @@
 
 package plugin
 
-import "os/exec"
+import (
+	"os"
+	"os/exec"
+)
 
 // hide does nothing: a program started here opens no window of its own.
 func hide(*exec.Cmd) {}
+
+// openHeld opens path for reading. Unlike on Windows it does not keep the
+// file from being changed while it is open.
+func openHeld(path string) (*os.File, error) { return os.Open(path) }

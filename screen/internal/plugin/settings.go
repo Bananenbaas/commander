@@ -12,8 +12,9 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
-// SettingsFile is the file in Folder that says which plugins are on and
-// which the user was asked about.
+// SettingsFile is the file in Folder that says which plugins the user
+// switched on. Whether a plugin may run is not kept here but in the
+// ConsentStore.
 const SettingsFile = "settings.toml"
 
 // settingsHeader starts the settings file.
@@ -23,9 +24,11 @@ const settingsHeader = "# Saved by Commander: which plugins are on. Switch them 
 type Entry struct {
 	// On: the user switched the plugin on.
 	On bool `toml:"on"`
-	// Asked: the user answered the question before switching it on for
-	// the first time, so it is not asked again.
-	Asked bool `toml:"asked"`
+	// Asked is the yes of a Commander from before the consent store: the
+	// user answered the question for this plugin. It is read only to take
+	// that yes over once (Manager.Start) and grants nothing after that;
+	// Commander never writes it as true.
+	Asked bool `toml:"asked,omitempty"`
 }
 
 type settingsFile struct {

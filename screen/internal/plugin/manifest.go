@@ -8,9 +8,10 @@
 // signals that lighting states follow. It never reaches a device: Commander
 // draws and lights everything itself.
 //
-// Every plugin is off until the user switches it on; which ones are on,
-// and which were asked about, is kept in plugins/settings.toml, written
-// only by this package.
+// Every plugin is off until the user switches it on; which ones are on is
+// kept in plugins/settings.toml, written only by this package. A plugin
+// runs only while the ConsentStore holds the user's yes for the exact
+// files it has (Fingerprint).
 package plugin
 
 import (
@@ -114,8 +115,50 @@ func readManifest(root, id string) Manifest {
 		m.Err = fmt.Sprintf("%s: program: %v", ManifestFile, err)
 		return m
 	}
+	if inData(m.Dir, p) {
+		m.Err = fmt.Sprintf("%s: program: %q is in the %s folder, which the fingerprint leaves out", ManifestFile, shortPath(raw.Program), DataFolder)
+		return m
+	}
 	m.Program = p
 	return m
+}
+
+// inData reports whether p, a cleaned path inside dir, lies in dir's
+// top-level DataFolder, which Fingerprint leaves out. Names are compared as
+// Fingerprint does (ASCII case folding), also without the dots and spaces
+// at the end that Windows drops, and the folder is compared with each
+// DataFolder of dir as a file too, so no other spelling of its name gets
+// past. When that cannot be checked it reports true.
+func inData(dir, p string) bool {
+	rel, err := filepath.Rel(dir, p)
+	if err != nil {
+		return true
+	}
+	first, _, sub := strings.Cut(filepath.ToSlash(rel), "/")
+	if !sub {
+		return false // a file directly in dir
+	}
+	if strings.TrimRight(asciiLower(first), ". ") == DataFolder {
+		return true
+	}
+	st, err := os.Stat(filepath.Join(dir, first))
+	if err != nil {
+		return true
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return true
+	}
+	for _, e := range entries {
+		if !e.IsDir() || asciiLower(e.Name()) != DataFolder {
+			continue
+		}
+		ds, err := os.Stat(filepath.Join(dir, e.Name()))
+		if err != nil || os.SameFile(st, ds) {
+			return true
+		}
+	}
+	return false
 }
 
 // inside resolves rel against dir and makes sure the result lies inside

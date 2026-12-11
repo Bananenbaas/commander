@@ -34,7 +34,7 @@ func (m *Manager) Fill(b layout.Button) layout.Button {
 	has := false
 	if p != nil {
 		text = OffText(p.man.Name)
-		if e := m.entries[sv.Plugin]; e.On && e.Asked {
+		if m.onLocked(sv.Plugin) {
 			v, has = p.values[sv.Value]
 			text = strings.ReplaceAll(sv.Text, layout.ValueMark, NoValue)
 			if has && v.Picture == "" {
