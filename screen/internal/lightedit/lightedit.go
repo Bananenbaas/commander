@@ -81,7 +81,7 @@ var place = map[string]int{
 // placeName names a place in a sentence about the order of the layers.
 var placeName = map[int]string{
 	placeBase: "the base effect", placeRipple: "the ripple",
-	placeHighlight: "the highlighted keys", placeState: "a key state",
+	placeHighlight: "the highlighted keys", placeState: "a status light",
 }
 
 // twice names two layers in one place.
@@ -93,7 +93,7 @@ var twice = map[int]string{
 // noun names an effect in a sentence.
 var noun = map[string]string{
 	"static": "one color", "wave": "wave", "breathing": "breathing",
-	"ripple": "ripple", "fixed": "highlighted keys", "state": "key state",
+	"ripple": "ripple", "fixed": "highlighted keys", "state": "status light",
 }
 
 // controls lists, per effect, the settings the simple view has a control for.
