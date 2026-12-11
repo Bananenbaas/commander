@@ -86,6 +86,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   opens the page on GitHub for a new issue in the browser.
 
 ### Changed
+- The tray menu item that switches the daily update check reads "Check for
+  updates automatically", as in Settings. The notifications read "Could not
+  check for updates" and "Could not install the update" in place of "Update
+  check failed" and "Update not installed".
 - Texts, one name for one thing: the sidebar says "No devices connected
   yet" in place of "No devices found yet"; the KB7's profile chips say "on
   the KB7" in place of "on the keyboard"; the G703's "Set in other

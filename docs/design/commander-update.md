@@ -14,7 +14,7 @@ exist yet, so for now it lives in the tray menu.
 
 ## Goals
 
-- **Opt-in checking.** A menu item **Check for updates** with a tick, off by
+- **Opt-in checking.** A menu item **Check for updates automatically** with a tick, off by
   default. While ticked, Commander checks when it starts and once a day after
   that.
 - **Check now**: a menu item that checks at once, ticked or not, and says the

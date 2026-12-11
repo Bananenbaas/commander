@@ -33,8 +33,8 @@ const (
 // Texts of the update balloons.
 const (
 	updateTitle    = "Commander update"
-	checkFailTitle = "Update check failed"
-	installFailed  = "Update not installed"
+	checkFailTitle = "Could not check for updates"
+	installFailed  = "Could not install the update"
 	busyText       = "An update check or install is already running."
 )
 

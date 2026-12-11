@@ -131,7 +131,7 @@ Right-click the icon for the menu:
   every picture go to the KB7 again, and Commander uses it again.
 - **Start with Windows**: ticked, Commander starts when you sign in, on the
   folder it uses now.
-- **Check for updates**: ticked, Commander looks for a newer release about a
+- **Check for updates automatically**: ticked, Commander looks for a newer release about a
   minute after it starts and once a day after that. The installer asks
   about it, with the box ticked; a Commander not installed by the Setup has
   it off until you tick it. A check that fails is only written to the log.

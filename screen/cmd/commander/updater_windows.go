@@ -104,7 +104,7 @@ func scheduleChecks(ctx context.Context, u *updater, logf func(string, ...any)) 
 func updateItems(ctx context.Context, u *updater, logf func(string, ...any)) []tray.Item {
 	return []tray.Item{
 		{
-			Label: "Check for updates",
+			Label: "Check for updates automatically",
 			Checked: func() bool {
 				on, err := appdata.LoadCheckUpdates()
 				if err != nil {

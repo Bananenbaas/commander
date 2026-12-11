@@ -164,7 +164,7 @@ How lighting is edited: **simple first, the layers behind "Advanced"**
   stop (held keys, stored lighting). In a process of its own, a failing or
   closed window never touches the keyboard. The window process ends when
   its window is closed or when Commander quits.
-- Tray items that are settings (Start with Windows, Check for updates) also
+- Tray items that are settings (Start with Windows, Check for updates automatically) also
   appear on the window's Settings page; both stay in step.
 - When the WebView2 runtime is missing, Open Commander shows a message box
   that says so and links Microsoft's download page; the tray keeps working.
