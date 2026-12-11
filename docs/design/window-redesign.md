@@ -755,7 +755,8 @@ card keeps its heading and its controls.
   same columns in both cards; the line of explanation of Devices and the
   line that no plugin was found stand over the columns. The question
   before the KB7 is switched off, and the one before a plugin is switched
-  on, stand under their switch in its column.
+  on, stood under their switch in its column. Since then both open as a
+  dialog over the window.
 - Files is over the full width, the two paths under each other. Open
   folder and Open log have the same width, so the two paths end at the
   same place.
