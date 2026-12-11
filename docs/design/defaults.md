@@ -589,7 +589,7 @@ The factory reset:
   the wait) leaves a keyboard nobody knows the contents of: the ledger is
   left as it was, the notice of a changed keyboard is raised with the reason
   `unfinished`, and the error is "the factory reset was sent, but the
-  keyboard did not answer afterward: ...". The choice in the notice, or a
+  KB7 isn't responding." (the reason goes to the log). The choice in the notice, or a
   second factory reset, settles it.
 - It can be asked while Commander is not using the keyboard; the rest then
   becomes one on factory settings. A request is not dropped when it was

@@ -1654,10 +1654,12 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 			SaveAgain: "Could not save the default settings: ",
 			Reset:     "Could not factory reset the KB7: ",
 		}[job]
-		if job == Reset && r.began {
-			lead = "The factory reset was sent, but the KB7 did not answer afterward: "
-		}
 		errMsg = lead + oneLine(r.err)
+		if job == Reset && r.began {
+			// The reason is for the log only.
+			s.logf("The factory reset was sent, but the KB7 did not answer afterward: %s", oneLine(r.err))
+			errMsg = "The factory reset was sent, but the KB7 isn't responding."
+		}
 	case job != SaveAgain:
 		if err := defaults.SetRest(s.dir, kind); err != nil {
 			r.err = err

@@ -1063,7 +1063,7 @@
     var cls = "dot";
     var text;
     if (!st) {
-      text = app.stateError ? "Commander did not answer" : "Connecting to Commander";
+      text = app.stateError ? "Commander not responding" : "Connecting to Commander";
     } else if (!listed("kb7")) {
       // Without the KB7 in the window: the game profile alone, as the
       // device that follows reports it, and nothing while none does.
@@ -3903,7 +3903,7 @@
     var page = app.page;
     var out;
     if (!app.state) {
-      out = [el("p", "note error", app.stateError ? plainError("Commander did not answer", app.stateError) : "Connecting to Commander")];
+      out = [el("p", "note error", app.stateError ? plainError("Commander not responding", app.stateError) : "Connecting to Commander")];
     } else if (gameIdOf(page) !== null) {
       out = gamePage(gameIdOf(page));
     } else if (page === "settings") {

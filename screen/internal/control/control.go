@@ -36,7 +36,7 @@ import (
 )
 
 // replugText is the status while the keyboard does not respond.
-const replugText = "KB7 not responding: close the menu on its screen, or unplug it and plug it back in"
+const replugText = "KB7 not responding"
 
 // eventBuffer is the number of events that wait for the window.
 const eventBuffer = 16
@@ -599,11 +599,7 @@ func StatusText(st supervisor.State) string {
 		}
 		return "Saving to the KB7"
 	case supervisor.Failed:
-		what := "Error"
-		if st.Err != "" {
-			what += ": " + st.Err
-		}
-		return what
+		return "KB7 error"
 	case supervisor.Stopped:
 		return "Stopped"
 	case supervisor.Resting:

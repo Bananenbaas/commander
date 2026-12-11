@@ -147,8 +147,8 @@ Right-click the icon for the menu:
 
 The tooltip reads "Commander:" followed by the state. A red dot on the
 icon means no configuration is running: the start failed, for example after a
-typing mistake in a file, or the loop ended with an error. The tooltip and a
-balloon say what is wrong; fix the file and choose Reload. A reload that fails
+typing mistake in a file, or the loop ended with an error. The tooltip says
+"KB7 error" and a balloon says what is wrong; fix the file and choose Reload. A reload that fails
 while a configuration is running shows only a balloon, and the old
 configuration keeps running.
 
@@ -974,8 +974,7 @@ keyboard. If the keyboard is unplugged, `run` waits for it and sets it up
 again. When three attempts in a row to set it up or switch its profile fail
 for another reason (the keyboard is there but its control interface times
 out, while typing may still work), `run` logs "the keyboard does not answer;
-unplug it and plug it back in", Commander's tooltip says "KB7 not responding:
-close the menu on its screen, or unplug it and plug it back in", a balloon
+unplug it and plug it back in", Commander's tooltip says "KB7 not responding", a balloon
 "KB7 not responding" says "Close the menu on the KB7's screen. If that
 doesn't help, unplug the KB7 and plug it back in.", and the window's
 sidebar shows a warning triangle before the KB7 with the same advice behind

@@ -127,6 +127,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   PC" in place of "another computer".
 - A failed save to the KB7 says the KB7 "isn't responding" where it said
   "did not answer".
+- The status line and the tray tooltip read "KB7 not responding" and "KB7 error";
+  the advice and the message stay in the sidebar's popover. The notification
+  of a failed KB7 is titled "KB7 error" and reads the message, then "Fix the
+  configuration, then choose Reload configuration." The window says
+  "Commander not responding", and a factory reset that the KB7 does not
+  answer to says "The factory reset was sent, but the KB7 isn't responding."
 - Settings, Plugins: the question before a plugin is switched on opens as
   a dialog over the window, so the plugin tiles keep their size and place.
 - Settings, Devices; KB7 and G703, Defaults; game profile pages: the

@@ -40,8 +40,10 @@ const (
 	// maxTip is the tooltip limit of the notification area, in UTF-16
 	// units without the terminating zero.
 	maxTip = 127
-	// failedTitle is the balloon title when no loop runs.
-	failedTitle = "KB7 stopped. Fix the configuration, then choose Reload configuration."
+	// failedTitle is the balloon title when no loop runs, and failedAdvice the
+	// sentence after its message.
+	failedTitle  = "KB7 error"
+	failedAdvice = "Fix the configuration, then choose Reload configuration."
 	// unplugTitle is the balloon title after an interrupted upload.
 	unplugTitle = "Unplug the KB7 and plug it back in."
 	// replugTitle and replugText make the balloon shown when the keyboard
@@ -336,7 +338,7 @@ func outcomeBalloons(prev, st supervisor.State) []balloon {
 		if msg == "" {
 			msg = "Commander is not using the KB7."
 		}
-		return []balloon{{failedTitle, msg}}
+		return []balloon{{failedTitle, failedText(msg)}}
 	case st.Err != "":
 		return []balloon{{appTitle, withNote(st.Err, st.Note)}}
 	case st.Note != "" && (st.Defaults || st.Phase == supervisor.Resting):
@@ -366,6 +368,15 @@ func withoutSaved(bs []balloon) []balloon {
 		}
 	}
 	return out
+}
+
+// failedText is the text of the failed balloon: the message as a sentence,
+// then what to do.
+func failedText(msg string) string {
+	if !strings.HasSuffix(msg, ".") && !strings.HasSuffix(msg, "!") && !strings.HasSuffix(msg, "?") {
+		msg += "."
+	}
+	return msg + " " + failedAdvice
 }
 
 // withNote adds the outcome of an Apply to an error, in brackets, without

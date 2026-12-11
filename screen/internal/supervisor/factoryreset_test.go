@@ -13,7 +13,7 @@ import (
 
 const (
 	resetNotStarted = "Could not factory reset the KB7: "
-	resetNoAnswer   = "The factory reset was sent, but the KB7 did not answer afterward: "
+	resetNoAnswer   = "The factory reset was sent, but the KB7 isn't responding."
 )
 
 // restKind reads the rest marker of dir.
@@ -206,7 +206,7 @@ func TestFactoryResetWithoutAnAnswerAfterwards(t *testing.T) {
 		eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
 		eventually(t, "the failure", func() bool { return f.last().Err != "" })
 		st := f.last()
-		if st.Err != resetNoAnswer+"reading ready reply: timeout" || !st.Changed || st.ChangedBy != defaults.ChangedUnfinished || st.Rest {
+		if st.Err != resetNoAnswer || !st.Changed || st.ChangedBy != defaults.ChangedUnfinished || st.Rest {
 			t.Fatalf("last state %+v, want the failure with the notice as unfinished", st)
 		}
 		if got := changedMarker(t, dir); got != defaults.ChangedUnfinished {
