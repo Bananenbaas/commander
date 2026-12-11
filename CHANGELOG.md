@@ -128,9 +128,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - A failed save to the KB7 says the KB7 "isn't responding" where it said
   "did not answer".
 - The status line and the tray tooltip read "KB7 not responding" and "KB7 error";
-  the advice and the message stay in the sidebar's popover. The notification
-  of a failed KB7 is titled "KB7 error" and reads the message, then "Fix the
-  configuration, then choose Reload configuration." The window says
+  the sidebar's popover keeps the advice for a KB7 that does not respond and
+  the message for a failed KB7. The notification of a failed KB7 is titled
+  "KB7 error" and reads the message, then "Fix the configuration, then choose
+  Reload configuration." The window says
   "Commander not responding", and a factory reset that the KB7 does not
   answer to says "The factory reset was sent, but the KB7 isn't responding."
 - Errors read as two sentences, the lead and then the reason, in the window,
