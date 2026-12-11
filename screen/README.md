@@ -422,7 +422,7 @@ folder holds `g703/`; its mark in the sidebar is a green dot while it is
 connected and a ring while it is not. The line
 under the heading shows the battery ("battery 100%"), except while it
 charges. What the page sets is stored in the mouse itself, in the profile
-it uses, so it works without Commander, also on another computer; nothing
+it uses, so it works without Commander, also on another PC; nothing
 of it goes into the configuration folder except the default settings.
 
 - **Buttons**: for Wheel click, Back, Forward and the DPI button, a mouse
@@ -440,7 +440,7 @@ of it goes into the configuration folder except the default settings.
 
 Saving the page writes to the mouse at once, with a dialog "Working on the
 G703" while it works, and reads it back; then the page says "Saved to the
-G703. It works without Commander, also on another computer." While G HUB
+G703. It works without Commander, also on another PC." While G HUB
 runs it controls the mouse: the page says "G HUB is running and controls
 the G703. Close G HUB to change the G703 here." and nothing can be changed.
 If the mouse was changed outside Commander after the page read it, the

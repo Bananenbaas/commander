@@ -101,9 +101,9 @@ again after 5 s; nothing else is sent to it meanwhile.
 | Base Camp runs | Base Camp is running and controls the DisplayPad. Close Base Camp to use the DisplayPad here. |
 | Not connected | DisplayPad not connected. |
 | Screen tab heading | Brightness |
-| Screen tab explanation | The brightness of the twelve screens. This applies to all game profiles. |
+| Screen tab explanation | The brightness of the 12 screens. This applies to all game profiles. |
 | Screen tab heading | Lock screen picture |
-| Screen tab explanation | Shown over all twelve screens while Windows is locked. Without a picture they are black. |
+| Screen tab explanation | Shown over all 12 screens while Windows is locked. Without a picture they are black. |
 | Buttons | Choose picture, Remove picture |
 | No picture | No picture chosen yet. |
 | Saved, pad connected | the pad shows it at once; no text |

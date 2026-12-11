@@ -22,9 +22,9 @@
   var PICTURES_FAILED = "Could not send the pictures to the DisplayPad. The reason is in the log.";
   var SAVED_LATER = "Saved. It goes to the DisplayPad when it is connected.";
   var BRIGHTNESS = "Brightness";
-  var BRIGHTNESS_NOTE = "The brightness of the twelve screens. This applies to all game profiles.";
+  var BRIGHTNESS_NOTE = "The brightness of the 12 screens. This applies to all game profiles.";
   var LOCK = "Lock screen picture";
-  var LOCK_NOTE = "Shown over all twelve screens while Windows is locked. Without a picture they are black.";
+  var LOCK_NOTE = "Shown over all 12 screens while Windows is locked. Without a picture they are black.";
   var NO_PICTURE = "No picture chosen yet.";
   var NONE_OWN = "This profile has no buttons yet. The DisplayPad shows Desktop's buttons while it's active.";
   var TABS = [

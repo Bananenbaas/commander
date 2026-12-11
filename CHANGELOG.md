@@ -86,6 +86,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   opens the page on GitHub for a new issue in the browser.
 
 ### Changed
+- Texts: the notes "The KB7 is on factory settings", "The KB7 stays as it
+  is", "Commander uses the new steps now" and "Commander shows the new
+  lighting now" end with a full stop. The Settings tab "Logging & Files" is
+  "Logging and files". The DisplayPad's Screen tab says "12 screens" in
+  place of "twelve screens", and the G703's note after a save says "another
+  PC" in place of "another computer".
 - A failed save to the KB7 says the KB7 "isn't responding" where it said
   "did not answer".
 - Settings, Plugins: the question before a plugin is switched on opens as

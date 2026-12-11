@@ -676,7 +676,7 @@ The texts, 2026-12-01:
   Commander." The status at rest is "KB7 on default settings", and the
   progress line "Restoring default settings: profile 2 of 5".
 - The notes and errors read "Default settings restored on the KB7", "The KB7
-  stays as it is", "The KB7 is on factory settings", "Commander is not using
+  stays as it is.", "The KB7 is on factory settings.", "Commander is not using
   the KB7. Nothing goes to it until you restore your Commander settings.",
   "Could not restore the default settings: ...", "Could not save the default
   settings: ..." and "Could not factory reset the KB7: ...".

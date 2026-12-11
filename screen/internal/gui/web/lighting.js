@@ -411,7 +411,7 @@
     if (res.change === "apply" && !rest) {
       lines.push("Saving to the KB7");
     } else if (res.change === "reload") {
-      lines.push("Commander shows the new lighting now");
+      lines.push("Commander shows the new lighting now.");
     }
     var backups = Array.isArray(res.backups) ? res.backups : [];
     if (backups.length > 0) {

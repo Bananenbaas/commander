@@ -3493,7 +3493,7 @@
     { id: "devices", label: "Devices" },
     { id: "games", label: "Game profiles" },
     { id: "plugins", label: "Plugins" },
-    { id: "files", label: "Logging & Files" }
+    { id: "files", label: "Logging and files" }
   ];
 
   // The texts of the log settings in the Files card, as approved for "Log
