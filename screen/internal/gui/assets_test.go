@@ -371,8 +371,9 @@ func TestDefaultsPageTexts(t *testing.T) {
 		"Restores your buttons, names, lighting and pictures on the KB7.",
 		"Pictures and backgrounds are not part of the default settings.",
 		"Save the KB7 as it is now as its default settings",
-		"Save the KB7 as it is now as its default settings? The default settings saved before are kept in the configuration folder.",
-		`"Save as default settings", "Cancel", function () {`,
+		`"Save the KB7 as it is now as its default settings?"`,
+		`"The default settings saved before are kept in the configuration folder."`,
+		`"Save as default settings", saveBtn, function () {`,
 		"The KB7 has your Commander settings now.",
 		"Could not restore the default settings",
 		"Could not restore the Commander settings",
@@ -408,6 +409,31 @@ func TestDefaultsRestoreDialog(t *testing.T) {
 	}
 	if got := strings.Count(js, `"restoreDefaults"`); got != 1 {
 		t.Errorf("defaults.js names the restoreDefaults call %d times, want once: from the question", got)
+	}
+}
+
+// TestDefaultsSaveDialog: the question before the KB7 as it is now is saved
+// as its default settings is the ask dialog over the window, not a block
+// under the card's foot: its first sentence is the title, the sentence
+// after it the body, with the sentence that the KB7 has the Commander
+// settings only when that is so. The focus goes back to the link when the
+// dialog closes.
+func TestDefaultsSaveDialog(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "defaults.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"var has = !flag(\"rest\") && !flag(\"changed\") && !!(sd.info && sd.info.exists);\n      askOver(ASK_SAVE, ASK_SAVE_MORE + (has ? \" \" + HAS_PROFILES : \"\"), \"Save as default settings\", saveBtn, function () {\n        request(\"saveDefaultsAgain\", \"Could not save the default settings\", saveBtn);\n      });",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("defaults.js lacks %s", want)
+		}
+	}
+	for _, gone := range []string{"saveAsk", `ask("save")`} {
+		if strings.Contains(js, gone) {
+			t.Errorf("defaults.js still asks under the card's foot: %s", gone)
+		}
+	}
+	if got := strings.Count(js, `"saveDefaultsAgain"`); got != 1 {
+		t.Errorf("defaults.js names the saveDefaultsAgain call %d times, want once: from the question", got)
 	}
 }
 
@@ -627,7 +653,7 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 	}
 	// The section comes under everything else on the tab.
 	for _, want := range []string{
-		"failure, foot, saveAsk.box);",
+		"failure, foot);",
 		"add(resetSec.card, resetAsk.box);",
 		"add(node, problem, aboutSec.node, resetSec.node);",
 	} {

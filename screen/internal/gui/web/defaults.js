@@ -23,7 +23,8 @@
   // title and the sentences after it as the body.
   var ASK_RESTORE = "Restore the default settings of the KB7?";
   var ASK_RESTORE_MORE = "The buttons, names and stored lighting go back to how they were before using Commander. Pictures and backgrounds stay as they are. Commander then stops using the KB7 until you restore your Commander settings.";
-  var ASK_SAVE = "Save the KB7 as it is now as its default settings? The default settings saved before are kept in the configuration folder.";
+  var ASK_SAVE = "Save the KB7 as it is now as its default settings?";
+  var ASK_SAVE_MORE = "The default settings saved before are kept in the configuration folder.";
   var HAS_PROFILES = "The KB7 has your Commander settings now.";
   var ASK_RESET = "Factory reset the KB7? Everything stored on the keyboard is erased, also what other software put on it. This cannot be undone. Commander then stops using the KB7 until you restore your Commander settings.";
   // The line while Commander leaves the keyboard alone: after the defaults
@@ -146,7 +147,7 @@
     var sd = {
       info: null, // the answer of the defaults call
       loadError: "",
-      asking: "", // the question that shows in its card: "", "save" or "reset"
+      asking: "", // the question that shows in its card: "" or "reset"
       running: "", // the request whose call runs
       error: "", // why the last request did not go through
       // A request Commander took: its outcome comes with the state.
@@ -263,15 +264,14 @@
     var foot = el("div", "sfoot");
     var pictures = el("p", "pline", "Pictures and backgrounds are not part of the default settings.");
     var saveBtn = btn("Save the KB7 as it is now as its default settings", "linkbtn", function () {
-      ask("save");
+      // The Commander profiles become the defaults when they are what is
+      // on the keyboard: said only when that is so.
+      var has = !flag("rest") && !flag("changed") && !!(sd.info && sd.info.exists);
+      askOver(ASK_SAVE, ASK_SAVE_MORE + (has ? " " + HAS_PROFILES : ""), "Save as default settings", saveBtn, function () {
+        request("saveDefaultsAgain", "Could not save the default settings", saveBtn);
+      });
     });
     add(foot, pictures, saveBtn);
-
-    var saveAsk = question("Save the KB7 as it is now as its default settings", "Save as default settings", "Cancel", function () {
-      request("saveDefaultsAgain", "Could not save the default settings", saveBtn);
-    }, function () {
-      keep(saveBtn);
-    });
 
     // The factory reset, under everything else: it is the keyboard's own
     // reset and erases more than Commander ever wrote. Its button only
@@ -293,7 +293,7 @@
 
     // Each card holds its own buttons, lines and questions, in this order;
     // the factory reset is the card under the others.
-    add(aboutSec.card, toRow, rest, failure, foot, saveAsk.box);
+    add(aboutSec.card, toRow, rest, failure, foot);
     add(resetSec.card, resetAsk.box);
     add(node, problem, aboutSec.node, resetSec.node);
 
@@ -383,7 +383,6 @@
 
     function draw() {
       var atRest = flag("rest");
-      var changed = flag("changed");
       var off = blocked();
       setText(problem, sd.loadError);
       setText(status, sd.info ? savedLine(sd.info) : (sd.loadError ? "" : "Reading the default settings"));
@@ -403,14 +402,6 @@
       setText(failure, sd.error);
 
       hold(saveBtn, off, false);
-      saveAsk.box.hidden = sd.asking !== "save";
-      // The Commander profiles become the defaults when they are what is on
-      // the keyboard: said only when that is so.
-      var has = !atRest && !changed && !!(sd.info && sd.info.exists);
-      setText(saveAsk.text, ASK_SAVE + (has ? " " + HAS_PROFILES : ""));
-      hold(saveAsk.go, off && now !== "saveDefaultsAgain", now === "saveDefaultsAgain");
-      hold(saveAsk.keep, !!sd.running, false);
-
       hold(resetBtn, off, false);
       resetAsk.box.hidden = sd.asking !== "reset";
       setText(resetAsk.text, ASK_RESET);
@@ -511,7 +502,7 @@
       sd.error = "";
       draw();
       // The focus goes to the button that changes nothing.
-      var keeps = { save: saveAsk.keep, reset: resetAsk.keep };
+      var keeps = { reset: resetAsk.keep };
       keeps[what].focus();
     }
 
