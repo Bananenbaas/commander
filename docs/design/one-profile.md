@@ -166,7 +166,7 @@ the default profile, `{n}` and `{max}` numbers that the device's module gives.
 | 10 | Button in the row, not on the device | Put on the {device} |
 | 11 | Put on, with no place free | The {device} holds {max} profiles and all {max} are in use. Take another game profile off the {device} first. |
 | 12 | Question for 9 | Take {name} off the {device}? Its settings for the {device} are kept in Commander. The {device} shows {default} while {name} is active. |
-| 13 | Question for Delete | Delete {name}? It leaves Commander and every device. |
+| 13 | Question for Delete | Delete {name}? It's removed from Commander and from every device. |
 | 14 | Box in that question, not ticked | Also delete its files from the disk |
 | 15 | Under the box | Without this its files are kept, and New can load it again. |
 | 16 | New, second choice | Load a kept game profile |

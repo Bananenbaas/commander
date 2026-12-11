@@ -415,7 +415,7 @@
     }
     var backups = Array.isArray(res.backups) ? res.backups : [];
     if (backups.length > 0) {
-      lines.push("Your original file was copied to " + backups.join(", ") + " before saving; Commander does not keep comments.");
+      lines.push("Commander doesn't keep comments, so it copied your original file to " + backups.join(", ") + " first.");
     }
     if (res.migrated) {
       lines.push("Programs that switch profiles are now game profiles in the sidebar.");
@@ -698,7 +698,7 @@
       setSituation("stored");
     });
     add(sitSeg, sitUse, sitStored);
-    var pickNote = el("p", "note lhint lpickhint", "Click keys on the picture to add or remove them.");
+    var pickNote = el("p", "note lhint lpickhint", "Select keys on the picture to add or remove them.");
     pickNote.hidden = true;
     var noSimple = el("p", "note lhint", "This lighting does not fit the simple view.");
     noSimple.hidden = true;

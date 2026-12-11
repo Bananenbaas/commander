@@ -60,7 +60,7 @@
     var lines = ["This is a copy of " + from + ".", changeLine(res, rest)];
     var b = backups(res);
     if (b.length > 0) {
-      lines.push("Your original file was copied to " + b.join(", ") + " before saving; Commander does not keep comments.");
+      lines.push("Commander doesn't keep comments, so it copied your original file to " + b.join(", ") + " first.");
     }
     lines.push(migratedLine(res));
     return lines.filter(Boolean);

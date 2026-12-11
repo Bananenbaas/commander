@@ -206,10 +206,10 @@ names, lighting effects, pictures and backgrounds.
 [ Factory reset the KB7 ]
 ```
 
-The question: `Factory reset the KB7? Everything stored on the keyboard is
-erased, also what other software put on it. This cannot be undone. Commander
+The question: `Factory reset the KB7? Everything stored on the KB7 is
+erased, including what other software put on it. This can't be undone. Commander
 then leaves the KB7 alone until you put your Commander profiles back.`, with
-the buttons `Factory reset` and `Do not reset`; the focus starts on `Do not
+the buttons `Factory reset the KB7` and `Do not reset`; the focus starts on `Do not
 reset`.
 
 While Commander is not using the keyboard after a reset, the line above "Put

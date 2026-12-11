@@ -123,7 +123,7 @@ func TestBatteryTrayOff(t *testing.T) {
 func TestBatteryTrayIcon(t *testing.T) {
 	b, f := newTestBatteryTray("g703")
 	b.attach(f)
-	want := []second{{true, "-1/false", "G703 battery: not known"}}
+	want := []second{{true, "-1/false", "G703 battery: unknown"}}
 	if !reflect.DeepEqual(f.seconds, want) {
 		t.Fatalf("seconds %+v, want %+v", f.seconds, want)
 	}
@@ -137,14 +137,14 @@ func TestBatteryTrayIcon(t *testing.T) {
 		t.Fatalf("tip %q", f.lastTip())
 	}
 	b.setLevels(levels(battery.Unknown, true))
-	want = append(want, second{true, "-1/false", "G703 battery: not known"})
+	want = append(want, second{true, "-1/false", "G703 battery: unknown"})
 	if f.lastTip() != "Commander: Profile 1" {
 		t.Fatalf("tip %q, want no battery while not known", f.lastTip())
 	}
 	b.setChoice("")
 	want = append(want, second{})
 	b.setChoice("g703")
-	want = append(want, second{true, "-1/false", "G703 battery: not known"})
+	want = append(want, second{true, "-1/false", "G703 battery: unknown"})
 	// An id that is not a device is off.
 	b.setChoice("m2")
 	want = append(want, second{})

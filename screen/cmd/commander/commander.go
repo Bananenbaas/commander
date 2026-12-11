@@ -201,7 +201,7 @@ func parseStart(args []string, portable string, saved func() (string, error)) (s
 func heldMessage(err error) (msg string, ok bool) {
 	switch {
 	case errors.Is(err, runlock.ErrHeld):
-		return "Commander is already running.\n\nCommander or kb7screen run already runs for this configuration folder.", true
+		return "Commander is already running for this configuration folder.", true
 	case errors.Is(err, runlock.ErrUserHeld):
 		return "Commander is already running.\n\nCommander or kb7screen run already runs for another configuration folder, and only one of them can use the keyboard.", true
 	}

@@ -240,7 +240,7 @@ func TestDisplayPadUsesTheButtonsEditor(t *testing.T) {
 			t.Errorf("displaypad.js lacks %s", want)
 		}
 	}
-	for _, copied := range []string{"Add step", "Record keys", "Hold while touched", "renderButton"} {
+	for _, copied := range []string{"Add step", "Record keys", "Hold while pressed", "renderButton"} {
 		if strings.Contains(js, copied) {
 			t.Errorf("displaypad.js copies %q of the Buttons tab", copied)
 		}

@@ -137,6 +137,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the tray and Settings: "Could not save. The reason is in the log." and
   "Could not start. The reason is in the log." in place of the same words
   after a colon.
+- Texts in plainer English: "can't" in place of "cannot", "Select keys on the
+  picture", "Commander doesn't keep comments, so it copied your original file to
+  [path] first.", "G703 battery: unknown", "Delete [name]? It's removed from
+  Commander and from every device.", "Commander is already running for this
+  configuration folder.", "update available" in the sidebar's foot, "When
+  pressed" and "Hold while pressed" in place of tapped and touched, and the
+  factory reset's confirm button reads "Factory reset the KB7", as the button
+  that opens it.
 - Settings, Plugins: the question before a plugin is switched on opens as
   a dialog over the window, so the plugin tiles keep their size and place.
 - Settings, Devices; KB7 and G703, Defaults; game profile pages: the

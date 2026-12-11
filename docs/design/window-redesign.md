@@ -228,9 +228,9 @@ The same page: same stage, same three cards in the same places.
   selected button with "Reset title position", "Copy to...", "Move to..."
   and Delete.
 - Cards: **the selected button** (Title, Title size, Font, the look, the
-  color, the symbol), **When tapped** (the steps; the controls for
+  color, the symbol), **When pressed** (the steps; the controls for
   moving and removing show on the selected step; the list scrolls inside
-  the card from about five steps), **Options** (Hold while touched, Hold
+  the card from about five steps), **Options** (Hold while pressed, Hold
   to confirm, Flips lighting state).
 - The pictures on the buttons are drawn by Commander as they are now.
 
@@ -671,20 +671,20 @@ selected is kept in the page and is not saved.
   Text for a plugin value, Title size, Font, Look. The colors and the
   symbol, or the own picture with Zoom, Fit, Fill and "Reset picture",
   take the card's width under the row of Look.
-- When tapped. The steps as tiles, as the parts of the Lighting tab;
+- When pressed. The steps as tiles, as the parts of the Lighting tab;
   clicking or tabbing into one selects it, and only the selected step shows
   Up, Down and Remove. A new step is selected. "Add step" and "Record
   keys" stand under the list. "Start a program" has the small button
   Browse beside its Program field, "Open" has Browse file and Browse
   folder beside its field; in a narrow step they stand together under the
   field.
-- Options. Hold while touched and Hold to confirm side by side where the
+- Options. Hold while pressed and Hold to confirm side by side where the
   card allows, each with its line, then Flips lighting state.
 - With nothing selected the dock holds one dashed card with "Pick a
   button, or an empty place to add one."
 - The layout. The KB7's stage stands left of the dock. Below 1400 px the
   cards stand under each other, from 1400 px in two columns: the selected
-  button over Options, When tapped beside them. The DisplayPad's dock
+  button over Options, When pressed beside them. The DisplayPad's dock
   stands under its stage: from 1100 px the selected button beside When
   tapped over Options, from 1400 px the three in a row. From a window of
   1100 by 950 px the tab takes the rest of the page's height and the dock
@@ -1029,7 +1029,7 @@ and 18.2.
 
 Under the status, at the bottom of the sidebar, is its foot: one line
 with GitHub's mark (the Octicons mark-github path) in the column of the
-marks, Commander's version where the names start, and "update ready" in
+marks, Commander's version where the names start, and "update available" in
 `--warm` beside it while an update is on offer (the `update` answer has
 `available`). Every check that finds an update, the automatic ones
 included, has Commander send the window the `update` event with that
@@ -1047,9 +1047,9 @@ and the title has it whole; the foot sets no width.
 Measured on renderings in both themes at 900 x 760 and 1600 x 760: the
 mark's 16 px at x 35 to 51, centered on the column's axis (x 43) as the
 marks of the rows; the version at x 61, as every name. Contrast against
-the sidebar: the mark and the version 7.4 dark, 7.8 light; "update ready"
+the sidebar: the mark and the version 7.4 dark, 7.8 light; "update available"
 8.4 dark, 4.9 light. With the sidebar at 232 px, "v0.3.0-beta.0.18"
-beside "update ready" is cut to "v0.3.0-beta…".
+beside "update available" is cut to "v0.3.0-beta…".
 
 ### The sidebar, step 3: icons for Settings, Updates and Help
 
@@ -1061,7 +1061,7 @@ of the page shown. `iconRow` puts every icon in its row, the plus
 included. While an update is on offer, a dot in `--warm`
 (`--warm-on-glow` on the page shown) sits on the arrow's top right
 corner; it does not move, as motion is kept for a problem, and the words
-for it are the foot's "update ready".
+for it are the foot's "update available".
 
 Measured on renderings in both themes at 900 x 760 and 1600 x 760: every
 icon centered on x 43, every name at x 61. Contrast of the icons against

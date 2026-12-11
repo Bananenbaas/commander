@@ -628,10 +628,10 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 	for _, want := range []string{
 		`section("Factory reset")`,
 		"Erases everything on the KB7 and restores its factory settings: buttons, names, lighting effects, pictures and backgrounds.",
-		`btn("Factory reset the KB7", "bsmall danger", function () {`,
+		`btn(RESET_BUTTON, "bsmall danger", function () {`,
 		`"Factory reset the KB7?"`,
-		`"Everything stored on the keyboard is erased, also what other software put on it. This cannot be undone. Commander then stops using the KB7 until you restore your Commander settings."`,
-		`askOver(ASK_RESET, ASK_RESET_MORE, "Factory reset", resetBtn, function () {`,
+		`"Everything stored on the KB7 is erased, including what other software put on it. This can't be undone. Commander then stops using the KB7 until you restore your Commander settings."`,
+		`askOver(ASK_RESET, ASK_RESET_MORE, RESET_BUTTON, resetBtn, function () {`,
 		"The KB7 is on factory settings. Commander is not using it.",
 		`request("factoryReset", "Could not factory reset the KB7");`,
 		// The rest after a reset has a line of its own.
@@ -680,7 +680,7 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 func TestFactoryResetDialog(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "defaults.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"askOver(ASK_RESET, ASK_RESET_MORE, \"Factory reset\", resetBtn, function () {\n        request(\"factoryReset\", \"Could not factory reset the KB7\");\n      }, true);",
+		"askOver(ASK_RESET, ASK_RESET_MORE, RESET_BUTTON, resetBtn, function () {\n        request(\"factoryReset\", \"Could not factory reset the KB7\");\n      }, true);",
 		"askDlg.open(text, goText, opener, onGo, more, danger);",
 	} {
 		if !strings.Contains(js, want) {
@@ -1072,7 +1072,7 @@ func TestMousePageTexts(t *testing.T) {
 		"DPI up", "DPI down", "Cycle DPI",
 		"Record", "Stop", "Press the key or combination",
 		"Choose one key, with Ctrl, Shift, Alt or Win if you like.",
-		"This key cannot be stored in the mouse.",
+		"This key can't be stored in the mouse.",
 		"Set outside Commander",
 		"DPI levels", "Default DPI", "Report rate",
 		"Saved to the G703. It works without Commander, on any PC.",

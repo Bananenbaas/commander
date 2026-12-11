@@ -437,7 +437,7 @@ func TestSidebarPopover(t *testing.T) {
 // mark as a button named "Commander on GitHub", with the same words as its
 // hover text, that makes only the
 // openProject call (Commander has the address; the page names none), the
-// version, which left the Updates row, and "update ready" beside it while
+// version, which left the Updates row, and "update available" beside it while
 // an update is on offer. Its nodes are made once, so a redraw keeps the
 // focus, and what does not fit is cut, with the whole text in its title.
 func TestSidebarFoot(t *testing.T) {
@@ -447,7 +447,7 @@ func TestSidebarFoot(t *testing.T) {
 	if status < 0 || foot < status || foot > strings.Index(html, "</aside>") {
 		t.Error("index.html has no foot under the status at the end of the sidebar")
 	}
-	for _, text := range []string{"update ready", "Commander on GitHub"} {
+	for _, text := range []string{"update available", "Commander on GitHub"} {
 		if got := literals(t, "app.js", text); got != 1 {
 			t.Errorf("app.js has the text %q %d times, want 1", text, got)
 		}

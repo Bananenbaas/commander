@@ -26,8 +26,9 @@
   var ASK_SAVE = "Save the KB7 as it is now as its default settings?";
   var ASK_SAVE_MORE = "The default settings saved before are kept in the configuration folder.";
   var HAS_PROFILES = "The KB7 has your Commander settings now.";
+  var RESET_BUTTON = "Factory reset the KB7";
   var ASK_RESET = "Factory reset the KB7?";
-  var ASK_RESET_MORE = "Everything stored on the keyboard is erased, also what other software put on it. This cannot be undone. Commander then stops using the KB7 until you restore your Commander settings.";
+  var ASK_RESET_MORE = "Everything stored on the KB7 is erased, including what other software put on it. This can't be undone. Commander then stops using the KB7 until you restore your Commander settings.";
   // The line while Commander leaves the keyboard alone: after the defaults
   // were restored, after the keyboard was kept as it is, and after a factory
   // reset.
@@ -264,8 +265,8 @@
     var resetSec = section("Factory reset");
     var resetIntro = el("p", "pline", "Erases everything on the KB7 and restores its factory settings: buttons, names, lighting effects, pictures and backgrounds.");
     var resetRow = el("div", "row sact");
-    var resetBtn = btn("Factory reset the KB7", "bsmall danger", function () {
-      askOver(ASK_RESET, ASK_RESET_MORE, "Factory reset", resetBtn, function () {
+    var resetBtn = btn(RESET_BUTTON, "bsmall danger", function () {
+      askOver(ASK_RESET, ASK_RESET_MORE, RESET_BUTTON, resetBtn, function () {
         request("factoryReset", "Could not factory reset the KB7");
       }, true);
     });

@@ -236,8 +236,8 @@ func TestIconTip(t *testing.T) {
 	}{
 		{Level{Percent: 95}, "G703 battery: 95%"},
 		{Level{Percent: 95, Charging: true}, "G703 battery: 95%, charging"},
-		{Unknown, "G703 battery: not known"},
-		{Level{Percent: -1, Charging: true}, "G703 battery: not known"},
+		{Unknown, "G703 battery: unknown"},
+		{Level{Percent: -1, Charging: true}, "G703 battery: unknown"},
 		{Level{Percent: 0}, "G703 battery: 0%"},
 	}
 	for _, c := range cases {

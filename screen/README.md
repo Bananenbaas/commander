@@ -285,8 +285,8 @@ Commander then puts the change on the keyboard. **Edit** beside it opens the KB7
 the game profile's place. The default profile is always on the KB7 and has
 no button there. **+ New** in the
 sidebar makes a game profile, and **Delete** on its page removes it. Delete
-asks first in a dialog over the page: "Delete Elite? It leaves Commander and
-every device.", with the box "Also delete its files from the disk" (never
+asks first in a dialog over the page: "Delete Elite? It's removed from Commander and
+from every device.", with the box "Also delete its files from the disk" (never
 ticked when the dialog opens) and under it "Without this its files are kept,
 and New can load it again." **Keep** or Escape closes it. Without the box
 the game profile's file, its KB7 file and its DisplayPad file move to
@@ -389,8 +389,8 @@ than restoring the default settings: it sends the keyboard's own reset, which
 buttons, names, lighting effects, pictures and backgrounds". It is meant
 for a keyboard you hand on: restoring the default settings leaves pictures and
 backgrounds on it. **Factory reset the KB7** asks first:
-"Everything stored on the keyboard is erased, also what other software put
-on it. This cannot be undone." Only **Factory reset** in that question
+"Everything stored on the KB7 is erased, including what other software put
+on it. This can't be undone." Only **Factory reset the KB7** in that question
 sends it; **Cancel** changes nothing. Afterward Commander stops using the
 KB7, as after restoring the default settings, the tab says "The KB7 is on
 factory settings. Commander is not using it.", and **Restore Commander
@@ -485,7 +485,7 @@ these in `config\commander` instead.
   the DisplayPad and the mouse with how long it took and whether the device
   answered, why the active game profile changed, and retries and timeouts
   with the step where they happened. It writes no raw USB data. The lighting
-  that streams many times a second is left out. Switch it on when something
+  that streams many times a second is left out. Choose it when something
   goes wrong, so the log shows what happened. The change itself is logged
   as "log detail: detailed" or "log detail: normal". `window.log` has no
   detailed lines.
@@ -1358,7 +1358,7 @@ the keyboard. The GIF does not follow the keyboard's brightness.
   `g703/defaults/`; when that fails nothing is written. Every write is read
   back; when the read back differs, what the mouse held before is written
   back once and the page says "Could not save. The G703 did not accept the
-  changes. Nothing has been changed." Left click and Right click cannot be
+  changes. Nothing has been changed." Left click and Right click can't be
   changed, so the mouse can always be used to put things right. Nothing is
   written while G HUB is in charge, and a profile changed by other software
   since the page read it is not saved over. The mouse's list of profiles,

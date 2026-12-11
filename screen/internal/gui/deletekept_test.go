@@ -13,7 +13,7 @@ import (
 func TestDeleteDialogTexts(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")
 	for _, want := range []string{
-		`return "Delete " + name + "? It leaves Commander and every device.";`,
+		`return "Delete " + name + "? It's removed from Commander and from every device.";`,
 		`var DELETE_FILES = "Also delete its files from the disk";`,
 		`var DELETE_FILES_HINT = "Without this its files are kept, and New can load it again.";`,
 		`var LOAD_KEPT = "Load a kept game profile";`,

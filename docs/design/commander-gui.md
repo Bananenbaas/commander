@@ -247,12 +247,12 @@ Switching rules (settled in the implementation, approved with this document):
   - Title.
   - Look: Commander style (a color from a palette or any color, and a
     symbol) or Custom picture (a PNG). The grid redraws as the user types.
-  - **When tapped**: a numbered list of steps: press keys, wait, start a
+  - **When pressed**: a numbered list of steps: press keys, wait, start a
     program, open a website, file or folder. **Record keys** records a key
     combination or a sequence with its pauses; **Add step** adds one by hand.
     Steps can be reordered and removed. Keys are shown as key caps, never as
     codes.
-  - Options: Hold while touched (the `hold` mode), Hold to confirm (the
+  - Options: Hold while pressed (the `hold` mode), Hold to confirm (the
     `confirm` duration), and the lighting state the button flips, if any.
   - Save, Delete.
 
