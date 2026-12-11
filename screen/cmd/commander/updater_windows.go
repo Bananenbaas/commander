@@ -24,7 +24,7 @@ func newUpdater(exe, dir string, notify func(title, text string, onClick func())
 	return &updater{
 		releases: client.Releases,
 		download: client.Download,
-		confirm:  askYesNo,
+		confirm:  func(text string) bool { return askUpdate(text, logf) },
 		notify:   notify,
 		logf:     logf,
 		start:    startProgram,
@@ -49,20 +49,6 @@ func startProgram(exe string, args []string) error {
 		return err
 	}
 	return cmd.Process.Release()
-}
-
-// idYes is what MessageBox returns for the Yes button.
-const idYes = 6
-
-// askYesNo asks text in a message box with Yes and No; true means Yes.
-func askYesNo(text string) bool {
-	t, err := windows.UTF16PtrFromString(text)
-	if err != nil {
-		return false
-	}
-	title, _ := windows.UTF16PtrFromString(appTitle)
-	id, _ := windows.MessageBox(0, t, title, windows.MB_YESNO|windows.MB_ICONQUESTION|windows.MB_SETFOREGROUND|windows.MB_TOPMOST)
-	return id == idYes
 }
 
 // autoCheck checks for an update when the settings allow it.
