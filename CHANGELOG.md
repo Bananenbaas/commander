@@ -86,6 +86,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   opens the page on GitHub for a new issue in the browser.
 
 ### Changed
+- A save that does not reach the KB7 because it isn't responding says
+  "Saved. It goes to the KB7 when the KB7 responds again." on the screen
+  page, and "Your changes are kept in Commander and go to the KB7 when it
+  responds again." in the dialog.
 - The tray message "Check for updates was not changed" and the Setup's
   checkbox read "Check for updates automatically", as the tray menu and
   Settings do.

@@ -17,7 +17,7 @@
 
   var SAVING = "Saving to the KB7";
   var READ_FAILED = "Could not read the screen settings of the KB7.";
-  var WRITE_FAILED = "Saved. Could not save to the KB7: it isn't responding. Commander tries again when the KB7 is connected again.";
+  var WRITE_FAILED = "Saved. It goes to the KB7 when the KB7 responds again.";
   var NOT_CONNECTED = "Saved. It goes to the KB7 when it is connected.";
 
   function str(v) {

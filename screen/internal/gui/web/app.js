@@ -636,7 +636,7 @@
   }
 
   function saveFailText(device, why) {
-    return saveFailLead(device) + ". " + why + " Your changes are saved in Commander and will be written when the " + device + " answers.";
+    return saveFailLead(device) + ". " + why + " Your changes are kept in Commander and go to the " + device + " when it responds again.";
   }
 
   function noAnswerText(device) {
