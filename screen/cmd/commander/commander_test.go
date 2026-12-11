@@ -101,6 +101,29 @@ func TestTipForLongStatus(t *testing.T) {
 	}
 }
 
+// TestFailedText: the balloon of a failed KB7 reads the message as a
+// sentence, then the advice.
+func TestFailedText(t *testing.T) {
+	const advice = " Fix the configuration, then choose Reload configuration."
+	cases := []struct{ name, msg, want string }{
+		{"empty", "", advice[1:]},
+		{"full stop", "bad layout.", "Bad layout." + advice},
+		{"exclamation mark", "bad layout!", "Bad layout!" + advice},
+		{"question mark", "bad layout?", "Bad layout?" + advice},
+		{"colon", "bad layout:", "Bad layout." + advice},
+		{"path first", `C:\x\layout.toml: line 3`, `C:\x\layout.toml: line 3.` + advice},
+		{"kb7screen first", "kb7screen run is running", "kb7screen run is running." + advice},
+		{"camelCase first", "saveSettings failed", "saveSettings failed." + advice},
+		{"quoted name first", `"Elite" is taken`, `"Elite" is taken.` + advice},
+		{"number first", "3 buttons are bad", "3 buttons are bad." + advice},
+		{"lowercase word first", "bad layout", "Bad layout." + advice},
+	}
+	for _, c := range cases {
+		if got := failedText(c.msg); got != c.want {
+			t.Errorf("%s: failedText(%q) = %q, want %q", c.name, c.msg, got, c.want)
+		}
+	}
+}
 func TestBalloonsFor(t *testing.T) {
 	running := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}}
 	failed := supervisor.State{Phase: supervisor.Failed, Run: none, Err: "bad layout"}
@@ -120,8 +143,8 @@ func TestBalloonsFor(t *testing.T) {
 		{"start", supervisor.State{Phase: supervisor.Starting, Run: none}, running, nil},
 		{"profile change", running, supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}}, nil},
 		{"fails at start", supervisor.State{Phase: supervisor.Starting, Run: none}, failed,
-			[]balloon{{failedTitle, "bad layout. " + failedAdvice}}},
-		{"reload fails again", failed, failed, []balloon{{failedTitle, "bad layout. " + failedAdvice}}},
+			[]balloon{{failedTitle, "Bad layout. " + failedAdvice}}},
+		{"reload fails again", failed, failed, []balloon{{failedTitle, "Bad layout. " + failedAdvice}}},
 		{"loop ends", running, supervisor.State{Phase: supervisor.Failed, Run: none, Err: "Commander stopped using the KB7 unexpectedly."},
 			[]balloon{{failedTitle, "Commander stopped using the KB7 unexpectedly. " + failedAdvice}}},
 		{"start without a status yet", supervisor.State{Phase: supervisor.Starting, Run: none},
@@ -415,12 +438,12 @@ func TestWithoutSaved(t *testing.T) {
 		{applyingTitle, applyingText},
 		{savedTitle, "3 pictures sent, 9 unchanged."},
 		{appTitle, reloadedText},
-		{failedTitle, "bad layout. " + failedAdvice},
+		{failedTitle, "Bad layout. " + failedAdvice},
 		{appTitle, "not reloaded: x"},
 		{replugTitle, replugText},
 	}
 	want := []balloon{
-		{failedTitle, "bad layout. " + failedAdvice},
+		{failedTitle, "Bad layout. " + failedAdvice},
 		{appTitle, "not reloaded: x"},
 		{replugTitle, replugText},
 	}

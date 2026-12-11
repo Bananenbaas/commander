@@ -104,18 +104,6 @@
     return kind === "asis" ? NOT_IN_USE : ON_DEFAULTS;
   }
 
-  // refusal is the line for an answer that did not go through, with
-  // Commander's sentence as it is.
-  function refusal(lead, res) {
-    var reason = (str(res.error) || "Commander did not say why").trim();
-    var line = lead.replace(/[.!?]$/, "") + ".";
-    // A file name or path at the start keeps its case.
-    if (!/[.\/\\_]/.test(reason.split(" ")[0])) {
-      reason = reason.charAt(0).toUpperCase() + reason.slice(1);
-    }
-    return line + " " + (/[.!?]$/.test(reason) ? reason : reason + ".");
-  }
-
   // capital starts a line of Commander's with a capital letter.
   function capital(s) {
     return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
@@ -125,8 +113,7 @@
     savedLine: savedLine,
     kindLine: kindLine,
     restLine: restLine,
-    dateLine: dateLine,
-    refusal: refusal
+    dateLine: dateLine
   };
 
   function add(parent) {
@@ -423,7 +410,7 @@
         if (res.ok === false) {
           // Commander has no defaults to tell about.
           sd.info = null;
-          sd.loadError = refusal("Could not read the default settings", res);
+          sd.loadError = api.sentences("Could not read the default settings", str(res.error) || "Commander did not say why");
         } else {
           sd.info = res;
           sd.loadError = "";
@@ -549,7 +536,7 @@
           sd.staleError = m && m.error !== sd.shown ? m.error : null;
           waitFor(m);
         } else {
-          sd.error = refusal(lead, res);
+          sd.error = api.sentences(lead, str(res.error) || "Commander did not say why");
         }
         done();
       }, function (err) {

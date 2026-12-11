@@ -62,8 +62,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/Bananenbaas/commander/screen/internal/access"
 	"github.com/Bananenbaas/commander/screen/internal/action"
@@ -80,6 +78,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/request"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
+	"github.com/Bananenbaas/commander/screen/internal/sentence"
 )
 
 // Phase is what the supervisor is doing.
@@ -1719,27 +1718,10 @@ func leftOpen(err error) bool {
 	return errors.Is(err, keyboard.ErrUploadLeftOpen)
 }
 
-// asSentences joins a lead and the reason it failed as two sentences: the
-// lead with a full stop, then the reason, capitalized and with one full
-// stop.
+// asSentences joins a lead and the reason it failed as two sentences, as
+// sentence.Join does.
 func asSentences(lead, reason string) string {
-	lead = strings.TrimSpace(lead)
-	if !strings.HasSuffix(lead, ".") {
-		lead += "."
-	}
-	reason = strings.TrimSpace(reason)
-	if reason == "" {
-		return lead
-	}
-	// A file name or path at the start keeps its case.
-	if first, _, _ := strings.Cut(reason, " "); !strings.ContainsAny(first, "./\\_") {
-		r, n := utf8.DecodeRuneInString(reason)
-		reason = string(unicode.ToUpper(r)) + reason[n:]
-	}
-	if !strings.HasSuffix(reason, ".") && !strings.HasSuffix(reason, "!") && !strings.HasSuffix(reason, "?") {
-		reason += "."
-	}
-	return lead + " " + reason
+	return sentence.Join(lead, reason)
 }
 
 // oneLine returns err's text on one line, for the user: the profiles that

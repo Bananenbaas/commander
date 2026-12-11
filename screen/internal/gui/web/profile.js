@@ -79,24 +79,11 @@
     return lines.filter(Boolean);
   }
 
-  // refusal is the line for an answer that did not go through: Commander's
-  // sentence as it is (it may name a game such as "Elite: Dangerous").
-  function refusal(lead, res) {
-    var reason = (str(res.error) || "Commander did not say why").trim();
-    var line = lead.replace(/[.!?]$/, "") + ".";
-    // A file name or path at the start keeps its case.
-    if (!/[.\/\\_]/.test(reason.split(" ")[0])) {
-      reason = reason.charAt(0).toUpperCase() + reason.slice(1);
-    }
-    return line + " " + (/[.!?]$/.test(reason) ? reason : reason + ".");
-  }
-
   var logic = {
     level: level,
     orderPrograms: orderPrograms,
     duplicateNotes: duplicateNotes,
-    deleteNotes: deleteNotes,
-    refusal: refusal
+    deleteNotes: deleteNotes
   };
 
   function add(parent) {
@@ -459,7 +446,7 @@
             draw();
             return;
           }
-          ed.dupNote = refusal("Could not duplicate", res);
+          ed.dupNote = api.sentences("Could not duplicate", str(res.error) || "Commander did not say why");
           draw();
           load();
         }, function (err) {
@@ -518,7 +505,7 @@
           ed.deleteNote = "This profile was changed outside Commander since you opened it. Check it and delete again if you still want to.";
           load();
         } else {
-          ed.deleteNote = refusal("Could not delete", res);
+          ed.deleteNote = api.sentences("Could not delete", str(res.error) || "Commander did not say why");
         }
         draw();
         return false;

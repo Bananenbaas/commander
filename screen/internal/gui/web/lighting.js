@@ -2296,7 +2296,7 @@
     function showErrors(byControl) {
       ed.errors = byControl;
       ed.notes = [];
-      ed.barError = "Could not save: the lighting needs a fix.";
+      ed.barError = "Could not save. The lighting needs a fix.";
       // The lines are about the lighting in use: that is what shows.
       ed.situation = "use";
       if (ed.draft && ed.draft.kind === "light") {

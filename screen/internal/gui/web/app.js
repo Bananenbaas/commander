@@ -431,19 +431,22 @@
     return -1;
   }
 
-  // sentences joins a lead and a reason as two sentences: the lead with a
-  // full stop, then the reason, capitalized and with one full stop. A file
-  // name or path at the start of the reason keeps its case.
+  // sentences joins a lead and the reason it failed as two sentences: the
+  // lead with a full stop, then the reason with its first letter capitalized
+  // and one full stop. A closing ":", ";" or "," of the reason is dropped. Only
+  // a first word made of lowercase letters is capitalized, so a name, a path,
+  // an identifier, a number or a quote at the start keeps its case. The pages
+  // get it as api.sentences. It is the same rule as sentence.Join in Go.
   function sentences(lead, reason) {
     var a = String(lead).trim();
     if (!/[.!?]$/.test(a)) {
       a += ".";
     }
-    var b = String(reason).trim();
+    var b = String(reason).trim().replace(/[:;,]+$/, "").trim();
     if (!b) {
       return a;
     }
-    if (!/[.\/\\_]/.test(b.split(" ")[0])) {
+    if (/^\p{Ll}+$/u.test(b.split(/\s+/)[0].replace(/[:,]$/, ""))) {
       b = b.charAt(0).toUpperCase() + b.slice(1);
     }
     if (!/[.!?]$/.test(b)) {
@@ -4164,7 +4167,7 @@
   if (window.CommanderProfile) {
     mixer = window.CommanderProfile.createMixer({ call: call, el: el, plainError: plainError });
     profileEd = window.CommanderProfile.create({
-      call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
+      call: call, el: el, plainError: plainError, sentences: sentences, onDirtyChange: onDirtyChange,
       whenSaved: whenSaved, onDuplicated: profileMade, onDeleted: profileGone,
       atRest: atRest
     });
@@ -4188,7 +4191,7 @@
   }
   if (window.CommanderDefaults) {
     defaultsTab =window.CommanderDefaults.create({
-      call: call, el: el, plainError: plainError,
+      call: call, el: el, plainError: plainError, sentences: sentences,
       state: function () {
         return app.state;
       },

@@ -3181,7 +3181,7 @@
         ed.selected = first.position;
       }
       ed.notes = [];
-      ed.barError = "Could not save: a button needs a fix.";
+      ed.barError = "Could not save. A button needs a fix.";
       draw();
     }
 

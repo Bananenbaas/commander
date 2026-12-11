@@ -1287,7 +1287,7 @@ func TestRestoreDefaultsAtRestRunsAgain(t *testing.T) {
 	f.set(func() { f.defaultsErr = errors.New("profile 2: no redraw") })
 	s.RestoreDefaults()
 	eventually(t, "the failure", func() bool { return f.last().Err != "" })
-	if st := f.last(); st.Phase != Resting || !st.Rest || !strings.Contains(st.Err, "rofile 2") {
+	if st := f.last(); st.Phase != Resting || !st.Rest || st.Err != "Could not restore the default settings. Profile 2: no redraw." {
 		t.Fatalf("state %+v, want Resting with the failure", st)
 	}
 	if !atRest(t, dir) || f.nStarts() != 0 {
@@ -1624,7 +1624,7 @@ func TestRestoreDefaultsFailureWithoutALoop(t *testing.T) {
 	serve(t, s)
 	eventually(t, "Failed", func() bool { return f.last().Phase == Failed })
 	s.RestoreDefaults()
-	eventually(t, "the failure", func() bool { return strings.Contains(f.last().Err, "rofile 2") })
+	eventually(t, "the failure", func() bool { return f.last().Err == "Could not restore the default settings. Profile 2: no redraw." })
 	if st := f.last(); st.Phase != Failed || !st.Changed {
 		t.Fatalf("last state %+v, want Failed with the failure and Changed", st)
 	}

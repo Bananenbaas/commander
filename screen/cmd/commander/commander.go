@@ -23,6 +23,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
+	"github.com/Bananenbaas/commander/screen/internal/sentence"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
@@ -372,10 +373,10 @@ func withoutSaved(bs []balloon) []balloon {
 // failedText is the text of the failed balloon: the message as a sentence,
 // then what to do.
 func failedText(msg string) string {
-	if !strings.HasSuffix(msg, ".") && !strings.HasSuffix(msg, "!") && !strings.HasSuffix(msg, "?") {
-		msg += "."
+	if s := sentence.One(msg); s != "" {
+		return s + " " + failedAdvice
 	}
-	return msg + " " + failedAdvice
+	return failedAdvice
 }
 
 // withNote adds the outcome of an Apply to an error, in brackets, without

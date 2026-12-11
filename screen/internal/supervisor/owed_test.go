@@ -95,6 +95,34 @@ func TestFailedSaveIsOwed(t *testing.T) {
 	}
 }
 
+// TestAsSentences: the lead ends in a full stop, the reason is a sentence of
+// its own, and only a plain lowercase first word is capitalized.
+func TestAsSentences(t *testing.T) {
+	cases := []struct{ name, lead, reason, want string }{
+		{"empty reason", "Could not save", "", "Could not save."},
+		{"lead with a full stop", "Could not save.", "the disk is full", "Could not save. The disk is full."},
+		{"lead with a question mark", "Could not save?", "x y", "Could not save? X y."},
+		{"reason with a full stop", "Could not save", "the disk is full.", "Could not save. The disk is full."},
+		{"reason with an exclamation mark", "Could not save", "no way!", "Could not save. No way!"},
+		{"reason with a question mark", "Could not save", "is it plugged in?", "Could not save. Is it plugged in?"},
+		{"reason with a colon", "Could not save", "the reason:", "Could not save. The reason."},
+		{"reason with a semicolon", "Could not save", "the reason;", "Could not save. The reason."},
+		{"reason with a comma", "Could not save", "the reason,", "Could not save. The reason."},
+		{"path first", "Could not save", `C:\x\b.toml: duplicate button`, `Could not save. C:\x\b.toml: duplicate button.`},
+		{"file name first", "Could not save", "b.toml: duplicate button", "Could not save. b.toml: duplicate button."},
+		{"kb7screen first", "Could not save", "kb7screen run is running", "Could not save. kb7screen run is running."},
+		{"camelCase first", "Could not save", "saveSettings failed", "Could not save. saveSettings failed."},
+		{"quoted name first", "Could not save", `"Elite: Dangerous" is taken`, `Could not save. "Elite: Dangerous" is taken.`},
+		{"number first", "Could not save", "3 pictures failed", "Could not save. 3 pictures failed."},
+		{"lowercase word with a colon", "Could not save", "keyboard: timed out", "Could not save. Keyboard: timed out."},
+		{"lowercase word", "Could not save", "profile 2: no redraw", "Could not save. Profile 2: no redraw."},
+	}
+	for _, c := range cases {
+		if got := asSentences(c.lead, c.reason); got != c.want {
+			t.Errorf("%s: asSentences(%q, %q) = %q, want %q", c.name, c.lead, c.reason, got, c.want)
+		}
+	}
+}
 // A save that leaves the keyboard in upload mode is told to the tray by a flag
 // of the state, not by its text: the text is made into sentences, which
 // changes its letters.
