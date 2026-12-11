@@ -175,7 +175,7 @@ switched on and off again, with the note on the page.
 | Speed value, Breathing | One breath every 4 seconds / One breath every second |
 | Brightness label and value | Brightness / 80 % |
 | A mode Commander does not know | Set outside Commander |
-| After a save | Saved to the G703. It works without Commander, also on another PC. |
+| After a save | Saved to the G703. It works without Commander, on any PC. |
 | Note, Dynamic Lighting not detectable | While Windows Dynamic Lighting is on, it controls the lighting of the G703 instead. It is in the Windows settings under Personalization. |
 | Note, Dynamic Lighting detected | Windows Dynamic Lighting controls the lighting of the G703. To use the lighting set here, switch off Dynamic Lighting in the Windows settings under Personalization. |
 | Cable option checkbox | Different lighting while the cable is plugged in |

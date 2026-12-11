@@ -86,6 +86,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   opens the page on GitHub for a new issue in the browser.
 
 ### Changed
+- Texts: "A wave needs at least 2 colors." in place of "A wave needs two
+  colors or more.", and the G703's note after a save ends "on any PC" in
+  place of "also on another PC".
 - A save that does not reach the KB7 because it isn't responding says
   "Saved. It goes to the KB7 when the KB7 responds again." on the screen
   page, and "Your changes are kept in Commander and go to the KB7 when it

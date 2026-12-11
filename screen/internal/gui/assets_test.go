@@ -988,7 +988,7 @@ func TestMousePageTexts(t *testing.T) {
 		"This key cannot be stored in the mouse.",
 		"Set outside Commander",
 		"DPI levels", "Default DPI", "Report rate",
-		"Saved to the G703. It works without Commander, also on another PC.",
+		"Saved to the G703. It works without Commander, on any PC.",
 		"G HUB is running and controls the G703. Close G HUB to use the G703 here.",
 		"G703 not connected. Switch it on, or plug in its receiver.",
 		"Default settings: the G703 as it was before using Commander.",

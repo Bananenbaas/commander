@@ -440,7 +440,7 @@ of it goes into the configuration folder except the default settings.
 
 Saving the page writes to the mouse at once, with a dialog "Working on the
 G703" while it works, and reads it back; then the page says "Saved to the
-G703. It works without Commander, also on another PC." While G HUB
+G703. It works without Commander, on any PC." While G HUB
 runs it controls the mouse: the page says "G HUB is running and controls
 the G703. Close G HUB to use the G703 here." and nothing can be changed.
 If the mouse was changed outside Commander after the page read it, the

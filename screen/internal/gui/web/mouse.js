@@ -97,7 +97,7 @@
   var CYCLE_FAST = 1;
   var BREATH_SLOW = 10; // seconds per breath at the slow end of the slider
   var BREATH_FAST = 1;
-  var SAVED = "Saved to the G703. It works without Commander, also on another PC.";
+  var SAVED = "Saved to the G703. It works without Commander, on any PC.";
   var GHUB = "G HUB is running and controls the G703. Close G HUB to use the G703 here.";
   var NOT_FOUND = "G703 not connected. Switch it on, or plug in its receiver.";
   var UNREADABLE = "Could not read the profile in the G703. Restore the default settings to use it here.";
