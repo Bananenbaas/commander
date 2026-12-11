@@ -2255,7 +2255,7 @@
       var chord = rec.mode === "chord";
       setText(recText, chord ?
         "Press the keys for this step together, or add them from the list." :
-        "Recording: press keys; a pause between them becomes a Wait step. Stop, or 10 seconds without a key, ends it.");
+        "Recording. A pause between keys becomes a Wait step. It stops when you select Stop or don't press a key for 10 seconds.");
       var keys = chord ? chordRec.chord() : stepsRec.chord();
       K.caps(keys, recCaps);
       recCaps.hidden = keys.length === 0;

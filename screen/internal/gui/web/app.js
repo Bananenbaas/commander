@@ -665,7 +665,7 @@
   }
 
   function owedLine(device) {
-    return "Not on the " + device + " yet. Commander writes it as soon as the " + device + " answers.";
+    return "Not sent to the " + device + " yet. It goes there when the " + device + " responds again.";
   }
 
   var TRY_AGAIN = "Try again";

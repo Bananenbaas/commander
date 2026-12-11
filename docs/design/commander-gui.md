@@ -441,7 +441,7 @@ the KB7`.
   also while the KB7 is still away after the save. A try Commander makes
   by itself shows the dialog as any work and does not turn it into this
   end. Until the save is on the KB7, its page shows the notice
-  `Not on the KB7 yet. Commander writes it as soon as the KB7 answers.`
+  `Not sent to the KB7 yet. It goes there when the KB7 responds again.`
   with **Try again**, in the bar of the notice of a changed keyboard,
   which wins when both apply. How Commander tries again is in
   `internal/supervisor` (`retryOwed`).

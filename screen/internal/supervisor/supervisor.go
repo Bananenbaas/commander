@@ -1652,7 +1652,7 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 	case r.err != nil:
 		lead := map[DefaultsJob]string{
 			WriteBack: "Could not restore the default settings",
-			Keep:      "Commander still uses the KB7",
+			Keep:      "Could not keep the KB7 as it is",
 			SaveAgain: "Could not save the default settings",
 			Reset:     "Could not factory reset the KB7",
 		}[job]

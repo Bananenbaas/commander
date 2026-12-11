@@ -284,7 +284,7 @@
   // The texts of deleting and loading, as approved in
   // docs/design/one-profile.md (texts 13 to 17).
   var DELETE_FILES = "Also delete its files from the disk";
-  var DELETE_FILES_HINT = "Without this its files are kept, and New can load it again.";
+  var DELETE_FILES_HINT = "If you leave this off, its files stay on the disk, and you can load the game profile again from New.";
   var LOAD_KEPT = "Load a kept game profile";
   var NO_KEPT = "No kept game profiles.";
 

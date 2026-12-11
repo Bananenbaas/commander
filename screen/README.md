@@ -122,8 +122,8 @@ Right-click the icon for the menu:
   and **Close**. Commander then writes the save by itself as soon as the
   KB7 answers again: the first time it is back, and when that fails too,
   again at the earliest 1, 5 and then every 15 minutes after the last try.
-  Until then the KB7's page says "Not on the KB7 yet. Commander writes it
-  as soon as the KB7 answers." with **Try again**. Commander remembers
+  Until then the KB7's page says "Not sent to the KB7 yet. It goes there
+  when the KB7 responds again." with **Try again**. Commander remembers
   this across a restart (`defaults/owed` in the configuration folder) and
   forgets it when it stops using the KB7.
 - **Restore Commander settings**: shown only while Commander is not using
@@ -287,8 +287,8 @@ no button there. **+ New** in the
 sidebar makes a game profile, and **Delete** on its page removes it. Delete
 asks first in a dialog over the page: "Delete Elite? It's removed from Commander and
 from every device.", with the box "Also delete its files from the disk" (never
-ticked when the dialog opens) and under it "Without this its files are kept,
-and New can load it again." **Keep** or Escape closes it. Without the box
+ticked when the dialog opens) and under it "If you leave this off, its files stay on
+the disk, and you can load the game profile again from New." **Keep** or Escape closes it. Without the box
 the game profile's file, its KB7 file and its DisplayPad file move to
 `kept/<name>/` in the configuration folder, which Commander does not load;
 with the box they go to `backup/` as a delete always did (the game file only

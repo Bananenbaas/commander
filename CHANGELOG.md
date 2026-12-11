@@ -152,6 +152,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The text guide says that "default profile" is the name of the role, the game
   profile that shows when no game runs, and that "Desktop" is the name that
   profile has at first.
+- Texts: "Not sent to the KB7 yet. It goes there when the KB7 responds again."
+  beside a setting that is not on the device, "If you leave this off, its files
+  stay on the disk, and you can load the game profile again from New." under the
+  box of the delete question, "Recording. A pause between keys becomes a Wait step.
+  It stops when you select Stop or don't press a key for 10 seconds.", and
+  "Could not keep the KB7 as it is." with the reason when keeping it fails.
 - Settings, Plugins: the question before a plugin is switched on opens as
   a dialog over the window, so the plugin tiles keep their size and place.
 - Settings, Devices; KB7 and G703, Defaults; game profile pages: the
