@@ -3,6 +3,7 @@
 package control
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/access"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
+	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/store"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
@@ -111,7 +113,7 @@ func (s *Service) KB7Listed(st supervisor.State) bool { return s.kb7Listed(st) }
 // as padCall does for the DisplayPad.
 func (s *Service) kb7Call(call string, fn func() (any, error)) (any, error) {
 	if !s.kb7Open() {
-		return nil, fmt.Errorf("%s: the KB7 is not available", call)
+		return nil, fmt.Errorf("%s: %s is not available", call, s.kb7Naming().InSentence())
 	}
 	return fn()
 }
@@ -130,8 +132,26 @@ func (s *Service) noUpload(c store.Change) store.Change {
 }
 
 // kb7BusyText answers a switch off of the KB7 while Commander works on the
-// keyboard, as approved in docs/design/device-modules.md.
-const kb7BusyText = "Could not switch off the KB7. Commander is saving to it. Nothing has been changed."
+// keyboard, as approved in docs/design/device-modules.md, with the KB7 named
+// as n.
+func kb7BusyText(n module.DeviceName) string {
+	return "Could not switch off " + n.InSentence() + ". Commander is saving to it. Nothing has been changed."
+}
+
+// storeErrorText is the text of a save's error for the window. The two
+// refusals of package store that name the KB7 are said here with the KB7
+// named as the user named it ("My board has five profiles and all five are
+// in use."); any other error as it is.
+func (s *Service) storeErrorText(err error) string {
+	var pe *store.PicturesError
+	switch {
+	case errors.Is(err, store.ErrProfilesFull):
+		return s.kb7Naming().AtStart() + " has five profiles and all five are in use."
+	case errors.As(err, &pe):
+		return fmt.Sprintf("%s holds %d different pictures; this would be %d.", s.kb7Naming().AtStart(), pe.Max, pe.Want)
+	}
+	return err.Error()
+}
 
 // kb7Busy reports whether Commander works on the keyboard now: it saves to
 // it, or restores or reads its default settings. The KB7 is not switched off

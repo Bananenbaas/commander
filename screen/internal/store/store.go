@@ -224,7 +224,7 @@ func SaveProfile(dir string, slot byte, bases map[string]string, e Edit) (Result
 		return Result{}, refusal(err, saved.rel, buttons)
 	}
 	if n > ledger.MaxSlot {
-		return Result{}, fmt.Errorf("The KB7 holds %d different pictures; this would be %d.", ledger.MaxSlot, n)
+		return Result{}, &PicturesError{Max: ledger.MaxSlot, Want: n}
 	}
 	final, err := layout.DecodeFile(data)
 	if err != nil {

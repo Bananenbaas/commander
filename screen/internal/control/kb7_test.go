@@ -534,8 +534,8 @@ func TestNoUploadWhileTheKB7IsNotListed(t *testing.T) {
 // anything is saved, with the approved text.
 func TestSwitchingOffTheKB7IsRefusedWhileSaving(t *testing.T) {
 	const text = "Could not switch off the KB7. Commander is saving to it. Nothing has been changed."
-	if kb7BusyText != text {
-		t.Fatalf("the refusal is %q", kb7BusyText)
+	if got := kb7BusyText(kb7ProductName); got != text {
+		t.Fatalf("the refusal is %q", got)
 	}
 	saved := 0
 	reg, err := module.NewRegistry([]module.Module{kb7module.Module{}, padmodule.Module{}}, module.Settings{},
@@ -594,10 +594,10 @@ func TestTheKB7IsTheFirstModule(t *testing.T) {
 	if !reflect.DeepEqual(mods[0], want) {
 		t.Fatalf("modules[0] %v", mods[0])
 	}
-	if got := switchFailedText(false, "KB7"); got != "Could not switch off the KB7. The reason is in the log." {
+	if got := switchFailedText(false, kb7ProductName); got != "Could not switch off the KB7. The reason is in the log." {
 		t.Errorf("off: %q", got)
 	}
-	if got := switchFailedText(true, "KB7"); got != "Could not switch on the KB7. The reason is in the log." {
+	if got := switchFailedText(true, kb7ProductName); got != "Could not switch on the KB7. The reason is in the log." {
 		t.Errorf("on: %q", got)
 	}
 }

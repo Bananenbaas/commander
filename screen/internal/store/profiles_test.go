@@ -172,7 +172,7 @@ func TestNewProfile(t *testing.T) {
 			t.Fatalf("slot %d, %v; want %d", n, err, want)
 		}
 	}
-	if _, _, err := NewProfile(dir); err == nil || err.Error() != fiveProfiles {
+	if _, _, err := NewProfile(dir); !errors.Is(err, ErrProfilesFull) || err.Error() != fiveProfiles {
 		t.Errorf("sixth profile: %v", err)
 	}
 	cfg := mustLoad(t, dir)
