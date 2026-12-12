@@ -2,7 +2,41 @@
 
 package module
 
-import "testing"
+import (
+	"sync"
+	"testing"
+)
+
+// TestRegistryDeviceNameWhileRenamed: a rename at the same time never
+// gives a name the user gave without Given, or the product's with it.
+func TestRegistryDeviceNameWhileRenamed(t *testing.T) {
+	r, err := NewRegistry([]Module{mod("kb7", 1)}, Settings{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 2000; i++ {
+			name := "My board"
+			if i%2 == 1 {
+				name = ""
+			}
+			if err := r.Rename("kb7", name); err != nil {
+				t.Error(err)
+				return
+			}
+		}
+	}()
+	for i := 0; i < 2000; i++ {
+		n := r.DeviceName("kb7")
+		if (n.Name == "KB7") == n.Given || (n.Name != "KB7" && n.Name != "My board") {
+			t.Fatalf("read during a rename: %+v", n)
+		}
+	}
+	wg.Wait()
+}
 
 // TestDeviceNamePositions pins the four positions of a device's name in a
 // text, for the product's name and for names a user gave.

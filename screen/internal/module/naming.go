@@ -55,6 +55,17 @@ func (n DeviceName) PossessiveAtStart() string {
 
 // DeviceName is module id's device as texts name it: the name the user
 // gave it, else the product's. A module not built in has the zero value.
+// Both are read under one hold of the lock, so a rename at the same time
+// never gives a name with the wrong Given.
 func (r *Registry) DeviceName(id ID) DeviceName {
-	return DeviceName{Name: r.Name(id), Given: r.Renamed(id)}
+	m, ok := r.module(id)
+	if !ok {
+		return DeviceName{}
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if n := r.set.Names[string(id)]; n != "" {
+		return DeviceName{Name: n, Given: true}
+	}
+	return DeviceName{Name: m.Info().Name}
 }
