@@ -608,6 +608,30 @@ func TestDefaultsHintHasRoom(t *testing.T) {
 	}
 }
 
+// TestDangerButtonTextColor pins the text color of the buttons that destroy:
+// the dark theme keeps the error color, and both light blocks (Windows light
+// and the chosen light theme) give the same, slightly darker red.
+func TestDangerButtonTextColor(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	decl := regexp.MustCompile(`--bad-btn: ([^;]+);`).FindAllStringSubmatch(css, -1)
+	if len(decl) != 3 {
+		t.Fatalf("app.css defines --bad-btn %d times, want 3 (dark, and two light blocks)", len(decl))
+	}
+	if decl[0][1] != "var(--bad)" {
+		t.Errorf("dark --bad-btn = %q, want var(--bad)", decl[0][1])
+	}
+	if decl[1][1] != decl[2][1] || !strings.HasPrefix(decl[1][1], "#") {
+		t.Errorf("light --bad-btn differs between the two light blocks: %q and %q", decl[1][1], decl[2][1])
+	}
+	for _, want := range []string{
+		".btn.danger { color: var(--bad-btn); }",
+		"  color: var(--bad-btn);\n  font-size: var(--t-note);",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+}
 func TestPagesUseNoUnsafeDOM(t *testing.T) {
 	for _, name := range []string{"app.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "mouse.js"} {
 		js := page(t, name)

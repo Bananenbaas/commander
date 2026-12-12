@@ -21,6 +21,9 @@
   --warm: #ff9a3d;
   --ok: #3ddc84;
   --bad: #ff5c5c;
+  /* The text of a button that destroys: the error color in the dark theme,
+     a little darker in the light one to reach 4.5:1 on the button's fill. */
+  --bad-btn: var(--bad);
   --glow: rgba(0, 170, 255, 0.16);
   --focus: #00aaff;
   /* Text on the glow background. */
@@ -71,6 +74,7 @@
     --warm: #b8540a;
     --ok: #11733f;
     --bad: #c62828;
+    --bad-btn: #b12424;
     --glow: rgba(0, 170, 255, 0.2);
     --focus: #006fb3;
     --link-on-glow: #005f99;
@@ -91,6 +95,7 @@
   --warm: #b8540a;
   --ok: #11733f;
   --bad: #c62828;
+  --bad-btn: #b12424;
   --glow: rgba(0, 170, 255, 0.2);
   --focus: #006fb3;
   --link-on-glow: #005f99;
@@ -1576,18 +1581,18 @@ button.chip:hover { color: var(--text); }
   padding: 3px var(--s1);
   border-color: transparent;
   background: none;
-  color: var(--bad);
+  color: var(--bad-btn);
   font-size: var(--t-note);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .bsmall.danger:hover { border-color: transparent; color: var(--text); }
-.bsmall.danger[aria-disabled="true"]:hover { border-color: transparent; color: var(--bad); }
+.bsmall.danger[aria-disabled="true"]:hover { border-color: transparent; color: var(--bad-btn); }
 .row > .bsmall.danger { margin-left: auto; }
 
 /* The answer that destroys, to a question. */
-.btn.danger { color: var(--bad); }
+.btn.danger { color: var(--bad-btn); }
 
 /* Under the choice of the look: the colors and the symbol, or the own
    picture with Zoom, Fit, Fill and Reset picture. */
