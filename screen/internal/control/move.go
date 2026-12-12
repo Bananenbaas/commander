@@ -293,7 +293,7 @@ func (s *Service) saveDeviceProfiles(args json.RawMessage) (any, error) {
 			sides[i] = side
 		case devicePad:
 			if !s.padOn() {
-				return nil, errors.New("saveDeviceProfiles: the DisplayPad is not available")
+				return nil, errors.New("saveDeviceProfiles: " + s.padNotAvailable())
 			}
 			var id string
 			if err := json.Unmarshal(sd.Profile, &id); err != nil {

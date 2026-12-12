@@ -12,29 +12,34 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/g703"
+	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
 )
 
-// The texts of a refusal of the mouse calls, by code. The window words
-// what it shows from the code; these say the same for anyone reading the
-// answer.
-var mouseRefusals = map[string]string{
-	"notFound":   "G703 not connected. Switch it on, or plug in its receiver.",
-	"ghub":       "G HUB is running and controls the G703. Close G HUB to use the G703 here.",
-	"changed":    "The G703 was changed outside Commander since you opened it. Its current settings are shown.",
-	"unreadable": "Could not read the profile in the G703. Restore the default settings to use it here.",
-	"fixed":      "Could not save. Left click and Right click can't be changed.",
-	"value":      "Could not save. The G703 can't store this setting.",
-	"readBack":   "Could not save. The G703 did not accept the changes. Nothing has been changed.",
-	"noDefaults": "Commander saves the default settings the first time it saves to the G703.",
-	"failed":     "Could not save. The reason is in the log.",
+// mouseRefusals are the texts of a refusal of the mouse calls, by code,
+// with the mouse named as n. The window words what it shows from the code;
+// these say the same for anyone reading the answer.
+func mouseRefusals(n module.DeviceName) map[string]string {
+	return map[string]string{
+		"notFound":   n.Bare() + " not connected. Switch it on, or plug in its receiver.",
+		"ghub":       "G HUB is running and controls " + n.InSentence() + ". Close G HUB to use " + n.InSentence() + " here.",
+		"changed":    n.AtStart() + " was changed outside Commander since you opened it. Its current settings are shown.",
+		"unreadable": "Could not read the profile in " + n.InSentence() + ". Restore the default settings to use it here.",
+		"fixed":      "Could not save. Left click and Right click can't be changed.",
+		"value":      "Could not save. " + n.AtStart() + " can't store this setting.",
+		"readBack":   "Could not save. " + n.AtStart() + " did not accept the changes. Nothing has been changed.",
+		"noDefaults": "Commander saves the default settings the first time it saves to " + n.InSentence() + ".",
+		"failed":     "Could not save. The reason is in the log.",
+	}
 }
 
 // restoreRefusals replace the texts of mouseRefusals that speak of a save,
 // for a restore.
-var restoreRefusals = map[string]string{
-	"readBack": "Could not restore the default settings. The G703 did not accept the changes.",
-	"failed":   "Could not restore the default settings. The reason is in the log.",
+func restoreRefusals(n module.DeviceName) map[string]string {
+	return map[string]string{
+		"readBack": "Could not restore the default settings. " + n.AtStart() + " did not accept the changes.",
+		"failed":   "Could not restore the default settings. The reason is in the log.",
+	}
 }
 
 // refusalCode is the code of a refusal of the mouse for err.
@@ -477,12 +482,17 @@ func (s *Service) mouseCall(args json.RawMessage) (any, error) {
 	return mouseInfo(r), nil
 }
 
-// refusal is the answer of a mouse call that did not go through.
-func (s *Service) refusal(call string, err error, texts map[string]string, m *mouseOut) map[string]any {
+// refusal is the answer of a mouse call that did not go through. texts,
+// when not nil, replaces some of mouseRefusals for the call. The mouse is
+// named as it is named now.
+func (s *Service) refusal(call string, err error, texts func(module.DeviceName) map[string]string, m *mouseOut) map[string]any {
 	code := refusalCode(err)
-	text := mouseRefusals[code]
-	if t, ok := texts[code]; ok {
-		text = t
+	n := s.deviceNaming(mouse.ID, mouseProduct)
+	text := mouseRefusals(n)[code]
+	if texts != nil {
+		if t, ok := texts(n)[code]; ok {
+			text = t
+		}
 	}
 	s.logf("%s refused (%s)", call, code)
 	return map[string]any{"ok": false, "refused": code, "error": text, "mouse": m}

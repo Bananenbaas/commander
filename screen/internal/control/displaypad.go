@@ -357,11 +357,18 @@ var (
 	savePadSettings = store.SavePadSettings
 )
 
+// padNotAvailable says that the DisplayPad, named as it is named now, is
+// not available: "the DisplayPad is not available", "My pad is not
+// available".
+func (s *Service) padNotAvailable() string {
+	return s.deviceNaming(devicePad, padProduct).InSentence() + " is not available"
+}
+
 // padCall runs a call on the DisplayPad, or refuses it when Commander has
 // no DisplayPad loop or its module is off.
 func (s *Service) padCall(call string, args json.RawMessage, fn func(json.RawMessage) (any, error)) (any, error) {
 	if !s.padOn() {
-		return nil, fmt.Errorf("%s: the DisplayPad is not available", call)
+		return nil, fmt.Errorf("%s: %s", call, s.padNotAvailable())
 	}
 	return fn(args)
 }
