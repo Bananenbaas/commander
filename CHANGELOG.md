@@ -97,6 +97,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   commander.work, without the query string or the part after `#`, and not
   when the browser asks not to be tracked. The footer then says so. Without
   the variables the site is as before.
+- The KB7 can be given its own name, as the G703 and the DisplayPad can:
+  Rename beside the heading of its page, with the same field, buttons and
+  limit of 32 characters. The name shows as the page's heading and in the
+  sidebar, and "Use the product name" goes back to "KB7".
 
 ### Changed
 - The red text of buttons such as "Delete" is slightly darker in the light
@@ -107,6 +111,23 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Where the window shows an error and Commander gave no reason, it says
   "Commander did not say why." after the lead, as it does for a save, in
   place of the loose words "no answer".
+- Every text names the KB7, the G703 and the DisplayPad by the name they
+  have now, by one rule: the product's name keeps "the" ("The KB7 isn't
+  responding.", "the KB7's screen"), and a name the user gave stands as it
+  was typed, without "the" and without a capital added ("My board isn't
+  responding.", "keys not connected"). This holds in every text of the
+  window, including the status, the progress of a save, errors and the
+  names read by a screen reader, in the notifications, the tooltip of
+  Commander's icon, the tray menu's "Save to ..." and the battery
+  tooltips. A rename shows in the next text without a restart, and in the
+  tooltips at once. A game profile's rows name each device by its name.
+  The switches in Settings, Devices and the battery choice keep the
+  product's name.
+- Defaults tab: the link "Save the KB7 as it is now as its default
+  settings" is now "Save as default settings". The question it asks still
+  names the KB7.
+- The notices about a device's Windows service end their hover text with
+  "Select the ? to read more." in place of "Click to read more."
 - The question before an update ("Update Commander from ... to ...?") asks
   with the buttons Update and Cancel, and Cancel is the default.
 - Texts: "A wave needs at least 2 colors." in place of "A wave needs two

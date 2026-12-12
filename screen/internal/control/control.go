@@ -35,8 +35,11 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/winsvc"
 )
 
-// replugText is the status while the keyboard does not respond.
-const replugText = "KB7 not responding"
+// replugText is the status while the keyboard does not respond, with the
+// KB7 named as n: "KB7 not responding", "My board not responding".
+func replugText(n module.DeviceName) string {
+	return n.Bare() + " not responding"
+}
 
 // eventBuffer is the number of events that wait for the window.
 const eventBuffer = 16
@@ -545,11 +548,18 @@ func (s *Service) DropEvents() {
 // window's progress bar, its title bar and the tray tooltip show it; "" when
 // p reports nothing or a stage this Commander has no line for. A count names
 // the picture or profile being worked on, which is one more than those done.
+// It names the KB7 by its product's name; ProgressTextFor names it as n.
 func ProgressText(p apply.Progress) string {
+	return ProgressTextFor(p, kb7ProductName)
+}
+
+// ProgressTextFor is ProgressText with the KB7 named as n
+// (module.DeviceName): "Sending pictures to My board: 7 of 13".
+func ProgressTextFor(p apply.Progress, n module.DeviceName) string {
 	at := min(p.Done+1, p.Total)
 	switch p.Stage {
 	case apply.StagePictures:
-		return fmt.Sprintf("Sending pictures to the KB7: %d of %d", at, p.Total)
+		return fmt.Sprintf("Sending pictures to %s: %d of %d", n.InSentence(), at, p.Total)
 	case apply.StageButtons:
 		return fmt.Sprintf("Saving buttons: profile %d of %d", at, p.Total)
 	case apply.StageStored:
@@ -564,8 +574,16 @@ func ProgressText(p apply.Progress) string {
 
 // StatusText is what Commander is doing, in words, for the tray tooltip and
 // the window. While it works on the keyboard and the work has reported how
-// far it is, that is the line of ProgressText.
+// far it is, that is the line of ProgressText. It names the KB7 by its
+// product's name; StatusTextFor names it as n.
 func StatusText(st supervisor.State) string {
+	return StatusTextFor(st, kb7ProductName)
+}
+
+// StatusTextFor is StatusText with the KB7 named as n (module.DeviceName):
+// "KB7 not connected" and "Saving to the KB7", or "My board not connected"
+// and "Saving to My board" for a KB7 the user named My board.
+func StatusTextFor(st supervisor.State, n module.DeviceName) string {
 	switch st.Phase {
 	case supervisor.Starting:
 		return "Starting"
@@ -573,13 +591,13 @@ func StatusText(st supervisor.State) string {
 		switch {
 		case st.Reloading:
 			// The keyboard is away because of a reload, not unplugged.
-			return "Working on the KB7"
+			return "Working on " + n.InSentence()
 		case st.Run.Waiting == "keyboard":
-			return "KB7 not connected"
+			return n.Bare() + " not connected"
 		case st.Run.Waiting == "Swarm II":
 			return "Waiting for Swarm II to close"
 		case st.Run.Waiting == run.WaitReplug:
-			return replugText
+			return replugText(n)
 		case st.Run.Waiting != "":
 			return "Waiting for " + st.Run.Waiting
 		case st.Run.Name != "":
@@ -590,16 +608,16 @@ func StatusText(st supervisor.State) string {
 		}
 		return "Starting"
 	case supervisor.Applying:
-		if text := ProgressText(st.Progress); text != "" {
+		if text := ProgressTextFor(st.Progress, n); text != "" {
 			return text
 		}
 		if st.Defaults {
 			// Work for the defaults: nothing may be put on the keyboard.
-			return "Working on the KB7"
+			return "Working on " + n.InSentence()
 		}
-		return "Saving to the KB7"
+		return "Saving to " + n.InSentence()
 	case supervisor.Failed:
-		return "KB7 error"
+		return n.Bare() + " error"
 	case supervisor.Stopped:
 		return "Stopped"
 	case supervisor.Resting:
@@ -608,11 +626,11 @@ func StatusText(st supervisor.State) string {
 		// it, or what a factory reset left.
 		switch st.RestKind {
 		case defaults.RestAsIs:
-			return "KB7 not in use by Commander"
+			return n.Bare() + " not in use by Commander"
 		case defaults.RestFactory:
-			return "KB7 on factory settings"
+			return n.Bare() + " on factory settings"
 		}
-		return "KB7 on default settings"
+		return n.Bare() + " on default settings"
 	}
 	return st.Phase.String()
 }
@@ -706,6 +724,9 @@ type deviceInfo struct {
 	Name      string `json:"name"`      // "KB7", "G703", or the name the user gave it
 	Known     bool   `json:"known"`     // it has a place in the sidebar
 	Connected bool   `json:"connected"` // Commander reaches it
+	// Renamed: Name is the one the user gave the device, which texts use
+	// without "the" (docs/UI-TEXT.md); left out for the product's name.
+	Renamed bool `json:"renamed,omitempty"`
 	// Status and Tone are the line under a device module's entry and its
 	// color ("connected" and "ok", "not connected" and "warm"); left out
 	// for the KB7, which is not a module yet and whose line the window
@@ -828,7 +849,8 @@ func (s *Service) state(st supervisor.State) stateInfo {
 	}
 	if kb7 {
 		out.Phase = st.Phase.String()
-		out.Status = StatusText(st)
+		name := s.kb7Naming()
+		out.Status = StatusTextFor(st, name)
 		out.Failed = st.Phase == supervisor.Failed
 		out.Reloading = st.Phase == supervisor.Running && st.Reloading
 		out.Error = st.Err
@@ -852,8 +874,8 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		if out.Keyboard.Connected {
 			out.Keyboard.ScreenOff, out.Keyboard.ScreenFailed = st.Run.ScreenOff, st.Run.ScreenFailed
 		}
-		out.Devices = append(out.Devices, deviceInfo{ID: deviceKB7, Name: "KB7", Known: true, Connected: out.Keyboard.Connected})
-		if text := ProgressText(st.Progress); text != "" && st.Phase == supervisor.Applying {
+		out.Devices = append(out.Devices, deviceInfo{ID: deviceKB7, Name: name.Name, Renamed: name.Given, Known: true, Connected: out.Keyboard.Connected})
+		if text := ProgressTextFor(st.Progress, name); text != "" && st.Phase == supervisor.Applying {
 			out.Progress = &progressInfo{Stage: st.Progress.Stage, Done: st.Progress.Done, Total: st.Progress.Total, Text: text}
 		}
 	}

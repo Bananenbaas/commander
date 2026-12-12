@@ -8,31 +8,36 @@ import (
 )
 
 // TestPlaceTexts: texts 6 to 12 of docs/design/one-profile.md, as approved,
-// each with {device} from the device's name and nothing naming a device by
-// itself.
+// each with {device} from the device's name as it is now, by the device's
+// id through the naming functions (docs/UI-TEXT.md, "A device's name in a
+// text"), and nothing naming a device by itself.
 func TestPlaceTexts(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")
 	for _, want := range []string{
-		`return device + " ` + jsDot + ` Uses this profile's settings";`,
-		`return device + " ` + jsDot + ` Uses " + def + "'s settings";`,
+		`return names.bare(id) + " ` + jsDot + ` Uses this profile's settings";`,
+		`return names.bare(id) + " ` + jsDot + ` Uses " + def + "'s settings";`,
 		`return n + " of " + max + " profiles in use";`,
-		`return "Take off the " + device;`,
-		`return "Put on the " + device;`,
-		`return "The " + device + " holds " + max + " profiles and all " + max + " are in use. Take another game profile off the " + device + " first.";`,
-		`return "Take " + name + " off the " + device + "? Its settings for the " + device + " are kept in Commander. The " + device + " shows " + def + " while " + name + " is active.";`,
+		`return "Take off " + names.inSentence(id);`,
+		`return "Put on " + names.inSentence(id);`,
+		`return names.atStart(id) + " holds " + max + " profiles and all " + max + " are in use. Take another game profile off " + names.inSentence(id) + " first.";`,
+		`return "Take " + name + " off " + names.inSentence(id) + "? Its settings for " + names.inSentence(id) + " are kept in Commander. " + names.atStart(id) + " shows " + def + " while " + name + " is active.";`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("games.js lacks %s", want)
 		}
 	}
-	// The device's name and the counts come from Commander's answer, the
-	// default profile's name from the sidebar.
+	// The device is named by its id, the counts come from Commander's
+	// answer, the default profile's name from the sidebar. The row's line
+	// is cut after the name, which may hold a dot of its own.
 	for _, want := range []string{
-		"var text = on ? ownLine(p.name) : defaultLine(p.name, deskName());",
+		"var text = on ? ownLine(p.id) : defaultLine(p.id, deskName());",
+		"var name = names.bare(p.id);",
+		"setText(r.what, text.slice(name.length + 1));",
+		"setHelp(r.what, r.help, on ? ownHelp(p.id) : defaultHelp(p.id, deskName()));",
 		"setText(r.count, inUseLine(inUse(p, on), p.max));",
-		"var act = on ? takeOffText(p.name) : putOnText(p.name);",
-		"setText(r.full, choose && !on && ed.fullAt === p.id ? fullLine(p.name, p.max) : \"\");",
-		"askDlg.open(takeOffQuestion(savedName(), p.name, deskName()), takeOffText(p.name), r.act, function () {",
+		"var act = on ? takeOffText(p.id) : putOnText(p.id);",
+		"setText(r.full, choose && !on && ed.fullAt === p.id ? fullLine(p.id, p.max) : \"\");",
+		"askDlg.open(takeOffQuestion(savedName(), p.id, deskName()), takeOffText(p.id), r.act, function () {",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("games.js lacks %s", want)
@@ -130,7 +135,7 @@ func TestPlaceTextsThatGo(t *testing.T) {
 			t.Errorf("games.js still has %s", gone)
 		}
 	}
-	if strings.Contains(games, "(don't switch)") || !strings.Contains(games, `var G703_ROW = "G703 `+jsDot+` Not affected";`) {
+	if strings.Contains(games, "(don't switch)") || !strings.Contains(games, `var G703_ROW = "Not affected";`) {
 		t.Errorf("games.js still has \"(don't switch)\", or lacks the G703's row")
 	}
 	prof := page(t, "profile.js")

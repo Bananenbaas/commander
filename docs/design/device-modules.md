@@ -585,9 +585,10 @@ Added texts, approved:
   Save, Cancel and Use the product name (shown only for a device with a
   name of its own). An empty name, or the product's, goes back to the
   product's name. The name shows as the page's heading, in the sidebar,
-  in the button targets and in the unsaved changes bar. Not yet in the
-  game profile rows ("DisplayPad · own buttons"), which keep the
-  product's name.
+  in the button targets, in the unsaved changes bar and in the game
+  profiles' device rows ("My pad · Uses this profile's buttons"). The
+  switches of Settings, Devices and the choice of the battery icon show
+  the product's name.
 - **Texts.** Only the approved ones, plus "Save", "Cancel" and "Could
   not save" as the window uses them elsewhere. Two answers can reach the
   line under Rename that have no approved words: a save of the name that
@@ -803,6 +804,37 @@ Known limits:
   also while the KB7 is off. Nothing is sent to the keyboard.
 - The golden file did not change. `activeGame` is left out of the
   comparison, like `modules`, and has tests of its own.
+
+### Names in texts (2026-12-12)
+
+Decision 6 holds for the KB7 too, and the name shows in the texts:
+
+- **Rename on the KB7's page.** The KB7's page has Rename beside its
+  heading, as the G703's and the DisplayPad's pages have, from the same
+  `renameRow`: the field Name, at most 32 characters, Save, Cancel and Use
+  the product name. Its heading and its row in the sidebar show the name;
+  the product's line under the heading stays.
+- **The state.** The KB7's entry of `devices`, its offer in "Follow the
+  profile of" and its row of places take the name from the registry
+  (`Service.deviceName`), no longer a fixed "KB7". Every entry of `devices`
+  carries `renamed` when the name is one the user gave.
+- **How a text names a device** (`docs/UI-TEXT.md`, "A device's name in a
+  text"): the product's name keeps "the", a name the user gave stands
+  bare, as typed. `module.DeviceName` (`Registry.DeviceName`) gives the
+  four places a text puts a name: `Bare`, `InSentence`, `AtStart` and
+  `Possessive` (and `PossessiveAtStart`). The window has the same in
+  `app.js`, by device id, handed to the pages as `api.names`. Every text
+  of the window, the Go texts the window shows and the texts of the
+  notification area use them.
+- **Where Go reads the name.** `control` reads it through
+  `Service.deviceNaming` for the refusals and the status it gives the
+  window (`StatusTextFor`, `ProgressTextFor`). The supervisor reads the
+  KB7's name through `supervisor.Options.Naming`, which `main` wires to
+  `kb7Naming(reg)`, for its notes and errors. The tray reads it from
+  `Registry.DeviceName` each time it makes a text, and
+  `Registry.OnRename` has the tooltips made again at a rename. The store
+  never learns a name: `store.ErrProfilesFull` and `*store.PicturesError`
+  are worded with the name by `control`.
 
 ## Phase 3: design (2026-12-05)
 

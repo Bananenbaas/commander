@@ -87,7 +87,8 @@ func TestDefaultProfileTexts(t *testing.T) {
 		`api.call("setDefaultProfile", { id: ed.id, version: str(ed.saved.version) })`,
 		`api.onSaved(oldId, "desktop");`,
 		// The rows that fall back to the default profile name it.
-		`return { text: namedDesktop(row, deskName()), help: namedDesktop(rowHelp[row] || "", deskName()) };`,
+		`var def = namedDesktop("Desktop", deskName());`,
+		`return { name: names.bare(row.id), text: rowText(row, def), help: rowHelp(row, def) };`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("games.js lacks %s", want)

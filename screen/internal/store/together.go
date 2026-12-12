@@ -150,7 +150,7 @@ func SaveSides(dir string, sides []Side) (SidesResult, error) {
 			return SidesResult{}, refuse(err)
 		}
 		if n > ledger.MaxSlot {
-			return SidesResult{}, fmt.Errorf("The KB7 holds %d different pictures; this would be %d.", ledger.MaxSlot, n)
+			return SidesResult{}, &PicturesError{Max: ledger.MaxSlot, Want: n}
 		}
 		res.Change = v.change()
 		for _, k := range kb7 {

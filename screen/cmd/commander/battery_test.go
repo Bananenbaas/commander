@@ -25,7 +25,7 @@ func TestTipWithBattery(t *testing.T) {
 		{" · G703 95%, charging", "Commander: SC · G703 95%, charging"},
 	}
 	for _, c := range cases {
-		if got := tipWith(st, c.part); got != c.want {
+		if got := tipWith(st, kb7Product, c.part); got != c.want {
 			t.Errorf("tipWith(%q) = %q, want %q", c.part, got, c.want)
 		}
 	}
@@ -36,7 +36,7 @@ func TestTipWithBattery(t *testing.T) {
 func TestTipWithBatteryLongStatus(t *testing.T) {
 	part := " · G703 95%, charging"
 	long := strings.Repeat("the configuration cannot be loaded ", 10)
-	got := tipWith(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: long}}, part)
+	got := tipWith(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: long}}, kb7Product, part)
 	if n := units(got); n != 127 {
 		t.Errorf("tip of %d units, want 127: %q", n, got)
 	}
@@ -46,11 +46,11 @@ func TestTipWithBatteryLongStatus(t *testing.T) {
 	// A status that fits with the battery is not cut.
 	prefix := "Commander: "
 	exact := strings.Repeat("x", 127-units(prefix)-units(part))
-	if got := tipWith(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: exact}}, part); got != prefix+exact+part {
+	if got := tipWith(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: exact}}, kb7Product, part); got != prefix+exact+part {
 		t.Errorf("a tip of exactly 127 units was cut: %q", got)
 	}
 	// A part that leaves no room is cut with the rest.
-	if got := tipWith(supervisor.State{Phase: supervisor.Starting, Run: none}, strings.Repeat("y", 200)); units(got) != 127 {
+	if got := tipWith(supervisor.State{Phase: supervisor.Starting, Run: none}, kb7Product, strings.Repeat("y", 200)); units(got) != 127 {
 		t.Errorf("tip of %d units, want 127", units(got))
 	}
 }
@@ -81,7 +81,7 @@ func (f *fakeTray) lastTip() string { return f.tips[len(f.tips)-1] }
 // of the second icon want it.
 func newTestBatteryTray(choice string) (*batteryTray, *fakeTray) {
 	devices := []battery.Device{{ID: "g703", Name: "G703"}}
-	b := newBatteryTray(devices, choice, true, supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 0}}, func(string, ...any) {})
+	b := newBatteryTray(devices, choice, true, supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 0}}, nil, func(string, ...any) {})
 	b.draw = func(percent int, charging bool) ([]byte, error) {
 		return []byte(fmt.Sprintf("%d/%v", percent, charging)), nil
 	}
@@ -193,7 +193,7 @@ func TestBatteryTrayDevices(t *testing.T) {
 
 // The real drawing makes an ICO file for every battery state.
 func TestBatteryTrayDraws(t *testing.T) {
-	b := newBatteryTray(nil, "", false, supervisor.State{}, nil)
+	b := newBatteryTray(nil, "", false, supervisor.State{}, nil, nil)
 	for _, l := range []battery.Level{{Percent: 95}, {Percent: 10, Charging: true}, battery.Unknown} {
 		ico, err := b.draw(l.Percent, l.Charging)
 		if err != nil || len(ico) < 6 || ico[2] != 1 {

@@ -81,7 +81,7 @@ func TestRenamedPadInTheSidebar(t *testing.T) {
 	if err := reg.Rename("displaypad", "Stream pad"); err != nil {
 		t.Fatal(err)
 	}
-	if e := padEntryOf(call(t, s, "state", "")); e["name"] != "Stream pad" {
+	if e := padEntryOf(call(t, s, "state", "")); e["name"] != "Stream pad" || e["renamed"] != true {
 		t.Fatalf("entry %v", e)
 	}
 }
@@ -123,10 +123,10 @@ func TestPadModuleOffIsNoDisplayPad(t *testing.T) {
 
 // The approved texts of a switch that could not be saved.
 func TestSwitchFailedTexts(t *testing.T) {
-	if got := switchFailedText(false, "G703"); got != "Could not switch off the G703. The reason is in the log." {
+	if got := switchFailedText(false, module.DeviceName{Name: "G703"}); got != "Could not switch off the G703. The reason is in the log." {
 		t.Errorf("off: %q", got)
 	}
-	if got := switchFailedText(true, "G703"); got != "Could not switch on the G703. The reason is in the log." {
+	if got := switchFailedText(true, module.DeviceName{Name: "G703"}); got != "Could not switch on the G703. The reason is in the log." {
 		t.Errorf("on: %q", got)
 	}
 }

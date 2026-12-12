@@ -44,6 +44,23 @@ func (s *Service) switchedOff(id string) bool {
 // renames it.
 const mouseProduct = "G703"
 
+// kb7Product and padProduct are the product names of the KB7 and the
+// DisplayPad, which they have until the user renames them.
+const (
+	kb7Product = "KB7"
+	padProduct = "DisplayPad"
+)
+
+// kb7ProductName is the KB7 as texts name it while the user did not rename
+// it: "the KB7".
+var kb7ProductName = module.DeviceName{Name: kb7Product}
+
+// kb7Naming is the KB7 as texts name it now (module.DeviceName). It is read
+// at the moment a text is made, so a rename shows in the next one.
+func (s *Service) kb7Naming() module.DeviceName {
+	return s.deviceNaming(deviceKB7, kb7Product)
+}
+
 // mouseOwner is Commander's G703: the mouse.Owner its module runs with while
 // that is on, or Deps.Mouse in a Commander whose G703 is not a module. Nil:
 // there is none, or its module is off; the G703 is then nowhere in the
@@ -75,7 +92,7 @@ func (s *Service) followDevices() []followDevice {
 	if !s.kb7Open() {
 		return []followDevice{}
 	}
-	return []followDevice{{ID: gameswitch.LeadKB7, Name: "KB7"}}
+	return []followDevice{{ID: gameswitch.LeadKB7, Name: s.deviceName(deviceKB7, kb7Product)}}
 }
 
 // followed is the device the setting shows as followed: lead when it is
@@ -92,12 +109,16 @@ func (s *Service) followed(lead string) string {
 // deviceName is the name of the device with id: the one the user gave
 // it, else product.
 func (s *Service) deviceName(id, product string) string {
-	if s.d.Modules != nil {
-		if n := s.d.Modules.Name(module.ID(id)); n != "" {
-			return n
-		}
+	return s.deviceNaming(id, product).Name
+}
+
+// deviceNaming is the device with id as texts name it (module.DeviceName):
+// the name the user gave it, else product, and whether it was given.
+func (s *Service) deviceNaming(id, product string) module.DeviceName {
+	if n := s.d.Modules.DeviceName(module.ID(id)); n.Name != "" {
+		return n
 	}
-	return product
+	return module.DeviceName{Name: product}
 }
 
 // modules are the device modules built in, for the state; nil without
@@ -115,14 +136,14 @@ func (s *Service) modules() []moduleInfo {
 }
 
 // switchFailedText answers a switch that could not be saved, with the
-// device's product name: "Could not switch off the G703. The reason is in
-// the log."
-func switchFailedText(on bool, product string) string {
+// device named as n: "Could not switch off the G703. The reason is in the
+// log.", or "Could not switch off My mouse. ..." for a name the user gave.
+func switchFailedText(on bool, n module.DeviceName) string {
 	verb := "off"
 	if on {
 		verb = "on"
 	}
-	return "Could not switch " + verb + " the " + product + ". The reason is in the log."
+	return "Could not switch " + verb + " " + n.InSentence() + ". The reason is in the log."
 }
 
 // setDevice switches a device module on or off, {id, on}: saved in the
@@ -147,11 +168,11 @@ func (s *Service) setDevice(args json.RawMessage) (any, error) {
 		// Before anything is saved: the save on the keyboard is never cut
 		// short, and the switch stays as it is.
 		s.logf("%s not switched off: Commander is saving to it", product)
-		return map[string]any{"ok": false, "error": kb7BusyText, "modules": s.modules()}, nil
+		return map[string]any{"ok": false, "error": kb7BusyText(s.kb7Naming()), "modules": s.modules()}, nil
 	}
 	if err := s.d.Modules.SetOn(module.ID(a.ID), *a.On, module.StopWait); err != nil {
 		s.logf("control: setDevice %s on=%v: %v", a.ID, *a.On, err)
-		return map[string]any{"ok": false, "error": switchFailedText(*a.On, product), "modules": s.modules()}, nil
+		return map[string]any{"ok": false, "error": switchFailedText(*a.On, s.deviceNaming(a.ID, product)), "modules": s.modules()}, nil
 	}
 	if *a.On {
 		s.logf("%s switched on", product)

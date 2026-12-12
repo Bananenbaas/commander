@@ -103,8 +103,8 @@ func TestPluginsReachTheEditors(t *testing.T) {
 	for file, wants := range map[string][]string{
 		"app.js": {
 			"atRest: atRest, targets: buttonTargets, plugins: plugins",
-			"atRest: atRest, plugins: plugins",
-			"plugins: plugins\n",
+			"atRest: atRest, plugins: plugins, names: NAMES",
+			"plugins: plugins, names: NAMES\n",
 			"if (!p.on && !p.asked) {",
 			"askPlugin(p, name, sw);",
 			"setPlugin(p, true, true);",

@@ -377,9 +377,9 @@ default settings: ..."), keeps using the KB7, and it can be run again; the
 default settings are written whole each time.
 
 Pictures and backgrounds are not part of the default settings: the keyboard
-gives no way to read them back. **Save the KB7 as it is now as its default
-settings** replaces the default settings after a question (**Save as
-default settings** or **Cancel**); the ones saved before are kept in
+gives no way to read them back. **Save as default settings** replaces the
+default settings after a question (**Save as default settings** or
+**Cancel**); the ones saved before are kept in
 `defaults/replaced-<date>/` in the configuration folder. When the new ones
 cannot be written, the ones saved before stay the default settings.
 
@@ -692,7 +692,7 @@ uploaded, no original. A folder whose positions were all given back gets
 the factory settings as its default settings instead.
 So when the ledger is lost while the keyboard holds kb7screen's layout and
 there are no defaults yet, the next `apply` saves that layout as the
-default settings; "Save the KB7 as it is now as its default settings" in
+default settings; "Save as default settings" in
 the window
 replaces them once the keyboard is as you want it.
 

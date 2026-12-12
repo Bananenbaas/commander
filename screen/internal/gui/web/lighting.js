@@ -406,10 +406,14 @@
   // saveNotes are the lines after a save that went through. While
   // Commander is not using the KB7 (rest) nothing is put on the keyboard,
   // and the window says so itself.
+  // devNames are the window's naming functions (api.names), which create
+  // takes: the texts name the KB7 by the name it has now.
+  var devNames = null;
+
   function saveNotes(res, rest) {
     var lines = ["Saved."];
     if (res.change === "apply" && !rest) {
-      lines.push("Saving to the KB7");
+      lines.push("Saving to " + devNames.inSentence("kb7"));
     } else if (res.change === "reload") {
       lines.push("Commander shows the new lighting now.");
     }
@@ -494,6 +498,7 @@
 
   function create(api) {
     var el = api.el;
+    devNames = api.names;
 
     // atRest: Commander leaves the keyboard alone now.
     function atRest() {
@@ -594,8 +599,9 @@
       var wrap = el("label", "bcheck");
       var box = el("input");
       box.type = "checkbox";
-      add(wrap, box, el("span", "", text));
-      return { node: wrap, box: box };
+      var label = el("span", "", text);
+      add(wrap, box, label);
+      return { node: wrap, box: box, text: label };
     }
 
     var uid = 0;
@@ -718,7 +724,7 @@
     var board = el("div", "lboard");
     var canvas = el("canvas", "lcanvas");
     canvas.setAttribute("role", "img");
-    canvas.setAttribute("aria-label", "Preview of the lighting on the KB7");
+    canvas.setAttribute("aria-label", "");
     board.appendChild(canvas);
     var strip = el("div", "lstrip");
     var brightHead = el("span", "label-caps", "Brightness");
@@ -737,7 +743,7 @@
     });
     var brightVal = el("span", "lrange-val");
     add(brightRow, brightIn, brightVal);
-    var keepBright = checkbox("Keep the KB7's brightness");
+    var keepBright = checkbox("");
     keepBright.box.addEventListener("change", function () {
       var keep = !!keepBright.box.checked;
       edit("stored", function (d) {
@@ -767,7 +773,8 @@
       });
       draw();
     });
-    add(notSet, el("p", "", "Commander does not control this profile's lighting; the KB7 shows its own."), setBtn);
+    var notSetText = el("p", "", "");
+    add(notSet, notSetText, setBtn);
 
     // The simple view: the card of the four parts, and beside it the cards
     // of the part that is selected.
@@ -1961,6 +1968,10 @@
     }
 
     function draw() {
+      // The texts that name the KB7, by the name it has now.
+      canvas.setAttribute("aria-label", "Preview of the lighting on " + devNames.inSentence("kb7"));
+      setText(keepBright.text, "Keep " + devNames.possessive("kb7") + " brightness");
+      setText(notSetText, "Commander does not control this profile's lighting; " + devNames.inSentence("kb7") + " shows its own.");
       var ready = !!(ed.saved && ed.draft);
       setText(problem, ed.loadError);
       problem.hidden = !ed.loadError;

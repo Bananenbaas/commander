@@ -534,8 +534,8 @@ func TestNoUploadWhileTheKB7IsNotListed(t *testing.T) {
 // anything is saved, with the approved text.
 func TestSwitchingOffTheKB7IsRefusedWhileSaving(t *testing.T) {
 	const text = "Could not switch off the KB7. Commander is saving to it. Nothing has been changed."
-	if kb7BusyText != text {
-		t.Fatalf("the refusal is %q", kb7BusyText)
+	if got := kb7BusyText(kb7ProductName); got != text {
+		t.Fatalf("the refusal is %q", got)
 	}
 	saved := 0
 	reg, err := module.NewRegistry([]module.Module{kb7module.Module{}, padmodule.Module{}}, module.Settings{},
@@ -594,10 +594,10 @@ func TestTheKB7IsTheFirstModule(t *testing.T) {
 	if !reflect.DeepEqual(mods[0], want) {
 		t.Fatalf("modules[0] %v", mods[0])
 	}
-	if got := switchFailedText(false, "KB7"); got != "Could not switch off the KB7. The reason is in the log." {
+	if got := switchFailedText(false, kb7ProductName); got != "Could not switch off the KB7. The reason is in the log." {
 		t.Errorf("off: %q", got)
 	}
-	if got := switchFailedText(true, "KB7"); got != "Could not switch on the KB7. The reason is in the log." {
+	if got := switchFailedText(true, kb7ProductName); got != "Could not switch on the KB7. The reason is in the log." {
 		t.Errorf("on: %q", got)
 	}
 }
@@ -644,6 +644,30 @@ func TestFollowDevicesFollowTheKB7(t *testing.T) {
 		if saved != "" {
 			t.Fatalf("%s: reading the settings saved %q", name, saved)
 		}
+	}
+}
+
+// TestRenamedKB7: the name the user gave the KB7 is its name in the
+// sidebar's entry, with renamed, in "Follow the profile of" and in the rows
+// of "What each device does"; without a name the product's, and no renamed.
+func TestRenamedKB7(t *testing.T) {
+	s, reg, _ := kb7Service(t, writeFolder(t))
+	s.SetState(running)
+	if e := kb7EntryOf(call(t, s, "state", "")); e["name"] != "KB7" || e["renamed"] != nil {
+		t.Fatalf("product: %v", e)
+	}
+	if err := reg.Rename("kb7", "My board"); err != nil {
+		t.Fatal(err)
+	}
+	if e := kb7EntryOf(call(t, s, "state", "")); e["name"] != "My board" || e["renamed"] != true {
+		t.Fatalf("entry: %v", e)
+	}
+	if list := call(t, s, "settings", "")["followDevices"]; !reflect.DeepEqual(list, []any{map[string]any{"id": "kb7", "name": "My board"}}) {
+		t.Fatalf("followDevices: %v", list)
+	}
+	places := call(t, s, "gameProfile", `{"id":"games/sc.toml"}`)["places"].([]any)
+	if len(places) != 1 || places[0].(map[string]any)["name"] != "My board" {
+		t.Fatalf("places: %v", places)
 	}
 }
 

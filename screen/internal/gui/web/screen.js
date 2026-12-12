@@ -15,10 +15,33 @@
   // when it stays so this long does the tab say that it is not connected.
   var GONE_MS = 3000;
 
-  var SAVING = "Saving to the KB7";
-  var READ_FAILED = "Could not read the screen settings of the KB7.";
-  var WRITE_FAILED = "Saved. It goes to the KB7 when you unplug the KB7 and plug it back in.";
-  var NOT_CONNECTED = "Saved. It goes to the KB7 when it is connected.";
+  // The texts name the KB7 by the name it has now: the is its name inside a
+  // sentence, from the window's naming functions (api.names).
+  var names = null;
+
+  function the() {
+    return names.inSentence("kb7");
+  }
+
+  function savingText() {
+    return "Saving to " + the();
+  }
+
+  function readFailed() {
+    return "Could not read the screen settings of " + the() + ".";
+  }
+
+  function writeFailed() {
+    return "Saved. It goes to " + the() + " when you unplug " + the() + " and plug it back in.";
+  }
+
+  function notConnected() {
+    return "Saved. It goes to " + the() + " when it is connected.";
+  }
+
+  function hintText() {
+    return names.atStart("kb7") + " turns its screen off when it has not been touched for this long. This applies to all profiles.";
+  }
 
   function str(v) {
     return typeof v === "string" ? v : "";
@@ -34,10 +57,11 @@
     return n === 1 ? "1 minute" : n + " minutes";
   }
 
-  // The Screen tab. api: call, el, plainError, onDirtyChange, state() for
-  // the state Commander sent last.
+  // The Screen tab. api: call, el, plainError, onDirtyChange, names, state()
+  // for the state Commander sent last.
   function create(api) {
     var el = api.el;
+    names = api.names;
 
     var ed = {
       draft: 0, // the minutes picked, 0: none
@@ -106,7 +130,7 @@
       ed.error = "";
       draw();
     });
-    var hint = el("p", "note", "The KB7 turns its screen off when it has not been touched for this long. This applies to all profiles.");
+    var hint = el("p", "note", "");
     hint.id = "sc-off-hint";
     var line = el("p", "note");
     line.setAttribute("aria-live", "polite");
@@ -131,7 +155,7 @@
       }
       if (failed && !ed.stale) {
         ed.wait = 0;
-        return { text: failed === "read" ? READ_FAILED : WRITE_FAILED, error: true };
+        return { text: failed === "read" ? readFailed() : writeFailed(), error: true };
       }
       if (!ed.wait) {
         return { text: "", error: false };
@@ -148,14 +172,14 @@
           ed.wait = 0;
           return { text: "", error: false };
         }
-        return { text: SAVING, error: false };
+        return { text: savingText(), error: false };
       }
       var now = Date.now();
       if (!ed.goneSince) {
         ed.goneSince = now;
       }
       if (now - ed.goneSince >= GONE_MS) {
-        return { text: NOT_CONNECTED, error: false };
+        return { text: notConnected(), error: false };
       }
       if (ed.timer === null) {
         ed.timer = setTimeout(function () {
@@ -163,10 +187,14 @@
           draw();
         }, GONE_MS - (now - ed.goneSince));
       }
-      return { text: SAVING, error: false };
+      return { text: savingText(), error: false };
     }
 
     function draw() {
+      var h = hintText();
+      if (hint.textContent !== h) {
+        hint.textContent = h;
+      }
       if (!ed.touched) {
         ed.draft = savedMinutes() || reported();
       }

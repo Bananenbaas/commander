@@ -173,7 +173,7 @@ func TestMouseModuleEntry(t *testing.T) {
 	if err := reg.Rename("g703", "Desk mouse"); err != nil {
 		t.Fatal(err)
 	}
-	want["name"], want["connected"], want["status"], want["tone"] = "Desk mouse", true, "connected", "ok"
+	want["name"], want["renamed"], want["connected"], want["status"], want["tone"] = "Desk mouse", true, true, "connected", "ok"
 	if e := mouseEntryOf(asJSON(t, s.state(running)).(map[string]any)); !reflect.DeepEqual(e, want) {
 		t.Fatalf("entry after a read and a rename %v", e)
 	}

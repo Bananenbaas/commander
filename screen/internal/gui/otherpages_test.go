@@ -13,7 +13,8 @@ import (
 func TestMixerCards(t *testing.T) {
 	js := page(t, "profile.js")
 	for _, want := range []string{
-		`var lead = el("p", "mixer-lead", "The KB7's mixer page follows Windows by itself while Commander runs.");`,
+		`var lead = el("p", "mixer-lead", "");`,
+		`setText(lead, names.possessiveAtStart("kb7") + " mixer page follows Windows by itself while Commander runs.");`,
 		"add(node, lead, problem, body);",
 		`var sysSec = el("div", "msec");`,
 		`var progSec = el("div", "msec");`,
@@ -87,7 +88,7 @@ func TestGamePagesCards(t *testing.T) {
 		`r.row = el("div", "row gdevice");`,
 		"add(r.row, r.name, r.what, r.help, r.count, r.act, r.edit);",
 		`r.what = el("span", "gdevice-what");`,
-		`var what = el("span", "gdevice-what", r.text.slice(at + 1));`,
+		`var what = el("span", "gdevice-what", r.text.slice(r.name.length + 1));`,
 		`var keptRow = el("div", "row gkept");`,
 	} {
 		if !strings.Contains(js, want) {

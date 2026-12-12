@@ -48,7 +48,7 @@ has a word for.
 
 | Use | For | Do not use |
 |---|---|---|
-| the model name: **the KB7**, **the G703** | a device in a sentence | the device, it (as the first mention) |
+| the model name: **the KB7**, **the G703**, or the name the user gave the device, without "the" (see "A device's name in a text") | a device in a sentence | the device, it (as the first mention) |
 | **keyboard**, **mouse** | the kind, where the model does not matter: "Keep the keyboard plugged in", "does not type" | KB7 in such a sentence |
 | **connected**, **not connected** | whether Commander can reach the device | found, available, present |
 | **receiver** | the G703's USB receiver | dongle |
@@ -127,6 +127,57 @@ text of Windows; it goes to the log.
 Short, sentence case, what the device is doing now: "Running · Desktop",
 "Saving to the KB7: 7 of 13 pictures", "KB7 on default settings", "KB7
 not connected".
+
+### A device's name in a text (2026-12-12)
+
+Every device can be renamed, and every text that names a device uses the
+name it has now. One rule for every device:
+
+- **The product's name keeps its article**: "The KB7 isn't responding.",
+  "Saved to the KB7.", "the KB7's screen".
+- **A name the user gave stands bare**, exactly as typed: no "the", and no
+  change of case, also at the start of a sentence: "My board isn't
+  responding.", "Saved to My board.", "My board's screen".
+- **A label without an article** ("KB7 not responding", "KB7 error") takes
+  the name in place of the product's: "My board not responding".
+
+The possessive is always "'s", also after an s. The code has one place for
+the rule in each language: `module.DeviceName` in Go, and the naming
+functions of `app.js` (`api.names` on the pages) in the window. A text
+never adds "the" or "The" to a device's name itself.
+
+Where the rule holds:
+
+- **The window**: every text that names a device, on its pages, in the
+  sidebar and its popover, in dialogs, notices and the game profiles'
+  device rows.
+- **Texts Commander makes in Go and the window shows**: the KB7's status
+  ("My board not connected"), the progress of a save ("Sending pictures
+  to My board: 7 of 13"), the refusals of a page's calls, and the notes
+  and errors of the KB7's loop.
+- **The notification area**: notifications, the tooltip of Commander's
+  icon, the menu item "Save to ...", and the battery icon's tooltip and
+  the tooltip's part for the batteries.
+
+The name is read each time a text is made, so a rename shows in the next
+text without a restart. The tooltips are made again at the rename itself.
+
+A line that starts with a name the user gave keeps it as typed: the
+window's rule for a capital at the start of a line (`capital` in `app.js`,
+`api.capital` on the pages) leaves such a line alone ("keys not
+connected"), and only a whole name counts, so "Key" does not start "Keys
+not connected".
+
+Text only for the log keeps the product's name, except a log line that
+repeats a text the user sees. A low-level package (the store, a device's
+protocol) never learns a device's name: it returns a sentinel or a typed
+error, and the layer above words it with the name (`store.ErrProfilesFull`,
+`*store.PicturesError`).
+
+These keep the product's name, also for a renamed device: the switches in
+Settings, Devices and the line under a switched-off one, the choice of the
+battery icon, and the product's line under a page's heading. Each says
+which product's support or reading it is.
 
 ### The sidebar's devices (2026-12-09)
 

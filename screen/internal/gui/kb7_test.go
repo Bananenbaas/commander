@@ -12,7 +12,6 @@ import (
 // 2026-12-02 and 2026-12-05). The switch's label, the line under it and the
 // refusals come with the state and the setDevice answer.
 var kb7ModuleTexts = []string{
-	"Switch off the KB7?",
 	"Commander stops using it, and it shows its stored lighting.",
 	"No devices switched on. Switch one on in Settings.",
 	"No devices connected yet. A device shows here once it is connected.",
@@ -56,7 +55,7 @@ func TestKB7ShowsOnlyWhileListed(t *testing.T) {
 	for _, want := range []string{
 		// The sidebar: the KB7's row, inside the condition,
 		// and a line while it lists no device at all.
-		"    if (listed(\"kb7\")) {\n      kids.push(deviceRow(\"kb7\", str(device(\"kb7\").name) || \"KB7\", kb7Mark()));",
+		"    if (listed(\"kb7\")) {\n      kids.push(deviceRow(\"kb7\", deviceName(\"kb7\"), kb7Mark()));",
 		"    } else if (app.state && others.length === 0) {\n      kids.push(el(\"p\", \"nav-note\", everyDeviceOff() ? NO_DEVICES_ON : NO_DEVICES_FOUND));",
 		// Every device off is read from the modules, not from an empty
 		// sidebar.
@@ -155,10 +154,10 @@ func TestKB7SwitchOffIsAsked(t *testing.T) {
 func TestKB7SwitchOffDialog(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		`var KB7_OFF_QUESTION = "Switch off the KB7?";`,
+		`return "Switch off " + deviceInSentence("kb7") + "?";`,
 		`var KB7_OFF_QUESTION_MORE = "Commander stops using it, and it shows its stored lighting.";`,
 		"deviceAskDlg = window.CommanderGames.askDialog(el);",
-		"deviceAskDlg.open(KB7_OFF_QUESTION, \"Switch off\", back, function () {\n      setDevice(m, false);\n    }, KB7_OFF_QUESTION_MORE);",
+		"deviceAskDlg.open(kb7OffQuestion(), \"Switch off\", back, function () {\n      setDevice(m, false);\n    }, KB7_OFF_QUESTION_MORE);",
 		`deviceAskKey = str(back.getAttribute("data-key"));`,
 		"deviceAskDlg.node.addEventListener(\"close\", function () {\n        var key = deviceAskKey;\n        deviceAskKey = \"\";",
 		"var now = key ? document.querySelector('[data-key=\"' + key.replace(/[\"\\\\]/g, \"\") + '\"]') : null;\n        if (now && document.activeElement !== now) {\n          now.focus();\n        }",

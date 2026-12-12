@@ -26,6 +26,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/icon"
 	"github.com/Bananenbaas/commander/screen/internal/module"
+	"github.com/Bananenbaas/commander/screen/internal/modules/kb7"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/startenv"
@@ -172,7 +173,8 @@ func commander(args []string) int {
 		Switch:  sw,
 		// With the KB7 switched off in Settings nothing is loaded for it
 		// and nothing opens it, from the start.
-		Off: !kb7On(reg),
+		Off:    !kb7On(reg),
+		Naming: kb7Naming(reg),
 		OnState: func(st supervisor.State) {
 			defer func() {
 				if v := recover(); v != nil {
@@ -190,10 +192,11 @@ func commander(args []string) int {
 			bat.setState(st, shown)
 			tr.SetFailed(shown && st.Phase == supervisor.Failed)
 			tr.SetAlert(shown && notAnswering(st))
-			bs := balloonsShown(prev, st, shown)
+			n := reg.DeviceName(kb7.ID)
+			bs := balloonsShown(n, prev, st, shown)
 			if open := windowOpen.Load(); open != nil && (*open)() {
 				// The window shows a save itself.
-				bs = withoutSaved(bs)
+				bs = withoutSaved(n, bs)
 			}
 			for _, b := range bs {
 				tr.Balloon(b.title, b.text)
@@ -302,7 +305,7 @@ func commander(args []string) int {
 		logf("the battery shows in Commander's icon: %v", err)
 		own = false
 	}
-	bat = newBatteryTray(nil, choice, own, prev, logf)
+	bat = newBatteryTray(nil, choice, own, prev, func(id string) module.DeviceName { return reg.DeviceName(module.ID(id)) }, logf)
 	// The window: a listener on the user's pipe, served one window at a
 	// time. Without the listener the tray works as before.
 	// The device modules that are on start now; the DisplayPad has a loop
@@ -327,6 +330,8 @@ func commander(args []string) int {
 	reader := &battery.Reader{Devices: reg.Batteries(), OnChange: bat.setLevels, Logf: logf}
 	bat.setLevels(reader.States())
 	reg.OnSwitch(func() { reader.SetDevices(reg.Batteries()) })
+	// A rename shows in the tooltips at once, not with the next state.
+	reg.OnRename(bat.renamed)
 	// The plugins that are on start now; they end with Commander.
 	plugins.Start()
 	defer plugins.Close()
@@ -337,8 +342,8 @@ func commander(args []string) int {
 		Icon:       normal,
 		FailedIcon: failed,
 		AlertIcon:  lamp,
-		Tip:        tipShown(prev, svc.KB7Listed(prev), ""),
-		Items:      menu(sup, func() (save, restore bool) { return kb7Items(kb7Shown()) }, reg.ReloadAll, dir, exe, logf, win.ctl.open, updateItems(updCtx, upd, logf)),
+		Tip:        tipShown(prev, kb7Naming(reg)(), svc.KB7Listed(prev), ""),
+		Items:      menu(sup, func() (save, restore bool) { return kb7Items(kb7Shown()) }, func() module.DeviceName { return reg.DeviceName(kb7.ID) }, reg.ReloadAll, dir, exe, logf, win.ctl.open, updateItems(updCtx, upd, logf)),
 		OnClick:    win.ctl.open,
 		// A device that came may be one with a battery: read it.
 		OnDeviceChange: reader.Changed,
@@ -484,10 +489,11 @@ func setupMain(args []string, exe string, sa *setupArgs) int {
 }
 
 // menu builds the tray menu; kb7 says which of the two items of the KB7
-// show now (kb7Items), reloadModules has the device modules that run read
+// show now (kb7Items), kb7Name is the KB7's name as the user reads it, asked
+// each time the menu opens, reloadModules has the device modules that run read
 // the configuration again, openWindow is what Open Commander runs, and
 // updates are the items for updates, put after Start with Windows.
-func menu(sup *supervisor.Supervisor, kb7 func() (save, restore bool), reloadModules func(), dir, exe string, logf func(string, ...any), openWindow func(), updates []tray.Item) []tray.Item {
+func menu(sup *supervisor.Supervisor, kb7 func() (save, restore bool), kb7Name func() module.DeviceName, reloadModules func(), dir, exe string, logf func(string, ...any), openWindow func(), updates []tray.Item) []tray.Item {
 	items := []tray.Item{
 		{Label: "Open Commander", OnClick: func() {
 			logf("Open Commander chosen")
@@ -501,8 +507,8 @@ func menu(sup *supervisor.Supervisor, kb7 func() (save, restore bool), reloadMod
 		}},
 		{
 			// Not shown while the KB7 is switched off or was never seen.
-			Label:   "Save to the KB7",
-			Visible: func() bool { save, _ := kb7(); return save },
+			LabelFunc: func() string { return saveLabel(kb7Name()) },
+			Visible:   func() bool { save, _ := kb7(); return save },
 			OnClick: func() {
 				logf("Save to the KB7 chosen")
 				sup.Apply()

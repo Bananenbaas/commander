@@ -354,7 +354,7 @@ func (s *Service) saveAnswer(call, changed string, res store.Result, err error, 
 			// Some files changed: the running configuration is stale.
 			s.changed(store.Reload)
 		}
-		return map[string]any{"ok": false, "error": err.Error()}
+		return map[string]any{"ok": false, "error": s.storeErrorText(err)}
 	}
 	s.changed(res.Change)
 	backups := res.Backups

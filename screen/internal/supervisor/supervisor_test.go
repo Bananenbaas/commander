@@ -1648,7 +1648,7 @@ func TestDefaultsSummary(t *testing.T) {
 		{apply.Report{Kept: []byte{0, 1, 2, 4}, Written: []byte{3}}, "Default settings restored on the KB7"},
 		{apply.Report{Notes: []string{"a"}}, "Nothing was changed on the KB7. Commander never changed it, so it was saved as its default settings."},
 	} {
-		if got := defaultsSummary(c.rep); got != c.want {
+		if got := defaultsSummary(c.rep, productName); got != c.want {
 			t.Errorf("defaultsSummary = %q, want %q", got, c.want)
 		}
 	}

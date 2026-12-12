@@ -21,7 +21,7 @@ var devicesTexts = []string{
 
 func TestDevicesSectionTexts(t *testing.T) {
 	app := page(t, "app.js")
-	for _, want := range devicesTexts {
+	for _, want := range append(append([]string{}, devicesTexts...), `return "Switch off " + deviceInSentence("kb7") + "?";`) {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
 		}
@@ -34,7 +34,7 @@ func TestDevicesSectionTexts(t *testing.T) {
 		"Switched off. Commander does not look for the ": true,
 		// The question before the KB7 is switched off, approved on
 		// 2026-12-02 with its two buttons.
-		"Switch off the KB7?": true,
+		"Switch off ": true, "?": true,
 		"Commander stops using it, and it shows its stored lighting.": true,
 		"Switch off": true, "Cancel": true,
 	}
