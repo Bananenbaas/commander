@@ -47,9 +47,9 @@
       phrase: "Mountain's Base Camp service",
       taken: "Commander can't use the DisplayPad.",
       help: {
-        running: "This service also talks to the DisplayPad, so buttons and pictures can fail. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more.",
-        taken: "Switching this service off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more.",
-        off: "You only need this service for Base Camp. Switching it back on makes it start with Windows again. Windows asks for permission. Click to read more."
+        running: "This service also talks to the DisplayPad, so buttons and pictures can fail. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
+        taken: "Switching this service off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
+        off: "You only need this service for Base Camp. Switching it back on makes it start with Windows again. Windows asks for permission. Select the ? to read more."
       },
       stuck: "Mountain's Base Camp service isn't responding. Restart the PC, or end BaseCamp.Service.exe in Task Manager."
     },
@@ -58,8 +58,8 @@
       phrase: "Logitech's LampArray service",
       taken: "",
       help: {
-        running: "This service came with G HUB and can leave the G703's lighting off. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it to control Logitech devices from Windows Dynamic Lighting. Click to read more.",
-        off: "You only need this service to control Logitech devices from Windows Dynamic Lighting. Switching it back on makes it start with Windows again. Windows asks for permission. Click to read more."
+        running: "This service came with G HUB and can leave the G703's lighting off. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it to control Logitech devices from Windows Dynamic Lighting. Select the ? to read more.",
+        off: "You only need this service to control Logitech devices from Windows Dynamic Lighting. Switching it back on makes it start with Windows again. Windows asks for permission. Select the ? to read more."
       },
       stuck: ""
     }

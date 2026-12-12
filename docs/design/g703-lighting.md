@@ -659,12 +659,12 @@ Lighting tab. Some points of "As built" above no longer hold:
   - The "?" while it runs: This service came with G HUB and can leave the
     G703's lighting off. Switching it off stops it and keeps it from
     starting with Windows. Windows asks for permission. You only need it
-    to control Logitech devices from Windows Dynamic Lighting. Click to
-    read more.
+    to control Logitech devices from Windows Dynamic Lighting. Select the
+    ? to read more.
   - The "?" while it is switched off: You only need this service to
     control Logitech devices from Windows Dynamic Lighting. Switching it
     back on makes it start with Windows again. Windows asks for
-    permission. Click to read more.
+    permission. Select the ? to read more.
   - Buttons: Switch the service off, Switch the service back on. Name of
     the "?" button: About this service.
   - Switching off refused at Windows' prompt: You didn't allow the change
