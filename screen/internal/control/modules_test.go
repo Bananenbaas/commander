@@ -81,7 +81,7 @@ func TestRenamedPadInTheSidebar(t *testing.T) {
 	if err := reg.Rename("displaypad", "Stream pad"); err != nil {
 		t.Fatal(err)
 	}
-	if e := padEntryOf(call(t, s, "state", "")); e["name"] != "Stream pad" {
+	if e := padEntryOf(call(t, s, "state", "")); e["name"] != "Stream pad" || e["renamed"] != true {
 		t.Fatalf("entry %v", e)
 	}
 }

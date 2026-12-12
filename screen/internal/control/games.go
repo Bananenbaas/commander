@@ -117,7 +117,7 @@ func (s *Service) kb7PlacesOf(cfg *layout.Config, g *layout.Game) placesOut {
 		taken = append(taken, t.Number)
 	}
 	sort.Ints(taken)
-	return placesOut{ID: deviceKB7, Name: "KB7", Max: max, Taken: taken}
+	return placesOut{ID: deviceKB7, Name: s.deviceName(deviceKB7, kb7Product), Max: max, Taken: taken}
 }
 
 // The values of gameProfileOut.DisplayPad.

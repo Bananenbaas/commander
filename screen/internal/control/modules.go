@@ -44,6 +44,13 @@ func (s *Service) switchedOff(id string) bool {
 // renames it.
 const mouseProduct = "G703"
 
+// kb7Product and padProduct are the product names of the KB7 and the
+// DisplayPad, which they have until the user renames them.
+const (
+	kb7Product = "KB7"
+	padProduct = "DisplayPad"
+)
+
 // mouseOwner is Commander's G703: the mouse.Owner its module runs with while
 // that is on, or Deps.Mouse in a Commander whose G703 is not a module. Nil:
 // there is none, or its module is off; the G703 is then nowhere in the
@@ -75,7 +82,7 @@ func (s *Service) followDevices() []followDevice {
 	if !s.kb7Open() {
 		return []followDevice{}
 	}
-	return []followDevice{{ID: gameswitch.LeadKB7, Name: "KB7"}}
+	return []followDevice{{ID: gameswitch.LeadKB7, Name: s.deviceName(deviceKB7, kb7Product)}}
 }
 
 // followed is the device the setting shows as followed: lead when it is
@@ -92,12 +99,16 @@ func (s *Service) followed(lead string) string {
 // deviceName is the name of the device with id: the one the user gave
 // it, else product.
 func (s *Service) deviceName(id, product string) string {
-	if s.d.Modules != nil {
-		if n := s.d.Modules.Name(module.ID(id)); n != "" {
-			return n
-		}
+	return s.deviceNaming(id, product).Name
+}
+
+// deviceNaming is the device with id as texts name it (module.DeviceName):
+// the name the user gave it, else product, and whether it was given.
+func (s *Service) deviceNaming(id, product string) module.DeviceName {
+	if n := s.d.Modules.DeviceName(module.ID(id)); n.Name != "" {
+		return n
 	}
-	return product
+	return module.DeviceName{Name: product}
 }
 
 // modules are the device modules built in, for the state; nil without

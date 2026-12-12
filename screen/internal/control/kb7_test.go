@@ -647,6 +647,30 @@ func TestFollowDevicesFollowTheKB7(t *testing.T) {
 	}
 }
 
+// TestRenamedKB7: the name the user gave the KB7 is its name in the
+// sidebar's entry, with renamed, in "Follow the profile of" and in the rows
+// of "What each device does"; without a name the product's, and no renamed.
+func TestRenamedKB7(t *testing.T) {
+	s, reg, _ := kb7Service(t, writeFolder(t))
+	s.SetState(running)
+	if e := kb7EntryOf(call(t, s, "state", "")); e["name"] != "KB7" || e["renamed"] != nil {
+		t.Fatalf("product: %v", e)
+	}
+	if err := reg.Rename("kb7", "My board"); err != nil {
+		t.Fatal(err)
+	}
+	if e := kb7EntryOf(call(t, s, "state", "")); e["name"] != "My board" || e["renamed"] != true {
+		t.Fatalf("entry: %v", e)
+	}
+	if list := call(t, s, "settings", "")["followDevices"]; !reflect.DeepEqual(list, []any{map[string]any{"id": "kb7", "name": "My board"}}) {
+		t.Fatalf("followDevices: %v", list)
+	}
+	places := call(t, s, "gameProfile", `{"id":"games/sc.toml"}`)["places"].([]any)
+	if len(places) != 1 || places[0].(map[string]any)["name"] != "My board" {
+		t.Fatalf("places: %v", places)
+	}
+}
+
 // TestActiveGameComesFromTheFirstDeviceThatFollows: the KB7 first, then the
 // DisplayPad; none while no device follows the game profiles.
 func TestActiveGameComesFromTheFirstDeviceThatFollows(t *testing.T) {

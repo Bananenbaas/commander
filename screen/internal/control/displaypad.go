@@ -78,7 +78,8 @@ func (s *Service) padEntry() deviceInfo {
 			known = true
 		}
 	}
-	e := deviceInfo{ID: devicePad, Name: s.deviceName(devicePad, "DisplayPad"), Known: known, Connected: s.pad.Connected,
+	n := s.deviceNaming(devicePad, padProduct)
+	e := deviceInfo{ID: devicePad, Name: n.Name, Renamed: n.Given, Known: known, Connected: s.pad.Connected,
 		Status: "not connected", Tone: "warm", Held: s.pad.BaseCamp}
 	if e.Connected {
 		e.Status, e.Tone = "connected", "ok"
