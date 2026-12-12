@@ -585,9 +585,10 @@ Added texts, approved:
   Save, Cancel and Use the product name (shown only for a device with a
   name of its own). An empty name, or the product's, goes back to the
   product's name. The name shows as the page's heading, in the sidebar,
-  in the button targets and in the unsaved changes bar. Not yet in the
-  game profile rows ("DisplayPad · own buttons"), which keep the
-  product's name.
+  in the button targets, in the unsaved changes bar and in the game
+  profiles' device rows ("My pad · Uses this profile's buttons"). The
+  switches of Settings, Devices and the choice of the battery icon show
+  the product's name.
 - **Texts.** Only the approved ones, plus "Save", "Cancel" and "Could
   not save" as the window uses them elsewhere. Two answers can reach the
   line under Rename that have no approved words: a save of the name that
@@ -822,10 +823,18 @@ Decision 6 holds for the KB7 too, and the name shows in the texts:
   bare, as typed. `module.DeviceName` (`Registry.DeviceName`) gives the
   four places a text puts a name: `Bare`, `InSentence`, `AtStart` and
   `Possessive` (and `PossessiveAtStart`). The window has the same in
-  `app.js`, by device id, handed to the pages as `api.names`. So far the
-  texts of a save that did not reach the KB7 and the notices about a
-  device's Windows service use them; the other texts that name a device
-  follow in later steps.
+  `app.js`, by device id, handed to the pages as `api.names`. Every text
+  of the window, the Go texts the window shows and the texts of the
+  notification area use them.
+- **Where Go reads the name.** `control` reads it through
+  `Service.deviceNaming` for the refusals and the status it gives the
+  window (`StatusTextFor`, `ProgressTextFor`). The supervisor reads the
+  KB7's name through `supervisor.Options.Naming`, which `main` wires to
+  `kb7Naming(reg)`, for its notes and errors. The tray reads it from
+  `Registry.DeviceName` each time it makes a text, and
+  `Registry.OnRename` has the tooltips made again at a rename. The store
+  never learns a name: `store.ErrProfilesFull` and `*store.PicturesError`
+  are worded with the name by `control`.
 
 ## Phase 3: design (2026-12-05)
 

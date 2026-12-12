@@ -111,19 +111,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Where the window shows an error and Commander gave no reason, it says
   "Commander did not say why." after the lead, as it does for a save, in
   place of the loose words "no answer".
-- A device's name in a sentence: the product's name keeps "the" ("The KB7
-  isn't responding.", "the KB7's screen"), a name the user gave stands as
-  it was typed, without "the" ("My board isn't responding.", "My board's
-  screen"). This holds for the KB7, the G703 and the DisplayPad, so a
-  renamed G703 or DisplayPad no longer reads "the Stream pad". So far in
-  the dialog and the notice of a save that did not reach the KB7, and in
-  the notices about a device's Windows service.
-- Every text in the window names the KB7, the G703 and the DisplayPad by
-  the name they have now, by the same rule: the pages and their tabs, the
-  sidebar's popovers, the dialogs, the notices, the hints shown on hover
-  and the names read by a screen reader. A game profile's rows name each
-  device by its name too. The switches in Settings, Devices and the
-  battery choice keep the product's name.
+- Every text names the KB7, the G703 and the DisplayPad by the name they
+  have now, by one rule: the product's name keeps "the" ("The KB7 isn't
+  responding.", "the KB7's screen"), and a name the user gave stands as it
+  was typed, without "the" and without a capital added ("My board isn't
+  responding.", "keys not connected"). This holds in every text of the
+  window, including the status, the progress of a save, errors and the
+  names read by a screen reader, in the notifications, the tooltip of
+  Commander's icon, the tray menu's "Save to ..." and the battery
+  tooltips. A rename shows in the next text without a restart, and in the
+  tooltips at once. A game profile's rows name each device by its name.
+  The switches in Settings, Devices and the battery choice keep the
+  product's name.
 - Defaults tab: the link "Save the KB7 as it is now as its default
   settings" is now "Save as default settings". The question it asks still
   names the KB7.
