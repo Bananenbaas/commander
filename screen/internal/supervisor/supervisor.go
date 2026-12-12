@@ -74,6 +74,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/keys"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/light"
+	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/request"
 	"github.com/Bananenbaas/commander/screen/internal/run"
@@ -211,11 +212,39 @@ const reloadLimit = 15 * time.Second
 
 // RestNote is State.Note after an Apply asked while at rest: nothing was
 // applied. It does not say "saved": an Apply asked from the tray saved
-// nothing.
+// nothing. It names the KB7 by its product's name; RestNoteFor names it as
+// the user named it.
 const RestNote = "Commander is not using the KB7. Nothing goes to it until you restore your Commander settings."
 
-// FactoryResetNote is State.Note after a factory reset that worked.
+// RestNoteFor is RestNote with the KB7 named as n.
+func RestNoteFor(n module.DeviceName) string {
+	return "Commander is not using " + n.InSentence() + ". Nothing goes to it until you restore your Commander settings."
+}
+
+// FactoryResetNote is State.Note after a factory reset that worked, with
+// the KB7 named by its product's name; FactoryResetNoteFor names it as the
+// user named it.
 const FactoryResetNote = "The KB7 is on factory settings."
+
+// FactoryResetNoteFor is FactoryResetNote with the KB7 named as n.
+func FactoryResetNoteFor(n module.DeviceName) string {
+	return n.AtStart() + " is on factory settings."
+}
+
+// productName is the KB7 named by its product's name, as the texts name it
+// while the user did not rename it.
+var productName = module.DeviceName{Name: "KB7"}
+
+// name is the KB7 as the texts for the user name it now: Options.Naming,
+// or the product's name.
+func (s *Supervisor) name() module.DeviceName {
+	if s.naming != nil {
+		if n := s.naming(); n.Name != "" {
+			return n
+		}
+	}
+	return productName
+}
 
 // DefaultsJob is keyboard work for the defaults that the loop is stopped for.
 type DefaultsJob int
@@ -310,6 +339,12 @@ type Options struct {
 	// Off starts the supervisor with the KB7 switched off: Serve loads
 	// nothing, starts no loop and reports Off, until SwitchOn.
 	Off bool
+	// Naming is the KB7 as the texts for the user name it now
+	// (module.DeviceName): the name the user gave it, or the product's. It is
+	// asked each time such a text is made, so a rename shows in the next one.
+	// Nil, or a name that is empty: the product's name, "the KB7". The log
+	// keeps the product's name.
+	Naming func() module.DeviceName
 }
 
 const defaultPoll = 2 * time.Second
@@ -420,8 +455,9 @@ type Supervisor struct {
 	// positions says how many positions the ledger of a folder holds.
 	positions func(string) (int, error)
 	poll      time.Duration
-	version   string       // the Commander version, for defaults.toml
-	release   func() error // gives back what New took
+	version   string                   // the Commander version, for defaults.toml
+	release   func() error             // gives back what New took
+	naming    func() module.DeviceName // Options.Naming; nil: the product's name
 	// audio is the computer's sound for the volume mixer, made once in New
 	// and kept across reloads and applies; nil: no mixer.
 	audio run.Audio
@@ -458,11 +494,11 @@ type Supervisor struct {
 	resume     *run.Resume
 	resumeName string
 
-	// restErr says that the rest marker could not be read, as a line for
-	// State.Err; "" when it could. Commander then rests without knowing
-	// whether it was asked to, and says so in every Resting state. Used by
-	// Serve's goroutine only.
-	restErr string
+	// restWhy says why the rest marker could not be read, as one line; ""
+	// when it could. Commander then rests without knowing whether it was
+	// asked to, and says so in every Resting state (restErr). Used by Serve's
+	// goroutine only.
+	restWhy string
 
 	// Used by Serve's goroutine only.
 	cur       *loopRun         // nil while no loop runs
@@ -552,6 +588,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 		positions: o.Positions,
 		poll:      o.Poll,
 		version:   o.Version,
+		naming:    o.Naming,
 		off:       o.Off,
 		wake:      make(chan struct{}, 1),
 		state:     State{Phase: Starting, Run: noStatus},
@@ -1072,8 +1109,8 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 		// At rest then: the marker may say that the user wants the
 		// keyboard left alone, and nothing may be written without asking.
 		rest, kind = true, ""
-		s.restErr = "Commander can't tell whether it may use the KB7: " + oneLine(err) + "; it does not use the KB7"
-		s.logf("%s", s.restErr)
+		s.restWhy = oneLine(err)
+		s.logf("%s", restErrFor(productName, s.restWhy))
 	} else if rest {
 		s.logf("Commander is not using the KB7 until your Commander settings are restored")
 	}
@@ -1341,7 +1378,7 @@ func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg strin
 	if s.resting() {
 		s.resume = nil
 		if errMsg == "" {
-			errMsg = s.restErr
+			errMsg = s.restErr()
 		}
 		s.set(State{Phase: Resting, Run: noStatus, Err: errMsg, ErrUnplug: unplug, Note: note, Defaults: forDefaults})
 		return
@@ -1408,7 +1445,7 @@ func (s *Supervisor) loopEnded(ctx context.Context, err error) {
 		}
 		return
 	}
-	msg := "Commander stopped using the KB7 unexpectedly."
+	msg := "Commander stopped using " + s.name().InSentence() + " unexpectedly."
 	if err != nil {
 		msg = oneLine(err)
 	}
@@ -1430,7 +1467,7 @@ func (s *Supervisor) loopEnded(ctx context.Context, err error) {
 func (s *Supervisor) startApply(ctx context.Context, o op) {
 	cfg, err := s.load(s.dir)
 	if err != nil {
-		msg := asSentences("Could not save to the KB7", oneLine(err))
+		msg := asSentences("Could not save to "+s.name().InSentence(), oneLine(err))
 		s.logf("%s", msg)
 		s.update(func(st *State) bool { st.Err, st.ErrUnplug = msg, false; return true })
 		return
@@ -1438,17 +1475,17 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 	if s.resting() {
 		if o != opPutProfilesBack {
 			s.logf("Commander is not using the KB7: the buttons are not applied")
-			s.set(State{Phase: Resting, Run: noStatus, Err: s.restErr, Note: RestNote})
+			s.set(State{Phase: Resting, Run: noStatus, Err: s.restErr(), Note: RestNoteFor(s.name())})
 			return
 		}
 		if err := defaults.SetRest(s.dir, ""); err != nil {
-			msg := asSentences("Commander is still not using the KB7", oneLine(err))
+			msg := asSentences("Commander is still not using "+s.name().InSentence(), oneLine(err))
 			s.logf("%s", msg)
 			s.update(func(st *State) bool { st.Err, st.ErrUnplug = msg, false; return true })
 			return
 		}
 		s.logf("Commander uses the KB7 again")
-		s.restErr = ""
+		s.restWhy = ""
 		s.update(func(st *State) bool { st.Rest, st.RestKind = false, ""; return false })
 	}
 	s.stopLoop()
@@ -1511,7 +1548,7 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 		s.logf("apply: %s", r.summary)
 	}
 	if r.err != nil {
-		errMsg, unplug = asSentences("Could not save to the KB7", oneLine(r.err)), leftOpen(r.err)
+		errMsg, unplug = asSentences("Could not save to "+s.name().InSentence(), oneLine(r.err)), leftOpen(r.err)
 		s.logf("%s", errMsg)
 	}
 	if r.err == nil {
@@ -1633,11 +1670,12 @@ func (s *Supervisor) current() State {
 func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 	s.applyDone = nil
 	job, _ := jobOf(r.op)
+	n := s.name()
 	if s.resume != nil && s.applyOn >= 0 {
 		s.resume.Known, s.resume.On = true, byte(s.applyOn)
 	}
 	if job == Reset && r.err == nil {
-		r.summary = FactoryResetNote
+		r.summary = FactoryResetNoteFor(n)
 	}
 	if r.summary != "" {
 		s.logf("default settings: %s", r.summary)
@@ -1656,22 +1694,22 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 	case r.err != nil:
 		lead := map[DefaultsJob]string{
 			WriteBack: "Could not restore the default settings",
-			Keep:      "Could not keep the KB7 as it is",
+			Keep:      "Could not keep " + n.InSentence() + " as it is",
 			SaveAgain: "Could not save the default settings",
-			Reset:     "Could not factory reset the KB7",
+			Reset:     "Could not factory reset " + n.InSentence(),
 		}[job]
 		errMsg, unplug = asSentences(lead, oneLine(r.err)), leftOpen(r.err)
 		if job == Reset && r.began {
 			// The reason is for the log only.
 			s.logf("The factory reset was sent, but the KB7 did not answer afterward: %s", oneLine(r.err))
-			errMsg, unplug = "The factory reset was sent, but the KB7 isn't responding.", false
+			errMsg, unplug = "The factory reset was sent, but "+n.InSentence()+" isn't responding.", false
 		}
 	case job != SaveAgain:
 		if err := defaults.SetRest(s.dir, kind); err != nil {
 			r.err = err
-			errMsg = asSentences("Could not record that Commander stops using the KB7, so it still uses it", oneLine(err))
+			errMsg = asSentences("Could not record that Commander stops using "+n.InSentence()+", so it still uses it", oneLine(err))
 		} else {
-			s.restErr = ""
+			s.restWhy = ""
 		}
 	}
 	if errMsg != "" {
@@ -1710,6 +1748,21 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 		errMsg, unplug = r.prev.Err, r.prev.ErrUnplug
 	}
 	s.set(State{Phase: r.prev.Phase, Run: noStatus, Err: errMsg, ErrUnplug: unplug, Note: r.summary, Defaults: true})
+}
+
+// restErr is State.Err while the rest marker could not be read, with the
+// KB7 named as the user named it now; "" when it could be read.
+func (s *Supervisor) restErr() string {
+	if s.restWhy == "" {
+		return ""
+	}
+	return restErrFor(s.name(), s.restWhy)
+}
+
+// restErrFor says that the rest marker could not be read, for why, with
+// the KB7 named as n.
+func restErrFor(n module.DeviceName, why string) string {
+	return "Commander can't tell whether it may use " + n.InSentence() + ": " + why + "; it does not use " + n.InSentence()
 }
 
 // leftOpen reports whether err says a picture upload left the keyboard in
@@ -1806,7 +1859,7 @@ func stopKeys(end context.CancelFunc, ch <-chan keys.Event, logf func(string, ..
 // the defaults cannot be saved, nothing is written. With full every picture
 // is sent again.
 func (s *Supervisor) applyButtons(ctx context.Context, cfg *layout.Config, full bool) (string, error) {
-	if err := access.RefuseWhileSwarm("save to the KB7"); err != nil {
+	if err := access.RefuseWhileSwarm("save to " + s.name().InSentence()); err != nil {
 		return "", err
 	}
 	l, save, err := access.LoadLedger(cfg.Dir)
@@ -1882,11 +1935,12 @@ var errDefaultsStopped = errors.New("stopped between two profiles; the ledger is
 // apply.RestoreDefaults or apply.FactoryReset; Keep and SaveAgain write
 // nothing to the keyboard.
 func (s *Supervisor) defaultsWork(ctx context.Context, job DefaultsJob, doubt bool) (string, bool, error) {
+	n := s.name()
 	what := map[DefaultsJob]string{
 		WriteBack: "restore the default settings",
-		Keep:      "keep the KB7 as it is",
+		Keep:      "keep " + n.InSentence() + " as it is",
 		SaveAgain: "save the default settings",
-		Reset:     "factory reset the KB7",
+		Reset:     "factory reset " + n.InSentence(),
 	}[job]
 	if err := access.RefuseWhileSwarm(what); err != nil {
 		return "", false, err
@@ -1922,7 +1976,7 @@ func (s *Supervisor) defaultsWork(ctx context.Context, job DefaultsJob, doubt bo
 		if err != nil {
 			return "", rep.Began, err
 		}
-		return defaultsSummary(rep), rep.Began, nil
+		return defaultsSummary(rep, n), rep.Began, nil
 	case Keep:
 		l, save, err := access.LoadLedger(s.dir)
 		if err != nil {
@@ -1941,12 +1995,12 @@ func (s *Supervisor) defaultsWork(ctx context.Context, job DefaultsJob, doubt bo
 			return "", false, err
 		}
 		if taken {
-			s.logf("%s", savedLine(s.dir))
+			s.logf("%s", savedLine(s.dir, productName))
 		}
 		if err := save(); err != nil {
 			return "", false, fmt.Errorf("saving the ledger: %w", err)
 		}
-		return "The KB7 stays as it is.", false, nil
+		return n.AtStart() + " stays as it is.", false, nil
 	case SaveAgain:
 		kb, err := access.OpenKeyboardTraced(s.trace, "defaults")
 		if err != nil {
@@ -1960,7 +2014,7 @@ func (s *Supervisor) defaultsWork(ctx context.Context, job DefaultsJob, doubt bo
 		if kept != "" {
 			s.logf("the default settings saved before are kept in %s", kept)
 		}
-		return savedLine(s.dir), false, nil
+		return savedLine(s.dir, n), false, nil
 	case Reset:
 		l, save, err := access.LoadLedger(s.dir)
 		if err != nil {
@@ -1978,29 +2032,29 @@ func (s *Supervisor) defaultsWork(ctx context.Context, job DefaultsJob, doubt bo
 		if err != nil {
 			return "", rep.Began, err
 		}
-		return FactoryResetNote, rep.Began, nil
+		return FactoryResetNoteFor(n), rep.Began, nil
 	}
 	return "", false, fmt.Errorf("unknown work for the defaults: %d", int(job))
 }
 
 // savedLine says that the defaults in dir were saved, with their kind, as in
-// "Default settings saved (factory settings)".
-func savedLine(dir string) string {
+// "Default settings saved (factory settings)", with the KB7 named as n.
+func savedLine(dir string, n module.DeviceName) string {
 	if info, err := defaults.ReadInfo(dir); err == nil && info.Kind == defaults.KindFactory {
 		return access.DefaultsSavedFactory
 	}
-	return access.DefaultsSavedFound
+	return access.DefaultsSavedFoundOf(n.InSentence())
 }
 
-// defaultsSummary says in one line what restoring the defaults did. A report
-// without a profile, written or found holding its defaults, is that of a
-// keyboard Commander never wrote to: its defaults were saved and nothing was
-// written.
-func defaultsSummary(rep apply.Report) string {
+// defaultsSummary says in one line what restoring the defaults did, with the
+// KB7 named as n. A report without a profile, written or found holding its
+// defaults, is that of a keyboard Commander never wrote to: its defaults
+// were saved and nothing was written.
+func defaultsSummary(rep apply.Report, n module.DeviceName) string {
 	if len(rep.Written)+len(rep.Kept) == 0 {
-		return "Nothing was changed on the KB7. Commander never changed it, so it was saved as its default settings."
+		return "Nothing was changed on " + n.InSentence() + ". Commander never changed it, so it was saved as its default settings."
 	}
-	out := "Default settings restored on the KB7"
+	out := "Default settings restored on " + n.InSentence()
 	switch n := len(rep.Notes); {
 	case n == 1:
 		out += ", 1 note in the log"

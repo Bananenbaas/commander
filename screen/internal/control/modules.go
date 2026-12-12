@@ -51,6 +51,16 @@ const (
 	padProduct = "DisplayPad"
 )
 
+// kb7ProductName is the KB7 as texts name it while the user did not rename
+// it: "the KB7".
+var kb7ProductName = module.DeviceName{Name: kb7Product}
+
+// kb7Naming is the KB7 as texts name it now (module.DeviceName). It is read
+// at the moment a text is made, so a rename shows in the next one.
+func (s *Service) kb7Naming() module.DeviceName {
+	return s.deviceNaming(deviceKB7, kb7Product)
+}
+
 // mouseOwner is Commander's G703: the mouse.Owner its module runs with while
 // that is on, or Deps.Mouse in a Commander whose G703 is not a module. Nil:
 // there is none, or its module is off; the G703 is then nowhere in the
@@ -126,14 +136,14 @@ func (s *Service) modules() []moduleInfo {
 }
 
 // switchFailedText answers a switch that could not be saved, with the
-// device's product name: "Could not switch off the G703. The reason is in
-// the log."
-func switchFailedText(on bool, product string) string {
+// device named as n: "Could not switch off the G703. The reason is in the
+// log.", or "Could not switch off My mouse. ..." for a name the user gave.
+func switchFailedText(on bool, n module.DeviceName) string {
 	verb := "off"
 	if on {
 		verb = "on"
 	}
-	return "Could not switch " + verb + " the " + product + ". The reason is in the log."
+	return "Could not switch " + verb + " " + n.InSentence() + ". The reason is in the log."
 }
 
 // setDevice switches a device module on or off, {id, on}: saved in the
@@ -158,11 +168,11 @@ func (s *Service) setDevice(args json.RawMessage) (any, error) {
 		// Before anything is saved: the save on the keyboard is never cut
 		// short, and the switch stays as it is.
 		s.logf("%s not switched off: Commander is saving to it", product)
-		return map[string]any{"ok": false, "error": kb7BusyText, "modules": s.modules()}, nil
+		return map[string]any{"ok": false, "error": kb7BusyText(s.kb7Naming()), "modules": s.modules()}, nil
 	}
 	if err := s.d.Modules.SetOn(module.ID(a.ID), *a.On, module.StopWait); err != nil {
 		s.logf("control: setDevice %s on=%v: %v", a.ID, *a.On, err)
-		return map[string]any{"ok": false, "error": switchFailedText(*a.On, product), "modules": s.modules()}, nil
+		return map[string]any{"ok": false, "error": switchFailedText(*a.On, s.deviceNaming(a.ID, product)), "modules": s.modules()}, nil
 	}
 	if *a.On {
 		s.logf("%s switched on", product)

@@ -85,7 +85,7 @@ func NewProfile(dir string) (newSlot byte, r Result, err error) {
 	}
 	free, ok := v.freeSlot()
 	if !ok {
-		return 0, Result{}, errors.New(fiveProfiles)
+		return 0, Result{}, ErrProfilesFull
 	}
 	// A new game profile starts as a copy of the default profile.
 	if data, err = v.defaultKB7(data); err != nil {
@@ -131,7 +131,7 @@ func (v *view) freeSlot() (byte, bool) {
 func (v *view) newProfileGame(name string, data []byte) (byte, Result, error) {
 	free, ok := v.freeSlot()
 	if !ok {
-		return 0, Result{}, errors.New(fiveProfiles)
+		return 0, Result{}, ErrProfilesFull
 	}
 	names := map[string]bool{}
 	slugs := map[string]bool{"desktop": true}
@@ -240,6 +240,23 @@ func DeleteProfile(dir string, slot byte, base string, o DeleteOpts) (Result, er
 
 // fiveProfiles is the refusal of a sixth profile.
 const fiveProfiles = "The KB7 has five profiles and all five are in use."
+
+// ErrProfilesFull is the refusal of a sixth profile, with the words of
+// fiveProfiles. The window's answer says it again with the KB7 named as
+// the user named it.
+var ErrProfilesFull = errors.New(fiveProfiles)
+
+// PicturesError refuses a save that would need more different pictures
+// than the KB7 holds: Max, and Want with the save. Its text names the KB7 by
+// its product's name; the window's answer says it with the KB7 named as the
+// user named it.
+type PicturesError struct {
+	Max, Want int
+}
+
+func (e *PicturesError) Error() string {
+	return fmt.Sprintf("The KB7 holds %d different pictures; this would be %d.", e.Max, e.Want)
+}
 
 func asFiles(writes []Write) map[string][]byte {
 	m := map[string][]byte{}

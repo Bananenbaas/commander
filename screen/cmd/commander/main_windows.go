@@ -172,7 +172,8 @@ func commander(args []string) int {
 		Switch:  sw,
 		// With the KB7 switched off in Settings nothing is loaded for it
 		// and nothing opens it, from the start.
-		Off: !kb7On(reg),
+		Off:    !kb7On(reg),
+		Naming: kb7Naming(reg),
 		OnState: func(st supervisor.State) {
 			defer func() {
 				if v := recover(); v != nil {

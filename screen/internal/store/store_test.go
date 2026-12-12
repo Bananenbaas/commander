@@ -418,6 +418,11 @@ func TestSaveButtonsRefuses(t *testing.T) {
 				}
 			}},
 		{"sixteen pictures", handFolder, 1, false, sixteen, func(t *testing.T, err error) {
+			// The window says it again with the KB7 named as the user named it.
+			var pe *PicturesError
+			if !errors.As(err, &pe) || pe.Max != 15 || pe.Want != 16 {
+				t.Fatalf("err = %#v, want a PicturesError of 15 and 16", err)
+			}
 			if want := "The KB7 holds 15 different pictures; this would be 16."; err == nil || err.Error() != want {
 				t.Fatalf("err = %v, want %q", err, want)
 			}
