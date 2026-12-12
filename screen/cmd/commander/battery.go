@@ -10,6 +10,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/icon"
 	"github.com/Bananenbaas/commander/screen/internal/module"
+	"github.com/Bananenbaas/commander/screen/internal/modules/kb7"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
@@ -82,7 +83,7 @@ func (b *batteryTray) setState(st supervisor.State, kb7 bool) {
 	defer b.mu.Unlock()
 	b.st, b.kb7 = st, kb7
 	if b.tr != nil {
-		b.tr.SetTip(tipShown(b.st, b.kb7, battery.TipPart(b.named())))
+		b.tr.SetTip(tipShown(b.st, b.kb7Name(), b.kb7, battery.TipPart(b.named())))
 	}
 }
 
@@ -140,7 +141,20 @@ func (b *batteryTray) named() []battery.State {
 	return out
 }
 
-// renamed has the tooltips made again after a device was renamed.
+// kb7Name is the KB7 as the user reads it now, for the tooltip's status:
+// asked each time the tooltip is made. Without a lookup, or for a name it
+// does not know, the product's name. b.mu is held.
+func (b *batteryTray) kb7Name() module.DeviceName {
+	if b.name != nil {
+		if n := b.name(string(kb7.ID)); n.Name != "" {
+			return n
+		}
+	}
+	return kb7ProductName()
+}
+
+// renamed has the tooltips made again after a device was renamed: the
+// status with the KB7's name, and the batteries' part.
 func (b *batteryTray) renamed() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -154,7 +168,7 @@ func (b *batteryTray) push() {
 		return
 	}
 	levels := b.named()
-	b.tr.SetTip(tipShown(b.st, b.kb7, battery.TipPart(levels)))
+	b.tr.SetTip(tipShown(b.st, b.kb7Name(), b.kb7, battery.TipPart(levels)))
 	want := batteryIconFor(b.choice, b.own, levels)
 	if b.given && want == b.shown {
 		return

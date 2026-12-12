@@ -231,29 +231,31 @@ func heldMessage(err error) (msg string, ok bool) {
 	return "", false
 }
 
-// tipFor is the tooltip for st, cut to the tooltip limit.
-func tipFor(st supervisor.State) string { return tipWith(st, "") }
+// tipFor is the tooltip for st, with the KB7 named as n (the name the user
+// reads now), cut to the tooltip limit.
+func tipFor(st supervisor.State, n module.DeviceName) string { return tipWith(st, n, "") }
 
 // tipWith is the tooltip for st with the batteries' part after it (see
-// battery.TipPart). The status is cut so that the part stays whole and the
-// whole stays within the tooltip limit.
-func tipWith(st supervisor.State, part string) string {
+// battery.TipPart), the KB7 named as n in its status. The status is cut so
+// that the part stays whole and the whole stays within the tooltip limit.
+func tipWith(st supervisor.State, n module.DeviceName, part string) string {
+	status := control.StatusTextFor(st, n)
 	room := maxTip - len(utf16.Encode([]rune(part)))
 	if room < len(tipPrefix)+1 {
-		return cutTip(tipPrefix + control.StatusText(st) + part)
+		return cutTip(tipPrefix + status + part)
 	}
-	return cutTipTo(tipPrefix+control.StatusText(st), room) + part
+	return cutTipTo(tipPrefix+status, room) + part
 }
 
 // tipShown is the tooltip for st with the batteries' part after it. shown
 // says whether the tray shows the KB7 (control.Service.KB7Listed): switched
 // off, or never seen, the tooltip is "Commander" and what the other devices
-// add, and nothing of the keyboard.
-func tipShown(st supervisor.State, shown bool, part string) string {
+// add, and nothing of the keyboard. n is the KB7 as the user reads it now.
+func tipShown(st supervisor.State, n module.DeviceName, shown bool, part string) string {
 	if !shown {
 		return cutTip(appTitle + part)
 	}
-	return tipWith(st, part)
+	return tipWith(st, n, part)
 }
 
 // kb7Items says which of the tray menu's two items of the KB7 show: "Save

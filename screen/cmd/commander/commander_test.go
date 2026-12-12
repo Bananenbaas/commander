@@ -65,7 +65,7 @@ func TestTipFor(t *testing.T) {
 		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, RestKind: defaults.RestFactory}, "Commander: KB7 on factory settings"},
 	}
 	for _, c := range cases {
-		if got := tipFor(c.st); got != c.want {
+		if got := tipFor(c.st, kb7Product); got != c.want {
 			t.Errorf("tipFor(%+v) = %q, want %q", c.st, got, c.want)
 		}
 	}
@@ -75,7 +75,7 @@ func units(s string) int { return len(utf16.Encode([]rune(s))) }
 
 func TestTipForLongStatus(t *testing.T) {
 	long := strings.Repeat("the configuration cannot be loaded ", 10)
-	got := tipFor(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: long}})
+	got := tipFor(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: long}}, kb7Product)
 	if n := units(got); n != 127 {
 		t.Errorf("tip of %d UTF-16 units, want 127: %q", n, got)
 	}
@@ -85,7 +85,7 @@ func TestTipForLongStatus(t *testing.T) {
 
 	// A character outside the BMP takes two units and is never split.
 	emoji := strings.Repeat("\U0001F600", 80)
-	got = tipFor(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: emoji}})
+	got = tipFor(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: emoji}}, kb7Product)
 	if n := units(got); n > 127 {
 		t.Errorf("tip of %d UTF-16 units, want at most 127", n)
 	}
@@ -96,7 +96,7 @@ func TestTipForLongStatus(t *testing.T) {
 	// Exactly 127 units is kept whole.
 	prefix := "Commander: "
 	exact := strings.Repeat("x", 127-units(prefix))
-	if got := tipFor(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: exact}}); got != prefix+exact {
+	if got := tipFor(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: exact}}, kb7Product); got != prefix+exact {
 		t.Errorf("a tip of exactly 127 units was cut: %q", got)
 	}
 }

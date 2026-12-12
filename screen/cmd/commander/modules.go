@@ -20,11 +20,21 @@ var modules = []module.Module{kb7.Module{}, logitech.Module{}, displaypad.Module
 // starts with the keyboard off when it is not.
 func kb7On(reg *module.Registry) bool { return reg.On(kb7.ID) }
 
-// kb7Naming is the KB7 as texts name it now, for the supervisor's texts:
-// asked each time, so a rename shows in the next one.
+// kb7Naming is the KB7 as texts name it now, for the supervisor's texts
+// and the tray's tooltip: asked each time, so a rename shows in the next
+// one. A registry without the KB7's module gives the product's name.
 func kb7Naming(reg *module.Registry) func() module.DeviceName {
-	return func() module.DeviceName { return reg.DeviceName(kb7.ID) }
+	return func() module.DeviceName {
+		if n := reg.DeviceName(kb7.ID); n.Name != "" {
+			return n
+		}
+		return kb7ProductName()
+	}
 }
+
+// kb7ProductName is the KB7 named by its product's name, as texts name it
+// while no name lookup is given.
+func kb7ProductName() module.DeviceName { return module.DeviceName{Name: kb7.Name} }
 
 // newRegistry is the registry of the modules built in, with the switches
 // and names of settings.toml; when those cannot be read, every module is

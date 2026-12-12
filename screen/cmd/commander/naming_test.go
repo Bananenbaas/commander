@@ -265,7 +265,7 @@ func TestTipCutInsideAnEmoji(t *testing.T) {
 	for pad := 0; pad < 2; pad++ {
 		name := strings.Repeat("x", pad) + strings.Repeat("\U0001F3AE", 60)
 		part := " · " + name + " 95%"
-		got := tipShown(short, false, part)
+		got := tipShown(short, kb7Product, false, part)
 		if !utf8.ValidString(got) || strings.ContainsRune(got, 0xFFFD) || units(got) > maxTip || !strings.HasSuffix(got, "…") {
 			t.Errorf("pad %d: tip of %d units: %q", pad, units(got), got)
 		}
@@ -291,7 +291,7 @@ func TestTipWithLongNames(t *testing.T) {
 			t.Fatalf("part %q does not hold the name", part)
 		}
 		st := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: strings.Repeat("the configuration cannot be loaded ", 10)}}
-		got := tipWith(st, part)
+		got := tipWith(st, kb7Product, part)
 		if n := units(got); n != 127 {
 			t.Errorf("%q: tip of %d units, want 127: %q", name, n, got)
 		}
@@ -300,16 +300,91 @@ func TestTipWithLongNames(t *testing.T) {
 		}
 		// With room for everything nothing is cut.
 		short := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: "SC"}}
-		if got := tipWith(short, part); got != "Commander: SC"+part {
+		if got := tipWith(short, kb7Product, part); got != "Commander: SC"+part {
 			t.Errorf("%q: tip %q was cut without need", name, got)
 		}
 		// A name that fills the whole tooltip is cut at the limit, never inside a character.
 		long := strings.Repeat(name, 6)
-		if got := tipShown(short, false, " · "+long+" 95%"); units(got) > maxTip || !strings.HasSuffix(got, "…") || !utf8.ValidString(got) {
+		if got := tipShown(short, kb7Product, false, " · "+long+" 95%"); units(got) > maxTip || !strings.HasSuffix(got, "…") || !utf8.ValidString(got) {
 			t.Errorf("%q: tip of %d units: %q", name, units(got), got)
 		}
-		if got := tipWith(st, part); !utf8.ValidString(got) {
+		if got := tipWith(st, kb7Product, part); !utf8.ValidString(got) {
 			t.Errorf("%q: tip %q is not valid UTF-8", name, got)
 		}
+	}
+}
+
+// TestTrayTipNamesTheKB7 pins the tooltip of Commander's icon: its status
+// names the KB7 as the user reads it, the product's name as before and a
+// given name as typed.
+func TestTrayTipNamesTheKB7(t *testing.T) {
+	product, given := kb7Product, myBoard
+	for _, c := range []struct {
+		st             supervisor.State
+		product, given string
+	}{
+		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 0, Waiting: "keyboard"}}, "Commander: KB7 not connected", "Commander: My board not connected"},
+		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 0, Waiting: run.WaitReplug}}, "Commander: KB7 not responding", "Commander: My board not responding"},
+		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 0}, Reloading: true}, "Commander: Working on the KB7", "Commander: Working on My board"},
+		{supervisor.State{Phase: supervisor.Applying}, "Commander: Saving to the KB7", "Commander: Saving to My board"},
+		{supervisor.State{Phase: supervisor.Failed}, "Commander: KB7 error", "Commander: My board error"},
+		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}}, "Commander: Profile 3", "Commander: Profile 3"},
+	} {
+		if got := tipFor(c.st, product); got != c.product {
+			t.Errorf("product's name: %q, want %q", got, c.product)
+		}
+		if got := tipFor(c.st, given); got != c.given {
+			t.Errorf("given name: %q, want %q", got, c.given)
+		}
+		if got := tipWith(c.st, given, " · G703 95%"); got != c.given+" · G703 95%" {
+			t.Errorf("given name with the batteries: %q", got)
+		}
+	}
+}
+
+// TestRenameChangesTheTrayStatus: renaming the KB7 alone makes the
+// tooltip's status name it anew, through the registry's hook as
+// main_windows.go sets it; no new state is needed. The status is still cut
+// to leave the batteries' part whole within 127 units.
+func TestRenameChangesTheTrayStatus(t *testing.T) {
+	reg, err := module.NewRegistry([]module.Module{
+		stubModule{module.Info{ID: "kb7", Name: "KB7", Order: 1}},
+		stubModule{module.Info{ID: "g703", Name: "G703", Order: 2}},
+	}, module.Settings{}, func(module.Settings) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, f := newTestBatteryTray("g703")
+	b.name = func(id string) module.DeviceName { return reg.DeviceName(module.ID(id)) }
+	reg.OnRename(b.renamed)
+	b.attach(f)
+	b.setLevels(levels(battery.Level{Percent: 95}, true))
+	b.setState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 0, Waiting: run.WaitReplug}}, true)
+	if got := f.lastTip(); got != "Commander: KB7 not responding · G703 95%" {
+		t.Fatalf("before the rename: %q", got)
+	}
+	if err := reg.Rename("kb7", "My board"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.lastTip(); got != "Commander: My board not responding · G703 95%" {
+		t.Errorf("after the rename: %q", got)
+	}
+	long := strings.Repeat("M", 32)
+	if err := reg.Rename("kb7", long); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.lastTip(); got != "Commander: "+long+" not responding · G703 95%" {
+		t.Errorf("after the long rename: %q", got)
+	}
+	b.setLevels([]battery.State{{ID: "g703", Name: "G703", Level: battery.Level{Percent: 95}, Seen: true}, {ID: "m9", Name: strings.Repeat("W", 32), Level: battery.Level{Percent: 40}, Seen: true}, {ID: "m8", Name: strings.Repeat("V", 32), Level: battery.Level{Percent: 40}, Seen: true}})
+	if got := f.lastTip(); units(got) != maxTip || !strings.HasSuffix(got, " · G703 95% · "+strings.Repeat("W", 32)+" 40% · "+strings.Repeat("V", 32)+" 40%") || !strings.HasPrefix(got, "Commander: MMM") {
+		t.Errorf("cut tooltip of %d units: %q", units(got), got)
+	}
+	if err := reg.Rename("kb7", "KB7"); err != nil {
+		t.Fatal(err)
+	}
+	b.setLevels(levels(battery.Level{Percent: 95}, true))
+	if got := f.lastTip(); got != "Commander: KB7 not responding · G703 95%" {
+		t.Errorf("back to the product's name: %q", got)
 	}
 }

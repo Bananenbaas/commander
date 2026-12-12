@@ -342,7 +342,7 @@ func commander(args []string) int {
 		Icon:       normal,
 		FailedIcon: failed,
 		AlertIcon:  lamp,
-		Tip:        tipShown(prev, svc.KB7Listed(prev), ""),
+		Tip:        tipShown(prev, kb7Naming(reg)(), svc.KB7Listed(prev), ""),
 		Items:      menu(sup, func() (save, restore bool) { return kb7Items(kb7Shown()) }, func() module.DeviceName { return reg.DeviceName(kb7.ID) }, reg.ReloadAll, dir, exe, logf, win.ctl.open, updateItems(updCtx, upd, logf)),
 		OnClick:    win.ctl.open,
 		// A device that came may be one with a battery: read it.

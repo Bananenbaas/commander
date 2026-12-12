@@ -48,7 +48,7 @@ func TestTipWithoutTheKB7(t *testing.T) {
 		{"shown, at rest", trayResting, true, "", "Commander: KB7 on default settings"},
 	}
 	for _, c := range cases {
-		if got := tipShown(c.st, c.shown, c.part); got != c.want {
+		if got := tipShown(c.st, kb7Product, c.shown, c.part); got != c.want {
 			t.Errorf("%s: tip %q, want %q", c.name, got, c.want)
 		}
 	}
@@ -57,7 +57,7 @@ func TestTipWithoutTheKB7(t *testing.T) {
 	for len(long) < 300 {
 		long += " · Device 100%"
 	}
-	if got := tipShown(trayOff, false, long); units(got) != maxTip {
+	if got := tipShown(trayOff, kb7Product, false, long); units(got) != maxTip {
 		t.Errorf("a long tip without the KB7 has %d units", units(got))
 	}
 }
