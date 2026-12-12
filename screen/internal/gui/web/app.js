@@ -1700,14 +1700,14 @@
     var others = moduleDevices();
     // The KB7 only while it is switched on and Commander knows it.
     if (listed("kb7")) {
-      kids.push(deviceRow("kb7", str(device("kb7").name) || "KB7", kb7Mark()));
+      kids.push(deviceRow("kb7", deviceName("kb7"), kb7Mark()));
     } else if (app.state && others.length === 0) {
       kids.push(el("p", "nav-note", everyDeviceOff() ? NO_DEVICES_ON : NO_DEVICES_FOUND));
     }
     // The device modules that are on, the G703 first: their name comes
     // with the state.
     others.forEach(function (d) {
-      kids.push(deviceRow(str(d.id), str(d.name), moduleMark(d)));
+      kids.push(deviceRow(str(d.id), deviceName(str(d.id)), moduleMark(d)));
     });
 
     kids.push(el("h2", "", "Commander"));
@@ -2605,9 +2605,15 @@
     return true;
   }
 
+  // kb7Page is the KB7's page: its heading with the keyboard's name and the
+  // product's line, Rename as on every device's page, then the page.
   function kb7Page() {
     var st = app.state || {};
-    var out = head("KB7", "Turtle Beach Command Series \u00b7 touchscreen, per-key lighting, volume mixer");
+    var out = head(deviceName("kb7"), "Turtle Beach Command Series \u00b7 touchscreen, per-key lighting, volume mixer");
+    if (moduleOf("kb7")) {
+      out.push(renameRow("kb7"));
+    }
+    out = besideHead(out);
     if (drawNotice()) {
       out.push(notice);
     } else if (drawOwed()) {

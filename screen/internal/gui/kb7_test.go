@@ -56,7 +56,7 @@ func TestKB7ShowsOnlyWhileListed(t *testing.T) {
 	for _, want := range []string{
 		// The sidebar: the KB7's row, inside the condition,
 		// and a line while it lists no device at all.
-		"    if (listed(\"kb7\")) {\n      kids.push(deviceRow(\"kb7\", str(device(\"kb7\").name) || \"KB7\", kb7Mark()));",
+		"    if (listed(\"kb7\")) {\n      kids.push(deviceRow(\"kb7\", deviceName(\"kb7\"), kb7Mark()));",
 		"    } else if (app.state && others.length === 0) {\n      kids.push(el(\"p\", \"nav-note\", everyDeviceOff() ? NO_DEVICES_ON : NO_DEVICES_FOUND));",
 		// Every device off is read from the modules, not from an empty
 		// sidebar.

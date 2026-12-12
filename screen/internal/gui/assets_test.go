@@ -907,9 +907,9 @@ func TestWorkDialogWhileReloading(t *testing.T) {
 func TestSidebarListsTheMouse(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
-		`kids.push(deviceRow(str(d.id), str(d.name), moduleMark(d)));`,
+		`kids.push(deviceRow(str(d.id), deviceName(str(d.id)), moduleMark(d)));`,
 		"app.state.devices",
-		`kids.push(deviceRow("kb7", str(device("kb7").name) || "KB7", kb7Mark()));`,
+		`kids.push(deviceRow("kb7", deviceName("kb7"), kb7Mark()));`,
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
