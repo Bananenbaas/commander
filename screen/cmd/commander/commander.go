@@ -78,6 +78,10 @@ func applyingTitle(n module.DeviceName) string { return "Saving to " + n.InSente
 // savedTitle is the title of the balloon after a save that worked.
 func savedTitle(n module.DeviceName) string { return "Saved to " + n.InSentence() }
 
+// saveLabel is the tray menu item that saves to the KB7: "Save to the KB7",
+// "Save to My board".
+func saveLabel(n module.DeviceName) string { return "Save to " + n.InSentence() }
+
 // changedTitle is the title of the balloon shown when the keyboard does
 // not hold Commander's layout; changedText makes its text. The choice
 // is made in the window.

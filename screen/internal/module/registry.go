@@ -54,6 +54,7 @@ type Registry struct {
 	started bool
 	stopped bool
 	watch   func() // called after a switch; nil: nothing
+	renamed func() // called after a name changed; nil: nothing
 }
 
 // NewRegistry checks that the modules have an id and a name, each id once,
@@ -239,6 +240,15 @@ func (r *Registry) OnSwitch(fn func()) {
 	r.mu.Unlock()
 }
 
+// OnRename has fn called after the name of a device changed, with no lock
+// of the registry held, so fn may ask for names. fn must not rename a
+// device itself.
+func (r *Registry) OnRename(fn func()) {
+	r.mu.Lock()
+	r.renamed = fn
+	r.mu.Unlock()
+}
+
 // Instance is module id as it runs now; nil while it is off, not started
 // or not built in.
 func (r *Registry) Instance(id ID) Instance {
@@ -281,17 +291,36 @@ func (r *Registry) Rename(id ID, name string) error {
 	if name == m.Info().Name {
 		name = ""
 	}
+	changed, err := r.rename(id, name)
+	if err != nil || !changed {
+		return err
+	}
+	r.mu.Lock()
+	fn := r.renamed
+	r.mu.Unlock()
+	if fn != nil {
+		fn()
+	}
+	return nil
+}
+
+// rename saves the name and says whether the device's name changed by it.
+func (r *Registry) rename(id ID, name string) (bool, error) {
 	r.smu.Lock()
 	defer r.smu.Unlock()
 	r.mu.Lock()
 	set := Settings{Off: r.set.Off, Names: maps.Clone(r.set.Names)}
 	r.mu.Unlock()
+	was := set.Names[string(id)]
 	if name == "" {
 		delete(set.Names, string(id))
 	} else {
 		set.Names[string(id)] = name
 	}
-	return r.write(set)
+	if err := r.write(set); err != nil {
+		return false, err
+	}
+	return was != name, nil
 }
 
 // write saves set and makes it the registry's; the caller holds smu.

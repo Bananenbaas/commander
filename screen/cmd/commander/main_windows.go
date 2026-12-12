@@ -329,6 +329,8 @@ func commander(args []string) int {
 	reader := &battery.Reader{Devices: reg.Batteries(), OnChange: bat.setLevels, Logf: logf}
 	bat.setLevels(reader.States())
 	reg.OnSwitch(func() { reader.SetDevices(reg.Batteries()) })
+	// A rename shows in the tooltips at once, not with the next state.
+	reg.OnRename(bat.renamed)
 	// The plugins that are on start now; they end with Commander.
 	plugins.Start()
 	defer plugins.Close()
@@ -550,10 +552,6 @@ func menu(sup *supervisor.Supervisor, kb7 func() (save, restore bool), kb7Name f
 		}},
 	}...)
 }
-
-// saveLabel is the tray menu item that saves to the KB7: "Save to the KB7",
-// "Save to My board".
-func saveLabel(n module.DeviceName) string { return "Save to " + n.InSentence() }
 
 // toggleAutostart switches starting with Windows on or off.
 func toggleAutostart(exe, dir string, logf func(string, ...any)) {

@@ -39,7 +39,7 @@ type batteryTray struct {
 	// text is made so that a rename shows without a restart. A battery icon
 	// tooltip and the tooltip's part for the batteries are labels without an
 	// article: the name stands as it is. nil keeps the name the battery
-	// reader gave.
+	// reader gave, as does an id the lookup does not know.
 	name func(id string) module.DeviceName
 	draw func(percent int, charging bool) ([]byte, error)
 }
@@ -133,9 +133,18 @@ func (b *batteryTray) named() []battery.State {
 	}
 	out := slices.Clone(b.levels)
 	for i := range out {
-		out[i].Name = b.name(out[i].ID).Bare()
+		if n := b.name(out[i].ID).Bare(); n != "" {
+			out[i].Name = n
+		}
 	}
 	return out
+}
+
+// renamed has the tooltips made again after a device was renamed.
+func (b *batteryTray) renamed() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.push()
 }
 
 // push gives the tray the tooltip and, when it changed, the battery icon.

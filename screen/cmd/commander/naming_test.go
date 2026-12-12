@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/device"
@@ -127,8 +128,10 @@ func (stubModule) Identify([]device.HIDCollection) []module.Model              {
 func (stubModule) Start(context.Context, module.Host) (module.Instance, error) { return nil, nil }
 
 // TestRenameShowsInTheNextText: the texts take the name from the registry
-// each time they are made, so a rename shows in the next balloon, battery
-// tooltip and menu label without a restart. The registry is in memory.
+// each time they are made, so a rename shows in the next balloon, menu label
+// and tooltip without a restart. The tooltips are made again by the rename
+// itself, through the registry's hook as main_windows.go sets it, not by the
+// next state. The registry is in memory.
 func TestRenameShowsInTheNextText(t *testing.T) {
 	reg, err := module.NewRegistry([]module.Module{
 		stubModule{module.Info{ID: "kb7", Name: "KB7", Order: 1}},
@@ -140,11 +143,13 @@ func TestRenameShowsInTheNextText(t *testing.T) {
 	running := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 0}}
 	waiting := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 0, Waiting: run.WaitReplug}}
 	title := func() string { return balloonsFor(reg.DeviceName("kb7"), running, waiting)[0].title }
-	saveItem := func() string { return "Save to " + reg.DeviceName("kb7").InSentence() }
+	saveItem := func() string { return saveLabel(reg.DeviceName("kb7")) }
 
-	// The battery tray, with the name as main_windows.go gives it.
+	// The battery tray, with the name and the hook as main_windows.go gives
+	// them.
 	b, f := newTestBatteryTray("g703")
 	b.name = func(id string) module.DeviceName { return reg.DeviceName(module.ID(id)) }
+	reg.OnRename(b.renamed)
 	b.attach(f)
 	b.setLevels(levels(battery.Level{Percent: 95}, true))
 
@@ -157,11 +162,21 @@ func TestRenameShowsInTheNextText(t *testing.T) {
 	if got := f.lastTip(); got != "Commander: Profile 1 · G703 95%" {
 		t.Fatalf("before the rename: %q", got)
 	}
+	if got := f.seconds[len(f.seconds)-1].tip; got != "G703 battery: 95%" {
+		t.Fatalf("before the rename: %q", got)
+	}
 
-	if err := reg.Rename("kb7", "My board"); err != nil {
+	// The tooltips change with the rename alone: nothing else pushes.
+	if err := reg.Rename("g703", "My mouse"); err != nil {
 		t.Fatal(err)
 	}
-	if err := reg.Rename("g703", "My mouse"); err != nil {
+	if got := f.lastTip(); got != "Commander: Profile 1 · My mouse 95%" {
+		t.Errorf("tooltip after the rename: %q", got)
+	}
+	if got := f.seconds[len(f.seconds)-1].tip; got != "My mouse battery: 95%" {
+		t.Errorf("battery icon tooltip after the rename: %q", got)
+	}
+	if err := reg.Rename("kb7", "My board"); err != nil {
 		t.Fatal(err)
 	}
 	if got := title(); got != "My board not responding" {
@@ -170,30 +185,53 @@ func TestRenameShowsInTheNextText(t *testing.T) {
 	if got := saveItem(); got != "Save to My board" {
 		t.Errorf("after the rename: %q", got)
 	}
-	// The next state brings the tooltip, and the icon's tooltip with it.
-	b.setState(running, true)
-	if got := f.lastTip(); got != "Commander: Profile 1 · My mouse 95%" {
-		t.Errorf("tooltip after the rename: %q", got)
-	}
-	b.setChoice("g703")
-	if got := f.seconds[len(f.seconds)-1].tip; got != "My mouse battery: 95%" {
-		t.Errorf("battery icon tooltip after the rename: %q", got)
-	}
-	// A rename changes the icon's tooltip with the next push too.
-	if err := reg.Rename("g703", "Mouse 2"); err != nil {
+
+	// A rename that changes nothing, or is refused, makes no push.
+	pushes := len(f.tips)
+	if err := reg.Rename("g703", "My mouse"); err != nil {
 		t.Fatal(err)
 	}
-	b.setLevels(levels(battery.Level{Percent: 95}, true))
-	if got := f.seconds[len(f.seconds)-1].tip; got != "Mouse 2 battery: 95%" {
-		t.Errorf("battery icon tooltip after a second rename: %q", got)
+	if err := reg.Rename("g703", strings.Repeat("x", 40)); err == nil {
+		t.Fatal("a name of 40 characters was taken")
+	}
+	if len(f.tips) != pushes {
+		t.Errorf("%d tooltips made for a rename that changed nothing", len(f.tips)-pushes)
 	}
 
 	// Back to the product's name.
+	if err := reg.Rename("g703", "G703"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.lastTip(); got != "Commander: Profile 1 · G703 95%" {
+		t.Errorf("tooltip after going back: %q", got)
+	}
 	if err := reg.Rename("kb7", "KB7"); err != nil {
 		t.Fatal(err)
 	}
 	if got := title(); got != "KB7 not responding" {
 		t.Errorf("after going back: %q", got)
+	}
+}
+
+// TestBatteryNameOfAnUnknownId: a battery device whose id is no module's
+// keeps the name its level carries.
+func TestBatteryNameOfAnUnknownId(t *testing.T) {
+	reg, err := module.NewRegistry([]module.Module{stubModule{module.Info{ID: "g703", Name: "G703", Order: 1}}}, module.Settings{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, f := newTestBatteryTray("m9")
+	b.name = func(id string) module.DeviceName { return reg.DeviceName(module.ID(id)) }
+	b.attach(f)
+	b.setLevels([]battery.State{
+		{ID: "m9", Name: "M9", Level: battery.Level{Percent: 40}, Seen: true},
+		{ID: "g703", Name: "G703", Level: battery.Level{Percent: 95}, Seen: true},
+	})
+	if got := f.lastTip(); got != "Commander: Profile 1 · M9 40% · G703 95%" {
+		t.Errorf("tooltip %q", got)
+	}
+	if got := f.seconds[len(f.seconds)-1].tip; got != "M9 battery: 40%" {
+		t.Errorf("battery icon tooltip %q", got)
 	}
 }
 
@@ -216,6 +254,25 @@ func TestBatteryTrayTexts(t *testing.T) {
 		}
 		if got := f.seconds[len(f.seconds)-1].tip; got != c.icon {
 			t.Errorf("%q: icon tooltip %q, want %q", c.name.Name, got, c.icon)
+		}
+	}
+}
+
+// TestTipCutInsideAnEmoji: whichever unit the limit falls on, an emoji of
+// two units is dropped whole, not cut in half.
+func TestTipCutInsideAnEmoji(t *testing.T) {
+	short := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: "SC"}}
+	for pad := 0; pad < 2; pad++ {
+		name := strings.Repeat("x", pad) + strings.Repeat("\U0001F3AE", 60)
+		part := " · " + name + " 95%"
+		got := tipShown(short, false, part)
+		if !utf8.ValidString(got) || strings.ContainsRune(got, 0xFFFD) || units(got) > maxTip || !strings.HasSuffix(got, "…") {
+			t.Errorf("pad %d: tip of %d units: %q", pad, units(got), got)
+		}
+		// With the odd pad the limit falls inside an emoji, which goes whole:
+		// the tip is one unit short of it.
+		if want := maxTip - pad; units(got) != want {
+			t.Errorf("pad %d: tip of %d units, want %d", pad, units(got), want)
 		}
 	}
 }
@@ -248,8 +305,11 @@ func TestTipWithLongNames(t *testing.T) {
 		}
 		// A name that fills the whole tooltip is cut at the limit, never inside a character.
 		long := strings.Repeat(name, 6)
-		if got := tipShown(short, false, " · "+long+" 95%"); units(got) > maxTip || !strings.HasSuffix(got, "…") {
+		if got := tipShown(short, false, " · "+long+" 95%"); units(got) > maxTip || !strings.HasSuffix(got, "…") || !utf8.ValidString(got) {
 			t.Errorf("%q: tip of %d units: %q", name, units(got), got)
+		}
+		if got := tipWith(st, part); !utf8.ValidString(got) {
+			t.Errorf("%q: tip %q is not valid UTF-8", name, got)
 		}
 	}
 }
