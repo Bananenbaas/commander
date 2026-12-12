@@ -17,24 +17,73 @@
   // keyboard before the tab stops waiting for its outcome.
   var START_MS = 10000;
 
-  var NONE = "Commander saves the default settings the first time it saves to the KB7.";
-  var BUILTIN = "Commander did not see the KB7 before it changed it. The default settings are the factory settings.";
+  // The texts name the KB7 by the name it has now, through the window's
+  // naming functions (api.names), which create takes.
+  var names = null;
+
+  // the is the KB7's name inside a sentence, The at its start.
+  function the() {
+    return names.inSentence(DEVICE);
+  }
+
+  function The() {
+    return names.atStart(DEVICE);
+  }
+
+  function noneText() {
+    return "Commander saves the default settings the first time it saves to " + the() + ".";
+  }
+
+  function builtinText() {
+    return "Commander did not see " + the() + " before it changed it. The default settings are the factory settings.";
+  }
+
   // A question in the dialog over the window has its first sentence as the
   // title and the sentences after it as the body.
-  var ASK_RESTORE = "Restore the default settings of the KB7?";
-  var ASK_RESTORE_MORE = "The buttons, names and stored lighting go back to how they were before using Commander. Pictures and backgrounds stay as they are. Commander then stops using the KB7 until you restore your Commander settings.";
-  var ASK_SAVE = "Save the KB7 as it is now as its default settings?";
+  function askRestore() {
+    return "Restore the default settings of " + the() + "?";
+  }
+
+  function askRestoreMore() {
+    return "The buttons, names and stored lighting go back to how they were before using Commander. Pictures and backgrounds stay as they are. Commander then stops using " + the() + " until you restore your Commander settings.";
+  }
+
+  function askSave() {
+    return "Save " + the() + " as it is now as its default settings?";
+  }
+
   var ASK_SAVE_MORE = "The default settings saved before are kept in the configuration folder.";
-  var HAS_PROFILES = "The KB7 has your Commander settings now.";
-  var RESET_BUTTON = "Factory reset the KB7";
-  var ASK_RESET = "Factory reset the KB7?";
-  var ASK_RESET_MORE = "Everything stored on the KB7 is erased, including what other software put on it. This can't be undone. Commander then stops using the KB7 until you restore your Commander settings.";
+
+  function hasProfiles() {
+    return The() + " has your Commander settings now.";
+  }
+
+  function resetButton() {
+    return "Factory reset " + the();
+  }
+
+  function askReset() {
+    return "Factory reset " + the() + "?";
+  }
+
+  function askResetMore() {
+    return "Everything stored on " + the() + " is erased, including what other software put on it. This can't be undone. Commander then stops using " + the() + " until you restore your Commander settings.";
+  }
+
   // The line while Commander leaves the keyboard alone: after the defaults
   // were restored, after the keyboard was kept as it is, and after a factory
   // reset.
-  var ON_DEFAULTS = "The KB7 is on its default settings. Commander is not using it.";
-  var NOT_IN_USE = "Commander is not using the KB7.";
-  var ON_FACTORY = "The KB7 is on factory settings. Commander is not using it.";
+  function onDefaults() {
+    return The() + " is on its default settings. Commander is not using it.";
+  }
+
+  function notInUse() {
+    return "Commander is not using " + the() + ".";
+  }
+
+  function onFactory() {
+    return The() + " is on factory settings. Commander is not using it.";
+  }
 
   // Plain functions, no page involved.
 
@@ -55,13 +104,14 @@
     return Number(m[3]) + " " + month + " " + m[1];
   }
 
-  // kindLine says in words what kind of defaults they are.
-  function kindLine(kind) {
+  // kindLine says in words what kind of defaults they are; start: the words
+  // begin the line.
+  function kindLine(kind, start) {
     if (kind === "factory" || kind === "builtin") {
-      return "factory settings";
+      return start ? "Factory settings" : "factory settings";
     }
     if (kind === "found") {
-      return "the KB7 as Commander found it";
+      return (start ? The() : the()) + " as Commander found it";
     }
     return "";
   }
@@ -70,25 +120,24 @@
   // call.
   function savedLine(info) {
     if (!info || typeof info !== "object" || !info.exists) {
-      return NONE;
+      return noneText();
     }
     if (info.kind === "builtin") {
-      return BUILTIN;
+      return builtinText();
     }
     var parts = [];
     var date = dateLine(info.taken);
     if (date) {
       parts.push("Saved " + date);
     }
-    var kind = kindLine(info.kind);
+    var kind = kindLine(info.kind, parts.length === 0);
     if (kind) {
       parts.push(kind);
     }
     if (parts.length === 0) {
-      return "Commander has saved the default settings of the KB7.";
+      return "Commander has saved the default settings of " + the() + ".";
     }
-    var line = parts.join(" \u00b7 ");
-    return line.charAt(0).toUpperCase() + line.slice(1);
+    return parts.join(" \u00b7 ");
   }
 
   // restLine says what is on the keyboard while Commander leaves it alone;
@@ -99,9 +148,9 @@
       return "";
     }
     if (kind === "factory") {
-      return ON_FACTORY;
+      return onFactory();
     }
-    return kind === "asis" ? NOT_IN_USE : ON_DEFAULTS;
+    return kind === "asis" ? notInUse() : onDefaults();
   }
 
   // capital starts a line of Commander's with a capital letter.
@@ -138,6 +187,7 @@
 
   function createDefaults(api) {
     var el = api.el;
+    names = api.names;
 
     var sd = {
       info: null, // the answer of the defaults call
@@ -202,18 +252,18 @@
     problem.hidden = true;
 
     var aboutSec = section("Defaults");
-    var intro = el("p", "pline", "Default settings: the KB7 as it was before using Commander.");
+    var intro = el("p", "pline", "");
     var status = el("p", "pline");
     status.setAttribute("aria-live", "polite");
     add(aboutSec.card, intro, status);
 
     var toRow = el("div", "row sact");
     var toBtn = btn("Restore default settings", "btn", function () {
-      askOver(ASK_RESTORE, ASK_RESTORE_MORE, "Restore default settings", toBtn, function () {
+      askOver(askRestore(), askRestoreMore(), "Restore default settings", toBtn, function () {
         request("restoreDefaults", "Could not restore the default settings");
       });
     });
-    var toHint = el("span", "shint", "Commander stops using the KB7 until you restore your Commander settings.");
+    var toHint = el("span", "shint", "");
     toHint.id = "sd-to-hint";
     toBtn.setAttribute("aria-describedby", "sd-to-hint");
     add(toRow, toBtn, toHint);
@@ -227,7 +277,7 @@
         request("putProfilesBack", "Could not restore the Commander settings");
       }
     });
-    var onHint = el("span", "shint", "Restores your buttons, names, lighting and pictures on the KB7.");
+    var onHint = el("span", "shint", "");
     onHint.id = "sd-on-hint";
     onBtn.setAttribute("aria-describedby", "sd-on-hint");
     add(onRow, onBtn, onHint);
@@ -240,7 +290,7 @@
     var foot = el("div", "sfoot");
     var pictures = el("p", "pline", "Pictures and backgrounds are not part of the default settings.");
     var saveBtn = btn("Save as default settings", "linkbtn", function () {
-      askOver(ASK_SAVE, saveMore(), "Save as default settings", saveBtn, function () {
+      askOver(askSave(), saveMore(), "Save as default settings", saveBtn, function () {
         request("saveDefaultsAgain", "Could not save the default settings");
       });
     });
@@ -250,11 +300,11 @@
     // reset and erases more than Commander ever wrote. Its button only
     // opens the question, whose button that goes on is red.
     var resetSec = section("Factory reset");
-    var resetIntro = el("p", "pline", "Erases everything on the KB7 and restores its factory settings: buttons, names, lighting effects, pictures and backgrounds.");
+    var resetIntro = el("p", "pline", "");
     var resetRow = el("div", "row sact");
-    var resetBtn = btn(RESET_BUTTON, "bsmall danger", function () {
-      askOver(ASK_RESET, ASK_RESET_MORE, RESET_BUTTON, resetBtn, function () {
-        request("factoryReset", "Could not factory reset the KB7");
+    var resetBtn = btn("", "bsmall danger", function () {
+      askOver(askReset(), askResetMore(), resetButton(), resetBtn, function () {
+        request("factoryReset", "Could not factory reset " + the());
       }, true);
     });
     add(resetRow, resetBtn);
@@ -352,6 +402,12 @@
     function draw() {
       var atRest = flag("rest");
       var off = blocked();
+      // The lines and buttons that name the KB7, by the name it has now.
+      setText(intro, "Default settings: " + the() + " as it was before using Commander.");
+      setText(toHint, "Commander stops using " + the() + " until you restore your Commander settings.");
+      setText(onHint, "Restores your buttons, names, lighting and pictures on " + the() + ".");
+      setText(resetIntro, "Erases everything on " + the() + " and restores its factory settings: buttons, names, lighting effects, pictures and backgrounds.");
+      setText(resetBtn, resetButton());
       setText(problem, sd.loadError);
       setText(status, sd.info ? savedLine(sd.info) : (sd.loadError ? "" : "Reading the default settings"));
 
@@ -381,7 +437,7 @@
     // what is on the keyboard: said only when that is so.
     function saveMore() {
       var has = !flag("rest") && !flag("changed") && !!(sd.info && sd.info.exists);
-      return ASK_SAVE_MORE + (has ? " " + HAS_PROFILES : "");
+      return ASK_SAVE_MORE + (has ? " " + hasProfiles() : "");
     }
 
     // followAsk keeps an open question in step with the state, as the box

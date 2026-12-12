@@ -11,15 +11,20 @@ import (
 // sidebarTexts are the texts of the sidebar's device marks and their
 // popover, as agreed for the sidebar's first step (2026-12-09), each written
 // once. The other lines of the popover are Commander's status and error as
-// they come with the state, and the device's name with " not connected".
+// they come with the state. The device's name as it is now comes before
+// " not responding", " error" and " not connected" (docs/UI-TEXT.md, "A
+// device's name in a text"), and the two lines of advice name it as
+// replugHelp makes them.
 var sidebarTexts = []string{
-	"KB7 not responding",
-	"Close the menu on the KB7's screen.",
-	"If that doesn't help, unplug the KB7 and plug it back in.",
-	"KB7 error",
+	" not responding",
+	" error",
 	" not connected",
 	"connected",
 }
+
+// replugLines are the two lines of advice for a KB7 that does not respond,
+// in the popover and joined in the work dialog.
+const replugLines = `return ["Close the menu on " + devicePossessive(id) + " screen.", "If that doesn't help, unplug " + deviceInSentence(id) + " and plug it back in."];`
 
 // sidebarFunc returns the function name of app.js, from its line to the
 // closing brace at its indent.
@@ -41,6 +46,9 @@ func TestSidebarMarkTexts(t *testing.T) {
 		}
 	}
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	if got := strings.Count(js, replugLines); got != 1 {
+		t.Errorf("app.js has %s %d times, want 1", replugLines, got)
+	}
 	a := strings.Index(js, "  // The device marks.")
 	b := strings.Index(js, "  function renderNav() {")
 	if a < 0 || b < a {
@@ -78,14 +86,14 @@ func TestSidebarMarkRule(t *testing.T) {
 	at := 0
 	for _, want := range []string{
 		"if (st.failed) {",
-		`return { kind: "alert", lines: reason ? [KB7_ERROR, reason] : [KB7_ERROR], word: WORD.error };`,
+		`return { kind: "alert", lines: reason ? [deviceName("kb7") + ERROR, reason] : [deviceName("kb7") + ERROR], word: WORD.error };`,
 		`if (st.phase === "applying" || st.reloading) {`,
 		`return { kind: "ok" };`,
 		"if (kb.rest) {",
 		`return { kind: "off", lines: [status], word: WORD.notInUse };`,
 		`if (st.phase === "running") {`,
 		`if (kb.waiting === "replug") {`,
-		`return { kind: "alert", lines: [KB7_NOT_RESPONDING].concat(KB7_REPLUG_HELP), word: WORD.notResponding };`,
+		`return { kind: "alert", lines: [deviceName("kb7") + NOT_RESPONDING].concat(replugHelp("kb7")), word: WORD.notResponding };`,
 		`if (kb.waiting === "keyboard") {`,
 		`return { kind: "off", lines: [status], word: WORD.notConnected };`,
 		"if (str(kb.waiting)) {",
@@ -114,7 +122,7 @@ func TestSidebarMarkRule(t *testing.T) {
 		}
 	}
 	mod := sidebarFunc(t, js, "moduleMark")
-	for _, want := range []string{"if (d.connected) {", `return { kind: "off", lines: [str(d.name) + NOT_CONNECTED], word: WORD.notConnected };`} {
+	for _, want := range []string{"if (d.connected) {", `return { kind: "off", lines: [deviceName(str(d.id)) + NOT_CONNECTED], word: WORD.notConnected };`} {
 		if !strings.Contains(mod, want) {
 			t.Errorf("moduleMark lacks %s", want)
 		}
@@ -124,10 +132,11 @@ func TestSidebarMarkRule(t *testing.T) {
 	}
 	// A device another program holds is a triangle with the lines its page
 	// registered, by id: the sidebar has no sentence of any device. The
-	// DisplayPad's two sentences stand once, in displaypad.js, and its banner
-	// joins the same two.
+	// DisplayPad's two sentences stand once, in displaypad.js, made with the
+	// naming functions the sidebar passes, and its banner joins the same two.
 	for _, want := range []string{
 		"var held = d.held && window.CommanderHeld ? window.CommanderHeld[str(d.id)] : null;",
+		"if (typeof held === \"function\") {\n      held = held(NAMES);\n    }",
 		`return { kind: "alert", lines: held, word: WORD.waiting };`,
 	} {
 		if !strings.Contains(mod, want) {
@@ -138,8 +147,8 @@ func TestSidebarMarkRule(t *testing.T) {
 		t.Error("moduleMark asks whether the device is held before whether it is connected")
 	}
 	for _, text := range []string{
-		"Base Camp is running and controls the DisplayPad.",
-		"Close Base Camp to use the DisplayPad here.",
+		"Base Camp is running and controls ",
+		"Close Base Camp to use ",
 	} {
 		if got := literals(t, "displaypad.js", text); got != 1 {
 			t.Errorf("displaypad.js has the text %q %d times, want 1", text, got)
@@ -150,8 +159,9 @@ func TestSidebarMarkRule(t *testing.T) {
 	}
 	pad := strings.ReplaceAll(page(t, "displaypad.js"), "\r\n", "\n")
 	for _, want := range []string{
-		`var BASE_CAMP = BASE_CAMP_LINES.join(" ");`,
-		"window.CommanderHeld[DEVICE] = BASE_CAMP_LINES;",
+		`return ["Base Camp is running and controls " + n.inSentence(DEVICE) + ".", "Close Base Camp to use " + n.inSentence(DEVICE) + " here."];`,
+		`return baseCampLines(names).join(" ");`,
+		"window.CommanderHeld[DEVICE] = baseCampLines;",
 	} {
 		if !strings.Contains(pad, want) {
 			t.Errorf("displaypad.js lacks %s", want)

@@ -52,7 +52,7 @@ func TestDesktopPageHasName(t *testing.T) {
 
 	app := page(t, "app.js")
 	for _, want := range []string{
-		"listed: listed,\n      // Desktop's name as the sidebar shows it, for its page's heading.\n      desktopName: function () {\n        return gameProfileNames()[0];",
+		"listed: listed, names: NAMES,\n      // Desktop's name as the sidebar shows it, for its page's heading.\n      desktopName: function () {\n        return gameProfileNames()[0];",
 		`var names = [str(desk.name) || "Desktop"];`,
 	} {
 		if !strings.Contains(strings.ReplaceAll(app, "\r\n", "\n"), want) {

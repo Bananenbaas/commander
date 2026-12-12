@@ -20,9 +20,10 @@ func TestOwedSaveTexts(t *testing.T) {
 		`return "Not sent to " + deviceInSentence(id) + " yet. It goes there when " + deviceInSentence(id) + " responds again.";`,
 		`var TRY_AGAIN = "Try again";`,
 		`var CLOSE = "Close";`,
-		`var SAVE_FAIL_ADVICE = "Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in.";`,
+		`return replugHelp("kb7").join(" ");`,
 		// The advice is a note line of the work dialog, shown with the end only.
-		`var workAdvice = el("p", "work-note", SAVE_FAIL_ADVICE);`,
+		`var workAdvice = el("p", "work-note", "");`,
+		"var advice = saveFailAdvice();",
 		"workBox.appendChild(workFail);\n  workBox.appendChild(workAdvice);",
 		"workAdvice.hidden = !fail;",
 		`workBox.setAttribute("aria-describedby", fail ? workAdvice.id : workLine.text.id);`,
@@ -41,7 +42,7 @@ func TestOwedSaveTexts(t *testing.T) {
 	for _, lit := range jsStrings(t, "app.js", app) {
 		count[lit]++
 	}
-	for _, text := range []string{"Try again", "Close", "Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in.", " isn't responding.", " yet. It goes there when ", " Your changes are kept in Commander and go to "} {
+	for _, text := range []string{"Try again", "Close", " isn't responding.", " yet. It goes there when ", " Your changes are kept in Commander and go to "} {
 		if count[text] != 1 {
 			t.Errorf("app.js says %q %d times, want once", text, count[text])
 		}

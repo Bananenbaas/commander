@@ -249,11 +249,11 @@ func TestDefaultsPageCalls(t *testing.T) {
 		`"keepAsIs"`,
 		`"putProfilesBack"`,
 		"window.CommanderDefaults",
-		"The KB7 no longer has your Commander settings.",
+		`return deviceAtStart("kb7") + " no longer has your Commander settings.";`,
 		"Other software changed it, or it was reset.",
 		"Restore Commander settings",
-		"Keep the KB7 as it is",
-		"Saved. It goes to the KB7 when you restore your Commander settings.",
+		`return "Keep " + deviceInSentence("kb7") + " as it is";`,
+		`return "Saved. It goes to " + deviceInSentence("kb7") + " when you restore your Commander settings.";`,
 		`{ id: "defaults", label: "Defaults" }`,
 	} {
 		if !strings.Contains(app, want) {
@@ -273,7 +273,7 @@ func TestDefaultsPageCalls(t *testing.T) {
 func TestNoticeSaysWhyItIsUp(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
-		`var NOTICE = "The KB7 no longer has your Commander settings.";`,
+		`return deviceAtStart("kb7") + " no longer has your Commander settings.";`,
 		`found: "Other software changed it, or it was reset."`,
 		`unfinished: "Commander's last change to it did not finish."`,
 		"noticeLine(str(kb.changedBy))",
@@ -352,30 +352,35 @@ func TestDefaultsPageTexts(t *testing.T) {
 	js := page(t, "defaults.js")
 	for _, want := range []string{
 		`section("Defaults")`,
-		"Default settings: the KB7 as it was before using Commander.",
+		// The sentences name the KB7 by the name it has now (docs/UI-TEXT.md,
+		// "A device's name in a text"): the() inside a sentence, The() at
+		// its start.
+		`return names.inSentence(DEVICE);`,
+		`return names.atStart(DEVICE);`,
+		`setText(intro, "Default settings: " + the() + " as it was before using Commander.");`,
 		`parts.push("Saved " + date);`,
-		"factory settings",
-		"the KB7 as Commander found it",
-		"Commander did not see the KB7 before it changed it. The default settings are the factory settings.",
-		"Commander saves the default settings the first time it saves to the KB7.",
-		"Commander has saved the default settings of the KB7.",
+		`return start ? "Factory settings" : "factory settings";`,
+		`return (start ? The() : the()) + " as Commander found it";`,
+		`return "Commander did not see " + the() + " before it changed it. The default settings are the factory settings.";`,
+		`return "Commander saves the default settings the first time it saves to " + the() + ".";`,
+		`return "Commander has saved the default settings of " + the() + ".";`,
 		"Reading the default settings",
 		"Restore default settings",
-		"Commander stops using the KB7 until you restore your Commander settings.",
-		`"Restore the default settings of the KB7?"`,
-		`"The buttons, names and stored lighting go back to how they were before using Commander. Pictures and backgrounds stay as they are. Commander then stops using the KB7 until you restore your Commander settings."`,
-		`askOver(ASK_RESTORE, ASK_RESTORE_MORE, "Restore default settings", toBtn, function () {`,
-		"The KB7 is on its default settings. Commander is not using it.",
-		"Commander is not using the KB7.",
+		`setText(toHint, "Commander stops using " + the() + " until you restore your Commander settings.");`,
+		`return "Restore the default settings of " + the() + "?";`,
+		`return "The buttons, names and stored lighting go back to how they were before using Commander. Pictures and backgrounds stay as they are. Commander then stops using " + the() + " until you restore your Commander settings.";`,
+		`askOver(askRestore(), askRestoreMore(), "Restore default settings", toBtn, function () {`,
+		`return The() + " is on its default settings. Commander is not using it.";`,
+		`return "Commander is not using " + the() + ".";`,
 		"Restore Commander settings",
-		"Restores your buttons, names, lighting and pictures on the KB7.",
+		`setText(onHint, "Restores your buttons, names, lighting and pictures on " + the() + ".");`,
 		"Pictures and backgrounds are not part of the default settings.",
 		// The link says what it does; the question names the KB7.
 		`btn("Save as default settings", "linkbtn", function () {`,
-		`"Save the KB7 as it is now as its default settings?"`,
+		`return "Save " + the() + " as it is now as its default settings?";`,
 		`"The default settings saved before are kept in the configuration folder."`,
 		`"Save as default settings", saveBtn, function () {`,
-		"The KB7 has your Commander settings now.",
+		`return The() + " has your Commander settings now.";`,
 		"Could not restore the default settings",
 		"Could not restore the Commander settings",
 		"Could not save the default settings",
@@ -395,7 +400,7 @@ func TestDefaultsPageTexts(t *testing.T) {
 func TestDefaultsRestoreDialog(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "defaults.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"askOver(ASK_RESTORE, ASK_RESTORE_MORE, \"Restore default settings\", toBtn, function () {\n        request(\"restoreDefaults\", \"Could not restore the default settings\");\n      });",
+		"askOver(askRestore(), askRestoreMore(), \"Restore default settings\", toBtn, function () {\n        request(\"restoreDefaults\", \"Could not restore the default settings\");\n      });",
 		"askDlg = window.CommanderGames.askDialog(el);",
 		"askDlg.open(text, goText, opener, onGo, more",
 	} {
@@ -422,8 +427,8 @@ func TestDefaultsRestoreDialog(t *testing.T) {
 func TestDefaultsSaveDialog(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "defaults.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"askOver(ASK_SAVE, saveMore(), \"Save as default settings\", saveBtn, function () {\n        request(\"saveDefaultsAgain\", \"Could not save the default settings\");\n      });",
-		"var has = !flag(\"rest\") && !flag(\"changed\") && !!(sd.info && sd.info.exists);\n      return ASK_SAVE_MORE + (has ? \" \" + HAS_PROFILES : \"\");",
+		"askOver(askSave(), saveMore(), \"Save as default settings\", saveBtn, function () {\n        request(\"saveDefaultsAgain\", \"Could not save the default settings\");\n      });",
+		"var has = !flag(\"rest\") && !flag(\"changed\") && !!(sd.info && sd.info.exists);\n      return ASK_SAVE_MORE + (has ? \" \" + hasProfiles() : \"\");",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("defaults.js lacks %s", want)
@@ -628,13 +633,15 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 	js := page(t, "defaults.js")
 	for _, want := range []string{
 		`section("Factory reset")`,
-		"Erases everything on the KB7 and restores its factory settings: buttons, names, lighting effects, pictures and backgrounds.",
-		`btn(RESET_BUTTON, "bsmall danger", function () {`,
-		`"Factory reset the KB7?"`,
-		`"Everything stored on the KB7 is erased, including what other software put on it. This can't be undone. Commander then stops using the KB7 until you restore your Commander settings."`,
-		`askOver(ASK_RESET, ASK_RESET_MORE, RESET_BUTTON, resetBtn, function () {`,
-		"The KB7 is on factory settings. Commander is not using it.",
-		`request("factoryReset", "Could not factory reset the KB7");`,
+		`setText(resetIntro, "Erases everything on " + the() + " and restores its factory settings: buttons, names, lighting effects, pictures and backgrounds.");`,
+		`return "Factory reset " + the();`,
+		`btn("", "bsmall danger", function () {`,
+		`setText(resetBtn, resetButton());`,
+		`return "Factory reset " + the() + "?";`,
+		`return "Everything stored on " + the() + " is erased, including what other software put on it. This can't be undone. Commander then stops using " + the() + " until you restore your Commander settings.";`,
+		`askOver(askReset(), askResetMore(), resetButton(), resetBtn, function () {`,
+		`return The() + " is on factory settings. Commander is not using it.";`,
+		`request("factoryReset", "Could not factory reset " + the());`,
 		// The rest after a reset has a line of its own.
 		`if (kind === "factory") {`,
 	} {
@@ -681,7 +688,7 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 func TestFactoryResetDialog(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "defaults.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"askOver(ASK_RESET, ASK_RESET_MORE, RESET_BUTTON, resetBtn, function () {\n        request(\"factoryReset\", \"Could not factory reset the KB7\");\n      }, true);",
+		"askOver(askReset(), askResetMore(), resetButton(), resetBtn, function () {\n        request(\"factoryReset\", \"Could not factory reset \" + the());\n      }, true);",
 		"askDlg.open(text, goText, opener, onGo, more, danger);",
 	} {
 		if !strings.Contains(js, want) {
@@ -718,7 +725,7 @@ func TestDefaultsPageKeepsItsOtherTexts(t *testing.T) {
 	for _, want := range []string{
 		`el("p", "pline", "Pictures and backgrounds are not part of the default settings.")`,
 		`btn("Save as default settings", "linkbtn", function () {`,
-		`return kind === "asis" ? NOT_IN_USE : ON_DEFAULTS;`,
+		`return kind === "asis" ? notInUse() : onDefaults();`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("defaults.js lacks %q", want)
@@ -783,7 +790,8 @@ func TestProgressBarIsOnePiece(t *testing.T) {
 func TestWorkDialogTexts(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
-		`var WORK_TITLE = "Working on the KB7";`,
+		`return "Working on " + deviceInSentence(id);`,
+		`var title = workTitleText(mouse ? "g703" : "kb7");`,
 		`var WORK_IDLE = "One moment";`,
 		`var WORK_NOTE = "Keep the keyboard plugged in. This closes by itself when it is done.";`,
 		`var WORK_SILENT = "Commander did not report back. Check the tray icon.";`,
@@ -794,7 +802,7 @@ func TestWorkDialogTexts(t *testing.T) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	for _, text := range []string{"Working on the KB7", "One moment", "Keep the keyboard plugged in. This closes by itself when it is done.", "Commander did not report back. Check the tray icon."} {
+	for _, text := range []string{"Working on ", "One moment", "Keep the keyboard plugged in. This closes by itself when it is done.", "Commander did not report back. Check the tray icon."} {
 		if got := strings.Count(app, text); got != 1 {
 			t.Errorf("app.js has %q %d times, want 1", text, got)
 		}
@@ -934,7 +942,7 @@ func TestMousePageIsRouted(t *testing.T) {
 	for _, want := range []string{
 		`page === "g703"`,
 		"window.CommanderMouse.create(",
-		`"Could not load the G703 page."`,
+		`"Could not load " + devicePossessive("g703") + " page."`,
 		// The mouse's name: the one given to it, else the product's.
 		`label: deviceName("g703")`,
 		`var out = head(deviceName("g703"), mousePg ? mousePg.lead() : "");`,
@@ -982,7 +990,6 @@ func TestTabBarHelper(t *testing.T) {
 func TestWorkDialogKnowsTheMouse(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		`var WORK_TITLE_MOUSE = "Working on the G703";`,
 		`var WORK_NOTE_MOUSE = "Keep the mouse switched on. This closes by itself when it is done.";`,
 		"return (working() || reloading() || mouseWorking()) && !work.gaveUp && !app.lost;",
 		"function setMouseWork(on) {",
@@ -991,7 +998,7 @@ func TestWorkDialogKnowsTheMouse(t *testing.T) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	for _, text := range []string{"Working on the G703", "Keep the mouse switched on. This closes by itself when it is done."} {
+	for _, text := range []string{"Keep the mouse switched on. This closes by itself when it is done."} {
 		if got := strings.Count(app, text); got != 1 {
 			t.Errorf("app.js has %q %d times, want 1", text, got)
 		}
@@ -1004,7 +1011,7 @@ func TestWorkDialogKnowsTheMouse(t *testing.T) {
 	if got := strings.Count(box, `el("button"`); got != 2 {
 		t.Errorf("the work dialog has %d buttons, want Try again and Close only", got)
 	}
-	if !strings.Contains(box, "WORK_TITLE_MOUSE") || !strings.Contains(box, "WORK_NOTE_MOUSE") {
+	if !strings.Contains(box, `workTitleText(mouse ? "g703" : "kb7")`) || !strings.Contains(box, "WORK_NOTE_MOUSE") {
 		t.Errorf("the work dialog does not use the mouse's texts")
 	}
 }
@@ -1051,6 +1058,20 @@ func literals(t *testing.T, name, text string) int {
 	return n
 }
 
+// onceIn checks that the source of the page name holds each of want once:
+// a text that names a device is made where it shows, from its parts and
+// the name the device has now (docs/UI-TEXT.md, "A device's name in a
+// text"), so the source line that makes it is what is pinned.
+func onceIn(t *testing.T, name string, want ...string) {
+	t.Helper()
+	js := page(t, name)
+	for _, w := range want {
+		if got := strings.Count(js, w); got != 1 {
+			t.Errorf("%s has %s %d times, want 1", name, w, got)
+		}
+	}
+}
+
 // TestMousePageTexts keeps the texts of the G703's page as decided in
 // docs/design/g703.md (decision 18), each written once.
 func TestMousePageTexts(t *testing.T) {
@@ -1072,37 +1093,42 @@ func TestMousePageTexts(t *testing.T) {
 		"DPI up", "DPI down", "Cycle DPI",
 		"Record", "Stop", "Press the key or combination",
 		"Choose one key, with Ctrl, Shift, Alt or Win if you like.",
-		"This key can't be stored in the G703.",
 		"Set outside Commander",
 		"DPI levels", "Default DPI", "Report rate",
-		"Saved to the G703. It works without Commander, on any PC.",
-		"G HUB is running and controls the G703. Close G HUB to use the G703 here.",
-		"G703 not connected. Switch it on, or plug in its receiver.",
-		"Default settings: the G703 as it was before using Commander.",
 		"Restore default settings",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {
 			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
 		}
 	}
+	// The sentences that name the mouse: the() inside a sentence, The() at
+	// its start.
+	onceIn(t, "mouse.js",
+		"return names.inSentence(DEVICE);",
+		"return names.atStart(DEVICE);",
+		`return "This key can't be stored in " + the() + ".";`,
+		`return "Saved to " + the() + ". It works without Commander, on any PC.";`,
+		`return "G HUB is running and controls " + the() + ". Close G HUB to use " + the() + " here.";`,
+		`return names.bare(DEVICE) + " not connected. Switch it on, or plug in its receiver.";`,
+		`return "Default settings: " + the() + " as it was before using Commander.";`,
+	)
 }
 
 // TestMousePageOtherTexts keeps the sentences of the G703's page for what
 // goes wrong and for the default settings.
 func TestMousePageOtherTexts(t *testing.T) {
-	for _, text := range []string{
-		"Could not read the profile in the G703. Restore the default settings to use it here.",
-		"The G703 was changed outside Commander since you opened it. Its current settings are shown.",
-		"Could not save. The G703 did not accept the changes. Nothing has been changed.",
-		"Commander saves the default settings the first time it saves to the G703.",
-		"Restore the default settings of the G703?",
-		"The buttons, lighting and pointer settings go back to how they were before using Commander.",
-		"The G703 has been restored to its default settings.",
-	} {
-		if got := literals(t, "mouse.js", text); got != 1 {
-			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
-		}
+	if got := literals(t, "mouse.js", "The buttons, lighting and pointer settings go back to how they were before using Commander."); got != 1 {
+		t.Errorf("mouse.js has the question's body %d times, want 1", got)
 	}
+	onceIn(t, "mouse.js",
+		`return "Could not read the profile in " + the() + ". Restore the default settings to use it here.";`,
+		`return The() + " was changed outside Commander since you opened it. Its current settings are shown.";`,
+		`return "Could not save. " + The() + " did not accept the changes. Nothing has been changed.";`,
+		`return "Commander saves the default settings the first time it saves to " + the() + ".";`,
+		`return "Restore the default settings of " + the() + "?";`,
+		`return The() + " has been restored to its default settings.";`,
+		`return "Could not read " + the();`,
+	)
 	js := page(t, "mouse.js")
 	// "Saved 30 Nov 2026"
 	for _, want := range []string{`"Saved " + `, `"Nov"`} {
@@ -1130,12 +1156,12 @@ func TestMousePageOtherTexts(t *testing.T) {
 func TestMouseRestoreDialog(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	for _, want := range []string{
-		`var ASK = "Restore the default settings of the G703?";`,
+		`return "Restore the default settings of " + the() + "?";`,
 		`var ASK_MORE = "The buttons, lighting and pointer settings go back to how they were before using Commander.";`,
 		"if (!off) {\n          askRestore(go);\n        }",
 		"askDlg = window.CommanderGames.askDialog(el);",
 		"askDlg.node.addEventListener(\"close\", function () {\n          focusKey(\"mp:restore\");\n        });",
-		"askDlg.open(ASK, RESTORE, back, function () {\n        restore();\n      }, ASK_MORE);",
+		"askDlg.open(askText(), RESTORE, back, function () {\n        restore();\n      }, ASK_MORE);",
 		"if (!pg.info || !found() || ghub() || pg.tab !== \"defaults\") {\n        askDlg.close();\n        return;\n      }\n      askDlg.hold(writing());",
 	} {
 		if !strings.Contains(js, want) {
@@ -1208,12 +1234,12 @@ func TestMouseLightingTab(t *testing.T) {
 		"Color", "Speed", "Slow", "Fast", "Brightness",
 		"Same as the logo",
 		"One cycle every second", "One breath every second",
-		"While Windows Dynamic Lighting is on, it controls the lighting of the G703 instead. It is in the Windows settings under Personalization.",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {
 			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
 		}
 	}
+	onceIn(t, "mouse.js", `return "While Windows Dynamic Lighting is on, it controls the lighting of " + the() + " instead. It is in the Windows settings under Personalization.";`)
 	// "One cycle every 8 seconds", "One cycle every second", "One breath
 	// every 4 seconds", "One breath every second" and "80 %".
 	for _, want := range []string{`"One cycle every " + s + " seconds"`, `"One breath every " + s + " seconds"`, `n + " %"`} {
@@ -1240,13 +1266,13 @@ func TestMouseLightingWhileStill(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	for _, text := range []string{
 		"In use", "While lying still",
-		"When the G703 lies still, it switches to this lighting. When you move it, the lighting in use comes back. The G703 keeps the times itself, so they also work without Commander.",
 		"Dimmed", "Separate lighting",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {
 			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
 		}
 	}
+	onceIn(t, "mouse.js", `return "When " + the() + " lies still, it switches to this lighting. When you move it, the lighting in use comes back. " + The() + " keeps the times itself, so they also work without Commander.";`)
 	for _, want := range []string{
 		`{ kind: "dimmed", label: "Dimmed" }`,
 		`{ kind: "own", label: "Separate lighting" }`,
@@ -1322,7 +1348,7 @@ func TestMouseIdleTimes(t *testing.T) {
 		t.Errorf("mouse.js has the text %q %d times, want 1", "Idle times", got)
 	}
 	fn := regexp.MustCompile(`(?s)\n    function idleCard\(\) \{\n.*?\n    \}\n`).FindString(js)
-	h, i, n := strings.Index(fn, `card("mpidle", IDLE_HEAD)`), strings.Index(fn, `idleChoices(`), strings.Index(fn, `ctl.appendChild(el("p", "note", STILL_NOTE));`)
+	h, i, n := strings.Index(fn, `card("mpidle", IDLE_HEAD)`), strings.Index(fn, `idleChoices(`), strings.Index(fn, `ctl.appendChild(el("p", "note", stillNote()));`)
 	if h < 0 || i < h || n < i {
 		t.Errorf("idleCard is not the heading, the two times, then their explanation")
 	}
@@ -1359,7 +1385,7 @@ func TestMouseServiceNotice(t *testing.T) {
 		`tools.appendChild(sit);`,
 		`out.push(picStage(`,
 		`out.push(dock);`,
-		`out.push(el("p", "note", DYNAMIC_LIGHTING));`,
+		`out.push(el("p", "note", dynamicLighting()));`,
 	})
 	fn := fnBody(t, js, "mouse.js", "refresh", "")
 	if !strings.HasPrefix(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(fn), "function refresh() {")), "if (notice) {\n        notice.load();") {
@@ -1608,9 +1634,9 @@ func TestPagesLeaveTheProgressToTheDialog(t *testing.T) {
 		t.Errorf("defaults.js keeps room between the card and its first button")
 	}
 	for name, lines := range map[string][2]string{
-		"buttons.js":  {`lines.push("Saving to the KB7");`, "bar.appendChild(barText);"},
-		"lighting.js": {`lines.push("Saving to the KB7");`, "bar.appendChild(barText);"},
-		"profile.js":  {`? "Saving to the KB7" : "";`, "bar.appendChild(barText);"},
+		"buttons.js":  {`lines.push("Saving to " + names.inSentence("kb7"));`, "bar.appendChild(barText);"},
+		"lighting.js": {`lines.push("Saving to " + devNames.inSentence("kb7"));`, "bar.appendChild(barText);"},
+		"profile.js":  {`? "Saving to " + names.inSentence("kb7") : "";`, "bar.appendChild(barText);"},
 	} {
 		text := page(t, name)
 		for _, want := range lines {

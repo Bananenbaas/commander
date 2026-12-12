@@ -110,6 +110,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   renamed G703 or DisplayPad no longer reads "the Stream pad". So far in
   the dialog and the notice of a save that did not reach the KB7, and in
   the notices about a device's Windows service.
+- Every text in the window names the KB7, the G703 and the DisplayPad by
+  the name they have now, by the same rule: the pages and their tabs, the
+  sidebar's popovers, the dialogs, the notices, the hints shown on hover
+  and the names read by a screen reader. A game profile's rows name each
+  device by its name too. The switches in Settings, Devices and the
+  battery choice keep the product's name.
 - Defaults tab: the link "Save the KB7 as it is now as its default
   settings" is now "Save as default settings". The question it asks still
   names the KB7.

@@ -13,7 +13,7 @@ var switchingTexts = map[string][]string{
 	"app.js": {
 		"Switching game profiles",
 		"Follow the profile of",
-		"None", "KB7",
+		"None",
 		// The explanation names no device since the KB7 can be switched
 		// off, and another line stands in its place while Commander has no
 		// device to offer (docs/design/device-modules.md, 2026-12-05).

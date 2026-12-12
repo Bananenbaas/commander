@@ -14,11 +14,14 @@ func TestScreenTabTexts(t *testing.T) {
 	for _, want := range []string{
 		`"Screen timeout"`,
 		`n === 1 ? "1 minute" : n + " minutes"`,
-		`"The KB7 turns its screen off when it has not been touched for this long. This applies to all profiles."`,
-		`var SAVING = "Saving to the KB7";`,
-		`var READ_FAILED = "Could not read the screen settings of the KB7.";`,
-		`var WRITE_FAILED = "Saved. It goes to the KB7 when you unplug the KB7 and plug it back in.";`,
-		`var NOT_CONNECTED = "Saved. It goes to the KB7 when it is connected.";`,
+		// The texts name the KB7 by the name it has now (docs/UI-TEXT.md,
+		// "A device's name in a text").
+		`return names.inSentence("kb7");`,
+		`return names.atStart("kb7") + " turns its screen off when it has not been touched for this long. This applies to all profiles.";`,
+		`return "Saving to " + the();`,
+		`return "Could not read the screen settings of " + the() + ".";`,
+		`return "Saved. It goes to " + the() + " when you unplug " + the() + " and plug it back in.";`,
+		`return "Saved. It goes to " + the() + " when it is connected.";`,
 		`var MAX = 30;`,
 	} {
 		if !strings.Contains(js, want) {

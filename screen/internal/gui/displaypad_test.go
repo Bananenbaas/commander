@@ -12,10 +12,6 @@ import (
 // docs/design/displaypad.md.
 var padTexts = []string{
 	`"Mountain DisplayPad ` + jsDot + ` 12 buttons with a screen each"`,
-	// The banner joins these two; the sidebar's popover shows them apart.
-	`"Base Camp is running and controls the DisplayPad."`,
-	`"Close Base Camp to use the DisplayPad here."`,
-	`"DisplayPad not connected."`,
 	`"Brightness"`,
 	`"The brightness of the 12 screens. This applies to all game profiles."`,
 	`"Lock screen picture"`,
@@ -23,10 +19,23 @@ var padTexts = []string{
 	`"Choose picture"`,
 	`"Remove picture"`,
 	`"No picture chosen yet."`,
-	`"Saved. It goes to the DisplayPad when it is connected."`,
-	`"Could not send the pictures to the DisplayPad. The reason is in the log."`,
-	// Approved 2026-12-02: a game profile without buttons of its own.
-	`"This profile has no buttons yet. The DisplayPad shows Desktop's buttons while it's active."`,
+}
+
+// padNamed are the DisplayPad's texts that name it, as approved in
+// docs/design/displaypad.md, each made where it shows with the name the
+// DisplayPad has now (docs/UI-TEXT.md, "A device's name in a text"): the
+// product's name with "the", a name the user gave bare. Their parts are
+// the only literals around the name.
+var padNamed = []string{
+	`return names.inSentence(DEVICE);`,
+	// The banner joins these two; the sidebar's popover shows them apart.
+	`return ["Base Camp is running and controls " + n.inSentence(DEVICE) + ".", "Close Base Camp to use " + n.inSentence(DEVICE) + " here."];`,
+	`return names.bare(DEVICE) + " not connected.";`,
+	`return "Saved. It goes to " + the() + " when it is connected.";`,
+	`return "Could not send the pictures to " + the() + ". The reason is in the log.";`,
+	// Approved 2026-12-02: a game profile without buttons of its own; desk
+	// is the default profile's name.
+	`return "This profile has no buttons yet. " + names.atStart(DEVICE) + " shows " + desk + "'s buttons while it's active.";`,
 }
 
 // TestPadServiceNotice keeps the DisplayPad's page on the notice every
@@ -47,7 +56,7 @@ func TestPadServiceNotice(t *testing.T) {
 	inOrder(t, "draw", fnBody(t, js, "displaypad.js", "draw", ""), []string{
 		`var line = bannerLine();`,
 		`var box = notice ? notice.node() : null;`,
-		`if (line === BASE_CAMP && (box || (notice && notice.switching()))) {`,
+		`if (pad().baseCamp && (box || (notice && notice.switching()))) {`,
 		`line = "";`,
 		`kids.push(api.tabBar(DEVICE, TABS, pg.tab, function (id) {`,
 		`var panel = el("div", "tabpanel");`,
@@ -59,7 +68,7 @@ func TestPadServiceNotice(t *testing.T) {
 	})
 	// The banner's other uses stay.
 	inOrder(t, "bannerLine", fnBody(t, js, "displaypad.js", "bannerLine", ""), []string{
-		`if (p.baseCamp) {`, `return BASE_CAMP;`, `if (p.picturesFailed) {`, `return PICTURES_FAILED;`, `return p.connected ? "" : NOT_CONNECTED;`,
+		`if (p.baseCamp) {`, `return baseCampLines(names).join(" ");`, `if (p.picturesFailed) {`, `return picturesFailed();`, `return p.connected ? "" : notConnected();`,
 	})
 	// The service is read when the page is made and refreshed.
 	if !strings.Contains(js, "    draw();\n    if (notice) {\n      notice.load();\n    }\n") {
@@ -78,16 +87,19 @@ func TestPadServiceNotice(t *testing.T) {
 
 // gameDeviceRows are the rows under the places rows on a game profile's page, as
 // approved on 2026-12-02 (the one for Desktop without
-// buttons in docs/design/switching-game-profiles.md).
+// buttons in docs/design/switching-game-profiles.md): the device's name as
+// it is now, a dot, and what the row says. What a row means, behind its
+// "?" (approved 2026-12-08), names the device as docs/UI-TEXT.md says ("A
+// device's name in a text").
 var gameDeviceRows = []string{
-	`"DisplayPad ` + jsDot + ` Uses Desktop's buttons"`,
-	`"DisplayPad ` + jsDot + ` Uses Desktop's buttons (none yet)"`,
-	`"DisplayPad ` + jsDot + ` Uses this profile's buttons"`,
-	`"G703 ` + jsDot + ` Not affected"`,
-	// What a row means, behind its "?" (approved 2026-12-08).
-	`"The DisplayPad shows this profile's buttons when the profile is active."`,
-	`"This profile has no DisplayPad buttons, so the DisplayPad shows Desktop's."`,
-	`"The G703 keeps its current settings when this profile is active."`,
+	`var PAD_DESKTOP = "Uses Desktop's buttons";`,
+	`var PAD_DESKTOP_NONE = "Uses Desktop's buttons (none yet)";`,
+	`var PAD_OWN = "Uses this profile's buttons";`,
+	`var G703_ROW = "Not affected";`,
+	`return names.bare(row.id) + " ` + jsDot + ` " + namedDesktop(ROWS[row.kind], def);`,
+	`return names.atStart("displaypad") + " shows this profile's buttons when the profile is active.";`,
+	`return "This profile has no " + names.bare("displaypad") + " buttons, so " + names.inSentence("displaypad") + " shows " + def + "'s.";`,
+	`return names.atStart("g703") + " keeps its current settings when this profile is active.";`,
 }
 
 // TestGameProfileDeviceRows: the DisplayPad's row for every game profile,
@@ -102,12 +114,16 @@ func TestGameProfileDeviceRows(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		`var padRows = { "own": PAD_OWN, "desktop": PAD_DESKTOP, "desktop-none": PAD_DESKTOP_NONE };`,
+		`var ROWS = { "own": PAD_OWN, "desktop": PAD_DESKTOP, "desktop-none": PAD_DESKTOP_NONE, "g703": G703_ROW };`,
+		`var padRows = { "own": true, "desktop": true, "desktop-none": true };`,
 		`var pad = desktop ? "own" : res && res.displaypad;`,
 		`if (listed("displaypad") && padRows.hasOwnProperty(pad)) {`,
+		`out.push({ id: "displaypad", kind: pad });`,
 		`if (listed("g703")) {`,
+		`out.push({ id: "g703", kind: "g703" });`,
+		`return { name: names.bare(row.id), text: rowText(row, def), help: rowHelp(row, def) };`,
 		`var row = el("div", "row gdevice");`,
-		`row.appendChild(el("span", "gdevice-name", r.text.slice(0, at)));`,
+		`row.appendChild(el("span", "gdevice-name", r.name));`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("games.js lacks %s", want)
@@ -127,14 +143,10 @@ func TestGameProfileDeviceRows(t *testing.T) {
 			t.Errorf("app.js lacks %q", want)
 		}
 	}
-	// Every literal of games.js that names one of these devices is one of
-	// the approved rows.
-	allowed := map[string]bool{}
-	for _, s := range gameDeviceRows {
-		allowed[strings.ReplaceAll(strings.Trim(s, `"`), jsDot, "u00b7")] = true
-	}
+	// No literal of games.js names one of these devices: their names come
+	// from the naming functions.
 	for _, lit := range jsStrings(t, "games.js", js) {
-		if !isText(lit) || allowed[lit] {
+		if !isText(lit) {
 			continue
 		}
 		if strings.Contains(lit, "DisplayPad") || strings.Contains(lit, "G703") {
@@ -151,7 +163,7 @@ func TestDisplayPadNoteWithoutOwnButtons(t *testing.T) {
 	for _, want := range []string{
 		"line: function (res, profile) {",
 		`if (profile === "desktop" || !none) {`,
-		`return desk === "Desktop" ? NONE_OWN : NONE_OWN.split("Desktop").join(desk);`,
+		`return noneOwn(games()[0].name);`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("displaypad.js lacks %s", want)
@@ -171,10 +183,15 @@ func TestDisplayPadNoteWithoutOwnButtons(t *testing.T) {
 
 func TestDisplayPadPageTexts(t *testing.T) {
 	js := page(t, "displaypad.js")
-	for _, want := range padTexts {
+	for _, want := range append(append([]string{}, padTexts...), padNamed...) {
 		if !strings.Contains(js, want) {
 			t.Errorf("displaypad.js lacks %s", want)
 		}
+	}
+	// The sidebar's popover takes the two sentences about Base Camp as a
+	// function of the naming functions.
+	if !strings.Contains(js, "window.CommanderHeld[DEVICE] = baseCampLines;") {
+		t.Error("displaypad.js does not give the sidebar its sentences about Base Camp")
 	}
 	for _, want := range []string{`{ id: "buttons", label: "Buttons" }`, `{ id: "screen", label: "Screen" }`} {
 		if !strings.Contains(js, want) {
@@ -190,6 +207,12 @@ func TestDisplayPadSaysOnlyApprovedTexts(t *testing.T) {
 	for _, s := range padTexts {
 		// The reader of literals keeps an escape without its backslash.
 		allowed[strings.ReplaceAll(strings.Trim(s, `"`), jsDot, "u00b7")] = true
+	}
+	// The parts around the DisplayPad's name in its texts.
+	for _, s := range padNamed {
+		for _, part := range jsStrings(t, "padNamed", s) {
+			allowed[part] = true
+		}
 	}
 	// The KB7's texts the page reuses, as the design says, and the words of
 	// the sidebar and the game profiles.

@@ -12,7 +12,6 @@ import (
 // 2026-12-02 and 2026-12-05). The switch's label, the line under it and the
 // refusals come with the state and the setDevice answer.
 var kb7ModuleTexts = []string{
-	"Switch off the KB7?",
 	"Commander stops using it, and it shows its stored lighting.",
 	"No devices switched on. Switch one on in Settings.",
 	"No devices connected yet. A device shows here once it is connected.",
@@ -155,10 +154,10 @@ func TestKB7SwitchOffIsAsked(t *testing.T) {
 func TestKB7SwitchOffDialog(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		`var KB7_OFF_QUESTION = "Switch off the KB7?";`,
+		`return "Switch off " + deviceInSentence("kb7") + "?";`,
 		`var KB7_OFF_QUESTION_MORE = "Commander stops using it, and it shows its stored lighting.";`,
 		"deviceAskDlg = window.CommanderGames.askDialog(el);",
-		"deviceAskDlg.open(KB7_OFF_QUESTION, \"Switch off\", back, function () {\n      setDevice(m, false);\n    }, KB7_OFF_QUESTION_MORE);",
+		"deviceAskDlg.open(kb7OffQuestion(), \"Switch off\", back, function () {\n      setDevice(m, false);\n    }, KB7_OFF_QUESTION_MORE);",
 		`deviceAskKey = str(back.getAttribute("data-key"));`,
 		"deviceAskDlg.node.addEventListener(\"close\", function () {\n        var key = deviceAskKey;\n        deviceAskKey = \"\";",
 		"var now = key ? document.querySelector('[data-key=\"' + key.replace(/[\"\\\\]/g, \"\") + '\"]') : null;\n        if (now && document.activeElement !== now) {\n          now.focus();\n        }",
