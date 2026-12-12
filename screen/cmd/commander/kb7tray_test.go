@@ -130,7 +130,7 @@ func TestNoBalloonsIntoAndOutOfOff(t *testing.T) {
 		{"never seen: changed", trayRunning, changed, false},
 	}
 	for _, c := range cases {
-		if got := balloonsShown(c.prev, c.next, c.shown); len(got) != 0 {
+		if got := balloonsShown(kb7Product, c.prev, c.next, c.shown); len(got) != 0 {
 			t.Errorf("%s: balloons %+v, want none", c.name, got)
 		}
 	}
@@ -144,11 +144,11 @@ func TestNoBalloonsIntoAndOutOfOff(t *testing.T) {
 		// Switched on with a configuration that does not load.
 		{trayOff, trayFailed},
 	} {
-		want := balloonsFor(c.prev, c.next)
+		want := balloonsFor(kb7Product, c.prev, c.next)
 		if len(want) == 0 {
 			t.Fatalf("%+v to %+v has no balloon to compare with", c.prev, c.next)
 		}
-		if got := balloonsShown(c.prev, c.next, true); !reflect.DeepEqual(got, want) {
+		if got := balloonsShown(kb7Product, c.prev, c.next, true); !reflect.DeepEqual(got, want) {
 			t.Errorf("%+v to %+v: balloons %+v, want %+v", c.prev, c.next, got, want)
 		}
 	}

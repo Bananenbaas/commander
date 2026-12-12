@@ -21,6 +21,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/access"
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
+	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
 	"github.com/Bananenbaas/commander/screen/internal/sentence"
@@ -40,36 +41,54 @@ const (
 	// maxTip is the tooltip limit of the notification area, in UTF-16
 	// units without the terminating zero.
 	maxTip = 127
-	// failedTitle is the balloon title when no loop runs, and failedAdvice the
-	// sentence after its message.
-	failedTitle  = "KB7 error"
+	// failedAdvice is the sentence after the message of the balloon shown
+	// when no loop runs (failedTitle).
 	failedAdvice = "Fix the configuration, then choose Reload configuration."
-	// unplugTitle is the balloon title after an interrupted upload.
-	unplugTitle = "Unplug the KB7 and plug it back in."
-	// replugTitle and replugText make the balloon shown when the keyboard
-	// stops responding.
-	replugTitle = "KB7 not responding"
-	replugText  = "Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in."
-	// applyingTitle and applyingText make the balloon shown when Save to
-	// the KB7 starts.
-	applyingTitle = "Saving to the KB7"
-	// savedTitle is the title of the balloon after a save that worked, and
-	// reloadedText the text of the one after a reload that worked.
-	savedTitle   = "Saved to the KB7"
+	// applyingText is the text of the balloon shown when Save to the KB7
+	// starts (applyingTitle).
+	applyingText = "Keep the keyboard plugged in. It does not type while pictures are sent."
+	// reloadedText is the text of the balloon after a reload that worked.
 	reloadedText = "Configuration reloaded"
-	applyingText  = "Keep the keyboard plugged in. It does not type while pictures are sent."
-	// changedTitle is the title of the balloon shown when the keyboard does
-	// not hold Commander's layout; changedText makes its text. The choice
-	// is made in the window.
-	changedTitle = "KB7 changed"
 )
+
+// The balloon titles and texts that name the KB7 are made from its name as
+// the user reads it (module.DeviceName), each time a balloon is made, so a
+// rename shows in the next one.
+
+// failedTitle is the balloon title when no loop runs.
+func failedTitle(n module.DeviceName) string { return n.Bare() + " error" }
+
+// unplugTitle is the balloon title after an interrupted upload.
+func unplugTitle(n module.DeviceName) string {
+	return "Unplug " + n.InSentence() + " and plug it back in."
+}
+
+// replugTitle and replugText make the balloon shown when the keyboard
+// stops responding.
+func replugTitle(n module.DeviceName) string { return n.Bare() + " not responding" }
+
+func replugText(n module.DeviceName) string {
+	return "Close the menu on " + n.Possessive() + " screen. If that doesn't help, unplug " + n.InSentence() + " and plug it back in."
+}
+
+// applyingTitle is the title of the balloon shown when Save to the KB7
+// starts.
+func applyingTitle(n module.DeviceName) string { return "Saving to " + n.InSentence() }
+
+// savedTitle is the title of the balloon after a save that worked.
+func savedTitle(n module.DeviceName) string { return "Saved to " + n.InSentence() }
+
+// changedTitle is the title of the balloon shown when the keyboard does
+// not hold Commander's layout; changedText makes its text. The choice
+// is made in the window.
+func changedTitle(n module.DeviceName) string { return n.Bare() + " changed" }
 
 // changedText is the text of the balloon for a keyboard that does not hold
 // Commander's layout: that it does not, why (the second sentence of the
 // window's notice, left out when the reason is not known) and where to
 // choose what to do.
-func changedText(by string) string {
-	text := "The KB7 no longer has your Commander settings."
+func changedText(n module.DeviceName, by string) string {
+	text := n.AtStart() + " no longer has your Commander settings."
 	switch by {
 	case defaults.ChangedFound:
 		text += " Other software changed it, or it was reset."
@@ -285,13 +304,13 @@ type balloon struct{ title, text string }
 // After those comes the notice that the keyboard no longer holds Commander's
 // layout, once when State.Changed turns true. At rest it is left out: the
 // window offers no choice then.
-func balloonsFor(prev, st supervisor.State) []balloon {
+func balloonsFor(n module.DeviceName, prev, st supervisor.State) []balloon {
 	if st.Phase == supervisor.Stopped {
 		return nil
 	}
-	out := outcomeBalloons(prev, st)
+	out := outcomeBalloons(n, prev, st)
 	if st.Changed && !prev.Changed && !st.Rest {
-		out = append(out, balloon{changedTitle, changedText(st.ChangedBy)})
+		out = append(out, balloon{changedTitle(n), changedText(n, st.ChangedBy)})
 	}
 	return out
 }
@@ -299,15 +318,15 @@ func balloonsFor(prev, st supervisor.State) []balloon {
 // balloonsShown is balloonsFor while the tray shows the KB7 (shown), and
 // nothing otherwise: a KB7 that is switched off or was never seen has no
 // balloons, and neither has the switch itself, into Off or out of it.
-func balloonsShown(prev, st supervisor.State, shown bool) []balloon {
+func balloonsShown(n module.DeviceName, prev, st supervisor.State, shown bool) []balloon {
 	if !shown || st.Phase == supervisor.Off {
 		return nil
 	}
-	return balloonsFor(prev, st)
+	return balloonsFor(n, prev, st)
 }
 
 // outcomeBalloons is balloonsFor without the notice of a changed keyboard.
-func outcomeBalloons(prev, st supervisor.State) []balloon {
+func outcomeBalloons(n module.DeviceName, prev, st supervisor.State) []balloon {
 	// The loop is started anew, without an outcome to report, only by the
 	// first start (from Starting), after an Apply (from Applying) and by a
 	// reload that worked: from Running, or from Failed once fixed. Only
@@ -317,14 +336,14 @@ func outcomeBalloons(prev, st supervisor.State) []balloon {
 		return []balloon{{appTitle, reloadedText}}
 	}
 	if notAnswering(st) && prev.Run.Waiting != run.WaitReplug {
-		return []balloon{{replugTitle, replugText}}
+		return []balloon{{replugTitle(n), replugText(n)}}
 	}
 	if st.Phase == supervisor.Applying && prev.Phase != supervisor.Applying {
 		if st.Defaults {
 			// Work for the defaults: no buttons or lighting are applied.
 			return nil
 		}
-		return []balloon{{applyingTitle, applyingText}}
+		return []balloon{{applyingTitle(n), applyingText}}
 	}
 	statusOnly := st.Phase == prev.Phase && st.Err == prev.Err && st.Note == "" && st.Run != prev.Run
 	if statusOnly {
@@ -332,13 +351,13 @@ func outcomeBalloons(prev, st supervisor.State) []balloon {
 	}
 	switch {
 	case st.Err != "" && st.ErrUnplug:
-		return []balloon{{unplugTitle, withNote(st.Err, st.Note)}}
+		return []balloon{{unplugTitle(n), withNote(st.Err, st.Note)}}
 	case st.Phase == supervisor.Failed:
 		msg := st.Err
 		if msg == "" {
-			msg = "Commander is not using the KB7."
+			msg = "Commander is not using " + n.InSentence() + "."
 		}
-		return []balloon{{failedTitle, failedText(msg)}}
+		return []balloon{{failedTitle(n), failedText(msg)}}
 	case st.Err != "":
 		return []balloon{{appTitle, withNote(st.Err, st.Note)}}
 	case st.Note != "" && (st.Defaults || st.Phase == supervisor.Resting):
@@ -347,7 +366,7 @@ func outcomeBalloons(prev, st supervisor.State) []balloon {
 		// Apply asked at rest.
 		return []balloon{{appTitle, st.Note}}
 	case st.Note != "":
-		return []balloon{{savedTitle, st.Note}}
+		return []balloon{{savedTitle(n), st.Note}}
 	}
 	return nil
 }
@@ -357,11 +376,11 @@ func outcomeBalloons(prev, st supervisor.State) []balloon {
 // reloaded. With the window open they are left out: the window shows the
 // work and its outcome itself, as it does for every other device. Balloons
 // about something that went wrong stay.
-func withoutSaved(bs []balloon) []balloon {
+func withoutSaved(n module.DeviceName, bs []balloon) []balloon {
 	var out []balloon
 	for _, b := range bs {
 		switch {
-		case b.title == applyingTitle, b.title == savedTitle:
+		case b.title == applyingTitle(n), b.title == savedTitle(n):
 		case b.title == appTitle && b.text == reloadedText:
 		default:
 			out = append(out, b)
