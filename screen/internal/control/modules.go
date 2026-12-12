@@ -129,11 +129,17 @@ func (s *Service) modules() []moduleInfo {
 // device's product name: "Could not switch off the G703. The reason is in
 // the log."
 func switchFailedText(on bool, product string) string {
+	return switchFailedNamed(on, module.DeviceName{Name: product})
+}
+
+// switchFailedNamed is switchFailedText with the device named as n: "Could
+// not switch off My mouse. The reason is in the log."
+func switchFailedNamed(on bool, n module.DeviceName) string {
 	verb := "off"
 	if on {
 		verb = "on"
 	}
-	return "Could not switch " + verb + " the " + product + ". The reason is in the log."
+	return "Could not switch " + verb + " " + n.InSentence() + ". The reason is in the log."
 }
 
 // setDevice switches a device module on or off, {id, on}: saved in the
@@ -162,7 +168,7 @@ func (s *Service) setDevice(args json.RawMessage) (any, error) {
 	}
 	if err := s.d.Modules.SetOn(module.ID(a.ID), *a.On, module.StopWait); err != nil {
 		s.logf("control: setDevice %s on=%v: %v", a.ID, *a.On, err)
-		return map[string]any{"ok": false, "error": switchFailedText(*a.On, product), "modules": s.modules()}, nil
+		return map[string]any{"ok": false, "error": switchFailedNamed(*a.On, s.deviceNaming(a.ID, product)),"modules": s.modules()}, nil
 	}
 	if *a.On {
 		s.logf("%s switched on", product)
