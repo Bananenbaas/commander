@@ -966,7 +966,7 @@ func TestMousePageIsRouted(t *testing.T) {
 	for _, want := range []string{
 		`page === "g703"`,
 		"window.CommanderMouse.create(",
-		`"Could not load " + devicePossessive("g703") + " page."`,
+		`"Could not load " + deviceInSentence("g703") + " page."`,
 		// The mouse's name: the one given to it, else the product's.
 		`label: deviceName("g703")`,
 		`var out = head(deviceName("g703"), mousePg ? mousePg.lead() : "");`,

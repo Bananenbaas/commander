@@ -2971,7 +2971,7 @@
   function mousePage() {
     var out = head(deviceName("g703"), mousePg ? mousePg.lead() : "");
     if (!mousePg) {
-      out.push(el("p", "note error", "Could not load " + devicePossessive("g703") + " page."));
+      out.push(el("p", "note error", "Could not load " + deviceInSentence("g703") + " page."));
       return out;
     }
     if (moduleOf("g703")) {

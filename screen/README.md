@@ -377,9 +377,9 @@ default settings: ..."), keeps using the KB7, and it can be run again; the
 default settings are written whole each time.
 
 Pictures and backgrounds are not part of the default settings: the keyboard
-gives no way to read them back. **Save the KB7 as it is now as its default
-settings** replaces the default settings after a question (**Save as
-default settings** or **Cancel**); the ones saved before are kept in
+gives no way to read them back. **Save as default settings** replaces the
+default settings after a question (**Save as default settings** or
+**Cancel**); the ones saved before are kept in
 `defaults/replaced-<date>/` in the configuration folder. When the new ones
 cannot be written, the ones saved before stay the default settings.
 

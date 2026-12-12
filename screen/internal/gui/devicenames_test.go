@@ -3,6 +3,7 @@
 package gui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -11,10 +12,12 @@ import (
 // product name: the product lines under a page's heading, which name the
 // product and not the device, and the notice about a vendor's service,
 // whose texts are written with the product's name and shown with the
-// device's name as it is now (service.js, named).
+// device's name as it is now (service.js, named). The keys are the texts as
+// the window shows them; productLiteral matches them as the source writes
+// them, with a character or its \u escape.
 var productLiterals = map[string]bool{
-	"Logitech G703 LIGHTSPEED u00b7 wireless mouse":           true,
-	"Mountain DisplayPad u00b7 12 buttons with a screen each": true,
+	"Logitech G703 LIGHTSPEED · wireless mouse":           true,
+	"Mountain DisplayPad · 12 buttons with a screen each": true,
 	"DisplayPad":                          true,
 	"G703":                                true,
 	"Commander can't use the DisplayPad.": true,
@@ -35,7 +38,7 @@ func TestTextsNameDevicesByTheirName(t *testing.T) {
 			if !isText(lit) && !strings.Contains(lit, " ") {
 				continue
 			}
-			if productLiterals[lit] {
+			if _, ok := productLiteral(lit); ok {
 				continue
 			}
 			for _, product := range []string{"KB7", "G703", "DisplayPad"} {
@@ -44,6 +47,56 @@ func TestTextsNameDevicesByTheirName(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// productLiteral is the key of productLiterals that lit is, as jsStrings
+// reads it from the source: as written, or with each character outside
+// ASCII written as a \u escape, whose backslash jsStrings drops.
+func productLiteral(lit string) (string, bool) {
+	for k := range productLiterals {
+		if lit == k || lit == asReadEscaped(k) {
+			return k, true
+		}
+	}
+	return "", false
+}
+
+// asReadEscaped is s with each character outside ASCII as jsStrings reads
+// its \u escape: "u00b7" for "·".
+func asReadEscaped(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r < 0x80 {
+			b.WriteRune(r)
+			continue
+		}
+		fmt.Fprintf(&b, "u%04x", r)
+	}
+	return b.String()
+}
+
+// TestProductLiteralsAreUsed: each text the allow-list lets through is in a
+// page, so the list holds what the window shows and nothing else.
+func TestProductLiteralsAreUsed(t *testing.T) {
+	seen := map[string]bool{}
+	for _, name := range textPages {
+		if !strings.HasSuffix(name, ".js") {
+			continue
+		}
+		for _, lit := range jsStrings(t, name, page(t, name)) {
+			if k, ok := productLiteral(lit); ok {
+				seen[k] = true
+			}
+		}
+	}
+	for k := range productLiterals {
+		if !seen[k] {
+			t.Errorf("no page says %q", k)
+		}
+	}
+	if _, ok := productLiteral("Logitech G703 LIGHTSPEED u00b7 wireless mouse"); !ok {
+		t.Error("the source's escape of the middle dot is not matched")
 	}
 }
 
