@@ -706,6 +706,9 @@ type deviceInfo struct {
 	Name      string `json:"name"`      // "KB7", "G703", or the name the user gave it
 	Known     bool   `json:"known"`     // it has a place in the sidebar
 	Connected bool   `json:"connected"` // Commander reaches it
+	// Renamed: Name is the one the user gave the device, which texts use
+	// without "the" (docs/UI-TEXT.md); left out for the product's name.
+	Renamed bool `json:"renamed,omitempty"`
 	// Status and Tone are the line under a device module's entry and its
 	// color ("connected" and "ok", "not connected" and "warm"); left out
 	// for the KB7, which is not a module yet and whose line the window
@@ -852,7 +855,8 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		if out.Keyboard.Connected {
 			out.Keyboard.ScreenOff, out.Keyboard.ScreenFailed = st.Run.ScreenOff, st.Run.ScreenFailed
 		}
-		out.Devices = append(out.Devices, deviceInfo{ID: deviceKB7, Name: "KB7", Known: true, Connected: out.Keyboard.Connected})
+		n := s.deviceNaming(deviceKB7, kb7Product)
+		out.Devices = append(out.Devices, deviceInfo{ID: deviceKB7, Name: n.Name, Renamed: n.Given, Known: true, Connected: out.Keyboard.Connected})
 		if text := ProgressText(st.Progress); text != "" && st.Phase == supervisor.Applying {
 			out.Progress = &progressInfo{Stage: st.Progress.Stage, Done: st.Progress.Done, Total: st.Progress.Total, Text: text}
 		}

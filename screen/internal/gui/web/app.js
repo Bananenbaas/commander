@@ -371,7 +371,7 @@
     var out = [];
     if (listed("kb7") && !str(st.loadError) && profiles().length > 0) {
       out.push({
-        id: "kb7", name: "KB7", profiles: profiles().map(function (p) {
+        id: "kb7", name: deviceName("kb7"), profiles: profiles().map(function (p) {
           return { id: p.number, name: profileLabel(p.number) };
         })
       });
@@ -382,7 +382,7 @@
         return;
       }
       out.push({
-        id: str(d.id), name: str(d.name), profiles: [{ id: "desktop", name: str(desk.name) || "Desktop" }].concat(games().map(function (g) {
+        id: str(d.id), name: deviceName(str(d.id)), profiles: [{ id: "desktop", name: str(desk.name) || "Desktop" }].concat(games().map(function (g) {
           return { id: str(g.id), name: gameName(g) };
         }))
       });
@@ -466,11 +466,65 @@
     return String(err && err.message ? err.message : err).replace(/^([A-Za-z_]+: )+/, "");
   }
 
-  // kb7Name is the KB7's name as the sidebar's devices give it.
-  function kb7Name() {
-    var d = device("kb7");
-    return (d && str(d.name)) || "KB7";
+  // A device's name in a text (docs/UI-TEXT.md, "A device's name in a
+  // text"), the same rule as module.DeviceName in Go. The product's name
+  // keeps its article: "The KB7 isn't responding.", "Saved to the KB7.",
+  // "the KB7's screen". A name the user gave stands bare, exactly as typed:
+  // "My board isn't responding.", "Saved to My board.", "My board's
+  // screen". Every text that names a device takes the name from these, by
+  // the device's id; the pages get them as api.names.
+
+  // naming is the device's name and whether the user gave it: from the
+  // modules, which a rename's answer brings up to date at once, else from
+  // the sidebar's devices. A device the state has in neither shows nowhere,
+  // so its id stands in.
+  function naming(id) {
+    var d = moduleOf(id) || device(id);
+    if (d && str(d.name)) {
+      return { name: str(d.name), given: d.renamed === true };
+    }
+    return { name: str(id), given: false };
   }
+
+  // deviceName is the name alone, for a heading or a label without an
+  // article: "KB7", "KB7 not responding", "My board not responding".
+  function deviceName(id) {
+    return naming(id).name;
+  }
+
+  // deviceInSentence is the name inside a sentence: "the KB7", "My board".
+  function deviceInSentence(id) {
+    var n = naming(id);
+    return n.given ? n.name : "the " + n.name;
+  }
+
+  // deviceAtStart is the name at the start of a sentence: "The KB7", "My
+  // board". A given name keeps its case.
+  function deviceAtStart(id) {
+    var n = naming(id);
+    return n.given ? n.name : "The " + n.name;
+  }
+
+  // devicePossessive is the name owning something inside a sentence: "the
+  // KB7's", "My board's". Always "'s", also after an s.
+  function devicePossessive(id) {
+    return deviceInSentence(id) + "'s";
+  }
+
+  // devicePossessiveAtStart is devicePossessive at the start of a sentence:
+  // "The KB7's", "My board's".
+  function devicePossessiveAtStart(id) {
+    return deviceAtStart(id) + "'s";
+  }
+
+  // NAMES are the functions above, as the pages get them.
+  var NAMES = {
+    bare: deviceName,
+    inSentence: deviceInSentence,
+    atStart: deviceAtStart,
+    possessive: devicePossessive,
+    possessiveAtStart: devicePossessiveAtStart
+  };
 
   // leads are the words in front of an error, per control.
   var leads = {
@@ -652,34 +706,47 @@
   // Commander writes the save by itself once the KB7 answers, and the KB7's
   // page says it is not there yet until then.
 
-  // The texts of a save that did not reach the KB7. device is the KB7's name
-  // as the window shows it, why the middle sentence: noAnswerText, or the
-  // plain error. No text names the device by itself.
-  function saveFailLead(device) {
-    return "Could not save to the " + device;
+  // The texts of a save that did not reach the KB7. id is the device's id,
+  // whose name the texts take from api.names' functions, why the middle
+  // sentence: noAnswerText, or the plain error. No text names the device by
+  // itself.
+  function saveFailLead(id) {
+    return "Could not save to " + deviceInSentence(id);
   }
 
-  function saveFailText(device, why) {
-    return saveFailLead(device) + ". " + why + " Your changes are kept in Commander and go to the " + device + " when it responds again.";
+  function saveFailText(id, why) {
+    return saveFailLead(id) + ". " + why + " Your changes are kept in Commander and go to " + deviceInSentence(id) + " when it responds again.";
   }
 
-  function noAnswerText(device) {
-    return "The " + device + " isn't responding.";
+  function noAnswerText(id) {
+    return deviceAtStart(id) + " isn't responding.";
   }
 
-  function owedLine(device) {
-    return "Not sent to the " + device + " yet. It goes there when the " + device + " responds again.";
+  function owedLine(id) {
+    return "Not sent to " + deviceInSentence(id) + " yet. It goes there when " + deviceInSentence(id) + " responds again.";
   }
 
   var TRY_AGAIN = "Try again";
   var CLOSE = "Close";
-  // What to do when the save did not reach the KB7, under the end's sentences.
-  var SAVE_FAIL_ADVICE = "Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in.";
+  // replugHelp is what to do when the KB7 does not respond, one sentence
+  // each: under the end of a save that did not reach it, and in the
+  // sidebar's popover.
+  function replugHelp(id) {
+    return ["Close the menu on " + devicePossessive(id) + " screen.", "If that doesn't help, unplug " + deviceInSentence(id) + " and plug it back in."];
+  }
 
-  var WORK_TITLE = "Working on the KB7";
+  // What to do when the save did not reach the KB7, under the end's sentences.
+  function saveFailAdvice() {
+    return replugHelp("kb7").join(" ");
+  }
+
+  // workTitleText is the work dialog's title for the device with this id.
+  function workTitleText(id) {
+    return "Working on " + deviceInSentence(id);
+  }
+
   var WORK_IDLE = "One moment";
   var WORK_NOTE = "Keep the keyboard plugged in. This closes by itself when it is done.";
-  var WORK_TITLE_MOUSE = "Working on the G703";
   var WORK_NOTE_MOUSE = "Keep the mouse switched on. This closes by itself when it is done.";
   var WORK_SILENT = "Commander did not report back. Check the tray icon.";
 
@@ -712,7 +779,7 @@
   workBox.id = "work";
   // It has nothing to press, so the focus goes to the dialog itself.
   workBox.tabIndex = -1;
-  var workTitle = el("h2", "work-title", WORK_TITLE);
+  var workTitle = el("h2", "work-title", "");
   workTitle.id = "work-title";
   var workLine = progressLine(WORK_IDLE);
   workBox.setAttribute("aria-labelledby", workTitle.id);
@@ -722,7 +789,7 @@
   var workFail = el("p", "work-fail");
   workFail.id = "work-fail";
   workFail.hidden = true;
-  var workAdvice = el("p", "work-note", SAVE_FAIL_ADVICE);
+  var workAdvice = el("p", "work-note", "");
   workAdvice.id = "work-advice";
   workAdvice.hidden = true;
   var workActs = el("div", "row work-acts");
@@ -815,7 +882,7 @@
   // else the keyboard. Only a real change, so nothing is announced twice.
   function drawWorkWho() {
     var mouse = mouseWorking();
-    var title = mouse ? WORK_TITLE_MOUSE : WORK_TITLE;
+    var title = workTitleText(mouse ? "g703" : "kb7");
     var note = mouse ? WORK_NOTE_MOUSE : WORK_NOTE;
     if (workTitle.textContent !== title) {
       workTitle.textContent = title;
@@ -832,7 +899,7 @@
     var kb = keyboard();
     var why = capital(plainText(str(kb.saveError)).trim());
     if (kb.noAnswer || !why) {
-      return noAnswerText(kb7Name());
+      return noAnswerText("kb7");
     }
     return /[.!?]$/.test(why) ? why : why + ".";
   }
@@ -849,9 +916,13 @@
     workAdvice.hidden = !fail;
     workActs.hidden = !fail;
     if (fail) {
-      var text = saveFailText(kb7Name(), failWhy());
+      var text = saveFailText("kb7", failWhy());
       if (workFail.textContent !== text) {
         workFail.textContent = text;
+      }
+      var advice = saveFailAdvice();
+      if (workAdvice.textContent !== advice) {
+        workAdvice.textContent = advice;
       }
     }
     var mode = fail ? "fail" : "work";
@@ -1226,9 +1297,10 @@
   // on (WORD below). Behind a ring or a triangle is the
   // explanation: the mark is a button of its own, beside the row's button,
   // and opens the sidebar's one popover. The dot is no button.
-  var KB7_NOT_RESPONDING = "KB7 not responding";
-  var KB7_REPLUG_HELP = ["Close the menu on the KB7's screen.", "If that doesn't help, unplug the KB7 and plug it back in."];
-  var KB7_ERROR = "KB7 error";
+  // The first line of a popover names the device and its state:
+  // "KB7 not responding", "My board error", "Desk mouse not connected".
+  var NOT_RESPONDING = " not responding";
+  var ERROR = " error";
   var NOT_CONNECTED = " not connected";
   var CONNECTED = "connected";
 
@@ -1255,7 +1327,7 @@
     var status = capital(str(st.status));
     if (st.failed) {
       var reason = capital(str(st.error));
-      return { kind: "alert", lines: reason ? [KB7_ERROR, reason] : [KB7_ERROR], word: WORD.error };
+      return { kind: "alert", lines: reason ? [deviceName("kb7") + ERROR, reason] : [deviceName("kb7") + ERROR], word: WORD.error };
     }
     if (st.phase === "applying" || st.reloading) {
       return { kind: "ok" };
@@ -1266,7 +1338,7 @@
     }
     if (st.phase === "running") {
       if (kb.waiting === "replug") {
-        return { kind: "alert", lines: [KB7_NOT_RESPONDING].concat(KB7_REPLUG_HELP), word: WORD.notResponding };
+        return { kind: "alert", lines: [deviceName("kb7") + NOT_RESPONDING].concat(replugHelp("kb7")), word: WORD.notResponding };
       }
       if (kb.waiting === "keyboard") {
         return { kind: "off", lines: [status], word: WORD.notConnected };
@@ -1297,10 +1369,13 @@
       return { kind: "ok" };
     }
     var held = d.held && window.CommanderHeld ? window.CommanderHeld[str(d.id)] : null;
+    if (typeof held === "function") {
+      held = held(NAMES);
+    }
     if (held && held.length) {
       return { kind: "alert", lines: held, word: WORD.waiting };
     }
-    return { kind: "off", lines: [str(d.name) + NOT_CONNECTED], word: WORD.notConnected };
+    return { kind: "off", lines: [deviceName(str(d.id)) + NOT_CONNECTED], word: WORD.notConnected };
   }
 
   // showWords: Settings has "Show device status as text in the sidebar" on.
@@ -1645,14 +1720,14 @@
     var others = moduleDevices();
     // The KB7 only while it is switched on and Commander knows it.
     if (listed("kb7")) {
-      kids.push(deviceRow("kb7", str(device("kb7").name) || "KB7", kb7Mark()));
+      kids.push(deviceRow("kb7", deviceName("kb7"), kb7Mark()));
     } else if (app.state && others.length === 0) {
       kids.push(el("p", "nav-note", everyDeviceOff() ? NO_DEVICES_ON : NO_DEVICES_FOUND));
     }
     // The device modules that are on, the G703 first: their name comes
     // with the state.
     others.forEach(function (d) {
-      kids.push(deviceRow(str(d.id), str(d.name), moduleMark(d)));
+      kids.push(deviceRow(str(d.id), deviceName(str(d.id)), moduleMark(d)));
     });
 
     kids.push(el("h2", "", "Commander"));
@@ -2045,7 +2120,7 @@
       out.push({ ed: game, tab: "", panel: null, label: "Game profile" });
     }
     if (mousePg) {
-      out.push({ ed: mousePg, tab: "", panel: null, label: mouseName() });
+      out.push({ ed: mousePg, tab: "", panel: null, label: deviceName("g703") });
     }
     Object.keys(modulePgs).forEach(function (id) {
       var m = moduleOf(id);
@@ -2142,7 +2217,9 @@
 
   // The line after a save made while Commander is not using the KB7: the
   // files are written, the keyboard is left alone.
-  var REST_SAVED = "Saved. It goes to the KB7 when you restore your Commander settings.";
+  function restSavedText() {
+    return "Saved. It goes to " + deviceInSentence("kb7") + " when you restore your Commander settings.";
+  }
   var restSaved = el("p", "note restsaved");
   restSaved.setAttribute("aria-live", "polite");
   restSaved.hidden = true;
@@ -2151,7 +2228,7 @@
     if (!keyboard().rest) {
       app.savedAtRest = false;
     }
-    var text = app.savedAtRest && dirtyEditors().length === 0 ? REST_SAVED : "";
+    var text = app.savedAtRest && dirtyEditors().length === 0 ? restSavedText() : "";
     if (restSaved.textContent !== text) {
       restSaved.textContent = text;
     }
@@ -2318,7 +2395,9 @@
 
   // The notice says that the keyboard does not have the profiles, and then
   // why, as Commander gives it with the state.
-  var NOTICE = "The KB7 no longer has your Commander settings.";
+  function noticeLead() {
+    return deviceAtStart("kb7") + " no longer has your Commander settings.";
+  }
   var NOTICE_WHY = {
     found: "Other software changed it, or it was reset.",
     unfinished: "Commander's last change to it did not finish."
@@ -2326,9 +2405,9 @@
 
   function noticeLine(by) {
     if (Object.prototype.hasOwnProperty.call(NOTICE_WHY, by)) {
-      return NOTICE + " " + NOTICE_WHY[by];
+      return noticeLead() + " " + NOTICE_WHY[by];
     }
-    return NOTICE;
+    return noticeLead();
   }
 
   var noticeTimer = 0;
@@ -2383,18 +2462,21 @@
         }, SETTLE_MS);
         noticeState();
       } else {
-        app.noticeError = plainError(lead, (res && res.error) || "Commander did not say why");
+        app.noticeError = plainError(lead(), (res && res.error) || "Commander did not say why");
       }
       render();
     }, function (err) {
       app.noticeRunning = "";
-      app.noticeError = plainError(lead, err);
+      app.noticeError = plainError(lead(), err);
       render();
     });
   }
 
+  // noticeButton is a button of the notice. label and lead are functions,
+  // as they name the KB7: drawNotice gives the button its label.
   function noticeButton(key, cls, label, name, lead) {
-    var b = el("button", cls, label);
+    var b = el("button", cls, label());
+    b.noticeLabel = label;
     b.type = "button";
     b.setAttribute("data-key", key);
     b.addEventListener("click", function () {
@@ -2405,8 +2487,16 @@
   }
   notice.appendChild(noticeText);
   var noticeBtns = [
-    noticeButton("notice:putProfilesBack", "btn primary", "Restore Commander settings", "putProfilesBack", "Could not restore the Commander settings"),
-    noticeButton("notice:keepAsIs", "btn", "Keep the KB7 as it is", "keepAsIs", "Could not keep the KB7 as it is")
+    noticeButton("notice:putProfilesBack", "btn primary", function () {
+      return "Restore Commander settings";
+    }, "putProfilesBack", function () {
+      return "Could not restore the Commander settings";
+    }),
+    noticeButton("notice:keepAsIs", "btn", function () {
+      return "Keep " + deviceInSentence("kb7") + " as it is";
+    }, "keepAsIs", function () {
+      return "Could not keep " + deviceInSentence("kb7") + " as it is";
+    })
   ];
   notice.appendChild(noticeActs);
   notice.appendChild(noticeNote);
@@ -2441,7 +2531,7 @@
       return;
     }
     var m = mark();
-    var lead = saveFailLead(kb7Name());
+    var lead = saveFailLead("kb7");
     app.owedRunning = true;
     app.owedError = "";
     render();
@@ -2484,7 +2574,7 @@
       return false;
     }
     // Only a real change, so the notice is not announced on every redraw.
-    var line = owedLine(kb7Name());
+    var line = owedLine("kb7");
     if (owedText.textContent !== line) {
       owedText.textContent = line;
     }
@@ -2524,6 +2614,10 @@
     }
     var off = !!app.noticeRunning || !!app.noticeWait || working();
     noticeBtns.forEach(function (b) {
+      var label = b.noticeLabel();
+      if (b.textContent !== label) {
+        b.textContent = label;
+      }
       if (off) {
         b.setAttribute("aria-busy", "true");
         b.setAttribute("aria-disabled", "true");
@@ -2550,9 +2644,21 @@
     return true;
   }
 
+  // onNow follows the name of the KB7 profile that is on the KB7 now, in
+  // its chip's hover text and for a screen reader.
+  function onNow() {
+    return ", on " + deviceInSentence("kb7") + " now";
+  }
+
+  // kb7Page is the KB7's page: its heading with the keyboard's name and the
+  // product's line, Rename as on every device's page, then the page.
   function kb7Page() {
     var st = app.state || {};
-    var out = head("KB7", "Turtle Beach Command Series \u00b7 touchscreen, per-key lighting, volume mixer");
+    var out = head(deviceName("kb7"), "Turtle Beach Command Series \u00b7 touchscreen, per-key lighting, volume mixer");
+    if (moduleOf("kb7")) {
+      out.push(renameRow("kb7"));
+    }
+    out = besideHead(out);
     if (drawNotice()) {
       out.push(notice);
     } else if (drawOwed()) {
@@ -2585,10 +2691,10 @@
       c.setAttribute("aria-pressed", p.number === app.kb7Profile ? "true" : "false");
       var name = str(p.name) || "Profile " + (p.number + 1);
       var n = el("span", "name", name);
-      n.title = live ? name + ", on the KB7 now" : name;
+      n.title = live ? name + onNow() : name;
       c.appendChild(n);
       if (live) {
-        c.appendChild(el("span", "sr-only", ", on the KB7 now"));
+        c.appendChild(el("span", "sr-only", onNow()));
       }
       // A button dragged from the grid onto the chip moves there.
       if (editor) {
@@ -2648,7 +2754,7 @@
     }
     if (chips.childNodes.length > 0) {
       chips.setAttribute("role", "group");
-      chips.setAttribute("aria-label", "Profiles on the KB7");
+      chips.setAttribute("aria-label", "Profiles on " + deviceInSentence("kb7"));
       out.push(chips);
       if (places > 0 && gamesLogic) {
         out.push(el("p", "gcount kb7count", gamesLogic.inUseLine(inUse, places)));
@@ -2659,7 +2765,7 @@
 
     var bar = el("div", "tabs");
     bar.setAttribute("role", "tablist");
-    bar.setAttribute("aria-label", "KB7");
+    bar.setAttribute("aria-label", deviceName("kb7"));
     // One tab stop for the row; the arrow keys move between the tabs.
     function selectTab(id, focus) {
       app.tab = id;
@@ -2743,6 +2849,9 @@
       if (panel.firstChild !== screenEd.node) {
         panel.replaceChildren(screenEd.node);
       }
+      // Drawn with the page, so its explanation names the KB7 by the name
+      // it has now.
+      screenEd.refresh();
     } else if (app.tab === "defaults") {
       // The defaults are the keyboard's, not the configuration's: the tab
       // shows also without profiles and while the folder does not load.
@@ -2829,20 +2938,13 @@
     return bar;
   }
 
-  // mouseName is the G703's name: the one the user gave it, else the
-  // product's.
-  function mouseName() {
-    var m = moduleOf("g703");
-    return (m && str(m.name)) || "G703";
-  }
-
   // mousePage is the G703's page: its heading with the mouse's name and
   // the line the page gives, Rename as on every device module's page, then
   // the page.
   function mousePage() {
-    var out = head(mouseName(), mousePg ? mousePg.lead() : "");
+    var out = head(deviceName("g703"), mousePg ? mousePg.lead() : "");
     if (!mousePg) {
-      out.push(el("p", "note error", "Could not load the G703 page."));
+      out.push(el("p", "note error", "Could not load " + devicePossessive("g703") + " page."));
       return out;
     }
     if (moduleOf("g703")) {
@@ -2886,6 +2988,7 @@
     return {
       call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
       tabBar: tabBar, whenSaved: whenSaved, buttons: window.CommanderButtons || null,
+      names: NAMES,
       state: function () {
         return app.state;
       },
@@ -3740,7 +3843,9 @@
   // The question before the KB7 is switched off, as approved in
   // docs/design/device-modules.md. The other devices have none. Its first
   // sentence is the dialog's title, the one after it its body.
-  var KB7_OFF_QUESTION = "Switch off the KB7?";
+  function kb7OffQuestion() {
+    return "Switch off " + deviceInSentence("kb7") + "?";
+  }
   var KB7_OFF_QUESTION_MORE = "Commander stops using it, and it shows its stored lighting.";
 
   // deviceAskDlg is the dialog over the window that asks the question, made
@@ -3763,7 +3868,7 @@
       });
     }
     deviceAskKey = str(back.getAttribute("data-key"));
-    deviceAskDlg.open(KB7_OFF_QUESTION, "Switch off", back, function () {
+    deviceAskDlg.open(kb7OffQuestion(), "Switch off", back, function () {
       setDevice(m, false);
     }, KB7_OFF_QUESTION_MORE);
   }
@@ -4128,7 +4233,7 @@
   if (window.CommanderButtons) {
     editor = window.CommanderButtons.create({
       call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
-      atRest: atRest, targets: buttonTargets, plugins: plugins, games: gameProfileNames,
+      atRest: atRest, targets: buttonTargets, plugins: plugins, games: gameProfileNames, names: NAMES,
       // A button moved or copied to another KB7 profile: the page goes to
       // that profile, unless another tab has unsaved changes, which a
       // switch would drop (its Buttons editor keeps its own). Says whether
@@ -4150,14 +4255,14 @@
   if (window.CommanderLighting) {
     lighting = window.CommanderLighting.create({
       call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
-      atRest: atRest, plugins: plugins
+      atRest: atRest, plugins: plugins, names: NAMES
     });
   }
   if (window.CommanderGames) {
     game = window.CommanderGames.create({
       call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
       onSaved: gameSaved, onDeleted: gameDeleted, openProfile: openProfile,
-      whenSaved: whenSaved, listed: listed,
+      whenSaved: whenSaved, listed: listed, names: NAMES,
       // Desktop's name as the sidebar shows it, for its page's heading.
       desktopName: function () {
         return gameProfileNames()[0];
@@ -4165,16 +4270,16 @@
     });
   }
   if (window.CommanderProfile) {
-    mixer = window.CommanderProfile.createMixer({ call: call, el: el, plainError: plainError });
+    mixer = window.CommanderProfile.createMixer({ call: call, el: el, plainError: plainError, names: NAMES });
     profileEd = window.CommanderProfile.create({
       call: call, el: el, plainError: plainError, sentences: sentences, onDirtyChange: onDirtyChange,
       whenSaved: whenSaved, onDuplicated: profileMade, onDeleted: profileGone,
-      atRest: atRest
+      atRest: atRest, names: NAMES
     });
   }
   if (window.CommanderScreen) {
     screenEd = window.CommanderScreen.create({
-      call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
+      call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange, names: NAMES,
       state: function () {
         return app.state;
       }
@@ -4184,6 +4289,7 @@
     mousePg = window.CommanderMouse.create({
       call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
       tabBar: tabBar, setWork: setMouseWork, keys: window.CommanderKeys,
+      names: NAMES,
       state: function () {
         return app.state;
       }
@@ -4191,7 +4297,7 @@
   }
   if (window.CommanderDefaults) {
     defaultsTab =window.CommanderDefaults.create({
-      call: call, el: el, plainError: plainError, sentences: sentences,
+      call: call, el: el, plainError: plainError, sentences: sentences, names: NAMES,
       state: function () {
         return app.state;
       },

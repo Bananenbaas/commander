@@ -11,22 +11,45 @@
 (function () {
   var DEVICE = "displaypad";
   var LEAD = "Mountain DisplayPad \u00b7 12 buttons with a screen each";
-  // What it says while Base Camp has the DisplayPad, as two sentences: the
-  // banner of this page joins them, and the sidebar's popover (app.js) shows
-  // them as they are, through window.CommanderHeld, by the device's id.
-  var BASE_CAMP_LINES = ["Base Camp is running and controls the DisplayPad.", "Close Base Camp to use the DisplayPad here."];
-  var BASE_CAMP = BASE_CAMP_LINES.join(" ");
+  // The texts name the DisplayPad by the name it has now, through the
+  // window's naming functions (api.names), which create takes.
+  var names = null;
+
+  function the() {
+    return names.inSentence(DEVICE);
+  }
+
+  // What it says while Base Camp has the DisplayPad, as two sentences, made
+  // with the naming functions n: the banner of this page joins them, and the
+  // sidebar's popover (app.js) shows them as they are, through
+  // window.CommanderHeld, by the device's id.
+  function baseCampLines(n) {
+    return ["Base Camp is running and controls " + n.inSentence(DEVICE) + ".", "Close Base Camp to use " + n.inSentence(DEVICE) + " here."];
+  }
   window.CommanderHeld = window.CommanderHeld || {};
-  window.CommanderHeld[DEVICE] = BASE_CAMP_LINES;
-  var NOT_CONNECTED = "DisplayPad not connected.";
-  var PICTURES_FAILED = "Could not send the pictures to the DisplayPad. The reason is in the log.";
-  var SAVED_LATER = "Saved. It goes to the DisplayPad when it is connected.";
+  window.CommanderHeld[DEVICE] = baseCampLines;
+
+  function notConnected() {
+    return names.bare(DEVICE) + " not connected.";
+  }
+
+  function picturesFailed() {
+    return "Could not send the pictures to " + the() + ". The reason is in the log.";
+  }
+
+  function savedLater() {
+    return "Saved. It goes to " + the() + " when it is connected.";
+  }
   var BRIGHTNESS = "Brightness";
   var BRIGHTNESS_NOTE = "The brightness of the 12 screens. This applies to all game profiles.";
   var LOCK = "Lock screen picture";
   var LOCK_NOTE = "Shown over all 12 screens while Windows is locked. Without a picture they are black.";
   var NO_PICTURE = "No picture chosen yet.";
-  var NONE_OWN = "This profile has no buttons yet. The DisplayPad shows Desktop's buttons while it's active.";
+  // noneOwn is the line of a game profile without buttons of its own; desk
+  // is the default profile's name.
+  function noneOwn(desk) {
+    return "This profile has no buttons yet. " + names.atStart(DEVICE) + " shows " + desk + "'s buttons while it's active.";
+  }
   var TABS = [
     { id: "buttons", label: "Buttons" },
     { id: "screen", label: "Screen" }
@@ -62,6 +85,7 @@
   // targets() for the devices and game profiles a button can go to.
   function create(api) {
     var el = api.el;
+    names = api.names;
 
     var pg = {
       tab: "buttons",
@@ -133,7 +157,7 @@
     // The Buttons tab: the KB7's editor with the DisplayPad's one page of
     // twelve places, two rows of six.
     var buttons = api.buttons ? api.buttons.create({
-      call: api.call, el: el, str: str, plainError: api.plainError,
+      call: api.call, el: el, str: str, plainError: api.plainError, names: api.names,
       onDirtyChange: function () {
         dirtyChanged();
       },
@@ -159,7 +183,7 @@
         pluginValues: true,
         notes: function (res) {
           // Connected, the DisplayPad shows it at once: no line for that.
-          var lines = res.connected ? [] : [SAVED_LATER];
+          var lines = res.connected ? [] : [savedLater()];
           // The KB7's lines about a backup, without its other lines.
           var more = api.buttons.logic.saveNotes({ change: "none", backups: res.backups, migrated: false }, true).slice(1);
           return lines.concat(more);
@@ -172,9 +196,8 @@
           if (profile === "desktop" || !none) {
             return "";
           }
-          // "Desktop" in the text is the default profile, under its name.
-          var desk = games()[0].name;
-          return desk === "Desktop" ? NONE_OWN : NONE_OWN.split("Desktop").join(desk);
+          // The default profile, under its name.
+          return noneOwn(games()[0].name);
         }
       }
     }) : null;
@@ -648,12 +671,12 @@
     function bannerLine() {
       var p = pad();
       if (p.baseCamp) {
-        return BASE_CAMP;
+        return baseCampLines(names).join(" ");
       }
       if (p.picturesFailed) {
-        return PICTURES_FAILED;
+        return picturesFailed();
       }
-      return p.connected ? "" : NOT_CONNECTED;
+      return p.connected ? "" : notConnected();
     }
 
     // The notice about the Base Camp service, the one every device shares
@@ -681,14 +704,14 @@
       // in any case and while a switch runs, the banner about Base Camp does
       // not: one message about one thing, not two.
       var box = notice ? notice.node() : null;
-      if (line === BASE_CAMP && (box || (notice && notice.switching()))) {
+      if (pad().baseCamp && (box || (notice && notice.switching()))) {
         line = "";
       }
       if (line) {
         if (bannerText.textContent !== line) {
           bannerText.textContent = line;
         }
-        banner.classList.toggle("error", line === PICTURES_FAILED);
+        banner.classList.toggle("error", line === picturesFailed());
         kids.push(banner);
       }
       var loadError = str(pad().loadError) || str(state().loadError);
@@ -764,7 +787,7 @@
           return false;
         }
         pg.draft = null;
-        pg.note = res.connected ? "" : SAVED_LATER;
+        pg.note = res.connected ? "" : savedLater();
         draw();
         return true;
       }, function (err) {

@@ -261,10 +261,14 @@
   // saveNotes are the lines after a save that went through. While
   // Commander is not using the KB7 (rest) nothing is put on the keyboard,
   // and the window says so itself.
+  // names are the window's naming functions (api.names), which create
+  // takes: the texts name each device by the name it has now.
+  var names = null;
+
   function saveNotes(res, rest) {
     var lines = ["Saved."];
     if (res.change === "apply" && !rest) {
-      lines.push("Saving to the KB7");
+      lines.push("Saving to " + names.inSentence("kb7"));
     } else if (res.change === "reload") {
       lines.push("Commander uses the new steps now.");
     }
@@ -443,7 +447,9 @@
   // docs/design/move-and-copy-buttons.md. The two errors of a game profile
   // without a free place come from Commander.
   var MOVE_HINT = "Drag a button to another place, or onto a game profile to move it there. Hold Ctrl to copy.";
-  var LABEL_LEFT = "The KB7's label is not shown on the DisplayPad.";
+  function labelLeft() {
+    return names.possessiveAtStart("kb7") + " label is not shown on " + names.inSentence("displaypad") + ".";
+  }
   var COPY_TO = "Copy to...";
   var MOVE_TO = "Move to...";
 
@@ -486,6 +492,7 @@
 
   function create(api) {
     var el = api.el;
+    names = api.names;
     var str = api.str;
     var dev = deviceOf(api.device);
 
@@ -2852,7 +2859,7 @@
         }
         changed();
         // Said once: the next change takes the line away.
-        var flash = res.labelDropped ? LABEL_LEFT : "";
+        var flash = res.labelDropped ? labelLeft() : "";
         ed.flash = flash;
         draw();
         // Moved or copied to another game profile of this device: the page

@@ -9,7 +9,14 @@
 
 (function () {
   var POLL_MS = 1000;
-  var FIVE = "The KB7 has five profiles and all five are in use.";
+
+  // The texts name the KB7 by the name it has now, from the window's naming
+  // functions (api.names), which createMixer and createProfile take.
+  var names = null;
+
+  function fiveText() {
+    return names.atStart("kb7") + " has five profiles and all five are in use.";
+  }
 
   // Plain functions, no page involved.
 
@@ -43,7 +50,7 @@
   // Commander is not using the KB7 (rest) nothing is put on the keyboard,
   // and the window says so itself.
   function changeLine(res, rest) {
-    return res.change === "apply" && !rest ? "Saving to the KB7" : "";
+    return res.change === "apply" && !rest ? "Saving to " + names.inSentence("kb7") : "";
   }
 
   function migratedLine(res) {
@@ -105,6 +112,7 @@
 
   function createMixer(api) {
     var el = api.el;
+    names = api.names;
     var m = {
       on: false,
       asking: false, // a mixer call runs
@@ -114,7 +122,7 @@
     };
 
     var node = el("div", "mixer");
-    var lead = el("p", "mixer-lead", "The KB7's mixer page follows Windows by itself while Commander runs.");
+    var lead = el("p", "mixer-lead", "");
     var problem = el("p", "note error");
     problem.hidden = true;
     var body = el("div", "mixer-body");
@@ -143,6 +151,7 @@
     }
 
     function draw() {
+      setText(lead, names.possessiveAtStart("kb7") + " mixer page follows Windows by itself while Commander runs.");
       setText(problem, m.error);
       var a = m.answer;
       var kids = [];
@@ -207,6 +216,8 @@
         return;
       }
       m.on = true;
+      // The lead names the KB7 by the name it has now.
+      draw();
       // A call that still runs asks again when it answers.
       if (!m.asking) {
         ask();
@@ -233,6 +244,7 @@
 
   function createProfile(api) {
     var el = api.el;
+    names = api.names;
 
     // atRest: Commander leaves the keyboard alone now.
     function atRest() {
@@ -345,7 +357,7 @@
           dupBtn.setAttribute("aria-disabled", "true");
         }
         dupNote.classList.toggle("error", !full && !!ed.dupNote);
-        setText(dupNote, full ? FIVE : ed.dupNote);
+        setText(dupNote, full ? fiveText() : ed.dupNote);
         if (ed.deleting || !deleteDlg) {
           deleteBtn.setAttribute("aria-disabled", "true");
         } else {

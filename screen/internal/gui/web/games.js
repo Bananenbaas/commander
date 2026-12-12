@@ -11,15 +11,34 @@
   // "Desktop" in a text stands for the default profile (namedDesktop).
   var DEFAULT_LINE = "This is the default profile. It shows when no game runs, and a new game profile starts as a copy of it.";
   var MAKE_DEFAULT = "Make this the default profile";
-  // The rows of the devices that have no choice here, under the KB7's.
-  var PAD_DESKTOP = "DisplayPad \u00b7 Uses Desktop's buttons";
-  var PAD_DESKTOP_NONE = "DisplayPad \u00b7 Uses Desktop's buttons (none yet)";
-  var PAD_OWN = "DisplayPad \u00b7 Uses this profile's buttons";
-  var G703_ROW = "G703 \u00b7 Not affected";
-  // What a row means, shown on hover behind the row's "?".
-  var PAD_OWN_HELP = "The DisplayPad shows this profile's buttons when the profile is active.";
-  var PAD_DESKTOP_HELP = "This profile has no DisplayPad buttons, so the DisplayPad shows Desktop's.";
-  var G703_HELP = "The G703 keeps its current settings when this profile is active.";
+  // The texts name each device by the name it has now, through the window's
+  // naming functions (api.names), which create takes.
+  var names = null;
+
+  // The rows of the devices that have no choice here, under the KB7's: the
+  // device's name, a dot, and what the row says, by kind.
+  var PAD_DESKTOP = "Uses Desktop's buttons";
+  var PAD_DESKTOP_NONE = "Uses Desktop's buttons (none yet)";
+  var PAD_OWN = "Uses this profile's buttons";
+  var G703_ROW = "Not affected";
+  var ROWS = { "own": PAD_OWN, "desktop": PAD_DESKTOP, "desktop-none": PAD_DESKTOP_NONE, "g703": G703_ROW };
+
+  // rowHelp is what a row means, shown on hover behind the row's "?"; def
+  // is the default profile's name.
+  function rowHelp(row, def) {
+    if (row.kind === "g703") {
+      return names.atStart("g703") + " keeps its current settings when this profile is active.";
+    }
+    if (row.kind === "own") {
+      return names.atStart("displaypad") + " shows this profile's buttons when the profile is active.";
+    }
+    return "This profile has no " + names.bare("displaypad") + " buttons, so " + names.inSentence("displaypad") + " shows " + def + "'s.";
+  }
+
+  // rowText is a row's line; def is the default profile's name.
+  function rowText(row, def) {
+    return names.bare(row.id) + " \u00b7 " + namedDesktop(ROWS[row.kind], def);
+  }
 
   // Draft logic: plain functions, no page involved.
 
@@ -82,19 +101,19 @@
   }
 
   // The rows of the devices that hold game profiles, each on a place of its
-  // own: texts 6 to 12 of docs/design/one-profile.md, as approved. device is
-  // the device's name as the window shows it, def the default profile's.
-  // No text names a device by itself.
-  function ownLine(device) {
-    return device + " \u00b7 Uses this profile's settings";
+  // own: texts 6 to 12 of docs/design/one-profile.md, as approved. id is
+  // the device's id, named by the name it has now (names); def is the
+  // default profile's name. No text names a device by itself.
+  function ownLine(id) {
+    return names.bare(id) + " \u00b7 Uses this profile's settings";
   }
 
-  function ownHelp(device) {
-    return "This profile is stored on the " + device + ". The " + device + " switches to it when the profile is active.";
+  function ownHelp(id) {
+    return "This profile is stored on " + names.inSentence(id) + ". " + names.atStart(id) + " switches to it when the profile is active.";
   }
 
-  function defaultHelp(device, def) {
-    return "This profile isn't stored on the " + device + ", so the " + device + " stays on " + def + ".";
+  function defaultHelp(id, def) {
+    return "This profile isn't stored on " + names.inSentence(id) + ", so " + names.inSentence(id) + " stays on " + def + ".";
   }
 
   // helpMark is the small "?" behind a row; the row's text carries the
@@ -115,28 +134,28 @@
     }
   }
 
-  function defaultLine(device, def) {
-    return device + " \u00b7 Uses " + def + "'s settings";
+  function defaultLine(id, def) {
+    return names.bare(id) + " \u00b7 Uses " + def + "'s settings";
   }
 
   function inUseLine(n, max) {
     return n + " of " + max + " profiles in use";
   }
 
-  function takeOffText(device) {
-    return "Take off the " + device;
+  function takeOffText(id) {
+    return "Take off " + names.inSentence(id);
   }
 
-  function putOnText(device) {
-    return "Put on the " + device;
+  function putOnText(id) {
+    return "Put on " + names.inSentence(id);
   }
 
-  function fullLine(device, max) {
-    return "The " + device + " holds " + max + " profiles and all " + max + " are in use. Take another game profile off the " + device + " first.";
+  function fullLine(id, max) {
+    return names.atStart(id) + " holds " + max + " profiles and all " + max + " are in use. Take another game profile off " + names.inSentence(id) + " first.";
   }
 
-  function takeOffQuestion(name, device, def) {
-    return "Take " + name + " off the " + device + "? Its settings for the " + device + " are kept in Commander. The " + device + " shows " + def + " while " + name + " is active.";
+  function takeOffQuestion(name, id, def) {
+    return "Take " + name + " off " + names.inSentence(id) + "? Its settings for " + names.inSentence(id) + " are kept in Commander. " + names.atStart(id) + " shows " + def + " while " + name + " is active.";
   }
 
   // placesOf are the devices of the gameProfile answer that hold game
@@ -197,26 +216,22 @@
   // "displaypad": its own buttons, the default profile's, or the default
   // profile's while it has none either ("Desktop" in the texts names the
   // default profile, namedDesktop).
-  var padRows = { "own": PAD_OWN, "desktop": PAD_DESKTOP, "desktop-none": PAD_DESKTOP_NONE };
-  var rowHelp = {};
-  rowHelp[PAD_OWN] = PAD_OWN_HELP;
-  rowHelp[PAD_DESKTOP] = PAD_DESKTOP_HELP;
-  rowHelp[PAD_DESKTOP_NONE] = PAD_DESKTOP_HELP;
-  rowHelp[G703_ROW] = G703_HELP;
+  var padRows = { "own": true, "desktop": true, "desktop-none": true };
 
-  // deviceRows are the plain rows under the KB7's: the DisplayPad's, for a
-  // game profile other than the default profile from the gameProfile answer's
-  // "displaypad" and for the default profile its own buttons (it always shows
-  // its own, layout.Pad.ShownFile), and the G703's for every game profile.
-  // listed(id) says whether the sidebar lists the device.
+  // deviceRows are the plain rows under the KB7's, each { id, kind }: the
+  // DisplayPad's, for a game profile other than the default profile from the
+  // gameProfile answer's "displaypad" and for the default profile its own
+  // buttons (it always shows its own, layout.Pad.ShownFile), and the G703's
+  // for every game profile. listed(id) says whether the sidebar lists the
+  // device.
   function deviceRows(res, desktop, listed) {
     var out = [];
     var pad = desktop ? "own" : res && res.displaypad;
     if (listed("displaypad") && padRows.hasOwnProperty(pad)) {
-      out.push(padRows[pad]);
+      out.push({ id: "displaypad", kind: pad });
     }
     if (listed("g703")) {
-      out.push(G703_ROW);
+      out.push({ id: "g703", kind: "g703" });
     }
     return out;
   }
@@ -587,6 +602,7 @@
 
   function create(api) {
     var el = api.el;
+    names = api.names;
 
     var ed = {
       id: null, // "desktop", the game's id, or "" for a new one; null before the first show
@@ -926,14 +942,16 @@
         r.p = p;
         var n = placeOf(ed.draft, p.id);
         var on = typeof n === "number";
-        var text = on ? ownLine(p.name) : defaultLine(p.name, deskName());
-        var at = text.indexOf(" \u00b7 ");
-        setText(r.name, text.slice(0, at));
-        setText(r.what, text.slice(at + 1));
-        setHelp(r.what, r.help, on ? ownHelp(p.name) : defaultHelp(p.name, deskName()));
+        // The line is the device's name, then the dot and what it says; a
+        // name may hold a dot of its own, so it is cut at the name's length.
+        var text = on ? ownLine(p.id) : defaultLine(p.id, deskName());
+        var name = names.bare(p.id);
+        setText(r.name, name);
+        setText(r.what, text.slice(name.length + 1));
+        setHelp(r.what, r.help, on ? ownHelp(p.id) : defaultHelp(p.id, deskName()));
         setText(r.count, inUseLine(inUse(p, on), p.max));
-        r.row.setAttribute("aria-label", p.name);
-        var act = on ? takeOffText(p.name) : putOnText(p.name);
+        r.row.setAttribute("aria-label", name);
+        var act = on ? takeOffText(p.id) : putOnText(p.id);
         if (r.act.textContent !== act) {
           r.act.textContent = act;
         }
@@ -944,7 +962,7 @@
           r.act.removeAttribute("aria-disabled");
         }
         r.edit.hidden = p.id !== "kb7" || !on || ed.id === "" || !made(n);
-        setText(r.full, choose && !on && ed.fullAt === p.id ? fullLine(p.name, p.max) : "");
+        setText(r.full, choose && !on && ed.fullAt === p.id ? fullLine(p.id, p.max) : "");
         return r.node;
       });
       var shape = list.map(function (p) {
@@ -984,7 +1002,7 @@
         return;
       }
       var p = r.p;
-      askDlg.open(takeOffQuestion(savedName(), p.name, deskName()), takeOffText(p.name), r.act, function () {
+      askDlg.open(takeOffQuestion(savedName(), p.id, deskName()), takeOffText(p.id), r.act, function () {
         if (ed.draft) {
           setPlace(ed.draft, p.id, null);
           changed();
@@ -998,18 +1016,20 @@
       var listed = typeof api.listed === "function" ? api.listed : function () {
         return false;
       };
+      // The default profile's name, for "Desktop" in the texts.
+      var def = namedDesktop("Desktop", deskName());
       var rows = deviceRows(ed.saved, ed.desktop, listed).map(function (row) {
-        return { text: namedDesktop(row, deskName()), help: namedDesktop(rowHelp[row] || "", deskName()) };
+        return { name: names.bare(row.id), text: rowText(row, def), help: rowHelp(row, def) };
       });
       devSec.node.hidden = holders === 0 && rows.length === 0;
       var shape = JSON.stringify(rows);
       if (shape !== otherShape) {
         otherShape = shape;
         otherRows.replaceChildren.apply(otherRows, rows.map(function (r) {
-          var at = r.text.indexOf(" \u00b7 ");
+          // The line is the device's name, then the dot and what it says.
           var row = el("div", "row gdevice");
-          row.appendChild(el("span", "gdevice-name", r.text.slice(0, at)));
-          var what = el("span", "gdevice-what", r.text.slice(at + 1));
+          row.appendChild(el("span", "gdevice-name", r.name));
+          var what = el("span", "gdevice-what", r.text.slice(r.name.length + 1));
           row.appendChild(what);
           if (r.help) {
             var mark = helpMark();

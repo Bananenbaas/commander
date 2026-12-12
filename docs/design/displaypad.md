@@ -251,13 +251,13 @@ The rules of the G703's Logitech LampArray Service hold unchanged
 - The "?" while it runs: This service also talks to the DisplayPad, so
   buttons and pictures can fail. Switching it off stops it and keeps it
   from starting with Windows. Windows asks for permission. You only need
-  it for Base Camp. Click to read more.
+  it for Base Camp. Select the ? to read more.
 - The "?" while it has taken the DisplayPad: Switching this service off
   stops it and keeps it from starting with Windows. Windows asks for
-  permission. You only need it for Base Camp. Click to read more.
+  permission. You only need it for Base Camp. Select the ? to read more.
 - The "?" while it is switched off: You only need this service for Base
   Camp. Switching it back on makes it start with Windows again. Windows
-  asks for permission. Click to read more.
+  asks for permission. Select the ? to read more.
 - Buttons: Switch the service off, Switch the service back on. They are the
   title and the accessible name of the power button (see below).
 - Name of the "?" button: About this service.

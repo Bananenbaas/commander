@@ -41,8 +41,8 @@ func TestRenameTexts(t *testing.T) {
 	}
 }
 
-// TestRenameIsWired: only a device module's page has Rename, under its
-// heading, which shows the device's name; the field takes at most the
+// TestRenameIsWired: every device's page has Rename, beside its heading,
+// which shows the device's name; the field takes at most the
 // names Commander keeps, and Use the product name shows only for a device
 // with a name of its own.
 func TestRenameIsWired(t *testing.T) {
@@ -63,10 +63,15 @@ func TestRenameIsWired(t *testing.T) {
 	if want := fmt.Sprintf("var MAX_NAME = %d;", module.MaxName); !strings.Contains(app, want) {
 		t.Errorf("app.js lacks %q: the field takes other names than Commander keeps", want)
 	}
-	if !strings.Contains(strings.ReplaceAll(app, "\r\n", "\n"), "if (moduleOf(\"g703\")) {\n      out.push(renameRow(\"g703\"));") {
+	lf := strings.ReplaceAll(app, "\r\n", "\n")
+	if !strings.Contains(lf, "if (moduleOf(\"g703\")) {\n      out.push(renameRow(\"g703\"));") {
 		t.Error("the G703's page has no Rename")
 	}
-	if n := strings.Count(app, "renameRow("); n != 3 {
-		t.Errorf("renameRow appears %d times, want 3: its function and its two uses, on a device module's page and on the G703's", n)
+	// The KB7's page has the same Rename, beside its heading as the G703's.
+	if !strings.Contains(lf, "var out = head(deviceName(\"kb7\"), \"Turtle Beach Command Series \\u00b7 touchscreen, per-key lighting, volume mixer\");\n    if (moduleOf(\"kb7\")) {\n      out.push(renameRow(\"kb7\"));\n    }\n    out = besideHead(out);") {
+		t.Error("the KB7's page has no Rename beside its heading")
+	}
+	if n := strings.Count(app, "renameRow("); n != 4 {
+		t.Errorf("renameRow appears %d times, want 4: its function and its uses, on a device module's page, the G703's and the KB7's", n)
 	}
 }

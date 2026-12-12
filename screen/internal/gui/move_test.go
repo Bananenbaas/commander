@@ -17,8 +17,12 @@ var moveTexts = []string{
 	"Device", "Game profile",
 	"Copy", "Move", "Cancel",
 	"Drag a button to another place, or onto a game profile to move it there. Hold Ctrl to copy.",
-	"The KB7's label is not shown on the DisplayPad.",
 }
+
+// labelLeft is the line after a button went from the KB7 to the DisplayPad
+// without its label: both devices by the names they have now
+// (docs/UI-TEXT.md, "A device's name in a text").
+const labelLeft = `return names.possessiveAtStart("kb7") + " label is not shown on " + names.inSentence("displaypad") + ".";`
 
 func TestMoveAndCopyTexts(t *testing.T) {
 	js := page(t, "buttons.js")
@@ -39,6 +43,9 @@ func TestMoveAndCopyTexts(t *testing.T) {
 	}
 	for _, s := range moveTexts {
 		allowed[s] = true
+	}
+	if got := strings.Count(js, labelLeft); got != 1 {
+		t.Errorf("buttons.js has %s %d times, want 1", labelLeft, got)
 	}
 	from, to := "// Moving and copying to another game profile or device.", "// Loading and saving"
 	a, b := strings.Index(js, from), strings.Index(js, to)
@@ -66,7 +73,7 @@ func TestMoveAndCopyIsWired(t *testing.T) {
 		"ed.draft = copy(held.buttons);",
 		`e.dataTransfer.effectAllowed = "copyMove";`,
 		`place(e.ctrlKey ? "copy" : "move", ed.page, from, dev.id, profile);`,
-		`var flash = res.labelDropped ? LABEL_LEFT : "";`,
+		`var flash = res.labelDropped ? labelLeft() : "";`,
 		"api.onPlaced(profile)",
 		"dropOn: dropOn,",
 		"dlg.showModal();",

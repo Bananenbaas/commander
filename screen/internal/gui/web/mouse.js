@@ -14,6 +14,19 @@
   // The device's id: the name of its tab row, and its id in the calls.
   var DEVICE = "g703";
 
+  // The texts name the mouse by the name it has now: the is its name inside
+  // a sentence, The at its start, from the window's naming functions
+  // (api.names), which createMouse takes.
+  var names = null;
+
+  function the() {
+    return names.inSentence(DEVICE);
+  }
+
+  function The() {
+    return names.atStart(DEVICE);
+  }
+
   // The texts of the page, as decided in docs/design/g703.md.
   var LEAD = "Logitech G703 LIGHTSPEED \u00b7 wireless mouse";
   var TABS = [
@@ -41,7 +54,9 @@
   var STOP = "Stop";
   var PRESS = "Press the key or combination";
   var CHORD = "Choose one key, with Ctrl, Shift, Alt or Win if you like.";
-  var NO_STORE = "This key can't be stored in the G703.";
+  function noStore() {
+    return "This key can't be stored in " + the() + ".";
+  }
   var OTHER = "Set outside Commander";
   var DPI_LEVELS = "DPI levels";
   var DEFAULT_DPI = "Default DPI";
@@ -66,7 +81,9 @@
   // the mouse lies still, as approved in docs/design/g703-lighting.md.
   var IN_USE = "In use";
   var STILL = "While lying still";
-  var STILL_NOTE = "When the G703 lies still, it switches to this lighting. When you move it, the lighting in use comes back. The G703 keeps the times itself, so they also work without Commander.";
+  function stillNote() {
+    return "When " + the() + " lies still, it switches to this lighting. When you move it, the lighting in use comes back. " + The() + " keeps the times itself, so they also work without Commander.";
+  }
   var STILL_KINDS = [
     { kind: "dimmed", label: "Dimmed" },
     { kind: "own", label: "Separate lighting" },
@@ -92,28 +109,59 @@
   // The effects as tiles, in the order the KB7's Lighting tab has them:
   // One color first, Off last.
   var TILE_ORDER = ["color", "cycle", "breathing", "off"];
-  var DYNAMIC_LIGHTING = "While Windows Dynamic Lighting is on, it controls the lighting of the G703 instead. It is in the Windows settings under Personalization.";
+  function dynamicLighting() {
+    return "While Windows Dynamic Lighting is on, it controls the lighting of " + the() + " instead. It is in the Windows settings under Personalization.";
+  }
   var CYCLE_SLOW = 20; // seconds per color cycle at the slow end of the slider
   var CYCLE_FAST = 1;
   var BREATH_SLOW = 10; // seconds per breath at the slow end of the slider
   var BREATH_FAST = 1;
-  var SAVED = "Saved to the G703. It works without Commander, on any PC.";
-  var GHUB = "G HUB is running and controls the G703. Close G HUB to use the G703 here.";
-  var NOT_FOUND = "G703 not connected. Switch it on, or plug in its receiver.";
-  var UNREADABLE = "Could not read the profile in the G703. Restore the default settings to use it here.";
-  var CHANGED = "The G703 was changed outside Commander since you opened it. Its current settings are shown.";
-  var READ_BACK = "Could not save. The G703 did not accept the changes. Nothing has been changed.";
-  var NO_DEFAULTS = "Commander saves the default settings the first time it saves to the G703.";
-  var DEFAULTS = "Default settings: the G703 as it was before using Commander.";
+  function savedText() {
+    return "Saved to " + the() + ". It works without Commander, on any PC.";
+  }
+
+  function ghubText() {
+    return "G HUB is running and controls " + the() + ". Close G HUB to use " + the() + " here.";
+  }
+
+  function notFound() {
+    return names.bare(DEVICE) + " not connected. Switch it on, or plug in its receiver.";
+  }
+
+  function unreadable() {
+    return "Could not read the profile in " + the() + ". Restore the default settings to use it here.";
+  }
+
+  function changedText() {
+    return The() + " was changed outside Commander since you opened it. Its current settings are shown.";
+  }
+
+  function readBack() {
+    return "Could not save. " + The() + " did not accept the changes. Nothing has been changed.";
+  }
+
+  function noDefaults() {
+    return "Commander saves the default settings the first time it saves to " + the() + ".";
+  }
+
+  function defaultsText() {
+    return "Default settings: " + the() + " as it was before using Commander.";
+  }
   var RESTORE = "Restore default settings";
   // The question before restoring: its first sentence is the dialog's
   // title, the one after it its body.
-  var ASK = "Restore the default settings of the G703?";
+  function askText() {
+    return "Restore the default settings of " + the() + "?";
+  }
   var ASK_MORE = "The buttons, lighting and pointer settings go back to how they were before using Commander.";
-  var RESTORED = "The G703 has been restored to its default settings.";
+  function restoredText() {
+    return The() + " has been restored to its default settings.";
+  }
 
   // The leads of an error, as the other pages word them.
-  var LEAD_READ = "Could not read the G703";
+  function leadRead() {
+    return "Could not read " + the();
+  }
   var LEAD_SAVE = "Could not save";
   var LEAD_RESTORE = "Could not restore the default settings";
 
@@ -165,7 +213,7 @@
       return { error: CHORD };
     }
     if (MEDIA.indexOf(others[0]) >= 0) {
-      return { error: NO_STORE };
+      return { error: noStore() };
     }
     out.key = others[0];
     return out;
@@ -454,18 +502,18 @@
   function refusalLine(code, error, lead) {
     switch (code) {
       case "notFound":
-        return NOT_FOUND;
+        return notFound();
       case "ghub":
-        return GHUB;
+        return ghubText();
       case "changed":
-        return CHANGED;
+        return changedText();
       case "unreadable":
-        return UNREADABLE;
+        return unreadable();
       case "noDefaults":
-        return NO_DEFAULTS;
+        return noDefaults();
       case "readBack":
         if (lead === LEAD_SAVE || !lead) {
-          return READ_BACK;
+          return readBack();
         }
     }
     return str(error) || (lead || LEAD_SAVE) + ".";
@@ -488,7 +536,7 @@
   function savedLine(info) {
     var d = info && info.defaults;
     if (!d || !d.exists) {
-      return NO_DEFAULTS;
+      return noDefaults();
     }
     var date = dateLine(d.taken);
     return date ? "Saved " + date : "";
@@ -553,6 +601,7 @@
 
   function createMouse(api) {
     var el = api.el;
+    names = api.names;
     var keys = api.keys || null;
 
     var pg = {
@@ -597,7 +646,7 @@
     banner.setAttribute("role", "alert");
     var bannerText = el("p", "");
     banner.appendChild(bannerText);
-    var absent = el("p", "pline", NOT_FOUND);
+    var absent = el("p", "pline", "");
     var status = el("p", "note");
     status.setAttribute("aria-live", "polite");
 
@@ -1457,7 +1506,7 @@
         lab.htmlFor = s.id;
         ctl.appendChild(fieldOf(lab, s));
       });
-      ctl.appendChild(el("p", "note", STILL_NOTE));
+      ctl.appendChild(el("p", "note", stillNote()));
       box.appendChild(ctl);
       return box;
     }
@@ -1536,7 +1585,7 @@
         dock.appendChild(idleCard());
       }
       out.push(dock);
-      out.push(el("p", "note", DYNAMIC_LIGHTING));
+      out.push(el("p", "note", dynamicLighting()));
 
       var work = el("div", "mpwork");
       out.forEach(function (n) {
@@ -1672,7 +1721,7 @@
       var sec = el("section", "section");
       sec.appendChild(el("h2", "", label(TABS, "id", "defaults")));
       var card = el("div", "card");
-      add(card, el("p", "pline", DEFAULTS), el("p", "pline", savedLine(pg.info)));
+      add(card, el("p", "pline", defaultsText()), el("p", "pline", savedLine(pg.info)));
       sec.appendChild(card);
       box.appendChild(sec);
 
@@ -1709,7 +1758,7 @@
           focusKey("mp:restore");
         });
       }
-      askDlg.open(ASK, RESTORE, back, function () {
+      askDlg.open(askText(), RESTORE, back, function () {
         restore();
       }, ASK_MORE);
     }
@@ -1738,11 +1787,12 @@
         kids.push(el("p", "note error", pg.loadError));
       }
       if (pg.info && !found()) {
+        setText(absent, notFound());
         kids.push(absent);
       } else if (pg.info) {
         var p = profile();
         if (ghub() || !p) {
-          setText(bannerText, ghub() ? GHUB : UNREADABLE);
+          setText(bannerText, ghub() ? ghubText() : unreadable());
           kids.push(banner);
         }
         if (!p) {
@@ -1837,7 +1887,7 @@
         pg.running = "";
         res = res && typeof res === "object" ? res : {};
         if (res.ok === false) {
-          pg.loadError = api.plainError(LEAD_READ, str(res.error) || "Commander did not say why");
+          pg.loadError = api.plainError(leadRead(), str(res.error) || "Commander did not say why");
         } else {
           pg.loadError = "";
           // A change made while the mouse was read stays.
@@ -1850,7 +1900,7 @@
           return;
         }
         pg.running = "";
-        pg.loadError = api.plainError(LEAD_READ, err);
+        pg.loadError = api.plainError(leadRead(), err);
         draw();
         tell();
       });
@@ -1897,7 +1947,7 @@
         return Promise.resolve(false);
       }
       stopRecording();
-      var saved = SAVED;
+      var saved = savedText();
       pg.gen += 1;
       pg.running = "save";
       pg.note = "";
@@ -1957,7 +2007,7 @@
         if (res.ok) {
           // Restoring drops a draft.
           take(res.mouse, false);
-          pg.note = RESTORED;
+          pg.note = restoredText();
         } else {
           refused(res, LEAD_RESTORE);
         }

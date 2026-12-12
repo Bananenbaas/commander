@@ -670,7 +670,7 @@ The texts, 2026-12-01:
   became "your Commander settings" and "factory layout" became "factory
   settings". The buttons are "Restore default settings", "Restore Commander
   settings" (on the tab, in the notice and in the tray menu), "Keep the KB7
-  as it is" and "Save the KB7 as it is now as its default settings"; the
+  as it is" and "Save as default settings"; the
   button of a question that changes nothing is "Cancel".
 - The tab opens with "Default settings: the KB7 as it was before using
   Commander." The status at rest is "KB7 on default settings", and the
