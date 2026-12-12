@@ -65,3 +65,44 @@ func TestStaticLinesFollowARename(t *testing.T) {
 		}
 	}
 }
+
+// TestCapitalKeepsAGivenName: the one rule that starts a line of
+// Commander's with a capital letter leaves a line alone that starts with
+// the whole name a user gave a device ("keys not connected"), so the
+// sidebar's foot, a popover and the Defaults tab show the name as typed and
+// a screen reader hears the state after the row's name once. A name that is
+// only the start of a word ("Key" before "Keys") does not count. The
+// Defaults tab uses the window's rule, not a copy.
+func TestCapitalKeepsAGivenName(t *testing.T) {
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"  function capital(s) {\n    if (!s || startsWithGivenName(s)) {\n      return s;\n    }\n    return s.charAt(0).toUpperCase() + s.slice(1);\n  }",
+		`var ids = ["kb7"].concat(mods.map(function (m) {`,
+		`return n.given && s.indexOf(n.name) === 0 && !/[\p{L}\p{N}]/u.test(s.charAt(n.name.length));`,
+		"names: NAMES, capital: capital,",
+		// The lines from Go that go through it.
+		"text = capital(str(st.status));",
+		"var status = capital(str(st.status));",
+		"var reason = capital(str(st.error));",
+		"text = capital(error);",
+		"var why = capital(plainText(str(kb.saveError)).trim());",
+		// The reason after a lead, as api.sentences and plainError join them.
+		"      b = capital(b);",
+		// The row's name is stripped from the first line for a screen reader.
+		"if (line.indexOf(name + \" \") === 0) {",
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	if n := strings.Count(app, "toUpperCase()"); n != 1 {
+		t.Errorf("app.js capitalizes in %d places, want 1: capital", n)
+	}
+	defs := page(t, "defaults.js")
+	if strings.Contains(defs, "function capital(") || strings.Contains(defs, "toUpperCase()") {
+		t.Error("defaults.js capitalizes by a rule of its own")
+	}
+	if !strings.Contains(defs, "var capital = api.capital;") {
+		t.Error("defaults.js does not use the window's capital")
+	}
+}

@@ -217,8 +217,33 @@
     return typeof v === "string" ? v : "";
   }
 
+  // capital starts a line of Commander's with a capital letter: Go writes
+  // its errors in lower case, and the phase names are lower case too. A
+  // line that starts with the name a user gave a device ("keys not
+  // connected") keeps the name as it was typed. The pages get it as
+  // api.capital.
   function capital(s) {
-    return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+    if (!s || startsWithGivenName(s)) {
+      return s;
+    }
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
+  // startsWithGivenName says whether s starts with the whole name a user
+  // gave one of the devices: the name, then the end of the line or a
+  // character that is no letter or digit ("Key" does not start "Keys").
+  function startsWithGivenName(s) {
+    var mods = app.state && Array.isArray(app.state.modules) ? app.state.modules : [];
+    var ids = ["kb7"].concat(mods.map(function (m) {
+      return m && typeof m === "object" ? str(m.id) : "";
+    }));
+    return ids.some(function (id) {
+      if (!id) {
+        return false;
+      }
+      var n = naming(id);
+      return n.given && s.indexOf(n.name) === 0 && !/[\p{L}\p{N}]/u.test(s.charAt(n.name.length));
+    });
   }
 
   // profiles are the KB7 profiles by slot, as the keyboard has them.
@@ -435,8 +460,10 @@
   // lead with a full stop, then the reason with its first letter capitalized
   // and one full stop. A closing ":", ";" or "," of the reason is dropped. Only
   // a first word made of lowercase letters is capitalized, so a name, a path,
-  // an identifier, a number or a quote at the start keeps its case. The pages
-  // get it as api.sentences. It is the same rule as sentence.Join in Go.
+  // an identifier, a number or a quote at the start keeps its case, and so
+  // does the name a user gave a device ("keys is not available"). The pages
+  // get it as api.sentences. It is the rule of sentence.Join in Go, whose
+  // reasons never carry a device's name.
   function sentences(lead, reason) {
     var a = String(lead).trim();
     if (!/[.!?]$/.test(a)) {
@@ -447,7 +474,7 @@
       return a;
     }
     if (/^\p{Ll}+$/u.test(b.split(/\s+/)[0].replace(/[:,]$/, ""))) {
-      b = b.charAt(0).toUpperCase() + b.slice(1);
+      b = capital(b);
     }
     if (!/[.!?]$/.test(b)) {
       b += ".";
@@ -4297,7 +4324,7 @@
   }
   if (window.CommanderDefaults) {
     defaultsTab =window.CommanderDefaults.create({
-      call: call, el: el, plainError: plainError, sentences: sentences, names: NAMES,
+      call: call, el: el, plainError: plainError, sentences: sentences, names: NAMES, capital: capital,
       state: function () {
         return app.state;
       },

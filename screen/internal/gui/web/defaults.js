@@ -153,11 +153,6 @@
     return kind === "asis" ? notInUse() : onDefaults();
   }
 
-  // capital starts a line of Commander's with a capital letter.
-  function capital(s) {
-    return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-  }
-
   var logic = {
     savedLine: savedLine,
     kindLine: kindLine,
@@ -188,6 +183,9 @@
   function createDefaults(api) {
     var el = api.el;
     names = api.names;
+    // capital starts a line of Commander's with a capital letter, by the
+    // window's one rule: a name a user gave stays as typed.
+    var capital = api.capital;
 
     var sd = {
       info: null, // the answer of the defaults call
