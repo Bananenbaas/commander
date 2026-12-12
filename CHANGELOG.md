@@ -97,8 +97,19 @@ and the project uses [Semantic Versioning](https://semver.org/).
   commander.work, without the query string or the part after `#`, and not
   when the browser asks not to be tracked. The footer then says so. Without
   the variables the site is as before.
+- The KB7 can be given its own name, as the G703 and the DisplayPad can:
+  Rename beside the heading of its page, with the same field, buttons and
+  limit of 32 characters. The name shows as the page's heading and in the
+  sidebar, and "Use the product name" goes back to "KB7".
 
 ### Changed
+- A device's name in a sentence: the product's name keeps "the" ("The KB7
+  isn't responding.", "the KB7's screen"), a name the user gave stands as
+  it was typed, without "the" ("My board isn't responding.", "My board's
+  screen"). This holds for the KB7, the G703 and the DisplayPad, so a
+  renamed G703 or DisplayPad no longer reads "the Stream pad". So far in
+  the dialog and the notice of a save that did not reach the KB7, and in
+  the notices about a device's Windows service.
 - The question before an update ("Update Commander from ... to ...?") asks
   with the buttons Update and Cancel, and Cancel is the default.
 - Texts: "A wave needs at least 2 colors." in place of "A wave needs two

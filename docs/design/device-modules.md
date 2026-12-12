@@ -804,6 +804,29 @@ Known limits:
 - The golden file did not change. `activeGame` is left out of the
   comparison, like `modules`, and has tests of its own.
 
+### Names in texts (2026-12-12)
+
+Decision 6 holds for the KB7 too, and the name shows in the texts:
+
+- **Rename on the KB7's page.** The KB7's page has Rename beside its
+  heading, as the G703's and the DisplayPad's pages have, from the same
+  `renameRow`: the field Name, at most 32 characters, Save, Cancel and Use
+  the product name. Its heading and its row in the sidebar show the name;
+  the product's line under the heading stays.
+- **The state.** The KB7's entry of `devices`, its offer in "Follow the
+  profile of" and its row of places take the name from the registry
+  (`Service.deviceName`), no longer a fixed "KB7". Every entry of `devices`
+  carries `renamed` when the name is one the user gave.
+- **How a text names a device** (`docs/UI-TEXT.md`, "A device's name in a
+  text"): the product's name keeps "the", a name the user gave stands
+  bare, as typed. `module.DeviceName` (`Registry.DeviceName`) gives the
+  four places a text puts a name: `Bare`, `InSentence`, `AtStart` and
+  `Possessive` (and `PossessiveAtStart`). The window has the same in
+  `app.js`, by device id, handed to the pages as `api.names`. So far the
+  texts of a save that did not reach the KB7 and the notices about a
+  device's Windows service use them; the other texts that name a device
+  follow in later steps.
+
 ## Phase 3: design (2026-12-05)
 
 Status: approved on 2026-12-05 with the texts below. Steps 1 to 5 of the
