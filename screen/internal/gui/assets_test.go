@@ -935,9 +935,8 @@ func TestMousePageIsRouted(t *testing.T) {
 		"window.CommanderMouse.create(",
 		`"Could not load the G703 page."`,
 		// The mouse's name: the one given to it, else the product's.
-		`return (m && str(m.name)) || "G703";`,
-		"label: mouseName()",
-		`var out = head(mouseName(), mousePg ? mousePg.lead() : "");`,
+		`label: deviceName("g703")`,
+		`var out = head(deviceName("g703"), mousePg ? mousePg.lead() : "");`,
 		"mousePg.stopRecording()",
 		"mousePg.refresh()",
 		"setWork: setMouseWork",
@@ -1370,9 +1369,9 @@ func TestMouseServiceNotice(t *testing.T) {
 			t.Errorf("mouse.js still has %s: a notice of its own", bad)
 		}
 	}
-	// The page gets the state, for the name the user gave the G703.
+	// The page gets the naming functions and the state, for the name the user gave the G703.
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	if !strings.Contains(app, "tabBar: tabBar, setWork: setMouseWork, keys: window.CommanderKeys,\n      state: function () {\n        return app.state;\n      }") {
+	if !strings.Contains(app, "tabBar: tabBar, setWork: setMouseWork, keys: window.CommanderKeys,\n      names: NAMES,\n      state: function () {\n        return app.state;\n      }") {
 		t.Error("app.js does not hand the G703's page the state")
 	}
 }

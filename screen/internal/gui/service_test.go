@@ -119,9 +119,13 @@ func TestServiceNoticeTexts(t *testing.T) {
 	for _, want := range []string{
 		`text = text.split("{phrase}").join(dev.phrase);`,
 		`return sv.name ? text.split("{service}").join(sv.name) : text.split(" ({service})").join("");`,
-		// The name the user gave the device.
-		`if (m && m.id === device) {`,
-		`return !name || name === dev.product ? text : text.split(dev.product).join(name);`,
+		// The name the user gave the device, in the form the window's naming
+		// functions give: "the G703's" or "My mouse's".
+		`var names = api.names;`,
+		`var form = new RegExp("\\b(?:(The|the) )?" + p + "('s)?(?![\\w])", "g");`,
+		`return names.bare(device) + (poss || "");`,
+		`return poss ? names.possessiveAtStart(device) : names.atStart(device);`,
+		`return poss ? names.possessive(device) : names.inSentence(device);`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("service.js lacks %s", want)

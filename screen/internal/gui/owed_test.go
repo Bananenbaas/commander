@@ -14,10 +14,10 @@ import (
 func TestOwedSaveTexts(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"function saveFailLead(device) {\n    return \"Could not save to the \" + device;\n  }",
-		`return saveFailLead(device) + ". " + why + " Your changes are kept in Commander and go to the " + device + " when it responds again.";`,
-		`return "The " + device + " isn't responding.";`,
-		`return "Not sent to the " + device + " yet. It goes there when the " + device + " responds again.";`,
+		"function saveFailLead(id) {\n    return \"Could not save to \" + deviceInSentence(id);\n  }",
+		`return saveFailLead(id) + ". " + why + " Your changes are kept in Commander and go to " + deviceInSentence(id) + " when it responds again.";`,
+		`return deviceAtStart(id) + " isn't responding.";`,
+		`return "Not sent to " + deviceInSentence(id) + " yet. It goes there when " + deviceInSentence(id) + " responds again.";`,
 		`var TRY_AGAIN = "Try again";`,
 		`var CLOSE = "Close";`,
 		`var SAVE_FAIL_ADVICE = "Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in.";`,
@@ -26,12 +26,11 @@ func TestOwedSaveTexts(t *testing.T) {
 		"workBox.appendChild(workFail);\n  workBox.appendChild(workAdvice);",
 		"workAdvice.hidden = !fail;",
 		`workBox.setAttribute("aria-describedby", fail ? workAdvice.id : workLine.text.id);`,
-		// The device's name is the KB7's entry among the state's devices.
-		"function kb7Name() {\n    var d = device(\"kb7\");\n    return (d && str(d.name)) || \"KB7\";\n  }",
-		"var text = saveFailText(kb7Name(), failWhy());",
-		"return noAnswerText(kb7Name());",
-		"var line = owedLine(kb7Name());",
-		"var lead = saveFailLead(kb7Name());",
+		// The device's name comes from the naming functions, by the KB7's id.
+		"var text = saveFailText(\"kb7\", failWhy());",
+		"return noAnswerText(\"kb7\");",
+		"var line = owedLine(\"kb7\");",
+		"var lead = saveFailLead(\"kb7\");",
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
@@ -42,7 +41,7 @@ func TestOwedSaveTexts(t *testing.T) {
 	for _, lit := range jsStrings(t, "app.js", app) {
 		count[lit]++
 	}
-	for _, text := range []string{"Try again", "Close", "Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in.", " isn't responding.", " yet. It goes there when the ", " Your changes are kept in Commander and go to the "} {
+	for _, text := range []string{"Try again", "Close", "Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in.", " isn't responding.", " yet. It goes there when ", " Your changes are kept in Commander and go to "} {
 		if count[text] != 1 {
 			t.Errorf("app.js says %q %d times, want once", text, count[text])
 		}
@@ -52,7 +51,7 @@ func TestOwedSaveTexts(t *testing.T) {
 			continue
 		}
 		src := page(t, name)
-		for _, text := range []string{"Your changes are kept in Commander and go to the", " yet. It goes there when the "} {
+		for _, text := range []string{"Your changes are kept in Commander and go to", " yet. It goes there when "} {
 			if strings.Contains(src, text) {
 				t.Errorf("%s says %q as well", name, text)
 			}
@@ -79,7 +78,7 @@ func TestOwedSaveDialogWiring(t *testing.T) {
 		"(fail ? workTry : workBox).focus();",
 		`workBox.setAttribute("aria-labelledby", fail ? workFail.id : workTitle.id);`,
 		// The middle sentence.
-		"if (kb.noAnswer || !why) {\n      return noAnswerText(kb7Name());\n    }",
+		"if (kb.noAnswer || !why) {\n      return noAnswerText(\"kb7\");\n    }",
 		"var why = capital(plainText(str(kb.saveError)).trim());",
 		// Try again: the tray's request, then the dialog waits for its work.
 		`workTry.addEventListener("click", tryAgain);`,

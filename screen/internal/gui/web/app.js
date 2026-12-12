@@ -466,11 +466,65 @@
     return String(err && err.message ? err.message : err).replace(/^([A-Za-z_]+: )+/, "");
   }
 
-  // kb7Name is the KB7's name as the sidebar's devices give it.
-  function kb7Name() {
-    var d = device("kb7");
-    return (d && str(d.name)) || "KB7";
+  // A device's name in a text (docs/UI-TEXT.md, "A device's name in a
+  // text"), the same rule as module.DeviceName in Go. The product's name
+  // keeps its article: "The KB7 isn't responding.", "Saved to the KB7.",
+  // "the KB7's screen". A name the user gave stands bare, exactly as typed:
+  // "My board isn't responding.", "Saved to My board.", "My board's
+  // screen". Every text that names a device takes the name from these, by
+  // the device's id; the pages get them as api.names.
+
+  // naming is the device's name and whether the user gave it: from the
+  // modules, which a rename's answer brings up to date at once, else from
+  // the sidebar's devices. A device the state has in neither shows nowhere,
+  // so its id stands in.
+  function naming(id) {
+    var d = moduleOf(id) || device(id);
+    if (d && str(d.name)) {
+      return { name: str(d.name), given: d.renamed === true };
+    }
+    return { name: str(id), given: false };
   }
+
+  // deviceName is the name alone, for a heading or a label without an
+  // article: "KB7", "KB7 not responding", "My board not responding".
+  function deviceName(id) {
+    return naming(id).name;
+  }
+
+  // deviceInSentence is the name inside a sentence: "the KB7", "My board".
+  function deviceInSentence(id) {
+    var n = naming(id);
+    return n.given ? n.name : "the " + n.name;
+  }
+
+  // deviceAtStart is the name at the start of a sentence: "The KB7", "My
+  // board". A given name keeps its case.
+  function deviceAtStart(id) {
+    var n = naming(id);
+    return n.given ? n.name : "The " + n.name;
+  }
+
+  // devicePossessive is the name owning something inside a sentence: "the
+  // KB7's", "My board's". Always "'s", also after an s.
+  function devicePossessive(id) {
+    return deviceInSentence(id) + "'s";
+  }
+
+  // devicePossessiveAtStart is devicePossessive at the start of a sentence:
+  // "The KB7's", "My board's".
+  function devicePossessiveAtStart(id) {
+    return deviceAtStart(id) + "'s";
+  }
+
+  // NAMES are the functions above, as the pages get them.
+  var NAMES = {
+    bare: deviceName,
+    inSentence: deviceInSentence,
+    atStart: deviceAtStart,
+    possessive: devicePossessive,
+    possessiveAtStart: devicePossessiveAtStart
+  };
 
   // leads are the words in front of an error, per control.
   var leads = {
@@ -652,23 +706,24 @@
   // Commander writes the save by itself once the KB7 answers, and the KB7's
   // page says it is not there yet until then.
 
-  // The texts of a save that did not reach the KB7. device is the KB7's name
-  // as the window shows it, why the middle sentence: noAnswerText, or the
-  // plain error. No text names the device by itself.
-  function saveFailLead(device) {
-    return "Could not save to the " + device;
+  // The texts of a save that did not reach the KB7. id is the device's id,
+  // whose name the texts take from api.names' functions, why the middle
+  // sentence: noAnswerText, or the plain error. No text names the device by
+  // itself.
+  function saveFailLead(id) {
+    return "Could not save to " + deviceInSentence(id);
   }
 
-  function saveFailText(device, why) {
-    return saveFailLead(device) + ". " + why + " Your changes are kept in Commander and go to the " + device + " when it responds again.";
+  function saveFailText(id, why) {
+    return saveFailLead(id) + ". " + why + " Your changes are kept in Commander and go to " + deviceInSentence(id) + " when it responds again.";
   }
 
-  function noAnswerText(device) {
-    return "The " + device + " isn't responding.";
+  function noAnswerText(id) {
+    return deviceAtStart(id) + " isn't responding.";
   }
 
-  function owedLine(device) {
-    return "Not sent to the " + device + " yet. It goes there when the " + device + " responds again.";
+  function owedLine(id) {
+    return "Not sent to " + deviceInSentence(id) + " yet. It goes there when " + deviceInSentence(id) + " responds again.";
   }
 
   var TRY_AGAIN = "Try again";
@@ -832,7 +887,7 @@
     var kb = keyboard();
     var why = capital(plainText(str(kb.saveError)).trim());
     if (kb.noAnswer || !why) {
-      return noAnswerText(kb7Name());
+      return noAnswerText("kb7");
     }
     return /[.!?]$/.test(why) ? why : why + ".";
   }
@@ -849,7 +904,7 @@
     workAdvice.hidden = !fail;
     workActs.hidden = !fail;
     if (fail) {
-      var text = saveFailText(kb7Name(), failWhy());
+      var text = saveFailText("kb7", failWhy());
       if (workFail.textContent !== text) {
         workFail.textContent = text;
       }
@@ -2045,7 +2100,7 @@
       out.push({ ed: game, tab: "", panel: null, label: "Game profile" });
     }
     if (mousePg) {
-      out.push({ ed: mousePg, tab: "", panel: null, label: mouseName() });
+      out.push({ ed: mousePg, tab: "", panel: null, label: deviceName("g703") });
     }
     Object.keys(modulePgs).forEach(function (id) {
       var m = moduleOf(id);
@@ -2441,7 +2496,7 @@
       return;
     }
     var m = mark();
-    var lead = saveFailLead(kb7Name());
+    var lead = saveFailLead("kb7");
     app.owedRunning = true;
     app.owedError = "";
     render();
@@ -2484,7 +2539,7 @@
       return false;
     }
     // Only a real change, so the notice is not announced on every redraw.
-    var line = owedLine(kb7Name());
+    var line = owedLine("kb7");
     if (owedText.textContent !== line) {
       owedText.textContent = line;
     }
@@ -2829,18 +2884,11 @@
     return bar;
   }
 
-  // mouseName is the G703's name: the one the user gave it, else the
-  // product's.
-  function mouseName() {
-    var m = moduleOf("g703");
-    return (m && str(m.name)) || "G703";
-  }
-
   // mousePage is the G703's page: its heading with the mouse's name and
   // the line the page gives, Rename as on every device module's page, then
   // the page.
   function mousePage() {
-    var out = head(mouseName(), mousePg ? mousePg.lead() : "");
+    var out = head(deviceName("g703"), mousePg ? mousePg.lead() : "");
     if (!mousePg) {
       out.push(el("p", "note error", "Could not load the G703 page."));
       return out;
@@ -2886,6 +2934,7 @@
     return {
       call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
       tabBar: tabBar, whenSaved: whenSaved, buttons: window.CommanderButtons || null,
+      names: NAMES,
       state: function () {
         return app.state;
       },
@@ -4184,6 +4233,7 @@
     mousePg = window.CommanderMouse.create({
       call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
       tabBar: tabBar, setWork: setMouseWork, keys: window.CommanderKeys,
+      names: NAMES,
       state: function () {
         return app.state;
       }
