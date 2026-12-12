@@ -343,9 +343,12 @@ func TestHeldMessage(t *testing.T) {
 		fmt.Errorf("already running for another folder: %w", runlock.ErrUserHeld),
 	} {
 		msg, ok := heldMessage(err)
-		if !ok || !strings.HasPrefix(msg, "Commander is already running") {
+		if !ok || !strings.HasPrefix(msg, "Commander is already running for ") || strings.Contains(msg, "\n") {
 			t.Errorf("heldMessage(%v) = %q, %v", err, msg, ok)
 		}
+	}
+	if msg, _ := heldMessage(runlock.ErrUserHeld); msg != "Commander is already running for another configuration folder. Only one Commander can run at a time." {
+		t.Errorf("heldMessage(ErrUserHeld) = %q", msg)
 	}
 	if _, ok := heldMessage(errors.New(`D:\cfg is not a folder`)); ok {
 		t.Error("heldMessage took an unrelated error")

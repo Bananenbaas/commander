@@ -203,7 +203,7 @@ func heldMessage(err error) (msg string, ok bool) {
 	case errors.Is(err, runlock.ErrHeld):
 		return "Commander is already running for this configuration folder.", true
 	case errors.Is(err, runlock.ErrUserHeld):
-		return "Commander is already running.\n\nCommander or kb7screen run already runs for another configuration folder, and only one of them can use the keyboard.", true
+		return "Commander is already running for another configuration folder. Only one Commander can run at a time.", true
 	}
 	return "", false
 }
