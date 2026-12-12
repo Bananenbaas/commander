@@ -81,7 +81,7 @@ func (f *fakeTray) lastTip() string { return f.tips[len(f.tips)-1] }
 // of the second icon want it.
 func newTestBatteryTray(choice string) (*batteryTray, *fakeTray) {
 	devices := []battery.Device{{ID: "g703", Name: "G703"}}
-	b := newBatteryTray(devices, choice, true, supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 0}}, func(string, ...any) {})
+	b := newBatteryTray(devices, choice, true, supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 0}}, nil, func(string, ...any) {})
 	b.draw = func(percent int, charging bool) ([]byte, error) {
 		return []byte(fmt.Sprintf("%d/%v", percent, charging)), nil
 	}
@@ -193,7 +193,7 @@ func TestBatteryTrayDevices(t *testing.T) {
 
 // The real drawing makes an ICO file for every battery state.
 func TestBatteryTrayDraws(t *testing.T) {
-	b := newBatteryTray(nil, "", false, supervisor.State{}, nil)
+	b := newBatteryTray(nil, "", false, supervisor.State{}, nil, nil)
 	for _, l := range []battery.Level{{Percent: 95}, {Percent: 10, Charging: true}, battery.Unknown} {
 		ico, err := b.draw(l.Percent, l.Charging)
 		if err != nil || len(ico) < 6 || ico[2] != 1 {

@@ -9,6 +9,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/icon"
+	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
@@ -34,7 +35,13 @@ type batteryTray struct {
 	shown batteryShown
 	given bool
 	logf  func(string, ...any)
-	draw  func(percent int, charging bool) ([]byte, error)
+	// name is a device's name as the user reads it now, asked each time a
+	// text is made so that a rename shows without a restart. A battery icon
+	// tooltip and the tooltip's part for the batteries are labels without an
+	// article: the name stands as it is. nil keeps the name the battery
+	// reader gave, as does an id the lookup does not know.
+	name func(id string) module.DeviceName
+	draw func(percent int, charging bool) ([]byte, error)
 }
 
 // batteryShown is the battery icon as shown: off, or a device's level, as
@@ -49,8 +56,8 @@ type batteryShown struct {
 // newBatteryTray starts with every device's level not known and the loop
 // at st, its status in the tooltip until setState says otherwise. own says
 // that the battery has an icon of its own.
-func newBatteryTray(devices []battery.Device, choice string, own bool, st supervisor.State, logf func(string, ...any)) *batteryTray {
-	b := &batteryTray{st: st, kb7: true, choice: choice, own: own, logf: logf, draw: func(percent int, charging bool) ([]byte, error) {
+func newBatteryTray(devices []battery.Device, choice string, own bool, st supervisor.State, name func(id string) module.DeviceName, logf func(string, ...any)) *batteryTray {
+	b := &batteryTray{st: st, kb7: true, choice: choice, own: own, name: name, logf: logf, draw: func(percent int, charging bool) ([]byte, error) {
 		return icon.BatteryICO(icon.BatterySizes, percent, charging)
 	}}
 	for _, d := range devices {
@@ -75,7 +82,7 @@ func (b *batteryTray) setState(st supervisor.State, kb7 bool) {
 	defer b.mu.Unlock()
 	b.st, b.kb7 = st, kb7
 	if b.tr != nil {
-		b.tr.SetTip(tipShown(b.st, b.kb7, battery.TipPart(b.levels)))
+		b.tr.SetTip(tipShown(b.st, b.kb7, battery.TipPart(b.named())))
 	}
 }
 
@@ -118,14 +125,37 @@ func (b *batteryTray) devices() []control.BatteryDevice {
 	return out
 }
 
+// named is the levels with each device's name as the user reads it now.
+// b.mu is held.
+func (b *batteryTray) named() []battery.State {
+	if b.name == nil {
+		return b.levels
+	}
+	out := slices.Clone(b.levels)
+	for i := range out {
+		if n := b.name(out[i].ID).Bare(); n != "" {
+			out[i].Name = n
+		}
+	}
+	return out
+}
+
+// renamed has the tooltips made again after a device was renamed.
+func (b *batteryTray) renamed() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.push()
+}
+
 // push gives the tray the tooltip and, when it changed, the battery icon.
 // b.mu is held.
 func (b *batteryTray) push() {
 	if b.tr == nil {
 		return
 	}
-	b.tr.SetTip(tipShown(b.st, b.kb7, battery.TipPart(b.levels)))
-	want := batteryIconFor(b.choice, b.own, b.levels)
+	levels := b.named()
+	b.tr.SetTip(tipShown(b.st, b.kb7, battery.TipPart(levels)))
+	want := batteryIconFor(b.choice, b.own, levels)
 	if b.given && want == b.shown {
 		return
 	}

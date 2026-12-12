@@ -144,10 +144,10 @@ func TestBalloonsFor(t *testing.T) {
 		{"start", supervisor.State{Phase: supervisor.Starting, Run: none}, running, nil},
 		{"profile change", running, supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}}, nil},
 		{"fails at start", supervisor.State{Phase: supervisor.Starting, Run: none}, failed,
-			[]balloon{{failedTitle, "Bad layout. " + failedAdvice}}},
-		{"reload fails again", failed, failed, []balloon{{failedTitle, "Bad layout. " + failedAdvice}}},
+			[]balloon{{failedTitle(kb7Product), "Bad layout. " + failedAdvice}}},
+		{"reload fails again", failed, failed, []balloon{{failedTitle(kb7Product), "Bad layout. " + failedAdvice}}},
 		{"loop ends", running, supervisor.State{Phase: supervisor.Failed, Run: none, Err: "Commander stopped using the KB7 unexpectedly."},
-			[]balloon{{failedTitle, "Commander stopped using the KB7 unexpectedly. " + failedAdvice}}},
+			[]balloon{{failedTitle(kb7Product), "Commander stopped using the KB7 unexpectedly. " + failedAdvice}}},
 		{"start without a status yet", supervisor.State{Phase: supervisor.Starting, Run: none},
 			supervisor.State{Phase: supervisor.Running, Run: none}, nil},
 		{"reload fixed", failed, supervisor.State{Phase: supervisor.Running, Run: none},
@@ -200,7 +200,7 @@ func TestBalloonsFor(t *testing.T) {
 			[]balloon{{"Commander", "Could not factory reset the KB7: x"}}},
 		{"factory reset without an answer", supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true},
 			supervisor.State{Phase: supervisor.Running, Run: none, Err: "The factory reset was sent, but the KB7 isn't responding.", Defaults: true, Changed: true, ChangedBy: defaults.ChangedUnfinished},
-			[]balloon{{"Commander", "The factory reset was sent, but the KB7 isn't responding."}, {changedTitle, unfinishedText}}},
+			[]balloon{{"Commander", "The factory reset was sent, but the KB7 isn't responding."}, {changedTitle(kb7Product), unfinishedText}}},
 		{"restoring the defaults failed", supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true},
 			supervisor.State{Phase: supervisor.Running, Run: none, Err: "Could not restore the default settings: x", Defaults: true},
 			[]balloon{{"Commander", "Could not restore the default settings: x"}}},
@@ -231,20 +231,20 @@ func TestBalloonsFor(t *testing.T) {
 
 		// The keyboard no longer holds the layout: said once, and not again
 		// while the notice stays up.
-		{"keyboard found changed", running, changed, []balloon{{changedTitle, foundText}}},
+		{"keyboard found changed", running, changed, []balloon{{changedTitle(kb7Product), foundText}}},
 		{"the texts of the notice", running, changed,
 			[]balloon{{"KB7 changed", "The KB7 no longer has your Commander settings. Other software changed it, or it was reset. Open Commander to choose what to do."}}},
 		{"changed without a reason", running,
 			supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Changed: true},
-			[]balloon{{changedTitle, "The KB7 no longer has your Commander settings. Open Commander to choose what to do."}}},
+			[]balloon{{changedTitle(kb7Product), "The KB7 no longer has your Commander settings. Open Commander to choose what to do."}}},
 		{"still changed, another profile", changed,
 			supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}, Changed: true}, nil},
 		{"still changed, reload refused", changed,
 			supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Changed: true, Err: "not reloaded: x"},
 			[]balloon{{"Commander", "not reloaded: x"}}},
-		{"changed again after a choice", running, changed, []balloon{{changedTitle, foundText}}},
+		{"changed again after a choice", running, changed, []balloon{{changedTitle(kb7Product), foundText}}},
 		{"putting the profiles back failed", supervisor.State{Phase: supervisor.Applying, Run: none}, unfinished,
-			[]balloon{{"Commander", "Could not save to the KB7: x"}, {changedTitle, unfinishedText}}},
+			[]balloon{{"Commander", "Could not save to the KB7: x"}, {changedTitle(kb7Product), unfinishedText}}},
 		// The reason alone changing is the same notice: it is not said again.
 		{"putting the layout back failed", supervisor.State{Phase: supervisor.Applying, Run: none, Changed: true, ChangedBy: defaults.ChangedFound}, unfinished,
 			[]balloon{{"Commander", "Could not save to the KB7: x"}}},
@@ -290,7 +290,7 @@ func TestBalloonsFor(t *testing.T) {
 			[]balloon{{"Saved to the KB7", "13 pictures sent, 0 unchanged."}}},
 	}
 	for _, c := range cases {
-		if got := balloonsFor(c.prev, c.next); !reflect.DeepEqual(got, c.want) {
+		if got := balloonsFor(kb7Product, c.prev, c.next); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: balloonsFor = %q, want %q", c.name, got, c.want)
 		}
 	}
@@ -439,22 +439,22 @@ func TestNotAnswering(t *testing.T) {
 // that worked are left out, and those about something wrong stay.
 func TestWithoutSaved(t *testing.T) {
 	in := []balloon{
-		{applyingTitle, applyingText},
-		{savedTitle, "3 pictures sent, 9 unchanged."},
+		{applyingTitle(kb7Product), applyingText},
+		{savedTitle(kb7Product), "3 pictures sent, 9 unchanged."},
 		{appTitle, reloadedText},
-		{failedTitle, "Bad layout. " + failedAdvice},
+		{failedTitle(kb7Product), "Bad layout. " + failedAdvice},
 		{appTitle, "not reloaded: x"},
-		{replugTitle, replugText},
+		{replugTitle(kb7Product), replugText(kb7Product)},
 	}
 	want := []balloon{
-		{failedTitle, "Bad layout. " + failedAdvice},
+		{failedTitle(kb7Product), "Bad layout. " + failedAdvice},
 		{appTitle, "not reloaded: x"},
-		{replugTitle, replugText},
+		{replugTitle(kb7Product), replugText(kb7Product)},
 	}
-	if got := withoutSaved(in); !reflect.DeepEqual(got, want) {
+	if got := withoutSaved(kb7Product, in); !reflect.DeepEqual(got, want) {
 		t.Fatalf("withoutSaved = %v, want %v", got, want)
 	}
-	if got := withoutSaved(nil); len(got) != 0 {
-		t.Fatalf("withoutSaved(nil) = %v", got)
+	if got := withoutSaved(kb7Product, nil); len(got) != 0 {
+		t.Fatalf("withoutSaved(kb7Product, nil) = %v", got)
 	}
 }
