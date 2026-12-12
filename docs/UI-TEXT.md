@@ -148,7 +148,7 @@ something more does a sentence follow: "Close the menu on the KB7's screen.
 If that doesn't help, unplug the KB7 and plug it back in." After "KB7
 error" follows the error Commander has.
 
-A KB7 whose control interface stops answering is **not responding**, in
+A KB7 whose control interface stops responding is **not responding**, in
 every text: the title bar, the tray tooltip and its notification, the
 popover.
 

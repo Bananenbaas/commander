@@ -40,7 +40,7 @@ builds for Linux, but has not been run on a keyboard there.
 - **Actions.** Press a key combination, play a sequence with pauses (macros),
   start a program, open a website, or ask a plugin to act.
 - **Lighting.** Per-key lighting on the KB7 in layers: waves, breathing,
-  ripples from key presses, keys that light with an on/off state.
+  ripples from key presses, status lights that switch keys on and off.
 - **Plugins.** Programs that give Commander game data and actions, so a game
   can be added without building it into Commander. See [Plugins](#plugins).
 - **One window, one tray icon.** Commander starts with Windows, updates
@@ -137,7 +137,7 @@ attach it. Nothing is sent anywhere by the program itself.
 
 ## The write test
 
-The device test shows that a device answers; it does not show that
+The device test shows that a device responds; it does not show that
 Commander can change anything on it. `commander-writetest.exe` is the next
 step for a device that is not ours, today only the Elgato Stream Deck XL:
 six steps, each after your Enter, and after each a question about what you
@@ -174,7 +174,7 @@ and more hardware than one person has.
 
 ## Known issues
 
-- **The KB7 can stop answering commands during long gaming sessions** while
+- **The KB7 can stop responding to commands during long gaming sessions** while
   its lighting is streamed. Typing and the screen buttons keep working; the
   icon's antenna blinks red and the KB7 needs to be unplugged and plugged back
   in. The cause is being measured; what is known is in

@@ -77,12 +77,12 @@ func removeOld(ctx context.Context, path string, logf func(string, ...any)) {
 func checkWritable(dir string) error {
 	f, err := os.CreateTemp(dir, ".commander-write-test-*")
 	if err != nil {
-		return fmt.Errorf("cannot write to %s: %w", filepath.Clean(dir), err)
+		return fmt.Errorf("can't write to %s: %w", filepath.Clean(dir), err)
 	}
 	name := f.Name()
 	f.Close()
 	if err := os.Remove(name); err != nil {
-		return fmt.Errorf("cannot write to %s: %w", filepath.Clean(dir), err)
+		return fmt.Errorf("can't write to %s: %w", filepath.Clean(dir), err)
 	}
 	return nil
 }

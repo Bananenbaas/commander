@@ -115,12 +115,12 @@ Right-click the icon for the menu:
   dialog closes by itself then. While the window is open, the balloons of
   a save or a reload that worked are left out: the window shows them
   itself. A balloon about something that went wrong always shows.
-  A save that does not reach the KB7 (it did not answer, for example
+  A save that does not reach the KB7 (the KB7 isn't responding, for example
   because its own menu was open) stays in the dialog instead: "Could not
   save to the KB7. The KB7 isn't responding. Your changes are kept in
   Commander and go to the KB7 when it responds again.", with **Try again**
   and **Close**. Commander then writes the save by itself as soon as the
-  KB7 answers again: the first time it is back, and when that fails too,
+  KB7 responds again: the first time it is back, and when that fails too,
   again at the earliest 1, 5 and then every 15 minutes after the last try.
   Until then the KB7's page says "Not sent to the KB7 yet. It goes there
   when the KB7 responds again." with **Try again**. Commander remembers
@@ -221,14 +221,14 @@ copied into `pictures/` and `symbols/` in the folder. The window looks at the fo
 or removed outside Commander shows by itself. If that happens to what you are
 editing, your edits stay and the tab says so; Save then replaces that change
 and Discard loads it. After a save Commander reloads the configuration
-(steps, modes, confirmation, states) or applies it to the keyboard (buttons
+(steps, modes, confirmation, status lights) or applies it to the keyboard (buttons
 added, removed or moved, or a title, label, color, symbol or picture
 changed).
 
 **The Lighting tab.** It shows the profile's lighting on a picture of the
 keyboard, drawn by the same lighting engine that lights the keyboard, with
 the same simulated key presses as `kb7screen light-preview` (W, then Space,
-then every state flipped), looped. A profile without `[light]` says "Not set:
+then every status light flipped), looped. A profile without `[light]` says "Not set:
 the keyboard shows its own lighting"; **Set lighting** starts one and **Remove
 lighting** goes back to that.
 
@@ -395,7 +395,7 @@ sends it; **Cancel** changes nothing. Afterward Commander stops using the
 KB7, as after restoring the default settings, the tab says "The KB7 is on
 factory settings. Commander is not using it.", and **Restore Commander
 settings** puts everything of yours on it again. Swarm II must be
-closed. If the keyboard does not answer after the reset was sent, Commander
+closed. If the KB7 isn't responding after the reset was sent, Commander
 says so and the bar of a changed keyboard comes up. See "Safety" for what
 is known about what the reset erases.
 
@@ -608,7 +608,7 @@ them as a note, empties the ledger and ends with "The KB7 is on
 factory settings." Afterward the folder is as after `defaults`: `run`
 waits, `apply` without `--full` is refused, and `apply --full` puts your
 layouts and every picture on the keyboard again. Ctrl+C stops it only
-before it has sent anything. When the keyboard does not answer after the
+before it has sent anything. When the KB7 isn't responding after the
 reset was sent, the folder records that the keyboard was left unfinished,
 and Commander asks what to do with it.
 
@@ -787,7 +787,7 @@ the title only.
 | `picture_x`, `picture_y` | the point of the picture shown at the center of the button, as a fraction of the picture's width and height, 0 to 1; both or neither, only with `picture`. Without them the center. The picture is kept covering the button: it shows no empty edge that Fit would not show |
 | `label` | optional firmware label, at most 11 printable ASCII characters. Empty by default |
 | `action` | the steps, see below |
-| `mode` | `tap` presses the steps once; `hold` keeps one key chord down for as long as the touch lasts |
+| `mode` | `tap` presses the steps once when the button is pressed; `hold` keeps one key chord down while the button is pressed |
 | `state` | name of a status light the button flips; see Lighting. Without an `action` the button flips only the status light |
 | `confirm` | `"hold 1s"`: the button acts only once the finger has stayed on it that long (200 ms to 5 s), so an accidental touch does nothing. Not with `mode = "hold"`, and needs an `action` |
 
@@ -900,9 +900,9 @@ An action is a list of steps, carried out in order.
   buttons. It holds until a game starts or ends, or another switch is made.
   A name that no game profile has is logged and changes nothing.
 
-A tap presses each chord and releases it 40 ms later, with 20 ms between steps.
-A `hold` button has exactly one step, a key chord: it is pressed when the
-button is touched and released when the finger lifts.
+Pressing a `tap` button presses each chord and releases it 40 ms later, with 20 ms between steps.
+A `hold` button has exactly one step, a key chord: it is held down while the
+button is pressed and released when the press ends.
 
 Key names are not case sensitive:
 
@@ -962,10 +962,10 @@ already running when the loop starts again count as started together, so the
 first-listed of them wins. After a reload the keyboard is taken to be on that profile,
 so nothing is switched at all; after Save to the KB7, which switches profiles,
 or when the keyboard had not confirmed the switch to that profile, the
-switch back goes through another profile first. A profile tapped on the
+switch back goes through another profile first. A profile pressed on the
 keyboard during the second or two of a reload is not seen until the next
 profile change: until then, touches act for the kept profile. When the keyboard was
-unplugged, did not answer or was left to Swarm II in between, `run` connects
+unplugged, was not responding or was left to Swarm II in between, `run` connects
 as at the first start. Every two seconds `run` checks the programs of the game profiles and
 switches profile when one starts or ends, unless that profile is already
 active. The game started last decides. Only touches of application buttons
@@ -979,7 +979,7 @@ unplug it and plug it back in", Commander's tooltip says "KB7 not responding", a
 doesn't help, unplug the KB7 and plug it back in.", and the window's
 sidebar shows a warning triangle before the KB7 with the same advice behind
 it. `run` keeps trying meanwhile; the message ends as soon as the keyboard
-answers again.
+responds again.
 
 `run` reads the configuration folder once, when it starts. After changing the
 folder, run `kb7screen reload <config>` (or choose Reload configuration in
@@ -1006,9 +1006,9 @@ as it does without lighting.
 ### Layers
 
 Layers are listed bottom first and drawn on top of each other. An effect that
-only touches a few keys (the ripple, a state, fixed keys) leaves the layers
+only touches a few keys (the ripple, a status light, fixed keys) leaves the layers
 below visible everywhere else. A typical stack is a base (`wave`, `breathing`
-or `static`), a `ripple` for key presses, one `state` layer per state, and
+or `static`), a `ripple` for key presses, one `state` layer per status light, and
 `fixed` keys on top, so that for example WASD stay lit whatever the effect
 does.
 
@@ -1158,9 +1158,9 @@ part.
 With `hold` the status light flips only when the toggle key is released after being
 held at least that long; a shorter press does nothing. The modifiers are
 checked when the key goes down. This suits a mode the game switches by holding
-a key, such as quantum travel on B (a short tap of B does something else). A
+a key, such as quantum travel on B (a short press of B does something else). A
 key-up the keyboard never reported does not flip the status light. A screen button
-still flips such a status light at once, as it sends a tap, and switching profiles
+still flips such a status light at once, as it sends a press, and switching profiles
 drops a press in progress. `hold` without `toggle` is refused.
 
 ```toml
@@ -1224,7 +1224,7 @@ an error, but whether the level is right has not been checked, and the
 brightness following and the RGB button have not been tried yet.
 
 No frame is sent for 2.5 seconds after `run` has enabled the notifications, as
-the keyboard does not answer on interface 1 for about 2 seconds then. A slow
+the keyboard isn't responding on interface 1 for about 2 seconds then. A slow
 or missed frame is skipped, never queued. After a missed acknowledgement the
 stream pauses for 2.5 seconds, and a stalled write closes and reopens the
 keyboard. A frame streamed after a profile switch stays on the LEDs (seen on
@@ -1235,7 +1235,7 @@ the held keys are released: the lighting stored on the keyboard for the active
 profile (what it shows without Swarm II), at the current brightness. `run`
 reads that table together with the brightness after each profile switch. If
 it cannot be read, the last frame is the previous lit profile's layers at
-their starting point (no ripple, states off) instead. Nothing is sent when the
+their starting point (no ripple, status lights off) instead. Nothing is sent when the
 keyboard is already gone, and lighting continues when the keyboard is plugged
 in again.
 
@@ -1246,7 +1246,7 @@ without `[light]`, a moment during a reload) is the lighting stored on the
 keyboard for that profile. `apply` sets it:
 
 - A profile with `[light]` gets a still picture of its own layers: drawn at
-  their starting point, so no ripples, every state at its `start` value, and
+  their starting point, so no ripples, every status light at its `start` value, and
   waves and breathing at time zero.
 - `[stored_light]` overrides that, or sets a profile without `[light]`:
 
@@ -1292,7 +1292,7 @@ the lighting. Not yet checked on the keyboard.
 
 `kb7screen light-preview <config> --profile N` writes a 4 second GIF of the
 profile's lighting with simulated key presses (W at 0.5 s, Space at 1.5 s, and
-every state flipped at 2.5 s), so effects and colors can be checked without
+every status light flipped at 2.5 s), so effects and colors can be checked without
 the keyboard. The GIF does not follow the keyboard's brightness.
 
 ## Safety
@@ -1300,7 +1300,7 @@ the keyboard. The GIF does not follow the keyboard's brightness.
 - **Close Swarm II first.** `check`, `read`, `apply`, `restore`, `defaults`
   and `factory-reset` refuse to run while Swarm II or its device service is
   running. Swarm II rewrites the
-  button tables and would receive the taps itself. `run` does not refuse: it
+  button tables and would receive the presses itself. `run` does not refuse: it
   pauses, releases every held key and closes the keyboard while Swarm II runs,
   and carries on when Swarm II is closed. If Swarm II changed the buttons in
   the meantime, `run` says so; run `apply` again.
