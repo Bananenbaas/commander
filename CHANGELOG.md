@@ -99,8 +99,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the variables the site is as before.
 
 ### Changed
-- The red text of the buttons that destroy, such as "Delete", is slightly darker
-  in the light theme, so it is easier to read.
+- The red text of buttons such as "Delete" is slightly darker in the light
+  theme, so it is easier to read.
 - The box that says Commander is already running for another configuration
   folder reads "Commander is already running for another configuration folder.
   Only one Commander can run at a time." as one paragraph.
