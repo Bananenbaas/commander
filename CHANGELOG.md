@@ -110,6 +110,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   renamed G703 or DisplayPad no longer reads "the Stream pad". So far in
   the dialog and the notice of a save that did not reach the KB7, and in
   the notices about a device's Windows service.
+- Defaults tab: the link "Save the KB7 as it is now as its default
+  settings" is now "Save as default settings". The question it asks still
+  names the KB7.
 - The notices about a device's Windows service end their hover text with
   "Select the ? to read more." in place of "Click to read more."
 - The question before an update ("Update Commander from ... to ...?") asks

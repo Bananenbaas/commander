@@ -692,7 +692,7 @@ uploaded, no original. A folder whose positions were all given back gets
 the factory settings as its default settings instead.
 So when the ledger is lost while the keyboard holds kb7screen's layout and
 there are no defaults yet, the next `apply` saves that layout as the
-default settings; "Save the KB7 as it is now as its default settings" in
+default settings; "Save as default settings" in
 the window
 replaces them once the keyboard is as you want it.
 

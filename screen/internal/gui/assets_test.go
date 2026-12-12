@@ -370,7 +370,8 @@ func TestDefaultsPageTexts(t *testing.T) {
 		"Restore Commander settings",
 		"Restores your buttons, names, lighting and pictures on the KB7.",
 		"Pictures and backgrounds are not part of the default settings.",
-		"Save the KB7 as it is now as its default settings",
+		// The link says what it does; the question names the KB7.
+		`btn("Save as default settings", "linkbtn", function () {`,
 		`"Save the KB7 as it is now as its default settings?"`,
 		`"The default settings saved before are kept in the configuration folder."`,
 		`"Save as default settings", saveBtn, function () {`,
@@ -716,7 +717,7 @@ func TestDefaultsPageKeepsItsOtherTexts(t *testing.T) {
 	js := page(t, "defaults.js")
 	for _, want := range []string{
 		`el("p", "pline", "Pictures and backgrounds are not part of the default settings.")`,
-		`btn("Save the KB7 as it is now as its default settings", "linkbtn", function () {`,
+		`btn("Save as default settings", "linkbtn", function () {`,
 		`return kind === "asis" ? NOT_IN_USE : ON_DEFAULTS;`,
 	} {
 		if !strings.Contains(js, want) {

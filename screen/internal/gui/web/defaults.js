@@ -239,7 +239,7 @@
 
     var foot = el("div", "sfoot");
     var pictures = el("p", "pline", "Pictures and backgrounds are not part of the default settings.");
-    var saveBtn = btn("Save the KB7 as it is now as its default settings", "linkbtn", function () {
+    var saveBtn = btn("Save as default settings", "linkbtn", function () {
       askOver(ASK_SAVE, saveMore(), "Save as default settings", saveBtn, function () {
         request("saveDefaultsAgain", "Could not save the default settings");
       });

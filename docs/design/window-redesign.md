@@ -859,7 +859,7 @@ Where it differs from the text above:
   color with the two answers, in the card of what they ask about. Since
   then they open as a dialog over the window, as the delete of a game
   profile does.
-- "Save the KB7 as it is now as its default settings" keeps the look of a
+- "Save as default settings" keeps the look of a
   link, as "Hide button settings" on the Buttons tab: something done
   seldom.
 
