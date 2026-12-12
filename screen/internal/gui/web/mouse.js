@@ -1837,7 +1837,7 @@
         pg.running = "";
         res = res && typeof res === "object" ? res : {};
         if (res.ok === false) {
-          pg.loadError = api.plainError(LEAD_READ, str(res.error) || "no answer");
+          pg.loadError = api.plainError(LEAD_READ, str(res.error) || "Commander did not say why");
         } else {
           pg.loadError = "";
           // A change made while the mouse was read stays.
@@ -1878,7 +1878,7 @@
       // not what the draft was made from or cannot be changed now.
       var drop = code === "changed" || code === "notFound" || code === "ghub" || lead === LEAD_RESTORE;
       take(res.mouse, !drop);
-      var line = code ? refusalLine(code, res.error, lead) : api.plainError(lead, str(res.error) || "no answer");
+      var line = code ? refusalLine(code, res.error, lead) : api.plainError(lead, str(res.error) || "Commander did not say why");
       // What the page shows says it already.
       if ((code === "notFound" && !found()) || (code === "ghub" && ghub())) {
         line = "";

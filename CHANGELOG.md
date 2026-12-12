@@ -99,6 +99,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the variables the site is as before.
 
 ### Changed
+- Where the window shows an error and Commander gave no reason, it says
+  "Commander did not say why." after the lead, as it does for a save, in
+  place of the loose words "no answer".
 - The question before an update ("Update Commander from ... to ...?") asks
   with the buttons Update and Cancel, and Cancel is the default.
 - Texts: "A wave needs at least 2 colors." in place of "A wave needs two

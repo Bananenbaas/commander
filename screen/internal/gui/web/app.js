@@ -2383,7 +2383,7 @@
         }, SETTLE_MS);
         noticeState();
       } else {
-        app.noticeError = plainError(lead, (res && res.error) || "no answer");
+        app.noticeError = plainError(lead, (res && res.error) || "Commander did not say why");
       }
       render();
     }, function (err) {
@@ -2455,7 +2455,7 @@
           render();
         }, SETTLE_MS);
       } else {
-        app.owedError = plainError(lead, (res && res.error) || "no answer");
+        app.owedError = plainError(lead, (res && res.error) || "Commander did not say why");
       }
       render();
     }, function (err) {
@@ -2632,7 +2632,7 @@
               profileMade(res.newProfile);
               return;
             }
-            app.makeError = "Could not add a profile: " + plainText((res && res.error) || "no answer");
+            app.makeError = plainError("Could not add a profile", (res && res.error) || "Commander did not say why");
             render();
           }, function (err) {
             app.making = false;
