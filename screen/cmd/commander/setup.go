@@ -135,9 +135,9 @@ func runSetup(sa setupArgs, d setupDeps) error {
 	}
 	if sa.checkUpdates != nil {
 		if err := d.saveCheckUpdates(*sa.checkUpdates); err != nil {
-			fail("saving Check for updates", err)
+			fail("saving Check for updates automatically", err)
 		} else {
-			d.logf("setup: Check for updates %s", onOffText(*sa.checkUpdates))
+			d.logf("setup: Check for updates automatically %s", onOffText(*sa.checkUpdates))
 		}
 	}
 	if sa.autostart != nil {
