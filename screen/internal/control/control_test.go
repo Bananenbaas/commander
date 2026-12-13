@@ -1058,3 +1058,23 @@ func TestErrorFromSticksWhileTheErrorStays(t *testing.T) {
 		t.Errorf("the text again after it went: errorFrom %v, want none", got)
 	}
 }
+
+// TestUpdatedText: the sentence is the one the tray's balloon has always said,
+// and the update call carries it only for a Commander that started after an
+// update.
+func TestUpdatedText(t *testing.T) {
+	if got, want := UpdatedText("v0.3.0"), "Commander updated to v0.3.0"; got != want {
+		t.Errorf("UpdatedText = %q, want %q", got, want)
+	}
+	f := &fake{}
+	s := newService(t, f.deps(writeFolder(t)))
+	if m := call(t, s, "update", ""); m["updated"] != nil {
+		t.Errorf("update without an update: %v", m)
+	}
+	d := f.deps(writeFolder(t))
+	d.Updated = true
+	s2 := newService(t, d)
+	if m := call(t, s2, "update", ""); m["updated"] != "Commander updated to 1.2.3" {
+		t.Errorf("update after an update: %v", m)
+	}
+}

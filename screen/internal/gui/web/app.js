@@ -4022,6 +4022,9 @@
     var sec = el("section", "section");
     var card = el("div", "card");
     card.appendChild(el("p", "version", "Commander " + version));
+    if (u && str(u.updated)) {
+      card.appendChild(el("p", "", str(u.updated)));
+    }
 
     var dev = u && u.current === "dev";
     if (dev) {

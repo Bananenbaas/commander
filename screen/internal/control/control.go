@@ -57,7 +57,10 @@ const ProjectURL = "https://github.com/Bananenbaas/commander"
 // goroutines, also concurrently.
 type Deps struct {
 	Version         string
-	Dir             string
+	// Updated is set when this run of Commander started after an update; the
+	// update call then carries UpdatedText(Version).
+	Updated bool
+	Dir     string
 	Load            func(dir string) (*layout.Config, error)
 	Autostart       func() (bool, error) // is Start with Windows on
 	SetAutostart    func(on bool) error
@@ -972,7 +975,14 @@ type updateInfo struct {
 	Current   string `json:"current"`
 	Available string `json:"available"`
 	URL       string `json:"url"`
+	// Updated is the sentence for a Commander that started after an update,
+	// as the tray's balloon says it; absent otherwise.
+	Updated string `json:"updated,omitempty"`
 }
+
+// UpdatedText is the sentence that says Commander started after an update to
+// version v. The tray's balloon and the window's Updates page say it alike.
+func UpdatedText(v string) string { return "Commander updated to " + v }
 
 func validTheme(t string) bool { return t == "system" || t == "light" || t == "dark" }
 
@@ -1057,6 +1067,9 @@ func (s *Service) update() updateInfo {
 	u := updateInfo{Current: s.d.Version}
 	if tag, url, ok := s.d.Offered(); ok {
 		u.Available, u.URL = tag, url
+	}
+	if s.d.Updated {
+		u.Updated = UpdatedText(s.d.Version)
 	}
 	return u
 }
