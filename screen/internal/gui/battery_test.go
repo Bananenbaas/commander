@@ -43,7 +43,10 @@ func TestBatterySettingIsWired(t *testing.T) {
 		`s.batteryDevices`,
 		`s.batteryTray`,
 		`[["", "Off"]]`,
-		`[d.id, d.name]`,
+		// A device is named as the sidebar names it, in full on hover.
+		`[d.id, moduleOf(d.id) ? deviceName(d.id) : d.name]`,
+		`b.title = o[1];`,
+		`el("div", "seg names")`,
 		`saveSetting("batteryTray", { batteryTray: o[0] });`,
 		`el("h2", "", BATTERY_HEADING)`,
 		`card.appendChild(el("p", "label-caps", BATTERY_LABEL));`,

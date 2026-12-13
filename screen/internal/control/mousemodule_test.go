@@ -177,9 +177,9 @@ func TestMouseModuleEntry(t *testing.T) {
 	if e := mouseEntryOf(asJSON(t, s.state(running)).(map[string]any)); !reflect.DeepEqual(e, want) {
 		t.Fatalf("entry after a read and a rename %v", e)
 	}
-	// The battery choice keeps the product's name.
+	// The battery choice shows the name the user gave.
 	(&batteryFake{}).wire(&s.d)
-	if got := devicesOf(t, call(t, s, "settings", "")); !reflect.DeepEqual(got, []BatteryDevice{{ID: "g703", Name: "G703"}}) {
+	if got := devicesOf(t, call(t, s, "settings", "")); !reflect.DeepEqual(got, []BatteryDevice{{ID: "g703", Name: "Desk mouse"}}) {
 		t.Fatalf("battery devices %+v", got)
 	}
 }

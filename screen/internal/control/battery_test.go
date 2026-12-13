@@ -140,6 +140,39 @@ func TestBatteryDevicesKnowTheMouse(t *testing.T) {
 	}
 }
 
+// TestBatteryDevicesTakeTheGivenName: the battery choice names a device as
+// the sidebar does, the product's name byte for byte until the user gives
+// one, and follows a rename at once, without a new Service. A device the
+// registry does not know keeps the name it came with.
+func TestBatteryDevicesTakeTheGivenName(t *testing.T) {
+	dir := writeFolder(t)
+	if err := os.Mkdir(filepath.Join(dir, "g703"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	s, reg := mouseModuleService(t, dir, false)
+	b := &batteryFake{offered: []BatteryDevice{{ID: "g703", Name: "G703"}, {ID: "m2", Name: "M2"}}}
+	b.wire(&s.d)
+	for _, name := range []string{"", "My board", "keys", "Flight stick side keyboard no. 2", ""} {
+		if err := reg.Rename("g703", name); err != nil {
+			t.Fatal(err)
+		}
+		want := name
+		if want == "" {
+			want = "G703"
+		}
+		got := devicesOf(t, call(t, s, "settings", ""))
+		if !reflect.DeepEqual(got, []BatteryDevice{{ID: "g703", Name: want}, {ID: "m2", Name: "M2"}}) {
+			t.Fatalf("named %q: devices %+v", name, got)
+		}
+		if raw, _ := json.Marshal(got[0]); name == "" && string(raw) != `{"id":"g703","name":"G703"}` {
+			t.Fatalf("with the product's name: %s", raw)
+		}
+	}
+	if b.offered[0].Name != "G703" {
+		t.Fatalf("the list Commander supplied was changed: %+v", b.offered)
+	}
+}
+
 // "Show it as": Commander's icon until an icon of its own is saved, read
 // back in the settings; without the setting a save is refused.
 func TestSaveBatteryOwnIcon(t *testing.T) {

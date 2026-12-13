@@ -3344,17 +3344,22 @@
     sec.appendChild(el("h2", "", BATTERY_HEADING));
     var card = el("div", "card");
     card.appendChild(el("p", "label-caps", BATTERY_LABEL));
-    var seg = el("div", "seg");
+    var seg = el("div", "seg names");
     seg.setAttribute("role", "group");
     seg.setAttribute("aria-label", BATTERY_LABEL);
     if (app.busy.batteryTray) {
       seg.setAttribute("aria-busy", "true");
     }
+    // A device is named as the sidebar names it, so a rename shows at once;
+    // one the window has no module for keeps the name Commander gave.
     var choices = [["", "Off"]].concat(devices.map(function (d) {
-      return [d.id, d.name];
+      return [d.id, moduleOf(d.id) ? deviceName(d.id) : d.name];
     }));
     choices.forEach(function (o) {
       var b = el("button", "", o[1]);
+      if (o[0]) {
+        b.title = o[1];
+      }
       b.type = "button";
       b.setAttribute("data-key", "batteryTray:" + (o[0] || "off"));
       b.setAttribute("aria-pressed", chosen === o[0] ? "true" : "false");
@@ -3862,9 +3867,9 @@
   var DEVICES_NOTE = "Commander only looks for the devices switched on here. A device switched off is not used and does not appear anywhere else in the window.";
 
   // switchedOffLine is the line under the switch of a device module that
-  // is off.
-  function switchedOffLine(product) {
-    return "Switched off. Commander does not look for the " + product + ".";
+  // is off, naming the device as the sidebar does: "the G703", "My board".
+  function switchedOffLine(id) {
+    return "Switched off. Commander does not look for " + deviceInSentence(id) + ".";
   }
 
   // The question before the KB7 is switched off, as approved in
@@ -3933,9 +3938,11 @@
     });
   }
 
-  // devicesSection is a switch per device module built in, with the
-  // device page's lead line under it, or the line that it is off. Left out
-  // while Commander has no device module.
+  // devicesSection is a switch per device module built in, labeled with
+  // the device's name as the sidebar shows it (cut with "..." when it does
+  // not fit, in full on hover), with the device page's lead line under it,
+  // which names the product, or the line that it is off. Left out while
+  // Commander has no device module.
   function devicesSection() {
     var list = app.state && Array.isArray(app.state.modules) ? app.state.modules : [];
     if (list.length === 0) {
@@ -3947,7 +3954,7 @@
     card.appendChild(el("p", "note", DEVICES_NOTE));
     list.forEach(function (m) {
       var key = "device:" + m.id;
-      var product = str(m.product) || str(m.id);
+      var name = deviceName(m.id);
       var f = el("div", "field plugin");
       var row = el("div", "row");
       var sw = el("button", "toggle");
@@ -3955,7 +3962,7 @@
       sw.setAttribute("role", "switch");
       sw.setAttribute("data-key", key);
       sw.setAttribute("aria-checked", m.on ? "true" : "false");
-      sw.setAttribute("aria-label", product);
+      sw.setAttribute("aria-label", name);
       if (app.busy[key]) {
         sw.setAttribute("aria-busy", "true");
         sw.setAttribute("aria-disabled", "true");
@@ -3976,10 +3983,12 @@
         }
         setDevice(m, !m.on);
       });
-      row.appendChild(el("span", "plugin-name", product));
+      var label = el("span", "plugin-name device-name", name);
+      label.title = name;
+      row.appendChild(label);
       row.appendChild(sw);
       f.appendChild(row);
-      f.appendChild(el("p", "note", m.on ? str(m.lead) : switchedOffLine(product)));
+      f.appendChild(el("p", "note", m.on ? str(m.lead) : switchedOffLine(m.id)));
       f.appendChild(noteLine(key));
       card.appendChild(f);
     });

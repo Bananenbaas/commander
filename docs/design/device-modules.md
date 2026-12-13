@@ -579,7 +579,9 @@ Added texts, approved:
   label and the line "Switched off. Commander does not look for the ..."
   use the product's name, also for a renamed device, so the switch always
   says which support it is. No question before a switch: the KB7's
-  question comes with the KB7.
+  question comes with the KB7. (Since 2026-12-13 the label and that line
+  take the name the user gave, as the sidebar does; the line under a
+  switch that is on still names the product. See docs/UI-TEXT.md.)
 - **Rename** is under the heading of a module's page: Rename opens the
   field Name (at most 32 characters, Enter saves, Escape closes) with
   Save, Cancel and Use the product name (shown only for a device with a
@@ -587,8 +589,8 @@ Added texts, approved:
   product's name. The name shows as the page's heading, in the sidebar,
   in the button targets, in the unsaved changes bar and in the game
   profiles' device rows ("My pad · Uses this profile's buttons"). The
-  switches of Settings, Devices and the choice of the battery icon show
-  the product's name.
+  switches of Settings, Devices and the choice of the battery icon showed
+  the product's name until 2026-12-13; since then they show the name too.
 - **Texts.** Only the approved ones, plus "Save", "Cancel" and "Could
   not save" as the window uses them elsewhere. Two answers can reach the
   line under Rename that have no approved words: a save of the name that
@@ -646,8 +648,10 @@ Added texts, approved:
   up to date after a switch (a device that went is no longer read and
   leaves the tooltip; one that came is read at once). With everything on
   the reader has the same one device and makes the same first read, after
-  the tray is up. The battery choice and the tooltip keep the product's
-  name "G703", also for a renamed mouse.
+  the tray is up. The battery choice and the tooltip kept the product's
+  name "G703", also for a renamed mouse; both take the name the user gave
+  since then (the tooltip with the device names, the choice on
+  2026-12-13). The `battery.Device` keeps the product's name for the log.
 - **The choices in Settings.** "Battery in the notification area" already
   offered what Commander handed it; that list now holds only devices
   whose module is on. "Follow the profile of" is no longer a fixed list in
