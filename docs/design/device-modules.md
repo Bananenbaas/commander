@@ -587,7 +587,7 @@ Added texts, approved:
   Save, Cancel and Use the product name (shown only for a device with a
   name of its own). An empty name, or the product's, goes back to the
   product's name. The name shows as the page's heading, in the sidebar,
-  in the button targets, in the unsaved changes bar and in the game
+  in the button targets, in the save bar and in the game
   profiles' device rows ("My pad · Uses this profile's buttons"). The
   switches of Settings, Devices and the choice of the battery icon showed
   the product's name until 2026-12-13; since then they show the name too.

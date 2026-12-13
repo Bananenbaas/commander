@@ -404,7 +404,7 @@ the tooltips alike.
 2. **"Save to the KB7"** in the system tray menu, in place of "Apply buttons": the
    same verb as the window.
 3. **"Cancel"** is the negative button of every question, except "Keep
-   editing" in the unsaved changes card, which is not a question about the
+   editing" in the save bar, which is not a question about the
    device.
 4. **"factory settings"** also in the line under the saved default
    settings, in place of "factory layout".
