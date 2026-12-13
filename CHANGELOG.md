@@ -504,6 +504,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the KB7, and nothing tried again.
 - After an update that could not be installed, the Updates card now says why.
   Before, only the notification did.
+- After an update, the Updates page says "Commander updated to <version>",
+  and Settings, Logging and files says "The log can't be written: <reason>"
+  when the log could not be opened. Before, only a notification said so.
+- KB7: after a save leaves the KB7 in upload mode, the window now advises
+  to unplug the KB7 and plug it back in, and after a save to the KB7 it
+  shows the outcome ("Saved to the KB7. 3 pictures sent, 9 unchanged.") as
+  the system tray does. Before, only the system tray said so.
+- While Commander works on a device, the window no longer says Commander
+  stopped answering during a long save. If Commander really stops answering,
+  the window says so after about 25 seconds and names the device it was
+  working on.
 
 ### Security
 - Updates: Commander downloads an update only from the project's own

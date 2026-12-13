@@ -166,8 +166,8 @@ release page, and only Yes installs. It then downloads
 `commander-windows-amd64.exe`, checks it against the release's
 `SHA256SUMS.txt`, puts it in place of the running file (keeping the old one as
 `<name>.exe.old` next to it), stops cleanly and starts the new version on the
-same folder, which shows a balloon "Commander updated to v..." and removes the
-`.old` file. If anything fails before the stop, the running Commander carries
+same folder, which shows a balloon "Commander updated to v...", says so on the
+Updates page of the window and removes the `.old` file. If anything fails before the stop, the running Commander carries
 on and a balloon says why. Commander must be in a folder you can write to; in
 `Program Files` the update stops and asks you to move it. If a new version
 does not start properly, rename `<name>.exe.old` back to `<name>.exe`. The
