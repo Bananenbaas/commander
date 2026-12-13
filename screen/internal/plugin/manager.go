@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"maps"
 	"os/exec"
 	"path/filepath"
@@ -27,7 +28,18 @@ const (
 	StatusRunning = "Running"
 	StatusStopped = "Stopped"
 	StatusOff     = "Off"
-	StatusFailed  = "Could not start. The reason is in the log."
+	// StatusFailed is the status of a plugin that never got to its hello in
+	// the restarts allowed, when the cause of its last run is none of those
+	// below.
+	StatusFailed = "Could not start. The reason is in the log."
+	// The status of a plugin that never got to its hello, by the cause of
+	// its last run (failCause).
+	StatusNoProgram   = "Could not start. The plugin's program file is missing."
+	StatusBadManifest = "Could not start. Commander can't read the plugin's " + ManifestFile + " file."
+	StatusRefused     = "Could not start. Windows won't let Commander run the plugin's program."
+	StatusQuit        = "Could not start. The plugin's program quit before it finished starting."
+	StatusProtocol    = "Could not start. The plugin is made for another version of Commander."
+	StatusUnreadable  = "Could not start. The plugin's program sent a message Commander can't read."
 	// StatusChanged is the status of a plugin left off because its files
 	// are not the files the user allowed. It stays until the plugin is
 	// switched on or off again.
@@ -619,11 +631,15 @@ func (m *Manager) supervise(p *plug, r *runner) {
 	defer m.clear(p)
 	var restarts []time.Time
 	everRan := false
+	// cause is the status of the last run that did not get to its hello,
+	// when Commander knows why; "" for a cause it cannot name.
+	cause := ""
 	for {
-		ran, final := m.once(p, r)
+		ran, final, why := m.once(p, r)
 		if ran {
 			everRan = true
 		}
+		cause = why
 		m.clear(p)
 		if final != "" {
 			// Not started, and starting it again would not help.
@@ -653,6 +669,9 @@ func (m *Manager) supervise(p *plug, r *runner) {
 			status := StatusStopped
 			if !everRan {
 				status = StatusFailed
+				if cause != "" {
+					status = cause
+				}
 			}
 			m.logf("plugin %s: stopped after %d restarts in %v", p.man.ID, len(restarts), m.o.Window)
 			m.setStatus(p, r, status)
@@ -688,11 +707,14 @@ func (m *Manager) clear(p *plug) {
 // "", is the status p stays in without being started again: StatusChanged
 // when its files are not the files the user allowed. Files that cannot be
 // fingerprinted go through the restart rule like a plugin that ended.
+// cause is the status that says why a run without a hello did not get
+// there, where Commander knows it (StatusNoProgram and the others); "" for
+// any other cause.
 //
 // The program starts only after its files are held (holdFiles), hashed and
 // found equal to the fingerprint allowed, and after plugin.toml is read
 // again from those files; they are let go once the program started.
-func (m *Manager) once(p *plug, r *runner) (hello bool, final string) {
+func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 	m.mu.Lock()
 	man := p.man
 	want := m.allowed[man.ID]
@@ -707,11 +729,11 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final string) {
 		// Perhaps a file is locked for a moment: the restart rule tries
 		// again, and nothing starts unhashed.
 		m.logf("plugin %s: not started, as its files cannot be fingerprinted: %v", man.ID, err)
-		return false, ""
+		return false, "", ""
 	}
 	if want == "" {
 		m.logf("plugin %s: not started, as it was not allowed", man.ID)
-		return false, StatusOff
+		return false, StatusOff, ""
 	}
 	if fp != want {
 		m.logf("plugin %s: not started, as its files changed since it was allowed; it stays off until it is switched on again", man.ID)
@@ -720,12 +742,15 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final string) {
 			delete(m.allowed, man.ID)
 		}
 		m.mu.Unlock()
-		return false, StatusChanged
+		return false, StatusChanged, ""
 	}
 	man = readManifest(filepath.Dir(man.Dir), man.ID)
 	if man.Err != "" {
 		m.logf("plugin %s: %s", man.ID, man.Err)
-		return false, ""
+		if man.NoProgram {
+			return false, "", StatusNoProgram
+		}
+		return false, "", StatusBadManifest
 	}
 	cmd := exec.Command(man.Program, man.Args...)
 	cmd.Dir = man.Dir
@@ -733,24 +758,24 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final string) {
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		m.logf("plugin %s: %v", man.ID, err)
-		return false, ""
+		return false, "", ""
 	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		m.logf("plugin %s: %v", man.ID, err)
-		return false, ""
+		return false, "", ""
 	}
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
 		m.logf("plugin %s: %v", man.ID, err)
-		return false, ""
+		return false, "", ""
 	}
 	err = cmd.Start()
 	release(held)
 	held = nil
 	if err != nil {
 		m.logf("plugin %s: could not start %s: %v", man.ID, man.Program, err)
-		return false, ""
+		return false, "", startCause(err)
 	}
 	m.logf("plugin %s: started %s", man.ID, man.Program)
 	out := make(chan []byte, outQueue)
@@ -781,13 +806,23 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final string) {
 		case ln, ok := <-lines:
 			if !ok {
 				err := <-readErr
-				if errors.Is(err, bufio.ErrTooLong) {
+				tooLong := errors.Is(err, bufio.ErrTooLong)
+				if tooLong {
 					m.logf("plugin %s: wrote a line longer than %d bytes; stopping it", man.ID, MaxLine)
 					cmd.Process.Kill()
 				}
 				m.end(p, out)
-				m.wait(man.ID, cmd, errDone, false)
-				return hello, ""
+				exit, killed := m.wait(man.ID, cmd, errDone, false)
+				var ee *exec.ExitError
+				switch {
+				case hello:
+				case tooLong:
+					cause = StatusUnreadable
+				case err == nil && !killed && (exit == nil || errors.As(exit, &ee)):
+					// Its output ended because it quit by itself.
+					cause = StatusQuit
+				}
+				return hello, "", cause
 			}
 			got, bad := m.handle(p, ln)
 			hello = hello || got
@@ -797,7 +832,10 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final string) {
 				m.end(p, out)
 				go drain(lines)
 				m.wait(man.ID, cmd, errDone, true)
-				return hello, ""
+				if !hello {
+					cause = badCause(bad)
+				}
+				return hello, "", cause
 			}
 			continue
 		}
@@ -824,7 +862,39 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final string) {
 		}
 		m.wait(man.ID, cmd, errDone, true)
 	}
-	return hello, ""
+	return hello, "", ""
+}
+
+// startCause is the status that says why a program could not be started
+// with err, where Commander knows it; "" for any other cause, such as a
+// file that another program has open.
+func startCause(err error) string {
+	switch {
+	case errors.Is(err, fs.ErrNotExist) || errors.Is(err, exec.ErrNotFound):
+		return StatusNoProgram
+	case errors.Is(err, fs.ErrPermission) || badProgram(err):
+		return StatusRefused
+	}
+	return ""
+}
+
+// The reasons handle gives to stop a plugin: a line that is not JSON, and a
+// hello of another protocol.
+const (
+	badNotJSON  = "wrote a line that is not a JSON object"
+	badProtocol = "speaks protocol " // followed by the protocol it speaks
+)
+
+// badCause is the status that says why a plugin stopped for bad, before its
+// hello.
+func badCause(bad string) string {
+	if bad == badNotJSON {
+		return StatusUnreadable
+	}
+	if strings.HasPrefix(bad, badProtocol) {
+		return StatusProtocol
+	}
+	return ""
 }
 
 // end stops the messages to p's program: its input is closed once the
@@ -843,8 +913,9 @@ func (m *Manager) end(p *plug, out chan []byte) {
 
 // wait waits for the program to end, killing it when it does not within
 // Grace, and logs how it ended. quiet leaves out the line of a stop that
-// was asked for.
-func (m *Manager) wait(id string, cmd *exec.Cmd, errDone <-chan struct{}, quiet bool) {
+// was asked for. err is how it ended (cmd.Wait); killed says it was killed
+// here.
+func (m *Manager) wait(id string, cmd *exec.Cmd, errDone <-chan struct{}, quiet bool) (err error, killed bool) {
 	t := time.NewTimer(m.o.Grace)
 	defer t.Stop()
 	select {
@@ -853,11 +924,11 @@ func (m *Manager) wait(id string, cmd *exec.Cmd, errDone <-chan struct{}, quiet 
 	}
 	exited := make(chan error, 1)
 	go func() { exited <- cmd.Wait() }()
-	var err error
 	select {
 	case err = <-exited:
 	case <-time.After(m.o.Grace):
 		cmd.Process.Kill()
+		killed = true
 		err = <-exited
 	}
 	if !quiet {
@@ -867,6 +938,7 @@ func (m *Manager) wait(id string, cmd *exec.Cmd, errDone <-chan struct{}, quiet 
 			m.logf("plugin %s: ended", id)
 		}
 	}
+	return err, killed
 }
 
 // writeLines writes the messages of out to w and closes w once out is
@@ -988,7 +1060,7 @@ func (m *Manager) handle(p *plug, ln []byte) (hello bool, bad string) {
 	}
 	var msg map[string]json.RawMessage
 	if err := json.Unmarshal(ln, &msg); err != nil {
-		return false, "wrote a line that is not a JSON object"
+		return false, badNotJSON
 	}
 	if len(msg) != 1 {
 		m.logOnce(p, "shape", "a message is one object with one key; ignored")
@@ -1022,7 +1094,7 @@ func (m *Manager) hello(p *plug, body json.RawMessage) (bool, string) {
 		if h.Protocol != nil {
 			got = fmt.Sprint(*h.Protocol)
 		}
-		return false, fmt.Sprintf("speaks protocol %s, Commander speaks %d", got, Protocol)
+		return false, fmt.Sprintf("%s%s, Commander speaks %d", badProtocol, got, Protocol)
 	}
 	h.Values = m.named(p, "value", h.Values)
 	h.Actions = m.named(p, "action", h.Actions)

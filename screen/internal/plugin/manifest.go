@@ -45,6 +45,9 @@ type Manifest struct {
 	// Err says why the plugin cannot be started, such as a plugin.toml
 	// that cannot be read; "" when it can.
 	Err string
+	// NoProgram says that Err is a program that plugin.toml names and the
+	// folder does not have.
+	NoProgram bool
 }
 
 type rawManifest struct {
@@ -113,6 +116,7 @@ func readManifest(root, id string) Manifest {
 	p, err := inside(m.Dir, raw.Program)
 	if err != nil {
 		m.Err = fmt.Sprintf("%s: program: %v", ManifestFile, err)
+		m.NoProgram = errors.Is(err, fs.ErrNotExist)
 		return m
 	}
 	if inData(m.Dir, p) {
@@ -179,6 +183,9 @@ func inside(dir, rel string) (string, error) {
 		return "", err
 	}
 	real, err := filepath.EvalSymlinks(p)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", notThere(shortPath(rel))
+	}
 	if err != nil {
 		return "", fmt.Errorf("%q does not exist", shortPath(rel))
 	}
@@ -191,6 +198,13 @@ func inside(dir, rel string) (string, error) {
 	}
 	return p, nil
 }
+
+// notThere is inside's error for a path that does not exist; it is
+// fs.ErrNotExist for errors.Is.
+type notThere string
+
+func (e notThere) Error() string { return fmt.Sprintf("%q does not exist", string(e)) }
+func (notThere) Unwrap() error   { return fs.ErrNotExist }
 
 // within reports whether p is dir or lies under it.
 func within(dir, p string) bool {
