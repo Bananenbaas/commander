@@ -13,12 +13,14 @@ import (
 // "Battery in the notification area" offers it.
 type BatteryDevice struct {
 	ID   string `json:"id"`   // "g703"
-	Name string `json:"name"` // "G703"
+	Name string `json:"name"` // "G703", or the name the user gave it
 }
 
 // batteryDevices are the devices the setting offers besides Off: those
 // Commander supplies (the ones whose battery was read, and the one chosen)
-// and the G703 once the window knows it. Never nil.
+// and the G703 once the window knows it. Each has its name as the sidebar
+// shows it: the one the user gave, else the name it came with, which is the
+// product's. Never nil.
 func (s *Service) batteryDevices() []BatteryDevice {
 	out := []BatteryDevice{}
 	if s.d.BatteryDevices != nil {
@@ -31,6 +33,9 @@ func (s *Service) batteryDevices() []BatteryDevice {
 		if e.Known && !slices.ContainsFunc(out, func(d BatteryDevice) bool { return d.ID == mouse.ID }) {
 			out = append(out, BatteryDevice{ID: mouse.ID, Name: mouseProduct})
 		}
+	}
+	for i := range out {
+		out[i].Name = s.deviceName(out[i].ID, out[i].Name)
 	}
 	return out
 }

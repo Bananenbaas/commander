@@ -115,7 +115,9 @@ func (i *instance) Stop(time.Duration) bool {
 	return true
 }
 
-// BatteryDevice is the G703 for the reads of its battery.
+// BatteryDevice is the G703 for the reads of its battery. Its Name is the
+// product's, as the log names it; what the user reads (the tooltips, the
+// choice in Settings) takes the name the user gave in its place.
 func (i *instance) BatteryDevice() battery.Device {
 	return battery.Device{
 		ID: mouse.ID, Name: Name, Read: batteryRead(i.owner.Battery),
