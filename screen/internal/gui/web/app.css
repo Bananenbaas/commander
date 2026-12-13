@@ -844,6 +844,17 @@ button.chip:hover { color: var(--text); }
 }
 
 .seg button:focus-visible { outline-offset: -2px; }
+
+/* A choice of devices by name: a name that does not fit the card is cut
+   with an ellipsis and shown in full on hover. */
+.seg.names { max-width: 100%; }
+.seg.names button {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .seg[aria-busy="true"] { opacity: 0.6; }
 
 /* Buttons have two ranks. The button with the cut corner is for the
@@ -1891,6 +1902,19 @@ button.chip:hover { color: var(--text); }
 /* Settings: the plugins */
 .field.plugin > .row { justify-content: space-between; }
 .plugin-name { font-weight: 600; }
+
+/* A device's name on its switch is the name the user gave it: on one line
+   with the switch, cut with an ellipsis where it does not fit and shown in
+   full on hover, as in the sidebar. */
+.field.plugin > .row:has(> .device-name) { flex-wrap: nowrap; }
+.field.plugin > .row > .device-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.field.plugin > .row:has(> .device-name) > .toggle { flex: none; }
 .plugin-log { overflow-wrap: anywhere; }
 
 /* Settings: the panel of the tab that shows, its cards in rows over the

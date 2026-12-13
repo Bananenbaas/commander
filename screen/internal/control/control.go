@@ -57,7 +57,10 @@ const ProjectURL = "https://github.com/Bananenbaas/commander"
 // goroutines, also concurrently.
 type Deps struct {
 	Version         string
-	Dir             string
+	// Updated is set when this run of Commander started after an update; the
+	// update call then carries UpdatedText(Version).
+	Updated bool
+	Dir     string
 	Load            func(dir string) (*layout.Config, error)
 	Autostart       func() (bool, error) // is Start with Windows on
 	SetAutostart    func(on bool) error
@@ -72,6 +75,10 @@ type Deps struct {
 	Reload          func()                            // asks the supervisor to reload the configuration; nil does nothing
 	Apply           func()                            // asks the supervisor to send the buttons again; nil does nothing
 	LogPath         string
+	// LogErr is why the log could not be opened at start, nil when it could;
+	// the settings call then carries LogFailedText(LogErr) for as long as
+	// this run of Commander lasts, as the log is opened only at its start.
+	LogErr error
 	// Portable is set for a portable Commander, which keeps its settings
 	// and log in its configuration folder; Settings says so.
 	Portable bool
@@ -198,6 +205,15 @@ type Service struct {
 	// only the newest state reaches the window: the loop's next status
 	// report, with the same error and no mark, may overtake it.
 	defaultsErr string
+	// unplugOver: the KB7 was in use again since the error that unplugging
+	// it solves (supervisor.State.ErrUnplug) came, so the window no longer
+	// advises it; see noteUnplug.
+	unplugOver bool
+	// savedNote is the note of the last save to the KB7 that worked, until
+	// new work on the KB7 starts; savedCount counts those saves in this
+	// process. See noteSaved.
+	savedNote  string
+	savedCount int
 	// pending is the newest State the worker has not turned into an event
 	// yet, valid while hasPending.
 	pending    supervisor.State
@@ -257,6 +273,10 @@ type Service struct {
 	// second is logged once.
 	mixMu  sync.Mutex
 	mixErr string
+
+	// work is the work that runs, which the window hears of in "work"
+	// events (work.go); its mutex is its own.
+	work *workList
 }
 
 // New returns a Service over d and starts its worker; Close stops it.
@@ -273,6 +293,7 @@ func New(d Deps) *Service {
 		svcUntil:   map[string]time.Time{},
 		now:        time.Now,
 	}
+	s.work = newWorkList(s.push)
 	go s.worker()
 	go s.watch(folderMark(d.Dir))
 	return s
@@ -338,7 +359,9 @@ func folderMark(dir string) string {
 }
 
 // Close stops the worker; later SetState and Show calls do nothing. It does
-// not wait for a Load that is in progress. It may be called more than once.
+// not wait for a Load that is in progress, but it waits for the ticker of
+// the "work" events, which sends nothing after. It may be called more than
+// once.
 func (s *Service) Close() {
 	s.mu.Lock()
 	if !s.closed {
@@ -346,6 +369,7 @@ func (s *Service) Close() {
 		close(s.done)
 	}
 	s.mu.Unlock()
+	s.work.close()
 }
 
 // Events is the channel Serve writes to the window.
@@ -432,8 +456,11 @@ func (s *Service) SetState(st supervisor.State) {
 		// The error changed or went: what comes next is not the defaults'.
 		s.defaultsErr = ""
 	}
+	s.noteUnplug(st)
+	s.noteSaved(st)
 	s.pending, s.hasPending = st, true
 	s.mu.Unlock()
+	s.work.setKB7(kb7Work(st))
 	select {
 	case s.wake <- struct{}{}:
 	default: // the worker is already signalled
@@ -665,6 +692,16 @@ type keyboardInfo struct {
 	// SaveFails counts the saves asked for that failed since Commander
 	// started: the window's work dialog shows each new one.
 	SaveFails int `json:"saveFails,omitempty"`
+	// Unplug is UnplugTextFor while the error is one that unplugging the KB7
+	// solves and the KB7 has not been in use since (Service.unplugAdvice);
+	// left out otherwise.
+	Unplug string `json:"unplug,omitempty"`
+	// Saved is the outcome of the last save to the KB7 that worked, as one
+	// line (SavedTextFor), until new work on the KB7 starts; SavedCount
+	// counts those saves, so the window tells a new one from the one it
+	// showed. Both are left out while empty.
+	Saved      string `json:"saved,omitempty"`
+	SavedCount int    `json:"savedCount,omitempty"`
 	// ScreenOff is the screen timeout the KB7 has, in minutes, as the loop
 	// read or wrote it since the keyboard was opened; 0 while not known.
 	ScreenOff int `json:"screenOff"`
@@ -865,7 +902,9 @@ func (s *Service) state(st supervisor.State) stateInfo {
 			Changed:   st.Changed,
 			ChangedBy: st.ChangedBy,
 			SaveFails: st.SaveFails,
+			Unplug:    s.unplugAdvice(st, name),
 		}
+		out.Keyboard.Saved, out.Keyboard.SavedCount = s.savedLine(name)
 		if !st.Rest {
 			// At rest nothing goes to the keyboard, and nothing is owed.
 			out.Keyboard.Owed, out.Keyboard.SaveError, out.Keyboard.NoAnswer = st.Owed, st.SaveErr, st.NoAnswer
@@ -966,13 +1005,28 @@ type settingsInfo struct {
 	// SideStatusText says that each device's row in the sidebar shows its
 	// status as a word after its name.
 	SideStatusText bool `json:"sideStatusText"`
+	// LogError is the sentence for a log that could not be opened, as the
+	// tray's balloon says it; absent while the log works.
+	LogError string `json:"logError,omitempty"`
 }
+
+// LogFailedText is the sentence that says the log could not be written, with
+// the reason err gives. The tray's balloon and the window's Settings say it
+// alike.
+func LogFailedText(err error) string { return "The log can't be written: " + err.Error() }
 
 type updateInfo struct {
 	Current   string `json:"current"`
 	Available string `json:"available"`
 	URL       string `json:"url"`
+	// Updated is the sentence for a Commander that started after an update,
+	// as the tray's balloon says it; absent otherwise.
+	Updated string `json:"updated,omitempty"`
 }
+
+// UpdatedText is the sentence that says Commander started after an update to
+// version v. The tray's balloon and the window's Updates page say it alike.
+func UpdatedText(v string) string { return "Commander updated to " + v }
 
 func validTheme(t string) bool { return t == "system" || t == "light" || t == "dark" }
 
@@ -1043,7 +1097,11 @@ func (s *Service) settings() (settingsInfo, error) {
 			return settingsInfo{}, fmt.Errorf("settings: %w", err)
 		}
 	}
-	return settingsInfo{StartWithWindows: auto, CheckUpdates: upd, Theme: theme, Follow: s.followed(follow), FollowDevices: s.followDevices(), Folder: s.d.Dir, LogPath: s.d.LogPath,
+	logError := ""
+	if s.d.LogErr != nil {
+		logError = LogFailedText(s.d.LogErr)
+	}
+	return settingsInfo{LogError: logError, StartWithWindows: auto, CheckUpdates: upd, Theme: theme, Follow: s.followed(follow), FollowDevices: s.followDevices(), Folder: s.d.Dir, LogPath: s.d.LogPath,
 		Portable: s.d.Portable, BatteryTray: battery, BatteryDevices: devices, BatteryOwnIcon: own,
 		LogDetail: detail, LogLimitMB: limit, LogNoLimit: none, LogUsedMB: used,
 		SideWidth: side, SideWidthMin: appdata.MinSideWidth, SideWidthMax: appdata.MaxSideWidth, SideWidthDefault: appdata.DefaultSideWidth,
@@ -1057,6 +1115,9 @@ func (s *Service) update() updateInfo {
 	u := updateInfo{Current: s.d.Version}
 	if tag, url, ok := s.d.Offered(); ok {
 		u.Available, u.URL = tag, url
+	}
+	if s.d.Updated {
+		u.Updated = UpdatedText(s.d.Version)
 	}
 	return u
 }
@@ -1083,8 +1144,11 @@ var kb7Calls = map[string]bool{
 	"saveToKB7": true,
 }
 
-// Handle answers one call; it is a bridge.Handler.
+// Handle answers one call; it is a bridge.Handler. The call is running work
+// until it is answered (work.go).
 func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage) (out any, err error) {
+	end := s.work.begin(deviceArg(args), call)
+	defer end()
 	detailAsked(call, args)
 	defer func() { detailAnswered(call, out, err) }()
 	if kb7Calls[call] && !isPad(args) {
@@ -1096,6 +1160,9 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 // handle answers one call, after Handle's check of the KB7's.
 func (s *Service) handle(ctx context.Context, call string, args json.RawMessage) (any, error) {
 	switch call {
+	case "alive":
+		// The window's check that Commander answers; it reads nothing.
+		return nil, nil
 	case "state":
 		s.mu.Lock()
 		st := s.st
