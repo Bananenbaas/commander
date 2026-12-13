@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/apply"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/module"
@@ -80,8 +81,12 @@ func TestKB7RefusalsNameTheKB7(t *testing.T) {
 	cases := []struct{ got, want string }{
 		{kb7BusyText(kb7ProductName), "Could not switch off the KB7. Commander is saving to it. Nothing has been changed."},
 		{kb7BusyText(myBoard), "Could not switch off My board. Commander is saving to it. Nothing has been changed."},
-		{switchFailedText(false, kb7ProductName), "Could not switch off the KB7. The reason is in the log."},
-		{switchFailedText(true, myBoard), "Could not switch on My board. The reason is in the log."},
+		{switchFailedText(false, kb7ProductName, errors.New("unknown")), "Could not switch off the KB7. The reason is in the log."},
+		{switchFailedText(true, myBoard, errors.New("unknown")), "Could not switch on My board. The reason is in the log."},
+		{switchFailedText(false, kb7ProductName, &appdata.SettingsError{Err: errors.New("full")}), "Could not switch off the KB7. Commander can't save its settings."},
+		{switchFailedText(false, myBoard, &appdata.SettingsError{Err: errors.New("full")}), "Could not switch off My board. Commander can't save its settings."},
+		{switchFailedText(true, kb7ProductName, &appdata.SettingsError{Read: true, Err: errors.New("bad")}), "Could not switch on the KB7. Commander can't read its settings."},
+		{switchFailedText(true, myBoard, &appdata.SettingsError{Read: true, Err: errors.New("bad")}), "Could not switch on My board. Commander can't read its settings."},
 		{replugText(kb7ProductName), "KB7 not responding"},
 		{replugText(myBoard), "My board not responding"},
 	}

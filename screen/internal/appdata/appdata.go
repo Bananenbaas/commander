@@ -136,6 +136,19 @@ type settings struct {
 	PluginConsentTakenOver bool `toml:"plugin_consent_taken_over,omitempty"`
 }
 
+// SettingsError is an error of reading or saving the settings file: Read is
+// true when the file could not be read (an error of reading it, or content
+// that is not valid), false when it could not be saved. It says the same as
+// Err, which it wraps; the layer above words it for the user.
+type SettingsError struct {
+	Read bool
+	Err  error
+}
+
+func (e *SettingsError) Error() string { return e.Err.Error() }
+
+func (e *SettingsError) Unwrap() error { return e.Err }
+
 // settingsMu is held around every read of the settings file and around
 // every read, change and save of it, so two saves in this process never
 // lose each other's change and a read never meets the file while it is
@@ -145,13 +158,14 @@ var settingsMu sync.Mutex
 
 // update reads the settings, lets change change them and saves them, all
 // under settingsMu. A settings file that cannot be read is an error and is
-// left alone.
+// left alone. Every error is a *SettingsError that says which of the two
+// failed.
 func update(change func(s *settings)) error {
 	settingsMu.Lock()
 	defer settingsMu.Unlock()
 	s, found, err := loadUnlocked()
 	if err != nil {
-		return err
+		return &SettingsError{Read: true, Err: err}
 	}
 	if !found {
 		// A settings file this version makes has no consents of an older
@@ -159,7 +173,10 @@ func update(change func(s *settings)) error {
 		s.PluginConsentTakenOver = true
 	}
 	change(&s)
-	return save(s)
+	if err := save(s); err != nil {
+		return &SettingsError{Read: false, Err: err}
+	}
+	return nil
 }
 
 // The values of Follow, as package gameswitch names its leads.
@@ -376,6 +393,10 @@ func SaveCheckUpdates(on bool) error {
 	return update(func(s *settings) { s.CheckUpdates = on })
 }
 
+// createTemp makes the file save writes before it is renamed over the
+// settings; a test replaces it to make a save fail.
+var createTemp = os.CreateTemp
+
 // save replaces the settings file in one step. The caller holds settingsMu
 // (update).
 func save(s settings) error {
@@ -390,7 +411,7 @@ func save(s settings) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return fmt.Errorf("writing the settings: %w", err)
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), "settings-*.tmp")
+	tmp, err := createTemp(filepath.Dir(path), "settings-*.tmp")
 	if err != nil {
 		return fmt.Errorf("writing the settings: %w", err)
 	}

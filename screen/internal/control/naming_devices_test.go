@@ -75,8 +75,9 @@ func TestMouseRefusalNames(t *testing.T) {
 	}
 }
 
-// TestSwitchFailedNames: a switch that could not be saved, for the G703
-// and the DisplayPad, by product name and by a given name.
+// TestSwitchFailedNames: a switch that could not be saved for a cause
+// Commander cannot name, for the G703 and the DisplayPad, by product name
+// and by a given name.
 func TestSwitchFailedNames(t *testing.T) {
 	for _, c := range []struct {
 		n    module.DeviceName
@@ -89,7 +90,7 @@ func TestSwitchFailedNames(t *testing.T) {
 		{productPad, false, "Could not switch off the DisplayPad. The reason is in the log."},
 		{givenPad, true, "Could not switch on My pad. The reason is in the log."},
 	} {
-		if got := switchFailedText(c.on, c.n); got != c.want {
+		if got := switchFailedText(c.on, c.n, os.ErrPermission); got != c.want {
 			t.Errorf("%+v on=%v: %q, want %q", c.n, c.on, got, c.want)
 		}
 	}
