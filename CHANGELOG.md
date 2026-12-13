@@ -464,6 +464,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   log." after it when there are notes, as on the G703's page. For a KB7
   that Commander never changed it reads "Commander never changed the KB7,
   so its current settings are saved as its default settings."
+- The Setup's first page, the portable zip's README.txt and the README name
+  the installer's box for updates: "The installer has the box "Check for
+  updates automatically", ticked."
 
 ### Fixed
 - A picture whose file claims a huge size (for example 60000 by 60000 pixels)

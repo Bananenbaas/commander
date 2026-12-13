@@ -284,7 +284,7 @@ script), so a wrong click can be undone. At the end Inno shows its fixed
 ## Privacy statement
 
 > Commander contacts one service by itself: GitHub, to check for a newer
-> version. The installer asks whether to check for updates, with the box
+> version. The installer has the box "Check for updates automatically",
 > ticked. You can switch it off in Settings at any time. A Commander not
 > installed by the Setup (the portable zip or the bare program) has the
 > check off until you switch it on in Settings or the system tray menu. The request
