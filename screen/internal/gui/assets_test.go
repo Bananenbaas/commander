@@ -638,6 +638,24 @@ func TestDangerButtonTextColor(t *testing.T) {
 		}
 	}
 }
+
+// TestDangerButtonHover keeps the hover of the red answer button readable:
+// the fill turns red and the text takes the page's color, never red text on
+// the generic gray hover fill. A disabled or busy button keeps its look, and
+// the small red text button keeps its own hover unchanged.
+func TestDangerButtonHover(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		`.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover { color: var(--bg); }`,
+		`.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover::before { background: var(--bad-btn); }`,
+		".bsmall.danger:hover { border-color: transparent; color: var(--text); }",
+		`.bsmall.danger[aria-disabled="true"]:hover { border-color: transparent; color: var(--bad-btn); }`,
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+}
 func TestPagesUseNoUnsafeDOM(t *testing.T) {
 	for _, name := range []string{"app.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "mouse.js"} {
 		js := page(t, name)

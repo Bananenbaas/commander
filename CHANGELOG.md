@@ -504,6 +504,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the KB7, and nothing tried again.
 - After an update that could not be installed, the Updates card now says why.
   Before, only the notification did.
+- The red answer button in a question, such as "Factory reset the KB7" or
+  "Delete", turns red with dark text on hover in the dark theme and light
+  text in the light theme. Before, its red text stood on a gray that was
+  hard to read.
 
 ### Security
 - Updates: Commander downloads an update only from the project's own

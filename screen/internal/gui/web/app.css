@@ -1602,8 +1602,12 @@ button.chip:hover { color: var(--text); }
 .bsmall.danger[aria-disabled="true"]:hover { border-color: transparent; color: var(--bad-btn); }
 .row > .bsmall.danger { margin-left: auto; }
 
-/* The answer that destroys, to a question. */
+/* The answer that destroys, to a question. On hover the fill turns red and
+   the text takes the page's color, as the other buttons change their fill;
+   not while the button is disabled or busy. */
 .btn.danger { color: var(--bad-btn); }
+.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover { color: var(--bg); }
+.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover::before { background: var(--bad-btn); }
 
 /* Under the choice of the look: the colors and the symbol, or the own
    picture with Zoom, Fit, Fill and Reset picture. */
