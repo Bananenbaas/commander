@@ -236,7 +236,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Settings shows one group at a time, in tabs as on the device pages:
   General, Devices, Game profiles, Plugins, and Logging and files. General
   holds the cards General and Theme and, under them, the card
-  "System system tray" with the battery setting, now labeled "Battery".
+  "System tray" with the battery setting, now labeled "Battery".
   The window remembers the open tab while it stays open; with every
   device switched off it opens Settings on the Devices tab.
 - The notice about a device's vendor service has a small square power
