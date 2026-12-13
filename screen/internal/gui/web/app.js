@@ -37,8 +37,9 @@
     owedError: "",
     savedAtRest: false, // the last save was made while Commander is not using the KB7
     lost: false, // a call failed because the connection to Commander is gone
-    mouseWork: false, // a call of the mouse page that writes to the mouse runs
-    workSilent: "", // the line after the work dialog gave up waiting for a state
+    mouseWork: "", // the id of the device a call of the mouse page writes to; "" while none runs
+    work: [], // the work that runs, as Commander's last "work" event lists it
+    workSilent: "", // the line while Commander does not respond
     started: false // the first state and settings answers are in
   };
 
@@ -55,8 +56,7 @@
     return new Promise(function (resolve, reject) {
       nextId += 1;
       var id = nextId;
-      // gen is the piece of work the call was made in (see answered).
-      pending[id] = { resolve: resolve, reject: reject, gen: work ? work.gen : 0 };
+      pending[id] = { resolve: resolve, reject: reject, name: name };
       var msg = { id: id, call: name };
       if (args !== undefined) {
         msg.args = args;
@@ -79,12 +79,16 @@
       return;
     }
     if (typeof m.event === "string") {
+      // Every event is a sign that Commander is there.
+      if (m.event === "work" && m.data && typeof m.data === "object") {
+        app.work = Array.isArray(m.data.work) ? m.data.work : [];
+      }
+      heard();
       if (m.event === "state" && m.data && typeof m.data === "object") {
         var before = app.state ? withoutProgress(app.state) : "";
         var mouseWas = !!(device("g703") && device("g703").connected);
         app.state = m.data;
         app.stateError = "";
-        heardState();
         noticeState();
         owedState();
         saveEnded();
@@ -130,11 +134,11 @@
         app.lost = true;
         syncWork();
       } else {
-        answered(p.gen);
+        answered(p.name);
       }
       p.reject(new Error(m.error));
     } else {
-      answered(p.gen);
+      answered(p.name);
       p.resolve(m.result);
     }
   }
@@ -779,27 +783,41 @@
   var WORK_IDLE = "One moment";
   var WORK_NOTE = "Keep the keyboard plugged in. This closes by itself when it is done.";
   var WORK_NOTE_MOUSE = "Keep the mouse switched on. This closes by itself when it is done.";
-  var WORK_SILENT = "Commander did not report back. Check the tray icon.";
+  // The line at the top of every page while Commander does not respond,
+  // and what follows it when the device of the work is known.
+  var WORK_SILENT = "Commander isn't responding.";
+
+  function workSilentText(id) {
+    return id ? WORK_SILENT + " It was working on " + deviceInSentence(id) + "." : WORK_SILENT;
+  }
 
   // Work that is over in an instant shows no dialog, and a dialog that
   // shows stays long enough to be seen: it never blinks.
   var WORK_SHOW_MS = 150;
   var WORK_MIN_MS = 400;
-  // The dialog ends with the state that says the work is over. When no
-  // state at all arrives for this long, it lets go of the window.
-  var WORK_SILENT_MS = 180000;
+  // The dialog ends with the state that says the work is over. While the
+  // work runs Commander sends a "work" event every 5 s; any message counts.
+  // When none comes for WORK_SILENT_MS, the window asks Commander with the
+  // alive call, and when that is not answered within WORK_ALIVE_MS, the
+  // dialog lets go of the window and the line says Commander isn't
+  // responding.
+  var WORK_SILENT_MS = 20000;
+  var WORK_ALIVE_MS = 5000;
+  // A timer that ends this much later than it was set for ran in a window
+  // that was hidden, throttled or asleep: what it measured says nothing, so
+  // the check is made again.
+  var WORK_LATE_MS = 2000;
 
   var work = {
     up: false, // the dialog shows
     shownAt: 0,
     showTimer: 0, // runs while the work has not lasted WORK_SHOW_MS yet
     hideTimer: 0, // runs while a dialog whose work is over is kept up
-    silentTimer: 0, // runs from one state to the next while the dialog is up
-    gaveUp: false, // no state arrived for WORK_SILENT_MS; the next one clears it, or an answer (see answered)
-    gen: 0, // counts the pieces of work: one more each time Commander starts working while it was not
-    busy: false, // Commander works on a device, as the window knows it now
-    gaveUpGen: 0, // the piece of work the dialog gave up on
-    mouseGen: 0, // the piece of work the mouse page's call runs in
+    silentTimer: 0, // runs from one message of Commander's to the next while the dialog is up
+    waitFrom: 0, // when that wait began: the dialog came, or Commander was last heard
+    aliveTimer: 0, // runs while the alive call waits for its answer
+    aliveAt: 0, // when the alive call was made; 0 while none waits
+    gaveUp: false, // Commander did not answer the alive call; any message of Commander's clears it
     back: null, // what had the focus when the dialog came
     backKey: "", // its data-key, to find it again when the page was redrawn
     failed: false, // it says that a save did not reach the KB7, until Try again or Close
@@ -866,8 +884,8 @@
   });
   document.body.appendChild(workBox);
 
-  // The line that shows in the page after the dialog gave up. It is made
-  // once, so it is announced when it comes.
+  // The line that shows in the page while Commander does not respond. It is
+  // made once, so it is announced when it comes.
   var workSilent = el("p", "note error worksilent");
   workSilent.setAttribute("aria-live", "polite");
   workSilent.hidden = true;
@@ -892,42 +910,40 @@
     return !!app.mouseWork;
   }
 
-  // setMouseWork is how the mouse page says that its call starts or ends.
-  // Its end is Commander's answer, so Commander is heard again, unless the
-  // call belongs to work older than the work the dialog gave up on.
-  function setMouseWork(on) {
-    app.mouseWork = !!on;
-    noteBusy();
-    if (on) {
-      work.mouseGen = work.gen;
-    } else if (!work.gaveUp || work.mouseGen >= work.gaveUpGen) {
-      heard();
-    }
+  // setMouseWork is how the mouse page says that its call starts or ends,
+  // with the id of the device the call is for.
+  function setMouseWork(on, id) {
+    app.mouseWork = on ? str(id) : "";
     syncWork();
   }
 
-  // noteBusy counts a new piece of work when Commander starts working on a
-  // device while it was not.
-  function noteBusy() {
-    var busy = working() || reloading() || mouseWorking();
-    if (busy && !work.busy) {
-      work.gen += 1;
+  // answered: Commander answered a call, so it is there. The calls whose
+  // names start with "__" are answered by the window itself.
+  function answered(name) {
+    if (str(name).indexOf("__") !== 0) {
+      heard();
     }
-    work.busy = busy;
   }
 
-  // answered: Commander answered a call, so it is there again. An answer to
-  // a call made in older work than the work the dialog gave up on is late
-  // and says nothing about that work, so it leaves the line.
-  function answered(gen) {
-    if (work.gaveUp && gen < work.gaveUpGen) {
-      return;
+  // workDevice is the device of the oldest work that runs: from Commander's
+  // last "work" event, else from the work the window knows of itself (the
+  // mouse page's call, the KB7's work in the state); "" when none is known.
+  // Only a device the state lists counts, as only that one has a name.
+  function workDevice() {
+    var list = Array.isArray(app.work) ? app.work : [];
+    for (var i = 0; i < list.length; i++) {
+      var id = list[i] && typeof list[i] === "object" ? str(list[i].device) : "";
+      if (id && (moduleOf(id) || device(id))) {
+        return id;
+      }
     }
-    var was = work.gaveUp;
-    heard();
-    if (was) {
-      syncWork();
+    if (mouseWorking()) {
+      return app.mouseWork;
     }
+    if (working() || reloading()) {
+      return "kb7";
+    }
+    return "";
   }
 
   // reloading: the KB7 is away because Commander reloaded its
@@ -945,11 +961,12 @@
     return (working() || reloading() || mouseWorking()) && !work.gaveUp && !app.lost;
   }
 
-  // drawWorkWho names the device worked on: the mouse while its call runs,
-  // else the keyboard. Only a real change, so nothing is announced twice.
+  // drawWorkWho names the device worked on: the device of the mouse page's
+  // call while it runs, else the KB7. Only a real change, so nothing is
+  // announced twice.
   function drawWorkWho() {
     var mouse = mouseWorking();
-    var title = workTitleText(mouse ? "g703" : "kb7");
+    var title = workTitleText(mouse ? app.mouseWork : "kb7");
     var note = mouse ? WORK_NOTE_MOUSE : WORK_NOTE;
     if (workTitle.textContent !== title) {
       workTitle.textContent = title;
@@ -1091,36 +1108,92 @@
     }
   }
 
-  // watchSilence starts the wait for the next state anew.
+  // watchSilence starts the wait for the next message of Commander's anew.
   function watchSilence() {
+    work.waitFrom = Date.now();
+    waitSilence(WORK_SILENT_MS);
+  }
+
+  function waitSilence(ms) {
     stopTimer("silentTimer");
-    work.silentTimer = setTimeout(function () {
-      work.silentTimer = 0;
-      work.gaveUp = true;
-      work.gaveUpGen = work.gen;
-      app.workSilent = WORK_SILENT;
-      drawWorkSilent();
-      syncWork();
-    }, WORK_SILENT_MS);
+    work.silentTimer = setTimeout(silenceOver, ms);
   }
 
-  // heardState: a state arrived, so Commander is there and reports.
-  function heardState() {
-    app.lost = false;
-    heard();
-  }
-
-  // heard: Commander is there: the line after the dialog gave up goes, and
-  // the wait for the next sign starts anew.
-  function heard() {
-    work.gaveUp = false;
-    if (app.workSilent) {
-      app.workSilent = "";
-      drawWorkSilent();
+  // silenceOver: the wait's timer ended. It goes by the clock, not by the
+  // timer, which a hidden or throttled window can run late: the window
+  // waits on when the wait is not over yet, and otherwise asks Commander
+  // first. It never decides from the timer alone.
+  function silenceOver() {
+    work.silentTimer = 0;
+    var left = WORK_SILENT_MS - (Date.now() - work.waitFrom);
+    if (left > 0) {
+      waitSilence(left);
+      return;
     }
+    checkAlive();
+  }
+
+  // checkAlive makes the alive call, which reads nothing. Its answer, as any
+  // message of Commander's, ends the check (heard); without one within
+  // WORK_ALIVE_MS, aliveOver decides.
+  function checkAlive() {
+    if (work.aliveAt || work.gaveUp) {
+      return;
+    }
+    work.aliveAt = Date.now();
+    stopTimer("aliveTimer");
+    work.aliveTimer = setTimeout(aliveOver, WORK_ALIVE_MS);
+    call("alive").then(null, function () {});
+  }
+
+  // aliveOver: the alive call has no answer. When the timer ended much
+  // later than it was set for, the window was hidden, throttled or asleep,
+  // and the answer may not have been read yet: it asks again. Otherwise
+  // Commander isn't responding: the dialog lets go of the window, the line
+  // says so with the device of the work, and the sidebar's foot does too.
+  function aliveOver() {
+    work.aliveTimer = 0;
+    var took = Date.now() - work.aliveAt;
+    work.aliveAt = 0;
+    if (took > WORK_ALIVE_MS + WORK_LATE_MS) {
+      checkAlive();
+      return;
+    }
+    work.gaveUp = true;
+    app.workSilent = workSilentText(workDevice());
+    drawWorkSilent();
+    renderTop();
+    syncWork();
+  }
+
+  // wakeCheck: the window shows again. When the wait ran out while it was
+  // hidden, the check call goes out now rather than when a slowed timer
+  // ends.
+  function wakeCheck() {
+    if (work.up && !work.gaveUp && !work.aliveAt && Date.now() - work.waitFrom >= WORK_SILENT_MS) {
+      stopTimer("silentTimer");
+      checkAlive();
+    }
+  }
+
+  // heard: a message of Commander's arrived (an event or the answer to a
+  // call), so it is there: the check ends, the line goes, the sidebar's
+  // foot is itself again, and the wait for the next message starts anew.
+  function heard() {
+    app.lost = false;
+    stopTimer("aliveTimer");
+    work.aliveAt = 0;
     if (work.up) {
       watchSilence();
     }
+    if (!work.gaveUp) {
+      return;
+    }
+    work.gaveUp = false;
+    app.workSilent = "";
+    drawWorkSilent();
+    renderTop();
+    syncWork();
   }
 
   // focusable says whether the focus can go to n: it is in the page, not
@@ -1157,6 +1230,8 @@
     }
     work.up = false;
     stopTimer("silentTimer");
+    stopTimer("aliveTimer");
+    work.aliveAt = 0;
     if (workBox.open) {
       workBox.close();
     }
@@ -1185,7 +1260,6 @@
   // syncWork brings the dialog in step with the state: after every state,
   // and when one of its timers ends.
   function syncWork() {
-    noteBusy();
     if (work.held && !(wantWork() && !working() && !mouseWorking())) {
       // The KB7 is back, or new work began: the dialog follows it again.
       work.held = false;
@@ -1227,13 +1301,20 @@
 
   // Top strip
 
+  // NO_COMMANDER is the sidebar's status while Commander does not answer.
+  var NO_COMMANDER = "Commander not responding";
+
   function renderTop() {
     var st = app.state;
     var kb = keyboard();
     var cls = "dot";
     var text;
-    if (!st) {
-      text = app.stateError ? "Commander not responding" : "Connecting to Commander";
+    if (work.gaveUp) {
+      // Commander did not answer the window's check.
+      cls += " bad";
+      text = NO_COMMANDER;
+    } else if (!st) {
+      text = app.stateError ? NO_COMMANDER : "Connecting to Commander";
     } else if (!listed("kb7")) {
       // Without the KB7 in the window: the game profile alone, as the
       // device that follows reports it, and nothing while none does.
@@ -4108,7 +4189,7 @@
     var page = app.page;
     var out;
     if (!app.state) {
-      out = [el("p", "note error", app.stateError ? plainError("Commander not responding", app.stateError) : "Connecting to Commander")];
+      out = [el("p", "note error", app.stateError ? plainError(NO_COMMANDER, app.stateError) : "Connecting to Commander")];
     } else if (gameIdOf(page) !== null) {
       out = gamePage(gameIdOf(page));
     } else if (page === "settings") {
@@ -4382,6 +4463,9 @@
     });
   }
   document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") {
+      wakeCheck();
+    }
     if (app.started) {
       pollMixer(app.page === "kb7" && app.tab === "mixer" && mixerPanel.isConnected);
     }

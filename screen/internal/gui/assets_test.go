@@ -815,10 +815,11 @@ func TestWorkDialogTexts(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
 		`return "Working on " + deviceInSentence(id);`,
-		`var title = workTitleText(mouse ? "g703" : "kb7");`,
+		`var title = workTitleText(mouse ? app.mouseWork : "kb7");`,
 		`var WORK_IDLE = "One moment";`,
 		`var WORK_NOTE = "Keep the keyboard plugged in. This closes by itself when it is done.";`,
-		`var WORK_SILENT = "Commander did not report back. Check the tray icon.";`,
+		`var WORK_SILENT = "Commander isn't responding.";`,
+		`return id ? WORK_SILENT + " It was working on " + deviceInSentence(id) + "." : WORK_SILENT;`,
 		// The line with the bar is the one Commander sends, unchanged.
 		"var label = p ? p.text : str(idle);",
 	} {
@@ -826,9 +827,15 @@ func TestWorkDialogTexts(t *testing.T) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	for _, text := range []string{"Working on ", "One moment", "Keep the keyboard plugged in. This closes by itself when it is done.", "Commander did not report back. Check the tray icon."} {
+	for _, text := range []string{"Working on ", "One moment", "Keep the keyboard plugged in. This closes by itself when it is done.", "Commander isn't responding.", " It was working on "} {
 		if got := strings.Count(app, text); got != 1 {
 			t.Errorf("app.js has %q %d times, want 1", text, got)
+		}
+	}
+	// The sentence before it is gone from every page.
+	for _, name := range textPages {
+		if strings.Contains(page(t, name), "did not report back") {
+			t.Errorf("%s still says Commander did not report back", name)
 		}
 	}
 }
@@ -881,23 +888,24 @@ func TestWorkDialogHoldsTheWindow(t *testing.T) {
 // TestWorkDialogFollowsTheState keeps the dialog from blinking and from
 // holding the window for ever: it shows once the work has lasted a moment,
 // stays long enough to be seen, goes when the connection to Commander is
-// lost, and gives up when no state arrives for three minutes.
+// lost, and asks Commander when nothing of it arrives for 20 s.
 func TestWorkDialogFollowsTheState(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
 		"var WORK_SHOW_MS = 150;",
 		"var WORK_MIN_MS = 400;",
-		"var WORK_SILENT_MS = 180000;",
+		"var WORK_SILENT_MS = 20000;",
+		"var WORK_ALIVE_MS = 5000;",
 		"return (working() || reloading() || mouseWorking()) && !work.gaveUp && !app.lost;",
 		"}, WORK_SHOW_MS);",
 		"var left = WORK_MIN_MS - (Date.now() - work.shownAt);",
-		"}, WORK_SILENT_MS);",
-		"app.workSilent = WORK_SILENT;",
+		"waitSilence(WORK_SILENT_MS);",
+		"app.workSilent = workSilentText(workDevice());",
 		// A call that fails because the connection is gone lets go of it.
 		"if (lostConnection(m.error)) {\n        app.lost = true;\n        syncWork();\n      }",
 		`"bridge: connection closed"`,
-		// Every state, also one that only tells how far the work is.
-		"heardState();",
+		// Every event, also a state that only tells how far the work is.
+		"      heard();\n      if (m.event === \"state\"",
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
@@ -929,7 +937,7 @@ func TestWorkDialogWhileReloading(t *testing.T) {
 		}
 	}
 	if got := strings.Count(app, "reloading()"); got != 3 {
-		t.Errorf("app.js has reloading() %d times, want 3: its definition, the dialog and noteBusy", got)
+		t.Errorf("app.js has reloading() %d times, want 3: its definition, the dialog and workDevice", got)
 	}
 }
 
@@ -1016,7 +1024,7 @@ func TestWorkDialogKnowsTheMouse(t *testing.T) {
 	for _, want := range []string{
 		`var WORK_NOTE_MOUSE = "Keep the mouse switched on. This closes by itself when it is done.";`,
 		"return (working() || reloading() || mouseWorking()) && !work.gaveUp && !app.lost;",
-		"function setMouseWork(on) {",
+		"function setMouseWork(on, id) {",
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
@@ -1035,7 +1043,7 @@ func TestWorkDialogKnowsTheMouse(t *testing.T) {
 	if got := strings.Count(box, `el("button"`); got != 2 {
 		t.Errorf("the work dialog has %d buttons, want Try again and Close only", got)
 	}
-	if !strings.Contains(box, `workTitleText(mouse ? "g703" : "kb7")`) || !strings.Contains(box, "WORK_NOTE_MOUSE") {
+	if !strings.Contains(box, `workTitleText(mouse ? app.mouseWork : "kb7")`) || !strings.Contains(box, "WORK_NOTE_MOUSE") {
 		t.Errorf("the work dialog does not use the mouse's texts")
 	}
 }
@@ -1051,7 +1059,7 @@ func TestMousePageCalls(t *testing.T) {
 		`device: "g703"`,
 		"window.CommanderMouse",
 		"oneChord: true",
-		"api.setWork(true)",
+		"api.setWork(true, DEVICE)",
 		"api.setWork(false)",
 		"api.tabBar(",
 	} {
