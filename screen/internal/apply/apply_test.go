@@ -1044,8 +1044,9 @@ func TestUploadLeftOpenStops(t *testing.T) {
 	if !errors.Is(err, keyboard.ErrUploadLeftOpen) {
 		t.Fatalf("err = %v, want ErrUploadLeftOpen", err)
 	}
-	if !strings.Contains(err.Error(), "unplug") || !strings.Contains(err.Error(), "position 4") {
-		t.Errorf("error %q lost the advice or the position", err)
+	// The advice to unplug is not in the error: the layers above give it once.
+	if !strings.Contains(err.Error(), "left in upload mode") || !strings.Contains(err.Error(), "position 4") {
+		t.Errorf("error %q lost what happened or the position", err)
 	}
 	checkCalls(t, f, 0, "notify, read29 1, read25 1, fresh 1, upload 1, upload 2")
 	// The position stays managed, and its slot is not trusted.

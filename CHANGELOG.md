@@ -520,6 +520,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   Before, it was a technical error such as "Device: KB7 not found.". The
   dialog of a failed save no longer says the KB7 isn't responding when it
   isn't connected, and gives no advice about the KB7's screen then.
+- KB7: after a picture upload was interrupted, the advice to unplug the
+  KB7 and plug it back in is given once, under the error, instead of
+  twice.
 
 ### Security
 - Updates: Commander downloads an update only from the project's own

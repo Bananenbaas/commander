@@ -136,6 +136,11 @@ menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it
 back in." shows only when the KB7 isn't responding or the error is another
 one; not when it isn't connected or more than one is.
 
+After a save that left the KB7 in upload mode, the error says what
+happened and no more, and the advice "Unplug the KB7 and plug it back in."
+("Unplug My board and plug it back in.") stands once: under the error in
+the window, and as the title of the tray's notification.
+
 ### Status (title bar, tray tooltip, the sidebar's popover)
 
 Short, sentence case, what the device is doing now: "Running · Desktop",
