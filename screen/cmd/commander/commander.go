@@ -74,8 +74,9 @@ func replugText(n module.DeviceName) string {
 // starts.
 func applyingTitle(n module.DeviceName) string { return "Saving to " + n.InSentence() }
 
-// savedTitle is the title of the balloon after a save that worked.
-func savedTitle(n module.DeviceName) string { return "Saved to " + n.InSentence() }
+// savedTitle is the title of the balloon after a save that worked: the start
+// of the line the window shows for it.
+func savedTitle(n module.DeviceName) string { return control.SavedTitleFor(n) }
 
 // saveLabel is the tray menu item that saves to the KB7: "Save to the KB7",
 // "Save to My board".

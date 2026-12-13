@@ -202,6 +202,11 @@ type Service struct {
 	// it solves (supervisor.State.ErrUnplug) came, so the window no longer
 	// advises it; see noteUnplug.
 	unplugOver bool
+	// savedNote is the note of the last save to the KB7 that worked, until
+	// new work on the KB7 starts; savedCount counts those saves in this
+	// process. See noteSaved.
+	savedNote  string
+	savedCount int
 	// pending is the newest State the worker has not turned into an event
 	// yet, valid while hasPending.
 	pending    supervisor.State
@@ -437,6 +442,7 @@ func (s *Service) SetState(st supervisor.State) {
 		s.defaultsErr = ""
 	}
 	s.noteUnplug(st)
+	s.noteSaved(st)
 	s.pending, s.hasPending = st, true
 	s.mu.Unlock()
 	select {
@@ -674,6 +680,12 @@ type keyboardInfo struct {
 	// solves and the KB7 has not been in use since (Service.unplugAdvice);
 	// left out otherwise.
 	Unplug string `json:"unplug,omitempty"`
+	// Saved is the outcome of the last save to the KB7 that worked, as one
+	// line (SavedTextFor), until new work on the KB7 starts; SavedCount
+	// counts those saves, so the window tells a new one from the one it
+	// showed. Both are left out while empty.
+	Saved      string `json:"saved,omitempty"`
+	SavedCount int    `json:"savedCount,omitempty"`
 	// ScreenOff is the screen timeout the KB7 has, in minutes, as the loop
 	// read or wrote it since the keyboard was opened; 0 while not known.
 	ScreenOff int `json:"screenOff"`
@@ -876,6 +888,7 @@ func (s *Service) state(st supervisor.State) stateInfo {
 			SaveFails: st.SaveFails,
 			Unplug:    s.unplugAdvice(st, name),
 		}
+		out.Keyboard.Saved, out.Keyboard.SavedCount = s.savedLine(name)
 		if !st.Rest {
 			// At rest nothing goes to the keyboard, and nothing is owed.
 			out.Keyboard.Owed, out.Keyboard.SaveError, out.Keyboard.NoAnswer = st.Owed, st.SaveErr, st.NoAnswer

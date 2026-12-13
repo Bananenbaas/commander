@@ -75,3 +75,84 @@ func TestUnplugAdviceInTheState(t *testing.T) {
 		t.Errorf("without the error: keyboard %v", kb)
 	}
 }
+
+// TestSavedTexts: the tray's title after a save that worked and the window's
+// line for it name the KB7 by the rule of module.DeviceName; the line is the
+// title and the note as sentences, and the title alone without a note.
+func TestSavedTexts(t *testing.T) {
+	cases := []struct{ got, want string }{
+		{SavedTitleFor(kb7ProductName), "Saved to the KB7"},
+		{SavedTitleFor(myBoard), "Saved to My board"},
+		{SavedTextFor(kb7ProductName, "3 pictures sent, 9 unchanged."), "Saved to the KB7. 3 pictures sent, 9 unchanged."},
+		{SavedTextFor(myBoard, "3 pictures sent, 9 unchanged."), "Saved to My board. 3 pictures sent, 9 unchanged."},
+		{SavedTextFor(kb7ProductName, "1 picture sent, 0 unchanged, 2 notes in the log."), "Saved to the KB7. 1 picture sent, 0 unchanged, 2 notes in the log."},
+		{SavedTextFor(kb7ProductName, ""), "Saved to the KB7."},
+		{SavedTextFor(myBoard, ""), "Saved to My board."},
+	}
+	for _, c := range cases {
+		if c.got != c.want {
+			t.Errorf("got %q, want %q", c.got, c.want)
+		}
+	}
+}
+
+// TestSavedLineInTheState: the note of a save to the KB7 that worked stays in
+// the window's state after the one state that carried it, until new work on
+// the KB7 starts; each such save counts. The notes of work for the defaults,
+// of a save asked at rest and of a save with an error are not a save that
+// worked, as in the tray.
+func TestSavedLineInTheState(t *testing.T) {
+	s, reg, _ := kb7Service(t, writeFolder(t))
+	note := "3 pictures sent, 9 unchanged."
+	none := run.Status{Profile: -1}
+	applying := supervisor.State{Phase: supervisor.Applying, Run: none}
+	saved := supervisor.State{Phase: supervisor.Running, Run: none, Note: note}
+	inUse := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 0}}
+	withErr := saved
+	withErr.Err = "Could not save to the KB7. Apply: profile 2: no free picture slot."
+	forDefaults := supervisor.State{Phase: supervisor.Running, Run: none, Note: "Default settings restored on the KB7", Defaults: true}
+	atRest := supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: supervisor.RestNote}
+	line := func(st supervisor.State) (string, int) {
+		t.Helper()
+		s.SetState(st)
+		kb := s.state(st).Keyboard
+		return kb.Saved, kb.SavedCount
+	}
+	steps := []struct {
+		name  string
+		st    supervisor.State
+		want  string
+		count int
+	}{
+		{"before any save", inUse, "", 0},
+		{"saving", applying, "", 0},
+		{"saved", saved, "Saved to the KB7. 3 pictures sent, 9 unchanged.", 1},
+		{"the next status", inUse, "Saved to the KB7. 3 pictures sent, 9 unchanged.", 1},
+		{"new work", applying, "", 1},
+		{"a save with an error", withErr, "", 1},
+		{"saving again", applying, "", 1},
+		{"saved again", saved, "Saved to the KB7. 3 pictures sent, 9 unchanged.", 2},
+		{"work for the defaults", applying, "", 2},
+		{"the defaults restored", forDefaults, "", 2},
+		{"a save at rest", atRest, "", 2},
+	}
+	for _, c := range steps {
+		if got, n := line(c.st); got != c.want || n != c.count {
+			t.Errorf("%s: %q, %d; want %q, %d", c.name, got, n, c.want, c.count)
+		}
+	}
+	line(applying)
+	line(saved)
+	if err := reg.Rename("kb7", "My board"); err != nil {
+		t.Fatal(err)
+	}
+	s.SetState(inUse)
+	kb := call(t, s, "state", "")["keyboard"].(map[string]any)
+	if kb["saved"] != "Saved to My board. 3 pictures sent, 9 unchanged." || kb["savedCount"] != float64(3) {
+		t.Errorf("renamed, state call: keyboard %v", kb)
+	}
+	s.SetState(applying)
+	if kb := call(t, s, "state", "")["keyboard"].(map[string]any); kb["saved"] != nil {
+		t.Errorf("new work, state call: keyboard %v", kb)
+	}
+}
