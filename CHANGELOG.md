@@ -459,6 +459,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   "flipped": "Switch status light on or off" in the button editor, and "Press
   the key or keys that switch this status light on or off." on the Lighting
   tab.
+- KB7, Defaults: after Restore default settings the line reads "The KB7
+  has been restored to its default settings.", with "1 note is in the
+  log." after it when there are notes, as on the G703's page. For a KB7
+  that Commander never changed it reads "Commander never changed the KB7,
+  so its current settings are saved as its default settings."
 
 ### Fixed
 - A picture whose file claims a huge size (for example 60000 by 60000 pixels)

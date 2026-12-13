@@ -227,7 +227,7 @@ func (f *fake) defaults(ctx context.Context, job DefaultsJob, doubt bool) (strin
 		return "", began, err
 	}
 	if sum == "" {
-		sum = "Default settings restored on the KB7"
+		sum = "The KB7 has been restored to its default settings."
 	}
 	return sum, began, nil
 }
@@ -1225,7 +1225,7 @@ func TestRestoreDefaultsRests(t *testing.T) {
 	if !atRest(t, dir) {
 		t.Fatal("not at rest after restoring the defaults")
 	}
-	if st := f.last(); st.Note != "Default settings restored on the KB7" || st.Err != "" || st.Changed || st.Run != noStatus {
+	if st := f.last(); st.Note != "The KB7 has been restored to its default settings." || st.Err != "" || st.Changed || st.Run != noStatus {
 		t.Fatalf("last state %+v, want Resting with the summary", st)
 	}
 	time.Sleep(2 * testPoll)
@@ -1607,7 +1607,7 @@ func TestStopDuringTheDefaults(t *testing.T) {
 	if !atRest(t, dir) {
 		t.Fatal("not at rest: the defaults were written before the stop")
 	}
-	if st := f.last(); st.Phase != Stopped || !st.Rest || st.Note != "Default settings restored on the KB7" {
+	if st := f.last(); st.Phase != Stopped || !st.Rest || st.Note != "The KB7 has been restored to its default settings." {
 		t.Fatalf("last state %+v, want Stopped at rest with the summary", st)
 	}
 	if n := f.nStarts(); n != 1 {
@@ -1639,14 +1639,15 @@ func TestDefaultsSummary(t *testing.T) {
 		rep  apply.Report
 		want string
 	}{
-		{apply.Report{Written: []byte{0, 1, 2, 3, 4}}, "Default settings restored on the KB7"},
-		{apply.Report{Written: []byte{0, 1, 2, 3, 4}, Restored: []ledger.Owner{o, o}}, "Default settings restored on the KB7"},
-		{apply.Report{Written: []byte{0, 1, 2, 3, 4}, Notes: []string{"a"}}, "Default settings restored on the KB7, 1 note in the log"},
+		{apply.Report{Written: []byte{0, 1, 2, 3, 4}}, "The KB7 has been restored to its default settings."},
+		{apply.Report{Written: []byte{0, 1, 2, 3, 4}, Restored: []ledger.Owner{o, o}}, "The KB7 has been restored to its default settings."},
+		{apply.Report{Written: []byte{0, 1, 2, 3, 4}, Notes: []string{"a"}}, "The KB7 has been restored to its default settings. 1 note is in the log."},
+		{apply.Report{Written: []byte{0, 1, 2, 3, 4}, Notes: []string{"a", "b"}}, "The KB7 has been restored to its default settings. 2 notes are in the log."},
 		// A keyboard that held its defaults already was not written to, and
 		// is not one Commander never changed.
-		{apply.Report{Kept: []byte{0, 1, 2, 3, 4}}, "Default settings restored on the KB7"},
-		{apply.Report{Kept: []byte{0, 1, 2, 4}, Written: []byte{3}}, "Default settings restored on the KB7"},
-		{apply.Report{Notes: []string{"a"}}, "Nothing was changed on the KB7. Commander never changed it, so it was saved as its default settings."},
+		{apply.Report{Kept: []byte{0, 1, 2, 3, 4}}, "The KB7 has been restored to its default settings."},
+		{apply.Report{Kept: []byte{0, 1, 2, 4}, Written: []byte{3}}, "The KB7 has been restored to its default settings."},
+		{apply.Report{Notes: []string{"a"}}, "Commander never changed the KB7, so its current settings are saved as its default settings."},
 	} {
 		if got := defaultsSummary(c.rep, productName); got != c.want {
 			t.Errorf("defaultsSummary = %q, want %q", got, c.want)

@@ -2207,14 +2207,14 @@ func savedLine(dir string, n module.DeviceName) string {
 // were saved and nothing was written.
 func defaultsSummary(rep apply.Report, n module.DeviceName) string {
 	if len(rep.Written)+len(rep.Kept) == 0 {
-		return "Nothing was changed on " + n.InSentence() + ". Commander never changed it, so it was saved as its default settings."
+		return "Commander never changed " + n.InSentence() + ", so its current settings are saved as its default settings."
 	}
-	out := "Default settings restored on " + n.InSentence()
+	out := n.AtStart() + " has been restored to its default settings."
 	switch n := len(rep.Notes); {
 	case n == 1:
-		out += ", 1 note in the log"
+		out += " 1 note is in the log."
 	case n > 1:
-		out += fmt.Sprintf(", %d notes in the log", n)
+		out += fmt.Sprintf(" %d notes are in the log.", n)
 	}
 	return out
 }

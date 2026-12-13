@@ -338,6 +338,8 @@ device's name in them:
 | Restore default settings |
 | Restore the default settings of the KB7? ... |
 | The KB7 has been restored to its default settings. |
+| ... followed, only when there are notes, by "1 note is in the log." or "2 notes are in the log." |
+| Commander never changed the KB7, so its current settings are saved as its default settings. |
 | Factory reset the KB7 (only where the device has a factory reset) |
 
 A device with a battery has its level in the line under the page's
