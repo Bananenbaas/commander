@@ -3121,6 +3121,15 @@
       b.setAttribute("aria-controls", "tabpanel-" + name);
       b.setAttribute("aria-selected", on ? "true" : "false");
       b.tabIndex = on ? 0 : -1;
+      if (t.problem) {
+        // The sidebar's warning triangle, in its color; its words are the
+        // note's own, on hover and for a screen reader.
+        var mark = el("span", "nav-mark alert tab-mark");
+        mark.appendChild(triangleMark("tab-" + name + "-" + t.id));
+        mark.title = t.problem;
+        b.appendChild(mark);
+        b.appendChild(el("span", "sr-only", " " + t.problem));
+      }
       b.addEventListener("click", function () {
         choose(i, false);
       });
@@ -3853,6 +3862,11 @@
     })) {
       app.settingsTab = shown[0].id;
     }
+    // A tab whose cards hold an error note shows the problem mark after its
+    // name, so a failure is seen from the other tabs too.
+    shown = shown.map(function (t) {
+      return { id: t.id, label: t.label, problem: problemIn(blocks[t.id]) };
+    });
     // The title, the row of tabs as on a device page, then the cards of the
     // tab that shows in rows.
     out.push(tabBar("Settings", shown, app.settingsTab, function (id) {
@@ -3866,6 +3880,31 @@
     panel.setAttribute("aria-labelledby", "tab-Settings-" + app.settingsTab);
     out.push(panel);
     return out;
+  }
+
+  // problemIn is the text of the first error note that the cards hold, by
+  // its line or by the control it belongs to, or "" when they hold none.
+  function problemIn(cards) {
+    var found = "";
+    Object.keys(app.notes).forEach(function (key) {
+      var n = app.notes[key];
+      if (found || !n || !n.error || !n.text) {
+        return;
+      }
+      var line = noteEls[key];
+      var held = cards.some(function (c) {
+        if (line && c.contains(line)) {
+          return true;
+        }
+        return Array.prototype.some.call(c.querySelectorAll("[data-key]"), function (e) {
+          return e.getAttribute("data-key") === key;
+        });
+      });
+      if (held) {
+        found = n.text;
+      }
+    });
+    return found;
   }
 
   // The tabs of the Settings page, in their order.

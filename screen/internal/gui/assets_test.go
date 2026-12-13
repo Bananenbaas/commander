@@ -1591,6 +1591,29 @@ func TestStatusLightIsSwitched(t *testing.T) {
 	}
 }
 
+// TestSettingsTabShowsItsProblem keeps the problem mark on a Settings tab
+// whose cards hold an error note: the sidebar's triangle in its class, the
+// note's own words for hover and a screen reader, and no new sentence.
+func TestSettingsTabShowsItsProblem(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"return { id: t.id, label: t.label, problem: problemIn(blocks[t.id]) };",
+		`var mark = el("span", "nav-mark alert tab-mark");`,
+		`mark.appendChild(triangleMark("tab-" + name + "-" + t.id));`,
+		"mark.title = t.problem;",
+		`b.appendChild(el("span", "sr-only", " " + t.problem));`,
+		"if (line && c.contains(line)) {",
+		"if (found || !n || !n.error || !n.text) {",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	if !strings.Contains(page(t, "app.css"), ".tab .nav-mark.tab-mark {") {
+		t.Error("app.css lacks the tab's problem mark")
+	}
+}
+
 // TestTabFocusRingOutside keeps the tabs' focus ring outside the label, so
 // it cuts no letter of the first or the last tab.
 func TestTabFocusRingOutside(t *testing.T) {

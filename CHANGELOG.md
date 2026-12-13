@@ -467,6 +467,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The Setup's first page, the portable zip's README.txt and the README name
   the installer's box for updates: "The installer has the box "Check for
   updates automatically", ticked."
+- Settings: a tab with a setting that could not be saved shows the warning
+  triangle after its name, so the failure is seen from the other tabs too.
+  Pointing at the triangle shows the error. It goes once the error does.
 
 ### Fixed
 - Lighting: after a save that needs a fix, the page scrolls to the first

@@ -703,6 +703,15 @@ button.chip:hover { color: var(--text); }
   border-bottom-color: var(--accent);
 }
 
+/* A tab whose cards hold an error: the sidebar's warning triangle after
+   its name, in the line of the text. */
+.tab .nav-mark.tab-mark {
+  position: static;
+  display: inline-flex;
+  margin-left: var(--s1);
+  vertical-align: -2px;
+}
+
 /* The focus ring stands outside the label, so it never cuts a letter; the
    gap between tabs keeps it clear of the next one. */
 .tab:focus-visible { outline-offset: 2px; }
