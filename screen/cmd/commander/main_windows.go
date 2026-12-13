@@ -175,6 +175,10 @@ func commander(args []string) int {
 		// and nothing opens it, from the start.
 		Off:    !kb7On(reg),
 		Naming: kb7Naming(reg),
+		// A reload Commander makes by itself, once a folder that could not
+		// be loaded loads again, has the other devices read it too, as
+		// Reload configuration in the tray does.
+		Reloaded: reg.ReloadAll,
 		OnState: func(st supervisor.State) {
 			defer func() {
 				if v := recover(); v != nil {

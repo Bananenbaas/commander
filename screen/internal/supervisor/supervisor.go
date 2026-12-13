@@ -46,6 +46,12 @@
 // last Apply began at least 1, 5 and then 15 minutes before. An Apply that
 // works ends it, and so does the rest.
 //
+// While the state is Failed because the configuration could not be loaded,
+// Commander reloads it by itself once the folder was changed, has stayed
+// unchanged for settleTime and loads again (reloadWhenFixed). Nothing else
+// reloads by itself: a change to the folder while the loop runs waits for a
+// reload, a save or an Apply.
+//
 // A request is looked at when Serve comes to carry it out, not when it was
 // asked: keeping the keyboard as it is, and putting the layout back while
 // Commander is on, are dropped when the notice they answer is gone by then.
@@ -95,7 +101,8 @@ const (
 	// the defaults are restored or read.
 	Applying
 	// Failed: no loop runs, because the configuration could not be loaded
-	// or the loop ended with an error. Reload tries again.
+	// or the loop ended with an error. Reload tries again; after a load
+	// error so does a change to the folder that loads (reloadWhenFixed).
 	Failed
 	// Stopped: Serve is done.
 	Stopped
@@ -345,9 +352,20 @@ type Options struct {
 	// Nil, or a name that is empty: the product's name, "the KB7". The log
 	// keeps the product's name.
 	Naming func() module.DeviceName
+	// Reloaded is called when Commander reloads the configuration by itself
+	// (reloadWhenFixed), so that the other devices read the folder again as
+	// the tray's Reload configuration has them do. It is called from Serve's
+	// goroutine and must not wait for Serve. Nil: only the KB7 reloads.
+	Reloaded func()
 }
 
 const defaultPoll = 2 * time.Second
+
+// settleTime is how long the configuration folder must stay unchanged before
+// Commander reloads it by itself after it could not be loaded: an editor that
+// writes a file in two steps, or a user who saves several files one after
+// another, is done by then.
+const settleTime = 2 * time.Second
 
 // acquireUser takes the per-user lock; tests replace it.
 var acquireUser = runlock.AcquireUser
@@ -531,6 +549,22 @@ type Supervisor struct {
 	// loop resumes is logged by its new name. Written by the Apply's
 	// goroutine and read once its result has arrived, as applyOn.
 	applyNames []apply.Rename
+
+	// For reloadWhenFixed, all used by Serve's goroutine only. loadFailed
+	// says that the state is Failed because the configuration could not be
+	// loaded: set by a reload that failed with no loop running, ended by
+	// every loop started and by a loop that ended. loadMark is the folder's
+	// mark (markOf) as the last load of the configuration found it, good or
+	// not. seen is the mark of a change not yet settled, and seenAt when it
+	// was first seen. markOf takes the mark (layout.FolderMark; tests replace
+	// it), reloaded is Options.Reloaded and settle is settleTime.
+	loadFailed bool
+	loadMark   string
+	seen       string
+	seenAt     time.Time
+	markOf     func(string) string
+	reloaded   func()
+	settle     time.Duration
 }
 
 // Audio returns the computer's sound that the volume mixer follows, or nil
@@ -593,6 +627,9 @@ func New(dir string, o Options) (*Supervisor, error) {
 		wake:      make(chan struct{}, 1),
 		state:     State{Phase: Starting, Run: noStatus},
 		now:       time.Now,
+		markOf:    layout.FolderMark,
+		reloaded:  o.Reloaded,
+		settle:    settleTime,
 	}
 	s.reported = s.state
 	if s.logf == nil {
@@ -1052,6 +1089,67 @@ func (s *Supervisor) reloadOver() {
 	})
 }
 
+// loadConfig loads the configuration folder and keeps its mark as this load
+// found it, so that reloadWhenFixed waits for the next change.
+func (s *Supervisor) loadConfig() (*layout.Config, error) {
+	s.loadMark = s.markOf(s.dir)
+	return s.load(s.dir)
+}
+
+// reloadWhenFixed reloads the configuration by itself, through the same
+// request as the tray's Reload configuration, once the folder that could not
+// be loaded was changed and loads again. It is called by Serve's goroutine at
+// every poll and does something only while all of this holds:
+//
+//   - the state is Failed because the configuration could not be loaded (not
+//     because the loop ended with an error), so no loop runs, and Commander
+//     is neither switched off nor at rest;
+//   - no Apply or work for the defaults runs and no request waits;
+//   - the folder changed since it was last loaded, and has not changed again
+//     for settleTime since;
+//   - the folder now loads.
+//
+// A folder that still does not load is not reloaded, and is not looked at
+// again until it changes once more: nothing loops and the user is not told
+// the same failure twice. A Commander that runs is never reloaded here.
+func (s *Supervisor) reloadWhenFixed() {
+	if !s.loadFailed || s.off || s.cur != nil || s.applyDone != nil {
+		s.seen = ""
+		return
+	}
+	if st := s.current(); st.Phase != Failed || st.Rest {
+		s.seen = ""
+		return
+	}
+	s.qmu.Lock()
+	busy := len(s.queue) > 0
+	s.qmu.Unlock()
+	if busy {
+		return // what waits goes first
+	}
+	m := s.markOf(s.dir)
+	if m == s.loadMark {
+		s.seen = "" // nothing changed since the last load
+		return
+	}
+	if m != s.seen {
+		s.seen, s.seenAt = m, s.now()
+		return
+	}
+	if s.now().Sub(s.seenAt) < s.settle {
+		return
+	}
+	s.seen = ""
+	if _, err := s.loadConfig(); err != nil {
+		return // still broken: the state already says why
+	}
+	s.logf("the configuration folder changed and loads again: reloading the configuration")
+	s.push(opReload)
+	if s.reloaded != nil {
+		s.reloaded()
+	}
+}
+
 // progressGap is the least time between two states that differ only in how
 // far a stage of the work on the keyboard is: about ten a second.
 const progressGap = 100 * time.Millisecond
@@ -1171,6 +1269,7 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 		case <-tick.C:
 			s.takeRequest()
 			s.reloadOver()
+			s.reloadWhenFixed()
 		case err := <-loopDone:
 			s.loopEnded(ctx, err)
 		case r := <-s.applyDone:
@@ -1248,6 +1347,7 @@ func (s *Supervisor) switchOff() {
 	s.logf("switching off the KB7")
 	s.stopLoop()
 	s.off = true
+	s.loadFailed = false
 	s.resume, s.resumeName = nil, ""
 	s.compared.Store(false)
 	s.update(func(*State) bool { s.lastRun = noStatus; return false })
@@ -1331,7 +1431,7 @@ func (s *Supervisor) takeRequest() {
 // becomes Failed. At rest there is no loop to restart: the configuration is
 // only loaded, and a failure is reported while the rest goes on.
 func (s *Supervisor) reload(ctx context.Context) {
-	cfg, err := s.load(s.dir)
+	cfg, err := s.loadConfig()
 	if err != nil {
 		msg := oneLine(err)
 		if s.cur != nil {
@@ -1347,6 +1447,7 @@ func (s *Supervisor) reload(ctx context.Context) {
 		if s.resting() {
 			phase = Resting
 		}
+		s.loadFailed = phase == Failed
 		s.set(State{Phase: phase, Run: noStatus, Err: msg})
 		return
 	}
@@ -1369,6 +1470,7 @@ func (s *Supervisor) reload(ctx context.Context) {
 // Resting instead. forDefaults says that errMsg and note are the outcome of
 // work for the defaults. reloading is State.Reloading of the Running state.
 func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg string, unplug bool, note string, forDefaults, reloading bool) {
+	s.loadFailed = false
 	if s.off {
 		// Switched off: no loop, whatever asked for one.
 		s.resume = nil
@@ -1437,7 +1539,8 @@ func profileName(p byte, name string) string {
 func (s *Supervisor) loopEnded(ctx context.Context, err error) {
 	s.cur.cancel()
 	s.cur = nil
-	s.resume = nil // in doubt: the loop did not end by a stop
+	s.loadFailed = false // Failed because of the loop, not the folder
+	s.resume = nil       // in doubt: the loop did not end by a stop
 	if ctx.Err() != nil {
 		// Serve is stopping.
 		if err != nil {
@@ -1465,7 +1568,7 @@ func (s *Supervisor) loopEnded(ctx context.Context, err error) {
 // the picture slots cannot be trusted then. That is decided once the loop
 // has stopped, so that a comparison it reports while stopping still counts.
 func (s *Supervisor) startApply(ctx context.Context, o op) {
-	cfg, err := s.load(s.dir)
+	cfg, err := s.loadConfig()
 	if err != nil {
 		msg := asSentences("Could not save to "+s.name().InSentence(), oneLine(err))
 		s.logf("%s", msg)
