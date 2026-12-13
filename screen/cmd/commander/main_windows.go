@@ -314,6 +314,7 @@ func commander(args []string) int {
 	// battery share, so they never overlap. They end with Commander.
 	deps := controlDeps(updCtx, exe, dir, upd, sup, served, reg, plugins, sw, bat, logf)
 	deps.Updated = parsed.updatedFrom != ""
+	deps.LogErr = logErr
 	svc = control.New(deps)
 	// An update found by any check, the automatic ones included, reaches
 	// the window as the "update" event.
@@ -383,7 +384,7 @@ func commander(args []string) int {
 	bat.attach(tr)
 	go reader.Run(updCtx)
 	if logErr != nil {
-		tr.Balloon(appTitle, "The log can't be written: "+logErr.Error())
+		tr.Balloon(appTitle, control.LogFailedText(logErr))
 	}
 	if parsed.updatedFrom != "" {
 		logf("updated from %s to %s", parsed.updatedFrom, version)

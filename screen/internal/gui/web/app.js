@@ -3638,6 +3638,9 @@
       run("openLog", "openLog", undefined, function () {});
     }));
     log.appendChild(lrow);
+    if (str(s.logError)) {
+      log.appendChild(el("p", "note error", str(s.logError)));
+    }
     log.appendChild(noteLine("openLog"));
     fc.appendChild(log);
     fc.appendChild(logDetailField(s));

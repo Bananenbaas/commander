@@ -1078,3 +1078,23 @@ func TestUpdatedText(t *testing.T) {
 		t.Errorf("update after an update: %v", m)
 	}
 }
+// TestLogFailedText: the sentence is the one the tray's balloon has always
+// said, reason included, and the settings call carries it only for a Commander
+// whose log could not be opened.
+func TestLogFailedText(t *testing.T) {
+	err := errors.New(`open C:\Users\x\AppData\Roaming\Commander\commander.log: Access is denied.`)
+	if got, want := LogFailedText(err), `The log can't be written: open C:\Users\x\AppData\Roaming\Commander\commander.log: Access is denied.`; got != want {
+		t.Errorf("LogFailedText = %q, want %q", got, want)
+	}
+	f := &fake{}
+	s := newService(t, f.deps(writeFolder(t)))
+	if m := call(t, s, "settings", ""); m["logError"] != nil {
+		t.Errorf("settings with a log that works: %v", m["logError"])
+	}
+	d := f.deps(writeFolder(t))
+	d.LogErr = err
+	s2 := newService(t, d)
+	if m := call(t, s2, "settings", ""); m["logError"] != LogFailedText(err) {
+		t.Errorf("settings with a log that fails: %v", m["logError"])
+	}
+}
