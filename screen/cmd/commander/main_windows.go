@@ -312,7 +312,10 @@ func commander(args []string) int {
 	// of its own, apart from the KB7's, and the G703 none: its module
 	// makes the one owner that the window's calls and the reads of its
 	// battery share, so they never overlap. They end with Commander.
-	svc = control.New(controlDeps(updCtx, exe, dir, upd, sup, served, reg, plugins, sw, bat, logf))
+	deps := controlDeps(updCtx, exe, dir, upd, sup, served, reg, plugins, sw, bat, logf)
+	deps.Updated = parsed.updatedFrom != ""
+	deps.LogErr = logErr
+	svc = control.New(deps)
 	// An update found by any check, the automatic ones included, reaches
 	// the window as the "update" event.
 	upd.setOnOffer(svc.UpdateFound)
@@ -381,14 +384,14 @@ func commander(args []string) int {
 	bat.attach(tr)
 	go reader.Run(updCtx)
 	if logErr != nil {
-		tr.Balloon(appTitle, "The log can't be written: "+logErr.Error())
+		tr.Balloon(appTitle, control.LogFailedText(logErr))
 	}
 	if parsed.updatedFrom != "" {
 		logf("updated from %s to %s", parsed.updatedFrom, version)
 		if exe != "" {
 			go removeOld(updCtx, exe+".old", logf)
 		}
-		tr.Balloon(appTitle, "Commander updated to "+version)
+		tr.Balloon(appTitle, control.UpdatedText(version))
 	}
 	go scheduleChecks(updCtx, upd, logf)
 

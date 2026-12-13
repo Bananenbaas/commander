@@ -57,7 +57,10 @@ const ProjectURL = "https://github.com/Bananenbaas/commander"
 // goroutines, also concurrently.
 type Deps struct {
 	Version         string
-	Dir             string
+	// Updated is set when this run of Commander started after an update; the
+	// update call then carries UpdatedText(Version).
+	Updated bool
+	Dir     string
 	Load            func(dir string) (*layout.Config, error)
 	Autostart       func() (bool, error) // is Start with Windows on
 	SetAutostart    func(on bool) error
@@ -72,6 +75,10 @@ type Deps struct {
 	Reload          func()                            // asks the supervisor to reload the configuration; nil does nothing
 	Apply           func()                            // asks the supervisor to send the buttons again; nil does nothing
 	LogPath         string
+	// LogErr is why the log could not be opened at start, nil when it could;
+	// the settings call then carries LogFailedText(LogErr) for as long as
+	// this run of Commander lasts, as the log is opened only at its start.
+	LogErr error
 	// Portable is set for a portable Commander, which keeps its settings
 	// and log in its configuration folder; Settings says so.
 	Portable bool
@@ -966,13 +973,28 @@ type settingsInfo struct {
 	// SideStatusText says that each device's row in the sidebar shows its
 	// status as a word after its name.
 	SideStatusText bool `json:"sideStatusText"`
+	// LogError is the sentence for a log that could not be opened, as the
+	// tray's balloon says it; absent while the log works.
+	LogError string `json:"logError,omitempty"`
 }
+
+// LogFailedText is the sentence that says the log could not be written, with
+// the reason err gives. The tray's balloon and the window's Settings say it
+// alike.
+func LogFailedText(err error) string { return "The log can't be written: " + err.Error() }
 
 type updateInfo struct {
 	Current   string `json:"current"`
 	Available string `json:"available"`
 	URL       string `json:"url"`
+	// Updated is the sentence for a Commander that started after an update,
+	// as the tray's balloon says it; absent otherwise.
+	Updated string `json:"updated,omitempty"`
 }
+
+// UpdatedText is the sentence that says Commander started after an update to
+// version v. The tray's balloon and the window's Updates page say it alike.
+func UpdatedText(v string) string { return "Commander updated to " + v }
 
 func validTheme(t string) bool { return t == "system" || t == "light" || t == "dark" }
 
@@ -1043,7 +1065,11 @@ func (s *Service) settings() (settingsInfo, error) {
 			return settingsInfo{}, fmt.Errorf("settings: %w", err)
 		}
 	}
-	return settingsInfo{StartWithWindows: auto, CheckUpdates: upd, Theme: theme, Follow: s.followed(follow), FollowDevices: s.followDevices(), Folder: s.d.Dir, LogPath: s.d.LogPath,
+	logError := ""
+	if s.d.LogErr != nil {
+		logError = LogFailedText(s.d.LogErr)
+	}
+	return settingsInfo{LogError: logError, StartWithWindows: auto, CheckUpdates: upd, Theme: theme, Follow: s.followed(follow), FollowDevices: s.followDevices(), Folder: s.d.Dir, LogPath: s.d.LogPath,
 		Portable: s.d.Portable, BatteryTray: battery, BatteryDevices: devices, BatteryOwnIcon: own,
 		LogDetail: detail, LogLimitMB: limit, LogNoLimit: none, LogUsedMB: used,
 		SideWidth: side, SideWidthMin: appdata.MinSideWidth, SideWidthMax: appdata.MaxSideWidth, SideWidthDefault: appdata.DefaultSideWidth,
@@ -1057,6 +1083,9 @@ func (s *Service) update() updateInfo {
 	u := updateInfo{Current: s.d.Version}
 	if tag, url, ok := s.d.Offered(); ok {
 		u.Available, u.URL = tag, url
+	}
+	if s.d.Updated {
+		u.Updated = UpdatedText(s.d.Version)
 	}
 	return u
 }
