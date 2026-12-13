@@ -1574,6 +1574,23 @@ func TestBreathingSpeedText(t *testing.T) {
 	}
 }
 
+// TestStatusLightIsSwitched keeps the glossary's verb for a status light: a
+// key or a button switches it on or off, it never "flips".
+func TestStatusLightIsSwitched(t *testing.T) {
+	for file, want := range map[string]string{
+		"buttons.js":  `el("label", "", "Switch status light on or off")`,
+		"lighting.js": `el("p", "note", "Press the key or keys that switch this status light on or off.")`,
+	} {
+		js := page(t, file)
+		if !strings.Contains(js, want) {
+			t.Errorf("%s lacks %s", file, want)
+		}
+		if strings.Contains(js, `"Flips`) || strings.Contains(js, " flip this") {
+			t.Errorf("%s still says the status light flips", file)
+		}
+	}
+}
+
 // TestLightingStageAndDock keeps the KB7's Lighting tab as built in step 2 of
 // docs/design/window-redesign.md: the tools, the stage and the dock in that
 // order, the advanced view in the dock's place, the texts of the design, and

@@ -1305,7 +1305,7 @@
         });
       });
       add(toggleRow, toggleCaps, noKey, recordBtn, clearBtn);
-      var recText = el("p", "note", "Press the key or keys that flip this status light.");
+      var recText = el("p", "note", "Press the key or keys that switch this status light on or off.");
       recText.hidden = true;
       recText.setAttribute("aria-live", "polite");
 

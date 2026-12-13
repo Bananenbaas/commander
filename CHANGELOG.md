@@ -455,6 +455,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   failed they say why in a sentence: a file or folder that is missing, one
   Windows won't let Commander open, or one another program is using. Any
   other reason is in the log.
+- Buttons and Lighting: a status light is switched on or off, no longer
+  "flipped": "Switch status light on or off" in the button editor, and "Press
+  the key or keys that switch this status light on or off." on the Lighting
+  tab.
 
 ### Fixed
 - A picture whose file claims a huge size (for example 60000 by 60000 pixels)

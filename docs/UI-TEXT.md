@@ -92,7 +92,7 @@ decision 1.
 | **key** | a key of a keyboard, also as what a mouse button sends | button (for a key) |
 | **step** | one thing a KB7 button does: press keys, wait, start a program, open a website | action |
 | **lighting**, **effect**, **layer** | the KB7's lighting, as today | RGB, LED (except in technical notes) |
-| **status light** | a named on/off color on keys that a key or a screen button flips | key state, lighting state, state (for this thing) |
+| **status light** | a named on/off color on keys that a key or a screen button switches on or off | key state, lighting state, state (for this thing) |
 | **not responding** | a device that is connected but does not reply | did not answer, not answering, no answer |
 | **DPI**, **DPI level**, **default DPI** | the mouse's pointer speed settings | step, sensitivity, CPI |
 | **report rate** | how often the mouse reports | polling rate |
