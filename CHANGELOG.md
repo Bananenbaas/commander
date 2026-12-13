@@ -101,6 +101,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   Rename beside the heading of its page, with the same field, buttons and
   limit of 32 characters. The name shows as the page's heading and in the
   sidebar, and "Use the product name" goes back to "KB7".
+- After you fix a configuration file that Commander could not read, the KB7's
+  error goes away by itself within a few seconds. Reload configuration stays in
+  the system tray menu for the other cases, such as a missing picture put back.
 
 ### Changed
 - The red text of buttons such as "Delete" is slightly darker in the light
