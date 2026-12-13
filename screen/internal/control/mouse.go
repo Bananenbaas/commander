@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
+	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/g703"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
@@ -118,6 +119,10 @@ type mouseOut struct {
 	Battery    *int           `json:"battery"`    // percent; nil: not known
 	DPIChoices map[string]any `json:"dpiChoices"` // nil: not known
 	Rates      []int          `json:"rates"`      // Hz, fastest first; nil: not known
+	// BatteryText is the level in words for the line under the page's
+	// heading (battery.LevelText): "95%", or "95%, charging" while the
+	// reader knows it charges; "" when not known.
+	BatteryText string `json:"batteryText"`
 }
 
 // profileOut is a profile sector as the window sees it.
@@ -197,6 +202,7 @@ func mouseInfo(r mouse.Reading) mouseOut {
 	if r.Battery >= 0 {
 		b := r.Battery
 		out.Battery = &b
+		out.BatteryText = battery.LevelText(battery.Level{Percent: b})
 	}
 	if r.DPI.Known() {
 		if r.DPI.Values != nil {
@@ -441,6 +447,19 @@ func (s *Service) checkMouse() {
 	}()
 }
 
+// mouseInfo is mouseInfo for r, with the level the batteries' reader knows
+// while the mouse charges: a read of the mouse gives no level then.
+func (s *Service) mouseInfo(r mouse.Reading) mouseOut {
+	out := mouseInfo(r)
+	if !out.Found || out.Battery != nil || s.d.BatteryLevel == nil {
+		return out
+	}
+	if l := s.d.BatteryLevel(mouse.ID); l.Known() && l.Charging {
+		out.BatteryText = battery.LevelText(l)
+	}
+	return out
+}
+
 // readMouse reads the mouse for an answer: the reading, or nil when it
 // could not be read.
 func (s *Service) readMouse(mo *mouse.Owner) *mouseOut {
@@ -450,7 +469,7 @@ func (s *Service) readMouse(mo *mouse.Owner) *mouseOut {
 		return nil
 	}
 	s.noteMouse(r.Found)
-	out := mouseInfo(r)
+	out := s.mouseInfo(r)
 	return &out
 }
 
@@ -461,7 +480,7 @@ func (s *Service) after(mo *mouse.Owner, r mouse.Reading) *mouseOut {
 		return s.readMouse(mo)
 	}
 	s.noteMouse(true)
-	out := mouseInfo(r)
+	out := s.mouseInfo(r)
 	return &out
 }
 
@@ -479,7 +498,7 @@ func (s *Service) mouseCall(args json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("mouse: %w", err)
 	}
 	s.noteMouse(r.Found)
-	return mouseInfo(r), nil
+	return s.mouseInfo(r), nil
 }
 
 // refusal is the answer of a mouse call that did not go through. texts,

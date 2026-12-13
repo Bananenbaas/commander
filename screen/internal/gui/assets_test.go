@@ -1709,16 +1709,23 @@ func TestLightingAdvancedStageAndDock(t *testing.T) {
 }
 
 // TestMouseLeadHasTheBattery keeps the battery in the line under the heading
-// when Commander knows it, and the line without it otherwise.
+// when Commander knows it, in Commander's words for the level
+// (battery.LevelText), and the line without it otherwise. The window never
+// words the level itself.
 func TestMouseLeadHasTheBattery(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	fn := regexp.MustCompile(`(?s)\n  function leadLine\(info\) \{\n.*?\n  \}\n`).FindString(js)
 	if fn == "" {
 		t.Fatalf("mouse.js has no function leadLine(info)")
 	}
-	for _, want := range []string{`" ` + jsDot + ` battery "`, `"%"`, `typeof info.battery === "number"`, "return LEAD;"} {
+	for _, want := range []string{`" ` + jsDot + ` battery " + info.batteryText;`, `typeof info.batteryText === "string" && info.batteryText`, "return LEAD;"} {
 		if !strings.Contains(fn, want) {
 			t.Errorf("leadLine lacks %s", want)
+		}
+	}
+	for _, name := range textPages {
+		if strings.Contains(page(t, name), "charging") {
+			t.Errorf("%s words the charging itself", name)
 		}
 	}
 }

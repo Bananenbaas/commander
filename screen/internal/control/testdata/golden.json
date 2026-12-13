@@ -87,6 +87,7 @@
     "name": "mouse",
     "answer": {
       "battery": 100,
+      "batteryText": "100%",
       "defaults": {
         "exists": false,
         "taken": ""

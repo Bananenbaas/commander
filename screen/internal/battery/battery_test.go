@@ -229,6 +229,26 @@ func TestRun(t *testing.T) {
 	<-done
 }
 
+// TestLevelText: the one place that words a level, for the tooltips and the
+// line of a device's page.
+func TestLevelText(t *testing.T) {
+	cases := []struct {
+		level Level
+		want  string
+	}{
+		{Level{Percent: 95}, "95%"},
+		{Level{Percent: 95, Charging: true}, "95%, charging"},
+		{Level{Percent: 0}, "0%"},
+		{Unknown, ""},
+		{Level{Percent: -1, Charging: true}, ""},
+	}
+	for _, c := range cases {
+		if got := LevelText(c.level); got != c.want {
+			t.Errorf("LevelText(%+v) = %q, want %q", c.level, got, c.want)
+		}
+	}
+}
+
 func TestIconTip(t *testing.T) {
 	cases := []struct {
 		level Level

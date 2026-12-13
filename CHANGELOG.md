@@ -523,6 +523,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - KB7: after a picture upload was interrupted, the advice to unplug the
   KB7 and plug it back in is given once, under the error, instead of
   twice.
+- G703: while the mouse charges, the line under the heading of its page
+  says so, "battery 95%, charging", as the tooltips do. Before, the battery
+  was left out of the line while it charged.
 
 ### Security
 - Updates: Commander downloads an update only from the project's own

@@ -295,6 +295,13 @@ device's name in them:
 | The KB7 has been restored to its default settings. |
 | Factory reset the KB7 (only where the device has a factory reset) |
 
+A device with a battery has its level in the line under the page's
+heading, in the words of the tooltips: "Logitech G703 LIGHTSPEED ·
+wireless mouse · battery 95%", and "... · battery 95%, charging" while it
+charges. Without a known level the line has no battery part. The words for
+a level come from one place in Go (`battery.LevelText`), for the page and
+the tooltips alike.
+
 ## Marks, colors and layout
 
 ### The marks "?" and "!"

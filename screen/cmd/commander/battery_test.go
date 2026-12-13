@@ -93,6 +93,23 @@ func levels(l battery.Level, seen bool) []battery.State {
 	return []battery.State{{ID: "g703", Name: "G703", Level: l, Seen: seen}}
 }
 
+// TestBatteryTrayLevel: the level the window's page takes while the mouse
+// charges is the reader's, as the tooltips show it.
+func TestBatteryTrayLevel(t *testing.T) {
+	b, f := newTestBatteryTray("")
+	b.attach(f)
+	if got := b.level("g703"); got != battery.Unknown {
+		t.Fatalf("level before a read = %+v, want unknown", got)
+	}
+	b.setLevels(levels(battery.Level{Percent: 95, Charging: true}, true))
+	if got := b.level("g703"); got != (battery.Level{Percent: 95, Charging: true}) {
+		t.Fatalf("level = %+v, want 95%%, charging", got)
+	}
+	if got := b.level("other"); got != battery.Unknown {
+		t.Fatalf("level of a device not read = %+v, want unknown", got)
+	}
+}
+
 func TestBatteryTrayOff(t *testing.T) {
 	b, f := newTestBatteryTray("")
 	b.setState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}}, true)

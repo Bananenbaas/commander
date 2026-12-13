@@ -547,6 +547,7 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 			return nil
 		},
 		BatteryDevices: bat.devices,
+		BatteryLevel:   bat.level,
 		BatteryOwnIcon: appdata.LoadBatteryOwnIcon,
 		SetBatteryOwnIcon: func(own bool) error {
 			if err := appdata.SaveBatteryOwnIcon(own); err != nil {

@@ -188,10 +188,11 @@
   }
 
   // leadLine is the line under the heading: the battery joins it when
-  // Commander knows it.
+  // Commander knows it, in Commander's words for the level (Go's
+  // battery.LevelText).
   function leadLine(info) {
-    if (info && info.found && typeof info.battery === "number") {
-      return LEAD + " \u00b7 battery " + info.battery + "%";
+    if (info && info.found && typeof info.batteryText === "string" && info.batteryText) {
+      return LEAD + " \u00b7 battery " + info.batteryText;
     }
     return LEAD;
   }

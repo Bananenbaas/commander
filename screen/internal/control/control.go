@@ -20,6 +20,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/apply"
 	"github.com/Bananenbaas/commander/screen/internal/audio"
+	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/bridge"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
@@ -169,6 +170,10 @@ type Deps struct {
 	BatteryTray    func() (string, error)
 	SetBatteryTray func(id string) error
 	BatteryDevices func() []BatteryDevice
+	// BatteryLevel is what the batteries' reader knows of device id's
+	// battery: a read of the mouse for its page gives no level while it
+	// charges, so the page takes it from here then. Nil: not known.
+	BatteryLevel func(id string) battery.Level
 	// BatteryOwnIcon says whether that battery icon is one of its own next
 	// to Commander's; false is Commander's icon turning into the battery.
 	// SetBatteryOwnIcon saves it and changes the icons at once. Nil without
