@@ -10,10 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
@@ -334,29 +331,9 @@ func (s *Service) watch(last string) {
 	}
 }
 
-// folderMark is a line per TOML file directly in dir, in dir/games, dir/kb7
-// and dir/displaypad: its name, size and time of change. Two marks differ when a file
-// was added, removed or written.
-func folderMark(dir string) string {
-	var b strings.Builder
-	for _, sub := range []string{"", "games", "kb7", layout.KB7ProfilesFolder, layout.PadFolder} {
-		entries, err := os.ReadDir(filepath.Join(dir, sub))
-		if err != nil {
-			continue
-		}
-		for _, e := range entries {
-			if e.IsDir() || !strings.EqualFold(filepath.Ext(e.Name()), ".toml") {
-				continue
-			}
-			fi, err := e.Info()
-			if err != nil {
-				continue
-			}
-			fmt.Fprintf(&b, "%s/%s %d %d\n", sub, e.Name(), fi.Size(), fi.ModTime().UnixNano())
-		}
-	}
-	return b.String()
-}
+// folderMark is layout.FolderMark: two marks differ when a TOML file of the
+// configuration folder was added, removed or written.
+func folderMark(dir string) string { return layout.FolderMark(dir) }
 
 // Close stops the worker; later SetState and Show calls do nothing. It does
 // not wait for a Load that is in progress, but it waits for the ticker of
