@@ -220,7 +220,7 @@ func (o *Owner) save(e Edit) (Outcome, error) {
 		}
 		if err != nil {
 			return Outcome{Written: true, DefaultsSaved: saved, Reading: o.fresh(c, ghub)},
-				fmt.Errorf("mouse: sector %04x was written and read back, but the mouse did not load it: %w", e.Sector, err)
+				fmt.Errorf("%w: sector %04x was written and read back, but the mouse did not load it: %w", ErrNotLoaded, e.Sector, err)
 		}
 		o.logf("mouse: sector %04x written and read back", e.Sector)
 		// After every write and select, also of a save that leaves the

@@ -144,6 +144,26 @@
     return "Commander saves the default settings the first time it saves to " + the() + ".";
   }
 
+  // The files of the default settings could not be written, so the first
+  // save wrote nothing to the mouse.
+  function defaultsNotSaved() {
+    return "Could not save. Commander can't store " + names.possessive(DEVICE) + " default settings. Nothing has been changed.";
+  }
+
+  // A save or a restore that reached the mouse, which did not start using
+  // it: no lead in front, as the changes are on the mouse.
+  function notLoaded() {
+    return "The changes are saved on " + the() + ", but " + the() + " isn't using them.";
+  }
+
+  function restoreNotLoaded() {
+    return "The default settings are saved on " + the() + ", but " + the() + " isn't using them.";
+  }
+
+  function defaultsUnreadable() {
+    return "Could not restore the default settings. Commander can't read " + names.possessive(DEVICE) + " saved default settings.";
+  }
+
   function defaultsText() {
     return "Default settings: " + the() + " as it was before using Commander.";
   }
@@ -511,6 +531,12 @@
         return unreadable();
       case "noDefaults":
         return noDefaults();
+      case "defaultsNotSaved":
+        return defaultsNotSaved();
+      case "defaultsUnreadable":
+        return defaultsUnreadable();
+      case "notLoaded":
+        return lead === LEAD_RESTORE ? restoreNotLoaded() : notLoaded();
       case "readBack":
         if (lead === LEAD_SAVE || !lead) {
           return readBack();
@@ -1925,8 +1951,9 @@
     function refused(res, lead) {
       var code = str(res.refused);
       // A refusal that wrote nothing keeps the draft, unless the mouse is
-      // not what the draft was made from or cannot be changed now.
-      var drop = code === "changed" || code === "notFound" || code === "ghub" || lead === LEAD_RESTORE;
+      // not what the draft was made from or cannot be changed now. A save
+      // that reached the mouse (notLoaded) has nothing left to keep.
+      var drop = code === "changed" || code === "notFound" || code === "ghub" || code === "notLoaded" || lead === LEAD_RESTORE;
       take(res.mouse, !drop);
       var line = code ? refusalLine(code, res.error, lead) : api.plainError(lead, str(res.error) || "Commander did not say why");
       // What the page shows says it already.

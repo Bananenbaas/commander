@@ -45,6 +45,11 @@ func TestMouseRefusalNames(t *testing.T) {
 			"Could not save. My mouse can't store this setting."},
 		{"readBack", "Could not save. The G703 did not accept the changes. Nothing has been changed.",
 			"Could not save. My mouse did not accept the changes. Nothing has been changed."},
+		{"defaultsNotSaved", "Could not save. Commander can't store the G703's default settings. Nothing has been changed.",
+			"Could not save. Commander can't store My mouse's default settings. Nothing has been changed."},
+		// The save reached the mouse: no lead.
+		{"notLoaded", "The changes are saved on the G703, but the G703 isn't using them.",
+			"The changes are saved on My mouse, but My mouse isn't using them."},
 		// Without the device.
 		{"fixed", "Could not save. Left click and Right click can't be changed.",
 			"Could not save. Left click and Right click can't be changed."},
@@ -63,6 +68,10 @@ func TestMouseRefusalNames(t *testing.T) {
 	}{
 		{"readBack", "Could not restore the default settings. The G703 did not accept the changes.",
 			"Could not restore the default settings. My mouse did not accept the changes."},
+		{"defaultsUnreadable", "Could not restore the default settings. Commander can't read the G703's saved default settings.",
+			"Could not restore the default settings. Commander can't read My mouse's saved default settings."},
+		{"notLoaded", "The default settings are saved on the G703, but the G703 isn't using them.",
+			"The default settings are saved on My mouse, but My mouse isn't using them."},
 		{"failed", "Could not restore the default settings. The reason is in the log.",
 			"Could not restore the default settings. The reason is in the log."},
 	} {
