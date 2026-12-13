@@ -121,8 +121,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   Commander's icon, the tray menu's "Save to ..." and the battery
   tooltips. A rename shows in the next text without a restart, and in the
   tooltips at once. A game profile's rows name each device by its name.
-  The switches in Settings, Devices and the battery choice keep the
-  product's name.
+  The switches in Settings, Devices, the line under a switched-off device
+  and the battery choice show the name too, as the sidebar does: a long
+  name is cut with "…" and shown in full on hover. The line under a
+  switch that is on still names the product.
 - Defaults tab: the link "Save the KB7 as it is now as its default
   settings" is now "Save as default settings". The question it asks still
   names the KB7.

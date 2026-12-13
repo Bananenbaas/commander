@@ -174,10 +174,18 @@ protocol) never learns a device's name: it returns a sentinel or a typed
 error, and the layer above words it with the name (`store.ErrProfilesFull`,
 `*store.PicturesError`).
 
-These keep the product's name, also for a renamed device: the switches in
-Settings, Devices and the line under a switched-off one, the choice of the
-battery icon, and the product's line under a page's heading. Each says
-which product's support or reading it is.
+Settings shows the name too: the label of each device's switch in
+Settings, Devices and the battery icon's choice in Settings, General show
+the name as the sidebar does, cut with "…" where it does not fit and in
+full on hover, and the line under a switched-off device names it in the
+sentence ("Switched off. Commander does not look for My board."). The name
+there is the one in Commander's settings, so a device that is switched off
+keeps it.
+
+Only the product's line keeps the product's name, also for a renamed
+device: the line under a page's heading and under a switch that is on in
+Settings, Devices ("Logitech G703 LIGHTSPEED · wireless mouse"). It says
+which product the device is.
 
 ### The sidebar's devices (2026-12-09)
 
