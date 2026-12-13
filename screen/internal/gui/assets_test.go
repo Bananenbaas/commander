@@ -614,24 +614,56 @@ func TestDefaultsHintHasRoom(t *testing.T) {
 	}
 }
 
-// TestDangerButtonTextColor pins the text color of the buttons that destroy:
+// TestDangerButtonTextColor pins red text, used by the buttons that destroy:
 // the dark theme keeps the error color, and both light blocks (Windows light
 // and the chosen light theme) give the same, slightly darker red.
 func TestDangerButtonTextColor(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
-	decl := regexp.MustCompile(`--bad-btn: ([^;]+);`).FindAllStringSubmatch(css, -1)
+	decl := regexp.MustCompile(`--bad-text: ([^;]+);`).FindAllStringSubmatch(css, -1)
 	if len(decl) != 3 {
-		t.Fatalf("app.css defines --bad-btn %d times, want 3 (dark, and two light blocks)", len(decl))
+		t.Fatalf("app.css defines --bad-text %d times, want 3 (dark, and two light blocks)", len(decl))
 	}
 	if decl[0][1] != "var(--bad)" {
-		t.Errorf("dark --bad-btn = %q, want var(--bad)", decl[0][1])
+		t.Errorf("dark --bad-text = %q, want var(--bad)", decl[0][1])
 	}
 	if decl[1][1] != decl[2][1] || !strings.HasPrefix(decl[1][1], "#") {
-		t.Errorf("light --bad-btn differs between the two light blocks: %q and %q", decl[1][1], decl[2][1])
+		t.Errorf("light --bad-text differs between the two light blocks: %q and %q", decl[1][1], decl[2][1])
 	}
 	for _, want := range []string{
-		".btn.danger { color: var(--bad-btn); }",
-		"  color: var(--bad-btn);\n  font-size: var(--t-note);",
+		".btn.danger { color: var(--bad-text); }",
+		"  color: var(--bad-text);\n  font-size: var(--t-note);",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+}
+
+// TestErrorTextIsRedText gives red error text the red of the buttons that
+// destroy, which reaches 4.5:1 in the light theme too. Dots, borders, marks
+// and fills keep the error color.
+func TestErrorTextIsRedText(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		".note.error { color: var(--bad-text); }",
+		".bbar-text.error { color: var(--bad-text); }",
+		".bcard .note.error { color: var(--bad-text); }",
+		".llayer.flagged .llayer-state { color: var(--bad-text); }",
+		".mpservice > .pline.error { color: var(--bad-text); }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+	// The only text left in --bad is the large mark on a broken button place.
+	text := regexp.MustCompile(`(?m)^.*[{;\s]color: var\(--bad\);.*$`).FindAllString(css, -1)
+	if len(text) != 1 || !strings.HasPrefix(text[0], ".bplace.broken .bmark {") {
+		t.Errorf("app.css colors text with --bad in %q, want only the mark of a broken place", text)
+	}
+	for _, want := range []string{
+		".dot.bad {\n  background: var(--bad);",
+		".bplace.flagged { border-color: var(--bad); }",
+		".lstate-item.flagged { border-color: var(--bad); }",
 	} {
 		if !strings.Contains(css, want) {
 			t.Errorf("app.css lacks %s", want)
@@ -647,9 +679,9 @@ func TestDangerButtonHover(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, want := range []string{
 		`.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover { color: var(--bg); }`,
-		`.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover::before { background: var(--bad-btn); }`,
+		`.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover::before { background: var(--bad-text); }`,
 		".bsmall.danger:hover { border-color: transparent; color: var(--text); }",
-		`.bsmall.danger[aria-disabled="true"]:hover { border-color: transparent; color: var(--bad-btn); }`,
+		`.bsmall.danger[aria-disabled="true"]:hover { border-color: transparent; color: var(--bad-text); }`,
 	} {
 		if !strings.Contains(css, want) {
 			t.Errorf("app.css lacks %s", want)

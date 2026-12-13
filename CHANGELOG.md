@@ -508,6 +508,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   "Delete", turns red with dark text on hover in the dark theme and light
   text in the light theme. Before, its red text stood on a gray that was
   hard to read.
+- In the light theme, red error text is a little darker, as dark as the
+  text of the red buttons, so that it is easy to read on the page and on a
+  card.
 
 ### Security
 - Updates: Commander downloads an update only from the project's own
