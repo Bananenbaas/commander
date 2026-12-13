@@ -32,7 +32,9 @@ var padNamed = []string{
 	`return ["Base Camp is running and controls " + n.inSentence(DEVICE) + ".", "Close Base Camp to use " + n.inSentence(DEVICE) + " here."];`,
 	`return names.bare(DEVICE) + " not connected.";`,
 	`return "Saved. It goes to " + the() + " when it is connected.";`,
-	`return "Could not send the pictures to " + the() + ". The reason is in the log.";`,
+	// The loop marks the pictures failed only when the DisplayPad did not
+	// answer: the window's one sentence for that (noAnswerText) is the reason.
+	`return "Could not send the pictures to " + the() + ". " + noAnswer(DEVICE);`,
 	// Approved 2026-12-02: a game profile without buttons of its own; desk
 	// is the default profile's name.
 	`return "This profile has no buttons yet. " + names.atStart(DEVICE) + " shows " + desk + "'s buttons while it's active.";`,
@@ -192,6 +194,14 @@ func TestDisplayPadPageTexts(t *testing.T) {
 	// function of the naming functions.
 	if !strings.Contains(js, "window.CommanderHeld[DEVICE] = baseCampLines;") {
 		t.Error("displaypad.js does not give the sidebar its sentences about Base Camp")
+	}
+	// The reason of pictures that failed is the window's sentence for a
+	// device that isn't responding, not a copy of it.
+	if !strings.Contains(js, "noAnswer = api.noAnswer;") || strings.Contains(js, `isn't responding."`) || strings.Contains(js, "The reason is in the log.") {
+		t.Error("displaypad.js does not take the reason of pictures that failed from api.noAnswer")
+	}
+	if !strings.Contains(page(t, "app.js"), "names: NAMES, noAnswer: noAnswerText,") {
+		t.Error("app.js does not give a device page noAnswerText")
 	}
 	for _, want := range []string{`{ id: "buttons", label: "Buttons" }`, `{ id: "screen", label: "Screen" }`} {
 		if !strings.Contains(js, want) {

@@ -3184,7 +3184,7 @@
     return {
       call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
       tabBar: tabBar, whenSaved: whenSaved, buttons: window.CommanderButtons || null,
-      names: NAMES,
+      names: NAMES, noAnswer: noAnswerText,
       state: function () {
         return app.state;
       },
