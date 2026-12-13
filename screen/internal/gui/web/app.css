@@ -703,7 +703,9 @@ button.chip:hover { color: var(--text); }
   border-bottom-color: var(--accent);
 }
 
-.tab:focus-visible { outline-offset: -2px; }
+/* The focus ring stands outside the label, so it never cuts a letter; the
+   gap between tabs keeps it clear of the next one. */
+.tab:focus-visible { outline-offset: 2px; }
 
 /* The panel of a tab has no edge of its own: the cards in it stand on the
    page. Its first card starts where the panel starts. */

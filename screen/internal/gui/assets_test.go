@@ -1591,6 +1591,15 @@ func TestStatusLightIsSwitched(t *testing.T) {
 	}
 }
 
+// TestTabFocusRingOutside keeps the tabs' focus ring outside the label, so
+// it cuts no letter of the first or the last tab.
+func TestTabFocusRingOutside(t *testing.T) {
+	css := page(t, "app.css")
+	if !strings.Contains(css, ".tab:focus-visible { outline-offset: 2px; }") {
+		t.Error("app.css: the tab's focus ring is not outside its label")
+	}
+}
+
 // TestLightingErrorClearOfTheSaveBar keeps a failed save's first error line
 // in view above the save bar: scrolled to, with a margin measured from the
 // bar, after the page is drawn.
