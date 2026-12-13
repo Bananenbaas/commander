@@ -148,7 +148,11 @@ Right-click the icon for the menu:
 The tooltip reads "Commander:" followed by the state. A red dot on the
 icon means no configuration is running: the start failed, for example after a
 typing mistake in a file, or the loop ended with an error. The tooltip says
-"KB7 error" and a balloon says what is wrong; fix the file and choose Reload. A reload that fails
+"KB7 error" and a balloon says what is wrong; fix the file. Once the files load again, Commander reloads the configuration
+by itself within a few seconds, after the files have stayed unchanged for 2 s.
+Choose Reload configuration in the system tray menu when the fix is not in a
+TOML file (for example a missing picture put back), or when Commander was not
+using the KB7 when the folder failed. A reload that fails
 while a configuration is running shows only a balloon, and the old
 configuration keeps running.
 
