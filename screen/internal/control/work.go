@@ -10,6 +10,8 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/bridge"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 // workEvery is how often a "work" event goes to the window while Commander
@@ -96,7 +98,8 @@ func (w *workList) add(device, call string) uint64 {
 		w.stop = make(chan struct{})
 		w.told = false
 		w.wg.Add(1)
-		go w.tick(w.stop)
+		stop := w.stop
+		go func() { defer panics.Log(); w.tick(stop) }()
 	}
 	return key
 }

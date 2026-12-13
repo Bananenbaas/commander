@@ -3,6 +3,7 @@
 package control
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -55,5 +56,50 @@ func TestDetailedSaveLines(t *testing.T) {
 				t.Errorf("%q tells %q", l, private)
 			}
 		}
+	}
+}
+
+// TestCallsAreLogged: a call that fails writes its whole error at Normal;
+// at Detailed every call writes its name, how long it took and its result.
+func TestCallsAreLogged(t *testing.T) {
+	var normal, detailed []string
+	d := (&fake{}).deps(writeFolder(t))
+	d.Logf = func(f string, a ...any) { normal = append(normal, fmt.Sprintf(f, a...)) }
+	s := newService(t, d)
+	appdata.SetDetailLog(func(f string, a ...any) { detailed = append(detailed, fmt.Sprintf(f, a...)) })
+	t.Cleanup(func() { appdata.SetDetailLog(nil); appdata.SetLogDetail(appdata.LogNormal) })
+
+	appdata.SetLogDetail(appdata.LogNormal)
+	_, err := s.Handle(context.Background(), "saveSettings", json.RawMessage(`{"theme":"pink"}`))
+	if err == nil {
+		t.Fatal("a bad theme was taken")
+	}
+	if _, err := s.Handle(context.Background(), "alive", nil); err != nil {
+		t.Fatal(err)
+	}
+	var failed []string
+	for _, l := range normal {
+		if strings.HasPrefix(l, "window: saveSettings failed after ") {
+			failed = append(failed, l)
+		}
+	}
+	if len(failed) != 1 || !strings.HasSuffix(failed[0], ` ms: saveSettings: unknown theme "pink"`) {
+		t.Errorf("normal lines %q, want one line with the whole error of the failed call", normal)
+	}
+	for _, l := range normal {
+		if strings.Contains(l, "alive") {
+			t.Errorf("at Normal a call that worked is logged: %q", l)
+		}
+	}
+	if len(detailed) != 0 {
+		t.Errorf("detailed lines at Normal: %q", detailed)
+	}
+
+	appdata.SetLogDetail(appdata.LogDetailed)
+	if _, err := s.Handle(context.Background(), "alive", nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(detailed) != 1 || !strings.HasPrefix(detailed[0], "window: alive took ") || !strings.HasSuffix(detailed[0], " ms: ok") {
+		t.Errorf("detailed lines %q, want the call with its time and result", detailed)
 	}
 }

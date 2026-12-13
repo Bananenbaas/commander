@@ -22,6 +22,8 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/bridge"
 	"github.com/Bananenbaas/commander/screen/internal/pipe"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 const (
@@ -263,7 +265,7 @@ func Run(pipeName string, opts Options) error {
 		procDestroyWindow.Call(w.hwnd)
 		return err
 	}
-	go w.pump()
+	panics.Go(w.pump)
 	w.loop()
 	w.gone.Store(true)
 	w.ready = false
@@ -489,7 +491,7 @@ func (w *window) fromPage(msg string) {
 		w.enqueue(w.picks.answer(id, kind, w.pickFile), true)
 		return
 	}
-	go func() { w.enqueue(Relay(w.ctx, w.client, msg), true) }()
+	go func() { defer panics.Log(); w.enqueue(Relay(w.ctx, w.client, msg), true) }()
 }
 
 // serve answers a request of the page from the embedded files (window

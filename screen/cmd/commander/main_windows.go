@@ -35,6 +35,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 	"github.com/Bananenbaas/commander/screen/internal/tray"
 	"github.com/Bananenbaas/commander/screen/internal/winsvc"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 // endSessionWait is the longest wait for the clean stop when the Windows
@@ -92,6 +94,9 @@ func commander(args []string) int {
 	}
 	// The log writer puts the date and time in front of every line.
 	logf := log.New(out, "", 0).Printf
+	// A panic on one of Commander's goroutines is written here before the
+	// process ends.
+	panics.SetLog(logf)
 	logf("Commander %s starts", version)
 	if parseErr == nil && parsed.portable {
 		logf("portable: using %s", parsed.dir)
@@ -389,20 +394,21 @@ func commander(args []string) int {
 	// the first read is made at once, the next every 5 minutes. The reads
 	// end with the loop.
 	bat.attach(tr)
-	go reader.Run(updCtx)
+	go func() { defer panics.Log(); reader.Run(updCtx) }()
 	if logErr != nil {
 		tr.Balloon(appTitle, control.LogFailedText(logErr))
 	}
 	if parsed.updatedFrom != "" {
 		logf("updated from %s to %s", parsed.updatedFrom, version)
 		if exe != "" {
-			go removeOld(updCtx, exe+".old", logf)
+			go func() { defer panics.Log(); removeOld(updCtx, exe+".old", logf) }()
 		}
 		tr.Balloon(appTitle, control.UpdatedText(version))
 	}
-	go scheduleChecks(updCtx, upd, logf)
+	go func() { defer panics.Log(); scheduleChecks(updCtx, upd, logf) }()
 
 	go func() {
+		defer panics.Log()
 		// Serve has stopped the loop and given back the locks before a
 		// panic gets here.
 		defer func() {

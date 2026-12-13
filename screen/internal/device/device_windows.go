@@ -13,6 +13,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 var (
@@ -392,7 +394,8 @@ func newWinDevice(stream, feature windows.Handle, featureLen int, inputs ...inpu
 	}
 	for i, c := range d.inputs {
 		d.wg.Add(1)
-		go d.readInput(c.h, d.inputOps[i])
+		h, op := c.h, d.inputOps[i]
+		go func() { defer panics.Log(); d.readInput(h, op) }()
 	}
 	return d, nil
 }

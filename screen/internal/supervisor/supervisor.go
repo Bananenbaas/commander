@@ -86,6 +86,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
 	"github.com/Bananenbaas/commander/screen/internal/sentence"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 // Phase is what the supervisor is doing.
@@ -1546,7 +1548,7 @@ func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg strin
 	lctx, cancel := context.WithCancel(ctx)
 	cur := &loopRun{cfg: cfg, cancel: cancel, done: make(chan error, 1)}
 	s.cur = cur
-	go func() { cur.done <- s.loop(lctx, cfg, resume, s.status) }()
+	go func() { defer panics.Log(); cur.done <- s.loop(lctx, cfg, resume, s.status) }()
 }
 
 // stopLoop stops the loop, if one runs, and waits for it to end. When the
@@ -1666,6 +1668,7 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 	ch := make(chan applyResult, 1)
 	s.applyDone = ch
 	go func() {
+		defer panics.Log()
 		// The Apply tells how far it is through its context.
 		summary, err := s.apply(apply.WithProgress(ctx, s.progress), cfg, full)
 		ch <- applyResult{op: o, cfg: cfg, summary: summary, err: err}
@@ -1792,6 +1795,7 @@ func (s *Supervisor) startDefaults(ctx context.Context, o op) {
 	ch := make(chan applyResult, 1)
 	s.applyDone = ch
 	go func() {
+		defer panics.Log()
 		summary, began, err := s.work(apply.WithProgress(ctx, s.progress), job, doubt)
 		ch <- applyResult{op: o, cfg: cfg, prev: prev, summary: summary, began: began, err: err}
 	}()
