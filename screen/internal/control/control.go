@@ -273,6 +273,10 @@ type Service struct {
 	// second is logged once.
 	mixMu  sync.Mutex
 	mixErr string
+
+	// work is the work that runs, which the window hears of in "work"
+	// events (work.go); its mutex is its own.
+	work *workList
 }
 
 // New returns a Service over d and starts its worker; Close stops it.
@@ -289,6 +293,7 @@ func New(d Deps) *Service {
 		svcUntil:   map[string]time.Time{},
 		now:        time.Now,
 	}
+	s.work = newWorkList(s.push)
 	go s.worker()
 	go s.watch(folderMark(d.Dir))
 	return s
@@ -354,7 +359,9 @@ func folderMark(dir string) string {
 }
 
 // Close stops the worker; later SetState and Show calls do nothing. It does
-// not wait for a Load that is in progress. It may be called more than once.
+// not wait for a Load that is in progress, but it waits for the ticker of
+// the "work" events, which sends nothing after. It may be called more than
+// once.
 func (s *Service) Close() {
 	s.mu.Lock()
 	if !s.closed {
@@ -362,6 +369,7 @@ func (s *Service) Close() {
 		close(s.done)
 	}
 	s.mu.Unlock()
+	s.work.close()
 }
 
 // Events is the channel Serve writes to the window.
@@ -452,6 +460,7 @@ func (s *Service) SetState(st supervisor.State) {
 	s.noteSaved(st)
 	s.pending, s.hasPending = st, true
 	s.mu.Unlock()
+	s.work.setKB7(kb7Work(st))
 	select {
 	case s.wake <- struct{}{}:
 	default: // the worker is already signalled
@@ -1135,8 +1144,11 @@ var kb7Calls = map[string]bool{
 	"saveToKB7": true,
 }
 
-// Handle answers one call; it is a bridge.Handler.
+// Handle answers one call; it is a bridge.Handler. The call is running work
+// until it is answered (work.go).
 func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage) (out any, err error) {
+	end := s.work.begin(deviceArg(args), call)
+	defer end()
 	detailAsked(call, args)
 	defer func() { detailAnswered(call, out, err) }()
 	if kb7Calls[call] && !isPad(args) {
@@ -1148,6 +1160,9 @@ func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage)
 // handle answers one call, after Handle's check of the KB7's.
 func (s *Service) handle(ctx context.Context, call string, args json.RawMessage) (any, error) {
 	switch call {
+	case "alive":
+		// The window's check that Commander answers; it reads nothing.
+		return nil, nil
 	case "state":
 		s.mu.Lock()
 		st := s.st

@@ -1953,7 +1953,7 @@
       pg.note = "";
       pg.error = "";
       draw();
-      api.setWork(true);
+      api.setWork(true, DEVICE);
       return api.call("saveMouse", { device: "g703", profile: copy(pg.draft) }).then(function (res) {
         api.setWork(false);
         pg.running = "";
@@ -1994,7 +1994,7 @@
       pg.note = "";
       pg.error = "";
       draw();
-      api.setWork(true);
+      api.setWork(true, DEVICE);
       var end = function () {
         api.setWork(false);
         pg.running = "";
