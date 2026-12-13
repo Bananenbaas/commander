@@ -205,7 +205,9 @@ status's words: "KB7 not responding", "KB7 error", "Waiting for Swarm II
 to close", "Stopped", "G703 not connected". Only where the user must do
 something more does a sentence follow: "Close the menu on the KB7's screen.
 If that doesn't help, unplug the KB7 and plug it back in." After "KB7
-error" follows the error Commander has.
+error" follows the error Commander has, and when the error is one that
+unplugging solves (a save left the KB7 in upload mode), "Unplug the KB7 and
+plug it back in." follows that. The advice goes once the KB7 is in use again.
 
 A KB7 whose control interface stops responding is **not responding**, in
 every text: the title bar, the tray tooltip and its notification, the
@@ -228,6 +230,33 @@ A green dot has no word. The word is picked with the mark from the same
 fields, never from the popover's words; the popover stays as it is. The
 name keeps its room: the word takes what the name leaves and is cut with
 "…" first. A screen reader hears the state once, as without the words.
+### Facts that the window and the system tray both tell (2026-12-13)
+
+Each is one sentence from one function (see "Notices and one form"), with
+the device through the name helper:
+
+- **After a save to the KB7 that worked**: "Saved to the KB7. 3 pictures
+  sent, 9 unchanged." ("Saved to My board. ..."). `control.SavedTextFor`: the
+  notification's title and its note as two sentences. It stands above the save
+  bar of the KB7's page, also for a save asked in the system tray, and goes
+  with another page, a new change or new work on the KB7. A window that
+  opens shows none.
+- **After an update**: "Commander updated to v0.3.0" on the Updates page,
+  under the version (`control.UpdatedText`).
+- **A log that could not be opened**: "The log can't be written: <reason>"
+  under the log's row in Settings, Logging and files, for as long as this
+  run of Commander lasts (`control.LogFailedText`).
+
+### The sign of life (2026-12-13)
+
+While Commander works, the window waits for a sign of it. When none comes
+for about 25 seconds, the line at the top of every page says: "Commander
+isn't responding. It was working on the G703." The device is named through
+the helper ("It was working on My board."); when no device is known the
+first sentence stands alone. The sidebar's status says "Commander not
+responding" meanwhile. The old sentence that pointed to the icon in the
+system tray is gone: the line says what is the case and the device, nothing else.
+
 ### Notices (a card on a device page, a tray notification)
 
 What is the case, then why if known, then what the user can do, as
@@ -306,6 +335,10 @@ device's name in them:
   that kind and use its exact form for every device. The vendor-service
   notice is the model: "[Vendor]'s [name] service ([name in Windows]) is
   running."
+- A fact that the window and the system tray both tell comes from one Go
+  function, so the two can't differ: `control.UnplugTextFor`,
+  `control.SavedTextFor`, `control.UpdatedText` and `control.LogFailedText`.
+  The window shows the sentence Commander made and never words it again.
 
 ### Layout
 
