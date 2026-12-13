@@ -20,7 +20,9 @@ func TestOwedSaveTexts(t *testing.T) {
 		`return "Not sent to " + deviceInSentence(id) + " yet. It goes there when " + deviceInSentence(id) + " responds again.";`,
 		`var TRY_AGAIN = "Try again";`,
 		`var CLOSE = "Close";`,
-		`return replugHelp("kb7").join(" ");`,
+		// The advice: Commander's advice to unplug the KB7 when its error is
+		// one that unplugging solves (control.UnplugTextFor), else replugHelp.
+		`return str(keyboard().unplug) || replugHelp("kb7").join(" ");`,
 		// The advice is a note line of the work dialog, shown with the end only.
 		`var workAdvice = el("p", "work-note", "");`,
 		"var advice = saveFailAdvice();",

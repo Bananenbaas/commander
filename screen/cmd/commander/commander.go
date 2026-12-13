@@ -58,10 +58,9 @@ const (
 // failedTitle is the balloon title when no loop runs.
 func failedTitle(n module.DeviceName) string { return n.Bare() + " error" }
 
-// unplugTitle is the balloon title after an interrupted upload.
-func unplugTitle(n module.DeviceName) string {
-	return "Unplug " + n.InSentence() + " and plug it back in."
-}
+// unplugTitle is the balloon title after an interrupted upload: the advice
+// the window shows for it too.
+func unplugTitle(n module.DeviceName) string { return control.UnplugTextFor(n) }
 
 // replugTitle and replugText make the balloon shown when the keyboard
 // stops responding.
@@ -75,8 +74,9 @@ func replugText(n module.DeviceName) string {
 // starts.
 func applyingTitle(n module.DeviceName) string { return "Saving to " + n.InSentence() }
 
-// savedTitle is the title of the balloon after a save that worked.
-func savedTitle(n module.DeviceName) string { return "Saved to " + n.InSentence() }
+// savedTitle is the title of the balloon after a save that worked: the start
+// of the line the window shows for it.
+func savedTitle(n module.DeviceName) string { return control.SavedTitleFor(n) }
 
 // saveLabel is the tray menu item that saves to the KB7: "Save to the KB7",
 // "Save to My board".

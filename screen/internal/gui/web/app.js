@@ -36,6 +36,7 @@
     owedWait: null, // the mark of that Try again, until the state shows it
     owedError: "",
     savedAtRest: false, // the last save was made while Commander is not using the KB7
+    savedOff: -1, // the state's savedCount whose line is put away; -1 before the first state
     lost: false, // a call failed because the connection to Commander is gone
     mouseWork: false, // a call of the mouse page that writes to the mouse runs
     workSilent: "", // the line after the work dialog gave up waiting for a state
@@ -87,6 +88,7 @@
         noticeState();
         owedState();
         saveEnded();
+        savedState();
         if (app.started) {
           if (before === withoutProgress(app.state)) {
             renderTop();
@@ -762,9 +764,11 @@
     return ["Close the menu on " + devicePossessive(id) + " screen.", "If that doesn't help, unplug " + deviceInSentence(id) + " and plug it back in."];
   }
 
-  // What to do when the save did not reach the KB7, under the end's sentences.
+  // What to do when the save did not reach the KB7, under the end's sentences:
+  // Commander's advice to unplug the KB7 when its error is one that
+  // unplugging solves, else replugHelp.
   function saveFailAdvice() {
-    return replugHelp("kb7").join(" ");
+    return str(keyboard().unplug) || replugHelp("kb7").join(" ");
   }
 
   // workTitleText is the work dialog's title for the device with this id.
@@ -1278,6 +1282,7 @@
           loadUpdate("updates");
         }
         app.savedAtRest = false;
+        putSavedAway();
         render();
         refreshDefaults();
         // The mouse page reads the mouse on every visit.
@@ -1352,9 +1357,13 @@
     var st = app.state || {};
     var kb = keyboard();
     var status = capital(str(st.status));
-    if (st.failed) {
+    // An error that unplugging the KB7 solves ends with Commander's advice
+    // to do so, also while the loop runs.
+    var unplug = str(kb.unplug);
+    if (st.failed || unplug) {
       var reason = capital(str(st.error));
-      return { kind: "alert", lines: reason ? [deviceName("kb7") + ERROR, reason] : [deviceName("kb7") + ERROR], word: WORD.error };
+      var lines = reason ? [deviceName("kb7") + ERROR, reason] : [deviceName("kb7") + ERROR];
+      return { kind: "alert", lines: unplug ? lines.concat([unplug]) : lines, word: WORD.error };
     }
     if (st.phase === "applying" || st.reloading) {
       return { kind: "ok" };
@@ -2181,6 +2190,7 @@
     }
     if (dirty) {
       app.savedAtRest = false;
+      putSavedAway();
     }
     Promise.resolve().then(render);
   }
@@ -2251,11 +2261,41 @@
   restSaved.setAttribute("aria-live", "polite");
   restSaved.hidden = true;
 
+  // The same place has the outcome of the last save to the KB7 that worked,
+  // as Commander words it (control.SavedTextFor): "Saved to the KB7. 3
+  // pictures sent, 9 unchanged." It comes with each new save, also one asked
+  // in the tray, and goes as the line above does: on another page, with a new
+  // change, or with new work on the KB7. A window that opens shows none.
+  function savedCount() {
+    var n = keyboard().savedCount;
+    return typeof n === "number" ? n : 0;
+  }
+
+  // savedState looks at a state that just arrived: the first one only gives
+  // the count, so an outcome from before the window opened stays away.
+  function savedState() {
+    if (app.savedOff < 0) {
+      app.savedOff = savedCount();
+    }
+  }
+
+  function putSavedAway() {
+    app.savedOff = savedCount();
+  }
+
+  function savedText() {
+    var text = str(keyboard().saved);
+    return text && savedCount() !== app.savedOff ? text : "";
+  }
+
   function drawRestSaved() {
     if (!keyboard().rest) {
       app.savedAtRest = false;
     }
-    var text = app.savedAtRest && dirtyEditors().length === 0 ? restSavedText() : "";
+    var text = "";
+    if (dirtyEditors().length === 0) {
+      text = app.savedAtRest ? restSavedText() : savedText();
+    }
     if (restSaved.textContent !== text) {
       restSaved.textContent = text;
     }
@@ -4368,6 +4408,7 @@
     if (result && typeof result === "object" && !app.state) {
       app.state = result;
       saveEnded();
+      savedState();
     }
   }, function (err) {
     app.stateError = err.message;
