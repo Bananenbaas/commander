@@ -4,6 +4,7 @@ package control
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
@@ -34,6 +35,24 @@ func defaultsDevice(call string, args json.RawMessage) error {
 	}
 	if a.Device != nil && *a.Device != deviceKB7 {
 		return fmt.Errorf("%s: unknown device %q", call, *a.Device)
+	}
+	return nil
+}
+
+// confirmedReset refuses a factoryReset call that does not carry confirmed:
+// the window sets it only from the button of its question, so the reset is
+// never sent without the user's yes to it.
+func confirmedReset(args json.RawMessage) error {
+	var a struct {
+		Confirmed bool `json:"confirmed"`
+	}
+	if !noArgs(args) {
+		if err := json.Unmarshal(args, &a); err != nil {
+			return fmt.Errorf("factoryReset: bad arguments: %w", err)
+		}
+	}
+	if !a.Confirmed {
+		return errors.New("factoryReset: not confirmed in the window's question")
 	}
 	return nil
 }

@@ -1358,6 +1358,12 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 	case "saveDefaultsAgain":
 		return s.defaultsRequest(call, args, s.d.SaveDefaultsAgain)
 	case "factoryReset":
+		if err := defaultsDevice(call, args); err != nil {
+			return nil, err
+		}
+		if err := confirmedReset(args); err != nil {
+			return nil, err
+		}
 		return s.defaultsRequest(call, args, s.d.FactoryReset)
 	case "saveToKB7":
 		return s.defaultsRequest(call, args, s.d.SaveToKB7)

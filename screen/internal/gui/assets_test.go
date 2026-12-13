@@ -737,7 +737,7 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 		`return "Everything stored on " + the() + " is erased, including what other software put on it. This can't be undone. Commander then stops using " + the() + " until you restore your Commander settings.";`,
 		`askOver(askReset(), askResetMore(), resetButton(), resetBtn, function () {`,
 		`return The() + " is on factory settings. Commander is not using it.";`,
-		`request("factoryReset", "Could not factory reset " + the());`,
+		`request("factoryReset", "Could not factory reset " + the(), { confirmed: true });`,
 		// The rest after a reset has a line of its own.
 		`if (kind === "factory") {`,
 	} {
@@ -768,7 +768,7 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 	for _, want := range []string{
 		`hold(resetBtn, off && now !== "factoryReset", now === "factoryReset");`,
 		"function askOver(text, more, goText, opener, onGo, danger) {\n      if (blocked()) {",
-		"function request(name, lead) {\n      if (blocked()) {",
+		"function request(name, lead, extra) {\n      if (blocked()) {",
 	} {
 		if !strings.Contains(lf, want) {
 			t.Errorf("defaults.js lacks %q", want)
@@ -784,7 +784,7 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 func TestFactoryResetDialog(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "defaults.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"askOver(askReset(), askResetMore(), resetButton(), resetBtn, function () {\n        request(\"factoryReset\", \"Could not factory reset \" + the());\n      }, true);",
+		"askOver(askReset(), askResetMore(), resetButton(), resetBtn, function () {\n        request(\"factoryReset\", \"Could not factory reset \" + the(), { confirmed: true });\n      }, true);",
 		"askDlg.open(text, goText, opener, onGo, more, danger);",
 	} {
 		if !strings.Contains(js, want) {

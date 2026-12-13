@@ -257,7 +257,7 @@ func kb7Steps(t *testing.T, s *Service, dir string) []goldenStep {
 	do("putProfilesBack", "")
 	do("keepAsIs", "")
 	do("saveDefaultsAgain", "")
-	do("factoryReset", "")
+	do("factoryReset", `{"confirmed":true}`)
 	do("placeButton", `{"mode":"copy","device":"kb7","profile":0,"page":1,"position":0,"source":[`+button+`],"to":{"device":"displaypad","profile":"desktop"}}`)
 	do("placeButton", `{"mode":"copy","device":"displaypad","profile":"desktop","page":1,"position":0,"source":[`+button+`],"to":{"device":"kb7","profile":0}}`)
 	do("saveDeviceProfiles", `{"sides":[{"device":"kb7","profile":0,"version":"","buttons":[]}]}`)
