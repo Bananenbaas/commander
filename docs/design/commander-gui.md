@@ -432,9 +432,12 @@ the KB7`.
   `Could not save to the KB7. The KB7 isn't responding. Your changes are
   kept in Commander and go to the KB7 when it responds again.` with
   **Try again** and **Close**, the focus on Try again. The middle sentence
-  is for a keyboard that timed out, was disconnected or was not found
-  (`keyboard.noAnswer`); for any other error it is the error in plain
-  words (`keyboard.saveError` without the call names). The device's name
+  is for a keyboard that timed out or was disconnected
+  (`keyboard.noAnswer`); for any other error it is the reason Commander
+  gives (`keyboard.saveError` without the call names): `The KB7 isn't
+  connected.` for no KB7, `More than one KB7 is connected. Unplug all but
+  one.` for more than one (both `keyboard.notConnected`, which shows no
+  advice line under the text), else the error in plain words. The device's name
   in these texts is the KB7's entry among the state's devices. Try again
   makes the `saveToKB7` call, the request of the tray's Save to the KB7,
   and the dialog waits again; Close, or Escape, lets go of the window,

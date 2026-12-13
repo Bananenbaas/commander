@@ -17,7 +17,7 @@ func TestStateCarriesTheOwedSave(t *testing.T) {
 	s := newService(t, (&fake{}).deps(writeFolder(t)))
 	s.SetState(running)
 	kb := call(t, s, "state", "")["keyboard"].(map[string]any)
-	for _, key := range []string{"owed", "saveError", "noAnswer", "saveFails"} {
+	for _, key := range []string{"owed", "saveError", "noAnswer", "notConnected", "saveFails"} {
 		if _, ok := kb[key]; ok {
 			t.Errorf("running: keyboard has %s: %v, want it left out", key, kb)
 		}
@@ -29,6 +29,15 @@ func TestStateCarriesTheOwedSave(t *testing.T) {
 	kb = call(t, s, "state", "")["keyboard"].(map[string]any)
 	if kb["owed"] != true || kb["noAnswer"] != true || kb["saveFails"] != float64(2) || kb["saveError"] != st.SaveErr {
 		t.Errorf("owed: keyboard %v, want the owed save with why and the count", kb)
+	}
+	if _, ok := kb["notConnected"]; ok {
+		t.Errorf("not responding: keyboard %v has notConnected", kb)
+	}
+	st.SaveErr, st.NoAnswer, st.NotConnected = "The KB7 isn't connected.", false, true
+	s.SetState(st)
+	kb = call(t, s, "state", "")["keyboard"].(map[string]any)
+	if kb["notConnected"] != true || kb["saveError"] != st.SaveErr {
+		t.Errorf("not connected: keyboard %v, want notConnected with why", kb)
 	}
 
 	st.Rest, st.Phase = true, supervisor.Resting

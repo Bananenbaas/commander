@@ -774,9 +774,14 @@
 
   // What to do when the save did not reach the KB7, under the end's sentences:
   // Commander's advice to unplug the KB7 when its error is one that
-  // unplugging solves, else replugHelp.
+  // unplugging solves, nothing when no KB7 or more than one is connected
+  // (the reason says what to do then), else replugHelp.
   function saveFailAdvice() {
-    return str(keyboard().unplug) || replugHelp("kb7").join(" ");
+    var kb = keyboard();
+    if (str(kb.unplug)) {
+      return str(kb.unplug);
+    }
+    return kb.notConnected === true ? "" : replugHelp("kb7").join(" ");
   }
 
   // workTitleText is the work dialog's title for the device with this id.
@@ -1001,16 +1006,24 @@
     workLine.node.hidden = fail;
     workNote.hidden = fail;
     workFail.hidden = !fail;
-    workAdvice.hidden = !fail;
     workActs.hidden = !fail;
+    var advice = fail ? saveFailAdvice() : "";
+    workAdvice.hidden = !advice;
     if (fail) {
       var text = saveFailText("kb7", failWhy());
       if (workFail.textContent !== text) {
         workFail.textContent = text;
       }
-      var advice = saveFailAdvice();
       if (workAdvice.textContent !== advice) {
         workAdvice.textContent = advice;
+      }
+    }
+    var describedBy = fail ? (advice ? workAdvice.id : "") : workLine.text.id;
+    if (str(workBox.getAttribute("aria-describedby")) !== describedBy) {
+      if (describedBy) {
+        workBox.setAttribute("aria-describedby", describedBy);
+      } else {
+        workBox.removeAttribute("aria-describedby");
       }
     }
     var mode = fail ? "fail" : "work";
@@ -1019,7 +1032,6 @@
     }
     work.mode = mode;
     workBox.setAttribute("aria-labelledby", fail ? workFail.id : workTitle.id);
-    workBox.setAttribute("aria-describedby", fail ? workAdvice.id : workLine.text.id);
     if (work.up && workBox.open) {
       (fail ? workTry : workBox).focus();
     }

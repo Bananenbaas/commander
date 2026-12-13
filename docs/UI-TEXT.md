@@ -122,6 +122,20 @@ did or did not change:
 Never "Something went wrong" when the reason is known. Never the raw error
 text of Windows; it goes to the log.
 
+When an action on the KB7 fails because of the keyboard itself, the reason
+after the lead is one of these, with the device's name (2026-12-13):
+
+- not connected: "The KB7 isn't connected.", "My board isn't connected."
+- no answer, or the connection dropped: "The KB7 isn't responding.", "My
+  board isn't responding."
+- more than one connected: "More than one KB7 is connected. Unplug all but
+  one." ("KB7" is the kind of device here, also when it was renamed.)
+
+The raw error goes to the log. Under a failed save, the advice "Close the
+menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it
+back in." shows only when the KB7 isn't responding or the error is another
+one; not when it isn't connected or more than one is.
+
 ### Status (title bar, tray tooltip, the sidebar's popover)
 
 Short, sentence case, what the device is doing now: "Running · Desktop",

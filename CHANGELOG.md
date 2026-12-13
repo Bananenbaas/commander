@@ -514,6 +514,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The small buttons, such as Open folder or Check now, have a border that
   is easy to see in both themes. On hover it turns to the color of the
   text.
+- KB7: when a save or the Defaults tab fails because of the keyboard, the
+  reason is in plain words: "The KB7 isn't connected.", "The KB7 isn't
+  responding." or "More than one KB7 is connected. Unplug all but one."
+  Before, it was a technical error such as "Device: KB7 not found.". The
+  dialog of a failed save no longer says the KB7 isn't responding when it
+  isn't connected, and gives no advice about the KB7's screen then.
 
 ### Security
 - Updates: Commander downloads an update only from the project's own

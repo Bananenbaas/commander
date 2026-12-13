@@ -46,8 +46,9 @@ var (
 	// operating system's error, when the keyboard has gone away.
 	ErrDisconnected = errors.New("device: keyboard disconnected")
 
-	// errMultiple refuses two keyboards rather than mixing them.
-	errMultiple = fmt.Errorf("%w: more than one KB7 connected", ErrNotFound)
+	// ErrMultiple refuses two keyboards rather than mixing them. It wraps
+	// ErrNotFound, so test for it first.
+	ErrMultiple = fmt.Errorf("%w: more than one KB7 connected", ErrNotFound)
 )
 
 // NoAnswer reports whether err says the keyboard did not answer in time:
@@ -234,7 +235,7 @@ func pickCollections(cs []collection) ([numRoles]int, error) {
 			continue
 		}
 		if idx[r] >= 0 {
-			return idx, errMultiple
+			return idx, ErrMultiple
 		}
 		idx[r] = i
 	}
