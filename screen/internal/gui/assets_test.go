@@ -671,6 +671,28 @@ func TestErrorTextIsRedText(t *testing.T) {
 	}
 }
 
+// TestSmallButtonBorder keeps the small button's border at 3:1 at rest, in
+// the muted text color, with hover in the text color so that it still
+// differs from rest. A disabled one does not change on hover, and the small
+// red text button keeps its transparent border.
+func TestSmallButtonBorder(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	rule := regexp.MustCompile(`(?s)\n\.bsmall \{.*?\}`).FindString(css)
+	if !strings.Contains(rule, "border: 1px solid var(--text-muted);") {
+		t.Errorf(".bsmall %q does not draw its border in --text-muted", rule)
+	}
+	for _, want := range []string{
+		".bsmall:hover { border-color: var(--text); }",
+		`.bsmall[aria-disabled="true"]:hover { border-color: var(--text-muted); }`,
+		"  border-color: transparent;\n  background: none;\n  color: var(--bad-text);",
+		".bsmall.danger:hover { border-color: transparent; color: var(--text); }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+}
+
 // TestDangerButtonHover keeps the hover of the red answer button readable:
 // the fill turns red and the text takes the page's color, never red text on
 // the generic gray hover fill. A disabled or busy button keeps its look, and

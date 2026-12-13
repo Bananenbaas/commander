@@ -511,6 +511,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - In the light theme, red error text is a little darker, as dark as the
   text of the red buttons, so that it is easy to read on the page and on a
   card.
+- The small buttons, such as Open folder or Check now, have a border that
+  is easy to see in both themes. On hover it turns to the color of the
+  text.
 
 ### Security
 - Updates: Commander downloads an update only from the project's own

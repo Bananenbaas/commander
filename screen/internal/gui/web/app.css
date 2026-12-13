@@ -1569,21 +1569,22 @@ button.chip:hover { color: var(--text); }
 .binput.bwide { flex: 1 1 160px; min-width: 0; }
 .binput.bms { width: 96px; }
 
-/* The small button: everything that helps a field or a card. */
+/* The small button: everything that helps a field or a card. Its border
+   reaches 3:1 at rest and turns to the text color on hover. */
 .bsmall {
   min-height: 30px;
   padding: 3px 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: var(--r-ctl);
   background: var(--bg-raised);
   font-size: var(--t-body);
   white-space: nowrap;
 }
 
-.bsmall:hover { border-color: var(--text-muted); }
+.bsmall:hover { border-color: var(--text); }
 .bsmall:disabled,
 .bsmall[aria-disabled="true"] { opacity: 0.4; cursor: default; }
-.bsmall[aria-disabled="true"]:hover { border-color: var(--line); }
+.bsmall[aria-disabled="true"]:hover { border-color: var(--text-muted); }
 .bsmall[aria-busy="true"] { opacity: 0.65; }
 .bsmall.bicon { min-width: 30px; padding: 3px 0; text-align: center; }
 
