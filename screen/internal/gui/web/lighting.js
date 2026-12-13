@@ -1022,6 +1022,7 @@
     var stateHead = el("h3", "label-caps");
     var removeStateBtn = smallBtn("Remove", "danger");
     removeStateBtn.setAttribute("aria-label", "Remove this status light");
+    removeStateBtn.title = "Remove this status light";
     removeStateBtn.addEventListener("click", function () {
       var i = ed.stateAt;
       if (!simple() || !simple().states[i]) {

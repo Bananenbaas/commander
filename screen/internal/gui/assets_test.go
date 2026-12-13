@@ -1644,6 +1644,16 @@ func TestAskDialogFocusNameAndBackdrop(t *testing.T) {
 	}
 }
 
+// TestRemoveStatusLightSaysWhatOnHover keeps the name of the status light's
+// Remove button on hover too, as the service notice's buttons have it.
+func TestRemoveStatusLightSaysWhatOnHover(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "lighting.js"), "\r\n", "\n")
+	want := "    removeStateBtn.setAttribute(\"aria-label\", \"Remove this status light\");\n    removeStateBtn.title = \"Remove this status light\";"
+	if !strings.Contains(js, want) {
+		t.Errorf("lighting.js lacks %s", want)
+	}
+}
+
 // TestTabFocusRingOutside keeps the tabs' focus ring outside the label, so
 // it cuts no letter of the first or the last tab.
 func TestTabFocusRingOutside(t *testing.T) {
