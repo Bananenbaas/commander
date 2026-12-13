@@ -221,6 +221,7 @@ func windowMain() int {
 	if logErr == nil {
 		defer logw.Close()
 		out = logw
+		boxLogOK.Store(true)
 	}
 	logf := log.New(out, "", 0).Printf
 	logf("Commander %s window starts", version)
@@ -233,7 +234,7 @@ func windowMain() int {
 	name, err := windowPipeName(logf)
 	if err != nil {
 		logf("no pipe name: %v", err)
-		messageBox("Commander's window can't find its connection to Commander:\n\n"+err.Error(), windows.MB_ICONWARNING)
+		messageBox(errorBoxText("Commander's window can't find its connection to Commander.", err), windows.MB_ICONWARNING)
 		return 1
 	}
 	ico, err := icon.ICO(icon.Sizes, false)

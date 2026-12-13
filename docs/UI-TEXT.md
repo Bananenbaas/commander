@@ -144,6 +144,19 @@ happened and no more, and the advice "Unplug the KB7 and plug it back in."
 ("Unplug My board and plug it back in.") stands once: under the error in
 the window, and as the title of the system tray's notification.
 
+A message box of Commander's (a failure at its start, in the system tray
+menu or of the window) has the form of an error in the window: its lead as a sentence, then the
+reason as a sentence, never the raw error (2026-12-13):
+
+- a file or folder that does not exist: "C:\Games\Commander is missing."
+- one Windows refuses: "Windows won't let Commander open C:\Games\Commander."
+- one another program has open: "Another program is using C:\Games\Commander."
+- any other cause: "The reason is in the log.", and the error goes to the
+  log. Only when the log itself could not be opened does the box keep the
+  error.
+
+The path is the one Windows names, as it is.
+
 ### Status (title bar, system tray tooltip, the sidebar's popover)
 
 Short, sentence case, what the device is doing now: "Running · Desktop",

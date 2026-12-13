@@ -8,10 +8,12 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"log"
 	"os"
 	"runtime"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -86,6 +88,7 @@ func commander(args []string) int {
 	if logErr == nil {
 		defer logw.Close()
 		out = logw
+		boxLogOK.Store(true)
 	}
 	// The log writer puts the date and time in front of every line.
 	logf := log.New(out, "", 0).Printf
@@ -111,7 +114,7 @@ func commander(args []string) int {
 	}
 	if err != nil {
 		logf("cannot read the settings: %v", err)
-		messageBox("Commander can't read its settings:\n\n"+err.Error(), windows.MB_ICONWARNING)
+		messageBox(errorBoxText("Commander can't read its settings.", err), windows.MB_ICONWARNING)
 		return 1
 	}
 	startLogSettings(logf)
@@ -149,7 +152,7 @@ func commander(args []string) int {
 	reg, err := newRegistry(logf)
 	if err != nil {
 		logf("not started: %v", err)
-		messageBox("Commander can't start:\n\n"+err.Error(), windows.MB_ICONWARNING)
+		messageBox(errorBoxText("Commander can't start.", err), windows.MB_ICONWARNING)
 		return 1
 	}
 	// bat keeps the tooltip and the battery icon; made below, before Serve.
@@ -220,7 +223,7 @@ func commander(args []string) int {
 		if msg, ok := heldMessage(err); ok {
 			messageBox(msg, windows.MB_ICONINFORMATION)
 		} else {
-			messageBox("Commander can't start:\n\n"+err.Error(), windows.MB_ICONWARNING)
+			messageBox(errorBoxText("Commander can't start.", err), windows.MB_ICONWARNING)
 		}
 		return 1
 	}
@@ -280,7 +283,7 @@ func commander(args []string) int {
 	if err != nil {
 		sup.Close()
 		logf("cannot draw the icon: %v", err)
-		messageBox("Commander can't draw its icon:\n\n"+err.Error(), windows.MB_ICONWARNING)
+		messageBox(errorBoxText("Commander can't draw its icon.", err), windows.MB_ICONWARNING)
 		return 1
 	}
 
@@ -378,7 +381,7 @@ func commander(args []string) int {
 		sup.Close()
 		reg.Stop(module.StopWait)
 		logf("cannot show the tray icon: %v", err)
-		messageBox("Commander can't show its icon in the system tray:\n\n"+err.Error(), windows.MB_ICONWARNING)
+		messageBox(errorBoxText("Commander can't show its icon in the system tray.", err), windows.MB_ICONWARNING)
 		return 1
 	}
 	close(trayUp)
@@ -574,7 +577,7 @@ func toggleAutostart(exe, dir string, logf func(string, ...any)) {
 		err = setAutostart(exe, dir, !on, logf)
 	}
 	if err != nil {
-		messageBox("Start with Windows was not changed:\n\n"+err.Error(), windows.MB_ICONWARNING)
+		messageBox(errorBoxText("Start with Windows was not changed.", err), windows.MB_ICONWARNING)
 	}
 }
 
@@ -607,7 +610,11 @@ func setAutostart(exe, dir string, on bool, logf func(string, ...any)) error {
 func openPath(path string, logf func(string, ...any)) {
 	if err := shellOpen(path); err != nil {
 		logf("cannot open %s: %v", path, err)
-		messageBox("Can't open "+path+":\n\n"+err.Error(), windows.MB_ICONWARNING)
+		if !strings.Contains(path, "://") {
+			// The shell's error is about path; the box names it.
+			err = &fs.PathError{Op: "open", Path: path, Err: err}
+		}
+		messageBox(errorBoxText("Can't open "+path+".", err), windows.MB_ICONWARNING)
 	}
 }
 

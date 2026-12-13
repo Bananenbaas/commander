@@ -451,6 +451,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   Microsoft and Windows, and the games in the examples, Star Citizen and
   Elite Dangerous, with their makers Cloud Imperium and Frontier
   Developments.
+- Commander's message boxes no longer show Windows' error text. After what
+  failed they say why in a sentence: a file or folder that is missing, one
+  Windows won't let Commander open, or one another program is using. Any
+  other reason is in the log.
 
 ### Fixed
 - A picture whose file claims a huge size (for example 60000 by 60000 pixels)
