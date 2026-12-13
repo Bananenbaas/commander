@@ -4,7 +4,7 @@ Status: agreed on 2026-12-01, the four decisions at the end
 included. The program does not follow it everywhere yet; the texts that
 differ are listed and changed in a separate step.
 
-Every text a user reads goes by this page: the window, the tray menu and
+Every text a user reads goes by this page: the window, the system tray menu and
 its notifications, the status in the title bar and the tooltip, dialogs,
 and the output of `kb7screen`. The log is for finding faults and may be
 terser, but it uses the same names for the same things.
@@ -41,6 +41,9 @@ has a word for.
 - A sentence ends with a full stop; a button, tab, heading or menu item has
   none.
 - "Commander" is the program, always with a capital, never "the app".
+- The place of Commander's icon is the **system tray** ("the system
+  tray", "System tray" as a heading), never "tray" alone or "notification
+  area" (2026-12-13).
 
 ## Glossary
 
@@ -99,7 +102,7 @@ decision 1.
 ### Buttons and menu items
 
 A verb and its object: "Save", "Restore default settings", "Factory reset
-the KB7", "Open folder", "Check now". The tray menu uses the same words as
+the KB7", "Open folder", "Check now". The system tray menu uses the same words as
 the window for the same action.
 
 ### Questions before something that cannot be undone or changes a device
@@ -139,9 +142,9 @@ one; not when it isn't connected or more than one is.
 After a save that left the KB7 in upload mode, the error says what
 happened and no more, and the advice "Unplug the KB7 and plug it back in."
 ("Unplug My board and plug it back in.") stands once: under the error in
-the window, and as the title of the tray's notification.
+the window, and as the title of the system tray's notification.
 
-### Status (title bar, tray tooltip, the sidebar's popover)
+### Status (title bar, system tray tooltip, the sidebar's popover)
 
 Short, sentence case, what the device is doing now: "Running · Desktop",
 "Saving to the KB7: 7 of 13 pictures", "KB7 on default settings", "KB7
@@ -174,7 +177,7 @@ Where the rule holds:
   ("My board not connected"), the progress of a save ("Sending pictures
   to My board: 7 of 13"), the refusals of a page's calls, and the notes
   and errors of the KB7's loop.
-- **The notification area**: notifications, the tooltip of Commander's
+- **The system tray**: notifications, the tooltip of Commander's
   icon, the menu item "Save to ...", and the battery icon's tooltip and
   the tooltip's part for the batteries.
 
@@ -227,7 +230,7 @@ If that doesn't help, unplug the KB7 and plug it back in." After "KB7
 error" follows the error Commander has.
 
 A KB7 whose control interface stops responding is **not responding**, in
-every text: the title bar, the tray tooltip and its notification, the
+every text: the title bar, the system tray tooltip and its notification, the
 popover.
 
 With "Show device status as text in the sidebar" on (Settings, General;
@@ -247,7 +250,7 @@ A green dot has no word. The word is picked with the mark from the same
 fields, never from the popover's words; the popover stays as it is. The
 name keeps its room: the word takes what the name leaves and is cut with
 "…" first. A screen reader hears the state once, as without the words.
-### Notices (a card on a device page, a tray notification)
+### Notices (a card on a device page, a system tray notification)
 
 What is the case, then why if known, then what the user can do, as
 small square icon buttons to the right of the text, or one sentence: "The KB7 no longer has your Commander settings.
@@ -350,7 +353,7 @@ the tooltips alike.
 1. **"your Commander settings"**, not "Commander profiles", with the
    button "Restore Commander settings" on every device. "Commander profiles"
    would mean two things once the mouse is in.
-2. **"Save to the KB7"** in the tray menu, in place of "Apply buttons": the
+2. **"Save to the KB7"** in the system tray menu, in place of "Apply buttons": the
    same verb as the window.
 3. **"Cancel"** is the negative button of every question, except "Keep
    editing" in the unsaved changes card, which is not a question about the

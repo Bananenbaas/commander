@@ -22,7 +22,7 @@ Ready-built executables are on the
 |---|---|
 | `Commander-Setup-<version>.exe` | the installer of Commander (see "Installed, portable or bare" below) |
 | `Commander-Portable-<version>.zip` | Commander without an install: `commander.exe` with an empty `config` folder next to it |
-| `commander-windows-amd64.exe` | Commander, the tray program (see below), as a bare exe; installed and portable Commanders update from this file |
+| `commander-windows-amd64.exe` | Commander, the system tray program (see below), as a bare exe; installed and portable Commanders update from this file |
 | `commander-devicetest.exe` | the device test, to help add a device |
 | `commander-writetest.exe` | the guided write test, for an Elgato Stream Deck XL |
 | `kb7screen-cli.zip` | the command line: `kb7screen-windows-amd64.exe` for Windows, `kb7screen-linux-amd64` for Linux (not yet run on a keyboard) and the license texts |
@@ -42,7 +42,7 @@ To build them yourself, see Build below.
 
 ## Commander
 
-Commander is a small program for the Windows notification area that keeps
+Commander is a small program for the Windows system tray that keeps
 `kb7screen run` going for you. It shows a helmet icon, replaces the hidden
 `run`, and lets you reload the configuration, save to the KB7, and quit
 cleanly from a menu, without a terminal or Task Manager.
@@ -365,12 +365,12 @@ the default settings to the KB7. After that Commander stops using the KB7
 until you restore your Commander settings: it opens the keyboard for
 nothing, so there is no profile switching, no lighting, no mixer page and
 no touch handling. That stays so after a restart of Commander and of the
-computer. The window and the tray say "KB7 on default settings", "KB7 not
+computer. The window and the system tray say "KB7 on default settings", "KB7 not
 in use by Commander" when you chose "Keep the KB7 as it is", or "KB7 on
 factory settings" after a factory reset. You can still edit and save
 meanwhile; the window then says "Saved. It goes to the KB7 when you restore
 your Commander settings." **Restore Commander settings**, on the tab and in
-the tray menu, puts your buttons, names, lighting and every picture on the
+the system tray menu, puts your buttons, names, lighting and every picture on the
 KB7 again, and Commander uses it again. If restoring the default settings
 fails part-way, Commander says at which profile ("Could not restore the
 default settings: ..."), keeps using the KB7, and it can be run again; the
@@ -515,7 +515,7 @@ while Commander runs, refuses to start. `apply`, `restore`, `defaults` and
 `factory-reset` refuse while Commander or `run` runs; use **Save to the KB7**
 in the menu and the Defaults tab of the window, which do it for you.
 
-Linux has no tray program. There, start `kb7screen run <config>` yourself and
+Linux has no system tray program. There, start `kb7screen run <config>` yourself and
 use `kb7screen stop <config>` and `kb7screen reload <config>` from another
 terminal.
 

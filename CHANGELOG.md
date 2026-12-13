@@ -15,12 +15,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Settings, Devices: the KB7 has a switch, first in the list. Switched off,
   Commander stops using the keyboard and does not look for it, and the KB7
   is not in the sidebar, on the game profile pages, among the places a
-  button can be moved to, in "Follow the profile of" or in the tray.
+  button can be moved to, in "Follow the profile of" or in the system tray.
   Switching off asks first, and is refused while Commander saves to the
   KB7. Its files are kept. Switched on again, Commander reads the keyboard
   anew and keeps nothing of what it knew before.
 - Commander without a KB7: a KB7 that was never connected and has no files
-  in the configuration folder shows nowhere in the window or the tray. It
+  in the configuration folder shows nowhere in the window or the system tray. It
   appears once it is connected.
 - The sidebar says so when no device is switched on, or when none has been
   found yet.
@@ -89,7 +89,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   of the new page [`docs/vendor-services.md`](docs/vendor-services.md) in
   the browser: what the service is, what the buttons do, how to do the
   same by hand, and questions and answers.
-- Help, in the sidebar after Updates and in the tray menu after Open log:
+- Help, in the sidebar after Updates and in the system tray menu after Open log:
   opens the page on GitHub for a new issue in the browser.
 - The project site can count visits with a self-hosted Umami, switched on
   by the repository variables `UMAMI_SCRIPT_URL` and `UMAMI_WEBSITE_ID`
@@ -118,7 +118,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   responding.", "keys not connected"). This holds in every text of the
   window, including the status, the progress of a save, errors and the
   names read by a screen reader, in the notifications, the tooltip of
-  Commander's icon, the tray menu's "Save to ..." and the battery
+  Commander's icon, the system tray menu's "Save to ..." and the battery
   tooltips. A rename shows in the next text without a restart, and in the
   tooltips at once. A game profile's rows name each device by its name.
   The switches in Settings, Devices, the line under a switched-off device
@@ -139,10 +139,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   "Saved. It goes to the KB7 when you unplug the KB7 and plug it back in." on the screen
   page, and "Your changes are kept in Commander and go to the KB7 when it
   responds again." in the dialog.
-- The tray message "Check for updates was not changed" and the Setup's
-  checkbox read "Check for updates automatically", as the tray menu and
+- The system tray message "Check for updates was not changed" and the Setup's
+  checkbox read "Check for updates automatically", as the system tray menu and
   Settings do.
-- The tray menu item that switches the daily update check reads "Check for
+- The system tray menu item that switches the daily update check reads "Check for
   updates automatically", as in Settings. The notifications read "Could not
   check for updates" and "Could not install the update" in place of "Update
   check failed" and "Update not installed".
@@ -160,7 +160,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   PC" in place of "another computer".
 - A failed save to the KB7 says the KB7 "isn't responding" where it said
   "did not answer".
-- The status line and the tray tooltip read "KB7 not responding" and "KB7 error";
+- The status line and the system tray tooltip read "KB7 not responding" and "KB7 error";
   the sidebar's popover keeps the advice for a KB7 that does not respond and
   the message for a failed KB7. The notification of a failed KB7 is titled
   "KB7 error" and reads the message, then "Fix the configuration, then choose
@@ -168,7 +168,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   "Commander not responding", and a factory reset that the KB7 does not
   answer to says "The factory reset was sent, but the KB7 isn't responding."
 - Errors read as two sentences, the lead and then the reason, in the window,
-  the tray and Settings: "Could not save. The reason is in the log." and
+  the system tray and Settings: "Could not save. The reason is in the log." and
   "Could not start. The reason is in the log." in place of the same words
   after a colon.
 - Texts in plainer English: "can't" in place of "cannot", "Select keys on the
@@ -209,7 +209,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   same edge, "+ New" has its plus in front, and no text makes the sidebar
   wider: a name or status that does not fit is cut, and shows whole on
   hover. A KB7 that does not respond is now worded "KB7 not responding" in
-  the window, the tray tooltip and the notification, which also says to
+  the window, the system tray tooltip and the notification, which also says to
   close the menu on the KB7's screen first.
 - The sidebar has a foot under the status: GitHub's mark, which opens
   Commander's page on GitHub in the browser, and Commander's version, with
@@ -236,7 +236,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Settings shows one group at a time, in tabs as on the device pages:
   General, Devices, Game profiles, Plugins, and Logging and files. General
   holds the cards General and Theme and, under them, the card
-  "Notification area" with the battery setting, now labeled "Battery".
+  "System system tray" with the battery setting, now labeled "Battery".
   The window remembers the open tab while it stays open; with every
   device switched off it opens Settings on the Devices tab.
 - The notice about a device's vendor service has a small square power
@@ -394,7 +394,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   change.
 - Settings: the cards use the width of the window, a step of the redesign.
   General and Theme stand beside each other, and so do "Battery in the
-  notification area" and "Switching game profiles"; Devices and Plugins
+  system tray" and "Switching game profiles"; Devices and Plugins
   have their devices and plugins side by side, each in a tile of its own,
   and Files shows the paths
   over the full width. In a narrow window the cards stand under each other
@@ -420,7 +420,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Settings, "Follow the profile of": its explanation no longer names the
   KB7, and it says so when none of the devices that are switched on has
   profiles of its own.
-- The tray: while the KB7 is switched off or was never seen, the tooltip is
+- The system tray: while the KB7 is switched off or was never seen, the tooltip is
   "Commander" with the batteries, and "Save to the KB7" and "Restore
   Commander settings" are not in the menu.
 - KB7: after a save that the keyboard takes in a few seconds without
@@ -429,7 +429,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   on the KB7" until the keyboard is back, as it does while saving buttons
   and pictures. Before, the window showed nothing for those seconds and
   the status said "KB7 not connected". The same goes for "Reload
-  configuration" in the tray.
+  configuration" in the system tray.
 - The project site follows 0.2.0-beta.3: the G703's idle times, the
   Logitech LampArray Service, the battery in Commander's own icon and the
   device switches in Settings. Its G703 known issue is spelled out, as the
@@ -479,7 +479,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   be cut off by a small list that scrolled.
 - The save bar is a card like the others, as wide as the page's content,
   instead of a bar across the window that cut through the sidebar's edge.
-- The battery in the notification area no longer stays "not known" for up
+- The battery in the system tray no longer stays "not known" for up
   to five minutes after a wireless device slept at a read: while the level
   is not known it is read again every 20 seconds, and a level the window
   read is shown there at once. The log says when a level goes away and
@@ -526,6 +526,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - G703: while the mouse charges, the line under the heading of its page
   says so, "battery 95%, charging", as the tooltips do. Before, the battery
   was left out of the line while it charged.
+- The place of Commander's icon is called the system tray everywhere: in
+  the window, where the card in Settings is now "System tray", in the
+  Setup and in the documentation.
 
 ### Security
 - Updates: Commander downloads an update only from the project's own

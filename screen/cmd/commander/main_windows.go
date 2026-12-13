@@ -374,7 +374,7 @@ func commander(args []string) int {
 		sup.Close()
 		reg.Stop(module.StopWait)
 		logf("cannot show the tray icon: %v", err)
-		messageBox("Commander can't show its icon in the notification area:\n\n"+err.Error(), windows.MB_ICONWARNING)
+		messageBox("Commander can't show its icon in the system tray:\n\n"+err.Error(), windows.MB_ICONWARNING)
 		return 1
 	}
 	close(trayUp)

@@ -84,7 +84,7 @@ only to use Base Camp.
 ### Questions
 
 **The service is on again but Base Camp does not see my devices.**
-Close Base Camp completely, also its icon in the notification area, and
+Close Base Camp completely, also its icon in the system tray, and
 start it again once the service runs. Base Camp started before the service
 finds nothing.
 

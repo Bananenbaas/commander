@@ -3503,13 +3503,13 @@
     return f;
   }
 
-  var BATTERY_HEADING = "Notification area";
+  var BATTERY_HEADING = "System tray";
   var BATTERY_LABEL = "Battery";
   var BATTERY_SHOW = "Show it as";
   var BATTERY_MAIN_NOTE = "Commander's icon turns into a battery. When something is wrong, the helmet comes back with its warning. Point at it for the exact level.";
   var BATTERY_OWN_NOTE = "Shows a battery icon next to Commander's icon. Windows puts a new icon behind the arrow at first: drag it to the taskbar once. Point at it for the exact level.";
 
-  // batterySection is the block "Notification area" with its setting
+  // batterySection is the block "System tray" with its setting
   // "Battery": Off
   // or one of the wireless devices with a battery that Commander offers. It
   // is left out while Commander offers none and none is chosen.

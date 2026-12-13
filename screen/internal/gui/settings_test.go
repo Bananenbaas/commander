@@ -101,8 +101,21 @@ func TestSettingsTabs(t *testing.T) {
 			t.Errorf("settingsPage calls %s %d times, want 1", card, n)
 		}
 	}
-	if !strings.Contains(app, `var BATTERY_HEADING = "Notification area";`) {
-		t.Error(`app.js lacks the heading "Notification area"`)
+	if !strings.Contains(app, `var BATTERY_HEADING = "System tray";`) {
+		t.Error(`app.js lacks the heading "System tray"`)
+	}
+	// The place of Commander's icon has one name in what the window says:
+	// "system tray", never "tray" alone or "notification area".
+	alone := regexp.MustCompile(`(?i)notification area|(^|[^m] )tray\b`)
+	for _, name := range textPages {
+		if !strings.HasSuffix(name, ".js") {
+			continue
+		}
+		for _, lit := range jsStrings(t, name, strings.ReplaceAll(page(t, name), "\r\n", "\n")) {
+			if alone.MatchString(lit) {
+				t.Errorf("%s says %q", name, lit)
+			}
+		}
 	}
 	// The open tab is the page's own: kept in app, never saved.
 	if !strings.Contains(app, `settingsTab: "general", // the tab of the Settings page that shows`) {

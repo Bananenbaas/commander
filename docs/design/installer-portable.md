@@ -287,7 +287,7 @@ script), so a wrong click can be undone. At the end Inno shows its fixed
 > version. The installer asks whether to check for updates, with the box
 > ticked. You can switch it off in Settings at any time. A Commander not
 > installed by the Setup (the portable zip or the bare program) has the
-> check off until you switch it on in Settings or the tray menu. The request
+> check off until you switch it on in Settings or the system tray menu. The request
 > carries only the name and version of Commander. Commander sends no usage
 > data and no crash reports. Every download of this release is built by
 > GitHub Actions from the public source code.

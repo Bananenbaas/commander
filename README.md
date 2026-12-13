@@ -11,7 +11,7 @@ the software each maker ships with them. Buttons, pictures, lighting and game
 profiles for all of them, in one window, on Windows.
 
 > The hardware belongs to you, so the software should too. No accounts, no
-> telemetry, no five programs in the notification area.
+> telemetry, no five programs in the system tray.
 
 It started with the Turtle Beach KB7 keyboard, because its own software is
 hard to live with. It grew from there: devices are added by measuring them,
@@ -43,7 +43,7 @@ builds for Linux, but has not been run on a keyboard there.
   ripples from key presses, status lights that switch keys on and off.
 - **Plugins.** Programs that give Commander game data and actions, so a game
   can be added without building it into Commander. See [Plugins](#plugins).
-- **One window, one tray icon.** Commander starts with Windows, updates
+- **One window, one system tray icon.** Commander starts with Windows, updates
   itself from the releases after asking, and tells you in its icon when a
   device needs attention.
 
@@ -227,7 +227,7 @@ Commander contacts one service by itself: GitHub, to check for a newer
 version. The installer asks whether to check for updates, with the box
 ticked. You can switch it off in Settings at any time. A Commander not
 installed by the Setup (the portable zip or the bare program) has the check
-off until you switch it on in Settings or the tray menu. The request carries
+off until you switch it on in Settings or the system tray menu. The request carries
 only the name and version of Commander. Commander sends no usage data and no
 crash reports. Every download of this release is built by GitHub Actions
 from the public source code.
