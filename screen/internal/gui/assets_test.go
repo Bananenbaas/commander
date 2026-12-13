@@ -928,8 +928,8 @@ func TestWorkDialogWhileReloading(t *testing.T) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	if got := strings.Count(app, "reloading()"); got != 2 {
-		t.Errorf("app.js has reloading() %d times, want 2: its definition and the dialog", got)
+	if got := strings.Count(app, "reloading()"); got != 3 {
+		t.Errorf("app.js has reloading() %d times, want 3: its definition, the dialog and noteBusy", got)
 	}
 }
 

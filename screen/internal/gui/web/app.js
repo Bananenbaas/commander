@@ -55,7 +55,8 @@
     return new Promise(function (resolve, reject) {
       nextId += 1;
       var id = nextId;
-      pending[id] = { resolve: resolve, reject: reject };
+      // gen is the piece of work the call was made in (see answered).
+      pending[id] = { resolve: resolve, reject: reject, gen: work ? work.gen : 0 };
       var msg = { id: id, call: name };
       if (args !== undefined) {
         msg.args = args;
@@ -128,9 +129,12 @@
       if (lostConnection(m.error)) {
         app.lost = true;
         syncWork();
+      } else {
+        answered(p.gen);
       }
       p.reject(new Error(m.error));
     } else {
+      answered(p.gen);
       p.resolve(m.result);
     }
   }
@@ -791,7 +795,11 @@
     showTimer: 0, // runs while the work has not lasted WORK_SHOW_MS yet
     hideTimer: 0, // runs while a dialog whose work is over is kept up
     silentTimer: 0, // runs from one state to the next while the dialog is up
-    gaveUp: false, // no state arrived for WORK_SILENT_MS; the next one clears it
+    gaveUp: false, // no state arrived for WORK_SILENT_MS; the next one clears it, or an answer (see answered)
+    gen: 0, // counts the pieces of work: one more each time Commander starts working while it was not
+    busy: false, // Commander works on a device, as the window knows it now
+    gaveUpGen: 0, // the piece of work the dialog gave up on
+    mouseGen: 0, // the piece of work the mouse page's call runs in
     back: null, // what had the focus when the dialog came
     backKey: "", // its data-key, to find it again when the page was redrawn
     failed: false, // it says that a save did not reach the KB7, until Try again or Close
@@ -885,9 +893,41 @@
   }
 
   // setMouseWork is how the mouse page says that its call starts or ends.
+  // Its end is Commander's answer, so Commander is heard again, unless the
+  // call belongs to work older than the work the dialog gave up on.
   function setMouseWork(on) {
     app.mouseWork = !!on;
+    noteBusy();
+    if (on) {
+      work.mouseGen = work.gen;
+    } else if (!work.gaveUp || work.mouseGen >= work.gaveUpGen) {
+      heard();
+    }
     syncWork();
+  }
+
+  // noteBusy counts a new piece of work when Commander starts working on a
+  // device while it was not.
+  function noteBusy() {
+    var busy = working() || reloading() || mouseWorking();
+    if (busy && !work.busy) {
+      work.gen += 1;
+    }
+    work.busy = busy;
+  }
+
+  // answered: Commander answered a call, so it is there again. An answer to
+  // a call made in older work than the work the dialog gave up on is late
+  // and says nothing about that work, so it leaves the line.
+  function answered(gen) {
+    if (work.gaveUp && gen < work.gaveUpGen) {
+      return;
+    }
+    var was = work.gaveUp;
+    heard();
+    if (was) {
+      syncWork();
+    }
   }
 
   // reloading: the KB7 is away because Commander reloaded its
@@ -1057,6 +1097,7 @@
     work.silentTimer = setTimeout(function () {
       work.silentTimer = 0;
       work.gaveUp = true;
+      work.gaveUpGen = work.gen;
       app.workSilent = WORK_SILENT;
       drawWorkSilent();
       syncWork();
@@ -1066,6 +1107,12 @@
   // heardState: a state arrived, so Commander is there and reports.
   function heardState() {
     app.lost = false;
+    heard();
+  }
+
+  // heard: Commander is there: the line after the dialog gave up goes, and
+  // the wait for the next sign starts anew.
+  function heard() {
     work.gaveUp = false;
     if (app.workSilent) {
       app.workSilent = "";
@@ -1138,6 +1185,7 @@
   // syncWork brings the dialog in step with the state: after every state,
   // and when one of its timers ends.
   function syncWork() {
+    noteBusy();
     if (work.held && !(wantWork() && !working() && !mouseWorking())) {
       // The KB7 is back, or new work began: the dialog follows it again.
       work.held = false;
