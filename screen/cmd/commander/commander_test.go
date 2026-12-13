@@ -129,7 +129,7 @@ func TestBalloonsFor(t *testing.T) {
 	running := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}}
 	failed := supervisor.State{Phase: supervisor.Failed, Run: none, Err: "bad layout"}
 	notAnswering := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: run.WaitReplug}}
-	upload := "Could not save to the KB7. Apply: keyboard: the picture upload was interrupted and the keyboard may be left in upload mode; unplug the keyboard and plug it back in (frame 7 of 1065: timeout)."
+	upload := "Could not save to the KB7. Apply: keyboard: the picture upload was interrupted and the keyboard may be left in upload mode (frame 7 of 1065: timeout)."
 	changed := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Changed: true, ChangedBy: defaults.ChangedFound}
 	unfinished := supervisor.State{Phase: supervisor.Running, Run: none, Changed: true, ChangedBy: defaults.ChangedUnfinished, Err: "Could not save to the KB7: x"}
 	const (

@@ -13,7 +13,7 @@ import (
 // each written once.
 func TestBatterySettingTexts(t *testing.T) {
 	for _, text := range []string{
-		"Notification area",
+		"System tray",
 		"Show it as",
 		"Commander's icon",
 		"Separate icon",

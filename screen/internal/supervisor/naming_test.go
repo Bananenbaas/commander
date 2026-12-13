@@ -4,12 +4,14 @@ package supervisor
 
 import (
 	"errors"
+	"fmt"
 	"sync"
 	"testing"
 
 	"github.com/Bananenbaas/commander/screen/internal/access"
 	"github.com/Bananenbaas/commander/screen/internal/apply"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
+	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 )
 
@@ -139,6 +141,37 @@ func TestRenameShowsInTheNextError(t *testing.T) {
 	})
 	if got, want := f.last().Err, "The factory reset was sent, but My board isn't responding."; got != want {
 		t.Fatalf("factory reset: Err = %q, want %q", got, want)
+	}
+}
+
+// TestDeviceReasonNamesTheKB7: a save and work for the defaults that fail
+// because the KB7 is not connected, or does not answer, say so in plain
+// words with the KB7 named as the user named it; a save that failed so is
+// in the reason of the work dialog too, without "Profile 2:".
+func TestDeviceReasonNamesTheKB7(t *testing.T) {
+	f := newFake()
+	f.applyErr = fmt.Errorf("profile 2: %w", device.ErrTimeout)
+	m := &namer{n: myBoard}
+	o := f.options()
+	o.Naming = m.name
+	s, err := New(t.TempDir(), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serve(t, s)
+	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+	s.Apply()
+	eventually(t, "the failed save", func() bool { return f.last().Phase == Running && f.last().Err != "" })
+	if st := f.last(); st.Err != "Could not save to My board. My board isn't responding." || st.SaveErr != "My board isn't responding." || !st.NoAnswer {
+		t.Fatalf("state %+v, want My board not responding", st)
+	}
+	f.set(func() { f.defaultsErr = fmt.Errorf("open: %w", device.ErrNotFound) })
+	s.RestoreDefaults()
+	eventually(t, "the failed restore", func() bool {
+		return f.last().Defaults && f.last().Err != "" && f.last().Phase != Applying
+	})
+	if got, want := f.last().Err, "Could not restore the default settings. My board isn't connected."; got != want {
+		t.Fatalf("restore: Err = %q, want %q", got, want)
 	}
 }
 

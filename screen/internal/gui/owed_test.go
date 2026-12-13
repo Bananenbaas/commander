@@ -21,14 +21,19 @@ func TestOwedSaveTexts(t *testing.T) {
 		`var TRY_AGAIN = "Try again";`,
 		`var CLOSE = "Close";`,
 		// The advice: Commander's advice to unplug the KB7 when its error is
-		// one that unplugging solves (control.UnplugTextFor), else replugHelp.
-		`return str(keyboard().unplug) || replugHelp("kb7").join(" ");`,
-		// The advice is a note line of the work dialog, shown with the end only.
+		// one that unplugging solves (control.UnplugTextFor), none when no KB7
+		// or more than one is connected, else replugHelp.
+		"if (str(kb.unplug)) {\n      return str(kb.unplug);\n    }",
+		`return kb.notConnected === true ? "" : replugHelp("kb7").join(" ");`,
+		// The advice is a note line of the work dialog, shown with the end
+		// only, and only when there is advice; the dialog is described by it
+		// then.
 		`var workAdvice = el("p", "work-note", "");`,
-		"var advice = saveFailAdvice();",
+		`var advice = fail ? saveFailAdvice() : "";`,
 		"workBox.appendChild(workFail);\n  workBox.appendChild(workAdvice);",
-		"workAdvice.hidden = !fail;",
-		`workBox.setAttribute("aria-describedby", fail ? workAdvice.id : workLine.text.id);`,
+		"workAdvice.hidden = !advice;",
+		`var describedBy = fail ? (advice ? workAdvice.id : "") : workLine.text.id;`,
+		`workBox.removeAttribute("aria-describedby");`,
 		// The device's name comes from the naming functions, by the KB7's id.
 		"var text = saveFailText(\"kb7\", failWhy());",
 		"return noAnswerText(\"kb7\");",

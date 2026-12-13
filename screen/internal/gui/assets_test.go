@@ -614,24 +614,96 @@ func TestDefaultsHintHasRoom(t *testing.T) {
 	}
 }
 
-// TestDangerButtonTextColor pins the text color of the buttons that destroy:
+// TestDangerButtonTextColor pins red text, used by the buttons that destroy:
 // the dark theme keeps the error color, and both light blocks (Windows light
 // and the chosen light theme) give the same, slightly darker red.
 func TestDangerButtonTextColor(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
-	decl := regexp.MustCompile(`--bad-btn: ([^;]+);`).FindAllStringSubmatch(css, -1)
+	decl := regexp.MustCompile(`--bad-text: ([^;]+);`).FindAllStringSubmatch(css, -1)
 	if len(decl) != 3 {
-		t.Fatalf("app.css defines --bad-btn %d times, want 3 (dark, and two light blocks)", len(decl))
+		t.Fatalf("app.css defines --bad-text %d times, want 3 (dark, and two light blocks)", len(decl))
 	}
 	if decl[0][1] != "var(--bad)" {
-		t.Errorf("dark --bad-btn = %q, want var(--bad)", decl[0][1])
+		t.Errorf("dark --bad-text = %q, want var(--bad)", decl[0][1])
 	}
 	if decl[1][1] != decl[2][1] || !strings.HasPrefix(decl[1][1], "#") {
-		t.Errorf("light --bad-btn differs between the two light blocks: %q and %q", decl[1][1], decl[2][1])
+		t.Errorf("light --bad-text differs between the two light blocks: %q and %q", decl[1][1], decl[2][1])
 	}
 	for _, want := range []string{
-		".btn.danger { color: var(--bad-btn); }",
-		"  color: var(--bad-btn);\n  font-size: var(--t-note);",
+		".btn.danger { color: var(--bad-text); }",
+		"  color: var(--bad-text);\n  font-size: var(--t-note);",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+}
+
+// TestErrorTextIsRedText gives red error text the red of the buttons that
+// destroy, which reaches 4.5:1 in the light theme too. Dots, borders, marks
+// and fills keep the error color.
+func TestErrorTextIsRedText(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		".note.error { color: var(--bad-text); }",
+		".bbar-text.error { color: var(--bad-text); }",
+		".bcard .note.error { color: var(--bad-text); }",
+		".llayer.flagged .llayer-state { color: var(--bad-text); }",
+		".mpservice > .pline.error { color: var(--bad-text); }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+	// The only text left in --bad is the large mark on a broken button place.
+	text := regexp.MustCompile(`(?m)^.*[{;\s]color: var\(--bad\);.*$`).FindAllString(css, -1)
+	if len(text) != 1 || !strings.HasPrefix(text[0], ".bplace.broken .bmark {") {
+		t.Errorf("app.css colors text with --bad in %q, want only the mark of a broken place", text)
+	}
+	for _, want := range []string{
+		".dot.bad {\n  background: var(--bad);",
+		".bplace.flagged { border-color: var(--bad); }",
+		".lstate-item.flagged { border-color: var(--bad); }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+}
+
+// TestSmallButtonBorder keeps the small button's border at 3:1 at rest, in
+// the muted text color, with hover in the text color so that it still
+// differs from rest. A disabled one does not change on hover, and the small
+// red text button keeps its transparent border.
+func TestSmallButtonBorder(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	rule := regexp.MustCompile(`(?s)\n\.bsmall \{.*?\}`).FindString(css)
+	if !strings.Contains(rule, "border: 1px solid var(--text-muted);") {
+		t.Errorf(".bsmall %q does not draw its border in --text-muted", rule)
+	}
+	for _, want := range []string{
+		".bsmall:hover { border-color: var(--text); }",
+		`.bsmall[aria-disabled="true"]:hover { border-color: var(--text-muted); }`,
+		"  border-color: transparent;\n  background: none;\n  color: var(--bad-text);",
+		".bsmall.danger:hover { border-color: transparent; color: var(--text); }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+}
+
+// TestDangerButtonHover keeps the hover of the red answer button readable:
+// the fill turns red and the text takes the page's color, never red text on
+// the generic gray hover fill. A disabled or busy button keeps its look, and
+// the small red text button keeps its own hover unchanged.
+func TestDangerButtonHover(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		`.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover { color: var(--bg); }`,
+		`.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover::before { background: var(--bad-text); }`,
+		".bsmall.danger:hover { border-color: transparent; color: var(--text); }",
+		`.bsmall.danger[aria-disabled="true"]:hover { border-color: transparent; color: var(--bad-text); }`,
 	} {
 		if !strings.Contains(css, want) {
 			t.Errorf("app.css lacks %s", want)
@@ -1637,16 +1709,23 @@ func TestLightingAdvancedStageAndDock(t *testing.T) {
 }
 
 // TestMouseLeadHasTheBattery keeps the battery in the line under the heading
-// when Commander knows it, and the line without it otherwise.
+// when Commander knows it, in Commander's words for the level
+// (battery.LevelText), and the line without it otherwise. The window never
+// words the level itself.
 func TestMouseLeadHasTheBattery(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	fn := regexp.MustCompile(`(?s)\n  function leadLine\(info\) \{\n.*?\n  \}\n`).FindString(js)
 	if fn == "" {
 		t.Fatalf("mouse.js has no function leadLine(info)")
 	}
-	for _, want := range []string{`" ` + jsDot + ` battery "`, `"%"`, `typeof info.battery === "number"`, "return LEAD;"} {
+	for _, want := range []string{`" ` + jsDot + ` battery " + info.batteryText;`, `typeof info.batteryText === "string" && info.batteryText`, "return LEAD;"} {
 		if !strings.Contains(fn, want) {
 			t.Errorf("leadLine lacks %s", want)
+		}
+	}
+	for _, name := range textPages {
+		if strings.Contains(page(t, name), "charging") {
+			t.Errorf("%s words the charging itself", name)
 		}
 	}
 }

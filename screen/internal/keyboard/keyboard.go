@@ -24,7 +24,7 @@ var (
 
 	// ErrUploadLeftOpen means a picture upload stopped half way, or without
 	// knowing whether it started, so the keyboard may be waiting for the rest.
-	ErrUploadLeftOpen = errors.New("keyboard: the picture upload was interrupted and the keyboard may be left in upload mode; unplug the keyboard and plug it back in")
+	ErrUploadLeftOpen = errors.New("keyboard: the picture upload was interrupted and the keyboard may be left in upload mode")
 
 	// ErrStreamStalled means the keyboard did not take a lighting frame: the
 	// write itself timed out, after up to 5 s. It does not match

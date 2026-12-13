@@ -112,6 +112,19 @@ func (b *batteryTray) setOwn(own bool) {
 	b.push()
 }
 
+// level is what the reader knows of device id's battery; battery.Unknown
+// for a device it does not read.
+func (b *batteryTray) level(id string) battery.Level {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, s := range b.levels {
+		if s.ID == id {
+			return s.Level
+		}
+	}
+	return battery.Unknown
+}
+
 // devices are the devices the setting offers besides Off: those whose
 // battery was read since Commander started, and the one chosen.
 func (b *batteryTray) devices() []control.BatteryDevice {

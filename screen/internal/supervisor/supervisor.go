@@ -201,11 +201,14 @@ type State struct {
 	// a restart, and it ends with an Apply that works and with the rest.
 	Owed bool
 	// SaveErr says why the last save to the KB7 failed, as one line without
-	// a lead, and NoAnswer that it failed because the keyboard did not
-	// answer: it timed out, was disconnected or was not found. Both are set
-	// with Owed and cleared with it.
-	SaveErr  string
-	NoAnswer bool
+	// a lead (in plain words for the device's errors, deviceReason), and
+	// NoAnswer that it failed because the keyboard did not answer: it timed
+	// out or was disconnected. NotConnected says that it failed because no
+	// KB7 was connected, or more than one. All are set with Owed and cleared
+	// with it.
+	SaveErr      string
+	NoAnswer     bool
+	NotConnected bool
 	// SaveFails counts the saves to the KB7 asked for in this process that
 	// failed, the automatic ones left out: the window shows each new one in
 	// its work dialog.
@@ -872,7 +875,7 @@ func (s *Supervisor) set(st State) {
 	s.update(func(p *State) bool {
 		st.Rest, st.RestKind = p.Rest, p.RestKind
 		st.Changed, st.ChangedBy = p.Changed, p.ChangedBy
-		st.Owed, st.SaveErr, st.NoAnswer, st.SaveFails = p.Owed, p.SaveErr, p.NoAnswer, p.SaveFails
+		st.Owed, st.SaveErr, st.NoAnswer, st.NotConnected, st.SaveFails = p.Owed, p.SaveErr, p.NoAnswer, p.NotConnected, p.SaveFails
 		*p = st
 		return true
 	})
@@ -906,7 +909,7 @@ func (s *Supervisor) markOwed(st *State, owed bool, why string) {
 	if owed {
 		s.logf("the KB7 does not have the last save yet: Commander writes it once the KB7 answers")
 	} else {
-		st.SaveErr, st.NoAnswer = "", false
+		st.SaveErr, st.NoAnswer, st.NotConnected = "", false, false
 		s.logf("the KB7 no longer waits for a save: %s", why)
 	}
 	if err := defaults.SetOwed(s.dir, owed); err != nil {
@@ -915,9 +918,55 @@ func (s *Supervisor) markOwed(st *State, owed bool, why string) {
 }
 
 // noAnswer reports whether err says that the keyboard did not answer: it
-// timed out, was disconnected or was not found.
+// timed out or was disconnected. A keyboard that was not found, or more than
+// one, is notConnected.
 func noAnswer(err error) bool {
-	return errors.Is(err, device.ErrTimeout) || errors.Is(err, device.ErrDisconnected) || errors.Is(err, device.ErrNotFound)
+	return errors.Is(err, device.ErrTimeout) || errors.Is(err, device.ErrDisconnected)
+}
+
+// notConnected reports whether err says that no KB7 is connected, or more
+// than one.
+func notConnected(err error) bool {
+	return errors.Is(err, device.ErrNotFound)
+}
+
+// notRespondingFor says that the KB7, named as n, does not answer: "The KB7
+// isn't responding.", "My board isn't responding.".
+func notRespondingFor(n module.DeviceName) string {
+	return n.AtStart() + " isn't responding."
+}
+
+// deviceReason is why an action on the KB7, named as n, failed, in plain
+// words, for the device's errors: more than one connected, not connected, or
+// not responding (timed out or disconnected). ok is false for every other
+// error, which keeps its own text, and for an upload left open, also when
+// its cause was one of these: that error says what happened to the
+// keyboard. The device package knows no names, so the sentences are made
+// here; the raw error is for the log.
+func deviceReason(n module.DeviceName, err error) (reason string, ok bool) {
+	switch {
+	case leftOpen(err):
+		return "", false
+	case errors.Is(err, device.ErrMultiple):
+		// "KB7" is the kind of device here, also when the user named it.
+		return "More than one " + productName.Bare() + " is connected. Unplug all but one.", true
+	case errors.Is(err, device.ErrNotFound):
+		return n.AtStart() + " isn't connected.", true
+	case noAnswer(err):
+		return notRespondingFor(n), true
+	}
+	return "", false
+}
+
+// reasonFor is why an action on the KB7, named as n, failed, for the user,
+// after a lead: deviceReason's sentence for the device's errors, whose raw
+// error it logs once, else the error on one line (oneLine).
+func (s *Supervisor) reasonFor(n module.DeviceName, err error) string {
+	if reason, ok := deviceReason(n, err); ok {
+		s.logf("the KB7's error: %s", oneLine(err))
+		return reason
+	}
+	return oneLine(err)
 }
 
 // retryGaps are the least times between the start of the last Apply and an
@@ -1646,12 +1695,14 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 			s.resumeName = n.Name // the name read before the Apply is gone
 		}
 	}
-	errMsg, unplug := "", false
+	errMsg, unplug, why := "", false, ""
 	if r.summary != "" {
 		s.logf("apply: %s", r.summary)
 	}
 	if r.err != nil {
-		errMsg, unplug = asSentences("Could not save to "+s.name().InSentence(), oneLine(r.err)), leftOpen(r.err)
+		n := s.name()
+		why = s.reasonFor(n, r.err)
+		errMsg, unplug = asSentences("Could not save to "+n.InSentence(), why), leftOpen(r.err)
 		s.logf("%s", errMsg)
 	}
 	if r.err == nil {
@@ -1670,7 +1721,7 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 			// A save that did not reach the keyboard: what is saved in the
 			// folder is written again once the keyboard answers.
 			s.markOwed(st, true, "")
-			st.SaveErr, st.NoAnswer = oneLine(r.err), noAnswer(r.err)
+			st.SaveErr, st.NoAnswer, st.NotConnected = why, noAnswer(r.err), notConnected(r.err)
 			if r.op == opApply {
 				st.SaveFails++
 			}
@@ -1801,11 +1852,12 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 			SaveAgain: "Could not save the default settings",
 			Reset:     "Could not factory reset " + n.InSentence(),
 		}[job]
-		errMsg, unplug = asSentences(lead, oneLine(r.err)), leftOpen(r.err)
 		if job == Reset && r.began {
 			// The reason is for the log only.
 			s.logf("The factory reset was sent, but the KB7 did not answer afterward: %s", oneLine(r.err))
 			errMsg, unplug = "The factory reset was sent, but "+n.InSentence()+" isn't responding.", false
+		} else {
+			errMsg, unplug = asSentences(lead, s.reasonFor(n, r.err)), leftOpen(r.err)
 		}
 	case job != SaveAgain:
 		if err := defaults.SetRest(s.dir, kind); err != nil {

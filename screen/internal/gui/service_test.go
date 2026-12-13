@@ -274,7 +274,7 @@ func TestServiceNoticeForm(t *testing.T) {
 		".mpservice .bpower { display: inline-flex; align-items: center; justify-content: center; }",
 		".mpservice .bpower svg { display: block; flex: none; }",
 		".mpservice .bpower.lit { color: var(--link); }",
-		".mpservice > .pline.error { color: var(--bad); }",
+		".mpservice > .pline.error { color: var(--bad-text); }",
 		".mpservice.mpservicewarn { border-color: var(--warm); }",
 		".mpservicemore { display: inline-block; }",
 	} {

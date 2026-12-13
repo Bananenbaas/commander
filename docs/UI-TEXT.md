@@ -4,7 +4,7 @@ Status: agreed on 2026-12-01, the four decisions at the end
 included. The program does not follow it everywhere yet; the texts that
 differ are listed and changed in a separate step.
 
-Every text a user reads goes by this page: the window, the tray menu and
+Every text a user reads goes by this page: the window, the system tray menu and
 its notifications, the status in the title bar and the tooltip, dialogs,
 and the output of `kb7screen`. The log is for finding faults and may be
 terser, but it uses the same names for the same things.
@@ -41,6 +41,9 @@ has a word for.
 - A sentence ends with a full stop; a button, tab, heading or menu item has
   none.
 - "Commander" is the program, always with a capital, never "the app".
+- The place of Commander's icon is the **system tray** ("the system
+  tray", "System tray" as a heading), never "tray" alone or "notification
+  area" (2026-12-13).
 
 ## Glossary
 
@@ -99,7 +102,7 @@ decision 1.
 ### Buttons and menu items
 
 A verb and its object: "Save", "Restore default settings", "Factory reset
-the KB7", "Open folder", "Check now". The tray menu uses the same words as
+the KB7", "Open folder", "Check now". The system tray menu uses the same words as
 the window for the same action.
 
 ### Questions before something that cannot be undone or changes a device
@@ -122,7 +125,26 @@ did or did not change:
 Never "Something went wrong" when the reason is known. Never the raw error
 text of Windows; it goes to the log.
 
-### Status (title bar, tray tooltip, the sidebar's popover)
+When an action on the KB7 fails because of the keyboard itself, the reason
+after the lead is one of these, with the device's name (2026-12-13):
+
+- not connected: "The KB7 isn't connected.", "My board isn't connected."
+- no answer, or the connection dropped: "The KB7 isn't responding.", "My
+  board isn't responding."
+- more than one connected: "More than one KB7 is connected. Unplug all but
+  one." ("KB7" is the kind of device here, also when it was renamed.)
+
+The raw error goes to the log. Under a failed save, the advice "Close the
+menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it
+back in." shows only when the KB7 isn't responding or the error is another
+one; not when it isn't connected or more than one is.
+
+After a save that left the KB7 in upload mode, the error says what
+happened and no more, and the advice "Unplug the KB7 and plug it back in."
+("Unplug My board and plug it back in.") stands once: under the error in
+the window, and as the title of the system tray's notification.
+
+### Status (title bar, system tray tooltip, the sidebar's popover)
 
 Short, sentence case, what the device is doing now: "Running · Desktop",
 "Saving to the KB7: 7 of 13 pictures", "KB7 on default settings", "KB7
@@ -155,7 +177,7 @@ Where the rule holds:
   ("My board not connected"), the progress of a save ("Sending pictures
   to My board: 7 of 13"), the refusals of a page's calls, and the notes
   and errors of the KB7's loop.
-- **The notification area**: notifications, the tooltip of Commander's
+- **The system tray**: notifications, the tooltip of Commander's
   icon, the menu item "Save to ...", and the battery icon's tooltip and
   the tooltip's part for the batteries.
 
@@ -210,7 +232,7 @@ unplugging solves (a save left the KB7 in upload mode), "Unplug the KB7 and
 plug it back in." follows that. The advice goes once the KB7 is in use again.
 
 A KB7 whose control interface stops responding is **not responding**, in
-every text: the title bar, the tray tooltip and its notification, the
+every text: the title bar, the system tray tooltip and its notification, the
 popover.
 
 With "Show device status as text in the sidebar" on (Settings, General;
@@ -257,7 +279,7 @@ first sentence stands alone. The sidebar's status says "Commander not
 responding" meanwhile. The old sentence that pointed to the icon in the
 system tray is gone: the line says what is the case and the device, nothing else.
 
-### Notices (a card on a device page, a tray notification)
+### Notices (a card on a device page, a system tray notification)
 
 What is the case, then why if known, then what the user can do, as
 small square icon buttons to the right of the text, or one sentence: "The KB7 no longer has your Commander settings.
@@ -304,6 +326,13 @@ device's name in them:
 | Restore the default settings of the KB7? ... |
 | The KB7 has been restored to its default settings. |
 | Factory reset the KB7 (only where the device has a factory reset) |
+
+A device with a battery has its level in the line under the page's
+heading, in the words of the tooltips: "Logitech G703 LIGHTSPEED ·
+wireless mouse · battery 95%", and "... · battery 95%, charging" while it
+charges. Without a known level the line has no battery part. The words for
+a level come from one place in Go (`battery.LevelText`), for the page and
+the tooltips alike.
 
 ## Marks, colors and layout
 
@@ -357,7 +386,7 @@ device's name in them:
 1. **"your Commander settings"**, not "Commander profiles", with the
    button "Restore Commander settings" on every device. "Commander profiles"
    would mean two things once the mouse is in.
-2. **"Save to the KB7"** in the tray menu, in place of "Apply buttons": the
+2. **"Save to the KB7"** in the system tray menu, in place of "Apply buttons": the
    same verb as the window.
 3. **"Cancel"** is the negative button of every question, except "Keep
    editing" in the unsaved changes card, which is not a question about the

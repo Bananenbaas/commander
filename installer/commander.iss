@@ -82,8 +82,8 @@ ButtonBack=&Back
 ButtonNext=&Next
 WizardReady=Ready to install
 FinishedHeadingLabel=[name] is installed
-SetupAppRunningError=Commander is running. Quit it from its icon in the notification area, then choose OK.
-UninstallAppRunningError=Commander is running. Quit it from its icon in the notification area, then choose OK.
+SetupAppRunningError=Commander is running. Quit it from its icon in the system tray, then choose OK.
+UninstallAppRunningError=Commander is running. Quit it from its icon in the system tray, then choose OK.
 ConfirmUninstall=Uninstall Commander? The program, its shortcut and Start with Windows are removed.
 UninstalledAll=Commander has been uninstalled.
 

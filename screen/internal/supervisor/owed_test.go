@@ -13,6 +13,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/keyboard"
+	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 )
 
@@ -76,11 +77,14 @@ func TestFailedSaveIsOwed(t *testing.T) {
 	s := startInUse(t, f, h, nil)
 	failSave(t, s, f, h, errNoAnswer)
 	st := f.last()
-	if !st.Owed || !st.NoAnswer || st.SaveFails != 1 || st.SaveErr != "keyboard: waiting for the redraw request: device: timed out" {
+	if !st.Owed || !st.NoAnswer || st.NotConnected || st.SaveFails != 1 || st.SaveErr != "The KB7 isn't responding." {
 		t.Fatalf("state %+v, want the save owed, failed once because the KB7 did not answer", st)
 	}
-	if st.Err != "Could not save to the KB7. Keyboard: waiting for the redraw request: device: timed out." {
-		t.Errorf("Err = %q, want the error the tray shows, as before", st.Err)
+	if st.Err != "Could not save to the KB7. The KB7 isn't responding." {
+		t.Errorf("Err = %q, want the error the tray shows in plain words", st.Err)
+	}
+	if f.logged("the KB7's error: keyboard: waiting for the redraw request: device: timed out") != 1 {
+		t.Error("the raw error is not logged once")
 	}
 	if !owedOnDisk(t, s) {
 		t.Error("the owed marker is not in the folder")
@@ -147,13 +151,87 @@ func TestOtherFailureSaysWhy(t *testing.T) {
 	h := newHandLoop()
 	s := startInUse(t, f, h, nil)
 	failSave(t, s, f, h, errors.New("apply: profile 2: no free picture slot"))
-	if st := f.last(); !st.Owed || st.NoAnswer || st.SaveErr != "apply: profile 2: no free picture slot" {
+	if st := f.last(); !st.Owed || st.NoAnswer || st.NotConnected || st.SaveErr != "apply: profile 2: no free picture slot" {
 		t.Fatalf("state %+v, want the save owed with its own reason", st)
 	}
-	for _, err := range []error{device.ErrDisconnected, device.ErrNotFound, fmt.Errorf("open: %w", device.ErrTimeout)} {
-		if !noAnswer(err) {
-			t.Errorf("noAnswer(%v) = false, want true", err)
+	for _, err := range []error{device.ErrDisconnected, fmt.Errorf("open: %w", device.ErrTimeout)} {
+		if !noAnswer(err) || notConnected(err) {
+			t.Errorf("noAnswer(%v) = false or notConnected true, want not answering", err)
 		}
+	}
+	for _, err := range []error{device.ErrNotFound, device.ErrMultiple, fmt.Errorf("open: %w", device.ErrMultiple)} {
+		if noAnswer(err) || !notConnected(err) {
+			t.Errorf("noAnswer(%v) = true or notConnected false, want not connected", err)
+		}
+	}
+}
+
+// TestDeviceReason: the device's errors read as plain sentences with the
+// KB7's name, as the product's or as the user typed it, also when wrapped;
+// more than one KB7 is told apart from none first. Every other error has no
+// sentence here and keeps its own text.
+func TestDeviceReason(t *testing.T) {
+	keys := module.DeviceName{Name: "keys", Given: true}
+	cases := []struct {
+		err             error
+		product, myName string
+		keysName        string
+	}{
+		{device.ErrNotFound, "The KB7 isn't connected.", "My board isn't connected.", "keys isn't connected."},
+		{fmt.Errorf("open: %w", device.ErrNotFound), "The KB7 isn't connected.", "My board isn't connected.", "keys isn't connected."},
+		{device.ErrMultiple, "More than one KB7 is connected. Unplug all but one.", "More than one KB7 is connected. Unplug all but one.", "More than one KB7 is connected. Unplug all but one."},
+		{device.ErrTimeout, "The KB7 isn't responding.", "My board isn't responding.", "keys isn't responding."},
+		{fmt.Errorf("profile 2: %w", device.ErrTimeout), "The KB7 isn't responding.", "My board isn't responding.", "keys isn't responding."},
+		{fmt.Errorf("%w: write stream: gone", device.ErrDisconnected), "The KB7 isn't responding.", "My board isn't responding.", "keys isn't responding."},
+	}
+	for _, c := range cases {
+		for _, w := range []struct {
+			n    module.DeviceName
+			want string
+		}{{productName, c.product}, {myBoard, c.myName}, {keys, c.keysName}} {
+			if got, ok := deviceReason(w.n, c.err); !ok || got != w.want {
+				t.Errorf("deviceReason(%q, %v) = %q, %v, want %q", w.n.Name, c.err, got, ok, w.want)
+			}
+		}
+	}
+	for _, err := range []error{device.ErrClosed, errors.New("apply: profile 2: no free picture slot"), fmt.Errorf("apply: %w", keyboard.ErrUploadLeftOpen), fmt.Errorf("%w (frame 7 of 1065: %w)", keyboard.ErrUploadLeftOpen, device.ErrTimeout)} {
+		if got, ok := deviceReason(productName, err); ok || got != "" {
+			t.Errorf("deviceReason(%v) = %q, %v, want no sentence", err, got, ok)
+		}
+	}
+	if got := notRespondingFor(myBoard); got != "My board isn't responding." {
+		t.Errorf("notRespondingFor = %q", got)
+	}
+}
+
+// TestSaveNotConnected: a save that finds no KB7, or more than one, says so in
+// plain words in the error the tray and the window show and in the reason of
+// the work dialog, logs the raw error once, and is not "not responding".
+func TestSaveNotConnected(t *testing.T) {
+	for _, c := range []struct {
+		err error
+		why string
+		raw string
+	}{
+		{fmt.Errorf("open: %w", device.ErrNotFound), "The KB7 isn't connected.", "open: device: KB7 not found"},
+		{device.ErrMultiple, "More than one KB7 is connected. Unplug all but one.", "device: KB7 not found: more than one KB7 connected"},
+	} {
+		t.Run(c.raw, func(t *testing.T) {
+			f := newFake()
+			h := newHandLoop()
+			s := startInUse(t, f, h, nil)
+			failSave(t, s, f, h, c.err)
+			st := f.last()
+			if !st.Owed || st.NoAnswer || !st.NotConnected || st.SaveErr != c.why {
+				t.Errorf("state %+v, want the save owed, not connected, with %q", st, c.why)
+			}
+			if want := "Could not save to the KB7. " + c.why; st.Err != want {
+				t.Errorf("Err = %q, want %q", st.Err, want)
+			}
+			if f.logged("the KB7's error: "+c.raw) != 1 {
+				t.Error("the raw error is not logged once")
+			}
+		})
 	}
 }
 

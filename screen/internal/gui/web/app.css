@@ -21,9 +21,10 @@
   --warm: #ff9a3d;
   --ok: #3ddc84;
   --bad: #ff5c5c;
-  /* The text of a button that destroys: the error color in the dark theme,
-     a little darker in the light one to reach 4.5:1 on the button's fill. */
-  --bad-btn: var(--bad);
+  /* Red text: errors and the buttons that destroy. The error color in the
+     dark theme, a little darker in the light one to reach 4.5:1 on the page,
+     a card and a button's fill. Dots, borders, marks and fills keep --bad. */
+  --bad-text: var(--bad);
   --glow: rgba(0, 170, 255, 0.16);
   --focus: #00aaff;
   /* Text on the glow background. */
@@ -74,7 +75,7 @@
     --warm: #b8540a;
     --ok: #11733f;
     --bad: #c62828;
-    --bad-btn: #b12424;
+    --bad-text: #b12424;
     --glow: rgba(0, 170, 255, 0.2);
     --focus: #006fb3;
     --link-on-glow: #005f99;
@@ -95,7 +96,7 @@
   --warm: #b8540a;
   --ok: #11733f;
   --bad: #c62828;
-  --bad-btn: #b12424;
+  --bad-text: #b12424;
   --glow: rgba(0, 170, 255, 0.2);
   --focus: #006fb3;
   --link-on-glow: #005f99;
@@ -774,7 +775,7 @@ button.chip:hover { color: var(--text); }
    a screen reader hears it when its text comes. */
 .note:empty { margin: 0; }
 
-.note.error { color: var(--bad); }
+.note.error { color: var(--bad-text); }
 
 /* Switch */
 
@@ -1099,7 +1100,7 @@ button.chip:hover { color: var(--text); }
 }
 
 .bbar-text.warm { color: var(--warm); }
-.bbar-text.error { color: var(--bad); }
+.bbar-text.error { color: var(--bad-text); }
 
 .bbar-acts {
   display: flex;
@@ -1549,7 +1550,7 @@ button.chip:hover { color: var(--text); }
 
 .bstage .note,
 .bcard .note { overflow-wrap: anywhere; }
-.bcard .note.error { color: var(--bad); }
+.bcard .note.error { color: var(--bad-text); }
 
 .bhead { display: block; }
 
@@ -1568,21 +1569,22 @@ button.chip:hover { color: var(--text); }
 .binput.bwide { flex: 1 1 160px; min-width: 0; }
 .binput.bms { width: 96px; }
 
-/* The small button: everything that helps a field or a card. */
+/* The small button: everything that helps a field or a card. Its border
+   reaches 3:1 at rest and turns to the text color on hover. */
 .bsmall {
   min-height: 30px;
   padding: 3px 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: var(--r-ctl);
   background: var(--bg-raised);
   font-size: var(--t-body);
   white-space: nowrap;
 }
 
-.bsmall:hover { border-color: var(--text-muted); }
+.bsmall:hover { border-color: var(--text); }
 .bsmall:disabled,
 .bsmall[aria-disabled="true"] { opacity: 0.4; cursor: default; }
-.bsmall[aria-disabled="true"]:hover { border-color: var(--line); }
+.bsmall[aria-disabled="true"]:hover { border-color: var(--text-muted); }
 .bsmall[aria-busy="true"] { opacity: 0.65; }
 .bsmall.bicon { min-width: 30px; padding: 3px 0; text-align: center; }
 
@@ -1592,18 +1594,22 @@ button.chip:hover { color: var(--text); }
   padding: 3px var(--s1);
   border-color: transparent;
   background: none;
-  color: var(--bad-btn);
+  color: var(--bad-text);
   font-size: var(--t-note);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .bsmall.danger:hover { border-color: transparent; color: var(--text); }
-.bsmall.danger[aria-disabled="true"]:hover { border-color: transparent; color: var(--bad-btn); }
+.bsmall.danger[aria-disabled="true"]:hover { border-color: transparent; color: var(--bad-text); }
 .row > .bsmall.danger { margin-left: auto; }
 
-/* The answer that destroys, to a question. */
-.btn.danger { color: var(--bad-btn); }
+/* The answer that destroys, to a question. On hover the fill turns red and
+   the text takes the page's color, as the other buttons change their fill;
+   not while the button is disabled or busy. */
+.btn.danger { color: var(--bad-text); }
+.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover { color: var(--bg); }
+.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover::before { background: var(--bad-text); }
 
 /* Under the choice of the look: the colors and the symbol, or the own
    picture with Zoom, Fit, Fill and Reset picture. */
@@ -2459,7 +2465,7 @@ button.chip:hover { color: var(--text); }
 }
 
 .llayer-state { color: var(--text-muted); }
-.llayer.flagged .llayer-state { color: var(--bad); }
+.llayer.flagged .llayer-state { color: var(--bad-text); }
 .lswitch { min-height: 30px; }
 
 .lfoot {
@@ -2780,7 +2786,7 @@ button.chip:hover { color: var(--text); }
 .mpservice .bpower.lit { color: var(--link); }
 
 /* A switch that failed says so in the notice's one line. */
-.mpservice > .pline.error { color: var(--bad); }
+.mpservice > .pline.error { color: var(--bad-text); }
 /* The second sentence stays together: it goes to a line of its own when
    it does not fit beside the first. */
 .mpservicemore { display: inline-block; }
