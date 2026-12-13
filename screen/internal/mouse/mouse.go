@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/g703"
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
@@ -122,9 +123,10 @@ func (o *Owner) ghubRunning() bool {
 }
 
 // gone reports whether err means that the mouse cannot be reached: no
-// answer, or the receiver answering for it.
+// answer, the receiver answering for it, or the receiver (or the mouse on
+// its cable) pulled out while Commander talked to it.
 func gone(err error) bool {
-	if errors.Is(err, hidpp.ErrTimeout) {
+	if errors.Is(err, hidpp.ErrTimeout) || errors.Is(err, device.ErrDisconnected) {
 		return true
 	}
 	var he *hidpp.Error
