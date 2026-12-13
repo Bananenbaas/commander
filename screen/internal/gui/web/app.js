@@ -762,9 +762,11 @@
     return ["Close the menu on " + devicePossessive(id) + " screen.", "If that doesn't help, unplug " + deviceInSentence(id) + " and plug it back in."];
   }
 
-  // What to do when the save did not reach the KB7, under the end's sentences.
+  // What to do when the save did not reach the KB7, under the end's sentences:
+  // Commander's advice to unplug the KB7 when its error is one that
+  // unplugging solves, else replugHelp.
   function saveFailAdvice() {
-    return replugHelp("kb7").join(" ");
+    return str(keyboard().unplug) || replugHelp("kb7").join(" ");
   }
 
   // workTitleText is the work dialog's title for the device with this id.
@@ -1352,9 +1354,13 @@
     var st = app.state || {};
     var kb = keyboard();
     var status = capital(str(st.status));
-    if (st.failed) {
+    // An error that unplugging the KB7 solves ends with Commander's advice
+    // to do so, also while the loop runs.
+    var unplug = str(kb.unplug);
+    if (st.failed || unplug) {
       var reason = capital(str(st.error));
-      return { kind: "alert", lines: reason ? [deviceName("kb7") + ERROR, reason] : [deviceName("kb7") + ERROR], word: WORD.error };
+      var lines = reason ? [deviceName("kb7") + ERROR, reason] : [deviceName("kb7") + ERROR];
+      return { kind: "alert", lines: unplug ? lines.concat([unplug]) : lines, word: WORD.error };
     }
     if (st.phase === "applying" || st.reloading) {
       return { kind: "ok" };

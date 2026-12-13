@@ -58,10 +58,9 @@ const (
 // failedTitle is the balloon title when no loop runs.
 func failedTitle(n module.DeviceName) string { return n.Bare() + " error" }
 
-// unplugTitle is the balloon title after an interrupted upload.
-func unplugTitle(n module.DeviceName) string {
-	return "Unplug " + n.InSentence() + " and plug it back in."
-}
+// unplugTitle is the balloon title after an interrupted upload: the advice
+// the window shows for it too.
+func unplugTitle(n module.DeviceName) string { return control.UnplugTextFor(n) }
 
 // replugTitle and replugText make the balloon shown when the keyboard
 // stops responding.

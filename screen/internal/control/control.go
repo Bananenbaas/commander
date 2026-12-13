@@ -198,6 +198,10 @@ type Service struct {
 	// only the newest state reaches the window: the loop's next status
 	// report, with the same error and no mark, may overtake it.
 	defaultsErr string
+	// unplugOver: the KB7 was in use again since the error that unplugging
+	// it solves (supervisor.State.ErrUnplug) came, so the window no longer
+	// advises it; see noteUnplug.
+	unplugOver bool
 	// pending is the newest State the worker has not turned into an event
 	// yet, valid while hasPending.
 	pending    supervisor.State
@@ -432,6 +436,7 @@ func (s *Service) SetState(st supervisor.State) {
 		// The error changed or went: what comes next is not the defaults'.
 		s.defaultsErr = ""
 	}
+	s.noteUnplug(st)
 	s.pending, s.hasPending = st, true
 	s.mu.Unlock()
 	select {
@@ -665,6 +670,10 @@ type keyboardInfo struct {
 	// SaveFails counts the saves asked for that failed since Commander
 	// started: the window's work dialog shows each new one.
 	SaveFails int `json:"saveFails,omitempty"`
+	// Unplug is UnplugTextFor while the error is one that unplugging the KB7
+	// solves and the KB7 has not been in use since (Service.unplugAdvice);
+	// left out otherwise.
+	Unplug string `json:"unplug,omitempty"`
 	// ScreenOff is the screen timeout the KB7 has, in minutes, as the loop
 	// read or wrote it since the keyboard was opened; 0 while not known.
 	ScreenOff int `json:"screenOff"`
@@ -865,6 +874,7 @@ func (s *Service) state(st supervisor.State) stateInfo {
 			Changed:   st.Changed,
 			ChangedBy: st.ChangedBy,
 			SaveFails: st.SaveFails,
+			Unplug:    s.unplugAdvice(st, name),
 		}
 		if !st.Rest {
 			// At rest nothing goes to the keyboard, and nothing is owed.

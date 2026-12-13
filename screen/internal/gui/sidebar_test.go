@@ -85,8 +85,12 @@ func TestSidebarMarkRule(t *testing.T) {
 	kb7 := sidebarFunc(t, js, "kb7Mark")
 	at := 0
 	for _, want := range []string{
-		"if (st.failed) {",
-		`return { kind: "alert", lines: reason ? [deviceName("kb7") + ERROR, reason] : [deviceName("kb7") + ERROR], word: WORD.error };`,
+		// An error that unplugging the KB7 solves: the error's lines, then
+		// Commander's advice from the state (control.UnplugTextFor).
+		"var unplug = str(kb.unplug);",
+		"if (st.failed || unplug) {",
+		`var lines = reason ? [deviceName("kb7") + ERROR, reason] : [deviceName("kb7") + ERROR];`,
+		`return { kind: "alert", lines: unplug ? lines.concat([unplug]) : lines, word: WORD.error };`,
 		`if (st.phase === "applying" || st.reloading) {`,
 		`return { kind: "ok" };`,
 		"if (kb.rest) {",
