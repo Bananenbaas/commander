@@ -3,6 +3,8 @@
 package control
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -10,6 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	padmodule "github.com/Bananenbaas/commander/screen/internal/modules/displaypad"
@@ -121,13 +124,36 @@ func TestPadModuleOffIsNoDisplayPad(t *testing.T) {
 	}
 }
 
-// The approved texts of a switch that could not be saved.
+// The approved texts of a switch that could not be saved, per cause: the
+// settings file could not be saved, could not be read, and a cause
+// Commander cannot name, which keeps the text it always had.
 func TestSwitchFailedTexts(t *testing.T) {
-	if got := switchFailedText(false, module.DeviceName{Name: "G703"}); got != "Could not switch off the G703. The reason is in the log." {
-		t.Errorf("off: %q", got)
-	}
-	if got := switchFailedText(true, module.DeviceName{Name: "G703"}); got != "Could not switch on the G703. The reason is in the log." {
-		t.Errorf("on: %q", got)
+	notSaved := &appdata.SettingsError{Err: os.ErrPermission}
+	notRead := &appdata.SettingsError{Read: true, Err: errors.New("reading settings.toml: bad")}
+	other := os.ErrPermission
+	g703 := module.DeviceName{Name: "G703"}
+	board := module.DeviceName{Name: "My board", Given: true}
+	for _, c := range []struct {
+		on   bool
+		n    module.DeviceName
+		err  error
+		want string
+	}{
+		{false, g703, notSaved, "Could not switch off the G703. Commander can't save its settings."},
+		{true, g703, notSaved, "Could not switch on the G703. Commander can't save its settings."},
+		{false, g703, notRead, "Could not switch off the G703. Commander can't read its settings."},
+		{true, g703, notRead, "Could not switch on the G703. Commander can't read its settings."},
+		{false, g703, other, "Could not switch off the G703. The reason is in the log."},
+		{true, g703, other, "Could not switch on the G703. The reason is in the log."},
+		{false, board, notSaved, "Could not switch off My board. Commander can't save its settings."},
+		{true, board, notRead, "Could not switch on My board. Commander can't read its settings."},
+		{true, board, other, "Could not switch on My board. The reason is in the log."},
+		// Wrapped on its way up, the cause is still found.
+		{false, board, fmt.Errorf("saving: %w", notRead), "Could not switch off My board. Commander can't read its settings."},
+	} {
+		if got := switchFailedText(c.on, c.n, c.err); got != c.want {
+			t.Errorf("%v %q %v: %q, want %q", c.on, c.n.Name, c.err, got, c.want)
+		}
 	}
 }
 
@@ -158,16 +184,25 @@ func TestSetDevice(t *testing.T) {
 }
 
 func TestSetDeviceNotSaved(t *testing.T) {
-	reg, err := module.NewRegistry([]module.Module{padmodule.Module{}}, module.Settings{}, func(module.Settings) error { return os.ErrPermission })
-	if err != nil {
-		t.Fatal(err)
-	}
-	d := (&fake{}).deps(writeFolder(t))
-	d.PadReload, d.Modules = func() {}, reg
-	s := newService(t, d)
-	m := call(t, s, "setDevice", `{"id":"displaypad","on":false}`)
-	if m["ok"] != false || m["error"] != "Could not switch off the DisplayPad. The reason is in the log." || !reg.On("displaypad") {
-		t.Fatalf("answer %v", m)
+	for _, c := range []struct {
+		err  error
+		want string
+	}{
+		{os.ErrPermission, "Could not switch off the DisplayPad. The reason is in the log."},
+		{&appdata.SettingsError{Err: os.ErrPermission}, "Could not switch off the DisplayPad. Commander can't save its settings."},
+		{&appdata.SettingsError{Read: true, Err: os.ErrPermission}, "Could not switch off the DisplayPad. Commander can't read its settings."},
+	} {
+		reg, err := module.NewRegistry([]module.Module{padmodule.Module{}}, module.Settings{}, func(module.Settings) error { return c.err })
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := (&fake{}).deps(writeFolder(t))
+		d.PadReload, d.Modules = func() {}, reg
+		s := newService(t, d)
+		m := call(t, s, "setDevice", `{"id":"displaypad","on":false}`)
+		if m["ok"] != false || m["error"] != c.want || !reg.On("displaypad") {
+			t.Fatalf("answer %v, want %q", m, c.want)
+		}
 	}
 }
 
@@ -195,16 +230,27 @@ func TestRenameDevice(t *testing.T) {
 		t.Fatal("a refused name was taken")
 	}
 
-	// A name that cannot be saved: the raw error stays in the log.
-	failing, err := module.NewRegistry([]module.Module{padmodule.Module{}}, module.Settings{}, func(module.Settings) error { return os.ErrPermission })
-	if err != nil {
-		t.Fatal(err)
-	}
-	d := (&fake{}).deps(writeFolder(t))
-	d.PadReload, d.Modules = func() {}, failing
-	_, err = newService(t, d).Handle(t.Context(), "renameDevice", []byte(`{"id":"displaypad","name":"x"}`))
-	if err == nil || err.Error() != "renameDevice: The reason is in the log." {
-		t.Fatalf("not saved: %v", err)
+	// A name that cannot be saved: the raw error stays in the log, and the
+	// answer names the cause where Commander knows it. The window puts
+	// "Could not save." in front.
+	for _, c := range []struct {
+		err  error
+		want string
+	}{
+		{os.ErrPermission, "renameDevice: The reason is in the log."},
+		{&appdata.SettingsError{Err: os.ErrPermission}, "renameDevice: Commander can't save its settings."},
+		{&appdata.SettingsError{Read: true, Err: os.ErrPermission}, "renameDevice: Commander can't read its settings."},
+	} {
+		failing, err := module.NewRegistry([]module.Module{padmodule.Module{}}, module.Settings{}, func(module.Settings) error { return c.err })
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := (&fake{}).deps(writeFolder(t))
+		d.PadReload, d.Modules = func() {}, failing
+		_, err = newService(t, d).Handle(t.Context(), "renameDevice", []byte(`{"id":"displaypad","name":"x"}`))
+		if err == nil || err.Error() != c.want {
+			t.Fatalf("not saved: %v, want %q", err, c.want)
+		}
 	}
 }
 

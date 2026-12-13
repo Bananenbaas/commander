@@ -3,6 +3,7 @@
 package appdata
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -87,6 +88,37 @@ func TestSaveDevicesBadFile(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(path); string(got) != string(bad) {
 		t.Fatalf("the file was changed: %q", got)
+	}
+}
+
+// TestSettingsErrorSaysWhichFailed: a settings file that cannot be read and
+// one that cannot be saved each give a *SettingsError that says which, and
+// that wraps the error of the file with its text unchanged.
+func TestSettingsErrorSaysWhichFailed(t *testing.T) {
+	roaming, _ := setDirs(t)
+	path := filepath.Join(roaming, appName, "settings.toml")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("theme = \n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := SaveDevices([]string{"displaypad"}, nil)
+	var se *SettingsError
+	if !errors.As(err, &se) || !se.Read || err.Error() != se.Err.Error() || !strings.HasPrefix(err.Error(), "reading ") {
+		t.Fatalf("a settings file that cannot be read: %#v", err)
+	}
+
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	full := errors.New("the disk is full")
+	createTemp = func(string, string) (*os.File, error) { return nil, full }
+	t.Cleanup(func() { createTemp = os.CreateTemp })
+	err = SaveDevices([]string{"displaypad"}, nil)
+	se = nil
+	if !errors.As(err, &se) || se.Read || !errors.Is(err, full) || err.Error() != "writing the settings: the disk is full" {
+		t.Fatalf("a settings file that cannot be saved: %#v", err)
 	}
 }
 

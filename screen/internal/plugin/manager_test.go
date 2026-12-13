@@ -9,6 +9,7 @@ import (
 	"image/color"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -212,7 +213,8 @@ func TestRestartRule(t *testing.T) {
 	}
 	m2, lg2 := start(t, fakeDir(t, "nohello", true), o)
 	waitFor(t, "the stop", lg2, func() bool { return lg2.count("stopped after 3 restarts") == 1 })
-	if in := info(m2, "fake"); in.Status != StatusFailed {
+	// It exits before its hello: Commander says so (TestFailedSaysWhy).
+	if in := info(m2, "fake"); in.Status != StatusQuit {
 		t.Errorf("status %q", in.Status)
 	}
 	// Switching it off and on starts it again.
@@ -223,6 +225,87 @@ func TestRestartRule(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "a new start", lg2, func() bool { return lg2.count("plugin fake: started") == 5 })
+}
+
+// TestFailedSaysWhy: a plugin that never got to its hello says why its last
+// run did not, where Commander knows it; a cause it cannot name keeps
+// StatusFailed (TestFingerprintFails).
+func TestFailedSaysWhy(t *testing.T) {
+	// manifest replaces the plugin's plugin.toml; program, when not "",
+	// replaces its program file with these bytes.
+	type change struct{ manifest, program string }
+	for _, c := range []struct {
+		name, mode string
+		change     change
+		want       string
+	}{
+		{"exits at once with 1", "nohello", change{}, "Could not start. The plugin's program quit before it finished starting."},
+		{"exits at once with 0", "quit", change{}, "Could not start. The plugin's program quit before it finished starting."},
+		{"another protocol", "oldproto", change{}, "Could not start. The plugin is made for another version of Commander."},
+		{"a line that is not JSON", "garbage", change{}, "Could not start. The plugin's program sent a message Commander can't read."},
+		{"a line too long", "longline", change{}, "Could not start. The plugin's program sent a message Commander can't read."},
+		{"no program file", "nohello", change{manifest: "name = \"Fake game\"\nprogram = \"missing.exe\"\n"}, "Could not start. The plugin's program file is missing."},
+		{"plugin.toml broken", "nohello", change{manifest: "name = \n"}, "Could not start. Commander can't read the plugin's plugin.toml file."},
+		{"plugin.toml without a program", "nohello", change{manifest: "name = \"Fake game\"\n"}, "Could not start. Commander can't read the plugin's plugin.toml file."},
+		{"not a program", "nohello", change{program: "this is not a program\n"}, "Could not start. Windows won't let Commander run the plugin's program."},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := fakeDir(t, c.mode, true)
+			pdir := filepath.Join(dir, Folder, "fake")
+			if c.change.manifest != "" {
+				if err := os.WriteFile(filepath.Join(pdir, ManifestFile), []byte(c.change.manifest), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.change.program != "" {
+				// The program may be a link to the test binary: it goes
+				// first, so the binary is never written.
+				prog := filepath.Join(pdir, "fake.exe")
+				if err := os.Remove(prog); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(prog, []byte(c.change.program), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			m, lg := start(t, dir, Options{RestartWait: 50 * time.Millisecond, Window: time.Minute, Restarts: 3})
+			waitFor(t, "the stop", lg, func() bool { return lg.count("stopped after 3 restarts") == 1 })
+			if in := info(m, "fake"); in.Status != c.want {
+				t.Errorf("status %q, want %q; log:\n%s", in.Status, c.want, lg)
+			}
+		})
+	}
+	// A plugin that got to its hello and then ended is stopped, whatever
+	// came after.
+	m, lg := start(t, fakeDir(t, "crash", true), Options{RestartWait: 50 * time.Millisecond, Window: time.Minute, Restarts: 3})
+	waitFor(t, "the stop", lg, func() bool { return lg.count("stopped after 3 restarts") == 1 })
+	if in := info(m, "fake"); in.Status != StatusStopped {
+		t.Errorf("status %q", in.Status)
+	}
+}
+
+// TestStartCauses: the causes of a program that cannot be started that
+// Commander names, and one it cannot, which keeps StatusFailed.
+func TestStartCauses(t *testing.T) {
+	for err, want := range map[error]string{
+		&os.PathError{Op: "fork/exec", Path: "p.exe", Err: os.ErrNotExist}:   StatusNoProgram,
+		&exec.Error{Name: "p.exe", Err: exec.ErrNotFound}:                    StatusNoProgram,
+		&os.PathError{Op: "fork/exec", Path: "p.exe", Err: os.ErrPermission}: StatusRefused,
+		errors.New("the process cannot access the file"):                     "",
+	} {
+		if got := startCause(err); got != want {
+			t.Errorf("%v: %q, want %q", err, got, want)
+		}
+	}
+	for bad, want := range map[string]string{
+		badNotJSON: StatusUnreadable,
+		"speaks protocol none, Commander speaks 1": StatusProtocol,
+		"something else": "",
+	} {
+		if got := badCause(bad); got != want {
+			t.Errorf("%q: %q, want %q", bad, got, want)
+		}
+	}
 }
 
 // TestBadOutput: a line that is not JSON, or longer than MaxLine, stops
@@ -370,6 +453,12 @@ func TestApprovedTexts(t *testing.T) {
 		StatusStopped:           "Stopped",
 		StatusOff:               "Off",
 		StatusFailed:            "Could not start. The reason is in the log.",
+		StatusNoProgram:         "Could not start. The plugin's program file is missing.",
+		StatusBadManifest:       "Could not start. Commander can't read the plugin's plugin.toml file.",
+		StatusRefused:           "Could not start. Windows won't let Commander run the plugin's program.",
+		StatusQuit:              "Could not start. The plugin's program quit before it finished starting.",
+		StatusProtocol:          "Could not start. The plugin is made for another version of Commander.",
+		StatusUnreadable:        "Could not start. The plugin's program sent a message Commander can't read.",
 		StatusChanged:           "Off. The plugin's files changed since you switched it on. Switch it on again if you trust the new files.",
 		OffText("Star Citizen"): "Star Citizen is off.",
 		NoValue:                 "-",

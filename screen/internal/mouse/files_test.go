@@ -11,6 +11,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/g703"
+	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 )
 
 // testSector reads a sector of the measured test data.
@@ -187,6 +190,131 @@ func TestDefaultsTomlComesLast(t *testing.T) {
 	}
 	if _, _, err := LoadDefaults(dir); !errors.Is(err, ErrNoDefaults) {
 		t.Fatalf("Load: %v", err)
+	}
+}
+
+// TestSaveDefaultsSaysAFileCannotBeWritten: a file of the mouse defaults
+// that cannot be written is ErrDefaultsNotSaved, wrapping the file's error;
+// a snapshot refused before anything is written, and defaults.toml of
+// another writer that was first, are not.
+func TestSaveDefaultsSaysAFileCannotBeWritten(t *testing.T) {
+	full := errors.New("the disk is full")
+	oldPut, oldInfo := putFile, putInfo
+	t.Cleanup(func() { putFile, putInfo = oldPut, oldInfo })
+	for _, fail := range []string{"directory.bin", "sector-0001.bin", "defaults.toml"} {
+		putFile = func(d, name string, data []byte) error {
+			if name == fail {
+				return full
+			}
+			return oldPut(d, name, data)
+		}
+		putInfo = func(path string, data []byte) error {
+			if filepath.Base(path) == fail {
+				return full
+			}
+			return oldInfo(path, data)
+		}
+		err := SaveDefaults(t.TempDir(), testSnapshot(t), Info{Taken: time.Now(), Source: SourceMouse})
+		if !errors.Is(err, ErrDefaultsNotSaved) || !errors.Is(err, full) {
+			t.Errorf("%s: %v, want ErrDefaultsNotSaved", fail, err)
+		}
+	}
+	putFile, putInfo = oldPut, oldInfo
+
+	if err := SaveDefaults(t.TempDir(), Snapshot{}, Info{Taken: time.Now(), Source: SourceMouse}); err == nil || errors.Is(err, ErrDefaultsNotSaved) {
+		t.Errorf("a refused snapshot: %v", err)
+	}
+	dir := t.TempDir()
+	if err := os.MkdirAll(DefaultsDir(dir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	putFile = func(d, name string, data []byte) error {
+		if name == "directory.bin" {
+			os.WriteFile(filepath.Join(d, "defaults.toml"), []byte("taken = \"x\"\n"), 0o644)
+		}
+		return oldPut(d, name, data)
+	}
+	if err := SaveDefaults(dir, testSnapshot(t), Info{Taken: time.Now(), Source: SourceMouse}); err == nil || errors.Is(err, ErrDefaultsNotSaved) {
+		t.Errorf("another writer first: %v", err)
+	}
+}
+
+// TestLoadDefaultsSaysTheyCannotBeRead: saved mouse defaults that are
+// damaged or cannot be read are ErrDefaultsUnreadable; none at all stays
+// ErrNoDefaults.
+func TestLoadDefaultsSaysTheyCannotBeRead(t *testing.T) {
+	for name, damage := range map[string]func(dir string) error{
+		"a short sector file": func(dir string) error {
+			return os.WriteFile(filepath.Join(dir, "sector-0001.bin"), []byte{1}, 0o644)
+		},
+		"a sector file gone": func(dir string) error { return os.Remove(filepath.Join(dir, "sector-0001.bin")) },
+		"a short directory":  func(dir string) error { return os.WriteFile(filepath.Join(dir, "directory.bin"), []byte{1}, 0o644) },
+		"defaults.toml not TOML": func(dir string) error {
+			return os.WriteFile(filepath.Join(dir, "defaults.toml"), []byte("taken = \n"), 0o644)
+		},
+		"defaults.toml without a time": func(dir string) error {
+			return os.WriteFile(filepath.Join(dir, "defaults.toml"), []byte("taken = \"x\"\nsource = \"mouse\"\nsectors = [1]\n"), 0o644)
+		},
+		"defaults.toml without a sector": func(dir string) error {
+			return os.WriteFile(filepath.Join(dir, "defaults.toml"), []byte("taken = \"2026-11-30T10:00:00Z\"\nsource = \"mouse\"\nsectors = []\n"), 0o644)
+		},
+		"defaults.toml a folder": func(dir string) error {
+			if err := os.Remove(filepath.Join(dir, "defaults.toml")); err != nil {
+				return err
+			}
+			return os.Mkdir(filepath.Join(dir, "defaults.toml"), 0o755)
+		},
+	} {
+		dir := t.TempDir()
+		if err := SaveDefaults(dir, testSnapshot(t), Info{Taken: time.Now(), Source: SourceMouse}); err != nil {
+			t.Fatal(err)
+		}
+		if err := damage(DefaultsDir(dir)); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := LoadDefaults(dir); !errors.Is(err, ErrDefaultsUnreadable) || errors.Is(err, ErrNoDefaults) {
+			t.Errorf("%s: %v, want ErrDefaultsUnreadable", name, err)
+		}
+	}
+	if _, _, err := LoadDefaults(t.TempDir()); !errors.Is(err, ErrNoDefaults) || errors.Is(err, ErrDefaultsUnreadable) {
+		t.Errorf("no defaults: %v", err)
+	}
+}
+
+// TestSaveSaysTheDefaultsCouldNotBeStored: a first save whose mouse
+// defaults cannot be written is ErrDefaultsNotSaved and writes nothing to
+// the mouse.
+func TestSaveSaysTheDefaultsCouldNotBeStored(t *testing.T) {
+	fm := hidpp.NewFakeMouse()
+	for sector, name := range map[uint16]string{0x0000: "sector-0000.bin", 0x0001: "sector-0001.bin", 0x0101: "sector-0101.bin"} {
+		fm.Sectors[sector] = testSector(t, name)
+	}
+	o := &Owner{
+		Dir:  t.TempDir(),
+		Open: func() (*hidpp.Device, error) { return fm.Device(), nil },
+		Running: func(names []string) (map[string]bool, error) {
+			return map[string]bool{}, nil
+		},
+		Logf: t.Logf,
+	}
+	r, err := o.Read()
+	if err != nil || r.Profile == nil {
+		t.Fatalf("read %+v, %v", r, err)
+	}
+	e := Edit{Sector: r.Sector, Base: r.Base, RateMillis: r.Profile.RateMillis(), DPI: r.Profile.DPI(), DefaultStep: r.Profile.DefaultStep()}
+	for i := range g703.Buttons {
+		e.Buttons[i] = r.Profile.Button(i)
+	}
+	e.Buttons[g703.ButtonBack] = g703.Binding{Kind: g703.KindKey, Usage: 0x47}
+	full := errors.New("the disk is full")
+	oldPut := putFile
+	t.Cleanup(func() { putFile = oldPut })
+	putFile = func(string, string, []byte) error { return full }
+	if _, err := o.Save(e); !errors.Is(err, ErrDefaultsNotSaved) || !errors.Is(err, full) {
+		t.Fatalf("error %v, want ErrDefaultsNotSaved", err)
+	}
+	if w := fm.Writes(); len(w) != 0 {
+		t.Fatalf("%d write requests", len(w))
 	}
 }
 

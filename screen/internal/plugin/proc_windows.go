@@ -3,6 +3,7 @@
 package plugin
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"syscall"
@@ -17,6 +18,12 @@ const createNoWindow = 0x08000000
 // hide starts the program without a window.
 func hide(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow}
+}
+
+// badProgram reports whether err, from starting a program, says the file is
+// not a program Windows can run.
+func badProgram(err error) bool {
+	return errors.Is(err, windows.ERROR_BAD_EXE_FORMAT) || errors.Is(err, windows.ERROR_EXE_MACHINE_TYPE_MISMATCH)
 }
 
 // openHeld opens path for reading and shares it for reading only: while it

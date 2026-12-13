@@ -112,7 +112,7 @@ func (o *Owner) restore() (Restored, error) {
 	if sel != 0 {
 		err := d.SetCurrentProfile(sel)
 		if err != nil && rerr == nil {
-			rerr = fmt.Errorf("mouse: the mouse defaults were written, but the mouse did not load its profile: %w", err)
+			rerr = fmt.Errorf("%w: the mouse defaults were written, but the mouse did not load its profile: %w", ErrNotLoaded, err)
 		}
 		if err == nil {
 			// After the select, also when nothing was written. The mode
