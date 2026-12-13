@@ -469,6 +469,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   updates automatically", ticked."
 
 ### Fixed
+- Lighting: after a save that needs a fix, the page scrolls to the first
+  line that says what to fix, so it no longer sits hidden under the save
+  bar.
 - A picture whose file claims a huge size (for example 60000 by 60000 pixels)
   can no longer make Commander run out of memory and stop at every start.
   Every picture a profile names, and the picture of kb7screen background,

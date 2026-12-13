@@ -1591,6 +1591,28 @@ func TestStatusLightIsSwitched(t *testing.T) {
 	}
 }
 
+// TestLightingErrorClearOfTheSaveBar keeps a failed save's first error line
+// in view above the save bar: scrolled to, with a margin measured from the
+// bar, after the page is drawn.
+func TestLightingErrorClearOfTheSaveBar(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "lighting.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"      draw();\n      showStateItem();\n      showFirstErrorLine();\n    }",
+		`var line = node.querySelector(".note.error:not([hidden])");`,
+		`var bar = document.querySelector(".savebar:not([hidden])");`,
+		`cover = Math.max(0, Math.ceil(view - bar.getBoundingClientRect().top));`,
+		`line.style.scrollMarginBottom = cover + "px";`,
+		`line.scrollIntoView({ block: "nearest" });`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("lighting.js lacks %s", want)
+		}
+	}
+	if strings.Contains(js, "list of key states") {
+		t.Error("lighting.js still calls status lights key states")
+	}
+}
+
 // TestLightingStageAndDock keeps the KB7's Lighting tab as built in step 2 of
 // docs/design/window-redesign.md: the tools, the stage and the dock in that
 // order, the advanced view in the dock's place, the texts of the design, and

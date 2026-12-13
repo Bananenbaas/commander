@@ -1444,7 +1444,7 @@
       paint();
     }
 
-    // showStateItem scrolls the list of key states to the selected one.
+    // showStateItem scrolls the list of status lights to the selected one.
     function showStateItem() {
       var item = stItems[ed.stateAt];
       if (item && item.node.scrollIntoView) {
@@ -2317,6 +2317,26 @@
       }
       draw();
       showStateItem();
+      showFirstErrorLine();
+    }
+
+    // showFirstErrorLine scrolls the first error line into view, clear of
+    // the save bar: the line keeps a margin below it as high as the part of
+    // the window the bar covers, measured now, as the bar's height follows
+    // its text and the theme's font.
+    function showFirstErrorLine() {
+      var line = node.querySelector(".note.error:not([hidden])");
+      if (!line || !line.scrollIntoView) {
+        return;
+      }
+      var bar = document.querySelector(".savebar:not([hidden])");
+      var cover = 0;
+      if (bar) {
+        var view = window.innerHeight || document.documentElement.clientHeight;
+        cover = Math.max(0, Math.ceil(view - bar.getBoundingClientRect().top));
+      }
+      line.style.scrollMarginBottom = cover + "px";
+      line.scrollIntoView({ block: "nearest" });
     }
 
     // save saves the whole draft. Its Promise says whether it went through.
