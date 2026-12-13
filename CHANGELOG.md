@@ -477,6 +477,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   bar.
 - The keyboard's focus ring on a tab stands around the tab's name and no
   longer cuts its first and last letters.
+- Questions before a change, such as the one before a plugin is switched
+  on: the button with the focus shows its focus ring also when a mouse
+  click opened the question, and a click beside the question closes it as
+  Cancel does. In Settings, Plugins, a long plugin name is cut with "…" and
+  shown in full on hover.
 - A picture whose file claims a huge size (for example 60000 by 60000 pixels)
   can no longer make Commander run out of memory and stop at every start.
   Every picture a profile names, and the picture of kb7screen background,

@@ -3746,7 +3746,9 @@
         }
         setPlugin(p, !p.on, false);
       });
-      row.appendChild(el("span", "plugin-name", name));
+      var pname = el("span", "plugin-name", name);
+      pname.title = name;
+      row.appendChild(pname);
       row.appendChild(sw);
       f.appendChild(row);
       f.appendChild(el("p", "note", str(p.status)));

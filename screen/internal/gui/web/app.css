@@ -1553,6 +1553,12 @@ button.chip:hover { color: var(--text); }
 .gdialog .bcheck { display: flex; }
 .gdialog .note { margin: 0 0 0 21px; }
 .gdialog .bacts { margin-top: var(--s4); }
+/* The dialog puts the focus on a button when it opens, also after a mouse
+   click: the button shows the focus ring then, in the global form. */
+.gdialog .btn:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
 
 /* Load a kept game profile, on the page of New: the kept game profiles as
    small buttons by name, or the line that there are none right under the
@@ -1932,6 +1938,16 @@ button.chip:hover { color: var(--text); }
   white-space: nowrap;
 }
 .field.plugin > .row:has(> .device-name) > .toggle { flex: none; }
+/* A plugin's name, the one its author gave it, the same way. */
+.field.plugin > .row:has(> .plugin-name) { flex-wrap: nowrap; }
+.field.plugin > .row > .plugin-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.field.plugin > .row:has(> .plugin-name) > .toggle { flex: none; }
 .plugin-log { overflow-wrap: anywhere; }
 
 /* Settings: the panel of the tab that shows, its cards in rows over the

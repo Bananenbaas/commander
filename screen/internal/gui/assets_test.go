@@ -1614,6 +1614,36 @@ func TestSettingsTabShowsItsProblem(t *testing.T) {
 	}
 }
 
+// TestAskDialogFocusNameAndBackdrop keeps the question dialog's focus ring
+// after a mouse click opened it, a plugin's name cut with an ellipsis and
+// whole on hover, and a click on the backdrop that is Cancel.
+func TestAskDialogFocusNameAndBackdrop(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		".gdialog .btn:focus {\n  outline: 2px solid var(--focus);\n  outline-offset: 2px;\n}",
+		".field.plugin > .row:has(> .plugin-name) { flex-wrap: nowrap; }",
+		".field.plugin > .row > .plugin-name {\n  flex: 0 1 auto;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}",
+		".field.plugin > .row:has(> .plugin-name) > .toggle { flex: none; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	if !strings.Contains(js, "var pname = el(\"span\", \"plugin-name\", name);\n      pname.title = name;") {
+		t.Error("app.js: a plugin's name has no title with its full name")
+	}
+	games := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"downOnBackdrop = onBackdrop(e);",
+		"if (downOnBackdrop && onBackdrop(e)) {\n        dlg.close();\n      }",
+	} {
+		if !strings.Contains(games, want) {
+			t.Errorf("games.js lacks %s", want)
+		}
+	}
+}
+
 // TestTabFocusRingOutside keeps the tabs' focus ring outside the label, so
 // it cuts no letter of the first or the last tab.
 func TestTabFocusRingOutside(t *testing.T) {

@@ -475,8 +475,9 @@
   // The question before a game profile is taken off a device (text 12): a
   // dialog over the page in the look of the delete dialog, with the
   // action's own wording on its first button and Cancel. The focus starts
-  // on Cancel and stays in the dialog; Escape or Cancel closes it without a
-  // change. The focus then goes back to the control that opened it, which
+  // on Cancel and stays in the dialog; Escape, Cancel or a click on the
+  // backdrop closes it without a change. The focus then goes back to the
+  // control that opened it, which
   // reads "Put on the {device}" once the game profile is taken off. The
   // question before a plugin is switched on is the same dialog, with the
   // sentences after its question under it, in the work dialog's note, and
@@ -549,6 +550,26 @@
 
     cancelBtn.addEventListener("click", function () {
       dlg.close();
+    });
+    // A click on the backdrop, outside the dialog's box, is Cancel. A click
+    // on the dialog's own padding lands on it too, so the box is measured;
+    // a press that began inside the box (selecting text) is no such click.
+    function onBackdrop(e) {
+      if (e.target !== dlg) {
+        return false;
+      }
+      var r = dlg.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    }
+    var downOnBackdrop = false;
+    dlg.addEventListener("pointerdown", function (e) {
+      downOnBackdrop = onBackdrop(e);
+    });
+    dlg.addEventListener("click", function (e) {
+      if (downOnBackdrop && onBackdrop(e)) {
+        dlg.close();
+      }
+      downOnBackdrop = false;
     });
     goBtn.addEventListener("click", function () {
       var a = ask;
