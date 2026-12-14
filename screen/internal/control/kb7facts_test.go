@@ -110,7 +110,7 @@ func TestSavedLineInTheState(t *testing.T) {
 	inUse := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 0}}
 	withErr := saved
 	withErr.Err = "Could not save to the KB7. Apply: profile 2: no free picture slot."
-	forDefaults := supervisor.State{Phase: supervisor.Running, Run: none, Note: "Default settings restored on the KB7", Defaults: true}
+	forDefaults := supervisor.State{Phase: supervisor.Running, Run: none, Note: "The KB7 has been restored to its default settings.", Defaults: true}
 	atRest := supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: supervisor.RestNote}
 	line := func(st supervisor.State) (string, int) {
 		t.Helper()

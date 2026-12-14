@@ -629,7 +629,7 @@ h1 {
   min-height: 36px;
   max-width: 100%;
   padding: 0 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   background: var(--bg-raised);
   color: var(--text-muted);
   font: 600 17px var(--display);
@@ -647,7 +647,7 @@ h1 {
 /* The count of the KB7's places in use, under its chips. */
 .kb7count { margin: var(--s2) 0 0; }
 
-button.chip:hover { color: var(--text); }
+button.chip:hover { border-color: var(--text); color: var(--text); }
 
 .chip[aria-pressed="true"] {
   background: var(--accent);
@@ -703,7 +703,18 @@ button.chip:hover { color: var(--text); }
   border-bottom-color: var(--accent);
 }
 
-.tab:focus-visible { outline-offset: -2px; }
+/* A tab whose cards hold an error: the sidebar's warning triangle after
+   its name, in the line of the text. */
+.tab .nav-mark.tab-mark {
+  position: static;
+  display: inline-flex;
+  margin-left: var(--s1);
+  vertical-align: -2px;
+}
+
+/* The focus ring stands outside the label, so it never cuts a letter; the
+   gap between tabs keeps it clear of the next one. */
+.tab:focus-visible { outline-offset: 2px; }
 
 /* The panel of a tab has no edge of its own: the cards in it stand on the
    page. Its first card starts where the panel starts. */
@@ -793,7 +804,7 @@ button.chip:hover { color: var(--text); }
   flex: 0 0 auto;
   width: 42px;
   height: 24px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: 12px;
   background: var(--bg-sunk);
 }
@@ -807,6 +818,8 @@ button.chip:hover { color: var(--text); }
   border-radius: 50%;
   background: var(--text-muted);
 }
+
+.toggle:hover .track { border-color: var(--text); }
 
 .toggle[aria-checked="true"] .track {
   background: var(--accent);
@@ -825,7 +838,7 @@ button.chip:hover { color: var(--text); }
 .seg {
   display: inline-flex;
   flex-wrap: wrap;
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: var(--r-ctl);
 }
 
@@ -835,7 +848,7 @@ button.chip:hover { color: var(--text); }
   color: var(--text-muted);
 }
 
-.seg button + button { border-left: 1px solid var(--line); }
+.seg button + button { border-left: 1px solid var(--text-muted); }
 .seg button:first-child { border-radius: 5px 0 0 5px; }
 .seg button:last-child { border-radius: 0 5px 5px 0; }
 
@@ -878,24 +891,41 @@ button.chip:hover { color: var(--text); }
   white-space: nowrap;
 }
 
-.btn::before {
+.btn::before,
+.btn::after {
   content: "";
   position: absolute;
-  inset: 0;
   z-index: -1;
-  background: var(--line);
+}
+
+/* The edge reaches 3:1 at rest and turns to the text color on hover; the
+   fill, 1 px inside it, keeps the text's contrast. */
+.btn::before {
+  inset: 0;
+  background: var(--text-muted);
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%);
 }
 
-.btn:hover::before { background: color-mix(in srgb, var(--line) 75%, var(--text)); }
+.btn::after {
+  inset: 1px;
+  background: var(--line);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10.6px), calc(100% - 10.6px) 100%, 0 100%);
+}
+
+.btn:hover::before { background: var(--text); }
+.btn:hover::after { background: color-mix(in srgb, var(--line) 75%, var(--text)); }
 
 .btn.primary { color: var(--accent-ink); }
-.btn.primary::before { background: var(--accent); }
-.btn.primary:hover::before { background: color-mix(in srgb, var(--accent) 85%, white); }
+.btn.primary::before,
+.btn.primary::after { background: var(--accent); }
+.btn.primary:hover::before,
+.btn.primary:hover::after { background: color-mix(in srgb, var(--accent) 85%, white); }
 
 .btn[aria-busy="true"] { opacity: 0.65; }
-.btn[aria-busy="true"]:hover::before { background: var(--line); }
-.btn.primary[aria-busy="true"]:hover::before { background: var(--accent); }
+.btn[aria-busy="true"]:hover::before { background: var(--text-muted); }
+.btn[aria-busy="true"]:hover::after { background: var(--line); }
+.btn.primary[aria-busy="true"]:hover::before,
+.btn.primary[aria-busy="true"]:hover::after { background: var(--accent); }
 
 /* Banner saying that the keyboard no longer has the Commander profiles, with
    the two choices. It keeps the warm look of a banner: something needs the
@@ -1058,6 +1088,12 @@ button.chip:hover { color: var(--text); }
 .main { display: flex; flex-direction: column; }
 .main > * { flex: 0 0 auto; }
 .main > .savebar { margin-top: auto; }
+
+/* Room between the page and the save bar, on every page: the last block
+   shown before the bar ends above the band of the page's color around the
+   bar, so its last line can scroll clear of it. */
+.main > :not([hidden]):not(.savebar):has(~ .savebar:not([hidden])):not(:has(~ :not([hidden]):not(.savebar))) { margin-bottom: var(--s4); }
+
 .savebar[hidden] { display: none; }
 .savebar.asking { background: color-mix(in srgb, var(--accent) 18%, var(--bg-raised)); }
 
@@ -1386,11 +1422,6 @@ button.chip:hover { color: var(--text); }
   .bdock > .bstepcard > .bsteps { flex: 0 0 auto; }
 }
 
-/* Room between the dock and the save bar, which lies on the page's
-   margin. */
-.main > .tabpanel:has(> .bedit):has(~ .savebar:not([hidden])),
-.main > .dpage:has(> .tabpanel > .bhost > .bedit):has(~ .savebar:not([hidden])) { margin-bottom: var(--s4); }
-
 /* A card of the dock: its heading, and in the selected button's card the
    words "Selected button" beside it. */
 .bcard-head {
@@ -1458,7 +1489,7 @@ button.chip:hover { color: var(--text); }
   align-items: center;
   justify-content: center;
   aspect-ratio: 142 / 148;
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   background: var(--bg-sunk);
   overflow: hidden;
 }
@@ -1478,7 +1509,8 @@ button.chip:hover { color: var(--text); }
 
 .bplace.empty { border-style: dashed; }
 .bplace.empty .bplus { display: block; }
-.bplace.empty:hover { border-color: var(--text-muted); }
+.bplace:hover,
+.bplace.empty:hover { border-color: var(--text); }
 .bplace.empty:hover .bplus { color: var(--text); }
 
 .bmark {
@@ -1542,6 +1574,12 @@ button.chip:hover { color: var(--text); }
 .gdialog .bcheck { display: flex; }
 .gdialog .note { margin: 0 0 0 21px; }
 .gdialog .bacts { margin-top: var(--s4); }
+/* The dialog puts the focus on a button when it opens, also after a mouse
+   click: the button shows the focus ring then, in the global form. */
+.gdialog .btn:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
 
 /* Load a kept game profile, on the page of New: the kept game profiles as
    small buttons by name, or the line that there are none right under the
@@ -1557,14 +1595,14 @@ button.chip:hover { color: var(--text); }
 .binput {
   min-height: 34px;
   padding: 5px 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: var(--r-ctl);
   background: var(--bg-sunk);
   color: var(--text);
   font: var(--t-body) var(--sans);
 }
 
-.binput:hover { border-color: var(--text-muted); }
+.binput:hover { border-color: var(--text); }
 #bp-title { width: 100%; }
 .binput.bwide { flex: 1 1 160px; min-width: 0; }
 .binput.bms { width: 96px; }
@@ -1609,7 +1647,8 @@ button.chip:hover { color: var(--text); }
    not while the button is disabled or busy. */
 .btn.danger { color: var(--bad-text); }
 .btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover { color: var(--bg); }
-.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover::before { background: var(--bad-text); }
+.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover::before,
+.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover::after { background: var(--bad-text); }
 
 /* Under the choice of the look: the colors and the symbol, or the own
    picture with Zoom, Fit, Fill and Reset picture. */
@@ -1677,9 +1716,11 @@ button.chip:hover { color: var(--text); }
 .bswatch {
   width: 28px;
   height: 28px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: 50%;
 }
+
+.bswatch:hover { border-color: var(--text); }
 
 .bswatch[aria-pressed="true"],
 .bany.on input {
@@ -1699,11 +1740,13 @@ button.chip:hover { color: var(--text); }
   width: 32px;
   height: 28px;
   padding: 0;
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: var(--r-ctl);
   background: none;
   cursor: pointer;
 }
+
+.bany input:hover { border-color: var(--text); }
 
 /* Steps: a numbered list, each a sentence with its value, as rows like
    the Lighting tab's. The selected step shows Up, Down and Remove. The
@@ -1726,12 +1769,12 @@ button.chip:hover { color: var(--text); }
   gap: var(--s2);
   align-items: start;
   padding: var(--s1) var(--s2);
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: var(--r-tile);
   background: var(--bg-sunk);
 }
 
-.bstep:hover { border-color: var(--text-muted); }
+.bstep:hover { border-color: var(--text); }
 
 .bstep.on,
 .bstep.on:hover {
@@ -1764,7 +1807,7 @@ button.chip:hover { color: var(--text); }
   display: inline-block;
   min-width: 18px;
   margin-left: 6px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: var(--r-ctl);
   background: var(--bg-raised);
   color: var(--text-muted);
@@ -1773,7 +1816,7 @@ button.chip:hover { color: var(--text); }
   line-height: 16px;
   text-align: center;
 }
-.bstep-help:hover > .bstep-q { border-color: var(--text-muted); color: var(--text); }
+.bstep-help:hover > .bstep-q { border-color: var(--text); color: var(--text); }
 .bstep-unit { color: var(--text-muted); }
 .bstep-acts { display: flex; gap: 4px; }
 
@@ -1817,7 +1860,7 @@ button.chip:hover { color: var(--text); }
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
 }
 
-.bcap::before { inset: 0; background: var(--line); }
+.bcap::before { inset: 0; background: var(--text-muted); }
 .bcap::after { inset: 1px; background: var(--bg-sunk); }
 
 .bstepcard > .row,
@@ -1921,6 +1964,16 @@ button.chip:hover { color: var(--text); }
   white-space: nowrap;
 }
 .field.plugin > .row:has(> .device-name) > .toggle { flex: none; }
+/* A plugin's name, the one its author gave it, the same way. */
+.field.plugin > .row:has(> .plugin-name) { flex-wrap: nowrap; }
+.field.plugin > .row > .plugin-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.field.plugin > .row:has(> .plugin-name) > .toggle { flex: none; }
 .plugin-log { overflow-wrap: anywhere; }
 
 /* Settings: the panel of the tab that shows, its cards in rows over the
@@ -2008,10 +2061,6 @@ button.chip:hover { color: var(--text); }
 
 .lwork { gap: var(--card-gap); }
 .lwork > .note { margin: 0; }
-
-/* Room between the dock and the save bar, which lies on the page's
-   margin. */
-.main > .tabpanel:has(> .ledit):has(~ .savebar:not([hidden])) { margin-bottom: var(--s4); }
 
 /* The tools: the situation on the left, the view on the right, the hint
    between them. */
@@ -2187,10 +2236,12 @@ button.chip:hover { color: var(--text); }
   align-items: center;
   gap: var(--s1);
   padding-right: var(--s2);
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: var(--r-tile);
   background: var(--bg-sunk);
 }
+
+.lpart:not(.on):has(> .lpart-name:not(:disabled):hover) { border-color: var(--text); }
 
 .lpart.on,
 .lstate-item.on,
@@ -2268,7 +2319,7 @@ button.chip:hover { color: var(--text); }
 .ldot {
   width: 10px;
   height: 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: 50%;
 }
 
@@ -2292,14 +2343,14 @@ button.chip:hover { color: var(--text); }
   gap: var(--s3);
   min-height: 64px;
   padding: var(--s2) var(--s2) var(--s3);
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: var(--r-tile);
   background: var(--bg-sunk);
   color: var(--text-muted);
   font: 600 var(--t-name)/1.3 var(--sans);
 }
 
-.ltile:hover { border-color: var(--text-muted); color: var(--text); }
+.ltile:hover { border-color: var(--text); color: var(--text); }
 .ltile.on { color: var(--link-on-glow); }
 .ltile.on:hover { border-color: var(--accent); }
 
@@ -2332,11 +2383,13 @@ button.chip:hover { color: var(--text); }
   width: 36px;
   height: 30px;
   padding: 0;
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: var(--r-ctl);
   background: none;
   cursor: pointer;
 }
+
+.lcolor:hover { border-color: var(--text); }
 
 .lcolor-list {
   display: flex;
@@ -2385,12 +2438,12 @@ button.chip:hover { color: var(--text); }
   gap: var(--s3);
   width: 100%;
   padding: var(--s1) var(--s3);
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: var(--r-tile);
   background: var(--bg-sunk);
 }
 
-.lstate-item:hover { border-color: var(--text-muted); }
+.lstate-item:hover { border-color: var(--text); }
 .lstate-item.on:hover { border-color: var(--accent); }
 
 .lstate-text {
@@ -2480,7 +2533,7 @@ button.chip:hover { color: var(--text); }
    others are not offered. While a layer is added the card is wider. */
 .ltile:disabled { cursor: default; }
 .ltile:disabled:not(.on) { opacity: 0.4; }
-.ltile:disabled:not(.on):hover { border-color: var(--line); color: var(--text-muted); }
+.ltile:disabled:not(.on):hover { border-color: var(--text-muted); color: var(--text-muted); }
 .ltile.on:disabled:hover { color: var(--link-on-glow); }
 .leffect .ltile {
   min-height: 48px;
@@ -2663,7 +2716,8 @@ button.chip:hover { color: var(--text); }
 .pedit .bcropbox > .label-caps { display: block; margin: 0; }
 
 .pedit .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.5; }
-.pedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--line); }
+.pedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--text-muted); }
+.pedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::after { background: var(--line); }
 
 /* Defaults tab */
 
@@ -2706,9 +2760,13 @@ button.chip:hover { color: var(--text); }
 .sedit .btn[aria-disabled="true"]:not([aria-busy="true"]),
 .gdialog .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.5; }
 .sedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before,
-.gdialog .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--line); }
+.gdialog .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--text-muted); }
+.sedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::after,
+.gdialog .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::after { background: var(--line); }
 .sedit .btn.primary[aria-disabled="true"]:not([aria-busy="true"]):hover::before,
-.gdialog .btn.primary[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--accent); }
+.gdialog .btn.primary[aria-disabled="true"]:not([aria-busy="true"]):hover::before,
+.sedit .btn.primary[aria-disabled="true"]:not([aria-busy="true"]):hover::after,
+.gdialog .btn.primary[aria-disabled="true"]:not([aria-busy="true"]):hover::after { background: var(--accent); }
 
 /* The G703's page. Buttons and Lighting are built as stage and dock, as
    the KB7's Lighting tab: the picture of the mouse on the stage
@@ -2749,10 +2807,6 @@ button.chip:hover { color: var(--text); }
 .mpwork > * { flex: 0 0 auto; }
 .mpwork > .note { margin: 0; }
 .mpedit > .mpstaged + .note:not(:empty) { margin-top: var(--s3); }
-
-/* Room between the dock and the save bar, which lies on the page's
-   margin. */
-.main > .mpedit:has(.mpwork):has(~ .savebar:not([hidden])) { margin-bottom: var(--s4); }
 
 /* The notice about a device's Windows service (service.js), the same on
    every device: one line of text on the left, the "?" and the switch on
@@ -2970,7 +3024,7 @@ div.lpart-name { cursor: default; }
   cursor: default;
 }
 
-.mppanel .binput:disabled:hover { border-color: var(--line); }
+.mppanel .binput:disabled:hover { border-color: var(--text-muted); }
 
 /* A button that reads as a link: something done seldom, kept out of the
    way. */
@@ -2986,7 +3040,7 @@ div.lpart-name { cursor: default; }
 .linkbtn[aria-disabled="true"]:hover { color: var(--link); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .nav-item, .tab, .seg button, .btn::before, .track, .knob {
+  .nav-item, .tab, .seg button, .btn::before, .btn::after, .track, .knob {
     transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease, left 0.12s ease;
   }
 }

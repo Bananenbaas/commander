@@ -24,20 +24,22 @@ const (
 	// openFailedText is the window process's box when WebView2 is
 	// installed but the window still cannot be opened; webviewRepairText
 	// follows it when WebView2 itself failed.
-	openFailedText    = "Commander's window could not be opened: "
+	openFailedText    = "Commander's window could not be opened."
 	webviewRepairText = "If this keeps happening, install the Microsoft Edge WebView2 Runtime again from " +
 		"https://developer.microsoft.com/microsoft-edge/webview2/ and open Commander again."
 	notRunningText = "Commander is not running. Start Commander first."
 )
 
 // openFailedMessage is the window process's box when the window cannot be
-// opened: the WebView2 repair hint only when WebView2 itself failed.
+// opened: the lead and its reason, then the WebView2 repair hint only when
+// WebView2 itself failed. The caller logs the error.
 func openFailedMessage(err error) string {
+	text := errorBoxText(openFailedText, err)
 	var wv *gui.WebView2Error
 	if errors.As(err, &wv) {
-		return openFailedText + err.Error() + "\n\n" + webviewRepairText
+		return text + "\n\n" + webviewRepairText
 	}
-	return openFailedText + err.Error()
+	return text
 }
 
 // windowCtl decides what Open Commander and the left click on the tray icon

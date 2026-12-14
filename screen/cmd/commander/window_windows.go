@@ -38,6 +38,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 	"github.com/Bananenbaas/commander/screen/internal/winsvc"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 // acceptRetry is the wait after a failed Accept before the next one.
@@ -164,6 +166,7 @@ func (k *windowKids) start(cmd *exec.Cmd, logf func(string, ...any)) error {
 	k.mu.Unlock()
 	allowForeground(pid, logf)
 	go func() {
+		defer panics.Log()
 		cmd.Wait()
 		k.mu.Lock()
 		defer k.mu.Unlock()
@@ -221,8 +224,10 @@ func windowMain() int {
 	if logErr == nil {
 		defer logw.Close()
 		out = logw
+		boxLogOK.Store(true)
 	}
 	logf := log.New(out, "", 0).Printf
+	panics.SetLog(logf)
 	logf("Commander %s window starts", version)
 
 	if v, err := webviewRuntime(); err != nil || v == "" {
@@ -233,7 +238,7 @@ func windowMain() int {
 	name, err := windowPipeName(logf)
 	if err != nil {
 		logf("no pipe name: %v", err)
-		messageBox("Commander's window can't find its connection to Commander:\n\n"+err.Error(), windows.MB_ICONWARNING)
+		messageBox(errorBoxText("Commander's window can't find its connection to Commander.", err), windows.MB_ICONWARNING)
 		return 1
 	}
 	ico, err := icon.ICO(icon.Sizes, false)
@@ -353,7 +358,7 @@ func (ws *windowServer) listen() error {
 		}
 		ws.ln, ws.name = ln, name
 		ws.loops.Add(1)
-		go ws.serve(ln)
+		go func() { defer panics.Log(); ws.serve(ln) }()
 		return nil
 	}
 	return err
@@ -414,7 +419,7 @@ func (ws *windowServer) acceptOne(ln *pipe.Listener) (more bool) {
 	ws.svc.DropEvents()
 	ws.ctl.attached()
 	ws.logf("window connected (process %d)", sc.pid)
-	go ws.serveConn(sc)
+	go func() { defer panics.Log(); ws.serveConn(sc) }()
 	return true
 }
 

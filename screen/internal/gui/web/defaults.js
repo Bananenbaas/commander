@@ -302,7 +302,7 @@
     var resetRow = el("div", "row sact");
     var resetBtn = btn("", "bsmall danger", function () {
       askOver(askReset(), askResetMore(), resetButton(), resetBtn, function () {
-        request("factoryReset", "Could not factory reset " + the());
+        request("factoryReset", "Could not factory reset " + the(), { confirmed: true });
       }, true);
     });
     add(resetRow, resetBtn);
@@ -563,8 +563,9 @@
     // request hands a request to Commander. Its answer only says that
     // Commander took it: the work shows in the state, and so does its end.
     // Until the state shows it, nothing else can be asked, so that a request
-    // is not sent twice.
-    function request(name, lead) {
+    // is not sent twice. extra goes with the call's arguments: the factory
+    // reset's confirmed, which only its question's button sets.
+    function request(name, lead, extra) {
       if (blocked()) {
         return;
       }
@@ -578,7 +579,11 @@
         draw();
         load();
       };
-      api.call(name, { device: DEVICE }).then(function (res) {
+      var args = { device: DEVICE };
+      Object.keys(extra || {}).forEach(function (k) {
+        args[k] = extra[k];
+      });
+      api.call(name, args).then(function (res) {
         res = res && typeof res === "object" ? res : {};
         if (res.ok) {
           sd.sent = true;

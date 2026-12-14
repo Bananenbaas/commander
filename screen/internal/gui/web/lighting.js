@@ -1022,6 +1022,7 @@
     var stateHead = el("h3", "label-caps");
     var removeStateBtn = smallBtn("Remove", "danger");
     removeStateBtn.setAttribute("aria-label", "Remove this status light");
+    removeStateBtn.title = "Remove this status light";
     removeStateBtn.addEventListener("click", function () {
       var i = ed.stateAt;
       if (!simple() || !simple().states[i]) {
@@ -1305,7 +1306,7 @@
         });
       });
       add(toggleRow, toggleCaps, noKey, recordBtn, clearBtn);
-      var recText = el("p", "note", "Press the key or keys that flip this status light.");
+      var recText = el("p", "note", "Press the key or keys that switch this status light on or off.");
       recText.hidden = true;
       recText.setAttribute("aria-live", "polite");
 
@@ -1444,7 +1445,7 @@
       paint();
     }
 
-    // showStateItem scrolls the list of key states to the selected one.
+    // showStateItem scrolls the list of status lights to the selected one.
     function showStateItem() {
       var item = stItems[ed.stateAt];
       if (item && item.node.scrollIntoView) {

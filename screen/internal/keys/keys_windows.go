@@ -14,6 +14,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 const (
@@ -129,6 +131,7 @@ func Listen(ctx context.Context) (<-chan Event, error) {
 	ready := make(chan started, 1)
 	done := make(chan struct{}) // closed when the listener goroutine ends
 	go func() {
+		defer panics.Log()
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
 		defer close(l.out)
@@ -156,6 +159,7 @@ func Listen(ctx context.Context) (<-chan Event, error) {
 		return nil, s.err
 	}
 	go func() {
+		defer panics.Log()
 		select {
 		case <-ctx.Done():
 			procPostThreadMessage.Call(uintptr(s.thread), wmQuit, 0, 0)

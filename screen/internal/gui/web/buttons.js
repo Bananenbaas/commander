@@ -1870,7 +1870,7 @@
       });
     });
     var stateWrap = el("div", "bstate");
-    var stateLabel = el("label", "", "Flips status light");
+    var stateLabel = el("label", "", "Switch status light on or off");
     stateLabel.htmlFor = "bp-state";
     var stateIn = el("select", "binput");
     stateIn.id = "bp-state";

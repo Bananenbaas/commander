@@ -38,13 +38,13 @@ func TestTextsNameTheKB7(t *testing.T) {
 			"Commander can't tell whether it may use the KB7: x; it does not use the KB7",
 			"Commander can't tell whether it may use My board: x; it does not use My board"},
 		{"nothing written", func(n module.DeviceName) string { return defaultsSummary(apply.Report{}, n) },
-			"Nothing was changed on the KB7. Commander never changed it, so it was saved as its default settings.",
-			"Nothing was changed on My board. Commander never changed it, so it was saved as its default settings."},
+			"Commander never changed the KB7, so its current settings are saved as its default settings.",
+			"Commander never changed My board, so its current settings are saved as its default settings."},
 		{"defaults restored", func(n module.DeviceName) string {
 			return defaultsSummary(apply.Report{Written: []byte{0}, Notes: []string{"a"}}, n)
 		},
-			"Default settings restored on the KB7, 1 note in the log",
-			"Default settings restored on My board, 1 note in the log"},
+			"The KB7 has been restored to its default settings. 1 note is in the log.",
+			"My board has been restored to its default settings. 1 note is in the log."},
 		{"defaults saved", func(n module.DeviceName) string { return savedLine(dir, n) },
 			access.DefaultsSavedFound,
 			"Default settings saved (My board as Commander found it)"},

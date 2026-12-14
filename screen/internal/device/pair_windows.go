@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 // pairWriteMillis bounds a write the device does not take.
@@ -98,7 +100,7 @@ func newPair(cmd, data windows.Handle, inLen, cmdLen, dataLen int) (*Pair, error
 		return nil, fmt.Errorf("device: %w", err)
 	}
 	p.wg.Add(1)
-	go p.read()
+	panics.Go(p.read)
 	return p, nil
 }
 

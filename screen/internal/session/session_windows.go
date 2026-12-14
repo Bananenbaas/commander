@@ -14,6 +14,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 const (
@@ -88,6 +90,7 @@ func Watch(ctx context.Context, on func(locked bool)) error {
 	procOnce.Do(func() { wndProc = syscall.NewCallback(windowProc) })
 	ready := make(chan error, 1)
 	go func() {
+		defer panics.Log()
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
 		inst, _, _ := procModule.Call(0)

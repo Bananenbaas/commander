@@ -20,6 +20,8 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 // The status of a plugin, as Settings shows it.
@@ -596,7 +598,7 @@ func (m *Manager) startLocked(p *plug) {
 	r := &runner{stop: make(chan struct{}), done: make(chan struct{})}
 	p.run = r
 	p.lastLog = ""
-	go m.supervise(p, r)
+	go func() { defer panics.Log(); m.supervise(p, r) }()
 }
 
 // setStatus sets p's status unless r no longer runs it, and reports the
@@ -762,15 +764,16 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final string) {
 	m.mu.Unlock()
 	m.setStatus(p, r, StatusRunning)
 
-	go writeLines(stdin, out)
+	go func() { defer panics.Log(); writeLines(stdin, out) }()
 	errDone := make(chan struct{})
 	go func() {
+		defer panics.Log()
 		defer close(errDone)
 		m.readErr(p, stderr)
 	}()
 	lines := make(chan []byte)
 	readErr := make(chan error, 1)
-	go readLines(stdout, lines, readErr)
+	go func() { defer panics.Log(); readLines(stdout, lines, readErr) }()
 
 	hello = false
 	stopped := false
@@ -795,7 +798,7 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final string) {
 				m.logf("plugin %s: %s; stopping it", man.ID, bad)
 				cmd.Process.Kill()
 				m.end(p, out)
-				go drain(lines)
+				go func() { defer panics.Log(); drain(lines) }()
 				m.wait(man.ID, cmd, errDone, true)
 				return hello, ""
 			}
@@ -818,7 +821,7 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final string) {
 			case <-t.C:
 				m.logf("plugin %s: did not end within %v; killing it", man.ID, m.o.Grace)
 				cmd.Process.Kill()
-				go drain(lines)
+				go func() { defer panics.Log(); drain(lines) }()
 				break wait
 			}
 		}
@@ -852,7 +855,7 @@ func (m *Manager) wait(id string, cmd *exec.Cmd, errDone <-chan struct{}, quiet 
 	case <-t.C:
 	}
 	exited := make(chan error, 1)
-	go func() { exited <- cmd.Wait() }()
+	go func() { defer panics.Log(); exited <- cmd.Wait() }()
 	var err error
 	select {
 	case err = <-exited:

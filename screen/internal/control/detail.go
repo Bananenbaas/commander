@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 )
@@ -76,6 +77,25 @@ func detailAnswered(call string, out any, err error) {
 		}
 		appdata.Detailf("window: %s: saved; %s", call, strings.Join(parts, ", "))
 	}
+}
+
+// logCall writes how a call of the window ended: a call that failed with
+// its whole error at every level, and at Detailed every call with how long
+// it took and its result.
+func (s *Service) logCall(call string, took time.Duration, out any, err error) {
+	ms := took.Milliseconds()
+	if err != nil {
+		s.logf("window: %s failed after %d ms: %v", call, ms, err)
+		return
+	}
+	if !appdata.Detailed() {
+		return
+	}
+	result := "ok"
+	if m, ok := out.(map[string]any); ok && m["ok"] == false {
+		result = "answered not ok"
+	}
+	appdata.Detailf("window: %s took %d ms: %s", call, ms, result)
 }
 
 // describeArgs tells the fields of a call's arguments: numbers and

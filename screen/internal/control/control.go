@@ -31,6 +31,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/store"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 	"github.com/Bananenbaas/commander/screen/internal/winsvc"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 // replugText is the status while the keyboard does not respond, with the
@@ -296,8 +298,9 @@ func New(d Deps) *Service {
 		now:        time.Now,
 	}
 	s.work = newWorkList(s.push)
-	go s.worker()
-	go s.watch(folderMark(d.Dir))
+	panics.Go(s.worker)
+	mark := folderMark(d.Dir)
+	go func() { defer panics.Log(); s.watch(mark) }()
 	return s
 }
 
@@ -1133,6 +1136,8 @@ var kb7Calls = map[string]bool{
 func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage) (out any, err error) {
 	end := s.work.begin(deviceArg(args), call)
 	defer end()
+	began := time.Now()
+	defer func() { s.logCall(call, time.Since(began), out, err) }()
 	detailAsked(call, args)
 	defer func() { detailAnswered(call, out, err) }()
 	if kb7Calls[call] && !isPad(args) {
@@ -1358,6 +1363,12 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 	case "saveDefaultsAgain":
 		return s.defaultsRequest(call, args, s.d.SaveDefaultsAgain)
 	case "factoryReset":
+		if err := defaultsDevice(call, args); err != nil {
+			return nil, err
+		}
+		if err := confirmedReset(args); err != nil {
+			return nil, err
+		}
 		return s.defaultsRequest(call, args, s.d.FactoryReset)
 	case "saveToKB7":
 		return s.defaultsRequest(call, args, s.d.SaveToKB7)

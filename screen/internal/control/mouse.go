@@ -15,6 +15,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/g703"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 // mouseRefusals are the texts of a refusal of the mouse calls, by code,
@@ -439,6 +441,7 @@ func (s *Service) checkMouse() {
 	s.mouseChecking = true
 	s.mu.Unlock()
 	go func() {
+		defer panics.Log()
 		found := mo.Check()
 		s.mu.Lock()
 		s.mouseChecking = false

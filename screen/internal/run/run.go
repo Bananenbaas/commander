@@ -51,6 +51,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/light"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/proto"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 // Keyboard holds the keyboard operations Run uses. The keyboard package's
@@ -1303,7 +1305,7 @@ type worker struct {
 
 func startWorker(e *action.Executor, logf func(string, ...any)) *worker {
 	w := &worker{exec: e, logf: logf, wake: make(chan struct{}, 1), exited: make(chan struct{})}
-	go w.run()
+	panics.Go(w.run)
 	return w
 }
 

@@ -15,6 +15,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 const (
@@ -220,7 +222,7 @@ func Run(ctx context.Context, o Options) (*Tray, error) {
 		tip:      o.Tip,
 	}
 	setup := make(chan error, 1)
-	go t.thread(o.Icon, failed, o.AlertIcon, setup)
+	go func() { defer panics.Log(); t.thread(o.Icon, failed, o.AlertIcon, setup) }()
 	if err := <-setup; err != nil {
 		return nil, err
 	}
@@ -232,6 +234,7 @@ func Run(ctx context.Context, o Options) (*Tray, error) {
 	case <-timer.C:
 	}
 	go func() {
+		defer panics.Log()
 		select {
 		case <-ctx.Done():
 			procPostMessage.Call(t.hwnd, wmClose, 0, 0)
@@ -694,7 +697,7 @@ func (t *Tray) showMenu(x, y int32) {
 		uintptr(x), uintptr(y), 0, t.hwnd, 0)
 	procPostMessage.Call(t.hwnd, wmNull, 0, 0)
 	if i, ok := itemIndex(t.items, cmd); ok && t.items[i].OnClick != nil {
-		go t.items[i].OnClick()
+		panics.Go(t.items[i].OnClick)
 	}
 }
 
@@ -716,7 +719,7 @@ func windowProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 		case !balloonOf:
 		case event == ninBalloonUserClick:
 			if f := t.clicks.click(); f != nil {
-				go f()
+				panics.Go(f)
 			}
 			return 0
 		case event == ninBalloonTimeout, event == ninBalloonHide:
@@ -734,7 +737,7 @@ func windowProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 				t.showMenu(p.x, p.y)
 			}
 		case actionClick:
-			go t.onClick()
+			panics.Go(t.onClick)
 		}
 		return 0
 	case wmUpdate:
@@ -757,7 +760,7 @@ func windowProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 		return 0
 	case wmDeviceChange:
 		if t.onDevice != nil && deviceChanged(wParam) {
-			go t.onDevice()
+			panics.Go(t.onDevice)
 		}
 		return 1
 	case wmClose:

@@ -15,6 +15,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/run"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 // ID is the module's id: its page, its settings key and its folder.
@@ -75,6 +77,7 @@ func (m Module) Start(ctx context.Context, h module.Host) (module.Instance, erro
 	i.steps = h.NewSteps()
 	press := h.Plugins.Press
 	go func() {
+		defer panics.Log()
 		defer close(i.done)
 		err := pad.Run(ctx, pad.Deps{
 			Open:    open,

@@ -701,7 +701,7 @@ func TestDangerButtonHover(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, want := range []string{
 		`.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover { color: var(--bg); }`,
-		`.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover::before { background: var(--bad-text); }`,
+		".btn.danger:not([aria-disabled=\"true\"]):not([aria-busy=\"true\"]):hover::before,\n.btn.danger:not([aria-disabled=\"true\"]):not([aria-busy=\"true\"]):hover::after { background: var(--bad-text); }",
 		".bsmall.danger:hover { border-color: transparent; color: var(--text); }",
 		`.bsmall.danger[aria-disabled="true"]:hover { border-color: transparent; color: var(--bad-text); }`,
 	} {
@@ -737,7 +737,7 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 		`return "Everything stored on " + the() + " is erased, including what other software put on it. This can't be undone. Commander then stops using " + the() + " until you restore your Commander settings.";`,
 		`askOver(askReset(), askResetMore(), resetButton(), resetBtn, function () {`,
 		`return The() + " is on factory settings. Commander is not using it.";`,
-		`request("factoryReset", "Could not factory reset " + the());`,
+		`request("factoryReset", "Could not factory reset " + the(), { confirmed: true });`,
 		// The rest after a reset has a line of its own.
 		`if (kind === "factory") {`,
 	} {
@@ -768,7 +768,7 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 	for _, want := range []string{
 		`hold(resetBtn, off && now !== "factoryReset", now === "factoryReset");`,
 		"function askOver(text, more, goText, opener, onGo, danger) {\n      if (blocked()) {",
-		"function request(name, lead) {\n      if (blocked()) {",
+		"function request(name, lead, extra) {\n      if (blocked()) {",
 	} {
 		if !strings.Contains(lf, want) {
 			t.Errorf("defaults.js lacks %q", want)
@@ -784,7 +784,7 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 func TestFactoryResetDialog(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "defaults.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"askOver(askReset(), askResetMore(), resetButton(), resetBtn, function () {\n        request(\"factoryReset\", \"Could not factory reset \" + the());\n      }, true);",
+		"askOver(askReset(), askResetMore(), resetButton(), resetBtn, function () {\n        request(\"factoryReset\", \"Could not factory reset \" + the(), { confirmed: true });\n      }, true);",
 		"askDlg.open(text, goText, opener, onGo, more, danger);",
 	} {
 		if !strings.Contains(js, want) {
@@ -1574,6 +1574,161 @@ func TestBreathingSpeedText(t *testing.T) {
 	}
 }
 
+// TestStatusLightIsSwitched keeps the glossary's verb for a status light: a
+// key or a button switches it on or off, it never "flips".
+func TestStatusLightIsSwitched(t *testing.T) {
+	for file, want := range map[string]string{
+		"buttons.js":  `el("label", "", "Switch status light on or off")`,
+		"lighting.js": `el("p", "note", "Press the key or keys that switch this status light on or off.")`,
+	} {
+		js := page(t, file)
+		if !strings.Contains(js, want) {
+			t.Errorf("%s lacks %s", file, want)
+		}
+		if strings.Contains(js, `"Flips`) || strings.Contains(js, " flip this") {
+			t.Errorf("%s still says the status light flips", file)
+		}
+	}
+}
+
+// TestSettingsTabShowsItsProblem keeps the problem mark on a Settings tab
+// whose cards hold an error note: the sidebar's triangle in its class, the
+// note's own words for hover and a screen reader, and no new sentence.
+func TestSettingsTabShowsItsProblem(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"return { id: t.id, label: t.label, problem: problemIn(blocks[t.id]) };",
+		`var mark = el("span", "nav-mark alert tab-mark");`,
+		`mark.appendChild(triangleMark("tab-" + name + "-" + t.id));`,
+		"mark.title = t.problem;",
+		`b.appendChild(el("span", "sr-only", " " + t.problem));`,
+		"if (line && c.contains(line)) {",
+		"if (found || !n || !n.error || !n.text) {",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	if !strings.Contains(page(t, "app.css"), ".tab .nav-mark.tab-mark {") {
+		t.Error("app.css lacks the tab's problem mark")
+	}
+}
+
+// TestAskDialogFocusNameAndBackdrop keeps the question dialog's focus ring
+// after a mouse click opened it, a plugin's name cut with an ellipsis and
+// whole on hover, and a click on the backdrop that is Cancel.
+func TestAskDialogFocusNameAndBackdrop(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		".gdialog .btn:focus {\n  outline: 2px solid var(--focus);\n  outline-offset: 2px;\n}",
+		".field.plugin > .row:has(> .plugin-name) { flex-wrap: nowrap; }",
+		".field.plugin > .row > .plugin-name {\n  flex: 0 1 auto;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}",
+		".field.plugin > .row:has(> .plugin-name) > .toggle { flex: none; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	if !strings.Contains(js, "var pname = el(\"span\", \"plugin-name\", name);\n      pname.title = name;") {
+		t.Error("app.js: a plugin's name has no title with its full name")
+	}
+	games := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"downOnBackdrop = onBackdrop(e);",
+		"if (downOnBackdrop && onBackdrop(e)) {\n        dlg.close();\n      }",
+	} {
+		if !strings.Contains(games, want) {
+			t.Errorf("games.js lacks %s", want)
+		}
+	}
+}
+
+// TestRemoveStatusLightSaysWhatOnHover keeps the name of the status light's
+// Remove button on hover too, as the service notice's buttons have it.
+func TestRemoveStatusLightSaysWhatOnHover(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "lighting.js"), "\r\n", "\n")
+	want := "    removeStateBtn.setAttribute(\"aria-label\", \"Remove this status light\");\n    removeStateBtn.title = \"Remove this status light\";"
+	if !strings.Contains(js, want) {
+		t.Errorf("lighting.js lacks %s", want)
+	}
+}
+
+// TestControlEdgesReach3To1 keeps the edge of every control and state mark
+// at the muted text color at rest (3:1 in both themes, as measured), and the
+// text color on hover where the control has one.
+func TestControlEdgesReach3To1(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		"  padding: 0 14px;\n  border: 1px solid var(--text-muted);",
+		"button.chip:hover { border-color: var(--text); color: var(--text); }",
+		"  height: 24px;\n  border: 1px solid var(--text-muted);\n  border-radius: 12px;",
+		".toggle:hover .track { border-color: var(--text); }",
+		"  flex-wrap: wrap;\n  border: 1px solid var(--text-muted);",
+		".seg button + button { border-left: 1px solid var(--text-muted); }",
+		".btn::before {\n  inset: 0;\n  background: var(--text-muted);",
+		".btn::after {\n  inset: 1px;\n  background: var(--line);",
+		".btn:hover::before { background: var(--text); }",
+		"  aspect-ratio: 142 / 148;\n  border: 1px solid var(--text-muted);",
+		".binput:hover { border-color: var(--text); }",
+		".bswatch:hover { border-color: var(--text); }",
+		".bany input:hover { border-color: var(--text); }",
+		".bstep:hover { border-color: var(--text); }",
+		".bstep-help:hover > .bstep-q { border-color: var(--text); color: var(--text); }",
+		".bcap::before { inset: 0; background: var(--text-muted); }",
+		"  padding-right: var(--s2);\n  border: 1px solid var(--text-muted);",
+		"  height: 10px;\n  border: 1px solid var(--text-muted);\n  border-radius: 50%;",
+		".ltile:hover { border-color: var(--text); color: var(--text); }",
+		".lcolor:hover { border-color: var(--text); }",
+		".lstate-item:hover { border-color: var(--text); }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+}
+
+// TestTabFocusRingOutside keeps the tabs' focus ring outside the label, so
+// it cuts no letter of the first or the last tab.
+func TestTabFocusRingOutside(t *testing.T) {
+	css := page(t, "app.css")
+	if !strings.Contains(css, ".tab:focus-visible { outline-offset: 2px; }") {
+		t.Error("app.css: the tab's focus ring is not outside its label")
+	}
+}
+
+// TestSaveErrorClearOfTheSaveBar keeps a failed save's first error line in
+// view above the save bar on every page, as all of them save through the bar:
+// scrolled to, with a margin measured from the bar, after the page is drawn.
+func TestSaveErrorClearOfTheSaveBar(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"      render();\n      if (failed) {\n        showErrorLine(failed.panel || failed.ed.node || main);\n      }",
+		`var line = within && within.querySelector ? within.querySelector(".note.error:not([hidden])") : null;`,
+		`var band = (getComputedStyle(saveBar).boxShadow.match(/-?[\d.]+px/g) || [])[3];`,
+		`cover = Math.max(0, Math.ceil(view - saveBar.getBoundingClientRect().top + (parseFloat(band) || 0)));`,
+		`line.style.scrollMarginBottom = cover + "px";`,
+		`line.scrollIntoView({ block: "nearest" });`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	if !strings.Contains(css, ".main > :not([hidden]):not(.savebar):has(~ .savebar:not([hidden])):not(:has(~ :not([hidden]):not(.savebar))) { margin-bottom: var(--s4); }") {
+		t.Error("app.css lacks the room between every page and the save bar")
+	}
+	if strings.Contains(css, "/* Room between the dock and the save bar") {
+		t.Error("app.css keeps a room of its own for one page")
+	}
+	light := page(t, "lighting.js")
+	if strings.Contains(light, "showFirstErrorLine") {
+		t.Error("lighting.js keeps a scroll of its own")
+	}
+	if strings.Contains(light, "list of key states") {
+		t.Error("lighting.js still calls status lights key states")
+	}
+}
 // TestLightingStageAndDock keeps the KB7's Lighting tab as built in step 2 of
 // docs/design/window-redesign.md: the tools, the stage and the dock in that
 // order, the advanced view in the dock's place, the texts of the design, and
@@ -2153,7 +2308,7 @@ func TestDockCardsAreAsHighAsTheirContent(t *testing.T) {
 		}
 	}
 	start := strings.Index(css, "/* One rule for the cards of the dock")
-	end := strings.Index(css, "/* Room between the dock and the save bar")
+	end := strings.Index(css, "/* A card of the dock: its heading")
 	if start < 0 || end < start {
 		t.Fatal("app.css lacks the rules of the dock's cards")
 	}

@@ -107,7 +107,7 @@ func TestDefaultsRequests(t *testing.T) {
 	}
 	for _, name := range defaultsCalls[1:] {
 		s, f, c := defaultsService(t)
-		got := call(t, s, name, `{"device":"kb7"}`)
+		got := call(t, s, name, withConfirmed(name, `{"device":"kb7"}`))
 		if !reflect.DeepEqual(got, map[string]any{"ok": true}) {
 			t.Errorf("%s: got %v, want ok", name, got)
 		}
@@ -141,10 +141,59 @@ func TestDefaultsCallsRefuseAnotherDevice(t *testing.T) {
 			if args != "" {
 				raw = json.RawMessage(args)
 			}
+			if name == "factoryReset" {
+				raw = json.RawMessage(withConfirmed(name, args))
+			}
 			if _, err := s.Handle(context.Background(), name, raw); err != nil {
 				t.Errorf("%s %q: %v", name, args, err)
 			}
 		}
+	}
+}
+
+// withConfirmed is args with "confirmed": true for the factory reset, which
+// the window's question sets; the other calls get args as they are.
+func withConfirmed(name, args string) string {
+	if name != "factoryReset" {
+		return args
+	}
+	m := map[string]any{}
+	if args != "" {
+		json.Unmarshal([]byte(args), &m)
+		if m == nil {
+			m = map[string]any{}
+		}
+	}
+	m["confirmed"] = true
+	b, _ := json.Marshal(m)
+	return string(b)
+}
+
+// The factory reset is asked only from the window's question: a call
+// without confirmed, or with it false, is refused and asks nothing.
+func TestFactoryResetNeedsTheQuestion(t *testing.T) {
+	for _, args := range []string{"", `{}`, `null`, `{"device":"kb7"}`, `{"device":"kb7","confirmed":false}`, `{"confirmed":"yes"}`} {
+		s, f, _ := defaultsService(t)
+		var raw json.RawMessage
+		if args != "" {
+			raw = json.RawMessage(args)
+		}
+		_, err := s.Handle(context.Background(), "factoryReset", raw)
+		if err == nil || !strings.HasPrefix(err.Error(), "factoryReset: ") {
+			t.Errorf("%q: err = %v, want a refusal naming the call", args, err)
+		}
+		if f.asked.factoryReset != 0 {
+			t.Errorf("%q: the factory reset was asked %d times", args, f.asked.factoryReset)
+		}
+	}
+	s, _, _ := defaultsService(t)
+	_, err := s.Handle(context.Background(), "factoryReset", json.RawMessage(`{"device":"kb7"}`))
+	if want := "factoryReset: not confirmed in the window's question"; err == nil || err.Error() != want {
+		t.Errorf("err = %v, want %s", err, want)
+	}
+	s, f, _ := defaultsService(t)
+	if got := call(t, s, "factoryReset", `{"device":"kb7","confirmed":true}`); !reflect.DeepEqual(got, map[string]any{"ok": true}) || f.asked.factoryReset != 1 {
+		t.Errorf("confirmed: got %v, asked %d, want ok and one request", got, f.asked.factoryReset)
 	}
 }
 
@@ -155,7 +204,7 @@ func TestDefaultsCallsWithoutCommander(t *testing.T) {
 	s := newService(t, d)
 	want := map[string]any{"ok": false, "error": "Not available."}
 	for _, name := range defaultsCalls {
-		if got := call(t, s, name, `{"device":"kb7"}`); !reflect.DeepEqual(got, want) {
+		if got := call(t, s, name, withConfirmed(name, `{"device":"kb7"}`)); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: got %v, want %v", name, got, want)
 		}
 	}

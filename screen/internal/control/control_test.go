@@ -933,7 +933,7 @@ func TestStateSaysWhereItsErrorIsFrom(t *testing.T) {
 		{supervisor.State{Phase: supervisor.Running, Run: none, Err: "Could not restore the default settings: x", Defaults: true}, "defaults"},
 		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Err: "Could not save the default settings: x", Defaults: true}, "defaults"},
 		// Work for the defaults that went well carries no error to place.
-		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "Default settings restored on the KB7", Defaults: true}, ""},
+		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "The KB7 has been restored to its default settings.", Defaults: true}, ""},
 		{supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true}, ""},
 	} {
 		s.SetState(c.st)

@@ -454,8 +454,45 @@ and the project uses [Semantic Versioning](https://semver.org/).
   Microsoft and Windows, and the games in the examples, Star Citizen and
   Elite Dangerous, with their makers Cloud Imperium and Frontier
   Developments.
+- Commander's message boxes no longer show Windows' error text. After what
+  failed they say why in a sentence: a file or folder that is missing, one
+  Windows won't let Commander open, or one another program is using. Any
+  other reason is in the log.
+- Buttons and Lighting: a status light is switched on or off, no longer
+  "flipped": "Switch status light on or off" in the button editor, and "Press
+  the key or keys that switch this status light on or off." on the Lighting
+  tab.
+- KB7, Defaults: after Restore default settings the line reads "The KB7
+  has been restored to its default settings.", with "1 note is in the
+  log." after it when there are notes, as on the G703's page. For a KB7
+  that Commander never changed it reads "Commander never changed the KB7,
+  so its current settings are saved as its default settings."
+- The Setup's first page, the portable zip's README.txt and the README name
+  the installer's box for updates: "The installer has the box "Check for
+  updates automatically", ticked."
+- Settings: a tab with a setting that could not be saved shows the warning
+  triangle after its name, so the failure is seen from the other tabs too.
+  Pointing at the triangle shows the error. It goes once the error does.
+- The edges of buttons, fields, switches, choices, color boxes and the
+  KB7's places and key caps are drawn in the muted text color, so they stand
+  out from the page at 3:1 or more in both themes. On hover they take the
+  text color.
 
 ### Fixed
+- After a save that did not go through, on every page with a save bar (the
+  KB7's tabs, the G703's tabs, the DisplayPad, game profiles), the page
+  scrolls to the first line that says what went wrong, so it no longer sits
+  hidden under the save bar. The last line of a page can always scroll clear
+  of the bar.
+- The keyboard's focus ring on a tab stands around the tab's name and no
+  longer cuts its first and last letters.
+- Questions before a change, such as the one before a plugin is switched
+  on: the button with the focus shows its focus ring also when a mouse
+  click opened the question, and a click beside the question closes it as
+  Cancel does. In Settings, Plugins, a long plugin name is cut with "…" and
+  shown in full on hover.
+- Lighting: the Remove button of a status light says "Remove this status
+  light" on hover.
 - A picture whose file claims a huge size (for example 60000 by 60000 pixels)
   can no longer make Commander run out of memory and stop at every start.
   Every picture a profile names, and the picture of kb7screen background,

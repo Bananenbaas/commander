@@ -779,7 +779,7 @@ mouse is 60 and 120.
 - `mouse.js`: the two choices are dropdowns under the heading While lying
   still, after its explanation and before the choice of lighting, each
   with its text as its label. The times are part of the draft, so Save, the
-  unsaved changes bar and what follows a save or a restore treat them as
+  save bar and what follows a save or a restore treat them as
   the lighting. A dropdown lists the four and, in its place by length,
   the time the mouse holds when that is another: our mouse shows "4
   minutes" between "2 minutes" and "5 minutes" in the second dropdown

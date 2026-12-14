@@ -92,7 +92,7 @@ decision 1.
 | **key** | a key of a keyboard, also as what a mouse button sends | button (for a key) |
 | **step** | one thing a KB7 button does: press keys, wait, start a program, open a website | action |
 | **lighting**, **effect**, **layer** | the KB7's lighting, as today | RGB, LED (except in technical notes) |
-| **status light** | a named on/off color on keys that a key or a screen button flips | key state, lighting state, state (for this thing) |
+| **status light** | a named on/off color on keys that a key or a screen button switches on or off | key state, lighting state, state (for this thing) |
 | **not responding** | a device that is connected but does not reply | did not answer, not answering, no answer |
 | **DPI**, **DPI level**, **default DPI** | the mouse's pointer speed settings | step, sensitivity, CPI |
 | **report rate** | how often the mouse reports | polling rate |
@@ -143,6 +143,19 @@ After a save that left the KB7 in upload mode, the error says what
 happened and no more, and the advice "Unplug the KB7 and plug it back in."
 ("Unplug My board and plug it back in.") stands once: under the error in
 the window, and as the title of the system tray's notification.
+
+A message box of Commander's (a failure at its start, in the system tray
+menu or of the window) has the form of an error in the window: its lead as a sentence, then the
+reason as a sentence, never the raw error (2026-12-13):
+
+- a file or folder that does not exist: "C:\Games\Commander is missing."
+- one Windows refuses: "Windows won't let Commander open C:\Games\Commander."
+- one another program has open: "Another program is using C:\Games\Commander."
+- any other cause: "The reason is in the log.", and the error goes to the
+  log. Only when the log itself could not be opened does the box keep the
+  error.
+
+The path is the one Windows names, as it is.
 
 ### Status (title bar, system tray tooltip, the sidebar's popover)
 
@@ -325,6 +338,8 @@ device's name in them:
 | Restore default settings |
 | Restore the default settings of the KB7? ... |
 | The KB7 has been restored to its default settings. |
+| ... followed, only when there are notes, by "1 note is in the log." or "2 notes are in the log." |
+| Commander never changed the KB7, so its current settings are saved as its default settings. |
 | Factory reset the KB7 (only where the device has a factory reset) |
 
 A device with a battery has its level in the line under the page's
@@ -389,7 +404,7 @@ the tooltips alike.
 2. **"Save to the KB7"** in the system tray menu, in place of "Apply buttons": the
    same verb as the window.
 3. **"Cancel"** is the negative button of every question, except "Keep
-   editing" in the unsaved changes card, which is not a question about the
+   editing" in the save bar, which is not a question about the
    device.
 4. **"factory settings"** also in the line under the saved default
    settings, in place of "factory layout".
