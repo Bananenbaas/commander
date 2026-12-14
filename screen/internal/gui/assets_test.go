@@ -1774,6 +1774,7 @@ func TestSaveErrorClearOfTheSaveBar(t *testing.T) {
 		t.Error("lighting.js still calls status lights key states")
 	}
 }
+
 // TestLightingStageAndDock keeps the KB7's Lighting tab as built in step 2 of
 // docs/design/window-redesign.md: the tools, the stage and the dock in that
 // order, the advanced view in the dock's place, the texts of the design, and
