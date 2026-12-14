@@ -174,6 +174,28 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the system tray and Settings: "Could not save. The reason is in the log." and
   "Could not start. The reason is in the log." in place of the same words
   after a colon.
+- Where Commander knows why something failed, it says so after the lead in
+  place of "The reason is in the log."; any other cause keeps that sentence,
+  and the raw error still goes to the log. Switching a device on or off in
+  Settings and renaming a device say "Commander can't save its settings." or
+  "Commander can't read its settings."
+- The G703 says why a save or a restore of the default settings failed:
+  "Commander can't store the G703's default settings. Nothing has been
+  changed.", "The G703 did not accept the changes. Nothing has been
+  changed.", "Commander can't read the G703's saved default settings.", or,
+  when the changes did reach it, "The changes are saved on the G703, but the
+  G703 isn't using them." A G703 whose receiver is pulled out while Commander
+  reads or writes it counts as not connected.
+- When the pictures cannot be sent to the DisplayPad, Commander says "The
+  DisplayPad isn't responding." after "Could not send the pictures to the
+  DisplayPad."
+- A plugin that could not start says why in Settings: "Could not start. The
+  plugin's program file is missing.", "Could not start. Commander can't read
+  the plugin's plugin.toml file.", "Could not start. Windows won't let
+  Commander run the plugin's program.", "Could not start. The plugin's
+  program quit before it finished starting.", "Could not start. The plugin
+  is made for another version of Commander." or "Could not start. The
+  plugin's program sent a message Commander can't read."
 - Texts in plainer English: "can't" in place of "cannot", "Select keys on the
   picture", "Commander doesn't keep comments, so it copied your original file to
   [path] first.", "G703 battery: unknown", "Delete [name]? It's removed from

@@ -241,9 +241,14 @@ logged, and started again after 5 s, at most 3 times in 5 minutes. After
 that it stays stopped until the user switches it off and on. Its values
 and signals are gone while it does not run.
 
-Settings shows the status: Running, Stopped, Off, "Could not start. The
-reason is in the log." when it never got as far as its hello (a program
-that is missing or exits at once), or "Off. The plugin's files changed
+Settings shows the status: Running, Stopped, Off, "Could not start." with
+the reason when it never got as far as its hello and Commander knows the
+cause ("The plugin's program file is missing.", "Commander can't read the
+plugin's plugin.toml file.", "Windows won't let Commander run the plugin's
+program.", "The plugin's program quit before it finished starting.", "The
+plugin is made for another version of Commander.", "The plugin's program
+sent a message Commander can't read."), "Could not start. The reason is in
+the log." for any other cause, or "Off. The plugin's files changed
 since you switched it on. Switch it on again if you trust the new files."
 when its files are not the files the user said yes to.
 
