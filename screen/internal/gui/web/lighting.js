@@ -1235,7 +1235,7 @@
       var body = el("span", "lstate-text");
       var name = el("span", "lstate-name");
       var caps = el("span", "bcaps");
-      var noKey = el("span", "lstate-none", "None: only a screen button flips it");
+      var noKey = el("span", "lstate-none", "None: only a screen button switches it on or off");
       add(body, name, caps, noKey);
       add(b, dot, body);
       li.appendChild(b);
@@ -1289,7 +1289,7 @@
 
       var toggleRow = el("div", "row");
       var toggleCaps = el("div", "bcaps");
-      var noKey = el("span", "muted", "None: only a screen button flips it");
+      var noKey = el("span", "muted", "None: only a screen button switches it on or off");
       var recordBtn = smallBtn("Record key");
       recordBtn.addEventListener("click", function () {
         if (rec && rec.target === i) {

@@ -1599,6 +1599,13 @@ func TestStatusLightIsSwitched(t *testing.T) {
 			t.Errorf("%s still says the status light flips", file)
 		}
 	}
+	js := page(t, "lighting.js")
+	if strings.Contains(js, "only a screen button flips it") {
+		t.Error("lighting.js still says a screen button flips a status light")
+	}
+	if got := strings.Count(js, "None: only a screen button switches it on or off"); got != 2 {
+		t.Errorf("lighting.js has the no-key line %d times, want 2", got)
+	}
 }
 
 // TestSettingsTabShowsItsProblem keeps the problem mark on a Settings tab

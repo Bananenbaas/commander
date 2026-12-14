@@ -483,7 +483,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Buttons and Lighting: a status light is switched on or off, no longer
   "flipped": "Switch status light on or off" in the button editor, and "Press
   the key or keys that switch this status light on or off." on the Lighting
-  tab.
+  tab, and "None: only a screen button switches it on or off" under a
+  status light without a key.
 - KB7, Defaults: after Restore default settings the line reads "The KB7
   has been restored to its default settings.", with "1 note is in the
   log." after it when there are notes, as on the G703's page. For a KB7
