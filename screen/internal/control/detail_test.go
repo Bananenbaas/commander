@@ -59,6 +59,37 @@ func TestDetailedSaveLines(t *testing.T) {
 	}
 }
 
+// TestPanickedCallIsNotLoggedAsOk: a call that panics is logged as that at
+// every level, never as one that took some time and was ok, and the panic
+// goes on.
+func TestPanickedCallIsNotLoggedAsOk(t *testing.T) {
+	var normal, detailed []string
+	d := (&fake{}).deps(writeFolder(t))
+	d.Logf = func(f string, a ...any) { normal = append(normal, fmt.Sprintf(f, a...)) }
+	s := newService(t, d)
+	appdata.SetDetailLog(func(f string, a ...any) { detailed = append(detailed, fmt.Sprintf(f, a...)) })
+	t.Cleanup(func() { appdata.SetDetailLog(nil); appdata.SetLogDetail(appdata.LogNormal) })
+	appdata.SetLogDetail(appdata.LogDetailed)
+
+	func() {
+		defer func() {
+			if r := recover(); r != "boom" {
+				t.Errorf("the panic was %v, want it unchanged", r)
+			}
+		}()
+		s.logged("saveSettings", json.RawMessage(`{}`), func() (any, error) { panic("boom") })
+		t.Error("the call did not panic")
+	}()
+	if len(normal) != 1 || !strings.HasPrefix(normal[0], "window: saveSettings panicked after ") {
+		t.Errorf("normal lines %q, want one line that the call panicked", normal)
+	}
+	for _, l := range detailed {
+		if strings.Contains(l, ": ok") || strings.Contains(l, "took") || strings.Contains(l, ": done") {
+			t.Errorf("a panicked call is logged as finished: %q", l)
+		}
+	}
+}
+
 // TestCallsAreLogged: a call that fails writes its whole error at Normal;
 // at Detailed every call writes its name, how long it took and its result.
 func TestCallsAreLogged(t *testing.T) {

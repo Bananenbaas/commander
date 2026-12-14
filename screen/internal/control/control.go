@@ -1136,14 +1136,35 @@ var kb7Calls = map[string]bool{
 func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage) (out any, err error) {
 	end := s.work.begin(deviceArg(args), call)
 	defer end()
+	return s.logged(call, args, func() (any, error) {
+		if kb7Calls[call] && !isPad(args) {
+			return s.kb7Call(call, func() (any, error) { return s.handle(ctx, call, args) })
+		}
+		return s.handle(ctx, call, args)
+	})
+}
+
+// logged runs a call and writes its log lines. A call that panics is logged
+// as that, never as one that worked; the panic goes on unchanged.
+func (s *Service) logged(call string, args json.RawMessage, run func() (any, error)) (out any, err error) {
 	began := time.Now()
-	defer func() { s.logCall(call, time.Since(began), out, err) }()
+	returned := false
+	defer func() {
+		if !returned {
+			s.logPanic(call, time.Since(began))
+			return
+		}
+		s.logCall(call, time.Since(began), out, err)
+	}()
 	detailAsked(call, args)
-	defer func() { detailAnswered(call, out, err) }()
-	if kb7Calls[call] && !isPad(args) {
-		return s.kb7Call(call, func() (any, error) { return s.handle(ctx, call, args) })
-	}
-	return s.handle(ctx, call, args)
+	defer func() {
+		if returned {
+			detailAnswered(call, out, err)
+		}
+	}()
+	out, err = run()
+	returned = true
+	return out, err
 }
 
 // handle answers one call, after Handle's check of the KB7's.
