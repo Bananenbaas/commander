@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"syscall"
 	"testing"
 )
 
@@ -45,6 +46,49 @@ func TestErrorBoxTextNamesThePath(t *testing.T) {
 				t.Errorf("in use (%v): %q, want %q", errno, got, want)
 			}
 		}
+	}
+}
+
+// The shell reports "file not found" also for a file that exists whose type
+// has no program: the box says missing only for a path that is not there.
+func TestOpenFailureTextSaysMissingOnlyWhenItIs(t *testing.T) {
+	withBoxLog(t, true)
+	dir := t.TempDir()
+	shellErr := syscall.Errno(2) // ERROR_FILE_NOT_FOUND
+	gone := filepath.Join(dir, "gone.log")
+	if got, want := openFailureText(gone, shellErr), "Can't open "+gone+". "+gone+" is missing."; got != want {
+		t.Errorf("missing path: %q, want %q", got, want)
+	}
+	there := filepath.Join(dir, "there.xyz")
+	if err := os.WriteFile(there, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := openFailureText(there, shellErr), "Can't open "+there+". "+logReason; got != want {
+		t.Errorf("existing file: %q, want %q", got, want)
+	}
+	if got, want := openFailureText("https://example.org/help", shellErr), "Can't open https://example.org/help. "+logReason; got != want {
+		t.Errorf("address: %q, want %q", got, want)
+	}
+}
+
+func TestOpenFailureTextTrimsOneTrailingSeparator(t *testing.T) {
+	withBoxLog(t, true)
+	for path, shown := range map[string]string{
+		`C:\x\`:  `C:\x`,
+		`C:\x\\`: `C:\x\`,
+		`C:\`:    `C:\`,
+		`C:/`:    `C:/`,
+		`C:\x`:   `C:\x`,
+		`\`:      `\`,
+	} {
+		if got := withoutTrailingSeparator(path); got != shown {
+			t.Errorf("%q is shown as %q, want %q", path, got, shown)
+		}
+	}
+	dir := t.TempDir()
+	sep := string(filepath.Separator)
+	if got, want := openFailureText(dir+sep, errors.New("shell: no program")), "Can't open "+dir+". "+logReason; got != want {
+		t.Errorf("folder with a trailing separator: %q, want %q", got, want)
 	}
 }
 

@@ -5,6 +5,7 @@ package main
 import (
 	"errors"
 	"io/fs"
+	"os"
 	"runtime"
 	"strings"
 	"sync/atomic"
@@ -62,6 +63,35 @@ func plainReason(err error) string {
 		return "Another program is using " + pe.Path + "."
 	}
 	return ""
+}
+
+// openFailureText is the text of the box for a path or address the shell
+// could not open. A path is said to be missing only when it really does not
+// exist: the shell reports "file not found" also for a file that exists whose
+// type has no program to open it, and that is another cause, in the log. A
+// path is shown without one trailing separator, except a drive's root.
+func openFailureText(path string, err error) string {
+	shown := path
+	if !strings.Contains(path, "://") {
+		shown = withoutTrailingSeparator(path)
+		if _, serr := os.Stat(path); errors.Is(serr, fs.ErrNotExist) {
+			err = &fs.PathError{Op: "open", Path: shown, Err: fs.ErrNotExist}
+		}
+	}
+	return errorBoxText("Can't open "+shown+".", err)
+}
+
+// withoutTrailingSeparator drops one separator at the end of a folder path,
+// but not from a root such as C:\ or a lone separator.
+func withoutTrailingSeparator(path string) string {
+	if len(path) < 2 || (path[len(path)-1] != '\\' && path[len(path)-1] != '/') {
+		return path
+	}
+	cut := path[:len(path)-1]
+	if strings.HasSuffix(cut, ":") {
+		return path
+	}
+	return cut
 }
 
 // inUse reports whether err is Windows' sharing or lock violation.

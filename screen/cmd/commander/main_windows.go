@@ -8,12 +8,10 @@ import (
 	"context"
 	"errors"
 	"io"
-	"io/fs"
 	"log"
 	"os"
 	"runtime"
 	"runtime/debug"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -616,11 +614,7 @@ func setAutostart(exe, dir string, on bool, logf func(string, ...any)) error {
 func openPath(path string, logf func(string, ...any)) {
 	if err := shellOpen(path); err != nil {
 		logf("cannot open %s: %v", path, err)
-		if !strings.Contains(path, "://") {
-			// The shell's error is about path; the box names it.
-			err = &fs.PathError{Op: "open", Path: path, Err: err}
-		}
-		messageBox(errorBoxText("Can't open "+path+".", err), windows.MB_ICONWARNING)
+		messageBox(openFailureText(path, err), windows.MB_ICONWARNING)
 	}
 }
 
