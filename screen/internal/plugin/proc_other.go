@@ -5,18 +5,16 @@
 package plugin
 
 import (
-	"errors"
 	"os"
 	"os/exec"
-	"syscall"
 )
 
 // hide does nothing: a program started here opens no window of its own.
 func hide(*exec.Cmd) {}
 
-// badProgram reports whether err, from starting a program, says the file is
-// not a program the system can run.
-func badProgram(err error) bool { return errors.Is(err, syscall.ENOEXEC) }
+// refusedToRun is false: the sentence about a refusal names Windows, so
+// elsewhere a program that cannot be started keeps the plain one.
+func refusedToRun(error) bool { return false }
 
 // openHeld opens path for reading. Unlike on Windows it does not keep the
 // file from being changed while it is open.

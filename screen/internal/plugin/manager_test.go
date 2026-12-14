@@ -252,7 +252,8 @@ func TestFailedSaysWhy(t *testing.T) {
 		{"a program outside the folder", "nohello", change{manifest: "name = \"Fake game\"\nprogram = \"../other/x.exe\"\n"}, "Could not start. The reason is in the log."},
 		{"a program that is a folder", "nohello", change{manifest: "name = \"Fake game\"\nprogram = \"tools\"\n", folder: "tools"}, "Could not start. The reason is in the log."},
 		{"a program in the data folder", "nohello", change{manifest: "name = \"Fake game\"\nprogram = \"data/x.exe\"\n", folder: "data", file: "data/x.exe"}, "Could not start. The reason is in the log."},
-		{"not a program", "nohello", change{program: "this is not a program\n"}, "Could not start. Windows won't let Commander run the plugin's program."},
+		// A file that is not a program is not a refusal, on any system.
+		{"not a program", "nohello", change{program: "this is not a program\n"}, "Could not start. The reason is in the log."},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := fakeDir(t, c.mode, true)
@@ -303,10 +304,9 @@ func TestFailedSaysWhy(t *testing.T) {
 // Commander names, and one it cannot, which keeps StatusFailed.
 func TestStartCauses(t *testing.T) {
 	for err, want := range map[error]string{
-		&os.PathError{Op: "fork/exec", Path: "p.exe", Err: os.ErrNotExist}:   StatusNoProgram,
-		&exec.Error{Name: "p.exe", Err: exec.ErrNotFound}:                    StatusNoProgram,
-		&os.PathError{Op: "fork/exec", Path: "p.exe", Err: os.ErrPermission}: StatusRefused,
-		errors.New("the process cannot access the file"):                     "",
+		&os.PathError{Op: "fork/exec", Path: "p.exe", Err: os.ErrNotExist}: StatusNoProgram,
+		&exec.Error{Name: "p.exe", Err: exec.ErrNotFound}:                  StatusNoProgram,
+		errors.New("the process cannot access the file"):                   "",
 	} {
 		if got := startCause(err); got != want {
 			t.Errorf("%v: %q, want %q", err, got, want)

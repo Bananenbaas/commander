@@ -20,10 +20,23 @@ func hide(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow}
 }
 
-// badProgram reports whether err, from starting a program, says the file is
-// not a program Windows can run.
-func badProgram(err error) bool {
-	return errors.Is(err, windows.ERROR_BAD_EXE_FORMAT) || errors.Is(err, windows.ERROR_EXE_MACHINE_TYPE_MISMATCH)
+// refusedToRun reports whether err, from starting a program, says Windows
+// refused to run the file: access denied, blocked by a policy or by the
+// virus scanner, or elevation required. A file Windows cannot run, such as
+// one that is not a program, is not a refusal.
+func refusedToRun(err error) bool {
+	for _, e := range []windows.Errno{
+		windows.ERROR_ACCESS_DENIED,                         // 5
+		windows.ERROR_VIRUS_INFECTED,                        // 225
+		windows.ERROR_ELEVATION_REQUIRED,                    // 740
+		windows.ERROR_ACCESS_DISABLED_NO_SAFER_UI_BY_POLICY, // 786
+		windows.ERROR_ACCESS_DISABLED_BY_POLICY,             // 1260
+	} {
+		if errors.Is(err, e) {
+			return true
+		}
+	}
+	return false
 }
 
 // openHeld opens path for reading and shares it for reading only: while it
