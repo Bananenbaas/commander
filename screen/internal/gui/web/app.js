@@ -3147,8 +3147,10 @@
       b.tabIndex = on ? 0 : -1;
       if (t.problem) {
         // The sidebar's warning triangle, in its color; its words are the
-        // note's own, on hover and for a screen reader.
+        // note's own: on hover from the mark, which is hidden from a screen
+        // reader, and for a screen reader from the text after it, once.
         var mark = el("span", "nav-mark alert tab-mark");
+        mark.setAttribute("aria-hidden", "true");
         mark.appendChild(triangleMark("tab-" + name + "-" + t.id));
         mark.title = t.problem;
         b.appendChild(mark);

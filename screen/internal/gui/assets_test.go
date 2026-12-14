@@ -1617,7 +1617,7 @@ func TestSettingsTabShowsItsProblem(t *testing.T) {
 		"return { id: t.id, label: t.label, problem: problemIn(blocks[t.id]) };",
 		`var mark = el("span", "nav-mark alert tab-mark");`,
 		`mark.appendChild(triangleMark("tab-" + name + "-" + t.id));`,
-		"mark.title = t.problem;",
+		"mark.setAttribute(\"aria-hidden\", \"true\");\n        mark.appendChild(triangleMark(\"tab-\" + name + \"-\" + t.id));\n        mark.title = t.problem;",
 		`b.appendChild(el("span", "sr-only", " " + t.problem));`,
 		"if (line && c.contains(line)) {",
 		"if (found || !n || !n.error || !n.text) {",
