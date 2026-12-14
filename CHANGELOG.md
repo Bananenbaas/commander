@@ -476,9 +476,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   text color.
 
 ### Fixed
-- Lighting: after a save that needs a fix, the page scrolls to the first
-  line that says what to fix, so it no longer sits hidden under the save
-  bar.
+- After a save that did not go through, on every page with a save bar (the
+  KB7's tabs, the G703's tabs, the DisplayPad, game profiles), the page
+  scrolls to the first line that says what went wrong, so it no longer sits
+  hidden under the save bar. The last line of a page can always scroll clear
+  of the bar.
 - The keyboard's focus ring on a tab stands around the tab's name and no
   longer cuts its first and last letters.
 - Questions before a change, such as the one before a plugin is switched

@@ -1697,28 +1697,38 @@ func TestTabFocusRingOutside(t *testing.T) {
 	}
 }
 
-// TestLightingErrorClearOfTheSaveBar keeps a failed save's first error line
-// in view above the save bar: scrolled to, with a margin measured from the
-// bar, after the page is drawn.
-func TestLightingErrorClearOfTheSaveBar(t *testing.T) {
-	js := strings.ReplaceAll(page(t, "lighting.js"), "\r\n", "\n")
+// TestSaveErrorClearOfTheSaveBar keeps a failed save's first error line in
+// view above the save bar on every page, as all of them save through the bar:
+// scrolled to, with a margin measured from the bar, after the page is drawn.
+func TestSaveErrorClearOfTheSaveBar(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"      draw();\n      showStateItem();\n      showFirstErrorLine();\n    }",
-		`var line = node.querySelector(".note.error:not([hidden])");`,
-		`var bar = document.querySelector(".savebar:not([hidden])");`,
-		`cover = Math.max(0, Math.ceil(view - bar.getBoundingClientRect().top));`,
+		"      render();\n      if (failed) {\n        showErrorLine(failed.panel || failed.ed.node || main);\n      }",
+		`var line = within && within.querySelector ? within.querySelector(".note.error:not([hidden])") : null;`,
+		`var band = (getComputedStyle(saveBar).boxShadow.match(/-?[\d.]+px/g) || [])[3];`,
+		`cover = Math.max(0, Math.ceil(view - saveBar.getBoundingClientRect().top + (parseFloat(band) || 0)));`,
 		`line.style.scrollMarginBottom = cover + "px";`,
 		`line.scrollIntoView({ block: "nearest" });`,
 	} {
 		if !strings.Contains(js, want) {
-			t.Errorf("lighting.js lacks %s", want)
+			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	if strings.Contains(js, "list of key states") {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	if !strings.Contains(css, ".main > :not([hidden]):not(.savebar):has(~ .savebar:not([hidden])):not(:has(~ :not([hidden]):not(.savebar))) { margin-bottom: var(--s4); }") {
+		t.Error("app.css lacks the room between every page and the save bar")
+	}
+	if strings.Contains(css, "/* Room between the dock and the save bar") {
+		t.Error("app.css keeps a room of its own for one page")
+	}
+	light := page(t, "lighting.js")
+	if strings.Contains(light, "showFirstErrorLine") {
+		t.Error("lighting.js keeps a scroll of its own")
+	}
+	if strings.Contains(light, "list of key states") {
 		t.Error("lighting.js still calls status lights key states")
 	}
 }
-
 // TestLightingStageAndDock keeps the KB7's Lighting tab as built in step 2 of
 // docs/design/window-redesign.md: the tools, the stage and the dock in that
 // order, the advanced view in the dock's place, the texts of the design, and
@@ -2298,7 +2308,7 @@ func TestDockCardsAreAsHighAsTheirContent(t *testing.T) {
 		}
 	}
 	start := strings.Index(css, "/* One rule for the cards of the dock")
-	end := strings.Index(css, "/* Room between the dock and the save bar")
+	end := strings.Index(css, "/* A card of the dock: its heading")
 	if start < 0 || end < start {
 		t.Fatal("app.css lacks the rules of the dock's cards")
 	}

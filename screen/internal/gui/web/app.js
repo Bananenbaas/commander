@@ -2492,7 +2492,31 @@
         app.tab = failed.tab;
       }
       render();
+      if (failed) {
+        showErrorLine(failed.panel || failed.ed.node || main);
+      }
     });
+  }
+
+  // showErrorLine scrolls the first error line of the page that did not save
+  // into view, clear of the save bar: the line keeps a margin below it as high
+  // as the part of the window the bar and the band of the page's color around
+  // it cover, measured now, as the bar's height follows its text and the
+  // theme's font. It holds for every page with a save bar, as they all save
+  // through it.
+  function showErrorLine(within) {
+    var line = within && within.querySelector ? within.querySelector(".note.error:not([hidden])") : null;
+    if (!line || !line.scrollIntoView) {
+      return;
+    }
+    var cover = 0;
+    if (!saveBar.hidden) {
+      var view = window.innerHeight || document.documentElement.clientHeight;
+      var band = (getComputedStyle(saveBar).boxShadow.match(/-?[\d.]+px/g) || [])[3];
+      cover = Math.max(0, Math.ceil(view - saveBar.getBoundingClientRect().top + (parseFloat(band) || 0)));
+    }
+    line.style.scrollMarginBottom = cover + "px";
+    line.scrollIntoView({ block: "nearest" });
   }
 
   function discardAll() {

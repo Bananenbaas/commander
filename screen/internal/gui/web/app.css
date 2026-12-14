@@ -1088,6 +1088,12 @@ button.chip:hover { border-color: var(--text); color: var(--text); }
 .main { display: flex; flex-direction: column; }
 .main > * { flex: 0 0 auto; }
 .main > .savebar { margin-top: auto; }
+
+/* Room between the page and the save bar, on every page: the last block
+   shown before the bar ends above the band of the page's color around the
+   bar, so its last line can scroll clear of it. */
+.main > :not([hidden]):not(.savebar):has(~ .savebar:not([hidden])):not(:has(~ :not([hidden]):not(.savebar))) { margin-bottom: var(--s4); }
+
 .savebar[hidden] { display: none; }
 .savebar.asking { background: color-mix(in srgb, var(--accent) 18%, var(--bg-raised)); }
 
@@ -1415,11 +1421,6 @@ button.chip:hover { border-color: var(--text); color: var(--text); }
 
   .bdock > .bstepcard > .bsteps { flex: 0 0 auto; }
 }
-
-/* Room between the dock and the save bar, which lies on the page's
-   margin. */
-.main > .tabpanel:has(> .bedit):has(~ .savebar:not([hidden])),
-.main > .dpage:has(> .tabpanel > .bhost > .bedit):has(~ .savebar:not([hidden])) { margin-bottom: var(--s4); }
 
 /* A card of the dock: its heading, and in the selected button's card the
    words "Selected button" beside it. */
@@ -2060,10 +2061,6 @@ button.chip:hover { border-color: var(--text); color: var(--text); }
 
 .lwork { gap: var(--card-gap); }
 .lwork > .note { margin: 0; }
-
-/* Room between the dock and the save bar, which lies on the page's
-   margin. */
-.main > .tabpanel:has(> .ledit):has(~ .savebar:not([hidden])) { margin-bottom: var(--s4); }
 
 /* The tools: the situation on the left, the view on the right, the hint
    between them. */
@@ -2810,10 +2807,6 @@ button.chip:hover { border-color: var(--text); color: var(--text); }
 .mpwork > * { flex: 0 0 auto; }
 .mpwork > .note { margin: 0; }
 .mpedit > .mpstaged + .note:not(:empty) { margin-top: var(--s3); }
-
-/* Room between the dock and the save bar, which lies on the page's
-   margin. */
-.main > .mpedit:has(.mpwork):has(~ .savebar:not([hidden])) { margin-bottom: var(--s4); }
 
 /* The notice about a device's Windows service (service.js), the same on
    every device: one line of text on the left, the "?" and the switch on
