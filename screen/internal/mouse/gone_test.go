@@ -116,6 +116,89 @@ func TestSaveWhenTheMouseGoesWhileTheDefaultsAreRead(t *testing.T) {
 	}
 }
 
+// TestSaveWhenADefaultsReadGoesUnanswered: a read of the default settings
+// without an answer, after which the mouse answers again, is not a mouse
+// that is gone: the save fails as it always did, with the mouse read again,
+// and nothing is written.
+func TestSaveWhenADefaultsReadGoesUnanswered(t *testing.T) {
+	fm := measured(t)
+	twoProfiles(fm)
+	o := mousetest.Owner(t, fm)
+	e := readEdit(t, o)
+	e.Buttons[g703.ButtonBack] = scrollLock
+	onboard := onboardIndex(fm)
+	// Only the reads of sector 0002 go unanswered; reading the mouse again
+	// does not read it.
+	openWith(o, fm, func(req []byte) { fm.Silent = readOf(req, onboard, 2) })
+	out, err := o.Save(e)
+	if errors.Is(err, mouse.ErrNotFound) || !errors.Is(err, hidpp.ErrTimeout) {
+		t.Fatalf("error %v, want the timeout and not ErrNotFound", err)
+	}
+	if !out.Reading.Found {
+		t.Fatal("the mouse was not read again")
+	}
+	if w := fm.Writes(); len(w) != 0 {
+		t.Fatalf("%d write requests", len(w))
+	}
+	if _, err := os.Stat(filepath.Join(mouse.DefaultsDir(o.Dir), "defaults.toml")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("default settings saved: %v", err)
+	}
+	allClosed(t, fm)
+}
+
+// TestRestoreWhenASectorReadGoesUnanswered: a read during a restore without
+// an answer is a mouse that is not connected only when the mouse does not
+// answer again after it; a receiver pulled out always is.
+func TestRestoreWhenASectorReadGoesUnanswered(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		set      func(o *mouse.Owner, fm *hidpp.FakeMouse, onboard byte)
+		notFound bool
+	}{
+		{"it answers again", func(o *mouse.Owner, fm *hidpp.FakeMouse, onboard byte) {
+			first := true
+			openWith(o, fm, func(req []byte) {
+				fm.Silent = first && readOf(req, onboard, 1)
+				if fm.Silent {
+					first = false
+				}
+			})
+		}, false},
+		{"it stays silent", func(o *mouse.Owner, fm *hidpp.FakeMouse, onboard byte) {
+			openWith(o, fm, func(req []byte) {
+				if readOf(req, onboard, 1) {
+					fm.Silent = true
+				}
+			})
+		}, true},
+		{"receiver pulled", func(o *mouse.Owner, fm *hidpp.FakeMouse, onboard byte) {
+			pullWhen(o, fm, func(req []byte) bool { return readOf(req, onboard, 1) })
+		}, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			fm := measured(t)
+			o := mousetest.Owner(t, fm)
+			e := readEdit(t, o)
+			e.Buttons[g703.ButtonBack] = scrollLock
+			if _, err := o.Save(e); err != nil {
+				t.Fatal(err)
+			}
+			c.set(o, fm, onboardIndex(fm))
+			res, err := o.RestoreDefaults()
+			if err == nil || errors.Is(err, mouse.ErrNotFound) != c.notFound {
+				t.Fatalf("error %v, want ErrNotFound %v", err, c.notFound)
+			}
+			if res.Reading.Found == c.notFound {
+				t.Fatalf("found %v after the restore", res.Reading.Found)
+			}
+			if len(res.Written) != 0 || sum(fm.Sectors[1]) != hashScrollOnBack {
+				t.Fatalf("written %v; the sector is not the one saved", res.Written)
+			}
+			allClosed(t, fm)
+		})
+	}
+}
+
 // TestSaveWhenTheReceiverIsPulledDuringTheWrite: a receiver pulled out
 // while the sector is written, so that what it held before cannot be
 // written back either, is a mouse that is not connected.

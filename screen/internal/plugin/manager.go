@@ -747,10 +747,14 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 	man = readManifest(filepath.Dir(man.Dir), man.ID)
 	if man.Err != "" {
 		m.logf("plugin %s: %s", man.ID, man.Err)
-		if man.NoProgram {
+		switch {
+		case man.NoProgram:
 			return false, "", StatusNoProgram
+		case man.Unreadable:
+			return false, "", StatusBadManifest
 		}
-		return false, "", StatusBadManifest
+		// A program path Commander refuses: the log says which.
+		return false, "", ""
 	}
 	cmd := exec.Command(man.Program, man.Args...)
 	cmd.Dir = man.Dir
@@ -867,12 +871,14 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 
 // startCause is the status that says why a program could not be started
 // with err, where Commander knows it; "" for any other cause, such as a
-// file that another program has open.
+// file that another program has open or a file that is not a program.
+// StatusRefused is only for Windows refusing to run the file
+// (refusedToRun).
 func startCause(err error) string {
 	switch {
 	case errors.Is(err, fs.ErrNotExist) || errors.Is(err, exec.ErrNotFound):
 		return StatusNoProgram
-	case errors.Is(err, fs.ErrPermission) || badProgram(err):
+	case refusedToRun(err):
 		return StatusRefused
 	}
 	return ""

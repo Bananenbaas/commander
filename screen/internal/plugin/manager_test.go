@@ -232,8 +232,9 @@ func TestRestartRule(t *testing.T) {
 // StatusFailed (TestFingerprintFails).
 func TestFailedSaysWhy(t *testing.T) {
 	// manifest replaces the plugin's plugin.toml; program, when not "",
-	// replaces its program file with these bytes.
-	type change struct{ manifest, program string }
+	// replaces its program file with these bytes; folder, when not "", is
+	// made in the plugin's folder, and file, when not "", an empty file.
+	type change struct{ manifest, program, folder, file string }
 	for _, c := range []struct {
 		name, mode string
 		change     change
@@ -247,11 +248,26 @@ func TestFailedSaysWhy(t *testing.T) {
 		{"no program file", "nohello", change{manifest: "name = \"Fake game\"\nprogram = \"missing.exe\"\n"}, "Could not start. The plugin's program file is missing."},
 		{"plugin.toml broken", "nohello", change{manifest: "name = \n"}, "Could not start. Commander can't read the plugin's plugin.toml file."},
 		{"plugin.toml without a program", "nohello", change{manifest: "name = \"Fake game\"\n"}, "Could not start. Commander can't read the plugin's plugin.toml file."},
-		{"not a program", "nohello", change{program: "this is not a program\n"}, "Could not start. Windows won't let Commander run the plugin's program."},
+		// A program path Commander refuses keeps the sentence it had.
+		{"a program outside the folder", "nohello", change{manifest: "name = \"Fake game\"\nprogram = \"../other/x.exe\"\n"}, "Could not start. The reason is in the log."},
+		{"a program that is a folder", "nohello", change{manifest: "name = \"Fake game\"\nprogram = \"tools\"\n", folder: "tools"}, "Could not start. The reason is in the log."},
+		{"a program in the data folder", "nohello", change{manifest: "name = \"Fake game\"\nprogram = \"data/x.exe\"\n", folder: "data", file: "data/x.exe"}, "Could not start. The reason is in the log."},
+		// A file that is not a program is not a refusal, on any system.
+		{"not a program", "nohello", change{program: "this is not a program\n"}, "Could not start. The reason is in the log."},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := fakeDir(t, c.mode, true)
 			pdir := filepath.Join(dir, Folder, "fake")
+			if c.change.folder != "" {
+				if err := os.MkdirAll(filepath.Join(pdir, c.change.folder), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.change.file != "" {
+				if err := os.WriteFile(filepath.Join(pdir, filepath.FromSlash(c.change.file)), nil, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
 			if c.change.manifest != "" {
 				if err := os.WriteFile(filepath.Join(pdir, ManifestFile), []byte(c.change.manifest), 0o644); err != nil {
 					t.Fatal(err)
@@ -288,10 +304,9 @@ func TestFailedSaysWhy(t *testing.T) {
 // Commander names, and one it cannot, which keeps StatusFailed.
 func TestStartCauses(t *testing.T) {
 	for err, want := range map[error]string{
-		&os.PathError{Op: "fork/exec", Path: "p.exe", Err: os.ErrNotExist}:   StatusNoProgram,
-		&exec.Error{Name: "p.exe", Err: exec.ErrNotFound}:                    StatusNoProgram,
-		&os.PathError{Op: "fork/exec", Path: "p.exe", Err: os.ErrPermission}: StatusRefused,
-		errors.New("the process cannot access the file"):                     "",
+		&os.PathError{Op: "fork/exec", Path: "p.exe", Err: os.ErrNotExist}: StatusNoProgram,
+		&exec.Error{Name: "p.exe", Err: exec.ErrNotFound}:                  StatusNoProgram,
+		errors.New("the process cannot access the file"):                   "",
 	} {
 		if got := startCause(err); got != want {
 			t.Errorf("%v: %q, want %q", err, got, want)
@@ -442,6 +457,46 @@ func TestFind(t *testing.T) {
 	}
 	if none, err := Find(t.TempDir()); err != nil || none != nil {
 		t.Errorf("no folder: %v %v", none, err)
+	}
+}
+
+// TestManifestCauses: a plugin.toml that cannot be read or used as written
+// is Unreadable, a program it names that is not there is NoProgram, and a
+// program path Commander refuses is neither.
+func TestManifestCauses(t *testing.T) {
+	root := filepath.Join(t.TempDir(), Folder)
+	write := func(rel, text string) {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("broken/plugin.toml", "name = \n")
+	write("odd/plugin.toml", "program = \"p.exe\"\ncolor = 1\n")
+	write("noprog/plugin.toml", "name = \"x\"\n")
+	write("missing/plugin.toml", "program = \"p.exe\"\n")
+	write("away/plugin.toml", "program = \"../other/p.exe\"\n")
+	write("other/p.exe", "x")
+	write("folder/plugin.toml", "program = \"tools\"\n")
+	os.MkdirAll(filepath.Join(root, "folder", "tools"), 0o755)
+	write("indata/plugin.toml", "program = \"data/p.exe\"\n")
+	write("indata/data/p.exe", "x")
+	// A plugin.toml that is a folder cannot be read.
+	os.MkdirAll(filepath.Join(root, "unread", ManifestFile), 0o755)
+	for id, want := range map[string][2]bool{
+		"broken": {true, false}, "odd": {true, false}, "noprog": {true, false}, "unread": {true, false},
+		"missing": {false, true},
+		"away":    {false, false}, "folder": {false, false}, "indata": {false, false},
+	} {
+		m := readManifest(root, id)
+		if m.Err == "" || m.Unreadable != want[0] || m.NoProgram != want[1] {
+			t.Errorf("%s: %q unreadable %v no program %v, want %v", id, m.Err, m.Unreadable, m.NoProgram, want)
+		}
+	}
+	// A plugin's folder that is gone is not a program that is missing.
+	if _, err := inside(filepath.Join(root, "gone"), "p.exe"); err == nil || errors.As(err, new(notThere)) {
+		t.Errorf("folder gone: %v", err)
 	}
 }
 

@@ -78,7 +78,7 @@ func (o *Owner) restore() (Restored, error) {
 		sectors = append(sectors, n)
 	}
 	slices.Sort(sectors)
-	var rerr error
+	var rerr, readErr error
 	for _, n := range sectors {
 		want := snap.Sectors[n]
 		if n == 0 || g703.Check(want) != nil {
@@ -87,7 +87,10 @@ func (o *Owner) restore() (Restored, error) {
 		}
 		held, err := d.ReadSector(n, g703.SectorSize)
 		if err != nil {
-			rerr = fmt.Errorf("mouse: %w", notFound(err))
+			// Whether the mouse is gone is told by reading it again,
+			// below.
+			readErr = err
+			rerr = fmt.Errorf("mouse: %w", err)
 			break
 		}
 		if bytes.Equal(held, want) {
@@ -124,5 +127,8 @@ func (o *Owner) restore() (Restored, error) {
 		o.logf("mouse: mouse defaults restored (sectors %v)", res.Written)
 	}
 	res.Reading = o.fresh(c, ghub)
+	if readErr != nil {
+		rerr = fmt.Errorf("mouse: %w", missing(readErr, res.Reading.Found))
+	}
 	return res, rerr
 }
