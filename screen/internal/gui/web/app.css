@@ -655,6 +655,12 @@ button.chip:hover { border-color: var(--text); color: var(--text); }
   color: var(--accent-ink);
 }
 
+/* A selected chip keeps its accent edge and its ink under the pointer. */
+button.chip[aria-pressed="true"]:hover {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
 /* The profile on the keyboard now: a dot in front of its name. */
 .chip.live::before {
   content: "";

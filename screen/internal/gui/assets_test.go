@@ -1705,6 +1705,19 @@ func TestControlEdgesReach3To1(t *testing.T) {
 	}
 }
 
+// TestSelectedControlKeepsItsEdgeOnHover keeps the accent edge of a selected
+// chip while the pointer is over it: the hover edge is for the others.
+func TestSelectedControlKeepsItsEdgeOnHover(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	want := "button.chip[aria-pressed=\"true\"]:hover {\n  border-color: var(--accent);\n  color: var(--accent-ink);\n}"
+	if !strings.Contains(css, want) {
+		t.Errorf("app.css lacks %s", want)
+	}
+	if strings.Index(css, want) < strings.Index(css, "button.chip:hover {") {
+		t.Error("app.css: the selected chip's hover rule comes before the chip's own")
+	}
+}
+
 // TestTabFocusRingOutside keeps the tabs' focus ring outside the label, so
 // it cuts no letter of the first or the last tab.
 func TestTabFocusRingOutside(t *testing.T) {
