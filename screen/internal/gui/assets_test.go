@@ -1718,6 +1718,18 @@ func TestSelectedControlKeepsItsEdgeOnHover(t *testing.T) {
 	}
 }
 
+// TestDisabledControlEdgeStaysOnHover keeps the edge of a disabled field,
+// swatch or color box at rest while the pointer is over it.
+func TestDisabledControlEdgeStaysOnHover(t *testing.T) {
+	css := page(t, "app.css")
+	for _, sel := range []string{".binput", ".bswatch", ".bany input", ".lcolor"} {
+		want := sel + ":disabled:hover { border-color: var(--text-muted); }"
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+}
+
 // TestTabFocusRingOutside keeps the tabs' focus ring outside the label, so
 // it cuts no letter of the first or the last tab.
 func TestTabFocusRingOutside(t *testing.T) {

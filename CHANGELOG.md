@@ -499,7 +499,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The edges of buttons, fields, switches, choices, color boxes and the
   KB7's places and key caps are drawn in the muted text color, so they stand
   out from the page at 3:1 or more in both themes. On hover they take the
-  text color, except a selected one, which keeps its accent edge.
+  text color, except a selected one, which keeps its accent edge, and a
+  disabled one, whose edge does not change.
 
 ### Fixed
 - After a save that did not go through, on every page with a save bar (the

@@ -1609,6 +1609,7 @@ button.chip[aria-pressed="true"]:hover {
 }
 
 .binput:hover { border-color: var(--text); }
+.binput:disabled:hover { border-color: var(--text-muted); }
 #bp-title { width: 100%; }
 .binput.bwide { flex: 1 1 160px; min-width: 0; }
 .binput.bms { width: 96px; }
@@ -1727,6 +1728,7 @@ button.chip[aria-pressed="true"]:hover {
 }
 
 .bswatch:hover { border-color: var(--text); }
+.bswatch:disabled:hover { border-color: var(--text-muted); }
 
 .bswatch[aria-pressed="true"],
 .bany.on input {
@@ -1753,6 +1755,7 @@ button.chip[aria-pressed="true"]:hover {
 }
 
 .bany input:hover { border-color: var(--text); }
+.bany input:disabled:hover { border-color: var(--text-muted); }
 
 /* Steps: a numbered list, each a sentence with its value, as rows like
    the Lighting tab's. The selected step shows Up, Down and Remove. The
@@ -2396,6 +2399,7 @@ button.chip[aria-pressed="true"]:hover {
 }
 
 .lcolor:hover { border-color: var(--text); }
+.lcolor:disabled:hover { border-color: var(--text-muted); }
 
 .lcolor-list {
   display: flex;
