@@ -2498,6 +2498,23 @@
     });
   }
 
+  // firstShownError is the first error line inside within that is shown, as
+  // one in a hidden panel has no place to scroll to: the first one in the
+  // page's open tab panel if there is one, else the first one anywhere.
+  function firstShownError(within) {
+    if (!within || !within.querySelectorAll) {
+      return null;
+    }
+    var shown = Array.prototype.filter.call(within.querySelectorAll(".note.error:not([hidden])"), function (n) {
+      return n.getClientRects().length > 0;
+    });
+    var panel = within.querySelector('[role="tabpanel"]:not([hidden])') || (within.closest ? within.closest('[role="tabpanel"]') : null);
+    var inPanel = panel ? shown.filter(function (n) {
+      return panel.contains(n);
+    }) : [];
+    return inPanel[0] || shown[0] || null;
+  }
+
   // showErrorLine scrolls the first error line of the page that did not save
   // into view, clear of the save bar: the line keeps a margin below it as high
   // as the part of the window the bar and the band of the page's color around
@@ -2505,7 +2522,7 @@
   // theme's font. It holds for every page with a save bar, as they all save
   // through it.
   function showErrorLine(within) {
-    var line = within && within.querySelector ? within.querySelector(".note.error:not([hidden])") : null;
+    var line = firstShownError(within);
     if (!line || !line.scrollIntoView) {
       return;
     }

@@ -1746,7 +1746,10 @@ func TestSaveErrorClearOfTheSaveBar(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
 		"      render();\n      if (failed) {\n        showErrorLine(failed.panel || failed.ed.node || main);\n      }",
-		`var line = within && within.querySelector ? within.querySelector(".note.error:not([hidden])") : null;`,
+		`var line = firstShownError(within);`,
+		`within.querySelectorAll(".note.error:not([hidden])")`,
+		`return n.getClientRects().length > 0;`,
+		`return inPanel[0] || shown[0] || null;`,
 		`var band = (getComputedStyle(saveBar).boxShadow.match(/-?[\d.]+px/g) || [])[3];`,
 		`cover = Math.max(0, Math.ceil(view - saveBar.getBoundingClientRect().top + (parseFloat(band) || 0)));`,
 		`line.style.scrollMarginBottom = cover + "px";`,
