@@ -470,6 +470,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Settings: a tab with a setting that could not be saved shows the warning
   triangle after its name, so the failure is seen from the other tabs too.
   Pointing at the triangle shows the error. It goes once the error does.
+- The edges of buttons, fields, switches, choices, color boxes and the
+  KB7's places and key caps are drawn in the muted text color, so they stand
+  out from the page at 3:1 or more in both themes. On hover they take the
+  text color.
 
 ### Fixed
 - Lighting: after a save that needs a fix, the page scrolls to the first

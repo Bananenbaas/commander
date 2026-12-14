@@ -701,7 +701,7 @@ func TestDangerButtonHover(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, want := range []string{
 		`.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover { color: var(--bg); }`,
-		`.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover::before { background: var(--bad-text); }`,
+		".btn.danger:not([aria-disabled=\"true\"]):not([aria-busy=\"true\"]):hover::before,\n.btn.danger:not([aria-disabled=\"true\"]):not([aria-busy=\"true\"]):hover::after { background: var(--bad-text); }",
 		".bsmall.danger:hover { border-color: transparent; color: var(--text); }",
 		`.bsmall.danger[aria-disabled="true"]:hover { border-color: transparent; color: var(--bad-text); }`,
 	} {
@@ -1651,6 +1651,40 @@ func TestRemoveStatusLightSaysWhatOnHover(t *testing.T) {
 	want := "    removeStateBtn.setAttribute(\"aria-label\", \"Remove this status light\");\n    removeStateBtn.title = \"Remove this status light\";"
 	if !strings.Contains(js, want) {
 		t.Errorf("lighting.js lacks %s", want)
+	}
+}
+
+// TestControlEdgesReach3To1 keeps the edge of every control and state mark
+// at the muted text color at rest (3:1 in both themes, as measured), and the
+// text color on hover where the control has one.
+func TestControlEdgesReach3To1(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		"  padding: 0 14px;\n  border: 1px solid var(--text-muted);",
+		"button.chip:hover { border-color: var(--text); color: var(--text); }",
+		"  height: 24px;\n  border: 1px solid var(--text-muted);\n  border-radius: 12px;",
+		".toggle:hover .track { border-color: var(--text); }",
+		"  flex-wrap: wrap;\n  border: 1px solid var(--text-muted);",
+		".seg button + button { border-left: 1px solid var(--text-muted); }",
+		".btn::before {\n  inset: 0;\n  background: var(--text-muted);",
+		".btn::after {\n  inset: 1px;\n  background: var(--line);",
+		".btn:hover::before { background: var(--text); }",
+		"  aspect-ratio: 142 / 148;\n  border: 1px solid var(--text-muted);",
+		".binput:hover { border-color: var(--text); }",
+		".bswatch:hover { border-color: var(--text); }",
+		".bany input:hover { border-color: var(--text); }",
+		".bstep:hover { border-color: var(--text); }",
+		".bstep-help:hover > .bstep-q { border-color: var(--text); color: var(--text); }",
+		".bcap::before { inset: 0; background: var(--text-muted); }",
+		"  padding-right: var(--s2);\n  border: 1px solid var(--text-muted);",
+		"  height: 10px;\n  border: 1px solid var(--text-muted);\n  border-radius: 50%;",
+		".ltile:hover { border-color: var(--text); color: var(--text); }",
+		".lcolor:hover { border-color: var(--text); }",
+		".lstate-item:hover { border-color: var(--text); }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
 	}
 }
 
