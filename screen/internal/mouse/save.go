@@ -206,7 +206,8 @@ func (o *Owner) save(e Edit) (Outcome, error) {
 		saved = err == nil
 	}
 	if err != nil {
-		return refuse(fmt.Errorf("mouse: the default settings could not be saved, nothing was written: %w", err))
+		out := Outcome{Reading: o.fresh(c, ghub)}
+		return out, fmt.Errorf("mouse: the default settings could not be saved, nothing was written: %w", missing(err, out.Reading.Found))
 	}
 
 	werr := writeChecked(d, e.Sector, next)
@@ -239,9 +240,9 @@ func (o *Owner) save(e Edit) (Outcome, error) {
 	}
 	out := Outcome{DefaultsSaved: saved, Reading: o.fresh(c, ghub)}
 	if rerr != nil {
-		// When the mouse stopped answering, or its receiver was pulled out,
-		// it is not connected.
-		return out, fmt.Errorf("%w (%v), and writing back what it held before failed too: %w", ErrReadBack, werr, notFound(rerr))
+		// When the receiver was pulled out, or the mouse stopped answering
+		// and is not found again, it is not connected.
+		return out, fmt.Errorf("%w (%v), and writing back what it held before failed too: %w", ErrReadBack, werr, missing(rerr, out.Reading.Found))
 	}
 	o.logf("mouse: sector %04x: the read back differs; what it held before was written back", e.Sector)
 	if serr != nil {
@@ -260,8 +261,9 @@ func (o *Owner) saveDefaults(d *hidpp.Device, directory []byte, entries []g703.E
 		}
 		b, err := d.ReadSector(en.Sector, g703.SectorSize)
 		if err != nil {
-			// A mouse that stops answering here is not connected.
-			return notFound(err)
+			// Whether the mouse is gone is told by reading it again
+			// (missing).
+			return err
 		}
 		s.Sectors[en.Sector] = b
 	}

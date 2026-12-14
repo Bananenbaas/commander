@@ -150,6 +150,18 @@ func notFound(err error) error {
 	return err
 }
 
+// missing is notFound for an error in the middle of a save or a restore,
+// after which the mouse was read again (found): a receiver pulled out
+// means the mouse is gone, but a request without an answer only when the
+// mouse is not found again after it. A mouse that answers again keeps err
+// as it is.
+func missing(err error, found bool) error {
+	if errors.Is(err, device.ErrDisconnected) || !found {
+		return notFound(err)
+	}
+	return err
+}
+
 // conn is an open connection to the supported mouse.
 type conn struct {
 	d        *hidpp.Device
