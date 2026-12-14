@@ -14,6 +14,9 @@
   // The texts name the DisplayPad by the name it has now, through the
   // window's naming functions (api.names), which create takes.
   var names = null;
+  // The window's sentence for a device that isn't responding (noAnswerText
+  // in app.js, api.noAnswer), which create takes.
+  var noAnswer = null;
 
   function the() {
     return names.inSentence(DEVICE);
@@ -33,8 +36,10 @@
     return names.bare(DEVICE) + " not connected.";
   }
 
+  // The DisplayPad's loop marks the pictures failed only when the DisplayPad
+  // did not answer, so the reason is always that it isn't responding.
   function picturesFailed() {
-    return "Could not send the pictures to " + the() + ". The reason is in the log.";
+    return "Could not send the pictures to " + the() + ". " + noAnswer(DEVICE);
   }
 
   function savedLater() {
@@ -86,6 +91,7 @@
   function create(api) {
     var el = api.el;
     names = api.names;
+    noAnswer = api.noAnswer;
 
     var pg = {
       tab: "buttons",

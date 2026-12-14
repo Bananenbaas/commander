@@ -139,6 +139,42 @@ menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it
 back in." shows only when the KB7 isn't responding or the error is another
 one; not when it isn't connected or more than one is.
 
+Where Commander knows the cause of another failure, the reason follows the
+lead in the same way, one sentence per cause, from one place in the code
+(2026-12-14). Any other cause keeps "The reason is in the log." as the
+reason, and the raw error goes to the log. A low-level package returns a
+typed error or a sentinel, and the layer above words it (`errors.Is` and
+`errors.As`, never the text of an error):
+
+- A device's switch or name, when the settings file is the cause: "Could not
+  switch off the G703. Commander can't save its settings.", "Could not
+  switch on My board. Commander can't read its settings.", and for a rename
+  "Could not save. Commander can't save its settings." (the window puts
+  "Could not save." in front). The sentence names no device.
+- The G703, with the device's name ("The G703 ...", "My board ..."):
+  - "Could not save. Commander can't store the G703's default settings.
+    Nothing has been changed." (the first save could not keep the default
+    settings, so it wrote nothing to the mouse)
+  - "Could not save. The G703 did not accept the changes. Nothing has been
+    changed."
+  - "The changes are saved on the G703, but the G703 isn't using them."
+    (no lead: the changes did reach the mouse)
+  - "G703 not connected. Switch it on, or plug in its receiver." (also when
+    the receiver was pulled out while Commander read or wrote the mouse)
+  - "Could not restore the default settings. Commander can't read the G703's
+    saved default settings."
+  - "The default settings are saved on the G703, but the G703 isn't using
+    them." (no lead, as above)
+- The DisplayPad: "Could not send the pictures to the DisplayPad. The
+  DisplayPad isn't responding." ("... to My pad. My pad isn't responding.")
+- A plugin, in Settings, after "Could not start.":
+  - "The plugin's program file is missing."
+  - "Commander can't read the plugin's plugin.toml file."
+  - "Windows won't let Commander run the plugin's program."
+  - "The plugin's program quit before it finished starting."
+  - "The plugin is made for another version of Commander."
+  - "The plugin's program sent a message Commander can't read."
+
 After a save that left the KB7 in upload mode, the error says what
 happened and no more, and the advice "Unplug the KB7 and plug it back in."
 ("Unplug My board and plug it back in.") stands once: under the error in

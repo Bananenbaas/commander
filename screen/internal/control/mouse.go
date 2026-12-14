@@ -13,6 +13,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/g703"
+	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
 
@@ -32,22 +33,36 @@ func mouseRefusals(n module.DeviceName) map[string]string {
 		"value":      "Could not save. " + n.AtStart() + " can't store this setting.",
 		"readBack":   "Could not save. " + n.AtStart() + " did not accept the changes. Nothing has been changed.",
 		"noDefaults": "Commander saves the default settings the first time it saves to " + n.InSentence() + ".",
-		"failed":     "Could not save. The reason is in the log.",
+		// The files of the default settings could not be written, so the
+		// first save wrote nothing to the mouse.
+		"defaultsNotSaved": "Could not save. Commander can't store " + n.Possessive() + " default settings. Nothing has been changed.",
+		// The save reached the mouse, so this has no "Could not save." in
+		// front.
+		"notLoaded": "The changes are saved on " + n.InSentence() + ", but " + n.InSentence() + " isn't using them.",
+		"failed":    "Could not save. The reason is in the log.",
 	}
 }
 
 // restoreRefusals replace the texts of mouseRefusals that speak of a save,
-// for a restore.
+// for a restore, and add the restore's own.
 func restoreRefusals(n module.DeviceName) map[string]string {
 	return map[string]string{
-		"readBack": "Could not restore the default settings. " + n.AtStart() + " did not accept the changes.",
-		"failed":   "Could not restore the default settings. The reason is in the log.",
+		"readBack":           "Could not restore the default settings. " + n.AtStart() + " did not accept the changes.",
+		"defaultsUnreadable": "Could not restore the default settings. Commander can't read " + n.Possessive() + " saved default settings.",
+		// The restore reached the mouse, so this has no "Could not restore
+		// the default settings." in front.
+		"notLoaded": "The default settings are saved on " + n.InSentence() + ", but " + n.InSentence() + " isn't using them.",
+		"failed":    "Could not restore the default settings. The reason is in the log.",
 	}
 }
 
-// refusalCode is the code of a refusal of the mouse for err.
+// refusalCode is the code of a refusal of the mouse for err. ErrNotLoaded
+// comes first: the mouse holds what was written even when it went away at
+// the select.
 func refusalCode(err error) string {
 	switch {
+	case errors.Is(err, mouse.ErrNotLoaded):
+		return "notLoaded"
 	case errors.Is(err, mouse.ErrNotFound):
 		return "notFound"
 	case errors.Is(err, mouse.ErrGHub):
@@ -64,8 +79,25 @@ func refusalCode(err error) string {
 		return "readBack"
 	case errors.Is(err, mouse.ErrNoDefaults):
 		return "noDefaults"
+	case errors.Is(err, mouse.ErrDefaultsNotSaved):
+		return "defaultsNotSaved"
+	case errors.Is(err, mouse.ErrDefaultsUnreadable):
+		return "defaultsUnreadable"
 	}
 	return "failed"
+}
+
+// saveRefusalCode is refusalCode for a save: there an error report of the
+// mouse that no other code covers came before anything was written (every
+// write that fails is ErrReadBack, a select that fails ErrNotLoaded), so the
+// mouse did not accept the changes and nothing has been changed.
+func saveRefusalCode(err error) string {
+	code := refusalCode(err)
+	var he *hidpp.Error
+	if code == "failed" && errors.As(err, &he) {
+		return "readBack"
+	}
+	return code
 }
 
 // errValue is a profile from the window with a value the mouse cannot
@@ -508,7 +540,11 @@ func (s *Service) mouseCall(args json.RawMessage) (any, error) {
 // when not nil, replaces some of mouseRefusals for the call. The mouse is
 // named as it is named now.
 func (s *Service) refusal(call string, err error, texts func(module.DeviceName) map[string]string, m *mouseOut) map[string]any {
-	code := refusalCode(err)
+	return s.refusalOf(call, refusalCode(err), texts, m)
+}
+
+// refusalOf is refusal for the code of a refusal.
+func (s *Service) refusalOf(call, code string, texts func(module.DeviceName) map[string]string, m *mouseOut) map[string]any {
 	n := s.deviceNaming(mouse.ID, mouseProduct)
 	text := mouseRefusals(n)[code]
 	if texts != nil {
@@ -549,7 +585,7 @@ func (s *Service) saveMouse(args json.RawMessage) (any, error) {
 	}
 	out, err := mo.Save(e)
 	if err != nil {
-		return s.refusal("saveMouse", err, nil, s.after(mo, out.Reading)), nil
+		return s.refusalOf("saveMouse", saveRefusalCode(err), nil, s.after(mo, out.Reading)), nil
 	}
 	return map[string]any{"ok": true, "written": out.Written, "defaultsSaved": out.DefaultsSaved, "mouse": s.after(mo, out.Reading)}, nil
 }

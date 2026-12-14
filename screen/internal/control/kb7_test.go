@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/Bananenbaas/commander/screen/internal/access"
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/apply"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
@@ -594,10 +595,10 @@ func TestTheKB7IsTheFirstModule(t *testing.T) {
 	if !reflect.DeepEqual(mods[0], want) {
 		t.Fatalf("modules[0] %v", mods[0])
 	}
-	if got := switchFailedText(false, kb7ProductName); got != "Could not switch off the KB7. The reason is in the log." {
+	if got := switchFailedText(false, kb7ProductName, os.ErrPermission); got != "Could not switch off the KB7. The reason is in the log." {
 		t.Errorf("off: %q", got)
 	}
-	if got := switchFailedText(true, kb7ProductName); got != "Could not switch on the KB7. The reason is in the log." {
+	if got := switchFailedText(true, kb7ProductName, &appdata.SettingsError{Err: os.ErrPermission}); got != "Could not switch on the KB7. Commander can't save its settings." {
 		t.Errorf("on: %q", got)
 	}
 }

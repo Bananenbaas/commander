@@ -28,6 +28,10 @@ import (
 //     It ends when its input is closed.
 //   - "crash": its hello, then it exits with 1.
 //   - "nohello": exits with 1 at once.
+//   - "quit": exits with 0 at once.
+//   - "oldproto": a hello of protocol 99, "garbage": a line that is not
+//     JSON, "longline": a line over MaxLine; each then reads one line and
+//     exits with 0.
 //   - "noisy": its hello, 10000 lines on standard error, then it exits with 0.
 //   - "deaf": its hello, then it never ends by itself.
 const fakeEnv = "COMMANDER_FAKE_PLUGIN"
@@ -61,6 +65,23 @@ func fakePlugin(args []string) int {
 	switch mode {
 	case "nohello":
 		return 1
+	case "quit":
+		return 0
+	case "oldproto":
+		say(out, map[string]any{"hello": map[string]any{"protocol": 99}})
+		out.Flush()
+		bufio.NewScanner(os.Stdin).Scan()
+		return 0
+	case "garbage":
+		fmt.Fprintln(out, "this is not JSON")
+		out.Flush()
+		bufio.NewScanner(os.Stdin).Scan()
+		return 0
+	case "longline":
+		fmt.Fprintf(out, "{\"log\": \"%s\"}\n", strings.Repeat("x", MaxLine))
+		out.Flush()
+		bufio.NewScanner(os.Stdin).Scan()
+		return 0
 	case "crash":
 		say(out, hello)
 		out.Flush()

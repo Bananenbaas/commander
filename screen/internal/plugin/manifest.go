@@ -45,6 +45,13 @@ type Manifest struct {
 	// Err says why the plugin cannot be started, such as a plugin.toml
 	// that cannot be read; "" when it can.
 	Err string
+	// Unreadable says that Err is a plugin.toml that cannot be read or
+	// whose content is not valid; NoProgram that Err is a program that
+	// plugin.toml names and the folder does not have. Neither is set for
+	// a program path that Commander refuses, such as one outside the
+	// plugin's folder.
+	Unreadable bool
+	NoProgram  bool
 }
 
 type rawManifest struct {
@@ -86,12 +93,14 @@ func readManifest(root, id string) Manifest {
 	data, err := os.ReadFile(filepath.Join(m.Dir, ManifestFile))
 	if err != nil {
 		m.Err = fmt.Sprintf("%s cannot be read: %v", ManifestFile, err)
+		m.Unreadable = true
 		return m
 	}
 	var raw rawManifest
 	md, err := toml.Decode(string(data), &raw)
 	if err != nil {
 		m.Err = fmt.Sprintf("%s: %v", ManifestFile, err)
+		m.Unreadable = true
 		return m
 	}
 	if un := md.Undecoded(); len(un) > 0 {
@@ -100,6 +109,7 @@ func readManifest(root, id string) Manifest {
 			keys[i] = k.String()
 		}
 		m.Err = fmt.Sprintf("%s: unknown key(s): %s", ManifestFile, strings.Join(keys, ", "))
+		m.Unreadable = true
 		return m
 	}
 	if n := cleanText(raw.Name, maxName); n != "" {
@@ -108,11 +118,14 @@ func readManifest(root, id string) Manifest {
 	m.Args = raw.Args
 	if raw.Program == "" {
 		m.Err = ManifestFile + ": program is required"
+		m.Unreadable = true
 		return m
 	}
 	p, err := inside(m.Dir, raw.Program)
 	if err != nil {
 		m.Err = fmt.Sprintf("%s: program: %v", ManifestFile, err)
+		var nt notThere
+		m.NoProgram = errors.As(err, &nt)
 		return m
 	}
 	if inData(m.Dir, p) {
@@ -179,6 +192,9 @@ func inside(dir, rel string) (string, error) {
 		return "", err
 	}
 	real, err := filepath.EvalSymlinks(p)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", notThere(shortPath(rel))
+	}
 	if err != nil {
 		return "", fmt.Errorf("%q does not exist", shortPath(rel))
 	}
@@ -191,6 +207,12 @@ func inside(dir, rel string) (string, error) {
 	}
 	return p, nil
 }
+
+// notThere is inside's error for a program path that does not exist in a
+// plugin's folder that does; a folder that is gone is another error.
+type notThere string
+
+func (e notThere) Error() string { return fmt.Sprintf("%q does not exist", string(e)) }
 
 // within reports whether p is dir or lies under it.
 func within(dir, p string) bool {

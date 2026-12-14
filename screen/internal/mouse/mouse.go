@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/g703"
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
@@ -35,6 +36,15 @@ var (
 	ErrNotOffered = errors.New("mouse: the mouse does not offer that value")
 	ErrNoDefaults = errors.New("mouse: no mouse defaults")
 	ErrReadBack   = errors.New("mouse: the mouse did not take the change")
+	// ErrDefaultsNotSaved: the files of the mouse defaults could not be
+	// written, so a first save wrote nothing to the mouse.
+	ErrDefaultsNotSaved = errors.New("mouse: the files of the mouse defaults could not be written")
+	// ErrDefaultsUnreadable: the saved mouse defaults are there but cannot
+	// be read or are not whole.
+	ErrDefaultsUnreadable = errors.New("mouse: the saved mouse defaults cannot be read")
+	// ErrNotLoaded: what was written is in the mouse, but the mouse did not
+	// take its profile when it was selected.
+	ErrNotLoaded = errors.New("mouse: the mouse did not load its profile")
 )
 
 // Owner is Commander's G703.
@@ -122,9 +132,10 @@ func (o *Owner) ghubRunning() bool {
 }
 
 // gone reports whether err means that the mouse cannot be reached: no
-// answer, or the receiver answering for it.
+// answer, the receiver answering for it, or the receiver (or the mouse on
+// its cable) pulled out while Commander talked to it.
 func gone(err error) bool {
-	if errors.Is(err, hidpp.ErrTimeout) {
+	if errors.Is(err, hidpp.ErrTimeout) || errors.Is(err, device.ErrDisconnected) {
 		return true
 	}
 	var he *hidpp.Error
@@ -135,6 +146,18 @@ func gone(err error) bool {
 func notFound(err error) error {
 	if err != nil && gone(err) {
 		return fmt.Errorf("%w: %v", ErrNotFound, err)
+	}
+	return err
+}
+
+// missing is notFound for an error in the middle of a save or a restore,
+// after which the mouse was read again (found): a receiver pulled out
+// means the mouse is gone, but a request without an answer only when the
+// mouse is not found again after it. A mouse that answers again keeps err
+// as it is.
+func missing(err error, found bool) error {
+	if errors.Is(err, device.ErrDisconnected) || !found {
+		return notFound(err)
 	}
 	return err
 }

@@ -3,6 +3,7 @@
 package plugin
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"syscall"
@@ -17,6 +18,25 @@ const createNoWindow = 0x08000000
 // hide starts the program without a window.
 func hide(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow}
+}
+
+// refusedToRun reports whether err, from starting a program, says Windows
+// refused to run the file: access denied, blocked by a policy or by the
+// virus scanner, or elevation required. A file Windows cannot run, such as
+// one that is not a program, is not a refusal.
+func refusedToRun(err error) bool {
+	for _, e := range []windows.Errno{
+		windows.ERROR_ACCESS_DENIED,                         // 5
+		windows.ERROR_VIRUS_INFECTED,                        // 225
+		windows.ERROR_ELEVATION_REQUIRED,                    // 740
+		windows.ERROR_ACCESS_DISABLED_NO_SAFER_UI_BY_POLICY, // 786
+		windows.ERROR_ACCESS_DISABLED_BY_POLICY,             // 1260
+	} {
+		if errors.Is(err, e) {
+			return true
+		}
+	}
+	return false
 }
 
 // openHeld opens path for reading and shares it for reading only: while it

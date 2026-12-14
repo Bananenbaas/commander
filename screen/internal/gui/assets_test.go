@@ -1229,6 +1229,16 @@ func TestMousePageOtherTexts(t *testing.T) {
 		`return The() + " was changed outside Commander since you opened it. Its current settings are shown.";`,
 		`return "Could not save. " + The() + " did not accept the changes. Nothing has been changed.";`,
 		`return "Commander saves the default settings the first time it saves to " + the() + ".";`,
+		// The causes Commander names for a save or a restore that failed
+		// (control.mouseRefusals and restoreRefusals say the same).
+		`return "Could not save. Commander can't store " + names.possessive(DEVICE) + " default settings. Nothing has been changed.";`,
+		`return "The changes are saved on " + the() + ", but " + the() + " isn't using them.";`,
+		`return "The default settings are saved on " + the() + ", but " + the() + " isn't using them.";`,
+		`return "Could not restore the default settings. Commander can't read " + names.possessive(DEVICE) + " saved default settings.";`,
+		// refusalLine, by the codes of control.refusalCode.
+		`case "defaultsNotSaved":`, `return defaultsNotSaved();`,
+		`case "defaultsUnreadable":`, `return defaultsUnreadable();`,
+		`case "notLoaded":`, `return lead === LEAD_RESTORE ? restoreNotLoaded() : notLoaded();`,
 		`return "Restore the default settings of " + the() + "?";`,
 		`return The() + " has been restored to its default settings.";`,
 		`return "Could not read " + the();`,

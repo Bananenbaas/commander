@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/module"
@@ -135,15 +136,40 @@ func (s *Service) modules() []moduleInfo {
 	return out
 }
 
-// switchFailedText answers a switch that could not be saved, with the
-// device named as n: "Could not switch off the G703. The reason is in the
-// log.", or "Could not switch off My mouse. ..." for a name the user gave.
-func switchFailedText(on bool, n module.DeviceName) string {
+// The reasons a device's switch or name could not be saved, after the lead
+// ("Could not switch off the G703.", "Could not save."): the settings file
+// could not be saved, could not be read, or, for a cause Commander cannot
+// name, the log has it.
+const (
+	settingsNotSavedText = "Commander can't save its settings."
+	settingsNotReadText  = "Commander can't read its settings."
+	reasonInLogText      = "The reason is in the log."
+)
+
+// settingsReason is the sentence that says why err kept the settings from
+// being saved: an *appdata.SettingsError says whether the file could not be
+// read or not be saved; any other error is in the log.
+func settingsReason(err error) string {
+	var se *appdata.SettingsError
+	if !errors.As(err, &se) {
+		return reasonInLogText
+	}
+	if se.Read {
+		return settingsNotReadText
+	}
+	return settingsNotSavedText
+}
+
+// switchFailedText answers a switch that could not be saved because of
+// err, with the device named as n: "Could not switch off the G703.
+// Commander can't save its settings.", or "Could not switch off My mouse.
+// ..." for a name the user gave (settingsReason).
+func switchFailedText(on bool, n module.DeviceName, err error) string {
 	verb := "off"
 	if on {
 		verb = "on"
 	}
-	return "Could not switch " + verb + " " + n.InSentence() + ". The reason is in the log."
+	return "Could not switch " + verb + " " + n.InSentence() + ". " + settingsReason(err)
 }
 
 // setDevice switches a device module on or off, {id, on}: saved in the
@@ -172,7 +198,7 @@ func (s *Service) setDevice(args json.RawMessage) (any, error) {
 	}
 	if err := s.d.Modules.SetOn(module.ID(a.ID), *a.On, module.StopWait); err != nil {
 		s.logf("control: setDevice %s on=%v: %v", a.ID, *a.On, err)
-		return map[string]any{"ok": false, "error": switchFailedText(*a.On, s.deviceNaming(a.ID, product)), "modules": s.modules()}, nil
+		return map[string]any{"ok": false, "error": switchFailedText(*a.On, s.deviceNaming(a.ID, product), err), "modules": s.modules()}, nil
 	}
 	if *a.On {
 		s.logf("%s switched on", product)
@@ -213,7 +239,8 @@ func (s *Service) renameDevice(args json.RawMessage) (any, error) {
 		if errors.Is(err, module.ErrName) {
 			return nil, fmt.Errorf("renameDevice: %w", err)
 		}
-		return nil, errors.New("renameDevice: The reason is in the log.")
+		// The window puts "Could not save." in front.
+		return nil, errors.New("renameDevice: " + settingsReason(err))
 	}
 	s.logf("%s named %q", s.productOf(module.ID(a.ID)), s.d.Modules.Name(module.ID(a.ID)))
 	s.queueState()
