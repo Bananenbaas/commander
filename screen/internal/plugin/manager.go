@@ -747,10 +747,14 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 	man = readManifest(filepath.Dir(man.Dir), man.ID)
 	if man.Err != "" {
 		m.logf("plugin %s: %s", man.ID, man.Err)
-		if man.NoProgram {
+		switch {
+		case man.NoProgram:
 			return false, "", StatusNoProgram
+		case man.Unreadable:
+			return false, "", StatusBadManifest
 		}
-		return false, "", StatusBadManifest
+		// A program path Commander refuses: the log says which.
+		return false, "", ""
 	}
 	cmd := exec.Command(man.Program, man.Args...)
 	cmd.Dir = man.Dir
