@@ -701,7 +701,7 @@ func TestDangerButtonHover(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, want := range []string{
 		`.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover { color: var(--bg); }`,
-		".btn.danger:not([aria-disabled=\"true\"]):not([aria-busy=\"true\"]):hover::before,\n.btn.danger:not([aria-disabled=\"true\"]):not([aria-busy=\"true\"]):hover::after { background: var(--bad-text); }",
+		".btn.danger:not([aria-disabled=\"true\"]):not([aria-busy=\"true\"]):hover { --edge: var(--bad-text); --fill: var(--bad-text); }",
 		".bsmall.danger:hover { border-color: transparent; color: var(--text); }",
 		`.bsmall.danger[aria-disabled="true"]:hover { border-color: transparent; color: var(--bad-text); }`,
 	} {
@@ -1637,7 +1637,7 @@ func TestSettingsTabShowsItsProblem(t *testing.T) {
 func TestAskDialogFocusNameAndBackdrop(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, want := range []string{
-		".gdialog .btn:focus {\n  outline: 2px solid var(--focus);\n  outline-offset: 2px;\n}",
+		".gdialog .btn:focus {\n  outline: none;\n  --ring: var(--focus);\n}",
 		".field.plugin > .row:has(> .plugin-name) { flex-wrap: nowrap; }",
 		".field.plugin > .row > .plugin-name {\n  flex: 0 1 auto;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}",
 		".field.plugin > .row:has(> .plugin-name) > .toggle { flex: none; }",
@@ -1677,22 +1677,21 @@ func TestRemoveStatusLightSaysWhatOnHover(t *testing.T) {
 func TestControlEdgesReach3To1(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, want := range []string{
-		"  padding: 0 14px;\n  border: 1px solid var(--text-muted);",
-		"button.chip:hover { border-color: var(--text); color: var(--text); }",
+		".chip {\n  --cut: 9px;\n  --edge: var(--text-muted);",
+		"button.chip:hover { --edge: var(--text); color: var(--text); }",
 		"  height: 24px;\n  border: 1px solid var(--text-muted);\n  border-radius: 12px;",
 		".toggle:hover .track { border-color: var(--text); }",
 		"  flex-wrap: wrap;\n  border: 1px solid var(--text-muted);",
 		".seg button + button { border-left: 1px solid var(--text-muted); }",
-		".btn::before {\n  inset: 0;\n  background: var(--text-muted);",
-		".btn::after {\n  inset: 1px;\n  background: var(--line);",
-		".btn:hover::before { background: var(--text); }",
+		".btn {\n  --cut: 11px;\n  --edge: var(--text-muted);\n  --fill: var(--line);",
+		".btn:hover {\n  --edge: var(--text);",
 		"  aspect-ratio: 142 / 148;\n  border: 1px solid var(--text-muted);",
 		".binput:hover { border-color: var(--text); }",
 		".bswatch:hover { border-color: var(--text); }",
 		".bany input:hover { border-color: var(--text); }",
 		".bstep:hover { border-color: var(--text); }",
 		".bstep-help:hover > .bstep-q { border-color: var(--text); color: var(--text); }",
-		".bcap::before { inset: 0; background: var(--text-muted); }",
+		".bcap {\n  --cut: 7px;\n  --edge: var(--text-muted);",
 		"  padding-right: var(--s2);\n  border: 1px solid var(--text-muted);",
 		"  height: 10px;\n  border: 1px solid var(--text-muted);\n  border-radius: 50%;",
 		".ltile:hover { border-color: var(--text); color: var(--text); }",
@@ -1709,12 +1708,39 @@ func TestControlEdgesReach3To1(t *testing.T) {
 // chip while the pointer is over it: the hover edge is for the others.
 func TestSelectedControlKeepsItsEdgeOnHover(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
-	want := "button.chip[aria-pressed=\"true\"]:hover {\n  border-color: var(--accent);\n  color: var(--accent-ink);\n}"
+	want := "button.chip[aria-pressed=\"true\"]:hover {\n  --edge: var(--accent);\n  color: var(--accent-ink);\n}"
 	if !strings.Contains(css, want) {
 		t.Errorf("app.css lacks %s", want)
 	}
 	if strings.Index(css, want) < strings.Index(css, "button.chip:hover {") {
 		t.Error("app.css: the selected chip's hover rule comes before the chip's own")
+	}
+}
+
+// TestCutCornerEdge keeps the one method of the cut corner (an edge closed
+// along the diagonal, drawn by borders and gradients, never a clip-path,
+// with the focus ring in its shape) on every element that has one.
+func TestCutCornerEdge(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		".chip,\n.btn,\n.bcap,\n.work {\n  --edge-n: 1;",
+		".chip::before,\n.btn::before,\n.bcap::before,\n.work::before,\n.chip::after,\n.btn::after {",
+		"  border-image: linear-gradient(315deg,",
+		".chip:focus-visible,\n.btn:focus-visible {\n  outline: none;\n  --ring: var(--focus);\n}",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+	// The only cut corner left to a clip-path is the progress bar's fill,
+	// which has no edge.
+	if n := strings.Count(css, "clip-path: polygon("); n != 1 {
+		t.Errorf("app.css has %d clip-path polygons, want 1 (the progress bar)", n)
+	}
+	// The dialog keeps the position the browser gives it in the top layer.
+	shared := regexp.MustCompile(`(?s)\n\.chip,\n\.btn,\n\.bcap,\n\.work \{.*?\n\}`).FindString(css)
+	if strings.Contains(shared, "position:") {
+		t.Errorf("the cut corner's rule %q sets a position, which the dialog must not get", shared)
 	}
 }
 
@@ -2073,13 +2099,13 @@ func TestWorkDialogLook(t *testing.T) {
 	if strings.Index(back, "background:") > strings.Index(back, "backdrop-filter:") {
 		t.Errorf(".work::backdrop %q sets the blur before the dim", back)
 	}
-	box := rule(".work")
-	for _, want := range []string{"width: min(", "color: var(--text);", "border: 0;"} {
+	box := regexp.MustCompile(`(?s)\n\.work \{\n  --cut: .*?\}`).FindString(css)
+	for _, want := range []string{"width: min(", "color: var(--text);", "border: 0;", "--cut: 16px;", "--edge: var(--line);", "--fill: var(--bg-raised);"} {
 		if !strings.Contains(box, want) {
 			t.Errorf(".work %q lacks %s", box, want)
 		}
 	}
-	if !strings.Contains(css, ".work::before,\n.work::after {\n  content: \"\";\n  position: absolute;\n  z-index: -1;\n  clip-path: polygon(") {
+	if !strings.Contains(css, ".bcap,\n.work {\n  --edge-n: 1;") || !strings.Contains(css, ".work::before,\n.chip::after,") {
 		t.Errorf("app.css does not give the dialog the cut corner")
 	}
 	// The heading is a card heading: the system face on the scale, in

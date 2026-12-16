@@ -614,6 +614,112 @@ h1 {
   color: var(--warm-on-glow);
 }
 
+/* The cut corner (bottom right, 45 degrees, legs of --cut) of the chips,
+   the big buttons, the key caps and the dialogs: one method for all of
+   them, in three layers, and none of them clips the element.
+   - The fill is the element's own background: a 315deg gradient that ends
+     in the middle of the diagonal edge, so the cut corner stays empty.
+   - ::before is the edge, --edge-n px thick: its border draws the four
+     straight sides, and the diagonal is a band in its padding box.
+   - ::after is the focus ring of a control, drawn the same way --ring-gap
+     outside the edge and --ring-n px thick, so it follows the cut.
+   Why borders and not a clip-path: an element often stands at a
+   fractional position (text and line heights make it so). The browser
+   draws a border and a background on whole device pixels, but cuts a
+   clip-path on the exact fractional line, so a clipped 1px edge came out
+   as part of one pixel and a bit of the next, and the cut corner had no
+   edge at all. Here every straight line is a border, and only the
+   diagonal is drawn by gradients; both are measured from the same box, so
+   the diagonal meets the sides without a gap. A gradient's hard stop is
+   not smoothed, so each stop ramps over 1px: that draws the diagonal as an
+   even line, as a smoothed path would be.
+   A shape grown by t (a parallel offset) changes its cut legs by
+   t * (2 - sqrt 2) = t * 0.5858. On a 45 degree line a distance d across
+   the line is d * sqrt 2 along an axis.
+   An element sets --cut and its edge (--edge) and fill (--fill) colors;
+   --edge-n can make the edge thicker. The widths are plain numbers, because the
+   border image's slice must be one and the same number of pixels. */
+
+/* Registered as colors, so the big button's edge and fill still fade on
+   hover. */
+@property --edge {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --fill {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+.chip,
+.btn,
+.bcap,
+.work {
+  --edge-n: 1;
+  --ring: transparent;
+  --ring-gap: 2px;
+  --ring-n: 2;
+  /* The fill starts in the middle of the diagonal edge, under it. */
+  --fill-at: calc(var(--cut) * 0.7071 + var(--edge-n) * 0.5px);
+  --fill-layer: linear-gradient(315deg,
+    transparent calc(var(--fill-at) - 0.5px),
+    var(--fill) calc(var(--fill-at) + 0.5px));
+  border: 0;
+  background: var(--fill-layer);
+}
+
+.chip::before,
+.btn::before,
+.bcap::before,
+.work::before,
+.chip::after,
+.btn::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  /* How far this layer's box stands out of the element, how thick its
+     line is, and its color. */
+  --out: 0px;
+  --n: var(--edge-n);
+  --w: calc(var(--n) * 1px);
+  --c: var(--edge);
+  /* The outer diagonal, measured across the line from the corner of this
+     layer's box (--d) and from the corner of its padding box (--dp). */
+  --d: calc((var(--cut) + var(--out) * 0.5858) * 0.7071);
+  --dp: calc(var(--d) - var(--w) * 1.4142);
+  inset: calc(-1 * var(--out));
+  /* The straight sides: the border, colored by a gradient that leaves the
+     cut corner empty. The slice equals the border's width, so the
+     gradient is drawn 1:1 and not stretched. */
+  border: var(--w) solid transparent;
+  border-image: linear-gradient(315deg,
+    transparent calc(var(--d) - 0.5px),
+    var(--c) calc(var(--d) + 0.5px)) var(--n);
+  /* The diagonal: a band --w wide inside the padding box. */
+  background: linear-gradient(315deg,
+    transparent calc(var(--dp) - 0.5px),
+    var(--c) calc(var(--dp) + 0.5px),
+    var(--c) calc(var(--dp) + var(--w) - 0.5px),
+    transparent calc(var(--dp) + var(--w) + 0.5px)) padding-box;
+}
+
+.chip::after,
+.btn::after {
+  --out: calc(var(--ring-gap) + var(--ring-n) * 1px);
+  --n: var(--ring-n);
+  --c: var(--ring);
+}
+
+/* Keyboard focus: the ring in the shape of the element, 2px out. */
+.chip:focus-visible,
+.btn:focus-visible {
+  outline: none;
+  --ring: var(--focus);
+}
+
 /* Profile chips */
 
 .chips {
@@ -623,19 +729,23 @@ h1 {
   margin-top: var(--s4);
 }
 
+/* The padding is the 14px it was and the 1px of the border it had: the
+   edge is drawn over the padding now. */
 .chip {
+  --cut: 9px;
+  --edge: var(--text-muted);
+  --fill: var(--bg-raised);
+  --dot: var(--ok);
+  position: relative;
   display: inline-flex;
   align-items: center;
   min-height: 36px;
   max-width: 100%;
-  padding: 0 14px;
-  border: 1px solid var(--text-muted);
-  background: var(--bg-raised);
+  padding: 0 15px;
   color: var(--text-muted);
   font: 600 17px var(--display);
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);
 }
 
 .chip .name {
@@ -647,32 +757,31 @@ h1 {
 /* The count of the KB7's places in use, under its chips. */
 .kb7count { margin: var(--s2) 0 0; }
 
-button.chip:hover { border-color: var(--text); color: var(--text); }
+button.chip:hover { --edge: var(--text); color: var(--text); }
 
 .chip[aria-pressed="true"] {
-  background: var(--accent);
-  border-color: var(--accent);
+  --fill: var(--accent);
+  --edge: var(--accent);
   color: var(--accent-ink);
 }
 
 /* A selected chip keeps its accent edge and its ink under the pointer. */
 button.chip[aria-pressed="true"]:hover {
-  border-color: var(--accent);
+  --edge: var(--accent);
   color: var(--accent-ink);
 }
 
-/* The profile on the keyboard now: a dot in front of its name. */
-.chip.live::before {
-  content: "";
-  flex: 0 0 auto;
-  width: 8px;
-  height: 8px;
-  margin-right: 8px;
-  border-radius: 50%;
-  background: var(--ok);
+/* The profile on the keyboard now: a dot in front of its name, 8px wide,
+   8px from the name. It is a layer of the background, because both
+   pseudo-elements draw the shape. */
+.chip.live {
+  padding-left: 31px;
+  background:
+    radial-gradient(circle at 19px 50%, var(--dot) 3.5px, transparent 4.5px),
+    var(--fill-layer);
 }
 
-.chip.live[aria-pressed="true"]::before { background: var(--accent-ink); }
+.chip.live[aria-pressed="true"] { --dot: var(--accent-ink); }
 
 .sr-only {
   position: absolute;
@@ -880,12 +989,16 @@ button.chip[aria-pressed="true"]:hover {
 /* Buttons have two ranks. The button with the cut corner is for the
    actions that commit: Save, Discard, the answer to a question. Everything
    that helps is the small button (.bsmall, further down), and an action
-   that destroys is the small button as red text. The cut corner's shape is
-   drawn behind the button, so the focus outline around it is not clipped. */
+   that destroys is the small button as red text. The cut corner is drawn
+   as the chips' is, with the focus ring in its shape. */
 
+/* The edge reaches 3:1 at rest and turns to the text color on hover; the
+   fill, inside it, keeps the text's contrast. */
 .btn {
+  --cut: 11px;
+  --edge: var(--text-muted);
+  --fill: var(--line);
   position: relative;
-  isolation: isolate;
   display: inline-flex;
   align-items: center;
   min-height: 40px;
@@ -897,41 +1010,25 @@ button.chip[aria-pressed="true"]:hover {
   white-space: nowrap;
 }
 
-.btn::before,
-.btn::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
+.btn:hover {
+  --edge: var(--text);
+  --fill: color-mix(in srgb, var(--line) 75%, var(--text));
 }
 
-/* The edge reaches 3:1 at rest and turns to the text color on hover; the
-   fill, 1 px inside it, keeps the text's contrast. */
-.btn::before {
-  inset: 0;
-  background: var(--text-muted);
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%);
+.btn.primary {
+  --edge: var(--accent);
+  --fill: var(--accent);
+  color: var(--accent-ink);
 }
 
-.btn::after {
-  inset: 1px;
-  background: var(--line);
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10.6px), calc(100% - 10.6px) 100%, 0 100%);
+.btn.primary:hover {
+  --edge: color-mix(in srgb, var(--accent) 85%, white);
+  --fill: color-mix(in srgb, var(--accent) 85%, white);
 }
-
-.btn:hover::before { background: var(--text); }
-.btn:hover::after { background: color-mix(in srgb, var(--line) 75%, var(--text)); }
-
-.btn.primary { color: var(--accent-ink); }
-.btn.primary::before,
-.btn.primary::after { background: var(--accent); }
-.btn.primary:hover::before,
-.btn.primary:hover::after { background: color-mix(in srgb, var(--accent) 85%, white); }
 
 .btn[aria-busy="true"] { opacity: 0.65; }
-.btn[aria-busy="true"]:hover::before { background: var(--text-muted); }
-.btn[aria-busy="true"]:hover::after { background: var(--line); }
-.btn.primary[aria-busy="true"]:hover::before,
-.btn.primary[aria-busy="true"]:hover::after { background: var(--accent); }
+.btn[aria-busy="true"]:hover { --edge: var(--text-muted); --fill: var(--line); }
+.btn.primary[aria-busy="true"]:hover { --edge: var(--accent); --fill: var(--accent); }
 
 /* Banner saying that the keyboard no longer has the Commander profiles, with
    the two choices. It keeps the warm look of a banner: something needs the
@@ -1000,32 +1097,23 @@ button.chip[aria-pressed="true"]:hover {
    behind it is dimmed and, where the engine can, blurred, and cannot be
    used. The dialog is small and in the middle: the heading, the line with
    its bar over the full width, and a muted line under them. Its edge is a
-   line with the cut corner, drawn by two layers like the lighting cards. */
+   line in the line color with the cut corner, drawn as the chips' is. The
+   dialog keeps the position the browser gives it in the top layer. */
 
 .work {
-  isolation: isolate;
+  --cut: 16px;
+  --edge: var(--line);
+  --fill: var(--bg-raised);
   width: min(420px, calc(100vw - 48px));
   max-width: none;
   padding: 22px 24px 24px;
   border: 0;
-  background: none;
   color: var(--text);
   overflow: visible;
 }
 
 .work:focus,
 .work:focus-visible { outline: none; }
-
-.work::before,
-.work::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
-}
-
-.work::before { inset: 0; background: var(--line); }
-.work::after { inset: 1px; background: var(--bg-raised); }
 
 .work::backdrop {
   background: color-mix(in srgb, var(--bg) 72%, transparent);
@@ -1562,12 +1650,9 @@ button.chip[aria-pressed="true"]:hover {
   to { outline-color: transparent; }
 }
 
-/* A game profile's tab that takes a button dragged from the grid. */
-.chip.drop {
-  outline: 2px dashed var(--accent);
-  outline-offset: 2px;
-  background: var(--glow);
-}
+/* A game profile's tab that takes a button dragged from the grid: the
+   glow as its fill. */
+.chip.drop { --fill: var(--glow); }
 
 /* The dialog of Copy to... and Move to...: the work dialog's look, with a
    field for the device and one for the game profile. */
@@ -1581,10 +1666,10 @@ button.chip[aria-pressed="true"]:hover {
 .gdialog .note { margin: 0 0 0 21px; }
 .gdialog .bacts { margin-top: var(--s4); }
 /* The dialog puts the focus on a button when it opens, also after a mouse
-   click: the button shows the focus ring then, in the global form. */
+   click: the button shows the focus ring then, in the cut corner's form. */
 .gdialog .btn:focus {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: none;
+  --ring: var(--focus);
 }
 
 /* Load a kept game profile, on the page of New: the kept game profiles as
@@ -1654,8 +1739,7 @@ button.chip[aria-pressed="true"]:hover {
    not while the button is disabled or busy. */
 .btn.danger { color: var(--bad-text); }
 .btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover { color: var(--bg); }
-.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover::before,
-.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover::after { background: var(--bad-text); }
+.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover { --edge: var(--bad-text); --fill: var(--bad-text); }
 
 /* Under the choice of the look: the colors and the symbol, or the own
    picture with Zoom, Fit, Fill and Reset picture. */
@@ -1842,8 +1926,8 @@ button.chip[aria-pressed="true"]:hover {
 .bstep-path > .binput.bwide { flex: 1 1 140px; }
 .bstep-browse { display: flex; flex: 0 0 auto; gap: 8px; }
 
-/* Key caps with the cut corner: the line color drawn behind, the face on
-   top of it. */
+/* Key caps with the cut corner: an edge in the muted text color around the
+   sunk face, drawn as the chips' is. They are shown, never used. */
 .bcaps {
   display: inline-flex;
   flex-wrap: wrap;
@@ -1851,8 +1935,10 @@ button.chip[aria-pressed="true"]:hover {
 }
 
 .bcap {
+  --cut: 7px;
+  --edge: var(--text-muted);
+  --fill: var(--bg-sunk);
   position: relative;
-  isolation: isolate;
   display: inline-block;
   min-width: 28px;
   padding: 2px 9px 3px;
@@ -1860,17 +1946,6 @@ button.chip[aria-pressed="true"]:hover {
   font: var(--t-note)/20px var(--sans);
   text-align: center;
 }
-
-.bcap::before,
-.bcap::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
-}
-
-.bcap::before { inset: 0; background: var(--text-muted); }
-.bcap::after { inset: 1px; background: var(--bg-sunk); }
 
 .bstepcard > .row,
 .bstepcard > .note { margin-top: var(--s3); }
@@ -2726,8 +2801,7 @@ button.chip[aria-pressed="true"]:hover {
 .pedit .bcropbox > .label-caps { display: block; margin: 0; }
 
 .pedit .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.5; }
-.pedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--text-muted); }
-.pedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::after { background: var(--line); }
+.pedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover { --edge: var(--text-muted); --fill: var(--line); }
 
 /* Defaults tab */
 
@@ -2769,14 +2843,10 @@ button.chip[aria-pressed="true"]:hover {
    change cannot be made. */
 .sedit .btn[aria-disabled="true"]:not([aria-busy="true"]),
 .gdialog .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.5; }
-.sedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before,
-.gdialog .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--text-muted); }
-.sedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::after,
-.gdialog .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::after { background: var(--line); }
-.sedit .btn.primary[aria-disabled="true"]:not([aria-busy="true"]):hover::before,
-.gdialog .btn.primary[aria-disabled="true"]:not([aria-busy="true"]):hover::before,
-.sedit .btn.primary[aria-disabled="true"]:not([aria-busy="true"]):hover::after,
-.gdialog .btn.primary[aria-disabled="true"]:not([aria-busy="true"]):hover::after { background: var(--accent); }
+.sedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover,
+.gdialog .btn[aria-disabled="true"]:not([aria-busy="true"]):hover { --edge: var(--text-muted); --fill: var(--line); }
+.sedit .btn.primary[aria-disabled="true"]:not([aria-busy="true"]):hover,
+.gdialog .btn.primary[aria-disabled="true"]:not([aria-busy="true"]):hover { --edge: var(--accent); --fill: var(--accent); }
 
 /* The G703's page. Buttons and Lighting are built as stage and dock, as
    the KB7's Lighting tab: the picture of the mouse on the stage
@@ -3050,7 +3120,9 @@ div.lpart-name { cursor: default; }
 .linkbtn[aria-disabled="true"]:hover { color: var(--link); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .nav-item, .tab, .seg button, .btn::before, .btn::after, .track, .knob {
+  .nav-item, .tab, .seg button, .track, .knob {
     transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease, left 0.12s ease;
   }
+
+  .btn { transition: --edge 0.12s ease, --fill 0.12s ease; }
 }
