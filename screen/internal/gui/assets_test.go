@@ -1704,11 +1704,12 @@ func TestControlEdgesReach3To1(t *testing.T) {
 	}
 }
 
-// TestSelectedControlKeepsItsEdgeOnHover keeps the accent edge of a selected
-// chip while the pointer is over it: the hover edge is for the others.
+// TestSelectedControlKeepsItsEdgeOnHover keeps the selected edge of a
+// selected chip while the pointer is over it: the hover edge is for the
+// others.
 func TestSelectedControlKeepsItsEdgeOnHover(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
-	want := "button.chip[aria-pressed=\"true\"]:hover {\n  --edge: var(--accent);\n  color: var(--accent-ink);\n}"
+	want := "button.chip[aria-pressed=\"true\"]:hover {\n  --edge: var(--link-on-glow);\n  color: var(--accent-ink);\n}"
 	if !strings.Contains(css, want) {
 		t.Errorf("app.css lacks %s", want)
 	}
@@ -1717,20 +1718,28 @@ func TestSelectedControlKeepsItsEdgeOnHover(t *testing.T) {
 	}
 }
 
-// TestCutCornerEdge keeps the one method of the cut corner (an edge closed
-// along the diagonal, drawn by borders and gradients, never a clip-path,
-// with the focus ring in its shape) on every element that has one.
-func TestCutCornerEdge(t *testing.T) {
+// TestCutCornerEdgeAndSelectedEdge keeps the one method of the cut corner
+// (an edge closed along the diagonal, drawn by borders and gradients, never
+// a clip-path, with the focus ring in its shape) on every element that has
+// one, and the selected edge as one 2px edge in the link color on the
+// chips, the effect tiles, the key states and the button places.
+func TestCutCornerEdgeAndSelectedEdge(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, want := range []string{
 		".chip,\n.btn,\n.bcap,\n.work {\n  --edge-n: 1;",
 		".chip::before,\n.btn::before,\n.bcap::before,\n.work::before,\n.chip::after,\n.btn::after {",
 		"  border-image: linear-gradient(315deg,",
 		".chip:focus-visible,\n.btn:focus-visible {\n  outline: none;\n  --ring: var(--focus);\n}",
+		".chip[aria-pressed=\"true\"] {\n  --fill: var(--accent);\n  --edge: var(--link-on-glow);\n  --edge-n: 2;",
+		".ltile.on::after,\n.lstate-item.on:not(.flagged)::after {",
+		".bplace[aria-pressed=\"true\"]:not(.empty, .flagged, .drop)::after {",
 	} {
 		if !strings.Contains(css, want) {
 			t.Errorf("app.css lacks %s", want)
 		}
+	}
+	if n := strings.Count(css, "  border: 2px solid var(--link-on-glow);"); n != 2 {
+		t.Errorf("app.css draws %d selected edges of 2px in the link color, want 2 (tiles and key states, button places)", n)
 	}
 	// The only cut corner left to a clip-path is the progress bar's fill,
 	// which has no edge.
