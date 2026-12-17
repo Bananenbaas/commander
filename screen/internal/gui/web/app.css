@@ -2558,7 +2558,6 @@ button.chip[aria-pressed="true"]:hover {
 }
 
 .lstate-item:hover { border-color: var(--text); }
-.lstate-item.on:hover { border-color: var(--accent); }
 
 /* A selected effect tile or key state: one 2px edge in the link color, as
    on the chips, in every state. It is one border over the element's own,
