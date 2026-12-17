@@ -700,8 +700,7 @@ func TestSmallButtonBorder(t *testing.T) {
 func TestDangerButtonHover(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, want := range []string{
-		`.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover { color: var(--bg); }`,
-		".btn.danger:not([aria-disabled=\"true\"]):not([aria-busy=\"true\"]):hover { --edge: var(--bad-text); --fill: var(--bad-text); }",
+		".btn.danger:not([aria-disabled=\"true\"]):not([aria-busy=\"true\"]):hover {\n  --edge: var(--bad-text);\n  --fill: var(--bad-text);\n  color: var(--bg);\n}",
 		".bsmall.danger:hover { border-color: transparent; color: var(--text); }",
 		`.bsmall.danger[aria-disabled="true"]:hover { border-color: transparent; color: var(--bad-text); }`,
 	} {

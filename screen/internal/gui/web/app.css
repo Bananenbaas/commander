@@ -1768,8 +1768,11 @@ button.chip[aria-pressed="true"]:hover {
    the text takes the page's color, as the other buttons change their fill;
    not while the button is disabled or busy. */
 .btn.danger { color: var(--bad-text); }
-.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover { color: var(--bg); }
-.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover { --edge: var(--bad-text); --fill: var(--bad-text); }
+.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover {
+  --edge: var(--bad-text);
+  --fill: var(--bad-text);
+  color: var(--bg);
+}
 
 /* Under the choice of the look: the colors and the symbol, or the own
    picture with Zoom, Fit, Fill and Reset picture. */
