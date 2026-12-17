@@ -38,7 +38,7 @@ func TestAskDialogCanWait(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, want := range []string{
 		".sedit .btn[aria-disabled=\"true\"]:not([aria-busy=\"true\"]),\n.gdialog .btn[aria-disabled=\"true\"]:not([aria-busy=\"true\"]) { opacity: 0.5; }",
-		".gdialog .btn.primary[aria-disabled=\"true\"]:not([aria-busy=\"true\"]):hover::after { background: var(--accent); }",
+		".gdialog .btn.primary[aria-disabled=\"true\"]:not([aria-busy=\"true\"]):hover { --edge: var(--accent); --fill: var(--accent); }",
 	} {
 		if !strings.Contains(css, want) {
 			t.Errorf("app.css lacks %s", want)
