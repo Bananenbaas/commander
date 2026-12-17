@@ -1732,6 +1732,12 @@ func TestCutCornerEdgeAndSelectedEdge(t *testing.T) {
 		".chip[aria-pressed=\"true\"] {\n  --fill: var(--accent);\n  --edge: var(--link-on-glow);\n  --edge-n: 2;",
 		".ltile.on::after,\n.lstate-item.on:not(.flagged)::after {",
 		".bplace[aria-pressed=\"true\"]:not(.empty, .flagged, .drop)::after {",
+		// Windows high contrast keeps the edge, the diagonal, the selected
+		// edge and the focus ring, in the system's colors.
+		"@media (forced-colors: active) {\n  .chip,\n  .btn,\n  .bcap,\n  .work { --edge: CanvasText !important; }",
+		"  .chip[aria-pressed=\"true\"] { --edge: Highlight !important; }",
+		"  .gdialog .btn:focus { --ring: Highlight !important; }",
+		"  .btn::after { forced-color-adjust: none; }",
 	} {
 		if !strings.Contains(css, want) {
 			t.Errorf("app.css lacks %s", want)

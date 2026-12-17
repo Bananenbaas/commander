@@ -720,6 +720,30 @@ h1 {
   --ring: var(--focus);
 }
 
+/* Windows high contrast: the browser would drop the gradients that draw
+   the diagonal, and the theme's colors are not the user's. The layers keep
+   their gradients and take the system's colors in every state: the edge
+   in CanvasText, a selected edge and the focus ring in Highlight. */
+@media (forced-colors: active) {
+  .chip,
+  .btn,
+  .bcap,
+  .work { --edge: CanvasText !important; }
+
+  .chip[aria-pressed="true"] { --edge: Highlight !important; }
+
+  .chip:focus-visible,
+  .btn:focus-visible,
+  .gdialog .btn:focus { --ring: Highlight !important; }
+
+  .chip::before,
+  .btn::before,
+  .bcap::before,
+  .work::before,
+  .chip::after,
+  .btn::after { forced-color-adjust: none; }
+}
+
 /* Profile chips */
 
 .chips {
