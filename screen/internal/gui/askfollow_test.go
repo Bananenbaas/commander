@@ -34,11 +34,12 @@ func TestAskDialogCanWait(t *testing.T) {
 			t.Errorf("the ask dialog lacks %s", want)
 		}
 	}
-	// The look the questions' disabled button had in the Defaults cards.
+	// The disabled look every big button has: faded, with no hover or
+	// press.
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, want := range []string{
-		".sedit .btn[aria-disabled=\"true\"]:not([aria-busy=\"true\"]),\n.gdialog .btn[aria-disabled=\"true\"]:not([aria-busy=\"true\"]) { opacity: 0.5; }",
-		".gdialog .btn.primary[aria-disabled=\"true\"]:not([aria-busy=\"true\"]):hover { --edge: var(--accent); --fill: var(--accent); }",
+		":is(.chip, .btn, .ltile):is(:disabled, [aria-disabled=\"true\"]):not([aria-pressed=\"true\"], .on, [aria-busy=\"true\"]),\n.lpart-name:disabled {\n  opacity: var(--dim);\n}",
+		":is(button.chip, .btn, .ltile, .lstate-item, .bplace):not(:disabled, [aria-disabled=\"true\"], [aria-busy=\"true\"]):hover,",
 	} {
 		if !strings.Contains(css, want) {
 			t.Errorf("app.css lacks %s", want)

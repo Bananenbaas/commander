@@ -630,7 +630,7 @@ func TestDangerButtonTextColor(t *testing.T) {
 		t.Errorf("light --bad-text differs between the two light blocks: %q and %q", decl[1][1], decl[2][1])
 	}
 	for _, want := range []string{
-		".btn.danger { color: var(--bad-text); }",
+		".btn.danger { --ink-rest: var(--bad-text); }",
 		"  color: var(--bad-text);\n  font-size: var(--t-note);",
 	} {
 		if !strings.Contains(css, want) {
@@ -662,8 +662,8 @@ func TestErrorTextIsRedText(t *testing.T) {
 	}
 	for _, want := range []string{
 		".dot.bad {\n  background: var(--bad);",
-		".bplace.flagged { border-color: var(--bad); }",
-		".lstate-item.flagged { border-color: var(--bad); }",
+		".bplace.flagged {\n  --edge-rest: var(--bad);\n  --edge-hover: var(--bad);\n}",
+		".lpart.flagged,\n.lstate-item.flagged {\n  --edge-rest: var(--bad);\n  --edge-hover: var(--bad);\n}",
 	} {
 		if !strings.Contains(css, want) {
 			t.Errorf("app.css lacks %s", want)
@@ -695,12 +695,14 @@ func TestSmallButtonBorder(t *testing.T) {
 
 // TestDangerButtonHover keeps the hover of the red answer button readable:
 // the fill turns red and the text takes the page's color, never red text on
-// the generic gray hover fill. A disabled or busy button keeps its look, and
-// the small red text button keeps its own hover unchanged.
+// the generic gray hover fill; pressed, the red is one step darker. A
+// disabled or busy button keeps its look, and the small red text button
+// keeps its own hover unchanged.
 func TestDangerButtonHover(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, want := range []string{
-		".btn.danger:not([aria-disabled=\"true\"]):not([aria-busy=\"true\"]):hover {\n  --edge: var(--bad-text);\n  --fill: var(--bad-text);\n  color: var(--bg);\n}",
+		".btn.danger:not(:disabled, [aria-disabled=\"true\"], [aria-busy=\"true\"]):hover {\n  --edge: var(--bad-text);\n  --fill: var(--bad-text);\n  color: var(--bg);\n}",
+		".btn.danger:not(:disabled, [aria-disabled=\"true\"], [aria-busy=\"true\"]):active {\n  --edge: var(--fill);\n  --fill: color-mix(in srgb, var(--bad-text), var(--accent-ink) var(--step-hover));\n  color: var(--bg);\n}",
 		".bsmall.danger:hover { border-color: transparent; color: var(--text); }",
 		`.bsmall.danger[aria-disabled="true"]:hover { border-color: transparent; color: var(--bad-text); }`,
 	} {
@@ -1676,26 +1678,27 @@ func TestRemoveStatusLightSaysWhatOnHover(t *testing.T) {
 func TestControlEdgesReach3To1(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, want := range []string{
-		".chip {\n  --cut: 9px;\n  --edge: var(--text-muted);",
-		"button.chip:hover { --edge: var(--text); color: var(--text); }",
+		".chip {\n  --cut: 9px;\n  --fill-rest: var(--bg-raised);\n  --edge-rest: var(--text-muted);",
+		// The hover edge of every control without a state of its own.
+		".bplace {\n  --edge-hover: var(--text);\n  --ink-hover: var(--text);\n  --layer: var(--text);\n  --fill: var(--fill-rest);\n  --edge: var(--edge-rest);",
+		"  --edge: var(--edge-hover);\n  color: var(--ink-hover);",
 		"  height: 24px;\n  border: 1px solid var(--text-muted);\n  border-radius: 12px;",
 		".toggle:hover .track { border-color: var(--text); }",
 		"  flex-wrap: wrap;\n  border: 1px solid var(--text-muted);",
 		".seg button + button { border-left: 1px solid var(--text-muted); }",
-		".btn {\n  --cut: 11px;\n  --edge: var(--text-muted);\n  --fill: var(--line);",
-		".btn:hover {\n  --edge: var(--text);",
-		"  aspect-ratio: 142 / 148;\n  border: 1px solid var(--text-muted);",
+		".btn {\n  --cut: 11px;\n  --fill-rest: var(--line);\n  --edge-rest: var(--text-muted);",
+		"  aspect-ratio: 142 / 148;\n  --fill-rest: var(--bg-sunk);\n  --edge-rest: var(--text-muted);\n  --ink-rest: var(--text);\n  border: 1px solid var(--edge);",
 		".binput:hover { border-color: var(--text); }",
 		".bswatch:hover { border-color: var(--text); }",
 		".bany input:hover { border-color: var(--text); }",
 		".bstep:hover { border-color: var(--text); }",
 		".bstep-help:hover > .bstep-q { border-color: var(--text); color: var(--text); }",
 		".bcap {\n  --cut: 7px;\n  --edge: var(--text-muted);",
-		"  padding-right: var(--s2);\n  border: 1px solid var(--text-muted);",
+		"  padding-right: var(--s2);\n  --fill-rest: var(--bg-sunk);\n  --edge-rest: var(--text-muted);\n  --ink-rest: var(--text);\n  border: 1px solid var(--edge);",
 		"  height: 10px;\n  border: 1px solid var(--text-muted);\n  border-radius: 50%;",
-		".ltile:hover { border-color: var(--text); color: var(--text); }",
+		"  padding: var(--s2) var(--s2) var(--s3);\n  --fill-rest: var(--bg-sunk);\n  --edge-rest: var(--text-muted);\n  --ink-rest: var(--text-muted);\n  border: 1px solid var(--edge);",
 		".lcolor:hover { border-color: var(--text); }",
-		".lstate-item:hover { border-color: var(--text); }",
+		"  padding: var(--s1) var(--s3);\n  --fill-rest: var(--bg-sunk);\n  --edge-rest: var(--text-muted);\n  --ink-rest: var(--text);\n  border: 1px solid var(--edge);",
 	} {
 		if !strings.Contains(css, want) {
 			t.Errorf("app.css lacks %s", want)
@@ -1705,15 +1708,59 @@ func TestControlEdgesReach3To1(t *testing.T) {
 
 // TestSelectedControlKeepsItsEdgeOnHover keeps the selected edge of a
 // selected chip while the pointer is over it: the hover edge is for the
-// others.
+// others. Its fill takes the hover and pressed steps toward its ink.
 func TestSelectedControlKeepsItsEdgeOnHover(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
-	want := "button.chip[aria-pressed=\"true\"]:hover {\n  --edge: var(--link-on-glow);\n  color: var(--accent-ink);\n}"
+	want := ".chip[aria-pressed=\"true\"] {\n  --fill-rest: var(--accent);\n  --edge-rest: var(--link-on-glow);\n  --edge-hover: var(--link-on-glow);\n  --ink-rest: var(--accent-ink);\n  --ink-hover: var(--accent-ink);\n  --layer: var(--accent-ink);\n  --edge-n: 2;\n}"
 	if !strings.Contains(css, want) {
 		t.Errorf("app.css lacks %s", want)
 	}
-	if strings.Index(css, want) < strings.Index(css, "button.chip:hover {") {
-		t.Error("app.css: the selected chip's hover rule comes before the chip's own")
+	if strings.Contains(css, "button.chip[aria-pressed=\"true\"]:hover") {
+		t.Error("app.css keeps a hover rule of its own for the selected chip")
+	}
+}
+
+// TestOneSetOfStateRules keeps one set of state rules for the controls:
+// hover and pressed mix the layer color into the fill by one step and a
+// further step in the same direction, a disabled or busy control does not
+// react, a disabled control is faded unless it is selected, and the
+// selected tint has its own, larger steps on the light theme.
+func TestOneSetOfStateRules(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		"  --step-hover: 8%;\n  --step-press: 14%;\n  --step-hover-on: 8%;\n  --step-press-on: 14%;\n  --dim: 0.45;",
+		"  --fill: color-mix(in srgb, var(--fill-rest), var(--layer) var(--step-hover));",
+		"  --fill: color-mix(in srgb, var(--fill-rest), var(--layer) var(--step-press));",
+		":is(button.chip, .btn, .ltile, .lstate-item, .bplace):not(:disabled, [aria-disabled=\"true\"], [aria-busy=\"true\"]):active,",
+		".lpart:has(> button.lpart-name:not(:disabled):hover) {",
+		"  --layer: var(--accent);\n  --step-hover: var(--step-hover-on);\n  --step-press: var(--step-press-on);",
+		".btn.primary {\n  --fill-rest: var(--accent);\n  --edge-rest: var(--fill);\n  --edge-hover: var(--fill);\n  --ink-rest: var(--accent-ink);\n  --ink-hover: var(--accent-ink);\n  --layer: var(--accent-ink);\n}",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+	if n := strings.Count(css, "--step-hover-on: 14%;\n"); n != 2 {
+		t.Errorf("app.css sets the light selected tint's hover step %d times, want 2 (both light blocks)", n)
+	}
+	// No hover look of its own for a disabled control any more.
+	for _, bad := range []string{
+		"[aria-disabled=\"true\"]:not([aria-busy=\"true\"]):hover { --edge",
+		".btn[aria-busy=\"true\"]:hover",
+		".ltile:disabled:not(.on):hover",
+		".btn.primary:hover",
+	} {
+		if strings.Contains(css, bad) {
+			t.Errorf("app.css keeps %s", bad)
+		}
+	}
+	// A picture on a button place is never faded or tinted; the place
+	// shows a line inside its edge instead.
+	if !strings.Contains(css, ".bplace:not(.empty):is(:hover, :active, [aria-pressed=\"true\"])::after {\n  box-shadow: inset 0 0 0 1px var(--bg-raised);\n}") {
+		t.Error("app.css lacks the line inside the edge of a place with a picture")
+	}
+	if regexp.MustCompile(`\.bplace[^{]*img[^{]*\{[^}]*(opacity|filter)`).MatchString(css) {
+		t.Error("app.css fades or tints the picture on a button place")
 	}
 }
 
@@ -1729,9 +1776,9 @@ func TestCutCornerEdgeAndSelectedEdge(t *testing.T) {
 		".chip::before,\n.btn::before,\n.bcap::before,\n.work::before,\n.chip::after,\n.btn::after {",
 		"  border-image: linear-gradient(315deg,",
 		".chip:focus-visible,\n.btn:focus-visible {\n  outline: none;\n  --ring: var(--focus);\n}",
-		".chip[aria-pressed=\"true\"] {\n  --fill: var(--accent);\n  --edge: var(--link-on-glow);\n  --edge-n: 2;",
-		".ltile.on::after,\n.lstate-item.on:not(.flagged)::after {",
-		".bplace[aria-pressed=\"true\"]:not(.empty, .flagged, .drop)::after {",
+		".chip[aria-pressed=\"true\"] {\n  --fill-rest: var(--accent);\n  --edge-rest: var(--link-on-glow);",
+		".ltile.on::after,\n.lstate-item.on::after,\n.lpart.on::after,\n.bplace[aria-pressed=\"true\"]:not(.drop)::after {",
+		".lstate-item.on.flagged::after,\n.lpart.on.flagged::after,\n.bplace[aria-pressed=\"true\"].flagged::after { border-color: var(--bad); }",
 		// Windows high contrast keeps the edge, the diagonal, the selected
 		// edge and the focus ring, in the system's colors.
 		"@media (forced-colors: active) {\n  .chip,\n  .btn,\n  .bcap,\n  .work { --edge: CanvasText !important; }",
@@ -1743,8 +1790,13 @@ func TestCutCornerEdgeAndSelectedEdge(t *testing.T) {
 			t.Errorf("app.css lacks %s", want)
 		}
 	}
-	if n := strings.Count(css, "  border: 2px solid var(--link-on-glow);"); n != 2 {
-		t.Errorf("app.css draws %d selected edges of 2px in the link color, want 2 (tiles and key states, button places)", n)
+	if n := strings.Count(css, "  border: 2px solid var(--link-on-glow);"); n != 1 {
+		t.Errorf("app.css draws %d selected edges of 2px in the link color, want 1 (one rule for tiles, key states, lighting parts and button places)", n)
+	}
+	// The old accent outline of a selected place is gone, also on an
+	// empty place or one with an error.
+	if strings.Contains(css, ".bplace[aria-pressed=\"true\"] {\n  outline:") {
+		t.Error("app.css keeps the old outline of a selected place")
 	}
 	// The only cut corner left to a clip-path is the progress bar's fill,
 	// which has no edge.
