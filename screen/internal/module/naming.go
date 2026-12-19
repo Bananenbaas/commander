@@ -2,13 +2,30 @@
 
 package module
 
+import (
+	"unicode"
+	"unicode/utf8"
+)
+
 // How a text names a device (docs/UI-TEXT.md, "A device's name in a
 // text"). The product's name keeps its article: "The KB7 isn't
 // responding.", "Saved to the KB7.", "the KB7's screen". A name the user
-// gave stands bare, exactly as typed: "My board isn't responding.", "Saved
-// to My board.", "My board's screen". Every text that names a device takes
+// gave stands bare, exactly as typed, inside a sentence: "Saved to my
+// board.", "my board's screen". At the start of a sentence its first
+// letter is made a capital: "My board isn't responding.". Every text that names a device takes
 // the name from here, so the rule lives in one place; the window has the
 // same functions in app.js.
+
+// capitalFirst upper-cases the first letter of s and nothing else. A first
+// rune that is not a lowercase letter (a capital, a digit, a symbol, an
+// emoji) leaves s unchanged.
+func capitalFirst(s string) string {
+	r, size := utf8.DecodeRuneInString(s)
+	if r == utf8.RuneError || !unicode.IsLower(r) {
+		return s
+	}
+	return string(unicode.ToUpper(r)) + s[size:]
+}
 
 // DeviceName is a device's name as a text needs it: the name, and whether
 // the user gave it (Registry.Renamed). Its zero value names nothing.
@@ -32,10 +49,11 @@ func (n DeviceName) InSentence() string {
 }
 
 // AtStart is the name at the start of a sentence: "The KB7", "My board".
-// A given name keeps its case.
+// A given name gets a capital first letter ("my board" becomes "My
+// board"); the rest stays as typed, and so does the name everywhere else.
 func (n DeviceName) AtStart() string {
 	if n.Given {
-		return n.Name
+		return capitalFirst(n.Name)
 	}
 	return "The " + n.Name
 }

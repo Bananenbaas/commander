@@ -236,7 +236,7 @@
     if (!s || startsWithGivenName(s)) {
       return s;
     }
-    return s.charAt(0).toUpperCase() + s.slice(1);
+    return capitalFirst(s);
   }
 
   // startsWithGivenName says whether s starts with the whole name a user
@@ -506,9 +506,10 @@
   // A device's name in a text (docs/UI-TEXT.md, "A device's name in a
   // text"), the same rule as module.DeviceName in Go. The product's name
   // keeps its article: "The KB7 isn't responding.", "Saved to the KB7.",
-  // "the KB7's screen". A name the user gave stands bare, exactly as typed:
-  // "My board isn't responding.", "Saved to My board.", "My board's
-  // screen". Every text that names a device takes the name from these, by
+  // "the KB7's screen". A name the user gave stands bare, exactly as typed,
+  // inside a sentence: "Saved to my board.", "my board's screen". At the
+  // start of a sentence its first letter is made a capital: "My board
+  // isn't responding.". Every text that names a device takes the name from these, by
   // the device's id; the pages get them as api.names.
 
   // naming is the device's name and whether the user gave it: from the
@@ -536,10 +537,26 @@
   }
 
   // deviceAtStart is the name at the start of a sentence: "The KB7", "My
-  // board". A given name keeps its case.
+  // board". A given name gets a capital first letter; the rest stays as
+  // typed, and so does the name everywhere else.
   function deviceAtStart(id) {
     var n = naming(id);
-    return n.given ? n.name : "The " + n.name;
+    return n.given ? capitalFirst(n.name) : "The " + n.name;
+  }
+
+  // capitalFirst upper-cases the first code point of s and nothing else. A
+  // first code point that is not a lowercase letter (a capital, a digit, a
+  // symbol, an emoji) leaves s unchanged.
+  function capitalFirst(s) {
+    if (s === "") {
+      return s;
+    }
+    var first = String.fromCodePoint(s.codePointAt(0));
+    var up = first.toUpperCase();
+    if (up === first || Array.from(up).length !== 1) {
+      return s;
+    }
+    return up + s.slice(first.length);
   }
 
   // devicePossessive is the name owning something inside a sentence: "the
