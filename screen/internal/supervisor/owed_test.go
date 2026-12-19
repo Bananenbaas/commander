@@ -177,12 +177,12 @@ func TestDeviceReason(t *testing.T) {
 		product, myName string
 		keysName        string
 	}{
-		{device.ErrNotFound, "The KB7 isn't connected.", "My board isn't connected.", "keys isn't connected."},
-		{fmt.Errorf("open: %w", device.ErrNotFound), "The KB7 isn't connected.", "My board isn't connected.", "keys isn't connected."},
+		{device.ErrNotFound, "The KB7 isn't connected.", "My board isn't connected.", "Keys isn't connected."},
+		{fmt.Errorf("open: %w", device.ErrNotFound), "The KB7 isn't connected.", "My board isn't connected.", "Keys isn't connected."},
 		{device.ErrMultiple, "More than one KB7 is connected. Unplug all but one.", "More than one KB7 is connected. Unplug all but one.", "More than one KB7 is connected. Unplug all but one."},
-		{device.ErrTimeout, "The KB7 isn't responding.", "My board isn't responding.", "keys isn't responding."},
-		{fmt.Errorf("profile 2: %w", device.ErrTimeout), "The KB7 isn't responding.", "My board isn't responding.", "keys isn't responding."},
-		{fmt.Errorf("%w: write stream: gone", device.ErrDisconnected), "The KB7 isn't responding.", "My board isn't responding.", "keys isn't responding."},
+		{device.ErrTimeout, "The KB7 isn't responding.", "My board isn't responding.", "Keys isn't responding."},
+		{fmt.Errorf("profile 2: %w", device.ErrTimeout), "The KB7 isn't responding.", "My board isn't responding.", "Keys isn't responding."},
+		{fmt.Errorf("%w: write stream: gone", device.ErrDisconnected), "The KB7 isn't responding.", "My board isn't responding.", "Keys isn't responding."},
 	}
 	for _, c := range cases {
 		for _, w := range []struct {

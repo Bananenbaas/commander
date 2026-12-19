@@ -129,7 +129,7 @@ func TestStaticLinesFollowARename(t *testing.T) {
 func TestCapitalKeepsAGivenName(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"  function capital(s) {\n    if (!s || startsWithGivenName(s)) {\n      return s;\n    }\n    return s.charAt(0).toUpperCase() + s.slice(1);\n  }",
+		"  function capital(s) {\n    if (!s || startsWithGivenName(s)) {\n      return s;\n    }\n    return capitalFirst(s);\n  }",
 		`var ids = ["kb7"].concat(mods.map(function (m) {`,
 		`return n.given && s.indexOf(n.name) === 0 && !/[\p{L}\p{N}]/u.test(s.charAt(n.name.length));`,
 		"names: NAMES, capital: capital,",
@@ -149,7 +149,7 @@ func TestCapitalKeepsAGivenName(t *testing.T) {
 		}
 	}
 	if n := strings.Count(app, "toUpperCase()"); n != 1 {
-		t.Errorf("app.js capitalizes in %d places, want 1: capital", n)
+		t.Errorf("app.js capitalizes in %d places, want 1: capitalFirst", n)
 	}
 	defs := page(t, "defaults.js")
 	if strings.Contains(defs, "function capital(") || strings.Contains(defs, "toUpperCase()") {
