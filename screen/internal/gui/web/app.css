@@ -59,6 +59,15 @@
   --r-ctl: 6px;
   /* The widest a card of fields, and the picture of the keyboard, gets. */
   --measure: 760px;
+  /* The states of a control: how far hover and pressed mix the control's
+     layer color into its fill, and how a disabled control is faded. A
+     selected tint has steps of its own: on the light theme they are
+     larger, so its hover shows while the link text on it keeps 4.5:1. */
+  --step-hover: 8%;
+  --step-press: 14%;
+  --step-hover-on: 8%;
+  --step-press-on: 14%;
+  --dim: 0.45;
   color-scheme: dark;
 }
 
@@ -81,6 +90,8 @@
     --link-on-glow: #005f99;
     --warm-on-glow: #9a4508;
     --bad-on-glow: #a51f1f;
+    --step-hover-on: 14%;
+    --step-press-on: 18%;
     color-scheme: light;
   }
 }
@@ -102,6 +113,8 @@
   --link-on-glow: #005f99;
   --warm-on-glow: #9a4508;
   --bad-on-glow: #a51f1f;
+  --step-hover-on: 14%;
+  --step-press-on: 18%;
   color-scheme: light;
 }
 
@@ -744,6 +757,92 @@ h1 {
   .btn::after { forced-color-adjust: none; }
 }
 
+/* The states of the controls: one set of rules for the chips, the big
+   buttons, the effect tiles, the key states, the lighting parts and the
+   button places, as Fluent 2's state colors work.
+   - Each control sets its rest palette: --fill-rest, --edge-rest and
+     --ink-rest, and where they differ from the text color, --edge-hover,
+     --ink-hover and --layer.
+   - Hover mixes the layer color into the fill by --step-hover, pressed
+     by --step-press, in the same direction in both themes: a neutral fill
+     toward the text color, a selected tint toward the accent, a solid
+     accent fill toward the ink on it. The edge and the text turn to the
+     text color; a selected, an error or a solid fill keeps its edge.
+   - Selected: one 2px edge in the link color (the chips' --edge-n 2, the
+     others' ::after) over the selected fill.
+   - Disabled: the rest look, faded, with no hover or press. A selected
+     control that cannot be changed keeps its full selected look.
+   The boxes that are not cut-corner elements draw --fill and --edge with
+   their own background and border. */
+.chip,
+.btn,
+.ltile,
+.lstate-item,
+.lpart,
+.bplace {
+  --edge-hover: var(--text);
+  --ink-hover: var(--text);
+  --layer: var(--text);
+  --fill: var(--fill-rest);
+  --edge: var(--edge-rest);
+  color: var(--ink-rest);
+}
+
+:is(button.chip, .btn, .ltile, .lstate-item, .bplace):not(:disabled, [aria-disabled="true"], [aria-busy="true"]):hover,
+.lpart:has(> button.lpart-name:not(:disabled):hover) {
+  --fill: color-mix(in srgb, var(--fill-rest), var(--layer) var(--step-hover));
+  --edge: var(--edge-hover);
+  color: var(--ink-hover);
+}
+
+:is(button.chip, .btn, .ltile, .lstate-item, .bplace):not(:disabled, [aria-disabled="true"], [aria-busy="true"]):active,
+.lpart:has(> button.lpart-name:not(:disabled):active) {
+  --fill: color-mix(in srgb, var(--fill-rest), var(--layer) var(--step-press));
+  --edge: var(--edge-hover);
+  color: var(--ink-hover);
+}
+
+:is(.chip, .btn, .ltile):is(:disabled, [aria-disabled="true"]):not([aria-pressed="true"], .on, [aria-busy="true"]),
+.lpart-name:disabled {
+  opacity: var(--dim);
+}
+
+:is(.chip, .btn, .ltile, .lpart-name):disabled { cursor: default; }
+
+/* Selected, on a tile, a key state, a lighting part and a button place:
+   the accent tint, and one 2px edge in the link color over the border,
+   in the same corner, so it is one band and not two lines that meet. With
+   an error the edge is the error color. */
+.ltile.on,
+.lstate-item.on,
+.lpart.on,
+.bplace[aria-pressed="true"] {
+  --fill-rest: color-mix(in srgb, var(--bg-sunk) 88%, var(--accent));
+  --edge-rest: transparent;
+  --edge-hover: transparent;
+  --layer: var(--accent);
+  --step-hover: var(--step-hover-on);
+  --step-press: var(--step-press-on);
+  position: relative;
+  background-clip: padding-box;
+}
+
+.ltile.on::after,
+.lstate-item.on::after,
+.lpart.on::after,
+.bplace[aria-pressed="true"]:not(.drop)::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 2px solid var(--link-on-glow);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.lstate-item.on.flagged::after,
+.lpart.on.flagged::after,
+.bplace[aria-pressed="true"].flagged::after { border-color: var(--bad); }
+
 /* Profile chips */
 
 .chips {
@@ -757,8 +856,9 @@ h1 {
    edge is drawn over the padding now. */
 .chip {
   --cut: 9px;
-  --edge: var(--text-muted);
-  --fill: var(--bg-raised);
+  --fill-rest: var(--bg-raised);
+  --edge-rest: var(--text-muted);
+  --ink-rest: var(--text-muted);
   --dot: var(--ok);
   position: relative;
   display: inline-flex;
@@ -766,7 +866,6 @@ h1 {
   min-height: 36px;
   max-width: 100%;
   padding: 0 15px;
-  color: var(--text-muted);
   font: 600 17px var(--display);
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -781,22 +880,17 @@ h1 {
 /* The count of the KB7's places in use, under its chips. */
 .kb7count { margin: var(--s2) 0 0; }
 
-button.chip:hover { --edge: var(--text); color: var(--text); }
-
 /* Selected: the accent fill, and one 2px edge in the link color, which
    reaches 3:1 on the page in both themes; the accent does not on the
-   light one. */
+   light one. Under the pointer it keeps its edge and its ink. */
 .chip[aria-pressed="true"] {
-  --fill: var(--accent);
-  --edge: var(--link-on-glow);
+  --fill-rest: var(--accent);
+  --edge-rest: var(--link-on-glow);
+  --edge-hover: var(--link-on-glow);
+  --ink-rest: var(--accent-ink);
+  --ink-hover: var(--accent-ink);
+  --layer: var(--accent-ink);
   --edge-n: 2;
-  color: var(--accent-ink);
-}
-
-/* A selected chip keeps its edge and its ink under the pointer. */
-button.chip[aria-pressed="true"]:hover {
-  --edge: var(--link-on-glow);
-  color: var(--accent-ink);
 }
 
 /* The profile on the keyboard now: a dot in front of its name, 8px wide,
@@ -1024,39 +1118,33 @@ button.chip[aria-pressed="true"]:hover {
    fill, inside it, keeps the text's contrast. */
 .btn {
   --cut: 11px;
-  --edge: var(--text-muted);
-  --fill: var(--line);
+  --fill-rest: var(--line);
+  --edge-rest: var(--text-muted);
+  --ink-rest: var(--text);
   position: relative;
   display: inline-flex;
   align-items: center;
   min-height: 40px;
   padding: 0 18px;
-  color: var(--text);
   font: 600 18px var(--display);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
 }
 
-.btn:hover {
-  --edge: var(--text);
-  --fill: color-mix(in srgb, var(--line) 75%, var(--text));
-}
-
+/* The primary button: the accent fill, its edge in the fill's color, and
+   darker under the pointer. */
 .btn.primary {
-  --edge: var(--accent);
-  --fill: var(--accent);
-  color: var(--accent-ink);
+  --fill-rest: var(--accent);
+  --edge-rest: var(--fill);
+  --edge-hover: var(--fill);
+  --ink-rest: var(--accent-ink);
+  --ink-hover: var(--accent-ink);
+  --layer: var(--accent-ink);
 }
 
-.btn.primary:hover {
-  --edge: color-mix(in srgb, var(--accent) 85%, white);
-  --fill: color-mix(in srgb, var(--accent) 85%, white);
-}
-
+/* A busy button keeps its own fade and does not react to the pointer. */
 .btn[aria-busy="true"] { opacity: 0.65; }
-.btn[aria-busy="true"]:hover { --edge: var(--text-muted); --fill: var(--line); }
-.btn.primary[aria-busy="true"]:hover { --edge: var(--accent); --fill: var(--accent); }
 
 /* Banner saying that the keyboard no longer has the Commander profiles, with
    the two choices. It keeps the warm look of a banner: something needs the
@@ -1611,8 +1699,11 @@ button.chip[aria-pressed="true"]:hover {
   align-items: center;
   justify-content: center;
   aspect-ratio: 142 / 148;
-  border: 1px solid var(--text-muted);
-  background: var(--bg-sunk);
+  --fill-rest: var(--bg-sunk);
+  --edge-rest: var(--text-muted);
+  --ink-rest: var(--text);
+  border: 1px solid var(--edge);
+  background: var(--fill);
   /* The picture is clipped at the border's outer line, not inside it, so
      the selected edge (::after, over the border) is not cut away. */
   overflow: clip;
@@ -1634,8 +1725,6 @@ button.chip[aria-pressed="true"]:hover {
 
 .bplace.empty { border-style: dashed; }
 .bplace.empty .bplus { display: block; }
-.bplace:hover,
-.bplace.empty:hover { border-color: var(--text); }
 .bplace.empty:hover .bplus { color: var(--text); }
 
 .bmark {
@@ -1652,40 +1741,40 @@ button.chip[aria-pressed="true"]:hover {
 .bmark:empty { display: none; }
 .bplace.broken .bmark { inset: auto; font: 600 34px var(--display); color: var(--bad); }
 
-.bplace[aria-pressed="true"] {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* Selected: one 2px edge in the link color over the border, on top of the
-   picture, as on the chips. An empty place, a place with an error and a
-   place a button is dragged over keep the outline. */
-.bplace[aria-pressed="true"]:not(.empty, .flagged, .drop) {
-  border-color: transparent;
-  background-clip: padding-box;
-}
-
-.bplace[aria-pressed="true"]:not(.empty, .flagged, .drop, .landed) { outline: none; }
-
-.bplace[aria-pressed="true"]:not(.empty, .flagged, .drop)::after {
+/* A place with a picture: the picture is never tinted or faded. Where the
+   other controls change their fill (hover, pressed, selected), it shows a
+   1px line in the card's color inside its edge, so the edge stands apart
+   from a dark picture on the light theme. A selected place keeps that
+   line under the pointer and changes no further. */
+.bplace:not(.empty, [aria-pressed="true"]):is(:hover, :active)::after {
   content: "";
   position: absolute;
-  inset: -1px;
-  border: 2px solid var(--link-on-glow);
+  inset: 0;
   pointer-events: none;
 }
 
-.bplace[aria-pressed="true"]:not(.empty, .flagged, .drop):focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+.bplace:not(.empty):is(:hover, :active, [aria-pressed="true"])::after {
+  box-shadow: inset 0 0 0 1px var(--bg-raised);
 }
 
-.bplace.flagged { border-color: var(--bad); }
+/* With an error the edge is the error color in every state; the selected
+   edge then is too (above). */
+.bplace.flagged {
+  --edge-rest: var(--bad);
+  --edge-hover: var(--bad);
+}
+
 .bplace.dragging { opacity: 0.5; }
 
+/* A place a button is dragged over: the glow as its fill, and a dashed
+   2px edge in the link color, which reaches 3:1 on the page in both
+   themes. */
 .bplace.drop {
-  border: 2px dashed var(--accent);
-  background: var(--glow);
+  --fill-rest: var(--glow);
+  --edge-rest: var(--link-on-glow);
+  --edge-hover: var(--link-on-glow);
+  border-width: 2px;
+  border-style: dashed;
 }
 
 /* Where a moved or copied button landed, for a moment (buttons.js
@@ -1705,8 +1794,12 @@ button.chip[aria-pressed="true"]:hover {
 }
 
 /* A game profile's tab that takes a button dragged from the grid: the
-   glow as its fill. */
-.chip.drop { --fill: var(--glow); }
+   glow as its fill, and its edge in the link color. */
+.chip.drop {
+  --fill-rest: var(--glow);
+  --edge-rest: var(--link-on-glow);
+  --edge-hover: var(--link-on-glow);
+}
 
 /* The dialog of Copy to... and Move to...: the work dialog's look, with a
    field for the device and one for the game profile. */
@@ -1790,11 +1883,18 @@ button.chip[aria-pressed="true"]:hover {
 
 /* The answer that destroys, to a question. On hover the fill turns red and
    the text takes the page's color, as the other buttons change their fill;
-   not while the button is disabled or busy. */
-.btn.danger { color: var(--bad-text); }
-.btn.danger:not([aria-disabled="true"]):not([aria-busy="true"]):hover {
+   pressed, the red is one step darker, in both themes. Not while the
+   button is disabled or busy. */
+.btn.danger { --ink-rest: var(--bad-text); }
+.btn.danger:not(:disabled, [aria-disabled="true"], [aria-busy="true"]):hover {
   --edge: var(--bad-text);
   --fill: var(--bad-text);
+  color: var(--bg);
+}
+
+.btn.danger:not(:disabled, [aria-disabled="true"], [aria-busy="true"]):active {
+  --edge: var(--fill);
+  --fill: color-mix(in srgb, var(--bad-text), var(--accent-ink) var(--step-hover));
   color: var(--bg);
 }
 
@@ -2377,22 +2477,20 @@ button.chip[aria-pressed="true"]:hover {
   align-items: center;
   gap: var(--s1);
   padding-right: var(--s2);
-  border: 1px solid var(--text-muted);
+  --fill-rest: var(--bg-sunk);
+  --edge-rest: var(--text-muted);
+  --ink-rest: var(--text);
+  border: 1px solid var(--edge);
   border-radius: var(--r-tile);
-  background: var(--bg-sunk);
+  background: var(--fill);
 }
 
-.lpart:not(.on):has(> .lpart-name:not(:disabled):hover) { border-color: var(--text); }
-
-.lpart.on,
-.lstate-item.on,
-.ltile.on {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--bg-sunk) 88%, var(--accent));
-}
-
+/* With an error the edge is the error color in every state. */
 .lpart.flagged,
-.lstate-item.flagged { border-color: var(--bad); }
+.lstate-item.flagged {
+  --edge-rest: var(--bad);
+  --edge-hover: var(--bad);
+}
 
 .lpart-name {
   flex: 1 1 auto;
@@ -2405,11 +2503,6 @@ button.chip[aria-pressed="true"]:hover {
   border-radius: var(--r-tile);
   font: 600 var(--t-name)/1.3 var(--sans);
   color: var(--text);
-}
-
-.lpart-name:disabled {
-  color: var(--text-muted);
-  cursor: default;
 }
 
 .lpart-title {
@@ -2484,15 +2577,19 @@ button.chip[aria-pressed="true"]:hover {
   gap: var(--s3);
   min-height: 64px;
   padding: var(--s2) var(--s2) var(--s3);
-  border: 1px solid var(--text-muted);
+  --fill-rest: var(--bg-sunk);
+  --edge-rest: var(--text-muted);
+  --ink-rest: var(--text-muted);
+  border: 1px solid var(--edge);
   border-radius: var(--r-tile);
-  background: var(--bg-sunk);
-  color: var(--text-muted);
+  background: var(--fill);
   font: 600 var(--t-name)/1.3 var(--sans);
 }
 
-.ltile:hover { border-color: var(--text); color: var(--text); }
-.ltile.on { color: var(--link-on-glow); }
+.ltile.on {
+  --ink-rest: var(--link-on-glow);
+  --ink-hover: var(--link-on-glow);
+}
 
 .ltile-bar {
   display: block;
@@ -2579,32 +2676,12 @@ button.chip[aria-pressed="true"]:hover {
   gap: var(--s3);
   width: 100%;
   padding: var(--s1) var(--s3);
-  border: 1px solid var(--text-muted);
+  --fill-rest: var(--bg-sunk);
+  --edge-rest: var(--text-muted);
+  --ink-rest: var(--text);
+  border: 1px solid var(--edge);
   border-radius: var(--r-tile);
-  background: var(--bg-sunk);
-}
-
-.lstate-item:hover { border-color: var(--text); }
-
-/* A selected effect tile or key state: one 2px edge in the link color, as
-   on the chips, in every state. It is one border over the element's own,
-   in the same round corner, so it is one band and not two lines that
-   meet. A key state with an error keeps its red edge. */
-.ltile.on,
-.lstate-item.on:not(.flagged) {
-  position: relative;
-  border-color: transparent;
-  background-clip: padding-box;
-}
-
-.ltile.on::after,
-.lstate-item.on:not(.flagged)::after {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  border: 2px solid var(--link-on-glow);
-  border-radius: var(--r-tile);
-  pointer-events: none;
+  background: var(--fill);
 }
 
 .lstate-text {
@@ -2692,10 +2769,6 @@ button.chip[aria-pressed="true"]:hover {
 
 /* The kinds of a layer: the kind of an existing layer shows as chosen, the
    others are not offered. While a layer is added the card is wider. */
-.ltile:disabled { cursor: default; }
-.ltile:disabled:not(.on) { opacity: 0.4; }
-.ltile:disabled:not(.on):hover { border-color: var(--text-muted); color: var(--text-muted); }
-.ltile.on:disabled:hover { color: var(--link-on-glow); }
 .leffect .ltile {
   min-height: 48px;
   gap: var(--s2);
@@ -2876,9 +2949,6 @@ button.chip[aria-pressed="true"]:hover {
 .pedit .bcropbox > .note { margin: var(--s1) 0 var(--s3); }
 .pedit .bcropbox > .label-caps { display: block; margin: 0; }
 
-.pedit .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.5; }
-.pedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover { --edge: var(--text-muted); --fill: var(--line); }
-
 /* Defaults tab */
 
 /* The KB7's and the G703's: a card for the defaults with its buttons, its
@@ -2914,15 +2984,6 @@ button.chip[aria-pressed="true"]:hover {
 
 .sfoot { color: var(--text-muted); }
 .sfoot > .linkbtn { margin-top: var(--s1); }
-
-/* The same look for the first button of a question in a dialog while the
-   change cannot be made. */
-.sedit .btn[aria-disabled="true"]:not([aria-busy="true"]),
-.gdialog .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.5; }
-.sedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover,
-.gdialog .btn[aria-disabled="true"]:not([aria-busy="true"]):hover { --edge: var(--text-muted); --fill: var(--line); }
-.sedit .btn.primary[aria-disabled="true"]:not([aria-busy="true"]):hover,
-.gdialog .btn.primary[aria-disabled="true"]:not([aria-busy="true"]):hover { --edge: var(--accent); --fill: var(--accent); }
 
 /* The G703's page. Buttons and Lighting are built as stage and dock, as
    the KB7's Lighting tab: the picture of the mouse on the stage
@@ -3027,7 +3088,6 @@ button.chip[aria-pressed="true"]:hover {
 /* A summary on the stage: a part's row of the KB7's Lighting tab,
    standing on its own; a long summary takes a second line. */
 .mplabel { position: absolute; top: 0; left: 0; }
-.mplabel .lpart { background: var(--bg-sunk); }
 .mplabel .lpart-sum { white-space: normal; align-items: flex-start; }
 .mplabel .lpart-sum .ldots { margin-top: 4px; }
 .mplabel .lpart-text { overflow: visible; }
@@ -3049,7 +3109,7 @@ button.chip[aria-pressed="true"]:hover {
 div.lpart-name { cursor: default; }
 
 /* A button that keeps its function: muted, with a dashed edge. */
-.lpart.mpfixedpart:not(.on) { border-style: dashed; background: transparent; }
+.lpart.mpfixedpart:not(.on) { --fill-rest: transparent; border-style: dashed; }
 .mpfixedpart .lpart-title { color: var(--text-muted); }
 
 .mpnopic { padding: var(--s2) 0; }
