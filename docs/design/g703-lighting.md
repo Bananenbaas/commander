@@ -45,7 +45,7 @@ intensity byte is a percentage (the reads of 100 and 50 suggest it).
 
 ## Goals
 
-- A Lighting tab on the G703 page, between Buttons and Pointer.
+- A Lighting tab on the G703 page, between Buttons and Sensitivity.
 - Per zone, Logo and Scroll wheel: the effect (Off, One color, Color
   cycle, Breathing), the color (One color and Breathing), the speed in
   seconds per cycle (Color cycle and Breathing) and the brightness.
@@ -165,7 +165,7 @@ switched on and off again, with the note on the page.
 
 | Place | Text |
 |---|---|
-| Tabs | Buttons, Lighting, Pointer, Defaults |
+| Tabs | Buttons, Lighting, Sensitivity, Defaults |
 | Zone headings | Logo / Scroll wheel |
 | Effect label | Effect |
 | Effect choices | Off / One color / Color cycle / Breathing |

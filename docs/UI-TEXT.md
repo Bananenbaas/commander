@@ -363,7 +363,7 @@ read to someone who never saw the design.
 ### A device page
 
 Every device page has the same parts where the device has them, in this
-order: Buttons, Lighting, Pointer (mouse), Mixer (KB7), Profile (KB7),
+order: Buttons, Lighting, Sensitivity (mouse), Mixer (KB7), Profile (KB7),
 Screen (KB7), Defaults. The Defaults tab of every device has the same sentences with the
 device's name in them:
 

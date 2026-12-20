@@ -81,7 +81,7 @@ From top to bottom, always in this order:
    the page works on (the KB7's profiles) or the device's own action
    (Rename).
 2. **Tabs**, in a fixed order: Buttons, Lighting, then the device's own
-   (Mixer, Profile, Screen, Pointer), Defaults last.
+   (Mixer, Profile, Screen, Sensitivity), Defaults last.
 3. **Notice strip**, only when there is something to tell (the Logitech
    service, a device another program has in use). One strip, above the
    tools, never between options.
@@ -100,7 +100,7 @@ below. A tall one (the KB7's three by four screen buttons) has the stage
 on the left and the cards on the right, stacked at the usual width and two
 wide in a wide window.
 
-A tab without a device picture (Mixer, Profile, Screen, Defaults, Pointer)
+A tab without a device picture (Mixer, Profile, Screen, Defaults, Sensitivity)
 has no stage: it is cards in the same card language, two beside each other
 where the content allows.
 
@@ -242,7 +242,7 @@ the paths. No text changes.
 
 ### The other pages
 
-Mixer, Profile, Screen, Defaults, the G703's Buttons, Pointer and Defaults,
+Mixer, Profile, Screen, Defaults, the G703's Buttons, Sensitivity and Defaults,
 the game profile pages and Updates take the type, spacing, cards and button
 ranks. Where their structure would change, a drawing comes first.
 
@@ -808,7 +808,7 @@ them, and nothing scrolls inside a card.
 
 Built in `web/profile.js`, `web/screen.js`, `web/defaults.js`, `web/mouse.js`
 and `web/app.css`, for the KB7's Mixer, Profile, Screen and Defaults tabs,
-the G703's Pointer and Defaults tabs, the DisplayPad's Screen tab and
+the G703's Sensitivity and Defaults tabs, the DisplayPad's Screen tab and
 Updates. No call, no state, no file and no text changed. Every control
 stayed on its tab, in its order, and the order of the focus is the order it
 was. None of these tabs has a stage: they are cards, at most 760 px wide as
@@ -832,7 +832,7 @@ every card of fields.
   holds its question. The buttons and questions stood between and under
   the cards. Since then the three questions open as a dialog over the
   window.
-- G703, Pointer. A card each for DPI levels, Default DPI and Report rate,
+- G703, Sensitivity. A card each for DPI levels, Default DPI and Report rate,
   in that order, where the tab was one card with three labels. Remove of a
   DPI level is the small red text of an action that destroys.
 - G703, Defaults. One card with its two lines, Restore default settings
@@ -867,7 +867,7 @@ Measured, on renderings without a window (a headless browser, the page's
 own content security policy in force, a stand-in for Commander) of 19
 states, each before and after: every tab as it opens, the delete question,
 an unsaved Screen tab, the KB7 not in use by Commander, each question of
-the Defaults tabs, an unsaved Pointer tab, a lock picture, and Updates with
+the Defaults tabs, an unsaved Sensitivity tab, a lock picture, and Updates with
 a newer version, without one and as a development build. The visible texts
 and the order of the focus are the same before and after in all of them.
 
@@ -875,7 +875,7 @@ and the order of the focus are the same before and after in all of them.
 |---|---|---|
 | 1150 x 1060, dark and light | 1060 of 1060 in every state | cards 760 wide; the KB7's Defaults card 271 high, 424 with its question |
 | 1600 x 1060, dark and light | 1060 of 1060 | as at 1150 |
-| 900 x 600 | Mixer, Profile, both Screen tabs without a lock picture, the G703's Defaults and Updates fit; the KB7's Defaults 682 of 600 (673 before), Pointer 703 (600), the DisplayPad's Screen with a picture 752 (732): the page scrolls as a whole | cards 600 wide |
+| 900 x 600 | Mixer, Profile, both Screen tabs without a lock picture, the G703's Defaults and Updates fit; the KB7's Defaults 682 of 600 (673 before), Sensitivity 703 (600), the DisplayPad's Screen with a picture 752 (732): the page scrolls as a whole | cards 600 wide |
 
 Nothing is wider than the page in any of them, and nothing scrolls inside
 a card.
@@ -1137,7 +1137,7 @@ again at the next release, also of the same width.
   card. The delete of a game profile is a dialog over the page; whether
   these follow is a choice of its own. Settled: they open as a dialog
   over the window now.
-- From step 7: while the G703's settings cannot be read, the Pointer tab
+- From step 7: while the G703's settings cannot be read, the Sensitivity tab
   shows nothing under the line that says so; before, it showed an empty
   card.
 - From step 7: the pages were rendered, not yet used in a test build.
