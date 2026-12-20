@@ -7,6 +7,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- When Restore Commander settings or Keep the KB7 as it is fails, the error
+  opens in the same dialog as a failed save, with Try again and Close,
+  instead of a red line in the bar.
 - The KB7's page says on every tab what the warning triangle in the
   sidebar says: that the KB7 isn't responding, its error, or the program
   Commander waits for, with what to do written out.

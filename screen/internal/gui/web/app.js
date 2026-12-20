@@ -31,7 +31,6 @@
     noticeWait: null, // the mark of that choice, until the state shows it
     noticeStale: "", // the state's error when the choice was made; null once its work showed
     noticeShown: "", // the state's error that shows under the notice's buttons
-    noticeError: "",
     owedRunning: false, // the Try again of the notice of a save not on the KB7 yet runs
     owedWait: null, // the mark of that Try again, until the state shows it
     owedError: "",
@@ -863,6 +862,7 @@
     back: null, // what had the focus when the dialog came
     backKey: "", // its data-key, to find it again when the page was redrawn
     failed: false, // it says that a save did not reach the KB7, until Try again or Close
+    again: null, // a choice of the KB7 page's notice that failed (name, lead, why): Try again repeats it; null for a failed save
     fails: -1, // the state's saveFails as last seen; -1 before the first state
     retry: false, // Try again was chosen and the state does not show the work yet
     retryTimer: 0, // ends retry after SETTLE_MS when no state shows the work
@@ -1030,6 +1030,12 @@
     return /[.!?]$/.test(why) ? why : why + ".";
   }
 
+  // againText is the end of a choice of the KB7 page's notice that failed:
+  // its sentence, then the reason as one sentence.
+  function againText(a) {
+    return a.lead() + ". " + oneSentence(plainText(a.why));
+  }
+
   // drawWorkEnd shows either the work or the end of a failed save, and
   // moves the focus when that changes while the dialog shows: to Try again
   // for a failed save, to the dialog when it waits again.
@@ -1040,10 +1046,10 @@
     workNote.hidden = fail;
     workFail.hidden = !fail;
     workActs.hidden = !fail;
-    var advice = fail ? saveFailAdvice() : "";
+    var advice = fail ? (work.again ? replugHelp("kb7").join(" ") : saveFailAdvice()) : "";
     workAdvice.hidden = !advice;
     if (fail) {
-      var text = saveFailText("kb7", failWhy());
+      var text = work.again ? againText(work.again) : saveFailText("kb7", failWhy());
       if (workFail.textContent !== text) {
         workFail.textContent = text;
       }
@@ -1081,6 +1087,7 @@
     if (grew && kb.owed) {
       endRetry();
       work.held = false;
+      work.again = null;
       work.failed = true;
       return;
     }
@@ -1098,6 +1105,16 @@
   // the KB7 does; the dialog waits for it as for any work.
   function tryAgain() {
     if (!work.failed) {
+      return;
+    }
+    if (work.again) {
+      // A choice of the notice: the same choice is made once more, and the
+      // notice's buttons wait for it.
+      var again = work.again;
+      work.again = null;
+      work.failed = false;
+      syncWork();
+      noticeChoice(again.name, again.lead);
       return;
     }
     work.failed = false;
@@ -1132,6 +1149,7 @@
       return;
     }
     work.failed = false;
+    work.again = null;
     work.held = true;
     hideWork();
     syncWork();
@@ -2672,8 +2690,6 @@
   notice.setAttribute("role", "alert");
   var noticeText = el("p", "");
   var noticeActs = el("div", "row");
-  var noticeNote = el("p", "note error");
-  noticeNote.hidden = true;
 
   // The notice says that the keyboard does not have the profiles, and then
   // why, as Commander gives it with the state.
@@ -2693,6 +2709,18 @@
   }
 
   var noticeTimer = 0;
+  // The choice made last: what Try again in the dialog repeats, and what the
+  // state's error after a choice Commander took is told for.
+  var noticeLast = null;
+
+  // noticeFail shows that a choice failed in the dialog that ends a failed
+  // save, with its sentence and the reason as one sentence.
+  function noticeFail(name, lead, why) {
+    work.again = { name: name, lead: lead, why: why };
+    work.failed = true;
+    work.held = false;
+    syncWork();
+  }
 
   // noticeSettled ends the wait for the state to show a choice.
   function noticeSettled() {
@@ -2725,8 +2753,8 @@
       return;
     }
     var m = mark();
+    noticeLast = { name: name, lead: lead };
     app.noticeRunning = name;
-    app.noticeError = "";
     app.noticeAsked = false;
     // An error that shows under the buttons already is this notice's own:
     // when the same one comes again, it is said again.
@@ -2744,12 +2772,12 @@
         }, SETTLE_MS);
         noticeState();
       } else {
-        app.noticeError = plainError(lead(), (res && res.error) || "Commander did not say why");
+        noticeFail(name, lead, (res && res.error) || "Commander did not say why");
       }
       render();
     }, function (err) {
       app.noticeRunning = "";
-      app.noticeError = plainError(lead(), err);
+      noticeFail(name, lead, err);
       render();
     });
   }
@@ -2781,7 +2809,6 @@
     })
   ];
   notice.appendChild(noticeActs);
-  notice.appendChild(noticeNote);
 
   // The notice that a save did not reach the KB7 yet: the same bar, at the
   // same place, until Commander has written it (the state's owed). Its Try
@@ -2885,7 +2912,6 @@
     var kb = keyboard();
     if (!kb.changed || kb.rest) {
       app.noticeAsked = false;
-      app.noticeError = "";
       app.noticeShown = "";
       return false;
     }
@@ -2909,20 +2935,17 @@
       }
     });
     // After a choice Commander took, its error says why the keyboard still
-    // does not have the profiles. An error that was there before the choice
-    // and is still the same is not the outcome of it.
-    var text = app.noticeError;
-    if (!text && app.noticeAsked && !off) {
+    // does not have the profiles; it shows in the dialog that ends a failed
+    // save. An error that was there before the choice and is still the same
+    // is not the outcome of it.
+    if (app.noticeAsked && !off && noticeLast) {
       var error = str(app.state && app.state.error);
-      if (error !== app.noticeStale) {
-        text = capital(error);
+      if (error && error !== app.noticeStale) {
         app.noticeShown = error;
+        app.noticeAsked = false;
+        noticeFail(noticeLast.name, noticeLast.lead, error);
       }
     }
-    if (noticeNote.textContent !== text) {
-      noticeNote.textContent = text;
-    }
-    noticeNote.hidden = !text;
     return true;
   }
 
