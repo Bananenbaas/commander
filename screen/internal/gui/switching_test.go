@@ -81,7 +81,8 @@ func TestSwitchingReachesThePages(t *testing.T) {
 			// comes with the settings.
 			"s.followDevices",
 			`[["none", "None"]].concat(devices.map(function (d) {`,
-			"return [d.id, d.name];",
+			"// Named as the sidebar names it, so a rename shows at once.",
+			"return [d.id, moduleOf(d.id) ? deviceName(d.id) : d.name];",
 			`saveSetting("follow", { follow: o[0] });`,
 			`follow: "Could not save",`,
 			"atRest: atRest, targets: buttonTargets, plugins: plugins, games: gameProfileNames,",
