@@ -291,3 +291,12 @@ func TestRefusalLogKeepsToOneLineAMinute(t *testing.T) {
 		t.Fatalf("lines =\n%s\nwant\n%s", strings.Join(lines, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+// TestWindowSaysTheFailedAdvice: the KB7's page in the window gives the
+// advice of the balloon for a failed KB7 in the same words.
+func TestWindowSaysTheFailedAdvice(t *testing.T) {
+	status, _, body := gui.Resource(gui.AppOrigin + "/app.js")
+	if status != 200 || !strings.Contains(string(body), `"`+failedAdvice+`"`) {
+		t.Errorf("app.js does not say %q", failedAdvice)
+	}
+}

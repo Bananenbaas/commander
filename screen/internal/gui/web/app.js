@@ -2916,6 +2916,76 @@
     return ", on " + deviceInSentence("kb7") + " now";
   }
 
+  // The problem notice
+  //
+  // While a device's row in the sidebar has the warning triangle, the
+  // device's own page says the same in words, with the advice written out:
+  // the page has the room the popover lacks. It has the form of the notice
+  // about a device's service (service.js): one card under the page's tabs,
+  // on top of every tab, with the edge of that notice's case in which
+  // Commander can't use the device. The sidebar's warning triangle stands
+  // before the text, and every sentence has a line of its own. It is no
+  // live region: the sidebar's status line already announces the state.
+
+  // RELOAD_ADVICE is what to do when Commander can't use the KB7 because
+  // of an error, as the notification says it (failedAdvice in
+  // cmd/commander).
+  var RELOAD_ADVICE = "Fix the configuration, then choose Reload configuration.";
+
+  // kb7Problem is what the KB7's page says while the KB7's row has the
+  // triangle (kb7Mark), as sentences; none while the row has a dot or a
+  // ring. Which triangle it is comes from the fields kb7Mark reads, in its
+  // order. The sentences are the window's own: the error with the advice
+  // the notification gives for it; the one for a device that isn't
+  // responding and the popover's advice; the status that names the program
+  // that has the KB7.
+  function kb7Problem() {
+    var mark = kb7Mark();
+    if (mark.kind !== "alert") {
+      return [];
+    }
+    var st = app.state || {};
+    var kb = keyboard();
+    var unplug = str(kb.unplug);
+    if (st.failed || unplug) {
+      if (!unplug && str(st.loadError)) {
+        // The page's banner about the configuration folder says it.
+        return [];
+      }
+      var reason = capital(str(st.error)) || mark.lines[0];
+      return [reason, unplug || RELOAD_ADVICE];
+    }
+    if (kb.waiting === "replug") {
+      return [noAnswerText("kb7")].concat(replugHelp("kb7"));
+    }
+    return mark.lines;
+  }
+
+  // problemNotice is the notice for the device with this id that says
+  // lines, or null when there are none. A line of more than one sentence
+  // is split as the service notice splits its text.
+  function problemNotice(id, lines) {
+    if (!lines.length) {
+      return null;
+    }
+    var box = el("div", "card mpservice mpservicewarn mpproblem");
+    var mark = el("span", "nav-mark alert");
+    mark.setAttribute("aria-hidden", "true");
+    mark.appendChild(triangleMark("problem-" + id));
+    var line = el("p", "pline");
+    lines.forEach(function (text) {
+      text.split(/(?<=\.) /).forEach(function (s) {
+        if (line.firstChild) {
+          line.appendChild(document.createTextNode(" "));
+        }
+        line.appendChild(el("span", "mpservicesent", s));
+      });
+    });
+    box.appendChild(mark);
+    box.appendChild(line);
+    return box;
+  }
+
   // kb7Page is the KB7's page: its heading with the keyboard's name and the
   // product's line, Rename as on every device's page, then the page.
   function kb7Page() {
@@ -3088,6 +3158,11 @@
       bar.appendChild(b);
     });
     out.push(bar);
+    // What the KB7's row in the sidebar warns about, on top of every tab.
+    var problem = problemNotice("kb7", kb7Problem());
+    if (problem) {
+      out.push(problem);
+    }
     var panel;
     var shownEditor = null;
     kb7Editors().forEach(function (e) {

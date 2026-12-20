@@ -7,6 +7,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- The KB7's page says on every tab what the warning triangle in the
+  sidebar says: that the KB7 isn't responding, its error, or the program
+  Commander waits for, with what to do written out.
 - The dialog "Could not save to the KB7" says what to try: close the menu
   on the KB7's screen, and if that does not help, unplug the KB7 and plug
   it back in.
