@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/Bananenbaas/commander/screen/internal/sentence"
 )
 
 // reloadAdvice is what to do when Commander can't use the KB7 because of an
@@ -56,7 +58,7 @@ func TestKB7ProblemNotice(t *testing.T) {
 		"var mark = kb7Mark();",
 		`if (mark.kind !== "alert") {`,
 		"if (st.failed || unplug) {",
-		"var reason = capital(str(st.error)) || mark.lines[0];",
+		`var reason = oneSentence(str(st.error)) || capitalFirst(deviceName("kb7")) + ERROR;`,
 		"return [reason, unplug || RELOAD_ADVICE];",
 		`if (kb.waiting === "replug") {`,
 		`return [noAnswerText("kb7")].concat(replugHelp("kb7"));`,
@@ -110,7 +112,7 @@ func TestKB7ProblemSentences(t *testing.T) {
 		src.WriteString(v)
 	}
 	for _, name := range []string{
-		"str", "capital", "startsWithGivenName", "capitalFirst", "keyboard", "device", "moduleOf",
+		"str", "capital", "startsWithGivenName", "capitalFirst", "oneSentence", "keyboard", "device", "moduleOf",
 		"naming", "deviceName", "deviceInSentence", "deviceAtStart", "devicePossessive",
 		"noAnswerText", "replugHelp", "kb7Mark", "kb7Problem",
 	} {
@@ -146,6 +148,12 @@ func TestKB7ProblemSentences(t *testing.T) {
 		{"error without a reason", json.RawMessage(`{"phase": "failed", "failed": true, "status": "KB7 error", "error": "", "keyboard": {}, ` + product + `}`), []string{
 			"KB7 error", reloadAdvice,
 		}},
+		{"error without a reason, renamed", json.RawMessage(`{"phase": "failed", "failed": true, "status": "my board error", "error": "", "keyboard": {}, ` + given + `}`), []string{
+			"My board error", reloadAdvice,
+		}},
+		{"error not yet a sentence", json.RawMessage(`{"phase": "failed", "failed": true, "status": "KB7 error", "error": "could not open the KB7: access is denied", "keyboard": {}, ` + product + `}`), []string{
+			"Could not open the KB7: access is denied.", reloadAdvice,
+		}},
 		{"error the folder banner says", json.RawMessage(`{"phase": "failed", "failed": true, "status": "KB7 error", "error": "desktop.toml: line 3: bad key", "loadError": "desktop.toml: line 3: bad key", "keyboard": {}, ` + product + `}`), []string{}},
 		{"error that unplugging solves", json.RawMessage(`{"phase": "failed", "failed": true, "status": "KB7 error", "error": "Upload stopped.", "keyboard": {"unplug": "Unplug the KB7 and plug it back in."}, ` + product + `}`), []string{
 			"Upload stopped.", "Unplug the KB7 and plug it back in.",
@@ -179,6 +187,49 @@ func TestKB7ProblemSentences(t *testing.T) {
 	for i, c := range cases {
 		if !slices.Equal(got[i], c.Want) {
 			t.Errorf("%s: the page says %q, want %q", c.Name, got[i], c.Want)
+		}
+	}
+}
+
+// TestOneSentenceMatchesTheNotification runs the window's oneSentence with
+// node on the reasons below and checks that it gives, byte for byte, what
+// sentence.One in Go gives the notification for them.
+func TestOneSentenceMatchesTheNotification(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed")
+	}
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	in := []string{
+		"", "   ", "bad layout", "bad layout.", "bad layout!", "bad layout?", "bad layout:", "bad layout;", "bad layout,",
+		" bad layout :; ", "bad , :", `C:\x\layout.toml: line 3`, "kb7screen run is running", "saveSettings failed",
+		`"Elite" is taken`, "3 buttons are bad", "could not open the KB7: access is denied", "error: bad",
+		"error:: bad", "\u00e9clair broke", "\u00df is odd", "Upload stopped.", "The KB7 isn't responding.",
+		"profile 2: write stream: gone", "x", "\U0001F3AE pad broke",
+	}
+	want := make([]string, len(in))
+	for i, s := range in {
+		want[i] = sentence.One(s)
+	}
+	args, err := json.Marshal(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := sidebarFunc(t, js, "capitalFirst") + sidebarFunc(t, js, "oneSentence") +
+		"console.log(JSON.stringify(" + string(args) + ".map(oneSentence)));\n"
+	cmd := exec.Command(node, "-")
+	cmd.Stdin = strings.NewReader(src)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("oneSentence: %v\n%s", err, out)
+	}
+	var got []string
+	if err := json.Unmarshal(out, &got); err != nil || len(got) != len(in) {
+		t.Fatalf("oneSentence gave %s (%v)", out, err)
+	}
+	for i := range in {
+		if got[i] != want[i] {
+			t.Errorf("oneSentence(%q) = %q, sentence.One gives %q", in[i], got[i], want[i])
 		}
 	}
 }

@@ -491,6 +491,22 @@
     }
     return a + " " + b;
   }
+
+  // oneSentence makes s one sentence exactly as the notifications do
+  // (sentence.One in Go): a closing ":", ";" or "," is dropped, a first word
+  // made of lowercase letters only gets a capital, and a full stop ends it
+  // unless it ends in ".", "!" or "?" already. An empty s stays empty.
+  function oneSentence(s) {
+    var b = String(s).trim().replace(/[:;,]+$/, "").trim();
+    if (!b) {
+      return "";
+    }
+    if (/^\p{Ll}+$/u.test(b.split(/\s/)[0].replace(/[:,]+$/, ""))) {
+      b = capitalFirst(b);
+    }
+    return /[.!?]$/.test(b) ? b : b + ".";
+  }
+
   // plainError turns an error from Commander into words for the user: the
   // call names in front ("saveSettings: ") go, a plain lead comes first, as
   // a sentence, and the reason follows as another.
@@ -2918,14 +2934,15 @@
 
   // The problem notice
   //
-  // While a device's row in the sidebar has the warning triangle, the
-  // device's own page says the same in words, with the advice written out:
-  // the page has the room the popover lacks. It has the form of the notice
-  // about a device's service (service.js): one card under the page's tabs,
-  // on top of every tab, with the edge of that notice's case in which
-  // Commander can't use the device. The sidebar's warning triangle stands
-  // before the text, and every sentence has a line of its own. It is no
-  // live region: the sidebar's status line already announces the state.
+  // While a device's row in the sidebar shows the warning triangle, the
+  // device's page shows the same problem in words, with the advice written
+  // out, because the page has more room than the popover. The notice looks
+  // like the service notice (service.js): one card under the page's tabs,
+  // shown on every tab. It has the orange edge that the service notice uses
+  // when Commander can't use the device. The sidebar's warning triangle
+  // stands before the text, and each sentence is on its own line. It is not
+  // a live region, because the sidebar's status line already announces the
+  // state.
 
   // RELOAD_ADVICE is what to do when Commander can't use the KB7 because
   // of an error, as the notification says it (failedAdvice in
@@ -2952,7 +2969,9 @@
         // The page's banner about the configuration folder says it.
         return [];
       }
-      var reason = capital(str(st.error)) || mark.lines[0];
+      // The error as the notification writes it; without one, the
+      // device's name and "error", with a capital.
+      var reason = oneSentence(str(st.error)) || capitalFirst(deviceName("kb7")) + ERROR;
       return [reason, unplug || RELOAD_ADVICE];
     }
     if (kb.waiting === "replug") {
