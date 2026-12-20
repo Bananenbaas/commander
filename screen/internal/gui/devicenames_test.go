@@ -137,7 +137,6 @@ func TestCapitalKeepsAGivenName(t *testing.T) {
 		"text = capital(str(st.status));",
 		"var status = capital(str(st.status));",
 		"var reason = capital(str(st.error));",
-		"text = capital(error);",
 		"var why = capital(plainText(str(kb.saveError)).trim());",
 		// The reason after a lead, as api.sentences and plainError join them.
 		"      b = capital(b);",

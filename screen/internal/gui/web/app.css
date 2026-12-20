@@ -3035,7 +3035,8 @@ h1 {
    on the right. One text size throughout. The G703's Lighting tab has it
    above the tools, the DisplayPad's page on top of every tab. */
 .mpwork > .mpservice,
-.dpage > .tabpanel > .mpservice {
+.dpage > .tabpanel > .mpservice,
+.main > .mpproblem {
   display: flex;
   flex-wrap: nowrap;
   align-items: flex-start;
@@ -3067,6 +3068,19 @@ h1 {
 /* On the DisplayPad's page the strip keeps the room of a card above the
    tab's content. */
 .dpage > .tabpanel > .mpservice { flex: 0 0 auto; margin: 0 0 var(--card-gap); }
+
+/* The notice on a device's page while its row in the sidebar has the
+   warning triangle (app.js, problemNotice): the card above, under the
+   page's tabs, where the DisplayPad's page has it. The sidebar's triangle
+   stands before the text, centered on its first line as the buttons are,
+   and every sentence has a line of its own. */
+.main > .mpproblem { margin: var(--card-gap) 0 0; }
+.mpproblem > .nav-mark {
+  position: static;
+  flex: none;
+  margin: calc((30px - 16px) / 2) calc(var(--s2) - var(--s4)) 0 0;
+}
+.mpproblem .mpservicesent { display: block; }
 /* The stage of the mouse. Its height follows the window's, the same on
    both tabs, so the mouse stands in the same place on each: about 300 px
    at the usual size. */

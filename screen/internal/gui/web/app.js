@@ -31,7 +31,6 @@
     noticeWait: null, // the mark of that choice, until the state shows it
     noticeStale: "", // the state's error when the choice was made; null once its work showed
     noticeShown: "", // the state's error that shows under the notice's buttons
-    noticeError: "",
     owedRunning: false, // the Try again of the notice of a save not on the KB7 yet runs
     owedWait: null, // the mark of that Try again, until the state shows it
     owedError: "",
@@ -491,6 +490,22 @@
     }
     return a + " " + b;
   }
+
+  // oneSentence makes s one sentence exactly as the notifications do
+  // (sentence.One in Go): a closing ":", ";" or "," is dropped, a first word
+  // made of lowercase letters only gets a capital, and a full stop ends it
+  // unless it ends in ".", "!" or "?" already. An empty s stays empty.
+  function oneSentence(s) {
+    var b = String(s).trim().replace(/[:;,]+$/, "").trim();
+    if (!b) {
+      return "";
+    }
+    if (/^\p{Ll}+$/u.test(b.split(/\s/)[0].replace(/[:,]+$/, ""))) {
+      b = capitalFirst(b);
+    }
+    return /[.!?]$/.test(b) ? b : b + ".";
+  }
+
   // plainError turns an error from Commander into words for the user: the
   // call names in front ("saveSettings: ") go, a plain lead comes first, as
   // a sentence, and the reason follows as another.
@@ -847,6 +862,7 @@
     back: null, // what had the focus when the dialog came
     backKey: "", // its data-key, to find it again when the page was redrawn
     failed: false, // it says that a save did not reach the KB7, until Try again or Close
+    again: null, // a choice of the KB7 page's notice that failed (name, lead, why): Try again repeats it; null for a failed save
     fails: -1, // the state's saveFails as last seen; -1 before the first state
     retry: false, // Try again was chosen and the state does not show the work yet
     retryTimer: 0, // ends retry after SETTLE_MS when no state shows the work
@@ -1014,6 +1030,12 @@
     return /[.!?]$/.test(why) ? why : why + ".";
   }
 
+  // againText is the end of a choice of the KB7 page's notice that failed:
+  // its sentence, then the reason as one sentence.
+  function againText(a) {
+    return a.lead() + ". " + oneSentence(plainText(a.why));
+  }
+
   // drawWorkEnd shows either the work or the end of a failed save, and
   // moves the focus when that changes while the dialog shows: to Try again
   // for a failed save, to the dialog when it waits again.
@@ -1024,10 +1046,10 @@
     workNote.hidden = fail;
     workFail.hidden = !fail;
     workActs.hidden = !fail;
-    var advice = fail ? saveFailAdvice() : "";
+    var advice = fail ? (work.again ? replugHelp("kb7").join(" ") : saveFailAdvice()) : "";
     workAdvice.hidden = !advice;
     if (fail) {
-      var text = saveFailText("kb7", failWhy());
+      var text = work.again ? againText(work.again) : saveFailText("kb7", failWhy());
       if (workFail.textContent !== text) {
         workFail.textContent = text;
       }
@@ -1065,6 +1087,7 @@
     if (grew && kb.owed) {
       endRetry();
       work.held = false;
+      work.again = null;
       work.failed = true;
       return;
     }
@@ -1082,6 +1105,16 @@
   // the KB7 does; the dialog waits for it as for any work.
   function tryAgain() {
     if (!work.failed) {
+      return;
+    }
+    if (work.again) {
+      // A choice of the notice: the same choice is made once more, and the
+      // notice's buttons wait for it.
+      var again = work.again;
+      work.again = null;
+      work.failed = false;
+      syncWork();
+      noticeChoice(again.name, again.lead);
       return;
     }
     work.failed = false;
@@ -1116,6 +1149,7 @@
       return;
     }
     work.failed = false;
+    work.again = null;
     work.held = true;
     hideWork();
     syncWork();
@@ -2656,8 +2690,6 @@
   notice.setAttribute("role", "alert");
   var noticeText = el("p", "");
   var noticeActs = el("div", "row");
-  var noticeNote = el("p", "note error");
-  noticeNote.hidden = true;
 
   // The notice says that the keyboard does not have the profiles, and then
   // why, as Commander gives it with the state.
@@ -2677,6 +2709,18 @@
   }
 
   var noticeTimer = 0;
+  // The choice made last: what Try again in the dialog repeats, and what the
+  // state's error after a choice Commander took is told for.
+  var noticeLast = null;
+
+  // noticeFail shows that a choice failed in the dialog that ends a failed
+  // save, with its sentence and the reason as one sentence.
+  function noticeFail(name, lead, why) {
+    work.again = { name: name, lead: lead, why: why };
+    work.failed = true;
+    work.held = false;
+    syncWork();
+  }
 
   // noticeSettled ends the wait for the state to show a choice.
   function noticeSettled() {
@@ -2709,8 +2753,8 @@
       return;
     }
     var m = mark();
+    noticeLast = { name: name, lead: lead };
     app.noticeRunning = name;
-    app.noticeError = "";
     app.noticeAsked = false;
     // An error that shows under the buttons already is this notice's own:
     // when the same one comes again, it is said again.
@@ -2728,12 +2772,12 @@
         }, SETTLE_MS);
         noticeState();
       } else {
-        app.noticeError = plainError(lead(), (res && res.error) || "Commander did not say why");
+        noticeFail(name, lead, (res && res.error) || "Commander did not say why");
       }
       render();
     }, function (err) {
       app.noticeRunning = "";
-      app.noticeError = plainError(lead(), err);
+      noticeFail(name, lead, err);
       render();
     });
   }
@@ -2765,7 +2809,6 @@
     })
   ];
   notice.appendChild(noticeActs);
-  notice.appendChild(noticeNote);
 
   // The notice that a save did not reach the KB7 yet: the same bar, at the
   // same place, until Commander has written it (the state's owed). Its Try
@@ -2869,7 +2912,6 @@
     var kb = keyboard();
     if (!kb.changed || kb.rest) {
       app.noticeAsked = false;
-      app.noticeError = "";
       app.noticeShown = "";
       return false;
     }
@@ -2893,20 +2935,17 @@
       }
     });
     // After a choice Commander took, its error says why the keyboard still
-    // does not have the profiles. An error that was there before the choice
-    // and is still the same is not the outcome of it.
-    var text = app.noticeError;
-    if (!text && app.noticeAsked && !off) {
+    // does not have the profiles; it shows in the dialog that ends a failed
+    // save. An error that was there before the choice and is still the same
+    // is not the outcome of it.
+    if (app.noticeAsked && !off && noticeLast) {
       var error = str(app.state && app.state.error);
-      if (error !== app.noticeStale) {
-        text = capital(error);
+      if (error && error !== app.noticeStale) {
         app.noticeShown = error;
+        app.noticeAsked = false;
+        noticeFail(noticeLast.name, noticeLast.lead, error);
       }
     }
-    if (noticeNote.textContent !== text) {
-      noticeNote.textContent = text;
-    }
-    noticeNote.hidden = !text;
     return true;
   }
 
@@ -2914,6 +2953,79 @@
   // its chip's hover text and for a screen reader.
   function onNow() {
     return ", on " + deviceInSentence("kb7") + " now";
+  }
+
+  // The problem notice
+  //
+  // While a device's row in the sidebar shows the warning triangle, the
+  // device's page shows the same problem in words, with the advice written
+  // out, because the page has more room than the popover. The notice looks
+  // like the service notice (service.js): one card under the page's tabs,
+  // shown on every tab. It has the orange edge that the service notice uses
+  // when Commander can't use the device. The sidebar's warning triangle
+  // stands before the text, and each sentence is on its own line. It is not
+  // a live region, because the sidebar's status line already announces the
+  // state.
+
+  // RELOAD_ADVICE is what to do when Commander can't use the KB7 because
+  // of an error, as the notification says it (failedAdvice in
+  // cmd/commander).
+  var RELOAD_ADVICE = "Fix the configuration, then choose Reload configuration.";
+
+  // kb7Problem is what the KB7's page says while the KB7's row has the
+  // triangle (kb7Mark), as sentences; none while the row has a dot or a
+  // ring. Which triangle it is comes from the fields kb7Mark reads, in its
+  // order. The sentences are the window's own: the error with the advice
+  // the notification gives for it; the one for a device that isn't
+  // responding and the popover's advice; the status that names the program
+  // that has the KB7.
+  function kb7Problem() {
+    var mark = kb7Mark();
+    if (mark.kind !== "alert") {
+      return [];
+    }
+    var st = app.state || {};
+    var kb = keyboard();
+    var unplug = str(kb.unplug);
+    if (st.failed || unplug) {
+      if (!unplug && str(st.loadError)) {
+        // The page's banner about the configuration folder says it.
+        return [];
+      }
+      // The error as the notification writes it; without one, the
+      // device's name and "error", with a capital.
+      var reason = oneSentence(str(st.error)) || capitalFirst(deviceName("kb7")) + ERROR;
+      return [reason, unplug || RELOAD_ADVICE];
+    }
+    if (kb.waiting === "replug") {
+      return [noAnswerText("kb7")].concat(replugHelp("kb7"));
+    }
+    return mark.lines;
+  }
+
+  // problemNotice is the notice for the device with this id that says
+  // lines, or null when there are none. A line of more than one sentence
+  // is split as the service notice splits its text.
+  function problemNotice(id, lines) {
+    if (!lines.length) {
+      return null;
+    }
+    var box = el("div", "card mpservice mpservicewarn mpproblem");
+    var mark = el("span", "nav-mark alert");
+    mark.setAttribute("aria-hidden", "true");
+    mark.appendChild(triangleMark("problem-" + id));
+    var line = el("p", "pline");
+    lines.forEach(function (text) {
+      text.split(/(?<=\.) /).forEach(function (s) {
+        if (line.firstChild) {
+          line.appendChild(document.createTextNode(" "));
+        }
+        line.appendChild(el("span", "mpservicesent", s));
+      });
+    });
+    box.appendChild(mark);
+    box.appendChild(line);
+    return box;
   }
 
   // kb7Page is the KB7's page: its heading with the keyboard's name and the
@@ -3088,6 +3200,11 @@
       bar.appendChild(b);
     });
     out.push(bar);
+    // What the KB7's row in the sidebar warns about, on top of every tab.
+    var problem = problemNotice("kb7", kb7Problem());
+    if (problem) {
+      out.push(problem);
+    }
     var panel;
     var shownEditor = null;
     kb7Editors().forEach(function (e) {

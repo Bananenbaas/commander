@@ -29,13 +29,13 @@ func TestOwedSaveTexts(t *testing.T) {
 		// only, and only when there is advice; the dialog is described by it
 		// then.
 		`var workAdvice = el("p", "work-note", "");`,
-		`var advice = fail ? saveFailAdvice() : "";`,
+		`var advice = fail ? (work.again ? replugHelp("kb7").join(" ") : saveFailAdvice()) : "";`,
 		"workBox.appendChild(workFail);\n  workBox.appendChild(workAdvice);",
 		"workAdvice.hidden = !advice;",
 		`var describedBy = fail ? (advice ? workAdvice.id : "") : workLine.text.id;`,
 		`workBox.removeAttribute("aria-describedby");`,
 		// The device's name comes from the naming functions, by the KB7's id.
-		"var text = saveFailText(\"kb7\", failWhy());",
+		"var text = work.again ? againText(work.again) : saveFailText(\"kb7\", failWhy());",
 		"return noAnswerText(\"kb7\");",
 		"var line = owedLine(\"kb7\");",
 		"var lead = saveFailLead(\"kb7\");",
@@ -96,7 +96,7 @@ func TestOwedSaveDialogWiring(t *testing.T) {
 		// Close, and Escape, which chooses it.
 		`workClose.addEventListener("click", closeFail);`,
 		"if (work.failed) {\n        closeFail();\n      }",
-		"work.failed = false;\n    work.held = true;\n    hideWork();",
+		"work.failed = false;\n    work.again = null;\n    work.held = true;\n    hideWork();",
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
@@ -134,5 +134,42 @@ func TestOwedNoticeWiring(t *testing.T) {
 	}
 	if got := strings.Count(app, `call("saveToKB7", { device: "kb7" })`); got != 2 {
 		t.Errorf("app.js asks for the save %d times, want 2: the dialog's Try again and the notice's", got)
+	}
+}
+
+// TestNoticeFailureOpensTheSaveFailDialog: a failed Restore Commander settings
+// or Keep the KB7 as it is ends in the dialog of a failed save (its element,
+// advice and buttons), with the choice's own sentence and the reason as one
+// sentence, and without the save's "kept in Commander" sentence. Try again
+// repeats the choice; Close lets go. The red line in the bar is gone.
+func TestNoticeFailureOpensTheSaveFailDialog(t *testing.T) {
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
+		`return a.lead() + ". " + oneSentence(plainText(a.why));`,
+		`var text = work.again ? againText(work.again) : saveFailText("kb7", failWhy());`,
+		`var advice = fail ? (work.again ? replugHelp("kb7").join(" ") : saveFailAdvice()) : "";`,
+		"function noticeFail(name, lead, why) {\n    work.again = { name: name, lead: lead, why: why };\n    work.failed = true;",
+		`noticeFail(name, lead, (res && res.error) || "Commander did not say why");`,
+		"noticeFail(name, lead, err);",
+		"noticeFail(noticeLast.name, noticeLast.lead, error);",
+		`return "Could not restore the Commander settings";`,
+		`return "Could not keep " + deviceInSentence("kb7") + " as it is";`,
+		// Try again repeats the same choice; Close forgets it.
+		"var again = work.again;\n      work.again = null;\n      work.failed = false;\n      syncWork();\n      noticeChoice(again.name, again.lead);",
+		"work.failed = false;\n    work.again = null;\n    work.held = true;",
+		// A failed save is not a failed choice.
+		"work.held = false;\n      work.again = null;\n      work.failed = true;",
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	for _, gone := range []string{"noticeNote", "noticeError"} {
+		if strings.Contains(app, gone) {
+			t.Errorf("app.js still has %s", gone)
+		}
+	}
+	if got := strings.Count(app, `el("dialog", "work")`); got != 1 {
+		t.Errorf("app.js makes %d work dialogs, want 1", got)
 	}
 }
