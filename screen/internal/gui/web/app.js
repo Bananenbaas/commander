@@ -3686,7 +3686,8 @@
     }
     var follow = str(s.follow) || "none";
     [["none", "None"]].concat(devices.map(function (d) {
-      return [d.id, d.name];
+      // Named as the sidebar names it, so a rename shows at once.
+      return [d.id, moduleOf(d.id) ? deviceName(d.id) : d.name];
     })).forEach(function (o) {
       var b = el("button", "", o[1]);
       b.type = "button";
