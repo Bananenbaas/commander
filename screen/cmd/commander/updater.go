@@ -388,6 +388,26 @@ func (u *updater) installOffer(ctx context.Context) error {
 	return nil
 }
 
+func (u *updater) restartIn(dir string, prepare func(dir string) error) error {
+	if !u.begin() {
+		return errUpdateBusy
+	}
+	if u.exe == "" {
+		u.end()
+		return errors.New("Commander can't find its own program file")
+	}
+	if err := prepare(dir); err != nil {
+		u.end()
+		return err
+	}
+	u.mu.Lock()
+	u.restart = func() error { return u.start(u.exe, []string{dir}) }
+	u.mu.Unlock()
+	u.logf("stopping to restart with the configuration folder %s", dir)
+	u.stop()
+	return nil
+}
+
 // newWithRetry calls newSup. When retry is set and it fails because another
 // Commander or kb7screen run holds the locks, it tries again every lockRetry
 // until wait has passed: after an update the old Commander may still be

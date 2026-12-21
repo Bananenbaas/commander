@@ -112,8 +112,9 @@ type settings struct {
 	// disk, in MB (Settings, "Maximum log size"); 0 before it was ever set,
 	// which is DefaultLogLimitMB. LogNoLimit ("No limit") keeps every part of
 	// the logs, whatever their size.
-	LogLimitMB int  `toml:"log_limit_mb,omitempty"`
-	LogNoLimit bool `toml:"log_no_limit,omitempty"`
+	LogLimitMB int    `toml:"log_limit_mb,omitempty"`
+	LogNoLimit bool   `toml:"log_no_limit,omitempty"`
+	LogFolder  string `toml:"log_folder,omitempty"`
 	// SideWidth is the width of the window's sidebar in CSS pixels, as the
 	// user dragged it; 0 before it was ever set, which is DefaultSideWidth.
 	SideWidth int `toml:"side_width,omitempty"`

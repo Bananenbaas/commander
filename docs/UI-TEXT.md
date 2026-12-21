@@ -318,6 +318,35 @@ the device through the name helper:
   under the log's row in Settings, Logging and files, for as long as this
   run of Commander lasts (`control.LogFailedText`).
 
+### Settings, Logging and files: changing a folder (2026-12-21)
+
+The configuration folder and the log each have a small button **Change**
+after their Open button. While the folder dialog is open it reads
+**Choosing**. Cancel in the dialog changes nothing.
+
+The configuration folder asks first, in the form of "Questions before
+something that cannot be undone or changes a device":
+
+- "Use this folder for Commander's settings?"
+- the chosen folder, on a line of its own
+- a folder without Commander settings: "Commander copies its current
+  settings to this folder and then restarts."
+- a folder with Commander settings: "This folder already has Commander
+  settings. Commander switches to them and then restarts. Your current
+  settings stay in the old folder."
+- the buttons **Restart Commander** and **Cancel**
+
+Under the log's row: "New log entries go to the folder you choose. The old
+log stays where it is."
+
+A failure shows in the dialog of a failed save, with **Try again** and
+**Close**: the lead, the reason as one sentence, then what stays:
+
+- "Could not copy Commander's settings to this folder. <reason> Commander
+  keeps using the old folder."
+- "Could not use this folder for the log. <reason> Commander keeps using
+  the old folder."
+
 ### The sign of life (2026-12-13)
 
 While Commander works, the window waits for a sign of it. When none comes

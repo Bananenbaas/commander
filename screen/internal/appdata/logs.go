@@ -146,9 +146,67 @@ func settingsLimits() logLimits {
 	return logLimits{bytes: int64(mb) * mib, unlimited: none}
 }
 
+const logName = "commander.log"
+
+var logDir struct {
+	mu  sync.Mutex
+	dir string
+}
+
+func setLogDir(dir string) {
+	logDir.mu.Lock()
+	defer logDir.mu.Unlock()
+	logDir.dir = dir
+}
+
+func currentLogDir() string {
+	logDir.mu.Lock()
+	defer logDir.mu.Unlock()
+	return logDir.dir
+}
+
 // LogPath is the path of Commander's log file.
 func LogPath() string {
-	return localPath("commander.log")
+	if d := currentLogDir(); d != "" {
+		return filepath.Join(d, logName)
+	}
+	return localPath(logName)
+}
+
+func LoadLogFolder() (string, error) {
+	s, _, err := load()
+	if err != nil {
+		return "", err
+	}
+	return s.LogFolder, nil
+}
+
+func ChangeLogFolder(dir string) (string, error) {
+	if !filepath.IsAbs(dir) {
+		return "", fmt.Errorf("%q is not a full path", dir)
+	}
+	dir = filepath.Clean(dir)
+	path := filepath.Join(dir, logName)
+	_, statErr := os.Lstat(path)
+	existed := statErr == nil
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o644)
+	if err != nil {
+		return "", err
+	}
+	if err := update(func(s *settings) { s.LogFolder = dir }); err != nil {
+		f.Close()
+		if !existed {
+			os.Remove(path)
+		}
+		return "", err
+	}
+	setLogDir(dir)
+	if l := mainLog.Load(); l != nil {
+		l.moveTo(path, f)
+	} else {
+		f.Close()
+	}
+	return path, nil
 }
 
 // OpenLog opens the log for appending. Every line written gets the date and
@@ -165,6 +223,9 @@ func LogPath() string {
 // the file cannot be opened again, the next Write tries once more. The
 // writer is safe for concurrent use.
 func OpenLog() (io.WriteCloser, error) {
+	if d, err := LoadLogFolder(); err == nil {
+		setLogDir(d)
+	}
 	l, err := openLogAt(LogPath(), false)
 	if err != nil {
 		return nil, err
@@ -200,35 +261,18 @@ func WebView2Dir() string {
 // commander.log, window.log and their older parts. WebView2's own files are
 // not counted.
 func LogsSize() int64 {
-	dir := filepath.Dir(LogPath())
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return 0
-	}
-	var total int64
-	for _, e := range entries {
-		if !e.Type().IsRegular() || !isLogName(e.Name()) {
-			continue
-		}
-		if fi, err := e.Info(); err == nil {
-			total += fi.Size()
-		}
-	}
-	return total
+	return logSize(LogPath()) + logSize(WindowLogPath())
 }
 
-// isLogName reports whether name is one of the logs or an older part of
-// one.
-func isLogName(name string) bool {
-	for _, base := range []string{"commander.log", "window.log"} {
-		if name == base {
-			return true
-		}
-		if n, ok := strings.CutPrefix(name, base+"."); ok && partNumber(n) > 0 {
-			return true
-		}
+func logSize(path string) int64 {
+	var total int64
+	if fi, err := os.Lstat(path); err == nil && fi.Mode().IsRegular() {
+		total = fi.Size()
 	}
-	return false
+	for _, p := range parts(path) {
+		total += p.size
+	}
+	return total
 }
 
 // RoundMB is n bytes in whole MB, rounded; less than 1 MB is 0, so the
@@ -491,6 +535,23 @@ func (l *logFile) Write(p []byte) (n int, err error) {
 		l.lineStart = seg[len(seg)-1] == '\n'
 	}
 	return n, nil
+}
+
+func (l *logFile) moveTo(path string, f *os.File) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.closed {
+		f.Close()
+		return
+	}
+	if l.f != nil {
+		l.f.Close()
+	}
+	var size int64
+	if fi, err := f.Stat(); err == nil {
+		size = fi.Size()
+	}
+	l.path, l.f, l.size, l.retryAt = path, f, size, time.Time{}
 }
 
 // Close closes the log file.

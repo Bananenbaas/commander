@@ -1812,6 +1812,7 @@ h1 {
 .gdialog .bcheck { display: flex; }
 .gdialog .note { margin: 0 0 0 21px; }
 .gdialog .bacts { margin-top: var(--s4); }
+.gdialog .work-note { overflow-wrap: anywhere; }
 /* The dialog puts the focus on a button when it opens, also after a mouse
    click: the button shows the focus ring then, in the cut corner's form. */
 .gdialog .btn:focus {

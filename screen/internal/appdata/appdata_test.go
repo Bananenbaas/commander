@@ -20,6 +20,8 @@ func setDirs(t *testing.T) (roaming, local string) {
 	roaming, local = t.TempDir(), t.TempDir()
 	t.Setenv("APPDATA", roaming)
 	t.Setenv("LOCALAPPDATA", local)
+	setLogDir("")
+	t.Cleanup(func() { setLogDir("") })
 	return roaming, local
 }
 

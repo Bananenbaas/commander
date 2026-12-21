@@ -529,7 +529,19 @@
 
     // setMore puts more under the question, or nothing when it is empty.
     function setMore(more) {
-      body.textContent = more || "";
+      if (Array.isArray(more)) {
+        more = more.filter(Boolean);
+        body.textContent = "";
+        more.forEach(function (line, i) {
+          if (i > 0) {
+            body.appendChild(el("br"));
+          }
+          body.appendChild(document.createTextNode(line));
+        });
+        more = more.length > 0;
+      } else {
+        body.textContent = more || "";
+      }
       body.hidden = !more;
       if (more) {
         dlg.setAttribute("aria-describedby", body.id);

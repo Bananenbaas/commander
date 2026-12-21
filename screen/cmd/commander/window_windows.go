@@ -573,6 +573,17 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		SetLogLimit:   func(mb int) error { return setLogLimit(mb, logf) },
 		SetLogNoLimit: func(none bool) error { return setLogNoLimit(none, logf) },
 		LogsSize:      appdata.LogsSize,
+		SetLogFolder:  func(dir string) (string, error) { return setLogFolder(dir, logf) },
+
+		FolderHasSettings: hasSettings,
+		ChangeFolder: func(to string) error {
+			c := folderChange{cur: dir, portable: appdata.Portable() != "", save: appdata.SaveFolder, logf: logf}
+			err := u.restartIn(to, c.prepare)
+			if err != nil {
+				logf("the configuration folder stays %s, not %s: %v", dir, to, err)
+			}
+			return err
+		},
 
 		PadReload: func() { reg.Reload(displaypad.ID) },
 		Modules:   reg,
