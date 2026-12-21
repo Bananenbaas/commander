@@ -3961,7 +3961,7 @@
   function settingsPage() {
     // The line under the configuration folder of a portable Commander, as
     // approved in docs/design/installer-portable.md.
-    var PORTABLE_NOTE = "Portable: Commander keeps its settings and log in this folder.";
+    var PORTABLE_NOTE = "Portable: Commander keeps its settings in this folder.";
     var out = head("Settings");
     var s = app.settings;
     if (!s) {
@@ -4211,7 +4211,11 @@
     render();
     call("changeLogFolder", { dir: dir }).then(function (result) {
       app.busy["changeLog:run"] = false;
-      setSettings(result);
+      if (result && result.folder === undefined && app.settings) {
+        app.settings.logPath = str(result.logPath);
+      } else {
+        setSettings(result);
+      }
       render();
     }, function (err) {
       app.busy["changeLog:run"] = false;

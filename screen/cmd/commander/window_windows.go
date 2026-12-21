@@ -575,7 +575,7 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		LogsSize:      appdata.LogsSize,
 		SetLogFolder:  func(dir string) (string, error) { return setLogFolder(dir, logf) },
 
-		FolderHasSettings: hasSettings,
+		FolderHasSettings: targetHasSettings(dir),
 
 		PadReload: func() { reg.Reload(displaypad.ID) },
 		Modules:   reg,
@@ -585,7 +585,21 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 	if !d.Portable {
 		d.ChangeFolder = func(to string) error {
 			c := folderChange{cur: dir, save: appdata.SaveFolder, logf: logf}
-			err := u.restartIn(to, c.prepare)
+			err := u.restartIn(to, c.prepare, handover{
+				pause: func() error {
+					if !reg.Pause(module.StopWait) {
+						logf("a device did not stop in time for the new Commander")
+					}
+					plugins.Close()
+					return sup.GiveBackLocks()
+				},
+				resume: func() error {
+					err := sup.TakeLocksAgain()
+					reg.Resume()
+					plugins.Reopen()
+					return err
+				},
+			})
 			if err != nil {
 				logf("the configuration folder stays %s, not %s: %v", dir, to, err)
 			}

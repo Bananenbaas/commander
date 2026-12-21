@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
@@ -192,14 +193,14 @@ func TestChangeFolderRefuses(t *testing.T) {
 	writeTree(t, withSettings, map[string]string{"games/desktop.toml": "x"})
 	f := &changeFake{}
 	for to, want := range map[string]error{
-		cur:                               control.ErrSameFolder,
-		cur + string(filepath.Separator):  control.ErrSameFolder,
-		sub:                               control.ErrInsideFolder,
-		withSettings:                      control.ErrInsideFolder,
-		filepath.Join(cur, "gone"):        control.ErrInsideFolder,
-		filepath.Join(cur, "kb7-sc.toml"): control.ErrInsideFolder,
+		cur:                                control.ErrSameFolder,
+		cur + string(filepath.Separator):   control.ErrSameFolder,
+		sub:                                control.ErrInsideFolder,
+		withSettings:                       control.ErrInsideFolder,
+		filepath.Join(cur, "gone"):         control.ErrInsideFolder,
+		filepath.Join(cur, "kb7-sc.toml"):  control.ErrInsideFolder,
 		filepath.Join(t.TempDir(), "gone"): fs.ErrNotExist,
-		"relative":                        nil,
+		"relative":                         nil,
 	} {
 		_, err := f.change(cur, false).prepare(to)
 		if err == nil || (want != nil && !errors.Is(err, want)) {
@@ -255,44 +256,130 @@ func TestChangeFolderUndoRemembersTheOldFolder(t *testing.T) {
 	}
 }
 
-func TestRestartIn(t *testing.T) {
-	var started [][]string
-	stopped, undone := 0, 0
-	var startErr error
-	u := &updater{exe: `C:\c\commander.exe`, logf: func(string, ...any) {}, stop: func() { stopped++ },
-		start: func(exe string, args []string) error { started = append(started, args); return startErr }}
-	prepared := func(string) (func(), error) { return func() { undone++ }, nil }
-	fail := errors.New("no")
-	if err := u.restartIn(`D:\new`, func(string) (func(), error) { return nil, fail }); !errors.Is(err, fail) {
-		t.Fatalf("restartIn = %v", err)
+type restartFake struct {
+	events              []string
+	launchErr, readyErr error
+	undoErr, resumeErr  error
+	waited              time.Duration
+}
+
+func (f *restartFake) updater() *updater {
+	return &updater{exe: `C:\c\commander.exe`, logf: func(string, ...any) {},
+		stop: func() { f.events = append(f.events, "stop") },
+		launch: func(exe string, args []string) (func(time.Duration) error, error) {
+			f.events = append(f.events, "launch "+strings.Join(args, " "))
+			if f.launchErr != nil {
+				return nil, f.launchErr
+			}
+			return func(wait time.Duration) error {
+				f.waited = wait
+				f.events = append(f.events, "wait")
+				return f.readyErr
+			}, nil
+		}}
+}
+
+func (f *restartFake) prepare(string) (func() error, error) {
+	f.events = append(f.events, "prepare")
+	return func() error { f.events = append(f.events, "undo"); return f.undoErr }, nil
+}
+
+func (f *restartFake) handover() handover {
+	return handover{
+		pause:  func() error { f.events = append(f.events, "pause"); return nil },
+		resume: func() error { f.events = append(f.events, "resume"); return f.resumeErr },
 	}
-	if stopped != 0 || len(started) != 0 {
-		t.Fatal("a failed change stopped or started Commander")
-	}
-	startErr = errors.New("Access is denied.")
-	err := u.restartIn(`D:\new`, prepared)
-	if !errors.Is(err, startErr) || control.FolderReason(err) != control.ReasonRestart {
-		t.Fatalf("a failed start gave %v", err)
-	}
-	if stopped != 0 || undone != 1 {
-		t.Fatalf("a failed start: stopped %d, undone %d", stopped, undone)
-	}
-	startErr = nil
-	started = nil
-	if err := u.restartIn(`D:\new`, prepared); err != nil {
+}
+
+func TestRestartInHandsOverOnceTheNewOneRuns(t *testing.T) {
+	f := &restartFake{}
+	u := f.updater()
+	if err := u.restartIn(`D:\new`, f.prepare, f.handover()); err != nil {
 		t.Fatal(err)
 	}
-	if stopped != 1 || undone != 1 {
-		t.Fatalf("stopped %d times, undone %d", stopped, undone)
+	want := []string{"prepare", "pause", "launch D:\\new " + restartedFlag, "wait", "stop"}
+	if !reflect.DeepEqual(f.events, want) {
+		t.Errorf("events %q, want %q", f.events, want)
 	}
-	if !reflect.DeepEqual(started, [][]string{{`D:\new`, restartedFlag}}) {
-		t.Errorf("started %v", started)
+	if f.waited != readyWait {
+		t.Errorf("waited %v, want %v", f.waited, readyWait)
 	}
-	if err := u.restartIn(`D:\other`, prepared); !errors.Is(err, errUpdateBusy) {
+	if err := u.restartIn(`D:\other`, f.prepare, f.handover()); !errors.Is(err, errUpdateBusy) {
 		t.Errorf("a second change while restarting gave %v", err)
 	}
 }
 
+func TestRestartInNewOneDoesNotStart(t *testing.T) {
+	f := &restartFake{launchErr: errors.New("Access is denied.")}
+	u := f.updater()
+	err := u.restartIn(`D:\new`, f.prepare, f.handover())
+	if !errors.Is(err, f.launchErr) || control.FolderReason(err) != control.ReasonRestart {
+		t.Fatalf("a failed start gave %v", err)
+	}
+	want := []string{"prepare", "pause", "launch D:\\new " + restartedFlag, "undo", "resume"}
+	if !reflect.DeepEqual(f.events, want) {
+		t.Errorf("events %q, want %q", f.events, want)
+	}
+	if !u.begin() {
+		t.Error("the updater stayed busy after a failed restart")
+	}
+}
+
+func TestRestartInNewOneNeverReports(t *testing.T) {
+	f := &restartFake{readyErr: errors.New("the new Commander did not report that it runs in time")}
+	u := f.updater()
+	err := u.restartIn(`D:\new`, f.prepare, f.handover())
+	if !errors.Is(err, f.readyErr) || control.FolderReason(err) != control.ReasonRestart {
+		t.Fatalf("a new Commander that never reported gave %v", err)
+	}
+	want := []string{"prepare", "pause", "launch D:\\new " + restartedFlag, "wait", "undo", "resume"}
+	if !reflect.DeepEqual(f.events, want) {
+		t.Errorf("events %q, want %q", f.events, want)
+	}
+}
+
+func TestRestartInFailedRollbackIsUnexpected(t *testing.T) {
+	for _, f := range []*restartFake{
+		{launchErr: errors.New("no"), undoErr: errors.New("copy stays")},
+		{launchErr: errors.New("no"), resumeErr: errors.New("locks taken")},
+	} {
+		err := f.updater().restartIn(`D:\new`, f.prepare, f.handover())
+		if errors.Is(err, control.ErrRestart) || control.FolderReason(err) != control.ReasonUnexpected {
+			t.Errorf("a failed rollback gave %v", err)
+		}
+	}
+}
+
+func TestRestartInRefusesEarly(t *testing.T) {
+	f := &restartFake{}
+	u := f.updater()
+	fail := errors.New("no")
+	if err := u.restartIn(`D:\new`, func(string) (func() error, error) { return nil, fail }, f.handover()); !errors.Is(err, fail) {
+		t.Fatalf("restartIn = %v", err)
+	}
+	u.exe = ""
+	err := u.restartIn(`D:\new`, f.prepare, f.handover())
+	if err == nil || control.FolderReason(err) != control.ReasonUnexpected {
+		t.Errorf("no program file gave %v", err)
+	}
+	if len(f.events) != 0 {
+		t.Errorf("events %q, want none", f.events)
+	}
+}
+
+func TestTargetHasSettingsRefusesTheCurrentFolder(t *testing.T) {
+	cur := t.TempDir()
+	has := targetHasSettings(cur)
+	if _, err := has(cur); !errors.Is(err, control.ErrSameFolder) {
+		t.Errorf("the current folder gave %v", err)
+	}
+	if _, err := has(filepath.Join(cur, "sub")); !errors.Is(err, control.ErrInsideFolder) {
+		t.Errorf("a folder inside gave %v", err)
+	}
+	if ok, err := has(t.TempDir()); ok || err != nil {
+		t.Errorf("another folder gave %v, %v", ok, err)
+	}
+}
 func TestParseRestarted(t *testing.T) {
 	never := func() (string, error) { return "", errors.New("not read") }
 	st, err := parseStart([]string{`D:\new`, restartedFlag}, "", never)

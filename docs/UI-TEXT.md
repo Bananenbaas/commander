@@ -323,7 +323,13 @@ the device through the name helper:
 The configuration folder and the log each have a small button **Change**
 after their Open button. While the folder dialog is open it reads
 **Choosing**. Cancel in the dialog changes nothing. A portable Commander
-has no Change button for the configuration folder; the log's stays.
+has no Change button for the configuration folder; the log's stays. Under
+its folder's row it says: "Portable: Commander keeps its settings in this
+folder."
+
+The configuration folder itself and a folder inside it are refused right
+after the folder dialog, before the question, in the dialog of a failure
+below.
 
 The configuration folder asks first, in the form of "Questions before
 something that cannot be undone or changes a device", each sentence on a
@@ -339,8 +345,14 @@ line of its own:
   current settings stay in the old folder."
 - the buttons **Restart Commander** and **Cancel**
 
-After Restart Commander the window opens again by itself in the new
-Commander.
+After Restart Commander, Commander stops its devices and plugins and starts
+the new Commander, which tells it when it runs; only then does the old one
+end, and the window opens again by itself in the new Commander. When the
+new one doesn't start, or doesn't say within 30 seconds that it runs, the
+old one removes the copy it made, remembers the old folder again, starts
+its devices and plugins again and shows "Could not restart Commander."
+with its reason. When that putting back fails itself, the reason is the one
+for anything else.
 
 Under the log's row: "New log entries go to the folder you choose. The old
 log stays where it is."

@@ -14,6 +14,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/request"
 	"github.com/Bananenbaas/commander/screen/internal/run"
+	"github.com/Bananenbaas/commander/screen/internal/runlock"
 )
 
 // guarded is a fake whose every way to the keyboard (the loop, an Apply,
@@ -519,5 +520,51 @@ func TestSwitchWaitersAreLetGoWhenServeEnds(t *testing.T) {
 func TestOffPhaseString(t *testing.T) {
 	if got := Off.String(); got != "off" {
 		t.Errorf("Off = %q", got)
+	}
+}
+
+func TestGiveBackLocksAndTakeThemAgain(t *testing.T) {
+	f := newFake()
+	s, dir := newSupervisor(t, f)
+	serve(t, s)
+	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+	if err := s.GiveBackLocks(); err != nil {
+		t.Fatal(err)
+	}
+	if !f.isOff() || userHeld() {
+		t.Fatalf("state %+v, user lock held %v: want Off without the lock", f.last(), userHeld())
+	}
+	if held, err := runlock.Held(dir); err != nil || held {
+		t.Fatalf("the folder's lock is held %v, %v", held, err)
+	}
+	wait(t, "a switch on without the locks", s.SwitchOn())
+	if !f.isOff() || f.nStarts() != 1 {
+		t.Fatalf("switched on without the locks: %+v, %d starts", f.last(), f.nStarts())
+	}
+	if err := s.TakeLocksAgain(); err != nil {
+		t.Fatal(err)
+	}
+	if !userHeld() {
+		t.Fatal("the user lock was not taken again")
+	}
+	wait(t, "the switch on", s.SwitchOn())
+	eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
+}
+
+func TestTakeLocksAgainFailsWhileAnotherHoldsThem(t *testing.T) {
+	f := newFake()
+	s, _ := newSupervisor(t, f)
+	serve(t, s)
+	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+	if err := s.GiveBackLocks(); err != nil {
+		t.Fatal(err)
+	}
+	release, err := acquireUser()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	if err := s.TakeLocksAgain(); !errors.Is(err, runlock.ErrUserHeld) {
+		t.Fatalf("TakeLocksAgain = %v, want the user lock held", err)
 	}
 }

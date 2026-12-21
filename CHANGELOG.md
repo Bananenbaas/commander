@@ -11,7 +11,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   have a Change button. A new configuration folder gets a copy of the
   current settings, or Commander uses the settings already in it; Commander
   then restarts, opens its window again and leaves the old folder as it is.
-  A portable Commander keeps its folder. The logs move to the new folder
+  The old Commander ends only once the new one runs; when the new one does
+  not start, the old one puts the old folder back and goes on with it.
+  A portable Commander keeps its folder, and Settings says "Portable:
+  Commander keeps its settings in this folder." The logs move to the new folder
   without a restart; the old logs stay where they are. A log folder that is
   gone at the start is replaced by the usual one until it is back.
 - When Restore Commander settings or Keep the KB7 as it is fails, the error

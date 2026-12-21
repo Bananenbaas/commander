@@ -438,6 +438,18 @@ func (m *Manager) Refresh() {
 	m.changed()
 }
 
+func (m *Manager) Reopen() {
+	m.mu.Lock()
+	m.closed = false
+	for _, p := range m.plugins {
+		if p.run == nil && m.onLocked(p.man.ID) {
+			m.startLocked(p)
+		}
+	}
+	m.mu.Unlock()
+	m.changed()
+}
+
 // Close stops every plugin and waits for them to end.
 func (m *Manager) Close() {
 	m.mu.Lock()

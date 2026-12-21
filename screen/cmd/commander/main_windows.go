@@ -389,6 +389,7 @@ func commander(args []string) int {
 	}
 	close(trayUp)
 	if parsed.restarted {
+		reportReady(logf)
 		go func() { defer panics.Log(); win.ctl.open() }()
 	}
 	// The tooltip and the battery icon follow the batteries from now on;

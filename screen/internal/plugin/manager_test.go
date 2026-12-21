@@ -842,3 +842,13 @@ func TestIdenticalHelloIsNoChange(t *testing.T) {
 		t.Errorf("%d notices after 100 identical hellos, want 1", changes)
 	}
 }
+
+func TestReopenStartsThePluginsAgain(t *testing.T) {
+	dir := fakeDir(t, "normal", true)
+	m, lg := start(t, dir, Options{})
+	waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
+	m.Close()
+	m.Reopen()
+	waitFor(t, "the start again", lg, func() bool { return lg.count("plugin fake: started") == 2 })
+	m.Close()
+}

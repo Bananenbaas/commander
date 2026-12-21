@@ -14,6 +14,7 @@ var (
 	ErrSameFolder   = errors.New("this is the configuration folder in use")
 	ErrInsideFolder = errors.New("this folder is inside the configuration folder in use")
 	ErrRestart      = errors.New("the new Commander did not start")
+	ErrRollback     = errors.New("the old folder was not put back in full")
 )
 
 const (
@@ -30,6 +31,8 @@ const (
 
 func FolderReason(err error) string {
 	switch {
+	case errors.Is(err, ErrRollback):
+		return ReasonUnexpected
 	case errors.Is(err, ErrRestart):
 		return ReasonRestart
 	case errors.Is(err, ErrSameFolder):
@@ -81,26 +84,26 @@ func (s *Service) currentLogPath() string {
 	return s.logPath
 }
 
-func folderArg(call string, args json.RawMessage) (string, error) {
+func folderArg(args json.RawMessage) (string, error) {
 	var a struct {
 		Dir string `json:"dir"`
 	}
 	if err := json.Unmarshal(args, &a); err != nil {
-		return "", fmt.Errorf("%s: bad arguments: %w", call, err)
+		return "", fmt.Errorf("bad arguments: %w", err)
 	}
 	if a.Dir == "" || !filepath.IsAbs(a.Dir) {
-		return "", fmt.Errorf("%s: %w", call, errors.New("no full path of a folder"))
+		return "", errors.New("no full path of a folder")
 	}
 	return a.Dir, nil
 }
 
 func (s *Service) folderInfo(args json.RawMessage) (any, error) {
 	if s.d.FolderHasSettings == nil {
-		return nil, errors.New("folderInfo: changing the folder is not available")
+		return nil, s.folderFailed("folderInfo", errors.New("changing the folder is not available"))
 	}
-	dir, err := folderArg("folderInfo", args)
+	dir, err := folderArg(args)
 	if err != nil {
-		return nil, err
+		return nil, s.folderFailed("folderInfo", err)
 	}
 	has, err := s.d.FolderHasSettings(dir)
 	if err != nil {
@@ -111,11 +114,11 @@ func (s *Service) folderInfo(args json.RawMessage) (any, error) {
 
 func (s *Service) changeFolder(args json.RawMessage) (any, error) {
 	if s.d.ChangeFolder == nil {
-		return nil, errors.New("changeFolder: changing the folder is not available")
+		return nil, s.folderFailed("changeFolder", errors.New("changing the folder is not available"))
 	}
-	dir, err := folderArg("changeFolder", args)
+	dir, err := folderArg(args)
 	if err != nil {
-		return nil, err
+		return nil, s.folderFailed("changeFolder", err)
 	}
 	if err := s.d.ChangeFolder(dir); err != nil {
 		return nil, s.folderFailed("changeFolder", err)
@@ -125,13 +128,12 @@ func (s *Service) changeFolder(args json.RawMessage) (any, error) {
 
 func (s *Service) changeLogFolder(args json.RawMessage) (any, error) {
 	if s.d.SetLogFolder == nil {
-		return nil, errors.New("changeLogFolder: changing the log's folder is not available")
+		return nil, s.folderFailed("changeLogFolder", errors.New("changing the log's folder is not available"))
 	}
-	dir, err := folderArg("changeLogFolder", args)
+	dir, err := folderArg(args)
 	if err != nil {
-		return nil, err
+		return nil, s.folderFailed("changeLogFolder", err)
 	}
-	old := s.currentLogPath()
 	path, err := s.d.SetLogFolder(dir)
 	if err != nil {
 		return nil, s.folderFailed("changeLogFolder", err)
@@ -139,12 +141,8 @@ func (s *Service) changeLogFolder(args json.RawMessage) (any, error) {
 	s.setLogPath(path)
 	info, err := s.settings()
 	if err != nil {
-		if back, berr := s.d.SetLogFolder(filepath.Dir(old)); berr != nil {
-			s.logf("changeLogFolder: the log stays in %s: %v", filepath.Dir(path), berr)
-		} else {
-			s.setLogPath(back)
-		}
-		return nil, s.folderFailed("changeLogFolder", err)
+		s.logf("changeLogFolder: the log is in %s, but the settings could not be read: %v", filepath.Dir(path), err)
+		return map[string]any{"logPath": path}, nil
 	}
 	return info, nil
 }

@@ -48,7 +48,26 @@ func inside(dir, parent string) bool {
 	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }
 
-func copySettings(from, to string, skip map[string]bool) (undo func(), err error) {
+func checkTarget(dir, cur string) error {
+	if samePath(dir, cur) {
+		return control.ErrSameFolder
+	}
+	if inside(dir, cur) {
+		return control.ErrInsideFolder
+	}
+	return nil
+}
+
+func targetHasSettings(cur string) func(dir string) (bool, error) {
+	return func(dir string) (bool, error) {
+		if err := checkTarget(dir, cur); err != nil {
+			return false, err
+		}
+		return hasSettings(dir)
+	}
+}
+
+func copySettings(from, to string, skip map[string]bool) (undo func() error, err error) {
 	type item struct {
 		rel string
 		dir bool
@@ -97,10 +116,14 @@ func copySettings(from, to string, skip map[string]bool) (undo func(), err error
 		}
 	}
 	var made []string
-	undo = func() {
+	undo = func() error {
+		var errs []error
 		for i := len(made) - 1; i >= 0; i-- {
-			os.Remove(made[i])
+			if err := os.Remove(made[i]); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				errs = append(errs, err)
+			}
 		}
+		return errors.Join(errs...)
 	}
 	for _, it := range items {
 		dst := filepath.Join(to, it.rel)
@@ -148,15 +171,12 @@ type folderChange struct {
 	logf     func(string, ...any)
 }
 
-func (c folderChange) prepare(dir string) (undo func(), err error) {
+func (c folderChange) prepare(dir string) (undo func() error, err error) {
 	if !filepath.IsAbs(dir) {
 		return nil, fmt.Errorf("%q is not a full path", dir)
 	}
-	if samePath(dir, c.cur) {
-		return nil, control.ErrSameFolder
-	}
-	if inside(dir, c.cur) {
-		return nil, control.ErrInsideFolder
+	if err := checkTarget(dir, c.cur); err != nil {
+		return nil, err
 	}
 	fi, err := os.Stat(dir)
 	if err != nil {
@@ -169,7 +189,7 @@ func (c folderChange) prepare(dir string) (undo func(), err error) {
 	if err != nil {
 		return nil, err
 	}
-	uncopy := func() {}
+	uncopy := func() error { return nil }
 	if !has {
 		skip := map[string]bool{strings.ToLower(runlock.FileName): true}
 		if c.portable {
@@ -184,13 +204,20 @@ func (c folderChange) prepare(dir string) (undo func(), err error) {
 		return uncopy, nil
 	}
 	if err := c.save(dir); err != nil {
-		uncopy()
+		if uerr := uncopy(); uerr != nil {
+			c.logf("the copy in %s was not removed: %v", dir, uerr)
+		}
 		return nil, err
 	}
-	return func() {
-		uncopy()
-		if err := c.save(c.cur); err != nil {
-			c.logf("the configuration folder %s was not remembered again: %v", c.cur, err)
+	return func() error {
+		err := uncopy()
+		if err != nil {
+			c.logf("the copy in %s was not removed: %v", dir, err)
 		}
+		if serr := c.save(c.cur); serr != nil {
+			c.logf("the configuration folder %s was not remembered again: %v", c.cur, serr)
+			err = errors.Join(err, serr)
+		}
+		return err
 	}, nil
 }

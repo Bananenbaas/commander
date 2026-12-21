@@ -11,7 +11,7 @@ import (
 // folder of a portable Commander, as approved
 // (docs/design/installer-portable.md), shown only when the settings say so.
 func TestPortableLine(t *testing.T) {
-	const text = "Portable: Commander keeps its settings and log in this folder."
+	const text = "Portable: Commander keeps its settings in this folder."
 	if got := literals(t, "app.js", text); got != 1 {
 		t.Fatalf("app.js has the text %q %d times, want 1", text, got)
 	}

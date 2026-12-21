@@ -30,6 +30,7 @@ const (
 	lockWait = 10 * time.Second
 	// lockRetry is the time between two tries to take the locks.
 	lockRetry = 250 * time.Millisecond
+	readyWait = 30 * time.Second
 )
 
 // Texts of the update balloons.
@@ -69,7 +70,8 @@ type updater struct {
 	notify func(title, text string, onClick func())
 	logf   func(string, ...any)
 	// start starts the program exe with args and does not wait for it.
-	start func(exe string, args []string) error
+	start  func(exe string, args []string) error
+	launch func(exe string, args []string) (ready func(time.Duration) error, err error)
 	// stop asks the loop to stop cleanly (installOffer calls it).
 	stop func()
 	// appsList writes the version that was installed, a tag such as
@@ -389,27 +391,45 @@ func (u *updater) installOffer(ctx context.Context) error {
 	return nil
 }
 
-func (u *updater) restartIn(dir string, prepare func(dir string) (func(), error)) error {
+type handover struct {
+	pause  func() error
+	resume func() error
+}
+
+func (u *updater) restartIn(dir string, prepare func(dir string) (func() error, error), h handover) error {
 	if !u.begin() {
 		return errUpdateBusy
 	}
 	if u.exe == "" {
 		u.end()
-		return fmt.Errorf("%w: Commander can't find its own program file", control.ErrRestart)
+		return errors.New("Commander can't find its own program file")
 	}
 	undo, err := prepare(dir)
 	if err != nil {
 		u.end()
 		return err
 	}
-	if err := u.start(u.exe, []string{dir, restartedFlag}); err != nil {
-		undo()
-		u.end()
-		return fmt.Errorf("%w: %w", control.ErrRestart, err)
+	u.logf("handing over to a new Commander with the configuration folder %s", dir)
+	err = h.pause()
+	if err == nil {
+		var ready func(time.Duration) error
+		if ready, err = u.launch(u.exe, []string{dir, restartedFlag}); err == nil {
+			err = ready(readyWait)
+		}
 	}
-	u.logf("stopping to restart with the configuration folder %s", dir)
-	u.stop()
-	return nil
+	if err == nil {
+		u.logf("the new Commander runs with the configuration folder %s: this one ends", dir)
+		u.stop()
+		return nil
+	}
+	u.logf("the new Commander did not take over: %v", err)
+	uerr := undo()
+	rerr := h.resume()
+	u.end()
+	if uerr != nil || rerr != nil {
+		return fmt.Errorf("%w: %v", control.ErrRollback, errors.Join(err, uerr, rerr))
+	}
+	return fmt.Errorf("%w: %w", control.ErrRestart, err)
 }
 
 // newWithRetry calls newSup. When retry is set and it fails because another

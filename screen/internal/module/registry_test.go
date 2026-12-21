@@ -283,3 +283,32 @@ func TestInstanceBatteriesAndOnSwitch(t *testing.T) {
 		t.Fatal("an instance after Stop")
 	}
 }
+
+func TestPauseAndResume(t *testing.T) {
+	pad, other := mod("pad", 30), mod("other", 10)
+	r, err := NewRegistry([]Module{pad, other}, Settings{Off: []string{"pad"}}, func(Settings) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	switched := 0
+	r.OnSwitch(func() { switched++ })
+	r.Start(context.Background(), host)
+	if !r.Pause(time.Second) || other.insts[0].stops != 1 || r.Instance("other") != nil {
+		t.Fatalf("Pause: %+v", other.insts[0])
+	}
+	if err := r.SetOn("pad", true, time.Second); err != nil || pad.starts != 0 {
+		t.Fatalf("a switch while paused: %v, starts %d", err, pad.starts)
+	}
+	r.Resume()
+	if other.starts != 2 || pad.starts != 1 {
+		t.Fatalf("Resume: starts other %d, pad %d", other.starts, pad.starts)
+	}
+	if switched != 3 {
+		t.Errorf("OnSwitch called %d times, want 3", switched)
+	}
+	r.Stop(time.Second)
+	r.Resume()
+	if other.starts != 2 {
+		t.Fatalf("Resume after Stop started a module")
+	}
+}
