@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 	"github.com/Bananenbaas/commander/screen/internal/update"
@@ -388,21 +389,24 @@ func (u *updater) installOffer(ctx context.Context) error {
 	return nil
 }
 
-func (u *updater) restartIn(dir string, prepare func(dir string) error) error {
+func (u *updater) restartIn(dir string, prepare func(dir string) (func(), error)) error {
 	if !u.begin() {
 		return errUpdateBusy
 	}
 	if u.exe == "" {
 		u.end()
-		return errors.New("Commander can't find its own program file")
+		return fmt.Errorf("%w: Commander can't find its own program file", control.ErrRestart)
 	}
-	if err := prepare(dir); err != nil {
+	undo, err := prepare(dir)
+	if err != nil {
 		u.end()
 		return err
 	}
-	u.mu.Lock()
-	u.restart = func() error { return u.start(u.exe, []string{dir}) }
-	u.mu.Unlock()
+	if err := u.start(u.exe, []string{dir, restartedFlag}); err != nil {
+		undo()
+		u.end()
+		return fmt.Errorf("%w: %w", control.ErrRestart, err)
+	}
 	u.logf("stopping to restart with the configuration folder %s", dir)
 	u.stop()
 	return nil

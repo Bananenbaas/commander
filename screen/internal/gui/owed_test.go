@@ -145,7 +145,7 @@ func TestOwedNoticeWiring(t *testing.T) {
 func TestNoticeFailureOpensTheSaveFailDialog(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		`return a.lead() + ". " + oneSentence(plainText(a.why)) + (a.after ? " " + a.after : "");`,
+		`return a.lead() + ". " + oneSentence(plainText(a.why));`,
 		`return a.retry ? "" : replugHelp("kb7").join(" ");`,
 		`var text = work.again ? againText(work.again) : saveFailText("kb7", failWhy());`,
 		`var advice = fail ? (work.again ? againAdvice(work.again) : saveFailAdvice()) : "";`,

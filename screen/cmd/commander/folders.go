@@ -11,25 +11,25 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
 )
 
+var mainSettingsFile = filepath.FromSlash(layout.DefaultRel("desktop.toml"))
+
 func hasSettings(dir string) (bool, error) {
-	entries, err := os.ReadDir(dir)
+	if _, err := os.Stat(dir); err != nil {
+		return false, err
+	}
+	fi, err := os.Lstat(filepath.Join(dir, mainSettingsFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}
-	for _, e := range entries {
-		name := e.Name()
-		if e.IsDir() && (strings.EqualFold(name, "games") || strings.EqualFold(name, layout.PadFolder)) {
-			return true, nil
-		}
-		if !e.IsDir() && strings.EqualFold(filepath.Ext(name), ".toml") {
-			return true, nil
-		}
-	}
-	return false, nil
+	return fi.Mode().IsRegular(), nil
 }
 
 func inside(dir, parent string) bool {
@@ -93,7 +93,7 @@ func copySettings(from, to string, skip map[string]bool) (undo func(), err error
 			return nil, err
 		}
 		if !it.dir || !fi.IsDir() {
-			return nil, fmt.Errorf("%s is already in this folder", it.rel)
+			return nil, fmt.Errorf("%s is already in this folder: %w", it.rel, fs.ErrExist)
 		}
 	}
 	var made []string
@@ -148,43 +148,49 @@ type folderChange struct {
 	logf     func(string, ...any)
 }
 
-func (c folderChange) prepare(dir string) error {
+func (c folderChange) prepare(dir string) (undo func(), err error) {
 	if !filepath.IsAbs(dir) {
-		return fmt.Errorf("%q is not a full path", dir)
+		return nil, fmt.Errorf("%q is not a full path", dir)
 	}
 	if samePath(dir, c.cur) {
-		return errors.New("this is the folder Commander uses now")
+		return nil, control.ErrSameFolder
+	}
+	if inside(dir, c.cur) {
+		return nil, control.ErrInsideFolder
 	}
 	fi, err := os.Stat(dir)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !fi.IsDir() {
-		return fmt.Errorf("%s is not a folder", dir)
+		return nil, fmt.Errorf("%s is not a folder", dir)
 	}
 	has, err := hasSettings(dir)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	undo := func() {}
+	uncopy := func() {}
 	if !has {
-		if inside(dir, c.cur) {
-			return errors.New("this folder is inside the folder Commander uses now")
-		}
 		skip := map[string]bool{strings.ToLower(runlock.FileName): true}
 		if c.portable {
 			skip[portableOwn] = true
 		}
-		if undo, err = copySettings(c.cur, dir, skip); err != nil {
-			return err
+		if uncopy, err = copySettings(c.cur, dir, skip); err != nil {
+			return nil, err
 		}
 		c.logf("configuration copied from %s to %s", c.cur, dir)
 	}
-	if !c.portable {
-		if err := c.save(dir); err != nil {
-			undo()
-			return err
-		}
+	if c.portable {
+		return uncopy, nil
 	}
-	return nil
+	if err := c.save(dir); err != nil {
+		uncopy()
+		return nil, err
+	}
+	return func() {
+		uncopy()
+		if err := c.save(c.cur); err != nil {
+			c.logf("the configuration folder %s was not remembered again: %v", c.cur, err)
+		}
+	}, nil
 }

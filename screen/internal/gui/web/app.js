@@ -1033,7 +1033,10 @@
   // againText is the end of a choice of the KB7 page's notice that failed:
   // its sentence, then the reason as one sentence.
   function againText(a) {
-    return a.lead() + ". " + oneSentence(plainText(a.why)) + (a.after ? " " + a.after : "");
+    if (a.lines) {
+      return a.lines.join("\n");
+    }
+    return a.lead() + ". " + oneSentence(plainText(a.why));
   }
 
   function againAdvice(a) {
@@ -2730,10 +2733,8 @@
     syncWork();
   }
 
-  function failEnd(lead, why, after, retry) {
-    work.again = { lead: function () {
-      return lead;
-    }, why: why, after: after, retry: retry };
+  function failEnd(lines, retry) {
+    work.again = { lines: lines, retry: retry };
     work.failed = true;
     work.held = false;
     syncWork();
@@ -4015,13 +4016,17 @@
     row.appendChild(button("openFolder", "bsmall", "Open folder", "Opening", function () {
       run("openFolder", "openFolder", undefined, function () {});
     }));
-    row.appendChild(changeButton("changeFolder", changeFolder));
+    if (s.portable !== true) {
+      row.appendChild(changeButton("changeFolder", changeFolder));
+    }
     folder.appendChild(row);
     if (s.portable === true) {
       folder.appendChild(el("p", "note", PORTABLE_NOTE));
     }
     folder.appendChild(noteLine("openFolder"));
-    folder.appendChild(noteLine("changeFolder"));
+    if (s.portable !== true) {
+      folder.appendChild(noteLine("changeFolder"));
+    }
     fc.appendChild(folder);
 
     var log = el("div", "field");
@@ -4085,12 +4090,28 @@
   }
 
   var FOLDER_QUESTION = "Use this folder for Commander's settings?";
-  var FOLDER_COPY = "Commander copies its current settings to this folder and then restarts.";
-  var FOLDER_HAS = "This folder already has Commander settings. Commander switches to them and then restarts. Your current settings stay in the old folder.";
+  var FOLDER_COPY = ["Commander copies its current settings to this folder and then restarts."];
+  var FOLDER_HAS = [
+    "This folder already has Commander settings.",
+    "Commander switches to them and then restarts.",
+    "Your current settings stay in the old folder."
+  ];
   var FOLDER_RESTART = "Restart Commander";
-  var FOLDER_FAIL = "Could not copy Commander's settings to this folder";
-  var LOG_FOLDER_FAIL = "Could not use this folder for the log";
+  var FOLDER_FAIL = "Could not copy Commander's settings to this folder.";
+  var LOG_FOLDER_FAIL = "Could not use this folder for the log.";
+  var RESTART_FAIL = "Could not restart Commander.";
   var OLD_FOLDER = "Commander keeps using the old folder.";
+  var FOLDER_REASONS = {
+    denied: "Windows doesn't let Commander write to this folder.",
+    gone: "This folder doesn't exist anymore.",
+    full: "The drive is full.",
+    exists: "This folder already has a file with one of Commander's file names.",
+    inside: "This folder is inside Commander's current configuration folder.",
+    same: "This is already Commander's configuration folder.",
+    inUse: "Another program has one of Commander's files open.",
+    restart: "Windows didn't let Commander start again."
+  };
+  var FOLDER_UNEXPECTED = "Something unexpected went wrong. Commander's log has the details.";
   var LOG_FOLDER_NOTE = "New log entries go to the folder you choose. The old log stays where it is.";
 
   var folderAskDlg = null;
@@ -4136,11 +4157,19 @@
     });
   }
 
+  function folderFail(lead, err, retry) {
+    var code = plainText(err);
+    var reason = Object.prototype.hasOwnProperty.call(FOLDER_REASONS, code) ? FOLDER_REASONS[code] : FOLDER_UNEXPECTED;
+    failEnd([code === "restart" ? RESTART_FAIL : lead, reason, OLD_FOLDER], retry);
+  }
+
   function changeFolder() {
     pickFolder("changeFolder", function (dir) {
-      if (app.settings && !sameFolder(dir, app.settings.folder)) {
-        askFolder(dir);
+      if (app.settings && sameFolder(dir, app.settings.folder)) {
+        folderFail(FOLDER_FAIL, "same", changeFolder);
+        return;
       }
+      askFolder(dir);
     });
   }
 
@@ -4152,11 +4181,9 @@
       var back = document.querySelector('[data-key="changeFolder"]');
       folderAskDlg.open(FOLDER_QUESTION, FOLDER_RESTART, back, function () {
         useFolder(dir);
-      }, [dir, res && res.hasSettings === true ? FOLDER_HAS : FOLDER_COPY]);
+      }, [dir].concat(res && res.hasSettings === true ? FOLDER_HAS : FOLDER_COPY));
     }, function (err) {
-      failEnd(FOLDER_FAIL, err, OLD_FOLDER, function () {
-        askFolder(dir);
-      });
+      folderFail(FOLDER_FAIL, err, changeFolder);
     });
   }
 
@@ -4168,9 +4195,7 @@
     }, function (err) {
       app.busy["changeFolder:run"] = false;
       render();
-      failEnd(FOLDER_FAIL, err, OLD_FOLDER, function () {
-        useFolder(dir);
-      });
+      folderFail(FOLDER_FAIL, err, changeFolder);
     });
   }
 
@@ -4191,9 +4216,7 @@
     }, function (err) {
       app.busy["changeLog:run"] = false;
       render();
-      failEnd(LOG_FOLDER_FAIL, err, OLD_FOLDER, function () {
-        useLogFolder(dir);
-      });
+      folderFail(LOG_FOLDER_FAIL, err, changeLog);
     });
   }
 

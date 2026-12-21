@@ -464,7 +464,7 @@ func (ws *windowServer) stop() {
 // to by hand. reg holds the device modules, the G703's among them; bat shows
 // the battery icon.
 func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervisor.Supervisor, served <-chan struct{}, reg *module.Registry, plugins *plugin.Manager, sw *gameswitch.Switch, bat *batteryTray, logf func(string, ...any)) control.Deps {
-	return control.Deps{
+	d := control.Deps{
 		Version: version,
 		Dir:     dir,
 		Load:    layout.Load,
@@ -576,18 +576,21 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		SetLogFolder:  func(dir string) (string, error) { return setLogFolder(dir, logf) },
 
 		FolderHasSettings: hasSettings,
-		ChangeFolder: func(to string) error {
-			c := folderChange{cur: dir, portable: appdata.Portable() != "", save: appdata.SaveFolder, logf: logf}
-			err := u.restartIn(to, c.prepare)
-			if err != nil {
-				logf("the configuration folder stays %s, not %s: %v", dir, to, err)
-			}
-			return err
-		},
 
 		PadReload: func() { reg.Reload(displaypad.ID) },
 		Modules:   reg,
 
 		Plugins: plugins,
 	}
+	if !d.Portable {
+		d.ChangeFolder = func(to string) error {
+			c := folderChange{cur: dir, save: appdata.SaveFolder, logf: logf}
+			err := u.restartIn(to, c.prepare)
+			if err != nil {
+				logf("the configuration folder stays %s, not %s: %v", dir, to, err)
+			}
+			return err
+		}
+	}
+	return d
 }

@@ -4,6 +4,7 @@ package main
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
 )
 
@@ -84,7 +86,7 @@ func TestChangeFolderCopiesIntoAFolderWithoutSettings(t *testing.T) {
 	writeTree(t, to, map[string]string{"notes.txt": "mine"})
 	before := readTree(t, cur)
 	f := &changeFake{}
-	if err := f.change(cur, false).prepare(to); err != nil {
+	if _, err := f.change(cur, false).prepare(to); err != nil {
 		t.Fatal(err)
 	}
 	got := readTree(t, to)
@@ -105,29 +107,44 @@ func TestChangeFolderCopiesIntoAFolderWithoutSettings(t *testing.T) {
 }
 
 func TestChangeFolderUsesExistingSettings(t *testing.T) {
-	for _, mark := range []map[string]string{{"other.toml": "x"}, {"games/x.toml": "x"}, {"displaypad/settings.toml": "x"}} {
-		cur, to := t.TempDir(), t.TempDir()
-		writeTree(t, cur, oldFolder)
-		writeTree(t, to, mark)
-		before := readTree(t, to)
-		f := &changeFake{}
-		if err := f.change(cur, false).prepare(to); err != nil {
-			t.Fatal(err)
-		}
-		if !reflect.DeepEqual(readTree(t, to), before) {
-			t.Errorf("%v: the new folder changed: %v", mark, readTree(t, to))
-		}
-		if !reflect.DeepEqual(f.saved, []string{to}) {
-			t.Errorf("saved %v", f.saved)
-		}
-		if has, err := hasSettings(to); err != nil || !has {
-			t.Errorf("hasSettings(%v) = %v, %v", mark, has, err)
+	cur, to := t.TempDir(), t.TempDir()
+	writeTree(t, cur, oldFolder)
+	writeTree(t, to, map[string]string{"games/desktop.toml": "x"})
+	before := readTree(t, to)
+	f := &changeFake{}
+	if _, err := f.change(cur, false).prepare(to); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(readTree(t, to), before) {
+		t.Errorf("the new folder changed: %v", readTree(t, to))
+	}
+	if !reflect.DeepEqual(f.saved, []string{to}) {
+		t.Errorf("saved %v", f.saved)
+	}
+	if has, err := hasSettings(to); err != nil || !has {
+		t.Errorf("hasSettings with games/desktop.toml = %v, %v", has, err)
+	}
+	for _, other := range []map[string]string{
+		{"notes.txt": "", "pictures/a.png": ""},
+		{"other.toml": "x"},
+		{"games/x.toml": "x"},
+		{"displaypad/settings.toml": "x"},
+	} {
+		dir := t.TempDir()
+		writeTree(t, dir, other)
+		if has, err := hasSettings(dir); err != nil || has {
+			t.Errorf("hasSettings(%v) = %v, %v", other, has, err)
 		}
 	}
-	empty := t.TempDir()
-	writeTree(t, empty, map[string]string{"notes.txt": "", "pictures/a.png": ""})
-	if has, err := hasSettings(empty); err != nil || has {
-		t.Errorf("hasSettings without settings = %v, %v", has, err)
+	asDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(asDir, mainSettingsFile), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if has, err := hasSettings(asDir); err != nil || has {
+		t.Errorf("hasSettings with a folder named desktop.toml = %v, %v", has, err)
+	}
+	if _, err := hasSettings(filepath.Join(cur, "gone")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("hasSettings of a missing folder gave %v", err)
 	}
 }
 
@@ -137,8 +154,8 @@ func TestChangeFolderClashFailsAndLeavesBoth(t *testing.T) {
 	writeTree(t, to, map[string]string{"pictures/one.png": "theirs", "notes.txt": "mine"})
 	beforeCur, beforeTo := readTree(t, cur), readTree(t, to)
 	f := &changeFake{}
-	err := f.change(cur, false).prepare(to)
-	if err == nil || !strings.Contains(err.Error(), "is already in this folder") {
+	_, err := f.change(cur, false).prepare(to)
+	if !errors.Is(err, fs.ErrExist) || control.FolderReason(err) != control.ReasonExists {
 		t.Fatalf("a clash gave %v", err)
 	}
 	if !reflect.DeepEqual(readTree(t, cur), beforeCur) || !reflect.DeepEqual(readTree(t, to), beforeTo) {
@@ -156,7 +173,7 @@ func TestChangeFolderSaveFailureUndoesTheCopy(t *testing.T) {
 	beforeTo := readTree(t, to)
 	full := errors.New("the disk is full")
 	f := &changeFake{err: full}
-	if err := f.change(cur, false).prepare(to); !errors.Is(err, full) {
+	if _, err := f.change(cur, false).prepare(to); !errors.Is(err, full) {
 		t.Fatalf("a failed save gave %v", err)
 	}
 	if !reflect.DeepEqual(readTree(t, to), beforeTo) {
@@ -171,10 +188,22 @@ func TestChangeFolderRefuses(t *testing.T) {
 	if err := os.Mkdir(sub, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	withSettings := filepath.Join(cur, "games")
+	writeTree(t, withSettings, map[string]string{"games/desktop.toml": "x"})
 	f := &changeFake{}
-	for _, to := range []string{cur, sub, filepath.Join(cur, "gone"), filepath.Join(cur, "kb7-sc.toml"), "relative"} {
-		if err := f.change(cur, false).prepare(to); err == nil {
-			t.Errorf("prepare(%q) worked", to)
+	for to, want := range map[string]error{
+		cur:                               control.ErrSameFolder,
+		cur + string(filepath.Separator):  control.ErrSameFolder,
+		sub:                               control.ErrInsideFolder,
+		withSettings:                      control.ErrInsideFolder,
+		filepath.Join(cur, "gone"):        control.ErrInsideFolder,
+		filepath.Join(cur, "kb7-sc.toml"): control.ErrInsideFolder,
+		filepath.Join(t.TempDir(), "gone"): fs.ErrNotExist,
+		"relative":                        nil,
+	} {
+		_, err := f.change(cur, false).prepare(to)
+		if err == nil || (want != nil && !errors.Is(err, want)) {
+			t.Errorf("prepare(%q) = %v, want %v", to, err, want)
 		}
 	}
 	if len(f.saved) != 0 {
@@ -190,7 +219,7 @@ func TestChangeFolderPortable(t *testing.T) {
 	writeTree(t, cur, oldFolder)
 	writeTree(t, cur, map[string]string{"commander/settings.toml": "own", "commander/commander.log": "log"})
 	f := &changeFake{}
-	if err := f.change(cur, true).prepare(to); err != nil {
+	if _, err := f.change(cur, true).prepare(to); err != nil {
 		t.Fatal(err)
 	}
 	var names []string
@@ -208,31 +237,71 @@ func TestChangeFolderPortable(t *testing.T) {
 	}
 }
 
+func TestChangeFolderUndoRemembersTheOldFolder(t *testing.T) {
+	cur, to := t.TempDir(), t.TempDir()
+	writeTree(t, cur, oldFolder)
+	beforeTo := readTree(t, to)
+	f := &changeFake{}
+	undo, err := f.change(cur, false).prepare(to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	undo()
+	if !reflect.DeepEqual(readTree(t, to), beforeTo) {
+		t.Errorf("the undo left %v", readTree(t, to))
+	}
+	if !reflect.DeepEqual(f.saved, []string{to, cur}) {
+		t.Errorf("saved %v", f.saved)
+	}
+}
+
 func TestRestartIn(t *testing.T) {
 	var started [][]string
-	stopped := 0
+	stopped, undone := 0, 0
+	var startErr error
 	u := &updater{exe: `C:\c\commander.exe`, logf: func(string, ...any) {}, stop: func() { stopped++ },
-		start: func(exe string, args []string) error { started = append(started, args); return nil }}
+		start: func(exe string, args []string) error { started = append(started, args); return startErr }}
+	prepared := func(string) (func(), error) { return func() { undone++ }, nil }
 	fail := errors.New("no")
-	if err := u.restartIn(`D:\new`, func(string) error { return fail }); !errors.Is(err, fail) {
+	if err := u.restartIn(`D:\new`, func(string) (func(), error) { return nil, fail }); !errors.Is(err, fail) {
 		t.Fatalf("restartIn = %v", err)
 	}
-	if stopped != 0 || u.pendingRestart() != nil {
-		t.Fatal("a failed change stopped Commander")
+	if stopped != 0 || len(started) != 0 {
+		t.Fatal("a failed change stopped or started Commander")
 	}
-	if err := u.restartIn(`D:\new`, func(string) error { return nil }); err != nil {
+	startErr = errors.New("Access is denied.")
+	err := u.restartIn(`D:\new`, prepared)
+	if !errors.Is(err, startErr) || control.FolderReason(err) != control.ReasonRestart {
+		t.Fatalf("a failed start gave %v", err)
+	}
+	if stopped != 0 || undone != 1 {
+		t.Fatalf("a failed start: stopped %d, undone %d", stopped, undone)
+	}
+	startErr = nil
+	started = nil
+	if err := u.restartIn(`D:\new`, prepared); err != nil {
 		t.Fatal(err)
 	}
-	if stopped != 1 {
-		t.Fatalf("stopped %d times", stopped)
+	if stopped != 1 || undone != 1 {
+		t.Fatalf("stopped %d times, undone %d", stopped, undone)
 	}
-	if err := u.pendingRestart()(); err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(started, [][]string{{`D:\new`}}) {
+	if !reflect.DeepEqual(started, [][]string{{`D:\new`, restartedFlag}}) {
 		t.Errorf("started %v", started)
 	}
-	if err := u.restartIn(`D:\other`, func(string) error { return nil }); !errors.Is(err, errUpdateBusy) {
+	if err := u.restartIn(`D:\other`, prepared); !errors.Is(err, errUpdateBusy) {
 		t.Errorf("a second change while restarting gave %v", err)
+	}
+}
+
+func TestParseRestarted(t *testing.T) {
+	never := func() (string, error) { return "", errors.New("not read") }
+	st, err := parseStart([]string{`D:\new`, restartedFlag}, "", never)
+	if err != nil || !st.restarted || st.dir != `D:\new` || !st.fromArg {
+		t.Errorf("parseStart = %+v, %v", st, err)
+	}
+	for _, bad := range [][]string{{`D:\new`, restartedFlag, restartedFlag}, {restartedFlag, "--window"}} {
+		if _, err := parseStart(bad, "", never); !errors.Is(err, errBadArgs) {
+			t.Errorf("parseStart(%v) = %v", bad, err)
+		}
 	}
 }

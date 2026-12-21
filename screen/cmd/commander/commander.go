@@ -114,6 +114,8 @@ var errNoFolder = errors.New("no configuration folder")
 // its value.
 var errBadArgs = errors.New("unusable arguments")
 
+const restartedFlag = "--restarted"
+
 // tooManyArgsText is the message box text for errBadArgs: most likely a
 // folder path with spaces was given without quotes.
 const tooManyArgsText = usageText + "\n\nPut a folder path that has spaces in quotes, for example:\n" +
@@ -136,7 +138,8 @@ type startArgs struct {
 	updatedFrom string
 	// window is set by --window: run Commander's window, which connects to
 	// the Commander already running. It takes no other argument.
-	window bool
+	window    bool
+	restarted bool
 	// setup is set by the installer's --setup (see setup.go); nothing else
 	// is then set.
 	setup *setupArgs
@@ -185,6 +188,11 @@ func parseStart(args []string, portable string, saved func() (string, error)) (s
 			if st.updatedFrom == "" {
 				return startArgs{}, errBadArgs
 			}
+		case a == restartedFlag:
+			if st.restarted {
+				return startArgs{}, errBadArgs
+			}
+			st.restarted = true
 		case strings.HasPrefix(a, "--"):
 			return startArgs{}, errBadArgs
 		default:

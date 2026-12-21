@@ -322,31 +322,55 @@ the device through the name helper:
 
 The configuration folder and the log each have a small button **Change**
 after their Open button. While the folder dialog is open it reads
-**Choosing**. Cancel in the dialog changes nothing.
+**Choosing**. Cancel in the dialog changes nothing. A portable Commander
+has no Change button for the configuration folder; the log's stays.
 
 The configuration folder asks first, in the form of "Questions before
-something that cannot be undone or changes a device":
+something that cannot be undone or changes a device", each sentence on a
+line of its own:
 
 - "Use this folder for Commander's settings?"
 - the chosen folder, on a line of its own
-- a folder without Commander settings: "Commander copies its current
-  settings to this folder and then restarts."
+- a folder without Commander settings (no `games/desktop.toml`):
+  "Commander copies its current settings to this folder and then
+  restarts."
 - a folder with Commander settings: "This folder already has Commander
-  settings. Commander switches to them and then restarts. Your current
-  settings stay in the old folder."
+  settings." / "Commander switches to them and then restarts." / "Your
+  current settings stay in the old folder."
 - the buttons **Restart Commander** and **Cancel**
+
+After Restart Commander the window opens again by itself in the new
+Commander.
 
 Under the log's row: "New log entries go to the folder you choose. The old
 log stays where it is."
 
-A failure shows in the dialog of a failed save, with **Try again** and
-**Close**: the lead, the reason as one sentence, then what stays:
+A failure shows in the dialog of a failed save, with **Try again** (which
+opens the folder dialog again) and **Close**, one sentence per line: the
+lead, the reason, then "Commander keeps using the old folder."
 
-- "Could not copy Commander's settings to this folder. <reason> Commander
-  keeps using the old folder."
-- "Could not use this folder for the log. <reason> Commander keeps using
-  the old folder."
+Leads:
 
+- "Could not copy Commander's settings to this folder."
+- "Could not use this folder for the log."
+- "Could not restart Commander."
+
+Reasons (never the error text of Windows):
+
+- access denied: "Windows doesn't let Commander write to this folder."
+- not found: "This folder doesn't exist anymore."
+- disk full: "The drive is full."
+- a file that is already there: "This folder already has a file with one
+  of Commander's file names."
+- a folder inside the configuration folder: "This folder is inside
+  Commander's current configuration folder."
+- the configuration folder itself: "This is already Commander's
+  configuration folder."
+- a file in use: "Another program has one of Commander's files open."
+- the new Commander did not start (with "Could not restart Commander."):
+  "Windows didn't let Commander start again."
+- anything else: "Something unexpected went wrong. Commander's log has the
+  details." The error itself goes to commander.log.
 ### The sign of life (2026-12-13)
 
 While Commander works, the window waits for a sign of it. When none comes

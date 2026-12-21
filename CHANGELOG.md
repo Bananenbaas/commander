@@ -10,8 +10,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Settings, Logging and files: the configuration folder and the log each
   have a Change button. A new configuration folder gets a copy of the
   current settings, or Commander uses the settings already in it; Commander
-  then restarts and the old folder is left as it is. The log moves to the
-  new folder at once, without a restart; the old log stays where it is.
+  then restarts, opens its window again and leaves the old folder as it is.
+  A portable Commander keeps its folder. The logs move to the new folder
+  without a restart; the old logs stay where they are. A log folder that is
+  gone at the start is replaced by the usual one until it is back.
 - When Restore Commander settings or Keep the KB7 as it is fails, the error
   opens in the same dialog as a failed save, with Try again and Close,
   instead of a red line in the bar.

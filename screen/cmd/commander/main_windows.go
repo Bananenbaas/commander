@@ -220,7 +220,7 @@ func commander(args []string) int {
 	// After an update the old Commander may still be giving back the locks.
 	sup, err := newWithRetry(context.Background(), func() (*supervisor.Supervisor, error) {
 		return supervisor.New(dir, opts)
-	}, lockWait, parsed.updatedFrom != "")
+	}, lockWait, parsed.updatedFrom != "" || parsed.restarted)
 	if err != nil {
 		logf("not started: %v", err)
 		if msg, ok := heldMessage(err); ok {
@@ -388,6 +388,9 @@ func commander(args []string) int {
 		return 1
 	}
 	close(trayUp)
+	if parsed.restarted {
+		go func() { defer panics.Log(); win.ctl.open() }()
+	}
 	// The tooltip and the battery icon follow the batteries from now on;
 	// the first read is made at once, the next every 5 minutes. The reads
 	// end with the loop.

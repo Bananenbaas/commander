@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io/fs"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -105,5 +107,98 @@ func TestFolderCallsWithoutDeps(t *testing.T) {
 		if _, err := s.Handle(context.Background(), c, json.RawMessage(dirArgs(t, t.TempDir()))); err == nil {
 			t.Errorf("%s worked without its function", c)
 		}
+	}
+}
+
+func TestFolderReasons(t *testing.T) {
+	path := func(err error) error { return &fs.PathError{Op: "open", Path: `D:\x\games`, Err: err} }
+	cases := []struct {
+		err  error
+		want string
+	}{
+		{path(fs.ErrPermission), ReasonDenied},
+		{path(fs.ErrNotExist), ReasonGone},
+		{path(fs.ErrExist), ReasonExists},
+		{fmt.Errorf("games/sc.toml is already in this folder: %w", fs.ErrExist), ReasonExists},
+		{ErrInsideFolder, ReasonInside},
+		{ErrSameFolder, ReasonSame},
+		{fmt.Errorf("%w: %w", ErrRestart, path(fs.ErrNotExist)), ReasonRestart},
+		{errors.New("something else"), ReasonUnexpected},
+		{nil, ReasonUnexpected},
+	}
+	for _, e := range diskFull {
+		cases = append(cases, struct {
+			err  error
+			want string
+		}{path(e), ReasonFull})
+	}
+	for _, e := range inUse {
+		cases = append(cases, struct {
+			err  error
+			want string
+		}{path(e), ReasonInUse})
+	}
+	for _, c := range cases {
+		if got := FolderReason(c.err); got != c.want {
+			t.Errorf("FolderReason(%v) = %q, want %q", c.err, got, c.want)
+		}
+	}
+}
+
+func TestFolderFailuresNameTheReason(t *testing.T) {
+	f := &fake{}
+	d := f.deps(writeFolder(t))
+	var lines []string
+	d.Logf = func(format string, args ...any) { lines = append(lines, fmt.Sprintf(format, args...)) }
+	denied := &fs.PathError{Op: "open", Path: `D:\x`, Err: fs.ErrPermission}
+	odd := errors.New("the odd thing")
+	d.FolderHasSettings = func(string) (bool, error) { return false, denied }
+	d.ChangeFolder = func(string) error { return odd }
+	d.SetLogFolder = func(string) (string, error) { return "", ErrInsideFolder }
+	s := newService(t, d)
+	for c, want := range map[string]string{
+		"folderInfo":      "folderInfo: " + ReasonDenied,
+		"changeFolder":    "changeFolder: " + ReasonUnexpected,
+		"changeLogFolder": "changeLogFolder: " + ReasonInside,
+	} {
+		_, err := s.Handle(context.Background(), c, json.RawMessage(dirArgs(t, t.TempDir())))
+		if err == nil || err.Error() != want {
+			t.Errorf("%s gave %v, want %q", c, err, want)
+		}
+	}
+	if !strings.Contains(strings.Join(lines, "\n"), "changeFolder: the odd thing") {
+		t.Errorf("logged %q, without the unexpected error", lines)
+	}
+}
+
+func TestChangeLogFolderSwitchesBackWhenTheAnswerFails(t *testing.T) {
+	f := &fake{}
+	d := f.deps(writeFolder(t))
+	start := filepath.Join(t.TempDir(), "commander.log")
+	d.LogPath = start
+	to := t.TempDir()
+	var asked []string
+	d.SetLogFolder = func(dir string) (string, error) {
+		asked = append(asked, dir)
+		return filepath.Join(dir, "commander.log"), nil
+	}
+	broken := errors.New("settings unreadable")
+	theme := d.Theme
+	s := newService(t, d)
+	s.d.Theme = func() (string, error) {
+		if len(asked) == 1 {
+			return "", broken
+		}
+		return theme()
+	}
+	_, err := s.Handle(context.Background(), "changeLogFolder", json.RawMessage(dirArgs(t, to)))
+	if !errors.Is(err, broken) {
+		t.Fatalf("changeLogFolder gave %v", err)
+	}
+	if len(asked) != 2 || asked[0] != to || asked[1] != filepath.Dir(start) {
+		t.Errorf("asked %v, want the new folder and then the old one", asked)
+	}
+	if got := s.currentLogPath(); got != start {
+		t.Errorf("the log path is %q, want %q", got, start)
 	}
 }
