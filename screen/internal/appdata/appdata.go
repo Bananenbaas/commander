@@ -112,8 +112,9 @@ type settings struct {
 	// disk, in MB (Settings, "Maximum log size"); 0 before it was ever set,
 	// which is DefaultLogLimitMB. LogNoLimit ("No limit") keeps every part of
 	// the logs, whatever their size.
-	LogLimitMB int  `toml:"log_limit_mb,omitempty"`
-	LogNoLimit bool `toml:"log_no_limit,omitempty"`
+	LogLimitMB int    `toml:"log_limit_mb,omitempty"`
+	LogNoLimit bool   `toml:"log_no_limit,omitempty"`
+	LogFolder  string `toml:"log_folder,omitempty"`
 	// SideWidth is the width of the window's sidebar in CSS pixels, as the
 	// user dragged it; 0 before it was ever set, which is DefaultSideWidth.
 	SideWidth int `toml:"side_width,omitempty"`
@@ -133,7 +134,8 @@ type settings struct {
 	// (TakeOverPluginConsents), or that there were none to take over: every
 	// settings file this version makes starts with it (update). After that
 	// a yes kept there counts for nothing.
-	PluginConsentTakenOver bool `toml:"plugin_consent_taken_over,omitempty"`
+	PluginConsentTakenOver bool                         `toml:"plugin_consent_taken_over,omitempty"`
+	FolderLeftovers        map[string]map[string]string `toml:"folder_leftovers,omitempty"`
 }
 
 // SettingsError is an error of reading or saving the settings file: Read is

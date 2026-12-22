@@ -1033,7 +1033,14 @@
   // againText is the end of a choice of the KB7 page's notice that failed:
   // its sentence, then the reason as one sentence.
   function againText(a) {
+    if (a.lines) {
+      return a.lines.join("\n");
+    }
     return a.lead() + ". " + oneSentence(plainText(a.why));
+  }
+
+  function againAdvice(a) {
+    return a.retry ? "" : replugHelp("kb7").join(" ");
   }
 
   // drawWorkEnd shows either the work or the end of a failed save, and
@@ -1046,7 +1053,7 @@
     workNote.hidden = fail;
     workFail.hidden = !fail;
     workActs.hidden = !fail;
-    var advice = fail ? (work.again ? replugHelp("kb7").join(" ") : saveFailAdvice()) : "";
+    var advice = fail ? (work.again ? againAdvice(work.again) : saveFailAdvice()) : "";
     workAdvice.hidden = !advice;
     if (fail) {
       var text = work.again ? againText(work.again) : saveFailText("kb7", failWhy());
@@ -1114,6 +1121,10 @@
       work.again = null;
       work.failed = false;
       syncWork();
+      if (again.retry) {
+        again.retry();
+        return;
+      }
       noticeChoice(again.name, again.lead);
       return;
     }
@@ -2722,6 +2733,13 @@
     syncWork();
   }
 
+  function failEnd(lines, retry) {
+    work.again = { lines: lines, retry: retry };
+    work.failed = true;
+    work.held = false;
+    syncWork();
+  }
+
   // noticeSettled ends the wait for the state to show a choice.
   function noticeSettled() {
     app.noticeWait = null;
@@ -3943,7 +3961,7 @@
   function settingsPage() {
     // The line under the configuration folder of a portable Commander, as
     // approved in docs/design/installer-portable.md.
-    var PORTABLE_NOTE = "Portable: Commander keeps its settings and log in this folder.";
+    var PORTABLE_NOTE = "Portable: Commander keeps its settings in this folder.";
     var out = head("Settings");
     var s = app.settings;
     if (!s) {
@@ -3998,11 +4016,17 @@
     row.appendChild(button("openFolder", "bsmall", "Open folder", "Opening", function () {
       run("openFolder", "openFolder", undefined, function () {});
     }));
+    if (s.portable !== true) {
+      row.appendChild(changeButton("changeFolder", changeFolder));
+    }
     folder.appendChild(row);
     if (s.portable === true) {
       folder.appendChild(el("p", "note", PORTABLE_NOTE));
     }
     folder.appendChild(noteLine("openFolder"));
+    if (s.portable !== true) {
+      folder.appendChild(noteLine("changeFolder"));
+    }
     fc.appendChild(folder);
 
     var log = el("div", "field");
@@ -4012,11 +4036,14 @@
     lrow.appendChild(button("openLog", "bsmall", "Open log", "Opening", function () {
       run("openLog", "openLog", undefined, function () {});
     }));
+    lrow.appendChild(changeButton("changeLog", changeLog));
     log.appendChild(lrow);
     if (str(s.logError)) {
       log.appendChild(el("p", "note error", str(s.logError)));
     }
+    log.appendChild(el("p", "note", LOG_FOLDER_NOTE));
     log.appendChild(noteLine("openLog"));
+    log.appendChild(noteLine("changeLog"));
     fc.appendChild(log);
     fc.appendChild(logDetailField(s));
     fc.appendChild(logLimitField(s));
@@ -4060,6 +4087,141 @@
     panel.setAttribute("aria-labelledby", "tab-Settings-" + app.settingsTab);
     out.push(panel);
     return out;
+  }
+
+  var FOLDER_QUESTION = "Use this folder for Commander's settings?";
+  var FOLDER_COPY = ["Commander copies its current settings to this folder and then restarts."];
+  var FOLDER_HAS = [
+    "This folder already has Commander settings.",
+    "Commander switches to them and then restarts.",
+    "Your current settings stay in the old folder."
+  ];
+  var FOLDER_RESTART = "Restart Commander";
+  var FOLDER_FAIL = "Could not copy Commander's settings to this folder.";
+  var LOG_FOLDER_FAIL = "Could not use this folder for the log.";
+  var RESTART_FAIL = "Could not restart Commander.";
+  var OLD_FOLDER = "Commander keeps using the old folder.";
+  var FOLDER_REASONS = {
+    denied: "Windows doesn't let Commander write to this folder.",
+    gone: "This folder doesn't exist anymore.",
+    full: "The drive is full.",
+    exists: "This folder already has a file with one of Commander's file names.",
+    inside: "This folder is inside Commander's current configuration folder.",
+    same: "This is already Commander's configuration folder.",
+    inUse: "Another program has one of Commander's files open.",
+    restart: "Windows didn't let Commander start again."
+  };
+  var FOLDER_UNEXPECTED = "Something unexpected went wrong. Commander's log has the details.";
+  var LOG_FOLDER_NOTE = "New log entries go to the folder you choose. The old log stays where it is.";
+
+  var folderAskDlg = null;
+
+  function sameFolder(a, b) {
+    function norm(p) {
+      return str(p).replace(/[\\/]+$/, "").toLowerCase();
+    }
+    return norm(a) === norm(b);
+  }
+
+  function folderOf(path) {
+    return str(path).replace(/[\\/][^\\/]*$/, "");
+  }
+
+  function changeButton(key, onClick) {
+    var b = button(key, "bsmall", "Change", "Choosing", onClick);
+    if (app.busy[key + ":run"]) {
+      b.setAttribute("aria-busy", "true");
+      b.setAttribute("aria-disabled", "true");
+    }
+    return b;
+  }
+
+  function pickFolder(key, then) {
+    if (app.busy[key] || app.busy[key + ":run"]) {
+      return;
+    }
+    app.busy[key] = true;
+    delete app.notes[key];
+    render();
+    call("__pickFolder").then(function (res) {
+      app.busy[key] = false;
+      render();
+      var dir = str(res && res.path);
+      if (dir) {
+        then(dir);
+      }
+    }, function (err) {
+      app.busy[key] = false;
+      setNote(key, plainError("Could not open the file dialog", err), true);
+      render();
+    });
+  }
+
+  function folderFail(lead, err, retry) {
+    var code = plainText(err);
+    var reason = Object.prototype.hasOwnProperty.call(FOLDER_REASONS, code) ? FOLDER_REASONS[code] : FOLDER_UNEXPECTED;
+    failEnd([code === "restart" ? RESTART_FAIL : lead, reason, OLD_FOLDER], retry);
+  }
+
+  function changeFolder() {
+    pickFolder("changeFolder", function (dir) {
+      if (app.settings && sameFolder(dir, app.settings.folder)) {
+        folderFail(FOLDER_FAIL, "same", changeFolder);
+        return;
+      }
+      askFolder(dir);
+    });
+  }
+
+  function askFolder(dir) {
+    call("folderInfo", { dir: dir }).then(function (res) {
+      if (!folderAskDlg) {
+        folderAskDlg = window.CommanderGames.askDialog(el);
+      }
+      var back = document.querySelector('[data-key="changeFolder"]');
+      folderAskDlg.open(FOLDER_QUESTION, FOLDER_RESTART, back, function () {
+        useFolder(dir);
+      }, [dir].concat(res && res.hasSettings === true ? FOLDER_HAS : FOLDER_COPY));
+    }, function (err) {
+      folderFail(FOLDER_FAIL, err, changeFolder);
+    });
+  }
+
+  function useFolder(dir) {
+    app.busy["changeFolder:run"] = true;
+    render();
+    call("changeFolder", { dir: dir }).then(function () {
+      app.busy["changeFolder:run"] = false;
+    }, function (err) {
+      app.busy["changeFolder:run"] = false;
+      render();
+      folderFail(FOLDER_FAIL, err, changeFolder);
+    });
+  }
+
+  function changeLog() {
+    pickFolder("changeLog", useLogFolder);
+  }
+
+  function useLogFolder(dir) {
+    if (!app.settings || sameFolder(dir, folderOf(app.settings.logPath))) {
+      return;
+    }
+    app.busy["changeLog:run"] = true;
+    render();
+    call("changeLogFolder", { dir: dir }).then(function (result) {
+      app.busy["changeLog:run"] = false;
+      if (result && result.folder === undefined && app.settings) {
+        app.settings.logPath = str(result.logPath);
+      } else {
+        setSettings(result);
+      }
+      render();
+    }, function (err) {
+      app.busy["changeLog:run"] = false;
+      render();
+      folderFail(LOG_FOLDER_FAIL, err, changeLog);
+    });
   }
 
   // problemIn is the text of the first error note that the cards hold, by

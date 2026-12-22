@@ -194,11 +194,18 @@ type Deps struct {
 	SetLogLimit   func(mb int) error
 	SetLogNoLimit func(none bool) error
 	LogsSize      func() int64
+
+	FolderHasSettings func(dir string) (bool, error)
+	ChangeFolder      func(dir string) error
+	SetLogFolder      func(dir string) (string, error)
 }
 
 // Service answers the window's calls and queues its events.
 type Service struct {
 	d Deps
+
+	logMu   sync.Mutex
+	logPath string
 
 	mu     sync.Mutex // guards st, defaultsErr, pending and closed; never held across Load or a send
 	st     supervisor.State
@@ -287,6 +294,7 @@ type Service struct {
 func New(d Deps) *Service {
 	s := &Service{
 		d:       d,
+		logPath: d.LogPath,
 		st:      supervisor.State{Run: run.Status{Profile: -1}},
 		events:  make(chan bridge.Message, eventBuffer),
 		wake:    make(chan struct{}, 1),
@@ -1088,7 +1096,7 @@ func (s *Service) settings() (settingsInfo, error) {
 	if s.d.LogErr != nil {
 		logError = LogFailedText(s.d.LogErr)
 	}
-	return settingsInfo{LogError: logError, StartWithWindows: auto, CheckUpdates: upd, Theme: theme, Follow: s.followed(follow), FollowDevices: s.followDevices(), Folder: s.d.Dir, LogPath: s.d.LogPath,
+	return settingsInfo{LogError: logError, StartWithWindows: auto, CheckUpdates: upd, Theme: theme, Follow: s.followed(follow), FollowDevices: s.followDevices(), Folder: s.d.Dir, LogPath: s.currentLogPath(),
 		Portable: s.d.Portable, BatteryTray: battery, BatteryDevices: devices, BatteryOwnIcon: own,
 		LogDetail: detail, LogLimitMB: limit, LogNoLimit: none, LogUsedMB: used,
 		SideWidth: side, SideWidthMin: appdata.MinSideWidth, SideWidthMax: appdata.MaxSideWidth, SideWidthDefault: appdata.DefaultSideWidth,
@@ -1419,10 +1427,16 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		}
 		return nil, nil
 	case "openLog":
-		if err := s.d.Open(s.d.LogPath); err != nil {
+		if err := s.d.Open(s.currentLogPath()); err != nil {
 			return nil, fmt.Errorf("openLog: %w", err)
 		}
 		return nil, nil
+	case "folderInfo":
+		return s.folderInfo(args)
+	case "changeFolder":
+		return s.changeFolder(args)
+	case "changeLogFolder":
+		return s.changeLogFolder(args)
 	case "openHelp":
 		// The window names no address: Help opens HelpURL only.
 		if err := s.d.Open(HelpURL); err != nil {

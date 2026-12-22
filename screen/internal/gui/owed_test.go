@@ -29,7 +29,7 @@ func TestOwedSaveTexts(t *testing.T) {
 		// only, and only when there is advice; the dialog is described by it
 		// then.
 		`var workAdvice = el("p", "work-note", "");`,
-		`var advice = fail ? (work.again ? replugHelp("kb7").join(" ") : saveFailAdvice()) : "";`,
+		`var advice = fail ? (work.again ? againAdvice(work.again) : saveFailAdvice()) : "";`,
 		"workBox.appendChild(workFail);\n  workBox.appendChild(workAdvice);",
 		"workAdvice.hidden = !advice;",
 		`var describedBy = fail ? (advice ? workAdvice.id : "") : workLine.text.id;`,
@@ -146,8 +146,9 @@ func TestNoticeFailureOpensTheSaveFailDialog(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
 		`return a.lead() + ". " + oneSentence(plainText(a.why));`,
+		`return a.retry ? "" : replugHelp("kb7").join(" ");`,
 		`var text = work.again ? againText(work.again) : saveFailText("kb7", failWhy());`,
-		`var advice = fail ? (work.again ? replugHelp("kb7").join(" ") : saveFailAdvice()) : "";`,
+		`var advice = fail ? (work.again ? againAdvice(work.again) : saveFailAdvice()) : "";`,
 		"function noticeFail(name, lead, why) {\n    work.again = { name: name, lead: lead, why: why };\n    work.failed = true;",
 		`noticeFail(name, lead, (res && res.error) || "Commander did not say why");`,
 		"noticeFail(name, lead, err);",
@@ -155,7 +156,7 @@ func TestNoticeFailureOpensTheSaveFailDialog(t *testing.T) {
 		`return "Could not restore the Commander settings";`,
 		`return "Could not keep " + deviceInSentence("kb7") + " as it is";`,
 		// Try again repeats the same choice; Close forgets it.
-		"var again = work.again;\n      work.again = null;\n      work.failed = false;\n      syncWork();\n      noticeChoice(again.name, again.lead);",
+		"var again = work.again;\n      work.again = null;\n      work.failed = false;\n      syncWork();\n      if (again.retry) {\n        again.retry();\n        return;\n      }\n      noticeChoice(again.name, again.lead);",
 		"work.failed = false;\n    work.again = null;\n    work.held = true;",
 		// A failed save is not a failed choice.
 		"work.held = false;\n      work.again = null;\n      work.failed = true;",

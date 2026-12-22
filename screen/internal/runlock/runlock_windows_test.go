@@ -23,3 +23,21 @@ func TestMapCreateError(t *testing.T) {
 		t.Fatalf("access denied = %v, want the cause wrapped", err)
 	}
 }
+
+func TestReleaseOnceTriesAgainOnlyAfterAFailure(t *testing.T) {
+	stuck := errors.New("the handle is invalid")
+	calls, err := 0, stuck
+	release := releaseOnce(func() error { calls++; return err })
+	if got := release(); !errors.Is(got, stuck) {
+		t.Fatalf("a failed release gave %v", got)
+	}
+	err = nil
+	for range 2 {
+		if got := release(); got != nil {
+			t.Fatal(got)
+		}
+	}
+	if calls != 2 {
+		t.Fatalf("released %d times, want 2: one failure and one success", calls)
+	}
+}

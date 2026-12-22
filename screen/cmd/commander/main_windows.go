@@ -103,6 +103,18 @@ func commander(args []string) int {
 		logf("cannot put the WEBVIEW2_* environment variables back: %v", envErr)
 	}
 
+	switching := func() bool {
+		on, err := switchMarked(switchMark)
+		if err != nil {
+			logf("cannot tell whether another Commander is changing its configuration folder: %v", err)
+		}
+		return on
+	}
+	if !parsed.restarted && switching() {
+		logf("not started: %v", errSwitching)
+		return 0
+	}
+
 	err := parseErr
 	dir, fromArg := parsed.dir, parsed.fromArg
 	if errors.Is(err, errBadArgs) {
@@ -218,9 +230,15 @@ func commander(args []string) int {
 		},
 	}
 	// After an update the old Commander may still be giving back the locks.
-	sup, err := newWithRetry(context.Background(), func() (*supervisor.Supervisor, error) {
-		return supervisor.New(dir, opts)
-	}, lockWait, parsed.updatedFrom != "")
+	sup, err := startUnlessSwitching(parsed.restarted, switching, func() (*supervisor.Supervisor, error) {
+		return newWithRetry(context.Background(), func() (*supervisor.Supervisor, error) {
+			return supervisor.New(dir, opts)
+		}, lockWait, parsed.updatedFrom != "" || parsed.restarted)
+	})
+	if errors.Is(err, errSwitching) {
+		logf("not started: %v", err)
+		return 0
+	}
 	if err != nil {
 		logf("not started: %v", err)
 		if msg, ok := heldMessage(err); ok {
@@ -255,23 +273,16 @@ func commander(args []string) int {
 			logf("leftover of an update not removed: %v", err)
 		}
 	}
-	if fromArg {
-		// A portable Commander finds its folder next to it and never
-		// remembers one.
-		if !parsed.portable {
-			if err := appdata.SaveFolder(dir); err != nil {
-				logf("the folder was not remembered: %v", err)
-			}
-		}
-		// When Windows starts Commander, it is with the folder given last.
-		if exe != "" {
-			if on, err := autostart.Enabled(exe); err == nil && on {
-				if err := autostart.Enable(exe, dir); err != nil {
-					logf("Start with Windows still uses the previous folder: %v", err)
-				}
-			}
-		}
+	record := startRecord{
+		exe: exe, dir: dir,
+		fromArg: fromArg, portable: parsed.portable, restarted: parsed.restarted,
+		forget:     folderLeftovers.forget,
+		saveFolder: appdata.SaveFolder,
+		enabled:    autostart.Enabled,
+		enable:     autostart.Enable,
+		logf:       logf,
 	}
+	record.atStart()
 
 	// The tray has its own drawing of the helmet, without the tile; the
 	// window and the program file keep the tile.
@@ -388,6 +399,10 @@ func commander(args []string) int {
 		return 1
 	}
 	close(trayUp)
+	if parsed.restarted {
+		record.atReady(func() bool { return reportReady(logf) })
+		go func() { defer panics.Log(); win.ctl.open() }()
+	}
 	// The tooltip and the battery icon follow the batteries from now on;
 	// the first read is made at once, the next every 5 minutes. The reads
 	// end with the loop.

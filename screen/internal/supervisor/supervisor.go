@@ -405,6 +405,8 @@ const (
 	// opRetry is an Apply that Commander asks for by itself, for a save that
 	// is still owed (State.Owed). It is carried out as opApply.
 	opRetry
+	opGiveBack
+	opTakeBack
 )
 
 func (o op) String() string {
@@ -431,6 +433,10 @@ func (o op) String() string {
 		return "switch on the KB7"
 	case opRetry:
 		return "save to the KB7 again"
+	case opGiveBack:
+		return "give back the locks"
+	case opTakeBack:
+		return "take the locks again"
 	}
 	return fmt.Sprintf("request %d", int(o))
 }
@@ -440,6 +446,7 @@ func (o op) String() string {
 type queued struct {
 	op   op
 	done chan struct{}
+	res  *error
 }
 
 // loopRun is a running loop.
@@ -488,6 +495,7 @@ type Supervisor struct {
 	// the log when the keyboard stops answering.
 	trace  *device.Trace
 	served atomic.Bool
+	locks  heldLocks
 
 	qmu   sync.Mutex
 	queue []queued
@@ -592,29 +600,15 @@ func New(dir string, o Options) (*Supervisor, error) {
 	} else if !fi.IsDir() {
 		return nil, fmt.Errorf("%s is not a folder", dir)
 	}
-	releaseUser, err := acquireUser()
-	if errors.Is(err, runlock.ErrUserHeld) {
-		if held, herr := runlock.Held(abs); herr == nil && held {
-			return nil, fmt.Errorf("Commander or kb7screen run is already running for this folder: %w", runlock.ErrHeld)
-		}
-		return nil, fmt.Errorf("Commander or kb7screen run is already running for another folder: %w", err)
-	}
-	if err != nil {
+	var locks heldLocks
+	if err := locks.take(abs); err != nil {
 		return nil, err
 	}
-	releaseDir, err := runlock.Acquire(abs)
-	if err != nil {
-		releaseUser()
-		if errors.Is(err, runlock.ErrHeld) {
-			return nil, fmt.Errorf("Commander or kb7screen run is already running for this folder: %w", err)
-		}
-		return nil, err
-	}
-	release := func() error { return errors.Join(releaseDir(), releaseUser()) }
 	if err := request.Clear(abs); err != nil {
-		release()
+		locks.giveBack()
 		return nil, fmt.Errorf("removing a stale request: %w", err)
 	}
+	release := func() error { return nil }
 
 	s := &Supervisor{
 		dir:       abs,
@@ -659,7 +653,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 	if s.loop == nil {
 		inj, err := action.NewInjector()
 		if err != nil {
-			release()
+			locks.giveBack()
 			return nil, err
 		}
 		if cl, ok := inj.(io.Closer); ok {
@@ -681,13 +675,115 @@ func New(dir string, o Options) (*Supervisor, error) {
 		}
 		s.loop = s.runLoop(exec, o.Signals, o.Switch)
 	}
+	s.locks = locks
 	var once sync.Once
 	var releaseErr error
 	s.release = func() error {
-		once.Do(func() { releaseErr = release() })
+		once.Do(func() {
+			releaseErr = errors.Join(release(), s.locks.giveBack())
+		})
 		return releaseErr
 	}
 	return s, nil
+}
+
+type heldLocks struct {
+	user, dir func() error
+}
+
+func (l *heldLocks) all() bool { return l.user != nil && l.dir != nil }
+
+func (l *heldLocks) take(abs string) error {
+	hadUser := l.user != nil
+	if !hadUser {
+		release, err := acquireUser()
+		if errors.Is(err, runlock.ErrUserHeld) {
+			if l.dir == nil {
+				if held, herr := runlock.Held(abs); herr == nil && held {
+					return fmt.Errorf("Commander or kb7screen run is already running for this folder: %w", runlock.ErrHeld)
+				}
+			}
+			return fmt.Errorf("Commander or kb7screen run is already running for another folder: %w", err)
+		}
+		if err != nil {
+			return err
+		}
+		l.user = release
+	}
+	if l.dir != nil {
+		return nil
+	}
+	release, err := runlock.Acquire(abs)
+	if err != nil {
+		if errors.Is(err, runlock.ErrHeld) {
+			err = fmt.Errorf("Commander or kb7screen run is already running for this folder: %w", err)
+		}
+		if !hadUser {
+			err = errors.Join(err, giveBackLock(&l.user))
+		}
+		return err
+	}
+	l.dir = release
+	return nil
+}
+
+func (l *heldLocks) giveBack() error {
+	return errors.Join(giveBackLock(&l.dir), giveBackLock(&l.user))
+}
+
+func giveBackLock(release *func() error) error {
+	if *release == nil {
+		return nil
+	}
+	if err := (*release)(); err != nil {
+		return err
+	}
+	*release = nil
+	return nil
+}
+
+func (s *Supervisor) GiveBackLocks() error { return s.pushResult(opGiveBack) }
+
+func (s *Supervisor) TakeLocksAgain() error { return s.pushResult(opTakeBack) }
+
+var errNotServing = errors.New("the supervisor does not run")
+
+func (s *Supervisor) pushResult(o op) error {
+	res := errNotServing
+	done := make(chan struct{})
+	s.qmu.Lock()
+	if s.over {
+		s.qmu.Unlock()
+		return res
+	}
+	s.queue = append(s.queue, queued{op: o, done: done, res: &res})
+	s.qmu.Unlock()
+	s.wakeUp()
+	<-done
+	return res
+}
+
+func (s *Supervisor) giveBack() error {
+	s.switchOff()
+	if s.locks.user == nil && s.locks.dir == nil {
+		return nil
+	}
+	if err := s.locks.giveBack(); err != nil {
+		return fmt.Errorf("giving back the locks: %w", err)
+	}
+	s.logf("the locks are given back")
+	return nil
+}
+
+func (s *Supervisor) takeBack() error {
+	if s.locks.all() {
+		return nil
+	}
+	if err := s.locks.take(s.dir); err != nil {
+		return err
+	}
+	s.logf("the locks are taken again")
+	return nil
 }
 
 // Close gives back the locks and what else New took, when Serve was never
@@ -1351,7 +1447,14 @@ func (s *Supervisor) runQueue(ctx context.Context) bool {
 			s.logf("stopping")
 			return true
 		}
-		s.carryOut(ctx, q.op)
+		switch q.op {
+		case opGiveBack:
+			*q.res = s.giveBack()
+		case opTakeBack:
+			*q.res = s.takeBack()
+		default:
+			s.carryOut(ctx, q.op)
+		}
 		if q.done != nil {
 			close(q.done)
 		}
@@ -1409,6 +1512,10 @@ func (s *Supervisor) switchOff() {
 // started, or the state becomes Resting or Failed, as at the start of Serve.
 func (s *Supervisor) switchOn(ctx context.Context) {
 	if !s.off {
+		return
+	}
+	if !s.locks.all() {
+		s.logf("switch on the KB7: not carried out, the locks are given back")
 		return
 	}
 	s.logf("switching on the KB7")

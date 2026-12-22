@@ -318,6 +318,84 @@ the device through the name helper:
   under the log's row in Settings, Logging and files, for as long as this
   run of Commander lasts (`control.LogFailedText`).
 
+### Settings, Logging and files: changing a folder (2026-12-21)
+
+The configuration folder and the log each have a small button **Change**
+after their Open button. While the folder dialog is open it reads
+**Choosing**. Cancel in the dialog changes nothing. A portable Commander
+has no Change button for the configuration folder; the log's stays. Under
+its folder's row it says: "Portable: Commander keeps its settings in this
+folder."
+
+The configuration folder itself and a folder inside it are refused right
+after the folder dialog, before the question, in the dialog of a failure
+below.
+
+The configuration folder asks first, in the form of "Questions before
+something that cannot be undone or changes a device", each sentence on a
+line of its own:
+
+- "Use this folder for Commander's settings?"
+- the chosen folder, on a line of its own
+- a folder without Commander settings (no `games/desktop.toml`):
+  "Commander copies its current settings to this folder and then
+  restarts."
+- a folder with Commander settings: "This folder already has Commander
+  settings." / "Commander switches to them and then restarts." / "Your
+  current settings stay in the old folder."
+- the buttons **Restart Commander** and **Cancel**
+
+After Restart Commander, Commander stops its devices and plugins and starts
+the new Commander, which tells it when it runs; only then does the old one
+end, and the window opens again by itself in the new Commander. The new one
+remembers the folder, and changes Start with Windows to it, only after it
+has told the old one that it runs. When the
+new one doesn't start, or doesn't say within 30 seconds that it runs, the
+old one removes the copy it made, remembers the old folder again, starts
+its devices and plugins again and shows "Could not restart Commander."
+with its reason. It removes only the files it copied; a file that a program
+still has open is tried again, for three seconds in total. What the new one
+wrote there itself stays, is named in the log and counts neither as a clash
+nor as Commander settings when the same folder is chosen again. Only what is
+then in the way of the copy, and `games/desktop.toml`, moves to
+`leftovers-1/` in that folder; every other file stays where it is. When that
+putting back fails itself, the
+reason is the one for anything else. That is also the reason when the new
+one can't be ended: the old one then keeps its devices and plugins stopped
+until the new one is gone, and puts everything back after that.
+
+A Commander started by hand or with Windows during this change ends right
+away without a message, with a line in the log.
+
+Under the log's row: "New log entries go to the folder you choose. The old
+log stays where it is."
+
+A failure shows in the dialog of a failed save, with **Try again** (which
+opens the folder dialog again) and **Close**, one sentence per line: the
+lead, the reason, then "Commander keeps using the old folder."
+
+Leads:
+
+- "Could not copy Commander's settings to this folder."
+- "Could not use this folder for the log."
+- "Could not restart Commander."
+
+Reasons (never the error text of Windows):
+
+- access denied: "Windows doesn't let Commander write to this folder."
+- not found: "This folder doesn't exist anymore."
+- disk full: "The drive is full."
+- a file that is already there: "This folder already has a file with one
+  of Commander's file names."
+- a folder inside the configuration folder: "This folder is inside
+  Commander's current configuration folder."
+- the configuration folder itself: "This is already Commander's
+  configuration folder."
+- a file in use: "Another program has one of Commander's files open."
+- the new Commander did not start (with "Could not restart Commander."):
+  "Windows didn't let Commander start again."
+- anything else: "Something unexpected went wrong. Commander's log has the
+  details." The error itself goes to commander.log.
 ### The sign of life (2026-12-13)
 
 While Commander works, the window waits for a sign of it. When none comes
