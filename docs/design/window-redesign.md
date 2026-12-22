@@ -245,7 +245,7 @@ the paths. No text changes.
 
 ### The other pages
 
-Mixer, Profile, Screen, Defaults, the G703's Buttons, Sensitivity and Defaults,
+Mixer, Profile, Screen, Advanced, the G703's Buttons, Sensitivity and Advanced,
 the game profile pages and Updates take the type, spacing, cards and button
 ranks. Where their structure would change, a drawing comes first.
 

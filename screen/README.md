@@ -437,10 +437,11 @@ of it goes into the configuration folder except the default settings.
   "Set outside Commander" and keeps it unless you choose something else.
 - **Sensitivity**: the DPI levels (up to five, from the values the mouse
   offers), the default DPI and the report rate.
-- **Defaults**: "Default settings: the G703 as it was before using
+- **Advanced**: "Default settings: the G703 as it was before using
   Commander.", when they were saved, and **Restore default settings**,
   which asks first and writes them back. Commander saves them the first
-  time it saves to the G703.
+  time it saves to the G703. When Logitech's LampArray service is installed,
+  its card shows whether it runs and switches it off and on.
 
 Saving the page writes to the mouse at once, with a dialog "Working on the
 G703" while it works, and reads it back; then the page says "Saved to the

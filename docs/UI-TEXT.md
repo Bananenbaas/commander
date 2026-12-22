@@ -61,7 +61,7 @@ has a word for.
 | Use | For | Do not use |
 |---|---|---|
 | **default settings** | what the device held before Commander first changed it, saved by Commander | defaults (in a sentence), standard, keyboard defaults, mouse defaults |
-| **Defaults** | only as the tab label | |
+| **Defaults** | only as the heading of the card on the Advanced tab | |
 | **factory settings** | what the device holds after a factory reset | factory layout, as it left the factory, stock |
 | **factory reset** | the device's own erase-everything command | reset to default, hard reset |
 | **your Commander settings** | everything Commander puts on a device from the configuration folder: buttons, names, lighting, pictures, mouse buttons and DPI | Commander profiles, Commander layout, your layout |

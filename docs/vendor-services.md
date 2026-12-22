@@ -6,10 +6,11 @@ the program itself is closed. Such a service can talk to the same device as
 Commander, and then the two get in each other's way.
 
 When Commander knows such a service, the device's page in Commander says so
-while the service runs. The Advanced tab of that page always shows whether the
-service runs or is switched off, and is where you switch it back on. Commander never switches a service by itself. It switches
-one only when you click the button for it, and only after Windows has asked
-you for permission. If you refuse, nothing is changed.
+while the service runs. The Advanced tab of that page shows whether the
+service runs or is switched off, and is where you switch it back on. For the
+G703, the mouse has to be connected. Commander never switches a service by
+itself. It switches one only when you click the button for it, and only after
+Windows has asked you for permission. If you refuse, nothing is changed.
 
 The "?" button next to the service opens the section about that service on
 this page.
