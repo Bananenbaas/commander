@@ -254,16 +254,17 @@ func TestDefaultsPageCalls(t *testing.T) {
 		"Restore Commander settings",
 		`return "Keep " + deviceInSentence("kb7") + " as it is";`,
 		`return "Saved. It goes to " + deviceInSentence("kb7") + " when you restore your Commander settings.";`,
-		`{ id: "defaults", label: "Defaults" }`,
+		`{ id: "advanced", label: "Advanced" }`,
+		`"Could not load the Advanced tab."`,
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	// The Defaults tab comes after Profile.
-	profile, defaults := strings.Index(app, `id: "profile"`), strings.Index(app, `id: "defaults"`)
+	// The Advanced tab comes after Profile.
+	profile, defaults := strings.Index(app, `id: "profile"`), strings.Index(app, "    ADVANCED")
 	if profile < 0 || defaults < profile {
-		t.Errorf(`app.js: id: "defaults" at %d, want it after id: "profile" at %d`, defaults, profile)
+		t.Errorf(`app.js: ADVANCED at %d, want it after id: "profile" at %d`, defaults, profile)
 	}
 }
 
@@ -289,7 +290,7 @@ func TestNoticeSaysWhyItIsUp(t *testing.T) {
 }
 
 // TestRequestsStayBusyUntilTheStateShowsThem keeps the notice and the
-// Defaults tab from sending a request twice: after Commander took one, their
+// Advanced tab from sending a request twice: after Commander took one, their
 // buttons wait for the state to show it, for at most 15 seconds.
 func TestRequestsStayBusyUntilTheStateShowsThem(t *testing.T) {
 	app := page(t, "app.js")
@@ -322,7 +323,7 @@ func TestRequestsStayBusyUntilTheStateShowsThem(t *testing.T) {
 }
 
 // TestErrorsShowWhereTheyBelong keeps an error of other work from showing as
-// the failure of a request: the Defaults tab asks the state whose error it
+// the failure of a request: the Advanced tab asks the state whose error it
 // is, and the notice leaves out an error that was there before the choice.
 func TestErrorsShowWhereTheyBelong(t *testing.T) {
 	js := page(t, "defaults.js")
@@ -346,7 +347,7 @@ func TestErrorsShowWhereTheyBelong(t *testing.T) {
 	}
 }
 
-// TestDefaultsPageTexts keeps the sentences of the Defaults tab as the design
+// TestDefaultsPageTexts keeps the sentences of the Advanced tab as the design
 // has them.
 func TestDefaultsPageTexts(t *testing.T) {
 	js := page(t, "defaults.js")
@@ -595,7 +596,7 @@ func TestSidebarRowsAreOneLine(t *testing.T) {
 	}
 }
 
-// TestDefaultsHintHasRoom keeps the hint beside a button of the Defaults tab
+// TestDefaultsHintHasRoom keeps the hint beside a button of the Advanced tab
 // on a comfortable measure instead of the narrow rest of the text column.
 func TestDefaultsHintHasRoom(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
@@ -609,7 +610,7 @@ func TestDefaultsHintHasRoom(t *testing.T) {
 	// its whole width: no rule narrows them to a column of their own.
 	for _, bad := range []string{".sedit > *,", ".srest > * {"} {
 		if strings.Contains(css, bad) {
-			t.Errorf("app.css keeps the button rows of the Defaults tab in the text column: %s", bad)
+			t.Errorf("app.css keeps the button rows of the Advanced tab in the text column: %s", bad)
 		}
 	}
 }
@@ -815,7 +816,7 @@ func TestFactoryResetDialog(t *testing.T) {
 	}
 }
 
-// TestDefaultsPageKeepsItsOtherTexts keeps the foot note of the Defaults tab
+// TestDefaultsPageKeepsItsOtherTexts keeps the foot note of the Advanced tab
 // as it was before the factory reset was added under it.
 func TestDefaultsPageKeepsItsOtherTexts(t *testing.T) {
 	js := page(t, "defaults.js")
@@ -1277,7 +1278,7 @@ func TestMouseRestoreDialog(t *testing.T) {
 		"askDlg = window.CommanderGames.askDialog(el);",
 		"askDlg.node.addEventListener(\"close\", function () {\n          focusKey(\"mp:restore\");\n        });",
 		"askDlg.open(askText(), RESTORE, back, function () {\n        restore();\n      }, ASK_MORE);",
-		"if (!pg.info || !found() || ghub() || pg.tab !== \"defaults\") {\n        askDlg.close();\n        return;\n      }\n      askDlg.hold(writing());",
+		"if (!pg.info || !found() || ghub() || pg.tab !== advanced.id) {\n        askDlg.close();\n        return;\n      }\n      askDlg.hold(writing());",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("mouse.js lacks %s", want)
@@ -1340,8 +1341,8 @@ func TestMouseLightingTab(t *testing.T) {
 	for _, m := range ids {
 		got = append(got, m[1])
 	}
-	if strings.Join(got, " ") != "buttons lighting pointer defaults" {
-		t.Errorf("tabs %v, want buttons lighting pointer defaults", got)
+	if strings.Join(got, " ") != "buttons lighting pointer" {
+		t.Errorf("tabs %v, want buttons lighting pointer", got)
 	}
 	for _, text := range []string{
 		"Logo", "Scroll wheel",
@@ -1482,7 +1483,8 @@ func TestMouseIdleTimes(t *testing.T) {
 
 // TestMouseServiceNotice keeps the G703's page on the notice every device
 // shares (service.js, TestServiceNoticeForm): the page makes it with its
-// device and puts it on top of the Lighting tab, above the tools. A switch
+// device and puts it on top of the Lighting tab, above the tools, and its
+// card on the Advanced tab, under the defaults. A switch
 // writes no line into the page's status line, and the page holds no text
 // and no call about the service of its own.
 func TestMouseServiceNotice(t *testing.T) {
@@ -1490,6 +1492,10 @@ func TestMouseServiceNotice(t *testing.T) {
 	inOrder(t, "mouse.js", js, []string{
 		`var notice = window.CommanderService ? window.CommanderService.create(api, {`,
 		`device: DEVICE,`,
+		`var advanced = api.advancedTab(DEVICE, notice, function () {`,
+		`return [defaultsCard()];`,
+		`if (pg.tab === advanced.id) {`,
+		`parts = [advanced.node()];`,
 	})
 	inOrder(t, "lightingTab", fnBody(t, js, "mouse.js", "lightingTab", ""), []string{
 		`var box = notice ? notice.node() : null;`,
@@ -1513,7 +1519,7 @@ func TestMouseServiceNotice(t *testing.T) {
 	}
 	// The page gets the naming functions and the state, for the name the user gave the G703.
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	if !strings.Contains(app, "tabBar: tabBar, setWork: setMouseWork, keys: window.CommanderKeys,\n      names: NAMES,\n      state: function () {\n        return app.state;\n      }") {
+	if !strings.Contains(app, "tabBar: tabBar, advancedTab: advancedTab, setWork: setMouseWork, keys: window.CommanderKeys,\n      names: NAMES,\n      state: function () {\n        return app.state;\n      }") {
 		t.Error("app.js does not hand the G703's page the state")
 	}
 }
@@ -2024,7 +2030,7 @@ func TestMouseLeadHasTheBattery(t *testing.T) {
 }
 
 // TestPagesLeaveTheProgressToTheDialog keeps a line from showing twice: the
-// Defaults tab no longer has a busy line of its own, which would repeat the
+// Advanced tab no longer has a busy line of its own, which would repeat the
 // heading of the dialog, and the Buttons, Lighting and Profile tabs keep the
 // line after a save that says where it goes, without a bar.
 func TestPagesLeaveTheProgressToTheDialog(t *testing.T) {

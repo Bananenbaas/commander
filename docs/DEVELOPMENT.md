@@ -115,7 +115,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   "recover" function are never implemented; they belong on the do-not-send
   list in `PROTOCOL.md`. No fuzzing of write commands. The keyboard's own
   factory reset (feature report `a5 f2 00 00`) is sent only on the user's
-  explicit request: the "Factory reset" section of the Defaults tab after
+  explicit request: the "Factory reset" section of the Advanced tab after
   its question (the window's `factoryReset` call carries `confirmed`, which
   only the question's button sets, and `control` refuses the call without
   it), or `kb7screen factory-reset <config> --yes`. Nothing sends

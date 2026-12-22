@@ -198,8 +198,8 @@ How lighting is edited: **simple first, the layers behind "Advanced"**
 - **Device page**: name and a one-line description of what it can do, the
   device's profiles as cut-corner chips (the KB7 shows its slot number), and a
   tab per capability the device has. The KB7 has Buttons, Lighting, Mixer,
-  Profile, Screen and Defaults. The Logitech G703, the second device (built
-  2026-12-01, design in `g703.md`), has Buttons, Sensitivity and Defaults and no
+  Profile, Screen and Advanced. The Logitech G703, the second device (built
+  2026-12-01, design in `g703.md`), has Buttons, Sensitivity and Advanced and no
   chips: Commander shows the one onboard profile in use. Its line under the
   heading reads "Logitech G703 LIGHTSPEED · wireless mouse · battery 100%".
   The G703 is in the sidebar once it answered in this run or the
@@ -287,7 +287,7 @@ The profile's name on the keyboard, its slot (1 to 5), which game profiles
 use it, Duplicate (into a free slot) and Delete (refused while a game profile
 uses it, naming which).
 
-### KB7, Defaults tab
+### KB7, Advanced tab
 
 The keyboard defaults, the keyboard as it was before using Commander: when
 they were saved and their kind, Restore keyboard defaults (behind a
@@ -449,7 +449,7 @@ the KB7`.
   which wins when both apply. How Commander tries again is in
   `internal/supervisor` (`retryOwed`).
 - **It follows the state.** The dialog is up while the phase of the state
-  is `applying`, whoever started the work: a save, the Defaults tab, the
+  is `applying`, whoever started the work: a save, the Advanced tab, the
   notice, or the tray menu while the window is open. A window opened during
   the work shows it too.
 - **And the reload.** A save that the KB7 takes without an upload has
@@ -486,7 +486,7 @@ the KB7`.
   corner of the buttons; the dialog has the cut corner too. The fade of the
   dialog and the movement of the bar are left out for a user who asked
   Windows for less motion.
-- **What the tabs still say.** The Defaults tab has no line "Working on the
+- **What the tabs still say.** The Advanced tab has no line "Working on the
   KB7" any more: it would repeat the heading of the dialog. The Buttons,
   Lighting and Profile tabs keep their line after a save that goes on the
   keyboard ("Putting the buttons on the KB7"), which shows before the

@@ -1610,7 +1610,7 @@ the keyboard reports everything Swarm II gets.
 
 Swarm II's "reset to default" for the whole keyboard is one feature report on
 interface 2. It is **sent only on the user's explicit request** (the
-"Factory reset" section of the Defaults tab, after its question, or
+"Factory reset" section of the Advanced tab, after its question, or
 `kb7screen factory-reset <config> --yes`) and never as a step of other work:
 "Restore default settings" writes its tables and does not use it. Until
 2026-11-29 this report was on the do-not-send list below; the changed rule

@@ -2320,7 +2320,7 @@
   // The Screen tab is the KB7's, not a profile's: no profile is shown in it.
   var screenEd = null;
   var screenPanel = el("div", "tabpanel");
-  // The Defaults tab is no editor: it has nothing to save.
+  // The Advanced tab is no editor: it has nothing to save.
   var defaultsTab = null;
   var defaultsPanel = el("div", "tabpanel");
   // The game profile pages share one editor the same way.
@@ -2676,19 +2676,21 @@
     return low;
   }
 
+  var ADVANCED = { id: "advanced", label: "Advanced" };
+
   var tabs = [
     { id: "buttons", label: "Buttons" },
     { id: "lighting", label: "Lighting" },
     { id: "mixer", label: "Mixer" },
     { id: "profile", label: "Profile" },
     { id: "screen", label: "Screen" },
-    { id: "defaults", label: "Defaults" }
+    ADVANCED
   ];
 
-  // refreshDefaults has the Defaults tab read the defaults again while it
+  // refreshDefaults has the Advanced tab read the defaults again while it
   // shows: when it is selected, and after every state event.
   function refreshDefaults() {
-    if (defaultsTab && app.page === "kb7" && app.tab === "defaults") {
+    if (defaultsTab && app.page === "kb7" && app.tab === ADVANCED.id) {
       defaultsTab.refresh();
     }
   }
@@ -3253,7 +3255,7 @@
       // Drawn with the page, so its explanation names the KB7 by the name
       // it has now.
       screenEd.refresh();
-    } else if (app.tab === "defaults") {
+    } else if (app.tab === ADVANCED.id) {
       // The defaults are the keyboard's, not the configuration's: the tab
       // shows also without profiles and while the folder does not load.
       if (defaultsTab) {
@@ -3263,7 +3265,7 @@
         }
       } else {
         panel = el("div", "tabpanel");
-        panel.appendChild(el("p", "note error", "Could not load the Defaults tab."));
+        panel.appendChild(el("p", "note error", "Could not load the Advanced tab."));
       }
     } else if (str(st.loadError)) {
       panel = el("div", "tabpanel");
@@ -3282,6 +3284,37 @@
     panel.setAttribute("aria-labelledby", "tab-" + app.tab);
     out.push(panel);
     return out;
+  }
+
+  function advancedTab(name, notice, cards) {
+    return {
+      id: ADVANCED.id,
+      tabs: function (list) {
+        return cards || (notice && notice.installed()) ? list.concat([ADVANCED]) : list;
+      },
+      node: function () {
+        var box = el("div", "sedit");
+        var list = cards ? cards() : [];
+        var service = notice ? notice.card() : null;
+        (service ? list.concat([service]) : list).forEach(function (c) {
+          box.appendChild(c);
+        });
+        return box;
+      },
+      refocus: function (node, key) {
+        var service = name + ":service:";
+        var to = null;
+        if (key.indexOf(service) === 0) {
+          to = node.querySelector('[data-key="' + service + 'off"], [data-key="' + service + 'on"]');
+        } else if (key.indexOf("tab:" + name + ":") !== 0) {
+          return;
+        }
+        to = to || node.querySelector('[role="tab"][aria-selected="true"]');
+        if (to) {
+          to.focus({ preventScroll: true });
+        }
+      }
+    };
   }
 
   // tabBar makes a row of tabs for a page: list holds {id, label}, selected
@@ -3399,7 +3432,7 @@
   function pageApi() {
     return {
       call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
-      tabBar: tabBar, whenSaved: whenSaved, buttons: window.CommanderButtons || null,
+      tabBar: tabBar, advancedTab: advancedTab, whenSaved: whenSaved, buttons: window.CommanderButtons || null,
       names: NAMES, noAnswer: noAnswerText,
       state: function () {
         return app.state;
@@ -4892,7 +4925,7 @@
   if (window.CommanderMouse) {
     mousePg = window.CommanderMouse.create({
       call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
-      tabBar: tabBar, setWork: setMouseWork, keys: window.CommanderKeys,
+      tabBar: tabBar, advancedTab: advancedTab, setWork: setMouseWork, keys: window.CommanderKeys,
       names: NAMES,
       state: function () {
         return app.state;

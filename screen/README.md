@@ -127,7 +127,7 @@ Right-click the icon for the menu:
   this across a restart (`defaults/owed` in the configuration folder) and
   forgets it when it stops using the KB7.
 - **Restore Commander settings**: shown only while Commander is not using
-  the KB7 (see "The Defaults tab" below). Your buttons, names, lighting and
+  the KB7 (see "The Advanced tab" below). Your buttons, names, lighting and
   every picture go to the KB7 again, and Commander uses it again.
 - **Start with Windows**: ticked, Commander starts when you sign in, on the
   folder it uses now.
@@ -193,10 +193,10 @@ is one (see "The G703" below) and Commander's own pages. The top of the window s
   title (dragged to its place on the preview, its size and its font), look
   (color, symbol or your own picture), steps (press keys, wait,
   start a program, open a website, file or folder) and options. The Lighting
-  tab edits the profile's lighting (below). The Mixer, Profile and Defaults
+  tab edits the profile's lighting (below). The Mixer, Profile and Advanced
   tabs are described below.
 - **G703**: the Logitech G703 LIGHTSPEED mouse, with the tabs Buttons,
-  Sensitivity and Defaults (below).
+  Sensitivity and Advanced (below).
 - **Desktop and each game**: a game profile page, edited and saved like the
   others (below).
 - **Settings**: Start with Windows, Check for updates automatically, the theme
@@ -351,7 +351,7 @@ to `backup/`, so they can be restored. A name
 change, a duplicate and a delete apply the keyboard; a duplicate and a delete
 pin Desktop in `games/desktop.toml` first when it is not there yet.
 
-**The Defaults tab** is the way back to the KB7 as it was before using
+**The Advanced tab** is the way back to the KB7 as it was before using
 Commander. It opens with "Default settings: the KB7 as it was before using
 Commander." The default settings are a copy of the keyboard's tables (the
 five profile names, and per profile the buttons, the widget types and the
@@ -437,10 +437,11 @@ of it goes into the configuration folder except the default settings.
   "Set outside Commander" and keeps it unless you choose something else.
 - **Sensitivity**: the DPI levels (up to five, from the values the mouse
   offers), the default DPI and the report rate.
-- **Defaults**: "Default settings: the G703 as it was before using
+- **Advanced**: "Default settings: the G703 as it was before using
   Commander.", when they were saved, and **Restore default settings**,
   which asks first and writes them back. Commander saves them the first
-  time it saves to the G703.
+  time it saves to the G703. When Logitech's LampArray service is installed,
+  its card shows whether it runs and switches it off and on.
 
 Saving the page writes to the mouse at once, with a dialog "Working on the
 G703" while it works, and reads it back; then the page says "Saved to the
@@ -517,7 +518,7 @@ than 1 MB" below that), counted when Settings opens and after a change.
 Only one program owns the keyboard per user: a second Commander, or a `run`
 while Commander runs, refuses to start. `apply`, `restore`, `defaults` and
 `factory-reset` refuse while Commander or `run` runs; use **Save to the KB7**
-in the menu and the Defaults tab of the window, which do it for you.
+in the menu and the Advanced tab of the window, which do it for you.
 
 Linux has no system tray program. There, start `kb7screen run <config>` yourself and
 use `kb7screen stop <config>` and `kb7screen reload <config>` from another
@@ -591,7 +592,7 @@ second `apply` of an unchanged folder is fast. While they work, `apply` and
 7 of 13` or `Saving buttons: profile 2 of 3`, so a long run is not silent.
 
 `defaults` is the command line's "Restore default settings" (see "The
-Defaults tab" above). It does not need the layouts to load. It reports each
+Advanced tab" above). It does not need the layouts to load. It reports each
 profile it wrote as `default settings restored: profile N` and the positions
 it gave up as restored, and ends with "The KB7 is on its default settings
 (factory settings)." or "(the KB7 as Commander found it)". Ctrl+C stops it between two profiles; run it again

@@ -76,7 +76,7 @@ func TestKB7ProblemNotice(t *testing.T) {
 	}
 	// The same card as the notice about a device's service.
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
-	if !strings.Contains(css, ".mpwork > .mpservice,\n.dpage > .tabpanel > .mpservice,\n.main > .mpproblem {\n  display: flex;") {
+	if !strings.Contains(css, ".mpwork > .mpservice,\n.dpage > .tabpanel > .mpservice,\n.section > .mpservice,\n.main > .mpproblem {\n  display: flex;") {
 		t.Error("app.css does not give the problem notice the service notice's card")
 	}
 	if regexp.MustCompile(`\.mpproblem[^{]*\{[^}]*(animation|#[0-9a-fA-F]{3})`).MatchString(css) {

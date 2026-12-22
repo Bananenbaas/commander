@@ -165,7 +165,7 @@ switched on and off again, with the note on the page.
 
 | Place | Text |
 |---|---|
-| Tabs | Buttons, Lighting, Sensitivity, Defaults |
+| Tabs | Buttons, Lighting, Sensitivity, Advanced |
 | Zone headings | Logo / Scroll wheel |
 | Effect label | Effect |
 | Effect choices | Off / One color / Color cycle / Breathing |
@@ -647,7 +647,9 @@ The G703's notice is now the notice every device shares (`web/service.js`;
 the form, the table per device, the settle time and the failure kinds are
 described in `docs/design/displaypad.md`, "One notice for every device"
 and "The switch no longer hangs the service"). It stays on top of the
-Lighting tab. Some points of "As built" above no longer hold:
+Lighting tab. Since 2026-12-22 it shows there only while the service runs;
+the Advanced tab has a card that also shows the service switched off
+(`docs/UI-TEXT.md`, "A device page"). Some points of "As built" above no longer hold:
 
 - The texts of 2026-12-04 above are replaced, and a switch that worked no
   longer writes a line into the page's status line: it shows as the next

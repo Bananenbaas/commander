@@ -4,9 +4,11 @@
 // The DisplayPad's page: per game profile its twelve buttons, in two rows
 // of six as on the DisplayPad, edited with the KB7's Buttons tab editor, and
 // the Screen tab with the brightness and the picture while the PC is
-// locked. On top of every tab it shows the notice about the Windows service
-// of Base Camp, which also talks to the DisplayPad: the notice every device
-// shares (service.js). Built with createElement and textContent only.
+// locked. On top of both it shows the notice about the Windows service of
+// Base Camp, which also talks to the DisplayPad, while the service runs: the
+// notice every device shares (service.js). The Advanced tab, also shared
+// (advancedTab in app.js), has the card about that service. Built with
+// createElement and textContent only.
 
 (function () {
   var DEVICE = "displaypad";
@@ -84,7 +86,8 @@
     return name.replace(/\.png$/i, "");
   }
 
-  // The page. api: call, el, plainError, onDirtyChange, tabBar, whenSaved,
+  // The page. api: call, el, plainError, onDirtyChange, tabBar, advancedTab,
+  // whenSaved,
   // buttons (window.CommanderButtons), state() for the state Commander sent
   // last, active() for the id of the game profile that is active and
   // targets() for the devices and game profiles a button can go to.
@@ -687,8 +690,8 @@
 
     // The notice about the Base Camp service, the one every device shares
     // (service.js). It shows only while Commander has the DisplayPad or Base
-    // Camp has it; a DisplayPad that is not connected shows nothing about
-    // the service. The service has taken the DisplayPad while Base Camp,
+    // Camp has it; for a DisplayPad that is not connected only the Advanced
+    // tab says something about the service. The service has taken the DisplayPad while Base Camp,
     // which the service counts as, has it.
     var notice = window.CommanderService ? window.CommanderService.create(api, {
       device: DEVICE,
@@ -703,14 +706,15 @@
         return !!pad().baseCamp;
       }
     }) : null;
+    var advanced = api.advancedTab(DEVICE, notice, null);
+
     function draw() {
       var kids = [];
       var line = bannerLine();
-      // The notice about the service, on top of every tab. While it shows,
-      // in any case and while a switch runs, the banner about Base Camp does
-      // not: one message about one thing, not two.
-      var box = notice ? notice.node() : null;
-      if (pad().baseCamp && (box || (notice && notice.switching()))) {
+      // While the notice or the card says the service runs, and while a
+      // switch of it runs or settles, the banner about Base Camp does not
+      // show: one message about one thing, not two.
+      if (pad().baseCamp && notice && (notice.running() || notice.busy())) {
         line = "";
       }
       if (line) {
@@ -727,12 +731,13 @@
         }
         kids.push(folderBanner);
       }
-      if (!TABS.some(function (t) {
+      var tabs = advanced.tabs(TABS);
+      if (!tabs.some(function (t) {
         return t.id === pg.tab;
       })) {
         pg.tab = TABS[0].id;
       }
-      kids.push(api.tabBar(DEVICE, TABS, pg.tab, function (id) {
+      kids.push(api.tabBar(DEVICE, tabs, pg.tab, function (id) {
         pg.tab = id;
         if (id !== "buttons" && buttons) {
           buttons.stopRecording();
@@ -743,10 +748,13 @@
       panel.id = "tabpanel-" + DEVICE;
       panel.setAttribute("role", "tabpanel");
       panel.setAttribute("aria-labelledby", "tab-" + DEVICE + "-" + pg.tab);
+      var box = notice && pg.tab !== advanced.id ? notice.node() : null;
       if (box) {
         panel.appendChild(box);
       }
-      if (pg.tab === "screen") {
+      if (pg.tab === advanced.id) {
+        panel.appendChild(advanced.node());
+      } else if (pg.tab === "screen") {
         drawScreen();
         panel.appendChild(screenPanel);
       } else if (buttons) {
@@ -760,11 +768,14 @@
       kids.push(panel);
       var focused = document.activeElement;
       var key = focused && focused.getAttribute ? focused.getAttribute("data-key") : null;
+      var within = node.contains(focused);
       node.replaceChildren.apply(node, kids);
       if (key) {
         var again = node.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]');
         if (again && again !== document.activeElement) {
           again.focus({ preventScroll: true });
+        } else if (!again && within) {
+          advanced.refocus(node, key);
         }
       }
       dirtyChanged();

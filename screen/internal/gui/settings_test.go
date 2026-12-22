@@ -150,7 +150,7 @@ func TestSettingsTabsAreTheDevicePagesTabs(t *testing.T) {
 		}
 	}
 	for _, file := range []string{"mouse.js", "displaypad.js"} {
-		if !strings.Contains(page(t, file), "api.tabBar(DEVICE, TABS, pg.tab,") {
+		if !strings.Contains(page(t, file), "api.tabBar(DEVICE, tabs, pg.tab,") {
 			t.Errorf("%s no longer uses tabBar: the Settings tabs and the device tabs must stay one form", file)
 		}
 	}

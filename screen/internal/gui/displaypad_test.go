@@ -44,8 +44,9 @@ var padNamed = []string{
 // device shares (service.js, TestServiceNoticeForm): the page makes it with
 // its device, shows it only while Commander or Base Camp has the
 // DisplayPad, says the service has taken the DisplayPad while Base Camp has
-// it, and puts it on top of every tab. The banner about Base Camp never
-// shows beside it, in any case and while a switch runs. The page holds no
+// it, and puts it on top of every tab but Advanced, which has the card. The
+// banner about Base Camp never shows beside a notice or a card that says the
+// service runs, nor while a switch runs or settles. The page holds no
 // text and no call about the service of its own.
 func TestPadServiceNotice(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "displaypad.js"), "\r\n", "\n")
@@ -57,13 +58,17 @@ func TestPadServiceNotice(t *testing.T) {
 	})
 	inOrder(t, "draw", fnBody(t, js, "displaypad.js", "draw", ""), []string{
 		`var line = bannerLine();`,
-		`var box = notice ? notice.node() : null;`,
-		`if (pad().baseCamp && (box || (notice && notice.switching()))) {`,
+		`if (pad().baseCamp && notice && (notice.running() || notice.busy())) {`,
 		`line = "";`,
-		`kids.push(api.tabBar(DEVICE, TABS, pg.tab, function (id) {`,
+		`var tabs = advanced.tabs(TABS);`,
+		`pg.tab = TABS[0].id;`,
+		`kids.push(api.tabBar(DEVICE, tabs, pg.tab, function (id) {`,
 		`var panel = el("div", "tabpanel");`,
+		`var box = notice && pg.tab !== advanced.id ? notice.node() : null;`,
 		`panel.appendChild(box);`,
-		`if (pg.tab === "screen") {`,
+		`if (pg.tab === advanced.id) {`,
+		`panel.appendChild(advanced.node());`,
+		`} else if (pg.tab === "screen") {`,
 		`panel.appendChild(screenPanel);`,
 		`panel.appendChild(chips);`,
 		`kids.push(panel);`,

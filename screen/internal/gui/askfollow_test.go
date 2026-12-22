@@ -68,7 +68,7 @@ func TestAskDialogsFollowTheState(t *testing.T) {
 
 	mouse := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"focusKey(key.replace(/[\"\\\\]/g, \"\"));\n      }\n      followAsk();\n    }",
+		"focusKey(key.replace(/[\"\\\\]/g, \"\"))) {\n        advanced.refocus(node, key);\n      }\n      followAsk();\n    }",
 		"leave: function () {\n        if (askDlg) {\n          askDlg.close();\n        }",
 	} {
 		if !strings.Contains(mouse, want) {
