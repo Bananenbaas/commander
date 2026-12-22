@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 "use strict";
 
-// The G703's page: its tabs Buttons, Lighting, Pointer and Defaults. The
+// The G703's page: its tabs Buttons, Lighting, Sensitivity and Defaults. The
 // tabs are one editor: one draft of the profile the mouse holds, saved with
 // one call. The page never talks to the mouse; it asks Commander with the calls
 // mouse, saveMouse and restoreMouseDefaults, and hands back the profile as
@@ -32,7 +32,7 @@
   var TABS = [
     { id: "buttons", label: "Buttons" },
     { id: "lighting", label: "Lighting" },
-    { id: "pointer", label: "Pointer" },
+    { id: "pointer", label: "Sensitivity" },
     { id: "defaults", label: "Defaults" }
   ];
   // The buttons by their place in the mouse; the first five are also the
@@ -1621,7 +1621,7 @@
       return [work];
     }
 
-    // The Pointer tab
+    // The Sensitivity tab
 
     function setPointer(f) {
       if (locked() || !pg.draft) {
@@ -1631,7 +1631,7 @@
       changed();
     }
 
-    // section is a card of the Pointer tab with its heading.
+    // section is a card of the Sensitivity tab with its heading.
     function section(title) {
       var sec = el("section", "section");
       sec.appendChild(el("h2", "", title));
@@ -1849,7 +1849,7 @@
         } else if (pg.draft) {
           parts = pg.tab === "pointer" ? pointerTab() : pg.tab === "lighting" ? lightingTab() : buttonsTab();
         }
-        // Buttons and Lighting are a stage with cards of their own; Pointer
+        // Buttons and Lighting are a stage with cards of their own; Sensitivity
         // and Defaults are cards without a stage.
         panel.classList.toggle("mpstaged", pg.tab === "buttons" || pg.tab === "lighting");
         parts.forEach(function (n) {

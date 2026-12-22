@@ -2990,8 +2990,8 @@ h1 {
 /* The G703's page. Buttons and Lighting are built as stage and dock, as
    the KB7's Lighting tab: the picture of the mouse on the stage
    (mousepic.js), a summary beside each part with a line to it, and the
-   cards of what is selected under it. Pointer and Defaults are cards
-   without a stage: Pointer one for each of its settings, Defaults one with
+   cards of what is selected under it. Sensitivity and Defaults are cards
+   without a stage: Sensitivity one for each of its settings, Defaults one with
    its button. */
 
 .mppanel { color: var(--text); }
@@ -3223,7 +3223,7 @@ div.lpart-name { cursor: default; }
 .mpother,
 .mppress { color: var(--text-muted); }
 
-/* The Pointer tab: the DPI levels as a short list of fields, each with
+/* The Sensitivity tab: the DPI levels as a short list of fields, each with
    Remove at its end, and Add DPI level under them. */
 
 .mplevels {

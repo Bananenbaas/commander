@@ -1192,7 +1192,7 @@ func TestMousePageTexts(t *testing.T) {
 		}
 	}
 	for _, text := range []string{
-		"Buttons", "Lighting", "Pointer", "Defaults",
+		"Buttons", "Lighting", "Sensitivity", "Defaults",
 		"Left click", "Right click", "Wheel click", "Back", "Forward", "DPI button",
 		"Mouse button", "Key", "DPI function", "Nothing",
 		"DPI up", "DPI down", "Cycle DPI",
@@ -1326,7 +1326,7 @@ func TestMousePageHoldsNoDeviceCode(t *testing.T) {
 }
 
 // TestMouseLightingTab keeps the G703's Lighting tab as designed in
-// docs/design/g703-lighting.md: between Buttons and Pointer, its texts as
+// docs/design/g703-lighting.md: between Buttons and Sensitivity, its texts as
 // approved and each written once, Breathing included since its write test
 // on our mouse.
 func TestMouseLightingTab(t *testing.T) {

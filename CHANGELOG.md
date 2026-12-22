@@ -122,6 +122,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the system tray menu for the other cases, such as a missing picture put back.
 
 ### Changed
+- The G703's Pointer tab is now called Sensitivity.
 - The red text of buttons such as "Delete" is slightly darker in the light
   theme, so it is easier to read.
 - The box that says Commander is already running for another configuration

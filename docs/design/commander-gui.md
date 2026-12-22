@@ -199,7 +199,7 @@ How lighting is edited: **simple first, the layers behind "Advanced"**
   device's profiles as cut-corner chips (the KB7 shows its slot number), and a
   tab per capability the device has. The KB7 has Buttons, Lighting, Mixer,
   Profile, Screen and Defaults. The Logitech G703, the second device (built
-  2026-12-01, design in `g703.md`), has Buttons, Pointer and Defaults and no
+  2026-12-01, design in `g703.md`), has Buttons, Sensitivity and Defaults and no
   chips: Commander shows the one onboard profile in use. Its line under the
   heading reads "Logitech G703 LIGHTSPEED · wireless mouse · battery 100%".
   The G703 is in the sidebar once it answered in this run or the

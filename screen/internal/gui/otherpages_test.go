@@ -179,7 +179,7 @@ func TestDefaultsCards(t *testing.T) {
 	}
 }
 
-// TestPointerCards keeps the G703's Pointer tab a card for each of its
+// TestPointerCards keeps the G703's Sensitivity tab a card for each of its
 // settings, in the order DPI levels, Default DPI, Report rate, with Remove
 // of a DPI level as the small red text of an action that destroys.
 func TestPointerCards(t *testing.T) {

@@ -196,7 +196,7 @@ is one (see "The G703" below) and Commander's own pages. The top of the window s
   tab edits the profile's lighting (below). The Mixer, Profile and Defaults
   tabs are described below.
 - **G703**: the Logitech G703 LIGHTSPEED mouse, with the tabs Buttons,
-  Pointer and Defaults (below).
+  Sensitivity and Defaults (below).
 - **Desktop and each game**: a game profile page, edited and saved like the
   others (below).
 - **Settings**: Start with Windows, Check for updates automatically, the theme
@@ -435,7 +435,7 @@ of it goes into the configuration folder except the default settings.
   Nothing. Left click and Right click are shown but cannot be changed. A
   button set to something the page does not know, such as a macro, shows
   "Set outside Commander" and keeps it unless you choose something else.
-- **Pointer**: the DPI levels (up to five, from the values the mouse
+- **Sensitivity**: the DPI levels (up to five, from the values the mouse
   offers), the default DPI and the report rate.
 - **Defaults**: "Default settings: the G703 as it was before using
   Commander.", when they were saved, and **Restore default settings**,
