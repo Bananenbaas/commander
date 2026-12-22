@@ -66,6 +66,12 @@ func TestLaunchReady(t *testing.T) {
 	}
 }
 
+func TestTellReadyWithoutAnyoneWaiting(t *testing.T) {
+	if tellReady(testObjectName(t), t.Logf) {
+		t.Error("a report that nobody could get counts as made")
+	}
+}
+
 func TestLaunchEndsByItself(t *testing.T) {
 	next := launchHelper(t, "exit")
 	if err := next.ready(30 * time.Second); err == nil || !strings.Contains(err.Error(), "exit code 3") {

@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -17,6 +19,7 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/control"
+	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
 )
 
@@ -73,10 +76,28 @@ type changeFake struct {
 	left  map[string]map[string]string
 	err   error
 	lines []string
+	stuck func(path string, waited time.Duration) error
+	slept time.Duration
+}
+
+func (f *changeFake) remover() remover {
+	start := time.Now()
+	return remover{
+		remove: func(path string) error {
+			if f.stuck != nil {
+				if err := f.stuck(path, f.slept); err != nil {
+					return &fs.PathError{Op: "remove", Path: path, Err: err}
+				}
+			}
+			return os.Remove(path)
+		},
+		now:   func() time.Time { return start.Add(f.slept) },
+		sleep: func(d time.Duration) { f.slept += d },
+	}
 }
 
 func (f *changeFake) change(cur string, portable bool) folderChange {
-	return folderChange{cur: cur, portable: portable, left: f.leftovers(), save: func(dir string) error {
+	return folderChange{cur: cur, portable: portable, left: f.leftovers(), rm: f.remover(), save: func(dir string) error {
 		if f.err != nil {
 			return f.err
 		}
@@ -274,6 +295,247 @@ func TestChangeFolderUndoRemembersTheOldFolder(t *testing.T) {
 	}
 	if !reflect.DeepEqual(f.saved, []string{to, cur}) {
 		t.Errorf("saved %v", f.saved)
+	}
+}
+
+type recordFake struct {
+	wrote   []string
+	enabled bool
+}
+
+func (f *recordFake) record(restarted bool) startRecord {
+	note := func(what string) func(string) error {
+		return func(dir string) error { f.wrote = append(f.wrote, what+" "+dir); return nil }
+	}
+	return startRecord{
+		exe: "commander.exe", dir: "new", fromArg: true, restarted: restarted,
+		forget: note("forget"), saveFolder: note("folder"),
+		enabled: func(string) (bool, error) { return f.enabled, nil },
+		enable:  func(exe, dir string) error { return note("autostart " + exe)(dir) },
+		logf:    func(string, ...any) {},
+	}
+}
+
+func TestStartRecord(t *testing.T) {
+	all := []string{"forget new", "folder new", "autostart commander.exe new"}
+	never := func() bool { t.Error("a start nobody waits for reported"); return true }
+
+	f := &recordFake{enabled: true}
+	r := f.record(false)
+	r.atStart()
+	if !reflect.DeepEqual(f.wrote, all) {
+		t.Errorf("a normal start wrote %q at the start, want %q", f.wrote, all)
+	}
+	r.atReady(never)
+	if !reflect.DeepEqual(f.wrote, all) {
+		t.Errorf("a normal start wrote %q, want %q", f.wrote, all)
+	}
+
+	f = &recordFake{enabled: true}
+	r = f.record(true)
+	r.atStart()
+	if len(f.wrote) != 0 {
+		t.Errorf("a restarted Commander wrote %q before it reported", f.wrote)
+	}
+	r.atReady(func() bool {
+		if len(f.wrote) != 0 {
+			t.Errorf("a restarted Commander wrote %q before it reported", f.wrote)
+		}
+		return true
+	})
+	if !reflect.DeepEqual(f.wrote, all) {
+		t.Errorf("a restarted Commander wrote %q, want %q", f.wrote, all)
+	}
+
+	f = &recordFake{enabled: true}
+	r = f.record(true)
+	r.atStart()
+	r.atReady(func() bool { return false })
+	if len(f.wrote) != 0 {
+		t.Errorf("a restarted Commander that could not report wrote %q", f.wrote)
+	}
+
+	for _, tc := range []struct {
+		name string
+		set  func(f *recordFake, r *startRecord)
+		want []string
+	}{
+		{"without Start with Windows", func(f *recordFake, r *startRecord) { f.enabled = false }, all[:2]},
+		{"without a program file", func(f *recordFake, r *startRecord) { r.exe = "" }, all[:2]},
+		{"without a folder argument", func(f *recordFake, r *startRecord) { r.fromArg = false }, all[:1]},
+		{"portable", func(f *recordFake, r *startRecord) { r.portable = true }, []string{all[0], all[2]}},
+	} {
+		f := &recordFake{enabled: true}
+		r := f.record(false)
+		tc.set(f, &r)
+		r.atStart()
+		if !reflect.DeepEqual(f.wrote, tc.want) {
+			t.Errorf("%s: wrote %q, want %q", tc.name, f.wrote, tc.want)
+		}
+	}
+}
+
+func TestChangeFolderUndoWaitsForFilesInUse(t *testing.T) {
+	inUse := []error{fs.ErrPermission}
+	if runtime.GOOS == "windows" {
+		inUse = append(inUse, errSharingViolation)
+	}
+	for _, stuck := range inUse {
+		cur, to := t.TempDir(), t.TempDir()
+		writeTree(t, cur, oldFolder)
+		f := &changeFake{stuck: func(path string, waited time.Duration) error {
+			if filepath.Base(path) == "sc.toml" && waited < plugin.Grace {
+				return stuck
+			}
+			return nil
+		}}
+		undo, err := f.change(cur, false).prepare(to)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := undo(); err != nil {
+			t.Errorf("%v for %v made the undo fail: %v", stuck, plugin.Grace, err)
+		}
+		if got := readTree(t, to); len(got) != 0 {
+			t.Errorf("%v: the undo left %v", stuck, got)
+		}
+	}
+}
+
+func TestChangeFolderUndoSharesOneLimit(t *testing.T) {
+	cur, to := t.TempDir(), t.TempDir()
+	writeTree(t, cur, oldFolder)
+	f := &changeFake{stuck: func(path string, _ time.Duration) error {
+		if filepath.Base(path) == "kb7-sc.toml" {
+			return nil
+		}
+		return fs.ErrPermission
+	}}
+	undo, err := f.change(cur, false).prepare(to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := undo(); !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("files that stay in use gave %v", err)
+	}
+	if f.slept <= plugin.Grace || f.slept > plugin.Grace+2*time.Second {
+		t.Errorf("waited %v in total, want a little longer than %v", f.slept, plugin.Grace)
+	}
+	if _, err := os.Stat(filepath.Join(to, "kb7-sc.toml")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a free file after the ones in use was not removed: %v", err)
+	}
+
+	f.stuck = nil
+	if _, err := f.change(cur, false).prepare(to); err != nil {
+		t.Errorf("the same folder again: %v", err)
+	}
+}
+
+func TestChangeFolderUndoFailsAtOnceOnOtherErrors(t *testing.T) {
+	cur, to := t.TempDir(), t.TempDir()
+	writeTree(t, cur, oldFolder)
+	broken := errors.New("the drive is gone")
+	f := &changeFake{stuck: func(string, time.Duration) error { return broken }}
+	undo, err := f.change(cur, false).prepare(to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := undo(); !errors.Is(err, broken) || f.slept != 0 {
+		t.Errorf("another error gave %v after %v", err, f.slept)
+	}
+}
+
+func TestChangeFolderAgainMovesOnlyWhatIsInTheWay(t *testing.T) {
+	cur, to := t.TempDir(), t.TempDir()
+	writeTree(t, cur, oldFolder)
+	f := &changeFake{}
+	undo, err := f.change(cur, false).prepare(to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTree(t, to, map[string]string{
+		"letter.docx": "of another program", "work/plan.txt": "of another program",
+		"games/desktop.toml": "new", "kb7/ledger.toml": "new",
+	})
+	if err := undo(); err != nil {
+		t.Fatal(err)
+	}
+	afterFirst := readTree(t, to)
+	undo, err = f.change(cur, false).prepare(to)
+	if err != nil {
+		t.Fatalf("the same folder again: %v", err)
+	}
+	want := map[string]string{
+		"kb7-sc.toml": "a", "games/": "", "games/sc.toml": "b",
+		"displaypad/": "", "displaypad/settings.toml": "c",
+		"pictures/": "", "pictures/one.png": "d",
+		"letter.docx": "of another program", "work/": "", "work/plan.txt": "of another program",
+		"kb7/": "", "kb7/ledger.toml": "new",
+		"leftovers-1/": "", "leftovers-1/games/": "", "leftovers-1/games/desktop.toml": "new",
+	}
+	if got := readTree(t, to); !reflect.DeepEqual(got, want) {
+		t.Errorf("the folder holds %v, want %v", got, want)
+	}
+	if err := undo(); err != nil {
+		t.Fatal(err)
+	}
+	if got := readTree(t, to); !reflect.DeepEqual(got, afterFirst) {
+		t.Errorf("the second undo left %v, want %v", got, afterFirst)
+	}
+	writeTree(t, cur, map[string]string{"kb7/ledger.toml": "old"})
+	if _, err := f.change(cur, false).prepare(to); err != nil {
+		t.Errorf("a leftover in the way of the third try: %v", err)
+	}
+	if got := readTree(t, to)["leftovers-1/kb7/ledger.toml"]; got != "new" {
+		t.Errorf("the leftover in the way was not moved aside: %v", readTree(t, to))
+	}
+}
+
+func TestChangeFolderWithoutLeftoversInTheWayMakesNoFolder(t *testing.T) {
+	cur, to := t.TempDir(), t.TempDir()
+	writeTree(t, cur, oldFolder)
+	f := &changeFake{}
+	undo, err := f.change(cur, false).prepare(to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTree(t, to, map[string]string{"letter.docx": "of another program"})
+	if err := undo(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.change(cur, false).prepare(to); err != nil {
+		t.Fatal(err)
+	}
+	if got := readTree(t, to); got["letter.docx"] != "of another program" || slices.Contains(slices.Collect(maps.Keys(got)), "leftovers-1/") {
+		t.Errorf("the folder holds %v", got)
+	}
+}
+
+func TestChangeFolderToTheParentLeavesTheCurrentFolderAlone(t *testing.T) {
+	to := t.TempDir()
+	cur := filepath.Join(to, "Config")
+	writeTree(t, cur, oldFolder)
+	f := &changeFake{}
+	undo, err := f.change(cur, false).prepare(to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTree(t, cur, map[string]string{"kb7/ledger.toml": "written during the change", "state.toml": "same"})
+	if err := undo(); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.left[to]) != 0 {
+		t.Errorf("files of the current folder are listed as left: %v", f.left[to])
+	}
+	before := readTree(t, cur)
+	if _, err := f.change(cur, false).prepare(to); err != nil {
+		t.Fatalf("the same folder again: %v", err)
+	}
+	if got := readTree(t, cur); !reflect.DeepEqual(got, before) {
+		t.Errorf("the current folder holds %v, want %v", got, before)
+	}
+	if got := readTree(t, to); got["state.toml"] != "same" || got["kb7/ledger.toml"] != "written during the change" {
+		t.Errorf("the copy is not whole: %v", got)
 	}
 }
 

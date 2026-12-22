@@ -347,14 +347,19 @@ line of its own:
 
 After Restart Commander, Commander stops its devices and plugins and starts
 the new Commander, which tells it when it runs; only then does the old one
-end, and the window opens again by itself in the new Commander. When the
+end, and the window opens again by itself in the new Commander. The new one
+remembers the folder, and changes Start with Windows to it, only after it
+has told the old one that it runs. When the
 new one doesn't start, or doesn't say within 30 seconds that it runs, the
 old one removes the copy it made, remembers the old folder again, starts
 its devices and plugins again and shows "Could not restart Commander."
-with its reason. It removes only the files it copied: what the new one wrote
-there itself stays, is named in the log and counts neither as a clash nor as
-Commander settings when the same folder is chosen again. It is then moved to
-`leftovers-1/` in that folder. When that putting back fails itself, the
+with its reason. It removes only the files it copied; a file that a program
+still has open is tried again, for three seconds in total. What the new one
+wrote there itself stays, is named in the log and counts neither as a clash
+nor as Commander settings when the same folder is chosen again. Only what is
+then in the way of the copy, and `games/desktop.toml`, moves to
+`leftovers-1/` in that folder; every other file stays where it is. When that
+putting back fails itself, the
 reason is the one for anything else. That is also the reason when the new
 one can't be ended: the old one then keeps its devices and plugins stopped
 until the new one is gone, and puts everything back after that.

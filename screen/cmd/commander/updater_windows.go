@@ -272,9 +272,9 @@ func switchMarked(mark string) (bool, error) {
 	return false, err
 }
 
-func reportReady(logf func(string, ...any)) { tellReady(readyEvent, logf) }
+func reportReady(logf func(string, ...any)) bool { return tellReady(readyEvent, logf) }
 
-func tellReady(event string, logf func(string, ...any)) {
+func tellReady(event string, logf func(string, ...any)) bool {
 	name, err := windows.UTF16PtrFromString(event)
 	if err == nil {
 		var ev windows.Handle
@@ -285,7 +285,8 @@ func tellReady(event string, logf func(string, ...any)) {
 	}
 	if err != nil {
 		logf("the Commander that started this one was not told that it runs: %v", err)
-		return
+		return false
 	}
 	logf("told the Commander that started this one that it runs")
+	return true
 }

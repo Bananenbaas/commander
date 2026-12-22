@@ -11,11 +11,14 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
+	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
 )
 
@@ -203,6 +206,7 @@ func settingsItems(from string, skip map[string]bool) ([]folderItem, error) {
 type folderCopy struct {
 	from, to string
 	skip     map[string]bool
+	rm       remover
 	logf     func(string, ...any)
 
 	old    fileSet
@@ -241,7 +245,7 @@ func (c *folderCopy) run() error {
 		return err
 	}
 	c.before = before
-	if err := c.moveAside(); err != nil {
+	if err := c.moveAside(items); err != nil {
 		return err
 	}
 	for _, it := range items {
@@ -274,8 +278,14 @@ func (c *folderCopy) mkdir(rel string) error {
 	return err
 }
 
-func (c *folderCopy) moveAside() error {
-	if len(c.old) == 0 {
+func (c *folderCopy) moveAside(items []folderItem) error {
+	var inTheWay []string
+	for _, it := range append(items, folderItem{rel: mainSettingsFile}) {
+		if rel, ok := c.old[fileKey(it.rel)]; ok && !slices.Contains(inTheWay, rel) {
+			inTheWay = append(inTheWay, rel)
+		}
+	}
+	if len(inTheWay) == 0 {
 		return nil
 	}
 	for n := 1; c.aside == ""; n++ {
@@ -289,7 +299,7 @@ func (c *folderCopy) moveAside() error {
 		}
 		c.aside, c.dirs = name, append(c.dirs, name)
 	}
-	for _, rel := range c.old {
+	for _, rel := range inTheWay {
 		dir := c.aside
 		for _, part := range strings.Split(filepath.Dir(rel), string(filepath.Separator)) {
 			if part == "." {
@@ -310,12 +320,19 @@ func (c *folderCopy) moveAside() error {
 }
 
 func (c *folderCopy) walkTarget(found func(rel string, d fs.DirEntry)) error {
+	cur, err := filepath.Rel(c.to, c.from)
+	if err != nil {
+		cur = ""
+	}
 	return filepath.WalkDir(c.to, func(path string, d fs.DirEntry, err error) error {
 		rel, rerr := filepath.Rel(c.to, path)
 		if rerr != nil || rel == "." {
 			return errors.Join(err, rerr)
 		}
 		key := fileKey(rel)
+		if key == fileKey(cur) {
+			return filepath.SkipDir
+		}
 		if err != nil {
 			c.logf("%s cannot be looked through: %v", path, err)
 			c.shut[key] = true
@@ -331,12 +348,11 @@ func (c *folderCopy) walkTarget(found func(rel string, d fs.DirEntry)) error {
 }
 
 func (c *folderCopy) undo() (fileSet, error) {
-	var errs []error
+	var copied []string
 	for i := len(c.files) - 1; i >= 0; i-- {
-		if err := os.Remove(filepath.Join(c.to, c.files[i])); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			errs = append(errs, err)
-		}
+		copied = append(copied, filepath.Join(c.to, c.files[i]))
 	}
+	err := c.rm.removeAll(copied)
 	for i := len(c.moved) - 1; i >= 0; i-- {
 		rel := c.moved[i]
 		if _, err := os.Lstat(filepath.Join(c.to, rel)); !errors.Is(err, fs.ErrNotExist) {
@@ -354,7 +370,7 @@ func (c *folderCopy) undo() (fileSet, error) {
 			}
 		}
 	}
-	return c.leftBehind(), errors.Join(errs...)
+	return c.leftBehind(), err
 }
 
 func (c *folderCopy) leftBehind() fileSet {
@@ -382,6 +398,89 @@ func (c *folderCopy) leftBehind() fileSet {
 	return left
 }
 
+type startRecord struct {
+	exe, dir                     string
+	fromArg, portable, restarted bool
+
+	forget     func(dir string) error
+	saveFolder func(dir string) error
+	enabled    func(exe string) (bool, error)
+	enable     func(exe, dir string) error
+	logf       func(string, ...any)
+}
+
+func (r startRecord) atStart() {
+	if !r.restarted {
+		r.write()
+	}
+}
+
+func (r startRecord) atReady(report func() bool) {
+	if r.restarted && report() {
+		r.write()
+	}
+}
+
+func (r startRecord) write() {
+	if err := r.forget(r.dir); err != nil {
+		r.logf("the files left here by an earlier change of the folder are still listed: %v", err)
+	}
+	if !r.fromArg {
+		return
+	}
+	// A portable Commander finds its folder next to it and never
+	// remembers one.
+	if !r.portable {
+		if err := r.saveFolder(r.dir); err != nil {
+			r.logf("the folder was not remembered: %v", err)
+		}
+	}
+	// When Windows starts Commander, it is with the folder given last.
+	if r.exe == "" {
+		return
+	}
+	if on, err := r.enabled(r.exe); err == nil && on {
+		if err := r.enable(r.exe, r.dir); err != nil {
+			r.logf("Start with Windows still uses the previous folder: %v", err)
+		}
+	}
+}
+
+const (
+	undoWait  = plugin.Grace + time.Second
+	undoRetry = 100 * time.Millisecond
+)
+
+type remover struct {
+	remove func(path string) error
+	now    func() time.Time
+	sleep  func(time.Duration)
+}
+
+var fileRemover = remover{remove: os.Remove, now: time.Now, sleep: time.Sleep}
+
+func (r remover) removeAll(paths []string) error {
+	var errs []error
+	var until time.Time
+	for _, path := range paths {
+		err := r.remove(path)
+		for errors.Is(err, fs.ErrPermission) || inUse(err) {
+			if until.IsZero() {
+				until = r.now().Add(undoWait)
+			}
+			if !r.now().Before(until) {
+				break
+			}
+			r.sleep(undoRetry)
+			err = r.remove(path)
+		}
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
 func copyFile(src, dst string) (made bool, err error) {
 	in, err := os.Open(src)
 	if err != nil {
@@ -401,6 +500,7 @@ type folderChange struct {
 	portable bool
 	save     func(dir string) error
 	left     leftovers
+	rm       remover
 	logf     func(string, ...any)
 }
 
@@ -409,7 +509,7 @@ func (c folderChange) copyTo(dir string, old fileSet) (undo func() error, err er
 	if c.portable {
 		skip[portableOwn] = true
 	}
-	cp := &folderCopy{from: c.cur, to: dir, skip: skip, old: old, logf: c.logf}
+	cp := &folderCopy{from: c.cur, to: dir, skip: skip, old: old, rm: c.rm, logf: c.logf}
 	undo = func() error {
 		left, err := cp.undo()
 		if err != nil {

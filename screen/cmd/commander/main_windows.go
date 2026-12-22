@@ -250,9 +250,6 @@ func commander(args []string) int {
 	}
 	dir = sup.Dir()
 	logf("configuration folder: %s", dir)
-	if err := folderLeftovers.forget(dir); err != nil {
-		logf("the files left here by an earlier change of the folder are still listed: %v", err)
-	}
 	plugins = plugin.New(plugin.Options{
 		Dir: dir, Version: version, Logf: logf,
 		// The yes of the user is kept with Commander's own settings, sealed
@@ -276,23 +273,16 @@ func commander(args []string) int {
 			logf("leftover of an update not removed: %v", err)
 		}
 	}
-	if fromArg {
-		// A portable Commander finds its folder next to it and never
-		// remembers one.
-		if !parsed.portable {
-			if err := appdata.SaveFolder(dir); err != nil {
-				logf("the folder was not remembered: %v", err)
-			}
-		}
-		// When Windows starts Commander, it is with the folder given last.
-		if exe != "" {
-			if on, err := autostart.Enabled(exe); err == nil && on {
-				if err := autostart.Enable(exe, dir); err != nil {
-					logf("Start with Windows still uses the previous folder: %v", err)
-				}
-			}
-		}
+	record := startRecord{
+		exe: exe, dir: dir,
+		fromArg: fromArg, portable: parsed.portable, restarted: parsed.restarted,
+		forget:     folderLeftovers.forget,
+		saveFolder: appdata.SaveFolder,
+		enabled:    autostart.Enabled,
+		enable:     autostart.Enable,
+		logf:       logf,
 	}
+	record.atStart()
 
 	// The tray has its own drawing of the helmet, without the tile; the
 	// window and the program file keep the tile.
@@ -410,7 +400,7 @@ func commander(args []string) int {
 	}
 	close(trayUp)
 	if parsed.restarted {
-		reportReady(logf)
+		record.atReady(func() bool { return reportReady(logf) })
 		go func() { defer panics.Log(); win.ctl.open() }()
 	}
 	// The tooltip and the battery icon follow the batteries from now on;
