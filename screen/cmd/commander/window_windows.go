@@ -575,7 +575,7 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		LogsSize:      appdata.LogsSize,
 		SetLogFolder:  func(dir string) (string, error) { return setLogFolder(dir, logf) },
 
-		FolderHasSettings: targetHasSettings(dir),
+		FolderHasSettings: targetHasSettings(dir, folderLeftovers),
 
 		PadReload: func() { reg.Reload(displaypad.ID) },
 		Modules:   reg,
@@ -584,8 +584,9 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 	}
 	if !d.Portable {
 		d.ChangeFolder = func(to string) error {
-			c := folderChange{cur: dir, save: appdata.SaveFolder, logf: logf}
+			c := folderChange{cur: dir, save: appdata.SaveFolder, left: folderLeftovers, logf: logf}
 			err := u.restartIn(to, c.prepare, handover{
+				mark: func() (func() error, error) { return markSwitch(switchMark) },
 				pause: func() error {
 					if !reg.Pause(module.StopWait) {
 						logf("a device did not stop in time for the new Commander")
@@ -594,7 +595,7 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 					return sup.GiveBackLocks()
 				},
 				resume: func() error {
-					err := sup.TakeLocksAgain()
+					err := takeLocksWithin(sup.TakeLocksAgain, lockWait)
 					reg.Resume()
 					plugins.Reopen()
 					return err

@@ -568,3 +568,59 @@ func TestTakeLocksAgainFailsWhileAnotherHoldsThem(t *testing.T) {
 		t.Fatalf("TakeLocksAgain = %v, want the user lock held", err)
 	}
 }
+
+func TestGiveBackLocksKeepsTrackOfALockThatStaysHeld(t *testing.T) {
+	stuck := errors.New("the handle is invalid")
+	real := acquireUser
+	taken, released := 0, 0
+	fail := true
+	acquireUser = func() (func() error, error) {
+		release, err := real()
+		if err != nil {
+			return nil, err
+		}
+		taken++
+		return func() error {
+			if fail {
+				return stuck
+			}
+			released++
+			return release()
+		}, nil
+	}
+	t.Cleanup(func() { acquireUser = real })
+	f := newFake()
+	s, dir := newSupervisor(t, f)
+	serve(t, s)
+	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+
+	if err := s.GiveBackLocks(); !errors.Is(err, stuck) {
+		t.Fatalf("GiveBackLocks = %v, want %v", err, stuck)
+	}
+	if held, err := runlock.Held(dir); err != nil || held || !userHeld() {
+		t.Fatalf("folder lock held %v, %v, user lock held %v: want only the user lock", held, err, userHeld())
+	}
+	wait(t, "a switch on with one lock", s.SwitchOn())
+	if !f.isOff() {
+		t.Fatalf("switched on without the folder's lock: %+v", f.last())
+	}
+	if err := s.TakeLocksAgain(); err != nil {
+		t.Fatalf("TakeLocksAgain with the user lock still held: %v", err)
+	}
+	if held, err := runlock.Held(dir); err != nil || !held || taken != 1 {
+		t.Fatalf("folder lock held %v, %v, the user lock taken %d times: want held and once", held, err, taken)
+	}
+
+	if err := s.GiveBackLocks(); !errors.Is(err, stuck) {
+		t.Fatalf("the second GiveBackLocks = %v, want %v", err, stuck)
+	}
+	fail = false
+	for range 2 {
+		if err := s.GiveBackLocks(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if userHeld() || released != 1 {
+		t.Fatalf("user lock held %v, released %d times: want free and once", userHeld(), released)
+	}
+}

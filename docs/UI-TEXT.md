@@ -351,8 +351,16 @@ end, and the window opens again by itself in the new Commander. When the
 new one doesn't start, or doesn't say within 30 seconds that it runs, the
 old one removes the copy it made, remembers the old folder again, starts
 its devices and plugins again and shows "Could not restart Commander."
-with its reason. When that putting back fails itself, the reason is the one
-for anything else.
+with its reason. It removes only the files it copied: what the new one wrote
+there itself stays, is named in the log and counts neither as a clash nor as
+Commander settings when the same folder is chosen again. It is then moved to
+`leftovers-1/` in that folder. When that putting back fails itself, the
+reason is the one for anything else. That is also the reason when the new
+one can't be ended: the old one then keeps its devices and plugins stopped
+until the new one is gone, and puts everything back after that.
+
+A Commander started by hand or with Windows during this change ends right
+away without a message, with a line in the log.
 
 Under the log's row: "New log entries go to the folder you choose. The old
 log stays where it is."

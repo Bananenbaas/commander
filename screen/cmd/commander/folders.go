@@ -3,6 +3,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -11,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
@@ -58,22 +61,116 @@ func checkTarget(dir, cur string) error {
 	return nil
 }
 
-func targetHasSettings(cur string) func(dir string) (bool, error) {
+func targetHasSettings(cur string, left leftovers) func(dir string) (bool, error) {
 	return func(dir string) (bool, error) {
 		if err := checkTarget(dir, cur); err != nil {
 			return false, err
 		}
-		return hasSettings(dir)
+		has, err := hasSettings(dir)
+		if err != nil || !has {
+			return false, err
+		}
+		old, err := left.unchanged(dir)
+		if err != nil {
+			return false, err
+		}
+		return !old.has(mainSettingsFile), nil
 	}
 }
 
-func copySettings(from, to string, skip map[string]bool) (undo func() error, err error) {
-	type item struct {
-		rel string
-		dir bool
+type fileSet map[string]string
+
+func fileKey(rel string) string { return strings.ToLower(filepath.ToSlash(rel)) }
+
+func (s fileSet) add(rel string) { s[fileKey(rel)] = rel }
+
+func (s fileSet) has(rel string) bool { _, ok := s[fileKey(rel)]; return ok }
+
+type leftovers struct {
+	load func(dir string) (map[string]string, error)
+	save func(dir string, sums map[string]string) error
+}
+
+var folderLeftovers = leftovers{load: appdata.LoadFolderLeftovers, save: appdata.SaveFolderLeftovers}
+
+func (l leftovers) forget(dir string) error {
+	if l.load == nil {
+		return nil
 	}
-	var items []item
-	err = filepath.WalkDir(from, func(path string, d fs.DirEntry, err error) error {
+	if sums, err := l.load(dir); err != nil || len(sums) == 0 {
+		return err
+	}
+	return l.save(dir, nil)
+}
+
+func (l leftovers) unchanged(dir string) (fileSet, error) {
+	old := fileSet{}
+	if l.load == nil {
+		return old, nil
+	}
+	sums, err := l.load(dir)
+	if err != nil {
+		return nil, err
+	}
+	for rel, want := range sums {
+		if !filepath.IsLocal(filepath.FromSlash(rel)) {
+			continue
+		}
+		if sum, err := fileSum(filepath.Join(dir, filepath.FromSlash(rel))); err == nil && sum == want {
+			old.add(filepath.FromSlash(rel))
+		}
+	}
+	return old, nil
+}
+
+func (l leftovers) remember(dir string, left fileSet) error {
+	if l.save == nil {
+		return nil
+	}
+	var errs []error
+	sums := map[string]string{}
+	for _, rel := range left {
+		sum, err := fileSum(filepath.Join(dir, rel))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		sums[filepath.ToSlash(rel)] = sum
+	}
+	return errors.Join(append(errs, l.save(dir, sums))...)
+}
+
+func fileSum(path string) (string, error) {
+	fi, err := os.Lstat(path)
+	if err != nil {
+		return "", err
+	}
+	if !fi.Mode().IsRegular() {
+		return "", fmt.Errorf("%s is not a regular file", path)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+type folderItem struct {
+	rel string
+	dir bool
+}
+
+func settingsItems(from string, skip map[string]bool) ([]folderItem, error) {
+	var items []folderItem
+	err := filepath.WalkDir(from, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -84,7 +181,7 @@ func copySettings(from, to string, skip map[string]bool) (undo func() error, err
 		if rel == "." {
 			return nil
 		}
-		if skip[strings.ToLower(filepath.ToSlash(rel))] {
+		if skip[fileKey(rel)] {
 			if d.IsDir() {
 				return filepath.SkipDir
 			}
@@ -92,83 +189,257 @@ func copySettings(from, to string, skip map[string]bool) (undo func() error, err
 		}
 		switch {
 		case d.IsDir():
-			items = append(items, item{rel, true})
+			items = append(items, folderItem{rel, true})
 		case d.Type().IsRegular():
-			items = append(items, item{rel, false})
+			items = append(items, folderItem{rel, false})
 		default:
 			return fmt.Errorf("%s is not a regular file", rel)
 		}
 		return nil
 	})
+	return items, err
+}
+
+type folderCopy struct {
+	from, to string
+	skip     map[string]bool
+	logf     func(string, ...any)
+
+	old    fileSet
+	near   map[string]bool
+	before map[string]bool
+	shut   map[string]bool
+	aside  string
+	moved  []string
+	files  []string
+	dirs   []string
+}
+
+func (c *folderCopy) run() error {
+	items, err := settingsItems(c.from, c.skip)
 	if err != nil {
-		return nil, err
+		return err
 	}
+	c.near, c.shut = map[string]bool{}, map[string]bool{}
 	for _, it := range items {
-		fi, err := os.Lstat(filepath.Join(to, it.rel))
-		if errors.Is(err, fs.ErrNotExist) {
+		if it.dir {
+			c.near[fileKey(it.rel)] = true
+		}
+		fi, err := os.Lstat(filepath.Join(c.to, it.rel))
+		if errors.Is(err, fs.ErrNotExist) || (err == nil && c.old.has(it.rel)) {
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if !it.dir || !fi.IsDir() {
-			return nil, fmt.Errorf("%s is already in this folder: %w", it.rel, fs.ErrExist)
+			return fmt.Errorf("%s is already in this folder: %w", it.rel, fs.ErrExist)
 		}
 	}
-	var made []string
-	undo = func() error {
-		var errs []error
-		for i := len(made) - 1; i >= 0; i-- {
-			if err := os.Remove(made[i]); err != nil && !errors.Is(err, fs.ErrNotExist) {
-				errs = append(errs, err)
-			}
-		}
-		return errors.Join(errs...)
+	before := map[string]bool{}
+	if err := c.walkTarget(func(rel string, d fs.DirEntry) { before[fileKey(rel)] = true }); err != nil {
+		return err
+	}
+	c.before = before
+	if err := c.moveAside(); err != nil {
+		return err
 	}
 	for _, it := range items {
-		dst := filepath.Join(to, it.rel)
+		dst := filepath.Join(c.to, it.rel)
 		if it.dir {
-			if err := os.Mkdir(dst, 0o755); err != nil {
-				if errors.Is(err, fs.ErrExist) {
-					continue
-				}
-				undo()
-				return nil, err
+			if err := c.mkdir(it.rel); err != nil {
+				return err
 			}
-			made = append(made, dst)
 			continue
 		}
-		if err := copyFile(filepath.Join(from, it.rel), dst); err != nil {
-			if !errors.Is(err, fs.ErrExist) {
-				made = append(made, dst)
-			}
-			undo()
-			return nil, err
+		made, err := copyFile(filepath.Join(c.from, it.rel), dst)
+		if made {
+			c.files = append(c.files, it.rel)
 		}
-		made = append(made, dst)
+		if err != nil {
+			return err
+		}
 	}
-	return undo, nil
+	return nil
 }
 
-func copyFile(src, dst string) error {
+func (c *folderCopy) mkdir(rel string) error {
+	err := os.Mkdir(filepath.Join(c.to, rel), 0o755)
+	if err == nil {
+		c.dirs = append(c.dirs, rel)
+	}
+	if errors.Is(err, fs.ErrExist) {
+		return nil
+	}
+	return err
+}
+
+func (c *folderCopy) moveAside() error {
+	if len(c.old) == 0 {
+		return nil
+	}
+	for n := 1; c.aside == ""; n++ {
+		name := fmt.Sprintf("leftovers-%d", n)
+		err := os.Mkdir(filepath.Join(c.to, name), 0o755)
+		if errors.Is(err, fs.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		c.aside, c.dirs = name, append(c.dirs, name)
+	}
+	for _, rel := range c.old {
+		dir := c.aside
+		for _, part := range strings.Split(filepath.Dir(rel), string(filepath.Separator)) {
+			if part == "." {
+				continue
+			}
+			dir = filepath.Join(dir, part)
+			if err := c.mkdir(dir); err != nil {
+				return err
+			}
+		}
+		if err := os.Rename(filepath.Join(c.to, rel), filepath.Join(c.to, c.aside, rel)); err != nil {
+			return err
+		}
+		c.moved = append(c.moved, rel)
+		c.logf("%s, left in %s by an earlier change, is now in %s", rel, c.to, c.aside)
+	}
+	return nil
+}
+
+func (c *folderCopy) walkTarget(found func(rel string, d fs.DirEntry)) error {
+	return filepath.WalkDir(c.to, func(path string, d fs.DirEntry, err error) error {
+		rel, rerr := filepath.Rel(c.to, path)
+		if rerr != nil || rel == "." {
+			return errors.Join(err, rerr)
+		}
+		key := fileKey(rel)
+		if err != nil {
+			c.logf("%s cannot be looked through: %v", path, err)
+			c.shut[key] = true
+			return filepath.SkipDir
+		}
+		found(rel, d)
+		known := c.before == nil || c.before[key]
+		if d.IsDir() && (c.shut[key] || (known && strings.Contains(key, "/") && !c.near[key])) {
+			return filepath.SkipDir
+		}
+		return nil
+	})
+}
+
+func (c *folderCopy) undo() (fileSet, error) {
+	var errs []error
+	for i := len(c.files) - 1; i >= 0; i-- {
+		if err := os.Remove(filepath.Join(c.to, c.files[i])); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			errs = append(errs, err)
+		}
+	}
+	for i := len(c.moved) - 1; i >= 0; i-- {
+		rel := c.moved[i]
+		if _, err := os.Lstat(filepath.Join(c.to, rel)); !errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err := os.Rename(filepath.Join(c.to, c.aside, rel), filepath.Join(c.to, rel)); err != nil {
+			c.logf("%s stays in %s: %v", rel, c.aside, err)
+		}
+	}
+	for i := len(c.dirs) - 1; i >= 0; i-- {
+		dir := filepath.Join(c.to, c.dirs[i])
+		if err := os.Remove(dir); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			if in, rerr := os.ReadDir(dir); rerr != nil || len(in) == 0 {
+				c.logf("the folder %s was not removed: %v", dir, err)
+			}
+		}
+	}
+	return c.leftBehind(), errors.Join(errs...)
+}
+
+func (c *folderCopy) leftBehind() fileSet {
+	left := fileSet{}
+	for _, rel := range c.old {
+		if _, err := os.Lstat(filepath.Join(c.to, rel)); err == nil {
+			left.add(rel)
+		}
+	}
+	if c.before == nil {
+		return left
+	}
+	err := c.walkTarget(func(rel string, d fs.DirEntry) {
+		key := fileKey(rel)
+		if d.IsDir() || c.before[key] || c.skip[key] {
+			return
+		}
+		if c.aside == "" || !strings.HasPrefix(key, c.aside+"/") {
+			left.add(rel)
+		}
+	})
+	if err != nil {
+		c.logf("%s cannot be looked through: %v", c.to, err)
+	}
+	return left
+}
+
+func copyFile(src, dst string) (made bool, err error) {
 	in, err := os.Open(src)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer in.Close()
 	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
-		return err
+		return false, err
 	}
 	_, cerr := io.Copy(out, in)
-	return errors.Join(cerr, out.Close())
+	return true, errors.Join(cerr, out.Close())
 }
 
 type folderChange struct {
 	cur      string
 	portable bool
 	save     func(dir string) error
+	left     leftovers
 	logf     func(string, ...any)
+}
+
+func (c folderChange) copyTo(dir string, old fileSet) (undo func() error, err error) {
+	skip := map[string]bool{strings.ToLower(runlock.FileName): true}
+	if c.portable {
+		skip[portableOwn] = true
+	}
+	cp := &folderCopy{from: c.cur, to: dir, skip: skip, old: old, logf: c.logf}
+	undo = func() error {
+		left, err := cp.undo()
+		if err != nil {
+			c.logf("the copy in %s was not removed: %v", dir, err)
+		}
+		copied := fileSet{}
+		for _, rel := range cp.files {
+			copied.add(rel)
+		}
+		for _, rel := range left {
+			if !copied.has(rel) {
+				c.logf("%s stays in %s: it is not part of the copy", rel, dir)
+			}
+		}
+		if len(left) > 0 || len(old) > 0 {
+			if err := c.left.remember(dir, left); err != nil {
+				c.logf("what stays in %s was not remembered: %v", dir, err)
+			}
+		}
+		return err
+	}
+	err = cp.run()
+	if err == nil {
+		err = c.left.forget(dir)
+	}
+	if err != nil {
+		undo()
+		return nil, err
+	}
+	return undo, nil
 }
 
 func (c folderChange) prepare(dir string) (undo func() error, err error) {
@@ -189,13 +460,13 @@ func (c folderChange) prepare(dir string) (undo func() error, err error) {
 	if err != nil {
 		return nil, err
 	}
+	old, err := c.left.unchanged(dir)
+	if err != nil {
+		return nil, err
+	}
 	uncopy := func() error { return nil }
-	if !has {
-		skip := map[string]bool{strings.ToLower(runlock.FileName): true}
-		if c.portable {
-			skip[portableOwn] = true
-		}
-		if uncopy, err = copySettings(c.cur, dir, skip); err != nil {
+	if !has || old.has(mainSettingsFile) {
+		if uncopy, err = c.copyTo(dir, old); err != nil {
 			return nil, err
 		}
 		c.logf("configuration copied from %s to %s", c.cur, dir)
@@ -204,16 +475,11 @@ func (c folderChange) prepare(dir string) (undo func() error, err error) {
 		return uncopy, nil
 	}
 	if err := c.save(dir); err != nil {
-		if uerr := uncopy(); uerr != nil {
-			c.logf("the copy in %s was not removed: %v", dir, uerr)
-		}
+		uncopy()
 		return nil, err
 	}
 	return func() error {
 		err := uncopy()
-		if err != nil {
-			c.logf("the copy in %s was not removed: %v", dir, err)
-		}
 		if serr := c.save(c.cur); serr != nil {
 			c.logf("the configuration folder %s was not remembered again: %v", c.cur, serr)
 			err = errors.Join(err, serr)

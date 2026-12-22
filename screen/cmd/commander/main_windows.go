@@ -103,6 +103,18 @@ func commander(args []string) int {
 		logf("cannot put the WEBVIEW2_* environment variables back: %v", envErr)
 	}
 
+	switching := func() bool {
+		on, err := switchMarked(switchMark)
+		if err != nil {
+			logf("cannot tell whether another Commander is changing its configuration folder: %v", err)
+		}
+		return on
+	}
+	if !parsed.restarted && switching() {
+		logf("not started: %v", errSwitching)
+		return 0
+	}
+
 	err := parseErr
 	dir, fromArg := parsed.dir, parsed.fromArg
 	if errors.Is(err, errBadArgs) {
@@ -218,9 +230,15 @@ func commander(args []string) int {
 		},
 	}
 	// After an update the old Commander may still be giving back the locks.
-	sup, err := newWithRetry(context.Background(), func() (*supervisor.Supervisor, error) {
-		return supervisor.New(dir, opts)
-	}, lockWait, parsed.updatedFrom != "" || parsed.restarted)
+	sup, err := startUnlessSwitching(parsed.restarted, switching, func() (*supervisor.Supervisor, error) {
+		return newWithRetry(context.Background(), func() (*supervisor.Supervisor, error) {
+			return supervisor.New(dir, opts)
+		}, lockWait, parsed.updatedFrom != "" || parsed.restarted)
+	})
+	if errors.Is(err, errSwitching) {
+		logf("not started: %v", err)
+		return 0
+	}
 	if err != nil {
 		logf("not started: %v", err)
 		if msg, ok := heldMessage(err); ok {
@@ -232,6 +250,9 @@ func commander(args []string) int {
 	}
 	dir = sup.Dir()
 	logf("configuration folder: %s", dir)
+	if err := folderLeftovers.forget(dir); err != nil {
+		logf("the files left here by an earlier change of the folder are still listed: %v", err)
+	}
 	plugins = plugin.New(plugin.Options{
 		Dir: dir, Version: version, Logf: logf,
 		// The yes of the user is kept with Commander's own settings, sealed

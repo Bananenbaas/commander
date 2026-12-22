@@ -4,12 +4,15 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -67,18 +70,36 @@ var oldFolder = map[string]string{
 
 type changeFake struct {
 	saved []string
+	left  map[string]map[string]string
 	err   error
 	lines []string
 }
 
 func (f *changeFake) change(cur string, portable bool) folderChange {
-	return folderChange{cur: cur, portable: portable, save: func(dir string) error {
+	return folderChange{cur: cur, portable: portable, left: f.leftovers(), save: func(dir string) error {
 		if f.err != nil {
 			return f.err
 		}
 		f.saved = append(f.saved, dir)
 		return nil
-	}, logf: func(format string, args ...any) { f.lines = append(f.lines, format) }}
+	}, logf: func(format string, args ...any) { f.lines = append(f.lines, fmt.Sprintf(format, args...)) }}
+}
+
+func (f *changeFake) leftovers() leftovers {
+	return leftovers{
+		load: func(dir string) (map[string]string, error) { return f.left[dir], nil },
+		save: func(dir string, sums map[string]string) error {
+			if f.left == nil {
+				f.left = map[string]map[string]string{}
+			}
+			f.left[dir] = sums
+			return nil
+		},
+	}
+}
+
+func (f *changeFake) logged(part string) bool {
+	return strings.Contains(strings.Join(f.lines, "\n"), part)
 }
 
 func TestChangeFolderCopiesIntoAFolderWithoutSettings(t *testing.T) {
@@ -257,47 +278,89 @@ func TestChangeFolderUndoRemembersTheOldFolder(t *testing.T) {
 }
 
 type restartFake struct {
+	mu                  sync.Mutex
 	events              []string
 	launchErr, readyErr error
 	undoErr, resumeErr  error
+	markErr, pauseErr   error
+	endErrs             []error
 	waited              time.Duration
+	lines               []string
+}
+
+func (f *restartFake) logf(format string, args ...any) {
+	f.mu.Lock()
+	f.lines = append(f.lines, fmt.Sprintf(format, args...))
+	f.mu.Unlock()
+}
+
+func (f *restartFake) event(s string) {
+	f.mu.Lock()
+	f.events = append(f.events, s)
+	f.mu.Unlock()
+}
+
+func (f *restartFake) seen() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.events)
 }
 
 func (f *restartFake) updater() *updater {
-	return &updater{exe: `C:\c\commander.exe`, logf: func(string, ...any) {},
-		stop: func() { f.events = append(f.events, "stop") },
-		launch: func(exe string, args []string) (func(time.Duration) error, error) {
-			f.events = append(f.events, "launch "+strings.Join(args, " "))
+	return &updater{exe: `C:\c\commander.exe`, logf: f.logf,
+		stop: func() { f.event("stop") },
+		launch: func(exe string, args []string) (*newCommander, error) {
+			f.event("launch " + strings.Join(args, " "))
 			if f.launchErr != nil {
 				return nil, f.launchErr
 			}
-			return func(wait time.Duration) error {
-				f.waited = wait
-				f.events = append(f.events, "wait")
-				return f.readyErr
+			return &newCommander{
+				ready: func(wait time.Duration) error {
+					f.waited = wait
+					f.event("wait")
+					return f.readyErr
+				},
+				end: func(time.Duration) error {
+					f.event("end")
+					f.mu.Lock()
+					defer f.mu.Unlock()
+					if len(f.endErrs) == 0 {
+						return nil
+					}
+					err := f.endErrs[0]
+					f.endErrs = f.endErrs[1:]
+					return err
+				},
+				close: func() { f.event("close") },
 			}, nil
 		}}
 }
 
 func (f *restartFake) prepare(string) (func() error, error) {
-	f.events = append(f.events, "prepare")
-	return func() error { f.events = append(f.events, "undo"); return f.undoErr }, nil
+	f.event("prepare")
+	return func() error { f.event("undo"); return f.undoErr }, nil
 }
 
 func (f *restartFake) handover() handover {
 	return handover{
-		pause:  func() error { f.events = append(f.events, "pause"); return nil },
-		resume: func() error { f.events = append(f.events, "resume"); return f.resumeErr },
+		mark: func() (func() error, error) {
+			f.event("mark")
+			if f.markErr != nil {
+				return nil, f.markErr
+			}
+			return func() error { f.event("unmark"); return nil }, nil
+		},
+		pause:  func() error { f.event("pause"); return f.pauseErr },
+		resume: func() error { f.event("resume"); return f.resumeErr },
 	}
 }
-
 func TestRestartInHandsOverOnceTheNewOneRuns(t *testing.T) {
 	f := &restartFake{}
 	u := f.updater()
 	if err := u.restartIn(`D:\new`, f.prepare, f.handover()); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"prepare", "pause", "launch D:\\new " + restartedFlag, "wait", "stop"}
+	want := []string{"prepare", "mark", "pause", "launch D:\\new " + restartedFlag, "wait", "close", "unmark", "stop"}
 	if !reflect.DeepEqual(f.events, want) {
 		t.Errorf("events %q, want %q", f.events, want)
 	}
@@ -316,7 +379,7 @@ func TestRestartInNewOneDoesNotStart(t *testing.T) {
 	if !errors.Is(err, f.launchErr) || control.FolderReason(err) != control.ReasonRestart {
 		t.Fatalf("a failed start gave %v", err)
 	}
-	want := []string{"prepare", "pause", "launch D:\\new " + restartedFlag, "undo", "resume"}
+	want := []string{"prepare", "mark", "pause", "launch D:\\new " + restartedFlag, "undo", "resume", "unmark"}
 	if !reflect.DeepEqual(f.events, want) {
 		t.Errorf("events %q, want %q", f.events, want)
 	}
@@ -332,7 +395,7 @@ func TestRestartInNewOneNeverReports(t *testing.T) {
 	if !errors.Is(err, f.readyErr) || control.FolderReason(err) != control.ReasonRestart {
 		t.Fatalf("a new Commander that never reported gave %v", err)
 	}
-	want := []string{"prepare", "pause", "launch D:\\new " + restartedFlag, "wait", "undo", "resume"}
+	want := []string{"prepare", "mark", "pause", "launch D:\\new " + restartedFlag, "wait", "end", "close", "undo", "resume", "unmark"}
 	if !reflect.DeepEqual(f.events, want) {
 		t.Errorf("events %q, want %q", f.events, want)
 	}
@@ -369,7 +432,7 @@ func TestRestartInRefusesEarly(t *testing.T) {
 
 func TestTargetHasSettingsRefusesTheCurrentFolder(t *testing.T) {
 	cur := t.TempDir()
-	has := targetHasSettings(cur)
+	has := targetHasSettings(cur, leftovers{})
 	if _, err := has(cur); !errors.Is(err, control.ErrSameFolder) {
 		t.Errorf("the current folder gave %v", err)
 	}
@@ -380,6 +443,7 @@ func TestTargetHasSettingsRefusesTheCurrentFolder(t *testing.T) {
 		t.Errorf("another folder gave %v, %v", ok, err)
 	}
 }
+
 func TestParseRestarted(t *testing.T) {
 	never := func() (string, error) { return "", errors.New("not read") }
 	st, err := parseStart([]string{`D:\new`, restartedFlag}, "", never)
@@ -390,5 +454,294 @@ func TestParseRestarted(t *testing.T) {
 		if _, err := parseStart(bad, "", never); !errors.Is(err, errBadArgs) {
 			t.Errorf("parseStart(%v) = %v", bad, err)
 		}
+	}
+}
+
+func TestChangeFolderUndoKeepsWhatItDidNotCopy(t *testing.T) {
+	cur, to := t.TempDir(), t.TempDir()
+	writeTree(t, cur, oldFolder)
+	writeTree(t, to, map[string]string{"notes.txt": "mine", "pictures/own.png": "own"})
+	f := &changeFake{}
+	undo, err := f.change(cur, false).prepare(to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTree(t, to, map[string]string{
+		"games/sc.toml":       "rewritten",
+		"games/desktop.toml":  "new",
+		"kb7/ledger.toml":     "new",
+		"pictures/cached.png": "new",
+	})
+	if err := undo(); err != nil {
+		t.Fatalf("files the new Commander wrote made the undo fail: %v", err)
+	}
+	for _, rel := range []string{"games/desktop.toml", "kb7/ledger.toml", "pictures/cached.png"} {
+		if !f.logged(filepath.FromSlash(rel) + " stays in") {
+			t.Errorf("the log does not name %s: %q", rel, f.lines)
+		}
+	}
+	want := map[string]string{
+		"notes.txt": "mine", "pictures/": "", "pictures/own.png": "own", "pictures/cached.png": "new",
+		"games/": "", "games/desktop.toml": "new", "kb7/": "", "kb7/ledger.toml": "new",
+	}
+	if got := readTree(t, to); !reflect.DeepEqual(got, want) {
+		t.Errorf("the undo left %v, want %v", got, want)
+	}
+	if !reflect.DeepEqual(f.saved, []string{to, cur}) {
+		t.Errorf("saved %v", f.saved)
+	}
+}
+
+func TestChangeFolderSameFolderAgainAfterLeftovers(t *testing.T) {
+	cur, to := t.TempDir(), t.TempDir()
+	writeTree(t, cur, oldFolder)
+	writeTree(t, to, map[string]string{"notes.txt": "mine"})
+	f := &changeFake{}
+	undo, err := f.change(cur, false).prepare(to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTree(t, to, map[string]string{"games/desktop.toml": "new", "kb7/ledger.toml": "new"})
+	if err := undo(); err != nil {
+		t.Fatal(err)
+	}
+	if has, err := targetHasSettings(cur, f.leftovers())(to); err != nil || has {
+		t.Fatalf("what the new Commander left counts as settings: %v, %v", has, err)
+	}
+	afterFirst := readTree(t, to)
+
+	writeTree(t, cur, map[string]string{"kb7/ledger.toml": "old"})
+	undo, err = f.change(cur, false).prepare(to)
+	if err != nil {
+		t.Fatalf("the same folder again: %v", err)
+	}
+	want := map[string]string{
+		"kb7-sc.toml": "a", "games/": "", "games/sc.toml": "b",
+		"displaypad/": "", "displaypad/settings.toml": "c",
+		"pictures/": "", "pictures/one.png": "d", "notes.txt": "mine",
+		"kb7/": "", "kb7/ledger.toml": "old",
+		"leftovers-1/": "", "leftovers-1/games/": "", "leftovers-1/games/desktop.toml": "new",
+		"leftovers-1/kb7/": "", "leftovers-1/kb7/ledger.toml": "new",
+	}
+	if got := readTree(t, to); !reflect.DeepEqual(got, want) {
+		t.Errorf("the folder holds %v, want %v", got, want)
+	}
+	if len(f.left[to]) != 0 {
+		t.Errorf("still listed as left: %v", f.left[to])
+	}
+
+	if err := undo(); err != nil {
+		t.Fatal(err)
+	}
+	if got := readTree(t, to); !reflect.DeepEqual(got, afterFirst) {
+		t.Errorf("the second undo left %v, want %v", got, afterFirst)
+	}
+	if _, err := f.change(cur, false).prepare(to); err != nil {
+		t.Errorf("a third time: %v", err)
+	}
+}
+
+func TestChangeFolderSecondUndoKeepsNewerLeftovers(t *testing.T) {
+	cur, to := t.TempDir(), t.TempDir()
+	writeTree(t, cur, oldFolder)
+	f := &changeFake{}
+	for _, body := range []string{"first", "second", "third"} {
+		undo, err := f.change(cur, false).prepare(to)
+		if err != nil {
+			t.Fatalf("%s: %v", body, err)
+		}
+		writeTree(t, to, map[string]string{"games/desktop.toml": body})
+		if err := undo(); err != nil {
+			t.Fatalf("%s: %v", body, err)
+		}
+	}
+	want := map[string]string{
+		"games/": "", "games/desktop.toml": "third",
+		"leftovers-1/": "", "leftovers-1/games/": "", "leftovers-1/games/desktop.toml": "first",
+		"leftovers-2/": "", "leftovers-2/games/": "", "leftovers-2/games/desktop.toml": "second",
+	}
+	if got := readTree(t, to); !reflect.DeepEqual(got, want) {
+		t.Errorf("the folder holds %v, want %v", got, want)
+	}
+}
+
+func TestChangeFolderLeftoverChangedByTheUserCounts(t *testing.T) {
+	cur, to := t.TempDir(), t.TempDir()
+	writeTree(t, cur, oldFolder)
+	f := &changeFake{}
+	undo, err := f.change(cur, false).prepare(to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTree(t, to, map[string]string{"games/desktop.toml": "new"})
+	if err := undo(); err != nil {
+		t.Fatal(err)
+	}
+	writeTree(t, to, map[string]string{"games/desktop.toml": "from the user"})
+	before := readTree(t, to)
+	if has, err := targetHasSettings(cur, f.leftovers())(to); err != nil || !has {
+		t.Fatalf("settings of the user do not count: %v, %v", has, err)
+	}
+	if _, err := f.change(cur, false).prepare(to); err != nil {
+		t.Fatal(err)
+	}
+	if got := readTree(t, to); !reflect.DeepEqual(got, before) {
+		t.Errorf("the folder of the user changed: %v", got)
+	}
+}
+
+func TestChangeFolderClashListsNothingAsLeft(t *testing.T) {
+	cur, to := t.TempDir(), t.TempDir()
+	writeTree(t, cur, oldFolder)
+	writeTree(t, to, map[string]string{"pictures/one.png": "theirs", "notes.txt": "mine"})
+	f := &changeFake{}
+	for range 2 {
+		if _, err := f.change(cur, false).prepare(to); !errors.Is(err, fs.ErrExist) {
+			t.Fatalf("a clash gave %v", err)
+		}
+	}
+	if len(f.left[to]) != 0 {
+		t.Errorf("files of the user are listed as left: %v", f.left[to])
+	}
+}
+
+func TestChangeFolderUndoFailures(t *testing.T) {
+	cur, to := t.TempDir(), t.TempDir()
+	writeTree(t, cur, oldFolder)
+	f := &changeFake{}
+	undo, err := f.change(cur, false).prepare(to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.err = errors.New("the settings are read only")
+	if err := undo(); !errors.Is(err, f.err) {
+		t.Errorf("a folder that is not remembered again gave %v", err)
+	}
+
+	f.err = nil
+	if undo, err = f.change(cur, false).prepare(to); err != nil {
+		t.Fatal(err)
+	}
+	stuck := filepath.Join(to, "pictures", "one.png")
+	if err := os.Remove(stuck); err != nil {
+		t.Fatal(err)
+	}
+	writeTree(t, to, map[string]string{"pictures/one.png/inside.txt": "x"})
+	if err := undo(); err == nil {
+		t.Error("a copied file that cannot be removed gave no error")
+	}
+	if got := readTree(t, to); got["pictures/one.png/inside.txt"] != "x" {
+		t.Errorf("the undo removed a file it did not copy: %v", got)
+	}
+}
+
+func TestRestartInKeepsTheDevicesOffWhileTheNewOneRuns(t *testing.T) {
+	retry := endRetry
+	endRetry = 100 * time.Millisecond
+	t.Cleanup(func() { endRetry = retry })
+	stuck := errors.New("Access is denied.")
+	f := &restartFake{readyErr: errors.New("the wait failed"), endErrs: []error{stuck, stuck}}
+	u := f.updater()
+	err := u.restartIn(`D:\new`, f.prepare, f.handover())
+	if !errors.Is(err, control.ErrRollback) || control.FolderReason(err) != control.ReasonUnexpected {
+		t.Fatalf("a new Commander that cannot be ended gave %v", err)
+	}
+	for _, e := range f.seen() {
+		if e == "undo" || e == "resume" || e == "unmark" {
+			t.Fatalf("%s while the new Commander still runs: %q", e, f.seen())
+		}
+	}
+	f.mu.Lock()
+	log := strings.Join(f.lines, "\n")
+	f.mu.Unlock()
+	if !strings.Contains(log, "Access is denied.") {
+		t.Error("the log does not say that the new Commander could not be ended")
+	}
+	if err := u.restartIn(`D:\other`, f.prepare, f.handover()); !errors.Is(err, errUpdateBusy) {
+		t.Errorf("another change meanwhile gave %v", err)
+	}
+	want := []string{"prepare", "mark", "pause", "launch D:\\new " + restartedFlag, "wait",
+		"end", "end", "end", "close", "undo", "resume", "unmark"}
+	for deadline := time.Now().Add(10 * time.Second); len(f.seen()) < len(want) && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got := f.seen(); !reflect.DeepEqual(got, want) {
+		t.Errorf("events %q, want %q", got, want)
+	}
+	for deadline := time.Now().Add(10 * time.Second); !u.begin(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the updater stayed busy after the new Commander was gone")
+		}
+	}
+}
+
+func TestRestartInWithoutTheMarkPausesNothing(t *testing.T) {
+	f := &restartFake{markErr: errors.New("no mark")}
+	err := f.updater().restartIn(`D:\new`, f.prepare, f.handover())
+	if !errors.Is(err, f.markErr) || control.FolderReason(err) != control.ReasonRestart {
+		t.Fatalf("restartIn = %v", err)
+	}
+	if want := []string{"prepare", "mark", "undo"}; !reflect.DeepEqual(f.events, want) {
+		t.Errorf("events %q, want %q", f.events, want)
+	}
+}
+
+func TestRestartInPauseFails(t *testing.T) {
+	f := &restartFake{pauseErr: errors.New("a lock stays held")}
+	err := f.updater().restartIn(`D:\new`, f.prepare, f.handover())
+	if !errors.Is(err, f.pauseErr) || control.FolderReason(err) != control.ReasonRestart {
+		t.Fatalf("restartIn = %v", err)
+	}
+	if want := []string{"prepare", "mark", "pause", "undo", "resume", "unmark"}; !reflect.DeepEqual(f.events, want) {
+		t.Errorf("events %q, want %q", f.events, want)
+	}
+}
+
+type fakeSup struct{ closed *int }
+
+func (f fakeSup) Close() error { *f.closed++; return nil }
+
+func TestStartUnlessSwitching(t *testing.T) {
+	held := fmt.Errorf("held: %w", runlock.ErrUserHeld)
+	for _, tc := range []struct {
+		name                string
+		restarted, switched bool
+		startErr, want      error
+		closed              int
+	}{
+		{name: "no switch"},
+		{name: "no switch, held", startErr: held, want: held},
+		{name: "a switch, the locks were free", switched: true, want: errSwitching, closed: 1},
+		{name: "a switch, held", switched: true, startErr: held, want: errSwitching},
+		{name: "the new Commander", restarted: true, switched: true},
+		{name: "the new Commander, held", restarted: true, switched: true, startErr: held, want: held},
+	} {
+		closed := 0
+		_, err := startUnlessSwitching(tc.restarted, func() bool { return tc.switched },
+			func() (fakeSup, error) { return fakeSup{&closed}, tc.startErr })
+		if !errors.Is(err, tc.want) || closed != tc.closed {
+			t.Errorf("%s: %v, closed %d times; want %v, %d", tc.name, err, closed, tc.want, tc.closed)
+		}
+	}
+}
+
+func TestTakeLocksWithin(t *testing.T) {
+	calls := 0
+	err := takeLocksWithin(func() error {
+		if calls++; calls < 3 {
+			return runlock.ErrUserHeld
+		}
+		return nil
+	}, 10*time.Second)
+	if err != nil || calls != 3 {
+		t.Errorf("held then free: %v after %d calls", err, calls)
+	}
+	calls = 0
+	broken := errors.New("broken")
+	if err := takeLocksWithin(func() error { calls++; return broken }, 10*time.Second); !errors.Is(err, broken) || calls != 1 {
+		t.Errorf("another error: %v after %d calls", err, calls)
+	}
+	if err := takeLocksWithin(func() error { return runlock.ErrUserHeld }, 0); !errors.Is(err, runlock.ErrUserHeld) {
+		t.Errorf("always held: %v", err)
 	}
 }

@@ -27,7 +27,7 @@ func Acquire(dir string) (release func() error, err error) {
 	if err != nil {
 		return nil, mapCreateError(filepath.Join(dir, FileName), err)
 	}
-	return func() error { return windows.CloseHandle(h) }, nil
+	return releaseOnce(func() error { return windows.CloseHandle(h) }), nil
 }
 
 // mapCreateError turns the error of creating the lock file into ErrHeld when
@@ -61,10 +61,22 @@ func acquireUser() (release func() error, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("cannot create the user lock: %w", err)
 	}
-	var once sync.Once
-	var closeErr error
+	return releaseOnce(func() error { return windows.CloseHandle(h) }), nil
+}
+
+func releaseOnce(release func() error) func() error {
+	var mu sync.Mutex
+	done := false
 	return func() error {
-		once.Do(func() { closeErr = windows.CloseHandle(h) })
-		return closeErr
-	}, nil
+		mu.Lock()
+		defer mu.Unlock()
+		if done {
+			return nil
+		}
+		if err := release(); err != nil {
+			return err
+		}
+		done = true
+		return nil
+	}
 }
