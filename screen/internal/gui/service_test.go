@@ -191,10 +191,14 @@ func TestServiceNoticeForm(t *testing.T) {
 			t.Errorf("service.js lacks the case %s", want)
 		}
 	}
-	node := fnBody(t, js, "service.js", "node", "")
-	order := []string{
+	inOrder(t, "node", fnBody(t, js, "service.js", "node", ""), []string{
 		`if (typeof opts.shown === "function" && !opts.shown()) {`,
+		`return null;`,
 		`var c = CASES[which()];`,
+		`return c && !c.on ? boxOf(c) : null;`,
+	})
+	box := fnBody(t, js, "service.js", "boxOf", "c")
+	order := []string{
 		`var failed = sv.failed && sv.failed.on === c.on ? failedLine(sv.failed) : "";`,
 		`var box = el("div", c.cls);`,
 		`var line = el("p", failed ? "pline error" : "pline");`,
@@ -207,10 +211,10 @@ func TestServiceNoticeForm(t *testing.T) {
 		`box.appendChild(line);`,
 		`box.appendChild(row);`,
 	}
-	inOrder(t, "node", node, order)
+	inOrder(t, "boxOf", box, order)
 	// One line and no more: the card has two children, the line and the row.
-	if got := strings.Count(node, "box.appendChild("); got != 2 {
-		t.Errorf("node adds %d children to the card, want 2", got)
+	if got := strings.Count(box, "box.appendChild("); got != 2 {
+		t.Errorf("boxOf adds %d children to the card, want 2", got)
 	}
 	// Each sentence is a span that stays whole.
 	inOrder(t, "sentences", fnBody(t, js, "service.js", "sentences", "el, line, text, cls"), []string{
@@ -267,7 +271,7 @@ func TestServiceNoticeForm(t *testing.T) {
 	}
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, want := range []string{
-		".mpwork > .mpservice,\n.dpage > .tabpanel > .mpservice,\n.main > .mpproblem {\n  display: flex;\n  flex-wrap: nowrap;\n  align-items: flex-start;",
+		".mpwork > .mpservice,\n.dpage > .tabpanel > .mpservice,\n.section > .mpservice,\n.main > .mpproblem {\n  display: flex;\n  flex-wrap: nowrap;\n  align-items: flex-start;",
 		".mpservice > .pline { flex: 1 1 0; min-width: 0; margin: 0; padding-top: calc((30px - 1lh) / 2); }",
 		".mpservicesent { display: inline-block; width: max-content; max-width: 100%; }",
 		".mpservice > .row { flex: 0 0 auto; margin: 0; flex-wrap: nowrap; }",
@@ -275,7 +279,8 @@ func TestServiceNoticeForm(t *testing.T) {
 		".mpservice .bpower svg { display: block; flex: none; }",
 		".mpservice .bpower.lit { color: var(--link); }",
 		".mpservice > .pline.error { color: var(--bad-text); }",
-		".mpservice.mpservicewarn { border-color: var(--warm); }",
+		".mpservice.mpservicewarn,\n.section:has(> .mpservicewarn) { border-color: var(--warm); }",
+		".section > .mpservice { padding: 0; }",
 		".mpservicemore { display: inline-block; }",
 	} {
 		if !strings.Contains(css, want) {

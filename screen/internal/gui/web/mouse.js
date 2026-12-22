@@ -1,14 +1,15 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 "use strict";
 
-// The G703's page: its tabs Buttons, Lighting, Sensitivity and Defaults. The
+// The G703's page: its tabs Buttons, Lighting, Sensitivity and Advanced. The
 // tabs are one editor: one draft of the profile the mouse holds, saved with
 // one call. The page never talks to the mouse; it asks Commander with the calls
 // mouse, saveMouse and restoreMouseDefaults, and hands back the profile as
 // it read it, with the changes. The Lighting tab also shows the notice
-// about the Windows service that can leave the lamps off: the notice every
-// device shares (service.js). Built with createElement and textContent
-// only.
+// about the Windows service that can leave the lamps off, while it runs: the
+// notice every device shares (service.js). The Advanced tab, also shared
+// (advancedTab in app.js), has the card about that service under the
+// defaults. Built with createElement and textContent only.
 
 (function () {
   // The device's id: the name of its tab row, and its id in the calls.
@@ -32,8 +33,7 @@
   var TABS = [
     { id: "buttons", label: "Buttons" },
     { id: "lighting", label: "Lighting" },
-    { id: "pointer", label: "Sensitivity" },
-    { id: "defaults", label: "Defaults" }
+    { id: "pointer", label: "Sensitivity" }
   ];
   // The buttons by their place in the mouse; the first five are also the
   // mouse buttons a button can be given, by their names in the calls.
@@ -620,7 +620,7 @@
   };
 
   // The page. api: call, el, str, plainError, onDirtyChange, tabBar,
-  // setWork, keys (keys.js) and state() for the state Commander sent last,
+  // advancedTab, setWork, keys (keys.js) and state() for the state Commander sent last,
   // which the notice about the service reads the mouse's name from.
   // refresh reads the mouse again; the window
   // calls it when the page is opened, when the window gets the focus while
@@ -657,15 +657,18 @@
 
     // The notice about Logitech's service that can leave the lamps off,
     // the one every device shares (service.js), on top of the Lighting
-    // tab. It shows only
-    // while that tab shows, so while the mouse is connected and its profile
-    // can be read.
+    // tab, and its card on the Advanced tab. The notice shows only
+    // while the Lighting tab shows, so while the mouse is connected and its
+    // profile can be read.
     var notice = window.CommanderService ? window.CommanderService.create(api, {
       device: DEVICE,
       redraw: function () {
         draw();
       }
     }) : null;
+    var advanced = api.advancedTab(DEVICE, notice, function () {
+      return [defaultsCard()];
+    });
 
     // The nodes that stay, so what they say is announced once.
     var node = el("div", "mpedit");
@@ -1741,16 +1744,14 @@
       return out;
     }
 
-    // The Defaults tab
+    // The Defaults card of the Advanced tab
 
-    function defaultsTab() {
-      var box = el("div", "sedit");
+    function defaultsCard() {
       var sec = el("section", "section");
-      sec.appendChild(el("h2", "", label(TABS, "id", "defaults")));
+      sec.appendChild(el("h2", "", "Defaults"));
       var card = el("div", "card");
       add(card, el("p", "pline", defaultsText()), el("p", "pline", savedLine(pg.info)));
       sec.appendChild(card);
-      box.appendChild(sec);
 
       var has = !!(pg.info && pg.info.defaults && pg.info.defaults.exists);
       var off = !has || ghub() || !found() || writing();
@@ -1769,7 +1770,7 @@
       row.appendChild(go);
       // The button stands in the card, under its lines.
       card.appendChild(row);
-      return [box];
+      return sec;
     }
 
     // askDlg is the dialog over the window that asks before restoring, made
@@ -1797,6 +1798,7 @@
       if (n) {
         n.focus();
       }
+      return !!n;
     }
 
     function selectTab(id) {
@@ -1828,12 +1830,13 @@
           pg.draft = copy(p);
           follow();
         }
-        if (!TABS.some(function (t) {
+        var tabs = advanced.tabs(TABS);
+        if (!tabs.some(function (t) {
           return t.id === pg.tab;
         })) {
           pg.tab = TABS[0].id;
         }
-        kids.push(api.tabBar(DEVICE, TABS, pg.tab, selectTab));
+        kids.push(api.tabBar(DEVICE, tabs, pg.tab, selectTab));
         var panel = el("div", "tabpanel mppanel");
         panel.id = "tabpanel-" + DEVICE;
         panel.setAttribute("role", "tabpanel");
@@ -1844,13 +1847,13 @@
           pg.stage.dispose();
           pg.stage = null;
         }
-        if (pg.tab === "defaults") {
-          parts = defaultsTab();
+        if (pg.tab === advanced.id) {
+          parts = [advanced.node()];
         } else if (pg.draft) {
           parts = pg.tab === "pointer" ? pointerTab() : pg.tab === "lighting" ? lightingTab() : buttonsTab();
         }
         // Buttons and Lighting are a stage with cards of their own; Sensitivity
-        // and Defaults are cards without a stage.
+        // and Advanced are cards without a stage.
         panel.classList.toggle("mpstaged", pg.tab === "buttons" || pg.tab === "lighting");
         parts.forEach(function (n) {
           panel.appendChild(n);
@@ -1862,8 +1865,8 @@
         kids.push(status);
       }
       node.replaceChildren.apply(node, kids);
-      if (key) {
-        focusKey(key.replace(/["\\]/g, ""));
+      if (key && !focusKey(key.replace(/["\\]/g, ""))) {
+        advanced.refocus(node, key);
       }
       followAsk();
     }
@@ -1876,7 +1879,7 @@
       if (!askDlg || !askDlg.isOpen()) {
         return;
       }
-      if (!pg.info || !found() || ghub() || pg.tab !== "defaults") {
+      if (!pg.info || !found() || ghub() || pg.tab !== advanced.id) {
         askDlg.close();
         return;
       }

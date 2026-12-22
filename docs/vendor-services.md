@@ -5,12 +5,13 @@ the program that starts with Windows and runs in the background, also while
 the program itself is closed. Such a service can talk to the same device as
 Commander, and then the two get in each other's way.
 
-When Commander knows such a service, the device's page in Commander says
-whether it runs. Commander never switches a service by itself. It switches
+When Commander knows such a service, the device's page in Commander says so
+while the service runs. The Advanced tab of that page always shows whether the
+service runs or is switched off, and is where you switch it back on. Commander never switches a service by itself. It switches
 one only when you click the button for it, and only after Windows has asked
 you for permission. If you refuse, nothing is changed.
 
-The "?" button next to the notice opens the section about that service on
+The "?" button next to the service opens the section about that service on
 this page.
 
 ## Logitech LampArray Service

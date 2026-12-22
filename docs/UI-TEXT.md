@@ -442,7 +442,25 @@ read to someone who never saw the design.
 
 Every device page has the same parts where the device has them, in this
 order: Buttons, Lighting, Sensitivity (mouse), Mixer (KB7), Profile (KB7),
-Screen (KB7), Defaults. The Defaults tab of every device has the same sentences with the
+Screen (KB7, DisplayPad), Advanced. The Advanced tab is always last and holds
+what users rarely need. This is the standard for every device, also for one
+added later:
+
+- Its cards come in this order: Defaults, Factory reset, then the card of the
+  vendor's Windows service. A device has only the cards it needs. A device
+  without any has no Advanced tab.
+- The service card has the service as its heading ("Mountain's Base Camp
+  service"), and under it the sentence, the "?" and the power button of the
+  vendor-service notice. It shows whether the service runs or is switched
+  off. When the service is not installed there is no card.
+- The vendor-service notice on the other tabs shows only while the service
+  runs. When the service is switched off the notice is gone, and the Advanced
+  tab is where users switch the service on again. The Advanced tab shows the
+  card and not the notice too.
+- The tab and the card come from one piece of code for every device
+  (`advancedTab` in `web/app.js`, `card` in `web/service.js`).
+
+The Defaults card of every device has the same sentences with the
 device's name in them:
 
 | Text |
@@ -531,5 +549,5 @@ the tooltips alike.
 6. Progress lines use "Saving": "Saving buttons: profile 2 of 3", "Saving
    lighting and names", "Restoring default settings: profile 2 of 5".
    "Sending pictures to the KB7: 7 of 13" stays.
-7. The Defaults tab of every device opens with "Default settings: the KB7 as
+7. The Defaults card of every device opens with "Default settings: the KB7 as
    it was before using Commander." (with the device's name).

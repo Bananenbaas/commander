@@ -122,10 +122,10 @@ func TestStaticLinesFollowARename(t *testing.T) {
 // TestCapitalKeepsAGivenName: the one rule that starts a line of
 // Commander's with a capital letter leaves a line alone that starts with
 // the whole name a user gave a device ("keys not connected"), so the
-// sidebar's foot, a popover and the Defaults tab show the name as typed and
+// sidebar's foot, a popover and the Advanced tab show the name as typed and
 // a screen reader hears the state after the row's name once. A name that is
 // only the start of a word ("Key" before "Keys") does not count. The
-// Defaults tab uses the window's rule, not a copy.
+// Advanced tab uses the window's rule, not a copy.
 func TestCapitalKeepsAGivenName(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{

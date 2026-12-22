@@ -2951,11 +2951,12 @@ h1 {
 .pedit .bcropbox > .note { margin: var(--s1) 0 var(--s3); }
 .pedit .bcropbox > .label-caps { display: block; margin: 0; }
 
-/* Defaults tab */
+/* Advanced tab */
 
 /* The KB7's and the G703's: a card for the defaults with its buttons, its
    lines and its questions, and on the KB7 the card of the factory reset
-   under it. */
+   under it. The G703's and the DisplayPad's end with the card about the
+   vendor's Windows service. */
 .sedit { color: var(--text); }
 
 .sedit > .note { max-width: var(--measure); margin-top: var(--s3); }
@@ -2990,9 +2991,9 @@ h1 {
 /* The G703's page. Buttons and Lighting are built as stage and dock, as
    the KB7's Lighting tab: the picture of the mouse on the stage
    (mousepic.js), a summary beside each part with a line to it, and the
-   cards of what is selected under it. Sensitivity and Defaults are cards
-   without a stage: Sensitivity one for each of its settings, Defaults one with
-   its button. */
+   cards of what is selected under it. Sensitivity and Advanced are cards
+   without a stage: Sensitivity one for each of its settings, Advanced one for
+   the defaults and one for Logitech's Windows service. */
 
 .mppanel { color: var(--text); }
 
@@ -3035,9 +3036,11 @@ h1 {
    sentence (width: min-content): when that sentence and the buttons do not
    fit side by side, the buttons go to a row of their own under the text,
    on the right. One text size throughout. The G703's Lighting tab has it
-   above the tools, the DisplayPad's page on top of every tab. */
+   above the tools, the DisplayPad's page on top of Buttons and Screen, and
+   the Advanced tab in a card under the service's name. */
 .mpwork > .mpservice,
 .dpage > .tabpanel > .mpservice,
+.section > .mpservice,
 .main > .mpproblem {
   display: flex;
   flex-wrap: nowrap;
@@ -3065,7 +3068,9 @@ h1 {
    it does not fit beside the first. */
 .mpservicemore { display: inline-block; }
 /* Commander can't use the device: the notice stands out. */
-.mpservice.mpservicewarn { border-color: var(--warm); }
+.mpservice.mpservicewarn,
+.section:has(> .mpservicewarn) { border-color: var(--warm); }
+.section > .mpservice { padding: 0; }
 
 /* On the DisplayPad's page the strip keeps the room of a card above the
    tab's content. */

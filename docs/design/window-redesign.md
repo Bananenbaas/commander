@@ -81,9 +81,12 @@ From top to bottom, always in this order:
    the page works on (the KB7's profiles) or the device's own action
    (Rename).
 2. **Tabs**, in a fixed order: Buttons, Lighting, then the device's own
-   (Mixer, Profile, Screen, Sensitivity), Defaults last.
-3. **Notice strip**, only when there is something to tell (the Logitech
-   service, a device another program has in use). One strip, above the
+   (Mixer, Profile, Screen, Sensitivity), Advanced last (called Defaults
+   until 2026-12-22). Advanced holds the defaults, the factory reset and the
+   card of the vendor's Windows service, the same on every device; a device
+   with none of these has no Advanced tab.
+3. **Notice strip**, only when there is something to tell (the vendor's
+   service while it runs, a device another program has in use). One strip, above the
    tools, never between options.
 4. **Tools**: on the left the situation switch, on the right the view
    switch (Simple view, Advanced). Always in the same place.
@@ -100,7 +103,7 @@ below. A tall one (the KB7's three by four screen buttons) has the stage
 on the left and the cards on the right, stacked at the usual width and two
 wide in a wide window.
 
-A tab without a device picture (Mixer, Profile, Screen, Defaults, Sensitivity)
+A tab without a device picture (Mixer, Profile, Screen, Advanced, Sensitivity)
 has no stage: it is cards in the same card language, two beside each other
 where the content allows.
 

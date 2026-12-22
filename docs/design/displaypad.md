@@ -210,6 +210,11 @@ The rules of the G703's Logitech LampArray Service hold unchanged
 
 ### Window
 
+- Since 2026-12-22 the notice shows only while the service runs, and the
+  page's Advanced tab has a card with the same line and buttons that also
+  shows the service switched off. The rule for every device is in
+  `docs/UI-TEXT.md`, "A device page". Where the points below say otherwise,
+  that rule holds. The card also shows while the DisplayPad is not connected.
 - The notice shows on top of every tab of the DisplayPad's page (Buttons,
   Screen), above the tab's own content. It is the notice every device
   shares (`web/service.js`, see "One notice for every device" below): one

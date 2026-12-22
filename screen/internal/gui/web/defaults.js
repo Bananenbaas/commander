@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 "use strict";
 
-// The KB7 page's Defaults tab: the keyboard defaults (the keyboard as it was
+// The KB7 page's Advanced tab: the keyboard defaults (the keyboard as it was
 // before Commander was used), restoring them, and putting the Commander
 // profiles on the keyboard again. Under those it offers the keyboard's own
 // factory reset, which erases everything and is asked for only after a
@@ -174,7 +174,7 @@
     n.hidden = !text;
   }
 
-  // The Defaults tab. api: call, el, plainError, and state() for the state
+  // The Advanced tab. api: call, el, plainError, and state() for the state
   // as Commander last gave it. refresh reads the defaults again; the page
   // calls it when the tab is selected and after every state event while the
   // tab shows. What Commander is doing on the keyboard is not said here:

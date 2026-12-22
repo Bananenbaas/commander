@@ -122,6 +122,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the system tray menu for the other cases, such as a missing picture put back.
 
 ### Changed
+- The Defaults tab is now called Advanced. The DisplayPad has an Advanced tab
+  too, and on the G703 and the DisplayPad it shows the vendor's Windows
+  service with the button to switch it. On the other tabs the notice about
+  that service shows only while the service runs.
 - The G703's Pointer tab is now called Sensitivity.
 - The red text of buttons such as "Delete" is slightly darker in the light
   theme, so it is easier to read.
