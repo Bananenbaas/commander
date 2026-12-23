@@ -982,17 +982,6 @@ func (p *placing) findStrays() error {
 			}
 			strays = append(strays, f)
 			another = another || twin >= 0
-			if !another {
-				_, had, err := p.copied(s.from + "/" + e.Name())
-				if err != nil {
-					return err
-				}
-				b, known, err := p.copied(rel)
-				if err != nil {
-					return err
-				}
-				another = known && !had && bytes.Equal(b, f.data)
-			}
 		}
 		if p.c.held[s.dir] || len(strays) > 0 && !another {
 			p.c.logHalves(s.from, s.dir)

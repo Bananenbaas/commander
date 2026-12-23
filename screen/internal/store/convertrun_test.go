@@ -413,7 +413,10 @@ func TestConvertOverlap(t *testing.T) {
 		},
 		"one file for two": {"displaypad/settings.toml": "brightness = 40\n" + padButton, "games/settings.toml": "name =", "games/bad.toml": "x"},
 	} {
-		t.Run(name, func(t *testing.T) { crashEverywhere(t, files, 3) })
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			crashEverywhere(t, files, 3)
+		})
 	}
 }
 
@@ -421,6 +424,7 @@ func TestConvertFails(t *testing.T) {
 	withoutWaiting(t)
 	for name, files := range map[string]map[string]string{"real": fewerFiles(realOldFiles(t, nil)), "settings": settingsFolder(), "mixed": mixedFolder(nil)} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			calls, want := reference(t, files)
 			_, folders := treeOf(t, folder(t, files))
 			for i, c := range calls {
@@ -625,6 +629,27 @@ func TestConvertWithLinks(t *testing.T) {
 					}
 					check(what, dir)
 				}
+				if _, ok := v.files["pictures/c.png"]; !ok || n%8 != 0 {
+					continue
+				}
+				dir := setup()
+				(&faulty{at: n + 1, kind: "after", crash: true}).convert(dir)
+				if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(conversionStarted))); err != nil || f.calls[n].path == conversionStarted {
+					continue
+				}
+				if old, err := IsOldFolder(dir, nil); err != nil || !old {
+					continue
+				}
+				change(t, dir, map[string]string{"pictures/c.png": "4"})
+				if _, _, err := (&faulty{}).convert(dir); err != nil {
+					t.Fatal(err)
+				}
+				now := asConverted(t, dir)
+				if now["media/pictures/c.png"] != "4" || now["profiles/desktop.toml"] != gameDesktop || now["media/pictures/deep/a.png"] != "1" || len(now) != len(v.want) {
+					t.Errorf("changed after %d: %v", n+1, keys(now))
+				}
+				after, _ := treeOf(t, away)
+				sameTree(t, "changed, behind the links", after, awayBefore)
 			}
 		})
 	}

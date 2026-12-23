@@ -198,7 +198,6 @@ func (c *conversion) examine(r *record, old bool) (*found, error) {
 			put[fold(f.To)] = f.New
 		}
 	}
-	loose := !old || r.Computer == "" || r.Computer != thisComputer()
 	var there, same []bool
 	for _, rel := range r.Remove {
 		_, err := os.Lstat(c.w.abs(rel))
@@ -206,11 +205,12 @@ func (c *conversion) examine(r *record, old bool) (*found, error) {
 		now, err := read(rel)
 		same = append(same, err != nil || Version(now.data) == sums[rel])
 	}
+	left := slices.Contains(there, true)
+	loose := !old && !left || r.Computer == "" || r.Computer != thisComputer()
 	reach := removedUpTo(there, same, r.Removing)
 	if loose {
 		reach = len(r.Remove)
 	}
-	left := slices.Contains(there, true)
 	l.finished = !left && (loose || r.Removing > 0)
 	wasRemoved := func(rel string) bool {
 		return slices.ContainsFunc(r.Remove[:reach], func(gone string) bool { return rel == gone || strings.HasPrefix(rel, gone+"/") })

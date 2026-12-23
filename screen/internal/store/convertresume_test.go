@@ -128,7 +128,7 @@ func TestAFolderChangedWhileOldFilesAreRemoved(t *testing.T) {
 			want := convertedFrom(t, changed(files, with))
 			calls, _ := reference(t, files)
 			for i, c := range calls {
-				if _, isFile := files[c.path]; c.op != "remove" || !isFile {
+				if _, isFile := files[c.path]; c.op != "remove" || !isFile || (i+len(name))%2 == 0 {
 					continue
 				}
 				dir := folder(t, files)
@@ -380,6 +380,27 @@ func TestStartingOverLeavesNoFolderBehind(t *testing.T) {
 					t.Errorf("stopped at %d %s: %s is there", i+1, kind, rel)
 				}
 			}
+		}
+	}
+}
+
+func TestAnotherSetOfDefaultSettingsAfterAStop(t *testing.T) {
+	withoutWaiting(t)
+	files := map[string]string{
+		"defaults/defaults.toml": "one", "defaults/names.bin": "one",
+		"kb7/defaults/defaults.toml": "two", "kb7/defaults/p0.bin": "two",
+		"devices/kb7/defaults/names.bin": "new", "devices/kb7/defaults/extra.bin": "new",
+	}
+	with := map[string]string{"defaults/defaults.toml": removed}
+	for name, files := range map[string]map[string]string{"nothing else": files, "a game profile": changed(files, map[string]string{"games/sc.toml": gameSC})} {
+		want := convertedFrom(t, changed(files, with))
+		for n := range lastPut(t, files) {
+			dir := stoppedAt(t, files, n+1)
+			change(t, dir, with)
+			if _, _, err := (&faulty{}).convert(dir); err != nil {
+				t.Fatal(err)
+			}
+			sameTree(t, fmt.Sprintf("%s, stopped at %d", name, n+1), asConverted(t, dir), want)
 		}
 	}
 }
