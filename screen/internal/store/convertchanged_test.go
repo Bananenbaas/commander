@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -70,7 +69,7 @@ func changedFolders(t *testing.T) map[string]changedFolder {
 		"an edited game profile": {"games/sc.toml": files["games/sc.toml"] + "# later\r\n"},
 		"a deleted game profile": {"games/starcitizen.toml": removed, "displaypad/starcitizen.toml": removed},
 		"a new game profile":     {"games/new.toml": "name = \"New\"\nprogram = \"new.exe\"\norder = 4\n[devices]\nkb7 = 3\n"},
-		"other default settings": {"defaults/defaults.toml": files["defaults/defaults.toml"] + "# later\n", "defaults/names.bin": "later"},
+		"other default settings": {"g703/defaults/defaults.toml": files["g703/defaults/defaults.toml"] + "# later\n", "g703/defaults/directory.bin": "later"},
 		"no rest marker":         {"defaults/rest": removed},
 		"another picture":        {"displaypad/icons/x.png": files["pictures/jy12.png"]},
 		"no mouse":               noMouse,
@@ -90,9 +89,12 @@ func TestAnOldFolderChangedAfterAStop(t *testing.T) {
 		for what, with := range v.changes {
 			t.Run(name+", "+what, func(t *testing.T) {
 				t.Parallel()
-				want := convertedFrom(t, changed(v.files, with))
+				deleted, back := convertedFrom(t, changed(v.files, with)), convertedFrom(t, afterAStop(v.files, with))
 				for n := last - len(what)%3; n > 0 && !t.Failed(); n -= 3 {
-					dir := stoppedAt(t, v.files, n)
+					dir, want := stoppedAt(t, v.files, n), back
+					if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(conversionStarted))); err != nil {
+						want = deleted
+					}
 					change(t, dir, with)
 					if _, _, err := (&faulty{}).convert(dir); err != nil {
 						t.Fatal(err)
@@ -111,7 +113,7 @@ func TestStartingOverIsStopped(t *testing.T) {
 		for what, with := range v.changes {
 			t.Run(name+", "+what, func(t *testing.T) {
 				t.Parallel()
-				files := changed(v.files, with)
+				files := afterAStop(v.files, with)
 				want := convertedFrom(t, files)
 				dir := stoppedAt(t, v.files, last)
 				change(t, dir, with)
@@ -144,16 +146,7 @@ func TestStartingOverIsStopped(t *testing.T) {
 func TestAStopOnAnotherComputer(t *testing.T) {
 	files := map[string]string{"games/desktop.toml": gameDesktop, "games/sc.toml": gameSC, "games/elite.toml": gameElite}
 	dir := stoppedAt(t, files, lastPut(t, files))
-	p := filepath.Join(dir, filepath.FromSlash(conversionStarted))
-	data, err := os.ReadFile(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	name := regexp.MustCompile(`(?m)^computer = ".*"`)
-	if !name.Match(data) {
-		t.Fatalf("no computer in %s", data)
-	}
-	mustWrite(t, p, name.ReplaceAll(data, []byte(`computer = "another one"`)))
+
 	change(t, dir, map[string]string{"games/elite.toml": removed, "games/sc.toml": gameSC + "# later\n"})
 	if _, _, err := (&faulty{}).convert(dir); err != nil {
 		t.Fatal(err)

@@ -61,6 +61,14 @@ type fileInfo struct {
 	Sectors []int  `toml:"sectors"`
 }
 
+func Complete(info []byte, has func(name string) bool) bool {
+	var fi fileInfo
+	if toml.Unmarshal(info, &fi) != nil || len(fi.Sectors) == 0 || !has(infoFile) || !has(directoryFile) {
+		return false
+	}
+	return !slices.ContainsFunc(fi.Sectors, func(n int) bool { return n <= 0 || n > 0xffff || !has(sectorFile(uint16(n))) })
+}
+
 // put writes data to name in dir atomically: a temporary file
 // ".<name>.tmp-*" in the same folder, flushed to disk, then renamed.
 func put(dir, name string, data []byte) error {

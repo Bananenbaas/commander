@@ -339,3 +339,24 @@ func TestDefaultsTomlIsCreatedExclusively(t *testing.T) {
 		t.Fatal("the first writer's defaults.toml was replaced")
 	}
 }
+
+func TestComplete(t *testing.T) {
+	const list = "sectors = [1, 18]\n"
+	files := []string{infoFile, directoryFile, "sector-0001.bin", "sector-0012.bin"}
+	without := func(missing string) func(string) bool {
+		return func(name string) bool { return name != missing && slices.Contains(files, name) }
+	}
+	if !Complete([]byte(list), without("")) {
+		t.Error("every file is there, and it is not complete")
+	}
+	for _, name := range files {
+		if Complete([]byte(list), without(name)) {
+			t.Errorf("complete without %s", name)
+		}
+	}
+	for _, info := range []string{"", "sectors = []\n", "sectors =", "sectors = [0]\n", "sectors = [65537]\n"} {
+		if Complete([]byte(info), func(string) bool { return true }) {
+			t.Errorf("complete with %q", info)
+		}
+	}
+}

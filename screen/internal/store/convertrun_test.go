@@ -256,7 +256,7 @@ func crashEverywhere(t *testing.T, files map[string]string, stride int) {
 
 func fewerFiles(files map[string]string) map[string]string {
 	out := map[string]string{}
-	most := regexp.MustCompile(`^defaults/(replaced-[^/]*/)?p\d-|^backgrounds/dusk|^backup/(games|kb7-3|sc)-|^(games|kb7/profiles)/testy`)
+	most := regexp.MustCompile(`^defaults/([^/]*\.(bin|toml)|replaced-.*)$|^backgrounds/dusk|^backup/(games|kb7-3|sc)-|^(games|kb7/profiles)/testy`)
 	for rel, data := range files {
 		if !most.MatchString(rel) {
 			out[rel] = data
@@ -407,11 +407,8 @@ func TestConvertOverlap(t *testing.T) {
 		"mixed": mixedFolder(map[string]string{
 			"games/other.toml": gameSC, "displaypad/other.toml": padButton, "profiles/settings.toml": "default = \"games/elite.toml\"\n",
 		}),
-		"unfinished defaults": {
-			"g703/defaults/defaults.toml": "old", "g703/defaults/directory.bin": "old", "defaults/rest": "asis\n",
-			"devices/g703/defaults/directory.bin": "new", "devices/g703/defaults/sector-0001.bin": "new",
-		},
-		"one file for two": {"displaypad/settings.toml": "brightness = 40\n" + padButton, "games/settings.toml": "name =", "games/bad.toml": "x"},
+		"unfinished defaults": together(mouseSet("g703/defaults/", "old"), unfinishedMouseSet(), map[string]string{"defaults/rest": "asis\n"}),
+		"one file for two":    {"displaypad/settings.toml": "brightness = 40\n" + padButton, "games/settings.toml": "name =", "games/bad.toml": "x"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

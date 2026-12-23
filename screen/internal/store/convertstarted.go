@@ -10,7 +10,6 @@ import (
 	"os"
 	"path"
 	"slices"
-	"strings"
 	"syscall"
 	"time"
 
@@ -30,34 +29,25 @@ type recordFile struct {
 	Data     string `toml:"data,omitempty"`
 	Before   string `toml:"before,omitempty"`
 	ReadOnly bool   `toml:"read_only,omitempty"`
-	Gone     bool   `toml:"gone,omitempty"`
 }
 
+func (f recordFile) isLayout() bool { return f.To == "" && layout.IsRootLayout(f.From) }
+
 type record struct {
-	Copy     string       `toml:"copy"`
-	Computer string       `toml:"computer"`
-	Removing int          `toml:"removing"`
-	Check    string       `toml:"check"`
-	Remove   []string     `toml:"remove"`
-	Stays    []string     `toml:"stays"`
-	Folders  []string     `toml:"folders"`
-	Files    []recordFile `toml:"file"`
+	Copy    string       `toml:"copy"`
+	Check   string       `toml:"check"`
+	Remove  []string     `toml:"remove"`
+	Stays   []string     `toml:"stays"`
+	Folders []string     `toml:"folders"`
+	Files   []recordFile `toml:"file"`
 }
 
 func (r *record) check() (string, error) {
 	plain := *r
-	plain.Check, plain.Computer = "", ""
+	plain.Check = ""
 	var b bytes.Buffer
 	err := toml.NewEncoder(&b).Encode(plain)
 	return Version(b.Bytes()), err
-}
-
-func thisComputer() string {
-	name, err := os.Hostname()
-	if err != nil {
-		return ""
-	}
-	return name
 }
 
 func notThere(err error) bool {
@@ -111,7 +101,7 @@ func (c *conversion) forget() error {
 }
 
 func (c *conversion) newRecord() (*record, error) {
-	r := &record{Copy: c.into, Computer: thisComputer(), Remove: c.toRemove(), Stays: c.stays}
+	r := &record{Copy: c.into, Remove: c.toRemove(), Stays: c.stays}
 	for _, m := range c.moves {
 		f := recordFile{From: m.from, Old: Version(m.old)}
 		if m.put {
@@ -150,138 +140,78 @@ func (c *conversion) newRecord() (*record, error) {
 	return r, nil
 }
 
-type whereabouts int
-
-const (
-	inPlace whereabouts = iota
-	edited
-	deleted
-	moved
-	replaced
-	taken
-)
-
 type foundFile struct {
-	is   whereabouts
-	data []byte
-	at   time.Time
+	data    []byte
+	at      time.Time
+	there   bool
+	missing bool
+	lost    bool
 }
 
 type found struct {
-	files    map[string]foundFile
-	copied   map[string][]byte
-	changed  bool
-	finished bool
+	files   map[string]foundFile
+	copied  map[string][]byte
+	changed bool
 }
 
-func (c *conversion) examine(r *record, old bool) (*found, error) {
+func (c *conversion) examine(r *record) (*found, error) {
 	l := &found{files: map[string]foundFile{}, copied: map[string][]byte{}}
 	p := newPlacing(newConversion(c.w, func(string, ...any) {}))
 	if err := p.read(); err != nil {
 		return nil, err
 	}
-	listed := map[string]oldFile{}
-	for _, f := range p.files {
-		listed[f.rel] = f
-	}
-	read := func(rel string) (foundFile, error) {
-		if f, ok := listed[rel]; ok {
-			return foundFile{data: f.data, at: f.at}, nil
-		}
-		f, err := p.onDisk(rel)
-		return foundFile{data: f.data, at: f.at}, err
-	}
-	put, sums := map[string]string{}, map[string]string{}
+	put := map[string]string{}
 	for _, f := range r.Files {
-		sums[f.From] = f.Old
 		if f.To != "" {
 			put[fold(f.To)] = f.New
 		}
 	}
-	var there, same []bool
-	for _, rel := range r.Remove {
-		_, err := os.Lstat(c.w.abs(rel))
-		there = append(there, !notThere(err))
-		now, err := read(rel)
-		same = append(same, err != nil || Version(now.data) == sums[rel])
-	}
-	left := slices.Contains(there, true)
-	loose := !old && !left || r.Computer == "" || r.Computer != thisComputer()
-	reach := removedUpTo(there, same, r.Removing)
-	if loose {
-		reach = len(r.Remove)
-	}
-	l.finished = !left && (loose || r.Removing > 0)
-	wasRemoved := func(rel string) bool {
-		return slices.ContainsFunc(r.Remove[:reach], func(gone string) bool { return rel == gone || strings.HasPrefix(rel, gone+"/") })
-	}
+	edited := map[string]bool{}
 	for _, f := range r.Files {
-		now, err := read(f.From)
-		want, target := put[fold(f.From)]
-		_, known := newPlace(f.From, now.data)
-		switch sum := Version(now.data); {
-		case notThere(err) && target && want == "":
-			now.is = replaced
-		case notThere(err) && (f.Gone || wasRemoved(f.From)):
-			now.is = moved
-		case notThere(err) && loose:
-			now.is = taken
-		case notThere(err):
-			now.is = deleted
-		case err != nil:
+		old, err := p.onDisk(f.From)
+		now := foundFile{data: old.data, at: old.at, missing: notThere(err)}
+		if err != nil && !now.missing {
 			return nil, err
-		case sum == f.Old:
-		case target && sum == want:
-			now.is = replaced
-		case target && !known:
-			now.is = taken
-		default:
-			now.is = edited
 		}
-		l.files[f.From] = now
-		b, _, err := c.fromCopy(r, f.From, f.Old)
+		copied, at, err := c.fromCopy(r, f.From, f.Old)
 		if err != nil {
 			return nil, err
 		}
-		if b != nil {
-			l.copied[f.From] = b
-		} else if _, err := os.Lstat(c.w.abs(r.Copy + "/" + f.From)); !notThere(err) {
-			l.changed = true
+		if copied != nil {
+			l.copied[f.From] = copied
 		}
-		l.changed = l.changed || now.is == edited || now.is == deleted
+		sum := Version(now.data)
+		want, target := put[fold(f.From)]
+		_, known := newPlace(f.From, now.data)
+		now.there = !now.missing && (sum == f.Old || !target || sum != want && known)
+		now.lost = !now.there && (copied == nil || !now.missing && sum != want)
+		if now.there && sum != f.Old {
+			l.changed, edited[setOf(f.From)] = true, true
+		}
+		if !now.there {
+			now.data, now.at = copied, at
+		}
+		l.files[f.From] = now
+	}
+	for rel, now := range l.files {
+		if set := setOf(rel); set != "" && edited[set] && !now.there {
+			now.lost = true
+			l.files[rel] = now
+		}
 	}
 	added := func(rel string) bool {
 		_, known := l.files[rel]
-		_, target := put[fold(rel)]
-		return !known && !target && !slices.Contains(r.Stays, rel)
+		return !known && !slices.Contains(r.Stays, rel)
 	}
 	l.changed = l.changed || slices.ContainsFunc(p.files, func(f oldFile) bool { return added(f.rel) }) ||
-		slices.ContainsFunc(p.c.layouts, func(w Write) bool { return added(w.Rel) })
+		slices.ContainsFunc(p.c.layouts, func(w Write) bool { return added(w.Rel) && put[fold(w.Rel)] == "" })
 	return l, nil
 }
-
-func removedUpTo(there, same []bool, most int) int {
-	if most < len(there) {
-		return most
+func setOf(from string) string {
+	if to, _ := newPlace(from, nil); inSet(to) {
+		return path.Dir(from)
 	}
-	odd := 0
-	for _, is := range there {
-		if !is {
-			odd++
-		}
-	}
-	reach, least := 0, odd
-	for i, is := range there {
-		if !is {
-			odd--
-		} else if same[i] {
-			odd++
-		}
-		if odd < least {
-			reach, least = i+1, odd
-		}
-	}
-	return reach
+	return ""
 }
 
 func (c *conversion) sumOf(rel string) (string, error) {
@@ -308,28 +238,27 @@ func (c *conversion) fromCopy(r *record, rel, sum string) ([]byte, time.Time, er
 	return data, fi.ModTime(), nil
 }
 
-func (c *conversion) resume(r *record, old bool) error {
-	l, err := c.examine(r, old)
+func (c *conversion) resume(r *record) error {
+	l, err := c.examine(r)
 	if err != nil {
 		return err
 	}
-	switch {
-	case !l.changed:
+	if !l.changed {
 		return c.carryOn(r, l)
-	case l.finished:
-		return nil
 	}
-	return c.startOver(r, l)
+	c.logf("configuration folder: it changed after a conversion that stopped half way; the conversion starts over")
+	return c.takeBack(r, l)
 }
 
 func (c *conversion) carryOn(r *record, l *found) error {
 	c.record, c.into, c.copies = r, r.Copy, l.copied
 	for _, f := range r.Files {
-		if f.To == "" && layout.IsRootLayout(f.From) {
+		if f.isLayout() {
 			continue
 		}
 		now := l.files[f.From]
-		m := move{from: f.From, to: f.To, old: now.data, new: now.data, at: now.at, put: f.To != "", gone: now.is != inPlace, drop: f.New == ""}
+		m := move{from: f.From, to: f.To, old: now.data, new: now.data, at: now.at, put: f.To != "", gone: !now.there, drop: f.New == ""}
+		m.lost = m.gone && now.data == nil && f.Data == ""
 		if f.Data != "" {
 			data, err := base64.StdEncoding.DecodeString(f.Data)
 			if err != nil {
@@ -342,39 +271,8 @@ func (c *conversion) carryOn(r *record, l *found) error {
 	return nil
 }
 
-func (c *conversion) startOver(r *record, l *found) error {
-	c.logf("configuration folder: it changed after a conversion that stopped half way; the conversion starts over")
-	if slices.ContainsFunc(r.Files, func(f recordFile) bool { return f.Gone }) {
-		c.sweep(r, func(f recordFile) string { return f.From })
-	}
-	r.Computer, r.Removing = thisComputer(), 0
-	for i, f := range r.Files {
-		r.Files[i].Gone = l.files[f.From].is == moved
-	}
-	if err := c.writeRecord(r); err != nil {
-		return err
-	}
-	for i, f := range r.Files {
-		if !f.Gone {
-			continue
-		}
-		data, at, err := c.fromCopy(r, f.From, f.Old)
-		if err == nil && data != nil {
-			err = c.w.putAt(f.From, data, at)
-			r.Files[i].Gone = err != nil
-		}
-		if err != nil {
-			return errors.Join(pathError(err), c.writeRecord(r))
-		}
-	}
-	if err := c.writeRecord(r); err != nil {
-		return err
-	}
-	return c.takeBack(r, l)
-}
-
 func (c *conversion) undo(r *record) error {
-	l, err := c.examine(r, true)
+	l, err := c.examine(r)
 	if err != nil {
 		return err
 	}
@@ -382,15 +280,6 @@ func (c *conversion) undo(r *record) error {
 }
 
 func (c *conversion) takeBack(r *record, l *found) error {
-	hold := func(f recordFile) bool {
-		switch l.files[f.From].is {
-		case inPlace, edited:
-			return false
-		case taken:
-			return true
-		}
-		return l.copied[f.From] == nil
-	}
 	for _, f := range r.Files {
 		if !inSet(f.To) {
 			continue
@@ -399,15 +288,29 @@ func (c *conversion) takeBack(r *record, l *found) error {
 		if err != nil {
 			return err
 		}
-		if hold(f) || sum != "" && sum != f.New && sum != f.Before {
+		if l.files[f.From].lost || sum != "" && sum != f.New && sum != f.Before {
 			c.held[path.Dir(f.To)] = true
 		}
+	}
+	stays := func(f recordFile) bool {
+		return l.files[f.From].lost || inSet(f.To) && c.held[path.Dir(f.To)]
+	}
+	var back []string
+	for _, f := range r.Files {
+		now := l.files[f.From]
+		if !now.missing || stays(f) || f.isLayout() {
+			continue
+		}
+		if err := c.w.putAt(f.From, now.data, now.at); err != nil {
+			return err
+		}
+		back = append(back, f.From)
 	}
 	for _, f := range slices.Backward(r.Files) {
 		if f.To == "" {
 			continue
 		}
-		if hold(f) || inSet(f.To) && c.held[path.Dir(f.To)] {
+		if stays(f) {
 			c.known[f.From] = f.To
 			continue
 		}
@@ -444,31 +347,24 @@ func (c *conversion) takeBack(r *record, l *found) error {
 			}
 		}
 	}
-	c.sweep(r, func(f recordFile) string { return f.To })
+	c.sweep(r, back...)
 	c.removeEmpty(r.Folders)
 	return c.forget()
 }
 
-func (c *conversion) sweep(r *record, of func(recordFile) string) {
-	names := map[string]map[string]bool{}
-	add := func(rel string) {
-		dir := path.Dir(rel)
-		if names[dir] == nil {
-			names[dir] = map[string]bool{}
-		}
-		names[dir][fold(path.Base(rel))] = true
-	}
-	add(startedFile)
+func (c *conversion) sweep(r *record, more ...string) {
+	rels := append(more, startedFile)
 	for _, f := range r.Files {
-		add(r.Copy + "/" + f.From)
-		if rel := of(f); rel != "" {
-			add(rel)
-		}
+		rels = append(rels, f.To, r.Copy+"/"+f.From)
 	}
-	for dir, known := range names {
+	known, dirs := map[string]bool{}, map[string]bool{}
+	for _, rel := range rels {
+		known[fold(rel)], dirs[path.Dir(rel)] = true, true
+	}
+	for dir := range dirs {
 		entries, _ := os.ReadDir(c.w.abs(dir))
 		for _, e := range entries {
-			if m := tempName.FindStringSubmatch(e.Name()); m != nil && known[fold(m[1])] {
+			if m := tempName.FindStringSubmatch(e.Name()); m != nil && known[fold(path.Join(dir, m[1]))] {
 				os.Remove(c.w.abs(dir + "/" + e.Name()))
 			}
 		}

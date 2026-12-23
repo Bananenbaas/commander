@@ -21,8 +21,10 @@ import (
 
 	"github.com/BurntSushi/toml"
 
+	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
+	"github.com/Bananenbaas/commander/screen/internal/mouse"
 )
 
 const (
@@ -68,6 +70,7 @@ type move struct {
 	keep bool
 	gone bool
 	drop bool
+	lost bool
 }
 
 type conversion struct {
@@ -111,56 +114,56 @@ func newConversion(w *writer, logf func(string, ...any)) *conversion {
 func (c *conversion) run() error { return pathError(c.convert()) }
 
 func (c *conversion) convert() error {
-	old, err := IsOldFolder(c.w.dir, nil)
-	if err != nil {
-		return err
-	}
 	r, err := c.readRecord()
 	if err != nil {
 		return err
 	}
 	if r != nil {
-		if err := c.resume(r, old); err != nil {
+		if err := c.resume(r); err != nil {
 			return err
 		}
 		if c.record != nil {
 			return c.execute()
 		}
-		if old, err = IsOldFolder(c.w.dir, nil); err != nil {
-			return err
-		}
 	}
-	if !old {
-		return c.forget()
-	}
-	if err := c.plan(); err != nil {
+	old, err := IsOldFolder(c.w.dir, nil)
+	if err != nil {
 		return err
 	}
-	if len(c.moves) == 0 {
-		return c.forget()
+	if old {
+		if err := c.plan(); err != nil {
+			return err
+		}
+		if len(c.moves) > 0 {
+			return c.execute()
+		}
 	}
-	return c.execute()
+	return c.forget()
 }
 
 func (c *conversion) execute() error {
-	if err := c.copyOld(); err != nil {
+	err := c.copyOld()
+	if err != nil {
 		return err
 	}
-	if c.record == nil {
-		var err error
+	first := c.record == nil
+	if first {
 		if c.record, err = c.newRecord(); err != nil {
 			return err
 		}
-		if err := c.writeRecord(c.record); err != nil {
-			return errors.Join(err, pathError(c.undo(c.record)))
-		}
+		err = c.writeRecord(c.record)
 	}
-	if err := c.putNew(); err != nil {
+	if err == nil {
+		err = c.putNew()
+	}
+	if err != nil && first {
+		return errors.Join(pathError(err), pathError(c.undo(c.record)))
+	}
+	if err != nil {
 		return err
 	}
 	return c.removeOld()
 }
-
 func pathError(err error) error {
 	var link *os.LinkError
 	if errors.As(err, &link) {
@@ -208,60 +211,55 @@ func (c *conversion) copyOne(done map[string]bool, rel string, data []byte, at t
 }
 
 func (c *conversion) putNew() error {
-	r := c.record
-	begun := r.Removing > 0
-	err := c.putFiles()
-	if len(c.halves) > 0 {
-		r.Computer = ""
-	}
-	if err == nil && (r.Removing != len(r.Remove) || len(c.halves) > 0) {
-		r.Removing = len(r.Remove)
-		err = c.writeRecord(r)
-	}
-	if err == nil || begun {
-		return err
-	}
-	r.Removing = 0
-	return errors.Join(pathError(err), pathError(c.undo(r)))
-}
-
-func (c *conversion) putFiles() error {
+	sums := make([]string, len(c.moves))
 	for i, m := range c.moves {
-		if !m.put || inSet(m.to) && c.halves[path.Dir(m.to)] {
+		if !m.put {
 			continue
 		}
-		f := c.record.Files[i]
-		p := c.w.abs(m.to)
 		sum, err := c.sumOf(m.to)
 		if err != nil {
 			return err
 		}
+		sums[i] = sum
+		f := c.record.Files[i]
 		switch {
-		case sum == f.New:
+		case sum == f.New || !m.lost && (sum == "" || sum == f.Before):
 			continue
-		case sum != "" && sum != f.Before:
-			c.logf("configuration folder: %s is not used, %s was there already", m.from, m.to)
-		case m.gone:
+		case inSet(m.to):
+			c.halves[path.Dir(m.to)] = true
+			continue
+		case sum == "":
 			c.logf("configuration folder: %s is missing, and %s is too", m.to, m.from)
-		case m.drop:
+		default:
+			c.logf("configuration folder: %s is not used, %s was there already", m.from, m.to)
+		}
+		c.moves[i].put = false
+	}
+	for _, m := range c.moves {
+		if from, to := path.Dir(m.from), path.Dir(m.to); inSet(m.to) && c.halves[to] && !c.halves[from] {
+			c.halves[from] = true
+			c.logHalves(from, to)
+		}
+	}
+	for i, m := range c.moves {
+		f := c.record.Files[i]
+		if !m.put || sums[i] == f.New || inSet(m.to) && c.halves[path.Dir(m.to)] {
+			continue
+		}
+		p := c.w.abs(m.to)
+		if m.drop {
 			if err := c.removeRetrying(p); err != nil {
 				return err
 			}
 			continue
-		default:
-			if sum != "" && f.ReadOnly {
-				if err := os.Chmod(p, 0o644); err != nil {
-					return err
-				}
-			}
-			if err := c.w.putAt(m.to, m.new, m.at); err != nil {
+		}
+		if sums[i] != "" && f.ReadOnly {
+			if err := os.Chmod(p, 0o644); err != nil {
 				return err
 			}
-			continue
 		}
-		if inSet(m.to) {
-			c.halves[path.Dir(m.to)], c.halves[path.Dir(m.from)] = true, true
-			c.logHalves(path.Dir(m.from), path.Dir(m.to))
+		if err := c.w.putAt(m.to, m.new, m.at); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -270,7 +268,6 @@ func (c *conversion) putFiles() error {
 func (c *conversion) logHalves(from, to string) {
 	c.logf("configuration folder: the default settings in %s stay where they are, because %s has another part of them", from, to)
 }
-
 func (c *conversion) toRemove() []string {
 	last := map[string]int{}
 	for i, m := range c.moves {
@@ -298,23 +295,22 @@ func (c *conversion) removeOld() error {
 	for _, m := range c.moves {
 		files[m.from] = m
 	}
-	for i, rel := range c.record.Remove {
+	for _, rel := range c.record.Remove {
 		m, isFile := files[rel]
 		var err error
 		switch {
-		case c.halves[path.Dir(rel)] || m.gone:
+		case m.gone || c.halves[path.Dir(rel)] && !isMarker(fold(path.Base(rel))):
 		case isFile:
 			err = c.removeFile(m)
 		default:
 			err = c.removeLink(rel)
 		}
 		if err != nil {
-			c.record.Removing = i
-			return errors.Join(pathError(err), c.writeRecord(c.record))
+			return err
 		}
 	}
 	c.logf("configuration folder: converted to the new layout, %d files; the old ones are in %s", len(files), c.into)
-	c.sweep(c.record, func(f recordFile) string { return f.To })
+	c.sweep(c.record)
 	c.removeFolders()
 	if err := c.forget(); err != nil {
 		c.logf("configuration folder: %s was not removed: %v", startedFile, err)
@@ -473,6 +469,7 @@ func evidence(rel string, read func() ([]byte, error)) (bool, error) {
 		in == "kb7/profiles" && isTOML(name),
 		in == "kb7/.rewrite" && name == "ready",
 		in == "defaults" && (name == defaultsInfo || isMarker(name)),
+		strings.HasPrefix(in, "defaults/replaced-") && name == defaultsInfo,
 		in == "g703/defaults" && name == defaultsInfo:
 		return true, nil
 	case in == "" && name == "settings.toml":
@@ -764,7 +761,7 @@ type placing struct {
 	files   []oldFile
 	live    []oldFile
 	said    []string
-	strays  map[string][]oldFile
+	unused  [][2]string
 	named   map[string]string
 	names   map[string]string
 	from    map[string]bool
@@ -774,7 +771,7 @@ type placing struct {
 
 func newPlacing(c *conversion) *placing {
 	return &placing{
-		c: c, list: &oldList{dir: c.w.dir}, strays: map[string][]oldFile{},
+		c: c, list: &oldList{dir: c.w.dir},
 		named: map[string]string{}, names: map[string]string{},
 		from: map[string]bool{}, planned: map[string][]byte{},
 	}
@@ -783,7 +780,7 @@ func newPlacing(c *conversion) *placing {
 func (c *conversion) plan() error {
 	p := newPlacing(c)
 	for _, step := range []func() error{
-		p.read, p.findStrays, p.chooseCopy, p.media, p.backups, p.deleted, p.defaults, p.rest, p.fit, p.finish,
+		p.read, p.sets, p.chooseCopy, p.media, p.backups, p.deleted, p.markers, p.rest, p.fit, p.finish,
 	} {
 		if err := step(); err != nil {
 			return err
@@ -924,14 +921,45 @@ func inDefaults(to string) bool {
 
 func inSet(to string) bool { return inDefaults(to) && !isKB7Marker(to) }
 
-type defaultSet struct {
-	dir    string
-	from   string
-	files  []oldFile
-	beaten map[string][]oldFile
+func named(set []oldFile, name string) *oldFile {
+	i := slices.IndexFunc(set, func(f oldFile) bool { return fold(path.Base(f.rel)) == fold(path.Base(name)) })
+	if i < 0 {
+		return nil
+	}
+	return &set[i]
 }
 
-func (p *placing) sets() ([]defaultSet, error) {
+func isWhole(dir string, set []oldFile) bool {
+	has := func(name string) bool { return named(set, name) != nil }
+	if dir != paths.G703.Defaults() {
+		return defaults.Complete(has)
+	}
+	info := named(set, defaultsInfo)
+	return info != nil && mouse.Complete(info.data, has)
+}
+
+func (p *placing) inPlace(dir string) ([]oldFile, error) {
+	entries, err := os.ReadDir(p.c.w.abs(dir))
+	if err != nil && !notThere(err) {
+		return nil, err
+	}
+	var out []oldFile
+	for _, e := range entries {
+		rel := dir + "/" + e.Name()
+		if e.IsDir() || tempName.MatchString(e.Name()) || isKB7Marker(rel) {
+			continue
+		}
+		f, err := p.onDisk(rel)
+		if err != nil {
+			return nil, err
+		}
+		f.to = rel
+		out = append(out, f)
+	}
+	return out, nil
+}
+
+func (p *placing) sets() error {
 	groups := map[string]map[string][]oldFile{}
 	for _, f := range p.files {
 		if inSet(f.to) {
@@ -942,94 +970,80 @@ func (p *placing) sets() ([]defaultSet, error) {
 			groups[dir][from] = append(groups[dir][from], f)
 		}
 	}
-	var out []defaultSet
 	for _, dir := range slices.Sorted(maps.Keys(groups)) {
-		s := defaultSet{dir: dir, beaten: groups[dir]}
-		best := -1
-		for _, from := range slices.Sorted(maps.Keys(groups[dir])) {
-			worth := 0
-			if info := infoOf(groups[dir][from]); info != nil {
-				_, same, err := p.look(dir+"/"+defaultsInfo, info.data)
-				if err != nil {
-					return nil, err
-				}
-				worth = 1
-				if same {
-					worth = 2
-				}
-			}
-			if worth > best {
-				best, s.from = worth, from
-			}
-		}
-		s.files = groups[dir][s.from]
-		delete(s.beaten, s.from)
-		out = append(out, s)
-	}
-	return out, nil
-}
-
-func infoOf(set []oldFile) *oldFile {
-	for i := range set {
-		if fold(path.Base(set[i].to)) == defaultsInfo {
-			return &set[i]
-		}
-	}
-	return nil
-}
-
-func isKB7Marker(to string) bool {
-	return path.Dir(to) == paths.KB7.Defaults() && isMarker(fold(path.Base(to)))
-}
-
-func (p *placing) findStrays() error {
-	sets, err := p.sets()
-	if err != nil {
-		return err
-	}
-	for _, s := range sets {
-		if infoOf(s.files) == nil {
-			continue
-		}
-		entries, err := os.ReadDir(p.c.w.abs(s.dir))
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
+		there, err := p.inPlace(dir)
 		if err != nil {
 			return err
 		}
-		if slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return fold(e.Name()) == defaultsInfo }) {
+		info := named(there, defaultsInfo)
+		differs := func(f oldFile) bool {
+			twin := named(there, f.rel)
+			return twin == nil || !bytes.Equal(twin.data, f.data)
+		}
+		add := func(f oldFile, put, lost bool) {
+			p.add(f, f.to, f.data, rankDevice, deviceOrder(path.Dir(f.rel), path.Base(f.rel)), put, lost)
+		}
+		var whole []string
+		for _, from := range slices.Sorted(maps.Keys(groups[dir])) {
+			set := groups[dir][from]
+			switch {
+			case isWhole(dir, there) && !slices.ContainsFunc(set, differs):
+				for _, f := range set {
+					add(f, false, false)
+				}
+			case p.c.held[dir]:
+				p.c.logHalves(from, dir)
+				p.stay(set)
+			case !isWhole(dir, set):
+				p.c.logf("configuration folder: the default settings in %s stay where they are, because they are not complete", from)
+				p.stay(set)
+			case info != nil && !differs(*named(set, defaultsInfo)):
+				whole = slices.Insert(whole, 0, from)
+			default:
+				whole = append(whole, from)
+			}
+		}
+		if len(whole) == 0 {
 			continue
 		}
+		set := groups[dir][whole[0]]
 		var strays []oldFile
-		another := false
-		for _, e := range entries {
-			rel := s.dir + "/" + e.Name()
-			if e.IsDir() || tempName.MatchString(e.Name()) || isKB7Marker(rel) {
-				continue
+		clash := false
+		for _, f := range there {
+			if twin := named(set, f.rel); twin == nil || !bytes.Equal(twin.data, f.data) {
+				strays = append(strays, f)
+				clash = clash || twin != nil
 			}
-			f, err := p.onDisk(rel)
-			if err != nil {
-				return err
-			}
-			twin := slices.IndexFunc(s.files, func(o oldFile) bool { return fold(o.to) == fold(rel) })
-			if twin >= 0 && bytes.Equal(s.files[twin].data, f.data) {
-				continue
-			}
-			strays = append(strays, f)
-			another = another || twin >= 0
 		}
-		if p.c.held[s.dir] || len(strays) > 0 && !another {
-			p.c.logHalves(s.from, s.dir)
-			p.stay(s.files)
-			for _, files := range s.beaten {
-				p.stay(files)
+		if info == nil && len(strays) > 0 && !clash {
+			for _, from := range whole {
+				p.c.logHalves(from, dir)
+				p.stay(groups[dir][from])
 			}
 			continue
 		}
-		p.strays[s.dir] = strays
+		if info == nil {
+			for _, f := range strays {
+				drop := named(set, f.rel) == nil
+				p.add(f, f.rel, nil, rankDevice, deviceOrder(whole[0], path.Base(f.rel)), drop, false).drop = drop
+			}
+			p.files = append(p.files, strays...)
+			clash = false
+		}
+		for _, f := range set {
+			add(f, !clash && differs(f), clash && differs(f))
+		}
+		for _, from := range whole[1:] {
+			for _, f := range groups[dir][from] {
+				add(f, false, false)
+			}
+			p.unused = append(p.unused, [2]string{from, whole[0]})
+		}
 	}
 	return nil
+}
+func isKB7Marker(to string) bool {
+	return path.Dir(to) == paths.KB7.Defaults() && isMarker(fold(path.Base(to)))
 }
 
 func (p *placing) stay(files []oldFile) {
@@ -1144,13 +1158,7 @@ func (p *placing) readCopy(into string) (map[string][]byte, error) {
 		_, ok := copies[f.rel]
 		whole = whole && ok
 	}
-	for _, set := range p.strays {
-		for _, f := range set {
-			all[f.rel] = f.data
-			_, ok := copies[f.rel]
-			whole = whole && ok
-		}
-	}
+
 	for _, w := range p.c.roots {
 		all[w.Rel] = w.Data
 	}
@@ -1442,63 +1450,21 @@ func deviceOrder(dir, name string) string {
 	return dir + "\x000" + name
 }
 
-func (p *placing) defaults() error {
-	put := func(f oldFile, free, same, whole bool) {
-		if whole {
-			free = !same
-		}
-		p.add(f, f.to, f.data, rankDevice, deviceOrder(path.Dir(f.rel), path.Base(f.rel)), free, !free && !same)
-	}
+func (p *placing) markers() error {
 	for _, f := range p.files {
 		if isKB7Marker(f.to) {
 			free, same, err := p.look(f.to, f.data)
 			if err != nil {
 				return err
 			}
-			put(f, free, same, false)
+			p.add(f, f.to, f.data, rankDevice, deviceOrder(path.Dir(f.rel), path.Base(f.rel)), free, !free && !same)
 		}
 	}
-	sets, err := p.sets()
-	if err != nil {
-		return err
-	}
-	for _, s := range sets {
-		info := infoOf(s.files)
-		var want []byte
-		if info != nil {
-			want = info.data
-		}
-		unfinished, match, err := p.look(s.dir+"/"+defaultsInfo, want)
-		if err != nil {
-			return err
-		}
-		type place struct{ free, same bool }
-		places := make([]place, len(s.files))
-		fits := unfinished || info != nil && match
-		for i, f := range s.files {
-			at := &places[i]
-			if at.free, at.same, err = p.look(f.to, f.data); err != nil {
-				return err
-			}
-			fits = fits && (unfinished || at.free || at.same)
-		}
-		for _, f := range p.strays[s.dir] {
-			drop := !slices.ContainsFunc(s.files, func(o oldFile) bool { return fold(o.to) == fold(f.rel) })
-			p.add(f, f.rel, nil, rankDevice, deviceOrder(s.from, path.Base(f.rel)), drop, false).drop = drop
-		}
-		for i, f := range s.files {
-			put(f, places[i].free && fits, places[i].same, unfinished && info != nil)
-		}
-		for _, from := range slices.Sorted(maps.Keys(s.beaten)) {
-			for _, f := range s.beaten[from] {
-				p.add(f, f.to, f.data, rankDevice, deviceOrder(from, path.Base(f.rel)), false, false)
-			}
-			p.c.logf("configuration folder: the default settings in %s are not used, the ones in %s are; they are in %s", from, s.from, p.c.into)
-		}
+	for _, u := range p.unused {
+		p.c.logf("configuration folder: the default settings in %s are not used, the ones in %s are; they are in %s", u[0], u[1], p.c.into)
 	}
 	return nil
 }
-
 func splitPad(data []byte) (settings, buttons []byte, ok bool) {
 	f, err := layout.DecodePadFile(data)
 	if err != nil || len(f.Buttons) == 0 {

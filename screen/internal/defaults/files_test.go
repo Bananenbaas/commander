@@ -546,3 +546,17 @@ func TestReplaceKeepsTheOldWhenWritingFails(t *testing.T) {
 		})
 	}
 }
+
+func TestComplete(t *testing.T) {
+	without := func(missing string) func(string) bool {
+		return func(name string) bool { return name != missing && name != screenFile }
+	}
+	if !Complete(without("")) {
+		t.Error("every file but screen.bin is there, and it is not complete")
+	}
+	for _, name := range append(fileNames(), infoFile) {
+		if Complete(without(name)) {
+			t.Errorf("complete without %s", name)
+		}
+	}
+}

@@ -13,8 +13,9 @@ import (
 
 func TestTwoSetsOfDefaultSettings(t *testing.T) {
 	withoutWaiting(t)
-	one := map[string]string{"defaults/defaults.toml": "one", "defaults/names.bin": "one", "defaults/screen.bin": "one", "defaults/rest": "asis\n"}
-	two := map[string]string{"kb7/defaults/defaults.toml": "two", "kb7/defaults/names.bin": "two", "kb7/defaults/p0.bin": "two"}
+	one := together(keyboardSet("defaults/", "one"), map[string]string{"defaults/screen.bin": "one", "defaults/rest": "asis\n"})
+	two := together(keyboardSet("kb7/defaults/", "two"), map[string]string{"kb7/defaults/extra.bin": "two"})
+	part := changed(one, map[string]string{"defaults/defaults.toml": removed})
 	both := changed(one, two)
 	moved := func(files map[string]string) map[string]string {
 		out := map[string]string{"devices/kb7/defaults/rest": "asis\n"}
@@ -30,8 +31,9 @@ func TestTwoSetsOfDefaultSettings(t *testing.T) {
 		files, want map[string]string
 		log         string
 	}{
-		"both whole":             {both, moved(one), notUsed("kb7/defaults", "defaults")},
-		"only the second whole":  {changed(both, map[string]string{"defaults/defaults.toml": removed}), moved(two), notUsed("defaults", "kb7/defaults")},
+		"both whole": {both, moved(one), notUsed("kb7/defaults", "defaults")},
+		"only the second whole": {together(part, two), together(moved(two), changed(part, map[string]string{"defaults/rest": removed})),
+			"configuration folder: the default settings in defaults stay where they are, because they are not complete"},
 		"the second is in place": {changed(both, map[string]string{"devices/kb7/defaults/defaults.toml": "two", "devices/kb7/defaults/names.bin": "two"}), moved(two), notUsed("defaults", "kb7/defaults")},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -40,9 +42,19 @@ func TestTwoSetsOfDefaultSettings(t *testing.T) {
 			if o.log != v.log {
 				t.Errorf("log:\n%s\nwant:\n%s", o.log, v.log)
 			}
-			if name == "both whole" {
-				crashEverywhere(t, v.files, 11)
+		})
+	}
+	calls, want := reference(t, both)
+	for i, c := range calls {
+		t.Run(fmt.Sprintf("stopped at %d %s", i+1, c.path), func(t *testing.T) {
+			t.Parallel()
+			dir := folder(t, both)
+			(&faulty{at: i + 1, kind: kindsOf(c.op)[i%2], crash: true}).convert(dir)
+			nothingLost(t, "stopped", dir, both)
+			if _, _, err := (&faulty{}).convert(dir); err != nil {
+				t.Fatal(err)
 			}
+			sameTree(t, "the next run", finishedTree(t, dir), want)
 		})
 	}
 }

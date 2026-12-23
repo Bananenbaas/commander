@@ -795,15 +795,16 @@ is lost, and the next start goes on where it stopped, with the same result.
 What it still has to do is in `backup/changed/conversion-started.toml` until
 then; leave that file alone.
 
-When you changed, added or deleted old files after it stopped, for example with
-an earlier version of Commander, the next start puts the old folder back and
+When you changed or added old files after it stopped, for example with an
+earlier version of Commander, the next start puts the old folder back and
 converts it again as it is then. A file in the new place that you changed stays
-as you made it. When nothing was left in the old places, the conversion counts
-as done.
+as you made it. An old file that you deleted after it stopped can come back,
+because Commander can't tell whether you or the conversion removed it.
 
-When the folder is synced to another computer that has only part of the files,
-Commander leaves default settings that aren't complete where they are and says
-so in the log. A later start moves them when the rest is there.
+Commander moves a set of default settings only when all its files are there.
+When some are missing, for example because the folder is synced and they
+haven't arrived yet, the set stays where it is and the log says so. A later
+start moves it when it is complete.
 
 Paths in the old form keep working: `symbol = "symbols/power.png"` finds
 `media/symbols/power.png`, and `default = "games/sc.toml"` still names

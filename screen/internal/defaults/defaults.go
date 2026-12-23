@@ -29,6 +29,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/proto"
@@ -99,6 +100,10 @@ func fileNames() []string {
 // allFiles lists every file a snapshot can have: the sixteen table files
 // and screen.bin.
 func allFiles() []string { return append(fileNames(), screenFile) }
+
+func Complete(has func(name string) bool) bool {
+	return !slices.ContainsFunc(append(fileNames(), infoFile), func(name string) bool { return !has(name) })
+}
 
 // load reads a snapshot from the sixteen files of fsys, and screen.bin when
 // it is there. Every file must parse, which checks its length and sum, and

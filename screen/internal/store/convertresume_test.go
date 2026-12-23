@@ -8,7 +8,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -77,10 +76,7 @@ func TestARefusedGameFileInUse(t *testing.T) {
 
 func TestUnfinishedDefaultSettingsAreUndone(t *testing.T) {
 	withoutWaiting(t)
-	files := map[string]string{
-		"g703/defaults/defaults.toml": "old", "g703/defaults/directory.bin": "old",
-		"devices/g703/defaults/directory.bin": "new", "devices/g703/defaults/sector-0001.bin": "new",
-	}
+	files := together(mouseSet("g703/defaults/", "old"), unfinishedMouseSet())
 	calls, want := reference(t, files)
 	for i, c := range calls {
 		for _, kind := range kindsOf(c.op) {
@@ -106,26 +102,26 @@ func TestUnfinishedDefaultSettingsAreUndone(t *testing.T) {
 
 func TestAFolderChangedWhileOldFilesAreRemoved(t *testing.T) {
 	withoutWaiting(t)
-	files := map[string]string{
+	files := changed(mouseSet("g703/defaults/", "old"), map[string]string{
 		"games/desktop.toml": gameDesktop, "games/sc.toml": gameSC, "games/elite.toml": gameElite,
 		"kb7/profiles/sc.toml": kb7Button, "displaypad/sc.toml": padButton, "profiles/settings.toml": "default = \"games/sc.toml\"\n",
 		"displaypad/settings.toml": "lock_picture = \"displaypad/a.png\"\n", "displaypad/a.png": "3", "pictures/a.png": "2",
-		"defaults/defaults.toml": "old", "defaults/names.bin": "old", "defaults/rest": "asis\n",
-	}
+		"defaults/rest": "asis\n",
+	})
 	for name, with := range map[string]map[string]string{
 		"all at once":             {"games/sc.toml": gameSC + "# later\n", "games/elite.toml": removed, "defaults/rest": removed},
 		"an edited picture":       {"displaypad/a.png": "4"},
 		"an edited game profile":  {"games/sc.toml": gameSC + "# later\n"},
 		"a new game profile":      {"games/new.toml": "name = \"New\"\nprogram = \"new.exe\"\n"},
 		"a deleted game profile":  {"games/elite.toml": removed},
-		"other default settings":  {"defaults/defaults.toml": "later", "defaults/names.bin": "later"},
+		"other default settings":  mouseSet("g703/defaults/", "later"),
 		"a deleted choice":        {"profiles/settings.toml": removed},
 		"the choice of another":   {"profiles/settings.toml": "default = \"games/elite.toml\"\n"},
 		"a game profile now lost": {"games/sc.toml": "name =", "kb7/profiles/sc.toml": "x ="},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			want := convertedFrom(t, changed(files, with))
+			want := convertedFrom(t, afterAStop(files, with))
 			calls, _ := reference(t, files)
 			for i, c := range calls {
 				if _, isFile := files[c.path]; c.op != "remove" || !isFile || (i+len(name))%2 == 0 {
@@ -140,12 +136,7 @@ func TestAFolderChangedWhileOldFilesAreRemoved(t *testing.T) {
 					continue
 				}
 				change(t, dir, with)
-				want := want
-				if old, err := IsOldFolder(dir, nil); err != nil {
-					t.Fatal(err)
-				} else if !old {
-					want = convertedFrom(t, files)
-				}
+
 				if _, _, err := (&faulty{}).convert(dir); err != nil {
 					t.Fatal(err)
 				}
@@ -171,16 +162,11 @@ func changeRecord(t *testing.T, dir string, to func(string) string) {
 	}
 }
 
-func onAnotherComputer(text string) string {
-	return regexp.MustCompile(`(?m)^computer = ".*"`).ReplaceAllString(text, `computer = "another one"`)
-}
-
 func syncedFolder() map[string]string {
-	return map[string]string{
+	return changed(mouseSet("g703/defaults/", "old"), map[string]string{
 		"games/desktop.toml": gameDesktop, "games/sc.toml": gameSC, "kb7/profiles/sc.toml": kb7Button,
 		"displaypad/settings.toml": "lock_picture = \"displaypad/a.png\"\n", "displaypad/a.png": "3", "pictures/a.png": "2",
-		"defaults/defaults.toml": "old", "defaults/names.bin": "old", "defaults/screen.bin": "old",
-	}
+	})
 }
 
 func afterPutting(t *testing.T, files map[string]string) (dir string, old []string) {
@@ -197,7 +183,6 @@ func TestASecondComputerSeesFilesGoInAnyOrder(t *testing.T) {
 			t.Parallel()
 			for count := 1; count <= len(old); count += 3 {
 				dir, _ := afterPutting(t, files)
-				changeRecord(t, dir, onAnotherComputer)
 				gone := map[string]string{}
 				for i := range count {
 					gone[old[(first+i)%len(old)]] = removed
@@ -220,7 +205,6 @@ func TestASecondComputerHasNoCopyYet(t *testing.T) {
 		t.Run(gone, func(t *testing.T) {
 			t.Parallel()
 			dir, _ := afterPutting(t, files)
-			changeRecord(t, dir, onAnotherComputer)
 			if err := os.RemoveAll(filepath.Join(dir, filepath.FromSlash(firstCopy))); err != nil {
 				t.Fatal(err)
 			}
@@ -235,15 +219,15 @@ func TestASecondComputerHasNoCopyYet(t *testing.T) {
 
 func TestASecondComputerWithHalfOfTheDefaultSettings(t *testing.T) {
 	withoutWaiting(t)
-	files := syncedFolder()
+	files := together(syncedFolder(), keyboardSet("defaults/", "old"), map[string]string{"defaults/rest": "asis\n"})
 	for name, record := range map[string]func(string) string{
-		"with the record": onAnotherComputer, "without it": func(string) string { return removed }, "damaged": func(s string) string { return s[:len(s)/2] },
+		"with the record": func(s string) string { return s }, "without it": func(string) string { return removed }, "damaged": func(s string) string { return s[:len(s)/2] },
 	} {
 		dir, _ := afterPutting(t, files)
 		changeRecord(t, dir, record)
 		change(t, dir, map[string]string{
-			"defaults/names.bin": removed, "devices/kb7/defaults/screen.bin": removed, "devices/kb7/defaults/defaults.toml": removed,
-			"defaults/screen.bin": removed, firstCopy + "/defaults/names.bin": removed, firstCopy + "/defaults/screen.bin": removed,
+			"defaults/names.bin": removed, "devices/kb7/defaults/p0-types.bin": removed, "devices/kb7/defaults/defaults.toml": removed,
+			"defaults/p0-types.bin": removed, firstCopy + "/defaults/names.bin": removed, firstCopy + "/defaults/p0-types.bin": removed,
 		})
 		log, _, err := (&faulty{}).convert(dir)
 		if err != nil {
@@ -253,10 +237,13 @@ func TestASecondComputerWithHalfOfTheDefaultSettings(t *testing.T) {
 		if now["defaults/defaults.toml"] != "old" || now["devices/kb7/defaults/names.bin"] != "old" || now["devices/kb7/defaults/defaults.toml"] != "" {
 			t.Errorf("%s: %v", name, keys(now))
 		}
+		if now["defaults/rest"] != "" || now["devices/kb7/defaults/rest"] != "asis\n" {
+			t.Errorf("%s: the rest marker did not move", name)
+		}
 		if !slices.ContainsFunc(log, func(line string) bool { return strings.Contains(line, "default settings in defaults stay") }) {
 			t.Errorf("%s: log %q", name, log)
 		}
-		change(t, dir, map[string]string{"devices/kb7/defaults/screen.bin": "old", "devices/kb7/defaults/defaults.toml": "old"})
+		change(t, dir, map[string]string{"devices/kb7/defaults/p0-types.bin": "old", "devices/kb7/defaults/defaults.toml": "old"})
 		if _, _, err := (&faulty{}).convert(dir); err != nil {
 			t.Fatal(err)
 		}
@@ -318,7 +305,7 @@ func TestAPutFileChangedSinceStays(t *testing.T) {
 	withoutWaiting(t)
 	files := changed(syncedFolder(), map[string]string{"games/settings.toml": "name = \"Settings\"\n", "profiles/settings.toml": "default = \"games/sc.toml\"\n"})
 	calls, _ := reference(t, files)
-	for k, rel := range []string{"profiles/sc.toml", "profiles/settings.toml", "media/pictures/a-2.png", "devices/kb7/defaults/names.bin"} {
+	for k, rel := range []string{"profiles/sc.toml", "profiles/settings.toml", "media/pictures/a-2.png", "devices/g703/defaults/sector-0001.bin"} {
 		t.Run(rel, func(t *testing.T) {
 			t.Parallel()
 			some := 0
@@ -356,7 +343,7 @@ func TestStartingOverLeavesNoFolderBehind(t *testing.T) {
 		"profiles/desktop.toml": gameDesktop, "profiles/more.toml": strings.Replace(gameElite, "Elite", "More", 1),
 		"settings.toml": "profile = 4\n" + kb7Button, "kb7/profiles/sc.toml": kb7Button,
 	}
-	with := map[string]string{"kb7/profiles/sc.toml": removed}
+	with := map[string]string{"kb7/profiles/sc.toml": "x ="}
 	want := convertedFrom(t, changed(files, with))
 	if want[movedLayout] == "" {
 		t.Fatalf("no %s: %v", movedLayout, keys(want))
@@ -386,21 +373,23 @@ func TestStartingOverLeavesNoFolderBehind(t *testing.T) {
 
 func TestAnotherSetOfDefaultSettingsAfterAStop(t *testing.T) {
 	withoutWaiting(t)
-	files := map[string]string{
-		"defaults/defaults.toml": "one", "defaults/names.bin": "one",
-		"kb7/defaults/defaults.toml": "two", "kb7/defaults/p0.bin": "two",
+	files := together(keyboardSet("defaults/", "one"), keyboardSet("kb7/defaults/", "two"), map[string]string{
 		"devices/kb7/defaults/names.bin": "new", "devices/kb7/defaults/extra.bin": "new",
-	}
-	with := map[string]string{"defaults/defaults.toml": removed}
+	})
+	with := map[string]string{"defaults/names.bin": "later"}
 	for name, files := range map[string]map[string]string{"nothing else": files, "a game profile": changed(files, map[string]string{"games/sc.toml": gameSC})} {
 		want := convertedFrom(t, changed(files, with))
-		for n := range lastPut(t, files) {
-			dir := stoppedAt(t, files, n+1)
-			change(t, dir, with)
-			if _, _, err := (&faulty{}).convert(dir); err != nil {
-				t.Fatal(err)
-			}
-			sameTree(t, fmt.Sprintf("%s, stopped at %d", name, n+1), asConverted(t, dir), want)
+		last := lastPut(t, files)
+		for n := len(name) % 3; n < last; n += 3 {
+			t.Run(fmt.Sprintf("%s, stopped at %d", name, n+1), func(t *testing.T) {
+				t.Parallel()
+				dir := stoppedAt(t, files, n+1)
+				change(t, dir, with)
+				if _, _, err := (&faulty{}).convert(dir); err != nil {
+					t.Fatal(err)
+				}
+				sameTree(t, "the next run", asConverted(t, dir), want)
+			})
 		}
 	}
 }

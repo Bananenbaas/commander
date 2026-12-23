@@ -266,30 +266,35 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   `backup/changed/before-conversion/`, flushed and read back; put each in its
   new place; and only then remove the old ones, the files that make it an old
   folder last. So every crash leaves a folder that the next start finds and
-  finishes, a failed put is undone, and at every moment one complete set of
-  the default settings is on the disk. Any error ends the start: Commander
+  finishes, a put that fails in the first run is undone, and at every moment
+  one complete set of the default settings is on the disk. Any error ends the start: Commander
   never runs on a folder converted in part. Nothing is removed that is not in
   the copy, a file Commander does not know stays and is named in the log, and
   Commander never removes a copy. Two files that differ are never merged: the
   new place wins, pictures get `-2`, and a set of default settings is taken
-  whole or not at all.
+  whole or not at all. A set is whole when `defaults.Complete` or
+  `mouse.Complete` says so; any other set stays in its old place, named in the
+  log, until a later start finds it whole. `screen.bin` is not in every set, so
+  a set without it counts as whole.
 - **A conversion that stopped** is never decided again. `plan` makes every
   decision once, and `backup/changed/conversion-started.toml`
   (`convertstarted.go`) holds them from before the first file is put until the
   last old file is gone: what goes where, with a checksum of the old file, of
   what is put and of what was there, the rewritten TOML itself, what is refused
   (no new place), the order of removing and the folders it makes. `examine`
-  compares the folder with it. When the old files are unchanged, `carryOn`
-  does what is left. When one was changed, added or deleted, `startOver` puts
-  the removed ones back from the copy, takes back what was put and plans again.
-  A put file with other bytes than were put is never touched, and one whose old
-  file is nowhere else stays.
-  An old file that is gone was removed by the conversion or by the user. After
-  an error the record says how many were removed; after a crash the order says
-  it, and only the file that was next in it can't be told apart: it counts as
-  removed by the conversion. With a record of another computer (a synced
-  folder) every file that is gone does. When no old file is left, the
-  conversion is done.
+  compares the folder with it. An old file that is gone was removed by the
+  conversion: always, after an error and after a crash, on this computer and on
+  another one that shares the folder. So a file the user deleted in between
+  comes back. When no old file was changed or added, `carryOn` does what is
+  left, and a new file that is missing too comes from the copy. When one was,
+  `takeBack` puts the old files that are gone back from the copy, takes back
+  what was put, and the folder is planned again. Nothing leaves the new place
+  while its old file is neither in the old place nor just put back there with
+  the recorded bytes, a put file with other bytes is never touched, and a set of
+  default settings is taken back whole or not at all. The undo of a first run
+  that fails while putting is the same `takeBack`; a later run that fails leaves
+  everything as it is, because another computer may have finished the
+  conversion.
   A record that is missing or damaged (it has a checksum of its own) means a new
   plan for what is left: what is in the new place wins, a picture that is gone
   gets its name from the copy, and a set of default settings of which the new
@@ -297,7 +302,8 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   steps needs the tests that stop it at every step (`TestConvertCrash`,
   `TestConvertFails`, `TestAnOldFolderChangedAfterAStop`,
   `TestAFolderChangedWhileOldFilesAreRemoved`,
-  `TestARefusedGameProfileStaysRefusedAfterAStop`).
+  `TestARefusedGameProfileStaysRefusedAfterAStop`) and the ones with a second
+  computer and with files that arrive late (`convertrules_test.go`).
 - **One writer**: only `screen/internal/store` writes the layouts, game
   files, `settings.toml` (the default profile), `devices/kb7/settings.toml`,
   the files of `devices/displaypad/` and of `backup/`, and the pictures,

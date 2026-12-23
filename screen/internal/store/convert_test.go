@@ -4,6 +4,7 @@ package store
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -151,6 +152,8 @@ func TestIsOldFolder(t *testing.T) {
 		{"DisplayPad", map[string]string{"displaypad/sc.toml": padButton}, true},
 		{"DisplayPad, something else", map[string]string{"displaypad/sc.toml": "x = 1\n"}, false},
 		{"KB7 defaults", map[string]string{"defaults/defaults.toml": "x"}, true},
+		{"KB7 defaults that were replaced", map[string]string{"defaults/replaced-2026-11-29/defaults.toml": "x"}, true},
+		{"KB7 defaults that were replaced, in part", map[string]string{"defaults/replaced-2026-11-29/names.bin": "x"}, false},
 		{"rest", map[string]string{"defaults/rest": "asis\n"}, true},
 		{"changed", map[string]string{"defaults/changed": ""}, true},
 		{"owed", map[string]string{"defaults/owed": "save\n"}, true},
@@ -274,6 +277,11 @@ func TestConversionClashes(t *testing.T) {
 	wasThere := func(from, to string) string {
 		return "configuration folder: " + from + " is not used, " + to + " was there already"
 	}
+	older := together(keyboardSet("defaults/", "old"), map[string]string{"defaults/screen.bin": "old"})
+	var notUsed []string
+	for _, rel := range slices.Sorted(maps.Keys(older)) {
+		notUsed = append(notUsed, wasThere(rel, "devices/kb7/"+rel))
+	}
 	for _, c := range []struct {
 		name  string
 		files map[string]string
@@ -299,15 +307,12 @@ func TestConversionClashes(t *testing.T) {
 			map[string]string{"kept/sc/games/sc.toml": gameSC, "kept/sc/kb7/profiles/sc.toml": kb7Button, "backup/deleted/sc/devices/kb7/profiles/sc.toml": kb7Button},
 			map[string]string{"backup/deleted/sc/profiles/sc.toml": gameSC, "backup/deleted/sc/devices/kb7/profiles/sc.toml": kb7Button}, ""},
 		{"other defaults",
-			map[string]string{"defaults/defaults.toml": "old", "defaults/names.bin": "old", "defaults/screen.bin": "old", "defaults/rest": "asis\n",
-				"devices/kb7/defaults/defaults.toml": "new", "devices/kb7/defaults/names.bin": "new"},
-			map[string]string{"devices/kb7/defaults/defaults.toml": "new", "devices/kb7/defaults/names.bin": "new", "devices/kb7/defaults/rest": "asis\n"},
-			wasThere("defaults/defaults.toml", "devices/kb7/defaults/defaults.toml") + "\n" +
-				wasThere("defaults/names.bin", "devices/kb7/defaults/names.bin") + "\n" + wasThere("defaults/screen.bin", "devices/kb7/defaults/screen.bin")},
+			together(older, keyboardSet("devices/kb7/defaults/", "new"), map[string]string{"defaults/rest": "asis\n"}),
+			together(keyboardSet("devices/kb7/defaults/", "new"), map[string]string{"devices/kb7/defaults/rest": "asis\n"}),
+			strings.Join(notUsed, "\n")},
 		{"unfinished defaults",
-			map[string]string{"g703/defaults/defaults.toml": "old", "g703/defaults/directory.bin": "old",
-				"devices/g703/defaults/directory.bin": "new", "devices/g703/defaults/sector-0001.bin": "new"},
-			map[string]string{"devices/g703/defaults/defaults.toml": "old", "devices/g703/defaults/directory.bin": "old"}, ""},
+			together(mouseSet("g703/defaults/", "old"), unfinishedMouseSet()),
+			mouseSet("devices/g703/defaults/", "old"), ""},
 		{"another file",
 			map[string]string{"kb7/settings.toml": "[screen]\noff_after = 5\n", "devices/kb7/settings.toml": "[screen]\noff_after = 9\n"},
 			map[string]string{"devices/kb7/settings.toml": "[screen]\noff_after = 9\n"},
@@ -514,14 +519,13 @@ func TestAFirstConversionStoppedHalfWayPutsEverything(t *testing.T) {
 }
 
 func TestStoppedConversionGivesTheSameFolder(t *testing.T) {
-	small := map[string]string{
+	small := together(mouseSet("g703/defaults/", "old"), unfinishedMouseSet(), map[string]string{
 		"games/desktop.toml": gameDesktop, "games/bad.toml": "name =", "displaypad/bad.toml": "x =",
 		"displaypad/desktop.toml": "[[button]]\nposition = 0\npicture = \"displaypad/a.png\"\naction = [\"A\"]\n",
 		"displaypad/a.png":        "1", "pictures/a.png": "2", "pictures/a-2.png": "3",
 		"kept/sc/games/sc.toml": gameSC, "kept/sc/kb7/profiles/sc.toml": kb7Button,
-		"defaults/defaults.toml": "old", "defaults/names.bin": "old", "defaults/rest": "asis\n",
-		"devices/kb7/defaults/screen.bin": "unfinished", "devices/kb7/defaults/names.bin": "unfinished",
-	}
+		"defaults/rest": "asis\n",
+	})
 	for _, v := range []struct {
 		name   string
 		files  map[string]string
