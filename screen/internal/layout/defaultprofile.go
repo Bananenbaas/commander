@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"io/fs"
 	"strings"
+
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 )
 
 // ProfilesSettingsFile holds the settings of the game profiles that are not
 // per game profile, relative to the configuration folder with slashes. Today
 // it says which game profile is the default profile.
-const ProfilesSettingsFile = "profiles/settings.toml"
+const ProfilesSettingsFile = paths.SettingsFile
 
 // ProfilesFile is ProfilesSettingsFile as it is written.
 type ProfilesFile struct {
@@ -37,7 +39,7 @@ func DecodeProfilesFile(data []byte) (*ProfilesFile, error) {
 
 // DefaultRel is the value ProfilesFile.Default has for the game file name in
 // games/ (such as "sc.toml").
-func DefaultRel(name string) string { return gamesFolder + "/" + name }
+func DefaultRel(name string) string { return paths.Profiles + "/" + name }
 
 // loadDefaultChoice reads ProfilesSettingsFile and returns the name in games/
 // of the file it names as the default profile, such as "sc.toml"; "" when there
@@ -60,7 +62,7 @@ func loadDefaultChoice(dir string, files map[string][]byte) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", ProfilesSettingsFile, err)
 	}
-	name, ok := strings.CutPrefix(strings.ReplaceAll(f.Default, `\`, "/"), gamesFolder+"/")
+	name, ok := strings.CutPrefix(strings.ReplaceAll(f.Default, `\`, "/"), paths.Profiles+"/")
 	if !ok || name == "" || strings.Contains(name, "/") || !strings.EqualFold(pathExt(name), ".toml") {
 		return "", nil
 	}

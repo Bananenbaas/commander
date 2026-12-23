@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package folder
+
+import "path/filepath"
+
+const (
+	SettingsFile = "profiles/settings.toml"
+	Profiles     = "games"
+	DesktopFile  = Profiles + "/desktop.toml"
+	Pictures     = "pictures"
+	Symbols      = "symbols"
+	Backgrounds  = "backgrounds"
+	Fonts        = "fonts"
+	Plugins      = "plugins"
+	Changed      = "backup"
+	Deleted      = "kept"
+)
+
+type Device string
+
+const (
+	KB7        Device = "kb7"
+	G703       Device = "g703"
+	DisplayPad Device = "displaypad"
+)
+
+func (d Device) Dir() string      { return string(d) }
+func (d Device) Settings() string { return d.Dir() + "/settings.toml" }
+func (d Device) Profiles() string { return d.Dir() + "/profiles" }
+
+func (d Device) Defaults() string {
+	if d == KB7 {
+		return "defaults"
+	}
+	return d.Dir() + "/defaults"
+}
+
+func Path(dir, rel string) string { return filepath.Join(dir, filepath.FromSlash(rel)) }

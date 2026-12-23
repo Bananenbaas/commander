@@ -12,10 +12,11 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
+
+	"github.com/Bananenbaas/commander/screen/internal/folder"
 )
 
 const (
-	dirName     = "defaults"
 	infoFile    = "defaults.toml"
 	restFile    = "rest"
 	changedFile = "changed"
@@ -42,7 +43,7 @@ const (
 // Dir is the folder of the defaults in the configuration folder config. It
 // holds the snapshot, the snapshots that were replaced, the rest marker and
 // the changed marker.
-func Dir(config string) string { return filepath.Join(config, dirName) }
+func Dir(config string) string { return folder.Path(config, folder.KB7.Defaults()) }
 
 // fileInfo is defaults.toml. The time is kept as text, so the file reads
 // taken = "2026-11-29T17:11:05+01:00".

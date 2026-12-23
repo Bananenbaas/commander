@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
@@ -82,7 +83,7 @@ func ImportFont(dir, path string) (string, error) {
 }
 
 // FontFolder is where ImportFont puts font files in the configuration folder.
-const FontFolder = "fonts"
+const FontFolder = paths.Fonts
 
 // copyIn writes data to the folder sub of dir under the cleaned base name
 // of path, with extension ext: reused when a file with the same bytes is

@@ -11,13 +11,14 @@ import (
 	"sort"
 	"strings"
 
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
 // PadFolder is the DisplayPad's folder in the configuration folder: one
 // file of buttons per game profile, named after the game profile's file in
 // games/ (desktop.toml for Desktop), and PadSettings.
-const PadFolder = "displaypad"
+var PadFolder = paths.DisplayPad.Dir()
 
 // PadSettings is the file in PadFolder that holds the DisplayPad's settings
 // that are not per game profile. Should a game profile's file be called the

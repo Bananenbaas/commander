@@ -9,12 +9,13 @@ import (
 	"path/filepath"
 	"strings"
 
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
 // KB7SettingsFile is the file of the KB7's settings that are not per
 // profile, relative to the configuration folder, with slashes.
-const KB7SettingsFile = "kb7/settings.toml"
+var KB7SettingsFile = paths.KB7.Settings()
 
 // KB7ProfilesFolder holds the KB7's settings of each game profile: its
 // buttons and lighting, one file per game profile, named after the game
@@ -22,18 +23,18 @@ const KB7SettingsFile = "kb7/settings.toml"
 // game profile's own file says whether it is on the KB7 and in which
 // profile (its kb7 in [devices]). A file of a game profile that is not on
 // the KB7, or of no game profile, is kept and checked, and not used.
-const KB7ProfilesFolder = "kb7/profiles"
+var KB7ProfilesFolder = paths.KB7.Profiles()
 
 // RewriteFolder is where store prepares the rewrite of a folder whose
 // layouts are in its root into KB7ProfilesFolder. Load reads nothing in it
 // but LeftoversFile.
-const RewriteFolder = "kb7/.rewrite"
+var RewriteFolder = paths.KB7.Dir() + "/.rewrite"
 
 // LeftoversFile lists, one name a line, the layouts in the folder's root
 // that a rewrite moved into KB7ProfilesFolder and has still to move to
 // backup/. Load passes over those; any other file directly in the folder is
 // an error once KB7ProfilesFolder is there.
-const LeftoversFile = RewriteFolder + "/root-layouts.txt"
+var LeftoversFile = RewriteFolder + "/root-layouts.txt"
 
 // KB7FileOf is the KB7 file of game profile g, relative to the folder with
 // slashes: KB7ProfilesFolder and the name of g's file in games/ in lower

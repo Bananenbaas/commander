@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/proto"
@@ -40,7 +41,7 @@ type GameEdit struct {
 const (
 	desktopID    = "desktop"
 	layoutPrefix = "layout:"
-	desktopRel   = "games/desktop.toml"
+	desktopRel   = paths.DesktopFile
 )
 
 // GameFieldError is a refusal of a game profile that concerns one of its
@@ -120,11 +121,11 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 			return "", Result{}, err
 		}
 		for r := range v.files(nil) {
-			if n, ok := strings.CutPrefix(r, "games/"); ok {
+			if n, ok := strings.CutPrefix(r, paths.Profiles+"/"); ok {
 				taken[strings.ToLower(strings.TrimSuffix(n, ".toml"))] = true
 			}
 		}
-		rel = "games/" + unique(slug(name), "-", taken) + ".toml"
+		rel = paths.Profiles + "/" + unique(slug(name), "-", taken) + ".toml"
 	}
 
 	gf := layout.GameFile{Name: name, ShortName: short, Devices: map[string]any{}}
@@ -550,7 +551,7 @@ func findGame(dir, id, base string, o viewOpts) (*gameTarget, error) {
 		inFile = false
 		found := false
 		for _, g := range v.disk.Games {
-			if g.Program == program && !strings.HasPrefix(relOf(g.File), "games/") {
+			if g.Program == program && !strings.HasPrefix(relOf(g.File), paths.Profiles+"/") {
 				found = true
 			}
 		}
@@ -566,19 +567,19 @@ func findGame(dir, id, base string, o viewOpts) (*gameTarget, error) {
 		if !found {
 			return nil, ErrChanged
 		}
-		if !strings.HasPrefix(t.rel, "games/") {
+		if !strings.HasPrefix(t.rel, paths.Profiles+"/") {
 			t.rel = "" // still built from a layout: no migration ran
 		}
 	case id == "":
 		inFile = false
 	default:
 		for _, g := range cfg.Games {
-			if relOf(g.File) == id && strings.HasPrefix(id, "games/") {
+			if relOf(g.File) == id && strings.HasPrefix(id, paths.Profiles+"/") {
 				t.rel, t.oldName = id, g.Name
 			}
 		}
 		if t.rel == "" {
-			if strings.HasPrefix(id, "games/") {
+			if strings.HasPrefix(id, paths.Profiles+"/") {
 				return nil, ErrChanged
 			}
 			return nil, fmt.Errorf("store: unknown game id %q", id)
@@ -612,7 +613,7 @@ func findGame(dir, id, base string, o viewOpts) (*gameTarget, error) {
 
 // clash matches the load errors of two game files with the same name or
 // program.
-var clash = regexp.MustCompile(`^(games/.+?) and (games/.+?) both (use the name|name the program) `)
+var clash = regexp.MustCompile(`^(` + regexp.QuoteMeta(paths.Profiles) + `/.+?) and (` + regexp.QuoteMeta(paths.Profiles) + `/.+?) both (use the name|name the program) `)
 
 // gameRefusal turns a load error of the folder with the game file rel saved
 // into the sentence for the user: a clash names the other game of before
@@ -676,7 +677,7 @@ func commitOne(w *writer, wr Write, res *Result) error {
 	switch {
 	case layout.IsProfileFile(wr.Rel):
 		lossless = profileLossless
-	case strings.HasPrefix(wr.Rel, "games/"):
+	case strings.HasPrefix(wr.Rel, paths.Profiles+"/"):
 		lossless = gameLossless
 	case wr.Rel == layout.KB7SettingsFile:
 		lossless = kb7Lossless

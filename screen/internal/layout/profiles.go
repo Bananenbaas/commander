@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 )
 
 // hasProfilesFolder reports whether the folder keeps the KB7's settings per
@@ -122,7 +124,7 @@ func loadProfiles(dir string, games []Game, desktop *Game, files map[string][]by
 		if g.KB7 == nil {
 			continue
 		}
-		label := gamesFolder + "/" + filepath.Base(g.File)
+		label := paths.Profiles + "/" + filepath.Base(g.File)
 		if prev, ok := slots[*g.KB7]; ok {
 			return nil, fmt.Errorf("%s and %s are both on KB7 profile %d; a KB7 profile belongs to one game profile", prev, label, *g.KB7)
 		}

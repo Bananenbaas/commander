@@ -20,6 +20,7 @@ import (
 	"github.com/BurntSushi/toml"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/light"
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 	"github.com/Bananenbaas/commander/screen/internal/proto"
@@ -287,7 +288,7 @@ func LoadWith(dir string, files map[string][]byte) (*Config, error) {
 		}
 	}
 	if cfg.Desktop == nil && len(cfg.claimed()) == maxProfile+1 {
-		return nil, fmt.Errorf("every profile 0 to %d is the kb7 profile of a game (switch_when_running or games/), so no profile is left for the desktop; free one or add games/desktop.toml", maxProfile)
+		return nil, fmt.Errorf("every profile 0 to %d is the kb7 profile of a game (switch_when_running or %s/), so no profile is left for the desktop; free one or add %s", maxProfile, paths.Profiles, paths.DesktopFile)
 	}
 	cfg.KB7, err = loadKB7(abs, files)
 	if err != nil {

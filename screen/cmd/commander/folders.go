@@ -17,12 +17,12 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/control"
-	"github.com/Bananenbaas/commander/screen/internal/layout"
+	"github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
 )
 
-var mainSettingsFile = filepath.FromSlash(layout.DefaultRel("desktop.toml"))
+var mainSettingsFile = filepath.FromSlash(folder.DesktopFile)
 
 func hasSettings(dir string) (bool, error) {
 	if _, err := os.Stat(dir); err != nil {

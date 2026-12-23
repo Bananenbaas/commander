@@ -11,6 +11,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
@@ -63,17 +64,14 @@ func FitName(name string) string {
 // IsDesktopFile reports whether file (an absolute path) is games/desktop.toml
 // of a configuration folder, the file of Desktop.
 func IsDesktopFile(file string) bool {
-	return strings.EqualFold(filepath.Base(file), desktopGameFile) && filepath.Base(filepath.Dir(file)) == gamesFolder
+	return strings.EqualFold(filepath.Base(file), desktopGameFile) && filepath.Base(filepath.Dir(file)) == paths.Profiles
 }
-
-// gamesFolder is the folder of game profiles inside the configuration folder.
-const gamesFolder = "games"
 
 // KeptFolder holds the game profiles deleted from the window with their
 // files kept: one folder each, with the files at the paths they had in the
 // configuration folder (kept/<id>/games/<file>, kept/<id>/kb7/profiles/<file>,
 // kept/<id>/displaypad/<file>). Load reads nothing in it.
-const KeptFolder = "kept"
+const KeptFolder = paths.Deleted
 
 // maxGameOrder is the highest order a game file may give.
 const maxGameOrder = 1 << 30
@@ -101,7 +99,7 @@ func programKey(s string) string {
 // loadGames reads dir/games, if there is one, and adds a game for every layout
 // program that no game file claims. Errors name the file as games/<file>.toml.
 func loadGames(dir string, profiles []Profile, files map[string][]byte) (games []Game, desktop *Game, err error) {
-	gdir := filepath.Join(dir, gamesFolder)
+	gdir := paths.Path(dir, paths.Profiles)
 	var names []string
 	if fi, serr := os.Stat(gdir); serr == nil && fi.IsDir() {
 		entries, err := os.ReadDir(gdir)
@@ -110,7 +108,7 @@ func loadGames(dir string, profiles []Profile, files map[string][]byte) (games [
 		}
 		for _, e := range entries {
 			if !e.IsDir() && strings.EqualFold(filepath.Ext(e.Name()), ".toml") {
-				if b, ok := files[gamesFolder+"/"+e.Name()]; ok && b == nil {
+				if b, ok := files[paths.Profiles+"/"+e.Name()]; ok && b == nil {
 					continue // removed by the caller
 				}
 				names = append(names, e.Name())
@@ -131,7 +129,7 @@ func loadGames(dir string, profiles []Profile, files map[string][]byte) (games [
 		have[n] = true
 	}
 	for rel, b := range files {
-		if n, ok := strings.CutPrefix(rel, gamesFolder+"/"); ok && b != nil && !strings.Contains(n, "/") && strings.EqualFold(filepath.Ext(n), ".toml") && !have[n] {
+		if n, ok := strings.CutPrefix(rel, paths.Profiles+"/"); ok && b != nil && !strings.Contains(n, "/") && strings.EqualFold(filepath.Ext(n), ".toml") && !have[n] {
 			names = append(names, n)
 		}
 	}
@@ -156,7 +154,7 @@ func loadGames(dir string, profiles []Profile, files map[string][]byte) (games [
 	var all []loaded
 	desktopLabel := ""
 	for _, fn := range names {
-		label := gamesFolder + "/" + fn
+		label := paths.Profiles + "/" + fn
 		data, err := fileBytes(dir, label, files)
 		if err != nil {
 			return nil, nil, err

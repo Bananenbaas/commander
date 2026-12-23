@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
@@ -209,7 +210,7 @@ func changeOf(old, new *layout.Config, games bool) Change {
 // stagedProfiles, stagedGames and stagedReady are the parts of
 // layout.RewriteFolder: the KB7 files and the game files a rewrite will
 // have, and the mark that both are complete.
-const (
+var (
 	stagedProfiles = layout.RewriteFolder + "/profiles"
 	stagedGames    = layout.RewriteFolder + "/games"
 	stagedReady    = layout.RewriteFolder + "/ready"
@@ -459,7 +460,7 @@ func (r *rewrite) readStaged(abs string) (bool, error) {
 	if r.kb7, err = read(stagedProfiles, layout.KB7ProfilesFolder); err != nil {
 		return false, err
 	}
-	if r.games, err = read(stagedGames, "games"); err != nil {
+	if r.games, err = read(stagedGames, paths.Profiles); err != nil {
 		return false, err
 	}
 	if r.roots, err = layout.Leftovers(abs); err != nil {
@@ -601,7 +602,7 @@ func (r *rewrite) plan(abs string, cfg *layout.Config, bySlot map[byte]*layout.F
 		if src.Name != nil && *src.Name != "" && name != *src.Name {
 			gf.ShortName = *src.Name
 		}
-		g := &layout.Game{Name: name, File: filepath.Join(abs, "games", slug+".toml")}
+		g := &layout.Game{Name: name, File: filepath.Join(abs, paths.Profiles, slug+".toml")}
 		if err := gameFile(g, gf); err != nil {
 			return err
 		}
@@ -639,7 +640,7 @@ func readGameFile(abs, path string, pre map[string][]byte) (*layout.GameFile, er
 // the files in games/, layout.KB7ProfilesFolder and layout.PadFolder, so a
 // new game profile takes no file another one left there.
 func takenFiles(abs string, taken map[string]bool) error {
-	for _, sub := range []string{"games", layout.KB7ProfilesFolder, layout.PadFolder} {
+	for _, sub := range []string{paths.Profiles, layout.KB7ProfilesFolder, layout.PadFolder} {
 		entries, err := os.ReadDir(filepath.Join(abs, filepath.FromSlash(sub)))
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err

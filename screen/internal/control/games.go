@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/store"
 )
@@ -21,7 +22,7 @@ const gameChangedText = "This game profile was changed outside Commander since y
 // Game ids as the window uses them (see store.SaveGame).
 const (
 	desktopID    = "desktop"
-	desktopRel   = "games/desktop.toml"
+	desktopRel   = folder.DesktopFile
 	layoutPrefix = "layout:"
 )
 
@@ -38,7 +39,7 @@ func relOf(dir, file string) string {
 // gameID is the id the window names g by: its file in games/, or
 // "layout:<program>" for a game still built from a layout.
 func gameID(cfg *layout.Config, g layout.Game) string {
-	if rel := relOf(cfg.Dir, g.File); strings.HasPrefix(rel, "games/") {
+	if rel := relOf(cfg.Dir, g.File); strings.HasPrefix(rel, folder.Profiles+"/") {
 		return rel
 	}
 	return layoutPrefix + g.Program

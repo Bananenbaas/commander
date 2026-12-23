@@ -13,6 +13,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/g703"
 )
 
@@ -44,7 +45,7 @@ type Info struct {
 // DefaultsDir is the folder of the mouse defaults in the configuration
 // folder config.
 func DefaultsDir(config string) string {
-	return filepath.Join(config, "g703", "defaults")
+	return paths.Path(config, paths.G703.Defaults())
 }
 
 // sectorFile is the name of the file of a profile sector.

@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
@@ -34,7 +35,7 @@ func Migration(cfg *layout.Config, files map[string]*layout.File) ([]Write, erro
 	// Slugs and names already taken: every file and name in games/, and the
 	// Desktop game's.
 	slugs := map[string]bool{"desktop": true}
-	gamesDir := filepath.Join(cfg.Dir, "games")
+	gamesDir := paths.Path(cfg.Dir, paths.Profiles)
 	used := map[string]bool{"desktop": true}
 	for _, g := range cfg.Games {
 		if filepath.Dir(g.File) == gamesDir {
@@ -52,7 +53,7 @@ func Migration(cfg *layout.Config, files map[string]*layout.File) ([]Write, erro
 		if err != nil {
 			return nil, err
 		}
-		writes = append(writes, Write{Rel: "games/desktop.toml", Data: data})
+		writes = append(writes, Write{Rel: paths.DesktopFile, Data: data})
 	}
 	for _, p := range programs {
 		rel, err := filepath.Rel(cfg.Dir, p.File)
@@ -78,7 +79,7 @@ func Migration(cfg *layout.Config, files map[string]*layout.File) ([]Write, erro
 		if data, err = g.Encode(); err != nil {
 			return nil, err
 		}
-		writes = append(writes, Write{Rel: "games/" + slug + ".toml", Data: data})
+		writes = append(writes, Write{Rel: paths.Profiles + "/" + slug + ".toml", Data: data})
 	}
 	return writes, nil
 }

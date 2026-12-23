@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
@@ -154,7 +155,7 @@ func (v *view) newProfileGame(name string, data []byte) (byte, Result, error) {
 		}
 	}
 	name = unique(name, " ", names)
-	rel := "games/" + unique(slug(name), "-", slugs) + ".toml"
+	rel := paths.Profiles + "/" + unique(slug(name), "-", slugs) + ".toml"
 	gd, err := (&layout.GameFile{Name: name, Order: int64(order + 1), Devices: map[string]any{"kb7": int64(free)}}).Encode()
 	if err != nil {
 		return 0, Result{}, err

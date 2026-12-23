@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 )
 
 // Version is the first 16 hex digits of the SHA-256 of data.
@@ -87,13 +88,13 @@ func (w *writer) backup(rel string, lossless func([]byte) bool) (string, error) 
 	}
 	base := strings.ReplaceAll(strings.TrimSuffix(rel, path.Ext(rel)), "/", "-")
 	stamp := w.now().Format("20060102-150405")
-	if err := os.MkdirAll(w.abs("backup"), 0o755); err != nil {
+	if err := os.MkdirAll(w.abs(paths.Changed), 0o755); err != nil {
 		return "", err
 	}
 	for n := 1; ; n++ {
-		name := fmt.Sprintf("backup/%s-%s.toml", base, stamp)
+		name := fmt.Sprintf("%s/%s-%s.toml", paths.Changed, base, stamp)
 		if n > 1 {
-			name = fmt.Sprintf("backup/%s-%s-%d.toml", base, stamp, n)
+			name = fmt.Sprintf("%s/%s-%s-%d.toml", paths.Changed, base, stamp, n)
 		}
 		f, err := os.OpenFile(w.abs(name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 		if errors.Is(err, os.ErrExist) {

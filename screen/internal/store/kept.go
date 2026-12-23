@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
@@ -191,7 +192,7 @@ func validKeptID(id string) bool {
 // keptGame finds the game file of the kept game profile id: the one file
 // of kept/<id>/games/. ok is false when there is none, or more than one.
 func keptGame(abs, id string) (rel string, data []byte, ok bool, err error) {
-	dir := filepath.Join(abs, layout.KeptFolder, id, "games")
+	dir := filepath.Join(abs, layout.KeptFolder, id, paths.Profiles)
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil, false, nil
@@ -206,7 +207,7 @@ func keptGame(abs, id string) (rel string, data []byte, ok bool, err error) {
 		if rel != "" {
 			return "", nil, false, nil
 		}
-		rel = "games/" + e.Name()
+		rel = paths.Profiles + "/" + e.Name()
 	}
 	if rel == "" {
 		return "", nil, false, nil
@@ -331,7 +332,7 @@ func LoadKept(dir, id string, noLayout bool) (file string, r Result, err error) 
 		return fileThere(v.abs, rel) || existsFold(v.abs, rel)
 	}
 	free := func(s string) bool {
-		if strings.EqualFold(s, "desktop") || there("games/"+s+".toml") {
+		if strings.EqualFold(s, "desktop") || there(paths.Profiles+"/"+s+".toml") {
 			return false
 		}
 		if hasKB7 && there(layout.KB7ProfilesFolder+"/"+strings.ToLower(s)+".toml") {
@@ -351,7 +352,7 @@ func LoadKept(dir, id string, noLayout bool) (file string, r Result, err error) 
 		}
 		stem = unique(slug(stem), "-", taken)
 	}
-	rel := "games/" + stem + ".toml"
+	rel := paths.Profiles + "/" + stem + ".toml"
 	game := &layout.Game{File: filepath.Join(v.abs, filepath.FromSlash(rel))}
 
 	// Its place on the KB7.
