@@ -693,6 +693,7 @@ type item struct {
 	raw   []byte
 	order string
 	lost  bool
+	early bool
 }
 
 type placing struct {
@@ -1389,6 +1390,17 @@ func (p *placing) fit() error {
 	}
 	sort.SliceStable(games, func(i, j int) bool { return order(games[i]) < order(games[j]) })
 	out := map[string]bool{}
+	for rel, b := range p.c.copies {
+		to, ok := newPlace(rel, b)
+		if !ok || path.Dir(to) != paths.Profiles || p.from[fold(rel)] {
+			continue
+		}
+		_, same, err := p.look(to, p.content(rel, b))
+		if err != nil {
+			return err
+		}
+		out[fold(to)] = !same
+	}
 	try := func(unit []*item, why error) (bool, error) {
 		with := map[string][]byte{}
 		for rel, b := range files {
@@ -1415,6 +1427,9 @@ func (p *placing) fit() error {
 			if it.put {
 				it.put = false
 				delete(p.planned, fold(it.to))
+				if path.Dir(it.to) != paths.Profiles {
+					it.early, it.rank, it.order = true, rankTOML, "!"+it.order
+				}
 				p.c.logf("configuration folder: %s is not used, it does not fit beside the game profiles that are there: %v; it is in %s", it.from, why, p.c.into)
 			}
 		}
@@ -1450,7 +1465,12 @@ func (p *placing) fit() error {
 		}
 	}
 	for _, it := range others {
-		if _, err := try([]*item{it}, nil); err != nil {
+		var why error
+		dir, game := fold(path.Dir(it.to)), paths.Profiles+"/"+path.Base(it.to)
+		if (dir == layout.KB7ProfilesFolder || dir == layout.PadProfilesFolder) && out[fold(game)] {
+			why = fmt.Errorf("%s is not used", game)
+		}
+		if _, err := try([]*item{it}, why); err != nil {
 			return err
 		}
 	}
@@ -1479,7 +1499,7 @@ func (p *placing) finish() error {
 	last := -1
 	for i, it := range p.items {
 		it.keep = it.keep || targets[fold(it.from)]
-		if !it.keep && isEvidence(it.from, it.old) {
+		if !it.keep && isEvidence(it.from, it.old) && (last < 0 || !it.early || p.items[last].early) {
 			last = i
 		}
 	}
