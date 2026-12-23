@@ -2,7 +2,7 @@
 
 // Package store is the only code that writes the configuration folder: layout
 // files, game files and pictures. Every write is atomic, and a hand-written
-// file is copied to backup/ before Commander overwrites it.
+// file is copied to backup/changed/ before Commander overwrites it.
 package store
 
 import (
@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 )
 
 // Version is the first 16 hex digits of the SHA-256 of data.
@@ -35,9 +36,11 @@ type Write struct {
 type writer struct {
 	dir string
 	now func() time.Time
-	// writeFile and rename default to os.WriteFile and os.Rename.
+	// writeFile, rename and remove default to writeSynced, os.Rename and
+	// os.Remove.
 	writeFile func(path string, data []byte) error
 	rename    func(from, to string) error
+	remove    func(path string) error
 }
 
 func newWriter(dir string) *writer {
@@ -46,6 +49,7 @@ func newWriter(dir string) *writer {
 		now:       time.Now,
 		writeFile: writeSynced,
 		rename:    os.Rename,
+		remove:    os.Remove,
 	}
 }
 
@@ -69,8 +73,8 @@ func writeSynced(path string, data []byte) error {
 
 func (w *writer) abs(rel string) string { return filepath.Join(w.dir, filepath.FromSlash(rel)) }
 
-// backup copies the file at rel to backup/ when encode(decode(its bytes))
-// differs from its bytes; it returns the backup's path relative to the
+// backup copies the file at rel to backup/changed/ when encode(decode(its
+// bytes)) differs from its bytes; it returns the backup's path relative to the
 // folder, or "" when no backup was needed or the file does not exist.
 // lossless reports, for a file's bytes, whether Commander's encoding of it
 // gives the same bytes.
@@ -87,13 +91,13 @@ func (w *writer) backup(rel string, lossless func([]byte) bool) (string, error) 
 	}
 	base := strings.ReplaceAll(strings.TrimSuffix(rel, path.Ext(rel)), "/", "-")
 	stamp := w.now().Format("20060102-150405")
-	if err := os.MkdirAll(w.abs("backup"), 0o755); err != nil {
+	if err := os.MkdirAll(w.abs(paths.Changed), 0o755); err != nil {
 		return "", err
 	}
 	for n := 1; ; n++ {
-		name := fmt.Sprintf("backup/%s-%s.toml", base, stamp)
+		name := fmt.Sprintf("%s/%s-%s.toml", paths.Changed, base, stamp)
 		if n > 1 {
-			name = fmt.Sprintf("backup/%s-%s-%d.toml", base, stamp, n)
+			name = fmt.Sprintf("%s/%s-%s-%d.toml", paths.Changed, base, stamp, n)
 		}
 		f, err := os.OpenFile(w.abs(name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 		if errors.Is(err, os.ErrExist) {
@@ -116,7 +120,9 @@ func (w *writer) backup(rel string, lossless func([]byte) bool) (string, error) 
 // put writes data to rel atomically (temporary file ".<base>.tmp-*" in the
 // same folder, then rename); it creates the parent folder when needed and
 // removes the temporary file when anything fails.
-func (w *writer) put(rel string, data []byte) error {
+func (w *writer) put(rel string, data []byte) error { return w.putAt(rel, data, time.Time{}) }
+
+func (w *writer) putAt(rel string, data []byte, at time.Time) error {
 	target := w.abs(rel)
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return err
@@ -139,6 +145,11 @@ func (w *writer) put(rel string, data []byte) error {
 	if err := w.writeFile(name, data); err != nil {
 		os.Remove(name)
 		return err
+	}
+	if !at.IsZero() {
+		if err := os.Chtimes(name, at, at); err != nil {
+			appdata.Detailf("configuration folder: the time of %s was not kept: %v", rel, err)
+		}
 	}
 	if err := w.rename(name, target); err != nil {
 		os.Remove(name)

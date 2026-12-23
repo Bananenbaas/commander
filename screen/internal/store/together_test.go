@@ -207,8 +207,8 @@ func TestSaveSidesPutsTheFirstFileBack(t *testing.T) {
 		if data, _ := os.ReadFile(filepath.Join(dir, deskRel)); string(data) != kb7Part(handDesk) {
 			t.Errorf("desktop.toml after the failed save:\n%s", data)
 		}
-		if _, err := os.Stat(filepath.Join(dir, "displaypad", "desktop.toml")); !errors.Is(err, os.ErrNotExist) {
-			t.Errorf("displaypad/desktop.toml: %v, want it not there", err)
+		if _, err := os.Stat(filepath.Join(dir, "devices", "displaypad", "profiles", "desktop.toml")); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("devices/displaypad/profiles/desktop.toml: %v, want it not there", err)
 		}
 	})
 
@@ -224,8 +224,8 @@ func TestSaveSidesPutsTheFirstFileBack(t *testing.T) {
 			t.Fatalf("err = %v, want the write error", err)
 		}
 		for _, name := range []string{"desktop.toml", "sc.toml"} {
-			if _, err := os.Stat(filepath.Join(dir, "displaypad", name)); !errors.Is(err, os.ErrNotExist) {
-				t.Errorf("displaypad/%s: %v, want it not there", name, err)
+			if _, err := os.Stat(filepath.Join(dir, "devices", "displaypad", "profiles", name)); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("devices/displaypad/profiles/%s: %v, want it not there", name, err)
 			}
 		}
 	})

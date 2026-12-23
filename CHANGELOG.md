@@ -122,6 +122,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the system tray menu for the other cases, such as a missing picture put back.
 
 ### Changed
+- The configuration folder has clear subfolders: `profiles/` for the game
+  profiles, `devices/` with one folder per device, `media/` for pictures,
+  symbols, backgrounds and fonts, and `backup/changed/` and `backup/deleted/`
+  for earlier versions of files and deleted game profiles. `settings.toml` in
+  the folder itself names the default profile. Commander converts an existing
+  folder the first time it starts on it, and so do `kb7screen run` and the
+  other `kb7screen` commands that use the folder. Before that it copies every
+  file it moves to `backup/changed/before-conversion/`. Files it does not know
+  stay where they are, and paths in the old form (`symbols/power.png`) keep
+  working. The README says how to go back to an earlier version
+  (`screen/README.md`, "A folder of an earlier version").
 - The Defaults tab is now called Advanced. The DisplayPad has an Advanced tab
   too, and on the G703 and the DisplayPad it shows the vendor's Windows
   service with the button to switch it. On the other tabs the notice about

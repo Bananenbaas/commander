@@ -5,9 +5,10 @@
 // are applied, and so that an error leaves it waiting for a reload instead of
 // ending it.
 //
-// While the folder is at rest (defaults/rest exists, see package defaults) no
-// loop is started and nothing is applied, so nothing opens the keyboard; the
-// requests are still carried out as far as they need no keyboard.
+// While the folder is at rest (devices/kb7/defaults/rest exists, see package
+// defaults) no loop is started and nothing is applied, so nothing opens the
+// keyboard; the requests are still carried out as far as they need no
+// keyboard.
 //
 // While the KB7 is switched off (Options.Off, SwitchOff) there is no loop
 // either, and every request that would load the configuration for the
@@ -37,14 +38,14 @@
 // the folder, and after Swarm II has closed. A keyboard
 // that no longer holds the layout sets State.Changed and nothing else: what
 // is done about it is for the user to ask. Changed is kept in the folder
-// (defaults/changed), so it is set again after a restart.
+// (devices/kb7/defaults/changed), so it is set again after a restart.
 //
 // A save to the keyboard (an Apply) that fails after the configuration
-// loaded sets State.Owed, kept in the folder as well (defaults/owed).
-// Commander then tries it again by itself once the loop reports the
-// keyboard in use: at once for the first try, and later ones only when the
-// last Apply began at least 1, 5 and then 15 minutes before. An Apply that
-// works ends it, and so does the rest.
+// loaded sets State.Owed, kept in the folder as well
+// (devices/kb7/defaults/owed). Commander then tries it again by itself once
+// the loop reports the keyboard in use: at once for the first try, and later
+// ones only when the last Apply began at least 1, 5 and then 15 minutes
+// before. An Apply that works ends it, and so does the rest.
 //
 // While the state is Failed because the configuration could not be loaded,
 // Commander reloads it by itself once the folder was changed, has stayed
@@ -86,6 +87,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
 	"github.com/Bananenbaas/commander/screen/internal/sentence"
+	"github.com/Bananenbaas/commander/screen/internal/store"
 
 	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
@@ -159,9 +161,9 @@ type State struct {
 	// unchanged.", or of work for the defaults. It is set only in the one
 	// State reported when that work has finished.
 	Note string
-	// Rest is set while defaults/rest exists in the folder: Commander
-	// leaves the keyboard alone. It is also set when that marker could not
-	// be read, with Err saying so.
+	// Rest is set while devices/kb7/defaults/rest exists in the folder:
+	// Commander leaves the keyboard alone. It is also set when that marker
+	// could not be read, with Err saying so.
 	Rest bool
 	// RestKind says how the rest began: defaults.RestDefaults (the defaults
 	// were restored), defaults.RestAsIs (the keyboard was kept as it is) or
@@ -199,8 +201,9 @@ type State struct {
 	// Owed is set while a save to the KB7 did not reach it: an Apply asked
 	// for by a save, the tray or Try again failed after the configuration
 	// loaded. Commander does it again by itself once the keyboard answers
-	// (retryOwed). It is kept in the folder (defaults/owed), so it survives
-	// a restart, and it ends with an Apply that works and with the rest.
+	// (retryOwed). It is kept in the folder (devices/kb7/defaults/owed), so it
+	// survives a restart, and it ends with an Apply that works and with the
+	// rest.
 	Owed bool
 	// SaveErr says why the last save to the KB7 failed, as one line without
 	// a lead (in plain words for the device's errors, deviceReason), and
@@ -604,6 +607,14 @@ func New(dir string, o Options) (*Supervisor, error) {
 	if err := locks.take(abs); err != nil {
 		return nil, err
 	}
+	logf := o.Logf
+	if logf == nil {
+		logf = func(string, ...any) {}
+	}
+	if err := store.Convert(abs, logf); err != nil {
+		locks.giveBack()
+		return nil, fmt.Errorf("converting the configuration folder: %w", err)
+	}
 	if err := request.Clear(abs); err != nil {
 		locks.giveBack()
 		return nil, fmt.Errorf("removing a stale request: %w", err)
@@ -612,7 +623,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 
 	s := &Supervisor{
 		dir:       abs,
-		logf:      o.Logf,
+		logf:      logf,
 		onState:   o.OnState,
 		load:      o.Load,
 		loop:      o.Loop,
@@ -631,9 +642,6 @@ func New(dir string, o Options) (*Supervisor, error) {
 		settle:    settleTime,
 	}
 	s.reported = s.state
-	if s.logf == nil {
-		s.logf = func(string, ...any) {}
-	}
 	s.trace = device.NewTrace(s.logf)
 	if s.load == nil {
 		s.load = layout.Load

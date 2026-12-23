@@ -17,10 +17,10 @@ import (
 // button, Star Citizen on 1.
 func profileFolder(t *testing.T, extra map[string]string) string {
 	files := map[string]string{
-		"games/desktop.toml":        "name = \"Desktop\"\n[devices]\nkb7 = 0\n",
-		"games/sc.toml":             "name = \"Star Citizen\"\nprogram = \"sc.exe\"\norder = 1\n[devices]\nkb7 = 1\n",
-		"kb7/profiles/desktop.toml": "[[button]]\npage = 1\nposition = 0\ntitle = \"A\"\naction = [\"A\"]\n",
-		"kb7/profiles/sc.toml":      "",
+		"profiles/desktop.toml":             "name = \"Desktop\"\n[devices]\nkb7 = 0\n",
+		"profiles/sc.toml":                  "name = \"Star Citizen\"\nprogram = \"sc.exe\"\norder = 1\n[devices]\nkb7 = 1\n",
+		"devices/kb7/profiles/desktop.toml": "[[button]]\npage = 1\nposition = 0\ntitle = \"A\"\naction = [\"A\"]\n",
+		"devices/kb7/profiles/sc.toml":      "",
 	}
 	for k, v := range extra {
 		files[k] = v
@@ -38,11 +38,11 @@ func TestDuplicateProfile(t *testing.T) {
 		t.Fatalf("n = %d, result = %+v", n, res)
 	}
 	// The copy belongs to a new game profile without a program.
-	g := gameOf(t, dir, "games/desktop-copy.toml")
+	g := gameOf(t, dir, "profiles/desktop-copy.toml")
 	if g.Name != "Desktop copy" || g.Program != "" || g.Devices["kb7"] != int64(2) {
 		t.Fatalf("game = %+v", g)
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "kb7", "profiles", "desktop-copy.toml"))
+	data, err := os.ReadFile(filepath.Join(dir, "devices", "kb7", "profiles", "desktop-copy.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,8 +85,8 @@ func TestDuplicateProfileRefuses(t *testing.T) {
 func TestDeleteProfile(t *testing.T) {
 	// A KB7 profile of a game profile without a program goes with it.
 	dir := profileFolder(t, map[string]string{
-		"games/spare.toml":        "name = \"Spare\"\norder = 2\n[devices]\nkb7 = 2\n",
-		"kb7/profiles/spare.toml": "",
+		"profiles/spare.toml":             "name = \"Spare\"\norder = 2\n[devices]\nkb7 = 2\n",
+		"devices/kb7/profiles/spare.toml": "",
 	})
 	_, data, err := LayoutFile(dir, 2)
 	if err != nil {
@@ -99,7 +99,7 @@ func TestDeleteProfile(t *testing.T) {
 	if res.Change != Apply || !res.Written || len(res.Backups) != 2 {
 		t.Fatalf("result = %+v", res)
 	}
-	for _, rel := range []string{"games/spare.toml", "kb7/profiles/spare.toml"} {
+	for _, rel := range []string{"profiles/spare.toml", "devices/kb7/profiles/spare.toml"} {
 		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(rel))); !os.IsNotExist(err) {
 			t.Errorf("%s still there (%v)", rel, err)
 		}
@@ -119,7 +119,7 @@ func TestDeleteProfileInUse(t *testing.T) {
 		{nil, 1, "Star Citizen uses this profile; choose another profile there first."},
 		{nil, 0, "Desktop uses this profile; choose another profile there first."},
 		// A renamed Desktop is named by its name.
-		{map[string]string{"games/desktop.toml": "name = \"Home\"\n[devices]\nkb7 = 0\n"}, 0,
+		{map[string]string{"profiles/desktop.toml": "name = \"Home\"\n[devices]\nkb7 = 0\n"}, 0,
 			"Home uses this profile; choose another profile there first."},
 	}
 	for _, c := range cases {
@@ -140,10 +140,10 @@ func TestDeleteProfileInUse(t *testing.T) {
 
 func TestDeleteProfileRefuses(t *testing.T) {
 	dir := folder(t, map[string]string{
-		"games/desktop.toml":        "[devices]\nkb7 = 0\n",
-		"kb7/profiles/desktop.toml": "",
+		"profiles/desktop.toml":             "[devices]\nkb7 = 0\n",
+		"devices/kb7/profiles/desktop.toml": "",
 	})
-	base := fileVersion(t, dir, "kb7/profiles/desktop.toml")
+	base := fileVersion(t, dir, "devices/kb7/profiles/desktop.toml")
 	if _, err := DeleteProfile(dir, 0, "0000000000000000", DeleteOpts{Files: true}); !errors.Is(err, ErrChanged) {
 		t.Errorf("stale base: %v", err)
 	}
@@ -164,7 +164,7 @@ func TestNewProfile(t *testing.T) {
 	if n != 2 || res.Change != Apply || !res.Written {
 		t.Errorf("slot %d, result %+v", n, res)
 	}
-	if g := gameOf(t, dir, "games/profile-3.toml"); g.Name != "Profile 3" || g.Program != "" || g.Devices["kb7"] != int64(2) {
+	if g := gameOf(t, dir, "profiles/profile-3.toml"); g.Name != "Profile 3" || g.Program != "" || g.Devices["kb7"] != int64(2) {
 		t.Errorf("game = %+v", g)
 	}
 	for want := byte(3); want <= 4; want++ {
@@ -196,7 +196,7 @@ func TestNewProfileInAnEmptyFolder(t *testing.T) {
 	if err != nil || len(cfg.Profiles) != 1 || cfg.Profiles[0].Number != 0 || cfg.Desktop == nil {
 		t.Fatalf("after the first profile: %+v, %v", cfg, err)
 	}
-	if !strings.HasSuffix(filepath.ToSlash(cfg.Profiles[0].File), "kb7/profiles/desktop.toml") || len(cfg.Games) != 0 {
+	if !strings.HasSuffix(filepath.ToSlash(cfg.Profiles[0].File), "devices/kb7/profiles/desktop.toml") || len(cfg.Games) != 0 {
 		t.Errorf("profile %+v, games %+v", cfg.Profiles[0], cfg.Games)
 	}
 }
@@ -205,14 +205,14 @@ func TestProfileCallsRewriteFirst(t *testing.T) {
 	// A KB7 profile call on a folder with its layouts in the root rewrites
 	// it first.
 	dir := folder(t, map[string]string{
-		"desk.toml":          "profile = 0\nname = \"Desk\"\n",
-		"games/desktop.toml": "name = \"Desktop\"\n[devices]\nkb7 = 0\n",
+		"desk.toml":             "profile = 0\nname = \"Desk\"\n",
+		"profiles/desktop.toml": "name = \"Desktop\"\n[devices]\nkb7 = 0\n",
 	})
 	n, res, err := NewProfile(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The hand-written files of before are in backup/.
+	// The hand-written files of before are in backup/changed/.
 	if n != 1 || len(res.Backups) != 2 {
 		t.Fatalf("n = %d, result %+v", n, res)
 	}

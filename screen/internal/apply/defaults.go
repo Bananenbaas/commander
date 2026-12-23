@@ -347,8 +347,9 @@ func KeepAsIs(l *ledger.Ledger, dir string, info defaults.Info, read func() (*de
 
 // SaveDefaultsAgain replaces the defaults of dir with the keyboard as it is
 // now. The keyboard is read in full first; the old snapshot is then moved to
-// a folder of its own under defaults/, which kept names (empty when there
-// was none). A read that fails leaves the defaults saved before in place.
+// a folder of its own under devices/kb7/defaults/, which kept names (empty
+// when there was none). A read that fails leaves the defaults saved before in
+// place.
 func SaveDefaultsAgain(kb Keyboard, dir string, info defaults.Info) (kept string, err error) {
 	s, err := ReadDefaults(kb)
 	if err != nil {

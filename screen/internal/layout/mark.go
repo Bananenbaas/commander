@@ -7,15 +7,18 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 )
 
-// FolderMark is a line per TOML file directly in dir, in dir/games, dir/kb7,
-// dir/kb7/profiles and dir/displaypad: its name, size and time of change. Two
-// marks differ when a file was added, removed or written. It only looks at
-// names, sizes and times, so it is cheap enough to take every few seconds.
+// FolderMark is a line per TOML file directly in dir, in dir/profiles, and in
+// dir/devices/kb7, dir/devices/displaypad and their profiles/: its name, size
+// and time of change. Two marks differ when a file was added, removed or
+// written. It only looks at names, sizes and times, so it is cheap enough to
+// take every few seconds.
 func FolderMark(dir string) string {
 	var b strings.Builder
-	for _, sub := range []string{"", "games", "kb7", KB7ProfilesFolder, PadFolder} {
+	for _, sub := range []string{"", paths.Profiles, paths.KB7.Dir(), KB7ProfilesFolder, PadFolder, PadProfilesFolder} {
 		entries, err := os.ReadDir(filepath.Join(dir, sub))
 		if err != nil {
 			continue

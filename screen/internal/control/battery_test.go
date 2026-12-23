@@ -123,7 +123,7 @@ func TestBatteryDevicesKnowTheMouse(t *testing.T) {
 	if got := devicesOf(t, call(t, s, "settings", "")); len(got) != 0 {
 		t.Fatalf("devices before the G703 is known: %+v", got)
 	}
-	if err := os.Mkdir(filepath.Join(d.Dir, "g703"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(d.Dir, "devices", "g703"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	want := []BatteryDevice{{ID: "g703", Name: "G703"}}
@@ -146,7 +146,7 @@ func TestBatteryDevicesKnowTheMouse(t *testing.T) {
 // registry does not know keeps the name it came with.
 func TestBatteryDevicesTakeTheGivenName(t *testing.T) {
 	dir := writeFolder(t)
-	if err := os.Mkdir(filepath.Join(dir, "g703"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "devices", "g703"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	s, reg := mouseModuleService(t, dir, false)

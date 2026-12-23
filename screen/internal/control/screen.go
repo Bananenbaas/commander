@@ -14,9 +14,10 @@ import (
 var saveScreenOffAfter = store.SaveScreenOffAfter
 
 // saveScreen answers the Screen tab's save: the KB7's screen timeout in
-// minutes, 1 to 30, saved in kb7/settings.toml. Commander then reloads, and
-// the loop writes it to the KB7 at its next connect; the state says when
-// the KB7 has it (keyboard.screenOff) or what failed (keyboard.screenFailed).
+// minutes, 1 to 30, saved in devices/kb7/settings.toml. Commander then
+// reloads, and the loop writes it to the KB7 at its next connect; the state
+// says when the KB7 has it (keyboard.screenOff) or what failed
+// (keyboard.screenFailed).
 func (s *Service) saveScreen(args json.RawMessage) (any, error) {
 	var a struct {
 		Minutes *int `json:"minutes"`

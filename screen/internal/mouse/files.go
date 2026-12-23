@@ -13,6 +13,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/g703"
 )
 
@@ -44,7 +45,7 @@ type Info struct {
 // DefaultsDir is the folder of the mouse defaults in the configuration
 // folder config.
 func DefaultsDir(config string) string {
-	return filepath.Join(config, "g703", "defaults")
+	return paths.Path(config, paths.G703.Defaults())
 }
 
 // sectorFile is the name of the file of a profile sector.
@@ -58,6 +59,14 @@ type fileInfo struct {
 	Version string `toml:"version"`
 	Source  string `toml:"source"`
 	Sectors []int  `toml:"sectors"`
+}
+
+func Complete(info []byte, has func(name string) bool) bool {
+	var fi fileInfo
+	if toml.Unmarshal(info, &fi) != nil || len(fi.Sectors) == 0 || !has(infoFile) || !has(directoryFile) {
+		return false
+	}
+	return !slices.ContainsFunc(fi.Sectors, func(n int) bool { return n <= 0 || n > 0xffff || !has(sectorFile(uint16(n))) })
 }
 
 // put writes data to name in dir atomically: a temporary file

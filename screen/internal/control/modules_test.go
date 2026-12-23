@@ -100,7 +100,7 @@ func TestPadModuleOffIsNoDisplayPad(t *testing.T) {
 		g.call("deviceProfile", `{"device":"displaypad","profile":"desktop"}`)
 		g.call("saveDeviceProfile", `{"device":"displaypad","profile":"desktop","version":"","buttons":[]}`)
 		g.call("saveDisplayPad", `{"brightness":40,"lockPicture":""}`)
-		g.call("gameProfile", `{"id":"games/sc.toml"}`)
+		g.call("gameProfile", `{"id":"profiles/sc.toml"}`)
 		g.call("gameProfile", `{"id":""}`)
 		g.call("placeButton", `{"mode":"copy","device":"kb7","profile":0,"page":1,"position":0,"source":[{"page":1,"position":0,"title":"A","steps":[]}],"to":{"device":"displaypad","profile":"desktop"}}`)
 		g.call("saveDeviceProfiles", `{"sides":[{"device":"displaypad","profile":"desktop","version":"","buttons":[]}]}`)
@@ -255,10 +255,10 @@ func TestRenameDevice(t *testing.T) {
 }
 
 // TestGameSaveKeepsThePadFiles: a game profile saved while the
-// DisplayPad's module is off leaves displaypad/ as it is.
+// DisplayPad's module is off leaves devices/displaypad/ as it is.
 func TestGameSaveKeepsThePadFiles(t *testing.T) {
 	dir := writeFolder(t)
-	padDir := filepath.Join(dir, "displaypad")
+	padDir := filepath.Join(dir, "devices", "displaypad", "profiles")
 	if err := os.MkdirAll(padDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -269,13 +269,13 @@ func TestGameSaveKeepsThePadFiles(t *testing.T) {
 	}
 	s, _, _ := moduleService(t, dir, true)
 	m := call(t, s, "saveGameProfile", argsOf(t, map[string]any{
-		"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml"),
+		"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml"),
 		"name": "Star Citizen 2", "program": "StarCitizen.exe", "kb7": 2,
 	}))
 	if m["ok"] != true {
 		t.Fatalf("save: %v", m)
 	}
 	if got, err := os.ReadFile(file); err != nil || string(got) != string(body) {
-		t.Fatalf("displaypad/sc.toml after the save: %q, %v", got, err)
+		t.Fatalf("devices/displaypad/profiles/sc.toml after the save: %q, %v", got, err)
 	}
 }

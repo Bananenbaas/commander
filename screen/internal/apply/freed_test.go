@@ -21,12 +21,12 @@ func TestFreedPlacesInAFolder(t *testing.T) {
 	dir := t.TempDir()
 	button := "[[button]]\npage = 1\nposition = 3\ntitle = \"Mail\"\naction = [\"M\"]\n"
 	files := map[string]string{
-		"games/desktop.toml":        "name = \"Desktop\"\n[devices]\nkb7 = 0\n",
-		"games/sc.toml":             "name = \"SC\"\nprogram = \"StarCitizen.exe\"\norder = 1\n[devices]\nkb7 = 1\n",
-		"games/dayz.toml":           "name = \"DayZ\"\nprogram = \"DayZ.exe\"\norder = 2\n[devices]\nkb7 = 2\n",
-		"kb7/profiles/desktop.toml": button,
-		"kb7/profiles/sc.toml":      button,
-		"kb7/profiles/dayz.toml":    button,
+		"profiles/desktop.toml":             "name = \"Desktop\"\n[devices]\nkb7 = 0\n",
+		"profiles/sc.toml":                  "name = \"SC\"\nprogram = \"StarCitizen.exe\"\norder = 1\n[devices]\nkb7 = 1\n",
+		"profiles/dayz.toml":                "name = \"DayZ\"\nprogram = \"DayZ.exe\"\norder = 2\n[devices]\nkb7 = 2\n",
+		"devices/kb7/profiles/desktop.toml": button,
+		"devices/kb7/profiles/sc.toml":      button,
+		"devices/kb7/profiles/dayz.toml":    button,
 	}
 	for rel, data := range files {
 		path := filepath.Join(dir, filepath.FromSlash(rel))
@@ -69,7 +69,7 @@ func TestFreedPlacesInAFolder(t *testing.T) {
 		t.Fatalf("names %q", got)
 	}
 
-	res, err := store.DeleteGame(dir, "games/dayz.toml", version("games/dayz.toml"), store.DeleteOpts{})
+	res, err := store.DeleteGame(dir, "profiles/dayz.toml", version("profiles/dayz.toml"), store.DeleteOpts{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestFreedPlacesInAFolder(t *testing.T) {
 		t.Errorf("Restored = %v after the delete", rep.Restored)
 	}
 
-	_, res, err = store.SaveGame(dir, "games/sc.toml", version("games/sc.toml"), store.GameEdit{Name: "SC", Program: "StarCitizen.exe"})
+	_, res, err = store.SaveGame(dir, "profiles/sc.toml", version("profiles/sc.toml"), store.GameEdit{Name: "SC", Program: "StarCitizen.exe"})
 	if err != nil {
 		t.Fatal(err)
 	}

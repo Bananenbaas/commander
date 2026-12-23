@@ -217,7 +217,7 @@ func TestSwitchGameStepToUnknownChangesNothing(t *testing.T) {
 // back to Desktop while the KB7 stayed on the game profile's place.
 func TestRenamedGameProfileStaysActive(t *testing.T) {
 	test(t, func(h *harness) {
-		file := filepath.Join("cfg", "games", "starcitizens.toml")
+		file := filepath.Join("cfg", "profiles", "starcitizens.toml")
 		named := func(name string) *layout.Config {
 			cfg := testConfig()
 			for i := range cfg.Games {
@@ -248,7 +248,7 @@ func TestRenamedGameProfileStaysActive(t *testing.T) {
 // rename after it keeps the game profile active.
 func TestSwitchGameStepFollowsARename(t *testing.T) {
 	test(t, func(h *harness) {
-		file := filepath.Join("cfg", "games", "game.toml")
+		file := filepath.Join("cfg", "profiles", "game.toml")
 		cfg := switchConfig()
 		for i := range cfg.Games {
 			if cfg.Games[i].Program == game {

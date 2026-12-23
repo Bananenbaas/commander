@@ -60,7 +60,7 @@ func TestSaveThenLoadDefaults(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if DefaultsDir(dir) != filepath.Join(dir, "g703", "defaults") {
+	if DefaultsDir(dir) != filepath.Join(dir, "devices", "g703", "defaults") {
 		t.Errorf("DefaultsDir %s", DefaultsDir(dir))
 	}
 	toml, _ := os.ReadFile(filepath.Join(DefaultsDir(dir), "defaults.toml"))
@@ -131,7 +131,7 @@ func TestSaveDefaultsRefusesWhatCannotBeLoaded(t *testing.T) {
 		if err := SaveDefaults(dir, c.s, c.info); err == nil {
 			t.Errorf("%s: saved", name)
 		}
-		if _, err := os.Stat(filepath.Join(dir, "g703")); !errors.Is(err, os.ErrNotExist) {
+		if _, err := os.Stat(filepath.Join(dir, "devices", "g703")); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("%s: something was written", name)
 		}
 	}
@@ -337,5 +337,26 @@ func TestDefaultsTomlIsCreatedExclusively(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(DefaultsDir(dir), "defaults.toml")); string(b) != "taken = \"x\"\n" {
 		t.Fatal("the first writer's defaults.toml was replaced")
+	}
+}
+
+func TestComplete(t *testing.T) {
+	const list = "sectors = [1, 18]\n"
+	files := []string{infoFile, directoryFile, "sector-0001.bin", "sector-0012.bin"}
+	without := func(missing string) func(string) bool {
+		return func(name string) bool { return name != missing && slices.Contains(files, name) }
+	}
+	if !Complete([]byte(list), without("")) {
+		t.Error("every file is there, and it is not complete")
+	}
+	for _, name := range files {
+		if Complete([]byte(list), without(name)) {
+			t.Errorf("complete without %s", name)
+		}
+	}
+	for _, info := range []string{"", "sectors = []\n", "sectors =", "sectors = [0]\n", "sectors = [65537]\n"} {
+		if Complete([]byte(info), func(string) bool { return true }) {
+			t.Errorf("complete with %q", info)
+		}
 	}
 }

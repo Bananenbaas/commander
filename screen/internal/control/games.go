@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/store"
 )
@@ -21,7 +22,7 @@ const gameChangedText = "This game profile was changed outside Commander since y
 // Game ids as the window uses them (see store.SaveGame).
 const (
 	desktopID    = "desktop"
-	desktopRel   = "games/desktop.toml"
+	desktopRel   = folder.DesktopFile
 	layoutPrefix = "layout:"
 )
 
@@ -35,10 +36,10 @@ func relOf(dir, file string) string {
 	return filepath.ToSlash(r)
 }
 
-// gameID is the id the window names g by: its file in games/, or
+// gameID is the id the window names g by: its file in profiles/, or
 // "layout:<program>" for a game still built from a layout.
 func gameID(cfg *layout.Config, g layout.Game) string {
-	if rel := relOf(cfg.Dir, g.File); strings.HasPrefix(rel, "games/") {
+	if rel := relOf(cfg.Dir, g.File); strings.HasPrefix(rel, folder.Profiles+"/") {
 		return rel
 	}
 	return layoutPrefix + g.Program
@@ -67,7 +68,7 @@ type gameProfileOut struct {
 	// profile other than the default profile is active: padOwn, padDesktop
 	// (the default profile's), or padDesktopNone when the default profile has none
 	// either. Left out for the default profile, without a DisplayPad loop, and
-	// when displaypad/ cannot be read.
+	// when devices/displaypad/ cannot be read.
 	DisplayPad string `json:"displaypad,omitempty"`
 	// Places are the devices in the window that hold game profiles, each on
 	// a place of its own (module.Info.Places), for the rows of "What each
@@ -149,7 +150,7 @@ func (s *Service) padShows(cfg *layout.Config, g *layout.Game) string {
 }
 
 // isDefault reports whether the window's id names the default profile of cfg:
-// "desktop", or the default profile's file (games/desktop.toml in a folder
+// "desktop", or the default profile's file (profiles/desktop.toml in a folder
 // without a default profile's file).
 func isDefault(cfg *layout.Config, id string) bool {
 	if id == desktopID {

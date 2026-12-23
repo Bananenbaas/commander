@@ -281,7 +281,7 @@ type layoutFile struct {
 	file *layout.File
 }
 
-// readLayouts reads every *.toml file directly in dir, as Load does.
+// readLayouts reads every layout directly in dir, as Load does.
 func readLayouts(dir string) ([]layoutFile, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -289,7 +289,7 @@ func readLayouts(dir string) ([]layoutFile, error) {
 	}
 	var out []layoutFile
 	for _, e := range entries {
-		if e.IsDir() || !strings.EqualFold(filepath.Ext(e.Name()), ".toml") {
+		if e.IsDir() || !layout.IsRootLayout(e.Name()) {
 			continue
 		}
 		data, err := os.ReadFile(filepath.Join(dir, e.Name()))
@@ -409,7 +409,7 @@ func profileLossless(data []byte) bool {
 	return err == nil && string(out) == string(data)
 }
 
-// gameLossless is layoutLossless for a file of games/.
+// gameLossless is layoutLossless for a file of profiles/.
 func gameLossless(data []byte) bool {
 	g, err := layout.DecodeGameFile(data)
 	if err != nil {

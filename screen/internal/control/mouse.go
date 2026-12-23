@@ -8,10 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/battery"
+	"github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/g703"
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 	"github.com/Bananenbaas/commander/screen/internal/module"
@@ -442,7 +442,7 @@ func (s *Service) noteMouse(found bool) {
 func (s *Service) mouseEntry() deviceInfo {
 	known := s.mouseConnected || s.mouseSeen
 	if !known {
-		if fi, err := os.Stat(filepath.Join(s.d.Dir, mouse.ID)); err == nil && fi.IsDir() {
+		if fi, err := os.Stat(folder.Path(s.d.Dir, folder.G703.Dir())); err == nil && fi.IsDir() {
 			known = true
 		}
 	}

@@ -26,11 +26,12 @@ import (
 	"github.com/BurntSushi/toml"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
+	"github.com/Bananenbaas/commander/screen/internal/folder"
 )
 
 // Folder is the folder of the plugins in the configuration folder: one
 // folder per plugin, whose name is the plugin's id.
-const Folder = "plugins"
+const Folder = folder.Plugins
 
 // ManifestFile is the file in a plugin's folder that says what to start.
 const ManifestFile = "plugin.toml"

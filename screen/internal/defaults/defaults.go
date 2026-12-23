@@ -4,7 +4,8 @@
 // profile's button, type and lighting tables and the screen settings as the
 // keyboard held them before Commander first wrote to it. It knows the factory tables, tells
 // factory defaults from ones that were found, keeps the snapshot in
-// defaults/ in the configuration folder and keeps the three markers there:
+// devices/kb7/defaults/ in the configuration folder and keeps the three
+// markers there:
 //
 //   - rest says that Commander leaves the keyboard alone. "Rest" is the
 //     code's name for that state and is never shown: the words a user
@@ -28,6 +29,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/proto"
@@ -74,11 +76,12 @@ var ErrNone = errors.New("defaults: no snapshot")
 //go:embed factory
 var factoryFS embed.FS
 
-// The files of a snapshot, in the factory folder and in defaults/ alike.
+// The files of a snapshot, in the factory folder and in devices/kb7/defaults/
+// alike.
 const namesFile = "names.bin"
 
-// screenFile holds Snapshot.Screen. It is in defaults/ only, and only in a
-// snapshot taken since Commander reads the screen settings.
+// screenFile holds Snapshot.Screen. It is in devices/kb7/defaults/ only, and
+// only in a snapshot taken since Commander reads the screen settings.
 const screenFile = "screen.bin"
 
 func buttonsFile(p int) string { return fmt.Sprintf("p%d-buttons.bin", p) }
@@ -97,6 +100,10 @@ func fileNames() []string {
 // allFiles lists every file a snapshot can have: the sixteen table files
 // and screen.bin.
 func allFiles() []string { return append(fileNames(), screenFile) }
+
+func Complete(has func(name string) bool) bool {
+	return !slices.ContainsFunc(append(fileNames(), infoFile), func(name string) bool { return !has(name) })
+}
 
 // load reads a snapshot from the sixteen files of fsys, and screen.bin when
 // it is there. Every file must parse, which checks its length and sum, and

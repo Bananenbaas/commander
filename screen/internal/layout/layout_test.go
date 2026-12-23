@@ -158,11 +158,11 @@ profile = 0
 [[button]]
 page = 1
 position = 1
-symbol = "symbols/x.png"
+symbol = "media/symbols/x.png"
 action = ["A"]
 `})
-	os.Mkdir(filepath.Join(dir, "symbols"), 0o755)
-	write(t, dir, "symbols/x.png", "x")
+	os.MkdirAll(filepath.Join(dir, "media", "symbols"), 0o755)
+	write(t, dir, "media/symbols/x.png", "x")
 	c, err := Load(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -664,9 +664,9 @@ func TestBuildLight(t *testing.T) {
 	}
 }
 
-// The defaults of the keyboard lives in defaults/ of the configuration
-// folder, with a defaults.toml of its own. Load reads the layout files next
-// to it and nothing below it.
+// The defaults of the keyboard lives in devices/kb7/defaults/ of the
+// configuration folder, with a defaults.toml of its own. Load reads the layout
+// files next to it and nothing below it.
 func TestLoadLeavesTheDefaultsFolderAlone(t *testing.T) {
 	dir := folder(t, map[string]string{"desktop.toml": desktopTOML, "sc.toml": scTOML})
 	want, err := Load(dir)

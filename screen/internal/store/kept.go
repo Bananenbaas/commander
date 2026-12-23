@@ -12,19 +12,21 @@ import (
 	"strings"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
 // Deleting a game profile without its files keeps them: they move into a
 // folder of their own in layout.KeptFolder, at the paths they had in the
-// configuration folder (kept/<id>/games/sc.toml, kept/<id>/kb7/profiles/sc.toml,
-// kept/<id>/displaypad/sc.toml). Loading reads nothing there; New lists the
-// kept game profiles and LoadKept puts one back.
+// configuration folder (backup/deleted/<id>/profiles/sc.toml,
+// backup/deleted/<id>/devices/kb7/profiles/sc.toml,
+// backup/deleted/<id>/devices/displaypad/profiles/sc.toml). Loading reads
+// nothing there; New lists the kept game profiles and LoadKept puts one back.
 
 // DeleteOpts says what a delete of a game profile does with its files.
 type DeleteOpts struct {
-	// Files: the files are deleted from the disk as well (moved to backup/
-	// as a delete always did). Without it they are kept in
+	// Files: the files are deleted from the disk as well (moved to
+	// backup/changed/ as a delete always did). Without it they are kept in
 	// layout.KeptFolder.
 	Files bool
 	// NoLayout: the KB7 is switched off or was never seen. Its file stays
@@ -52,8 +54,7 @@ type gameFiles struct {
 // filesOf works out the files of game profile g (its game file rel) in view
 // v that a delete moves, after the writes that come first: its KB7 file
 // unless o.NoLayout or the folder is not kept per game profile, and its
-// DisplayPad file unless o.NoPad. Files that are not there are left out, and
-// so is displaypad/settings.toml, which holds the DisplayPad's own settings.
+// DisplayPad file unless o.NoPad. Files that are not there are left out.
 func filesOf(v *view, rel string, g *layout.Game, o DeleteOpts) (gameFiles, error) {
 	f := gameFiles{game: rel}
 	if !o.NoLayout && !v.cfg.Legacy {
@@ -66,14 +67,14 @@ func filesOf(v *view, rel string, g *layout.Game, o DeleteOpts) (gameFiles, erro
 	}
 	if !o.NoPad {
 		name := layout.PadFileOf(g)
-		if !strings.EqualFold(name, layout.PadSettings) && !strings.EqualFold(name, layout.PadFileOf(v.cfg.Desktop)) {
-			entries, err := os.ReadDir(filepath.Join(v.abs, layout.PadFolder))
+		if !strings.EqualFold(name, layout.PadFileOf(v.cfg.Desktop)) {
+			entries, err := os.ReadDir(filepath.Join(v.abs, layout.PadProfilesFolder))
 			if err != nil && !errors.Is(err, fs.ErrNotExist) {
 				return f, err
 			}
 			for _, e := range entries {
 				if !e.IsDir() && strings.EqualFold(e.Name(), name) {
-					f.pad = layout.PadFolder + "/" + e.Name()
+					f.pad = layout.PadProfilesFolder + "/" + e.Name()
 				}
 			}
 		}
@@ -82,8 +83,8 @@ func filesOf(v *view, rel string, g *layout.Game, o DeleteOpts) (gameFiles, erro
 }
 
 // removeGame deletes the files of a game profile, after the writes that
-// come first are on the disk. With o.Files they go to backup/: the game
-// file only when it is hand-written (gameBackup) or always (!gameBackup),
+// come first are on the disk. With o.Files they go to backup/changed/: the
+// game file only when it is hand-written (gameBackup) or always (!gameBackup),
 // its KB7 file and its DisplayPad file always. Without it they move into a
 // new folder of layout.KeptFolder.
 func removeGame(abs string, f gameFiles, o DeleteOpts, gameBackup bool, res *Result) error {
@@ -189,9 +190,10 @@ func validKeptID(id string) bool {
 }
 
 // keptGame finds the game file of the kept game profile id: the one file
-// of kept/<id>/games/. ok is false when there is none, or more than one.
+// of backup/deleted/<id>/profiles/. ok is false when there is none, or more
+// than one.
 func keptGame(abs, id string) (rel string, data []byte, ok bool, err error) {
-	dir := filepath.Join(abs, layout.KeptFolder, id, "games")
+	dir := filepath.Join(abs, layout.KeptFolder, id, paths.Profiles)
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil, false, nil
@@ -206,7 +208,7 @@ func keptGame(abs, id string) (rel string, data []byte, ok bool, err error) {
 		if rel != "" {
 			return "", nil, false, nil
 		}
-		rel = "games/" + e.Name()
+		rel = paths.Profiles + "/" + e.Name()
 	}
 	if rel == "" {
 		return "", nil, false, nil
@@ -267,19 +269,19 @@ func ListKept(dir string) ([]Kept, error) {
 // not rewritten into settings per game profile, and a game profile on the
 // KB7 without a KB7 file of its own gets none. Every file the kept folder
 // holds goes back, the DisplayPad's also while the DisplayPad is switched
-// off: it is put back as it was, and no file of displaypad/ that is there
+// off: it is put back as it was, and no file of devices/displaypad/ that is there
 // changes.
 //
 // Its files go back under the name they had, or under a new one (as a new
-// game profile gets) when a file of that name is in games/, or in
-// kb7/profiles/ or displaypad/ while the kept folder holds such a file too;
-// games/desktop.toml is never given back. On the KB7 it gets the profile
-// it had when that is free, else the lowest free one, else it is not on
-// the KB7 (in a folder whose layouts are still in its root: the profile it
-// had when that is free, else none). A name or a program that another game
-// profile has now is refused as a save refuses it. The KB7 file and the
-// DisplayPad file are written first and the game file after them, then the
-// kept folder goes; nothing is written unless the folder with every file
+// game profile gets) when a file of that name is in profiles/, or in
+// devices/kb7/profiles/ or devices/displaypad/profiles/ while the kept folder
+// holds such a file too; profiles/desktop.toml is never given back. On the KB7
+// it gets the profile it had when that is free, else the lowest free one, else
+// it is not on the KB7 (in a folder whose layouts are still in its root: the
+// profile it had when that is free, else none). A name or a program that
+// another game profile has now is refused as a save refuses it. The KB7 file
+// and the DisplayPad file are written first and the game file after them, then
+// the kept folder goes; nothing is written unless the folder with every file
 // loads.
 func LoadKept(dir, id string, noLayout bool) (file string, r Result, err error) {
 	if !validKeptID(id) {
@@ -310,10 +312,10 @@ func LoadKept(dir, id string, noLayout bool) (file string, r Result, err error) 
 	keptKB7 := layout.KB7FileOf(&layout.Game{File: filepath.Join(v.abs, filepath.FromSlash(keptRel))})
 	hasKB7 := fileThere(v.abs, from+keptKB7)
 	keptPad := ""
-	if entries, err := os.ReadDir(filepath.Join(v.abs, filepath.FromSlash(from+layout.PadFolder))); err == nil {
+	if entries, err := os.ReadDir(filepath.Join(v.abs, filepath.FromSlash(from+layout.PadProfilesFolder))); err == nil {
 		for _, e := range entries {
 			if !e.IsDir() && strings.EqualFold(filepath.Ext(e.Name()), ".toml") {
-				keptPad = layout.PadFolder + "/" + e.Name()
+				keptPad = layout.PadProfilesFolder + "/" + e.Name()
 			}
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
@@ -331,13 +333,13 @@ func LoadKept(dir, id string, noLayout bool) (file string, r Result, err error) 
 		return fileThere(v.abs, rel) || existsFold(v.abs, rel)
 	}
 	free := func(s string) bool {
-		if strings.EqualFold(s, "desktop") || there("games/"+s+".toml") {
+		if strings.EqualFold(s, "desktop") || there(paths.Profiles+"/"+s+".toml") {
 			return false
 		}
 		if hasKB7 && there(layout.KB7ProfilesFolder+"/"+strings.ToLower(s)+".toml") {
 			return false
 		}
-		return keptPad == "" || !there(layout.PadFolder+"/"+strings.ToLower(s)+".toml")
+		return keptPad == "" || !there(layout.PadProfilesFolder+"/"+strings.ToLower(s)+".toml")
 	}
 	if !free(stem) {
 		taken := map[string]bool{"desktop": true}
@@ -351,7 +353,7 @@ func LoadKept(dir, id string, noLayout bool) (file string, r Result, err error) 
 		}
 		stem = unique(slug(stem), "-", taken)
 	}
-	rel := "games/" + stem + ".toml"
+	rel := paths.Profiles + "/" + stem + ".toml"
 	game := &layout.Game{File: filepath.Join(v.abs, filepath.FromSlash(rel))}
 
 	// Its place on the KB7.
@@ -405,7 +407,7 @@ func LoadKept(dir, id string, noLayout bool) (file string, r Result, err error) 
 		if err != nil {
 			return "", Result{}, err
 		}
-		padWrite = []Write{{Rel: layout.PadFolder + "/" + layout.PadFileOf(game), Data: b}}
+		padWrite = []Write{{Rel: layout.PadProfilesFolder + "/" + layout.PadFileOf(game), Data: b}}
 	}
 	writes = append(writes, Write{Rel: rel, Data: gameData})
 

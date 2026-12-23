@@ -327,7 +327,7 @@ default.
 | Page 1 body | the privacy statement, then: "Commander is free software under the GPL 2.0 or later. The license is in LICENSE.txt next to the program." |
 | Page 2 heading | Configuration folder |
 | Page 2 subheading | Where Commander keeps your buttons, pictures and settings. |
-| Page 2 body | Commander uses this folder. If it does not exist, it is created. A folder you already use stays as it is. |
+| Page 2 body | Commander uses this folder. If it does not exist, it is created. If you already use this folder, your settings are kept. Commander sorts files from an older version into new subfolders. It first puts a copy of them in a subfolder named backup. Your other files stay where they are. |
 | Page 2 button | Browse... |
 | Page 3 heading | Start with Windows |
 | Page 3 checkbox | Start Commander when I sign in to Windows |

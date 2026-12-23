@@ -148,8 +148,8 @@ func handFolder(t *testing.T) string {
 
 // The KB7 files of the layouts of handFolder.
 const (
-	scRel   = "kb7/profiles/kb7-sc.toml"
-	deskRel = "kb7/profiles/desktop.toml"
+	scRel   = "devices/kb7/profiles/kb7-sc.toml"
+	deskRel = "devices/kb7/profiles/desktop.toml"
 )
 
 var (
@@ -190,11 +190,11 @@ func perGame(files map[string]string) map[string]string {
 		}
 		if m[1] == "0" {
 			stem = "desktop"
-			out["games/desktop.toml"] = "[devices]\nkb7 = 0\n"
+			out["profiles/desktop.toml"] = "[devices]\nkb7 = 0\n"
 		} else {
-			out["games/"+stem+".toml"] = fmt.Sprintf("name = %q\n[devices]\nkb7 = %s\n", name, m[1])
+			out["profiles/"+stem+".toml"] = fmt.Sprintf("name = %q\n[devices]\nkb7 = %s\n", name, m[1])
 		}
-		out["kb7/profiles/"+stem+".toml"] = kb7Part(data)
+		out["devices/kb7/profiles/"+stem+".toml"] = kb7Part(data)
 	}
 	return out
 }
@@ -274,7 +274,7 @@ func TestSaveButtons(t *testing.T) {
 	if res.Migrated {
 		t.Error("Migrated without any switch_when_running")
 	}
-	if len(res.Backups) != 1 || !strings.HasPrefix(res.Backups[0], "backup/kb7-profiles-kb7-sc-") {
+	if len(res.Backups) != 1 || !strings.HasPrefix(res.Backups[0], "backup/changed/devices-kb7-profiles-kb7-sc-") {
 		t.Fatalf("Backups = %v", res.Backups)
 	}
 	if b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(res.Backups[0]))); err != nil || string(b) != kb7Part(handSC) {
@@ -411,7 +411,7 @@ func TestSaveButtonsRefuses(t *testing.T) {
 			return bs
 		},
 			func(t *testing.T, err error) {
-				want := `kb7/profiles/kb7-bad.toml has an error, fix it first: kb7/profiles/kb7-bad.toml: page 1 position 0: color must be #RRGGBB or #RRGGBBAA, got "red"`
+				want := `devices/kb7/profiles/kb7-bad.toml has an error, fix it first: devices/kb7/profiles/kb7-bad.toml: page 1 position 0: color must be #RRGGBB or #RRGGBBAA, got "red"`
 				var be *ButtonError
 				if err == nil || err.Error() != want || errors.As(err, &be) {
 					t.Fatalf("err = %v, want %q", err, want)
@@ -428,10 +428,10 @@ func TestSaveButtonsRefuses(t *testing.T) {
 			}
 		}},
 		{"picture that does not render", func(t *testing.T) string {
-			return folder(t, perGame(map[string]string{"kb7-sc.toml": handSC, "pictures/bad.png": "not a PNG"}))
+			return folder(t, perGame(map[string]string{"kb7-sc.toml": handSC, "media/pictures/bad.png": "not a PNG"}))
 		}, 1, false, func(t *testing.T, dir string) []layout.FileButton {
 			bs, _ := buttonsOf(t, dir, scRel)
-			bs[2].Picture = "pictures/bad.png"
+			bs[2].Picture = "media/pictures/bad.png"
 			return bs
 		}, func(t *testing.T, err error) {
 			var be *ButtonError
@@ -764,7 +764,7 @@ action = ["A"]
 func TestSaveProfileUnchangedLight(t *testing.T) {
 	dir := folder(t, perGame(map[string]string{"kb7-light.toml": handLight}))
 	before := mustLoad(t, dir)
-	f := fileOf(t, dir, "kb7/profiles/kb7-light.toml")
+	f := fileOf(t, dir, "devices/kb7/profiles/kb7-light.toml")
 	decoded := f.Light
 	res, err := SaveProfile(dir, 2, map[string]string{"light": LightVersion(f)}, Edit{Light: &decoded})
 	if err != nil {
@@ -773,7 +773,7 @@ func TestSaveProfileUnchangedLight(t *testing.T) {
 	if res.Change != NoChange {
 		t.Errorf("Change = %v, want none", res.Change)
 	}
-	saved := fileOf(t, dir, "kb7/profiles/kb7-light.toml")
+	saved := fileOf(t, dir, "devices/kb7/profiles/kb7-light.toml")
 	if !reflect.DeepEqual(saved.Light, f.Light) {
 		t.Errorf("[light] changed:\nbefore %#v\nafter  %#v", f.Light, saved.Light)
 	}
@@ -792,9 +792,9 @@ func TestSaveProfileUnchangedLight(t *testing.T) {
 	}
 }
 
-// The defaults of the keyboard lives in defaults/ of the configuration
-// folder. A save neither reads its defaults.toml as a layout nor changes a
-// file in it.
+// The defaults of the keyboard lives in devices/kb7/defaults/ of the
+// configuration folder. A save neither reads its defaults.toml as a layout nor
+// changes a file in it.
 func TestSaveLeavesTheDefaultsFolderAlone(t *testing.T) {
 	dir := handFolder(t)
 	info := defaults.Info{Taken: time.Now(), Version: "1.2.3", Kind: defaults.KindFactory}
@@ -807,7 +807,7 @@ func TestSaveLeavesTheDefaultsFolderAlone(t *testing.T) {
 	inDefaults := func() map[string]string {
 		m := map[string]string{}
 		for rel, data := range snapshot(t, dir) {
-			if strings.HasPrefix(rel, "defaults/") {
+			if strings.HasPrefix(rel, "devices/kb7/defaults/") {
 				m[rel] = data
 			}
 		}
@@ -815,7 +815,7 @@ func TestSaveLeavesTheDefaultsFolderAlone(t *testing.T) {
 	}
 	before := inDefaults()
 	if len(before) != 18 {
-		t.Fatalf("%d files in defaults/, want the sixteen tables, defaults.toml and rest: %v", len(before), keys(before))
+		t.Fatalf("%d files in devices/kb7/defaults/, want the sixteen tables, defaults.toml and rest: %v", len(before), keys(before))
 	}
 
 	buttons, base := buttonsOf(t, dir, scRel)
@@ -834,12 +834,26 @@ func TestSaveLeavesTheDefaultsFolderAlone(t *testing.T) {
 		t.Errorf("title after the save = %q", got)
 	}
 	if after := inDefaults(); !reflect.DeepEqual(before, after) {
-		t.Errorf("defaults/ changed with a save:\nbefore %v\nafter  %v", keys(before), keys(after))
+		t.Errorf("devices/kb7/defaults/ changed with a save:\nbefore %v\nafter  %v", keys(before), keys(after))
 	}
 	if _, _, err := defaults.Load(dir); err != nil {
 		t.Errorf("the defaults no longer loads: %v", err)
 	}
 	if rest, err := defaults.AtRest(dir); err != nil || !rest {
 		t.Errorf("AtRest = %v, %v after a save", rest, err)
+	}
+}
+
+func TestReadLayoutsPassesOverTheSettings(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"settings.toml", "kb7-sc.toml"} {
+		mustWrite(t, filepath.Join(dir, name), []byte("default = \"profiles/sc.toml\"\n"))
+	}
+	got, err := readLayouts(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].rel != "kb7-sc.toml" {
+		t.Errorf("layouts %+v, want kb7-sc.toml alone", got)
 	}
 }

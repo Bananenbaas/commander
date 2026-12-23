@@ -17,11 +17,11 @@ func TestSetDefaultProfile(t *testing.T) {
 	rewrite(t, dir)
 	s, c := countingDeps(t, dir)
 
-	m := call(t, s, "setDefaultProfile", argsOf(t, map[string]any{"id": "games/sc.toml", "version": "stale"}))
+	m := call(t, s, "setDefaultProfile", argsOf(t, map[string]any{"id": "profiles/sc.toml", "version": "stale"}))
 	if m["ok"] != false || m["changed"] != true || c.reload != 0 {
 		t.Fatalf("stale: %v reload %d", m, c.reload)
 	}
-	m = call(t, s, "setDefaultProfile", argsOf(t, map[string]any{"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml")}))
+	m = call(t, s, "setDefaultProfile", argsOf(t, map[string]any{"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml")}))
 	if m["ok"] != true || m["change"] != "reload" || c.reload != 1 || c.apply != 0 {
 		t.Fatalf("answer: %v reload %d apply %d", m, c.reload, c.apply)
 	}
@@ -31,17 +31,17 @@ func TestSetDefaultProfile(t *testing.T) {
 		t.Errorf("state desktop: %v", d)
 	}
 	games := st["games"].([]any)
-	if len(games) != 1 || games[0].(map[string]any)["id"] != "games/desktop.toml" || games[0].(map[string]any)["name"] != "Desktop" {
+	if len(games) != 1 || games[0].(map[string]any)["id"] != "profiles/desktop.toml" || games[0].(map[string]any)["name"] != "Desktop" {
 		t.Errorf("state games: %v", games)
 	}
-	for _, id := range []string{"desktop", "games/sc.toml"} {
+	for _, id := range []string{"desktop", "profiles/sc.toml"} {
 		g := call(t, s, "gameProfile", argsOf(t, map[string]any{"id": id}))
-		if g["id"] != "desktop" || g["desktop"] != true || g["name"] != "Star Citizen" || g["program"] != "" || g["file"] != "games/sc.toml" {
+		if g["id"] != "desktop" || g["desktop"] != true || g["name"] != "Star Citizen" || g["program"] != "" || g["file"] != "profiles/sc.toml" {
 			t.Errorf("%s: %v", id, g)
 		}
 	}
-	g := call(t, s, "gameProfile", `{"id":"games/desktop.toml"}`)
-	if g["id"] != "games/desktop.toml" || g["desktop"] != false || g["name"] != "Desktop" || g["kb7"] != float64(0) {
+	g := call(t, s, "gameProfile", `{"id":"profiles/desktop.toml"}`)
+	if g["id"] != "profiles/desktop.toml" || g["desktop"] != false || g["name"] != "Desktop" || g["kb7"] != float64(0) {
 		t.Errorf("Desktop: %v", g)
 	}
 
@@ -49,12 +49,12 @@ func TestSetDefaultProfile(t *testing.T) {
 	if m["ok"] != false || m["error"] != "Star Citizen can't be deleted." {
 		t.Errorf("delete the default profile: %v", m)
 	}
-	m = call(t, s, "deleteGameProfile", argsOf(t, map[string]any{"id": "games/desktop.toml", "version": versionOf(t, dir, "games/desktop.toml")}))
+	m = call(t, s, "deleteGameProfile", argsOf(t, map[string]any{"id": "profiles/desktop.toml", "version": versionOf(t, dir, "profiles/desktop.toml")}))
 	if m["ok"] != true {
 		t.Fatalf("delete Desktop: %v", m)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "games", "desktop.toml")); !os.IsNotExist(err) {
-		t.Errorf("games/desktop.toml is still there: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "profiles", "desktop.toml")); !os.IsNotExist(err) {
+		t.Errorf("profiles/desktop.toml is still there: %v", err)
 	}
 	if d := call(t, s, "state", "")["desktop"].(map[string]any); d["name"] != "Star Citizen" {
 		t.Errorf("state desktop after the delete: %v", d)
@@ -77,19 +77,19 @@ func TestDisplayPadShowsTheDefaultProfile(t *testing.T) {
 	}
 	saver("desktop", `{"page":1,"position":0,"title":"Map","steps":[{"keys":["M"]}]}`)
 	rewrite(t, dir)
-	m := call(t, s, "setDefaultProfile", argsOf(t, map[string]any{"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml")}))
+	m := call(t, s, "setDefaultProfile", argsOf(t, map[string]any{"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml")}))
 	if m["ok"] != true {
 		t.Fatalf("setDefaultProfile: %v", m)
 	}
-	if m := call(t, s, "deviceProfile", `{"device":"displaypad","profile":"desktop"}`); m["file"] != "displaypad/sc.toml" {
+	if m := call(t, s, "deviceProfile", `{"device":"displaypad","profile":"desktop"}`); m["file"] != "devices/displaypad/profiles/sc.toml" {
 		t.Fatalf("the default profile's buttons: %v", m)
 	}
-	if m := call(t, s, "deviceProfile", `{"device":"displaypad","profile":"games/desktop.toml"}`); m["file"] != "displaypad/desktop.toml" || len(m["buttons"].([]any)) != 1 {
+	if m := call(t, s, "deviceProfile", `{"device":"displaypad","profile":"profiles/desktop.toml"}`); m["file"] != "devices/displaypad/profiles/desktop.toml" || len(m["buttons"].([]any)) != 1 {
 		t.Fatalf("Desktop's buttons: %v", m)
 	}
 	// Desktop has buttons of its own; the default profile and a new game
 	// profile have none.
-	if g := call(t, s, "gameProfile", `{"id":"games/desktop.toml"}`); g["displaypad"] != "own" {
+	if g := call(t, s, "gameProfile", `{"id":"profiles/desktop.toml"}`); g["displaypad"] != "own" {
 		t.Errorf("Desktop: %v", g["displaypad"])
 	}
 	if g := call(t, s, "gameProfile", `{"id":""}`); g["displaypad"] != "desktop-none" {

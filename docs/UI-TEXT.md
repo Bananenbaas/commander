@@ -337,7 +337,9 @@ line of its own:
 
 - "Use this folder for Commander's settings?"
 - the chosen folder, on a line of its own
-- a folder without Commander settings (no `games/desktop.toml`):
+- a folder without Commander settings (no `profiles/desktop.toml`, no
+  `settings.toml` that names a default profile, no settings of an earlier
+  version and no copy of them from a conversion):
   "Commander copies its current settings to this folder and then
   restarts."
 - a folder with Commander settings: "This folder already has Commander
@@ -357,8 +359,9 @@ with its reason. It removes only the files it copied; a file that a program
 still has open is tried again, for three seconds in total. What the new one
 wrote there itself stays, is named in the log and counts neither as a clash
 nor as Commander settings when the same folder is chosen again. Only what is
-then in the way of the copy, and `games/desktop.toml`, moves to
-`leftovers-1/` in that folder; every other file stays where it is. When that
+then in the way of the copy, `profiles/desktop.toml`, `settings.toml` and
+every file of an earlier version move to `leftovers-1/` in that folder;
+every other file stays where it is. When that
 putting back fails itself, the
 reason is the one for anything else. That is also the reason when the new
 one can't be ended: the old one then keeps its devices and plugins stopped

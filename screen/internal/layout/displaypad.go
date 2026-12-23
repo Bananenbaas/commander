@@ -11,18 +11,21 @@ import (
 	"sort"
 	"strings"
 
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
-// PadFolder is the DisplayPad's folder in the configuration folder: one
-// file of buttons per game profile, named after the game profile's file in
-// games/ (desktop.toml for Desktop), and PadSettings.
-const PadFolder = "displaypad"
+// PadFolder is the DisplayPad's folder in the configuration folder.
+var PadFolder = paths.DisplayPad.Dir()
 
-// PadSettings is the file in PadFolder that holds the DisplayPad's settings
-// that are not per game profile. Should a game profile's file be called the
-// same, its buttons are in it too.
-const PadSettings = "settings.toml"
+// PadProfilesFolder holds the DisplayPad's buttons: one file per game
+// profile, named after the game profile's file in profiles/ (desktop.toml for
+// Desktop).
+var PadProfilesFolder = paths.DisplayPad.Profiles()
+
+// PadSettingsFile holds the DisplayPad's settings that are not per game
+// profile.
+var PadSettingsFile = paths.DisplayPad.Settings()
 
 // PadKeys is the number of the DisplayPad's keys: positions 0 to 11, 0 at
 // the top left and 6 the first of the bottom row.
@@ -31,21 +34,41 @@ const PadKeys = 12
 // PadDesktopFile is the file of the buttons of Desktop.
 const PadDesktopFile = "desktop.toml"
 
-// PadFile is one file of displaypad/ as it is written. Only PadSettings may
-// set Brightness and the lock picture.
-type PadFile struct {
+// PadSettings is PadSettingsFile as it is written.
+type PadSettings struct {
 	Brightness  *int64 `toml:"brightness,omitempty"`   // percent, 0 to 100
 	LockPicture string `toml:"lock_picture,omitempty"` // relative to the configuration folder, slashes
 	// The part of the lock picture that shows, as picture_zoom, picture_x
 	// and picture_y of a button (FileButton).
+	LockPictureZoom *float64 `toml:"lock_picture_zoom,omitempty"`
+	LockPictureX    *float64 `toml:"lock_picture_x,omitempty"`
+	LockPictureY    *float64 `toml:"lock_picture_y,omitempty"`
+}
+
+func (f *PadSettings) Encode() ([]byte, error) { return encode(f) }
+
+func DecodePadSettings(data []byte) (*PadSettings, error) {
+	var f PadSettings
+	if err := decodeStrict(data, &f); err != nil {
+		return nil, err
+	}
+	return &f, nil
+}
+
+// PadFile is one file of devices/displaypad/profiles/ as it is written.
+// LoadPad refuses one that sets Brightness or the lock picture: they belong in
+// PadSettingsFile.
+type PadFile struct {
+	Brightness      *int64      `toml:"brightness,omitempty"`
+	LockPicture     string      `toml:"lock_picture,omitempty"`
 	LockPictureZoom *float64    `toml:"lock_picture_zoom,omitempty"`
 	LockPictureX    *float64    `toml:"lock_picture_x,omitempty"`
 	LockPictureY    *float64    `toml:"lock_picture_y,omitempty"`
 	Buttons         []PadButton `toml:"button,omitempty"`
 }
 
-// PadButton is one [[button]] table of a file of displaypad/: a KB7 button
-// without a page and without a lighting state.
+// PadButton is one [[button]] table of a file of devices/displaypad/profiles/:
+// a KB7 button without a page and without a lighting state.
 type PadButton struct {
 	Position    int      `toml:"position"`
 	Title       string   `toml:"title,omitempty"`
@@ -72,8 +95,8 @@ type PadButton struct {
 // Encode returns the file as TOML: Header, a blank line, then the tables.
 func (f *PadFile) Encode() ([]byte, error) { return encode(f) }
 
-// DecodePadFile reads the bytes of a file of displaypad/. Unknown keys are
-// an error.
+// DecodePadFile reads the bytes of a file of devices/displaypad/profiles/.
+// Unknown keys are an error.
 func DecodePadFile(data []byte) (*PadFile, error) {
 	var f PadFile
 	if err := decodeStrict(data, &f); err != nil {
@@ -127,15 +150,16 @@ type Pad struct {
 	LockPicture string
 	// LockCrop is the part of LockPicture that shows; zero: Fit.
 	LockCrop picture.Crop
-	// Buttons are the buttons of each file of displaypad/ by its name in
-	// lower case, such as "desktop.toml". Their Page is 1.
+	// Buttons are the buttons of each file of devices/displaypad/profiles/ by
+	// its name in lower case, such as "desktop.toml". Their Page is 1.
 	Buttons map[string][]Button
 }
 
-// PadFileOf is the name of the file of displaypad/ that holds the buttons
-// of game profile g, in lower case: that of its file in games/ (for a game
-// built from a layout, that layout's), and PadDesktopFile for
-// games/desktop.toml or a nil g (a folder without a default profile's file).
+// PadFileOf is the name of the file of devices/displaypad/profiles/ that holds
+// the buttons of game profile g, in lower case: that of its file in profiles/
+// (for a game built from a layout, that layout's), and PadDesktopFile for
+// profiles/desktop.toml or a nil g (a folder without a default profile's
+// file).
 func PadFileOf(g *Game) string {
 	if g == nil || g.File == "" || IsDesktopFile(g.File) {
 		return PadDesktopFile
@@ -143,11 +167,11 @@ func PadFileOf(g *Game) string {
 	return strings.ToLower(filepath.Base(g.File))
 }
 
-// ShownFile is the file of displaypad/ whose buttons the DisplayPad shows
-// while game profile g is active (nil for the default profile), with def the
-// default profile (Config.Desktop): the game profile's own once it holds at
-// least one button, the default profile's while it holds none. The default
-// profile always shows its own.
+// ShownFile is the file of devices/displaypad/profiles/ whose buttons the
+// DisplayPad shows while game profile g is active (nil for the default
+// profile), with def the default profile (Config.Desktop): the game profile's
+// own once it holds at least one button, the default profile's while it holds
+// none. The default profile always shows its own.
 func (p *Pad) ShownFile(g, def *Game) string {
 	fallback := PadFileOf(def)
 	if g == nil {
@@ -160,17 +184,21 @@ func (p *Pad) ShownFile(g, def *Game) string {
 	return fallback
 }
 
-// LoadPad reads displaypad/ of dir, taking the files named in files (paths
-// relative to dir with slashes, such as "displaypad/sc.toml") from the map
-// as LoadWith does. A folder that is not there is a Pad without buttons and
-// without settings. Errors name the file as displaypad/<file>.
+// LoadPad reads devices/displaypad/ of dir, taking the files named in files
+// (paths relative to dir with slashes, such as
+// "devices/displaypad/profiles/sc.toml") from the map as LoadWith does. A
+// folder that is not there is a Pad without buttons and without settings.
+// Errors name the file by its path in dir.
 func LoadPad(dir string, files map[string][]byte) (*Pad, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, err
 	}
 	pad := &Pad{Brightness: -1, Buttons: map[string][]Button{}}
-	pdir := filepath.Join(abs, PadFolder)
+	if err := pad.loadSettings(abs, files); err != nil {
+		return nil, err
+	}
+	pdir := filepath.Join(abs, filepath.FromSlash(PadProfilesFolder))
 	names := map[string]bool{}
 	entries, err := os.ReadDir(pdir)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -182,7 +210,7 @@ func LoadPad(dir string, files map[string][]byte) (*Pad, error) {
 		}
 	}
 	for rel, b := range files {
-		n, ok := strings.CutPrefix(rel, PadFolder+"/")
+		n, ok := strings.CutPrefix(rel, PadProfilesFolder+"/")
 		if !ok || strings.Contains(n, "/") || !strings.EqualFold(filepath.Ext(n), ".toml") {
 			continue
 		}
@@ -198,7 +226,7 @@ func LoadPad(dir string, files map[string][]byte) (*Pad, error) {
 	}
 	sort.Strings(sorted)
 	for _, n := range sorted {
-		label := PadFolder + "/" + n
+		label := PadProfilesFolder + "/" + n
 		data, err := fileBytes(abs, label, files)
 		if err != nil {
 			return nil, err
@@ -211,25 +239,8 @@ func LoadPad(dir string, files map[string][]byte) (*Pad, error) {
 		if _, dup := pad.Buttons[key]; dup {
 			return nil, fmt.Errorf("%s: another file has the same name in other letters", label)
 		}
-		settings := key == PadSettings
-		if !settings && (f.Brightness != nil || f.LockPicture != "" || f.LockPictureZoom != nil || f.LockPictureX != nil || f.LockPictureY != nil) {
-			return nil, fmt.Errorf("%s: brightness and lock_picture belong in %s/%s", label, PadFolder, PadSettings)
-		}
-		if settings {
-			if f.Brightness != nil {
-				if v := *f.Brightness; v < 0 || v > 100 {
-					return nil, fmt.Errorf("%s: brightness must be 0 to 100, got %d", label, v)
-				}
-				pad.Brightness = int(*f.Brightness)
-			}
-			if f.LockPicture != "" {
-				if pad.LockPicture, err = resolveFile(abs, "picture", f.LockPicture); err != nil {
-					return nil, fmt.Errorf("%s: lock_picture: %w", label, err)
-				}
-			}
-			if pad.LockCrop, err = CheckCrop("lock_picture", f.LockPictureZoom, f.LockPictureX, f.LockPictureY, f.LockPicture != ""); err != nil {
-				return nil, fmt.Errorf("%s: %w", label, err)
-			}
+		if f.Brightness != nil || f.LockPicture != "" || f.LockPictureZoom != nil || f.LockPictureX != nil || f.LockPictureY != nil {
+			return nil, fmt.Errorf("%s: brightness and lock_picture belong in %s", label, PadSettingsFile)
 		}
 		seen := map[int]bool{}
 		var buttons []Button
@@ -252,4 +263,36 @@ func LoadPad(dir string, files map[string][]byte) (*Pad, error) {
 		pad.Buttons[key] = buttons
 	}
 	return pad, nil
+}
+
+func (p *Pad) loadSettings(dir string, files map[string][]byte) error {
+	if b, ok := files[PadSettingsFile]; ok && b == nil {
+		return nil
+	}
+	data, err := fileBytes(dir, PadSettingsFile, files)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	f, err := DecodePadSettings(data)
+	if err != nil {
+		return fmt.Errorf("%s: %w", PadSettingsFile, err)
+	}
+	if f.Brightness != nil {
+		if v := *f.Brightness; v < 0 || v > 100 {
+			return fmt.Errorf("%s: brightness must be 0 to 100, got %d", PadSettingsFile, v)
+		}
+		p.Brightness = int(*f.Brightness)
+	}
+	if f.LockPicture != "" {
+		if p.LockPicture, err = resolveFile(dir, "picture", f.LockPicture); err != nil {
+			return fmt.Errorf("%s: lock_picture: %w", PadSettingsFile, err)
+		}
+	}
+	if p.LockCrop, err = CheckCrop("lock_picture", f.LockPictureZoom, f.LockPictureX, f.LockPictureY, f.LockPicture != ""); err != nil {
+		return fmt.Errorf("%s: %w", PadSettingsFile, err)
+	}
+	return nil
 }

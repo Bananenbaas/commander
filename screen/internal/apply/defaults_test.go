@@ -161,7 +161,7 @@ func TestEnsureDefaultsLeavesAManagedKeyboardAlone(t *testing.T) {
 	}
 	checkAllCalls(t, f, 0, "")
 	if _, err := os.Stat(defaults.Dir(dir)); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("defaults/ exists for a managed keyboard (stat: %v)", err)
+		t.Errorf("devices/kb7/defaults/ exists for a managed keyboard (stat: %v)", err)
 	}
 }
 
@@ -199,7 +199,7 @@ func TestEnsureDefaultsNeedsAnUntouchedLedger(t *testing.T) {
 			}
 			checkAllCalls(t, f, 0, "")
 			if _, err := os.Stat(defaults.Dir(dir)); !errors.Is(err, os.ErrNotExist) {
-				t.Errorf("defaults/ exists for a keyboard that was written to (stat: %v)", err)
+				t.Errorf("devices/kb7/defaults/ exists for a keyboard that was written to (stat: %v)", err)
 			}
 		})
 	}

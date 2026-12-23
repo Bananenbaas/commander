@@ -6,11 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
-	"strings"
 
 	"github.com/Bananenbaas/commander/screen/internal/access"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
+	"github.com/Bananenbaas/commander/screen/internal/folder"
+	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/store"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
@@ -23,25 +23,17 @@ import (
 // sidebar, no status, no progress, no profiles, its calls answer that the
 // KB7 is not available, and no save asks for an upload.
 
-// kb7Folder is the folder of the KB7's own settings in the configuration
-// folder, and defaultsFolder that of its default settings and of the markers
-// of the rest and of a changed keyboard.
-const (
-	kb7Folder      = "kb7"
-	defaultsFolder = "defaults"
-)
-
 // kb7Files reports whether the configuration folder dir holds files of the
-// KB7: a layout (a TOML file directly in the folder), kb7/, the default
-// settings in defaults/, or the record of what Commander wrote to the
-// keyboard. A new folder holds none of them: Commander makes the folder
-// empty, and writes the first of these only when a KB7 profile is made in
-// the window or something is saved to the keyboard. The game profiles in
-// games/ do not count: they are every device's, and a game profile saved
-// without a KB7 still names a KB7 profile.
+// KB7: a layout (a TOML file directly in the folder), devices/kb7/, or the
+// record of what Commander wrote to the keyboard. A new folder holds none of
+// them: Commander makes the folder empty, and writes the first of these only
+// when a KB7 profile is made in the window or something is saved to the
+// keyboard. The game profiles in profiles/ do not count: they are every
+// device's, and a game profile saved without a KB7 still names a KB7
+// profile.
 func kb7Files(dir string) bool {
-	for _, name := range []string{access.LedgerName, kb7Folder, defaultsFolder} {
-		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
+	for _, name := range []string{access.LedgerName, folder.KB7.Dir()} {
+		if _, err := os.Stat(folder.Path(dir, name)); err == nil {
 			return true
 		}
 	}
@@ -50,7 +42,7 @@ func kb7Files(dir string) bool {
 		return false
 	}
 	for _, e := range entries {
-		if !e.IsDir() && strings.EqualFold(filepath.Ext(e.Name()), ".toml") {
+		if !e.IsDir() && layout.IsRootLayout(e.Name()) {
 			return true
 		}
 	}

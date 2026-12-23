@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
@@ -45,35 +46,35 @@ func TestImportPicture(t *testing.T) {
 	b := pngBytes(t, color.NRGBA{B: 255, A: 255})
 
 	rel, err := ImportPicture(dir, writeSrc(t, "Landing Gear!.PNG", a), "picture")
-	if err != nil || rel != "pictures/landing-gear-.png" {
+	if err != nil || rel != "media/pictures/landing-gear-.png" {
 		t.Fatalf("first: %q, %v", rel, err)
 	}
-	got, err := os.ReadFile(filepath.Join(dir, "pictures", "landing-gear-.png"))
+	got, err := os.ReadFile(filepath.Join(dir, "media", "pictures", "landing-gear-.png"))
 	if err != nil || !bytes.Equal(got, a) {
 		t.Fatalf("copy: %v", err)
 	}
 	// The same bytes under the same name are reused.
-	if rel, err = ImportPicture(dir, writeSrc(t, "landing-gear-.png", a), "picture"); err != nil || rel != "pictures/landing-gear-.png" {
+	if rel, err = ImportPicture(dir, writeSrc(t, "landing-gear-.png", a), "picture"); err != nil || rel != "media/pictures/landing-gear-.png" {
 		t.Fatalf("reuse: %q, %v", rel, err)
 	}
 	// Other bytes under the same name get a number.
-	if rel, err = ImportPicture(dir, writeSrc(t, "landing-gear-.png", b), "picture"); err != nil || rel != "pictures/landing-gear--2.png" {
+	if rel, err = ImportPicture(dir, writeSrc(t, "landing-gear-.png", b), "picture"); err != nil || rel != "media/pictures/landing-gear--2.png" {
 		t.Fatalf("second: %q, %v", rel, err)
 	}
 	c := pngBytes(t, color.NRGBA{G: 255, A: 255})
-	if rel, err = ImportPicture(dir, writeSrc(t, "landing-gear-.png", c), "picture"); err != nil || rel != "pictures/landing-gear--3.png" {
+	if rel, err = ImportPicture(dir, writeSrc(t, "landing-gear-.png", c), "picture"); err != nil || rel != "media/pictures/landing-gear--3.png" {
 		t.Fatalf("third: %q, %v", rel, err)
 	}
-	if rel, err = ImportPicture(dir, writeSrc(t, "star.png", a), "symbol"); err != nil || rel != "symbols/star.png" {
+	if rel, err = ImportPicture(dir, writeSrc(t, "star.png", a), "symbol"); err != nil || rel != "media/symbols/star.png" {
 		t.Fatalf("symbol: %q, %v", rel, err)
 	}
-	entries, _ := os.ReadDir(filepath.Join(dir, "pictures"))
+	entries, _ := os.ReadDir(filepath.Join(dir, "media", "pictures"))
 	if len(entries) != 3 {
-		t.Errorf("pictures/ holds %d files, want 3", len(entries))
+		t.Errorf("media/pictures/ holds %d files, want 3", len(entries))
 	}
 }
 
-// TestImportFont copies a font file into fonts/ as pictures are copied, and
+// TestImportFont copies a font file into media/fonts/ as pictures are copied, and
 // refuses anything that is not a font with the approved text.
 func TestImportFont(t *testing.T) {
 	dir := t.TempDir()
@@ -82,24 +83,24 @@ func TestImportFont(t *testing.T) {
 		t.Fatal(err)
 	}
 	rel, err := ImportFont(dir, writeSrc(t, "Share Tech Mono.TTF", font))
-	if err != nil || rel != "fonts/share-tech-mono.ttf" {
+	if err != nil || rel != "media/fonts/share-tech-mono.ttf" {
 		t.Fatalf("first: %q, %v", rel, err)
 	}
-	got, err := os.ReadFile(filepath.Join(dir, "fonts", "share-tech-mono.ttf"))
+	got, err := os.ReadFile(filepath.Join(dir, "media", "fonts", "share-tech-mono.ttf"))
 	if err != nil || !bytes.Equal(got, font) {
 		t.Fatalf("copy: %v", err)
 	}
-	if rel, err = ImportFont(dir, writeSrc(t, "share-tech-mono.ttf", font)); err != nil || rel != "fonts/share-tech-mono.ttf" {
+	if rel, err = ImportFont(dir, writeSrc(t, "share-tech-mono.ttf", font)); err != nil || rel != "media/fonts/share-tech-mono.ttf" {
 		t.Fatalf("reuse: %q, %v", rel, err)
 	}
 	other, err := os.ReadFile(filepath.Join("..", "picture", "fonts", "Rajdhani-SemiBold.ttf"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rel, err = ImportFont(dir, writeSrc(t, "share-tech-mono.ttf", other)); err != nil || rel != "fonts/share-tech-mono-2.ttf" {
+	if rel, err = ImportFont(dir, writeSrc(t, "share-tech-mono.ttf", other)); err != nil || rel != "media/fonts/share-tech-mono-2.ttf" {
 		t.Fatalf("second: %q, %v", rel, err)
 	}
-	if rel, err = ImportFont(dir, writeSrc(t, "Mine.otf", font)); err != nil || rel != "fonts/mine.otf" {
+	if rel, err = ImportFont(dir, writeSrc(t, "Mine.otf", font)); err != nil || rel != "media/fonts/mine.otf" {
 		t.Fatalf("otf: %q, %v", rel, err)
 	}
 
@@ -118,8 +119,65 @@ func TestImportFont(t *testing.T) {
 			t.Errorf("%s: err = %v", name, err)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(empty, "fonts")); err == nil {
+	if _, err := os.Stat(filepath.Join(empty, "media")); err == nil {
 		t.Error("a refused import left a folder behind")
+	}
+}
+
+func TestImportBesideTheOldPlaces(t *testing.T) {
+	a := pngBytes(t, color.NRGBA{R: 255, A: 255})
+	b := pngBytes(t, color.NRGBA{B: 255, A: 255})
+	font, err := os.ReadFile(filepath.Join("..", "picture", "fonts", "ShareTechMono-Regular.ttf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := os.ReadFile(filepath.Join("..", "picture", "fonts", "Rajdhani-SemiBold.ttf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	picture := func(kind string) func(dir, path string) (string, error) {
+		return func(dir, path string) (string, error) { return ImportPicture(dir, path, kind) }
+	}
+	for _, c := range []struct {
+		name      string
+		old       string
+		there     []byte
+		imported  []byte
+		do        func(dir, path string) (string, error)
+		want      string
+		copyThere bool
+	}{
+		{"other picture", "pictures/x.png", a, b, picture("picture"), "media/pictures/x-2.png", true},
+		{"same picture", "pictures/x.png", a, a, picture("picture"), "media/pictures/x.png", false},
+		{"other symbol", "symbols/x.png", a, b, picture("symbol"), "media/symbols/x-2.png", true},
+		{"other lock picture", "displaypad/x.png", a, b, picture("lock"), "media/pictures/x-2.png", true},
+		{"same lock picture", "displaypad/x.png", a, a, picture("lock"), "media/pictures/x.png", true},
+		{"picture beside the DisplayPad's", "displaypad/x.png", a, b, picture("picture"), "media/pictures/x-2.png", true},
+		{"other font", "fonts/x.ttf", font, other, ImportFont, "media/fonts/x-2.ttf", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			old := paths.Path(dir, c.old)
+			if err := os.MkdirAll(filepath.Dir(old), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(old, c.there, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			rel, err := c.do(dir, writeSrc(t, filepath.Base(old), c.imported))
+			if err != nil || rel != c.want {
+				t.Fatalf("import: %q, %v, want %q", rel, err, c.want)
+			}
+			if got, err := os.ReadFile(paths.Find(dir, rel)); err != nil || !bytes.Equal(got, c.imported) {
+				t.Errorf("%s is not the imported file: %v", rel, err)
+			}
+			if got, err := os.ReadFile(paths.Find(dir, c.old)); err != nil || !bytes.Equal(got, c.there) {
+				t.Errorf("%s now gives another file: %v", c.old, err)
+			}
+			if _, err := os.Stat(paths.Path(dir, rel)); (err == nil) != c.copyThere {
+				t.Errorf("copy in media: %v, want %v", err == nil, c.copyThere)
+			}
+		})
 	}
 }
 
@@ -138,7 +196,7 @@ func TestImportPictureRefuses(t *testing.T) {
 	if _, err := ImportPicture(dir, big, "picture"); err == nil {
 		t.Error("a file over 20 MiB was accepted")
 	}
-	if _, err := os.Stat(filepath.Join(dir, "pictures")); err == nil {
+	if _, err := os.Stat(filepath.Join(dir, "media")); err == nil {
 		t.Error("a refused import left a folder behind")
 	}
 }
@@ -167,7 +225,7 @@ func TestImportPictureTooLarge(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "too large") {
 		t.Fatalf("err = %v, want the too large sentence", err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "pictures")); err == nil {
+	if _, err := os.Stat(filepath.Join(dir, "media")); err == nil {
 		t.Error("a refused import left a folder behind")
 	}
 }

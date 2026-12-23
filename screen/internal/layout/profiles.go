@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 )
 
 // hasProfilesFolder reports whether the folder keeps the KB7's settings per
@@ -31,7 +33,8 @@ func hasProfilesFolder(dir string, files map[string][]byte) (bool, error) {
 }
 
 // Leftovers reads LeftoversFile of dir: the layouts in the folder's root
-// that a rewrite has still to move to backup/. None when there is no file.
+// that a rewrite has still to move to backup/changed/. None when there is no
+// file.
 func Leftovers(dir string) ([]string, error) {
 	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(LeftoversFile)))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -51,7 +54,7 @@ func Leftovers(dir string) ([]string, error) {
 
 // checkLeftovers refuses a layout in the folder's root once the KB7's
 // settings are kept per game profile, unless a rewrite has still to move it
-// to backup/ (LeftoversFile).
+// to backup/changed/ (LeftoversFile).
 func checkLeftovers(dir string, names []string, files map[string][]byte) error {
 	if len(names) == 0 {
 		return nil
@@ -79,7 +82,7 @@ func checkLeftovers(dir string, names []string, files map[string][]byte) error {
 // the profile of its file, named on the keyboard by KeyboardName. Two game
 // profiles on the same KB7 profile are an error. A game profile on the KB7
 // without a file there has no profile, as a slot without a layout. Errors
-// name the file as kb7/profiles/<file>.
+// name the file as devices/kb7/profiles/<file>.
 func loadProfiles(dir string, games []Game, desktop *Game, files map[string][]byte) ([]Profile, error) {
 	pdir := filepath.Join(dir, filepath.FromSlash(KB7ProfilesFolder))
 	names := map[string]bool{}
@@ -122,7 +125,7 @@ func loadProfiles(dir string, games []Game, desktop *Game, files map[string][]by
 		if g.KB7 == nil {
 			continue
 		}
-		label := gamesFolder + "/" + filepath.Base(g.File)
+		label := paths.Profiles + "/" + filepath.Base(g.File)
 		if prev, ok := slots[*g.KB7]; ok {
 			return nil, fmt.Errorf("%s and %s are both on KB7 profile %d; a KB7 profile belongs to one game profile", prev, label, *g.KB7)
 		}

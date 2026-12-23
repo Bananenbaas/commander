@@ -37,9 +37,9 @@ func filesFolder(t *testing.T, files map[string]string) string {
 // file of its own.
 func gamesFolder(t *testing.T) string {
 	return filesFolder(t, map[string]string{
-		"kb7-1.toml":    "profile = 0\nname = \"Desk\"\n",
-		"kb7-2.toml":    "profile = 1\n",
-		"games/sc.toml": "name = \"Star Citizen\"\nprogram = \"StarCitizen.exe\"\n\n[devices]\nkb7 = 1\n",
+		"kb7-1.toml":       "profile = 0\nname = \"Desk\"\n",
+		"kb7-2.toml":       "profile = 1\n",
+		"profiles/sc.toml": "name = \"Star Citizen\"\nprogram = \"StarCitizen.exe\"\n\n[devices]\nkb7 = 1\n",
 	})
 }
 
@@ -93,12 +93,12 @@ func TestGameProfileDesktopWithoutFile(t *testing.T) {
 	dir := gamesFolder(t)
 	s, _ := countingDeps(t, dir)
 	m := call(t, s, "gameProfile", `{"id":"desktop"}`)
-	data, err := store.GameData(dir, "games/desktop.toml", true)
+	data, err := store.GameData(dir, "profiles/desktop.toml", true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]any{
-		"id": "desktop", "file": "games/desktop.toml", "version": store.Version(data), "name": "Desktop", "shortName": "Desk", "program": "",
+		"id": "desktop", "file": "profiles/desktop.toml", "version": store.Version(data), "name": "Desktop", "shortName": "Desk", "program": "",
 		"kb7": float64(0), "desktop": true, "profiles": wantProfiles,
 		"taken":  []any{map[string]any{"number": float64(1), "name": "Star Citizen"}},
 		"places": wantPlaces(1),
@@ -110,12 +110,12 @@ func TestGameProfileDesktopWithoutFile(t *testing.T) {
 
 func TestGameProfileDesktopFile(t *testing.T) {
 	dir := gamesFolder(t)
-	if err := os.WriteFile(filepath.Join(dir, "games", "desktop.toml"), []byte("name = \"Home\"\n\n[devices]\nkb7 = 1\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "profiles", "desktop.toml"), []byte("name = \"Home\"\n\n[devices]\nkb7 = 1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	s, _ := countingDeps(t, dir)
-	m := call(t, s, "gameProfile", `{"id":"games/desktop.toml"}`)
-	if m["id"] != "desktop" || m["file"] != "games/desktop.toml" || m["version"] != versionOf(t, dir, "games/desktop.toml") ||
+	m := call(t, s, "gameProfile", `{"id":"profiles/desktop.toml"}`)
+	if m["id"] != "desktop" || m["file"] != "profiles/desktop.toml" || m["version"] != versionOf(t, dir, "profiles/desktop.toml") ||
 		m["name"] != "Home" || m["kb7"] != float64(1) || m["desktop"] != true {
 		t.Errorf("desktop: %v", m)
 	}
@@ -124,9 +124,9 @@ func TestGameProfileDesktopFile(t *testing.T) {
 func TestGameProfileFile(t *testing.T) {
 	dir := gamesFolder(t)
 	s, _ := countingDeps(t, dir)
-	m := call(t, s, "gameProfile", `{"id":"games/sc.toml"}`)
+	m := call(t, s, "gameProfile", `{"id":"profiles/sc.toml"}`)
 	want := map[string]any{
-		"id": "games/sc.toml", "file": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml"),
+		"id": "profiles/sc.toml", "file": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml"),
 		"name": "Star Citizen", "shortName": "", "program": "StarCitizen.exe", "kb7": float64(1), "desktop": false, "profiles": wantProfiles,
 		"taken":  []any{map[string]any{"number": float64(0), "name": "Desktop"}},
 		"places": wantPlaces(0),
@@ -146,15 +146,15 @@ func TestGameProfileFromLayout(t *testing.T) {
 	s, _ := countingDeps(t, dir)
 	st := call(t, s, "state", "")
 	g := st["games"].([]any)[0].(map[string]any)
-	if g["id"] != "games/elite.toml" {
+	if g["id"] != "profiles/elite.toml" {
 		t.Fatalf("state game id %v", g["id"])
 	}
-	m := call(t, s, "gameProfile", `{"id":"games/elite.toml"}`)
-	if m["file"] != "games/elite.toml" || m["version"] == "" ||
+	m := call(t, s, "gameProfile", `{"id":"profiles/elite.toml"}`)
+	if m["file"] != "profiles/elite.toml" || m["version"] == "" ||
 		m["program"] != "Elite.exe" || m["kb7"] != float64(1) || m["desktop"] != false || m["name"] == "" {
 		t.Errorf("migrated game: %v", m)
 	}
-	saved := call(t, s, "saveGameProfile", argsOf(t, map[string]any{"id": "games/elite.toml", "version": m["version"], "name": "Elite", "program": "Elite.exe", "kb7": 1}))
+	saved := call(t, s, "saveGameProfile", argsOf(t, map[string]any{"id": "profiles/elite.toml", "version": m["version"], "name": "Elite", "program": "Elite.exe", "kb7": 1}))
 	if saved["ok"] != true || saved["migrated"] != true {
 		t.Errorf("save: %v", saved)
 	}
@@ -186,7 +186,7 @@ func TestGameProfileNew(t *testing.T) {
 
 func TestGameProfileUnknown(t *testing.T) {
 	s, _ := countingDeps(t, gamesFolder(t))
-	for _, args := range []string{`{"id":"games/gone.toml"}`, `{"id":"layout:Gone.exe"}`, `{"id":"kb7-1.toml"}`, `nope`} {
+	for _, args := range []string{`{"id":"profiles/gone.toml"}`, `{"id":"layout:Gone.exe"}`, `{"id":"kb7-1.toml"}`, `nope`} {
 		if _, err := s.Handle(context.Background(), "gameProfile", json.RawMessage(args)); err == nil {
 			t.Errorf("%s: no error", args)
 		}
@@ -196,7 +196,7 @@ func TestGameProfileUnknown(t *testing.T) {
 func TestStateGameIDs(t *testing.T) {
 	s, _ := countingDeps(t, gamesFolder(t))
 	g := call(t, s, "state", "")["games"].([]any)[0].(map[string]any)
-	if g["id"] != "games/sc.toml" {
+	if g["id"] != "profiles/sc.toml" {
 		t.Errorf("id %v", g["id"])
 	}
 }
@@ -206,10 +206,10 @@ func TestSaveGameProfileNew(t *testing.T) {
 	rewrite(t, dir)
 	s, c := countingDeps(t, dir)
 	m := call(t, s, "saveGameProfile", `{"id":"","version":"","name":"Elite Dangerous","program":"EliteDangerous64.exe"}`)
-	if m["ok"] != true || m["id"] != "games/elite-dangerous.toml" || m["change"] != "reload" || m["migrated"] != false {
+	if m["ok"] != true || m["id"] != "profiles/elite-dangerous.toml" || m["change"] != "reload" || m["migrated"] != false {
 		t.Fatalf("answer: %v", m)
 	}
-	if m["version"] != versionOf(t, dir, "games/elite-dangerous.toml") {
+	if m["version"] != versionOf(t, dir, "profiles/elite-dangerous.toml") {
 		t.Errorf("version %v", m["version"])
 	}
 	if _, ok := m["backups"].([]any); !ok {
@@ -218,7 +218,7 @@ func TestSaveGameProfileNew(t *testing.T) {
 	if c.reload != 1 || c.apply != 0 {
 		t.Errorf("reload %d apply %d", c.reload, c.apply)
 	}
-	got := call(t, s, "gameProfile", `{"id":"games/elite-dangerous.toml"}`)
+	got := call(t, s, "gameProfile", `{"id":"profiles/elite-dangerous.toml"}`)
 	if got["name"] != "Elite Dangerous" || got["program"] != "EliteDangerous64.exe" || got["kb7"] != nil {
 		t.Errorf("saved: %v", got)
 	}
@@ -229,14 +229,14 @@ func TestSaveGameProfileDontSwitch(t *testing.T) {
 	rewrite(t, dir)
 	s, c := countingDeps(t, dir)
 	m := call(t, s, "saveGameProfile", argsOf(t, map[string]any{
-		"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml"),
+		"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml"),
 		"name": "Star Citizen", "program": "StarCitizen.exe", "kb7": nil,
 	}))
 	// Its KB7 profile is no longer in use: an Apply.
-	if m["ok"] != true || m["id"] != "games/sc.toml" || c.apply != 1 {
+	if m["ok"] != true || m["id"] != "profiles/sc.toml" || c.apply != 1 {
 		t.Fatalf("answer: %v apply %d", m, c.apply)
 	}
-	if got := call(t, s, "gameProfile", `{"id":"games/sc.toml"}`); got["kb7"] != nil {
+	if got := call(t, s, "gameProfile", `{"id":"profiles/sc.toml"}`); got["kb7"] != nil {
 		t.Errorf("kb7 %v", got["kb7"])
 	}
 }
@@ -252,7 +252,7 @@ func TestSaveGameProfileRefused(t *testing.T) {
 	if m["ok"] != false || m["error"] != "Star Citizen already switches on StarCitizen.exe." {
 		t.Errorf("same program: %v", m)
 	}
-	m = call(t, s, "saveGameProfile", `{"id":"games/sc.toml","version":"stale","name":"Star Citizen","program":"StarCitizen.exe","kb7":1}`)
+	m = call(t, s, "saveGameProfile", `{"id":"profiles/sc.toml","version":"stale","name":"Star Citizen","program":"StarCitizen.exe","kb7":1}`)
 	want := map[string]any{"ok": false, "changed": true, "error": "This game profile was changed outside Commander since you opened it."}
 	if !reflect.DeepEqual(m, want) {
 		t.Errorf("stale: %v", m)
@@ -276,8 +276,8 @@ func TestSaveGameProfileRenamesDesktop(t *testing.T) {
 	}
 	// Desktop has the short name Desk: the keyboard keeps showing it, so
 	// the rename only reloads.
-	m := call(t, s, "saveGameProfile", argsOf(t, map[string]any{"id": "desktop", "version": versionOf(t, dir, "games/desktop.toml"), "name": "Home", "shortName": "Desk", "program": "", "kb7": 0}))
-	if m["ok"] != true || m["id"] != "games/desktop.toml" || m["change"] != "reload" || c.reload != 1 {
+	m := call(t, s, "saveGameProfile", argsOf(t, map[string]any{"id": "desktop", "version": versionOf(t, dir, "profiles/desktop.toml"), "name": "Home", "shortName": "Desk", "program": "", "kb7": 0}))
+	if m["ok"] != true || m["id"] != "profiles/desktop.toml" || m["change"] != "reload" || c.reload != 1 {
 		t.Fatalf("answer: %v reload %d", m, c.reload)
 	}
 	got := call(t, s, "gameProfile", `{"id":"desktop"}`)
@@ -294,11 +294,11 @@ func TestSaveGameProfileRenamesDesktop(t *testing.T) {
 	}
 
 	// Refusals are said at the name, as for every game profile.
-	v := versionOf(t, dir, "games/desktop.toml")
+	v := versionOf(t, dir, "profiles/desktop.toml")
 	for _, c := range []struct{ args, want string }{
 		{argsOf(t, map[string]any{"id": "desktop", "version": v, "name": " ", "program": "", "kb7": 0}), "Give the game profile a name."},
 		{argsOf(t, map[string]any{"id": "desktop", "version": v, "name": "star citizen", "program": "", "kb7": 0}), "Another game profile is called Star Citizen."},
-		{argsOf(t, map[string]any{"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml"), "name": "HOME", "program": "StarCitizen.exe", "kb7": 1}), "Another game profile is called Home."},
+		{argsOf(t, map[string]any{"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml"), "name": "HOME", "program": "StarCitizen.exe", "kb7": 1}), "Another game profile is called Home."},
 	} {
 		m := call(t, s, "saveGameProfile", c.args)
 		want := map[string]any{"ok": false, "error": c.want, "field": "name"}
@@ -319,17 +319,17 @@ func TestDeleteGameProfile(t *testing.T) {
 	if m["ok"] != false || m["error"] != "Desktop can't be deleted." || c.reload != 0 {
 		t.Errorf("desktop: %v reload %d", m, c.reload)
 	}
-	m = call(t, s, "deleteGameProfile", `{"id":"games/sc.toml","version":"stale"}`)
+	m = call(t, s, "deleteGameProfile", `{"id":"profiles/sc.toml","version":"stale"}`)
 	if m["ok"] != false || m["changed"] != true || c.reload != 0 {
 		t.Errorf("stale: %v reload %d", m, c.reload)
 	}
-	m = call(t, s, "deleteGameProfile", argsOf(t, map[string]any{"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml")}))
+	m = call(t, s, "deleteGameProfile", argsOf(t, map[string]any{"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml")}))
 	// Its KB7 profile goes with it: an Apply.
 	if m["ok"] != true || m["change"] != "apply" || c.reload != 0 || c.apply != 1 {
 		t.Fatalf("delete: %v reload %d apply %d", m, c.reload, c.apply)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "games", "sc.toml")); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("games/sc.toml still there: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "profiles", "sc.toml")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("profiles/sc.toml still there: %v", err)
 	}
 }
 
@@ -343,7 +343,7 @@ func TestKeptGameProfiles(t *testing.T) {
 	if m := call(t, s, "keptGameProfiles", ""); !reflect.DeepEqual(m, map[string]any{"profiles": []any{}}) {
 		t.Errorf("none kept: %v", m)
 	}
-	m := call(t, s, "deleteGameProfile", argsOf(t, map[string]any{"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml")}))
+	m := call(t, s, "deleteGameProfile", argsOf(t, map[string]any{"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml")}))
 	if m["ok"] != true || c.apply != 1 {
 		t.Fatalf("delete: %v apply %d", m, c.apply)
 	}
@@ -352,7 +352,7 @@ func TestKeptGameProfiles(t *testing.T) {
 		t.Errorf("kept: %v", m)
 	}
 	m = call(t, s, "loadGameProfile", `{"id":"sc"}`)
-	if m["ok"] != true || m["id"] != "games/sc.toml" || m["change"] != "apply" || c.apply != 2 {
+	if m["ok"] != true || m["id"] != "profiles/sc.toml" || m["change"] != "apply" || c.apply != 2 {
 		t.Fatalf("load: %v apply %d", m, c.apply)
 	}
 	if m := call(t, s, "keptGameProfiles", ""); !reflect.DeepEqual(m, map[string]any{"profiles": []any{}}) {
@@ -363,7 +363,7 @@ func TestKeptGameProfiles(t *testing.T) {
 		t.Errorf("load again: %v", m)
 	}
 
-	m = call(t, s, "deleteGameProfile", argsOf(t, map[string]any{"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml"), "files": true}))
+	m = call(t, s, "deleteGameProfile", argsOf(t, map[string]any{"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml"), "files": true}))
 	if m["ok"] != true {
 		t.Fatalf("delete with its files: %v", m)
 	}
@@ -378,7 +378,7 @@ func TestLoadGameProfileRefused(t *testing.T) {
 	dir := gamesFolder(t)
 	rewrite(t, dir)
 	s, _ := countingDeps(t, dir)
-	call(t, s, "deleteGameProfile", argsOf(t, map[string]any{"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml")}))
+	call(t, s, "deleteGameProfile", argsOf(t, map[string]any{"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml")}))
 	if m := call(t, s, "saveGameProfile", argsOf(t, map[string]any{"id": "", "version": "", "name": "Star Citizen", "program": "Other.exe"})); m["ok"] != true {
 		t.Fatalf("save: %v", m)
 	}

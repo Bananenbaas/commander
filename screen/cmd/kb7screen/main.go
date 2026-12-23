@@ -70,7 +70,23 @@ func realMain(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
+func converts(c command) bool {
+	switch c.name {
+	case "preview", "light-preview", "apply", "restore", "defaults", "clear-launchers":
+		return true
+	case "factory-reset":
+		return c.yes
+	}
+	return false
+}
+
 func execute(c command, stdout, stderr io.Writer) error {
+	if converts(c) {
+		logf := func(format string, args ...any) { fmt.Fprintf(stderr, format+"\n", args...) }
+		if err := supervisor.Convert(c.config, logf); err != nil {
+			return err
+		}
+	}
 	switch c.name {
 	case "check":
 		return doCheck(stdout)
@@ -679,7 +695,7 @@ func doRun(c command, stderr io.Writer) error {
 	case errors.Is(err, runlock.ErrUserHeld):
 		return errors.New("Commander or kb7screen run is already running for another folder")
 	case errors.Is(err, runlock.ErrHeld):
-		return errors.New("Commander or kb7screen run is already running for this folder")
+		return supervisor.ErrFolderRuns
 	case err != nil:
 		return err
 	}

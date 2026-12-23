@@ -20,14 +20,14 @@ import (
 // not on the KB7, and two layouts that no game profile uses.
 func legacyFolder(t *testing.T, extra map[string]string) string {
 	files := map[string]string{
-		"desk.toml":          "profile = 0\nname = \"Desk\"\n[[button]]\npage = 1\nposition = 0\ntitle = \"Mail\"\naction = [\"A\"]\n",
-		"sc.toml":            "# Written by hand.\nprofile = 1\nname = \"Star Citizen\"\n[[button]]\npage = 1\nposition = 0\ntitle = \"Gear\"\naction = [\"N\"]\n",
-		"spare.toml":         "profile = 3\nname = \"Spare\"\n",
-		"four.toml":          "profile = 4\n",
-		"games/desktop.toml": "name = \"Desktop\"\n[devices]\nkb7 = 0\n",
-		"games/sc.toml":      "name = \"Star Citizen\"\nprogram = \"sc.exe\"\norder = 1\n[devices]\nkb7 = 1\n",
-		"games/elite.toml":   "name = \"Elite\"\nprogram = \"elite.exe\"\norder = 2\n[devices]\nkb7 = 1\n",
-		"games/off.toml":     "name = \"Off\"\nprogram = \"off.exe\"\norder = 3\n",
+		"desk.toml":             "profile = 0\nname = \"Desk\"\n[[button]]\npage = 1\nposition = 0\ntitle = \"Mail\"\naction = [\"A\"]\n",
+		"sc.toml":               "# Written by hand.\nprofile = 1\nname = \"Star Citizen\"\n[[button]]\npage = 1\nposition = 0\ntitle = \"Gear\"\naction = [\"N\"]\n",
+		"spare.toml":            "profile = 3\nname = \"Spare\"\n",
+		"four.toml":             "profile = 4\n",
+		"profiles/desktop.toml": "name = \"Desktop\"\n[devices]\nkb7 = 0\n",
+		"profiles/sc.toml":      "name = \"Star Citizen\"\nprogram = \"sc.exe\"\norder = 1\n[devices]\nkb7 = 1\n",
+		"profiles/elite.toml":   "name = \"Elite\"\nprogram = \"elite.exe\"\norder = 2\n[devices]\nkb7 = 1\n",
+		"profiles/off.toml":     "name = \"Off\"\nprogram = \"off.exe\"\norder = 3\n",
 	}
 	for k, v := range extra {
 		if v == "" {
@@ -80,11 +80,11 @@ func slotOf(g *layout.Game) int {
 	return int(*g.KB7)
 }
 
-// withoutBackups is a snapshot without backup/.
+// withoutBackups is a snapshot without backup/changed/.
 func withoutBackups(m map[string]string) map[string]string {
 	out := map[string]string{}
 	for k, v := range m {
-		if !strings.HasPrefix(k, "backup/") {
+		if !strings.HasPrefix(k, "backup/changed/") {
 			out[k] = v
 		}
 	}
@@ -121,16 +121,16 @@ func TestRewriteCases(t *testing.T) {
 		program              string
 	}{
 		// The layout's name differs: it becomes the short name.
-		{"Desktop", "Desk", "kb7/profiles/desktop.toml", 0, ""},
+		{"Desktop", "Desk", "devices/kb7/profiles/desktop.toml", 0, ""},
 		// The same name: no short name.
-		{"Star Citizen", "", "kb7/profiles/sc.toml", 1, "sc.exe"},
+		{"Star Citizen", "", "devices/kb7/profiles/sc.toml", 1, "sc.exe"},
 		// A later game profile on the same profile: a copy on a free one.
-		{"Elite", "", "kb7/profiles/elite.toml", 2, "elite.exe"},
+		{"Elite", "", "devices/kb7/profiles/elite.toml", 2, "elite.exe"},
 		// Not on the KB7: stays so, without a KB7 file.
 		{"Off", "", "", -1, "off.exe"},
 		// Layouts that no game profile used: game profiles without a program.
-		{"Spare", "", "kb7/profiles/spare.toml", 3, ""},
-		{"Profile 5", "", "kb7/profiles/profile-5.toml", 4, ""},
+		{"Spare", "", "devices/kb7/profiles/spare.toml", 3, ""},
+		{"Profile 5", "", "devices/kb7/profiles/profile-5.toml", 4, ""},
 	}
 	for _, c := range cases {
 		g := gameNamed(t, cfg, c.name)
@@ -167,7 +167,7 @@ func TestRewriteCases(t *testing.T) {
 		}
 	}
 
-	// Each layout of the root is in backup/ with its bytes, and gone.
+	// Each layout of the root is in backup/changed/ with its bytes, and gone.
 	got := map[string]string{}
 	for _, b := range res.Backups {
 		data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(b)))
@@ -178,15 +178,15 @@ func TestRewriteCases(t *testing.T) {
 	}
 	for _, rel := range []string{"desk.toml", "sc.toml", "spare.toml", "four.toml"} {
 		if _, ok := got[before[rel]]; !ok {
-			t.Errorf("%s is not in backup/ as it was: %v", rel, res.Backups)
+			t.Errorf("%s is not in backup/changed/ as it was: %v", rel, res.Backups)
 		}
 		if _, err := os.Stat(filepath.Join(dir, rel)); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("%s still there", rel)
 		}
 	}
-	for _, rel := range []string{"games/desktop.toml", "games/elite.toml"} {
+	for _, rel := range []string{"profiles/desktop.toml", "profiles/elite.toml"} {
 		if _, ok := got[before[rel]]; !ok {
-			t.Errorf("the game file %s changed and is not in backup/ as it was", rel)
+			t.Errorf("the game file %s changed and is not in backup/changed/ as it was", rel)
 		}
 	}
 	if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(layout.RewriteFolder))); !errors.Is(err, fs.ErrNotExist) {
@@ -198,10 +198,10 @@ func TestRewriteNoFreeProfile(t *testing.T) {
 	// Every profile has a game profile; Elite shares 1 and goes off the KB7
 	// with its copy kept.
 	dir := legacyFolder(t, map[string]string{
-		"games/spare.toml": "name = \"Spare\"\nprogram = \"spare.exe\"\norder = 4\n[devices]\nkb7 = 3\n",
-		"games/four.toml":  "name = \"Four\"\nprogram = \"four.exe\"\norder = 5\n[devices]\nkb7 = 4\n",
-		"two.toml":         "profile = 2\n",
-		"games/two.toml":   "name = \"Two\"\nprogram = \"two.exe\"\norder = 6\n[devices]\nkb7 = 2\n",
+		"profiles/spare.toml": "name = \"Spare\"\nprogram = \"spare.exe\"\norder = 4\n[devices]\nkb7 = 3\n",
+		"profiles/four.toml":  "name = \"Four\"\nprogram = \"four.exe\"\norder = 5\n[devices]\nkb7 = 4\n",
+		"two.toml":            "profile = 2\n",
+		"profiles/two.toml":   "name = \"Two\"\nprogram = \"two.exe\"\norder = 6\n[devices]\nkb7 = 2\n",
 	})
 	rewriteNow(t, dir, 0)
 	cfg := mustLoad(t, dir)
@@ -209,7 +209,7 @@ func TestRewriteNoFreeProfile(t *testing.T) {
 	if g.KB7 != nil {
 		t.Errorf("Elite = %+v, want off the KB7", g)
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "kb7", "profiles", "elite.toml"))
+	data, err := os.ReadFile(filepath.Join(dir, "devices", "kb7", "profiles", "elite.toml"))
 	if err != nil {
 		t.Fatalf("the copy was not kept: %v", err)
 	}
@@ -234,7 +234,7 @@ func TestRewriteNamesThatDifferByCase(t *testing.T) {
 		t.Errorf("Desktop = %+v", g)
 	}
 	g := gameNamed(t, cfg, "ELITE 2")
-	if g.ShortName != "ELITE" || slotOf(g) != 3 || layout.KB7FileOf(g) != "kb7/profiles/elite-2.toml" {
+	if g.ShortName != "ELITE" || slotOf(g) != 3 || layout.KB7FileOf(g) != "devices/kb7/profiles/elite-2.toml" {
 		t.Errorf("ELITE 2 = %+v", g)
 	}
 	if p := profileOf(cfg, 3); p == nil || p.Name != "ELITE" {
@@ -270,7 +270,7 @@ func TestRewriteLeavesTheNewFormAlone(t *testing.T) {
 	rewriteNow(t, dir, 0)
 	after := snapshot(t, dir)
 	for k := range after {
-		if after[k] != before[k] && k != "kb7/profiles/desktop.toml" && !strings.HasPrefix(k, "backup/kb7-profiles-desktop-") {
+		if after[k] != before[k] && k != "devices/kb7/profiles/desktop.toml" && !strings.HasPrefix(k, "backup/changed/devices-kb7-profiles-desktop-") {
 			t.Errorf("%s changed", k)
 		}
 	}
@@ -286,7 +286,7 @@ func TestRewriteMigratesFirst(t *testing.T) {
 	if cfg.Legacy || cfg.Desktop == nil || slotOf(cfg.Desktop) != 0 {
 		t.Fatalf("after: %+v", cfg)
 	}
-	if p, g := cfg.Choose([]string{"StarCitizen.exe"}); p != 1 || g == nil || layout.KB7FileOf(g) != "kb7/profiles/starcitizen.toml" {
+	if p, g := cfg.Choose([]string{"StarCitizen.exe"}); p != 1 || g == nil || layout.KB7FileOf(g) != "devices/kb7/profiles/starcitizen.toml" {
 		t.Errorf("StarCitizen.exe chooses %d, %+v", p, g)
 	}
 	if len(cfg.Profiles) != 3 {
@@ -299,9 +299,9 @@ func TestRewriteMigratesFirst(t *testing.T) {
 // each layout has a name.
 func TestRewriteKeepsWhatLoads(t *testing.T) {
 	dir := legacyFolder(t, map[string]string{
-		"games/elite.toml": "",
-		"spare.toml":       "",
-		"four.toml":        "",
+		"profiles/elite.toml": "",
+		"spare.toml":          "",
+		"four.toml":           "",
 	})
 	before := mustLoad(t, dir)
 	rewriteNow(t, dir, 1)
@@ -340,7 +340,7 @@ func TestRewriteKeepsHandWrittenFiles(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Errorf("the hand-written sc.toml is not in backup/ as it was: %v", res.Backups)
+		t.Errorf("the hand-written sc.toml is not in backup/changed/ as it was: %v", res.Backups)
 	}
 }
 

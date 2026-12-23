@@ -14,6 +14,7 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
+	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
 // runImportDefaults makes a sector file the mouse defaults of a
@@ -67,6 +68,11 @@ func runImportDefaults(args []string, stdout, stderr io.Writer, open func() (*hi
 	}
 	data, err := os.ReadFile(file)
 	if err != nil {
+		fmt.Fprintf(stderr, "g703: %v\n", err)
+		return 1
+	}
+	logf := func(format string, args ...any) { fmt.Fprintf(stderr, format+"\n", args...) }
+	if err := supervisor.Convert(config, logf); err != nil {
 		fmt.Fprintf(stderr, "g703: %v\n", err)
 		return 1
 	}

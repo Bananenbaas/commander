@@ -17,7 +17,7 @@ func TestFolderLeftovers(t *testing.T) {
 	if err := SaveFolder(dir); err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]string{"games/desktop.toml": "aa", "kb7/a b.toml": "bb"}
+	want := map[string]string{"profiles/desktop.toml": "aa", "kb7/a b.toml": "bb"}
 	if err := SaveFolderLeftovers(dir, want); err != nil {
 		t.Fatal(err)
 	}
