@@ -90,7 +90,7 @@ func TestMouseModuleOffIsNoMouse(t *testing.T) {
 		g.call("restoreMouseDefaults", `{"device":"g703"}`)
 		g.call("settings", "")
 		g.call("saveSettings", `{"batteryTray":"g703"}`)
-		g.call("gameProfile", `{"id":"games/sc.toml"}`)
+		g.call("gameProfile", `{"id":"profiles/sc.toml"}`)
 		return g.steps
 	}
 	dir := writeFolder(t)

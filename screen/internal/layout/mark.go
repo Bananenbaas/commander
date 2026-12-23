@@ -11,7 +11,7 @@ import (
 	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 )
 
-// FolderMark is a line per TOML file directly in dir, in dir/games, and in
+// FolderMark is a line per TOML file directly in dir, in dir/profiles, and in
 // dir/devices/kb7, dir/devices/displaypad and their profiles/: its name, size
 // and time of change. Two marks differ when a file was added, removed or
 // written. It only looks at names, sizes and times, so it is cheap enough to

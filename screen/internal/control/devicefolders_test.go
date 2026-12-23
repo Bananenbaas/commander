@@ -55,3 +55,15 @@ func TestOnlyItsOwnFolderMakesTheKB7Known(t *testing.T) {
 		}
 	}
 }
+
+func TestSettingsDoNotMakeTheKB7Known(t *testing.T) {
+	for name, want := range map[string]bool{folder.SettingsFile: false, "kb7-sc.toml": true} {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("default = \"profiles/sc.toml\"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := kb7Files(dir); got != want {
+			t.Errorf("a folder with only %s: %v, want %v", name, got, want)
+		}
+	}
+}

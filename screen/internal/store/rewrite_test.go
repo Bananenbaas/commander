@@ -20,14 +20,14 @@ import (
 // not on the KB7, and two layouts that no game profile uses.
 func legacyFolder(t *testing.T, extra map[string]string) string {
 	files := map[string]string{
-		"desk.toml":          "profile = 0\nname = \"Desk\"\n[[button]]\npage = 1\nposition = 0\ntitle = \"Mail\"\naction = [\"A\"]\n",
-		"sc.toml":            "# Written by hand.\nprofile = 1\nname = \"Star Citizen\"\n[[button]]\npage = 1\nposition = 0\ntitle = \"Gear\"\naction = [\"N\"]\n",
-		"spare.toml":         "profile = 3\nname = \"Spare\"\n",
-		"four.toml":          "profile = 4\n",
-		"games/desktop.toml": "name = \"Desktop\"\n[devices]\nkb7 = 0\n",
-		"games/sc.toml":      "name = \"Star Citizen\"\nprogram = \"sc.exe\"\norder = 1\n[devices]\nkb7 = 1\n",
-		"games/elite.toml":   "name = \"Elite\"\nprogram = \"elite.exe\"\norder = 2\n[devices]\nkb7 = 1\n",
-		"games/off.toml":     "name = \"Off\"\nprogram = \"off.exe\"\norder = 3\n",
+		"desk.toml":             "profile = 0\nname = \"Desk\"\n[[button]]\npage = 1\nposition = 0\ntitle = \"Mail\"\naction = [\"A\"]\n",
+		"sc.toml":               "# Written by hand.\nprofile = 1\nname = \"Star Citizen\"\n[[button]]\npage = 1\nposition = 0\ntitle = \"Gear\"\naction = [\"N\"]\n",
+		"spare.toml":            "profile = 3\nname = \"Spare\"\n",
+		"four.toml":             "profile = 4\n",
+		"profiles/desktop.toml": "name = \"Desktop\"\n[devices]\nkb7 = 0\n",
+		"profiles/sc.toml":      "name = \"Star Citizen\"\nprogram = \"sc.exe\"\norder = 1\n[devices]\nkb7 = 1\n",
+		"profiles/elite.toml":   "name = \"Elite\"\nprogram = \"elite.exe\"\norder = 2\n[devices]\nkb7 = 1\n",
+		"profiles/off.toml":     "name = \"Off\"\nprogram = \"off.exe\"\norder = 3\n",
 	}
 	for k, v := range extra {
 		if v == "" {
@@ -184,7 +184,7 @@ func TestRewriteCases(t *testing.T) {
 			t.Errorf("%s still there", rel)
 		}
 	}
-	for _, rel := range []string{"games/desktop.toml", "games/elite.toml"} {
+	for _, rel := range []string{"profiles/desktop.toml", "profiles/elite.toml"} {
 		if _, ok := got[before[rel]]; !ok {
 			t.Errorf("the game file %s changed and is not in backup/ as it was", rel)
 		}
@@ -198,10 +198,10 @@ func TestRewriteNoFreeProfile(t *testing.T) {
 	// Every profile has a game profile; Elite shares 1 and goes off the KB7
 	// with its copy kept.
 	dir := legacyFolder(t, map[string]string{
-		"games/spare.toml": "name = \"Spare\"\nprogram = \"spare.exe\"\norder = 4\n[devices]\nkb7 = 3\n",
-		"games/four.toml":  "name = \"Four\"\nprogram = \"four.exe\"\norder = 5\n[devices]\nkb7 = 4\n",
-		"two.toml":         "profile = 2\n",
-		"games/two.toml":   "name = \"Two\"\nprogram = \"two.exe\"\norder = 6\n[devices]\nkb7 = 2\n",
+		"profiles/spare.toml": "name = \"Spare\"\nprogram = \"spare.exe\"\norder = 4\n[devices]\nkb7 = 3\n",
+		"profiles/four.toml":  "name = \"Four\"\nprogram = \"four.exe\"\norder = 5\n[devices]\nkb7 = 4\n",
+		"two.toml":            "profile = 2\n",
+		"profiles/two.toml":   "name = \"Two\"\nprogram = \"two.exe\"\norder = 6\n[devices]\nkb7 = 2\n",
 	})
 	rewriteNow(t, dir, 0)
 	cfg := mustLoad(t, dir)
@@ -299,9 +299,9 @@ func TestRewriteMigratesFirst(t *testing.T) {
 // each layout has a name.
 func TestRewriteKeepsWhatLoads(t *testing.T) {
 	dir := legacyFolder(t, map[string]string{
-		"games/elite.toml": "",
-		"spare.toml":       "",
-		"four.toml":        "",
+		"profiles/elite.toml": "",
+		"spare.toml":          "",
+		"four.toml":           "",
 	})
 	before := mustLoad(t, dir)
 	rewriteNow(t, dir, 1)

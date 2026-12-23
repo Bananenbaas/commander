@@ -18,10 +18,10 @@ import (
 // profile 0.
 func usedFolder(t *testing.T) string {
 	return filesFolder(t, map[string]string{
-		"kb7-1.toml":         "profile = 0\nname = \"Desk\"\n",
-		"kb7-2.toml":         "profile = 1\nname = \"Games\"\n",
-		"games/desktop.toml": "name = \"Desktop\"\n\n[devices]\nkb7 = 1\n",
-		"games/sc.toml":      "name = \"Star Citizen\"\nprogram = \"StarCitizen.exe\"\n\n[devices]\nkb7 = 1\n",
+		"kb7-1.toml":            "profile = 0\nname = \"Desk\"\n",
+		"kb7-2.toml":            "profile = 1\nname = \"Games\"\n",
+		"profiles/desktop.toml": "name = \"Desktop\"\n\n[devices]\nkb7 = 1\n",
+		"profiles/sc.toml":      "name = \"Star Citizen\"\nprogram = \"StarCitizen.exe\"\n\n[devices]\nkb7 = 1\n",
 	})
 }
 
@@ -61,7 +61,7 @@ func TestProfileInfo(t *testing.T) {
 	}
 
 	// Desktop without a file of its own is on the lowest profile no game uses.
-	if err := os.Remove(filepath.Join(dir, "games", "desktop.toml")); err != nil {
+	if err := os.Remove(filepath.Join(dir, "profiles", "desktop.toml")); err != nil {
 		t.Fatal(err)
 	}
 	if m := call(t, s, "profileInfo", `{"profile":0}`); !reflect.DeepEqual(m["usedBy"], []any{"Desktop"}) {
@@ -94,7 +94,7 @@ func TestRenameShowsOnTheKB7Profile(t *testing.T) {
 	dir := gamesFolder(t)
 	rewrite(t, dir)
 	s, c := countingDeps(t, dir)
-	m := call(t, s, "saveGameProfile", argsOf(t, map[string]any{"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml"), "name": "Squadron", "program": "StarCitizen.exe", "kb7": 1}))
+	m := call(t, s, "saveGameProfile", argsOf(t, map[string]any{"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml"), "name": "Squadron", "program": "StarCitizen.exe", "kb7": 1}))
 	if m["ok"] != true || m["change"] != "apply" || c.apply != 1 {
 		t.Fatalf("rename: %v apply %d", m, c.apply)
 	}
@@ -102,13 +102,13 @@ func TestRenameShowsOnTheKB7Profile(t *testing.T) {
 		t.Errorf("profile 1: %v", got)
 	}
 	// A short name the keyboard cannot show is refused at its field.
-	m = call(t, s, "saveGameProfile", argsOf(t, map[string]any{"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml"), "name": "Squadron", "shortName": "\u00c9", "program": "StarCitizen.exe", "kb7": 1}))
+	m = call(t, s, "saveGameProfile", argsOf(t, map[string]any{"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml"), "name": "Squadron", "shortName": "\u00c9", "program": "StarCitizen.exe", "kb7": 1}))
 	want := map[string]any{"ok": false, "field": "shortName", "error": "The keyboard can only show plain letters, digits and symbols (no accents or emoji)."}
 	if !reflect.DeepEqual(m, want) || c.apply != 1 {
 		t.Errorf("short name: %v", m)
 	}
 	// A profile held by another game profile is refused.
-	m = call(t, s, "saveGameProfile", argsOf(t, map[string]any{"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml"), "name": "Squadron", "program": "StarCitizen.exe", "kb7": 0}))
+	m = call(t, s, "saveGameProfile", argsOf(t, map[string]any{"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml"), "name": "Squadron", "program": "StarCitizen.exe", "kb7": 0}))
 	if m["ok"] != false || m["error"] != "Desktop uses this profile; choose another profile there first." {
 		t.Errorf("taken: %v", m)
 	}
@@ -146,7 +146,7 @@ func TestDeleteProfile(t *testing.T) {
 	if m["ok"] != true || m["change"] != "apply" || c.apply != 1 || c.reload != 0 {
 		t.Fatalf("delete: %v apply %d reload %d", m, c.apply, c.reload)
 	}
-	for _, rel := range []string{"kb7-1.toml", "games/desk.toml", "devices/kb7/profiles/desk.toml"} {
+	for _, rel := range []string{"kb7-1.toml", "profiles/desk.toml", "devices/kb7/profiles/desk.toml"} {
 		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(rel))); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("%s still there: %v", rel, err)
 		}

@@ -13,8 +13,8 @@ import (
 )
 
 // Migration returns the writes that move every switch_when_running of cfg
-// into games/, in the order that keeps every intermediate folder loadable:
-// games/desktop.toml first (only when cfg.Desktop is nil; kb7 =
+// into profiles/, in the order that keeps every intermediate folder loadable:
+// profiles/desktop.toml first (only when cfg.Desktop is nil; kb7 =
 // cfg.DesktopProfile() of the folder before the migration), then per layout,
 // in profile order, the layout without switch_when_running followed by its
 // game file. files gives each layout's File by its path relative to the
@@ -32,7 +32,7 @@ func Migration(cfg *layout.Config, files map[string]*layout.File) ([]Write, erro
 	}
 	sort.SliceStable(programs, func(i, j int) bool { return programs[i].Number < programs[j].Number })
 
-	// Slugs and names already taken: every file and name in games/, and the
+	// Slugs and names already taken: every file and name in profiles/, and the
 	// Desktop game's.
 	slugs := map[string]bool{"desktop": true}
 	gamesDir := paths.Path(cfg.Dir, paths.Profiles)

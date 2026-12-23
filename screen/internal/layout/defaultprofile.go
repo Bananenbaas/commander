@@ -19,8 +19,8 @@ const ProfilesSettingsFile = paths.SettingsFile
 // ProfilesFile is ProfilesSettingsFile as it is written.
 type ProfilesFile struct {
 	// Default is the file of the default profile, relative to the configuration
-	// folder with slashes, such as "games/sc.toml". "" (or no file at all)
-	// means games/desktop.toml.
+	// folder with slashes, such as "profiles/sc.toml". "" (or no file at all)
+	// means profiles/desktop.toml.
 	Default string `toml:"default,omitempty"`
 }
 
@@ -38,15 +38,15 @@ func DecodeProfilesFile(data []byte) (*ProfilesFile, error) {
 }
 
 // DefaultRel is the value ProfilesFile.Default has for the game file name in
-// games/ (such as "sc.toml").
+// profiles/ (such as "sc.toml").
 func DefaultRel(name string) string { return paths.Profiles + "/" + name }
 
-// loadDefaultChoice reads ProfilesSettingsFile and returns the name in games/
-// of the file it names as the default profile, such as "sc.toml"; "" when there
-// is no file, when it names none, or when what it names is not a file
-// directly in games/. Whether that file is there and can be the default profile
-// is for loadGames to say. An absent file sets nothing; a file that does not
-// decode is an error that names it.
+// loadDefaultChoice reads ProfilesSettingsFile and returns the name in
+// profiles/ of the file it names as the default profile, such as "sc.toml"; ""
+// when there is no file, when it names none, or when what it names is not a
+// file directly in profiles/. Whether that file is there and can be the
+// default profile is for loadGames to say. An absent file sets nothing; a file
+// that does not decode is an error that names it.
 func loadDefaultChoice(dir string, files map[string][]byte) (string, error) {
 	if b, ok := files[ProfilesSettingsFile]; ok && b == nil {
 		return "", nil // removed by the caller
@@ -62,7 +62,11 @@ func loadDefaultChoice(dir string, files map[string][]byte) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", ProfilesSettingsFile, err)
 	}
-	name, ok := strings.CutPrefix(strings.ReplaceAll(f.Default, `\`, "/"), paths.Profiles+"/")
+	def := strings.ReplaceAll(f.Default, `\`, "/")
+	name, ok := strings.CutPrefix(def, paths.Profiles+"/")
+	if !ok {
+		name, ok = strings.CutPrefix(def, paths.OldProfiles+"/")
+	}
 	if !ok || name == "" || strings.Contains(name, "/") || !strings.EqualFold(pathExt(name), ".toml") {
 		return "", nil
 	}

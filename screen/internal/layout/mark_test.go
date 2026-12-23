@@ -13,6 +13,7 @@ import (
 func TestFolderMarkWatchesEachFolder(t *testing.T) {
 	for _, rel := range []string{
 		"a.toml",
+		"settings.toml",
 		paths.DesktopFile,
 		"devices/kb7/settings.toml",
 		"devices/kb7/profiles/a.toml",

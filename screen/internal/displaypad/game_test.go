@@ -56,7 +56,7 @@ func TestStatusNamesTheActiveGameProfile(t *testing.T) {
 // their own show Desktop's, so a switch between them sends nothing, and the
 // game profile reported still follows.
 func TestGameChangesWhileTheKeysStay(t *testing.T) {
-	other := layout.Game{Name: "Elite", Program: "Elite.exe", File: "games/elite.toml"}
+	other := layout.Game{Name: "Elite", Program: "Elite.exe", File: "profiles/elite.toml"}
 	h := start(t, setupWith(map[string][]layout.Button{"desktop.toml": {tapButton(0, "a.exe")}}, starCitizen, other), nil)
 	h.game("Desktop", "")
 	h.quiet()
@@ -76,8 +76,8 @@ func TestGameChangesWhileTheKeysStay(t *testing.T) {
 // nothing; Desktop, an ordinary game profile with buttons of its own, shows
 // its own.
 func TestAnotherDefaultProfile(t *testing.T) {
-	def := layout.Game{Name: "Elite", File: "games/elite.toml"}
-	desktop := layout.Game{Name: "Desktop", Program: "Home.exe", File: "games/desktop.toml"}
+	def := layout.Game{Name: "Elite", File: "profiles/elite.toml"}
+	desktop := layout.Game{Name: "Desktop", Program: "Home.exe", File: "profiles/desktop.toml"}
 	setup := setupWith(map[string][]layout.Button{
 		"elite.toml":   {tapButton(0, "a.exe")},
 		"desktop.toml": {tapButton(1, "b.exe")},

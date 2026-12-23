@@ -5,8 +5,8 @@ package folder
 import "path/filepath"
 
 const (
-	SettingsFile = "profiles/settings.toml"
-	Profiles     = "games"
+	SettingsFile = "settings.toml"
+	Profiles     = "profiles"
 	DesktopFile  = Profiles + "/desktop.toml"
 	Media        = "media"
 	Pictures     = Media + "/pictures"

@@ -93,7 +93,7 @@ func TestLoadPadWithFiles(t *testing.T) {
 		"devices/displaypad/profiles/desktop.toml": nil,
 		"devices/displaypad/profiles/dayz.toml":    []byte("[[button]]\nposition = 3\naction = [\"wait 10ms\"]\n"),
 		"devices/displaypad/settings.toml":         []byte("brightness = 0\n"),
-		"games/dayz.toml":                          []byte("not a pad file"),
+		"profiles/dayz.toml":                       []byte("not a pad file"),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -148,8 +148,8 @@ func TestPadFileOf(t *testing.T) {
 		want string
 	}{
 		{nil, "desktop.toml"},
-		{&Game{Name: "Desktop", File: "/c/games/desktop.toml"}, "desktop.toml"},
-		{&Game{Name: "Star Citizen", Program: "StarCitizen.exe", File: filepath.Join("c", "games", "Star-Citizen.toml")}, "star-citizen.toml"},
+		{&Game{Name: "Desktop", File: "/c/profiles/desktop.toml"}, "desktop.toml"},
+		{&Game{Name: "Star Citizen", Program: "StarCitizen.exe", File: filepath.Join("c", "profiles", "Star-Citizen.toml")}, "star-citizen.toml"},
 		{&Game{Name: "sc", Program: "sc.exe", File: filepath.Join("c", "kb7-sc.toml")}, "kb7-sc.toml"},
 	} {
 		if got := PadFileOf(c.g); got != c.want {
@@ -159,8 +159,8 @@ func TestPadFileOf(t *testing.T) {
 }
 
 func TestShownFile(t *testing.T) {
-	sc := &Game{Name: "Star Citizen", Program: "StarCitizen.exe", File: filepath.Join("c", "games", "sc.toml")}
-	dayz := &Game{Name: "DayZ", Program: "DayZ_x64.exe", File: filepath.Join("c", "games", "dayz.toml")}
+	sc := &Game{Name: "Star Citizen", Program: "StarCitizen.exe", File: filepath.Join("c", "profiles", "sc.toml")}
+	dayz := &Game{Name: "DayZ", Program: "DayZ_x64.exe", File: filepath.Join("c", "profiles", "dayz.toml")}
 	p := &Pad{Buttons: map[string][]Button{
 		"sc.toml":   {{Page: 1, Position: 4}},
 		"dayz.toml": {},
@@ -172,7 +172,7 @@ func TestShownFile(t *testing.T) {
 		{nil, "desktop.toml"},
 		{sc, "sc.toml"},
 		{dayz, "desktop.toml"}, // a file without buttons
-		{&Game{Name: "New", Program: "new.exe", File: filepath.Join("c", "games", "new.toml")}, "desktop.toml"}, // no file
+		{&Game{Name: "New", Program: "new.exe", File: filepath.Join("c", "profiles", "new.toml")}, "desktop.toml"}, // no file
 	} {
 		if got := p.ShownFile(c.g, nil); got != c.want {
 			t.Errorf("ShownFile(%+v) = %q, want %q", c.g, got, c.want)
@@ -189,9 +189,9 @@ func TestShownFile(t *testing.T) {
 // profile's, the default profile always shows its own, and Desktop is an
 // ordinary game profile with its own buttons.
 func TestShownFileOfAnotherDefault(t *testing.T) {
-	sc := &Game{Name: "Star Citizen", File: filepath.Join("c", "games", "sc.toml")}
-	desk := &Game{Name: "Desktop", File: filepath.Join("c", "games", "desktop.toml")}
-	dayz := &Game{Name: "DayZ", Program: "DayZ_x64.exe", File: filepath.Join("c", "games", "dayz.toml")}
+	sc := &Game{Name: "Star Citizen", File: filepath.Join("c", "profiles", "sc.toml")}
+	desk := &Game{Name: "Desktop", File: filepath.Join("c", "profiles", "desktop.toml")}
+	dayz := &Game{Name: "DayZ", Program: "DayZ_x64.exe", File: filepath.Join("c", "profiles", "dayz.toml")}
 	p := &Pad{Buttons: map[string][]Button{
 		"desktop.toml": {{Page: 1, Position: 1}},
 	}}
@@ -262,5 +262,25 @@ func TestLoadPadWithoutItsSettings(t *testing.T) {
 	}
 	if pad.Brightness != -1 || len(pad.Buttons["desktop.toml"]) != 2 {
 		t.Fatalf("pad %+v, want the buttons and no settings", pad)
+	}
+}
+
+func TestPadFileOfLoadedGames(t *testing.T) {
+	c, err := Load(byProfile(t, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, g := range append([]Game{*c.Desktop}, c.Games...) {
+		if want := filepath.Join(c.Dir, "profiles"); filepath.Dir(g.File) != want {
+			t.Errorf("the file of %s is %s, want it in %s", g.Name, g.File, want)
+		}
+		if IsDesktopFile(g.File) != (g.Name == c.Desktop.Name) {
+			t.Errorf("IsDesktopFile(%s) = %v", g.File, IsDesktopFile(g.File))
+		}
+		got[PadFileOf(&g)] = true
+	}
+	if len(got) != 3 || !got["desktop.toml"] || !got["sc.toml"] || !got["notes.toml"] {
+		t.Errorf("the DisplayPad files are %v", got)
 	}
 }

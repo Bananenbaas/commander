@@ -23,7 +23,7 @@ func bytePtr(n byte) *byte { return &n }
 // game runs the KB7 shows the default profile's.
 func TestTakeOffKeepsTheFile(t *testing.T) {
 	dir := scFolder(t, nil)
-	_, res, err := SaveGame(dir, "games/sc.toml", fileVersion(t, dir, "games/sc.toml"), GameEdit{Name: "SC", Program: "StarCitizen.exe"})
+	_, res, err := SaveGame(dir, "profiles/sc.toml", fileVersion(t, dir, "profiles/sc.toml"), GameEdit{Name: "SC", Program: "StarCitizen.exe"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ func TestTakeOffKeepsTheFile(t *testing.T) {
 	if after["devices/kb7/profiles/sc.toml"] != keptKB7File {
 		t.Errorf("the KB7 file changed: %q", after["devices/kb7/profiles/sc.toml"])
 	}
-	if _, on := gameOf(t, dir, "games/sc.toml").Devices["kb7"]; on {
+	if _, on := gameOf(t, dir, "profiles/sc.toml").Devices["kb7"]; on {
 		t.Error("SC is still on the KB7")
 	}
 	cfg := loads(t, dir)
@@ -56,14 +56,14 @@ func TestTakeOffKeepsTheFile(t *testing.T) {
 // game profile has its KB7 file byte for byte as before it was taken off.
 func TestPutOnBringsTheFileBack(t *testing.T) {
 	dir := scFolder(t, map[string]string{
-		"games/elite.toml":                "name = \"Elite\"\nprogram = \"Elite.exe\"\norder = 2\n[devices]\nkb7 = 2\n",
+		"profiles/elite.toml":             "name = \"Elite\"\nprogram = \"Elite.exe\"\norder = 2\n[devices]\nkb7 = 2\n",
 		"devices/kb7/profiles/elite.toml": "",
 	})
-	if _, _, err := SaveGame(dir, "games/sc.toml", fileVersion(t, dir, "games/sc.toml"), GameEdit{Name: "SC", Program: "StarCitizen.exe"}); err != nil {
+	if _, _, err := SaveGame(dir, "profiles/sc.toml", fileVersion(t, dir, "profiles/sc.toml"), GameEdit{Name: "SC", Program: "StarCitizen.exe"}); err != nil {
 		t.Fatal(err)
 	}
 	before := snapshot(t, dir)
-	_, res, err := SaveGame(dir, "games/sc.toml", fileVersion(t, dir, "games/sc.toml"), GameEdit{Name: "SC", Program: "StarCitizen.exe", KB7: bytePtr(1)})
+	_, res, err := SaveGame(dir, "profiles/sc.toml", fileVersion(t, dir, "profiles/sc.toml"), GameEdit{Name: "SC", Program: "StarCitizen.exe", KB7: bytePtr(1)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestPutOnBringsTheFileBack(t *testing.T) {
 		t.Errorf("the KB7 file is %q, want %q", after["devices/kb7/profiles/sc.toml"], keptKB7File)
 	}
 	for rel, data := range before {
-		if rel != "games/sc.toml" && after[rel] != data {
+		if rel != "profiles/sc.toml" && after[rel] != data {
 			t.Errorf("%s changed", rel)
 		}
 	}
@@ -91,9 +91,9 @@ func TestPutOnBringsTheFileBack(t *testing.T) {
 func TestPutOnWithoutAFileCopiesTheDefault(t *testing.T) {
 	dir := gameFolder(t, map[string]string{
 		"devices/kb7/profiles/desktop.toml": deskKB7File,
-		"games/elite.toml":                  "name = \"Elite\"\nprogram = \"Elite.exe\"\n",
+		"profiles/elite.toml":               "name = \"Elite\"\nprogram = \"Elite.exe\"\n",
 	})
-	if _, _, err := SaveGame(dir, "games/elite.toml", fileVersion(t, dir, "games/elite.toml"), GameEdit{Name: "Elite", Program: "Elite.exe", KB7: bytePtr(1)}); err != nil {
+	if _, _, err := SaveGame(dir, "profiles/elite.toml", fileVersion(t, dir, "profiles/elite.toml"), GameEdit{Name: "Elite", Program: "Elite.exe", KB7: bytePtr(1)}); err != nil {
 		t.Fatal(err)
 	}
 	cfg := loads(t, dir)
@@ -121,15 +121,15 @@ func TestPutOnWithoutAFileCopiesTheDefault(t *testing.T) {
 // profile is on is refused and nothing is written. The window does not ask
 // then; it says that all places are in use.
 func TestPutOnWithNoPlaceFree(t *testing.T) {
-	files := map[string]string{"games/off.toml": "name = \"Off\"\nprogram = \"Off.exe\"\n"}
+	files := map[string]string{"profiles/off.toml": "name = \"Off\"\nprogram = \"Off.exe\"\n"}
 	for _, n := range []string{"1", "2", "3", "4"} {
-		files["games/g"+n+".toml"] = "name = \"G" + n + "\"\nprogram = \"G" + n + ".exe\"\n[devices]\nkb7 = " + n + "\n"
+		files["profiles/g"+n+".toml"] = "name = \"G" + n + "\"\nprogram = \"G" + n + ".exe\"\n[devices]\nkb7 = " + n + "\n"
 		files["devices/kb7/profiles/g"+n+".toml"] = ""
 	}
 	dir := gameFolder(t, files)
 	before := snapshot(t, dir)
 	for _, n := range []byte{0, 1, 4} {
-		_, _, err := SaveGame(dir, "games/off.toml", fileVersion(t, dir, "games/off.toml"), GameEdit{Name: "Off", Program: "Off.exe", KB7: bytePtr(n)})
+		_, _, err := SaveGame(dir, "profiles/off.toml", fileVersion(t, dir, "profiles/off.toml"), GameEdit{Name: "Off", Program: "Off.exe", KB7: bytePtr(n)})
 		if err == nil || !strings.Contains(err.Error(), "uses this profile") {
 			t.Errorf("place %d: %v, want a refusal", n, err)
 		}
@@ -144,7 +144,7 @@ func TestPutOnWithNoPlaceFree(t *testing.T) {
 func TestDefaultCannotBeTakenOff(t *testing.T) {
 	dir := scFolder(t, nil)
 	before := snapshot(t, dir)
-	_, _, err := SaveGame(dir, "desktop", fileVersion(t, dir, "games/desktop.toml"), GameEdit{Name: "Desktop"})
+	_, _, err := SaveGame(dir, "desktop", fileVersion(t, dir, "profiles/desktop.toml"), GameEdit{Name: "Desktop"})
 	if err == nil || err.Error() != "Desktop needs a KB7 profile." {
 		t.Errorf("err = %v", err)
 	}
@@ -160,13 +160,13 @@ func TestDefaultCannotBeTakenOff(t *testing.T) {
 func TestOldFoldersLoadUnchanged(t *testing.T) {
 	for name, files := range map[string]map[string]string{
 		"per game profile": {
-			"games/desktop.toml":                "[devices]\nkb7 = 0\n",
+			"profiles/desktop.toml":             "[devices]\nkb7 = 0\n",
 			"devices/kb7/profiles/desktop.toml": "",
-			"games/music.toml":                  "name = \"Music\"\nprogram = \"Music.exe\"\n",
+			"profiles/music.toml":               "name = \"Music\"\nprogram = \"Music.exe\"\n",
 		},
 		"layouts in the root": {
-			"kb7-desktop.toml": "profile = 0\n",
-			"games/music.toml": "name = \"Music\"\nprogram = \"Music.exe\"\n",
+			"kb7-desktop.toml":    "profile = 0\n",
+			"profiles/music.toml": "name = \"Music\"\nprogram = \"Music.exe\"\n",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -184,7 +184,7 @@ func TestOldFoldersLoadUnchanged(t *testing.T) {
 					t.Errorf("Choose = %d, %+v; want the default profile's 0", p, g)
 				}
 			}
-			if _, err := GameData(dir, "games/music.toml", true); err != nil {
+			if _, err := GameData(dir, "profiles/music.toml", true); err != nil {
 				t.Fatal(err)
 			}
 			if got := snapshot(t, dir); !reflect.DeepEqual(got, before) {
@@ -200,7 +200,7 @@ func TestOldFoldersLoadUnchanged(t *testing.T) {
 func TestLoadKeptWithoutAFileCopiesTheDefault(t *testing.T) {
 	dir := gameFolder(t, map[string]string{
 		"devices/kb7/profiles/desktop.toml": deskKB7File,
-		"kept/sc/games/sc.toml":             keptGameFile,
+		"kept/sc/profiles/sc.toml":          keptGameFile,
 	})
 	if _, _, err := LoadKept(dir, "sc", false); err != nil {
 		t.Fatal(err)

@@ -43,8 +43,8 @@
       "folder": "$DIR",
       "games": [
         {
-          "file": "$DIR/games/sc.toml",
-          "id": "games/sc.toml",
+          "file": "$DIR/profiles/sc.toml",
+          "id": "profiles/sc.toml",
           "kb7": 2,
           "name": "Star Citizen",
           "program": "StarCitizen.exe"
@@ -230,8 +230,8 @@
       "folder": "$DIR",
       "games": [
         {
-          "file": "$DIR/games/sc.toml",
-          "id": "games/sc.toml",
+          "file": "$DIR/profiles/sc.toml",
+          "id": "profiles/sc.toml",
           "kb7": 2,
           "name": "Star Citizen",
           "program": "StarCitizen.exe"
@@ -381,12 +381,12 @@
   },
   {
     "name": "deviceProfile",
-    "args": "{\"device\":\"displaypad\",\"profile\":\"games/sc.toml\"}",
+    "args": "{\"device\":\"displaypad\",\"profile\":\"profiles/sc.toml\"}",
     "answer": {
       "buttons": [],
       "device": "displaypad",
       "file": "devices/displaypad/profiles/sc.toml",
-      "profile": "games/sc.toml",
+      "profile": "profiles/sc.toml",
       "states": [],
       "version": "ca56886ef931c0df"
     }
@@ -396,7 +396,7 @@
     "args": "{\"id\":\"desktop\"}",
     "answer": {
       "desktop": true,
-      "file": "games/desktop.toml",
+      "file": "profiles/desktop.toml",
       "id": "desktop",
       "kb7": 0,
       "name": "Desktop",
@@ -429,12 +429,12 @@
   },
   {
     "name": "gameProfile",
-    "args": "{\"id\":\"games/sc.toml\"}",
+    "args": "{\"id\":\"profiles/sc.toml\"}",
     "answer": {
       "desktop": false,
       "displaypad": "desktop-none",
-      "file": "games/sc.toml",
-      "id": "games/sc.toml",
+      "file": "profiles/sc.toml",
+      "id": "profiles/sc.toml",
       "kb7": 2,
       "name": "Star Citizen",
       "places": [
@@ -652,12 +652,12 @@
   },
   {
     "name": "gameProfile",
-    "args": "{\"id\":\"games/sc.toml\"}",
+    "args": "{\"id\":\"profiles/sc.toml\"}",
     "answer": {
       "desktop": false,
       "displaypad": "desktop",
-      "file": "games/sc.toml",
-      "id": "games/sc.toml",
+      "file": "profiles/sc.toml",
+      "id": "profiles/sc.toml",
       "kb7": 2,
       "name": "Star Citizen",
       "places": [
@@ -732,8 +732,8 @@
       "folder": "$DIR",
       "games": [
         {
-          "file": "$DIR/games/sc.toml",
-          "id": "games/sc.toml",
+          "file": "$DIR/profiles/sc.toml",
+          "id": "profiles/sc.toml",
           "kb7": 2,
           "name": "Star Citizen",
           "program": "StarCitizen.exe"
@@ -799,8 +799,8 @@
       "folder": "$DIR",
       "games": [
         {
-          "file": "$DIR/games/sc.toml",
-          "id": "games/sc.toml",
+          "file": "$DIR/profiles/sc.toml",
+          "id": "profiles/sc.toml",
           "kb7": 2,
           "name": "Star Citizen",
           "program": "StarCitizen.exe"
@@ -851,11 +851,11 @@
   },
   {
     "name": "gameProfile",
-    "args": "{\"id\":\"games/sc.toml\"}",
+    "args": "{\"id\":\"profiles/sc.toml\"}",
     "answer": {
       "desktop": false,
-      "file": "games/sc.toml",
-      "id": "games/sc.toml",
+      "file": "profiles/sc.toml",
+      "id": "profiles/sc.toml",
       "kb7": 2,
       "name": "Star Citizen",
       "places": [

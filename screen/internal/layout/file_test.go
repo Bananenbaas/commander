@@ -146,7 +146,7 @@ func TestLoadWithAddsAndReplaces(t *testing.T) {
 	dir := folder(t, map[string]string{"a.toml": btn("")})
 	repl := []byte(prof(1))
 	game := []byte("name = \"X\"\nprogram = \"x.exe\"\n[devices]\nkb7 = 2\n")
-	cfg, err := LoadWith(dir, map[string][]byte{"a.toml": repl, "games/x.toml": game})
+	cfg, err := LoadWith(dir, map[string][]byte{"a.toml": repl, "profiles/x.toml": game})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,8 +163,8 @@ func TestLoadWithAddsAndReplaces(t *testing.T) {
 	if disk.Profiles[0].Number != 0 || len(disk.Games) != 0 {
 		t.Errorf("disk changed: %+v %+v", disk.Profiles, disk.Games)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "games")); !os.IsNotExist(err) {
-		t.Errorf("games/ must not appear on disk, stat err = %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "profiles")); !os.IsNotExist(err) {
+		t.Errorf("profiles/ must not appear on disk, stat err = %v", err)
 	}
 }
 
@@ -200,7 +200,7 @@ func TestGameFileEncode(t *testing.T) {
 	if !strings.HasPrefix(string(enc), Header+"\n") {
 		t.Errorf("no header:\n%s", enc)
 	}
-	cfg, err := LoadWith(dir, map[string][]byte{"games/sc.toml": enc})
+	cfg, err := LoadWith(dir, map[string][]byte{"profiles/sc.toml": enc})
 	if err != nil {
 		t.Fatalf("%v\n%s", err, enc)
 	}
@@ -278,11 +278,11 @@ func TestLoadErrorCarriesField(t *testing.T) {
 
 func TestLoadWithNilRemovesAFile(t *testing.T) {
 	dir := folder(t, map[string]string{"a.toml": btn(""), "b.toml": prof(3)})
-	if err := os.Mkdir(filepath.Join(dir, "games"), 0o755); err != nil {
+	if err := os.Mkdir(filepath.Join(dir, "profiles"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	write(t, dir, "games/x.toml", "name = \"X\"\nprogram = \"x.exe\"\n[devices]\nkb7 = 2\n")
-	cfg, err := LoadWith(dir, map[string][]byte{"b.toml": nil, "games/x.toml": nil})
+	write(t, dir, "profiles/x.toml", "name = \"X\"\nprogram = \"x.exe\"\n[devices]\nkb7 = 2\n")
+	cfg, err := LoadWith(dir, map[string][]byte{"b.toml": nil, "profiles/x.toml": nil})
 	if err != nil {
 		t.Fatal(err)
 	}

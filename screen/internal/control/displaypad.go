@@ -108,8 +108,8 @@ func padState(dir string, st displaypad.Status) padInfo {
 }
 
 // padFileOf is the file of devices/displaypad/profiles/ of the game profile
-// with the window's id: "desktop" (the default profile), a file of games/ or
-// "layout:<program>".
+// with the window's id: "desktop" (the default profile), a file of profiles/
+// or "layout:<program>".
 func (s *Service) padFileOf(id string) (string, error) {
 	cfg, err := s.load()
 	if err != nil {

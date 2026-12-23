@@ -9,12 +9,14 @@ import (
 	"strings"
 )
 
+const OldProfiles = "games"
+
 var oldMedia = map[string]string{
 	"pictures": Pictures, "symbols": Symbols, "backgrounds": Backgrounds, "fonts": Fonts,
 	"displaypad": Pictures,
 }
 
-var oldFolders = []string{"games", "kept", "kb7", "g703", "displaypad", "defaults"}
+var oldFolders = []string{OldProfiles, "kept", "kb7", "g703", "displaypad", "defaults"}
 
 func NewMedia(rel string) string {
 	clean := path.Clean(strings.ReplaceAll(rel, `\`, "/"))

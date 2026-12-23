@@ -18,7 +18,7 @@ import (
 
 // Deleting a game profile without its files keeps them: they move into a
 // folder of their own in layout.KeptFolder, at the paths they had in the
-// configuration folder (kept/<id>/games/sc.toml,
+// configuration folder (kept/<id>/profiles/sc.toml,
 // kept/<id>/devices/kb7/profiles/sc.toml,
 // kept/<id>/devices/displaypad/profiles/sc.toml). Loading reads nothing there;
 // New lists the kept game profiles and LoadKept puts one back.
@@ -190,7 +190,7 @@ func validKeptID(id string) bool {
 }
 
 // keptGame finds the game file of the kept game profile id: the one file
-// of kept/<id>/games/. ok is false when there is none, or more than one.
+// of kept/<id>/profiles/. ok is false when there is none, or more than one.
 func keptGame(abs, id string) (rel string, data []byte, ok bool, err error) {
 	dir := filepath.Join(abs, layout.KeptFolder, id, paths.Profiles)
 	entries, err := os.ReadDir(dir)
@@ -272,11 +272,11 @@ func ListKept(dir string) ([]Kept, error) {
 // changes.
 //
 // Its files go back under the name they had, or under a new one (as a new
-// game profile gets) when a file of that name is in games/, or in
+// game profile gets) when a file of that name is in profiles/, or in
 // devices/kb7/profiles/ or devices/displaypad/profiles/ while the kept folder
-// holds such a file too; games/desktop.toml is never given back. On the KB7 it
-// gets the profile it had when that is free, else the lowest free one, else it
-// is not on the KB7 (in a folder whose layouts are still in its root: the
+// holds such a file too; profiles/desktop.toml is never given back. On the KB7
+// it gets the profile it had when that is free, else the lowest free one, else
+// it is not on the KB7 (in a folder whose layouts are still in its root: the
 // profile it had when that is free, else none). A name or a program that
 // another game profile has now is refused as a save refuses it. The KB7 file
 // and the DisplayPad file are written first and the game file after them, then

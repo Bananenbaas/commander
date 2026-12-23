@@ -139,7 +139,7 @@ func TestFolderReasons(t *testing.T) {
 		{path(fs.ErrPermission), ReasonDenied},
 		{path(fs.ErrNotExist), ReasonGone},
 		{path(fs.ErrExist), ReasonExists},
-		{fmt.Errorf("games/sc.toml is already in this folder: %w", fs.ErrExist), ReasonExists},
+		{fmt.Errorf("profiles/sc.toml is already in this folder: %w", fs.ErrExist), ReasonExists},
 		{ErrInsideFolder, ReasonInside},
 		{ErrSameFolder, ReasonSame},
 		{fmt.Errorf("%w: %w", ErrRestart, path(fs.ErrNotExist)), ReasonRestart},

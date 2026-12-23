@@ -61,10 +61,10 @@ func TestPutReplacesAtomically(t *testing.T) {
 
 func TestPutCreatesParentFolder(t *testing.T) {
 	dir := t.TempDir()
-	if err := newWriter(dir).put("games/sc.toml", []byte("x")); err != nil {
+	if err := newWriter(dir).put("profiles/sc.toml", []byte("x")); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := os.ReadFile(filepath.Join(dir, "games", "sc.toml")); string(got) != "x" {
+	if got, _ := os.ReadFile(filepath.Join(dir, "profiles", "sc.toml")); string(got) != "x" {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -155,18 +155,18 @@ func TestBackupOnlyWhenLossy(t *testing.T) {
 
 func TestBackupOfGameFile(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dir, "games"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "profiles"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	os.WriteFile(filepath.Join(dir, "games", "sc.toml"), []byte("# hand written\nname = \"SC\"\n[devices]\nkb7 = 1\n"), 0o644)
-	got, err := fixedWriter(dir).backup("games/sc.toml", gameLossless)
+	os.WriteFile(filepath.Join(dir, "profiles", "sc.toml"), []byte("# hand written\nname = \"SC\"\n[devices]\nkb7 = 1\n"), 0o644)
+	got, err := fixedWriter(dir).backup("profiles/sc.toml", gameLossless)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "backup/games-sc-20261122-221530.toml"; got != want {
+	if want := "backup/profiles-sc-20261122-221530.toml"; got != want {
 		t.Fatalf("backup = %q, want %q", got, want)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "backup", "games-sc-20261122-221530.toml")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "backup", "profiles-sc-20261122-221530.toml")); err != nil {
 		t.Fatal(err)
 	}
 }

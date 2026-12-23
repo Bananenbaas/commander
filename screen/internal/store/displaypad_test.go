@@ -112,7 +112,7 @@ func ptr(v float64) *float64 { return &v }
 
 func TestPadSettingsBesideAGameProfileCalledSettings(t *testing.T) {
 	const settingsRel, buttonsRel = "devices/displaypad/settings.toml", "devices/displaypad/profiles/settings.toml"
-	dir := gameFolder(t, map[string]string{"games/settings.toml": "name = \"Settings\"\nprogram = \"settings.exe\"\norder = 1\n"})
+	dir := gameFolder(t, map[string]string{"profiles/settings.toml": "name = \"Settings\"\nprogram = \"settings.exe\"\norder = 1\n"})
 	pct := 40
 	if _, err := SavePadSettings(dir, &pct, PadLock{}); err != nil {
 		t.Fatal(err)
@@ -142,7 +142,7 @@ func TestPadSettingsBesideAGameProfileCalledSettings(t *testing.T) {
 
 	remove := func(o DeleteOpts) map[string]string {
 		t.Helper()
-		if _, err := DeleteGame(dir, "games/settings.toml", fileVersion(t, dir, "games/settings.toml"), o); err != nil {
+		if _, err := DeleteGame(dir, "profiles/settings.toml", fileVersion(t, dir, "profiles/settings.toml"), o); err != nil {
 			t.Fatal(err)
 		}
 		after := snapshot(t, dir)

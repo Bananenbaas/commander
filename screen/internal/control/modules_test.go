@@ -100,7 +100,7 @@ func TestPadModuleOffIsNoDisplayPad(t *testing.T) {
 		g.call("deviceProfile", `{"device":"displaypad","profile":"desktop"}`)
 		g.call("saveDeviceProfile", `{"device":"displaypad","profile":"desktop","version":"","buttons":[]}`)
 		g.call("saveDisplayPad", `{"brightness":40,"lockPicture":""}`)
-		g.call("gameProfile", `{"id":"games/sc.toml"}`)
+		g.call("gameProfile", `{"id":"profiles/sc.toml"}`)
 		g.call("gameProfile", `{"id":""}`)
 		g.call("placeButton", `{"mode":"copy","device":"kb7","profile":0,"page":1,"position":0,"source":[{"page":1,"position":0,"title":"A","steps":[]}],"to":{"device":"displaypad","profile":"desktop"}}`)
 		g.call("saveDeviceProfiles", `{"sides":[{"device":"displaypad","profile":"desktop","version":"","buttons":[]}]}`)
@@ -269,7 +269,7 @@ func TestGameSaveKeepsThePadFiles(t *testing.T) {
 	}
 	s, _, _ := moduleService(t, dir, true)
 	m := call(t, s, "saveGameProfile", argsOf(t, map[string]any{
-		"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml"),
+		"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml"),
 		"name": "Star Citizen 2", "program": "StarCitizen.exe", "kb7": 2,
 	}))
 	if m["ok"] != true {

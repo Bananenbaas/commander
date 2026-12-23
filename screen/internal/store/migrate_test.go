@@ -73,7 +73,7 @@ func TestMigration(t *testing.T) {
 	for _, w := range writes {
 		rels = append(rels, w.Rel)
 	}
-	want := []string{"games/desktop.toml", "kb7-1.toml", "games/starcitizen.toml", "kb7-2.toml", "games/desktop-2.toml"}
+	want := []string{"profiles/desktop.toml", "kb7-1.toml", "profiles/starcitizen.toml", "kb7-2.toml", "profiles/desktop-2.toml"}
 	if !reflect.DeepEqual(rels, want) {
 		t.Fatalf("writes = %v, want %v", rels, want)
 	}
@@ -129,7 +129,7 @@ func TestMigration(t *testing.T) {
 }
 
 func TestMigrationKeepsExistingDesktop(t *testing.T) {
-	dir := migrationFolder(t, map[string]string{"games/desktop.toml": "[devices]\nkb7 = 0\n"})
+	dir := migrationFolder(t, map[string]string{"profiles/desktop.toml": "[devices]\nkb7 = 0\n"})
 	cfg, err := layout.Load(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -139,8 +139,8 @@ func TestMigrationKeepsExistingDesktop(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, w := range writes {
-		if w.Rel == "games/desktop.toml" {
-			t.Fatal("an existing games/desktop.toml must not be written")
+		if w.Rel == "profiles/desktop.toml" {
+			t.Fatal("an existing profiles/desktop.toml must not be written")
 		}
 	}
 	if len(writes) != 4 || writes[0].Rel != "kb7-1.toml" {
@@ -150,11 +150,11 @@ func TestMigrationKeepsExistingDesktop(t *testing.T) {
 
 func TestMigrationNames(t *testing.T) {
 	dir := folder(t, map[string]string{
-		"kb7-0.toml":               "profile = 0\n",
-		"kb7-1.toml":               "profile = 1\nswitch_when_running = 'C:\\Games\\Star Citizen!.EXE'\n",
-		"kb7-2.toml":               "profile = 2\nswitch_when_running = \"star_citizen-.exe\"\n",
-		"kb7-3.toml":               "profile = 3\nswitch_when_running = \".exe\"\n",
-		"games/star-citizen-.toml": "name = \"Elite\"\nprogram = \"elite.exe\"\n[devices]\n",
+		"kb7-0.toml":                  "profile = 0\n",
+		"kb7-1.toml":                  "profile = 1\nswitch_when_running = 'C:\\Games\\Star Citizen!.EXE'\n",
+		"kb7-2.toml":                  "profile = 2\nswitch_when_running = \"star_citizen-.exe\"\n",
+		"kb7-3.toml":                  "profile = 3\nswitch_when_running = \".exe\"\n",
+		"profiles/star-citizen-.toml": "name = \"Elite\"\nprogram = \"elite.exe\"\n[devices]\n",
 	})
 	cfg, err := layout.Load(dir)
 	if err != nil {
@@ -171,9 +171,9 @@ func TestMigrationNames(t *testing.T) {
 		}
 	}
 	want := map[string]string{
-		"games/star-citizen--2.toml": "Star Citizen!",
-		"games/star_citizen-.toml":   "star_citizen-",
-		"games/game.toml":            "Game",
+		"profiles/star-citizen--2.toml": "Star Citizen!",
+		"profiles/star_citizen-.toml":   "star_citizen-",
+		"profiles/game.toml":            "Game",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("games = %v, want %v", got, want)

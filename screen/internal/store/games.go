@@ -36,7 +36,7 @@ type GameEdit struct {
 }
 
 // Game ids: "desktop", the game's file relative to the folder
-// ("games/x.toml"), "layout:<program>" for a game still built from a
+// ("profiles/x.toml"), "layout:<program>" for a game still built from a
 // layout's switch_when_running, or "" for a new game.
 const (
 	desktopID    = "desktop"
@@ -60,12 +60,12 @@ var (
 	shortPlain   = "The keyboard can only show plain letters, digits and symbols (no accents or emoji)."
 )
 
-// SaveGame saves the game id names ("desktop", "games/x.toml",
+// SaveGame saves the game id names ("desktop", "profiles/x.toml",
 // "layout:<program>", or "" for a new one) after checking base (the
 // Version of its file as GameData gives it with rewrite set to !g.NoLayout;
 // "" for a new game or a game not in a file yet). It returns the game's file
 // afterward. The folder is migrated and rewritten first as a view says; a
-// new game's file is games/<slug of its name>.toml and a saved game keeps
+// new game's file is profiles/<slug of its name>.toml and a saved game keeps
 // its file. A new game is placed after the games there are (its order).
 //
 // On the KB7 a game profile's settings move with it: a game profile put on
@@ -308,8 +308,8 @@ func renameSteps(v *view, from, to string, kb7, pad bool) ([]Write, error) {
 }
 
 // isDefault reports whether id names the default profile of cfg: "desktop", or the
-// default profile's file (games/desktop.toml while cfg has no default profile's
-// file).
+// default profile's file (profiles/desktop.toml while cfg has no default
+// profile's file).
 func isDefault(cfg *layout.Config, id string) bool {
 	if id == desktopID {
 		return true
@@ -345,7 +345,7 @@ func defaultText(err error, cfg *layout.Config) error {
 
 // checkGame checks an edit and returns its name, short name and program
 // without surrounding spaces. Every game profile needs a name; a file of
-// games/desktop.toml without one still loads as Desktop. With def set it
+// profiles/desktop.toml without one still loads as Desktop. With def set it
 // checks what the default profile needs besides: no program and a KB7
 // profile. Whether another game profile needs a program depends on the game
 // profile saved (see SaveGame).

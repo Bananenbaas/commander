@@ -190,9 +190,9 @@ func perGame(files map[string]string) map[string]string {
 		}
 		if m[1] == "0" {
 			stem = "desktop"
-			out["games/desktop.toml"] = "[devices]\nkb7 = 0\n"
+			out["profiles/desktop.toml"] = "[devices]\nkb7 = 0\n"
 		} else {
-			out["games/"+stem+".toml"] = fmt.Sprintf("name = %q\n[devices]\nkb7 = %s\n", name, m[1])
+			out["profiles/"+stem+".toml"] = fmt.Sprintf("name = %q\n[devices]\nkb7 = %s\n", name, m[1])
 		}
 		out["devices/kb7/profiles/"+stem+".toml"] = kb7Part(data)
 	}
@@ -841,5 +841,19 @@ func TestSaveLeavesTheDefaultsFolderAlone(t *testing.T) {
 	}
 	if rest, err := defaults.AtRest(dir); err != nil || !rest {
 		t.Errorf("AtRest = %v, %v after a save", rest, err)
+	}
+}
+
+func TestReadLayoutsPassesOverTheSettings(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"settings.toml", "kb7-sc.toml"} {
+		mustWrite(t, filepath.Join(dir, name), []byte("default = \"profiles/sc.toml\"\n"))
+	}
+	got, err := readLayouts(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].rel != "kb7-sc.toml" {
+		t.Errorf("layouts %+v, want kb7-sc.toml alone", got)
 	}
 }

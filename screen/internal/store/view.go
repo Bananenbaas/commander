@@ -33,7 +33,7 @@ type viewOpts struct {
 	// rewrite: the folder is rewritten into settings per game profile when
 	// it is not in that form yet. Without it only the older migration runs.
 	rewrite bool
-	// pin: a folder without games/desktop.toml gets one, at the profile
+	// pin: a folder without profiles/desktop.toml gets one, at the profile
 	// Desktop has now, so that the save cannot move Desktop.
 	pin bool
 }
@@ -73,7 +73,7 @@ func Load(dir string) (*layout.Config, error) {
 	return v.cfg, nil
 }
 
-// GameData returns the bytes of the game file rel (such as "games/sc.toml")
+// GameData returns the bytes of the game file rel (such as "profiles/sc.toml")
 // as a save sees them: after the rewrite when rewrite is set (the KB7 is in
 // use), else on disk. Their Version is the base SaveGame and DeleteGame
 // check.
@@ -637,8 +637,9 @@ func readGameFile(abs, path string, pre map[string][]byte) (*layout.GameFile, er
 }
 
 // takenFiles adds to taken the names, without .toml and in lower case, of
-// the files in games/, layout.KB7ProfilesFolder and layout.PadProfilesFolder,
-// so a new game profile takes no file another one left there.
+// the files in profiles/, layout.KB7ProfilesFolder and
+// layout.PadProfilesFolder, so a new game profile takes no file another one
+// left there.
 func takenFiles(abs string, taken map[string]bool) error {
 	for _, sub := range []string{paths.Profiles, layout.KB7ProfilesFolder, layout.PadProfilesFolder} {
 		entries, err := os.ReadDir(filepath.Join(abs, filepath.FromSlash(sub)))

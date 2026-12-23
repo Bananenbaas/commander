@@ -108,7 +108,7 @@ func TestPluginButtonOfRenamedDesktop(t *testing.T) {
 	var mu sync.Mutex
 	var told []string
 	setup := setupWith(map[string][]layout.Button{"desktop.toml": {pluginButton(4)}})
-	setup.Desktop = &layout.Game{Name: "Home", File: "games/desktop.toml"}
+	setup.Desktop = &layout.Game{Name: "Home", File: "profiles/desktop.toml"}
 	h := start(t, setup, func(h *harness) {
 		h.pressed = func(v layout.PluginValue, button string, down bool) {
 			mu.Lock()

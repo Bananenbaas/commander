@@ -62,10 +62,10 @@ func kb7Service(t *testing.T, dir string, off ...string) (*Service, *module.Regi
 func gamesOnly(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dir, "games"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "profiles"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "games", "sc.toml"), []byte(gameSC), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "profiles", "sc.toml"), []byte(gameSC), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return dir
@@ -265,18 +265,18 @@ func kb7Steps(t *testing.T, s *Service, dir string) []goldenStep {
 	do("saveDeviceProfiles", `{"sides":[{"device":"displaypad","profile":"desktop","version":"","buttons":[]},{"device":"kb7","profile":0,"version":"","buttons":[]}]}`)
 	// What stays: the game profiles, the previews, the DisplayPad.
 	do("gameProfile", `{"id":"desktop"}`)
-	do("gameProfile", `{"id":"games/sc.toml"}`)
+	do("gameProfile", `{"id":"profiles/sc.toml"}`)
 	do("gameProfile", `{"id":""}`)
 	do("renderButton", `{"device":"kb7","button":{"page":1,"position":0,"title":"Gear","label":"","color":"#FF0000","symbol":"","picture":"","steps":[{"keys":["N"]}],"hold":false,"confirmMs":0,"state":""}}`)
 	do("lightingInfo", "")
 	do("deviceProfile", `{"device":"displaypad","profile":"desktop"}`)
 	do("saveGameProfile", argsOf(t, map[string]any{
-		"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml"),
+		"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml"),
 		"name": "Star Citizen", "program": "StarCitizen.exe", "kb7": 3,
 	}))
 	do("saveGameProfile", argsOf(t, map[string]any{"id": "", "version": "", "name": "Elite", "program": "Elite.exe"}))
-	do("gameProfile", `{"id":"games/sc.toml"}`)
-	do("deleteGameProfile", argsOf(t, map[string]any{"id": "games/elite.toml", "version": versionOf(t, dir, "games/elite.toml")}))
+	do("gameProfile", `{"id":"profiles/sc.toml"}`)
+	do("deleteGameProfile", argsOf(t, map[string]any{"id": "profiles/elite.toml", "version": versionOf(t, dir, "profiles/elite.toml")}))
 	return steps
 }
 
@@ -374,7 +374,7 @@ func TestKB7ModuleOffIsNoKB7(t *testing.T) {
 			// is the one file that changed.
 			after := folderFiles(t, dir)
 			for rel, body := range kb7Before {
-				if rel == "games/sc.toml" {
+				if rel == "profiles/sc.toml" {
 					continue
 				}
 				if after[rel] != body {
@@ -384,8 +384,8 @@ func TestKB7ModuleOffIsNoKB7(t *testing.T) {
 			for rel := range after {
 				// A game profile deleted with its files kept: its game
 				// file alone goes to kept/, its KB7 file stays.
-				keptGame := strings.HasPrefix(rel, "kept/") && strings.Contains(rel, "/games/")
-				if _, ok := kb7Before[rel]; !ok && !strings.HasPrefix(rel, "games/") && !strings.HasPrefix(rel, "backup/games-") && !keptGame {
+				keptGame := strings.HasPrefix(rel, "kept/") && strings.Contains(rel, "/profiles/") && !strings.Contains(rel, "/devices/")
+				if _, ok := kb7Before[rel]; !ok && !strings.HasPrefix(rel, "profiles/") && !strings.HasPrefix(rel, "backup/profiles-") && !keptGame {
 					t.Errorf("%s was written while the KB7 is off", rel)
 				}
 			}
@@ -421,7 +421,7 @@ func TestKB7ModuleOffIsNoKB7(t *testing.T) {
 	}
 	// The saves that stay kept the KB7 profile the window sent back.
 	for _, st := range wantSteps {
-		if st.Name == "gameProfile" && st.Args == `{"id":"games/sc.toml"}` && st.Error == "" {
+		if st.Name == "gameProfile" && st.Args == `{"id":"profiles/sc.toml"}` && st.Error == "" {
 			a := st.Answer.(map[string]any)
 			if ps, ok := a["profiles"].([]any); !ok || len(ps) != 0 {
 				t.Errorf("gameProfile offers KB7 profiles: %v", a)
@@ -461,7 +461,7 @@ func TestNoUploadWhileTheKB7IsNotListed(t *testing.T) {
 	save := func(s *Service, dir string) {
 		t.Helper()
 		m := call(t, s, "saveGameProfile", argsOf(t, map[string]any{
-			"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml"),
+			"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml"),
 			"name": "Star Citizen", "program": "StarCitizen.exe", "kb7": 3,
 		}))
 		if m["ok"] != true {
@@ -497,7 +497,7 @@ func TestNoUploadWhileTheKB7IsNotListed(t *testing.T) {
 	if asked.apply.Load() != 0 || asked.reload.Load() != 1 || layouts(dir) != 1 {
 		t.Fatalf("off: %d uploads, %d reloads and %d layouts, want 0, 1 and 1", asked.apply.Load(), asked.reload.Load(), layouts(dir))
 	}
-	if got := call(t, off, "gameProfile", `{"id":"games/sc.toml"}`)["kb7"]; got != float64(3) {
+	if got := call(t, off, "gameProfile", `{"id":"profiles/sc.toml"}`)["kb7"]; got != float64(3) {
 		t.Fatalf("the game profile does not keep the KB7 profile it was saved with: %v", got)
 	}
 
@@ -666,7 +666,7 @@ func TestRenamedKB7(t *testing.T) {
 	if list := call(t, s, "settings", "")["followDevices"]; !reflect.DeepEqual(list, []any{map[string]any{"id": "kb7", "name": "My board"}}) {
 		t.Fatalf("followDevices: %v", list)
 	}
-	places := call(t, s, "gameProfile", `{"id":"games/sc.toml"}`)["places"].([]any)
+	places := call(t, s, "gameProfile", `{"id":"profiles/sc.toml"}`)["places"].([]any)
 	if len(places) != 1 || places[0].(map[string]any)["name"] != "My board" {
 		t.Fatalf("places: %v", places)
 	}

@@ -36,7 +36,7 @@ func relOf(dir, file string) string {
 	return filepath.ToSlash(r)
 }
 
-// gameID is the id the window names g by: its file in games/, or
+// gameID is the id the window names g by: its file in profiles/, or
 // "layout:<program>" for a game still built from a layout.
 func gameID(cfg *layout.Config, g layout.Game) string {
 	if rel := relOf(cfg.Dir, g.File); strings.HasPrefix(rel, folder.Profiles+"/") {
@@ -150,7 +150,7 @@ func (s *Service) padShows(cfg *layout.Config, g *layout.Game) string {
 }
 
 // isDefault reports whether the window's id names the default profile of cfg:
-// "desktop", or the default profile's file (games/desktop.toml in a folder
+// "desktop", or the default profile's file (profiles/desktop.toml in a folder
 // without a default profile's file).
 func isDefault(cfg *layout.Config, id string) bool {
 	if id == desktopID {

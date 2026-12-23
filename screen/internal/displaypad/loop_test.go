@@ -191,7 +191,7 @@ func setupWith(buttons map[string][]layout.Button, games ...layout.Game) *Setup 
 	return &Setup{Games: games, Pad: &layout.Pad{Brightness: 40, Buttons: buttons}}
 }
 
-var starCitizen = layout.Game{Name: "Star Citizen", Program: "StarCitizen.exe", File: "games/star-citizen.toml"}
+var starCitizen = layout.Game{Name: "Star Citizen", Program: "StarCitizen.exe", File: "profiles/star-citizen.toml"}
 
 func TestStartThenImagesInOrder(t *testing.T) {
 	h := start(t, setupWith(map[string][]layout.Button{"desktop.toml": {tapButton(0, "a.exe")}}), nil)
@@ -479,7 +479,7 @@ func TestGameProfileSwitchSendsTwelve(t *testing.T) {
 	h.until("Desktop's pictures", func() bool { return keysSent(h.pad.writes()[before:]) == Keys })
 }
 
-var dayZ = layout.Game{Name: "DayZ", Program: "DayZ_x64.exe", File: "games/dayz.toml"}
+var dayZ = layout.Game{Name: "DayZ", Program: "DayZ_x64.exe", File: "profiles/dayz.toml"}
 
 // sawRedAt reports whether the image sent after the first announce of key k
 // in ws has a red pixel.

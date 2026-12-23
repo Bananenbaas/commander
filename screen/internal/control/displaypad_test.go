@@ -101,11 +101,11 @@ func TestPadCallsWithoutALoop(t *testing.T) {
 
 func TestPadButtonsRoundTrip(t *testing.T) {
 	s, reloads := padService(t)
-	m := call(t, s, "deviceProfile", `{"device":"displaypad","profile":"games/sc.toml"}`)
+	m := call(t, s, "deviceProfile", `{"device":"displaypad","profile":"profiles/sc.toml"}`)
 	if m["file"] != "devices/displaypad/profiles/sc.toml" || len(m["buttons"].([]any)) != 0 {
 		t.Fatalf("an empty game profile: %v", m)
 	}
-	save := `{"device":"displaypad","profile":"games/sc.toml","version":"` + m["version"].(string) + `","buttons":[
+	save := `{"device":"displaypad","profile":"profiles/sc.toml","version":"` + m["version"].(string) + `","buttons":[
 		{"page":1,"position":7,"title":"Gear","color":"#FF0000","steps":[{"keys":["N"]}],"hold":false,"confirmMs":0},
 		{"page":1,"position":11,"title":"Talk","steps":[{"keys":["T"]}],"hold":true}]}`
 	res := call(t, s, "saveDeviceProfile", save)
@@ -119,7 +119,7 @@ func TestPadButtonsRoundTrip(t *testing.T) {
 	if err != nil || len(pad.Buttons["sc.toml"]) != 2 {
 		t.Fatalf("the saved file: %+v, %v", pad, err)
 	}
-	m = call(t, s, "deviceProfile", `{"device":"displaypad","profile":"games/sc.toml"}`)
+	m = call(t, s, "deviceProfile", `{"device":"displaypad","profile":"profiles/sc.toml"}`)
 	bs := m["buttons"].([]any)
 	if len(bs) != 2 || bs[1].(map[string]any)["hold"] != true || bs[0].(map[string]any)["position"] != float64(7) {
 		t.Fatalf("read back: %v", bs)
@@ -141,11 +141,11 @@ func TestPadButtonsRoundTrip(t *testing.T) {
 // shows its own, and Desktop is not asked.
 func TestGameProfileSaysWhoseDisplayPadButtons(t *testing.T) {
 	s := newService(t, (&fake{}).deps(writeFolder(t)))
-	if m := call(t, s, "gameProfile", `{"id":"games/sc.toml"}`); m["displaypad"] != nil {
+	if m := call(t, s, "gameProfile", `{"id":"profiles/sc.toml"}`); m["displaypad"] != nil {
 		t.Fatalf("without a DisplayPad loop: %v", m["displaypad"])
 	}
 	s, _ = padService(t)
-	if m := call(t, s, "gameProfile", `{"id":"games/sc.toml"}`); m["displaypad"] != "desktop-none" {
+	if m := call(t, s, "gameProfile", `{"id":"profiles/sc.toml"}`); m["displaypad"] != "desktop-none" {
 		t.Fatalf("without buttons, Desktop without them too: %v", m["displaypad"])
 	}
 	if m := call(t, s, "gameProfile", `{"id":""}`); m["displaypad"] != "desktop-none" {
@@ -163,7 +163,7 @@ func TestGameProfileSaysWhoseDisplayPadButtons(t *testing.T) {
 		}
 	}
 	saver("desktop")(`{"page":1,"position":0,"title":"Map","steps":[{"keys":["M"]}]}`)
-	if m := call(t, s, "gameProfile", `{"id":"games/sc.toml"}`); m["displaypad"] != "desktop" {
+	if m := call(t, s, "gameProfile", `{"id":"profiles/sc.toml"}`); m["displaypad"] != "desktop" {
 		t.Fatalf("without buttons: %v", m["displaypad"])
 	}
 	if m := call(t, s, "gameProfile", `{"id":""}`); m["displaypad"] != "desktop" {
@@ -172,13 +172,13 @@ func TestGameProfileSaysWhoseDisplayPadButtons(t *testing.T) {
 	if m := call(t, s, "gameProfile", `{"id":"desktop"}`); m["displaypad"] != nil {
 		t.Fatalf("Desktop: %v", m["displaypad"])
 	}
-	save := saver("games/sc.toml")
+	save := saver("profiles/sc.toml")
 	save(`{"page":1,"position":7,"title":"Gear","steps":[{"keys":["N"]}]}`)
-	if m := call(t, s, "gameProfile", `{"id":"games/sc.toml"}`); m["displaypad"] != "own" {
+	if m := call(t, s, "gameProfile", `{"id":"profiles/sc.toml"}`); m["displaypad"] != "own" {
 		t.Fatalf("with one button: %v", m["displaypad"])
 	}
 	save(``)
-	if m := call(t, s, "gameProfile", `{"id":"games/sc.toml"}`); m["displaypad"] != "desktop" {
+	if m := call(t, s, "gameProfile", `{"id":"profiles/sc.toml"}`); m["displaypad"] != "desktop" {
 		t.Fatalf("with its buttons removed: %v", m["displaypad"])
 	}
 }
@@ -202,7 +202,7 @@ func TestPadButtonErrors(t *testing.T) {
 	if reloads.Load() != 0 {
 		t.Fatal("a refused save reloaded")
 	}
-	if _, err := s.Handle(t.Context(), "deviceProfile", []byte(`{"device":"displaypad","profile":"games/none.toml"}`)); err == nil {
+	if _, err := s.Handle(t.Context(), "deviceProfile", []byte(`{"device":"displaypad","profile":"profiles/none.toml"}`)); err == nil {
 		t.Fatal("an unknown game profile was answered")
 	}
 }

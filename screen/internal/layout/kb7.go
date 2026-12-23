@@ -19,7 +19,7 @@ var KB7SettingsFile = paths.KB7.Settings()
 
 // KB7ProfilesFolder holds the KB7's settings of each game profile: its
 // buttons and lighting, one file per game profile, named after the game
-// profile's file in games/ in lower case (desktop.toml for Desktop). The
+// profile's file in profiles/ in lower case (desktop.toml for Desktop). The
 // game profile's own file says whether it is on the KB7 and in which
 // profile (its kb7 in [devices]). A file of a game profile that is not on
 // the KB7, or of no game profile, is kept and checked, and not used.
@@ -37,7 +37,7 @@ var RewriteFolder = paths.KB7.Dir() + "/.rewrite"
 var LeftoversFile = RewriteFolder + "/root-layouts.txt"
 
 // KB7FileOf is the KB7 file of game profile g, relative to the folder with
-// slashes: KB7ProfilesFolder and the name of g's file in games/ in lower
+// slashes: KB7ProfilesFolder and the name of g's file in profiles/ in lower
 // case; desktop.toml for a nil g.
 func KB7FileOf(g *Game) string {
 	name := desktopGameFile

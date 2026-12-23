@@ -103,11 +103,11 @@ func TestKB7RefusalsNameTheKB7(t *testing.T) {
 func TestStoreRefusalsNameTheKB7(t *testing.T) {
 	s, reg, _ := kb7Service(t, writeFolder(t))
 	pictures := &store.PicturesError{Max: 15, Want: 16}
-	other := errors.New("games/sc.toml: something else")
+	other := errors.New("profiles/sc.toml: something else")
 	product := map[error]string{
 		store.ErrProfilesFull: "The KB7 has five profiles and all five are in use.",
 		pictures:              "The KB7 holds 15 different pictures; this would be 16.",
-		other:                 "games/sc.toml: something else",
+		other:                 "profiles/sc.toml: something else",
 	}
 	for err, want := range product {
 		if err.Error() != want {
@@ -123,7 +123,7 @@ func TestStoreRefusalsNameTheKB7(t *testing.T) {
 	given := map[error]string{
 		store.ErrProfilesFull: "My board has five profiles and all five are in use.",
 		pictures:              "My board holds 15 different pictures; this would be 16.",
-		other:                 "games/sc.toml: something else",
+		other:                 "profiles/sc.toml: something else",
 	}
 	for err, want := range given {
 		if got := s.storeErrorText(err); got != want {

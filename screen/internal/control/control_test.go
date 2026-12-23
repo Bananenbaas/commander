@@ -62,10 +62,10 @@ func writeFolder(t *testing.T) string {
 	if err := os.WriteFile(filepath.Join(dir, "desk.toml"), []byte(profile0), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(dir, "games"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "profiles"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "games", "sc.toml"), []byte(gameSC), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "profiles", "sc.toml"), []byte(gameSC), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return dir

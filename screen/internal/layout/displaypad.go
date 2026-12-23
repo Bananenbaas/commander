@@ -19,7 +19,7 @@ import (
 var PadFolder = paths.DisplayPad.Dir()
 
 // PadProfilesFolder holds the DisplayPad's buttons: one file per game
-// profile, named after the game profile's file in games/ (desktop.toml for
+// profile, named after the game profile's file in profiles/ (desktop.toml for
 // Desktop).
 var PadProfilesFolder = paths.DisplayPad.Profiles()
 
@@ -156,9 +156,10 @@ type Pad struct {
 }
 
 // PadFileOf is the name of the file of devices/displaypad/profiles/ that holds
-// the buttons of game profile g, in lower case: that of its file in games/
+// the buttons of game profile g, in lower case: that of its file in profiles/
 // (for a game built from a layout, that layout's), and PadDesktopFile for
-// games/desktop.toml or a nil g (a folder without a default profile's file).
+// profiles/desktop.toml or a nil g (a folder without a default profile's
+// file).
 func PadFileOf(g *Game) string {
 	if g == nil || g.File == "" || IsDesktopFile(g.File) {
 		return PadDesktopFile

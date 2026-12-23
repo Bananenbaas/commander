@@ -6,12 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
-	"strings"
 
 	"github.com/Bananenbaas/commander/screen/internal/access"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/folder"
+	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/store"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
@@ -29,7 +28,7 @@ import (
 // record of what Commander wrote to the keyboard. A new folder holds none of
 // them: Commander makes the folder empty, and writes the first of these only
 // when a KB7 profile is made in the window or something is saved to the
-// keyboard. The game profiles in games/ do not count: they are every
+// keyboard. The game profiles in profiles/ do not count: they are every
 // device's, and a game profile saved without a KB7 still names a KB7
 // profile.
 func kb7Files(dir string) bool {
@@ -43,7 +42,7 @@ func kb7Files(dir string) bool {
 		return false
 	}
 	for _, e := range entries {
-		if !e.IsDir() && strings.EqualFold(filepath.Ext(e.Name()), ".toml") {
+		if !e.IsDir() && layout.IsRootLayout(e.Name()) {
 			return true
 		}
 	}

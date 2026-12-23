@@ -98,10 +98,10 @@ type StoredLight struct {
 type Config struct {
 	Dir      string
 	Profiles []Profile
-	Games    []Game // without the default profile; games/ files by file name, then games built from layouts by profile number
+	Games    []Game // without the default profile; profiles/ files by file name, then games built from layouts by profile number
 	// Desktop is the default profile, shown when no game runs: the game file
 	// that ProfilesSettingsFile names when it is there and on the KB7, else
-	// games/desktop.toml; nil when there is neither. When set, its KB7 is
+	// profiles/desktop.toml; nil when there is neither. When set, its KB7 is
 	// set and its Program is "".
 	Desktop *Game
 	KB7     KB7Settings // from devices/kb7/settings.toml; zero when there is none
@@ -219,7 +219,7 @@ func LoadLayouts(dir string) (*Config, error) {
 
 // LoadWith loads dir as Load does, but takes the bytes of the files named in
 // files (paths relative to dir with forward slashes, such as "kb7-sc.toml" or
-// "games/sc.toml") from the map instead of the disk; a name that does not
+// "profiles/sc.toml") from the map instead of the disk; a name that does not
 // exist on disk is added, and a nil value means that file is absent (a file on
 // disk with that name is ignored). Pictures and symbols are still looked up on disk.
 func LoadWith(dir string, files map[string][]byte) (*Config, error) {
@@ -234,7 +234,7 @@ func LoadWith(dir string, files map[string][]byte) (*Config, error) {
 	var names []string
 	seen := map[string]bool{}
 	for _, e := range entries {
-		if !e.IsDir() && strings.EqualFold(filepath.Ext(e.Name()), ".toml") {
+		if !e.IsDir() && IsRootLayout(e.Name()) {
 			seen[e.Name()] = true
 			if b, ok := files[e.Name()]; ok && b == nil {
 				continue // removed by the caller
@@ -243,7 +243,7 @@ func LoadWith(dir string, files map[string][]byte) (*Config, error) {
 		}
 	}
 	for n, b := range files {
-		if b != nil && !strings.Contains(n, "/") && strings.EqualFold(filepath.Ext(n), ".toml") && !seen[n] {
+		if b != nil && IsRootLayout(n) && !seen[n] {
 			names = append(names, n)
 		}
 	}
@@ -295,6 +295,10 @@ func LoadWith(dir string, files map[string][]byte) (*Config, error) {
 		return nil, err
 	}
 	return cfg, nil
+}
+
+func IsRootLayout(name string) bool {
+	return !strings.Contains(name, "/") && strings.EqualFold(filepath.Ext(name), ".toml") && !strings.EqualFold(name, paths.SettingsFile)
 }
 
 // fileBytes returns the bytes of the file rel (slashes, relative to dir): from
