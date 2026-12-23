@@ -199,8 +199,8 @@ func TestOldFoldersLoadUnchanged(t *testing.T) {
 // default profile's, as a save gives.
 func TestLoadKeptWithoutAFileCopiesTheDefault(t *testing.T) {
 	dir := gameFolder(t, map[string]string{
-		"devices/kb7/profiles/desktop.toml": deskKB7File,
-		"kept/sc/profiles/sc.toml":          keptGameFile,
+		"devices/kb7/profiles/desktop.toml":  deskKB7File,
+		"backup/deleted/sc/profiles/sc.toml": keptGameFile,
 	})
 	if _, _, err := LoadKept(dir, "sc", false); err != nil {
 		t.Fatal(err)

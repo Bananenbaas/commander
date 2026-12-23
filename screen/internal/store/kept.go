@@ -18,15 +18,15 @@ import (
 
 // Deleting a game profile without its files keeps them: they move into a
 // folder of their own in layout.KeptFolder, at the paths they had in the
-// configuration folder (kept/<id>/profiles/sc.toml,
-// kept/<id>/devices/kb7/profiles/sc.toml,
-// kept/<id>/devices/displaypad/profiles/sc.toml). Loading reads nothing there;
-// New lists the kept game profiles and LoadKept puts one back.
+// configuration folder (backup/deleted/<id>/profiles/sc.toml,
+// backup/deleted/<id>/devices/kb7/profiles/sc.toml,
+// backup/deleted/<id>/devices/displaypad/profiles/sc.toml). Loading reads
+// nothing there; New lists the kept game profiles and LoadKept puts one back.
 
 // DeleteOpts says what a delete of a game profile does with its files.
 type DeleteOpts struct {
-	// Files: the files are deleted from the disk as well (moved to backup/
-	// as a delete always did). Without it they are kept in
+	// Files: the files are deleted from the disk as well (moved to
+	// backup/changed/ as a delete always did). Without it they are kept in
 	// layout.KeptFolder.
 	Files bool
 	// NoLayout: the KB7 is switched off or was never seen. Its file stays
@@ -83,8 +83,8 @@ func filesOf(v *view, rel string, g *layout.Game, o DeleteOpts) (gameFiles, erro
 }
 
 // removeGame deletes the files of a game profile, after the writes that
-// come first are on the disk. With o.Files they go to backup/: the game
-// file only when it is hand-written (gameBackup) or always (!gameBackup),
+// come first are on the disk. With o.Files they go to backup/changed/: the
+// game file only when it is hand-written (gameBackup) or always (!gameBackup),
 // its KB7 file and its DisplayPad file always. Without it they move into a
 // new folder of layout.KeptFolder.
 func removeGame(abs string, f gameFiles, o DeleteOpts, gameBackup bool, res *Result) error {
@@ -190,7 +190,8 @@ func validKeptID(id string) bool {
 }
 
 // keptGame finds the game file of the kept game profile id: the one file
-// of kept/<id>/profiles/. ok is false when there is none, or more than one.
+// of backup/deleted/<id>/profiles/. ok is false when there is none, or more
+// than one.
 func keptGame(abs, id string) (rel string, data []byte, ok bool, err error) {
 	dir := filepath.Join(abs, layout.KeptFolder, id, paths.Profiles)
 	entries, err := os.ReadDir(dir)

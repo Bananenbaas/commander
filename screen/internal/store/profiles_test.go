@@ -212,7 +212,7 @@ func TestProfileCallsRewriteFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The hand-written files of before are in backup/.
+	// The hand-written files of before are in backup/changed/.
 	if n != 1 || len(res.Backups) != 2 {
 		t.Fatalf("n = %d, result %+v", n, res)
 	}

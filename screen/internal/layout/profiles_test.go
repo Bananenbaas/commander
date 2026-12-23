@@ -161,7 +161,8 @@ func TestLoadByProfileErrors(t *testing.T) {
 }
 
 func TestLoadByProfileLeftovers(t *testing.T) {
-	// A layout that a rewrite has still to move to backup/ is passed over.
+	// A layout that a rewrite has still to move to backup/changed/ is passed
+	// over.
 	dir := byProfile(t, map[string]string{
 		"desktop.toml": "profile = 0\nname = \"Old\"\n",
 		LeftoversFile:  "desktop.toml\n",

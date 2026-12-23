@@ -124,8 +124,8 @@ func (v *view) read(rel string) ([]byte, error) {
 }
 
 // commit writes what comes first, then writes in order. A Write without
-// Data moves its file to backup/ (always, also when it is in Commander's
-// form) and removes it.
+// Data moves its file to backup/changed/ (always, also when it is in
+// Commander's form) and removes it.
 func (v *view) commit(writes []Write, res *Result) error {
 	if v.rw != nil {
 		res.Migrated = res.Migrated || v.rw.migrated
@@ -222,7 +222,7 @@ type rewrite struct {
 	migrated bool     // pre is the older migration
 	games    []Write  // game files of the rewrite
 	kb7      []Write  // the KB7 files of the game profiles: layout.KB7ProfilesFolder
-	roots    []string // layouts in the folder's root to move to backup/
+	roots    []string // layouts in the folder's root to move to backup/changed/
 	stage    bool     // games and kb7 go through layout.RewriteFolder
 	staged   bool     // they are there already, from a rewrite that stopped half way
 	change   Change
@@ -255,7 +255,7 @@ func (r *rewrite) files() map[string][]byte {
 //     moved to another profile finds no layout there until step 4;
 //  4. the folder of KB7 files is renamed into place: from now on the folder
 //     loads per game profile, and passes over the listed layouts;
-//  5. each layout in the root is copied to backup/ and removed, and
+//  5. each layout in the root is copied to backup/changed/ and removed, and
 //     layout.RewriteFolder goes.
 //
 // A rewrite that stopped after step 2 takes its files from there, so a
@@ -263,7 +263,7 @@ func (r *rewrite) files() map[string][]byte {
 func (r *rewrite) commit(abs string, res *Result) error {
 	w := newSaveWriter(abs)
 	// A layout that the older migration backed up before it changed it is
-	// in backup/ as it was already; it is not backed up a second time.
+	// in backup/changed/ as it was already; it is not backed up a second time.
 	backedUp := map[string]bool{}
 	for _, wr := range r.pre {
 		n := len(res.Backups)
@@ -329,8 +329,8 @@ func (r *rewrite) commit(abs string, res *Result) error {
 	return nil
 }
 
-// moveToBackup copies rel to backup/ and removes it; a file that is not
-// there is no error.
+// moveToBackup copies rel to backup/changed/ and removes it; a file that is
+// not there is no error.
 func moveToBackup(w *writer, rel string, res *Result) error {
 	b, err := w.backup(rel, func([]byte) bool { return false })
 	if err != nil {
@@ -385,7 +385,7 @@ func planRewrite(abs string, disk *layout.Config, o viewOpts) (*rewrite, error) 
 	}
 	if !disk.Legacy {
 		// A rewrite that stopped after the folder of KB7 files was in place
-		// has still to move the layouts of the root to backup/.
+		// has still to move the layouts of the root to backup/changed/.
 		left, err := layout.Leftovers(abs)
 		if err != nil {
 			return nil, err

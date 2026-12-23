@@ -274,7 +274,7 @@ func TestSaveButtons(t *testing.T) {
 	if res.Migrated {
 		t.Error("Migrated without any switch_when_running")
 	}
-	if len(res.Backups) != 1 || !strings.HasPrefix(res.Backups[0], "backup/devices-kb7-profiles-kb7-sc-") {
+	if len(res.Backups) != 1 || !strings.HasPrefix(res.Backups[0], "backup/changed/devices-kb7-profiles-kb7-sc-") {
 		t.Fatalf("Backups = %v", res.Backups)
 	}
 	if b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(res.Backups[0]))); err != nil || string(b) != kb7Part(handSC) {

@@ -2,7 +2,7 @@
 
 // Package store is the only code that writes the configuration folder: layout
 // files, game files and pictures. Every write is atomic, and a hand-written
-// file is copied to backup/ before Commander overwrites it.
+// file is copied to backup/changed/ before Commander overwrites it.
 package store
 
 import (
@@ -70,8 +70,8 @@ func writeSynced(path string, data []byte) error {
 
 func (w *writer) abs(rel string) string { return filepath.Join(w.dir, filepath.FromSlash(rel)) }
 
-// backup copies the file at rel to backup/ when encode(decode(its bytes))
-// differs from its bytes; it returns the backup's path relative to the
+// backup copies the file at rel to backup/changed/ when encode(decode(its
+// bytes)) differs from its bytes; it returns the backup's path relative to the
 // folder, or "" when no backup was needed or the file does not exist.
 // lossless reports, for a file's bytes, whether Commander's encoding of it
 // gives the same bytes.

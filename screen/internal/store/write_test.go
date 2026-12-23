@@ -116,7 +116,7 @@ func TestBackupOnlyWhenLossy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "backup/kb7-sc-20261122-221530.toml"
+	want := "backup/changed/kb7-sc-20261122-221530.toml"
 	if got != want {
 		t.Fatalf("backup = %q, want %q", got, want)
 	}
@@ -125,11 +125,11 @@ func TestBackupOnlyWhenLossy(t *testing.T) {
 	}
 
 	got, err = w.backup("kb7-sc.toml", layoutLossless)
-	if err != nil || got != "backup/kb7-sc-20261122-221530-2.toml" {
+	if err != nil || got != "backup/changed/kb7-sc-20261122-221530-2.toml" {
 		t.Fatalf("second backup = %q, %v", got, err)
 	}
 	got, err = w.backup("kb7-sc.toml", layoutLossless)
-	if err != nil || got != "backup/kb7-sc-20261122-221530-3.toml" {
+	if err != nil || got != "backup/changed/kb7-sc-20261122-221530-3.toml" {
 		t.Fatalf("third backup = %q, %v", got, err)
 	}
 
@@ -163,10 +163,10 @@ func TestBackupOfGameFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "backup/profiles-sc-20261122-221530.toml"; got != want {
+	if want := "backup/changed/profiles-sc-20261122-221530.toml"; got != want {
 		t.Fatalf("backup = %q, want %q", got, want)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "backup", "profiles-sc-20261122-221530.toml")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "backup", "changed", "profiles-sc-20261122-221530.toml")); err != nil {
 		t.Fatal(err)
 	}
 }

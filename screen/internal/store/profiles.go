@@ -184,8 +184,8 @@ func (v *view) newProfileGame(name string, data []byte) (byte, Result, error) {
 // the last profile, and while it belongs to Desktop or to a game profile
 // with a program; a game profile without a program is deleted with it, as
 // DeleteGame deletes one: its files, the DisplayPad's included, are kept in
-// layout.KeptFolder, or with o.Files moved to backup/ (the game file too,
-// also when Commander wrote it). o.NoLayout does not apply: the KB7 is in
+// layout.KeptFolder, or with o.Files moved to backup/changed/ (the game file
+// too, also when Commander wrote it). o.NoLayout does not apply: the KB7 is in
 // use. The change is an Apply.
 func DeleteProfile(dir string, slot byte, base string, o DeleteOpts) (Result, error) {
 	o.NoLayout = false

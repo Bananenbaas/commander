@@ -155,7 +155,7 @@ func TestPadSettingsBesideAGameProfileCalledSettings(t *testing.T) {
 		}
 		return after
 	}
-	if got := remove(DeleteOpts{})["kept/settings/"+buttonsRel]; got != saved {
+	if got := remove(DeleteOpts{})["backup/deleted/settings/"+buttonsRel]; got != saved {
 		t.Errorf("kept buttons = %q, want %q", got, saved)
 	}
 	if _, _, err := LoadKept(dir, "settings", false); err != nil {
@@ -190,7 +190,7 @@ func TestSavePadSettingsBacksUpAHandEdit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Backups) != 1 || !strings.HasPrefix(res.Backups[0], "backup/devices-displaypad-settings-") || snapshot(t, dir)[res.Backups[0]] != hand {
+	if len(res.Backups) != 1 || !strings.HasPrefix(res.Backups[0], "backup/changed/devices-displaypad-settings-") || snapshot(t, dir)[res.Backups[0]] != hand {
 		t.Errorf("backups %v, want the file as it was", res.Backups)
 	}
 	if res, err = SavePadSettings(dir, nil, PadLock{}); err != nil || len(res.Backups) != 0 {

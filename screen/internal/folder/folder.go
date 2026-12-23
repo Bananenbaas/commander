@@ -14,8 +14,8 @@ const (
 	Backgrounds  = Media + "/backgrounds"
 	Fonts        = Media + "/fonts"
 	Plugins      = "plugins"
-	Changed      = "backup"
-	Deleted      = "kept"
+	Changed      = "backup/changed"
+	Deleted      = "backup/deleted"
 )
 
 type Device string

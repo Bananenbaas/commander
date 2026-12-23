@@ -33,7 +33,7 @@ func TestDetailedSaveLines(t *testing.T) {
 
 	appdata.SetLogDetail(appdata.LogDetailed)
 	detailAsked("saveDeviceProfile", args)
-	detailAnswered("saveDeviceProfile", map[string]any{"ok": true, "change": "buttons", "backups": []string{"backup/x.toml"}}, nil)
+	detailAnswered("saveDeviceProfile", map[string]any{"ok": true, "change": "buttons", "backups": []string{"backup/changed/x.toml"}}, nil)
 	detailAsked("saveMouse", mouse)
 	detailAnswered("saveMouse", map[string]any{"ok": false, "changed": true}, nil)
 	detailAsked("saveGameProfile", game)

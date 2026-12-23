@@ -33,7 +33,8 @@ func hasProfilesFolder(dir string, files map[string][]byte) (bool, error) {
 }
 
 // Leftovers reads LeftoversFile of dir: the layouts in the folder's root
-// that a rewrite has still to move to backup/. None when there is no file.
+// that a rewrite has still to move to backup/changed/. None when there is no
+// file.
 func Leftovers(dir string) ([]string, error) {
 	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(LeftoversFile)))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -53,7 +54,7 @@ func Leftovers(dir string) ([]string, error) {
 
 // checkLeftovers refuses a layout in the folder's root once the KB7's
 // settings are kept per game profile, unless a rewrite has still to move it
-// to backup/ (LeftoversFile).
+// to backup/changed/ (LeftoversFile).
 func checkLeftovers(dir string, names []string, files map[string][]byte) error {
 	if len(names) == 0 {
 		return nil

@@ -80,11 +80,11 @@ func slotOf(g *layout.Game) int {
 	return int(*g.KB7)
 }
 
-// withoutBackups is a snapshot without backup/.
+// withoutBackups is a snapshot without backup/changed/.
 func withoutBackups(m map[string]string) map[string]string {
 	out := map[string]string{}
 	for k, v := range m {
-		if !strings.HasPrefix(k, "backup/") {
+		if !strings.HasPrefix(k, "backup/changed/") {
 			out[k] = v
 		}
 	}
@@ -167,7 +167,7 @@ func TestRewriteCases(t *testing.T) {
 		}
 	}
 
-	// Each layout of the root is in backup/ with its bytes, and gone.
+	// Each layout of the root is in backup/changed/ with its bytes, and gone.
 	got := map[string]string{}
 	for _, b := range res.Backups {
 		data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(b)))
@@ -178,7 +178,7 @@ func TestRewriteCases(t *testing.T) {
 	}
 	for _, rel := range []string{"desk.toml", "sc.toml", "spare.toml", "four.toml"} {
 		if _, ok := got[before[rel]]; !ok {
-			t.Errorf("%s is not in backup/ as it was: %v", rel, res.Backups)
+			t.Errorf("%s is not in backup/changed/ as it was: %v", rel, res.Backups)
 		}
 		if _, err := os.Stat(filepath.Join(dir, rel)); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("%s still there", rel)
@@ -186,7 +186,7 @@ func TestRewriteCases(t *testing.T) {
 	}
 	for _, rel := range []string{"profiles/desktop.toml", "profiles/elite.toml"} {
 		if _, ok := got[before[rel]]; !ok {
-			t.Errorf("the game file %s changed and is not in backup/ as it was", rel)
+			t.Errorf("the game file %s changed and is not in backup/changed/ as it was", rel)
 		}
 	}
 	if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(layout.RewriteFolder))); !errors.Is(err, fs.ErrNotExist) {
@@ -270,7 +270,7 @@ func TestRewriteLeavesTheNewFormAlone(t *testing.T) {
 	rewriteNow(t, dir, 0)
 	after := snapshot(t, dir)
 	for k := range after {
-		if after[k] != before[k] && k != "devices/kb7/profiles/desktop.toml" && !strings.HasPrefix(k, "backup/devices-kb7-profiles-desktop-") {
+		if after[k] != before[k] && k != "devices/kb7/profiles/desktop.toml" && !strings.HasPrefix(k, "backup/changed/devices-kb7-profiles-desktop-") {
 			t.Errorf("%s changed", k)
 		}
 	}
@@ -340,7 +340,7 @@ func TestRewriteKeepsHandWrittenFiles(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Errorf("the hand-written sc.toml is not in backup/ as it was: %v", res.Backups)
+		t.Errorf("the hand-written sc.toml is not in backup/changed/ as it was: %v", res.Backups)
 	}
 }
 

@@ -194,7 +194,7 @@ func TestKB7OffWhileTheSupervisorIsOff(t *testing.T) {
 }
 
 // backupName is the name of a backup a save made, which holds the time.
-var backupName = regexp.MustCompile(`backup/[^"]*-\d{8}-\d{6}[^"]*\.toml`)
+var backupName = regexp.MustCompile(`backup/changed/[^"]*-\d{8}-\d{6}[^"]*\.toml`)
 
 // plain is v as plain JSON values, with dir written as $DIR, a backup's
 // name without its time, and the list of modules left out: it says which
@@ -210,7 +210,7 @@ func plain(t *testing.T, dir string, v any) any {
 		esc, _ := json.Marshal(d)
 		b = []byte(strings.ReplaceAll(string(b), string(esc[1:len(esc)-1]), "$DIR"))
 	}
-	b = backupName.ReplaceAll(b, []byte("backup/a-backup.toml"))
+	b = backupName.ReplaceAll(b, []byte("backup/changed/a-backup.toml"))
 	var out any
 	if err := json.Unmarshal(b, &out); err != nil {
 		t.Fatal(err)
@@ -383,9 +383,9 @@ func TestKB7ModuleOffIsNoKB7(t *testing.T) {
 			}
 			for rel := range after {
 				// A game profile deleted with its files kept: its game
-				// file alone goes to kept/, its KB7 file stays.
-				keptGame := strings.HasPrefix(rel, "kept/") && strings.Contains(rel, "/profiles/") && !strings.Contains(rel, "/devices/")
-				if _, ok := kb7Before[rel]; !ok && !strings.HasPrefix(rel, "profiles/") && !strings.HasPrefix(rel, "backup/profiles-") && !keptGame {
+				// file alone goes to backup/deleted/, its KB7 file stays.
+				keptGame := strings.HasPrefix(rel, "backup/deleted/") && strings.Contains(rel, "/profiles/") && !strings.Contains(rel, "/devices/")
+				if _, ok := kb7Before[rel]; !ok && !strings.HasPrefix(rel, "profiles/") && !strings.HasPrefix(rel, "backup/changed/profiles-") && !keptGame {
 					t.Errorf("%s was written while the KB7 is off", rel)
 				}
 			}

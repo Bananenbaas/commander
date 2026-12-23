@@ -26,8 +26,8 @@ func TestDevicePaths(t *testing.T) {
 		{"backgrounds", Backgrounds, "media/backgrounds"},
 		{"fonts", Fonts, "media/fonts"},
 		{"plugins", Plugins, "plugins"},
-		{"changed files", Changed, "backup"},
-		{"deleted game profiles", Deleted, "kept"},
+		{"changed files", Changed, "backup/changed"},
+		{"deleted game profiles", Deleted, "backup/deleted"},
 	} {
 		if c.got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, c.got, c.want)

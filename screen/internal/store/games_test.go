@@ -114,7 +114,7 @@ func TestSaveGameRenameKeepsFile(t *testing.T) {
 	if file != "profiles/sc.toml" {
 		t.Fatalf("file = %q", file)
 	}
-	if len(res.Backups) != 1 || !strings.HasPrefix(res.Backups[0], "backup/profiles-sc-") {
+	if len(res.Backups) != 1 || !strings.HasPrefix(res.Backups[0], "backup/changed/profiles-sc-") {
 		t.Errorf("Backups = %v, want one of the hand-written file", res.Backups)
 	}
 	if g := gameOf(t, dir, file); g.Name != "Star Citizen" || g.Devices["kb7"] != int64(2) {

@@ -35,7 +35,7 @@ func TestDetailedWrites(t *testing.T) {
 	if err := w.put("profiles/sc.toml", []byte("secret = 1\n")); err != nil {
 		t.Fatal(err)
 	}
-	want := "configuration folder: copied profiles/sc.toml to backup/profiles-sc-20261207-100000.toml before writing it\n" +
+	want := "configuration folder: copied profiles/sc.toml to backup/changed/profiles-sc-20261207-100000.toml before writing it\n" +
 		"configuration folder: wrote profiles/sc.toml"
 	got := strings.Join(lines, "\n")
 	if got != want {

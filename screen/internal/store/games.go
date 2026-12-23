@@ -377,8 +377,8 @@ func checkGame(def bool, g GameEdit) (name, short, program string, err error) {
 // The game profile leaves the folder with its KB7 file and its DisplayPad
 // file. Without o.Files they are kept in layout.KeptFolder (see
 // keepFiles); with it the game file is backed up when it is hand-written
-// and removed, and the other two are moved to backup/. Its KB7 file stays
-// where it is when o.NoLayout (the KB7 is switched off), and its
+// and removed, and the other two are moved to backup/changed/. Its KB7 file
+// stays where it is when o.NoLayout (the KB7 is switched off), and its
 // DisplayPad file when o.NoPad: then each is a file that no game profile
 // uses. The folder is migrated and rewritten first as SaveGame does; a
 // game still built from a layout is then left out of the migration. The
@@ -656,7 +656,7 @@ func profilesLossless(data []byte) bool {
 
 // commit backs up and writes writes in order; res records the backups and
 // whether anything was written. A Write without Data moves its file to
-// backup/ and removes it.
+// backup/changed/ and removes it.
 func commit(abs string, writes []Write, res *Result) error {
 	w := newSaveWriter(abs)
 	for _, wr := range writes {
@@ -668,7 +668,7 @@ func commit(abs string, writes []Write, res *Result) error {
 }
 
 // commitOne backs up and writes one file with w. A Write without Data moves
-// its file to backup/ and removes it.
+// its file to backup/changed/ and removes it.
 func commitOne(w *writer, wr Write, res *Result) error {
 	if wr.Data == nil {
 		return moveToBackup(w, wr.Rel, res)

@@ -32,8 +32,8 @@ var RewriteFolder = paths.KB7.Dir() + "/.rewrite"
 
 // LeftoversFile lists, one name a line, the layouts in the folder's root
 // that a rewrite moved into KB7ProfilesFolder and has still to move to
-// backup/. Load passes over those; any other file directly in the folder is
-// an error once KB7ProfilesFolder is there.
+// backup/changed/. Load passes over those; any other file directly in the
+// folder is an error once KB7ProfilesFolder is there.
 var LeftoversFile = RewriteFolder + "/root-layouts.txt"
 
 // KB7FileOf is the KB7 file of game profile g, relative to the folder with
