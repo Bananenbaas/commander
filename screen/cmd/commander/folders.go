@@ -47,6 +47,9 @@ func ownSettings(dir string, old fileSet) (bool, error) {
 			return named, err
 		}
 	}
+	if was, err := store.WasConverted(dir, old.has); err != nil || was {
+		return was, err
+	}
 	return store.IsOldFolder(dir, old.has)
 }
 

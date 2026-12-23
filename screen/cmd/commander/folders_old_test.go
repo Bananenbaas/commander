@@ -97,6 +97,9 @@ func TestHasSettings(t *testing.T) {
 		"settings of another program": {map[string]string{"settings.toml": "theme = \"dark\"\n"}, false},
 		"settings that do not decode": {map[string]string{"settings.toml": "x"}, false},
 		"a folder named settings":     {map[string]string{"settings.toml/x": "x"}, false},
+		"a file named backup":         {map[string]string{"backup": "x"}, false},
+		"other backups":               {map[string]string{"backup/changed/games-sc-20261122-221530.toml": scGame}, false},
+		"a file named as the copy":    {map[string]string{"backup/changed/before-conversion": "x"}, false},
 	} {
 		dir := t.TempDir()
 		writeTree(t, dir, tc.files)
@@ -241,5 +244,57 @@ func TestChangeFolderOldLeftoverChangedByTheUserCounts(t *testing.T) {
 		if got := readTree(t, to); !reflect.DeepEqual(got, before) {
 			t.Errorf("the folder of the user changed: %v", got)
 		}
+	}
+}
+
+func TestAConvertedFolderKeepsCountingAsSettings(t *testing.T) {
+	for name, files := range map[string]map[string]string{
+		"a game profile only": {"games/sc.toml": scGame},
+		"KB7 settings only":   {"kb7/profiles/sc.toml": gearButton},
+		"buttons only":        {"displaypad/desktop.toml": padButton},
+		"a deleted one only":  {"kept/sc/games/sc.toml": scGame},
+	} {
+		cur, to := t.TempDir(), t.TempDir()
+		writeTree(t, cur, currentForm)
+		writeTree(t, to, files)
+		f := &changeFake{}
+		undo, err := f.change(cur, false).prepare(to)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if err := supervisor.Convert(to, t.Logf); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		converted := readTree(t, to)
+		if err := undo(); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if has, err := targetHasSettings(cur, f.leftovers())(to); err != nil || !has {
+			t.Errorf("%s: targetHasSettings = %v, %v", name, has, err)
+		}
+		if _, err := f.change(cur, false).prepare(to); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		if got := readTree(t, to); !reflect.DeepEqual(got, converted) {
+			t.Errorf("%s: the folder holds %v, want %v", name, got, converted)
+		}
+	}
+}
+
+func TestCopyOfAConversionLeftByAnEarlierChange(t *testing.T) {
+	const copied = "backup/changed/before-conversion-2/games/sc.toml"
+	cur, to := t.TempDir(), t.TempDir()
+	writeTree(t, cur, currentForm)
+	f := &changeFake{}
+	leaveBehind(t, f, to, map[string]string{copied: scGame})
+	if has, err := targetHasSettings(cur, f.leftovers())(to); err != nil || has {
+		t.Errorf("a leftover counts as settings: %v, %v", has, err)
+	}
+	if _, err := f.change(cur, false).prepare(to); err != nil {
+		t.Fatal(err)
+	}
+	got := readTree(t, to)
+	if got["profiles/elite.toml"] != eliteGame || got[copied] != scGame {
+		t.Errorf("the folder holds %v", got)
 	}
 }

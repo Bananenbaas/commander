@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/BurntSushi/toml"
@@ -360,6 +361,42 @@ func IsOldFolder(dir string, skip func(rel string) bool) (bool, error) {
 		}
 	}
 	return false, first
+}
+
+func WasConverted(dir string, skip func(rel string) bool) (bool, error) {
+	changed := paths.Path(dir, paths.Changed)
+	fi, err := os.Stat(changed)
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
+		return false, nil
+	}
+	if err != nil || !fi.IsDir() {
+		return false, err
+	}
+	entries, err := os.ReadDir(changed)
+	if err != nil {
+		return false, err
+	}
+	found := false
+	for _, e := range entries {
+		if !e.IsDir() || !copyName.MatchString(fold(e.Name())) {
+			continue
+		}
+		err := filepath.WalkDir(filepath.Join(changed, e.Name()), func(at string, e fs.DirEntry, err error) error {
+			if err != nil || !e.Type().IsRegular() {
+				return err
+			}
+			rel, err := filepath.Rel(dir, at)
+			if err != nil || skip(filepath.ToSlash(rel)) {
+				return err
+			}
+			found = true
+			return filepath.SkipAll
+		})
+		if err != nil || found {
+			return found, err
+		}
+	}
+	return false, nil
 }
 
 func evidence(rel string, read func() ([]byte, error)) (bool, error) {
