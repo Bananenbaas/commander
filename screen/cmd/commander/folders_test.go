@@ -455,7 +455,7 @@ func TestChangeFolderAgainMovesOnlyWhatIsInTheWay(t *testing.T) {
 	}
 	writeTree(t, to, map[string]string{
 		"letter.docx": "of another program", "work/plan.txt": "of another program",
-		"profiles/desktop.toml": "new", "kb7/ledger.toml": "new",
+		"profiles/desktop.toml": "new", "devices/kb7/ledger.toml": "new",
 	})
 	if err := undo(); err != nil {
 		t.Fatal(err)
@@ -470,7 +470,7 @@ func TestChangeFolderAgainMovesOnlyWhatIsInTheWay(t *testing.T) {
 		"displaypad/": "", "displaypad/settings.toml": "c",
 		"pictures/": "", "pictures/one.png": "d",
 		"letter.docx": "of another program", "work/": "", "work/plan.txt": "of another program",
-		"kb7/": "", "kb7/ledger.toml": "new",
+		"devices/": "", "devices/kb7/": "", "devices/kb7/ledger.toml": "new",
 		"leftovers-1/": "", "leftovers-1/profiles/": "", "leftovers-1/profiles/desktop.toml": "new",
 	}
 	if got := readTree(t, to); !reflect.DeepEqual(got, want) {
@@ -482,11 +482,11 @@ func TestChangeFolderAgainMovesOnlyWhatIsInTheWay(t *testing.T) {
 	if got := readTree(t, to); !reflect.DeepEqual(got, afterFirst) {
 		t.Errorf("the second undo left %v, want %v", got, afterFirst)
 	}
-	writeTree(t, cur, map[string]string{"kb7/ledger.toml": "old"})
+	writeTree(t, cur, map[string]string{"devices/kb7/ledger.toml": "old"})
 	if _, err := f.change(cur, false).prepare(to); err != nil {
 		t.Errorf("a leftover in the way of the third try: %v", err)
 	}
-	if got := readTree(t, to)["leftovers-1/kb7/ledger.toml"]; got != "new" {
+	if got := readTree(t, to)["leftovers-1/devices/kb7/ledger.toml"]; got != "new" {
 		t.Errorf("the leftover in the way was not moved aside: %v", readTree(t, to))
 	}
 }
@@ -520,7 +520,7 @@ func TestChangeFolderToTheParentLeavesTheCurrentFolderAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeTree(t, cur, map[string]string{"kb7/ledger.toml": "written during the change", "state.toml": "same"})
+	writeTree(t, cur, map[string]string{"devices/kb7/ledger.toml": "written during the change", "state.toml": "same"})
 	if err := undo(); err != nil {
 		t.Fatal(err)
 	}
@@ -534,7 +534,7 @@ func TestChangeFolderToTheParentLeavesTheCurrentFolderAlone(t *testing.T) {
 	if got := readTree(t, cur); !reflect.DeepEqual(got, before) {
 		t.Errorf("the current folder holds %v, want %v", got, before)
 	}
-	if got := readTree(t, to); got["state.toml"] != "same" || got["kb7/ledger.toml"] != "written during the change" {
+	if got := readTree(t, to); got["state.toml"] != "same" || got["devices/kb7/ledger.toml"] != "written during the change" {
 		t.Errorf("the copy is not whole: %v", got)
 	}
 }
@@ -729,22 +729,22 @@ func TestChangeFolderUndoKeepsWhatItDidNotCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeTree(t, to, map[string]string{
-		"profiles/sc.toml":      "rewritten",
-		"profiles/desktop.toml": "new",
-		"kb7/ledger.toml":       "new",
-		"pictures/cached.png":   "new",
+		"profiles/sc.toml":        "rewritten",
+		"profiles/desktop.toml":   "new",
+		"devices/kb7/ledger.toml": "new",
+		"pictures/cached.png":     "new",
 	})
 	if err := undo(); err != nil {
 		t.Fatalf("files the new Commander wrote made the undo fail: %v", err)
 	}
-	for _, rel := range []string{"profiles/desktop.toml", "kb7/ledger.toml", "pictures/cached.png"} {
+	for _, rel := range []string{"profiles/desktop.toml", "devices/kb7/ledger.toml", "pictures/cached.png"} {
 		if !f.logged(filepath.FromSlash(rel) + " stays in") {
 			t.Errorf("the log does not name %s: %q", rel, f.lines)
 		}
 	}
 	want := map[string]string{
 		"notes.txt": "mine", "pictures/": "", "pictures/own.png": "own", "pictures/cached.png": "new",
-		"profiles/": "", "profiles/desktop.toml": "new", "kb7/": "", "kb7/ledger.toml": "new",
+		"profiles/": "", "profiles/desktop.toml": "new", "devices/": "", "devices/kb7/": "", "devices/kb7/ledger.toml": "new",
 	}
 	if got := readTree(t, to); !reflect.DeepEqual(got, want) {
 		t.Errorf("the undo left %v, want %v", got, want)
@@ -763,7 +763,7 @@ func TestChangeFolderSameFolderAgainAfterLeftovers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeTree(t, to, map[string]string{"profiles/desktop.toml": "new", "kb7/ledger.toml": "new"})
+	writeTree(t, to, map[string]string{"profiles/desktop.toml": "new", "devices/kb7/ledger.toml": "new"})
 	if err := undo(); err != nil {
 		t.Fatal(err)
 	}
@@ -772,7 +772,7 @@ func TestChangeFolderSameFolderAgainAfterLeftovers(t *testing.T) {
 	}
 	afterFirst := readTree(t, to)
 
-	writeTree(t, cur, map[string]string{"kb7/ledger.toml": "old"})
+	writeTree(t, cur, map[string]string{"devices/kb7/ledger.toml": "old"})
 	undo, err = f.change(cur, false).prepare(to)
 	if err != nil {
 		t.Fatalf("the same folder again: %v", err)
@@ -781,9 +781,9 @@ func TestChangeFolderSameFolderAgainAfterLeftovers(t *testing.T) {
 		"kb7-sc.toml": "a", "profiles/": "", "profiles/sc.toml": "b",
 		"displaypad/": "", "displaypad/settings.toml": "c",
 		"pictures/": "", "pictures/one.png": "d", "notes.txt": "mine",
-		"kb7/": "", "kb7/ledger.toml": "old",
+		"devices/": "", "devices/kb7/": "", "devices/kb7/ledger.toml": "old",
 		"leftovers-1/": "", "leftovers-1/profiles/": "", "leftovers-1/profiles/desktop.toml": "new",
-		"leftovers-1/kb7/": "", "leftovers-1/kb7/ledger.toml": "new",
+		"leftovers-1/devices/": "", "leftovers-1/devices/kb7/": "", "leftovers-1/devices/kb7/ledger.toml": "new",
 	}
 	if got := readTree(t, to); !reflect.DeepEqual(got, want) {
 		t.Errorf("the folder holds %v, want %v", got, want)

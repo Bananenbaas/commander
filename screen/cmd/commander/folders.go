@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,24 +19,52 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/folder"
+	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
+	"github.com/Bananenbaas/commander/screen/internal/store"
 )
 
 var mainSettingsFile = filepath.FromSlash(folder.DesktopFile)
 
-func hasSettings(dir string) (bool, error) {
+func hasSettings(dir string) (bool, error) { return ownSettings(dir, fileSet{}) }
+
+func ownSettings(dir string, old fileSet) (bool, error) {
 	if _, err := os.Stat(dir); err != nil {
 		return false, err
 	}
-	fi, err := os.Lstat(filepath.Join(dir, mainSettingsFile))
+	if !old.has(mainSettingsFile) {
+		fi, err := os.Lstat(filepath.Join(dir, mainSettingsFile))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return false, err
+		}
+		if err == nil && fi.Mode().IsRegular() {
+			return true, nil
+		}
+	}
+	if !old.has(folder.SettingsFile) {
+		if named, err := namesDefault(dir); err != nil || named {
+			return named, err
+		}
+	}
+	return store.IsOldFolder(dir, old.has)
+}
+
+func namesDefault(dir string) (bool, error) {
+	path := filepath.Join(dir, folder.SettingsFile)
+	fi, err := os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}
+	if err != nil || !fi.Mode().IsRegular() {
+		return false, err
+	}
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return false, err
 	}
-	return fi.Mode().IsRegular(), nil
+	f, err := layout.DecodeProfilesFile(data)
+	return err == nil && f.Default != "", nil
 }
 
 func inside(dir, parent string) bool {
@@ -77,7 +106,7 @@ func targetHasSettings(cur string, left leftovers) func(dir string) (bool, error
 		if err != nil {
 			return false, err
 		}
-		return !old.has(mainSettingsFile), nil
+		return ownSettings(dir, old)
 	}
 }
 
@@ -280,9 +309,19 @@ func (c *folderCopy) mkdir(rel string) error {
 
 func (c *folderCopy) moveAside(items []folderItem) error {
 	var inTheWay []string
-	for _, it := range append(items, folderItem{rel: mainSettingsFile}) {
-		if rel, ok := c.old[fileKey(it.rel)]; ok && !slices.Contains(inTheWay, rel) {
-			inTheWay = append(inTheWay, rel)
+	add := func(rel string) {
+		if left, ok := c.old[fileKey(rel)]; ok && !slices.Contains(inTheWay, left) {
+			inTheWay = append(inTheWay, left)
+		}
+	}
+	for _, it := range items {
+		add(it.rel)
+	}
+	add(mainSettingsFile)
+	add(folder.SettingsFile)
+	for _, rel := range slices.Sorted(maps.Values(c.old)) {
+		if folder.IsOldPath(rel) {
+			add(rel)
 		}
 	}
 	if len(inTheWay) == 0 {
@@ -556,16 +595,16 @@ func (c folderChange) prepare(dir string) (undo func() error, err error) {
 	if !fi.IsDir() {
 		return nil, fmt.Errorf("%s is not a folder", dir)
 	}
-	has, err := hasSettings(dir)
-	if err != nil {
-		return nil, err
-	}
 	old, err := c.left.unchanged(dir)
 	if err != nil {
 		return nil, err
 	}
+	has, err := ownSettings(dir, old)
+	if err != nil {
+		return nil, err
+	}
 	uncopy := func() error { return nil }
-	if !has || old.has(mainSettingsFile) {
+	if !has {
 		if uncopy, err = c.copyTo(dir, old); err != nil {
 			return nil, err
 		}
