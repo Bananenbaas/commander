@@ -816,7 +816,7 @@ func parseConfirm(s string) (time.Duration, error) {
 }
 
 func resolveFile(dir, what, rel string) (string, error) {
-	p := filepath.Join(dir, filepath.FromSlash(rel))
+	p := paths.Find(dir, rel)
 	fi, err := os.Stat(p)
 	if err != nil || fi.IsDir() {
 		return "", fmt.Errorf("%s file %q does not exist", what, rel)

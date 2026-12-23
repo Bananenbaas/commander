@@ -428,10 +428,10 @@ func TestSaveButtonsRefuses(t *testing.T) {
 			}
 		}},
 		{"picture that does not render", func(t *testing.T) string {
-			return folder(t, perGame(map[string]string{"kb7-sc.toml": handSC, "pictures/bad.png": "not a PNG"}))
+			return folder(t, perGame(map[string]string{"kb7-sc.toml": handSC, "media/pictures/bad.png": "not a PNG"}))
 		}, 1, false, func(t *testing.T, dir string) []layout.FileButton {
 			bs, _ := buttonsOf(t, dir, scRel)
-			bs[2].Picture = "pictures/bad.png"
+			bs[2].Picture = "media/pictures/bad.png"
 			return bs
 		}, func(t *testing.T, err error) {
 			var be *ButtonError

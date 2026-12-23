@@ -18,13 +18,13 @@ import (
 // the window and back unchanged; a button without them has null and "".
 func TestTitleFieldsThroughTheWindow(t *testing.T) {
 	x, y := 0.25, 0.75
-	fb := layout.FileButton{Page: 1, Position: 0, Title: "T", TitleX: &x, TitleY: &y, TitleSize: "small", Font: "fonts/a.ttf", Action: []string{"A"}}
+	fb := layout.FileButton{Page: 1, Position: 0, Title: "T", TitleX: &x, TitleY: &y, TitleSize: "small", Font: "media/fonts/a.ttf", Action: []string{"A"}}
 	b, err := fromFile(fb)
 	if err != nil {
 		t.Fatal(err)
 	}
 	raw, _ := json.Marshal(b)
-	for _, want := range []string{`"titleX":0.25`, `"titleY":0.75`, `"titleSize":"small"`, `"font":"fonts/a.ttf"`} {
+	for _, want := range []string{`"titleX":0.25`, `"titleY":0.75`, `"titleSize":"small"`, `"font":"media/fonts/a.ttf"`} {
 		if !strings.Contains(string(raw), want) {
 			t.Errorf("json lacks %s: %s", want, raw)
 		}
@@ -72,7 +72,7 @@ func TestSaveTitlePlaceApplies(t *testing.T) {
 	}
 }
 
-// TestImportFontCall copies a font into fonts/; a file that is not a font
+// TestImportFontCall copies a font into media/fonts/; a file that is not a font
 // is answered with the approved text.
 func TestImportFontCall(t *testing.T) {
 	s, dir, _ := buttonDeps(t)
@@ -85,10 +85,10 @@ func TestImportFontCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	args, _ := json.Marshal(map[string]string{"path": src})
-	if m := call(t, s, "importFont", string(args)); m["path"] != "fonts/my-font.ttf" {
+	if m := call(t, s, "importFont", string(args)); m["path"] != "media/fonts/my-font.ttf" {
 		t.Fatalf("answer: %v", m)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "fonts", "my-font.ttf")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "media", "fonts", "my-font.ttf")); err != nil {
 		t.Error(err)
 	}
 	bad := filepath.Join(t.TempDir(), "bad.ttf")
@@ -106,14 +106,14 @@ func TestImportFontCall(t *testing.T) {
 // answered with the approved text, for the KB7 and the DisplayPad.
 func TestRenderButtonWithABadFont(t *testing.T) {
 	s, dir, _ := buttonDeps(t)
-	if err := os.MkdirAll(filepath.Join(dir, "fonts"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "media", "fonts"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "fonts", "bad.ttf"), []byte("hello"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "media", "fonts", "bad.ttf"), []byte("hello"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, device := range []string{"", `"device":"displaypad",`} {
-		_, err := s.Handle(context.Background(), "renderButton", json.RawMessage(`{`+device+`"button":{"page":1,"position":0,"title":"Gear","color":"#FF0000","font":"fonts/bad.ttf"}}`))
+		_, err := s.Handle(context.Background(), "renderButton", json.RawMessage(`{`+device+`"button":{"page":1,"position":0,"title":"Gear","color":"#FF0000","font":"media/fonts/bad.ttf"}}`))
 		if err == nil || !strings.HasSuffix(err.Error(), "Could not use this font file.") {
 			t.Errorf("%s: %v", device, err)
 		}

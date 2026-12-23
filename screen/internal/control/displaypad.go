@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
+	"github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 	"github.com/Bananenbaas/commander/screen/internal/store"
@@ -296,15 +297,14 @@ func (s *Service) renderLockPicture(args json.RawMessage) (any, error) {
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("renderLockPicture: bad arguments: %w", err)
 	}
-	rel := filepath.FromSlash(a.Picture)
-	if a.Picture == "" || !filepath.IsLocal(rel) {
+	if a.Picture == "" || !filepath.IsLocal(filepath.FromSlash(a.Picture)) {
 		return nil, fmt.Errorf("renderLockPicture: bad arguments: a picture in the configuration folder is needed")
 	}
 	crop, err := layout.CheckCrop("lock_picture", a.Zoom, a.X, a.Y, true)
 	if err != nil {
 		return nil, fmt.Errorf("renderLockPicture: %w", err)
 	}
-	path := filepath.Join(s.d.Dir, rel)
+	path := folder.Find(s.d.Dir, a.Picture)
 	img, err := displaypad.LockPicture(path, crop)
 	if err != nil {
 		return nil, fmt.Errorf("renderLockPicture: the picture can't be read: %w", err)

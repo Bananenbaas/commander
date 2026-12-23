@@ -50,7 +50,7 @@ color = "#FFFFFF"
 position = 0
 page = 1
 label = "Go"
-symbol = "symbols/s.png"
+symbol = "media/symbols/s.png"
 action = ["LCtrl+A", "wait 100ms"]
 state = "boost"
 
@@ -59,7 +59,7 @@ page = 1
 position = 1
 title = "Pic"
 color = "#112233"
-picture = "pictures/p.png"
+picture = "media/pictures/p.png"
 action = ["F5"]
 
 [[button]]
@@ -78,7 +78,7 @@ action = ["F12"]
 func richFolder(t *testing.T) string {
 	t.Helper()
 	dir := folder(t, map[string]string{"a.toml": richLayout})
-	for _, p := range []string{"symbols/s.png", "pictures/p.png"} {
+	for _, p := range []string{"media/symbols/s.png", "media/pictures/p.png"} {
 		full := filepath.Join(dir, filepath.FromSlash(p))
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 			t.Fatal(err)
@@ -234,7 +234,7 @@ func TestCheckButtonFields(t *testing.T) {
 		{"page", func(b *FileButton) { b.Page = 4 }, nil, "position", -1},
 		{"label", func(b *FileButton) { b.Label = "twelve chars" }, nil, "label", -1},
 		{"color", func(b *FileButton) { b.Color = "red" }, nil, "color", -1},
-		{"symbol", func(b *FileButton) { b.Symbol = "symbols/none.png" }, nil, "symbol", -1},
+		{"symbol", func(b *FileButton) { b.Symbol = "media/symbols/none.png" }, nil, "symbol", -1},
 		{"both", func(b *FileButton) { b.Symbol = "a.png"; b.Picture = "b.png" }, nil, "picture", -1},
 		{"no action", func(b *FileButton) { b.Action = nil }, nil, "action", -1},
 		{"bad step", func(b *FileButton) { b.Action = []string{"LCtrl+A", "bogus"} }, nil, "action", 1},

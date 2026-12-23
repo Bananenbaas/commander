@@ -11,27 +11,23 @@ import (
 	"strings"
 
 	paths "github.com/Bananenbaas/commander/screen/internal/folder"
-	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
 // ImportPicture copies the PNG file at path into the configuration folder, to
-// pictures/ (kind "picture"), symbols/ (kind "symbol") or displaypad/ (kind
-// "lock", the DisplayPad's picture while Windows is locked), and returns its
-// path relative to the folder, with slashes. The file keeps its base name in
+// media/pictures/ (kind "picture", or "lock", the DisplayPad's picture while
+// Windows is locked) or media/symbols/ (kind "symbol"), and returns its path
+// relative to the folder, with slashes. The file keeps its base name in
 // lower case with characters outside a-z, 0-9, "-", "_" and "." replaced by
 // "-". A file already there with the same bytes is reused; with other bytes
 // the copy gets -2, -3 and so on before ".png".
 func ImportPicture(dir, path, kind string) (string, error) {
 	var sub string
 	switch kind {
-	case "picture":
-		sub = "pictures"
+	case "picture", "lock":
+		sub = paths.Pictures
 	case "symbol":
-		sub = "symbols"
-	case "lock":
-		// The DisplayPad's picture while Windows is locked.
-		sub = layout.PadFolder
+		sub = paths.Symbols
 	default:
 		return "", fmt.Errorf("unknown kind %q", kind)
 	}
@@ -59,7 +55,7 @@ func ImportPicture(dir, path, kind string) (string, error) {
 }
 
 // ImportFont copies the font file at path, a .ttf or .otf file, into the
-// configuration folder, to fonts/, and returns its path relative to the
+// configuration folder, to media/fonts/, and returns its path relative to the
 // folder, with slashes, named as ImportPicture names a picture. A file
 // that cannot be read, is too large or is not a font a title can be drawn
 // with gives picture.ErrBadFont, whose text the user reads.
@@ -103,9 +99,16 @@ func copyIn(dir, sub, path, ext string, data []byte) (string, error) {
 			name = fmt.Sprintf("%s-%d%s", stem, n, ext)
 		}
 		rel := sub + "/" + name
-		existing, err := os.ReadFile(filepath.Join(abs, sub, name))
+		existing, err := os.ReadFile(paths.Find(abs, rel))
 		switch {
 		case errors.Is(err, os.ErrNotExist):
+			taken, err := takenInOldPlace(abs, rel, data)
+			if err != nil {
+				return "", err
+			}
+			if taken {
+				continue
+			}
 			if err := newWriter(abs).put(rel, data); err != nil {
 				return "", err
 			}
@@ -116,6 +119,22 @@ func copyIn(dir, sub, path, ext string, data []byte) (string, error) {
 			return rel, nil
 		}
 	}
+}
+
+func takenInOldPlace(abs, rel string, data []byte) (bool, error) {
+	for _, old := range paths.OldMedia(rel) {
+		existing, err := os.ReadFile(paths.Path(abs, old))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		if !bytes.Equal(existing, data) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // cleanName keeps a-z, 0-9, "-", "_" and "." of a lower-case name and turns

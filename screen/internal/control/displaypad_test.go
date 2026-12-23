@@ -204,7 +204,7 @@ func TestSaveDisplayPad(t *testing.T) {
 			t.Errorf("%s was saved", bad)
 		}
 	}
-	res = call(t, s, "saveDisplayPad", `{"brightness":35,"lockPicture":"displaypad/gone.png"}`)
+	res = call(t, s, "saveDisplayPad", `{"brightness":35,"lockPicture":"media/pictures/gone.png"}`)
 	if res["ok"] != false || !strings.Contains(res["error"].(string), "gone.png") {
 		t.Fatalf("a missing picture: %v", res)
 	}

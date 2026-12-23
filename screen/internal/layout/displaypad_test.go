@@ -20,6 +20,9 @@ func padFolder(t *testing.T, files map[string]string) string {
 		t.Fatal(err)
 	}
 	for n, c := range files {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, filepath.FromSlash(n))), 0o755); err != nil {
+			t.Fatal(err)
+		}
 		write(t, dir, filepath.FromSlash(n), c)
 	}
 	return dir
@@ -41,8 +44,8 @@ func TestLoadPad(t *testing.T) {
 	dir := padFolder(t, map[string]string{
 		"displaypad/desktop.toml":  padDesktop,
 		"displaypad/SC.toml":       "[[button]]\nposition = 6\naction = [\"F1\"]\nconfirm = \"hold 1s\"\n",
-		"displaypad/settings.toml": "brightness = 40\nlock_picture = \"displaypad/lock.png\"\n",
-		"displaypad/lock.png":      "not read here",
+		"displaypad/settings.toml": "brightness = 40\nlock_picture = \"media/pictures/lock.png\"\n",
+		"media/pictures/lock.png":  "not read here",
 		"displaypad/notes.txt":     "not a toml file",
 	})
 	pad, err := LoadPad(dir, nil)
@@ -52,7 +55,7 @@ func TestLoadPad(t *testing.T) {
 	if pad.Brightness != 40 {
 		t.Errorf("Brightness %d, want 40", pad.Brightness)
 	}
-	if want := filepath.Join(dir, "displaypad", "lock.png"); pad.LockPicture != want {
+	if want := filepath.Join(dir, "media", "pictures", "lock.png"); pad.LockPicture != want {
 		t.Errorf("LockPicture %q, want %q", pad.LockPicture, want)
 	}
 	d := pad.Buttons["desktop.toml"]
@@ -109,7 +112,7 @@ func TestLoadPadErrors(t *testing.T) {
 		{"twice", "sc.toml", "[[button]]\nposition = 1\naction = [\"A\"]\n[[button]]\nposition = 1\naction = [\"B\"]\n", "duplicate button"},
 		{"brightness elsewhere", "sc.toml", "brightness = 10\n", "belong in displaypad/settings.toml"},
 		{"brightness 101", "settings.toml", "brightness = 101\n", "0 to 100"},
-		{"no lock picture", "settings.toml", "lock_picture = \"displaypad/gone.png\"\n", "does not exist"},
+		{"no lock picture", "settings.toml", "lock_picture = \"media/pictures/gone.png\"\n", "does not exist"},
 	} {
 		dir := padFolder(t, map[string]string{"displaypad/" + c.file: c.data})
 		_, err := LoadPad(dir, nil)
@@ -207,7 +210,7 @@ func TestShownFileOfAnotherDefault(t *testing.T) {
 
 func TestPadFileRoundTrip(t *testing.T) {
 	b := int64(55)
-	f := &PadFile{Brightness: &b, LockPicture: "displaypad/lock.png", Buttons: []PadButton{{Position: 2, Title: "A", Action: []string{"A"}}}}
+	f := &PadFile{Brightness: &b, LockPicture: "media/pictures/lock.png", Buttons: []PadButton{{Position: 2, Title: "A", Action: []string{"A"}}}}
 	data, err := f.Encode()
 	if err != nil {
 		t.Fatal(err)

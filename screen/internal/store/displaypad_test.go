@@ -64,7 +64,7 @@ func TestSavePadSettingsKeepsButtons(t *testing.T) {
 		t.Fatal(err)
 	}
 	rel, err := ImportPicture(dir, writeSrc(t, "Lock.png", pngBytes(t, color.NRGBA{R: 9, A: 255})), "lock")
-	if err != nil || rel != "displaypad/lock.png" {
+	if err != nil || rel != "media/pictures/lock.png" {
 		t.Fatalf("import: %q, %v", rel, err)
 	}
 	pct := 70
@@ -92,7 +92,7 @@ func TestSavePadSettingsKeepsButtons(t *testing.T) {
 	if _, err := SavePadSettings(dir, &bad, PadLock{}); err == nil {
 		t.Fatal("brightness 101 was saved")
 	}
-	if _, err := SavePadSettings(dir, nil, PadLock{Picture: "displaypad/gone.png"}); err == nil {
+	if _, err := SavePadSettings(dir, nil, PadLock{Picture: "media/pictures/gone.png"}); err == nil {
 		t.Fatal("a picture that is not there was saved")
 	}
 	// A crop that the layout refuses is not written.
