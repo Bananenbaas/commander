@@ -281,8 +281,16 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   (`convertstarted.go`) holds them from before the first file is put until the
   last old file is gone: what goes where, with a checksum of the old file, of
   what is put and of what was there, the rewritten TOML itself, what is refused
-  (no new place), the order of removing and the folders it makes. `examine`
-  compares the folder with it. An old file that is gone was removed by the
+  (no new place), the order of removing and the folders it makes. It is written
+  a second time, with `placed = true`, when every new file is in place and
+  before the first old one is removed. A record with `placed` of which no old
+  file is left belongs to a finished conversion (`isFinished`), for example
+  when another program kept the record from being removed: nothing is put, and
+  only the record goes, with the temporary files and empty folders of the
+  conversion. So what the user deleted since stays deleted, and on another
+  computer that shares the folder the new files that are still missing arrive by
+  themselves. In every other case `examine` compares the folder with the
+  record. An old file that is gone was removed by the
   conversion: always, after an error and after a crash, on this computer and on
   another one that shares the folder. So a file the user deleted in between
   comes back. When no old file was changed or added, `carryOn` does what is
@@ -302,8 +310,10 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   steps needs the tests that stop it at every step (`TestConvertCrash`,
   `TestConvertFails`, `TestAnOldFolderChangedAfterAStop`,
   `TestAFolderChangedWhileOldFilesAreRemoved`,
-  `TestARefusedGameProfileStaysRefusedAfterAStop`) and the ones with a second
-  computer and with files that arrive late (`convertrules_test.go`).
+  `TestARefusedGameProfileStaysRefusedAfterAStop`,
+  `TestARecordThatStayedBringsNothingBack`) and the ones with a second
+  computer and with files that arrive late (`convertrules_test.go`,
+  `TestDeletionsArriveBeforeTheNewFiles`).
 - **One writer**: only `screen/internal/store` writes the layouts, game
   files, `settings.toml` (the default profile), `devices/kb7/settings.toml`,
   the files of `devices/displaypad/` and of `backup/`, and the pictures,

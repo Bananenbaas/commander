@@ -831,7 +831,8 @@ read the new folders. Do this in the order given:
 2. Make a folder outside the configuration folder, and move `profiles/`,
    `devices/`, `media/` and `settings.toml` to it. When
    `backup/changed/before-conversion/` holds a `settings.toml`, move
-   `kb7-settings.toml` too. Leave `backup/` where it is.
+   `kb7-settings.toml` too. When there is a `conversion-started.toml` in
+   `backup/changed/`, move that too. Leave the rest of `backup/` where it is.
 3. Copy everything in `backup/changed/before-conversion/` to the configuration
    folder. When there is a `before-conversion-2/` or later, copy those after it
    in the same way, the newest last, and let them replace files.

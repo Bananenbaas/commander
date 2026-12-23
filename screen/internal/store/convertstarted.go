@@ -39,6 +39,7 @@ type record struct {
 	Remove  []string     `toml:"remove"`
 	Stays   []string     `toml:"stays"`
 	Folders []string     `toml:"folders"`
+	Placed  bool         `toml:"placed,omitempty"`
 	Files   []recordFile `toml:"file"`
 }
 
@@ -87,6 +88,37 @@ func (c *conversion) writeRecord(r *record) error {
 		return err
 	}
 	return pathError(c.w.put(startedFile, b.Bytes()))
+}
+
+func (c *conversion) isFinished(r *record) (bool, error) {
+	if !r.Placed {
+		return false, nil
+	}
+	files := map[string]bool{}
+	for _, f := range r.Files {
+		files[f.From] = true
+	}
+	for _, rel := range r.Remove {
+		p := c.w.abs(rel)
+		if !files[rel] {
+			if _, err := os.Readlink(p); err == nil {
+				return false, nil
+			}
+			continue
+		}
+		if _, err := os.Lstat(p); !notThere(err) {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+func (c *conversion) finish(r *record) {
+	c.sweep(r)
+	c.removeFolders(r)
+	if err := c.forget(); err != nil {
+		c.logf("configuration folder: %s was not removed: %v", startedFile, err)
+	}
 }
 
 func (c *conversion) forget() error {

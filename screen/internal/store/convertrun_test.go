@@ -672,16 +672,23 @@ func TestGoBack(t *testing.T) {
 	for name, v := range map[string]struct {
 		files map[string]string
 		save  bool
+		stuck string
 	}{
-		"the real folder": {files: realOldFiles(t, nil)},
-		"a root layout":   {files: settingsFolder()},
+		"the real folder":           {files: realOldFiles(t, nil)},
+		"a conversion that stopped": {stuck: "pictures/a.png", files: finishedFolder()},
+		"a root layout":             {files: settingsFolder()},
 		"a root layout, now rewritten": {save: true, files: map[string]string{
 			"settings.toml": "profile = 0\n" + kb7Button, "sc.toml": "profile = 1\n" + kb7Button, "games/desktop.toml": gameDesktop, "games/sc.toml": gameSC,
 		}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir, away := folder(t, v.files), t.TempDir()
-			if err := Convert(dir, t.Logf); err != nil {
+			if v.stuck != "" {
+				withoutWaiting(t)
+				if _, _, err := (&faulty{stuck: filepath.Join(dir, filepath.FromSlash(v.stuck))}).convert(dir); err == nil {
+					t.Fatal("no error")
+				}
+			} else if err := Convert(dir, t.Logf); err != nil {
 				t.Fatal(err)
 			}
 			if v.save {
@@ -691,12 +698,12 @@ func TestGoBack(t *testing.T) {
 				}
 			}
 			old := snapshot(t, filepath.Join(dir, filepath.FromSlash(firstCopy)))
-			out := []string{"profiles", "devices", "media", "settings.toml"}
+			out := []string{"profiles", "devices", "media", "settings.toml", conversionStarted}
 			if _, ok := old["settings.toml"]; ok {
 				out = append(out, movedLayout)
 			}
 			for _, rel := range out {
-				if err := os.Rename(filepath.Join(dir, rel), filepath.Join(away, rel)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				if err := os.Rename(filepath.Join(dir, rel), filepath.Join(away, path.Base(rel))); err != nil && !errors.Is(err, fs.ErrNotExist) {
 					t.Fatal(err)
 				}
 			}
@@ -714,6 +721,19 @@ func TestGoBack(t *testing.T) {
 				}
 			}
 			sameTree(t, "gone back", now, v.files)
+			if v.stuck == "" {
+				return
+			}
+			with := map[string]string{
+				"games/sc.toml": removed, "kb7/profiles/sc.toml": removed,
+				"games/new.toml": strings.NewReplacer("SC", "New", "sc.exe", "new.exe").Replace(gameSC),
+			}
+			change(t, dir, with)
+			if err := Convert(dir, t.Logf); err != nil {
+				t.Fatal(err)
+			}
+			sameTree(t, "converted again", asConverted(t, dir), convertedFrom(t, changed(v.files, with)))
+			loads(t, dir)
 		})
 	}
 }

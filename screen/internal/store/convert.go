@@ -118,8 +118,14 @@ func (c *conversion) convert() error {
 	if err != nil {
 		return err
 	}
+	finished := false
 	if r != nil {
-		if err := c.resume(r); err != nil {
+		if finished, err = c.isFinished(r); err != nil {
+			return err
+		}
+		if finished {
+			c.finish(r)
+		} else if err := c.resume(r); err != nil {
 			return err
 		}
 		if c.record != nil {
@@ -137,6 +143,9 @@ func (c *conversion) convert() error {
 		if len(c.moves) > 0 {
 			return c.execute()
 		}
+	}
+	if finished {
+		return nil
 	}
 	return c.forget()
 }
@@ -164,6 +173,10 @@ func (c *conversion) execute() error {
 	}
 	if err == nil {
 		err = c.putNew()
+	}
+	if err == nil && !c.record.Placed {
+		c.record.Placed = true
+		err = c.writeRecord(c.record)
 	}
 	if err != nil && first {
 		return errors.Join(pathError(err), pathError(c.undo(c.record)))
@@ -319,11 +332,7 @@ func (c *conversion) removeOld() error {
 		}
 	}
 	c.logf("configuration folder: converted to the new layout, %d files; the old ones are in %s", len(files), c.into)
-	c.sweep(c.record)
-	c.removeFolders()
-	if err := c.forget(); err != nil {
-		c.logf("configuration folder: %s was not removed: %v", startedFile, err)
-	}
+	c.finish(c.record)
 	return nil
 }
 
@@ -357,13 +366,13 @@ func (c *conversion) removeRetrying(path string) error {
 	}
 }
 
-func (c *conversion) removeFolders() {
+func (c *conversion) removeFolders(r *record) {
 	var dirs []string
-	for _, m := range c.moves {
-		if top, old := oldTops[topOf(m.from)]; !old || top.stays {
+	for _, f := range r.Files {
+		if top, old := oldTops[topOf(f.From)]; !old || top.stays {
 			continue
 		}
-		for dir := path.Dir(m.from); dir != "."; dir = path.Dir(dir) {
+		for dir := path.Dir(f.From); dir != "."; dir = path.Dir(dir) {
 			dirs = append(dirs, dir)
 		}
 	}

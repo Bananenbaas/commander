@@ -393,3 +393,104 @@ func TestAnotherSetOfDefaultSettingsAfterAStop(t *testing.T) {
 		}
 	}
 }
+
+func finishedFolder() map[string]string {
+	return map[string]string{
+		"games/desktop.toml": gameDesktop, "games/sc.toml": gameSC, "games/elite.toml": gameElite,
+		"kb7/profiles/sc.toml": kb7Button, "pictures/a.png": "2", "displaypad/b.png": "3",
+	}
+}
+
+func TestARecordThatStayedBringsNothingBack(t *testing.T) {
+	withoutWaiting(t)
+	other := strings.NewReplacer("SC", "New", "sc.exe", "new.exe").Replace(gameSC)
+	for name, with := range map[string]map[string]string{
+		"a deleted game profile": {"profiles/sc.toml": removed, "devices/kb7/profiles/sc.toml": removed},
+		"its KB7 profile used by a new one": {
+			"profiles/sc.toml": removed, "devices/kb7/profiles/sc.toml": removed, "profiles/new.toml": other,
+		},
+		"a deleted picture": {"media/pictures/a.png": removed},
+		"an edited file":    {"profiles/sc.toml": gameSC + "# later\n"},
+		"all of it": {
+			"profiles/sc.toml": removed, "devices/kb7/profiles/sc.toml": removed, "profiles/new.toml": other,
+			"media/pictures/a.png": removed, "profiles/elite.toml": gameElite + "# later\n",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := folder(t, finishedFolder())
+			record := filepath.Join(dir, filepath.FromSlash(conversionStarted))
+			for range 2 {
+				if _, _, err := (&faulty{stuck: record}).convert(dir); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := os.Stat(record); err != nil {
+					t.Fatal(err)
+				}
+			}
+			change(t, dir, with)
+			want, _ := treeOf(t, dir)
+			for _, stuck := range []string{record, ""} {
+				if _, _, err := (&faulty{stuck: stuck}).convert(dir); err != nil {
+					t.Fatal(err)
+				}
+				if stuck == "" {
+					delete(want, conversionStarted)
+				}
+				now, _ := treeOf(t, dir)
+				sameTree(t, fmt.Sprintf("the next start, %q in use", stuck), now, want)
+				loads(t, dir)
+			}
+		})
+	}
+}
+
+func TestAnOldFileAddedBesideARecordThatStayed(t *testing.T) {
+	withoutWaiting(t)
+	dir := folder(t, finishedFolder())
+	record := filepath.Join(dir, filepath.FromSlash(conversionStarted))
+	if _, _, err := (&faulty{stuck: record}).convert(dir); err != nil {
+		t.Fatal(err)
+	}
+	change(t, dir, map[string]string{"profiles/sc.toml": removed, "devices/kb7/profiles/sc.toml": removed})
+	want := changed(asConverted(t, dir), map[string]string{"profiles/new.toml": gameSC, conversionStarted: removed})
+	change(t, dir, map[string]string{"games/new.toml": gameSC})
+	if _, _, err := (&faulty{}).convert(dir); err != nil {
+		t.Fatal(err)
+	}
+	sameTree(t, "tree", asConverted(t, dir), want)
+}
+
+func TestDeletionsArriveBeforeTheNewFiles(t *testing.T) {
+	withoutWaiting(t)
+	files := syncedFolder()
+	want := convertedFrom(t, files)
+	calls, _ := reference(t, files)
+	first := slices.IndexFunc(calls, func(c call) bool { _, isOld := files[c.path]; return c.op == "remove" && isOld })
+	before, _ := treeOf(t, stoppedAt(t, files, first+1))
+	gone := map[string]string{}
+	for rel := range files {
+		gone[rel] = removed
+	}
+	news := slices.Sorted(maps.Keys(want))
+	for n, rel := range news {
+		for _, count := range []int{1, 1 + n, len(news)} {
+			late := append(slices.Clone(news[n:]), news[:n]...)[:count]
+			missing := map[string]string{}
+			for _, rel := range late {
+				missing[rel] = removed
+			}
+			dir := folder(t, changed(before, together(gone, missing)))
+			if _, _, err := (&faulty{}).convert(dir); err != nil {
+				t.Fatal(err)
+			}
+			what := fmt.Sprintf("%d files from %s are late", count, rel)
+			now, _ := treeOf(t, dir)
+			sameTree(t, what, now, changed(before, together(gone, missing, map[string]string{conversionStarted: removed})))
+			arrive(t, dir, late, want)
+			if _, _, err := (&faulty{}).convert(dir); err != nil {
+				t.Fatal(err)
+			}
+			sameTree(t, what+", when they came", asConverted(t, dir), want)
+		}
+	}
+}

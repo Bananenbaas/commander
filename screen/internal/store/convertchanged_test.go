@@ -18,7 +18,7 @@ func lastPut(t *testing.T, files map[string]string) int {
 	calls, _ := reference(t, files)
 	last := 0
 	for i, c := range calls {
-		if c.op == "rename" {
+		if c.op == "rename" && c.path != conversionStarted {
 			last = i + 1
 		}
 	}
