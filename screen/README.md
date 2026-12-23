@@ -786,7 +786,10 @@ What the conversion does:
 
 When the conversion can't finish, for example because the disk is full or
 another program has a file open, Commander doesn't start and says why. No file
-is lost, and the next start goes on with the conversion.
+is lost, and the next start goes on with the conversion. When it stopped before
+all files were in their new place and you changed the old files after that, for
+example with an earlier version of Commander, the next start uses the old files
+as they are then.
 
 Paths in the old form keep working: `symbol = "symbols/power.png"` finds
 `media/symbols/power.png`, and `default = "games/sc.toml"` still names

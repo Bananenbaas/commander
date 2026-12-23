@@ -68,14 +68,16 @@ type move struct {
 }
 
 type conversion struct {
-	w      *writer
-	logf   func(string, ...any)
-	into   string
-	copies map[string][]byte
-	roots  []Write
-	moves  []move
-	links  []string
-	waited time.Duration
+	w       *writer
+	logf    func(string, ...any)
+	into    string
+	copies  map[string][]byte
+	roots   []Write
+	moves   []move
+	links   []string
+	waited  time.Duration
+	started *started
+	fresh   bool
 }
 
 const (
@@ -97,10 +99,14 @@ func Convert(dir string, logf func(string, ...any)) error {
 
 func (c *conversion) run() error {
 	old, err := IsOldFolder(c.w.dir, nil)
-	if err != nil || !old {
+	if err != nil {
 		return err
 	}
-	for _, step := range []func() error{c.plan, c.copyOld, c.putNew, c.removeOld} {
+	steps := []func() error{c.forget}
+	if old {
+		steps = []func() error{c.resume, c.plan, c.copyOld, c.putNew, c.removeOld}
+	}
+	for _, step := range steps {
 		if err := step(); err != nil {
 			return pathError(err)
 		}
@@ -152,8 +158,18 @@ func (c *conversion) copyOne(done map[string]bool, rel string, data []byte, at t
 }
 
 func (c *conversion) putNew() error {
+	if err := c.start(); err != nil {
+		return err
+	}
 	var back []func() error
 	var made []string
+	fail := func(err error) error {
+		undone := c.undo(back, made)
+		if undone == nil {
+			undone = c.settle()
+		}
+		return errors.Join(pathError(err), undone)
+	}
 	for _, m := range c.moves {
 		if !m.put {
 			continue
@@ -165,8 +181,11 @@ func (c *conversion) putNew() error {
 			err = c.w.putAt(m.to, m.new, m.at)
 		}
 		if err != nil {
-			return errors.Join(pathError(err), c.undo(back, made))
+			return fail(err)
 		}
+	}
+	if err := c.forget(); err != nil {
+		return fail(err)
 	}
 	return nil
 }
@@ -302,6 +321,10 @@ func (c *conversion) removeFolders() {
 	for rel := range c.copies {
 		add(rel)
 	}
+	c.removeEmpty(dirs)
+}
+
+func (c *conversion) removeEmpty(dirs []string) {
 	slices.Sort(dirs)
 	for _, dir := range slices.Backward(slices.Compact(dirs)) {
 		entries, err := os.ReadDir(c.w.abs(dir))
@@ -708,12 +731,16 @@ type placing struct {
 	items   []*item
 }
 
-func (c *conversion) plan() error {
-	p := &placing{
+func newPlacing(c *conversion) *placing {
+	return &placing{
 		c: c, list: &oldList{dir: c.w.dir}, strays: map[string][]oldFile{},
 		named: map[string]bool{}, names: map[string]string{},
 		from: map[string]bool{}, planned: map[string][]byte{},
 	}
+}
+
+func (c *conversion) plan() error {
+	p := newPlacing(c)
 	for _, step := range []func() error{
 		p.read, p.findStrays, p.chooseCopy, p.media, p.backups, p.deleted, p.defaults, p.rest, p.fit, p.finish,
 	} {
@@ -913,7 +940,7 @@ func (p *placing) chooseCopy() error {
 		}
 		return fmt.Sprintf("%s-%d", copyFolder, n)
 	}
-	if newest > 0 {
+	if newest > 0 && !c.fresh {
 		copies, err := p.readCopy(name(newest))
 		if err != nil {
 			return err
@@ -927,12 +954,8 @@ func (p *placing) chooseCopy() error {
 	return nil
 }
 
-func (p *placing) readCopy(into string) (map[string][]byte, error) {
-	root := p.c.w.abs(into)
-	if fi, err := os.Stat(root); err != nil || !fi.IsDir() {
-		return nil, err
-	}
-	copies := map[string][]byte{}
+func filesIn(root string) (map[string][]byte, error) {
+	files := map[string][]byte{}
 	err := filepath.WalkDir(root, func(at string, e fs.DirEntry, err error) error {
 		if err != nil || e.IsDir() {
 			return err
@@ -942,9 +965,18 @@ func (p *placing) readCopy(into string) (map[string][]byte, error) {
 			return err
 		}
 		data, err := os.ReadFile(at)
-		copies[filepath.ToSlash(rel)] = data
+		files[filepath.ToSlash(rel)] = data
 		return err
 	})
+	return files, err
+}
+
+func (p *placing) readCopy(into string) (map[string][]byte, error) {
+	root := p.c.w.abs(into)
+	if fi, err := os.Stat(root); err != nil || !fi.IsDir() {
+		return nil, err
+	}
+	copies, err := filesIn(root)
 	if err != nil {
 		return nil, err
 	}

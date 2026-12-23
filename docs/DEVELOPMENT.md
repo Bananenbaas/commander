@@ -272,8 +272,16 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   the copy, a file Commander does not know stays and is named in the log, and
   Commander never removes a copy. Two files that differ are never merged: the
   new place wins, pictures get `-2`, and a set of default settings is taken
-  whole or not at all. A change to the order of the steps needs the tests
-  that stop it at every step (`TestConvertCrash`, `TestConvertFails`).
+  whole or not at all. While it puts files,
+  `backup/changed/conversion-started.toml` lists them with a checksum. When a
+  start finds that list and the old files are no longer the ones in the copy,
+  it first takes back what was put and then starts over, so an older version
+  of a file never wins from the one in the old folder. What a run leaves out
+  because its game profile is not used is removed before that game profile, so
+  the next run leaves it out too. A change to the order of the steps needs the
+  tests that stop it at every step (`TestConvertCrash`, `TestConvertFails`,
+  `TestAnOldFolderChangedAfterAStop`,
+  `TestWhatIsNotUsedStaysUnusedAfterAStop`).
 - **One writer**: only `screen/internal/store` writes the layouts, game
   files, `settings.toml` (the default profile), `devices/kb7/settings.toml`,
   the files of `devices/displaypad/` and of `backup/`, and the pictures,
