@@ -32,7 +32,8 @@ builds for Linux, but has not been run on a keyboard there.
 
 - **Game profiles.** Each game gets a profile: when it starts, every device
   switches to what you set for it, and back when it ends. A game profile
-  without buttons of its own on the DisplayPad shows Desktop's.
+  without buttons of its own on the DisplayPad shows the default
+  profile's.
 - **Buttons with pictures.** On the KB7's screen and the DisplayPad's keys:
   a title you can place and size, your own fonts, colors, symbols or your
   own picture. Drag buttons around, or move and copy them to another game

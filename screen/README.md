@@ -174,7 +174,12 @@ same folder, which shows a balloon "Commander updated to v...", says so on the
 Updates page of the window and removes the `.old` file. If anything fails before the stop, the running Commander carries
 on and a balloon says why. Commander must be in a folder you can write to; in
 `Program Files` the update stops and asks you to move it. If a new version
-does not start properly, rename `<name>.exe.old` back to `<name>.exe`. The
+does not start properly, rename `<name>.exe.old` back to `<name>.exe`. If the new
+version has already converted your configuration folder, put that folder back
+first, as
+[Going back to an earlier version of Commander](#going-back-to-an-earlier-version-of-commander)
+says, because an earlier version can't read the new folder and can take
+Commander's buttons off the KB7. The
 requests to GitHub carry no more than a `User-Agent` of `Commander/<version>`.
 
 ### The window
@@ -634,7 +639,7 @@ config/
       settings.toml       optional: the DisplayPad's settings that are not per profile
       profiles/           optional: the DisplayPad's buttons per game profile
   media/
-    pictures/             own pictures (PNG, any size)
+    pictures/             own pictures (PNG, at most 4096 by 4096 pixels)
     symbols/              symbols (PNG, white on transparent)
     backgrounds/          only in a converted folder: your files from the old
                           backgrounds/; Commander does not use them
@@ -666,16 +671,23 @@ the keyboard's five profiles it goes to, and two game profiles never share
 one. The name on the keyboard is the game profile's short name, or else its
 name made to fit.
 
-A folder of the earliest versions has its layouts directly in the folder, one
-`*.toml` per profile (any name but `settings.toml`), and no
-`devices/kb7/profiles/`. It is read as before until the
-first save from the window, which rewrites it into `devices/kb7/profiles/` and puts
-the old files in `backup/changed/`; nothing is written to the keyboard until the
-next Apply. A layout's `name` that differs from its game profile's name
-becomes the game profile's short name. A game profile that shared a profile
-with one before it gets a copy on a free profile, or leaves the KB7 with its
-copy kept when none is free, and a layout that no game profile used becomes
-a game profile without a program.
+A folder of version 0.2.0-beta.3 or earlier has its layouts directly in the
+folder, one `*.toml` per profile (any name but `settings.toml`), and no
+`devices/kb7/profiles/`. It is read as before until the first save from the
+window, which rewrites it into `devices/kb7/profiles/` and puts the old files in
+`backup/changed/`. The window already shows the folder as that save will make it.
+
+A layout's `name` that differs from its game profile's name becomes the short name
+of the game profile that keeps the KB7 profile, when it has none yet. A layout
+that no game profile used becomes a game profile without a program, on the same
+KB7 profile.
+
+When game profiles share a KB7 profile, the first one in the sidebar keeps it and
+the others leave the KB7. Each keeps its own copy of the layout, and **Put on the
+KB7** on its page brings it back. Commander doesn't move them to a free KB7
+profile by itself, because the keyboard may hold something of your own there.
+**Put on the KB7** uses the lowest KB7 profile that no game profile is on, and
+replaces what the keyboard holds there.
 
 Paths inside a file are relative to the folder. The ledger records which
 picture is in which of the keyboard's picture slots and what each position held
@@ -735,8 +747,9 @@ for Desktop): `[[button]]` tables as in a layout, with `position` 0 to 11
 (0 at the top left, 6 the first of the bottom row) and no `page` or
 `state`. The window gives a new DisplayPad button `title_x = 0.5` and
 `title_y = 0.5`, the middle of the key; a button without them has its
-title in the band at the bottom, as before. A game profile without a file has twelve empty buttons, which the
-DisplayPad shows black. `devices/displaypad/settings.toml` holds the settings that
+title in the band at the bottom, as before. A game profile without a file, or
+with no button in its file, shows the default profile's buttons. A key without a
+button is black. `devices/displaypad/settings.toml` holds the settings that
 are not per game profile:
 
 ```toml
@@ -767,6 +780,9 @@ start on it, before they read it. The commands `preview`, `light-preview`,
 Commander or `run` is running for that folder, a command stops with an error
 and changes nothing.
 
+`kb7screen.exe` is a separate download that Commander's update doesn't replace.
+Replace it together with Commander: an older one can't read the new folder.
+
 What the conversion does:
 
 - **It makes a copy first.** Every file it moves is first copied, byte for
@@ -787,7 +803,7 @@ What the conversion does:
   other is only in the copy.
 - **An old folder that a new one is a link to stays**, for example `games/`
   when `profiles/` is a link to it. The log says so.
-- A layout of the earliest versions called `settings.toml` becomes
+- A layout of version 0.2.0-beta.3 or earlier called `settings.toml` becomes
   `kb7-settings.toml`, because `settings.toml` now holds the general settings.
 
 When the conversion can't finish, for example because the disk is full or
@@ -824,8 +840,9 @@ Three things you may have to change by hand:
   shows the other `power.png`. Choose the picture again. The same goes for a
   file the conversion could not rewrite; the log names the file and the picture.
 
-**Going back to an earlier version of Commander.** An earlier version can't
-read the new folders. Do this in the order given:
+#### Going back to an earlier version of Commander
+
+An earlier version can't read the new folders. Do this in the order given:
 
 1. Stop Commander.
 2. Make a folder outside the configuration folder, and move `profiles/`,
@@ -872,8 +889,8 @@ title = "Map"
 action = ["M"]
 ```
 
-In a folder of the earliest versions each file needs a `profile`, and `name` is
-optional: `apply` gives the profile that name (1 to 19 printable ASCII
+In a folder of version 0.2.0-beta.3 or earlier each file needs a `profile`, and
+`name` is optional: `apply` gives the profile that name (1 to 19 printable ASCII
 characters, the length the keyboard stores) when it differs from the one on
 the keyboard, and leaves the name alone without it. A file in
 `devices/kb7/profiles/` has neither: the game profile says which profile and which
@@ -892,7 +909,7 @@ the title only.
 | `font` | the title's font: `Barlow Condensed SemiBold` (the default), `Orbitron`, `Rajdhani SemiBold` or `Share Tech Mono`, all built in, or a `.ttf` or `.otf` file relative to the folder, such as `media/fonts/my-font.ttf` |
 | `color` | color of the frame and the symbol |
 | `symbol` | PNG drawn inside the frame in the button's color |
-| `picture` | own PNG of any size, fitted into 142 x 148 pixels keeping its transparency. Cannot be combined with `symbol` |
+| `picture` | own PNG of at most 4096 by 4096 pixels, fitted into 142 x 148 pixels keeping its transparency. Cannot be combined with `symbol` |
 | `picture_zoom` | how far the picture is zoomed in: 1 is Fit (the whole picture, as without the key), larger values zoom in, up to 64 in the file. What is drawn stops at 4 times Fill, the zoom at which the picture just covers the button. Only with `picture` |
 | `picture_x`, `picture_y` | the point of the picture shown at the center of the button, as a fraction of the picture's width and height, 0 to 1; both or neither, only with `picture`. Without them the center. The picture is kept covering the button: it shows no empty edge that Fit would not show |
 | `label` | optional firmware label, at most 11 printable ASCII characters. Empty by default |
@@ -970,10 +987,9 @@ The rules:
   off a name that is too wide.
 - Two games, Desktop included, cannot name the same `kb7` profile when the
   KB7's settings are in `devices/kb7/profiles/`.
-- `kb7` is optional in a game. A game without `kb7` leaves the keyboard
-  alone: while it runs, the other running games, or the desktop profile,
-  decide. Other keys under `[devices]` are ignored, so a file can already
-  name devices Commander does not drive yet.
+- `kb7` is optional in a game. A game without `kb7` is not on the KB7: while it
+  is active, the KB7 shows the default profile. Other keys under `[devices]` are
+  ignored, so a file can already name devices Commander does not drive yet.
 - The game that started last decides the profile. When it ends, the one
   started before it takes over again, and the desktop profile when none is
   left. When two games are found running at the same poll, the one listed first
@@ -1047,8 +1063,9 @@ error; running it again writes the tables again. `apply` reads the tables of
 every profile without switching and switches only to a profile it has
 something to write to. When it switched and succeeds, it ends on the profile
 that `run` would choose: the one of the running
-game that is listed first and has a `kb7` profile (`apply` cannot know which
-started last), otherwise the desktop profile. When there was nothing to write,
+game that is listed first (`apply` cannot know which started last), or the
+default profile when that game is not on the KB7 or no game runs. When there was
+nothing to write,
 the keyboard stays on the profile it is on.
 
 The desktop profile is the `kb7` of the default profile (`profiles/desktop.toml`
