@@ -6,6 +6,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Highlights
+- The whole window has a new look, and the Buttons and Lighting tabs are redesigned.
+- Each game profile has the same name on every device, and you choose which one is active when no game runs.
+- You can take a game profile off the KB7 and put it back later. Its settings are kept.
+- The configuration folder now has subfolders, such as profiles, devices, and media. The first time this version starts, Commander copies your files to the backup subfolder and then sorts them.
+- If two game profiles shared a KB7 profile, only the first one stays on the KB7 after your first save. To bring the other one back, select "Put on the KB7" on its page.
+
 ### Added
 - Settings, Logging and files: the configuration folder and the log each
   have a Change button. A new configuration folder gets a copy of the
