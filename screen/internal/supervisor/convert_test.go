@@ -206,6 +206,27 @@ func TestConvertTakesTheFoldersLock(t *testing.T) {
 	wantFree(t, dir)
 }
 
+func TestConvertWithTheLockHeldAndNothingToMove(t *testing.T) {
+	files := map[string]string{"defaults/defaults.toml": "x", "defaults/names.bin": "x", "profiles/desktop.toml": oldDesktop}
+	dir := folderOf(t, files)
+	hold(t, dir)
+	if err := Convert(dir, t.Logf); err != nil {
+		t.Errorf("only default settings that are not complete: %v", err)
+	}
+	if got := filesIn(t, dir); !maps.Equal(got, files) {
+		t.Errorf("the folder holds %v, want %v", got, files)
+	}
+	for _, rel := range []string{"games/sc.toml", "backup/changed/conversion-started.toml"} {
+		more := maps.Clone(files)
+		more[rel] = oldGame
+		dir := folderOf(t, more)
+		hold(t, dir)
+		if err := Convert(dir, t.Logf); !errors.Is(err, ErrFolderRuns) {
+			t.Errorf("with %s: %v", rel, err)
+		}
+	}
+}
+
 func TestConvertLeavesOtherFoldersAlone(t *testing.T) {
 	dir := folderOf(t, newFormFiles)
 	if err := Convert(dir, t.Logf); err != nil {

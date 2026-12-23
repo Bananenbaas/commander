@@ -141,6 +141,15 @@ func (c *conversion) convert() error {
 	return c.forget()
 }
 
+func NeedsConversion(dir string) (bool, error) {
+	c := newConversion(newWriter(dir), func(string, ...any) {})
+	if _, err := os.Lstat(c.w.abs(startedFile)); !notThere(err) {
+		return true, err
+	}
+	err := c.plan()
+	return len(c.moves) > 0, err
+}
+
 func (c *conversion) execute() error {
 	err := c.copyOld()
 	if err != nil {

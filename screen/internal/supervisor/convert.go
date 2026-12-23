@@ -21,6 +21,9 @@ func Convert(dir string, logf func(string, ...any)) error {
 	}
 	release, err := runlock.Acquire(dir)
 	if errors.Is(err, runlock.ErrHeld) {
+		if needs, err := store.NeedsConversion(dir); err == nil && !needs {
+			return nil
+		}
 		return ErrFolderRuns
 	}
 	if err != nil {

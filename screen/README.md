@@ -763,8 +763,9 @@ Earlier versions kept the same files in other places: `games/`,
 the folder. Commander and `kb7screen run` convert such a folder when they
 start on it, before they read it. The commands `preview`, `light-preview`,
 `apply`, `restore`, `defaults` and `clear-launchers` do so too, and
-`factory-reset` only with `--yes`. A command stops with an error, and changes
-nothing, when Commander or `run` is running for that folder.
+`factory-reset` only with `--yes`. When there is something to convert and
+Commander or `run` is running for that folder, a command stops with an error
+and changes nothing.
 
 What the conversion does:
 
