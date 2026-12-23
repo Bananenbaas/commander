@@ -87,6 +87,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
 	"github.com/Bananenbaas/commander/screen/internal/sentence"
+	"github.com/Bananenbaas/commander/screen/internal/store"
 
 	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
@@ -606,6 +607,14 @@ func New(dir string, o Options) (*Supervisor, error) {
 	if err := locks.take(abs); err != nil {
 		return nil, err
 	}
+	logf := o.Logf
+	if logf == nil {
+		logf = func(string, ...any) {}
+	}
+	if err := store.Convert(abs, logf); err != nil {
+		locks.giveBack()
+		return nil, fmt.Errorf("converting the configuration folder: %w", err)
+	}
 	if err := request.Clear(abs); err != nil {
 		locks.giveBack()
 		return nil, fmt.Errorf("removing a stale request: %w", err)
@@ -614,7 +623,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 
 	s := &Supervisor{
 		dir:       abs,
-		logf:      o.Logf,
+		logf:      logf,
 		onState:   o.OnState,
 		load:      o.Load,
 		loop:      o.Loop,
@@ -633,9 +642,6 @@ func New(dir string, o Options) (*Supervisor, error) {
 		settle:    settleTime,
 	}
 	s.reported = s.state
-	if s.logf == nil {
-		s.logf = func(string, ...any) {}
-	}
 	s.trace = device.NewTrace(s.logf)
 	if s.load == nil {
 		s.load = layout.Load
