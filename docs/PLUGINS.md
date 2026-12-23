@@ -209,7 +209,7 @@ off.". Such a button needs no step: a press only tells the plugin.
 A key's picture is sent again only when it changed, at most 4 times a
 second per key (a key's picture takes about 15 ms).
 
-The files of `displaypad\` keep this per button as `plugin`,
+The files of `devices\displaypad\profiles\` keep this per button as `plugin`,
 `plugin_value` and `plugin_text`.
 
 The KB7 shows no plugin values for now. The KB7 takes a picture only
