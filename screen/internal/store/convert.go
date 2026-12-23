@@ -74,6 +74,246 @@ type conversion struct {
 	roots  []Write
 	moves  []move
 	links  []string
+	waited time.Duration
+}
+
+const (
+	removePatience = 3 * time.Second
+	removePause    = 100 * time.Millisecond
+)
+
+var removeWait = time.Sleep
+
+func Convert(dir string, logf func(string, ...any)) error {
+	saveMu.Lock()
+	defer saveMu.Unlock()
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return err
+	}
+	return (&conversion{w: newSaveWriter(abs), logf: logf}).run()
+}
+
+func (c *conversion) run() error {
+	old, err := IsOldFolder(c.w.dir, nil)
+	if err != nil || !old {
+		return err
+	}
+	for _, step := range []func() error{c.plan, c.copyOld, c.putNew, c.removeOld} {
+		if err := step(); err != nil {
+			return pathError(err)
+		}
+	}
+	return nil
+}
+
+func pathError(err error) error {
+	var link *os.LinkError
+	if errors.As(err, &link) {
+		return &fs.PathError{Op: link.Op, Path: link.New, Err: link.Err}
+	}
+	return err
+}
+
+func (c *conversion) copyOld() error {
+	done := map[string]bool{}
+	for rel := range c.copies {
+		done[rel] = true
+	}
+	for _, w := range c.roots {
+		if err := c.copyOne(done, w.Rel, w.Data, time.Time{}); err != nil {
+			return err
+		}
+	}
+	for _, m := range c.moves {
+		if err := c.copyOne(done, m.from, m.old, m.at); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c *conversion) copyOne(done map[string]bool, rel string, data []byte, at time.Time) error {
+	if done[rel] {
+		return nil
+	}
+	done[rel] = true
+	to := c.into + "/" + rel
+	if err := c.w.putAt(to, data, at); err != nil {
+		return err
+	}
+	p := c.w.abs(to)
+	got, err := os.ReadFile(p)
+	if err != nil || bytes.Equal(got, data) {
+		return err
+	}
+	return errors.Join(&fs.PathError{Op: "copy", Path: p, Err: errors.New("the copy differs from the file")}, c.w.remove(p))
+}
+
+func (c *conversion) putNew() error {
+	var back []func() error
+	var made []string
+	for _, m := range c.moves {
+		if !m.put {
+			continue
+		}
+		made = append(made, missingFolders(c.w.abs(m.to))...)
+		undo, err := c.undoOf(m.to)
+		if err == nil {
+			back = append(back, undo)
+			err = c.w.putAt(m.to, m.new, m.at)
+		}
+		if err != nil {
+			return errors.Join(pathError(err), c.undo(back, made))
+		}
+	}
+	return nil
+}
+
+func missingFolders(p string) []string {
+	var out []string
+	for dir := filepath.Dir(p); ; dir = filepath.Dir(dir) {
+		if _, err := os.Lstat(dir); !errors.Is(err, fs.ErrNotExist) {
+			return out
+		}
+		out = append(out, dir)
+	}
+}
+
+func (c *conversion) undoOf(rel string) (func() error, error) {
+	p := c.w.abs(rel)
+	data, err := os.ReadFile(p)
+	if errors.Is(err, fs.ErrNotExist) {
+		return func() error { return c.removeRetrying(p) }, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	fi, err := os.Lstat(p)
+	if err != nil {
+		return nil, err
+	}
+	mode := fi.Mode()
+	if mode.IsRegular() && mode.Perm()&0o200 == 0 {
+		if err := os.Chmod(p, mode.Perm()|0o200); err != nil {
+			return nil, err
+		}
+	}
+	return func() error {
+		if now, err := os.ReadFile(p); err != nil || !bytes.Equal(now, data) {
+			if err := c.w.putAt(rel, data, fi.ModTime()); err != nil {
+				return err
+			}
+		}
+		if mode.IsRegular() {
+			return os.Chmod(p, mode.Perm())
+		}
+		return nil
+	}, nil
+}
+
+func (c *conversion) undo(back []func() error, made []string) error {
+	for _, step := range slices.Backward(back) {
+		if err := step(); err != nil {
+			return pathError(err)
+		}
+	}
+	slices.Sort(made)
+	var errs []error
+	for _, dir := range slices.Backward(made) {
+		if err := c.w.remove(dir); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func (c *conversion) removeOld() error {
+	last := map[string]int{}
+	for i, m := range c.moves {
+		last[m.from] = i
+	}
+	var files []move
+	for i, m := range c.moves {
+		if !m.keep && last[m.from] == i {
+			files = append(files, m)
+		}
+	}
+	end := len(files)
+	if end > 0 && isEvidence(files[end-1].from, files[end-1].old) {
+		end--
+	}
+	for _, m := range files[:end] {
+		if err := c.removeFile(m); err != nil {
+			return err
+		}
+	}
+	for _, link := range c.links {
+		if err := c.removeRetrying(c.w.abs(link)); err != nil {
+			return err
+		}
+	}
+	for _, m := range files[end:] {
+		if err := c.removeFile(m); err != nil {
+			return err
+		}
+	}
+	c.logf("configuration folder: converted to the new layout, %d files; the old ones are in %s", len(last), c.into)
+	c.removeFolders()
+	return nil
+}
+
+func (c *conversion) removeFile(m move) error {
+	p := c.w.abs(m.from)
+	if now, err := os.ReadFile(p); err == nil && !bytes.Equal(now, m.old) {
+		return &fs.PathError{Op: "remove", Path: p, Err: errors.New("the file changed during the conversion")}
+	}
+	return c.removeRetrying(p)
+}
+
+func (c *conversion) removeRetrying(path string) error {
+	for {
+		err := c.w.remove(path)
+		if err == nil || errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if c.waited >= removePatience {
+			return err
+		}
+		removeWait(removePause)
+		c.waited += removePause
+	}
+}
+
+func (c *conversion) removeFolders() {
+	var dirs []string
+	add := func(rel string) {
+		if top, old := oldTops[topOf(rel)]; !old || top.stays {
+			return
+		}
+		for dir := path.Dir(rel); dir != "."; dir = path.Dir(dir) {
+			dirs = append(dirs, dir)
+		}
+	}
+	for _, m := range c.moves {
+		add(m.from)
+	}
+	for rel := range c.copies {
+		add(rel)
+	}
+	slices.Sort(dirs)
+	for _, dir := range slices.Backward(slices.Compact(dirs)) {
+		entries, err := os.ReadDir(c.w.abs(dir))
+		if err == nil && len(entries) > 0 {
+			continue
+		}
+		if err == nil {
+			err = c.w.remove(c.w.abs(dir))
+		}
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			c.logf("configuration folder: the empty folder %s was not removed: %v", dir, err)
+		}
+	}
 }
 
 func fold(rel string) string { return strings.ToLower(rel) }

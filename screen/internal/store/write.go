@@ -36,9 +36,11 @@ type Write struct {
 type writer struct {
 	dir string
 	now func() time.Time
-	// writeFile and rename default to os.WriteFile and os.Rename.
+	// writeFile, rename and remove default to writeSynced, os.Rename and
+	// os.Remove.
 	writeFile func(path string, data []byte) error
 	rename    func(from, to string) error
+	remove    func(path string) error
 }
 
 func newWriter(dir string) *writer {
@@ -47,6 +49,7 @@ func newWriter(dir string) *writer {
 		now:       time.Now,
 		writeFile: writeSynced,
 		rename:    os.Rename,
+		remove:    os.Remove,
 	}
 }
 
@@ -117,7 +120,9 @@ func (w *writer) backup(rel string, lossless func([]byte) bool) (string, error) 
 // put writes data to rel atomically (temporary file ".<base>.tmp-*" in the
 // same folder, then rename); it creates the parent folder when needed and
 // removes the temporary file when anything fails.
-func (w *writer) put(rel string, data []byte) error {
+func (w *writer) put(rel string, data []byte) error { return w.putAt(rel, data, time.Time{}) }
+
+func (w *writer) putAt(rel string, data []byte, at time.Time) error {
 	target := w.abs(rel)
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return err
@@ -140,6 +145,11 @@ func (w *writer) put(rel string, data []byte) error {
 	if err := w.writeFile(name, data); err != nil {
 		os.Remove(name)
 		return err
+	}
+	if !at.IsZero() {
+		if err := os.Chtimes(name, at, at); err != nil {
+			appdata.Detailf("configuration folder: the time of %s was not kept: %v", rel, err)
+		}
 	}
 	if err := w.rename(name, target); err != nil {
 		os.Remove(name)

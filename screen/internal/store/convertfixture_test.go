@@ -245,7 +245,11 @@ func convertAll(t *testing.T, files map[string]string) outcome {
 		t.Fatalf("IsOldFolder = %v, %v", old, err)
 	}
 	c, log := planOf(t, dir)
-	carryOut(t, c, -1)
+	for _, step := range []func() error{c.copyOld, c.putNew, c.removeOld} {
+		if err := step(); err != nil {
+			t.Fatal(err)
+		}
+	}
 	o := outcomeOf(t, dir, log)
 	for rel, data := range o.copied {
 		if files[rel] != data {
