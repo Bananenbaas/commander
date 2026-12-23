@@ -636,7 +636,8 @@ config/
   media/
     pictures/             own pictures (PNG, any size)
     symbols/              symbols (PNG, white on transparent)
-    backgrounds/          own backgrounds for the KB7's screen
+    backgrounds/          only in a converted folder: your files from the old
+                          backgrounds/; Commander does not use them
     fonts/                own fonts for titles (.ttf, .otf)
   plugins/                plugins, one folder each
   backup/
@@ -780,16 +781,29 @@ What the conversion does:
   folder such as `games/`; the log names those. `plugins/` and `.git/` are
   left alone. An old folder that is empty afterward is removed.
 - **What is in the new place wins** when an old file and a new one differ.
-  The old one is then only in the copy, and the log says so.
+  The old one is then only in the copy, and the log says so. Default settings
+  are always one whole set: of two sets for the same place one is used, and the
+  other is only in the copy.
+- **An old folder that a new one is a link to stays**, for example `games/`
+  when `profiles/` is a link to it. The log says so.
 - A layout of the earliest versions called `settings.toml` becomes
   `kb7-settings.toml`, because `settings.toml` now holds the general settings.
 
 When the conversion can't finish, for example because the disk is full or
 another program has a file open, Commander doesn't start and says why. No file
-is lost, and the next start goes on with the conversion. When it stopped before
-all files were in their new place and you changed the old files after that, for
-example with an earlier version of Commander, the next start uses the old files
-as they are then.
+is lost, and the next start goes on where it stopped, with the same result.
+What it still has to do is in `backup/changed/conversion-started.toml` until
+then; leave that file alone.
+
+When you changed, added or deleted old files after it stopped, for example with
+an earlier version of Commander, the next start puts the old folder back and
+converts it again as it is then. A file in the new place that you changed stays
+as you made it. When nothing was left in the old places, the conversion counts
+as done.
+
+When the folder is synced to another computer that has only part of the files,
+Commander leaves default settings that aren't complete where they are and says
+so in the log. A later start moves them when the rest is there.
 
 Paths in the old form keep working: `symbol = "symbols/power.png"` finds
 `media/symbols/power.png`, and `default = "games/sc.toml"` still names
@@ -805,7 +819,8 @@ Three things you may have to change by hand:
   `media/`: the emptied old folder is gone.
 - A backup from before the conversion can name a picture that got another
   name (`displaypad/power.png`, now `media/pictures/power-2.png`). Put back, it
-  shows the other `power.png`. Choose the picture again.
+  shows the other `power.png`. Choose the picture again. The same goes for a
+  file the conversion could not rewrite; the log names the file and the picture.
 
 **Going back to an earlier version of Commander.** An earlier version can't
 read the new folders. Do this in the order given:

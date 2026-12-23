@@ -272,16 +272,32 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   the copy, a file Commander does not know stays and is named in the log, and
   Commander never removes a copy. Two files that differ are never merged: the
   new place wins, pictures get `-2`, and a set of default settings is taken
-  whole or not at all. While it puts files,
-  `backup/changed/conversion-started.toml` lists them with a checksum. When a
-  start finds that list and the old files are no longer the ones in the copy,
-  it first takes back what was put and then starts over, so an older version
-  of a file never wins from the one in the old folder. What a run leaves out
-  because its game profile is not used is removed before that game profile, so
-  the next run leaves it out too. A change to the order of the steps needs the
-  tests that stop it at every step (`TestConvertCrash`, `TestConvertFails`,
-  `TestAnOldFolderChangedAfterAStop`,
-  `TestWhatIsNotUsedStaysUnusedAfterAStop`).
+  whole or not at all.
+- **A conversion that stopped** is never decided again. `plan` makes every
+  decision once, and `backup/changed/conversion-started.toml`
+  (`convertstarted.go`) holds them from before the first file is put until the
+  last old file is gone: what goes where, with a checksum of the old file, of
+  what is put and of what was there, the rewritten TOML itself, what is refused
+  (no new place), the order of removing and the folders it makes. `examine`
+  compares the folder with it. When the old files are unchanged, `carryOn`
+  does what is left. When one was changed, added or deleted, `startOver` puts
+  the removed ones back from the copy, takes back what was put and plans again.
+  A put file with other bytes than were put is never touched, and one whose old
+  file is nowhere else stays.
+  An old file that is gone was removed by the conversion or by the user. After
+  an error the record says how many were removed; after a crash the order says
+  it, and only the file that was next in it can't be told apart: it counts as
+  removed by the conversion. With a record of another computer (a synced
+  folder) every file that is gone does. When no old file is left, the
+  conversion is done.
+  A record that is missing or damaged (it has a checksum of its own) means a new
+  plan for what is left: what is in the new place wins, a picture that is gone
+  gets its name from the copy, and a set of default settings of which the new
+  place has another part stays where it is, named in the log. A change to the
+  steps needs the tests that stop it at every step (`TestConvertCrash`,
+  `TestConvertFails`, `TestAnOldFolderChangedAfterAStop`,
+  `TestAFolderChangedWhileOldFilesAreRemoved`,
+  `TestARefusedGameProfileStaysRefusedAfterAStop`).
 - **One writer**: only `screen/internal/store` writes the layouts, game
   files, `settings.toml` (the default profile), `devices/kb7/settings.toml`,
   the files of `devices/displaypad/` and of `backup/`, and the pictures,

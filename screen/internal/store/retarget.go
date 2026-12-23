@@ -66,3 +66,19 @@ func mapPaths(v any, to func(key, value string) string) any {
 	}
 	return v
 }
+
+func namedIn(data []byte) []string {
+	var v map[string]any
+	if toml.Unmarshal(data, &v) == nil {
+		return slices.Compact(pathsIn(data))
+	}
+	var out []string
+	for _, m := range pathValue.FindAllSubmatch(data, -1) {
+		var v struct{ V string }
+		if string(m[2]) != "default" && toml.Unmarshal(append([]byte("V = "), m[3]...), &v) == nil {
+			out = append(out, v.V)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}

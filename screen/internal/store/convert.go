@@ -762,6 +762,8 @@ type placing struct {
 	c       *conversion
 	list    *oldList
 	files   []oldFile
+	live    []oldFile
+	said    []string
 	strays  map[string][]oldFile
 	named   map[string]string
 	names   map[string]string
@@ -863,6 +865,11 @@ func (p *placing) read() error {
 		if !ok {
 			continue
 		}
+		if live, err := p.isLive(f, to); err != nil {
+			return err
+		} else if live {
+			continue
+		}
 		if f.data == nil {
 			if f.data, err = os.ReadFile(l.abs(f.rel)); err != nil {
 				return err
@@ -880,6 +887,35 @@ func (p *placing) read() error {
 		return own != nil && fold(w.Rel) == movedLayout && bytes.Equal(w.Data, own)
 	})
 	return nil
+}
+
+func (p *placing) isLive(f oldFile, to string) (bool, error) {
+	if f.keep {
+		return false, nil
+	}
+	now, err := os.Stat(p.c.w.abs(f.rel))
+	if err != nil {
+		return false, err
+	}
+	next, err := os.Stat(p.c.w.abs(to))
+	if notThere(err) {
+		return false, nil
+	}
+	if err != nil || !os.SameFile(now, next) {
+		return false, err
+	}
+	p.live = append(p.live, f)
+	p.c.stays = append(p.c.stays, f.rel)
+	from, into := path.Dir(f.rel), path.Dir(to)
+	if from == "." {
+		from, into = f.rel, to
+	}
+	line := fmt.Sprintf("configuration folder: %s stays where it is, because %s is a link to it", from, into)
+	if !slices.Contains(p.said, line) {
+		p.said = append(p.said, line)
+		p.c.logf("%s", line)
+	}
+	return true, nil
 }
 
 func inDefaults(to string) bool {
@@ -1186,7 +1222,22 @@ func (p *placing) add(f oldFile, to string, now []byte, rank int, order string, 
 	if put {
 		p.planned[fold(to)] = now
 	}
+	if isRewritten(f.rel) && bytes.Equal(now, f.data) {
+		p.stillNames(f)
+	}
 	return it
+}
+
+func (p *placing) stillNames(f oldFile) {
+	var still []string
+	for _, v := range namedIn(f.data) {
+		if to := p.rename("picture", v); to != v && to != paths.NewMedia(v) {
+			still = append(still, v+", which is "+to+" now")
+		}
+	}
+	if len(still) > 0 {
+		p.c.logf("configuration folder: %s is not rewritten and still names %s", f.rel, strings.Join(still, ", and "))
+	}
 }
 
 func (p *placing) name(rel, to string) {
@@ -1465,6 +1516,11 @@ func splitPad(data []byte) (settings, buttons []byte, ok bool) {
 }
 
 func (p *placing) rest() error {
+	for _, f := range p.live {
+		if isRewritten(f.rel) {
+			p.stillNames(f)
+		}
+	}
 	put := func(f oldFile, to string, now, raw []byte) error {
 		free, same, err := p.look(to, now)
 		if err != nil {
