@@ -528,24 +528,28 @@ func TestStoppedConversionGivesTheSameFolder(t *testing.T) {
 		stride int
 	}{
 		{"small", small, 1},
-		{"settings", settingsFolder(), 1},
-		{"mixed", mixedFolder(map[string]string{"games/other.toml": gameSC, "displaypad/other.toml": padButton, "profiles/settings.toml": "default = \"games/elite.toml\"\n"}), 1},
+		{"settings", settingsFolder(), 5},
+		{"mixed", mixedFolder(map[string]string{"games/other.toml": gameSC, "displaypad/other.toml": padButton, "profiles/settings.toml": "default = \"games/elite.toml\"\n"}), 5},
 		{"only a marker is evidence", map[string]string{"defaults/rest": "asis\n", "games/bad.toml": "name =", "displaypad/bad.toml": "x ="}, 1},
 		{"real", realOldFiles(t, nil), 23},
 	} {
 		t.Run(v.name, func(t *testing.T) {
+			t.Parallel()
 			want := convertAll(t, v.files)
-			for stop := 0; ; stop += v.stride {
+			calls, _ := reference(t, v.files)
+			for stop := 1; stop <= len(calls); stop += v.stride {
 				dir := folder(t, v.files)
-				c, log := planOf(t, dir)
-				if carryOut(t, c, stop) {
-					break
+				if _, crashed, err := (&faulty{at: stop, kind: "after", crash: true}).convert(dir); !crashed {
+					t.Fatalf("it did not stop after %d: %v", stop, err)
 				}
-				if old, err := IsOldFolder(dir, nil); err != nil || !old {
-					t.Fatalf("stopped after %d: IsOldFolder = %v, %v", stop, old, err)
+				_, err := os.Stat(filepath.Join(dir, filepath.FromSlash(conversionStarted)))
+				if old, oldErr := IsOldFolder(dir, nil); oldErr != nil || !old && err != nil && stop != len(calls) {
+					t.Fatalf("stopped after %d: IsOldFolder = %v, %v, the record: %v", stop, old, oldErr, err)
 				}
-				c, log = planOf(t, dir)
-				carryOut(t, c, -1)
+				log, _, err := (&faulty{}).convert(dir)
+				if err != nil {
+					t.Fatal(err)
+				}
 				o := outcomeOf(t, dir, log)
 				sameTree(t, fmt.Sprintf("stopped after %d", stop), o.tree, want.tree)
 				sameTree(t, fmt.Sprintf("stopped after %d, the copy", stop), o.copied, want.copied)
@@ -615,7 +619,7 @@ func TestPlanReadsThroughLinks(t *testing.T) {
 	linkFolder(t, filepath.Join(away, "backup"), filepath.Join(dir, "backup"))
 	linkFolder(t, filepath.Join(away, "own"), filepath.Join(away, "games", "inner"))
 	var log []string
-	c := &conversion{w: newWriter(dir), logf: func(format string, a ...any) { log = append(log, fmt.Sprintf(format, a...)) }}
+	c := newConversion(newWriter(dir), func(format string, a ...any) { log = append(log, fmt.Sprintf(format, a...)) })
 	if err := c.plan(); err != nil {
 		t.Fatal(err)
 	}

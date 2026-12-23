@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -53,7 +54,7 @@ var oldTops = map[string]oldTop{
 var (
 	backupName = regexp.MustCompile(`(?i)^.+-\d{8}-\d{6}(-\d+)?\.toml$`)
 	copyName   = regexp.MustCompile(`^before-conversion(?:-(\d+))?$`)
-	tempName   = regexp.MustCompile(`^\..+\.tmp-\d+$`)
+	tempName   = regexp.MustCompile(`^\.(.+)\.tmp-\d+$`)
 )
 
 type move struct {
@@ -65,6 +66,8 @@ type move struct {
 	rank int
 	put  bool
 	keep bool
+	gone bool
+	drop bool
 }
 
 type conversion struct {
@@ -72,12 +75,16 @@ type conversion struct {
 	logf    func(string, ...any)
 	into    string
 	copies  map[string][]byte
+	layouts []Write
 	roots   []Write
 	moves   []move
 	links   []string
+	stays   []string
 	waited  time.Duration
-	started *started
-	fresh   bool
+	record  *record
+	known   map[string]string
+	held    map[string]bool
+	halves  map[string]bool
 }
 
 const (
@@ -94,24 +101,64 @@ func Convert(dir string, logf func(string, ...any)) error {
 	if err != nil {
 		return err
 	}
-	return (&conversion{w: newSaveWriter(abs), logf: logf}).run()
+	return newConversion(newSaveWriter(abs), logf).run()
 }
 
-func (c *conversion) run() error {
+func newConversion(w *writer, logf func(string, ...any)) *conversion {
+	return &conversion{w: w, logf: logf, known: map[string]string{}, held: map[string]bool{}, halves: map[string]bool{}}
+}
+
+func (c *conversion) run() error { return pathError(c.convert()) }
+
+func (c *conversion) convert() error {
 	old, err := IsOldFolder(c.w.dir, nil)
 	if err != nil {
 		return err
 	}
-	steps := []func() error{c.forget}
-	if old {
-		steps = []func() error{c.resume, c.plan, c.copyOld, c.putNew, c.removeOld}
+	r, err := c.readRecord()
+	if err != nil {
+		return err
 	}
-	for _, step := range steps {
-		if err := step(); err != nil {
-			return pathError(err)
+	if r != nil {
+		if err := c.resume(r, old); err != nil {
+			return err
+		}
+		if c.record != nil {
+			return c.execute()
+		}
+		if old, err = IsOldFolder(c.w.dir, nil); err != nil {
+			return err
 		}
 	}
-	return nil
+	if !old {
+		return c.forget()
+	}
+	if err := c.plan(); err != nil {
+		return err
+	}
+	if len(c.moves) == 0 {
+		return c.forget()
+	}
+	return c.execute()
+}
+
+func (c *conversion) execute() error {
+	if err := c.copyOld(); err != nil {
+		return err
+	}
+	if c.record == nil {
+		var err error
+		if c.record, err = c.newRecord(); err != nil {
+			return err
+		}
+		if err := c.writeRecord(c.record); err != nil {
+			return errors.Join(err, pathError(c.undo(c.record)))
+		}
+	}
+	if err := c.putNew(); err != nil {
+		return err
+	}
+	return c.removeOld()
 }
 
 func pathError(err error) error {
@@ -133,6 +180,9 @@ func (c *conversion) copyOld() error {
 		}
 	}
 	for _, m := range c.moves {
+		if m.gone {
+			continue
+		}
 		if err := c.copyOne(done, m.from, m.old, m.at); err != nil {
 			return err
 		}
@@ -158,97 +208,70 @@ func (c *conversion) copyOne(done map[string]bool, rel string, data []byte, at t
 }
 
 func (c *conversion) putNew() error {
-	if err := c.start(); err != nil {
+	r := c.record
+	begun := r.Removing > 0
+	err := c.putFiles()
+	if len(c.halves) > 0 {
+		r.Computer = ""
+	}
+	if err == nil && (r.Removing != len(r.Remove) || len(c.halves) > 0) {
+		r.Removing = len(r.Remove)
+		err = c.writeRecord(r)
+	}
+	if err == nil || begun {
 		return err
 	}
-	var back []func() error
-	var made []string
-	fail := func(err error) error {
-		undone := c.undo(back, made)
-		if undone == nil {
-			undone = c.settle()
-		}
-		return errors.Join(pathError(err), undone)
-	}
-	for _, m := range c.moves {
-		if !m.put {
+	r.Removing = 0
+	return errors.Join(pathError(err), pathError(c.undo(r)))
+}
+
+func (c *conversion) putFiles() error {
+	for i, m := range c.moves {
+		if !m.put || inSet(m.to) && c.halves[path.Dir(m.to)] {
 			continue
 		}
-		made = append(made, missingFolders(c.w.abs(m.to))...)
-		undo, err := c.undoOf(m.to)
-		if err == nil {
-			back = append(back, undo)
-			err = c.w.putAt(m.to, m.new, m.at)
-		}
+		f := c.record.Files[i]
+		p := c.w.abs(m.to)
+		sum, err := c.sumOf(m.to)
 		if err != nil {
-			return fail(err)
+			return err
 		}
-	}
-	if err := c.forget(); err != nil {
-		return fail(err)
+		switch {
+		case sum == f.New:
+			continue
+		case sum != "" && sum != f.Before:
+			c.logf("configuration folder: %s is not used, %s was there already", m.from, m.to)
+		case m.gone:
+			c.logf("configuration folder: %s is missing, and %s is too", m.to, m.from)
+		case m.drop:
+			if err := c.removeRetrying(p); err != nil {
+				return err
+			}
+			continue
+		default:
+			if sum != "" && f.ReadOnly {
+				if err := os.Chmod(p, 0o644); err != nil {
+					return err
+				}
+			}
+			if err := c.w.putAt(m.to, m.new, m.at); err != nil {
+				return err
+			}
+			continue
+		}
+		if inSet(m.to) {
+			c.halves[path.Dir(m.to)], c.halves[path.Dir(m.from)] = true, true
+			c.logHalves(path.Dir(m.from), path.Dir(m.to))
+		}
 	}
 	return nil
 }
 
-func missingFolders(p string) []string {
-	var out []string
-	for dir := filepath.Dir(p); ; dir = filepath.Dir(dir) {
-		if _, err := os.Lstat(dir); !errors.Is(err, fs.ErrNotExist) {
-			return out
-		}
-		out = append(out, dir)
-	}
+func (c *conversion) logHalves(from, to string) {
+	c.logf("configuration folder: the default settings in %s stay where they are, because %s has another part of them", from, to)
 }
 
-func (c *conversion) undoOf(rel string) (func() error, error) {
-	p := c.w.abs(rel)
-	data, err := os.ReadFile(p)
-	if errors.Is(err, fs.ErrNotExist) {
-		return func() error { return c.removeRetrying(p) }, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	fi, err := os.Lstat(p)
-	if err != nil {
-		return nil, err
-	}
-	mode := fi.Mode()
-	if mode.IsRegular() && mode.Perm()&0o200 == 0 {
-		if err := os.Chmod(p, mode.Perm()|0o200); err != nil {
-			return nil, err
-		}
-	}
-	return func() error {
-		if now, err := os.ReadFile(p); err != nil || !bytes.Equal(now, data) {
-			if err := c.w.putAt(rel, data, fi.ModTime()); err != nil {
-				return err
-			}
-		}
-		if mode.IsRegular() {
-			return os.Chmod(p, mode.Perm())
-		}
-		return nil
-	}, nil
-}
-
-func (c *conversion) undo(back []func() error, made []string) error {
-	for _, step := range slices.Backward(back) {
-		if err := step(); err != nil {
-			return pathError(err)
-		}
-	}
-	slices.Sort(made)
-	var errs []error
-	for _, dir := range slices.Backward(made) {
-		if err := c.w.remove(dir); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			errs = append(errs, err)
-		}
-	}
-	return errors.Join(errs...)
-}
-
-func (c *conversion) removeOld() error {
+func (c *conversion) toRemove() []string {
 	last := map[string]int{}
 	for i, m := range c.moves {
 		last[m.from] = i
@@ -259,28 +282,52 @@ func (c *conversion) removeOld() error {
 			files = append(files, m)
 		}
 	}
-	end := len(files)
-	if end > 0 && isEvidence(files[end-1].from, files[end-1].old) {
-		end--
+	var out []string
+	for i, m := range files {
+		if i == len(files)-1 && isEvidence(m.from, m.old) {
+			out = append(out, c.links...)
+			return append(out, m.from)
+		}
+		out = append(out, m.from)
 	}
-	for _, m := range files[:end] {
-		if err := c.removeFile(m); err != nil {
-			return err
+	return append(out, c.links...)
+}
+
+func (c *conversion) removeOld() error {
+	files := map[string]move{}
+	for _, m := range c.moves {
+		files[m.from] = m
+	}
+	for i, rel := range c.record.Remove {
+		m, isFile := files[rel]
+		var err error
+		switch {
+		case c.halves[path.Dir(rel)] || m.gone:
+		case isFile:
+			err = c.removeFile(m)
+		default:
+			err = c.removeLink(rel)
+		}
+		if err != nil {
+			c.record.Removing = i
+			return errors.Join(pathError(err), c.writeRecord(c.record))
 		}
 	}
-	for _, link := range c.links {
-		if err := c.removeRetrying(c.w.abs(link)); err != nil {
-			return err
-		}
-	}
-	for _, m := range files[end:] {
-		if err := c.removeFile(m); err != nil {
-			return err
-		}
-	}
-	c.logf("configuration folder: converted to the new layout, %d files; the old ones are in %s", len(last), c.into)
+	c.logf("configuration folder: converted to the new layout, %d files; the old ones are in %s", len(files), c.into)
+	c.sweep(c.record, func(f recordFile) string { return f.To })
 	c.removeFolders()
+	if err := c.forget(); err != nil {
+		c.logf("configuration folder: %s was not removed: %v", startedFile, err)
+	}
 	return nil
+}
+
+func (c *conversion) removeLink(rel string) error {
+	p := c.w.abs(rel)
+	if _, err := os.Readlink(p); err != nil {
+		return nil
+	}
+	return c.removeRetrying(p)
 }
 
 func (c *conversion) removeFile(m move) error {
@@ -307,19 +354,13 @@ func (c *conversion) removeRetrying(path string) error {
 
 func (c *conversion) removeFolders() {
 	var dirs []string
-	add := func(rel string) {
-		if top, old := oldTops[topOf(rel)]; !old || top.stays {
-			return
+	for _, m := range c.moves {
+		if top, old := oldTops[topOf(m.from)]; !old || top.stays {
+			continue
 		}
-		for dir := path.Dir(rel); dir != "."; dir = path.Dir(dir) {
+		for dir := path.Dir(m.from); dir != "."; dir = path.Dir(dir) {
 			dirs = append(dirs, dir)
 		}
-	}
-	for _, m := range c.moves {
-		add(m.from)
-	}
-	for rel := range c.copies {
-		add(rel)
 	}
 	c.removeEmpty(dirs)
 }
@@ -556,7 +597,6 @@ type oldFile struct {
 	data []byte
 	at   time.Time
 	keep bool
-	gone bool
 }
 
 type oldList struct {
@@ -716,7 +756,6 @@ type item struct {
 	raw   []byte
 	order string
 	lost  bool
-	early bool
 }
 
 type placing struct {
@@ -724,7 +763,7 @@ type placing struct {
 	list    *oldList
 	files   []oldFile
 	strays  map[string][]oldFile
-	named   map[string]bool
+	named   map[string]string
 	names   map[string]string
 	from    map[string]bool
 	planned map[string][]byte
@@ -734,7 +773,7 @@ type placing struct {
 func newPlacing(c *conversion) *placing {
 	return &placing{
 		c: c, list: &oldList{dir: c.w.dir}, strays: map[string][]oldFile{},
-		named: map[string]bool{}, names: map[string]string{},
+		named: map[string]string{}, names: map[string]string{},
 		from: map[string]bool{}, planned: map[string][]byte{},
 	}
 }
@@ -768,7 +807,7 @@ func pathsIn(data []byte) []string {
 }
 
 func (p *placing) placeOf(rel string, data []byte) (string, bool) {
-	if p.named[fold(rel)] && !isTOML(rel) {
+	if p.named[fold(rel)] != "" && !isTOML(rel) {
 		if to := paths.NewMedia(rel); to != rel {
 			return to, true
 		}
@@ -806,7 +845,7 @@ func (p *placing) read() error {
 		if paths.NewMedia(rel) == rel || !filepath.IsLocal(filepath.FromSlash(rel)) {
 			continue
 		}
-		p.named[fold(rel)] = true
+		p.named[fold(rel)] = rel
 		if topOf(rel) == "displaypad" {
 			continue
 		}
@@ -836,6 +875,7 @@ func (p *placing) read() error {
 		p.files = append(p.files, f)
 		p.from[fold(f.rel)] = true
 	}
+	p.c.layouts = slices.Clone(p.c.roots)
 	p.c.roots = slices.DeleteFunc(p.c.roots, func(w Write) bool {
 		return own != nil && fold(w.Rel) == movedLayout && bytes.Equal(w.Data, own)
 	})
@@ -846,19 +886,51 @@ func inDefaults(to string) bool {
 	return strings.HasPrefix(to, paths.KB7.Defaults()+"/") || strings.HasPrefix(to, paths.G703.Defaults()+"/")
 }
 
-func (p *placing) sets() (dirs []string, sets map[string][]oldFile) {
-	sets = map[string][]oldFile{}
+func inSet(to string) bool { return inDefaults(to) && !isKB7Marker(to) }
+
+type defaultSet struct {
+	dir    string
+	from   string
+	files  []oldFile
+	beaten map[string][]oldFile
+}
+
+func (p *placing) sets() ([]defaultSet, error) {
+	groups := map[string]map[string][]oldFile{}
 	for _, f := range p.files {
-		if inDefaults(f.to) {
-			dir := path.Dir(f.to)
-			if sets[dir] == nil {
-				dirs = append(dirs, dir)
+		if inSet(f.to) {
+			dir, from := path.Dir(f.to), path.Dir(f.rel)
+			if groups[dir] == nil {
+				groups[dir] = map[string][]oldFile{}
 			}
-			sets[dir] = append(sets[dir], f)
+			groups[dir][from] = append(groups[dir][from], f)
 		}
 	}
-	slices.Sort(dirs)
-	return dirs, sets
+	var out []defaultSet
+	for _, dir := range slices.Sorted(maps.Keys(groups)) {
+		s := defaultSet{dir: dir, beaten: groups[dir]}
+		best := -1
+		for _, from := range slices.Sorted(maps.Keys(groups[dir])) {
+			worth := 0
+			if info := infoOf(groups[dir][from]); info != nil {
+				_, same, err := p.look(dir+"/"+defaultsInfo, info.data)
+				if err != nil {
+					return nil, err
+				}
+				worth = 1
+				if same {
+					worth = 2
+				}
+			}
+			if worth > best {
+				best, s.from = worth, from
+			}
+		}
+		s.files = groups[dir][s.from]
+		delete(s.beaten, s.from)
+		out = append(out, s)
+	}
+	return out, nil
 }
 
 func infoOf(set []oldFile) *oldFile {
@@ -875,12 +947,15 @@ func isKB7Marker(to string) bool {
 }
 
 func (p *placing) findStrays() error {
-	dirs, sets := p.sets()
-	for _, dir := range dirs {
-		if infoOf(sets[dir]) == nil {
+	sets, err := p.sets()
+	if err != nil {
+		return err
+	}
+	for _, s := range sets {
+		if infoOf(s.files) == nil {
 			continue
 		}
-		entries, err := os.ReadDir(p.c.w.abs(dir))
+		entries, err := os.ReadDir(p.c.w.abs(s.dir))
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
@@ -890,8 +965,10 @@ func (p *placing) findStrays() error {
 		if slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return fold(e.Name()) == defaultsInfo }) {
 			continue
 		}
+		var strays []oldFile
+		another := false
 		for _, e := range entries {
-			rel := dir + "/" + e.Name()
+			rel := s.dir + "/" + e.Name()
 			if e.IsDir() || tempName.MatchString(e.Name()) || isKB7Marker(rel) {
 				continue
 			}
@@ -899,12 +976,43 @@ func (p *placing) findStrays() error {
 			if err != nil {
 				return err
 			}
-			if !slices.ContainsFunc(sets[dir], func(o oldFile) bool { return fold(o.to) == fold(rel) && bytes.Equal(o.data, f.data) }) {
-				p.strays[dir] = append(p.strays[dir], f)
+			twin := slices.IndexFunc(s.files, func(o oldFile) bool { return fold(o.to) == fold(rel) })
+			if twin >= 0 && bytes.Equal(s.files[twin].data, f.data) {
+				continue
+			}
+			strays = append(strays, f)
+			another = another || twin >= 0
+			if !another {
+				_, had, err := p.copied(s.from + "/" + e.Name())
+				if err != nil {
+					return err
+				}
+				b, known, err := p.copied(rel)
+				if err != nil {
+					return err
+				}
+				another = known && !had && bytes.Equal(b, f.data)
 			}
 		}
+		if p.c.held[s.dir] || len(strays) > 0 && !another {
+			p.c.logHalves(s.from, s.dir)
+			p.stay(s.files)
+			for _, files := range s.beaten {
+				p.stay(files)
+			}
+			continue
+		}
+		p.strays[s.dir] = strays
 	}
 	return nil
+}
+
+func (p *placing) stay(files []oldFile) {
+	for _, f := range files {
+		p.c.stays = append(p.c.stays, f.rel)
+		delete(p.from, fold(f.rel))
+		p.files = slices.DeleteFunc(p.files, func(o oldFile) bool { return o.rel == f.rel })
+	}
 }
 
 func (p *placing) onDisk(rel string) (oldFile, error) {
@@ -916,13 +1024,12 @@ func (p *placing) onDisk(rel string) (oldFile, error) {
 	return oldFile{rel: rel, data: data, at: fi.ModTime()}, err
 }
 
-func (p *placing) chooseCopy() error {
-	c := p.c
+func (c *conversion) copyNumbers() ([]int, error) {
 	entries, err := os.ReadDir(c.w.abs(paths.Changed))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+	if err != nil && !notThere(err) {
+		return nil, err
 	}
-	newest := 0
+	var out []int
 	for _, e := range entries {
 		if m := copyName.FindStringSubmatch(fold(e.Name())); m != nil {
 			n := 1
@@ -931,26 +1038,51 @@ func (p *placing) chooseCopy() error {
 					continue
 				}
 			}
-			newest = max(newest, n)
+			out = append(out, n)
 		}
 	}
-	name := func(n int) string {
-		if n < 2 {
-			return copyFolder
-		}
-		return fmt.Sprintf("%s-%d", copyFolder, n)
+	slices.Sort(out)
+	slices.Reverse(out)
+	return out, nil
+}
+
+func copyAt(n int) string {
+	if n < 2 {
+		return copyFolder
 	}
-	if newest > 0 && !c.fresh {
-		copies, err := p.readCopy(name(newest))
+	return fmt.Sprintf("%s-%d", copyFolder, n)
+}
+
+func (p *placing) copied(rel string) (data []byte, ok bool, err error) {
+	numbers, err := p.c.copyNumbers()
+	for _, n := range numbers {
+		data, err := os.ReadFile(p.c.w.abs(copyAt(n) + "/" + rel))
+		if !notThere(err) {
+			return data, err == nil, err
+		}
+	}
+	return nil, false, err
+}
+
+func (p *placing) chooseCopy() error {
+	c := p.c
+	numbers, err := c.copyNumbers()
+	if err != nil {
+		return err
+	}
+	newest := 0
+	if len(numbers) > 0 {
+		newest = numbers[0]
+		copies, err := p.readCopy(copyAt(newest))
 		if err != nil {
 			return err
 		}
 		if copies != nil {
-			c.into, c.copies = name(newest), copies
-			return p.addCopiedStrays()
+			c.into, c.copies = copyAt(newest), copies
+			return nil
 		}
 	}
-	c.into, c.copies = name(newest+1), map[string][]byte{}
+	c.into, c.copies = copyAt(newest+1), map[string][]byte{}
 	return nil
 }
 
@@ -1018,28 +1150,6 @@ func (p *placing) readCopy(into string) (map[string][]byte, error) {
 	return copies, nil
 }
 
-func (p *placing) addCopiedStrays() error {
-	dirs, _ := p.sets()
-	for _, dir := range dirs {
-		for rel, b := range p.c.copies {
-			if path.Dir(rel) != dir || slices.ContainsFunc(p.strays[dir], func(f oldFile) bool { return f.rel == rel }) {
-				continue
-			}
-			f, err := p.onDisk(rel)
-			if errors.Is(err, fs.ErrNotExist) {
-				continue
-			}
-			if err != nil {
-				return err
-			}
-			if bytes.Equal(f.data, b) {
-				p.strays[dir] = append(p.strays[dir], f)
-			}
-		}
-	}
-	return nil
-}
-
 func (p *placing) look(to string, want []byte) (free, same bool, err error) {
 	if b, ok := p.planned[fold(to)]; ok {
 		return false, bytes.Equal(b, want), nil
@@ -1058,13 +1168,17 @@ func (p *placing) look(to string, want []byte) (free, same bool, err error) {
 	return false, err == nil && bytes.Equal(b, want), err
 }
 
-func (p *placing) firstFree(to string, data []byte) (at string, free bool, err error) {
+func numbered(to string, n int) string {
+	if n < 2 {
+		return to
+	}
 	ext := path.Ext(to)
+	return fmt.Sprintf("%s-%d%s", strings.TrimSuffix(to, ext), n, ext)
+}
+
+func (p *placing) firstFree(to string, data []byte) (at string, free bool, err error) {
 	for n := 1; ; n++ {
-		at = to
-		if n > 1 {
-			at = fmt.Sprintf("%s-%d%s", strings.TrimSuffix(to, ext), n, ext)
-		}
+		at = numbered(to, n)
 		free, same, err := p.look(at, data)
 		if err != nil || free || same {
 			return at, free, err
@@ -1096,18 +1210,13 @@ func (p *placing) name(rel, to string) {
 func isMedia(to string) bool { return strings.HasPrefix(to, paths.Media+"/") }
 
 func (p *placing) media() error {
-	files := slices.Clone(p.files)
-	for rel, b := range p.c.copies {
-		if to, ok := p.placeOf(rel, b); ok && !p.from[fold(rel)] {
-			files = append(files, oldFile{rel: rel, to: to, data: b, gone: true})
-		}
-	}
 	order := func(f oldFile) string {
 		if topOf(f.rel) == "displaypad" {
 			return "1" + f.rel
 		}
 		return "0" + f.rel
 	}
+	files := slices.Clone(p.files)
 	sort.Slice(files, func(i, j int) bool { return order(files[i]) < order(files[j]) })
 	for _, f := range files {
 		if isTOML(f.rel) {
@@ -1121,15 +1230,64 @@ func (p *placing) media() error {
 		if err != nil {
 			return err
 		}
-		if f.gone {
-			if free {
-				at = f.to
-			}
-			p.name(f.rel, at)
-			continue
-		}
 		p.name(f.rel, at)
 		p.add(f, at, f.data, rankMedia, order(f), free, false)
+	}
+	return p.missing()
+}
+
+func (p *placing) missing() error {
+	for from, to := range p.c.known {
+		p.name(from, to)
+	}
+	claimed := map[string]bool{}
+	for _, it := range p.items {
+		claimed[fold(it.to)] = true
+	}
+	for _, rel := range slices.Sorted(maps.Values(p.named)) {
+		if _, ok := p.names[oldName(rel)]; ok || isTOML(rel) {
+			continue
+		}
+		if _, err := os.Stat(p.c.w.abs(rel)); !notThere(err) {
+			continue
+		}
+		to := paths.NewMedia(rel)
+		data, known, err := p.copied(rel)
+		if err != nil {
+			return err
+		}
+		if known {
+			at, free, err := p.firstFree(to, data)
+			if err != nil {
+				return err
+			}
+			if !free {
+				p.name(rel, at)
+				continue
+			}
+			for _, other := range paths.OldMedia(to) {
+				data, known, err := p.copied(other)
+				if err != nil {
+					return err
+				}
+				if known && fold(other) != fold(rel) {
+					_, same, err := p.look(to, data)
+					if err != nil {
+						return err
+					}
+					claimed[fold(to)] = claimed[fold(to)] || same
+				}
+			}
+		}
+		at := to
+		for n, free := 2, false; claimed[fold(to)] && !free; n++ {
+			at = numbered(to, n)
+			if free, _, err = p.look(at, nil); err != nil {
+				return err
+			}
+			free = free && !claimed[fold(at)]
+		}
+		p.name(rel, at)
 	}
 	return nil
 }
@@ -1165,6 +1323,10 @@ func (p *placing) rename(key, value string) string {
 	return paths.NewMedia(value)
 }
 
+func isRewritten(rel string) bool {
+	return isTOML(rel) && slices.Contains([]string{"games", "profiles", "kb7", "displaypad", "kept"}, topOf(rel))
+}
+
 func (p *placing) content(rel string, data []byte) []byte {
 	if fold(rel) == "kb7/.rewrite/root-layouts.txt" {
 		lines := strings.Split(string(data), "\n")
@@ -1175,11 +1337,8 @@ func (p *placing) content(rel string, data []byte) []byte {
 		}
 		return []byte(strings.Join(lines, "\n"))
 	}
-	switch topOf(rel) {
-	case "games", "profiles", "kb7", "displaypad", "kept":
-		if isTOML(rel) {
-			return retarget(data, p.rename)
-		}
+	if isRewritten(rel) {
+		return retarget(data, p.rename)
 	}
 	return data
 }
@@ -1244,37 +1403,57 @@ func deviceOrder(dir, name string) string {
 }
 
 func (p *placing) defaults() error {
-	dirs, sets := p.sets()
-	for _, dir := range dirs {
-		set := sets[dir]
-		info := infoOf(set)
-		var want []byte
-		if info != nil {
-			want = info.data
+	put := func(f oldFile, free, same, whole bool) {
+		if whole {
+			free = !same
 		}
-		unfinished, same, err := p.look(dir+"/"+defaultsInfo, want)
-		if err != nil {
-			return err
-		}
-		other := !unfinished && (info == nil || !same)
-		from := path.Dir(set[0].rel)
-		for _, f := range p.strays[dir] {
-			p.add(f, "", nil, rankDevice, deviceOrder(from, path.Base(f.rel)), false, false)
-		}
-		for _, f := range set {
+		p.add(f, f.to, f.data, rankDevice, deviceOrder(path.Dir(f.rel), path.Base(f.rel)), free, !free && !same)
+	}
+	for _, f := range p.files {
+		if isKB7Marker(f.to) {
 			free, same, err := p.look(f.to, f.data)
 			if err != nil {
 				return err
 			}
-			put := free
-			switch {
-			case same || isKB7Marker(f.to):
-			case unfinished && info != nil:
-				put = true
-			case other:
-				put = false
+			put(f, free, same, false)
+		}
+	}
+	sets, err := p.sets()
+	if err != nil {
+		return err
+	}
+	for _, s := range sets {
+		info := infoOf(s.files)
+		var want []byte
+		if info != nil {
+			want = info.data
+		}
+		unfinished, match, err := p.look(s.dir+"/"+defaultsInfo, want)
+		if err != nil {
+			return err
+		}
+		type place struct{ free, same bool }
+		places := make([]place, len(s.files))
+		fits := unfinished || info != nil && match
+		for i, f := range s.files {
+			at := &places[i]
+			if at.free, at.same, err = p.look(f.to, f.data); err != nil {
+				return err
 			}
-			p.add(f, f.to, f.data, rankDevice, deviceOrder(path.Dir(f.rel), path.Base(f.rel)), put, !put && !same)
+			fits = fits && (unfinished || at.free || at.same)
+		}
+		for _, f := range p.strays[s.dir] {
+			drop := !slices.ContainsFunc(s.files, func(o oldFile) bool { return fold(o.to) == fold(f.rel) })
+			p.add(f, f.rel, nil, rankDevice, deviceOrder(s.from, path.Base(f.rel)), drop, false).drop = drop
+		}
+		for i, f := range s.files {
+			put(f, places[i].free && fits, places[i].same, unfinished && info != nil)
+		}
+		for _, from := range slices.Sorted(maps.Keys(s.beaten)) {
+			for _, f := range s.beaten[from] {
+				p.add(f, f.to, f.data, rankDevice, deviceOrder(from, path.Base(f.rel)), false, false)
+			}
+			p.c.logf("configuration folder: the default settings in %s are not used, the ones in %s are; they are in %s", from, s.from, p.c.into)
 		}
 	}
 	return nil
@@ -1323,6 +1502,7 @@ func (p *placing) rest() error {
 		now := p.content(f.rel, f.data)
 		if f.to == paths.DisplayPad.Settings() {
 			if settings, buttons, ok := splitPad(now); ok {
+				settings, buttons = p.content(f.rel, settings), p.content(f.rel, buttons)
 				rawSettings, rawButtons, _ := splitPad(f.data)
 				if err := put(f, f.to, settings, rawSettings); err != nil {
 					return err
@@ -1348,15 +1528,6 @@ func (p *placing) ownProfiles() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	twins := map[string][][]byte{}
-	for _, it := range p.items {
-		twins[fold(it.to)] = append(twins[fold(it.to)], it.new)
-	}
-	for rel, b := range p.c.copies {
-		if to, ok := newPlace(rel, b); ok && path.Dir(to) == paths.Profiles {
-			twins[fold(to)] = append(twins[fold(to)], p.content(rel, b))
-		}
-	}
 	for _, e := range entries {
 		rel := paths.Profiles + "/" + e.Name()
 		if e.IsDir() || !isTOML(rel) || p.from[fold(rel)] {
@@ -1366,7 +1537,7 @@ func (p *placing) ownProfiles() (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		if !slices.ContainsFunc(twins[fold(rel)], func(b []byte) bool { return bytes.Equal(b, data) }) {
+		if !slices.ContainsFunc(p.items, func(it *item) bool { return fold(it.to) == fold(rel) && bytes.Equal(it.new, data) }) {
 			return true, nil
 		}
 	}
@@ -1422,17 +1593,6 @@ func (p *placing) fit() error {
 	}
 	sort.SliceStable(games, func(i, j int) bool { return order(games[i]) < order(games[j]) })
 	out := map[string]bool{}
-	for rel, b := range p.c.copies {
-		to, ok := newPlace(rel, b)
-		if !ok || path.Dir(to) != paths.Profiles || p.from[fold(rel)] {
-			continue
-		}
-		_, same, err := p.look(to, p.content(rel, b))
-		if err != nil {
-			return err
-		}
-		out[fold(to)] = !same
-	}
 	try := func(unit []*item, why error) (bool, error) {
 		with := map[string][]byte{}
 		for rel, b := range files {
@@ -1459,9 +1619,6 @@ func (p *placing) fit() error {
 			if it.put {
 				it.put = false
 				delete(p.planned, fold(it.to))
-				if path.Dir(it.to) != paths.Profiles {
-					it.early, it.rank, it.order = true, rankTOML, "!"+it.order
-				}
 				p.c.logf("configuration folder: %s is not used, it does not fit beside the game profiles that are there: %v; it is in %s", it.from, why, p.c.into)
 			}
 		}
@@ -1512,6 +1669,9 @@ func (p *placing) fit() error {
 func (p *placing) finish() error {
 	c := p.c
 	targets, taken := map[string]bool{}, map[string]bool{}
+	for _, rel := range c.stays {
+		taken[rel] = true
+	}
 	for _, it := range p.items {
 		taken[it.from] = true
 		if it.put {
@@ -1531,7 +1691,7 @@ func (p *placing) finish() error {
 	last := -1
 	for i, it := range p.items {
 		it.keep = it.keep || targets[fold(it.from)]
-		if !it.keep && isEvidence(it.from, it.old) && (last < 0 || !it.early || p.items[last].early) {
+		if !it.keep && isEvidence(it.from, it.old) {
 			last = i
 		}
 	}

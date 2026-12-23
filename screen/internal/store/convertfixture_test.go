@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"image/color"
 	"maps"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -107,7 +105,7 @@ func planOf(t *testing.T, dir string) (*conversion, []string) {
 	t.Helper()
 	before := snapshot(t, dir)
 	var log []string
-	c := &conversion{w: newWriter(dir), logf: func(format string, a ...any) { log = append(log, fmt.Sprintf(format, a...)) }}
+	c := newConversion(newWriter(dir), func(format string, a ...any) { log = append(log, fmt.Sprintf(format, a...)) })
 	if err := c.plan(); err != nil {
 		t.Fatal(err)
 	}
@@ -146,73 +144,6 @@ func sameTree(t *testing.T, what string, got, want map[string]string) {
 	}
 }
 
-func carryOut(t *testing.T, c *conversion, stop int) (finished bool) {
-	t.Helper()
-	write := func(rel string, data []byte) {
-		p := c.w.abs(rel)
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		mustWrite(t, p, data)
-	}
-	next := func() bool {
-		stop--
-		return stop != -1
-	}
-	stop = max(stop, -1)
-	if stop == -1 {
-		stop = 1 << 30
-	}
-	copied := map[string]bool{}
-	for rel := range c.copies {
-		copied[rel] = true
-	}
-	old := append([]Write{}, c.roots...)
-	for _, m := range c.moves {
-		old = append(old, Write{Rel: m.from, Data: m.old})
-	}
-	for _, w := range old {
-		if copied[w.Rel] {
-			continue
-		}
-		copied[w.Rel] = true
-		if !next() {
-			return false
-		}
-		write(c.into+"/"+w.Rel, w.Data)
-	}
-	for _, m := range c.moves {
-		if m.put {
-			if !next() {
-				return false
-			}
-			write(m.to, m.new)
-		}
-	}
-	gone := map[string]bool{}
-	for _, m := range c.moves {
-		if m.keep || gone[m.from] {
-			continue
-		}
-		gone[m.from] = true
-		if !next() {
-			return false
-		}
-		if err := os.Remove(c.w.abs(m.from)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, link := range c.links {
-		if !next() {
-			return false
-		}
-		if err := os.Remove(c.w.abs(link)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return true
-}
-
 type outcome struct {
 	dir    string
 	tree   map[string]string
@@ -245,10 +176,8 @@ func convertAll(t *testing.T, files map[string]string) outcome {
 		t.Fatalf("IsOldFolder = %v, %v", old, err)
 	}
 	c, log := planOf(t, dir)
-	for _, step := range []func() error{c.copyOld, c.putNew, c.removeOld} {
-		if err := step(); err != nil {
-			t.Fatal(err)
-		}
+	if err := c.execute(); err != nil {
+		t.Fatal(err)
 	}
 	o := outcomeOf(t, dir, log)
 	for rel, data := range o.copied {

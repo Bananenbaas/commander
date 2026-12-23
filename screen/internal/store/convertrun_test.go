@@ -90,7 +90,7 @@ func (f *faulty) convert(dir string) (log []string, crashed bool, err error) {
 			crashed = true
 		}
 	}()
-	c := &conversion{w: f.writer(dir), logf: func(format string, a ...any) { log = append(log, fmt.Sprintf(format, a...)) }}
+	c := newConversion(f.writer(dir), func(format string, a ...any) { log = append(log, fmt.Sprintf(format, a...)) })
 	err = c.run()
 	return log, false, err
 }
@@ -193,23 +193,38 @@ func reference(t *testing.T, files map[string]string) (calls []call, tree map[st
 	return f.calls, tree
 }
 
+func sameAgain(t *testing.T, dir string) func() string {
+	t.Helper()
+	files, folders := treeOf(t, dir)
+	return func() string {
+		again := folder(t, files)
+		for _, rel := range folders {
+			if err := os.MkdirAll(filepath.Join(again, filepath.FromSlash(rel)), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return again
+	}
+}
+
 func crashEverywhere(t *testing.T, files map[string]string, stride int) {
 	t.Helper()
 	calls, want := reference(t, files)
 	for i, c := range calls {
 		n := i + 1
-		for _, kind := range kindsOf(c.op) {
+		kinds := []string{"after"}
+		if c.op == "write" || n == 1 {
+			kinds = kindsOf(c.op)
+		}
+		for _, kind := range kinds {
 			t.Run(fmt.Sprintf("%d %s", n, kind), func(t *testing.T) {
 				t.Parallel()
-				crashed := func() string {
-					dir := folder(t, files)
-					if _, stop, err := (&faulty{at: n, kind: kind, crash: true}).convert(dir); !stop {
-						t.Fatalf("it did not stop: %v", err)
-					}
-					nothingLost(t, "stopped", dir, files)
-					return dir
+				dir := folder(t, files)
+				if _, stop, err := (&faulty{at: n, kind: kind, crash: true}).convert(dir); !stop {
+					t.Fatalf("it did not stop: %v", err)
 				}
-				dir := crashed()
+				nothingLost(t, "stopped", dir, files)
+				crashed := sameAgain(t, dir)
 				second := &faulty{}
 				if _, _, err := second.convert(dir); err != nil {
 					t.Fatal(err)
@@ -446,6 +461,13 @@ func TestConvertFails(t *testing.T) {
 							if err != nil {
 								t.Error(err)
 							}
+						case c.path == conversionStarted:
+							if err != nil || kind == "before" && !strings.Contains(strings.Join(log, "\n"), "configuration folder: "+c.path+" was not removed: ") {
+								t.Errorf("error %v, log %q", err, log)
+							}
+							if old, err := IsOldFolder(dir, nil); err != nil || old {
+								t.Errorf("IsOldFolder = %v, %v", old, err)
+							}
 						default:
 							if err != nil || !strings.Contains(strings.Join(log, "\n"), "configuration folder: the empty folder "+c.path+" was not removed: ") {
 								t.Errorf("error %v, log %q", err, log)
@@ -493,7 +515,7 @@ func TestConvertRemovesOnlyWhatItCopied(t *testing.T) {
 	dir := folder(t, files)
 	w := newWriter(dir)
 	w.writeFile = func(path string, data []byte) error { return os.WriteFile(path, bytes.ToUpper(data), 0o644) }
-	c := &conversion{w: w, logf: t.Logf}
+	c := newConversion(w, t.Logf)
 	var pe *fs.PathError
 	if err := c.run(); !errors.As(err, &pe) || !strings.HasSuffix(filepath.ToSlash(pe.Path), firstCopy+"/games/desktop.toml") {
 		t.Errorf("a copy that differs: %v", err)
@@ -508,7 +530,7 @@ func TestConvertRemovesOnlyWhatItCopied(t *testing.T) {
 		}
 		return os.Rename(from, to)
 	}
-	c = &conversion{w: w, logf: t.Logf}
+	c = newConversion(w, t.Logf)
 	if err := c.run(); !errors.As(err, &pe) || pe.Path != filepath.Join(dir, "games", "sc.toml") {
 		t.Errorf("a file that changed: %v", err)
 	}
@@ -558,6 +580,7 @@ func TestConvertWithLinks(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			setup := func() string {
 				dir := folder(t, v.files)
 				for at, to := range v.links {

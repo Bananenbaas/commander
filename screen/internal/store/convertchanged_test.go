@@ -115,6 +115,7 @@ func TestStartingOverIsStopped(t *testing.T) {
 				want := convertedFrom(t, files)
 				dir := stoppedAt(t, v.files, last)
 				change(t, dir, with)
+				before := sameAgain(t, dir)
 				second := &faulty{}
 				if _, _, err := second.convert(dir); err != nil {
 					t.Fatal(err)
@@ -122,8 +123,7 @@ func TestStartingOverIsStopped(t *testing.T) {
 				for m := 1 + len(what)%7; m <= len(second.calls) && !t.Failed(); m += 7 {
 					f := &faulty{at: m, kind: []string{"before", "after"}[m%2], crash: m%3 != 0}
 					at := fmt.Sprintf("stopped again at %d %s, crash %v", m, f.kind, f.crash)
-					dir := stoppedAt(t, v.files, last)
-					change(t, dir, with)
+					dir := before()
 					f.convert(dir)
 					now, _ := treeOf(t, dir)
 					for rel, data := range files {
