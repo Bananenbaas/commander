@@ -26,12 +26,15 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/icon"
 	"github.com/Bananenbaas/commander/screen/internal/module"
+	"github.com/Bananenbaas/commander/screen/internal/modules/kb7"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/startenv"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 	"github.com/Bananenbaas/commander/screen/internal/tray"
 	"github.com/Bananenbaas/commander/screen/internal/winsvc"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 // endSessionWait is the longest wait for the clean stop when the Windows
@@ -85,15 +88,31 @@ func commander(args []string) int {
 	if logErr == nil {
 		defer logw.Close()
 		out = logw
+		boxLogOK.Store(true)
 	}
 	// The log writer puts the date and time in front of every line.
 	logf := log.New(out, "", 0).Printf
+	// A panic on one of Commander's goroutines is written here before the
+	// process ends.
+	panics.SetLog(logf)
 	logf("Commander %s starts", version)
 	if parseErr == nil && parsed.portable {
 		logf("portable: using %s", parsed.dir)
 	}
 	if envErr != nil {
 		logf("cannot put the WEBVIEW2_* environment variables back: %v", envErr)
+	}
+
+	switching := func() bool {
+		on, err := switchMarked(switchMark)
+		if err != nil {
+			logf("cannot tell whether another Commander is changing its configuration folder: %v", err)
+		}
+		return on
+	}
+	if !parsed.restarted && switching() {
+		logf("not started: %v", errSwitching)
+		return 0
 	}
 
 	err := parseErr
@@ -110,7 +129,7 @@ func commander(args []string) int {
 	}
 	if err != nil {
 		logf("cannot read the settings: %v", err)
-		messageBox("Commander cannot read its settings:\n\n"+err.Error(), windows.MB_ICONWARNING)
+		messageBox(errorBoxText("Commander can't read its settings.", err), windows.MB_ICONWARNING)
 		return 1
 	}
 	startLogSettings(logf)
@@ -148,7 +167,7 @@ func commander(args []string) int {
 	reg, err := newRegistry(logf)
 	if err != nil {
 		logf("not started: %v", err)
-		messageBox("Commander cannot start:\n\n"+err.Error(), windows.MB_ICONWARNING)
+		messageBox(errorBoxText("Commander can't start.", err), windows.MB_ICONWARNING)
 		return 1
 	}
 	// bat keeps the tooltip and the battery icon; made below, before Serve.
@@ -172,7 +191,12 @@ func commander(args []string) int {
 		Switch:  sw,
 		// With the KB7 switched off in Settings nothing is loaded for it
 		// and nothing opens it, from the start.
-		Off: !kb7On(reg),
+		Off:    !kb7On(reg),
+		Naming: kb7Naming(reg),
+		// A reload Commander makes by itself, once a folder that could not
+		// be loaded loads again, has the other devices read it too, as
+		// Reload configuration in the tray does.
+		Reloaded: reg.ReloadAll,
 		OnState: func(st supervisor.State) {
 			defer func() {
 				if v := recover(); v != nil {
@@ -190,10 +214,11 @@ func commander(args []string) int {
 			bat.setState(st, shown)
 			tr.SetFailed(shown && st.Phase == supervisor.Failed)
 			tr.SetAlert(shown && notAnswering(st))
-			bs := balloonsShown(prev, st, shown)
+			n := reg.DeviceName(kb7.ID)
+			bs := balloonsShown(n, prev, st, shown)
 			if open := windowOpen.Load(); open != nil && (*open)() {
 				// The window shows a save itself.
-				bs = withoutSaved(bs)
+				bs = withoutSaved(n, bs)
 			}
 			for _, b := range bs {
 				tr.Balloon(b.title, b.text)
@@ -205,15 +230,21 @@ func commander(args []string) int {
 		},
 	}
 	// After an update the old Commander may still be giving back the locks.
-	sup, err := newWithRetry(context.Background(), func() (*supervisor.Supervisor, error) {
-		return supervisor.New(dir, opts)
-	}, lockWait, parsed.updatedFrom != "")
+	sup, err := startUnlessSwitching(parsed.restarted, switching, func() (*supervisor.Supervisor, error) {
+		return newWithRetry(context.Background(), func() (*supervisor.Supervisor, error) {
+			return supervisor.New(dir, opts)
+		}, lockWait, parsed.updatedFrom != "" || parsed.restarted)
+	})
+	if errors.Is(err, errSwitching) {
+		logf("not started: %v", err)
+		return 0
+	}
 	if err != nil {
 		logf("not started: %v", err)
 		if msg, ok := heldMessage(err); ok {
 			messageBox(msg, windows.MB_ICONINFORMATION)
 		} else {
-			messageBox("Commander cannot start:\n\n"+err.Error(), windows.MB_ICONWARNING)
+			messageBox(errorBoxText("Commander can't start.", err), windows.MB_ICONWARNING)
 		}
 		return 1
 	}
@@ -221,6 +252,9 @@ func commander(args []string) int {
 	logf("configuration folder: %s", dir)
 	plugins = plugin.New(plugin.Options{
 		Dir: dir, Version: version, Logf: logf,
+		// The yes of the user is kept with Commander's own settings, sealed
+		// for this Windows user, not in the configuration folder.
+		Consent: appdata.PluginConsentStore{},
 		// Started below, once the modules and svc are there. Only the
 		// DisplayPad draws plugin values; the KB7 shows none.
 		OnChange: func() {
@@ -239,23 +273,16 @@ func commander(args []string) int {
 			logf("leftover of an update not removed: %v", err)
 		}
 	}
-	if fromArg {
-		// A portable Commander finds its folder next to it and never
-		// remembers one.
-		if !parsed.portable {
-			if err := appdata.SaveFolder(dir); err != nil {
-				logf("the folder was not remembered: %v", err)
-			}
-		}
-		// When Windows starts Commander, it is with the folder given last.
-		if exe != "" {
-			if on, err := autostart.Enabled(exe); err == nil && on {
-				if err := autostart.Enable(exe, dir); err != nil {
-					logf("Start with Windows still uses the previous folder: %v", err)
-				}
-			}
-		}
+	record := startRecord{
+		exe: exe, dir: dir,
+		fromArg: fromArg, portable: parsed.portable, restarted: parsed.restarted,
+		forget:     folderLeftovers.forget,
+		saveFolder: appdata.SaveFolder,
+		enabled:    autostart.Enabled,
+		enable:     autostart.Enable,
+		logf:       logf,
 	}
+	record.atStart()
 
 	// The tray has its own drawing of the helmet, without the tile; the
 	// window and the program file keep the tile.
@@ -270,7 +297,7 @@ func commander(args []string) int {
 	if err != nil {
 		sup.Close()
 		logf("cannot draw the icon: %v", err)
-		messageBox("Commander cannot draw its icon:\n\n"+err.Error(), windows.MB_ICONWARNING)
+		messageBox(errorBoxText("Commander can't draw its icon.", err), windows.MB_ICONWARNING)
 		return 1
 	}
 
@@ -299,14 +326,20 @@ func commander(args []string) int {
 		logf("the battery shows in Commander's icon: %v", err)
 		own = false
 	}
-	bat = newBatteryTray(nil, choice, own, prev, logf)
+	bat = newBatteryTray(nil, choice, own, prev, func(id string) module.DeviceName { return reg.DeviceName(module.ID(id)) }, logf)
 	// The window: a listener on the user's pipe, served one window at a
 	// time. Without the listener the tray works as before.
 	// The device modules that are on start now; the DisplayPad has a loop
 	// of its own, apart from the KB7's, and the G703 none: its module
 	// makes the one owner that the window's calls and the reads of its
 	// battery share, so they never overlap. They end with Commander.
-	svc = control.New(controlDeps(updCtx, exe, dir, upd, sup, served, reg, plugins, sw, bat, logf))
+	deps := controlDeps(updCtx, exe, dir, upd, sup, served, reg, plugins, sw, bat, logf)
+	deps.Updated = parsed.updatedFrom != ""
+	deps.LogErr = logErr
+	svc = control.New(deps)
+	// An update found by any check, the automatic ones included, reaches
+	// the window as the "update" event.
+	upd.setOnOffer(svc.UpdateFound)
 	// The KB7's module only passes its switch on to the supervisor, which
 	// was made on or off above as that switch says.
 	reg.Start(context.Background(), hostFor(dir, plugins, sw, logf, svc.SetModuleState, sup))
@@ -321,6 +354,8 @@ func commander(args []string) int {
 	reader := &battery.Reader{Devices: reg.Batteries(), OnChange: bat.setLevels, Logf: logf}
 	bat.setLevels(reader.States())
 	reg.OnSwitch(func() { reader.SetDevices(reg.Batteries()) })
+	// A rename shows in the tooltips at once, not with the next state.
+	reg.OnRename(bat.renamed)
 	// The plugins that are on start now; they end with Commander.
 	plugins.Start()
 	defer plugins.Close()
@@ -331,8 +366,8 @@ func commander(args []string) int {
 		Icon:       normal,
 		FailedIcon: failed,
 		AlertIcon:  lamp,
-		Tip:        tipShown(prev, svc.KB7Listed(prev), ""),
-		Items:      menu(sup, func() (save, restore bool) { return kb7Items(kb7Shown()) }, reg.ReloadAll, dir, exe, logf, win.ctl.open, updateItems(updCtx, upd, logf)),
+		Tip:        tipShown(prev, kb7Naming(reg)(), svc.KB7Listed(prev), ""),
+		Items:      menu(sup, func() (save, restore bool) { return kb7Items(kb7Shown()) }, func() module.DeviceName { return reg.DeviceName(kb7.ID) }, reg.ReloadAll, dir, exe, logf, win.ctl.open, updateItems(updCtx, upd, logf)),
 		OnClick:    win.ctl.open,
 		// A device that came may be one with a battery: read it.
 		OnDeviceChange: reader.Changed,
@@ -360,28 +395,33 @@ func commander(args []string) int {
 		sup.Close()
 		reg.Stop(module.StopWait)
 		logf("cannot show the tray icon: %v", err)
-		messageBox("Commander cannot show its icon in the notification area:\n\n"+err.Error(), windows.MB_ICONWARNING)
+		messageBox(errorBoxText("Commander can't show its icon in the system tray.", err), windows.MB_ICONWARNING)
 		return 1
 	}
 	close(trayUp)
+	if parsed.restarted {
+		record.atReady(func() bool { return reportReady(logf) })
+		go func() { defer panics.Log(); win.ctl.open() }()
+	}
 	// The tooltip and the battery icon follow the batteries from now on;
 	// the first read is made at once, the next every 5 minutes. The reads
 	// end with the loop.
 	bat.attach(tr)
-	go reader.Run(updCtx)
+	go func() { defer panics.Log(); reader.Run(updCtx) }()
 	if logErr != nil {
-		tr.Balloon(appTitle, "The log cannot be written: "+logErr.Error())
+		tr.Balloon(appTitle, control.LogFailedText(logErr))
 	}
 	if parsed.updatedFrom != "" {
 		logf("updated from %s to %s", parsed.updatedFrom, version)
 		if exe != "" {
-			go removeOld(updCtx, exe+".old", logf)
+			go func() { defer panics.Log(); removeOld(updCtx, exe+".old", logf) }()
 		}
-		tr.Balloon(appTitle, "Commander updated to "+version)
+		tr.Balloon(appTitle, control.UpdatedText(version))
 	}
-	go scheduleChecks(updCtx, upd, logf)
+	go func() { defer panics.Log(); scheduleChecks(updCtx, upd, logf) }()
 
 	go func() {
+		defer panics.Log()
 		// Serve has stopped the loop and given back the locks before a
 		// panic gets here.
 		defer func() {
@@ -478,10 +518,11 @@ func setupMain(args []string, exe string, sa *setupArgs) int {
 }
 
 // menu builds the tray menu; kb7 says which of the two items of the KB7
-// show now (kb7Items), reloadModules has the device modules that run read
+// show now (kb7Items), kb7Name is the KB7's name as the user reads it, asked
+// each time the menu opens, reloadModules has the device modules that run read
 // the configuration again, openWindow is what Open Commander runs, and
 // updates are the items for updates, put after Start with Windows.
-func menu(sup *supervisor.Supervisor, kb7 func() (save, restore bool), reloadModules func(), dir, exe string, logf func(string, ...any), openWindow func(), updates []tray.Item) []tray.Item {
+func menu(sup *supervisor.Supervisor, kb7 func() (save, restore bool), kb7Name func() module.DeviceName, reloadModules func(), dir, exe string, logf func(string, ...any), openWindow func(), updates []tray.Item) []tray.Item {
 	items := []tray.Item{
 		{Label: "Open Commander", OnClick: func() {
 			logf("Open Commander chosen")
@@ -495,8 +536,8 @@ func menu(sup *supervisor.Supervisor, kb7 func() (save, restore bool), reloadMod
 		}},
 		{
 			// Not shown while the KB7 is switched off or was never seen.
-			Label:   "Save to the KB7",
-			Visible: func() bool { save, _ := kb7(); return save },
+			LabelFunc: func() string { return saveLabel(kb7Name()) },
+			Visible:   func() bool { save, _ := kb7(); return save },
 			OnClick: func() {
 				logf("Save to the KB7 chosen")
 				sup.Apply()
@@ -545,7 +586,7 @@ func menu(sup *supervisor.Supervisor, kb7 func() (save, restore bool), reloadMod
 // toggleAutostart switches starting with Windows on or off.
 func toggleAutostart(exe, dir string, logf func(string, ...any)) {
 	if exe == "" {
-		messageBox("Start with Windows cannot be changed: Commander cannot find its own program file.", windows.MB_ICONWARNING)
+		messageBox("Start with Windows can't be changed: Commander can't find its own program file.", windows.MB_ICONWARNING)
 		return
 	}
 	on, err := autostart.Enabled(exe)
@@ -555,7 +596,7 @@ func toggleAutostart(exe, dir string, logf func(string, ...any)) {
 		err = setAutostart(exe, dir, !on, logf)
 	}
 	if err != nil {
-		messageBox("Start with Windows was not changed:\n\n"+err.Error(), windows.MB_ICONWARNING)
+		messageBox(errorBoxText("Start with Windows was not changed.", err), windows.MB_ICONWARNING)
 	}
 }
 
@@ -588,7 +629,7 @@ func setAutostart(exe, dir string, on bool, logf func(string, ...any)) error {
 func openPath(path string, logf func(string, ...any)) {
 	if err := shellOpen(path); err != nil {
 		logf("cannot open %s: %v", path, err)
-		messageBox("Cannot open "+path+":\n\n"+err.Error(), windows.MB_ICONWARNING)
+		messageBox(openFailureText(path, err), windows.MB_ICONWARNING)
 	}
 }
 

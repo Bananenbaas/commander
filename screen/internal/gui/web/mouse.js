@@ -1,26 +1,39 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 "use strict";
 
-// The G703's page: its tabs Buttons, Lighting, Pointer and Defaults. The
+// The G703's page: its tabs Buttons, Lighting, Sensitivity and Advanced. The
 // tabs are one editor: one draft of the profile the mouse holds, saved with
 // one call. The page never talks to the mouse; it asks Commander with the calls
 // mouse, saveMouse and restoreMouseDefaults, and hands back the profile as
 // it read it, with the changes. The Lighting tab also shows the notice
-// about the Windows service that can leave the lamps off: the notice every
-// device shares (service.js). Built with createElement and textContent
-// only.
+// about the Windows service that can leave the lamps off, while it runs: the
+// notice every device shares (service.js). The Advanced tab, also shared
+// (advancedTab in app.js), has the card about that service under the
+// defaults. Built with createElement and textContent only.
 
 (function () {
   // The device's id: the name of its tab row, and its id in the calls.
   var DEVICE = "g703";
+
+  // The texts name the mouse by the name it has now: the is its name inside
+  // a sentence, The at its start, from the window's naming functions
+  // (api.names), which createMouse takes.
+  var names = null;
+
+  function the() {
+    return names.inSentence(DEVICE);
+  }
+
+  function The() {
+    return names.atStart(DEVICE);
+  }
 
   // The texts of the page, as decided in docs/design/g703.md.
   var LEAD = "Logitech G703 LIGHTSPEED \u00b7 wireless mouse";
   var TABS = [
     { id: "buttons", label: "Buttons" },
     { id: "lighting", label: "Lighting" },
-    { id: "pointer", label: "Pointer" },
-    { id: "defaults", label: "Defaults" }
+    { id: "pointer", label: "Sensitivity" }
   ];
   // The buttons by their place in the mouse; the first five are also the
   // mouse buttons a button can be given, by their names in the calls.
@@ -41,8 +54,10 @@
   var STOP = "Stop";
   var PRESS = "Press the key or combination";
   var CHORD = "Choose one key, with Ctrl, Shift, Alt or Win if you like.";
-  var NO_STORE = "This key cannot be stored in the mouse.";
-  var OTHER = "Set in other software";
+  function noStore() {
+    return "This key can't be stored in " + the() + ".";
+  }
+  var OTHER = "Set outside Commander";
   var DPI_LEVELS = "DPI levels";
   var DEFAULT_DPI = "Default DPI";
   var REPORT_RATE = "Report rate";
@@ -66,10 +81,12 @@
   // the mouse lies still, as approved in docs/design/g703-lighting.md.
   var IN_USE = "In use";
   var STILL = "While lying still";
-  var STILL_NOTE = "When the G703 lies still, it switches to this lighting. When you move it, the lighting in use comes back. The G703 keeps the times itself, so they also work without Commander.";
+  function stillNote() {
+    return "When " + the() + " lies still, it switches to this lighting. When you move it, the lighting in use comes back. " + The() + " keeps the times itself, so they also work without Commander.";
+  }
   var STILL_KINDS = [
     { kind: "dimmed", label: "Dimmed" },
-    { kind: "own", label: "Lighting of its own" },
+    { kind: "own", label: "Separate lighting" },
     { kind: "off", label: EFFECTS[0].label } // Off
   ];
   // The two times the mouse keeps for lying still, as approved in
@@ -92,26 +109,79 @@
   // The effects as tiles, in the order the KB7's Lighting tab has them:
   // One color first, Off last.
   var TILE_ORDER = ["color", "cycle", "breathing", "off"];
-  var DYNAMIC_LIGHTING = "While Windows Dynamic Lighting is on, it controls the lighting of the G703 instead. It is in the Windows settings under Personalization.";
+  function dynamicLighting() {
+    return "While Windows Dynamic Lighting is on, it controls the lighting of " + the() + " instead. It is in the Windows settings under Personalization.";
+  }
   var CYCLE_SLOW = 20; // seconds per color cycle at the slow end of the slider
   var CYCLE_FAST = 1;
   var BREATH_SLOW = 10; // seconds per breath at the slow end of the slider
   var BREATH_FAST = 1;
-  var SAVED = "Saved to the G703. It works without Commander, also on another computer.";
-  var GHUB = "G HUB is running and controls the G703. Close G HUB to change the G703 here.";
-  var NOT_FOUND = "G703 not connected. Switch it on, or plug in its receiver.";
-  var UNREADABLE = "Could not read the profile in the G703. Restore the default settings to use it here.";
-  var CHANGED = "The G703 was changed outside Commander since you opened it. Its current settings are shown.";
-  var READ_BACK = "Could not save. The G703 did not accept the changes. Nothing has been changed.";
-  var NO_DEFAULTS = "Commander saves the default settings the first time it saves to the G703.";
-  var DEFAULTS = "Default settings: the G703 as it was before using Commander.";
+  function savedText() {
+    return "Saved to " + the() + ". It works without Commander, on any PC.";
+  }
+
+  function ghubText() {
+    return "G HUB is running and controls " + the() + ". Close G HUB to use " + the() + " here.";
+  }
+
+  function notFound() {
+    return names.bare(DEVICE) + " not connected. Switch it on, or plug in its receiver.";
+  }
+
+  function unreadable() {
+    return "Could not read the profile in " + the() + ". Restore the default settings to use it here.";
+  }
+
+  function changedText() {
+    return The() + " was changed outside Commander since you opened it. Its current settings are shown.";
+  }
+
+  function readBack() {
+    return "Could not save. " + The() + " did not accept the changes. Nothing has been changed.";
+  }
+
+  function noDefaults() {
+    return "Commander saves the default settings the first time it saves to " + the() + ".";
+  }
+
+  // The files of the default settings could not be written, so the first
+  // save wrote nothing to the mouse.
+  function defaultsNotSaved() {
+    return "Could not save. Commander can't store " + names.possessive(DEVICE) + " default settings. Nothing has been changed.";
+  }
+
+  // A save or a restore that reached the mouse, which did not start using
+  // it: no lead in front, as the changes are on the mouse.
+  function notLoaded() {
+    return "The changes are saved on " + the() + ", but " + the() + " isn't using them.";
+  }
+
+  function restoreNotLoaded() {
+    return "The default settings are saved on " + the() + ", but " + the() + " isn't using them.";
+  }
+
+  function defaultsUnreadable() {
+    return "Could not restore the default settings. Commander can't read " + names.possessive(DEVICE) + " saved default settings.";
+  }
+
+  function defaultsText() {
+    return "Default settings: " + the() + " as it was before using Commander.";
+  }
   var RESTORE = "Restore default settings";
-  var ASK = "Restore the default settings of the G703? The buttons, lighting and pointer settings go back to how they were before using Commander.";
-  var CANCEL = "Cancel";
-  var RESTORED = "The G703 has been restored to its default settings.";
+  // The question before restoring: its first sentence is the dialog's
+  // title, the one after it its body.
+  function askText() {
+    return "Restore the default settings of " + the() + "?";
+  }
+  var ASK_MORE = "The buttons, lighting and pointer settings go back to how they were before using Commander.";
+  function restoredText() {
+    return The() + " has been restored to its default settings.";
+  }
 
   // The leads of an error, as the other pages word them.
-  var LEAD_READ = "Could not read the G703";
+  function leadRead() {
+    return "Could not read " + the();
+  }
   var LEAD_SAVE = "Could not save";
   var LEAD_RESTORE = "Could not restore the default settings";
 
@@ -138,10 +208,11 @@
   }
 
   // leadLine is the line under the heading: the battery joins it when
-  // Commander knows it.
+  // Commander knows it, in Commander's words for the level (Go's
+  // battery.LevelText).
   function leadLine(info) {
-    if (info && info.found && typeof info.battery === "number") {
-      return LEAD + " \u00b7 battery " + info.battery + "%";
+    if (info && info.found && typeof info.batteryText === "string" && info.batteryText) {
+      return LEAD + " \u00b7 battery " + info.batteryText;
     }
     return LEAD;
   }
@@ -163,7 +234,7 @@
       return { error: CHORD };
     }
     if (MEDIA.indexOf(others[0]) >= 0) {
-      return { error: NO_STORE };
+      return { error: noStore() };
     }
     out.key = others[0];
     return out;
@@ -452,18 +523,24 @@
   function refusalLine(code, error, lead) {
     switch (code) {
       case "notFound":
-        return NOT_FOUND;
+        return notFound();
       case "ghub":
-        return GHUB;
+        return ghubText();
       case "changed":
-        return CHANGED;
+        return changedText();
       case "unreadable":
-        return UNREADABLE;
+        return unreadable();
       case "noDefaults":
-        return NO_DEFAULTS;
+        return noDefaults();
+      case "defaultsNotSaved":
+        return defaultsNotSaved();
+      case "defaultsUnreadable":
+        return defaultsUnreadable();
+      case "notLoaded":
+        return lead === LEAD_RESTORE ? restoreNotLoaded() : notLoaded();
       case "readBack":
         if (lead === LEAD_SAVE || !lead) {
-          return READ_BACK;
+          return readBack();
         }
     }
     return str(error) || (lead || LEAD_SAVE) + ".";
@@ -486,7 +563,7 @@
   function savedLine(info) {
     var d = info && info.defaults;
     if (!d || !d.exists) {
-      return NO_DEFAULTS;
+      return noDefaults();
     }
     var date = dateLine(d.taken);
     return date ? "Saved " + date : "";
@@ -543,7 +620,7 @@
   };
 
   // The page. api: call, el, str, plainError, onDirtyChange, tabBar,
-  // setWork, keys (keys.js) and state() for the state Commander sent last,
+  // advancedTab, setWork, keys (keys.js) and state() for the state Commander sent last,
   // which the notice about the service reads the mouse's name from.
   // refresh reads the mouse again; the window
   // calls it when the page is opened, when the window gets the focus while
@@ -551,6 +628,7 @@
 
   function createMouse(api) {
     var el = api.el;
+    names = api.names;
     var keys = api.keys || null;
 
     var pg = {
@@ -562,7 +640,6 @@
       gen: 0, // counts reads, so an overtaken answer is ignored
       note: "", // the line after a save or a restore
       error: "", // why the last save or restore did not go through
-      asking: false, // the question before restoring shows
       view: {}, // button: the choice shown while it has no binding of that kind yet
       rec: -1, // the button a key is recorded for
       recError: {}, // button: why the last recorded chord cannot be used
@@ -580,15 +657,18 @@
 
     // The notice about Logitech's service that can leave the lamps off,
     // the one every device shares (service.js), on top of the Lighting
-    // tab. It shows only
-    // while that tab shows, so while the mouse is connected and its profile
-    // can be read.
+    // tab, and its card on the Advanced tab. The notice shows only
+    // while the Lighting tab shows, so while the mouse is connected and its
+    // profile can be read.
     var notice = window.CommanderService ? window.CommanderService.create(api, {
       device: DEVICE,
       redraw: function () {
         draw();
       }
     }) : null;
+    var advanced = api.advancedTab(DEVICE, notice, function () {
+      return [defaultsCard()];
+    });
 
     // The nodes that stay, so what they say is announced once.
     var node = el("div", "mpedit");
@@ -596,7 +676,7 @@
     banner.setAttribute("role", "alert");
     var bannerText = el("p", "");
     banner.appendChild(bannerText);
-    var absent = el("p", "pline", NOT_FOUND);
+    var absent = el("p", "pline", "");
     var status = el("p", "note");
     status.setAttribute("aria-live", "polite");
 
@@ -1456,7 +1536,7 @@
         lab.htmlFor = s.id;
         ctl.appendChild(fieldOf(lab, s));
       });
-      ctl.appendChild(el("p", "note", STILL_NOTE));
+      ctl.appendChild(el("p", "note", stillNote()));
       box.appendChild(ctl);
       return box;
     }
@@ -1535,7 +1615,7 @@
         dock.appendChild(idleCard());
       }
       out.push(dock);
-      out.push(el("p", "note", DYNAMIC_LIGHTING));
+      out.push(el("p", "note", dynamicLighting()));
 
       var work = el("div", "mpwork");
       out.forEach(function (n) {
@@ -1544,7 +1624,7 @@
       return [work];
     }
 
-    // The Pointer tab
+    // The Sensitivity tab
 
     function setPointer(f) {
       if (locked() || !pg.draft) {
@@ -1554,7 +1634,7 @@
       changed();
     }
 
-    // section is a card of the Pointer tab with its heading.
+    // section is a card of the Sensitivity tab with its heading.
     function section(title) {
       var sec = el("section", "section");
       sec.appendChild(el("h2", "", title));
@@ -1664,25 +1744,21 @@
       return out;
     }
 
-    // The Defaults tab
+    // The Defaults card of the Advanced tab
 
-    function defaultsTab() {
-      var box = el("div", "sedit");
+    function defaultsCard() {
       var sec = el("section", "section");
-      sec.appendChild(el("h2", "", label(TABS, "id", "defaults")));
+      sec.appendChild(el("h2", "", "Defaults"));
       var card = el("div", "card");
-      add(card, el("p", "pline", DEFAULTS), el("p", "pline", savedLine(pg.info)));
+      add(card, el("p", "pline", defaultsText()), el("p", "pline", savedLine(pg.info)));
       sec.appendChild(card);
-      box.appendChild(sec);
 
       var has = !!(pg.info && pg.info.defaults && pg.info.defaults.exists);
       var off = !has || ghub() || !found() || writing();
       var row = el("div", "row sact");
       var go = btn("btn", RESTORE, "mp:restore", function () {
         if (!off) {
-          pg.asking = true;
-          draw();
-          focusKey("mp:ask:cancel");
+          askRestore(go);
         }
       });
       if (off) {
@@ -1692,35 +1768,27 @@
         go.setAttribute("aria-busy", "true");
       }
       row.appendChild(go);
-      // The button and its question stand in the card, under its lines.
+      // The button stands in the card, under its lines.
       card.appendChild(row);
+      return sec;
+    }
 
-      if (pg.asking) {
-        var ask = el("div", "banner ask");
-        ask.setAttribute("role", "group");
-        ask.setAttribute("aria-label", RESTORE);
-        var text = el("p", "", ASK);
-        text.setAttribute("role", "alert");
-        var acts = el("div", "row");
-        var yes = btn("btn", RESTORE, "mp:ask:go", function () {
-          restore();
+    // askDlg is the dialog over the window that asks before restoring, made
+    // the first time it is needed; the tab stays as it is.
+    var askDlg = null;
+
+    function askRestore(back) {
+      if (!askDlg) {
+        askDlg = window.CommanderGames.askDialog(el);
+        // A redraw while it is open replaces the button that opened it, so
+        // the focus goes to the one in the page then.
+        askDlg.node.addEventListener("close", function () {
+          focusKey("mp:restore");
         });
-        var no = btn("btn", CANCEL, "mp:ask:cancel", function () {
-          if (!writing()) {
-            pg.asking = false;
-            draw();
-            focusKey("mp:restore");
-          }
-        });
-        if (writing()) {
-          yes.setAttribute("aria-disabled", "true");
-          no.setAttribute("aria-disabled", "true");
-        }
-        add(acts, yes, no);
-        add(ask, text, acts);
-        card.appendChild(ask);
       }
-      return [box];
+      askDlg.open(askText(), RESTORE, back, function () {
+        restore();
+      }, ASK_MORE);
     }
 
     // Drawing
@@ -1730,6 +1798,7 @@
       if (n) {
         n.focus();
       }
+      return !!n;
     }
 
     function selectTab(id) {
@@ -1747,11 +1816,12 @@
         kids.push(el("p", "note error", pg.loadError));
       }
       if (pg.info && !found()) {
+        setText(absent, notFound());
         kids.push(absent);
       } else if (pg.info) {
         var p = profile();
         if (ghub() || !p) {
-          setText(bannerText, ghub() ? GHUB : UNREADABLE);
+          setText(bannerText, ghub() ? ghubText() : unreadable());
           kids.push(banner);
         }
         if (!p) {
@@ -1760,12 +1830,13 @@
           pg.draft = copy(p);
           follow();
         }
-        if (!TABS.some(function (t) {
+        var tabs = advanced.tabs(TABS);
+        if (!tabs.some(function (t) {
           return t.id === pg.tab;
         })) {
           pg.tab = TABS[0].id;
         }
-        kids.push(api.tabBar(DEVICE, TABS, pg.tab, selectTab));
+        kids.push(api.tabBar(DEVICE, tabs, pg.tab, selectTab));
         var panel = el("div", "tabpanel mppanel");
         panel.id = "tabpanel-" + DEVICE;
         panel.setAttribute("role", "tabpanel");
@@ -1776,13 +1847,13 @@
           pg.stage.dispose();
           pg.stage = null;
         }
-        if (pg.tab === "defaults") {
-          parts = defaultsTab();
+        if (pg.tab === advanced.id) {
+          parts = [advanced.node()];
         } else if (pg.draft) {
           parts = pg.tab === "pointer" ? pointerTab() : pg.tab === "lighting" ? lightingTab() : buttonsTab();
         }
-        // Buttons and Lighting are a stage with cards of their own; Pointer
-        // and Defaults are cards without a stage.
+        // Buttons and Lighting are a stage with cards of their own; Sensitivity
+        // and Advanced are cards without a stage.
         panel.classList.toggle("mpstaged", pg.tab === "buttons" || pg.tab === "lighting");
         parts.forEach(function (n) {
           panel.appendChild(n);
@@ -1794,9 +1865,25 @@
         kids.push(status);
       }
       node.replaceChildren.apply(node, kids);
-      if (key) {
-        focusKey(key.replace(/["\\]/g, ""));
+      if (key && !focusKey(key.replace(/["\\]/g, ""))) {
+        advanced.refocus(node, key);
       }
+      followAsk();
+    }
+
+    // followAsk keeps the question before restoring in step with the page,
+    // as the box in the Defaults card was: it goes when the mouse cannot be
+    // restored now, and its first button waits while Commander writes to
+    // the mouse.
+    function followAsk() {
+      if (!askDlg || !askDlg.isOpen()) {
+        return;
+      }
+      if (!pg.info || !found() || ghub() || pg.tab !== advanced.id) {
+        askDlg.close();
+        return;
+      }
+      askDlg.hold(writing());
     }
 
     // Reading
@@ -1816,7 +1903,6 @@
       }
       if (!found() || ghub()) {
         stopRecording();
-        pg.asking = false;
       }
     }
 
@@ -1831,7 +1917,7 @@
         pg.running = "";
         res = res && typeof res === "object" ? res : {};
         if (res.ok === false) {
-          pg.loadError = api.plainError(LEAD_READ, str(res.error) || "no answer");
+          pg.loadError = api.plainError(leadRead(), str(res.error) || "Commander did not say why");
         } else {
           pg.loadError = "";
           // A change made while the mouse was read stays.
@@ -1844,7 +1930,7 @@
           return;
         }
         pg.running = "";
-        pg.loadError = api.plainError(LEAD_READ, err);
+        pg.loadError = api.plainError(leadRead(), err);
         draw();
         tell();
       });
@@ -1869,10 +1955,11 @@
     function refused(res, lead) {
       var code = str(res.refused);
       // A refusal that wrote nothing keeps the draft, unless the mouse is
-      // not what the draft was made from or cannot be changed now.
-      var drop = code === "changed" || code === "notFound" || code === "ghub" || lead === LEAD_RESTORE;
+      // not what the draft was made from or cannot be changed now. A save
+      // that reached the mouse (notLoaded) has nothing left to keep.
+      var drop = code === "changed" || code === "notFound" || code === "ghub" || code === "notLoaded" || lead === LEAD_RESTORE;
       take(res.mouse, !drop);
-      var line = code ? refusalLine(code, res.error, lead) : api.plainError(lead, str(res.error) || "no answer");
+      var line = code ? refusalLine(code, res.error, lead) : api.plainError(lead, str(res.error) || "Commander did not say why");
       // What the page shows says it already.
       if ((code === "notFound" && !found()) || (code === "ghub" && ghub())) {
         line = "";
@@ -1891,13 +1978,13 @@
         return Promise.resolve(false);
       }
       stopRecording();
-      var saved = SAVED;
+      var saved = savedText();
       pg.gen += 1;
       pg.running = "save";
       pg.note = "";
       pg.error = "";
       draw();
-      api.setWork(true);
+      api.setWork(true, DEVICE);
       return api.call("saveMouse", { device: "g703", profile: copy(pg.draft) }).then(function (res) {
         api.setWork(false);
         pg.running = "";
@@ -1938,11 +2025,10 @@
       pg.note = "";
       pg.error = "";
       draw();
-      api.setWork(true);
+      api.setWork(true, DEVICE);
       var end = function () {
         api.setWork(false);
         pg.running = "";
-        pg.asking = false;
         draw();
         tell();
         focusKey("mp:restore");
@@ -1952,7 +2038,7 @@
         if (res.ok) {
           // Restoring drops a draft.
           take(res.mouse, false);
-          pg.note = RESTORED;
+          pg.note = restoredText();
         } else {
           refused(res, LEAD_RESTORE);
         }
@@ -1986,7 +2072,14 @@
       dirty: isDirty,
       save: save,
       discard: discard,
-      stopRecording: stopRecording
+      stopRecording: stopRecording,
+      // leave closes the question before restoring once the page no longer
+      // shows.
+      leave: function () {
+        if (askDlg) {
+          askDlg.close();
+        }
+      }
     };
   }
 

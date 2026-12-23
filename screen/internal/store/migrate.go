@@ -8,12 +8,13 @@ import (
 	"sort"
 	"strings"
 
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
 // Migration returns the writes that move every switch_when_running of cfg
-// into games/, in the order that keeps every intermediate folder loadable:
-// games/desktop.toml first (only when cfg.Desktop is nil; kb7 =
+// into profiles/, in the order that keeps every intermediate folder loadable:
+// profiles/desktop.toml first (only when cfg.Desktop is nil; kb7 =
 // cfg.DesktopProfile() of the folder before the migration), then per layout,
 // in profile order, the layout without switch_when_running followed by its
 // game file. files gives each layout's File by its path relative to the
@@ -31,10 +32,10 @@ func Migration(cfg *layout.Config, files map[string]*layout.File) ([]Write, erro
 	}
 	sort.SliceStable(programs, func(i, j int) bool { return programs[i].Number < programs[j].Number })
 
-	// Slugs and names already taken: every file and name in games/, and the
+	// Slugs and names already taken: every file and name in profiles/, and the
 	// Desktop game's.
 	slugs := map[string]bool{"desktop": true}
-	gamesDir := filepath.Join(cfg.Dir, "games")
+	gamesDir := paths.Path(cfg.Dir, paths.Profiles)
 	used := map[string]bool{"desktop": true}
 	for _, g := range cfg.Games {
 		if filepath.Dir(g.File) == gamesDir {
@@ -52,7 +53,7 @@ func Migration(cfg *layout.Config, files map[string]*layout.File) ([]Write, erro
 		if err != nil {
 			return nil, err
 		}
-		writes = append(writes, Write{Rel: "games/desktop.toml", Data: data})
+		writes = append(writes, Write{Rel: paths.DesktopFile, Data: data})
 	}
 	for _, p := range programs {
 		rel, err := filepath.Rel(cfg.Dir, p.File)
@@ -78,7 +79,7 @@ func Migration(cfg *layout.Config, files map[string]*layout.File) ([]Write, erro
 		if data, err = g.Encode(); err != nil {
 			return nil, err
 		}
-		writes = append(writes, Write{Rel: "games/" + slug + ".toml", Data: data})
+		writes = append(writes, Write{Rel: paths.Profiles + "/" + slug + ".toml", Data: data})
 	}
 	return writes, nil
 }

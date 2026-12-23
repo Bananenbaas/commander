@@ -261,16 +261,20 @@
   // saveNotes are the lines after a save that went through. While
   // Commander is not using the KB7 (rest) nothing is put on the keyboard,
   // and the window says so itself.
+  // names are the window's naming functions (api.names), which create
+  // takes: the texts name each device by the name it has now.
+  var names = null;
+
   function saveNotes(res, rest) {
     var lines = ["Saved."];
     if (res.change === "apply" && !rest) {
-      lines.push("Saving to the KB7");
+      lines.push("Saving to " + names.inSentence("kb7"));
     } else if (res.change === "reload") {
-      lines.push("Commander uses the new steps now");
+      lines.push("Commander uses the new steps now.");
     }
     var backups = Array.isArray(res.backups) ? res.backups : [];
     if (backups.length > 0) {
-      lines.push("Your original file was copied to " + backups.join(", ") + " before saving; Commander does not keep comments.");
+      lines.push("Commander doesn't keep comments, so it copied your original file to " + backups.join(", ") + " first.");
     }
     if (res.migrated) {
       lines.push("Programs that switch profiles are now game profiles in the sidebar.");
@@ -338,7 +342,7 @@
     }).join(" ");
   }
 
-  // holdAllowed: Hold while touched needs exactly one Press keys step.
+  // holdAllowed: Hold while pressed needs exactly one Press keys step.
   function holdAllowed(b) {
     return b.steps.length === 1 && stepKind(b.steps[0]) === "keys";
   }
@@ -364,7 +368,7 @@
       var steps = Array.isArray(b.steps) ? b.steps : [];
       // A button that shows a plugin value may only tell the plugin.
       if (steps.length === 0 && !b.state && !b.plugin) {
-        bad("action", -1, "Add at least one step, or pick a lighting state.");
+        bad("action", -1, "Add at least one step, or pick a status light.");
       }
       steps.forEach(function (s, i) {
         var kind = stepKind(s);
@@ -443,7 +447,9 @@
   // docs/design/move-and-copy-buttons.md. The two errors of a game profile
   // without a free place come from Commander.
   var MOVE_HINT = "Drag a button to another place, or onto a game profile to move it there. Hold Ctrl to copy.";
-  var LABEL_LEFT = "The KB7's label is not shown on the DisplayPad.";
+  function labelLeft() {
+    return names.possessiveAtStart("kb7") + " label is not shown on " + names.inSentence("displaypad") + ".";
+  }
   var COPY_TO = "Copy to...";
   var MOVE_TO = "Move to...";
 
@@ -486,6 +492,7 @@
 
   function create(api) {
     var el = api.el;
+    names = api.names;
     var str = api.str;
     var dev = deviceOf(api.device);
 
@@ -1735,8 +1742,8 @@
     // width under the row of the look, so the colors stay one row.
     var lookRow = frow(lookSec.firstChild, lookSeg);
 
-    // When tapped
-    var stepsCard = card("When tapped", "bstepcard");
+    // When pressed
+    var stepsCard = card("When pressed", "bstepcard");
     var stepsSec = stepsCard.node;
     var stepList = el("ol", "bsteps");
     var noSteps = el("p", "note", "No steps yet: add one, or record keys.");
@@ -1825,7 +1832,7 @@
 
     // Options
     var optSec = card("Options", "boptcard").node;
-    var hold = checkbox("bp-hold", "Hold while touched");
+    var hold = checkbox("bp-hold", "Hold while pressed");
     var holdWhy = el("p", "note");
     var holdErr = errLine();
     hold.box.addEventListener("change", function () {
@@ -1863,7 +1870,7 @@
       });
     });
     var stateWrap = el("div", "bstate");
-    var stateLabel = el("label", "", "Flips lighting state");
+    var stateLabel = el("label", "", "Switch status light on or off");
     stateLabel.htmlFor = "bp-state";
     var stateIn = el("select", "binput");
     stateIn.id = "bp-state";
@@ -2184,7 +2191,7 @@
     function noteSkipped() {
       var skipped = rec && rec.mode === "chord" ? chordRec.skipped() : stepsRec.skipped();
       if (skipped.length > 0) {
-        recNoteText = "Skipped, Commander cannot press it: " + skipped.join(", ") + ".";
+        recNoteText = "Commander can't press these keys, so they were skipped: " + skipped.join(", ") + ".";
       }
     }
 
@@ -2255,7 +2262,7 @@
       var chord = rec.mode === "chord";
       setText(recText, chord ?
         "Press the keys for this step together, or add them from the list." :
-        "Recording: press keys; a pause between them becomes a Wait step. Stop, or 10 seconds without a key, ends it.");
+        "Recording. A pause between keys becomes a Wait step. It stops when you select Stop or don't press a key for 10 seconds.");
       var keys = chord ? chordRec.chord() : stepsRec.chord();
       K.caps(keys, recCaps);
       recCaps.hidden = keys.length === 0;
@@ -2263,7 +2270,7 @@
       recRow.hidden = !chord;
       var skipped = chord ? chordRec.skipped() : stepsRec.skipped();
       if (skipped.length > 0) {
-        showErr(recNote, "Skipped, Commander cannot press it: " + skipped.join(", ") + ".");
+        showErr(recNote, "Commander can't press these keys, so they were skipped: " + skipped.join(", ") + ".");
       }
     }
 
@@ -2455,7 +2462,7 @@
         row.inputs.game = gsel;
         row.first = gsel;
       } else {
-        body.appendChild(el("span", "bstep-what", "A step Commander cannot show"));
+        body.appendChild(el("span", "bstep-what", "A step Commander can't show"));
       }
       var acts = el("div", "bstep-acts");
       row.up = smallBtn(String.fromCharCode(0x2191), "bicon");
@@ -2623,11 +2630,11 @@
       var confirmOn = b.confirmMs > 0;
       hold.box.checked = !!b.hold;
       hold.box.disabled = !b.hold && (!holdOK || confirmOn);
-      setText(holdWhy, !holdOK ? "Only for a button whose one step is Press keys: the keys stay down while you touch it." :
-        confirmOn ? "Not together with Hold to confirm." : "The keys stay down while you touch the button.");
+      setText(holdWhy, !holdOK ? "Only for a button whose one step is Press keys: the keys stay down while you press it." :
+        confirmOn ? "Not together with Hold to confirm." : "The keys stay down while you press the button.");
       confirmBox.box.checked = confirmOn;
       confirmBox.box.disabled = !confirmOn && (!!b.hold || b.steps.length === 0);
-      setText(confirmWhy, b.hold ? "Not together with Hold while touched." :
+      setText(confirmWhy, b.hold ? "Not together with Hold while pressed." :
         b.steps.length === 0 ? "Add a step first: there is nothing to confirm." :
           "The steps run only after you hold the button this long.");
       confirmRow.hidden = !confirmOn;
@@ -2852,7 +2859,7 @@
         }
         changed();
         // Said once: the next change takes the line away.
-        var flash = res.labelDropped ? LABEL_LEFT : "";
+        var flash = res.labelDropped ? labelLeft() : "";
         ed.flash = flash;
         draw();
         // Moved or copied to another game profile of this device: the page
@@ -3181,7 +3188,7 @@
         ed.selected = first.position;
       }
       ed.notes = [];
-      ed.barError = "Could not save: a button needs a fix.";
+      ed.barError = "Could not save. A button needs a fix.";
       draw();
     }
 

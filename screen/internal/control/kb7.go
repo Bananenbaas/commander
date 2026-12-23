@@ -3,13 +3,15 @@
 package control
 
 import (
+	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
-	"strings"
 
 	"github.com/Bananenbaas/commander/screen/internal/access"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
+	"github.com/Bananenbaas/commander/screen/internal/folder"
+	"github.com/Bananenbaas/commander/screen/internal/layout"
+	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/store"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
@@ -21,25 +23,17 @@ import (
 // sidebar, no status, no progress, no profiles, its calls answer that the
 // KB7 is not available, and no save asks for an upload.
 
-// kb7Folder is the folder of the KB7's own settings in the configuration
-// folder, and defaultsFolder that of its default settings and of the markers
-// of the rest and of a changed keyboard.
-const (
-	kb7Folder      = "kb7"
-	defaultsFolder = "defaults"
-)
-
 // kb7Files reports whether the configuration folder dir holds files of the
-// KB7: a layout (a TOML file directly in the folder), kb7/, the default
-// settings in defaults/, or the record of what Commander wrote to the
-// keyboard. A new folder holds none of them: Commander makes the folder
-// empty, and writes the first of these only when a KB7 profile is made in
-// the window or something is saved to the keyboard. The game profiles in
-// games/ do not count: they are every device's, and a game profile saved
-// without a KB7 still names a KB7 profile.
+// KB7: a layout (a TOML file directly in the folder), devices/kb7/, or the
+// record of what Commander wrote to the keyboard. A new folder holds none of
+// them: Commander makes the folder empty, and writes the first of these only
+// when a KB7 profile is made in the window or something is saved to the
+// keyboard. The game profiles in profiles/ do not count: they are every
+// device's, and a game profile saved without a KB7 still names a KB7
+// profile.
 func kb7Files(dir string) bool {
-	for _, name := range []string{access.LedgerName, kb7Folder, defaultsFolder} {
-		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
+	for _, name := range []string{access.LedgerName, folder.KB7.Dir()} {
+		if _, err := os.Stat(folder.Path(dir, name)); err == nil {
 			return true
 		}
 	}
@@ -48,7 +42,7 @@ func kb7Files(dir string) bool {
 		return false
 	}
 	for _, e := range entries {
-		if !e.IsDir() && strings.EqualFold(filepath.Ext(e.Name()), ".toml") {
+		if !e.IsDir() && layout.IsRootLayout(e.Name()) {
 			return true
 		}
 	}
@@ -111,7 +105,7 @@ func (s *Service) KB7Listed(st supervisor.State) bool { return s.kb7Listed(st) }
 // as padCall does for the DisplayPad.
 func (s *Service) kb7Call(call string, fn func() (any, error)) (any, error) {
 	if !s.kb7Open() {
-		return nil, fmt.Errorf("%s: the KB7 is not available", call)
+		return nil, fmt.Errorf("%s: %s is not available", call, s.kb7Naming().InSentence())
 	}
 	return fn()
 }
@@ -130,8 +124,26 @@ func (s *Service) noUpload(c store.Change) store.Change {
 }
 
 // kb7BusyText answers a switch off of the KB7 while Commander works on the
-// keyboard, as approved in docs/design/device-modules.md.
-const kb7BusyText = "Could not switch off the KB7. Commander is saving to it. Nothing has been changed."
+// keyboard, as approved in docs/design/device-modules.md, with the KB7 named
+// as n.
+func kb7BusyText(n module.DeviceName) string {
+	return "Could not switch off " + n.InSentence() + ". Commander is saving to it. Nothing has been changed."
+}
+
+// storeErrorText is the text of a save's error for the window. The two
+// refusals of package store that name the KB7 are said here with the KB7
+// named as the user named it ("My board has five profiles and all five are
+// in use."); any other error as it is.
+func (s *Service) storeErrorText(err error) string {
+	var pe *store.PicturesError
+	switch {
+	case errors.Is(err, store.ErrProfilesFull):
+		return s.kb7Naming().AtStart() + " has five profiles and all five are in use."
+	case errors.As(err, &pe):
+		return fmt.Sprintf("%s holds %d different pictures; this would be %d.", s.kb7Naming().AtStart(), pe.Max, pe.Want)
+	}
+	return err.Error()
+}
 
 // kb7Busy reports whether Commander works on the keyboard now: it saves to
 // it, or restores or reads its default settings. The KB7 is not switched off

@@ -13,6 +13,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 const (
@@ -126,7 +128,7 @@ func newLinuxDevice(stream, ctrl int) (*linuxDevice, error) {
 	}
 	d := &linuxDevice{stream: stream, ctrl: ctrl, wake: wake, in: newInputQueue()}
 	d.wg.Add(1)
-	go d.readInput()
+	panics.Go(d.readInput)
 	return d, nil
 }
 

@@ -81,9 +81,12 @@ From top to bottom, always in this order:
    the page works on (the KB7's profiles) or the device's own action
    (Rename).
 2. **Tabs**, in a fixed order: Buttons, Lighting, then the device's own
-   (Mixer, Profile, Screen, Pointer), Defaults last.
-3. **Notice strip**, only when there is something to tell (the Logitech
-   service, a device another program has in use). One strip, above the
+   (Mixer, Profile, Screen, Sensitivity), Advanced last (called Defaults
+   until 2026-12-22). Advanced holds the defaults, the factory reset and the
+   card of the vendor's Windows service, the same on every device; a device
+   with none of these has no Advanced tab.
+3. **Notice strip**, only when there is something to tell (the vendor's
+   service while it runs, a device another program has in use). One strip, above the
    tools, never between options.
 4. **Tools**: on the left the situation switch, on the right the view
    switch (Simple view, Advanced). Always in the same place.
@@ -100,7 +103,7 @@ below. A tall one (the KB7's three by four screen buttons) has the stage
 on the left and the cards on the right, stacked at the usual width and two
 wide in a wide window.
 
-A tab without a device picture (Mixer, Profile, Screen, Defaults, Pointer)
+A tab without a device picture (Mixer, Profile, Screen, Advanced, Sensitivity)
 has no stage: it is cards in the same card language, two beside each other
 where the content allows.
 
@@ -143,7 +146,7 @@ key caps. Headings, labels and card titles are in ordinary letters.
 Buttons have two ranks. The cut-corner button is for the actions that
 commit. Everything that helps (Add color, Record key, Choose symbol,
 Rename) is the small button. An action that destroys (Remove lighting,
-Delete, Remove of a layer or a key state) is a small red text at the edge
+Delete, Remove of a layer or a status light) is a small red text at the edge
 of its card, never a large button among the options.
 
 Both themes keep working; the values above are sizes, not colors.
@@ -173,8 +176,8 @@ Commander allows; the measurements are under "As built".
     effect: One color, Wave, Breathing, Off.
   - **The choice's own card**, named after it ("Wave"): its settings and
     nothing else.
-- Key states: the middle card is the list of key states with "Add key
-  state", the right card the selected one (Name, Key, Where it shows,
+- Status lights: the middle card is the list of status lights with "Add status
+  light", the right card the selected one (Name, Key, Where it shows,
   Color), with Remove in its head. The list scrolls inside its card from
   about five.
 - Dock, when Commander is not running: one card with "A still of this
@@ -200,11 +203,11 @@ The same page: same stage, same three cards in the same places.
   "Pick keys on the picture" and the keys below it or "Everywhere".
 - The same words as in Simple view: Color and Colors; Key for the key
   that flips a state; Highlight keys for the layer that lights keys in one
-  color; "Color while the state is on".
+  color; "Color while the status light is on".
 - Removed: the marks "Required", "Default" and "Use default" beside each
   field and the line of explanation from the lighting engine under each
   field. A layer that lacks a value says so on its row.
-- A layer with more settings than the card holds (Key state with Hold,
+- A layer with more settings than the card holds (Status light with Hold,
   Start and Blink; Ripple) scrolls inside its card.
 
 ### G703, Lighting
@@ -212,7 +215,7 @@ The same page: same stage, same three cards in the same places.
 - Notice strip: the Logitech service, with both of its sentences and its
   button.
 - Situation switch: "In use" and "While lying still"; beside it, while
-  lying still is chosen, "Dimmed", "Lighting of its own", "Off".
+  lying still is chosen, "Dimmed", "Separate lighting", "Off".
 - Stage: the mouse with a line from each lamp to a summary (the effect,
   its speed in words, the brightness). A click on a summary or a lamp
   selects that zone.
@@ -228,10 +231,10 @@ The same page: same stage, same three cards in the same places.
   selected button with "Reset title position", "Copy to...", "Move to..."
   and Delete.
 - Cards: **the selected button** (Title, Title size, Font, the look, the
-  color, the symbol), **When tapped** (the steps; the controls for
+  color, the symbol), **When pressed** (the steps; the controls for
   moving and removing show on the selected step; the list scrolls inside
-  the card from about five steps), **Options** (Hold while touched, Hold
-  to confirm, Flips lighting state).
+  the card from about five steps), **Options** (Hold while pressed, Hold
+  to confirm, Flips status light).
 - The pictures on the buttons are drawn by Commander as they are now.
 
 ### Settings
@@ -242,7 +245,7 @@ the paths. No text changes.
 
 ### The other pages
 
-Mixer, Profile, Screen, Defaults, the G703's Buttons, Pointer and Defaults,
+Mixer, Profile, Screen, Advanced, the G703's Buttons, Sensitivity and Advanced,
 the game profile pages and Updates take the type, spacing, cards and button
 ranks. Where their structure would change, a drawing comes first.
 
@@ -255,14 +258,14 @@ Every text that is not in this table stays as it is in the window today.
 | KB7 Lighting, situation switch | In use | new on the KB7 (the G703 has it) |
 | KB7 Lighting, first card | Lighting | new heading |
 | KB7 Lighting, summary of Ripple | 1 color / 3 colors | new |
-| KB7 Lighting, summary of Key states | the names, or "6 key states" from four | new |
+| KB7 Lighting, summary of Status lights | the names, or "6 status lights" from four | new |
 | KB7 Lighting, summary of a part or layer on all keys | Everywhere | existing word, new place |
 | KB7 Lighting, card when Commander is not running | Shows | new heading |
 | Advanced, beside Layers | Top first | replaces "The top layer covers the ones below it. Drag a layer, or use Up and Down, to change the order.", which becomes its tooltip |
 | Advanced, layer kind | Highlight keys | replaces "Keys in one color" |
 | Advanced, labels | Color, Colors | replace Color, Colors |
-| Advanced, key state | Key | replaces Toggle |
-| Advanced, key state | Color while the state is on | replaces "Color while on." |
+| Advanced, status light | Key | replaces Toggle |
+| Advanced, status light | Color while the status light is on | replaces "Color while on." |
 | Advanced, Length of a wave | Short, Long | new ends of the slider |
 | Advanced | (removed) Required, Default, Use default | removed |
 | Advanced, a layer that lacks a value | Needs a fix | new |
@@ -328,7 +331,7 @@ page changed.
   Check now, Refresh, Browse, Edit, Add step, Record keys, Copy to, Move
   to, Choose picture, Remove picture, Fit, Fill, Reset, Switch the service
   off. Small red text at the edge: Remove lighting, Delete (a button, a
-  game profile, a profile of the KB7), Remove (a layer, a key state), and
+  game profile, a profile of the KB7), Remove (a layer, a status light), and
   Factory reset the KB7 in its own card.
 
 Where it differs from the text above:
@@ -361,7 +364,7 @@ pages are drawn for it.
 
 Built in `web/lighting.js` and `web/app.css`. No call, no state and no file
 changed: the draft, its checks and what is saved are the code they were.
-Which situation, which part and which key state the tab shows is kept in
+Which situation, which part and which status light the tab shows is kept in
 the page and is not saved.
 
 - The tools. One row under the tabs: on the left "In use" and "When
@@ -377,12 +380,12 @@ the page and is not saved.
   The summary is the colors as dots and the effect for Base effect,
   "1 color" or "3 colors" for Ripple, the keys as key caps for Highlight
   keys ("Everywhere" when they are all keys, "No keys yet" when there are
-  none), and for Key states their names, or "6 key states" from four.
+  none), and for Status lights their names, or "6 status lights" from four.
   "Remove lighting" is at the card's foot. "Effect" holds the four choices
   as tiles, each with a bar in the colors it has or would get. The third
   card is named after the choice and holds its settings.
-- Key states. The middle card is the list, each state with its color, its
-  name and its key, and "Add key state" under it. The right card is named
+- Status lights. The middle card is the list, each status light with its color, its
+  name and its key, and "Add status light" under it. The right card is named
   after the selected state, with "Remove" in its head and Name, Key, Where
   it shows and Color under each other.
 - The dock, when Commander is not running: one card "Shows" with the two
@@ -397,12 +400,12 @@ the page and is not saved.
   with the first such part selected.
 - The height. From a window of 1100 by 950 px the tab takes the rest of
   the page's height: the dock fills it, its cards are equally high, and
-  what does not fit a card scrolls inside it, the list of key states
+  what does not fit a card scrolls inside it, the list of status lights
   first. The picture's width follows the window's height
   (`190vh - 1496px`, between 420 and 760 px): the drawing is about ten
   keys high for nineteen wide, so every pixel of its height is one the
   dock loses. In a lower window the page scrolls as a whole and the cards
-  are as high as their content, the list of key states to 300 px. In a
+  are as high as their content, the list of status lights to 300 px. In a
   window narrower than 1100 px the list of parts takes the full width and
   the cards of the selected part stand under it, two beside each other.
 
@@ -419,9 +422,9 @@ Where it differs from the text above:
   "Effect" card: their own card, named after the part, takes the room of
   both cards. It is mostly empty at the usual size.
 - "Where it shows" is the label over the keys of Highlight keys too, not
-  only of a key state, and in both cards the labels stand over their
+  only of a status light, and in both cards the labels stand over their
   control where they stood beside it.
-- Selecting another part or another key state ends a pick on the picture
+- Selecting another part or another status light ends a pick on the picture
   and a recording of a key, since their buttons are no longer in view.
 - The tools and the stage are shared with Advanced, so that the view
   switch has one place. In Advanced the situation switch shows the card
@@ -438,7 +441,7 @@ Where it differs from the text above:
 Measured, on renderings without a window (a headless browser, the page's
 own content security policy in force, a stand-in for Commander) of 24
 states: Base effect with each of its four choices, each extra selected,
-one, three and six key states, a key being recorded, picking on, all
+one, three and six status lights, a key being recorded, picking on, all
 extras off, no lighting set, both choices for when Commander is not
 running, an unsaved change, a failed save, the lines after a save, and
 Advanced.
@@ -453,10 +456,10 @@ Advanced.
 
 A card that can scroll keeps the room of its scroll bar in its padding, so
 nothing in it moves or wraps when the bar appears. At 1100 x 1000, the
-least size that fills, the card of a key state scrolls inside by 2 px.
+least size that fills, the card of a status light scrolls inside by 2 px.
 
 Nothing is wider than the page in any of them. Inside a card two things
-scroll: the list of six key states (369 of 302 px), and the card
+scroll: the list of six status lights (369 of 302 px), and the card
 "Lighting" after a failed save while the save bar shows (346 of 295 px).
 The key caps in a summary are one line and are cut at the row's end; with
 sixteen highlighted keys that happens at 1150 px.
@@ -476,7 +479,7 @@ kept in the page and is not saved.
   own.
 - Layers. A row per layer, top first, as a part of the simple view: the
   grip, the name over its summary, and the switch. The summary is the
-  colors as dots, the name of a key state, and where it shows: the keys
+  colors as dots, the name of a status light, and where it shows: the keys
   as key caps, "Everywhere", or "No keys yet" for a kind that lights only
   keys. A layer that is switched off says "Off", one that misses a value or
   has a line from Commander says "Needs a fix" in red, with a red edge.
@@ -485,7 +488,7 @@ kept in the page and is not saved.
   as its tooltip. "Add layer" and "Remove lighting" are at the foot; the
   list scrolls inside the card from about five layers.
 - Effect. The kinds as tiles, in the order One color, Highlight keys,
-  Wave, Breathing, Ripple, Key state, each with a bar in its colors. For a
+  Wave, Breathing, Ripple, Status light, each with a bar in its colors. For a
   layer that exists, its tile shows as chosen and the others are disabled
   and dimmed. Under the tiles stands "Where it shows" for the selected
   layer: "Pick keys on the picture", under it the keys or "Everywhere"
@@ -509,7 +512,7 @@ kept in the page and is not saved.
 - The words. The labels come from the names of the settings in the
   engine's declarations; the page maps `color`, `colors` and `toggle` to
   Color, Colors and Key and keeps every other name as it was. The kind
-  `fixed` is called Highlight keys. A key state's color has "Color while
+  `fixed` is called Highlight keys. A status light's color has "Color while
   the state is on" as its accessible name, as in the simple view.
 - Removed: "Required", "Default", "Use default" and the line of the engine
   under each field. The default stays in reach without them: a number
@@ -546,7 +549,7 @@ own content security policy in force, a stand-in for Commander) of 23
 states: each of the six kinds selected, adding a layer, a new Highlight
 keys layer that needs a fix with picking on, picking on a wave, nine
 layers, a lighting that does not fit the simple view, an unsaved change,
-and the simple view with a wave and with six key states.
+and the simple view with a wave and with six status lights.
 
 | Window | Page against its view | Notes |
 |---|---|---|
@@ -596,7 +599,7 @@ and is not saved. The only new text is "Idle times".
 - Lighting. A notice strip for the Logitech service on top, its two
   sentences beside its button (or the line that it is switched off). The
   tools: "In use" and "While lying still", and beside them while lying
-  still is chosen "Dimmed", "Lighting of its own", "Off". The stage shows
+  still is chosen "Dimmed", "Separate lighting", "Off". The stage shows
   the lamps of the chosen situation, each with its summary (effect, speed
   in words, brightness, joined by " · "; "Same as the logo" for a scroll
   wheel that follows it). The dock: Effect with the effects as tiles in
@@ -671,20 +674,20 @@ selected is kept in the page and is not saved.
   Text for a plugin value, Title size, Font, Look. The colors and the
   symbol, or the own picture with Zoom, Fit, Fill and "Reset picture",
   take the card's width under the row of Look.
-- When tapped. The steps as tiles, as the parts of the Lighting tab;
+- When pressed. The steps as tiles, as the parts of the Lighting tab;
   clicking or tabbing into one selects it, and only the selected step shows
   Up, Down and Remove. A new step is selected. "Add step" and "Record
   keys" stand under the list. "Start a program" has the small button
   Browse beside its Program field, "Open" has Browse file and Browse
   folder beside its field; in a narrow step they stand together under the
   field.
-- Options. Hold while touched and Hold to confirm side by side where the
-  card allows, each with its line, then Flips lighting state.
+- Options. Hold while pressed and Hold to confirm side by side where the
+  card allows, each with its line, then Flips status light.
 - With nothing selected the dock holds one dashed card with "Pick a
   button, or an empty place to add one."
 - The layout. The KB7's stage stands left of the dock. Below 1400 px the
   cards stand under each other, from 1400 px in two columns: the selected
-  button over Options, When tapped beside them. The DisplayPad's dock
+  button over Options, When pressed beside them. The DisplayPad's dock
   stands under its stage: from 1100 px the selected button beside When
   tapped over Options, from 1400 px the three in a row. From a window of
   1100 by 950 px the tab takes the rest of the page's height and the dock
@@ -755,10 +758,16 @@ card keeps its heading and its controls.
   same columns in both cards; the line of explanation of Devices and the
   line that no plugin was found stand over the columns. The question
   before the KB7 is switched off, and the one before a plugin is switched
-  on, stand under their switch in its column.
+  on, stood under their switch in its column. Since then both open as a
+  dialog over the window.
 - Files is over the full width, the two paths under each other. Open
   folder and Open log have the same width, so the two paths end at the
   same place.
+- Later the page got tabs, as the device pages have (`tabBar`): General
+  (General and Theme beside each other, under them the card "Notification
+  area", the battery's card with the label "Battery"), Devices, Game
+  profiles, Plugins, and Logging and files (the card Files). Each tab's cards
+  stand in the grid as above.
 
 Where it differs from the text above:
 
@@ -802,7 +811,7 @@ them, and nothing scrolls inside a card.
 
 Built in `web/profile.js`, `web/screen.js`, `web/defaults.js`, `web/mouse.js`
 and `web/app.css`, for the KB7's Mixer, Profile, Screen and Defaults tabs,
-the G703's Pointer and Defaults tabs, the DisplayPad's Screen tab and
+the G703's Sensitivity and Defaults tabs, the DisplayPad's Screen tab and
 Updates. No call, no state, no file and no text changed. Every control
 stayed on its tab, in its order, and the order of the focus is the order it
 was. None of these tabs has a stage: they are cards, at most 760 px wide as
@@ -824,12 +833,14 @@ every card of fields.
   over a line its foot: the line about pictures and "Save the KB7 as it is
   now as its default settings", with its question. The Factory reset card
   holds its question. The buttons and questions stood between and under
-  the cards.
-- G703, Pointer. A card each for DPI levels, Default DPI and Report rate,
+  the cards. Since then the three questions open as a dialog over the
+  window.
+- G703, Sensitivity. A card each for DPI levels, Default DPI and Report rate,
   in that order, where the tab was one card with three labels. Remove of a
   DPI level is the small red text of an action that destroys.
 - G703, Defaults. One card with its two lines, Restore default settings
-  and its question, which stood under it.
+  and its question, which stood under it. Since then the question opens
+  as a dialog over the window.
 - G703, Buttons. Checked against step 4: the stage and the card of the
   selected button are in the same language; nothing changed.
 - DisplayPad, Screen. The two cards, Brightness and Picture while the PC
@@ -848,8 +859,10 @@ Where it differs from the text above:
   too narrow at 1150 px, so it would wrap. They stand under each other.
 - The questions before Restore default settings, saving the defaults
   again and Factory reset keep their look, a box in the accent
-  color with the two answers, in the card of what they ask about.
-- "Save the KB7 as it is now as its default settings" keeps the look of a
+  color with the two answers, in the card of what they ask about. Since
+  then they open as a dialog over the window, as the delete of a game
+  profile does.
+- "Save as default settings" keeps the look of a
   link, as "Hide button settings" on the Buttons tab: something done
   seldom.
 
@@ -857,7 +870,7 @@ Measured, on renderings without a window (a headless browser, the page's
 own content security policy in force, a stand-in for Commander) of 19
 states, each before and after: every tab as it opens, the delete question,
 an unsaved Screen tab, the KB7 not in use by Commander, each question of
-the Defaults tabs, an unsaved Pointer tab, a lock picture, and Updates with
+the Defaults tabs, an unsaved Sensitivity tab, a lock picture, and Updates with
 a newer version, without one and as a development build. The visible texts
 and the order of the focus are the same before and after in all of them.
 
@@ -865,7 +878,7 @@ and the order of the focus are the same before and after in all of them.
 |---|---|---|
 | 1150 x 1060, dark and light | 1060 of 1060 in every state | cards 760 wide; the KB7's Defaults card 271 high, 424 with its question |
 | 1600 x 1060, dark and light | 1060 of 1060 | as at 1150 |
-| 900 x 600 | Mixer, Profile, both Screen tabs without a lock picture, the G703's Defaults and Updates fit; the KB7's Defaults 682 of 600 (673 before), Pointer 703 (600), the DisplayPad's Screen with a picture 752 (732): the page scrolls as a whole | cards 600 wide |
+| 900 x 600 | Mixer, Profile, both Screen tabs without a lock picture, the G703's Defaults and Updates fit; the KB7's Defaults 682 of 600 (673 before), Sensitivity 703 (600), the DisplayPad's Screen with a picture 752 (732): the page scrolls as a whole | cards 600 wide |
 
 Nothing is wider than the page in any of them, and nothing scrolls inside
 a card.
@@ -896,6 +909,7 @@ place in the order of the focus.
   before making a game profile the default profile is the window's banner
   with its two answers, the first the one primary button of the page, as
   the questions of the Defaults tabs. The line was as wide as the page.
+  Since then the question opens as a dialog over the window.
 - The dialogs. The delete and the Take off question are the work dialog,
   420 px wide, with the question as its heading and the answers in a row
   under it; the delete has the box that deletes the files and its line
@@ -941,6 +955,171 @@ in all of them.
 Nothing is wider than the page in any of them, and nothing scrolls inside
 a card.
 
+### The sidebar, step 1: marks before the names
+
+Every row of the sidebar (the game profiles, "+ New", the devices,
+Settings, Updates, Help) has one 16 px column before its name, 10 px from
+the row's edge, so every name starts 36 px into its row, at the same x in
+every group. "+ New" has its plus in that column; a device has its mark
+there; the other rows leave it empty for now. The version moved to the
+sidebar's foot (step 2), and "active" to the bar of step 4.
+
+A device's row has its name and its mark, and no words beside it. The mark
+follows one rule for every device, decided in `app.js` from the state's
+fields (`phase`, `failed`, `reloading`, and the keyboard's `waiting`,
+`connected` and `rest`; for a device module, its `connected`), never from
+the status text:
+
+| Mark | Means | KB7 | G703, DisplayPad |
+|---|---|---|---|
+| green dot (`--ok`), 10 px | the device works | connected and running; also while Commander writes to it (applying, reloading), when the work dialog shows how far | connected |
+| hollow ring (`--text-muted`), 10 px, 2 px line | not in use or not connected | not connected, starting, stopped, and the three rest states | not connected |
+| warning triangle (`--warm`) | something is wrong and the user must act | not responding (`waiting` "replug"), failed, waiting for Swarm II or another program | |
+
+The marks differ in shape, so the state is never carried by color alone.
+Every mark is a plain element in the row's column, inside the row's one
+button: a device row is one Tab stop, like every other row, and its focus
+shows as the row's outline. Clicking the mark is clicking the row. For a
+screen reader the row's name is followed by the state: "connected" after
+a dot, the popover's first line after a ring or a triangle, without the
+device's name when the line starts with it ("KB7 not responding", "G703
+not connected", "KB7 Stopped"). The sidebar's one popover, an element
+of its own in the body with the role `tooltip`, opens when a row with a
+ring or a triangle gets the keyboard's focus (the row matches
+`:focus-visible`) and while the pointer is over the mark; a click on the
+row never opens it. While it shows, the row points to it with
+`aria-describedby`. It opens 12 px to the right of the sidebar over the
+page, centered on the row where the window has the room, and never over
+the sidebar. Escape, the row losing the focus, and the pointer leaving the
+mark (after a short grace in which it can move onto the popover) close it;
+a row closes only its own popover. The pointer's mark goes first; when it
+closes, the row with the keyboard's focus shows its popover again. Escape
+keeps it closed for that row until the row loses the focus. Who opened it
+is remembered, not read again from the focus. A redraw of the sidebar
+keeps it with the same row, with the row's lines, and does not cancel a
+close that is pending. Its first line, in semibold, names the state; then the
+explanation:
+
+| State | Popover |
+|---|---|
+| not responding | KB7 not responding / Close the menu on the KB7's screen. / If that doesn't help, unplug the KB7 and plug it back in. |
+| failed | KB7 error / the error Commander has, when it has one |
+| any other | the status as the title bar shows it ("Waiting for Swarm II to close", "KB7 not connected", "Stopped", "KB7 on factory settings"); for a module, its name and "not connected" |
+
+The triangle pulses when its state appears: from the warning color to the
+error color (`--bad`) and back, 1.6 s, three times, then still, in CSS and
+only where motion is welcome. The time the state began is kept per device,
+and a redraw of the sidebar gives the new triangle a negative delay from
+it, so the pulses go on where they were instead of starting again. On the
+row of the page shown the triangle takes `--warm-on-glow` and
+`--bad-on-glow`.
+
+The sidebar keeps its width (232 px, or what step 5 lets the user drag it
+to): no text makes it wider (it has `min-width: 0`;
+before, a long status pushed it past 500 px). Every row and the status at
+its foot are one line, cut with an ellipsis, with the whole text in their
+title.
+
+Measured on renderings in both themes at 1143 x 760 and 900 x 760: the
+sidebar 232 px wide in every state, every name at x 61, the popover from
+x 256 (the sidebar ends at 244) to at most 598. Contrast against the row
+(and against the glow of the page shown): dot 10.0 (7.7) dark, 5.9 (4.9)
+light; ring 7.5 (5.7), 7.8 (6.4); triangle 8.4 (6.5), 4.9 (5.3); the
+triangle at its error color 5.9 (4.5), 5.6 (6.1); the popover's text 15.2
+and 18.2.
+
+### The sidebar, step 2: the foot
+
+Under the status, at the bottom of the sidebar, is its foot: one line
+with GitHub's mark (the Octicons mark-github path) in the column of the
+marks, Commander's version where the names start, and "update available" in
+`--warm` beside it while an update is on offer (the `update` answer has
+`available`). Every check that finds an update, the automatic ones
+included, has Commander send the window the `update` event with that
+answer (`updater.setOnOffer`, `control.Service.UpdateFound`), so the foot
+and the Updates row show it without a visit to Updates. The version left
+the Updates row. The mark is a 24 px
+button around the 16 px column, named "Commander on GitHub", with the
+focus ring inside it; it takes `--text-muted`, and `--text` under the
+pointer. Its click makes the `openProject` call, and Commander opens
+`ProjectURL` (`internal/control`) through `Deps.Open`: the window names no
+address. The foot's nodes are made once, so a redraw keeps the focus on
+the mark. What does not fit is cut with an ellipsis, the version first,
+and the title has it whole; the foot sets no width.
+
+Measured on renderings in both themes at 900 x 760 and 1600 x 760: the
+mark's 16 px at x 35 to 51, centered on the column's axis (x 43) as the
+marks of the rows; the version at x 61, as every name. Contrast against
+the sidebar: the mark and the version 7.4 dark, 7.8 light; "update available"
+8.4 dark, 4.9 light. With the sidebar at 232 px, "v0.3.0-beta.0.18"
+beside "update available" is cut to "v0.3.0-beta…".
+
+### The sidebar, step 3: icons for Settings, Updates and Help
+
+Settings, Updates and Help have an icon in the column of the marks, as
+"+ New" has its plus: a gear (eight teeth, worked out in `gearPath`), a
+download arrow over a tray, and a question mark in a circle, 16 px, drawn
+with a 1.5 px line in `--text-muted`, and in `--link-on-glow` on the row
+of the page shown. `iconRow` puts every icon in its row, the plus
+included. While an update is on offer, a dot in `--warm`
+(`--warm-on-glow` on the page shown) sits on the arrow's top right
+corner; it does not move, as motion is kept for a problem, and the words
+for it are the foot's "update available".
+
+Measured on renderings in both themes at 900 x 760 and 1600 x 760: every
+icon centered on x 43, every name at x 61. Contrast of the icons against
+the row 7.4 dark and 7.8 light, against the glow of the page shown 5.4
+and 5.6; the dot 8.4 and 4.9, on the glow 6.5 and 5.3.
+
+### The sidebar, step 4: the active game profile
+
+The game profile that is active has a bar in the column of the marks, 3
+by 16 px with 1 px rounded corners, centered on the column's axis where
+the devices have their dots: a shape of its own, so a dot keeps one
+meaning. It takes `--link`, and `--link-on-glow` on the row of the page
+shown. No word stands beside the name any more: "active" follows the name
+for a screen reader, and is the title of the bar's place in the column,
+shown when the pointer rests on it (`profileRow`). Without an active game
+profile no row has the bar.
+
+Measured from the pixels of renderings at 900 x 760: the bar against its
+row 6.96 dark and 5.35 light, on the glow of the page shown 5.42 and
+5.57, on a row under the pointer 5.41 and 4.36.
+
+### The sidebar, step 5: its width
+
+The sidebar's right edge can be dragged, in the form of the side panes of
+VS Code and Explorer: a strip of 9 px over the edge (`.side-grip`, nothing
+to see) shows the resize cursor, and the pointer drags it; a double click
+puts the default back. The strip is a `separator` (`aria-orientation`
+vertical, with `aria-valuenow`, `aria-valuemin` and `aria-valuemax`) and a
+Tab stop: its focus outline shows the keyboard's focus, the arrow keys move
+it 8 px, Home and End go to the limits. It has no accessible name yet: the
+window has no word for it.
+
+The width is between 180 px (VS Code's side bar stops at 170; the marks,
+a few letters of every name and the foot stay in view) and 480 px, and
+232 px, the width it always had, by default. The window also keeps 600 px
+for the page, so in a narrow window the width shown can be less than the
+one kept; it comes back when the window is wider. Nothing in the sidebar
+sets its width: a name, the status or the version that does not fit is
+cut with an ellipsis and has the whole text in its title.
+
+Commander keeps the width in `settings.toml` (`side_width`, through
+`appdata.SaveSideWidth`, the `saveSettings` call's `sideWidth`), and the
+`settings` answer brings it back with the limits and the default. A width
+outside the limits is held to them, on load and on save; a missing value
+is the default. The window process reads the width before the page loads
+and serves it as `start.css` (`:root { --side-w: ... }`, linked after
+`app.css`), so the first paint already has it; the page starts from that
+and the `settings` answer brings the same value. The window saves when the
+drag or the key is let go, or when the separator loses the focus, never
+while it moves. Escape during a drag puts back the width it started from
+and saves nothing. While a drag runs, the document has the resize cursor
+and selects no text. Ctrl, Alt or Meta with a key leave the width alone.
+A save that fails leaves the width as it is for that window and is tried
+again at the next release, also of the same width.
+
 ## Left open
 
 - From step 7: the Take off question is the dialog's heading and takes
@@ -959,8 +1138,9 @@ a card.
   none of them has the content for (see step 7).
 - From step 7: the questions of the Defaults tabs stay boxes in their
   card. The delete of a game profile is a dialog over the page; whether
-  these follow is a choice of its own.
-- From step 7: while the G703's settings cannot be read, the Pointer tab
+  these follow is a choice of its own. Settled: they open as a dialog
+  over the window now.
+- From step 7: while the G703's settings cannot be read, the Sensitivity tab
   shows nothing under the line that says so; before, it showed an empty
   card.
 - From step 7: the pages were rendered, not yet used in a test build.
@@ -983,7 +1163,7 @@ a card.
   out" once it is written; picking the default's value has the same
   effect but is written to the file. Before, "Use default" removed it.
 - From step 3: the layer's card of a wave scrolls by 37 px at the usual
-  size, so Length is half under the fold; a ripple and a key state with
+  size, so Length is half under the fold; a ripple and a status light with
   all their settings scroll, as the design expects.
 - From step 3: the page was rendered, not yet used in a test build on a
   real KB7.

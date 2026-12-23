@@ -696,7 +696,7 @@ func renderJobs(cfg *layout.Config) (map[byte][]job, int, error) {
 			data, err := render(b)
 			if err != nil {
 				// The file as the folder names it: a layout in its root, or
-				// a KB7 file such as kb7/profiles/x.toml.
+				// a KB7 file such as devices/kb7/profiles/x.toml.
 				name := filepath.Base(p.File)
 				if rel, rerr := filepath.Rel(cfg.Dir, p.File); rerr == nil && !strings.HasPrefix(rel, "..") {
 					name = filepath.ToSlash(rel)

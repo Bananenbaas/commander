@@ -118,10 +118,10 @@ This applies to all profiles.
 | Button | Save | approved |
 | While the KB7 gets it | Saving to the KB7 | approved |
 | The read failed | Could not read the screen settings of the KB7. | approved |
-| The write failed | Saved. Could not save to the KB7: it did not answer. Commander tries again when the KB7 is connected again. | approved |
+| The write failed | Saved. It goes to the KB7 when you unplug the KB7 and plug it back in. | approved |
 | The KB7 is not connected | Saved. It goes to the KB7 when it is connected. | approved |
 
-The general "Could not save. The KB7 did not answer. Nothing has been
+The general "Could not save. The KB7 isn't responding. Nothing has been
 changed." does not fit: by then the value is already saved in the
 configuration folder, so something has been changed, and Commander writes
 it at the next connect.

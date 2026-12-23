@@ -25,7 +25,7 @@ func TestTipWithBattery(t *testing.T) {
 		{" · G703 95%, charging", "Commander: SC · G703 95%, charging"},
 	}
 	for _, c := range cases {
-		if got := tipWith(st, c.part); got != c.want {
+		if got := tipWith(st, kb7Product, c.part); got != c.want {
 			t.Errorf("tipWith(%q) = %q, want %q", c.part, got, c.want)
 		}
 	}
@@ -36,21 +36,21 @@ func TestTipWithBattery(t *testing.T) {
 func TestTipWithBatteryLongStatus(t *testing.T) {
 	part := " · G703 95%, charging"
 	long := strings.Repeat("the configuration cannot be loaded ", 10)
-	got := tipWith(supervisor.State{Phase: supervisor.Failed, Run: none, Err: long}, part)
+	got := tipWith(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: long}}, kb7Product, part)
 	if n := units(got); n != 127 {
 		t.Errorf("tip of %d units, want 127: %q", n, got)
 	}
-	if !strings.HasPrefix(got, "Commander: Error: the configuration") || !strings.HasSuffix(got, "…"+part) {
+	if !strings.HasPrefix(got, "Commander: the configuration") || !strings.HasSuffix(got, "…"+part) {
 		t.Errorf("tip %q: want the status cut with an ellipsis, then the battery", got)
 	}
 	// A status that fits with the battery is not cut.
-	prefix := "Commander: Error: "
+	prefix := "Commander: "
 	exact := strings.Repeat("x", 127-units(prefix)-units(part))
-	if got := tipWith(supervisor.State{Phase: supervisor.Failed, Run: none, Err: exact}, part); got != prefix+exact+part {
+	if got := tipWith(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: exact}}, kb7Product, part); got != prefix+exact+part {
 		t.Errorf("a tip of exactly 127 units was cut: %q", got)
 	}
 	// A part that leaves no room is cut with the rest.
-	if got := tipWith(supervisor.State{Phase: supervisor.Starting, Run: none}, strings.Repeat("y", 200)); units(got) != 127 {
+	if got := tipWith(supervisor.State{Phase: supervisor.Starting, Run: none}, kb7Product, strings.Repeat("y", 200)); units(got) != 127 {
 		t.Errorf("tip of %d units, want 127", units(got))
 	}
 }
@@ -81,7 +81,7 @@ func (f *fakeTray) lastTip() string { return f.tips[len(f.tips)-1] }
 // of the second icon want it.
 func newTestBatteryTray(choice string) (*batteryTray, *fakeTray) {
 	devices := []battery.Device{{ID: "g703", Name: "G703"}}
-	b := newBatteryTray(devices, choice, true, supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 0}}, func(string, ...any) {})
+	b := newBatteryTray(devices, choice, true, supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 0}}, nil, func(string, ...any) {})
 	b.draw = func(percent int, charging bool) ([]byte, error) {
 		return []byte(fmt.Sprintf("%d/%v", percent, charging)), nil
 	}
@@ -91,6 +91,23 @@ func newTestBatteryTray(choice string) (*batteryTray, *fakeTray) {
 
 func levels(l battery.Level, seen bool) []battery.State {
 	return []battery.State{{ID: "g703", Name: "G703", Level: l, Seen: seen}}
+}
+
+// TestBatteryTrayLevel: the level the window's page takes while the mouse
+// charges is the reader's, as the tooltips show it.
+func TestBatteryTrayLevel(t *testing.T) {
+	b, f := newTestBatteryTray("")
+	b.attach(f)
+	if got := b.level("g703"); got != battery.Unknown {
+		t.Fatalf("level before a read = %+v, want unknown", got)
+	}
+	b.setLevels(levels(battery.Level{Percent: 95, Charging: true}, true))
+	if got := b.level("g703"); got != (battery.Level{Percent: 95, Charging: true}) {
+		t.Fatalf("level = %+v, want 95%%, charging", got)
+	}
+	if got := b.level("other"); got != battery.Unknown {
+		t.Fatalf("level of a device not read = %+v, want unknown", got)
+	}
 }
 
 func TestBatteryTrayOff(t *testing.T) {
@@ -123,7 +140,7 @@ func TestBatteryTrayOff(t *testing.T) {
 func TestBatteryTrayIcon(t *testing.T) {
 	b, f := newTestBatteryTray("g703")
 	b.attach(f)
-	want := []second{{true, "-1/false", "G703 battery: not known"}}
+	want := []second{{true, "-1/false", "G703 battery: unknown"}}
 	if !reflect.DeepEqual(f.seconds, want) {
 		t.Fatalf("seconds %+v, want %+v", f.seconds, want)
 	}
@@ -137,14 +154,14 @@ func TestBatteryTrayIcon(t *testing.T) {
 		t.Fatalf("tip %q", f.lastTip())
 	}
 	b.setLevels(levels(battery.Unknown, true))
-	want = append(want, second{true, "-1/false", "G703 battery: not known"})
+	want = append(want, second{true, "-1/false", "G703 battery: unknown"})
 	if f.lastTip() != "Commander: Profile 1" {
 		t.Fatalf("tip %q, want no battery while not known", f.lastTip())
 	}
 	b.setChoice("")
 	want = append(want, second{})
 	b.setChoice("g703")
-	want = append(want, second{true, "-1/false", "G703 battery: not known"})
+	want = append(want, second{true, "-1/false", "G703 battery: unknown"})
 	// An id that is not a device is off.
 	b.setChoice("m2")
 	want = append(want, second{})
@@ -193,7 +210,7 @@ func TestBatteryTrayDevices(t *testing.T) {
 
 // The real drawing makes an ICO file for every battery state.
 func TestBatteryTrayDraws(t *testing.T) {
-	b := newBatteryTray(nil, "", false, supervisor.State{}, nil)
+	b := newBatteryTray(nil, "", false, supervisor.State{}, nil, nil)
 	for _, l := range []battery.Level{{Percent: 95}, {Percent: 10, Charging: true}, battery.Unknown} {
 		ico, err := b.draw(l.Percent, l.Charging)
 		if err != nil || len(ico) < 6 || ico[2] != 1 {

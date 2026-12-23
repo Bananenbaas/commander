@@ -5,6 +5,8 @@ package action
 import (
 	"os/exec"
 	"syscall"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 type linuxLauncher struct{}
@@ -27,6 +29,6 @@ func start(cmd *exec.Cmd) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	go func() { _ = cmd.Wait() }()
+	go func() { defer panics.Log(); _ = cmd.Wait() }()
 	return nil
 }

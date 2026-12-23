@@ -284,10 +284,10 @@ script), so a wrong click can be undone. At the end Inno shows its fixed
 ## Privacy statement
 
 > Commander contacts one service by itself: GitHub, to check for a newer
-> version. The installer asks whether to check for updates, with the box
+> version. The installer has the box "Check for updates automatically",
 > ticked. You can switch it off in Settings at any time. A Commander not
 > installed by the Setup (the portable zip or the bare program) has the
-> check off until you switch it on in Settings or the tray menu. The request
+> check off until you switch it on in Settings or the system tray menu. The request
 > carries only the name and version of Commander. Commander sends no usage
 > data and no crash reports. Every download of this release is built by
 > GitHub Actions from the public source code.
@@ -327,7 +327,7 @@ default.
 | Page 1 body | the privacy statement, then: "Commander is free software under the GPL 2.0 or later. The license is in LICENSE.txt next to the program." |
 | Page 2 heading | Configuration folder |
 | Page 2 subheading | Where Commander keeps your buttons, pictures and settings. |
-| Page 2 body | Commander uses this folder. If it does not exist, it is created. A folder you already use stays as it is. |
+| Page 2 body | Commander uses this folder. If it does not exist, it is created. If you already use this folder, your settings are kept. Commander sorts files from an older version into new subfolders. It first puts a copy of them in a subfolder named backup. Your other files stay where they are. |
 | Page 2 button | Browse... |
 | Page 3 heading | Start with Windows |
 | Page 3 checkbox | Start Commander when I sign in to Windows |
@@ -353,7 +353,7 @@ default.
 | Commander: first log lines (log, not UI) | `portable: using <path>` |
 
 The `--setup` switch shows no window. The update texts of Commander
-("Update Commander from ... to ...?", "Commander cannot update itself in
+("Update Commander from ... to ...?", "Commander can't update itself in
 this folder...") stay as they are: all three kinds of install can update.
 
 ## Risks for existing users
@@ -454,7 +454,7 @@ required, to buy a license. No conditions on the installers it builds.
   "Commander".
 - **Installer.** `installer/commander.iss` for Inno Setup 6.7.4, pinned in
   the workflow by URL and SHA-256. The update check sits on the Start with
-  Windows page as a second checkbox, "Check for updates", with the first
+  Windows page as a second checkbox, "Check for updates automatically", with the first
   sentence of the privacy statement and the one on the request under it;
   that page has no
   subheading. A first install ticks both boxes; a reinstall follows the Run

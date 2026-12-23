@@ -198,18 +198,18 @@ func TestRenderButton(t *testing.T) {
 	}
 
 	// A picture of the folder, and one that is missing.
-	if err := os.MkdirAll(filepath.Join(dir, "pictures"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "media", "pictures"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	src := pngFile(t, 8, 8)
-	if err := os.WriteFile(filepath.Join(dir, "pictures", "x.png"), src, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "media", "pictures", "x.png"), src, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	m = call(t, s, "renderButton", `{"button":{"page":1,"position":0,"title":"","label":"","color":"","symbol":"","picture":"pictures/x.png","steps":[],"hold":false,"confirmMs":0,"state":""}}`)
+	m = call(t, s, "renderButton", `{"button":{"page":1,"position":0,"title":"","label":"","color":"","symbol":"","picture":"media/pictures/x.png","steps":[],"hold":false,"confirmMs":0,"state":""}}`)
 	if b := decodeDataURL(t, m["png"]).Bounds(); b.Dx() != 142 || b.Dy() != 148 {
 		t.Errorf("picture size %v", b)
 	}
-	_, err := s.Handle(context.Background(), "renderButton", json.RawMessage(`{"button":{"page":1,"position":0,"title":"","label":"","color":"","symbol":"symbols/none.png","picture":"","steps":[],"hold":false,"confirmMs":0,"state":""}}`))
+	_, err := s.Handle(context.Background(), "renderButton", json.RawMessage(`{"button":{"page":1,"position":0,"title":"","label":"","color":"","symbol":"media/symbols/none.png","picture":"","steps":[],"hold":false,"confirmMs":0,"state":""}}`))
 	if err == nil || !strings.Contains(err.Error(), "symbol") {
 		t.Errorf("missing symbol: %v", err)
 	}
@@ -245,14 +245,14 @@ func TestImportPictureCall(t *testing.T) {
 	}
 	args, _ := json.Marshal(map[string]string{"path": src, "kind": "picture"})
 	m := call(t, s, "importPicture", string(args))
-	if m["path"] != "pictures/landing.png" {
+	if m["path"] != "media/pictures/landing.png" {
 		t.Fatalf("answer: %v", m)
 	}
-	if m = call(t, s, "importPicture", string(args)); m["path"] != "pictures/landing.png" {
+	if m = call(t, s, "importPicture", string(args)); m["path"] != "media/pictures/landing.png" {
 		t.Errorf("same bytes: %v", m)
 	}
-	if e, _ := os.ReadDir(filepath.Join(dir, "pictures")); len(e) != 1 {
-		t.Errorf("pictures/ holds %d files", len(e))
+	if e, _ := os.ReadDir(filepath.Join(dir, "media", "pictures")); len(e) != 1 {
+		t.Errorf("media/pictures/ holds %d files", len(e))
 	}
 	txt := filepath.Join(t.TempDir(), "a.png")
 	if err := os.WriteFile(txt, []byte("hello"), 0o600); err != nil {
@@ -266,7 +266,7 @@ func TestImportPictureCall(t *testing.T) {
 
 func TestButtonRoundTrip(t *testing.T) {
 	fb := layout.FileButton{
-		Page: 2, Position: 5, Title: "T", Label: "L", Color: "#00AAFF80", Symbol: "symbols/s.png",
+		Page: 2, Position: 5, Title: "T", Label: "L", Color: "#00AAFF80", Symbol: "media/symbols/s.png",
 		Action: []string{"LCtrl+A", "wait 600ms", `run "C:\Program Files\x.exe" -a`, "open https://example.com"},
 		State:  "caps", Confirm: "hold 700ms",
 	}
@@ -410,7 +410,7 @@ position = 0
 title = "Gear"
 label = "GEAR"
 color = "#30e070"
-symbol = "symbols/star.png"
+symbol = "media/symbols/star.png"
 action = ["N", "wait 200ms"]
 state = "gear"
 confirm = "hold 700ms"
@@ -431,10 +431,10 @@ state = "gear"
 
 func TestSaveUnchanged(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dir, "symbols"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "media", "symbols"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "symbols", "star.png"), pngFile(t, 8, 8), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "media", "symbols", "star.png"), pngFile(t, 8, 8), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "rich.toml"), []byte(richProfile), 0o600); err != nil {

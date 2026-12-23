@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -28,7 +29,7 @@ func TestSavePadButtons(t *testing.T) {
 	if res.Change != Reload || !res.Written || res.Version == "" {
 		t.Fatalf("result %+v", res)
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "displaypad", "sc.toml"))
+	data, err := os.ReadFile(filepath.Join(dir, "devices", "displaypad", "profiles", "sc.toml"))
 	if err != nil || !strings.HasPrefix(string(data), layout.Header) {
 		t.Fatalf("file %q, %v", data, err)
 	}
@@ -45,7 +46,7 @@ func TestSavePadButtons(t *testing.T) {
 	if _, err := SavePadButtons(dir, "sc.toml", PadButtonsVersion(saved), []layout.PadButton{{Position: 12, Action: []string{"N"}}}); err == nil {
 		t.Fatal("position 12 was saved")
 	}
-	if again, _ := os.ReadFile(filepath.Join(dir, "displaypad", "sc.toml")); string(again) != string(data) {
+	if again, _ := os.ReadFile(filepath.Join(dir, "devices", "displaypad", "profiles", "sc.toml")); string(again) != string(data) {
 		t.Fatal("a refused save changed the file")
 	}
 }
@@ -53,7 +54,7 @@ func TestSavePadButtons(t *testing.T) {
 func TestSavePadButtonsRefusesOtherNames(t *testing.T) {
 	for _, name := range []string{"", "../sc.toml", "a/b.toml", "sc.txt", `c:\x.toml`} {
 		if _, err := SavePadButtons(t.TempDir(), name, "", nil); err == nil {
-			t.Errorf("%q was taken as a file of displaypad/", name)
+			t.Errorf("%q was taken as a file of devices/displaypad/profiles/", name)
 		}
 	}
 }
@@ -64,7 +65,7 @@ func TestSavePadSettingsKeepsButtons(t *testing.T) {
 		t.Fatal(err)
 	}
 	rel, err := ImportPicture(dir, writeSrc(t, "Lock.png", pngBytes(t, color.NRGBA{R: 9, A: 255})), "lock")
-	if err != nil || rel != "displaypad/lock.png" {
+	if err != nil || rel != "media/pictures/lock.png" {
 		t.Fatalf("import: %q, %v", rel, err)
 	}
 	pct := 70
@@ -92,7 +93,7 @@ func TestSavePadSettingsKeepsButtons(t *testing.T) {
 	if _, err := SavePadSettings(dir, &bad, PadLock{}); err == nil {
 		t.Fatal("brightness 101 was saved")
 	}
-	if _, err := SavePadSettings(dir, nil, PadLock{Picture: "displaypad/gone.png"}); err == nil {
+	if _, err := SavePadSettings(dir, nil, PadLock{Picture: "media/pictures/gone.png"}); err == nil {
 		t.Fatal("a picture that is not there was saved")
 	}
 	// A crop that the layout refuses is not written.
@@ -108,3 +109,91 @@ func TestSavePadSettingsKeepsButtons(t *testing.T) {
 }
 
 func ptr(v float64) *float64 { return &v }
+
+func TestPadSettingsBesideAGameProfileCalledSettings(t *testing.T) {
+	const settingsRel, buttonsRel = "devices/displaypad/settings.toml", "devices/displaypad/profiles/settings.toml"
+	dir := gameFolder(t, map[string]string{"profiles/settings.toml": "name = \"Settings\"\nprogram = \"settings.exe\"\norder = 1\n"})
+	pct := 40
+	if _, err := SavePadSettings(dir, &pct, PadLock{}); err != nil {
+		t.Fatal(err)
+	}
+	settings := snapshot(t, dir)[settingsRel]
+	if !strings.Contains(settings, "brightness = 40") {
+		t.Fatalf("%s = %q", settingsRel, settings)
+	}
+	buttons := []layout.PadButton{{Position: 0, Title: "Mine", Action: []string{"A"}}}
+	if _, err := SavePadButtons(dir, "settings.toml", PadButtonsVersion(&layout.PadFile{}), buttons); err != nil {
+		t.Fatal(err)
+	}
+	before := snapshot(t, dir)
+	saved := before[buttonsRel]
+	if before[settingsRel] != settings || !strings.Contains(saved, "Mine") || strings.Contains(saved, "brightness") {
+		t.Fatalf("after saving the buttons: settings %q, buttons %q", before[settingsRel], saved)
+	}
+	if _, err := SavePadSettings(dir, nil, PadLock{}); err != nil {
+		t.Fatal(err)
+	}
+	if after := snapshot(t, dir); after[buttonsRel] != saved || strings.Contains(after[settingsRel], "brightness") {
+		t.Fatalf("after saving the settings: settings %q, buttons %q", after[settingsRel], after[buttonsRel])
+	}
+	if _, err := SavePadSettings(dir, &pct, PadLock{}); err != nil {
+		t.Fatal(err)
+	}
+
+	remove := func(o DeleteOpts) map[string]string {
+		t.Helper()
+		if _, err := DeleteGame(dir, "profiles/settings.toml", fileVersion(t, dir, "profiles/settings.toml"), o); err != nil {
+			t.Fatal(err)
+		}
+		after := snapshot(t, dir)
+		if _, there := after[buttonsRel]; there || after[settingsRel] != settings {
+			t.Errorf("after the delete with %+v: settings %q, buttons there %v", o, after[settingsRel], there)
+		}
+		pad, err := layout.LoadPad(dir, nil)
+		if err != nil || pad.Brightness != 40 || len(pad.Buttons["settings.toml"]) != 0 {
+			t.Errorf("after the delete with %+v: %+v, %v", o, pad, err)
+		}
+		return after
+	}
+	if got := remove(DeleteOpts{})["backup/deleted/settings/"+buttonsRel]; got != saved {
+		t.Errorf("kept buttons = %q, want %q", got, saved)
+	}
+	if _, _, err := LoadKept(dir, "settings", false); err != nil {
+		t.Fatal(err)
+	}
+	if after := snapshot(t, dir); !reflect.DeepEqual(after, before) {
+		t.Errorf("after the load: %v\nbefore the delete: %v", keys(after), keys(before))
+	}
+	remove(DeleteOpts{Files: true})
+}
+
+func TestSavePadSettingsRefusesAnUnknownKey(t *testing.T) {
+	hand := "brightness = 10\n[[button]]\nposition = 0\naction = [\"A\"]\n"
+	dir := folder(t, map[string]string{"devices/displaypad/settings.toml": hand})
+	if _, err := PadSettings(dir); err == nil || !strings.Contains(err.Error(), "devices/displaypad/settings.toml: unknown key(s): button") {
+		t.Errorf("PadSettings: %v", err)
+	}
+	pct := 40
+	if _, err := SavePadSettings(dir, &pct, PadLock{}); err == nil {
+		t.Error("the settings were saved over a file with a button")
+	}
+	if got := snapshot(t, dir); len(got) != 1 || got["devices/displaypad/settings.toml"] != hand {
+		t.Errorf("a refused save changed the folder: %v", got)
+	}
+}
+
+func TestSavePadSettingsBacksUpAHandEdit(t *testing.T) {
+	const hand = "# mine\nbrightness = 10\n"
+	dir := folder(t, map[string]string{"devices/displaypad/settings.toml": hand})
+	pct := 40
+	res, err := SavePadSettings(dir, &pct, PadLock{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Backups) != 1 || !strings.HasPrefix(res.Backups[0], "backup/changed/devices-displaypad-settings-") || snapshot(t, dir)[res.Backups[0]] != hand {
+		t.Errorf("backups %v, want the file as it was", res.Backups)
+	}
+	if res, err = SavePadSettings(dir, nil, PadLock{}); err != nil || len(res.Backups) != 0 {
+		t.Errorf("a save over Commander's own file: %+v, %v", res, err)
+	}
+}

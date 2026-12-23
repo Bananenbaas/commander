@@ -20,7 +20,7 @@
   // view; any other effect shows its own name with a capital.
   var EFFECT_NAMES = {
     static: "One color", fixed: "Highlight keys", wave: "Wave",
-    breathing: "Breathing", ripple: "Ripple", state: "Key state"
+    breathing: "Breathing", ripple: "Ripple", state: "Status light"
   };
 
   // The order of the effects' tiles; any other effect follows in the
@@ -35,7 +35,7 @@
   var SLIDER_ENDS = { speed: ["Slow", "Fast"], length: ["Short", "Long"] };
 
   // The accessible name of a color where the label alone says too little.
-  var COLOR_NAMES = { state: "Color while the state is on" };
+  var COLOR_NAMES = { state: "Color while the status light is on" };
 
   // Logic: plain functions, no page involved.
   //

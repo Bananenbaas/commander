@@ -354,7 +354,7 @@ func (s *Service) saveAnswer(call, changed string, res store.Result, err error, 
 			// Some files changed: the running configuration is stale.
 			s.changed(store.Reload)
 		}
-		return map[string]any{"ok": false, "error": err.Error()}
+		return map[string]any{"ok": false, "error": s.storeErrorText(err)}
 	}
 	s.changed(res.Change)
 	backups := res.Backups
@@ -399,11 +399,11 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 			return nil, fmt.Errorf("renderButton: %w", err)
 		}
 		if err != nil {
-			return nil, fmt.Errorf("renderButton: the picture or symbol cannot be read: %w", err)
+			return nil, fmt.Errorf("renderButton: the picture or symbol can't be read: %w", err)
 		}
 		if b.Picture != "" {
 			if out["picture"], err = frameOf(b.Picture, displaypad.Inner, displaypad.Inner); err != nil {
-				return nil, fmt.Errorf("renderButton: the picture cannot be read: %w", err)
+				return nil, fmt.Errorf("renderButton: the picture can't be read: %w", err)
 			}
 		}
 		return out, nil
@@ -417,7 +417,7 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 		if fb.Picture != "" {
 			field = "picture"
 		}
-		return nil, fmt.Errorf("renderButton: the %s cannot be read: %w", field, err)
+		return nil, fmt.Errorf("renderButton: the %s can't be read: %w", field, err)
 	}
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, img); err != nil {
@@ -426,7 +426,7 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 	out := map[string]any{"png": "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())}
 	if b.Picture != "" {
 		if out["picture"], err = frameOf(b.Picture, picture.W, picture.H); err != nil {
-			return nil, fmt.Errorf("renderButton: the picture cannot be read: %w", err)
+			return nil, fmt.Errorf("renderButton: the picture can't be read: %w", err)
 		}
 	}
 	return out, nil
@@ -447,7 +447,7 @@ func (s *Service) importPicture(args json.RawMessage) (any, error) {
 	return map[string]string{"path": rel}, nil
 }
 
-// importFont copies a font file the user chose into fonts/ of the
+// importFont copies a font file the user chose into media/fonts/ of the
 // configuration folder.
 func (s *Service) importFont(args json.RawMessage) (any, error) {
 	var a struct {

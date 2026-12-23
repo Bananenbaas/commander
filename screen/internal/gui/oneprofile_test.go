@@ -35,27 +35,60 @@ func TestShortNameField(t *testing.T) {
 	}
 }
 
+// TestDefaultProfileDialog: the question before a game profile becomes the
+// default profile is the ask dialog over the window, not a box under the
+// page's buttons: its first sentence is the title, the sentence after it
+// the body. Make this the default profile saves unsaved changes first, as
+// before, and only for the game profile it was asked for; the focus goes
+// back to the page's button when the dialog closes. No page asks in a box
+// any more, so the box's styles are gone.
+func TestDefaultProfileDialog(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"var gen = ed.gen;\n      askDlg.open(defaultQuestion(savedName()), MAKE_DEFAULT, defaultBtn, function () {\n        // Only for the game profile it was asked for.\n        if (gen === ed.gen) {\n          doDefault();\n        }\n      }, defaultQuestionMore(deskName()));",
+		"var saved = isDirty() ? save() : Promise.resolve(true);",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("games.js lacks %s", want)
+		}
+	}
+	for _, gone := range []string{"askingDefault", "defaultAskGo", "defaultAskText", "defaultAskCancel", `"banner ask"`} {
+		if strings.Contains(js, gone) {
+			t.Errorf("games.js still asks under the page's buttons: %s", gone)
+		}
+	}
+	for _, name := range textPages {
+		if strings.Contains(page(t, name), `"banner ask"`) {
+			t.Errorf("%s still asks in a box in the page", name)
+		}
+	}
+	if strings.Contains(page(t, "app.css"), ".banner.ask") {
+		t.Error("app.css still styles the box of a question in the page")
+	}
+}
+
 // TestDefaultProfileTexts: texts 3, 4 and 5 of docs/design/one-profile.md, as
 // approved: the line on the default profile's page, the button on any other
 // saved game profile's page that is on the KB7 (in the draft too), and the question before it
-// with the window's Cancel. The question names the game profile and the
+// in the ask dialog, with its Cancel. The question names the game profile and the
 // default profile, and the call it makes is setDefaultProfile.
 func TestDefaultProfileTexts(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")
 	for _, want := range []string{
 		`var DEFAULT_LINE = "This is the default profile. It shows when no game runs, and a new game profile starts as a copy of it.";`,
 		`var MAKE_DEFAULT = "Make this the default profile";`,
-		`return "Make " + name + " the default profile? It shows when no game runs, and " + def + " becomes an ordinary game profile.";`,
+		`return "Make " + name + " the default profile?";`,
+		`return "It shows when no game runs, and " + def + " becomes an ordinary game profile.";`,
 		`var defaultBtn = btn(MAKE_DEFAULT, "bsmall", function () {`,
-		`var defaultAskGo = btn(MAKE_DEFAULT, "btn primary", function () {`,
-		`var defaultAskCancel = btn("Cancel", "btn", function () {`,
-		`setText(defaultAskText, defaultQuestion(savedName(), deskName()));`,
+		`askDlg.open(defaultQuestion(savedName()), MAKE_DEFAULT, defaultBtn, function () {`,
+		`}, defaultQuestionMore(deskName()));`,
 		`return id !== "" && id !== "desktop" && !!res && typeof res.kb7 === "number";`,
 		`defaultBtn.hidden = !canBeDefault(ed.saved, ed.id) || typeof ed.draft.kb7 !== "number";`,
 		`api.call("setDefaultProfile", { id: ed.id, version: str(ed.saved.version) })`,
 		`api.onSaved(oldId, "desktop");`,
 		// The rows that fall back to the default profile name it.
-		`return { text: namedDesktop(row, deskName()), help: namedDesktop(rowHelp[row] || "", deskName()) };`,
+		`var def = namedDesktop("Desktop", deskName());`,
+		`return { name: names.bare(row.id), text: rowText(row, def), help: rowHelp(row, def) };`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("games.js lacks %s", want)

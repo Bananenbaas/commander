@@ -70,7 +70,7 @@ type FileButton struct {
 	PluginText  string `toml:"plugin_text,omitempty"`
 }
 
-// GameFile is one file of games/ as it is written.
+// GameFile is one file of profiles/ as it is written.
 type GameFile struct {
 	Name      string         `toml:"name,omitempty"`
 	ShortName string         `toml:"short_name,omitempty"` // see Game.ShortName
@@ -128,7 +128,7 @@ func DecodeFile(data []byte) (*File, error) {
 	return &f, nil
 }
 
-// DecodeGameFile reads a games/ file's bytes. Unknown keys are an error.
+// DecodeGameFile reads a profiles/ file's bytes. Unknown keys are an error.
 func DecodeGameFile(data []byte) (*GameFile, error) {
 	var g GameFile
 	if err := decodeStrict(data, &g); err != nil {

@@ -12,9 +12,9 @@ import (
 // 2026-12-02 and 2026-12-05). The switch's label, the line under it and the
 // refusals come with the state and the setDevice answer.
 var kb7ModuleTexts = []string{
-	"Switch off the KB7? Commander stops using it, and it shows its stored lighting.",
+	"Commander stops using it, and it shows its stored lighting.",
 	"No devices switched on. Switch one on in Settings.",
-	"No devices found yet. A device shows here once it is connected.",
+	"No devices connected yet. A device shows here once it is connected.",
 	"When you change the profile on that device itself, Commander switches to the game profile that uses it, and the other devices follow.",
 	"None of the devices that are switched on has profiles of its own.",
 }
@@ -53,9 +53,9 @@ func TestKB7ModuleTexts(t *testing.T) {
 func TestKB7ShowsOnlyWhileListed(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		// The sidebar: the four items made by hand, inside the condition,
+		// The sidebar: the KB7's row, inside the condition,
 		// and a line while it lists no device at all.
-		"    if (listed(\"kb7\")) {\n      if (kb.rest && !st.failed) {\n        kids.push(navItem(\"kb7\", \"KB7\", restSub(str(kb.restKind)), \"\"));",
+		"    if (listed(\"kb7\")) {\n      kids.push(deviceRow(\"kb7\", deviceName(\"kb7\"), kb7Mark()));",
 		"    } else if (app.state && others.length === 0) {\n      kids.push(el(\"p\", \"nav-note\", everyDeviceOff() ? NO_DEVICES_ON : NO_DEVICES_FOUND));",
 		// Every device off is read from the modules, not from an empty
 		// sidebar.
@@ -64,7 +64,9 @@ func TestKB7ShowsOnlyWhileListed(t *testing.T) {
 		`return d && str(d.id) !== "kb7" && moduleOf(str(d.id)) && listed(str(d.id));`,
 		// Its page, and the page the window falls back to.
 		"} else if (page === \"kb7\" && listed(\"kb7\")) {\n      out = kb7Page();",
-		"app.page = homePage();\n      renderMain();\n      return;",
+		// Settings as the page fallen back to opens on the tab Devices.
+		"app.page = homePage();\n      if (app.page === \"settings\") {",
+		"app.settingsTab = \"devices\";\n      }\n      renderMain();\n      return;",
 		"if (listed(\"kb7\")) {\n      return \"kb7\";\n    }\n    var list = moduleDevices();\n    return list.length > 0 ? str(list[0].id) : \"settings\";",
 		// The button targets.
 		`if (listed("kb7") && !str(st.loadError) && profiles().length > 0) {`,
@@ -135,18 +137,38 @@ func TestActiveGameComesWithTheState(t *testing.T) {
 func TestKB7SwitchOffIsAsked(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"if (m.on && m.id === \"kb7\") {\n          delete app.notes[key];\n          app.deviceAsk = m.id;\n          render();",
-		`var cancel = document.querySelector('[data-key="deviceAsk:cancel"]');`,
-		"if (app.deviceAsk === m.id && m.on) {",
-		`var q = el("p", "", KB7_OFF_QUESTION);`,
-		"button(\"deviceAsk:go\", \"btn primary\", \"Switch off\", \"Switch off\", function () {\n          app.deviceAsk = \"\";\n          setDevice(m, false);",
-		"button(\"deviceAsk:cancel\", \"btn\", \"Cancel\", \"Cancel\", function () {\n          app.deviceAsk = \"\";\n          render();",
-		"app.deviceAsk = \"\";\n        setDevice(m, !m.on);",
+		"if (m.on && m.id === \"kb7\") {\n          delete app.notes[key];\n          render();\n          askDevice(m, sw);\n          return;\n        }\n        setDevice(m, !m.on);",
 		"setNote(key, str(res.error), true);",
-		`deviceAsk: "", // the device whose switch-off question shows in Settings`,
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
+		}
+	}
+}
+
+// TestKB7SwitchOffDialog: the question before the KB7 is switched off is
+// the ask dialog over the window, not a block under the switch: its first
+// sentence is the title, the one after it the body. The KB7 stays on until
+// Switch off, and the focus goes back to the switch when the dialog
+// closes, also when a redraw replaced the switch meanwhile.
+func TestKB7SwitchOffDialog(t *testing.T) {
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
+		`return "Switch off " + deviceInSentence("kb7") + "?";`,
+		`var KB7_OFF_QUESTION_MORE = "Commander stops using it, and it shows its stored lighting.";`,
+		"deviceAskDlg = window.CommanderGames.askDialog(el);",
+		"deviceAskDlg.open(kb7OffQuestion(), \"Switch off\", back, function () {\n      setDevice(m, false);\n    }, KB7_OFF_QUESTION_MORE);",
+		`deviceAskKey = str(back.getAttribute("data-key"));`,
+		"deviceAskDlg.node.addEventListener(\"close\", function () {\n        var key = deviceAskKey;\n        deviceAskKey = \"\";",
+		"var now = key ? document.querySelector('[data-key=\"' + key.replace(/[\"\\\\]/g, \"\") + '\"]') : null;\n        if (now && document.activeElement !== now) {\n          now.focus();\n        }",
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	for _, gone := range []string{"deviceAsk:", "app.deviceAsk"} {
+		if strings.Contains(app, gone) {
+			t.Errorf("app.js still asks under the KB7's switch: %s", gone)
 		}
 	}
 }
@@ -157,7 +179,7 @@ func TestKB7SwitchOffIsAsked(t *testing.T) {
 func TestFollowLineWithoutADevice(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
-		"out.push(switchingSection(s));",
+		"games: [switchingSection(s)],",
 		`f.appendChild(el("p", "note", devices.length > 0 ? FOLLOW_EXPLAINED : FOLLOW_NO_DEVICE));`,
 	} {
 		if !strings.Contains(app, want) {

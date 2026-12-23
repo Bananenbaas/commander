@@ -28,8 +28,8 @@ func kb7(n byte) *byte { return &n }
 // own button at key 5, DayZ on profile 3 with its own at key 8; Desktop is
 // on profile 0 with its own at key 0.
 var (
-	scOn2   = layout.Game{Name: "Star Citizen", Program: "StarCitizen.exe", File: "games/star-citizen.toml", KB7: kb7(2)}
-	dayZOn3 = layout.Game{Name: "DayZ", Program: "DayZ_x64.exe", File: "games/dayz.toml", KB7: kb7(3)}
+	scOn2   = layout.Game{Name: "Star Citizen", Program: "StarCitizen.exe", File: "profiles/star-citizen.toml", KB7: kb7(2)}
+	dayZOn3 = layout.Game{Name: "DayZ", Program: "DayZ_x64.exe", File: "profiles/dayz.toml", KB7: kb7(3)}
 )
 
 func switchSetup() *Setup {

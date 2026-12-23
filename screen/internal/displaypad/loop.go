@@ -129,7 +129,7 @@ type loop struct {
 	locked   bool      // Windows is locked
 	failed   bool      // the pictures last sent were not taken
 	order    []string  // the games' programs that run, most recently started first
-	shown    string    // the file of displaypad/ whose pictures the keys show; "" when not known
+	shown    string    // the file of devices/displaypad/profiles/ whose pictures the keys show; "" when not known
 	sent     [Keys][32]byte
 	have     [Keys]bool      // sent[k] is what key k shows
 	sentAt   [Keys]time.Time // when key k's picture was last sent
@@ -375,10 +375,10 @@ func (l *loop) game() *layout.Game {
 	return nil
 }
 
-// file is the file of displaypad/ whose buttons the keys show for the
-// active game profile: its own, or the default profile's while it has none of
-// its own. Two game profiles without buttons of their own have the same
-// file, so a switch between them sends nothing.
+// file is the file of devices/displaypad/profiles/ whose buttons the keys show
+// for the active game profile: its own, or the default profile's while it has
+// none of its own. Two game profiles without buttons of their own have the
+// same file, so a switch between them sends nothing.
 func (l *loop) file() string { return l.setup.Pad.ShownFile(l.game(), l.setup.Desktop) }
 
 // buttonAt is the button at key k of what the keys show, nil for none.

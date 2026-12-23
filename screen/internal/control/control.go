@@ -10,16 +10,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/apply"
 	"github.com/Bananenbaas/commander/screen/internal/audio"
+	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/bridge"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
@@ -33,10 +31,15 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/store"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 	"github.com/Bananenbaas/commander/screen/internal/winsvc"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
-// replugText is the status while the keyboard does not answer.
-const replugText = "KB7 not answering: unplug it and plug it back in"
+// replugText is the status while the keyboard does not respond, with the
+// KB7 named as n: "KB7 not responding", "My board not responding".
+func replugText(n module.DeviceName) string {
+	return n.Bare() + " not responding"
+}
 
 // eventBuffer is the number of events that wait for the window.
 const eventBuffer = 16
@@ -46,10 +49,17 @@ const eventBuffer = 16
 // of a new issue on GitHub, until Commander has a help page of its own.
 const HelpURL = "https://github.com/Bananenbaas/commander/issues/new/choose"
 
+// ProjectURL is what the GitHub mark in the foot of the window's sidebar
+// opens in the browser (the openProject call): Commander's page on GitHub.
+const ProjectURL = "https://github.com/Bananenbaas/commander"
+
 // Deps is what Commander supplies. All fields are called from the bridge's
 // goroutines, also concurrently.
 type Deps struct {
-	Version         string
+	Version string
+	// Updated is set when this run of Commander started after an update; the
+	// update call then carries UpdatedText(Version).
+	Updated         bool
 	Dir             string
 	Load            func(dir string) (*layout.Config, error)
 	Autostart       func() (bool, error) // is Start with Windows on
@@ -65,6 +75,10 @@ type Deps struct {
 	Reload          func()                            // asks the supervisor to reload the configuration; nil does nothing
 	Apply           func()                            // asks the supervisor to send the buttons again; nil does nothing
 	LogPath         string
+	// LogErr is why the log could not be opened at start, nil when it could;
+	// the settings call then carries LogFailedText(LogErr) for as long as
+	// this run of Commander lasts, as the log is opened only at its start.
+	LogErr error
 	// Portable is set for a portable Commander, which keeps its settings
 	// and log in its configuration folder; Settings says so.
 	Portable bool
@@ -76,6 +90,18 @@ type Deps struct {
 	// refused.
 	Follow    func() (string, error)
 	SetFollow func(string) error
+
+	// SideWidth is the width of the window's sidebar in CSS pixels, within
+	// appdata.MinSideWidth and MaxSideWidth; SetSideWidth saves it. Nil:
+	// the sidebar has appdata.DefaultSideWidth, and saving one is refused.
+	SideWidth    func() (int, error)
+	SetSideWidth func(int) error
+
+	// SideStatusText says whether each device's row in the window's sidebar
+	// shows its status as a word after its name; SetSideStatusText saves
+	// it. Nil: the rows show no word, and saving it is refused.
+	SideStatusText    func() (bool, error)
+	SetSideStatusText func(bool) error
 
 	// Mixer reads the system volume and the programs with sound; ok is
 	// false when there is no audio now. nil: there is no mixer.
@@ -143,6 +169,10 @@ type Deps struct {
 	BatteryTray    func() (string, error)
 	SetBatteryTray func(id string) error
 	BatteryDevices func() []BatteryDevice
+	// BatteryLevel is what the batteries' reader knows of device id's
+	// battery: a read of the mouse for its page gives no level while it
+	// charges, so the page takes it from here then. Nil: not known.
+	BatteryLevel func(id string) battery.Level
 	// BatteryOwnIcon says whether that battery icon is one of its own next
 	// to Commander's; false is Commander's icon turning into the battery.
 	// SetBatteryOwnIcon saves it and changes the icons at once. Nil without
@@ -164,11 +194,18 @@ type Deps struct {
 	SetLogLimit   func(mb int) error
 	SetLogNoLimit func(none bool) error
 	LogsSize      func() int64
+
+	FolderHasSettings func(dir string) (bool, error)
+	ChangeFolder      func(dir string) error
+	SetLogFolder      func(dir string) (string, error)
 }
 
 // Service answers the window's calls and queues its events.
 type Service struct {
 	d Deps
+
+	logMu   sync.Mutex
+	logPath string
 
 	mu     sync.Mutex // guards st, defaultsErr, pending and closed; never held across Load or a send
 	st     supervisor.State
@@ -179,6 +216,15 @@ type Service struct {
 	// only the newest state reaches the window: the loop's next status
 	// report, with the same error and no mark, may overtake it.
 	defaultsErr string
+	// unplugOver: the KB7 was in use again since the error that unplugging
+	// it solves (supervisor.State.ErrUnplug) came, so the window no longer
+	// advises it; see noteUnplug.
+	unplugOver bool
+	// savedNote is the note of the last save to the KB7 that worked, until
+	// new work on the KB7 starts; savedCount counts those saves in this
+	// process. See noteSaved.
+	savedNote  string
+	savedCount int
 	// pending is the newest State the worker has not turned into an event
 	// yet, valid while hasPending.
 	pending    supervisor.State
@@ -238,12 +284,17 @@ type Service struct {
 	// second is logged once.
 	mixMu  sync.Mutex
 	mixErr string
+
+	// work is the work that runs, which the window hears of in "work"
+	// events (work.go); its mutex is its own.
+	work *workList
 }
 
 // New returns a Service over d and starts its worker; Close stops it.
 func New(d Deps) *Service {
 	s := &Service{
 		d:       d,
+		logPath: d.LogPath,
 		st:      supervisor.State{Run: run.Status{Profile: -1}},
 		events:  make(chan bridge.Message, eventBuffer),
 		wake:    make(chan struct{}, 1),
@@ -254,8 +305,10 @@ func New(d Deps) *Service {
 		svcUntil:   map[string]time.Time{},
 		now:        time.Now,
 	}
-	go s.worker()
-	go s.watch(folderMark(d.Dir))
+	s.work = newWorkList(s.push)
+	panics.Go(s.worker)
+	mark := folderMark(d.Dir)
+	go func() { defer panics.Log(); s.watch(mark) }()
 	return s
 }
 
@@ -294,32 +347,14 @@ func (s *Service) watch(last string) {
 	}
 }
 
-// folderMark is a line per TOML file directly in dir, in dir/games, dir/kb7
-// and dir/displaypad: its name, size and time of change. Two marks differ when a file
-// was added, removed or written.
-func folderMark(dir string) string {
-	var b strings.Builder
-	for _, sub := range []string{"", "games", "kb7", layout.KB7ProfilesFolder, layout.PadFolder} {
-		entries, err := os.ReadDir(filepath.Join(dir, sub))
-		if err != nil {
-			continue
-		}
-		for _, e := range entries {
-			if e.IsDir() || !strings.EqualFold(filepath.Ext(e.Name()), ".toml") {
-				continue
-			}
-			fi, err := e.Info()
-			if err != nil {
-				continue
-			}
-			fmt.Fprintf(&b, "%s/%s %d %d\n", sub, e.Name(), fi.Size(), fi.ModTime().UnixNano())
-		}
-	}
-	return b.String()
-}
+// folderMark is layout.FolderMark: two marks differ when a TOML file of the
+// configuration folder was added, removed or written.
+func folderMark(dir string) string { return layout.FolderMark(dir) }
 
 // Close stops the worker; later SetState and Show calls do nothing. It does
-// not wait for a Load that is in progress. It may be called more than once.
+// not wait for a Load that is in progress, but it waits for the ticker of
+// the "work" events, which sends nothing after. It may be called more than
+// once.
 func (s *Service) Close() {
 	s.mu.Lock()
 	if !s.closed {
@@ -327,6 +362,7 @@ func (s *Service) Close() {
 		close(s.done)
 	}
 	s.mu.Unlock()
+	s.work.close()
 }
 
 // Events is the channel Serve writes to the window.
@@ -413,8 +449,11 @@ func (s *Service) SetState(st supervisor.State) {
 		// The error changed or went: what comes next is not the defaults'.
 		s.defaultsErr = ""
 	}
+	s.noteUnplug(st)
+	s.noteSaved(st)
 	s.pending, s.hasPending = st, true
 	s.mu.Unlock()
+	s.work.setKB7(kb7Work(st))
 	select {
 	case s.wake <- struct{}{}:
 	default: // the worker is already signalled
@@ -475,6 +514,24 @@ func (s *Service) Show() {
 	}
 }
 
+// UpdateFound queues an "update" event with what the update call answers
+// now: a check found an update, or an install cleared the offer, and the
+// window shows it without asking.
+func (s *Service) UpdateFound() {
+	s.mu.Lock()
+	closed := s.closed
+	s.mu.Unlock()
+	if closed {
+		return
+	}
+	data, err := json.Marshal(s.update())
+	if err != nil {
+		s.logf("control: update event: %v", err)
+		return
+	}
+	s.push(bridge.Message{Event: "update", Data: data})
+}
+
 // push queues m; when the queue is full the oldest event is dropped.
 func (s *Service) push(m bridge.Message) {
 	s.qmu.Lock()
@@ -511,11 +568,18 @@ func (s *Service) DropEvents() {
 // window's progress bar, its title bar and the tray tooltip show it; "" when
 // p reports nothing or a stage this Commander has no line for. A count names
 // the picture or profile being worked on, which is one more than those done.
+// It names the KB7 by its product's name; ProgressTextFor names it as n.
 func ProgressText(p apply.Progress) string {
+	return ProgressTextFor(p, kb7ProductName)
+}
+
+// ProgressTextFor is ProgressText with the KB7 named as n
+// (module.DeviceName): "Sending pictures to My board: 7 of 13".
+func ProgressTextFor(p apply.Progress, n module.DeviceName) string {
 	at := min(p.Done+1, p.Total)
 	switch p.Stage {
 	case apply.StagePictures:
-		return fmt.Sprintf("Sending pictures to the KB7: %d of %d", at, p.Total)
+		return fmt.Sprintf("Sending pictures to %s: %d of %d", n.InSentence(), at, p.Total)
 	case apply.StageButtons:
 		return fmt.Sprintf("Saving buttons: profile %d of %d", at, p.Total)
 	case apply.StageStored:
@@ -530,8 +594,16 @@ func ProgressText(p apply.Progress) string {
 
 // StatusText is what Commander is doing, in words, for the tray tooltip and
 // the window. While it works on the keyboard and the work has reported how
-// far it is, that is the line of ProgressText.
+// far it is, that is the line of ProgressText. It names the KB7 by its
+// product's name; StatusTextFor names it as n.
 func StatusText(st supervisor.State) string {
+	return StatusTextFor(st, kb7ProductName)
+}
+
+// StatusTextFor is StatusText with the KB7 named as n (module.DeviceName):
+// "KB7 not connected" and "Saving to the KB7", or "My board not connected"
+// and "Saving to My board" for a KB7 the user named My board.
+func StatusTextFor(st supervisor.State, n module.DeviceName) string {
 	switch st.Phase {
 	case supervisor.Starting:
 		return "Starting"
@@ -539,13 +611,13 @@ func StatusText(st supervisor.State) string {
 		switch {
 		case st.Reloading:
 			// The keyboard is away because of a reload, not unplugged.
-			return "Working on the KB7"
+			return "Working on " + n.InSentence()
 		case st.Run.Waiting == "keyboard":
-			return "KB7 not connected"
+			return n.Bare() + " not connected"
 		case st.Run.Waiting == "Swarm II":
 			return "Waiting for Swarm II to close"
 		case st.Run.Waiting == run.WaitReplug:
-			return replugText
+			return replugText(n)
 		case st.Run.Waiting != "":
 			return "Waiting for " + st.Run.Waiting
 		case st.Run.Name != "":
@@ -556,20 +628,16 @@ func StatusText(st supervisor.State) string {
 		}
 		return "Starting"
 	case supervisor.Applying:
-		if text := ProgressText(st.Progress); text != "" {
+		if text := ProgressTextFor(st.Progress, n); text != "" {
 			return text
 		}
 		if st.Defaults {
 			// Work for the defaults: nothing may be put on the keyboard.
-			return "Working on the KB7"
+			return "Working on " + n.InSentence()
 		}
-		return "Saving to the KB7"
+		return "Saving to " + n.InSentence()
 	case supervisor.Failed:
-		what := "Error"
-		if st.Err != "" {
-			what += ": " + st.Err
-		}
-		return what
+		return n.Bare() + " error"
 	case supervisor.Stopped:
 		return "Stopped"
 	case supervisor.Resting:
@@ -578,11 +646,11 @@ func StatusText(st supervisor.State) string {
 		// it, or what a factory reset left.
 		switch st.RestKind {
 		case defaults.RestAsIs:
-			return "KB7 not in use by Commander"
+			return n.Bare() + " not in use by Commander"
 		case defaults.RestFactory:
-			return "KB7 on factory settings"
+			return n.Bare() + " on factory settings"
 		}
-		return "KB7 on default settings"
+		return n.Bare() + " on default settings"
 	}
 	return st.Phase.String()
 }
@@ -608,15 +676,27 @@ type keyboardInfo struct {
 	ChangedBy string `json:"changedBy"`
 	// Owed: a save did not reach the KB7, and Commander writes it once the
 	// KB7 answers (supervisor.State.Owed); never at rest. Left out while
-	// false, as are the three after it while empty.
+	// false, as are the four after it while empty.
 	Owed bool `json:"owed,omitempty"`
 	// SaveError is why the last save to the KB7 failed, as one line without
-	// a lead, and NoAnswer that it failed because the KB7 did not answer.
-	SaveError string `json:"saveError,omitempty"`
-	NoAnswer  bool   `json:"noAnswer,omitempty"`
+	// a lead, NoAnswer that it failed because the KB7 did not answer, and
+	// NotConnected that no KB7 was connected, or more than one.
+	SaveError    string `json:"saveError,omitempty"`
+	NoAnswer     bool   `json:"noAnswer,omitempty"`
+	NotConnected bool   `json:"notConnected,omitempty"`
 	// SaveFails counts the saves asked for that failed since Commander
 	// started: the window's work dialog shows each new one.
 	SaveFails int `json:"saveFails,omitempty"`
+	// Unplug is UnplugTextFor while the error is one that unplugging the KB7
+	// solves and the KB7 has not been in use since (Service.unplugAdvice);
+	// left out otherwise.
+	Unplug string `json:"unplug,omitempty"`
+	// Saved is the outcome of the last save to the KB7 that worked, as one
+	// line (SavedTextFor), until new work on the KB7 starts; SavedCount
+	// counts those saves, so the window tells a new one from the one it
+	// showed. Both are left out while empty.
+	Saved      string `json:"saved,omitempty"`
+	SavedCount int    `json:"savedCount,omitempty"`
 	// ScreenOff is the screen timeout the KB7 has, in minutes, as the loop
 	// read or wrote it since the keyboard was opened; 0 while not known.
 	ScreenOff int `json:"screenOff"`
@@ -625,7 +705,7 @@ type keyboardInfo struct {
 	ScreenFailed string `json:"screenFailed"`
 }
 
-// kb7Info is what kb7/settings.toml saves.
+// kb7Info is what devices/kb7/settings.toml saves.
 type kb7Info struct {
 	// ScreenOffAfter is the saved screen timeout in minutes; 0 when none
 	// is saved and the KB7 is left as it is.
@@ -676,12 +756,19 @@ type deviceInfo struct {
 	Name      string `json:"name"`      // "KB7", "G703", or the name the user gave it
 	Known     bool   `json:"known"`     // it has a place in the sidebar
 	Connected bool   `json:"connected"` // Commander reaches it
+	// Renamed: Name is the one the user gave the device, which texts use
+	// without "the" (docs/UI-TEXT.md); left out for the product's name.
+	Renamed bool `json:"renamed,omitempty"`
 	// Status and Tone are the line under a device module's entry and its
 	// color ("connected" and "ok", "not connected" and "warm"); left out
 	// for the KB7, which is not a module yet and whose line the window
 	// makes.
 	Status string `json:"status,omitempty"`
 	Tone   string `json:"tone,omitempty"`
+	// Held: another program has the device and Commander cannot use it
+	// (Base Camp, for the DisplayPad). The window marks its row with the
+	// warning triangle and the words its page gives for it.
+	Held bool `json:"held,omitempty"`
 }
 
 // moduleInfo is a device module built in, for Settings and the device's
@@ -794,7 +881,8 @@ func (s *Service) state(st supervisor.State) stateInfo {
 	}
 	if kb7 {
 		out.Phase = st.Phase.String()
-		out.Status = StatusText(st)
+		name := s.kb7Naming()
+		out.Status = StatusTextFor(st, name)
 		out.Failed = st.Phase == supervisor.Failed
 		out.Reloading = st.Phase == supervisor.Running && st.Reloading
 		out.Error = st.Err
@@ -809,17 +897,19 @@ func (s *Service) state(st supervisor.State) stateInfo {
 			Changed:   st.Changed,
 			ChangedBy: st.ChangedBy,
 			SaveFails: st.SaveFails,
+			Unplug:    s.unplugAdvice(st, name),
 		}
+		out.Keyboard.Saved, out.Keyboard.SavedCount = s.savedLine(name)
 		if !st.Rest {
 			// At rest nothing goes to the keyboard, and nothing is owed.
-			out.Keyboard.Owed, out.Keyboard.SaveError, out.Keyboard.NoAnswer = st.Owed, st.SaveErr, st.NoAnswer
+			out.Keyboard.Owed, out.Keyboard.SaveError, out.Keyboard.NoAnswer, out.Keyboard.NotConnected = st.Owed, st.SaveErr, st.NoAnswer, st.NotConnected
 		}
 		out.ErrorFrom = s.errorFrom(st)
 		if out.Keyboard.Connected {
 			out.Keyboard.ScreenOff, out.Keyboard.ScreenFailed = st.Run.ScreenOff, st.Run.ScreenFailed
 		}
-		out.Devices = append(out.Devices, deviceInfo{ID: deviceKB7, Name: "KB7", Known: true, Connected: out.Keyboard.Connected})
-		if text := ProgressText(st.Progress); text != "" && st.Phase == supervisor.Applying {
+		out.Devices = append(out.Devices, deviceInfo{ID: deviceKB7, Name: name.Name, Renamed: name.Given, Known: true, Connected: out.Keyboard.Connected})
+		if text := ProgressTextFor(st.Progress, name); text != "" && st.Phase == supervisor.Applying {
 			out.Progress = &progressInfo{Stage: st.Progress.Stage, Done: st.Progress.Done, Total: st.Progress.Total, Text: text}
 		}
 	}
@@ -901,13 +991,37 @@ type settingsInfo struct {
 	LogLimitMB int  `json:"logLimitMB"`
 	LogNoLimit bool `json:"logNoLimit"`
 	LogUsedMB  int  `json:"logUsedMB"`
+	// SideWidth is the width of the window's sidebar in CSS pixels, with
+	// the limits a drag keeps to and the default a double click puts back.
+	SideWidth        int `json:"sideWidth"`
+	SideWidthMin     int `json:"sideWidthMin"`
+	SideWidthMax     int `json:"sideWidthMax"`
+	SideWidthDefault int `json:"sideWidthDefault"`
+	// SideStatusText says that each device's row in the sidebar shows its
+	// status as a word after its name.
+	SideStatusText bool `json:"sideStatusText"`
+	// LogError is the sentence for a log that could not be opened, as the
+	// tray's balloon says it; absent while the log works.
+	LogError string `json:"logError,omitempty"`
 }
+
+// LogFailedText is the sentence that says the log could not be written, with
+// the reason err gives. The tray's balloon and the window's Settings say it
+// alike.
+func LogFailedText(err error) string { return "The log can't be written: " + err.Error() }
 
 type updateInfo struct {
 	Current   string `json:"current"`
 	Available string `json:"available"`
 	URL       string `json:"url"`
+	// Updated is the sentence for a Commander that started after an update,
+	// as the tray's balloon says it; absent otherwise.
+	Updated string `json:"updated,omitempty"`
 }
+
+// UpdatedText is the sentence that says Commander started after an update to
+// version v. The tray's balloon and the window's Updates page say it alike.
+func UpdatedText(v string) string { return "Commander updated to " + v }
 
 func validTheme(t string) bool { return t == "system" || t == "light" || t == "dark" }
 
@@ -965,9 +1079,28 @@ func (s *Service) settings() (settingsInfo, error) {
 	if s.d.LogsSize != nil {
 		used = appdata.RoundMB(s.d.LogsSize())
 	}
-	return settingsInfo{StartWithWindows: auto, CheckUpdates: upd, Theme: theme, Follow: s.followed(follow), FollowDevices: s.followDevices(), Folder: s.d.Dir, LogPath: s.d.LogPath,
+	side := appdata.DefaultSideWidth
+	if s.d.SideWidth != nil {
+		if side, err = s.d.SideWidth(); err != nil {
+			return settingsInfo{}, fmt.Errorf("settings: %w", err)
+		}
+		side = appdata.ClampSideWidth(side)
+	}
+	words := false
+	if s.d.SideStatusText != nil {
+		if words, err = s.d.SideStatusText(); err != nil {
+			return settingsInfo{}, fmt.Errorf("settings: %w", err)
+		}
+	}
+	logError := ""
+	if s.d.LogErr != nil {
+		logError = LogFailedText(s.d.LogErr)
+	}
+	return settingsInfo{LogError: logError, StartWithWindows: auto, CheckUpdates: upd, Theme: theme, Follow: s.followed(follow), FollowDevices: s.followDevices(), Folder: s.d.Dir, LogPath: s.currentLogPath(),
 		Portable: s.d.Portable, BatteryTray: battery, BatteryDevices: devices, BatteryOwnIcon: own,
-		LogDetail: detail, LogLimitMB: limit, LogNoLimit: none, LogUsedMB: used}, nil
+		LogDetail: detail, LogLimitMB: limit, LogNoLimit: none, LogUsedMB: used,
+		SideWidth: side, SideWidthMin: appdata.MinSideWidth, SideWidthMax: appdata.MaxSideWidth, SideWidthDefault: appdata.DefaultSideWidth,
+		SideStatusText: words}, nil
 }
 
 // validLogDetail reports whether l is a level of the log.
@@ -977,6 +1110,9 @@ func (s *Service) update() updateInfo {
 	u := updateInfo{Current: s.d.Version}
 	if tag, url, ok := s.d.Offered(); ok {
 		u.Available, u.URL = tag, url
+	}
+	if s.d.Updated {
+		u.Updated = UpdatedText(s.d.Version)
 	}
 	return u
 }
@@ -1003,19 +1139,48 @@ var kb7Calls = map[string]bool{
 	"saveToKB7": true,
 }
 
-// Handle answers one call; it is a bridge.Handler.
+// Handle answers one call; it is a bridge.Handler. The call is running work
+// until it is answered (work.go).
 func (s *Service) Handle(ctx context.Context, call string, args json.RawMessage) (out any, err error) {
+	end := s.work.begin(deviceArg(args), call)
+	defer end()
+	return s.logged(call, args, func() (any, error) {
+		if kb7Calls[call] && !isPad(args) {
+			return s.kb7Call(call, func() (any, error) { return s.handle(ctx, call, args) })
+		}
+		return s.handle(ctx, call, args)
+	})
+}
+
+// logged runs a call and writes its log lines. A call that panics is logged
+// as that, never as one that worked; the panic goes on unchanged.
+func (s *Service) logged(call string, args json.RawMessage, run func() (any, error)) (out any, err error) {
+	began := time.Now()
+	returned := false
+	defer func() {
+		if !returned {
+			s.logPanic(call, time.Since(began))
+			return
+		}
+		s.logCall(call, time.Since(began), out, err)
+	}()
 	detailAsked(call, args)
-	defer func() { detailAnswered(call, out, err) }()
-	if kb7Calls[call] && !isPad(args) {
-		return s.kb7Call(call, func() (any, error) { return s.handle(ctx, call, args) })
-	}
-	return s.handle(ctx, call, args)
+	defer func() {
+		if returned {
+			detailAnswered(call, out, err)
+		}
+	}()
+	out, err = run()
+	returned = true
+	return out, err
 }
 
 // handle answers one call, after Handle's check of the KB7's.
 func (s *Service) handle(ctx context.Context, call string, args json.RawMessage) (any, error) {
 	switch call {
+	case "alive":
+		// The window's check that Commander answers; it reads nothing.
+		return nil, nil
 	case "state":
 		s.mu.Lock()
 		st := s.st
@@ -1040,6 +1205,8 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 			LogDetail        *string `json:"logDetail"`
 			LogLimitMB       *int    `json:"logLimitMB"`
 			LogNoLimit       *bool   `json:"logNoLimit"`
+			SideWidth        *int    `json:"sideWidth"`
+			SideStatusText   *bool   `json:"sideStatusText"`
 		}
 		if !noArgs(args) {
 			if err := json.Unmarshal(args, &a); err != nil {
@@ -1074,6 +1241,12 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		}
 		if (a.LogLimitMB != nil && s.d.SetLogLimit == nil) || (a.LogNoLimit != nil && s.d.SetLogNoLimit == nil) {
 			return nil, fmt.Errorf("saveSettings: the log limit is not available")
+		}
+		if a.SideWidth != nil && s.d.SetSideWidth == nil {
+			return nil, fmt.Errorf("saveSettings: the sidebar's width is not available")
+		}
+		if a.SideStatusText != nil && s.d.SetSideStatusText == nil {
+			return nil, fmt.Errorf("saveSettings: the sidebar's status words are not available")
 		}
 		if a.StartWithWindows != nil {
 			if err := s.d.SetAutostart(*a.StartWithWindows); err != nil {
@@ -1117,6 +1290,17 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		}
 		if a.LogNoLimit != nil {
 			if err := s.d.SetLogNoLimit(*a.LogNoLimit); err != nil {
+				return nil, fmt.Errorf("saveSettings: %w", err)
+			}
+		}
+		if a.SideWidth != nil {
+			// A width outside the limits is held to them.
+			if err := s.d.SetSideWidth(appdata.ClampSideWidth(*a.SideWidth)); err != nil {
+				return nil, fmt.Errorf("saveSettings: %w", err)
+			}
+		}
+		if a.SideStatusText != nil {
+			if err := s.d.SetSideStatusText(*a.SideStatusText); err != nil {
 				return nil, fmt.Errorf("saveSettings: %w", err)
 			}
 		}
@@ -1208,6 +1392,12 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 	case "saveDefaultsAgain":
 		return s.defaultsRequest(call, args, s.d.SaveDefaultsAgain)
 	case "factoryReset":
+		if err := defaultsDevice(call, args); err != nil {
+			return nil, err
+		}
+		if err := confirmedReset(args); err != nil {
+			return nil, err
+		}
 		return s.defaultsRequest(call, args, s.d.FactoryReset)
 	case "saveToKB7":
 		return s.defaultsRequest(call, args, s.d.SaveToKB7)
@@ -1237,14 +1427,26 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		}
 		return nil, nil
 	case "openLog":
-		if err := s.d.Open(s.d.LogPath); err != nil {
+		if err := s.d.Open(s.currentLogPath()); err != nil {
 			return nil, fmt.Errorf("openLog: %w", err)
 		}
 		return nil, nil
+	case "folderInfo":
+		return s.folderInfo(args)
+	case "changeFolder":
+		return s.changeFolder(args)
+	case "changeLogFolder":
+		return s.changeLogFolder(args)
 	case "openHelp":
 		// The window names no address: Help opens HelpURL only.
 		if err := s.d.Open(HelpURL); err != nil {
 			return nil, fmt.Errorf("openHelp: %w", err)
+		}
+		return nil, nil
+	case "openProject":
+		// The window names no address: the GitHub mark opens ProjectURL only.
+		if err := s.d.Open(ProjectURL); err != nil {
+			return nil, fmt.Errorf("openProject: %w", err)
 		}
 		return nil, nil
 	}

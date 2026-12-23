@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 // reportWriteMillis bounds a write the receiver does not take.
@@ -87,10 +89,12 @@ func newReports(long, short windows.Handle) (*Reports, error) {
 		return nil, fmt.Errorf("device: %w", err)
 	}
 	r.wg.Add(1)
-	go r.read(r.long, r.readOps[0])
+	long, op := r.long, r.readOps[0]
+	go func() { defer panics.Log(); r.read(long, op) }()
 	if r.hasShort() {
 		r.wg.Add(1)
-		go r.read(r.short, r.readOps[1])
+		short, op := r.short, r.readOps[1]
+		go func() { defer panics.Log(); r.read(short, op) }()
 	}
 	return r, nil
 }

@@ -81,7 +81,7 @@ func pickNodes(nodes []hidrawNode) (stream, control string, err error) {
 			continue
 		}
 		if *p != "" {
-			return "", "", errMultiple
+			return "", "", ErrMultiple
 		}
 		*p = "/dev/" + n.Name
 	}

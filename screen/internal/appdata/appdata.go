@@ -112,11 +112,73 @@ type settings struct {
 	// disk, in MB (Settings, "Maximum log size"); 0 before it was ever set,
 	// which is DefaultLogLimitMB. LogNoLimit ("No limit") keeps every part of
 	// the logs, whatever their size.
-	LogLimitMB int  `toml:"log_limit_mb,omitempty"`
-	LogNoLimit bool `toml:"log_no_limit,omitempty"`
+	LogLimitMB int    `toml:"log_limit_mb,omitempty"`
+	LogNoLimit bool   `toml:"log_no_limit,omitempty"`
+	LogFolder  string `toml:"log_folder,omitempty"`
+	// SideWidth is the width of the window's sidebar in CSS pixels, as the
+	// user dragged it; 0 before it was ever set, which is DefaultSideWidth.
+	SideWidth int `toml:"side_width,omitempty"`
+	// SideStatusText says that each device's row in the window's sidebar
+	// shows its status as a word after its name (Settings, "Show device
+	// status as text in the sidebar"); false before it was ever set.
+	SideStatusText bool `toml:"side_status_text,omitempty"`
 	// Devices are the device modules switched off and the names given to
 	// devices on this PC (devices.go); nil while there are none.
 	Devices *devicesTable `toml:"devices,omitempty"`
+	// PluginConsent are the plugins the user allowed to start, by plugin
+	// id, each sealed for the Windows user (plugins.go); nil while there
+	// are none.
+	PluginConsent map[string]pluginConsent `toml:"plugin_consent,omitempty"`
+	// PluginConsentTakenOver says that the plugins switched on in the
+	// configuration folder in the old way were given a consent record once
+	// (TakeOverPluginConsents), or that there were none to take over: every
+	// settings file this version makes starts with it (update). After that
+	// a yes kept there counts for nothing.
+	PluginConsentTakenOver bool                         `toml:"plugin_consent_taken_over,omitempty"`
+	FolderLeftovers        map[string]map[string]string `toml:"folder_leftovers,omitempty"`
+}
+
+// SettingsError is an error of reading or saving the settings file: Read is
+// true when the file could not be read (an error of reading it, or content
+// that is not valid), false when it could not be saved. It says the same as
+// Err, which it wraps; the layer above words it for the user.
+type SettingsError struct {
+	Read bool
+	Err  error
+}
+
+func (e *SettingsError) Error() string { return e.Err.Error() }
+
+func (e *SettingsError) Unwrap() error { return e.Err }
+
+// settingsMu is held around every read of the settings file and around
+// every read, change and save of it, so two saves in this process never
+// lose each other's change and a read never meets the file while it is
+// replaced. Only load and update take it; load and save themselves never
+// call a function that takes it again.
+var settingsMu sync.Mutex
+
+// update reads the settings, lets change change them and saves them, all
+// under settingsMu. A settings file that cannot be read is an error and is
+// left alone. Every error is a *SettingsError that says which of the two
+// failed.
+func update(change func(s *settings)) error {
+	settingsMu.Lock()
+	defer settingsMu.Unlock()
+	s, found, err := loadUnlocked()
+	if err != nil {
+		return &SettingsError{Read: true, Err: err}
+	}
+	if !found {
+		// A settings file this version makes has no consents of an older
+		// Commander to take over.
+		s.PluginConsentTakenOver = true
+	}
+	change(&s)
+	if err := save(s); err != nil {
+		return &SettingsError{Read: false, Err: err}
+	}
+	return nil
 }
 
 // The values of Follow, as package gameswitch names its leads.
@@ -148,17 +210,19 @@ func SaveFollow(device string) error {
 	default:
 		return fmt.Errorf("unknown device to follow %q", device)
 	}
-	s, _, err := load()
-	if err != nil {
-		return err
-	}
-	s.Follow = device
-	return save(s)
+	return update(func(s *settings) { s.Follow = device })
 }
 
-// load reads the settings. found is false when there is no file yet; a file
-// that cannot be read or parsed is an error.
+// load reads the settings under settingsMu. found is false when there is no
+// file yet; a file that cannot be read or parsed is an error.
 func load() (s settings, found bool, err error) {
+	settingsMu.Lock()
+	defer settingsMu.Unlock()
+	return loadUnlocked()
+}
+
+// loadUnlocked is load for a caller that holds settingsMu.
+func loadUnlocked() (s settings, found bool, err error) {
 	path, err := settingsPath()
 	if err != nil {
 		return settings{}, false, err
@@ -218,12 +282,61 @@ func SaveTheme(theme string) error {
 	default:
 		return fmt.Errorf("unknown theme %q", theme)
 	}
+	return update(func(s *settings) { s.Theme = theme })
+}
+
+// The width of the window's sidebar, in CSS pixels. DefaultSideWidth is the
+// width it always had. MinSideWidth keeps the marks, a few letters of every
+// name and the GitHub mark in view (VS Code's side bar stops at 170);
+// MaxSideWidth keeps the page the larger part of a window of 1100 px.
+const (
+	DefaultSideWidth = 232
+	MinSideWidth     = 180
+	MaxSideWidth     = 480
+)
+
+// ClampSideWidth returns w within MinSideWidth and MaxSideWidth.
+func ClampSideWidth(w int) int {
+	return min(max(w, MinSideWidth), MaxSideWidth)
+}
+
+// LoadSideWidth returns the width of the window's sidebar: DefaultSideWidth
+// when there are no settings or the key is missing or 0, else the value
+// kept within MinSideWidth and MaxSideWidth.
+func LoadSideWidth() (int, error) {
 	s, _, err := load()
 	if err != nil {
-		return err
+		return 0, err
 	}
-	s.Theme = theme
-	return save(s)
+	if s.SideWidth == 0 {
+		return DefaultSideWidth, nil
+	}
+	return ClampSideWidth(s.SideWidth), nil
+}
+
+// SaveSideWidth remembers the width of the window's sidebar, kept within
+// MinSideWidth and MaxSideWidth, and keeps the other settings. A settings
+// file that cannot be read is an error and is left alone.
+func SaveSideWidth(w int) error {
+	return update(func(s *settings) { s.SideWidth = ClampSideWidth(w) })
+}
+
+// LoadSideStatusText reports whether each device's row in the window's
+// sidebar shows its status as a word after its name. It is false when there
+// are no settings or the key is missing.
+func LoadSideStatusText() (bool, error) {
+	s, _, err := load()
+	if err != nil {
+		return false, err
+	}
+	return s.SideStatusText, nil
+}
+
+// SaveSideStatusText remembers whether each device's row in the window's
+// sidebar shows its status as a word, and keeps the other settings. A
+// settings file that cannot be read is an error and is left alone.
+func SaveSideStatusText(on bool) error {
+	return update(func(s *settings) { s.SideStatusText = on })
 }
 
 // LoadBatteryOwnIcon reports whether the battery has an icon of its own
@@ -241,12 +354,7 @@ func LoadBatteryOwnIcon() (bool, error) {
 // and keeps the other settings. A settings file that cannot be read is an
 // error and is left alone.
 func SaveBatteryOwnIcon(own bool) error {
-	s, _, err := load()
-	if err != nil {
-		return err
-	}
-	s.BatteryOwnIcon = own
-	return save(s)
+	return update(func(s *settings) { s.BatteryOwnIcon = own })
 }
 
 // LoadBatteryTray returns the id of the device whose battery has an icon in
@@ -265,12 +373,7 @@ func LoadBatteryTray() (string, error) {
 // settings. A settings file that cannot be read is an error and is left
 // alone. Which ids are devices is for the caller to know.
 func SaveBatteryTray(id string) error {
-	s, _, err := load()
-	if err != nil {
-		return err
-	}
-	s.BatteryTray = id
-	return save(s)
+	return update(func(s *settings) { s.BatteryTray = id })
 }
 
 // SaveFolder remembers dir as the configuration folder and keeps the other
@@ -282,27 +385,22 @@ func SaveFolder(dir string) error {
 	if Portable() != "" {
 		return errPortableFolder
 	}
-	s, _, err := load()
-	if err != nil {
-		return err
-	}
-	s.Folder = dir
-	return save(s)
+	return update(func(s *settings) { s.Folder = dir })
 }
 
 // SaveCheckUpdates remembers whether Commander checks for updates by itself
 // and keeps the other settings. A settings file that cannot be read is an
 // error and is left alone.
 func SaveCheckUpdates(on bool) error {
-	s, _, err := load()
-	if err != nil {
-		return err
-	}
-	s.CheckUpdates = on
-	return save(s)
+	return update(func(s *settings) { s.CheckUpdates = on })
 }
 
-// save replaces the settings file in one step.
+// createTemp makes the file save writes before it is renamed over the
+// settings; a test replaces it to make a save fail.
+var createTemp = os.CreateTemp
+
+// save replaces the settings file in one step. The caller holds settingsMu
+// (update).
 func save(s settings) error {
 	path, err := settingsPath()
 	if err != nil {
@@ -315,7 +413,7 @@ func save(s settings) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return fmt.Errorf("writing the settings: %w", err)
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), "settings-*.tmp")
+	tmp, err := createTemp(filepath.Dir(path), "settings-*.tmp")
 	if err != nil {
 		return fmt.Errorf("writing the settings: %w", err)
 	}
@@ -331,4 +429,3 @@ func save(s settings) error {
 	}
 	return nil
 }
-

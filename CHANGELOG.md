@@ -6,30 +6,47 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.3.0-beta.1] - 2026-12-08
-
-### Highlights
-- One profile everywhere: a game profile has one name on every device, and the KB7 shows it.
-- A new look for the whole window, with rebuilt Buttons and Lighting tabs for the KB7, the G703 and the DisplayPad.
-- Put a game profile on the KB7 or take it off without losing its settings, and make any of them the default profile.
-- DisplayPad: Commander names the Base Camp service that can get in the way, and can switch it off and back on.
-- Help where you need it: a "?" explains steps and settings, and a Detailed log shows what happened when something goes wrong.
-
 ### Added
+- Settings, Logging and files: the configuration folder and the log each
+  have a Change button. A new configuration folder gets a copy of the
+  current settings, or Commander uses the settings already in it; Commander
+  then restarts, opens its window again and leaves the old folder as it is.
+  The old Commander ends only once the new one runs; when the new one does
+  not start, the old one puts the old folder back and goes on with it.
+  A portable Commander keeps its folder, and Settings says "Portable:
+  Commander keeps its settings in this folder." The logs move to the new folder
+  without a restart; the old logs stay where they are. A log folder that is
+  gone at the start is replaced by the usual one until it is back.
+- When Restore Commander settings or Keep the KB7 as it is fails, the error
+  opens in the same dialog as a failed save, with Try again and Close,
+  instead of a red line in the bar.
+- The KB7's page says on every tab what the warning triangle in the
+  sidebar says: that the KB7 isn't responding, its error, or the program
+  Commander waits for, with what to do written out.
+- The dialog "Could not save to the KB7" says what to try: close the menu
+  on the KB7's screen, and if that does not help, unplug the KB7 and plug
+  it back in.
 - Buttons: the name of a step, and its choice in the menu of Add step,
   says on hover what the step does.
 - Settings, Devices: the KB7 has a switch, first in the list. Switched off,
   Commander stops using the keyboard and does not look for it, and the KB7
   is not in the sidebar, on the game profile pages, among the places a
-  button can be moved to, in "Follow the profile of" or in the tray.
+  button can be moved to, in "Follow the profile of" or in the system tray.
   Switching off asks first, and is refused while Commander saves to the
   KB7. Its files are kept. Switched on again, Commander reads the keyboard
   anew and keeps nothing of what it knew before.
 - Commander without a KB7: a KB7 that was never connected and has no files
-  in the configuration folder shows nowhere in the window or the tray. It
+  in the configuration folder shows nowhere in the window or the system tray. It
   appears once it is connected.
 - The sidebar says so when no device is switched on, or when none has been
   found yet.
+- Settings, General: "Show device status as text in the sidebar", off by
+  default. Switched on, a device's row shows a short muted word after its
+  name for a ring or a triangle, from one list for every device: not
+  responding, error, waiting, not connected, not in use, starting, stopped.
+  A green dot has no word. The word follows the state as the mark does,
+  gives way to the name when the sidebar is narrow, and is not read out a
+  second time by a screen reader.
 - Desktop can be renamed: its page has the Name card of every game
   profile, and shows the DisplayPad's row ("own buttons"). Renamed, Desktop
   is still what shows when no game runs, and the texts on the other pages
@@ -88,7 +105,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   of the new page [`docs/vendor-services.md`](docs/vendor-services.md) in
   the browser: what the service is, what the buttons do, how to do the
   same by hand, and questions and answers.
-- Help, in the sidebar after Updates and in the tray menu after Open log:
+- Help, in the sidebar after Updates and in the system tray menu after Open log:
   opens the page on GitHub for a new issue in the browser.
 - The project site can count visits with a self-hosted Umami, switched on
   by the repository variables `UMAMI_SCRIPT_URL` and `UMAMI_WEBSITE_ID`
@@ -96,8 +113,189 @@ and the project uses [Semantic Versioning](https://semver.org/).
   commander.work, without the query string or the part after `#`, and not
   when the browser asks not to be tracked. The footer then says so. Without
   the variables the site is as before.
+- The KB7 can be given its own name, as the G703 and the DisplayPad can:
+  Rename beside the heading of its page, with the same field, buttons and
+  limit of 32 characters. The name shows as the page's heading and in the
+  sidebar, and "Use the product name" goes back to "KB7".
+- After you fix a configuration file that Commander could not read, the KB7's
+  error goes away by itself within a few seconds. Reload configuration stays in
+  the system tray menu for the other cases, such as a missing picture put back.
 
 ### Changed
+- The configuration folder has clear subfolders: `profiles/` for the game
+  profiles, `devices/` with one folder per device, `media/` for pictures,
+  symbols, backgrounds and fonts, and `backup/changed/` and `backup/deleted/`
+  for earlier versions of files and deleted game profiles. `settings.toml` in
+  the folder itself names the default profile. Commander converts an existing
+  folder the first time it starts on it, and so do `kb7screen run` and the
+  other `kb7screen` commands that use the folder. Before that it copies every
+  file it moves to `backup/changed/before-conversion/`. Files it does not know
+  stay where they are, and paths in the old form (`symbols/power.png`) keep
+  working. The README says how to go back to an earlier version
+  (`screen/README.md`, "A folder of an earlier version").
+- The Defaults tab is now called Advanced. The DisplayPad has an Advanced tab
+  too, and on the G703 and the DisplayPad it shows the vendor's Windows
+  service with the button to switch it. On the other tabs the notice about
+  that service shows only while the service runs.
+- The G703's Pointer tab is now called Sensitivity.
+- The red text of buttons such as "Delete" is slightly darker in the light
+  theme, so it is easier to read.
+- The box that says Commander is already running for another configuration
+  folder reads "Commander is already running for another configuration folder.
+  Only one Commander can run at a time." as one paragraph.
+- Where the window shows an error and Commander gave no reason, it says
+  "Commander did not say why." after the lead, as it does for a save, in
+  place of the loose words "no answer".
+- Every text names the KB7, the G703 and the DisplayPad by the name they
+  have now, by one rule: the product's name keeps "the" ("The KB7 isn't
+  responding.", "the KB7's screen"), and a name the user gave stands as it
+  was typed, without "the" and without a capital added ("My board isn't
+  responding.", "keys not connected"). This holds in every text of the
+  window, including the status, the progress of a save, errors and the
+  names read by a screen reader, in the notifications, the tooltip of
+  Commander's icon, the system tray menu's "Save to ..." and the battery
+  tooltips. A rename shows in the next text without a restart, and in the
+  tooltips at once. A game profile's rows name each device by its name.
+  The switches in Settings, Devices, the line under a switched-off device
+  and the battery choice show the name too, as the sidebar does: a long
+  name is cut with "…" and shown in full on hover. The line under a
+  switch that is on still names the product.
+- Defaults tab: the link "Save the KB7 as it is now as its default
+  settings" is now "Save as default settings". The question it asks still
+  names the KB7.
+- The notices about a device's Windows service end their hover text with
+  "Select the ? to read more." in place of "Click to read more."
+- The question before an update ("Update Commander from ... to ...?") asks
+  with the buttons Update and Cancel, and Cancel is the default.
+- Texts: "A wave needs at least 2 colors." in place of "A wave needs two
+  colors or more.", and the G703's note after a save ends "on any PC" in
+  place of "also on another PC".
+- A save that does not reach the KB7 because it isn't responding says
+  "Saved. It goes to the KB7 when you unplug the KB7 and plug it back in." on the screen
+  page, and "Your changes are kept in Commander and go to the KB7 when it
+  responds again." in the dialog.
+- The system tray message "Check for updates was not changed" and the Setup's
+  checkbox read "Check for updates automatically", as the system tray menu and
+  Settings do.
+- The system tray menu item that switches the daily update check reads "Check for
+  updates automatically", as in Settings. The notifications read "Could not
+  check for updates" and "Could not install the update" in place of "Update
+  check failed" and "Update not installed".
+- Texts, one name for one thing: the sidebar says "No devices connected
+  yet" in place of "No devices found yet"; the KB7's profile chips say "on
+  the KB7" in place of "on the keyboard"; the G703's "Set in other
+  software" is "Set outside Commander", "Lighting of its own" is "Separate
+  lighting", and with G HUB running it says "Close G HUB to use the G703
+  here".
+- Texts: the notes "The KB7 is on factory settings", "The KB7 stays as it
+  is", "Commander uses the new steps now" and "Commander shows the new
+  lighting now" end with a full stop. The Settings tab "Logging & Files" is
+  "Logging and files". The DisplayPad's Screen tab says "12 screens" in
+  place of "twelve screens", and the G703's note after a save says "another
+  PC" in place of "another computer".
+- A failed save to the KB7 says the KB7 "isn't responding" where it said
+  "did not answer".
+- The status line and the system tray tooltip read "KB7 not responding" and "KB7 error";
+  the sidebar's popover keeps the advice for a KB7 that does not respond and
+  the message for a failed KB7. The notification of a failed KB7 is titled
+  "KB7 error" and reads the message, then "Fix the configuration, then choose
+  Reload configuration." The window says
+  "Commander not responding", and a factory reset that the KB7 does not
+  answer to says "The factory reset was sent, but the KB7 isn't responding."
+- Errors read as two sentences, the lead and then the reason, in the window,
+  the system tray and Settings: "Could not save. The reason is in the log." and
+  "Could not start. The reason is in the log." in place of the same words
+  after a colon.
+- Where Commander knows why something failed, it says so after the lead in
+  place of "The reason is in the log."; any other cause keeps that sentence,
+  and the raw error still goes to the log. Switching a device on or off in
+  Settings and renaming a device say "Commander can't save its settings." or
+  "Commander can't read its settings."
+- The G703 says why a save or a restore of the default settings failed:
+  "Commander can't store the G703's default settings. Nothing has been
+  changed.", "The G703 did not accept the changes. Nothing has been
+  changed.", "Commander can't read the G703's saved default settings.", or,
+  when the changes did reach it, "The changes are saved on the G703, but the
+  G703 isn't using them." A G703 whose receiver is pulled out while Commander
+  reads or writes it counts as not connected.
+- When the pictures cannot be sent to the DisplayPad, Commander says "The
+  DisplayPad isn't responding." after "Could not send the pictures to the
+  DisplayPad."
+- A plugin that could not start says why in Settings: "Could not start. The
+  plugin's program file is missing.", "Could not start. Commander can't read
+  the plugin's plugin.toml file.", "Could not start. Windows won't let
+  Commander run the plugin's program.", "Could not start. The plugin's
+  program quit before it finished starting.", "Could not start. The plugin
+  is made for another version of Commander." or "Could not start. The
+  plugin's program sent a message Commander can't read."
+- Texts in plainer English: "can't" in place of "cannot", "Select keys on the
+  picture", "Commander doesn't keep comments, so it copied your original file to
+  [path] first.", "G703 battery: unknown", "Delete [name]? It's removed from
+  Commander and from every device.", "Commander is already running for this
+  configuration folder.", "update available" in the sidebar's foot, "When
+  pressed" and "Hold while pressed" in place of tapped and touched, and the
+  factory reset's confirm button reads "Factory reset the KB7", as the button
+  that opens it.
+- The named on/off color on keys is called "status light" everywhere: "Status
+  lights" and "Add status light" on the Lighting tab, the effect "Status light",
+  "Flips status light" in the button editor, and the lighting messages,
+  README and docs. The configuration keeps its `state` keys.
+- The text guide says that "default profile" is the name of the role, the game
+  profile that shows when no game runs, and that "Desktop" is the name that
+  profile has at first.
+- Texts: "Not sent to the KB7 yet. It goes there when the KB7 responds again."
+  beside a setting that is not on the device, "If you leave this off, its files
+  stay on the disk, and you can load the game profile again from New." under the
+  box of the delete question, "Recording. A pause between keys becomes a Wait step.
+  It stops when you select Stop or don't press a key for 10 seconds.", and
+  "Could not keep the KB7 as it is." with the reason when keeping it fails.
+- Settings, Plugins: the question before a plugin is switched on opens as
+  a dialog over the window, so the plugin tiles keep their size and place.
+- Settings, Devices; KB7 and G703, Defaults; game profile pages: the
+  questions before the KB7 is switched off, before default settings are
+  restored, before the KB7 is saved as its default settings, before a
+  factory reset of the KB7 and before a game profile is made the default
+  profile open as a dialog over the window, so nothing on the page moves.
+  The factory reset's button in it stays red.
+- The sidebar: a device's row shows a mark before its name and no words
+  beside it. A green dot: the device works. A ring: it is not in use or not
+  connected. A warning triangle, which pulses three times when it appears:
+  something needs you, such as a KB7 that is not responding, an error, or
+  another program holding the KB7. Point at a ring or a triangle, or move to
+  its row with the keyboard, to see what it means. Every name in the sidebar starts at the
+  same edge, "+ New" has its plus in front, and no text makes the sidebar
+  wider: a name or status that does not fit is cut, and shows whole on
+  hover. A KB7 that does not respond is now worded "KB7 not responding" in
+  the window, the system tray tooltip and the notification, which also says to
+  close the menu on the KB7's screen first.
+- The sidebar has a foot under the status: GitHub's mark, which opens
+  Commander's page on GitHub in the browser, and Commander's version, with
+  "update ready" beside it while an update is on offer. The version is no
+  longer beside Updates, where it was cut off. A version that does not fit
+  is cut, and shows whole on hover.
+- The foot and the Updates row show an update as soon as Commander finds
+  it, also when the check ran by itself, without a visit to Updates. Once
+  the update is installed they no longer offer it.
+- The sidebar: Settings, Updates and Help have an icon before their name,
+  in the same column as the marks of the devices: a gear, a download arrow
+  and a question mark. While an update is on offer, the arrow has an
+  orange dot.
+- The sidebar: the game profile that is active has a short bar before its
+  name, in place of the word "active" beside it. The word is still there
+  for screen readers, and shows when you point at the bar.
+- The sidebar's width can be changed: drag its right edge, or move to the
+  edge with Tab and use the arrow keys, Home and End. A double click on the
+  edge puts the usual width back. The width is kept for the next start. A
+  name that does not fit is cut, and shows whole on hover.
+- The sidebar: while Base Camp has the DisplayPad, its row shows the warning
+  triangle in place of the ring, and its popover says what the DisplayPad's
+  page says.
+- Settings shows one group at a time, in tabs as on the device pages:
+  General, Devices, Game profiles, Plugins, and Logging and files. General
+  holds the cards General and Theme and, under them, the card
+  "System tray" with the battery setting, now labeled "Battery".
+  The window remembers the open tab while it stays open; with every
+  device switched off it opens Settings on the Devices tab.
 - The notice about a device's vendor service has a small square power
   button in place of the text button, the same size as the "?" beside it.
   The symbol is lit while the service runs. The button's tooltip and name
@@ -253,7 +451,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   change.
 - Settings: the cards use the width of the window, a step of the redesign.
   General and Theme stand beside each other, and so do "Battery in the
-  notification area" and "Switching game profiles"; Devices and Plugins
+  system tray" and "Switching game profiles"; Devices and Plugins
   have their devices and plugins side by side, each in a tile of its own,
   and Files shows the paths
   over the full width. In a narrow window the cards stand under each other
@@ -279,7 +477,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Settings, "Follow the profile of": its explanation no longer names the
   KB7, and it says so when none of the devices that are switched on has
   profiles of its own.
-- The tray: while the KB7 is switched off or was never seen, the tooltip is
+- The system tray: while the KB7 is switched off or was never seen, the tooltip is
   "Commander" with the batteries, and "Save to the KB7" and "Restore
   Commander settings" are not in the menu.
 - KB7: after a save that the keyboard takes in a few seconds without
@@ -288,7 +486,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   on the KB7" until the keyboard is back, as it does while saving buttons
   and pictures. Before, the window showed nothing for those seconds and
   the status said "KB7 not connected". The same goes for "Reload
-  configuration" in the tray.
+  configuration" in the system tray.
 - The project site follows 0.2.0-beta.3: the G703's idle times, the
   Logitech LampArray Service, the battery in Commander's own icon and the
   device switches in Settings. Its G703 known issue is spelled out, as the
@@ -310,8 +508,47 @@ and the project uses [Semantic Versioning](https://semver.org/).
   Microsoft and Windows, and the games in the examples, Star Citizen and
   Elite Dangerous, with their makers Cloud Imperium and Frontier
   Developments.
+- Commander's message boxes no longer show Windows' error text. After what
+  failed they say why in a sentence: a file or folder that is missing, one
+  Windows won't let Commander open, or one another program is using. Any
+  other reason is in the log.
+- Buttons and Lighting: a status light is switched on or off, no longer
+  "flipped": "Switch status light on or off" in the button editor, and "Press
+  the key or keys that switch this status light on or off." on the Lighting
+  tab, and "None: only a screen button switches it on or off" under a
+  status light without a key.
+- KB7, Defaults: after Restore default settings the line reads "The KB7
+  has been restored to its default settings.", with "1 note is in the
+  log." after it when there are notes, as on the G703's page. For a KB7
+  that Commander never changed it reads "Commander never changed the KB7,
+  so its current settings are saved as its default settings."
+- The Setup's first page, the portable zip's README.txt and the README name
+  the installer's box for updates: "The installer has the box "Check for
+  updates automatically", ticked."
+- Settings: a tab with a setting that could not be saved shows the warning
+  triangle after its name, so the failure is seen from the other tabs too.
+  Pointing at the triangle shows the error. It goes once the error does.
+- The edges of buttons, fields, switches, choices, color boxes and the
+  KB7's places and key caps are drawn in the muted text color, so they stand
+  out from the page at 3:1 or more in both themes. On hover they take the
+  text color, except a selected one, which keeps its accent edge, and a
+  disabled one, whose edge does not change.
 
 ### Fixed
+- After a save that did not go through, on every page with a save bar (the
+  KB7's tabs, the G703's tabs, the DisplayPad, game profiles), the page
+  scrolls to the first line that says what went wrong, so it no longer sits
+  hidden under the save bar. The last line of a page can always scroll clear
+  of the bar.
+- The keyboard's focus ring on a tab stands around the tab's name and no
+  longer cuts its first and last letters.
+- Questions before a change, such as the one before a plugin is switched
+  on: the button with the focus shows its focus ring also when a mouse
+  click opened the question, and a click beside the question closes it as
+  Cancel does. In Settings, Plugins, a long plugin name is cut with "…" and
+  shown in full on hover.
+- Lighting: the Remove button of a status light says "Remove this status
+  light" on hover.
 - A picture whose file claims a huge size (for example 60000 by 60000 pixels)
   can no longer make Commander run out of memory and stop at every start.
   Every picture a profile names, and the picture of kb7screen background,
@@ -322,7 +559,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   longer fill Commander's memory or log file. A plugin may send 100 `log`
   messages per 10 seconds, ids in its messages are cut at 64 characters, each
   plugin has at most 256 "logged once" problems per run, and a later hello
-  forgets the values and signals it no longer offers.
+  forgets the values and signals it no longer offers. Its standard error
+  lines are limited the same way, to 100 per 10 seconds.
 - Switching a service on now waits until it runs, and Commander sends
   nothing to a service that is starting or stopping, nor for 10 seconds
   after a switch, also one that failed. Before, switching Base Camp's service off right after
@@ -337,7 +575,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   be cut off by a small list that scrolled.
 - The save bar is a card like the others, as wide as the page's content,
   instead of a bar across the window that cut through the sidebar's edge.
-- The battery in the notification area no longer stays "not known" for up
+- The battery in the system tray no longer stays "not known" for up
   to five minutes after a wireless device slept at a read: while the level
   is not known it is read again every 20 seconds, and a level the window
   read is shown there at once. The log says when a level goes away and
@@ -362,6 +600,42 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the KB7, and nothing tried again.
 - After an update that could not be installed, the Updates card now says why.
   Before, only the notification did.
+- After an update, the Updates page says "Commander updated to <version>",
+  and Settings, Logging and files says "The log can't be written: <reason>"
+  when the log could not be opened. Before, only a notification said so.
+- KB7: after a save leaves the KB7 in upload mode, the window now advises
+  to unplug the KB7 and plug it back in, and after a save to the KB7 it
+  shows the outcome ("Saved to the KB7. 3 pictures sent, 9 unchanged.") as
+  the system tray does. Before, only the system tray said so.
+- While Commander works on a device, the window no longer says Commander
+  stopped answering during a long save. If Commander really stops answering,
+  the window says so after about 25 seconds and names the device it was
+  working on.
+- The red answer button in a question, such as "Factory reset the KB7" or
+  "Delete", turns red with dark text on hover in the dark theme and light
+  text in the light theme. Before, its red text stood on a gray that was
+  hard to read.
+- In the light theme, red error text is a little darker, as dark as the
+  text of the red buttons, so that it is easy to read on the page and on a
+  card.
+- The small buttons, such as Open folder or Check now, have a border that
+  is easy to see in both themes. On hover it turns to the color of the
+  text.
+- KB7: when a save or the Defaults tab fails because of the keyboard, the
+  reason is in plain words: "The KB7 isn't connected.", "The KB7 isn't
+  responding." or "More than one KB7 is connected. Unplug all but one."
+  Before, it was a technical error such as "Device: KB7 not found.". The
+  dialog of a failed save no longer says the KB7 isn't responding when it
+  isn't connected, and gives no advice about the KB7's screen then.
+- KB7: after a picture upload was interrupted, the advice to unplug the
+  KB7 and plug it back in is given once, under the error, instead of
+  twice.
+- G703: while the mouse charges, the line under the heading of its page
+  says so, "battery 95%, charging", as the tooltips do. Before, the battery
+  was left out of the line while it charged.
+- The place of Commander's icon is called the system tray everywhere: in
+  the window, where the card in Settings is now "System tray", in the
+  Setup and in the documentation.
 
 ### Security
 - Updates: Commander downloads an update only from the project's own
@@ -376,6 +650,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The pipe's name gets a random part at each start, which Commander hands
   only to the window it starts. Another account on the computer can no
   longer take the name first and so keep the window from opening.
+- The log no longer holds the Windows user's profile folder, which often
+  has the user's real name in it. Where a path starts with it, the log
+  shows `%USERPROFILE%` in its place.
+- Plugins: the yes to a plugin is kept with Commander's own settings,
+  sealed for the Windows user and tied to the plugin's files. A yes in a
+  configuration folder copied from someone else no longer counts, and a
+  plugin whose files changed is off until you switch it on again, and its
+  status in Settings says so: "Off. The plugin's files changed since you
+  switched it on. Switch it on again if you trust the new files." When
+  you update, plugins you switched on before stay on. A portable
+  Commander made by an older version and copied whole from someone else
+  still brings their yes along, once.
 
 ## [0.2.0-beta.3] - 2026-12-05
 

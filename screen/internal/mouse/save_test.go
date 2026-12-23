@@ -231,7 +231,7 @@ func TestSaveWithoutAChangeWritesNothing(t *testing.T) {
 	if w := fm.Writes(); len(w) != 0 {
 		t.Fatalf("%d write requests", len(w))
 	}
-	if _, err := os.Stat(filepath.Join(o.Dir, "g703")); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(o.Dir, "devices", "g703")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("a defaults folder: %v", err)
 	}
 }

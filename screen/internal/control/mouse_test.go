@@ -17,6 +17,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/g703"
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
@@ -147,6 +148,7 @@ func TestMouseCall(t *testing.T) {
 		},
 		"defaults": {"exists": false, "taken": ""},
 		"battery": 100,
+		"batteryText": "100%",
 		"dpiChoices": {"min": 100, "max": 25600, "step": 50},
 		"rates": [1000, 500, 250, 125]
 	}`)
@@ -187,6 +189,42 @@ func TestMouseCallCarriesBatteryAndChoices(t *testing.T) {
 		}
 	}
 	profileOf(t, m)
+}
+
+// TestMouseBatteryText: the page's line gets the level in battery.LevelText's
+// words. A read of the mouse gives no level while it charges; the level the
+// batteries' reader knows is used then, with "charging". A level the reader
+// knows without charging, or none, adds nothing to a read without a level.
+func TestMouseBatteryText(t *testing.T) {
+	s, fm, _ := mouseService(t)
+	level := battery.Level{Percent: 95, Charging: true}
+	s.d.BatteryLevel = func(id string) battery.Level {
+		if id != mouse.ID {
+			t.Errorf("BatteryLevel(%q), want %q", id, mouse.ID)
+		}
+		return level
+	}
+	// A read that gives a level: its words, whatever the reader knows.
+	if m := call(t, s, "mouse", `{"device":"g703"}`); m["batteryText"] != "100%" || m["battery"] != float64(100) {
+		t.Errorf("battery %v, batteryText %v, want 100 and 100%%", m["battery"], m["batteryText"])
+	}
+	// Charging: the read gives no level, the reader's is shown.
+	fm.Canned[hidpp.FeatureBatteryVoltage][0] = []byte{0x0f, 0x6e, 0x80}
+	if m := call(t, s, "mouse", `{"device":"g703"}`); m["batteryText"] != "95%, charging" || m["battery"] != nil {
+		t.Errorf("charging: battery %v, batteryText %v, want null and 95%%, charging", m["battery"], m["batteryText"])
+	}
+	for _, l := range []battery.Level{{Percent: 95}, battery.Unknown, {Percent: -1, Charging: true}} {
+		level = l
+		if m := call(t, s, "mouse", `{"device":"g703"}`); m["batteryText"] != "" {
+			t.Errorf("reader %+v: batteryText %q, want none", l, m["batteryText"])
+		}
+	}
+	// Not found: nothing, also while the reader knows a level.
+	level = battery.Level{Percent: 95, Charging: true}
+	fm.Off = true
+	if m := call(t, s, "mouse", `{"device":"g703"}`); m["batteryText"] != "" {
+		t.Errorf("not found: batteryText %q, want none", m["batteryText"])
+	}
 }
 
 func TestMouseCallNotFound(t *testing.T) {

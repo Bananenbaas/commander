@@ -11,7 +11,7 @@ the software each maker ships with them. Buttons, pictures, lighting and game
 profiles for all of them, in one window, on Windows.
 
 > The hardware belongs to you, so the software should too. No accounts, no
-> telemetry, no five programs in the notification area.
+> telemetry, no five programs in the system tray.
 
 It started with the Turtle Beach KB7 keyboard, because its own software is
 hard to live with. It grew from there: devices are added by measuring them,
@@ -40,10 +40,10 @@ builds for Linux, but has not been run on a keyboard there.
 - **Actions.** Press a key combination, play a sequence with pauses (macros),
   start a program, open a website, or ask a plugin to act.
 - **Lighting.** Per-key lighting on the KB7 in layers: waves, breathing,
-  ripples from key presses, keys that light with an on/off state.
+  ripples from key presses, status lights that switch keys on and off.
 - **Plugins.** Programs that give Commander game data and actions, so a game
   can be added without building it into Commander. See [Plugins](#plugins).
-- **One window, one tray icon.** Commander starts with Windows, updates
+- **One window, one system tray icon.** Commander starts with Windows, updates
   itself from the releases after asking, and tells you in its icon when a
   device needs attention.
 
@@ -137,7 +137,7 @@ attach it. Nothing is sent anywhere by the program itself.
 
 ## The write test
 
-The device test shows that a device answers; it does not show that
+The device test shows that a device responds; it does not show that
 Commander can change anything on it. `commander-writetest.exe` is the next
 step for a device that is not ours, today only the Elgato Stream Deck XL:
 six steps, each after your Enter, and after each a question about what you
@@ -174,7 +174,7 @@ and more hardware than one person has.
 
 ## Known issues
 
-- **The KB7 can stop answering commands during long gaming sessions** while
+- **The KB7 can stop responding to commands during long gaming sessions** while
   its lighting is streamed. Typing and the screen buttons keep working; the
   icon's antenna blinks red and the KB7 needs to be unplugged and plugged back
   in. The cause is being measured; what is known is in
@@ -224,10 +224,10 @@ Using this software is at your own risk. It may void your warranty.
 ## Privacy
 
 Commander contacts one service by itself: GitHub, to check for a newer
-version. The installer asks whether to check for updates, with the box
+version. The installer has the box "Check for updates automatically",
 ticked. You can switch it off in Settings at any time. A Commander not
 installed by the Setup (the portable zip or the bare program) has the check
-off until you switch it on in Settings or the tray menu. The request carries
+off until you switch it on in Settings or the system tray menu. The request carries
 only the name and version of Commander. Commander sends no usage data and no
 crash reports. Every download of this release is built by GitHub Actions
 from the public source code.

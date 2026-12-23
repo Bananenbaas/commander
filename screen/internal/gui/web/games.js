@@ -11,15 +11,34 @@
   // "Desktop" in a text stands for the default profile (namedDesktop).
   var DEFAULT_LINE = "This is the default profile. It shows when no game runs, and a new game profile starts as a copy of it.";
   var MAKE_DEFAULT = "Make this the default profile";
-  // The rows of the devices that have no choice here, under the KB7's.
-  var PAD_DESKTOP = "DisplayPad \u00b7 Uses Desktop's buttons";
-  var PAD_DESKTOP_NONE = "DisplayPad \u00b7 Uses Desktop's buttons (none yet)";
-  var PAD_OWN = "DisplayPad \u00b7 Uses this profile's buttons";
-  var G703_ROW = "G703 \u00b7 Not affected";
-  // What a row means, shown on hover behind the row's "?".
-  var PAD_OWN_HELP = "The DisplayPad shows this profile's buttons when the profile is active.";
-  var PAD_DESKTOP_HELP = "This profile has no DisplayPad buttons, so the DisplayPad shows Desktop's.";
-  var G703_HELP = "The G703 keeps its current settings when this profile is active.";
+  // The texts name each device by the name it has now, through the window's
+  // naming functions (api.names), which create takes.
+  var names = null;
+
+  // The rows of the devices that have no choice here, under the KB7's: the
+  // device's name, a dot, and what the row says, by kind.
+  var PAD_DESKTOP = "Uses Desktop's buttons";
+  var PAD_DESKTOP_NONE = "Uses Desktop's buttons (none yet)";
+  var PAD_OWN = "Uses this profile's buttons";
+  var G703_ROW = "Not affected";
+  var ROWS = { "own": PAD_OWN, "desktop": PAD_DESKTOP, "desktop-none": PAD_DESKTOP_NONE, "g703": G703_ROW };
+
+  // rowHelp is what a row means, shown on hover behind the row's "?"; def
+  // is the default profile's name.
+  function rowHelp(row, def) {
+    if (row.kind === "g703") {
+      return names.atStart("g703") + " keeps its current settings when this profile is active.";
+    }
+    if (row.kind === "own") {
+      return names.atStart("displaypad") + " shows this profile's buttons when the profile is active.";
+    }
+    return "This profile has no " + names.bare("displaypad") + " buttons, so " + names.inSentence("displaypad") + " shows " + def + "'s.";
+  }
+
+  // rowText is a row's line; def is the default profile's name.
+  function rowText(row, def) {
+    return names.bare(row.id) + " \u00b7 " + namedDesktop(ROWS[row.kind], def);
+  }
 
   // Draft logic: plain functions, no page involved.
 
@@ -82,19 +101,19 @@
   }
 
   // The rows of the devices that hold game profiles, each on a place of its
-  // own: texts 6 to 12 of docs/design/one-profile.md, as approved. device is
-  // the device's name as the window shows it, def the default profile's.
-  // No text names a device by itself.
-  function ownLine(device) {
-    return device + " \u00b7 Uses this profile's settings";
+  // own: texts 6 to 12 of docs/design/one-profile.md, as approved. id is
+  // the device's id, named by the name it has now (names); def is the
+  // default profile's name. No text names a device by itself.
+  function ownLine(id) {
+    return names.bare(id) + " \u00b7 Uses this profile's settings";
   }
 
-  function ownHelp(device) {
-    return "This profile is stored on the " + device + ". The " + device + " switches to it when the profile is active.";
+  function ownHelp(id) {
+    return "This profile is stored on " + names.inSentence(id) + ". " + names.atStart(id) + " switches to it when the profile is active.";
   }
 
-  function defaultHelp(device, def) {
-    return "This profile isn't stored on the " + device + ", so the " + device + " stays on " + def + ".";
+  function defaultHelp(id, def) {
+    return "This profile isn't stored on " + names.inSentence(id) + ", so " + names.inSentence(id) + " stays on " + def + ".";
   }
 
   // helpMark is the small "?" behind a row; the row's text carries the
@@ -115,28 +134,28 @@
     }
   }
 
-  function defaultLine(device, def) {
-    return device + " \u00b7 Uses " + def + "'s settings";
+  function defaultLine(id, def) {
+    return names.bare(id) + " \u00b7 Uses " + def + "'s settings";
   }
 
   function inUseLine(n, max) {
     return n + " of " + max + " profiles in use";
   }
 
-  function takeOffText(device) {
-    return "Take off the " + device;
+  function takeOffText(id) {
+    return "Take off " + names.inSentence(id);
   }
 
-  function putOnText(device) {
-    return "Put on the " + device;
+  function putOnText(id) {
+    return "Put on " + names.inSentence(id);
   }
 
-  function fullLine(device, max) {
-    return "The " + device + " holds " + max + " profiles and all " + max + " are in use. Take another game profile off the " + device + " first.";
+  function fullLine(id, max) {
+    return names.atStart(id) + " holds " + max + " profiles and all " + max + " are in use. Take another game profile off " + names.inSentence(id) + " first.";
   }
 
-  function takeOffQuestion(name, device, def) {
-    return "Take " + name + " off the " + device + "? Its settings for the " + device + " are kept in Commander. The " + device + " shows " + def + " while " + name + " is active.";
+  function takeOffQuestion(name, id, def) {
+    return "Take " + name + " off " + names.inSentence(id) + "? Its settings for " + names.inSentence(id) + " are kept in Commander. " + names.atStart(id) + " shows " + def + " while " + name + " is active.";
   }
 
   // placesOf are the devices of the gameProfile answer that hold game
@@ -197,26 +216,22 @@
   // "displaypad": its own buttons, the default profile's, or the default
   // profile's while it has none either ("Desktop" in the texts names the
   // default profile, namedDesktop).
-  var padRows = { "own": PAD_OWN, "desktop": PAD_DESKTOP, "desktop-none": PAD_DESKTOP_NONE };
-  var rowHelp = {};
-  rowHelp[PAD_OWN] = PAD_OWN_HELP;
-  rowHelp[PAD_DESKTOP] = PAD_DESKTOP_HELP;
-  rowHelp[PAD_DESKTOP_NONE] = PAD_DESKTOP_HELP;
-  rowHelp[G703_ROW] = G703_HELP;
+  var padRows = { "own": true, "desktop": true, "desktop-none": true };
 
-  // deviceRows are the plain rows under the KB7's: the DisplayPad's, for a
-  // game profile other than the default profile from the gameProfile answer's
-  // "displaypad" and for the default profile its own buttons (it always shows
-  // its own, layout.Pad.ShownFile), and the G703's for every game profile.
-  // listed(id) says whether the sidebar lists the device.
+  // deviceRows are the plain rows under the KB7's, each { id, kind }: the
+  // DisplayPad's, for a game profile other than the default profile from the
+  // gameProfile answer's "displaypad" and for the default profile its own
+  // buttons (it always shows its own, layout.Pad.ShownFile), and the G703's
+  // for every game profile. listed(id) says whether the sidebar lists the
+  // device.
   function deviceRows(res, desktop, listed) {
     var out = [];
     var pad = desktop ? "own" : res && res.displaypad;
     if (listed("displaypad") && padRows.hasOwnProperty(pad)) {
-      out.push(padRows[pad]);
+      out.push({ id: "displaypad", kind: pad });
     }
     if (listed("g703")) {
-      out.push(G703_ROW);
+      out.push({ id: "g703", kind: "g703" });
     }
     return out;
   }
@@ -229,9 +244,15 @@
   }
 
   // defaultQuestion is the question asked before name becomes the default
-  // profile in place of def.
-  function defaultQuestion(name, def) {
-    return "Make " + name + " the default profile? It shows when no game runs, and " + def + " becomes an ordinary game profile.";
+  // profile: the title of the ask dialog.
+  function defaultQuestion(name) {
+    return "Make " + name + " the default profile?";
+  }
+
+  // defaultQuestionMore is what the question says after it, under the
+  // title: def is the default profile that name takes the place of.
+  function defaultQuestionMore(def) {
+    return "It shows when no game runs, and " + def + " becomes an ordinary game profile.";
   }
 
   // canBeDefault says whether the gameProfile answer res, of a page other than
@@ -241,18 +262,18 @@
     return id !== "" && id !== "desktop" && !!res && typeof res.kb7 === "number";
   }
 
-  function backupLine(res, done) {
+  function backupLine(res) {
     var backups = Array.isArray(res.backups) ? res.backups : [];
     if (backups.length === 0) {
       return "";
     }
-    return "Your original file was copied to " + backups.join(", ") + " before " + done + "; Commander does not keep comments.";
+    return "Commander doesn't keep comments, so it copied your original file to " + backups.join(", ") + " first.";
   }
 
   // saveNotes are the lines after a save that went through.
   function saveNotes(res) {
     var lines = ["Saved.", "Commander uses this game profile now."];
-    var b = backupLine(res, "saving");
+    var b = backupLine(res);
     if (b) {
       lines.push(b);
     }
@@ -265,7 +286,7 @@
   // deleteNotes are the lines after a delete that went through.
   function deleteNotes(name, res) {
     var lines = [name + " was deleted."];
-    var b = backupLine(res, "deleting");
+    var b = backupLine(res);
     if (b) {
       lines.push(b);
     }
@@ -278,13 +299,13 @@
   // The texts of deleting and loading, as approved in
   // docs/design/one-profile.md (texts 13 to 17).
   var DELETE_FILES = "Also delete its files from the disk";
-  var DELETE_FILES_HINT = "Without this its files are kept, and New can load it again.";
+  var DELETE_FILES_HINT = "If you leave this off, its files stay on the disk, and you can load the game profile again from New.";
   var LOAD_KEPT = "Load a kept game profile";
   var NO_KEPT = "No kept game profiles.";
 
   // deleteQuestion is the question asked before name is deleted.
   function deleteQuestion(name) {
-    return "Delete " + name + "? It leaves Commander and every device.";
+    return "Delete " + name + "? It's removed from Commander and from every device.";
   }
 
   // keptList is the keptGameProfiles answer as a list of {id, name}.
@@ -314,6 +335,7 @@
     deviceRows: deviceRows,
     namedDesktop: namedDesktop,
     defaultQuestion: defaultQuestion,
+    defaultQuestionMore: defaultQuestionMore,
     canBeDefault: canBeDefault,
     saveNotes: saveNotes,
     deleteNotes: deleteNotes,
@@ -453,9 +475,13 @@
   // The question before a game profile is taken off a device (text 12): a
   // dialog over the page in the look of the delete dialog, with the
   // action's own wording on its first button and Cancel. The focus starts
-  // on Cancel and stays in the dialog; Escape or Cancel closes it without a
-  // change. The focus then goes back to the control that opened it, which
-  // reads "Put on the {device}" once the game profile is taken off.
+  // on Cancel and stays in the dialog; Escape, Cancel or a click on the
+  // backdrop closes it without a change. The focus then goes back to the
+  // control that opened it, which
+  // reads "Put on the {device}" once the game profile is taken off. The
+  // question before a plugin is switched on is the same dialog, with the
+  // sentences after its question under it, in the work dialog's note, and
+  // so are the window's other questions before a change.
   function createAskDialog(el) {
     dialogs += 1;
     var key = "gask-" + dialogs;
@@ -465,6 +491,9 @@
     var question = el("h2", "work-title");
     question.id = key + "-q";
     dlg.setAttribute("aria-labelledby", question.id);
+    var body = el("p", "work-note");
+    body.id = key + "-b";
+    body.hidden = true;
     var row = el("div", "row bacts");
     var goBtn = el("button", "btn primary", "");
     goBtn.type = "button";
@@ -473,30 +502,90 @@
     row.appendChild(goBtn);
     row.appendChild(cancelBtn);
     dlg.appendChild(question);
+    dlg.appendChild(body);
     dlg.appendChild(row);
     document.body.appendChild(dlg);
 
     var ask = null; // {back, onGo} while the dialog is open
 
     // open asks text; goText is the first button's wording. onGo makes the
-    // change; back gets the focus when the dialog closes.
-    function open(text, goText, back, onGo) {
+    // change; back gets the focus when the dialog closes. more, if given, is
+    // what the question says after it, and describes the dialog. danger
+    // gives the first button the look of Delete in the delete dialog, for
+    // an action that destroys.
+    function open(text, goText, back, onGo, more, danger) {
       if (dlg.open) {
         return;
       }
       ask = { back: back, onGo: onGo };
       question.textContent = text;
+      goBtn.className = danger ? "btn danger" : "btn primary";
+      setMore(more);
+      hold(false);
       goBtn.textContent = goText;
       dlg.showModal();
       cancelBtn.focus();
     }
 
+    // setMore puts more under the question, or nothing when it is empty.
+    function setMore(more) {
+      if (Array.isArray(more)) {
+        more = more.filter(Boolean);
+        body.textContent = "";
+        more.forEach(function (line, i) {
+          if (i > 0) {
+            body.appendChild(el("br"));
+          }
+          body.appendChild(document.createTextNode(line));
+        });
+        more = more.length > 0;
+      } else {
+        body.textContent = more || "";
+      }
+      body.hidden = !more;
+      if (more) {
+        dlg.setAttribute("aria-describedby", body.id);
+      } else {
+        dlg.removeAttribute("aria-describedby");
+      }
+    }
+
+    // hold disables the first button while the change cannot be made, as
+    // the page's own buttons are, and makes it usable again after.
+    function hold(off) {
+      if (off) {
+        goBtn.setAttribute("aria-disabled", "true");
+      } else {
+        goBtn.removeAttribute("aria-disabled");
+      }
+    }
+
     cancelBtn.addEventListener("click", function () {
       dlg.close();
     });
+    // A click on the backdrop, outside the dialog's box, is Cancel. A click
+    // on the dialog's own padding lands on it too, so the box is measured;
+    // a press that began inside the box (selecting text) is no such click.
+    function onBackdrop(e) {
+      if (e.target !== dlg) {
+        return false;
+      }
+      var r = dlg.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    }
+    var downOnBackdrop = false;
+    dlg.addEventListener("pointerdown", function (e) {
+      downOnBackdrop = onBackdrop(e);
+    });
+    dlg.addEventListener("click", function (e) {
+      if (downOnBackdrop && onBackdrop(e)) {
+        dlg.close();
+      }
+      downOnBackdrop = false;
+    });
     goBtn.addEventListener("click", function () {
       var a = ask;
-      if (!a) {
+      if (!a || goBtn.getAttribute("aria-disabled") === "true") {
         return;
       }
       ask = { back: a.back, onGo: null };
@@ -522,6 +611,15 @@
     return {
       node: dlg,
       open: open,
+      hold: hold,
+      setMore: setMore,
+      // close closes the dialog without a change, when the question no
+      // longer applies.
+      close: function () {
+        if (dlg.open) {
+          dlg.close();
+        }
+      },
       isOpen: function () {
         return dlg.open;
       }
@@ -537,6 +635,7 @@
 
   function create(api) {
     var el = api.el;
+    names = api.names;
 
     var ed = {
       id: null, // "desktop", the game's id, or "" for a new one; null before the first show
@@ -551,7 +650,6 @@
       keptError: "",
       loading: "", // the id of the kept game profile being loaded
       fullAt: "", // the id of the device whose row says that all its places are in use
-      askingDefault: false, // the question before making this the default profile shows
       making: false, // the call that makes this the default profile runs
       notes: [], // lines after a save or a delete
       barError: "",
@@ -742,6 +840,27 @@
     }
 
     var askDlg = createAskDialog(el);
+    // The page's gen while the question before making this the default
+    // profile is open, -1 otherwise.
+    var defaultAsked = -1;
+    askDlg.node.addEventListener("close", function () {
+      defaultAsked = -1;
+    });
+
+    // followDefaultAsk keeps that question in step with the page, as the box
+    // under the page's buttons was: it goes with the button or the page,
+    // and its first button waits while a save, a delete or the change runs.
+    function followDefaultAsk(ready) {
+      if (defaultAsked < 0) {
+        return;
+      }
+      if (defaultAsked !== ed.gen || !ready || defaultBtn.hidden) {
+        askDlg.close();
+        return;
+      }
+      askDlg.hold(!!(ed.saving || ed.deleting || ed.making));
+    }
+
     // The other devices: plain rows in the same style, the device's
     // name and then what it does.
     var otherRows = el("div", "gdevices");
@@ -760,34 +879,12 @@
     });
     add(acts, defaultBtn, deleteBtn);
 
-    // The question before making this the default profile: the window's
-    // question, whose first button repeats the action.
-    var defaultAsk = el("div", "banner ask");
-    defaultAsk.setAttribute("role", "group");
-    defaultAsk.setAttribute("aria-label", MAKE_DEFAULT);
-    defaultAsk.hidden = true;
-    var defaultAskText = el("p", "");
-    defaultAskText.setAttribute("role", "alert");
-    var defaultAskRow = el("div", "row");
-    var defaultAskGo = btn(MAKE_DEFAULT, "btn primary", function () {
-      doDefault();
-    });
-    var defaultAskCancel = btn("Cancel", "btn", function () {
-      if (!ed.making) {
-        ed.askingDefault = false;
-        draw();
-        defaultBtn.focus();
-      }
-    });
-    add(defaultAskRow, defaultAskGo, defaultAskCancel);
-    add(defaultAsk, defaultAskText, defaultAskRow);
-
     // The question before Delete: the dialog over the page.
     var deleteDlg = createDeleteDialog(el);
     var deleteNote = el("p", "note error");
     deleteNote.hidden = true;
 
-    add(form, nameSec.node, progSec.node, devSec.node, endLine, acts, defaultAsk, deleteNote);
+    add(form, nameSec.node, progSec.node, devSec.node, endLine, acts, deleteNote);
 
     // Load a kept game profile: on the page of New, the game profiles
     // deleted with their files kept, by name. Choosing one puts it back.
@@ -878,14 +975,16 @@
         r.p = p;
         var n = placeOf(ed.draft, p.id);
         var on = typeof n === "number";
-        var text = on ? ownLine(p.name) : defaultLine(p.name, deskName());
-        var at = text.indexOf(" \u00b7 ");
-        setText(r.name, text.slice(0, at));
-        setText(r.what, text.slice(at + 1));
-        setHelp(r.what, r.help, on ? ownHelp(p.name) : defaultHelp(p.name, deskName()));
+        // The line is the device's name, then the dot and what it says; a
+        // name may hold a dot of its own, so it is cut at the name's length.
+        var text = on ? ownLine(p.id) : defaultLine(p.id, deskName());
+        var name = names.bare(p.id);
+        setText(r.name, name);
+        setText(r.what, text.slice(name.length + 1));
+        setHelp(r.what, r.help, on ? ownHelp(p.id) : defaultHelp(p.id, deskName()));
         setText(r.count, inUseLine(inUse(p, on), p.max));
-        r.row.setAttribute("aria-label", p.name);
-        var act = on ? takeOffText(p.name) : putOnText(p.name);
+        r.row.setAttribute("aria-label", name);
+        var act = on ? takeOffText(p.id) : putOnText(p.id);
         if (r.act.textContent !== act) {
           r.act.textContent = act;
         }
@@ -896,7 +995,7 @@
           r.act.removeAttribute("aria-disabled");
         }
         r.edit.hidden = p.id !== "kb7" || !on || ed.id === "" || !made(n);
-        setText(r.full, choose && !on && ed.fullAt === p.id ? fullLine(p.name, p.max) : "");
+        setText(r.full, choose && !on && ed.fullAt === p.id ? fullLine(p.id, p.max) : "");
         return r.node;
       });
       var shape = list.map(function (p) {
@@ -936,7 +1035,7 @@
         return;
       }
       var p = r.p;
-      askDlg.open(takeOffQuestion(savedName(), p.name, deskName()), takeOffText(p.name), r.act, function () {
+      askDlg.open(takeOffQuestion(savedName(), p.id, deskName()), takeOffText(p.id), r.act, function () {
         if (ed.draft) {
           setPlace(ed.draft, p.id, null);
           changed();
@@ -950,18 +1049,20 @@
       var listed = typeof api.listed === "function" ? api.listed : function () {
         return false;
       };
+      // The default profile's name, for "Desktop" in the texts.
+      var def = namedDesktop("Desktop", deskName());
       var rows = deviceRows(ed.saved, ed.desktop, listed).map(function (row) {
-        return { text: namedDesktop(row, deskName()), help: namedDesktop(rowHelp[row] || "", deskName()) };
+        return { name: names.bare(row.id), text: rowText(row, def), help: rowHelp(row, def) };
       });
       devSec.node.hidden = holders === 0 && rows.length === 0;
       var shape = JSON.stringify(rows);
       if (shape !== otherShape) {
         otherShape = shape;
         otherRows.replaceChildren.apply(otherRows, rows.map(function (r) {
-          var at = r.text.indexOf(" \u00b7 ");
+          // The line is the device's name, then the dot and what it says.
           var row = el("div", "row gdevice");
-          row.appendChild(el("span", "gdevice-name", r.text.slice(0, at)));
-          var what = el("span", "gdevice-what", r.text.slice(at + 1));
+          row.appendChild(el("span", "gdevice-name", r.name));
+          var what = el("span", "gdevice-what", r.text.slice(r.name.length + 1));
           row.appendChild(what);
           if (r.help) {
             var mark = helpMark();
@@ -1070,17 +1171,15 @@
         // Only a game profile on the KB7 can be the default profile; off it,
         // the row above offers to put it on.
         defaultBtn.hidden = !canBeDefault(ed.saved, ed.id) || typeof ed.draft.kb7 !== "number";
+        // Busy while the change it asked for runs, as the question's button
+        // was.
         if (ed.making) {
+          defaultBtn.setAttribute("aria-busy", "true");
           defaultBtn.setAttribute("aria-disabled", "true");
-          defaultAskGo.setAttribute("aria-busy", "true");
-          defaultAskGo.setAttribute("aria-disabled", "true");
         } else {
+          defaultBtn.removeAttribute("aria-busy");
           defaultBtn.removeAttribute("aria-disabled");
-          defaultAskGo.removeAttribute("aria-busy");
-          defaultAskGo.removeAttribute("aria-disabled");
         }
-        defaultAsk.hidden = !ed.askingDefault || defaultBtn.hidden;
-        setText(defaultAskText, defaultQuestion(savedName(), deskName()));
         deleteBtn.hidden = ed.desktop || ed.id === "";
         acts.hidden = defaultBtn.hidden && deleteBtn.hidden;
         if (ed.deleting) {
@@ -1090,6 +1189,7 @@
         }
         setText(deleteNote, ed.deleteNote);
       }
+      followDefaultAsk(ready);
       drawKept();
       drawBar();
       var dirty = isDirty();
@@ -1211,7 +1311,6 @@
       ed.barError = "";
       ed.fieldErrors = {};
       ed.changed = false;
-      ed.askingDefault = false;
       ed.fullAt = "";
       ed.deleteNote = "";
       ed.pickError = "";
@@ -1329,7 +1428,6 @@
       }
       ed.draft = draftOf(ed.saved);
       ed.changed = false;
-      ed.askingDefault = false;
       changed();
     }
 
@@ -1415,20 +1513,29 @@
       if (ed.saving || ed.deleting || ed.making || !ed.saved) {
         return;
       }
-      ed.askingDefault = false;
       ed.deleteNote = "";
       draw();
       deleteDlg.open(savedName(), deleteBtn, doDelete);
     }
 
+    // askDefault asks in the ask dialog before this game profile becomes the
+    // default profile; its first button repeats the action.
     function askDefault() {
       if (ed.saving || ed.deleting || ed.making) {
         return;
       }
-      ed.askingDefault = true;
       ed.barError = "";
       draw();
-      defaultAskCancel.focus();
+      var gen = ed.gen;
+      askDlg.open(defaultQuestion(savedName()), MAKE_DEFAULT, defaultBtn, function () {
+        // Only for the game profile it was asked for.
+        if (gen === ed.gen) {
+          doDefault();
+        }
+      }, defaultQuestionMore(deskName()));
+      if (askDlg.isOpen()) {
+        defaultAsked = gen;
+      }
     }
 
     // doDefault makes this game profile the default profile: after a save of what
@@ -1449,7 +1556,6 @@
         }
         if (!ok) {
           ed.making = false;
-          ed.askingDefault = false;
           draw();
           return null;
         }
@@ -1460,7 +1566,6 @@
             return;
           }
           res = res && typeof res === "object" ? res : {};
-          ed.askingDefault = false;
           if (res.ok) {
             draw();
             if (api.onSaved) {
@@ -1477,7 +1582,6 @@
       }).then(null, function (err) {
         ed.making = false;
         if (gen === ed.gen) {
-          ed.askingDefault = false;
           ed.barError = api.plainError("Could not save", err);
           draw();
         }
@@ -1542,9 +1646,16 @@
       refresh: refresh,
       dirty: isDirty,
       save: save,
-      discard: discard
+      discard: discard,
+      // leave closes the question before making this the default profile
+      // once the page no longer shows.
+      leave: function () {
+        if (defaultAsked >= 0) {
+          askDlg.close();
+        }
+      }
     };
   }
 
-  window.CommanderGames = { create: create, logic: logic, deleteDialog: createDeleteDialog };
+  window.CommanderGames = { create: create, logic: logic, deleteDialog: createDeleteDialog, askDialog: createAskDialog };
 })();

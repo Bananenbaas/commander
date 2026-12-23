@@ -164,7 +164,7 @@ How lighting is edited: **simple first, the layers behind "Advanced"**
   stop (held keys, stored lighting). In a process of its own, a failing or
   closed window never touches the keyboard. The window process ends when
   its window is closed or when Commander quits.
-- Tray items that are settings (Start with Windows, Check for updates) also
+- Tray items that are settings (Start with Windows, Check for updates automatically) also
   appear on the window's Settings page; both stay in step.
 - When the WebView2 runtime is missing, Open Commander shows a message box
   that says so and links Microsoft's download page; the tray keeps working.
@@ -192,13 +192,14 @@ How lighting is edited: **simple first, the layers behind "Advanced"**
 - **Title bar**: the helmet, the name, and what runs now ("Running · Star
   Citizen", or what is wrong, with the red state the tray icon shows today).
 - **Sidebar**: game profiles (Desktop first, marked default; the active one
-  marked), devices (connected in green, known but absent in the site's warm
-  orange, kept with their settings), Commander's Settings and Updates.
+  marked), devices (a mark before each name, no words beside it: see
+  `window-redesign.md`, "The sidebar, step 1"), Commander's Settings and
+  Updates.
 - **Device page**: name and a one-line description of what it can do, the
   device's profiles as cut-corner chips (the KB7 shows its slot number), and a
   tab per capability the device has. The KB7 has Buttons, Lighting, Mixer,
-  Profile, Screen and Defaults. The Logitech G703, the second device (built
-  2026-12-01, design in `g703.md`), has Buttons, Pointer and Defaults and no
+  Profile, Screen and Advanced. The Logitech G703, the second device (built
+  2026-12-01, design in `g703.md`), has Buttons, Sensitivity and Advanced and no
   chips: Commander shows the one onboard profile in use. Its line under the
   heading reads "Logitech G703 LIGHTSPEED · wireless mouse · battery 100%".
   The G703 is in the sidebar once it answered in this run or the
@@ -246,13 +247,13 @@ Switching rules (settled in the implementation, approved with this document):
   - Title.
   - Look: Commander style (a color from a palette or any color, and a
     symbol) or Custom picture (a PNG). The grid redraws as the user types.
-  - **When tapped**: a numbered list of steps: press keys, wait, start a
+  - **When pressed**: a numbered list of steps: press keys, wait, start a
     program, open a website, file or folder. **Record keys** records a key
     combination or a sequence with its pauses; **Add step** adds one by hand.
     Steps can be reordered and removed. Keys are shown as key caps, never as
     codes.
-  - Options: Hold while touched (the `hold` mode), Hold to confirm (the
-    `confirm` duration), and the lighting state the button flips, if any.
+  - Options: Hold while pressed (the `hold` mode), Hold to confirm (the
+    `confirm` duration), and the status light the button flips, if any.
   - Save, Delete.
 
 ### KB7, Lighting tab
@@ -263,7 +264,7 @@ Switching rules (settled in the implementation, approved with this document):
   - Base effect as cards: One color, Wave, Breathing, Off; with its colors
     and speed.
   - Extras with a tick: Ripple when a key is pressed; Highlight keys (pick
-    keys on the picture, one color); Key states (each a name, the key that
+    keys on the picture, one color); Status lights (each a name, the key that
     flips it, the keys it lights, a color).
 - **Advanced** opens the full layer stack: a list of layers, top first, with
   on/off and drag to reorder; the selected layer's settings drawn from its
@@ -286,7 +287,7 @@ The profile's name on the keyboard, its slot (1 to 5), which game profiles
 use it, Duplicate (into a free slot) and Delete (refused while a game profile
 uses it, naming which).
 
-### KB7, Defaults tab
+### KB7, Advanced tab
 
 The keyboard defaults, the keyboard as it was before using Commander: when
 they were saved and their kind, Restore keyboard defaults (behind a
@@ -428,24 +429,27 @@ the KB7`.
   for (a save in the window, the tray's Save to the KB7 or Try again)
   fails after the configuration loaded, the state's `keyboard.saveFails`
   grows and `keyboard.owed` is set, and the dialog turns into
-  `Could not save to the KB7. The KB7 did not answer. Your changes are
-  saved in Commander and will be written when the KB7 answers.` with
+  `Could not save to the KB7. The KB7 isn't responding. Your changes are
+  kept in Commander and go to the KB7 when it responds again.` with
   **Try again** and **Close**, the focus on Try again. The middle sentence
-  is for a keyboard that timed out, was disconnected or was not found
-  (`keyboard.noAnswer`); for any other error it is the error in plain
-  words (`keyboard.saveError` without the call names). The device's name
+  is for a keyboard that timed out or was disconnected
+  (`keyboard.noAnswer`); for any other error it is the reason Commander
+  gives (`keyboard.saveError` without the call names): `The KB7 isn't
+  connected.` for no KB7, `More than one KB7 is connected. Unplug all but
+  one.` for more than one (both `keyboard.notConnected`, which shows no
+  advice line under the text), else the error in plain words. The device's name
   in these texts is the KB7's entry among the state's devices. Try again
   makes the `saveToKB7` call, the request of the tray's Save to the KB7,
   and the dialog waits again; Close, or Escape, lets go of the window,
   also while the KB7 is still away after the save. A try Commander makes
   by itself shows the dialog as any work and does not turn it into this
   end. Until the save is on the KB7, its page shows the notice
-  `Not on the KB7 yet. Commander writes it as soon as the KB7 answers.`
+  `Not sent to the KB7 yet. It goes there when the KB7 responds again.`
   with **Try again**, in the bar of the notice of a changed keyboard,
   which wins when both apply. How Commander tries again is in
   `internal/supervisor` (`retryOwed`).
 - **It follows the state.** The dialog is up while the phase of the state
-  is `applying`, whoever started the work: a save, the Defaults tab, the
+  is `applying`, whoever started the work: a save, the Advanced tab, the
   notice, or the tray menu while the window is open. A window opened during
   the work shows it too.
 - **And the reload.** A save that the KB7 takes without an upload has
@@ -455,7 +459,7 @@ the KB7`.
   `reloading`: the supervisor sets `State.Reloading` when a reload stops a
   loop that had the keyboard in use on a profile, and ends it with the
   loop's first status that says more than that it looks for the keyboard
-  (in use, not answering, or left to Swarm II), with any other phase, or
+  (in use, not responding, or left to Swarm II), with any other phase, or
   after 15 s, when the keyboard was unplugged or switched off meanwhile.
   It does not come at the start, after switching the KB7 on, for a reload
   while the keyboard is not connected, at rest or while the KB7 is not
@@ -482,7 +486,7 @@ the KB7`.
   corner of the buttons; the dialog has the cut corner too. The fade of the
   dialog and the movement of the bar are left out for a user who asked
   Windows for less motion.
-- **What the tabs still say.** The Defaults tab has no line "Working on the
+- **What the tabs still say.** The Advanced tab has no line "Working on the
   KB7" any more: it would repeat the heading of the dialog. The Buttons,
   Lighting and Profile tabs keep their line after a save that goes on the
   keyboard ("Putting the buttons on the KB7"), which shows before the

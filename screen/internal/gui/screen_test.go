@@ -14,11 +14,14 @@ func TestScreenTabTexts(t *testing.T) {
 	for _, want := range []string{
 		`"Screen timeout"`,
 		`n === 1 ? "1 minute" : n + " minutes"`,
-		`"The KB7 turns its screen off when it has not been touched for this long. This applies to all profiles."`,
-		`var SAVING = "Saving to the KB7";`,
-		`var READ_FAILED = "Could not read the screen settings of the KB7.";`,
-		`var WRITE_FAILED = "Saved. Could not save to the KB7: it did not answer. Commander tries again when the KB7 is connected again.";`,
-		`var NOT_CONNECTED = "Saved. It goes to the KB7 when it is connected.";`,
+		// The texts name the KB7 by the name it has now (docs/UI-TEXT.md,
+		// "A device's name in a text").
+		`return names.inSentence("kb7");`,
+		`return names.atStart("kb7") + " turns its screen off when it has not been touched for this long. This applies to all profiles.";`,
+		`return "Saving to " + the();`,
+		`return "Could not read the screen settings of " + the() + ".";`,
+		`return "Saved. It goes to " + the() + " when you unplug " + the() + " and plug it back in.";`,
+		`return "Saved. It goes to " + the() + " when it is connected.";`,
 		`var MAX = 30;`,
 	} {
 		if !strings.Contains(js, want) {
@@ -32,15 +35,15 @@ func TestScreenTabTexts(t *testing.T) {
 	}
 }
 
-// TestScreenTabIsWired keeps the Screen tab between Profile and Defaults, its
+// TestScreenTabIsWired keeps the Screen tab between Profile and Advanced, its
 // save on its own call and its Save in the window's save bar.
 func TestScreenTabIsWired(t *testing.T) {
 	app := page(t, "app.js")
 	profile := strings.Index(app, `{ id: "profile", label: "Profile" },`)
 	screen := strings.Index(app, `{ id: "screen", label: "Screen" },`)
-	defaults := strings.Index(app, `{ id: "defaults", label: "Defaults" }`)
+	defaults := strings.Index(app, "    ADVANCED")
 	if profile < 0 || screen < 0 || defaults < 0 || !(profile < screen && screen < defaults) {
-		t.Errorf("app.js does not put the Screen tab between Profile and Defaults")
+		t.Errorf("app.js does not put the Screen tab between Profile and Advanced")
 	}
 	for _, want := range []string{
 		"screenEd = window.CommanderScreen.create({",

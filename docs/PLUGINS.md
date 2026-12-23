@@ -4,7 +4,7 @@ A plugin is a program that Commander starts and talks to over its standard
 input and output. It gives values that buttons of the DisplayPad show, is
 told when such a button is pressed, carries out actions that a button's
 "Plugin action" step asks for (on the KB7 and the DisplayPad), and
-switches signals that lighting states follow. It never talks to a device:
+switches signals that status lights follow. It never talks to a device:
 Commander draws, lights and sends everything itself, with its own
 hardware rules. The KB7 shows no plugin values for now (see Buttons
 below).
@@ -47,15 +47,67 @@ also after following links. Commander starts it:
   plugin is off until then, and the first time Commander asks: "Switch on
   the plugin "<name>"? It is a program that runs on this PC with your
   rights, started by Commander. Only switch on plugins you trust." The
-  answer is kept, so it is asked once per plugin.
+  answer is kept with Commander's own settings, not in the configuration
+  folder, together with a fingerprint of every file in the plugin's
+  folder, and on Windows sealed for the Windows user who gave it. A yes
+  in a configuration folder copied from someone else therefore counts for
+  nothing (see below for the one exception when upgrading);
+- only while its files are the files the user said yes to. Before every
+  start Commander fingerprints the plugin's folder again; when any file
+  was added, changed or removed since, the plugin is not started and is
+  off until the user switches it on again, which asks again. Until then
+  its status in Settings reads "Off. The plugin's files changed since you
+  switched it on. Switch it on again if you trust the new files." This
+  stays after Commander restarts, as the yes is kept and the check before
+  the start refuses the files again; switching the plugin off makes it
+  plain Off.
 
-`plugins/settings.toml` is Commander's own file:
+The fingerprint covers every file in the plugin's folder and its
+subfolders, `plugin.toml` included, except:
+
+- a folder named `data` directly in the plugin's folder (in any letter
+  case). This is the one place where a plugin may write while it runs,
+  such as a cache or its state. Keep no code there: Commander does not
+  check it, and a `program` in `plugin.toml` that lies in this folder is
+  refused, so the plugin does not start (its arguments may still name
+  files there). Writing anywhere else in the plugin's folder, such as a
+  Python `__pycache__` folder, makes the plugin ask again at its next
+  start;
+- `desktop.ini` and `Thumbs.db`, which Windows Explorer makes.
+
+A plugin folder that holds a link or a junction, more than 10000 files or
+more than 256 MiB cannot be fingerprinted, and the plugin does not start.
+While Commander fingerprints a plugin just before starting it, on Windows
+its files cannot be changed, renamed or removed.
+
+`plugins/settings.toml` is Commander's own file. It says only which
+plugins are switched on; it allows nothing by itself:
 
 ```toml
 [plugin.star-citizen]
 on = true
-asked = true
 ```
+
+Older versions of Commander kept the yes in this file as `asked = true`.
+When Commander is updated from such a version, it takes each such yes
+over once at its first start, with the files the plugin has at that
+moment, and takes `asked` out of the file. It knows it was updated when
+its own settings file exists but lacks the mark
+`plugin_consent_taken_over`, which every settings file of a newer version
+carries. A new installation, or one whose own settings file is gone,
+takes nothing over: those plugins ask. After that, `asked` in this file
+counts for nothing.
+
+What this cannot tell apart:
+
+- Taking `plugin_consent_taken_over` out of Commander's own settings by
+  hand, or a save by an older version of Commander, which drops it, makes
+  the next start take over again.
+- A portable Commander keeps its own settings inside its folder. Such a
+  folder made by an older version and copied whole from someone else
+  brings that person's yes along once.
+- An older version that never wrote its own settings file leaves nothing
+  to show the update, so its plugins ask once.
 
 ## The conversation
 
@@ -133,7 +185,8 @@ the plugin.
 
 Anything else that is a JSON object is an unknown message: it is logged
 once and ignored. A line that is not a JSON object stops the plugin (see
-below). Write to standard error freely: its lines go to Commander's log.
+below). Standard error lines go to Commander's log, up to 100 lines in each
+10 seconds; more are dropped, and one line in the log says how many.
 
 **Limits.** A plugin may send up to 100 `log` messages in each 10 seconds;
 the rest of that window is dropped, with one line in Commander's log saying
@@ -156,7 +209,7 @@ off.". Such a button needs no step: a press only tells the plugin.
 A key's picture is sent again only when it changed, at most 4 times a
 second per key (a key's picture takes about 15 ms).
 
-The files of `displaypad\` keep this per button as `plugin`,
+The files of `devices\displaypad\profiles\` keep this per button as `plugin`,
 `plugin_value` and `plugin_text`.
 
 The KB7 shows no plugin values for now. The KB7 takes a picture only
@@ -173,9 +226,9 @@ in a layout file it is `plugin <plugin> <action>`. It is sent to the plugin
 when the step runs, without waiting for the plugin; a plugin that does not
 run gets nothing.
 
-**Lighting.** A signal is a lighting state named `<plugin>.<signal>`, such
-as `star-citizen.shields_low`: a state layer of that name lights its keys
-while the signal is on. Such a state follows the plugin only: its start
+**Lighting.** A signal is a status light named `<plugin>.<signal>`, such
+as `star-citizen.shields_low`: a status light of that name lights its keys
+while the signal is on. Such a status light follows the plugin only: its start
 value, a toggle key and a screen button do not change it. While the plugin
 is off or stopped its signals are off. In the lighting editor the signals
 are listed under each plugin's name.
@@ -188,9 +241,16 @@ logged, and started again after 5 s, at most 3 times in 5 minutes. After
 that it stays stopped until the user switches it off and on. Its values
 and signals are gone while it does not run.
 
-Settings shows the status: Running, Stopped, Off, or "Could not start: the
-reason is in the log." when it never got as far as its hello (a program
-that is missing or exits at once).
+Settings shows the status: Running, Stopped, Off, "Could not start." with
+the reason when it never got as far as its hello and Commander knows the
+cause ("The plugin's program file is missing.", "Commander can't read the
+plugin's plugin.toml file.", "Windows won't let Commander run the plugin's
+program.", "The plugin's program quit before it finished starting.", "The
+plugin is made for another version of Commander.", "The plugin's program
+sent a message Commander can't read."), "Could not start. The reason is in
+the log." for any other cause, or "Off. The plugin's files changed
+since you switched it on. Switch it on again if you trust the new files."
+when its files are not the files the user said yes to.
 
 Commander drops messages to a plugin that does not read its input once 64
 are waiting, with one line in the log.

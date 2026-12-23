@@ -22,7 +22,7 @@ Ready-built executables are on the
 |---|---|
 | `Commander-Setup-<version>.exe` | the installer of Commander (see "Installed, portable or bare" below) |
 | `Commander-Portable-<version>.zip` | Commander without an install: `commander.exe` with an empty `config` folder next to it |
-| `commander-windows-amd64.exe` | Commander, the tray program (see below), as a bare exe; installed and portable Commanders update from this file |
+| `commander-windows-amd64.exe` | Commander, the system tray program (see below), as a bare exe; installed and portable Commanders update from this file |
 | `commander-devicetest.exe` | the device test, to help add a device |
 | `commander-writetest.exe` | the guided write test, for an Elgato Stream Deck XL |
 | `kb7screen-cli.zip` | the command line: `kb7screen-windows-amd64.exe` for Windows, `kb7screen-linux-amd64` for Linux (not yet run on a keyboard) and the license texts |
@@ -42,7 +42,7 @@ To build them yourself, see Build below.
 
 ## Commander
 
-Commander is a small program for the Windows notification area that keeps
+Commander is a small program for the Windows system tray that keeps
 `kb7screen run` going for you. It shows a helmet icon, replaces the hidden
 `run`, and lets you reload the configuration, save to the KB7, and quit
 cleanly from a menu, without a terminal or Task Manager.
@@ -72,7 +72,7 @@ with nothing set up, and the window fills it.
   administrator rights, in `%LOCALAPPDATA%\Programs\Commander`, with a Start
   menu shortcut and an entry in Windows' apps list. The installer asks for
   the configuration folder (it offers the one in your settings when there is
-  one), Start with Windows and Check for updates. Uninstalling removes the
+  one), Start with Windows and Check for updates automatically. Uninstalling removes the
   program, its shortcut and Start with Windows when that starts the
   installed program; it asks before it deletes the
   configuration folder, and deletes Commander's own settings and logs only
@@ -96,7 +96,7 @@ commander.exe --setup "D:\path\to\config-folder" --start-with-windows on --check
 ```
 
 The folder must be a full path. Commander creates it when it is missing,
-saves it in the settings, sets Start with Windows and Check for updates
+saves it in the settings, sets Start with Windows and Check for updates automatically
 (each of these two switches is optional), writes
 what it did to the log and exits without starting Commander. It returns 1
 when something failed.
@@ -115,23 +115,23 @@ Right-click the icon for the menu:
   dialog closes by itself then. While the window is open, the balloons of
   a save or a reload that worked are left out: the window shows them
   itself. A balloon about something that went wrong always shows.
-  A save that does not reach the KB7 (it did not answer, for example
+  A save that does not reach the KB7 (the KB7 isn't responding, for example
   because its own menu was open) stays in the dialog instead: "Could not
-  save to the KB7. The KB7 did not answer. Your changes are saved in
-  Commander and will be written when the KB7 answers.", with **Try again**
+  save to the KB7. The KB7 isn't responding. Your changes are kept in
+  Commander and go to the KB7 when it responds again.", with **Try again**
   and **Close**. Commander then writes the save by itself as soon as the
-  KB7 answers again: the first time it is back, and when that fails too,
+  KB7 responds again: the first time it is back, and when that fails too,
   again at the earliest 1, 5 and then every 15 minutes after the last try.
-  Until then the KB7's page says "Not on the KB7 yet. Commander writes it
-  as soon as the KB7 answers." with **Try again**. Commander remembers
-  this across a restart (`defaults/owed` in the configuration folder) and
+  Until then the KB7's page says "Not sent to the KB7 yet. It goes there
+  when the KB7 responds again." with **Try again**. Commander remembers
+  this across a restart (`devices/kb7/defaults/owed` in the configuration folder) and
   forgets it when it stops using the KB7.
 - **Restore Commander settings**: shown only while Commander is not using
-  the KB7 (see "The Defaults tab" below). Your buttons, names, lighting and
+  the KB7 (see "The Advanced tab" below). Your buttons, names, lighting and
   every picture go to the KB7 again, and Commander uses it again.
 - **Start with Windows**: ticked, Commander starts when you sign in, on the
   folder it uses now.
-- **Check for updates**: ticked, Commander looks for a newer release about a
+- **Check for updates automatically**: ticked, Commander looks for a newer release about a
   minute after it starts and once a day after that. The installer asks
   about it, with the box ticked; a Commander not installed by the Setup has
   it off until you tick it. A check that fails is only written to the log.
@@ -147,8 +147,12 @@ Right-click the icon for the menu:
 
 The tooltip reads "Commander:" followed by the state. A red dot on the
 icon means no configuration is running: the start failed, for example after a
-typing mistake in a file, or the loop ended with an error. The tooltip and a
-balloon say what is wrong; fix the file and choose Reload. A reload that fails
+typing mistake in a file, or the loop ended with an error. The tooltip says
+"KB7 error" and a balloon says what is wrong; fix the file. Once the files load again, Commander reloads the configuration
+by itself within a few seconds, after the files have stayed unchanged for 2 s.
+Choose Reload configuration in the system tray menu when the fix is not in a
+TOML file (for example a missing picture put back), or when Commander was not
+using the KB7 when the folder failed. A reload that fails
 while a configuration is running shows only a balloon, and the old
 configuration keeps running.
 
@@ -166,8 +170,8 @@ release page, and only Yes installs. It then downloads
 `commander-windows-amd64.exe`, checks it against the release's
 `SHA256SUMS.txt`, puts it in place of the running file (keeping the old one as
 `<name>.exe.old` next to it), stops cleanly and starts the new version on the
-same folder, which shows a balloon "Commander updated to v..." and removes the
-`.old` file. If anything fails before the stop, the running Commander carries
+same folder, which shows a balloon "Commander updated to v...", says so on the
+Updates page of the window and removes the `.old` file. If anything fails before the stop, the running Commander carries
 on and a balloon says why. Commander must be in a folder you can write to; in
 `Program Files` the update stops and asks you to move it. If a new version
 does not start properly, rename `<name>.exe.old` back to `<name>.exe`. The
@@ -189,10 +193,10 @@ is one (see "The G703" below) and Commander's own pages. The top of the window s
   title (dragged to its place on the preview, its size and its font), look
   (color, symbol or your own picture), steps (press keys, wait,
   start a program, open a website, file or folder) and options. The Lighting
-  tab edits the profile's lighting (below). The Mixer, Profile and Defaults
+  tab edits the profile's lighting (below). The Mixer, Profile and Advanced
   tabs are described below.
 - **G703**: the Logitech G703 LIGHTSPEED mouse, with the tabs Buttons,
-  Pointer and Defaults (below).
+  Sensitivity and Advanced (below).
 - **Desktop and each game**: a game profile page, edited and saved like the
   others (below).
 - **Settings**: Start with Windows, Check for updates automatically, the theme
@@ -214,27 +218,27 @@ never written. Files are written to a temporary file and renamed, so a crash
 does not leave half a file. Commander writes the files it saves in its own
 form: they start with a line saying so, and comments, formatting and key
 order are not kept. When a file holds any of that (comments, for example), the old file is first
-copied to `backup/` in the configuration folder (for example
-`backup/kb7-sc-20261122-221530.toml`, or `backup/games-sc-....toml` for
-`games/sc.toml`). Pictures and symbols you pick (symbols are PNG files) are
-copied into `pictures/` and `symbols/` in the folder. The window looks at the folder every two seconds: a file changed, added
+copied to `backup/changed/` in the configuration folder (for example
+`backup/changed/profiles-sc-20261122-221530.toml` for `profiles/sc.toml`, or
+`backup/changed/devices-kb7-profiles-sc-....toml` for its KB7 file). Pictures and symbols you pick (symbols are PNG files) are
+copied into `media/pictures/` and `media/symbols/` in the folder. The window looks at the folder every two seconds: a file changed, added
 or removed outside Commander shows by itself. If that happens to what you are
 editing, your edits stay and the tab says so; Save then replaces that change
 and Discard loads it. After a save Commander reloads the configuration
-(steps, modes, confirmation, states) or applies it to the keyboard (buttons
+(steps, modes, confirmation, status lights) or applies it to the keyboard (buttons
 added, removed or moved, or a title, label, color, symbol or picture
 changed).
 
 **The Lighting tab.** It shows the profile's lighting on a picture of the
 keyboard, drawn by the same lighting engine that lights the keyboard, with
 the same simulated key presses as `kb7screen light-preview` (W, then Space,
-then every state flipped), looped. A profile without `[light]` says "Not set:
+then every status light flipped), looped. A profile without `[light]` says "Not set:
 the keyboard shows its own lighting"; **Set lighting** starts one and **Remove
 lighting** goes back to that.
 
 The simple view covers a base effect (One color, Wave or Breathing, or Off), an
 optional ripple when a key is pressed, keys in one color (Highlight keys,
-picked on the picture) and Key states: a name, the key or keys that flip it
+picked on the picture) and Status lights: a name, the key or keys that flip it
 (recorded like a button's keys), the keys it lights and a color. Wave and
 Breathing have a speed slider (Breathing from slow, 10 s a breath, to fast,
 1 s). Lighting the simple view cannot show (another order, other effects, an
@@ -273,7 +277,7 @@ default profile's name), how many of the KB7's places are in use ("3 of 5
 profiles in use"), and has **Take off the KB7** or **Put on the KB7**. Take
 off asks first ("Take Elite off the KB7? Its settings for the KB7 are kept in
 Commander. The KB7 shows Desktop while Elite is active.", **Take off the
-KB7** or **Cancel**); its KB7 file stays in `kb7/profiles/`, and while the
+KB7** or **Cancel**); its KB7 file stays in `devices/kb7/profiles/`, and while the
 game profile is active the KB7 shows the default profile. Put on gives it a
 free place: the one it had while that is free, else the lowest free one, with
 its kept KB7 settings, or a copy of the default profile's when it has none.
@@ -285,13 +289,13 @@ Commander then puts the change on the keyboard. **Edit** beside it opens the KB7
 the game profile's place. The default profile is always on the KB7 and has
 no button there. **+ New** in the
 sidebar makes a game profile, and **Delete** on its page removes it. Delete
-asks first in a dialog over the page: "Delete Elite? It leaves Commander and
-every device.", with the box "Also delete its files from the disk" (never
-ticked when the dialog opens) and under it "Without this its files are kept,
-and New can load it again." **Keep** or Escape closes it. Without the box
+asks first in a dialog over the page: "Delete Elite? It's removed from Commander and
+from every device.", with the box "Also delete its files from the disk" (never
+ticked when the dialog opens) and under it "If you leave this off, its files stay on
+the disk, and you can load the game profile again from New." **Keep** or Escape closes it. Without the box
 the game profile's file, its KB7 file and its DisplayPad file move to
-`kept/<name>/` in the configuration folder, which Commander does not load;
-with the box they go to `backup/` as a delete always did (the game file only
+`backup/deleted/<name>/` in the configuration folder, which Commander does not load;
+with the box they go to `backup/changed/` as a delete always did (the game file only
 when it was written by hand). A device that is switched off keeps its file
 where it is. The page of **+ New** has **Load a kept game profile**: the kept
 game profiles by name ("No kept game profiles." when there are none);
@@ -317,10 +321,10 @@ button. A new game profile goes on the KB7 when a place is free, with a copy
 of the default profile's KB7 settings, and its page shows it so before it is
 saved; with no place free it is not on the KB7. The KB7 page's **+** does the
 same. When
-`games/desktop.toml` does not exist yet, the Desktop page shows the profile
+`profiles/desktop.toml` does not exist yet, the Desktop page shows the profile
 Commander uses now, and the first game profile or Desktop save, game profile delete, or KB7
 profile duplicate or delete writes that file so that Desktop stays where it is. A new game's file is
-`games/<name>.toml` (lower case; `-2`, `-3` on a clash); renaming keeps the
+`profiles/<name>.toml` (lower case; `-2`, `-3` on a clash); renaming keeps the
 file. A game profile is saved like the buttons (checked first, backup of a
 hand-written file), and Commander then reloads the configuration.
 
@@ -339,15 +343,15 @@ slot as `kb7-<slot>.toml` named "... copy" (refused when all five slots are in u
 "The KB7 has five profiles and all five are in use."), and **Delete**
 removes it. A profile a game profile uses (Desktop included) cannot be deleted:
 "Desktop and Star Citizen use this profile; choose another profile there
-first." Neither can the last one: "The last profile cannot be deleted." A
+first." Neither can the last one: "The last profile can't be deleted." A
 profile that belongs to a game profile without a program is deleted with
 that game profile, after the same dialog as Delete on a game profile's page:
 its files are kept for **+ New** unless the box is ticked, and then they go
-to `backup/`, so they can be restored. A name
+to `backup/changed/`, so they can be restored. A name
 change, a duplicate and a delete apply the keyboard; a duplicate and a delete
-pin Desktop in `games/desktop.toml` first when it is not there yet.
+pin Desktop in `profiles/desktop.toml` first when it is not there yet.
 
-**The Defaults tab** is the way back to the KB7 as it was before using
+**The Advanced tab** is the way back to the KB7 as it was before using
 Commander. It opens with "Default settings: the KB7 as it was before using
 Commander." The default settings are a copy of the keyboard's tables (the
 five profile names, and per profile the buttons, the widget types and the
@@ -365,22 +369,22 @@ the default settings to the KB7. After that Commander stops using the KB7
 until you restore your Commander settings: it opens the keyboard for
 nothing, so there is no profile switching, no lighting, no mixer page and
 no touch handling. That stays so after a restart of Commander and of the
-computer. The window and the tray say "KB7 on default settings", "KB7 not
+computer. The window and the system tray say "KB7 on default settings", "KB7 not
 in use by Commander" when you chose "Keep the KB7 as it is", or "KB7 on
 factory settings" after a factory reset. You can still edit and save
 meanwhile; the window then says "Saved. It goes to the KB7 when you restore
 your Commander settings." **Restore Commander settings**, on the tab and in
-the tray menu, puts your buttons, names, lighting and every picture on the
+the system tray menu, puts your buttons, names, lighting and every picture on the
 KB7 again, and Commander uses it again. If restoring the default settings
 fails part-way, Commander says at which profile ("Could not restore the
 default settings: ..."), keeps using the KB7, and it can be run again; the
 default settings are written whole each time.
 
 Pictures and backgrounds are not part of the default settings: the keyboard
-gives no way to read them back. **Save the KB7 as it is now as its default
-settings** replaces the default settings after a question (**Save as
-default settings** or **Cancel**); the ones saved before are kept in
-`defaults/replaced-<date>/` in the configuration folder. When the new ones
+gives no way to read them back. **Save as default settings** replaces the
+default settings after a question (**Save as default settings** or
+**Cancel**); the ones saved before are kept in
+`devices/kb7/defaults/replaced-<date>/` in the configuration folder. When the new ones
 cannot be written, the ones saved before stay the default settings.
 
 **Factory reset**, the section at the bottom of the tab, is something else
@@ -389,13 +393,13 @@ than restoring the default settings: it sends the keyboard's own reset, which
 buttons, names, lighting effects, pictures and backgrounds". It is meant
 for a keyboard you hand on: restoring the default settings leaves pictures and
 backgrounds on it. **Factory reset the KB7** asks first:
-"Everything stored on the keyboard is erased, also what other software put
-on it. This cannot be undone." Only **Factory reset** in that question
+"Everything stored on the KB7 is erased, including what other software put
+on it. This can't be undone." Only **Factory reset the KB7** in that question
 sends it; **Cancel** changes nothing. Afterward Commander stops using the
 KB7, as after restoring the default settings, the tab says "The KB7 is on
 factory settings. Commander is not using it.", and **Restore Commander
 settings** puts everything of yours on it again. Swarm II must be
-closed. If the keyboard does not answer after the reset was sent, Commander
+closed. If the KB7 isn't responding after the reset was sent, Commander
 says so and the bar of a changed keyboard comes up. See "Safety" for what
 is known about what the reset erases.
 
@@ -418,10 +422,11 @@ wrote to.
 **The G703.** Commander's second device is the Logitech G703 LIGHTSPEED
 mouse, on Windows only, through its receiver or on its USB cable. It shows
 in the sidebar once Commander has reached it, or when the configuration
-folder holds `g703/`; the sidebar says connected or not connected. The line
+folder holds `devices/g703/`; its mark in the sidebar is a green dot while it is
+connected and a ring while it is not. The line
 under the heading shows the battery ("battery 100%"), except while it
 charges. What the page sets is stored in the mouse itself, in the profile
-it uses, so it works without Commander, also on another computer; nothing
+it uses, so it works without Commander, on any PC; nothing
 of it goes into the configuration folder except the default settings.
 
 - **Buttons**: for Wheel click, Back, Forward and the DPI button, a mouse
@@ -429,19 +434,20 @@ of it goes into the configuration folder except the default settings.
   Win if you like), a DPI function (DPI up, DPI down, Cycle DPI) or
   Nothing. Left click and Right click are shown but cannot be changed. A
   button set to something the page does not know, such as a macro, shows
-  "Set in other software" and keeps it unless you choose something else.
-- **Pointer**: the DPI levels (up to five, from the values the mouse
+  "Set outside Commander" and keeps it unless you choose something else.
+- **Sensitivity**: the DPI levels (up to five, from the values the mouse
   offers), the default DPI and the report rate.
-- **Defaults**: "Default settings: the G703 as it was before using
+- **Advanced**: "Default settings: the G703 as it was before using
   Commander.", when they were saved, and **Restore default settings**,
   which asks first and writes them back. Commander saves them the first
-  time it saves to the G703.
+  time it saves to the G703. When Logitech's LampArray service is installed,
+  its card shows whether it runs and switches it off and on.
 
 Saving the page writes to the mouse at once, with a dialog "Working on the
 G703" while it works, and reads it back; then the page says "Saved to the
-G703. It works without Commander, also on another computer." While G HUB
+G703. It works without Commander, on any PC." While G HUB
 runs it controls the mouse: the page says "G HUB is running and controls
-the G703. Close G HUB to change the G703 here." and nothing can be changed.
+the G703. Close G HUB to use the G703 here." and nothing can be changed.
 If the mouse was changed outside Commander after the page read it, the
 save is refused and the page shows what the mouse holds now.
 
@@ -450,12 +456,12 @@ so they cannot be recorded in a key step; add them with Add step.
 
 The first Save also moves `switch_when_running` out of your layouts into game
 profiles: `switch_when_running = "StarCitizen.exe"` becomes the game
-`StarCitizen` in `games/starcitizen.toml`, and the desktop profile goes to
-`games/desktop.toml` (only when none exists). Each file is written in turn, and
-the original layout is kept in `backup/` when it holds something Commander
+`StarCitizen` in `profiles/starcitizen.toml`, and the desktop profile goes to
+`profiles/desktop.toml` (only when none exists). Each file is written in turn, and
+the original layout is kept in `backup/changed/` when it holds something Commander
 would not keep, such as comments. If a save is interrupted during this, a program's link to
-its profile can be missing until you restore the layout from `backup/`.
-Right after that, the same save moves the layouts into `kb7/profiles/`, one
+its profile can be missing until you restore the layout from `backup/changed/`.
+Right after that, the same save moves the layouts into `devices/kb7/profiles/`, one
 file per game profile (see "The configuration folder").
 
 The window needs the Microsoft Edge WebView2 Runtime. Windows 11 has it; if
@@ -484,7 +490,7 @@ these in `config\commander` instead.
   the DisplayPad and the mouse with how long it took and whether the device
   answered, why the active game profile changed, and retries and timeouts
   with the step where they happened. It writes no raw USB data. The lighting
-  that streams many times a second is left out. Switch it on when something
+  that streams many times a second is left out. Choose it when something
   goes wrong, so the log shows what happened. The change itself is logged
   as "log detail: detailed" or "log detail: normal". `window.log` has no
   detailed lines.
@@ -512,9 +518,9 @@ than 1 MB" below that), counted when Settings opens and after a change.
 Only one program owns the keyboard per user: a second Commander, or a `run`
 while Commander runs, refuses to start. `apply`, `restore`, `defaults` and
 `factory-reset` refuse while Commander or `run` runs; use **Save to the KB7**
-in the menu and the Defaults tab of the window, which do it for you.
+in the menu and the Advanced tab of the window, which do it for you.
 
-Linux has no tray program. There, start `kb7screen run <config>` yourself and
+Linux has no system tray program. There, start `kb7screen run <config>` yourself and
 use `kb7screen stop <config>` and `kb7screen reload <config>` from another
 terminal.
 
@@ -555,7 +561,7 @@ kb7screen <command> [flags] [config-folder]
 |---|---|
 | `kb7screen check` | reports whether Swarm II runs; if not, finds the keyboard and prints its five profile names |
 | `kb7screen read --profile N` | prints the button table of profile N (0 to 4): for each position 0 to 11 the `0x29` entry (modifier, key, kind, slot, label) and the `0x25` type and value |
-| `kb7screen preview <config> [--out DIR]` | writes the rendered pictures as PNG files, exactly as `apply` would send them. Default folder: `<config>/previews`. Touches nothing else |
+| `kb7screen preview <config> [--out DIR]` | writes the rendered pictures as PNG files, exactly as `apply` would send them. Default folder: `<config>/previews`. Touches nothing else, but converts a folder of an earlier version first |
 | `kb7screen apply <config> [--full]` | saves every layout of the folder to the KB7. `--full` sends every picture again; after `defaults` or `factory-reset`, or while Commander is not using the KB7, only `apply --full` puts the layouts on the keyboard, and `apply` without `--full` is refused. Refuses while Commander or `run` runs |
 | `kb7screen restore <config> --profile N` | gives the positions kb7screen took over in profile N their original contents back |
 | `kb7screen defaults <config>` | restores the default settings: the buttons, names and stored lighting the keyboard had before kb7screen first wrote to it. Commander and `run` then do not use the KB7 until `apply --full`. Refuses while Commander or `run` runs |
@@ -586,7 +592,7 @@ second `apply` of an unchanged folder is fast. While they work, `apply` and
 7 of 13` or `Saving buttons: profile 2 of 3`, so a long run is not silent.
 
 `defaults` is the command line's "Restore default settings" (see "The
-Defaults tab" above). It does not need the layouts to load. It reports each
+Advanced tab" above). It does not need the layouts to load. It reports each
 profile it wrote as `default settings restored: profile N` and the positions
 it gave up as restored, and ends with "The KB7 is on its default settings
 (factory settings)." or "(the KB7 as Commander found it)". Ctrl+C stops it between two profiles; run it again
@@ -607,7 +613,7 @@ them as a note, empties the ledger and ends with "The KB7 is on
 factory settings." Afterward the folder is as after `defaults`: `run`
 waits, `apply` without `--full` is refused, and `apply --full` puts your
 layouts and every picture on the keyboard again. Ctrl+C stops it only
-before it has sent anything. When the keyboard does not answer after the
+before it has sent anything. When the KB7 isn't responding after the
 reset was sent, the folder records that the keyboard was left unfinished,
 and Commander asks what to do with it.
 
@@ -615,37 +621,56 @@ and Commander asks what to do with it.
 
 ```
 config/
-  games/                  one file per game profile
-  profiles/settings.toml  optional: which game profile is the default profile
-  kb7/profiles/           the KB7's settings of each game profile, one file each
-  kb7/settings.toml       optional: the KB7's settings that are not per profile
-  pictures/               own pictures (PNG, any size)
-  symbols/                symbols (PNG, white on transparent)
-  fonts/                  own fonts for titles (.ttf, .otf)
-  defaults/               the keyboard as it was, written by kb7screen
-  g703/defaults/          the G703 as it was, written by Commander
-  displaypad/             optional: the DisplayPad's buttons per game profile, and its settings
-  kept/                   game profiles deleted with their files kept, one folder each
+  settings.toml           optional: which game profile is the default profile
+  profiles/               one file per game profile
+  devices/
+    kb7/
+      settings.toml       optional: the KB7's settings that are not per profile
+      profiles/           the KB7's settings of each game profile, one file each
+      defaults/           the keyboard as it was, written by kb7screen
+    g703/
+      defaults/           the G703 as it was, written by Commander
+    displaypad/
+      settings.toml       optional: the DisplayPad's settings that are not per profile
+      profiles/           optional: the DisplayPad's buttons per game profile
+  media/
+    pictures/             own pictures (PNG, any size)
+    symbols/              symbols (PNG, white on transparent)
+    backgrounds/          only in a converted folder: your files from the old
+                          backgrounds/; Commander does not use them
+    fonts/                own fonts for titles (.ttf, .otf)
+  plugins/                plugins, one folder each
+  backup/
+    changed/              earlier versions of files
+    deleted/              game profiles deleted with their files kept, one folder each
   .kb7screen-state.json   the slot ledger, written by kb7screen
 ```
 
-`kept/<name>/` holds the files of a game profile deleted without "Also delete
-its files from the disk", at the paths they had (`kept/sc/games/sc.toml`,
-`kept/sc/kb7/profiles/sc.toml`, `kept/sc/displaypad/sc.toml`). Commander
-never loads them; **Load a kept game profile** under **+ New** puts them back.
-A second game profile kept under the same file name gets `kept/sc-2/`.
+A folder appears with its first file. A folder made by an earlier version
+looks different; Commander converts it by itself (see "A folder of an earlier
+version" below).
 
-`kb7/profiles/` holds the layout of each game profile that is on the KB7,
-named after the game profile's file in `games/` in lower case
+`backup/deleted/<name>/` holds the files of a game profile deleted without
+"Also delete its files from the disk", at the paths they had
+(`backup/deleted/sc/profiles/sc.toml`,
+`backup/deleted/sc/devices/kb7/profiles/sc.toml`,
+`backup/deleted/sc/devices/displaypad/profiles/sc.toml`). Commander
+never loads them; **Load a kept game profile** under **+ New** puts them back.
+A second game profile kept under the same file name gets
+`backup/deleted/sc-2/`.
+
+`devices/kb7/profiles/` holds the layout of each game profile that is on the KB7,
+named after the game profile's file in `profiles/` in lower case
 (`desktop.toml` for Desktop); `[devices] kb7` in the game file says which of
 the keyboard's five profiles it goes to, and two game profiles never share
 one. The name on the keyboard is the game profile's short name, or else its
 name made to fit.
 
-A folder of an earlier version has its layouts directly in the folder, one
-`*.toml` per profile, and no `kb7/profiles/`. It is read as before until the
-first save from the window, which rewrites it into `kb7/profiles/` and puts
-the old files in `backup/`; nothing is written to the keyboard until the
+A folder of the earliest versions has its layouts directly in the folder, one
+`*.toml` per profile (any name but `settings.toml`), and no
+`devices/kb7/profiles/`. It is read as before until the
+first save from the window, which rewrites it into `devices/kb7/profiles/` and puts
+the old files in `backup/changed/`; nothing is written to the keyboard until the
 next Apply. A layout's `name` that differs from its game profile's name
 becomes the game profile's short name. A game profile that shared a profile
 with one before it gets a copy on a free profile, or leaves the KB7 with its
@@ -659,7 +684,7 @@ configuration, and do not put it under version control. Without it `apply`
 still works, but sends every picture again, and `restore` has no record of
 which positions it may give back.
 
-`kb7/settings.toml` holds the screen timeout, which the Screen tab saves:
+`devices/kb7/settings.toml` holds the screen timeout, which the Screen tab saves:
 
 ```toml
 [screen]
@@ -671,7 +696,7 @@ it. Otherwise it reads the KB7's timeout each time it starts using the
 keyboard and writes this one right after that read when it differs. A
 value outside 1 to 30 is an error in the configuration.
 
-`defaults/` holds the default settings: `defaults.toml` (when they were
+`devices/kb7/defaults/` holds the default settings: `defaults.toml` (when they were
 saved, by which version, and their kind: `factory`, `found` or `builtin`),
 `names.bin`, and per profile `p<N>-buttons.bin`, `p<N>-types.bin` and
 `p<N>-lights.bin` (N is 0 to 4), each exactly as the keyboard gave it, and
@@ -681,21 +706,21 @@ marker files live there too. One exists while Commander is not using the
 keyboard; it holds one word, `defaults`, `asis` or `factory`, for how that
 began (the defaults were restored, the keyboard was kept as it is, or it was
 factory reset). The file
-`defaults/changed` exists while the keyboard does not hold kb7screen's
+`devices/kb7/defaults/changed` exists while the keyboard does not hold kb7screen's
 layout and you have not chosen what to do; it holds `found` or `unfinished`.
 When the first marker is there and cannot be read, Commander leaves the
 keyboard alone as well. Defaults that were replaced are kept in
-`defaults/replaced-<date>/`. The defaults are saved when the folder has none
+`devices/kb7/defaults/replaced-<date>/`. The defaults are saved when the folder has none
 and the ledger records nothing kb7screen did: no position, no picture it
 uploaded, no original. A folder whose positions were all given back gets
 the factory settings as its default settings instead.
 So when the ledger is lost while the keyboard holds kb7screen's layout and
 there are no defaults yet, the next `apply` saves that layout as the
-default settings; "Save the KB7 as it is now as its default settings" in
+default settings; "Save as default settings" in
 the window
 replaces them once the keyboard is as you want it.
 
-`g703/defaults/` holds the G703's default settings, saved by Commander right
+`devices/g703/defaults/` holds the G703's default settings, saved by Commander right
 before its first write to the mouse: `directory.bin` (the mouse's list of
 profiles, sector `0000`), one `sector-<NNNN>.bin` per profile in use (255
 bytes each, exactly as read) and `defaults.toml` (when they were saved, by
@@ -704,21 +729,21 @@ from a file with `g703 import-defaults`). `defaults.toml` is written last,
 so without it there are no default settings. Once it is there Commander
 never replaces them.
 
-`displaypad/` holds the Mountain DisplayPad's buttons, one file per game
-profile, named after the game profile's file in `games/` (`desktop.toml`
+`devices/displaypad/profiles/` holds the Mountain DisplayPad's buttons, one file per game
+profile, named after the game profile's file in `profiles/` (`desktop.toml`
 for Desktop): `[[button]]` tables as in a layout, with `position` 0 to 11
 (0 at the top left, 6 the first of the bottom row) and no `page` or
 `state`. The window gives a new DisplayPad button `title_x = 0.5` and
 `title_y = 0.5`, the middle of the key; a button without them has its
 title in the band at the bottom, as before. A game profile without a file has twelve empty buttons, which the
-DisplayPad shows black. `displaypad/settings.toml` holds the settings that
+DisplayPad shows black. `devices/displaypad/settings.toml` holds the settings that
 are not per game profile:
 
 ```toml
-brightness = 70                         # percent, 0 to 100
-lock_picture = "displaypad/lock.png"    # shown while Windows is locked
-lock_picture_zoom = 2.0                 # optional, as picture_zoom of a button
-lock_picture_x = 0.5                    # optional, as picture_x and picture_y
+brightness = 70                           # percent, 0 to 100
+lock_picture = "media/pictures/lock.png"  # shown while Windows is locked
+lock_picture_zoom = 2.0                   # optional, as picture_zoom of a button
+lock_picture_x = 0.5                      # optional, as picture_x and picture_y
 lock_picture_y = 0.25
 ```
 
@@ -729,6 +754,92 @@ drawn into the part of the key its rim leaves visible (76 x 76), and its
 shows there; those of the lock picture choose it on the whole panel
 (800 x 240). Commander uses the DisplayPad only while
 Base Camp does not run (see the main README).
+
+### A folder of an earlier version
+
+Earlier versions kept the same files in other places: `games/`,
+`profiles/settings.toml`, `kb7/`, `defaults/`, `g703/`, `displaypad/`,
+`kept/`, and `pictures/`, `symbols/`, `backgrounds/` and `fonts/` directly in
+the folder. Commander and `kb7screen run` convert such a folder when they
+start on it, before they read it. The commands `preview`, `light-preview`,
+`apply`, `restore`, `defaults` and `clear-launchers` do so too, and
+`factory-reset` only with `--yes`. When there is something to convert and
+Commander or `run` is running for that folder, a command stops with an error
+and changes nothing.
+
+What the conversion does:
+
+- **It makes a copy first.** Every file it moves is first copied, byte for
+  byte, to `backup/changed/before-conversion/` at its old path. A later
+  conversion gets a copy of its own (`before-conversion-2/` and so on).
+  Commander never removes these copies.
+- **It moves the files** to the places above. The paths in them (`symbol`,
+  `picture`, `font`, `lock_picture` and `default`) are rewritten; comments and
+  order stay. Pictures from `displaypad/` go to `media/pictures/`. When two
+  different pictures have the same name, one gets `-2` and the files that name
+  it follow.
+- **Files Commander does not know stay where they are**, also inside an old
+  folder such as `games/`; the log names those. `plugins/` and `.git/` are
+  left alone. An old folder that is empty afterward is removed.
+- **What is in the new place wins** when an old file and a new one differ.
+  The old one is then only in the copy, and the log says so. Default settings
+  are always one whole set: of two sets for the same place one is used, and the
+  other is only in the copy.
+- **An old folder that a new one is a link to stays**, for example `games/`
+  when `profiles/` is a link to it. The log says so.
+- A layout of the earliest versions called `settings.toml` becomes
+  `kb7-settings.toml`, because `settings.toml` now holds the general settings.
+
+When the conversion can't finish, for example because the disk is full or
+another program has a file open, Commander doesn't start and says why. No file
+is lost, and the next start goes on where it stopped, with the same result.
+What it still has to do is in `backup/changed/conversion-started.toml` until
+then; leave that file alone.
+
+When you changed or added old files after it stopped, for example with an
+earlier version of Commander, the next start puts the old folder back and
+converts it again as it is then. A file in the new place that you changed stays
+as you made it. An old file that you deleted after it stopped can come back,
+because Commander can't tell whether you or the conversion removed it.
+
+Commander moves a set of default settings only when all its files are there.
+When some are missing, for example because the folder is synced and they
+haven't arrived yet, the set stays where it is and the log says so. A later
+start moves it when it is complete.
+
+Paths in the old form keep working: `symbol = "symbols/power.png"` finds
+`media/symbols/power.png`, and `default = "games/sc.toml"` still names
+`profiles/sc.toml`. So a backup made before the conversion can be put back as
+it is. A picture you put in an old folder is used when `media/` has no file of
+that name. A game profile you put in `games/` is used after the next start.
+
+Three things you may have to change by hand:
+
+- A step that runs or opens a file in the configuration folder by its full
+  path (`run "D:\path\to\config-folder\pictures\tool.bat"`) is not rewritten.
+- A script that writes pictures into the configuration folder must write to
+  `media/`: the emptied old folder is gone.
+- A backup from before the conversion can name a picture that got another
+  name (`displaypad/power.png`, now `media/pictures/power-2.png`). Put back, it
+  shows the other `power.png`. Choose the picture again. The same goes for a
+  file the conversion could not rewrite; the log names the file and the picture.
+
+**Going back to an earlier version of Commander.** An earlier version can't
+read the new folders. Do this in the order given:
+
+1. Stop Commander.
+2. Make a folder outside the configuration folder, and move `profiles/`,
+   `devices/`, `media/` and `settings.toml` to it. When
+   `backup/changed/before-conversion/` holds a `settings.toml`, move
+   `kb7-settings.toml` too. When there is a `conversion-started.toml` in
+   `backup/changed/`, move that too. Leave the rest of `backup/` where it is.
+3. Copy everything in `backup/changed/before-conversion/` to the configuration
+   folder. When there is a `before-conversion-2/` or later, copy those after it
+   in the same way, the newest last, and let them replace files.
+
+`settings.toml` has to go: an earlier version takes it for a layout of the KB7
+and refuses the folder. What you changed after the conversion is only in the
+folder of step 2.
 
 ### A complete example
 
@@ -744,13 +855,13 @@ page = 1                             # 1 to 3, the pages of the button screen
 position = 0                         # 0 to 11, row by row from the top left (page 3: 0 to 10)
 title = "Power"
 color = "#00AAFF"                    # #RRGGBB, default #00AAFF
-symbol = "symbols/power.png"         # white-on-transparent symbol, drawn in the color
+symbol = "media/symbols/power.png"   # white-on-transparent symbol, drawn in the color
 action = ["P", "wait 600ms", "I"]
 
 [[button]]
 page = 1
 position = 5
-picture = "pictures/boost.png"       # own picture instead of the built-in style
+picture = "media/pictures/boost.png" # own picture instead of the built-in style
 action = ["LShift"]
 mode = "hold"                        # "tap" (default) or "hold"
 
@@ -761,11 +872,11 @@ title = "Map"
 action = ["M"]
 ```
 
-In a folder of an earlier version each file needs a `profile`, and `name` is
+In a folder of the earliest versions each file needs a `profile`, and `name` is
 optional: `apply` gives the profile that name (1 to 19 printable ASCII
 characters, the length the keyboard stores) when it differs from the one on
 the keyboard, and leaves the name alone without it. A file in
-`kb7/profiles/` has neither: the game profile says which profile and which
+`devices/kb7/profiles/` has neither: the game profile says which profile and which
 name.
 Each button needs `page`, `position` and at least
 one step in `action`, unless it has a `state` (see Lighting). Buttons without `symbol` or `picture` get the frame and
@@ -778,7 +889,7 @@ the title only.
 | `title` | drawn into the picture in a condensed font, 23 px, set smaller (down to 17 px) when it is long. A title that still does not fit is refused, never cut |
 | `title_x`, `title_y` | where the title's center is, as a fraction of the picture's width and height, 0 to 1; both or neither. Without them the title is in the band at the bottom. A title placed near an edge is moved in until all of it, with its outline, is in the picture |
 | `title_size` | `small` (17 px down to 13 px), `medium` (the default, 23 px down to 17 px) or `large` (30 px down to 17 px) |
-| `font` | the title's font: `Barlow Condensed SemiBold` (the default), `Orbitron`, `Rajdhani SemiBold` or `Share Tech Mono`, all built in, or a `.ttf` or `.otf` file relative to the folder, such as `fonts/my-font.ttf` |
+| `font` | the title's font: `Barlow Condensed SemiBold` (the default), `Orbitron`, `Rajdhani SemiBold` or `Share Tech Mono`, all built in, or a `.ttf` or `.otf` file relative to the folder, such as `media/fonts/my-font.ttf` |
 | `color` | color of the frame and the symbol |
 | `symbol` | PNG drawn inside the frame in the button's color |
 | `picture` | own PNG of any size, fitted into 142 x 148 pixels keeping its transparency. Cannot be combined with `symbol` |
@@ -786,8 +897,8 @@ the title only.
 | `picture_x`, `picture_y` | the point of the picture shown at the center of the button, as a fraction of the picture's width and height, 0 to 1; both or neither, only with `picture`. Without them the center. The picture is kept covering the button: it shows no empty edge that Fit would not show |
 | `label` | optional firmware label, at most 11 printable ASCII characters. Empty by default |
 | `action` | the steps, see below |
-| `mode` | `tap` presses the steps once; `hold` keeps one key chord down for as long as the touch lasts |
-| `state` | name of a lighting state the button flips; see Lighting. Without an `action` the button flips only the state |
+| `mode` | `tap` presses the steps once when the button is pressed; `hold` keeps one key chord down while the button is pressed |
+| `state` | name of a status light the button flips; see Lighting. Without an `action` the button flips only the status light |
 | `confirm` | `"hold 1s"`: the button acts only once the finger has stayed on it that long (200 ms to 5 s), so an accidental touch does nothing. Not with `mode = "hold"`, and needs an `action` |
 
 `kb7screen` uses up to 15 picture slots, so at most 15 different pictures can
@@ -808,10 +919,10 @@ the positions the folder manages are left as they are.
 ### Game profiles
 
 A game profile says which KB7 profile to show while a program runs. They are
-the files in the `games/` folder of the configuration folder, one TOML file
+the files in the `profiles/` folder of the configuration folder, one TOML file
 per game:
 
-`games/sc.toml`:
+`profiles/sc.toml`:
 
 ```toml
 name = "Star Citizen"
@@ -825,7 +936,7 @@ kb7 = 2                              # the KB7 profile (0 to 4) to show while it
 One game profile is the default profile: the profile to show while no game
 runs, what a new game profile's KB7 settings start as a copy of, and whose
 DisplayPad buttons show for a game profile without its own. In a folder
-without a choice it is `games/desktop.toml`, the Desktop game. Its `kb7` is
+without a choice it is `profiles/desktop.toml`, the Desktop game. Its `kb7` is
 required, and it has no `program` (one left in its file is not used):
 
 ```toml
@@ -833,15 +944,15 @@ required, and it has no `program` (one left in its file is not used):
 kb7 = 0
 ```
 
-Which game profile is the default profile is kept in `profiles/settings.toml`,
+Which game profile is the default profile is kept in `settings.toml`,
 which **Make this the default profile** on a game profile's page writes:
 
 ```toml
-default = "games/sc.toml" # the default profile's file; without it: games/desktop.toml
+default = "profiles/sc.toml" # the default profile's file; without it: profiles/desktop.toml
 ```
 
-Without the file, or when `default` names no file of `games/` that has a `kb7`,
-the default profile is `games/desktop.toml`. Making a game profile the default
+Without the file, or when `default` names no file of `profiles/` that has a `kb7`,
+the default profile is `profiles/desktop.toml`. Making a game profile the default
 profile removes its `program`; the default profile of before becomes an
 ordinary game profile, which can be deleted and given a program. The default
 profile cannot be deleted. Unknown keys in the file are refused.
@@ -858,7 +969,7 @@ The rules:
   characters. Without it the KB7 shows `name`, made to fit. Its screen cuts
   off a name that is too wide.
 - Two games, Desktop included, cannot name the same `kb7` profile when the
-  KB7's settings are in `kb7/profiles/`.
+  KB7's settings are in `devices/kb7/profiles/`.
 - `kb7` is optional in a game. A game without `kb7` leaves the keyboard
   alone: while it runs, the other running games, or the desktop profile,
   decide. Other keys under `[devices]` are ignored, so a file can already
@@ -866,7 +977,7 @@ The rules:
 - The game that started last decides the profile. When it ends, the one
   started before it takes over again, and the desktop profile when none is
   left. When two games are found running at the same poll, the one listed first
-  wins: files in `games/` by their `order` (see below), then the games that
+  wins: files in `profiles/` by their `order` (see below), then the games that
   come from layouts, by profile number.
 - `order` is optional: a whole number from 0 that places the game among the
   others, lower first, and by file name among games with the same order. A
@@ -880,7 +991,7 @@ The rules:
 - `switch_when_running` in a layout keeps working for a program that has no
   game file: it counts as a game named after the program, that shows the
   layout's profile. A program that is both in a layout's
-  `switch_when_running` and in a file of `games/` is refused when the
+  `switch_when_running` and in a file of `profiles/` is refused when the
   configuration is read; remove one of them.
 - Without a default profile's file the desktop profile follows the rule below.
 
@@ -899,9 +1010,9 @@ An action is a list of steps, carried out in order.
   buttons. It holds until a game starts or ends, or another switch is made.
   A name that no game profile has is logged and changes nothing.
 
-A tap presses each chord and releases it 40 ms later, with 20 ms between steps.
-A `hold` button has exactly one step, a key chord: it is pressed when the
-button is touched and released when the finger lifts.
+Pressing a `tap` button presses each chord and releases it 40 ms later, with 20 ms between steps.
+A `hold` button has exactly one step, a key chord: it is held down while the
+button is pressed and released when the press ends.
 
 Key names are not case sensitive:
 
@@ -940,8 +1051,8 @@ game that is listed first and has a `kb7` profile (`apply` cannot know which
 started last), otherwise the desktop profile. When there was nothing to write,
 the keyboard stays on the profile it is on.
 
-The desktop profile is the `kb7` of the default profile (`games/desktop.toml`
-unless `profiles/settings.toml` names another game file). Without that file
+The desktop profile is the `kb7` of the default profile (`profiles/desktop.toml`
+unless `settings.toml` names another game file). Without that file
 it is the lowest profile whose layout has no
 `switch_when_running`. When every layout has one, as in a folder with only the
 `game.toml` above, it is the lowest profile that no layout names (profile 0 in
@@ -961,10 +1072,10 @@ already running when the loop starts again count as started together, so the
 first-listed of them wins. After a reload the keyboard is taken to be on that profile,
 so nothing is switched at all; after Save to the KB7, which switches profiles,
 or when the keyboard had not confirmed the switch to that profile, the
-switch back goes through another profile first. A profile tapped on the
+switch back goes through another profile first. A profile pressed on the
 keyboard during the second or two of a reload is not seen until the next
 profile change: until then, touches act for the kept profile. When the keyboard was
-unplugged, did not answer or was left to Swarm II in between, `run` connects
+unplugged, was not responding or was left to Swarm II in between, `run` connects
 as at the first start. Every two seconds `run` checks the programs of the game profiles and
 switches profile when one starts or ends, unless that profile is already
 active. The game started last decides. Only touches of application buttons
@@ -973,10 +1084,12 @@ keyboard. If the keyboard is unplugged, `run` waits for it and sets it up
 again. When three attempts in a row to set it up or switch its profile fail
 for another reason (the keyboard is there but its control interface times
 out, while typing may still work), `run` logs "the keyboard does not answer;
-unplug it and plug it back in", Commander's tooltip says "KB7 not answering:
-unplug it and plug it back in" and a balloon "Unplug the KB7 and plug it
-back in." `run` keeps trying meanwhile; the message ends as soon as the keyboard
-answers again.
+unplug it and plug it back in", Commander's tooltip says "KB7 not responding", a balloon
+"KB7 not responding" says "Close the menu on the KB7's screen. If that
+doesn't help, unplug the KB7 and plug it back in.", and the window's
+sidebar shows a warning triangle before the KB7 with the same advice behind
+it. `run` keeps trying meanwhile; the message ends as soon as the keyboard
+responds again.
 
 `run` reads the configuration folder once, when it starts. After changing the
 folder, run `kb7screen reload <config>` (or choose Reload configuration in
@@ -1003,9 +1116,9 @@ as it does without lighting.
 ### Layers
 
 Layers are listed bottom first and drawn on top of each other. An effect that
-only touches a few keys (the ripple, a state, fixed keys) leaves the layers
+only touches a few keys (the ripple, a status light, fixed keys) leaves the layers
 below visible everywhere else. A typical stack is a base (`wave`, `breathing`
-or `static`), a `ripple` for key presses, one `state` layer per state, and
+or `static`), a `ripple` for key presses, one `state` layer per status light, and
 `fixed` keys on top, so that for example WASD stay lit whatever the effect
 does.
 
@@ -1132,32 +1245,32 @@ spread = 8
 
 #### `state`
 
-Lights its keys in a color while a named on/off state is on. Needs `keys`.
+Lights its keys in a color while its status light is on. Needs `keys`.
 
 | Setting | Kind | Default | Range | Meaning |
 |---|---|---|---|---|
-| `name` | name | required | | Name of the state, unique within the profile |
-| `toggle` | chord | none | | Key chord that flips the state; without it only a screen button flips it |
-| `hold` | duration | none | 100ms to 3s | How long the toggle key must be held; the state flips when it is released. Without it the state flips as the key goes down |
+| `name` | name | required | | Name of the status light, unique within the profile |
+| `toggle` | chord | none | | Key chord that flips the status light; without it only a screen button flips it |
+| `hold` | duration | none | 100ms to 3s | How long the toggle key must be held; the status light flips when it is released. Without it the status light flips as the key goes down |
 | `start` | choice | `"off"` | `on`, `off` | Value when the profile starts |
-| `color` | color | required | | Color while the state is on |
+| `color` | color | required | | Color while the status light is on |
 | `blink` | number | 0 | 0 to 10 | Blinks per second while on; 0 is steady |
 
-### States
+### Status lights
 
-A state is an on/off switch that lights keys, for example the landing gear.
+A status light is an on/off switch that lights keys, for example the landing gear.
 It is flipped by the key chord in `toggle`, which matches when its last key
 goes down while exactly its modifiers are held (`N` does not match LAlt+N). The
 keys before the last must be modifiers, so `toggle = "A+B"` is refused. By
-default the state flips as the key goes down and how long it is held plays no
+default the status light flips as the key goes down and how long it is held plays no
 part.
 
-With `hold` the state flips only when the toggle key is released after being
+With `hold` the status light flips only when the toggle key is released after being
 held at least that long; a shorter press does nothing. The modifiers are
 checked when the key goes down. This suits a mode the game switches by holding
-a key, such as quantum travel on B (a short tap of B does something else). A
-key-up the keyboard never reported does not flip the state. A screen button
-still flips such a state at once, as it sends a tap, and switching profiles
+a key, such as quantum travel on B (a short press of B does something else). A
+key-up the keyboard never reported does not flip the status light. A screen button
+still flips such a status light at once, as it sends a press, and switching profiles
 drops a press in progress. `hold` without `toggle` is refused.
 
 ```toml
@@ -1170,10 +1283,10 @@ keys = ["B"]
 color = "#40A0FF"
 ```
 
-A button flips a state with `state = "gear"`; the name must be a `state` layer
+A button flips a status light with `state = "gear"`; the name must be a `state` layer
 of the same profile's `[light]`, or the file is refused when it is loaded. With an `action` it sends the
-action and flips the state, unless the action sends the state's own `toggle`
-chord, which flips it already. **Without an action** it flips only the state
+action and flips the status light, unless the action sends the status light's own `toggle`
+chord, which flips it already. **Without an action** it flips only the status light
 and sends nothing to the game: the way to bring the light back in line when it
 has drifted from the game.
 
@@ -1185,11 +1298,11 @@ title = "Gear"
 state = "gear"                   # no action: only the light flips
 ```
 
-States belong to their profile: two profiles may use the same name without
-sharing it, and toggle presses count only while that profile is active. A state
+Status lights belong to their profile: two profiles may use the same name without
+sharing it, and toggle presses count only while that profile is active. A status light
 takes its `start` value when its profile is switched to because its program
 started, and when `run` starts and finds that program already running;
-otherwise it keeps its value across switches back and forth. States can drift
+otherwise it keeps its value across switches back and forth. Status lights can drift
 from the game, because a key pressed on another keyboard, a binding that does
 more than one thing or a death in the game change the ship without kb7screen
 seeing it. There is no game data to correct that; use a button with only a
@@ -1197,14 +1310,14 @@ seeing it. There is no game data to correct that; use a button with only a
 
 ### Key presses
 
-The ripple and key-toggled states need to see the KB7's key presses. On
+The ripple and key-toggled status lights need to see the KB7's key presses. On
 Windows `run` reads them through Raw Input, which delivers them whatever
 program has the focus and only listens: the key still goes to the program
 unchanged. Other keyboards, and the keystrokes `run` sends itself, are not
 counted. A held key's repeats count as one press. On Linux the keyboard's
 `/dev/input/event*` node is read (see the optional udev rule above); that
 reader has not been run on a keyboard yet. Without
-key input the ripple and the key-toggled states do nothing. Key presses are used
+key input the ripple and the key-toggled status lights do nothing. Key presses are used
 in memory for the lighting and never written to disk or to the log.
 
 `kb7screen keytest` checks the key reader: it prints each key pressed on the
@@ -1221,7 +1334,7 @@ an error, but whether the level is right has not been checked, and the
 brightness following and the RGB button have not been tried yet.
 
 No frame is sent for 2.5 seconds after `run` has enabled the notifications, as
-the keyboard does not answer on interface 1 for about 2 seconds then. A slow
+the keyboard isn't responding on interface 1 for about 2 seconds then. A slow
 or missed frame is skipped, never queued. After a missed acknowledgement the
 stream pauses for 2.5 seconds, and a stalled write closes and reopens the
 keyboard. A frame streamed after a profile switch stays on the LEDs (seen on
@@ -1232,7 +1345,7 @@ the held keys are released: the lighting stored on the keyboard for the active
 profile (what it shows without Swarm II), at the current brightness. `run`
 reads that table together with the brightness after each profile switch. If
 it cannot be read, the last frame is the previous lit profile's layers at
-their starting point (no ripple, states off) instead. Nothing is sent when the
+their starting point (no ripple, status lights off) instead. Nothing is sent when the
 keyboard is already gone, and lighting continues when the keyboard is plugged
 in again.
 
@@ -1243,7 +1356,7 @@ without `[light]`, a moment during a reload) is the lighting stored on the
 keyboard for that profile. `apply` sets it:
 
 - A profile with `[light]` gets a still picture of its own layers: drawn at
-  their starting point, so no ripples, every state at its `start` value, and
+  their starting point, so no ripples, every status light at its `start` value, and
   waves and breathing at time zero.
 - `[stored_light]` overrides that, or sets a profile without `[light]`:
 
@@ -1289,7 +1402,7 @@ the lighting. Not yet checked on the keyboard.
 
 `kb7screen light-preview <config> --profile N` writes a 4 second GIF of the
 profile's lighting with simulated key presses (W at 0.5 s, Space at 1.5 s, and
-every state flipped at 2.5 s), so effects and colors can be checked without
+every status light flipped at 2.5 s), so effects and colors can be checked without
 the keyboard. The GIF does not follow the keyboard's brightness.
 
 ## Safety
@@ -1297,7 +1410,7 @@ the keyboard. The GIF does not follow the keyboard's brightness.
 - **Close Swarm II first.** `check`, `read`, `apply`, `restore`, `defaults`
   and `factory-reset` refuse to run while Swarm II or its device service is
   running. Swarm II rewrites the
-  button tables and would receive the taps itself. `run` does not refuse: it
+  button tables and would receive the presses itself. `run` does not refuse: it
   pauses, releases every held key and closes the keyboard while Swarm II runs,
   and carries on when Swarm II is closed. If Swarm II changed the buttons in
   the meantime, `run` says so; run `apply` again.
@@ -1352,10 +1465,10 @@ the keyboard. The GIF does not follow the keyboard's brightness.
   `docs/G703.md`, and writes to it only when you press Save on its page or
   restore its default settings. Before the first write it saves the default
   settings (the mouse's list of profiles and every profile in use) to
-  `g703/defaults/`; when that fails nothing is written. Every write is read
+  `devices/g703/defaults/`; when that fails nothing is written. Every write is read
   back; when the read back differs, what the mouse held before is written
   back once and the page says "Could not save. The G703 did not accept the
-  changes. Nothing has been changed." Left click and Right click cannot be
+  changes. Nothing has been changed." Left click and Right click can't be
   changed, so the mouse can always be used to put things right. Nothing is
   written while G HUB is in charge, and a profile changed by other software
   since the page read it is not saved over. The mouse's list of profiles,

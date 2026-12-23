@@ -45,7 +45,7 @@ intensity byte is a percentage (the reads of 100 and 50 suggest it).
 
 ## Goals
 
-- A Lighting tab on the G703 page, between Buttons and Pointer.
+- A Lighting tab on the G703 page, between Buttons and Sensitivity.
 - Per zone, Logo and Scroll wheel: the effect (Off, One color, Color
   cycle, Breathing), the color (One color and Breathing), the speed in
   seconds per cycle (Color cycle and Breathing) and the brightness.
@@ -120,7 +120,7 @@ short fixed note (text below).
    (recommended). Stored in the mouse, works without software, uses only
    the calls Commander already sends and the safety test already allows.
    Change: `internal/g703` parses and encodes the four entries; a mode it
-   does not know is kept as read and shown as "Set in other software".
+   does not know is kept as read and shown as "Set outside Commander".
 2. **`8071` effect calls (set an effect on a zone).** New write commands,
    not measured, and whether they last after a power cycle or fight the
    onboard profile is not known. Possibly useful for the cable option
@@ -165,7 +165,7 @@ switched on and off again, with the note on the page.
 
 | Place | Text |
 |---|---|
-| Tabs | Buttons, Lighting, Pointer, Defaults |
+| Tabs | Buttons, Lighting, Sensitivity, Advanced |
 | Zone headings | Logo / Scroll wheel |
 | Effect label | Effect |
 | Effect choices | Off / One color / Color cycle / Breathing |
@@ -174,8 +174,8 @@ switched on and off again, with the note on the page.
 | Speed value, Color cycle | One cycle every 8 seconds / One cycle every second |
 | Speed value, Breathing | One breath every 4 seconds / One breath every second |
 | Brightness label and value | Brightness / 80 % |
-| A mode Commander does not know | Set in other software |
-| After a save | Saved to the G703. It works without Commander, also on another computer. |
+| A mode Commander does not know | Set outside Commander |
+| After a save | Saved to the G703. It works without Commander, on any PC. |
 | Note, Dynamic Lighting not detectable | While Windows Dynamic Lighting is on, it controls the lighting of the G703 instead. It is in the Windows settings under Personalization. |
 | Note, Dynamic Lighting detected | Windows Dynamic Lighting controls the lighting of the G703. To use the lighting set here, switch off Dynamic Lighting in the Windows settings under Personalization. |
 | Cable option checkbox | Different lighting while the cable is plugged in |
@@ -349,7 +349,7 @@ Added on the evening of 2026-12-02, approved with the texts below.
 2. Entries 2 and 3 become a setting of their own, "While lying still",
    replacing decision 6 above: Dimmed (the lighting in use at a lower
    brightness, 50 % unless chosen otherwise, which is what the mouse came
-   with), Lighting of its own (Logo and Scroll wheel with the same
+   with), Separate lighting (Logo and Scroll wheel with the same
    controls as in use, "Same as the logo" included), or Off.
 3. Dimmed: a color cycle and a breathing keep their effect and speed with
    the intensity scaled by the brightness (at least 1); one color is
@@ -357,7 +357,7 @@ Added on the evening of 2026-12-02, approved with the texts below.
    mouse, entries 2 and 3 that are both off show as Off; entries that are
    the lighting in use scaled by one brightness show as Dimmed with that
    brightness (copies show as Dimmed at 100 %); anything else shows as
-   Lighting of its own.
+   Separate lighting.
 4. Later, with the live effects of Commander for all devices: the low
    battery warning, the effect when the mouse starts, and all lights off
    after a chosen time. They need Commander running, as in G HUB.
@@ -369,9 +369,9 @@ Added on the evening of 2026-12-02, approved with the texts below.
 | Heading, first part | In use |
 | Heading, second part | While lying still |
 | Explanation, second part (replaced on 2026-12-04, see Idle times) | After about a minute without moving, the G703 switches to this lighting. When you move it, the lighting in use comes back. |
-| Choices, second part | Dimmed / Lighting of its own / Off |
+| Choices, second part | Dimmed / Separate lighting / Off |
 | With Dimmed | Brightness / 50 % |
-| With Lighting of its own | Logo / Scroll wheel, with the controls of the first part and "Same as the logo" |
+| With Separate lighting | Logo / Scroll wheel, with the controls of the first part and "Same as the logo" |
 | With Off | nothing more |
 
 ### As built
@@ -421,7 +421,7 @@ is in "As built: the reload" below.
 - `mouse.js`: the Lighting tab has the parts In use (the zones as before)
   and While lying still: the explanation, the three choices as a row of
   buttons, Dimmed with a Brightness slider from 1 to 100 that says
-  "50 %", and Lighting of its own with the Logo and the Scroll wheel and
+  "50 %", and Separate lighting with the Logo and the Scroll wheel and
   the controls of the first part, "Same as the logo" included. Off shows
   nothing more.
 - Not changed, as it is not among the approved texts: the line after a
@@ -647,7 +647,9 @@ The G703's notice is now the notice every device shares (`web/service.js`;
 the form, the table per device, the settle time and the failure kinds are
 described in `docs/design/displaypad.md`, "One notice for every device"
 and "The switch no longer hangs the service"). It stays on top of the
-Lighting tab. Some points of "As built" above no longer hold:
+Lighting tab. Since 2026-12-22 it shows there only while the service runs;
+the Advanced tab has a card that also shows the service switched off
+(`docs/UI-TEXT.md`, "A device page"). Some points of "As built" above no longer hold:
 
 - The texts of 2026-12-04 above are replaced, and a switch that worked no
   longer writes a line into the page's status line: it shows as the next
@@ -659,12 +661,12 @@ Lighting tab. Some points of "As built" above no longer hold:
   - The "?" while it runs: This service came with G HUB and can leave the
     G703's lighting off. Switching it off stops it and keeps it from
     starting with Windows. Windows asks for permission. You only need it
-    to control Logitech devices from Windows Dynamic Lighting. Click to
-    read more.
+    to control Logitech devices from Windows Dynamic Lighting. Select the
+    ? to read more.
   - The "?" while it is switched off: You only need this service to
     control Logitech devices from Windows Dynamic Lighting. Switching it
     back on makes it start with Windows again. Windows asks for
-    permission. Click to read more.
+    permission. Select the ? to read more.
   - Buttons: Switch the service off, Switch the service back on. Name of
     the "?" button: About this service.
   - Switching off refused at Windows' prompt: You didn't allow the change
@@ -779,7 +781,7 @@ mouse is 60 and 120.
 - `mouse.js`: the two choices are dropdowns under the heading While lying
   still, after its explanation and before the choice of lighting, each
   with its text as its label. The times are part of the draft, so Save, the
-  unsaved changes bar and what follows a save or a restore treat them as
+  save bar and what follows a save or a restore treat them as
   the lighting. A dropdown lists the four and, in its place by length,
   the time the mouse holds when that is another: our mouse shows "4
   minutes" between "2 minutes" and "5 minutes" in the second dropdown

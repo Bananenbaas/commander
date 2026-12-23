@@ -11,6 +11,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
@@ -60,25 +61,24 @@ func FitName(name string) string {
 	return n
 }
 
-// IsDesktopFile reports whether file (an absolute path) is games/desktop.toml
-// of a configuration folder, the file of Desktop.
+// IsDesktopFile reports whether file (an absolute path) is
+// profiles/desktop.toml of a configuration folder, the file of Desktop.
 func IsDesktopFile(file string) bool {
-	return strings.EqualFold(filepath.Base(file), desktopGameFile) && filepath.Base(filepath.Dir(file)) == gamesFolder
+	return strings.EqualFold(filepath.Base(file), desktopGameFile) && filepath.Base(filepath.Dir(file)) == paths.Profiles
 }
-
-// gamesFolder is the folder of game profiles inside the configuration folder.
-const gamesFolder = "games"
 
 // KeptFolder holds the game profiles deleted from the window with their
 // files kept: one folder each, with the files at the paths they had in the
-// configuration folder (kept/<id>/games/<file>, kept/<id>/kb7/profiles/<file>,
-// kept/<id>/displaypad/<file>). Load reads nothing in it.
-const KeptFolder = "kept"
+// configuration folder (backup/deleted/<id>/profiles/<file>,
+// backup/deleted/<id>/devices/kb7/profiles/<file>,
+// backup/deleted/<id>/devices/displaypad/profiles/<file>). Load reads nothing
+// in it.
+const KeptFolder = paths.Deleted
 
 // maxGameOrder is the highest order a game file may give.
 const maxGameOrder = 1 << 30
 
-// desktopGameFile is the file in games/ that describes the Desktop game.
+// desktopGameFile is the file in profiles/ that describes the Desktop game.
 const desktopGameFile = "desktop.toml"
 
 type rawGame struct {
@@ -98,10 +98,11 @@ func programKey(s string) string {
 	return strings.TrimSuffix(strings.ToLower(s), ".exe")
 }
 
-// loadGames reads dir/games, if there is one, and adds a game for every layout
-// program that no game file claims. Errors name the file as games/<file>.toml.
+// loadGames reads dir/profiles, if there is one, and adds a game for every
+// layout program that no game file claims. Errors name the file as
+// profiles/<file>.toml.
 func loadGames(dir string, profiles []Profile, files map[string][]byte) (games []Game, desktop *Game, err error) {
-	gdir := filepath.Join(dir, gamesFolder)
+	gdir := paths.Path(dir, paths.Profiles)
 	var names []string
 	if fi, serr := os.Stat(gdir); serr == nil && fi.IsDir() {
 		entries, err := os.ReadDir(gdir)
@@ -110,7 +111,7 @@ func loadGames(dir string, profiles []Profile, files map[string][]byte) (games [
 		}
 		for _, e := range entries {
 			if !e.IsDir() && strings.EqualFold(filepath.Ext(e.Name()), ".toml") {
-				if b, ok := files[gamesFolder+"/"+e.Name()]; ok && b == nil {
+				if b, ok := files[paths.Profiles+"/"+e.Name()]; ok && b == nil {
 					continue // removed by the caller
 				}
 				names = append(names, e.Name())
@@ -131,7 +132,7 @@ func loadGames(dir string, profiles []Profile, files map[string][]byte) (games [
 		have[n] = true
 	}
 	for rel, b := range files {
-		if n, ok := strings.CutPrefix(rel, gamesFolder+"/"); ok && b != nil && !strings.Contains(n, "/") && strings.EqualFold(filepath.Ext(n), ".toml") && !have[n] {
+		if n, ok := strings.CutPrefix(rel, paths.Profiles+"/"); ok && b != nil && !strings.Contains(n, "/") && strings.EqualFold(filepath.Ext(n), ".toml") && !have[n] {
 			names = append(names, n)
 		}
 	}
@@ -151,12 +152,12 @@ func loadGames(dir string, profiles []Profile, files map[string][]byte) (games [
 		label   string
 		fn      string
 		g       *Game
-		desktop bool // games/desktop.toml
+		desktop bool // profiles/desktop.toml
 	}
 	var all []loaded
 	desktopLabel := ""
 	for _, fn := range names {
-		label := gamesFolder + "/" + fn
+		label := paths.Profiles + "/" + fn
 		data, err := fileBytes(dir, label, files)
 		if err != nil {
 			return nil, nil, err
@@ -175,7 +176,7 @@ func loadGames(dir string, profiles []Profile, files map[string][]byte) (games [
 		all = append(all, loaded{label: label, fn: fn, g: g, desktop: isDesktop})
 	}
 	// The default profile: the game file ProfilesSettingsFile names, when it
-	// is there and on the KB7; else games/desktop.toml, as in a folder
+	// is there and on the KB7; else profiles/desktop.toml, as in a folder
 	// without that file. The default profile has no program: one left in its
 	// file is not used.
 	def := -1
@@ -247,8 +248,8 @@ func loadGames(dir string, profiles []Profile, files map[string][]byte) (games [
 	return games, desktop, nil
 }
 
-// loadGame reads one file of games/. games/desktop.toml without a name is
-// called Desktop; any other file needs a name. A game without a program is
+// loadGame reads one file of profiles/. profiles/desktop.toml without a name
+// is called Desktop; any other file needs a name. A game without a program is
 // switched to by hand only. What the default profile needs (a kb7 profile, no
 // program) is loadGames' to check.
 func loadGame(path, label string, data []byte, isDesktop bool) (*Game, error) {

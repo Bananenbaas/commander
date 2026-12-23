@@ -15,17 +15,17 @@ import (
 
 func fptr(v float64) *float64 { return &v }
 
-// fontFile copies a built-in font's file into dir/fonts as name.
+// fontFile copies a built-in font's file into dir/media/fonts as name.
 func fontFile(t *testing.T, dir, name string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("..", "picture", "fonts", "Rajdhani-SemiBold.ttf"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(dir, "fonts"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "media", "fonts"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	p := filepath.Join(dir, "fonts", name)
+	p := filepath.Join(dir, "media", "fonts", name)
 	if err := os.WriteFile(p, data, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestTitleFieldsRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	abs := fontFile(t, dir, "mine.ttf")
 	f := &File{Profile: 0, Buttons: []FileButton{
-		{Page: 1, Position: 0, Title: "A", TitleX: fptr(0.25), TitleY: fptr(1), TitleSize: "large", Font: "fonts/mine.ttf", Action: []string{"A"}},
+		{Page: 1, Position: 0, Title: "A", TitleX: fptr(0.25), TitleY: fptr(1), TitleSize: "large", Font: "media/fonts/mine.ttf", Action: []string{"A"}},
 		{Page: 1, Position: 1, Title: "B", TitleSize: "small", Font: "Orbitron", Action: []string{"B"}},
 		{Page: 1, Position: 2, Title: "C", Action: []string{"C"}},
 	}}
@@ -47,7 +47,7 @@ func TestTitleFieldsRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(data)
-	for _, want := range []string{"title_x = 0.25\n", "title_y = 1.0\n", "title_size = \"large\"\n", "font = \"fonts/mine.ttf\"\n", "font = \"Orbitron\"\n"} {
+	for _, want := range []string{"title_x = 0.25\n", "title_y = 1.0\n", "title_size = \"large\"\n", "font = \"media/fonts/mine.ttf\"\n", "font = \"Orbitron\"\n"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("encoded file lacks %q:\n%s", want, text)
 		}
@@ -94,10 +94,10 @@ func TestTitleFieldsRoundTrip(t *testing.T) {
 // alone, unknown sizes and fonts that are not there or not fonts.
 func TestTitleFieldsRefused(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dir, "fonts"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "media", "fonts"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "fonts", "bad.ttf"), []byte("not a font"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "media", "fonts", "bad.ttf"), []byte("not a font"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	cases := []struct {
@@ -110,8 +110,8 @@ func TestTitleFieldsRefused(t *testing.T) {
 		{"title_y = 0.5\n", "title", "title_x and title_y go together"},
 		{"title_size = \"huge\"\n", "title", `title_size must be "small", "medium" or "large", got "huge"`},
 		{"title_size = \"Large\"\n", "title", "title_size must be"},
-		{"font = \"fonts/missing.ttf\"\n", "font", `font file "fonts/missing.ttf" does not exist`},
-		{"font = \"fonts/bad.ttf\"\n", "font", "Could not use this font file."},
+		{"font = \"media/fonts/missing.ttf\"\n", "font", `font file "media/fonts/missing.ttf" does not exist`},
+		{"font = \"media/fonts/bad.ttf\"\n", "font", "Could not use this font file."},
 		{"font = \"orbitron\"\n", "font", `font file "orbitron" does not exist`},
 	}
 	for _, c := range cases {
@@ -155,7 +155,7 @@ func TestPadTitleFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := padFolder(t, map[string]string{"displaypad/desktop.toml": string(data)})
+	dir := padFolder(t, map[string]string{"devices/displaypad/profiles/desktop.toml": string(data)})
 	pad, err := LoadPad(dir, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -167,7 +167,7 @@ func TestPadTitleFields(t *testing.T) {
 	if bs[1].TitleAt.Set || bs[1].TitleSize != "" || bs[1].Font != "" {
 		t.Errorf("a button without the fields: %+v", bs[1])
 	}
-	bad := padFolder(t, map[string]string{"displaypad/desktop.toml": "[[button]]\nposition = 0\naction = [\"A\"]\ntitle_x = 3.0\ntitle_y = 0.0\n"})
+	bad := padFolder(t, map[string]string{"devices/displaypad/profiles/desktop.toml": "[[button]]\nposition = 0\naction = [\"A\"]\ntitle_x = 3.0\ntitle_y = 0.0\n"})
 	if _, err := LoadPad(bad, nil); err == nil || !strings.Contains(err.Error(), "title_x must be 0 to 1") {
 		t.Errorf("LoadPad: err = %v", err)
 	}

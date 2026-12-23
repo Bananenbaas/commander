@@ -90,8 +90,8 @@ loops, the setting's storage, and the tests.
   "DisplayPad · Desktop's buttons (Desktop has none yet)" while neither
   that game profile nor Desktop has DisplayPad buttons (the `gameProfile`
   answer's `displaypad` is `desktop-none`).
-- In Settings the section "Switching game profiles" comes after Theme and
-  before Plugins: the label "Follow the profile of", the choices None and
+- In Settings the section "Switching game profiles" is the one card of the
+  tab Game profiles, between the tabs Devices and Plugins: the label "Follow the profile of", the choices None and
   KB7 in the Theme section's style, and the explanation under them. A save
   that fails shows "Could not save" with the reason, as the other settings
   do.

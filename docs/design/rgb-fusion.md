@@ -120,7 +120,7 @@ positive control (a zone that must change) in the same step.
 ## The page
 
 A page per device as the others, in the sidebar under its model name. One
-tab: Lighting. No Defaults tab: the controller cannot be read, so Commander
+tab: Lighting. No Advanced tab: the controller cannot be read, so Commander
 cannot save the board's settings from before it used it. The Lighting tab
 says so in one line.
 

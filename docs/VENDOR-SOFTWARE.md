@@ -19,14 +19,14 @@ services that Commander shows on a device's page are explained in
 
 ## Logitech G HUB (G703)
 
-- Close G HUB (also its icon in the notification area) to change the G703 in
+- Close G HUB (also its icon in the system tray) to change the G703 in
   Commander.
 - The mouse keeps what Commander stored in its memory either way, also with
   G HUB running and on another computer.
 
 ## Mountain Base Camp (DisplayPad)
 
-1. Quit Base Camp (its icon in the notification area), and `Makalu Monitor`
+1. Quit Base Camp (its icon in the system tray), and `Makalu Monitor`
    if it runs.
 2. Switch off its start with Windows: Task Manager, Startup apps, Base Camp,
    Disable.

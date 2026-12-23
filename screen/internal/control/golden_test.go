@@ -164,9 +164,9 @@ func goldenSteps(t *testing.T, modules bool) []goldenStep {
 	g.call("settings", "")
 	g.call("deviceProfile", `{"device":"kb7","profile":0}`)
 	g.call("deviceProfile", `{"device":"displaypad","profile":"desktop"}`)
-	g.call("deviceProfile", `{"device":"displaypad","profile":"games/sc.toml"}`)
+	g.call("deviceProfile", `{"device":"displaypad","profile":"profiles/sc.toml"}`)
 	g.call("gameProfile", `{"id":"desktop"}`)
-	g.call("gameProfile", `{"id":"games/sc.toml"}`)
+	g.call("gameProfile", `{"id":"profiles/sc.toml"}`)
 	g.call("gameProfile", `{"id":""}`)
 	button := `{"page":1,"position":0,"title":"Gear","label":"","color":"#FF0000","symbol":"","picture":"","steps":[{"keys":["N"]}],"hold":false,"confirmMs":0,"state":""}`
 	g.call("renderButton", `{"device":"displaypad","button":`+button+`}`)
@@ -182,7 +182,7 @@ func goldenSteps(t *testing.T, modules bool) []goldenStep {
 	g.call("saveDisplayPad", `{"brightness":400,"lockPicture":""}`)
 	pad := g.steps[5].Answer.(map[string]any)
 	g.call("saveDeviceProfile", `{"device":"displaypad","profile":"desktop","version":"`+pad["version"].(string)+`","buttons":[`+button+`]}`)
-	g.call("gameProfile", `{"id":"games/sc.toml"}`)
+	g.call("gameProfile", `{"id":"profiles/sc.toml"}`)
 	g.s.SetPad(displaypad.Status{BaseCamp: true})
 	g.state("state after the saves, Base Camp running", running)
 
@@ -192,7 +192,7 @@ func goldenSteps(t *testing.T, modules bool) []goldenStep {
 	g.state("state without a DisplayPad", running)
 	g.call("deviceProfile", `{"device":"displaypad","profile":"desktop"}`)
 	g.call("saveDisplayPad", `{"brightness":40,"lockPicture":""}`)
-	g.call("gameProfile", `{"id":"games/sc.toml"}`)
+	g.call("gameProfile", `{"id":"profiles/sc.toml"}`)
 	g.call("placeButton", `{"mode":"copy","device":"kb7","profile":0,"page":1,"position":0,"source":`+string(source)+
 		`,"to":{"device":"displaypad","profile":"desktop"}}`)
 	return g.steps

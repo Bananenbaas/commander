@@ -11,10 +11,10 @@ import (
 	"testing"
 )
 
-// gamesDir writes files into dir/games.
+// gamesDir writes files into dir/profiles.
 func gamesDir(t *testing.T, dir string, files map[string]string) {
 	t.Helper()
-	g := filepath.Join(dir, "games")
+	g := filepath.Join(dir, "profiles")
 	if err := os.MkdirAll(g, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestGamesLoad(t *testing.T) {
 	if c.Games[1].KB7 == nil || *c.Games[1].KB7 != 2 {
 		t.Fatalf("second game: %+v", c.Games[1])
 	}
-	if c.Games[1].File != filepath.Join(c.Dir, "games", "sc.toml") {
+	if c.Games[1].File != filepath.Join(c.Dir, "profiles", "sc.toml") {
 		t.Fatalf("file: %q", c.Games[1].File)
 	}
 	if c.Desktop == nil || c.Desktop.Name != "Desktop" || c.Desktop.Program != "" {
@@ -94,34 +94,34 @@ func TestGamesErrors(t *testing.T) {
 		games   map[string]string
 		want    []string
 	}{
-		{"no name", nil, map[string]string{"a.toml": "program = \"A.exe\"\n"}, []string{"games/a.toml", "name is required"}},
-		{"short name too long", nil, map[string]string{"a.toml": "name = \"A\"\nshort_name = \"ABCDEFGHIJKLMNOPQRST\"\n"}, []string{"games/a.toml: short_name: a profile name is 1 to 19 characters"}},
-		{"short name with an accent", nil, map[string]string{"a.toml": "name = \"A\"\nshort_name = \"Café\"\n"}, []string{"games/a.toml: short_name: a profile name is printable ASCII"}},
+		{"no name", nil, map[string]string{"a.toml": "program = \"A.exe\"\n"}, []string{"profiles/a.toml", "name is required"}},
+		{"short name too long", nil, map[string]string{"a.toml": "name = \"A\"\nshort_name = \"ABCDEFGHIJKLMNOPQRST\"\n"}, []string{"profiles/a.toml: short_name: a profile name is 1 to 19 characters"}},
+		{"short name with an accent", nil, map[string]string{"a.toml": "name = \"A\"\nshort_name = \"Café\"\n"}, []string{"profiles/a.toml: short_name: a profile name is printable ASCII"}},
 		{"two without a program, same name", nil, map[string]string{
 			"a.toml": "name = \"Notes\"\n",
 			"b.toml": "name = \"notes\"\n",
-		}, []string{"games/a.toml", "games/b.toml"}},
+		}, []string{"profiles/a.toml", "profiles/b.toml"}},
 		{"desktop without kb7", nil, map[string]string{"desktop.toml": "name = \"Home\"\n"}, []string{"kb7 is required"}},
 		{"kb7 too high", nil, map[string]string{"a.toml": "name = \"A\"\nprogram = \"A.exe\"\n[devices]\nkb7 = 5\n"}, []string{"kb7 must be 0 to 4"}},
-		{"unknown key", nil, map[string]string{"a.toml": "name = \"A\"\nprogram = \"A.exe\"\ncolor = 1\n"}, []string{"games/a.toml", "unknown key"}},
+		{"unknown key", nil, map[string]string{"a.toml": "name = \"A\"\nprogram = \"A.exe\"\ncolor = 1\n"}, []string{"profiles/a.toml", "unknown key"}},
 		{"same program", nil, map[string]string{
 			"a.toml": "name = \"A\"\nprogram = \"StarCitizen.exe\"\n",
 			"b.toml": "name = \"B\"\nprogram = \"starcitizen\"\n",
-		}, []string{"games/a.toml", "games/b.toml"}},
+		}, []string{"profiles/a.toml", "profiles/b.toml"}},
 		{"same name", nil, map[string]string{
 			"a.toml": "name = \"Game\"\nprogram = \"A.exe\"\n",
 			"b.toml": "name = \"game\"\nprogram = \"B.exe\"\n",
-		}, []string{"games/a.toml", "games/b.toml"}},
+		}, []string{"profiles/a.toml", "profiles/b.toml"}},
 		{"layout program is a game's name", map[string]string{"o.toml": "profile = 1\nswitch_when_running = \"Other.exe\"\n"}, map[string]string{
 			"x.toml": "name = \"Other.exe\"\nprogram = \"x.exe\"\n",
-		}, []string{"o.toml", "games/x.toml"}},
+		}, []string{"o.toml", "profiles/x.toml"}},
 		{"game named like the desktop", nil, map[string]string{
 			"desktop.toml": gameDesktop,
 			"a.toml":       "name = \"Desktop\"\nprogram = \"A.exe\"\n",
-		}, []string{"games/a.toml", "games/desktop.toml"}},
+		}, []string{"profiles/a.toml", "profiles/desktop.toml"}},
 		{"layout program in a game", map[string]string{"sc.toml": swLayout}, map[string]string{
 			"star.toml": "name = \"SC\"\nprogram = \"StarCitizen.exe\"\n",
-		}, []string{"sc.toml", "games/star.toml"}},
+		}, []string{"sc.toml", "profiles/star.toml"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -150,7 +150,7 @@ func TestGamesIgnoresOtherDevicesAndFiles(t *testing.T) {
 		"a.toml":     "name = \"A\"\nprogram = \"A.exe\"\n[devices]\nkb7 = 1\neverest = 3\n",
 		"readme.txt": "not a game",
 	})
-	old := filepath.Join(dir, "games", "old")
+	old := filepath.Join(dir, "profiles", "old")
 	if err := os.MkdirAll(old, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +192,7 @@ func TestGamesDesktopLiftsTheFiveProgramRule(t *testing.T) {
 	}
 	gamesDir(t, dir, games)
 	for n := range 5 {
-		// The programs now live in games/; the layouts no longer name them.
+		// The programs now live in profiles/; the layouts no longer name them.
 		write(t, dir, fmt.Sprintf("p%d.toml", n), fmt.Sprintf("profile = %d\n", n))
 	}
 	c, err := Load(dir)
@@ -344,7 +344,7 @@ func TestGamesFilesSortIgnoringCase(t *testing.T) {
 func TestTwoDesktopGameFilesAreRefused(t *testing.T) {
 	dir := folder(t, map[string]string{"desktop.toml": desktopTOML})
 	gamesDir(t, dir, map[string]string{"desktop.toml": gameDesktop})
-	gdir := filepath.Join(dir, "games")
+	gdir := filepath.Join(dir, "profiles")
 	write(t, gdir, "Desktop.toml", gameDesktop)
 	entries, err := os.ReadDir(gdir)
 	if err != nil {
@@ -357,7 +357,7 @@ func TestTwoDesktopGameFilesAreRefused(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected an error")
 	}
-	for _, w := range []string{"games/Desktop.toml", "games/desktop.toml"} {
+	for _, w := range []string{"profiles/Desktop.toml", "profiles/desktop.toml"} {
 		if !strings.Contains(err.Error(), w) {
 			t.Errorf("error %q lacks %q", err, w)
 		}
@@ -377,10 +377,10 @@ func TestGamesOrder(t *testing.T) {
 		}
 	}
 	write("a.toml", "profile = 0\n")
-	write("games/b.toml", "name = \"B\"\nprogram = \"b.exe\"\norder = 2\n")
-	write("games/c.toml", "name = \"C\"\nprogram = \"c.exe\"\norder = 1\n")
-	write("games/z.toml", "name = \"Z\"\nprogram = \"z.exe\"\n")
-	write("games/d.toml", "name = \"D\"\nprogram = \"d.exe\"\n")
+	write("profiles/b.toml", "name = \"B\"\nprogram = \"b.exe\"\norder = 2\n")
+	write("profiles/c.toml", "name = \"C\"\nprogram = \"c.exe\"\norder = 1\n")
+	write("profiles/z.toml", "name = \"Z\"\nprogram = \"z.exe\"\n")
+	write("profiles/d.toml", "name = \"D\"\nprogram = \"d.exe\"\n")
 	c, err := Load(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -392,8 +392,8 @@ func TestGamesOrder(t *testing.T) {
 	if want := "D Z C B"; strings.Join(got, " ") != want {
 		t.Errorf("games = %q, want %q", strings.Join(got, " "), want)
 	}
-	write("games/e.toml", "name = \"E\"\nprogram = \"e.exe\"\norder = -1\n")
-	if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), "games/e.toml") {
+	write("profiles/e.toml", "name = \"E\"\nprogram = \"e.exe\"\norder = -1\n")
+	if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), "profiles/e.toml") {
 		t.Errorf("negative order: %v", err)
 	}
 }

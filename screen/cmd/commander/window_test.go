@@ -228,18 +228,16 @@ func TestWebviewRepairTextHasLink(t *testing.T) {
 }
 
 func TestOpenFailedText(t *testing.T) {
+	withBoxLog(t, true)
 	pipeErr := fmt.Errorf("gui: connecting to Commander: %w", pipe.ErrNotOurs)
 	text := openFailedMessage(pipeErr)
-	if !strings.HasPrefix(text, openFailedText) || !strings.Contains(text, "another user") {
-		t.Errorf("pipe failure: %q", text)
-	}
-	if strings.Contains(text, "WebView2") {
-		t.Errorf("pipe failure mentions WebView2: %q", text)
+	if want := "Commander's window could not be opened. The reason is in the log."; text != want {
+		t.Errorf("pipe failure: %q, want %q", text, want)
 	}
 	wvErr := fmt.Errorf("gui: %w", &gui.WebView2Error{Err: errors.New("WebView2 has no view")})
 	text = openFailedMessage(wvErr)
-	if !strings.HasPrefix(text, openFailedText) || !strings.HasSuffix(text, webviewRepairText) {
-		t.Errorf("WebView2 failure: %q", text)
+	if want := "Commander's window could not be opened. The reason is in the log.\n\n" + webviewRepairText; text != want {
+		t.Errorf("WebView2 failure: %q, want %q", text, want)
 	}
 }
 
@@ -291,5 +289,14 @@ func TestRefusalLogKeepsToOneLineAMinute(t *testing.T) {
 	}
 	if strings.Join(lines, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("lines =\n%s\nwant\n%s", strings.Join(lines, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// TestWindowSaysTheFailedAdvice: the KB7's page in the window gives the
+// advice of the balloon for a failed KB7 in the same words.
+func TestWindowSaysTheFailedAdvice(t *testing.T) {
+	status, _, body := gui.Resource(gui.AppOrigin + "/app.js")
+	if status != 200 || !strings.Contains(string(body), `"`+failedAdvice+`"`) {
+		t.Errorf("app.js does not say %q", failedAdvice)
 	}
 }

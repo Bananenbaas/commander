@@ -67,7 +67,7 @@ func Build(c Config) (*Stack, error) {
 			d := st.State()
 			if prev, dup := stateLayer[d.Name]; dup {
 				return nil, &LayerError{Layer: n, Setting: "name",
-					Err: fmt.Errorf("state %q is already declared by layer %d", d.Name, prev)}
+					Err: fmt.Errorf("status light %q is already declared by layer %d", d.Name, prev)}
 			}
 			stateLayer[d.Name] = n
 			s.states = append(s.states, d)

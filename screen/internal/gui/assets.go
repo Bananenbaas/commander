@@ -4,6 +4,7 @@ package gui
 
 import (
 	"embed"
+	"fmt"
 	"io/fs"
 	"net/url"
 	"path"
@@ -66,6 +67,36 @@ func Resource(rawURL string) (status int, contentType string, body []byte) {
 		return 404, textPlain, []byte("not found")
 	}
 	return 200, ctype, b
+}
+
+// startName is the one served file that is not in files: the window makes
+// it at its start (StartCSS), so the page's first paint has what Commander
+// keeps before any call is answered.
+const startName = "start.css"
+
+// StartCSS is start.css: the sidebar's width that Commander keeps, in px,
+// as the --side-w that app.css uses. A width of 0 or less leaves the
+// default of app.css.
+func StartCSS(sideWidth int) []byte {
+	if sideWidth <= 0 {
+		return []byte("/* The sidebar has the width app.css gives it. */\n")
+	}
+	return []byte(fmt.Sprintf(":root { --side-w: %dpx; }\n", sideWidth))
+}
+
+// pageResource is Resource for the window: it answers start.css with
+// StartCSS(sideWidth) and every other URL as Resource does.
+func pageResource(rawURL string, sideWidth int) (status int, contentType string, body []byte) {
+	status, contentType, body = Resource(rawURL)
+	if status != 404 {
+		return status, contentType, body
+	}
+	if u, err := url.Parse(rawURL); err == nil {
+		if name, ok := fileName(u.Path); ok && name == startName {
+			return 200, contentTypes[".css"], StartCSS(sideWidth)
+		}
+	}
+	return status, contentType, body
 }
 
 // fileName turns the unescaped URL path into a name in files. A path with a

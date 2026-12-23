@@ -15,6 +15,8 @@ import (
 	"io"
 	"sync"
 	"sync/atomic"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 // Message is one line on the wire: a call, its answer, or an event.
@@ -103,6 +105,7 @@ func Serve(ctx context.Context, conn io.ReadWriteCloser, h Handler, events <-cha
 	readErr := make(chan error, 1)
 	readDone := make(chan struct{})
 	go func() {
+		defer panics.Log()
 		defer close(readDone)
 		r := bufio.NewReaderSize(conn, 64<<10)
 		for {
@@ -140,6 +143,7 @@ func Serve(ctx context.Context, conn io.ReadWriteCloser, h Handler, events <-cha
 			}
 			wg.Add(1)
 			go func() {
+				defer panics.Log()
 				defer wg.Done()
 				ans := answer(ctx, h, m)
 				// Free the slot before the answer goes out, so a caller
@@ -225,7 +229,7 @@ func NewClient(conn io.ReadWriteCloser) *Client {
 		events:  make(chan Message, 64),
 		done:    make(chan struct{}),
 	}
-	go c.read()
+	panics.Go(c.read)
 	return c
 }
 

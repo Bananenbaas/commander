@@ -42,17 +42,17 @@ var serviceDevices = map[string]serviceDevice{
 		taken:   "Commander can't use the DisplayPad.",
 		stuck:   "Mountain's Base Camp service isn't responding. Restart the PC, or end BaseCamp.Service.exe in Task Manager.",
 		help: map[string]string{
-			"running": "This service also talks to the DisplayPad, so buttons and pictures can fail. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more.",
-			"taken":   "Switching this service off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more.",
-			"off":     "You only need this service for Base Camp. Switching it back on makes it start with Windows again. Windows asks for permission. Click to read more.",
+			"running": "This service also talks to the DisplayPad, so buttons and pictures can fail. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
+			"taken":   "Switching this service off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
+			"off":     "You only need this service for Base Camp. Switching it back on makes it start with Windows again. Windows asks for permission. Select the ? to read more.",
 		},
 	},
 	"g703": {
 		product: "G703",
 		phrase:  "Logitech's LampArray service",
 		help: map[string]string{
-			"running": "This service came with G HUB and can leave the G703's lighting off. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it to control Logitech devices from Windows Dynamic Lighting. Click to read more.",
-			"off":     "You only need this service to control Logitech devices from Windows Dynamic Lighting. Switching it back on makes it start with Windows again. Windows asks for permission. Click to read more.",
+			"running": "This service came with G HUB and can leave the G703's lighting off. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it to control Logitech devices from Windows Dynamic Lighting. Select the ? to read more.",
+			"off":     "You only need this service to control Logitech devices from Windows Dynamic Lighting. Switching it back on makes it start with Windows again. Windows asks for permission. Select the ? to read more.",
 		},
 	},
 }
@@ -119,9 +119,13 @@ func TestServiceNoticeTexts(t *testing.T) {
 	for _, want := range []string{
 		`text = text.split("{phrase}").join(dev.phrase);`,
 		`return sv.name ? text.split("{service}").join(sv.name) : text.split(" ({service})").join("");`,
-		// The name the user gave the device.
-		`if (m && m.id === device) {`,
-		`return !name || name === dev.product ? text : text.split(dev.product).join(name);`,
+		// The name the user gave the device, in the form the window's naming
+		// functions give: "the G703's" or "My mouse's".
+		`var names = api.names;`,
+		`var form = new RegExp("\\b(?:(The|the) )?" + p + "('s)?(?![\\w])", "g");`,
+		`return names.bare(device) + (poss || "");`,
+		`return poss ? names.possessiveAtStart(device) : names.atStart(device);`,
+		`return poss ? names.possessive(device) : names.inSentence(device);`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("service.js lacks %s", want)
@@ -187,10 +191,14 @@ func TestServiceNoticeForm(t *testing.T) {
 			t.Errorf("service.js lacks the case %s", want)
 		}
 	}
-	node := fnBody(t, js, "service.js", "node", "")
-	order := []string{
+	inOrder(t, "node", fnBody(t, js, "service.js", "node", ""), []string{
 		`if (typeof opts.shown === "function" && !opts.shown()) {`,
+		`return null;`,
 		`var c = CASES[which()];`,
+		`return c && !c.on ? boxOf(c) : null;`,
+	})
+	box := fnBody(t, js, "service.js", "boxOf", "c")
+	order := []string{
 		`var failed = sv.failed && sv.failed.on === c.on ? failedLine(sv.failed) : "";`,
 		`var box = el("div", c.cls);`,
 		`var line = el("p", failed ? "pline error" : "pline");`,
@@ -203,10 +211,10 @@ func TestServiceNoticeForm(t *testing.T) {
 		`box.appendChild(line);`,
 		`box.appendChild(row);`,
 	}
-	inOrder(t, "node", node, order)
+	inOrder(t, "boxOf", box, order)
 	// One line and no more: the card has two children, the line and the row.
-	if got := strings.Count(node, "box.appendChild("); got != 2 {
-		t.Errorf("node adds %d children to the card, want 2", got)
+	if got := strings.Count(box, "box.appendChild("); got != 2 {
+		t.Errorf("boxOf adds %d children to the card, want 2", got)
 	}
 	// Each sentence is a span that stays whole.
 	inOrder(t, "sentences", fnBody(t, js, "service.js", "sentences", "el, line, text, cls"), []string{
@@ -263,15 +271,16 @@ func TestServiceNoticeForm(t *testing.T) {
 	}
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, want := range []string{
-		".mpwork > .mpservice,\n.dpage > .tabpanel > .mpservice {\n  display: flex;\n  flex-wrap: nowrap;\n  align-items: flex-start;",
+		".mpwork > .mpservice,\n.dpage > .tabpanel > .mpservice,\n.section > .mpservice,\n.main > .mpproblem {\n  display: flex;\n  flex-wrap: nowrap;\n  align-items: flex-start;",
 		".mpservice > .pline { flex: 1 1 0; min-width: 0; margin: 0; padding-top: calc((30px - 1lh) / 2); }",
 		".mpservicesent { display: inline-block; width: max-content; max-width: 100%; }",
 		".mpservice > .row { flex: 0 0 auto; margin: 0; flex-wrap: nowrap; }",
 		".mpservice .bpower { display: inline-flex; align-items: center; justify-content: center; }",
 		".mpservice .bpower svg { display: block; flex: none; }",
 		".mpservice .bpower.lit { color: var(--link); }",
-		".mpservice > .pline.error { color: var(--bad); }",
-		".mpservice.mpservicewarn { border-color: var(--warm); }",
+		".mpservice > .pline.error { color: var(--bad-text); }",
+		".mpservice.mpservicewarn,\n.section:has(> .mpservicewarn) { border-color: var(--warm); }",
+		".section > .mpservice { padding: 0; }",
 		".mpservicemore { display: inline-block; }",
 	} {
 		if !strings.Contains(css, want) {

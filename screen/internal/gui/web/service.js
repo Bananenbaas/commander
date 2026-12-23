@@ -2,9 +2,10 @@
 "use strict";
 
 // The notice about a device's Windows service: the one notice every device
-// page shows for the background service of its vendor, the same in form
-// and wording on every device. One card, one line of text, then the "?"
-// and the switch. Its texts come from DEVICES, one entry per device; a
+// page shows for the background service of its vendor while it runs, and the
+// card on the page's Advanced tab that shows it running and switched off,
+// the same in form and wording on every device. One card, one line of text,
+// then the "?" and the switch. Its texts come from DEVICES, one entry per device; a
 // device added to Commander adds its entry and gets the same notice. The
 // state comes from the service call; only the switch button makes the
 // switchService call, and only the "?" the serviceHelp call. A page names
@@ -47,9 +48,9 @@
       phrase: "Mountain's Base Camp service",
       taken: "Commander can't use the DisplayPad.",
       help: {
-        running: "This service also talks to the DisplayPad, so buttons and pictures can fail. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more.",
-        taken: "Switching this service off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Click to read more.",
-        off: "You only need this service for Base Camp. Switching it back on makes it start with Windows again. Windows asks for permission. Click to read more."
+        running: "This service also talks to the DisplayPad, so buttons and pictures can fail. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
+        taken: "Switching this service off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
+        off: "You only need this service for Base Camp. Switching it back on makes it start with Windows again. Windows asks for permission. Select the ? to read more."
       },
       stuck: "Mountain's Base Camp service isn't responding. Restart the PC, or end BaseCamp.Service.exe in Task Manager."
     },
@@ -58,8 +59,8 @@
       phrase: "Logitech's LampArray service",
       taken: "",
       help: {
-        running: "This service came with G HUB and can leave the G703's lighting off. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it to control Logitech devices from Windows Dynamic Lighting. Click to read more.",
-        off: "You only need this service to control Logitech devices from Windows Dynamic Lighting. Switching it back on makes it start with Windows again. Windows asks for permission. Click to read more."
+        running: "This service came with G HUB and can leave the G703's lighting off. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it to control Logitech devices from Windows Dynamic Lighting. Select the ? to read more.",
+        off: "You only need this service to control Logitech devices from Windows Dynamic Lighting. Switching it back on makes it start with Windows again. Windows asks for permission. Select the ? to read more."
       },
       stuck: ""
     }
@@ -106,8 +107,9 @@
   // create makes the notice for one device. api: call, el, state() for the
   // state Commander sent last (for the name the user gave the device).
   // opts: device, the device's id; redraw(), the page's draw; shown() (may
-  // be left out) whether the page shows the notice now at all; taken() (may
-  // be left out) whether the device's vendor software has it.
+  // be left out) whether the page shows the notice now at all, which the
+  // card does not ask; taken() (may be left out) whether the device's vendor
+  // software has it.
   function create(api, opts) {
     var el = api.el;
     var device = opts.device;
@@ -129,18 +131,27 @@
       }
     }
 
-    // named is a text with the device's product name as the name Commander
-    // shows for the device, which the user can rename.
+    // named is a text with the device's product name, as the texts above
+    // write it ("the G703's", "the DisplayPad"), in the form the window's
+    // api.names gives for the device: the same words for the product's
+    // name, the name the user gave it without "the" ("My board's").
     function named(text) {
-      var st = typeof api.state === "function" ? api.state() : null;
-      var list = st && Array.isArray(st.modules) ? st.modules : [];
-      var name = "";
-      list.forEach(function (m) {
-        if (m && m.id === device) {
-          name = str(m.name);
+      var names = api.names;
+      if (!names) {
+        return text;
+      }
+      var p = dev.product.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      var form = new RegExp("\\b(?:(The|the) )?" + p + "('s)?(?![\\w])", "g");
+      return text.replace(form, function (all, the, poss) {
+        if (!the) {
+          return names.bare(device) + (poss || "");
         }
+        // "The" with its capital starts a sentence.
+        if (the !== the.toLowerCase()) {
+          return poss ? names.possessiveAtStart(device) : names.atStart(device);
+        }
+        return poss ? names.possessive(device) : names.inSentence(device);
       });
-      return !name || name === dev.product ? text : text.split(dev.product).join(name);
     }
 
     // phrased is a text with {phrase} and {service} filled in.
@@ -242,18 +253,32 @@
       return b;
     }
 
-    // node is the notice as it is now, or null for none: one card, one
-    // line, the "?" and the switch. A switch that worked shows as the next
-    // case; one that failed shows as its line in red, in place of the
-    // sentence, for as long as the case stays.
+    // node is the page's notice as it is now, or null for none, as while
+    // the service is switched off.
     function node() {
       if (typeof opts.shown === "function" && !opts.shown()) {
         return null;
       }
       var c = CASES[which()];
+      return c && !c.on ? boxOf(c) : null;
+    }
+
+    function card() {
+      var c = CASES[which()];
       if (!c) {
         return null;
       }
+      var sec = el("section", "section");
+      sec.appendChild(el("h2", "", dev.phrase));
+      sec.appendChild(boxOf(c));
+      return sec;
+    }
+
+    // boxOf is the case c as the notice and the card show it: one line, the
+    // "?" and the switch. A switch that worked shows as the next case; one
+    // that failed shows as its line in red, in place of the sentence, for as
+    // long as the case stays.
+    function boxOf(c) {
       var failed = sv.failed && sv.failed.on === c.on ? failedLine(sv.failed) : "";
       var box = el("div", c.cls);
       var line = el("p", failed ? "pline error" : "pline");
@@ -354,10 +379,17 @@
 
     return {
       node: node,
+      card: card,
       load: load,
-      // switching says whether a switch made here runs.
-      switching: function () {
-        return sv.switching;
+      installed: function () {
+        return which() !== "";
+      },
+      running: function () {
+        var c = CASES[which()];
+        return !!c && !c.on;
+      },
+      busy: function () {
+        return sv.switching || sv.busy;
       }
     };
   }

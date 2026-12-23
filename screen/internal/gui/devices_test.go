@@ -9,19 +9,25 @@ import (
 
 // devicesTexts are the texts of the Settings section "Devices", as
 // docs/design/device-modules.md has them, approved on 2026-12-02. The
-// switch's label is the product's name and the line under a switch that is
-// on is the device page's lead line; both come with the state.
+// switch's label is the device's name as the sidebar shows it, and the line
+// under a switch that is on is the device page's lead line, which names the
+// product; both come with the state. The line under a switch that is off
+// names the device as a sentence does: "the G703", "My board".
 var devicesTexts = []string{
 	`el("h2", "", "Devices")`,
 	`"Commander only looks for the devices switched on here. A device switched off is not used and does not appear anywhere else in the window."`,
-	`"Switched off. Commander does not look for the " + product + "."`,
+	`"Switched off. Commander does not look for " + deviceInSentence(id) + "."`,
 	`m.on ? "On" : "Off"`,
-	`m.on ? str(m.lead) : switchedOffLine(product)`,
+	`m.on ? str(m.lead) : switchedOffLine(m.id)`,
+	`var name = deviceName(m.id);`,
+	`sw.setAttribute("aria-label", name);`,
+	`var label = el("span", "plugin-name device-name", name);`,
+	`label.title = name;`,
 }
 
 func TestDevicesSectionTexts(t *testing.T) {
 	app := page(t, "app.js")
-	for _, want := range devicesTexts {
+	for _, want := range append(append([]string{}, devicesTexts...), `return "Switch off " + deviceInSentence("kb7") + "?";`) {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
 		}
@@ -31,10 +37,11 @@ func TestDevicesSectionTexts(t *testing.T) {
 	allowed := map[string]bool{
 		"Devices": true, "On": true, "Off": true, "Could not save": true,
 		"Commander only looks for the devices switched on here. A device switched off is not used and does not appear anywhere else in the window.": true,
-		"Switched off. Commander does not look for the ": true,
+		"Switched off. Commander does not look for ": true,
 		// The question before the KB7 is switched off, approved on
 		// 2026-12-02 with its two buttons.
-		"Switch off the KB7? Commander stops using it, and it shows its stored lighting.": true,
+		"Switch off ": true, "?": true,
+		"Commander stops using it, and it shows its stored lighting.": true,
 		"Switch off": true, "Cancel": true,
 	}
 	a, b := strings.Index(app, "var DEVICES_NOTE"), strings.Index(app, "function setUpdate(result) {")
@@ -44,6 +51,24 @@ func TestDevicesSectionTexts(t *testing.T) {
 	for _, lit := range jsStrings(t, "app.js", app[a:b]) {
 		if isText(lit) && !allowed[lit] {
 			t.Errorf("the Devices section says %q, which is not an approved text", lit)
+		}
+	}
+}
+
+// TestDeviceNamesInSettingsAreCut: a long name on a switch and in the
+// battery choice stays on one line, is cut with an ellipsis and is shown in
+// full on hover, as in the sidebar, with no fixed size.
+func TestDeviceNamesInSettingsAreCut(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		".field.plugin > .row:has(> .device-name) { flex-wrap: nowrap; }",
+		".field.plugin > .row > .device-name {\n  flex: 0 1 auto;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}",
+		".field.plugin > .row:has(> .device-name) > .toggle { flex: none; }",
+		".seg.names { max-width: 100%; }",
+		".seg.names button {\n  min-width: 0;\n  max-width: 100%;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
 		}
 	}
 }
@@ -58,15 +83,15 @@ func TestDevicesSectionIsWired(t *testing.T) {
 		"setNote(key, str(res.error), true);",
 		`var key = "device:" + m.id;`,
 		"if (list.length === 0) {\n      return null;",
-		"var devices = devicesSection();",
+		"devices: [devicesSection()],",
 	} {
 		if !strings.Contains(strings.ReplaceAll(app, "\r\n", "\n"), want) {
 			t.Errorf("app.js lacks %q", want)
 		}
 	}
-	// Between the game profile switching and the plugins.
-	at := strings.Index(app, "var devices = devicesSection();")
-	if at < strings.Index(app, "out.push(switchingSection(s));") || at > strings.Index(app, "out.push(pluginsSection());") {
-		t.Error("the Devices section is not between Switching game profiles and Plugins")
+	// On the tab Devices, which comes after General and before Game profiles.
+	at := strings.Index(app, "devices: [devicesSection()],")
+	if at < strings.Index(app, "general: [general, look, batterySection(s)],") || at > strings.Index(app, "games: [switchingSection(s)],") {
+		t.Error("the Devices section is not on the tab between General and Game profiles")
 	}
 }

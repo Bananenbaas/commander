@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"image/color"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -48,9 +50,15 @@ func (l *logs) String() string {
 	return strings.Join(l.lines, "\n")
 }
 
+// start starts a Manager for dir. Without o.Consent it gets a new memStore
+// that was never taken over, so a plugin fakeDir switched on (with the yes
+// of an older Commander) is taken over and runs.
 func start(t *testing.T, dir string, o Options) (*Manager, *logs) {
 	t.Helper()
 	lg := &logs{}
+	if o.Consent == nil {
+		o.Consent = &memStore{}
+	}
 	o.Dir, o.Version, o.Logf = dir, "v-test", lg.logf
 	m := New(o)
 	m.Start()
@@ -205,7 +213,8 @@ func TestRestartRule(t *testing.T) {
 	}
 	m2, lg2 := start(t, fakeDir(t, "nohello", true), o)
 	waitFor(t, "the stop", lg2, func() bool { return lg2.count("stopped after 3 restarts") == 1 })
-	if in := info(m2, "fake"); in.Status != StatusFailed {
+	// It exits before its hello: Commander says so (TestFailedSaysWhy).
+	if in := info(m2, "fake"); in.Status != StatusQuit {
 		t.Errorf("status %q", in.Status)
 	}
 	// Switching it off and on starts it again.
@@ -216,6 +225,102 @@ func TestRestartRule(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "a new start", lg2, func() bool { return lg2.count("plugin fake: started") == 5 })
+}
+
+// TestFailedSaysWhy: a plugin that never got to its hello says why its last
+// run did not, where Commander knows it; a cause it cannot name keeps
+// StatusFailed (TestFingerprintFails).
+func TestFailedSaysWhy(t *testing.T) {
+	// manifest replaces the plugin's plugin.toml; program, when not "",
+	// replaces its program file with these bytes; folder, when not "", is
+	// made in the plugin's folder, and file, when not "", an empty file.
+	type change struct{ manifest, program, folder, file string }
+	for _, c := range []struct {
+		name, mode string
+		change     change
+		want       string
+	}{
+		{"exits at once with 1", "nohello", change{}, "Could not start. The plugin's program quit before it finished starting."},
+		{"exits at once with 0", "quit", change{}, "Could not start. The plugin's program quit before it finished starting."},
+		{"another protocol", "oldproto", change{}, "Could not start. The plugin is made for another version of Commander."},
+		{"a line that is not JSON", "garbage", change{}, "Could not start. The plugin's program sent a message Commander can't read."},
+		{"a line too long", "longline", change{}, "Could not start. The plugin's program sent a message Commander can't read."},
+		{"no program file", "nohello", change{manifest: "name = \"Fake game\"\nprogram = \"missing.exe\"\n"}, "Could not start. The plugin's program file is missing."},
+		{"plugin.toml broken", "nohello", change{manifest: "name = \n"}, "Could not start. Commander can't read the plugin's plugin.toml file."},
+		{"plugin.toml without a program", "nohello", change{manifest: "name = \"Fake game\"\n"}, "Could not start. Commander can't read the plugin's plugin.toml file."},
+		// A program path Commander refuses keeps the sentence it had.
+		{"a program outside the folder", "nohello", change{manifest: "name = \"Fake game\"\nprogram = \"../other/x.exe\"\n"}, "Could not start. The reason is in the log."},
+		{"a program that is a folder", "nohello", change{manifest: "name = \"Fake game\"\nprogram = \"tools\"\n", folder: "tools"}, "Could not start. The reason is in the log."},
+		{"a program in the data folder", "nohello", change{manifest: "name = \"Fake game\"\nprogram = \"data/x.exe\"\n", folder: "data", file: "data/x.exe"}, "Could not start. The reason is in the log."},
+		// A file that is not a program is not a refusal, on any system.
+		{"not a program", "nohello", change{program: "this is not a program\n"}, "Could not start. The reason is in the log."},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := fakeDir(t, c.mode, true)
+			pdir := filepath.Join(dir, Folder, "fake")
+			if c.change.folder != "" {
+				if err := os.MkdirAll(filepath.Join(pdir, c.change.folder), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.change.file != "" {
+				if err := os.WriteFile(filepath.Join(pdir, filepath.FromSlash(c.change.file)), nil, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.change.manifest != "" {
+				if err := os.WriteFile(filepath.Join(pdir, ManifestFile), []byte(c.change.manifest), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.change.program != "" {
+				// The program may be a link to the test binary: it goes
+				// first, so the binary is never written.
+				prog := filepath.Join(pdir, "fake.exe")
+				if err := os.Remove(prog); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(prog, []byte(c.change.program), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			m, lg := start(t, dir, Options{RestartWait: 50 * time.Millisecond, Window: time.Minute, Restarts: 3})
+			waitFor(t, "the stop", lg, func() bool { return lg.count("stopped after 3 restarts") == 1 })
+			if in := info(m, "fake"); in.Status != c.want {
+				t.Errorf("status %q, want %q; log:\n%s", in.Status, c.want, lg)
+			}
+		})
+	}
+	// A plugin that got to its hello and then ended is stopped, whatever
+	// came after.
+	m, lg := start(t, fakeDir(t, "crash", true), Options{RestartWait: 50 * time.Millisecond, Window: time.Minute, Restarts: 3})
+	waitFor(t, "the stop", lg, func() bool { return lg.count("stopped after 3 restarts") == 1 })
+	if in := info(m, "fake"); in.Status != StatusStopped {
+		t.Errorf("status %q", in.Status)
+	}
+}
+
+// TestStartCauses: the causes of a program that cannot be started that
+// Commander names, and one it cannot, which keeps StatusFailed.
+func TestStartCauses(t *testing.T) {
+	for err, want := range map[error]string{
+		&os.PathError{Op: "fork/exec", Path: "p.exe", Err: os.ErrNotExist}: StatusNoProgram,
+		&exec.Error{Name: "p.exe", Err: exec.ErrNotFound}:                  StatusNoProgram,
+		errors.New("the process cannot access the file"):                   "",
+	} {
+		if got := startCause(err); got != want {
+			t.Errorf("%v: %q, want %q", err, got, want)
+		}
+	}
+	for bad, want := range map[string]string{
+		badNotJSON: StatusUnreadable,
+		"speaks protocol none, Commander speaks 1": StatusProtocol,
+		"something else": "",
+	} {
+		if got := badCause(bad); got != want {
+			t.Errorf("%q: %q, want %q", bad, got, want)
+		}
+	}
 }
 
 // TestBadOutput: a line that is not JSON, or longer than MaxLine, stops
@@ -266,10 +371,12 @@ func TestPictureOutsideRefused(t *testing.T) {
 }
 
 // TestQuestionAskedOnce: switching on needs the answer the first time
-// only; the answer is kept in the settings.
+// only; the answer is kept in the consent store, and only the switch in
+// the settings.
 func TestQuestionAskedOnce(t *testing.T) {
 	dir := fakeDir(t, "normal", false)
-	m, lg := start(t, dir, Options{})
+	store := &memStore{}
+	m, lg := start(t, dir, Options{Consent: store})
 	if in := info(m, "fake"); in.On || in.Asked || in.Status != StatusOff {
 		t.Fatalf("info %+v", in)
 	}
@@ -288,13 +395,13 @@ func TestQuestionAskedOnce(t *testing.T) {
 	}
 	m.SetOn("fake", false, false)
 	e, err := LoadSettings(dir)
-	if err != nil || e["fake"] != (Entry{On: false, Asked: true}) {
+	if err != nil || e["fake"] != (Entry{On: false}) {
 		t.Fatalf("settings %+v, %v", e, err)
 	}
-	if !strings.HasPrefix(read(t, filepath.Join(dir, Folder, SettingsFile)), settingsHeader) {
-		t.Error("no header")
+	if s := read(t, filepath.Join(dir, Folder, SettingsFile)); !strings.HasPrefix(s, settingsHeader) || strings.Contains(s, "asked") {
+		t.Errorf("settings file:\n%s", s)
 	}
-	m2, _ := start(t, dir, Options{})
+	m2, _ := start(t, dir, Options{Consent: store})
 	if in := info(m2, "fake"); !in.Asked || in.On {
 		t.Errorf("after a restart %+v", in)
 	}
@@ -353,6 +460,46 @@ func TestFind(t *testing.T) {
 	}
 }
 
+// TestManifestCauses: a plugin.toml that cannot be read or used as written
+// is Unreadable, a program it names that is not there is NoProgram, and a
+// program path Commander refuses is neither.
+func TestManifestCauses(t *testing.T) {
+	root := filepath.Join(t.TempDir(), Folder)
+	write := func(rel, text string) {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("broken/plugin.toml", "name = \n")
+	write("odd/plugin.toml", "program = \"p.exe\"\ncolor = 1\n")
+	write("noprog/plugin.toml", "name = \"x\"\n")
+	write("missing/plugin.toml", "program = \"p.exe\"\n")
+	write("away/plugin.toml", "program = \"../other/p.exe\"\n")
+	write("other/p.exe", "x")
+	write("folder/plugin.toml", "program = \"tools\"\n")
+	os.MkdirAll(filepath.Join(root, "folder", "tools"), 0o755)
+	write("indata/plugin.toml", "program = \"data/p.exe\"\n")
+	write("indata/data/p.exe", "x")
+	// A plugin.toml that is a folder cannot be read.
+	os.MkdirAll(filepath.Join(root, "unread", ManifestFile), 0o755)
+	for id, want := range map[string][2]bool{
+		"broken": {true, false}, "odd": {true, false}, "noprog": {true, false}, "unread": {true, false},
+		"missing": {false, true},
+		"away":    {false, false}, "folder": {false, false}, "indata": {false, false},
+	} {
+		m := readManifest(root, id)
+		if m.Err == "" || m.Unreadable != want[0] || m.NoProgram != want[1] {
+			t.Errorf("%s: %q unreadable %v no program %v, want %v", id, m.Err, m.Unreadable, m.NoProgram, want)
+		}
+	}
+	// A plugin's folder that is gone is not a program that is missing.
+	if _, err := inside(filepath.Join(root, "gone"), "p.exe"); err == nil || errors.As(err, new(notThere)) {
+		t.Errorf("folder gone: %v", err)
+	}
+}
+
 // TestApprovedTexts: what a user reads of a plugin is the text of
 // docs/design/plugins.md.
 func TestApprovedTexts(t *testing.T) {
@@ -360,7 +507,14 @@ func TestApprovedTexts(t *testing.T) {
 		StatusRunning:           "Running",
 		StatusStopped:           "Stopped",
 		StatusOff:               "Off",
-		StatusFailed:            "Could not start: the reason is in the log.",
+		StatusFailed:            "Could not start. The reason is in the log.",
+		StatusNoProgram:         "Could not start. The plugin's program file is missing.",
+		StatusBadManifest:       "Could not start. Commander can't read the plugin's plugin.toml file.",
+		StatusRefused:           "Could not start. Windows won't let Commander run the plugin's program.",
+		StatusQuit:              "Could not start. The plugin's program quit before it finished starting.",
+		StatusProtocol:          "Could not start. The plugin is made for another version of Commander.",
+		StatusUnreadable:        "Could not start. The plugin's program sent a message Commander can't read.",
+		StatusChanged:           "Off. The plugin's files changed since you switched it on. Switch it on again if you trust the new files.",
 		OffText("Star Citizen"): "Star Citizen is off.",
 		NoValue:                 "-",
 	} {
@@ -378,7 +532,8 @@ func TestFillFitsTheTitle(t *testing.T) {
 		t.Errorf("not found: %q", got)
 	}
 	m.plugins["fake"] = &plug{man: Manifest{ID: "fake", Name: "Fake"}, values: map[string]Value{}}
-	m.entries["fake"] = Entry{On: true, Asked: true}
+	m.entries["fake"] = Entry{On: true}
+	m.allowed["fake"] = "sha256-v1:fake"
 	if got := m.Fill(button("S {value}")); got.Title != "S -" || got.TitleSize != "" {
 		t.Errorf("short: %q at %q", got.Title, got.TitleSize)
 	}
@@ -476,6 +631,131 @@ func TestLogLimit(t *testing.T) {
 	}
 }
 
+// TestErrorOutputLimit: standard error gets the same limit as `log`
+// messages, with its own count, and a plugin that floods it is not blocked.
+func TestErrorOutputLimit(t *testing.T) {
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	m, p, lg := limitPlug(t, &clock)
+	flood := func(n int) {
+		var b strings.Builder
+		for i := 0; i < n; i++ {
+			fmt.Fprintf(&b, "err %d\n", i)
+		}
+		m.readErr(p, strings.NewReader(b.String()))
+	}
+	// The reader ends after 100 lines: all are kept, nothing is dropped.
+	flood(logMax)
+	if n := lg.count("(error output): err "); n != logMax {
+		t.Errorf("%d lines kept, want %d", n, logMax)
+	}
+	if lg.count("dropped") != 0 {
+		t.Errorf("a dropped line without drops:\n%s", lg)
+	}
+	// The same window: the 101st and later are dropped, one line at the end.
+	flood(50)
+	if n := lg.count("(error output): err "); n != logMax {
+		t.Errorf("%d lines kept, want %d", n, logMax)
+	}
+	if n := lg.count("plugin lim: 50 standard error lines dropped (more than 100 in 10s)"); n != 1 {
+		t.Errorf("%d dropped lines, want 1:\n%s", n, lg)
+	}
+	// `log` messages have their own allowance, and the other way round.
+	for i := 0; i < 1000; i++ {
+		m.handle(p, []byte(fmt.Sprintf(`{"log":"msg %d"}`, i)))
+	}
+	if n := lg.count("lim: msg "); n != logMax {
+		t.Errorf("%d log messages kept, want %d", n, logMax)
+	}
+	flood(10)
+	if n := lg.count("(error output): err "); n != logMax {
+		t.Errorf("standard error was not over its limit yet: %d", n)
+	}
+	// A new window allows lines again. What the old window dropped was
+	// already reported when the earlier reader reached the end of its pipe.
+	clock = clock.Add(logWindow)
+	m.readErr(p, strings.NewReader("fresh 1\n"+strings.Repeat("more\n", 200)))
+	if n := lg.count("(error output): fresh 1"); n != 1 {
+		t.Errorf("the new window did not start:\n%s", lg)
+	}
+	if n := lg.count("10 standard error lines dropped"); n != 1 {
+		t.Errorf("%d dropped lines for the old window, want 1:\n%s", n, lg)
+	}
+	if n := lg.count("101 standard error lines dropped"); n != 1 {
+		t.Errorf("the new window's drops were not counted once:\n%s", lg)
+	}
+	// Log messages, now over their limit, do not use up standard error.
+	clock = clock.Add(logWindow)
+	m.readErr(p, strings.NewReader("last\n"))
+	if n := lg.count("(error output): last"); n != 1 {
+		t.Errorf("standard error blocked by log messages:\n%s", lg)
+	}
+	// The line about the drops comes at the moment the window ends, while
+	// the pipe is still open.
+	m2, p2, lg2 := limitPlug(t, &clock)
+	// The clock moves on after logMax+7 lines have asked for it, so the
+	// moment does not depend on how fast the reader is.
+	var cmu sync.Mutex
+	asked := 0
+	base := clock
+	m2.o.Now = func() time.Time {
+		cmu.Lock()
+		defer cmu.Unlock()
+		asked++
+		if asked > logMax+7 {
+			return base.Add(logWindow)
+		}
+		return base
+	}
+	pr, pw := io.Pipe()
+	done := make(chan struct{})
+	go func() {
+		m2.readErr(p2, pr)
+		close(done)
+	}()
+	for i := 0; i < logMax+7; i++ {
+		fmt.Fprintf(pw, "e %d\n", i)
+	}
+	fmt.Fprintln(pw, "after")
+	waitFor(t, "the dropped line", lg2, func() bool { return lg2.count("7 standard error lines dropped") == 1 })
+	pw.Close()
+	<-done
+	if n := lg2.count("(error output): after"); n != 1 {
+		t.Errorf("the line of the new window is missing:\n%s", lg2)
+	}
+	if lg2.count("dropped") != 1 {
+		t.Errorf("more than one dropped line:\n%s", lg2)
+	}
+}
+
+// TestErrorOutputFlood: a plugin that writes 10000 lines to standard error
+// at once is not blocked and ends normally; the log gets the first logMax
+// and one line with the rest.
+func TestErrorOutputFlood(t *testing.T) {
+	frozen := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	o := Options{RestartWait: time.Hour, Now: func() time.Time { return frozen }}
+	_, lg := start(t, fakeDir(t, "noisy", true), o)
+	waitFor(t, "the dropped line", lg, func() bool { return lg.count("9900 standard error lines dropped") == 1 })
+	waitFor(t, "its end", lg, func() bool { return lg.count("plugin fake: ended") >= 1 })
+	if n := lg.count("(error output): noise "); n != logMax {
+		t.Errorf("%d lines kept, want %d", n, logMax)
+	}
+}
+
+// TestErrorOutputTooLong: a standard error line over MaxLine stops the
+// reading of the log, one line says so, and the plugin is still drained and
+// ends normally.
+func TestErrorOutputTooLong(t *testing.T) {
+	o := Options{RestartWait: time.Hour}
+	_, lg := start(t, fakeDir(t, "longerr", true), o)
+	waitFor(t, "its end", lg, func() bool { return lg.count("plugin fake: ended") >= 1 })
+	if n := lg.count("a standard error line was longer than"); n != 1 {
+		t.Errorf("%d too-long lines in the log, want 1:\n%s", n, lg)
+	}
+	if lg.count("(error output): after") != 0 {
+		t.Errorf("a line after the long one was logged:\n%s", lg)
+	}
+}
+
 // TestValueBurstKeepsLast: values are not limited here; a burst for one key
 // ends with the last one, and one that did not change is not a change.
 func TestValueBurstKeepsLast(t *testing.T) {
@@ -561,4 +841,14 @@ func TestIdenticalHelloIsNoChange(t *testing.T) {
 	if changes != 1 {
 		t.Errorf("%d notices after 100 identical hellos, want 1", changes)
 	}
+}
+
+func TestReopenStartsThePluginsAgain(t *testing.T) {
+	dir := fakeDir(t, "normal", true)
+	m, lg := start(t, dir, Options{})
+	waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
+	m.Close()
+	m.Reopen()
+	waitFor(t, "the start again", lg, func() bool { return lg.count("plugin fake: started") == 2 })
+	m.Close()
 }

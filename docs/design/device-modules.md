@@ -573,26 +573,30 @@ Added texts, approved:
   module that is off never gets one. `app.js` names no module. The two
   source tests of `gui` were rewritten to that shape; the sidebar's words
   are pinned in `control` now.
-- **Settings, Devices** sits between "Switching game profiles" and
-  Plugins and is left out while Commander has no module. The switch's
+- **Settings, Devices** is the one card of the tab Devices, between the
+  tabs General and Game profiles; card and tab are left out while
+  Commander has no module. The switch's
   label and the line "Switched off. Commander does not look for the ..."
   use the product's name, also for a renamed device, so the switch always
   says which support it is. No question before a switch: the KB7's
-  question comes with the KB7.
+  question comes with the KB7. (Since 2026-12-13 the label and that line
+  take the name the user gave, as the sidebar does; the line under a
+  switch that is on still names the product. See docs/UI-TEXT.md.)
 - **Rename** is under the heading of a module's page: Rename opens the
   field Name (at most 32 characters, Enter saves, Escape closes) with
   Save, Cancel and Use the product name (shown only for a device with a
   name of its own). An empty name, or the product's, goes back to the
   product's name. The name shows as the page's heading, in the sidebar,
-  in the button targets and in the unsaved changes bar. Not yet in the
-  game profile rows ("DisplayPad · own buttons"), which keep the
-  product's name.
+  in the button targets, in the save bar and in the game
+  profiles' device rows ("My pad · Uses this profile's buttons"). The
+  switches of Settings, Devices and the choice of the battery icon showed
+  the product's name until 2026-12-13; since then they show the name too.
 - **Texts.** Only the approved ones, plus "Save", "Cancel" and "Could
   not save" as the window uses them elsewhere. Two answers can reach the
   line under Rename that have no approved words: a save of the name that
-  failed shows "Could not save: the reason is in the log", and a name the
+  failed shows "Could not save. The reason is in the log.", and a name the
   field cannot produce (over 32 characters, a control character) would
-  show "Could not save: not a name for a device: ...".
+  show "Could not save. Not a name for a device: ...".
 - **Left for phase 2 and later.** The G703's move (its calls, `Battery`
   and `Defaults` capabilities, Rename and the switch for it), `Entry`,
   `State` and `Calls` on `Instance`, moving the DisplayPad's window calls
@@ -644,8 +648,10 @@ Added texts, approved:
   up to date after a switch (a device that went is no longer read and
   leaves the tooltip; one that came is read at once). With everything on
   the reader has the same one device and makes the same first read, after
-  the tray is up. The battery choice and the tooltip keep the product's
-  name "G703", also for a renamed mouse.
+  the tray is up. The battery choice and the tooltip kept the product's
+  name "G703", also for a renamed mouse; both take the name the user gave
+  since then (the tooltip with the device names, the choice on
+  2026-12-13). The `battery.Device` keeps the product's name for the log.
 - **The choices in Settings.** "Battery in the notification area" already
   offered what Commander handed it; that list now holds only devices
   whose module is on. "Follow the profile of" is no longer a fixed list in
@@ -803,6 +809,37 @@ Known limits:
 - The golden file did not change. `activeGame` is left out of the
   comparison, like `modules`, and has tests of its own.
 
+### Names in texts (2026-12-12)
+
+Decision 6 holds for the KB7 too, and the name shows in the texts:
+
+- **Rename on the KB7's page.** The KB7's page has Rename beside its
+  heading, as the G703's and the DisplayPad's pages have, from the same
+  `renameRow`: the field Name, at most 32 characters, Save, Cancel and Use
+  the product name. Its heading and its row in the sidebar show the name;
+  the product's line under the heading stays.
+- **The state.** The KB7's entry of `devices`, its offer in "Follow the
+  profile of" and its row of places take the name from the registry
+  (`Service.deviceName`), no longer a fixed "KB7". Every entry of `devices`
+  carries `renamed` when the name is one the user gave.
+- **How a text names a device** (`docs/UI-TEXT.md`, "A device's name in a
+  text"): the product's name keeps "the", a name the user gave stands
+  bare, as typed. `module.DeviceName` (`Registry.DeviceName`) gives the
+  four places a text puts a name: `Bare`, `InSentence`, `AtStart` and
+  `Possessive` (and `PossessiveAtStart`). The window has the same in
+  `app.js`, by device id, handed to the pages as `api.names`. Every text
+  of the window, the Go texts the window shows and the texts of the
+  notification area use them.
+- **Where Go reads the name.** `control` reads it through
+  `Service.deviceNaming` for the refusals and the status it gives the
+  window (`StatusTextFor`, `ProgressTextFor`). The supervisor reads the
+  KB7's name through `supervisor.Options.Naming`, which `main` wires to
+  `kb7Naming(reg)`, for its notes and errors. The tray reads it from
+  `Registry.DeviceName` each time it makes a text, and
+  `Registry.OnRename` has the tooltips made again at a rename. The store
+  never learns a name: `store.ErrProfilesFull` and `*store.PicturesError`
+  are worded with the name by `control`.
+
 ## Phase 3: design (2026-12-05)
 
 Status: approved on 2026-12-05 with the texts below. Steps 1 to 5 of the
@@ -937,7 +974,7 @@ New, approved on 2026-12-05:
 
 | Place | Text |
 |---|---|
-| Sidebar, devices on but none seen yet | No devices found yet. A device shows here once it is connected. |
+| Sidebar, devices on but none seen yet | No devices connected yet. A device shows here once it is connected. |
 | Status at the top, KB7 off or not seen | The game profile alone, as "Desktop"; nothing while no device follows |
 | Tray tooltip, KB7 on but never seen | Commander (and what other devices add), as when off |
 | "Follow the profile of", explanation (replaces the one naming the KB7) | When you change the profile on that device itself, Commander switches to the game profile that uses it, and the other devices follow. |

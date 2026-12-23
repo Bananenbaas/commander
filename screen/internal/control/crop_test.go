@@ -36,7 +36,7 @@ func cropPicture(t *testing.T, dir, rel string) {
 // the window and back unchanged; a button without it has null.
 func TestCropFieldsThroughTheWindow(t *testing.T) {
 	z, x, y := 2.5, 0.25, 0.75
-	fb := layout.FileButton{Page: 1, Position: 0, Picture: "pictures/p.png", PictureZoom: &z, PictureX: &x, PictureY: &y, Action: []string{"A"}}
+	fb := layout.FileButton{Page: 1, Position: 0, Picture: "media/pictures/p.png", PictureZoom: &z, PictureX: &x, PictureY: &y, Action: []string{"A"}}
 	b, err := fromFile(fb)
 	if err != nil {
 		t.Fatal(err)
@@ -61,12 +61,12 @@ func TestCropFieldsThroughTheWindow(t *testing.T) {
 // a crop the layout refuses is refused on the picture.
 func TestRenderButtonGivesThePictureFrame(t *testing.T) {
 	s, _ := padService(t)
-	cropPicture(t, s.d.Dir, "pictures/p.png")
+	cropPicture(t, s.d.Dir, "media/pictures/p.png")
 	for _, c := range []struct {
 		device string
 		space  float64
 	}{{"", 0}, {`"device":"displaypad",`, 76}} {
-		m := call(t, s, "renderButton", `{`+c.device+`"button":{"page":1,"position":0,"picture":"pictures/p.png","pictureZoom":2}}`)
+		m := call(t, s, "renderButton", `{`+c.device+`"button":{"page":1,"position":0,"picture":"media/pictures/p.png","pictureZoom":2}}`)
 		f, ok := m["picture"].(map[string]any)
 		if !ok {
 			t.Fatalf("%s: no frame: %v", c.device, m)
@@ -86,7 +86,7 @@ func TestRenderButtonGivesThePictureFrame(t *testing.T) {
 	if m := call(t, s, "renderButton", `{"button":{"page":1,"position":0,"title":"T"}}`); m["picture"] != nil {
 		t.Errorf("a button without a picture has a frame: %v", m["picture"])
 	}
-	_, err := s.Handle(t.Context(), "renderButton", json.RawMessage(`{"button":{"page":1,"position":0,"picture":"pictures/p.png","pictureZoom":0.5}}`))
+	_, err := s.Handle(t.Context(), "renderButton", json.RawMessage(`{"button":{"page":1,"position":0,"picture":"media/pictures/p.png","pictureZoom":0.5}}`))
 	if err == nil || !strings.Contains(err.Error(), "picture: picture_zoom must be 1 to 64") {
 		t.Errorf("zoom 0.5: %v", err)
 	}
@@ -97,22 +97,22 @@ func TestRenderButtonGivesThePictureFrame(t *testing.T) {
 // outside the folder.
 func TestRenderLockPicture(t *testing.T) {
 	s, _ := padService(t)
-	cropPicture(t, s.d.Dir, "displaypad/lock.png")
-	m := call(t, s, "renderLockPicture", `{"picture":"displaypad/lock.png","zoom":2,"x":0.5,"y":0}`)
+	cropPicture(t, s.d.Dir, "media/pictures/lock.png")
+	m := call(t, s, "renderLockPicture", `{"picture":"media/pictures/lock.png","zoom":2,"x":0.5,"y":0}`)
 	if img := decodeDataURL(t, m["png"]); img.Bounds().Dx() != 800 || img.Bounds().Dy() != 240 {
 		t.Errorf("size %v", img.Bounds())
 	}
 	if f := m["picture"].(map[string]any); f["spaceW"] != 800.0 || f["spaceH"] != 240.0 || f["w"] != 200.0 {
 		t.Errorf("frame %v", f)
 	}
-	call(t, s, "renderLockPicture", `{"picture":"displaypad/lock.png"}`)
+	call(t, s, "renderLockPicture", `{"picture":"media/pictures/lock.png"}`)
 	for _, bad := range []string{
-		`{"picture":"displaypad/lock.png","zoom":65}`,
-		`{"picture":"displaypad/lock.png","x":0.5}`,
-		`{"picture":"displaypad/lock.png","x":1.5,"y":0.5}`,
+		`{"picture":"media/pictures/lock.png","zoom":65}`,
+		`{"picture":"media/pictures/lock.png","x":0.5}`,
+		`{"picture":"media/pictures/lock.png","x":1.5,"y":0.5}`,
 		`{"picture":"../lock.png"}`,
 		`{"picture":""}`,
-		`{"picture":"displaypad/gone.png"}`,
+		`{"picture":"media/pictures/gone.png"}`,
 	} {
 		if _, err := s.Handle(t.Context(), "renderLockPicture", []byte(bad)); err == nil {
 			t.Errorf("%s was drawn", bad)
@@ -120,17 +120,28 @@ func TestRenderLockPicture(t *testing.T) {
 	}
 }
 
+func TestRenderLockPictureOfTheOldForm(t *testing.T) {
+	for _, there := range []string{"media/pictures/old.png", "displaypad/old.png"} {
+		s, _ := padService(t)
+		cropPicture(t, s.d.Dir, there)
+		m := call(t, s, "renderLockPicture", `{"picture":"displaypad/old.png"}`)
+		if img := decodeDataURL(t, m["png"]); img.Bounds().Dx() != 800 || img.Bounds().Dy() != 240 {
+			t.Errorf("%s: size %v", there, img.Bounds())
+		}
+	}
+}
+
 // TestSaveDisplayPadLockCrop: the Screen tab's save keeps the crop in
-// displaypad/settings.toml and the state gives it back; a crop the file
-// would refuse is not saved.
+// devices/displaypad/settings.toml and the state gives it back; a crop the
+// file would refuse is not saved.
 func TestSaveDisplayPadLockCrop(t *testing.T) {
 	s, _ := padService(t)
-	cropPicture(t, s.d.Dir, "displaypad/lock.png")
-	res := call(t, s, "saveDisplayPad", `{"brightness":35,"lockPicture":"displaypad/lock.png","lockZoom":3,"lockX":0.25,"lockY":0.5}`)
+	cropPicture(t, s.d.Dir, "media/pictures/lock.png")
+	res := call(t, s, "saveDisplayPad", `{"brightness":35,"lockPicture":"media/pictures/lock.png","lockZoom":3,"lockX":0.25,"lockY":0.5}`)
 	if res["ok"] != true {
 		t.Fatalf("save: %v", res)
 	}
-	data, err := os.ReadFile(filepath.Join(s.d.Dir, "displaypad", "settings.toml"))
+	data, err := os.ReadFile(filepath.Join(s.d.Dir, "devices", "displaypad", "settings.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,12 +154,12 @@ func TestSaveDisplayPadLockCrop(t *testing.T) {
 	if p["lockZoom"] != 3.0 || p["lockX"] != 0.25 || p["lockY"] != 0.5 {
 		t.Errorf("state %v", p)
 	}
-	res = call(t, s, "saveDisplayPad", `{"brightness":35,"lockPicture":"displaypad/lock.png","lockZoom":0.5}`)
+	res = call(t, s, "saveDisplayPad", `{"brightness":35,"lockPicture":"media/pictures/lock.png","lockZoom":0.5}`)
 	if res["ok"] != false || !strings.Contains(res["error"].(string), "lock_picture_zoom must be 1 to 64") {
 		t.Errorf("zoom 0.5: %v", res)
 	}
 	// Without the crop: Fit again, and the state says null.
-	call(t, s, "saveDisplayPad", `{"brightness":35,"lockPicture":"displaypad/lock.png"}`)
+	call(t, s, "saveDisplayPad", `{"brightness":35,"lockPicture":"media/pictures/lock.png"}`)
 	p = call(t, s, "state", "")["displaypad"].(map[string]any)
 	if p["lockZoom"] != nil || p["lockX"] != nil || p["lockY"] != nil {
 		t.Errorf("state without a crop %v", p)

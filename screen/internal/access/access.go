@@ -92,6 +92,13 @@ const (
 	DefaultsSavedFound   = "Default settings saved (the KB7 as Commander found it)"
 )
 
+// DefaultsSavedFoundOf is DefaultsSavedFound with the keyboard named as
+// device: "the KB7", or the name the user gave it (module.DeviceName's
+// InSentence).
+func DefaultsSavedFoundOf(device string) string {
+	return "Default settings saved (" + device + " as Commander found it)"
+}
+
 // SaveDefaults saves the defaults of the keyboard before an apply's first
 // write, when the folder has none and its ledger is untouched (see
 // apply.EnsureDefaults). version is the version of the program that saves

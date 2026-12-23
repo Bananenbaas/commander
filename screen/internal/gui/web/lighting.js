@@ -246,14 +246,14 @@
     return out;
   }
 
-  // newStateName is "State N" for the first N no state has yet.
+  // newStateName is "Status light N" for the first N no status light has yet.
   function newStateName(states) {
     var names = states.map(function (s) {
       return s.name.trim().toLowerCase();
     });
     for (var n = 1; ; n++) {
-      if (names.indexOf("state " + n) < 0) {
-        return "State " + n;
+      if (names.indexOf("status light " + n) < 0) {
+        return "Status light " + n;
       }
     }
   }
@@ -387,14 +387,14 @@
     }
     var s = draft.simple;
     if (s.base === "wave" && s.colors.length < 2) {
-      out.push({ control: "base", message: "A wave needs two colors or more." });
+      out.push({ control: "base", message: "A wave needs at least 2 colors." });
     }
     if (s.highlight && keysOf(s.highlight, names || {}).length === 0) {
       out.push({ control: "highlight", message: "Pick at least one key on the picture." });
     }
     s.states.forEach(function (st, i) {
       if (!st.name.trim()) {
-        out.push({ control: "state:" + i, message: "Give the key state a name." });
+        out.push({ control: "state:" + i, message: "Give the status light a name." });
       }
       if (keysOf(st, names || {}).length === 0) {
         out.push({ control: "state:" + i, message: "Pick at least one key on the picture." });
@@ -406,16 +406,20 @@
   // saveNotes are the lines after a save that went through. While
   // Commander is not using the KB7 (rest) nothing is put on the keyboard,
   // and the window says so itself.
+  // devNames are the window's naming functions (api.names), which create
+  // takes: the texts name the KB7 by the name it has now.
+  var devNames = null;
+
   function saveNotes(res, rest) {
     var lines = ["Saved."];
     if (res.change === "apply" && !rest) {
-      lines.push("Saving to the KB7");
+      lines.push("Saving to " + devNames.inSentence("kb7"));
     } else if (res.change === "reload") {
-      lines.push("Commander shows the new lighting now");
+      lines.push("Commander shows the new lighting now.");
     }
     var backups = Array.isArray(res.backups) ? res.backups : [];
     if (backups.length > 0) {
-      lines.push("Your original file was copied to " + backups.join(", ") + " before saving; Commander does not keep comments.");
+      lines.push("Commander doesn't keep comments, so it copied your original file to " + backups.join(", ") + " first.");
     }
     if (res.migrated) {
       lines.push("Programs that switch profiles are now game profiles in the sidebar.");
@@ -494,6 +498,7 @@
 
   function create(api) {
     var el = api.el;
+    devNames = api.names;
 
     // atRest: Commander leaves the keyboard alone now.
     function atRest() {
@@ -594,8 +599,9 @@
       var wrap = el("label", "bcheck");
       var box = el("input");
       box.type = "checkbox";
-      add(wrap, box, el("span", "", text));
-      return { node: wrap, box: box };
+      var label = el("span", "", text);
+      add(wrap, box, label);
+      return { node: wrap, box: box, text: label };
     }
 
     var uid = 0;
@@ -698,7 +704,7 @@
       setSituation("stored");
     });
     add(sitSeg, sitUse, sitStored);
-    var pickNote = el("p", "note lhint lpickhint", "Click keys on the picture to add or remove them.");
+    var pickNote = el("p", "note lhint lpickhint", "Select keys on the picture to add or remove them.");
     pickNote.hidden = true;
     var noSimple = el("p", "note lhint", "This lighting does not fit the simple view.");
     noSimple.hidden = true;
@@ -718,7 +724,7 @@
     var board = el("div", "lboard");
     var canvas = el("canvas", "lcanvas");
     canvas.setAttribute("role", "img");
-    canvas.setAttribute("aria-label", "Preview of the lighting on the KB7");
+    canvas.setAttribute("aria-label", "");
     board.appendChild(canvas);
     var strip = el("div", "lstrip");
     var brightHead = el("span", "label-caps", "Brightness");
@@ -737,7 +743,7 @@
     });
     var brightVal = el("span", "lrange-val");
     add(brightRow, brightIn, brightVal);
-    var keepBright = checkbox("Keep the KB7's brightness");
+    var keepBright = checkbox("");
     keepBright.box.addEventListener("change", function () {
       var keep = !!keepBright.box.checked;
       edit("stored", function (d) {
@@ -767,7 +773,8 @@
       });
       draw();
     });
-    add(notSet, el("p", "", "Commander does not control this profile's lighting; the KB7 shows its own."), setBtn);
+    var notSetText = el("p", "", "");
+    add(notSet, notSetText, setBtn);
 
     // The simple view: the card of the four parts, and beside it the cards
     // of the part that is selected.
@@ -850,7 +857,7 @@
         startPicking("highlight");
       }
     });
-    makePart("states", "Key states", function () {
+    makePart("states", "Status lights", function () {
       var on = !(simple() && simple().states.length > 0);
       stopRecording();
       if (!on && ed.picking.indexOf("state:") === 0) {
@@ -983,11 +990,11 @@
 
     // Key states: the list of them, which scrolls inside its card, and
     // beside it the one that is selected.
-    var statesCard = card("lstatelist", "Key states");
+    var statesCard = card("lstatelist", "Status lights");
     var stList = el("ol", "lstates");
     var stItems = [];
     var stRows = [];
-    var addStateBtn = smallBtn("Add key state");
+    var addStateBtn = smallBtn("Add status light");
     addStateBtn.addEventListener("click", function () {
       if (!simple()) {
         return;
@@ -1014,7 +1021,8 @@
     var stateHeadRow = el("div", "lsec-head");
     var stateHead = el("h3", "label-caps");
     var removeStateBtn = smallBtn("Remove", "danger");
-    removeStateBtn.setAttribute("aria-label", "Remove this key state");
+    removeStateBtn.setAttribute("aria-label", "Remove this status light");
+    removeStateBtn.title = "Remove this status light";
     removeStateBtn.addEventListener("click", function () {
       var i = ed.stateAt;
       if (!simple() || !simple().states[i]) {
@@ -1227,7 +1235,7 @@
       var body = el("span", "lstate-text");
       var name = el("span", "lstate-name");
       var caps = el("span", "bcaps");
-      var noKey = el("span", "lstate-none", "None: only a screen button flips it");
+      var noKey = el("span", "lstate-none", "None: only a screen button switches it on or off");
       add(body, name, caps, noKey);
       add(b, dot, body);
       li.appendChild(b);
@@ -1281,7 +1289,7 @@
 
       var toggleRow = el("div", "row");
       var toggleCaps = el("div", "bcaps");
-      var noKey = el("span", "muted", "None: only a screen button flips it");
+      var noKey = el("span", "muted", "None: only a screen button switches it on or off");
       var recordBtn = smallBtn("Record key");
       recordBtn.addEventListener("click", function () {
         if (rec && rec.target === i) {
@@ -1298,12 +1306,12 @@
         });
       });
       add(toggleRow, toggleCaps, noKey, recordBtn, clearBtn);
-      var recText = el("p", "note", "Press the key or keys that flip this state.");
+      var recText = el("p", "note", "Press the key or keys that switch this status light on or off.");
       recText.hidden = true;
       recText.setAttribute("aria-live", "polite");
 
       var keys = makeKeysRow(control);
-      var color = colorInput("Color while the state is on", function (v) {
+      var color = colorInput("Color while the status light is on", function (v) {
         edit(control, function (d) {
           d.simple.states[i].color = v;
         });
@@ -1437,7 +1445,7 @@
       paint();
     }
 
-    // showStateItem scrolls the list of key states to the selected one.
+    // showStateItem scrolls the list of status lights to the selected one.
     function showStateItem() {
       var item = stItems[ed.stateAt];
       if (item && item.node.scrollIntoView) {
@@ -1841,7 +1849,7 @@
       }).filter(Boolean);
       partRows.states.draw(s.states.length > 0, s.states.slice(0, 6).map(function (st) {
         return st.color;
-      }), s.states.length > 3 ? s.states.length + " key states" : stNames.join(", "), null,
+      }), s.states.length > 3 ? s.states.length + " status lights" : stNames.join(", "), null,
       anyErrors(s.states.map(function (st, i) {
         return "state:" + i;
       })));
@@ -1961,6 +1969,10 @@
     }
 
     function draw() {
+      // The texts that name the KB7, by the name it has now.
+      canvas.setAttribute("aria-label", "Preview of the lighting on " + devNames.inSentence("kb7"));
+      setText(keepBright.text, "Keep " + devNames.possessive("kb7") + " brightness");
+      setText(notSetText, "Commander does not control this profile's lighting; " + devNames.inSentence("kb7") + " shows its own.");
       var ready = !!(ed.saved && ed.draft);
       setText(problem, ed.loadError);
       problem.hidden = !ed.loadError;
@@ -2296,7 +2308,7 @@
     function showErrors(byControl) {
       ed.errors = byControl;
       ed.notes = [];
-      ed.barError = "Could not save: the lighting needs a fix.";
+      ed.barError = "Could not save. The lighting needs a fix.";
       // The lines are about the lighting in use: that is what shows.
       ed.situation = "use";
       if (ed.draft && ed.draft.kind === "light") {

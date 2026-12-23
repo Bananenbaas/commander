@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/Bananenbaas/commander/screen/internal/access"
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/apply"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
@@ -61,10 +62,10 @@ func kb7Service(t *testing.T, dir string, off ...string) (*Service, *module.Regi
 func gamesOnly(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dir, "games"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "profiles"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "games", "sc.toml"), []byte(gameSC), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "profiles", "sc.toml"), []byte(gameSC), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return dir
@@ -91,10 +92,10 @@ func TestNewFolderHasNoKB7Files(t *testing.T) {
 	}
 	// The game profiles and the DisplayPad's folder are not the KB7's.
 	dir := gamesOnly(t)
-	if err := os.MkdirAll(filepath.Join(dir, "displaypad"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "devices", "displaypad", "profiles"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "displaypad", "desktop.toml"), nil, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "devices", "displaypad", "profiles", "desktop.toml"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "notes.txt"), nil, 0o600); err != nil {
@@ -107,7 +108,7 @@ func TestNewFolderHasNoKB7Files(t *testing.T) {
 		"a layout": func(dir string) error {
 			return os.WriteFile(filepath.Join(dir, "kb7-1.toml"), []byte("profile = 0\n"), 0o600)
 		},
-		"kb7/": func(dir string) error { return os.MkdirAll(filepath.Join(dir, "kb7"), 0o700) },
+		"devices/kb7/": func(dir string) error { return os.MkdirAll(filepath.Join(dir, "devices", "kb7"), 0o700) },
 		"the record of writes": func(dir string) error {
 			return os.WriteFile(filepath.Join(dir, access.LedgerName), []byte("{}"), 0o600)
 		},
@@ -193,7 +194,7 @@ func TestKB7OffWhileTheSupervisorIsOff(t *testing.T) {
 }
 
 // backupName is the name of a backup a save made, which holds the time.
-var backupName = regexp.MustCompile(`backup/[^"]*-\d{8}-\d{6}[^"]*\.toml`)
+var backupName = regexp.MustCompile(`backup/changed/[^"]*-\d{8}-\d{6}[^"]*\.toml`)
 
 // plain is v as plain JSON values, with dir written as $DIR, a backup's
 // name without its time, and the list of modules left out: it says which
@@ -209,7 +210,7 @@ func plain(t *testing.T, dir string, v any) any {
 		esc, _ := json.Marshal(d)
 		b = []byte(strings.ReplaceAll(string(b), string(esc[1:len(esc)-1]), "$DIR"))
 	}
-	b = backupName.ReplaceAll(b, []byte("backup/a-backup.toml"))
+	b = backupName.ReplaceAll(b, []byte("backup/changed/a-backup.toml"))
 	var out any
 	if err := json.Unmarshal(b, &out); err != nil {
 		t.Fatal(err)
@@ -257,25 +258,25 @@ func kb7Steps(t *testing.T, s *Service, dir string) []goldenStep {
 	do("putProfilesBack", "")
 	do("keepAsIs", "")
 	do("saveDefaultsAgain", "")
-	do("factoryReset", "")
+	do("factoryReset", `{"confirmed":true}`)
 	do("placeButton", `{"mode":"copy","device":"kb7","profile":0,"page":1,"position":0,"source":[`+button+`],"to":{"device":"displaypad","profile":"desktop"}}`)
 	do("placeButton", `{"mode":"copy","device":"displaypad","profile":"desktop","page":1,"position":0,"source":[`+button+`],"to":{"device":"kb7","profile":0}}`)
 	do("saveDeviceProfiles", `{"sides":[{"device":"kb7","profile":0,"version":"","buttons":[]}]}`)
 	do("saveDeviceProfiles", `{"sides":[{"device":"displaypad","profile":"desktop","version":"","buttons":[]},{"device":"kb7","profile":0,"version":"","buttons":[]}]}`)
 	// What stays: the game profiles, the previews, the DisplayPad.
 	do("gameProfile", `{"id":"desktop"}`)
-	do("gameProfile", `{"id":"games/sc.toml"}`)
+	do("gameProfile", `{"id":"profiles/sc.toml"}`)
 	do("gameProfile", `{"id":""}`)
 	do("renderButton", `{"device":"kb7","button":{"page":1,"position":0,"title":"Gear","label":"","color":"#FF0000","symbol":"","picture":"","steps":[{"keys":["N"]}],"hold":false,"confirmMs":0,"state":""}}`)
 	do("lightingInfo", "")
 	do("deviceProfile", `{"device":"displaypad","profile":"desktop"}`)
 	do("saveGameProfile", argsOf(t, map[string]any{
-		"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml"),
+		"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml"),
 		"name": "Star Citizen", "program": "StarCitizen.exe", "kb7": 3,
 	}))
 	do("saveGameProfile", argsOf(t, map[string]any{"id": "", "version": "", "name": "Elite", "program": "Elite.exe"}))
-	do("gameProfile", `{"id":"games/sc.toml"}`)
-	do("deleteGameProfile", argsOf(t, map[string]any{"id": "games/elite.toml", "version": versionOf(t, dir, "games/elite.toml")}))
+	do("gameProfile", `{"id":"profiles/sc.toml"}`)
+	do("deleteGameProfile", argsOf(t, map[string]any{"id": "profiles/elite.toml", "version": versionOf(t, dir, "profiles/elite.toml")}))
 	return steps
 }
 
@@ -331,10 +332,10 @@ func TestKB7ModuleOffIsNoKB7(t *testing.T) {
 	for name, st := range states {
 		t.Run(name, func(t *testing.T) {
 			dir := writeFolder(t)
-			if err := os.MkdirAll(filepath.Join(dir, "kb7"), 0o700); err != nil {
+			if err := os.MkdirAll(filepath.Join(dir, "devices", "kb7"), 0o700); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(filepath.Join(dir, "kb7", "settings.toml"), []byte("[screen]\noff_after = 7\n"), 0o600); err != nil {
+			if err := os.WriteFile(filepath.Join(dir, "devices", "kb7", "settings.toml"), []byte("[screen]\noff_after = 7\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.WriteFile(filepath.Join(dir, access.LedgerName), []byte("{}"), 0o600); err != nil {
@@ -373,7 +374,7 @@ func TestKB7ModuleOffIsNoKB7(t *testing.T) {
 			// is the one file that changed.
 			after := folderFiles(t, dir)
 			for rel, body := range kb7Before {
-				if rel == "games/sc.toml" {
+				if rel == "profiles/sc.toml" {
 					continue
 				}
 				if after[rel] != body {
@@ -382,9 +383,9 @@ func TestKB7ModuleOffIsNoKB7(t *testing.T) {
 			}
 			for rel := range after {
 				// A game profile deleted with its files kept: its game
-				// file alone goes to kept/, its KB7 file stays.
-				keptGame := strings.HasPrefix(rel, "kept/") && strings.Contains(rel, "/games/")
-				if _, ok := kb7Before[rel]; !ok && !strings.HasPrefix(rel, "games/") && !strings.HasPrefix(rel, "backup/games-") && !keptGame {
+				// file alone goes to backup/deleted/, its KB7 file stays.
+				keptGame := strings.HasPrefix(rel, "backup/deleted/") && strings.Contains(rel, "/profiles/") && !strings.Contains(rel, "/devices/")
+				if _, ok := kb7Before[rel]; !ok && !strings.HasPrefix(rel, "profiles/") && !strings.HasPrefix(rel, "backup/changed/profiles-") && !keptGame {
 					t.Errorf("%s was written while the KB7 is off", rel)
 				}
 			}
@@ -420,7 +421,7 @@ func TestKB7ModuleOffIsNoKB7(t *testing.T) {
 	}
 	// The saves that stay kept the KB7 profile the window sent back.
 	for _, st := range wantSteps {
-		if st.Name == "gameProfile" && st.Args == `{"id":"games/sc.toml"}` && st.Error == "" {
+		if st.Name == "gameProfile" && st.Args == `{"id":"profiles/sc.toml"}` && st.Error == "" {
 			a := st.Answer.(map[string]any)
 			if ps, ok := a["profiles"].([]any); !ok || len(ps) != 0 {
 				t.Errorf("gameProfile offers KB7 profiles: %v", a)
@@ -460,7 +461,7 @@ func TestNoUploadWhileTheKB7IsNotListed(t *testing.T) {
 	save := func(s *Service, dir string) {
 		t.Helper()
 		m := call(t, s, "saveGameProfile", argsOf(t, map[string]any{
-			"id": "games/sc.toml", "version": versionOf(t, dir, "games/sc.toml"),
+			"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml"),
 			"name": "Star Citizen", "program": "StarCitizen.exe", "kb7": 3,
 		}))
 		if m["ok"] != true {
@@ -475,7 +476,7 @@ func TestNoUploadWhileTheKB7IsNotListed(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		files, err := filepath.Glob(filepath.Join(dir, "kb7", "profiles", "*.toml"))
+		files, err := filepath.Glob(filepath.Join(dir, "devices", "kb7", "profiles", "*.toml"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -496,7 +497,7 @@ func TestNoUploadWhileTheKB7IsNotListed(t *testing.T) {
 	if asked.apply.Load() != 0 || asked.reload.Load() != 1 || layouts(dir) != 1 {
 		t.Fatalf("off: %d uploads, %d reloads and %d layouts, want 0, 1 and 1", asked.apply.Load(), asked.reload.Load(), layouts(dir))
 	}
-	if got := call(t, off, "gameProfile", `{"id":"games/sc.toml"}`)["kb7"]; got != float64(3) {
+	if got := call(t, off, "gameProfile", `{"id":"profiles/sc.toml"}`)["kb7"]; got != float64(3) {
 		t.Fatalf("the game profile does not keep the KB7 profile it was saved with: %v", got)
 	}
 
@@ -534,8 +535,8 @@ func TestNoUploadWhileTheKB7IsNotListed(t *testing.T) {
 // anything is saved, with the approved text.
 func TestSwitchingOffTheKB7IsRefusedWhileSaving(t *testing.T) {
 	const text = "Could not switch off the KB7. Commander is saving to it. Nothing has been changed."
-	if kb7BusyText != text {
-		t.Fatalf("the refusal is %q", kb7BusyText)
+	if got := kb7BusyText(kb7ProductName); got != text {
+		t.Fatalf("the refusal is %q", got)
 	}
 	saved := 0
 	reg, err := module.NewRegistry([]module.Module{kb7module.Module{}, padmodule.Module{}}, module.Settings{},
@@ -594,10 +595,10 @@ func TestTheKB7IsTheFirstModule(t *testing.T) {
 	if !reflect.DeepEqual(mods[0], want) {
 		t.Fatalf("modules[0] %v", mods[0])
 	}
-	if got := switchFailedText(false, "KB7"); got != "Could not switch off the KB7. The reason is in the log." {
+	if got := switchFailedText(false, kb7ProductName, os.ErrPermission); got != "Could not switch off the KB7. The reason is in the log." {
 		t.Errorf("off: %q", got)
 	}
-	if got := switchFailedText(true, "KB7"); got != "Could not switch on the KB7. The reason is in the log." {
+	if got := switchFailedText(true, kb7ProductName, &appdata.SettingsError{Err: os.ErrPermission}); got != "Could not switch on the KB7. Commander can't save its settings." {
 		t.Errorf("on: %q", got)
 	}
 }
@@ -644,6 +645,30 @@ func TestFollowDevicesFollowTheKB7(t *testing.T) {
 		if saved != "" {
 			t.Fatalf("%s: reading the settings saved %q", name, saved)
 		}
+	}
+}
+
+// TestRenamedKB7: the name the user gave the KB7 is its name in the
+// sidebar's entry, with renamed, in "Follow the profile of" and in the rows
+// of "What each device does"; without a name the product's, and no renamed.
+func TestRenamedKB7(t *testing.T) {
+	s, reg, _ := kb7Service(t, writeFolder(t))
+	s.SetState(running)
+	if e := kb7EntryOf(call(t, s, "state", "")); e["name"] != "KB7" || e["renamed"] != nil {
+		t.Fatalf("product: %v", e)
+	}
+	if err := reg.Rename("kb7", "My board"); err != nil {
+		t.Fatal(err)
+	}
+	if e := kb7EntryOf(call(t, s, "state", "")); e["name"] != "My board" || e["renamed"] != true {
+		t.Fatalf("entry: %v", e)
+	}
+	if list := call(t, s, "settings", "")["followDevices"]; !reflect.DeepEqual(list, []any{map[string]any{"id": "kb7", "name": "My board"}}) {
+		t.Fatalf("followDevices: %v", list)
+	}
+	places := call(t, s, "gameProfile", `{"id":"profiles/sc.toml"}`)["places"].([]any)
+	if len(places) != 1 || places[0].(map[string]any)["name"] != "My board" {
+		t.Fatalf("places: %v", places)
 	}
 }
 

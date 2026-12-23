@@ -25,7 +25,7 @@ func gameNames(c *Config) string {
 	return strings.Join(out, ",")
 }
 
-// TestDefaultProfileWithoutChoice: a folder without profiles/settings.toml, as
+// TestDefaultProfileWithoutChoice: a folder without settings.toml, as
 // every folder before the default profile could be chosen, has Desktop as its
 // default profile.
 func TestDefaultProfileWithoutChoice(t *testing.T) {
@@ -38,14 +38,14 @@ func TestDefaultProfileWithoutChoice(t *testing.T) {
 	}
 }
 
-// TestDefaultProfileChosen: the game profile profiles/settings.toml names is
+// TestDefaultProfileChosen: the game profile settings.toml names is
 // the default profile. It is not among the games, its program is not used, and
 // it is what the KB7 shows when no game runs. Desktop is an ordinary game
 // profile that keeps its name, its place on the KB7 and its program.
 func TestDefaultProfileChosen(t *testing.T) {
 	dir := byProfile(t, map[string]string{
-		ProfilesSettingsFile: "default = \"games/sc.toml\"\n",
-		"games/desktop.toml": "[devices]\nkb7 = 0\n",
+		ProfilesSettingsFile:    "default = \"profiles/sc.toml\"\n",
+		"profiles/desktop.toml": "[devices]\nkb7 = 0\n",
 	})
 	c, err := Load(dir)
 	if err != nil {
@@ -54,7 +54,7 @@ func TestDefaultProfileChosen(t *testing.T) {
 	if defaultName(c) != "StarCitizen" || c.Desktop.Program != "" || c.DesktopProfile() != 1 {
 		t.Fatalf("default %+v", c.Desktop)
 	}
-	if c.Desktop.File != filepath.Join(c.Dir, "games", "sc.toml") {
+	if c.Desktop.File != filepath.Join(c.Dir, "profiles", "sc.toml") {
 		t.Fatalf("default file %q", c.Desktop.File)
 	}
 	if gameNames(c) != "Desktop,Notes" {
@@ -76,8 +76,8 @@ func TestDefaultProfileChosen(t *testing.T) {
 
 	// Desktop as an ordinary game profile may have a program.
 	dir = byProfile(t, map[string]string{
-		ProfilesSettingsFile: "default = \"games/sc.toml\"\n",
-		"games/desktop.toml": "name = \"Desktop\"\nprogram = \"Home.exe\"\n[devices]\nkb7 = 0\n",
+		ProfilesSettingsFile:    "default = \"profiles/sc.toml\"\n",
+		"profiles/desktop.toml": "name = \"Desktop\"\nprogram = \"Home.exe\"\n[devices]\nkb7 = 0\n",
 	})
 	if c, err = Load(dir); err != nil {
 		t.Fatal(err)
@@ -91,7 +91,7 @@ func TestDefaultProfileChosen(t *testing.T) {
 // such as when a save stopped half way, is not used; the folder loads.
 func TestDefaultProfileWithAProgram(t *testing.T) {
 	dir := byProfile(t, map[string]string{
-		"games/desktop.toml": "name = \"Desktop\"\nprogram = \"A.exe\"\n[devices]\nkb7 = 0\n",
+		"profiles/desktop.toml": "name = \"Desktop\"\nprogram = \"A.exe\"\n[devices]\nkb7 = 0\n",
 	})
 	c, err := Load(dir)
 	if err != nil {
@@ -107,14 +107,14 @@ func TestDefaultProfileWithAProgram(t *testing.T) {
 
 // TestDefaultProfileChoiceThatDoesNotFit: a choice that names no game profile
 // that can be the default profile (a file that is gone, a game profile that is
-// not on the KB7, a path outside games/, or Desktop itself) loads, with
-// Desktop as the default profile; without games/desktop.toml there is then no
-// default profile's file, as in a folder that never had one.
+// not on the KB7, a path outside profiles/, or Desktop itself) loads, with
+// Desktop as the default profile; without profiles/desktop.toml there is then
+// no default profile's file, as in a folder that never had one.
 func TestDefaultProfileChoiceThatDoesNotFit(t *testing.T) {
-	for _, def := range []string{"games/gone.toml", "games/off.toml", "sc.toml", "games/x/sc.toml", "games/desktop.toml", ""} {
+	for _, def := range []string{"profiles/gone.toml", "profiles/off.toml", "sc.toml", "profiles/x/sc.toml", "profiles/desktop.toml", ""} {
 		dir := byProfile(t, map[string]string{
 			ProfilesSettingsFile: "default = \"" + def + "\"\n",
-			"games/off.toml":     "name = \"Off\"\n",
+			"profiles/off.toml":  "name = \"Off\"\n",
 		})
 		c, err := Load(dir)
 		if err != nil {
@@ -125,9 +125,9 @@ func TestDefaultProfileChoiceThatDoesNotFit(t *testing.T) {
 		}
 	}
 	dir := tree(t, map[string]string{
-		ProfilesSettingsFile:   "default = \"games/gone.toml\"\n",
-		"games/sc.toml":        "name = \"SC\"\nprogram = \"SC.exe\"\n[devices]\nkb7 = 1\n",
-		"kb7/profiles/sc.toml": buttonTOML,
+		ProfilesSettingsFile:           "default = \"profiles/gone.toml\"\n",
+		"profiles/sc.toml":             "name = \"SC\"\nprogram = \"SC.exe\"\n[devices]\nkb7 = 1\n",
+		"devices/kb7/profiles/sc.toml": buttonTOML,
 	})
 	c, err := Load(dir)
 	if err != nil {
@@ -138,10 +138,10 @@ func TestDefaultProfileChoiceThatDoesNotFit(t *testing.T) {
 	}
 }
 
-// TestDefaultProfileFileErrors: profiles/settings.toml is checked as every
+// TestDefaultProfileFileErrors: settings.toml is checked as every
 // file of Commander: an unknown key or bad TOML is an error that names it.
 func TestDefaultProfileFileErrors(t *testing.T) {
-	for _, data := range []string{"default = \"games/sc.toml\"\nother = 1\n", "default = \n"} {
+	for _, data := range []string{"default = \"profiles/sc.toml\"\nother = 1\n", "default = \n"} {
 		_, err := Load(byProfile(t, map[string]string{ProfilesSettingsFile: data}))
 		if err == nil || !strings.Contains(err.Error(), ProfilesSettingsFile) {
 			t.Errorf("%q: %v", data, err)
@@ -152,8 +152,8 @@ func TestDefaultProfileFileErrors(t *testing.T) {
 // TestDefaultProfileFromFiles: LoadWith takes the choice from its files, and a
 // nil there is no choice.
 func TestDefaultProfileFromFiles(t *testing.T) {
-	dir := byProfile(t, map[string]string{ProfilesSettingsFile: "default = \"games/sc.toml\"\n"})
-	c, err := LoadWith(dir, map[string][]byte{ProfilesSettingsFile: []byte("default = \"games/notes.toml\"\n")})
+	dir := byProfile(t, map[string]string{ProfilesSettingsFile: "default = \"profiles/sc.toml\"\n"})
+	c, err := LoadWith(dir, map[string][]byte{ProfilesSettingsFile: []byte("default = \"profiles/notes.toml\"\n")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,11 +171,68 @@ func TestProfilesFileRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(string(data), Header) || !strings.Contains(string(data), "default = \"games/sc.toml\"") {
+	if !strings.HasPrefix(string(data), Header) || !strings.Contains(string(data), "default = \"profiles/sc.toml\"") {
 		t.Fatalf("encoded %q", data)
 	}
 	f, err := DecodeProfilesFile(data)
-	if err != nil || f.Default != "games/sc.toml" {
+	if err != nil || f.Default != "profiles/sc.toml" {
 		t.Fatalf("decoded %+v, %v", f, err)
+	}
+}
+
+func TestDefaultProfileInBothForms(t *testing.T) {
+	for _, def := range []string{"profiles/sc.toml", `profiles\sc.toml`, "games/sc.toml", `games\sc.toml`} {
+		c, err := Load(byProfile(t, map[string]string{ProfilesSettingsFile: "default = '" + def + "'\n"}))
+		if err != nil {
+			t.Fatalf("%s: %v", def, err)
+		}
+		if defaultName(c) != "StarCitizen" {
+			t.Errorf("%s: default %q", def, defaultName(c))
+		}
+	}
+	c, err := Load(byProfile(t, map[string]string{ProfilesSettingsFile: "default = \"games/x/sc.toml\"\n"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if defaultName(c) != "Desktop5" {
+		t.Errorf("a path in a folder of games/: default %q", defaultName(c))
+	}
+}
+
+func TestIsRootLayout(t *testing.T) {
+	for name, want := range map[string]bool{
+		"kb7-sc.toml":      true,
+		"KB7-SC.TOML":      true,
+		"settings.toml":    false,
+		"Settings.toml":    false,
+		"profiles/sc.toml": false,
+		"notes.txt":        false,
+	} {
+		if got := IsRootLayout(name); got != want {
+			t.Errorf("IsRootLayout(%q) = %v, want %v", name, got, want)
+		}
+	}
+}
+
+func TestSettingsFileAloneIsNoLayout(t *testing.T) {
+	const choice = "default = \"profiles/sc.toml\"\n"
+	onDisk := tree(t, map[string]string{ProfilesSettingsFile: choice})
+	for _, c := range []struct {
+		name  string
+		dir   string
+		files map[string][]byte
+	}{
+		{"on disk", onDisk, nil},
+		{"on disk and given", onDisk, map[string][]byte{ProfilesSettingsFile: []byte(choice)}},
+		{"given", t.TempDir(), map[string][]byte{ProfilesSettingsFile: []byte(choice)}},
+	} {
+		cfg, err := LoadWith(c.dir, c.files)
+		if err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		if cfg.Legacy || len(cfg.Profiles) != 0 || len(cfg.Games) != 0 {
+			t.Errorf("%s: %+v, want an empty folder", c.name, cfg)
+		}
 	}
 }

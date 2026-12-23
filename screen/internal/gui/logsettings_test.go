@@ -12,7 +12,7 @@ import (
 var logTexts = []string{
 	"Log detail",
 	"Normal", "Detailed",
-	"Detailed also writes what was saved and what was sent to each device. Switch it on when something goes wrong, so the log shows what happened.",
+	"Detailed also writes what was saved and what was sent to each device. Choose it when something goes wrong, so the log shows what happened.",
 	"Maximum log size",
 	" MB",
 	"When the logs reach this size, Commander deletes the oldest part.",

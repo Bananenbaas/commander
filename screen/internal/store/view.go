@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
@@ -32,7 +33,7 @@ type viewOpts struct {
 	// rewrite: the folder is rewritten into settings per game profile when
 	// it is not in that form yet. Without it only the older migration runs.
 	rewrite bool
-	// pin: a folder without games/desktop.toml gets one, at the profile
+	// pin: a folder without profiles/desktop.toml gets one, at the profile
 	// Desktop has now, so that the save cannot move Desktop.
 	pin bool
 }
@@ -72,7 +73,7 @@ func Load(dir string) (*layout.Config, error) {
 	return v.cfg, nil
 }
 
-// GameData returns the bytes of the game file rel (such as "games/sc.toml")
+// GameData returns the bytes of the game file rel (such as "profiles/sc.toml")
 // as a save sees them: after the rewrite when rewrite is set (the KB7 is in
 // use), else on disk. Their Version is the base SaveGame and DeleteGame
 // check.
@@ -123,8 +124,8 @@ func (v *view) read(rel string) ([]byte, error) {
 }
 
 // commit writes what comes first, then writes in order. A Write without
-// Data moves its file to backup/ (always, also when it is in Commander's
-// form) and removes it.
+// Data moves its file to backup/changed/ (always, also when it is in
+// Commander's form) and removes it.
 func (v *view) commit(writes []Write, res *Result) error {
 	if v.rw != nil {
 		res.Migrated = res.Migrated || v.rw.migrated
@@ -209,7 +210,7 @@ func changeOf(old, new *layout.Config, games bool) Change {
 // stagedProfiles, stagedGames and stagedReady are the parts of
 // layout.RewriteFolder: the KB7 files and the game files a rewrite will
 // have, and the mark that both are complete.
-const (
+var (
 	stagedProfiles = layout.RewriteFolder + "/profiles"
 	stagedGames    = layout.RewriteFolder + "/games"
 	stagedReady    = layout.RewriteFolder + "/ready"
@@ -221,7 +222,7 @@ type rewrite struct {
 	migrated bool     // pre is the older migration
 	games    []Write  // game files of the rewrite
 	kb7      []Write  // the KB7 files of the game profiles: layout.KB7ProfilesFolder
-	roots    []string // layouts in the folder's root to move to backup/
+	roots    []string // layouts in the folder's root to move to backup/changed/
 	stage    bool     // games and kb7 go through layout.RewriteFolder
 	staged   bool     // they are there already, from a rewrite that stopped half way
 	change   Change
@@ -254,7 +255,7 @@ func (r *rewrite) files() map[string][]byte {
 //     moved to another profile finds no layout there until step 4;
 //  4. the folder of KB7 files is renamed into place: from now on the folder
 //     loads per game profile, and passes over the listed layouts;
-//  5. each layout in the root is copied to backup/ and removed, and
+//  5. each layout in the root is copied to backup/changed/ and removed, and
 //     layout.RewriteFolder goes.
 //
 // A rewrite that stopped after step 2 takes its files from there, so a
@@ -262,7 +263,7 @@ func (r *rewrite) files() map[string][]byte {
 func (r *rewrite) commit(abs string, res *Result) error {
 	w := newSaveWriter(abs)
 	// A layout that the older migration backed up before it changed it is
-	// in backup/ as it was already; it is not backed up a second time.
+	// in backup/changed/ as it was already; it is not backed up a second time.
 	backedUp := map[string]bool{}
 	for _, wr := range r.pre {
 		n := len(res.Backups)
@@ -328,8 +329,8 @@ func (r *rewrite) commit(abs string, res *Result) error {
 	return nil
 }
 
-// moveToBackup copies rel to backup/ and removes it; a file that is not
-// there is no error.
+// moveToBackup copies rel to backup/changed/ and removes it; a file that is
+// not there is no error.
 func moveToBackup(w *writer, rel string, res *Result) error {
 	b, err := w.backup(rel, func([]byte) bool { return false })
 	if err != nil {
@@ -384,7 +385,7 @@ func planRewrite(abs string, disk *layout.Config, o viewOpts) (*rewrite, error) 
 	}
 	if !disk.Legacy {
 		// A rewrite that stopped after the folder of KB7 files was in place
-		// has still to move the layouts of the root to backup/.
+		// has still to move the layouts of the root to backup/changed/.
 		left, err := layout.Leftovers(abs)
 		if err != nil {
 			return nil, err
@@ -459,7 +460,7 @@ func (r *rewrite) readStaged(abs string) (bool, error) {
 	if r.kb7, err = read(stagedProfiles, layout.KB7ProfilesFolder); err != nil {
 		return false, err
 	}
-	if r.games, err = read(stagedGames, "games"); err != nil {
+	if r.games, err = read(stagedGames, paths.Profiles); err != nil {
 		return false, err
 	}
 	if r.roots, err = layout.Leftovers(abs); err != nil {
@@ -601,7 +602,7 @@ func (r *rewrite) plan(abs string, cfg *layout.Config, bySlot map[byte]*layout.F
 		if src.Name != nil && *src.Name != "" && name != *src.Name {
 			gf.ShortName = *src.Name
 		}
-		g := &layout.Game{Name: name, File: filepath.Join(abs, "games", slug+".toml")}
+		g := &layout.Game{Name: name, File: filepath.Join(abs, paths.Profiles, slug+".toml")}
 		if err := gameFile(g, gf); err != nil {
 			return err
 		}
@@ -636,10 +637,11 @@ func readGameFile(abs, path string, pre map[string][]byte) (*layout.GameFile, er
 }
 
 // takenFiles adds to taken the names, without .toml and in lower case, of
-// the files in games/, layout.KB7ProfilesFolder and layout.PadFolder, so a
-// new game profile takes no file another one left there.
+// the files in profiles/, layout.KB7ProfilesFolder and
+// layout.PadProfilesFolder, so a new game profile takes no file another one
+// left there.
 func takenFiles(abs string, taken map[string]bool) error {
-	for _, sub := range []string{"games", layout.KB7ProfilesFolder, layout.PadFolder} {
+	for _, sub := range []string{paths.Profiles, layout.KB7ProfilesFolder, layout.PadProfilesFolder} {
 		entries, err := os.ReadDir(filepath.Join(abs, filepath.FromSlash(sub)))
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err

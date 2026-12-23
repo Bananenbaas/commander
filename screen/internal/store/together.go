@@ -16,10 +16,11 @@ import (
 )
 
 // Side is the buttons of one game profile of one device in a save of
-// several: the layout of a KB7 profile, or a file of displaypad/.
+// several: the layout of a KB7 profile, or a file of
+// devices/displaypad/profiles/.
 type Side struct {
 	Slot       byte                // the KB7 profile (0-4) when Pad is ""
-	Pad        string              // the file of displaypad/, such as "desktop.toml"
+	Pad        string              // the file of devices/displaypad/profiles/, such as "desktop.toml"
 	Base       string              // the version of the buttons the save started from
 	Buttons    []layout.FileButton // the KB7's buttons
 	PadButtons []layout.PadButton  // the DisplayPad's buttons
@@ -40,7 +41,7 @@ func (e *SideError) Unwrap() error { return e.Err }
 type SidesResult struct {
 	Result
 	Versions []string // the new version of the buttons of each side, in order
-	Pad      bool     // a file of displaypad/ was saved
+	Pad      bool     // a file of devices/displaypad/profiles/ was saved
 }
 
 // SaveSides saves the buttons of several game profiles, of one device or
@@ -150,7 +151,7 @@ func SaveSides(dir string, sides []Side) (SidesResult, error) {
 			return SidesResult{}, refuse(err)
 		}
 		if n > ledger.MaxSlot {
-			return SidesResult{}, fmt.Errorf("The KB7 holds %d different pictures; this would be %d.", ledger.MaxSlot, n)
+			return SidesResult{}, &PicturesError{Max: ledger.MaxSlot, Want: n}
 		}
 		res.Change = v.change()
 		for _, k := range kb7 {

@@ -4,23 +4,59 @@
 // The DisplayPad's page: per game profile its twelve buttons, in two rows
 // of six as on the DisplayPad, edited with the KB7's Buttons tab editor, and
 // the Screen tab with the brightness and the picture while the PC is
-// locked. On top of every tab it shows the notice about the Windows service
-// of Base Camp, which also talks to the DisplayPad: the notice every device
-// shares (service.js). Built with createElement and textContent only.
+// locked. On top of both it shows the notice about the Windows service of
+// Base Camp, which also talks to the DisplayPad, while the service runs: the
+// notice every device shares (service.js). The Advanced tab, also shared
+// (advancedTab in app.js), has the card about that service. Built with
+// createElement and textContent only.
 
 (function () {
   var DEVICE = "displaypad";
   var LEAD = "Mountain DisplayPad \u00b7 12 buttons with a screen each";
-  var BASE_CAMP = "Base Camp is running and controls the DisplayPad. Close Base Camp to use the DisplayPad here.";
-  var NOT_CONNECTED = "DisplayPad not connected.";
-  var PICTURES_FAILED = "Could not send the pictures to the DisplayPad. The reason is in the log.";
-  var SAVED_LATER = "Saved. It goes to the DisplayPad when it is connected.";
+  // The texts name the DisplayPad by the name it has now, through the
+  // window's naming functions (api.names), which create takes.
+  var names = null;
+  // The window's sentence for a device that isn't responding (noAnswerText
+  // in app.js, api.noAnswer), which create takes.
+  var noAnswer = null;
+
+  function the() {
+    return names.inSentence(DEVICE);
+  }
+
+  // What it says while Base Camp has the DisplayPad, as two sentences, made
+  // with the naming functions n: the banner of this page joins them, and the
+  // sidebar's popover (app.js) shows them as they are, through
+  // window.CommanderHeld, by the device's id.
+  function baseCampLines(n) {
+    return ["Base Camp is running and controls " + n.inSentence(DEVICE) + ".", "Close Base Camp to use " + n.inSentence(DEVICE) + " here."];
+  }
+  window.CommanderHeld = window.CommanderHeld || {};
+  window.CommanderHeld[DEVICE] = baseCampLines;
+
+  function notConnected() {
+    return names.bare(DEVICE) + " not connected.";
+  }
+
+  // The DisplayPad's loop marks the pictures failed only when the DisplayPad
+  // did not answer, so the reason is always that it isn't responding.
+  function picturesFailed() {
+    return "Could not send the pictures to " + the() + ". " + noAnswer(DEVICE);
+  }
+
+  function savedLater() {
+    return "Saved. It goes to " + the() + " when it is connected.";
+  }
   var BRIGHTNESS = "Brightness";
-  var BRIGHTNESS_NOTE = "The brightness of the twelve screens. This applies to all game profiles.";
+  var BRIGHTNESS_NOTE = "The brightness of the 12 screens. This applies to all game profiles.";
   var LOCK = "Lock screen picture";
-  var LOCK_NOTE = "Shown over all twelve screens while Windows is locked. Without a picture they are black.";
+  var LOCK_NOTE = "Shown over all 12 screens while Windows is locked. Without a picture they are black.";
   var NO_PICTURE = "No picture chosen yet.";
-  var NONE_OWN = "This profile has no buttons yet. The DisplayPad shows Desktop's buttons while it's active.";
+  // noneOwn is the line of a game profile without buttons of its own; desk
+  // is the default profile's name.
+  function noneOwn(desk) {
+    return "This profile has no buttons yet. " + names.atStart(DEVICE) + " shows " + desk + "'s buttons while it's active.";
+  }
   var TABS = [
     { id: "buttons", label: "Buttons" },
     { id: "screen", label: "Screen" }
@@ -50,12 +86,15 @@
     return name.replace(/\.png$/i, "");
   }
 
-  // The page. api: call, el, plainError, onDirtyChange, tabBar, whenSaved,
+  // The page. api: call, el, plainError, onDirtyChange, tabBar, advancedTab,
+  // whenSaved,
   // buttons (window.CommanderButtons), state() for the state Commander sent
   // last, active() for the id of the game profile that is active and
   // targets() for the devices and game profiles a button can go to.
   function create(api) {
     var el = api.el;
+    names = api.names;
+    noAnswer = api.noAnswer;
 
     var pg = {
       tab: "buttons",
@@ -127,7 +166,7 @@
     // The Buttons tab: the KB7's editor with the DisplayPad's one page of
     // twelve places, two rows of six.
     var buttons = api.buttons ? api.buttons.create({
-      call: api.call, el: el, str: str, plainError: api.plainError,
+      call: api.call, el: el, str: str, plainError: api.plainError, names: api.names,
       onDirtyChange: function () {
         dirtyChanged();
       },
@@ -153,7 +192,7 @@
         pluginValues: true,
         notes: function (res) {
           // Connected, the DisplayPad shows it at once: no line for that.
-          var lines = res.connected ? [] : [SAVED_LATER];
+          var lines = res.connected ? [] : [savedLater()];
           // The KB7's lines about a backup, without its other lines.
           var more = api.buttons.logic.saveNotes({ change: "none", backups: res.backups, migrated: false }, true).slice(1);
           return lines.concat(more);
@@ -166,9 +205,8 @@
           if (profile === "desktop" || !none) {
             return "";
           }
-          // "Desktop" in the text is the default profile, under its name.
-          var desk = games()[0].name;
-          return desk === "Desktop" ? NONE_OWN : NONE_OWN.split("Desktop").join(desk);
+          // The default profile, under its name.
+          return noneOwn(games()[0].name);
         }
       }
     }) : null;
@@ -642,18 +680,18 @@
     function bannerLine() {
       var p = pad();
       if (p.baseCamp) {
-        return BASE_CAMP;
+        return baseCampLines(names).join(" ");
       }
       if (p.picturesFailed) {
-        return PICTURES_FAILED;
+        return picturesFailed();
       }
-      return p.connected ? "" : NOT_CONNECTED;
+      return p.connected ? "" : notConnected();
     }
 
     // The notice about the Base Camp service, the one every device shares
     // (service.js). It shows only while Commander has the DisplayPad or Base
-    // Camp has it; a DisplayPad that is not connected shows nothing about
-    // the service. The service has taken the DisplayPad while Base Camp,
+    // Camp has it; for a DisplayPad that is not connected only the Advanced
+    // tab says something about the service. The service has taken the DisplayPad while Base Camp,
     // which the service counts as, has it.
     var notice = window.CommanderService ? window.CommanderService.create(api, {
       device: DEVICE,
@@ -668,21 +706,22 @@
         return !!pad().baseCamp;
       }
     }) : null;
+    var advanced = api.advancedTab(DEVICE, notice, null);
+
     function draw() {
       var kids = [];
       var line = bannerLine();
-      // The notice about the service, on top of every tab. While it shows,
-      // in any case and while a switch runs, the banner about Base Camp does
-      // not: one message about one thing, not two.
-      var box = notice ? notice.node() : null;
-      if (line === BASE_CAMP && (box || (notice && notice.switching()))) {
+      // While the notice or the card says the service runs, and while a
+      // switch of it runs or settles, the banner about Base Camp does not
+      // show: one message about one thing, not two.
+      if (pad().baseCamp && notice && (notice.running() || notice.busy())) {
         line = "";
       }
       if (line) {
         if (bannerText.textContent !== line) {
           bannerText.textContent = line;
         }
-        banner.classList.toggle("error", line === PICTURES_FAILED);
+        banner.classList.toggle("error", line === picturesFailed());
         kids.push(banner);
       }
       var loadError = str(pad().loadError) || str(state().loadError);
@@ -692,12 +731,13 @@
         }
         kids.push(folderBanner);
       }
-      if (!TABS.some(function (t) {
+      var tabs = advanced.tabs(TABS);
+      if (!tabs.some(function (t) {
         return t.id === pg.tab;
       })) {
         pg.tab = TABS[0].id;
       }
-      kids.push(api.tabBar(DEVICE, TABS, pg.tab, function (id) {
+      kids.push(api.tabBar(DEVICE, tabs, pg.tab, function (id) {
         pg.tab = id;
         if (id !== "buttons" && buttons) {
           buttons.stopRecording();
@@ -708,10 +748,13 @@
       panel.id = "tabpanel-" + DEVICE;
       panel.setAttribute("role", "tabpanel");
       panel.setAttribute("aria-labelledby", "tab-" + DEVICE + "-" + pg.tab);
+      var box = notice && pg.tab !== advanced.id ? notice.node() : null;
       if (box) {
         panel.appendChild(box);
       }
-      if (pg.tab === "screen") {
+      if (pg.tab === advanced.id) {
+        panel.appendChild(advanced.node());
+      } else if (pg.tab === "screen") {
         drawScreen();
         panel.appendChild(screenPanel);
       } else if (buttons) {
@@ -725,11 +768,14 @@
       kids.push(panel);
       var focused = document.activeElement;
       var key = focused && focused.getAttribute ? focused.getAttribute("data-key") : null;
+      var within = node.contains(focused);
       node.replaceChildren.apply(node, kids);
       if (key) {
         var again = node.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]');
         if (again && again !== document.activeElement) {
           again.focus({ preventScroll: true });
+        } else if (!again && within) {
+          advanced.refocus(node, key);
         }
       }
       dirtyChanged();
@@ -753,12 +799,12 @@
         pg.saving = null;
         res = res && typeof res === "object" ? res : {};
         if (!res.ok) {
-          pg.note = "Could not save: " + (str(res.error) || "Commander did not say why");
+          pg.note = api.plainError("Could not save", str(res.error) || "Commander did not say why");
           draw();
           return false;
         }
         pg.draft = null;
-        pg.note = res.connected ? "" : SAVED_LATER;
+        pg.note = res.connected ? "" : savedLater();
         draw();
         return true;
       }, function (err) {

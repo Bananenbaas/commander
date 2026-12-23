@@ -8,9 +8,10 @@
 // signals that lighting states follow. It never reaches a device: Commander
 // draws and lights everything itself.
 //
-// Every plugin is off until the user switches it on; which ones are on,
-// and which were asked about, is kept in plugins/settings.toml, written
-// only by this package.
+// Every plugin is off until the user switches it on; which ones are on is
+// kept in plugins/settings.toml, written only by this package. A plugin
+// runs only while the ConsentStore holds the user's yes for the exact
+// files it has (Fingerprint).
 package plugin
 
 import (
@@ -25,11 +26,12 @@ import (
 	"github.com/BurntSushi/toml"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
+	"github.com/Bananenbaas/commander/screen/internal/folder"
 )
 
 // Folder is the folder of the plugins in the configuration folder: one
 // folder per plugin, whose name is the plugin's id.
-const Folder = "plugins"
+const Folder = folder.Plugins
 
 // ManifestFile is the file in a plugin's folder that says what to start.
 const ManifestFile = "plugin.toml"
@@ -44,6 +46,13 @@ type Manifest struct {
 	// Err says why the plugin cannot be started, such as a plugin.toml
 	// that cannot be read; "" when it can.
 	Err string
+	// Unreadable says that Err is a plugin.toml that cannot be read or
+	// whose content is not valid; NoProgram that Err is a program that
+	// plugin.toml names and the folder does not have. Neither is set for
+	// a program path that Commander refuses, such as one outside the
+	// plugin's folder.
+	Unreadable bool
+	NoProgram  bool
 }
 
 type rawManifest struct {
@@ -85,12 +94,14 @@ func readManifest(root, id string) Manifest {
 	data, err := os.ReadFile(filepath.Join(m.Dir, ManifestFile))
 	if err != nil {
 		m.Err = fmt.Sprintf("%s cannot be read: %v", ManifestFile, err)
+		m.Unreadable = true
 		return m
 	}
 	var raw rawManifest
 	md, err := toml.Decode(string(data), &raw)
 	if err != nil {
 		m.Err = fmt.Sprintf("%s: %v", ManifestFile, err)
+		m.Unreadable = true
 		return m
 	}
 	if un := md.Undecoded(); len(un) > 0 {
@@ -99,6 +110,7 @@ func readManifest(root, id string) Manifest {
 			keys[i] = k.String()
 		}
 		m.Err = fmt.Sprintf("%s: unknown key(s): %s", ManifestFile, strings.Join(keys, ", "))
+		m.Unreadable = true
 		return m
 	}
 	if n := cleanText(raw.Name, maxName); n != "" {
@@ -107,15 +119,60 @@ func readManifest(root, id string) Manifest {
 	m.Args = raw.Args
 	if raw.Program == "" {
 		m.Err = ManifestFile + ": program is required"
+		m.Unreadable = true
 		return m
 	}
 	p, err := inside(m.Dir, raw.Program)
 	if err != nil {
 		m.Err = fmt.Sprintf("%s: program: %v", ManifestFile, err)
+		var nt notThere
+		m.NoProgram = errors.As(err, &nt)
+		return m
+	}
+	if inData(m.Dir, p) {
+		m.Err = fmt.Sprintf("%s: program: %q is in the %s folder, which the fingerprint leaves out", ManifestFile, shortPath(raw.Program), DataFolder)
 		return m
 	}
 	m.Program = p
 	return m
+}
+
+// inData reports whether p, a cleaned path inside dir, lies in dir's
+// top-level DataFolder, which Fingerprint leaves out. Names are compared as
+// Fingerprint does (ASCII case folding), also without the dots and spaces
+// at the end that Windows drops, and the folder is compared with each
+// DataFolder of dir as a file too, so no other spelling of its name gets
+// past. When that cannot be checked it reports true.
+func inData(dir, p string) bool {
+	rel, err := filepath.Rel(dir, p)
+	if err != nil {
+		return true
+	}
+	first, _, sub := strings.Cut(filepath.ToSlash(rel), "/")
+	if !sub {
+		return false // a file directly in dir
+	}
+	if strings.TrimRight(asciiLower(first), ". ") == DataFolder {
+		return true
+	}
+	st, err := os.Stat(filepath.Join(dir, first))
+	if err != nil {
+		return true
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return true
+	}
+	for _, e := range entries {
+		if !e.IsDir() || asciiLower(e.Name()) != DataFolder {
+			continue
+		}
+		ds, err := os.Stat(filepath.Join(dir, e.Name()))
+		if err != nil || os.SameFile(st, ds) {
+			return true
+		}
+	}
+	return false
 }
 
 // inside resolves rel against dir and makes sure the result lies inside
@@ -136,6 +193,9 @@ func inside(dir, rel string) (string, error) {
 		return "", err
 	}
 	real, err := filepath.EvalSymlinks(p)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", notThere(shortPath(rel))
+	}
 	if err != nil {
 		return "", fmt.Errorf("%q does not exist", shortPath(rel))
 	}
@@ -148,6 +208,12 @@ func inside(dir, rel string) (string, error) {
 	}
 	return p, nil
 }
+
+// notThere is inside's error for a program path that does not exist in a
+// plugin's folder that does; a folder that is gone is another error.
+type notThere string
+
+func (e notThere) Error() string { return fmt.Sprintf("%q does not exist", string(e)) }
 
 // within reports whether p is dir or lies under it.
 func within(dir, p string) bool {

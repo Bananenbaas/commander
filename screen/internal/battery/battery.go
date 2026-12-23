@@ -265,13 +265,10 @@ func read(d Device) (Level, error) {
 
 // describe is a level for the log.
 func describe(l Level) string {
-	switch {
-	case !l.Known():
+	if !l.Known() {
 		return "not known"
-	case l.Charging:
-		return fmt.Sprintf("%d%%, charging", l.Percent)
 	}
-	return fmt.Sprintf("%d%%", l.Percent)
+	return LevelText(l)
 }
 
 // SetDevices replaces the devices read, as device support is switched on or

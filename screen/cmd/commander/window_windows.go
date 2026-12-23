@@ -38,6 +38,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 	"github.com/Bananenbaas/commander/screen/internal/winsvc"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 // acceptRetry is the wait after a failed Accept before the next one.
@@ -164,6 +166,7 @@ func (k *windowKids) start(cmd *exec.Cmd, logf func(string, ...any)) error {
 	k.mu.Unlock()
 	allowForeground(pid, logf)
 	go func() {
+		defer panics.Log()
 		cmd.Wait()
 		k.mu.Lock()
 		defer k.mu.Unlock()
@@ -221,8 +224,10 @@ func windowMain() int {
 	if logErr == nil {
 		defer logw.Close()
 		out = logw
+		boxLogOK.Store(true)
 	}
 	logf := log.New(out, "", 0).Printf
+	panics.SetLog(logf)
 	logf("Commander %s window starts", version)
 
 	if v, err := webviewRuntime(); err != nil || v == "" {
@@ -233,7 +238,7 @@ func windowMain() int {
 	name, err := windowPipeName(logf)
 	if err != nil {
 		logf("no pipe name: %v", err)
-		messageBox("Commander's window cannot find its connection to Commander:\n\n"+err.Error(), windows.MB_ICONWARNING)
+		messageBox(errorBoxText("Commander's window can't find its connection to Commander.", err), windows.MB_ICONWARNING)
 		return 1
 	}
 	ico, err := icon.ICO(icon.Sizes, false)
@@ -241,11 +246,19 @@ func windowMain() int {
 		logf("cannot draw the icon: %v", err)
 		ico = nil
 	}
+	// The sidebar's width is read here, before the page loads, so its first
+	// paint has it; the settings call brings the same value later.
+	side, err := appdata.LoadSideWidth()
+	if err != nil {
+		logf("the sidebar's width cannot be read, the default is used: %v", err)
+		side = appdata.DefaultSideWidth
+	}
 	err = gui.Run(name, gui.Options{
-		DataDir:  appdata.WebView2Dir(),
-		DevTools: version == "dev",
-		Icon:     ico,
-		Logf:     logf,
+		DataDir:   appdata.WebView2Dir(),
+		DevTools:  version == "dev",
+		Icon:      ico,
+		Logf:      logf,
+		SideWidth: side,
 	})
 	switch {
 	case err == nil:
@@ -301,7 +314,7 @@ func newWindowServer(svc *control.Service, exe string, logf func(string, ...any)
 		start: func() error {
 			if err := ws.listen(); err != nil {
 				logf("the window cannot be offered: %v", err)
-				return fmt.Errorf("Commander cannot listen for its window: %w", err)
+				return fmt.Errorf("Commander can't listen for its window: %w", err)
 			}
 			if exe == "" {
 				return errNoExe
@@ -345,7 +358,7 @@ func (ws *windowServer) listen() error {
 		}
 		ws.ln, ws.name = ln, name
 		ws.loops.Add(1)
-		go ws.serve(ln)
+		go func() { defer panics.Log(); ws.serve(ln) }()
 		return nil
 	}
 	return err
@@ -406,7 +419,7 @@ func (ws *windowServer) acceptOne(ln *pipe.Listener) (more bool) {
 	ws.svc.DropEvents()
 	ws.ctl.attached()
 	ws.logf("window connected (process %d)", sc.pid)
-	go ws.serveConn(sc)
+	go func() { defer panics.Log(); ws.serveConn(sc) }()
 	return true
 }
 
@@ -451,7 +464,7 @@ func (ws *windowServer) stop() {
 // to by hand. reg holds the device modules, the G703's among them; bat shows
 // the battery icon.
 func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervisor.Supervisor, served <-chan struct{}, reg *module.Registry, plugins *plugin.Manager, sw *gameswitch.Switch, bat *batteryTray, logf func(string, ...any)) control.Deps {
-	return control.Deps{
+	d := control.Deps{
 		Version: version,
 		Dir:     dir,
 		Load:    layout.Load,
@@ -478,6 +491,12 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 			logf("Follow the profile of: %s", device)
 			return nil
 		},
+		// The sidebar's width, as the user dragged it.
+		SideWidth:    appdata.LoadSideWidth,
+		SetSideWidth: appdata.SaveSideWidth,
+		// The status words after the devices' names in the sidebar.
+		SideStatusText:    appdata.LoadSideStatusText,
+		SetSideStatusText: appdata.SaveSideStatusText,
 		CheckNow: func(context.Context) error {
 			logf("Check now chosen in the window")
 			return u.windowCheck(ctx)
@@ -533,6 +552,7 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 			return nil
 		},
 		BatteryDevices: bat.devices,
+		BatteryLevel:   bat.level,
 		BatteryOwnIcon: appdata.LoadBatteryOwnIcon,
 		SetBatteryOwnIcon: func(own bool) error {
 			if err := appdata.SaveBatteryOwnIcon(own); err != nil {
@@ -553,10 +573,39 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		SetLogLimit:   func(mb int) error { return setLogLimit(mb, logf) },
 		SetLogNoLimit: func(none bool) error { return setLogNoLimit(none, logf) },
 		LogsSize:      appdata.LogsSize,
+		SetLogFolder:  func(dir string) (string, error) { return setLogFolder(dir, logf) },
+
+		FolderHasSettings: targetHasSettings(dir, folderLeftovers),
 
 		PadReload: func() { reg.Reload(displaypad.ID) },
 		Modules:   reg,
 
 		Plugins: plugins,
 	}
+	if !d.Portable {
+		d.ChangeFolder = func(to string) error {
+			c := folderChange{cur: dir, save: appdata.SaveFolder, left: folderLeftovers, rm: fileRemover, logf: logf}
+			err := u.restartIn(to, c.prepare, handover{
+				mark: func() (func() error, error) { return markSwitch(switchMark) },
+				pause: func() error {
+					if !reg.Pause(module.StopWait) {
+						logf("a device did not stop in time for the new Commander")
+					}
+					plugins.Close()
+					return sup.GiveBackLocks()
+				},
+				resume: func() error {
+					err := takeLocksWithin(sup.TakeLocksAgain, lockWait)
+					reg.Resume()
+					plugins.Reopen()
+					return err
+				},
+			})
+			if err != nil {
+				logf("the configuration folder stays %s, not %s: %v", dir, to, err)
+			}
+			return err
+		}
+	}
+	return d
 }

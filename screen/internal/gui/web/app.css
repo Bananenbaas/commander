@@ -21,6 +21,10 @@
   --warm: #ff9a3d;
   --ok: #3ddc84;
   --bad: #ff5c5c;
+  /* Red text: errors and the buttons that destroy. The error color in the
+     dark theme, a little darker in the light one to reach 4.5:1 on the page,
+     a card and a button's fill. Dots, borders, marks and fills keep --bad. */
+  --bad-text: var(--bad);
   --glow: rgba(0, 170, 255, 0.16);
   --focus: #00aaff;
   /* Text on the glow background. */
@@ -55,6 +59,15 @@
   --r-ctl: 6px;
   /* The widest a card of fields, and the picture of the keyboard, gets. */
   --measure: 760px;
+  /* The states of a control: how far hover and pressed mix the control's
+     layer color into its fill, and how a disabled control is faded. A
+     selected tint has steps of its own: on the light theme they are
+     larger, so its hover shows while the link text on it keeps 4.5:1. */
+  --step-hover: 8%;
+  --step-press: 14%;
+  --step-hover-on: 8%;
+  --step-press-on: 14%;
+  --dim: 0.45;
   color-scheme: dark;
 }
 
@@ -71,11 +84,14 @@
     --warm: #b8540a;
     --ok: #11733f;
     --bad: #c62828;
+    --bad-text: #b12424;
     --glow: rgba(0, 170, 255, 0.2);
     --focus: #006fb3;
     --link-on-glow: #005f99;
     --warm-on-glow: #9a4508;
     --bad-on-glow: #a51f1f;
+    --step-hover-on: 14%;
+    --step-press-on: 18%;
     color-scheme: light;
   }
 }
@@ -91,11 +107,14 @@
   --warm: #b8540a;
   --ok: #11733f;
   --bad: #c62828;
+  --bad-text: #b12424;
   --glow: rgba(0, 170, 255, 0.2);
   --focus: #006fb3;
   --link-on-glow: #005f99;
   --warm-on-glow: #9a4508;
   --bad-on-glow: #a51f1f;
+  --step-hover-on: 14%;
+  --step-press-on: 18%;
   color-scheme: light;
 }
 
@@ -163,7 +182,7 @@ button[aria-disabled="true"] { cursor: default; }
 
 /* The shell: the sidebar and the page. The sidebar is a panel of its own
    with the mark on top, the pages in the middle, which scroll when they do
-   not fit, and Commander's status at its foot. */
+   not fit, and Commander's status and version at its foot. */
 
 .body {
   flex: 1 1 auto;
@@ -172,7 +191,11 @@ button[aria-disabled="true"] { cursor: default; }
 }
 
 .side {
-  flex: 0 0 232px;
+  /* The width the user dragged (--side-w, set by app.js), else 232 px. */
+  flex: 0 0 var(--side-w, 232px);
+  /* Its width is its own: no text in it makes it wider. */
+  min-width: 0;
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -242,6 +265,72 @@ button[aria-disabled="true"] { cursor: default; }
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 25%, transparent);
 }
 
+/* The sidebar's right edge can be dragged, as the side panes of VS Code and
+   Explorer: an invisible strip over the edge shows the resize cursor, and
+   its focus outline shows the keyboard's focus. The edge itself looks as
+   it does without it. While it is dragged the strip holds the pointer, so
+   the cursor stays; the press selects no text (app.js). */
+.side-grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -5px;
+  width: 9px;
+  z-index: 1;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+/* The foot under the status: GitHub's mark in the column of the marks,
+   Commander's version where the names start, and "update ready" beside it.
+   What does not fit is cut with an ellipsis; the title has it whole. */
+.side-foot {
+  flex: 0 0 auto;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  min-height: 32px;
+  margin: var(--s1) var(--s3) 0;
+  padding: 0 0 0 36px;
+  font-size: var(--t-note);
+  color: var(--text-muted);
+}
+
+.foot-link {
+  position: absolute;
+  left: 6px;
+  top: calc(50% - 12px);
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-ctl);
+  color: var(--text-muted);
+}
+
+.foot-link:hover { color: var(--text); }
+.foot-link:focus-visible { outline-offset: -2px; }
+.foot-link svg { display: block; }
+
+.foot-version,
+.foot-update {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The version gives way first: its title has it whole. */
+.foot-update {
+  flex-shrink: 0;
+  max-width: 100%;
+  color: var(--warm);
+}
+
 /* The pages in the sidebar */
 
 .nav {
@@ -260,18 +349,19 @@ button[aria-disabled="true"] { cursor: default; }
 
 .nav h2:first-child { margin-top: 0; }
 
-/* The name with its line beside it; a line that does not fit there goes
-   under the name, whole. */
+/* A row of the sidebar is one line: the column for a mark, the name, and
+   beside it a short word where one is needed. What does not fit is cut
+   with an ellipsis; the title has it whole. */
 .nav-item {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  align-content: center;
   justify-content: space-between;
-  gap: 0 8px;
+  gap: 8px;
   width: 100%;
+  min-width: 0;
   min-height: 38px;
-  padding: var(--s1) 10px;
+  padding: var(--s1) 10px var(--s1) 36px;
   border-radius: var(--r-ctl);
   font-size: var(--t-body);
   color: var(--text);
@@ -285,29 +375,148 @@ button[aria-disabled="true"] { cursor: default; }
 }
 
 .nav-item .label {
+  flex: 1 1 auto;
   min-width: 0;
-  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* A device's status word (Settings, "Show device status as text in the
+   sidebar"), muted at the row's right end. The name keeps its room: the
+   word takes only what the name leaves, so it is cut first and goes
+   before the name is cut. */
+.nav-item:has(.sub) .label { flex: 0 1 auto; }
+
 .nav-item .sub {
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-width: 0;
-  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
   font-size: var(--t-note);
-  line-height: 1.35;
   color: var(--text-muted);
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 
-.nav-item .sub.ok { color: var(--ok); }
-.nav-item .sub.warm { color: var(--warm); }
-.nav-item .sub.bad { color: var(--bad); }
-.nav-item[aria-current="page"] .sub.warm { color: var(--warm-on-glow); }
-.nav-item[aria-current="page"] .sub.bad { color: var(--bad-on-glow); }
+/* The column for a mark before every name: 16 px at 10 px from the row's
+   edge, so every name starts 36 px into its row. */
+.nav-mark {
+  position: absolute;
+  left: 10px;
+  top: calc(50% - 8px);
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+
+/* An icon (the plus of "+ New", the gear, the download arrow, the question
+   mark) takes the color of the page shown. */
+.nav-item[aria-current="page"] .nav-mark.icon { color: var(--link-on-glow); }
+
+/* The active game profile: a narrow bar on the column's axis, where the
+   devices have their dots, in the link color; on the row of the page shown
+   in the one for the glow. */
+.nav-mark .bar {
+  width: 3px;
+  height: 16px;
+  border-radius: 1px;
+  background: var(--link);
+}
+
+.nav-item[aria-current="page"] .nav-mark .bar { background: var(--link-on-glow); }
+
+/* An update on offer: a warm dot on the download arrow's corner. */
+.nav-mark .offer-dot { fill: var(--warm); }
+.nav-item[aria-current="page"] .nav-mark .offer-dot { fill: var(--warm-on-glow); }
+
+.nav-mark svg { display: block; }
+
+/* The device marks: a filled dot while the device works, a hollow ring of
+   the same size while it is not in use or not connected, a warning
+   triangle while the user must act. They differ in shape, not only in
+   color. */
+.pip {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.pip.ring {
+  background: none;
+  border: 2px solid currentColor;
+}
+
+.nav-mark.ok { color: var(--ok); }
+
+/* The triangle is in the warning color, on the row of the page shown in
+   the one for the glow. */
+.nav-mark.alert {
+  --a0: var(--warm);
+  --a1: var(--bad);
+  color: var(--a0);
+}
+
+.nav-item[aria-current="page"] .nav-mark.alert {
+  --a0: var(--warm-on-glow);
+  --a1: var(--bad-on-glow);
+}
+
+/* A triangle draws attention when its state appears: from the warning
+   color to the error color and back, 1.6 s, three times, then still; only
+   where motion is welcome. */
+@media (prefers-reduced-motion: no-preference) {
+  .nav-mark.pulse .sign {
+    animation: mark-pulse 1.6s cubic-bezier(0.45, 0, 0.55, 1) var(--pulse-at, 0ms) 3;
+  }
+}
+
+@keyframes mark-pulse {
+  0%, 100% { color: var(--a0); }
+  50% { color: var(--a1); }
+}
+
+/* What a mark means: to the right of the sidebar, over the page, centered
+   on the row, with a point at it. The first line names the state. */
+.nav-tip {
+  position: fixed;
+  z-index: 50;
+  max-width: 380px;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--bg-raised);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--bg-sunk) 70%, transparent);
+  color: var(--text);
+  font-size: var(--t-note);
+  line-height: 1.4;
+}
+
+:root[data-theme="light"] .nav-tip {
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--text) 14%, transparent);
+}
+
+.nav-tip::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: calc(var(--tip-y, 50%) - 4px);
+  width: 8px;
+  height: 8px;
+  border-left: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-raised);
+  transform: rotate(45deg);
+}
+
+.nav-tip strong,
+.nav-tip span { display: block; }
+
+.nav-tip strong { font-weight: 600; }
 
 /* The line under Devices while the sidebar lists none. */
 .nav-note {
@@ -418,6 +627,222 @@ h1 {
   color: var(--warm-on-glow);
 }
 
+/* The cut corner (bottom right, 45 degrees, legs of --cut) of the chips,
+   the big buttons, the key caps and the dialogs: one method for all of
+   them, in three layers, and none of them clips the element.
+   - The fill is the element's own background: a 315deg gradient that ends
+     in the middle of the diagonal edge, so the cut corner stays empty.
+   - ::before is the edge, --edge-n px thick: its border draws the four
+     straight sides, and the diagonal is a band in its padding box.
+   - ::after is the focus ring of a control, drawn the same way --ring-gap
+     outside the edge and --ring-n px thick, so it follows the cut.
+   Why borders and not a clip-path: an element often stands at a
+   fractional position (text and line heights make it so). The browser
+   draws a border and a background on whole device pixels, but cuts a
+   clip-path on the exact fractional line, so a clipped 1px edge came out
+   as part of one pixel and a bit of the next, and the cut corner had no
+   edge at all. Here every straight line is a border, and only the
+   diagonal is drawn by gradients; both are measured from the same box, so
+   the diagonal meets the sides without a gap. A gradient's hard stop is
+   not smoothed, so each stop ramps over 1px: that draws the diagonal as an
+   even line, as a smoothed path would be.
+   A shape grown by t (a parallel offset) changes its cut legs by
+   t * (2 - sqrt 2) = t * 0.5858. On a 45 degree line a distance d across
+   the line is d * sqrt 2 along an axis.
+   An element sets --cut, its edge (--edge) and fill (--fill) colors, and
+   --edge-n 2 when selected. The widths are plain numbers, because the
+   border image's slice must be one and the same number of pixels. */
+
+/* Registered as colors, so the big button's edge and fill still fade on
+   hover. */
+@property --edge {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --fill {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+.chip,
+.btn,
+.bcap,
+.work {
+  --edge-n: 1;
+  --ring: transparent;
+  --ring-gap: 2px;
+  --ring-n: 2;
+  /* The fill starts in the middle of the diagonal edge, under it. */
+  --fill-at: calc(var(--cut) * 0.7071 + var(--edge-n) * 0.5px);
+  --fill-layer: linear-gradient(315deg,
+    transparent calc(var(--fill-at) - 0.5px),
+    var(--fill) calc(var(--fill-at) + 0.5px));
+  border: 0;
+  background: var(--fill-layer);
+}
+
+.chip::before,
+.btn::before,
+.bcap::before,
+.work::before,
+.chip::after,
+.btn::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  /* How far this layer's box stands out of the element, how thick its
+     line is, and its color. */
+  --out: 0px;
+  --n: var(--edge-n);
+  --w: calc(var(--n) * 1px);
+  --c: var(--edge);
+  /* The outer diagonal, measured across the line from the corner of this
+     layer's box (--d) and from the corner of its padding box (--dp). */
+  --d: calc((var(--cut) + var(--out) * 0.5858) * 0.7071);
+  --dp: calc(var(--d) - var(--w) * 1.4142);
+  inset: calc(-1 * var(--out));
+  /* The straight sides: the border, colored by a gradient that leaves the
+     cut corner empty. The slice equals the border's width, so the
+     gradient is drawn 1:1 and not stretched. */
+  border: var(--w) solid transparent;
+  border-image: linear-gradient(315deg,
+    transparent calc(var(--d) - 0.5px),
+    var(--c) calc(var(--d) + 0.5px)) var(--n);
+  /* The diagonal: a band --w wide inside the padding box. */
+  background: linear-gradient(315deg,
+    transparent calc(var(--dp) - 0.5px),
+    var(--c) calc(var(--dp) + 0.5px),
+    var(--c) calc(var(--dp) + var(--w) - 0.5px),
+    transparent calc(var(--dp) + var(--w) + 0.5px)) padding-box;
+}
+
+.chip::after,
+.btn::after {
+  --out: calc(var(--ring-gap) + var(--ring-n) * 1px);
+  --n: var(--ring-n);
+  --c: var(--ring);
+}
+
+/* Keyboard focus: the ring in the shape of the element, 2px out. */
+.chip:focus-visible,
+.btn:focus-visible {
+  outline: none;
+  --ring: var(--focus);
+}
+
+/* Windows high contrast: the browser would drop the gradients that draw
+   the diagonal, and the theme's colors are not the user's. The layers keep
+   their gradients and take the system's colors in every state: the edge
+   in CanvasText, a selected edge and the focus ring in Highlight. */
+@media (forced-colors: active) {
+  .chip,
+  .btn,
+  .bcap,
+  .work { --edge: CanvasText !important; }
+
+  .chip[aria-pressed="true"] { --edge: Highlight !important; }
+
+  .chip:focus-visible,
+  .btn:focus-visible,
+  .gdialog .btn:focus { --ring: Highlight !important; }
+
+  .chip::before,
+  .btn::before,
+  .bcap::before,
+  .work::before,
+  .chip::after,
+  .btn::after { forced-color-adjust: none; }
+}
+
+/* The states of the controls: one set of rules for the chips, the big
+   buttons, the effect tiles, the key states, the lighting parts and the
+   button places, as Fluent 2's state colors work.
+   - Each control sets its rest palette: --fill-rest, --edge-rest and
+     --ink-rest, and where they differ from the text color, --edge-hover,
+     --ink-hover and --layer.
+   - Hover mixes the layer color into the fill by --step-hover, pressed
+     by --step-press, in the same direction in both themes: a neutral fill
+     toward the text color, a selected tint toward the accent, a solid
+     accent fill toward the ink on it. The edge and the text turn to the
+     text color; a selected, an error or a solid fill keeps its edge.
+   - Selected: one 2px edge in the link color (the chips' --edge-n 2, the
+     others' ::after) over the selected fill.
+   - Disabled: the rest look, faded, with no hover or press. A selected
+     control that cannot be changed keeps its full selected look.
+   The boxes that are not cut-corner elements draw --fill and --edge with
+   their own background and border. */
+.chip,
+.btn,
+.ltile,
+.lstate-item,
+.lpart,
+.bplace {
+  --edge-hover: var(--text);
+  --ink-hover: var(--text);
+  --layer: var(--text);
+  --fill: var(--fill-rest);
+  --edge: var(--edge-rest);
+  color: var(--ink-rest);
+}
+
+:is(button.chip, .btn, .ltile, .lstate-item, .bplace):not(:disabled, [aria-disabled="true"], [aria-busy="true"]):hover,
+.lpart:has(> button.lpart-name:not(:disabled):hover) {
+  --fill: color-mix(in srgb, var(--fill-rest), var(--layer) var(--step-hover));
+  --edge: var(--edge-hover);
+  color: var(--ink-hover);
+}
+
+:is(button.chip, .btn, .ltile, .lstate-item, .bplace):not(:disabled, [aria-disabled="true"], [aria-busy="true"]):active,
+.lpart:has(> button.lpart-name:not(:disabled):active) {
+  --fill: color-mix(in srgb, var(--fill-rest), var(--layer) var(--step-press));
+  --edge: var(--edge-hover);
+  color: var(--ink-hover);
+}
+
+:is(.chip, .btn, .ltile):is(:disabled, [aria-disabled="true"]):not([aria-pressed="true"], .on, [aria-busy="true"]),
+.lpart-name:disabled {
+  opacity: var(--dim);
+}
+
+:is(.chip, .btn, .ltile, .lpart-name):disabled { cursor: default; }
+
+/* Selected, on a tile, a key state, a lighting part and a button place:
+   the accent tint, and one 2px edge in the link color over the border,
+   in the same corner, so it is one band and not two lines that meet. With
+   an error the edge is the error color. */
+.ltile.on,
+.lstate-item.on,
+.lpart.on,
+.bplace[aria-pressed="true"] {
+  --fill-rest: color-mix(in srgb, var(--bg-sunk) 88%, var(--accent));
+  --edge-rest: transparent;
+  --edge-hover: transparent;
+  --layer: var(--accent);
+  --step-hover: var(--step-hover-on);
+  --step-press: var(--step-press-on);
+  position: relative;
+  background-clip: padding-box;
+}
+
+.ltile.on::after,
+.lstate-item.on::after,
+.lpart.on::after,
+.bplace[aria-pressed="true"]:not(.drop)::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 2px solid var(--link-on-glow);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.lstate-item.on.flagged::after,
+.lpart.on.flagged::after,
+.bplace[aria-pressed="true"].flagged::after { border-color: var(--bad); }
+
 /* Profile chips */
 
 .chips {
@@ -427,19 +852,23 @@ h1 {
   margin-top: var(--s4);
 }
 
+/* The padding is the 14px it was and the 1px of the border it had: the
+   edge is drawn over the padding now. */
 .chip {
+  --cut: 9px;
+  --fill-rest: var(--bg-raised);
+  --edge-rest: var(--text-muted);
+  --ink-rest: var(--text-muted);
+  --dot: var(--ok);
+  position: relative;
   display: inline-flex;
   align-items: center;
   min-height: 36px;
   max-width: 100%;
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  background: var(--bg-raised);
-  color: var(--text-muted);
+  padding: 0 15px;
   font: 600 17px var(--display);
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);
 }
 
 .chip .name {
@@ -451,26 +880,30 @@ h1 {
 /* The count of the KB7's places in use, under its chips. */
 .kb7count { margin: var(--s2) 0 0; }
 
-button.chip:hover { color: var(--text); }
-
+/* Selected: the accent fill, and one 2px edge in the link color, which
+   reaches 3:1 on the page in both themes; the accent does not on the
+   light one. Under the pointer it keeps its edge and its ink. */
 .chip[aria-pressed="true"] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
+  --fill-rest: var(--accent);
+  --edge-rest: var(--link-on-glow);
+  --edge-hover: var(--link-on-glow);
+  --ink-rest: var(--accent-ink);
+  --ink-hover: var(--accent-ink);
+  --layer: var(--accent-ink);
+  --edge-n: 2;
 }
 
-/* The profile on the keyboard now: a dot in front of its name. */
-.chip.live::before {
-  content: "";
-  flex: 0 0 auto;
-  width: 8px;
-  height: 8px;
-  margin-right: 8px;
-  border-radius: 50%;
-  background: var(--ok);
+/* The profile on the keyboard now: a dot in front of its name, 8px wide,
+   8px from the name. It is a layer of the background, because both
+   pseudo-elements draw the shape. */
+.chip.live {
+  padding-left: 31px;
+  background:
+    radial-gradient(circle at 19px 50%, var(--dot) 3.5px, transparent 4.5px),
+    var(--fill-layer);
 }
 
-.chip.live[aria-pressed="true"]::before { background: var(--accent-ink); }
+.chip.live[aria-pressed="true"] { --dot: var(--accent-ink); }
 
 .sr-only {
   position: absolute;
@@ -507,7 +940,18 @@ button.chip:hover { color: var(--text); }
   border-bottom-color: var(--accent);
 }
 
-.tab:focus-visible { outline-offset: -2px; }
+/* A tab whose cards hold an error: the sidebar's warning triangle after
+   its name, in the line of the text. */
+.tab .nav-mark.tab-mark {
+  position: static;
+  display: inline-flex;
+  margin-left: var(--s1);
+  vertical-align: -2px;
+}
+
+/* The focus ring stands outside the label, so it never cuts a letter; the
+   gap between tabs keeps it clear of the next one. */
+.tab:focus-visible { outline-offset: 2px; }
 
 /* The panel of a tab has no edge of its own: the cards in it stand on the
    page. Its first card starts where the panel starts. */
@@ -579,7 +1023,7 @@ button.chip:hover { color: var(--text); }
    a screen reader hears it when its text comes. */
 .note:empty { margin: 0; }
 
-.note.error { color: var(--bad); }
+.note.error { color: var(--bad-text); }
 
 /* Switch */
 
@@ -597,7 +1041,7 @@ button.chip:hover { color: var(--text); }
   flex: 0 0 auto;
   width: 42px;
   height: 24px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: 12px;
   background: var(--bg-sunk);
 }
@@ -611,6 +1055,8 @@ button.chip:hover { color: var(--text); }
   border-radius: 50%;
   background: var(--text-muted);
 }
+
+.toggle:hover .track { border-color: var(--text); }
 
 .toggle[aria-checked="true"] .track {
   background: var(--accent);
@@ -629,7 +1075,7 @@ button.chip:hover { color: var(--text); }
 .seg {
   display: inline-flex;
   flex-wrap: wrap;
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: var(--r-ctl);
 }
 
@@ -639,7 +1085,7 @@ button.chip:hover { color: var(--text); }
   color: var(--text-muted);
 }
 
-.seg button + button { border-left: 1px solid var(--line); }
+.seg button + button { border-left: 1px solid var(--text-muted); }
 .seg button:first-child { border-radius: 5px 0 0 5px; }
 .seg button:last-child { border-radius: 0 5px 5px 0; }
 
@@ -649,51 +1095,56 @@ button.chip:hover { color: var(--text); }
 }
 
 .seg button:focus-visible { outline-offset: -2px; }
+
+/* A choice of devices by name: a name that does not fit the card is cut
+   with an ellipsis and shown in full on hover. */
+.seg.names { max-width: 100%; }
+.seg.names button {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .seg[aria-busy="true"] { opacity: 0.6; }
 
 /* Buttons have two ranks. The button with the cut corner is for the
    actions that commit: Save, Discard, the answer to a question. Everything
    that helps is the small button (.bsmall, further down), and an action
-   that destroys is the small button as red text. The cut corner's shape is
-   drawn behind the button, so the focus outline around it is not clipped. */
+   that destroys is the small button as red text. The cut corner is drawn
+   as the chips' is, with the focus ring in its shape. */
 
+/* The edge reaches 3:1 at rest and turns to the text color on hover; the
+   fill, inside it, keeps the text's contrast. */
 .btn {
+  --cut: 11px;
+  --fill-rest: var(--line);
+  --edge-rest: var(--text-muted);
+  --ink-rest: var(--text);
   position: relative;
-  isolation: isolate;
   display: inline-flex;
   align-items: center;
   min-height: 40px;
   padding: 0 18px;
-  color: var(--text);
   font: 600 18px var(--display);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
 }
 
-.btn::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--line);
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%);
+/* The primary button: the accent fill, its edge in the fill's color, and
+   darker under the pointer. */
+.btn.primary {
+  --fill-rest: var(--accent);
+  --edge-rest: var(--fill);
+  --edge-hover: var(--fill);
+  --ink-rest: var(--accent-ink);
+  --ink-hover: var(--accent-ink);
+  --layer: var(--accent-ink);
 }
 
-.btn:hover::before { background: color-mix(in srgb, var(--line) 75%, var(--text)); }
-
-.btn.primary { color: var(--accent-ink); }
-.btn.primary::before { background: var(--accent); }
-.btn.primary:hover::before { background: color-mix(in srgb, var(--accent) 85%, white); }
-
+/* A busy button keeps its own fade and does not react to the pointer. */
 .btn[aria-busy="true"] { opacity: 0.65; }
-.btn[aria-busy="true"]:hover::before { background: var(--line); }
-.btn.primary[aria-busy="true"]:hover::before { background: var(--accent); }
-
-/* Banner asking about unsaved changes */
-
-.banner.ask { border-color: var(--accent); background: var(--glow); }
-.banner.ask p { margin: 0 0 12px; }
 
 /* Banner saying that the keyboard no longer has the Commander profiles, with
    the two choices. It keeps the warm look of a banner: something needs the
@@ -762,32 +1213,23 @@ button.chip:hover { color: var(--text); }
    behind it is dimmed and, where the engine can, blurred, and cannot be
    used. The dialog is small and in the middle: the heading, the line with
    its bar over the full width, and a muted line under them. Its edge is a
-   line with the cut corner, drawn by two layers like the lighting cards. */
+   line in the line color with the cut corner, drawn as the chips' is. The
+   dialog keeps the position the browser gives it in the top layer. */
 
 .work {
-  isolation: isolate;
+  --cut: 16px;
+  --edge: var(--line);
+  --fill: var(--bg-raised);
   width: min(420px, calc(100vw - 48px));
   max-width: none;
   padding: 22px 24px 24px;
   border: 0;
-  background: none;
   color: var(--text);
   overflow: visible;
 }
 
 .work:focus,
 .work:focus-visible { outline: none; }
-
-.work::before,
-.work::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
-}
-
-.work::before { inset: 0; background: var(--line); }
-.work::after { inset: 1px; background: var(--bg-raised); }
 
 .work::backdrop {
   background: color-mix(in srgb, var(--bg) 72%, transparent);
@@ -817,6 +1259,7 @@ button.chip:hover { color: var(--text); }
   font-size: var(--t-body);
   line-height: 1.45;
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .work-acts { margin-top: var(--s4); }
@@ -856,6 +1299,12 @@ button.chip:hover { color: var(--text); }
 .main { display: flex; flex-direction: column; }
 .main > * { flex: 0 0 auto; }
 .main > .savebar { margin-top: auto; }
+
+/* Room between the page and the save bar, on every page: the last block
+   shown before the bar ends above the band of the page's color around the
+   bar, so its last line can scroll clear of it. */
+.main > :not([hidden]):not(.savebar):has(~ .savebar:not([hidden])):not(:has(~ :not([hidden]):not(.savebar))) { margin-bottom: var(--s4); }
+
 .savebar[hidden] { display: none; }
 .savebar.asking { background: color-mix(in srgb, var(--accent) 18%, var(--bg-raised)); }
 
@@ -898,7 +1347,7 @@ button.chip:hover { color: var(--text); }
 }
 
 .bbar-text.warm { color: var(--warm); }
-.bbar-text.error { color: var(--bad); }
+.bbar-text.error { color: var(--bad-text); }
 
 .bbar-acts {
   display: flex;
@@ -1184,11 +1633,6 @@ button.chip:hover { color: var(--text); }
   .bdock > .bstepcard > .bsteps { flex: 0 0 auto; }
 }
 
-/* Room between the dock and the save bar, which lies on the page's
-   margin. */
-.main > .tabpanel:has(> .bedit):has(~ .savebar:not([hidden])),
-.main > .dpage:has(> .tabpanel > .bhost > .bedit):has(~ .savebar:not([hidden])) { margin-bottom: var(--s4); }
-
 /* A card of the dock: its heading, and in the selected button's card the
    words "Selected button" beside it. */
 .bcard-head {
@@ -1256,9 +1700,15 @@ button.chip:hover { color: var(--text); }
   align-items: center;
   justify-content: center;
   aspect-ratio: 142 / 148;
-  border: 1px solid var(--line);
-  background: var(--bg-sunk);
-  overflow: hidden;
+  --fill-rest: var(--bg-sunk);
+  --edge-rest: var(--text-muted);
+  --ink-rest: var(--text);
+  border: 1px solid var(--edge);
+  background: var(--fill);
+  /* The picture is clipped at the border's outer line, not inside it, so
+     the selected edge (::after, over the border) is not cut away. */
+  overflow: clip;
+  overflow-clip-margin: 1px;
 }
 
 .bplace img {
@@ -1276,7 +1726,6 @@ button.chip:hover { color: var(--text); }
 
 .bplace.empty { border-style: dashed; }
 .bplace.empty .bplus { display: block; }
-.bplace.empty:hover { border-color: var(--text-muted); }
 .bplace.empty:hover .bplus { color: var(--text); }
 
 .bmark {
@@ -1293,17 +1742,40 @@ button.chip:hover { color: var(--text); }
 .bmark:empty { display: none; }
 .bplace.broken .bmark { inset: auto; font: 600 34px var(--display); color: var(--bad); }
 
-.bplace[aria-pressed="true"] {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+/* A place with a picture: the picture is never tinted or faded. Where the
+   other controls change their fill (hover, pressed, selected), it shows a
+   1px line in the card's color inside its edge, so the edge stands apart
+   from a dark picture on the light theme. A selected place keeps that
+   line under the pointer and changes no further. */
+.bplace:not(.empty, [aria-pressed="true"]):is(:hover, :active)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
-.bplace.flagged { border-color: var(--bad); }
+.bplace:not(.empty):is(:hover, :active, [aria-pressed="true"])::after {
+  box-shadow: inset 0 0 0 1px var(--bg-raised);
+}
+
+/* With an error the edge is the error color in every state; the selected
+   edge then is too (above). */
+.bplace.flagged {
+  --edge-rest: var(--bad);
+  --edge-hover: var(--bad);
+}
+
 .bplace.dragging { opacity: 0.5; }
 
+/* A place a button is dragged over: the glow as its fill, and a dashed
+   2px edge in the link color, which reaches 3:1 on the page in both
+   themes. */
 .bplace.drop {
-  border: 2px dashed var(--accent);
-  background: var(--glow);
+  --fill-rest: var(--glow);
+  --edge-rest: var(--link-on-glow);
+  --edge-hover: var(--link-on-glow);
+  border-width: 2px;
+  border-style: dashed;
 }
 
 /* Where a moved or copied button landed, for a moment (buttons.js
@@ -1322,11 +1794,12 @@ button.chip:hover { color: var(--text); }
   to { outline-color: transparent; }
 }
 
-/* A game profile's tab that takes a button dragged from the grid. */
+/* A game profile's tab that takes a button dragged from the grid: the
+   glow as its fill, and its edge in the link color. */
 .chip.drop {
-  outline: 2px dashed var(--accent);
-  outline-offset: 2px;
-  background: var(--glow);
+  --fill-rest: var(--glow);
+  --edge-rest: var(--link-on-glow);
+  --edge-hover: var(--link-on-glow);
 }
 
 /* The dialog of Copy to... and Move to...: the work dialog's look, with a
@@ -1340,6 +1813,13 @@ button.chip:hover { color: var(--text); }
 .gdialog .bcheck { display: flex; }
 .gdialog .note { margin: 0 0 0 21px; }
 .gdialog .bacts { margin-top: var(--s4); }
+.gdialog .work-note { overflow-wrap: anywhere; }
+/* The dialog puts the focus on a button when it opens, also after a mouse
+   click: the button shows the focus ring then, in the cut corner's form. */
+.gdialog .btn:focus {
+  outline: none;
+  --ring: var(--focus);
+}
 
 /* Load a kept game profile, on the page of New: the kept game profiles as
    small buttons by name, or the line that there are none right under the
@@ -1348,40 +1828,42 @@ button.chip:hover { color: var(--text); }
 
 .bstage .note,
 .bcard .note { overflow-wrap: anywhere; }
-.bcard .note.error { color: var(--bad); }
+.bcard .note.error { color: var(--bad-text); }
 
 .bhead { display: block; }
 
 .binput {
   min-height: 34px;
   padding: 5px 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: var(--r-ctl);
   background: var(--bg-sunk);
   color: var(--text);
   font: var(--t-body) var(--sans);
 }
 
-.binput:hover { border-color: var(--text-muted); }
+.binput:hover { border-color: var(--text); }
+.binput:disabled:hover { border-color: var(--text-muted); }
 #bp-title { width: 100%; }
 .binput.bwide { flex: 1 1 160px; min-width: 0; }
 .binput.bms { width: 96px; }
 
-/* The small button: everything that helps a field or a card. */
+/* The small button: everything that helps a field or a card. Its border
+   reaches 3:1 at rest and turns to the text color on hover. */
 .bsmall {
   min-height: 30px;
   padding: 3px 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: var(--r-ctl);
   background: var(--bg-raised);
   font-size: var(--t-body);
   white-space: nowrap;
 }
 
-.bsmall:hover { border-color: var(--text-muted); }
+.bsmall:hover { border-color: var(--text); }
 .bsmall:disabled,
 .bsmall[aria-disabled="true"] { opacity: 0.4; cursor: default; }
-.bsmall[aria-disabled="true"]:hover { border-color: var(--line); }
+.bsmall[aria-disabled="true"]:hover { border-color: var(--text-muted); }
 .bsmall[aria-busy="true"] { opacity: 0.65; }
 .bsmall.bicon { min-width: 30px; padding: 3px 0; text-align: center; }
 
@@ -1391,18 +1873,32 @@ button.chip:hover { color: var(--text); }
   padding: 3px var(--s1);
   border-color: transparent;
   background: none;
-  color: var(--bad);
+  color: var(--bad-text);
   font-size: var(--t-note);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .bsmall.danger:hover { border-color: transparent; color: var(--text); }
-.bsmall.danger[aria-disabled="true"]:hover { border-color: transparent; color: var(--bad); }
+.bsmall.danger[aria-disabled="true"]:hover { border-color: transparent; color: var(--bad-text); }
 .row > .bsmall.danger { margin-left: auto; }
 
-/* The answer that destroys, to a question. */
-.btn.danger { color: var(--bad); }
+/* The answer that destroys, to a question. On hover the fill turns red and
+   the text takes the page's color, as the other buttons change their fill;
+   pressed, the red is one step darker, in both themes. Not while the
+   button is disabled or busy. */
+.btn.danger { --ink-rest: var(--bad-text); }
+.btn.danger:not(:disabled, [aria-disabled="true"], [aria-busy="true"]):hover {
+  --edge: var(--bad-text);
+  --fill: var(--bad-text);
+  color: var(--bg);
+}
+
+.btn.danger:not(:disabled, [aria-disabled="true"], [aria-busy="true"]):active {
+  --edge: var(--fill);
+  --fill: color-mix(in srgb, var(--bad-text), var(--accent-ink) var(--step-hover));
+  color: var(--bg);
+}
 
 /* Under the choice of the look: the colors and the symbol, or the own
    picture with Zoom, Fit, Fill and Reset picture. */
@@ -1470,9 +1966,12 @@ button.chip:hover { color: var(--text); }
 .bswatch {
   width: 28px;
   height: 28px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: 50%;
 }
+
+.bswatch:hover { border-color: var(--text); }
+.bswatch:disabled:hover { border-color: var(--text-muted); }
 
 .bswatch[aria-pressed="true"],
 .bany.on input {
@@ -1492,11 +1991,14 @@ button.chip:hover { color: var(--text); }
   width: 32px;
   height: 28px;
   padding: 0;
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: var(--r-ctl);
   background: none;
   cursor: pointer;
 }
+
+.bany input:hover { border-color: var(--text); }
+.bany input:disabled:hover { border-color: var(--text-muted); }
 
 /* Steps: a numbered list, each a sentence with its value, as rows like
    the Lighting tab's. The selected step shows Up, Down and Remove. The
@@ -1519,12 +2021,12 @@ button.chip:hover { color: var(--text); }
   gap: var(--s2);
   align-items: start;
   padding: var(--s1) var(--s2);
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: var(--r-tile);
   background: var(--bg-sunk);
 }
 
-.bstep:hover { border-color: var(--text-muted); }
+.bstep:hover { border-color: var(--text); }
 
 .bstep.on,
 .bstep.on:hover {
@@ -1557,7 +2059,7 @@ button.chip:hover { color: var(--text); }
   display: inline-block;
   min-width: 18px;
   margin-left: 6px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: var(--r-ctl);
   background: var(--bg-raised);
   color: var(--text-muted);
@@ -1566,7 +2068,7 @@ button.chip:hover { color: var(--text); }
   line-height: 16px;
   text-align: center;
 }
-.bstep-help:hover > .bstep-q { border-color: var(--text-muted); color: var(--text); }
+.bstep-help:hover > .bstep-q { border-color: var(--text); color: var(--text); }
 .bstep-unit { color: var(--text-muted); }
 .bstep-acts { display: flex; gap: 4px; }
 
@@ -1583,8 +2085,8 @@ button.chip:hover { color: var(--text); }
 .bstep-path > .binput.bwide { flex: 1 1 140px; }
 .bstep-browse { display: flex; flex: 0 0 auto; gap: 8px; }
 
-/* Key caps with the cut corner: the line color drawn behind, the face on
-   top of it. */
+/* Key caps with the cut corner: an edge in the muted text color around the
+   sunk face, drawn as the chips' is. They are shown, never used. */
 .bcaps {
   display: inline-flex;
   flex-wrap: wrap;
@@ -1592,8 +2094,10 @@ button.chip:hover { color: var(--text); }
 }
 
 .bcap {
+  --cut: 7px;
+  --edge: var(--text-muted);
+  --fill: var(--bg-sunk);
   position: relative;
-  isolation: isolate;
   display: inline-block;
   min-width: 28px;
   padding: 2px 9px 3px;
@@ -1601,17 +2105,6 @@ button.chip:hover { color: var(--text); }
   font: var(--t-note)/20px var(--sans);
   text-align: center;
 }
-
-.bcap::before,
-.bcap::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
-}
-
-.bcap::before { inset: 0; background: var(--line); }
-.bcap::after { inset: 1px; background: var(--bg-sunk); }
 
 .bstepcard > .row,
 .bstepcard > .note { margin-top: var(--s3); }
@@ -1701,18 +2194,43 @@ button.chip:hover { color: var(--text); }
 /* Settings: the plugins */
 .field.plugin > .row { justify-content: space-between; }
 .plugin-name { font-weight: 600; }
+
+/* A device's name on its switch is the name the user gave it: on one line
+   with the switch, cut with an ellipsis where it does not fit and shown in
+   full on hover, as in the sidebar. */
+.field.plugin > .row:has(> .device-name) { flex-wrap: nowrap; }
+.field.plugin > .row > .device-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.field.plugin > .row:has(> .device-name) > .toggle { flex: none; }
+/* A plugin's name, the one its author gave it, the same way. */
+.field.plugin > .row:has(> .plugin-name) { flex-wrap: nowrap; }
+.field.plugin > .row > .plugin-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.field.plugin > .row:has(> .plugin-name) > .toggle { flex: none; }
 .plugin-log { overflow-wrap: anywhere; }
 
-/* Settings: the cards in rows over the page's width, up to 1100 px, in the
-   order of the page. Two short cards stand beside each other while each
-   gets at least 340 px, and are equally high; below that, and for the
-   other cards, a card has the row to itself. */
+/* Settings: the panel of the tab that shows, its cards in rows over the
+   page's width, up to 1100 px, in the order of the tab. Two short cards
+   stand beside each other while each gets at least 340 px, and are equally
+   high; below that, and for the other cards, a card has the row to itself.
+   The text keeps the page's color, not the muted one of a tab panel. */
 .sgrid {
   display: flex;
   flex-direction: column;
   gap: var(--card-gap);
   max-width: 1100px;
   margin-top: var(--card-gap);
+  color: var(--text);
 }
 
 .sgrid .section {
@@ -1786,10 +2304,6 @@ button.chip:hover { color: var(--text); }
 
 .lwork { gap: var(--card-gap); }
 .lwork > .note { margin: 0; }
-
-/* Room between the dock and the save bar, which lies on the page's
-   margin. */
-.main > .tabpanel:has(> .ledit):has(~ .savebar:not([hidden])) { margin-bottom: var(--s4); }
 
 /* The tools: the situation on the left, the view on the right, the hint
    between them. */
@@ -1965,20 +2479,20 @@ button.chip:hover { color: var(--text); }
   align-items: center;
   gap: var(--s1);
   padding-right: var(--s2);
-  border: 1px solid var(--line);
+  --fill-rest: var(--bg-sunk);
+  --edge-rest: var(--text-muted);
+  --ink-rest: var(--text);
+  border: 1px solid var(--edge);
   border-radius: var(--r-tile);
-  background: var(--bg-sunk);
+  background: var(--fill);
 }
 
-.lpart.on,
-.lstate-item.on,
-.ltile.on {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--bg-sunk) 88%, var(--accent));
-}
-
+/* With an error the edge is the error color in every state. */
 .lpart.flagged,
-.lstate-item.flagged { border-color: var(--bad); }
+.lstate-item.flagged {
+  --edge-rest: var(--bad);
+  --edge-hover: var(--bad);
+}
 
 .lpart-name {
   flex: 1 1 auto;
@@ -1991,11 +2505,6 @@ button.chip:hover { color: var(--text); }
   border-radius: var(--r-tile);
   font: 600 var(--t-name)/1.3 var(--sans);
   color: var(--text);
-}
-
-.lpart-name:disabled {
-  color: var(--text-muted);
-  cursor: default;
 }
 
 .lpart-title {
@@ -2046,7 +2555,7 @@ button.chip:hover { color: var(--text); }
 .ldot {
   width: 10px;
   height: 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: 50%;
 }
 
@@ -2070,16 +2579,19 @@ button.chip:hover { color: var(--text); }
   gap: var(--s3);
   min-height: 64px;
   padding: var(--s2) var(--s2) var(--s3);
-  border: 1px solid var(--line);
+  --fill-rest: var(--bg-sunk);
+  --edge-rest: var(--text-muted);
+  --ink-rest: var(--text-muted);
+  border: 1px solid var(--edge);
   border-radius: var(--r-tile);
-  background: var(--bg-sunk);
-  color: var(--text-muted);
+  background: var(--fill);
   font: 600 var(--t-name)/1.3 var(--sans);
 }
 
-.ltile:hover { border-color: var(--text-muted); color: var(--text); }
-.ltile.on { color: var(--link-on-glow); }
-.ltile.on:hover { border-color: var(--accent); }
+.ltile.on {
+  --ink-rest: var(--link-on-glow);
+  --ink-hover: var(--link-on-glow);
+}
 
 .ltile-bar {
   display: block;
@@ -2110,11 +2622,14 @@ button.chip:hover { color: var(--text); }
   width: 36px;
   height: 30px;
   padding: 0;
-  border: 1px solid var(--line);
+  border: 1px solid var(--text-muted);
   border-radius: var(--r-ctl);
   background: none;
   cursor: pointer;
 }
+
+.lcolor:hover { border-color: var(--text); }
+.lcolor:disabled:hover { border-color: var(--text-muted); }
 
 .lcolor-list {
   display: flex;
@@ -2163,13 +2678,13 @@ button.chip:hover { color: var(--text); }
   gap: var(--s3);
   width: 100%;
   padding: var(--s1) var(--s3);
-  border: 1px solid var(--line);
+  --fill-rest: var(--bg-sunk);
+  --edge-rest: var(--text-muted);
+  --ink-rest: var(--text);
+  border: 1px solid var(--edge);
   border-radius: var(--r-tile);
-  background: var(--bg-sunk);
+  background: var(--fill);
 }
-
-.lstate-item:hover { border-color: var(--text-muted); }
-.lstate-item.on:hover { border-color: var(--accent); }
 
 .lstate-text {
   flex: 1 1 auto;
@@ -2243,7 +2758,7 @@ button.chip:hover { color: var(--text); }
 }
 
 .llayer-state { color: var(--text-muted); }
-.llayer.flagged .llayer-state { color: var(--bad); }
+.llayer.flagged .llayer-state { color: var(--bad-text); }
 .lswitch { min-height: 30px; }
 
 .lfoot {
@@ -2256,10 +2771,6 @@ button.chip:hover { color: var(--text); }
 
 /* The kinds of a layer: the kind of an existing layer shows as chosen, the
    others are not offered. While a layer is added the card is wider. */
-.ltile:disabled { cursor: default; }
-.ltile:disabled:not(.on) { opacity: 0.4; }
-.ltile:disabled:not(.on):hover { border-color: var(--line); color: var(--text-muted); }
-.ltile.on:disabled:hover { color: var(--link-on-glow); }
 .leffect .ltile {
   min-height: 48px;
   gap: var(--s2);
@@ -2440,14 +2951,12 @@ button.chip:hover { color: var(--text); }
 .pedit .bcropbox > .note { margin: var(--s1) 0 var(--s3); }
 .pedit .bcropbox > .label-caps { display: block; margin: 0; }
 
-.pedit .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.5; }
-.pedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--line); }
-
-/* Defaults tab */
+/* Advanced tab */
 
 /* The KB7's and the G703's: a card for the defaults with its buttons, its
    lines and its questions, and on the KB7 the card of the factory reset
-   under it. */
+   under it. The G703's and the DisplayPad's end with the card about the
+   vendor's Windows service. */
 .sedit { color: var(--text); }
 
 .sedit > .note { max-width: var(--measure); margin-top: var(--s3); }
@@ -2479,19 +2988,12 @@ button.chip:hover { color: var(--text); }
 .sfoot { color: var(--text-muted); }
 .sfoot > .linkbtn { margin-top: var(--s1); }
 
-.sedit .banner.ask { margin-top: var(--s3); }
-.sedit .card > .banner { max-width: none; }
-
-.sedit .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.5; }
-.sedit .btn[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--line); }
-.sedit .btn.primary[aria-disabled="true"]:not([aria-busy="true"]):hover::before { background: var(--accent); }
-
 /* The G703's page. Buttons and Lighting are built as stage and dock, as
    the KB7's Lighting tab: the picture of the mouse on the stage
    (mousepic.js), a summary beside each part with a line to it, and the
-   cards of what is selected under it. Pointer and Defaults are cards
-   without a stage: Pointer one for each of its settings, Defaults one with
-   its button. */
+   cards of what is selected under it. Sensitivity and Advanced are cards
+   without a stage: Sensitivity one for each of its settings, Advanced one for
+   the defaults and one for Logitech's Windows service. */
 
 .mppanel { color: var(--text); }
 
@@ -2526,10 +3028,6 @@ button.chip:hover { color: var(--text); }
 .mpwork > .note { margin: 0; }
 .mpedit > .mpstaged + .note:not(:empty) { margin-top: var(--s3); }
 
-/* Room between the dock and the save bar, which lies on the page's
-   margin. */
-.main > .mpedit:has(.mpwork):has(~ .savebar:not([hidden])) { margin-bottom: var(--s4); }
-
 /* The notice about a device's Windows service (service.js), the same on
    every device: one line of text on the left, the "?" and the switch on
    the right. Every sentence is a block of its own width in the line, so
@@ -2538,9 +3036,12 @@ button.chip:hover { color: var(--text); }
    sentence (width: min-content): when that sentence and the buttons do not
    fit side by side, the buttons go to a row of their own under the text,
    on the right. One text size throughout. The G703's Lighting tab has it
-   above the tools, the DisplayPad's page on top of every tab. */
+   above the tools, the DisplayPad's page on top of Buttons and Screen, and
+   the Advanced tab in a card under the service's name. */
 .mpwork > .mpservice,
-.dpage > .tabpanel > .mpservice {
+.dpage > .tabpanel > .mpservice,
+.section > .mpservice,
+.main > .mpproblem {
   display: flex;
   flex-wrap: nowrap;
   align-items: flex-start;
@@ -2562,16 +3063,31 @@ button.chip:hover { color: var(--text); }
 .mpservice .bpower.lit { color: var(--link); }
 
 /* A switch that failed says so in the notice's one line. */
-.mpservice > .pline.error { color: var(--bad); }
+.mpservice > .pline.error { color: var(--bad-text); }
 /* The second sentence stays together: it goes to a line of its own when
    it does not fit beside the first. */
 .mpservicemore { display: inline-block; }
 /* Commander can't use the device: the notice stands out. */
-.mpservice.mpservicewarn { border-color: var(--warm); }
+.mpservice.mpservicewarn,
+.section:has(> .mpservicewarn) { border-color: var(--warm); }
+.section > .mpservice { padding: 0; }
 
 /* On the DisplayPad's page the strip keeps the room of a card above the
    tab's content. */
 .dpage > .tabpanel > .mpservice { flex: 0 0 auto; margin: 0 0 var(--card-gap); }
+
+/* The notice on a device's page while its row in the sidebar has the
+   warning triangle (app.js, problemNotice): the card above, under the
+   page's tabs, where the DisplayPad's page has it. The sidebar's triangle
+   stands before the text, centered on its first line as the buttons are,
+   and every sentence has a line of its own. */
+.main > .mpproblem { margin: var(--card-gap) 0 0; }
+.mpproblem > .nav-mark {
+  position: static;
+  flex: none;
+  margin: calc((30px - 16px) / 2) calc(var(--s2) - var(--s4)) 0 0;
+}
+.mpproblem .mpservicesent { display: block; }
 /* The stage of the mouse. Its height follows the window's, the same on
    both tabs, so the mouse stands in the same place on each: about 300 px
    at the usual size. */
@@ -2593,7 +3109,6 @@ button.chip:hover { color: var(--text); }
 /* A summary on the stage: a part's row of the KB7's Lighting tab,
    standing on its own; a long summary takes a second line. */
 .mplabel { position: absolute; top: 0; left: 0; }
-.mplabel .lpart { background: var(--bg-sunk); }
 .mplabel .lpart-sum { white-space: normal; align-items: flex-start; }
 .mplabel .lpart-sum .ldots { margin-top: 4px; }
 .mplabel .lpart-text { overflow: visible; }
@@ -2615,7 +3130,7 @@ button.chip:hover { color: var(--text); }
 div.lpart-name { cursor: default; }
 
 /* A button that keeps its function: muted, with a dashed edge. */
-.lpart.mpfixedpart:not(.on) { border-style: dashed; background: transparent; }
+.lpart.mpfixedpart:not(.on) { --fill-rest: transparent; border-style: dashed; }
 .mpfixedpart .lpart-title { color: var(--text-muted); }
 
 .mpnopic { padding: var(--s2) 0; }
@@ -2713,7 +3228,7 @@ div.lpart-name { cursor: default; }
 .mpother,
 .mppress { color: var(--text-muted); }
 
-/* The Pointer tab: the DPI levels as a short list of fields, each with
+/* The Sensitivity tab: the DPI levels as a short list of fields, each with
    Remove at its end, and Add DPI level under them. */
 
 .mplevels {
@@ -2746,7 +3261,7 @@ div.lpart-name { cursor: default; }
   cursor: default;
 }
 
-.mppanel .binput:disabled:hover { border-color: var(--line); }
+.mppanel .binput:disabled:hover { border-color: var(--text-muted); }
 
 /* A button that reads as a link: something done seldom, kept out of the
    way. */
@@ -2762,7 +3277,9 @@ div.lpart-name { cursor: default; }
 .linkbtn[aria-disabled="true"]:hover { color: var(--link); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .nav-item, .tab, .seg button, .btn::before, .track, .knob {
+  .nav-item, .tab, .seg button, .track, .knob {
     transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease, left 0.12s ease;
   }
+
+  .btn { transition: --edge 0.12s ease, --fill 0.12s ease; }
 }

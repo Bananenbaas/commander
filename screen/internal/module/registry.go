@@ -53,7 +53,9 @@ type Registry struct {
 	host    func(Info) Host
 	started bool
 	stopped bool
+	paused  bool
 	watch   func() // called after a switch; nil: nothing
+	renamed func() // called after a name changed; nil: nothing
 }
 
 // NewRegistry checks that the modules have an id and a name, each id once,
@@ -214,7 +216,7 @@ func (r *Registry) SetOn(id ID, on bool, wait time.Duration) error {
 	r.mu.Lock()
 	inst := r.running[id]
 	delete(r.running, id)
-	live := r.started && !r.stopped
+	live := r.started && !r.stopped && !r.paused
 	r.mu.Unlock()
 	if inst != nil {
 		inst.Stop(wait)
@@ -236,6 +238,15 @@ func (r *Registry) SetOn(id ID, on bool, wait time.Duration) error {
 func (r *Registry) OnSwitch(fn func()) {
 	r.mu.Lock()
 	r.watch = fn
+	r.mu.Unlock()
+}
+
+// OnRename has fn called after the name of a device changed, with no lock
+// of the registry held, so fn may ask for names. fn must not rename a
+// device itself.
+func (r *Registry) OnRename(fn func()) {
+	r.mu.Lock()
+	r.renamed = fn
 	r.mu.Unlock()
 }
 
@@ -281,17 +292,36 @@ func (r *Registry) Rename(id ID, name string) error {
 	if name == m.Info().Name {
 		name = ""
 	}
+	changed, err := r.rename(id, name)
+	if err != nil || !changed {
+		return err
+	}
+	r.mu.Lock()
+	fn := r.renamed
+	r.mu.Unlock()
+	if fn != nil {
+		fn()
+	}
+	return nil
+}
+
+// rename saves the name and says whether the device's name changed by it.
+func (r *Registry) rename(id ID, name string) (bool, error) {
 	r.smu.Lock()
 	defer r.smu.Unlock()
 	r.mu.Lock()
 	set := Settings{Off: r.set.Off, Names: maps.Clone(r.set.Names)}
 	r.mu.Unlock()
+	was := set.Names[string(id)]
 	if name == "" {
 		delete(set.Names, string(id))
 	} else {
 		set.Names[string(id)] = name
 	}
-	return r.write(set)
+	if err := r.write(set); err != nil {
+		return false, err
+	}
+	return was != name, nil
 }
 
 // write saves set and makes it the registry's; the caller holds smu.
@@ -373,4 +403,48 @@ func (r *Registry) Stop(wait time.Duration) bool {
 		}
 	}
 	return all
+}
+
+func (r *Registry) Pause(wait time.Duration) bool {
+	r.smu.Lock()
+	list := r.instances()
+	r.mu.Lock()
+	r.paused = true
+	r.running = map[ID]Instance{}
+	r.mu.Unlock()
+	all := true
+	for _, inst := range list {
+		if !inst.Stop(wait) {
+			all = false
+		}
+	}
+	r.smu.Unlock()
+	r.switched()
+	return all
+}
+
+func (r *Registry) Resume() {
+	r.smu.Lock()
+	r.mu.Lock()
+	live := r.paused && r.started && !r.stopped
+	r.paused = false
+	r.mu.Unlock()
+	if live {
+		for _, m := range r.mods {
+			if r.On(m.Info().ID) {
+				r.start(m)
+			}
+		}
+	}
+	r.smu.Unlock()
+	r.switched()
+}
+
+func (r *Registry) switched() {
+	r.mu.Lock()
+	watch := r.watch
+	r.mu.Unlock()
+	if watch != nil {
+		watch()
+	}
 }

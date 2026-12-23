@@ -27,7 +27,7 @@ action: Commander has to run for the buttons to show and to work.
   any new one), twelve buttons in two rows of six, as on the pad.
 - A button is made and edited as a KB7 screen button is: title, label,
   color, symbol or picture, and its steps (press keys, wait, start a
-  program, open a website, with Hold while touched where it applies). The
+  program, open a website, with Hold while pressed where it applies). The
   editor of the KB7's Buttons tab is used for it.
 - When the game profile changes (a game starts or ends), Commander sends
   the twelve pictures of that game profile (about 0.2 s).
@@ -82,7 +82,7 @@ empty buttons.
 A second loop, apart from the KB7's, owns the pad: it starts it (`11 80 00
 00 01`), sends the pictures of the active game profile one key at a time
 after each answer, reads the key reports and runs a button's steps on press
-(and release, for Hold while touched) through the same step runner as the
+(and release, for Hold while pressed) through the same step runner as the
 KB7. Base Camp's processes (`Base Camp.exe`, `BaseCamp.UI.exe`,
 `BaseCamp.Service.exe`, `MountainDisplayPadWorker.exe`, `Makalu Monitor.exe`)
 make it let go. On Windows' lock notice the loop sends the panel black,
@@ -101,9 +101,9 @@ again after 5 s; nothing else is sent to it meanwhile.
 | Base Camp runs | Base Camp is running and controls the DisplayPad. Close Base Camp to use the DisplayPad here. |
 | Not connected | DisplayPad not connected. |
 | Screen tab heading | Brightness |
-| Screen tab explanation | The brightness of the twelve screens. This applies to all game profiles. |
+| Screen tab explanation | The brightness of the 12 screens. This applies to all game profiles. |
 | Screen tab heading | Lock screen picture |
-| Screen tab explanation | Shown over all twelve screens while Windows is locked. Without a picture they are black. |
+| Screen tab explanation | Shown over all 12 screens while Windows is locked. Without a picture they are black. |
 | Buttons | Choose picture, Remove picture |
 | No picture | No picture chosen yet. |
 | Saved, pad connected | the pad shows it at once; no text |
@@ -210,6 +210,11 @@ The rules of the G703's Logitech LampArray Service hold unchanged
 
 ### Window
 
+- Since 2026-12-22 the notice shows only while the service runs, and the
+  page's Advanced tab has a card with the same line and buttons that also
+  shows the service switched off. The rule for every device is in
+  `docs/UI-TEXT.md`, "A device page". Where the points below say otherwise,
+  that rule holds. The card also shows while the DisplayPad is not connected.
 - The notice shows on top of every tab of the DisplayPad's page (Buttons,
   Screen), above the tab's own content. It is the notice every device
   shares (`web/service.js`, see "One notice for every device" below): one
@@ -251,13 +256,13 @@ The rules of the G703's Logitech LampArray Service hold unchanged
 - The "?" while it runs: This service also talks to the DisplayPad, so
   buttons and pictures can fail. Switching it off stops it and keeps it
   from starting with Windows. Windows asks for permission. You only need
-  it for Base Camp. Click to read more.
+  it for Base Camp. Select the ? to read more.
 - The "?" while it has taken the DisplayPad: Switching this service off
   stops it and keeps it from starting with Windows. Windows asks for
-  permission. You only need it for Base Camp. Click to read more.
+  permission. You only need it for Base Camp. Select the ? to read more.
 - The "?" while it is switched off: You only need this service for Base
   Camp. Switching it back on makes it start with Windows again. Windows
-  asks for permission. Click to read more.
+  asks for permission. Select the ? to read more.
 - Buttons: Switch the service off, Switch the service back on. They are the
   title and the accessible name of the power button (see below).
 - Name of the "?" button: About this service.

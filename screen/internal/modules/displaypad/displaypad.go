@@ -15,6 +15,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/run"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 // ID is the module's id: its page, its settings key and its folder.
@@ -75,6 +77,7 @@ func (m Module) Start(ctx context.Context, h module.Host) (module.Instance, erro
 	i.steps = h.NewSteps()
 	press := h.Plugins.Press
 	go func() {
+		defer panics.Log()
 		defer close(i.done)
 		err := pad.Run(ctx, pad.Deps{
 			Open:    open,
@@ -101,8 +104,9 @@ func (m Module) Start(ctx context.Context, h module.Host) (module.Instance, erro
 	return i, nil
 }
 
-// setup reads what the loop works from: the game profiles and displaypad/.
-// When the folder does not load, the loop keeps what it had.
+// setup reads what the loop works from: the game profiles and
+// devices/displaypad/. When the folder does not load, the loop keeps what it
+// had.
 func setup(dir string) (*pad.Setup, error) {
 	cfg, err := layout.Load(dir)
 	if err != nil {

@@ -47,14 +47,11 @@ func LoadDevices() (off []string, names map[string]string, err error) {
 // [devices] table is taken out. A settings file that cannot be read is an
 // error and is left alone.
 func SaveDevices(off []string, names map[string]string) error {
-	s, _, err := load()
-	if err != nil {
-		return err
-	}
-	if len(off) == 0 && len(names) == 0 {
-		s.Devices = nil
-	} else {
-		s.Devices = &devicesTable{Off: slices.Clone(off), Names: maps.Clone(names)}
-	}
-	return save(s)
+	return update(func(s *settings) {
+		if len(off) == 0 && len(names) == 0 {
+			s.Devices = nil
+		} else {
+			s.Devices = &devicesTable{Off: slices.Clone(off), Names: maps.Clone(names)}
+		}
+	})
 }

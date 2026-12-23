@@ -14,7 +14,7 @@ exist yet, so for now it lives in the tray menu.
 
 ## Goals
 
-- **Opt-in checking.** A menu item **Check for updates** with a tick, off by
+- **Opt-in checking.** A menu item **Check for updates automatically** with a tick, off by
   default. While ticked, Commander checks when it starts and once a day after
   that.
 - **Check now**: a menu item that checks at once, ticked or not, and says the
@@ -23,8 +23,9 @@ exist yet, so for now it lives in the tray menu.
 - **Ask, never act alone.** When a newer release is found, a balloon says so
   ("Commander v0.1.0-beta.2 is available: click to update") and a menu item
   **Update to v0.1.0-beta.2** appears. Clicking either asks for confirmation in
-  a message box that names both versions and links the release page; only Yes
-  installs.
+  a Windows task dialog that names both versions and the release page, with
+  the buttons **Update** and **Cancel**; only Update installs. Cancel is the
+  default, and Escape and the close box cancel too.
 - **Install**: download `commander-windows-amd64.exe` and `SHA256SUMS.txt` of
   that release, check the file against its checksum, put the new file in place
   of the running one, stop the loop cleanly, start the new one with the same
@@ -90,7 +91,15 @@ The file names below stand for the running executable's real path as
 `commander-windows-amd64.exe`, ...): `<exe>`, `<exe>.new`, `<exe>.old`. The
 downloaded asset's own name is not used on disk.
 
-1. Confirm with the user (message box, Yes/No).
+1. Confirm with the user. The question is a task dialog
+   (`TaskDialogIndirect`, Common Controls 6 from the manifest) titled
+   "Commander": the question sentence is its main instruction, the
+   explanation and the release page are its content (the URL is plain text,
+   not a link), and it has no icon, as the Windows guidelines advise for a
+   question that loses nothing. It comes to the front and stays on top, as
+   the message box did. If the task dialog cannot be shown, Commander logs
+   why and asks in a message box with Yes and No instead, No being the
+   default.
 2. Download `SHA256SUMS.txt`, find the line for
    `commander-windows-amd64.exe`, download the executable to `<exe>.new`
    (same folder, so the renames stay on one volume). Hash while writing; a
@@ -196,7 +205,7 @@ our own Commander and updated itself to the published `v0.1.0-beta.2`.
 | After the restart | Same path, Start with Windows unchanged, keyboard taken over, stored lighting shown on the desktop profile |
 
 Second run, `v0.1.0-beta.2` to `v0.1.0-beta.3` on our own Commander:
-ticking **Check for updates** checked at once and offered the update;
+ticking **Check for updates automatically** checked at once and offered the update;
 **clicking the "available" balloon** opened the confirmation, Yes installed
 it (SHA-256 equal to the release, `.old` removed), and **Check now** then said
 it was up to date.

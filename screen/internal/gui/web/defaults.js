@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 "use strict";
 
-// The KB7 page's Defaults tab: the keyboard defaults (the keyboard as it was
+// The KB7 page's Advanced tab: the keyboard defaults (the keyboard as it was
 // before Commander was used), restoring them, and putting the Commander
 // profiles on the keyboard again. Under those it offers the keyboard's own
 // factory reset, which erases everything and is asked for only after a
@@ -17,18 +17,73 @@
   // keyboard before the tab stops waiting for its outcome.
   var START_MS = 10000;
 
-  var NONE = "Commander saves the default settings the first time it saves to the KB7.";
-  var BUILTIN = "Commander did not see the KB7 before it changed it. The default settings are the factory settings.";
-  var ASK_RESTORE = "Restore the default settings of the KB7? The buttons, names and stored lighting go back to how they were before using Commander. Pictures and backgrounds stay as they are. Commander then stops using the KB7 until you restore your Commander settings.";
-  var ASK_SAVE = "Save the KB7 as it is now as its default settings? The default settings saved before are kept in the configuration folder.";
-  var HAS_PROFILES = "The KB7 has your Commander settings now.";
-  var ASK_RESET = "Factory reset the KB7? Everything stored on the keyboard is erased, also what other software put on it. This cannot be undone. Commander then stops using the KB7 until you restore your Commander settings.";
+  // The texts name the KB7 by the name it has now, through the window's
+  // naming functions (api.names), which create takes.
+  var names = null;
+
+  // the is the KB7's name inside a sentence, The at its start.
+  function the() {
+    return names.inSentence(DEVICE);
+  }
+
+  function The() {
+    return names.atStart(DEVICE);
+  }
+
+  function noneText() {
+    return "Commander saves the default settings the first time it saves to " + the() + ".";
+  }
+
+  function builtinText() {
+    return "Commander did not see " + the() + " before it changed it. The default settings are the factory settings.";
+  }
+
+  // A question in the dialog over the window has its first sentence as the
+  // title and the sentences after it as the body.
+  function askRestore() {
+    return "Restore the default settings of " + the() + "?";
+  }
+
+  function askRestoreMore() {
+    return "The buttons, names and stored lighting go back to how they were before using Commander. Pictures and backgrounds stay as they are. Commander then stops using " + the() + " until you restore your Commander settings.";
+  }
+
+  function askSave() {
+    return "Save " + the() + " as it is now as its default settings?";
+  }
+
+  var ASK_SAVE_MORE = "The default settings saved before are kept in the configuration folder.";
+
+  function hasProfiles() {
+    return The() + " has your Commander settings now.";
+  }
+
+  function resetButton() {
+    return "Factory reset " + the();
+  }
+
+  function askReset() {
+    return "Factory reset " + the() + "?";
+  }
+
+  function askResetMore() {
+    return "Everything stored on " + the() + " is erased, including what other software put on it. This can't be undone. Commander then stops using " + the() + " until you restore your Commander settings.";
+  }
+
   // The line while Commander leaves the keyboard alone: after the defaults
   // were restored, after the keyboard was kept as it is, and after a factory
   // reset.
-  var ON_DEFAULTS = "The KB7 is on its default settings. Commander is not using it.";
-  var NOT_IN_USE = "Commander is not using the KB7.";
-  var ON_FACTORY = "The KB7 is on factory settings. Commander is not using it.";
+  function onDefaults() {
+    return The() + " is on its default settings. Commander is not using it.";
+  }
+
+  function notInUse() {
+    return "Commander is not using " + the() + ".";
+  }
+
+  function onFactory() {
+    return The() + " is on factory settings. Commander is not using it.";
+  }
 
   // Plain functions, no page involved.
 
@@ -49,13 +104,14 @@
     return Number(m[3]) + " " + month + " " + m[1];
   }
 
-  // kindLine says in words what kind of defaults they are.
-  function kindLine(kind) {
+  // kindLine says in words what kind of defaults they are; start: the words
+  // begin the line.
+  function kindLine(kind, start) {
     if (kind === "factory" || kind === "builtin") {
-      return "factory settings";
+      return start ? "Factory settings" : "factory settings";
     }
     if (kind === "found") {
-      return "the KB7 as Commander found it";
+      return (start ? The() : the()) + " as Commander found it";
     }
     return "";
   }
@@ -64,25 +120,24 @@
   // call.
   function savedLine(info) {
     if (!info || typeof info !== "object" || !info.exists) {
-      return NONE;
+      return noneText();
     }
     if (info.kind === "builtin") {
-      return BUILTIN;
+      return builtinText();
     }
     var parts = [];
     var date = dateLine(info.taken);
     if (date) {
       parts.push("Saved " + date);
     }
-    var kind = kindLine(info.kind);
+    var kind = kindLine(info.kind, parts.length === 0);
     if (kind) {
       parts.push(kind);
     }
     if (parts.length === 0) {
-      return "Commander has saved the default settings of the KB7.";
+      return "Commander has saved the default settings of " + the() + ".";
     }
-    var line = parts.join(" \u00b7 ");
-    return line.charAt(0).toUpperCase() + line.slice(1);
+    return parts.join(" \u00b7 ");
   }
 
   // restLine says what is on the keyboard while Commander leaves it alone;
@@ -93,28 +148,16 @@
       return "";
     }
     if (kind === "factory") {
-      return ON_FACTORY;
+      return onFactory();
     }
-    return kind === "asis" ? NOT_IN_USE : ON_DEFAULTS;
-  }
-
-  // refusal is the line for an answer that did not go through, with
-  // Commander's sentence as it is.
-  function refusal(lead, res) {
-    return lead + ": " + (str(res.error) || "Commander did not say why");
-  }
-
-  // capital starts a line of Commander's with a capital letter.
-  function capital(s) {
-    return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+    return kind === "asis" ? notInUse() : onDefaults();
   }
 
   var logic = {
     savedLine: savedLine,
     kindLine: kindLine,
     restLine: restLine,
-    dateLine: dateLine,
-    refusal: refusal
+    dateLine: dateLine
   };
 
   function add(parent) {
@@ -131,7 +174,7 @@
     n.hidden = !text;
   }
 
-  // The Defaults tab. api: call, el, plainError, and state() for the state
+  // The Advanced tab. api: call, el, plainError, and state() for the state
   // as Commander last gave it. refresh reads the defaults again; the page
   // calls it when the tab is selected and after every state event while the
   // tab shows. What Commander is doing on the keyboard is not said here:
@@ -139,11 +182,15 @@
 
   function createDefaults(api) {
     var el = api.el;
+    names = api.names;
+    // capital starts a line of Commander's with a capital letter, by the
+    // window's one rule: a name a user gave stays as typed.
+    var capital = api.capital;
 
     var sd = {
       info: null, // the answer of the defaults call
       loadError: "",
-      asking: "", // the question that shows: "", "restore", "save" or "reset"
+      asked: null, // the button whose question is open in the dialog
       running: "", // the request whose call runs
       error: "", // why the last request did not go through
       // A request Commander took: its outcome comes with the state.
@@ -194,24 +241,6 @@
       return { node: sec, card: card };
     }
 
-    // question makes an inline question: its text, the button that goes on
-    // and the button that keeps things as they are. goClass is the look of
-    // the button that goes on, a plain button when left out.
-    function question(name, goText, keepText, onGo, onKeep, goClass) {
-      var box = el("div", "banner ask");
-      box.setAttribute("role", "group");
-      box.setAttribute("aria-label", name);
-      box.hidden = true;
-      var text = el("p", "");
-      text.setAttribute("role", "alert");
-      var row = el("div", "row");
-      var go = btn(goText, goClass || "btn", onGo);
-      var keep = btn(keepText, "btn", onKeep);
-      add(row, go, keep);
-      add(box, text, row);
-      return { box: box, text: text, go: go, keep: keep };
-    }
-
     // Nodes, made once and kept: a redraw only changes them, so the focus
     // stays where it is.
 
@@ -221,25 +250,21 @@
     problem.hidden = true;
 
     var aboutSec = section("Defaults");
-    var intro = el("p", "pline", "Default settings: the KB7 as it was before using Commander.");
+    var intro = el("p", "pline", "");
     var status = el("p", "pline");
     status.setAttribute("aria-live", "polite");
     add(aboutSec.card, intro, status);
 
     var toRow = el("div", "row sact");
     var toBtn = btn("Restore default settings", "btn", function () {
-      ask("restore");
+      askOver(askRestore(), askRestoreMore(), "Restore default settings", toBtn, function () {
+        request("restoreDefaults", "Could not restore the default settings");
+      });
     });
-    var toHint = el("span", "shint", "Commander stops using the KB7 until you restore your Commander settings.");
+    var toHint = el("span", "shint", "");
     toHint.id = "sd-to-hint";
     toBtn.setAttribute("aria-describedby", "sd-to-hint");
     add(toRow, toBtn, toHint);
-
-    var toAsk = question("Restore default settings", "Restore default settings", "Cancel", function () {
-      request("restoreDefaults", "Could not restore the default settings", toBtn);
-    }, function () {
-      keep(toBtn);
-    });
 
     var rest = el("div", "srest");
     rest.hidden = true;
@@ -247,11 +272,10 @@
     var onRow = el("div", "row sact");
     var onBtn = btn("Restore Commander settings", "btn primary", function () {
       if (!blocked()) {
-        sd.asking = "";
-        request("putProfilesBack", "Could not restore the Commander settings", onBtn);
+        request("putProfilesBack", "Could not restore the Commander settings");
       }
     });
-    var onHint = el("span", "shint", "Restores your buttons, names, lighting and pictures on the KB7.");
+    var onHint = el("span", "shint", "");
     onHint.id = "sd-on-hint";
     onBtn.setAttribute("aria-describedby", "sd-on-hint");
     add(onRow, onBtn, onHint);
@@ -263,39 +287,30 @@
 
     var foot = el("div", "sfoot");
     var pictures = el("p", "pline", "Pictures and backgrounds are not part of the default settings.");
-    var saveBtn = btn("Save the KB7 as it is now as its default settings", "linkbtn", function () {
-      ask("save");
+    var saveBtn = btn("Save as default settings", "linkbtn", function () {
+      askOver(askSave(), saveMore(), "Save as default settings", saveBtn, function () {
+        request("saveDefaultsAgain", "Could not save the default settings");
+      });
     });
     add(foot, pictures, saveBtn);
 
-    var saveAsk = question("Save the KB7 as it is now as its default settings", "Save as default settings", "Cancel", function () {
-      request("saveDefaultsAgain", "Could not save the default settings", saveBtn);
-    }, function () {
-      keep(saveBtn);
-    });
-
     // The factory reset, under everything else: it is the keyboard's own
     // reset and erases more than Commander ever wrote. Its button only
-    // opens the question.
+    // opens the question, whose button that goes on is red.
     var resetSec = section("Factory reset");
-    var resetIntro = el("p", "pline", "Erases everything on the KB7 and restores its factory settings: buttons, names, lighting effects, pictures and backgrounds.");
+    var resetIntro = el("p", "pline", "");
     var resetRow = el("div", "row sact");
-    var resetBtn = btn("Factory reset the KB7", "bsmall danger", function () {
-      ask("reset");
+    var resetBtn = btn("", "bsmall danger", function () {
+      askOver(askReset(), askResetMore(), resetButton(), resetBtn, function () {
+        request("factoryReset", "Could not factory reset " + the(), { confirmed: true });
+      }, true);
     });
     add(resetRow, resetBtn);
     add(resetSec.card, resetIntro, resetRow);
 
-    var resetAsk = question("Factory reset the KB7", "Factory reset", "Cancel", function () {
-      request("factoryReset", "Could not factory reset the KB7", resetBtn);
-    }, function () {
-      keep(resetBtn);
-    }, "btn danger");
-
-    // Each card holds its own buttons, lines and questions, in this order;
-    // the factory reset is the card under the others.
-    add(aboutSec.card, toRow, toAsk.box, rest, failure, foot, saveAsk.box);
-    add(resetSec.card, resetAsk.box);
+    // Each card holds its own buttons and lines, in this order; the factory
+    // reset is the card under the others.
+    add(aboutSec.card, toRow, rest, failure, foot);
     add(node, problem, aboutSec.node, resetSec.node);
 
     // What Commander says now
@@ -384,17 +399,20 @@
 
     function draw() {
       var atRest = flag("rest");
-      var changed = flag("changed");
       var off = blocked();
+      // The lines and buttons that name the KB7, by the name it has now.
+      setText(intro, "Default settings: " + the() + " as it was before using Commander.");
+      setText(toHint, "Commander stops using " + the() + " until you restore your Commander settings.");
+      setText(onHint, "Restores your buttons, names, lighting and pictures on " + the() + ".");
+      setText(resetIntro, "Erases everything on " + the() + " and restores its factory settings: buttons, names, lighting effects, pictures and backgrounds.");
+      setText(resetBtn, resetButton());
       setText(problem, sd.loadError);
       setText(status, sd.info ? savedLine(sd.info) : (sd.loadError ? "" : "Reading the default settings"));
 
-      hold(toBtn, off, false);
-      toAsk.box.hidden = sd.asking !== "restore";
-      setText(toAsk.text, ASK_RESTORE);
+      // A button that opened a question is busy while its request runs, as
+      // the question's own button was.
       var now = active();
-      hold(toAsk.go, off && now !== "restoreDefaults", now === "restoreDefaults");
-      hold(toAsk.keep, !!sd.running, false);
+      hold(toBtn, off && now !== "restoreDefaults", now === "restoreDefaults");
 
       // The button goes away once Commander uses the keyboard again: the
       // focus moves on rather than getting lost.
@@ -407,20 +425,30 @@
 
       setText(failure, sd.error);
 
-      hold(saveBtn, off, false);
-      saveAsk.box.hidden = sd.asking !== "save";
-      // The Commander profiles become the defaults when they are what is on
-      // the keyboard: said only when that is so.
-      var has = !atRest && !changed && !!(sd.info && sd.info.exists);
-      setText(saveAsk.text, ASK_SAVE + (has ? " " + HAS_PROFILES : ""));
-      hold(saveAsk.go, off && now !== "saveDefaultsAgain", now === "saveDefaultsAgain");
-      hold(saveAsk.keep, !!sd.running, false);
+      hold(saveBtn, off && now !== "saveDefaultsAgain", now === "saveDefaultsAgain");
+      hold(resetBtn, off && now !== "factoryReset", now === "factoryReset");
+      followAsk(off);
+    }
 
-      hold(resetBtn, off, false);
-      resetAsk.box.hidden = sd.asking !== "reset";
-      setText(resetAsk.text, ASK_RESET);
-      hold(resetAsk.go, off && now !== "factoryReset", now === "factoryReset");
-      hold(resetAsk.keep, !!sd.running, false);
+    // saveMore is what the question before saving the defaults again says
+    // after it. The Commander profiles become the defaults when they are
+    // what is on the keyboard: said only when that is so.
+    function saveMore() {
+      var has = !flag("rest") && !flag("changed") && !!(sd.info && sd.info.exists);
+      return ASK_SAVE_MORE + (has ? " " + hasProfiles() : "");
+    }
+
+    // followAsk keeps an open question in step with the state, as the box
+    // in the card was: its first button waits while nothing can be asked,
+    // and the question before saving the defaults again is said anew.
+    function followAsk(off) {
+      if (!askDlg || !askDlg.isOpen()) {
+        return;
+      }
+      askDlg.hold(off);
+      if (sd.asked === saveBtn) {
+        askDlg.setMore(saveMore());
+      }
     }
 
     // Reading
@@ -436,7 +464,7 @@
         if (res.ok === false) {
           // Commander has no defaults to tell about.
           sd.info = null;
-          sd.loadError = refusal("Could not read the default settings", res);
+          sd.loadError = api.sentences("Could not read the default settings", str(res.error) || "Commander did not say why");
         } else {
           sd.info = res;
           sd.loadError = "";
@@ -508,34 +536,36 @@
 
     // Asking
 
-    function ask(what) {
+    // askDlg is the dialog over the window that asks the tab's questions,
+    // made the first time one is asked; the cards stay as they are.
+    var askDlg = null;
+
+    // askOver asks text, with more under it, in the dialog over the window.
+    // goText is the button that goes on, onGo what it does, and danger gives
+    // that button the look of an action that destroys. The focus starts on
+    // Cancel and goes back to opener when the dialog closes.
+    function askOver(text, more, goText, opener, onGo, danger) {
       if (blocked()) {
         return;
       }
-      sd.asking = what;
       sd.error = "";
       draw();
-      // The focus goes to the button that changes nothing.
-      var keeps = { restore: toAsk.keep, save: saveAsk.keep, reset: resetAsk.keep };
-      keeps[what].focus();
-    }
-
-    // keep closes a question without doing anything; the focus goes back to
-    // the button that opened it.
-    function keep(opener) {
-      if (sd.running) {
-        return;
+      if (!askDlg) {
+        askDlg = window.CommanderGames.askDialog(el);
+        askDlg.node.addEventListener("close", function () {
+          sd.asked = null;
+        });
       }
-      sd.asking = "";
-      draw();
-      opener.focus();
+      askDlg.open(text, goText, opener, onGo, more, danger);
+      sd.asked = opener;
     }
 
     // request hands a request to Commander. Its answer only says that
     // Commander took it: the work shows in the state, and so does its end.
     // Until the state shows it, nothing else can be asked, so that a request
-    // is not sent twice.
-    function request(name, lead, opener) {
+    // is not sent twice. extra goes with the call's arguments: the factory
+    // reset's confirmed, which only its question's button sets.
+    function request(name, lead, extra) {
       if (blocked()) {
         return;
       }
@@ -546,16 +576,14 @@
       draw();
       var done = function () {
         sd.running = "";
-        if (sd.asking) {
-          sd.asking = "";
-          draw();
-          opener.focus();
-        } else {
-          draw();
-        }
+        draw();
         load();
       };
-      api.call(name, { device: DEVICE }).then(function (res) {
+      var args = { device: DEVICE };
+      Object.keys(extra || {}).forEach(function (k) {
+        args[k] = extra[k];
+      });
+      api.call(name, args).then(function (res) {
         res = res && typeof res === "object" ? res : {};
         if (res.ok) {
           sd.sent = true;
@@ -567,7 +595,7 @@
           sd.staleError = m && m.error !== sd.shown ? m.error : null;
           waitFor(m);
         } else {
-          sd.error = refusal(lead, res);
+          sd.error = api.sentences(lead, str(res.error) || "Commander did not say why");
         }
         done();
       }, function (err) {
@@ -578,7 +606,14 @@
 
     draw();
 
-    return { node: node, refresh: refresh };
+    // leave closes an open question once the tab no longer shows.
+    function leave() {
+      if (askDlg) {
+        askDlg.close();
+      }
+    }
+
+    return { node: node, refresh: refresh, leave: leave };
   }
 
   window.CommanderDefaults = { create: createDefaults, logic: logic };

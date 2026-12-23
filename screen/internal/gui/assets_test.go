@@ -174,9 +174,9 @@ func TestPagesLoadNothingExternal(t *testing.T) {
 				continue
 			}
 			// The name of SVG's namespace, which the picture of the mouse and
-			// the power symbol of the service notice draw in: nothing is loaded
-			// from it.
-			if u == "http://www.w3.org/2000/svg" && (name == "mousepic.js" || name == "service.js") {
+			// the power symbol of the service notice and the sidebar's marks draw
+			// in: nothing is loaded from it.
+			if u == "http://www.w3.org/2000/svg" && (name == "mousepic.js" || name == "service.js" || name == "app.js") {
 				continue
 			}
 			t.Errorf("%s: refers to %q", name, u)
@@ -249,25 +249,22 @@ func TestDefaultsPageCalls(t *testing.T) {
 		`"keepAsIs"`,
 		`"putProfilesBack"`,
 		"window.CommanderDefaults",
-		"The KB7 no longer has your Commander settings.",
+		`return deviceAtStart("kb7") + " no longer has your Commander settings.";`,
 		"Other software changed it, or it was reset.",
 		"Restore Commander settings",
-		"Keep the KB7 as it is",
-		"Saved. It goes to the KB7 when you restore your Commander settings.",
-		`{ id: "defaults", label: "Defaults" }`,
-		// The KB7 item of the sidebar while Commander leaves the keyboard alone.
-		`"on default settings"`,
-		`"on factory settings"`,
-		`"not in use by Commander"`,
+		`return "Keep " + deviceInSentence("kb7") + " as it is";`,
+		`return "Saved. It goes to " + deviceInSentence("kb7") + " when you restore your Commander settings.";`,
+		`{ id: "advanced", label: "Advanced" }`,
+		`"Could not load the Advanced tab."`,
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	// The Defaults tab comes after Profile.
-	profile, defaults := strings.Index(app, `id: "profile"`), strings.Index(app, `id: "defaults"`)
+	// The Advanced tab comes after Profile.
+	profile, defaults := strings.Index(app, `id: "profile"`), strings.Index(app, "    ADVANCED")
 	if profile < 0 || defaults < profile {
-		t.Errorf(`app.js: id: "defaults" at %d, want it after id: "profile" at %d`, defaults, profile)
+		t.Errorf(`app.js: ADVANCED at %d, want it after id: "profile" at %d`, defaults, profile)
 	}
 }
 
@@ -277,7 +274,7 @@ func TestDefaultsPageCalls(t *testing.T) {
 func TestNoticeSaysWhyItIsUp(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
-		`var NOTICE = "The KB7 no longer has your Commander settings.";`,
+		`return deviceAtStart("kb7") + " no longer has your Commander settings.";`,
 		`found: "Other software changed it, or it was reset."`,
 		`unfinished: "Commander's last change to it did not finish."`,
 		"noticeLine(str(kb.changedBy))",
@@ -293,7 +290,7 @@ func TestNoticeSaysWhyItIsUp(t *testing.T) {
 }
 
 // TestRequestsStayBusyUntilTheStateShowsThem keeps the notice and the
-// Defaults tab from sending a request twice: after Commander took one, their
+// Advanced tab from sending a request twice: after Commander took one, their
 // buttons wait for the state to show it, for at most 15 seconds.
 func TestRequestsStayBusyUntilTheStateShowsThem(t *testing.T) {
 	app := page(t, "app.js")
@@ -326,7 +323,7 @@ func TestRequestsStayBusyUntilTheStateShowsThem(t *testing.T) {
 }
 
 // TestErrorsShowWhereTheyBelong keeps an error of other work from showing as
-// the failure of a request: the Defaults tab asks the state whose error it
+// the failure of a request: the Advanced tab asks the state whose error it
 // is, and the notice leaves out an error that was there before the choice.
 func TestErrorsShowWhereTheyBelong(t *testing.T) {
 	js := page(t, "defaults.js")
@@ -350,33 +347,41 @@ func TestErrorsShowWhereTheyBelong(t *testing.T) {
 	}
 }
 
-// TestDefaultsPageTexts keeps the sentences of the Defaults tab as the design
+// TestDefaultsPageTexts keeps the sentences of the Advanced tab as the design
 // has them.
 func TestDefaultsPageTexts(t *testing.T) {
 	js := page(t, "defaults.js")
 	for _, want := range []string{
 		`section("Defaults")`,
-		"Default settings: the KB7 as it was before using Commander.",
+		// The sentences name the KB7 by the name it has now (docs/UI-TEXT.md,
+		// "A device's name in a text"): the() inside a sentence, The() at
+		// its start.
+		`return names.inSentence(DEVICE);`,
+		`return names.atStart(DEVICE);`,
+		`setText(intro, "Default settings: " + the() + " as it was before using Commander.");`,
 		`parts.push("Saved " + date);`,
-		"factory settings",
-		"the KB7 as Commander found it",
-		"Commander did not see the KB7 before it changed it. The default settings are the factory settings.",
-		"Commander saves the default settings the first time it saves to the KB7.",
-		"Commander has saved the default settings of the KB7.",
+		`return start ? "Factory settings" : "factory settings";`,
+		`return (start ? The() : the()) + " as Commander found it";`,
+		`return "Commander did not see " + the() + " before it changed it. The default settings are the factory settings.";`,
+		`return "Commander saves the default settings the first time it saves to " + the() + ".";`,
+		`return "Commander has saved the default settings of " + the() + ".";`,
 		"Reading the default settings",
 		"Restore default settings",
-		"Commander stops using the KB7 until you restore your Commander settings.",
-		"Restore the default settings of the KB7? The buttons, names and stored lighting go back to how they were before using Commander. Pictures and backgrounds stay as they are. Commander then stops using the KB7 until you restore your Commander settings.",
-		`question("Restore default settings", "Restore default settings", "Cancel", function () {`,
-		"The KB7 is on its default settings. Commander is not using it.",
-		"Commander is not using the KB7.",
+		`setText(toHint, "Commander stops using " + the() + " until you restore your Commander settings.");`,
+		`return "Restore the default settings of " + the() + "?";`,
+		`return "The buttons, names and stored lighting go back to how they were before using Commander. Pictures and backgrounds stay as they are. Commander then stops using " + the() + " until you restore your Commander settings.";`,
+		`askOver(askRestore(), askRestoreMore(), "Restore default settings", toBtn, function () {`,
+		`return The() + " is on its default settings. Commander is not using it.";`,
+		`return "Commander is not using " + the() + ".";`,
 		"Restore Commander settings",
-		"Restores your buttons, names, lighting and pictures on the KB7.",
+		`setText(onHint, "Restores your buttons, names, lighting and pictures on " + the() + ".");`,
 		"Pictures and backgrounds are not part of the default settings.",
-		"Save the KB7 as it is now as its default settings",
-		"Save the KB7 as it is now as its default settings? The default settings saved before are kept in the configuration folder.",
-		`"Save as default settings", "Cancel", function () {`,
-		"The KB7 has your Commander settings now.",
+		// The link says what it does; the question names the KB7.
+		`btn("Save as default settings", "linkbtn", function () {`,
+		`return "Save " + the() + " as it is now as its default settings?";`,
+		`"The default settings saved before are kept in the configuration folder."`,
+		`"Save as default settings", saveBtn, function () {`,
+		`return The() + " has your Commander settings now.";`,
 		"Could not restore the default settings",
 		"Could not restore the Commander settings",
 		"Could not save the default settings",
@@ -385,6 +390,58 @@ func TestDefaultsPageTexts(t *testing.T) {
 		if !strings.Contains(js, want) {
 			t.Errorf("defaults.js lacks %q", want)
 		}
+	}
+}
+
+// TestDefaultsRestoreDialog: the question before the KB7's default settings
+// are restored is the ask dialog over the window, not a block in the
+// Defaults card: its first sentence is the title, the sentences after it
+// the body. Nothing is asked of Commander until Restore default settings,
+// and the focus goes back to the tab's button when the dialog closes.
+func TestDefaultsRestoreDialog(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "defaults.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"askOver(askRestore(), askRestoreMore(), \"Restore default settings\", toBtn, function () {\n        request(\"restoreDefaults\", \"Could not restore the default settings\");\n      });",
+		"askDlg = window.CommanderGames.askDialog(el);",
+		"askDlg.open(text, goText, opener, onGo, more",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("defaults.js lacks %s", want)
+		}
+	}
+	for _, gone := range []string{"toAsk", `ask("restore")`} {
+		if strings.Contains(js, gone) {
+			t.Errorf("defaults.js still asks in the Defaults card: %s", gone)
+		}
+	}
+	if got := strings.Count(js, `"restoreDefaults"`); got != 3 {
+		t.Errorf("defaults.js names the restoreDefaults call %d times, want 3: the request from the question and the busy mark of its button", got)
+	}
+}
+
+// TestDefaultsSaveDialog: the question before the KB7 as it is now is saved
+// as its default settings is the ask dialog over the window, not a block
+// under the card's foot: its first sentence is the title, the sentence
+// after it the body, with the sentence that the KB7 has the Commander
+// settings only when that is so. The focus goes back to the link when the
+// dialog closes.
+func TestDefaultsSaveDialog(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "defaults.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"askOver(askSave(), saveMore(), \"Save as default settings\", saveBtn, function () {\n        request(\"saveDefaultsAgain\", \"Could not save the default settings\");\n      });",
+		"var has = !flag(\"rest\") && !flag(\"changed\") && !!(sd.info && sd.info.exists);\n      return ASK_SAVE_MORE + (has ? \" \" + hasProfiles() : \"\");",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("defaults.js lacks %s", want)
+		}
+	}
+	for _, gone := range []string{"saveAsk", `ask("save")`} {
+		if strings.Contains(js, gone) {
+			t.Errorf("defaults.js still asks under the card's foot: %s", gone)
+		}
+	}
+	if got := strings.Count(js, `"saveDefaultsAgain"`); got != 3 {
+		t.Errorf("defaults.js names the saveDefaultsAgain call %d times, want 3: the request from the question and the busy mark of its link", got)
 	}
 }
 
@@ -507,26 +564,39 @@ func TestScrollBars(t *testing.T) {
 	}
 }
 
-// TestSidebarSubLineWraps keeps the line beside a sidebar item whole: it
-// goes under the name when it does not fit, and is never cut.
-func TestSidebarSubLineWraps(t *testing.T) {
+// TestSidebarRowsAreOneLine keeps every row of the sidebar on one line and
+// the sidebar's width its own: a name or a word that does not fit is cut
+// with an ellipsis (its title has it whole), and no text makes the sidebar
+// wider.
+func TestSidebarRowsAreOneLine(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
-	item := regexp.MustCompile(`(?s)\n\.nav-item \{.*?\}`).FindString(css)
-	if !strings.Contains(item, "flex-wrap: wrap;") {
-		t.Errorf(".nav-item %q does not wrap", item)
-	}
-	sub := regexp.MustCompile(`(?s)\n\.nav-item \.sub \{.*?\}`).FindString(css)
-	for _, bad := range []string{"nowrap", "ellipsis", "55%"} {
-		if strings.Contains(sub, bad) {
-			t.Errorf(".nav-item .sub %q still has %s", sub, bad)
+	side := regexp.MustCompile(`(?s)\n\.side \{.*?\}`).FindString(css)
+	for _, want := range []string{"flex: 0 0 var(--side-w, 232px);", "min-width: 0;"} {
+		if !strings.Contains(side, want) {
+			t.Errorf(".side %q lacks %s", side, want)
 		}
 	}
-	if !strings.Contains(sub, "white-space: normal;") {
-		t.Errorf(".nav-item .sub %q does not wrap", sub)
+	item := regexp.MustCompile(`(?s)\n\.nav-item \{.*?\}`).FindString(css)
+	if strings.Contains(item, "flex-wrap: wrap;") {
+		t.Errorf(".nav-item %q still wraps", item)
+	}
+	for _, rule := range []string{`\.nav-item \.label`, `\.nav-item \.sub`, `\.runstate #status`} {
+		r := regexp.MustCompile(`(?s)\n` + rule + ` \{.*?\}`).FindString(css)
+		for _, want := range []string{"overflow: hidden;", "text-overflow: ellipsis;", "white-space: nowrap;"} {
+			if !strings.Contains(r, want) {
+				t.Errorf("%s %q lacks %s", rule, r, want)
+			}
+		}
+	}
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{"l.title = label;", "s.title = sub;", "statusText.title = text;"} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
 	}
 }
 
-// TestDefaultsHintHasRoom keeps the hint beside a button of the Defaults tab
+// TestDefaultsHintHasRoom keeps the hint beside a button of the Advanced tab
 // on a comfortable measure instead of the narrow rest of the text column.
 func TestDefaultsHintHasRoom(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
@@ -540,11 +610,108 @@ func TestDefaultsHintHasRoom(t *testing.T) {
 	// its whole width: no rule narrows them to a column of their own.
 	for _, bad := range []string{".sedit > *,", ".srest > * {"} {
 		if strings.Contains(css, bad) {
-			t.Errorf("app.css keeps the button rows of the Defaults tab in the text column: %s", bad)
+			t.Errorf("app.css keeps the button rows of the Advanced tab in the text column: %s", bad)
 		}
 	}
 }
 
+// TestDangerButtonTextColor pins red text, used by the buttons that destroy:
+// the dark theme keeps the error color, and both light blocks (Windows light
+// and the chosen light theme) give the same, slightly darker red.
+func TestDangerButtonTextColor(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	decl := regexp.MustCompile(`--bad-text: ([^;]+);`).FindAllStringSubmatch(css, -1)
+	if len(decl) != 3 {
+		t.Fatalf("app.css defines --bad-text %d times, want 3 (dark, and two light blocks)", len(decl))
+	}
+	if decl[0][1] != "var(--bad)" {
+		t.Errorf("dark --bad-text = %q, want var(--bad)", decl[0][1])
+	}
+	if decl[1][1] != decl[2][1] || !strings.HasPrefix(decl[1][1], "#") {
+		t.Errorf("light --bad-text differs between the two light blocks: %q and %q", decl[1][1], decl[2][1])
+	}
+	for _, want := range []string{
+		".btn.danger { --ink-rest: var(--bad-text); }",
+		"  color: var(--bad-text);\n  font-size: var(--t-note);",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+}
+
+// TestErrorTextIsRedText gives red error text the red of the buttons that
+// destroy, which reaches 4.5:1 in the light theme too. Dots, borders, marks
+// and fills keep the error color.
+func TestErrorTextIsRedText(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		".note.error { color: var(--bad-text); }",
+		".bbar-text.error { color: var(--bad-text); }",
+		".bcard .note.error { color: var(--bad-text); }",
+		".llayer.flagged .llayer-state { color: var(--bad-text); }",
+		".mpservice > .pline.error { color: var(--bad-text); }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+	// The only text left in --bad is the large mark on a broken button place.
+	text := regexp.MustCompile(`(?m)^.*[{;\s]color: var\(--bad\);.*$`).FindAllString(css, -1)
+	if len(text) != 1 || !strings.HasPrefix(text[0], ".bplace.broken .bmark {") {
+		t.Errorf("app.css colors text with --bad in %q, want only the mark of a broken place", text)
+	}
+	for _, want := range []string{
+		".dot.bad {\n  background: var(--bad);",
+		".bplace.flagged {\n  --edge-rest: var(--bad);\n  --edge-hover: var(--bad);\n}",
+		".lpart.flagged,\n.lstate-item.flagged {\n  --edge-rest: var(--bad);\n  --edge-hover: var(--bad);\n}",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+}
+
+// TestSmallButtonBorder keeps the small button's border at 3:1 at rest, in
+// the muted text color, with hover in the text color so that it still
+// differs from rest. A disabled one does not change on hover, and the small
+// red text button keeps its transparent border.
+func TestSmallButtonBorder(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	rule := regexp.MustCompile(`(?s)\n\.bsmall \{.*?\}`).FindString(css)
+	if !strings.Contains(rule, "border: 1px solid var(--text-muted);") {
+		t.Errorf(".bsmall %q does not draw its border in --text-muted", rule)
+	}
+	for _, want := range []string{
+		".bsmall:hover { border-color: var(--text); }",
+		`.bsmall[aria-disabled="true"]:hover { border-color: var(--text-muted); }`,
+		"  border-color: transparent;\n  background: none;\n  color: var(--bad-text);",
+		".bsmall.danger:hover { border-color: transparent; color: var(--text); }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+}
+
+// TestDangerButtonHover keeps the hover of the red answer button readable:
+// the fill turns red and the text takes the page's color, never red text on
+// the generic gray hover fill; pressed, the red is one step darker. A
+// disabled or busy button keeps its look, and the small red text button
+// keeps its own hover unchanged.
+func TestDangerButtonHover(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		".btn.danger:not(:disabled, [aria-disabled=\"true\"], [aria-busy=\"true\"]):hover {\n  --edge: var(--bad-text);\n  --fill: var(--bad-text);\n  color: var(--bg);\n}",
+		".btn.danger:not(:disabled, [aria-disabled=\"true\"], [aria-busy=\"true\"]):active {\n  --edge: var(--fill);\n  --fill: color-mix(in srgb, var(--bad-text), var(--accent-ink) var(--step-hover));\n  color: var(--bg);\n}",
+		".bsmall.danger:hover { border-color: transparent; color: var(--text); }",
+		`.bsmall.danger[aria-disabled="true"]:hover { border-color: transparent; color: var(--bad-text); }`,
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+}
 func TestPagesUseNoUnsafeDOM(t *testing.T) {
 	for _, name := range []string{"app.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "mouse.js"} {
 		js := page(t, name)
@@ -564,12 +731,15 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 	js := page(t, "defaults.js")
 	for _, want := range []string{
 		`section("Factory reset")`,
-		"Erases everything on the KB7 and restores its factory settings: buttons, names, lighting effects, pictures and backgrounds.",
-		`btn("Factory reset the KB7", "bsmall danger", function () {`,
-		"Factory reset the KB7? Everything stored on the keyboard is erased, also what other software put on it. This cannot be undone. Commander then stops using the KB7 until you restore your Commander settings.",
-		`question("Factory reset the KB7", "Factory reset", "Cancel", function () {`,
-		"The KB7 is on factory settings. Commander is not using it.",
-		`request("factoryReset", "Could not factory reset the KB7", resetBtn);`,
+		`setText(resetIntro, "Erases everything on " + the() + " and restores its factory settings: buttons, names, lighting effects, pictures and backgrounds.");`,
+		`return "Factory reset " + the();`,
+		`btn("", "bsmall danger", function () {`,
+		`setText(resetBtn, resetButton());`,
+		`return "Factory reset " + the() + "?";`,
+		`return "Everything stored on " + the() + " is erased, including what other software put on it. This can't be undone. Commander then stops using " + the() + " until you restore your Commander settings.";`,
+		`askOver(askReset(), askResetMore(), resetButton(), resetBtn, function () {`,
+		`return The() + " is on factory settings. Commander is not using it.";`,
+		`request("factoryReset", "Could not factory reset " + the(), { confirmed: true });`,
 		// The rest after a reset has a line of its own.
 		`if (kind === "factory") {`,
 	} {
@@ -580,19 +750,12 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 	// The call is made in one place only, from the question: the button of
 	// the section opens the question and asks Commander for nothing.
 	if got := strings.Count(js, `"factoryReset"`); got != 3 {
-		t.Errorf("defaults.js names the factoryReset call %d times, want 3: the request and its two busy marks", got)
-	}
-	if !strings.Contains(js, `ask("reset");`) {
-		t.Errorf("defaults.js: the Factory reset button does not open its question")
-	}
-	// The focus goes to the button that keeps things as they are.
-	if !strings.Contains(js, "reset: resetAsk.keep") {
-		t.Errorf("defaults.js does not put the focus on Cancel")
+		t.Errorf("defaults.js names the factoryReset call %d times, want 3: the request from the question and the busy mark of its button", got)
 	}
 	// The section comes under everything else on the tab.
 	for _, want := range []string{
-		"failure, foot, saveAsk.box);",
-		"add(resetSec.card, resetAsk.box);",
+		"failure, foot);",
+		"add(resetSec.card, resetIntro, resetRow);",
 		"add(node, problem, aboutSec.node, resetSec.node);",
 	} {
 		if !strings.Contains(js, want) {
@@ -600,28 +763,67 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 		}
 	}
 	// The button is held while Commander is busy, like the others, and the
-	// guard against asking twice covers it: every request goes through
-	// request(), which refuses while blocked.
+	// guard against asking twice covers it: the question is not opened
+	// while blocked, and every request goes through request(), which
+	// refuses while blocked.
+	lf := strings.ReplaceAll(js, "\r\n", "\n")
 	for _, want := range []string{
-		"hold(resetBtn, off, false);",
-		`hold(resetAsk.go, off && now !== "factoryReset", now === "factoryReset");`,
-		"hold(resetAsk.keep, !!sd.running, false);",
-		`resetAsk.box.hidden = sd.asking !== "reset";`,
+		`hold(resetBtn, off && now !== "factoryReset", now === "factoryReset");`,
+		"function askOver(text, more, goText, opener, onGo, danger) {\n      if (blocked()) {",
+		"function request(name, lead, extra) {\n      if (blocked()) {",
 	} {
-		if !strings.Contains(js, want) {
+		if !strings.Contains(lf, want) {
 			t.Errorf("defaults.js lacks %q", want)
 		}
 	}
 }
 
-// TestDefaultsPageKeepsItsOtherTexts keeps the foot note of the Defaults tab
+// TestFactoryResetDialog: the question before the factory reset is the ask
+// dialog over the window, not a block in the Factory reset card: its first
+// sentence is the title, the sentences after it the body, and its button
+// that goes on is red as Delete in the delete dialog. The focus starts on
+// Cancel and goes back to the card's button when the dialog closes.
+func TestFactoryResetDialog(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "defaults.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"askOver(askReset(), askResetMore(), resetButton(), resetBtn, function () {\n        request(\"factoryReset\", \"Could not factory reset \" + the(), { confirmed: true });\n      }, true);",
+		"askDlg.open(text, goText, opener, onGo, more, danger);",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("defaults.js lacks %s", want)
+		}
+	}
+	for _, gone := range []string{"resetAsk", "sd.asking", "function question(", "function keep(", `"banner ask"`} {
+		if strings.Contains(js, gone) {
+			t.Errorf("defaults.js still asks in a card: %s", gone)
+		}
+	}
+	games := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"function open(text, goText, back, onGo, more, danger) {",
+		`goBtn.className = danger ? "btn danger" : "btn primary";`,
+		`var delBtn = el("button", "btn danger", "Delete");`,
+	} {
+		if !strings.Contains(games, want) {
+			t.Errorf("games.js lacks %s", want)
+		}
+	}
+	css := page(t, "app.css")
+	for _, gone := range []string{".sedit .banner.ask", ".sedit .card > .banner"} {
+		if strings.Contains(css, gone) {
+			t.Errorf("app.css still styles the questions in the Defaults cards: %s", gone)
+		}
+	}
+}
+
+// TestDefaultsPageKeepsItsOtherTexts keeps the foot note of the Advanced tab
 // as it was before the factory reset was added under it.
 func TestDefaultsPageKeepsItsOtherTexts(t *testing.T) {
 	js := page(t, "defaults.js")
 	for _, want := range []string{
 		`el("p", "pline", "Pictures and backgrounds are not part of the default settings.")`,
-		`btn("Save the KB7 as it is now as its default settings", "linkbtn", function () {`,
-		`return kind === "asis" ? NOT_IN_USE : ON_DEFAULTS;`,
+		`btn("Save as default settings", "linkbtn", function () {`,
+		`return kind === "asis" ? notInUse() : onDefaults();`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("defaults.js lacks %q", want)
@@ -686,10 +888,12 @@ func TestProgressBarIsOnePiece(t *testing.T) {
 func TestWorkDialogTexts(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
-		`var WORK_TITLE = "Working on the KB7";`,
+		`return "Working on " + deviceInSentence(id);`,
+		`var title = workTitleText(mouse ? app.mouseWork : "kb7");`,
 		`var WORK_IDLE = "One moment";`,
 		`var WORK_NOTE = "Keep the keyboard plugged in. This closes by itself when it is done.";`,
-		`var WORK_SILENT = "Commander did not report back. Check the tray icon.";`,
+		`var WORK_SILENT = "Commander isn't responding.";`,
+		`return id ? WORK_SILENT + " It was working on " + deviceInSentence(id) + "." : WORK_SILENT;`,
 		// The line with the bar is the one Commander sends, unchanged.
 		"var label = p ? p.text : str(idle);",
 	} {
@@ -697,9 +901,15 @@ func TestWorkDialogTexts(t *testing.T) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	for _, text := range []string{"Working on the KB7", "One moment", "Keep the keyboard plugged in. This closes by itself when it is done.", "Commander did not report back. Check the tray icon."} {
+	for _, text := range []string{"Working on ", "One moment", "Keep the keyboard plugged in. This closes by itself when it is done.", "Commander isn't responding.", " It was working on "} {
 		if got := strings.Count(app, text); got != 1 {
 			t.Errorf("app.js has %q %d times, want 1", text, got)
+		}
+	}
+	// The sentence before it is gone from every page.
+	for _, name := range textPages {
+		if strings.Contains(page(t, name), "did not report back") {
+			t.Errorf("%s still says Commander did not report back", name)
 		}
 	}
 }
@@ -752,23 +962,24 @@ func TestWorkDialogHoldsTheWindow(t *testing.T) {
 // TestWorkDialogFollowsTheState keeps the dialog from blinking and from
 // holding the window for ever: it shows once the work has lasted a moment,
 // stays long enough to be seen, goes when the connection to Commander is
-// lost, and gives up when no state arrives for three minutes.
+// lost, and asks Commander when nothing of it arrives for 20 s.
 func TestWorkDialogFollowsTheState(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
 		"var WORK_SHOW_MS = 150;",
 		"var WORK_MIN_MS = 400;",
-		"var WORK_SILENT_MS = 180000;",
+		"var WORK_SILENT_MS = 20000;",
+		"var WORK_ALIVE_MS = 5000;",
 		"return (working() || reloading() || mouseWorking()) && !work.gaveUp && !app.lost;",
 		"}, WORK_SHOW_MS);",
 		"var left = WORK_MIN_MS - (Date.now() - work.shownAt);",
-		"}, WORK_SILENT_MS);",
-		"app.workSilent = WORK_SILENT;",
+		"waitSilence(WORK_SILENT_MS);",
+		"app.workSilent = workSilentText(workDevice());",
 		// A call that fails because the connection is gone lets go of it.
 		"if (lostConnection(m.error)) {\n        app.lost = true;\n        syncWork();\n      }",
 		`"bridge: connection closed"`,
-		// Every state, also one that only tells how far the work is.
-		"heardState();",
+		// Every event, also a state that only tells how far the work is.
+		"      heard();\n      if (m.event === \"state\"",
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
@@ -799,25 +1010,21 @@ func TestWorkDialogWhileReloading(t *testing.T) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	if got := strings.Count(app, "reloading()"); got != 2 {
-		t.Errorf("app.js has reloading() %d times, want 2: its definition and the dialog", got)
+	if got := strings.Count(app, "reloading()"); got != 3 {
+		t.Errorf("app.js has reloading() %d times, want 3: its definition, the dialog and workDevice", got)
 	}
 }
 
 // TestSidebarListsTheMouse keeps the G703 in the sidebar under the KB7, from
-// the devices of the state, with the KB7's item as it was. The G703 is a
-// device module: its name and its line ("connected" or "not connected",
-// which control pins, as it pins its place after the KB7) come with the
-// state, and the sidebar draws it as every module.
+// the devices of the state. The G703 is a device module: its name and whether
+// it is connected come with the state (control pins its place after the
+// KB7), and the sidebar draws it as every module.
 func TestSidebarListsTheMouse(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
-		`kids.push(navItem(str(d.id), str(d.name), str(d.status), str(d.tone)));`,
+		`kids.push(deviceRow(str(d.id), deviceName(str(d.id)), moduleMark(d)));`,
 		"app.state.devices",
-		`navItem("kb7", "KB7", restSub(str(kb.restKind)), "")`,
-		`navItem("kb7", "KB7", "connected", "ok")`,
-		`navItem("kb7", "KB7", capital(str(st.status)) || "Error", "bad")`,
-		`navItem("kb7", "KB7", capital(str(st.status)) || "Not connected", "warm")`,
+		`kids.push(deviceRow("kb7", deviceName("kb7"), kb7Mark()));`,
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
@@ -825,7 +1032,7 @@ func TestSidebarListsTheMouse(t *testing.T) {
 	}
 	// The mouse comes after the KB7, and the sidebar no longer makes its
 	// item by hand.
-	if strings.Index(app, `kids.push(navItem(str(d.id)`) < strings.Index(app, `navItem("kb7", "KB7", "connected", "ok")`) {
+	if strings.Index(app, `kids.push(deviceRow(str(d.id)`) < strings.Index(app, `kids.push(deviceRow("kb7"`) {
 		t.Errorf("app.js lists the G703 before the KB7")
 	}
 	if strings.Contains(app, `navItem("g703"`) {
@@ -841,11 +1048,10 @@ func TestMousePageIsRouted(t *testing.T) {
 	for _, want := range []string{
 		`page === "g703"`,
 		"window.CommanderMouse.create(",
-		`"Could not load the G703 page."`,
+		`"Could not load " + deviceInSentence("g703") + " page."`,
 		// The mouse's name: the one given to it, else the product's.
-		`return (m && str(m.name)) || "G703";`,
-		"label: mouseName()",
-		`var out = head(mouseName(), mousePg ? mousePg.lead() : "");`,
+		`label: deviceName("g703")`,
+		`var out = head(deviceName("g703"), mousePg ? mousePg.lead() : "");`,
 		"mousePg.stopRecording()",
 		"mousePg.refresh()",
 		"setWork: setMouseWork",
@@ -890,16 +1096,15 @@ func TestTabBarHelper(t *testing.T) {
 func TestWorkDialogKnowsTheMouse(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		`var WORK_TITLE_MOUSE = "Working on the G703";`,
 		`var WORK_NOTE_MOUSE = "Keep the mouse switched on. This closes by itself when it is done.";`,
 		"return (working() || reloading() || mouseWorking()) && !work.gaveUp && !app.lost;",
-		"function setMouseWork(on) {",
+		"function setMouseWork(on, id) {",
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	for _, text := range []string{"Working on the G703", "Keep the mouse switched on. This closes by itself when it is done."} {
+	for _, text := range []string{"Keep the mouse switched on. This closes by itself when it is done."} {
 		if got := strings.Count(app, text); got != 1 {
 			t.Errorf("app.js has %q %d times, want 1", text, got)
 		}
@@ -912,7 +1117,7 @@ func TestWorkDialogKnowsTheMouse(t *testing.T) {
 	if got := strings.Count(box, `el("button"`); got != 2 {
 		t.Errorf("the work dialog has %d buttons, want Try again and Close only", got)
 	}
-	if !strings.Contains(box, "WORK_TITLE_MOUSE") || !strings.Contains(box, "WORK_NOTE_MOUSE") {
+	if !strings.Contains(box, `workTitleText(mouse ? app.mouseWork : "kb7")`) || !strings.Contains(box, "WORK_NOTE_MOUSE") {
 		t.Errorf("the work dialog does not use the mouse's texts")
 	}
 }
@@ -928,7 +1133,7 @@ func TestMousePageCalls(t *testing.T) {
 		`device: "g703"`,
 		"window.CommanderMouse",
 		"oneChord: true",
-		"api.setWork(true)",
+		"api.setWork(true, DEVICE)",
 		"api.setWork(false)",
 		"api.tabBar(",
 	} {
@@ -959,6 +1164,20 @@ func literals(t *testing.T, name, text string) int {
 	return n
 }
 
+// onceIn checks that the source of the page name holds each of want once:
+// a text that names a device is made where it shows, from its parts and
+// the name the device has now (docs/UI-TEXT.md, "A device's name in a
+// text"), so the source line that makes it is what is pinned.
+func onceIn(t *testing.T, name string, want ...string) {
+	t.Helper()
+	js := page(t, name)
+	for _, w := range want {
+		if got := strings.Count(js, w); got != 1 {
+			t.Errorf("%s has %s %d times, want 1", name, w, got)
+		}
+	}
+}
+
 // TestMousePageTexts keeps the texts of the G703's page as decided in
 // docs/design/g703.md (decision 18), each written once.
 func TestMousePageTexts(t *testing.T) {
@@ -974,43 +1193,58 @@ func TestMousePageTexts(t *testing.T) {
 		}
 	}
 	for _, text := range []string{
-		"Buttons", "Lighting", "Pointer", "Defaults",
+		"Buttons", "Lighting", "Sensitivity", "Defaults",
 		"Left click", "Right click", "Wheel click", "Back", "Forward", "DPI button",
 		"Mouse button", "Key", "DPI function", "Nothing",
 		"DPI up", "DPI down", "Cycle DPI",
 		"Record", "Stop", "Press the key or combination",
 		"Choose one key, with Ctrl, Shift, Alt or Win if you like.",
-		"This key cannot be stored in the mouse.",
-		"Set in other software",
+		"Set outside Commander",
 		"DPI levels", "Default DPI", "Report rate",
-		"Saved to the G703. It works without Commander, also on another computer.",
-		"G HUB is running and controls the G703. Close G HUB to change the G703 here.",
-		"G703 not connected. Switch it on, or plug in its receiver.",
-		"Default settings: the G703 as it was before using Commander.",
 		"Restore default settings",
-		"Cancel",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {
 			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
 		}
 	}
+	// The sentences that name the mouse: the() inside a sentence, The() at
+	// its start.
+	onceIn(t, "mouse.js",
+		"return names.inSentence(DEVICE);",
+		"return names.atStart(DEVICE);",
+		`return "This key can't be stored in " + the() + ".";`,
+		`return "Saved to " + the() + ". It works without Commander, on any PC.";`,
+		`return "G HUB is running and controls " + the() + ". Close G HUB to use " + the() + " here.";`,
+		`return names.bare(DEVICE) + " not connected. Switch it on, or plug in its receiver.";`,
+		`return "Default settings: " + the() + " as it was before using Commander.";`,
+	)
 }
 
 // TestMousePageOtherTexts keeps the sentences of the G703's page for what
 // goes wrong and for the default settings.
 func TestMousePageOtherTexts(t *testing.T) {
-	for _, text := range []string{
-		"Could not read the profile in the G703. Restore the default settings to use it here.",
-		"The G703 was changed outside Commander since you opened it. Its current settings are shown.",
-		"Could not save. The G703 did not accept the changes. Nothing has been changed.",
-		"Commander saves the default settings the first time it saves to the G703.",
-		"Restore the default settings of the G703? The buttons, lighting and pointer settings go back to how they were before using Commander.",
-		"The G703 has been restored to its default settings.",
-	} {
-		if got := literals(t, "mouse.js", text); got != 1 {
-			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
-		}
+	if got := literals(t, "mouse.js", "The buttons, lighting and pointer settings go back to how they were before using Commander."); got != 1 {
+		t.Errorf("mouse.js has the question's body %d times, want 1", got)
 	}
+	onceIn(t, "mouse.js",
+		`return "Could not read the profile in " + the() + ". Restore the default settings to use it here.";`,
+		`return The() + " was changed outside Commander since you opened it. Its current settings are shown.";`,
+		`return "Could not save. " + The() + " did not accept the changes. Nothing has been changed.";`,
+		`return "Commander saves the default settings the first time it saves to " + the() + ".";`,
+		// The causes Commander names for a save or a restore that failed
+		// (control.mouseRefusals and restoreRefusals say the same).
+		`return "Could not save. Commander can't store " + names.possessive(DEVICE) + " default settings. Nothing has been changed.";`,
+		`return "The changes are saved on " + the() + ", but " + the() + " isn't using them.";`,
+		`return "The default settings are saved on " + the() + ", but " + the() + " isn't using them.";`,
+		`return "Could not restore the default settings. Commander can't read " + names.possessive(DEVICE) + " saved default settings.";`,
+		// refusalLine, by the codes of control.refusalCode.
+		`case "defaultsNotSaved":`, `return defaultsNotSaved();`,
+		`case "defaultsUnreadable":`, `return defaultsUnreadable();`,
+		`case "notLoaded":`, `return lead === LEAD_RESTORE ? restoreNotLoaded() : notLoaded();`,
+		`return "Restore the default settings of " + the() + "?";`,
+		`return The() + " has been restored to its default settings.";`,
+		`return "Could not read " + the();`,
+	)
 	js := page(t, "mouse.js")
 	// "Saved 30 Nov 2026"
 	for _, want := range []string{`"Saved " + `, `"Nov"`} {
@@ -1024,6 +1258,35 @@ func TestMousePageOtherTexts(t *testing.T) {
 			if strings.Contains(lit, bad) {
 				t.Errorf("mouse.js: %q holds %q", lit, bad)
 			}
+		}
+	}
+}
+
+// TestMouseRestoreDialog: the question before the G703's default settings
+// are restored is the ask dialog over the window, not a block in the
+// Defaults card: its first sentence is the title, the one after it the
+// body. Nothing is restored until Restore default settings, the question
+// goes when the mouse can no longer be restored, its first button waits
+// while Commander writes to the mouse, and the focus goes back to the
+// button when the dialog closes, also after a redraw.
+func TestMouseRestoreDialog(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
+	for _, want := range []string{
+		`return "Restore the default settings of " + the() + "?";`,
+		`var ASK_MORE = "The buttons, lighting and pointer settings go back to how they were before using Commander.";`,
+		"if (!off) {\n          askRestore(go);\n        }",
+		"askDlg = window.CommanderGames.askDialog(el);",
+		"askDlg.node.addEventListener(\"close\", function () {\n          focusKey(\"mp:restore\");\n        });",
+		"askDlg.open(askText(), RESTORE, back, function () {\n        restore();\n      }, ASK_MORE);",
+		"if (!pg.info || !found() || ghub() || pg.tab !== advanced.id) {\n        askDlg.close();\n        return;\n      }\n      askDlg.hold(writing());",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("mouse.js lacks %s", want)
+		}
+	}
+	for _, gone := range []string{"pg.asking", "mp:ask:", `"banner ask"`, "CANCEL"} {
+		if strings.Contains(js, gone) {
+			t.Errorf("mouse.js still asks in the Defaults card: %s", gone)
 		}
 	}
 }
@@ -1064,7 +1327,7 @@ func TestMousePageHoldsNoDeviceCode(t *testing.T) {
 }
 
 // TestMouseLightingTab keeps the G703's Lighting tab as designed in
-// docs/design/g703-lighting.md: between Buttons and Pointer, its texts as
+// docs/design/g703-lighting.md: between Buttons and Sensitivity, its texts as
 // approved and each written once, Breathing included since its write test
 // on our mouse.
 func TestMouseLightingTab(t *testing.T) {
@@ -1078,8 +1341,8 @@ func TestMouseLightingTab(t *testing.T) {
 	for _, m := range ids {
 		got = append(got, m[1])
 	}
-	if strings.Join(got, " ") != "buttons lighting pointer defaults" {
-		t.Errorf("tabs %v, want buttons lighting pointer defaults", got)
+	if strings.Join(got, " ") != "buttons lighting pointer" {
+		t.Errorf("tabs %v, want buttons lighting pointer", got)
 	}
 	for _, text := range []string{
 		"Logo", "Scroll wheel",
@@ -1087,12 +1350,12 @@ func TestMouseLightingTab(t *testing.T) {
 		"Color", "Speed", "Slow", "Fast", "Brightness",
 		"Same as the logo",
 		"One cycle every second", "One breath every second",
-		"While Windows Dynamic Lighting is on, it controls the lighting of the G703 instead. It is in the Windows settings under Personalization.",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {
 			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
 		}
 	}
+	onceIn(t, "mouse.js", `return "While Windows Dynamic Lighting is on, it controls the lighting of " + the() + " instead. It is in the Windows settings under Personalization.";`)
 	// "One cycle every 8 seconds", "One cycle every second", "One breath
 	// every 4 seconds", "One breath every second" and "80 %".
 	for _, want := range []string{`"One cycle every " + s + " seconds"`, `"One breath every " + s + " seconds"`, `n + " %"`} {
@@ -1112,23 +1375,23 @@ func TestMouseLightingTab(t *testing.T) {
 // TestMouseLightingWhileStill keeps the two parts of the G703's Lighting tab
 // as approved in docs/design/g703-lighting.md ("The lighting right after a
 // save, and while lying still"): In use over the zones, then While lying
-// still with its explanation, the choices Dimmed, Lighting of its own and
+// still with its explanation, the choices Dimmed, Separate lighting and
 // Off, Dimmed with a brightness of 1 to 100, and a lighting of its own with
 // the zones of the first part and "Same as the logo".
 func TestMouseLightingWhileStill(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	for _, text := range []string{
 		"In use", "While lying still",
-		"When the G703 lies still, it switches to this lighting. When you move it, the lighting in use comes back. The G703 keeps the times itself, so they also work without Commander.",
-		"Dimmed", "Lighting of its own",
+		"Dimmed", "Separate lighting",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {
 			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
 		}
 	}
+	onceIn(t, "mouse.js", `return "When " + the() + " lies still, it switches to this lighting. When you move it, the lighting in use comes back. " + The() + " keeps the times itself, so they also work without Commander.";`)
 	for _, want := range []string{
 		`{ kind: "dimmed", label: "Dimmed" }`,
-		`{ kind: "own", label: "Lighting of its own" }`,
+		`{ kind: "own", label: "Separate lighting" }`,
 		`{ kind: "off", label: EFFECTS[0].label }`,
 		`slider("mp:still:dim", lab.id, 1, 100, st.brightness,`,
 		`return sameLighting(a.lighting, b.lighting) && sameStill(a.still, b.still);`,
@@ -1201,7 +1464,7 @@ func TestMouseIdleTimes(t *testing.T) {
 		t.Errorf("mouse.js has the text %q %d times, want 1", "Idle times", got)
 	}
 	fn := regexp.MustCompile(`(?s)\n    function idleCard\(\) \{\n.*?\n    \}\n`).FindString(js)
-	h, i, n := strings.Index(fn, `card("mpidle", IDLE_HEAD)`), strings.Index(fn, `idleChoices(`), strings.Index(fn, `ctl.appendChild(el("p", "note", STILL_NOTE));`)
+	h, i, n := strings.Index(fn, `card("mpidle", IDLE_HEAD)`), strings.Index(fn, `idleChoices(`), strings.Index(fn, `ctl.appendChild(el("p", "note", stillNote()));`)
 	if h < 0 || i < h || n < i {
 		t.Errorf("idleCard is not the heading, the two times, then their explanation")
 	}
@@ -1220,7 +1483,8 @@ func TestMouseIdleTimes(t *testing.T) {
 
 // TestMouseServiceNotice keeps the G703's page on the notice every device
 // shares (service.js, TestServiceNoticeForm): the page makes it with its
-// device and puts it on top of the Lighting tab, above the tools. A switch
+// device and puts it on top of the Lighting tab, above the tools, and its
+// card on the Advanced tab, under the defaults. A switch
 // writes no line into the page's status line, and the page holds no text
 // and no call about the service of its own.
 func TestMouseServiceNotice(t *testing.T) {
@@ -1228,6 +1492,10 @@ func TestMouseServiceNotice(t *testing.T) {
 	inOrder(t, "mouse.js", js, []string{
 		`var notice = window.CommanderService ? window.CommanderService.create(api, {`,
 		`device: DEVICE,`,
+		`var advanced = api.advancedTab(DEVICE, notice, function () {`,
+		`return [defaultsCard()];`,
+		`if (pg.tab === advanced.id) {`,
+		`parts = [advanced.node()];`,
 	})
 	inOrder(t, "lightingTab", fnBody(t, js, "mouse.js", "lightingTab", ""), []string{
 		`var box = notice ? notice.node() : null;`,
@@ -1238,7 +1506,7 @@ func TestMouseServiceNotice(t *testing.T) {
 		`tools.appendChild(sit);`,
 		`out.push(picStage(`,
 		`out.push(dock);`,
-		`out.push(el("p", "note", DYNAMIC_LIGHTING));`,
+		`out.push(el("p", "note", dynamicLighting()));`,
 	})
 	fn := fnBody(t, js, "mouse.js", "refresh", "")
 	if !strings.HasPrefix(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(fn), "function refresh() {")), "if (notice) {\n        notice.load();") {
@@ -1249,9 +1517,9 @@ func TestMouseServiceNotice(t *testing.T) {
 			t.Errorf("mouse.js still has %s: a notice of its own", bad)
 		}
 	}
-	// The page gets the state, for the name the user gave the G703.
+	// The page gets the naming functions and the state, for the name the user gave the G703.
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	if !strings.Contains(app, "tabBar: tabBar, setWork: setMouseWork, keys: window.CommanderKeys,\n      state: function () {\n        return app.state;\n      }") {
+	if !strings.Contains(app, "tabBar: tabBar, advancedTab: advancedTab, setWork: setMouseWork, keys: window.CommanderKeys,\n      names: NAMES,\n      state: function () {\n        return app.state;\n      }") {
 		t.Error("app.js does not hand the G703's page the state")
 	}
 }
@@ -1323,6 +1591,288 @@ func TestBreathingSpeedText(t *testing.T) {
 	}
 }
 
+// TestStatusLightIsSwitched keeps the glossary's verb for a status light: a
+// key or a button switches it on or off, it never "flips".
+func TestStatusLightIsSwitched(t *testing.T) {
+	for file, want := range map[string]string{
+		"buttons.js":  `el("label", "", "Switch status light on or off")`,
+		"lighting.js": `el("p", "note", "Press the key or keys that switch this status light on or off.")`,
+	} {
+		js := page(t, file)
+		if !strings.Contains(js, want) {
+			t.Errorf("%s lacks %s", file, want)
+		}
+		if strings.Contains(js, `"Flips`) || strings.Contains(js, " flip this") {
+			t.Errorf("%s still says the status light flips", file)
+		}
+	}
+	js := page(t, "lighting.js")
+	if strings.Contains(js, "only a screen button flips it") {
+		t.Error("lighting.js still says a screen button flips a status light")
+	}
+	if got := strings.Count(js, "None: only a screen button switches it on or off"); got != 2 {
+		t.Errorf("lighting.js has the no-key line %d times, want 2", got)
+	}
+}
+
+// TestSettingsTabShowsItsProblem keeps the problem mark on a Settings tab
+// whose cards hold an error note: the sidebar's triangle in its class, the
+// note's own words for hover and a screen reader, and no new sentence.
+func TestSettingsTabShowsItsProblem(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"return { id: t.id, label: t.label, problem: problemIn(blocks[t.id]) };",
+		`var mark = el("span", "nav-mark alert tab-mark");`,
+		`mark.appendChild(triangleMark("tab-" + name + "-" + t.id));`,
+		"mark.setAttribute(\"aria-hidden\", \"true\");\n        mark.appendChild(triangleMark(\"tab-\" + name + \"-\" + t.id));\n        mark.title = t.problem;",
+		`b.appendChild(el("span", "sr-only", " " + t.problem));`,
+		"if (line && c.contains(line)) {",
+		"if (found || !n || !n.error || !n.text) {",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	if !strings.Contains(page(t, "app.css"), ".tab .nav-mark.tab-mark {") {
+		t.Error("app.css lacks the tab's problem mark")
+	}
+}
+
+// TestAskDialogFocusNameAndBackdrop keeps the question dialog's focus ring
+// after a mouse click opened it, a plugin's name cut with an ellipsis and
+// whole on hover, and a click on the backdrop that is Cancel.
+func TestAskDialogFocusNameAndBackdrop(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		".gdialog .btn:focus {\n  outline: none;\n  --ring: var(--focus);\n}",
+		".field.plugin > .row:has(> .plugin-name) { flex-wrap: nowrap; }",
+		".field.plugin > .row > .plugin-name {\n  flex: 0 1 auto;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}",
+		".field.plugin > .row:has(> .plugin-name) > .toggle { flex: none; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	if !strings.Contains(js, "var pname = el(\"span\", \"plugin-name\", name);\n      pname.title = name;") {
+		t.Error("app.js: a plugin's name has no title with its full name")
+	}
+	games := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"downOnBackdrop = onBackdrop(e);",
+		"if (downOnBackdrop && onBackdrop(e)) {\n        dlg.close();\n      }",
+	} {
+		if !strings.Contains(games, want) {
+			t.Errorf("games.js lacks %s", want)
+		}
+	}
+}
+
+// TestRemoveStatusLightSaysWhatOnHover keeps the name of the status light's
+// Remove button on hover too, as the service notice's buttons have it.
+func TestRemoveStatusLightSaysWhatOnHover(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "lighting.js"), "\r\n", "\n")
+	want := "    removeStateBtn.setAttribute(\"aria-label\", \"Remove this status light\");\n    removeStateBtn.title = \"Remove this status light\";"
+	if !strings.Contains(js, want) {
+		t.Errorf("lighting.js lacks %s", want)
+	}
+}
+
+// TestControlEdgesReach3To1 keeps the edge of every control and state mark
+// at the muted text color at rest (3:1 in both themes, as measured), and the
+// text color on hover where the control has one.
+func TestControlEdgesReach3To1(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		".chip {\n  --cut: 9px;\n  --fill-rest: var(--bg-raised);\n  --edge-rest: var(--text-muted);",
+		// The hover edge of every control without a state of its own.
+		".bplace {\n  --edge-hover: var(--text);\n  --ink-hover: var(--text);\n  --layer: var(--text);\n  --fill: var(--fill-rest);\n  --edge: var(--edge-rest);",
+		"  --edge: var(--edge-hover);\n  color: var(--ink-hover);",
+		"  height: 24px;\n  border: 1px solid var(--text-muted);\n  border-radius: 12px;",
+		".toggle:hover .track { border-color: var(--text); }",
+		"  flex-wrap: wrap;\n  border: 1px solid var(--text-muted);",
+		".seg button + button { border-left: 1px solid var(--text-muted); }",
+		".btn {\n  --cut: 11px;\n  --fill-rest: var(--line);\n  --edge-rest: var(--text-muted);",
+		"  aspect-ratio: 142 / 148;\n  --fill-rest: var(--bg-sunk);\n  --edge-rest: var(--text-muted);\n  --ink-rest: var(--text);\n  border: 1px solid var(--edge);",
+		".binput:hover { border-color: var(--text); }",
+		".bswatch:hover { border-color: var(--text); }",
+		".bany input:hover { border-color: var(--text); }",
+		".bstep:hover { border-color: var(--text); }",
+		".bstep-help:hover > .bstep-q { border-color: var(--text); color: var(--text); }",
+		".bcap {\n  --cut: 7px;\n  --edge: var(--text-muted);",
+		"  padding-right: var(--s2);\n  --fill-rest: var(--bg-sunk);\n  --edge-rest: var(--text-muted);\n  --ink-rest: var(--text);\n  border: 1px solid var(--edge);",
+		"  height: 10px;\n  border: 1px solid var(--text-muted);\n  border-radius: 50%;",
+		"  padding: var(--s2) var(--s2) var(--s3);\n  --fill-rest: var(--bg-sunk);\n  --edge-rest: var(--text-muted);\n  --ink-rest: var(--text-muted);\n  border: 1px solid var(--edge);",
+		".lcolor:hover { border-color: var(--text); }",
+		"  padding: var(--s1) var(--s3);\n  --fill-rest: var(--bg-sunk);\n  --edge-rest: var(--text-muted);\n  --ink-rest: var(--text);\n  border: 1px solid var(--edge);",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+}
+
+// TestSelectedControlKeepsItsEdgeOnHover keeps the selected edge of a
+// selected chip while the pointer is over it: the hover edge is for the
+// others. Its fill takes the hover and pressed steps toward its ink.
+func TestSelectedControlKeepsItsEdgeOnHover(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	want := ".chip[aria-pressed=\"true\"] {\n  --fill-rest: var(--accent);\n  --edge-rest: var(--link-on-glow);\n  --edge-hover: var(--link-on-glow);\n  --ink-rest: var(--accent-ink);\n  --ink-hover: var(--accent-ink);\n  --layer: var(--accent-ink);\n  --edge-n: 2;\n}"
+	if !strings.Contains(css, want) {
+		t.Errorf("app.css lacks %s", want)
+	}
+	if strings.Contains(css, "button.chip[aria-pressed=\"true\"]:hover") {
+		t.Error("app.css keeps a hover rule of its own for the selected chip")
+	}
+}
+
+// TestOneSetOfStateRules keeps one set of state rules for the controls:
+// hover and pressed mix the layer color into the fill by one step and a
+// further step in the same direction, a disabled or busy control does not
+// react, a disabled control is faded unless it is selected, and the
+// selected tint has its own, larger steps on the light theme.
+func TestOneSetOfStateRules(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		"  --step-hover: 8%;\n  --step-press: 14%;\n  --step-hover-on: 8%;\n  --step-press-on: 14%;\n  --dim: 0.45;",
+		"  --fill: color-mix(in srgb, var(--fill-rest), var(--layer) var(--step-hover));",
+		"  --fill: color-mix(in srgb, var(--fill-rest), var(--layer) var(--step-press));",
+		":is(button.chip, .btn, .ltile, .lstate-item, .bplace):not(:disabled, [aria-disabled=\"true\"], [aria-busy=\"true\"]):active,",
+		".lpart:has(> button.lpart-name:not(:disabled):hover) {",
+		"  --layer: var(--accent);\n  --step-hover: var(--step-hover-on);\n  --step-press: var(--step-press-on);",
+		".btn.primary {\n  --fill-rest: var(--accent);\n  --edge-rest: var(--fill);\n  --edge-hover: var(--fill);\n  --ink-rest: var(--accent-ink);\n  --ink-hover: var(--accent-ink);\n  --layer: var(--accent-ink);\n}",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+	if n := strings.Count(css, "--step-hover-on: 14%;\n"); n != 2 {
+		t.Errorf("app.css sets the light selected tint's hover step %d times, want 2 (both light blocks)", n)
+	}
+	// No hover look of its own for a disabled control any more.
+	for _, bad := range []string{
+		"[aria-disabled=\"true\"]:not([aria-busy=\"true\"]):hover { --edge",
+		".btn[aria-busy=\"true\"]:hover",
+		".ltile:disabled:not(.on):hover",
+		".btn.primary:hover",
+	} {
+		if strings.Contains(css, bad) {
+			t.Errorf("app.css keeps %s", bad)
+		}
+	}
+	// A picture on a button place is never faded or tinted; the place
+	// shows a line inside its edge instead.
+	if !strings.Contains(css, ".bplace:not(.empty):is(:hover, :active, [aria-pressed=\"true\"])::after {\n  box-shadow: inset 0 0 0 1px var(--bg-raised);\n}") {
+		t.Error("app.css lacks the line inside the edge of a place with a picture")
+	}
+	if regexp.MustCompile(`\.bplace[^{]*img[^{]*\{[^}]*(opacity|filter)`).MatchString(css) {
+		t.Error("app.css fades or tints the picture on a button place")
+	}
+}
+
+// TestCutCornerEdgeAndSelectedEdge keeps the one method of the cut corner
+// (an edge closed along the diagonal, drawn by borders and gradients, never
+// a clip-path, with the focus ring in its shape) on every element that has
+// one, and the selected edge as one 2px edge in the link color on the
+// chips, the effect tiles, the key states and the button places.
+func TestCutCornerEdgeAndSelectedEdge(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		".chip,\n.btn,\n.bcap,\n.work {\n  --edge-n: 1;",
+		".chip::before,\n.btn::before,\n.bcap::before,\n.work::before,\n.chip::after,\n.btn::after {",
+		"  border-image: linear-gradient(315deg,",
+		".chip:focus-visible,\n.btn:focus-visible {\n  outline: none;\n  --ring: var(--focus);\n}",
+		".chip[aria-pressed=\"true\"] {\n  --fill-rest: var(--accent);\n  --edge-rest: var(--link-on-glow);",
+		".ltile.on::after,\n.lstate-item.on::after,\n.lpart.on::after,\n.bplace[aria-pressed=\"true\"]:not(.drop)::after {",
+		".lstate-item.on.flagged::after,\n.lpart.on.flagged::after,\n.bplace[aria-pressed=\"true\"].flagged::after { border-color: var(--bad); }",
+		// Windows high contrast keeps the edge, the diagonal, the selected
+		// edge and the focus ring, in the system's colors.
+		"@media (forced-colors: active) {\n  .chip,\n  .btn,\n  .bcap,\n  .work { --edge: CanvasText !important; }",
+		"  .chip[aria-pressed=\"true\"] { --edge: Highlight !important; }",
+		"  .gdialog .btn:focus { --ring: Highlight !important; }",
+		"  .btn::after { forced-color-adjust: none; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+	if n := strings.Count(css, "  border: 2px solid var(--link-on-glow);"); n != 1 {
+		t.Errorf("app.css draws %d selected edges of 2px in the link color, want 1 (one rule for tiles, key states, lighting parts and button places)", n)
+	}
+	// The old accent outline of a selected place is gone, also on an
+	// empty place or one with an error.
+	if strings.Contains(css, ".bplace[aria-pressed=\"true\"] {\n  outline:") {
+		t.Error("app.css keeps the old outline of a selected place")
+	}
+	// The only cut corner left to a clip-path is the progress bar's fill,
+	// which has no edge.
+	if n := strings.Count(css, "clip-path: polygon("); n != 1 {
+		t.Errorf("app.css has %d clip-path polygons, want 1 (the progress bar)", n)
+	}
+	// The dialog keeps the position the browser gives it in the top layer.
+	shared := regexp.MustCompile(`(?s)\n\.chip,\n\.btn,\n\.bcap,\n\.work \{.*?\n\}`).FindString(css)
+	if strings.Contains(shared, "position:") {
+		t.Errorf("the cut corner's rule %q sets a position, which the dialog must not get", shared)
+	}
+}
+
+// TestDisabledControlEdgeStaysOnHover keeps the edge of a disabled field,
+// swatch or color box at rest while the pointer is over it.
+func TestDisabledControlEdgeStaysOnHover(t *testing.T) {
+	css := page(t, "app.css")
+	for _, sel := range []string{".binput", ".bswatch", ".bany input", ".lcolor"} {
+		want := sel + ":disabled:hover { border-color: var(--text-muted); }"
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+}
+
+// TestTabFocusRingOutside keeps the tabs' focus ring outside the label, so
+// it cuts no letter of the first or the last tab.
+func TestTabFocusRingOutside(t *testing.T) {
+	css := page(t, "app.css")
+	if !strings.Contains(css, ".tab:focus-visible { outline-offset: 2px; }") {
+		t.Error("app.css: the tab's focus ring is not outside its label")
+	}
+}
+
+// TestSaveErrorClearOfTheSaveBar keeps a failed save's first error line in
+// view above the save bar on every page, as all of them save through the bar:
+// scrolled to, with a margin measured from the bar, after the page is drawn.
+func TestSaveErrorClearOfTheSaveBar(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"      render();\n      if (failed) {\n        showErrorLine(failed.panel || failed.ed.node || main);\n      }",
+		`var line = firstShownError(within);`,
+		`within.querySelectorAll(".note.error:not([hidden])")`,
+		`return n.getClientRects().length > 0;`,
+		`return inPanel[0] || shown[0] || null;`,
+		`var band = (getComputedStyle(saveBar).boxShadow.match(/-?[\d.]+px/g) || [])[3];`,
+		`cover = Math.max(0, Math.ceil(view - saveBar.getBoundingClientRect().top + (parseFloat(band) || 0)));`,
+		`line.style.scrollMarginBottom = cover + "px";`,
+		`line.scrollIntoView({ block: "nearest" });`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	if !strings.Contains(css, ".main > :not([hidden]):not(.savebar):has(~ .savebar:not([hidden])):not(:has(~ :not([hidden]):not(.savebar))) { margin-bottom: var(--s4); }") {
+		t.Error("app.css lacks the room between every page and the save bar")
+	}
+	if strings.Contains(css, "/* Room between the dock and the save bar") {
+		t.Error("app.css keeps a room of its own for one page")
+	}
+	light := page(t, "lighting.js")
+	if strings.Contains(light, "showFirstErrorLine") {
+		t.Error("lighting.js keeps a scroll of its own")
+	}
+	if strings.Contains(light, "list of key states") {
+		t.Error("lighting.js still calls status lights key states")
+	}
+}
+
 // TestLightingStageAndDock keeps the KB7's Lighting tab as built in step 2 of
 // docs/design/window-redesign.md: the tools, the stage and the dock in that
 // order, the advanced view in the dock's place, the texts of the design, and
@@ -1343,12 +1893,12 @@ func TestLightingStageAndDock(t *testing.T) {
 		`card("lparts", "Lighting")`,
 		`card("lshows", "Shows")`,
 		`n === 1 ? "1 color" : n + " colors"`,
-		`s.states.length > 3 ? s.states.length + " key states" : stNames.join(", ")`,
+		`s.states.length > 3 ? s.states.length + " status lights" : stNames.join(", ")`,
 		`hlAll ? "Everywhere" : (hlKeys.length === 0 ? "No keys yet" : "")`,
 		// The extras keep their names, on a switch.
 		`makePart("ripple", "Ripple when a key is pressed", function () {`,
 		`makePart("highlight", "Highlight keys", function () {`,
-		`makePart("states", "Key states", function () {`,
+		`makePart("states", "Status lights", function () {`,
 		// What destroys is the small red text.
 		`smallBtn("Remove lighting", "danger")`,
 		`smallBtn("Remove", "danger")`,
@@ -1376,7 +1926,7 @@ func TestLightingStageAndDock(t *testing.T) {
 			t.Errorf("app.css lacks %q", want)
 		}
 	}
-	// The list of key states scrolls inside its card.
+	// The list of status lights scrolls inside its card.
 	list := regexp.MustCompile(`(?s)\n\.lstates \{.*?\}`).FindString(css)
 	for _, want := range []string{"overflow-y: auto;", "max-height: 300px;"} {
 		if !strings.Contains(list, want) {
@@ -1411,7 +1961,7 @@ func TestLightingAdvancedStageAndDock(t *testing.T) {
 		`fixed: "Highlight keys"`,
 		`var SETTING_LABELS = { color: "Color", colors: "Colors", toggle: "Key" };`,
 		`var SLIDER_ENDS = { speed: ["Slow", "Fast"], length: ["Short", "Long"] };`,
-		`var COLOR_NAMES = { state: "Color while the state is on" };`,
+		`var COLOR_NAMES = { state: "Color while the status light is on" };`,
 		`(flagged ? "Needs a fix" : "")`,
 		`(spec && spec.needsKeys ? "No keys yet" : "Everywhere")`,
 		// A new layer's kind is chosen on the tiles.
@@ -1458,22 +2008,29 @@ func TestLightingAdvancedStageAndDock(t *testing.T) {
 }
 
 // TestMouseLeadHasTheBattery keeps the battery in the line under the heading
-// when Commander knows it, and the line without it otherwise.
+// when Commander knows it, in Commander's words for the level
+// (battery.LevelText), and the line without it otherwise. The window never
+// words the level itself.
 func TestMouseLeadHasTheBattery(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	fn := regexp.MustCompile(`(?s)\n  function leadLine\(info\) \{\n.*?\n  \}\n`).FindString(js)
 	if fn == "" {
 		t.Fatalf("mouse.js has no function leadLine(info)")
 	}
-	for _, want := range []string{`" ` + jsDot + ` battery "`, `"%"`, `typeof info.battery === "number"`, "return LEAD;"} {
+	for _, want := range []string{`" ` + jsDot + ` battery " + info.batteryText;`, `typeof info.batteryText === "string" && info.batteryText`, "return LEAD;"} {
 		if !strings.Contains(fn, want) {
 			t.Errorf("leadLine lacks %s", want)
+		}
+	}
+	for _, name := range textPages {
+		if strings.Contains(page(t, name), "charging") {
+			t.Errorf("%s words the charging itself", name)
 		}
 	}
 }
 
 // TestPagesLeaveTheProgressToTheDialog keeps a line from showing twice: the
-// Defaults tab no longer has a busy line of its own, which would repeat the
+// Advanced tab no longer has a busy line of its own, which would repeat the
 // heading of the dialog, and the Buttons, Lighting and Profile tabs keep the
 // line after a save that says where it goes, without a bar.
 func TestPagesLeaveTheProgressToTheDialog(t *testing.T) {
@@ -1483,13 +2040,13 @@ func TestPagesLeaveTheProgressToTheDialog(t *testing.T) {
 			t.Errorf("defaults.js still has %s", bad)
 		}
 	}
-	if !strings.Contains(js, "add(aboutSec.card, toRow, toAsk.box,") {
+	if !strings.Contains(js, "add(aboutSec.card, toRow, rest,") {
 		t.Errorf("defaults.js keeps room between the card and its first button")
 	}
 	for name, lines := range map[string][2]string{
-		"buttons.js":  {`lines.push("Saving to the KB7");`, "bar.appendChild(barText);"},
-		"lighting.js": {`lines.push("Saving to the KB7");`, "bar.appendChild(barText);"},
-		"profile.js":  {`? "Saving to the KB7" : "";`, "bar.appendChild(barText);"},
+		"buttons.js":  {`lines.push("Saving to " + names.inSentence("kb7"));`, "bar.appendChild(barText);"},
+		"lighting.js": {`lines.push("Saving to " + devNames.inSentence("kb7"));`, "bar.appendChild(barText);"},
+		"profile.js":  {`? "Saving to " + names.inSentence("kb7") : "";`, "bar.appendChild(barText);"},
 	} {
 		text := page(t, name)
 		for _, want := range lines {
@@ -1516,9 +2073,9 @@ func TestProgressDoesNotReadThePagesAgain(t *testing.T) {
 		`if (k !== "progress" && k !== "status") {`,
 		"if (before === withoutProgress(app.state)) {",
 		"renderTop();\n            drawNavStatus();\n            syncWork();\n            return;",
-		// The status under the KB7 item of the sidebar follows too.
+		// The status in the popover of the KB7's row follows too.
 		"drawNavStatus();",
-		`nav.querySelector('[data-key="nav:kb7"] .sub')`,
+		`var row = nav.querySelector('[data-key="nav:kb7"]');`,
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
@@ -1614,13 +2171,13 @@ func TestWorkDialogLook(t *testing.T) {
 	if strings.Index(back, "background:") > strings.Index(back, "backdrop-filter:") {
 		t.Errorf(".work::backdrop %q sets the blur before the dim", back)
 	}
-	box := rule(".work")
-	for _, want := range []string{"width: min(", "color: var(--text);", "border: 0;"} {
+	box := regexp.MustCompile(`(?s)\n\.work \{\n  --cut: .*?\}`).FindString(css)
+	for _, want := range []string{"width: min(", "color: var(--text);", "border: 0;", "--cut: 16px;", "--edge: var(--line);", "--fill: var(--bg-raised);"} {
 		if !strings.Contains(box, want) {
 			t.Errorf(".work %q lacks %s", box, want)
 		}
 	}
-	if !strings.Contains(css, ".work::before,\n.work::after {\n  content: \"\";\n  position: absolute;\n  z-index: -1;\n  clip-path: polygon(") {
+	if !strings.Contains(css, ".bcap,\n.work {\n  --edge-n: 1;") || !strings.Contains(css, ".work::before,\n.chip::after,") {
 		t.Errorf("app.css does not give the dialog the cut corner")
 	}
 	// The heading is a card heading: the system face on the scale, in
@@ -1654,8 +2211,8 @@ func TestWorkDialogLook(t *testing.T) {
 	if !strings.Contains(motion, "  .work[open],\n  .work[open]::backdrop { animation: work-in ") {
 		t.Errorf("the motion rules %q lack the fade of the dialog", motion)
 	}
-	if got := strings.Count(css, "animation:"); got != 3 {
-		t.Errorf("app.css has %d animations, want 3: the progress bar, the fade of the dialog and that of a place a button landed on", got)
+	if got := strings.Count(css, "animation:"); got != 4 {
+		t.Errorf("app.css has %d animations, want 4: the progress bar, the fade of the dialog, that of a place a button landed on and the pulse of a sidebar mark", got)
 	}
 	if got := strings.Count(motion, "animation:"); got != 2 {
 		t.Errorf("%d animations are kept to users who want motion, want both", got)
@@ -1895,7 +2452,7 @@ func TestDockCardsAreAsHighAsTheirContent(t *testing.T) {
 		}
 	}
 	start := strings.Index(css, "/* One rule for the cards of the dock")
-	end := strings.Index(css, "/* Room between the dock and the save bar")
+	end := strings.Index(css, "/* A card of the dock: its heading")
 	if start < 0 || end < start {
 		t.Fatal("app.css lacks the rules of the dock's cards")
 	}

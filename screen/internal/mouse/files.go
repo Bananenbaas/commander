@@ -13,6 +13,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/g703"
 )
 
@@ -44,7 +45,7 @@ type Info struct {
 // DefaultsDir is the folder of the mouse defaults in the configuration
 // folder config.
 func DefaultsDir(config string) string {
-	return filepath.Join(config, "g703", "defaults")
+	return paths.Path(config, paths.G703.Defaults())
 }
 
 // sectorFile is the name of the file of a profile sector.
@@ -58,6 +59,14 @@ type fileInfo struct {
 	Version string `toml:"version"`
 	Source  string `toml:"source"`
 	Sectors []int  `toml:"sectors"`
+}
+
+func Complete(info []byte, has func(name string) bool) bool {
+	var fi fileInfo
+	if toml.Unmarshal(info, &fi) != nil || len(fi.Sectors) == 0 || !has(infoFile) || !has(directoryFile) {
+		return false
+	}
+	return !slices.ContainsFunc(fi.Sectors, func(n int) bool { return n <= 0 || n > 0xffff || !has(sectorFile(uint16(n))) })
 }
 
 // put writes data to name in dir atomically: a temporary file
@@ -174,12 +183,13 @@ func SaveDefaults(config string, s Snapshot, info Info) error {
 	if have {
 		return fmt.Errorf("mouse: %s holds mouse defaults already; they are not replaced", DefaultsDir(config))
 	}
+	// A file that cannot be written is ErrDefaultsNotSaved.
 	dir := DefaultsDir(config)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("mouse: %w", err)
+		return fmt.Errorf("%w: %w", ErrDefaultsNotSaved, err)
 	}
 	if err := putFile(dir, directoryFile, s.Directory); err != nil {
-		return fmt.Errorf("mouse: %s: %w", directoryFile, err)
+		return fmt.Errorf("%w: %s: %w", ErrDefaultsNotSaved, directoryFile, err)
 	}
 	sectors := make([]int, 0, len(s.Sectors))
 	for n := range s.Sectors {
@@ -189,7 +199,7 @@ func SaveDefaults(config string, s Snapshot, info Info) error {
 	for _, n := range sectors {
 		name := sectorFile(uint16(n))
 		if err := putFile(dir, name, s.Sectors[uint16(n)]); err != nil {
-			return fmt.Errorf("mouse: %s: %w", name, err)
+			return fmt.Errorf("%w: %s: %w", ErrDefaultsNotSaved, name, err)
 		}
 	}
 	var buf bytes.Buffer
@@ -197,33 +207,37 @@ func SaveDefaults(config string, s Snapshot, info Info) error {
 	if err := toml.NewEncoder(&buf).Encode(fi); err != nil {
 		return fmt.Errorf("mouse: %s: %w", infoFile, err)
 	}
-	if err := putInfo(filepath.Join(dir, infoFile), buf.Bytes()); err != nil {
+	if err := putInfo(filepath.Join(dir, infoFile), buf.Bytes()); errors.Is(err, os.ErrExist) {
+		// Another writer was first: its defaults are kept.
 		return fmt.Errorf("mouse: %s: %w", infoFile, err)
+	} else if err != nil {
+		return fmt.Errorf("%w: %s: %w", ErrDefaultsNotSaved, infoFile, err)
 	}
 	return nil
 }
 
-// readInfo reads defaults.toml of config; ErrNoDefaults without it.
+// readInfo reads defaults.toml of config; ErrNoDefaults without it, and
+// ErrDefaultsUnreadable (wrapped) when it cannot be read or is not valid.
 func readInfo(config string) (fileInfo, Info, error) {
 	data, err := os.ReadFile(filepath.Join(DefaultsDir(config), infoFile))
 	if errors.Is(err, os.ErrNotExist) {
 		return fileInfo{}, Info{}, ErrNoDefaults
 	}
 	if err != nil {
-		return fileInfo{}, Info{}, fmt.Errorf("mouse: %s: %w", infoFile, err)
+		return fileInfo{}, Info{}, fmt.Errorf("%w: %s: %w", ErrDefaultsUnreadable, infoFile, err)
 	}
 	var fi fileInfo
 	if err := toml.Unmarshal(data, &fi); err != nil {
-		return fileInfo{}, Info{}, fmt.Errorf("mouse: %s: %w", infoFile, err)
+		return fileInfo{}, Info{}, fmt.Errorf("%w: %s: %w", ErrDefaultsUnreadable, infoFile, err)
 	}
 	taken, err := time.Parse(time.RFC3339Nano, fi.Taken)
 	if err != nil {
-		return fileInfo{}, Info{}, fmt.Errorf("mouse: %s: taken: %w", infoFile, err)
+		return fileInfo{}, Info{}, fmt.Errorf("%w: %s: taken: %w", ErrDefaultsUnreadable, infoFile, err)
 	}
 	switch fi.Source {
 	case SourceMouse, SourceFile:
 	default:
-		return fileInfo{}, Info{}, fmt.Errorf("mouse: %s: unknown source %q", infoFile, fi.Source)
+		return fileInfo{}, Info{}, fmt.Errorf("%w: %s: unknown source %q", ErrDefaultsUnreadable, infoFile, fi.Source)
 	}
 	return fi, Info{Taken: taken, Version: fi.Version, Source: fi.Source}, nil
 }
@@ -237,23 +251,24 @@ func ReadDefaultsInfo(config string) (Info, error) {
 
 // LoadDefaults reads the mouse defaults of config: ErrNoDefaults without
 // defaults.toml. A file that is missing or has another length is an error
-// that names it.
+// that names it; that and any other file that cannot be read is
+// ErrDefaultsUnreadable (wrapped).
 func LoadDefaults(config string) (Snapshot, Info, error) {
 	fi, info, err := readInfo(config)
 	if err != nil {
 		return Snapshot{}, Info{}, err
 	}
 	if len(fi.Sectors) == 0 {
-		return Snapshot{}, Info{}, fmt.Errorf("mouse: %s lists no sector", infoFile)
+		return Snapshot{}, Info{}, fmt.Errorf("%w: %s lists no sector", ErrDefaultsUnreadable, infoFile)
 	}
 	dir := DefaultsDir(config)
 	load := func(name string) ([]byte, error) {
 		b, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
-			return nil, fmt.Errorf("mouse: %s: %w", name, err)
+			return nil, fmt.Errorf("%w: %s: %w", ErrDefaultsUnreadable, name, err)
 		}
 		if len(b) != g703.SectorSize {
-			return nil, fmt.Errorf("mouse: %s has %d bytes, not %d", name, len(b), g703.SectorSize)
+			return nil, fmt.Errorf("%w: %s has %d bytes, not %d", ErrDefaultsUnreadable, name, len(b), g703.SectorSize)
 		}
 		return b, nil
 	}
@@ -263,7 +278,7 @@ func LoadDefaults(config string) (Snapshot, Info, error) {
 	}
 	for _, n := range fi.Sectors {
 		if n <= 0 || n > 0xffff {
-			return Snapshot{}, Info{}, fmt.Errorf("mouse: %s lists sector %d", infoFile, n)
+			return Snapshot{}, Info{}, fmt.Errorf("%w: %s lists sector %d", ErrDefaultsUnreadable, infoFile, n)
 		}
 		b, err := load(sectorFile(uint16(n)))
 		if err != nil {

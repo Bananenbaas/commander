@@ -6,12 +6,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/control"
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 	"github.com/Bananenbaas/commander/screen/internal/update"
@@ -28,13 +32,17 @@ const (
 	lockWait = 10 * time.Second
 	// lockRetry is the time between two tries to take the locks.
 	lockRetry = 250 * time.Millisecond
+	readyWait = 30 * time.Second
+	endWait   = 10 * time.Second
 )
+
+var endRetry = 5 * time.Second
 
 // Texts of the update balloons.
 const (
 	updateTitle    = "Commander update"
-	checkFailTitle = "Update check failed"
-	installFailed  = "Update not installed"
+	checkFailTitle = "Could not check for updates"
+	installFailed  = "Could not install the update"
 	busyText       = "An update check or install is already running."
 )
 
@@ -67,7 +75,8 @@ type updater struct {
 	notify func(title, text string, onClick func())
 	logf   func(string, ...any)
 	// start starts the program exe with args and does not wait for it.
-	start func(exe string, args []string) error
+	start  func(exe string, args []string) error
+	launch func(exe string, args []string) (*newCommander, error)
 	// stop asks the loop to stop cleanly (installOffer calls it).
 	stop func()
 	// appsList writes the version that was installed, a tag such as
@@ -90,6 +99,16 @@ type updater struct {
 	hasOff  bool
 	shown   map[string]bool // versions whose balloon was shown
 	restart func() error    // set by installOffer after a good install
+	onOffer func()          // told when the offer is set or cleared (setOnOffer)
+}
+
+// setOnOffer has f called after every check that found an update, whoever
+// asked for it, so the window learns of an update found in the background,
+// and after an install cleared the offer, so the window stops offering it.
+func (u *updater) setOnOffer(f func()) {
+	u.mu.Lock()
+	u.onOffer = f
+	u.mu.Unlock()
 }
 
 // begin takes the one-operation guard; false means another one runs.
@@ -220,7 +239,11 @@ func (u *updater) checkOutcome(ctx context.Context, by asker) error {
 		u.shown = map[string]bool{}
 	}
 	u.shown[rel.Tag] = true
+	found := u.onOffer
 	u.mu.Unlock()
+	if found != nil {
+		found()
+	}
 	if manual || (by == askedAuto && !again) {
 		u.notify("Commander "+rel.Tag+" is available",
 			"Click here, or choose Update to "+rel.Tag+" in the menu, to install it.",
@@ -235,6 +258,21 @@ func (u *updater) confirmText(rel update.Release) string {
 		"Commander downloads the new version, checks it against its checksum, " +
 		"puts it in place of this one and starts it again with the same configuration folder.\n\n" +
 		"Release page:\n" + rel.Page
+}
+
+// splitQuestion splits a question such as confirmText's at its first blank
+// line ("\n\n" or "\r\n\r\n"): the question sentence and the explanation
+// after it, without the newlines that start it. Without a blank line, all of
+// text is the question and the explanation is empty.
+func splitQuestion(text string) (question, explanation string) {
+	i, n := strings.Index(text, "\n\n"), 2
+	if j := strings.Index(text, "\r\n\r\n"); j >= 0 && (i < 0 || j < i) {
+		i, n = j, 4
+	}
+	if i < 0 {
+		return text, ""
+	}
+	return text[:i], strings.TrimLeft(text[i+n:], "\r\n")
 }
 
 // install asks the user, downloads rel next to the running program as
@@ -269,11 +307,11 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 		return nil, nil
 	}
 	if u.exe == "" {
-		err := errors.New("Commander cannot find its own program file")
+		err := errors.New("Commander can't find its own program file")
 		return fail(err.Error()+".", err)
 	}
 	if err := checkWritable(filepath.Dir(u.exe)); err != nil {
-		return fail("Commander cannot update itself in this folder. "+
+		return fail("Commander can't update itself in this folder. "+
 			"Move Commander to a folder of your own and start it from there. ("+err.Error()+")", err)
 	}
 	newFile := u.exe + ".new"
@@ -301,8 +339,12 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 	installed = true
 	u.mu.Lock()
 	u.offer, u.hasOff = update.Release{}, false
+	cleared := u.onOffer
 	u.mu.Unlock()
 	u.swapMu.Unlock()
+	if cleared != nil {
+		cleared()
+	}
 	u.logf("Commander %s is in place; the old program is kept as %s", rel.Tag, u.exe+".old")
 	return func() error { return u.restartWith(undo, rel.Tag) }, nil
 }
@@ -354,6 +396,125 @@ func (u *updater) installOffer(ctx context.Context) error {
 	return nil
 }
 
+type newCommander struct {
+	ready func(wait time.Duration) error
+	end   func(wait time.Duration) error
+	close func()
+}
+
+type handover struct {
+	mark   func() (release func() error, err error)
+	pause  func() error
+	resume func() error
+}
+
+func (u *updater) restartIn(dir string, prepare func(dir string) (func() error, error), h handover) error {
+	if !u.begin() {
+		return errUpdateBusy
+	}
+	if u.exe == "" {
+		u.end()
+		return errors.New("Commander can't find its own program file")
+	}
+	undo, err := prepare(dir)
+	if err != nil {
+		u.end()
+		return err
+	}
+	u.logf("handing over to a new Commander with the configuration folder %s", dir)
+	release, err := h.mark()
+	if err != nil {
+		err = fmt.Errorf("marking the switch: %w", err)
+		u.logf("the new Commander was not started: %v", err)
+		uerr := undo()
+		u.end()
+		return restartFailed(err, uerr)
+	}
+	unmark := func() {
+		if err := release(); err != nil {
+			u.logf("the mark of the switch stays until this Commander ends: %v", err)
+		}
+	}
+	back := func(err error) error {
+		uerr := undo()
+		rerr := h.resume()
+		unmark()
+		u.end()
+		return restartFailed(err, uerr, rerr)
+	}
+	if err := h.pause(); err != nil {
+		u.logf("the new Commander was not started: %v", err)
+		return back(err)
+	}
+	next, err := u.launch(u.exe, []string{dir, restartedFlag})
+	if err != nil {
+		u.logf("the new Commander did not start: %v", err)
+		return back(err)
+	}
+	err = next.ready(readyWait)
+	if err == nil {
+		next.close()
+		unmark()
+		u.logf("the new Commander runs with the configuration folder %s: this one ends", dir)
+		u.stop()
+		return nil
+	}
+	u.logf("the new Commander did not take over: %v", err)
+	eerr := next.end(endWait)
+	if eerr == nil {
+		next.close()
+		return back(err)
+	}
+	u.logf("the devices stay off here until the new Commander is gone: %v", eerr)
+	go func() {
+		defer panics.Log()
+		for next.end(endWait) != nil {
+			time.Sleep(endRetry)
+		}
+		next.close()
+		u.logf("the new Commander is gone")
+		u.logf("this Commander goes on: %v", back(err))
+	}()
+	return restartFailed(err, eerr)
+}
+
+func restartFailed(err error, rollback ...error) error {
+	if rerr := errors.Join(rollback...); rerr != nil {
+		return fmt.Errorf("%w: %v", control.ErrRollback, errors.Join(err, rerr))
+	}
+	return fmt.Errorf("%w: %w", control.ErrRestart, err)
+}
+
+func heldByAnother(err error) bool {
+	return errors.Is(err, runlock.ErrHeld) || errors.Is(err, runlock.ErrUserHeld)
+}
+
+func takeLocksWithin(take func() error, wait time.Duration) error {
+	deadline := time.Now().Add(wait)
+	for {
+		err := take()
+		left := time.Until(deadline)
+		if err == nil || !heldByAnother(err) || left <= 0 {
+			return err
+		}
+		time.Sleep(min(lockRetry, left))
+	}
+}
+
+var errSwitching = errors.New("another Commander is changing its configuration folder")
+
+func startUnlessSwitching[T io.Closer](restarted bool, switching func() bool, start func() (T, error)) (T, error) {
+	got, err := start()
+	if restarted || !switching() {
+		return got, err
+	}
+	var none T
+	if err == nil {
+		return none, errors.Join(errSwitching, got.Close())
+	}
+	return none, errSwitching
+}
+
 // newWithRetry calls newSup. When retry is set and it fails because another
 // Commander or kb7screen run holds the locks, it tries again every lockRetry
 // until wait has passed: after an update the old Commander may still be
@@ -362,7 +523,7 @@ func newWithRetry(ctx context.Context, newSup func() (*supervisor.Supervisor, er
 	deadline := time.Now().Add(wait)
 	for {
 		sup, err := newSup()
-		if err == nil || !retry || !(errors.Is(err, runlock.ErrHeld) || errors.Is(err, runlock.ErrUserHeld)) {
+		if err == nil || !retry || !heldByAnother(err) {
 			return sup, err
 		}
 		left := time.Until(deadline)

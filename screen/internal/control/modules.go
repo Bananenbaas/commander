@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/module"
@@ -44,6 +45,23 @@ func (s *Service) switchedOff(id string) bool {
 // renames it.
 const mouseProduct = "G703"
 
+// kb7Product and padProduct are the product names of the KB7 and the
+// DisplayPad, which they have until the user renames them.
+const (
+	kb7Product = "KB7"
+	padProduct = "DisplayPad"
+)
+
+// kb7ProductName is the KB7 as texts name it while the user did not rename
+// it: "the KB7".
+var kb7ProductName = module.DeviceName{Name: kb7Product}
+
+// kb7Naming is the KB7 as texts name it now (module.DeviceName). It is read
+// at the moment a text is made, so a rename shows in the next one.
+func (s *Service) kb7Naming() module.DeviceName {
+	return s.deviceNaming(deviceKB7, kb7Product)
+}
+
 // mouseOwner is Commander's G703: the mouse.Owner its module runs with while
 // that is on, or Deps.Mouse in a Commander whose G703 is not a module. Nil:
 // there is none, or its module is off; the G703 is then nowhere in the
@@ -75,7 +93,7 @@ func (s *Service) followDevices() []followDevice {
 	if !s.kb7Open() {
 		return []followDevice{}
 	}
-	return []followDevice{{ID: gameswitch.LeadKB7, Name: "KB7"}}
+	return []followDevice{{ID: gameswitch.LeadKB7, Name: s.deviceName(deviceKB7, kb7Product)}}
 }
 
 // followed is the device the setting shows as followed: lead when it is
@@ -92,12 +110,16 @@ func (s *Service) followed(lead string) string {
 // deviceName is the name of the device with id: the one the user gave
 // it, else product.
 func (s *Service) deviceName(id, product string) string {
-	if s.d.Modules != nil {
-		if n := s.d.Modules.Name(module.ID(id)); n != "" {
-			return n
-		}
+	return s.deviceNaming(id, product).Name
+}
+
+// deviceNaming is the device with id as texts name it (module.DeviceName):
+// the name the user gave it, else product, and whether it was given.
+func (s *Service) deviceNaming(id, product string) module.DeviceName {
+	if n := s.d.Modules.DeviceName(module.ID(id)); n.Name != "" {
+		return n
 	}
-	return product
+	return module.DeviceName{Name: product}
 }
 
 // modules are the device modules built in, for the state; nil without
@@ -114,15 +136,40 @@ func (s *Service) modules() []moduleInfo {
 	return out
 }
 
-// switchFailedText answers a switch that could not be saved, with the
-// device's product name: "Could not switch off the G703. The reason is in
-// the log."
-func switchFailedText(on bool, product string) string {
+// The reasons a device's switch or name could not be saved, after the lead
+// ("Could not switch off the G703.", "Could not save."): the settings file
+// could not be saved, could not be read, or, for a cause Commander cannot
+// name, the log has it.
+const (
+	settingsNotSavedText = "Commander can't save its settings."
+	settingsNotReadText  = "Commander can't read its settings."
+	reasonInLogText      = "The reason is in the log."
+)
+
+// settingsReason is the sentence that says why err kept the settings from
+// being saved: an *appdata.SettingsError says whether the file could not be
+// read or not be saved; any other error is in the log.
+func settingsReason(err error) string {
+	var se *appdata.SettingsError
+	if !errors.As(err, &se) {
+		return reasonInLogText
+	}
+	if se.Read {
+		return settingsNotReadText
+	}
+	return settingsNotSavedText
+}
+
+// switchFailedText answers a switch that could not be saved because of
+// err, with the device named as n: "Could not switch off the G703.
+// Commander can't save its settings.", or "Could not switch off My mouse.
+// ..." for a name the user gave (settingsReason).
+func switchFailedText(on bool, n module.DeviceName, err error) string {
 	verb := "off"
 	if on {
 		verb = "on"
 	}
-	return "Could not switch " + verb + " the " + product + ". The reason is in the log."
+	return "Could not switch " + verb + " " + n.InSentence() + ". " + settingsReason(err)
 }
 
 // setDevice switches a device module on or off, {id, on}: saved in the
@@ -147,11 +194,11 @@ func (s *Service) setDevice(args json.RawMessage) (any, error) {
 		// Before anything is saved: the save on the keyboard is never cut
 		// short, and the switch stays as it is.
 		s.logf("%s not switched off: Commander is saving to it", product)
-		return map[string]any{"ok": false, "error": kb7BusyText, "modules": s.modules()}, nil
+		return map[string]any{"ok": false, "error": kb7BusyText(s.kb7Naming()), "modules": s.modules()}, nil
 	}
 	if err := s.d.Modules.SetOn(module.ID(a.ID), *a.On, module.StopWait); err != nil {
 		s.logf("control: setDevice %s on=%v: %v", a.ID, *a.On, err)
-		return map[string]any{"ok": false, "error": switchFailedText(*a.On, product), "modules": s.modules()}, nil
+		return map[string]any{"ok": false, "error": switchFailedText(*a.On, s.deviceNaming(a.ID, product), err), "modules": s.modules()}, nil
 	}
 	if *a.On {
 		s.logf("%s switched on", product)
@@ -192,7 +239,8 @@ func (s *Service) renameDevice(args json.RawMessage) (any, error) {
 		if errors.Is(err, module.ErrName) {
 			return nil, fmt.Errorf("renameDevice: %w", err)
 		}
-		return nil, errors.New("renameDevice: the reason is in the log")
+		// The window puts "Could not save." in front.
+		return nil, errors.New("renameDevice: " + settingsReason(err))
 	}
 	s.logf("%s named %q", s.productOf(module.ID(a.ID)), s.d.Modules.Name(module.ID(a.ID)))
 	s.queueState()

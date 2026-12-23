@@ -222,7 +222,7 @@ func (s *Switch) notify() {
 }
 
 // DesktopName is the name of Desktop as the sidebar shows it: that of
-// games/desktop.toml, or "Desktop".
+// profiles/desktop.toml, or "Desktop".
 func DesktopName(desktop *layout.Game) string {
 	if desktop != nil && desktop.Name != "" {
 		return desktop.Name

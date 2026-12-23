@@ -7,17 +7,26 @@ import (
 	"strings"
 )
 
-// IconTip is the tooltip of the battery icon of the device named name:
-// "G703 battery: 95%", "G703 battery: 95%, charging" or "G703 battery: not
-// known".
-func IconTip(name string, l Level) string {
-	switch {
-	case !l.Known():
-		return name + " battery: not known"
-	case l.Charging:
-		return fmt.Sprintf("%s battery: %d%%, charging", name, l.Percent)
+// LevelText is a known level in words: "95%" or "95%, charging"; "" for a
+// level that is not known. Every text that says a level takes it from here:
+// the tooltips and the line under the heading of a device's page.
+func LevelText(l Level) string {
+	if !l.Known() {
+		return ""
 	}
-	return fmt.Sprintf("%s battery: %d%%", name, l.Percent)
+	if l.Charging {
+		return fmt.Sprintf("%d%%, charging", l.Percent)
+	}
+	return fmt.Sprintf("%d%%", l.Percent)
+}
+
+// IconTip is the tooltip of the battery icon of the device named name:
+// "G703 battery: 95%", "G703 battery: 95%, charging" or "G703 battery: unknown".
+func IconTip(name string, l Level) string {
+	if !l.Known() {
+		return name + " battery: unknown"
+	}
+	return name + " battery: " + LevelText(l)
 }
 
 // TipPart is what the tooltip of Commander's icon adds for the batteries:
@@ -29,10 +38,7 @@ func TipPart(states []State) string {
 		if !s.Level.Known() {
 			continue
 		}
-		fmt.Fprintf(&b, " · %s %d%%", s.Name, s.Level.Percent)
-		if s.Level.Charging {
-			b.WriteString(", charging")
-		}
+		b.WriteString(" · " + s.Name + " " + LevelText(s.Level))
 	}
 	return b.String()
 }

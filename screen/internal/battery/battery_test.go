@@ -229,6 +229,26 @@ func TestRun(t *testing.T) {
 	<-done
 }
 
+// TestLevelText: the one place that words a level, for the tooltips and the
+// line of a device's page.
+func TestLevelText(t *testing.T) {
+	cases := []struct {
+		level Level
+		want  string
+	}{
+		{Level{Percent: 95}, "95%"},
+		{Level{Percent: 95, Charging: true}, "95%, charging"},
+		{Level{Percent: 0}, "0%"},
+		{Unknown, ""},
+		{Level{Percent: -1, Charging: true}, ""},
+	}
+	for _, c := range cases {
+		if got := LevelText(c.level); got != c.want {
+			t.Errorf("LevelText(%+v) = %q, want %q", c.level, got, c.want)
+		}
+	}
+}
+
 func TestIconTip(t *testing.T) {
 	cases := []struct {
 		level Level
@@ -236,8 +256,8 @@ func TestIconTip(t *testing.T) {
 	}{
 		{Level{Percent: 95}, "G703 battery: 95%"},
 		{Level{Percent: 95, Charging: true}, "G703 battery: 95%, charging"},
-		{Unknown, "G703 battery: not known"},
-		{Level{Percent: -1, Charging: true}, "G703 battery: not known"},
+		{Unknown, "G703 battery: unknown"},
+		{Level{Percent: -1, Charging: true}, "G703 battery: unknown"},
 		{Level{Percent: 0}, "G703 battery: 0%"},
 	}
 	for _, c := range cases {

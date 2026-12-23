@@ -172,11 +172,26 @@ func keysSent(ws []wrote) int {
 	return n
 }
 
+// picturesComplete reports whether all twelve key pictures are in ws in full:
+// the last announce is followed by all of its data reports.
+func picturesComplete(ws []wrote) bool {
+	if keysSent(ws) != Keys {
+		return false
+	}
+	last := 0
+	for i, w := range ws {
+		if !w.data && w.r[0] == 0x21 && w.r[3] == 0x00 {
+			last = i
+		}
+	}
+	return len(ws)-1-last >= keyImageLen/DataLen
+}
+
 func setupWith(buttons map[string][]layout.Button, games ...layout.Game) *Setup {
 	return &Setup{Games: games, Pad: &layout.Pad{Brightness: 40, Buttons: buttons}}
 }
 
-var starCitizen = layout.Game{Name: "Star Citizen", Program: "StarCitizen.exe", File: "games/star-citizen.toml"}
+var starCitizen = layout.Game{Name: "Star Citizen", Program: "StarCitizen.exe", File: "profiles/star-citizen.toml"}
 
 func TestStartThenImagesInOrder(t *testing.T) {
 	h := start(t, setupWith(map[string][]layout.Button{"desktop.toml": {tapButton(0, "a.exe")}}), nil)
@@ -386,7 +401,7 @@ func TestLockAndUnlock(t *testing.T) {
 	setup := setupWith(nil)
 	setup.Pad.LockPicture = lock
 	h := start(t, setup, nil)
-	h.until("twelve pictures", func() bool { return keysSent(h.pad.writes()) == Keys })
+	h.until("twelve pictures", func() bool { return picturesComplete(h.pad.writes()) })
 	before := len(h.pad.writes())
 	h.locks <- true
 	h.until("the lock picture", func() bool { return len(commands(h.pad.writes()[before:])) == 3 })
@@ -429,7 +444,7 @@ func TestLockAndUnlock(t *testing.T) {
 
 func TestLockWithoutPictureIsBlack(t *testing.T) {
 	h := start(t, setupWith(nil), nil)
-	h.until("twelve pictures", func() bool { return keysSent(h.pad.writes()) == Keys })
+	h.until("twelve pictures", func() bool { return picturesComplete(h.pad.writes()) })
 	before := len(h.pad.writes())
 	h.locks <- true
 	h.until("the black panel", func() bool { return len(commands(h.pad.writes()[before:])) == 2 })
@@ -445,7 +460,7 @@ func TestGameProfileSwitchSendsTwelve(t *testing.T) {
 		"star-citizen.toml": {tapButton(0, "b.exe")},
 	}, starCitizen)
 	h := start(t, setup, nil)
-	h.until("twelve pictures", func() bool { return keysSent(h.pad.writes()) == Keys })
+	h.until("twelve pictures", func() bool { return picturesComplete(h.pad.writes()) })
 	before := len(h.pad.writes())
 	h.setRunning(starCitizen.Program, true)
 	h.until("the game's pictures", func() bool { return keysSent(h.pad.writes()[before:]) == Keys })
@@ -464,7 +479,7 @@ func TestGameProfileSwitchSendsTwelve(t *testing.T) {
 	h.until("Desktop's pictures", func() bool { return keysSent(h.pad.writes()[before:]) == Keys })
 }
 
-var dayZ = layout.Game{Name: "DayZ", Program: "DayZ_x64.exe", File: "games/dayz.toml"}
+var dayZ = layout.Game{Name: "DayZ", Program: "DayZ_x64.exe", File: "profiles/dayz.toml"}
 
 // sawRedAt reports whether the image sent after the first announce of key k
 // in ws has a red pixel.
@@ -507,7 +522,7 @@ func TestOwnButtonShowsOnlyItsOwn(t *testing.T) {
 		"star-citizen.toml": {tapButton(5, "b.exe")},
 	}, starCitizen)
 	h := start(t, setup, nil)
-	h.until("twelve pictures", func() bool { return keysSent(h.pad.writes()) == Keys })
+	h.until("twelve pictures", func() bool { return picturesComplete(h.pad.writes()) })
 	before := len(h.pad.writes())
 	h.setRunning(starCitizen.Program, true)
 	h.until("the game's pictures", func() bool { return keysSent(h.pad.writes()[before:]) == Keys })
@@ -538,7 +553,7 @@ func TestOwnButtonShowsOnlyItsOwn(t *testing.T) {
 func TestSwitchBetweenProfilesOnDesktopsButtonsSendsNothing(t *testing.T) {
 	setup := setupWith(map[string][]layout.Button{"desktop.toml": {tapButton(0, "a.exe")}}, starCitizen, dayZ)
 	h := start(t, setup, nil)
-	h.until("twelve pictures", func() bool { return keysSent(h.pad.writes()) == Keys })
+	h.until("twelve pictures", func() bool { return picturesComplete(h.pad.writes()) })
 	before := len(h.pad.writes())
 	h.setRunning(starCitizen.Program, true)
 	time.Sleep(100 * time.Millisecond)
@@ -569,7 +584,7 @@ func TestSwitchBetweenProfilesOnDesktopsButtonsSendsNothing(t *testing.T) {
 
 func TestReloadSendsWhatChanged(t *testing.T) {
 	h := start(t, setupWith(map[string][]layout.Button{"desktop.toml": {tapButton(0, "a.exe")}}), nil)
-	h.until("twelve pictures", func() bool { return keysSent(h.pad.writes()) == Keys })
+	h.until("twelve pictures", func() bool { return picturesComplete(h.pad.writes()) })
 	before := len(h.pad.writes())
 	changed := tapButton(4, "a.exe")
 	changed.Title = "New"

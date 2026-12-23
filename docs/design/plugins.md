@@ -89,8 +89,8 @@ A new step "Plugin action": the plugin and one of its actions.
 
 ### Lighting
 
-A plugin signal is a state in the sense of the lighting's "state" layer, stored as
-`<plugin>.<signal>`; a state layer can name it. While the plugin is off or
+A plugin signal is a status light in the sense of the lighting's `state` layer, stored as
+`<plugin>.<signal>`; a status light can name it. While the plugin is off or
 stopped its signals are off.
 
 ### Settings
@@ -105,7 +105,8 @@ its status and its last log line.
 | Settings heading | Plugins |
 | No plugins | No plugins found. A plugin is a folder in plugins\ in the configuration folder. |
 | Switch | On / Off |
-| Status | Running, Stopped, Off, Could not start: the reason is in the log. |
+| Status | Running, Stopped, Off, Could not start. The reason is in the log. |
+| Status of a plugin whose files changed | Off. The plugin's files changed since you switched it on. Switch it on again if you trust the new files. |
 | Question when switching on | Switch on the plugin "<name>"? It is a program that runs on this PC with your rights, started by Commander. Only switch on plugins you trust. |
 | Question buttons | Switch on, Cancel |
 | Editor choice | Shows: Title / Plugin value |
@@ -114,7 +115,7 @@ its status and its last log line.
 | Step | Plugin action |
 | Step fields | Plugin, Action |
 | A plugin that is off, on a button | <plugin> is off. |
-| Lighting states | the plugin's signals listed under a heading with the plugin's name (for instance "Star Citizen", then "Shields low"), not prefixed on every line |
+| Status lights | the plugin's signals listed under a heading with the plugin's name (for instance "Star Citizen", then "Shields low"), not prefixed on every line |
 
 ## Open for the implementation
 
@@ -148,7 +149,7 @@ fake plugin program that the tests start).
   are dropped with one log line.
 - **Restart rule**: after an exit or bad output the plugin waits 5 s and is
   started again, at most 3 times in 5 minutes; then it stays Stopped, or
-  "Could not start: the reason is in the log." when it never sent its
+  "Could not start. The reason is in the log." when it never sent its
   hello. Switching it off and on starts it again. Values and signals are
   dropped while it does not run, so buttons show `-` and signals are off.
 - **Buttons.** The files of `displaypad/` keep `plugin`, `plugin_value`
@@ -173,8 +174,8 @@ fake plugin program that the tests start).
   `pluginValues`, true for the DisplayPad only); a KB7 layout button with
   `plugin`, `plugin_value` or `plugin_text` is refused by `layout.Load`
   and `layout.CheckButton` with the field error `plugin` "a KB7 button
-  cannot show a plugin value"; a button moved or copied to the KB7 leaves
-  its plugin value behind, as a state the target lacks; and
+  can't show a plugin value"; a button moved or copied to the KB7 leaves
+  its plugin value behind, as a status light the target lacks; and
   `supervisor.Redraw`, its rate limit, `State.Redraw`, the state's
   `pluginRedraw` and the KB7's `pressed` and `released` are gone. Plugin
   action steps stay on KB7 buttons (they write nothing to the keyboard),
@@ -183,12 +184,12 @@ fake plugin program that the tests start).
   per key (`displaypad.KeyGap`).
 - **Presses**: `pressed` and `released` carry the button as
   `displaypad/<game profile>/<position>`.
-- **Lighting**: `light.IsSignal` takes a state named `<id>.<id>` as a
+- **Lighting**: `light.IsSignal` takes a status light named `<id>.<id>` as a
   plugin signal; the engine gives it the signal's value before every frame
   (`run.Deps.Signals`), whatever its start value or toggle. The simple and
-  the advanced lighting view offer the signals in a list next to a state's
+  the advanced lighting view offer the signals in a list next to a status light's
   name, under each plugin's name ("Choose" first, as other lists there).
-- **Settings**: the Plugins section sits after Theme; the switch reads On
+- **Settings**: the Plugins section is the one card of the tab Plugins; the switch reads On
   or Off next to the plugin's name, with the status and the last log line
   under it, and the question shows under the plugin with Switch on and
   Cancel, the focus on Cancel. Opening Settings has Commander look for

@@ -58,7 +58,7 @@ func TestPickCollectionsMissing(t *testing.T) {
 func TestPickCollectionsTwoKeyboards(t *testing.T) {
 	cs := append(append([]collection(nil), kb7Collections...), kb7Collections...)
 	_, err := pickCollections(cs)
-	if !errors.Is(err, ErrNotFound) || !errors.Is(err, errMultiple) {
+	if !errors.Is(err, ErrNotFound) || !errors.Is(err, ErrMultiple) {
 		t.Fatalf("err = %v, want ErrNotFound for more than one KB7", err)
 	}
 }

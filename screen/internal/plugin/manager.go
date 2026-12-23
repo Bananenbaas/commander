@@ -9,13 +9,20 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"maps"
 	"os/exec"
+	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 // The status of a plugin, as Settings shows it.
@@ -23,7 +30,22 @@ const (
 	StatusRunning = "Running"
 	StatusStopped = "Stopped"
 	StatusOff     = "Off"
-	StatusFailed  = "Could not start: the reason is in the log."
+	// StatusFailed is the status of a plugin that never got to its hello in
+	// the restarts allowed, when the cause of its last run is none of those
+	// below.
+	StatusFailed = "Could not start. The reason is in the log."
+	// The status of a plugin that never got to its hello, by the cause of
+	// its last run (failCause).
+	StatusNoProgram   = "Could not start. The plugin's program file is missing."
+	StatusBadManifest = "Could not start. Commander can't read the plugin's " + ManifestFile + " file."
+	StatusRefused     = "Could not start. Windows won't let Commander run the plugin's program."
+	StatusQuit        = "Could not start. The plugin's program quit before it finished starting."
+	StatusProtocol    = "Could not start. The plugin is made for another version of Commander."
+	StatusUnreadable  = "Could not start. The plugin's program sent a message Commander can't read."
+	// StatusChanged is the status of a plugin left off because its files
+	// are not the files the user allowed. It stays until the plugin is
+	// switched on or off again.
+	StatusChanged = "Off. The plugin's files changed since you switched it on. Switch it on again if you trust the new files."
 )
 
 // The restart rule: a plugin that exits or writes something that is not
@@ -68,12 +90,37 @@ var (
 	ErrUnknown  = errors.New("there is no such plugin")
 	ErrNotAsked = errors.New("the plugin is switched on only after the question was answered")
 	ErrNotOn    = errors.New("the plugin is not running")
+	// errNoConsent: the Manager has no ConsentStore, so it cannot keep a yes.
+	errNoConsent = errors.New("there is no place to keep the consent")
 )
+
+// ConsentStore keeps the plugins the user allowed to start, each by the
+// Fingerprint of the files allowed, outside the configuration folder
+// (appdata.PluginConsentStore).
+type ConsentStore interface {
+	// Load returns the plugins allowed, by id; ignored are the ids of the
+	// records that are not this user's on this PC or were changed.
+	// takenOver says there is no yes of plugins/settings.toml of an older
+	// Commander left to take over (TakeOver).
+	Load() (allowed map[string]string, ignored []string, takenOver bool, err error)
+	// Save records that id is allowed to start with the files of
+	// fingerprint.
+	Save(id, fingerprint string) error
+	// TakeOver records each consent of allowed and marks the take-over
+	// done, in one save, when the store shows an upgrade from an older
+	// Commander; taken says it recorded them. Otherwise (a new store, or
+	// one taken over before) it records nothing, marks it done and taken
+	// is false.
+	TakeOver(allowed map[string]string) (taken bool, err error)
+}
 
 // Options configure a Manager.
 type Options struct {
 	Dir     string // the configuration folder
 	Version string // Commander's version, for the hello
+	// Consent keeps the yes of the user; nil: no plugin is ever allowed to
+	// run.
+	Consent ConsentStore
 	// Logf gets what happens, and what the plugins log; nil discards it.
 	Logf func(format string, args ...any)
 	// OnChange is called after anything a user can see changed: a
@@ -108,6 +155,10 @@ type Manager struct {
 	mu      sync.Mutex
 	plugins map[string]*plug
 	entries map[string]Entry // the settings as last read or written
+	// allowed are the plugins the user allowed to run, by id, with the
+	// fingerprint of the files allowed: as the ConsentStore holds them, less
+	// the plugins found changed since.
+	allowed map[string]string
 	closed  bool
 }
 
@@ -125,11 +176,34 @@ type plug struct {
 	// loggedFull: the line that says logged is full was written.
 	loggedFull bool
 	hellos     int // hello messages taken in this run
-	// The window of the log limit: when it began, the messages kept and
-	// the ones dropped in it.
-	logStart   time.Time
-	logCount   int
-	logDropped int
+	// The windows of the log limit: one for `log` messages (guarded by
+	// Manager.mu) and one for standard error lines (the same lock).
+	logLim rateWindow
+	errLim rateWindow
+}
+
+// rateWindow counts what is kept in a window of logWindow and what is
+// dropped in it. The caller holds the lock that guards it.
+type rateWindow struct {
+	start   time.Time
+	count   int
+	dropped int
+}
+
+// take says whether one more entry at now is kept (at most logMax per
+// window). When a new window begins, flush is the number dropped in the one
+// before, which the caller must log.
+func (w *rateWindow) take(now time.Time) (keep bool, flush int) {
+	if w.start.IsZero() || now.Sub(w.start) >= logWindow {
+		flush = w.dropped
+		w.start, w.count, w.dropped = now, 0, 0
+	}
+	if w.count < logMax {
+		w.count++
+		return true, flush
+	}
+	w.dropped++
+	return false, flush
 }
 
 // runner is the goroutine that keeps a plugin running.
@@ -172,7 +246,7 @@ func New(o Options) *Manager {
 	if o.Restarts <= 0 {
 		o.Restarts = Restarts
 	}
-	return &Manager{o: o, plugins: map[string]*plug{}, entries: map[string]Entry{}}
+	return &Manager{o: o, plugins: map[string]*plug{}, entries: map[string]Entry{}, allowed: map[string]string{}}
 }
 
 func (m *Manager) logf(format string, args ...any) { m.o.Logf(format, args...) }
@@ -183,17 +257,143 @@ func (m *Manager) changed() {
 	}
 }
 
-// Start finds the plugins and starts those that are on.
+// Start finds the plugins and starts those that are on and allowed. At the
+// first start after an upgrade from an older Commander (ConsentStore.TakeOver
+// decides), the plugins that plugins/settings.toml has on with that
+// version's yes are allowed with the files they have now, once; after that
+// such a yes counts for nothing and is taken out of the file.
 func (m *Manager) Start() {
 	entries, err := LoadSettings(m.o.Dir)
+	settingsRead := err == nil
 	if err != nil {
 		m.logf("plugins: %s/%s cannot be read, so every plugin stays off: %v", Folder, SettingsFile, err)
 		entries = map[string]Entry{}
 	}
+	allowed := map[string]string{}
+	takenOver := false
+	if m.o.Consent == nil {
+		m.logf("plugins: there is no place to keep consents, so no plugin runs")
+	} else if got, ignored, over, err := m.o.Consent.Load(); err != nil {
+		m.logf("plugins: the consents cannot be read, so no plugin runs (switched on: %s): %v", idList(onIDs(entries)), err)
+	} else {
+		allowed, takenOver = got, over
+		if len(ignored) > 0 {
+			m.logf("plugins: the consents of %s were given by another Windows user, on another PC or were changed since; those plugins ask again", idList(ignored))
+		}
+		if !takenOver && settingsRead {
+			takenOver = m.takeOver(entries, allowed)
+		} else if !takenOver {
+			m.logf("plugins: the plugins switched on before are not taken over now, as %s/%s cannot be read; that is tried again at the next start", Folder, SettingsFile)
+		}
+	}
+	if takenOver {
+		entries = m.scrub(entries)
+	}
 	m.mu.Lock()
 	m.entries = entries
+	m.allowed = allowed
 	m.mu.Unlock()
 	m.Refresh()
+}
+
+// takeOver allows each plugin that entries has on with the yes of an older
+// Commander, with the fingerprint of its files now, and adds them to
+// allowed. It reports whether the take-over is done: false when the store
+// could not save it, so it is tried again at the next start and those
+// plugins do not run now.
+func (m *Manager) takeOver(entries map[string]Entry, allowed map[string]string) bool {
+	found := map[string]string{}
+	for id, e := range entries {
+		if !e.On || !e.Asked || allowed[id] != "" {
+			continue
+		}
+		if !action.ValidID(id) {
+			m.logf("plugins: %q in %s/%s is not a plugin id; its yes is not taken over", short(id), Folder, SettingsFile)
+			continue
+		}
+		fp, err := Fingerprint(filepath.Join(m.o.Dir, Folder, id))
+		if err != nil {
+			m.logf("plugin %s: its yes is not taken over, as its files cannot be fingerprinted, so it asks again when switched on: %v", id, err)
+			continue
+		}
+		found[id] = fp
+	}
+	taken, err := m.o.Consent.TakeOver(found)
+	if err != nil {
+		m.logf("plugins: the plugins switched on before (%s) were not taken over, so they do not run now; that is tried again at the next start: %v", idList(mapKeys(found)), err)
+		return false
+	}
+	if !taken {
+		if len(found) > 0 {
+			m.logf("plugins: the yes in %s/%s of %s is not taken over, as Commander's own settings show no earlier version; those plugins ask again", Folder, SettingsFile, idList(mapKeys(found)))
+		}
+		return true
+	}
+	for id, fp := range found {
+		allowed[id] = fp
+	}
+	m.logf("plugins: took over the yes of the plugins switched on before (%s); from now on only a yes kept with Commander's own settings counts", idList(mapKeys(found)))
+	return true
+}
+
+// maxIDsLogged is the most plugin ids one log line names.
+const maxIDsLogged = 20
+
+// idList is ids for a log line: sorted, each cut as short does, at most
+// maxIDsLogged of them and then how many more; "none" without any.
+func idList(ids []string) string {
+	if len(ids) == 0 {
+		return "none"
+	}
+	s := slices.Clone(ids)
+	sort.Strings(s)
+	more := 0
+	if len(s) > maxIDsLogged {
+		more = len(s) - maxIDsLogged
+		s = s[:maxIDsLogged]
+	}
+	for i := range s {
+		s[i] = short(s[i])
+	}
+	out := strings.Join(s, ", ")
+	if more > 0 {
+		out += fmt.Sprintf(" and %d more", more)
+	}
+	return out
+}
+
+// mapKeys is the ids of m.
+func mapKeys(m map[string]string) []string {
+	return slices.Collect(maps.Keys(m))
+}
+
+// onIDs is the ids that entries has switched on.
+func onIDs(entries map[string]Entry) []string {
+	var ids []string
+	for id, e := range entries {
+		if e.On {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+// scrub drops the yes of older Commanders from entries and, when there was
+// one, from plugins/settings.toml, so a copy of the folder no longer
+// carries it. A file that cannot be written is logged and left.
+func (m *Manager) scrub(entries map[string]Entry) map[string]Entry {
+	out := make(map[string]Entry, len(entries))
+	had := false
+	for id, e := range entries {
+		had = had || e.Asked
+		out[id] = Entry{On: e.On}
+	}
+	if had {
+		if err := SaveSettings(m.o.Dir, out); err != nil {
+			m.logf("plugins: the yes of older Commanders stays in %s/%s, where it counts for nothing: %v", Folder, SettingsFile, err)
+		}
+	}
+	return out
 }
 
 // Refresh looks for plugins again: a new folder is added, and one that is
@@ -217,7 +417,7 @@ func (m *Manager) Refresh() {
 		if p == nil {
 			p = &plug{man: man, status: StatusOff, values: map[string]Value{}, signals: map[string]bool{}, logged: map[string]bool{}}
 			m.plugins[man.ID] = p
-			if e := m.entries[man.ID]; e.On && e.Asked {
+			if m.onLocked(man.ID) {
 				start = append(start, p)
 			}
 			continue
@@ -233,6 +433,18 @@ func (m *Manager) Refresh() {
 	}
 	for _, p := range start {
 		m.startLocked(p)
+	}
+	m.mu.Unlock()
+	m.changed()
+}
+
+func (m *Manager) Reopen() {
+	m.mu.Lock()
+	m.closed = false
+	for _, p := range m.plugins {
+		if p.run == nil && m.onLocked(p.man.ID) {
+			m.startLocked(p)
+		}
 	}
 	m.mu.Unlock()
 	m.changed()
@@ -262,9 +474,8 @@ func (m *Manager) List() []Info {
 	defer m.mu.Unlock()
 	out := make([]Info, 0, len(m.plugins))
 	for _, p := range m.plugins {
-		e := m.entries[p.man.ID]
 		in := Info{
-			ID: p.man.ID, Name: p.man.Name, On: e.On && e.Asked, Asked: e.Asked,
+			ID: p.man.ID, Name: p.man.Name, On: m.onLocked(p.man.ID), Asked: m.allowedLocked(p.man.ID),
 			Status: p.status, Log: p.lastLog,
 			Values: []Named{}, Actions: []Named{}, Signals: []Named{},
 		}
@@ -279,9 +490,59 @@ func (m *Manager) List() []Info {
 	return out
 }
 
+// allowedLocked reports whether plugin id is allowed to run with the files
+// it had when last checked; m.mu is held.
+func (m *Manager) allowedLocked(id string) bool { return m.allowed[id] != "" }
+
+// onLocked reports whether plugin id is switched on and allowed; m.mu is
+// held.
+func (m *Manager) onLocked(id string) bool { return m.entries[id].On && m.allowedLocked(id) }
+
+// allow records that the user allowed plugin id, in folder dir, to run with
+// the files it has now. undo puts back what was allowed before, for a
+// switch-on that fails after it; it is nil after an error.
+func (m *Manager) allow(id, dir string) (undo func(), err error) {
+	if m.o.Consent == nil {
+		m.logf("plugin %s: not switched on: %v", id, errNoConsent)
+		return nil, errNoConsent
+	}
+	fp, err := Fingerprint(dir)
+	if err != nil {
+		m.logf("plugin %s: not switched on, as its files cannot be fingerprinted: %v", id, err)
+		return nil, fmt.Errorf("fingerprinting plugin %s: %w", id, err)
+	}
+	m.mu.Lock()
+	prev := m.allowed[id]
+	m.mu.Unlock()
+	if err := m.o.Consent.Save(id, fp); err != nil {
+		m.logf("plugin %s: not switched on, as the consent cannot be saved: %v", id, err)
+		return nil, fmt.Errorf("saving the consent of plugin %s: %w", id, err)
+	}
+	m.mu.Lock()
+	m.allowed[id] = fp
+	m.mu.Unlock()
+	undo = func() {
+		m.mu.Lock()
+		if m.allowed[id] == fp {
+			if prev == "" {
+				delete(m.allowed, id)
+			} else {
+				m.allowed[id] = prev
+			}
+		}
+		m.mu.Unlock()
+		// "" takes the record out.
+		if err := m.o.Consent.Save(id, prev); err != nil {
+			m.logf("plugin %s: the consent of a switch-on that failed stays saved: %v", id, err)
+		}
+	}
+	return undo, nil
+}
+
 // SetOn switches plugin id on or off and saves that. Switching on needs
-// the question answered: answered says the user answered it now, and it
-// is remembered. A plugin that is on and stopped is started again.
+// the question answered: answered says the user answered it now, which is
+// kept in the ConsentStore with the fingerprint of the plugin's files. A
+// plugin that is on and stopped is started again.
 func (m *Manager) SetOn(id string, on, answered bool) error {
 	m.mu.Lock()
 	p := m.plugins[id]
@@ -289,19 +550,40 @@ func (m *Manager) SetOn(id string, on, answered bool) error {
 		m.mu.Unlock()
 		return ErrUnknown
 	}
-	e := m.entries[id]
-	if on && !e.Asked && !answered {
-		m.mu.Unlock()
+	allowed, dir := m.allowedLocked(id), p.man.Dir
+	m.mu.Unlock()
+	if on && !allowed && !answered {
 		return ErrNotAsked
 	}
+	// undo takes back a consent saved below when the switch-on fails after
+	// it, so a failed switch-on leaves no consent.
+	undo := func() {}
+	if on && answered {
+		// Hashed without the lock: a large plugin takes a moment.
+		u, err := m.allow(id, dir)
+		if err != nil {
+			return err
+		}
+		undo = u
+	}
+	m.mu.Lock()
+	if m.plugins[id] != p || m.closed {
+		m.mu.Unlock()
+		undo()
+		return ErrUnknown
+	}
+	e := m.entries[id]
 	next := map[string]Entry{}
 	for k, v := range m.entries {
 		next[k] = v
 	}
-	ne := Entry{On: on, Asked: e.Asked || (on && answered)}
+	// Asked is kept as read: true only while the take-over of an older
+	// Commander's yes is still to be done.
+	ne := Entry{On: on, Asked: e.Asked}
 	next[id] = ne
 	if err := SaveSettings(m.o.Dir, next); err != nil {
 		m.mu.Unlock()
+		undo()
 		return fmt.Errorf("saving %s/%s: %w", Folder, SettingsFile, err)
 	}
 	m.entries = next
@@ -314,6 +596,10 @@ func (m *Manager) SetOn(id string, on, answered bool) error {
 	if !on {
 		p.status = StatusOff
 		m.logf("plugin %s: switched off", id)
+	} else if p.status == StatusChanged {
+		// Switched on again: Off, as a plugin switched on the first time,
+		// until its runner says how it goes.
+		p.status = StatusOff
 	}
 	m.mu.Unlock()
 	if wait != nil {
@@ -321,7 +607,7 @@ func (m *Manager) SetOn(id string, on, answered bool) error {
 	}
 	if on {
 		m.mu.Lock()
-		if !m.closed && p.run == nil && m.entries[id].On {
+		if !m.closed && p.run == nil && m.onLocked(id) {
 			m.logf("plugin %s: switched on", id)
 			m.startLocked(p)
 		}
@@ -336,7 +622,7 @@ func (m *Manager) startLocked(p *plug) {
 	r := &runner{stop: make(chan struct{}), done: make(chan struct{})}
 	p.run = r
 	p.lastLog = ""
-	go m.supervise(p, r)
+	go func() { defer panics.Log(); m.supervise(p, r) }()
 }
 
 // setStatus sets p's status unless r no longer runs it, and reports the
@@ -359,11 +645,27 @@ func (m *Manager) supervise(p *plug, r *runner) {
 	defer m.clear(p)
 	var restarts []time.Time
 	everRan := false
+	// cause is the status of the last run that did not get to its hello,
+	// when Commander knows why; "" for a cause it cannot name.
+	cause := ""
 	for {
-		if m.once(p, r) {
+		ran, final, why := m.once(p, r)
+		if ran {
 			everRan = true
 		}
+		cause = why
 		m.clear(p)
+		if final != "" {
+			// Not started, and starting it again would not help.
+			m.mu.Lock()
+			own := p.run == r
+			if own {
+				p.status = final
+			}
+			m.mu.Unlock()
+			m.changed()
+			return
+		}
 		select {
 		case <-r.stop:
 			return
@@ -381,6 +683,9 @@ func (m *Manager) supervise(p *plug, r *runner) {
 			status := StatusStopped
 			if !everRan {
 				status = StatusFailed
+				if cause != "" {
+					status = cause
+				}
 			}
 			m.logf("plugin %s: stopped after %d restarts in %v", p.man.ID, len(restarts), m.o.Window)
 			m.setStatus(p, r, status)
@@ -412,14 +717,58 @@ func (m *Manager) clear(p *plug) {
 }
 
 // once starts p's program and talks to it until it ends or r is stopped.
-// It reports whether the plugin got as far as its hello.
-func (m *Manager) once(p *plug, r *runner) bool {
+// It reports whether the plugin got as far as its hello. final, when not
+// "", is the status p stays in without being started again: StatusChanged
+// when its files are not the files the user allowed. Files that cannot be
+// fingerprinted go through the restart rule like a plugin that ended.
+// cause is the status that says why a run without a hello did not get
+// there, where Commander knows it (StatusNoProgram and the others); "" for
+// any other cause.
+//
+// The program starts only after its files are held (holdFiles), hashed and
+// found equal to the fingerprint allowed, and after plugin.toml is read
+// again from those files; they are let go once the program started.
+func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 	m.mu.Lock()
 	man := p.man
+	want := m.allowed[man.ID]
 	m.mu.Unlock()
+	held, err := holdFiles(man.Dir)
+	defer func() { release(held) }()
+	fp := ""
+	if err == nil {
+		fp, err = fingerprintFrom(held)
+	}
+	if err != nil {
+		// Perhaps a file is locked for a moment: the restart rule tries
+		// again, and nothing starts unhashed.
+		m.logf("plugin %s: not started, as its files cannot be fingerprinted: %v", man.ID, err)
+		return false, "", ""
+	}
+	if want == "" {
+		m.logf("plugin %s: not started, as it was not allowed", man.ID)
+		return false, StatusOff, ""
+	}
+	if fp != want {
+		m.logf("plugin %s: not started, as its files changed since it was allowed; it stays off until it is switched on again", man.ID)
+		m.mu.Lock()
+		if m.allowed[man.ID] == want {
+			delete(m.allowed, man.ID)
+		}
+		m.mu.Unlock()
+		return false, StatusChanged, ""
+	}
+	man = readManifest(filepath.Dir(man.Dir), man.ID)
 	if man.Err != "" {
 		m.logf("plugin %s: %s", man.ID, man.Err)
-		return false
+		switch {
+		case man.NoProgram:
+			return false, "", StatusNoProgram
+		case man.Unreadable:
+			return false, "", StatusBadManifest
+		}
+		// A program path Commander refuses: the log says which.
+		return false, "", ""
 	}
 	cmd := exec.Command(man.Program, man.Args...)
 	cmd.Dir = man.Dir
@@ -427,21 +776,24 @@ func (m *Manager) once(p *plug, r *runner) bool {
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		m.logf("plugin %s: %v", man.ID, err)
-		return false
+		return false, "", ""
 	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		m.logf("plugin %s: %v", man.ID, err)
-		return false
+		return false, "", ""
 	}
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
 		m.logf("plugin %s: %v", man.ID, err)
-		return false
+		return false, "", ""
 	}
-	if err := cmd.Start(); err != nil {
+	err = cmd.Start()
+	release(held)
+	held = nil
+	if err != nil {
 		m.logf("plugin %s: could not start %s: %v", man.ID, man.Program, err)
-		return false
+		return false, "", startCause(err)
 	}
 	m.logf("plugin %s: started %s", man.ID, man.Program)
 	out := make(chan []byte, outQueue)
@@ -453,17 +805,18 @@ func (m *Manager) once(p *plug, r *runner) bool {
 	m.mu.Unlock()
 	m.setStatus(p, r, StatusRunning)
 
-	go writeLines(stdin, out)
+	go func() { defer panics.Log(); writeLines(stdin, out) }()
 	errDone := make(chan struct{})
 	go func() {
+		defer panics.Log()
 		defer close(errDone)
-		m.readErr(man.ID, stderr)
+		m.readErr(p, stderr)
 	}()
 	lines := make(chan []byte)
 	readErr := make(chan error, 1)
-	go readLines(stdout, lines, readErr)
+	go func() { defer panics.Log(); readLines(stdout, lines, readErr) }()
 
-	hello := false
+	hello = false
 	stopped := false
 	for {
 		select {
@@ -472,13 +825,23 @@ func (m *Manager) once(p *plug, r *runner) bool {
 		case ln, ok := <-lines:
 			if !ok {
 				err := <-readErr
-				if errors.Is(err, bufio.ErrTooLong) {
+				tooLong := errors.Is(err, bufio.ErrTooLong)
+				if tooLong {
 					m.logf("plugin %s: wrote a line longer than %d bytes; stopping it", man.ID, MaxLine)
 					cmd.Process.Kill()
 				}
 				m.end(p, out)
-				m.wait(man.ID, cmd, errDone, false)
-				return hello
+				exit, killed := m.wait(man.ID, cmd, errDone, false)
+				var ee *exec.ExitError
+				switch {
+				case hello:
+				case tooLong:
+					cause = StatusUnreadable
+				case err == nil && !killed && (exit == nil || errors.As(exit, &ee)):
+					// Its output ended because it quit by itself.
+					cause = StatusQuit
+				}
+				return hello, "", cause
 			}
 			got, bad := m.handle(p, ln)
 			hello = hello || got
@@ -486,9 +849,12 @@ func (m *Manager) once(p *plug, r *runner) bool {
 				m.logf("plugin %s: %s; stopping it", man.ID, bad)
 				cmd.Process.Kill()
 				m.end(p, out)
-				go drain(lines)
+				go func() { defer panics.Log(); drain(lines) }()
 				m.wait(man.ID, cmd, errDone, true)
-				return hello
+				if !hello {
+					cause = badCause(bad)
+				}
+				return hello, "", cause
 			}
 			continue
 		}
@@ -509,13 +875,47 @@ func (m *Manager) once(p *plug, r *runner) bool {
 			case <-t.C:
 				m.logf("plugin %s: did not end within %v; killing it", man.ID, m.o.Grace)
 				cmd.Process.Kill()
-				go drain(lines)
+				go func() { defer panics.Log(); drain(lines) }()
 				break wait
 			}
 		}
 		m.wait(man.ID, cmd, errDone, true)
 	}
-	return hello
+	return hello, "", ""
+}
+
+// startCause is the status that says why a program could not be started
+// with err, where Commander knows it; "" for any other cause, such as a
+// file that another program has open or a file that is not a program.
+// StatusRefused is only for Windows refusing to run the file
+// (refusedToRun).
+func startCause(err error) string {
+	switch {
+	case errors.Is(err, fs.ErrNotExist) || errors.Is(err, exec.ErrNotFound):
+		return StatusNoProgram
+	case refusedToRun(err):
+		return StatusRefused
+	}
+	return ""
+}
+
+// The reasons handle gives to stop a plugin: a line that is not JSON, and a
+// hello of another protocol.
+const (
+	badNotJSON  = "wrote a line that is not a JSON object"
+	badProtocol = "speaks protocol " // followed by the protocol it speaks
+)
+
+// badCause is the status that says why a plugin stopped for bad, before its
+// hello.
+func badCause(bad string) string {
+	if bad == badNotJSON {
+		return StatusUnreadable
+	}
+	if strings.HasPrefix(bad, badProtocol) {
+		return StatusProtocol
+	}
+	return ""
 }
 
 // end stops the messages to p's program: its input is closed once the
@@ -525,8 +925,8 @@ func (m *Manager) end(p *plug, out chan []byte) {
 	if p.out == out {
 		p.out = nil
 	}
-	n := p.logDropped
-	p.logDropped = 0
+	n := p.logLim.dropped
+	p.logLim.dropped = 0
 	m.mu.Unlock()
 	m.logDropped(p.man.ID, n)
 	close(out)
@@ -534,8 +934,9 @@ func (m *Manager) end(p *plug, out chan []byte) {
 
 // wait waits for the program to end, killing it when it does not within
 // Grace, and logs how it ended. quiet leaves out the line of a stop that
-// was asked for.
-func (m *Manager) wait(id string, cmd *exec.Cmd, errDone <-chan struct{}, quiet bool) {
+// was asked for. err is how it ended (cmd.Wait); killed says it was killed
+// here.
+func (m *Manager) wait(id string, cmd *exec.Cmd, errDone <-chan struct{}, quiet bool) (err error, killed bool) {
 	t := time.NewTimer(m.o.Grace)
 	defer t.Stop()
 	select {
@@ -543,12 +944,12 @@ func (m *Manager) wait(id string, cmd *exec.Cmd, errDone <-chan struct{}, quiet 
 	case <-t.C:
 	}
 	exited := make(chan error, 1)
-	go func() { exited <- cmd.Wait() }()
-	var err error
+	go func() { defer panics.Log(); exited <- cmd.Wait() }()
 	select {
 	case err = <-exited:
 	case <-time.After(m.o.Grace):
 		cmd.Process.Kill()
+		killed = true
 		err = <-exited
 	}
 	if !quiet {
@@ -558,6 +959,7 @@ func (m *Manager) wait(id string, cmd *exec.Cmd, errDone <-chan struct{}, quiet 
 			m.logf("plugin %s: ended", id)
 		}
 	}
+	return err, killed
 }
 
 // writeLines writes the messages of out to w and closes w once out is
@@ -592,15 +994,44 @@ func drain(lines <-chan []byte) {
 }
 
 // readErr logs what a plugin writes to its standard error, line by line.
-func (m *Manager) readErr(id string, r io.Reader) {
+// At most logMax lines per logWindow reach the log; the others are read and
+// dropped, so the pipe is always drained.
+func (m *Manager) readErr(p *plug, r io.Reader) {
+	id := p.man.ID
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 4096), MaxLine)
 	for sc.Scan() {
-		if t := cleanText(sc.Text(), maxLogLine); t != "" {
+		t := cleanText(sc.Text(), maxLogLine)
+		if t == "" {
+			continue
+		}
+		now := m.o.Now()
+		m.mu.Lock()
+		keep, dropped := p.errLim.take(now)
+		m.mu.Unlock()
+		m.errDropped(id, dropped)
+		if keep {
 			m.logf("plugin %s (error output): %s", id, t)
 		}
 	}
+	if errors.Is(sc.Err(), bufio.ErrTooLong) {
+		// Written once per run, and not counted against the limit.
+		m.logf("plugin %s: a standard error line was longer than %d bytes; the rest of its standard error in this run is not logged", id, MaxLine)
+	}
 	io.Copy(io.Discard, r)
+	m.mu.Lock()
+	n := p.errLim.dropped
+	p.errLim.dropped = 0
+	m.mu.Unlock()
+	m.errDropped(id, n)
+}
+
+// errDropped logs how many standard error lines of plugin id were dropped;
+// none: no line.
+func (m *Manager) errDropped(id string, n int) {
+	if n > 0 {
+		m.logf("plugin %s: %d standard error lines dropped (more than %d in %v)", id, n, logMax, logWindow)
+	}
 }
 
 // once logs msg the first time key comes up for the current process of p.
@@ -650,7 +1081,7 @@ func (m *Manager) handle(p *plug, ln []byte) (hello bool, bad string) {
 	}
 	var msg map[string]json.RawMessage
 	if err := json.Unmarshal(ln, &msg); err != nil {
-		return false, "wrote a line that is not a JSON object"
+		return false, badNotJSON
 	}
 	if len(msg) != 1 {
 		m.logOnce(p, "shape", "a message is one object with one key; ignored")
@@ -684,7 +1115,7 @@ func (m *Manager) hello(p *plug, body json.RawMessage) (bool, string) {
 		if h.Protocol != nil {
 			got = fmt.Sprint(*h.Protocol)
 		}
-		return false, fmt.Sprintf("speaks protocol %s, Commander speaks %d", got, Protocol)
+		return false, fmt.Sprintf("%s%s, Commander speaks %d", badProtocol, got, Protocol)
 	}
 	h.Values = m.named(p, "value", h.Values)
 	h.Actions = m.named(p, "action", h.Actions)
@@ -862,17 +1293,9 @@ func (m *Manager) log(p *plug, body json.RawMessage) {
 	}
 	now := m.o.Now()
 	m.mu.Lock()
-	dropped := 0
-	if p.logStart.IsZero() || now.Sub(p.logStart) >= logWindow {
-		dropped = p.logDropped
-		p.logStart, p.logCount, p.logDropped = now, 0, 0
-	}
-	keep := p.logCount < logMax
+	keep, dropped := p.logLim.take(now)
 	if keep {
-		p.logCount++
 		p.lastLog = text
-	} else {
-		p.logDropped++
 	}
 	m.mu.Unlock()
 	m.logDropped(p.man.ID, dropped)

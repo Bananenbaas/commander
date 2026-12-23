@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 // ErrClosed is returned by the calls made after Close.
@@ -73,7 +75,7 @@ func start(logf func(string, ...any), open opener) (*Windows, error) {
 		done:    make(chan struct{}),
 	}
 	ready := make(chan error, 1)
-	go w.serve(logf, open, ready)
+	go func() { defer panics.Log(); w.serve(logf, open, ready) }()
 	if err := <-ready; err != nil {
 		<-w.done
 		return nil, err

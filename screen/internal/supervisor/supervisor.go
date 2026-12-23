@@ -5,9 +5,10 @@
 // are applied, and so that an error leaves it waiting for a reload instead of
 // ending it.
 //
-// While the folder is at rest (defaults/rest exists, see package defaults) no
-// loop is started and nothing is applied, so nothing opens the keyboard; the
-// requests are still carried out as far as they need no keyboard.
+// While the folder is at rest (devices/kb7/defaults/rest exists, see package
+// defaults) no loop is started and nothing is applied, so nothing opens the
+// keyboard; the requests are still carried out as far as they need no
+// keyboard.
 //
 // While the KB7 is switched off (Options.Off, SwitchOff) there is no loop
 // either, and every request that would load the configuration for the
@@ -37,14 +38,20 @@
 // the folder, and after Swarm II has closed. A keyboard
 // that no longer holds the layout sets State.Changed and nothing else: what
 // is done about it is for the user to ask. Changed is kept in the folder
-// (defaults/changed), so it is set again after a restart.
+// (devices/kb7/defaults/changed), so it is set again after a restart.
 //
 // A save to the keyboard (an Apply) that fails after the configuration
-// loaded sets State.Owed, kept in the folder as well (defaults/owed).
-// Commander then tries it again by itself once the loop reports the
-// keyboard in use: at once for the first try, and later ones only when the
-// last Apply began at least 1, 5 and then 15 minutes before. An Apply that
-// works ends it, and so does the rest.
+// loaded sets State.Owed, kept in the folder as well
+// (devices/kb7/defaults/owed). Commander then tries it again by itself once
+// the loop reports the keyboard in use: at once for the first try, and later
+// ones only when the last Apply began at least 1, 5 and then 15 minutes
+// before. An Apply that works ends it, and so does the rest.
+//
+// While the state is Failed because the configuration could not be loaded,
+// Commander reloads it by itself once the folder was changed, has stayed
+// unchanged for settleTime and loads again (reloadWhenFixed). Nothing else
+// reloads by itself: a change to the folder while the loop runs waits for a
+// reload, a save or an Apply.
 //
 // A request is looked at when Serve comes to carry it out, not when it was
 // asked: keeping the keyboard as it is, and putting the layout back while
@@ -70,13 +77,19 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
+	"github.com/Bananenbaas/commander/screen/internal/keyboard"
 	"github.com/Bananenbaas/commander/screen/internal/keys"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/light"
+	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/request"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
+	"github.com/Bananenbaas/commander/screen/internal/sentence"
+	"github.com/Bananenbaas/commander/screen/internal/store"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 // Phase is what the supervisor is doing.
@@ -92,7 +105,8 @@ const (
 	// the defaults are restored or read.
 	Applying
 	// Failed: no loop runs, because the configuration could not be loaded
-	// or the loop ended with an error. Reload tries again.
+	// or the loop ended with an error. Reload tries again; after a load
+	// error so does a change to the folder that loads (reloadWhenFixed).
 	Failed
 	// Stopped: Serve is done.
 	Stopped
@@ -139,13 +153,17 @@ type State struct {
 	// that was refused or failed. It is cleared by a successful start,
 	// reload or Apply.
 	Err string
+	// ErrUnplug says that Err is a save that left the keyboard in upload mode
+	// (keyboard.ErrUploadLeftOpen): the user must unplug it and plug it back
+	// in. It is set wherever Err is, and only there.
+	ErrUnplug bool
 	// Note is the outcome of an Apply, such as "3 pictures sent, 9
 	// unchanged.", or of work for the defaults. It is set only in the one
 	// State reported when that work has finished.
 	Note string
-	// Rest is set while defaults/rest exists in the folder: Commander
-	// leaves the keyboard alone. It is also set when that marker could not
-	// be read, with Err saying so.
+	// Rest is set while devices/kb7/defaults/rest exists in the folder:
+	// Commander leaves the keyboard alone. It is also set when that marker
+	// could not be read, with Err saying so.
 	Rest bool
 	// RestKind says how the rest began: defaults.RestDefaults (the defaults
 	// were restored), defaults.RestAsIs (the keyboard was kept as it is) or
@@ -183,15 +201,19 @@ type State struct {
 	// Owed is set while a save to the KB7 did not reach it: an Apply asked
 	// for by a save, the tray or Try again failed after the configuration
 	// loaded. Commander does it again by itself once the keyboard answers
-	// (retryOwed). It is kept in the folder (defaults/owed), so it survives
-	// a restart, and it ends with an Apply that works and with the rest.
+	// (retryOwed). It is kept in the folder (devices/kb7/defaults/owed), so it
+	// survives a restart, and it ends with an Apply that works and with the
+	// rest.
 	Owed bool
 	// SaveErr says why the last save to the KB7 failed, as one line without
-	// a lead, and NoAnswer that it failed because the keyboard did not
-	// answer: it timed out, was disconnected or was not found. Both are set
-	// with Owed and cleared with it.
-	SaveErr  string
-	NoAnswer bool
+	// a lead (in plain words for the device's errors, deviceReason), and
+	// NoAnswer that it failed because the keyboard did not answer: it timed
+	// out or was disconnected. NotConnected says that it failed because no
+	// KB7 was connected, or more than one. All are set with Owed and cleared
+	// with it.
+	SaveErr      string
+	NoAnswer     bool
+	NotConnected bool
 	// SaveFails counts the saves to the KB7 asked for in this process that
 	// failed, the automatic ones left out: the window shows each new one in
 	// its work dialog.
@@ -205,11 +227,39 @@ const reloadLimit = 15 * time.Second
 
 // RestNote is State.Note after an Apply asked while at rest: nothing was
 // applied. It does not say "saved": an Apply asked from the tray saved
-// nothing.
+// nothing. It names the KB7 by its product's name; RestNoteFor names it as
+// the user named it.
 const RestNote = "Commander is not using the KB7. Nothing goes to it until you restore your Commander settings."
 
-// FactoryResetNote is State.Note after a factory reset that worked.
-const FactoryResetNote = "The KB7 is on factory settings"
+// RestNoteFor is RestNote with the KB7 named as n.
+func RestNoteFor(n module.DeviceName) string {
+	return "Commander is not using " + n.InSentence() + ". Nothing goes to it until you restore your Commander settings."
+}
+
+// FactoryResetNote is State.Note after a factory reset that worked, with
+// the KB7 named by its product's name; FactoryResetNoteFor names it as the
+// user named it.
+const FactoryResetNote = "The KB7 is on factory settings."
+
+// FactoryResetNoteFor is FactoryResetNote with the KB7 named as n.
+func FactoryResetNoteFor(n module.DeviceName) string {
+	return n.AtStart() + " is on factory settings."
+}
+
+// productName is the KB7 named by its product's name, as the texts name it
+// while the user did not rename it.
+var productName = module.DeviceName{Name: "KB7"}
+
+// name is the KB7 as the texts for the user name it now: Options.Naming,
+// or the product's name.
+func (s *Supervisor) name() module.DeviceName {
+	if s.naming != nil {
+		if n := s.naming(); n.Name != "" {
+			return n
+		}
+	}
+	return productName
+}
 
 // DefaultsJob is keyboard work for the defaults that the loop is stopped for.
 type DefaultsJob int
@@ -304,9 +354,26 @@ type Options struct {
 	// Off starts the supervisor with the KB7 switched off: Serve loads
 	// nothing, starts no loop and reports Off, until SwitchOn.
 	Off bool
+	// Naming is the KB7 as the texts for the user name it now
+	// (module.DeviceName): the name the user gave it, or the product's. It is
+	// asked each time such a text is made, so a rename shows in the next one.
+	// Nil, or a name that is empty: the product's name, "the KB7". The log
+	// keeps the product's name.
+	Naming func() module.DeviceName
+	// Reloaded is called when Commander reloads the configuration by itself
+	// (reloadWhenFixed), so that the other devices read the folder again as
+	// the tray's Reload configuration has them do. It is called from Serve's
+	// goroutine and must not wait for Serve. Nil: only the KB7 reloads.
+	Reloaded func()
 }
 
 const defaultPoll = 2 * time.Second
+
+// settleTime is how long the configuration folder must stay unchanged before
+// Commander reloads it by itself after it could not be loaded: an editor that
+// writes a file in two steps, or a user who saves several files one after
+// another, is done by then.
+const settleTime = 2 * time.Second
 
 // acquireUser takes the per-user lock; tests replace it.
 var acquireUser = runlock.AcquireUser
@@ -341,6 +408,8 @@ const (
 	// opRetry is an Apply that Commander asks for by itself, for a save that
 	// is still owed (State.Owed). It is carried out as opApply.
 	opRetry
+	opGiveBack
+	opTakeBack
 )
 
 func (o op) String() string {
@@ -367,6 +436,10 @@ func (o op) String() string {
 		return "switch on the KB7"
 	case opRetry:
 		return "save to the KB7 again"
+	case opGiveBack:
+		return "give back the locks"
+	case opTakeBack:
+		return "take the locks again"
 	}
 	return fmt.Sprintf("request %d", int(o))
 }
@@ -376,6 +449,7 @@ func (o op) String() string {
 type queued struct {
 	op   op
 	done chan struct{}
+	res  *error
 }
 
 // loopRun is a running loop.
@@ -414,8 +488,9 @@ type Supervisor struct {
 	// positions says how many positions the ledger of a folder holds.
 	positions func(string) (int, error)
 	poll      time.Duration
-	version   string       // the Commander version, for defaults.toml
-	release   func() error // gives back what New took
+	version   string                   // the Commander version, for defaults.toml
+	release   func() error             // gives back what New took
+	naming    func() module.DeviceName // Options.Naming; nil: the product's name
 	// audio is the computer's sound for the volume mixer, made once in New
 	// and kept across reloads and applies; nil: no mixer.
 	audio run.Audio
@@ -423,6 +498,7 @@ type Supervisor struct {
 	// the log when the keyboard stops answering.
 	trace  *device.Trace
 	served atomic.Bool
+	locks  heldLocks
 
 	qmu   sync.Mutex
 	queue []queued
@@ -452,11 +528,11 @@ type Supervisor struct {
 	resume     *run.Resume
 	resumeName string
 
-	// restErr says that the rest marker could not be read, as a line for
-	// State.Err; "" when it could. Commander then rests without knowing
-	// whether it was asked to, and says so in every Resting state. Used by
-	// Serve's goroutine only.
-	restErr string
+	// restWhy says why the rest marker could not be read, as one line; ""
+	// when it could. Commander then rests without knowing whether it was
+	// asked to, and says so in every Resting state (restErr). Used by Serve's
+	// goroutine only.
+	restWhy string
 
 	// Used by Serve's goroutine only.
 	cur       *loopRun         // nil while no loop runs
@@ -489,6 +565,22 @@ type Supervisor struct {
 	// loop resumes is logged by its new name. Written by the Apply's
 	// goroutine and read once its result has arrived, as applyOn.
 	applyNames []apply.Rename
+
+	// For reloadWhenFixed, all used by Serve's goroutine only. loadFailed
+	// says that the state is Failed because the configuration could not be
+	// loaded: set by a reload that failed with no loop running, ended by
+	// every loop started and by a loop that ended. loadMark is the folder's
+	// mark (markOf) as the last load of the configuration found it, good or
+	// not. seen is the mark of a change not yet settled, and seenAt when it
+	// was first seen. markOf takes the mark (layout.FolderMark; tests replace
+	// it), reloaded is Options.Reloaded and settle is settleTime.
+	loadFailed bool
+	loadMark   string
+	seen       string
+	seenAt     time.Time
+	markOf     func(string) string
+	reloaded   func()
+	settle     time.Duration
 }
 
 // Audio returns the computer's sound that the volume mixer follows, or nil
@@ -511,33 +603,27 @@ func New(dir string, o Options) (*Supervisor, error) {
 	} else if !fi.IsDir() {
 		return nil, fmt.Errorf("%s is not a folder", dir)
 	}
-	releaseUser, err := acquireUser()
-	if errors.Is(err, runlock.ErrUserHeld) {
-		if held, herr := runlock.Held(abs); herr == nil && held {
-			return nil, fmt.Errorf("Commander or kb7screen run is already running for this folder: %w", runlock.ErrHeld)
-		}
-		return nil, fmt.Errorf("Commander or kb7screen run is already running for another folder: %w", err)
-	}
-	if err != nil {
+	var locks heldLocks
+	if err := locks.take(abs); err != nil {
 		return nil, err
 	}
-	releaseDir, err := runlock.Acquire(abs)
-	if err != nil {
-		releaseUser()
-		if errors.Is(err, runlock.ErrHeld) {
-			return nil, fmt.Errorf("Commander or kb7screen run is already running for this folder: %w", err)
-		}
-		return nil, err
+	logf := o.Logf
+	if logf == nil {
+		logf = func(string, ...any) {}
 	}
-	release := func() error { return errors.Join(releaseDir(), releaseUser()) }
+	if err := store.Convert(abs, logf); err != nil {
+		locks.giveBack()
+		return nil, fmt.Errorf("converting the configuration folder: %w", err)
+	}
 	if err := request.Clear(abs); err != nil {
-		release()
+		locks.giveBack()
 		return nil, fmt.Errorf("removing a stale request: %w", err)
 	}
+	release := func() error { return nil }
 
 	s := &Supervisor{
 		dir:       abs,
-		logf:      o.Logf,
+		logf:      logf,
 		onState:   o.OnState,
 		load:      o.Load,
 		loop:      o.Loop,
@@ -546,15 +632,16 @@ func New(dir string, o Options) (*Supervisor, error) {
 		positions: o.Positions,
 		poll:      o.Poll,
 		version:   o.Version,
+		naming:    o.Naming,
 		off:       o.Off,
 		wake:      make(chan struct{}, 1),
 		state:     State{Phase: Starting, Run: noStatus},
 		now:       time.Now,
+		markOf:    layout.FolderMark,
+		reloaded:  o.Reloaded,
+		settle:    settleTime,
 	}
 	s.reported = s.state
-	if s.logf == nil {
-		s.logf = func(string, ...any) {}
-	}
 	s.trace = device.NewTrace(s.logf)
 	if s.load == nil {
 		s.load = layout.Load
@@ -574,7 +661,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 	if s.loop == nil {
 		inj, err := action.NewInjector()
 		if err != nil {
-			release()
+			locks.giveBack()
 			return nil, err
 		}
 		if cl, ok := inj.(io.Closer); ok {
@@ -596,13 +683,115 @@ func New(dir string, o Options) (*Supervisor, error) {
 		}
 		s.loop = s.runLoop(exec, o.Signals, o.Switch)
 	}
+	s.locks = locks
 	var once sync.Once
 	var releaseErr error
 	s.release = func() error {
-		once.Do(func() { releaseErr = release() })
+		once.Do(func() {
+			releaseErr = errors.Join(release(), s.locks.giveBack())
+		})
 		return releaseErr
 	}
 	return s, nil
+}
+
+type heldLocks struct {
+	user, dir func() error
+}
+
+func (l *heldLocks) all() bool { return l.user != nil && l.dir != nil }
+
+func (l *heldLocks) take(abs string) error {
+	hadUser := l.user != nil
+	if !hadUser {
+		release, err := acquireUser()
+		if errors.Is(err, runlock.ErrUserHeld) {
+			if l.dir == nil {
+				if held, herr := runlock.Held(abs); herr == nil && held {
+					return fmt.Errorf("Commander or kb7screen run is already running for this folder: %w", runlock.ErrHeld)
+				}
+			}
+			return fmt.Errorf("Commander or kb7screen run is already running for another folder: %w", err)
+		}
+		if err != nil {
+			return err
+		}
+		l.user = release
+	}
+	if l.dir != nil {
+		return nil
+	}
+	release, err := runlock.Acquire(abs)
+	if err != nil {
+		if errors.Is(err, runlock.ErrHeld) {
+			err = fmt.Errorf("Commander or kb7screen run is already running for this folder: %w", err)
+		}
+		if !hadUser {
+			err = errors.Join(err, giveBackLock(&l.user))
+		}
+		return err
+	}
+	l.dir = release
+	return nil
+}
+
+func (l *heldLocks) giveBack() error {
+	return errors.Join(giveBackLock(&l.dir), giveBackLock(&l.user))
+}
+
+func giveBackLock(release *func() error) error {
+	if *release == nil {
+		return nil
+	}
+	if err := (*release)(); err != nil {
+		return err
+	}
+	*release = nil
+	return nil
+}
+
+func (s *Supervisor) GiveBackLocks() error { return s.pushResult(opGiveBack) }
+
+func (s *Supervisor) TakeLocksAgain() error { return s.pushResult(opTakeBack) }
+
+var errNotServing = errors.New("the supervisor does not run")
+
+func (s *Supervisor) pushResult(o op) error {
+	res := errNotServing
+	done := make(chan struct{})
+	s.qmu.Lock()
+	if s.over {
+		s.qmu.Unlock()
+		return res
+	}
+	s.queue = append(s.queue, queued{op: o, done: done, res: &res})
+	s.qmu.Unlock()
+	s.wakeUp()
+	<-done
+	return res
+}
+
+func (s *Supervisor) giveBack() error {
+	s.switchOff()
+	if s.locks.user == nil && s.locks.dir == nil {
+		return nil
+	}
+	if err := s.locks.giveBack(); err != nil {
+		return fmt.Errorf("giving back the locks: %w", err)
+	}
+	s.logf("the locks are given back")
+	return nil
+}
+
+func (s *Supervisor) takeBack() error {
+	if s.locks.all() {
+		return nil
+	}
+	if err := s.locks.take(s.dir); err != nil {
+		return err
+	}
+	s.logf("the locks are taken again")
+	return nil
 }
 
 // Close gives back the locks and what else New took, when Serve was never
@@ -792,7 +981,7 @@ func (s *Supervisor) set(st State) {
 	s.update(func(p *State) bool {
 		st.Rest, st.RestKind = p.Rest, p.RestKind
 		st.Changed, st.ChangedBy = p.Changed, p.ChangedBy
-		st.Owed, st.SaveErr, st.NoAnswer, st.SaveFails = p.Owed, p.SaveErr, p.NoAnswer, p.SaveFails
+		st.Owed, st.SaveErr, st.NoAnswer, st.NotConnected, st.SaveFails = p.Owed, p.SaveErr, p.NoAnswer, p.NotConnected, p.SaveFails
 		*p = st
 		return true
 	})
@@ -826,7 +1015,7 @@ func (s *Supervisor) markOwed(st *State, owed bool, why string) {
 	if owed {
 		s.logf("the KB7 does not have the last save yet: Commander writes it once the KB7 answers")
 	} else {
-		st.SaveErr, st.NoAnswer = "", false
+		st.SaveErr, st.NoAnswer, st.NotConnected = "", false, false
 		s.logf("the KB7 no longer waits for a save: %s", why)
 	}
 	if err := defaults.SetOwed(s.dir, owed); err != nil {
@@ -835,9 +1024,55 @@ func (s *Supervisor) markOwed(st *State, owed bool, why string) {
 }
 
 // noAnswer reports whether err says that the keyboard did not answer: it
-// timed out, was disconnected or was not found.
+// timed out or was disconnected. A keyboard that was not found, or more than
+// one, is notConnected.
 func noAnswer(err error) bool {
-	return errors.Is(err, device.ErrTimeout) || errors.Is(err, device.ErrDisconnected) || errors.Is(err, device.ErrNotFound)
+	return errors.Is(err, device.ErrTimeout) || errors.Is(err, device.ErrDisconnected)
+}
+
+// notConnected reports whether err says that no KB7 is connected, or more
+// than one.
+func notConnected(err error) bool {
+	return errors.Is(err, device.ErrNotFound)
+}
+
+// notRespondingFor says that the KB7, named as n, does not answer: "The KB7
+// isn't responding.", "My board isn't responding.".
+func notRespondingFor(n module.DeviceName) string {
+	return n.AtStart() + " isn't responding."
+}
+
+// deviceReason is why an action on the KB7, named as n, failed, in plain
+// words, for the device's errors: more than one connected, not connected, or
+// not responding (timed out or disconnected). ok is false for every other
+// error, which keeps its own text, and for an upload left open, also when
+// its cause was one of these: that error says what happened to the
+// keyboard. The device package knows no names, so the sentences are made
+// here; the raw error is for the log.
+func deviceReason(n module.DeviceName, err error) (reason string, ok bool) {
+	switch {
+	case leftOpen(err):
+		return "", false
+	case errors.Is(err, device.ErrMultiple):
+		// "KB7" is the kind of device here, also when the user named it.
+		return "More than one " + productName.Bare() + " is connected. Unplug all but one.", true
+	case errors.Is(err, device.ErrNotFound):
+		return n.AtStart() + " isn't connected.", true
+	case noAnswer(err):
+		return notRespondingFor(n), true
+	}
+	return "", false
+}
+
+// reasonFor is why an action on the KB7, named as n, failed, for the user,
+// after a lead: deviceReason's sentence for the device's errors, whose raw
+// error it logs once, else the error on one line (oneLine).
+func (s *Supervisor) reasonFor(n module.DeviceName, err error) string {
+	if reason, ok := deviceReason(n, err); ok {
+		s.logf("the KB7's error: %s", oneLine(err))
+		return reason
+	}
+	return oneLine(err)
 }
 
 // retryGaps are the least times between the start of the last Apply and an
@@ -1009,6 +1244,67 @@ func (s *Supervisor) reloadOver() {
 	})
 }
 
+// loadConfig loads the configuration folder and keeps its mark as this load
+// found it, so that reloadWhenFixed waits for the next change.
+func (s *Supervisor) loadConfig() (*layout.Config, error) {
+	s.loadMark = s.markOf(s.dir)
+	return s.load(s.dir)
+}
+
+// reloadWhenFixed reloads the configuration by itself, through the same
+// request as the tray's Reload configuration, once the folder that could not
+// be loaded was changed and loads again. It is called by Serve's goroutine at
+// every poll and does something only while all of this holds:
+//
+//   - the state is Failed because the configuration could not be loaded (not
+//     because the loop ended with an error), so no loop runs, and Commander
+//     is neither switched off nor at rest;
+//   - no Apply or work for the defaults runs and no request waits;
+//   - the folder changed since it was last loaded, and has not changed again
+//     for settleTime since;
+//   - the folder now loads.
+//
+// A folder that still does not load is not reloaded, and is not looked at
+// again until it changes once more: nothing loops and the user is not told
+// the same failure twice. A Commander that runs is never reloaded here.
+func (s *Supervisor) reloadWhenFixed() {
+	if !s.loadFailed || s.off || s.cur != nil || s.applyDone != nil {
+		s.seen = ""
+		return
+	}
+	if st := s.current(); st.Phase != Failed || st.Rest {
+		s.seen = ""
+		return
+	}
+	s.qmu.Lock()
+	busy := len(s.queue) > 0
+	s.qmu.Unlock()
+	if busy {
+		return // what waits goes first
+	}
+	m := s.markOf(s.dir)
+	if m == s.loadMark {
+		s.seen = "" // nothing changed since the last load
+		return
+	}
+	if m != s.seen {
+		s.seen, s.seenAt = m, s.now()
+		return
+	}
+	if s.now().Sub(s.seenAt) < s.settle {
+		return
+	}
+	s.seen = ""
+	if _, err := s.loadConfig(); err != nil {
+		return // still broken: the state already says why
+	}
+	s.logf("the configuration folder changed and loads again: reloading the configuration")
+	s.push(opReload)
+	if s.reloaded != nil {
+		s.reloaded()
+	}
+}
+
 // progressGap is the least time between two states that differ only in how
 // far a stage of the work on the keyboard is: about ten a second.
 const progressGap = 100 * time.Millisecond
@@ -1066,8 +1362,8 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 		// At rest then: the marker may say that the user wants the
 		// keyboard left alone, and nothing may be written without asking.
 		rest, kind = true, ""
-		s.restErr = "Commander cannot tell whether it may use the KB7: " + oneLine(err) + "; it does not use the KB7"
-		s.logf("%s", s.restErr)
+		s.restWhy = oneLine(err)
+		s.logf("%s", restErrFor(productName, s.restWhy))
 	} else if rest {
 		s.logf("Commander is not using the KB7 until your Commander settings are restored")
 	}
@@ -1128,6 +1424,7 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 		case <-tick.C:
 			s.takeRequest()
 			s.reloadOver()
+			s.reloadWhenFixed()
 		case err := <-loopDone:
 			s.loopEnded(ctx, err)
 		case r := <-s.applyDone:
@@ -1158,7 +1455,14 @@ func (s *Supervisor) runQueue(ctx context.Context) bool {
 			s.logf("stopping")
 			return true
 		}
-		s.carryOut(ctx, q.op)
+		switch q.op {
+		case opGiveBack:
+			*q.res = s.giveBack()
+		case opTakeBack:
+			*q.res = s.takeBack()
+		default:
+			s.carryOut(ctx, q.op)
+		}
 		if q.done != nil {
 			close(q.done)
 		}
@@ -1205,6 +1509,7 @@ func (s *Supervisor) switchOff() {
 	s.logf("switching off the KB7")
 	s.stopLoop()
 	s.off = true
+	s.loadFailed = false
 	s.resume, s.resumeName = nil, ""
 	s.compared.Store(false)
 	s.update(func(*State) bool { s.lastRun = noStatus; return false })
@@ -1215,6 +1520,10 @@ func (s *Supervisor) switchOff() {
 // started, or the state becomes Resting or Failed, as at the start of Serve.
 func (s *Supervisor) switchOn(ctx context.Context) {
 	if !s.off {
+		return
+	}
+	if !s.locks.all() {
+		s.logf("switch on the KB7: not carried out, the locks are given back")
 		return
 	}
 	s.logf("switching on the KB7")
@@ -1288,13 +1597,13 @@ func (s *Supervisor) takeRequest() {
 // becomes Failed. At rest there is no loop to restart: the configuration is
 // only loaded, and a failure is reported while the rest goes on.
 func (s *Supervisor) reload(ctx context.Context) {
-	cfg, err := s.load(s.dir)
+	cfg, err := s.loadConfig()
 	if err != nil {
 		msg := oneLine(err)
 		if s.cur != nil {
 			s.logf("Could not reload the configuration. The previous one stays: %s", msg)
 			s.update(func(st *State) bool {
-				st.Err = "Could not reload the configuration. The previous one stays: " + msg
+				st.Err, st.ErrUnplug = asSentences("Could not reload the configuration. The previous one stays", msg), false
 				return true
 			})
 			return
@@ -1304,6 +1613,7 @@ func (s *Supervisor) reload(ctx context.Context) {
 		if s.resting() {
 			phase = Resting
 		}
+		s.loadFailed = phase == Failed
 		s.set(State{Phase: phase, Run: noStatus, Err: msg})
 		return
 	}
@@ -1318,14 +1628,15 @@ func (s *Supervisor) reload(ctx context.Context) {
 	if away {
 		s.reloadAt = s.now()
 	}
-	s.start(ctx, cfg, "", "", false, away)
+	s.start(ctx, cfg, "", false, "", false, away)
 }
 
 // start starts the loop with cfg and reports Running with errMsg and note.
 // At rest it starts no loop, so that nothing opens the keyboard, and reports
 // Resting instead. forDefaults says that errMsg and note are the outcome of
 // work for the defaults. reloading is State.Reloading of the Running state.
-func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg, note string, forDefaults, reloading bool) {
+func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg string, unplug bool, note string, forDefaults, reloading bool) {
+	s.loadFailed = false
 	if s.off {
 		// Switched off: no loop, whatever asked for one.
 		s.resume = nil
@@ -1335,14 +1646,14 @@ func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg, note
 	if s.resting() {
 		s.resume = nil
 		if errMsg == "" {
-			errMsg = s.restErr
+			errMsg = s.restErr()
 		}
-		s.set(State{Phase: Resting, Run: noStatus, Err: errMsg, Note: note, Defaults: forDefaults})
+		s.set(State{Phase: Resting, Run: noStatus, Err: errMsg, ErrUnplug: unplug, Note: note, Defaults: forDefaults})
 		return
 	}
 	// Running is reported first, so the loop's status reports are taken,
 	// and so a panic in OnState leaves no loop behind.
-	s.set(State{Phase: Running, Run: noStatus, Err: errMsg, Note: note, Defaults: forDefaults, Reloading: reloading})
+	s.set(State{Phase: Running, Run: noStatus, Err: errMsg, ErrUnplug: unplug, Note: note, Defaults: forDefaults, Reloading: reloading})
 	s.update(func(*State) bool { s.lastRun = noStatus; return false })
 	resume := s.resume
 	s.resume = nil
@@ -1352,7 +1663,7 @@ func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg, note
 	lctx, cancel := context.WithCancel(ctx)
 	cur := &loopRun{cfg: cfg, cancel: cancel, done: make(chan error, 1)}
 	s.cur = cur
-	go func() { cur.done <- s.loop(lctx, cfg, resume, s.status) }()
+	go func() { defer panics.Log(); cur.done <- s.loop(lctx, cfg, resume, s.status) }()
 }
 
 // stopLoop stops the loop, if one runs, and waits for it to end. When the
@@ -1394,7 +1705,8 @@ func profileName(p byte, name string) string {
 func (s *Supervisor) loopEnded(ctx context.Context, err error) {
 	s.cur.cancel()
 	s.cur = nil
-	s.resume = nil // in doubt: the loop did not end by a stop
+	s.loadFailed = false // Failed because of the loop, not the folder
+	s.resume = nil       // in doubt: the loop did not end by a stop
 	if ctx.Err() != nil {
 		// Serve is stopping.
 		if err != nil {
@@ -1402,12 +1714,12 @@ func (s *Supervisor) loopEnded(ctx context.Context, err error) {
 		}
 		return
 	}
-	msg := "Commander stopped using the KB7 unexpectedly."
+	msg := "Commander stopped using " + s.name().InSentence() + " unexpectedly."
 	if err != nil {
 		msg = oneLine(err)
 	}
 	s.logf("the loop stopped: %s", msg)
-	s.set(State{Phase: Failed, Run: noStatus, Err: msg})
+	s.set(State{Phase: Failed, Run: noStatus, Err: msg, ErrUnplug: err != nil && leftOpen(err)})
 }
 
 // startApply loads the configuration, stops the loop and starts applying
@@ -1422,27 +1734,27 @@ func (s *Supervisor) loopEnded(ctx context.Context, err error) {
 // the picture slots cannot be trusted then. That is decided once the loop
 // has stopped, so that a comparison it reports while stopping still counts.
 func (s *Supervisor) startApply(ctx context.Context, o op) {
-	cfg, err := s.load(s.dir)
+	cfg, err := s.loadConfig()
 	if err != nil {
-		msg := "Could not save to the KB7: " + oneLine(err)
+		msg := asSentences("Could not save to "+s.name().InSentence(), oneLine(err))
 		s.logf("%s", msg)
-		s.update(func(st *State) bool { st.Err = msg; return true })
+		s.update(func(st *State) bool { st.Err, st.ErrUnplug = msg, false; return true })
 		return
 	}
 	if s.resting() {
 		if o != opPutProfilesBack {
 			s.logf("Commander is not using the KB7: the buttons are not applied")
-			s.set(State{Phase: Resting, Run: noStatus, Err: s.restErr, Note: RestNote})
+			s.set(State{Phase: Resting, Run: noStatus, Err: s.restErr(), Note: RestNoteFor(s.name())})
 			return
 		}
 		if err := defaults.SetRest(s.dir, ""); err != nil {
-			msg := "Commander is still not using the KB7: " + oneLine(err)
+			msg := asSentences("Commander is still not using "+s.name().InSentence(), oneLine(err))
 			s.logf("%s", msg)
-			s.update(func(st *State) bool { st.Err = msg; return true })
+			s.update(func(st *State) bool { st.Err, st.ErrUnplug = msg, false; return true })
 			return
 		}
 		s.logf("Commander uses the KB7 again")
-		s.restErr = ""
+		s.restWhy = ""
 		s.update(func(st *State) bool { st.Rest, st.RestKind = false, ""; return false })
 	}
 	s.stopLoop()
@@ -1471,6 +1783,7 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 	ch := make(chan applyResult, 1)
 	s.applyDone = ch
 	go func() {
+		defer panics.Log()
 		// The Apply tells how far it is through its context.
 		summary, err := s.apply(apply.WithProgress(ctx, s.progress), cfg, full)
 		ch <- applyResult{op: o, cfg: cfg, summary: summary, err: err}
@@ -1500,12 +1813,14 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 			s.resumeName = n.Name // the name read before the Apply is gone
 		}
 	}
-	errMsg := ""
+	errMsg, unplug, why := "", false, ""
 	if r.summary != "" {
 		s.logf("apply: %s", r.summary)
 	}
 	if r.err != nil {
-		errMsg = "Could not save to the KB7: " + oneLine(r.err)
+		n := s.name()
+		why = s.reasonFor(n, r.err)
+		errMsg, unplug = asSentences("Could not save to "+n.InSentence(), why), leftOpen(r.err)
 		s.logf("%s", errMsg)
 	}
 	if r.err == nil {
@@ -1524,7 +1839,7 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 			// A save that did not reach the keyboard: what is saved in the
 			// folder is written again once the keyboard answers.
 			s.markOwed(st, true, "")
-			st.SaveErr, st.NoAnswer = oneLine(r.err), noAnswer(r.err)
+			st.SaveErr, st.NoAnswer, st.NotConnected = why, noAnswer(r.err), notConnected(r.err)
 			if r.op == opApply {
 				st.SaveFails++
 			}
@@ -1534,7 +1849,7 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 	if ctx.Err() != nil || s.stopNext() {
 		// Serve is stopping: the outcome goes with the Stopped state.
 		s.update(func(st *State) bool {
-			st.Err, st.Note = errMsg, r.summary
+			st.Err, st.ErrUnplug, st.Note = errMsg, unplug, r.summary
 			return false
 		})
 		return
@@ -1546,7 +1861,7 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 	if away {
 		s.reloadAt = s.now()
 	}
-	s.start(ctx, r.cfg, errMsg, r.summary, false, away)
+	s.start(ctx, r.cfg, errMsg, unplug, r.summary, false, away)
 }
 
 // jobOf returns the work for the defaults that request o asks for.
@@ -1595,6 +1910,7 @@ func (s *Supervisor) startDefaults(ctx context.Context, o op) {
 	ch := make(chan applyResult, 1)
 	s.applyDone = ch
 	go func() {
+		defer panics.Log()
 		summary, began, err := s.work(apply.WithProgress(ctx, s.progress), job, doubt)
 		ch <- applyResult{op: o, cfg: cfg, prev: prev, summary: summary, began: began, err: err}
 	}()
@@ -1627,16 +1943,17 @@ func (s *Supervisor) current() State {
 func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 	s.applyDone = nil
 	job, _ := jobOf(r.op)
+	n := s.name()
 	if s.resume != nil && s.applyOn >= 0 {
 		s.resume.Known, s.resume.On = true, byte(s.applyOn)
 	}
 	if job == Reset && r.err == nil {
-		r.summary = FactoryResetNote
+		r.summary = FactoryResetNoteFor(n)
 	}
 	if r.summary != "" {
 		s.logf("default settings: %s", r.summary)
 	}
-	errMsg := ""
+	errMsg, unplug := "", false
 	// How the rest begins: with the defaults restored, with the keyboard
 	// kept as it is, or with a factory reset.
 	kind := defaults.RestDefaults
@@ -1649,21 +1966,24 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 	switch {
 	case r.err != nil:
 		lead := map[DefaultsJob]string{
-			WriteBack: "Could not restore the default settings: ",
-			Keep:      "Commander still uses the KB7: ",
-			SaveAgain: "Could not save the default settings: ",
-			Reset:     "Could not factory reset the KB7: ",
+			WriteBack: "Could not restore the default settings",
+			Keep:      "Could not keep " + n.InSentence() + " as it is",
+			SaveAgain: "Could not save the default settings",
+			Reset:     "Could not factory reset " + n.InSentence(),
 		}[job]
 		if job == Reset && r.began {
-			lead = "The factory reset was sent, but the KB7 did not answer afterward: "
+			// The reason is for the log only.
+			s.logf("The factory reset was sent, but the KB7 did not answer afterward: %s", oneLine(r.err))
+			errMsg, unplug = "The factory reset was sent, but "+n.InSentence()+" isn't responding.", false
+		} else {
+			errMsg, unplug = asSentences(lead, s.reasonFor(n, r.err)), leftOpen(r.err)
 		}
-		errMsg = lead + oneLine(r.err)
 	case job != SaveAgain:
 		if err := defaults.SetRest(s.dir, kind); err != nil {
 			r.err = err
-			errMsg = "Could not record that Commander stops using the KB7, so it still uses it: " + oneLine(err)
+			errMsg = asSentences("Could not record that Commander stops using "+n.InSentence()+", so it still uses it", oneLine(err))
 		} else {
-			s.restErr = ""
+			s.restWhy = ""
 		}
 	}
 	if errMsg != "" {
@@ -1686,22 +2006,49 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 	if ctx.Err() != nil || s.stopNext() {
 		// Serve is stopping: the outcome goes with the Stopped state.
 		s.update(func(st *State) bool {
-			st.Err, st.Note, st.Defaults = errMsg, r.summary, true
+			st.Err, st.ErrUnplug, st.Note, st.Defaults = errMsg, unplug, r.summary, true
 			return false
 		})
 		return
 	}
 	if r.cfg != nil || s.resting() {
 		// At rest start starts no loop and reports Resting.
-		s.start(ctx, r.cfg, errMsg, r.summary, true, false)
+		s.start(ctx, r.cfg, errMsg, unplug, r.summary, true, false)
 		return
 	}
 	// No loop ran before and none can be started: the failure that was
 	// there stays, unless this work has one of its own.
 	if errMsg == "" {
-		errMsg = r.prev.Err
+		errMsg, unplug = r.prev.Err, r.prev.ErrUnplug
 	}
-	s.set(State{Phase: r.prev.Phase, Run: noStatus, Err: errMsg, Note: r.summary, Defaults: true})
+	s.set(State{Phase: r.prev.Phase, Run: noStatus, Err: errMsg, ErrUnplug: unplug, Note: r.summary, Defaults: true})
+}
+
+// restErr is State.Err while the rest marker could not be read, with the
+// KB7 named as the user named it now; "" when it could be read.
+func (s *Supervisor) restErr() string {
+	if s.restWhy == "" {
+		return ""
+	}
+	return restErrFor(s.name(), s.restWhy)
+}
+
+// restErrFor says that the rest marker could not be read, for why, with
+// the KB7 named as n.
+func restErrFor(n module.DeviceName, why string) string {
+	return "Commander can't tell whether it may use " + n.InSentence() + ": " + why + "; it does not use " + n.InSentence()
+}
+
+// leftOpen reports whether err says a picture upload left the keyboard in
+// upload mode, so that the user must unplug it and plug it back in.
+func leftOpen(err error) bool {
+	return errors.Is(err, keyboard.ErrUploadLeftOpen)
+}
+
+// asSentences joins a lead and the reason it failed as two sentences, as
+// sentence.Join does.
+func asSentences(lead, reason string) string {
+	return sentence.Join(lead, reason)
 }
 
 // oneLine returns err's text on one line, for the user: the profiles that
@@ -1786,7 +2133,7 @@ func stopKeys(end context.CancelFunc, ch <-chan keys.Event, logf func(string, ..
 // the defaults cannot be saved, nothing is written. With full every picture
 // is sent again.
 func (s *Supervisor) applyButtons(ctx context.Context, cfg *layout.Config, full bool) (string, error) {
-	if err := access.RefuseWhileSwarm("save to the KB7"); err != nil {
+	if err := access.RefuseWhileSwarm("save to " + s.name().InSentence()); err != nil {
 		return "", err
 	}
 	l, save, err := access.LoadLedger(cfg.Dir)
@@ -1862,11 +2209,12 @@ var errDefaultsStopped = errors.New("stopped between two profiles; the ledger is
 // apply.RestoreDefaults or apply.FactoryReset; Keep and SaveAgain write
 // nothing to the keyboard.
 func (s *Supervisor) defaultsWork(ctx context.Context, job DefaultsJob, doubt bool) (string, bool, error) {
+	n := s.name()
 	what := map[DefaultsJob]string{
 		WriteBack: "restore the default settings",
-		Keep:      "keep the KB7 as it is",
+		Keep:      "keep " + n.InSentence() + " as it is",
 		SaveAgain: "save the default settings",
-		Reset:     "factory reset the KB7",
+		Reset:     "factory reset " + n.InSentence(),
 	}[job]
 	if err := access.RefuseWhileSwarm(what); err != nil {
 		return "", false, err
@@ -1902,7 +2250,7 @@ func (s *Supervisor) defaultsWork(ctx context.Context, job DefaultsJob, doubt bo
 		if err != nil {
 			return "", rep.Began, err
 		}
-		return defaultsSummary(rep), rep.Began, nil
+		return defaultsSummary(rep, n), rep.Began, nil
 	case Keep:
 		l, save, err := access.LoadLedger(s.dir)
 		if err != nil {
@@ -1921,12 +2269,12 @@ func (s *Supervisor) defaultsWork(ctx context.Context, job DefaultsJob, doubt bo
 			return "", false, err
 		}
 		if taken {
-			s.logf("%s", savedLine(s.dir))
+			s.logf("%s", savedLine(s.dir, productName))
 		}
 		if err := save(); err != nil {
 			return "", false, fmt.Errorf("saving the ledger: %w", err)
 		}
-		return "The KB7 stays as it is", false, nil
+		return n.AtStart() + " stays as it is.", false, nil
 	case SaveAgain:
 		kb, err := access.OpenKeyboardTraced(s.trace, "defaults")
 		if err != nil {
@@ -1940,7 +2288,7 @@ func (s *Supervisor) defaultsWork(ctx context.Context, job DefaultsJob, doubt bo
 		if kept != "" {
 			s.logf("the default settings saved before are kept in %s", kept)
 		}
-		return savedLine(s.dir), false, nil
+		return savedLine(s.dir, n), false, nil
 	case Reset:
 		l, save, err := access.LoadLedger(s.dir)
 		if err != nil {
@@ -1958,34 +2306,34 @@ func (s *Supervisor) defaultsWork(ctx context.Context, job DefaultsJob, doubt bo
 		if err != nil {
 			return "", rep.Began, err
 		}
-		return FactoryResetNote, rep.Began, nil
+		return FactoryResetNoteFor(n), rep.Began, nil
 	}
 	return "", false, fmt.Errorf("unknown work for the defaults: %d", int(job))
 }
 
 // savedLine says that the defaults in dir were saved, with their kind, as in
-// "Default settings saved (factory settings)".
-func savedLine(dir string) string {
+// "Default settings saved (factory settings)", with the KB7 named as n.
+func savedLine(dir string, n module.DeviceName) string {
 	if info, err := defaults.ReadInfo(dir); err == nil && info.Kind == defaults.KindFactory {
 		return access.DefaultsSavedFactory
 	}
-	return access.DefaultsSavedFound
+	return access.DefaultsSavedFoundOf(n.InSentence())
 }
 
-// defaultsSummary says in one line what restoring the defaults did. A report
-// without a profile, written or found holding its defaults, is that of a
-// keyboard Commander never wrote to: its defaults were saved and nothing was
-// written.
-func defaultsSummary(rep apply.Report) string {
+// defaultsSummary says in one line what restoring the defaults did, with the
+// KB7 named as n. A report without a profile, written or found holding its
+// defaults, is that of a keyboard Commander never wrote to: its defaults
+// were saved and nothing was written.
+func defaultsSummary(rep apply.Report, n module.DeviceName) string {
 	if len(rep.Written)+len(rep.Kept) == 0 {
-		return "Nothing was changed on the KB7. Commander never changed it, so it was saved as its default settings."
+		return "Commander never changed " + n.InSentence() + ", so its current settings are saved as its default settings."
 	}
-	out := "Default settings restored on the KB7"
+	out := n.AtStart() + " has been restored to its default settings."
 	switch n := len(rep.Notes); {
 	case n == 1:
-		out += ", 1 note in the log"
+		out += " 1 note is in the log."
 	case n > 1:
-		out += fmt.Sprintf(", %d notes in the log", n)
+		out += fmt.Sprintf(" %d notes are in the log.", n)
 	}
 	return out
 }

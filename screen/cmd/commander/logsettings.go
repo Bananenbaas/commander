@@ -52,6 +52,16 @@ func setLogLimit(mb int, logf func(string, ...any)) error {
 	return nil
 }
 
+func setLogFolder(dir string, logf func(string, ...any)) (string, error) {
+	path, err := appdata.ChangeLogFolder(dir)
+	if err != nil {
+		logf("the log stays where it is, not moved to %s: %v", dir, err)
+		return "", err
+	}
+	logf("log: %s", path)
+	return path, nil
+}
+
 // setLogNoLimit is the window's "No limit": saved and in use at once.
 // Clearing it applies the limit again.
 func setLogNoLimit(none bool, logf func(string, ...any)) error {

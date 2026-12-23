@@ -12,10 +12,11 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
+
+	"github.com/Bananenbaas/commander/screen/internal/folder"
 )
 
 const (
-	dirName     = "defaults"
 	infoFile    = "defaults.toml"
 	restFile    = "rest"
 	changedFile = "changed"
@@ -42,7 +43,7 @@ const (
 // Dir is the folder of the defaults in the configuration folder config. It
 // holds the snapshot, the snapshots that were replaced, the rest marker and
 // the changed marker.
-func Dir(config string) string { return filepath.Join(config, dirName) }
+func Dir(config string) string { return folder.Path(config, folder.KB7.Defaults()) }
 
 // fileInfo is defaults.toml. The time is kept as text, so the file reads
 // taken = "2026-11-29T17:11:05+01:00".
@@ -106,12 +107,12 @@ func exists(config string) (bool, error) {
 	return err == nil, err
 }
 
-// putFile writes one file of defaults/; the tests replace it to let a write
-// fail part-way.
+// putFile writes one file of devices/kb7/defaults/; the tests replace it to
+// let a write fail part-way.
 var putFile = put
 
 // write puts the sixteen tables, screen.bin when s has the screen settings,
-// and then defaults.toml in defaults/.
+// and then defaults.toml in devices/kb7/defaults/.
 func write(config string, s *Snapshot, info Info) error {
 	dir := Dir(config)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -170,7 +171,7 @@ func Save(config string, s *Snapshot, info Info) error {
 }
 
 // Replace stores s as the defaults of config in place of the ones it holds.
-// The old files are moved to a folder defaults/replaced-<date>, or
+// The old files are moved to a folder devices/kb7/defaults/replaced-<date>, or
 // replaced-<date>-2 and so on when that exists, before the new ones are
 // written; kept is that folder. The date is the day s was taken. Without a
 // snapshot to replace it saves like Save and kept is empty. The markers stay
@@ -319,9 +320,9 @@ func readMarker(config, name string) (word string, ok bool, err error) {
 	return strings.TrimSpace(string(data)), true, nil
 }
 
-// setMarker writes word to the marker name of config, creating defaults/
-// when needed, or removes the marker when word is empty; removing one that
-// is not there is no error.
+// setMarker writes word to the marker name of config, creating
+// devices/kb7/defaults/ when needed, or removes the marker when word is empty;
+// removing one that is not there is no error.
 func setMarker(config, name, word string) error {
 	if word == "" {
 		err := os.Remove(filepath.Join(Dir(config), name))
@@ -340,10 +341,10 @@ func setMarker(config, name, word string) error {
 }
 
 // AtRest reports whether Commander is at rest for the keyboard of config:
-// defaults/rest exists. That the file is there is the whole state; the word
-// in it only says how the rest began (see RestKind). An error means the
-// marker may be there and could not be looked at: the caller must then leave
-// the keyboard alone, as at rest.
+// devices/kb7/defaults/rest exists. That the file is there is the whole state;
+// the word in it only says how the rest began (see RestKind). An error means
+// the marker may be there and could not be looked at: the caller must then
+// leave the keyboard alone, as at rest.
 func AtRest(config string) (bool, error) {
 	_, err := os.Stat(filepath.Join(Dir(config), restFile))
 	if errors.Is(err, os.ErrNotExist) {
@@ -369,8 +370,8 @@ func RestKind(config string) (string, error) {
 }
 
 // SetRest starts the rest of config with how it began, RestDefaults,
-// RestAsIs or RestFactory, or ends it when kind is empty. Starting it creates defaults/
-// when needed; ending a rest that is not on is no error.
+// RestAsIs or RestFactory, or ends it when kind is empty. Starting it creates
+// devices/kb7/defaults/ when needed; ending a rest that is not on is no error.
 func SetRest(config, kind string) error {
 	switch kind {
 	case "", RestDefaults, RestAsIs, RestFactory:
@@ -380,10 +381,10 @@ func SetRest(config, kind string) error {
 }
 
 // Changed says why the keyboard of config does not hold Commander's layout:
-// ChangedFound or ChangedUnfinished, and "" when defaults/changed does not
-// exist, which is a keyboard that holds the layout as far as Commander
-// knows. A marker with no word or another one is ChangedFound: that it is
-// there says that the keyboard changed.
+// ChangedFound or ChangedUnfinished, and "" when devices/kb7/defaults/changed
+// does not exist, which is a keyboard that holds the layout as far as
+// Commander knows. A marker with no word or another one is ChangedFound: that
+// it is there says that the keyboard changed.
 func Changed(config string) (reason string, err error) {
 	word, ok, err := readMarker(config, changedFile)
 	if err != nil || !ok {
@@ -408,8 +409,9 @@ func SetChanged(config, reason string) error {
 }
 
 // Owed says whether a save to the keyboard of config is still owed:
-// defaults/owed exists, because a save from Commander did not reach the
-// keyboard. That the file is there is the whole state, whatever it holds.
+// devices/kb7/defaults/owed exists, because a save from Commander did not
+// reach the keyboard. That the file is there is the whole state, whatever it
+// holds.
 func Owed(config string) (bool, error) {
 	_, ok, err := readMarker(config, owedFile)
 	return ok, err

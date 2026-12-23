@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 const (
@@ -112,6 +114,7 @@ func Listen(ctx context.Context) (<-chan Event, error) {
 	for _, f := range files {
 		wg.Add(1)
 		go func(f *os.File) {
+			defer panics.Log()
 			defer wg.Done()
 			defer f.Close()
 			readNode(f, out)
@@ -119,6 +122,7 @@ func Listen(ctx context.Context) (<-chan Event, error) {
 	}
 	done := make(chan struct{})
 	go func() {
+		defer panics.Log()
 		select {
 		case <-ctx.Done():
 			for _, f := range files {
@@ -128,6 +132,7 @@ func Listen(ctx context.Context) (<-chan Event, error) {
 		}
 	}()
 	go func() {
+		defer panics.Log()
 		wg.Wait()
 		close(done)
 		close(out)

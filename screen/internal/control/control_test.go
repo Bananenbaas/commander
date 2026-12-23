@@ -62,10 +62,10 @@ func writeFolder(t *testing.T) string {
 	if err := os.WriteFile(filepath.Join(dir, "desk.toml"), []byte(profile0), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(dir, "games"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "profiles"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "games", "sc.toml"), []byte(gameSC), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "profiles", "sc.toml"), []byte(gameSC), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return dir
@@ -73,7 +73,7 @@ func writeFolder(t *testing.T) string {
 
 // deskRel is the KB7 file of Desktop once the folder of writeFolder is
 // rewritten into settings per game profile.
-const deskRel = "kb7/profiles/desktop.toml"
+const deskRel = "devices/kb7/profiles/desktop.toml"
 
 // rewrite makes the rewrite that the first save from the window makes: the
 // buttons of profile 0 saved as they are.
@@ -237,7 +237,7 @@ func TestStateListsTheDevices(t *testing.T) {
 	}
 
 	s, fm, _ := mouseService(t)
-	if err := os.RemoveAll(filepath.Join(s.d.Dir, "g703")); err != nil {
+	if err := os.RemoveAll(filepath.Join(s.d.Dir, "devices", "g703")); err != nil {
 		t.Fatal(err)
 	}
 	got := s.state(running).Devices
@@ -255,7 +255,7 @@ func TestStateListsTheDevices(t *testing.T) {
 
 func TestStateKnowsTheMouseFromItsFolder(t *testing.T) {
 	s, _, _ := mouseService(t)
-	if err := os.MkdirAll(filepath.Join(s.d.Dir, "g703"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(s.d.Dir, "devices", "g703"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	e := asJSON(t, s.state(running)).(map[string]any)
@@ -625,6 +625,26 @@ func TestOpenHelp(t *testing.T) {
 	}
 }
 
+// TestOpenProject keeps the GitHub mark in the foot of the window's
+// sidebar: the openProject call opens ProjectURL through Deps.Open, and an
+// address in the arguments changes nothing.
+func TestOpenProject(t *testing.T) {
+	if ProjectURL != "https://github.com/Bananenbaas/commander" {
+		t.Fatalf("ProjectURL is %q", ProjectURL)
+	}
+	f := &fake{}
+	s := newService(t, f.deps(writeFolder(t)))
+	for _, args := range []string{``, `{"url":"https://example.com"}`} {
+		v, err := s.Handle(context.Background(), "openProject", json.RawMessage(args))
+		if err != nil || v != nil {
+			t.Errorf("openProject %s: %v %v", args, v, err)
+		}
+	}
+	if len(f.opened) != 2 || f.opened[0] != ProjectURL || f.opened[1] != ProjectURL {
+		t.Errorf("opened %v, want ProjectURL twice", f.opened)
+	}
+}
+
 // TestHelpURLOnce keeps the address of Help in one place in Go: HelpURL,
 // which the window's row and the tray's item both open.
 func TestHelpURLOnce(t *testing.T) {
@@ -663,6 +683,29 @@ func TestShowEvent(t *testing.T) {
 	case msg := <-s.Events():
 		if msg.Event != "show" {
 			t.Errorf("event %q", msg.Event)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("no event")
+	}
+}
+
+// TestUpdateFoundEvent checks that an update found in the background
+// reaches the window as an "update" event with what the update call answers.
+func TestUpdateFoundEvent(t *testing.T) {
+	f := &fake{tag: "v2.0.0", url: "https://example.invalid/r"}
+	s := newService(t, f.deps(writeFolder(t)))
+	s.UpdateFound()
+	select {
+	case msg := <-s.Events():
+		if msg.Event != "update" {
+			t.Fatalf("event %q", msg.Event)
+		}
+		var u updateInfo
+		if err := json.Unmarshal(msg.Data, &u); err != nil {
+			t.Fatal(err)
+		}
+		if want := s.update(); u != want || u.Available != "v2.0.0" {
+			t.Errorf("update event %+v, want %+v", u, want)
 		}
 	case <-time.After(time.Second):
 		t.Fatal("no event")
@@ -822,22 +865,22 @@ func TestStateCarriesTheScreenTimeout(t *testing.T) {
 	}
 }
 
-// A hand edit of kb7/settings.toml is seen too.
+// A hand edit of devices/kb7/settings.toml is seen too.
 func TestFolderChangeInKB7(t *testing.T) {
 	old := watchEvery
 	watchEvery = 20 * time.Millisecond
 	t.Cleanup(func() { watchEvery = old })
 	dir := writeFolder(t)
-	if err := os.MkdirAll(filepath.Join(dir, "kb7"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "devices", "kb7"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	s := newService(t, (&fake{}).deps(dir))
 	s.SetState(running)
 	waitState(t, s, `"profiles"`)
-	if err := os.WriteFile(filepath.Join(dir, "kb7", "settings.toml"), []byte("[screen]\noff_after = 99\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "devices", "kb7", "settings.toml"), []byte("[screen]\noff_after = 99\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	waitState(t, s, "kb7/settings.toml")
+	waitState(t, s, "devices/kb7/settings.toml")
 }
 
 func TestStateCarriesRestAndChanged(t *testing.T) {
@@ -890,7 +933,7 @@ func TestStateSaysWhereItsErrorIsFrom(t *testing.T) {
 		{supervisor.State{Phase: supervisor.Running, Run: none, Err: "Could not restore the default settings: x", Defaults: true}, "defaults"},
 		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Err: "Could not save the default settings: x", Defaults: true}, "defaults"},
 		// Work for the defaults that went well carries no error to place.
-		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "Default settings restored on the KB7", Defaults: true}, ""},
+		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "The KB7 has been restored to its default settings.", Defaults: true}, ""},
 		{supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true}, ""},
 	} {
 		s.SetState(c.st)
@@ -924,6 +967,24 @@ func TestStatusTextAtRest(t *testing.T) {
 	st.RestKind = ""
 	if got, want := StatusText(st), "KB7 on default settings"; got != want {
 		t.Errorf("StatusText without a kind = %q, want %q", got, want)
+	}
+}
+
+// TestStatusTextNotResponding keeps the status while the KB7 does not
+// respond, which the title bar and the tray tooltip show, and the fields the
+// window's sidebar decides its mark from: a triangle for the waiting
+// "replug" while running, not for a status text.
+func TestStatusTextNotResponding(t *testing.T) {
+	st := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: run.WaitReplug}}
+	if got, want := StatusText(st), "KB7 not responding"; got != want {
+		t.Errorf("StatusText = %q, want %q", got, want)
+	}
+	s := newService(t, (&fake{}).deps(writeFolder(t)))
+	s.SetState(st)
+	m := call(t, s, "state", "")
+	kb, _ := m["keyboard"].(map[string]any)
+	if m["phase"] != "running" || m["failed"] != false || kb["waiting"] != "replug" || kb["connected"] != false {
+		t.Errorf("state while not responding: phase %v, failed %v, keyboard %v", m["phase"], m["failed"], kb)
 	}
 }
 
@@ -995,5 +1056,46 @@ func TestErrorFromSticksWhileTheErrorStays(t *testing.T) {
 	s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Err: failure})
 	if got := from(); got != "" {
 		t.Errorf("the text again after it went: errorFrom %v, want none", got)
+	}
+}
+
+// TestUpdatedText: the sentence is the one the tray's balloon has always said,
+// and the update call carries it only for a Commander that started after an
+// update.
+func TestUpdatedText(t *testing.T) {
+	if got, want := UpdatedText("v0.3.0"), "Commander updated to v0.3.0"; got != want {
+		t.Errorf("UpdatedText = %q, want %q", got, want)
+	}
+	f := &fake{}
+	s := newService(t, f.deps(writeFolder(t)))
+	if m := call(t, s, "update", ""); m["updated"] != nil {
+		t.Errorf("update without an update: %v", m)
+	}
+	d := f.deps(writeFolder(t))
+	d.Updated = true
+	s2 := newService(t, d)
+	if m := call(t, s2, "update", ""); m["updated"] != "Commander updated to 1.2.3" {
+		t.Errorf("update after an update: %v", m)
+	}
+}
+
+// TestLogFailedText: the sentence is the one the tray's balloon has always
+// said, reason included, and the settings call carries it only for a Commander
+// whose log could not be opened.
+func TestLogFailedText(t *testing.T) {
+	err := errors.New(`open C:\Users\x\AppData\Roaming\Commander\commander.log: Access is denied.`)
+	if got, want := LogFailedText(err), `The log can't be written: open C:\Users\x\AppData\Roaming\Commander\commander.log: Access is denied.`; got != want {
+		t.Errorf("LogFailedText = %q, want %q", got, want)
+	}
+	f := &fake{}
+	s := newService(t, f.deps(writeFolder(t)))
+	if m := call(t, s, "settings", ""); m["logError"] != nil {
+		t.Errorf("settings with a log that works: %v", m["logError"])
+	}
+	d := f.deps(writeFolder(t))
+	d.LogErr = err
+	s2 := newService(t, d)
+	if m := call(t, s2, "settings", ""); m["logError"] != LogFailedText(err) {
+		t.Errorf("settings with a log that fails: %v", m["logError"])
 	}
 }

@@ -161,7 +161,7 @@ func TestEnsureDefaultsLeavesAManagedKeyboardAlone(t *testing.T) {
 	}
 	checkAllCalls(t, f, 0, "")
 	if _, err := os.Stat(defaults.Dir(dir)); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("defaults/ exists for a managed keyboard (stat: %v)", err)
+		t.Errorf("devices/kb7/defaults/ exists for a managed keyboard (stat: %v)", err)
 	}
 }
 
@@ -199,7 +199,7 @@ func TestEnsureDefaultsNeedsAnUntouchedLedger(t *testing.T) {
 			}
 			checkAllCalls(t, f, 0, "")
 			if _, err := os.Stat(defaults.Dir(dir)); !errors.Is(err, os.ErrNotExist) {
-				t.Errorf("defaults/ exists for a keyboard that was written to (stat: %v)", err)
+				t.Errorf("devices/kb7/defaults/ exists for a keyboard that was written to (stat: %v)", err)
 			}
 		})
 	}
@@ -974,7 +974,7 @@ func TestRestoreDefaultsOnAnUntouchedKeyboard(t *testing.T) {
 	if info.Kind != defaults.KindFound || info.Version != "1.2.3" {
 		t.Errorf("info = %+v", info)
 	}
-	if !hasNote(rep, "nothing was changed") || len(rep.Written) != 0 {
+	if !hasNote(rep, "Commander never changed the KB7, so its current settings are saved as its default settings.") || len(rep.Written) != 0 {
 		t.Errorf("notes %q, Written %v", rep.Notes, rep.Written)
 	}
 	if rep.On != NoProfile {

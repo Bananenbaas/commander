@@ -90,12 +90,12 @@ func TestMouseModuleOffIsNoMouse(t *testing.T) {
 		g.call("restoreMouseDefaults", `{"device":"g703"}`)
 		g.call("settings", "")
 		g.call("saveSettings", `{"batteryTray":"g703"}`)
-		g.call("gameProfile", `{"id":"games/sc.toml"}`)
+		g.call("gameProfile", `{"id":"profiles/sc.toml"}`)
 		return g.steps
 	}
 	dir := writeFolder(t)
 	// The G703 was used here before: its folder is there.
-	if err := os.Mkdir(filepath.Join(dir, "g703"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "devices", "g703"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	wire := func(d *Deps) {
@@ -145,7 +145,7 @@ func TestMouseModuleOffIsNoMouse(t *testing.T) {
 // name given to it; the state lists its module with its lead line.
 func TestMouseModuleEntry(t *testing.T) {
 	dir := writeFolder(t)
-	if err := os.Mkdir(filepath.Join(dir, "g703"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "devices", "g703"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	s, reg := mouseModuleService(t, dir, false)
@@ -173,13 +173,13 @@ func TestMouseModuleEntry(t *testing.T) {
 	if err := reg.Rename("g703", "Desk mouse"); err != nil {
 		t.Fatal(err)
 	}
-	want["name"], want["connected"], want["status"], want["tone"] = "Desk mouse", true, "connected", "ok"
+	want["name"], want["renamed"], want["connected"], want["status"], want["tone"] = "Desk mouse", true, true, "connected", "ok"
 	if e := mouseEntryOf(asJSON(t, s.state(running)).(map[string]any)); !reflect.DeepEqual(e, want) {
 		t.Fatalf("entry after a read and a rename %v", e)
 	}
-	// The battery choice keeps the product's name.
+	// The battery choice shows the name the user gave.
 	(&batteryFake{}).wire(&s.d)
-	if got := devicesOf(t, call(t, s, "settings", "")); !reflect.DeepEqual(got, []BatteryDevice{{ID: "g703", Name: "G703"}}) {
+	if got := devicesOf(t, call(t, s, "settings", "")); !reflect.DeepEqual(got, []BatteryDevice{{ID: "g703", Name: "Desk mouse"}}) {
 		t.Fatalf("battery devices %+v", got)
 	}
 }

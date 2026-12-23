@@ -82,8 +82,8 @@ ButtonBack=&Back
 ButtonNext=&Next
 WizardReady=Ready to install
 FinishedHeadingLabel=[name] is installed
-SetupAppRunningError=Commander is running. Quit it from its icon in the notification area, then choose OK.
-UninstallAppRunningError=Commander is running. Quit it from its icon in the notification area, then choose OK.
+SetupAppRunningError=Commander is running. Quit it from its icon in the system tray, then choose OK.
+UninstallAppRunningError=Commander is running. Quit it from its icon in the system tray, then choose OK.
 ConfirmUninstall=Uninstall Commander? The program, its shortcut and Start with Windows are removed.
 UninstalledAll=Commander has been uninstalled.
 
@@ -284,7 +284,8 @@ var
 begin
   FolderPage := CreateInputDirPage(wpInfoBefore, 'Configuration folder',
     'Where Commander keeps your buttons, pictures and settings.',
-    'Commander uses this folder. If it does not exist, it is created. A folder you already use stays as it is.',
+    'Commander uses this folder. If it does not exist, it is created. If you already use this folder, your settings are kept. ' +
+    'Commander sorts files from an older version into new subfolders. It first puts a copy of them in a subfolder named backup. Your other files stay where they are.',
     False, '');
   FolderPage.Add('');
   FolderPage.Values[0] := DefaultFolder;
@@ -302,7 +303,7 @@ begin
   UpdatesBox.Top := AutostartBox.Top + AutostartBox.Height + ScaleY(16);
   UpdatesBox.Width := StartPage.SurfaceWidth;
   UpdatesBox.Height := ScaleY(17);
-  UpdatesBox.Caption := 'Check for updates';
+  UpdatesBox.Caption := 'Check for updates automatically';
   UpdatesBox.Parent := StartPage.Surface;
 
   Privacy := TNewStaticText.Create(StartPage);

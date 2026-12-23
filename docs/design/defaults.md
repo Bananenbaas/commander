@@ -206,10 +206,10 @@ names, lighting effects, pictures and backgrounds.
 [ Factory reset the KB7 ]
 ```
 
-The question: `Factory reset the KB7? Everything stored on the keyboard is
-erased, also what other software put on it. This cannot be undone. Commander
+The question: `Factory reset the KB7? Everything stored on the KB7 is
+erased, including what other software put on it. This can't be undone. Commander
 then leaves the KB7 alone until you put your Commander profiles back.`, with
-the buttons `Factory reset` and `Do not reset`; the focus starts on `Do not
+the buttons `Factory reset the KB7` and `Do not reset`; the focus starts on `Do not
 reset`.
 
 While Commander is not using the keyboard after a reset, the line above "Put
@@ -443,7 +443,7 @@ The three markers in `defaults/` (the third, `owed`, since 2026-12-08):
   again only writes what the folder holds.
 - A rest marker that is there and cannot be read counts as one that is
   there: no run is started, the phase is `resting`, and the error says
-  "Commander cannot tell whether it may use the KB7: ...; it leaves the KB7
+  "Commander can't tell whether it may use the KB7: ...; it leaves the KB7
   alone". The status then reads "KB7 on keyboard defaults", as it does for
   every marker without the word `asis`. The command line refuses every apply
   then, `--full` included.
@@ -589,7 +589,7 @@ The factory reset:
   the wait) leaves a keyboard nobody knows the contents of: the ledger is
   left as it was, the notice of a changed keyboard is raised with the reason
   `unfinished`, and the error is "the factory reset was sent, but the
-  keyboard did not answer afterward: ...". The choice in the notice, or a
+  KB7 isn't responding." (the reason goes to the log). The choice in the notice, or a
   second factory reset, settles it.
 - It can be asked while Commander is not using the keyboard; the rest then
   becomes one on factory settings. A request is not dropped when it was
@@ -670,16 +670,16 @@ The texts, 2026-12-01:
   became "your Commander settings" and "factory layout" became "factory
   settings". The buttons are "Restore default settings", "Restore Commander
   settings" (on the tab, in the notice and in the tray menu), "Keep the KB7
-  as it is" and "Save the KB7 as it is now as its default settings"; the
+  as it is" and "Save as default settings"; the
   button of a question that changes nothing is "Cancel".
 - The tab opens with "Default settings: the KB7 as it was before using
   Commander." The status at rest is "KB7 on default settings", and the
   progress line "Restoring default settings: profile 2 of 5".
-- The notes and errors read "Default settings restored on the KB7", "The KB7
-  stays as it is", "The KB7 is on factory settings", "Commander is not using
+- The notes and errors read "The KB7 has been restored to its default settings.", "The KB7
+  stays as it is.", "The KB7 is on factory settings.", "Commander is not using
   the KB7. Nothing goes to it until you restore your Commander settings.",
-  "Could not restore the default settings: ...", "Could not save the default
-  settings: ..." and "Could not factory reset the KB7: ...".
+  "Could not restore the default settings. ...", "Could not save the default
+  settings. ..." and "Could not factory reset the KB7. ...".
 - `kb7screen defaults` ends with "The KB7 is on its default settings
   (factory settings)." and reports "default settings restored: profile N".
 - Call names (`putProfilesBack`, `restoreDefaults`), the words in the

@@ -38,7 +38,7 @@ var version = "dev"
 const (
 	textTitle     = "Commander write test"
 	textStart     = "This test changes what your Stream Deck shows: its brightness and two key pictures. It changes nothing that stays: when you start the Stream Deck software again, everything is as before. Close the Stream Deck software first. Type y and press Enter to begin, or n to stop."
-	textMakerRuns = "The Stream Deck software is running. Close it, also in the notification area, and press Enter."
+	textMakerRuns = "The Stream Deck software is running. Close it, also in the system tray, and press Enter."
 	textBefore    = "Step %d of 6: %s. Press Enter to go on, or type stop and press Enter."
 	textPressKey  = "Press the top-left key of the Stream Deck."
 	textSeen      = "Seen: key %d."

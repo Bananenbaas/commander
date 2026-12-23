@@ -24,8 +24,8 @@ func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 // privacyStatement is the statement of docs/design/installer-portable.md.
 const privacyStatement = "Commander contacts one service by itself: GitHub, to check for a newer version. " +
-	"The installer asks whether to check for updates, with the box ticked. You can switch it off in Settings at any time. " +
-	"A Commander not installed by the Setup (the portable zip or the bare program) has the check off until you switch it on in Settings or the tray menu. " +
+	"The installer has the box \"Check for updates automatically\", ticked. You can switch it off in Settings at any time. " +
+	"A Commander not installed by the Setup (the portable zip or the bare program) has the check off until you switch it on in Settings or the system tray menu. " +
 	"The request carries only the name and version of Commander. Commander sends no usage data and no crash reports. " +
 	"Every download of this release is built by GitHub Actions from the public source code."
 
@@ -56,7 +56,8 @@ func TestInstallerScript(t *testing.T) {
 		"InfoBeforeLabel=What Commander does with your data.\n",
 		"'Configuration folder'",
 		"'Where Commander keeps your buttons, pictures and settings.'",
-		"'Commander uses this folder. If it does not exist, it is created. A folder you already use stays as it is.'",
+		"'Commander uses this folder. If it does not exist, it is created. If you already use this folder, your settings are kept. '",
+		"'Commander sorts files from an older version into new subfolders. It first puts a copy of them in a subfolder named backup. Your other files stay where they are.'",
 		"'Start with Windows'",
 		"'Start Commander when I sign in to Windows'",
 		"'You can change this later in Commander''s Settings.'",
@@ -66,8 +67,8 @@ func TestInstallerScript(t *testing.T) {
 		`Description: "Start Commander now"`,
 		"'Stop installing Commander?', 'Nothing has been installed yet.'",
 		"['Stop', 'Continue']",
-		"SetupAppRunningError=Commander is running. Quit it from its icon in the notification area, then choose OK.\n",
-		"UninstallAppRunningError=Commander is running. Quit it from its icon in the notification area, then choose OK.\n",
+		"SetupAppRunningError=Commander is running. Quit it from its icon in the system tray, then choose OK.\n",
+		"UninstallAppRunningError=Commander is running. Quit it from its icon in the system tray, then choose OK.\n",
 		"'Could not create the folder ' + Dir + '. Choose another folder.'",
 		"ConfirmUninstall=Uninstall Commander? The program, its shortcut and Start with Windows are removed.\n",
 		"'Also delete your configuration folder?'",

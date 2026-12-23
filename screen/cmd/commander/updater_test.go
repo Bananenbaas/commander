@@ -128,6 +128,59 @@ func TestManualCheckDev(t *testing.T) {
 	}
 }
 
+// TestOnOffer checks that every check that finds an update tells the
+// window's hook, the automatic one and a second find of the same version
+// included, and that a check finding none does not.
+func TestOnOffer(t *testing.T) {
+	u, _ := newTestUpdater(t, "v0.1.0-beta.1", []update.Release{beta2()}, nil)
+	n := 0
+	u.setOnOffer(func() {
+		if _, ok := u.offered(); !ok {
+			t.Error("the hook ran before the offer was set")
+		}
+		n++
+	})
+	u.check(context.Background(), false)
+	u.check(context.Background(), false)
+	if err := u.windowCheck(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if n != 3 {
+		t.Errorf("hook ran %d times, want 3", n)
+	}
+	none, _ := newTestUpdater(t, "v0.1.0-beta.2", []update.Release{beta2()}, nil)
+	none.setOnOffer(func() { t.Error("the hook ran without an update") })
+	none.check(context.Background(), false)
+}
+
+// TestOnOfferCleared checks that a good install, which clears the offer,
+// tells the window's hook too, after the clear, and that a declined install,
+// which keeps the offer, does not.
+func TestOnOfferCleared(t *testing.T) {
+	u, f := newTestUpdater(t, "v0.1.0-beta.1", []update.Release{beta2()}, nil)
+	u.check(context.Background(), false)
+	var seen []bool
+	u.setOnOffer(func() {
+		_, ok := u.offered()
+		seen = append(seen, ok)
+	})
+	f.answer = false
+	if _, err := u.install(context.Background(), beta2()); err != nil {
+		t.Fatal(err)
+	}
+	if len(seen) != 0 {
+		t.Fatalf("a declined install told the hook %d times", len(seen))
+	}
+	f.answer = true
+	restart, err := u.install(context.Background(), beta2())
+	if err != nil || restart == nil {
+		t.Fatalf("install = %v, %v", restart != nil, err)
+	}
+	if len(seen) != 1 || seen[0] {
+		t.Errorf("after a good install the hook saw an offer %v, want once without", seen)
+	}
+}
+
 func TestCheckUpToDate(t *testing.T) {
 	older := beta1()
 	older.Tag = "v0.0.9"
@@ -249,6 +302,42 @@ func TestInstallDeclined(t *testing.T) {
 	}
 	if read(t, u.exe) != "old" || exists(u.exe+".new") || exists(u.exe+".old") {
 		t.Error("declined install touched the files")
+	}
+}
+
+// TestSplitQuestion checks that the question and the explanation the update
+// dialog shows apart are together confirmText, without the blank line.
+func TestSplitQuestion(t *testing.T) {
+	for _, tc := range []struct{ current, tag string }{
+		{"v0.1.0-beta.1", "v0.1.0-beta.2"},
+		{"dev", "v10.20.30-rc.1.x-y"},
+	} {
+		u := &updater{current: tc.current}
+		rel := update.Release{Tag: tc.tag, Page: "https://github.com/Bananenbaas/commander/releases/tag/" + tc.tag}
+		text := u.confirmText(rel)
+		question, explanation := splitQuestion(text)
+		if want := "Update Commander from " + tc.current + " to " + tc.tag + "?"; question != want {
+			t.Errorf("question = %q, want %q", question, want)
+		}
+		if question+"\n\n"+explanation != text {
+			t.Errorf("question %q and explanation %q are not %q", question, explanation, text)
+		}
+		if strings.HasPrefix(explanation, "\n") || !strings.HasPrefix(explanation, "Commander downloads") {
+			t.Errorf("explanation starts wrong: %q", explanation)
+		}
+		if !strings.HasSuffix(explanation, "Release page:\n"+rel.Page) {
+			t.Errorf("explanation lacks the release page: %q", explanation)
+		}
+	}
+	for _, tc := range []struct{ text, question, explanation string }{
+		{"One line?", "One line?", ""},
+		{"Windows lines?\r\n\r\nWhy.\r\nMore.", "Windows lines?", "Why.\r\nMore."},
+		{"Extra newlines?\n\n\n\r\nWhy.", "Extra newlines?", "Why."},
+		{"Mixed?\r\n\r\nFirst.\n\nSecond.", "Mixed?", "First.\n\nSecond."},
+	} {
+		if q, e := splitQuestion(tc.text); q != tc.question || e != tc.explanation {
+			t.Errorf("splitQuestion(%q) = %q, %q, want %q, %q", tc.text, q, e, tc.question, tc.explanation)
+		}
 	}
 }
 

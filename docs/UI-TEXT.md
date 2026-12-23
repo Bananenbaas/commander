@@ -4,7 +4,7 @@ Status: agreed on 2026-12-01, the four decisions at the end
 included. The program does not follow it everywhere yet; the texts that
 differ are listed and changed in a separate step.
 
-Every text a user reads goes by this page: the window, the tray menu and
+Every text a user reads goes by this page: the window, the system tray menu and
 its notifications, the status in the title bar and the tooltip, dialogs,
 and the output of `kb7screen`. The log is for finding faults and may be
 terser, but it uses the same names for the same things.
@@ -41,6 +41,9 @@ has a word for.
 - A sentence ends with a full stop; a button, tab, heading or menu item has
   none.
 - "Commander" is the program, always with a capital, never "the app".
+- The place of Commander's icon is the **system tray** ("the system
+  tray", "System tray" as a heading), never "tray" alone or "notification
+  area" (2026-12-13).
 
 ## Glossary
 
@@ -48,7 +51,7 @@ has a word for.
 
 | Use | For | Do not use |
 |---|---|---|
-| the model name: **the KB7**, **the G703** | a device in a sentence | the device, it (as the first mention) |
+| the model name: **the KB7**, **the G703**, or the name the user gave the device, without "the" (see "A device's name in a text") | a device in a sentence | the device, it (as the first mention) |
 | **keyboard**, **mouse** | the kind, where the model does not matter: "Keep the keyboard plugged in", "does not type" | KB7 in such a sentence |
 | **connected**, **not connected** | whether Commander can reach the device | found, available, present |
 | **receiver** | the G703's USB receiver | dongle |
@@ -58,13 +61,14 @@ has a word for.
 | Use | For | Do not use |
 |---|---|---|
 | **default settings** | what the device held before Commander first changed it, saved by Commander | defaults (in a sentence), standard, keyboard defaults, mouse defaults |
-| **Defaults** | only as the tab label | |
+| **Defaults** | only as the heading of the card on the Advanced tab | |
 | **factory settings** | what the device holds after a factory reset | factory layout, as it left the factory, stock |
 | **factory reset** | the device's own erase-everything command | reset to default, hard reset |
 | **your Commander settings** | everything Commander puts on a device from the configuration folder: buttons, names, lighting, pictures, mouse buttons and DPI | Commander profiles, Commander layout, your layout |
 | **profile** | one of the KB7's five slots, "profile 1" to "profile 5" | slot (except in "Slot 1 of 5" on the Profile tab), layout |
 | **game profile** | the sidebar's entries, which choose a profile per game | game, mode |
-| **Desktop** | the game profile used when no game runs | default profile |
+| **default profile** | the role: the game profile that shows when no game runs ("This is the default profile.", "Make this the default profile") | Desktop, as the name of the role |
+| **Desktop** | the name the default profile has at first, which the user can rename | |
 
 Decided on 2026-12-01 in place of "Commander profiles"; see
 decision 1.
@@ -76,7 +80,7 @@ decision 1.
 | **save** | the user's Save: the change is stored in the configuration folder and, where it belongs there, written to the device | apply, put on, write, store |
 | **Saving to the KB7** | the status while a save goes to the device | Putting the buttons on the KB7, Applying |
 | **restore** | writing saved settings back: default settings, Commander settings | put back (except in the decided button), bring back |
-| **uses the KB7**, **is not using the KB7** | whether Commander drives the device; "KB7 not in use by Commander" and the sidebar's "not in use by Commander" are the agreed short status forms of it (2026-12-01) | at rest, paused, leaves it alone, back on, resume |
+| **uses the KB7**, **is not using the KB7** | whether Commander drives the device; "KB7 not in use by Commander" is the agreed short status form of it (2026-12-01) | at rest, paused, leaves it alone, back on, resume |
 | **changed outside Commander** | a file or a device changed by something else | changed by other software (in one place and not the other) |
 | **reload** | reading the configuration folder again | refresh (refresh is only for a list, such as the running programs) |
 
@@ -88,6 +92,8 @@ decision 1.
 | **key** | a key of a keyboard, also as what a mouse button sends | button (for a key) |
 | **step** | one thing a KB7 button does: press keys, wait, start a program, open a website | action |
 | **lighting**, **effect**, **layer** | the KB7's lighting, as today | RGB, LED (except in technical notes) |
+| **status light** | a named on/off color on keys that a key or a screen button switches on or off | key state, lighting state, state (for this thing) |
+| **not responding** | a device that is connected but does not reply | did not answer, not answering, no answer |
 | **DPI**, **DPI level**, **default DPI** | the mouse's pointer speed settings | step, sensitivity, CPI |
 | **report rate** | how often the mouse reports | polling rate |
 
@@ -96,7 +102,7 @@ decision 1.
 ### Buttons and menu items
 
 A verb and its object: "Save", "Restore default settings", "Factory reset
-the KB7", "Open folder", "Check now". The tray menu uses the same words as
+the KB7", "Open folder", "Check now". The system tray menu uses the same words as
 the window for the same action.
 
 ### Questions before something that cannot be undone or changes a device
@@ -113,22 +119,300 @@ the window for the same action.
 "Could not" and what failed, then why when Commander knows it, then what
 did or did not change:
 
-- "Could not save. The KB7 did not answer. Nothing has been changed."
+- "Could not save. The KB7 isn't responding. Nothing has been changed."
 - "Could not read the volume mixer."
 
 Never "Something went wrong" when the reason is known. Never the raw error
 text of Windows; it goes to the log.
 
-### Status (title bar, sidebar, tray tooltip)
+When an action on the KB7 fails because of the keyboard itself, the reason
+after the lead is one of these, with the device's name (2026-12-13):
+
+- not connected: "The KB7 isn't connected.", "My board isn't connected."
+- no answer, or the connection dropped: "The KB7 isn't responding.", "My
+  board isn't responding."
+- more than one connected: "More than one KB7 is connected. Unplug all but
+  one." ("KB7" is the kind of device here, also when it was renamed.)
+
+The raw error goes to the log. Under a failed save, the advice "Close the
+menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it
+back in." shows only when the KB7 isn't responding or the error is another
+one; not when it isn't connected or more than one is.
+
+Where Commander knows the cause of another failure, the reason follows the
+lead in the same way, one sentence per cause, from one place in the code
+(2026-12-14). Any other cause keeps "The reason is in the log." as the
+reason, and the raw error goes to the log. A low-level package returns a
+typed error or a sentinel, and the layer above words it (`errors.Is` and
+`errors.As`, never the text of an error):
+
+- A device's switch or name, when the settings file is the cause: "Could not
+  switch off the G703. Commander can't save its settings.", "Could not
+  switch on My board. Commander can't read its settings.", and for a rename
+  "Could not save. Commander can't save its settings." (the window puts
+  "Could not save." in front). The sentence names no device.
+- The G703, with the device's name ("The G703 ...", "My board ..."):
+  - "Could not save. Commander can't store the G703's default settings.
+    Nothing has been changed." (the first save could not keep the default
+    settings, so it wrote nothing to the mouse)
+  - "Could not save. The G703 did not accept the changes. Nothing has been
+    changed."
+  - "The changes are saved on the G703, but the G703 isn't using them."
+    (no lead: the changes did reach the mouse)
+  - "G703 not connected. Switch it on, or plug in its receiver." (also when
+    the receiver was pulled out while Commander read or wrote the mouse)
+  - "Could not restore the default settings. Commander can't read the G703's
+    saved default settings."
+  - "The default settings are saved on the G703, but the G703 isn't using
+    them." (no lead, as above)
+- The DisplayPad: "Could not send the pictures to the DisplayPad. The
+  DisplayPad isn't responding." ("... to My pad. My pad isn't responding.")
+- A plugin, in Settings, after "Could not start.":
+  - "The plugin's program file is missing."
+  - "Commander can't read the plugin's plugin.toml file."
+  - "Windows won't let Commander run the plugin's program."
+  - "The plugin's program quit before it finished starting."
+  - "The plugin is made for another version of Commander."
+  - "The plugin's program sent a message Commander can't read."
+
+After a save that left the KB7 in upload mode, the error says what
+happened and no more, and the advice "Unplug the KB7 and plug it back in."
+("Unplug My board and plug it back in.") stands once: under the error in
+the window, and as the title of the system tray's notification.
+
+A message box of Commander's (a failure at its start, in the system tray
+menu or of the window) has the form of an error in the window: its lead as a sentence, then the
+reason as a sentence, never the raw error (2026-12-13):
+
+- a file or folder that does not exist: "C:\Games\Commander is missing."
+- one Windows refuses: "Windows won't let Commander open C:\Games\Commander."
+- one another program has open: "Another program is using C:\Games\Commander."
+- any other cause: "The reason is in the log.", and the error goes to the
+  log. Only when the log itself could not be opened does the box keep the
+  error.
+
+The path is the one Windows names, as it is.
+
+### Status (title bar, system tray tooltip, the sidebar's popover)
 
 Short, sentence case, what the device is doing now: "Running · Desktop",
 "Saving to the KB7: 7 of 13 pictures", "KB7 on default settings", "KB7
 not connected".
 
-### Notices (a bar on a device page, a tray notification)
+### A device's name in a text (2026-12-12)
 
-What is the case, then why if known, then what the user can do, as a
-button or one sentence: "The KB7 no longer has your Commander settings.
+Every device can be renamed, and every text that names a device uses the
+name it has now. One rule for every device:
+
+- **The product's name keeps its article**: "The KB7 isn't responding.",
+  "Saved to the KB7.", "the KB7's screen".
+- **A name the user gave stands bare**, exactly as typed: no "the", and no
+  change of case, also at the start of a sentence: "My board isn't
+  responding.", "Saved to My board.", "My board's screen".
+- **A label without an article** ("KB7 not responding", "KB7 error") takes
+  the name in place of the product's: "My board not responding".
+
+The possessive is always "'s", also after an s. The code has one place for
+the rule in each language: `module.DeviceName` in Go, and the naming
+functions of `app.js` (`api.names` on the pages) in the window. A text
+never adds "the" or "The" to a device's name itself.
+
+Where the rule holds:
+
+- **The window**: every text that names a device, on its pages, in the
+  sidebar and its popover, in dialogs, notices and the game profiles'
+  device rows.
+- **Texts Commander makes in Go and the window shows**: the KB7's status
+  ("My board not connected"), the progress of a save ("Sending pictures
+  to My board: 7 of 13"), the refusals of a page's calls, and the notes
+  and errors of the KB7's loop.
+- **The system tray**: notifications, the tooltip of Commander's
+  icon, the menu item "Save to ...", and the battery icon's tooltip and
+  the tooltip's part for the batteries.
+
+The name is read each time a text is made, so a rename shows in the next
+text without a restart. The tooltips are made again at the rename itself.
+
+A line that starts with a name the user gave keeps it as typed: the
+window's rule for a capital at the start of a line (`capital` in `app.js`,
+`api.capital` on the pages) leaves such a line alone ("keys not
+connected"), and only a whole name counts, so "Key" does not start "Keys
+not connected".
+
+Text only for the log keeps the product's name, except a log line that
+repeats a text the user sees. A low-level package (the store, a device's
+protocol) never learns a device's name: it returns a sentinel or a typed
+error, and the layer above words it with the name (`store.ErrProfilesFull`,
+`*store.PicturesError`).
+
+Settings shows the name too: the label of each device's switch in
+Settings, Devices and the battery icon's choice in Settings, General show
+the name as the sidebar does, cut with "…" where it does not fit and in
+full on hover, and the line under a switched-off device names it in the
+sentence ("Switched off. Commander does not look for My board."). The name
+there is the one in Commander's settings, so a device that is switched off
+keeps it.
+
+Only the product's line keeps the product's name, also for a renamed
+device: the line under a page's heading and under a switch that is on in
+Settings, Devices ("Logitech G703 LIGHTSPEED · wireless mouse"). It says
+which product the device is.
+
+### The sidebar's devices (2026-12-09)
+
+A device's row has its name and a mark before it, and no words beside it
+unless the status words are on (below).
+One rule for every device:
+
+- **a green dot**: the device works (for the KB7 also while Commander
+  writes to it);
+- **a hollow ring**: the device is not in use or not connected;
+- **a warning triangle**: something is wrong and the user must act.
+
+The dot says nothing more. A ring or a triangle explains itself while the
+pointer is over it or its row has the keyboard's focus, in a popover whose
+first line names the state in the
+status's words: "KB7 not responding", "KB7 error", "Waiting for Swarm II
+to close", "Stopped", "G703 not connected". Only where the user must do
+something more does a sentence follow: "Close the menu on the KB7's screen.
+If that doesn't help, unplug the KB7 and plug it back in." After "KB7
+error" follows the error Commander has, and when the error is one that
+unplugging solves (a save left the KB7 in upload mode), "Unplug the KB7 and
+plug it back in." follows that. The advice goes once the KB7 is in use again.
+
+A KB7 whose control interface stops responding is **not responding**, in
+every text: the title bar, the system tray tooltip and its notification, the
+popover.
+
+With "Show device status as text in the sidebar" on (Settings, General;
+off by default), a ring or a triangle also has a word after the name,
+muted, from this fixed list and no other, for every device:
+
+- triangle: **not responding** (the KB7 waits to be plugged in again),
+  **error** (the KB7 failed), **waiting** (another program has the
+  device: "Waiting for Swarm II to close", "Waiting for" a program, a
+  device module that another program holds, such as the DisplayPad while
+  Base Camp runs);
+- ring: **not connected**, **not in use** (the KB7 on default settings,
+  on factory settings, or not in use by Commander), **starting**,
+  **stopped**.
+
+A green dot has no word. The word is picked with the mark from the same
+fields, never from the popover's words; the popover stays as it is. The
+name keeps its room: the word takes what the name leaves and is cut with
+"…" first. A screen reader hears the state once, as without the words.
+### Facts that the window and the system tray both tell (2026-12-13)
+
+Each is one sentence from one function (see "Notices and one form"), with
+the device through the name helper:
+
+- **After a save to the KB7 that worked**: "Saved to the KB7. 3 pictures
+  sent, 9 unchanged." ("Saved to My board. ..."). `control.SavedTextFor`: the
+  notification's title and its note as two sentences. It stands above the save
+  bar of the KB7's page, also for a save asked in the system tray, and goes
+  with another page, a new change or new work on the KB7. A window that
+  opens shows none.
+- **After an update**: "Commander updated to v0.3.0" on the Updates page,
+  under the version (`control.UpdatedText`).
+- **A log that could not be opened**: "The log can't be written: <reason>"
+  under the log's row in Settings, Logging and files, for as long as this
+  run of Commander lasts (`control.LogFailedText`).
+
+### Settings, Logging and files: changing a folder (2026-12-21)
+
+The configuration folder and the log each have a small button **Change**
+after their Open button. While the folder dialog is open it reads
+**Choosing**. Cancel in the dialog changes nothing. A portable Commander
+has no Change button for the configuration folder; the log's stays. Under
+its folder's row it says: "Portable: Commander keeps its settings in this
+folder."
+
+The configuration folder itself and a folder inside it are refused right
+after the folder dialog, before the question, in the dialog of a failure
+below.
+
+The configuration folder asks first, in the form of "Questions before
+something that cannot be undone or changes a device", each sentence on a
+line of its own:
+
+- "Use this folder for Commander's settings?"
+- the chosen folder, on a line of its own
+- a folder without Commander settings (no `profiles/desktop.toml`, no
+  `settings.toml` that names a default profile, no settings of an earlier
+  version and no copy of them from a conversion):
+  "Commander copies its current settings to this folder and then
+  restarts."
+- a folder with Commander settings: "This folder already has Commander
+  settings." / "Commander switches to them and then restarts." / "Your
+  current settings stay in the old folder."
+- the buttons **Restart Commander** and **Cancel**
+
+After Restart Commander, Commander stops its devices and plugins and starts
+the new Commander, which tells it when it runs; only then does the old one
+end, and the window opens again by itself in the new Commander. The new one
+remembers the folder, and changes Start with Windows to it, only after it
+has told the old one that it runs. When the
+new one doesn't start, or doesn't say within 30 seconds that it runs, the
+old one removes the copy it made, remembers the old folder again, starts
+its devices and plugins again and shows "Could not restart Commander."
+with its reason. It removes only the files it copied; a file that a program
+still has open is tried again, for three seconds in total. What the new one
+wrote there itself stays, is named in the log and counts neither as a clash
+nor as Commander settings when the same folder is chosen again. Only what is
+then in the way of the copy, `profiles/desktop.toml`, `settings.toml` and
+every file of an earlier version move to `leftovers-1/` in that folder;
+every other file stays where it is. When that
+putting back fails itself, the
+reason is the one for anything else. That is also the reason when the new
+one can't be ended: the old one then keeps its devices and plugins stopped
+until the new one is gone, and puts everything back after that.
+
+A Commander started by hand or with Windows during this change ends right
+away without a message, with a line in the log.
+
+Under the log's row: "New log entries go to the folder you choose. The old
+log stays where it is."
+
+A failure shows in the dialog of a failed save, with **Try again** (which
+opens the folder dialog again) and **Close**, one sentence per line: the
+lead, the reason, then "Commander keeps using the old folder."
+
+Leads:
+
+- "Could not copy Commander's settings to this folder."
+- "Could not use this folder for the log."
+- "Could not restart Commander."
+
+Reasons (never the error text of Windows):
+
+- access denied: "Windows doesn't let Commander write to this folder."
+- not found: "This folder doesn't exist anymore."
+- disk full: "The drive is full."
+- a file that is already there: "This folder already has a file with one
+  of Commander's file names."
+- a folder inside the configuration folder: "This folder is inside
+  Commander's current configuration folder."
+- the configuration folder itself: "This is already Commander's
+  configuration folder."
+- a file in use: "Another program has one of Commander's files open."
+- the new Commander did not start (with "Could not restart Commander."):
+  "Windows didn't let Commander start again."
+- anything else: "Something unexpected went wrong. Commander's log has the
+  details." The error itself goes to commander.log.
+### The sign of life (2026-12-13)
+
+While Commander works, the window waits for a sign of it. When none comes
+for about 25 seconds, the line at the top of every page says: "Commander
+isn't responding. It was working on the G703." The device is named through
+the helper ("It was working on My board."); when no device is known the
+first sentence stands alone. The sidebar's status says "Commander not
+responding" meanwhile. The old sentence that pointed to the icon in the
+system tray is gone: the line says what is the case and the device, nothing else.
+
+### Notices (a card on a device page, a system tray notification)
+
+What is the case, then why if known, then what the user can do, as
+small square icon buttons to the right of the text, or one sentence: "The KB7 no longer has your Commander settings.
 Other software changed it, or it was reset." with "Restore Commander
 settings" and "Keep it as it is".
 
@@ -160,8 +444,26 @@ read to someone who never saw the design.
 ### A device page
 
 Every device page has the same parts where the device has them, in this
-order: Buttons, Lighting, Pointer (mouse), Mixer (KB7), Profile (KB7),
-Screen (KB7), Defaults. The Defaults tab of every device has the same sentences with the
+order: Buttons, Lighting, Sensitivity (mouse), Mixer (KB7), Profile (KB7),
+Screen (KB7, DisplayPad), Advanced. The Advanced tab is always last and holds
+what users rarely need. This is the standard for every device, also for one
+added later:
+
+- Its cards come in this order: Defaults, Factory reset, then the card of the
+  vendor's Windows service. A device has only the cards it needs. A device
+  without any has no Advanced tab.
+- The service card has the service as its heading ("Mountain's Base Camp
+  service"), and under it the sentence, the "?" and the power button of the
+  vendor-service notice. It shows whether the service runs or is switched
+  off. When the service is not installed there is no card.
+- The vendor-service notice on the other tabs shows only while the service
+  runs. When the service is switched off the notice is gone, and the Advanced
+  tab is where users switch the service on again. The Advanced tab shows the
+  card and not the notice too.
+- The tab and the card come from one piece of code for every device
+  (`advancedTab` in `web/app.js`, `card` in `web/service.js`).
+
+The Defaults card of every device has the same sentences with the
 device's name in them:
 
 | Text |
@@ -171,17 +473,73 @@ device's name in them:
 | Restore default settings |
 | Restore the default settings of the KB7? ... |
 | The KB7 has been restored to its default settings. |
+| ... followed, only when there are notes, by "1 note is in the log." or "2 notes are in the log." |
+| Commander never changed the KB7, so its current settings are saved as its default settings. |
 | Factory reset the KB7 (only where the device has a factory reset) |
+
+A device with a battery has its level in the line under the page's
+heading, in the words of the tooltips: "Logitech G703 LIGHTSPEED ·
+wireless mouse · battery 95%", and "... · battery 95%, charging" while it
+charges. Without a known level the line has no battery part. The words for
+a level come from one place in Go (`battery.LevelText`), for the page and
+the tooltips alike.
+
+## Marks, colors and layout
+
+### The marks "?" and "!"
+
+- **?** means more explanation of a function. **!** means something is
+  wrong, and it explains what to do. Each has one meaning, everywhere in
+  the window.
+- What is wrong always stands in words beside the "!", for example "not
+  responding". Only the "what now" sits behind it. Where there is room,
+  such as on a device's own page, the advice is written out.
+
+### Colors, icons and motion
+
+- Colors are held against WCAG 2.2 AA in the dark and the light theme: text
+  4.5:1; icons, control borders and state marks 3:1. A state is never shown
+  by color alone. Measure from rendered colors.
+- Icons are welcome, but no pill shapes, and only existing color variables.
+  A sign stays rare so that it means something: no mark of approval on
+  every row that is fine.
+- Motion only draws attention to a problem: a few pulses, then still. None
+  with reduced motion.
+
+### Notices and one form
+
+- A notice is one card, one line per sentence, with small square icon
+  buttons to the right of the text, never under it.
+- Before writing a text, a notice or a control, find the existing one of
+  that kind and use its exact form for every device. The vendor-service
+  notice is the model: "[Vendor]'s [name] service ([name in Windows]) is
+  running."
+- A fact that the window and the system tray both tell comes from one Go
+  function, so the two can't differ: `control.UnplugTextFor`,
+  `control.SavedTextFor`, `control.UpdatedText` and `control.LogFailedText`.
+  The window shows the sentence Commander made and never words it again.
+
+### Layout
+
+- Layout must hold for any device and any name: users rename devices, more
+  devices will come, and themes may change fonts. A fit problem is never
+  solved with an exact fixed size.
+- The sidebar has a minimum width, its edge can be dragged and the width is
+  remembered. Content never sets the width. Text that does not fit is cut
+  with "…" and shown in full on hover.
+- A status word in a row comes from one fixed list.
+- Before designing a control or a layout rule, look at how common
+  applications (Explorer, Discord, VS Code) solve it and use that.
 
 ## Decisions (2026-12-01)
 
 1. **"your Commander settings"**, not "Commander profiles", with the
    button "Restore Commander settings" on every device. "Commander profiles"
    would mean two things once the mouse is in.
-2. **"Save to the KB7"** in the tray menu, in place of "Apply buttons": the
+2. **"Save to the KB7"** in the system tray menu, in place of "Apply buttons": the
    same verb as the window.
 3. **"Cancel"** is the negative button of every question, except "Keep
-   editing" in the unsaved changes bar, which is not a question about the
+   editing" in the save bar, which is not a question about the
    device.
 4. **"factory settings"** also in the line under the saved default
    settings, in place of "factory layout".
@@ -194,5 +552,5 @@ device's name in them:
 6. Progress lines use "Saving": "Saving buttons: profile 2 of 3", "Saving
    lighting and names", "Restoring default settings: profile 2 of 5".
    "Sending pictures to the KB7: 7 of 13" stays.
-7. The Defaults tab of every device opens with "Default settings: the KB7 as
+7. The Defaults card of every device opens with "Default settings: the KB7 as
    it was before using Commander." (with the device's name).

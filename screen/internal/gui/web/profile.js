@@ -9,7 +9,14 @@
 
 (function () {
   var POLL_MS = 1000;
-  var FIVE = "The KB7 has five profiles and all five are in use.";
+
+  // The texts name the KB7 by the name it has now, from the window's naming
+  // functions (api.names), which createMixer and createProfile take.
+  var names = null;
+
+  function fiveText() {
+    return names.atStart("kb7") + " has five profiles and all five are in use.";
+  }
 
   // Plain functions, no page involved.
 
@@ -43,7 +50,7 @@
   // Commander is not using the KB7 (rest) nothing is put on the keyboard,
   // and the window says so itself.
   function changeLine(res, rest) {
-    return res.change === "apply" && !rest ? "Saving to the KB7" : "";
+    return res.change === "apply" && !rest ? "Saving to " + names.inSentence("kb7") : "";
   }
 
   function migratedLine(res) {
@@ -60,7 +67,7 @@
     var lines = ["This is a copy of " + from + ".", changeLine(res, rest)];
     var b = backups(res);
     if (b.length > 0) {
-      lines.push("Your original file was copied to " + b.join(", ") + " before saving; Commander does not keep comments.");
+      lines.push("Commander doesn't keep comments, so it copied your original file to " + b.join(", ") + " first.");
     }
     lines.push(migratedLine(res));
     return lines.filter(Boolean);
@@ -79,18 +86,11 @@
     return lines.filter(Boolean);
   }
 
-  // refusal is the line for an answer that did not go through: Commander's
-  // sentence as it is (it may name a game such as "Elite: Dangerous").
-  function refusal(lead, res) {
-    return lead + ": " + (str(res.error) || "Commander did not say why");
-  }
-
   var logic = {
     level: level,
     orderPrograms: orderPrograms,
     duplicateNotes: duplicateNotes,
-    deleteNotes: deleteNotes,
-    refusal: refusal
+    deleteNotes: deleteNotes
   };
 
   function add(parent) {
@@ -112,6 +112,7 @@
 
   function createMixer(api) {
     var el = api.el;
+    names = api.names;
     var m = {
       on: false,
       asking: false, // a mixer call runs
@@ -121,7 +122,7 @@
     };
 
     var node = el("div", "mixer");
-    var lead = el("p", "mixer-lead", "The KB7's mixer page follows Windows by itself while Commander runs.");
+    var lead = el("p", "mixer-lead", "");
     var problem = el("p", "note error");
     problem.hidden = true;
     var body = el("div", "mixer-body");
@@ -150,6 +151,7 @@
     }
 
     function draw() {
+      setText(lead, names.possessiveAtStart("kb7") + " mixer page follows Windows by itself while Commander runs.");
       setText(problem, m.error);
       var a = m.answer;
       var kids = [];
@@ -214,6 +216,8 @@
         return;
       }
       m.on = true;
+      // The lead names the KB7 by the name it has now.
+      draw();
       // A call that still runs asks again when it answers.
       if (!m.asking) {
         ask();
@@ -240,6 +244,7 @@
 
   function createProfile(api) {
     var el = api.el;
+    names = api.names;
 
     // atRest: Commander leaves the keyboard alone now.
     function atRest() {
@@ -352,7 +357,7 @@
           dupBtn.setAttribute("aria-disabled", "true");
         }
         dupNote.classList.toggle("error", !full && !!ed.dupNote);
-        setText(dupNote, full ? FIVE : ed.dupNote);
+        setText(dupNote, full ? fiveText() : ed.dupNote);
         if (ed.deleting || !deleteDlg) {
           deleteBtn.setAttribute("aria-disabled", "true");
         } else {
@@ -453,7 +458,7 @@
             draw();
             return;
           }
-          ed.dupNote = refusal("Could not duplicate", res);
+          ed.dupNote = api.sentences("Could not duplicate", str(res.error) || "Commander did not say why");
           draw();
           load();
         }, function (err) {
@@ -512,7 +517,7 @@
           ed.deleteNote = "This profile was changed outside Commander since you opened it. Check it and delete again if you still want to.";
           load();
         } else {
-          ed.deleteNote = refusal("Could not delete", res);
+          ed.deleteNote = api.sentences("Could not delete", str(res.error) || "Commander did not say why");
         }
         draw();
         return false;

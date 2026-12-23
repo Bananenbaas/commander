@@ -186,6 +186,15 @@ func TestUploadOpenerNotEchoed(t *testing.T) {
 	}
 }
 
+// TestUploadLeftOpenText: the error says what happened and no more; the
+// advice to unplug the keyboard is given once, by the layer that names it
+// (control.UnplugTextFor).
+func TestUploadLeftOpenText(t *testing.T) {
+	if got, want := ErrUploadLeftOpen.Error(), "keyboard: the picture upload was interrupted and the keyboard may be left in upload mode"; got != want {
+		t.Errorf("ErrUploadLeftOpen = %q, want %q", got, want)
+	}
+}
+
 func TestUploadAckMissingAfterOpener(t *testing.T) {
 	f := &device.Fake{Echo: true}
 	// Reads: 1 drain, 2 opener ack, 3 block-open ack, 4 first data ack.
@@ -195,8 +204,9 @@ func TestUploadAckMissingAfterOpener(t *testing.T) {
 	if !errors.Is(err, ErrUploadLeftOpen) {
 		t.Fatalf("got %v", err)
 	}
-	if !strings.Contains(err.Error(), "unplug") {
-		t.Fatalf("message does not tell to unplug: %v", err)
+	// The advice to unplug is given by the layers above, once.
+	if strings.Contains(err.Error(), "unplug") {
+		t.Fatalf("message tells to unplug itself: %v", err)
 	}
 	if !errors.Is(err, device.ErrTimeout) {
 		t.Fatal("cause lost")

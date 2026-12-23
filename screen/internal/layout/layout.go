@@ -20,6 +20,7 @@ import (
 	"github.com/BurntSushi/toml"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/light"
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 	"github.com/Bananenbaas/commander/screen/internal/proto"
@@ -97,13 +98,13 @@ type StoredLight struct {
 type Config struct {
 	Dir      string
 	Profiles []Profile
-	Games    []Game // without the default profile; games/ files by file name, then games built from layouts by profile number
+	Games    []Game // without the default profile; profiles/ files by file name, then games built from layouts by profile number
 	// Desktop is the default profile, shown when no game runs: the game file
 	// that ProfilesSettingsFile names when it is there and on the KB7, else
-	// games/desktop.toml; nil when there is neither. When set, its KB7 is
+	// profiles/desktop.toml; nil when there is neither. When set, its KB7 is
 	// set and its Program is "".
 	Desktop *Game
-	KB7     KB7Settings // from kb7/settings.toml; zero when there is none
+	KB7     KB7Settings // from devices/kb7/settings.toml; zero when there is none
 	// Legacy: the KB7's layouts are files in the folder's root, each giving
 	// its profile number and its name on the keyboard, as before the KB7's
 	// settings were kept per game profile. Otherwise Profiles come from
@@ -218,7 +219,7 @@ func LoadLayouts(dir string) (*Config, error) {
 
 // LoadWith loads dir as Load does, but takes the bytes of the files named in
 // files (paths relative to dir with forward slashes, such as "kb7-sc.toml" or
-// "games/sc.toml") from the map instead of the disk; a name that does not
+// "profiles/sc.toml") from the map instead of the disk; a name that does not
 // exist on disk is added, and a nil value means that file is absent (a file on
 // disk with that name is ignored). Pictures and symbols are still looked up on disk.
 func LoadWith(dir string, files map[string][]byte) (*Config, error) {
@@ -233,7 +234,7 @@ func LoadWith(dir string, files map[string][]byte) (*Config, error) {
 	var names []string
 	seen := map[string]bool{}
 	for _, e := range entries {
-		if !e.IsDir() && strings.EqualFold(filepath.Ext(e.Name()), ".toml") {
+		if !e.IsDir() && IsRootLayout(e.Name()) {
 			seen[e.Name()] = true
 			if b, ok := files[e.Name()]; ok && b == nil {
 				continue // removed by the caller
@@ -242,7 +243,7 @@ func LoadWith(dir string, files map[string][]byte) (*Config, error) {
 		}
 	}
 	for n, b := range files {
-		if b != nil && !strings.Contains(n, "/") && strings.EqualFold(filepath.Ext(n), ".toml") && !seen[n] {
+		if b != nil && IsRootLayout(n) && !seen[n] {
 			names = append(names, n)
 		}
 	}
@@ -287,13 +288,17 @@ func LoadWith(dir string, files map[string][]byte) (*Config, error) {
 		}
 	}
 	if cfg.Desktop == nil && len(cfg.claimed()) == maxProfile+1 {
-		return nil, fmt.Errorf("every profile 0 to %d is the kb7 profile of a game (switch_when_running or games/), so no profile is left for the desktop; free one or add games/desktop.toml", maxProfile)
+		return nil, fmt.Errorf("every profile 0 to %d is the kb7 profile of a game (switch_when_running or %s/), so no profile is left for the desktop; free one or add %s", maxProfile, paths.Profiles, paths.DesktopFile)
 	}
 	cfg.KB7, err = loadKB7(abs, files)
 	if err != nil {
 		return nil, err
 	}
 	return cfg, nil
+}
+
+func IsRootLayout(name string) bool {
+	return !strings.Contains(name, "/") && strings.EqualFold(filepath.Ext(name), ".toml") && !strings.EqualFold(name, paths.SettingsFile)
 }
 
 // fileBytes returns the bytes of the file rel (slashes, relative to dir): from
@@ -556,20 +561,20 @@ func buildStored(rs *rawStored) (*StoredLight, error) {
 // declares; states is nil when the layout has no [light].
 func checkState(states []string, name string) error {
 	if states == nil {
-		return fieldErr("state", fmt.Errorf("state %q: the layout has no [light]", name))
+		return fieldErr("state", fmt.Errorf("status light %q: the layout has no [light]", name))
 	}
 	for _, d := range states {
 		if d == name {
 			return nil
 		}
 	}
-	return fieldErr("state", fmt.Errorf("state %q is not declared by any light layer of this layout", name))
+	return fieldErr("state", fmt.Errorf("status light %q is not declared by any light layer of this layout", name))
 }
 
 // errKB7Value refuses a KB7 button with plugin value fields: as decided on
 // 2026-12-02, only the DisplayPad shows plugin values (see
 // docs/design/plugins.md).
-var errKB7Value = errors.New("a KB7 button cannot show a plugin value")
+var errKB7Value = errors.New("a KB7 button can't show a plugin value")
 
 // buildButton builds a button with the rules of Load. values: the device
 // shows plugin values (the DisplayPad); without, plugin, plugin_value and
@@ -612,7 +617,7 @@ func buildButton(dir string, rb rawButton, preview, values bool) (Button, error)
 	}
 	b.Shows = shows
 	if rb.Symbol != "" && rb.Picture != "" {
-		return b, fieldErr("picture", fmt.Errorf("symbol and picture cannot both be set"))
+		return b, fieldErr("picture", fmt.Errorf("symbol and picture can't both be set"))
 	}
 	if rb.Symbol != "" {
 		if b.Symbol, err = resolveFile(dir, "symbol", rb.Symbol); err != nil {
@@ -648,7 +653,7 @@ func buildButton(dir string, rb rawButton, preview, values bool) (Button, error)
 	case "hold":
 		b.Mode = Hold
 		if len(b.Action) == 0 {
-			return b, fieldErr("mode", fmt.Errorf("hold needs an action; a button with only a state is a tap"))
+			return b, fieldErr("mode", fmt.Errorf("hold needs an action; a button with only a status light is a tap"))
 		}
 		if _, ok := b.Action[0].(action.Chord); len(b.Action) != 1 || !ok {
 			return b, fieldErr("mode", fmt.Errorf("hold needs exactly one step and it must be a key chord"))
@@ -658,10 +663,10 @@ func buildButton(dir string, rb rawButton, preview, values bool) (Button, error)
 	}
 	if rb.Confirm != "" {
 		if b.Mode == Hold {
-			return b, fieldErr("confirm", fmt.Errorf("confirm cannot be used with mode \"hold\""))
+			return b, fieldErr("confirm", fmt.Errorf("confirm can't be used with mode \"hold\""))
 		}
 		if len(b.Action) == 0 {
-			return b, fieldErr("confirm", fmt.Errorf("confirm needs an action; a button with only a state has nothing to confirm"))
+			return b, fieldErr("confirm", fmt.Errorf("confirm needs an action; a button with only a status light has nothing to confirm"))
 		}
 		if b.Confirm, err = parseConfirm(rb.Confirm); err != nil {
 			return b, fieldErr("confirm", err)
@@ -815,7 +820,7 @@ func parseConfirm(s string) (time.Duration, error) {
 }
 
 func resolveFile(dir, what, rel string) (string, error) {
-	p := filepath.Join(dir, filepath.FromSlash(rel))
+	p := paths.Find(dir, rel)
 	fi, err := os.Stat(p)
 	if err != nil || fi.IsDir() {
 		return "", fmt.Errorf("%s file %q does not exist", what, rel)
