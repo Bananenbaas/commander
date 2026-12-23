@@ -662,9 +662,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   plugin whose files changed is off until you switch it on again, and its
   status in Settings says so: "Off. The plugin's files changed since you
   switched it on. Switch it on again if you trust the new files." When
-  you update, plugins you switched on before stay on. A portable
-  Commander made by an older version and copied whole from someone else
-  still brings their yes along, once.
+  you update, plugins you switched on before stay on, except in a portable
+  Commander in which no setting was ever changed: switch them on again there.
+  A portable Commander made by an older version and copied whole from someone
+  else still brings their yes along, once.
 
 ## [0.2.0-beta.3] - 2026-12-05
 

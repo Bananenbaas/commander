@@ -174,7 +174,12 @@ same folder, which shows a balloon "Commander updated to v...", says so on the
 Updates page of the window and removes the `.old` file. If anything fails before the stop, the running Commander carries
 on and a balloon says why. Commander must be in a folder you can write to; in
 `Program Files` the update stops and asks you to move it. If a new version
-does not start properly, rename `<name>.exe.old` back to `<name>.exe`. The
+does not start properly, rename `<name>.exe.old` back to `<name>.exe`. If the new
+version has already converted your configuration folder, put that folder back
+first, as
+[Going back to an earlier version of Commander](#going-back-to-an-earlier-version-of-commander)
+says, because an earlier version can't read the new folder and can take
+Commander's buttons off the KB7. The
 requests to GitHub carry no more than a `User-Agent` of `Commander/<version>`.
 
 ### The window
@@ -634,7 +639,7 @@ config/
       settings.toml       optional: the DisplayPad's settings that are not per profile
       profiles/           optional: the DisplayPad's buttons per game profile
   media/
-    pictures/             own pictures (PNG, any size)
+    pictures/             own pictures (PNG, at most 4096 by 4096 pixels)
     symbols/              symbols (PNG, white on transparent)
     backgrounds/          only in a converted folder: your files from the old
                           backgrounds/; Commander does not use them
@@ -736,8 +741,9 @@ for Desktop): `[[button]]` tables as in a layout, with `position` 0 to 11
 (0 at the top left, 6 the first of the bottom row) and no `page` or
 `state`. The window gives a new DisplayPad button `title_x = 0.5` and
 `title_y = 0.5`, the middle of the key; a button without them has its
-title in the band at the bottom, as before. A game profile without a file has twelve empty buttons, which the
-DisplayPad shows black. `devices/displaypad/settings.toml` holds the settings that
+title in the band at the bottom, as before. A game profile without a file, or
+with no button in its file, shows the default profile's buttons. A key without a
+button is black. `devices/displaypad/settings.toml` holds the settings that
 are not per game profile:
 
 ```toml
@@ -767,6 +773,10 @@ start on it, before they read it. The commands `preview`, `light-preview`,
 `factory-reset` only with `--yes`. When there is something to convert and
 Commander or `run` is running for that folder, a command stops with an error
 and changes nothing.
+
+`kb7screen.exe` is a separate download that Commander's update doesn't replace,
+so replace it together with Commander: an older one can't read the new folder and
+can take Commander's buttons off the KB7.
 
 What the conversion does:
 
@@ -825,8 +835,9 @@ Three things you may have to change by hand:
   shows the other `power.png`. Choose the picture again. The same goes for a
   file the conversion could not rewrite; the log names the file and the picture.
 
-**Going back to an earlier version of Commander.** An earlier version can't
-read the new folders. Do this in the order given:
+#### Going back to an earlier version of Commander
+
+An earlier version can't read the new folders. Do this in the order given:
 
 1. Stop Commander.
 2. Make a folder outside the configuration folder, and move `profiles/`,
@@ -893,7 +904,7 @@ the title only.
 | `font` | the title's font: `Barlow Condensed SemiBold` (the default), `Orbitron`, `Rajdhani SemiBold` or `Share Tech Mono`, all built in, or a `.ttf` or `.otf` file relative to the folder, such as `media/fonts/my-font.ttf` |
 | `color` | color of the frame and the symbol |
 | `symbol` | PNG drawn inside the frame in the button's color |
-| `picture` | own PNG of any size, fitted into 142 x 148 pixels keeping its transparency. Cannot be combined with `symbol` |
+| `picture` | own PNG of at most 4096 by 4096 pixels, fitted into 142 x 148 pixels keeping its transparency. Cannot be combined with `symbol` |
 | `picture_zoom` | how far the picture is zoomed in: 1 is Fit (the whole picture, as without the key), larger values zoom in, up to 64 in the file. What is drawn stops at 4 times Fill, the zoom at which the picture just covers the button. Only with `picture` |
 | `picture_x`, `picture_y` | the point of the picture shown at the center of the button, as a fraction of the picture's width and height, 0 to 1; both or neither, only with `picture`. Without them the center. The picture is kept covering the button: it shows no empty edge that Fit would not show |
 | `label` | optional firmware label, at most 11 printable ASCII characters. Empty by default |
@@ -971,10 +982,9 @@ The rules:
   off a name that is too wide.
 - Two games, Desktop included, cannot name the same `kb7` profile when the
   KB7's settings are in `devices/kb7/profiles/`.
-- `kb7` is optional in a game. A game without `kb7` leaves the keyboard
-  alone: while it runs, the other running games, or the desktop profile,
-  decide. Other keys under `[devices]` are ignored, so a file can already
-  name devices Commander does not drive yet.
+- `kb7` is optional in a game. A game without `kb7` is not on the KB7: while it
+  is active, the KB7 shows the default profile. Other keys under `[devices]` are
+  ignored, so a file can already name devices Commander does not drive yet.
 - The game that started last decides the profile. When it ends, the one
   started before it takes over again, and the desktop profile when none is
   left. When two games are found running at the same poll, the one listed first
