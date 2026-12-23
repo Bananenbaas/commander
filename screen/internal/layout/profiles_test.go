@@ -37,12 +37,12 @@ action = ["F1"]
 // byProfile is a folder in the form of settings by profile.
 func byProfile(t *testing.T, extra map[string]string) string {
 	files := map[string]string{
-		"games/desktop.toml":        "name = \"Desktop5\"\nshort_name = \"Desktop\"\n[devices]\nkb7 = 0\n",
-		"games/sc.toml":             "name = \"StarCitizen\"\nprogram = \"StarCitizen.exe\"\norder = 1\n[devices]\nkb7 = 1\n",
-		"games/notes.toml":          "name = \"Notes\"\norder = 2\n[devices]\nkb7 = 3\n",
-		"kb7/profiles/desktop.toml": buttonTOML,
-		"kb7/profiles/sc.toml":      buttonTOML,
-		"kb7/profiles/notes.toml":   "",
+		"games/desktop.toml":                "name = \"Desktop5\"\nshort_name = \"Desktop\"\n[devices]\nkb7 = 0\n",
+		"games/sc.toml":                     "name = \"StarCitizen\"\nprogram = \"StarCitizen.exe\"\norder = 1\n[devices]\nkb7 = 1\n",
+		"games/notes.toml":                  "name = \"Notes\"\norder = 2\n[devices]\nkb7 = 3\n",
+		"devices/kb7/profiles/desktop.toml": buttonTOML,
+		"devices/kb7/profiles/sc.toml":      buttonTOML,
+		"devices/kb7/profiles/notes.toml":   "",
 	}
 	for k, v := range extra {
 		files[k] = v
@@ -57,7 +57,7 @@ func TestLoadByProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	if c.Legacy {
-		t.Fatal("a folder with kb7/profiles is not legacy")
+		t.Fatal("a folder with devices/kb7/profiles is not legacy")
 	}
 	if len(c.Profiles) != 3 {
 		t.Fatalf("profiles: %+v", c.Profiles)
@@ -69,7 +69,7 @@ func TestLoadByProfile(t *testing.T) {
 	}{{0, "Desktop", "desktop.toml"}, {1, "StarCitizen", "sc.toml"}, {3, "Notes", "notes.toml"}}
 	for i, w := range want {
 		p := c.Profiles[i]
-		if p.Number != w.n || p.Name != w.name || p.File != filepath.Join(c.Dir, "kb7", "profiles", w.file) {
+		if p.Number != w.n || p.Name != w.name || p.File != filepath.Join(c.Dir, "devices", "kb7", "profiles", w.file) {
 			t.Errorf("profile %d: %+v, want %+v", i, p, w)
 		}
 	}
@@ -100,7 +100,7 @@ func TestLoadByProfileWithoutAFile(t *testing.T) {
 	// A game profile on the KB7 without a file there has no profile, as a
 	// slot without a layout.
 	dir := byProfile(t, nil)
-	if err := os.Remove(filepath.Join(dir, "kb7", "profiles", "notes.toml")); err != nil {
+	if err := os.Remove(filepath.Join(dir, "devices", "kb7", "profiles", "notes.toml")); err != nil {
 		t.Fatal(err)
 	}
 	c, err := Load(dir)
@@ -116,8 +116,8 @@ func TestLoadByProfileKeepsFilesOffTheKB7(t *testing.T) {
 	// A game profile that is not on the KB7 keeps its file, which is
 	// checked but not used, and so is a file of no game profile.
 	dir := byProfile(t, map[string]string{
-		"games/notes.toml":       "name = \"Notes\"\norder = 2\n",
-		"kb7/profiles/gone.toml": buttonTOML,
+		"games/notes.toml":               "name = \"Notes\"\norder = 2\n",
+		"devices/kb7/profiles/gone.toml": buttonTOML,
 	})
 	c, err := Load(dir)
 	if err != nil {
@@ -127,10 +127,10 @@ func TestLoadByProfileKeepsFilesOffTheKB7(t *testing.T) {
 		t.Fatalf("profiles: %+v", c.Profiles)
 	}
 	bad := byProfile(t, map[string]string{
-		"games/notes.toml":        "name = \"Notes\"\norder = 2\n",
-		"kb7/profiles/notes.toml": "[[button]]\npage = 9\nposition = 0\naction = [\"F1\"]\n",
+		"games/notes.toml":                "name = \"Notes\"\norder = 2\n",
+		"devices/kb7/profiles/notes.toml": "[[button]]\npage = 9\nposition = 0\naction = [\"F1\"]\n",
 	})
-	if _, err := Load(bad); err == nil || !strings.Contains(err.Error(), "kb7/profiles/notes.toml: page 9 position 0") {
+	if _, err := Load(bad); err == nil || !strings.Contains(err.Error(), "devices/kb7/profiles/notes.toml: page 9 position 0") {
 		t.Fatalf("a broken kept file: %v", err)
 	}
 }
@@ -143,12 +143,12 @@ func TestLoadByProfileErrors(t *testing.T) {
 	}{
 		{"two on one place", map[string]string{"games/notes.toml": "name = \"Notes\"\n[devices]\nkb7 = 1\n"},
 			"games/notes.toml and games/sc.toml are both on KB7 profile 1"},
-		{"a number in the file", map[string]string{"kb7/profiles/sc.toml": "profile = 1\n"},
-			"kb7/profiles/sc.toml: unknown key(s): profile"},
-		{"a name in the file", map[string]string{"kb7/profiles/sc.toml": "name = \"SC\"\n"},
-			"kb7/profiles/sc.toml: unknown key(s): name"},
+		{"a number in the file", map[string]string{"devices/kb7/profiles/sc.toml": "profile = 1\n"},
+			"devices/kb7/profiles/sc.toml: unknown key(s): profile"},
+		{"a name in the file", map[string]string{"devices/kb7/profiles/sc.toml": "name = \"SC\"\n"},
+			"devices/kb7/profiles/sc.toml: unknown key(s): name"},
 		{"a layout in the folder itself", map[string]string{"extra.toml": "profile = 4\n"},
-			"extra.toml: the KB7's buttons and lighting are kept in kb7/profiles/ now"},
+			"extra.toml: the KB7's buttons and lighting are kept in devices/kb7/profiles/ now"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -190,9 +190,9 @@ func TestLoadWithProfileFiles(t *testing.T) {
 		t.Fatalf("before: %+v", c)
 	}
 	c, err = LoadWith(dir, map[string][]byte{
-		"desktop.toml":              nil,
-		"games/desktop.toml":        []byte("name = \"Desktop\"\nshort_name = \"Desk\"\n[devices]\nkb7 = 0\n"),
-		"kb7/profiles/desktop.toml": []byte(buttonTOML),
+		"desktop.toml":                      nil,
+		"games/desktop.toml":                []byte("name = \"Desktop\"\nshort_name = \"Desk\"\n[devices]\nkb7 = 0\n"),
+		"devices/kb7/profiles/desktop.toml": []byte(buttonTOML),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -226,10 +226,10 @@ func TestKeyboardName(t *testing.T) {
 }
 
 func TestKB7FileOf(t *testing.T) {
-	if got := KB7FileOf(&Game{File: filepath.Join("x", "games", "StarCitizen.toml")}); got != "kb7/profiles/starcitizen.toml" {
+	if got := KB7FileOf(&Game{File: filepath.Join("x", "games", "StarCitizen.toml")}); got != "devices/kb7/profiles/starcitizen.toml" {
 		t.Fatalf("KB7FileOf = %q", got)
 	}
-	if got := KB7FileOf(nil); got != "kb7/profiles/desktop.toml" {
+	if got := KB7FileOf(nil); got != "devices/kb7/profiles/desktop.toml" {
 		t.Fatalf("KB7FileOf(nil) = %q", got)
 	}
 }

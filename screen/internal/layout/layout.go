@@ -104,7 +104,7 @@ type Config struct {
 	// games/desktop.toml; nil when there is neither. When set, its KB7 is
 	// set and its Program is "".
 	Desktop *Game
-	KB7     KB7Settings // from kb7/settings.toml; zero when there is none
+	KB7     KB7Settings // from devices/kb7/settings.toml; zero when there is none
 	// Legacy: the KB7's layouts are files in the folder's root, each giving
 	// its profile number and its name on the keyboard, as before the KB7's
 	// settings were kept per game profile. Otherwise Profiles come from

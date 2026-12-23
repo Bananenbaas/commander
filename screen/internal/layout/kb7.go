@@ -48,19 +48,19 @@ func KB7FileOf(g *Game) string {
 }
 
 // KB7Settings are the KB7's settings that are not per profile, from
-// kb7/settings.toml.
+// devices/kb7/settings.toml.
 type KB7Settings struct {
 	// ScreenOffAfter is how many minutes the KB7's screen stays on when it
 	// is not touched, 1 to 30; 0 leaves the KB7 as it is.
 	ScreenOffAfter int
 }
 
-// KB7File is kb7/settings.toml as it is written.
+// KB7File is devices/kb7/settings.toml as it is written.
 type KB7File struct {
 	Screen *KB7Screen `toml:"screen,omitempty"`
 }
 
-// KB7Screen is the [screen] table of kb7/settings.toml.
+// KB7Screen is the [screen] table of devices/kb7/settings.toml.
 type KB7Screen struct {
 	OffAfter *int64 `toml:"off_after,omitempty"` // minutes, 1 to 30
 }
@@ -68,8 +68,8 @@ type KB7Screen struct {
 // Encode returns the file as TOML: Header, a blank line, then the tables.
 func (f *KB7File) Encode() ([]byte, error) { return encode(f) }
 
-// DecodeKB7File reads the bytes of kb7/settings.toml. Unknown keys and a
-// screen timeout outside 1 to 30 minutes are an error.
+// DecodeKB7File reads the bytes of devices/kb7/settings.toml. Unknown keys and
+// a screen timeout outside 1 to 30 minutes are an error.
 func DecodeKB7File(data []byte) (*KB7File, error) {
 	var f KB7File
 	if err := decodeStrict(data, &f); err != nil {
@@ -92,8 +92,8 @@ func (f *KB7File) Settings() KB7Settings {
 	return s
 }
 
-// loadKB7 reads kb7/settings.toml; an absent file sets nothing. Errors name
-// the file.
+// loadKB7 reads devices/kb7/settings.toml; an absent file sets nothing. Errors
+// name the file.
 func loadKB7(dir string, files map[string][]byte) (KB7Settings, error) {
 	if b, ok := files[KB7SettingsFile]; ok && b == nil {
 		return KB7Settings{}, nil // removed by the caller

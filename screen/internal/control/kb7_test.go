@@ -108,7 +108,7 @@ func TestNewFolderHasNoKB7Files(t *testing.T) {
 		"a layout": func(dir string) error {
 			return os.WriteFile(filepath.Join(dir, "kb7-1.toml"), []byte("profile = 0\n"), 0o600)
 		},
-		"kb7/": func(dir string) error { return os.MkdirAll(filepath.Join(dir, "kb7"), 0o700) },
+		"devices/kb7/": func(dir string) error { return os.MkdirAll(filepath.Join(dir, "devices", "kb7"), 0o700) },
 		"the record of writes": func(dir string) error {
 			return os.WriteFile(filepath.Join(dir, access.LedgerName), []byte("{}"), 0o600)
 		},
@@ -332,10 +332,10 @@ func TestKB7ModuleOffIsNoKB7(t *testing.T) {
 	for name, st := range states {
 		t.Run(name, func(t *testing.T) {
 			dir := writeFolder(t)
-			if err := os.MkdirAll(filepath.Join(dir, "kb7"), 0o700); err != nil {
+			if err := os.MkdirAll(filepath.Join(dir, "devices", "kb7"), 0o700); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(filepath.Join(dir, "kb7", "settings.toml"), []byte("[screen]\noff_after = 7\n"), 0o600); err != nil {
+			if err := os.WriteFile(filepath.Join(dir, "devices", "kb7", "settings.toml"), []byte("[screen]\noff_after = 7\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.WriteFile(filepath.Join(dir, access.LedgerName), []byte("{}"), 0o600); err != nil {
@@ -476,7 +476,7 @@ func TestNoUploadWhileTheKB7IsNotListed(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		files, err := filepath.Glob(filepath.Join(dir, "kb7", "profiles", "*.toml"))
+		files, err := filepath.Glob(filepath.Join(dir, "devices", "kb7", "profiles", "*.toml"))
 		if err != nil {
 			t.Fatal(err)
 		}

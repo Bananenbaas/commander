@@ -21,12 +21,12 @@ func TestFreedPlacesInAFolder(t *testing.T) {
 	dir := t.TempDir()
 	button := "[[button]]\npage = 1\nposition = 3\ntitle = \"Mail\"\naction = [\"M\"]\n"
 	files := map[string]string{
-		"games/desktop.toml":        "name = \"Desktop\"\n[devices]\nkb7 = 0\n",
-		"games/sc.toml":             "name = \"SC\"\nprogram = \"StarCitizen.exe\"\norder = 1\n[devices]\nkb7 = 1\n",
-		"games/dayz.toml":           "name = \"DayZ\"\nprogram = \"DayZ.exe\"\norder = 2\n[devices]\nkb7 = 2\n",
-		"kb7/profiles/desktop.toml": button,
-		"kb7/profiles/sc.toml":      button,
-		"kb7/profiles/dayz.toml":    button,
+		"games/desktop.toml":                "name = \"Desktop\"\n[devices]\nkb7 = 0\n",
+		"games/sc.toml":                     "name = \"SC\"\nprogram = \"StarCitizen.exe\"\norder = 1\n[devices]\nkb7 = 1\n",
+		"games/dayz.toml":                   "name = \"DayZ\"\nprogram = \"DayZ.exe\"\norder = 2\n[devices]\nkb7 = 2\n",
+		"devices/kb7/profiles/desktop.toml": button,
+		"devices/kb7/profiles/sc.toml":      button,
+		"devices/kb7/profiles/dayz.toml":    button,
 	}
 	for rel, data := range files {
 		path := filepath.Join(dir, filepath.FromSlash(rel))

@@ -74,7 +74,7 @@
       "profiles": [
         {
           "buttons": 2,
-          "file": "$DIR/kb7/profiles/desktop.toml",
+          "file": "$DIR/devices/kb7/profiles/desktop.toml",
           "lit": true,
           "name": "Desktop",
           "number": 0
@@ -261,7 +261,7 @@
       "profiles": [
         {
           "buttons": 2,
-          "file": "$DIR/kb7/profiles/desktop.toml",
+          "file": "$DIR/devices/kb7/profiles/desktop.toml",
           "lit": true,
           "name": "Desktop",
           "number": 0
@@ -763,7 +763,7 @@
       "profiles": [
         {
           "buttons": 2,
-          "file": "$DIR/kb7/profiles/desktop.toml",
+          "file": "$DIR/devices/kb7/profiles/desktop.toml",
           "lit": true,
           "name": "Desktop",
           "number": 0
@@ -830,7 +830,7 @@
       "profiles": [
         {
           "buttons": 2,
-          "file": "$DIR/kb7/profiles/desktop.toml",
+          "file": "$DIR/devices/kb7/profiles/desktop.toml",
           "lit": true,
           "name": "Desktop",
           "number": 0

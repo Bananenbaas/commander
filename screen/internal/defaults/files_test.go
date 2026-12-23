@@ -95,7 +95,7 @@ func TestSaveThenLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range fileNames() {
-		got, err := os.ReadFile(filepath.Join(dir, "defaults", name))
+		got, err := os.ReadFile(filepath.Join(dir, "devices", "kb7", "defaults", name))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -108,7 +108,7 @@ func TestSaveThenLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(entries) != len(fileNames())+1 {
-		t.Errorf("defaults/ holds %d files, want the sixteen tables and defaults.toml", len(entries))
+		t.Errorf("devices/kb7/defaults/ holds %d files, want the sixteen tables and defaults.toml", len(entries))
 	}
 	s, got, err := Load(dir)
 	if err != nil {
@@ -136,7 +136,7 @@ func TestSaveRefusesWhatCannotBeLoaded(t *testing.T) {
 		t.Error("an unknown kind was saved")
 	}
 	if _, err := os.Stat(Dir(dir)); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("a refused Save left defaults/ behind (stat: %v)", err)
+		t.Errorf("a refused Save left devices/kb7/defaults/ behind (stat: %v)", err)
 	}
 }
 
@@ -322,7 +322,7 @@ func TestRest(t *testing.T) {
 	if err := SetRest(dir, RestDefaults); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "defaults", "rest")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "devices", "kb7", "defaults", "rest")); err != nil {
 		t.Error(err)
 	}
 	if on, err := AtRest(dir); err != nil || !on {
@@ -439,7 +439,7 @@ func TestChanged(t *testing.T) {
 		t.Errorf(`SetChanged("") in an empty folder: %v`, err)
 	}
 	if _, err := os.Stat(Dir(dir)); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("removing a marker that is not there made defaults/ (stat: %v)", err)
+		t.Errorf("removing a marker that is not there made devices/kb7/defaults/ (stat: %v)", err)
 	}
 	for _, reason := range []string{ChangedFound, ChangedUnfinished, ChangedFound} {
 		if err := SetChanged(dir, reason); err != nil {
@@ -449,9 +449,9 @@ func TestChanged(t *testing.T) {
 			t.Errorf("Changed = %q, %v after SetChanged(%q)", got, err, reason)
 		}
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "defaults", "changed"))
+	data, err := os.ReadFile(filepath.Join(dir, "devices", "kb7", "defaults", "changed"))
 	if err != nil || strings.TrimSpace(string(data)) != "found" {
-		t.Errorf("defaults/changed holds %q, %v, want the one word found", data, err)
+		t.Errorf("devices/kb7/defaults/changed holds %q, %v, want the one word found", data, err)
 	}
 	if err := SetChanged(dir, "other"); err == nil {
 		t.Error("an unknown reason was recorded")
@@ -475,7 +475,7 @@ func TestChanged(t *testing.T) {
 		t.Errorf("RestKind = %q, %v after the changed marker was removed", kind, err)
 	}
 	if _, _, err := Load(dir); !errors.Is(err, ErrNone) {
-		t.Errorf("Load: err = %v, want ErrNone with only markers in defaults/", err)
+		t.Errorf("Load: err = %v, want ErrNone with only markers in devices/kb7/defaults/", err)
 	}
 }
 

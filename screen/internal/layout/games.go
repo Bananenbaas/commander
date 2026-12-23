@@ -69,8 +69,9 @@ func IsDesktopFile(file string) bool {
 
 // KeptFolder holds the game profiles deleted from the window with their
 // files kept: one folder each, with the files at the paths they had in the
-// configuration folder (kept/<id>/games/<file>, kept/<id>/kb7/profiles/<file>,
-// kept/<id>/displaypad/<file>). Load reads nothing in it.
+// configuration folder (kept/<id>/games/<file>,
+// kept/<id>/devices/kb7/profiles/<file>, kept/<id>/displaypad/<file>). Load
+// reads nothing in it.
 const KeptFolder = paths.Deleted
 
 // maxGameOrder is the highest order a game file may give.

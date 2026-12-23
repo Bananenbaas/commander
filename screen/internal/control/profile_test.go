@@ -146,7 +146,7 @@ func TestDeleteProfile(t *testing.T) {
 	if m["ok"] != true || m["change"] != "apply" || c.apply != 1 || c.reload != 0 {
 		t.Fatalf("delete: %v apply %d reload %d", m, c.apply, c.reload)
 	}
-	for _, rel := range []string{"kb7-1.toml", "games/desk.toml", "kb7/profiles/desk.toml"} {
+	for _, rel := range []string{"kb7-1.toml", "games/desk.toml", "devices/kb7/profiles/desk.toml"} {
 		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(rel))); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("%s still there: %v", rel, err)
 		}

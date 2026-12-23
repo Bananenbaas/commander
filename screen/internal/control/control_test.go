@@ -73,7 +73,7 @@ func writeFolder(t *testing.T) string {
 
 // deskRel is the KB7 file of Desktop once the folder of writeFolder is
 // rewritten into settings per game profile.
-const deskRel = "kb7/profiles/desktop.toml"
+const deskRel = "devices/kb7/profiles/desktop.toml"
 
 // rewrite makes the rewrite that the first save from the window makes: the
 // buttons of profile 0 saved as they are.
@@ -237,7 +237,7 @@ func TestStateListsTheDevices(t *testing.T) {
 	}
 
 	s, fm, _ := mouseService(t)
-	if err := os.RemoveAll(filepath.Join(s.d.Dir, "g703")); err != nil {
+	if err := os.RemoveAll(filepath.Join(s.d.Dir, "devices", "g703")); err != nil {
 		t.Fatal(err)
 	}
 	got := s.state(running).Devices
@@ -255,7 +255,7 @@ func TestStateListsTheDevices(t *testing.T) {
 
 func TestStateKnowsTheMouseFromItsFolder(t *testing.T) {
 	s, _, _ := mouseService(t)
-	if err := os.MkdirAll(filepath.Join(s.d.Dir, "g703"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(s.d.Dir, "devices", "g703"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	e := asJSON(t, s.state(running)).(map[string]any)
@@ -865,22 +865,22 @@ func TestStateCarriesTheScreenTimeout(t *testing.T) {
 	}
 }
 
-// A hand edit of kb7/settings.toml is seen too.
+// A hand edit of devices/kb7/settings.toml is seen too.
 func TestFolderChangeInKB7(t *testing.T) {
 	old := watchEvery
 	watchEvery = 20 * time.Millisecond
 	t.Cleanup(func() { watchEvery = old })
 	dir := writeFolder(t)
-	if err := os.MkdirAll(filepath.Join(dir, "kb7"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "devices", "kb7"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	s := newService(t, (&fake{}).deps(dir))
 	s.SetState(running)
 	waitState(t, s, `"profiles"`)
-	if err := os.WriteFile(filepath.Join(dir, "kb7", "settings.toml"), []byte("[screen]\noff_after = 99\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "devices", "kb7", "settings.toml"), []byte("[screen]\noff_after = 99\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	waitState(t, s, "kb7/settings.toml")
+	waitState(t, s, "devices/kb7/settings.toml")
 }
 
 func TestStateCarriesRestAndChanged(t *testing.T) {
@@ -1078,6 +1078,7 @@ func TestUpdatedText(t *testing.T) {
 		t.Errorf("update after an update: %v", m)
 	}
 }
+
 // TestLogFailedText: the sentence is the one the tray's balloon has always
 // said, reason included, and the settings call carries it only for a Commander
 // whose log could not be opened.

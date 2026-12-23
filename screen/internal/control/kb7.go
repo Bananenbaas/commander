@@ -25,15 +25,15 @@ import (
 // KB7 is not available, and no save asks for an upload.
 
 // kb7Files reports whether the configuration folder dir holds files of the
-// KB7: a layout (a TOML file directly in the folder), kb7/, the default
-// settings in defaults/, or the record of what Commander wrote to the
-// keyboard. A new folder holds none of them: Commander makes the folder
-// empty, and writes the first of these only when a KB7 profile is made in
-// the window or something is saved to the keyboard. The game profiles in
-// games/ do not count: they are every device's, and a game profile saved
-// without a KB7 still names a KB7 profile.
+// KB7: a layout (a TOML file directly in the folder), devices/kb7/, or the
+// record of what Commander wrote to the keyboard. A new folder holds none of
+// them: Commander makes the folder empty, and writes the first of these only
+// when a KB7 profile is made in the window or something is saved to the
+// keyboard. The game profiles in games/ do not count: they are every
+// device's, and a game profile saved without a KB7 still names a KB7
+// profile.
 func kb7Files(dir string) bool {
-	for _, name := range []string{access.LedgerName, folder.KB7.Dir(), folder.KB7.Defaults()} {
+	for _, name := range []string{access.LedgerName, folder.KB7.Dir()} {
 		if _, err := os.Stat(folder.Path(dir, name)); err == nil {
 			return true
 		}

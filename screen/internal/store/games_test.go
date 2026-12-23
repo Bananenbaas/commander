@@ -19,8 +19,8 @@ func kb7(n byte) *byte { return &n }
 // its KB7 file, and no other game profile.
 func gameFolder(t *testing.T, extra map[string]string) string {
 	files := map[string]string{
-		"games/desktop.toml":        "[devices]\nkb7 = 0\n",
-		"kb7/profiles/desktop.toml": "",
+		"games/desktop.toml":                "[devices]\nkb7 = 0\n",
+		"devices/kb7/profiles/desktop.toml": "",
 	}
 	for k, v := range extra {
 		files[k] = v
@@ -68,7 +68,7 @@ func TestSaveGameNew(t *testing.T) {
 	if res.Change != Apply || res.Migrated || !res.Written || len(res.Backups) != 0 {
 		t.Errorf("result = %+v", res)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "kb7", "profiles", "star-citizen.toml")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "devices", "kb7", "profiles", "star-citizen.toml")); err != nil {
 		t.Errorf("no KB7 file: %v", err)
 	}
 	if res.Version != fileVersion(t, dir, file) {
@@ -234,7 +234,7 @@ func TestSaveGameNewMigrates(t *testing.T) {
 }
 
 func TestSaveDesktop(t *testing.T) {
-	dir := folder(t, map[string]string{"kb7/profiles/desktop.toml": ""})
+	dir := folder(t, map[string]string{"devices/kb7/profiles/desktop.toml": ""})
 	file, res, err := SaveGame(dir, "desktop", "", GameEdit{Name: "Desktop", KB7: kb7(1)})
 	if err != nil {
 		t.Fatal(err)
@@ -527,8 +527,8 @@ func TestSaveGameKeepsTheOrderOfMaking(t *testing.T) {
 
 func TestSaveGameShortName(t *testing.T) {
 	dir := gameFolder(t, map[string]string{
-		"games/sc.toml":        "name = \"Star Citizen\"\nprogram = \"sc.exe\"\n[devices]\nkb7 = 1\n",
-		"kb7/profiles/sc.toml": "",
+		"games/sc.toml":                "name = \"Star Citizen\"\nprogram = \"sc.exe\"\n[devices]\nkb7 = 1\n",
+		"devices/kb7/profiles/sc.toml": "",
 	})
 	keyboard := func() string {
 		t.Helper()
@@ -591,9 +591,9 @@ func TestSaveGameShortName(t *testing.T) {
 
 func TestSaveGameApplyOnlyOnKB7(t *testing.T) {
 	dir := gameFolder(t, map[string]string{
-		"games/sc.toml":        "name = \"Star Citizen\"\nprogram = \"sc.exe\"\n[devices]\nkb7 = 1\n",
-		"kb7/profiles/sc.toml": "",
-		"games/off.toml":       "name = \"Off\"\nprogram = \"off.exe\"\n",
+		"games/sc.toml":                "name = \"Star Citizen\"\nprogram = \"sc.exe\"\n[devices]\nkb7 = 1\n",
+		"devices/kb7/profiles/sc.toml": "",
+		"games/off.toml":               "name = \"Off\"\nprogram = \"off.exe\"\n",
 	})
 	cases := []struct {
 		id   string
@@ -617,10 +617,10 @@ func TestSaveGameApplyOnlyOnKB7(t *testing.T) {
 
 func TestRenameKeepsSteps(t *testing.T) {
 	dir := gameFolder(t, map[string]string{
-		"games/sc.toml":             "name = \"Star Citizen\"\nprogram = \"sc.exe\"\n[devices]\nkb7 = 1\n",
-		"kb7/profiles/sc.toml":      "",
-		"kb7/profiles/desktop.toml": "[[button]]\npage = 1\nposition = 0\naction = [\"game star citizen\", \"A\"]\n[[button]]\npage = 1\nposition = 1\naction = [\"game Elite\"]\n",
-		"displaypad/desktop.toml":   "[[button]]\nposition = 0\naction = [\"game Star Citizen\"]\n",
+		"games/sc.toml":                     "name = \"Star Citizen\"\nprogram = \"sc.exe\"\n[devices]\nkb7 = 1\n",
+		"devices/kb7/profiles/sc.toml":      "",
+		"devices/kb7/profiles/desktop.toml": "[[button]]\npage = 1\nposition = 0\naction = [\"game star citizen\", \"A\"]\n[[button]]\npage = 1\nposition = 1\naction = [\"game Elite\"]\n",
+		"displaypad/desktop.toml":           "[[button]]\nposition = 0\naction = [\"game Star Citizen\"]\n",
 	})
 	// An old file that names the game profile by its name works as it is.
 	cfg := mustLoad(t, dir)
@@ -634,7 +634,7 @@ func TestRenameKeepsSteps(t *testing.T) {
 	if res.Change != Apply {
 		t.Errorf("result = %+v", res)
 	}
-	kb7, err := os.ReadFile(filepath.Join(dir, "kb7", "profiles", "desktop.toml"))
+	kb7, err := os.ReadFile(filepath.Join(dir, "devices", "kb7", "profiles", "desktop.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -654,7 +654,7 @@ func TestRenameKeepsSteps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if after, _ := os.ReadFile(filepath.Join(dir, "kb7", "profiles", "desktop.toml")); string(after) != string(kb7) {
+	if after, _ := os.ReadFile(filepath.Join(dir, "devices", "kb7", "profiles", "desktop.toml")); string(after) != string(kb7) {
 		t.Errorf("the KB7 file changed while the KB7 is off:\n%s", after)
 	}
 	if after, _ := os.ReadFile(filepath.Join(dir, "displaypad", "desktop.toml")); string(after) != string(pad) {

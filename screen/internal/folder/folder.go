@@ -26,15 +26,15 @@ const (
 	DisplayPad Device = "displaypad"
 )
 
-func (d Device) Dir() string      { return string(d) }
+func (d Device) Dir() string {
+	if d == DisplayPad {
+		return string(d)
+	}
+	return "devices/" + string(d)
+}
+
 func (d Device) Settings() string { return d.Dir() + "/settings.toml" }
 func (d Device) Profiles() string { return d.Dir() + "/profiles" }
-
-func (d Device) Defaults() string {
-	if d == KB7 {
-		return "defaults"
-	}
-	return d.Dir() + "/defaults"
-}
+func (d Device) Defaults() string { return d.Dir() + "/defaults" }
 
 func Path(dir, rel string) string { return filepath.Join(dir, filepath.FromSlash(rel)) }

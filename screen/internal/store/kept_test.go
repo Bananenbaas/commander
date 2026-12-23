@@ -22,10 +22,10 @@ const (
 // and DisplayPad file.
 func scFolder(t *testing.T, extra map[string]string) string {
 	files := map[string]string{
-		"games/sc.toml":           keptGameFile,
-		"kb7/profiles/sc.toml":    keptKB7File,
-		"displaypad/desktop.toml": "",
-		"displaypad/sc.toml":      keptPadFile,
+		"games/sc.toml":                keptGameFile,
+		"devices/kb7/profiles/sc.toml": keptKB7File,
+		"displaypad/desktop.toml":      "",
+		"displaypad/sc.toml":           keptPadFile,
 	}
 	for k, v := range extra {
 		files[k] = v
@@ -67,15 +67,15 @@ func TestDeleteKeepsFiles(t *testing.T) {
 	}
 	after := snapshot(t, dir)
 	for rel, want := range map[string]string{
-		"kept/sc/games/sc.toml":        keptGameFile,
-		"kept/sc/kb7/profiles/sc.toml": keptKB7File,
-		"kept/sc/displaypad/sc.toml":   keptPadFile,
+		"kept/sc/games/sc.toml":                keptGameFile,
+		"kept/sc/devices/kb7/profiles/sc.toml": keptKB7File,
+		"kept/sc/displaypad/sc.toml":           keptPadFile,
 	} {
 		if after[rel] != want {
 			t.Errorf("%s = %q, want %q", rel, after[rel], want)
 		}
 	}
-	for _, rel := range []string{"games/sc.toml", "kb7/profiles/sc.toml", "displaypad/sc.toml"} {
+	for _, rel := range []string{"games/sc.toml", "devices/kb7/profiles/sc.toml", "displaypad/sc.toml"} {
 		if _, ok := after[rel]; ok {
 			t.Errorf("%s is still there", rel)
 		}
@@ -133,7 +133,7 @@ func TestDeleteWithFiles(t *testing.T) {
 			t.Errorf("backup %s", b)
 		}
 	}
-	for _, rel := range []string{"games/sc.toml", "kb7/profiles/sc.toml", "displaypad/sc.toml"} {
+	for _, rel := range []string{"games/sc.toml", "devices/kb7/profiles/sc.toml", "displaypad/sc.toml"} {
 		if _, ok := after[rel]; ok {
 			t.Errorf("%s is still there", rel)
 		}
@@ -154,7 +154,7 @@ func TestDeleteKeepsWhatIsOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	after := snapshot(t, dir)
-	if after["kb7/profiles/sc.toml"] != keptKB7File || after["displaypad/sc.toml"] != keptPadFile {
+	if after["devices/kb7/profiles/sc.toml"] != keptKB7File || after["displaypad/sc.toml"] != keptPadFile {
 		t.Error("a file of a device that is off moved")
 	}
 	for rel := range after {
@@ -246,7 +246,7 @@ func TestLoadKeptFileTaken(t *testing.T) {
 		t.Fatalf("file = %q", file)
 	}
 	after := snapshot(t, dir)
-	if after["games/sc-2.toml"] != keptGameFile || after["kb7/profiles/sc-2.toml"] != keptKB7File || after["displaypad/sc-2.toml"] != keptPadFile {
+	if after["games/sc-2.toml"] != keptGameFile || after["devices/kb7/profiles/sc-2.toml"] != keptKB7File || after["displaypad/sc-2.toml"] != keptPadFile {
 		t.Errorf("files = %v", keys(after))
 	}
 	cfg := loads(t, dir)
@@ -271,7 +271,7 @@ func TestLoadKeptSlot(t *testing.T) {
 	if g := gameOf(t, dir, "games/sc.toml"); g.Devices["kb7"] != int64(2) {
 		t.Errorf("kb7 = %v, want 2", g.Devices["kb7"])
 	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "kb7", "profiles", "sc.toml")); string(b) != keptKB7File {
+	if b, _ := os.ReadFile(filepath.Join(dir, "devices", "kb7", "profiles", "sc.toml")); string(b) != keptKB7File {
 		t.Errorf("KB7 file = %q", b)
 	}
 	loads(t, dir)
@@ -292,7 +292,7 @@ func TestLoadKeptSlot(t *testing.T) {
 	if g := gameOf(t, dir, "games/sc.toml"); g.Devices["kb7"] != nil {
 		t.Errorf("kb7 = %v, want none", g.Devices["kb7"])
 	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "kb7", "profiles", "sc.toml")); string(b) != keptKB7File {
+	if b, _ := os.ReadFile(filepath.Join(dir, "devices", "kb7", "profiles", "sc.toml")); string(b) != keptKB7File {
 		t.Errorf("KB7 file = %q", b)
 	}
 	if p, _ := loads(t, dir).Choose([]string{"StarCitizen.exe"}); p != 0 {
@@ -304,8 +304,8 @@ func TestLoadKeptSlot(t *testing.T) {
 // delete: without the box the game profile without a program is kept.
 func TestDeleteProfileKeepsFiles(t *testing.T) {
 	dir := profileFolder(t, map[string]string{
-		"games/spare.toml":        "name = \"Spare\"\norder = 2\n[devices]\nkb7 = 2\n",
-		"kb7/profiles/spare.toml": keptKB7File,
+		"games/spare.toml":                "name = \"Spare\"\norder = 2\n[devices]\nkb7 = 2\n",
+		"devices/kb7/profiles/spare.toml": keptKB7File,
 	})
 	before := snapshot(t, dir)
 	_, data, err := LayoutFile(dir, 2)
@@ -337,10 +337,10 @@ func TestDeleteProfileKeepsFiles(t *testing.T) {
 // without them, and loading, the window's Load and the list write nothing.
 func TestKeptNeverLoads(t *testing.T) {
 	dir := scFolder(t, map[string]string{
-		"kept/elite/games/elite.toml":        "name = \"Elite\"\nprogram = \"elite.exe\"\n[devices]\nkb7 = 1\n",
-		"kept/elite/kb7/profiles/elite.toml": "not toml at all",
-		"kept/broken/games/broken.toml":      "name = ",
-		"kept/empty/kb7/profiles/empty.toml": "",
+		"kept/elite/games/elite.toml":                "name = \"Elite\"\nprogram = \"elite.exe\"\n[devices]\nkb7 = 1\n",
+		"kept/elite/devices/kb7/profiles/elite.toml": "not toml at all",
+		"kept/broken/games/broken.toml":              "name = ",
+		"kept/empty/devices/kb7/profiles/empty.toml": "",
 	})
 	before := snapshot(t, dir)
 	cfg := loads(t, dir)

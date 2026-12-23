@@ -60,7 +60,7 @@ func TestSaveThenLoadDefaults(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if DefaultsDir(dir) != filepath.Join(dir, "g703", "defaults") {
+	if DefaultsDir(dir) != filepath.Join(dir, "devices", "g703", "defaults") {
 		t.Errorf("DefaultsDir %s", DefaultsDir(dir))
 	}
 	toml, _ := os.ReadFile(filepath.Join(DefaultsDir(dir), "defaults.toml"))
@@ -131,7 +131,7 @@ func TestSaveDefaultsRefusesWhatCannotBeLoaded(t *testing.T) {
 		if err := SaveDefaults(dir, c.s, c.info); err == nil {
 			t.Errorf("%s: saved", name)
 		}
-		if _, err := os.Stat(filepath.Join(dir, "g703")); !errors.Is(err, os.ErrNotExist) {
+		if _, err := os.Stat(filepath.Join(dir, "devices", "g703")); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("%s: something was written", name)
 		}
 	}

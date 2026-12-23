@@ -3,9 +3,9 @@
 
 // The KB7 page's Screen tab: after how many minutes without a touch the KB7
 // turns its screen off. The setting belongs to the KB7, not to a profile.
-// Save stores it in the configuration folder (kb7/settings.toml); Commander
-// then writes it to the KB7 the next time it starts using it, and says so in
-// the state (keyboard.screenOff, keyboard.screenFailed). Built with
+// Save stores it in the configuration folder (devices/kb7/settings.toml);
+// Commander then writes it to the KB7 the next time it starts using it, and
+// says so in the state (keyboard.screenOff, keyboard.screenFailed). Built with
 // createElement and textContent only.
 
 (function () {

@@ -56,11 +56,11 @@ const ProjectURL = "https://github.com/Bananenbaas/commander"
 // Deps is what Commander supplies. All fields are called from the bridge's
 // goroutines, also concurrently.
 type Deps struct {
-	Version         string
+	Version string
 	// Updated is set when this run of Commander started after an update; the
 	// update call then carries UpdatedText(Version).
-	Updated bool
-	Dir     string
+	Updated         bool
+	Dir             string
 	Load            func(dir string) (*layout.Config, error)
 	Autostart       func() (bool, error) // is Start with Windows on
 	SetAutostart    func(on bool) error
@@ -705,7 +705,7 @@ type keyboardInfo struct {
 	ScreenFailed string `json:"screenFailed"`
 }
 
-// kb7Info is what kb7/settings.toml saves.
+// kb7Info is what devices/kb7/settings.toml saves.
 type kb7Info struct {
 	// ScreenOffAfter is the saved screen timeout in minutes; 0 when none
 	// is saved and the KB7 is left as it is.

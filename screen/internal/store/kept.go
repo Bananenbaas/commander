@@ -18,9 +18,10 @@ import (
 
 // Deleting a game profile without its files keeps them: they move into a
 // folder of their own in layout.KeptFolder, at the paths they had in the
-// configuration folder (kept/<id>/games/sc.toml, kept/<id>/kb7/profiles/sc.toml,
-// kept/<id>/displaypad/sc.toml). Loading reads nothing there; New lists the
-// kept game profiles and LoadKept puts one back.
+// configuration folder (kept/<id>/games/sc.toml,
+// kept/<id>/devices/kb7/profiles/sc.toml, kept/<id>/displaypad/sc.toml).
+// Loading reads nothing there; New lists the kept game profiles and LoadKept
+// puts one back.
 
 // DeleteOpts says what a delete of a game profile does with its files.
 type DeleteOpts struct {
@@ -273,8 +274,8 @@ func ListKept(dir string) ([]Kept, error) {
 //
 // Its files go back under the name they had, or under a new one (as a new
 // game profile gets) when a file of that name is in games/, or in
-// kb7/profiles/ or displaypad/ while the kept folder holds such a file too;
-// games/desktop.toml is never given back. On the KB7 it gets the profile
+// devices/kb7/profiles/ or displaypad/ while the kept folder holds such a file
+// too; games/desktop.toml is never given back. On the KB7 it gets the profile
 // it had when that is free, else the lowest free one, else it is not on
 // the KB7 (in a folder whose layouts are still in its root: the profile it
 // had when that is free, else none). A name or a program that another game

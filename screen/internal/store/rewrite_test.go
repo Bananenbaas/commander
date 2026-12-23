@@ -121,16 +121,16 @@ func TestRewriteCases(t *testing.T) {
 		program              string
 	}{
 		// The layout's name differs: it becomes the short name.
-		{"Desktop", "Desk", "kb7/profiles/desktop.toml", 0, ""},
+		{"Desktop", "Desk", "devices/kb7/profiles/desktop.toml", 0, ""},
 		// The same name: no short name.
-		{"Star Citizen", "", "kb7/profiles/sc.toml", 1, "sc.exe"},
+		{"Star Citizen", "", "devices/kb7/profiles/sc.toml", 1, "sc.exe"},
 		// A later game profile on the same profile: a copy on a free one.
-		{"Elite", "", "kb7/profiles/elite.toml", 2, "elite.exe"},
+		{"Elite", "", "devices/kb7/profiles/elite.toml", 2, "elite.exe"},
 		// Not on the KB7: stays so, without a KB7 file.
 		{"Off", "", "", -1, "off.exe"},
 		// Layouts that no game profile used: game profiles without a program.
-		{"Spare", "", "kb7/profiles/spare.toml", 3, ""},
-		{"Profile 5", "", "kb7/profiles/profile-5.toml", 4, ""},
+		{"Spare", "", "devices/kb7/profiles/spare.toml", 3, ""},
+		{"Profile 5", "", "devices/kb7/profiles/profile-5.toml", 4, ""},
 	}
 	for _, c := range cases {
 		g := gameNamed(t, cfg, c.name)
@@ -209,7 +209,7 @@ func TestRewriteNoFreeProfile(t *testing.T) {
 	if g.KB7 != nil {
 		t.Errorf("Elite = %+v, want off the KB7", g)
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "kb7", "profiles", "elite.toml"))
+	data, err := os.ReadFile(filepath.Join(dir, "devices", "kb7", "profiles", "elite.toml"))
 	if err != nil {
 		t.Fatalf("the copy was not kept: %v", err)
 	}
@@ -234,7 +234,7 @@ func TestRewriteNamesThatDifferByCase(t *testing.T) {
 		t.Errorf("Desktop = %+v", g)
 	}
 	g := gameNamed(t, cfg, "ELITE 2")
-	if g.ShortName != "ELITE" || slotOf(g) != 3 || layout.KB7FileOf(g) != "kb7/profiles/elite-2.toml" {
+	if g.ShortName != "ELITE" || slotOf(g) != 3 || layout.KB7FileOf(g) != "devices/kb7/profiles/elite-2.toml" {
 		t.Errorf("ELITE 2 = %+v", g)
 	}
 	if p := profileOf(cfg, 3); p == nil || p.Name != "ELITE" {
@@ -270,7 +270,7 @@ func TestRewriteLeavesTheNewFormAlone(t *testing.T) {
 	rewriteNow(t, dir, 0)
 	after := snapshot(t, dir)
 	for k := range after {
-		if after[k] != before[k] && k != "kb7/profiles/desktop.toml" && !strings.HasPrefix(k, "backup/kb7-profiles-desktop-") {
+		if after[k] != before[k] && k != "devices/kb7/profiles/desktop.toml" && !strings.HasPrefix(k, "backup/devices-kb7-profiles-desktop-") {
 			t.Errorf("%s changed", k)
 		}
 	}
@@ -286,7 +286,7 @@ func TestRewriteMigratesFirst(t *testing.T) {
 	if cfg.Legacy || cfg.Desktop == nil || slotOf(cfg.Desktop) != 0 {
 		t.Fatalf("after: %+v", cfg)
 	}
-	if p, g := cfg.Choose([]string{"StarCitizen.exe"}); p != 1 || g == nil || layout.KB7FileOf(g) != "kb7/profiles/starcitizen.toml" {
+	if p, g := cfg.Choose([]string{"StarCitizen.exe"}); p != 1 || g == nil || layout.KB7FileOf(g) != "devices/kb7/profiles/starcitizen.toml" {
 		t.Errorf("StarCitizen.exe chooses %d, %+v", p, g)
 	}
 	if len(cfg.Profiles) != 3 {

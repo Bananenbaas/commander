@@ -10,11 +10,11 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
-// SaveScreenOffAfter writes kb7/settings.toml with the KB7's screen timeout,
-// minutes 1 to 30, creating the folder kb7/ when needed. Nothing is written
-// unless the folder with the new file loads. The change is a Reload: the
-// loop reads the KB7's value at its next connect and writes this one when it
-// differs.
+// SaveScreenOffAfter writes devices/kb7/settings.toml with the KB7's screen
+// timeout, minutes 1 to 30, creating the folder devices/kb7/ when needed.
+// Nothing is written unless the folder with the new file loads. The change is
+// a Reload: the loop reads the KB7's value at its next connect and writes this
+// one when it differs.
 func SaveScreenOffAfter(dir string, minutes int) (Result, error) {
 	if minutes < proto.MinScreenOff || minutes > proto.MaxScreenOff {
 		return Result{}, fmt.Errorf("the screen timeout is %d to %d minutes, not %d", proto.MinScreenOff, proto.MaxScreenOff, minutes)
@@ -42,7 +42,7 @@ func SaveScreenOffAfter(dir string, minutes int) (Result, error) {
 	return res, nil
 }
 
-// kb7Lossless is layoutLossless for kb7/settings.toml.
+// kb7Lossless is layoutLossless for devices/kb7/settings.toml.
 func kb7Lossless(data []byte) bool {
 	f, err := layout.DecodeKB7File(data)
 	if err != nil {

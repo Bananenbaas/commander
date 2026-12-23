@@ -125,9 +125,9 @@ func TestDefaultProfileChoiceThatDoesNotFit(t *testing.T) {
 		}
 	}
 	dir := tree(t, map[string]string{
-		ProfilesSettingsFile:   "default = \"games/gone.toml\"\n",
-		"games/sc.toml":        "name = \"SC\"\nprogram = \"SC.exe\"\n[devices]\nkb7 = 1\n",
-		"kb7/profiles/sc.toml": buttonTOML,
+		ProfilesSettingsFile:           "default = \"games/gone.toml\"\n",
+		"games/sc.toml":                "name = \"SC\"\nprogram = \"SC.exe\"\n[devices]\nkb7 = 1\n",
+		"devices/kb7/profiles/sc.toml": buttonTOML,
 	})
 	c, err := Load(dir)
 	if err != nil {

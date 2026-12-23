@@ -17,10 +17,10 @@ import (
 // button, Star Citizen on 1.
 func profileFolder(t *testing.T, extra map[string]string) string {
 	files := map[string]string{
-		"games/desktop.toml":        "name = \"Desktop\"\n[devices]\nkb7 = 0\n",
-		"games/sc.toml":             "name = \"Star Citizen\"\nprogram = \"sc.exe\"\norder = 1\n[devices]\nkb7 = 1\n",
-		"kb7/profiles/desktop.toml": "[[button]]\npage = 1\nposition = 0\ntitle = \"A\"\naction = [\"A\"]\n",
-		"kb7/profiles/sc.toml":      "",
+		"games/desktop.toml":                "name = \"Desktop\"\n[devices]\nkb7 = 0\n",
+		"games/sc.toml":                     "name = \"Star Citizen\"\nprogram = \"sc.exe\"\norder = 1\n[devices]\nkb7 = 1\n",
+		"devices/kb7/profiles/desktop.toml": "[[button]]\npage = 1\nposition = 0\ntitle = \"A\"\naction = [\"A\"]\n",
+		"devices/kb7/profiles/sc.toml":      "",
 	}
 	for k, v := range extra {
 		files[k] = v
@@ -42,7 +42,7 @@ func TestDuplicateProfile(t *testing.T) {
 	if g.Name != "Desktop copy" || g.Program != "" || g.Devices["kb7"] != int64(2) {
 		t.Fatalf("game = %+v", g)
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "kb7", "profiles", "desktop-copy.toml"))
+	data, err := os.ReadFile(filepath.Join(dir, "devices", "kb7", "profiles", "desktop-copy.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,8 +85,8 @@ func TestDuplicateProfileRefuses(t *testing.T) {
 func TestDeleteProfile(t *testing.T) {
 	// A KB7 profile of a game profile without a program goes with it.
 	dir := profileFolder(t, map[string]string{
-		"games/spare.toml":        "name = \"Spare\"\norder = 2\n[devices]\nkb7 = 2\n",
-		"kb7/profiles/spare.toml": "",
+		"games/spare.toml":                "name = \"Spare\"\norder = 2\n[devices]\nkb7 = 2\n",
+		"devices/kb7/profiles/spare.toml": "",
 	})
 	_, data, err := LayoutFile(dir, 2)
 	if err != nil {
@@ -99,7 +99,7 @@ func TestDeleteProfile(t *testing.T) {
 	if res.Change != Apply || !res.Written || len(res.Backups) != 2 {
 		t.Fatalf("result = %+v", res)
 	}
-	for _, rel := range []string{"games/spare.toml", "kb7/profiles/spare.toml"} {
+	for _, rel := range []string{"games/spare.toml", "devices/kb7/profiles/spare.toml"} {
 		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(rel))); !os.IsNotExist(err) {
 			t.Errorf("%s still there (%v)", rel, err)
 		}
@@ -140,10 +140,10 @@ func TestDeleteProfileInUse(t *testing.T) {
 
 func TestDeleteProfileRefuses(t *testing.T) {
 	dir := folder(t, map[string]string{
-		"games/desktop.toml":        "[devices]\nkb7 = 0\n",
-		"kb7/profiles/desktop.toml": "",
+		"games/desktop.toml":                "[devices]\nkb7 = 0\n",
+		"devices/kb7/profiles/desktop.toml": "",
 	})
-	base := fileVersion(t, dir, "kb7/profiles/desktop.toml")
+	base := fileVersion(t, dir, "devices/kb7/profiles/desktop.toml")
 	if _, err := DeleteProfile(dir, 0, "0000000000000000", DeleteOpts{Files: true}); !errors.Is(err, ErrChanged) {
 		t.Errorf("stale base: %v", err)
 	}
@@ -196,7 +196,7 @@ func TestNewProfileInAnEmptyFolder(t *testing.T) {
 	if err != nil || len(cfg.Profiles) != 1 || cfg.Profiles[0].Number != 0 || cfg.Desktop == nil {
 		t.Fatalf("after the first profile: %+v, %v", cfg, err)
 	}
-	if !strings.HasSuffix(filepath.ToSlash(cfg.Profiles[0].File), "kb7/profiles/desktop.toml") || len(cfg.Games) != 0 {
+	if !strings.HasSuffix(filepath.ToSlash(cfg.Profiles[0].File), "devices/kb7/profiles/desktop.toml") || len(cfg.Games) != 0 {
 		t.Errorf("profile %+v, games %+v", cfg.Profiles[0], cfg.Games)
 	}
 }

@@ -9,12 +9,12 @@ import (
 
 func TestDevicePaths(t *testing.T) {
 	for _, c := range []struct{ name, got, want string }{
-		{"KB7 folder", KB7.Dir(), "kb7"},
-		{"KB7 settings", KB7.Settings(), "kb7/settings.toml"},
-		{"KB7 profiles", KB7.Profiles(), "kb7/profiles"},
-		{"KB7 defaults", KB7.Defaults(), "defaults"},
-		{"G703 folder", G703.Dir(), "g703"},
-		{"G703 defaults", G703.Defaults(), "g703/defaults"},
+		{"KB7 folder", KB7.Dir(), "devices/kb7"},
+		{"KB7 settings", KB7.Settings(), "devices/kb7/settings.toml"},
+		{"KB7 profiles", KB7.Profiles(), "devices/kb7/profiles"},
+		{"KB7 defaults", KB7.Defaults(), "devices/kb7/defaults"},
+		{"G703 folder", G703.Dir(), "devices/g703"},
+		{"G703 defaults", G703.Defaults(), "devices/g703/defaults"},
 		{"DisplayPad folder", DisplayPad.Dir(), "displaypad"},
 		{"DisplayPad settings", DisplayPad.Settings(), "displaypad/settings.toml"},
 		{"settings", SettingsFile, "profiles/settings.toml"},
@@ -33,7 +33,7 @@ func TestDevicePaths(t *testing.T) {
 		}
 	}
 	dir := t.TempDir()
-	if got, want := Path(dir, KB7.Settings()), filepath.Join(dir, "kb7", "settings.toml"); got != want {
+	if got, want := Path(dir, KB7.Settings()), filepath.Join(dir, "devices", "kb7", "settings.toml"); got != want {
 		t.Errorf("Path: %q, want %q", got, want)
 	}
 }

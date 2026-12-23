@@ -18,7 +18,7 @@ func TestTakeOffAndPutOn(t *testing.T) {
 	dir := gamesFolder(t)
 	rewrite(t, dir)
 	s, c := countingDeps(t, dir)
-	kb7File := filepath.Join(dir, "kb7", "profiles", "sc.toml")
+	kb7File := filepath.Join(dir, "devices", "kb7", "profiles", "sc.toml")
 	before, err := os.ReadFile(kb7File)
 	if err != nil {
 		t.Fatal(err)

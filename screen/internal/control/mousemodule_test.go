@@ -95,7 +95,7 @@ func TestMouseModuleOffIsNoMouse(t *testing.T) {
 	}
 	dir := writeFolder(t)
 	// The G703 was used here before: its folder is there.
-	if err := os.Mkdir(filepath.Join(dir, "g703"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "devices", "g703"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	wire := func(d *Deps) {
@@ -145,7 +145,7 @@ func TestMouseModuleOffIsNoMouse(t *testing.T) {
 // name given to it; the state lists its module with its lead line.
 func TestMouseModuleEntry(t *testing.T) {
 	dir := writeFolder(t)
-	if err := os.Mkdir(filepath.Join(dir, "g703"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "devices", "g703"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	s, reg := mouseModuleService(t, dir, false)

@@ -19,11 +19,11 @@ const defaultButton = "[[button]]\npage = 1\nposition = 0\ntitle = \"Go\"\nactio
 // on the KB7.
 func defaultFolder(t *testing.T, extra map[string]string) string {
 	files := map[string]string{
-		"games/desktop.toml":        "[devices]\nkb7 = 0\n",
-		"games/sc.toml":             "name = \"Star Citizen\"\nprogram = \"StarCitizen.exe\"\norder = 1\n[devices]\nkb7 = 1\n",
-		"games/notes.toml":          "name = \"Notes\"\norder = 2\n",
-		"kb7/profiles/desktop.toml": defaultButton,
-		"kb7/profiles/sc.toml":      strings.ReplaceAll(defaultButton, "Go", "SC"),
+		"games/desktop.toml":                "[devices]\nkb7 = 0\n",
+		"games/sc.toml":                     "name = \"Star Citizen\"\nprogram = \"StarCitizen.exe\"\norder = 1\n[devices]\nkb7 = 1\n",
+		"games/notes.toml":                  "name = \"Notes\"\norder = 2\n",
+		"devices/kb7/profiles/desktop.toml": defaultButton,
+		"devices/kb7/profiles/sc.toml":      strings.ReplaceAll(defaultButton, "Go", "SC"),
 	}
 	for k, v := range extra {
 		files[k] = v
@@ -139,7 +139,7 @@ func TestDefaultCannotBeDeleted(t *testing.T) {
 	if res.Change != Apply {
 		t.Errorf("result = %+v", res)
 	}
-	for _, rel := range []string{"games/desktop.toml", "kb7/profiles/desktop.toml"} {
+	for _, rel := range []string{"games/desktop.toml", "devices/kb7/profiles/desktop.toml"} {
 		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(rel))); !os.IsNotExist(err) {
 			t.Errorf("%s is still there: %v", rel, err)
 		}

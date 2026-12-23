@@ -21,7 +21,7 @@ func TestSaveScreenOffAfter(t *testing.T) {
 	if res.Change != Reload || !res.Written || len(res.Backups) != 0 {
 		t.Fatalf("result = %+v", res)
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "kb7", "settings.toml"))
+	data, err := os.ReadFile(filepath.Join(dir, "devices", "kb7", "settings.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func TestSaveScreenOffAfter(t *testing.T) {
 
 func TestSaveScreenOffAfterBacksUpAHandEdit(t *testing.T) {
 	hand := "# mine\n[screen]\noff_after = 9\n"
-	dir := folder(t, map[string]string{"kb7-0.toml": "profile = 0\n", "kb7/settings.toml": hand})
+	dir := folder(t, map[string]string{"kb7-0.toml": "profile = 0\n", "devices/kb7/settings.toml": hand})
 	res, err := SaveScreenOffAfter(dir, 12)
 	if err != nil {
 		t.Fatal(err)

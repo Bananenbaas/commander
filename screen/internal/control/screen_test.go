@@ -40,8 +40,8 @@ func TestSaveScreenRefuses(t *testing.T) {
 			t.Errorf("%s: no error", args)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(dir, "kb7")); !os.IsNotExist(err) {
-		t.Errorf("a refused save made kb7/ (stat: %v)", err)
+	if _, err := os.Stat(filepath.Join(dir, "devices", "kb7")); !os.IsNotExist(err) {
+		t.Errorf("a refused save made devices/kb7/ (stat: %v)", err)
 	}
 	// A folder with an error elsewhere: nothing is written, the answer says
 	// which file to fix.

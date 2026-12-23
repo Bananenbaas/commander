@@ -12,10 +12,10 @@ import (
 func kb7Folder(t *testing.T, settings string) string {
 	t.Helper()
 	dir := folder(t, map[string]string{"desktop.toml": desktopTOML})
-	if err := os.MkdirAll(filepath.Join(dir, "kb7"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "devices", "kb7"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	write(t, dir, filepath.Join("kb7", "settings.toml"), settings)
+	write(t, dir, filepath.Join("devices", "kb7", "settings.toml"), settings)
 	return dir
 }
 
@@ -31,7 +31,7 @@ func TestLoadKB7Settings(t *testing.T) {
 
 func TestLoadWithoutKB7Settings(t *testing.T) {
 	emptyKB7 := folder(t, map[string]string{"desktop.toml": desktopTOML})
-	if err := os.MkdirAll(filepath.Join(emptyKB7, "kb7"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(emptyKB7, "devices", "kb7"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	for name, dir := range map[string]string{
@@ -60,8 +60,8 @@ func TestKB7SettingsErrors(t *testing.T) {
 		{"[screne]\noff_after = 5\n", "unknown key"},
 	} {
 		_, err := Load(kb7Folder(t, c.file))
-		if err == nil || !strings.Contains(err.Error(), "kb7/settings.toml") || !strings.Contains(err.Error(), c.want) {
-			t.Errorf("%q: got %v, want an error naming kb7/settings.toml and %q", c.file, err, c.want)
+		if err == nil || !strings.Contains(err.Error(), "devices/kb7/settings.toml") || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q: got %v, want an error naming devices/kb7/settings.toml and %q", c.file, err, c.want)
 		}
 	}
 }
@@ -77,10 +77,10 @@ func TestLoadWithKB7Settings(t *testing.T) {
 		t.Fatalf("removed: %v, %d", err, cfg.KB7.ScreenOffAfter)
 	}
 	_, err = LoadWith(dir, map[string][]byte{KB7SettingsFile: []byte("[screen]\noff_after = 99\n")})
-	if err == nil || !strings.Contains(err.Error(), "kb7/settings.toml") {
+	if err == nil || !strings.Contains(err.Error(), "devices/kb7/settings.toml") {
 		t.Fatalf("out of range from memory: %v", err)
 	}
-	// A folder without kb7/ takes the file from memory too.
+	// A folder without devices/kb7/ takes the file from memory too.
 	plain := folder(t, map[string]string{"desktop.toml": desktopTOML})
 	cfg, err = LoadWith(plain, map[string][]byte{KB7SettingsFile: []byte("[screen]\noff_after = 7\n")})
 	if err != nil || cfg.KB7.ScreenOffAfter != 7 {

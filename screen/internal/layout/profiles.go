@@ -81,7 +81,7 @@ func checkLeftovers(dir string, names []string, files map[string][]byte) error {
 // the profile of its file, named on the keyboard by KeyboardName. Two game
 // profiles on the same KB7 profile are an error. A game profile on the KB7
 // without a file there has no profile, as a slot without a layout. Errors
-// name the file as kb7/profiles/<file>.
+// name the file as devices/kb7/profiles/<file>.
 func loadProfiles(dir string, games []Game, desktop *Game, files map[string][]byte) ([]Profile, error) {
 	pdir := filepath.Join(dir, filepath.FromSlash(KB7ProfilesFolder))
 	names := map[string]bool{}

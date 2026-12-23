@@ -664,9 +664,9 @@ func TestBuildLight(t *testing.T) {
 	}
 }
 
-// The defaults of the keyboard lives in defaults/ of the configuration
-// folder, with a defaults.toml of its own. Load reads the layout files next
-// to it and nothing below it.
+// The defaults of the keyboard lives in devices/kb7/defaults/ of the
+// configuration folder, with a defaults.toml of its own. Load reads the layout
+// files next to it and nothing below it.
 func TestLoadLeavesTheDefaultsFolderAlone(t *testing.T) {
 	dir := folder(t, map[string]string{"desktop.toml": desktopTOML, "sc.toml": scTOML})
 	want, err := Load(dir)
