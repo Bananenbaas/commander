@@ -353,8 +353,8 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   folder is renamed to `devices/kb7/profiles/` (the point after which the new form
   counts), and the old layouts go to `backup/changed/`. Of the game profiles that
   share a KB7 profile, the first keeps it and every later one goes off the KB7
-  with its copy kept. The rewrite never moves one to another KB7 profile, also
-  not to a free one: the keyboard may hold something of the user's own there.
+  with its copy kept. The rewrite never moves one to another KB7 profile, not
+  even to a free one: the keyboard may hold something of the user's own there.
   A save that finds a `ready`
   mark finishes that rewrite first. Loading never rewrites or repairs a
   folder, and the rewrite writes nothing to a device.

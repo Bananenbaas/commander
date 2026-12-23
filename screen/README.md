@@ -671,17 +671,23 @@ the keyboard's five profiles it goes to, and two game profiles never share
 one. The name on the keyboard is the game profile's short name, or else its
 name made to fit.
 
-A folder of the earliest versions has its layouts directly in the folder, one
-`*.toml` per profile (any name but `settings.toml`), and no
-`devices/kb7/profiles/`. It is read as before until the
-first save from the window, which rewrites it into `devices/kb7/profiles/` and puts
-the old files in `backup/changed/`. A layout's `name` that differs from its game
-profile's name becomes the game profile's short name. When game profiles share a
-KB7 profile, the first one in the sidebar keeps it and the others leave the KB7.
-Each keeps its own copy of the layout, and **Put on the KB7** on its page brings
-it back. Commander doesn't move them to a free KB7 profile by itself, because the
-keyboard may hold something of your own there. A layout that no game profile used
-becomes a game profile without a program, on the same KB7 profile.
+A folder of version 0.2.0-beta.3 or earlier has its layouts directly in the
+folder, one `*.toml` per profile (any name but `settings.toml`), and no
+`devices/kb7/profiles/`. It is read as before until the first save from the
+window, which rewrites it into `devices/kb7/profiles/` and puts the old files in
+`backup/changed/`. The window already shows the folder as that save will make it.
+
+A layout's `name` that differs from its game profile's name becomes the short name
+of the game profile that keeps the KB7 profile, when it has none yet. A layout
+that no game profile used becomes a game profile without a program, on the same
+KB7 profile.
+
+When game profiles share a KB7 profile, the first one in the sidebar keeps it and
+the others leave the KB7. Each keeps its own copy of the layout, and **Put on the
+KB7** on its page brings it back. Commander doesn't move them to a free KB7
+profile by itself, because the keyboard may hold something of your own there.
+**Put on the KB7** uses the lowest KB7 profile that no game profile is on, and
+replaces what the keyboard holds there.
 
 Paths inside a file are relative to the folder. The ledger records which
 picture is in which of the keyboard's picture slots and what each position held
@@ -774,9 +780,8 @@ start on it, before they read it. The commands `preview`, `light-preview`,
 Commander or `run` is running for that folder, a command stops with an error
 and changes nothing.
 
-`kb7screen.exe` is a separate download that Commander's update doesn't replace,
-so replace it together with Commander: an older one can't read the new folder and
-can take Commander's buttons off the KB7.
+`kb7screen.exe` is a separate download that Commander's update doesn't replace.
+Replace it together with Commander: an older one can't read the new folder.
 
 What the conversion does:
 
@@ -798,7 +803,7 @@ What the conversion does:
   other is only in the copy.
 - **An old folder that a new one is a link to stays**, for example `games/`
   when `profiles/` is a link to it. The log says so.
-- A layout of the earliest versions called `settings.toml` becomes
+- A layout of version 0.2.0-beta.3 or earlier called `settings.toml` becomes
   `kb7-settings.toml`, because `settings.toml` now holds the general settings.
 
 When the conversion can't finish, for example because the disk is full or
@@ -884,8 +889,8 @@ title = "Map"
 action = ["M"]
 ```
 
-In a folder of the earliest versions each file needs a `profile`, and `name` is
-optional: `apply` gives the profile that name (1 to 19 printable ASCII
+In a folder of version 0.2.0-beta.3 or earlier each file needs a `profile`, and
+`name` is optional: `apply` gives the profile that name (1 to 19 printable ASCII
 characters, the length the keyboard stores) when it differs from the one on
 the keyboard, and leaves the name alone without it. A file in
 `devices/kb7/profiles/` has neither: the game profile says which profile and which
@@ -1058,8 +1063,9 @@ error; running it again writes the tables again. `apply` reads the tables of
 every profile without switching and switches only to a profile it has
 something to write to. When it switched and succeeds, it ends on the profile
 that `run` would choose: the one of the running
-game that is listed first and has a `kb7` profile (`apply` cannot know which
-started last), otherwise the desktop profile. When there was nothing to write,
+game that is listed first (`apply` cannot know which started last), or the
+default profile when that game is not on the KB7 or no game runs. When there was
+nothing to write,
 the keyboard stays on the profile it is on.
 
 The desktop profile is the `kb7` of the default profile (`profiles/desktop.toml`

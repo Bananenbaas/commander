@@ -377,16 +377,20 @@ and the project uses [Semantic Versioning](https://semver.org/).
   rename on its page is a rename on the keyboard (saved to the KB7 with
   Apply). The KB7's Profile tab no longer has "Name on the KB7", and the
   KB7's page shows the game profiles' names.
-- The KB7's settings are kept per game profile, in `kb7/profiles/`. The
-  first save from the window rewrites a folder of an earlier version: the
-  old layouts go to `backup/`, and a layout that no game profile used becomes
-  a game profile of its own. A name in a layout file that differs from the
-  game profile's name becomes its short name. A KB7 profile whose name was
-  only on the keyboard gets the game profile's name. When game profiles
-  shared a KB7 profile, the first one in the list keeps it and the others
-  leave the KB7, also when a KB7 profile is free. The KB7 then shows the
-  default profile while one of them is active. Each keeps its own copy of the
-  buttons and lighting, and "Put on the KB7" on its page brings them back.
+- The KB7's settings are kept per game profile, in `devices/kb7/profiles/`.
+  The first save from the window rewrites a folder of an earlier version: the
+  old layouts go to `backup/changed/`, and a layout that no game profile used
+  becomes a game profile of its own. When the name in a layout file differs
+  from the game profile's name, it becomes the short name of the game profile
+  that keeps the KB7 profile. When a layout file has no name, its KB7 profile
+  gets the game profile's name. KB7 profiles that Commander doesn't use keep
+  theirs.
+- When game profiles shared a KB7 profile, that first save lets the first one
+  in the sidebar keep it. The others leave the KB7, even when a KB7 profile is
+  free, and the KB7 shows the default profile while one of them is active.
+  Each keeps its own copy of the buttons and lighting, and "Put on the KB7" on
+  its page brings them back. That uses the lowest KB7 profile that no game
+  profile is on, and replaces what the keyboard holds there.
 - Two game profiles can no longer be on the same KB7 profile.
 - Duplicate and New on the KB7's page make a game profile without a
   program, switched to by hand; Delete there deletes it.
@@ -663,7 +667,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   status in Settings says so: "Off. The plugin's files changed since you
   switched it on. Switch it on again if you trust the new files." When
   you update, plugins you switched on before stay on, except in a portable
-  Commander in which no setting was ever changed: switch them on again there.
+  Commander in which you never changed any other setting: switch them on
+  again there.
   A portable Commander made by an older version and copied whole from someone
   else still brings their yes along, once.
 

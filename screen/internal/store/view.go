@@ -484,7 +484,7 @@ func (r *rewrite) readStaged(abs string) (bool, error) {
 //     game profile's name, it becomes the game profile's short name, so the
 //     keyboard keeps showing it;
 //   - each later game profile on the same profile is no longer on the KB7,
-//     its copy of that layout kept, also when a profile is free: the
+//     its copy of that layout kept, even when a profile is free: the
 //     keyboard may hold something of the user's own there;
 //   - a layout that no game profile uses becomes a game profile without a
 //     program on its profile, named after the layout's name ("Profile N"
