@@ -617,10 +617,10 @@ func TestSaveGameApplyOnlyOnKB7(t *testing.T) {
 
 func TestRenameKeepsSteps(t *testing.T) {
 	dir := gameFolder(t, map[string]string{
-		"games/sc.toml":                     "name = \"Star Citizen\"\nprogram = \"sc.exe\"\n[devices]\nkb7 = 1\n",
-		"devices/kb7/profiles/sc.toml":      "",
-		"devices/kb7/profiles/desktop.toml": "[[button]]\npage = 1\nposition = 0\naction = [\"game star citizen\", \"A\"]\n[[button]]\npage = 1\nposition = 1\naction = [\"game Elite\"]\n",
-		"displaypad/desktop.toml":           "[[button]]\nposition = 0\naction = [\"game Star Citizen\"]\n",
+		"games/sc.toml":                            "name = \"Star Citizen\"\nprogram = \"sc.exe\"\n[devices]\nkb7 = 1\n",
+		"devices/kb7/profiles/sc.toml":             "",
+		"devices/kb7/profiles/desktop.toml":        "[[button]]\npage = 1\nposition = 0\naction = [\"game star citizen\", \"A\"]\n[[button]]\npage = 1\nposition = 1\naction = [\"game Elite\"]\n",
+		"devices/displaypad/profiles/desktop.toml": "[[button]]\nposition = 0\naction = [\"game Star Citizen\"]\n",
 	})
 	// An old file that names the game profile by its name works as it is.
 	cfg := mustLoad(t, dir)
@@ -641,7 +641,7 @@ func TestRenameKeepsSteps(t *testing.T) {
 	if !strings.Contains(string(kb7), `"game Squadron", "A"`) || !strings.Contains(string(kb7), `"game Elite"`) {
 		t.Errorf("KB7 file:\n%s", kb7)
 	}
-	pad, err := os.ReadFile(filepath.Join(dir, "displaypad", "desktop.toml"))
+	pad, err := os.ReadFile(filepath.Join(dir, "devices", "displaypad", "profiles", "desktop.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -657,7 +657,7 @@ func TestRenameKeepsSteps(t *testing.T) {
 	if after, _ := os.ReadFile(filepath.Join(dir, "devices", "kb7", "profiles", "desktop.toml")); string(after) != string(kb7) {
 		t.Errorf("the KB7 file changed while the KB7 is off:\n%s", after)
 	}
-	if after, _ := os.ReadFile(filepath.Join(dir, "displaypad", "desktop.toml")); string(after) != string(pad) {
+	if after, _ := os.ReadFile(filepath.Join(dir, "devices", "displaypad", "profiles", "desktop.toml")); string(after) != string(pad) {
 		t.Errorf("the DisplayPad file changed while it is off:\n%s", after)
 	}
 }

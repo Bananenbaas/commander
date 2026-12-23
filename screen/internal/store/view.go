@@ -637,10 +637,10 @@ func readGameFile(abs, path string, pre map[string][]byte) (*layout.GameFile, er
 }
 
 // takenFiles adds to taken the names, without .toml and in lower case, of
-// the files in games/, layout.KB7ProfilesFolder and layout.PadFolder, so a
-// new game profile takes no file another one left there.
+// the files in games/, layout.KB7ProfilesFolder and layout.PadProfilesFolder,
+// so a new game profile takes no file another one left there.
 func takenFiles(abs string, taken map[string]bool) error {
-	for _, sub := range []string{paths.Profiles, layout.KB7ProfilesFolder, layout.PadFolder} {
+	for _, sub := range []string{paths.Profiles, layout.KB7ProfilesFolder, layout.PadProfilesFolder} {
 		entries, err := os.ReadDir(filepath.Join(abs, filepath.FromSlash(sub)))
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err

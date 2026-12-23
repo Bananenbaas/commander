@@ -155,7 +155,7 @@ func TestPadTitleFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := padFolder(t, map[string]string{"displaypad/desktop.toml": string(data)})
+	dir := padFolder(t, map[string]string{"devices/displaypad/profiles/desktop.toml": string(data)})
 	pad, err := LoadPad(dir, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -167,7 +167,7 @@ func TestPadTitleFields(t *testing.T) {
 	if bs[1].TitleAt.Set || bs[1].TitleSize != "" || bs[1].Font != "" {
 		t.Errorf("a button without the fields: %+v", bs[1])
 	}
-	bad := padFolder(t, map[string]string{"displaypad/desktop.toml": "[[button]]\nposition = 0\naction = [\"A\"]\ntitle_x = 3.0\ntitle_y = 0.0\n"})
+	bad := padFolder(t, map[string]string{"devices/displaypad/profiles/desktop.toml": "[[button]]\nposition = 0\naction = [\"A\"]\ntitle_x = 3.0\ntitle_y = 0.0\n"})
 	if _, err := LoadPad(bad, nil); err == nil || !strings.Contains(err.Error(), "title_x must be 0 to 1") {
 		t.Errorf("LoadPad: err = %v", err)
 	}

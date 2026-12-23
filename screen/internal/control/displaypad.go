@@ -45,7 +45,7 @@ type padInfo struct {
 	LockZoom *float64 `json:"lockZoom"`
 	LockX    *float64 `json:"lockX"`
 	LockY    *float64 `json:"lockY"`
-	// LoadError says why displaypad/ does not load; "" when it does.
+	// LoadError says why devices/displaypad/ does not load; "" when it does.
 	LoadError string `json:"loadError"`
 }
 
@@ -70,7 +70,7 @@ func (s *Service) SetPad(st displaypad.Status) {
 }
 
 // padEntry is the DisplayPad's entry of the devices: known once Commander
-// reached it in this process or the folder has displaypad/. The caller
+// reached it in this process or the folder has devices/displaypad/. The caller
 // holds s.mu.
 func (s *Service) padEntry() deviceInfo {
 	known := s.pad.Connected || s.padSeen
@@ -92,7 +92,7 @@ func (s *Service) padEntry() deviceInfo {
 // it, and the settings saved in dir.
 func padState(dir string, st displaypad.Status) padInfo {
 	out := padInfo{Connected: st.Connected, BaseCamp: st.BaseCamp, PicturesFailed: st.PicturesFailed, Brightness: -1}
-	f, err := store.PadFile(dir, layout.PadSettings)
+	f, err := store.PadSettings(dir)
 	if err == nil {
 		if f.Brightness != nil {
 			out.Brightness = int(*f.Brightness)
@@ -107,8 +107,8 @@ func padState(dir string, st displaypad.Status) padInfo {
 	return out
 }
 
-// padFileOf is the file of displaypad/ of the game profile with the
-// window's id: "desktop" (the default profile), a file of games/ or
+// padFileOf is the file of devices/displaypad/profiles/ of the game profile
+// with the window's id: "desktop" (the default profile), a file of games/ or
 // "layout:<program>".
 func (s *Service) padFileOf(id string) (string, error) {
 	cfg, err := s.load()
@@ -170,7 +170,7 @@ func (s *Service) padProfile(args json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("deviceProfile: %w", err)
 	}
 	out := padProfileOut{
-		Device: devicePad, Profile: a.Profile, File: layout.PadFolder + "/" + file,
+		Device: devicePad, Profile: a.Profile, File: layout.PadProfilesFolder + "/" + file,
 		Version: store.PadButtonsVersion(f), Buttons: []buttonJSON{}, States: []string{},
 	}
 	for _, pb := range f.Buttons {

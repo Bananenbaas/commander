@@ -81,10 +81,10 @@ func TestDisplayPadShowsTheDefaultProfile(t *testing.T) {
 	if m["ok"] != true {
 		t.Fatalf("setDefaultProfile: %v", m)
 	}
-	if m := call(t, s, "deviceProfile", `{"device":"displaypad","profile":"desktop"}`); m["file"] != "displaypad/sc.toml" {
+	if m := call(t, s, "deviceProfile", `{"device":"displaypad","profile":"desktop"}`); m["file"] != "devices/displaypad/profiles/sc.toml" {
 		t.Fatalf("the default profile's buttons: %v", m)
 	}
-	if m := call(t, s, "deviceProfile", `{"device":"displaypad","profile":"games/desktop.toml"}`); m["file"] != "displaypad/desktop.toml" || len(m["buttons"].([]any)) != 1 {
+	if m := call(t, s, "deviceProfile", `{"device":"displaypad","profile":"games/desktop.toml"}`); m["file"] != "devices/displaypad/profiles/desktop.toml" || len(m["buttons"].([]any)) != 1 {
 		t.Fatalf("Desktop's buttons: %v", m)
 	}
 	// Desktop has buttons of its own; the default profile and a new game

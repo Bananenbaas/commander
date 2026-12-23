@@ -92,10 +92,10 @@ func TestNewFolderHasNoKB7Files(t *testing.T) {
 	}
 	// The game profiles and the DisplayPad's folder are not the KB7's.
 	dir := gamesOnly(t)
-	if err := os.MkdirAll(filepath.Join(dir, "displaypad"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "devices", "displaypad", "profiles"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "displaypad", "desktop.toml"), nil, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "devices", "displaypad", "profiles", "desktop.toml"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "notes.txt"), nil, 0o600); err != nil {

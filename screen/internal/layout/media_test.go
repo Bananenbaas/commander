@@ -31,13 +31,13 @@ func TestMediaPathsOfBothForms(t *testing.T) {
 				"a.toml": fmt.Sprintf("profile = 0\n[[button]]\npage = 1\nposition = 0\nsymbol = %q\naction = [\"A\"]\n"+
 					"[[button]]\npage = 1\nposition = 1\ntitle = \"T\"\nfont = %q\npicture = %q\naction = [\"A\"]\n",
 					c.inFile.symbol, c.inFile.font, c.inFile.picture),
-				"displaypad/desktop.toml":  fmt.Sprintf("[[button]]\nposition = 0\npicture = %q\naction = [\"A\"]\n", c.inFile.key),
-				"displaypad/settings.toml": fmt.Sprintf("lock_picture = %q\n", c.inFile.lock),
-				c.there.symbol:             "s",
-				c.there.picture:            "p",
-				c.there.font:               string(font),
-				c.there.key:                "k",
-				c.there.lock:               "l",
+				"devices/displaypad/profiles/desktop.toml": fmt.Sprintf("[[button]]\nposition = 0\npicture = %q\naction = [\"A\"]\n", c.inFile.key),
+				"devices/displaypad/settings.toml":         fmt.Sprintf("lock_picture = %q\n", c.inFile.lock),
+				c.there.symbol:                             "s",
+				c.there.picture:                            "p",
+				c.there.font:                               string(font),
+				c.there.key:                                "k",
+				c.there.lock:                               "l",
 			})
 			cfg, err := Load(dir)
 			if err != nil {

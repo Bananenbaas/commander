@@ -68,7 +68,7 @@ type gameProfileOut struct {
 	// profile other than the default profile is active: padOwn, padDesktop
 	// (the default profile's), or padDesktopNone when the default profile has none
 	// either. Left out for the default profile, without a DisplayPad loop, and
-	// when displaypad/ cannot be read.
+	// when devices/displaypad/ cannot be read.
 	DisplayPad string `json:"displaypad,omitempty"`
 	// Places are the devices in the window that hold game profiles, each on
 	// a place of its own (module.Info.Places), for the rows of "What each

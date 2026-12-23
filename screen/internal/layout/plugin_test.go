@@ -37,7 +37,7 @@ func TestPluginValueRoundTrip(t *testing.T) {
 	if !reflect.DeepEqual(back, f) {
 		t.Fatalf("decoded %+v\nwant %+v", back.Buttons, f.Buttons)
 	}
-	dir := padFolder(t, map[string]string{"displaypad/desktop.toml": text})
+	dir := padFolder(t, map[string]string{"devices/displaypad/profiles/desktop.toml": text})
 	pad, err := LoadPad(dir, nil)
 	if err != nil {
 		t.Fatal(err)

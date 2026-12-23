@@ -66,11 +66,29 @@ func TestStateListsTheDisplayPad(t *testing.T) {
 
 func TestStateKnowsTheDisplayPadFromItsFolder(t *testing.T) {
 	s, _ := padService(t)
-	if err := os.MkdirAll(filepath.Join(s.d.Dir, "displaypad"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(s.d.Dir, "devices", "displaypad"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if e := padEntryOf(call(t, s, "state", "")); e["known"] != true {
-		t.Fatalf("with displaypad/: %v", e)
+		t.Fatalf("with devices/displaypad/: %v", e)
+	}
+}
+
+func TestStateKnowsTheDisplayPadFromItsSettings(t *testing.T) {
+	s, _ := padService(t)
+	file := filepath.Join(s.d.Dir, "devices", "displaypad", "settings.toml")
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("brightness = 40\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m := call(t, s, "state", "")
+	if e := padEntryOf(m); e["known"] != true {
+		t.Fatalf("with only a settings file: %v", e)
+	}
+	if p := m["displaypad"].(map[string]any); p["brightness"] != float64(40) || p["loadError"] != "" {
+		t.Fatalf("state %v", p)
 	}
 }
 
@@ -84,7 +102,7 @@ func TestPadCallsWithoutALoop(t *testing.T) {
 func TestPadButtonsRoundTrip(t *testing.T) {
 	s, reloads := padService(t)
 	m := call(t, s, "deviceProfile", `{"device":"displaypad","profile":"games/sc.toml"}`)
-	if m["file"] != "displaypad/sc.toml" || len(m["buttons"].([]any)) != 0 {
+	if m["file"] != "devices/displaypad/profiles/sc.toml" || len(m["buttons"].([]any)) != 0 {
 		t.Fatalf("an empty game profile: %v", m)
 	}
 	save := `{"device":"displaypad","profile":"games/sc.toml","version":"` + m["version"].(string) + `","buttons":[
@@ -113,7 +131,7 @@ func TestPadButtonsRoundTrip(t *testing.T) {
 	}
 	// Desktop has its own file.
 	m = call(t, s, "deviceProfile", `{"device":"displaypad","profile":"desktop"}`)
-	if m["file"] != "displaypad/desktop.toml" {
+	if m["file"] != "devices/displaypad/profiles/desktop.toml" {
 		t.Fatalf("desktop: %v", m)
 	}
 }

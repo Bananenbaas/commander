@@ -16,7 +16,8 @@ func TestFolderMarkWatchesEachFolder(t *testing.T) {
 		paths.DesktopFile,
 		"devices/kb7/settings.toml",
 		"devices/kb7/profiles/a.toml",
-		"displaypad/a.toml",
+		"devices/displaypad/settings.toml",
+		"devices/displaypad/profiles/a.toml",
 	} {
 		dir := t.TempDir()
 		path := paths.Path(dir, rel)

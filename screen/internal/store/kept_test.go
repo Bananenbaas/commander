@@ -22,10 +22,10 @@ const (
 // and DisplayPad file.
 func scFolder(t *testing.T, extra map[string]string) string {
 	files := map[string]string{
-		"games/sc.toml":                keptGameFile,
-		"devices/kb7/profiles/sc.toml": keptKB7File,
-		"displaypad/desktop.toml":      "",
-		"displaypad/sc.toml":           keptPadFile,
+		"games/sc.toml":                            keptGameFile,
+		"devices/kb7/profiles/sc.toml":             keptKB7File,
+		"devices/displaypad/profiles/desktop.toml": "",
+		"devices/displaypad/profiles/sc.toml":      keptPadFile,
 	}
 	for k, v := range extra {
 		files[k] = v
@@ -67,15 +67,15 @@ func TestDeleteKeepsFiles(t *testing.T) {
 	}
 	after := snapshot(t, dir)
 	for rel, want := range map[string]string{
-		"kept/sc/games/sc.toml":                keptGameFile,
-		"kept/sc/devices/kb7/profiles/sc.toml": keptKB7File,
-		"kept/sc/displaypad/sc.toml":           keptPadFile,
+		"kept/sc/games/sc.toml":                       keptGameFile,
+		"kept/sc/devices/kb7/profiles/sc.toml":        keptKB7File,
+		"kept/sc/devices/displaypad/profiles/sc.toml": keptPadFile,
 	} {
 		if after[rel] != want {
 			t.Errorf("%s = %q, want %q", rel, after[rel], want)
 		}
 	}
-	for _, rel := range []string{"games/sc.toml", "devices/kb7/profiles/sc.toml", "displaypad/sc.toml"} {
+	for _, rel := range []string{"games/sc.toml", "devices/kb7/profiles/sc.toml", "devices/displaypad/profiles/sc.toml"} {
 		if _, ok := after[rel]; ok {
 			t.Errorf("%s is still there", rel)
 		}
@@ -133,7 +133,7 @@ func TestDeleteWithFiles(t *testing.T) {
 			t.Errorf("backup %s", b)
 		}
 	}
-	for _, rel := range []string{"games/sc.toml", "devices/kb7/profiles/sc.toml", "displaypad/sc.toml"} {
+	for _, rel := range []string{"games/sc.toml", "devices/kb7/profiles/sc.toml", "devices/displaypad/profiles/sc.toml"} {
 		if _, ok := after[rel]; ok {
 			t.Errorf("%s is still there", rel)
 		}
@@ -154,7 +154,7 @@ func TestDeleteKeepsWhatIsOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	after := snapshot(t, dir)
-	if after["devices/kb7/profiles/sc.toml"] != keptKB7File || after["displaypad/sc.toml"] != keptPadFile {
+	if after["devices/kb7/profiles/sc.toml"] != keptKB7File || after["devices/displaypad/profiles/sc.toml"] != keptPadFile {
 		t.Error("a file of a device that is off moved")
 	}
 	for rel := range after {
@@ -246,7 +246,7 @@ func TestLoadKeptFileTaken(t *testing.T) {
 		t.Fatalf("file = %q", file)
 	}
 	after := snapshot(t, dir)
-	if after["games/sc-2.toml"] != keptGameFile || after["devices/kb7/profiles/sc-2.toml"] != keptKB7File || after["displaypad/sc-2.toml"] != keptPadFile {
+	if after["games/sc-2.toml"] != keptGameFile || after["devices/kb7/profiles/sc-2.toml"] != keptKB7File || after["devices/displaypad/profiles/sc-2.toml"] != keptPadFile {
 		t.Errorf("files = %v", keys(after))
 	}
 	cfg := loads(t, dir)

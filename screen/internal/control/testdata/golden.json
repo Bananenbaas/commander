@@ -373,7 +373,7 @@
     "answer": {
       "buttons": [],
       "device": "displaypad",
-      "file": "displaypad/desktop.toml",
+      "file": "devices/displaypad/profiles/desktop.toml",
       "profile": "desktop",
       "states": [],
       "version": "ca56886ef931c0df"
@@ -385,7 +385,7 @@
     "answer": {
       "buttons": [],
       "device": "displaypad",
-      "file": "displaypad/sc.toml",
+      "file": "devices/displaypad/profiles/sc.toml",
       "profile": "games/sc.toml",
       "states": [],
       "version": "ca56886ef931c0df"

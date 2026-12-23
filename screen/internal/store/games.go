@@ -202,8 +202,8 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 
 // renameSteps changes the "Switch game profile" steps that name from (in any
 // letters) to name to, in the KB7 files of the game profiles when kb7 is
-// set and in the files of displaypad/ when pad is set. It returns the files
-// that change.
+// set and in the files of devices/displaypad/profiles/ when pad is set. It
+// returns the files that change.
 func renameSteps(v *view, from, to string, kb7, pad bool) ([]Write, error) {
 	rename := func(steps []string) ([]string, bool) {
 		changed := false
@@ -276,7 +276,7 @@ func renameSteps(v *view, from, to string, kb7, pad bool) ([]Write, error) {
 		}
 	}
 	if pad {
-		rels, err := files(layout.PadFolder)
+		rels, err := files(layout.PadProfilesFolder)
 		if err != nil {
 			return nil, err
 		}
@@ -683,7 +683,9 @@ func commitOne(w *writer, wr Write, res *Result) error {
 		lossless = kb7Lossless
 	case wr.Rel == layout.ProfilesSettingsFile:
 		lossless = profilesLossless
-	case strings.HasPrefix(wr.Rel, layout.PadFolder+"/"):
+	case wr.Rel == layout.PadSettingsFile:
+		lossless = padSettingsLossless
+	case strings.HasPrefix(wr.Rel, layout.PadProfilesFolder+"/"):
 		lossless = padLossless
 	}
 	b, err := w.backup(wr.Rel, lossless)

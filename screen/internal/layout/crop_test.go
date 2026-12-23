@@ -70,7 +70,7 @@ func TestCropFieldsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pdir := padFolder(t, map[string]string{"displaypad/desktop.toml": strings.ReplaceAll(string(pdata), `"p.png"`, `"media/pictures/p.png"`), "media/pictures/p.png": "a picture"})
+	pdir := padFolder(t, map[string]string{"devices/displaypad/profiles/desktop.toml": strings.ReplaceAll(string(pdata), `"p.png"`, `"media/pictures/p.png"`), "media/pictures/p.png": "a picture"})
 	pad, err := LoadPad(pdir, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -132,12 +132,12 @@ func TestCropFieldsRefused(t *testing.T) {
 	}
 }
 
-// TestLockCrop: the lock picture's crop in displaypad/settings.toml, its
-// checks, and that it belongs there only.
+// TestLockCrop: the lock picture's crop in devices/displaypad/settings.toml,
+// its checks, and that it belongs there only.
 func TestLockCrop(t *testing.T) {
 	ok := padFolder(t, map[string]string{
-		"displaypad/settings.toml": "lock_picture = \"media/pictures/lock.png\"\nlock_picture_zoom = 2.0\nlock_picture_x = 0.5\nlock_picture_y = 0.0\n",
-		"media/pictures/lock.png":  "a picture",
+		"devices/displaypad/settings.toml": "lock_picture = \"media/pictures/lock.png\"\nlock_picture_zoom = 2.0\nlock_picture_x = 0.5\nlock_picture_y = 0.0\n",
+		"media/pictures/lock.png":          "a picture",
 	})
 	pad, err := LoadPad(ok, nil)
 	if err != nil {
@@ -147,8 +147,8 @@ func TestLockCrop(t *testing.T) {
 		t.Errorf("lock crop %+v, want %+v", pad.LockCrop, want)
 	}
 	plain := padFolder(t, map[string]string{
-		"displaypad/settings.toml": "lock_picture = \"media/pictures/lock.png\"\n",
-		"media/pictures/lock.png":  "a picture",
+		"devices/displaypad/settings.toml": "lock_picture = \"media/pictures/lock.png\"\n",
+		"media/pictures/lock.png":          "a picture",
 	})
 	if pad, err := LoadPad(plain, nil); err != nil || pad.LockCrop != (picture.Crop{}) {
 		t.Errorf("without a crop: %+v, %v", pad, err)
@@ -165,13 +165,13 @@ func TestLockCrop(t *testing.T) {
 		if strings.HasSuffix(extra, "#nopic\n") {
 			settings = extra
 		}
-		dir := padFolder(t, map[string]string{"displaypad/settings.toml": settings, "media/pictures/lock.png": "a picture"})
+		dir := padFolder(t, map[string]string{"devices/displaypad/settings.toml": settings, "media/pictures/lock.png": "a picture"})
 		if _, err := LoadPad(dir, nil); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: err = %v, want %q", extra, err, want)
 		}
 	}
-	other := padFolder(t, map[string]string{"displaypad/desktop.toml": "lock_picture_zoom = 2.0\n"})
-	if _, err := LoadPad(other, nil); err == nil || !strings.Contains(err.Error(), "belong in displaypad/settings.toml") {
+	other := padFolder(t, map[string]string{"devices/displaypad/profiles/desktop.toml": "lock_picture_zoom = 2.0\n"})
+	if _, err := LoadPad(other, nil); err == nil || !strings.Contains(err.Error(), "belong in devices/displaypad/settings.toml") {
 		t.Errorf("a crop in another file: %v", err)
 	}
 }

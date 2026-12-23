@@ -255,10 +255,10 @@ func TestRenameDevice(t *testing.T) {
 }
 
 // TestGameSaveKeepsThePadFiles: a game profile saved while the
-// DisplayPad's module is off leaves displaypad/ as it is.
+// DisplayPad's module is off leaves devices/displaypad/ as it is.
 func TestGameSaveKeepsThePadFiles(t *testing.T) {
 	dir := writeFolder(t)
-	padDir := filepath.Join(dir, "displaypad")
+	padDir := filepath.Join(dir, "devices", "displaypad", "profiles")
 	if err := os.MkdirAll(padDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -276,6 +276,6 @@ func TestGameSaveKeepsThePadFiles(t *testing.T) {
 		t.Fatalf("save: %v", m)
 	}
 	if got, err := os.ReadFile(file); err != nil || string(got) != string(body) {
-		t.Fatalf("displaypad/sc.toml after the save: %q, %v", got, err)
+		t.Fatalf("devices/displaypad/profiles/sc.toml after the save: %q, %v", got, err)
 	}
 }

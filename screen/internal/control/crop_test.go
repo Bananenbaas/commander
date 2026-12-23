@@ -132,8 +132,8 @@ func TestRenderLockPictureOfTheOldForm(t *testing.T) {
 }
 
 // TestSaveDisplayPadLockCrop: the Screen tab's save keeps the crop in
-// displaypad/settings.toml and the state gives it back; a crop the file
-// would refuse is not saved.
+// devices/displaypad/settings.toml and the state gives it back; a crop the
+// file would refuse is not saved.
 func TestSaveDisplayPadLockCrop(t *testing.T) {
 	s, _ := padService(t)
 	cropPicture(t, s.d.Dir, "media/pictures/lock.png")
@@ -141,7 +141,7 @@ func TestSaveDisplayPadLockCrop(t *testing.T) {
 	if res["ok"] != true {
 		t.Fatalf("save: %v", res)
 	}
-	data, err := os.ReadFile(filepath.Join(s.d.Dir, "displaypad", "settings.toml"))
+	data, err := os.ReadFile(filepath.Join(s.d.Dir, "devices", "displaypad", "settings.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
