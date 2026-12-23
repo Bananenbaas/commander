@@ -379,11 +379,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
   KB7's page shows the game profiles' names.
 - The KB7's settings are kept per game profile, in `kb7/profiles/`. The
   first save from the window rewrites a folder of an earlier version: the
-  old layouts go to `backup/`, a name on the keyboard that differs from the
-  game profile's becomes its short name, game profiles that shared a KB7
-  profile each get their own copy (on a free profile, or off the KB7 when
-  none is free), and a layout that no game profile used becomes a game
-  profile of its own. Nothing is written to the keyboard until Apply.
+  old layouts go to `backup/`, and a layout that no game profile used becomes
+  a game profile of its own. A name in a layout file that differs from the
+  game profile's name becomes its short name. A KB7 profile whose name was
+  only on the keyboard gets the game profile's name. When game profiles
+  shared a KB7 profile, the first one in the list keeps it and the others
+  leave the KB7, also when a KB7 profile is free. The KB7 then shows the
+  default profile while one of them is active. Each keeps its own copy of the
+  buttons and lighting, and "Put on the KB7" on its page brings them back.
 - Two game profiles can no longer be on the same KB7 profile.
 - Duplicate and New on the KB7's page make a game profile without a
   program, switched to by hand; Delete there deletes it.

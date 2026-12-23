@@ -124,8 +124,8 @@ func TestRewriteCases(t *testing.T) {
 		{"Desktop", "Desk", "devices/kb7/profiles/desktop.toml", 0, ""},
 		// The same name: no short name.
 		{"Star Citizen", "", "devices/kb7/profiles/sc.toml", 1, "sc.exe"},
-		// A later game profile on the same profile: a copy on a free one.
-		{"Elite", "", "devices/kb7/profiles/elite.toml", 2, "elite.exe"},
+		// A later game profile on the same profile: off the KB7.
+		{"Elite", "", "devices/kb7/profiles/elite.toml", -1, "elite.exe"},
 		// Not on the KB7: stays so, without a KB7 file.
 		{"Off", "", "", -1, "off.exe"},
 		// Layouts that no game profile used: game profiles without a program.
@@ -146,14 +146,21 @@ func TestRewriteCases(t *testing.T) {
 		if got := layout.KB7FileOf(g); got != c.kb7File {
 			t.Errorf("%s: KB7 file %s, want %s", c.name, got, c.kb7File)
 		}
+		if c.slot < 0 {
+			continue
+		}
 		p := profileOf(cfg, byte(c.slot))
 		if p == nil || p.Name != layout.KeyboardName(g) {
 			t.Errorf("%s: profile %+v", c.name, p)
 		}
 	}
-	// The copy holds Star Citizen's buttons.
-	if p := profileOf(cfg, 2); p == nil || len(p.Buttons) != 1 || p.Buttons[0].Title != "Gear" {
-		t.Errorf("copy = %+v", p)
+	// The copy holds Star Citizen's buttons, and profile 2, which the folder
+	// did not name, stays out of it.
+	if f := fileOf(t, dir, "devices/kb7/profiles/elite.toml"); len(f.Buttons) != 1 || f.Buttons[0].Title != "Gear" {
+		t.Errorf("copy = %+v", f)
+	}
+	if p := profileOf(cfg, 2); p != nil {
+		t.Errorf("profile 2 = %+v", p)
 	}
 	// The order of the new game profiles follows the others.
 	if g := gameNamed(t, cfg, "Spare"); g.Order != 4 {
@@ -162,6 +169,9 @@ func TestRewriteCases(t *testing.T) {
 	// The window saw beforehand what the rewrite made.
 	for n := byte(0); n <= 4; n++ {
 		a, b := profileOf(planned, n), profileOf(cfg, n)
+		if a == nil && b == nil && n == 2 {
+			continue
+		}
 		if a == nil || b == nil || a.Name != b.Name || !reflect.DeepEqual(a.Buttons, b.Buttons) {
 			t.Errorf("profile %d: planned %+v, made %+v", n, a, b)
 		}

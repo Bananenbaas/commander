@@ -111,8 +111,9 @@ Nothing is lost and nothing changes on a device until the user saves.
   that does not fit the limit is shown with the request to shorten it; until
   then the keyboard keeps its old name.
 - **Profiles that share a place.** The first in the list keeps it. Each of
-  the others gets a place of its own with a copy while places are free, and
-  is otherwise not on the KB7; the page says so.
+  the others goes off the KB7 with its own copy kept, also when a place is
+  free: the keyboard may hold something of the user's own there. The page
+  says so, and "Put on the KB7" brings the copy back.
 - **Profiles with "(don't switch)".** They are not on the KB7. The behavior
   changes here: the keyboard used to stay where it was, and now shows
   Desktop while such a profile is active.
@@ -240,8 +241,9 @@ the window.
     Desktop first; that game profile gets the layout as its file;
   - gives a game profile a short name when the layout's name differs from
     the game profile's name (case counts) and it has no short name yet;
-  - gives every other game profile on that slot a copy on the lowest free
-    slot, or takes it off the KB7 with its copy kept when no slot is free;
+  - takes every other game profile on that slot off the KB7 with its copy
+    kept, also when a slot is free. The default profile comes first in the
+    list, so it always keeps its slot;
   - makes a layout that no game profile used a game profile without a
     program, named after the layout's name, or "Profile N", made unique;
   - puts every old file it replaces in `backup/`;

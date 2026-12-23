@@ -38,8 +38,8 @@ func kb7Version(t *testing.T, dir string, slot byte) string {
 
 // usedFolder shares a profile, so the window shows it as its first save
 // writes it: Desktop keeps profile 1 (with the short name Games, the name
-// the KB7 showed), Star Citizen gets a copy on profile 2, and the layout of
-// profile 0 that no game profile used becomes the game profile Desk.
+// the KB7 showed), Star Citizen goes off the KB7, and the layout of profile 0
+// that no game profile used becomes the game profile Desk.
 func TestProfileInfo(t *testing.T) {
 	dir := usedFolder(t)
 	s, _ := countingDeps(t, dir)
@@ -55,9 +55,13 @@ func TestProfileInfo(t *testing.T) {
 	if !reflect.DeepEqual(m["usedBy"], []any{"Desk"}) || m["name"] != "Desk" {
 		t.Errorf("profile 0: %v", m)
 	}
-	m = call(t, s, "profileInfo", `{"profile":2}`)
-	if !reflect.DeepEqual(m["usedBy"], []any{"Star Citizen"}) || m["name"] != "Star Citizen" {
-		t.Errorf("profile 2: %v", m)
+	off := false
+	for _, g := range call(t, s, "state", "")["games"].([]any) {
+		g := g.(map[string]any)
+		off = off || g["name"] == "Star Citizen" && g["kb7"] == nil
+	}
+	if !off {
+		t.Error("Star Citizen is not a game profile off the KB7")
 	}
 
 	// Desktop without a file of its own is on the lowest profile no game uses.
@@ -67,7 +71,7 @@ func TestProfileInfo(t *testing.T) {
 	if m := call(t, s, "profileInfo", `{"profile":0}`); !reflect.DeepEqual(m["usedBy"], []any{"Desktop"}) {
 		t.Errorf("profile 0 without desktop.toml: %v", m)
 	}
-	for _, args := range []string{`{"profile":3}`, `{"profile":5}`, `{"profile":-1}`, `{}`, `x`} {
+	for _, args := range []string{`{"profile":2}`, `{"profile":3}`, `{"profile":5}`, `{"profile":-1}`, `{}`, `x`} {
 		if _, err := s.Handle(context.Background(), "profileInfo", json.RawMessage(args)); err == nil {
 			t.Errorf("%s: no error", args)
 		}
@@ -118,10 +122,10 @@ func TestDuplicateProfile(t *testing.T) {
 	dir := usedFolder(t)
 	s, c := countingDeps(t, dir)
 	m := call(t, s, "duplicateProfile", `{"profile":1}`)
-	if m["ok"] != true || m["newProfile"] != float64(3) || m["change"] != "apply" || c.apply != 1 || c.reload != 0 {
+	if m["ok"] != true || m["newProfile"] != float64(2) || m["change"] != "apply" || c.apply != 1 || c.reload != 0 {
 		t.Fatalf("duplicate: %v apply %d reload %d", m, c.apply, c.reload)
 	}
-	if got := call(t, s, "profileInfo", `{"profile":3}`); got["name"] != "Desktop copy" || !reflect.DeepEqual(got["usedBy"], []any{"Desktop copy"}) {
+	if got := call(t, s, "profileInfo", `{"profile":2}`); got["name"] != "Desktop copy" || !reflect.DeepEqual(got["usedBy"], []any{"Desktop copy"}) {
 		t.Errorf("copy: %v", got)
 	}
 	if _, err := s.Handle(context.Background(), "duplicateProfile", json.RawMessage(`{"profile":9}`)); err == nil {

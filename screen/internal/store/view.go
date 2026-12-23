@@ -251,15 +251,14 @@ func (r *rewrite) files() map[string][]byte {
 //  2. the KB7 files and game files the rewrite will have, into
 //     layout.RewriteFolder, with the list of the layouts in the root, and
 //     the mark that they are complete. Load reads none of it;
-//  3. the game files. The folder still loads from its root: a game profile
-//     moved to another profile finds no layout there until step 4;
+//  3. the game files. The folder still loads from its root;
 //  4. the folder of KB7 files is renamed into place: from now on the folder
 //     loads per game profile, and passes over the listed layouts;
 //  5. each layout in the root is copied to backup/changed/ and removed, and
 //     layout.RewriteFolder goes.
 //
 // A rewrite that stopped after step 2 takes its files from there, so a
-// game profile that step 3 moved keeps the copy it was given.
+// game profile that step 3 took off the KB7 keeps the copy it was given.
 func (r *rewrite) commit(abs string, res *Result) error {
 	w := newSaveWriter(abs)
 	// A layout that the older migration backed up before it changed it is
@@ -484,9 +483,9 @@ func (r *rewrite) readStaged(abs string) (bool, error) {
 //     its KB7 file; when the layout's name on the keyboard differs from the
 //     game profile's name, it becomes the game profile's short name, so the
 //     keyboard keeps showing it;
-//   - each later game profile on the same profile gets a copy of that
-//     layout on the lowest profile that nothing uses while there is one,
-//     and is otherwise no longer on the KB7, its copy kept;
+//   - each later game profile on the same profile is no longer on the KB7,
+//     its copy of that layout kept, also when a profile is free: the
+//     keyboard may hold something of the user's own there;
 //   - a layout that no game profile uses becomes a game profile without a
 //     program on its profile, named after the layout's name ("Profile N"
 //     without one), unique among the names;
@@ -509,7 +508,6 @@ func (r *rewrite) plan(abs string, cfg *layout.Config, bySlot map[byte]*layout.F
 	for n := byte(0); n <= 4; n++ {
 		if bySlot[n] != nil && !used[n] {
 			orphans = append(orphans, n)
-			used[n] = true
 		}
 	}
 	names := map[string]bool{}
@@ -572,19 +570,11 @@ func (r *rewrite) plan(abs string, cfg *layout.Config, bySlot map[byte]*layout.F
 			}
 			continue
 		}
-		// A later game profile on a profile that is in use: a copy of its
-		// layout, on a free profile while there is one.
+		// A later game profile on a profile that is in use.
 		if err := kb7File(g, src); err != nil {
 			return err
 		}
 		delete(gf.Devices, "kb7")
-		for n := byte(0); n <= 4; n++ {
-			if !used[n] {
-				used[n], held[n] = true, true
-				gf.Devices["kb7"] = int64(n)
-				break
-			}
-		}
 		if err := gameFile(g, gf); err != nil {
 			return err
 		}

@@ -670,12 +670,13 @@ A folder of the earliest versions has its layouts directly in the folder, one
 `*.toml` per profile (any name but `settings.toml`), and no
 `devices/kb7/profiles/`. It is read as before until the
 first save from the window, which rewrites it into `devices/kb7/profiles/` and puts
-the old files in `backup/changed/`; nothing is written to the keyboard until the
-next Apply. A layout's `name` that differs from its game profile's name
-becomes the game profile's short name. A game profile that shared a profile
-with one before it gets a copy on a free profile, or leaves the KB7 with its
-copy kept when none is free, and a layout that no game profile used becomes
-a game profile without a program.
+the old files in `backup/changed/`. A layout's `name` that differs from its game
+profile's name becomes the game profile's short name. When game profiles share a
+KB7 profile, the first one in the sidebar keeps it and the others leave the KB7.
+Each keeps its own copy of the layout, and **Put on the KB7** on its page brings
+it back. Commander doesn't move them to a free KB7 profile by itself, because the
+keyboard may hold something of your own there. A layout that no game profile used
+becomes a game profile without a program, on the same KB7 profile.
 
 Paths inside a file are relative to the folder. The ledger records which
 picture is in which of the keyboard's picture slots and what each position held
