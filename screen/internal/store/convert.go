@@ -1,0 +1,1238 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package store
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/BurntSushi/toml"
+
+	paths "github.com/Bananenbaas/commander/screen/internal/folder"
+	"github.com/Bananenbaas/commander/screen/internal/layout"
+)
+
+const (
+	movedLayout  = "kb7-settings.toml"
+	oldChoice    = "profiles/settings.toml"
+	defaultsInfo = "defaults.toml"
+	copyFolder   = paths.Changed + "/before-conversion"
+)
+
+const (
+	rankMedia = iota
+	rankBackup
+	rankDeleted
+	rankDevice
+	rankTOML
+	rankSettings
+	rankLast
+)
+
+type oldTop struct{ deep, stays bool }
+
+var oldTops = map[string]oldTop{
+	"games": {}, "pictures": {}, "symbols": {}, "backgrounds": {}, "fonts": {},
+	"profiles": {stays: true}, "backup": {stays: true},
+	"kb7": {deep: true}, "g703": {deep: true}, "displaypad": {deep: true},
+	"defaults": {deep: true}, "kept": {deep: true},
+}
+
+var (
+	backupName = regexp.MustCompile(`(?i)^.+-\d{8}-\d{6}(-\d+)?\.toml$`)
+	copyName   = regexp.MustCompile(`^before-conversion(?:-(\d+))?$`)
+	tempName   = regexp.MustCompile(`^\..+\.tmp-\d+$`)
+)
+
+type move struct {
+	from string
+	to   string
+	old  []byte
+	new  []byte
+	at   time.Time
+	rank int
+	put  bool
+	keep bool
+}
+
+type conversion struct {
+	w      *writer
+	logf   func(string, ...any)
+	into   string
+	copies map[string][]byte
+	roots  []Write
+	moves  []move
+	links  []string
+}
+
+func fold(rel string) string { return strings.ToLower(rel) }
+
+func isTOML(rel string) bool { return hasExt(rel, ".toml") }
+
+func hasExt(rel string, exts ...string) bool {
+	return slices.Contains(exts, strings.ToLower(path.Ext(rel)))
+}
+
+func topOf(rel string) string {
+	first, _, inside := strings.Cut(rel, "/")
+	if !inside {
+		return ""
+	}
+	return fold(first)
+}
+
+func IsOldFolder(dir string, skip func(rel string) bool) (bool, error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	var first error
+	for _, e := range entries {
+		l := &oldList{dir: dir}
+		if err := l.add("", e, false); err != nil && first == nil {
+			first = err
+		}
+		for _, f := range l.files {
+			if skip != nil && skip(f.rel) {
+				continue
+			}
+			is, err := evidence(f.rel, func() ([]byte, error) { return os.ReadFile(l.abs(f.rel)) })
+			if is {
+				return true, nil
+			}
+			if err != nil && !errors.Is(err, fs.ErrNotExist) && first == nil {
+				first = err
+			}
+		}
+	}
+	return false, first
+}
+
+func evidence(rel string, read func() ([]byte, error)) (bool, error) {
+	seg := strings.Split(fold(rel), "/")
+	name := seg[len(seg)-1]
+	in := strings.Join(seg[:len(seg)-1], "/")
+	var is func([]byte) bool
+	switch {
+	case in == "kb7" && name == "settings.toml",
+		in == "kb7/profiles" && isTOML(name),
+		in == "kb7/.rewrite" && name == "ready",
+		in == "defaults" && (name == defaultsInfo || isMarker(name)),
+		in == "g703/defaults" && name == defaultsInfo:
+		return true, nil
+	case in == "" && name == "settings.toml":
+		is = isLayout
+	case in == "profiles" && name == "settings.toml":
+		is = isChoice
+	case in == "games" && isTOML(name),
+		len(seg) == 4 && seg[0] == "kept" && seg[2] == "games" && isTOML(name):
+		is = isGame
+	case in == "displaypad" && isTOML(name):
+		is = isPad
+	default:
+		return false, nil
+	}
+	data, err := read()
+	return err == nil && is(data), err
+}
+
+func isEvidence(rel string, data []byte) bool {
+	is, _ := evidence(rel, func() ([]byte, error) { return data, nil })
+	return is
+}
+
+func isMarker(name string) bool { return name == "rest" || name == "changed" || name == "owed" }
+
+func isLayout(data []byte) bool {
+	if _, err := layout.DecodeFile(data); err != nil {
+		return false
+	}
+	var v map[string]any
+	if toml.Unmarshal(data, &v) != nil {
+		return false
+	}
+	_, ok := v["profile"]
+	return ok
+}
+
+func isChoice(data []byte) bool {
+	_, err := layout.DecodeProfilesFile(data)
+	return err == nil
+}
+
+func isGame(data []byte) bool {
+	g, err := layout.DecodeGameFile(data)
+	return err == nil && (g.Name != "" || g.Devices != nil)
+}
+
+func isPad(data []byte) bool {
+	_, err := layout.DecodePadFile(data)
+	return err == nil
+}
+
+func oldName(rel string) string {
+	top := topOf(rel)
+	if _, known := oldTops[top]; !known {
+		return rel
+	}
+	_, rest, _ := strings.Cut(rel, "/")
+	in, deeper, inside := strings.Cut(rest, "/")
+	switch low := fold(in); {
+	case !inside:
+	case top == "kept":
+		rest = in + "/" + oldName(deeper)
+	case top == "kb7" && (low == "profiles" || low == ".rewrite"), top == "g703" && low == "defaults":
+		rest = low + "/" + deeper
+	}
+	return top + "/" + rest
+}
+
+func newPlace(rel string, data []byte) (to string, ok bool) {
+	top, rest, inside := strings.Cut(oldName(rel), "/")
+	if !inside {
+		return movedLayout, fold(rel) == "settings.toml" && isLayout(data)
+	}
+	direct := !strings.Contains(rest, "/")
+	switch top {
+	case "games":
+		return paths.Profiles + "/" + rest, direct && isTOML(rest)
+	case "profiles":
+		return paths.SettingsFile, fold(rest) == "settings.toml" && isChoice(data)
+	case "kb7":
+		return paths.KB7.Dir() + "/" + rest, true
+	case "defaults":
+		return paths.KB7.Defaults() + "/" + rest, true
+	case "g703":
+		return paths.G703.Dir() + "/" + rest, true
+	case "displaypad":
+		switch {
+		case fold(rest) == "settings.toml":
+			return paths.DisplayPad.Settings(), true
+		case direct && isTOML(rest):
+			return paths.DisplayPad.Profiles() + "/" + rest, true
+		case hasExt(rest, ".png", ".jpg", ".jpeg"):
+			return paths.Pictures + "/" + rest, true
+		}
+		return paths.DisplayPad.Dir() + "/" + rest, topOf(rest) != "profiles"
+	case "pictures", "symbols":
+		return paths.NewMedia(rel), direct && hasExt(rest, ".png")
+	case "backgrounds":
+		return paths.NewMedia(rel), direct && hasExt(rest, ".png", ".jpg", ".jpeg")
+	case "fonts":
+		return paths.NewMedia(rel), direct && hasExt(rest, ".ttf", ".otf")
+	case "backup":
+		return paths.Changed + "/" + rest, direct && backupName.MatchString(rest)
+	case "kept":
+		id, in, inside := strings.Cut(rest, "/")
+		if !inside {
+			return "", false
+		}
+		to, known := newPlace(in, data)
+		if !known {
+			to = in
+		}
+		return paths.Deleted + "/" + id + "/" + to, true
+	}
+	return "", false
+}
+
+type oldFile struct {
+	rel  string
+	to   string
+	data []byte
+	at   time.Time
+	keep bool
+	gone bool
+}
+
+type oldList struct {
+	dir   string
+	files []oldFile
+	dirs  []string
+	links []string
+	odd   []string
+}
+
+func (l *oldList) abs(rel string) string { return paths.Path(l.dir, rel) }
+
+func statEntry(p string, e fs.DirEntry) (fi fs.FileInfo, link bool, err error) {
+	if e.Type()&(fs.ModeSymlink|fs.ModeIrregular) != 0 {
+		_, err := os.Readlink(p)
+		link = err == nil
+	}
+	fi, err = os.Stat(p)
+	if err != nil && (link || errors.Is(err, fs.ErrNotExist)) {
+		return nil, link, nil
+	}
+	return fi, link, err
+}
+
+func (l *oldList) add(parent string, e fs.DirEntry, linked bool) error {
+	rel := path.Join(parent, e.Name())
+	inside := parent != ""
+	top, old := oldTops[fold(strings.SplitN(rel, "/", 2)[0])]
+	if !inside && !old && !isTOML(rel) {
+		return nil
+	}
+	fi, link, err := statEntry(l.abs(rel), e)
+	if err != nil {
+		return err
+	}
+	switch {
+	case fi == nil || link && linked || fi.Mode()&(fs.ModeNamedPipe|fs.ModeSocket|fs.ModeDevice) != 0:
+		if inside && !top.stays {
+			l.odd = append(l.odd, rel)
+		}
+	case !fi.IsDir():
+		if inside || isTOML(rel) {
+			l.files = append(l.files, oldFile{rel: rel, at: fi.ModTime(), keep: linked})
+		}
+	case !old:
+	case inside && !top.deep:
+		if !top.stays {
+			l.dirs = append(l.dirs, rel)
+		}
+	default:
+		if link && !top.stays {
+			l.links = append(l.links, rel)
+			linked = true
+		}
+		entries, err := os.ReadDir(l.abs(rel))
+		if err != nil {
+			return err
+		}
+		for _, s := range entries {
+			if err := l.add(rel, s, linked); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (l *oldList) find(rel string) error {
+	at, linked := "", false
+	var links []string
+	segs := strings.Split(rel, "/")
+	for i, name := range segs {
+		entries, err := os.ReadDir(l.abs(at))
+		if err != nil {
+			return err
+		}
+		k := slices.IndexFunc(entries, func(e fs.DirEntry) bool { return e.Name() == name })
+		if k < 0 {
+			k = slices.IndexFunc(entries, func(e fs.DirEntry) bool { return strings.EqualFold(e.Name(), name) })
+		}
+		if k < 0 {
+			return nil
+		}
+		at = path.Join(at, entries[k].Name())
+		fi, link, err := statEntry(l.abs(at), entries[k])
+		if err != nil {
+			return err
+		}
+		last := i == len(segs)-1
+		if fi == nil || link && linked || fi.IsDir() == last {
+			return nil
+		}
+		if last {
+			if !slices.ContainsFunc(l.files, func(f oldFile) bool { return f.rel == at }) {
+				l.files = append(l.files, oldFile{rel: at, at: fi.ModTime(), keep: linked})
+			}
+		} else if link {
+			links = append(links, at)
+			linked = true
+		}
+	}
+	for _, r := range links {
+		if !slices.Contains(l.links, r) {
+			l.links = append(l.links, r)
+		}
+	}
+	return nil
+}
+
+func (l *oldList) left(taken map[string]bool) ([]string, error) {
+	out := slices.Clone(l.odd)
+	for _, f := range l.files {
+		if top := topOf(f.rel); top != "" && !oldTops[top].stays && !taken[f.rel] {
+			out = append(out, f.rel)
+		}
+	}
+	var open func(dir string) error
+	open = func(dir string) error {
+		used := false
+		for rel := range taken {
+			used = used || strings.HasPrefix(rel, dir+"/")
+		}
+		if !used {
+			out = append(out, dir)
+			return nil
+		}
+		entries, err := os.ReadDir(l.abs(dir))
+		if err != nil {
+			return err
+		}
+		for _, e := range entries {
+			rel := dir + "/" + e.Name()
+			fi, err := os.Stat(l.abs(rel))
+			switch {
+			case taken[rel]:
+			case err == nil && fi.IsDir():
+				if err := open(rel); err != nil {
+					return err
+				}
+			default:
+				out = append(out, rel)
+			}
+		}
+		return nil
+	}
+	for _, d := range l.dirs {
+		if err := open(d); err != nil {
+			return nil, err
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out), nil
+}
+
+type item struct {
+	move
+	raw   []byte
+	order string
+	lost  bool
+}
+
+type placing struct {
+	c       *conversion
+	list    *oldList
+	files   []oldFile
+	strays  map[string][]oldFile
+	named   map[string]bool
+	names   map[string]string
+	from    map[string]bool
+	planned map[string][]byte
+	items   []*item
+}
+
+func (c *conversion) plan() error {
+	p := &placing{
+		c: c, list: &oldList{dir: c.w.dir}, strays: map[string][]oldFile{},
+		named: map[string]bool{}, names: map[string]string{},
+		from: map[string]bool{}, planned: map[string][]byte{},
+	}
+	for _, step := range []func() error{
+		p.read, p.findStrays, p.chooseCopy, p.media, p.backups, p.deleted, p.defaults, p.rest, p.fit, p.finish,
+	} {
+		if err := step(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func pathsIn(data []byte) []string {
+	var v map[string]any
+	if toml.Unmarshal(data, &v) != nil {
+		return nil
+	}
+	var out []string
+	mapPaths(v, func(key, value string) string {
+		if key != "default" {
+			out = append(out, value)
+		}
+		return value
+	})
+	slices.Sort(out)
+	return out
+}
+
+func (p *placing) placeOf(rel string, data []byte) (string, bool) {
+	if p.named[fold(rel)] && !isTOML(rel) {
+		if to := paths.NewMedia(rel); to != rel {
+			return to, true
+		}
+	}
+	return newPlace(rel, data)
+}
+
+func (p *placing) read() error {
+	l := p.list
+	entries, err := os.ReadDir(l.dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if err := l.add("", e, false); err != nil {
+			return err
+		}
+	}
+	var named []string
+	for i := range l.files {
+		f := &l.files[i]
+		top := topOf(f.rel)
+		if _, ok := newPlace(f.rel, nil); !isTOML(f.rel) || !ok && top != "" && fold(f.rel) != oldChoice {
+			continue
+		}
+		if f.data, err = os.ReadFile(l.abs(f.rel)); err != nil {
+			return err
+		}
+		if slices.Contains([]string{"", "games", "kb7", "displaypad", "kept"}, top) {
+			named = append(named, pathsIn(f.data)...)
+		}
+	}
+	for _, v := range named {
+		rel := path.Clean(strings.ReplaceAll(v, `\`, "/"))
+		if paths.NewMedia(rel) == rel || !filepath.IsLocal(filepath.FromSlash(rel)) {
+			continue
+		}
+		p.named[fold(rel)] = true
+		if topOf(rel) == "displaypad" {
+			continue
+		}
+		if err := l.find(rel); err != nil {
+			return err
+		}
+	}
+	var own []byte
+	for _, f := range l.files {
+		if layout.IsRootLayout(f.rel) {
+			p.c.roots = append(p.c.roots, Write{Rel: f.rel, Data: f.data})
+			continue
+		}
+		to, ok := p.placeOf(f.rel, f.data)
+		if !ok {
+			continue
+		}
+		if f.data == nil {
+			if f.data, err = os.ReadFile(l.abs(f.rel)); err != nil {
+				return err
+			}
+		}
+		if to == movedLayout {
+			own = f.data
+		}
+		f.to = to
+		p.files = append(p.files, f)
+		p.from[fold(f.rel)] = true
+	}
+	p.c.roots = slices.DeleteFunc(p.c.roots, func(w Write) bool {
+		return own != nil && fold(w.Rel) == movedLayout && bytes.Equal(w.Data, own)
+	})
+	return nil
+}
+
+func inDefaults(to string) bool {
+	return strings.HasPrefix(to, paths.KB7.Defaults()+"/") || strings.HasPrefix(to, paths.G703.Defaults()+"/")
+}
+
+func (p *placing) sets() (dirs []string, sets map[string][]oldFile) {
+	sets = map[string][]oldFile{}
+	for _, f := range p.files {
+		if inDefaults(f.to) {
+			dir := path.Dir(f.to)
+			if sets[dir] == nil {
+				dirs = append(dirs, dir)
+			}
+			sets[dir] = append(sets[dir], f)
+		}
+	}
+	slices.Sort(dirs)
+	return dirs, sets
+}
+
+func infoOf(set []oldFile) *oldFile {
+	for i := range set {
+		if fold(path.Base(set[i].to)) == defaultsInfo {
+			return &set[i]
+		}
+	}
+	return nil
+}
+
+func isKB7Marker(to string) bool {
+	return path.Dir(to) == paths.KB7.Defaults() && isMarker(fold(path.Base(to)))
+}
+
+func (p *placing) findStrays() error {
+	dirs, sets := p.sets()
+	for _, dir := range dirs {
+		if infoOf(sets[dir]) == nil {
+			continue
+		}
+		entries, err := os.ReadDir(p.c.w.abs(dir))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return fold(e.Name()) == defaultsInfo }) {
+			continue
+		}
+		for _, e := range entries {
+			rel := dir + "/" + e.Name()
+			if e.IsDir() || tempName.MatchString(e.Name()) || isKB7Marker(rel) {
+				continue
+			}
+			f, err := p.onDisk(rel)
+			if err != nil {
+				return err
+			}
+			if !slices.ContainsFunc(sets[dir], func(o oldFile) bool { return fold(o.to) == fold(rel) && bytes.Equal(o.data, f.data) }) {
+				p.strays[dir] = append(p.strays[dir], f)
+			}
+		}
+	}
+	return nil
+}
+
+func (p *placing) onDisk(rel string) (oldFile, error) {
+	fi, err := os.Stat(p.c.w.abs(rel))
+	if err != nil {
+		return oldFile{}, err
+	}
+	data, err := os.ReadFile(p.c.w.abs(rel))
+	return oldFile{rel: rel, data: data, at: fi.ModTime()}, err
+}
+
+func (p *placing) chooseCopy() error {
+	c := p.c
+	entries, err := os.ReadDir(c.w.abs(paths.Changed))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	newest := 0
+	for _, e := range entries {
+		if m := copyName.FindStringSubmatch(fold(e.Name())); m != nil {
+			n := 1
+			if m[1] != "" {
+				if n, err = strconv.Atoi(m[1]); err != nil {
+					continue
+				}
+			}
+			newest = max(newest, n)
+		}
+	}
+	name := func(n int) string {
+		if n < 2 {
+			return copyFolder
+		}
+		return fmt.Sprintf("%s-%d", copyFolder, n)
+	}
+	if newest > 0 {
+		copies, err := p.readCopy(name(newest))
+		if err != nil {
+			return err
+		}
+		if copies != nil {
+			c.into, c.copies = name(newest), copies
+			return p.addCopiedStrays()
+		}
+	}
+	c.into, c.copies = name(newest+1), map[string][]byte{}
+	return nil
+}
+
+func (p *placing) readCopy(into string) (map[string][]byte, error) {
+	root := p.c.w.abs(into)
+	if fi, err := os.Stat(root); err != nil || !fi.IsDir() {
+		return nil, err
+	}
+	copies := map[string][]byte{}
+	err := filepath.WalkDir(root, func(at string, e fs.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(root, at)
+		if err != nil {
+			return err
+		}
+		data, err := os.ReadFile(at)
+		copies[filepath.ToSlash(rel)] = data
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	all := map[string][]byte{}
+	whole := true
+	for _, f := range p.files {
+		all[f.rel] = f.data
+		_, ok := copies[f.rel]
+		whole = whole && ok
+	}
+	for _, set := range p.strays {
+		for _, f := range set {
+			all[f.rel] = f.data
+			_, ok := copies[f.rel]
+			whole = whole && ok
+		}
+	}
+	for _, w := range p.c.roots {
+		all[w.Rel] = w.Data
+	}
+	part := true
+	for rel, b := range copies {
+		now, there := all[rel]
+		switch {
+		case there && !bytes.Equal(now, b):
+			return nil, nil
+		case !there && tempName.MatchString(path.Base(rel)):
+			delete(copies, rel)
+		case !there:
+			part = false
+		}
+	}
+	if !whole && !part {
+		return nil, nil
+	}
+	if whole {
+		p.c.roots = nil
+	}
+	return copies, nil
+}
+
+func (p *placing) addCopiedStrays() error {
+	dirs, _ := p.sets()
+	for _, dir := range dirs {
+		for rel, b := range p.c.copies {
+			if path.Dir(rel) != dir || slices.ContainsFunc(p.strays[dir], func(f oldFile) bool { return f.rel == rel }) {
+				continue
+			}
+			f, err := p.onDisk(rel)
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			if bytes.Equal(f.data, b) {
+				p.strays[dir] = append(p.strays[dir], f)
+			}
+		}
+	}
+	return nil
+}
+
+func (p *placing) look(to string, want []byte) (free, same bool, err error) {
+	if b, ok := p.planned[fold(to)]; ok {
+		return false, bytes.Equal(b, want), nil
+	}
+	if p.from[fold(to)] {
+		return true, false, nil
+	}
+	fi, err := os.Stat(p.c.w.abs(to))
+	if errors.Is(err, fs.ErrNotExist) {
+		return true, false, nil
+	}
+	if err != nil || fi.IsDir() {
+		return false, false, err
+	}
+	b, err := os.ReadFile(p.c.w.abs(to))
+	return false, err == nil && bytes.Equal(b, want), err
+}
+
+func (p *placing) firstFree(to string, data []byte) (at string, free bool, err error) {
+	ext := path.Ext(to)
+	for n := 1; ; n++ {
+		at = to
+		if n > 1 {
+			at = fmt.Sprintf("%s-%d%s", strings.TrimSuffix(to, ext), n, ext)
+		}
+		free, same, err := p.look(at, data)
+		if err != nil || free || same {
+			return at, free, err
+		}
+	}
+}
+
+func (p *placing) add(f oldFile, to string, now []byte, rank int, order string, put, lost bool) *item {
+	it := &item{
+		move:  move{from: f.rel, to: to, old: f.data, new: now, at: f.at, rank: rank, put: put, keep: f.keep},
+		raw:   now,
+		order: order,
+		lost:  lost,
+	}
+	p.items = append(p.items, it)
+	if put {
+		p.planned[fold(to)] = now
+	}
+	return it
+}
+
+func (p *placing) name(rel, to string) {
+	p.names[oldName(rel)] = to
+	if _, ok := p.names[fold(rel)]; !ok {
+		p.names[fold(rel)] = to
+	}
+}
+
+func isMedia(to string) bool { return strings.HasPrefix(to, paths.Media+"/") }
+
+func (p *placing) media() error {
+	files := slices.Clone(p.files)
+	for rel, b := range p.c.copies {
+		if to, ok := p.placeOf(rel, b); ok && !p.from[fold(rel)] {
+			files = append(files, oldFile{rel: rel, to: to, data: b, gone: true})
+		}
+	}
+	order := func(f oldFile) string {
+		if topOf(f.rel) == "displaypad" {
+			return "1" + f.rel
+		}
+		return "0" + f.rel
+	}
+	sort.Slice(files, func(i, j int) bool { return order(files[i]) < order(files[j]) })
+	for _, f := range files {
+		if isTOML(f.rel) {
+			continue
+		}
+		if !isMedia(f.to) {
+			p.name(f.rel, f.to)
+			continue
+		}
+		at, free, err := p.firstFree(f.to, f.data)
+		if err != nil {
+			return err
+		}
+		if f.gone {
+			if free {
+				at = f.to
+			}
+			p.name(f.rel, at)
+			continue
+		}
+		p.name(f.rel, at)
+		p.add(f, at, f.data, rankMedia, order(f), free, false)
+	}
+	return nil
+}
+
+func (p *placing) backups() error {
+	for _, f := range p.files {
+		if !strings.HasPrefix(f.to, paths.Changed+"/") {
+			continue
+		}
+		at, free, err := p.firstFree(f.to, f.data)
+		if err != nil {
+			return err
+		}
+		p.add(f, at, f.data, rankBackup, f.rel, free, false)
+	}
+	return nil
+}
+
+func (p *placing) rename(key, value string) string {
+	slashes := strings.ReplaceAll(value, `\`, "/")
+	if key == "default" {
+		if name, ok := strings.CutPrefix(slashes, paths.OldProfiles+"/"); ok {
+			return layout.DefaultRel(name)
+		}
+		return value
+	}
+	clean := path.Clean(slashes)
+	for _, k := range []string{oldName(clean), fold(clean)} {
+		if to, ok := p.names[k]; ok {
+			return to
+		}
+	}
+	return paths.NewMedia(value)
+}
+
+func (p *placing) content(rel string, data []byte) []byte {
+	if fold(rel) == "kb7/.rewrite/root-layouts.txt" {
+		lines := strings.Split(string(data), "\n")
+		for i, line := range lines {
+			if n := strings.TrimSpace(line); strings.EqualFold(n, "settings.toml") {
+				lines[i] = strings.Replace(line, n, movedLayout, 1)
+			}
+		}
+		return []byte(strings.Join(lines, "\n"))
+	}
+	switch topOf(rel) {
+	case "games", "profiles", "kb7", "displaypad", "kept":
+		if isTOML(rel) {
+			return retarget(data, p.rename)
+		}
+	}
+	return data
+}
+
+func (p *placing) deleted() error {
+	groups := map[string][]oldFile{}
+	var ids []string
+	for _, f := range p.files {
+		if in, ok := strings.CutPrefix(f.to, paths.Deleted+"/"); ok {
+			id, _, _ := strings.Cut(in, "/")
+			if groups[id] == nil {
+				ids = append(ids, id)
+			}
+			groups[id] = append(groups[id], f)
+		}
+	}
+	slices.Sort(ids)
+	taken := map[string]bool{}
+	for _, id := range ids {
+		inner := func(f oldFile) string { return strings.TrimPrefix(f.to, paths.Deleted+"/"+id+"/") }
+		into := ""
+		for n := 1; into == ""; n++ {
+			at := paths.Deleted + "/" + id
+			if n > 1 {
+				at = fmt.Sprintf("%s-%d", at, n)
+			}
+			fits := !taken[fold(at)]
+			for _, f := range groups[id] {
+				free, same, err := p.look(at+"/"+inner(f), p.content(f.rel, f.data))
+				if err != nil {
+					return err
+				}
+				fits = fits && (free || same)
+			}
+			if fits {
+				into = at
+			}
+		}
+		taken[fold(into)] = true
+		for _, f := range groups[id] {
+			now := p.content(f.rel, f.data)
+			to := into + "/" + inner(f)
+			free, same, err := p.look(to, now)
+			if err != nil {
+				return err
+			}
+			order := id + "/0" + f.rel
+			if path.Dir(inner(f)) == paths.Profiles {
+				order = id + "/1" + f.rel
+			}
+			p.add(f, to, now, rankDeleted, order, free, !free && !same)
+		}
+	}
+	return nil
+}
+
+func deviceOrder(dir, name string) string {
+	if fold(name) == defaultsInfo {
+		return dir + "\x001" + name
+	}
+	return dir + "\x000" + name
+}
+
+func (p *placing) defaults() error {
+	dirs, sets := p.sets()
+	for _, dir := range dirs {
+		set := sets[dir]
+		info := infoOf(set)
+		var want []byte
+		if info != nil {
+			want = info.data
+		}
+		unfinished, same, err := p.look(dir+"/"+defaultsInfo, want)
+		if err != nil {
+			return err
+		}
+		other := !unfinished && (info == nil || !same)
+		from := path.Dir(set[0].rel)
+		for _, f := range p.strays[dir] {
+			p.add(f, "", nil, rankDevice, deviceOrder(from, path.Base(f.rel)), false, false)
+		}
+		for _, f := range set {
+			free, same, err := p.look(f.to, f.data)
+			if err != nil {
+				return err
+			}
+			put := free
+			switch {
+			case same || isKB7Marker(f.to):
+			case unfinished && info != nil:
+				put = true
+			case other:
+				put = false
+			}
+			p.add(f, f.to, f.data, rankDevice, deviceOrder(path.Dir(f.rel), path.Base(f.rel)), put, !put && !same)
+		}
+	}
+	return nil
+}
+
+func splitPad(data []byte) (settings, buttons []byte, ok bool) {
+	f, err := layout.DecodePadFile(data)
+	if err != nil || len(f.Buttons) == 0 {
+		return nil, nil, false
+	}
+	settings, err = (&layout.PadSettings{
+		Brightness: f.Brightness, LockPicture: f.LockPicture,
+		LockPictureZoom: f.LockPictureZoom, LockPictureX: f.LockPictureX, LockPictureY: f.LockPictureY,
+	}).Encode()
+	if err != nil {
+		return nil, nil, false
+	}
+	buttons, err = (&layout.PadFile{Buttons: f.Buttons}).Encode()
+	return settings, buttons, err == nil
+}
+
+func (p *placing) rest() error {
+	put := func(f oldFile, to string, now, raw []byte) error {
+		free, same, err := p.look(to, now)
+		if err != nil {
+			return err
+		}
+		rank, order := rankTOML, "0"+f.rel
+		switch {
+		case !isTOML(f.rel):
+			rank, order = rankDevice, deviceOrder(path.Dir(f.rel), path.Base(f.rel))
+		case to == paths.SettingsFile:
+			rank = rankSettings
+		case fold(to) == oldChoice:
+			rank = rankLast
+		case isEvidence(f.rel, f.data):
+			order = "1" + f.rel
+		}
+		p.add(f, to, now, rank, order, free, !free && !same).raw = raw
+		return nil
+	}
+	for _, f := range p.files {
+		if isMedia(f.to) || inDefaults(f.to) || strings.HasPrefix(f.to, "backup/") {
+			continue
+		}
+		now := p.content(f.rel, f.data)
+		if f.to == paths.DisplayPad.Settings() {
+			if settings, buttons, ok := splitPad(now); ok {
+				rawSettings, rawButtons, _ := splitPad(f.data)
+				if err := put(f, f.to, settings, rawSettings); err != nil {
+					return err
+				}
+				if err := put(f, paths.DisplayPad.Profiles()+"/settings.toml", buttons, rawButtons); err != nil {
+					return err
+				}
+				continue
+			}
+		}
+		if err := put(f, f.to, now, f.data); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (p *placing) ownProfiles() (bool, error) {
+	entries, err := os.ReadDir(p.c.w.abs(paths.Profiles))
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	twins := map[string][][]byte{}
+	for _, it := range p.items {
+		twins[fold(it.to)] = append(twins[fold(it.to)], it.new)
+	}
+	for rel, b := range p.c.copies {
+		if to, ok := newPlace(rel, b); ok && path.Dir(to) == paths.Profiles {
+			twins[fold(to)] = append(twins[fold(to)], p.content(rel, b))
+		}
+	}
+	for _, e := range entries {
+		rel := paths.Profiles + "/" + e.Name()
+		if e.IsDir() || !isTOML(rel) || p.from[fold(rel)] {
+			continue
+		}
+		data, err := os.ReadFile(p.c.w.abs(rel))
+		if err != nil {
+			return false, err
+		}
+		if !slices.ContainsFunc(twins[fold(rel)], func(b []byte) bool { return bytes.Equal(b, data) }) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (p *placing) load(files map[string][]byte) (refused, err error) {
+	_, err = layout.LoadWith(p.c.w.dir, files)
+	if err == nil {
+		_, err = layout.LoadPad(p.c.w.dir, files)
+	}
+	var pe *fs.PathError
+	if errors.As(err, &pe) && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	return err, nil
+}
+
+func (p *placing) fit() error {
+	own, err := p.ownProfiles()
+	if err != nil || !own {
+		return err
+	}
+	files := map[string][]byte{}
+	for _, f := range p.files {
+		switch fold(f.rel) {
+		case paths.SettingsFile:
+			files[paths.SettingsFile] = nil
+		case oldChoice:
+			files[paths.Profiles+"/"+path.Base(f.rel)] = nil
+		}
+	}
+	if refused, err := p.load(files); err != nil || refused != nil {
+		return err
+	}
+	var games, choice, others []*item
+	for _, it := range p.items {
+		switch {
+		case it.rank < rankTOML || strings.HasPrefix(it.to, layout.RewriteFolder+"/"):
+		case it.to == paths.SettingsFile:
+			choice = append(choice, it)
+		case path.Dir(it.to) == paths.Profiles:
+			games = append(games, it)
+		default:
+			others = append(others, it)
+		}
+	}
+	order := func(it *item) string {
+		if fold(it.to) == paths.DesktopFile {
+			return ""
+		}
+		return fold(it.to)
+	}
+	sort.SliceStable(games, func(i, j int) bool { return order(games[i]) < order(games[j]) })
+	out := map[string]bool{}
+	try := func(unit []*item, why error) (bool, error) {
+		with := map[string][]byte{}
+		for rel, b := range files {
+			with[rel] = b
+		}
+		some := false
+		for _, it := range unit {
+			if it.put {
+				with[it.to], some = it.raw, true
+			}
+		}
+		if why == nil && some {
+			refused, err := p.load(with)
+			if err != nil {
+				return false, err
+			}
+			why = refused
+		}
+		if why == nil {
+			files = with
+			return true, nil
+		}
+		for _, it := range unit {
+			if it.put {
+				it.put = false
+				delete(p.planned, fold(it.to))
+				p.c.logf("configuration folder: %s is not used, it does not fit beside the game profiles that are there: %v; it is in %s", it.from, why, p.c.into)
+			}
+		}
+		return false, nil
+	}
+	for _, g := range games {
+		unit := []*item{g}
+		name := fold(path.Base(g.to))
+		others = slices.DeleteFunc(others, func(it *item) bool {
+			mine := fold(it.to) == layout.KB7ProfilesFolder+"/"+name || fold(it.to) == layout.PadProfilesFolder+"/"+name
+			if mine {
+				unit = append(unit, it)
+			}
+			return mine
+		})
+		var why error
+		if g.lost {
+			why = fmt.Errorf("%s was there already", g.to)
+		}
+		ok, err := try(unit, why)
+		if err != nil {
+			return err
+		}
+		out[fold(g.to)] = !ok
+	}
+	for _, it := range choice {
+		var why error
+		if f, err := layout.DecodeProfilesFile(it.new); err == nil && out[fold(f.Default)] {
+			why = fmt.Errorf("%s is not used", f.Default)
+		}
+		if _, err := try([]*item{it}, why); err != nil {
+			return err
+		}
+	}
+	for _, it := range others {
+		if _, err := try([]*item{it}, nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (p *placing) finish() error {
+	c := p.c
+	targets, taken := map[string]bool{}, map[string]bool{}
+	for _, it := range p.items {
+		taken[it.from] = true
+		if it.put {
+			targets[fold(it.to)] = true
+		}
+		if it.lost {
+			c.logf("configuration folder: %s is not used, %s was there already", it.from, it.to)
+		}
+	}
+	sort.SliceStable(p.items, func(i, j int) bool {
+		a, b := p.items[i], p.items[j]
+		if a.rank != b.rank {
+			return a.rank < b.rank
+		}
+		return a.order < b.order
+	})
+	last := -1
+	for i, it := range p.items {
+		it.keep = it.keep || targets[fold(it.from)]
+		if !it.keep && isEvidence(it.from, it.old) {
+			last = i
+		}
+	}
+	if last >= 0 {
+		it := p.items[last]
+		p.items = append(slices.Delete(p.items, last, last+1), it)
+	}
+	for _, it := range p.items {
+		c.moves = append(c.moves, it.move)
+	}
+	var plain, telling []string
+	for _, link := range p.list.links {
+		used, tells := false, false
+		for _, m := range c.moves {
+			if strings.HasPrefix(m.from, link+"/") {
+				used = true
+				tells = tells || isEvidence(m.from, m.old)
+			}
+		}
+		switch {
+		case tells:
+			telling = append(telling, link)
+		case used:
+			plain = append(plain, link)
+		}
+	}
+	c.links = append(plain, telling...)
+	left, err := p.list.left(taken)
+	for _, rel := range left {
+		c.logf("configuration folder: %s stays where it is, Commander does not know it", rel)
+	}
+	return err
+}
