@@ -1,0 +1,857 @@
+{
+  "effects": [
+    {
+      "name": "breathing",
+      "help": "All LEDs fade between a dim level and full brightness; the color changes at each minimum.",
+      "needsKeys": false,
+      "settings": [
+        {
+          "name": "colors",
+          "kind": "colors",
+          "default": [
+            "#FFFFFF"
+          ],
+          "min": 0,
+          "max": 0,
+          "choices": [],
+          "required": false,
+          "help": "Colors used one per breath."
+        },
+        {
+          "name": "period",
+          "kind": "duration",
+          "default": "4s",
+          "min": 0.5,
+          "max": 60,
+          "choices": [],
+          "required": false,
+          "help": "Length of one breath."
+        },
+        {
+          "name": "low",
+          "kind": "number",
+          "default": 0.1,
+          "min": 0,
+          "max": 1,
+          "choices": [],
+          "required": false,
+          "help": "Brightness at the minimum, 0 to 1."
+        }
+      ]
+    },
+    {
+      "name": "fixed",
+      "help": "The listed keys in one color.",
+      "needsKeys": true,
+      "settings": [
+        {
+          "name": "color",
+          "kind": "color",
+          "default": null,
+          "min": 0,
+          "max": 0,
+          "choices": [],
+          "required": true,
+          "help": "The color."
+        }
+      ]
+    },
+    {
+      "name": "ripple",
+      "help": "A ring that spreads from every key you press and fades.",
+      "needsKeys": false,
+      "settings": [
+        {
+          "name": "color",
+          "kind": "color",
+          "default": null,
+          "min": 0,
+          "max": 0,
+          "choices": [],
+          "required": false,
+          "help": "Color of the rings; white when neither color nor colors is given."
+        },
+        {
+          "name": "colors",
+          "kind": "colors",
+          "default": null,
+          "min": 0,
+          "max": 0,
+          "choices": [],
+          "required": false,
+          "help": "Colors of the rings in turn, by press number. Not together with color."
+        },
+        {
+          "name": "mode",
+          "kind": "choice",
+          "default": "press",
+          "min": 0,
+          "max": 0,
+          "choices": [
+            "press",
+            "wave"
+          ],
+          "required": false,
+          "help": "press: one color per press; wave: the ring runs through colors as it spreads."
+        },
+        {
+          "name": "spread",
+          "kind": "number",
+          "default": 8,
+          "min": 2,
+          "max": 30,
+          "choices": [],
+          "required": false,
+          "help": "Wave mode: keys per full run through colors."
+        },
+        {
+          "name": "drift",
+          "kind": "number",
+          "default": 0,
+          "min": 0,
+          "max": 5,
+          "choices": [],
+          "required": false,
+          "help": "Wave mode: cycles per second the colors move through colors; the speed of a wave layer with the same colors keeps them in step."
+        },
+        {
+          "name": "speed",
+          "kind": "number",
+          "default": 12,
+          "min": 2,
+          "max": 60,
+          "choices": [],
+          "required": false,
+          "help": "Keys per second the ring spreads."
+        },
+        {
+          "name": "width",
+          "kind": "number",
+          "default": 1.5,
+          "min": 0.5,
+          "max": 6,
+          "choices": [],
+          "required": false,
+          "help": "Width of the ring in keys."
+        },
+        {
+          "name": "life",
+          "kind": "duration",
+          "default": "1.2s",
+          "min": 0.2,
+          "max": 5,
+          "choices": [],
+          "required": false,
+          "help": "How long a ring lasts."
+        }
+      ]
+    },
+    {
+      "name": "state",
+      "help": "Lights its keys while its status light is on.",
+      "needsKeys": true,
+      "settings": [
+        {
+          "name": "name",
+          "kind": "name",
+          "default": null,
+          "min": 0,
+          "max": 0,
+          "choices": [],
+          "required": true,
+          "help": "Name of the status light."
+        },
+        {
+          "name": "toggle",
+          "kind": "chord",
+          "default": null,
+          "min": 0,
+          "max": 0,
+          "choices": [],
+          "required": false,
+          "help": "Chord that flips the status light; without it only a screen button does."
+        },
+        {
+          "name": "hold",
+          "kind": "duration",
+          "default": null,
+          "min": 0.1,
+          "max": 3,
+          "choices": [],
+          "required": false,
+          "help": "How long the toggle key must be held; the status light flips when it is released. Without it the status light flips as the key goes down."
+        },
+        {
+          "name": "start",
+          "kind": "choice",
+          "default": "off",
+          "min": 0,
+          "max": 0,
+          "choices": [
+            "on",
+            "off"
+          ],
+          "required": false,
+          "help": "Value when the profile starts."
+        },
+        {
+          "name": "color",
+          "kind": "color",
+          "default": null,
+          "min": 0,
+          "max": 0,
+          "choices": [],
+          "required": true,
+          "help": "Color while on."
+        },
+        {
+          "name": "blink",
+          "kind": "number",
+          "default": 0,
+          "min": 0,
+          "max": 10,
+          "choices": [],
+          "required": false,
+          "help": "Blinks per second while on; 0 for steady."
+        }
+      ]
+    },
+    {
+      "name": "static",
+      "help": "Every LED in one color.",
+      "needsKeys": false,
+      "settings": [
+        {
+          "name": "color",
+          "kind": "color",
+          "default": null,
+          "min": 0,
+          "max": 0,
+          "choices": [],
+          "required": true,
+          "help": "The color."
+        }
+      ]
+    },
+    {
+      "name": "wave",
+      "help": "A color gradient that travels across the keyboard.",
+      "needsKeys": false,
+      "settings": [
+        {
+          "name": "colors",
+          "kind": "colors",
+          "default": null,
+          "min": 0,
+          "max": 0,
+          "choices": [],
+          "required": true,
+          "help": "At least two colors, blended in a cycle."
+        },
+        {
+          "name": "speed",
+          "kind": "number",
+          "default": 0.5,
+          "min": 0.05,
+          "max": 5,
+          "choices": [],
+          "required": false,
+          "help": "Cycles per second."
+        },
+        {
+          "name": "direction",
+          "kind": "choice",
+          "default": "right",
+          "min": 0,
+          "max": 0,
+          "choices": [
+            "right",
+            "left",
+            "up",
+            "down"
+          ],
+          "required": false,
+          "help": "Direction of travel."
+        },
+        {
+          "name": "length",
+          "kind": "number",
+          "default": 14,
+          "min": 2,
+          "max": 40,
+          "choices": [],
+          "required": false,
+          "help": "Key units per cycle."
+        }
+      ]
+    }
+  ],
+  "leds": [
+    {
+      "index": 0,
+      "x": 0,
+      "y": 0,
+      "name": "Escape"
+    },
+    {
+      "index": 1,
+      "x": 2,
+      "y": 0,
+      "name": "F1"
+    },
+    {
+      "index": 2,
+      "x": 3,
+      "y": 0,
+      "name": "F2"
+    },
+    {
+      "index": 3,
+      "x": 4,
+      "y": 0,
+      "name": "F3"
+    },
+    {
+      "index": 4,
+      "x": 5,
+      "y": 0,
+      "name": "F4"
+    },
+    {
+      "index": 5,
+      "x": 6.5,
+      "y": 0,
+      "name": "F5"
+    },
+    {
+      "index": 6,
+      "x": 7.5,
+      "y": 0,
+      "name": "F6"
+    },
+    {
+      "index": 7,
+      "x": 8.5,
+      "y": 0,
+      "name": "F7"
+    },
+    {
+      "index": 8,
+      "x": 9.5,
+      "y": 0,
+      "name": "F8"
+    },
+    {
+      "index": 9,
+      "x": 11,
+      "y": 0,
+      "name": "F9"
+    },
+    {
+      "index": 10,
+      "x": 12,
+      "y": 0,
+      "name": "F10"
+    },
+    {
+      "index": 11,
+      "x": 13,
+      "y": 0,
+      "name": "F11"
+    },
+    {
+      "index": 12,
+      "x": 14,
+      "y": 0,
+      "name": "F12"
+    },
+    {
+      "index": 14,
+      "x": 0,
+      "y": 1.5,
+      "name": "Grave"
+    },
+    {
+      "index": 15,
+      "x": 1,
+      "y": 1.5,
+      "name": "1"
+    },
+    {
+      "index": 16,
+      "x": 2,
+      "y": 1.5,
+      "name": "2"
+    },
+    {
+      "index": 17,
+      "x": 3,
+      "y": 1.5,
+      "name": "3"
+    },
+    {
+      "index": 18,
+      "x": 4,
+      "y": 1.5,
+      "name": "4"
+    },
+    {
+      "index": 19,
+      "x": 5,
+      "y": 1.5,
+      "name": "5"
+    },
+    {
+      "index": 20,
+      "x": 6,
+      "y": 1.5,
+      "name": "6"
+    },
+    {
+      "index": 21,
+      "x": 7,
+      "y": 1.5,
+      "name": "7"
+    },
+    {
+      "index": 22,
+      "x": 8,
+      "y": 1.5,
+      "name": "8"
+    },
+    {
+      "index": 23,
+      "x": 9,
+      "y": 1.5,
+      "name": "9"
+    },
+    {
+      "index": 24,
+      "x": 10,
+      "y": 1.5,
+      "name": "0"
+    },
+    {
+      "index": 25,
+      "x": 11,
+      "y": 1.5,
+      "name": "Minus"
+    },
+    {
+      "index": 26,
+      "x": 12,
+      "y": 1.5,
+      "name": "Equals"
+    },
+    {
+      "index": 27,
+      "x": 13.5,
+      "y": 1.5,
+      "name": "Backspace"
+    },
+    {
+      "index": 28,
+      "x": 0.25,
+      "y": 2.5,
+      "name": "Tab"
+    },
+    {
+      "index": 29,
+      "x": 1.5,
+      "y": 2.5,
+      "name": "Q"
+    },
+    {
+      "index": 30,
+      "x": 2.5,
+      "y": 2.5,
+      "name": "W"
+    },
+    {
+      "index": 31,
+      "x": 3.5,
+      "y": 2.5,
+      "name": "E"
+    },
+    {
+      "index": 32,
+      "x": 4.5,
+      "y": 2.5,
+      "name": "R"
+    },
+    {
+      "index": 33,
+      "x": 5.5,
+      "y": 2.5,
+      "name": "T"
+    },
+    {
+      "index": 34,
+      "x": 6.5,
+      "y": 2.5,
+      "name": "Y"
+    },
+    {
+      "index": 35,
+      "x": 7.5,
+      "y": 2.5,
+      "name": "U"
+    },
+    {
+      "index": 36,
+      "x": 8.5,
+      "y": 2.5,
+      "name": "I"
+    },
+    {
+      "index": 37,
+      "x": 9.5,
+      "y": 2.5,
+      "name": "O"
+    },
+    {
+      "index": 38,
+      "x": 10.5,
+      "y": 2.5,
+      "name": "P"
+    },
+    {
+      "index": 39,
+      "x": 11.5,
+      "y": 2.5,
+      "name": "LeftBracket"
+    },
+    {
+      "index": 40,
+      "x": 12.5,
+      "y": 2.5,
+      "name": "RightBracket"
+    },
+    {
+      "index": 41,
+      "x": 13.75,
+      "y": 2.5,
+      "name": "Backslash"
+    },
+    {
+      "index": 42,
+      "x": 0.375,
+      "y": 3.5,
+      "name": "CapsLock"
+    },
+    {
+      "index": 43,
+      "x": 1.75,
+      "y": 3.5,
+      "name": "A"
+    },
+    {
+      "index": 44,
+      "x": 2.75,
+      "y": 3.5,
+      "name": "S"
+    },
+    {
+      "index": 45,
+      "x": 3.75,
+      "y": 3.5,
+      "name": "D"
+    },
+    {
+      "index": 46,
+      "x": 4.75,
+      "y": 3.5,
+      "name": "F"
+    },
+    {
+      "index": 47,
+      "x": 5.75,
+      "y": 3.5,
+      "name": "G"
+    },
+    {
+      "index": 48,
+      "x": 6.75,
+      "y": 3.5,
+      "name": "H"
+    },
+    {
+      "index": 49,
+      "x": 7.75,
+      "y": 3.5,
+      "name": "J"
+    },
+    {
+      "index": 50,
+      "x": 8.75,
+      "y": 3.5,
+      "name": "K"
+    },
+    {
+      "index": 51,
+      "x": 9.75,
+      "y": 3.5,
+      "name": "L"
+    },
+    {
+      "index": 52,
+      "x": 10.75,
+      "y": 3.5,
+      "name": "Semicolon"
+    },
+    {
+      "index": 53,
+      "x": 11.75,
+      "y": 3.5,
+      "name": "Quote"
+    },
+    {
+      "index": 55,
+      "x": 13.375,
+      "y": 3.5,
+      "name": "Enter"
+    },
+    {
+      "index": 56,
+      "x": 0.625,
+      "y": 4.5,
+      "name": "LShift"
+    },
+    {
+      "index": 58,
+      "x": 2.25,
+      "y": 4.5,
+      "name": "Z"
+    },
+    {
+      "index": 59,
+      "x": 3.25,
+      "y": 4.5,
+      "name": "X"
+    },
+    {
+      "index": 60,
+      "x": 4.25,
+      "y": 4.5,
+      "name": "C"
+    },
+    {
+      "index": 61,
+      "x": 5.25,
+      "y": 4.5,
+      "name": "V"
+    },
+    {
+      "index": 62,
+      "x": 6.25,
+      "y": 4.5,
+      "name": "B"
+    },
+    {
+      "index": 63,
+      "x": 7.25,
+      "y": 4.5,
+      "name": "N"
+    },
+    {
+      "index": 64,
+      "x": 8.25,
+      "y": 4.5,
+      "name": "M"
+    },
+    {
+      "index": 65,
+      "x": 9.25,
+      "y": 4.5,
+      "name": "Comma"
+    },
+    {
+      "index": 66,
+      "x": 10.25,
+      "y": 4.5,
+      "name": "Period"
+    },
+    {
+      "index": 67,
+      "x": 11.25,
+      "y": 4.5,
+      "name": "Slash"
+    },
+    {
+      "index": 69,
+      "x": 13.125,
+      "y": 4.5,
+      "name": "RShift"
+    },
+    {
+      "index": 70,
+      "x": 17,
+      "y": 4.5,
+      "name": "Up"
+    },
+    {
+      "index": 71,
+      "x": 0.125,
+      "y": 5.5,
+      "name": "LCtrl"
+    },
+    {
+      "index": 72,
+      "x": 1.375,
+      "y": 5.5,
+      "name": "LWin"
+    },
+    {
+      "index": 73,
+      "x": 2.625,
+      "y": 5.5,
+      "name": "LAlt"
+    },
+    {
+      "index": 75,
+      "x": 6.375,
+      "y": 5.5,
+      "name": "Space"
+    },
+    {
+      "index": 78,
+      "x": 10.125,
+      "y": 5.5,
+      "name": "RAlt"
+    },
+    {
+      "index": 79,
+      "x": 11.375,
+      "y": 5.5,
+      "name": "Fn"
+    },
+    {
+      "index": 80,
+      "x": 12.625,
+      "y": 5.5,
+      "name": "Menu"
+    },
+    {
+      "index": 81,
+      "x": 13.875,
+      "y": 5.5,
+      "name": "RCtrl"
+    },
+    {
+      "index": 82,
+      "x": 16,
+      "y": 5.5,
+      "name": "Left"
+    },
+    {
+      "index": 83,
+      "x": 17,
+      "y": 5.5,
+      "name": "Down"
+    },
+    {
+      "index": 84,
+      "x": 18,
+      "y": 5.5,
+      "name": "Right"
+    },
+    {
+      "index": 85,
+      "x": 2.1,
+      "y": -1.5,
+      "name": "PrevTrack"
+    },
+    {
+      "index": 86,
+      "x": 3.1,
+      "y": -1.5,
+      "name": "NextTrack"
+    },
+    {
+      "index": 87,
+      "x": 6,
+      "y": -1.5,
+      "name": "GameMode"
+    },
+    {
+      "index": 88,
+      "x": 7.3,
+      "y": -1.5,
+      "name": "ProfileCycle"
+    },
+    {
+      "index": 89,
+      "x": 8.6,
+      "y": -1.5,
+      "name": "MicOff"
+    },
+    {
+      "index": 90,
+      "x": 9.9,
+      "y": -1.5,
+      "name": "RGBButton"
+    },
+    {
+      "index": 96,
+      "x": 1,
+      "y": 7.5,
+      "name": "Wrist1"
+    },
+    {
+      "index": 97,
+      "x": 2.4,
+      "y": 7.5,
+      "name": "Wrist2"
+    },
+    {
+      "index": 98,
+      "x": 3.8,
+      "y": 7.5,
+      "name": "Wrist3"
+    },
+    {
+      "index": 99,
+      "x": 5.199999999999999,
+      "y": 7.5,
+      "name": "Wrist4"
+    },
+    {
+      "index": 100,
+      "x": 6.6,
+      "y": 7.5,
+      "name": "Wrist5"
+    },
+    {
+      "index": 101,
+      "x": 8,
+      "y": 7.5,
+      "name": "Wrist6"
+    },
+    {
+      "index": 102,
+      "x": 9.399999999999999,
+      "y": 7.5,
+      "name": "Wrist7"
+    },
+    {
+      "index": 103,
+      "x": 10.799999999999999,
+      "y": 7.5,
+      "name": "Wrist8"
+    },
+    {
+      "index": 104,
+      "x": 12.2,
+      "y": 7.5,
+      "name": "Wrist9"
+    },
+    {
+      "index": 105,
+      "x": 13.6,
+      "y": 7.5,
+      "name": "Wrist10"
+    }
+  ],
+  "frameMs": 50,
+  "frames": 80
+}

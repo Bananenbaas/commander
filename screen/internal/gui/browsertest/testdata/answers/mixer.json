@@ -1,0 +1,9 @@
+{
+  "available": true,
+  "system": {"name": "Speakers", "level": 62, "muted": false},
+  "programs": [
+    {"name": "Space Trader", "level": 80, "muted": false, "active": true},
+    {"name": "Browser", "level": 30, "muted": true, "active": false},
+    {"name": "Player", "level": 45, "muted": false, "active": false}
+  ]
+}

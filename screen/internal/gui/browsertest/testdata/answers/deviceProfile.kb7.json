@@ -1,0 +1,20 @@
+{
+  "device": "kb7",
+  "profile": 0,
+  "name": "Desktop",
+  "version": "b1",
+  "buttons": [
+    {"page": 1, "position": 0, "title": "Lights", "titleX": null, "titleY": null, "titleSize": "", "font": "", "label": "", "color": "#00AAFF", "symbol": "", "picture": "", "pictureZoom": null, "pictureX": null, "pictureY": null, "steps": [{"keys": ["L"]}], "hold": false, "confirmMs": 0, "state": "", "plugin": "", "pluginValue": "", "pluginText": ""},
+    {"page": 1, "position": 1, "title": "Horn", "titleX": null, "titleY": null, "titleSize": "", "font": "", "label": "", "color": "#FF9A3D", "symbol": "", "picture": "", "pictureZoom": null, "pictureX": null, "pictureY": null, "steps": [{"keys": ["H"]}], "hold": true, "confirmMs": 0, "state": "", "plugin": "", "pluginValue": "", "pluginText": ""},
+    {"page": 1, "position": 2, "title": "Map", "titleX": null, "titleY": null, "titleSize": "", "font": "", "label": "", "color": "#7A3DFF", "symbol": "", "picture": "", "pictureZoom": null, "pictureX": null, "pictureY": null, "steps": [{"keys": ["M"]}, {"waitMs": 400}, {"keys": ["M"]}], "hold": false, "confirmMs": 0, "state": "", "plugin": "", "pluginValue": "", "pluginText": ""},
+    {"page": 1, "position": 3, "title": "Radio", "titleX": null, "titleY": null, "titleSize": "", "font": "", "label": "", "color": "#3DDC84", "symbol": "", "picture": "", "pictureZoom": null, "pictureX": null, "pictureY": null, "steps": [{"keys": ["LAlt", "R"]}], "hold": false, "confirmMs": 0, "state": "Radio", "plugin": "", "pluginValue": "", "pluginText": ""},
+    {"page": 1, "position": 4, "title": "Camera", "titleX": null, "titleY": null, "titleSize": "", "font": "", "label": "View", "color": "#00AAFF", "symbol": "", "picture": "", "pictureZoom": null, "pictureX": null, "pictureY": null, "steps": [{"keys": ["Tab"]}], "hold": false, "confirmMs": 0, "state": "", "plugin": "", "pluginValue": "", "pluginText": ""},
+    {"page": 1, "position": 5, "title": "Reset", "titleX": null, "titleY": null, "titleSize": "", "font": "", "label": "", "color": "#FF5C5C", "symbol": "", "picture": "", "pictureZoom": null, "pictureX": null, "pictureY": null, "steps": [{"keys": ["RAlt", "Y"]}], "hold": false, "confirmMs": 1500, "state": "", "plugin": "", "pluginValue": "", "pluginText": ""},
+    {"page": 1, "position": 6, "title": "Chat", "titleX": null, "titleY": null, "titleSize": "", "font": "", "label": "", "color": "", "symbol": "", "picture": "", "pictureZoom": null, "pictureX": null, "pictureY": null, "steps": [{"run": "C:\\Example\\Chat\\chat.exe", "args": ["--minimized"]}, {"open": "https://example.invalid/chat"}], "hold": false, "confirmMs": 0, "state": "", "plugin": "", "pluginValue": "", "pluginText": ""},
+    {"page": 2, "position": 0, "title": "Notes", "titleX": null, "titleY": null, "titleSize": "", "font": "", "label": "", "color": "#7A3DFF", "symbol": "", "picture": "", "pictureZoom": null, "pictureX": null, "pictureY": null, "steps": [{"open": "C:\\Example\\notes.txt"}], "hold": false, "confirmMs": 0, "state": "", "plugin": "", "pluginValue": "", "pluginText": ""},
+    {"page": 2, "position": 1, "title": "Record", "titleX": null, "titleY": null, "titleSize": "", "font": "", "label": "", "color": "", "symbol": "", "picture": "", "pictureZoom": null, "pictureX": null, "pictureY": null, "steps": [{"keys": ["LCtrl", "F9"]}], "hold": false, "confirmMs": 0, "state": "", "plugin": "", "pluginValue": "", "pluginText": ""}
+  ],
+  "states": ["Radio"],
+  "picturesUsed": 9,
+  "pictureSlots": 15
+}
