@@ -450,6 +450,43 @@ func TestAKrakenThatWentBeforeItWasOpenedIsNotForgotten(t *testing.T) {
 	}
 }
 
+func TestCAMThatStaysClosedIsAskedForAgainWhenTheNZXTPartEnds(t *testing.T) {
+	gone := func(c *cooled) {
+		c.press("1").then(key2{after: 3 * time.Second, do: func() { c.cs = c.cs[:1] }})
+	}
+	for name, tt := range map[string]struct {
+		kraken uint16
+		length int
+		setup  func(*cooled)
+	}{
+		"a Kraken Elite that went before it was opened":    {0x300c, 64, gone},
+		"a Kraken Elite V2 that went before it was opened": {0x3012, 512, gone},
+		"a list of devices that fails": {0, 0, func(c *cooled) {
+			list, fails := c.sys.List, false
+			c.sys.List = func() ([]device.HIDCollection, error) {
+				if fails {
+					return nil, errors.New("no list")
+				}
+				return list()
+			}
+			c.press("1").then(key2{after: 3 * time.Second, do: func() { fails = true }})
+		}},
+		"a cooler that appears while the test asks for CAM": {0, 0, func(c *cooled) {
+			c.press("1", "").press("n", "n", "n", "n")
+			c.then(key2{text: "x", after: 3 * time.Second, do: func() {
+				c.cs = append(c.cs, device.HIDCollection{Path: "the cooler", Vendor: nzxtVendor, Product: 0x3008})
+			}})
+		}},
+	} {
+		c := pumpBench(t, tt.kraken, tt.length, bothNZXT(t)[0])
+		tt.setup(c)
+		c.then(key2{after: time.Minute}).press("", "n", "")
+		if code := c.run(); code != 0 {
+			t.Errorf("%s: code %d", name, code)
+		}
+		wants(t, name, c.out.String(), textKrakenSilent+"\n\n"+textKrakenUrgent+"\n"+textNext+"\n\n"+textCAMNotYet+"\n"+textNext+"\n")
+	}
+}
 func bothNZXT(t *testing.T) []Device {
 	return []Device{deviceOf(t, 0x1e71, 0x2012), deviceOf(t, 0x1e71, 0x201f)}
 }

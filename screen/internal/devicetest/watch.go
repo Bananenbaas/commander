@@ -147,7 +147,7 @@ func (r *runner) notWatched(w *watching, err error) error {
 		text = w.of.Alarm
 	}
 	r.unwatch()
-	r.lost[w.of] = true
+	r.lost[w.of], r.needed[w.of] = true, true
 	r.say("")
 	r.both(text)
 	r.note("Cause: %s", r.outside(err.Error()))
@@ -330,7 +330,7 @@ func (r *runner) startAgain(w *Watch, wait bool) error {
 		runs = r.runs(w)
 		switch {
 		case before != r.lost[w]:
-			text = w.Urgent
+			text, needed = w.Urgent, true
 		case !needed || r.sys.Dry || runs:
 			return nil
 		case last:
