@@ -2,7 +2,7 @@ name: Release
 
 # A tag such as v0.1.0 or v0.1.0-beta.1 builds the executables, the Setup
 # and the portable zip, writes their SHA-256 checksums, submits them to
-# VirusTotal and publishes a GitHub release of eight files, with short
+# VirusTotal and publishes a GitHub release of seven files, with short
 # notes built from the "### Highlights" of that version in CHANGELOG.md.
 # A tag with a hyphen (v0.1.0-beta.1) becomes a pre-release.
 #
@@ -73,8 +73,6 @@ jobs:
             -o ../dist/commander-windows-amd64.exe ./cmd/commander
           GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="${ldflags}" \
             -o ../dist/commander-devicetest.exe ./cmd/devicetest
-          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="${ldflags}" \
-            -o ../dist/commander-writetest.exe ./cmd/writetest
           GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="${ldflags}" \
             -o ../dist/kb7screen-linux-amd64 ./cmd/kb7screen
           # The title fonts are built into the executables; their licenses
@@ -217,7 +215,7 @@ jobs:
         run: |
           version="${TAG#v}"
           sha256sum "Commander-Setup-${version}.exe" "Commander-Portable-${version}.zip" \
-            commander-windows-amd64.exe commander-devicetest.exe commander-writetest.exe \
+            commander-windows-amd64.exe commander-devicetest.exe \
             kb7screen-cli.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
@@ -262,5 +260,5 @@ jobs:
           gh release create "${TAG}" ${pre} --verify-tag \
             --title "${TAG}" --notes-file notes.md \
             "dist/Commander-Setup-${version}.exe" "dist/Commander-Portable-${version}.zip" \
-            dist/commander-windows-amd64.exe dist/commander-devicetest.exe dist/commander-writetest.exe \
+            dist/commander-windows-amd64.exe dist/commander-devicetest.exe \
             dist/kb7screen-cli.zip dist/LICENSES.zip dist/SHA256SUMS.txt

@@ -23,6 +23,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
   on the device's page say what is the case and what to do, for the KB7 also a
   Windows notification. Nothing is written to such a device.
 
+### Changed
+- Device test: after reading your devices, it can now change the colors of
+  some of them, one part at a time, and ask what you see. It does this for
+  lighting controllers of Gigabyte and ASRock motherboards, NZXT and Lian Li
+  controllers, the Razer Basilisk V3 and the Razer BlackWidow V4. It never
+  sends a command that saves colors on a device, or one that changes a fan or
+  a pump. Most of the color commands come from OpenRGB and OpenRazer, and we
+  haven't tried them on a real device ourselves yet.
+- Device test: a wireless Logitech mouse is shown by its own name once the
+  test has read it. Before, it was called "USB Receiver".
+
 ### Fixed
 - G703: another Logitech mouse on the same receiver no longer shows as a
   connected G703 in the sidebar.
@@ -44,6 +55,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   Ctrl+D, Ctrl+D and Ctrl+W. Before, they became one step, Ctrl+D+W.
 - Buttons, Record keys: Shift with a numpad key is now recorded as one step.
   A pause is now recorded too when you still hold a key of the step before it.
+
+### Removed
+- The write test, `commander-writetest.exe`. Its steps for the Elgato Stream
+  Deck XL are now part of the device test, `commander-devicetest.exe`.
 
 ## [0.3.0-beta.2] - 2026-12-24
 

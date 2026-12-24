@@ -24,7 +24,6 @@ Ready-built executables are on the
 | `Commander-Portable-<version>.zip` | Commander without an install: `commander.exe` with an empty `config` folder next to it |
 | `commander-windows-amd64.exe` | Commander, the system tray program (see below), as a bare exe; installed and portable Commanders update from this file |
 | `commander-devicetest.exe` | the device test, to help add a device |
-| `commander-writetest.exe` | the guided write test, for an Elgato Stream Deck XL |
 | `kb7screen-cli.zip` | the command line: `kb7screen-windows-amd64.exe` for Windows, `kb7screen-linux-amd64` for Linux (not yet run on a keyboard) and the license texts |
 | `LICENSES.zip` | the licenses: `LICENSE.txt` of the program, `OFL-BarlowCondensed.txt`, `OFL-Orbitron.txt`, `OFL-Rajdhani.txt` and `OFL-ShareTechMono.txt` of its built-in fonts, `THIRD-PARTY-NOTICES.txt` of the libraries built into the executables |
 | `SHA256SUMS.txt` | the SHA-256 of each file above except `LICENSES.zip` |

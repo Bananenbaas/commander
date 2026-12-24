@@ -1,9 +1,47 @@
 # The device test
 
-Status: approach, contents and texts approved on 2026-12-01.
-Built on 2026-12-02 (`screen/cmd/devicetest`), tested against fakes only;
-not yet run on a real device. `0x1004` function 0 is left out: neither
-libratbag nor Solaar sends it, so that it only reads is not established.
+Status: approach, contents and texts approved on 2026-12-01, built on
+2026-12-02. Since 2026-12-24 it is one program with the test that changes
+colors and the former [write test](write-test.md): see
+[One program](#one-program-2026-12-24), which goes before the parts below
+where they differ. The reads are in `screen/internal/deviceread`, tested
+against fakes only. `0x1004` function 0 is left out: neither libratbag nor
+Solaar sends it, so that it only reads is not established.
+
+## One program (2026-12-24)
+
+`commander-devicetest.exe` replaces the device test that only read and the
+write test. The file keeps its name, so existing links keep working. The
+program is `screen/cmd/devicetest`, the test itself
+`screen/internal/devicetest`.
+
+- **One run, one report.** The tester chooses devices from the list. Every
+  chosen device is read first, with the reads described below. Then the
+  devices with steps of their own get them, and at the end there is one
+  report and one page for a new issue.
+- **Steps that change colors**, one part at a time, with a question after
+  each part, for the devices of `devices.go`. What each may be sent, and what
+  is never sent, is in the device's own file.
+- **The Stream Deck XL** gets the six approved steps of the
+  [write test](write-test.md#first-device-elgato-stream-deck-xl-0fd9006c)
+  with the same commands and pictures. Different from the old program: a
+  command the Stream Deck doesn't take gets one more try and then the next
+  step, and only two of them in a row end the part.
+- **Nothing that stays.** No command that saves colors on a device, and none
+  that changes a fan or a pump. After each device the test says how the old
+  lighting comes back. For the X570 AORUS MASTER (`048d:8297`) that is RGB
+  Fusion or Commander: after its power was off, that board shows its own
+  orange and has forgotten the colors (seen on 2026-12-24). For `048d:5711`
+  the advice to switch off the power supply stays, not tested yet.
+- **Not tried by us.** Only the steps of the X570 AORUS MASTER were seen
+  working by us. The start of the test, the README and the site say that the
+  other commands come from public source and weren't tried on those devices.
+- **Names.** Windows calls every receiver of Logitech "USB Receiver". The
+  list says "Logitech receiver", because nothing is sent before the tester
+  chose. Once the reads gave the name of the one device behind it, the rest
+  of the test, the summary and the issue use that name.
+- **Texts**: `text.go`. They replace the tables of texts below.
+- **`-dry`** shows every step and packet without opening a device.
 
 ## Intent
 
@@ -128,9 +166,9 @@ the HID collections are listed on Windows.
 
 ## Razer devices (approved on 2026-12-02)
 
-Built on 2026-12-02 (`razer.go`, `razer_products.go` in
-`screen/cmd/devicetest`), tested against fakes only; not yet run on a real
-device.
+Built on 2026-12-02 (`razer.go`, `razer_products.go`, now in
+`screen/internal/deviceread`), tested against fakes only; not yet run on a
+real device.
 
 Razer has published no USB protocol; its Chroma SDK talks to Razer's own
 Windows service. OpenRazer (github.com/openrazer/openrazer, GPL-2.0-or-later)
@@ -224,6 +262,7 @@ The other texts above stay as they are.
 ### As built
 
 Built on 2026-12-03 in `screen/cmd/devicetest`, tested against fakes only.
+This window is gone since 2026-12-24.
 
 - The line after each device is `<label>: read.` or `<label>: ` followed by
   the no-answer text, for example
@@ -252,8 +291,8 @@ Built on 2026-12-03 in `screen/cmd/devicetest`, tested against fakes only.
 ## Stream Deck and Kraken reads (2026-12-03)
 
 Approved on 2026-12-03 with the texts below. Built the same day
-(`streamdeck.go`, `kraken.go` in `screen/cmd/devicetest`), tested against
-fakes only; not yet run on a real device.
+(`streamdeck.go`, `kraken.go`, now in `screen/internal/deviceread`), tested
+against fakes only; not yet run on a real device.
 
 ### Why
 
@@ -308,9 +347,12 @@ could select an action.
 
 ### Kraken with a screen (`1e71:3012` Elite V2, `1e71:300c` Elite 2023, `1e71:300e` Kraken 2023)
 
-A request is an output report of 64 bytes: the report id, the second byte
-of the request, then zeros. Its answer is an input report of 64 bytes whose
-id is one higher and whose second byte is the same. The Linux driver
+A request is an output report: the report id, the second byte of the
+request, then zeros up to the length Windows lists for the collection.
+Its answer is an input report whose id is one higher and whose second byte
+is the same. The first version asked for 64 bytes on every Kraken; on
+Windows the Elite V2 has output reports of 512 bytes (liquidctl issue 868,
+OpenRGB issue 5950), so it got nothing sent until 2026-12-24. The Linux driver
 handles all three products as one kind.
 
 | Request | Answer | What | Places in the answer |
@@ -320,7 +362,7 @@ handles all three products as one kind.
 | `30 01` | `31 01` | Screen | 24: brightness; 26: orientation in quarter turns. liquidctl sends it as a read; `30 02` is the write and is refused |
 
 - The requests go to the first collection with output and input reports of
-  64 bytes that lists the output report of one of the requests and the input
+  64 bytes or more that lists the output report of one of the requests and the input
   report of its answer. A request is sent only if Windows lists both for
   that collection, else it is written as not offered, and not sent.
 - Before each request the input reports that are queued are dropped
