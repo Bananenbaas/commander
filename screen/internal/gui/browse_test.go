@@ -89,8 +89,11 @@ func TestListsCutLongNames(t *testing.T) {
 func TestLightingPictureGivesHeight(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "lighting.js"), "\r\n", "\n")
 	for _, want := range []string{
-		`box.scrollHeight - box.clientHeight`,
 		`getPropertyValue("--lcanvas-min")`,
+		`if (place === fittedFor && (isDirty() || rec || ed.picking)) {`,
+		`var rooms = [room(true), room(false)];`,
+		`return n <= spare;`,
+		`ed.draft.light.layers.forEach(function (l, i) {`,
 		"          api.onDirtyChange(dirty);\n        }\n      }\n      fitStage();\n",
 		"      geom = null;\n      fitStage();\n",
 		`new window.ResizeObserver(fitStage).observe(dock);`,

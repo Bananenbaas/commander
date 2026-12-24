@@ -1081,7 +1081,7 @@
 
     add(dock, notSet, simpleBox, advBox, storedCard.node);
 
-    var adv = A.create({
+    var advHost = {
       el: el,
       keys: K,
       plugins: api.plugins,
@@ -1134,7 +1134,9 @@
         draw();
         paint();
       }
-    });
+    };
+    var adv = A.create(advHost);
+    var sizer = A.create(advHost);
     advBox.appendChild(adv.node);
 
     add(work, tools, stage, advReason, previewNote, wholeErr, storedErr, dock);
@@ -1532,6 +1534,7 @@
     var frameGen = 0;
     var geom = null;
     var drawnWidth = 0;
+    var fittedFor = "";
     // playingKey is the canonical payload whose frames play ("" for none);
     // framesWanted says frames were asked for while the tab was not shown.
     var playingKey = "";
@@ -1569,15 +1572,102 @@
       return true;
     }
 
-    function cutOff() {
-      return Array.prototype.reduce.call(dock.querySelectorAll(".lsec"), function (most, box) {
-        var scrolls = window.getComputedStyle(box).overflowY === "auto";
-        return scrolls ? Math.max(most, box.scrollHeight - box.clientHeight) : most;
+    function tallestCard(probe) {
+      return Array.prototype.reduce.call(probe.querySelectorAll(".lsec:not(.llist):not(.lstatelist)"), function (most, box) {
+        return Math.max(most, Math.ceil(box.getBoundingClientRect().height));
       }, 0);
     }
 
+    function cardHeights() {
+      var probe = el("div", "ldock");
+      probe.style.cssText = "position: fixed; visibility: hidden; width: " + dock.getBoundingClientRect().width + "px;";
+      dock.parentNode.appendChild(probe);
+      var heights = [];
+      function shown(box) {
+        var c = box.cloneNode(true);
+        c.hidden = false;
+        return c;
+      }
+      function measure(middle, own) {
+        probe.replaceChildren(shown(partsCard.node), shown(middle), own);
+        heights.push(tallestCard(probe));
+      }
+      var s = simple();
+      if (s) {
+        [["base", baseCtl], ["ripple", rippleCtl], ["highlight", hlCtl]].forEach(function (p) {
+          if (p[0] !== "base" && !s[p[0]]) {
+            return;
+          }
+          var own = shown(ownCard.node);
+          own.classList.toggle("lwide", p[0] !== "base");
+          own.replaceChildren(el("h3", "label-caps", ownTitle(p[0], s)), shown(p[1]));
+          if (p[0] === "base") {
+            measure(effectCard.node, own);
+          } else {
+            probe.replaceChildren(shown(partsCard.node), own);
+            heights.push(tallestCard(probe));
+          }
+        });
+        stRows.forEach(function (r, i) {
+          var own = shown(stateCard);
+          setText(own.querySelector("h3"), s.states[i].name);
+          own.lastChild.replaceChildren(r.node.cloneNode(true));
+          measure(statesCard.node, own);
+        });
+      } else {
+        probe.appendChild(sizer.node);
+        ed.draft.light.layers.forEach(function (l, i) {
+          sizer.select(i);
+          sizer.draw();
+          heights.push(tallestCard(probe));
+        });
+      }
+      probe.remove();
+      return heights;
+    }
+
+    function heightToGive(page, spare) {
+      if (!dock.classList.contains("lfill") || window.getComputedStyle(partsCard.node).overflowY !== "auto") {
+        return 0;
+      }
+      var scrolled = [page].concat(Array.prototype.slice.call(dock.querySelectorAll(".lsec, .llayers, .lstates"))).map(function (n) {
+        return [n, n.scrollTop];
+      });
+      var saving = page.querySelector(".savebar");
+      var was = !saving || saving.hidden;
+      function room(withBar) {
+        if (saving) {
+          saving.hidden = !withBar;
+        }
+        return Math.floor(dock.getBoundingClientRect().height) - (page.scrollHeight - page.clientHeight);
+      }
+      var rooms = [room(true), room(false)];
+      if (saving) {
+        saving.hidden = was;
+      }
+      var give = cardHeights().reduce(function (most, height) {
+        var lacks = rooms.map(function (r) {
+          return height - r;
+        }).filter(function (n) {
+          return n <= spare;
+        });
+        return lacks.length > 0 ? Math.max(most, lacks[0]) : most;
+      }, 0);
+      scrolled.forEach(function (s) {
+        if (s[0].scrollTop !== s[1]) {
+          s[0].scrollTop = s[1];
+        }
+      });
+      return give;
+    }
+
     function fitStage() {
-      if (!info || !canvas.isConnected) {
+      var page = canvas.isConnected ? node.closest(".main") : null;
+      if (!info || !ed.draft || !page || !canvas.clientWidth) {
+        return;
+      }
+      var place = [page.clientWidth, page.clientHeight, ed.gen, ed.situation, ed.draft.kind].join(" ");
+      if (place === fittedFor && (isDirty() || rec || ed.picking)) {
         return;
       }
       canvas.style.width = "";
@@ -1586,18 +1676,18 @@
       if (!full) {
         return;
       }
+      fittedFor = place;
       canvas.style.height = full.height + "px";
-      var need = cutOff();
-      if (need > 0) {
-        var page = node.closest(".main");
-        need += page ? page.scrollHeight - page.clientHeight : 0;
-        var least = Math.min(width, parseFloat(window.getComputedStyle(canvas).getPropertyValue("--lcanvas-min")) || width);
-        var room = full.height - boardGeometry(ledList(), least, 10).height;
-        if (room > 0) {
-          width = Math.max(least, width - Math.ceil((need + 1) * (width - least) / room));
-          canvas.style.width = width + "px";
-          canvas.style.height = boardGeometry(ledList(), width, 10).height + "px";
-        }
+      var least = Math.min(width, parseFloat(window.getComputedStyle(canvas).getPropertyValue("--lcanvas-min")) || width);
+      var give = heightToGive(page, full.height - boardGeometry(ledList(), least, 10).height);
+      var height = full.height;
+      while (width > least && height > full.height - give) {
+        width -= 1;
+        height = boardGeometry(ledList(), width, 10).height;
+      }
+      if (give > 0) {
+        canvas.style.width = width + "px";
+        canvas.style.height = height + "px";
       }
       if (width !== drawnWidth) {
         paint();
@@ -1890,6 +1980,11 @@
       })));
     }
 
+    function ownTitle(part, s) {
+      return part === "base" ? baseName(s.base) :
+        (part === "ripple" ? "Ripple when a key is pressed" : "Highlight keys");
+    }
+
     function drawSimple(s) {
       // The part shown beside the list is one that is on.
       if ((ed.part === "ripple" && !s.ripple) || (ed.part === "highlight" && !s.highlight) ||
@@ -1903,8 +1998,7 @@
       effectCard.node.hidden = part !== "base";
       ownCard.node.hidden = part === "states" || (part === "base" && !s.base);
       ownCard.node.classList.toggle("lwide", part !== "base");
-      setText(ownCard.head, part === "base" ? baseName(s.base) :
-        (part === "ripple" ? "Ripple when a key is pressed" : "Highlight keys"));
+      setText(ownCard.head, ownTitle(part, s));
       statesCard.node.hidden = part !== "states";
 
       cardBtns.forEach(function (c, i) {

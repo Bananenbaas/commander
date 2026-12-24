@@ -2353,8 +2353,9 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 /* The picture is as wide as the window's height allows: about ten keys
    high for nineteen wide, it leaves the dock its room at the usual
    height, and is never wider than a card of fields. Where a card of the
-   dock needs more height, the picture gives it, down to its smallest
-   width (lighting.js fitStage). */
+   dock needs more height, the picture gives it when its smallest width is
+   enough for that. It is measured over every part or layer, so selecting
+   or editing one leaves the picture as it is (lighting.js fitStage). */
 .lcanvas {
   --lcanvas-min: 420px;
   display: block;
@@ -2433,10 +2434,9 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .lsec-head > .bsmall.danger { margin: -4px 0; }
 
 /* At the usual size of the window the dock takes the rest of the height
-   and its cards are equally high; what does not fit a card, also with the
-   picture at its smallest, scrolls inside it. In a lower window the page
-   scrolls as a whole, and in a narrower one the cards of the selected part
-   stand under the list. */
+   and its cards are equally high; what does not fit a card scrolls inside
+   it. In a lower window the page scrolls as a whole, and in a narrower one
+   the cards of the selected part stand under the list. */
 @media (min-width: 1100px) and (min-height: 950px) {
   .ldock.lfill {
     flex: 1 1 0;
@@ -3238,6 +3238,7 @@ div.lpart-name { cursor: default; }
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  max-width: 100%;
   min-height: 34px;
 }
 
