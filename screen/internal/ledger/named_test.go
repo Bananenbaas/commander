@@ -10,8 +10,6 @@ import (
 	"testing"
 )
 
-// TestNamedSurvivesSave: the profiles whose names apply manages are saved
-// and loaded, and a ledger without them writes the file as before.
 func TestNamedSurvivesSave(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	l := &Ledger{}

@@ -53,7 +53,6 @@ func TestSharedOwnerChangesHash(t *testing.T) {
 	mustAssign(t, l, a, "h1", 1, true)
 	mustAssign(t, l, b, "h1", 1, false)
 	mustAssign(t, l, b, "h2", 2, true)
-	// a still owns slot 1 with h1.
 	mustAssign(t, l, a, "h1", 1, false)
 }
 
@@ -69,8 +68,6 @@ func TestMoveToExistingHashFreesOldSlot(t *testing.T) {
 	mustAssign(t, l, a, "h1", 1, true)
 	mustAssign(t, l, b, "h2", 2, true)
 	mustAssign(t, l, b, "h1", 1, false)
-	// Slot 2 is free but still holds h2: a new hash takes a slot whose
-	// content is unknown, and h2 comes back without an upload.
 	mustAssign(t, l, c, "h3", 3, true)
 	mustAssign(t, l, a, "h2", 2, false)
 }
@@ -82,7 +79,6 @@ func TestFreedSlotKeepsItsContent(t *testing.T) {
 	if _, ok := l.SlotOf(a); ok {
 		t.Fatal("released owner still has a slot")
 	}
-	// A button moved to another position finds its picture again.
 	mustAssign(t, l, b, "h1", 1, false)
 }
 
@@ -93,7 +89,6 @@ func TestFreeSlotWithKnownContentIsTakenLast(t *testing.T) {
 	}
 	l.Release(Owner{1, 1, 4})
 	mustAssign(t, l, Owner{2, 1, 0}, "new", 4, true)
-	// h4 is gone with the slot's new content.
 	if _, _, err := l.Assign(Owner{2, 1, 1}, "h4"); !errors.Is(err, ErrNoSlot) {
 		t.Fatalf("err = %v, want ErrNoSlot", err)
 	}
@@ -120,7 +115,6 @@ func TestNoSlot(t *testing.T) {
 	if !errors.Is(err, ErrNoSlot) {
 		t.Fatalf("err = %v, want ErrNoSlot", err)
 	}
-	// A failed assign leaves the ledger untouched.
 	mustAssign(t, l, Owner{1, 1, 1}, "h1", 1, false)
 }
 
@@ -134,8 +128,8 @@ func TestRelease(t *testing.T) {
 	if _, ok := l.SlotOf(b); ok {
 		t.Fatal("released owner still has a slot")
 	}
-	mustAssign(t, l, c, "h2", 2, true)  // a slot of unknown content first
-	mustAssign(t, l, a, "h1", 1, false) // the free slot kept its picture
+	mustAssign(t, l, c, "h2", 2, true)
+	mustAssign(t, l, a, "h1", 1, false)
 }
 
 func TestOriginals(t *testing.T) {
@@ -155,7 +149,7 @@ func TestOriginals(t *testing.T) {
 
 func TestForgetOriginal(t *testing.T) {
 	l := &Ledger{}
-	l.ForgetOriginal(a) // nothing recorded: nothing happens
+	l.ForgetOriginal(a)
 	first := Original{Entry: proto.Entry29{Key: 1}}
 	later := Original{Entry: proto.Entry29{Key: 2}}
 	l.RecordOriginal(a, first)
@@ -203,7 +197,7 @@ func TestForgetSlot(t *testing.T) {
 	mustAssign(t, l, b, "h1", 1, false)
 	mustAssign(t, l, c, "h2", 2, true)
 	l.ForgetSlot(1)
-	l.ForgetSlot(5) // a free slot: nothing happens
+	l.ForgetSlot(5)
 	mustAssign(t, l, a, "h1", 1, true)
 	mustAssign(t, l, b, "h1", 1, false)
 	mustAssign(t, l, c, "h2", 2, false)
@@ -221,7 +215,7 @@ func TestOwners(t *testing.T) {
 	mustAssign(t, l, Owner{2, 1, 0}, "h1", 1, false)
 	mustAssign(t, l, Owner{1, 1, 2}, "h2", 2, true)
 	mustAssign(t, l, Owner{1, 1, 4}, "h1", 1, false)
-	l.RecordOriginal(Owner{1, 1, 9}, Original{}) // an original alone is not an owner
+	l.RecordOriginal(Owner{1, 1, 9}, Original{})
 	want := []Owner{{1, 1, 2}, {1, 1, 4}, {1, 1, 7}}
 	got := l.Owners(1)
 	if fmt.Sprint(got) != fmt.Sprint(want) {
@@ -257,7 +251,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	mustAssign(t, m, a, "h1", 1, false)
 	mustAssign(t, m, b, "h1", 1, false)
 	mustAssign(t, m, c, "h2", 2, false)
-	mustAssign(t, m, Owner{4, 1, 0}, "h3", 3, false) // a free slot keeps its content
+	mustAssign(t, m, Owner{4, 1, 0}, "h3", 3, false)
 	if got, ok := m.Original(a); !ok || got != orig {
 		t.Fatalf("Original = %+v, %v", got, ok)
 	}
@@ -281,7 +275,6 @@ func TestLoadMissingAndCorrupt(t *testing.T) {
 }
 
 func TestLoadOlderFile(t *testing.T) {
-	// A file written before free slots kept their content.
 	path := filepath.Join(t.TempDir(), "state.json")
 	data := `{"slots":[{"slot":2,"hash":"h2","users":["p1/1/0"]}],"originals":[]}`
 	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
@@ -303,8 +296,6 @@ func TestBlockedSlotIsNeitherMatchedNorTaken(t *testing.T) {
 	l.Block(1)
 	l.Block(2)
 	l.Block(3)
-	// a leaves its blocked slot for a new one, and the free slot 2 is not
-	// matched either: a launcher kb7screen does not manage shows them.
 	mustAssign(t, l, a, "h1", 4, true)
 	mustAssign(t, l, c, "h2", 5, true)
 	if !l.Blocked(3) || l.Blocked(6) {
@@ -333,22 +324,18 @@ func TestPositions(t *testing.T) {
 	if n := l.Positions(); n != 2 {
 		t.Fatalf("two positions on two profiles: Positions = %d", n)
 	}
-	// Two positions that share a slot are two positions.
 	mustAssign(t, l, b, "h1", 1, false)
 	if n := l.Positions(); n != 3 {
 		t.Fatalf("three positions in two slots: Positions = %d", n)
 	}
 	l.Release(b)
 	l.Release(c)
-	// Slot 2 is free now and still holds h2: that is no position.
 	if n := l.Positions(); n != 1 {
 		t.Fatalf("after two releases: Positions = %d, want 1", n)
 	}
 	mustAssign(t, l, b, "h2", 2, false)
 }
 
-// released is a ledger with two positions on profile 0, one of which shares
-// its slot with a position on profile 2, and an original for each.
 func released(t *testing.T) (l *Ledger, p0a, p0b, p2 Owner) {
 	t.Helper()
 	p0a, p0b, p2 = Owner{0, 1, 3}, Owner{0, 2, 5}, Owner{2, 1, 0}
@@ -373,7 +360,6 @@ func TestReleaseProfile(t *testing.T) {
 			t.Errorf("the original of %v is still recorded", o)
 		}
 	}
-	// Profile 2 is untouched.
 	if got := l.Owners(2); len(got) != 1 || got[0] != p2 {
 		t.Errorf("Owners(2) = %v, want %v", got, p2)
 	}
@@ -383,7 +369,6 @@ func TestReleaseProfile(t *testing.T) {
 	if _, ok := l.Original(p2); !ok {
 		t.Errorf("the original of %v is gone", p2)
 	}
-	// The slots kept their content: the same pictures need no upload.
 	mustAssign(t, l, Owner{0, 1, 7}, "h2", 2, false)
 	mustAssign(t, l, Owner{0, 1, 8}, "h1", 1, false)
 }
@@ -415,7 +400,6 @@ func TestReleaseAll(t *testing.T) {
 	check("saved and loaded", m)
 	mustAssign(t, m, a, "h2", 2, false)
 
-	// An empty ledger has nothing to release.
 	var empty Ledger
 	empty.ReleaseAll()
 	empty.ReleaseProfile(3)
@@ -426,12 +410,10 @@ func TestUntouched(t *testing.T) {
 	if !l.Untouched() {
 		t.Fatal("an empty ledger is not Untouched")
 	}
-	// A position.
 	mustAssign(t, l, a, "h1", 1, true)
 	if l.Untouched() {
 		t.Error("a ledger with a position is Untouched")
 	}
-	// A free slot whose content is known: kb7screen put that picture there.
 	l.Release(a)
 	if l.Positions() != 0 || l.Untouched() {
 		t.Errorf("a ledger with a known slot content: Positions = %d, Untouched = %v", l.Positions(), l.Untouched())
@@ -440,7 +422,6 @@ func TestUntouched(t *testing.T) {
 	if !l.Untouched() {
 		t.Error("a ledger without positions, contents and originals is not Untouched")
 	}
-	// An original without a slot: the position was taken over once.
 	l.RecordOriginal(b, Original{Entry: proto.Entry29{Key: 0x46, Kind: 0x0c}})
 	if l.Untouched() {
 		t.Error("a ledger with an original is Untouched")
@@ -449,12 +430,10 @@ func TestUntouched(t *testing.T) {
 	if !l.Untouched() {
 		t.Error("a ledger whose last original was dropped is not Untouched")
 	}
-	// A position whose picture is not known is still a position.
 	mustAssign(t, l, c, "", 1, true)
 	if l.Untouched() {
 		t.Error("a ledger with a position of unknown content is Untouched")
 	}
-	// Keeping the keyboard as it is empties the ledger whole.
 	l, _, _, _ = released(t)
 	l.ReleaseAll()
 	l.Forget()
@@ -470,19 +449,18 @@ func TestUntouched(t *testing.T) {
 	}
 }
 
-// A clone answers Assign as the ledger would and leaves the ledger alone.
 func TestCloneSharesNothing(t *testing.T) {
 	l := &Ledger{}
 	mustAssign(t, l, a, "h1", 1, true)
 	mustAssign(t, l, b, "h2", 2, true)
-	l.Release(b) // slot 2 is free and still holds h2
+	l.Release(b)
 	l.RecordOriginal(a, Original{Type: proto.TypeEntry{Type: 3}})
 	l.Block(3)
 
 	k := l.Clone()
 	mustAssign(t, k, a, "h1", 1, false)
 	mustAssign(t, k, c, "h2", 2, false)
-	mustAssign(t, k, b, "h3", 4, true) // slot 3 is blocked in the clone too
+	mustAssign(t, k, b, "h3", 4, true)
 	k.ForgetOriginal(a)
 	k.Block(1)
 
