@@ -23,13 +23,11 @@ import (
 
 const testdata = "../g703/testdata"
 
-// measured is the fake mouse holding the measured sectors.
 func measured(t *testing.T) *hidpp.FakeMouse {
 	t.Helper()
 	return mousetest.Measured(t, testdata)
 }
 
-// file reads a file of the testdata.
 func file(t *testing.T, name string) []byte {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(testdata, name))
@@ -39,7 +37,6 @@ func file(t *testing.T, name string) []byte {
 	return b
 }
 
-// logs makes o keep its log lines and returns them.
 func logs(o *mouse.Owner) func() []string {
 	var mu sync.Mutex
 	var lines []string
@@ -55,13 +52,10 @@ func logs(o *mouse.Owner) func() []string {
 	}
 }
 
-// onboardIndex is the feature index of the onboard profiles on fm.
 func onboardIndex(fm *hidpp.FakeMouse) byte {
 	return byte(slices.Index(fm.Features, hidpp.FeatureOnboardProfiles) + 1)
 }
 
-// openWith makes o open fm on connections whose every request goes through
-// hook first.
 func openWith(o *mouse.Owner, fm *hidpp.FakeMouse, hook func(req []byte)) {
 	o.Open = func() (*hidpp.Device, error) {
 		tr := fm.Transport()
@@ -74,7 +68,6 @@ func openWith(o *mouse.Owner, fm *hidpp.FakeMouse, hook func(req []byte)) {
 	}
 }
 
-// allClosed fails when a connection to fm was left open.
 func allClosed(t *testing.T, fm *hidpp.FakeMouse) {
 	t.Helper()
 	for i, tr := range fm.Transports() {
@@ -84,8 +77,6 @@ func allClosed(t *testing.T, fm *hidpp.FakeMouse) {
 	}
 }
 
-// withSector returns sector with the bytes at off set and the check value
-// made right.
 func withSector(sector []byte, off int, b ...byte) []byte {
 	s := bytes.Clone(sector)
 	copy(s[off:], b)
@@ -167,8 +158,6 @@ func TestReadCarriesBatteryAndChoices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 4187 mV, not charging; 100 to 25600 DPI in steps of 50; 1, 2, 4
-	// and 8 ms: the answers of 2026-12-01.
 	if r.Battery != 100 {
 		t.Errorf("battery %d, want 100", r.Battery)
 	}
@@ -181,7 +170,6 @@ func TestReadCarriesBatteryAndChoices(t *testing.T) {
 	if !r.Readable {
 		t.Error("the profile is not read")
 	}
-	// The three come after the profile sector.
 	rs := fm.Requests()
 	lastSector := -1
 	for i, q := range rs {
@@ -284,7 +272,7 @@ func TestReadAnotherDevice(t *testing.T) {
 
 func TestReadAnotherDescription(t *testing.T) {
 	fm := measured(t)
-	fm.Description[1] = 0x05 // another profile format
+	fm.Description[1] = 0x05
 	r, err := mousetest.Owner(t, fm).Read()
 	if err != nil || r.Found {
 		t.Fatalf("found %v, %v", r.Found, err)
@@ -330,7 +318,7 @@ func TestReadFallsBackToTheFirstEnabledProfile(t *testing.T) {
 
 func TestReadWithoutAProfile(t *testing.T) {
 	fm := measured(t)
-	fm.Sectors[0] = withSector(fm.Sectors[0], 2, 0x00) // sector 1 disabled
+	fm.Sectors[0] = withSector(fm.Sectors[0], 2, 0x00)
 	r, err := mousetest.Owner(t, fm).Read()
 	if err != nil || !r.Found || r.Readable || r.Sector != 0 || r.Profile != nil {
 		t.Fatalf("%+v, %v", r, err)

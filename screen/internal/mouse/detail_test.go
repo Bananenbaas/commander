@@ -13,9 +13,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/mouse/mousetest"
 )
 
-// TestDetailedSave: at Detailed a save says the sector it wrote, that the
-// read back is the same, the select and the reload, each with its time; at
-// Normal none of it.
 func TestDetailedSave(t *testing.T) {
 	for _, level := range []string{appdata.LogNormal, appdata.LogDetailed} {
 		var lines []string

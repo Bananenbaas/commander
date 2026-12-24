@@ -15,8 +15,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/mouse/mousetest"
 )
 
-// saveMeasured saves the measured directory and sector 1 as the defaults
-// of o's folder.
 func saveMeasured(t *testing.T, o *mouse.Owner) {
 	t.Helper()
 	s := mouse.Snapshot{
@@ -28,7 +26,6 @@ func saveMeasured(t *testing.T, o *mouse.Owner) {
 	}
 }
 
-// scrollOnBack is sector 1 as our G703 holds it since 2026-11-30.
 func scrollOnBack(t *testing.T) []byte {
 	t.Helper()
 	p, err := g703.Parse(file(t, "sector-0001.bin"))
@@ -148,7 +145,7 @@ func TestRestoreLeavesTheDirectoryAlone(t *testing.T) {
 	fm := measured(t)
 	o := mousetest.Owner(t, fm)
 	saveMeasured(t, o)
-	fm.Sectors[0] = withSector(fm.Sectors[0], 6, 0x01) // sector 2 enabled
+	fm.Sectors[0] = withSector(fm.Sectors[0], 6, 0x01)
 	fm.Sectors[2] = bytes.Clone(fm.Sectors[1])
 	fm.Sectors[1] = scrollOnBack(t)
 	dir := bytes.Clone(fm.Sectors[0])

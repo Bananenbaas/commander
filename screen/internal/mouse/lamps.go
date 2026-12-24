@@ -8,27 +8,12 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 )
 
-// Lamps is what GiveLampsBack did.
 type Lamps struct {
-	Asked     bool // the mouse was found, in onboard mode, and was read
-	ControlTo bool // the mouse was put in control of its lamps
-	LampsOn   bool // the lamps were switched on
+	Asked     bool
+	ControlTo bool
+	LampsOn   bool
 }
 
-// GiveLampsBack puts the mouse in control of its own lamps again, after the
-// user switched the Logitech LampArray Service off. While that service ran
-// it took over switching the lamps on and off, and could leave them off
-// although the mouse was moved (measured on 2026-12-04, see
-// docs/design/g703-lighting.md).
-//
-// Nothing is sent unless the mouse is found, in onboard mode and G HUB does
-// not run. Then who is in control and the lamp power mode are read; only a
-// control that is not the mouse's is set to the mouse (01 00 06), and only
-// lamps that are off are switched on (01 01). Values that are right already
-// are left as they are.
-//
-// A failure is logged and nothing more: the service was switched off all
-// the same.
 func (o *Owner) GiveLampsBack() Lamps {
 	o.mu.Lock()
 	defer o.mu.Unlock()

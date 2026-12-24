@@ -10,16 +10,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 )
 
-// reload makes the mouse load its profile again after a select: the
-// onboard mode to host and straight back (hidpp.ReloadProfile). G HUB
-// sets the same two modes, but apart. After a profile write and a select
-// our G703 shows LED entries 0 and 1 on each other's lamps until it has
-// rested about a minute and is touched; this puts them right at once
-// (measured on 2026-12-04). It is called only after a save or a restore
-// has read the mode as onboard, and the mouse never stays in host mode.
-//
-// A failure is logged and nothing more: what was saved is in the mouse.
-// When the mouse may be left in host mode the log line says so.
 func (o *Owner) reload(d *hidpp.Device) {
 	start := time.Now()
 	err := d.ReloadProfile()

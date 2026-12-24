@@ -10,8 +10,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/mouse/mousetest"
 )
 
-// lampRequests returns the parameters of the requests to functions 5 and 8
-// of the RGB effects, in order, each with its function in front.
 func lampRequests(fm *hidpp.FakeMouse) [][4]byte {
 	var out [][4]byte
 	for _, r := range fm.Requests() {
@@ -22,8 +20,6 @@ func lampRequests(fm *hidpp.FakeMouse) [][4]byte {
 	return out
 }
 
-// underTheService is the measured mouse as it read while the Logitech
-// LampArray Service ran: the service in control, the lamps off.
 func underTheService(t *testing.T) *hidpp.FakeMouse {
 	t.Helper()
 	fm := measured(t)
@@ -31,8 +27,6 @@ func underTheService(t *testing.T) *hidpp.FakeMouse {
 	return fm
 }
 
-// After the service is switched off, the mouse is put in control and the
-// lamps are switched on: two gets, then the two sets, and nothing else.
 func TestGiveLampsBack(t *testing.T) {
 	fm := underTheService(t)
 	o := mousetest.Owner(t, fm)
@@ -68,9 +62,8 @@ func TestGiveLampsBack(t *testing.T) {
 	allClosed(t, fm)
 }
 
-// Values that are right already are read and left as they are.
 func TestGiveLampsBackSendsNothingWhenRight(t *testing.T) {
-	fm := measured(t) // the mouse in control, the lamps active
+	fm := measured(t)
 	o := mousetest.Owner(t, fm)
 	got := o.GiveLampsBack()
 	if want := (mouse.Lamps{Asked: true}); got != want {
@@ -87,9 +80,7 @@ func TestGiveLampsBackSendsNothingWhenRight(t *testing.T) {
 	onlyAllowed(t, fm)
 }
 
-// Each value is put right on its own.
 func TestGiveLampsBackOneValueAtATime(t *testing.T) {
-	// Idle lamps are not off: the mouse lights them itself when moved.
 	for name, c := range map[string]struct {
 		control, power byte
 		want           mouse.Lamps
@@ -119,7 +110,6 @@ func TestGiveLampsBackOneValueAtATime(t *testing.T) {
 	}
 }
 
-// Nothing reaches the lamps while the mouse is not in onboard mode.
 func TestGiveLampsBackNotInHostMode(t *testing.T) {
 	fm := underTheService(t)
 	fm.Mode = hidpp.ModeHost
@@ -139,8 +129,6 @@ func TestGiveLampsBackNotInHostMode(t *testing.T) {
 	}
 }
 
-// While G HUB runs, or when that cannot be known, the mouse is not even
-// opened.
 func TestGiveLampsBackNotUnderGHub(t *testing.T) {
 	for name, running := range map[string]func([]string) (map[string]bool, error){
 		"G HUB runs": func(names []string) (map[string]bool, error) {
@@ -164,7 +152,6 @@ func TestGiveLampsBackNotUnderGHub(t *testing.T) {
 	}
 }
 
-// A mouse that is not there gets nothing, and that is no failure.
 func TestGiveLampsBackWithoutTheMouse(t *testing.T) {
 	fm := underTheService(t)
 	fm.Off = true
@@ -181,11 +168,9 @@ func TestGiveLampsBackWithoutTheMouse(t *testing.T) {
 	}
 }
 
-// A set the mouse refuses is logged; the other one is still sent.
 func TestGiveLampsBackLogsAFailure(t *testing.T) {
 	fm := underTheService(t)
 	o := mousetest.Owner(t, fm)
-	// Count the requests of a run that works, to find the set of function 5.
 	o.GiveLampsBack()
 	at := -1
 	for i, r := range fm.Requests() {

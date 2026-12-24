@@ -10,37 +10,25 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/g703"
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
+	"github.com/Bananenbaas/commander/screen/internal/mouse"
 	"github.com/Bananenbaas/commander/screen/internal/mouse/mousetest"
 )
 
-// allowed lists every request the owner of the mouse may send: the feature
-// id and its functions. Root is feature id 0000. The feature set (0001) is
-// only for the measuring tool.
 var allowed = map[uint16][]byte{
 	0x0000:                       {0, 1},
 	hidpp.FeatureName:            {0, 1},
-	hidpp.FeatureOnboardProfiles: {0, 1, 2, 3, 4, 5, 6, 7, 8}, // 1 only as the reload after a select: 02, then 01
+	hidpp.FeatureOnboardProfiles: {0, 1, 2, 3, 4, 5, 6, 7, 8},
 	hidpp.FeatureBatteryVoltage:  {0},
 	hidpp.FeatureAdjustableDPI:   {0, 1},
 	hidpp.FeatureReportRate:      {0},
-	// Who is in control of the lamps (5) and their power mode (8), only
-	// as GiveLampsBack sends them: the get 00, and the sets 01 00 06 and
-	// 01 01. No info read and no zone effect.
-	hidpp.FeatureRGBEffects: {5, 8},
+	hidpp.FeatureRGBEffects:      {5, 8},
 }
 
-// lampParams lists the parameters functions 5 and 8 of the RGB effects may
-// carry, byte for byte.
 var lampParams = map[byte][][16]byte{
 	5: {{0x00}, {0x01, 0x00, 0x06}},
 	8: {{0x00}, {0x01, 0x01}},
 }
 
-// onlyAllowed fails for a request to fm outside the allow-list, a write
-// that starts at sector 0000, a request to the lamps with other bytes than
-// lampParams, and a request that sets the onboard mode in
-// another way than the reload: host mode right after a select and onboard
-// mode right after that, with the mouse in onboard mode at the end.
 func onlyAllowed(t *testing.T, fm *hidpp.FakeMouse) {
 	t.Helper()
 	rs := fm.Requests()
@@ -106,8 +94,6 @@ func TestOwnerSendsOnlyKnownRequests(t *testing.T) {
 	if got, err := o.RestoreDefaults(); err != nil || len(got.Written) != 1 {
 		t.Fatalf("RestoreDefaults: %+v, %v", got, err)
 	}
-	// As the mouse read while the Logitech LampArray Service ran, so both
-	// sets are sent.
 	fm.LampControl, fm.LampPower = hidpp.LampControlService, hidpp.LampPowerOff
 	if got := o.GiveLampsBack(); !got.ControlTo || !got.LampsOn {
 		t.Fatalf("GiveLampsBack: %+v", got)
@@ -116,13 +102,10 @@ func TestOwnerSendsOnlyKnownRequests(t *testing.T) {
 	allClosed(t, fm)
 }
 
-// A change of the idle times alters bytes 28 to 31 and the check value of
-// the profile sector and nothing else, through the save path of every
-// other setting: one write, the read back, the select and the reload.
 func TestIdleTimesChangeOnlyTheirBytes(t *testing.T) {
 	for _, c := range []struct {
 		idle g703.Idle
-		want []byte // bytes 28 to 31
+		want []byte
 	}{
 		{g703.Idle{DimAfter: 60, OffAfter: 120}, []byte{0x3c, 0x00, 0x78, 0x00}},
 		{g703.Idle{DimAfter: 120, OffAfter: 240}, []byte{0x78, 0x00, 0xf0, 0x00}},
@@ -151,8 +134,6 @@ func TestIdleTimesChangeOnlyTheirBytes(t *testing.T) {
 		if got := out.Reading.Profile.Idle(); got != c.idle {
 			t.Errorf("read back %+v, want %+v", got, c.idle)
 		}
-		// One sector write: the start, sixteen data calls, the end, then
-		// the select and the two requests of the reload.
 		if n := count(fm.Requests(), fnStart); n != 1 {
 			t.Errorf("%+v: %d sector writes, want 1", c.idle, n)
 		}
@@ -161,7 +142,6 @@ func TestIdleTimesChangeOnlyTheirBytes(t *testing.T) {
 	}
 }
 
-// The lighting and the idle times of one save go to the mouse in one write.
 func TestIdleTimesAndLightingAreOneWrite(t *testing.T) {
 	fm := measured(t)
 	o := mousetest.Owner(t, fm)
@@ -185,9 +165,6 @@ func TestIdleTimesAndLightingAreOneWrite(t *testing.T) {
 	onlyAllowed(t, fm)
 }
 
-// An idle time that is not 60, 120, 300 or 600 s and not the one the mouse
-// holds is refused before any write, also when the rest of the edit is
-// fine. The times as read, 240 s included, write nothing.
 func TestIdleTimesRefusedBeforeAnyWrite(t *testing.T) {
 	fm := measured(t)
 	o := mousetest.Owner(t, fm)
@@ -233,8 +210,6 @@ func TestReadingSendsNoWrite(t *testing.T) {
 		t.Fatalf("Check, Read and ImportDefaults sent %d writes", len(w))
 	}
 	onlyAllowed(t, fm)
-	// Read made the three reads of the battery, the DPI choices and the
-	// report rates.
 	for _, want := range []hidpp.Request{
 		{Feature: hidpp.FeatureBatteryVoltage, Function: 0},
 		{Feature: hidpp.FeatureAdjustableDPI, Function: 0},
@@ -246,5 +221,29 @@ func TestReadingSendsNoWrite(t *testing.T) {
 		}) {
 			t.Errorf("no request to feature %04x function %d", want.Feature, want.Function)
 		}
+	}
+}
+
+func TestWithoutAListOfProcessesNothingIsWritten(t *testing.T) {
+	fm := measured(t)
+	o := mousetest.Owner(t, fm)
+	e := readEdit(t, o)
+	e.Buttons[g703.ButtonBack] = scrollLock
+	o.Running = nil
+	asked := len(fm.Requests())
+	if out, err := o.Save(e); !errors.Is(err, mouse.ErrGHub) || out.Written {
+		t.Errorf("Save: %+v, %v, want ErrGHub", out, err)
+	}
+	if _, err := o.RestoreDefaults(); !errors.Is(err, mouse.ErrGHub) {
+		t.Errorf("RestoreDefaults: %v, want ErrGHub", err)
+	}
+	if _, err := o.Battery(); !errors.Is(err, mouse.ErrGHub) {
+		t.Errorf("Battery: %v, want ErrGHub", err)
+	}
+	if got := o.GiveLampsBack(); got.Asked {
+		t.Errorf("GiveLampsBack: %+v", got)
+	}
+	if n := len(fm.Requests()) - asked; n != 0 {
+		t.Errorf("%d requests, want none", n)
 	}
 }

@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Package mousetest helps the tests of the mouse and of what is built on
-// it. Only tests import it.
 package mousetest
 
 import (
@@ -13,9 +11,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
 )
 
-// Measured is a fake mouse holding the sectors of testdata (the folder
-// internal/g703/testdata): 0000, 0001 and 0101. Its battery, DPI list and
-// report rates answer as measured on 2026-12-01, as every hidpp.FakeMouse.
 func Measured(t testing.TB, testdata string) *hidpp.FakeMouse {
 	t.Helper()
 	fm := hidpp.NewFakeMouse()
@@ -33,8 +28,6 @@ func Measured(t testing.TB, testdata string) *hidpp.FakeMouse {
 	return fm
 }
 
-// Owner is an Owner over fm, with a temporary folder and no process
-// running. Its version is "test" and it logs to t.
 func Owner(t testing.TB, fm *hidpp.FakeMouse) *mouse.Owner {
 	t.Helper()
 	return &mouse.Owner{

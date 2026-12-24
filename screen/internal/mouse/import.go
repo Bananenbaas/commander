@@ -10,21 +10,12 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/g703"
 )
 
-// The bytes of a profile sector a file kept from before a write may differ
-// in from what the mouse holds now: the button bindings and the check
-// value.
 const (
 	bindingsFrom = 32
-	bindingsTo   = 96 // sixteen bindings of four bytes
+	bindingsTo   = 96
 	crcFrom      = g703.SectorSize - 2
 )
 
-// ImportDefaults makes sector, a file kept from before a write, the mouse
-// defaults of the folder. It only reads the mouse. number 0 is the profile
-// sector Read would show; it must be an enabled profile, and the file may
-// differ from what the mouse holds there only in the button bindings and
-// the check value. The other enabled sectors and the directory are saved
-// as read. It returns the sector the file was saved as.
 func (o *Owner) ImportDefaults(sector []byte, number uint16, taken time.Time) (uint16, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()

@@ -16,7 +16,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 )
 
-// testSector reads a sector of the measured test data.
 func testSector(t *testing.T, name string) []byte {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("..", "g703", "testdata", name))
@@ -193,10 +192,6 @@ func TestDefaultsTomlComesLast(t *testing.T) {
 	}
 }
 
-// TestSaveDefaultsSaysAFileCannotBeWritten: a file of the mouse defaults
-// that cannot be written is ErrDefaultsNotSaved, wrapping the file's error;
-// a snapshot refused before anything is written, and defaults.toml of
-// another writer that was first, are not.
 func TestSaveDefaultsSaysAFileCannotBeWritten(t *testing.T) {
 	full := errors.New("the disk is full")
 	oldPut, oldInfo := putFile, putInfo
@@ -239,9 +234,6 @@ func TestSaveDefaultsSaysAFileCannotBeWritten(t *testing.T) {
 	}
 }
 
-// TestLoadDefaultsSaysTheyCannotBeRead: saved mouse defaults that are
-// damaged or cannot be read are ErrDefaultsUnreadable; none at all stays
-// ErrNoDefaults.
 func TestLoadDefaultsSaysTheyCannotBeRead(t *testing.T) {
 	for name, damage := range map[string]func(dir string) error{
 		"a short sector file": func(dir string) error {
@@ -281,9 +273,6 @@ func TestLoadDefaultsSaysTheyCannotBeRead(t *testing.T) {
 	}
 }
 
-// TestSaveSaysTheDefaultsCouldNotBeStored: a first save whose mouse
-// defaults cannot be written is ErrDefaultsNotSaved and writes nothing to
-// the mouse.
 func TestSaveSaysTheDefaultsCouldNotBeStored(t *testing.T) {
 	fm := hidpp.NewFakeMouse()
 	for sector, name := range map[uint16]string{0x0000: "sector-0000.bin", 0x0001: "sector-0001.bin", 0x0101: "sector-0101.bin"} {
@@ -323,7 +312,6 @@ func TestDefaultsTomlIsCreatedExclusively(t *testing.T) {
 	if err := os.MkdirAll(DefaultsDir(dir), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// Another writer finishes between the check and the end of this one.
 	oldPut := putFile
 	t.Cleanup(func() { putFile = oldPut })
 	putFile = func(d, name string, data []byte) error {
