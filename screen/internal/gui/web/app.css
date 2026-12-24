@@ -2390,6 +2390,8 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
   gap: var(--card-gap);
 }
 
+.ldock.leven { align-items: stretch; }
+
 .lsimple { display: contents; }
 
 .lsec {

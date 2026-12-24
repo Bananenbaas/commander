@@ -8,7 +8,7 @@ import (
 )
 
 func TestLightPartsAreShared(t *testing.T) {
-	for _, name := range []string{"mouse.js"} {
+	for _, name := range []string{"mouse.js", "motherboard.js"} {
 		js := page(t, name)
 		if !strings.Contains(js, "window.CommanderLightParts.create(el)") {
 			t.Errorf("%s does not use the shared parts of a Lighting tab", name)
@@ -38,7 +38,7 @@ func TestDevicePagesShareTheirNotices(t *testing.T) {
 			t.Errorf("app.js has %s %d times, want 1", want, n)
 		}
 	}
-	for _, name := range []string{"displaypad.js"} {
+	for _, name := range []string{"displaypad.js", "motherboard.js"} {
 		js := page(t, name)
 		for _, want := range []string{"api.savedLater(DEVICE)", "api.notConnected(DEVICE)", "api.folderBanner("} {
 			if !strings.Contains(js, want) {
