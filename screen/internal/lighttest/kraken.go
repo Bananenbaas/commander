@@ -4,6 +4,7 @@ package lighttest
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
@@ -26,11 +27,19 @@ var krakenWatch = &Watch{
 		krakenDevice(textKrakenElite, 0x300c, nzxtPacket),
 		krakenDevice(textKrakenEliteV2, 0x3012, 512),
 	},
+	Unread: func(c device.HIDCollection) bool {
+		return c.Vendor == nzxtVendor && slices.Contains(krakensNotRead, c.Product)
+	},
 	Judge:  krakenJudge,
 	Silent: textKrakenSilent,
 	Alarm:  textKrakenAlarm,
 	Again:  textKrakenAgain,
+	IfUsed: textCAMIfUsed,
+	NotYet: textCAMNotYet,
+	Later:  textCAMLater,
 }
+
+var krakensNotRead = []uint16{0x170e, 0x1715, 0x2007, 0x2014, 0x3008, 0x300e, 0x3014}
 
 func krakenDevice(name string, product uint16, length int) Device {
 	d := Device{

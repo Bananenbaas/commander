@@ -21,6 +21,18 @@ const (
 	lianLiVersion       = "v1.8"
 )
 
+var (
+	lianLiPrograms = []Program{{Name: "L-Connect", Prefixes: []string{"l-connect", "lconnect"}, Hint: textLConnect}}
+
+	lianLiWatch = &Watch{
+		Programs: lianLiPrograms,
+		Again:    textLConnectAgain,
+		IfUsed:   textLConnectIfUsed,
+		NotYet:   textLConnectNotYet,
+		Later:    textLConnectLater,
+	}
+)
+
 func lianLiDevices() []Device {
 	d := Device{
 		Name: textUNIFAN, Vendor: 0x0cf2, Product: 0xa100,
@@ -31,8 +43,9 @@ func lianLiDevices() []Device {
 			return strings.TrimSpace(name[strings.LastIndexByte(name, '-')+1:]) == lianLiVersion
 		},
 		OtherName: textOtherHub,
-		Programs:  []Program{{Name: "L-Connect", Prefixes: []string{"l-connect", "lconnect"}, Hint: textLConnect}},
+		Programs:  lianLiPrograms,
 		WayBack:   textLianLiBack,
+		Watch:     lianLiWatch,
 		Never:     lianLiNever(),
 		Example: device.HIDCollection{
 			Vendor: 0x0cf2, Product: 0xa100, Name: "LianLi-UNI FAN-SL-" + lianLiVersion, Interface: 1, Number: -1, UsagePage: 0xff72, Usage: 0xa1, OutputLen: 353,

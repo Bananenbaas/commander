@@ -79,7 +79,9 @@ func it5711() Device {
 	}
 	d.Zones = []Zone{{Name: textEveryZone, NoQuestion: true, Shows: []Show{all(Red, 0xff), all(Off, 0)}}}
 	for n := range it5711Zones {
-		d.Zones = append(d.Zones, gigabyteZone(fmt.Sprintf(textZoneNumber, n+1), n, it5711Bright))
+		z := gigabyteZone(fmt.Sprintf(textZoneNumber, n+1), n, it5711Bright)
+		z.Where = true
+		d.Zones = append(d.Zones, z)
 	}
 	return d
 }

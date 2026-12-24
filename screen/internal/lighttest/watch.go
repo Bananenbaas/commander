@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"slices"
 	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
 const (
@@ -22,10 +24,14 @@ var (
 type Watch struct {
 	Programs []Program
 	Devices  []Device
+	Unread   func(device.HIDCollection) bool
 	Judge    func(first, now []byte) error
 	Silent   string
 	Alarm    string
 	Again    string
+	IfUsed   string
+	NotYet   string
+	Later    string
 }
 
 type watching struct {
@@ -68,6 +74,7 @@ func (r *runner) watch(w *Watch) {
 	if w != nil {
 		r.watching = &watching{of: w, first: map[string][]byte{}}
 		r.owed = w
+		r.still = slices.DeleteFunc(r.still, func(s *Watch) bool { return s == w })
 	}
 }
 
@@ -88,7 +95,7 @@ func (r *runner) release(w *watching) {
 }
 
 func (r *runner) watchWait() time.Duration {
-	if r.watching == nil {
+	if r.watching == nil || len(r.watching.of.Devices) == 0 {
 		return 0
 	}
 	return max(r.watching.last.Add(watchEvery).Sub(r.sys.Now()), time.Millisecond)
@@ -96,7 +103,7 @@ func (r *runner) watchWait() time.Duration {
 
 func (r *runner) checkWatched() error {
 	w := r.watching
-	if w == nil {
+	if w == nil || len(w.of.Devices) == 0 {
 		return nil
 	}
 	if r.rep.err != nil {
@@ -156,6 +163,14 @@ func (r *runner) openWatched(w *watching) error {
 	if err != nil {
 		return err
 	}
+	if w.of.Unread != nil {
+		for _, c := range cs {
+			if w.of.Unread(c) {
+				r.needed[w.of] = true
+				return fmt.Errorf("%04x:%04x: %w, because the test doesn't know this cooler", c.Vendor, c.Product, errNoReading)
+			}
+		}
+	}
 	for _, d := range w.of.Devices {
 		present, opened := false, false
 		for _, c := range cs {
@@ -163,13 +178,14 @@ func (r *runner) openWatched(w *watching) error {
 				continue
 			}
 			present = true
+			r.needed[w.of] = true
 			g, err := newGate(d, c)
 			if err != nil {
 				continue
 			}
 			o := &watchedDevice{dev: d, path: c.Path, gate: g}
 			err = g.open(r.sys.Open, hooks{
-				guard: guardFor(r.sys.Programs, w.of.Programs),
+				guard: watchGuardFor(r.running, w.of.Programs),
 				note:  func(e exchange) { r.watchedExchange(w, o, e) },
 				sleep: r.sys.Sleep,
 				now:   r.sys.Now,
@@ -224,22 +240,42 @@ func (r *runner) readOne(w *watching, d *watchedDevice) (answer []byte, err erro
 	return nil, err
 }
 
+func (r *runner) runs(w *Watch) bool {
+	names, err := r.running()
+	return err == nil && len(programsIn(names, w.Programs)) > 0
+}
+
 func (r *runner) startAgain(w *Watch, wait bool) error {
 	defer r.unwatch()
 	r.owed = nil
-	for {
-		names, err := r.sys.Programs()
-		if err == nil && len(programsIn(names, w.Programs)) > 0 {
-			return nil
-		}
+	runs := r.runs(w)
+	needed := r.needed[w] || r.sys.Dry
+	text, last := w.IfUsed, false
+	if needed {
+		text = w.Again
+	}
+	for !runs {
 		r.say("")
-		r.both(w.Again)
+		r.both(text)
 		if !wait {
 			return nil
 		}
 		before := r.lost[w]
-		if err := r.wait(textNext); err != nil || before == r.lost[w] {
+		if err := r.wait(textNext); err != nil {
 			return err
 		}
+		runs = r.runs(w)
+		switch {
+		case before != r.lost[w]:
+			text = w.Again
+		case !needed || r.sys.Dry || runs:
+			return nil
+		case last:
+			r.still = append(r.still, w)
+			return nil
+		default:
+			text, last = w.NotYet, true
+		}
 	}
+	return nil
 }

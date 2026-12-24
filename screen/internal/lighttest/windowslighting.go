@@ -69,7 +69,7 @@ func (r *runner) windowsLightingLines(j *job) []string {
 }
 
 func (r *runner) guard(j *job, cs []device.HIDCollection) func() error {
-	programs := guardFor(r.sys.Programs, j.dev.Programs)
+	programs := guardFor(r.running, j.dev.Programs)
 	paths := lampArrays(j.dev.Vendor, j.dev.Product, cs)
 	return func() error {
 		if err := programs(); err != nil {

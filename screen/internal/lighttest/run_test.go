@@ -248,7 +248,7 @@ func TestKeysPressedBeforeAQuestionAreDropped(t *testing.T) {
 	b.sys.In = in
 	b.press("1", "", "", "", "", "")
 	b.run()
-	wants(t, "report", b.report.String(), "Question: ", "  Header 1: not tested")
+	wants(t, "report", b.report.String(), "Question: ", "  Header 1: "+textNotFinished)
 }
 
 type early struct {
@@ -271,7 +271,7 @@ func TestAZoneCanBeRepeated(t *testing.T) {
 	b.press("1", "", "", "", "", "", "9", "r").press(zoneKeys...).press("stop")
 	b.run()
 	equal(t, b.sent(), boardStart(), boardZone(1), boardZone(1), boardZone(2)[:2])
-	wants(t, "report", b.report.String(), "The tester asked to see Header 1 again.", "  Header 1: The right colors", "  Header 2: not tested")
+	wants(t, "report", b.report.String(), "The tester asked to see Header 1 again.", "  Header 1: The right colors", "  Header 2: "+textNotFinished)
 }
 
 func TestStoppingAnywhereGivesAReport(t *testing.T) {
@@ -292,6 +292,16 @@ func TestStoppingAnywhereGivesAReport(t *testing.T) {
 			wants(t, fmt.Sprintf("report after %d keys", n), b.report.String(), want...)
 		}
 	}
+}
+
+func TestTheSummaryTellsWhatWasStarted(t *testing.T) {
+	b := newBench(t, featureDevice())
+	b.press("1", "", "", "").then(key2{after: 3 * time.Second, do: func() { b.running = []string{"BoardStudio.exe"} }})
+	b.press("s", "", "s", "n", "")
+	if code := b.run(); code != 0 {
+		t.Errorf("code %d\n%s", code, b.out.String())
+	}
+	wants(t, "report", b.report.String(), "  Header 1: "+textNotFinished+"\n  Header 2: "+textNotTested+"\n")
 }
 
 func TestCtrlCStopsAndSaves(t *testing.T) {

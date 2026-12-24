@@ -179,19 +179,20 @@ func TestTheSecondFormIsTriedOnceAndOnlyAfterNothing(t *testing.T) {
 	for product, second := range map[uint16]string{0x2012: form2012, 0x201f: form2020} {
 		b := nzxtBench(t, product, 64)
 		b.setup = nzxtAnswers(t, 64, " 03 00 00 00 00 00 00 13 00 00 00 00 00 13 00 00 00 00 00")
-		b.press("1", "", "n").press("", "", "", "", "3").press("n", "", "n", "")
+		b.press("1", "", "n").press("", "", "", "", "3", "half of it").press("n", "", "n", "")
 		if code := b.run(); code != 0 {
 			t.Fatalf("%04x: code %d\n%s", product, code, b.out.String())
 		}
-		wantSent(t, b.fakes[0].Sent, 64, slices.Concat(nzxtReads, dark("02", openRGBForm), nzxtColor("02", second), dark("04", openRGBForm))...)
+		wantSent(t, b.fakes[0].Sent, 64, slices.Concat(nzxtReads, dark("02", openRGBForm), nzxtColor("02", second), dark("04", second))...)
 		wants(t, "report", b.report.String(),
-			"  channel 2: "+textNoneTyped+"; second form: Only some of the lights changed\n",
-			"  channel 3: "+textNoneTyped+"\n")
+			"  channel 2: "+textNoneTyped+"; second form: Only some of the lights changed: half of it\n",
+			"  channel 3: second form: "+textNoneTyped+"\n")
+		wants(t, "screen", b.out.String(), "Nothing lit up on channel 2, so the test tries it once more in another way.\n")
 	}
 
 	b := nzxtBench(t, 0x2012, 64)
 	b.setup = nzxtAnswers(t, 64, " 03 13 00 00 00 00 00 13 00 00 00 00 00 00 00 00 00 00 00")
-	b.press("1", "", "", "", "", "", "3", "n", "", "n", "")
+	b.press("1", "", "", "", "", "", "3", "half of it", "n", "", "n", "")
 	b.run()
 	wantSent(t, b.fakes[0].Sent, 64, slices.Concat(nzxtReads, nzxtColor("01", openRGBForm), dark("02", openRGBForm))...)
 
@@ -200,6 +201,27 @@ func TestTheSecondFormIsTriedOnceAndOnlyAfterNothing(t *testing.T) {
 	b.press("1", "", "", "", "", "", "4p", "n", "", "n", "")
 	b.run()
 	wantSent(t, b.fakes[0].Sent, 64, slices.Concat(nzxtReads, nzxtColor("01", openRGBForm), dark("01", form2012))...)
+}
+
+func TestAFormThatWorksIsUsedForTheOtherChannels(t *testing.T) {
+	b := nzxtBench(t, 0x201f, 64)
+	b.setup = nzxtAnswers(t, 64, " 06 13 00 00 00 00 00 00 00 00 00 00 00 13 00 00 00 00 00 13 00 00 00 00 00")
+	b.press("1", "", "n").press(zoneKeys...).press(zoneKeys...).press(zoneKeys...).press("", "n", "")
+	if code := b.run(); code != 0 {
+		t.Fatalf("code %d\n%s", code, b.out.String())
+	}
+	first := nzxtColor("01", openRGBForm)
+	wantSent(t, b.fakes[0].Sent, 64, slices.Concat(nzxtReads, first[:3], first[9:], nzxtColor("01", form2020), nzxtColor("04", form2020), nzxtColor("08", form2020))...)
+	wants(t, "report", b.report.String(),
+		"  channel 1: "+textNoneTyped+"; second form: The right colors: red, green, blue, off\n",
+		"  channel 3: second form: The right colors: red, green, blue, off\n",
+		"  channel 4: second form: The right colors: red, green, blue, off\n")
+
+	b = nzxtBench(t, 0x2012, 64)
+	b.setup = nzxtAnswers(t, 64, " 03 13 00 00 00 00 00 13 00 00 00 00 00 00 00 00 00 00 00")
+	b.press("1", "", "n", "n").press(zoneKeys...).press("", "n", "")
+	b.run()
+	wants(t, "report", b.report.String(), "  channel 1: "+textNoneTyped+"; second form: "+textNoneTyped+"\n", "  channel 2: The right colors")
 }
 
 func TestNZXTPacketsThatAreNeverSent(t *testing.T) {

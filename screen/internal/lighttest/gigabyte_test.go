@@ -224,7 +224,7 @@ func TestThe5711GetsAllZonesFirstAndThenEleven(t *testing.T) {
 	b.setup = func(f *Fake) { f.reads[0].Example, f.reads[1].Example = info, orders }
 	b.press("1", "", "", "")
 	for range 11 {
-		b.press(zoneKeys...)
+		b.press(zoneKeys...).press("near Jane's memory")
 	}
 	b.press("n", "")
 	if code := b.run(); code != 0 {
@@ -238,9 +238,22 @@ func TestThe5711GetsAllZonesFirstAndThenEleven(t *testing.T) {
 		"xx xx xx xx",
 		" Step 1 of 46: every zone goes red.\n", " Step 2 of 46: every zone goes off.\n",
 		" Step 3 of 46: zone 1 goes red.\n", " Step 46 of 46: zone 11 goes off.\n",
-		"  every zone: "+textNotAsked+"\n  zone 1: The right colors")
+		"  every zone: "+textNotAsked+"\n  zone 1: The right colors: red, green, blue, off; place: near (name left out)'s memory\n")
 	if n := strings.Count(b.out.String(), "What did you see on "); n != 11 {
 		t.Errorf("%d questions, want 11", n)
+	}
+}
+
+func TestThe5711AsksWhereALightIs(t *testing.T) {
+	b := gigabyteBench(t, 0x5711)
+	b.press("1", "", "", "").press("", "", "", "", "2p", "green red blue", "?").press("", "", "", "", "3", "half of the strip, red").press("", "", "", "", "4").press("n", "stop", "n", "")
+	b.run()
+	wants(t, "report", b.report.String(),
+		"  zone 1: Other colors: green red blue; place: ? (photo taken)\n",
+		"  zone 2: Only some of the lights changed: half of the strip, red\n",
+		"  zone 3: Nothing\n", "  zone 4: "+textNoneTyped+"\n")
+	if n := strings.Count(b.out.String(), textWhere); n != 1 {
+		t.Errorf("asked %d times for a place", n)
 	}
 }
 
@@ -255,7 +268,7 @@ func TestThe5711GoesOnWithoutTheReads(t *testing.T) {
 		b.run()
 		p := it5711Packets()
 		wantReports(t, b.fakes[0].Sent, slices.Concat(p[:7], p[7:9], p[13:15], p[15:17]))
-		wants(t, name, b.report.String(), "  every zone: "+textNoneTyped, "  zone 1: "+textNoneTyped, "  zone 2: not tested")
+		wants(t, name, b.report.String(), "  every zone: "+textNoneTyped, "  zone 1: "+textNoneTyped, "  zone 2: "+textNotFinished)
 	}
 }
 

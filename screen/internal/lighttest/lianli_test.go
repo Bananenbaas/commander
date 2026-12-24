@@ -43,7 +43,7 @@ func TestTheUNIFANHub(t *testing.T) {
 	b := hubBench(t, "LianLi-UNI FAN-SL-v1.8")
 	waited := time.Duration(0)
 	b.sys.Sleep = func(d time.Duration) { waited += d }
-	b.press("1", "").press(slices.Concat(zoneKeys, zoneKeys, zoneKeys, zoneKeys)...).press("n", "")
+	b.press("1", "").press(slices.Concat(zoneKeys, zoneKeys, zoneKeys, zoneKeys)...).press("", "n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
@@ -129,5 +129,55 @@ func TestLConnectBlocks(t *testing.T) {
 	b.running = []string{"L-Connect 3.exe"}
 	b.press("1", "", "stop", "n", "")
 	b.run()
-	wants(t, "screen", b.out.String(), "Running now: L-Connect. Close it, also in the system tray, and press Enter.\n"+textLConnect)
+	wants(t, "screen", b.out.String(), "\n"+textLConnect+"\nTo go on")
+	if strings.Contains(b.out.String(), "Close it") {
+		t.Error("two texts say what to do first")
+	}
+	b = hubBench(t, "LianLi-UNI FAN-SL-v1.8")
+	b.running = []string{"L-Connect 3.exe", "OpenRGB.exe"}
+	b.press("1", "", "stop", "n", "")
+	b.run()
+	wants(t, "screen", b.out.String(), "Running now: OpenRGB. Close it, also in the system tray, and press Enter.\n"+textLConnect)
+}
+
+func TestLConnectIsAskedForRightAfterTheHub(t *testing.T) {
+	start := func(b *bench) key2 {
+		return key2{after: 3 * time.Second, do: func() { b.running = []string{"L-Connect 3.exe"} }}
+	}
+	b := hubBench(t, "LianLi-UNI FAN-SL-v1.8")
+	b.running = []string{"L-Connect 3.exe"}
+	b.press("1", "").then(key2{after: 3 * time.Second, do: func() { b.running = nil }}).press("stop", "n", "")
+	b.run()
+	wants(t, "screen", b.out.String(), textLConnectAgain)
+
+	hub, mouse := deviceOf(t, 0x0cf2, 0xa100), deviceOf(t, 0x1532, 0x0099)
+	b = newBench(t, hub, mouse)
+	b.running = []string{"L-Connect 3.exe"}
+	b.press("1 2", "").then(key2{after: 3 * time.Second, do: func() { b.running = nil }}).press("n", "n", "n", "n").then(start(b)).press("n", "n", "n", "n", "")
+	if code := b.run(); code != 0 {
+		t.Errorf("code %d\n%s", code, b.out.String())
+	}
+	out := b.out.String()
+	wants(t, "screen", out, textLianLiBack+"\n\n"+textLConnectAgain+"\n"+textNext+"\n\nNow the Razer Basilisk V3.\n")
+	if n := strings.Count(out, textLConnectAgain); n != 1 {
+		t.Errorf("asked %d times to start L-Connect", n)
+	}
+
+	b = hubBench(t, "LianLi-UNI FAN-SL-v1.8")
+	b.running = []string{"L-Connect 3.exe"}
+	b.press("1", "", "s", "", "s", "n", "")
+	b.run()
+	if strings.Contains(b.out.String(), textLConnectAgain) {
+		t.Error("asks to start L-Connect while it runs")
+	}
+
+	b = hubBench(t, "LianLi-UNI FAN-SL-v1.8")
+	b.press("1", "", "n", "n", "n", "n", "", "n", "")
+	if code := b.run(); code != 0 {
+		t.Errorf("code %d", code)
+	}
+	wants(t, "screen", b.out.String(), textLConnectIfUsed)
+	if strings.Contains(b.out.String(), textLConnectAgain) {
+		t.Error("says again about a program that never ran")
+	}
 }

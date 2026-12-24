@@ -55,6 +55,7 @@ type Zone struct {
 	Shows      []Show
 	Second     []Show
 	NoQuestion bool
+	Where      bool
 	Fit        func(shows []Show, a Answers) Fitted
 	Explain    func(a Answers) string
 	Before     string

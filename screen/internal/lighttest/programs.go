@@ -3,6 +3,7 @@
 package lighttest
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 )
@@ -22,6 +23,16 @@ var generalPrograms = []Program{
 	{Name: "Armoury Crate", Exact: []string{"armourycrate"}},
 	{Name: "ASUS Aura", Exact: []string{"lightingservice"}},
 	{Name: "Mystic Light", Exact: []string{"mysticlight", "ledkeeper2"}},
+}
+
+func (r *runner) running() ([]string, error) {
+	names, err := r.sys.Programs()
+	for _, j := range r.jobs {
+		if w := j.dev.Watch; w != nil && len(programsIn(names, w.Programs)) > 0 {
+			r.needed[w] = true
+		}
+	}
+	return names, err
 }
 
 func programsIn(running []string, lists ...[]Program) []string {
@@ -67,6 +78,22 @@ func (e *BlockedError) Error() string {
 }
 
 func (e *BlockedError) Unwrap() error { return e.Err }
+
+func watchGuardFor(running func() ([]string, error), makers []Program) func() error {
+	return func() error {
+		names, err := running()
+		if err != nil {
+			names, err = running()
+		}
+		if err != nil {
+			return fmt.Errorf("%w, because the running programs couldn't be listed: %w", errNoReading, err)
+		}
+		if len(programsIn(names, makers)) > 0 {
+			return &BlockedError{Programs: programsIn(names, makers, generalPrograms)}
+		}
+		return nil
+	}
+}
 
 func guardFor(running func() ([]string, error), makers []Program) func() error {
 	return func() error {

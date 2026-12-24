@@ -192,11 +192,20 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   NZXT's CAM must be closed for the two NZXT controllers and may look after
   the pump of a Kraken (`1e71:300c`, `1e71:3012`) on the same computer. From
   the moment CAM is closed until the tester is asked to start it again, that
-  Kraken gets the pump read `74 01` every 5 seconds and nothing else. No
-  reading twice in a row, a pump at 0 rpm, liquid at 59 degrees Celsius (the
+  Kraken gets the pump read `74 01` every 5 seconds and nothing else. Only CAM
+  itself pauses that read: next to a general lighting program no color is
+  sent, but the pump is still read, because a pump nobody looks after is the
+  bigger risk. A list of running programs that fails twice counts as no
+  reading, and so does any other NZXT cooler (`krakensNotRead`, the ids from
+  liquidctl), because the test doesn't know its reads. No reading twice in a
+  row, a pump at 0 rpm, liquid at 59 degrees Celsius (the
   Linux driver's critical temperature) or 5 degrees above the first reading
   ends the NZXT part at once. The 5 degrees are our own choice; no source
-  gives a limit.
+  gives a limit. L-Connect may control the speed of the fans on the Lian Li
+  controller, which can't be read, so the tester is asked to start it again
+  right after that device, also when nothing was sent. When a program that
+  was closed for the test still doesn't run after two requests, the last
+  screen asks once more.
   The DisplayPad gets only the commands of `docs/DISPLAYPAD.md`: the start
   `11 80 00 00 01`, the brightness `12 03 00 00 <0 to 100>`, the announce of
   a key image (key 0 to 11) or of the whole panel, and the image data after
