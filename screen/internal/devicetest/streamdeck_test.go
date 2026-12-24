@@ -380,3 +380,27 @@ func TestStreamDeckReportsThatAreNeverSent(t *testing.T) {
 		}
 	}
 }
+
+func TestAnswersFromBeforeAReopenDoNotCount(t *testing.T) {
+	b := deckBench(t)
+	setup := b.setup
+	b.setup = func(f *Fake) {
+		setup(f)
+		if len(b.fakes) > 0 {
+			f.OnGet = func([]byte) error { return errors.New("no answer") }
+			return
+		}
+		f.OnSend = func([]byte) error { return errors.New("refused") }
+	}
+	b.press("1", "").press(deckHappy[:2]...).press("", "n", "")
+	if code := b.run(); code != 0 {
+		t.Errorf("code %d\n%s", code, b.out.String())
+	}
+	if len(b.fakes) != 2 {
+		t.Fatalf("opened %d times", len(b.fakes))
+	}
+	if got := deckSent(t, b.fakes[1]); got != "logo" {
+		t.Errorf("sent %q after the reads failed, want only the way back", got)
+	}
+	wants(t, "screen", b.out.String(), "The Elgato Stream Deck XL didn't answer as expected")
+}

@@ -512,6 +512,7 @@ func (r *runner) open(j *job) error {
 }
 
 func (r *runner) reads(j *job) error {
+	j.answers = Answers{}
 	for _, rd := range j.dev.Reads {
 		r.note("Read: %s", rd.Name)
 		if !j.gate.offers(rd) {
