@@ -119,3 +119,38 @@ func TestAFailedWriteLeavesTheOldMotherboardFile(t *testing.T) {
 		t.Errorf("the folder holds %v, want %v", got, before)
 	}
 }
+
+func TestSaveMotherboardKeepsWhatWasNotChanged(t *testing.T) {
+	dir := folder(t, nil)
+	if _, err := SaveMotherboard(dir, boardName, []layout.BoardZone{boardZone("pcie", "#FF0000")}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ change, want layout.BoardZone }{
+		{layout.BoardZone{ID: "pcie", Brightness: 40}, layout.BoardZone{ID: "pcie", Effect: "color", Color: "#FF0000", Brightness: 40, Speed: 3}},
+		{layout.BoardZone{ID: "pcie", Color: "#00FF00"}, layout.BoardZone{ID: "pcie", Effect: "color", Color: "#00FF00", Brightness: 40, Speed: 3}},
+		{layout.BoardZone{ID: "pcie", Speed: 5}, layout.BoardZone{ID: "pcie", Effect: "color", Color: "#00FF00", Brightness: 40, Speed: 5}},
+		{layout.BoardZone{ID: "pcie", Effect: "breathing"}, layout.BoardZone{ID: "pcie", Effect: "breathing", Color: "#00FF00", Brightness: 40, Speed: 5}},
+	} {
+		if _, err := SaveMotherboard(dir, boardName, []layout.BoardZone{c.change}); err != nil {
+			t.Fatalf("%+v: %v", c.change, err)
+		}
+		f, err := MotherboardSettings(dir)
+		if err != nil || !reflect.DeepEqual(f.Zones(boardName), []layout.BoardZone{c.want}) {
+			t.Errorf("%+v: read back %+v, %v; want %+v", c.change, f, err, c.want)
+		}
+	}
+	if _, err := SaveMotherboard(dir, boardName, []layout.BoardZone{{ID: "d_led", Effect: "color"}}); err != nil {
+		t.Fatal(err)
+	}
+	f, err := MotherboardSettings(dir)
+	if err != nil || len(f.Zones(boardName)) != 2 || f.Zones(boardName)[1] != boardZone("d_led", "#FFFFFF") {
+		t.Errorf("a zone never set: %+v, %v", f, err)
+	}
+	before := snapshot(t, dir)
+	if _, err := SaveMotherboard(dir, boardName, []layout.BoardZone{{ID: "led_c", Brightness: 40}}); err == nil {
+		t.Error("a zone without an effect was saved")
+	}
+	if got := snapshot(t, dir); !reflect.DeepEqual(got, before) {
+		t.Errorf("a refused save wrote %v", got)
+	}
+}

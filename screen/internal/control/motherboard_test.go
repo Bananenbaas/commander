@@ -189,6 +189,24 @@ func TestSaveMotherboard(t *testing.T) {
 	}
 }
 
+func TestSaveMotherboardOverAnotherChange(t *testing.T) {
+	r := &boardRig{}
+	s, _ := boardService(t, r)
+	waitBoard(t, s, connected)
+	call(t, s, "saveMotherboard", savePCIe)
+	file := filepath.Join(s.d.Dir, "devices", "motherboard", "settings.toml")
+	other := strings.Replace(boardFile(t, s), "#FF0000", "#00FF00", 1)
+	if err := os.WriteFile(file, []byte(other), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if res := call(t, s, "saveMotherboard", `{"zones":[{"id":"pcie","brightness":40}]}`); res["ok"] != true {
+		t.Fatalf("answer %v", res)
+	}
+	if got, want := boardFile(t, s), strings.Replace(other, "brightness = 80", "brightness = 40", 1); got != want || got == other {
+		t.Errorf("the file holds\n%s\nwant\n%s", got, want)
+	}
+}
+
 func TestSaveMotherboardRefusesBadValues(t *testing.T) {
 	r := &boardRig{}
 	s, _ := boardService(t, r)
