@@ -90,9 +90,9 @@ func TestLightingPictureGivesHeight(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "lighting.js"), "\r\n", "\n")
 	for _, want := range []string{
 		`getPropertyValue("--lcanvas-min")`,
-		`if (place === fittedFor && (isDirty() || rec || ed.picking)) {`,
-		`var rooms = [room(true), room(false)];`,
-		`return n <= spare;`,
+		`if (place === fittedFor && (isDirty() || rec || ed.picking || ed.notes.length > 0)) {`,
+		`var bars = [[bar, true], [saving, false]].filter(function (b) {`,
+		`var give = Math.min(heightLacking(page), full.height * STAGE_GIVES);`,
 		`ed.draft.light.layers.forEach(function (l, i) {`,
 		"          api.onDirtyChange(dirty);\n        }\n      }\n      fitStage();\n",
 		"      geom = null;\n      fitStage();\n",

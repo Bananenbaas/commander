@@ -404,12 +404,13 @@ the page and is not saved.
   first. The picture's width follows the window's height
   (`190vh - 1496px`, between 420 and 760 px): the drawing is about ten
   keys high for nineteen wide, so every pixel of its height is one the
-  dock loses. Where a card needs more height than the dock has, the
-  picture gives it, also for the save bar where it can. A card that
-  doesn't fit even with the picture at its smallest width scrolls and
-  takes nothing from the picture. All parts or layers are measured
-  together, so the picture keeps its size when another one is selected
-  and while something is edited. In a lower window the page scrolls as a
+  dock loses. Where a card needs more height than the dock has with the
+  save bar shown, the picture gives up to a tenth of its own height, and
+  never gets narrower than 420 px. A card that needs more than that still
+  scrolls. All parts or layers are measured together, so the picture keeps
+  its size when another one is selected, while something is edited and
+  after a save. From 1100 by 950 px up a larger window never gives a
+  smaller picture. In a lower window the page scrolls as a
   whole and the cards are as high as their content, the list of status
   lights to 300 px. In a window narrower than 1100 px the list of parts
   takes the full width and the cards of the selected part stand under it,

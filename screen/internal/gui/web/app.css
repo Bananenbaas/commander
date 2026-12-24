@@ -2352,10 +2352,7 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 
 /* The picture is as wide as the window's height allows: about ten keys
    high for nineteen wide, it leaves the dock its room at the usual
-   height, and is never wider than a card of fields. Where a card of the
-   dock needs more height, the picture gives it when its smallest width is
-   enough for that. It is measured over every part or layer, so selecting
-   or editing one leaves the picture as it is (lighting.js fitStage). */
+   height, and is never wider than a card of fields. */
 .lcanvas {
   --lcanvas-min: 420px;
   display: block;

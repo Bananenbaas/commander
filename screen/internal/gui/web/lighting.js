@@ -22,6 +22,7 @@
   var PERIOD_FAST = 1;
   var PREVIEW_PAUSE = 300; // ms after the last edit before new frames are asked for
   var FRAME_MS = 50;
+  var STAGE_GIVES = 0.1;
 
   var BASES = [
     ["static", "One color"],
@@ -1626,39 +1627,36 @@
       return heights;
     }
 
-    function heightToGive(page, spare) {
-      if (!dock.classList.contains("lfill") || window.getComputedStyle(partsCard.node).overflowY !== "auto") {
+    function heightLacking(page) {
+      var filled = dock.classList.contains("lfill");
+      dock.classList.toggle("lfill", ed.draft.kind !== "none");
+      if (window.getComputedStyle(partsCard.node).overflowY !== "auto") {
+        dock.classList.toggle("lfill", filled);
         return 0;
       }
       var scrolled = [page].concat(Array.prototype.slice.call(dock.querySelectorAll(".lsec, .llayers, .lstates"))).map(function (n) {
         return [n, n.scrollTop];
       });
       var saving = page.querySelector(".savebar");
-      var was = !saving || saving.hidden;
-      function room(withBar) {
-        if (saving) {
-          saving.hidden = !withBar;
-        }
-        return Math.floor(dock.getBoundingClientRect().height) - (page.scrollHeight - page.clientHeight);
-      }
-      var rooms = [room(true), room(false)];
-      if (saving) {
-        saving.hidden = was;
-      }
-      var give = cardHeights().reduce(function (most, height) {
-        var lacks = rooms.map(function (r) {
-          return height - r;
-        }).filter(function (n) {
-          return n <= spare;
-        });
-        return lacks.length > 0 ? Math.max(most, lacks[0]) : most;
-      }, 0);
+      var bars = [[bar, true], [saving, false]].filter(function (b) {
+        return !!b[0];
+      }).map(function (b) {
+        var was = b[0].hidden;
+        b[0].hidden = b[1];
+        return [b[0], was];
+      });
+      var room = Math.floor(dock.getBoundingClientRect().height) - (page.scrollHeight - page.clientHeight);
+      bars.forEach(function (b) {
+        b[0].hidden = b[1];
+      });
+      var lacking = Math.max.apply(null, [room].concat(cardHeights())) - room;
+      dock.classList.toggle("lfill", filled);
       scrolled.forEach(function (s) {
         if (s[0].scrollTop !== s[1]) {
           s[0].scrollTop = s[1];
         }
       });
-      return give;
+      return lacking;
     }
 
     function fitStage() {
@@ -1666,8 +1664,8 @@
       if (!info || !ed.draft || !page || !canvas.clientWidth) {
         return;
       }
-      var place = [page.clientWidth, page.clientHeight, ed.gen, ed.situation, ed.draft.kind].join(" ");
-      if (place === fittedFor && (isDirty() || rec || ed.picking)) {
+      var place = [page.clientWidth, page.clientHeight, ed.gen, ed.draft.kind].join(" ");
+      if (place === fittedFor && (isDirty() || rec || ed.picking || ed.notes.length > 0)) {
         return;
       }
       canvas.style.width = "";
@@ -1679,13 +1677,17 @@
       fittedFor = place;
       canvas.style.height = full.height + "px";
       var least = Math.min(width, parseFloat(window.getComputedStyle(canvas).getPropertyValue("--lcanvas-min")) || width);
-      var give = heightToGive(page, full.height - boardGeometry(ledList(), least, 10).height);
+      var give = Math.min(heightLacking(page), full.height * STAGE_GIVES);
       var height = full.height;
       while (width > least && height > full.height - give) {
+        var lower = boardGeometry(ledList(), width - 1, 10).height;
+        if (lower < full.height * (1 - STAGE_GIVES)) {
+          break;
+        }
         width -= 1;
-        height = boardGeometry(ledList(), width, 10).height;
+        height = lower;
       }
-      if (give > 0) {
+      if (width < canvas.clientWidth) {
         canvas.style.width = width + "px";
         canvas.style.height = height + "px";
       }
