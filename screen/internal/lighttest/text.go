@@ -6,10 +6,11 @@ const (
 	reportPrefix = "lighttest"
 
 	textTitle = "Commander lighting test"
-	textIntro = "This test changes the colors of your devices, one part at a time, and asks what you see.\n" +
+	textIntro = "This test reads what your devices say about themselves, changes their colors one part at a time, and asks what you see.\n" +
 		"It never sends a command that saves colors on a device, or one that changes a fan or a pump.\n" +
 		"Nothing is sent until you choose a device. To stop, type stop and press Enter, at any time. You still get a report."
-	textDry = "Dry run: nothing is opened and nothing is sent. These are all the steps, and every packet they send."
+	textDry = "Dry run: nothing is opened and nothing is sent. These are all the steps, and every packet they send.\n" +
+		"Logitech devices and other Razer devices are only read, and those reads aren't shown here."
 
 	TextWindowsOnly = "The Commander lighting test runs on Windows only. Use -dry to see its steps."
 	TextDryFlag     = "show every step and packet without opening a device"
@@ -24,11 +25,18 @@ const (
 	textNoDevices     = "No devices found. Connect the device and start the test again."
 	textSteps         = "Steps: %d. Each step shows one color. Press Enter to begin."
 	textStepsWithDeck = "Steps: %d. Each step shows one color, or tries one thing on the Stream Deck. Press Enter to begin."
-	textNoSteps       = "None of these devices has a color test, so only what Windows knows about them goes in the report. Press Enter to go on."
+	textNoSteps       = "None of these devices has a color test, so only what they and Windows say about them goes in the report. Press Enter to go on."
 
-	textBegin    = "Now the %s."
-	textReadDone = "%s: the report has what Windows says about it."
-	textReading  = "Reading the %s first. This can take up to %d seconds."
+	textBegin      = "Now the %s."
+	textReadingOf  = "Reading the %s. Don't unplug it."
+	textReadDone   = "%s: the report has what Windows says about it."
+	textReadItself = "The report has what the %s says about itself."
+	textSilent     = "The %s didn't answer."
+	textSwitchOn   = "Check that it's switched on and that %s is closed. To read it after all, start the test again."
+	textNeedsStart = "It may need a command first that changes a setting, and the test never sends that one."
+	textGHUB       = "Logitech G HUB"
+	textSynapse    = "Razer Synapse"
+	textReading    = "Reading the %s first. This can take up to %d seconds."
 
 	textRunning     = "Running now: %s. Close it, also in the system tray, and press Enter."
 	textUnchecked   = "The test couldn't check which programs are running, so nothing is sent. Press Enter to try again."

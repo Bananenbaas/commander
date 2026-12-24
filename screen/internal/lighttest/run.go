@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
+	"github.com/Bananenbaas/commander/screen/internal/devicetest"
 	"github.com/Bananenbaas/commander/screen/internal/testtool"
 )
 
@@ -58,6 +59,7 @@ type System struct {
 	Hold       func(time.Duration)
 
 	WindowsLighting func(path string) (WindowsLighting, error)
+	Access          devicetest.Access
 }
 
 type runner struct {
@@ -122,7 +124,9 @@ func (r *runner) steps() (err error) {
 	asked := true
 	for i, j := range r.jobs {
 		if !j.color {
-			r.readOnly(j)
+			if err := r.readOnly(j); err != nil {
+				return err
+			}
 			continue
 		}
 		if !asked {
@@ -270,14 +274,6 @@ func (r *runner) describe(j *job) {
 			r.note(textAlsoRunning, strings.Join(found, ", "))
 		}
 	}
-}
-
-func (r *runner) readOnly(j *job) {
-	r.describe(j)
-	if j.why != "" {
-		r.note("No colors: %s", r.outside(j.why))
-	}
-	r.say(fmt.Sprintf(textReadDone, j.name))
 }
 
 func (r *runner) begin(j *job) {
@@ -1174,7 +1170,7 @@ func (r *runner) exchange(e exchange) {
 		} else {
 			what = "packet"
 		}
-		r.say(fmt.Sprintf("  %s: %s report, %d bytes: %s", what, e.kind, len(e.data), e.hex()))
+		r.say(e.dry(what))
 		return
 	}
 	line := fmt.Sprintf("%s %s %s report", r.clock(), what, e.kind)

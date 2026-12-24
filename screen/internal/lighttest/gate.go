@@ -365,6 +365,10 @@ func (g *gate) listen(r Read) (answer []byte, others int, err error) {
 	return nil, others, device.ErrTimeout
 }
 
+func (e exchange) dry(what string) string {
+	return fmt.Sprintf("  %s: %s report, %d bytes: %s", what, e.kind, len(e.data), e.hex())
+}
+
 func (e exchange) hex() string {
 	if e.shown > 0 && e.shown < len(e.data) {
 		return fmt.Sprintf("% x + %d more bytes", e.data[:e.shown], len(e.data)-e.shown)

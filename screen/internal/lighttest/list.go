@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
+	"github.com/Bananenbaas/commander/screen/internal/devicetest"
 )
 
 type job struct {
@@ -126,12 +127,7 @@ func jobsFrom(devs []Device, cs []device.HIDCollection, personal []string) []*jo
 }
 
 func nameOf(group []device.HIDCollection) string {
-	for _, c := range group {
-		if c.Name != "" && !strings.HasPrefix(strings.ToUpper(c.Name), "HID") {
-			return clean(c.Name)
-		}
-	}
-	return clean(group[0].Name)
+	return clean(devicetest.Group(group)[0].Name)
 }
 
 func number(jobs []*job) {

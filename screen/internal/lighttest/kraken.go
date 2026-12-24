@@ -46,7 +46,7 @@ func krakenDevice(name string, product uint16, length int) Device {
 		Name: name, Vendor: nzxtVendor, Product: product,
 		Reads:   []Read{krakenPump()},
 		WayBack: textKrakenAgain,
-		Example: nzxtExample(product, []byte{0x74}, []byte{0x75}),
+		Example: nzxtExample(product, []byte{0x74, 0x10, 0x30}, []byte{0x75, 0x11, 0x31}),
 	}
 	d.Example.Name, d.Example.InputLen, d.Example.OutputLen = name, length, length
 	for id := range 0x100 {

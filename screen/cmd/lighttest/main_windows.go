@@ -17,6 +17,7 @@ import (
 	"golang.org/x/sys/windows/registry"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
+	"github.com/Bananenbaas/commander/screen/internal/devicetest"
 	"github.com/Bananenbaas/commander/screen/internal/lighttest"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/testtool"
@@ -46,6 +47,7 @@ func realSystem() (lighttest.System, error) {
 		Programs: runningPrograms,
 
 		WindowsLighting: windowsLighting,
+		Access:          devicetest.WindowsAccess(),
 
 		Report: func(name string) (io.WriteCloser, error) {
 			f, err := os.OpenFile(filepath.Join(dir, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)

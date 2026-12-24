@@ -23,6 +23,7 @@ func DrySystem(devs []Device, out io.Writer) System {
 	return System{
 		Dry:      true,
 		Devices:  devs,
+		Access:   dryAccess(out),
 		Out:      out,
 		List:     func() ([]device.HIDCollection, error) { return cs, nil },
 		Programs: func() ([]string, error) { return nil, nil },

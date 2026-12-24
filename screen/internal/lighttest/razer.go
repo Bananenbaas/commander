@@ -34,7 +34,7 @@ const (
 
 var razerRates = map[byte]int{0x01: 8000, 0x02: 4000, 0x04: 2000, 0x08: 1000, 0x10: 500, 0x20: 250, 0x40: 125}
 
-var razerPrograms = []Program{{Name: "Razer Synapse", Exact: []string{"razersynapse", "razersynapse3", "rzsynapse", "razerappengine"}}}
+var razerPrograms = []Program{{Name: textSynapse, Exact: []string{"razersynapse", "razersynapse3", "rzsynapse", "razerappengine"}}}
 
 var razerServices = []Program{
 	{Name: "Razer Synapse Service", Exact: []string{"razersynapseservice", "razersynapseserviceprocess"}},
