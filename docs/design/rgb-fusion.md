@@ -58,7 +58,7 @@ DisplayPad, and close Fusion for good.
   comes from our captures only.
 - No command that is not listed as confirmed or observed in
   `docs/RGBFUSION.md`. No reset commands of other chips.
-- No fight with RGB Fusion: while it runs, Commander sends nothing.
+- No fight with RGB Fusion: while it is in use, Commander sends nothing.
 - No claim on the page about what the board shows unless it was seen: the
   controller cannot be read back for effects.
 - No write to the controller at Commander's start unless the user saved
@@ -94,8 +94,8 @@ Still to measure:
 2. Different effects on different zones, applied together.
 3. One color and Breathing below 100 % brightness.
 4. Whether the colors survive sleep.
-5. Which of RGB Fusion's programs run on after its window closes, and how
-   long they run after Windows starts.
+5. Whether RGB Fusion still sends anything while it runs without a window, and
+   how long its programs run after Windows starts.
 
 ## The page
 
@@ -140,7 +140,7 @@ Nothing is sent until the user saves. After that the saved zones are sent:
 - on Save;
 - at every start of Commander, and when the device is switched on in Settings;
 - when the controller comes back, and after resume from sleep;
-- when RGB Fusion has closed.
+- when RGB Fusion's window has closed.
 
 A send is `CC 60` (who are you), `CC 32` when a digital header is among the
 zones, one effect per saved zone and one `CC 28` with only their bits. The
@@ -149,11 +149,34 @@ is never opened, and a zone that was never set is never sent.
 
 ## When RGB Fusion runs
 
-Commander checks for its programs every 2 s (`procs.RGBFusion`). While one runs
-nothing is sent, also not at the start; the page shows the notice, its settings
-can't be changed and Save is refused before anything is written; the sidebar
-shows the warning as for the other devices. RGB Fusion counts as closed after
-two clear checks in a row, as its programs don't end at the same moment.
+Measured on 2026-12-24: RGB Fusion 3.24 is one program, `RGBFusion.exe`, with
+administrator rights and without a Windows service. Closing its window leaves
+the process running, without a visible window and without an icon in the system
+tray. It keeps the controller open but shared, so Commander can still open it.
+Whether that hidden process sends anything isn't known.
+
+So a running program isn't enough to count as in use, or closing RGB Fusion
+would never give the lighting back. Commander checks every 2 s, and RGB Fusion
+is in use while:
+
+- `RGBFusion.exe` has a visible top-level window (`procs.Shown`), also when it
+  is minimized. A window hidden in the background doesn't count. Windows lists
+  the windows of a program with administrator rights to a Commander without
+  them.
+- `SelLed.exe` or `SelLedV2.exe` runs, with or without a window. They set RGB
+  Fusion's lighting at logon and end. If they counted only with a window,
+  Commander would send while they still run, and their colors would come last
+  and stay.
+
+When the list of windows can't be read, or `RGBFusion.exe` runs in another
+session, whose windows Windows doesn't list, it is in use as long as it runs,
+and the log says why.
+
+While RGB Fusion is in use nothing is sent, also not at the start; the page
+shows the notice, its settings can't be changed and Save is refused before
+anything is written; the sidebar shows the warning as for the other devices.
+RGB Fusion counts as closed after two clear checks in a row, as its programs
+don't end at the same moment. A save doesn't wait for the second check.
 
 ## Approaches
 
@@ -188,7 +211,7 @@ already.
 
 - Unit: the `CC 2x` packet from a zone setting against the bytes of
   captures 64 and 65 (`FF2100` as `00 21 ff`, blue as `ff 00 00`, brightness
-  `5a`); the order of a send; the refusal while RGB Fusion runs; that an
+  `5a`); the order of a send; the refusal while RGB Fusion is in use; that an
   "unset" zone is not written; that nothing outside the allowed list can be
   built; the file read and write.
 - On the board: the measurements above, then the page, Save, restart,
@@ -208,6 +231,8 @@ already.
 - Nothing is sent until Save, and "Not set by Commander" stays per zone.
 - The saved lighting is sent again at every start, when the controller comes
   back, after resume and when RGB Fusion has closed.
+- RGB Fusion is in use only while its window is open, minimized included, and
+  while its two logon programs run (see "When RGB Fusion runs").
 - Nothing is ever saved on the board: no `CC 5E`, no calibration, no reset.
 - The product's name comes from the board itself, as Windows gives it, and the
   user can rename the device like any other.
@@ -242,8 +267,8 @@ already.
   switch for it there. `module.System` brings a module Windows' device changes
   and resume notices.
 - `internal/control/motherboard.go`: `motherboard` in the state, and the call
-  `saveMotherboard`. Its answer is `refused: "held"` while RGB Fusion runs; once
-  the settings are written it is `ok` with `sent`, `connected` and `held`.
+  `saveMotherboard`. Its answer is `refused: "held"` while RGB Fusion is in use;
+  once the settings are written it is `ok` with `sent`, `connected` and `held`.
 - `internal/winsvc` has no entry for it: RGB Fusion has no Windows service on
   our computer.
 - `web/motherboard.js`: the page. It holds no board: the product's line, the

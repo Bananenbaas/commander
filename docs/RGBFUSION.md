@@ -79,8 +79,13 @@ different effects on different zones under one `CC 28`.
   Fusion sends nothing when it closes, and the zones set to blue stayed
   blue). Static colors therefore need no program running; the moving
   effects of the digital headers are streamed by the software.
-- Not yet seen: whether the colors survive sleep, and which of RGB Fusion's
-  programs run on after its window closes.
+- RGB Fusion 3.24 runs as one program, `RGBFusion.exe`, with administrator
+  rights and without a Windows service (2026-12-24). When its window is closed
+  the same process stays, without a visible window and without an icon in the
+  system tray. It keeps the lighting controller open but shared: another
+  program can still open it for reading and writing.
+- Not yet seen: whether the colors survive sleep, and whether RGB Fusion still
+  sends anything while it runs without a window.
 
 ## What Commander sends
 
@@ -89,11 +94,19 @@ byte before it is sent: `CC 60`, `CC 32 00`, the effects above on the four
 zones above, and `CC 28` with only the bits of those zones. Nothing else
 passes. The table of boards (`models.go`) never widens that list.
 
-Commander sends only while none of RGB Fusion's programs runs. By file name
-they are `RGBFusion.exe`, `SelLed.exe` and `SelLedV2.exe` (`procs.RGBFusion`).
-`RunLed.exe` only starts them. `GvLedServices.exe` isn't in the list until it
-is known whether it runs on after the window closes. RGB Fusion has no Windows
-service on our computer.
+Commander sends only while RGB Fusion isn't in use. It is in use while:
+
+- `RGBFusion.exe` has a visible top-level window. A minimized window counts, a
+  hidden one doesn't.
+- `SelLed.exe` or `SelLedV2.exe` runs, with or without a window. They apply RGB
+  Fusion's lighting at logon and end, so Commander's colors have to come after
+  theirs.
+
+When the windows can't be listed, or `RGBFusion.exe` runs in another session,
+where its windows can't be seen, it is in use as long as it runs. The names are
+in `procs.RGBFusion`. `RunLed.exe` only starts these programs, and
+`GvLedServices.exe` didn't run on our computer after the window was closed, so
+neither is in the list.
 
 ## Do not send
 
