@@ -2,7 +2,8 @@
 
 Status: approach, contents and texts approved on 2026-12-01.
 Built on 2026-12-02 (`screen/cmd/devicetest`), tested against fakes only;
-not yet run on a real device. `0x1004` function 0 is left out: neither
+not yet run on a real device. Its files moved to `screen/internal/devicetest`
+on 2026-12-24. `0x1004` function 0 is left out: neither
 libratbag nor Solaar sends it, so that it only reads is not established.
 
 ## Intent

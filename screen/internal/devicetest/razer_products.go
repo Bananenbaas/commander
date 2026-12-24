@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-package main
+package devicetest
 
 // razerProducts is every keyboard and mouse that OpenRazer
 // (github.com/openrazer/openrazer, GPL-2.0-or-later) lists, by product id,

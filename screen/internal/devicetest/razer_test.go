@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-package main
+package devicetest
 
 import (
 	"bytes"
@@ -265,18 +265,18 @@ func razerMouseCollections() []device.HIDCollection {
 
 // razerSystem is a computer with these collections; every collection
 // opened for feature reports is f, and is recorded.
-func razerSystem(t *testing.T, cs []device.HIDCollection, f *fakeRazer, opened *[]device.HIDCollection) system {
+func razerSystem(t *testing.T, cs []device.HIDCollection, f *fakeRazer, opened *[]device.HIDCollection) System {
 	var pages []string
 	sys := testSystem(t, func(v, p uint16) (hidpp.Transport, error) {
 		t.Errorf("HID++ opened for %04x:%04x", v, p)
 		return nil, errors.New("not here")
 	}, &pages)
-	sys.list = func() ([]device.HIDCollection, error) { return cs, nil }
-	sys.openFeature = func(c device.HIDCollection) (featureTransport, error) {
+	sys.List = func() ([]device.HIDCollection, error) { return cs, nil }
+	sys.OpenFeature = func(c device.HIDCollection) (FeatureTransport, error) {
 		*opened = append(*opened, c)
 		return f, nil
 	}
-	sys.sleep = f.sleep
+	sys.Sleep = f.sleep
 	return sys
 }
 
@@ -286,11 +286,11 @@ func runRazer(t *testing.T, cs []device.HIDCollection, f *fakeRazer) (out, repor
 	t.Helper()
 	sys := razerSystem(t, cs, f, &opened)
 	var o bytes.Buffer
-	if code := run(strings.NewReader("1\nn\n\n"), &o, sys); code != 0 {
+	if code := Run(strings.NewReader("1\nn\n\n"), &o, sys); code != 0 {
 		t.Errorf("exit code %d", code)
 	}
-	name := reportName(sys.now)
-	saved, err := os.ReadFile(filepath.Join(sys.dir, name))
+	name := reportName(sys.Now)
+	saved, err := os.ReadFile(filepath.Join(sys.Dir, name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -600,7 +600,7 @@ func TestRazerNoCollectionOnTheInterface(t *testing.T) {
 
 func TestRazerCollection(t *testing.T) {
 	one := device.HIDCollection{Vendor: razerVendor, Product: 0x0084, Interface: -1, Number: -1, FeatureLen: razerBufLen}
-	dev := groupDevices([]device.HIDCollection{one})[0]
+	dev := Group([]device.HIDCollection{one})[0]
 	if _, ok := razerCollection(dev, 0); !ok {
 		t.Error("a device with one interface is not interface 0")
 	}
@@ -617,11 +617,11 @@ func TestRazerOpenErrorIsScrubbed(t *testing.T) {
 	var opened []device.HIDCollection
 	f := &fakeRazer{}
 	sys := razerSystem(t, razerMouseCollections(), f, &opened)
-	sys.openFeature = func(c device.HIDCollection) (featureTransport, error) {
+	sys.OpenFeature = func(c device.HIDCollection) (FeatureTransport, error) {
 		return nil, fmt.Errorf("could not open %s: access denied", c.Path)
 	}
 	var out bytes.Buffer
-	run(strings.NewReader("1\nn\n\n"), &out, sys)
+	Run(strings.NewReader("1\nn\n\n"), &out, sys)
 	checkNoRazerSerial(t, out.String())
 	if !strings.Contains(out.String(), textNoAnswerRazer) {
 		t.Error("no no-answer text")

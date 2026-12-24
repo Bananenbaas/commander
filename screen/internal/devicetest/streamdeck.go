@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-package main
+package devicetest
 
 import (
 	"fmt"
 	"io"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
@@ -111,28 +110,27 @@ func readStreamDeck(raw io.Writer, t featureReader, offered []byte, clock func()
 }
 
 // streamDeckPart writes the Stream Deck section of a device's part of the
-// report and returns its summary lines, its notes, and the text to show
-// when reads were sent and none was answered.
-func streamDeckPart(b *strings.Builder, dev testDevice, sys system) (sum, notes []string, noAnswer string) {
-	b.WriteString("\nStream Deck requests (the protocol as Elgato's HID documentation describes it), with the raw answer and the time each took\n")
+// report.
+func streamDeckPart(w io.Writer, dev Device, a Access) Result {
+	fmt.Fprint(w, "\nStream Deck requests (the protocol as Elgato's HID documentation describes it), with the raw answer and the time each took\n")
 	c, offered, ok := streamdeck.Collection(dev.Collections)
 	if !ok {
-		fmt.Fprintf(b, "no collection with a %d-byte feature report that lists one of the reads: nothing sent\n", streamDeckLen)
-		return []string{"  serial number: not read"}, nil, ""
+		fmt.Fprintf(w, "no collection with a %d-byte feature report that lists one of the reads: nothing sent\n", streamDeckLen)
+		return Result{Summary: []string{"  serial number: not read"}}
 	}
-	t, err := sys.openFeature(c)
+	t, err := a.OpenFeature(c)
 	if err != nil {
-		fmt.Fprintf(b, "the collection could not be opened: %v\n", err)
-		return []string{"  serial number: not read"}, []string{"the Stream Deck could not be opened"}, textNoAnswerPlain
+		fmt.Fprintf(w, "the collection could not be opened: %v\n", err)
+		return Result{Summary: []string{"  serial number: not read", "the Stream Deck could not be opened"}, Silence: SilentPlain}
 	}
 	// Only the get half of the collection is handed on: the session cannot
 	// set a feature report.
-	sum, sent, answered := readStreamDeck(b, featureReader(t), offered, sys.clock)
+	sum, sent, answered := readStreamDeck(w, featureReader(t), offered, a.Clock)
 	t.Close()
 	if sent > 0 && !answered {
-		return sum, []string{"the Stream Deck did not answer"}, textNoAnswerPlain
+		return Result{Summary: append(sum, "the Stream Deck did not answer"), Asked: true, Silence: SilentPlain}
 	}
-	return sum, nil, ""
+	return Result{Summary: sum, Asked: sent > 0}
 }
 
 // streamDeckMeaning is the summary line of an answer, read as Elgato's

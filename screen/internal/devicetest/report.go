@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-package main
+package devicetest
 
 import (
 	"cmp"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"time"
@@ -23,21 +24,19 @@ const issueMax = 2000
 
 // reportHeader is the top of the report, once for all its devices: the
 // program and Windows version and the date.
-func reportHeader(sys system) string {
+func reportHeader(sys System) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Commander device test %s\n", version)
-	fmt.Fprintf(&b, "%s\n", sys.windows)
-	fmt.Fprintf(&b, "Date %s\n", sys.now.Format("2006-01-02 15:04 -0700"))
+	fmt.Fprintf(&b, "Commander device test %s\n", sys.Version)
+	fmt.Fprintf(&b, "%s\n", sys.Windows)
+	fmt.Fprintf(&b, "Date %s\n", sys.Now.Format("2006-01-02 15:04 -0700"))
 	return scrub(b.String())
 }
 
 // readDevice reads the device and returns its part of the report: the
-// device, its HID collections as Windows keeps them, and for a Logitech
-// device with HID++ collections, a Razer product of razerProducts, a Stream
-// Deck of streamDeckProducts or a Kraken of krakenProducts, every request
-// with its answer and time, then the summary. noAnswer is the text to show
-// when such a device did not answer, "" otherwise.
-func readDevice(dev testDevice, sys system) (text string, noAnswer string) {
+// device, its HID collections as Windows keeps them, then what Requests
+// writes, then the summary. noAnswer is the text to show when a device that
+// gets requests did not answer, "" otherwise.
+func readDevice(dev Device, sys System) (text string, noAnswer string) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Device %s", dev.label())
 	if len(dev.Collections) > 0 {
@@ -50,83 +49,87 @@ func readDevice(dev testDevice, sys system) (text string, noAnswer string) {
 		writeCollection(&b, i+1, c)
 	}
 
-	var sum []string
-	var silent bool // a device that gets requests did not answer
-	var notes []string
-	switch {
-	case dev.Vendor == logitechVendor && sys.openHIDPP != nil:
-		b.WriteString("\nHID++ requests, with the raw answer and the time each took\n")
-		t, err := sys.openHIDPP(dev.Vendor, dev.Product)
-		switch {
-		case errors.Is(err, device.ErrNoReports):
-			b.WriteString("no HID++ collections: nothing sent\n")
-		case err != nil:
-			fmt.Fprintf(&b, "the HID++ collections could not be opened: %v\n", err)
-			silent = true
-		default:
-			var answered bool
-			sum, answered = readHIDPP(&b, t, sys.wait, sys.clock)
-			t.Close()
-			silent = !answered
-		}
-		if silent {
-			noAnswer = textNoAnswer
-			notes = append(notes, "no HID++ device answered")
-		}
-	case dev.Vendor == razerVendor:
-		p, ok := razerProducts[dev.Product]
-		if !ok {
-			notes = append(notes, "a Razer product OpenRazer does not list: nothing sent")
-			break
-		}
-		sum = append(sum, fmt.Sprintf("OpenRazer lists it as %s, a %s; reports to interface %d, %d us between request and answer",
-			p.Name, p.Kind, p.Interface, p.WaitUS))
-		if sys.openFeature == nil {
-			break
-		}
-		b.WriteString("\nRazer requests (the protocol as OpenRazer describes it), with the raw answer and the time each took\n")
-		c, ok := razerCollection(dev, p.Interface)
-		if !ok {
-			fmt.Fprintf(&b, "no collection with a %d-byte feature report on interface %d: nothing sent\n", razerReportLen, p.Interface)
-			break
-		}
-		t, err := sys.openFeature(c)
-		if err != nil {
-			fmt.Fprintf(&b, "the collection could not be opened: %v\n", err)
-			silent = true
-		} else {
-			rs, answered := readRazer(&b, t, p, sys.sleep, sys.clock)
-			t.Close()
-			sum = append(sum, rs...)
-			silent = !answered
-		}
-		if silent {
-			noAnswer = textNoAnswerRazer
-			notes = append(notes, "the Razer device did not answer")
-		}
-	case dev.Vendor == elgatoVendor && streamDeckProducts[dev.Product] != "" && sys.openFeature != nil:
-		var rs, ns []string
-		rs, ns, noAnswer = streamDeckPart(&b, dev, sys)
-		sum, notes = append(sum, rs...), append(notes, ns...)
-	case dev.Vendor == nzxtVendor && krakenProducts[dev.Product] != "" && sys.openReports != nil:
-		var rs, ns []string
-		rs, ns, noAnswer = krakenPart(&b, dev, sys)
-		sum, notes = append(sum, rs...), append(notes, ns...)
-	}
-
+	res := Requests(&b, dev, sys.Access)
 	b.WriteString("\nSummary\n")
 	fmt.Fprintf(&b, "%s, %d HID collections\n", dev.label(), len(dev.Collections))
-	for _, l := range append(sum, notes...) {
+	for _, l := range res.Summary {
 		b.WriteString(l + "\n")
 	}
-	return scrub(b.String()), noAnswer
+	return scrub(b.String()), silentTexts[res.Silence]
+}
+
+// Requests sends a device its reads and writes every request to w with its
+// answer and time: for a Logitech device with HID++ collections, a Razer
+// product of razerProducts, a Stream Deck of streamDeckProducts and a
+// Kraken of krakenProducts. Any other device gets nothing sent.
+func Requests(w io.Writer, dev Device, a Access) Result {
+	switch {
+	case dev.Vendor == logitechVendor && a.OpenHIDPP != nil:
+		return logitechPart(w, dev, a)
+	case dev.Vendor == razerVendor:
+		return razerPart(w, dev, a)
+	case dev.Vendor == elgatoVendor && streamDeckProducts[dev.Product] != "" && a.OpenFeature != nil:
+		return streamDeckPart(w, dev, a)
+	case dev.Vendor == nzxtVendor && krakenProducts[dev.Product] != "" && a.OpenReports != nil:
+		return krakenPart(w, dev, a)
+	}
+	return Result{}
+}
+
+func logitechPart(w io.Writer, dev Device, a Access) Result {
+	fmt.Fprint(w, "\nHID++ requests, with the raw answer and the time each took\n")
+	t, err := a.OpenHIDPP(dev.Vendor, dev.Product)
+	if errors.Is(err, device.ErrNoReports) {
+		fmt.Fprint(w, "no HID++ collections: nothing sent\n")
+		return Result{}
+	}
+	if err != nil {
+		fmt.Fprintf(w, "the HID++ collections could not be opened: %v\n", err)
+		return Result{Summary: []string{"no HID++ device answered"}, Silence: SilentLogitech}
+	}
+	defer t.Close()
+	sum, answered := readHIDPP(w, t, a.Wait, a.Clock)
+	if !answered {
+		return Result{Summary: append(sum, "no HID++ device answered"), Asked: true, Silence: SilentLogitech}
+	}
+	return Result{Summary: sum, Asked: true}
+}
+
+func razerPart(w io.Writer, dev Device, a Access) Result {
+	p, ok := razerProducts[dev.Product]
+	if !ok {
+		return Result{Summary: []string{"a Razer product OpenRazer does not list: nothing sent"}}
+	}
+	sum := []string{fmt.Sprintf("OpenRazer lists it as %s, a %s; reports to interface %d, %d us between request and answer",
+		p.Name, p.Kind, p.Interface, p.WaitUS)}
+	if a.OpenFeature == nil {
+		return Result{Summary: sum}
+	}
+	fmt.Fprint(w, "\nRazer requests (the protocol as OpenRazer describes it), with the raw answer and the time each took\n")
+	c, ok := razerCollection(dev, p.Interface)
+	if !ok {
+		fmt.Fprintf(w, "no collection with a %d-byte feature report on interface %d: nothing sent\n", razerReportLen, p.Interface)
+		return Result{Summary: sum}
+	}
+	t, err := a.OpenFeature(c)
+	if err != nil {
+		fmt.Fprintf(w, "the collection could not be opened: %v\n", err)
+		return Result{Summary: append(sum, "the Razer device did not answer"), Silence: SilentRazer}
+	}
+	defer t.Close()
+	rs, answered := readRazer(w, t, p, a.Sleep, a.Clock)
+	sum = append(sum, rs...)
+	if !answered {
+		return Result{Summary: append(sum, "the Razer device did not answer"), Asked: true, Silence: SilentRazer}
+	}
+	return Result{Summary: sum, Asked: true}
 }
 
 // razerCollection is the collection a Razer product's reports go to: on
 // its interface (a device with one interface has no interface number in
 // its path, and counts as interface 0), with a feature report of 90 bytes
 // and report id 0, the one with the lowest collection number.
-func razerCollection(dev testDevice, iface int) (device.HIDCollection, bool) {
+func razerCollection(dev Device, iface int) (device.HIDCollection, bool) {
 	var found []device.HIDCollection
 	for _, c := range dev.Collections {
 		if c.FeatureLen == razerBufLen && (c.Interface == iface || (c.Interface < 0 && iface == 0)) {
@@ -187,7 +190,7 @@ func reportName(now time.Time) string {
 // address stays shorter than issueMax: first the names in the title are
 // cut short with ", ...", down to one; if that is not enough, the list in
 // the body too, with a line "...".
-func issueURL(devs []testDevice, file string) string {
+func issueURL(devs []Device, file string) string {
 	n := len(devs)
 	labels := make([]string, n)
 	names := make([]string, n)

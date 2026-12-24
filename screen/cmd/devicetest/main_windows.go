@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
-	"github.com/Bananenbaas/commander/screen/internal/hidpp"
+	"github.com/Bananenbaas/commander/screen/internal/devicetest"
 	"github.com/Bananenbaas/commander/screen/internal/testtool"
 )
 
@@ -17,21 +17,14 @@ func main() {
 	if exe, err := os.Executable(); err == nil {
 		dir = filepath.Dir(exe)
 	}
-	os.Exit(run(os.Stdin, os.Stdout, system{
-		list:      device.ListHID,
-		openHIDPP: hidpp.OpenTransport,
-		openFeature: func(c device.HIDCollection) (featureTransport, error) {
-			return device.OpenFeature(c.Path)
-		},
-		openReports: func(c device.HIDCollection) (reportTransport, error) {
-			return device.OpenInOut(c.Path, c.InputLen, c.OutputLen)
-		},
-		sleep:    time.Sleep,
-		openURL:  testtool.OpenURL,
-		showFile: testtool.ShowFile,
-		windows:  testtool.WindowsVersion(),
-		dir:      dir,
-		now:      time.Now(),
-		clock:    time.Now,
+	os.Exit(devicetest.Run(os.Stdin, os.Stdout, devicetest.System{
+		Access:   devicetest.WindowsAccess(),
+		List:     device.ListHID,
+		OpenURL:  testtool.OpenURL,
+		ShowFile: testtool.ShowFile,
+		Version:  version,
+		Windows:  testtool.WindowsVersion(),
+		Dir:      dir,
+		Now:      time.Now(),
 	}))
 }

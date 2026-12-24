@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-package main
+package devicetest
 
 import (
 	"errors"
@@ -147,9 +147,9 @@ func razerCRC(b []byte) byte {
 	return crc
 }
 
-// featureTransport is a HID collection opened for feature reports; on
+// FeatureTransport is a HID collection opened for feature reports; on
 // Windows a *device.Feature. buf[0] is the report id.
-type featureTransport interface {
+type FeatureTransport interface {
 	SetFeature(buf []byte) error
 	GetFeature(buf []byte) error
 	Close() error
@@ -164,7 +164,7 @@ var errNoValidAnswer = errors.New("no valid answer")
 // razerSession reads one Razer product through its own list of reads and
 // the allowlist, and writes one line per try to w.
 type razerSession struct {
-	t     featureTransport
+	t     FeatureTransport
 	p     razerProduct
 	w     io.Writer
 	sleep func(time.Duration)
@@ -272,7 +272,7 @@ func razerStatusName(b byte) string {
 // readRazer sends the product's reads in order and returns the summary
 // lines, and whether the device answered at all: one read taken, or
 // answered as not supported.
-func readRazer(raw io.Writer, t featureTransport, p razerProduct, sleep func(time.Duration), clock func() time.Time) (sum []string, answered bool) {
+func readRazer(raw io.Writer, t FeatureTransport, p razerProduct, sleep func(time.Duration), clock func() time.Time) (sum []string, answered bool) {
 	s := &razerSession{t: t, p: p, w: raw, sleep: sleep, clock: clock}
 	for _, r := range p.Reads {
 		ans, err := s.ask(r)

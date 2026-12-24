@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-package main
+package devicetest
 
 import "strings"
 
@@ -30,7 +30,7 @@ var knownNames = map[knownID]string{
 // knownName is the name of a device that Windows names only with a generic
 // word: from knownNames, else for a Razer product from razerProducts
 // ("Razer BLACKWIDOW V3 PRO", OpenRazer's name with spaces), else "".
-func knownName(vendor, product uint16) string {
+func KnownName(vendor, product uint16) string {
 	if n, ok := knownNames[knownID{vendor, product}]; ok {
 		return n
 	}

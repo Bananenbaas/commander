@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-package main
+package devicetest
 
 import (
 	"bytes"
@@ -110,20 +110,20 @@ func runDeck(t *testing.T, cs []device.HIDCollection, f *fakeDeck) (out, report 
 		t.Errorf("HID++ opened for %04x:%04x", v, p)
 		return nil, errors.New("not here")
 	}, &pages)
-	sys.list = func() ([]device.HIDCollection, error) { return cs, nil }
-	sys.openFeature = func(c device.HIDCollection) (featureTransport, error) {
+	sys.List = func() ([]device.HIDCollection, error) { return cs, nil }
+	sys.OpenFeature = func(c device.HIDCollection) (FeatureTransport, error) {
 		opened = append(opened, c)
 		return f, nil
 	}
-	sys.openReports = func(c device.HIDCollection) (reportTransport, error) {
+	sys.OpenReports = func(c device.HIDCollection) (ReportTransport, error) {
 		t.Errorf("a collection of %04x:%04x opened for output reports", c.Vendor, c.Product)
 		return nil, errors.New("not here")
 	}
 	var o bytes.Buffer
-	if code := run(strings.NewReader("1\nn\n\n"), &o, sys); code != 0 {
+	if code := Run(strings.NewReader("1\nn\n\n"), &o, sys); code != 0 {
 		t.Errorf("exit code %d", code)
 	}
-	saved, err := os.ReadFile(filepath.Join(sys.dir, reportName(sys.now)))
+	saved, err := os.ReadFile(filepath.Join(sys.Dir, reportName(sys.Now)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -349,13 +349,13 @@ func TestStreamDeckOtherElgatoProductSendsNothing(t *testing.T) {
 func TestStreamDeckOpenErrorIsScrubbed(t *testing.T) {
 	var pages []string
 	sys := testSystem(t, nil, &pages)
-	sys.list = func() ([]device.HIDCollection, error) { return deckCollections(allDeckIDs...), nil }
-	sys.openFeature = func(c device.HIDCollection) (featureTransport, error) {
+	sys.List = func() ([]device.HIDCollection, error) { return deckCollections(allDeckIDs...), nil }
+	sys.OpenFeature = func(c device.HIDCollection) (FeatureTransport, error) {
 		return nil, fmt.Errorf("could not open %s: access denied", c.Path)
 	}
 	var out bytes.Buffer
-	run(strings.NewReader("1\nn\n\n"), &out, sys)
-	saved, err := os.ReadFile(filepath.Join(sys.dir, reportName(sys.now)))
+	Run(strings.NewReader("1\nn\n\n"), &out, sys)
+	saved, err := os.ReadFile(filepath.Join(sys.Dir, reportName(sys.Now)))
 	if err != nil {
 		t.Fatal(err)
 	}

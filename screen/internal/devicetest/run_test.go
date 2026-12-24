@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-package main
+package devicetest
 
 import (
 	"bufio"
@@ -40,7 +40,7 @@ func fakeG703(t *testing.T, cable bool) (*hidpp.Fake, *hidpp.FakeMouse) {
 	t.Helper()
 	m := hidpp.NewFakeMouse()
 	for sector, file := range map[uint16]string{0x0000: "sector-0000.bin", 0x0001: "sector-0001.bin"} {
-		b, err := os.ReadFile(filepath.Join("..", "..", "internal", "g703", "testdata", file))
+		b, err := os.ReadFile(filepath.Join("..", "g703", "testdata", file))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -337,7 +337,7 @@ func testCollections() []device.HIDCollection {
 }
 
 func TestListLines(t *testing.T) {
-	devs := groupDevices(append(testCollections(),
+	devs := Group(append(testCollections(),
 		device.HIDCollection{Vendor: 0x046d, Product: 0xc090, Name: "G703 LIGHTSPEED"},
 		device.HIDCollection{Vendor: 0x1234, Product: 0x9999}))
 	got := listLines(devs)
@@ -360,7 +360,7 @@ func TestListLines(t *testing.T) {
 // (seen 2026-12-02: one device listed four times, as "HID-apparaat",
 // "HID-muis" and so on).
 func TestOneDeviceWithDifferentlyNamedCollections(t *testing.T) {
-	devs := groupDevices([]device.HIDCollection{
+	devs := Group([]device.HIDCollection{
 		{Vendor: 0x1e7d, Product: 0x0006, Name: "HID-apparaat"},
 		{Vendor: 0x1e7d, Product: 0x0006, Name: "HID-muis"},
 		{Vendor: 0x046d, Product: 0xc090, Name: "HID-muis"},
@@ -428,22 +428,22 @@ func TestParseDevices(t *testing.T) {
 	}
 }
 
-func testSystem(t *testing.T, open func(vendor, product uint16) (hidpp.Transport, error), opened *[]string) system {
-	return system{
-		list:      func() ([]device.HIDCollection, error) { return testCollections(), nil },
-		openHIDPP: open,
-		openURL: func(u string) error {
+func testSystem(t *testing.T, open func(vendor, product uint16) (hidpp.Transport, error), opened *[]string) System {
+	return System{
+		Access: Access{OpenHIDPP: open, Clock: fixedClock},
+		List:   func() ([]device.HIDCollection, error) { return testCollections(), nil },
+		OpenURL: func(u string) error {
 			*opened = append(*opened, u)
 			return nil
 		},
-		showFile: func(path string) error {
+		ShowFile: func(path string) error {
 			*opened = append(*opened, "file "+path)
 			return nil
 		},
-		windows: "Windows 10.0.26200",
-		dir:     t.TempDir(),
-		now:     t0,
-		clock:   fixedClock,
+		Version: "dev",
+		Windows: "Windows 10.0.26200",
+		Dir:     t.TempDir(),
+		Now:     t0,
 	}
 }
 
@@ -458,12 +458,12 @@ func TestRunReceiver(t *testing.T) {
 		return f, nil
 	}, &opened)
 	var out bytes.Buffer
-	code := run(strings.NewReader("2\ny\n\n"), &out, sys)
+	code := Run(strings.NewReader("2\ny\n\n"), &out, sys)
 	if code != 0 {
 		t.Errorf("exit code %d", code)
 	}
 	name := "devicetest-2026-12-01-1403.txt"
-	path := filepath.Join(sys.dir, name)
+	path := filepath.Join(sys.Dir, name)
 	saved, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -538,8 +538,8 @@ func TestRunOtherDeviceSendsNothing(t *testing.T) {
 		return nil, errors.New("not here")
 	}, &opened)
 	var out bytes.Buffer
-	run(strings.NewReader("1\nn\n\n"), &out, sys)
-	saved, err := os.ReadFile(filepath.Join(sys.dir, "devicetest-2026-12-01-1403.txt"))
+	Run(strings.NewReader("1\nn\n\n"), &out, sys)
+	saved, err := os.ReadFile(filepath.Join(sys.Dir, "devicetest-2026-12-01-1403.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -567,9 +567,9 @@ func TestRunNoAnswer(t *testing.T) {
 	var opened []string
 	silent := &hidpp.Fake{}
 	sys := testSystem(t, func(uint16, uint16) (hidpp.Transport, error) { return silent, nil }, &opened)
-	sys.wait = time.Millisecond
+	sys.Wait = time.Millisecond
 	var out bytes.Buffer
-	run(strings.NewReader("2\nn\n\n"), &out, sys)
+	Run(strings.NewReader("2\nn\n\n"), &out, sys)
 	if !strings.Contains(out.String(), textNoAnswer+"\n") {
 		t.Errorf("output lacks the no-answer text:\n%s", out.String())
 	}
@@ -590,7 +590,7 @@ func TestRunOpenErrorIsScrubbed(t *testing.T) {
 		return nil, fmt.Errorf("could not open %s: access denied", testPath)
 	}, &opened)
 	var out bytes.Buffer
-	run(strings.NewReader("2\nn\n\n"), &out, sys)
+	Run(strings.NewReader("2\nn\n\n"), &out, sys)
 	checkNoSerial(t, out.String())
 	if !strings.Contains(out.String(), textNoAnswer) {
 		t.Error("no no-answer text")
@@ -600,9 +600,9 @@ func TestRunOpenErrorIsScrubbed(t *testing.T) {
 func TestRunNoDevices(t *testing.T) {
 	var opened []string
 	sys := testSystem(t, nil, &opened)
-	sys.list = func() ([]device.HIDCollection, error) { return nil, nil }
+	sys.List = func() ([]device.HIDCollection, error) { return nil, nil }
 	var out bytes.Buffer
-	if code := run(strings.NewReader("\n"), &out, sys); code != 1 {
+	if code := Run(strings.NewReader("\n"), &out, sys); code != 1 {
 		t.Errorf("exit code %d", code)
 	}
 	want := textTitle + "\n" + textIntro + "\n\n" + textNoDevices + "\n" + textEnd + "\n"
@@ -614,9 +614,9 @@ func TestRunNoDevices(t *testing.T) {
 func TestRunCouldNotSave(t *testing.T) {
 	var opened []string
 	sys := testSystem(t, nil, &opened)
-	sys.dir = filepath.Join(sys.dir, "missing")
+	sys.Dir = filepath.Join(sys.Dir, "missing")
 	var out bytes.Buffer
-	run(strings.NewReader("1\n\n"), &out, sys)
+	Run(strings.NewReader("1\n\n"), &out, sys)
 	o := out.String()
 	if !strings.Contains(o, "Device Test device (1234:5678)") || !strings.HasSuffix(o, textNotSaved+"\n\n"+textEnd+"\n") {
 		t.Errorf("output:\n%s", o)
@@ -645,15 +645,15 @@ func TestRunSeveralDevices(t *testing.T) {
 		}
 		return silent, nil
 	}, &opened)
-	sys.list = func() ([]device.HIDCollection, error) { return threeDevices(), nil }
-	sys.wait = time.Millisecond
+	sys.List = func() ([]device.HIDCollection, error) { return threeDevices(), nil }
+	sys.Wait = time.Millisecond
 	var out bytes.Buffer
 	// A wrong answer first, then the three in another order, one twice.
-	if code := run(strings.NewReader("1 and 2\n3, 1 2 1\ny\n\n"), &out, sys); code != 0 {
+	if code := Run(strings.NewReader("1 and 2\n3, 1 2 1\ny\n\n"), &out, sys); code != 0 {
 		t.Errorf("exit code %d", code)
 	}
 	name := "devicetest-2026-12-01-1403.txt"
-	path := filepath.Join(sys.dir, name)
+	path := filepath.Join(sys.Dir, name)
 	o := out.String()
 	wantOut := textTitle + "\n" + textIntro + "\n\n" + textList + "\n" +
 		"1. Test device (1234:5678)\n2. USB Receiver (046d:c539)\n3. Zeta pad (2222:0001)\n\n" +
@@ -753,9 +753,9 @@ func TestRunAllThenNo(t *testing.T) {
 	sys := testSystem(t, func(uint16, uint16) (hidpp.Transport, error) {
 		return nil, fmt.Errorf("busy: %w", device.ErrNoReports)
 	}, &opened)
-	sys.list = func() ([]device.HIDCollection, error) { return threeDevices(), nil }
+	sys.List = func() ([]device.HIDCollection, error) { return threeDevices(), nil }
 	var out bytes.Buffer
-	run(strings.NewReader(" All \nn\n\n"), &out, sys)
+	Run(strings.NewReader(" All \nn\n\n"), &out, sys)
 	o := out.String()
 	for _, want := range []string{
 		"Reading device 1 of 3: the Test device.",
@@ -774,7 +774,7 @@ func TestRunAllThenNo(t *testing.T) {
 	if len(opened) != 0 {
 		t.Errorf("opened %q after n", opened)
 	}
-	saved, err := os.ReadFile(filepath.Join(sys.dir, "devicetest-2026-12-01-1403.txt"))
+	saved, err := os.ReadFile(filepath.Join(sys.Dir, "devicetest-2026-12-01-1403.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -788,11 +788,11 @@ func TestRunAllThenNo(t *testing.T) {
 func TestRunNothingOpens(t *testing.T) {
 	var opened []string
 	sys := testSystem(t, nil, &opened)
-	sys.openURL = func(string) error { return errors.New("no browser") }
-	sys.showFile = func(string) error { return errors.New("no explorer") }
+	sys.OpenURL = func(string) error { return errors.New("no browser") }
+	sys.ShowFile = func(string) error { return errors.New("no explorer") }
 	var out bytes.Buffer
-	run(strings.NewReader("1\ny\n\n"), &out, sys)
-	path := filepath.Join(sys.dir, "devicetest-2026-12-01-1403.txt")
+	Run(strings.NewReader("1\ny\n\n"), &out, sys)
+	path := filepath.Join(sys.Dir, "devicetest-2026-12-01-1403.txt")
 	want := textAsk + "\n" + issuePage + "?body=Drag%20the%20report%20file%20here%3A%20devicetest-2026-12-01-1403.txt%0A%0ADevices%3A%0ATest%20device%20%281234%3A5678%29&title=Device%20test%3A%20Test%20device%20%281234%3A5678%29\n" +
 		path + "\n\n" + textEnd + "\n"
 	if o := out.String(); !strings.HasSuffix(o, want) || strings.Contains(o, textShown) {
@@ -801,9 +801,9 @@ func TestRunNothingOpens(t *testing.T) {
 }
 
 func TestIssueURLLength(t *testing.T) {
-	var devs []testDevice
+	var devs []Device
 	for i := range 60 {
-		devs = append(devs, testDevice{Vendor: 0x1234, Product: uint16(i), Name: fmt.Sprintf("A rather long product name %02d", i)})
+		devs = append(devs, Device{Vendor: 0x1234, Product: uint16(i), Name: fmt.Sprintf("A rather long product name %02d", i)})
 	}
 	for _, n := range []int{1, 2, 5, 20, 60} {
 		u := issueURL(devs[:n], "devicetest-2026-12-03-2150.txt")

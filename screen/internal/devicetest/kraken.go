@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-package main
+package devicetest
 
 import (
 	"errors"
@@ -93,9 +93,9 @@ const (
 	krakenReads = 12
 )
 
-// reportTransport is a HID collection opened for output and input
+// ReportTransport is a HID collection opened for output and input
 // reports; on Windows a *device.InOut. It has no feature reports.
-type reportTransport interface {
+type ReportTransport interface {
 	// Flush drops the input reports that are queued.
 	Flush() error
 	// Write sends one output report; report[0] is its report id.
@@ -108,7 +108,7 @@ type reportTransport interface {
 // krakenSession reads one Kraken through the allowlist and the report ids
 // Windows lists for its collection, and writes one line per request to w.
 type krakenSession struct {
-	t       reportTransport
+	t       ReportTransport
 	out, in []byte // the output and input report ids Windows lists
 	w       io.Writer
 	clock   func() time.Time
@@ -227,7 +227,7 @@ func (s *krakenSession) note(format string, a ...any) {
 // readKraken sends the requests of the allowlist in order and returns the
 // summary lines, how many requests were sent, and whether the Kraken
 // answered one of them.
-func readKraken(raw io.Writer, t reportTransport, out, in []byte, clock func() time.Time) (sum []string, sent int, answered bool) {
+func readKraken(raw io.Writer, t ReportTransport, out, in []byte, clock func() time.Time) (sum []string, sent int, answered bool) {
 	s := &krakenSession{t: t, out: out, in: in, w: raw, clock: clock}
 	for _, cmd := range krakenAllowlist {
 		ans, err := s.send(krakenReport(cmd))
@@ -247,28 +247,26 @@ func readKraken(raw io.Writer, t reportTransport, out, in []byte, clock func() t
 	return s.sum, sent, answered
 }
 
-// krakenPart writes the Kraken section of a device's part of the report
-// and returns its summary lines, its notes, and the text to show when
-// requests were sent and none was answered.
-func krakenPart(b *strings.Builder, dev testDevice, sys system) (sum, notes []string, noAnswer string) {
-	b.WriteString("\nKraken requests (the protocol as the Linux nzxt-kraken3 driver and liquidctl's protocol notes describe it), with the answer and the time each took\n")
-	b.WriteString(textKrakenMasked + "\n")
+// krakenPart writes the Kraken section of a device's part of the report.
+func krakenPart(w io.Writer, dev Device, a Access) Result {
+	fmt.Fprint(w, "\nKraken requests (the protocol as the Linux nzxt-kraken3 driver and liquidctl's protocol notes describe it), with the answer and the time each took\n")
+	fmt.Fprintln(w, textKrakenMasked)
 	c, out, in, ok := krakenCollection(dev)
 	if !ok {
-		fmt.Fprintf(b, "no collection with %d-byte output and input reports that lists one of the requests and its answer: nothing sent\n", krakenLen)
-		return []string{"  serial number: not read"}, nil, ""
+		fmt.Fprintf(w, "no collection with %d-byte output and input reports that lists one of the requests and its answer: nothing sent\n", krakenLen)
+		return Result{Summary: []string{"  serial number: not read"}}
 	}
-	t, err := sys.openReports(c)
+	t, err := a.OpenReports(c)
 	if err != nil {
-		fmt.Fprintf(b, "the collection could not be opened: %v\n", err)
-		return []string{"  serial number: not read"}, []string{"the Kraken could not be opened"}, textNoAnswerPlain
+		fmt.Fprintf(w, "the collection could not be opened: %v\n", err)
+		return Result{Summary: []string{"  serial number: not read", "the Kraken could not be opened"}, Silence: SilentPlain}
 	}
-	sum, sent, answered := readKraken(b, t, out, in, sys.clock)
+	sum, sent, answered := readKraken(w, t, out, in, a.Clock)
 	t.Close()
 	if sent > 0 && !answered {
-		return sum, []string{textNoAnswerKraken}, textNoAnswerKraken
+		return Result{Summary: append(sum, textNoAnswerKraken), Asked: true, Silence: SilentKraken}
 	}
-	return sum, nil, ""
+	return Result{Summary: sum, Asked: sent > 0}
 }
 
 // krakenReadName names a request for the summary.
@@ -322,7 +320,7 @@ func krakenMeaning(cmd krakenCmd, b []byte) string {
 // with output and input reports of 64 bytes that lists the output report
 // of one of the requests and the input report of its answer. It returns
 // the output and input report ids Windows lists for it.
-func krakenCollection(dev testDevice) (c device.HIDCollection, out, in []byte, ok bool) {
+func krakenCollection(dev Device) (c device.HIDCollection, out, in []byte, ok bool) {
 	for _, c := range dev.Collections {
 		if c.OutputLen != krakenLen || c.InputLen != krakenLen {
 			continue

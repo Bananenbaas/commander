@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-package main
+package devicetest
 
 import (
 	"net/url"
@@ -15,14 +15,14 @@ import (
 // knownNames, in the list, the report and the issue title (seen: the KB7
 // listed as "HID Device").
 func TestKnownNameForGenericDevice(t *testing.T) {
-	devs := groupDevices([]device.HIDCollection{
+	devs := Group([]device.HIDCollection{
 		{Vendor: 0x10f5, Product: 0x5038, Name: "HID Device", Interface: 0, Number: -1},
 		{Vendor: 0x10f5, Product: 0x5038, Name: "HID-apparaat", Interface: 1, Number: -1},
 	})
 	if got, want := listLines(devs), []string{"1. Turtle Beach KB7 (10f5:5038)"}; !slices.Equal(got, want) {
 		t.Fatalf("list = %q, want %q", got, want)
 	}
-	text, _ := readDevice(devs[0], system{})
+	text, _ := readDevice(devs[0], System{})
 	if !strings.HasPrefix(text, "Device Turtle Beach KB7 (10f5:5038), release") {
 		t.Errorf("report starts %q", text)
 	}
@@ -39,7 +39,7 @@ func TestKnownNameForGenericDevice(t *testing.T) {
 }
 
 func TestKnownNameRules(t *testing.T) {
-	devs := groupDevices([]device.HIDCollection{
+	devs := Group([]device.HIDCollection{
 		// A localized generic name counts as generic.
 		{Vendor: 0x0fd9, Product: 0x006c, Name: "HID-apparaat"},
 		// A name from Windows wins over the table.

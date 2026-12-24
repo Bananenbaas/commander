@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-package main
+package devicetest
 
 import (
 	"bytes"
@@ -160,18 +160,18 @@ func krakenCollections(product uint16, out, in []byte) []device.HIDCollection {
 // krakenSystem is a computer with these collections; a collection opened
 // for output and input reports is f. Opening anything for feature reports
 // or HID++ fails the test.
-func krakenSystem(t *testing.T, cs []device.HIDCollection, f *fakeKraken, opened *[]device.HIDCollection) system {
+func krakenSystem(t *testing.T, cs []device.HIDCollection, f *fakeKraken, opened *[]device.HIDCollection) System {
 	var pages []string
 	sys := testSystem(t, func(v, p uint16) (hidpp.Transport, error) {
 		t.Errorf("HID++ opened for %04x:%04x", v, p)
 		return nil, errors.New("not here")
 	}, &pages)
-	sys.list = func() ([]device.HIDCollection, error) { return cs, nil }
-	sys.openFeature = func(c device.HIDCollection) (featureTransport, error) {
+	sys.List = func() ([]device.HIDCollection, error) { return cs, nil }
+	sys.OpenFeature = func(c device.HIDCollection) (FeatureTransport, error) {
 		t.Errorf("a collection of %04x:%04x opened for feature reports", c.Vendor, c.Product)
 		return nil, errors.New("not here")
 	}
-	sys.openReports = func(c device.HIDCollection) (reportTransport, error) {
+	sys.OpenReports = func(c device.HIDCollection) (ReportTransport, error) {
 		*opened = append(*opened, c)
 		return f, nil
 	}
@@ -185,10 +185,10 @@ func runKraken(t *testing.T, cs []device.HIDCollection, f *fakeKraken) (out, rep
 	f.t = t
 	sys := krakenSystem(t, cs, f, &opened)
 	var o bytes.Buffer
-	if code := run(strings.NewReader("1\nn\n\n"), &o, sys); code != 0 {
+	if code := Run(strings.NewReader("1\nn\n\n"), &o, sys); code != 0 {
 		t.Errorf("exit code %d", code)
 	}
-	saved, err := os.ReadFile(filepath.Join(sys.dir, reportName(sys.now)))
+	saved, err := os.ReadFile(filepath.Join(sys.Dir, reportName(sys.Now)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -547,12 +547,12 @@ func TestKrakenOpenErrorIsScrubbed(t *testing.T) {
 	var opened []device.HIDCollection
 	f := &fakeKraken{t: t}
 	sys := krakenSystem(t, krakenCollections(0x3012, krakenOutIDs, krakenInIDs), f, &opened)
-	sys.openReports = func(c device.HIDCollection) (reportTransport, error) {
+	sys.OpenReports = func(c device.HIDCollection) (ReportTransport, error) {
 		return nil, fmt.Errorf("could not open %s: access denied", c.Path)
 	}
 	var out bytes.Buffer
-	run(strings.NewReader("1\nn\n\n"), &out, sys)
-	saved, err := os.ReadFile(filepath.Join(sys.dir, reportName(sys.now)))
+	Run(strings.NewReader("1\nn\n\n"), &out, sys)
+	saved, err := os.ReadFile(filepath.Join(sys.Dir, reportName(sys.Now)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -577,26 +577,26 @@ func TestRunAllFamiliesSendsOnlyTheLists(t *testing.T) {
 	cs = append(cs, testCollections()[0])
 	var pages []string
 	sys := testSystem(t, nil, &pages)
-	sys.list = func() ([]device.HIDCollection, error) { return cs, nil }
-	sys.openFeature = func(c device.HIDCollection) (featureTransport, error) {
+	sys.List = func() ([]device.HIDCollection, error) { return cs, nil }
+	sys.OpenFeature = func(c device.HIDCollection) (FeatureTransport, error) {
 		if c.Vendor != elgatoVendor {
 			t.Errorf("a collection of %04x:%04x opened for feature reports", c.Vendor, c.Product)
 		}
 		return deck, nil
 	}
-	sys.openReports = func(c device.HIDCollection) (reportTransport, error) {
+	sys.OpenReports = func(c device.HIDCollection) (ReportTransport, error) {
 		if c.Vendor != nzxtVendor {
 			t.Errorf("a collection of %04x:%04x opened for output reports", c.Vendor, c.Product)
 		}
 		return kraken, nil
 	}
 	var out bytes.Buffer
-	if code := run(strings.NewReader("all\nn\n\n"), &out, sys); code != 0 {
+	if code := Run(strings.NewReader("all\nn\n\n"), &out, sys); code != 0 {
 		t.Errorf("exit code %d", code)
 	}
 	checkDeckGets(t, deck, 0x05, 0x04, 0x07, 0x08, 0x0a)
 	checkKrakenWrites(t, kraken, krakenRequest(0x10, 0x01), krakenRequest(0x74, 0x01), krakenRequest(0x30, 0x01))
-	saved, err := os.ReadFile(filepath.Join(sys.dir, reportName(sys.now)))
+	saved, err := os.ReadFile(filepath.Join(sys.Dir, reportName(sys.Now)))
 	if err != nil {
 		t.Fatal(err)
 	}
