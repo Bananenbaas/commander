@@ -3,15 +3,17 @@
 package lightedit
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
-// decode reads a [light] (and anything else) written as TOML, as the window
-// gets it from a file.
 func decode(t *testing.T, text string) *layout.File {
 	t.Helper()
 	f, err := layout.DecodeFile([]byte("profile = 0\n" + text))
@@ -359,7 +361,6 @@ func TestToFileWritesSettings(t *testing.T) {
 	}
 }
 
-// A file Commander writes from the simple view must load.
 func TestToFileLoads(t *testing.T) {
 	l := ToFile(Simple{
 		Base: "wave", Colors: []string{"#FF0000", "#0000FF"}, Speed: 1.5, Direction: "left",
@@ -411,5 +412,27 @@ func TestStored(t *testing.T) {
 	}
 	if got := StoredFromFile(&layout.FileStored{Color: "#ff8000"}); got.Color != "#FF8000" || got.Mode != "color" {
 		t.Fatalf("lower-case color: got %#v", got)
+	}
+}
+
+func TestBreathFitsTheWindowsSlider(t *testing.T) {
+	page, err := os.ReadFile(filepath.Join("..", "gui", "web", "lighting.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]float64{"PERIOD_FAST": minPeriod, "PERIOD_SLOW": maxPeriod} {
+		m := regexp.MustCompile(`\b` + name + `\s*=\s*([0-9.]+)`).FindSubmatch(page)
+		if m == nil {
+			t.Fatalf("lighting.js has no %s", name)
+		}
+		if got, err := strconv.ParseFloat(string(m[1]), 64); err != nil || got != want {
+			t.Errorf("%s is %s in the window, want %v", name, m[1], want)
+		}
+	}
+	for period, fits := range map[string]bool{"999ms": false, "1s": true, "10s": true, "10.1s": false} {
+		f := decode(t, "[[light.layer]]\neffect = \"breathing\"\nperiod = \""+period+"\"\n")
+		if _, ok, reason := FromFile(f.Light); ok != fits {
+			t.Errorf("a breath of %s: fits %v (%s), want %v", period, ok, reason, fits)
+		}
 	}
 }
