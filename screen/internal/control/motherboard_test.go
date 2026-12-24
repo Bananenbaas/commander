@@ -26,6 +26,7 @@ type boardRig struct {
 	absent  bool
 	fail    error
 	fusion  bool
+	hidden  bool
 	unknown error
 	sent    []*gigabyte.Fake
 }
@@ -49,6 +50,11 @@ func boardService(t *testing.T, r *boardRig, off ...string) (*Service, *module.R
 			r.sent = append(r.sent, f)
 			return f, nil
 		},
+		Shown: func([]string) (map[string]bool, error) {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			return map[string]bool{procs.RGBFusionApp: r.fusion}, nil
+		},
 	}}, module.PC{Board: "X570 AORUS MASTER"}), module.Settings{Off: off}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +67,7 @@ func boardService(t *testing.T, r *boardRig, off ...string) (*Service, *module.R
 			Running: func([]string) (map[string]bool, error) {
 				r.mu.Lock()
 				defer r.mu.Unlock()
-				return map[string]bool{procs.RGBFusion[0]: r.fusion}, r.unknown
+				return map[string]bool{procs.RGBFusionApp: r.fusion || r.hidden}, r.unknown
 			},
 			Report: func(v any) { s.SetModuleState(in.ID, v) },
 		}
@@ -222,6 +228,17 @@ func TestSaveMotherboardWhileRGBFusionRuns(t *testing.T) {
 	}
 	if r.opened() != 0 {
 		t.Error("the controller was opened")
+	}
+}
+
+func TestSaveMotherboardWhileRGBFusionHasNoWindow(t *testing.T) {
+	r := &boardRig{hidden: true}
+	s, _ := boardService(t, r)
+	if e, p := waitBoard(t, s, connected); e["held"] != nil || p["held"] == true {
+		t.Errorf("RGB Fusion without a window: %v, %v", e, p)
+	}
+	if res := call(t, s, "saveMotherboard", savePCIe); res["ok"] != true || res["sent"] != true || r.opened() != 1 {
+		t.Errorf("answer %v, opened %d times", res, r.opened())
 	}
 }
 

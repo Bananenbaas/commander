@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package procs
+
+import "errors"
+
+var ErrOtherSession = errors.New("procs: the program runs in another session, whose windows can't be listed")
+
+type process struct {
+	id   uint32
+	name string
+}
+
+type lists struct {
+	processes func() ([]process, error)
+	visible   func() (map[uint32]bool, error)
+	here      func(id uint32) (bool, error)
+}
+
+func Shown(names []string) (map[string]bool, error) { return shown(system, names) }
+
+func shown(l lists, names []string) (map[string]bool, error) {
+	running, err := l.processes()
+	if err != nil {
+		return nil, err
+	}
+	visible, err := l.visible()
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, len(names))
+	for _, name := range names {
+		out[name] = false
+		var unseen error
+		for _, p := range running {
+			if !match([]string{p.name}, []string{name})[name] {
+				continue
+			}
+			if visible[p.id] {
+				out[name] = true
+				break
+			}
+			if here, err := l.here(p.id); err != nil {
+				unseen = err
+			} else if !here {
+				unseen = ErrOtherSession
+			}
+		}
+		if !out[name] && unseen != nil {
+			return nil, unseen
+		}
+	}
+	return out, nil
+}

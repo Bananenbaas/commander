@@ -23,6 +23,7 @@ type Module struct {
 	Model   board.Model
 	Open    func() (board.Device, error)
 	Present func() (bool, error)
+	Shown   func([]string) (map[string]bool, error)
 }
 
 func (m Module) Info() module.Info {
@@ -78,6 +79,7 @@ func (m Module) Start(ctx context.Context, h module.Host) (module.Instance, erro
 		Present: present,
 		Load:    loader(h.Dir, m.Model, logf),
 		Running: h.Running,
+		Shown:   m.Shown,
 		Status:  func(s board.Status) { report(s) },
 		Logf:    logf,
 	})

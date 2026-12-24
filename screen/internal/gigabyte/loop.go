@@ -25,6 +25,7 @@ type Deps struct {
 	Present func() (bool, error)
 	Load    func() ([]ZoneLook, error)
 	Running func([]string) (map[string]bool, error)
+	Shown   func([]string) (map[string]bool, error)
 	Status  func(Status)
 	Logf    func(string, ...any)
 	Poll    time.Duration
@@ -84,6 +85,7 @@ type Owner struct {
 	reported  bool
 	last      Status
 	programs  string
+	windows   string
 	trouble   string
 	listError string
 }
@@ -91,6 +93,9 @@ type Owner struct {
 func NewOwner(d Deps) *Owner {
 	if d.Running == nil {
 		d.Running = procs.Running
+	}
+	if d.Shown == nil {
+		d.Shown = procs.Shown
 	}
 	if d.Logf == nil {
 		d.Logf = func(string, ...any) {}
@@ -127,7 +132,7 @@ func (o *Owner) Resumed() { o.signal(func(e *events) { e.resumed = true }) }
 func (o *Owner) Reload() { o.signal(func(e *events) { e.reload = true }) }
 
 func (o *Owner) Free() error {
-	held, err := o.fusion()
+	held, _, err := o.fusion()
 	switch {
 	case err != nil:
 		return fmt.Errorf("%w: %w", ErrUnknownPrograms, err)
@@ -230,26 +235,38 @@ func (o *Owner) differs() bool {
 	return err != nil || !slices.Equal(looks, o.sent)
 }
 
-func (o *Owner) fusion() (bool, error) {
+func (o *Owner) fusion() (held bool, unseen, err error) {
 	running, err := o.d.Running(procs.RGBFusion)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	for _, name := range procs.RGBFusion {
-		if running[name] {
-			return true, nil
+		if running[name] && name != procs.RGBFusionApp {
+			return true, nil, nil
 		}
 	}
-	return false, nil
+	if !running[procs.RGBFusionApp] {
+		return false, nil, nil
+	}
+	shown, err := o.d.Shown([]string{procs.RGBFusionApp})
+	if err != nil {
+		return true, err, nil
+	}
+	return shown[procs.RGBFusionApp], nil, nil
 }
 
 func (o *Owner) look() (held, known bool) {
-	held, err := o.fusion()
+	held, unseen, err := o.fusion()
 	if err != nil {
 		o.logOnce(&o.programs, fmt.Sprintf("motherboard: checking the running programs: %v", err))
 		return false, false
 	}
 	o.programs = ""
+	if unseen != nil {
+		o.logOnce(&o.windows, fmt.Sprintf("motherboard: looking for the window of RGB Fusion, which counts as in use until that works: %v", unseen))
+	} else {
+		o.windows = ""
+	}
 	if held {
 		o.clearAt = time.Time{}
 		if !o.held {

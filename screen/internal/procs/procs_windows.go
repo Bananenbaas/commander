@@ -26,6 +26,18 @@ func list() ([]string, error) {
 // listProcs returns every process of a Toolhelp snapshot; the path is empty
 // for processes that may not be opened.
 func listProcs() ([]Proc, error) {
+	running, err := snapshot()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Proc, len(running))
+	for i, p := range running {
+		out[i] = Proc{Name: p.name, Path: imagePath(p.id)}
+	}
+	return out, nil
+}
+
+func snapshot() ([]process, error) {
 	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
 		return nil, err
@@ -36,12 +48,9 @@ func listProcs() ([]Proc, error) {
 	if err := windows.Process32First(snap, &entry); err != nil {
 		return nil, err
 	}
-	var out []Proc
+	var out []process
 	for {
-		out = append(out, Proc{
-			Name: windows.UTF16ToString(entry.ExeFile[:]),
-			Path: imagePath(entry.ProcessID),
-		})
+		out = append(out, process{id: entry.ProcessID, name: windows.UTF16ToString(entry.ExeFile[:])})
 		if err := windows.Process32Next(snap, &entry); err != nil {
 			if err == windows.ERROR_NO_MORE_FILES {
 				return out, nil

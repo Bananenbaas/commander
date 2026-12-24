@@ -67,6 +67,9 @@ func TestRGBFusionNames(t *testing.T) {
 	if want := []string{"RGBFusion.exe", "SelLed.exe", "SelLedV2.exe"}; !slices.Equal(RGBFusion, want) {
 		t.Fatalf("RGBFusion = %q, want %q", RGBFusion, want)
 	}
+	if RGBFusionApp != "RGBFusion.exe" {
+		t.Errorf("RGBFusionApp = %q", RGBFusionApp)
+	}
 	for _, name := range RGBFusion {
 		if !match([]string{strings.ToLower(name)}, RGBFusion)[name] {
 			t.Errorf("%s runs and isn't seen", name)
