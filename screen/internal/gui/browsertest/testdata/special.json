@@ -265,6 +265,13 @@
     "popover: DisplayPad not in use by Commander / The DisplayPad is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
     "focus: nav:updates"
   ],
+  "a mark comes on the row with the keyboard": [
+    "page: kb7 buttons",
+    "status: dot, KB7 not responding",
+    "mark kb7: alert: KB7 not responding / Close the menu on the KB7's screen. / If that doesn't help, unplug the KB7 and plug it back in.",
+    "notice: The KB7 isn't responding. / Close the menu on the KB7's screen. / If that doesn't help, unplug the KB7 and plug it back in.",
+    "focus: nav:kb7"
+  ],
   "a mark explained": [
     "page: updates",
     "status: dot, KB7 not connected",
@@ -274,6 +281,10 @@
     "mark motherboard: off: X570 AORUS MASTER not connected",
     "popover: KB7 not connected",
     "focus: nav:updates"
+  ],
+  "another row clicked while it saves": [
+    "page: game:profiles/space-trader.toml",
+    "status: dot ok, Running · Space Trader"
   ],
   "configuration folder not changed": [
     "page: settings Settings:files",
@@ -518,6 +529,10 @@
     "status: dot ok, Running · Space Trader",
     "error: Could not save. The drive is full.",
     "focus: rename:g703:name"
+  ],
+  "renamed with Enter": [
+    "page: g703 g703:buttons",
+    "status: dot ok, Running · Space Trader"
   ],
   "save failed, firmware": [
     "page: kb7 buttons",

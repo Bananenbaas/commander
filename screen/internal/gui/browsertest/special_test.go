@@ -227,6 +227,25 @@ var barCases = []special{
 		p.press("Enter", 0)
 		p.forward(time.Second)
 	}},
+	{name: "renamed with Enter", page: "g703", do: func(p *page) {
+		clicking(keyed("rename:g703"))(p)
+		p.write(keyed("rename:g703:name"), "Mouse")
+		p.press("Enter", 0)
+		p.forward(time.Second)
+	}},
+	{name: "another row clicked while it saves", page: aGame, do: func(p *page) {
+		p.next("saveGameProfile", object{"after": 5000})
+		p.write("#gp-short", "ST")
+		p.forward(time.Second)
+		clicking(saveButton, keyed("nav:updates"))(p)
+		p.forward(time.Minute)
+	}},
+	{name: "a mark comes on the row with the keyboard", page: "kb7", do: func(p *page) {
+		p.setFocus(keyed("nav:new"))
+		p.press("Tab", 0)
+		p.become("not responding")
+		p.forward(time.Second)
+	}},
 	{name: "a mark explained", state: "nothing connected", page: "updates", do: func(p *page) { p.hover(keyed("nav:kb7") + " .nav-mark") }},
 	{name: "a long mark explained", state: "firmware", page: "updates", do: func(p *page) { p.hover(keyed("nav:displaypad") + " .nav-mark") }},
 }
