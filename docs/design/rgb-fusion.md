@@ -226,6 +226,8 @@ already.
 - A send looks for RGB Fusion before the controller is opened, before the first
   zone and after the last one. Seen in the last look, the send counts as not
   done and is made again once RGB Fusion has closed.
+- Once the module is stopped, no packet goes out anymore, also not the rest of
+  a send in progress on a controller that answers late.
 - `Status` tells three things apart: the controller is in Windows' list, it is
   in use, and RGB Fusion has it. So the device has its place in the sidebar at
   first use, also while RGB Fusion runs.

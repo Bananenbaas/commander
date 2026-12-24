@@ -60,11 +60,12 @@ type events struct {
 }
 
 type Owner struct {
-	d     Deps
-	wait  time.Duration
-	sleep func(time.Duration)
-	wake  chan struct{}
-	done  chan struct{}
+	d       Deps
+	wait    time.Duration
+	sleep   func(time.Duration)
+	stopped func() bool
+	wake    chan struct{}
+	done    chan struct{}
 
 	mu      sync.Mutex
 	pending events
@@ -106,7 +107,7 @@ func NewOwner(d Deps) *Owner {
 	if len(d.Retry) == 0 {
 		d.Retry = defaultRetry
 	}
-	return &Owner{d: d, wait: sendWait, sleep: time.Sleep, wake: make(chan struct{}, 1), done: make(chan struct{})}
+	return &Owner{d: d, wait: sendWait, sleep: time.Sleep, stopped: func() bool { return false }, wake: make(chan struct{}, 1), done: make(chan struct{})}
 }
 
 func (o *Owner) signal(set func(*events)) {
@@ -158,6 +159,7 @@ func (o *Owner) Run(ctx context.Context) error {
 	if o.d.Open == nil || o.d.Present == nil || o.d.Load == nil {
 		return errors.New("gigabyte: the loop needs a way to open, find and load")
 	}
+	o.stopped = func() bool { return ctx.Err() != nil }
 	next := time.Now()
 	started := true
 	for {
@@ -329,6 +331,25 @@ func (o *Owner) find(now time.Time, ev events) {
 	}
 }
 
+type untilStopped struct {
+	Device
+	stopped func() bool
+}
+
+func (d untilStopped) SetFeature(report []byte) error {
+	if d.stopped() {
+		return ErrStopped
+	}
+	return d.Device.SetFeature(report)
+}
+
+func (d untilStopped) GetFeature(report []byte) error {
+	if d.stopped() {
+		return ErrStopped
+	}
+	return d.Device.GetFeature(report)
+}
+
 func (o *Owner) try(now time.Time) {
 	looks, err := o.send()
 	switch {
@@ -338,7 +359,7 @@ func (o *Owner) try(now time.Time) {
 		if len(looks) > 0 {
 			o.d.Logf("motherboard: lighting of %d part(s) sent", len(looks))
 		}
-	case errors.Is(err, ErrHeld):
+	case errors.Is(err, ErrHeld), errors.Is(err, ErrStopped):
 	case errors.Is(err, ErrUnknownPrograms):
 		o.retryAt = now.Add(o.d.Poll)
 	default:
@@ -374,7 +395,7 @@ func (o *Owner) send() (looks []ZoneLook, err error) {
 	if err != nil {
 		return nil, err
 	}
-	b := New(d, nil)
+	b := New(untilStopped{Device: d, stopped: o.stopped}, nil)
 	b.sleep = o.sleep
 	defer func() {
 		if cerr := b.Close(); cerr != nil {
@@ -394,6 +415,9 @@ func (o *Owner) send() (looks []ZoneLook, err error) {
 }
 
 func (o *Owner) clear() error {
+	if o.stopped() {
+		return ErrStopped
+	}
 	held, known := o.look()
 	switch {
 	case !known:
@@ -410,7 +434,7 @@ func (o *Owner) status() Status {
 
 func (o *Owner) report() {
 	s := o.status()
-	if o.reported && s == o.last {
+	if o.stopped() || o.reported && s == o.last {
 		return
 	}
 	o.reported, o.last = true, s

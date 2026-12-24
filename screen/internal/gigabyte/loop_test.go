@@ -485,6 +485,52 @@ func TestSendDoesNotWaitForAControllerThatHangs(t *testing.T) {
 	}
 }
 
+type hanging struct {
+	*Fake
+	at    int
+	calls int
+	in    chan struct{}
+	free  chan struct{}
+}
+
+func (h *hanging) wait() {
+	h.calls++
+	if h.calls == h.at {
+		close(h.in)
+		<-h.free
+	}
+}
+
+func (h *hanging) SetFeature(report []byte) error { h.wait(); return h.Fake.SetFeature(report) }
+
+func (h *hanging) GetFeature(report []byte) error { h.wait(); return h.Fake.GetFeature(report) }
+
+func TestNothingGoesOutAfterItIsStopped(t *testing.T) {
+	for _, c := range []struct{ at, sent int }{{1, 1}, {2, 1}, {3, 2}, {4, 3}} {
+		d := &hanging{Fake: &Fake{Answer: ExampleAnswer()}, at: c.at, in: make(chan struct{}), free: make(chan struct{})}
+		reports := 0
+		o := NewOwner(Deps{
+			Open:    func() (Device, error) { return d, nil },
+			Present: func() (bool, error) { return true, nil },
+			Load:    func() ([]ZoneLook, error) { return []ZoneLook{one(t, "pcie", red)}, nil },
+			Running: func([]string) (map[string]bool, error) { return nil, nil },
+			Status:  func(Status) { reports++ },
+		})
+		ctx, cancel := context.WithCancel(context.Background())
+		ended := make(chan error, 1)
+		go func() { ended <- o.Run(ctx) }()
+		<-d.in
+		cancel()
+		close(d.free)
+		if err := <-ended; err != nil {
+			t.Error(err)
+		}
+		if len(d.Sent) != c.sent || !d.Closed || reports != 0 {
+			t.Errorf("stopped at call %d: %d reports sent, want %d; closed %v, status reported %d times", c.at, len(d.Sent), c.sent, d.Closed, reports)
+		}
+	}
+}
+
 func TestRunNeedsItsParts(t *testing.T) {
 	if err := NewOwner(Deps{}).Run(context.Background()); err == nil {
 		t.Error("a loop without a controller ran")
