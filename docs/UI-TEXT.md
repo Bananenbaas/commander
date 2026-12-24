@@ -134,8 +134,9 @@ after the lead is one of these, with the device's name (2026-12-13):
 - more than one connected: "More than one KB7 is connected. Unplug all but
   one." ("KB7" is the kind of device here, also when it was renamed.)
 - firmware Commander doesn't support, once the notice about it shows (2026-12-24):
-  "Could not save. Commander doesn't support the KB7's firmware yet." The G703
-  has the same reason, also after "Could not restore the default settings."
+  "Could not save. Commander doesn't support the KB7's firmware yet." The
+  G703's page shows only the notice then, as it shows only "not connected" for
+  a G703 that isn't there.
 
 The raw error goes to the log. Under a failed save, the advice "Close the
 menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it

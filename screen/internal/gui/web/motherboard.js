@@ -325,16 +325,18 @@
       }
     }
 
-    function dropOldNote() {
+    function renewNote() {
       var connected = !!board().connected;
       if (held() || (pg.waits && connected && !pg.connected)) {
         pg.note = "";
+      } else if (pg.waits && pg.note) {
+        pg.note = api.savedLater(DEVICE);
       }
       pg.connected = connected;
     }
 
     function draw() {
-      dropOldNote();
+      renewNote();
       var now = JSON.stringify([
         zones(), pg.zone, held(), locked(), !!board().connected, str(board().loadError), board().adjusts,
         names.bare(DEVICE), names.inSentence(DEVICE), pg.note, pg.error, refusalText()

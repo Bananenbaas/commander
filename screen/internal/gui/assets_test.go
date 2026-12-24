@@ -1897,7 +1897,7 @@ func TestMotherboardPageAfterAChangeOfState(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "motherboard.js"), "\r\n", "\n")
 	for _, want := range []string{
 		"if (held() || (pg.waits && connected && !pg.connected)) {\n        pg.note = \"\";",
-		"function draw() {\n      dropOldNote();",
+		"function draw() {\n      renewNote();",
 		"if (again && again.disabled) {\n        again = node.querySelector('[data-key=\"' + DEVICE + \":zone:\" + selected().id + '\"]');",
 	} {
 		if !strings.Contains(js, want) {

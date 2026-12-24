@@ -723,8 +723,12 @@
 
     // What the mouse is now
 
+    function unsupported() {
+      return !!api.refusedNotice(DEVICE);
+    }
+
     function found() {
-      return !!(pg.info && pg.info.found);
+      return !!(pg.info && pg.info.found) && !unsupported();
     }
 
     function ghub() {
@@ -746,8 +750,13 @@
       return ghub() || writing() || !profile();
     }
 
+    function unsaved() {
+      var held = pg.info && pg.info.found && pg.info.profile;
+      return !!held && !!pg.draft && !sameProfile(pg.draft, held);
+    }
+
     function isDirty() {
-      return !!profile() && !!pg.draft && !sameProfile(pg.draft, profile());
+      return found() && unsaved();
     }
 
     function fixedButton(i, b) {
@@ -1735,6 +1744,15 @@
     // draw makes the page anew from what is known. The control that had
     // the focus has it again afterward.
     function draw() {
+      if (unsupported()) {
+        if (pg.rec >= 0) {
+          stopRecording();
+          return;
+        }
+        if (pg.wasDirty) {
+          tell();
+        }
+      }
       var active = document.activeElement;
       var key = active && inside(active) && active.getAttribute ? active.getAttribute("data-key") : null;
       var kids = [];
@@ -1871,7 +1889,7 @@
       if (notice) {
         notice.load();
       }
-      if (pg.running || isDirty()) {
+      if (pg.running || unsaved()) {
         return;
       }
       load();
@@ -1995,7 +2013,7 @@
     return {
       node: node,
       lead: function () {
-        return leadLine(pg.info);
+        return leadLine(found() ? pg.info : null);
       },
       draw: draw,
       refresh: refresh,
