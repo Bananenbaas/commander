@@ -221,8 +221,11 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   every packet to an NZXT controller the gate lists the connected devices
   again: the packet only goes out when every Kraken that is there now was read
   less than 5 seconds ago, and a new one, or a reading that got older, is read
-  first. A Kraken that is gone, or one of two that can't be read, counts as no
-  reading. A
+  first. The look for running programs and Dynamic Lighting comes after that,
+  right before the packet; a reading that got older than 5 seconds during that
+  look is made again. A Kraken that is gone, or one of two that can't be read,
+  counts as no reading, also when it went while CAM ran and isn't back once CAM
+  is closed. While CAM runs, a Kraken that is gone only pauses the test. A
   Kraken the tester chose gets the reads of `internal/deviceread` before that, so
   none follows an alarm. The devices with the fewest steps go first, and
   those that share a maker's program to look after stay together. Only CAM

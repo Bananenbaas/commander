@@ -39,6 +39,7 @@ type watching struct {
 	of    *Watch
 	last  time.Time
 	first map[string][]byte
+	seen  map[string]string
 	open  []*watchedDevice
 }
 
@@ -72,7 +73,7 @@ func (r *runner) watch(w *Watch) {
 	}
 	r.unwatch()
 	if w != nil {
-		r.watching = &watching{of: w, first: map[string][]byte{}}
+		r.watching = &watching{of: w, first: map[string][]byte{}, seen: map[string]string{}}
 		r.owed = w
 		r.still = slices.DeleteFunc(r.still, func(s *Watch) bool { return s == w })
 	}
@@ -119,11 +120,18 @@ func (r *runner) checkWatched(now bool) error {
 	if r.rep.err != nil {
 		return r.rep.err
 	}
-	err := r.readWatched(w, now)
-	var blocked *BlockedError
-	if err == nil {
-		return nil
+	if err := r.readWatched(w, now); err != nil {
+		return r.notWatched(w, err)
 	}
+	return r.rep.err
+}
+
+func (r *runner) readLately(w *Watch) bool {
+	return w == nil || len(w.Devices) == 0 || r.sys.Now().Sub(r.watching.last) < watchEvery
+}
+
+func (r *runner) notWatched(w *watching, err error) error {
+	var blocked *BlockedError
 	if errors.As(err, &blocked) {
 		w.last = r.sys.Now()
 		r.release(w)
@@ -196,10 +204,14 @@ func (r *runner) openWatched(w *watching) (opened bool, err error) {
 			}
 		}
 	}
-	for _, d := range w.open {
-		if !slices.ContainsFunc(cs, func(c device.HIDCollection) bool { return c.Path == d.c.Path }) {
-			return false, fmt.Errorf("%s: %w", d.dev.Name, errGone)
+	for path, name := range w.seen {
+		if slices.ContainsFunc(cs, func(c device.HIDCollection) bool { return c.Path == path }) {
+			continue
 		}
+		if err := watchGuardFor(r.running, w.of.Programs)(); err != nil {
+			return false, err
+		}
+		return false, fmt.Errorf("%s: %w", name, errGone)
 	}
 	for _, d := range w.of.Devices {
 		for _, c := range cs {
@@ -226,6 +238,7 @@ func (r *runner) openWatched(w *watching) (opened bool, err error) {
 			}
 			opened = true
 			w.open = append(w.open, o)
+			w.seen[c.Path] = d.Name
 			if w.first[c.Path] == nil {
 				r.note("%s Watching the %s (%04x:%04x)", r.clock(), d.Name, d.Vendor, d.Product)
 				for _, l := range collectionLines(c) {
