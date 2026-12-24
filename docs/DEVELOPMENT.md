@@ -223,7 +223,8 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   less than 5 seconds ago, and a new one, or a reading that got older, is read
   first. The look for running programs and Dynamic Lighting comes after that,
   right before the packet; a reading that got older than 5 seconds during that
-  look is made again. A Kraken that is gone, or one of two that can't be read,
+  look is made again. A Kraken that is plugged in during the few milliseconds
+  between the list and the packet isn't seen. A Kraken that is gone, or one of two that can't be read,
   counts as no reading, also when it went while CAM ran and isn't back once CAM
   is closed; a Kraken counts from the list the tester chooses from, opened or
   not. While CAM runs, a Kraken that is gone only pauses the test. A

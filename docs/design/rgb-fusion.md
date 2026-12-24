@@ -208,7 +208,8 @@ result is in the exit code. That run does this and nothing else:
    `HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\RunOnce`, and only
    if it starts `RunLed.exe` from that folder. A missing value counts as done;
    with anything else in it, nothing is changed. The key is opened once for both
-   the check and the removal.
+   the check and the removal. Windows has no call that removes a value only if it
+   still has a given content, so a change right between the two isn't seen.
 4. It looks for a visible window once more, right before it ends
    `RGBFusion.exe`, and stops there if there is one. Then it waits up to 10 s.
 5. It reads the value once more and removes it if it came back.
