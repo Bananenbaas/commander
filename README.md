@@ -6,7 +6,7 @@
 [![Go 1.27+](https://img.shields.io/github/go-mod/go-version/Bananenbaas/commander?filename=screen%2Fgo.mod)](https://go.dev/dl/)
 [![VirusTotal: scanned per release](https://img.shields.io/badge/VirusTotal-scanned%20per%20release-394EFF?logo=virustotal&logoColor=white)](https://github.com/Bananenbaas/commander/releases)
 
-Commander is one open-source program for your gaming devices, in place of
+Commander is one open-source program for your gaming devices. It replaces
 the software each maker ships with them. Buttons, pictures, lighting and game
 profiles, in one window, on Windows.
 
@@ -19,7 +19,7 @@ on hardware we own or with the help of people who own it.
 
 ## What it supports
 
-| Device | What Commander does | In place of |
+| Device | What Commander does | Replaces |
 |---|---|---|
 | **Turtle Beach Command Series KB7** (keyboard with a touchscreen) | Your own buttons, pictures and actions on all three screen pages; layered RGB lighting that reacts to keys; the volume mixer page; profile names; the screen timeout; default settings and a factory reset | Swarm II |
 | **Logitech G703 LIGHTSPEED** (mouse, on its receiver or its cable) | What each button does (a mouse button, a key with modifiers, a DPI function), DPI levels, report rate, the lighting of the logo and scroll wheel, battery; stored in the mouse itself, so it works without Commander | G HUB |
