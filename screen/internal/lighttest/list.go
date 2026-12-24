@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
-	"github.com/Bananenbaas/commander/screen/internal/devicetest"
+	"github.com/Bananenbaas/commander/screen/internal/deviceread"
 )
 
 type job struct {
@@ -130,7 +130,7 @@ func jobsFrom(devs []Device, cs []device.HIDCollection, personal []string) []*jo
 }
 
 func nameOf(group []device.HIDCollection) string {
-	return clean(devicetest.Group(group)[0].Name)
+	return clean(deviceread.Group(group)[0].Name)
 }
 
 func windowsNames(group []device.HIDCollection) string {

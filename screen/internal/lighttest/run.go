@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
-	"github.com/Bananenbaas/commander/screen/internal/devicetest"
+	"github.com/Bananenbaas/commander/screen/internal/deviceread"
 	"github.com/Bananenbaas/commander/screen/internal/testtool"
 )
 
@@ -61,7 +61,7 @@ type System struct {
 	Hold       func(time.Duration)
 
 	WindowsLighting func(path string) (WindowsLighting, error)
-	Access          devicetest.Access
+	Access          deviceread.Access
 }
 
 type runner struct {

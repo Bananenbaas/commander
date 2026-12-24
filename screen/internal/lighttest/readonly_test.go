@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
-	"github.com/Bananenbaas/commander/screen/internal/devicetest"
+	"github.com/Bananenbaas/commander/screen/internal/deviceread"
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 )
 
@@ -63,10 +63,10 @@ func (b *bench) reads(answer func(request []byte) []byte) *[]*readDevice {
 		all = append(all, d)
 		return d
 	}
-	b.sys.Access = devicetest.Access{
+	b.sys.Access = deviceread.Access{
 		OpenHIDPP:   func(uint16, uint16) (hidpp.Transport, error) { return &hidpp.Fake{}, nil },
-		OpenFeature: func(c device.HIDCollection) (devicetest.FeatureTransport, error) { return open(c), nil },
-		OpenReports: func(c device.HIDCollection) (devicetest.ReportTransport, error) { return open(c), nil },
+		OpenFeature: func(c device.HIDCollection) (deviceread.FeatureTransport, error) { return open(c), nil },
+		OpenReports: func(c device.HIDCollection) (deviceread.ReportTransport, error) { return open(c), nil },
 		Sleep:       func(time.Duration) {},
 		Clock:       b.sys.Now,
 		Wait:        time.Millisecond,
@@ -132,7 +132,7 @@ func TestTheRazerReadsAreThoseOfTheDeviceTest(t *testing.T) {
 		b := newBench(t)
 		all := b.reads(razerAnswers)
 		c := device.HIDCollection{Vendor: 0x1532, Product: product, Interface: 3, Number: -1, FeatureLen: 91}
-		devicetest.Requests(io.Discard, devicetest.Device{Vendor: 0x1532, Product: product, Collections: []device.HIDCollection{c}}, b.sys.Access)
+		deviceread.Requests(io.Discard, deviceread.Device{Vendor: 0x1532, Product: product, Collections: []device.HIDCollection{c}}, b.sys.Access)
 		wantSent(t, (*all)[0].sent, 91, want...)
 	}
 }
@@ -175,8 +175,8 @@ func TestAPathInAnErrorStaysOutOfTheReport(t *testing.T) {
 	b.reads(nil)
 	err := fmt.Errorf("could not open %s: access denied", path)
 	b.sys.Access.OpenHIDPP = func(uint16, uint16) (hidpp.Transport, error) { return nil, err }
-	b.sys.Access.OpenFeature = func(device.HIDCollection) (devicetest.FeatureTransport, error) { return nil, err }
-	b.sys.Access.OpenReports = func(device.HIDCollection) (devicetest.ReportTransport, error) { return nil, err }
+	b.sys.Access.OpenFeature = func(device.HIDCollection) (deviceread.FeatureTransport, error) { return nil, err }
+	b.sys.Access.OpenReports = func(device.HIDCollection) (deviceread.ReportTransport, error) { return nil, err }
 	b.press("all", "", "n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
@@ -204,7 +204,7 @@ func TestNothingIsReadWithoutAReportOrAfterStopping(t *testing.T) {
 	all = b.reads(nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	open := b.sys.Access.OpenReports
-	b.sys.Access.OpenReports = func(c device.HIDCollection) (devicetest.ReportTransport, error) { cancel(); return open(c) }
+	b.sys.Access.OpenReports = func(c device.HIDCollection) (deviceread.ReportTransport, error) { cancel(); return open(c) }
 	b.sys.Access.OpenHIDPP = func(uint16, uint16) (hidpp.Transport, error) {
 		t.Error("the second device is read after Ctrl+C")
 		return nil, errors.New("no")
