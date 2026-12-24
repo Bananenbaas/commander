@@ -10,14 +10,15 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
 
-// testName returns a pipe name of this test and process only.
 func testName(t *testing.T) string {
 	t.Helper()
 	n := strings.NewReplacer("/", "-", " ", "-").Replace(t.Name())
@@ -35,7 +36,6 @@ func listen(t *testing.T) (*Listener, string) {
 	return l, name
 }
 
-// acceptAsync runs Accept in a goroutine and delivers its result.
 func acceptAsync(l *Listener) <-chan acceptResult {
 	ch := make(chan acceptResult, 1)
 	go func() {
@@ -194,12 +194,10 @@ func TestCheckOwner(t *testing.T) {
 	}
 }
 
-// TestPipeOwnerIsTheUser reads the owner of a real instance: it is the user,
-// and the same handle is rejected when another user is expected.
 func TestPipeOwnerIsTheUser(t *testing.T) {
 	l, name := listen(t)
 	ch := acceptAsync(l)
-	_ = dial(t, name) // Dial itself passed the owner check
+	_ = dial(t, name)
 	server := waitAccept(t, ch)
 	h := windows.Handle(server.(*os.File).Fd())
 	if err := checkHandleOwner(h, currentUser(t)); err != nil {
@@ -263,7 +261,6 @@ func TestCloseUnblocksRead(t *testing.T) {
 	l, name := listen(t)
 	ch := acceptAsync(l)
 	_ = dial(t, name)
-	// Not waitAccept: this test closes server itself, exactly once.
 	var server io.ReadWriteCloser
 	select {
 	case r := <-ch:
@@ -296,5 +293,65 @@ func TestCloseUnblocksRead(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("Read still blocked 2 s after Close")
+	}
+}
+
+func TestTheNameIsNeverFreeBetweenClients(t *testing.T) {
+	l, name := listen(t)
+	ch := acceptAsync(l)
+	client := dial(t, name)
+	server := waitAccept(t, ch)
+	client.Close()
+	server.Close()
+	if other, err := Listen(name); err == nil {
+		other.Close()
+		t.Fatal("another listener could take the name after a client left")
+	}
+}
+
+func TestOnlyTheUserMayOpenThePipe(t *testing.T) {
+	l, name := listen(t)
+	ch := acceptAsync(l)
+	dial(t, name)
+	h := windows.Handle(waitAccept(t, ch).(*os.File).Fd())
+	sd, err := windows.GetSecurityInfo(h, windows.SE_KERNEL_OBJECT, windows.DACL_SECURITY_INFORMATION)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rights := sd.String()
+	if strings.Count(rights, "(") != 1 || !strings.Contains(rights, "(A;") || !strings.Contains(rights, ";;;"+currentUser(t).String()+")") {
+		t.Fatalf("the pipe's rights are %s; want one entry, for the user", rights)
+	}
+}
+
+func TestTheServerCannotActAsTheClient(t *testing.T) {
+	l, name := listen(t)
+	ch := acceptAsync(l)
+	client := dial(t, name)
+	server := waitAccept(t, ch)
+	if _, err := io.WriteString(client, "x"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := server.Read(make([]byte, 1)); err != nil {
+		t.Fatal(err)
+	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	impersonate := windows.NewLazySystemDLL("advapi32.dll").NewProc("ImpersonateNamedPipeClient")
+	if r, _, err := impersonate.Call(server.(*os.File).Fd()); r == 0 {
+		t.Fatalf("ImpersonateNamedPipeClient: %v", err)
+	}
+	defer windows.RevertToSelf()
+	var token windows.Token
+	if err := windows.OpenThreadToken(windows.CurrentThread(), windows.TOKEN_QUERY, true, &token); err != nil {
+		t.Fatal(err)
+	}
+	defer token.Close()
+	var level, n uint32
+	if err := windows.GetTokenInformation(token, windows.TokenImpersonationLevel, (*byte)(unsafe.Pointer(&level)), uint32(unsafe.Sizeof(level)), &n); err != nil {
+		t.Fatal(err)
+	}
+	if level != windows.SecurityIdentification {
+		t.Fatalf("the client gave the server level %d; want %d, identification only", level, windows.SecurityIdentification)
 	}
 }
