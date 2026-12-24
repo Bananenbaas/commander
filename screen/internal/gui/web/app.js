@@ -3925,12 +3925,23 @@
   // The data-key of the switch that opened it: a redraw while it is open
   // replaces the switch, so the focus goes to the one in the page then.
   var pluginAskKey = "";
+  var pluginAsks = [];
 
-  function askPlugin(p, name, question) {
-    var back = document.querySelector('[data-key="plugin:' + p.id + '"]');
-    if (!back || (pluginAskDlg && pluginAskDlg.isOpen())) {
+  function askPlugin(id, question) {
+    if (pluginAskDlg && pluginAskDlg.isOpen()) {
+      pluginAsks.push({ id: id, question: question });
       return;
     }
+    var back = document.querySelector('[data-key="plugin:' + id + '"]');
+    if (!back) {
+      return;
+    }
+    var name = id;
+    plugins().forEach(function (p) {
+      if (p.id === id) {
+        name = str(p.name) || id;
+      }
+    });
     if (!pluginAskDlg) {
       pluginAskDlg = window.CommanderGames.askDialog(el);
       pluginAskDlg.node.addEventListener("close", function () {
@@ -3940,26 +3951,30 @@
         if (now && document.activeElement !== now) {
           now.focus();
         }
+        while (pluginAsks.length > 0 && !pluginAskDlg.isOpen()) {
+          var next = pluginAsks.shift();
+          askPlugin(next.id, next.question);
+        }
       });
     }
     pluginAskKey = str(back.getAttribute("data-key"));
     pluginAskDlg.open(pluginQuestion(name), "Switch on", back, function () {
-      setPlugin(p, name, true, str(question.files));
+      setPlugin(id, true, str(question.files));
     }, [question.changed === true ? PLUGIN_CHANGED : "", PLUGIN_QUESTION_MORE]);
   }
 
   // setPlugin switches the plugin on or off; files is the files of the
   // question the user answered just now, "" without an answer. Commander
   // answers with a question when it has no yes for the plugin's files.
-  function setPlugin(p, name, on, files) {
-    var key = "plugin:" + p.id;
+  function setPlugin(id, on, files) {
+    var key = "plugin:" + id;
     leads[key] = "Could not save";
-    run(key, "setPlugin", { id: p.id, on: on, files: files }, function (res) {
+    run(key, "setPlugin", { id: id, on: on, files: files }, function (res) {
       if (res && Array.isArray(res.plugins) && app.state) {
         app.state.plugins = res.plugins;
       }
       if (res && res.question) {
-        askPlugin(p, name, res.question);
+        askPlugin(id, res.question);
       }
     });
   }
@@ -3997,7 +4012,7 @@
         if (app.busy[key]) {
           return;
         }
-        setPlugin(p, name, !p.on, "");
+        setPlugin(p.id, !p.on, "");
       });
       var pname = el("span", "plugin-name", name);
       pname.title = name;

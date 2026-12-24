@@ -157,8 +157,9 @@ type Manager struct {
 	// allowed are the plugins the user allowed to run, by id, with the
 	// fingerprint of the files allowed: as the ConsentStore holds them, less
 	// the plugins found changed since.
-	allowed map[string]string
-	closed  bool
+	allowed      map[string]string
+	filesChanged map[string]bool
+	closed       bool
 }
 
 // plug is one plugin; its fields are guarded by Manager.mu.
@@ -245,7 +246,7 @@ func New(o Options) *Manager {
 	if o.Restarts <= 0 {
 		o.Restarts = Restarts
 	}
-	return &Manager{o: o, plugins: map[string]*plug{}, entries: map[string]Entry{}, allowed: map[string]string{}}
+	return &Manager{o: o, plugins: map[string]*plug{}, entries: map[string]Entry{}, allowed: map[string]string{}, filesChanged: map[string]bool{}}
 }
 
 func (m *Manager) logf(format string, args ...any) { m.o.Logf(format, args...) }
@@ -554,7 +555,7 @@ func (m *Manager) SetOn(id string, on bool, yes string) (*Question, error) {
 		return nil, ErrUnknown
 	}
 	allowed, dir := m.allowed[id], p.man.Dir
-	changed := allowed != "" || p.status == StatusChanged
+	changed := allowed != "" || m.filesChanged[id]
 	m.mu.Unlock()
 	// undo takes back a consent saved below when the switch-on fails after
 	// it, so a failed switch-on leaves no consent.
@@ -563,10 +564,10 @@ func (m *Manager) SetOn(id string, on bool, yes string) (*Question, error) {
 		// Hashed without the lock: a large plugin takes a moment.
 		fp, err := Fingerprint(dir)
 		switch {
-		case err != nil && (allowed == "" || yes != ""):
+		case err != nil:
 			m.logf("plugin %s: not switched on, as its files cannot be fingerprinted: %v", id, err)
 			return nil, fmt.Errorf("fingerprinting plugin %s: %w", id, err)
-		case err != nil || fp == allowed:
+		case fp == allowed:
 		case fp == yes:
 			u, err := m.allow(id, fp)
 			if err != nil {
@@ -576,6 +577,17 @@ func (m *Manager) SetOn(id string, on bool, yes string) (*Question, error) {
 		default:
 			if yes != "" {
 				m.logf("plugin %s: not switched on, as its files changed after the question was asked; it is asked again", id)
+			}
+			man := readManifest(filepath.Dir(dir), id)
+			m.mu.Lock()
+			renamed := false
+			if m.plugins[id] == p && !alive(p.run) {
+				renamed = p.man.Name != man.Name
+				p.man = man
+			}
+			m.mu.Unlock()
+			if renamed {
+				m.changed()
 			}
 			return &Question{Files: fp, Changed: changed}, nil
 		}
@@ -768,6 +780,7 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 		m.mu.Lock()
 		if m.allowed[man.ID] == want {
 			delete(m.allowed, man.ID)
+			m.filesChanged[man.ID] = true
 		}
 		m.mu.Unlock()
 		return false, StatusChanged, ""

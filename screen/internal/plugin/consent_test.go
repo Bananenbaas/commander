@@ -320,6 +320,101 @@ func TestQuestionAfterChangedStatusSaysChanged(t *testing.T) {
 	}
 }
 
+func TestSwitchOnFailsWhenNotFingerprinted(t *testing.T) {
+	dir := fakeDir(t, "normal", true)
+	old := fingerprintOf(t, dir)
+	store := &memStore{takenOver: true, recs: map[string]string{"fake": old}}
+	m, lg := start(t, dir, Options{Consent: store})
+	waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
+	if err := setOn(m, false, false); err != nil {
+		t.Fatal(err)
+	}
+	addFile(t, dir, "extra.dll")
+	settings := settingsText(t, dir)
+	limit := limitFiles
+	limitFiles = 1
+	t.Cleanup(func() { limitFiles = limit })
+	if q, err := m.SetOn("fake", true, ""); q != nil || !errors.Is(err, ErrPluginTooBig) {
+		t.Errorf("question %+v, error %v", q, err)
+	}
+	if in := info(m, "fake"); in.On || in.Status != StatusOff {
+		t.Errorf("after the error %+v", in)
+	}
+	if settingsText(t, dir) != settings || store.get("fake") != old {
+		t.Error("the failed switch-on saved something")
+	}
+	if n := lg.count("plugin fake: switched on"); n != 0 {
+		t.Errorf("switched on %d times:\n%s", n, lg)
+	}
+	notRunning(t, m)
+	limitFiles = limit
+	if q := ask(t, m, ""); !q.Changed {
+		t.Errorf("question %+v", *q)
+	}
+}
+
+func TestQuestionStillSaysChanged(t *testing.T) {
+	for name, between := range map[string]func(t *testing.T, m *Manager, dir string){
+		"switched off": func(t *testing.T, m *Manager, dir string) {
+			if err := setOn(m, false, false); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"folder away and back": func(t *testing.T, m *Manager, dir string) {
+			away := filepath.Join(dir, "away")
+			if err := os.Rename(pluginDir(dir), away); err != nil {
+				t.Fatal(err)
+			}
+			m.Refresh()
+			if err := os.Rename(away, pluginDir(dir)); err != nil {
+				t.Fatal(err)
+			}
+			m.Refresh()
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := fakeDir(t, "normal", true)
+			store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
+			addFile(t, dir, "extra.dll")
+			m, lg := start(t, dir, Options{Consent: store})
+			waitFor(t, "the refusal", lg, func() bool {
+				in := info(m, "fake")
+				return in.Status == StatusChanged && !in.On
+			})
+			m.mu.Lock()
+			r := m.plugins["fake"].run
+			m.mu.Unlock()
+			<-r.done
+			between(t, m, dir)
+			if q := ask(t, m, ""); !q.Changed {
+				t.Errorf("question %+v", *q)
+			}
+		})
+	}
+}
+
+func TestQuestionNamesTheNewFiles(t *testing.T) {
+	dir := fakeDir(t, "normal", false)
+	m, _ := start(t, dir, Options{Consent: &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}})
+	file := filepath.Join(pluginDir(dir), ManifestFile)
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	was := info(m, "fake").Name
+	next := strings.Replace(string(data), was, "Other game", 1)
+	if next == string(data) {
+		t.Fatalf("no name %q in\n%s", was, data)
+	}
+	if err := os.WriteFile(file, []byte(next), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ask(t, m, "")
+	if got := info(m, "fake").Name; got != "Other game" {
+		t.Errorf("the plugin asked about is named %q", got)
+	}
+}
+
 func TestYesCoversOnlyTheFilesAskedAbout(t *testing.T) {
 	for _, allowedBefore := range []bool{false, true} {
 		dir := fakeDir(t, "normal", false)

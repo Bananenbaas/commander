@@ -104,9 +104,9 @@ func TestPluginsReachTheEditors(t *testing.T) {
 			"atRest: atRest, targets: buttonTargets, plugins: plugins",
 			"atRest: atRest, plugins: plugins, names: NAMES",
 			"plugins: plugins, names: NAMES\n",
-			`setPlugin(p, name, !p.on, "");`,
-			"if (res && res.question) {\n        askPlugin(p, name, res.question);\n      }",
-			"setPlugin(p, name, true, str(question.files));",
+			`setPlugin(p.id, !p.on, "");`,
+			"if (res && res.question) {\n        askPlugin(id, res.question);\n      }",
+			"setPlugin(id, true, str(question.files));",
 			`call("plugins")`,
 		},
 		"displaypad.js": {"plugins: api.plugins,", "pluginValues: true,"},
@@ -142,8 +142,10 @@ func TestPluginQuestionDialog(t *testing.T) {
 	for _, want := range []string{
 		"return \"Switch on the plugin \\\"\" + name + \"\\\"?\";",
 		"pluginAskDlg = window.CommanderGames.askDialog(el);",
-		"pluginAskDlg.open(pluginQuestion(name), \"Switch on\", back, function () {\n      setPlugin(p, name, true, str(question.files));\n    }, [question.changed === true ? PLUGIN_CHANGED : \"\", PLUGIN_QUESTION_MORE]);",
+		"pluginAskDlg.open(pluginQuestion(name), \"Switch on\", back, function () {\n      setPlugin(id, true, str(question.files));\n    }, [question.changed === true ? PLUGIN_CHANGED : \"\", PLUGIN_QUESTION_MORE]);",
 		`sw.setAttribute("aria-checked", p.on ? "true" : "false");`,
+		"if (pluginAskDlg && pluginAskDlg.isOpen()) {\n      pluginAsks.push({ id: id, question: question });\n      return;\n    }",
+		"while (pluginAsks.length > 0 && !pluginAskDlg.isOpen()) {",
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
