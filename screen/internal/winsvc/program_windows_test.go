@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 
@@ -159,5 +160,30 @@ func TestEndARealProgram(t *testing.T) {
 	a.key += `\missing`
 	if st, err := a.readStartup(); err != nil || st != StartManual {
 		t.Errorf("a missing key: %v, %v", st, err)
+	}
+}
+
+func TestAFolderThatOnlyLooksTheSame(t *testing.T) {
+	dir := t.TempDir()
+	name := fmt.Sprintf("commander-folder-%d.exe", os.Getpid())
+	ours, other := filepath.Join(dir, "Files"), filepath.Join(dir, "File\u017f")
+	for _, d := range []string{ours, other} {
+		if err := os.Mkdir(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := app{name: name, folder: ours, starter: "RunLed.exe", root: registry.CURRENT_USER,
+		key: fmt.Sprintf(`Software\Commander test missing %d`, os.Getpid()), value: "SelLed"}
+	cmd := startCopy(t, filepath.Join(other, name))
+	var se *SwitchError
+	if err := endProgram(a, realClock); !errors.As(err, &se) || se.Step != StepCheck || se.Errno != 0 {
+		t.Errorf("a program in %s: %v", other, err)
+	}
+	a.folder = filepath.Join(strings.ToUpper(dir), "FILE\u017f")
+	if err := endProgram(a, realClock); err != nil {
+		t.Errorf("the same folder in capitals: %v", err)
+	}
+	if err := cmd.Wait(); err == nil || cmd.ProcessState.ExitCode() != 1 {
+		t.Errorf("the program ended with %v", err)
 	}
 }

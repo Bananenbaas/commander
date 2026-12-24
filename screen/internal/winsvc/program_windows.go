@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
@@ -128,10 +128,29 @@ func (r openProcess) expected() (bool, error) {
 	if err := windows.QueryFullProcessImageName(r.h, 0, &buf[0], &n); err != nil {
 		return false, err
 	}
-	if !strings.EqualFold(windows.UTF16ToString(buf[:n]), r.path) {
-		return false, nil
+	if same, err := samePath(windows.UTF16ToString(buf[:n]), r.path); err != nil || !same {
+		return false, err
 	}
 	return procs.InThisSession(r.id)
+}
+
+var procCompareStringOrdinal = windows.NewLazySystemDLL("kernel32.dll").NewProc("CompareStringOrdinal")
+
+func samePath(a, b string) (bool, error) {
+	const equal, all, ignoreCase = 2, ^uintptr(0), 1
+	pa, err := windows.UTF16PtrFromString(a)
+	if err != nil {
+		return false, err
+	}
+	pb, err := windows.UTF16PtrFromString(b)
+	if err != nil {
+		return false, err
+	}
+	r, _, err := procCompareStringOrdinal.Call(uintptr(unsafe.Pointer(pa)), all, uintptr(unsafe.Pointer(pb)), all, ignoreCase)
+	if r == 0 {
+		return false, err
+	}
+	return r == equal, nil
 }
 
 func (r openProcess) hasWindow() (bool, error) { return procs.HasWindow(r.id) }
