@@ -116,6 +116,11 @@ cover, the PCIe slots and the headers LED_C1 and LED_C2 weren't looked at.
   the same process stays, without a visible window and without an icon in the
   system tray. It keeps the lighting controller open but shared: another
   program can still open it for reading and writing.
+- RGB Fusion starts with Windows through one registry value (seen on our
+  computer, 2026-12-24): `SelLed` under
+  `HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\RunOnce`, the text
+  `C:\Program Files (x86)\GIGABYTE\RGBFusion\RunLed.exe`. Windows removes a
+  RunOnce value when it runs it, so RGB Fusion has to write it again.
 - Not yet seen: whether the colors survive sleep, whether RGB Fusion still
   sends anything while it runs without a window, and whether it is ever
   without one for a few seconds while it starts.
@@ -148,6 +153,10 @@ where its windows can't be seen, it is in use as long as it runs. The names are
 in `procs.RGBFusion`. `RunLed.exe` only starts these programs, and
 `GvLedServices.exe` didn't run on our computer after the window was closed, so
 neither is in the list.
+
+While `RGBFusion.exe` runs without a window, the user can switch it off on the
+motherboard's page: see "Switching RGB Fusion off" in
+[`design/rgb-fusion.md`](design/rgb-fusion.md).
 
 ## Do not send
 

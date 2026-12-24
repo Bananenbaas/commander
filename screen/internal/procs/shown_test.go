@@ -4,6 +4,7 @@ package procs
 
 import (
 	"errors"
+	"slices"
 	"testing"
 )
 
@@ -41,6 +42,28 @@ func TestShown(t *testing.T) {
 				t.Errorf("got %v, want %v", got, c.want)
 			}
 		})
+	}
+}
+
+func TestHere(t *testing.T) {
+	failed := errors.New("no list")
+	running := []process{{1, "explorer.exe"}, {2, "RGBFusion.exe"}, {3, "rgbfusion.EXE"}, {4, "SelLed.exe"}}
+	for _, c := range []struct {
+		name string
+		desk desktop
+		want []uint32
+		err  error
+	}{
+		{"both", desktop{running: running}, []uint32{2, 3}, nil},
+		{"one in another session", desktop{running: running, elsewhere: []uint32{3}}, []uint32{2}, nil},
+		{"not running", desktop{running: running[:1]}, nil, nil},
+		{"no list of programs", desktop{runningErr: failed}, nil, failed},
+		{"the session can't be read", desktop{running: running, sessionErr: failed}, nil, failed},
+	} {
+		got, err := here(c.desk.lists(), RGBFusionApp)
+		if !errors.Is(err, c.err) || !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, %v, want %v, %v", c.name, got, err, c.want, c.err)
+		}
 	}
 }
 

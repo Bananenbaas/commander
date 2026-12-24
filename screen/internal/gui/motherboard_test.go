@@ -87,9 +87,28 @@ func TestMotherboardPageIsWired(t *testing.T) {
 		"api.folderBanner(board().loadError)",
 		"api.tabBar(DEVICE, TABS, TABS[0].id,",
 		"api.problemNotice(DEVICE, fusionLines(names))",
+		"var box = notice.node();",
+		"panel.appendChild(box);",
 		"panel.appendChild(refusal);",
 		"panel.appendChild(dock(zone));",
 		"panel.appendChild(status);",
+	})
+	for _, want := range []string{
+		"var notice = window.CommanderService.create(api, {\n      device: DEVICE,\n      redraw: function () {\n        pg.drawn = \"\";\n        draw();\n      },\n      shown: function () {\n        return !held();\n      }\n    });",
+		"draw: function () {\n        readNotice();\n        draw();\n      },",
+		"refresh: function () {\n        if (!held()) {\n          notice.load();\n        }\n      },",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("motherboard.js lacks %s", want)
+		}
+	}
+	inOrder(t, "readNotice", fnBody(t, js, "motherboard.js", "readNotice", ""), []string{
+		"var now = held();",
+		"if (!now && pg.wasHeld) {",
+		"notice.forget();",
+		"if (!now && (pg.wasHeld || !node.isConnected)) {",
+		"notice.load();",
+		"pg.wasHeld = now;",
 	})
 	html := page(t, "index.html")
 	at := -1

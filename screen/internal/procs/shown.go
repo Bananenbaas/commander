@@ -17,6 +17,34 @@ type lists struct {
 	here      func(id uint32) (bool, error)
 }
 
+func Here(name string) ([]uint32, error) { return here(system, name) }
+
+func HasWindow(id uint32) (bool, error) {
+	visible, err := system.visible()
+	return visible[id], err
+}
+
+func InThisSession(id uint32) (bool, error) { return system.here(id) }
+
+func here(l lists, name string) ([]uint32, error) {
+	running, err := l.processes()
+	if err != nil {
+		return nil, err
+	}
+	var out []uint32
+	for _, p := range running {
+		if !match([]string{p.name}, []string{name})[name] {
+			continue
+		}
+		if ours, err := l.here(p.id); err != nil {
+			return nil, err
+		} else if ours {
+			out = append(out, p.id)
+		}
+	}
+	return out, nil
+}
+
 func Shown(names []string) (map[string]bool, error) { return shown(system, names) }
 
 func shown(l lists, names []string) (map[string]bool, error) {

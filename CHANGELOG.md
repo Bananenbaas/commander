@@ -16,6 +16,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   again at every start, after sleep and when RGB Fusion closes.
   While RGB Fusion's window is open, Commander leaves the lighting to it.
   Other motherboards don't show in Commander yet.
+- Motherboard: while RGB Fusion keeps running after you closed its window, the
+  page says so, with a button to stop it and keep it from starting with Windows.
 - A device that is connected but has firmware Commander doesn't support yet no
   longer shows as not connected: a warning triangle in the sidebar and a notice
   on the device's page say what is the case and what to do, for the KB7 also a

@@ -33,6 +33,7 @@ var serviceShared = []string{
 type serviceDevice struct {
 	product, phrase, taken, stuck string
 	help                          map[string]string
+	words                         map[string]string
 }
 
 var serviceDevices = map[string]serviceDevice{
@@ -55,6 +56,20 @@ var serviceDevices = map[string]serviceDevice{
 			"off":     "You only need this service to control Logitech devices from Windows Dynamic Lighting. Switching it back on makes it start with Windows again. Windows asks for permission. Select the ? to read more.",
 		},
 	},
+	"motherboard": {
+		phrase: "Gigabyte's RGB Fusion",
+		stuck:  "Gigabyte's RGB Fusion isn't responding. Restart the PC to stop it.",
+		help: map[string]string{
+			"running": "RGB Fusion only controls lighting and keeps running after you close it. Switching it off stops it and keeps it from starting with Windows. Opening it again undoes that. Windows asks for permission. You only need it for lighting Commander doesn't control, such as memory. Select the ? to read more.",
+		},
+		words: map[string]string{
+			"running":    "{phrase} ({service}) is running in the background.",
+			"switchOff":  "Switch RGB Fusion off",
+			"about":      "About RGB Fusion",
+			"refusedOff": "You didn't allow the change at the Windows prompt, so RGB Fusion is still running.",
+			"starts":     "Gigabyte's RGB Fusion has stopped, but it still starts with Windows.",
+		},
+	},
 }
 
 // serviceSentences are the sentences on screen as approved, per device,
@@ -72,6 +87,10 @@ var serviceSentences = map[string][]string{
 		"Logitech's LampArray service wasn't switched off and is still running.",
 		"Logitech's LampArray service wasn't switched on and is still off.",
 	},
+	"motherboard": {
+		"Gigabyte's RGB Fusion (RGBFusion.exe) is running in the background.",
+		"Gigabyte's RGB Fusion wasn't switched off and is still running.",
+	},
 }
 
 // TestServiceNoticeTexts keeps the texts of the notice, each written once
@@ -81,8 +100,8 @@ func TestServiceNoticeTexts(t *testing.T) {
 	var all []string
 	all = append(all, serviceShared...)
 	for _, d := range serviceDevices {
-		all = append(all, d.product, d.phrase)
-		for _, s := range []string{d.taken, d.stuck} {
+		all = append(all, d.phrase)
+		for _, s := range []string{d.product, d.taken, d.stuck} {
 			if s != "" {
 				all = append(all, s)
 			}
@@ -90,12 +109,15 @@ func TestServiceNoticeTexts(t *testing.T) {
 		for _, h := range d.help {
 			all = append(all, h)
 		}
+		for _, s := range d.words {
+			all = append(all, s)
+		}
 	}
 	for _, text := range all {
 		if got := literals(t, "service.js", text); got != 1 {
 			t.Errorf("service.js has the text %q %d times, want 1", text, got)
 		}
-		for _, other := range []string{"displaypad.js", "mouse.js", "app.js"} {
+		for _, other := range []string{"displaypad.js", "mouse.js", "motherboard.js", "app.js"} {
 			if text != "DisplayPad" && text != "G703" && literals(t, other, text) != 0 {
 				t.Errorf("%s has the notice's text %q", other, text)
 			}
@@ -107,7 +129,11 @@ func TestServiceNoticeTexts(t *testing.T) {
 			t.Fatalf("%s has no service in the table", device)
 		}
 		var got []string
-		for _, s := range []string{serviceShared[0], serviceShared[1], serviceShared[7], serviceShared[8]} {
+		lines := []string{serviceShared[0], serviceShared[1], serviceShared[7], serviceShared[8]}
+		if svc.Program {
+			lines = []string{d.words["running"], serviceShared[7]}
+		}
+		for _, s := range lines {
 			s = strings.ReplaceAll(s, "{phrase}", d.phrase)
 			got = append(got, strings.ReplaceAll(s, "{service}", svc.Display))
 		}
@@ -122,6 +148,7 @@ func TestServiceNoticeTexts(t *testing.T) {
 		// The name the user gave the device, in the form the window's naming
 		// functions give: "the G703's" or "My mouse's".
 		`var names = api.names;`,
+		`if (!names || !dev.product) {`,
 		`var form = new RegExp("\\b(?:(The|the) )?" + p + "('s)?(?![\\w])", "g");`,
 		`return names.bare(device) + (poss || "");`,
 		`return poss ? names.possessiveAtStart(device) : names.atStart(device);`,
@@ -166,6 +193,18 @@ func TestServiceNoticeTable(t *testing.T) {
 			t.Errorf("service.js has no entry for %s", device)
 		}
 	}
+	_, entry, _ := strings.Cut(js, "\n    motherboard: {")
+	entry, _, _ = strings.Cut(entry, "\n    }")
+	d := serviceDevices["motherboard"]
+	want = []string{`product: ""`, `taken: ""`, `phrase: "` + d.phrase + `"`, `stuck: "` + d.stuck + `"`, `running: "` + d.help["running"] + `"`}
+	for name, text := range d.words {
+		want = append(want, name+`: "`+text+`"`)
+	}
+	for _, w := range want {
+		if !strings.Contains(entry, w) {
+			t.Errorf("the entry of the motherboard lacks %s", w)
+		}
+	}
 	// Only a device whose vendor software Commander measures has the case
 	// taken: the DisplayPad (Base Camp).
 	for _, want := range []string{`taken: "Commander can't use the DisplayPad."`, `taken: "",`, `stuck: ""`} {
@@ -185,6 +224,7 @@ func TestServiceNoticeForm(t *testing.T) {
 	for _, want := range []string{
 		`running: { cls: "card mpservice", line: RUNNING, help: "running", button: SWITCH_OFF, key: "off", on: false },`,
 		`taken: { cls: "card mpservice mpservicewarn", line: RUNNING, taken: true, help: "taken", button: SWITCH_OFF, key: "off", on: false },`,
+		`starts: { cls: "card mpservice", starts: true, help: "running", button: SWITCH_OFF, key: "off", on: false },`,
 		`off: { cls: "card mpservice", line: IS_OFF, help: "off", button: SWITCH_ON, key: "on", on: true }`,
 	} {
 		if !strings.Contains(js, want) {
@@ -199,10 +239,10 @@ func TestServiceNoticeForm(t *testing.T) {
 	})
 	box := fnBody(t, js, "service.js", "boxOf", "c")
 	order := []string{
-		`var failed = sv.failed && sv.failed.on === c.on ? failedLine(sv.failed) : "";`,
+		`var failed = c.starts ? dev.starts : sv.failed && sv.failed.on === c.on ? failedLine(sv.failed) : "";`,
 		`var box = el("div", c.cls);`,
 		`var line = el("p", failed ? "pline error" : "pline");`,
-		`sentences(el, line, failed || named(phrased(c.line)), "");`,
+		`sentences(el, line, failed || named(phrased(own(c, "running", c.line))), "");`,
 		`if (!failed && c.taken) {`,
 		`sentences(el, line, named(dev.taken), "mpservicemore");`,
 		`var row = el("div", "row");`,
@@ -226,11 +266,16 @@ func TestServiceNoticeForm(t *testing.T) {
 		`if (sv.switching) {`,
 		`return sv.held;`,
 		`return dev.taken && typeof opts.taken === "function" && opts.taken() ? "taken" : "running";`,
-		`return sv.state === "off" ? "off" : "";`,
+		`if (sv.state === "starts") {`,
+		`return dev.starts ? "starts" : "";`,
+		`return sv.state === "off" && dev.help.off ? "off" : "";`,
+	})
+	inOrder(t, "own", fnBody(t, js, "service.js", "own", "c, name, shared"), []string{
+		`return !c.on && dev[name] || shared;`,
 	})
 	inOrder(t, "failedLine", fnBody(t, js, "service.js", "failedLine", "f"), []string{
 		`if (f.kind === "refused") {`,
-		`return f.on ? REFUSED_ON : REFUSED_OFF;`,
+		`return own(f, "refusedOff", f.on ? REFUSED_ON : REFUSED_OFF);`,
 		`if (f.kind === "notResponding" && dev.stuck) {`,
 		`return named(dev.stuck);`,
 		`return phrased(f.on ? OTHER_ON : OTHER_OFF);`,
@@ -240,14 +285,14 @@ func TestServiceNoticeForm(t *testing.T) {
 		`b.type = "button";`,
 		`b.setAttribute("data-key", device + ":service:help");`,
 		`b.title = note;`,
-		`b.setAttribute("aria-label", ABOUT);`,
+		`b.setAttribute("aria-label", dev.about || ABOUT);`,
 		`api.call("serviceHelp", { device: device }).then(null, function () {});`,
 	})
 	inOrder(t, "switchButton", fnBody(t, js, "service.js", "switchButton", "c"), []string{
 		`var b = el("button", "bsmall bicon bpower");`,
 		`b.classList.add("lit");`,
-		`b.title = c.button;`,
-		`b.setAttribute("aria-label", c.button);`,
+		`b.title = own(c, "switchOff", c.button);`,
+		`b.setAttribute("aria-label", b.title);`,
 		`b.appendChild(powerIcon());`,
 		`b.setAttribute("data-key", device + ":service:" + c.key);`,
 		`switchService(c.on);`,
@@ -344,8 +389,8 @@ func TestServiceNoticeCalls(t *testing.T) {
 	}
 	html := page(t, "index.html")
 	s := strings.Index(html, `src="service.js"`)
-	if s < 0 || s > strings.Index(html, `src="displaypad.js"`) || s > strings.Index(html, `src="mouse.js"`) {
-		t.Errorf("index.html does not load service.js before displaypad.js and mouse.js")
+	if s < 0 || s > strings.Index(html, `src="displaypad.js"`) || s > strings.Index(html, `src="mouse.js"`) || s > strings.Index(html, `src="motherboard.js"`) {
+		t.Errorf("index.html does not load service.js before the pages of the devices")
 	}
 }
 

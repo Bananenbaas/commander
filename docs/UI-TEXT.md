@@ -535,6 +535,35 @@ The motherboard's page has one tab, Lighting (approved 2026-12-24):
 | Not set by Commander (a part that was never set) |
 | Saved to the X570 AORUS MASTER. |
 
+RGB Fusion keeps running after its window is closed, and it is a program, not
+a Windows service. While it runs without a window the page shows the
+vendor-service notice, in the same form as on the other devices, with these
+words in place of the ones that say "service" (approved 2026-12-24):
+
+| Text |
+|---|
+| Gigabyte's RGB Fusion (RGBFusion.exe) is running in the background. |
+| Switch RGB Fusion off (the power button) |
+| About RGB Fusion (the name of the "?") |
+| RGB Fusion only controls lighting and keeps running after you close it. Switching it off stops it and keeps it from starting with Windows. Opening it again undoes that. Windows asks for permission. You only need it for lighting Commander doesn't control, such as memory. Select the ? to read more. (the "?" on hover) |
+| You didn't allow the change at the Windows prompt, so RGB Fusion is still running. |
+| Gigabyte's RGB Fusion wasn't switched off and is still running. |
+| Gigabyte's RGB Fusion isn't responding. Restart the PC to stop it. |
+| Gigabyte's RGB Fusion has stopped, but it still starts with Windows. |
+
+The last sentence is in red like the other failures. It shows only after a use
+of the power button, when RGB Fusion has ended but its entry for the next start
+of Windows is still there. The power button stays beside it, to try again. The
+sentence goes away when the entry is gone, when RGB Fusion runs again (then the
+first sentence comes back) and when Commander is started again.
+
+Commander can't switch RGB Fusion back on: opening it does that. So the notice
+goes away once it is switched off, and the page has no Advanced tab for it.
+When the motherboard's page gets more tabs, the card goes on its Advanced tab
+too, as on every device. While RGB Fusion's window is open the page shows the
+two sentences above ("RGB Fusion is running and controls ..."), without a power
+button.
+
 The names of the parts come from the table of motherboards
 (`internal/gigabyte/models.go`), never from the window.
 
@@ -574,7 +603,9 @@ the tooltips alike.
 - Before writing a text, a notice or a control, find the existing one of
   that kind and use its exact form for every device. The vendor-service
   notice is the model: "[Vendor]'s [name] service ([name in Windows]) is
-  running."
+  running." Where the maker has a program instead of a service, only the words
+  that say "service" differ; they are fields of the device's entry in
+  `web/service.js`.
 - A fact that the window and the system tray both tell comes from one Go
   function, so the two can't differ: `control.UnplugTextFor`,
   `control.SavedTextFor`, `control.UpdatedText` and `control.LogFailedText`.

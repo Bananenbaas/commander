@@ -143,8 +143,8 @@ type Deps struct {
 	// ServiceState reads a Windows service of the table of winsvc, which
 	// needs no administrator rights. SwitchService switches one off (on
 	// false) or back on by starting Commander with administrator rights for
-	// that one change; nil means the change was made, an error that it was
-	// not: winsvc.ErrRefused when the user refused Windows' permission
+	// that one change (RGB Fusion only off); nil means the change was made,
+	// an error that it was not: winsvc.ErrRefused when the user refused Windows' permission
 	// prompt, a *winsvc.SwitchError with the step and the Windows error when
 	// the switch failed. Only the switchService call uses it, and the window
 	// makes that call only from its buttons. Either nil: the two calls
@@ -254,6 +254,7 @@ type Service struct {
 	svcMu      sync.Mutex
 	svcRunning map[string]bool
 	svcUntil   map[string]time.Time
+	svcStarts  map[string]bool
 	now        func() time.Time
 
 	// What the DisplayPad's loop reported last, and whether it was ever
@@ -314,6 +315,7 @@ func New(d Deps) *Service {
 
 		svcRunning: map[string]bool{},
 		svcUntil:   map[string]time.Time{},
+		svcStarts:  map[string]bool{},
 		now:        time.Now,
 	}
 	s.work = newWorkList(s.push)
