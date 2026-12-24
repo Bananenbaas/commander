@@ -1,9 +1,10 @@
 # Motherboard lighting (Gigabyte RGB Fusion 2) in Commander
 
-Status: approach approved on 2026-12-02. Texts stay proposed
-until the measurements give the zone names. Not built; nothing sent to the
-controller. Protocol notes: `docs/RGBFUSION.md`. Written as one module of
-the device library.
+Status: approach approved on 2026-12-02; zones, effects and power off measured
+on 2026-12-24, and the page and its texts approved that day. The core is built
+(see "As built"), the page is not yet. The sections up to "What is known" are
+the design of 2026-12-02; where they differ, "Decisions (2026-12-24)" and what
+follows it count. Protocol notes: `docs/RGBFUSION.md`.
 
 ## Intent
 
@@ -79,102 +80,80 @@ DisplayPad, and close Fusion for good.
 | Effect ids other than `01`, their speed and timing fields | OpenRGB only (GPL-2.0-or-later controller source); to be copied into `docs/RGBFUSION.md` as "taken from OpenRGB" before use |
 | `CC 5E` save to flash | OpenRGB only, not seen |
 
+Measured since, on 2026-12-24: which register is which zone, Off as static
+black, a digital header with a color through its register after `CC 32`, one
+zone applied without touching the others, Breathing and Color cycle on every
+zone, and that a full power off loses the colors. The results are in
+`docs/RGBFUSION.md`.
+
 Still to measure:
 
-1. Which `CC 2x` register is which zone of Fusion (LED_C1, LED_C2, the
-   digital headers, each board strip).
-2. What Fusion sends for Off: effect `00`, or static black.
-3. The range of the brightness byte (`5a` seen at Fusion's default).
-4. Whether a digital header takes a static color through `CC 2x`, or needs
-   `CC 32` or a stream.
-5. Whether writing one zone and `CC 28 ff` leaves the other zones as they
-   are.
-6. Whether colors survive a restart, a full power off, sleep.
-7. The built-in effects: whether the controller runs pulse, flash and color
-   cycle by itself, and on which zones.
-8. The process names of RGB Fusion on our computer.
-
-### Measurements
-
-One step per message. Steps marked "write" are done only after an
-explicit start, with RGB Fusion closed. The controller has no read for effects, so
-nothing is read back: what we see is the check, and every step has a
-positive control (a zone that must change) in the same step.
-
-1. Capture only, no write by Commander: in Fusion, set one zone at a time
-   to a distinct static color (LED_C1 red, LED_C2 green, and so on), one
-   capture per zone. Gives the register per zone (1). Then Off on one zone
-   (2), and the brightness slider at its lowest and highest (3).
-2. Write: Commander's test tool sends one static color to LED_C1 and
-   `CC 28 ff`. We note what LED_C1 and every other zone show (5).
-3. Write: the same for one digital header with a static color (4).
-4. Write: Off on LED_C1 as Fusion sent it.
-5. Write: one brightness value below Fusion's default on LED_C1.
-6. No write: restart the computer and note the colors before
-   Windows starts and after; then once from full power off (6). Commander's
-   start-up send is off for this step.
-7. Write, one per message: each built-in effect on LED_C1 (7).
-8. Only if step 6 shows the colors are lost, and only after a separate
-   decision: `CC 5E` once, then step 6 again.
+1. Breathing and Color cycle at other speeds, and Color cycle at another
+   brightness (byte 12). Until then neither can be set for Color cycle, and
+   the speed not for Breathing.
+2. Different effects on different zones, applied together.
+3. One color and Breathing below 100 % brightness.
+4. Whether the colors survive sleep.
+5. Which of RGB Fusion's programs run on after its window closes, and how
+   long they run after Windows starts.
 
 ## The page
 
-A page per device as the others, in the sidebar under its model name. One
-tab: Lighting. No Advanced tab: the controller cannot be read, so Commander
-cannot save the board's settings from before it used it. The Lighting tab
-says so in one line.
-
-The Lighting tab lists the zones in Fusion's order, each a row with: the
-zone's name as Fusion shows it, the effect (Not set by Commander, Off, One
-color, and later Breathing, Flash, Color cycle), the color, the
-brightness slider in % and, for the moving effects, Speed. Save and Discard
-as on the KB7's Lighting tab. A small preview swatch per zone shows the
-saved color; the page does not draw the board.
-
-Zones the board has but our Fusion screen does not show are not
-listed. Digital headers show the same choices as the others until the
-streamed effects come.
+A page per device as the others, in the sidebar under the board's name, with
+one tab: Lighting. Three cards side by side: the zones, each with its look in
+one line; the effect of the chosen zone (One color, Color cycle, Breathing,
+Off); and that effect's own settings (color, speed, brightness). A zone that
+was never set says "Not set by Commander". Save and Discard as on the other
+pages. There is no Advanced tab: the controller can't be read, so there are no
+default settings to save or restore.
 
 ## Storage
 
-In the configuration folder, `rgbfusion/settings.toml`, written only by
-`internal/store`, atomic and with a backup as the other files:
+In the configuration folder, `devices/motherboard/settings.toml`, written only
+by `internal/store`, atomic and with a copy of a file edited by hand as the
+other files:
 
 ```toml
-[[zone]]
-name = "LED_C1"        # as Fusion shows it; the key in the file
-effect = "static"      # "unset", "off", "static"; later "pulse", "flash", "cycle"
-color = "#FF2100"
-brightness = 90        # percent
+[[board]]
+name = "X570 AORUS MASTER"
+
+[[board.zone]]
+id = "d_led"
+effect = "color"
+color = "#00AAFF"
+brightness = 100
+speed = 3
 ```
 
-The register per zone is in the code, from measurement 1, not in the file.
-Whether the module is on is in the Settings of the module design.
+- `effect` is `color`, `cycle`, `breathing` or `off`. Off keeps its color.
+- A zone that was never set isn't in the file.
+- One `[[board]]` per motherboard, so a folder shared by two computers keeps
+  both. A save changes only this computer's board.
+- An `id` this board doesn't have stays in the file, is never sent and is
+  named in the log.
+- The register of a zone is in the code, never in the file.
 
 ## What Commander sends, and when
 
-- At start, when the module is on, the controller is connected, RGB Fusion
-  does not run and `rgbfusion/settings.toml` holds at least one zone that is
-  not "unset": `CC 60` (who are you), then per set zone its `CC 2x`, then
-  `CC 28 ff`. Nothing else. The controller is opened for this and closed.
-- On Save: the same, for all set zones.
-- When the controller arrives again (USB), and after resume from sleep if
-  measurement 6 shows the colors are lost then.
-- When RGB Fusion closes: the same, if Commander is to take the
-  lighting back then (question 4).
-- Zones set to "Not set by Commander" are not written. Whether they are
-  cleared by Commander's `CC 28 ff` is measurement 5; if they are, Fusion's
-  pattern (clear all, write all) is followed and "Not set by Commander" is
-  dropped.
-- Never `CC 5E`, `CC 33`, `CC 34`, `CC 58`, `CC 59` in this step.
+Nothing is sent until the user saves. After that the saved zones are sent:
+
+- on Save;
+- at every start of Commander, and when the device is switched on in Settings;
+- when the controller comes back, and after resume from sleep;
+- when RGB Fusion has closed.
+
+A send is `CC 60` (who are you), `CC 32` when a digital header is among the
+zones, one effect per saved zone and one `CC 28` with only their bits. The
+controller is opened for it and closed after. With nothing saved the controller
+is never opened, and a zone that was never set is never sent.
 
 ## When RGB Fusion runs
 
-Commander checks for its processes as it does for Swarm II, G HUB and Base
-Camp (`internal/procs`). While any runs: nothing is sent, the page shows the
-notice and the controls are disabled, Save is refused. The names are found
-in Task Manager while Fusion runs and after it closes (some
-of Gigabyte's services may stay). `docs/VENDOR-SOFTWARE.md` gets a section.
+Commander checks for its programs every 2 s (`procs.RGBFusion`). While one runs
+nothing is sent, also not at the start; the page shows the notice, its settings
+can't be changed and Save is refused before anything is written; the sidebar
+shows the warning as for the other devices. RGB Fusion counts as closed after
+two clear checks in a row, as its programs don't end at the same moment.
 
 ## Approaches
 
@@ -190,39 +169,20 @@ one as measured. **B later** for the digital headers only, as part of the
 lighting engine, once A works. D only if measurement 6 shows the colors are
 lost and it is decided so. C not.
 
-## Texts (proposed)
+## Texts
 
-Following `docs/UI-TEXT.md`. "X570 AORUS MASTER" is the model name; the
-kind word is "motherboard". All proposed, none decided.
+Approved on 2026-12-24. All other words on the page are those the window has
+already.
 
 | Place | Text |
 |---|---|
-| Settings, module name | Gigabyte motherboard lighting |
-| Settings, module line | Lighting of the X570 AORUS MASTER and of what is connected to its LED headers. Fan speed is not part of it. |
-| Sidebar name and heading | X570 AORUS MASTER |
-| Sidebar sub line | connected / not connected |
-| Line under the heading | Gigabyte X570 AORUS MASTER · motherboard lighting |
-| Tab | Lighting |
-| Zone names | as RGB Fusion shows them: LED_C1, LED_C2, the digital LED headers, the board's strips |
-| Effect choices | Not set by Commander / Off / One color / Breathing / Flash / Color cycle |
-| Labels | Effect, Color, Brightness, Speed |
-| Brightness value | 90 % |
-| Not set by Commander, hint | Commander does not change this part. |
-| Line on the tab | Commander cannot read the lighting from the motherboard. This page shows what you saved here. |
-| Before the first save | Commander has not set this lighting yet. The motherboard shows what it last got. |
-| Buttons | Save, Discard |
-| Status while saving | Saving to the X570 AORUS MASTER |
-| After a save | Saved to the X570 AORUS MASTER. It keeps the lighting while the computer has power. |
-| After a save, once measurement 6 shows it | Saved to the X570 AORUS MASTER. It keeps the lighting after a restart. |
-| RGB Fusion running | RGB Fusion is running and controls the lighting of the X570 AORUS MASTER. Close RGB Fusion to change it here. |
-| Not connected | X570 AORUS MASTER not connected. |
-| Save failed | Could not save. The X570 AORUS MASTER did not answer. The lighting may be partly changed. |
-| Unknown answer to `CC 60` | Could not use this motherboard. Its lighting controller is not the one Commander knows. |
-| Module switched off | Commander no longer changes the lighting of the X570 AORUS MASTER. It keeps the colors it has. |
-| Later, streamed effect hint | This effect needs Commander to run. |
-
-"RGB" appears only inside the product name "RGB Fusion"; the page says
-lighting, effect, color, brightness as the KB7's pages do.
+| Name in the sidebar and heading | the board's name, or the one the user gave it |
+| Line under the heading | Gigabyte X570 AORUS MASTER · motherboard |
+| Zones | Fans and strips (D_LED1, D_LED2) / I/O cover / PCIe slots / Fans and strips (LED_C1, LED_C2) |
+| A zone that was never set | Not set by Commander |
+| After a save | Saved to the X570 AORUS MASTER. |
+| RGB Fusion running | RGB Fusion is running and controls the X570 AORUS MASTER. |
+| | Close RGB Fusion to use the X570 AORUS MASTER here. |
 
 ## Testing
 
@@ -234,20 +194,6 @@ lighting, effect, color, brightness as the KB7's pages do.
 - On the board: the measurements above, then the page, Save, restart,
   RGB Fusion started and closed.
 
-## Questions
-
-1. The exact zone names and count in our Fusion screen, and their order.
-2. The name in the sidebar: "X570 AORUS MASTER", or shorter?
-3. Which Gigabyte program we have: RGB Fusion 2.0 or Gigabyte Control
-   Center, and its process names (Task Manager, with it running and after
-   closing it).
-4. When RGB Fusion closes: should Commander put the saved lighting back,
-   or leave what Fusion set?
-5. Should Commander send the lighting at every start, or only on Save
-   (static colors stay while powered)?
-6. Is "Not set by Commander" per zone wanted, or does Commander always set
-   every zone?
-
 ## Decisions (2026-12-02)
 
 - Approach A: the controller's built-in effects, sent once.
@@ -256,3 +202,45 @@ lighting, effect, color, brightness as the KB7's pages do.
 - Commander sends the saved lighting when it is saved and at every start of
   Commander, so it is back after a power loss even if the chip forgets it.
 - When RGB Fusion closes, Commander puts its own lighting back.
+
+## Decisions (2026-12-24)
+
+- Nothing is sent until Save, and "Not set by Commander" stays per zone.
+- The saved lighting is sent again at every start, when the controller comes
+  back, after resume and when RGB Fusion has closed.
+- Nothing is ever saved on the board: no `CC 5E`, no calibration, no reset.
+- The product's name comes from the board itself, as Windows gives it, and the
+  user can rename the device like any other.
+- The zones stand in one table per board, so a next board with the same
+  controller is one more entry, after its zones were measured on that board.
+  On a board that isn't in the table Commander shows nothing and sends nothing.
+
+## As built
+
+- `internal/gigabyte`: the packets and the allowlist, the table of boards
+  (`models.go`), and the loop (`Owner`), the only owner of the controller. One
+  goroutine does every send and keeps one mark, whether the saved settings
+  still have to go out, so a save, a resume and a start together are one send.
+  A send that fails is tried again after 2, 5, 10 and 30 s and then every
+  minute; a save, a device change and a resume try again at once.
+- A send looks for RGB Fusion before the controller is opened, before the first
+  zone and after the last one. Seen in the last look, the send counts as not
+  done and is made again once RGB Fusion has closed.
+- `Status` tells three things apart: the controller is in Windows' list, it is
+  in use, and RGB Fusion has it. So the device has its place in the sidebar at
+  first use, also while RGB Fusion runs.
+- `Adjusts` says per effect whether brightness and speed reach the controller.
+  The window gets it with the state (`adjusts`) and shows a slider only where
+  it does something. Today: brightness for One color and Breathing, where it
+  scales the color, and no speed. A measured value is one more entry in
+  `allow.go`.
+- `internal/modules/gigabyte`: the device module, id `motherboard` for any
+  board. `module.For` leaves it out of the registry on a board that isn't in
+  the table (`internal/pcinfo` reads the board's name), so Settings has no
+  switch for it there. `module.System` brings a module Windows' device changes
+  and resume notices.
+- `internal/control/motherboard.go`: `motherboard` in the state, and the call
+  `saveMotherboard`. Its answer is `refused: "held"` while RGB Fusion runs; once
+  the settings are written it is `ok` with `sent`, `connected` and `held`.
+- `internal/winsvc` has no entry for it: RGB Fusion has no Windows service on
+  our computer.
