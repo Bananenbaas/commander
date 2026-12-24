@@ -219,11 +219,7 @@ func (r *runner) choose() error {
 	r.say("")
 	r.say(textDevices)
 	for i, j := range all {
-		kind := textReadOnly
-		if j.color {
-			kind = textColors
-		}
-		r.say(fmt.Sprintf(textRow, i+1, j.label(), kind))
+		r.say(fmt.Sprintf(textRow, i+1, j.label(), j.kind()))
 	}
 	r.say("")
 	text := textWhich
@@ -244,13 +240,17 @@ func (r *runner) choose() error {
 			j.first = r.total + 1
 			r.total += j.dev.steps()
 		}
-		r.note("Chosen: %s, %s", j.label(), map[bool]string{true: textColors, false: textReadOnly}[j.color])
+		r.note("Chosen: %s, %s", j.label(), j.kind())
 	}
 	if r.total == 0 {
 		return r.wait(textNoSteps)
 	}
 	r.note("Steps: %d", r.total)
-	return r.wait(fmt.Sprintf(textSteps, r.total))
+	text = textSteps
+	if slices.ContainsFunc(r.jobs, func(j *job) bool { return j.dev.Does != "" }) {
+		text = textStepsWithDeck
+	}
+	return r.wait(fmt.Sprintf(text, r.total))
 }
 
 func (r *runner) describe(j *job) {
@@ -283,10 +283,13 @@ func (r *runner) readOnly(j *job) {
 func (r *runner) begin(j *job) {
 	r.say("")
 	r.say(fmt.Sprintf(textBegin, j.name))
+	if j.dev.Intro != "" {
+		r.say(j.dev.Intro)
+	}
 	r.describe(j)
 	c, ok := find(j, r.jobs, j.group)
 	if ok {
-		r.note("The colors go to the collection with usage page %04x usage %04x.", c.UsagePage, c.Usage)
+		r.note("The commands go to the collection with usage page %04x usage %04x.", c.UsagePage, c.Usage)
 	}
 }
 
@@ -306,7 +309,7 @@ func (r *runner) one(j *job, final bool) (aside bool, err error) {
 			return false, err
 		}
 	case errors.Is(err, errGivenUp):
-		r.both(fmt.Sprintf(textGivenUp, j.name))
+		r.both(fmt.Sprintf(textGivenUp, j.name, j.whatOf(max(j.next-1, 0))))
 	case errors.Is(err, errUnknown):
 		r.both(fmt.Sprintf(textUnknown, j.name))
 		r.note("Cause: %s", r.outside(err.Error()))
@@ -427,13 +430,13 @@ func (r *runner) pass(j *job) error {
 			return errGone
 		}
 		if j.results[j.next] == textNotTested {
-			j.results[j.next] = textWasNotTaken
+			j.results[j.next] = map[bool]string{true: textCommandNotTaken, false: textWasNotTaken}[j.dev.Zones[j.next].Guide != nil]
 		}
 		if j.refused++; j.refused >= refusedMax {
 			j.next++
 			return errGivenUp
 		}
-		r.both(fmt.Sprintf(textNotTaken, j.name))
+		r.both(fmt.Sprintf(textNotTaken, j.name, j.what()))
 	}
 	return nil
 }
@@ -442,7 +445,7 @@ func (r *runner) reopen(j *job) error {
 	if !r.present(j) {
 		return errGone
 	}
-	r.both(fmt.Sprintf(textAgain, j.name))
+	r.both(fmt.Sprintf(textAgain, j.name, j.what()))
 	r.close(j)
 	return r.connect(j)
 }
@@ -503,6 +506,10 @@ func (r *runner) reads(j *job) error {
 	}
 	for _, rd := range j.dev.Reads {
 		r.note("Read: %s", rd.Name)
+		if !j.gate.offers(rd) {
+			r.note("%s", textNotOfferedRead)
+			continue
+		}
 		if r.rep.err != nil {
 			return r.rep.err
 		}
@@ -537,6 +544,11 @@ func (r *runner) reads(j *job) error {
 			}
 		}
 	}
+	if j.dev.Ready != nil {
+		if err := j.dev.Ready(j.answers); err != nil {
+			return fmt.Errorf("%w: %w", errUnknown, err)
+		}
+	}
 	return nil
 }
 
@@ -556,6 +568,9 @@ func (r *runner) present(j *job) bool {
 
 func (r *runner) zone(j *job) error {
 	z := j.dev.Zones[j.next]
+	if z.Guide != nil {
+		return r.guided(j, z)
+	}
 	if z.Fit != nil {
 		f := z.Fit(z.Shows, j.answers)
 		if f.Note != "" {
@@ -601,6 +616,84 @@ func (r *runner) zone(j *job) error {
 	}
 	j.second = true
 	return nil
+}
+
+func (r *runner) guided(j *job, z Zone) error {
+	line := fmt.Sprintf(textStepOf, j.step(j.next), r.total, z.Name)
+	r.say("")
+	r.note("")
+	r.note("%s %s", r.clock(), line)
+	if err := r.wait(line + " " + textGoOn); err != nil {
+		return err
+	}
+	if z.Guide.Note != "" {
+		r.note("%s", z.Guide.Note)
+	}
+	if err := r.show(j, z.Shows[0]); err != nil {
+		return err
+	}
+	var results []string
+	if z.Guide.Listen != nil {
+		result, err := r.listen(j, *z.Guide.Listen)
+		if err != nil {
+			return err
+		}
+		results = append(results, result)
+	}
+	for _, q := range z.Guide.Asks {
+		a, err := r.question(q)
+		if err != nil {
+			return err
+		}
+		results = append(results, q.Name+a.Result)
+		if a.Last {
+			break
+		}
+	}
+	j.results[j.next] = strings.Join(results, "; ")
+	return nil
+}
+
+func (r *runner) listen(j *job, l Listen) (string, error) {
+	r.say(l.Prompt)
+	b, err := j.gate.hear(l)
+	if err != nil {
+		return "", err
+	}
+	if b == nil {
+		r.say(l.Nothing)
+		r.note("%s %s", r.clock(), l.Nothing)
+		return textNothingHeard, nil
+	}
+	told := l.Result(b)
+	r.say(told.Screen)
+	r.note("%s", told.Report)
+	return told.Result, nil
+}
+
+func (r *runner) question(q Question) (Answer, error) {
+	r.note("%s Question: %s", r.clock(), q.Text)
+	shown := r.sys.Now()
+	for {
+		r.say(q.Prompt)
+		l, err := r.line(shown, q.Dry)
+		if err != nil {
+			return Answer{}, err
+		}
+		a := q.Read(l)
+		if a.Result == "" {
+			continue
+		}
+		if a.Words {
+			words, err := r.words(textDescribe)
+			if err != nil {
+				return Answer{}, err
+			}
+			a.Result += ": " + words
+		}
+		r.note("%s Answer: %s", r.clock(), a.Result)
+		return a, nil
+	}
 }
 
 func (r *runner) showZone(j *job, z Zone) error {
@@ -806,6 +899,9 @@ func (r *runner) wayBack(j *job) {
 	j.back = true
 	r.note("")
 	packets := slices.Clone(j.dev.Restore)
+	if j.dev.Back != nil {
+		packets = append(packets, j.dev.Back(j.shown)...)
+	}
 	var missing []string
 	for i, z := range j.dev.Zones {
 		if z.Before == "" || !j.touched[i] {
@@ -821,7 +917,7 @@ func (r *runner) wayBack(j *job) {
 		r.both(textBackNotSent)
 		r.note("Cause: %s", r.outside(err.Error()))
 	} else if len(packets) > 0 {
-		r.both(textPutBack)
+		r.both(cmp.Or(j.dev.PutBack, textPutBack))
 	}
 	if len(missing) > 0 {
 		r.both(fmt.Sprintf(textNotPutBack, strings.Join(missing, ", ")))

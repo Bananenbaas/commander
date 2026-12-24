@@ -23,6 +23,7 @@ var (
 const (
 	answerWait = time.Second
 	othersMax  = 1000
+	hearMax    = 64
 )
 
 type DeviceError struct {
@@ -38,6 +39,7 @@ type exchange struct {
 	kind   device.ReportKind
 	data   []byte
 	mask   []Span
+	shown  int
 	others int
 	facts  []string
 	err    error
@@ -86,7 +88,16 @@ func newGate(d Device, c device.HIDCollection) (*gate, error) {
 			g.asks[key(r.Ask.Kind, g.fill(r.Ask))] = true
 		}
 	}
+	for _, l := range d.listens() {
+		if err := g.listed(l.Answer.Kind, l.Answer.Bytes[0], l.Shown); err != nil {
+			return nil, err
+		}
+		g.uses(l.Answer.Kind)
+	}
 	for _, r := range d.answers() {
+		if !g.offers(r) {
+			continue
+		}
 		need := max(len(r.Answer.Bytes), len(r.Example))
 		for _, m := range r.Mask {
 			need = max(need, m.To)
@@ -100,6 +111,10 @@ func newGate(d Device, c device.HIDCollection) (*gate, error) {
 		g.uses(r.Answer.Kind)
 	}
 	return g, nil
+}
+
+func (g *gate) offers(r Read) bool {
+	return !r.Offered || slices.Contains(g.c.ReportIDs(r.Answer.Kind), r.Answer.Bytes[0])
 }
 
 func (g *gate) uses(kind device.ReportKind) {
@@ -192,7 +207,7 @@ func (g *gate) send(p Packet) error {
 	} else {
 		err = g.h.Write(out)
 	}
-	g.hooks.note(exchange{kind: p.Kind, data: b, err: err})
+	g.hooks.note(exchange{kind: p.Kind, data: b, shown: p.Shown, err: err})
 	if err != nil {
 		return &DeviceError{What: "send", Err: err}
 	}
@@ -250,6 +265,38 @@ func (g *gate) read(r Read) ([]byte, error) {
 	g.hooks.note(exchange{read: true, kind: r.Answer.Kind, data: bytes.Clone(b), mask: r.Mask, others: others})
 	g.keep(r, b)
 	return b, nil
+}
+
+func (g *gate) hear(l Listen) ([]byte, error) {
+	if g.h == nil {
+		return nil, errClosed
+	}
+	if err := g.hooks.guard(); err != nil {
+		return nil, err
+	}
+	if err := g.h.Flush(); err != nil {
+		return nil, &DeviceError{What: "listen", Err: err}
+	}
+	until := g.hooks.now().Add(l.Wait)
+	for range hearMax {
+		left := until.Sub(g.hooks.now())
+		if left <= 0 {
+			break
+		}
+		b, err := g.h.Read(left)
+		if errors.Is(err, device.ErrTimeout) {
+			break
+		}
+		if err != nil {
+			g.hooks.note(exchange{read: true, kind: l.Answer.Kind, err: err})
+			return nil, &DeviceError{What: "listen", Err: err}
+		}
+		g.hooks.note(exchange{read: true, kind: l.Answer.Kind, data: bytes.Clone(b[:min(len(b), l.Shown)])})
+		if bytes.HasPrefix(b, l.Answer.Bytes) && l.Heard(b) {
+			return b, nil
+		}
+	}
+	return nil, nil
 }
 
 func (g *gate) keep(r Read, answer []byte) {
@@ -319,6 +366,9 @@ func (g *gate) listen(r Read) (answer []byte, others int, err error) {
 }
 
 func (e exchange) hex() string {
+	if e.shown > 0 && e.shown < len(e.data) {
+		return fmt.Sprintf("% x + %d more bytes", e.data[:e.shown], len(e.data)-e.shown)
+	}
 	last := len(e.data)
 	for last > 0 && e.data[last-1] == 0 {
 		last--

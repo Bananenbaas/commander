@@ -43,6 +43,22 @@ func (j *job) label() string {
 	return j.name + " (" + j.ids + ")"
 }
 
+func (j *job) kind() string {
+	if !j.color {
+		return textReadOnly
+	}
+	return cmp.Or(j.dev.Does, textColors)
+}
+
+func (j *job) what() string { return j.whatOf(j.next) }
+
+func (j *job) whatOf(zone int) string {
+	if j.dev.Zones[zone].Guide != nil {
+		return textCommand
+	}
+	return textColor
+}
+
 func (j *job) step(zone int) int {
 	n := j.first
 	for _, z := range j.dev.Zones[:zone] {

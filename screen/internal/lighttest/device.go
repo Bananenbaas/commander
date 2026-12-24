@@ -24,6 +24,7 @@ type Packet struct {
 	Bytes []byte
 	Wait  time.Duration
 	Reply *Read
+	Shown int
 }
 
 type Span struct {
@@ -37,6 +38,7 @@ type Read struct {
 	Timeout time.Duration
 	Mask    []Span
 	Needed  bool
+	Offered bool
 	Check   func(answer []byte) error
 	Facts   func(answer []byte) []string
 	Back    func(answer []byte) (Packet, bool)
@@ -59,6 +61,42 @@ type Zone struct {
 	Fit        func(shows []Show, a Answers) Fitted
 	Explain    func(a Answers) string
 	Before     string
+	Guide      *Guide
+}
+
+type Guide struct {
+	Note   string
+	Listen *Listen
+	Asks   []Question
+}
+
+type Listen struct {
+	Answer  Packet
+	Wait    time.Duration
+	Shown   int
+	Prompt  string
+	Nothing string
+	Heard   func(report []byte) bool
+	Result  func(report []byte) Told
+	Example []byte
+}
+
+type Told struct {
+	Screen, Report, Result string
+}
+
+type Question struct {
+	Text   string
+	Prompt string
+	Name   string
+	Read   func(typed string) Answer
+	Dry    string
+}
+
+type Answer struct {
+	Result string
+	Words  bool
+	Last   bool
 }
 
 type Fitted struct {
@@ -88,9 +126,14 @@ type Device struct {
 	Programs        []Program
 	Background      []Program
 	Reads           []Read
+	Ready           func(a Answers) error
+	Does            string
+	Intro           string
 	Start           []Packet
 	Zones           []Zone
 	Restore         []Packet
+	Back            func(shown []bool) []Packet
+	PutBack         string
 	WayBack         string
 	Watch           *Watch
 	Never           []Forbidden
@@ -156,6 +199,16 @@ func (d Device) answers() []Read {
 	return out
 }
 
+func (d Device) listens() []Listen {
+	var out []Listen
+	for _, z := range d.Zones {
+		if z.Guide != nil && z.Guide.Listen != nil {
+			out = append(out, *z.Guide.Listen)
+		}
+	}
+	return out
+}
+
 func (d Device) forbidden(p Packet) error {
 	for _, f := range d.Never {
 		if f.is(p) {
@@ -184,7 +237,7 @@ func (d Device) check() error {
 			return errors.New("lighttest: a zone without a name or colors")
 		}
 		for _, s := range slices.Concat(z.Shows, z.Second) {
-			if len(s.Packets) == 0 {
+			if len(s.Packets) == 0 && (z.Guide == nil || z.Guide.Listen == nil) {
 				return fmt.Errorf("lighttest: %s has nothing to send for %s", z.Name, s.Color)
 			}
 		}

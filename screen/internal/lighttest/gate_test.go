@@ -5,6 +5,7 @@ package lighttest
 import (
 	"bytes"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -142,8 +143,8 @@ func openGate(t *testing.T, d Device, guard func() error) *opened {
 func TestPacketsAreFilledToTheListedLength(t *testing.T) {
 	for _, d := range allDevices() {
 		o := openGate(t, d, nil)
-		want := max(d.Example.FeatureLen, d.Example.OutputLen)
 		for _, p := range d.packets() {
+			want := o.g.length(p.Kind)
 			if err := o.g.send(p); err != nil {
 				t.Fatalf("%d bytes: % x: %v", want, p.Bytes, err)
 			}
@@ -239,7 +240,8 @@ func TestOnlyTheListPasses(t *testing.T) {
 
 func TestAForbiddenPacketOnTheListIsFound(t *testing.T) {
 	for _, d := range allDevices() {
-		d.Zones[0].Shows[0].Packets[0].Bytes = append(neverPacket(d.Never[0]).Bytes, 1, 2)
+		z := slices.IndexFunc(d.Zones, func(z Zone) bool { return len(z.Shows[0].Packets) > 0 })
+		d.Zones[z].Shows[0].Packets[0] = neverPacket(d.Never[0])
 		if _, err := newGate(d, d.Example); err == nil || !strings.Contains(err.Error(), d.Never[0].Why) {
 			t.Errorf("%s: %v", d.Name, err)
 		}

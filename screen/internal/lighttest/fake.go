@@ -33,6 +33,9 @@ func NewFake(d Device, c device.HIDCollection) *Fake {
 			f.reads = append(f.reads, Read{Ask: p, Answer: p.Reply.Answer, Example: p.Reply.Example})
 		}
 	}
+	for _, l := range d.listens() {
+		f.Queue = append(f.Queue, l.Example)
+	}
 	return f
 }
 
