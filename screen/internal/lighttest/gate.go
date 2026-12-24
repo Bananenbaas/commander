@@ -123,7 +123,9 @@ func (g *gate) length(kind device.ReportKind) int {
 }
 
 func (g *gate) listed(kind device.ReportKind, id byte, need int) error {
-	if !slices.Contains(g.c.ReportIDs(kind), id) {
+	ids := g.c.ReportIDs(kind)
+	unnumbered := g.dev.Unnumbered && id == 0 && len(ids) == 0
+	if !slices.Contains(ids, id) && !unnumbered {
 		return fmt.Errorf("%w: no %s report %02x", ErrNotListed, kind, id)
 	}
 	if n := g.length(kind); n < need {

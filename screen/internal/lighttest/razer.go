@@ -5,6 +5,7 @@ package lighttest
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
@@ -23,27 +24,37 @@ const (
 
 	razerBusy byte = 0x01
 	razerDone byte = 0x02
+
+	keyboardRows      = 8
+	keyboardKeyRows   = 6
+	keyboardStripRow  = 6
+	keyboardColumns   = 23
+	keyboardStripLEDs = 9
 )
 
-func razerDevices() []Device {
+var razerRates = map[byte]int{0x01: 8000, 0x02: 4000, 0x04: 2000, 0x08: 1000, 0x10: 500, 0x20: 250, 0x40: 125}
+
+var razerPrograms = []Program{{Name: "Razer Synapse", Exact: []string{"razersynapse", "razersynapse3", "rzsynapse", "razerappengine"}}}
+
+var razerServices = []Program{
+	{Name: "Razer Synapse Service", Exact: []string{"razersynapseservice", "razersynapseserviceprocess"}},
+	{Name: "Razer Central Service", Exact: []string{"razercentralservice"}},
+}
+
+func razerDevices() []Device { return []Device{razerBasilisk(), razerBlackWidow()} }
+
+func razerBasilisk() Device {
 	const strip, wheel, logo byte = 0x00, 0x01, 0x04
-	return []Device{{
+	return Device{
 		Name: textBasilisk, Vendor: razerVendor, Product: 0x0099,
 		Match: func(c device.HIDCollection) bool {
 			return c.Interface == 3 && c.UsagePage == 0x0c && c.Usage == 0x01
 		},
-		Programs: []Program{{Name: "Razer Synapse", Exact: []string{"razersynapse", "razersynapse3", "rzsynapse", "razerappengine"}}},
-		Background: []Program{
-			{Name: "Razer Synapse Service", Exact: []string{"razersynapseservice", "razersynapseserviceprocess"}},
-			{Name: "Razer Central Service", Exact: []string{"razercentralservice"}},
-		},
+		Programs:   razerPrograms,
+		Background: razerServices,
 		Reads: []Read{
-			razerRead(textFirmware, razerReport(0x1f, 0x02, 0x00, 0x81), []byte{1, 0}, func(a []byte) string {
-				return fmt.Sprintf(textMouseVersion, a[0], a[1])
-			}),
-			razerRead(textDeviceMode, razerReport(0x1f, 0x02, 0x00, 0x84), []byte{0, 0}, func(a []byte) string {
-				return fmt.Sprintf(textDeviceModeIs, a[0], a[1])
-			}),
+			razerVersion(0x1f),
+			razerMode(0x1f),
 			razerRead(textPollingRate, razerReport(0x1f, 0x01, 0x00, 0x85), []byte{1}, nil),
 			razerRead(textDPI, razerReport(0x1f, 0x07, 0x04, 0x85), []byte{0, 0x06, 0x40, 0x06, 0x40}, func(a []byte) string {
 				return fmt.Sprintf(textDPIIs, int(a[1])<<8|int(a[2]), int(a[3])<<8|int(a[4]))
@@ -58,15 +69,66 @@ func razerDevices() []Device {
 			razerZonePart(textScrollWheel, 1, 1, wheel),
 			razerZonePart(textLightStrip, 2, 9, strip),
 		},
-		WayBack: textRazerBack,
+		WayBack: fmt.Sprintf(textRazerBack, textMouse),
 		Never:   razerNever(),
-		Example: device.HIDCollection{
-			Vendor: razerVendor, Product: 0x0099, Interface: 3, Number: -1, UsagePage: 0x0c, Usage: 0x01, FeatureLen: razerLen,
-			Caps: []device.HIDCap{{Kind: device.FeatureReport, UsagePage: 0xff00, UsageMin: 2, UsageMax: 2, BitSize: 8, Count: razerLen - 1}},
-		},
-	}}
+		Example: razerExample(0x0099),
+	}
 }
 
+func razerBlackWidow() Device {
+	const backlight byte = 0x05
+	return Device{
+		Name: textBlackWidow, Vendor: razerVendor, Product: 0x0287,
+		Match: func(c device.HIDCollection) bool {
+			older, newer := c.UsagePage == 0x01 && c.Usage == 0x00, c.UsagePage == 0x0c && c.Usage == 0x01
+			return c.Interface == 3 && c.FeatureLen == razerLen && (older || newer)
+		},
+		Unnumbered: true,
+		Programs:   razerPrograms,
+		Background: razerServices,
+		Reads: []Read{
+			razerVersion(0xff),
+			razerMode(0xff),
+			razerRead(textLayout, razerReport(0xff, 0x02, 0x00, 0x86), []byte{1}, func(a []byte) string {
+				return fmt.Sprintf(textLayoutIs, a[0])
+			}),
+			razerRead(textPollingRate, razerReport(0x1f, 0x01, 0x00, 0xc0), []byte{0, 0x08}, func(a []byte) string {
+				if rate, ok := razerRates[a[1]]; ok {
+					return fmt.Sprintf(textPollingIs, rate)
+				}
+				return fmt.Sprintf(textPollingCode, a[1])
+			}),
+			razerBrightness(backlight),
+		},
+		Zones: []Zone{
+			razerRowsPart(textKeys, 0, keyboardKeyRows-1, 0, keyboardColumns, backlight),
+			razerRowsPart(textLeftStrip, keyboardStripRow, keyboardStripRow, 0, keyboardStripLEDs, backlight),
+			razerRowsPart(textRightStrip, keyboardStripRow, keyboardStripRow, keyboardStripLEDs, keyboardStripLEDs, backlight),
+		},
+		WayBack: fmt.Sprintf(textRazerBack, textKeyboard),
+		Never:   slices.Concat(razerKeyboardNever(), razerNever()),
+		Example: razerExample(0x0287),
+	}
+}
+
+func razerExample(product uint16) device.HIDCollection {
+	return device.HIDCollection{
+		Vendor: razerVendor, Product: product, Interface: 3, Number: -1, UsagePage: 0x0c, Usage: 0x01, FeatureLen: razerLen,
+		Caps: []device.HIDCap{{Kind: device.FeatureReport, UsagePage: 0xff00, UsageMin: 2, UsageMax: 2, BitSize: 8, Count: razerLen - 1}},
+	}
+}
+
+func razerVersion(transaction byte) Read {
+	return razerRead(textFirmware, razerReport(transaction, 0x02, 0x00, 0x81), []byte{1, 0}, func(a []byte) string {
+		return fmt.Sprintf(textRazerVersion, a[0], a[1])
+	})
+}
+
+func razerMode(transaction byte) Read {
+	return razerRead(textDeviceMode, razerReport(transaction, 0x02, 0x00, 0x84), []byte{0, 0}, func(a []byte) string {
+		return fmt.Sprintf(textDeviceModeIs, a[0], a[1])
+	})
+}
 func razerReport(transaction, size, class, command byte, args ...byte) Packet {
 	b := make([]byte, razerLen)
 	b[2], b[6], b[razerClassAt], b[razerClassAt+1] = transaction, size, class, command
@@ -87,7 +149,7 @@ func razerAnswer(p Packet) Read {
 			case a[razerClassAt] != p.Bytes[razerClassAt] || a[razerClassAt+1] != p.Bytes[razerClassAt+1]:
 				return errors.New("it belongs to another command")
 			case a[razerStatusAt] != razerDone && a[razerStatusAt] != razerBusy:
-				return fmt.Errorf("the mouse says: %s", razerStatus(a[razerStatusAt]))
+				return fmt.Errorf("the device says: %s", razerStatus(a[razerStatusAt]))
 			}
 			return nil
 		},
@@ -132,7 +194,7 @@ func razerBrightness(led byte) Read {
 func razerSet(size, command byte, args ...byte) Packet {
 	p := razerReport(0x1f, size, 0x0f, command, args...)
 	reply := razerAnswer(p)
-	reply.Facts = func(a []byte) []string { return []string{fmt.Sprintf(textMouseSays, razerStatus(a[razerStatusAt]))} }
+	reply.Facts = func(a []byte) []string { return []string{fmt.Sprintf(textRazerSays, razerStatus(a[razerStatusAt]))} }
 	p.Reply = &reply
 	return p
 }
@@ -147,18 +209,58 @@ func razerZonePart(name string, first, count int, stored byte) Zone {
 		return Show{Color: color, Packets: []Packet{razerSet(byte(len(args)), 0x03, args...), razerSet(0x0c, 0x02, 0, 0, 0x08)}}
 	}
 	return Zone{
-		Name:  name,
-		Shows: []Show{show(Red, 0xff, 0, 0), show(Green, 0, 0xff, 0), show(Blue, 0, 0, 0xff), show(Off, 0, 0, 0)},
-		Explain: func(a Answers) string {
-			answer, ok := a[fmt.Sprintf(textBrightness, stored)]
-			if !ok {
-				return ""
-			}
-			return fmt.Sprintf(textBrightnessAt, stored, answer[razerArgsAt+2])
-		},
+		Name:    name,
+		Shows:   []Show{show(Red, 0xff, 0, 0), show(Green, 0, 0xff, 0), show(Blue, 0, 0, 0xff), show(Off, 0, 0, 0)},
+		Explain: razerExplain(stored),
 	}
 }
 
+func razerRowsPart(name string, from, to, first, count int, stored byte) Zone {
+	show := func(color string, r, g, b byte) Show {
+		s := Show{Color: color}
+		for row := range keyboardRows {
+			args := make([]byte, 5+keyboardColumns*3)
+			args[2], args[4] = byte(row), keyboardColumns-1
+			for led := first; led < first+count && row >= from && row <= to; led++ {
+				copy(args[5+led*3:], []byte{r, g, b})
+			}
+			s.Packets = append(s.Packets, razerReport(0x1f, byte(len(args)), 0x0f, 0x03, args...))
+		}
+		s.Packets = append(s.Packets, razerReport(0x1f, 0x0c, 0x0f, 0x02, 0, 0, 0x08))
+		return s
+	}
+	return Zone{
+		Name:    name,
+		Shows:   []Show{show(Red, 0xff, 0, 0), show(Green, 0, 0xff, 0), show(Blue, 0, 0, 0xff), show(Off, 0, 0, 0)},
+		Explain: razerExplain(stored),
+	}
+}
+
+func razerExplain(led byte) func(a Answers) string {
+	return func(a Answers) string {
+		answer, ok := a[fmt.Sprintf(textBrightness, led)]
+		if !ok {
+			return ""
+		}
+		return fmt.Sprintf(textBrightnessAt, led, answer[razerArgsAt+2])
+	}
+}
+
+func razerKeyboardNever() []Forbidden {
+	var out []Forbidden
+	never := func(why string, command ...byte) {
+		out = append(out, Forbidden{Kind: device.FeatureReport, At: razerClassAt, Prefix: command, Why: why})
+	}
+	never("changes the polling rate", 0x00, 0x40)
+	never("changes game mode or the macro light", 0x03, 0x00)
+	never("changes the macro light", 0x03, 0x02)
+	never("isn't for this keyboard", 0x03, 0x0a)
+	never("isn't for this keyboard", 0x03, 0x0b)
+	for row := keyboardRows; row < 0x100; row++ {
+		never("is a row the keyboard doesn't have", 0x0f, 0x03, 0x00, 0x00, byte(row))
+	}
+	return out
+}
 func razerNever() []Forbidden {
 	var out []Forbidden
 	never := func(why string, command ...byte) {

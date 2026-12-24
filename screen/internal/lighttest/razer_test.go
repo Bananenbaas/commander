@@ -78,7 +78,7 @@ func TestTheBasilisk(t *testing.T) {
 	}
 	wants(t, "report", b.report.String(),
 		" Step 1 of 12: the logo goes red.\n", " Step 5 of 12: the scroll wheel goes red.\n", " Step 12 of 12: the light strip goes off.\n",
-		"The mouse says: done\n", "Stored brightness of LED 04: 255 of 255\n")
+		"The device says: done\n", "Stored brightness of LED 04: 255 of 255\n")
 }
 
 func TestTheBasilisksAnswersAreInTheReport(t *testing.T) {
@@ -100,7 +100,7 @@ func TestTheBasilisksAnswersAreInTheReport(t *testing.T) {
 	}
 	wants(t, "report", b.report.String(),
 		"Version 1.4\n", "Device mode 03 00\n", "DPI 1600 by 800\n",
-		"Not the expected answer: the mouse says: not supported\n",
+		"Not the expected answer: the device says: not supported\n",
 		"Not the expected answer: it belongs to another command\n",
 		"Stored brightness of LED 01: 0 of 255\n",
 		"  the logo: "+textNoneTyped+"\n",

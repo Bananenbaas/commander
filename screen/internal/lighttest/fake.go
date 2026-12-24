@@ -21,12 +21,13 @@ type Fake struct {
 	OnGet  func(report []byte) error
 
 	c      device.HIDCollection
+	plain  bool
 	reads  []Read
 	answer []byte
 }
 
 func NewFake(d Device, c device.HIDCollection) *Fake {
-	f := &Fake{c: c, reads: slices.Clone(d.Reads)}
+	f := &Fake{c: c, plain: d.Unnumbered, reads: slices.Clone(d.Reads)}
 	for _, p := range d.packets() {
 		if p.Reply != nil && p.Reply.Example != nil {
 			f.reads = append(f.reads, Read{Ask: p, Answer: p.Reply.Answer, Example: p.Reply.Example})
@@ -42,7 +43,8 @@ func (f *Fake) takes(kind device.ReportKind, length int, report []byte) error {
 	if len(report) != length {
 		return fmt.Errorf("fake: %s report of %d bytes, want %d", kind, len(report), length)
 	}
-	if !slices.Contains(f.c.ReportIDs(kind), report[0]) {
+	ids := f.c.ReportIDs(kind)
+	if !slices.Contains(ids, report[0]) && !(f.plain && report[0] == 0 && len(ids) == 0) {
 		return fmt.Errorf("fake: %s report %02x isn't listed", kind, report[0])
 	}
 	return nil
