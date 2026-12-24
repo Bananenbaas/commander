@@ -15,8 +15,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
   again at every start, after sleep and when RGB Fusion closes.
   While RGB Fusion runs, Commander leaves the lighting to it. Other
   motherboards don't show in Commander yet.
+- A device that is connected but has firmware Commander doesn't support yet no
+  longer shows as not connected: Commander says what is the case and what to do,
+  for the KB7 also in a Windows notification. Nothing is written to such a
+  device.
 
 ### Fixed
+- G703: another Logitech mouse on the same receiver no longer shows as a
+  connected G703 in the sidebar.
 - Changing the configuration folder: a folder with only the settings of a
   device, such as the brightness of the DisplayPad, now counts as a folder
   with Commander settings, so you can go back to it.
