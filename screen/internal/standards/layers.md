@@ -1,0 +1,51 @@
+# The layers
+
+Part of rule 4 of the standards: a package or a script uses only what its line
+names, and only a device's own code knows that device. `layers.go` reads the
+lines below. Tests are not counted. A package is named without `internal/`.
+What breaks this today is listed in `standards.toml`.
+
+## Packages
+
+A package may use the packages of its own line, and those of the layers after
+"uses".
+
+- **Base** (uses nothing): action, appdata, audio, autostart, battery, bridge, device, folder, gui, icon, icon/gen, panics, pcinfo, picture, pipe, procs, runlock, sentence, session, startenv, tray, update, winsvc
+- **Shared** (uses Base): gameswitch, layout, light, lightedit, module, plugin
+- **Device** (uses Base, Shared):
+  - **KB7**: access, apply, defaults, keyboard, keys, ledger, proto, request, run, supervisor, modules/kb7
+  - **G703**: g703, hidpp, mouse, mouse/mousetest, modules/logitech
+  - **DisplayPad**: displaypad, modules/displaypad
+  - **Motherboard**: gigabyte, modules/gigabyte
+  - **Test programs**: streamdeck, testtool
+- **Core** (uses Base, Shared): control, store
+- **Commander** (uses Base, Shared, Core): cmd/commander
+- **List of modules** (uses Base, Shared, modules/...): cmd/commander/modules.go
+- **Other programs** (uses everything): cmd/devicetest, cmd/g703, cmd/kb7screen, cmd/writetest
+- **Checks** (uses nothing): standards
+
+Core and device never use each other. They meet in `cmd/commander`, through
+`module`.
+
+## Scripts
+
+The scripts of the window, in `gui/web`. A page is one or more scripts; it uses
+no other page.
+
+- **Script base** (uses nothing): keys.js
+- **Components** (uses Script base): buttons.js, lightparts.js, mousepic.js, service.js
+- **Pages** (uses Script base, Components):
+  - **KB7**: defaults.js, lightadv.js, lighting.js, profile.js, screen.js
+  - **G703**: mouse.js
+  - **DisplayPad**: displaypad.js
+  - **Motherboard**: motherboard.js
+  - **Game profiles**: games.js
+- **Shell** (uses everything): app.js
+
+## Devices
+
+A group above with the name of a device is that device's own code. A new device
+is one id here, one group of packages and one page.
+
+- **Device ids**: kb7, g703, displaypad, motherboard
+- **May name every device**: folder, winsvc, cmd/commander/modules.go, cmd/devicetest, cmd/g703, cmd/kb7screen, cmd/writetest
