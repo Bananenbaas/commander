@@ -17,8 +17,8 @@ import (
 // (docs.elgato.com/streamdeck/hid, the General Reference and the Stream
 // Deck XL page; vendor documentation, used for its facts only). The
 // report ids, the layout of the answers and the read itself are in
-// internal/streamdeck, which the write test shares; the list of what this
-// test may read and the check in front of every read are here.
+// internal/streamdeck, which the six steps share; the list of what the test
+// may read and the check in front of every read are here.
 //
 // A read is a get feature report (HidD_GetFeature) of 32 bytes: the buffer
 // holds the report id at byte 0 and zeros, and the answer comes back in it.

@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// What the test programs send to a Stream Deck XL. Every command is as
+// What the device test sends to a Stream Deck XL. Every command is as
 // Elgato's HID documentation describes it; used for its facts only:
 //
 //   - General Reference, https://docs.elgato.com/streamdeck/hid/general:
