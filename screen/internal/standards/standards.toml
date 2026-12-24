@@ -1124,35 +1124,3 @@ what = "colors"
 number = 10
 reason = "Colors of the lamps in a picture of a device, and black and white of its SVG masks, never seen as a color"
 date = "2026-12-24"
-
-[[exception]]
-rule = 15
-place = "cmd/commander/window_windows.go"
-what = "goroutine"
-number = 1
-reason = "The update check after its switch in Settings starts without the panic log; found by the first run of this check"
-date = "2026-12-24"
-
-[[exception]]
-rule = 15
-place = "internal/bridge/bridge.go"
-what = "goroutine"
-number = 1
-reason = "Closes the pipe when its context ends, in one call; found when the check learned to see AfterFunc"
-date = "2026-12-24"
-
-[[exception]]
-rule = 15
-place = "internal/control/control.go"
-what = "goroutine"
-number = 1
-reason = "Ends a batch of saves after a minute, without the panic log; found when the check learned to see AfterFunc"
-date = "2026-12-24"
-
-[[exception]]
-rule = 15
-place = "internal/session/session_windows.go"
-what = "goroutine"
-number = 1
-reason = "Posts one message to its own window when its context ends; found when the check learned to see AfterFunc"
-date = "2026-12-24"
