@@ -24,6 +24,8 @@ const (
 	refusedMax = 2
 	addressMax = 2000
 	clockForm  = "15:04:05.000"
+
+	stepsPerMinute = 5
 )
 
 var (
@@ -120,15 +122,15 @@ func (r *runner) steps() (err error) {
 	if err := r.choose(); err != nil {
 		return err
 	}
+	for _, j := range r.jobs {
+		if err := r.readFirst(j); err != nil {
+			return err
+		}
+	}
+	colors := slices.DeleteFunc(slices.Clone(r.jobs), func(j *job) bool { return !j.color })
 	var later []*job
 	asked := true
-	for i, j := range r.jobs {
-		if !j.color {
-			if err := r.readOnly(j); err != nil {
-				return err
-			}
-			continue
-		}
+	for i, j := range colors {
 		if !asked {
 			if err := r.wait(textNextDevice); err != nil {
 				return err
@@ -148,7 +150,7 @@ func (r *runner) steps() (err error) {
 		if aside {
 			later = append(later, j)
 		}
-		if asked, err = r.leave(j, r.jobs[i+1:]); err != nil {
+		if asked, err = r.leave(j, colors[i+1:]); err != nil {
 			return err
 		}
 	}
@@ -239,8 +241,10 @@ func (r *runner) choose() error {
 		text = fmt.Sprintf(textRange, len(all))
 	}
 	r.running()
+	colors := 0
 	for _, j := range r.jobs {
 		if j.color {
+			colors++
 			j.first = r.total + 1
 			r.total += j.dev.steps()
 		}
@@ -254,12 +258,19 @@ func (r *runner) choose() error {
 	if slices.ContainsFunc(r.jobs, func(j *job) bool { return j.dev.Does != "" }) {
 		text = textStepsWithDeck
 	}
-	return r.wait(fmt.Sprintf(text, r.total))
+	r.say(fmt.Sprintf(text, r.total, max((r.total+stepsPerMinute-1)/stepsPerMinute, 2)))
+	if colors > 1 {
+		r.say(textSplit)
+	}
+	return r.wait(textStart)
 }
 
 func (r *runner) describe(j *job) {
 	r.note("")
 	r.note("Device %s, release %04x", j.label(), j.group[0].Release)
+	if names := windowsNames(j.group); names != "" {
+		r.note(textWindowsName, r.outside(names))
+	}
 	r.note("What Windows lists for it (nothing is sent for this):")
 	for _, c := range j.group {
 		for _, l := range collectionLines(c) {
@@ -278,11 +289,11 @@ func (r *runner) describe(j *job) {
 
 func (r *runner) begin(j *job) {
 	r.say("")
-	r.say(fmt.Sprintf(textBegin, j.name))
+	r.note("")
+	r.both(fmt.Sprintf(textBegin, j.name))
 	if j.dev.Intro != "" {
 		r.say(j.dev.Intro)
 	}
-	r.describe(j)
 	c, ok := find(j, r.jobs, j.group)
 	if ok {
 		r.note("The commands go to the collection with usage page %04x usage %04x.", c.UsagePage, c.Usage)
@@ -456,6 +467,9 @@ func (r *runner) connect(j *job) error {
 	if err := r.open(j); err != nil {
 		return err
 	}
+	if seconds := j.dev.slowReads(); seconds > 0 {
+		r.say(fmt.Sprintf(textReading, j.name) + " " + fmt.Sprintf(textTakes, seconds))
+	}
 	return r.reads(j)
 }
 
@@ -491,15 +505,6 @@ func (r *runner) open(j *job) error {
 }
 
 func (r *runner) reads(j *job) error {
-	var longest time.Duration
-	for _, rd := range j.dev.Reads {
-		if rd.Answer.Kind == device.InputReport {
-			longest += cmp.Or(rd.Timeout, answerWait)
-		}
-	}
-	if longest > quietFor {
-		r.say(fmt.Sprintf(textReading, j.name, int(longest.Seconds())))
-	}
 	for _, rd := range j.dev.Reads {
 		r.note("Read: %s", rd.Name)
 		if !j.gate.offers(rd) {
@@ -1018,7 +1023,11 @@ func (r *runner) summary() {
 	r.note("Summary")
 	for _, j := range r.jobs {
 		if !j.color {
-			r.note("%s: %s", j.label(), textReadOnly)
+			result := textNotRead
+			if j.read {
+				result = textReadOnly
+			}
+			r.note("%s: %s", j.label(), result)
 			continue
 		}
 		r.note("%s:", j.label())
@@ -1091,12 +1100,33 @@ func (r *runner) waitToClose() {
 
 func (r *runner) wait(text string) error {
 	shown := r.sys.Now()
-	r.say(text)
-	_, err := r.line(shown, "")
-	if errors.Is(err, errTrouble) {
-		return nil
+	for {
+		r.say(text)
+		l, err := r.line(shown, "")
+		if errors.Is(err, errTrouble) || err == nil && l == "" {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
 	}
-	return err
+}
+
+func (r *runner) stopTyped() error {
+	for !r.sys.Dry {
+		l, err := r.sys.In.Next(r.ctx, time.Millisecond)
+		if errors.Is(err, errQuiet) {
+			return nil
+		}
+		if err != nil {
+			r.ended = true
+			return errStopped
+		}
+		if strings.EqualFold(strings.TrimSpace(l.Text), "stop") {
+			return errStopped
+		}
+	}
+	return nil
 }
 
 func (r *runner) line(after time.Time, dry string) (string, error) {

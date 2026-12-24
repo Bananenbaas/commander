@@ -225,7 +225,7 @@ func TestTheScreenSaysThatASilentBoardTakesTime(t *testing.T) {
 	b = nzxtBench(t, 0x2012, 64)
 	b.press("1", "", "stop", "n", "")
 	b.run()
-	if strings.Contains(b.out.String(), "Reading the") {
+	if strings.Contains(b.out.String(), "Reading the NZXT RGB Controller first") {
 		t.Error("two seconds need no text")
 	}
 }

@@ -284,7 +284,8 @@ func TestTheDryRunOfBothControllers(t *testing.T) {
 		}
 	}
 	var want []string
-	for _, l := range slices.Concat(it5711Packets(), strings.Split(strings.TrimSpace(boardReport), "\n")) {
+	board, newer := strings.Split(strings.TrimSpace(boardReport), "\n"), it5711Packets()
+	for _, l := range slices.Concat(board[:1], newer[:2], board, newer) {
 		want = append(want, fmt.Sprintf("%x", fromReport(t, l)))
 	}
 	if !slices.Equal(got, want) {

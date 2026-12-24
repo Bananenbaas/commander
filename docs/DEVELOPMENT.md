@@ -197,17 +197,26 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   write test and no others: each step waits for Enter, and a test that ends
   before the logo is back puts the brightness at 100 when it was left at 30
   and then shows the logo. The report has only the header of a picture's
-  reports.
-  Every other device gets only the reads of the device test, through that
-  test's own lists and checks (`devicetest.Requests`), so its rules above
-  hold here as well, and an unknown device gets nothing. These reads don't
-  wait for the maker's program to be closed, and none starts once the report
-  can't be saved.
+  reports. A command it doesn't take does not end the test, as it does in the
+  write test: the rule for every device holds, so it gets one more try, then
+  the next step, and after two steps in a row the logo.
+  All reads come before the first color, for every chosen device, so a test
+  that stops halfway still has them in its report (`readFirst`). A device the
+  device test knows gets that test's reads, through its own lists and checks
+  (`devicetest.Requests`), so its rules above hold here as well. These reads
+  don't wait for the maker's program to be closed, also not for a device with
+  a color test, and none starts once the report can't be saved. Another
+  device with a color test gets the reads of its own file then, through the
+  gate, unless something blocks it; the color test reads them again. The NZXT
+  controllers don't, because nothing opens them before the pump of a Kraken
+  was read. An unknown device gets nothing.
   NZXT's CAM must be closed for the two NZXT controllers and may look after
   the pump of a Kraken (`1e71:300c`, `1e71:3012`) on the same computer. From
   the moment CAM is closed until the tester is asked to start it again, that
   Kraken gets the pump read `74 01` every 5 seconds and nothing else. A
-  Kraken the tester chose gets the reads of the device test after that. Only CAM
+  Kraken the tester chose gets the reads of the device test before that, so
+  none follows an alarm. The devices with the fewest steps go first, and
+  those that share a maker's program to look after stay together. Only CAM
   itself pauses that read: next to a general lighting program no color is
   sent, but the pump is still read, because a pump nobody looks after is the
   bigger risk. A list of running programs that fails twice counts as no

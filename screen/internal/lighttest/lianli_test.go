@@ -150,15 +150,14 @@ func TestLConnectIsAskedForRightAfterTheHub(t *testing.T) {
 	b.run()
 	wants(t, "screen", b.out.String(), textLConnectAgain)
 
-	hub, mouse := deviceOf(t, 0x0cf2, 0xa100), deviceOf(t, 0x1532, 0x0099)
-	b = newBench(t, hub, mouse)
+	b = newBench(t, deviceOf(t, 0x0cf2, 0xa100), theDevice(t, 0x5711))
 	b.running = []string{"L-Connect 3.exe"}
-	b.press("1 2", "").then(key2{after: 3 * time.Second, do: func() { b.running = nil }}).press("n", "n", "n", "n").then(start(b)).press("n", "n", "n", "n", "")
+	b.press("1 2", "").then(key2{after: 3 * time.Second, do: func() { b.running = nil }}).press("n", "n", "n", "n").then(start(b)).press(slices.Repeat([]string{"n"}, 12)...).press("n", "")
 	if code := b.run(); code != 0 {
 		t.Errorf("code %d\n%s", code, b.out.String())
 	}
 	out := b.out.String()
-	wants(t, "screen", out, textLianLiBack+"\n\n"+textLConnectAgain+"\n"+textNext+"\n\nNow the Razer Basilisk V3.\n")
+	wants(t, "screen", out, textLianLiBack+"\n\n"+textLConnectAgain+"\n"+textNext+"\n\nNow the Gigabyte lighting controller.\n")
 	if n := strings.Count(out, textLConnectAgain); n != 1 {
 		t.Errorf("asked %d times to start L-Connect", n)
 	}

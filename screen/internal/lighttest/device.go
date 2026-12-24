@@ -4,6 +4,7 @@ package lighttest
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -171,6 +172,19 @@ func (d Device) steps() int {
 		n += len(z.Shows)
 	}
 	return n
+}
+
+func (d Device) slowReads() int {
+	var longest time.Duration
+	for _, r := range d.Reads {
+		if r.Answer.Kind == device.InputReport {
+			longest += cmp.Or(r.Timeout, answerWait)
+		}
+	}
+	if longest <= quietFor {
+		return 0
+	}
+	return int(longest.Seconds())
 }
 
 func (d Device) packets() []Packet {

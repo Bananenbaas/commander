@@ -129,7 +129,7 @@ func TestTheStreamDeck(t *testing.T) {
 	}
 	wants(t, "screen", b.out.String(),
 		"1. Elgato Stream Deck XL (0fd9:006c): "+textDeckDoes,
-		"Steps: 6.", textDeckIntro,
+		"Steps: 6, about 2 minutes.", textDeckIntro,
 		"Step 1 of 6: the test waits for a key press and sends nothing. Press Enter to go on, or type stop and press Enter.\n",
 		"Press the top-left key of the Stream Deck.\n", "Seen: key 1.\n",
 		"Step 2 of 6: the brightness goes to 30%. Press Enter to go on, or type stop and press Enter.\n",

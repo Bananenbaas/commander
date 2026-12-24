@@ -157,8 +157,8 @@ func TestATroubledPumpEndsTheNZXTPart(t *testing.T) {
 		"no reading": {pumpNothing, "no reading"},
 	} {
 		c := pumpBench(t, 0x300c, 64, append(bothNZXT(t), deviceOf(t, 0x1532, 0x0099))...)
-		c.press("1 2 3", "", "").then(key2{after: 3 * time.Second, do: func() { c.answer = tt.answer }})
-		c.startCAM(time.Hour).press("n", "n", "n", "n", "")
+		c.press("1 2 3", "").press("n", "n", "n", "").press("").then(key2{after: 3 * time.Second, do: func() { c.answer = tt.answer }})
+		c.startCAM(time.Hour).press("n", "")
 		if code := c.run(); code != 0 {
 			t.Fatalf("%s: code %d\n%s", name, code, c.out.String())
 		}
@@ -387,20 +387,21 @@ func TestAnotherNZXTCoolerMeansNoNZXTColors(t *testing.T) {
 }
 
 func TestCAMThatStaysClosedIsAskedForAgain(t *testing.T) {
-	c := pumpBench(t, 0x300c, 64, bothNZXT(t)[0], deviceOf(t, 0x1532, 0x0099))
-	c.press("1 2", "").press("n", "n", "n", "n", "", "").press("n", "n", "n").press("n", "")
+	next := slices.Repeat([]string{"n"}, 12)
+	c := pumpBench(t, 0x300c, 64, bothNZXT(t)[0], theDevice(t, 0x5711))
+	c.press("1 2", "").press("n", "n", "n", "n", "", "").press(next...).press("n", "")
 	if code := c.run(); code != 0 {
 		t.Errorf("code %d\n%s", code, c.out.String())
 	}
 	out := c.out.String()
-	wants(t, "screen", out, textKrakenAgain+"\n"+textNext+"\n\n"+textCAMNotYet+"\n"+textNext+"\n\nNow the Razer Basilisk V3.\n")
-	if n := strings.Count(out, textKrakenAgain); n != 2 || strings.LastIndex(out, textKrakenAgain) < strings.Index(out, "The Razer Basilisk V3 is done.") {
+	wants(t, "screen", out, textKrakenAgain+"\n"+textNext+"\n\n"+textCAMNotYet+"\n"+textNext+"\n\nNow the Gigabyte lighting controller.\n")
+	if n := strings.Count(out, textKrakenAgain); n != 2 || strings.LastIndex(out, textKrakenAgain) < strings.Index(out, "The Gigabyte lighting controller is done.") {
 		t.Errorf("asked %d times to start CAM, want once more at the end", n)
 	}
 
-	c = pumpBench(t, 0x300c, 64, bothNZXT(t)[0], deviceOf(t, 0x1532, 0x0099))
+	c = pumpBench(t, 0x300c, 64, bothNZXT(t)[0], theDevice(t, 0x5711))
 	c.press("1 2", "").press("n", "n", "n", "n", "")
-	c.startCAM(3*time.Second).press("n", "n", "n").press("n", "")
+	c.startCAM(3*time.Second).press(next...).press("n", "")
 	c.run()
 	if n := strings.Count(c.out.String(), textKrakenAgain); n != 1 {
 		t.Errorf("asked %d times to start CAM, which runs", n)

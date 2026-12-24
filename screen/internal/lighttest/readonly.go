@@ -3,8 +3,11 @@
 package lighttest
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -12,9 +15,17 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/devicetest"
 )
 
+var aByte = regexp.MustCompile("(?i)^[0-9a-f]{2}$")
+
 type noteLines struct {
-	r    *runner
-	rest string
+	r     *runner
+	names []string
+	rest  string
+}
+
+func (r *runner) noteLines() *noteLines {
+	looksLikeAByte := func(name string) bool { return aByte.MatchString(strings.TrimSpace(name)) }
+	return &noteLines{r: r, names: slices.DeleteFunc(slices.Clone(r.sys.Personal), looksLikeAByte)}
 }
 
 func (n *noteLines) Write(b []byte) (int, error) {
@@ -24,17 +35,14 @@ func (n *noteLines) Write(b []byte) (int, error) {
 		if !ok {
 			return len(b), n.r.rep.err
 		}
-		n.r.note("%s", n.r.outside(line))
+		n.r.note("%s", hidePersonal(line, n.names))
 		n.rest = after
 	}
 }
 
-func (r *runner) readOnly(j *job) error {
-	if r.ctx.Err() != nil {
-		r.ended = true
-		return errStopped
-	}
+func (r *runner) readFirst(j *job) error {
 	r.describe(j)
+	j.read = true
 	if j.why != "" {
 		r.note("No colors: %s", r.outside(j.why))
 	}
@@ -42,14 +50,53 @@ func (r *runner) readOnly(j *job) error {
 		return r.rep.err
 	}
 	r.say("")
-	r.say(fmt.Sprintf(textReadingOf, j.name))
+	text := fmt.Sprintf(textReadingOf, j.name)
+	if seconds := j.dev.slowReads(); seconds > 0 {
+		text += " " + fmt.Sprintf(textTakes, seconds)
+	}
+	r.say(text)
 	first := j.group[0]
-	res := devicetest.Requests(&noteLines{r: r}, devicetest.Device{Vendor: first.Vendor, Product: first.Product, Name: j.name, Collections: j.group}, r.sys.Access)
+	own := slices.DeleteFunc(slices.Clone(j.group), func(c device.HIDCollection) bool {
+		return j.color && c.Path != j.path && j.dev.takes(c)
+	})
+	res := devicetest.Requests(r.noteLines(), devicetest.Device{Vendor: first.Vendor, Product: first.Product, Name: j.name, Collections: own}, r.sys.Access)
 	for _, l := range res.Summary {
 		r.note("%s", r.outside(l))
 	}
+	if j.color && !res.Asked && res.Silence == devicetest.NotSilent {
+		answered, err := r.readAhead(j)
+		if err != nil {
+			return err
+		}
+		res.Asked = answered
+	}
+	if j.color && res.Silence != devicetest.NotSilent {
+		res.Silence = devicetest.SilentPlain
+	}
 	r.both(readResult(j.name, res))
-	return r.rep.err
+	if r.rep.err != nil {
+		return r.rep.err
+	}
+	return r.stopTyped()
+}
+
+func (r *runner) readAhead(j *job) (answered bool, err error) {
+	if len(j.dev.Reads) == 0 || j.dev.Watch != nil && len(j.dev.Watch.Devices) > 0 {
+		return false, nil
+	}
+	if err = r.open(j); err == nil {
+		err = r.reads(j)
+		r.close(j)
+	}
+	answered = len(j.answers) > 0
+	j.answers, j.before = Answers{}, newBefore()
+	var blocked *BlockedError
+	var open *openError
+	if errors.As(err, &blocked) || errors.As(err, &open) || errors.Is(err, errGone) || errors.Is(err, errUnknown) {
+		r.note(textReadLater, r.outside(err.Error()))
+		return answered, nil
+	}
+	return answered, err
 }
 
 func readResult(name string, res devicetest.Result) string {

@@ -32,6 +32,7 @@ type bench struct {
 	running []string
 	cs      []device.HIDCollection
 	fakes   []*Fake
+	early   []*Fake
 	setup   func(*Fake)
 	opened  int
 	urls    []string
@@ -62,14 +63,21 @@ func newBench(t *testing.T, devs ...Device) *bench {
 			return b.lighting, b.lightingErr
 		},
 		Open: func(c device.HIDCollection, _ Use) (Handle, error) {
-			b.opened++
+			ahead := !strings.Contains(b.out.String(), "\nNow the ")
+			if !ahead {
+				b.opened++
+			}
 			for _, d := range slices.Concat(devs, watched(devs)) {
 				if d.takes(c) {
 					f := NewFake(d, c)
 					if b.setup != nil {
 						b.setup(f)
 					}
-					b.fakes = append(b.fakes, f)
+					if ahead {
+						b.early = append(b.early, f)
+					} else {
+						b.fakes = append(b.fakes, f)
+					}
 					return f, nil
 				}
 			}
@@ -121,10 +129,13 @@ func (b *bench) run() int {
 	if !b.report.closed {
 		b.t.Error("the report wasn't closed")
 	}
-	for i, f := range b.fakes {
+	for i, f := range slices.Concat(b.early, b.fakes) {
 		if !f.Closed {
 			b.t.Errorf("device %d wasn't closed", i+1)
 		}
+	}
+	for _, f := range b.early {
+		b.onlyReads(f)
 	}
 	for _, secret := range []string{"SECRETSERIAL", "SERIAL", "de ad be ef", "53 45 52 49", "Jane", "JANE"} {
 		if strings.Contains(b.report.String(), secret) {
@@ -172,13 +183,13 @@ func equal(t *testing.T, got []string, want ...[]string) {
 
 func TestAFullRun(t *testing.T) {
 	b := newBench(t, featureDevice(), outputDevice(2, 0xe0, 353))
-	b.press("all", "").press(zoneKeys...).press("", "", "", "", "2", "Green red blue, on Jane's fans").press("", "", "", "", "1p")
-	b.press("").press("", "", "", "", "5", "\t", "only half a ring", "y", "")
+	b.press("all", "").press("", "", "", "", "5", "\t", "only half a ring").press("")
+	b.press(zoneKeys...).press("", "", "", "", "2", "Green red blue, on Jane's fans").press("", "", "", "", "1p").press("y", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
-	equal(t, b.sent(), boardStart(), boardZone(1), boardZone(2), boardZone(3),
-		[]string{"e02003", "e030ff", "e01001", "e0300000ff", "e01001", "e03000ff", "e01001", "e030", "e01001", "e011"})
+	equal(t, b.sent(), []string{"e02003", "e030ff", "e01001", "e0300000ff", "e01001", "e03000ff", "e01001", "e030", "e01001", "e011"},
+		boardStart(), boardZone(1), boardZone(2), boardZone(3))
 	for _, f := range b.fakes {
 		for _, s := range f.Sent {
 			if len(s) != 64 && len(s) != 353 {
@@ -193,9 +204,9 @@ func TestAFullRun(t *testing.T) {
 		"input 0, output 0, feature 64 bytes\n    feature report cc",
 		"sent feature report cc 60 + 62 x 00\n",
 		"read feature report 00 01 07 00 00 00 00 00 xx xx xx xx + 52 x 00\nVersion 7\n",
-		" Step 1 of 16: Header 1 goes red.\n",
-		" Step 12 of 16: Header 3 goes off.\n",
-		" Step 16 of 16: Channel 1 goes off.\n",
+		" Step 5 of 16: Header 1 goes red.\n",
+		" Step 16 of 16: Header 3 goes off.\n",
+		" Step 4 of 16: Channel 1 goes off.\n",
 		"Answer: The right colors: red, green, blue, off\n",
 		"Answer: Other colors: Green red blue, on (name left out)'s fans\n",
 		"Answer: The right colors: red, green, blue, off (photo taken)\n",
@@ -203,9 +214,9 @@ func TestAFullRun(t *testing.T) {
 		"read input report 21 03 xx xx xx xx xx xx xx xx 02 + 342 x 00\n",
 		"sent output report e0 11 + 351 x 00\n",
 		featureDevice().WayBack, textDone,
-		"Summary\nTest Board (1234:0001):\n  Header 1: The right colors: red, green, blue, off\n  Header 2: Other colors: ",
-		"Test Hub (1234:0002):\n  Channel 1: Something else: only half a ring\n")
-	wants(t, "screen", b.out.String(), "1. Test Board (1234:0001): colors", "Steps: 16.", textNextDevice, featureDevice().WayBack, b.name, textShown, textClose,
+		"Summary\nTest Hub (1234:0002):\n  Channel 1: Something else: only half a ring\n",
+		"Test Board (1234:0001):\n  Header 1: The right colors: red, green, blue, off\n  Header 2: Other colors: ")
+	wants(t, "screen", b.out.String(), "2. Test Board (1234:0001): colors", "Steps: 16, about 4 minutes.", textNextDevice, featureDevice().WayBack, b.name, textShown, textClose,
 		"If any light is red or just changed, press Enter.")
 	if !strings.HasSuffix(b.report.String(), "\n"+textEnd+"\n") || !strings.Contains(b.report.String(), textEndsWith) || b.held != 0 {
 		t.Errorf("held for %v, the report ends with %q", b.held, b.report.String()[len(b.report.String())-60:])
@@ -217,7 +228,7 @@ func TestAFullRun(t *testing.T) {
 		t.Errorf("name %q, pages %q", b.name, b.urls)
 	}
 	wants(t, "page", b.urls[0], "https://github.com/Bananenbaas/commander/issues/new?", "lighttest-2026-12-24-150405.txt", "Test%20Hub")
-	if i, j := strings.Index(b.report.String(), featureDevice().WayBack), strings.Index(b.report.String(), "Step 13 of 16"); i > j {
+	if i, j := strings.Index(b.report.String(), outputDevice(2, 0xe0, 353).WayBack), strings.Index(b.report.String(), "Step 5 of 16"); i > j {
 		t.Error("the way back came after the next device's colors")
 	}
 }
@@ -280,13 +291,13 @@ func TestStoppingAnywhereGivesAReport(t *testing.T) {
 		for _, word := range []string{"stop", " STOP ", ""} {
 			b := newBench(t, featureDevice()).press(all[:n]...)
 			if word != "" {
-				b.then(key2{text: word})
+				b.press(word)
 			}
 			if code := b.run(); code != 1 {
 				t.Errorf("after %d keys: code %d", n, code)
 			}
 			want := []string{textStopped, textNothingShown}
-			if n >= 2 {
+			if n > 2 || n == 2 && word != "" {
 				want = []string{textStopped, featureDevice().WayBack, "Summary"}
 			}
 			wants(t, fmt.Sprintf("report after %d keys", n), b.report.String(), want...)
@@ -361,11 +372,11 @@ func TestARefusedWriteSkipsTheZoneAndTwoTheDevice(t *testing.T) {
 
 	b = newBench(t, featureDevice(), outputDevice(2, 0xe0, 353))
 	b.setup = refuse(0x21, 0x22)
-	b.press("all", "", "", "n", "n", "")
+	b.press("all", "", "n", "", "n", "")
 	if code := b.run(); code != 0 {
 		t.Errorf("code %d", code)
 	}
-	wants(t, "screen", b.out.String(), "The Test Board didn't take two colors in a row", "Step 13 of 16: Channel 1 goes red.")
+	wants(t, "screen", b.out.String(), "The Test Board didn't take two colors in a row", "Step 1 of 16: Channel 1 goes red.")
 	wants(t, "report", b.report.String(), "  Header 2: "+textWasNotTaken+"\n  Header 3: not tested")
 
 	b = newBench(t, featureDevice())
@@ -395,17 +406,19 @@ func TestAProgramThatStartsPausesTheDevice(t *testing.T) {
 }
 
 func TestAMakersProgramBlocksOnlyItsOwnDevice(t *testing.T) {
-	b := newBench(t, featureDevice(), outputDevice(2, 0xe0, 353))
+	board, hub := featureDevice(), outputDevice(2, 0xe0, 353)
+	board.Programs, hub.Programs = nil, board.Programs
+	b := newBench(t, board, hub)
 	b.running = []string{"BoardStudio.exe"}
-	b.press("all", "", "s", "").press(zoneKeys...).then(key2{do: func() { b.running = nil }}).press("n", "n", "n", "n", "")
+	b.press("all", "", "s", "").press(zoneKeys...).press("n", "n").then(key2{do: func() { b.running = nil }}).press("n", "n", "")
 	if code := b.run(); code != 0 {
 		t.Errorf("code %d\n%s", code, b.out.String())
 	}
-	if b.fakes[0].c.Product != 2 || b.fakes[1].c.Product != 1 {
+	if b.fakes[0].c.Product != 1 || b.fakes[1].c.Product != 2 {
 		t.Error("the free device didn't go first")
 	}
-	wants(t, "screen", b.out.String(), "Running now: Board Studio.", "Back to the Test Board")
-	wants(t, "report", b.report.String(), "Put aside for now.", "  Header 3: "+textNoneTyped, textDone)
+	wants(t, "screen", b.out.String(), "Running now: Board Studio.", "Back to the Test Hub")
+	wants(t, "report", b.report.String(), "Put aside for now.", "  Channel 1: "+textNoneTyped, textDone)
 }
 
 func TestADeviceCanBeLeftOut(t *testing.T) {
@@ -494,9 +507,9 @@ func TestADeviceThatDoesNotAnswerAfterOpeningAgain(t *testing.T) {
 
 func TestADeviceThatCannotBeOpened(t *testing.T) {
 	b := newBench(t, featureDevice())
-	open := b.sys.Open
+	open, tries := b.sys.Open, 0
 	b.sys.Open = func(c device.HIDCollection, u Use) (Handle, error) {
-		if b.opened++; b.opened == 1 {
+		if tries++; tries < 3 {
 			return nil, errors.New("access denied")
 		}
 		return open(c, u)
@@ -506,7 +519,7 @@ func TestADeviceThatCannotBeOpened(t *testing.T) {
 		t.Errorf("code %d", code)
 	}
 	wants(t, "screen", b.out.String(), "The Test Board couldn't be opened.")
-	wants(t, "report", b.report.String(), "access denied")
+	wants(t, "report", b.report.String(), "left for later: the device couldn't be opened: access denied\nTest Board: the report has what Windows says about it.\n", "Paused: the device couldn't be opened: access denied")
 }
 
 func TestAnotherAnswerMeansNoColors(t *testing.T) {
@@ -520,11 +533,11 @@ func TestAnotherAnswerMeansNoColors(t *testing.T) {
 				setup(f)
 			}
 		}
-		b.press("all", "", "", "n", "n", "")
+		b.press("all", "", "n", "", "n", "")
 		if code := b.run(); code != 0 {
 			t.Errorf("%s: code %d", name, code)
 		}
-		if len(b.fakes[0].Sent) != 1 || len(b.fakes[1].Sent) < 5 {
+		if len(b.fakes[0].Sent) < 5 || len(b.fakes[1].Sent) != 1 {
 			t.Errorf("%s: %d and %d reports sent", name, len(b.fakes[0].Sent), len(b.fakes[1].Sent))
 		}
 		wants(t, name, b.out.String(), "The Test Board didn't answer as expected")
@@ -659,7 +672,7 @@ func TestTheDryRunShowsEveryPacket(t *testing.T) {
 	}
 	packets := 0
 	for _, d := range devs {
-		packets += len(d.packets())
+		packets += len(d.packets()) + len(d.Reads)
 	}
 	if n := strings.Count(out.String(), "  packet: "); n != packets {
 		t.Errorf("%d packets, want %d", n, packets)
@@ -668,7 +681,7 @@ func TestTheDryRunShowsEveryPacket(t *testing.T) {
 		"packet: feature report, 64 bytes: cc 60 + 62 x 00", "packet: output report, 353 bytes: e0 10 01 + 350 x 00",
 		"packet: output report, 512 bytes: 22 11 + 510 x 00",
 		"example answer: feature report, 64 bytes: 00 01 07 00 00 00 00 00 xx xx xx xx + 52 x 00",
-		"Step 20 of 20: Channel 1 goes off.")
+		"Step 8 of 20: Channel 1 goes off.", "Step 20 of 20: Header 3 goes off.")
 }
 
 func TestInputKeepsTheTimeOfEachLine(t *testing.T) {

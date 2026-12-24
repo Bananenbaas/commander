@@ -36,7 +36,11 @@ func (d *readDevice) GetFeature(b []byte) error {
 	if d.answer == nil {
 		return errors.New("no answer")
 	}
-	copy(b, d.answer(d.sent[len(d.sent)-1]))
+	request := b
+	if len(d.sent) > 0 {
+		request = d.sent[len(d.sent)-1]
+	}
+	copy(b, d.answer(request))
 	return nil
 }
 

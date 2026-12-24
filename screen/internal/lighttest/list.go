@@ -28,6 +28,7 @@ type job struct {
 	changed bool
 	back    bool
 	looked  bool
+	read    bool
 	second  bool
 	works   bool
 	answers Answers
@@ -120,7 +121,17 @@ func jobsFrom(devs []Device, cs []device.HIDCollection, personal []string) []*jo
 	byName := func(a, b *job) int {
 		return cmp.Or(cmp.Compare(strings.ToLower(a.name), strings.ToLower(b.name)), cmp.Compare(a.ids, b.ids))
 	}
-	slices.SortStableFunc(colors, byName)
+	length := map[*job]int{}
+	for _, j := range colors {
+		for _, o := range colors {
+			if o == j || j.dev.Watch != nil && o.dev.Watch == j.dev.Watch {
+				length[j] += o.dev.steps()
+			}
+		}
+	}
+	slices.SortStableFunc(colors, func(a, b *job) int {
+		return cmp.Or(cmp.Compare(length[a], length[b]), cmp.Compare(a.dev.Vendor, b.dev.Vendor), byName(a, b))
+	})
 	slices.SortStableFunc(reads, byName)
 	number(colors)
 	return append(colors, reads...)
@@ -128,6 +139,16 @@ func jobsFrom(devs []Device, cs []device.HIDCollection, personal []string) []*jo
 
 func nameOf(group []device.HIDCollection) string {
 	return clean(devicetest.Group(group)[0].Name)
+}
+
+func windowsNames(group []device.HIDCollection) string {
+	var names []string
+	for _, c := range group {
+		if n := clean(c.Name); n != "" && !slices.Contains(names, n) {
+			names = append(names, n)
+		}
+	}
+	return strings.Join(names, ", ")
 }
 
 func number(jobs []*job) {
