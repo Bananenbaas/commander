@@ -24,6 +24,9 @@ func DrySystem(devs []Device, out io.Writer) System {
 		Out:      out,
 		List:     func() ([]device.HIDCollection, error) { return cs, nil },
 		Programs: func() ([]string, error) { return nil, nil },
+		WindowsLighting: func(string) (WindowsLighting, error) {
+			return WindowsLighting{}, nil
+		},
 		Open: func(c device.HIDCollection, _ Use) (Handle, error) {
 			for _, d := range devs {
 				if d.takes(c) {

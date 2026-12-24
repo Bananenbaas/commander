@@ -35,6 +35,9 @@ func realSystem() (lighttest.System, error) {
 		List:     device.ListHID,
 		Open:     open,
 		Programs: runningPrograms,
+
+		WindowsLighting: windowsLighting,
+
 		Report: func(name string) (io.WriteCloser, error) {
 			f, err := os.OpenFile(filepath.Join(dir, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 			if err != nil {

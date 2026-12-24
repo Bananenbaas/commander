@@ -51,6 +51,8 @@ type System struct {
 	ShowReport func(name string) error
 	Now        func() time.Time
 	Sleep      func(time.Duration)
+
+	WindowsLighting func(path string) (WindowsLighting, error)
 }
 
 type runner struct {
@@ -195,6 +197,9 @@ func (r *runner) describe(j *job) {
 			r.note("%s", l)
 		}
 	}
+	for _, l := range r.windowsLightingLines(j) {
+		r.note("%s", l)
+	}
 }
 
 func (r *runner) readOnly(j *job) {
@@ -261,6 +266,10 @@ func (r *runner) pauseText(j *job, err error) string {
 	var blocked *BlockedError
 	var open *openError
 	switch {
+	case errors.As(err, &blocked) && blocked.Windows && blocked.Err != nil:
+		return textCantCheck
+	case errors.As(err, &blocked) && blocked.Windows:
+		return fmt.Sprintf(textTurnOff, j.name)
 	case errors.As(err, &blocked) && blocked.Err != nil:
 		return textUnchecked
 	case errors.As(err, &blocked):
@@ -341,7 +350,7 @@ func (r *runner) connect(j *job) error {
 		return fmt.Errorf("%w: %w", errUnknown, err)
 	}
 	err = g.open(r.sys.Open, hooks{
-		guard: guardFor(r.sys.Programs, j.dev.Programs),
+		guard: r.guard(j, cs),
 		note:  r.exchange,
 		sleep: r.sys.Sleep,
 		now:   r.sys.Now,

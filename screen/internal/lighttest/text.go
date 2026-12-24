@@ -76,6 +76,16 @@ const (
 	textDrag      = "Drag the report and your photos into the box on the GitHub page, then press Submit."
 	textClose     = "Press Enter to close."
 
+	textTurnOff   = "Dynamic Lighting in Windows is on for the %s. Turn it off in Windows Settings, under Personalization, Dynamic Lighting, and press Enter."
+	textCantCheck = "The test couldn't check whether Dynamic Lighting is on in Windows, so nothing is sent. Press Enter to try again."
+
+	textWindowsLighting = "Dynamic Lighting in Windows: %s for all devices, %s for this one"
+	textNotOffered      = "Dynamic Lighting in Windows: not offered by this device"
+	textNotChecked      = "Dynamic Lighting in Windows: couldn't be checked (%s)"
+	textOn              = "on"
+	textOff             = "off"
+	textNotSet          = "not set"
+
 	textX570         = "Gigabyte X570 lighting controller"
 	textGigabyte     = "Gigabyte lighting controller"
 	textEveryZone    = "every zone"

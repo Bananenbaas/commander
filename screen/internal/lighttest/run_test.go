@@ -36,6 +36,10 @@ type bench struct {
 	opened  int
 	urls    []string
 	sys     System
+
+	lighting    WindowsLighting
+	lightingErr error
+	asked       []string
 }
 
 func newBench(t *testing.T, devs ...Device) *bench {
@@ -52,6 +56,10 @@ func newBench(t *testing.T, devs ...Device) *bench {
 		Out:      &b.out,
 		List:     func() ([]device.HIDCollection, error) { return slices.Clone(b.cs), nil },
 		Programs: func() ([]string, error) { return b.running, nil },
+		WindowsLighting: func(path string) (WindowsLighting, error) {
+			b.asked = append(b.asked, path)
+			return b.lighting, b.lightingErr
+		},
 		Open: func(c device.HIDCollection, _ Use) (Handle, error) {
 			b.opened++
 			for _, d := range devs {
