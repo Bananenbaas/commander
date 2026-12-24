@@ -9,19 +9,10 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
-// NoValue stands for the value in a button's text while the plugin has
-// not given one.
 const NoValue = "-"
 
-// OffText is what a button shows while its plugin is off or not there:
-// "<plugin> is off.".
 func OffText(name string) string { return name + " is off." }
 
-// Fill returns b as it is to be drawn now: for a button that shows a
-// plugin value, its text with the value in it, in the plugin's color when
-// it gives one, or the plugin's picture. Any other button is returned as
-// it is. A text that does not fit is drawn small, and cut when it does not
-// fit then either.
 func (m *Manager) Fill(b layout.Button) layout.Button {
 	if b.Shows == nil {
 		return b
@@ -55,11 +46,10 @@ func (m *Manager) Fill(b layout.Button) layout.Button {
 	return b
 }
 
-// fitTitle makes b's title fit: at its own size, else small, else cut.
 func fitTitle(b *layout.Button) {
 	fits := func() bool {
 		ok, err := picture.TitleFits(b.Style(nil))
-		return ok || err != nil // a font that cannot be read fails when drawn
+		return ok || err != nil
 	}
 	if fits() {
 		return

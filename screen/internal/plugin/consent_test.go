@@ -16,17 +16,13 @@ import (
 	"time"
 )
 
-// memStore is a ConsentStore in memory. Its errors, when set, are what
-// Load, Save and TakeOver fail with.
 type memStore struct {
 	mu        sync.Mutex
 	recs      map[string]string
 	takenOver bool
-	takeOvers int // take-overs that recorded something
-	// fresh: the store shows no earlier version, so a take-over only
-	// marks itself done.
-	fresh   bool
-	ignored []string
+	takeOvers int
+	fresh     bool
+	ignored   []string
 
 	loadErr, saveErr, takeOverErr error
 }
@@ -105,7 +101,6 @@ func fingerprintOf(t *testing.T, dir string) string {
 	return fp
 }
 
-// notRunning fails the test when the Manager started a runner for fake.
 func notRunning(t *testing.T, m *Manager) {
 	t.Helper()
 	m.mu.Lock()
@@ -121,9 +116,6 @@ func settingsText(t *testing.T, dir string) string {
 	return read(t, filepath.Join(dir, Folder, SettingsFile))
 }
 
-// A plugin switched on with the yes of an older Commander is allowed with
-// the files it has at the first start, keeps running, and its yes leaves
-// the settings file; a later start takes nothing over again.
 func TestTakeOverOnce(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
 	want := fingerprintOf(t, dir)
@@ -147,9 +139,6 @@ func TestTakeOverOnce(t *testing.T) {
 	}
 }
 
-// After the take-over, a yes that only the settings file holds, as in a
-// configuration folder copied from someone else, counts for nothing: the
-// plugin does not start, asks again, and the yes leaves the file.
 func TestCopiedYesCountsForNothing(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
 	store := &memStore{takenOver: true}
@@ -172,9 +161,6 @@ func TestCopiedYesCountsForNothing(t *testing.T) {
 	}
 }
 
-// A plugin whose files changed since it was allowed is not started and is
-// off, saying why, until it is switched on again, which asks and allows the
-// new files.
 func TestChangedFilesSwitchOff(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
 	store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
@@ -184,7 +170,6 @@ func TestChangedFilesSwitchOff(t *testing.T) {
 	m, lg := start(t, dir, Options{Consent: store})
 	waitFor(t, "the refusal", lg, func() bool { return lg.count("files changed since it was allowed") == 1 })
 	waitFor(t, "off", lg, func() bool { in := info(m, "fake"); return !in.On && !in.Asked && in.Status == StatusChanged })
-	// A look for plugins again, as a redraw of the window does, keeps it.
 	m.Refresh()
 	if in := info(m, "fake"); in.Status != StatusChanged {
 		t.Errorf("status after a refresh %q", in.Status)
@@ -201,8 +186,6 @@ func TestChangedFilesSwitchOff(t *testing.T) {
 	if err := setOn(m, true, true); err != nil {
 		t.Fatal(err)
 	}
-	// Right after the switch-on, before or after the runner reports, the
-	// switch is On and the reason for the old Off is gone.
 	if in := info(m, "fake"); !in.On || (in.Status != StatusOff && in.Status != StatusRunning) {
 		t.Errorf("right after switching on: %+v", in)
 	}
@@ -212,9 +195,6 @@ func TestChangedFilesSwitchOff(t *testing.T) {
 	waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
 }
 
-// Switched on again, a plugin whose files changed reads Off, as at a first
-// switch-on, until its runner reports: no change the window is told of,
-// from the switch-on on, shows the reason it was off.
 func TestChangedFilesClearedAtSwitchOn(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
 	store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
@@ -469,7 +449,6 @@ func TestChangedBetweenYesAndStart(t *testing.T) {
 	}
 }
 
-// Files changed while a plugin waits to be started again stop it for good.
 func TestChangedBetweenRestarts(t *testing.T) {
 	dir := fakeDir(t, "crash", true)
 	store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
@@ -486,9 +465,6 @@ func TestChangedBetweenRestarts(t *testing.T) {
 	}
 }
 
-// After Commander starts again, a plugin whose files changed still says
-// why it is off: its consent stays stored, and the check before the start
-// refuses it again. Switching it off makes it plain Off.
 func TestChangedFilesAfterRestart(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
 	store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
@@ -511,8 +487,6 @@ func TestChangedFilesAfterRestart(t *testing.T) {
 	}
 }
 
-// The other ways a plugin is off say only Off: never switched on, switched
-// off by the user, and a consent of another Windows user or another PC.
 func TestOtherOffCausesSayOff(t *testing.T) {
 	t.Run("never switched on", func(t *testing.T) {
 		dir := fakeDir(t, "normal", false)
@@ -546,8 +520,6 @@ func TestOtherOffCausesSayOff(t *testing.T) {
 	})
 }
 
-// Switching on after the question records the fingerprint of the files,
-// and a new start with the same files runs the plugin without asking.
 func TestSwitchOnStoresRecord(t *testing.T) {
 	dir := fakeDir(t, "normal", false)
 	store := &memStore{takenOver: true}
@@ -564,7 +536,6 @@ func TestSwitchOnStoresRecord(t *testing.T) {
 	waitFor(t, "the start after a restart", lg2, func() bool { return info(m2, "fake").Status == StatusRunning })
 }
 
-// What a plugin writes in its data folder does not make it ask again.
 func TestDataFolderDoesNotCount(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
 	store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
@@ -581,10 +552,6 @@ func TestDataFolderDoesNotCount(t *testing.T) {
 	waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
 }
 
-// Without a store that works, no plugin runs and no yes is lost: a store
-// that cannot be read takes nothing over and leaves the old yes in the
-// file; a take-over that cannot be saved is tried again at the next start;
-// a consent that cannot be saved does not switch the plugin on.
 func TestFailingStore(t *testing.T) {
 	t.Run("load", func(t *testing.T) {
 		dir := fakeDir(t, "normal", true)
@@ -648,9 +615,6 @@ func TestFailingStore(t *testing.T) {
 	})
 }
 
-// A plugin whose files cannot be fingerprinted is not started; the restart
-// rule tries again as for a plugin that ended, then it could not start.
-// Once the files can be fingerprinted, switching it off and on starts it.
 func TestFingerprintFails(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
 	store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
@@ -675,8 +639,6 @@ func TestFingerprintFails(t *testing.T) {
 	waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
 }
 
-// On a new installation (the store shows no earlier version) the yes in a
-// configuration folder is not taken over: the plugin asks.
 func TestFreshInstallTakesNothingOver(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
 	store := &memStore{fresh: true}
@@ -696,7 +658,6 @@ func TestFreshInstallTakesNothingOver(t *testing.T) {
 	}
 }
 
-// The ids of records the store left out are logged.
 func TestIgnoredLogged(t *testing.T) {
 	dir := fakeDir(t, "normal", false)
 	_, lg := start(t, dir, Options{Consent: &memStore{takenOver: true, ignored: []string{"b", "a"}}})
@@ -705,11 +666,8 @@ func TestIgnoredLogged(t *testing.T) {
 	}
 }
 
-// A switch-on whose settings cannot be saved leaves no consent: the next
-// switch-on asks again.
 func TestFailedSwitchOnLeavesNoConsent(t *testing.T) {
 	dir := fakeDir(t, "normal", false)
-	// A folder where the settings file belongs: it cannot be replaced.
 	if err := os.MkdirAll(filepath.Join(dir, Folder, SettingsFile, "x"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -730,9 +688,6 @@ func TestFailedSwitchOnLeavesNoConsent(t *testing.T) {
 	notRunning(t, m)
 }
 
-// A program in the plugin's data folder, which the fingerprint leaves out,
-// is refused, in any spelling of the folder's name; arguments may point
-// there.
 func TestProgramInDataRefused(t *testing.T) {
 	dir := t.TempDir()
 	root := filepath.Join(dir, Folder)
@@ -770,8 +725,6 @@ func TestProgramInDataRefused(t *testing.T) {
 
 func tomlString(s string) string { return "'" + s + "'" }
 
-// On Windows the files held for the fingerprint cannot be renamed, and the
-// program among them can still be started.
 func TestHeldFiles(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		t.Skip("only Windows keeps held files from changing")
@@ -789,7 +742,6 @@ func TestHeldFiles(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(pluginDir(dir), ManifestFile), []byte("x"), 0o644); err == nil {
 		t.Fatal("a held plugin.toml was written")
 	}
-	// The fake plugin in "nohello" ends with 1 at once.
 	cmd := exec.Command(prog, "nohello")
 	err = cmd.Run()
 	if cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != 1 {
