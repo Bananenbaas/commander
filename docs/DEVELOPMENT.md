@@ -719,6 +719,13 @@ Tests that set the level set it back to Normal and register `nil` in a
   `screen/internal/g703/testdata/` hold the directory, the profile sector
   as it was before the first write (DPI steps, bindings and the LED entries)
   and sector `0101`: nothing personal.
+- **Recording keys: Windows lifts Shift for a numpad key.** With Num Lock on,
+  Windows sends an up of Shift just before a numpad digit or the decimal key
+  goes down, sends the key as its other function (Num 4 as the left arrow),
+  and presses Shift again afterward. The recorder in `web/keys.js` therefore
+  waits 50 ms before it takes an up of Shift, and drops it when such a key
+  follows. The tests imitate this order; it has not been tried on a real
+  numpad yet.
 - The `license = "GPL-2.0-or-later"` SPDX string in `pyproject.toml` requires
   setuptools ≥ 77.
 - Captures come from a Windows machine running Swarm II, with the KB7 attached

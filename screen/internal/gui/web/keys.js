@@ -122,13 +122,18 @@
   var PAUSE_MIN = 100;
   var WAIT_MAX = 60000;
   var RECORD_IDLE = 10000; // ms without a key that ends a recording
+  var NUMPAD_SHIFT_GAP = 50;
 
   function newRecording(oneChord) {
-    return { oneChord: !!oneChord, held: [], chord: [], fresh: [], lastUp: null, skipped: [] };
+    return { oneChord: !!oneChord, held: [], chord: [], fresh: [], lastDown: null, lastUp: null, skipped: [] };
   }
 
   function isModifier(name) {
     return /^[LR](Ctrl|Shift|Alt|Win)$/.test(name);
+  }
+
+  function isNumpadWithShiftLifted(e) {
+    return e.type === "keydown" && /^Numpad(\d|Decimal)$/.test(e.code) && !e.shiftKey && e.key.length > 1;
   }
 
   // recordDown takes a key going down at time t (ms) and returns the steps
@@ -156,6 +161,7 @@
     if (rec.chord.indexOf(name) < 0) {
       rec.chord.push(name);
       rec.fresh.push(name);
+      rec.lastDown = t;
     }
     return out;
   }
@@ -167,7 +173,6 @@
       return [];
     }
     rec.held.splice(i, 1);
-    rec.lastUp = t;
     var name = KEY_CODES[code];
     var at = rec.chord.indexOf(name);
     if (at < 0 || (rec.oneChord && rec.held.length > 0)) {
@@ -181,6 +186,7 @@
       return [];
     }
     var out = [{ keys: rec.chord }];
+    rec.lastUp = t;
     rec.fresh = [];
     rec.chord = rec.held.map(function (c) {
       return KEY_CODES[c];
@@ -190,9 +196,10 @@
 
   function recordLostUps(rec, e) {
     return rec.held.filter(function (code) {
-      return (/^Shift/.test(code) && !e.shiftKey) || (/^Meta/.test(code) && !e.metaKey);
+      return (/^Shift/.test(code) && !e.shiftKey && !isNumpadWithShiftLifted(e)) ||
+        (/^Meta/.test(code) && !e.metaKey);
     }).reduce(function (out, code) {
-      return out.concat(recordUp(rec, code, rec.lastUp));
+      return out.concat(recordUp(rec, code, rec.lastDown));
     }, []);
   }
 
@@ -239,7 +246,7 @@
   // ran, dropping what that one held.
   function recorder(options) {
     var oneChord = !!options.oneChord;
-    var state = null; // {data, picked, timer}
+    var state = null; // {data, picked, timer, shiftUps, shiftTimer}
     var skippedLast = [];
     var self;
 
@@ -256,6 +263,15 @@
       finish(true);
     }
 
+    function takeShiftUps() {
+      clearTimeout(state.shiftTimer);
+      var ups = state.shiftUps;
+      state.shiftUps = [];
+      return ups.reduce(function (out, up) {
+        return out.concat(recordUp(state.data, up.code, up.t));
+      }, []);
+    }
+
     function onKey(e) {
       if (!state) {
         return;
@@ -266,14 +282,32 @@
       e.preventDefault();
       e.stopPropagation();
       var t = typeof e.timeStamp === "number" ? e.timeStamp : Date.now();
-      var out = [];
+      arm();
+      if (e.type === "keyup" && /^Shift/.test(e.code)) {
+        state.shiftUps.push({ code: e.code, t: t });
+        if (state.shiftUps.length === 1) {
+          state.shiftTimer = setTimeout(function () {
+            take(takeShiftUps());
+          }, NUMPAD_SHIFT_GAP);
+        }
+        return;
+      }
+      if (isNumpadWithShiftLifted(e)) {
+        state.shiftUps = state.shiftUps.filter(function (up) {
+          return t - up.t > NUMPAD_SHIFT_GAP;
+        });
+      }
+      var out = takeShiftUps();
       if (e.type === "keyup") {
-        out = recordUp(state.data, e.code, t);
-      } else if (!e.repeat) {
-        out = (oneChord ? [] : recordLostUps(state.data, e)).concat(recordDown(state.data, e.code, t));
+        out = out.concat(recordUp(state.data, e.code, t));
+      } else if (!e.repeat || isModifier(KEY_CODES[e.code])) {
+        out = out.concat(oneChord ? [] : recordLostUps(state.data, e), recordDown(state.data, e.code, t));
       }
       skippedLast = state.data.skipped.slice();
-      arm();
+      take(out);
+    }
+
+    function take(out) {
       if (oneChord) {
         var chord = out.filter(function (s) {
           return s.keys;
@@ -297,6 +331,7 @@
       if (!state) {
         return;
       }
+      var left = takeShiftUps();
       var s = state;
       state = null;
       if (active === self) {
@@ -306,7 +341,7 @@
       document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("keyup", onKey, true);
       window.removeEventListener("blur", onBlur);
-      var left = recordEnd(s.data);
+      left = left.concat(recordEnd(s.data));
       skippedLast = s.data.skipped.slice();
       var steps = [];
       if (keep && !oneChord) {
@@ -335,7 +370,7 @@
           active.stop(false);
         }
         active = self;
-        state = { data: newRecording(oneChord), picked: [], timer: null };
+        state = { data: newRecording(oneChord), picked: [], timer: null, shiftUps: [], shiftTimer: null };
         skippedLast = [];
         document.addEventListener("keydown", onKey, true);
         document.addEventListener("keyup", onKey, true);
