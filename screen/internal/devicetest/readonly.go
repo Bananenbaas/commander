@@ -60,6 +60,9 @@ func (r *runner) readFirst(j *job) error {
 		return j.color && c.Path != j.path && j.dev.takes(c)
 	})
 	res := deviceread.Requests(r.noteLines(), deviceread.Device{Vendor: first.Vendor, Product: first.Product, Name: j.name, Collections: own}, r.sys.Access)
+	if name := hidePersonal(clean(res.Name), r.sys.Personal); j.name == deviceread.ReceiverName && name != "" {
+		j.name = name
+	}
 	for _, l := range res.Summary {
 		r.note("%s", r.outside(l))
 	}

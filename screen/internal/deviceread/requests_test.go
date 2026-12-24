@@ -5,6 +5,7 @@ package deviceread
 import (
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -86,11 +87,11 @@ func TestGroup(t *testing.T) {
 	devs := Group(append(testCollections(),
 		device.HIDCollection{Vendor: 0x046d, Product: 0xc090, Name: "G703 LIGHTSPEED"},
 		device.HIDCollection{Vendor: 0x1234, Product: 0x9999}))
-	want := []string{" (1234:9999)", "G703 LIGHTSPEED (046d:c090)", "Test device (1234:5678)", "USB Receiver (046d:c539)"}
+	want := []string{" (1234:9999)", "G703 LIGHTSPEED (046d:c090)", "Logitech receiver (046d:c539)", "Test device (1234:5678)"}
 	if got := names(devs); !slices.Equal(got, want) {
 		t.Errorf("list = %q, want %q", got, want)
 	}
-	if n := len(devs[3].Collections); n != 2 {
+	if n := len(devs[2].Collections); n != 2 {
 		t.Errorf("the receiver has %d collections, want 2", n)
 	}
 }
@@ -136,6 +137,52 @@ func TestAReceiverIsRead(t *testing.T) {
 	checkNoSerial(t, report)
 }
 
+func TestTheNameBehindAReceiver(t *testing.T) {
+	for _, c := range []struct {
+		paired []byte
+		want   string
+	}{
+		{[]byte{1}, "G703 LIGHTSPEED Wireless Gaming Mouse w/ HERO"},
+		{[]byte{3}, "G703 LIGHTSPEED Wireless Gaming Mouse w/ HERO"},
+		{[]byte{1, 2}, ""},
+		{nil, ""},
+	} {
+		f, _ := fakeG703(t, false)
+		inner := f.Answer
+		f.Answer = func(req []byte) [][]byte {
+			at := req[1]
+			if !slices.Contains(c.paired, at) {
+				return nil
+			}
+			req = slices.Clone(req)
+			req[1] = hidpp.MouseIndex
+			out := inner(req)
+			for _, r := range out {
+				r[1] = at
+			}
+			return out
+		}
+		res := Requests(io.Discard, Group(testCollections())[0], Access{
+			OpenHIDPP: func(uint16, uint16) (hidpp.Transport, error) { return f, nil }, Clock: fixedClock, Wait: time.Millisecond,
+		})
+		if res.Name != c.want || (res.Silence == NotSilent) != (len(c.paired) > 0) {
+			t.Errorf("paired % x: %q, silence %d", c.paired, res.Name, res.Silence)
+		}
+	}
+}
+
+func TestOnlyAReceiverOfLogitechIsRenamed(t *testing.T) {
+	devs := Group([]device.HIDCollection{
+		{Vendor: 0x046d, Product: 0xc52b, Name: "USB Receiver"},
+		{Vendor: 0x046d, Product: 0xc539, Name: "HID Device"},
+		{Vendor: 0x1234, Product: 0x0001, Name: "USB Receiver"},
+	})
+	want := []string{"Logitech receiver (046d:c52b)", "Logitech receiver (046d:c539)", "USB Receiver (1234:0001)"}
+	if got := names(devs); !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
 func TestAnUnknownDeviceGetsNothing(t *testing.T) {
 	outcome, report := readAll(testCollections()[:1], Access{OpenHIDPP: noHIDPP(t),
 		OpenFeature: func(device.HIDCollection) (FeatureTransport, error) {
@@ -157,7 +204,7 @@ func TestASilentReceiverGetsOnlyPings(t *testing.T) {
 	outcome, report := readAll(testCollections(), Access{
 		OpenHIDPP: func(uint16, uint16) (hidpp.Transport, error) { return silent, nil }, Clock: fixedClock, Wait: time.Millisecond,
 	})
-	if !strings.HasSuffix(outcome, "(046d:c539)"+silentLogitech) || !strings.Contains(report, "\nno HID++ device answered\n") {
+	if !strings.Contains(outcome, "(046d:c539)"+silentLogitech) || !strings.Contains(report, "\nno HID++ device answered\n") {
 		t.Errorf("outcome %q, report:\n%s", outcome, report)
 	}
 	for _, w := range silent.Written() {

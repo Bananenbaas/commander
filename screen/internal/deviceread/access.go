@@ -29,6 +29,7 @@ const (
 )
 
 type Result struct {
+	Name    string
 	Summary []string
 	Asked   bool
 	Silence Silence

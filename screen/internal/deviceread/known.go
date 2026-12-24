@@ -4,6 +4,8 @@ package deviceread
 
 import "strings"
 
+const ReceiverName = "Logitech receiver"
+
 // knownID is a device's vendor and product id.
 type knownID struct{ vendor, product uint16 }
 
@@ -14,7 +16,7 @@ type knownID struct{ vendor, product uint16 }
 var knownNames = map[knownID]string{
 	{0x10f5, 0x5038}: "Turtle Beach KB7",               // measured on our own device
 	{0x3282, 0x0009}: "Mountain DisplayPad",            // measured on our own device
-	{0x046d, 0xc539}: "Logitech LIGHTSPEED receiver",   // measured on our own device
+	{0x046d, 0xc539}: ReceiverName,                     // measured on our own device
 	{0x046d, 0xc090}: "Logitech G703",                  // measured on our own device, on its cable
 	{0x0fd9, 0x006c}: "Elgato Stream Deck XL",          // device test issue #24 and Elgato's public HID docs
 	{0x1e71, 0x300c}: "NZXT Kraken Elite",              // device test issues

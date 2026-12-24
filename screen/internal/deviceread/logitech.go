@@ -41,9 +41,9 @@ const (
 
 // readHIDPP reads what answers on a transport: first as a device on its
 // cable (index ff), else as a receiver, each of the indexes 1 to 6. It
-// writes the request lines to raw and returns the summary lines and
-// whether any device answered.
-func readHIDPP(raw io.Writer, t hidpp.Transport, wait time.Duration, clock func() time.Time) (sum []string, answered bool) {
+// writes the request lines to raw and returns the summary lines and the
+// name of each device that answered, "" for one that gave none.
+func readHIDPP(raw io.Writer, t hidpp.Transport, wait time.Duration, clock func() time.Time) (sum, names []string) {
 	try := func(ix byte) bool {
 		fmt.Fprintf(raw, "device index %02x\n", ix)
 		d := hidpp.New(t, ix)
@@ -57,18 +57,16 @@ func readHIDPP(raw io.Writer, t hidpp.Transport, wait time.Duration, clock func(
 		}
 		s.note("device index %02x: HID++ %d.%d", ix, r[0], r[1])
 		s.readAll()
-		sum = append(sum, s.sum...)
+		sum, names = append(sum, s.sum...), append(names, s.name)
 		return true
 	}
 	if try(cableIndex) {
-		return sum, true
+		return sum, names
 	}
 	for ix := byte(firstPairIndex); ix <= lastPairIndex; ix++ {
-		if try(ix) {
-			answered = true
-		}
+		try(ix)
 	}
-	return sum, answered
+	return sum, names
 }
 
 // readAll reads every feature of the list the device has.
@@ -146,7 +144,8 @@ func (s *session) readName() {
 	}
 	name = name[:min(len(name), n)]
 	if len(name) > 0 {
-		s.note("  name: %s", printable(name))
+		s.name = printable(name)
+		s.note("  name: %s", s.name)
 	}
 	if r, err := s.ask(featName, 2); err == nil {
 		s.note("  type: %s", deviceKind(r[0]))

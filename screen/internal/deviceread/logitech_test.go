@@ -128,9 +128,9 @@ func readFake(t *testing.T, cable bool) (string, []sentRequest) {
 	t.Helper()
 	f, m := fakeG703(t, cable)
 	var raw bytes.Buffer
-	sum, ok := readHIDPP(&raw, f, 0, fixedClock)
-	if !ok {
-		t.Fatal("the fake G703 did not answer")
+	sum, names := readHIDPP(&raw, f, 0, fixedClock)
+	if !slices.Equal(names, []string{"G703 LIGHTSPEED Wireless Gaming Mouse w/ HERO"}) {
+		t.Fatalf("the fake G703 answered as %q", names)
 	}
 	return raw.String() + strings.Join(sum, "\n") + "\n", sentRequests(f, m)
 }

@@ -38,11 +38,15 @@ func logitechPart(w io.Writer, dev Device, a Access) Result {
 		return Result{Summary: []string{"no HID++ device answered"}, Silence: SilentLogitech}
 	}
 	defer t.Close()
-	sum, answered := readHIDPP(w, t, a.Wait, a.Clock)
-	if !answered {
+	sum, names := readHIDPP(w, t, a.Wait, a.Clock)
+	if len(names) == 0 {
 		return Result{Summary: append(sum, "no HID++ device answered"), Asked: true, Silence: SilentLogitech}
 	}
-	return Result{Summary: sum, Asked: true}
+	res := Result{Summary: sum, Asked: true}
+	if len(names) == 1 {
+		res.Name = names[0]
+	}
+	return res
 }
 
 func razerPart(w io.Writer, dev Device, a Access) Result {

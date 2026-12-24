@@ -157,10 +157,27 @@ func TestDevicesThatDoNotAnswerTheirReads(t *testing.T) {
 		"1. Corsair HX1500i (1b1c:1c1f): read only\n", "The report has what Windows says about the Corsair HX1500i.\n",
 		"The NZXT Kraken Elite V2 didn't answer. "+textNeedsStart+"\n",
 		"The Razer DEATHADDER V2 PRO WIRELESS didn't answer. Make sure your device is switched on and Razer Synapse is closed.",
-		"The USB Receiver didn't answer. Make sure your device is switched on and Logitech G HUB is closed.",
+		"The Logitech receiver didn't answer. Make sure your device is switched on and Logitech G HUB is closed.",
 		"The Stream Deck XL didn't answer.\n")
 	wants(t, "report", b.report.String(), "\nHID++ requests, ", "no HID++ device answered\n", "the Razer device did not answer\n", "the Stream Deck did not answer\n",
 		"didn't answer. "+textNeedsStart+"\n")
+}
+
+func TestAReceiverIsNamedAfterItsMouse(t *testing.T) {
+	b := newBench(t)
+	b.cs = []device.HIDCollection{{Path: "a", Vendor: 0x046d, Product: 0xc539, Name: "USB Receiver", Interface: 2, Number: 1, UsagePage: 0xff00, Usage: 1, InputLen: 7, OutputLen: 7}}
+	b.reads(nil)
+	b.sys.Access.OpenHIDPP = func(uint16, uint16) (hidpp.Transport, error) { return hidpp.NewFakeMouse().Transport(), nil }
+	b.press("1", "", "y", "")
+	if code := b.run(); code != 0 {
+		t.Fatalf("code %d\n%s", code, b.out.String())
+	}
+	const mouse = "G703 LIGHTSPEED Wireless Gaming Mouse w/ HERO"
+	wants(t, "screen", b.out.String(), "1. Logitech receiver (046d:c539): read only\n", "Reading the Logitech receiver.", "The report has what the "+mouse+" says about itself.\n")
+	wants(t, "report", b.report.String(), "Device Logitech receiver (046d:c539), ", "\nWindows calls it: USB Receiver\n", "\nSummary\n"+mouse+" (046d:c539): read only\n")
+	if len(b.urls) != 1 || !strings.Contains(b.urls[0], "Device%20test%3A%20G703%20LIGHTSPEED") {
+		t.Errorf("page %q", b.urls)
+	}
 }
 
 func TestAPathInAnErrorStaysOutOfTheReport(t *testing.T) {
@@ -200,7 +217,7 @@ func TestNothingIsReadWithoutAReportOrAfterStopping(t *testing.T) {
 		t.Error("read without a report")
 	}
 	b = newBench(t)
-	b.cs = append(cs, device.HIDCollection{Vendor: 0x046d, Product: 0xc539, Name: "USB Receiver", Interface: -1, Number: -1})
+	b.cs = append(cs, device.HIDCollection{Vendor: 0x046d, Product: 0xc539, Name: "Wireless receiver", Interface: -1, Number: -1})
 	all = b.reads(nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	open := b.sys.Access.OpenReports

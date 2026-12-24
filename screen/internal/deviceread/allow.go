@@ -94,6 +94,7 @@ type session struct {
 	size  int             // the onboard sector size; 0 while not known
 	allow map[uint16]bool // the sectors the directory lists
 	sum   []string        // summary lines
+	name  string
 }
 
 func newSession(d *hidpp.Device, w io.Writer, clock func() time.Time) *session {

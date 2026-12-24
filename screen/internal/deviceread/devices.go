@@ -42,6 +42,9 @@ func Group(cs []device.HIDCollection) []Device {
 		out[i].Collections = append(out[i].Collections, c)
 	}
 	for i, d := range out {
+		if d.Vendor == logitechVendor && strings.EqualFold(strings.TrimSpace(d.Name), "USB Receiver") {
+			out[i].Name = ReceiverName
+		}
 		if generic(d.Name) {
 			if n := knownName(d.Vendor, d.Product); n != "" {
 				out[i].Name = n
