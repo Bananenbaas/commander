@@ -384,6 +384,17 @@ func TestDeviceChanged(t *testing.T) {
 	}
 }
 
+func TestResumed(t *testing.T) {
+	if !resumed(0x0012) {
+		t.Error("PBT_APMRESUMEAUTOMATIC not taken")
+	}
+	for _, w := range []uintptr{0x0004, 0x0007, 0x000a, 0x8013, 0} {
+		if resumed(w) {
+			t.Errorf("wParam %#x taken as a resume", w)
+		}
+	}
+}
+
 // While the alert is on the alert icon and the other one take turns; the
 // error icon is the other one when there is an error. Without an alert icon,
 // or with the alert off, nothing blinks.

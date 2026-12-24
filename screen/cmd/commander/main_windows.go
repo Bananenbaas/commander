@@ -27,6 +27,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/icon"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/modules/kb7"
+	"github.com/Bananenbaas/commander/screen/internal/pcinfo"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/startenv"
@@ -164,7 +165,11 @@ func commander(args []string) int {
 	// The plugins are made once the folder is known, and the device
 	// modules start then; the supervisor only calls them from Serve on.
 	var plugins *plugin.Manager
-	reg, err := newRegistry(logf)
+	board, err := pcinfo.Board()
+	if err != nil {
+		logf("motherboard: not offered: %v", err)
+	}
+	reg, err := newRegistry(module.PC{Board: board}, logf)
 	if err != nil {
 		logf("not started: %v", err)
 		messageBox(errorBoxText("Commander can't start.", err), windows.MB_ICONWARNING)
@@ -370,7 +375,11 @@ func commander(args []string) int {
 		Items:      menu(sup, func() (save, restore bool) { return kb7Items(kb7Shown()) }, func() module.DeviceName { return reg.DeviceName(kb7.ID) }, reg.ReloadAll, dir, exe, logf, win.ctl.open, updateItems(updCtx, upd, logf)),
 		OnClick:    win.ctl.open,
 		// A device that came may be one with a battery: read it.
-		OnDeviceChange: reader.Changed,
+		OnDeviceChange: func() {
+			reader.Changed()
+			reg.DevicesChanged()
+		},
+		OnResume: reg.Resumed,
 		OnEndSession: func() {
 			// The Windows session ends: stop cleanly, but not longer than
 			// Windows waits. An upload in progress is not cut short; when
