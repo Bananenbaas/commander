@@ -8,7 +8,7 @@
 
 Commander is one open-source program for your gaming devices, in place of
 the software each maker ships with them. Buttons, pictures, lighting and game
-profiles for all of them, in one window, on Windows.
+profiles, in one window, on Windows.
 
 > The hardware belongs to you, so the software should too. No accounts, no
 > telemetry, no five programs in the system tray.
@@ -22,7 +22,7 @@ on hardware we own or with the help of people who own it.
 | Device | What Commander does | In place of |
 |---|---|---|
 | **Turtle Beach Command Series KB7** (keyboard with a touchscreen) | Your own buttons, pictures and actions on all three screen pages; layered RGB lighting that reacts to keys; the volume mixer page; profile names; the screen timeout; default settings and a factory reset | Swarm II |
-| **Logitech G703 LIGHTSPEED** (mouse, on its receiver or its cable) | What each button does (a mouse button, a key with modifiers, a DPI function), DPI levels, report rate, battery; stored in the mouse itself, so it works without Commander | G HUB |
+| **Logitech G703 LIGHTSPEED** (mouse, on its receiver or its cable) | What each button does (a mouse button, a key with modifiers, a DPI function), DPI levels, report rate, the lighting of the logo and scroll wheel, battery; stored in the mouse itself, so it works without Commander | G HUB |
 | **Mountain DisplayPad** (twelve keys, each with a screen) | Twelve buttons per game profile with pictures and actions, brightness, a picture while the PC is locked | Base Camp |
 | **Gigabyte X570 AORUS MASTER** (motherboard) | The lighting of the I/O cover, the PCIe slots, and the fans and strips on its headers: one color, color cycle, breathing or off | RGB Fusion |
 
@@ -43,7 +43,8 @@ builds for Linux, but has not been run on a keyboard there.
 - **Actions.** Press a key combination, play a sequence with pauses (macros),
   start a program, open a website, or ask a plugin to act.
 - **Lighting.** Per-key lighting on the KB7 in layers: waves, breathing,
-  ripples from key presses, status lights that switch keys on and off.
+  ripples from key presses, status lights that switch keys on and off. On the
+  G703 and the motherboard, you choose an effect for each part.
 - **Plugins.** Programs that give Commander game data and actions, so a game
   can be added without building it into Commander. See [Plugins](#plugins).
 - **One window, one system tray icon.** Commander starts with Windows, updates
@@ -81,6 +82,7 @@ the first start. How to set Commander up is in
 Commander and a maker's program should not drive the same device at the same
 time. While the maker's program runs, Commander leaves that device alone and
 the window says so; it takes the device back when the program has closed.
+For the motherboard, it's enough to close the window of Gigabyte's RGB Fusion.
 How to close each maker's software and keep it from starting by itself is
 in [`docs/VENDOR-SOFTWARE.md`](docs/VENDOR-SOFTWARE.md). Some of that
 software installs a Windows service that talks to the device too; what
@@ -160,8 +162,9 @@ shows the logo again.
   [OpenRazer](https://github.com/openrazer/openrazer), and those for the
   Stream Deck XL from Elgato's own documentation. Your report shows whether
   they work.
-- The maker's software must be closed while the colors change. The test tells
-  you which program to close.
+- The maker's software must be closed while the colors change. On the X570
+  AORUS MASTER, Commander must be closed too. The test tells you which program
+  to close.
 - Type `stop` at any time to end the test. You still get a report.
 
 The report is saved next to the program, without serial numbers. At the end
@@ -175,12 +178,11 @@ To see every step and every packet without touching a device, run
 
 - More devices, through the device test and people who own them: Razer
   keyboards and mice first, then devices with screens and lighting.
-- Lighting of the G703 and of more motherboards (what is known about the
+- Lighting of more motherboards (what is known about the
   Gigabyte RGB Fusion 2 controller is in
   [`docs/RGBFUSION.md`](docs/RGBFUSION.md)).
 - A Star Citizen plugin with live values on the DisplayPad.
 - Buttons that change by themselves: the time, CPU, GPU and RAM use.
-- An installer and a portable version.
 
 Fan speed and cooling control may come later, once more people are involved
 to test it: a wrong command there can do real harm, so it needs more testers
@@ -234,7 +236,9 @@ than a public issue. Participation is covered by the
 - Before Commander first changes a device that stores settings, it saves
   those settings, so you can restore them. The pictures and backgrounds on a
   KB7 can't be read, so they aren't saved.
-- Nothing is written to a device while its maker's software runs.
+- Nothing is written to a device while its maker's software runs. The one
+  exception is the motherboard: Commander can set its lighting while Gigabyte's
+  RGB Fusion runs in the background, but not while RGB Fusion's window is open.
 
 Using this software is at your own risk. It may void your warranty.
 
