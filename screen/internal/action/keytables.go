@@ -2,9 +2,6 @@
 
 package action
 
-// keyCodes holds, for every key ParseKey accepts, the Windows set-1 scan code
-// (0xE0xx means the extended flag is set) and the Linux input keycode. The
-// tables carry no build tags so that their tests run on every OS.
 type keyCodes struct {
 	key Key
 	win uint16
@@ -37,19 +34,14 @@ var keyTable = []keyCodes{
 	{F17, 0x68, 187}, {F18, 0x69, 188}, {F19, 0x6A, 189}, {F20, 0x6B, 190},
 	{F21, 0x6C, 191}, {F22, 0x6D, 192}, {F23, 0x6E, 193}, {F24, 0x76, 194},
 
-	// Linux has no separate print-screen code besides KEY_SYSRQ (99), which
-	// desktops treat as Print Screen.
 	{PrintScreen, ext | 0x37, 99},
 	{ScrollLock, 0x46, 70},
-	// Pause is really the sequence E1 1D 45 and cannot be sent as one scan
-	// code; plain 0x45 is what Windows maps to VK_PAUSE. It is rarely used.
 	{Pause, 0x45, 119},
 	{Insert, ext | 0x52, 110}, {Home, ext | 0x47, 102}, {PageUp, ext | 0x49, 104},
 	{Delete, ext | 0x53, 111}, {End, ext | 0x4F, 107}, {PageDown, ext | 0x51, 109},
 	{Right, ext | 0x4D, 106}, {Left, ext | 0x4B, 105}, {Down, ext | 0x50, 108},
 	{Up, ext | 0x48, 103},
 
-	// Windows reports NumLock as the extended form of 0x45.
 	{NumLock, ext | 0x45, 69}, {NumDivide, ext | 0x35, 98}, {NumMultiply, 0x37, 55},
 	{NumMinus, 0x4A, 74}, {NumPlus, 0x4E, 78}, {NumEnter, ext | 0x1C, 96},
 	{Num1, 0x4F, 79}, {Num2, 0x50, 80}, {Num3, 0x51, 81}, {Num4, 0x4B, 75},
@@ -81,7 +73,6 @@ var (
 
 func init() {
 	for _, e := range keyTable {
-		// The codes are unique (see the tests); the first entry wins anyway.
 		if _, ok := byWin[e.win]; !ok {
 			byWin[e.win] = e.key
 		}
@@ -91,27 +82,21 @@ func init() {
 	}
 }
 
-// KeyFromWindowsScan returns the key of a set-1 make code, with 0xE000 or-ed
-// in when the key is extended (the convention of the key table).
 func KeyFromWindowsScan(code uint16) (Key, bool) {
 	k, ok := byWin[code]
 	return k, ok
 }
 
-// KeyFromLinuxCode returns the key of a Linux input keycode.
 func KeyFromLinuxCode(code uint16) (Key, bool) {
 	k, ok := byLin[code]
 	return k, ok
 }
 
-// WindowsScan returns the set-1 scan code of k and whether it needs the
-// extended-key flag.
 func WindowsScan(k Key) (code uint8, extended bool, ok bool) {
 	e, ok := byKey[k]
 	return uint8(e.win), e.win&ext == ext, ok
 }
 
-// LinuxCode returns the Linux input keycode of k.
 func LinuxCode(k Key) (uint16, bool) {
 	e, ok := byKey[k]
 	return e.lin, ok

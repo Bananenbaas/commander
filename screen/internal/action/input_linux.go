@@ -16,21 +16,19 @@ const (
 
 	uiDevCreate  = 0x5501
 	uiDevDestroy = 0x5502
-	uiDevSetup   = 0x405c5503 // _IOW('U', 3, struct uinput_setup)
-	uiSetEvBit   = 0x40045564 // _IOW('U', 100, int)
-	uiSetKeyBit  = 0x40045565 // _IOW('U', 101, int)
+	uiDevSetup   = 0x405c5503
+	uiSetEvBit   = 0x40045564
+	uiSetKeyBit  = 0x40045565
 
 	busUSB = 0x03
 )
 
-// uinputSetup mirrors struct uinput_setup.
 type uinputSetup struct {
 	bustype, vendor, product, version uint16
 	name                              [80]byte
 	ffEffectsMax                      uint32
 }
 
-// uinputUserDev mirrors the legacy struct uinput_user_dev.
 type uinputUserDev struct {
 	name                              [80]byte
 	bustype, vendor, product, version uint16
@@ -45,10 +43,8 @@ type inputEvent struct {
 	value int32
 }
 
-// uinputInjector is a virtual keyboard. It also implements io.Closer.
 type uinputInjector struct{ f *os.File }
 
-// NewInjector creates a virtual keyboard through /dev/uinput.
 func NewInjector() (Injector, error) {
 	f, err := os.OpenFile("/dev/uinput", os.O_WRONLY|unix.O_NONBLOCK, 0)
 	if err != nil {
@@ -69,8 +65,6 @@ func ioctl(fd uintptr, req, arg uintptr) error {
 	return nil
 }
 
-// ioctlPtr converts the pointer inside the Syscall argument list so that it
-// stays alive and valid for the duration of the call.
 func ioctlPtr(fd uintptr, req uintptr, arg unsafe.Pointer) error {
 	if _, _, errno := unix.Syscall(unix.SYS_IOCTL, fd, req, uintptr(arg)); errno != 0 {
 		return errno
@@ -92,8 +86,6 @@ func (u *uinputInjector) create() error {
 	setup := uinputSetup{bustype: busUSB, vendor: 0x1209, product: 0x0001, version: 1}
 	copy(setup.name[:], name)
 	if err := ioctlPtr(fd, uiDevSetup, unsafe.Pointer(&setup)); err != nil {
-		// Older kernels lack UI_DEV_SETUP: describe the device by writing
-		// the legacy structure instead.
 		dev := uinputUserDev{bustype: busUSB, vendor: setup.vendor, product: setup.product, version: 1}
 		copy(dev.name[:], name)
 		b := unsafe.Slice((*byte)(unsafe.Pointer(&dev)), unsafe.Sizeof(dev))
@@ -130,7 +122,6 @@ func (u *uinputInjector) emit(k Key, value int32) error {
 	return nil
 }
 
-// Close destroys the virtual keyboard.
 func (u *uinputInjector) Close() error {
 	_ = ioctl(u.f.Fd(), uiDevDestroy, 0)
 	return u.f.Close()

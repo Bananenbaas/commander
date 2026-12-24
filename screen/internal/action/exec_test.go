@@ -10,7 +10,6 @@ import (
 	"time"
 )
 
-// recorder logs every call of the fakes in one ordered list.
 type recorder struct {
 	log     []string
 	failDn  Key
@@ -117,7 +116,7 @@ func TestHoldAndRelease(t *testing.T) {
 	if err := e.ReleaseAll(); err != nil {
 		t.Fatal(err)
 	}
-	check(t, r) // nothing is held any more
+	check(t, r)
 }
 
 func TestReleaseAllReleasesOnlyHeld(t *testing.T) {
@@ -152,4 +151,34 @@ func TestHoldUpFailedUpStaysHeld(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(t, r, "up 0x4")
+}
+
+func TestTapHoldsTheLockWhileItWaits(t *testing.T) {
+	r := &recorder{}
+	e := newExec(r)
+	waits := 0
+	e.Sleep = func(time.Duration) {
+		waits++
+		if e.mu.TryLock() {
+			e.mu.Unlock()
+			t.Error("another call could come between the steps of a tap")
+		}
+	}
+	if err := e.Tap([]Step{Chord{Keys: []Key{A}}, Wait{D: time.Second}}); err != nil {
+		t.Fatal(err)
+	}
+	if waits != 3 {
+		t.Errorf("%d waits, want 3", waits)
+	}
+}
+
+func TestReleaseGoesOnAfterAFailedUp(t *testing.T) {
+	r := &recorder{upFails: true, failUp: B}
+	e := newExec(r)
+	_ = e.HoldDown(Chord{Keys: []Key{LShift, A, B}})
+	r.log = nil
+	if err := e.ReleaseAll(); err == nil {
+		t.Error("the failed release was not reported")
+	}
+	check(t, r, "up 0x4", "up 0xe1")
 }

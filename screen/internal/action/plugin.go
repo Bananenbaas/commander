@@ -7,20 +7,13 @@ import (
 	"fmt"
 )
 
-// Plugin asks a plugin to carry out one of its actions: the step
-// "plugin <plugin> <action>".
 type Plugin struct {
-	Plugin string // the plugin's id: the name of its folder in plugins/
-	Action string // the id of the action, as the plugin's hello lists it
+	Plugin string
+	Action string
 }
 
-// MaxIDLen is the longest id of a plugin, or of a value, action or signal
-// of one.
 const MaxIDLen = 64
 
-// ValidID reports whether s can be the id of a plugin (its folder's name)
-// or of one of its values, actions and signals: 1 to MaxIDLen letters a to
-// z and A to Z, digits, '-' and '_'.
 func ValidID(s string) bool {
 	if s == "" || len(s) > MaxIDLen {
 		return false
@@ -35,8 +28,6 @@ func ValidID(s string) bool {
 	return true
 }
 
-// errNoPlugins is the error of a Plugin step for an Executor without
-// plugins.
 var errNoPlugins = errors.New("plugins are not available here")
 
 func parsePlugin(arg string) (Step, error) {

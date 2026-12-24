@@ -10,7 +10,6 @@ import (
 
 type winLauncher struct{}
 
-// NewLauncher returns a launcher backed by ShellExecuteW.
 func NewLauncher() Launcher { return winLauncher{} }
 
 func (winLauncher) Run(program string, args []string) error {
