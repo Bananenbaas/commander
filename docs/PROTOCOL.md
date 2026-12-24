@@ -87,7 +87,7 @@ From the report descriptors fetched during enumeration in `01-plug-in-1`.
 | IF | Report ID | Usage page | Direction / size | Status |
 |---|---|---|---|---|
 | 0 | `0x00` | `0xff90` vendor | in 64 B, out 64 B, feature 64 B | observed (`01-plug-in-1`) |
-| 1 | `0x00` | `0xff00` vendor | in 64 B, out 64 B | observed (`01-plug-in-1`) |
+| 1 | `0x00` | `0xff00` vendor | in 64 B, out 64 B; on release `0x0141` also feature 64 B, not used | observed (`01-plug-in-1`; release `0x0141`: device test report in issue #30) |
 | 2 | `0x01` | `0x000c` consumer | in 3 B | observed (`01-plug-in-1`) |
 | 2 | `0x02` | `0x0001` generic desktop | in 1 B | observed (`01-plug-in-1`) |
 | 2 | `0x03` | `0xff01` vendor | in 7 B | observed (`01-plug-in-1`) |

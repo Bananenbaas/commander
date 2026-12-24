@@ -197,7 +197,8 @@ var roleNames = [numRoles]string{"stream (0xff00)", "feature (0xff03)", "notific
 
 // kb7Layout is each role's collection exactly as Windows reports it on the
 // KB7 (PROTOCOL.md, "HID reports"): the stream on interface 1 has input and
-// output reports only, the notification and touch collections input
+// output reports, and on release 0141 a feature report as long, which this
+// package does not use; the notification and touch collections input
 // reports only, the feature collection feature reports only. Usage 0 means
 // the usage is not checked; only the stream's has been recorded.
 var kb7Layout = [numRoles]collection{
@@ -214,7 +215,8 @@ var kb7Layout = [numRoles]collection{
 func roleOf(c collection) role {
 	for r, w := range kb7Layout {
 		if c.UsagePage == w.UsagePage && (w.Usage == 0 || c.Usage == w.Usage) &&
-			c.InputLen == w.InputLen && c.OutputLen == w.OutputLen && c.FeatureLen == w.FeatureLen {
+			c.InputLen == w.InputLen && c.OutputLen == w.OutputLen &&
+			(c.FeatureLen == w.FeatureLen || role(r) == roleStream && c.FeatureLen == streamReportLen) {
 			return role(r)
 		}
 	}

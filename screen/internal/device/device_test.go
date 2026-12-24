@@ -38,6 +38,40 @@ func TestPickCollections(t *testing.T) {
 	}
 }
 
+var kb7Collections0141 = []collection{
+	{UsagePage: 0x0001, Usage: 0x0006, InputLen: 9, OutputLen: 2},
+	{UsagePage: 0xff02, Usage: 0x0001, InputLen: 12},
+	{UsagePage: 0xff03, Usage: 0x0001, FeatureLen: 1044},
+	{UsagePage: 0x0001, Usage: 0x0006, InputLen: 21},
+	{UsagePage: 0xff90, Usage: 0xff00, InputLen: 65, OutputLen: 65, FeatureLen: 65},
+	{UsagePage: 0x000c, Usage: 0x0001, InputLen: 4},
+	{UsagePage: 0xff00, Usage: 0x0001, InputLen: 65, OutputLen: 65, FeatureLen: 65},
+	{UsagePage: 0x0001, Usage: 0x0080, InputLen: 2},
+	{UsagePage: 0xff01, Usage: 0x0001, InputLen: 8},
+}
+
+func TestPickCollectionsRelease0141(t *testing.T) {
+	idx, err := pickCollections(kb7Collections0141)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := [numRoles]int{roleStream: 6, roleFeature: 2, roleNotify: 8, roleTouch: 1}
+	if idx != want {
+		t.Fatalf("pickCollections = %v, want %v", idx, want)
+	}
+	for _, length := range []int{1, 64, 66, 1044} {
+		cs := append([]collection(nil), kb7Collections0141...)
+		cs[6].FeatureLen = length
+		if _, err := pickCollections(cs); !errors.Is(err, ErrNotFound) {
+			t.Errorf("stream with feature length %d: err = %v, want ErrNotFound", length, err)
+		}
+	}
+	both := append(append([]collection(nil), kb7Collections...), kb7Collections0141...)
+	if _, err := pickCollections(both); !errors.Is(err, ErrMultiple) {
+		t.Errorf("one keyboard of each release: err = %v, want ErrMultiple", err)
+	}
+}
+
 func TestPickCollectionsMissing(t *testing.T) {
 	if _, err := pickCollections(nil); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("no collections: err = %v, want ErrNotFound", err)
