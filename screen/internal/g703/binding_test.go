@@ -84,8 +84,6 @@ func TestSetButtonFixed(t *testing.T) {
 	}
 }
 
-// withButton is the measured profile with the binding of button i set in
-// the bytes.
 func withButton(t *testing.T, i int, raw [4]byte) *Profile {
 	t.Helper()
 	s := load(t, "sector-0001.bin")

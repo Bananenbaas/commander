@@ -8,9 +8,6 @@ import (
 	"testing"
 )
 
-// The DPI list and the report rate flags of our G703, measured on
-// 2026-12-01 (0x2201 function 1 answered 00 00 64 e0 32 64 00 00, 0x8060
-// function 0 answered 8b): the words after the sensor byte, up to the zero.
 var (
 	measuredDPIWords       = []uint16{0x0064, 0xe032, 0x6400}
 	measuredRateFlags byte = 0x8b
@@ -92,7 +89,6 @@ func TestRatesMillis(t *testing.T) {
 }
 
 func TestSetPointer(t *testing.T) {
-	// Remove the last step together with making it no longer the default.
 	p := measured(t)
 	if err := p.SetDefaultStep(3); err != nil {
 		t.Fatal(err)
@@ -104,7 +100,6 @@ func TestSetPointer(t *testing.T) {
 		t.Fatalf("DPI %v, default %d", p.DPI(), p.DefaultStep())
 	}
 
-	// A refused change leaves the profile as it was.
 	p = measured(t)
 	before := p.Bytes()
 	for name, c := range map[string]struct {

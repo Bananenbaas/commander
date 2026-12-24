@@ -2,15 +2,11 @@
 
 package g703
 
-// Entry is one profile of the directory.
 type Entry struct {
 	Sector  uint16
 	Enabled bool
 }
 
-// ParseDirectory reads sector 0000: entries of 4 bytes (sector big endian,
-// enabled, one more byte) up to the entry that starts ff ff. Without that
-// end it stops at the last whole entry before the check value.
 func ParseDirectory(sector []byte) ([]Entry, error) {
 	if err := Check(sector); err != nil {
 		return nil, err

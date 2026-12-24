@@ -9,7 +9,6 @@ import (
 	"testing"
 )
 
-// Our sector holds the factory times: 60 s and 240 s, little endian.
 func TestIdleAsRead(t *testing.T) {
 	raw := load(t, "sector-0001.bin")
 	if !bytes.Equal(raw[28:32], []byte{0x3c, 0x00, 0xf0, 0x00}) {
@@ -24,13 +23,11 @@ func TestSetIdleBytesAndCRC(t *testing.T) {
 	before := load(t, "sector-0001.bin")
 	for _, c := range []struct {
 		set  Idle
-		want []byte // bytes 28 to 31
+		want []byte
 		at   []int
 	}{
-		// The pair written on the mouse on 2026-12-04.
 		{Idle{60, 120}, []byte{0x3c, 0x00, 0x78, 0x00}, []int{30, 253, 254}},
 		{Idle{120, 240}, []byte{0x78, 0x00, 0xf0, 0x00}, []int{28, 253, 254}},
-		// 300 is 012c and 600 is 0258: the low byte comes first.
 		{Idle{300, 600}, []byte{0x2c, 0x01, 0x58, 0x02}, []int{28, 29, 30, 31, 253, 254}},
 		{Idle{600, 300}, []byte{0x58, 0x02, 0x2c, 0x01}, []int{28, 29, 30, 31, 253, 254}},
 	} {
@@ -45,7 +42,6 @@ func TestSetIdleBytesAndCRC(t *testing.T) {
 		if got := differ(before, after); !sameInts(got, c.at) {
 			t.Errorf("%+v: bytes %v changed, want %v", c.set, got, c.at)
 		}
-		// The check value is the CRC of the 253 bytes before it, big endian.
 		crc := CRC(after[:253])
 		if after[253] != byte(crc>>8) || after[254] != byte(crc) {
 			t.Errorf("%+v: check value % x, want %04x", c.set, after[253:], crc)
@@ -59,9 +55,6 @@ func TestSetIdleBytesAndCRC(t *testing.T) {
 	}
 }
 
-// The check value of the pair written on the mouse, worked out apart from
-// this package and kept: a change of the CRC or of the place of the times
-// shows here.
 func TestSetIdleKnownCRC(t *testing.T) {
 	p := measured(t)
 	if err := p.SetIdle(Idle{60, 120}); err != nil {
@@ -73,8 +66,6 @@ func TestSetIdleKnownCRC(t *testing.T) {
 	}
 }
 
-// The times as read, also the factory 240 that is not among the four,
-// change nothing.
 func TestSetIdleAsReadKeepsTheSector(t *testing.T) {
 	p := measured(t)
 	if err := p.SetIdle(p.Idle()); err != nil {
@@ -89,12 +80,11 @@ func TestSetIdleRefuses(t *testing.T) {
 	for _, bad := range []uint16{0, 1, 30, 59, 61, 90, 180, 240, 601, 900, 3600, 0xffff} {
 		for _, set := range []Idle{{bad, 240}, {60, bad}, {bad, bad}, {120, bad}, {bad, 300}} {
 			if set == (Idle{60, 240}) {
-				continue // as read
+				continue
 			}
 			p := measured(t)
 			err := p.SetIdle(set)
 			if bad == 240 && set.DimAfter != 240 {
-				// 240 is what the sector holds as the second time.
 				if err != nil {
 					t.Errorf("%+v: %v", set, err)
 				}
@@ -110,8 +100,6 @@ func TestSetIdleRefuses(t *testing.T) {
 	}
 }
 
-// A time outside the four that the sector holds stays; once changed, it is
-// not taken back.
 func TestSetIdleFromATimeOutsideTheList(t *testing.T) {
 	p := measured(t)
 	if err := p.SetIdle(Idle{120, 240}); err != nil {

@@ -37,7 +37,7 @@ func TestParseDirectoryChecks(t *testing.T) {
 func TestParseDirectoryWithoutAnEnd(t *testing.T) {
 	s := make([]byte, SectorSize)
 	for i := range s {
-		s[i] = byte(i%4 + 1) // 01 02 03 04: sector 0102, enabled
+		s[i] = byte(i%4 + 1)
 	}
 	crc := CRC(s[:253])
 	s[253], s[254] = byte(crc>>8), byte(crc)

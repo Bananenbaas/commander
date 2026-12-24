@@ -12,8 +12,6 @@ import (
 	"testing"
 )
 
-// The SHA-256 of the test data, and of sector 1 after the write made on
-// 2026-11-30 (Scroll Lock on Back).
 const (
 	hashSector0000   = "3e84dcce173e456c628849dac129d8b3b278d1922d4e79e9da475aec307fd8b2"
 	hashSector0001   = "0ec890edacc0b186296f9e87a7a7bdb9957c52fa0ecd67d3ca1b9be258489dca"
@@ -21,7 +19,6 @@ const (
 	hashScrollOnBack = "6b868c14f3a9aaed93e07c1b533e53723995cdb437327b2a7d34678656df86e9"
 )
 
-// load reads a file of testdata.
 func load(t *testing.T, name string) []byte {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("testdata", name))
@@ -36,7 +33,6 @@ func sum(b []byte) string {
 	return hex.EncodeToString(s[:])
 }
 
-// measured parses sector 1 as read on 2026-11-30.
 func measured(t *testing.T) *Profile {
 	t.Helper()
 	p, err := Parse(load(t, "sector-0001.bin"))
@@ -46,7 +42,6 @@ func measured(t *testing.T) *Profile {
 	return p
 }
 
-// differ lists the offsets where a and b differ.
 func differ(a, b []byte) []int {
 	var out []int
 	for i := range min(len(a), len(b)) {
@@ -219,8 +214,6 @@ func TestAnEditChangesOnlyItsBytes(t *testing.T) {
 	}
 }
 
-// withSteps is the measured profile with its default and shift step set in
-// the bytes.
 func withSteps(t *testing.T, def, shift byte) *Profile {
 	t.Helper()
 	s := load(t, "sector-0001.bin")
