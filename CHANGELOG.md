@@ -6,14 +6,22 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Highlights
+- Commander can now also set the lighting of a motherboard, the Gigabyte X570 AORUS MASTER, so you no longer need RGB Fusion for it. Other motherboards don't work with Commander yet.
+- Commander now tells you when it doesn't support your device's firmware yet, and suggests checking for a Commander update. Before, it said the device wasn't connected.
+- When you record keys for a button and hold a key such as Ctrl, each key you press while holding it is now recorded as its own step. Until now, all those keys were recorded as a single step.
+- The buttons on the DisplayPad no longer respond slowly while a plugin keeps updating what they show.
+- The device test, a separate program that helps add new devices to Commander, can now show colors on some devices and ask you what you see.
+
 ### Added
-- The motherboard Gigabyte X570 AORUS MASTER, in place of RGB Fusion. Its
-  page has the Lighting tab: the fans and strips on its headers, the I/O
-  cover and the PCIe slots can each have One color, Color cycle, Breathing
-  or Off. You can set the brightness, and the speed of Color cycle and
-  Breathing. Commander sends nothing until you save. The motherboard forgets
-  its colors when the power goes off, so Commander sends your settings
-  again at every start, after sleep and when RGB Fusion closes.
+- Support for the Gigabyte X570 AORUS MASTER motherboard, so you can use
+  Commander instead of RGB Fusion for its lighting. Its page has the Lighting
+  tab: the fans and strips on its headers, the I/O cover and the PCIe slots
+  can each have One color, Color cycle, Breathing or Off. You can set the
+  brightness, and the speed of Color cycle and Breathing. Commander sends
+  nothing until you save. The motherboard forgets its colors when the power
+  goes off, so Commander sends your settings again at every start, after sleep
+  and when RGB Fusion closes.
   While RGB Fusion's window is open, Commander leaves the lighting to it.
   Other motherboards don't show in Commander yet.
 - Motherboard: while RGB Fusion keeps running after you closed its window, the
