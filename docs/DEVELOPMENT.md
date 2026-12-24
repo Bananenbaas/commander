@@ -179,7 +179,10 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   to be on by default, so with neither of them set the tester is asked once
   to look in Windows Settings. A write that fails while Windows still lists
   the device gets one more try with the device opened again, reads first;
-  only a second failure counts as refused. Nothing but the way back is sent
+  only a second failure counts as refused. Only the answers after the device
+  was opened again count. It is found again at the path it was chosen with and
+  nowhere else, so another device of the same kind never takes its place; one
+  that comes back on another port has to be chosen in a new test. Nothing but the way back is sent
   once the report can't be saved. The
   bytes of a serial or chip number are cleared in the gate, so nothing after
   it sees them. A device's file names the packets that are never sent, and a
@@ -214,7 +217,12 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   NZXT's CAM must be closed for the two NZXT controllers and may look after
   the pump of a Kraken (`1e71:300c`, `1e71:3012`) on the same computer. From
   the moment CAM is closed until the tester is asked to start it again, that
-  Kraken gets the pump read `74 01` every 5 seconds and nothing else. A
+  Kraken gets the pump read `74 01` every 5 seconds and nothing else. Before
+  every packet to an NZXT controller the gate lists the connected devices
+  again: the packet only goes out when every Kraken that is there now was read
+  less than 5 seconds ago, and a new one, or a reading that got older, is read
+  first. A Kraken that is gone, or one of two that can't be read, counts as no
+  reading. A
   Kraken the tester chose gets the reads of `internal/deviceread` before that, so
   none follows an alarm. The devices with the fewest steps go first, and
   those that share a maker's program to look after stay together. Only CAM
