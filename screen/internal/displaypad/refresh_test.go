@@ -3,6 +3,7 @@
 package displaypad
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"image"
@@ -400,6 +401,7 @@ func pressWhileValuesKeepComing(t *testing.T, at int, samePicture bool) {
 	looks, pressed, polls, drawn, allowed := 0, 0, 0, 0, 0
 	acted, over := false, make(chan struct{})
 	onDraw(t, func(n int) {
+		time.Sleep(30 * time.Millisecond)
 		if n == Keys+3 {
 			pressed, polls = n, h.polls()
 			h.pad.press(at)
@@ -420,8 +422,9 @@ func pressWhileValuesKeepComing(t *testing.T, at int, samePicture bool) {
 			return nil, err
 		}
 	}
-	h = start(t, setupWith(map[string][]layout.Button{"desktop.toml": {b}}), func(s *harness) {
+	start(t, setupWith(map[string][]layout.Button{"desktop.toml": {b}}), func(s *harness) {
 		h = s
+		s.poll = 500 * time.Millisecond
 		s.values = make(chan struct{}, 1)
 		s.look = func(b layout.Button) layout.Button {
 			looks++
@@ -438,7 +441,7 @@ func pressWhileValuesKeepComing(t *testing.T, at int, samePicture bool) {
 	select {
 	case <-over:
 	case <-time.After(patience):
-		t.Fatal("the keys were not drawn again")
+		t.Fatal("the press was not taken")
 	}
 	h.quiet()
 	h.stop()
@@ -447,6 +450,121 @@ func pressWhileValuesKeepComing(t *testing.T, at int, samePicture bool) {
 	}
 	if got := h.runner.list(); len(got) != 1 {
 		t.Errorf("steps %q for one press", got)
+	}
+}
+
+type hookedPad struct {
+	Transport
+	sending func()
+}
+
+func (h *hookedPad) WriteData(r []byte) error {
+	h.sending()
+	return h.Transport.WriteData(r)
+}
+
+type hookedRunner struct {
+	*fakeRunner
+	tapped func()
+}
+
+func (h *hookedRunner) Tap(steps []action.Step, what string) {
+	h.tapped()
+	h.fakeRunner.Tap(steps, what)
+}
+
+func TestValueThatComesDuringARefreshIsShown(t *testing.T) {
+	for name, arm := range map[string]func(t *testing.T, p *shownPad, value func()){
+		"a key is drawn": func(t *testing.T, p *shownPad, value func()) {
+			onDraw(t, func(n int) {
+				if n == 2 {
+					value()
+				}
+			})
+		},
+		"a drawing gives the same picture": func(t *testing.T, p *shownPad, value func()) {
+			n := onDraw(t, nil)
+			draw := keyPicture
+			keyPicture = func(b *layout.Button) (*image.NRGBA, error) {
+				if *n >= Keys {
+					return draw(b)
+				}
+				same := *b
+				same.Title = ""
+				img, err := draw(&same)
+				if *n == Keys {
+					value()
+				}
+				return img, err
+			}
+		},
+		"a press is handled": func(t *testing.T, p *shownPad, value func()) {
+			p.d.Pressed = func(layout.PluginValue, string, bool) { value() }
+			onDraw(t, func(n int) {
+				if n == 1 {
+					p.pad.press(7)
+				}
+			})
+		},
+		"a hold is checked": func(t *testing.T, p *shownPad, value func()) {
+			p.d.Steps = &hookedRunner{p.runner, value}
+			onDraw(t, func(n int) {
+				switch n {
+				case 1:
+					p.pad.press(7)
+				case 3:
+					time.Sleep(20 * time.Millisecond)
+				}
+			})
+		},
+		"a picture is sent": func(t *testing.T, p *shownPad, value func()) {
+			p.t = &hookedPad{p.t, value}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var titles [Keys]string
+			p := showKeys(t, titled(&titles), twelve(func(k int) layout.Button {
+				b := pluginButton(k)
+				b.Action, b.Confirm = tapButton(k, "a.exe").Action, 10*time.Millisecond
+				return b
+			})...)
+			values := make(chan struct{}, 1)
+			p.d.Values = values
+			came := false
+			arm(t, p, func() {
+				if came {
+					return
+				}
+				came = true
+				titles[0], titles[Keys-1] = "new", "new"
+				values <- struct{}{}
+			})
+			for k := range titles {
+				titles[k] = fmt.Sprint(k)
+			}
+			p.gapOver()
+			values <- struct{}{}
+			p.events()
+			if !came {
+				t.Fatal("no value came during the refresh")
+			}
+			p.events()
+			if !p.redrawAt.IsZero() {
+				p.gapOver()
+				p.refresh()
+			}
+			for _, k := range []int{0, Keys - 1} {
+				b := pluginButton(k)
+				b.Title = "new"
+				img, err := KeyPicture(&b)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !p.have[k] || p.sent[k] != sha256.Sum256(keyData(img)) {
+					t.Errorf("key %d does not show the value that came last", k)
+				}
+			}
+		})
 	}
 }
 

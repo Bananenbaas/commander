@@ -55,6 +55,7 @@ type harness struct {
 	logf  func(string, ...any)
 	open  func() (Transport, error)
 	judge *device.Judge
+	poll  time.Duration
 }
 
 func start(t *testing.T, setup *Setup, prepare func(h *harness)) *harness {
@@ -79,6 +80,9 @@ func start(t *testing.T, setup *Setup, prepare func(h *harness)) *harness {
 	}
 	if h.open == nil {
 		h.open = h.pad.Open
+	}
+	if h.poll == 0 {
+		h.poll = 20 * time.Millisecond
 	}
 	d := Deps{
 		Open: h.open,
@@ -106,7 +110,7 @@ func start(t *testing.T, setup *Setup, prepare func(h *harness)) *harness {
 			h.statuses = append(h.statuses, s)
 		},
 		Logf:    logf,
-		Poll:    20 * time.Millisecond,
+		Poll:    h.poll,
 		Retry:   60 * time.Millisecond,
 		Answer:  patience,
 		Look:    h.look,
