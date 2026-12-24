@@ -18,9 +18,9 @@ type Plugins interface {
 	List() []plugin.Info
 	// Refresh looks for plugins again.
 	Refresh()
-	// SetOn switches a plugin on or off; switching on the first time needs
-	// answered (plugin.ErrNotAsked otherwise).
-	SetOn(id string, on, answered bool) error
+	// SetOn switches a plugin on or off, or returns the question to ask
+	// before it is switched on; yes is the Files of the question answered.
+	SetOn(id string, on bool, yes string) (*plugin.Question, error)
 	// Fill is a button as it is drawn now.
 	Fill(b layout.Button) layout.Button
 }
@@ -66,22 +66,24 @@ func (s *Service) pluginsCall() (any, error) {
 	return map[string]any{"plugins": s.pluginList()}, nil
 }
 
-// setPlugin answers "setPlugin": a plugin switched on or off. answered says
-// the user answered the question just now.
+// setPlugin answers "setPlugin": a plugin switched on or off, or with
+// question the question to ask first. files is the question's files when
+// the user answered it just now.
 func (s *Service) setPlugin(args json.RawMessage) (any, error) {
 	if s.d.Plugins == nil {
 		return nil, errors.New("setPlugin: Commander has no plugins")
 	}
 	var a struct {
-		ID       string `json:"id"`
-		On       bool   `json:"on"`
-		Answered bool   `json:"answered"`
+		ID    string `json:"id"`
+		On    bool   `json:"on"`
+		Files string `json:"files"`
 	}
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("setPlugin: bad arguments: %w", err)
 	}
-	if err := s.d.Plugins.SetOn(a.ID, a.On, a.Answered); err != nil {
+	q, err := s.d.Plugins.SetOn(a.ID, a.On, a.Files)
+	if err != nil {
 		return nil, fmt.Errorf("setPlugin: %w", err)
 	}
-	return map[string]any{"plugins": s.pluginList()}, nil
+	return map[string]any{"plugins": s.pluginList(), "question": q}, nil
 }

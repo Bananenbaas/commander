@@ -5,6 +5,7 @@ package plugin
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -154,6 +155,19 @@ func fakePlugin(args []string) int {
 		out.Flush()
 	}
 	return 0
+}
+
+var errAsked = errors.New("the question came")
+
+func setOn(m *Manager, on, answer bool) error {
+	q, err := m.SetOn("fake", on, "")
+	if q != nil && answer {
+		q, err = m.SetOn("fake", on, q.Files)
+	}
+	if q != nil {
+		return errAsked
+	}
+	return err
 }
 
 // fakeDir makes a configuration folder with the plugin "fake" in mode,

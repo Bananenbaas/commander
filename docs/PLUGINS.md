@@ -165,13 +165,21 @@ values and signals it no longer offers are forgotten.
 ```
 
 - `text` is drawn in place of `{value}` in the button's text; it is cut at
-  64 characters, control characters are left out.
+  64 characters, control characters are left out. `"text": ""` makes the
+  value empty: nothing is drawn in place of `{value}`. The `-` shows only
+  until the first value came, and again once the plugin stops, until it
+  sends the value again.
 - `picture` is a PNG, relative to the plugin's folder (or absolute), and
   must lie inside that folder, also after following links; a picture
   outside it is refused with a line in the log and the value stays as it
   was. A picture takes the place of the whole drawn button.
 - `color` is optional, `#rrggbb`; without it the button keeps its own
   color. Another form is ignored with a line in the log.
+- Send `text` or `picture`, never both, and leave the other key out. With
+  both, only `picture` counts, and `"picture": ""` is refused like a
+  picture outside the folder, so the `text` beside it is lost.
+- A value with neither `text` nor `picture` is ignored with a line in the
+  log, and the old value stays.
 - A value whose id is not in the hello is ignored.
 
 **signal**: a signal on or off.
@@ -180,8 +188,8 @@ values and signals it no longer offers are forgotten.
 {"signal": {"id": "shields_low", "on": true}}
 ```
 
-**log**: a line for Commander's log. The last one shows in Settings under
-the plugin.
+**log**: a line for Commander's log, cut at 200 characters. The last one
+shows in Settings under the plugin.
 
 ```json
 {"log": "connected to the game log"}
@@ -189,16 +197,20 @@ the plugin.
 
 Anything else that is a JSON object is an unknown message: it is logged
 once and ignored. A line that is not a JSON object stops the plugin (see
-below). Standard error lines go to Commander's log, up to 100 lines in each
-10 seconds; more are dropped, and one line in the log says how many.
+below). Standard error lines go to Commander's log, each cut at 200
+characters, up to 100 lines in each 10 seconds; more are dropped, and one
+line in the log says how many.
 
 **Limits.** A plugin may send up to 100 `log` messages in each 10 seconds;
 the rest of that window is dropped, with one line in Commander's log saying
-how many. Values are not limited: a value is drawn at most 4 times a second
-per button, and the last one you send always shows. An id in a message that
-Commander logs is cut at 64 characters, and Commander logs at most 256
-different problems of one plugin per run (each problem once), then says so
-once and logs no more. Only the first 5 hello messages of a run are logged.
+how many. Sending values is not limited, and the last one you send always
+shows. Still, collect your values and send them at most 2 times a second,
+only those that changed, and send signals at once: a key is drawn at most
+4 times a second, and every change costs Commander work. An id in a
+message that Commander logs is cut at 64 characters, and Commander logs at
+most 256 different problems of one plugin per run (each problem once), then
+says so once and logs no more. Only the first 5 hello messages of a run are
+logged.
 
 ## What Commander does with it
 
@@ -258,6 +270,30 @@ when its files are not the files the user said yes to.
 
 Commander drops messages to a plugin that does not read its input once 64
 are waiting, with one line in the log.
+
+## Updating a plugin
+
+What the user does:
+
+1. Switch the plugin off in Settings, so its program ends.
+2. Replace the files in the plugin's folder, but leave its `data` folder
+   alone: that is where the plugin keeps its own files.
+3. Switch the plugin on. Its files are no longer the files the user said
+   yes to, so Commander asks at once: "Switch on the plugin "<name>"? The
+   plugin's files changed since you switched it on. It is a program that
+   runs on this PC with your rights, started by Commander. Only switch on
+   plugins you trust."
+
+The plugin starts only after the yes. That yes is for the files that were
+there when the question came: when they are replaced before the answer,
+Commander asks again.
+
+What the maker does:
+
+- Keep the folder's name and the ids of values, actions and signals. The
+  user's buttons, steps and status lights refer to the plugin by them.
+- Leave `data` out of the files of an update, and have the new version
+  read what an older version wrote there.
 
 ## An example
 

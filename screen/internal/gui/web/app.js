@@ -3933,11 +3933,13 @@
   var NO_PLUGINS = "No plugins found. A plugin is a folder in plugins\\ in the configuration folder.";
 
   // The question before a plugin is switched on: its first sentence is the
-  // dialog's title, the two after it its body.
+  // dialog's title, the two after it its body, with PLUGIN_CHANGED before
+  // them when the user allowed other files of the plugin before.
   function pluginQuestion(name) {
     return "Switch on the plugin \"" + name + "\"?";
   }
 
+  var PLUGIN_CHANGED = "The plugin's files changed since you switched it on.";
   var PLUGIN_QUESTION_MORE = "It is a program that runs on this PC with your rights, started by Commander. Only switch on plugins you trust.";
 
   // pluginAskDlg is the dialog over the window that asks the question, made
@@ -3946,8 +3948,23 @@
   // The data-key of the switch that opened it: a redraw while it is open
   // replaces the switch, so the focus goes to the one in the page then.
   var pluginAskKey = "";
+  var pluginAsks = [];
 
-  function askPlugin(p, name, back) {
+  function askPlugin(id, question) {
+    if (pluginAskDlg && pluginAskDlg.isOpen()) {
+      pluginAsks.push({ id: id, question: question });
+      return;
+    }
+    var back = document.querySelector('[data-key="plugin:' + id + '"]');
+    if (!back) {
+      return;
+    }
+    var name = id;
+    plugins().forEach(function (p) {
+      if (p.id === id) {
+        name = str(p.name) || id;
+      }
+    });
     if (!pluginAskDlg) {
       pluginAskDlg = window.CommanderGames.askDialog(el);
       pluginAskDlg.node.addEventListener("close", function () {
@@ -3957,28 +3974,36 @@
         if (now && document.activeElement !== now) {
           now.focus();
         }
+        while (pluginAsks.length > 0 && !pluginAskDlg.isOpen()) {
+          var next = pluginAsks.shift();
+          askPlugin(next.id, next.question);
+        }
       });
     }
     pluginAskKey = str(back.getAttribute("data-key"));
     pluginAskDlg.open(pluginQuestion(name), "Switch on", back, function () {
-      setPlugin(p, true, true);
-    }, PLUGIN_QUESTION_MORE);
+      setPlugin(id, true, str(question.files));
+    }, [question.changed === true ? PLUGIN_CHANGED : "", PLUGIN_QUESTION_MORE]);
   }
 
-  // setPlugin switches the plugin on or off; answered says the user
-  // answered the question just now.
-  function setPlugin(p, on, answered) {
-    var key = "plugin:" + p.id;
+  // setPlugin switches the plugin on or off; files is the files of the
+  // question the user answered just now, "" without an answer. Commander
+  // answers with a question when it has no yes for the plugin's files.
+  function setPlugin(id, on, files) {
+    var key = "plugin:" + id;
     leads[key] = "Could not save";
-    run(key, "setPlugin", { id: p.id, on: on, answered: answered }, function (res) {
+    run(key, "setPlugin", { id: id, on: on, files: files }, function (res) {
       if (res && Array.isArray(res.plugins) && app.state) {
         app.state.plugins = res.plugins;
+      }
+      if (res && res.question) {
+        askPlugin(id, res.question);
       }
     });
   }
 
   // pluginsSection is each plugin found with its switch, its status and its
-  // last log line. Switching a plugin on the first time asks first, once.
+  // last log line.
   function pluginsSection() {
     var sec = el("section", "section cols");
     sec.appendChild(el("h2", "", "Plugins"));
@@ -4010,11 +4035,7 @@
         if (app.busy[key]) {
           return;
         }
-        if (!p.on && !p.asked) {
-          askPlugin(p, name, sw);
-          return;
-        }
-        setPlugin(p, !p.on, false);
+        setPlugin(p.id, !p.on, "");
       });
       var pname = el("span", "plugin-name", name);
       pname.title = name;

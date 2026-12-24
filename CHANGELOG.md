@@ -22,6 +22,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   with Commander settings, so you can go back to it.
 - DisplayPad: the buttons no longer react late while a plugin often changes
   the values they show.
+- Settings, Plugins: when you switch a plugin on after its files were
+  replaced, Commander asks right away whether to switch it on, and says that
+  the files changed. Before, it asked only when you switched the plugin on a
+  second time.
 
 ## [0.3.0-beta.2] - 2026-12-24
 

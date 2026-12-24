@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -158,7 +159,7 @@ func TestSignalsFollowThePlugin(t *testing.T) {
 	dir2 := fakeDir(t, "normal", true)
 	m2, lg2 := start(t, dir2, Options{})
 	waitFor(t, "the signal", lg2, func() bool { return m2.Signals()["fake.shields_low"] })
-	if err := m2.SetOn("fake", false, false); err != nil {
+	if err := setOn(m2, false, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := m2.Signals(); len(got) != 0 {
@@ -179,7 +180,7 @@ func TestSwitchingOffStopsIt(t *testing.T) {
 	m, lg := start(t, dir, Options{Grace: 300 * time.Millisecond})
 	waitFor(t, "the start", lg, func() bool { return len(info(m, "fake").Values) == 2 })
 	began := time.Now()
-	if err := m.SetOn("fake", false, false); err != nil {
+	if err := setOn(m, false, false); err != nil {
 		t.Fatal(err)
 	}
 	if took := time.Since(began); took > 5*time.Second {
@@ -218,10 +219,10 @@ func TestRestartRule(t *testing.T) {
 		t.Errorf("status %q", in.Status)
 	}
 	// Switching it off and on starts it again.
-	if err := m2.SetOn("fake", false, false); err != nil {
+	if err := setOn(m2, false, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := m2.SetOn("fake", true, false); err != nil {
+	if err := setOn(m2, true, false); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "a new start", lg2, func() bool { return lg2.count("plugin fake: started") == 5 })
@@ -380,20 +381,20 @@ func TestQuestionAskedOnce(t *testing.T) {
 	if in := info(m, "fake"); in.On || in.Asked || in.Status != StatusOff {
 		t.Fatalf("info %+v", in)
 	}
-	if err := m.SetOn("fake", true, false); !errors.Is(err, ErrNotAsked) {
+	if err := setOn(m, true, false); !errors.Is(err, errAsked) {
 		t.Fatalf("without the answer: %v", err)
 	}
-	if err := m.SetOn("fake", true, true); err != nil {
+	if err := setOn(m, true, true); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
-	if err := m.SetOn("fake", false, false); err != nil {
+	if err := setOn(m, false, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.SetOn("fake", true, false); err != nil {
+	if err := setOn(m, true, false); err != nil {
 		t.Fatalf("asked again: %v", err)
 	}
-	m.SetOn("fake", false, false)
+	setOn(m, false, false)
 	e, err := LoadSettings(dir)
 	if err != nil || e["fake"] != (Entry{On: false}) {
 		t.Fatalf("settings %+v, %v", e, err)
@@ -405,7 +406,7 @@ func TestQuestionAskedOnce(t *testing.T) {
 	if in := info(m2, "fake"); !in.Asked || in.On {
 		t.Errorf("after a restart %+v", in)
 	}
-	if err := m2.SetOn("fake", true, false); err != nil {
+	if err := setOn(m2, true, false); err != nil {
 		t.Errorf("asked again after a restart: %v", err)
 	}
 }
@@ -556,6 +557,48 @@ func limitPlug(t *testing.T, clock *time.Time) (*Manager, *plug, *logs) {
 		offers: &helloIn{Values: []Named{{ID: "v"}}},
 	}
 	return m, p, lg
+}
+
+func TestDocumentedValuesAndLogLines(t *testing.T) {
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	m, p, lg := limitPlug(t, &clock)
+	m.plugins["lim"] = p
+	m.entries["lim"] = Entry{On: true}
+	m.allowed["lim"] = "yes"
+	b := button("a{value}b")
+	b.Shows.Plugin, b.Shows.Value = "lim", "v"
+	for _, step := range []struct{ line, want string }{
+		{"", "a-b"},
+		{`{"value":{"id":"v","text":"74"}}`, "a74b"},
+		{`{"value":{"id":"v"}}`, "a74b"},
+		{`{"value":{"id":"v","color":"#ff0000"}}`, "a74b"},
+		{`{"value":{"id":"v","text":""}}`, "ab"},
+		{`{"value":{"id":"v","text":"75"}}`, "a75b"},
+		{`{"value":{"id":"v","text":"76","picture":""}}`, "a75b"},
+	} {
+		m.handle(p, []byte(step.line))
+		if got := m.Fill(b).Title; got != step.want {
+			t.Errorf("after %q the button says %q, want %q", step.line, got, step.want)
+		}
+	}
+	if n := lg.count(`value "v": picture refused: no path given`); n != 1 {
+		t.Errorf("%d lines about an empty picture:\n%s", n, lg)
+	}
+	m.clear(p)
+	if got := m.Fill(b).Title; got != "a-b" {
+		t.Errorf("after the plugin stopped the button says %q", got)
+	}
+	if n := lg.count(`value "v" has neither text nor picture; ignored`); n != 1 {
+		t.Errorf("%d lines about a value without text or picture:\n%s", n, lg)
+	}
+	long, cut := strings.Repeat("x", 300), strings.Repeat("x", 200)
+	m.handle(p, []byte(`{"log":"`+long+`"}`))
+	m.readErr(p, strings.NewReader(long+"\n"))
+	for _, want := range []string{"plugin lim: " + cut, "plugin lim (error output): " + cut} {
+		if !slices.Contains(lg.lines, want) {
+			t.Errorf("the log lacks %q:\n%s", want, lg)
+		}
+	}
 }
 
 // TestLogOnceIsBounded: a flood of different ids, long ones too, keeps at
