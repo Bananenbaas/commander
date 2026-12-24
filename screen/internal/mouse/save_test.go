@@ -19,14 +19,10 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/mouse/mousetest"
 )
 
-// hashScrollOnBack is the SHA-256 of sector 1 after the write made on
-// 2026-11-30: Scroll Lock on Back.
 const hashScrollOnBack = "6b868c14f3a9aaed93e07c1b533e53723995cdb437327b2a7d34678656df86e9"
 
 var scrollLock = g703.Binding{Kind: g703.KindKey, Usage: 0x47}
 
-// The functions of the onboard profiles feature that change the mouse, and
-// the read.
 const (
 	fnSetMode = 1
 	fnSelect  = 3
@@ -41,7 +37,6 @@ func sum(b []byte) string {
 	return hex.EncodeToString(s[:])
 }
 
-// editOf is the edit of what r shows, changing nothing.
 func editOf(t *testing.T, r mouse.Reading) mouse.Edit {
 	t.Helper()
 	if r.Profile == nil {
@@ -60,7 +55,6 @@ func editOf(t *testing.T, r mouse.Reading) mouse.Edit {
 	return e
 }
 
-// readEdit reads the mouse and returns the edit of what it shows.
 func readEdit(t *testing.T, o *mouse.Owner) mouse.Edit {
 	t.Helper()
 	r, err := o.Read()
@@ -70,7 +64,6 @@ func readEdit(t *testing.T, o *mouse.Owner) mouse.Edit {
 	return editOf(t, r)
 }
 
-// count returns how many of rs have the function.
 func count(rs []hidpp.Request, fn byte) int {
 	n := 0
 	for _, r := range rs {
@@ -120,7 +113,6 @@ func TestSaveSequence(t *testing.T) {
 		t.Errorf("end %d, select %d % x", w[17].Function, w[18].Function, w[18].Params[:2])
 	}
 
-	// Between the end and the select: the sixteen reads of the read back.
 	rs := fm.Requests()
 	end := -1
 	for i, r := range rs {
@@ -188,7 +180,6 @@ func TestSaveKeepsTheDefaultsOfBefore(t *testing.T) {
 	}
 }
 
-// folder reads every file of dir.
 func folder(t *testing.T, dir string) map[string][]byte {
 	t.Helper()
 	es, err := os.ReadDir(dir)
@@ -476,8 +467,6 @@ func TestSaveLogsNoBinding(t *testing.T) {
 	}
 }
 
-// savePointer saves an edit of the measured mouse made by change, and
-// returns the sector before and after.
 func savePointer(t *testing.T, change func(e *mouse.Edit)) (before, after []byte, out mouse.Outcome) {
 	t.Helper()
 	fm := measured(t)
@@ -498,7 +487,6 @@ func savePointer(t *testing.T, change func(e *mouse.Edit)) (before, after []byte
 	return file(t, "sector-0001.bin"), fm.Sectors[1], out
 }
 
-// onlyAt fails when before and after differ outside the offsets given.
 func onlyAt(t *testing.T, before, after []byte, offsets ...int) {
 	t.Helper()
 	for i := range before {
@@ -571,7 +559,6 @@ func TestSaveRemovesAStep(t *testing.T) {
 		t.Errorf("DPI read back %v", got)
 	}
 
-	// The default step removed with its step: the new default is taken.
 	_, _, out = savePointer(t, func(e *mouse.Edit) {
 		e.DPI = [g703.DPISteps]uint16{400}
 		e.DefaultStep = 0

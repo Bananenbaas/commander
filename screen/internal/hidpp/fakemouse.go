@@ -8,63 +8,39 @@ import (
 	"sync"
 )
 
-// HID++ 2.0 error codes the fake mouse gives.
 const (
 	codeInvalidArgument = 2
 	codeInvalidFeature  = 6
 	codeInvalidFunction = 7
 )
 
-// codeUnknownDevice is the receiver's HID++ 1.0 error for a device index
-// nothing is paired at, as our G703's receiver gave it for indexes 2 to 6.
 const codeUnknownDevice = 8
 
-// Request is one request a FakeMouse received, decoded.
 type Request struct {
-	Feature  uint16 // the feature's id; 0000 for root
+	Feature  uint16
 	Function byte
 	Params   [16]byte
 }
 
-// FakeMouse answers as the G703 measured on 2026-11-30 and 2026-12-01
-// does. Each Device it gives has a transport of its own, as each opening of
-// the real mouse does; the mouse behind them is the same.
-//
-// Set the fields before the first request, or while no request runs.
 type FakeMouse struct {
-	// Off: the receiver answers for a device that is not there, with a
-	// HID++ 1.0 error with OffCode.
 	Off     bool
 	OffCode byte
-	// Silent: nothing answers.
-	Silent bool
+	Silent  bool
 
-	Major, Minor byte     // 4, 2
-	Name         string   // "G703 LIGHTSPEED Wireless Gaming Mouse w/ HERO"
-	Features     []uint16 // by index, index 1 first: the 28 measured
-	Description  [16]byte // 01 04 01 05 01 06 10 00 ff 0a 04 00 ...
-	Mode         byte     // 01
-	Current      uint16   // 0001
+	Major, Minor byte
+	Name         string
+	Features     []uint16
+	Description  [16]byte
+	Mode         byte
+	Current      uint16
 	Sectors      map[uint16][]byte
-	// Zones holds the effect ids of each zone of the RGB effects (8071),
-	// by position: 0000, 0001, 0003 and 000a for both zones, as measured.
-	Zones [][]uint16
-	// LampControl and LampPower are what functions 5 and 8 of the RGB
-	// effects read: 00 (the mouse in control) and 01 (active), as our G703
-	// read on 2026-12-04 after both were set. While the Logitech LampArray
-	// Service ran it read 02 and 03.
-	LampControl byte
-	LampPower   byte
-	// Canned holds the 16 answer bytes of other features, by id and function.
-	Canned map[uint16]map[byte][]byte
-	// Noise is put in front of every answer: other software's traffic.
-	Noise [][]byte
-	// Fail gives the request with this number (from 0) a HID++ 2.0 error
-	// with the code.
-	Fail map[int]byte
-	// Stored, when set, decides what the memory holds after a write. nil:
-	// the data written.
-	Stored func(sector uint16, data []byte) []byte
+	Zones        [][]uint16
+	LampControl  byte
+	LampPower    byte
+	Canned       map[uint16]map[byte][]byte
+	Noise        [][]byte
+	Fail         map[int]byte
+	Stored       func(sector uint16, data []byte) []byte
 
 	mu         sync.Mutex
 	requests   []Request
@@ -73,14 +49,12 @@ type FakeMouse struct {
 	pending    *pendingWrite
 }
 
-// pendingWrite is a write between its start and its end call.
 type pendingWrite struct {
 	sector         uint16
 	offset, length int
 	data           []byte
 }
 
-// measuredFeatures are the features our G703 listed, index 1 first.
 var measuredFeatures = []uint16{
 	0x0001, 0x0003, 0x0005, 0x1d4b, 0x0020, 0x1001, 0x8071, 0x8100,
 	0x8110, 0x8060, 0x2201, 0x00c2, 0x1802, 0x1803, 0x1805, 0x1806,
@@ -88,15 +62,8 @@ var measuredFeatures = []uint16{
 	0x1e00, 0x1eb0, 0x1863, 0x1e22,
 }
 
-// measuredEffects are the effect ids each zone of our G703 listed on
-// 2026-12-01 (rgb 2026-12-01 in docs/G703.md).
 var measuredEffects = []uint16{0x0000, 0x0001, 0x0003, 0x000a}
 
-// measuredAnswers are the answers our G703 gave on 2026-12-01
-// (g703 measure, g703-measure-2026-12-01-1.txt), the 16 parameter bytes, by
-// feature and function: the battery voltage (10 5b, flags 00), the sensor
-// count, the DPI list of sensor 0 (00 00 64 e0 32 64) and the report rate
-// flags (8b).
 func measuredAnswers() map[uint16]map[byte][]byte {
 	p := func(b ...byte) []byte {
 		out := make([]byte, chunk)
@@ -113,14 +80,8 @@ func measuredAnswers() map[uint16]map[byte][]byte {
 	}
 }
 
-// NewFakeMouse returns a fake with the measured values and no sectors.
-// Canned holds the answers measured on 2026-12-01 for the battery, the DPI
-// list and the report rates.
 func NewFakeMouse() *FakeMouse {
 	return &FakeMouse{
-		// What the receiver answers for a mouse that is switched off is not
-		// measured yet. 9 is the HID++ 1.0 resource error, which Solaar
-		// takes as a device that is not reachable.
 		OffCode:     0x09,
 		Major:       4,
 		Minor:       2,
@@ -137,7 +98,6 @@ func NewFakeMouse() *FakeMouse {
 	}
 }
 
-// Transport returns a new connection to the mouse.
 func (m *FakeMouse) Transport() *Fake {
 	f := &Fake{Answer: m.answer}
 	m.mu.Lock()
@@ -146,37 +106,28 @@ func (m *FakeMouse) Transport() *Fake {
 	return f
 }
 
-// Transports returns every connection made, in order.
 func (m *FakeMouse) Transports() []*Fake {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return slices.Clone(m.transports)
 }
 
-// Device returns the mouse at index 1 on a new connection.
 func (m *FakeMouse) Device() *Device {
 	return New(m.Transport(), MouseIndex)
 }
 
-// Requests returns every request received, in order.
 func (m *FakeMouse) Requests() []Request {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return slices.Clone(m.requests)
 }
 
-// ModesSet returns the onboard modes the mouse took (function 1 of the
-// onboard profiles), in order. A request that failed or got no answer is
-// not among them.
 func (m *FakeMouse) ModesSet() []byte {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return slices.Clone(m.modesSet)
 }
 
-// Writes returns the requests that change what the mouse keeps or which
-// profile it uses: functions 3, 6, 7 and 8 of the onboard profiles. The
-// mode changes of function 1 are in ModesSet.
 func (m *FakeMouse) Writes() []Request {
 	var out []Request
 	for _, r := range m.Requests() {
@@ -190,12 +141,11 @@ func (m *FakeMouse) Writes() []Request {
 	return out
 }
 
-// answer is the mouse and its receiver answering one report.
 func (m *FakeMouse) answer(req []byte) [][]byte {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if len(req) != LongLen || req[0] != ReportLong {
-		return nil // the real receiver would not take it either
+		return nil
 	}
 	device, index, fn := req[1], req[2], req[3]
 	var params [16]byte
@@ -241,7 +191,6 @@ func (m *FakeMouse) answer(req []byte) [][]byte {
 	return append(out, r)
 }
 
-// featureID returns the id of the feature at index.
 func (m *FakeMouse) featureID(index byte) (uint16, bool) {
 	if index == 0 {
 		return 0x0000, true
@@ -252,8 +201,6 @@ func (m *FakeMouse) featureID(index byte) (uint16, bool) {
 	return m.Features[index-1], true
 }
 
-// handle answers a request to a feature the mouse has: the answer's
-// parameters, or a HID++ 2.0 error code.
 func (m *FakeMouse) handle(id uint16, fn byte, p [16]byte) ([]byte, byte) {
 	switch id {
 	case 0x0000:
@@ -303,8 +250,6 @@ func (m *FakeMouse) handle(id uint16, fn byte, p [16]byte) ([]byte, byte) {
 	return nil, codeInvalidFunction
 }
 
-// onboard answers the onboard profiles feature. Function 1 sets Mode to
-// 01 or 02 and is recorded for ModesSet; another value is refused.
 func (m *FakeMouse) onboard(fn byte, p [16]byte) ([]byte, byte) {
 	sector := uint16(p[0])<<8 | uint16(p[1])
 	switch fn {
@@ -365,11 +310,6 @@ func (m *FakeMouse) onboard(fn byte, p [16]byte) ([]byte, byte) {
 	return nil, codeInvalidFunction
 }
 
-// rgb answers the RGB effects feature: function 0 for the device, a zone
-// and an effect as our G703 answered on 2026-12-01, and function 1, which
-// lights a zone and answers nothing. The bytes after an effect's id are
-// the measured ones for effects 2 and 3, zeros for the others. Functions 5
-// and 8 read and set LampControl and LampPower.
 func (m *FakeMouse) rgb(fn byte, p [16]byte) ([]byte, byte) {
 	zone, what := p[0], p[1]
 	switch fn {
@@ -403,8 +343,6 @@ func (m *FakeMouse) rgb(fn byte, p [16]byte) ([]byte, byte) {
 		}
 		return nil, 0
 	case rgbControl:
-		// The get answers 00, who is in control, 06, as measured. A set
-		// is kept; what the mouse answers to it is not interpreted.
 		switch p[0] {
 		case rgbGet:
 			return []byte{0x00, m.LampControl, rgbControlEnd}, 0

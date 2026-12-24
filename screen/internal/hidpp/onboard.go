@@ -7,11 +7,7 @@ import (
 	"fmt"
 )
 
-// The functions of the onboard profiles feature (8100) this package sends,
-// as libratbag numbers them. Function 1, which sets the onboard mode, is
-// sent by ReloadProfile only: to host mode and straight back to onboard
-// mode, so the mouse loads its profile again. Nothing else sets the mode,
-// and the mouse never stays in host mode.
+// Source: src/hidpp20.c, libratbag (MIT)
 const (
 	onboardDescription = 0
 	onboardSetMode     = 1
@@ -24,11 +20,8 @@ const (
 	onboardWriteEnd    = 8
 )
 
-// chunk is the number of bytes one memory read returns and one data call
-// carries.
 const chunk = 16
 
-// Description is the answer of the onboard profiles description.
 type Description struct {
 	MemoryModel, ProfileFormat, MacroFormat      byte
 	Profiles, ProfilesOutOfBox, Buttons, Sectors byte
@@ -36,12 +29,10 @@ type Description struct {
 	Raw                                          [16]byte
 }
 
-// onboard returns the index of the onboard profiles feature.
 func (d *Device) onboard() (byte, error) {
 	return d.Feature(FeatureOnboardProfiles)
 }
 
-// OnboardDescription reads how the onboard memory is laid out (function 0).
 func (d *Device) OnboardDescription() (Description, error) {
 	ix, err := d.onboard()
 	if err != nil {
@@ -65,7 +56,6 @@ func (d *Device) OnboardDescription() (Description, error) {
 	return desc, nil
 }
 
-// OnboardMode reads the onboard mode (function 2): ModeOnboard or ModeHost.
 func (d *Device) OnboardMode() (byte, error) {
 	ix, err := d.onboard()
 	if err != nil {
@@ -78,22 +68,8 @@ func (d *Device) OnboardMode() (byte, error) {
 	return r[0], nil
 }
 
-// ErrHostMode is wrapped by an error of ReloadProfile after which the mouse
-// may be in host mode: the request for host mode was sent and was not
-// refused, and the mouse did not confirm the way back.
 var ErrHostMode = errors.New("hidpp: the mouse may be in host mode")
 
-// ReloadProfile makes the mouse load its profile again: the onboard mode
-// set to host and straight back to onboard (function 1 with 02, then with
-// 01). G HUB sets the same two modes, but apart: onboard when it hands
-// the mouse back, host when it takes it again. On our G703 this
-// puts the lamps right at once after a profile write and a select
-// (measured 2026-12-04); for an instant they can show the other way round.
-// Call it only while the mouse is in onboard mode.
-//
-// The mouse must not be left in host mode: when the way back fails it is
-// sent once more. An error that wraps ErrHostMode means the mouse may be
-// in host mode; any other error means the mode was not changed.
 func (d *Device) ReloadProfile() error {
 	ix, err := d.onboard()
 	if err != nil {
@@ -105,7 +81,6 @@ func (d *Device) ReloadProfile() error {
 		if errors.As(err, &refused) {
 			return err
 		}
-		// No answer: the mouse may have taken the request all the same.
 		return fmt.Errorf("%w: %w", ErrHostMode, err)
 	}
 	_, err = d.Request(ix, onboardSetMode, ModeOnboard)
@@ -118,7 +93,6 @@ func (d *Device) ReloadProfile() error {
 	return nil
 }
 
-// CurrentProfile reads the sector of the profile in use (function 4).
 func (d *Device) CurrentProfile() (uint16, error) {
 	ix, err := d.onboard()
 	if err != nil {
@@ -131,8 +105,6 @@ func (d *Device) CurrentProfile() (uint16, error) {
 	return uint16(r[0])<<8 | uint16(r[1]), nil
 }
 
-// SetCurrentProfile makes the profile in sector the one in use (function
-// 3), which also makes the mouse load it again.
 func (d *Device) SetCurrentProfile(sector uint16) error {
 	ix, err := d.onboard()
 	if err != nil {
@@ -142,9 +114,6 @@ func (d *Device) SetCurrentProfile(sector uint16) error {
 	return err
 }
 
-// ReadSector reads size bytes of a sector of the onboard memory (function
-// 5), 16 at a time. The last read starts at size - 16, so it never reaches
-// past the sector.
 func (d *Device) ReadSector(sector uint16, size int) ([]byte, error) {
 	if size < chunk || size > 0xffff {
 		return nil, fmt.Errorf("hidpp: a sector of %d bytes cannot be read", size)
@@ -165,9 +134,6 @@ func (d *Device) ReadSector(sector uint16, size int) ([]byte, error) {
 	return data, nil
 }
 
-// WriteSector writes data whole into a sector (functions 6, 7 and 8): the
-// start with the sector, offset 0 and the length; the data in calls of 16
-// bytes, the last one filled with zeros; the end. The first error ends it.
 func (d *Device) WriteSector(sector uint16, data []byte) error {
 	if len(data) == 0 || len(data) > 0xffff {
 		return fmt.Errorf("hidpp: %d bytes cannot be written", len(data))

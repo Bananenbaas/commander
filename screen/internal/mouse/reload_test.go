@@ -14,13 +14,11 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/mouse/mousetest"
 )
 
-// The log lines of a reload that failed.
 const (
 	lineNotReloaded = "mouse: the profile was not loaded again, the mode was not changed"
 	lineHostMode    = "mouse: the mouse may be left in host mode"
 )
 
-// saveButton saves Scroll Lock on Back, which writes and selects.
 func saveButton(t *testing.T, o *mouse.Owner) mouse.Outcome {
 	t.Helper()
 	e := readEdit(t, o)
@@ -35,8 +33,6 @@ func saveButton(t *testing.T, o *mouse.Owner) mouse.Outcome {
 	return out
 }
 
-// onboardAt returns the places in fm's requests of those to the onboard
-// profiles with the function.
 func onboardAt(fm *hidpp.FakeMouse, fn byte) []int {
 	var at []int
 	for i, r := range fm.Requests() {
@@ -47,14 +43,10 @@ func onboardAt(fm *hidpp.FakeMouse, fn byte) []int {
 	return at
 }
 
-// hasPrefix reports whether one of lines starts with prefix.
 func hasPrefix(lines []string, prefix string) bool {
 	return slices.ContainsFunc(lines, func(l string) bool { return strings.HasPrefix(l, prefix) })
 }
 
-// A save that changes only a button reloads the profile once, right after
-// the select: host mode, then onboard mode, and only then the reading of
-// the outcome.
 func TestSaveReloadsAfterTheSelect(t *testing.T) {
 	fm := measured(t)
 	o := mousetest.Owner(t, fm)
@@ -67,7 +59,6 @@ func TestSaveReloadsAfterTheSelect(t *testing.T) {
 	if len(sel) != 1 || len(set) != 2 || set[0] != sel[0]+1 || set[1] != sel[0]+2 {
 		t.Fatalf("the select at %v, the mode set at %v", sel, set)
 	}
-	// The mode is read before the write, and again only after the reload.
 	modes := onboardAt(fm, 2)
 	if last := modes[len(modes)-1]; last < set[1] || slices.ContainsFunc(modes, func(i int) bool { return i > sel[0] && i < set[1] }) {
 		t.Errorf("the mode read at %v, the reload at %v", modes, set)
@@ -82,7 +73,6 @@ func TestSaveReloadsAfterTheSelect(t *testing.T) {
 	allClosed(t, fm)
 }
 
-// A save that changes nothing selects nothing and sets no mode.
 func TestSaveWithoutAChangeDoesNotReload(t *testing.T) {
 	fm := measured(t)
 	o := mousetest.Owner(t, fm)
@@ -95,7 +85,6 @@ func TestSaveWithoutAChangeDoesNotReload(t *testing.T) {
 	onlyAllowed(t, fm)
 }
 
-// A mouse that is not in onboard mode is refused before anything is set.
 func TestNoReloadOutsideOnboardMode(t *testing.T) {
 	fm := measured(t)
 	o := mousetest.Owner(t, fm)
@@ -114,8 +103,6 @@ func TestNoReloadOutsideOnboardMode(t *testing.T) {
 	}
 }
 
-// Restore default settings reloads the profile after its select, also when
-// it wrote nothing.
 func TestRestoreReloads(t *testing.T) {
 	for name, change := range map[string]bool{"after a change": true, "without a change": false} {
 		fm := measured(t)
@@ -139,13 +126,10 @@ func TestRestoreReloads(t *testing.T) {
 		if res.Reading.Mode != hidpp.ModeOnboard || res.Reading.Profile == nil {
 			t.Errorf("%s: the reading after the restore: %+v", name, res.Reading)
 		}
-		// Right after the select; onlyAllowed checks the places.
 		onlyAllowed(t, fm)
 	}
 }
 
-// A save whose read back differs writes back what the mouse held and
-// selects it; the profile is reloaded then too.
 func TestSaveReadBackDiffersReloads(t *testing.T) {
 	fm := measured(t)
 	held := bytes.Clone(fm.Sectors[1])
@@ -172,19 +156,15 @@ func TestSaveReadBackDiffersReloads(t *testing.T) {
 	onlyAllowed(t, fm)
 }
 
-// A reload that fails is logged; the save has succeeded, and the reading
-// of its outcome is taken after the reload.
 func TestAFailedReloadDoesNotFailTheSave(t *testing.T) {
-	// The place of the request for host mode among the requests, from a
-	// run.
 	fm := measured(t)
 	saveButton(t, mousetest.Owner(t, fm))
 	first := onboardAt(fm, fnSetMode)[0]
 
 	for name, c := range map[string]struct {
-		fail     []int // places after the request for host mode
-		requests int   // the requests that set the mode
-		mode     byte  // the mode of the mouse and of the reading
+		fail     []int
+		requests int
+		mode     byte
 		line     string
 	}{
 		"host mode refused":        {[]int{0}, 1, hidpp.ModeOnboard, lineNotReloaded},
@@ -210,7 +190,6 @@ func TestAFailedReloadDoesNotFailTheSave(t *testing.T) {
 		if n := len(onboardAt(fm, fnSetMode)); n != c.requests {
 			t.Errorf("%s: the mode was set %d times, want %d", name, n, c.requests)
 		}
-		// The reading is the mouse after the reload.
 		r := out.Reading
 		if fm.Mode != c.mode || !r.Found || r.Mode != c.mode || r.GHub != (c.mode == hidpp.ModeHost) {
 			t.Errorf("%s: the mouse in mode %02x, the reading %+v", name, fm.Mode, r)
@@ -227,8 +206,6 @@ func TestAFailedReloadDoesNotFailTheSave(t *testing.T) {
 	}
 }
 
-// A mouse that stops answering at the reload is not asked for a mode
-// again, and the log says that it may be in host mode.
 func TestReloadStopsWhenTheMouseIsGone(t *testing.T) {
 	fm := measured(t)
 	o := mousetest.Owner(t, fm)

@@ -15,12 +15,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
-// designKraken is the list of requests in docs/design/device-test.md
-// (Stream Deck and Kraken reads), in the order they are sent.
 var designKraken = []krakenCmd{{0x10, 0x01}, {0x74, 0x01}, {0x30, 0x01}}
 
-// krakenRequest is the 64 bytes of a request, written out here rather
-// than built by the code under test.
 func krakenRequest(first, second byte) []byte {
 	b := make([]byte, 64)
 	b[0], b[1] = first, second
@@ -46,9 +42,6 @@ func TestKrakenAllowlistIsTheDesignList(t *testing.T) {
 	}
 }
 
-// fakeKraken is a Kraken's collection: it records every output report
-// written and every step, and queues the input reports answer gives for a
-// request. Flush drops what is queued.
 type fakeKraken struct {
 	t      *testing.T
 	log    []string
@@ -65,9 +58,6 @@ func (f *fakeKraken) Flush() error {
 	return nil
 }
 
-// Write is where the safety of the Kraken part is checked, in every test
-// that uses the fake: nothing but the three requests of the design may
-// arrive, each 64 bytes, zeros after its two bytes.
 func (f *fakeKraken) Write(report []byte) error {
 	f.log = append(f.log, "write")
 	f.writes = append(f.writes, bytes.Clone(report))
@@ -98,8 +88,6 @@ func (f *fakeKraken) Read(time.Duration) ([]byte, error) {
 
 func (f *fakeKraken) Close() error { f.closed = true; return nil }
 
-// krakenInput is an input report of 64 bytes in which every byte the
-// summary does not use is ab: none of those may reach the report.
 func krakenInput(set map[int]byte) []byte {
 	b := bytes.Repeat([]byte{0xab}, 64)
 	for i, v := range set {
@@ -110,12 +98,10 @@ func krakenInput(set map[int]byte) []byte {
 
 var (
 	krakenFirmwareAnswer = krakenInput(map[int]byte{0: 0x11, 1: 0x01, 3: 0x00, 4: 0x00, 5: 0x00, 17: 2, 18: 1, 19: 0})
-	// 31.2 degrees, pump 2100 rpm (0834) at 60 %, fan 900 rpm (0384) at 40 %.
-	krakenStatusAnswer = krakenInput(map[int]byte{0: 0x75, 1: 0x01, 15: 31, 16: 2, 17: 0x34, 18: 0x08, 19: 60, 23: 0x84, 24: 0x03, 25: 40})
-	krakenScreenAnswer = krakenInput(map[int]byte{0: 0x31, 1: 0x01, 24: 80, 26: 1})
+	krakenStatusAnswer   = krakenInput(map[int]byte{0: 0x75, 1: 0x01, 15: 31, 16: 2, 17: 0x34, 18: 0x08, 19: 60, 23: 0x84, 24: 0x03, 25: 40})
+	krakenScreenAnswer   = krakenInput(map[int]byte{0: 0x31, 1: 0x01, 24: 80, 26: 1})
 )
 
-// krakenAnswers answers each request with its canned answer.
 func krakenAnswers(req []byte) [][]byte {
 	switch (krakenCmd{req[0], req[1]}) {
 	case krakenFirmware:
@@ -130,17 +116,11 @@ func krakenAnswers(req []byte) [][]byte {
 
 const krakenPath = `\\?\hid#vid_1e71&pid_3012&mi_01#8&KRAKENSERIAL66&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}`
 
-// krakenIDs is the report ids of the reads and of everything that must
-// never be sent: Windows lists them all, so only the list holds a request
-// back.
 var (
 	krakenOutIDs = []byte{0x10, 0x20, 0x22, 0x26, 0x28, 0x2a, 0x30, 0x36, 0x38, 0x70, 0x72, 0x74}
 	krakenInIDs  = []byte{0x11, 0x21, 0x23, 0x27, 0x29, 0x2b, 0x31, 0x37, 0x39, 0x71, 0x73, 0x75}
 )
 
-// krakenCollections is a Kraken with one collection of 64-byte reports
-// that lists these output and input report ids, and feature reports with
-// the ids of the output reports, as the Elite 2023 has them.
 func krakenCollections(product uint16, out, in []byte) []device.HIDCollection {
 	c := device.HIDCollection{
 		Path: krakenPath, Vendor: nzxtVendor, Product: product, Release: 0x0200, Name: "NZXT Kraken",
@@ -179,8 +159,6 @@ func runKraken(t *testing.T, cs []device.HIDCollection, f *fakeKraken) (out, rep
 	return out, report, opened
 }
 
-// checkKrakenWrites checks the output reports written against bytes
-// written out here: these requests, in this order.
 func checkKrakenWrites(t *testing.T, f *fakeKraken, want ...[]byte) {
 	t.Helper()
 	if !slices.EqualFunc(f.writes, want, bytes.Equal) {
@@ -188,8 +166,6 @@ func checkKrakenWrites(t *testing.T, f *fakeKraken, want ...[]byte) {
 	}
 }
 
-// checkKrakenPrivate checks that nothing of a device path and none of the
-// bytes the summary does not use (ab in the canned answers) is in s.
 func checkKrakenPrivate(t *testing.T, s string) {
 	t.Helper()
 	checkNoSerial(t, s)
@@ -213,7 +189,6 @@ func TestKrakenFullRun(t *testing.T) {
 	for product, name := range krakenProducts {
 		t.Run(name, func(t *testing.T) {
 			f := &fakeKraken{answer: krakenAnswers}
-			// Reports that were queued before the first request are dropped.
 			f.queue = [][]byte{krakenStatusAnswer, krakenStatusAnswer}
 			out, text, opened := runKraken(t, krakenCollections(product, krakenOutIDs, krakenInIDs), f)
 			if len(opened) != 1 || opened[0].OutputLen != 64 || opened[0].InputLen != 64 {
@@ -254,19 +229,16 @@ func TestKrakenFullRun(t *testing.T) {
 	}
 }
 
-// TestKrakenOtherReportsInBetween: reports that are not the answer are
-// passed over, shown by their first two bytes only, and after 12 input
-// reports the request counts as not answered.
 func TestKrakenOtherReportsInBetween(t *testing.T) {
 	lighting := krakenInput(map[int]byte{0: 0x21, 1: 0x03})
 	f := &fakeKraken{answer: func(req []byte) [][]byte {
 		switch (krakenCmd{req[0], req[1]}) {
-		case krakenFirmware: // a status report first, then the answer
+		case krakenFirmware:
 			return [][]byte{krakenStatusAnswer, lighting, krakenFirmwareAnswer}
-		case krakenStatus: // the answer is the thirteenth report
+		case krakenStatus:
 			return append(slices.Repeat([][]byte{krakenFirmwareAnswer}, 12), krakenStatusAnswer)
 		}
-		return [][]byte{{0x31}} // a report of one byte
+		return [][]byte{{0x31}}
 	}}
 	out, text, _ := runKraken(t, krakenCollections(0x3012, krakenOutIDs, krakenInIDs), f)
 	checkKrakenWrites(t, f, krakenRequest(0x10, 0x01), krakenRequest(0x74, 0x01), krakenRequest(0x30, 0x01))
@@ -307,7 +279,6 @@ func TestKrakenOtherReportsInBetween(t *testing.T) {
 func TestKrakenNoAnswer(t *testing.T) {
 	f := &fakeKraken{}
 	out, text, _ := runKraken(t, krakenCollections(0x3012, krakenOutIDs, krakenInIDs), f)
-	// Each request once: no second try, and no start message.
 	checkKrakenWrites(t, f, krakenRequest(0x10, 0x01), krakenRequest(0x74, 0x01), krakenRequest(0x30, 0x01))
 	const sentence = "The Kraken did not answer the reads. It may need a start message first, which this test does not send because it changes a setting."
 	if !strings.Contains(out, "NZXT Kraken (1e71:3012)"+silentKraken) {
@@ -438,10 +409,6 @@ func TestKrakenOtherNZXTProductSendsNothing(t *testing.T) {
 	}
 }
 
-// krakenSessionFor is a session on a fake that answers, on a collection
-// that lists every report id: only check holds a report back. The fake
-// does not judge what is written (it has no t): the test
-// counts the writes itself.
 func krakenSessionFor() (*krakenSession, *fakeKraken) {
 	var every []byte
 	for id := range 256 {
@@ -451,10 +418,6 @@ func krakenSessionFor() (*krakenSession, *fakeKraken) {
 	return &krakenSession{t: f, length: 64, out: every, in: every, w: &bytes.Buffer{}, clock: fixedClock}, f
 }
 
-// TestKrakenRefusesEverythingElse: the start messages, the duty writes,
-// the lighting read with serial bytes, and every lighting or screen write
-// are refused before they reach the device, and so is a request of the
-// list with anything after its two bytes.
 func TestKrakenRefusesEverythingElse(t *testing.T) {
 	pad := func(b ...byte) []byte { return append(b, make([]byte, 64-len(b))...) }
 	for _, c := range []struct {
@@ -498,8 +461,6 @@ func TestKrakenRefusesEverythingElse(t *testing.T) {
 		})
 	}
 
-	// Every report of two bytes and zeros: only the three of the design
-	// reach the device.
 	s, f := krakenSessionFor()
 	s.w = io.Discard
 	for first := range 256 {
@@ -509,7 +470,6 @@ func TestKrakenRefusesEverythingElse(t *testing.T) {
 	}
 	checkKrakenWrites(t, f, krakenRequest(0x10, 0x01), krakenRequest(0x30, 0x01), krakenRequest(0x74, 0x01))
 
-	// The control: a request of the list reaches the device.
 	s, f = krakenSessionFor()
 	if _, err := s.send(krakenRequest(0x74, 0x01)); err != nil {
 		t.Errorf("the allowed request: %v", err)
@@ -540,8 +500,6 @@ func TestKrakenMeaning(t *testing.T) {
 	}
 }
 
-// TestKrakenWaitIsBounded: a Kraken that keeps sending other reports is
-// left after two seconds, however many reports that took.
 func TestKrakenWaitIsBounded(t *testing.T) {
 	now := t0
 	s, f := krakenSessionFor()
@@ -560,7 +518,6 @@ func TestKrakenWaitIsBounded(t *testing.T) {
 	}
 }
 
-// slowKraken is a fakeKraken whose reads take time.
 type slowKraken struct {
 	*fakeKraken
 	read func(time.Duration)
@@ -581,10 +538,6 @@ func TestAKrakenThatCannotBeOpened(t *testing.T) {
 	}
 }
 
-// TestRunAllFamiliesSendsOnlyTheLists reads a Stream Deck and a Kraken in
-// one run, next to a device that gets nothing: every feature report asked
-// for and every output report written is of its family's list, no feature
-// report is set, and each transport is opened for its own device only.
 func TestRunAllFamiliesSendsOnlyTheLists(t *testing.T) {
 	deck := &fakeDeck{answers: deckAnswers()}
 	kraken := &fakeKraken{t: t, answer: krakenAnswers}

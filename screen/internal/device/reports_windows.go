@@ -14,28 +14,21 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
-// reportWriteMillis bounds a write the receiver does not take.
 const reportWriteMillis = 1000
 
-// Reports is the open pair of HID++ collections of one USB device: the
-// long one, which every request is written to, and the short one, on which
-// a receiver answers for a device it cannot reach. Every input report of
-// both is queued as it arrives; nothing is filtered.
 type Reports struct {
-	long, short windows.Handle // short is windows.InvalidHandle when there is none
+	long, short windows.Handle
 
 	writeOp *overlapped
 	readOps []*overlapped
 
-	stop    windows.Handle // manual-reset event, set by Close
-	writeMu sync.Mutex     // one write at a time
+	stop    windows.Handle
+	writeMu sync.Mutex
 	closed  atomic.Bool
 	in      *inputQueue
-	wg      sync.WaitGroup // readers
+	wg      sync.WaitGroup
 }
 
-// OpenReports finds the device of l, made by HIDPP, and opens its HID++ long
-// and (when it has one) short collection. ErrNoReports when it is not there.
 func OpenReports(l *Layout) (*Reports, error) {
 	cs, idx, err := l.look()
 	if err != nil {
@@ -55,9 +48,6 @@ func OpenReports(l *Layout) (*Reports, error) {
 	return newReports(long, short)
 }
 
-// newReports takes over the open collections (short may be
-// windows.InvalidHandle) and starts one reader per collection, each keeping
-// a read outstanding. On error it closes them.
 func newReports(long, short windows.Handle) (*Reports, error) {
 	r := &Reports{long: long, short: short, in: newInputQueue()}
 	if err := r.prepare(); err != nil {
@@ -101,7 +91,6 @@ func (r *Reports) prepare() error {
 	return nil
 }
 
-// release closes every handle and event. No operation may be in flight.
 func (r *Reports) release() error {
 	var first error
 	closeHandle := func(h windows.Handle) {
@@ -123,8 +112,6 @@ func (r *Reports) release() error {
 	return first
 }
 
-// read keeps one read outstanding on a collection and queues every report
-// it receives.
 func (r *Reports) read(h windows.Handle, o *overlapped) {
 	defer r.wg.Done()
 	for {
@@ -147,8 +134,6 @@ func (r *Reports) read(h windows.Handle, o *overlapped) {
 	}
 }
 
-// Write sends one 20 byte report on the long collection, waiting at most a
-// second for the receiver to take it.
 func (r *Reports) Write(report []byte) error {
 	if len(report) != hidppLongLen {
 		return fmt.Errorf("device: a HID++ report of %d bytes, want %d", len(report), hidppLongLen)
@@ -172,8 +157,6 @@ func (r *Reports) Write(report []byte) error {
 	return nil
 }
 
-// Read returns the next input report of either collection, report ID
-// first, waiting at most timeout. ErrTimeout when none arrives.
 func (r *Reports) Read(timeout time.Duration) ([]byte, error) {
 	if r.closed.Load() {
 		return nil, ErrClosed
@@ -181,12 +164,11 @@ func (r *Reports) Read(timeout time.Duration) ([]byte, error) {
 	return r.in.get(timeout)
 }
 
-// Close releases both collections. Calls after Close return ErrClosed.
 func (r *Reports) Close() error {
 	if !r.closed.CompareAndSwap(false, true) {
 		return ErrClosed
 	}
-	windows.SetEvent(r.stop) // interrupts every waiting operation
+	windows.SetEvent(r.stop)
 	r.in.close()
 	r.wg.Wait()
 	r.writeMu.Lock()

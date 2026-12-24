@@ -15,7 +15,7 @@ var (
 	procHidPGetValueCaps  = modHID.NewProc("HidP_GetValueCaps")
 )
 
-// Device property keys (devpkey.h).
+// Source: devpkey.h (Windows SDK)
 var (
 	keyBusReportedDesc = windows.DEVPROPKEY{
 		FmtID: windows.DEVPROPGUID{Data1: 0x540b947e, Data2: 0x8b40, Data3: 0x45bc, Data4: [8]byte{0xa8, 0xa2, 0x6a, 0x0b, 0x89, 0x4c, 0xbd, 0xa2}},
@@ -31,12 +31,6 @@ var (
 	}
 )
 
-// ListHID lists every HID collection that is present, with what Windows
-// keeps about it: the attributes, the capabilities from the preparsed data
-// and the product name recorded when the device was plugged in. Each
-// collection is opened without read or write access; no report is read or
-// written, and neither the serial number nor any other string is asked of
-// the device.
 func ListHID() ([]HIDCollection, error) {
 	paths, err := listPaths()
 	if err != nil {
@@ -57,8 +51,6 @@ func ListHID() ([]HIDCollection, error) {
 	return out, nil
 }
 
-// find reports a function Windows does not have; without it LazyProc.Call
-// would panic.
 func find(procs ...*windows.LazyProc) error {
 	for _, p := range procs {
 		if err := p.Find(); err != nil {
@@ -113,9 +105,6 @@ func (l *Layout) look() ([]HIDCollection, []int, error) {
 	return cs, idx, err
 }
 
-// pnpNodes reads the bus reported description, the description and the
-// parent of every present device from Windows' device list. Nil when the
-// list cannot be read.
 func pnpNodes() pnpTree {
 	set, err := windows.SetupDiGetClassDevsEx(nil, "", 0, windows.DIGCF_PRESENT|windows.DIGCF_ALLCLASSES, 0, "")
 	if err != nil {
@@ -134,8 +123,6 @@ func pnpNodes() pnpTree {
 	for i := 0; ; i++ {
 		data, err := windows.SetupDiEnumDeviceInfo(set, i)
 		if err != nil {
-			// ERROR_NO_MORE_ITEMS ends the list; any other error ends it
-			// too, with the names found so far.
 			return tree
 		}
 		id, err := windows.SetupDiGetDeviceInstanceId(set, data)
@@ -150,9 +137,6 @@ func pnpNodes() pnpTree {
 	}
 }
 
-// describeAny describes the collection at path, of any device. It opens the
-// path without read or write access, which is enough for HidD_GetAttributes,
-// HidD_GetPreparsedData and the HidP calls on the preparsed data.
 func describeAny(path string) (HIDCollection, bool) {
 	p, err := windows.UTF16PtrFromString(path)
 	if err != nil {
@@ -190,8 +174,6 @@ func describeAny(path string) (HIDCollection, bool) {
 		OutputLen:  int(caps.outputLen),
 		FeatureLen: int(caps.featureLen),
 	}
-	// The button and value capability counts per report kind, in the order
-	// of HIDP_CAPS after NumberLinkCollectionNodes.
 	counts := [3][2]uint16{
 		InputReport:   {caps.counts[1], caps.counts[2]},
 		OutputReport:  {caps.counts[4], caps.counts[5]},
@@ -204,8 +186,6 @@ func describeAny(path string) (HIDCollection, bool) {
 	return c, true
 }
 
-// readCaps reads n button or value capabilities of one report kind from the
-// preparsed data.
 func readCaps(proc *windows.LazyProc, kind ReportKind, button bool, n uint16, pp uintptr) []HIDCap {
 	if n == 0 {
 		return nil

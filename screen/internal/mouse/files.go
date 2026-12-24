@@ -17,10 +17,9 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/g703"
 )
 
-// Where the mouse defaults came from.
 const (
-	SourceMouse = "mouse" // read from the mouse before Commander's first write
-	SourceFile  = "file"  // a sector file kept from before a write
+	SourceMouse = "mouse"
+	SourceFile  = "file"
 )
 
 const (
@@ -28,32 +27,25 @@ const (
 	directoryFile = "directory.bin"
 )
 
-// Snapshot is the mouse defaults: the directory and the enabled profile
-// sectors, each as read.
 type Snapshot struct {
-	Directory []byte            // sector 0000 as read
-	Sectors   map[uint16][]byte // every enabled profile sector as read
+	Directory []byte
+	Sectors   map[uint16][]byte
 }
 
-// Info says when and how the mouse defaults were taken.
 type Info struct {
 	Taken   time.Time
-	Version string // Commander's version
-	Source  string // SourceMouse or SourceFile
+	Version string
+	Source  string
 }
 
-// DefaultsDir is the folder of the mouse defaults in the configuration
-// folder config.
 func DefaultsDir(config string) string {
 	return paths.Path(config, paths.G703.Defaults())
 }
 
-// sectorFile is the name of the file of a profile sector.
 func sectorFile(sector uint16) string {
 	return fmt.Sprintf("sector-%04x.bin", sector)
 }
 
-// fileInfo is defaults.toml. The time is kept as text.
 type fileInfo struct {
 	Taken   string `toml:"taken"`
 	Version string `toml:"version"`
@@ -69,8 +61,6 @@ func Complete(info []byte, has func(name string) bool) bool {
 	return !slices.ContainsFunc(fi.Sectors, func(n int) bool { return n <= 0 || n > 0xffff || !has(sectorFile(uint16(n))) })
 }
 
-// put writes data to name in dir atomically: a temporary file
-// ".<name>.tmp-*" in the same folder, flushed to disk, then renamed.
 func put(dir, name string, data []byte) error {
 	tmp, err := os.CreateTemp(dir, "."+name+".tmp-*")
 	if err != nil {
@@ -82,7 +72,6 @@ func put(dir, name string, data []byte) error {
 		os.Remove(tmpName)
 		return err
 	}
-	// CreateTemp makes the file 0600; saved files are 0644 like the others.
 	if err := tmp.Chmod(0o644); err != nil {
 		return fail(err)
 	}
@@ -103,8 +92,6 @@ func put(dir, name string, data []byte) error {
 	return nil
 }
 
-// create writes a new file at path, which must not exist: of two writers
-// the second loses. What was written is removed when anything fails.
 func create(path string, data []byte) error {
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
@@ -123,15 +110,11 @@ func create(path string, data []byte) error {
 	return err
 }
 
-// putFile writes a sector file and putInfo defaults.toml; the tests
-// replace them to let a save fail part-way.
 var (
 	putFile = put
 	putInfo = create
 )
 
-// haveDefaults reports whether config holds defaults.toml, which is what
-// makes the mouse defaults: it is written last.
 func haveDefaults(config string) (bool, error) {
 	_, err := os.Stat(filepath.Join(DefaultsDir(config), infoFile))
 	if errors.Is(err, os.ErrNotExist) {
@@ -140,7 +123,6 @@ func haveDefaults(config string) (bool, error) {
 	return err == nil, err
 }
 
-// checkSnapshot refuses a snapshot that LoadDefaults would not give back.
 func checkSnapshot(s Snapshot, info Info) error {
 	if len(s.Directory) != g703.SectorSize {
 		return fmt.Errorf("mouse: the directory has %d bytes, not %d", len(s.Directory), g703.SectorSize)
@@ -164,11 +146,6 @@ func checkSnapshot(s Snapshot, info Info) error {
 	return nil
 }
 
-// SaveDefaults stores s as the mouse defaults of config: the directory and
-// one file per sector, each written to a temporary file and renamed, then
-// defaults.toml, created exclusively, so that its presence means the
-// defaults are complete and a second writer loses. It refuses when the
-// folder holds mouse defaults already: they are never replaced.
 func SaveDefaults(config string, s Snapshot, info Info) error {
 	if config == "" {
 		return errors.New("mouse: no configuration folder for the mouse defaults")
@@ -183,7 +160,6 @@ func SaveDefaults(config string, s Snapshot, info Info) error {
 	if have {
 		return fmt.Errorf("mouse: %s holds mouse defaults already; they are not replaced", DefaultsDir(config))
 	}
-	// A file that cannot be written is ErrDefaultsNotSaved.
 	dir := DefaultsDir(config)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("%w: %w", ErrDefaultsNotSaved, err)
@@ -208,7 +184,6 @@ func SaveDefaults(config string, s Snapshot, info Info) error {
 		return fmt.Errorf("mouse: %s: %w", infoFile, err)
 	}
 	if err := putInfo(filepath.Join(dir, infoFile), buf.Bytes()); errors.Is(err, os.ErrExist) {
-		// Another writer was first: its defaults are kept.
 		return fmt.Errorf("mouse: %s: %w", infoFile, err)
 	} else if err != nil {
 		return fmt.Errorf("%w: %s: %w", ErrDefaultsNotSaved, infoFile, err)
@@ -216,8 +191,6 @@ func SaveDefaults(config string, s Snapshot, info Info) error {
 	return nil
 }
 
-// readInfo reads defaults.toml of config; ErrNoDefaults without it, and
-// ErrDefaultsUnreadable (wrapped) when it cannot be read or is not valid.
 func readInfo(config string) (fileInfo, Info, error) {
 	data, err := os.ReadFile(filepath.Join(DefaultsDir(config), infoFile))
 	if errors.Is(err, os.ErrNotExist) {
@@ -242,17 +215,11 @@ func readInfo(config string) (fileInfo, Info, error) {
 	return fi, Info{Taken: taken, Version: fi.Version, Source: fi.Source}, nil
 }
 
-// ReadDefaultsInfo reads defaults.toml of config. Without that file there
-// are no mouse defaults: ErrNoDefaults.
 func ReadDefaultsInfo(config string) (Info, error) {
 	_, info, err := readInfo(config)
 	return info, err
 }
 
-// LoadDefaults reads the mouse defaults of config: ErrNoDefaults without
-// defaults.toml. A file that is missing or has another length is an error
-// that names it; that and any other file that cannot be read is
-// ErrDefaultsUnreadable (wrapped).
 func LoadDefaults(config string) (Snapshot, Info, error) {
 	fi, info, err := readInfo(config)
 	if err != nil {

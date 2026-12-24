@@ -13,11 +13,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// These tests run the Linux device on socket pairs, which keep report
-// boundaries the way hidraw does: the device holds one end, the test plays
-// the keyboard on the other.
-
-// keyboardSock is the test's end of a socket pair.
 type keyboardSock struct {
 	fd   int
 	once sync.Once
@@ -124,8 +119,8 @@ func TestLinuxReadStreamWrongLength(t *testing.T) {
 
 func TestLinuxReadInput(t *testing.T) {
 	k := newLinuxTestKB(t)
-	k.ctrl.write(t, report(21, 0x04, 0x00, 0x00, 0x04)) // keyboard
-	k.ctrl.write(t, report(4, 0x01, 0xe9))              // media key
+	k.ctrl.write(t, report(21, 0x04, 0x00, 0x00, 0x04))
+	k.ctrl.write(t, report(4, 0x01, 0xe9))
 	k.ctrl.write(t, report(12, 0x33, 0x01, 0x05, 0x05, 0x00, 0x00, 0x01, 0x01))
 	k.ctrl.write(t, report(8, 0x03, 0x00, 0x01, 0x01))
 	r, err := k.d.ReadInput(time.Second)
@@ -187,9 +182,6 @@ func TestLinuxCloseInterrupts(t *testing.T) {
 	}
 }
 
-// A keyboard that goes away ends ReadInput and ReadStream with
-// ErrDisconnected, not with endless timeouts. A closed socket shows a
-// hang-up or end of file, as hidraw does.
 func TestLinuxDisconnect(t *testing.T) {
 	k := newLinuxTestKB(t)
 	k.ctrl.close()
@@ -213,7 +205,7 @@ func TestLinuxReadiness(t *testing.T) {
 	}{
 		{0, false, nil},
 		{unix.POLLIN, true, nil},
-		{unix.POLLIN | unix.POLLHUP | unix.POLLERR, true, nil}, // buffered reports first
+		{unix.POLLIN | unix.POLLHUP | unix.POLLERR, true, nil},
 		{unix.POLLHUP, false, errHangup},
 		{unix.POLLERR, false, errHangup},
 		{unix.POLLOUT | unix.POLLERR | unix.POLLHUP, false, errHangup},
@@ -235,9 +227,9 @@ func TestLinuxIoErr(t *testing.T) {
 		{unix.EIO, true},
 		{unix.ENODEV, true},
 		{fmt.Errorf("wrapped: %w", unix.ENODEV), true},
-		{unix.EPIPE, false},  // the keyboard refused a request
-		{unix.EBADF, false},  // a fault here
-		{unix.EINVAL, false}, // a bad request
+		{unix.EPIPE, false},
+		{unix.EBADF, false},
+		{unix.EINVAL, false},
 	} {
 		err := ioErr("read input", tc.err)
 		if errors.Is(err, ErrDisconnected) != tc.disconnected {
@@ -261,8 +253,6 @@ func TestLinuxIoErr(t *testing.T) {
 	}
 }
 
-// The feature ioctls reach the kernel: a socket refuses them as an unknown
-// ioctl (ENOTTY), and that error number comes back.
 func TestLinuxFeatureIoctl(t *testing.T) {
 	k := newLinuxTestKB(t)
 	var errno unix.Errno

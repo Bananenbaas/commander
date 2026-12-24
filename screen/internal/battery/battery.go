@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Package battery reads the battery of Commander's wireless devices every
-// few minutes, read only, and says what is known of each: for the tooltip
-// of Commander's icon and for the battery icon of the notification area.
-// It knows no device itself: each comes with a function that reads it.
 package battery
 
 import (
@@ -15,77 +11,51 @@ import (
 	"time"
 )
 
-// Every is how often a device's battery is read.
 const Every = 5 * time.Minute
 
-// Retry is how soon a device is read again while its level is not known:
-// a wireless device that slept at a read is back within seconds of use.
 const Retry = 20 * time.Second
 
-// settle is how long a read waits after Windows reported a device change,
-// so the device has its collections ready.
 const settle = 2 * time.Second
 
 var (
-	// ErrNotConnected: the device is not there. Its level is not known.
 	ErrNotConnected = errors.New("battery: the device is not connected")
-	// ErrSkipped: the device's own software runs, so nothing was sent to
-	// it. Its level is not known.
-	ErrSkipped = errors.New("battery: skipped while the device's own software runs")
+	ErrSkipped      = errors.New("battery: skipped while the device's own software runs")
 )
 
-// Level is what a read of a battery gave.
 type Level struct {
-	Percent  int  // 0 to 100; -1: not known
-	Charging bool // the battery charges
+	Percent  int
+	Charging bool
 }
 
-// Unknown is a level that is not known.
 var Unknown = Level{Percent: -1}
 
-// Known reports whether the level is known.
 func (l Level) Known() bool { return l.Percent >= 0 }
 
-// Device is a wireless device with a battery.
 type Device struct {
-	ID   string // as in the window's calls: "g703"
-	Name string // as the user reads it: "G703"
-	// Read reads the level; it must only read. ErrNotConnected (wrapped)
-	// when the device is not there, ErrSkipped (wrapped) when nothing was
-	// sent because the device's own software runs.
-	Read func() (Level, error)
-	// Listen, when set, is given the function to call with a level that
-	// was read elsewhere (the window read the device), so the reader knows
-	// it at once. The function may be called from any goroutine.
+	ID     string
+	Name   string
+	Read   func() (Level, error)
 	Listen func(report func(Level))
 }
 
-// State is what is known of one device.
 type State struct {
 	ID    string
 	Name  string
-	Level Level // Unknown until a read gave it
-	// Seen: a read found the device since Commander started.
-	Seen bool
+	Level Level
+	Seen  bool
 }
 
-// Reader reads the devices' batteries: each right away when Run starts,
-// then every Every, and all of them shortly after Changed.
 type Reader struct {
-	Devices []Device
-	// OnChange, when set, gets every device's state after a read changed
-	// one. It runs on Run's goroutine and must not wait for Run.
+	Devices  []Device
 	OnChange func([]State)
-	Logf     func(format string, args ...any) // nil discards
+	Logf     func(format string, args ...any)
 
-	mu   sync.Mutex
-	last map[string]time.Time // when each device was read last
-	// skipped: the last read sent nothing, as the device's own software
-	// runs. Such a device is not read sooner.
+	mu      sync.Mutex
+	last    map[string]time.Time
 	skipped map[string]bool
 	states  []State
 	wake    chan struct{}
-	again   chan struct{} // SetDevices changed the devices
+	again   chan struct{}
 }
 
 func (r *Reader) logf(format string, args ...any) {
@@ -94,7 +64,6 @@ func (r *Reader) logf(format string, args ...any) {
 	}
 }
 
-// init sets up the reader's fields; r.mu is held.
 func (r *Reader) init() {
 	if r.last != nil {
 		return
@@ -109,7 +78,6 @@ func (r *Reader) init() {
 	}
 }
 
-// listen has d report the levels read elsewhere.
 func (r *Reader) listen(d Device) {
 	if d.Listen != nil {
 		id := d.ID
@@ -117,9 +85,6 @@ func (r *Reader) listen(d Device) {
 	}
 }
 
-// every is how long after a read device id is read again: Retry while its
-// level is not known, else Every, and Every too while the device's own
-// software runs. r.mu is held.
 func (r *Reader) every(id string) time.Duration {
 	if r.skipped[id] {
 		return Every
@@ -132,9 +97,6 @@ func (r *Reader) every(id string) time.Duration {
 	return Every
 }
 
-// Report takes a level of device id that was read elsewhere, as a read of
-// the reader's own that went well. A level that is not known, or of a
-// device that is not read, is dropped. It may be called from any goroutine.
 func (r *Reader) Report(id string, level Level) {
 	if level.Percent < 0 || level.Percent > 100 {
 		return
@@ -158,7 +120,6 @@ func (r *Reader) Report(id string, level Level) {
 		return
 	}
 	r.logf("battery of the %s: %s", name, describe(level))
-	// Run works out its wait anew: the device is no longer read every Retry.
 	select {
 	case again <- struct{}{}:
 	default:
@@ -168,7 +129,6 @@ func (r *Reader) Report(id string, level Level) {
 	}
 }
 
-// States returns what is known of every device, in the order of Devices.
 func (r *Reader) States() []State {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -176,15 +136,11 @@ func (r *Reader) States() []State {
 	return slices.Clone(r.states)
 }
 
-// due reports whether device id is to be read at now: never read yet, or
-// read Every or longer ago, or Retry while its level is not known. r.mu is
-// held.
 func (r *Reader) due(id string, now time.Time) bool {
 	last, ok := r.last[id]
 	return !ok || now.Sub(last) >= r.every(id)
 }
 
-// next is when the next device is due, after now. r.mu is held.
 func (r *Reader) next(now time.Time) time.Time {
 	at := now.Add(Every)
 	for _, d := range r.Devices {
@@ -199,8 +155,6 @@ func (r *Reader) next(now time.Time) time.Time {
 	return at
 }
 
-// Poll reads each device that is due at now, or every device when all is
-// set, one after the other. OnChange gets the states when one changed.
 func (r *Reader) Poll(now time.Time, all bool) {
 	r.mu.Lock()
 	r.init()
@@ -218,7 +172,6 @@ func (r *Reader) Poll(now time.Time, all bool) {
 		r.mu.Lock()
 		i := slices.IndexFunc(r.states, func(s State) bool { return s.ID == d.ID })
 		if i < 0 {
-			// SetDevices took the device away while it was read.
 			r.mu.Unlock()
 			continue
 		}
@@ -237,7 +190,6 @@ func (r *Reader) Poll(now time.Time, all bool) {
 		r.mu.Unlock()
 		if s != before {
 			changed = true
-			// A level read, and a level that was known and no longer is.
 			if err == nil || before.Level.Known() {
 				r.logf("battery of the %s: %s", d.Name, describe(level))
 			}
@@ -248,7 +200,6 @@ func (r *Reader) Poll(now time.Time, all bool) {
 	}
 }
 
-// read reads d; a level outside 0 to 100, or any error, is not known.
 func read(d Device) (Level, error) {
 	if d.Read == nil {
 		return Unknown, ErrNotConnected
@@ -263,7 +214,6 @@ func read(d Device) (Level, error) {
 	return level, nil
 }
 
-// describe is a level for the log.
 func describe(l Level) string {
 	if !l.Known() {
 		return "not known"
@@ -271,11 +221,6 @@ func describe(l Level) string {
 	return LevelText(l)
 }
 
-// SetDevices replaces the devices read, as device support is switched on or
-// off. What is known of a device that stays is kept; a device that is new
-// is read as soon as Run comes to it, and one that went is no longer read.
-// OnChange gets the states when the list changed. It may be called from any
-// goroutine.
 func (r *Reader) SetDevices(devices []Device) {
 	r.mu.Lock()
 	r.init()
@@ -307,8 +252,6 @@ func (r *Reader) SetDevices(devices []Device) {
 	}
 }
 
-// Changed asks for a read of every device shortly: Windows reported that a
-// device came or went. It may be called from any goroutine and never waits.
 func (r *Reader) Changed() {
 	r.mu.Lock()
 	r.init()
@@ -320,8 +263,6 @@ func (r *Reader) Changed() {
 	}
 }
 
-// Run reads the devices until ctx ends: right away, then each when it is
-// due, and all of them settle after Changed.
 func (r *Reader) Run(ctx context.Context) {
 	r.mu.Lock()
 	r.init()
@@ -340,8 +281,6 @@ func (r *Reader) Run(ctx context.Context) {
 			}
 			continue
 		case <-again:
-			// The devices changed: only the wait is worked out anew, so a
-			// device that is new is read now.
 		case <-settled:
 			settled = nil
 			r.Poll(time.Now(), true)

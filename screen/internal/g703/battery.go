@@ -4,10 +4,7 @@ package g703
 
 import "math"
 
-// voltageLevels is the table of Solaar (estimate_battery_level_percentage
-// in lib/logitech_receiver/hidpp20.py, GPL-2.0-or-later,
-// github.com/pwr-Solaar/Solaar): millivolts and the level in percent, from
-// full to empty. Between two rows the level is taken on the straight line.
+// Source: estimate_battery_level_percentage in lib/logitech_receiver/hidpp20.py, Solaar (github.com/pwr-Solaar/Solaar, GPL-2.0-or-later)
 var voltageLevels = []struct {
 	mv      uint16
 	percent float64
@@ -27,15 +24,11 @@ var voltageLevels = []struct {
 	{3500, 0},
 }
 
-// The voltages a reading may have; outside them it is not believed.
 const (
 	minMillivolts = 3000
 	maxMillivolts = 4500
 )
 
-// BatteryPercent estimates the level from the voltage, with the table of
-// Solaar (estimate_battery_level_percentage), rounded to 5. ok is false
-// for a voltage outside 3000 to 4500 mV: nothing is shown rather than a guess.
 func BatteryPercent(millivolts uint16) (percent int, ok bool) {
 	if millivolts < minMillivolts || millivolts > maxMillivolts {
 		return 0, false
@@ -59,12 +52,8 @@ func BatteryPercent(millivolts uint16) (percent int, ok bool) {
 	return int(math.Round(level/5)) * 5, true
 }
 
-// Charging reports whether the status flags of the battery voltage answer
-// (byte 2) say that the battery is charging: bit 7, which both libratbag
-// (BATTERY_VOLTAGE_STATUS_CHARGING in src/hidpp20.h) and Solaar
-// (decipher_battery_voltage) read so, or bit 4, which libratbag names
-// wireless charging and Solaar a slow recharge. While it charges the
-// voltage says little about the level, so no level is shown.
+// Source: BATTERY_VOLTAGE_STATUS_CHARGING in src/hidpp20.h, libratbag (MIT)
+// Source: decipher_battery_voltage in lib/logitech_receiver/hidpp20.py, Solaar (GPL-2.0-or-later)
 func Charging(flags byte) bool {
 	return flags&0x80 != 0 || flags&0x10 != 0
 }

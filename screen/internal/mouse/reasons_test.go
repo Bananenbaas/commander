@@ -15,8 +15,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/mouse/mousetest"
 )
 
-// failFrom gives every request of fm from the first one when says yes on,
-// that one included, a HID++ 2.0 error with code.
 func failFrom(o *mouse.Owner, fm *hidpp.FakeMouse, when func(req []byte) bool, code byte) {
 	failing := false
 	openWith(o, fm, func(req []byte) {
@@ -29,9 +27,6 @@ func failFrom(o *mouse.Owner, fm *hidpp.FakeMouse, when func(req []byte) bool, c
 	})
 }
 
-// TestSaveSaysTheMouseDidNotLoadIt: a sector written and read back that the
-// mouse does not select is ErrNotLoaded, with the outcome saying it was
-// written.
 func TestSaveSaysTheMouseDidNotLoadIt(t *testing.T) {
 	fm := measured(t)
 	o := mousetest.Owner(t, fm)
@@ -48,9 +43,6 @@ func TestSaveSaysTheMouseDidNotLoadIt(t *testing.T) {
 	}
 }
 
-// TestSaveErrorReportBeforeTheWrite: an error report of the mouse before
-// anything is written comes up as the mouse's *hidpp.Error, and nothing is
-// written.
 func TestSaveErrorReportBeforeTheWrite(t *testing.T) {
 	fm := measured(t)
 	o := mousetest.Owner(t, fm)
@@ -73,8 +65,6 @@ func TestSaveErrorReportBeforeTheWrite(t *testing.T) {
 	}
 }
 
-// TestRestoreSaysTheDefaultsCannotBeRead: saved default settings that are
-// damaged are ErrDefaultsUnreadable, and nothing is written.
 func TestRestoreSaysTheDefaultsCannotBeRead(t *testing.T) {
 	for name, damage := range map[string]func(dir string) error{
 		"a short sector file": func(dir string) error {
@@ -108,8 +98,6 @@ func TestRestoreSaysTheDefaultsCannotBeRead(t *testing.T) {
 	}
 }
 
-// TestRestoreSaysTheMouseDidNotLoadIt: default settings written back that
-// the mouse does not select are ErrNotLoaded.
 func TestRestoreSaysTheMouseDidNotLoadIt(t *testing.T) {
 	fm := measured(t)
 	o := mousetest.Owner(t, fm)

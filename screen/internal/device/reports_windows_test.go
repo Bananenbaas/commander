@@ -11,9 +11,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// These tests run the receiver's two HID++ collections on named pipes, as
-// device_windows_test.go does for the KB7: the test plays the receiver.
-
 func newTestReports(t *testing.T) (*Reports, *keyboardEnd, *keyboardEnd) {
 	t.Helper()
 	lDev, long := pipe(t)
@@ -35,8 +32,6 @@ func TestReportsWrite(t *testing.T) {
 	if err := r.Write(want); err != nil {
 		t.Fatal(err)
 	}
-	// The first message on the pipe is the long report: the refused one
-	// never reached it.
 	if got := kbRead(t, long, 64); !bytes.Equal(got, want) {
 		t.Fatalf("receiver got % x, want % x", got, want)
 	}

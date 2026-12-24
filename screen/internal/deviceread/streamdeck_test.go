@@ -12,8 +12,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
-// designStreamDeck is the list of reads in docs/design/device-test.md
-// (Stream Deck and Kraken reads), in the order they are sent.
 var designStreamDeck = []byte{0x05, 0x04, 0x07, 0x08, 0x0a}
 
 func TestStreamDeckAllowlistIsTheDesignList(t *testing.T) {
@@ -30,12 +28,10 @@ func TestStreamDeckAllowlistIsTheDesignList(t *testing.T) {
 	}
 }
 
-// fakeDeck is a Stream Deck's collection: it records every feature report
-// asked for and every one set, and answers from answers.
 type fakeDeck struct {
 	gets    [][]byte
 	sets    [][]byte
-	answers map[byte][]byte // by report id; none: the read fails
+	answers map[byte][]byte
 	closed  bool
 }
 
@@ -57,8 +53,7 @@ func (f *fakeDeck) SetFeature(buf []byte) error {
 
 func (f *fakeDeck) Close() error { f.closed = true; return nil }
 
-// deckAnswers is a Stream Deck XL as Elgato's documentation lays out its
-// answers. The answer to 06 is there to show that it is never asked for.
+// Source: docs.elgato.com/streamdeck/hid, General Reference (Elgato's documentation, facts only)
 func deckAnswers() map[byte][]byte {
 	firmware := func(id byte, text string) []byte {
 		return append([]byte{id, 0x0c, 0xd1, 0xd2, 0xd3, 0xd4}, text...)
@@ -76,8 +71,6 @@ func deckAnswers() map[byte][]byte {
 
 const deckPath = `\\?\hid#vid_0fd9&pid_006c#7&DECKSERIAL55&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}`
 
-// deckCollections is a Stream Deck XL with one collection whose feature
-// reports are these ids.
 func deckCollections(featureIDs ...byte) []device.HIDCollection {
 	c := device.HIDCollection{
 		Path: deckPath, Vendor: elgatoVendor, Product: 0x006c, Release: 0x0100, Name: "Stream Deck XL",
@@ -93,8 +86,6 @@ func deckCollections(featureIDs ...byte) []device.HIDCollection {
 	return []device.HIDCollection{c}
 }
 
-// allDeckIDs is every feature report the documentation names, the serial
-// number and the setter included: Windows lists them all.
 var allDeckIDs = []byte{0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x0a}
 
 func runDeck(t *testing.T, cs []device.HIDCollection, f *fakeDeck) (out, report string, opened []device.HIDCollection) {
@@ -114,9 +105,6 @@ func runDeck(t *testing.T, cs []device.HIDCollection, f *fakeDeck) (out, report 
 	return out, report, opened
 }
 
-// checkDeckGets checks every feature report asked for: 32 bytes, the
-// report id and zeros, of the design's list, in this order; and that no
-// feature report was set.
 func checkDeckGets(t *testing.T, f *fakeDeck, want ...byte) {
 	t.Helper()
 	var got []byte
@@ -155,7 +143,6 @@ func TestStreamDeckFullRun(t *testing.T) {
 	if len(opened) != 1 || opened[0].FeatureLen != 32 {
 		t.Fatalf("opened %+v, want the collection with the 32-byte feature report", opened)
 	}
-	// The exact bytes: each read is its report id and 31 zeros.
 	checkDeckGets(t, f, 0x05, 0x04, 0x07, 0x08, 0x0a)
 	if !f.closed {
 		t.Error("the collection was not closed")
@@ -211,9 +198,6 @@ func TestStreamDeckIDsNotListedAreNotSent(t *testing.T) {
 	}
 }
 
-// TestStreamDeckSendsOnlyTheList asks the session for every report id on a
-// collection that lists them all: only the five reads reach the device,
-// and the serial number, the setter and the image report are refused.
 func TestStreamDeckSendsOnlyTheList(t *testing.T) {
 	var every []byte
 	for id := range 256 {
@@ -241,7 +225,6 @@ func TestStreamDeckSendsOnlyTheList(t *testing.T) {
 			t.Errorf("feature report %02x: the refusal is not in the report", id)
 		}
 	}
-	// A read of the list that the collection does not list is not sent.
 	f := &fakeDeck{answers: deckAnswers()}
 	s := &streamDeckSession{t: f, offered: []byte{0x06, 0x03}, w: &bytes.Buffer{}, clock: fixedClock}
 	for _, id := range append(slices.Clone(designStreamDeck), 0x06, 0x03) {

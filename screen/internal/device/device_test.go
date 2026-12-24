@@ -8,23 +8,16 @@ import (
 	"time"
 )
 
-// kb7Collections is the KB7's top-level collections as Windows lists them:
-// usage page, usage and input/output/feature lengths, report-ID byte
-// included. The vendor collections carry what Windows reports (0xff90
-// 65/65/65, 0xff00 usage 0x0001 65/65/0, 0xff01 input 8, 0xff02 input 12,
-// 0xff03 feature 1044). Not recorded, and only placeholders here: the
-// usages of 0xff01-0xff03 (not checked by roleOf) and the lengths of the
-// keyboard, consumer and system control collections.
 var kb7Collections = placed(0x0139, []HIDCollection{
-	{UsagePage: 0xff90, Usage: 0xff00, InputLen: 65, OutputLen: 65, FeatureLen: 65}, // interface 0
-	{UsagePage: 0xff00, Usage: 0x0001, InputLen: 65, OutputLen: 65},                 // stream
-	{UsagePage: 0x000c, Usage: 0x0001, InputLen: 4},                                 // consumer
-	{UsagePage: 0x0001, Usage: 0x0080, InputLen: 2},                                 // system control
-	{UsagePage: 0xff01, Usage: 0x0001, InputLen: 8},                                 // notification
-	{UsagePage: 0x0001, Usage: 0x0006, InputLen: 21},                                // keyboard
-	{UsagePage: 0xff02, Usage: 0x0001, InputLen: 12},                                // touch
-	{UsagePage: 0xff03, Usage: 0x0001, FeatureLen: 1044},                            // features
-	{UsagePage: 0x0001, Usage: 0x0006, InputLen: 9, OutputLen: 2},                   // boot keyboard
+	{UsagePage: 0xff90, Usage: 0xff00, InputLen: 65, OutputLen: 65, FeatureLen: 65},
+	{UsagePage: 0xff00, Usage: 0x0001, InputLen: 65, OutputLen: 65},
+	{UsagePage: 0x000c, Usage: 0x0001, InputLen: 4},
+	{UsagePage: 0x0001, Usage: 0x0080, InputLen: 2},
+	{UsagePage: 0xff01, Usage: 0x0001, InputLen: 8},
+	{UsagePage: 0x0001, Usage: 0x0006, InputLen: 21},
+	{UsagePage: 0xff02, Usage: 0x0001, InputLen: 12},
+	{UsagePage: 0xff03, Usage: 0x0001, FeatureLen: 1044},
+	{UsagePage: 0x0001, Usage: 0x0006, InputLen: 9, OutputLen: 2},
 })
 
 func placed(release uint16, cs []HIDCollection) []HIDCollection {
@@ -132,8 +125,6 @@ func TestPickCollectionsTwoKeyboards(t *testing.T) {
 	}
 }
 
-// A collection on the right usage page but laid out differently from what
-// was measured is not used, so Open reports ErrNotFound.
 func TestPickCollectionsExactLayout(t *testing.T) {
 	changes := map[string]func(*HIDCollection){
 		"input length +1":   func(c *HIDCollection) { c.InputLen++ },
@@ -169,12 +160,12 @@ func TestPickCollectionsExactLayout(t *testing.T) {
 	}
 
 	cs := append([]HIDCollection(nil), kb7Collections...)
-	cs[1].Usage = 0x0002 // the stream's usage is checked
+	cs[1].Usage = 0x0002
 	if _, err := pickCollections(cs); !errors.Is(err, ErrNotFound) {
 		t.Errorf("stream with usage 0x0002: err = %v, want ErrNotFound", err)
 	}
 	cs = append([]HIDCollection(nil), kb7Collections...)
-	cs[7].Usage = 0x0002 // the others' usages are not recorded, so not checked
+	cs[7].Usage = 0x0002
 	if _, err := pickCollections(cs); err != nil {
 		t.Errorf("feature collection with another usage: %v", err)
 	}
@@ -201,8 +192,8 @@ func TestIsInputReport(t *testing.T) {
 	}{
 		{[]byte{0x03, 0x00, 0xf1, 0x01, 0x00, 0x00, 0x01, 0x00}, true},
 		{[]byte{0x33, 0x01, 0x05, 0x05, 0x00, 0x00, 0x01, 0x01}, true},
-		{[]byte{0x04, 0x00, 0x00}, false}, // keyboard
-		{[]byte{0x01, 0xe9, 0x00}, false}, // consumer
+		{[]byte{0x04, 0x00, 0x00}, false},
+		{[]byte{0x01, 0xe9, 0x00}, false},
 		{nil, false},
 	} {
 		if got := isInputReport(tc.r); got != tc.want {

@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// pattern returns a sector of n bytes holding i % 251 at i.
 func pattern(n int) []byte {
 	b := make([]byte, n)
 	for i := range b {
@@ -17,7 +16,6 @@ func pattern(n int) []byte {
 	return b
 }
 
-// onboard returns the requests m got for the onboard profiles feature.
 func onboard(m *FakeMouse) []Request {
 	var out []Request
 	for _, r := range m.Requests() {
@@ -64,8 +62,6 @@ func TestOnboardModeAndProfile(t *testing.T) {
 	}
 }
 
-// setModes returns the parameters of the requests that set the onboard
-// mode, in order, the failed ones included.
 func setModes(m *FakeMouse) [][16]byte {
 	var out [][16]byte
 	for _, r := range onboard(m) {
@@ -87,7 +83,6 @@ func TestReloadProfile(t *testing.T) {
 	if got := setModes(m); len(got) != 2 || got[0] != params(0x02) || got[1] != params(0x01) {
 		t.Fatalf("the mode was set with % x, want 02 then 01", got)
 	}
-	// The whole reports, after the feature lookup.
 	w := m.Transports()[0].Written()
 	if len(w) != 3 || !bytes.Equal(w[1], long(0x11, 0x01, 0x08, 0x1a, 0x02)) || !bytes.Equal(w[2], long(0x11, 0x01, 0x08, 0x1a, 0x01)) {
 		t.Fatalf("written % x", w)
@@ -97,11 +92,9 @@ func TestReloadProfile(t *testing.T) {
 	}
 }
 
-// The way back that fails is sent once more: the mouse is not left in host
-// mode.
 func TestReloadProfileSendsTheWayBackOnceMore(t *testing.T) {
 	m := NewFakeMouse()
-	m.Fail = map[int]byte{2: 4} // the lookup, 02, then the first 01
+	m.Fail = map[int]byte{2: 4}
 	if err := m.Device().ReloadProfile(); err != nil {
 		t.Fatal(err)
 	}
@@ -113,8 +106,6 @@ func TestReloadProfileSendsTheWayBackOnceMore(t *testing.T) {
 	}
 }
 
-// When the way back fails twice the error says that the mouse may be in
-// host mode, and it is not sent a third time.
 func TestReloadProfileThatCannotGoBack(t *testing.T) {
 	m := NewFakeMouse()
 	m.Fail = map[int]byte{2: 4, 3: 4}
@@ -131,8 +122,6 @@ func TestReloadProfileThatCannotGoBack(t *testing.T) {
 	}
 }
 
-// A request for host mode that the mouse refuses changes nothing, and
-// nothing more is sent.
 func TestReloadProfileRefused(t *testing.T) {
 	m := NewFakeMouse()
 	m.Fail = map[int]byte{1: 5}
@@ -146,8 +135,6 @@ func TestReloadProfileRefused(t *testing.T) {
 	}
 }
 
-// A request for host mode that gets no answer may have been taken: the
-// error says so, and the mouse is not asked again.
 func TestReloadProfileWithoutAnAnswer(t *testing.T) {
 	m := NewFakeMouse()
 	d := m.Device()
@@ -231,7 +218,6 @@ func TestWriteSectorSequence(t *testing.T) {
 	if !bytes.Equal(m.Sectors[1], data) {
 		t.Fatal("the sector does not hold the data written")
 	}
-	// The whole reports, as the proof sent them.
 	w := m.Transports()[0].Written()
 	if !bytes.Equal(w[1], long(0x11, 0x01, 0x08, 0x6a, 0x00, 0x01, 0x00, 0x00, 0x00, 0xff)) {
 		t.Fatalf("start report % x", w[1])

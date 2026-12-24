@@ -2,51 +2,8 @@
 
 package deviceread
 
-// razerProducts is every keyboard and mouse that OpenRazer
-// (github.com/openrazer/openrazer, GPL-2.0-or-later) lists, by product id,
-// with the reads of the device test's list that OpenRazer sends to it.
-// Written from the source by hand, from commit
-// 8523c5e37db8b94aa61d65a85731c880428ea6ce (read on 2026-12-02), these
-// files of driver/: razercommon.h and razercommon.c (the report, the CRC,
-// the LED ids), razerchromacommon.c (the class, id, data size and
-// arguments of each read), razerkbd_driver.h and razerkbd_driver.c
-// (keyboards: razer_get_report_params, razer_kbd_probe and the
-// razer_attr_read_* functions), razermouse_driver.h and razermouse_driver.c
-// (mice: razer_get_report, razer_mouse_probe and the razer_attr_read_*
-// functions).
-//
-// Per product: OpenRazer's name for it (its USB_DEVICE_ID_RAZER_ constant),
-// keyboard or mouse (the driver that lists it), the interface the reports
-// go to (report_index, the same as response_index for every product), the
-// wait in microseconds between the request and the answer, and the reads:
-// class, id, transaction id, data size and the first two argument bytes.
-// A read is listed only when OpenRazer creates the attribute that sends it
-// for that product and sends it with that transaction id:
-//
-//   - keyboards: firmware (00, 81), device mode (00, 84) and layout
-//     (00, 86) for every one, transaction id ff; polling rate (00, c0),
-//     battery (07, 80), charging (07, 84) and low battery threshold
-//     (07, 81) where OpenRazer creates poll_rate, charge_level,
-//     charge_status and charge_low_threshold; the brightness of
-//     matrix_brightness, with its LED id. Laptops (is_blade_laptop) read
-//     their brightness with (0e, 84), which is not on the list: none.
-//     The Huntsman V3 Pro TKL reads it with the active profile as varstore,
-//     found with (05, 84), which is not on the list: varstore 01 here, the
-//     one OpenRazer falls back to when the profile is not known.
-//   - mice: firmware, device mode, polling rate (00, 85 or 00, c0, as
-//     OpenRazer reads it), DPI (04, 85, with OpenRazer's varstore byte),
-//     DPI stages (04, 86), battery, charging, idle time (07, 83), low
-//     battery threshold, matrix brightness and the brightness of each LED
-//     OpenRazer creates a *_led_brightness attribute for (scroll wheel 01,
-//     logo 04, backlight 05, left side 10, right side 11; matrix 00). Left
-//     out where OpenRazer answers without asking the device (charging of
-//     mice on AA batteries), where it reads DPI with (04, 81) or a dock's
-//     brightness with (07, 82), neither on the list. The Orochi 2011 and
-//     the two DeathAdder 3.5G are not in the table: OpenRazer reads none of
-//     the list from them.
-//
-// 126 keyboards (laptops and keypads included, as razerkbd lists them) and
-// 118 mice.
+// Source: github.com/openrazer/openrazer (GPL-2.0-or-later), commit 8523c5e37db8b94aa61d65a85731c880428ea6ce, read on 2026-12-02:
+// driver/razercommon.h, razercommon.c, razerchromacommon.c, razerkbd_driver.h, razerkbd_driver.c, razermouse_driver.h and razermouse_driver.c
 var razerProducts = map[uint16]razerProduct{
 	0x0015: {"NAGA", razerMouse, 0x00, 600, []razerRead{
 		{0x00, 0x81, 0xff, 0x02, 0x00, 0x00},

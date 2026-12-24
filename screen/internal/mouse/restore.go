@@ -11,22 +11,13 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 )
 
-// Restored is what a restore of the mouse defaults did.
 type Restored struct {
-	Written          []uint16 // the sectors written
-	Skipped          []uint16 // saved sectors whose own check value does not match
-	DirectoryDiffers bool     // the mouse's list of profiles is not the saved one; it is left alone
-	Reading          Reading  // the mouse after the work; not Found when it was not read
+	Written          []uint16
+	Skipped          []uint16
+	DirectoryDiffers bool
+	Reading          Reading
 }
 
-// RestoreDefaults writes the mouse defaults back: every saved profile
-// sector that differs from what the mouse holds, lowest first, each read
-// back. The directory is never written. A sector whose check value is bad
-// in the mouse is written like any other, which is the way out of a
-// profile that cannot be read; a saved sector whose own check value is bad
-// is skipped. A read back that differs is written once more and read back,
-// and the restore stops with ErrReadBack. At the end the mouse loads its
-// current profile again: the select, then the reload.
 func (o *Owner) RestoreDefaults() (Restored, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -87,8 +78,6 @@ func (o *Owner) restore() (Restored, error) {
 		}
 		held, err := d.ReadSector(n, g703.SectorSize)
 		if err != nil {
-			// Whether the mouse is gone is told by reading it again,
-			// below.
 			readErr = err
 			rerr = fmt.Errorf("mouse: %w", err)
 			break
@@ -107,7 +96,6 @@ func (o *Owner) restore() (Restored, error) {
 		res.Written = append(res.Written, n)
 	}
 
-	// The mouse loads its profile again.
 	sel := current
 	if sel == 0 {
 		sel = shown(entries, 0)
@@ -118,8 +106,6 @@ func (o *Owner) restore() (Restored, error) {
 			rerr = fmt.Errorf("%w: the mouse defaults were written, but the mouse did not load its profile: %w", ErrNotLoaded, err)
 		}
 		if err == nil {
-			// After the select, also when nothing was written. The mode
-			// was read as onboard above.
 			o.reload(d)
 		}
 	}

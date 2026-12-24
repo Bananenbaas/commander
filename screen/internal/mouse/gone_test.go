@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 
@@ -18,9 +19,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/mouse/mousetest"
 )
 
-// pulled is a connection to the fake mouse whose receiver is pulled out at
-// the first report pull says yes to: that write and every one after it
-// fails with device.ErrDisconnected, as the device package reports it.
 type pulled struct {
 	*hidpp.Fake
 	pull func(req []byte) bool
@@ -42,29 +40,21 @@ func (p *pulled) Write(req []byte) error {
 	return p.Fake.Write(req)
 }
 
-// pullWhen makes o open fm on connections that are pulled out at the first
-// report pull says yes to.
 func pullWhen(o *mouse.Owner, fm *hidpp.FakeMouse, pull func(req []byte) bool) {
 	o.Open = func() (*hidpp.Device, error) {
 		return hidpp.New(&pulled{Fake: fm.Transport(), pull: pull}, hidpp.MouseIndex), nil
 	}
 }
 
-// readOf reports whether req reads the sector of the onboard profiles at
-// index onboard.
 func readOf(req []byte, onboard byte, sector uint16) bool {
 	return req[2] == onboard && req[3]>>4 == fnRead && uint16(req[4])<<8|uint16(req[5]) == sector
 }
 
-// twoProfiles gives fm a second enabled profile, sector 0002, which a first
-// save reads for the default settings.
 func twoProfiles(fm *hidpp.FakeMouse) {
 	fm.Sectors[0] = withSector(fm.Sectors[0], 4, 0x00, 0x02, 0x01, 0x00, 0xff, 0xff, 0xff, 0xff)
 	fm.Sectors[2] = bytes.Clone(fm.Sectors[1])
 }
 
-// TestReadWhenTheReceiverIsPulled: a receiver pulled out while the mouse is
-// read is a mouse that is not connected, not an error.
 func TestReadWhenTheReceiverIsPulled(t *testing.T) {
 	fm := measured(t)
 	o := mousetest.Owner(t, fm)
@@ -77,10 +67,6 @@ func TestReadWhenTheReceiverIsPulled(t *testing.T) {
 	allClosed(t, fm)
 }
 
-// TestSaveWhenTheMouseGoesWhileTheDefaultsAreRead: the first save reads
-// every enabled profile for the default settings. A mouse that stops
-// answering then, or whose receiver is pulled out, is not connected; nothing
-// is written and no default settings are saved.
 func TestSaveWhenTheMouseGoesWhileTheDefaultsAreRead(t *testing.T) {
 	for name, set := range map[string]func(o *mouse.Owner, fm *hidpp.FakeMouse, onboard byte){
 		"no answer": func(o *mouse.Owner, fm *hidpp.FakeMouse, onboard byte) {
@@ -116,10 +102,6 @@ func TestSaveWhenTheMouseGoesWhileTheDefaultsAreRead(t *testing.T) {
 	}
 }
 
-// TestSaveWhenADefaultsReadGoesUnanswered: a read of the default settings
-// without an answer, after which the mouse answers again, is not a mouse
-// that is gone: the save fails as it always did, with the mouse read again,
-// and nothing is written.
 func TestSaveWhenADefaultsReadGoesUnanswered(t *testing.T) {
 	fm := measured(t)
 	twoProfiles(fm)
@@ -127,8 +109,6 @@ func TestSaveWhenADefaultsReadGoesUnanswered(t *testing.T) {
 	e := readEdit(t, o)
 	e.Buttons[g703.ButtonBack] = scrollLock
 	onboard := onboardIndex(fm)
-	// Only the reads of sector 0002 go unanswered; reading the mouse again
-	// does not read it.
 	openWith(o, fm, func(req []byte) { fm.Silent = readOf(req, onboard, 2) })
 	out, err := o.Save(e)
 	if errors.Is(err, mouse.ErrNotFound) || !errors.Is(err, hidpp.ErrTimeout) {
@@ -146,9 +126,6 @@ func TestSaveWhenADefaultsReadGoesUnanswered(t *testing.T) {
 	allClosed(t, fm)
 }
 
-// TestRestoreWhenASectorReadGoesUnanswered: a read during a restore without
-// an answer is a mouse that is not connected only when the mouse does not
-// answer again after it; a receiver pulled out always is.
 func TestRestoreWhenASectorReadGoesUnanswered(t *testing.T) {
 	for _, c := range []struct {
 		name     string
@@ -199,9 +176,6 @@ func TestRestoreWhenASectorReadGoesUnanswered(t *testing.T) {
 	}
 }
 
-// TestSaveWhenTheReceiverIsPulledDuringTheWrite: a receiver pulled out
-// while the sector is written, so that what it held before cannot be
-// written back either, is a mouse that is not connected.
 func TestSaveWhenTheReceiverIsPulledDuringTheWrite(t *testing.T) {
 	fm := measured(t)
 	o := mousetest.Owner(t, fm)
@@ -218,6 +192,30 @@ func TestSaveWhenTheReceiverIsPulledDuringTheWrite(t *testing.T) {
 	_, err := o.Save(e)
 	if !errors.Is(err, mouse.ErrNotFound) || !errors.Is(err, mouse.ErrReadBack) {
 		t.Fatalf("error %v, want ErrNotFound and ErrReadBack", err)
+	}
+	allClosed(t, fm)
+}
+
+func TestReadAsksNothingMoreOfAMouseThatStopped(t *testing.T) {
+	fm := measured(t)
+	o := mousetest.Owner(t, fm)
+	battery := byte(slices.Index(fm.Features, hidpp.FeatureBatteryVoltage) + 1)
+	after := 0
+	openWith(o, fm, func(req []byte) {
+		if fm.Silent {
+			after++
+		}
+		fm.Silent = fm.Silent || req[2] == battery
+	})
+	r, err := o.Read()
+	if err != nil || !r.Found || !r.Readable {
+		t.Fatalf("%+v, %v, want the profile as read", r, err)
+	}
+	if !fm.Silent || after != 0 {
+		t.Errorf("silent %v, %d requests after the one without an answer, want none", fm.Silent, after)
+	}
+	if r.Battery != -1 || r.DPI.Known() || r.Rates != nil {
+		t.Errorf("battery %d, DPI %+v, rates %v, want not known", r.Battery, r.DPI, r.Rates)
 	}
 	allClosed(t, fm)
 }

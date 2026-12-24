@@ -15,13 +15,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// These tests run the overlapped I/O of the Windows device on named pipes,
-// which stand in for the HID collections: the device holds one end, the
-// test plays the keyboard on the other.
-
 var pipeSeq atomic.Int32
 
-// keyboardEnd is the test's end of a pipe.
 type keyboardEnd struct {
 	h    windows.Handle
 	once sync.Once
@@ -31,8 +26,6 @@ func (k *keyboardEnd) close() {
 	k.once.Do(func() { windows.CloseHandle(k.h) })
 }
 
-// pipe returns the device's end of a new pipe, opened for overlapped I/O
-// like a HID collection, and the keyboard's end.
 func pipe(t *testing.T) (windows.Handle, *keyboardEnd) {
 	t.Helper()
 	name, err := windows.UTF16PtrFromString(fmt.Sprintf(`\\.\pipe\kb7screen-device-test-%d-%d`, os.Getpid(), pipeSeq.Add(1)))
@@ -50,7 +43,6 @@ func pipe(t *testing.T) (windows.Handle, *keyboardEnd) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The device's end is already open, so the pipe is normally connected.
 	ev, err := windows.CreateEvent(nil, 1, 0, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -70,7 +62,6 @@ func pipe(t *testing.T) (windows.Handle, *keyboardEnd) {
 	return dev, kb
 }
 
-// kbIO runs one overlapped operation on the keyboard's end and waits for it.
 func kbIO(t *testing.T, kb *keyboardEnd, start func(*windows.Overlapped) error) uint32 {
 	t.Helper()
 	ev, err := windows.CreateEvent(nil, 1, 0, nil)
@@ -163,7 +154,6 @@ func TestWinReadStreamTimeout(t *testing.T) {
 	if _, err := k.d.ReadStream(0); err != ErrTimeout {
 		t.Fatalf("ReadStream(0) on silence: %v, want ErrTimeout", err)
 	}
-	// The canceled reads are finished: the next one gets the next frame.
 	kbWrite(t, k.stream, report(65, 0x00, 0xa5, 0xf1))
 	got, err := k.d.ReadStream(time.Second)
 	if err != nil || got != frame(0xa5, 0xf1) {
@@ -178,7 +168,6 @@ func TestWinReadInput(t *testing.T) {
 	if err != nil || !bytes.Equal(r, report(12, 0x33, 0x01, 0x05, 0x05, 0x00, 0x00, 0x01, 0x01)) {
 		t.Fatalf("touch = % x, %v", r, err)
 	}
-	// Anything but a notification or touch report is dropped.
 	kbWrite(t, k.notify, report(8, 0x04, 0x00, 0x04))
 	kbWrite(t, k.notify, report(8, 0x03, 0x00, 0x01, 0x01))
 	r, err = k.d.ReadInput(time.Second)
@@ -253,10 +242,6 @@ func TestWinCloseInterrupts(t *testing.T) {
 	}
 }
 
-// A keyboard that goes away ends ReadInput and ReadStream with an error,
-// not with endless timeouts. A closed pipe fails with ERROR_BROKEN_PIPE,
-// which is not a HID removal code, so this checks the error path, and
-// TestWinGone the mapping onto ErrDisconnected.
 func TestWinDisconnect(t *testing.T) {
 	k := newTestKB(t)
 	k.touch.close()
@@ -273,14 +258,11 @@ func TestWinDisconnect(t *testing.T) {
 	}
 }
 
-// featureCalls replaces HidD_SetFeature or HidD_GetFeature: it records the
-// buffer of every call and fails the calls whose length is in fail, with
-// err (ERROR_INVALID_PARAMETER if nil).
 type featureCalls struct {
 	bufs  [][]byte
 	fail  map[int]bool
 	err   error
-	reply []byte // copied into the buffer of a successful call
+	reply []byte
 }
 
 func (f *featureCalls) call(_ windows.Handle, buf []byte) error {
@@ -298,7 +280,7 @@ func (f *featureCalls) call(_ windows.Handle, buf []byte) error {
 func TestWinGone(t *testing.T) {
 	for _, tc := range []struct {
 		err               error
-		transfer, feature bool // gone for a read or write, for a feature request
+		transfer, feature bool
 	}{
 		{windows.ERROR_DEVICE_NOT_CONNECTED, true, true},
 		{windows.ERROR_DEVICE_REMOVED, true, true},
@@ -343,9 +325,6 @@ func TestWinIoErr(t *testing.T) {
 	}
 }
 
-// A feature report Windows gave up on is passed on as it is, and NoAnswer
-// tells it apart from a refused one. This is the error the 2026-12-01 logs
-// show for a keyboard that stopped answering commands.
 func TestWinNoAnswer(t *testing.T) {
 	sem := fmt.Errorf("keyboard: selecting table: %w", ioErr("set feature report 0x05", windows.ERROR_SEM_TIMEOUT, false))
 	if errors.Is(sem, ErrTimeout) || !NoAnswer(sem) {
@@ -361,7 +340,6 @@ func TestWinNoAnswer(t *testing.T) {
 	}
 }
 
-// A keyboard that has gone away is reported as disconnected.
 func TestWinFeatureGone(t *testing.T) {
 	k := newTestKB(t)
 	set := &featureCalls{fail: map[int]bool{5: true}, err: windows.ERROR_DEVICE_NOT_CONNECTED}
@@ -390,8 +368,6 @@ func (f *featureCalls) lens() []int {
 	return n
 }
 
-// A feature report is written once, in a buffer of exactly its length; a
-// write that fails is not sent again.
 func TestWinSetFeature(t *testing.T) {
 	report := []byte{0x0e, 0x05, 0x01, 0x00, 0x00}
 	for _, tc := range []struct {
@@ -438,8 +414,6 @@ func TestWinSetFeatureFullLength(t *testing.T) {
 	}
 }
 
-// A feature report is read into a buffer of exactly the asked length; a
-// refused read is tried once more with 64 bytes.
 func TestWinGetFeature(t *testing.T) {
 	reply := report(1044, 0x05, 0x01, 0xba, 0x00, 0x99)
 	for _, tc := range []struct {

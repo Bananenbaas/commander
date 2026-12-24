@@ -11,12 +11,35 @@ import (
 	"testing"
 )
 
+func TestTheBytesOfTheCommands(t *testing.T) {
+	zeros := func(start []byte, length int) []byte { return append(start, make([]byte, length-len(start))...) }
+	for name, c := range map[string]struct{ got, want []byte }{
+		"brightness 30":  {BrightnessReport(30), zeros([]byte{0x03, 0x08, 0x1e}, 32)},
+		"brightness 100": {BrightnessReport(100), zeros([]byte{0x03, 0x08, 0x64}, 32)},
+		"logo":           {LogoReport(), zeros([]byte{0x03, 0x02}, 32)},
+	} {
+		if !bytes.Equal(c.got, c.want) {
+			t.Errorf("%s: % x, want % x", name, c.got, c.want)
+		}
+	}
+	picture := bytes.Repeat([]byte{0xab}, 1678)
+	got := KeyImageReports(31, picture)
+	want := [][]byte{
+		append([]byte{0x02, 0x07, 0x1f, 0x00, 0xf8, 0x03, 0x00, 0x00}, picture[:1016]...),
+		zeros(append([]byte{0x02, 0x07, 0x1f, 0x01, 0x96, 0x02, 0x01, 0x00}, picture[1016:]...), 1024),
+	}
+	if !slices.EqualFunc(got, want, bytes.Equal) {
+		t.Errorf("the reports of a picture of 1678 bytes are not as Elgato describes them: %d reports", len(got))
+	}
+	if whole := KeyImageReports(0, picture[:1016]); len(whole) != 1 || whole[0][3] != 0x01 {
+		t.Errorf("a picture that fits one report took %d, or its report is not marked as the last", len(whole))
+	}
+}
+
 func TestPressedKeys(t *testing.T) {
 	if keys, ok := PressedKeys(append([]byte{0x01, 0x00, 0x20, 0x00, 0x01}, append(make([]byte, 30), 0x01, 0x00)...)); !ok || !slices.Equal(keys, []int{0, 31}) {
 		t.Errorf("keys %v, %v", keys, ok)
 	}
-	// A report that says it has fewer keys, or is shorter, is read no
-	// further than it goes.
 	if keys, ok := PressedKeys([]byte{0x01, 0x00, 0x02, 0x00, 0x00, 0x01, 0x01}); !ok || !slices.Equal(keys, []int{1}) {
 		t.Errorf("keys %v, %v", keys, ok)
 	}
@@ -30,8 +53,6 @@ func TestPressedKeys(t *testing.T) {
 	}
 }
 
-// near reports whether a pixel is close to a color: a JPEG does not keep
-// the exact values.
 func near(got color.Color, want color.RGBA) bool {
 	r, g, b, _ := got.RGBA()
 	d := func(a uint32, b uint8) int {
@@ -41,8 +62,6 @@ func near(got color.Color, want color.RGBA) bool {
 	return d(r, want.R) < 60 && d(g, want.G) < 60 && d(b, want.B) < 60
 }
 
-// The pictures as uploaded are JPEGs of 96 by 96 pixels that show the
-// drawn picture turned half a turn.
 func TestKeyPictures(t *testing.T) {
 	one, thirtyTwo, err := KeyPictures()
 	if err != nil {
@@ -52,12 +71,9 @@ func TestKeyPictures(t *testing.T) {
 		name    string
 		jpeg    []byte
 		field   color.RGBA
-		white   []image.Point // in the upright picture
+		white   []image.Point
 		colored []image.Point
 	}{
-		// The 1 has its flag on the left of the stem and its foot at the
-		// bottom; the 3 of 32 is open on the left and the 2 has its foot
-		// at the bottom.
 		{"1", one, fieldRed,
 			[]image.Point{{48, 24}, {40, 32}, {48, 48}, {40, 72}, {56, 72}},
 			[]image.Point{{2, 2}, {93, 93}, {56, 32}, {32, 72}, {64, 72}, {40, 48}}},
@@ -76,8 +92,6 @@ func TestKeyPictures(t *testing.T) {
 		if img.Bounds() != image.Rect(0, 0, 96, 96) {
 			t.Errorf("%s: %v, want 96 x 96", c.name, img.Bounds())
 		}
-		// A point of the upright picture is at the opposite place in the
-		// uploaded one.
 		at := func(p image.Point) color.Color { return img.At(95-p.X, 95-p.Y) }
 		for _, p := range c.white {
 			if !near(at(p), digitWhite) {
@@ -92,7 +106,6 @@ func TestKeyPictures(t *testing.T) {
 	}
 }
 
-// A picture that is mirrored or turned does not look like the upright one.
 func TestPicturesTellUpright(t *testing.T) {
 	for _, number := range []string{"1", "32"} {
 		img := drawKey(fieldRed, number)

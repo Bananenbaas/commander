@@ -24,7 +24,6 @@ func TestPing(t *testing.T) {
 		t.Fatalf("written % x", w)
 	}
 
-	// An answer that does not carry the ping byte back is not a ping answer.
 	f := &Fake{Answer: func(req []byte) [][]byte {
 		return [][]byte{long(0x11, 0x01, 0x00, 0x1a, 0x04, 0x02, 0x00)}
 	}}

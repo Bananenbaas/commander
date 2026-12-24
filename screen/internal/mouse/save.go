@@ -14,36 +14,26 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 )
 
-// Edit is what the user wants a profile sector to hold, with the bytes
-// the edit started from.
 type Edit struct {
 	Sector      uint16
-	Base        []byte // what the edit started from
+	Base        []byte
 	RateMillis  byte
 	DPI         [g703.DPISteps]uint16
 	DefaultStep int
 	Buttons     [g703.Buttons]g703.Binding
-	// Lighting is the logo and the scroll wheel in use; nil keeps them as
-	// read.
-	Lighting *[g703.LEDZones]g703.LED
-	// Still is the lighting while the mouse lies still; nil keeps the
-	// setting as read, so Dimmed follows a changed lighting in use.
-	Still *g703.Still
-	// Idle is the two idle times; nil keeps them as read.
-	Idle *g703.Idle
+	Lighting    *[g703.LEDZones]g703.LED
+	Still       *g703.Still
+	Idle        *g703.Idle
 }
 
-// Outcome is what a save did.
 type Outcome struct {
-	Written       bool    // false when the edit changes nothing
-	DefaultsSaved bool    // the mouse defaults were saved by this call
-	Reading       Reading // the mouse after the work; not Found when it was not read
+	Written       bool
+	DefaultsSaved bool
+	Reading       Reading
 }
 
-// errDiffers is a read back that is not what was written.
 var errDiffers = errors.New("the read back differs")
 
-// writeChecked writes data whole into sector and reads it back.
 func writeChecked(d *hidpp.Device, sector uint16, data []byte) (err error) {
 	start := time.Now()
 	defer func() {
@@ -73,14 +63,6 @@ func writeChecked(d *hidpp.Device, sector uint16, data []byte) (err error) {
 	return nil
 }
 
-// Save writes the edit into the mouse. Every refusal comes before the
-// first write request: the mouse not found, G HUB in charge, a sector that
-// is not what the edit started from, a bad check value, Left or Right
-// click changed, a value the mouse does not offer, lighting the mouse
-// cannot hold, an idle time that was never tried, the mouse defaults that
-// could not be saved. The first save of a folder saves the mouse defaults
-// before it writes. The sector is read back; when it differs, what it held
-// before is written back once and the error wraps ErrReadBack.
 func (o *Owner) Save(e Edit) (Outcome, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -158,8 +140,6 @@ func (o *Owner) save(e Edit) (Outcome, error) {
 			return refuse(err)
 		}
 	}
-	// A changed DPI step or report rate must be one the mouse offers, read
-	// from the mouse here: what the page sent is not trusted.
 	if e.DPI != p.DPI() {
 		choices, err := dpiChoices(d)
 		if gone(err) {
@@ -224,15 +204,10 @@ func (o *Owner) save(e Edit) (Outcome, error) {
 				fmt.Errorf("%w: sector %04x was written and read back, but the mouse did not load it: %w", ErrNotLoaded, e.Sector, err)
 		}
 		o.logf("mouse: sector %04x written and read back", e.Sector)
-		// After every write and select, also of a save that leaves the
-		// lighting as it was: they put entries 0 and 1 on each other's
-		// lamps. The mode was read as onboard above.
 		o.reload(d)
 		return Outcome{Written: true, DefaultsSaved: saved, Reading: o.fresh(c, ghub)}, nil
 	}
 
-	// What the mouse held before is written back, once. Once it is back
-	// and selected, the mouse loads its profile again too.
 	rerr := writeChecked(d, e.Sector, e.Base)
 	serr := d.SetCurrentProfile(e.Sector)
 	if rerr == nil && serr == nil {
@@ -240,8 +215,6 @@ func (o *Owner) save(e Edit) (Outcome, error) {
 	}
 	out := Outcome{DefaultsSaved: saved, Reading: o.fresh(c, ghub)}
 	if rerr != nil {
-		// When the receiver was pulled out, or the mouse stopped answering
-		// and is not found again, it is not connected.
 		return out, fmt.Errorf("%w (%v), and writing back what it held before failed too: %w", ErrReadBack, werr, missing(rerr, out.Reading.Found))
 	}
 	o.logf("mouse: sector %04x: the read back differs; what it held before was written back", e.Sector)
@@ -251,8 +224,6 @@ func (o *Owner) save(e Edit) (Outcome, error) {
 	return out, fmt.Errorf("%w (%v); what it held before was written back", ErrReadBack, werr)
 }
 
-// saveDefaults saves the directory and every enabled profile sector as
-// the mouse defaults: sector as given, the others read from the mouse.
 func (o *Owner) saveDefaults(d *hidpp.Device, directory []byte, entries []g703.Entry, sector uint16, data []byte, source string, taken time.Time) error {
 	s := Snapshot{Directory: directory, Sectors: map[uint16][]byte{sector: bytes.Clone(data)}}
 	for _, en := range entries {
@@ -261,8 +232,6 @@ func (o *Owner) saveDefaults(d *hidpp.Device, directory []byte, entries []g703.E
 		}
 		b, err := d.ReadSector(en.Sector, g703.SectorSize)
 		if err != nil {
-			// Whether the mouse is gone is told by reading it again
-			// (missing).
 			return err
 		}
 		s.Sectors[en.Sector] = b

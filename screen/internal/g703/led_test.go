@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// The LED entries of our G703 as read on 2026-11-30: a color cycle of 8000 ms,
-// intensity 100 in entries 0 and 1 and 50 in entries 2 and 3.
 var (
 	measuredLED     = [LEDSize]byte{0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1f, 0x40, 0x64, 0x00, 0x00}
 	measuredWakeLED = [LEDSize]byte{0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1f, 0x40, 0x32, 0x00, 0x00}
@@ -37,17 +35,14 @@ func TestLEDBytes(t *testing.T) {
 		l    LED
 		want [LEDSize]byte
 	}{
-		"off":   {LED{Mode: LEDOff}, [LEDSize]byte{}},
-		"fixed": {LED{Mode: LEDFixed, R: 0xff, G: 0x80, B: 0x01}, [LEDSize]byte{0x01, 0xff, 0x80, 0x01}},
-		"cycle": {LED{Mode: LEDCycle, PeriodMs: 20000, Intensity: 1}, [LEDSize]byte{0x03, 0, 0, 0, 0, 0, 0x4e, 0x20, 0x01}},
-		// The fields of another mode are not written.
+		"off":                     {LED{Mode: LEDOff}, [LEDSize]byte{}},
+		"fixed":                   {LED{Mode: LEDFixed, R: 0xff, G: 0x80, B: 0x01}, [LEDSize]byte{0x01, 0xff, 0x80, 0x01}},
+		"cycle":                   {LED{Mode: LEDCycle, PeriodMs: 20000, Intensity: 1}, [LEDSize]byte{0x03, 0, 0, 0, 0, 0, 0x4e, 0x20, 0x01}},
 		"fixed with cycle fields": {LED{Mode: LEDFixed, R: 1, PeriodMs: 8000, Intensity: 50}, [LEDSize]byte{0x01, 0x01}},
-		"cycle with a color":     {LED{Mode: LEDCycle, R: 9, G: 9, B: 9, PeriodMs: 1000, Intensity: 100}, [LEDSize]byte{0x03, 0, 0, 0, 0, 0, 0x03, 0xe8, 0x64}},
-		// The breathing written and seen working on our G703 on
-		// 2026-12-02: blue, 4000 ms, waveform 00, 100.
-		"breathing":             {LED{Mode: LEDBreathing, B: 0xff, PeriodMs: 4000, Intensity: 100}, [LEDSize]byte{0x0a, 0x00, 0x00, 0xff, 0x0f, 0xa0, 0x00, 0x64, 0x00, 0x00, 0x00}},
-		"breathing at 1 %":      {LED{Mode: LEDBreathing, R: 0x12, G: 0x34, B: 0x56, PeriodMs: 10000, Intensity: 1}, [LEDSize]byte{0x0a, 0x12, 0x34, 0x56, 0x27, 0x10, 0x00, 0x01}},
-		"breathing, a waveform": {LED{Mode: LEDBreathing, R: 1, PeriodMs: 1000, Intensity: 50, Waveform: 2}, [LEDSize]byte{0x0a, 0x01, 0, 0, 0x03, 0xe8, 0x02, 0x32}},
+		"cycle with a color":      {LED{Mode: LEDCycle, R: 9, G: 9, B: 9, PeriodMs: 1000, Intensity: 100}, [LEDSize]byte{0x03, 0, 0, 0, 0, 0, 0x03, 0xe8, 0x64}},
+		"breathing":               {LED{Mode: LEDBreathing, B: 0xff, PeriodMs: 4000, Intensity: 100}, [LEDSize]byte{0x0a, 0x00, 0x00, 0xff, 0x0f, 0xa0, 0x00, 0x64, 0x00, 0x00, 0x00}},
+		"breathing at 1 %":        {LED{Mode: LEDBreathing, R: 0x12, G: 0x34, B: 0x56, PeriodMs: 10000, Intensity: 1}, [LEDSize]byte{0x0a, 0x12, 0x34, 0x56, 0x27, 0x10, 0x00, 0x01}},
+		"breathing, a waveform":   {LED{Mode: LEDBreathing, R: 1, PeriodMs: 1000, Intensity: 50, Waveform: 2}, [LEDSize]byte{0x0a, 0x01, 0, 0, 0x03, 0xe8, 0x02, 0x32}},
 	} {
 		got, err := c.l.Bytes()
 		if err != nil || got != c.want {
@@ -72,7 +67,6 @@ func TestLEDBytes(t *testing.T) {
 	}
 }
 
-// An entry as read keeps its bytes, also bytes its mode does not use.
 func TestLEDKeepsWhatItWasReadWith(t *testing.T) {
 	raw := [LEDSize]byte{0x01, 0x10, 0x20, 0x30, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x01, 0x02}
 	l := ParseLED(raw)
@@ -85,9 +79,6 @@ func TestLEDKeepsWhatItWasReadWith(t *testing.T) {
 		t.Errorf("changed: % x, %v; want % x", got, err, want)
 	}
 
-	// A breathing with waveform 01 and a byte after its fields keeps both
-	// as read; changed, it keeps the waveform it holds and the bytes it
-	// does not use are 00.
 	breathing := [LEDSize]byte{0x0a, 0xff, 0x00, 0x00, 0x0f, 0xa0, 0x01, 0x64, 0x00, 0x00, 0x07}
 	b := ParseLED(breathing)
 	if !b.Known() || b.R != 0xff || b.G != 0 || b.B != 0 || b.PeriodMs != 4000 || b.Waveform != 1 || b.Intensity != 100 {
@@ -101,9 +92,8 @@ func TestLEDKeepsWhatItWasReadWith(t *testing.T) {
 	if want := [LEDSize]byte{0x0a, 0xff, 0x00, 0x00, 0x07, 0xd0, 0x01, 0x64}; err != nil || got != want {
 		t.Errorf("breathing changed: % x, %v; want % x", got, err, want)
 	}
-	// The other fields of a breathing make it light otherwise.
 	for name, f := range map[string]func(*LED){
-		"color":    func(l *LED) { l.G = 1 },
+		"color":     func(l *LED) { l.G = 1 },
 		"period":    func(l *LED) { l.PeriodMs = 4001 },
 		"intensity": func(l *LED) { l.Intensity = 99 },
 		"waveform":  func(l *LED) { l.Waveform = 0 },
@@ -114,7 +104,6 @@ func TestLEDKeepsWhatItWasReadWith(t *testing.T) {
 			t.Errorf("a breathing with another %s is the same", name)
 		}
 	}
-	// An intensity of 0 as read is kept: the page shows it as 100.
 	zero := measuredLED
 	zero[8] = 0
 	if got, err := ParseLED(zero).Bytes(); err != nil || got != zero {
@@ -122,8 +111,6 @@ func TestLEDKeepsWhatItWasReadWith(t *testing.T) {
 	}
 }
 
-// withLEDs is the measured profile with the four LED entries given, the
-// check value made right.
 func withLEDs(t *testing.T, entries ...[LEDSize]byte) *Profile {
 	t.Helper()
 	s := load(t, "sector-0001.bin")
@@ -149,16 +136,15 @@ func TestDim(t *testing.T) {
 		"a cycle at intensity 0":  {LED{Mode: LEDCycle, PeriodMs: 8000}, 30, LED{Mode: LEDCycle, PeriodMs: 8000, Intensity: 30}},
 		"a cycle at least 1":      {LED{Mode: LEDCycle, PeriodMs: 1000, Intensity: 10}, 1, LED{Mode: LEDCycle, PeriodMs: 1000, Intensity: 1}},
 		"a breathing":             {LED{Mode: LEDBreathing, R: 0xff, B: 0x10, PeriodMs: 4000, Waveform: 2, Intensity: 80}, 25, LED{Mode: LEDBreathing, R: 0xff, B: 0x10, PeriodMs: 4000, Waveform: 2, Intensity: 20}},
-		"one color":              {LED{Mode: LEDFixed, R: 0xff, G: 0x80, B: 0x01}, 50, LED{Mode: LEDFixed, R: 0x80, G: 0x40, B: 0x01}},
+		"one color":               {LED{Mode: LEDFixed, R: 0xff, G: 0x80, B: 0x01}, 50, LED{Mode: LEDFixed, R: 0x80, G: 0x40, B: 0x01}},
 		"off":                     {LED{Mode: LEDOff}, 50, LED{Mode: LEDOff}},
-		"one color at 100":       {LED{Mode: LEDFixed, R: 0xff}, 100, LED{Mode: LEDFixed, R: 0xff}},
+		"one color at 100":        {LED{Mode: LEDFixed, R: 0xff}, 100, LED{Mode: LEDFixed, R: 0xff}},
 		"a breathing at 100 kept": {LED{Mode: LEDBreathing, G: 1, PeriodMs: 1000, Intensity: 0}, 100, LED{Mode: LEDBreathing, G: 1, PeriodMs: 1000, Intensity: 0}},
 	} {
 		if got := Dim(c.l, c.brightness); !got.Same(c.want) {
 			t.Errorf("%s: %+v, want %+v", name, got, c.want)
 		}
 	}
-	// A mode not known stays as it is.
 	other := ParseLED([LEDSize]byte{0x05, 0x01, 0x02})
 	if got := Dim(other, 10); !got.Same(other) {
 		t.Errorf("a mode not known: %+v", got)
@@ -175,21 +161,19 @@ func TestStillAsRead(t *testing.T) {
 	blue := [LEDSize]byte{0x0a, 0x00, 0x00, 0xff, 0x0f, 0xa0, 0x00, 0x64}
 	blue37 := [LEDSize]byte{0x0a, 0x00, 0x00, 0xff, 0x0f, 0xa0, 0x00, 0x25}
 	for name, c := range map[string]struct {
-		entries    [4][LEDSize]byte // wheel, logo, wheel still, logo still
+		entries    [4][LEDSize]byte
 		kind       int
 		brightness int
 	}{
-		// What our G703 came with: a color cycle at 50 under one at 100.
-		"factory": {[4][LEDSize]byte{cycle100, cycle100, cycle50, cycle50}, StillDimmed, 50},
-		// What Commander wrote before this setting: copies.
+		"factory":                    {[4][LEDSize]byte{cycle100, cycle100, cycle50, cycle50}, StillDimmed, 50},
 		"copies":                     {[4][LEDSize]byte{red, cycle100, red, cycle100}, StillDimmed, 100},
 		"copies of a mode not known": {[4][LEDSize]byte{other, red, other, red}, StillDimmed, 100},
-		"one color at half":         {[4][LEDSize]byte{red, cycle100, redHalf, cycle50}, StillDimmed, 50},
+		"one color at half":          {[4][LEDSize]byte{red, cycle100, redHalf, cycle50}, StillDimmed, 50},
 		"a breathing at 37":          {[4][LEDSize]byte{off, blue, off, blue37}, StillDimmed, 37},
 		"both off":                   {[4][LEDSize]byte{red, cycle100, off, off}, StillOff, StillBrightness},
 		"all off":                    {[4][LEDSize]byte{off, off, off, off}, StillOff, StillBrightness},
 		"two brightnesses":           {[4][LEDSize]byte{red, cycle100, redHalf, blue}, StillOwn, StillBrightness},
-		"another color":             {[4][LEDSize]byte{red, cycle100, blue, cycle100}, StillOwn, StillBrightness},
+		"another color":              {[4][LEDSize]byte{red, cycle100, blue, cycle100}, StillOwn, StillBrightness},
 		"one off, one copied":        {[4][LEDSize]byte{red, cycle100, off, cycle100}, StillOwn, StillBrightness},
 		"brighter than in use":       {[4][LEDSize]byte{cycle50, cycle50, cycle100, cycle100}, StillOwn, StillBrightness},
 	} {
@@ -198,30 +182,25 @@ func TestStillAsRead(t *testing.T) {
 		if s.Kind != c.kind || s.Brightness != c.brightness {
 			t.Errorf("%s: kind %d at %d, want %d at %d", name, s.Kind, s.Brightness, c.kind, c.brightness)
 		}
-		// The zones are the entries as read, the logo first.
 		if !s.Zones[ZoneWheel].Same(ParseLED(c.entries[2])) || !s.Zones[ZoneLogo].Same(ParseLED(c.entries[3])) {
 			t.Errorf("%s: zones %+v", name, s.Zones)
 		}
 	}
 }
 
-// Brightnesses that round to the same bytes: the middle of them.
 func TestStillDimmedRounded(t *testing.T) {
 	cycle30 := [LEDSize]byte{0x03, 0, 0, 0, 0, 0, 0x1f, 0x40, 30}
 	cycle15 := [LEDSize]byte{0x03, 0, 0, 0, 0, 0, 0x1f, 0x40, 15}
 	p := withLEDs(t, cycle30, cycle30, cycle15, cycle15)
-	// 30 at 49, 50 and 51 % is 15.
 	if s := p.Still(); s.Kind != StillDimmed || s.Brightness != 50 {
 		t.Errorf("%+v", s)
 	}
 	cycle10 := [LEDSize]byte{0x03, 0, 0, 0, 0, 0, 0x1f, 0x40, 10}
 	cycle3 := [LEDSize]byte{0x03, 0, 0, 0, 0, 0, 0x1f, 0x40, 3}
 	p = withLEDs(t, cycle10, cycle10, cycle3, cycle3)
-	// 10 at 25 to 34 % is 3.
 	if s := p.Still(); s.Kind != StillDimmed || s.Brightness != 29 {
 		t.Errorf("%+v", s)
 	}
-	// Saved again as read, the bytes stay.
 	before := p.Bytes()
 	if err := p.SetLighting(p.Zone(ZoneLogo), p.Zone(ZoneWheel), p.Still()); err != nil {
 		t.Fatal(err)
@@ -231,8 +210,6 @@ func TestStillDimmedRounded(t *testing.T) {
 	}
 }
 
-// The lighting and the setting as read keep all four entries byte for
-// byte, also bytes their modes do not use.
 func TestSetLightingAsReadChangesNothing(t *testing.T) {
 	stray := [LEDSize]byte{0x01, 0x10, 0x20, 0x30, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x01, 0x02}
 	offStray := [LEDSize]byte{0x00, 0x00, 0x07}
@@ -251,7 +228,6 @@ func TestSetLightingAsReadChangesNothing(t *testing.T) {
 			t.Errorf("%s: offsets %v changed", name, d)
 		}
 	}
-	// The same lighting made anew, and Dimmed at 50 made anew.
 	p := measured(t)
 	cycle := LED{Mode: LEDCycle, PeriodMs: 8000, Intensity: 100}
 	if err := p.SetLighting(cycle, cycle, Still{Kind: StillDimmed, Brightness: 50}); err != nil {
@@ -279,8 +255,6 @@ func TestSetLightingWritesOnlyTheLEDs(t *testing.T) {
 	if Check(got) != nil {
 		t.Error("the check value does not match")
 	}
-	// The scroll wheel is entry 0, the logo entry 1, and 2 and 3 are
-	// theirs at half the brightness.
 	wantRed := []byte{0x01, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0}
 	wantCycle := []byte{0x03, 0, 0, 0, 0, 0, 0x0f, 0xa0, 0x50, 0, 0}
 	wantRedHalf := []byte{0x01, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0}
@@ -339,8 +313,6 @@ func TestSetLightingStillOwnAndOff(t *testing.T) {
 	}
 }
 
-// The setting as read with the lighting in use changed: Dimmed follows the
-// new lighting, Own and Off stay as they are.
 func TestSetLightingStillAsReadFollows(t *testing.T) {
 	red := LED{Mode: LEDFixed, R: 0xff}
 	p := measured(t)
@@ -368,8 +340,6 @@ func TestSetLightingKeepsAModeNotKnownOnlyAsRead(t *testing.T) {
 	other := [LEDSize]byte{0x05, 0x00, 0x80, 0xff, 0x0f, 0xa0, 0x01, 0x64, 0x00, 0x00, 0x00}
 	p := withLEDs(t, other, measuredLED, other, measuredLED)
 	wheel := p.Zone(ZoneWheel)
-	// The logo changed, the scroll wheel's mode kept byte for byte, and
-	// Dimmed keeps it as it is while still.
 	if err := p.SetLighting(LED{Mode: LEDFixed, B: 0xff}, wheel, Still{Kind: StillDimmed, Brightness: 50}); err != nil {
 		t.Fatal(err)
 	}
@@ -377,8 +347,6 @@ func TestSetLightingKeepsAModeNotKnownOnlyAsRead(t *testing.T) {
 	if !bytes.Equal(got[208:219], other[:]) || !bytes.Equal(got[230:241], other[:]) {
 		t.Errorf("scroll wheel % x, still % x", got[208:219], got[230:241])
 	}
-	// The scroll wheel's mode given to the logo is refused, and
-	// nothing changes.
 	before := p.Bytes()
 	if err := p.SetLighting(wheel, wheel, p.Still()); !errors.Is(err, ErrLED) {
 		t.Errorf("the mode on the logo: %v, want ErrLED", err)
@@ -402,7 +370,6 @@ func TestSetLightingKeepsAModeNotKnownOnlyAsRead(t *testing.T) {
 	}
 }
 
-// A breathing is written on either zone, and dimmed while still.
 func TestSetLightingBreathing(t *testing.T) {
 	p := measured(t)
 	blue := LED{Mode: LEDBreathing, B: 0xff, PeriodMs: 4000, Intensity: 100}

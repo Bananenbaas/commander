@@ -9,9 +9,6 @@ import (
 	"time"
 )
 
-// These tests run the two collections of a Pair on named pipes: the test
-// plays the device.
-
 func newTestPair(t *testing.T) (*Pair, *keyboardEnd, *keyboardEnd) {
 	t.Helper()
 	cDev, cmd := pipe(t)
@@ -24,12 +21,9 @@ func newTestPair(t *testing.T) (*Pair, *keyboardEnd, *keyboardEnd) {
 	return p, cmd, data
 }
 
-// TestPairWriteDoesNotWaitForTheRead is the reason for Pair: a read is kept
-// outstanding on the command collection all the time, and a write on the
-// same collection must still go out at once.
 func TestPairWriteDoesNotWaitForTheRead(t *testing.T) {
 	p, cmd, data := newTestPair(t)
-	time.Sleep(20 * time.Millisecond) // the reader's read is outstanding
+	time.Sleep(20 * time.Millisecond)
 	done := make(chan error, 1)
 	want := report(65, 0x00, 0x11, 0x80, 0x00, 0x00, 0x01)
 	go func() { done <- p.WriteCommand(want) }()
@@ -51,7 +45,6 @@ func TestPairWriteDoesNotWaitForTheRead(t *testing.T) {
 	if got := kbRead(t, data, 2048); !bytes.Equal(got, block) {
 		t.Fatalf("device got %d data bytes, want the block", len(got))
 	}
-	// The answer comes in on the read that was outstanding all along.
 	kbWrite(t, cmd, want)
 	got, err := p.Read(time.Second)
 	if err != nil || !bytes.Equal(got, want) {

@@ -83,7 +83,6 @@ func TestFakeMouseSetsTheMode(t *testing.T) {
 	if _, err := d.Request(ix, 1, ModeOnboard); err != nil || m.Mode != ModeOnboard {
 		t.Fatalf("mode %d, %v", m.Mode, err)
 	}
-	// A mode that does not exist is refused and not recorded.
 	_, err = d.Request(ix, 1, 0x03)
 	var e *Error
 	if !errors.As(err, &e) || e.Code != 2 || m.Mode != ModeOnboard {

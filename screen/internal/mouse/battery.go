@@ -9,18 +9,11 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/g703"
 )
 
-// Battery is the mouse's battery as read for the notification area.
 type Battery struct {
-	Percent  int  // -1: not known
-	Charging bool // the battery charges
+	Percent  int
+	Charging bool
 }
 
-// Battery reads only the battery: it opens the mouse, makes sure it is the
-// supported one (as every piece of work does), asks for the voltage and
-// closes it. While G HUB runs, or when that cannot be known, nothing is
-// opened and ErrGHub is returned; ErrNotFound (wrapped) when the mouse is
-// not there. While the battery charges the level is the voltage's estimate.
-// It waits for any other work on the mouse to end first.
 func (o *Owner) Battery() (Battery, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()

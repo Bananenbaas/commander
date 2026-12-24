@@ -7,12 +7,8 @@ import (
 	"fmt"
 )
 
-// pingByte is sent with the protocol version request and comes back in its
-// answer.
 const pingByte = 0xaa
 
-// Ping asks for the protocol version (root function 1). An answer means the
-// device is there and speaks HID++ 2.0 or later.
 func (d *Device) Ping() (major, minor byte, err error) {
 	r, err := d.Request(0x00, 1, 0x00, 0x00, pingByte)
 	if err != nil {
@@ -24,12 +20,9 @@ func (d *Device) Ping() (major, minor byte, err error) {
 	return r[0], r[1], nil
 }
 
-// Feature returns the index of a feature by its id (root function 0). The
-// answer, also that the feature is missing (ErrNoFeature), is kept for the
-// life of d.
 func (d *Device) Feature(id uint16) (index byte, err error) {
 	if id == 0x0000 {
-		return 0, nil // root is always at index 0
+		return 0, nil
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -48,15 +41,12 @@ func (d *Device) Feature(id uint16) (index byte, err error) {
 	return ix, nil
 }
 
-// FeatureInfo is one entry of the device's feature list.
 type FeatureInfo struct {
 	Index byte
 	ID    uint16
 	Type  byte
 }
 
-// Features lists every feature of the device (feature set functions 0 and
-// 1), index 1 first.
 func (d *Device) Features() ([]FeatureInfo, error) {
 	ix, err := d.Feature(FeatureSet)
 	if err != nil {
@@ -78,7 +68,6 @@ func (d *Device) Features() ([]FeatureInfo, error) {
 	return out, nil
 }
 
-// Name returns the device's name (0005 functions 0 and 1).
 func (d *Device) Name() (string, error) {
 	ix, err := d.Feature(FeatureName)
 	if err != nil {

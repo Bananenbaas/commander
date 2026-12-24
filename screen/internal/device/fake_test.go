@@ -151,7 +151,7 @@ func TestFakeEcho(t *testing.T) {
 
 func TestFakeEchoAfterScripted(t *testing.T) {
 	f := Fake{Echo: true}
-	f.QueueStream(frame(0xa5, 0x42)) // a wrong echo, read first
+	f.QueueStream(frame(0xa5, 0x42))
 	f.WriteStream(frame(0xa5, 0x41))
 	for _, want := range []byte{0x42, 0x41} {
 		got, err := f.ReadStream(0)
@@ -161,8 +161,6 @@ func TestFakeEchoAfterScripted(t *testing.T) {
 	}
 }
 
-// The echoing Fake answers a whole picture upload exactly as the frames
-// from proto expect.
 func TestFakeEchoMatchesUpload(t *testing.T) {
 	frames, err := proto.UploadFrames(1, make([]byte, proto.PictureSize))
 	if err != nil {
@@ -222,7 +220,6 @@ func TestFakeFailAt(t *testing.T) {
 		t.Fatalf("failed call recorded as %+v", c)
 	}
 
-	// A failed read leaves the queue alone.
 	if _, err := f.ReadStream(0); err != boom {
 		t.Fatalf("first ReadStream: %v, want boom", err)
 	}

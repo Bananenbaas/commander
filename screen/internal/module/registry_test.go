@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -15,8 +16,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
-// fakeModule counts its starts; its instances count their stops, reloads
-// and value signals.
 type fakeModule struct {
 	info    Info
 	failing bool
@@ -82,8 +81,6 @@ func TestNewRegistryChecks(t *testing.T) {
 	}
 }
 
-// TestOffIsNeverStarted: a module that is off is not started, one that is
-// on is, and switching it starts and stops it after the setting is saved.
 func TestOffIsNeverStarted(t *testing.T) {
 	pad, other := mod("pad", 30), mod("other", 10)
 	var saved []Settings
@@ -135,7 +132,6 @@ func TestOffIsNeverStarted(t *testing.T) {
 	if !r.Stop(time.Second) || other.insts[0].stops != 1 {
 		t.Fatalf("Stop: %+v", other.insts[0])
 	}
-	// After Stop a switch is saved, but nothing starts.
 	if err := r.SetOn("pad", true, time.Second); err != nil || pad.starts != 1 || !r.On("pad") {
 		t.Fatalf("on after Stop: %v, starts %d", err, pad.starts)
 	}
@@ -202,7 +198,6 @@ func TestRename(t *testing.T) {
 	if err := r.Rename("pad", strings.Repeat("é", MaxName)); err != nil {
 		t.Errorf("%d characters: %v", MaxName, err)
 	}
-	// The product's name, or none, goes back to it.
 	for _, back := range []string{"PAD", ""} {
 		if err := r.Rename("pad", "X"); err != nil {
 			t.Fatal(err)
@@ -227,7 +222,6 @@ func TestMatch(t *testing.T) {
 	}
 }
 
-// batteryInstance is an instance whose device has a battery.
 type batteryInstance struct {
 	fakeInstance
 	id string
@@ -237,16 +231,12 @@ func (b *batteryInstance) BatteryDevice() battery.Device {
 	return battery.Device{ID: b.id, Name: strings.ToUpper(b.id)}
 }
 
-// batteryModule starts batteryInstances.
 type batteryModule struct{ fakeModule }
 
 func (b *batteryModule) Start(context.Context, Host) (Instance, error) {
 	return &batteryInstance{id: string(b.info.ID)}, nil
 }
 
-// TestInstanceBatteriesAndOnSwitch: the instance and the batteries are
-// those of the modules that run now, in their Order, and OnSwitch is told
-// after each switch, once the module has stopped or started.
 func TestInstanceBatteriesAndOnSwitch(t *testing.T) {
 	a, b, c := &batteryModule{*mod("a", 20)}, &batteryModule{*mod("b", 10)}, mod("c", 30)
 	r, err := NewRegistry([]Module{a, b, c}, Settings{Off: []string{"a"}}, nil)
@@ -310,5 +300,86 @@ func TestPauseAndResume(t *testing.T) {
 	r.Resume()
 	if other.starts != 2 {
 		t.Fatalf("Resume after Stop started a module")
+	}
+}
+
+type soloModule struct {
+	fakeModule
+	active, most atomic.Int32
+}
+
+type soloInstance struct {
+	fakeInstance
+	of *soloModule
+}
+
+func (s *soloModule) Start(context.Context, Host) (Instance, error) {
+	s.most.Store(max(s.most.Load(), s.active.Add(1)))
+	return &soloInstance{of: s}, nil
+}
+
+func (i *soloInstance) Stop(time.Duration) bool {
+	time.Sleep(time.Millisecond)
+	i.of.active.Add(-1)
+	return true
+}
+
+func TestAModuleNeverRunsTwice(t *testing.T) {
+	solo := &soloModule{}
+	solo.info = Info{ID: "solo", Name: "Solo"}
+	r, err := NewRegistry([]Module{solo}, Settings{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Start(context.Background(), host)
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range 10 {
+				if err := r.SetOn("solo", i%2 == 0, time.Second); err != nil {
+					t.Error(err)
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	if n := solo.most.Load(); n != 1 {
+		t.Errorf("%d instances ran at once, want 1", n)
+	}
+	if r.Stop(time.Second); solo.active.Load() != 0 {
+		t.Errorf("%d instances still run after Stop", solo.active.Load())
+	}
+}
+
+func TestOnRenameMayUseTheRegistry(t *testing.T) {
+	r, err := NewRegistry([]Module{mod("pad", 10)}, Settings{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	r.OnRename(func() {
+		names = append(names, r.Name("pad"))
+		if err := r.SetOn("pad", true, time.Second); err != nil {
+			t.Error(err)
+		}
+	})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for _, name := range []string{"left", "left", ""} {
+			if err := r.Rename("pad", name); err != nil {
+				t.Error(err)
+			}
+		}
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("a rename held a lock while it told of the new name")
+	}
+	if want := []string{"left", "PAD"}; !reflect.DeepEqual(names, want) {
+		t.Errorf("told of %q, want %q", names, want)
 	}
 }

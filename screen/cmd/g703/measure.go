@@ -12,10 +12,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 )
 
-// pingByte is sent with the protocol version request and comes back.
 const pingByte = 0xaa
 
-// looked are the features measure looks up through root, in this order.
 var looked = []uint16{
 	hidpp.FeatureName,
 	hidpp.FeatureOnboardProfiles,
@@ -24,12 +22,6 @@ var looked = []uint16{
 	hidpp.FeatureReportRate,
 }
 
-// measure asks the mouse a fixed list of questions that only read, and
-// prints one line per request with its raw answer or error and the time it
-// took, then the running Logitech processes and the date. Only a ping that
-// fails ends it early, with an error; any other failure is printed and the
-// next request is sent. procNames nil means the process list could not be
-// read.
 func measure(w io.Writer, d *hidpp.Device, procNames []string, now time.Time) error {
 	m := &measurer{w: w, d: d}
 	fmt.Fprintln(w, "g703 measure: requests that only read, with the raw answers")
@@ -41,7 +33,6 @@ func measure(w io.Writer, d *hidpp.Device, procNames []string, now time.Time) er
 	}
 	fmt.Fprintf(w, "protocol: HID++ %d.%d\n", r[0], r[1])
 
-	// The feature set: every feature by index.
 	if r, err := m.ask(0x0000, 0x00, 0, byte(hidpp.FeatureSet>>8), byte(hidpp.FeatureSet)); err == nil && r[0] != 0 {
 		set := r[0]
 		if r, err := m.ask(hidpp.FeatureSet, set, 0); err == nil {
@@ -77,16 +68,16 @@ func measure(w io.Writer, d *hidpp.Device, procNames []string, now time.Time) er
 		}
 	}
 	if ix, ok := index[hidpp.FeatureOnboardProfiles]; ok {
-		m.ask(hidpp.FeatureOnboardProfiles, ix, 0) // description
-		m.ask(hidpp.FeatureOnboardProfiles, ix, 2) // mode
-		m.ask(hidpp.FeatureOnboardProfiles, ix, 4) // current profile
+		m.ask(hidpp.FeatureOnboardProfiles, ix, 0)
+		m.ask(hidpp.FeatureOnboardProfiles, ix, 2)
+		m.ask(hidpp.FeatureOnboardProfiles, ix, 4)
 	}
 	if ix, ok := index[hidpp.FeatureBatteryVoltage]; ok {
 		m.ask(hidpp.FeatureBatteryVoltage, ix, 0)
 	}
 	if ix, ok := index[hidpp.FeatureAdjustableDPI]; ok {
-		m.ask(hidpp.FeatureAdjustableDPI, ix, 0)       // sensor count
-		m.ask(hidpp.FeatureAdjustableDPI, ix, 1, 0x00) // DPI list of sensor 0
+		m.ask(hidpp.FeatureAdjustableDPI, ix, 0)
+		m.ask(hidpp.FeatureAdjustableDPI, ix, 1, 0x00)
 	}
 	if ix, ok := index[hidpp.FeatureReportRate]; ok {
 		m.ask(hidpp.FeatureReportRate, ix, 0)
@@ -100,7 +91,6 @@ type measurer struct {
 	d *hidpp.Device
 }
 
-// ask sends one request and prints its line.
 func (m *measurer) ask(id uint16, index, function byte, params ...byte) ([]byte, error) {
 	start := time.Now()
 	r, err := m.d.Request(index, function, params...)
@@ -118,8 +108,6 @@ func (m *measurer) ask(id uint16, index, function byte, params ...byte) ([]byte,
 	return r, err
 }
 
-// tail prints the running processes whose names start with lghub or logi,
-// and the date.
 func tail(w io.Writer, procNames []string, now time.Time) {
 	if procNames == nil {
 		fmt.Fprintln(w, "processes lghub*, logi*: the list could not be read")

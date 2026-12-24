@@ -2,26 +2,18 @@
 
 package g703
 
-// Kind is what a button binding does.
 type Kind int
 
 const (
-	KindOther Kind = iota // a macro, another function: kept as it is
+	KindOther Kind = iota
 	KindMouse
 	KindKey
 	KindDPI
 	KindNone
 )
 
-// Mouse button masks, modifier bits and DPI functions.
-//
-// The binding bytes follow libratbag (src/hidpp20.h, union
-// hidpp20_button_binding): 80 01 <mask, big endian> a mouse button, 80 02
-// <modifiers> <usage> a key of the keyboard page, 90 <function> 00 00 a
-// special function, a first byte ff disabled. The first three were checked
-// on the mouse. libratbag names only the modifier bits for Ctrl and Shift;
-// Alt and Win come from Solaar (lib/logitech_receiver/special_keys.py,
-// modifiers, GPL-2.0-or-later). Left and right modifiers share one bit.
+// Source: union hidpp20_button_binding in src/hidpp20.h, libratbag (MIT)
+// Source: modifiers in lib/logitech_receiver/special_keys.py, Solaar (GPL-2.0-or-later), for Alt and Win
 const (
 	MouseLeft    uint16 = 0x0001
 	MouseRight   uint16 = 0x0002
@@ -39,7 +31,6 @@ const (
 	DPICycle    byte = 0x05
 )
 
-// The first two bytes of the binding types.
 const (
 	typeButton   byte = 0x80
 	subMouse     byte = 0x01
@@ -48,21 +39,17 @@ const (
 	typeDisabled byte = 0xff
 )
 
-// modMask holds every modifier bit.
 const modMask = ModCtrl | ModShift | ModAlt | ModWin
 
-// Binding is what one button does.
 type Binding struct {
 	Kind   Kind
-	Button uint16  // KindMouse: one of the five masks
-	Mods   byte    // KindKey
-	Usage  byte    // KindKey: the keyboard page usage
-	DPI    byte    // KindDPI
-	Raw    [4]byte // the bytes as read
+	Button uint16
+	Mods   byte
+	Usage  byte
+	DPI    byte
+	Raw    [4]byte
 }
 
-// ParseBinding reads the four bytes of a binding. What it does not know
-// is KindOther, with the bytes in Raw.
 func ParseBinding(b [4]byte) Binding {
 	out := Binding{Kind: KindOther, Raw: b}
 	switch {
@@ -87,7 +74,6 @@ func ParseBinding(b [4]byte) Binding {
 	return out
 }
 
-// Bytes returns the four bytes of the binding. KindOther gives Raw.
 func (b Binding) Bytes() [4]byte {
 	switch b.Kind {
 	case KindMouse:
@@ -102,8 +88,6 @@ func (b Binding) Bytes() [4]byte {
 	return b.Raw
 }
 
-// Same reports whether b and o do the same, whatever Raw holds. Two
-// KindOther bindings are the same when their bytes are.
 func (b Binding) Same(o Binding) bool {
 	if b.Kind != o.Kind {
 		return false

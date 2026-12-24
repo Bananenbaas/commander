@@ -25,8 +25,6 @@ var (
 	cannedRates   = []byte{0x8b}
 )
 
-// fakeMouse is the measured mouse with answers for the features that were
-// not read on 2026-11-30. The values are made up.
 func fakeMouse() *hidpp.FakeMouse {
 	m := hidpp.NewFakeMouse()
 	m.Canned[hidpp.FeatureBatteryVoltage] = map[byte][]byte{0: cannedBattery}
@@ -41,7 +39,6 @@ func req(feature uint16, function byte, params ...byte) hidpp.Request {
 	return r
 }
 
-// measureRequests is what measure must send, in order, and nothing else.
 func measureRequests() []hidpp.Request {
 	rs := []hidpp.Request{
 		req(0x0000, 1, 0x00, 0x00, 0xaa),
@@ -75,7 +72,6 @@ func names() ([]string, error) {
 	return []string{"explorer.exe", "lghub_updater.exe", "Logi_LampArray_Service.exe"}, nil
 }
 
-// run runs the tool on m and returns the exit code and what it printed.
 func run(t *testing.T, m *hidpp.FakeMouse, args ...string) (int, string, string) {
 	t.Helper()
 	var out, errOut bytes.Buffer
@@ -272,8 +268,6 @@ func TestUsage(t *testing.T) {
 
 const testdata = "../../internal/g703/testdata"
 
-// todaysMouse is the measured mouse holding Scroll Lock on Back, as our
-// G703 does since 2026-11-30.
 func todaysMouse(t *testing.T) *hidpp.FakeMouse {
 	t.Helper()
 	m := mousetest.Measured(t, testdata)

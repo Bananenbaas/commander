@@ -16,10 +16,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 )
 
-// rgbAnswers are the answers of our G703 to RGB effects function 0
-// (docs/G703.md, rgb 2026-12-01), by the first two parameter bytes: the
-// device, zone 0, zone 1, and effects 2 and 3 of zone 0. Other effects were
-// not read; the fake gives an error for them.
 var rgbAnswers = map[[2]byte][]byte{
 	{0xff, 0xff}: {0xff, 0x00, 0x02, 0x00, 0x0b, 0x00, 0x04},
 	{0x00, 0xff}: {0x00, 0x00, 0x00, 0x01, 0x04},
@@ -28,10 +24,6 @@ var rgbAnswers = map[[2]byte][]byte{
 	{0x00, 0x03}: {0x00, 0x03, 0x00, 0x0a, 0xc0, 0x01, 0x1e, 0x0b},
 }
 
-// fakeG703 is our G703 (hidpp.FakeMouse, with the directory and
-// the profile sector of internal/g703/testdata) on a transport that
-// records every report written. On the cable it answers as index ff; on
-// the receiver as index 1, and the receiver answers for the others.
 func fakeG703(t *testing.T, cable bool) (*hidpp.Fake, *hidpp.FakeMouse) {
 	t.Helper()
 	m := hidpp.NewFakeMouse()
@@ -77,8 +69,6 @@ func fakeG703(t *testing.T, cable bool) (*hidpp.Fake, *hidpp.FakeMouse) {
 	return f, m
 }
 
-// sent decodes the reports written to the fake mouse: the device index,
-// the feature id behind the feature index, the function and the parameters.
 type sentRequest struct {
 	device   byte
 	feature  uint16
@@ -89,7 +79,7 @@ type sentRequest struct {
 func sentRequests(f *hidpp.Fake, m *hidpp.FakeMouse) []sentRequest {
 	var out []sentRequest
 	for _, w := range f.Written() {
-		id := uint16(0xffff) // an index the mouse does not have
+		id := uint16(0xffff)
 		switch {
 		case w[2] == 0:
 			id = 0
@@ -101,8 +91,6 @@ func sentRequests(f *hidpp.Fake, m *hidpp.FakeMouse) []sentRequest {
 	return out
 }
 
-// designTable is the table of reads in docs/design/device-test.md, minus
-// 1004 function 0 (left out: neither source sends it).
 var designTable = map[uint16][]byte{
 	0x0000: {0, 1},
 	0x0001: {0, 1},
@@ -159,8 +147,6 @@ func TestFullRunSendsOnlyAllowlisted(t *testing.T) {
 					}
 				}
 			}
-			// The directory, then the five sectors it lists; 0002 to 0005
-			// are not in the fake, so each stops at its first read.
 			if want := []uint16{0, 1, 2, 3, 4, 5}; !slices.Equal(sectors, want) {
 				t.Errorf("sectors read %04x, want %04x", sectors, want)
 			}
@@ -233,8 +219,6 @@ func TestFullRunReportLines(t *testing.T) {
 	}
 }
 
-// session on a transport that answers nothing, with the state a read of
-// the G703 leaves: the sector size known and sector 0001 listed.
 func refusalSession() (*session, *hidpp.Fake) {
 	f := &hidpp.Fake{}
 	s := newSession(hidpp.New(f, hidpp.MouseIndex), &bytes.Buffer{}, fixedClock)
@@ -278,7 +262,6 @@ func TestAllowlistRefusesWrites(t *testing.T) {
 		})
 	}
 
-	// The control: an allowed read of a listed sector reaches the transport.
 	s, f := refusalSession()
 	s.ask(featOnboard, 5, 0x00, 0x01, 0x00, 0xef)
 	if n := len(f.Written()); n != 1 {
@@ -287,7 +270,6 @@ func TestAllowlistRefusesWrites(t *testing.T) {
 }
 
 func TestLookupRefusesAnIndexTheFeatureSetDisagreesWith(t *testing.T) {
-	// Root says 8100 is at index 7; the feature set has 8071 there.
 	f := &hidpp.Fake{Answer: func(req []byte) [][]byte {
 		r := bytes.Clone(req)
 		clear(r[4:])
@@ -306,5 +288,48 @@ func TestLookupRefusesAnIndexTheFeatureSetDisagreesWith(t *testing.T) {
 	}
 	if n := len(f.Written()); n != 1 {
 		t.Errorf("%d reports written, want only the root lookup", n)
+	}
+}
+
+func TestStrangeCountsAreBounded(t *testing.T) {
+	features := []uint16{featSet, featName, featBattery, featVoltage, featUnified, featControls, featDPI, featRate, featLED, featRGB, featOnboard}
+	type call struct {
+		id uint16
+		fn byte
+	}
+	calls := map[call]int{}
+	f := &hidpp.Fake{Answer: func(req []byte) [][]byte {
+		r := bytes.Repeat([]byte{0xff}, hidpp.LongLen)
+		copy(r, req[:4])
+		fn := req[3] >> 4
+		switch {
+		case req[2] == 0 && fn == 0:
+			r[4] = byte(slices.Index(features, uint16(req[4])<<8|uint16(req[5])) + 1)
+		case req[2] == 0:
+			r[4], r[5], r[6] = 4, 2, req[6]
+		default:
+			id := features[req[2]-1]
+			calls[call{id, fn}]++
+			if id == featSet && fn == 1 && int(req[4]) <= len(features) {
+				listed := features[req[4]-1]
+				r[4], r[5] = byte(listed>>8), byte(listed)
+			}
+		}
+		return [][]byte{r}
+	}}
+	readHIDPP(&bytes.Buffer{}, f, 0, fixedClock)
+	for c, want := range map[call]int{
+		{featSet, 1}:      64,
+		{featName, 1}:     16,
+		{featControls, 1}: 32,
+		{featDPI, 1}:      4,
+		{featDPI, 2}:      4,
+		{featLED, 1}:      16,
+		{featRGB, 0}:      1 + 16 + 16*16,
+		{featOnboard, 5}:  0,
+	} {
+		if calls[c] != want {
+			t.Errorf("feature %04x function %d was asked %d times, want %d", c.id, c.fn, calls[c], want)
+		}
 	}
 }

@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Command g703 is a console tool for the Logitech G703 on its receiver,
-// for our measurements and for taking a sector file kept from
-// before a write as the mouse defaults. It is not released with Commander.
 package main
 
 import (
@@ -38,7 +35,6 @@ func main() {
 	os.Exit(realMain(os.Args[1:], os.Stdout, os.Stderr, hidpp.Open, processNames))
 }
 
-// processNames lists the names of the running processes.
 func processNames() ([]string, error) {
 	ps, err := procs.List()
 	if err != nil {
@@ -51,8 +47,6 @@ func processNames() ([]string, error) {
 	return names, nil
 }
 
-// realMain runs the command line and returns the exit code: 0 on success,
-// 1 on an error, 2 for a command line that is not understood.
 func realMain(args []string, stdout, stderr io.Writer, open func() (*hidpp.Device, error), procNames func() ([]string, error)) int {
 	if len(args) == 0 {
 		fmt.Fprint(stderr, usageText)

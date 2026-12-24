@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// TestRegistryDeviceNameWhileRenamed: a rename at the same time never
-// gives a name the user gave without Given, or the product's with it.
 func TestRegistryDeviceNameWhileRenamed(t *testing.T) {
 	r, err := NewRegistry([]Module{mod("kb7", 1)}, Settings{}, nil)
 	if err != nil {
@@ -38,8 +36,6 @@ func TestRegistryDeviceNameWhileRenamed(t *testing.T) {
 	wg.Wait()
 }
 
-// TestDeviceNamePositions pins the four positions of a device's name in a
-// text, for the product's name and for names a user gave.
 func TestDeviceNamePositions(t *testing.T) {
 	for _, c := range []struct {
 		n                                  DeviceName
@@ -48,7 +44,6 @@ func TestDeviceNamePositions(t *testing.T) {
 		{DeviceName{Name: "KB7"}, "KB7", "the KB7", "The KB7", "the KB7's", "The KB7's"},
 		{DeviceName{Name: "DisplayPad"}, "DisplayPad", "the DisplayPad", "The DisplayPad", "the DisplayPad's", "The DisplayPad's"},
 		{DeviceName{Name: "My board", Given: true}, "My board", "My board", "My board", "My board's", "My board's"},
-		// A given name is capitalized at the start of a sentence only.
 		{DeviceName{Name: "my board", Given: true}, "my board", "my board", "My board", "my board's", "My board's"},
 		{DeviceName{Name: "Sam's pad", Given: true}, "Sam's pad", "Sam's pad", "Sam's pad", "Sam's pad's", "Sam's pad's"},
 		{DeviceName{Name: "my mouse", Given: true}, "my mouse", "my mouse", "My mouse", "my mouse's", "My mouse's"},
@@ -58,7 +53,6 @@ func TestDeviceNamePositions(t *testing.T) {
 		{DeviceName{Name: "\u00e9clair", Given: true}, "\u00e9clair", "\u00e9clair", "\u00c9clair", "\u00e9clair's", "\u00c9clair's"},
 		{DeviceName{}, "", "the ", "The ", "the 's", "The 's"},
 		{DeviceName{Name: "Keys", Given: true}, "Keys", "Keys", "Keys", "Keys's", "Keys's"},
-		// The product's name in another case is a name the user gave.
 		{DeviceName{Name: "kb7", Given: true}, "kb7", "kb7", "Kb7", "kb7's", "Kb7's"},
 		{DeviceName{Name: "Clavier rapide", Given: true}, "Clavier rapide", "Clavier rapide", "Clavier rapide", "Clavier rapide's", "Clavier rapide's"},
 		{DeviceName{Name: "Écran 2", Given: true}, "Écran 2", "Écran 2", "Écran 2", "Écran 2's", "Écran 2's"},
@@ -72,8 +66,6 @@ func TestDeviceNamePositions(t *testing.T) {
 	}
 }
 
-// TestRegistryDeviceName: the registry's name of a device, given or not,
-// as the texts take it.
 func TestRegistryDeviceName(t *testing.T) {
 	r, err := NewRegistry([]Module{mod("kb7", 1)}, Settings{}, nil)
 	if err != nil {
@@ -82,7 +74,6 @@ func TestRegistryDeviceName(t *testing.T) {
 	if got := r.DeviceName("kb7"); got != (DeviceName{Name: "KB7"}) || got.AtStart() != "The KB7" {
 		t.Fatalf("product: %+v", got)
 	}
-	// The product's name in another case is kept as typed, but for the start of a sentence.
 	if err := r.Rename("kb7", "kb7"); err != nil {
 		t.Fatal(err)
 	}
