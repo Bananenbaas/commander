@@ -895,7 +895,7 @@ func (l *loop) input(r []byte) {
 }
 
 func (l *loop) press(k int) {
-	if l.locked {
+	if l.locked || len(l.d.Locks) > 0 {
 		return
 	}
 	b := l.buttonAt(k)

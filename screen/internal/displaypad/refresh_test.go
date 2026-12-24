@@ -422,3 +422,28 @@ func TestPollGoesOnWhileValuesKeepComing(t *testing.T) {
 	h.setRunning("Base Camp.exe", true)
 	h.until("Base Camp", func() bool { return h.status().BaseCamp })
 }
+
+func TestPressAfterTheLockNoticeRunsNothing(t *testing.T) {
+	var titles [Keys]string
+	p := showKeys(t, titled(&titles), twelve(func(k int) layout.Button {
+		b := pluginButton(k)
+		b.Action = tapButton(k, "a.exe").Action
+		return b
+	})...)
+	locks := make(chan bool, 16)
+	p.d.Locks = locks
+	for k := range titles {
+		titles[k] = fmt.Sprint(k)
+	}
+	onDraw(t, func(n int) {
+		if n == 1 {
+			locks <- true
+			p.pad.press(7)
+		}
+	})
+	p.refresh()
+	p.events()
+	if got := p.runner.list(); len(got) != 0 || !p.locked {
+		t.Errorf("locked %v, steps %q after the lock notice", p.locked, got)
+	}
+}
