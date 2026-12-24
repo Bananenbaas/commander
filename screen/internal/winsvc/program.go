@@ -11,8 +11,13 @@ const endWait = 10 * time.Second
 
 type program interface {
 	open() ([]process, error)
-	readStartup() (Start, error)
-	removeStartup() error
+	openStartup() (startup, error)
+}
+
+type startup interface {
+	read() (Start, error)
+	remove() error
+	close()
 }
 
 type process interface {
@@ -41,16 +46,17 @@ func endProgram(p program, c clock) error {
 		}
 	}
 	for _, r := range list {
-		if open, err := r.hasWindow(); err != nil {
-			return failed(StepWindow, err)
-		} else if open {
-			return &SwitchError{Step: StepWindow}
+		if err := noWindow(r); err != nil {
+			return err
 		}
 	}
 	if err := dropStartup(p); err != nil {
 		return err
 	}
 	for _, r := range list {
+		if err := noWindow(r); err != nil {
+			return err
+		}
 		if err := r.end(); err != nil {
 			if gone, _ := r.ended(); !gone {
 				return failed(StepEnd, err)
@@ -76,8 +82,22 @@ func endProgram(p program, c clock) error {
 	return dropStartup(p)
 }
 
+func noWindow(r process) error {
+	if open, err := r.hasWindow(); err != nil {
+		return failed(StepWindow, err)
+	} else if open {
+		return &SwitchError{Step: StepWindow}
+	}
+	return nil
+}
+
 func dropStartup(p program) error {
-	switch st, err := p.readStartup(); {
+	entry, err := p.openStartup()
+	if err != nil {
+		return failed(StepReadStartup, err)
+	}
+	defer entry.close()
+	switch st, err := entry.read(); {
 	case err != nil:
 		return failed(StepReadStartup, err)
 	case st == StartManual:
@@ -85,7 +105,7 @@ func dropStartup(p program) error {
 	case st != StartAuto:
 		return &SwitchError{Step: StepReadStartup}
 	}
-	if err := p.removeStartup(); err != nil {
+	if err := entry.remove(); err != nil {
 		return failed(StepRemoveStartup, err)
 	}
 	return nil

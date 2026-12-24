@@ -16,8 +16,10 @@ type fakeProgram struct {
 	list      []*fakeProcess
 	openErr   error
 	startup   []Start
+	keyErr    error
 	readErr   error
 	removeErr error
+	keys      int
 }
 
 func (p *fakeProgram) open() ([]process, error) {
@@ -30,7 +32,17 @@ func (p *fakeProgram) open() ([]process, error) {
 	return out, p.openErr
 }
 
-func (p *fakeProgram) readStartup() (Start, error) {
+func (p *fakeProgram) openStartup() (startup, error) {
+	if p.keyErr != nil {
+		return nil, p.keyErr
+	}
+	p.keys++
+	return p, nil
+}
+
+func (p *fakeProgram) close() { p.keys-- }
+
+func (p *fakeProgram) read() (Start, error) {
 	p.calls = append(p.calls, "read")
 	st := p.startup[0]
 	if len(p.startup) > 1 {
@@ -39,7 +51,7 @@ func (p *fakeProgram) readStartup() (Start, error) {
 	return st, p.readErr
 }
 
-func (p *fakeProgram) removeStartup() error {
+func (p *fakeProgram) remove() error {
 	p.calls = append(p.calls, "remove")
 	return p.removeErr
 }
@@ -49,8 +61,11 @@ type fakeProcess struct {
 	other     bool
 	checkErr  error
 	window    bool
+	opensAt   int
 	windowErr error
+	lastErr   error
 	endErr    error
+	asked     int
 	looks     int
 	closed    int
 }
@@ -62,7 +77,11 @@ func (r *fakeProcess) expected() (bool, error) {
 
 func (r *fakeProcess) hasWindow() (bool, error) {
 	r.in.calls = append(r.in.calls, "window")
-	return r.window, r.windowErr
+	r.asked++
+	if r.asked > 1 && r.lastErr != nil {
+		return false, r.lastErr
+	}
+	return r.window || r.asked == r.opensAt, r.windowErr
 }
 
 func (r *fakeProcess) end() error {
@@ -91,17 +110,17 @@ func TestEndProgram(t *testing.T) {
 		want  *SwitchError
 	}{
 		{"ends it and removes its startup entry", fakeProgram{list: []*fakeProcess{{looks: 3}}, startup: []Start{StartAuto, StartManual}},
-			[]string{"open", "check", "window", "read", "remove", "end", "read"}, nil},
+			[]string{"open", "check", "window", "read", "remove", "window", "end", "read"}, nil},
 		{"no startup entry counts as done", fakeProgram{list: []*fakeProcess{{}}, startup: []Start{StartManual}},
-			[]string{"open", "check", "window", "read", "end", "read"}, nil},
+			[]string{"open", "check", "window", "read", "window", "end", "read"}, nil},
 		{"a startup entry that comes back goes too", fakeProgram{list: []*fakeProcess{{}}, startup: []Start{StartAuto, StartAuto}},
-			[]string{"open", "check", "window", "read", "remove", "end", "read", "remove"}, nil},
+			[]string{"open", "check", "window", "read", "remove", "window", "end", "read", "remove"}, nil},
 		{"it has ended already", fakeProgram{startup: []Start{StartAuto, StartManual}},
 			[]string{"open", "read", "remove", "read"}, nil},
 		{"both of two", fakeProgram{list: []*fakeProcess{{}, {}}, startup: []Start{StartManual}},
-			[]string{"open", "check", "check", "window", "window", "read", "end", "end", "read"}, nil},
+			[]string{"open", "check", "check", "window", "window", "read", "window", "end", "window", "end", "read"}, nil},
 		{"it ends by itself just before", fakeProgram{list: []*fakeProcess{{endErr: denied}}, startup: []Start{StartManual}},
-			[]string{"open", "check", "window", "read", "end", "read"}, nil},
+			[]string{"open", "check", "window", "read", "window", "end", "read"}, nil},
 
 		{"can't be opened", fakeProgram{openErr: denied, startup: []Start{StartAuto}},
 			[]string{"open"}, &SwitchError{Step: StepFind, Errno: 5}},
@@ -113,6 +132,12 @@ func TestEndProgram(t *testing.T) {
 			[]string{"open", "check", "window"}, &SwitchError{Step: StepWindow}},
 		{"no list of windows", fakeProgram{list: []*fakeProcess{{windowErr: denied}}, startup: []Start{StartAuto}},
 			[]string{"open", "check", "window"}, &SwitchError{Step: StepWindow, Errno: 5}},
+		{"its window opens during the switch", fakeProgram{list: []*fakeProcess{{opensAt: 2}}, startup: []Start{StartManual}},
+			[]string{"open", "check", "window", "read", "window"}, &SwitchError{Step: StepWindow}},
+		{"no second list of windows", fakeProgram{list: []*fakeProcess{{lastErr: denied}}, startup: []Start{StartManual}},
+			[]string{"open", "check", "window", "read", "window"}, &SwitchError{Step: StepWindow, Errno: 5}},
+		{"the key of the startup entry can't be opened", fakeProgram{list: []*fakeProcess{{}}, keyErr: denied},
+			[]string{"open", "check", "window"}, &SwitchError{Step: StepReadStartup, Errno: 5}},
 		{"the startup entry starts something else", fakeProgram{list: []*fakeProcess{{}}, startup: []Start{StartOther}},
 			[]string{"open", "check", "window", "read"}, &SwitchError{Step: StepReadStartup}},
 		{"the startup entry can't be read", fakeProgram{list: []*fakeProcess{{}}, startup: []Start{StartOther}, readErr: denied},
@@ -120,9 +145,9 @@ func TestEndProgram(t *testing.T) {
 		{"the startup entry can't be removed", fakeProgram{list: []*fakeProcess{{}}, startup: []Start{StartAuto}, removeErr: denied},
 			[]string{"open", "check", "window", "read", "remove"}, &SwitchError{Step: StepRemoveStartup, Errno: 5}},
 		{"can't be ended", fakeProgram{list: []*fakeProcess{{endErr: denied, looks: 1}}, startup: []Start{StartManual}},
-			[]string{"open", "check", "window", "read", "end"}, &SwitchError{Step: StepEnd, Errno: 5}},
+			[]string{"open", "check", "window", "read", "window", "end"}, &SwitchError{Step: StepEnd, Errno: 5}},
 		{"doesn't end", fakeProgram{list: []*fakeProcess{{looks: 1000}}, startup: []Start{StartManual}},
-			[]string{"open", "check", "window", "read", "end"}, &SwitchError{Step: StepEndWait, Timeout: true}},
+			[]string{"open", "check", "window", "read", "window", "end"}, &SwitchError{Step: StepEndWait, Timeout: true}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			clk := programClock()
@@ -142,6 +167,9 @@ func TestEndProgram(t *testing.T) {
 			}
 			if waited := clk.now().Sub(from); waited > endWait+pollEvery {
 				t.Errorf("waited %v", waited)
+			}
+			if c.p.keys != 0 {
+				t.Errorf("%d keys left open", c.p.keys)
 			}
 			for i, r := range c.p.list {
 				if r.closed != 1 {

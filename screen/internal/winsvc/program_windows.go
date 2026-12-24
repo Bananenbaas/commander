@@ -82,15 +82,37 @@ func (a app) open() ([]process, error) {
 }
 
 func (a app) readStartup() (Start, error) {
-	k, err := registry.OpenKey(a.root, a.key, registry.QUERY_VALUE)
-	if errors.Is(err, registry.ErrNotExist) {
-		return StartManual, nil
-	}
+	entry, err := a.startup(registry.QUERY_VALUE)
 	if err != nil {
 		return StartOther, err
 	}
-	defer k.Close()
-	command, _, err := k.GetStringValue(a.value)
+	defer entry.close()
+	return entry.read()
+}
+
+func (a app) openStartup() (startup, error) {
+	return a.startup(registry.QUERY_VALUE | registry.SET_VALUE)
+}
+
+type startupKey struct {
+	app app
+	k   registry.Key
+}
+
+func (a app) startup(access uint32) (startupKey, error) {
+	k, err := registry.OpenKey(a.root, a.key, access)
+	if errors.Is(err, registry.ErrNotExist) {
+		return startupKey{app: a}, nil
+	}
+	return startupKey{app: a, k: k}, err
+}
+
+func (s startupKey) read() (Start, error) {
+	if s.k == 0 {
+		return StartManual, nil
+	}
+	a := s.app
+	command, _, err := s.k.GetStringValue(a.value)
 	switch {
 	case errors.Is(err, registry.ErrNotExist):
 		return StartManual, nil
@@ -104,16 +126,17 @@ func (a app) readStartup() (Start, error) {
 	return StartOther, nil
 }
 
-func (a app) removeStartup() error {
-	k, err := registry.OpenKey(a.root, a.key, registry.SET_VALUE)
-	if err != nil {
-		return err
-	}
-	defer k.Close()
-	if err := k.DeleteValue(a.value); err != nil && !errors.Is(err, registry.ErrNotExist) {
+func (s startupKey) remove() error {
+	if err := s.k.DeleteValue(s.app.value); err != nil && !errors.Is(err, registry.ErrNotExist) {
 		return err
 	}
 	return nil
+}
+
+func (s startupKey) close() {
+	if s.k != 0 {
+		s.k.Close()
+	}
 }
 
 type openProcess struct {
