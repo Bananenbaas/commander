@@ -35,6 +35,8 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/cmd/devicetest/` | The device test, `commander-devicetest.exe` (Windows; on other systems it only says so): lists the connected HID devices (`device.ListHID`, from what Windows keeps), reads the ones picked into one report next to the program and offers the new-issue page and the folder with the report. A Logitech device gets only the HID++ reads of `allow.go`, refused before sending when outside it; a Razer keyboard or mouse that OpenRazer lists gets only the reads of `razer.go` and its row of `razer_products.go` (written by hand from OpenRazer, GPL-2.0-or-later, at the commit named there; Razer publishes no USB protocol), the 90-byte feature report on the interface OpenRazer names; an Elgato Stream Deck XL gets only the five get feature reports of `streamdeck.go` (as Elgato's HID documentation describes them), each only when Windows lists its report id; an NZXT Kraken with a screen gets only the three requests of `kraken.go` (as the Linux nzxt-kraken3 driver, GPL-2.0-or-later, and liquidctl's protocol notes, GPL-3.0-or-later, describe them; of liquidctl the facts only, none of its code), and its answers are shown with every byte the summary does not use masked; any other device, an unlisted Razer product included, gets nothing sent. Design in `docs/design/device-test.md` |
 | `screen/cmd/writetest/` | The guided write test, `commander-writetest.exe` (Windows; on other systems it only says so), for an Elgato Stream Deck XL (`0fd9:006c`) only: the reads of the device test, then six steps that each wait for Enter (a key press it only listens for, the brightness at 30 and at 100, a picture on the top-left key and one on the bottom-right key, the logo), a question after each, and one report next to the program with what was sent and the answers, then the new-issue page and the folder as in the device test. `deck.go` has the commands (as Elgato's HID documentation describes them) and the list of every report it may write, byte for byte; `picture.go` draws the two pictures. It sends nothing while the Stream Deck software runs (`procs.StreamDeck`). Design in `docs/design/write-test.md` |
 | `screen/internal/streamdeck/` | What the two test programs share about a Stream Deck XL: the get feature reports, the layout of their answers, the collection they go to. Each program keeps its own list of what it may send and its own check |
+| `screen/cmd/lighttest/` | The lighting test (Windows; not released yet, and its name may change): opens the devices, reads the running programs and saves the report for `internal/lighttest`. `-dry` shows every step and packet without opening a device, on every system |
+| `screen/internal/lighttest/` | The lighting test itself. `device.go` is what the file of a device states: its reads with the bytes to hide, its parts with the packets per color, the packets that are never sent, the maker's programs and the way back to the old lighting. `gate.go` is the only way to write. `run.go` has the steps, the questions and the pauses and knows no device, `report.go` saves the report line by line, `text.go` holds every text, `devices.go` lists the devices, `fake.go` is the device of the tests and the dry run |
 | `screen/internal/testtool/` | What the two test programs share around their report: the new-issue page, keeping device paths out of a report, and on Windows opening the browser and Explorer with the report selected |
 | `screen/internal/audio/` | The computer's sound for the volume mixer: the system volume and the programs with sound sessions on every active output device (and which of them play), and a signal when they change (Windows audio session API through direct COM calls; other systems report an error); `run` shows it on the keyboard's mixer page |
 | `screen/internal/light/` | Lighting: the LED table (names, groups, positions), the effects (`fx_*.go`, each declaring its settings, listed by `light.Specs()`), the layer stack and the engine that `run` streams from |
@@ -154,8 +156,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   read `20 03`, lighting or screen writes, or a feature report to one, and
   no device path goes into its report. A change to `razer_products.go` comes from OpenRazer's
   source, never from a guess; update the commit named at its top.
-  The write test (`screen/cmd/writetest`) is the only test program that
-  writes, and only to a Stream Deck XL: the get feature reports of the
+  The write test (`screen/cmd/writetest`) writes only to a Stream Deck XL: the get feature reports of the
   device test, the set feature reports `03 08 1e` (brightness 30),
   `03 08 64` (brightness 100) and `03 02` (show logo), and output report
   `02 07` with the two pictures it draws itself, to key 0 and key 31. The
@@ -167,6 +168,15 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   picture. Nothing is sent while Elgato's Stream Deck software runs, and
   every step waits for the tester's Enter. A command is added only from a
   named public source, and only when the device does not keep its effect.
+  The lighting test (`screen/internal/lighttest`) writes only through its
+  gate: every report it may send is worked out from the device's file before
+  anything opens, filled with zeros to the length Windows lists, and compared
+  byte for byte before it is sent. Nothing is sent to a device whose report
+  ids Windows does not list or lists shorter, and the gate looks for the
+  maker's programs and for general lighting programs before every write. The
+  bytes of a serial or chip number are cleared in the gate, so nothing after
+  it sees them. A device's file names the packets that are never sent, and a
+  test offers them to the gate.
   The DisplayPad gets only the commands of `docs/DISPLAYPAD.md`: the start
   `11 80 00 00 01`, the brightness `12 03 00 00 <0 to 100>`, the announce of
   a key image (key 0 to 11) or of the whole panel, and the image data after

@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package main
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/device"
+	"github.com/Bananenbaas/commander/screen/internal/lighttest"
+)
+
+func TestTheReportNeverReplacesAFile(t *testing.T) {
+	sys, err := realSystem()
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := "lighttest-of-the-test.txt"
+	w, err := sys.Report(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(filepath.Dir(exe), name)
+	defer os.Remove(path)
+	if _, err := w.Write([]byte("a line\n")); err != nil {
+		t.Error(err)
+	}
+	if b, err := os.ReadFile(path); err != nil || string(b) != "a line\n" {
+		t.Errorf("before closing: %q, %v", b, err)
+	}
+	if _, err := sys.Report(name); !errors.Is(err, os.ErrExist) {
+		t.Errorf("a second report of the same name: %v", err)
+	}
+	if err := w.Close(); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestPersonalNames(t *testing.T) {
+	t.Setenv("USERNAME", "jane")
+	t.Setenv("COMPUTERNAME", "JANE-PC")
+	t.Setenv("USERPROFILE", `C:\Users\jane.doe`)
+	names := personalNames()
+	for _, want := range []string{"jane", "JANE-PC", "jane.doe"} {
+		if !slices.Contains(names, want) {
+			t.Errorf("%q misses %q", names, want)
+		}
+	}
+}
+
+func TestRunningPrograms(t *testing.T) {
+	names, err := runningPrograms()
+	if err != nil || len(names) == 0 {
+		t.Errorf("%d programs, %v", len(names), err)
+	}
+}
+
+func TestOnlyWhatWasOpenedIsUsed(t *testing.T) {
+	h, err := open(device.HIDCollection{Path: "nothing"}, lighttest.Use{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, readErr := h.Read(time.Millisecond)
+	for name, err := range map[string]error{
+		"set feature": h.SetFeature([]byte{1}),
+		"get feature": h.GetFeature([]byte{1}),
+		"write":       h.Write([]byte{1}),
+		"read":        readErr,
+		"flush":       h.Flush(),
+	} {
+		if !errors.Is(err, errNotOpened) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if err := h.Close(); err != nil {
+		t.Error(err)
+	}
+}

@@ -37,10 +37,10 @@ const (
 	textAside       = "Back to the %s, which still has colors to show."
 
 	textStep     = "Step %d of %d: %s goes %s."
-	textFirst    = "If something changed to this color, press Enter. If nothing did, type n and press Enter."
+	textFirst    = "If any light changed, press Enter. If nothing changed, type n and press Enter."
 	textNext     = "Press Enter to go on."
 	textTooSoon  = "Look for 2 seconds first, then press Enter."
-	textNotTaken = "The %s didn't take that color, so the test goes on with the next part."
+	textNotTaken = "The %s didn't take that color, so this part is skipped."
 	textGivenUp  = "The %s didn't take two colors in a row, so the test goes on without it."
 	textUnknown  = "The %s didn't answer as expected, so its colors aren't tested."
 

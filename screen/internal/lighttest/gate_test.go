@@ -102,6 +102,10 @@ func testDevices() []Device {
 	return []Device{featureDevice(), outputDevice(2, 0xe0, 353), outputDevice(3, 0x22, 512)}
 }
 
+func allDevices() []Device {
+	return append(testDevices(), Devices("")...)
+}
+
 type opened struct {
 	g    *gate
 	f    *Fake
@@ -132,7 +136,7 @@ func openGate(t *testing.T, d Device, guard func() error) *opened {
 }
 
 func TestPacketsAreFilledToTheListedLength(t *testing.T) {
-	for _, d := range testDevices() {
+	for _, d := range allDevices() {
 		o := openGate(t, d, nil)
 		want := max(d.Example.FeatureLen, d.Example.OutputLen)
 		for _, p := range d.packets() {
@@ -144,14 +148,14 @@ func TestPacketsAreFilledToTheListedLength(t *testing.T) {
 				t.Errorf("% x went out as %d bytes: % x", p.Bytes, len(got), got)
 			}
 		}
-		if want == 64 && o.wait != 50*time.Millisecond {
+		if d.Name == "Test Board" && o.wait != 50*time.Millisecond {
 			t.Errorf("waited %v", o.wait)
 		}
 	}
 }
 
 func TestTheFakeRefusesAnyOtherLength(t *testing.T) {
-	for _, d := range testDevices() {
+	for _, d := range allDevices() {
 		f := NewFake(d, d.Example)
 		send, length, id := f.SetFeature, d.Example.FeatureLen, d.Example.Caps[0].ReportID
 		if d.Example.OutputLen > 0 {
@@ -172,17 +176,16 @@ func TestTheFakeRefusesAnyOtherLength(t *testing.T) {
 }
 
 func TestOnlyTheListPasses(t *testing.T) {
-	for _, d := range testDevices() {
+	for _, d := range allDevices() {
 		o := openGate(t, d, nil)
 		onList := map[string]bool{}
 		for _, p := range d.packets() {
 			onList[meaning(p.Bytes)] = true
 		}
-		id := d.Example.Caps[0].ReportID
 		kind := d.Example.Caps[0].Kind
-		for second := range 256 {
-			for third := range 256 {
-				b := []byte{id, byte(second), byte(third)}
+		for _, id := range d.Example.ReportIDs(kind) {
+			for n := range 1 << 16 {
+				b := []byte{id, byte(n >> 8), byte(n)}
 				want := onList[meaning(b)]
 				err := o.g.send(Packet{Kind: kind, Bytes: b})
 				if (err == nil) != want {
@@ -229,7 +232,7 @@ func TestOnlyTheListPasses(t *testing.T) {
 }
 
 func TestAForbiddenPacketOnTheListIsFound(t *testing.T) {
-	for _, d := range testDevices() {
+	for _, d := range allDevices() {
 		d.Zones[0].Shows[0].Packets[0].Bytes = append(bytes.Clone(d.Never[0].Prefix), 1, 2)
 		if _, err := newGate(d, d.Example); err == nil || !strings.Contains(err.Error(), d.Never[0].Why) {
 			t.Errorf("%s: %v", d.Name, err)
