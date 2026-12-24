@@ -494,6 +494,7 @@ button[aria-disabled="true"] { cursor: default; }
   color: var(--text);
   font-size: var(--t-note);
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 :root[data-theme="light"] .nav-tip {
