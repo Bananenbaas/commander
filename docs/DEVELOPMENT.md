@@ -167,7 +167,10 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   ids Windows does not list or lists shorter (a device whose file says its
   reports have no number may have none listed at all: a BlackWidow V4 with
   firmware below 1.5 has a feature report of 91 bytes and no id), and the
-  gate looks for the maker's programs and for general lighting programs before every write. A
+  gate looks for the maker's programs and for general lighting programs before
+  every write.
+  On the X570 AORUS MASTER it looks for Commander too, which sends the saved
+  lighting to the same controller by itself, over the test color. A
   device that offers a lamp array to Windows (usage page `0059`) also waits
   until Dynamic Lighting is off for it: `AmbientLightingEnabled` under
   `HKCU\Software\Microsoft\Lighting\Devices\<device path>`, or under
@@ -241,10 +244,11 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   Camp runs (`procs.BaseCamp`). The DisplayPad's command collection keeps
   a read outstanding all the time, so its handles use overlapped I/O: a
   write never waits for that read.
-  A Gigabyte motherboard gets only the packets of `docs/RGBFUSION.md`, "What
-  Commander sends": `allowed` in `internal/gigabyte` checks every packet byte
-  for byte, and a test fails on any other, among them the save to flash
-  (`5e`), the calibration (`33`) and the resets. Only a board in the table of
+  In Commander, a Gigabyte motherboard gets only the packets of
+  `docs/RGBFUSION.md`, "What Commander sends" (the device test has its own list,
+  for more boards, and its own gate, see above): `allowed` in
+  `internal/gigabyte` checks every packet byte for byte, and a test fails on
+  any other, among them the save to flash (`5e`), the calibration (`33`) and the resets. Only a board in the table of
   `models.go` is opened, and the table never widens the check. Nothing is
   sent before the first save, a zone that was never set is never sent, and
   nothing is sent while RGB Fusion is in use: `RGBFusion.exe` with a visible
