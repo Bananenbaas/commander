@@ -3,8 +3,8 @@
 package standards
 
 import (
+	"cmp"
 	"fmt"
-	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -30,6 +30,7 @@ var layerLine = regexp.MustCompile(`^( *)- \*\*([^*]+)\*\*(?: \(uses ([^)]*)\))?
 func parseLayers(text string) (layers, error) {
 	l := layers{uses: map[string][]string{}, homes: map[string]home{}}
 	layer := ""
+	var modules []string
 	for i, line := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
 		m := layerLine.FindStringSubmatch(line)
 		if m == nil {
@@ -54,6 +55,14 @@ func parseLayers(text string) (layers, error) {
 				return l, fmt.Errorf("layers.md:%d: %s stands in %s too; keep one", i+1, name, h.layer)
 			}
 			l.homes[name] = home{layer, group}
+			if strings.HasPrefix(name, "modules/") {
+				modules = append(modules, group)
+			}
+		}
+	}
+	for _, group := range modules {
+		if !slices.ContainsFunc(l.devices, func(device string) bool { return strings.EqualFold(device, group) }) {
+			return l, fmt.Errorf("layers.md: %s has a module and no id in Device ids; add the id, and give the group that name", cmp.Or(group, "a layer without groups"))
 		}
 	}
 	for layer, uses := range l.uses {
@@ -79,8 +88,8 @@ func listOf(s string) []string {
 func memberName(dir string) string { return strings.TrimPrefix(dir, "internal/") }
 
 func (l layers) nameOf(f *file) string {
-	if f.dir() == scriptDir {
-		return path.Base(f.rel)
+	if f.inWindow() {
+		return f.scriptName()
 	}
 	if name := memberName(f.rel); l.homes[name] != (home{}) {
 		return name
@@ -89,7 +98,7 @@ func (l layers) nameOf(f *file) string {
 }
 
 func placeOf(f *file) string {
-	if f.dir() == scriptDir {
+	if f.inWindow() {
 		return f.rel
 	}
 	return f.dir()
@@ -108,9 +117,11 @@ func (l layers) allows(from, to string) bool {
 func checkLayers(t *tree) []Finding {
 	l, err := parseLayers(t.layers)
 	if err != nil {
-		return []Finding{{Rule: 4, Place: "internal/standards/layers.md", What: "form", Number: 1, Says: err.Error(), Fix: "Correct the line."}}
+		return []Finding{{Rule: 4, Place: "internal/standards/layers.md", What: "form", Number: 1, Always: true, Says: err.Error(), Fix: "Correct the line."}}
 	}
 	c := newCounter(4)
+	var mistakes []Finding
+	homeless := map[string]bool{}
 	makers := scriptMakers(t)
 	known := deviceConstants(t, l.devices)
 	for _, f := range t.files {
@@ -119,7 +130,12 @@ func checkLayers(t *tree) []Finding {
 		}
 		name := l.nameOf(f)
 		if l.homes[name] == (home{}) {
-			c.add(f, 1, "no layer", name+" stands in no layer", "Add it to its layer in layers.md.")
+			if place := placeOf(f); !homeless[place] {
+				homeless[place] = true
+				mistakes = append(mistakes, Finding{
+					Rule: 4, Place: place, What: "no layer", Number: 1, At: f.rel + ":1", Always: true, Says: name + " stands in no layer", Fix: "Add it to its layer in layers.md.",
+				})
+			}
 			continue
 		}
 		for _, use := range usesOf(f, makers) {
@@ -131,7 +147,7 @@ func checkLayers(t *tree) []Finding {
 			namedDevices(l, f, name, known, c)
 		}
 	}
-	return c.findings
+	return append(mistakes, c.findings...)
 }
 
 type use struct {
@@ -150,9 +166,9 @@ func usesOf(f *file, makers map[string][]string) []use {
 		}
 		return out
 	}
-	self := path.Base(f.rel)
-	for _, tok := range f.tokens {
-		if tok.kind != jsWord || slices.Contains(makers[tok.text], self) {
+	self, tokens := f.scriptName(), f.words()
+	for i, tok := range tokens {
+		if tok.kind != jsWord || slices.Contains(makers[tok.text], self) || !fromWindow(tokens, i) {
 			continue
 		}
 		for _, maker := range makers[tok.text] {
@@ -162,12 +178,19 @@ func usesOf(f *file, makers map[string][]string) []use {
 	return out
 }
 
+func fromWindow(tokens []jsToken, i int) bool {
+	if i == 0 || !tokens[i-1].is(".") {
+		return strings.HasPrefix(tokens[i].text, "Commander")
+	}
+	return i > 1 && tokens[i-2].is("window")
+}
+
 func scriptMakers(t *tree) map[string][]string {
 	makers := map[string][]string{}
 	for _, f := range t.files {
 		for i := 3; i < len(f.tokens); i++ {
 			if f.tokens[i].is("=") && f.tokens[i-1].kind == jsWord && f.tokens[i-2].is(".") && f.tokens[i-3].is("window") && !f.tokens[min(i+1, len(f.tokens)-1)].is("=") {
-				name, self := f.tokens[i-1].text, path.Base(f.rel)
+				name, self := f.tokens[i-1].text, f.scriptName()
 				if !slices.Contains(makers[name], self) {
 					makers[name] = append(makers[name], self)
 				}

@@ -66,7 +66,9 @@ func parseCSS(code string) []declaration {
 	return out
 }
 
-func splitList(s string) []string {
+func splitList(s string) []string { return splitAt(s, ',') }
+
+func splitAt(s string, sep byte) []string {
 	var out []string
 	depth, from := 0, 0
 	for i := range len(s) {
@@ -75,7 +77,7 @@ func splitList(s string) []string {
 			depth++
 		case ')':
 			depth--
-		case ',':
+		case sep:
 			if depth == 0 {
 				out = append(out, strings.TrimSpace(s[from:i]))
 				from = i + 1

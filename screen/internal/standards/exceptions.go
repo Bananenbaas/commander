@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,8 +26,15 @@ type Finding struct {
 	Step   float64
 	At     string
 	Times  bool
+	Always bool
 	Says   string
 	Fix    string
+	spots  []spot
+}
+
+type spot struct {
+	file string
+	line int
 }
 
 type Exception struct {
@@ -64,6 +72,25 @@ func (f Finding) entry() float64 {
 	return math.Ceil((f.Number+smallFix)/f.Step) * f.Step
 }
 
+func (f Finding) over() bool { return f.Number > f.Limit }
+
+func (f Finding) near() bool { return f.Step > 0 && f.Number+smallFix > f.Limit }
+
+func (f Finding) places() string {
+	var out []string
+	last := ""
+	for _, s := range f.spots {
+		if s.file != last {
+			out = append(out, path.Base(s.file)+":")
+			last = s.file
+		} else {
+			out[len(out)-1] += ","
+		}
+		out[len(out)-1] += strconv.Itoa(s.line)
+	}
+	return strings.Join(out, " ")
+}
+
 func number(n float64) string { return strconv.FormatFloat(n, 'f', -1, 64) }
 
 func byKey(entries []Exception) map[key]Exception {
@@ -84,12 +111,14 @@ func sameEntries(a, b []Exception) bool { return slices.Equal(sorted(a), sorted(
 
 func worse(entries []Exception, findings []Finding) []string {
 	allowed := byKey(entries)
+	_, from := moved(entries, findings)
 	var out []string
 	for _, f := range findings {
-		if f.Number <= f.Limit {
+		if !f.over() {
 			continue
 		}
 		e, listed := allowed[f.key()]
+		listed = listed && !f.Always
 		if listed && f.Number <= e.Number {
 			continue
 		}
@@ -105,58 +134,14 @@ func worse(entries []Exception, findings []Finding) []string {
 		} else if f.Limit > 0 {
 			most += ", and " + number(f.Limit) + " is the most"
 		}
-		out = append(out, fmt.Sprintf("%s: %s%s (rule %d). %s", place, f.Says, most, f.Rule, f.Fix))
-	}
-	return out
-}
-
-func tighten(entries []Exception, findings []Finding) []Exception {
-	found := map[key]Finding{}
-	for _, f := range findings {
-		found[f.key()] = f
-	}
-	var out []Exception
-	for _, e := range entries {
-		f, ok := found[e.key()]
-		if !ok || f.Number <= f.Limit {
-			continue
+		message := fmt.Sprintf("%s: %s%s (rule %d). %s", place, f.Says, most, f.Rule, f.Fix)
+		if len(f.spots) > 1 {
+			message += " All places: " + f.places() + "."
 		}
-		e.Number = min(e.Number, f.entry())
-		out = append(out, e)
-	}
-	return sorted(out)
-}
-
-func take(entries []Exception, findings []Finding, reason, date string) []Exception {
-	out := tighten(entries, findings)
-	listed := byKey(out)
-	for _, f := range findings {
-		e, ok := listed[f.key()]
-		if f.Number <= f.Limit || ok && f.Number <= e.Number {
-			continue
+		if was := from[f.key()]; was != "" {
+			message += " If this is " + was + ", moved or renamed, run the check with -moved."
 		}
-		listed[f.key()] = Exception{Rule: f.Rule, Place: f.Place, What: f.What, Number: f.entry(), Reason: reason, Date: date}
-	}
-	out = out[:0]
-	for _, e := range listed {
-		out = append(out, e)
-	}
-	return sorted(out)
-}
-
-func changes(before, now []Exception) []string {
-	old := byKey(before)
-	var out []string
-	for _, e := range now {
-		was, listed := old[e.key()]
-		if listed && e.Number <= was.Number {
-			continue
-		}
-		how := "new, " + number(e.Number)
-		if listed {
-			how = "raised from " + number(was.Number) + " to " + number(e.Number)
-		}
-		out = append(out, fmt.Sprintf("%s: rule %d, %s, %s (%s: %s)", how, e.Rule, e.Place, e.What, e.Date, e.Reason))
+		out = append(out, message)
 	}
 	return out
 }

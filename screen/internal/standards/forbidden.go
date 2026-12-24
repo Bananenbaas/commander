@@ -12,13 +12,19 @@ import (
 const (
 	emDash        = string(rune(0x2014))
 	pictureLoader = "internal/picture/load.go"
+	panicsPath    = modulePath + "internal/panics"
 )
 
 var (
 	libraries = []string{
 		"github.com/BurntSushi/toml", "github.com/wailsapp/go-webview2", "golang.org/x/image", "golang.org/x/sys",
 	}
-	decoders = []string{"image.Decode", "png.Decode", "jpeg.Decode", "gif.Decode", "gif.DecodeAll", "bmp.Decode", "tiff.Decode", "webp.Decode"}
+	decoders = []string{
+		"image.Decode", "image/png.Decode", "image/jpeg.Decode", "image/gif.Decode", "image/gif.DecodeAll",
+		"golang.org/x/image/bmp.Decode", "golang.org/x/image/tiff.Decode", "golang.org/x/image/webp.Decode",
+	}
+	delayed  = []string{"time.AfterFunc", "context.AfterFunc"}
+	htmlSets = []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "setHTMLUnsafe", "createContextualFragment", "srcdoc", "document.write"}
 	sources  = []string{".go", ".js", ".css", ".html"}
 )
 
@@ -30,9 +36,14 @@ func checkForbidden(t *tree) []Finding {
 		if f.parsed != nil {
 			forbiddenGo(f, c)
 		}
-		for _, tok := range f.tokens {
-			if tok.kind != jsPattern && tok.value() == "innerHTML" {
-				c.add(f, tok.line, "innerHTML", "innerHTML is used", "Build the element with el() and textContent.")
+		words := f.words()
+		for i, tok := range words {
+			name := tok.value()
+			if name == "write" && i > 1 && words[i-1].is(".") && words[i-2].is("document") {
+				name = "document.write"
+			}
+			if tok.kind != jsPattern && slices.Contains(htmlSets, name) {
+				c.add(f, tok.line, name, name+" is used", "Build the element with el() and textContent.")
 			}
 		}
 		if slices.Contains(sources, f.ext()) && !hasLicense(f.text) {
@@ -86,22 +97,40 @@ func emDashes(f *file, c *counter) {
 }
 
 func forbiddenGo(f *file, c *counter) {
+	paths := map[string]string{}
 	for _, imp := range f.parsed.Imports {
-		if p, _ := strconv.Unquote(imp.Path.Value); p == "C" {
+		p, _ := strconv.Unquote(imp.Path.Value)
+		paths[importName(imp)] = p
+		if p == "C" {
 			c.add(f, f.lineAt(imp.Pos()), "cgo", "cgo is used", "Use golang.org/x/sys; Commander builds without a C compiler.")
+		}
+		if isOutside(p) {
+			c.add(f, f.lineAt(imp.Pos()), "library "+p, p+" is a fifth library", "Do without it, or get a yes for it first.")
 		}
 	}
 	if !f.isProduct() {
 		return
 	}
+	starts := func(at ast.Node, fn ast.Expr) {
+		if !logsItsPanic(f, paths, fn) {
+			c.add(f, f.lineAt(at.Pos()), "goroutine", "a goroutine starts without the panic log", "Start it with panics.Go, or begin it with defer panics.Log().")
+		}
+	}
 	ast.Inspect(f.parsed, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.GoStmt:
-			if !logsItsPanic(n.Call) {
-				c.add(f, f.lineAt(n.Pos()), "goroutine", "a goroutine starts without the panic log", "Start it with panics.Go, or begin it with defer panics.Log().")
+			starts(n, n.Call.Fun)
+		case *ast.CallExpr:
+			sel, ok := n.Fun.(*ast.SelectorExpr)
+			if !ok || len(n.Args) == 0 {
+				return true
+			}
+			name := fullName(paths, sel)
+			if slices.Contains(delayed, name) || sel.Sel.Name == "Go" && len(n.Args) == 1 && name != panicsPath+".Go" {
+				starts(n, n.Args[len(n.Args)-1])
 			}
 		case *ast.SelectorExpr:
-			if id, ok := n.X.(*ast.Ident); ok && f.rel != pictureLoader && slices.Contains(decoders, id.Name+"."+n.Sel.Name) {
+			if f.rel != pictureLoader && slices.Contains(decoders, fullName(paths, n)) {
 				c.add(f, f.lineAt(n.Pos()), "picture", "a picture is decoded without the size check", "Use picture.LoadPNG, LoadImage or DecodePNG.")
 			}
 		}
@@ -109,8 +138,22 @@ func forbiddenGo(f *file, c *counter) {
 	})
 }
 
-func logsItsPanic(call *ast.CallExpr) bool {
-	fn, ok := call.Fun.(*ast.FuncLit)
+func isOutside(importPath string) bool {
+	first, _, _ := strings.Cut(importPath, "/")
+	return strings.Contains(first, ".") && !strings.HasPrefix(importPath, modulePath) &&
+		!slices.ContainsFunc(libraries, func(l string) bool { return strings.HasPrefix(importPath+"/", l+"/") })
+}
+
+func fullName(paths map[string]string, sel *ast.SelectorExpr) string {
+	id, ok := sel.X.(*ast.Ident)
+	if !ok || paths[id.Name] == "" {
+		return ""
+	}
+	return paths[id.Name] + "." + sel.Sel.Name
+}
+
+func logsItsPanic(f *file, paths map[string]string, started ast.Expr) bool {
+	fn, ok := started.(*ast.FuncLit)
 	if !ok || len(fn.Body.List) == 0 {
 		return false
 	}
@@ -120,10 +163,9 @@ func logsItsPanic(call *ast.CallExpr) bool {
 	}
 	switch log := first.Call.Fun.(type) {
 	case *ast.SelectorExpr:
-		id, ok := log.X.(*ast.Ident)
-		return ok && id.Name == "panics" && log.Sel.Name == "Log"
+		return fullName(paths, log) == panicsPath+".Log"
 	case *ast.Ident:
-		return log.Name == "Log"
+		return log.Name == "Log" && modulePath+f.dir() == panicsPath
 	}
 	return false
 }

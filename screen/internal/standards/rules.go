@@ -13,17 +13,22 @@ const (
 type rule struct {
 	number int
 	check  func(*tree) []Finding
+	byHand bool
 }
 
 var rules = []rule{
-	{3, checkSizes},
-	{4, checkLayers},
-	{12, checkColors},
-	{15, checkForbidden},
+	{number: 3, check: checkSizes},
+	{number: 4, check: checkLayers},
+	{number: 12, check: checkColors},
+	{number: 15, check: checkForbidden, byHand: true},
 }
 
 func hasCheck(number int) bool {
 	return slices.ContainsFunc(rules, func(r rule) bool { return r.number == number })
+}
+
+func byHand(number int) bool {
+	return slices.ContainsFunc(rules, func(r rule) bool { return r.number == number && r.byHand })
 }
 
 func (t *tree) findings() []Finding {

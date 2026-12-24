@@ -25,14 +25,18 @@ type jsToken struct {
 	line int
 }
 
-var beforePattern = []string{"return", "typeof", "case", "in", "of", "delete", "void", "throw", "new", "else", "do", "instanceof"}
+var (
+	beforePattern = []string{"return", "typeof", "case", "in", "of", "delete", "void", "throw", "new", "else", "do", "instanceof"}
+	conditions    = []string{"if", "while", "for", "with"}
+	noMethods     = []string{"if", "while", "for", "with", "switch", "catch", "function"}
+)
 
 func isWord(c byte) bool {
 	return c == '_' || c == '$' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c >= 0x80
 }
 
-func scanJS(text string) ([]jsToken, string) {
-	code := []byte(text)
+func scanJS(text string) (tokens, places []jsToken, code string) {
+	clean := []byte(text)
 	var out []jsToken
 	line := 1
 	for i := 0; i < len(text); {
@@ -41,11 +45,11 @@ func scanJS(text string) ([]jsToken, string) {
 		switch c := text[i]; {
 		case strings.HasPrefix(text[i:], "//"):
 			i = until(text, i, "\n")
-			blank(code, from, i)
+			blank(clean, from, i)
 			continue
 		case strings.HasPrefix(text[i:], "/*"):
 			i = min(until(text, i+2, "*/")+2, len(text))
-			blank(code, from, i)
+			blank(clean, from, i)
 			line += strings.Count(text[from:i], "\n")
 			continue
 		case c == '\n':
@@ -59,6 +63,7 @@ func scanJS(text string) ([]jsToken, string) {
 			kind, i = jsString, stringEnd(text, i)
 		case c == '`':
 			kind, i = jsString, templateEnd(text, i)
+			places = append(places, templatePlaces(text[from:i], from, line)...)
 		case c == '/' && patternMayStart(out) && patternEnd(text, i) > 0:
 			kind, i = jsPattern, patternEnd(text, i)
 		case c >= '0' && c <= '9':
@@ -79,7 +84,29 @@ func scanJS(text string) ([]jsToken, string) {
 		out = append(out, jsToken{kind, text[from:i], from, i, line})
 		line += strings.Count(text[from:i], "\n")
 	}
-	return out, string(code)
+	return out, places, string(clean)
+}
+
+func templatePlaces(text string, from, line int) []jsToken {
+	var out []jsToken
+	for i := 1; i < len(text); i++ {
+		if text[i] == '\\' {
+			i++
+			continue
+		}
+		if !strings.HasPrefix(text[i:], "${") {
+			continue
+		}
+		start, end := i+2, placeEnd(text, i+2)
+		inner, deeper, _ := scanJS(text[start:max(start, end-1)])
+		at := line + strings.Count(text[:start], "\n")
+		for _, t := range slices.Concat(inner, []jsToken{{kind: jsSign, text: ";", line: 1}}, deeper) {
+			t.from, t.to, t.line = t.from+from+start, t.to+from+start, t.line+at-1
+			out = append(out, t)
+		}
+		i = end - 1
+	}
+	return out
 }
 
 func until(text string, i int, end string) int {
@@ -96,7 +123,11 @@ func patternMayStart(before []jsToken) bool {
 	last := before[len(before)-1]
 	switch last.kind {
 	case jsSign:
-		return last.text != ")" && last.text != "]" && last.text != "}"
+		if last.text == ")" {
+			open := opening(before, len(before)-1)
+			return open > 0 && before[open-1].kind == jsWord && slices.Contains(conditions, before[open-1].text)
+		}
+		return last.text != "]" && last.text != "}"
 	case jsWord:
 		return slices.Contains(beforePattern, last.text)
 	}
@@ -164,7 +195,22 @@ func placeEnd(text string, i int) int {
 
 func (t jsToken) is(text string) bool { return t.kind != jsString && t.text == text }
 
-func (t jsToken) value() string { return strings.Trim(t.text, "\"'`") }
+func (t jsToken) value() string {
+	if !strings.HasPrefix(t.text, "`") {
+		return strings.Trim(t.text, "\"'")
+	}
+	var b strings.Builder
+	text := strings.Trim(t.text, "`")
+	for {
+		before, after, ok := strings.Cut(text, "${")
+		b.WriteString(before)
+		if !ok {
+			return b.String()
+		}
+		b.WriteByte(' ')
+		text = after[min(placeEnd(after, 0), len(after)):]
+	}
+}
 
 func (f *file) scriptFunctions() []function {
 	type open struct {
@@ -177,7 +223,8 @@ func (f *file) scriptFunctions() []function {
 		for len(inside) > 0 && tok.from >= inside[len(inside)-1].to {
 			inside = inside[:len(inside)-1]
 		}
-		if !tok.is("function") && !tok.is("=>") {
+		method := f.isMethod(i)
+		if !tok.is("function") && !tok.is("=>") && !method {
 			continue
 		}
 		brace := f.bodyOf(i)
@@ -190,6 +237,9 @@ func (f *file) scriptFunctions() []function {
 		}
 		from, to := f.tokens[start].from, f.tokens[f.closing(brace)].to
 		name := f.nameOf(i, start)
+		if method {
+			name = tok.text
+		}
 		if name == "" {
 			name = "a function at the top"
 			if len(inside) > 0 {
@@ -210,8 +260,18 @@ func (f *file) wrapsTheFile(i int) bool {
 	return !slices.ContainsFunc(after, func(t jsToken) bool { return t.kind != jsSign })
 }
 
+func (f *file) isMethod(i int) bool {
+	if f.tokens[i].kind != jsWord || slices.Contains(noMethods, f.tokens[i].text) || i+1 >= len(f.tokens) || !f.tokens[i+1].is("(") {
+		return false
+	}
+	if i > 0 && (f.tokens[i-1].is("function") || f.tokens[i-1].is(".") || f.tokens[i-1].is("new")) {
+		return false
+	}
+	return (i < 2 || !f.tokens[i-1].is("*") || !f.tokens[i-2].is("function")) && f.bodyOf(i) >= 0
+}
+
 func (f *file) bodyOf(i int) int {
-	if f.tokens[i].is("function") {
+	if !f.tokens[i].is("=>") {
 		for i++; i < len(f.tokens) && !f.tokens[i].is("("); i++ {
 		}
 		if i < len(f.tokens) {
@@ -243,12 +303,17 @@ func (f *file) arrowStart(i int) int {
 	if i--; !f.tokens[i].is(")") {
 		return i
 	}
-	for depth := 0; i >= 0; i-- {
-		if f.tokens[i].is(")") {
+	return opening(f.tokens, i)
+}
+
+func opening(tokens []jsToken, i int) int {
+	depth := 0
+	for ; i >= 0; i-- {
+		switch t := tokens[i]; {
+		case t.is(")") || t.is("]") || t.is("}"):
 			depth++
-		}
-		if f.tokens[i].is("(") {
-			if depth--; depth == 0 {
+		case t.is("(") || t.is("[") || t.is("{"):
+			if depth--; depth <= 0 {
 				return i
 			}
 		}

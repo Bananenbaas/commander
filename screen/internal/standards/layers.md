@@ -30,7 +30,7 @@ Core and device never use each other. They meet in `cmd/commander`, through
 ## Scripts
 
 The scripts of the window, in `gui/web`. A page is one or more scripts; it uses
-no other page.
+no other page. A script in a folder is named with it: `components/card.js`.
 
 - **Script base** (uses nothing): keys.js
 - **Components** (uses Script base): buttons.js, lightparts.js, mousepic.js, service.js
@@ -45,7 +45,8 @@ no other page.
 ## Devices
 
 A group above with the name of a device is that device's own code. A new device
-is one id here, one group of packages and one page.
+is one id here, one group of packages and one page, and the group has the id as
+its name.
 
 - **Device ids**: kb7, g703, displaypad, motherboard
 - **May name every device**: folder, winsvc, cmd/commander/modules.go, cmd/devicetest, cmd/g703, cmd/kb7screen, cmd/writetest

@@ -24,6 +24,7 @@ func (c *counter) add(f *file, line int, what, says, fix string) {
 		})
 	}
 	c.findings[i].Number++
+	c.findings[i].spots = append(c.findings[i].spots, spot{f.rel, line})
 }
 
 func (c *counter) placeOf(f *file) string {

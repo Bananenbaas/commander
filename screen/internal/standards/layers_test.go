@@ -137,3 +137,84 @@ func TestLayersThatCannotBeRead(t *testing.T) {
 		}
 	}
 }
+
+func TestScriptsInAFolderOfTheWindow(t *testing.T) {
+	expect(t, layerFindings(t, scriptDir+"/components/card.js", "var a = 1;\n"),
+		scriptDir+"/components/card.js:1: components/card.js stands in no layer (rule 4).")
+	tr := &tree{layers: strings.Replace(testLayers, "keys.js", "keys.js, components/card.js", 1), files: []*file{
+		source(t, scriptDir+"/games.js", "window.CommanderGames = {};\n"),
+		source(t, scriptDir+"/components/card.js", "var a = window.CommanderGames, b = \"kb7\";\n"),
+	}}
+	expect(t, worse(nil, checkLayers(tr)),
+		scriptDir+"/components/card.js:1: components/card.js uses games.js, which",
+		scriptDir+"/components/card.js:1: components/card.js names the device kb7 (rule 4).")
+}
+
+func TestEveryWayAScriptNamesADevice(t *testing.T) {
+	for script, times := range map[string]string{
+		`var KB = "kb7"; f(KB); if (id === KB) {}`:               " 3 times",
+		`var o = { KB: 1 }, KB = "kb7"; o.KB = a ? KB : 0;`:      " 2 times",
+		`function a() { var x = "kb7"; } function b(x) { x(); }`: "",
+		`if (id === "kb" + "7") {}`:                              "",
+		`f(d.kb7);`:                                              "",
+		`f({ kb7: 1 });`:                                         "",
+		`"kb7 g703".split(" ");`:                                 "",
+		"f(`${d.kb7}`);":                                         "",
+	} {
+		got := layerFindings(t, scriptDir+"/games.js", script+"\n")
+		if len(got) == 0 || !strings.HasPrefix(got[0], scriptDir+"/games.js:1: games.js names the device kb7"+times+" (rule 4).") {
+			t.Errorf("%s: %q", script, got)
+		}
+	}
+	expect(t, layerFindings(t, scriptDir+"/games.js", "var a = \"the kb7 and g703\", b = \"devices/kb7\", kb70 = 1;\n// kb7\n"))
+}
+
+func TestEveryWayAPackageNamesADevice(t *testing.T) {
+	for code, times := range map[string]string{
+		`const keys = "kb" + "7"`:                        "",
+		`var keys = strings.Fields("kb7 g703")`:          "",
+		"const k = \"k\" + (\"b\" + \"7\")\n\nvar x = k": " 2 times",
+	} {
+		got := layerFindings(t, "internal/light/a.go", "package light\n\n"+code+"\n")
+		if len(got) == 0 || !strings.HasPrefix(got[0], "internal/light/a.go:3: light names the device kb7"+times+" (rule 4).") {
+			t.Errorf("%s: %q", code, got)
+		}
+	}
+}
+
+func TestAWordAScriptPutsOnTheWindow(t *testing.T) {
+	expect(t, layerFindings(t,
+		scriptDir+"/app.js", "window.b = 1;\n",
+		scriptDir+"/games.js", "function f(b) { return b + o.b; }\n"))
+	expect(t, layerFindings(t,
+		scriptDir+"/app.js", "window.b = 1;\n",
+		scriptDir+"/games.js", "f(window.b);\n"),
+		scriptDir+"/games.js:1: games.js uses app.js, which")
+}
+
+func TestADeviceWithoutAnId(t *testing.T) {
+	text := testLayers + "- **More** (uses Base):\n  - **Everest**: everest, modules/everest\n"
+	got := worse(nil, checkLayers(&tree{layers: text}))
+	if len(got) != 1 || !strings.Contains(got[0], "layers.md: Everest has a module and no id in Device ids") {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestLayerMistakesHaveNoException(t *testing.T) {
+	for _, tr := range []*tree{
+		{layers: "- **Core** (uses Bas): store\n"},
+		{layers: testLayers, files: []*file{source(t, "internal/fresh/a.go", "package fresh\n")}},
+	} {
+		findings := checkLayers(tr)
+		if len(findings) != 1 {
+			t.Fatalf("got %v", findings)
+		}
+		list := []Exception{{Rule: 4, Place: findings[0].Place, What: findings[0].What, Number: 9, Reason: "x", Date: "2026-12-24"}}
+		if len(worse(list, findings)) != 1 {
+			t.Errorf("an exception hides %q", worse(nil, findings))
+		}
+		if got := take(nil, findings, "x", "2026-12-24"); len(got) != 0 {
+			t.Errorf("taken: %v", got)
+		}
+	}
+}

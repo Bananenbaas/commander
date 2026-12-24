@@ -107,10 +107,10 @@ func TestSizes(t *testing.T) {
 	}, data: []string{"internal/a/table.go", "internal/a/notable.go"}}
 	got := worse(nil, checkSizes(tree))
 	want := []string{
+		"internal/a/notable.go: it is listed as data and has functions (rule 3).",
 		"internal/a/a.go: 601 lines without comments, and 600 is the most (rule 3).",
 		"internal/a/a_test.go: 1001 lines without comments, and 1000 is the most (rule 3).",
 		"internal/a/f.go:2: function f has 101 lines, and 100 is the most (rule 3).",
-		"internal/a/notable.go: it is listed as data and has functions (rule 3).",
 		"web/a.js: 603 lines without comments, and 600 is the most (rule 3).",
 		"web/a.js:2: function f has 301 lines, and 300 is the most (rule 3).",
 		"web/a.css: 601 lines without comments, and 600 is the most (rule 3).",
@@ -123,4 +123,50 @@ func TestSizes(t *testing.T) {
 			t.Errorf("got  %s\nwant %s", got[i], want[i])
 		}
 	}
+}
+
+func TestAFunctionHeldByAVariable(t *testing.T) {
+	f := source(t, "a.go", "package a\n\nvar Big = func() int {\n\treturn 1\n}\n\nvar table = map[string]func(){\n\t\"a\": func() {},\n\t\"b\": func() {\n\t\tfunc() {}()\n\t},\n}\n")
+	got := f.functions()
+	if len(got) != 3 || got[0].name != "Big" || got[0].lines != 3 || got[0].line != 3 || got[1].name != "table" || got[2].name != "table" || got[2].lines != 3 {
+		t.Errorf("found %+v", got)
+	}
+}
+
+func TestScriptMethods(t *testing.T) {
+	f := source(t, "a.js", `class A {
+  constructor(a) {
+    if (a) { b(a); }
+  }
+  static async load(a = {}) {
+    return a;
+  }
+  get size() { return 1; }
+}
+var o = {
+  draw() {
+    while (x) { y(); }
+  }
+};
+new B(a);
+`)
+	got := map[string]int{}
+	for _, fn := range f.functions() {
+		got[fn.name] = fn.lines
+	}
+	if len(got) != 4 || got["constructor"] != 3 || got["load"] != 3 || got["size"] != 1 || got["draw"] != 3 {
+		t.Errorf("found %v", got)
+	}
+}
+
+func TestDataFiles(t *testing.T) {
+	tr := &tree{files: []*file{
+		source(t, "internal/a/code.go", "package a\n\nvar big = func() {}\n"), source(t, "web/a.css", "a { top: 0; }\n"), source(t, "internal/a/table.go", "package a\n\nvar a = 1\n"),
+	}, data: []string{"internal/a/code.go", "web/a.css", "internal/a/gone.go", "internal/a/table.go"}}
+	findings := checkSizes(tr)
+	got := worse(take(nil, findings, "x", "2026-12-24"), findings)
+	expect(t, got,
+		"internal/a/code.go: it is listed as data and has functions (rule 3).",
+		"web/a.css: it is listed as data and is no Go file or script (rule 3).",
+		"internal/a/gone.go: it is listed as data and is not there (rule 3).")
 }

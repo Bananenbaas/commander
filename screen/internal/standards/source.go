@@ -24,6 +24,7 @@ type file struct {
 	set    *token.FileSet
 	parsed *ast.File
 	tokens []jsToken
+	places []jsToken
 }
 
 type tree struct {
@@ -103,7 +104,7 @@ func newFile(rel string, b []byte) (*file, error) {
 		f.parsed = parsed
 		f.code = withoutGoComments(f.text)
 	case ".js":
-		f.tokens, f.code = scanJS(f.text)
+		f.tokens, f.places, f.code = scanJS(f.text)
 	case ".css":
 		f.code = withoutBlocks(f.text, "/*", "*/", true)
 	case ".html":
@@ -116,6 +117,12 @@ func (f *file) ext() string     { return path.Ext(f.rel) }
 func (f *file) dir() string     { return path.Dir(f.rel) }
 func (f *file) isTest() bool    { return strings.HasSuffix(f.rel, "_test.go") }
 func (f *file) isProduct() bool { return !f.isTest() && f.dir() != "internal/standards" }
+
+func (f *file) inWindow() bool { return strings.HasPrefix(f.rel, scriptDir+"/") }
+
+func (f *file) scriptName() string { return strings.TrimPrefix(f.rel, scriptDir+"/") }
+
+func (f *file) words() []jsToken { return slices.Concat(f.tokens, f.places) }
 
 func (f *file) lineAt(pos token.Pos) int { return f.set.Position(pos).Line }
 
@@ -136,15 +143,38 @@ func (f *file) functions() []function {
 		return f.scriptFunctions()
 	}
 	var out []function
+	add := func(name string, n ast.Node) {
+		from, to := f.set.Position(n.Pos()), f.set.Position(n.End())
+		out = append(out, function{name, from.Line, codeLines(f.code[from.Offset:to.Offset])})
+	}
 	for _, d := range f.parsed.Decls {
-		fn, ok := d.(*ast.FuncDecl)
-		if !ok {
-			continue
+		switch d := d.(type) {
+		case *ast.FuncDecl:
+			add(goName(d), d)
+		case *ast.GenDecl:
+			for _, spec := range d.Specs {
+				heldFunctions(spec, add)
+			}
 		}
-		from, to := f.set.Position(fn.Pos()), f.set.Position(fn.End())
-		out = append(out, function{goName(fn), from.Line, codeLines(f.code[from.Offset:to.Offset])})
 	}
 	return out
+}
+
+func heldFunctions(spec ast.Spec, add func(string, ast.Node)) {
+	v, ok := spec.(*ast.ValueSpec)
+	if !ok {
+		return
+	}
+	for i, value := range v.Values {
+		name := v.Names[min(i, len(v.Names)-1)].Name
+		ast.Inspect(value, func(n ast.Node) bool {
+			fn, is := n.(*ast.FuncLit)
+			if is {
+				add(name, fn)
+			}
+			return !is
+		})
+	}
 }
 
 func goName(fn *ast.FuncDecl) string {

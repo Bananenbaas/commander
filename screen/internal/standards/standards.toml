@@ -7,6 +7,14 @@ date = "2026-12-24"
 
 [[exception]]
 rule = 3
+place = "cmd/commander/folders.go"
+what = "lines"
+number = 650
+reason = "Under the limit by less than 10 lines, or on it, when the rule came; the room lets a small fix fit"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
 place = "cmd/commander/main_windows.go"
 what = "function commander"
 number = 350
@@ -40,6 +48,14 @@ date = "2026-12-24"
 [[exception]]
 rule = 3
 place = "internal/apply/apply.go"
+what = "function ApplyOn"
+number = 150
+reason = "Under the limit by less than 10 lines, or on it, when the rule came; the room lets a small fix fit"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/apply/apply.go"
 what = "lines"
 number = 850
 reason = "Longer than the limit from before the rule; it is split by subject when its package is cleaned up"
@@ -51,6 +67,22 @@ place = "internal/apply/apply_test.go"
 what = "lines"
 number = 1650
 reason = "Longer than the limit from before the rule; it is split with the code it tests"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/apply/defaults.go"
+what = "function WriteDefaults"
+number = 150
+reason = "Under the limit by less than 10 lines, or on it, when the rule came; the room lets a small fix fit"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/apply/defaults_test.go"
+what = "lines"
+number = 1050
+reason = "Under the limit by less than 10 lines, or on it, when the rule came; the room lets a small fix fit"
 date = "2026-12-24"
 
 [[exception]]
@@ -272,6 +304,14 @@ date = "2026-12-24"
 [[exception]]
 rule = 3
 place = "internal/layout/layout.go"
+what = "function buildButton"
+number = 150
+reason = "Under the limit by less than 10 lines, or on it, when the rule came; the room lets a small fix fit"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/layout/layout.go"
 what = "lines"
 number = 750
 reason = "Longer than the limit from before the rule; it is split by subject when its package is cleaned up"
@@ -384,6 +424,22 @@ date = "2026-12-24"
 [[exception]]
 rule = 3
 place = "internal/supervisor/supervisor.go"
+what = "function New"
+number = 150
+reason = "Under the limit by less than 10 lines, or on it, when the rule came; the room lets a small fix fit"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/supervisor/supervisor.go"
+what = "function Supervisor.Serve"
+number = 150
+reason = "Under the limit by less than 10 lines, or on it, when the rule came; the room lets a small fix fit"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/supervisor/supervisor.go"
 what = "function Supervisor.defaultsWork"
 number = 150
 reason = "Longer than the limit from before the rule; it is split when its package is cleaned up"
@@ -403,6 +459,14 @@ place = "internal/supervisor/supervisor_test.go"
 what = "lines"
 number = 2100
 reason = "Longer than the limit from before the rule; it is split with the code it tests"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/tray/tray_windows.go"
+what = "function windowProc"
+number = 150
+reason = "Under the limit by less than 10 lines, or on it, when the rule came; the room lets a small fix fit"
 date = "2026-12-24"
 
 [[exception]]
@@ -625,7 +689,7 @@ date = "2026-12-24"
 rule = 4
 place = "internal/gui/web/app.js"
 what = "device kb7"
-number = 48
+number = 54
 reason = "The window still knows the devices it was built for; it moves to the device's page in the split"
 date = "2026-12-24"
 
@@ -641,7 +705,7 @@ date = "2026-12-24"
 rule = 4
 place = "internal/gui/web/buttons.js"
 what = "device kb7"
-number = 4
+number = 6
 reason = "The window still knows the devices it was built for; it moves to the device's page in the split"
 date = "2026-12-24"
 
@@ -657,7 +721,7 @@ date = "2026-12-24"
 rule = 4
 place = "internal/gui/web/games.js"
 what = "device displaypad"
-number = 5
+number = 6
 reason = "The window still knows the devices it was built for; it moves to the device's page in the split"
 date = "2026-12-24"
 
@@ -673,7 +737,7 @@ date = "2026-12-24"
 rule = 4
 place = "internal/gui/web/games.js"
 what = "device kb7"
-number = 3
+number = 21
 reason = "The window still knows the devices it was built for; it moves to the device's page in the split"
 date = "2026-12-24"
 
@@ -683,6 +747,14 @@ place = "internal/gui/web/mouse.js"
 what = "uses games.js"
 number = 1
 reason = "The question dialog stands in the page of the game profiles; it becomes a component"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/gui/web/mousepic.js"
+what = "device g703"
+number = 1
+reason = "The table of the mouse drawings names each mouse by its id; the G703's drawing moves to its page in the split"
 date = "2026-12-24"
 
 [[exception]]
@@ -697,7 +769,7 @@ date = "2026-12-24"
 rule = 4
 place = "internal/gui/web/service.js"
 what = "device displaypad"
-number = 1
+number = 2
 reason = "The window still knows the devices it was built for; it moves to the device's page in the split"
 date = "2026-12-24"
 
@@ -705,7 +777,7 @@ date = "2026-12-24"
 rule = 4
 place = "internal/gui/web/service.js"
 what = "device g703"
-number = 1
+number = 2
 reason = "The window still knows the devices it was built for; it moves to the device's page in the split"
 date = "2026-12-24"
 
@@ -920,14 +992,6 @@ date = "2026-12-24"
 [[exception]]
 rule = 12
 place = "internal/gui/web/app.css"
-what = "width of .lcanvas"
-number = 1
-reason = "A picture of a device"
-date = "2026-12-24"
-
-[[exception]]
-rule = 12
-place = "internal/gui/web/app.css"
 what = "width of .lfld-head > .lnum"
 number = 1
 reason = "A field or column for a short number, not made to grow with the font yet"
@@ -954,15 +1018,7 @@ rule = 12
 place = "internal/gui/web/app.css"
 what = "width of .mrow"
 number = 1
-reason = "A field or column for a short number, not made to grow with the font yet"
-date = "2026-12-24"
-
-[[exception]]
-rule = 12
-place = "internal/gui/web/app.css"
-what = "width of .work"
-number = 1
-reason = "The dialogs are 420 px wide, and narrower only in a small window"
+reason = "The last column of the volume mixer holds a word (muted, playing) and the one before it a number; not made to grow with the font yet"
 date = "2026-12-24"
 
 [[exception]]
@@ -994,7 +1050,7 @@ rule = 12
 place = "internal/gui/web/lighting.js"
 what = "colors"
 number = 10
-reason = "Colors a user can give a lamp or a button, and the lamps in a picture of a device"
+reason = "Colors a user can give a lamp, and copies of --accent and --line for the picture of the keyboard, used only when the variable cannot be read"
 date = "2026-12-24"
 
 [[exception]]
@@ -1010,15 +1066,15 @@ rule = 12
 place = "internal/gui/web/mouse.js"
 what = "colors"
 number = 2
-reason = "Colors of the lamps in a picture of a device"
+reason = "White for a lamp without a color: one in the picture of the mouse, one as the start of a color field"
 date = "2026-12-24"
 
 [[exception]]
 rule = 12
 place = "internal/gui/web/mousepic.js"
 what = "colors"
-number = 6
-reason = "Colors of the lamps in a picture of a device"
+number = 10
+reason = "Colors of the lamps in a picture of a device, and black and white of its SVG masks, never seen as a color"
 date = "2026-12-24"
 
 [[exception]]
@@ -1027,4 +1083,28 @@ place = "cmd/commander/window_windows.go"
 what = "goroutine"
 number = 1
 reason = "The update check after its switch in Settings starts without the panic log; found by the first run of this check"
+date = "2026-12-24"
+
+[[exception]]
+rule = 15
+place = "internal/bridge/bridge.go"
+what = "goroutine"
+number = 1
+reason = "Closes the pipe when its context ends, in one call; found when the check learned to see AfterFunc"
+date = "2026-12-24"
+
+[[exception]]
+rule = 15
+place = "internal/control/control.go"
+what = "goroutine"
+number = 1
+reason = "Ends a batch of saves after a minute, without the panic log; found when the check learned to see AfterFunc"
+date = "2026-12-24"
+
+[[exception]]
+rule = 15
+place = "internal/session/session_windows.go"
+what = "goroutine"
+number = 1
+reason = "Posts one message to its own window when its context ends; found when the check learned to see AfterFunc"
 date = "2026-12-24"

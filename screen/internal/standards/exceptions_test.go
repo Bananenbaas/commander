@@ -27,7 +27,7 @@ func TestCompare(t *testing.T) {
 		"under it":      {[]Exception{entry("a.js", 700)}, size("a.js", 640), ""},
 		"over it":       {[]Exception{entry("a.js", 700)}, size("a.js", 701), "a.js: 701 lines, and its entry in standards.toml allows 700 (rule 3). Split it by subject."},
 		"without one":   {nil, size("a.js", 601), "a.js: 601 lines, and 600 is the most (rule 3). Split it by subject."},
-		"another's":     {[]Exception{entry("b.js", 700)}, size("a.js", 601), "a.js: 601 lines, and 600 is the most (rule 3). Split it by subject."},
+		"another's":     {[]Exception{entry("b.js", 600)}, size("a.js", 601), "a.js: 601 lines, and 600 is the most (rule 3). Split it by subject."},
 		"with the line": {nil, Finding{Rule: 15, Place: "a.js", What: "innerHTML", Number: 1, At: "a.js:7", Times: true, Says: "innerHTML is used", Fix: "Use textContent."}, "a.js:7: innerHTML is used (rule 15). Use textContent."},
 		"twice":         {nil, Finding{Rule: 4, Place: "a", What: "device kb7", Number: 2, At: "a/b.go:7", Times: true, Says: "a names the device kb7", Fix: "Ask."}, "a/b.go:7: a names the device kb7 2 times (rule 4). Ask."},
 		"once more": {
@@ -46,9 +46,9 @@ func TestCompare(t *testing.T) {
 
 func TestTightenOnlyLowers(t *testing.T) {
 	got := tighten(
-		[]Exception{entry("better.js", 900), entry("worse.js", 700), entry("same.js", 700), entry("gone.js", 700), entry("small.js", 700)},
-		[]Finding{size("better.js", 777), size("worse.js", 850), size("same.js", 690), size("small.js", 600), size("new.js", 900)})
-	want := []Exception{entry("better.js", 800), entry("same.js", 700), entry("worse.js", 700)}
+		[]Exception{entry("near.js", 650), entry("better.js", 900), entry("worse.js", 700), entry("same.js", 700), entry("gone.js", 700), entry("small.js", 700)},
+		[]Finding{size("better.js", 777), size("worse.js", 850), size("same.js", 690), size("small.js", 590), size("near.js", 591), size("new.js", 900)})
+	want := []Exception{entry("near.js", 650), entry("better.js", 800), entry("same.js", 700), entry("worse.js", 700)}
 	if !sameEntries(got, want) {
 		t.Errorf("got %v\nwant %v", got, want)
 	}
@@ -59,7 +59,7 @@ func TestTakeNamesWhatItRaises(t *testing.T) {
 		[]Exception{entry("better.js", 900), entry("worse.js", 700)},
 		[]Finding{size("better.js", 777), size("worse.js", 850), size("new.js", 611)}, "Merged the notice", "2026-12-24")
 	raised, added := entry("worse.js", 900), entry("new.js", 650)
-	raised.Reason, raised.Date = "Merged the notice", "2026-12-24"
+	raised.Reason, raised.Date = "Not split yet. Raised from 700 to 900: Merged the notice", "2026-12-24"
 	added.Reason, added.Date = "Merged the notice", "2026-12-24"
 	if want := []Exception{entry("better.js", 800), added, raised}; !sameEntries(got, want) {
 		t.Errorf("got %v\nwant %v", got, want)
@@ -149,7 +149,7 @@ func TestChanges(t *testing.T) {
 		[]Exception{entry("raised.js", 700), entry("lower.js", 900), entry("gone.js", 700)},
 		[]Exception{raised, entry("lower.js", 700), entry("new.js", 650)})
 	want := []string{
-		"raised from 700 to 900: rule 3, raised.js, lines (2026-12-01: Not split yet)",
+		"raised from 700 to 900 without a new reason: rule 3, raised.js, lines (2026-12-01: Not split yet)",
 		"new, 650: rule 3, new.js, lines (2026-12-01: Not split yet)",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
