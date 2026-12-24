@@ -43,3 +43,19 @@ func TestUserLockPathFallsBackToAPrivateCacheFolder(t *testing.T) {
 		t.Fatalf("folder mode = %v, want 0700", fi.Mode().Perm())
 	}
 }
+
+func TestUserLockFollowsNoSymbolicLink(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_RUNTIME_DIR", dir)
+	target := filepath.Join(dir, "target")
+	if err := os.WriteFile(target, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(dir, "commander-kb7.lock")); err != nil {
+		t.Fatal(err)
+	}
+	if release, err := acquireUser(); err == nil {
+		release()
+		t.Fatal("the lock was taken through a symbolic link")
+	}
+}

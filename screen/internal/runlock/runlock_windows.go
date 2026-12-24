@@ -13,8 +13,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// Acquire takes the lock on dir. The file is opened without sharing and is
-// deleted when the handle closes, which also happens when the process dies.
 func Acquire(dir string) (release func() error, err error) {
 	name, err := windows.UTF16PtrFromString(filepath.Join(dir, FileName))
 	if err != nil {
@@ -30,10 +28,6 @@ func Acquire(dir string) (release func() error, err error) {
 	return releaseOnce(func() error { return windows.CloseHandle(h) }), nil
 }
 
-// mapCreateError turns the error of creating the lock file into ErrHeld when
-// another process has it open. Any other failure, such as an access denied
-// error for an unwritable folder or a lock file still pending deletion, is
-// returned with its cause.
 func mapCreateError(path string, err error) error {
 	if errors.Is(err, windows.ERROR_SHARING_VIOLATION) {
 		return ErrHeld
@@ -41,11 +35,8 @@ func mapCreateError(path string, err error) error {
 	return fmt.Errorf("cannot create the lock file %s: %w (is the folder writable?)", path, err)
 }
 
-// userMutexName is the per-user mutex of the run loop.
 const userMutexName = `Local\Commander-KB7`
 
-// acquireUser creates the named mutex and keeps its handle open until
-// release; the system closes it when the process dies.
 func acquireUser() (release func() error, err error) {
 	name, err := windows.UTF16PtrFromString(userMutexName)
 	if err != nil {
