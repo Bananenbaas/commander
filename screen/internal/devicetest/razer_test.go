@@ -6,15 +6,12 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
-	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 )
 
 // designRazer is the list of reads in docs/design/device-test.md (Razer
@@ -263,38 +260,18 @@ func razerMouseCollections() []device.HIDCollection {
 	}
 }
 
-// razerSystem is a computer with these collections; every collection
-// opened for feature reports is f, and is recorded.
-func razerSystem(t *testing.T, cs []device.HIDCollection, f *fakeRazer, opened *[]device.HIDCollection) System {
-	var pages []string
-	sys := testSystem(t, func(v, p uint16) (hidpp.Transport, error) {
-		t.Errorf("HID++ opened for %04x:%04x", v, p)
-		return nil, errors.New("not here")
-	}, &pages)
-	sys.List = func() ([]device.HIDCollection, error) { return cs, nil }
-	sys.OpenFeature = func(c device.HIDCollection) (FeatureTransport, error) {
-		*opened = append(*opened, c)
-		return f, nil
-	}
-	sys.Sleep = f.sleep
-	return sys
-}
-
-// runRazer runs the whole test on the first device of cs and returns the
-// output and the saved report.
 func runRazer(t *testing.T, cs []device.HIDCollection, f *fakeRazer) (out, report string, opened []device.HIDCollection) {
 	t.Helper()
-	sys := razerSystem(t, cs, f, &opened)
-	var o bytes.Buffer
-	if code := Run(strings.NewReader("1\nn\n\n"), &o, sys); code != 0 {
-		t.Errorf("exit code %d", code)
-	}
-	name := reportName(sys.Now)
-	saved, err := os.ReadFile(filepath.Join(sys.Dir, name))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return o.String(), string(saved), opened
+	out, report = readAll(cs, Access{
+		OpenHIDPP: noHIDPP(t),
+		OpenFeature: func(c device.HIDCollection) (FeatureTransport, error) {
+			opened = append(opened, c)
+			return f, nil
+		},
+		Sleep: f.sleep,
+		Clock: fixedClock,
+	})
+	return out, report, opened
 }
 
 // checkSent checks every feature report written: 91 bytes with report id
@@ -351,7 +328,6 @@ func TestRazerFullRunKeyboard(t *testing.T) {
 	}
 	checkSent(t, f, razerProducts[0x025c])
 	for _, want := range []string{
-		"Reading device 1 of 1: the Razer BlackWidow V3 Pro. Do not unplug it.\n",
 		"\nRazer requests (the protocol as OpenRazer describes it), with the raw answer and the time each took\n",
 		"class 00 id 81 args 00 00 interface 2 transaction ff try 1 answer 02 ff 00 00 00 02 00 81 01 02 00 00",
 		"class 0f id 84 args 01 05 interface 2 transaction 9f try 1 answer 02 9f 00 00 00 03 0f 84 01 05 80 00",
@@ -369,7 +345,7 @@ func TestRazerFullRunKeyboard(t *testing.T) {
 			t.Errorf("report lacks %q", want)
 		}
 	}
-	if strings.Contains(out, textNoAnswerRazer) || strings.Contains(text, "did not answer") {
+	if strings.Contains(out, silentRazer) || strings.Contains(text, "did not answer") {
 		t.Error("said the device did not answer")
 	}
 	checkNoRazerSerial(t, out)
@@ -541,11 +517,8 @@ func TestRazerNoAnswer(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			f := &fakeRazer{answer: c.answer}
 			out, text, _ := runRazer(t, razerMouseCollections(), f)
-			if !strings.Contains(out, ": "+textNoAnswerRazer+"\n") {
+			if !strings.Contains(out, silentRazer) {
 				t.Errorf("output lacks the Razer no-answer text:\n%s", out)
-			}
-			if strings.Contains(out, textNoAnswer) {
-				t.Error("output has the Logitech no-answer text")
 			}
 			if !strings.Contains(text, "\nthe Razer device did not answer\n") {
 				t.Error("the summary does not say it")
@@ -574,11 +547,8 @@ func TestRazerUnlistedSendsNothing(t *testing.T) {
 	if !strings.Contains(text, "a Razer product OpenRazer does not list: nothing sent\n") {
 		t.Errorf("report:\n%s", text)
 	}
-	if strings.Contains(text, "Razer requests") || strings.Contains(out, textNoAnswerRazer) {
+	if strings.Contains(text, "Razer requests") || strings.Contains(out, silentRazer) {
 		t.Error("the report has a Razer part")
-	}
-	if !strings.Contains(text, "1. interface 0, collection 1, usage page 0001 usage 0002, input 8, output 0, feature 91 bytes\n") {
-		t.Error("the Windows part is missing")
 	}
 }
 
@@ -593,7 +563,7 @@ func TestRazerNoCollectionOnTheInterface(t *testing.T) {
 	if !strings.Contains(text, "no collection with a 90-byte feature report on interface 2: nothing sent\n") {
 		t.Errorf("report:\n%s", text)
 	}
-	if strings.Contains(out, textNoAnswerRazer) {
+	if strings.Contains(out, silentRazer) {
 		t.Error("said the device did not answer")
 	}
 }
@@ -613,17 +583,11 @@ func TestRazerCollection(t *testing.T) {
 	}
 }
 
-func TestRazerOpenErrorIsScrubbed(t *testing.T) {
-	var opened []device.HIDCollection
-	f := &fakeRazer{}
-	sys := razerSystem(t, razerMouseCollections(), f, &opened)
-	sys.OpenFeature = func(c device.HIDCollection) (FeatureTransport, error) {
-		return nil, fmt.Errorf("could not open %s: access denied", c.Path)
-	}
-	var out bytes.Buffer
-	Run(strings.NewReader("1\nn\n\n"), &out, sys)
-	checkNoRazerSerial(t, out.String())
-	if !strings.Contains(out.String(), textNoAnswerRazer) {
-		t.Error("no no-answer text")
+func TestARazerDeviceThatCannotBeOpened(t *testing.T) {
+	out, report := readAll(razerMouseCollections(), Access{
+		OpenFeature: func(device.HIDCollection) (FeatureTransport, error) { return nil, errors.New("access denied") }, Clock: fixedClock,
+	})
+	if !strings.HasSuffix(out, silentRazer) || !strings.Contains(report, "\nthe Razer device did not answer\n") {
+		t.Errorf("outcome %q, report:\n%s", out, report)
 	}
 }

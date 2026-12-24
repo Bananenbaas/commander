@@ -4,7 +4,6 @@ package devicetest
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -18,28 +17,6 @@ type Device struct {
 	Vendor, Product uint16
 	Name            string
 	Collections     []device.HIDCollection
-}
-
-// ids is "046d:c090".
-func (d Device) ids() string {
-	return fmt.Sprintf("%04x:%04x", d.Vendor, d.Product)
-}
-
-// title is how the texts name the device: its product name, or its ids
-// when Windows has no name for it.
-func (d Device) title() string {
-	if d.Name == "" {
-		return d.ids()
-	}
-	return d.Name
-}
-
-// label is the device in the list: "G703 LIGHTSPEED (046d:c090)".
-func (d Device) label() string {
-	if d.Name == "" {
-		return d.ids()
-	}
-	return fmt.Sprintf("%s (%s)", d.Name, d.ids())
 }
 
 // Group groups the collections by device (vendor and product id),
@@ -66,7 +43,7 @@ func Group(cs []device.HIDCollection) []Device {
 	}
 	for i, d := range out {
 		if generic(d.Name) {
-			if n := KnownName(d.Vendor, d.Product); n != "" {
+			if n := knownName(d.Vendor, d.Product); n != "" {
 				out[i].Name = n
 			}
 		}
@@ -86,13 +63,4 @@ func Group(cs []device.HIDCollection) []Device {
 // with "HID" in any language Windows uses for it.
 func generic(name string) bool {
 	return name == "" || strings.HasPrefix(strings.ToUpper(name), "HID")
-}
-
-// listLines numbers the devices from 1: "3. G703 LIGHTSPEED (046d:c090)".
-func listLines(ds []Device) []string {
-	out := make([]string, len(ds))
-	for i, d := range ds {
-		out[i] = fmt.Sprintf("%d. %s", i+1, d.label())
-	}
-	return out
 }

@@ -5,15 +5,11 @@ package devicetest
 import (
 	"bytes"
 	"errors"
-	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
-	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 )
 
 // designStreamDeck is the list of reads in docs/design/device-test.md
@@ -101,33 +97,21 @@ func deckCollections(featureIDs ...byte) []device.HIDCollection {
 // number and the setter included: Windows lists them all.
 var allDeckIDs = []byte{0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x0a}
 
-// runDeck runs the whole test on the first device of cs and returns the
-// output, the saved report and the collections opened.
 func runDeck(t *testing.T, cs []device.HIDCollection, f *fakeDeck) (out, report string, opened []device.HIDCollection) {
 	t.Helper()
-	var pages []string
-	sys := testSystem(t, func(v, p uint16) (hidpp.Transport, error) {
-		t.Errorf("HID++ opened for %04x:%04x", v, p)
-		return nil, errors.New("not here")
-	}, &pages)
-	sys.List = func() ([]device.HIDCollection, error) { return cs, nil }
-	sys.OpenFeature = func(c device.HIDCollection) (FeatureTransport, error) {
-		opened = append(opened, c)
-		return f, nil
-	}
-	sys.OpenReports = func(c device.HIDCollection) (ReportTransport, error) {
-		t.Errorf("a collection of %04x:%04x opened for output reports", c.Vendor, c.Product)
-		return nil, errors.New("not here")
-	}
-	var o bytes.Buffer
-	if code := Run(strings.NewReader("1\nn\n\n"), &o, sys); code != 0 {
-		t.Errorf("exit code %d", code)
-	}
-	saved, err := os.ReadFile(filepath.Join(sys.Dir, reportName(sys.Now)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return o.String(), string(saved), opened
+	out, report = readAll(cs, Access{
+		OpenHIDPP: noHIDPP(t),
+		OpenFeature: func(c device.HIDCollection) (FeatureTransport, error) {
+			opened = append(opened, c)
+			return f, nil
+		},
+		OpenReports: func(c device.HIDCollection) (ReportTransport, error) {
+			t.Errorf("a collection of %04x:%04x opened for output reports", c.Vendor, c.Product)
+			return nil, errors.New("not here")
+		},
+		Clock: fixedClock,
+	})
+	return out, report, opened
 }
 
 // checkDeckGets checks every feature report asked for: 32 bytes, the
@@ -177,8 +161,7 @@ func TestStreamDeckFullRun(t *testing.T) {
 		t.Error("the collection was not closed")
 	}
 	for _, want := range []string{
-		"Reading device 1 of 1: the Stream Deck XL. Do not unplug it.\n",
-		"Stream Deck XL (0fd9:006c): read.\n",
+		"Stream Deck XL (0fd9:006c)" + wasRead,
 		"\nStream Deck requests (the protocol as Elgato's HID documentation describes it), with the raw answer and the time each took\n",
 		"feature report 05 answer 05 0c d1 d2 d3 d4 31 2e 30 31 2e 30 30 30 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 (0.0 ms)\n",
 		"feature report 0a answer 0a 04 58 02 00 00 00 ",
@@ -275,7 +258,7 @@ func TestStreamDeckNoAnswer(t *testing.T) {
 	f := &fakeDeck{}
 	out, text, _ := runDeck(t, deckCollections(allDeckIDs...), f)
 	checkDeckGets(t, f, 0x05, 0x04, 0x07, 0x08, 0x0a)
-	if !strings.Contains(out, "Stream Deck XL (0fd9:006c): "+textNoAnswerPlain+"\n") {
+	if !strings.Contains(out, "Stream Deck XL (0fd9:006c)"+silentPlain) {
 		t.Errorf("output lacks the no-answer text:\n%s", out)
 	}
 	for _, want := range []string{
@@ -296,7 +279,7 @@ func TestStreamDeckPartlyAnswered(t *testing.T) {
 	delete(a, 0x07)
 	f := &fakeDeck{answers: a}
 	out, text, _ := runDeck(t, deckCollections(allDeckIDs...), f)
-	if !strings.Contains(out, ": read.\n") || strings.Contains(out+text, "did not answer") {
+	if !strings.Contains(out, wasRead) || strings.Contains(out+text, "did not answer") {
 		t.Errorf("output:\n%s", out)
 	}
 	if !strings.Contains(text, "  firmware AP1 (07): no answer\n") {
@@ -326,7 +309,7 @@ func TestStreamDeckNothingToRead(t *testing.T) {
 				!strings.Contains(text, "  serial number: not read\n") {
 				t.Errorf("report:\n%s", text)
 			}
-			if !strings.Contains(out, ": read.\n") {
+			if !strings.Contains(out, wasRead) {
 				t.Errorf("output:\n%s", out)
 			}
 		})
@@ -346,23 +329,12 @@ func TestStreamDeckOtherElgatoProductSendsNothing(t *testing.T) {
 	}
 }
 
-func TestStreamDeckOpenErrorIsScrubbed(t *testing.T) {
-	var pages []string
-	sys := testSystem(t, nil, &pages)
-	sys.List = func() ([]device.HIDCollection, error) { return deckCollections(allDeckIDs...), nil }
-	sys.OpenFeature = func(c device.HIDCollection) (FeatureTransport, error) {
-		return nil, fmt.Errorf("could not open %s: access denied", c.Path)
-	}
-	var out bytes.Buffer
-	Run(strings.NewReader("1\nn\n\n"), &out, sys)
-	saved, err := os.ReadFile(filepath.Join(sys.Dir, reportName(sys.Now)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	checkNoDeckSerial(t, out.String())
-	checkNoDeckSerial(t, string(saved))
-	if !strings.Contains(out.String(), ": "+textNoAnswerPlain+"\n") || !strings.Contains(string(saved), "\nthe Stream Deck could not be opened\n") {
-		t.Errorf("output:\n%s", out.String())
+func TestAStreamDeckThatCannotBeOpened(t *testing.T) {
+	out, report := readAll(deckCollections(allDeckIDs...), Access{
+		OpenFeature: func(device.HIDCollection) (FeatureTransport, error) { return nil, errors.New("access denied") }, Clock: fixedClock,
+	})
+	if !strings.HasSuffix(out, silentPlain) || !strings.Contains(report, "\nthe Stream Deck could not be opened\n") {
+		t.Errorf("outcome %q, report:\n%s", out, report)
 	}
 }
 

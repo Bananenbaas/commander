@@ -30,6 +30,14 @@ import (
 // value in the device, so the test sends neither, and a Kraken that does
 // not answer without them is reported as such.
 
+// textKrakenMasked is the line of the report that says what is shown of a
+// Kraken's answers.
+const textKrakenMasked = "Of each answer only the bytes the summary uses are shown; every other byte is written as .. so that no serial number can end up in this report."
+
+// textNoAnswerKraken is the summary of a Kraken that answered none of the
+// reads.
+const textNoAnswerKraken = "The Kraken did not answer the reads. It may need a start message first, which this test does not send because it changes a setting."
+
 // nzxtVendor is NZXT's USB vendor id.
 const nzxtVendor = 0x1e71
 

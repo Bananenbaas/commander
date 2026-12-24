@@ -163,6 +163,32 @@ func TestDevicesThatDoNotAnswerTheirReads(t *testing.T) {
 		"didn't answer. "+textNeedsStart+"\n")
 }
 
+func TestAPathInAnErrorStaysOutOfTheReport(t *testing.T) {
+	path := `\\?\hid#vid_1532&pid_007d&mi_00#9&SECRETSERIAL&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}`
+	b := newBench(t)
+	b.cs = []device.HIDCollection{
+		nzxtCollection(0x3012, 512, []byte{0x10, 0x30, 0x74}, []byte{0x11, 0x31, 0x75}),
+		{Vendor: 0x1532, Product: 0x007d, Name: "HID-compatible mouse", Interface: 0, Number: -1, FeatureLen: 91},
+		{Vendor: 0x046d, Product: 0xc539, Name: "USB Receiver", Interface: 2, Number: 1, UsagePage: 0xff00, Usage: 1, InputLen: 7, OutputLen: 7},
+		deckCollections(3, 5)[0],
+	}
+	b.reads(nil)
+	err := fmt.Errorf("could not open %s: access denied", path)
+	b.sys.Access.OpenHIDPP = func(uint16, uint16) (hidpp.Transport, error) { return nil, err }
+	b.sys.Access.OpenFeature = func(device.HIDCollection) (devicetest.FeatureTransport, error) { return nil, err }
+	b.sys.Access.OpenReports = func(device.HIDCollection) (devicetest.ReportTransport, error) { return nil, err }
+	b.press("all", "", "n", "")
+	if code := b.run(); code != 0 {
+		t.Fatalf("code %d\n%s", code, b.out.String())
+	}
+	if n := strings.Count(b.report.String(), "(device path left out)"); n != 4 {
+		t.Errorf("%d errors in the report, want 4", n)
+	}
+	if strings.Contains(b.report.String()+b.out.String(), "SECRETSERIAL") {
+		t.Error("a device path is in the report or on the screen")
+	}
+}
+
 func TestNothingIsReadWithoutAReportOrAfterStopping(t *testing.T) {
 	cs := []device.HIDCollection{nzxtCollection(0x3012, 512, []byte{0x10, 0x30, 0x74}, []byte{0x11, 0x31, 0x75})}
 	b := newBench(t)

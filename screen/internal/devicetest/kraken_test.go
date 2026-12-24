@@ -7,15 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
-	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 )
 
 // designKraken is the list of requests in docs/design/device-test.md
@@ -160,42 +157,26 @@ func krakenCollections(product uint16, out, in []byte) []device.HIDCollection {
 	return []device.HIDCollection{c}
 }
 
-// krakenSystem is a computer with these collections; a collection opened
-// for output and input reports is f. Opening anything for feature reports
-// or HID++ fails the test.
-func krakenSystem(t *testing.T, cs []device.HIDCollection, f *fakeKraken, opened *[]device.HIDCollection) System {
-	var pages []string
-	sys := testSystem(t, func(v, p uint16) (hidpp.Transport, error) {
-		t.Errorf("HID++ opened for %04x:%04x", v, p)
-		return nil, errors.New("not here")
-	}, &pages)
-	sys.List = func() ([]device.HIDCollection, error) { return cs, nil }
-	sys.OpenFeature = func(c device.HIDCollection) (FeatureTransport, error) {
-		t.Errorf("a collection of %04x:%04x opened for feature reports", c.Vendor, c.Product)
-		return nil, errors.New("not here")
+func krakenAccess(t *testing.T, f *fakeKraken, opened *[]device.HIDCollection) Access {
+	return Access{
+		OpenHIDPP: noHIDPP(t),
+		OpenFeature: func(c device.HIDCollection) (FeatureTransport, error) {
+			t.Errorf("a collection of %04x:%04x opened for feature reports", c.Vendor, c.Product)
+			return nil, errors.New("not here")
+		},
+		OpenReports: func(c device.HIDCollection) (ReportTransport, error) {
+			*opened = append(*opened, c)
+			return f, nil
+		},
+		Clock: fixedClock,
 	}
-	sys.OpenReports = func(c device.HIDCollection) (ReportTransport, error) {
-		*opened = append(*opened, c)
-		return f, nil
-	}
-	return sys
 }
 
-// runKraken runs the whole test on the first device of cs and returns the
-// output, the saved report and the collections opened.
 func runKraken(t *testing.T, cs []device.HIDCollection, f *fakeKraken) (out, report string, opened []device.HIDCollection) {
 	t.Helper()
 	f.t = t
-	sys := krakenSystem(t, cs, f, &opened)
-	var o bytes.Buffer
-	if code := Run(strings.NewReader("1\nn\n\n"), &o, sys); code != 0 {
-		t.Errorf("exit code %d", code)
-	}
-	saved, err := os.ReadFile(filepath.Join(sys.Dir, reportName(sys.Now)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return o.String(), string(saved), opened
+	out, report = readAll(cs, krakenAccess(t, f, &opened))
+	return out, report, opened
 }
 
 // checkKrakenWrites checks the output reports written against bytes
@@ -246,8 +227,7 @@ func TestKrakenFullRun(t *testing.T) {
 				t.Error("the collection was not closed")
 			}
 			for _, want := range []string{
-				"Reading device 1 of 1: the NZXT Kraken. Do not unplug it.\n",
-				fmt.Sprintf("NZXT Kraken (1e71:%04x): read.\n", product),
+				fmt.Sprintf("NZXT Kraken (1e71:%04x)", product) + wasRead,
 				"\nKraken requests (the protocol as the Linux nzxt-kraken3 driver and liquidctl's protocol notes describe it), with the answer and the time each took\n" +
 					"Of each answer only the bytes the summary uses are shown; every other byte is written as .. so that no serial number can end up in this report.\n",
 				krakenFirmwareLine,
@@ -315,7 +295,7 @@ func TestKrakenOtherReportsInBetween(t *testing.T) {
 			t.Errorf("report lacks %q", want)
 		}
 	}
-	if !strings.Contains(out, ": read.\n") {
+	if !strings.Contains(out, wasRead) {
 		t.Errorf("output:\n%s", out)
 	}
 	checkKrakenPrivate(t, text)
@@ -330,7 +310,7 @@ func TestKrakenNoAnswer(t *testing.T) {
 	// Each request once: no second try, and no start message.
 	checkKrakenWrites(t, f, krakenRequest(0x10, 0x01), krakenRequest(0x74, 0x01), krakenRequest(0x30, 0x01))
 	const sentence = "The Kraken did not answer the reads. It may need a start message first, which this test does not send because it changes a setting."
-	if !strings.Contains(out, "NZXT Kraken (1e71:3012): "+sentence+"\n") {
+	if !strings.Contains(out, "NZXT Kraken (1e71:3012)"+silentKraken) {
 		t.Errorf("output lacks the no-answer text:\n%s", out)
 	}
 	for _, want := range []string{
@@ -400,7 +380,7 @@ func TestKrakenNothingToSend(t *testing.T) {
 				!strings.Contains(text, "  serial number: not read\n") {
 				t.Errorf("report:\n%s", text)
 			}
-			if !strings.Contains(out, ": read.\n") {
+			if !strings.Contains(out, wasRead) {
 				t.Errorf("output:\n%s", out)
 			}
 		})
@@ -591,26 +571,13 @@ func (k *slowKraken) Read(d time.Duration) ([]byte, error) {
 	return k.fakeKraken.Read(d)
 }
 
-func TestKrakenOpenErrorIsScrubbed(t *testing.T) {
+func TestAKrakenThatCannotBeOpened(t *testing.T) {
 	var opened []device.HIDCollection
-	f := &fakeKraken{t: t}
-	sys := krakenSystem(t, krakenCollections(0x3012, krakenOutIDs, krakenInIDs), f, &opened)
-	sys.OpenReports = func(c device.HIDCollection) (ReportTransport, error) {
-		return nil, fmt.Errorf("could not open %s: access denied", c.Path)
-	}
-	var out bytes.Buffer
-	Run(strings.NewReader("1\nn\n\n"), &out, sys)
-	saved, err := os.ReadFile(filepath.Join(sys.Dir, reportName(sys.Now)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	checkKrakenPrivate(t, out.String())
-	checkKrakenPrivate(t, string(saved))
-	if !strings.Contains(out.String(), ": "+textNoAnswerPlain+"\n") || !strings.Contains(string(saved), "\nthe Kraken could not be opened\n") {
-		t.Errorf("output:\n%s", out.String())
-	}
-	if strings.Contains(out.String(), "start message") {
-		t.Error("blamed the start message for a collection that could not be opened")
+	a := krakenAccess(t, &fakeKraken{t: t}, &opened)
+	a.OpenReports = func(device.HIDCollection) (ReportTransport, error) { return nil, errors.New("access denied") }
+	out, report := readAll(krakenCollections(0x3012, krakenOutIDs, krakenInIDs), a)
+	if !strings.HasSuffix(out, silentPlain) || !strings.Contains(report, "\nthe Kraken could not be opened\n") || strings.Contains(report, "start message") {
+		t.Errorf("outcome %q, report:\n%s", out, report)
 	}
 }
 
@@ -623,34 +590,25 @@ func TestRunAllFamiliesSendsOnlyTheLists(t *testing.T) {
 	kraken := &fakeKraken{t: t, answer: krakenAnswers}
 	cs := append(deckCollections(allDeckIDs...), krakenCollections(0x300c, krakenOutIDs, krakenInIDs)...)
 	cs = append(cs, testCollections()[0])
-	var pages []string
-	sys := testSystem(t, nil, &pages)
-	sys.List = func() ([]device.HIDCollection, error) { return cs, nil }
-	sys.OpenFeature = func(c device.HIDCollection) (FeatureTransport, error) {
+	a := Access{OpenHIDPP: noHIDPP(t), Clock: fixedClock}
+	a.OpenFeature = func(c device.HIDCollection) (FeatureTransport, error) {
 		if c.Vendor != elgatoVendor {
 			t.Errorf("a collection of %04x:%04x opened for feature reports", c.Vendor, c.Product)
 		}
 		return deck, nil
 	}
-	sys.OpenReports = func(c device.HIDCollection) (ReportTransport, error) {
+	a.OpenReports = func(c device.HIDCollection) (ReportTransport, error) {
 		if c.Vendor != nzxtVendor {
 			t.Errorf("a collection of %04x:%04x opened for output reports", c.Vendor, c.Product)
 		}
 		return kraken, nil
 	}
-	var out bytes.Buffer
-	if code := Run(strings.NewReader("all\nn\n\n"), &out, sys); code != 0 {
-		t.Errorf("exit code %d", code)
-	}
+	_, report := readAll(cs, a)
 	checkDeckGets(t, deck, 0x05, 0x04, 0x07, 0x08, 0x0a)
 	checkKrakenWrites(t, kraken, krakenRequest(0x10, 0x01), krakenRequest(0x74, 0x01), krakenRequest(0x30, 0x01))
-	saved, err := os.ReadFile(filepath.Join(sys.Dir, reportName(sys.Now)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n := strings.Count(string(saved), "  serial number: not read\n"); n != 2 {
+	if n := strings.Count(report, "  serial number: not read\n"); n != 2 {
 		t.Errorf("%d serial number lines, want 2", n)
 	}
-	checkKrakenPrivate(t, string(saved))
-	checkNoDeckSerial(t, string(saved))
+	checkKrakenPrivate(t, report)
+	checkNoDeckSerial(t, report)
 }
