@@ -139,14 +139,16 @@ var pageFiles = []string{
 	"screen.js",
 	"defaults.js",
 	"mousepic.js",
+	"lightparts.js",
 	"mouse.js",
+	"motherboard.js",
 	"BarlowCondensed-SemiBold.ttf",
 	"OFL.txt",
 	"helmet-256.png",
 }
 
 // textPages are the pages written by hand, checked for their content.
-var textPages = []string{"index.html", "app.css", "app.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "mouse.js"}
+var textPages = []string{"index.html", "app.css", "app.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js"}
 
 func page(t *testing.T, name string) string {
 	t.Helper()
@@ -200,7 +202,7 @@ func TestPagesHaveCSP(t *testing.T) {
 	if regexp.MustCompile(`\son[a-z]+=`).MatchString(html) {
 		t.Errorf("index.html has an inline event handler")
 	}
-	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="service.js" defer>`, `<script src="displaypad.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="games.js" defer>`, `<script src="profile.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mousepic.js" defer>`, `<script src="mouse.js" defer>`, `<script src="app.js" defer>`} {
+	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="service.js" defer>`, `<script src="displaypad.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="games.js" defer>`, `<script src="profile.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mousepic.js" defer>`, `<script src="lightparts.js" defer>`, `<script src="mouse.js" defer>`, `<script src="motherboard.js" defer>`, `<script src="app.js" defer>`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html lacks %s", want)
 		}
@@ -493,21 +495,23 @@ func TestSaveLinesKnowTheRest(t *testing.T) {
 
 func TestPagesHaveSPDX(t *testing.T) {
 	want := map[string]string{
-		"index.html":    "<!-- SPDX-License-Identifier: GPL-2.0-or-later -->",
-		"app.css":       "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"app.js":        "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"keys.js":       "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"buttons.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"service.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"displaypad.js": "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"lightadv.js":   "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"lighting.js":   "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"games.js":      "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"profile.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"screen.js":     "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"defaults.js":   "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"mousepic.js":   "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"mouse.js":      "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"index.html":     "<!-- SPDX-License-Identifier: GPL-2.0-or-later -->",
+		"app.css":        "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"app.js":         "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"keys.js":        "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"buttons.js":     "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"service.js":     "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"displaypad.js":  "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"lightadv.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"lighting.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"games.js":       "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"profile.js":     "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"screen.js":      "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"defaults.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"mousepic.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"mouse.js":       "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"lightparts.js":  "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"motherboard.js": "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 	}
 	for name, line := range want {
 		first, _, _ := strings.Cut(page(t, name), "\n")
@@ -713,7 +717,7 @@ func TestDangerButtonHover(t *testing.T) {
 	}
 }
 func TestPagesUseNoUnsafeDOM(t *testing.T) {
-	for _, name := range []string{"app.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "mouse.js"} {
+	for _, name := range []string{"app.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js"} {
 		js := page(t, name)
 		for _, bad := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "window.open", "eval(", "new Function", "_blank", "alert(", "confirm(", "prompt("} {
 			if strings.Contains(js, bad) {
@@ -863,7 +867,7 @@ func TestProgressBarIsOnePiece(t *testing.T) {
 	if strings.Contains(app, "progressLine: progressLine") {
 		t.Errorf("app.js still hands progressLine to a page")
 	}
-	for _, name := range []string{"buttons.js", "displaypad.js", "lighting.js", "profile.js", "screen.js", "defaults.js", "games.js", "lightadv.js", "mouse.js"} {
+	for _, name := range []string{"buttons.js", "displaypad.js", "lighting.js", "profile.js", "screen.js", "defaults.js", "games.js", "lightadv.js", "lightparts.js", "mouse.js", "motherboard.js"} {
 		text := page(t, name)
 		for _, bad := range []string{"progressLine", "progressbar", `"progress`} {
 			if strings.Contains(text, bad) {
@@ -1570,7 +1574,7 @@ func TestMousePicture(t *testing.T) {
 		`var TILE_ORDER = ["color", "cycle", "breathing", "off"];`,
 		// Every part on the picture is a button of its summary, which the
 		// keyboard reaches.
-		`pick.setAttribute("data-key", "mp:part:" + key);`,
+		`return kit.part({ key: "mp:part:" + key,`,
 		`var row = partRow("b" + i, BUTTON_NAMES[i],`,
 		`node: partRow("l" + n, name, lampSummary(n),`,
 	} {
@@ -1844,7 +1848,8 @@ func TestSaveErrorClearOfTheSaveBar(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
 		"      render();\n      if (failed) {\n        showErrorLine(failed.panel || failed.ed.node || main);\n      }",
-		`var line = firstShownError(within);`,
+		`var line = firstShownError(within) || shownNotice(within);`,
+		`within.querySelectorAll(".mpproblem, .banner")`,
 		`within.querySelectorAll(".note.error:not([hidden])")`,
 		`return n.getClientRects().length > 0;`,
 		`return inPanel[0] || shown[0] || null;`,
@@ -1870,6 +1875,34 @@ func TestSaveErrorClearOfTheSaveBar(t *testing.T) {
 	}
 	if strings.Contains(light, "list of key states") {
 		t.Error("lighting.js still calls status lights key states")
+	}
+	if !strings.Contains(css, ".mpproblem,\n.banner { scroll-margin-top: var(--s4); }") {
+		t.Error("app.css lacks the room above a notice that is scrolled to")
+	}
+}
+
+func TestTileNamesStayInside(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	if !strings.Contains(css, ".ltile-name {\n  overflow: hidden;\n  text-overflow: ellipsis;\n}") {
+		t.Error("app.css: the name of a tile can run out of it")
+	}
+	for _, name := range []string{"lightparts.js", "lighting.js", "lightadv.js"} {
+		if js := page(t, name); strings.Count(js, `"ltile-name"`) != 1 || !strings.Contains(js, "name.title = ") {
+			t.Errorf("%s: a tile's name is not in its title", name)
+		}
+	}
+}
+
+func TestMotherboardPageAfterAChangeOfState(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "motherboard.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"if (held() || (pg.waits && connected && !pg.connected)) {\n        pg.note = \"\";",
+		"function draw() {\n      dropOldNote();",
+		"if (again && again.disabled) {\n        again = node.querySelector('[data-key=\"' + DEVICE + \":zone:\" + selected().id + '\"]');",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("motherboard.js lacks %s", want)
+		}
 	}
 }
 

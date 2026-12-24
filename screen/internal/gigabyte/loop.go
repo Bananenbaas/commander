@@ -1,0 +1,449 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package gigabyte
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/procs"
+)
+
+var (
+	ErrBusy            = errors.New("gigabyte: the controller is still busy")
+	ErrStopped         = errors.New("gigabyte: the lighting is no longer controlled")
+	ErrHeld            = errors.New("gigabyte: RGB Fusion is running")
+	ErrUnknownPrograms = errors.New("gigabyte: the running programs can't be listed")
+)
+
+type Deps struct {
+	Open    func() (Device, error)
+	Present func() (bool, error)
+	Load    func() ([]ZoneLook, error)
+	Running func([]string) (map[string]bool, error)
+	Status  func(Status)
+	Logf    func(string, ...any)
+	Poll    time.Duration
+	Settle  time.Duration
+	Retry   []time.Duration
+}
+
+type Status struct {
+	Present   bool
+	Connected bool
+	Held      bool
+}
+
+type Outcome struct {
+	Sent   bool
+	Status Status
+}
+
+const (
+	defaultPoll   = 2 * time.Second
+	defaultSettle = time.Second
+	sendWait      = 10 * time.Second
+)
+
+var defaultRetry = []time.Duration{2 * time.Second, 5 * time.Second, 10 * time.Second, 30 * time.Second, time.Minute}
+
+type events struct {
+	started bool
+	changed bool
+	resumed bool
+	reload  bool
+	saves   []chan Outcome
+}
+
+type Owner struct {
+	d       Deps
+	wait    time.Duration
+	sleep   func(time.Duration)
+	stopped func() bool
+	wake    chan struct{}
+	done    chan struct{}
+
+	mu      sync.Mutex
+	pending events
+
+	owed      bool
+	sent      []ZoneLook
+	present   bool
+	failed    bool
+	held      bool
+	clearAt   time.Time
+	pollAt    time.Time
+	settleAt  time.Time
+	again     bool
+	retryAt   time.Time
+	tries     int
+	reported  bool
+	last      Status
+	programs  string
+	trouble   string
+	listError string
+}
+
+func NewOwner(d Deps) *Owner {
+	if d.Running == nil {
+		d.Running = procs.Running
+	}
+	if d.Logf == nil {
+		d.Logf = func(string, ...any) {}
+	}
+	if d.Status == nil {
+		d.Status = func(Status) {}
+	}
+	if d.Poll <= 0 {
+		d.Poll = defaultPoll
+	}
+	if d.Settle <= 0 {
+		d.Settle = defaultSettle
+	}
+	if len(d.Retry) == 0 {
+		d.Retry = defaultRetry
+	}
+	return &Owner{d: d, wait: sendWait, sleep: time.Sleep, stopped: func() bool { return false }, wake: make(chan struct{}, 1), done: make(chan struct{})}
+}
+
+func (o *Owner) signal(set func(*events)) {
+	o.mu.Lock()
+	set(&o.pending)
+	o.mu.Unlock()
+	select {
+	case o.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (o *Owner) DevicesChanged() { o.signal(func(e *events) { e.changed = true }) }
+
+func (o *Owner) Resumed() { o.signal(func(e *events) { e.resumed = true }) }
+
+func (o *Owner) Reload() { o.signal(func(e *events) { e.reload = true }) }
+
+func (o *Owner) Free() error {
+	held, err := o.fusion()
+	switch {
+	case err != nil:
+		return fmt.Errorf("%w: %w", ErrUnknownPrograms, err)
+	case held:
+		return ErrHeld
+	}
+	return nil
+}
+
+func (o *Owner) Send(ctx context.Context) (Outcome, error) {
+	reply := make(chan Outcome, 1)
+	o.signal(func(e *events) { e.saves = append(e.saves, reply) })
+	t := time.NewTimer(o.wait)
+	defer t.Stop()
+	select {
+	case out := <-reply:
+		return out, nil
+	case <-ctx.Done():
+		return Outcome{}, ctx.Err()
+	case <-o.done:
+		return Outcome{}, ErrStopped
+	case <-t.C:
+		return Outcome{}, ErrBusy
+	}
+}
+
+func (o *Owner) Run(ctx context.Context) error {
+	defer close(o.done)
+	if o.d.Open == nil || o.d.Present == nil || o.d.Load == nil {
+		return errors.New("gigabyte: the loop needs a way to open, find and load")
+	}
+	o.stopped = func() bool { return ctx.Err() != nil }
+	next := time.Now()
+	started := true
+	for {
+		t := time.NewTimer(time.Until(next))
+		select {
+		case <-ctx.Done():
+		case <-o.wake:
+		case <-t.C:
+		}
+		t.Stop()
+		if ctx.Err() != nil {
+			return nil
+		}
+		o.mu.Lock()
+		ev := o.pending
+		o.pending = events{}
+		o.mu.Unlock()
+		ev.started = started
+		started = false
+		next = o.step(time.Now(), ev)
+	}
+}
+
+func (o *Owner) step(now time.Time, ev events) time.Time {
+	saving := len(ev.saves) > 0
+	if ev.started || ev.resumed || saving {
+		o.owe(now)
+	}
+	if ev.reload && o.differs() {
+		o.owe(now)
+	}
+	o.watch(now, saving)
+	o.find(now, ev)
+	if o.owed && o.present && !o.held && !now.Before(o.retryAt) {
+		o.try(now)
+	}
+	o.report()
+	for _, reply := range ev.saves {
+		reply <- Outcome{Sent: !o.owed, Status: o.status()}
+	}
+	return o.next()
+}
+
+func (o *Owner) next() time.Time {
+	next := o.pollAt
+	if !o.settleAt.IsZero() && o.settleAt.Before(next) {
+		next = o.settleAt
+	}
+	if (!o.present || o.owed && !o.held) && o.retryAt.Before(next) {
+		next = o.retryAt
+	}
+	return next
+}
+
+func (o *Owner) owe(now time.Time) {
+	o.owed = true
+	o.tries = 0
+	o.retryAt = now
+}
+
+func (o *Owner) later(now time.Time) {
+	o.retryAt = now.Add(o.d.Retry[min(o.tries, len(o.d.Retry)-1)])
+	o.tries++
+}
+
+func (o *Owner) differs() bool {
+	looks, err := o.d.Load()
+	return err != nil || !slices.Equal(looks, o.sent)
+}
+
+func (o *Owner) fusion() (bool, error) {
+	running, err := o.d.Running(procs.RGBFusion)
+	if err != nil {
+		return false, err
+	}
+	for _, name := range procs.RGBFusion {
+		if running[name] {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (o *Owner) look() (held, known bool) {
+	held, err := o.fusion()
+	if err != nil {
+		o.logOnce(&o.programs, fmt.Sprintf("motherboard: checking the running programs: %v", err))
+		return false, false
+	}
+	o.programs = ""
+	if held {
+		o.clearAt = time.Time{}
+		if !o.held {
+			o.held = true
+			o.d.Logf("motherboard: RGB Fusion is running; leaving the lighting to it until it closes")
+		}
+	}
+	return held, true
+}
+
+func (o *Owner) watch(now time.Time, saving bool) {
+	if now.Before(o.pollAt) && !saving {
+		return
+	}
+	o.pollAt = now.Add(o.d.Poll)
+	held, known := o.look()
+	if held || !known || !o.held {
+		return
+	}
+	if !saving {
+		if o.clearAt.IsZero() {
+			o.clearAt = now
+			return
+		}
+		if now.Sub(o.clearAt) < o.d.Poll {
+			return
+		}
+	}
+	o.held = false
+	o.clearAt = time.Time{}
+	o.d.Logf("motherboard: RGB Fusion has closed")
+	o.owe(now)
+}
+
+func (o *Owner) find(now time.Time, ev events) {
+	settled := !o.settleAt.IsZero() && !now.Before(o.settleAt)
+	if settled {
+		o.settleAt = time.Time{}
+		if o.again {
+			o.again = false
+			o.settleAt = now.Add(o.d.Settle)
+		}
+	}
+	list := settled || ev.started || ev.resumed || len(ev.saves) > 0
+	if ev.changed {
+		if o.settleAt.IsZero() {
+			o.settleAt = now.Add(o.d.Settle)
+			list = true
+		} else {
+			o.again = true
+		}
+	}
+	if !list && (o.present || now.Before(o.retryAt)) {
+		return
+	}
+	was := o.present
+	is, err := o.d.Present()
+	if err != nil {
+		o.logOnce(&o.listError, fmt.Sprintf("motherboard: looking for the lighting controller: %v", err))
+		if !o.present {
+			o.later(now)
+		}
+		return
+	}
+	o.listError = ""
+	o.present = is
+	switch {
+	case !is:
+		if was {
+			o.d.Logf("motherboard: the lighting controller is gone")
+			o.tries = 0
+		}
+		o.failed = false
+		o.later(now)
+	case !was:
+		o.owe(now)
+	case o.owed && (ev.changed || settled):
+		o.retryAt = now
+	}
+}
+
+type untilStopped struct {
+	Device
+	stopped func() bool
+}
+
+func (d untilStopped) SetFeature(report []byte) error {
+	if d.stopped() {
+		return ErrStopped
+	}
+	return d.Device.SetFeature(report)
+}
+
+func (d untilStopped) GetFeature(report []byte) error {
+	if d.stopped() {
+		return ErrStopped
+	}
+	return d.Device.GetFeature(report)
+}
+
+func (o *Owner) try(now time.Time) {
+	looks, err := o.send()
+	switch {
+	case err == nil:
+		o.owed, o.failed, o.tries, o.trouble = false, false, 0, ""
+		o.sent = looks
+		if len(looks) > 0 {
+			o.d.Logf("motherboard: lighting of %d part(s) sent", len(looks))
+		}
+	case errors.Is(err, ErrHeld), errors.Is(err, ErrStopped):
+	case errors.Is(err, ErrUnknownPrograms):
+		o.retryAt = now.Add(o.d.Poll)
+	default:
+		var unread *loadError
+		if !errors.As(err, &unread) {
+			o.failed = true
+		}
+		if errors.Is(err, ErrNotFound) {
+			o.present = false
+		}
+		o.logOnce(&o.trouble, fmt.Sprintf("motherboard: lighting not sent: %v", err))
+		o.later(now)
+	}
+}
+
+type loadError struct{ err error }
+
+func (e *loadError) Error() string { return e.err.Error() }
+func (e *loadError) Unwrap() error { return e.err }
+
+func (o *Owner) send() (looks []ZoneLook, err error) {
+	looks, err = o.d.Load()
+	if err != nil {
+		return nil, &loadError{err}
+	}
+	if len(looks) == 0 {
+		return nil, nil
+	}
+	if err := o.clear(); err != nil {
+		return nil, err
+	}
+	d, err := o.d.Open()
+	if err != nil {
+		return nil, err
+	}
+	b := New(untilStopped{Device: d, stopped: o.stopped}, nil)
+	b.sleep = o.sleep
+	defer func() {
+		if cerr := b.Close(); cerr != nil {
+			o.d.Logf("motherboard: closing the lighting controller: %v", cerr)
+		}
+	}()
+	if _, err := b.ReadInfo(); err != nil {
+		return nil, err
+	}
+	if err := o.clear(); err != nil {
+		return nil, err
+	}
+	if err := b.Show(looks); err != nil {
+		return nil, err
+	}
+	return looks, o.clear()
+}
+
+func (o *Owner) clear() error {
+	if o.stopped() {
+		return ErrStopped
+	}
+	held, known := o.look()
+	switch {
+	case !known:
+		return ErrUnknownPrograms
+	case held:
+		return ErrHeld
+	}
+	return nil
+}
+
+func (o *Owner) status() Status {
+	return Status{Present: o.present, Connected: o.present && !o.failed && !o.held, Held: o.held}
+}
+
+func (o *Owner) report() {
+	s := o.status()
+	if o.stopped() || o.reported && s == o.last {
+		return
+	}
+	o.reported, o.last = true, s
+	o.d.Status(s)
+}
+
+func (o *Owner) logOnce(last *string, line string) {
+	if *last != line {
+		*last = line
+		o.d.Logf("%s", line)
+	}
+}

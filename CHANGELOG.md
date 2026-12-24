@@ -6,6 +6,21 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- The motherboard Gigabyte X570 AORUS MASTER, in place of RGB Fusion. Its
+  page has the Lighting tab: the fans and strips on its headers, the I/O
+  cover and the PCIe slots can each have One color, Color cycle, Breathing
+  or Off. Commander sends nothing until you save. The motherboard forgets
+  its colors when the power goes off, so Commander sends your settings
+  again at every start, after sleep and when RGB Fusion closes.
+  While RGB Fusion runs, Commander leaves the lighting to it. Other
+  motherboards don't show in Commander yet.
+
+### Fixed
+- Changing the configuration folder: a folder with only the settings of a
+  device, such as the brightness of the DisplayPad, now counts as a folder
+  with Commander settings, so you can go back to it.
+
 ## [0.3.0-beta.2] - 2026-12-24
 
 ### Highlights

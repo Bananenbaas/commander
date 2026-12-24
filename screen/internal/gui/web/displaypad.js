@@ -34,19 +34,12 @@
   window.CommanderHeld = window.CommanderHeld || {};
   window.CommanderHeld[DEVICE] = baseCampLines;
 
-  function notConnected() {
-    return names.bare(DEVICE) + " not connected.";
-  }
-
   // The DisplayPad's loop marks the pictures failed only when the DisplayPad
   // did not answer, so the reason is always that it isn't responding.
   function picturesFailed() {
     return "Could not send the pictures to " + the() + ". " + noAnswer(DEVICE);
   }
 
-  function savedLater() {
-    return "Saved. It goes to " + the() + " when it is connected.";
-  }
   var BRIGHTNESS = "Brightness";
   var BRIGHTNESS_NOTE = "The brightness of the 12 screens. This applies to all game profiles.";
   var LOCK = "Lock screen picture";
@@ -192,7 +185,7 @@
         pluginValues: true,
         notes: function (res) {
           // Connected, the DisplayPad shows it at once: no line for that.
-          var lines = res.connected ? [] : [savedLater()];
+          var lines = res.connected ? [] : [api.savedLater(DEVICE)];
           // The KB7's lines about a backup, without its other lines.
           var more = api.buttons.logic.saveNotes({ change: "none", backups: res.backups, migrated: false }, true).slice(1);
           return lines.concat(more);
@@ -217,10 +210,6 @@
     var banner = el("div", "banner");
     var bannerText = el("span", "");
     banner.appendChild(bannerText);
-    var folderBanner = el("div", "banner");
-    var folderText = el("span", "");
-    folderBanner.appendChild(el("strong", "", "Could not read the configuration folder"));
-    folderBanner.appendChild(folderText);
 
     var chips = el("div", "chips");
     chips.setAttribute("role", "group");
@@ -685,7 +674,7 @@
       if (p.picturesFailed) {
         return picturesFailed();
       }
-      return p.connected ? "" : notConnected();
+      return p.connected ? "" : api.notConnected(DEVICE);
     }
 
     // The notice about the Base Camp service, the one every device shares
@@ -726,10 +715,7 @@
       }
       var loadError = str(pad().loadError) || str(state().loadError);
       if (loadError) {
-        if (folderText.textContent !== loadError) {
-          folderText.textContent = loadError;
-        }
-        kids.push(folderBanner);
+        kids.push(api.folderBanner(loadError));
       }
       var tabs = advanced.tabs(TABS);
       if (!tabs.some(function (t) {
@@ -804,7 +790,7 @@
           return false;
         }
         pg.draft = null;
-        pg.note = res.connected ? "" : savedLater();
+        pg.note = res.connected ? "" : api.savedLater(DEVICE);
         draw();
         return true;
       }, function (err) {

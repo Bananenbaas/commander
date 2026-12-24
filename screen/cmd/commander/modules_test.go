@@ -33,7 +33,7 @@ func TestEveryModuleIsListed(t *testing.T) {
 	if !reflect.DeepEqual(folders, listed) {
 		t.Errorf("folders under internal/modules %v, modules listed %v", folders, listed)
 	}
-	if _, err := module.NewRegistry(modules, module.Settings{}, nil); err != nil {
+	if _, err := module.NewRegistry(module.For(modules, module.PC{Board: "X570 AORUS MASTER"}), module.Settings{}, nil); err != nil {
 		t.Errorf("the list: %v", err)
 	}
 }
@@ -43,7 +43,7 @@ func TestEveryModuleIsListed(t *testing.T) {
 func TestRegistryKeepsTheSettings(t *testing.T) {
 	t.Setenv("APPDATA", t.TempDir())
 	t.Setenv("LOCALAPPDATA", t.TempDir())
-	r, err := newRegistry(t.Logf)
+	r, err := newRegistry(module.PC{}, t.Logf)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,11 +56,28 @@ func TestRegistryKeepsTheSettings(t *testing.T) {
 	if err := r.Rename("displaypad", "Stream pad"); err != nil {
 		t.Fatal(err)
 	}
-	r, err = newRegistry(t.Logf)
+	r, err = newRegistry(module.PC{}, t.Logf)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if r.On("displaypad") || r.Name("displaypad") != "Stream pad" {
 		t.Fatalf("read back: on %v, name %q", r.On("displaypad"), r.Name("displaypad"))
+	}
+}
+
+func TestTheMotherboardIsOnlyThereOnItsBoard(t *testing.T) {
+	t.Setenv("APPDATA", t.TempDir())
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+	for board, want := range map[string]bool{"X570 AORUS MASTER": true, "B550 AORUS MASTER": false, "": false} {
+		r, err := newRegistry(module.PC{Board: board}, t.Logf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.Known("motherboard") != want {
+			t.Errorf("on %q: there %v, want %v", board, !want, want)
+		}
+		if want && r.Name("motherboard") != board {
+			t.Errorf("named %q", r.Name("motherboard"))
+		}
 	}
 }

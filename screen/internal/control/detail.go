@@ -16,7 +16,7 @@ import (
 // device or the settings: at Detailed each says what it was asked to
 // change and how it ended.
 var savingCalls = map[string]bool{
-	"saveSettings": true, "saveDeviceProfile": true, "saveDisplayPad": true,
+	"saveSettings": true, "saveDeviceProfile": true, "saveDisplayPad": true, "saveMotherboard": true,
 	"placeButton": true, "saveDeviceProfiles": true, "importPicture": true, "importFont": true,
 	"saveDeviceLight": true, "saveGameProfile": true, "deleteGameProfile": true, "setDefaultProfile": true,
 	"loadGameProfile": true, "duplicateProfile": true, "newProfile": true, "deleteProfile": true, "saveScreen": true,

@@ -155,6 +155,7 @@ type Tray struct {
 	onEnd          func()
 	onClick        func()
 	onDevice       func()
+	onResume       func()
 	icon, failIcon uintptr
 	alertIcon      uintptr // 0: nothing blinks
 	blinking       bool    // the blink timer runs
@@ -219,6 +220,7 @@ func Run(ctx context.Context, o Options) (*Tray, error) {
 		onEnd:    o.OnEndSession,
 		onClick:  o.OnClick,
 		onDevice: o.OnDeviceChange,
+		onResume: o.OnResume,
 		tip:      o.Tip,
 	}
 	setup := make(chan error, 1)
@@ -761,6 +763,11 @@ func windowProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 	case wmDeviceChange:
 		if t.onDevice != nil && deviceChanged(wParam) {
 			panics.Go(t.onDevice)
+		}
+		return 1
+	case wmPowerBroadcast:
+		if t.onResume != nil && resumed(wParam) {
+			panics.Go(t.onResume)
 		}
 		return 1
 	case wmClose:

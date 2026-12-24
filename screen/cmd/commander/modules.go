@@ -6,6 +6,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/modules/displaypad"
+	"github.com/Bananenbaas/commander/screen/internal/modules/gigabyte"
 	"github.com/Bananenbaas/commander/screen/internal/modules/kb7"
 	"github.com/Bananenbaas/commander/screen/internal/modules/logitech"
 )
@@ -14,7 +15,7 @@ import (
 // them. Taking one out is deleting its line, its import and its folder
 // under internal/modules/. The KB7's module is its switch alone: its loop
 // and its window calls are still the core's (docs/design/device-modules.md).
-var modules = []module.Module{kb7.Module{}, logitech.Module{}, displaypad.Module{}}
+var modules = []module.Module{kb7.Module{}, logitech.Module{}, displaypad.Module{}, gigabyte.Module{}}
 
 // kb7On reports whether the KB7's module is switched on: the supervisor
 // starts with the keyboard off when it is not.
@@ -36,15 +37,16 @@ func kb7Naming(reg *module.Registry) func() module.DeviceName {
 // while no name lookup is given.
 func kb7ProductName() module.DeviceName { return module.DeviceName{Name: kb7.Name} }
 
-// newRegistry is the registry of the modules built in, with the switches
-// and names of settings.toml; when those cannot be read, every module is
-// on and named by its product, and what is switched later is saved anew.
-func newRegistry(logf func(string, ...any)) (*module.Registry, error) {
+// newRegistry is the registry of the modules built in that pc can have, with
+// the switches and names of settings.toml; when those cannot be read, every
+// module is on and named by its product, and what is switched later is saved
+// anew.
+func newRegistry(pc module.PC, logf func(string, ...any)) (*module.Registry, error) {
 	off, names, err := appdata.LoadDevices()
 	if err != nil {
 		logf("every device is switched on: %v", err)
 	}
-	return module.NewRegistry(modules, module.Settings{Off: off, Names: names}, func(s module.Settings) error {
+	return module.NewRegistry(module.For(modules, pc), module.Settings{Off: off, Names: names}, func(s module.Settings) error {
 		if err := appdata.SaveDevices(s.Off, s.Names); err != nil {
 			logf("the devices were not saved: %v", err)
 			return err

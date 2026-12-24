@@ -21,9 +21,10 @@ const (
 type Device string
 
 const (
-	KB7        Device = "kb7"
-	G703       Device = "g703"
-	DisplayPad Device = "displaypad"
+	KB7         Device = "kb7"
+	G703        Device = "g703"
+	DisplayPad  Device = "displaypad"
+	Motherboard Device = "motherboard"
 )
 
 func (d Device) Dir() string      { return "devices/" + string(d) }

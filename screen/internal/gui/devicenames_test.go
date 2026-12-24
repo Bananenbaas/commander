@@ -41,7 +41,7 @@ func TestTextsNameDevicesByTheirName(t *testing.T) {
 			if _, ok := productLiteral(lit); ok {
 				continue
 			}
-			for _, product := range []string{"KB7", "G703", "DisplayPad"} {
+			for _, product := range []string{"KB7", "G703", "DisplayPad", "X570", "AORUS"} {
 				if strings.Contains(lit, product) {
 					t.Errorf("%s says %q, which names the %s by its product name", name, lit, product)
 				}

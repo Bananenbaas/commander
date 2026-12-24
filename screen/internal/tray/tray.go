@@ -52,6 +52,7 @@ type Options struct {
 	// OnDeviceChange, when set, runs on a goroutine of its own each time
 	// Windows reports that devices came or went.
 	OnDeviceChange func()
+	OnResume       func()
 }
 
 // The ids of the icons in the notification area: Commander's, and the
@@ -105,6 +106,13 @@ const (
 // devices came or went. Without a registration only DBT_DEVNODES_CHANGED
 // reaches a top-level window.
 func deviceChanged(wParam uintptr) bool { return wParam == dbtDevNodesChanged }
+
+const (
+	wmPowerBroadcast      = 0x0218
+	pbtAPMResumeAutomatic = 0x0012
+)
+
+func resumed(wParam uintptr) bool { return wParam == pbtAPMResumeAutomatic }
 
 // blinkEvery is how long the alert icon and the other icon each stay up while
 // the icon blinks, in milliseconds.
