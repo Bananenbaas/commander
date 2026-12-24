@@ -39,7 +39,6 @@ func TestParseReport(t *testing.T) {
 	}
 }
 
-// TestTouchPage reads the page from byte 1 of a touch report.
 func TestTouchPage(t *testing.T) {
 	cases := []struct {
 		in   []byte
@@ -56,9 +55,6 @@ func TestTouchPage(t *testing.T) {
 	}
 }
 
-// TestAppKinds ties the exported constants to recorded frames: the touch of
-// an application button at position 3 (PROTOCOL.md, "Application buttons")
-// and the 0x29 entry apply writes.
 func TestAppKinds(t *testing.T) {
 	ev, ok := ParseReport([]byte{0x33, 0x01, 0x03, 0x05, 0x00, 0x00, 0x01, 0x01})
 	if tc, _ := ev.(Touch); !ok || tc.Kind != TypeApp {

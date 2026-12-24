@@ -125,7 +125,6 @@ func TestTable29RoundTripKeepsUnknown(t *testing.T) {
 	if e := tb.Entry(2); e != (Entry29{1, 2, 3, 4, "hi"}) {
 		t.Fatalf("%+v", e)
 	}
-	// The parsed table must not alias the caller's slice.
 	raw[4] = 0
 	if tb.Bytes()[4] != 0xaa {
 		t.Fatal("table aliases input")

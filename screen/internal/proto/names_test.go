@@ -9,8 +9,6 @@ import (
 	"testing"
 )
 
-// rename1 is capture 43-rename-profile-1: slot 2 renamed to TEST. Slots 3 and
-// 4 keep bytes after their NUL.
 const rename1 = "16 68 44 45 53 4b 54 4f 50 00 00 00 00 00 00 00 00 00 00 00 00 00" +
 	" 53 43 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00" +
 	" 54 45 53 54 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00" +
@@ -26,7 +24,6 @@ func hexBytes(t *testing.T, s string) []byte {
 	return b
 }
 
-// rename2 is capture 43-rename-profile-2: slot 2 back to DEFAULT 03.
 func rename2(t *testing.T) []byte {
 	b := hexBytes(t, rename1)
 	copy(b[42:62], "DEFAULT 03")
@@ -58,7 +55,6 @@ func TestTable16Capture(t *testing.T) {
 	if got, c2 := tb.Bytes(), rename2(t); !bytes.Equal(got, c2) {
 		t.Errorf("renamed:\n got % x\nwant % x", got, c2)
 	}
-	// And forward again: TEST zero-fills the rest of the field.
 	if err := tb.SetName(2, "TEST"); err != nil {
 		t.Fatal(err)
 	}

@@ -7,11 +7,8 @@ import (
 	"testing"
 )
 
-// screenRead is capture 59-swarm-screen-timeout-1: the report as read at
-// startup, 15 minutes.
 const screenRead = "0d 14 0f 08 00 0f 64 00 01 00 00 00 00 00 00 00 00 00 00 00"
 
-// screenSet30 is the same capture's write that set 30 minutes.
 const screenSet30 = "0d 14 1e 08 00 0f 64 00 01 00 00 00 00 00 00 00 00 00 00 00"
 
 func TestTable0dCapture(t *testing.T) {
