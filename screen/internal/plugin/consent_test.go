@@ -534,6 +534,7 @@ func TestProgramInDataRefused(t *testing.T) {
 		write(id+"/data/p.exe", "x")
 		write(id+"/data/deeper/p.exe", "x")
 		write(id+"/sub/keep", "")
+		write(id+"/"+prog, "x")
 		write(id+"/plugin.toml", "program = "+tomlString(prog)+"\n")
 		if man := readManifest(root, id); !strings.Contains(man.Err, "is in the data folder") {
 			t.Errorf("program %q: %+v", prog, man)
