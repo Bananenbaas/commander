@@ -37,9 +37,8 @@ func gigabyteDevices(board string) []Device {
 func x570() Device {
 	d := gigabyteDevice(textX570, gigabyteX570)
 	d.WayBack = textX570Back
-	fusion := gigabyteFusion
-	fusion.Hint = textFusion
-	d.Programs = []Program{fusion, gigabyteCenter, {Name: "Commander", Exact: []string{"commander"}, Prefixes: []string{"commander-windows"}}}
+	fusion := Program{Name: gigabyteFusion.Name, Exact: []string{"rgbfusion"}, Hint: textFusion}
+	d.Programs = []Program{fusion, gigabyteFusion, gigabyteCenter, {Name: "Commander", Exact: []string{"commander"}, Prefixes: []string{"commander-windows"}}}
 	info := gigabyteInfo()
 	info.Needed, info.Check = true, gigabyte.CheckInfo
 	info.Facts = func(a []byte) []string { return gigabyteFacts(a, 2) }
