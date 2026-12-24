@@ -8,6 +8,7 @@ import (
 	"go/token"
 	"go/types"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -32,6 +33,7 @@ var orderSteps = strings.Fields(`
 type orderFrame struct {
 	outer  *orderFrame
 	ends   bool
+	passed bool
 	defers []func() []string
 }
 
@@ -41,7 +43,7 @@ type orderReader struct {
 	inside map[string]bool
 }
 
-func readOrder(t *testing.T) []string {
+func readOrder(t *testing.T, edit func(string) string) []string {
 	t.Helper()
 	entries, err := os.ReadDir(".")
 	if err != nil {
@@ -53,7 +55,11 @@ func readOrder(t *testing.T) []string {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
 			continue
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, parser.SkipObjectResolution)
+		src, err := os.ReadFile(e.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), edit(string(src)), parser.SkipObjectResolution)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -189,10 +195,19 @@ func (r *orderReader) stmt(s ast.Stmt, f *orderFrame) {
 
 func (r *orderReader) endsInPart(s *ast.IfStmt, f *orderFrame) bool {
 	a, ok := s.Init.(*ast.AssignStmt)
-	if !ok || len(a.Lhs) != 2 || types.ExprString(a.Lhs[1]) != "ended" {
+	if !ok || !f.ends || len(a.Lhs) != 2 || s.Else != nil || len(s.Body.List) != 1 {
 		return false
 	}
-	r.expr(a.Rhs[0], f, "func")
+	call, isCall := a.Rhs[0].(*ast.CallExpr)
+	ret, isReturn := s.Body.List[0].(*ast.ReturnStmt)
+	if !isCall || !isReturn || r.part(call.Fun) == nil || len(call.Args) != 0 || len(ret.Results) != 1 {
+		return false
+	}
+	code, ended := types.ExprString(a.Lhs[0]), types.ExprString(a.Lhs[1])
+	if types.ExprString(s.Cond) != ended || types.ExprString(ret.Results[0]) != code {
+		return false
+	}
+	r.enter(call, &orderFrame{outer: f, passed: true})
 	return true
 }
 
@@ -210,6 +225,9 @@ func (r *orderReader) returns(s *ast.ReturnStmt, f *orderFrame) {
 	case f.ends:
 		r.leave(f, values[0])
 	case f.outer != nil && len(values) == 2 && values[1] == "true":
+		if !f.passed {
+			r.steps = append(r.steps, "not passed on:")
+		}
 		r.leave(f, values[0])
 	}
 }
@@ -278,8 +296,39 @@ func (r *orderReader) expr(e ast.Expr, f *orderFrame, name string) {
 	}
 }
 
+func asWritten(src string) string { return src }
+
+func TestOrderSeesAnEndNotPassedOn(t *testing.T) {
+	order := readOrder(t, asWritten)
+	src, err := os.ReadFile("main_windows.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ends := regexp.MustCompile(`if code, ended := (c\.\w+\(\)); ended \{\s+return code\s+\}`).FindAllStringSubmatch(string(src), -1)
+	if len(ends) == 0 {
+		t.Fatal("commander has no part that can end it")
+	}
+	for _, end := range ends {
+		for _, wrong := range []string{
+			"if code, ended := PART; ended {\n_ = code\n}",
+			"if code, ended := PART; ended {\nreturn 0\n}",
+			"if code, ended := PART; ended {\nreturn 1\n}",
+			"if code, ended := PART; !ended {\nreturn code\n}",
+			"if code, ended := PART; ended {\n} else {\nreturn code\n}",
+			"code, ended := PART",
+			"PART",
+		} {
+			wrong = strings.ReplaceAll(wrong, "PART", end[1])
+			got := readOrder(t, func(src string) string { return strings.Replace(src, end[0], wrong, 1) })
+			if slices.Equal(got, order) {
+				t.Errorf("the order stays the same with %q", wrong)
+			}
+		}
+	}
+}
+
 func TestOrderOfStartAndStop(t *testing.T) {
-	got, want := readOrder(t), strings.Split(strings.TrimSpace(orderOfStartAndStop), "\n")
+	got, want := readOrder(t, asWritten), strings.Split(strings.TrimSpace(orderOfStartAndStop), "\n")
 	for i := range max(len(got), len(want)) {
 		g, w := "nothing", "nothing"
 		if i < len(got) {
