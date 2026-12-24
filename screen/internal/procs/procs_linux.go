@@ -11,8 +11,6 @@ import (
 	"strconv"
 )
 
-// list returns the comm and the argv[0] of every readable process. Entries
-// that vanish or cannot be read are skipped.
 func list() ([]string, error) {
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
@@ -39,8 +37,6 @@ func list() ([]string, error) {
 	return out, nil
 }
 
-// listProcs returns every readable process: its comm as the name and, when
-// /proc/<pid>/exe may be read, the full path.
 func listProcs() ([]Proc, error) {
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
