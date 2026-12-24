@@ -15,14 +15,6 @@ date = "2026-12-24"
 
 [[exception]]
 rule = 3
-place = "cmd/commander/main_windows.go"
-what = "function commander"
-number = 350
-reason = "Longer than the limit from before the rule; it is split when its package is cleaned up"
-date = "2026-12-24"
-
-[[exception]]
-rule = 3
 place = "cmd/commander/window_windows.go"
 what = "function controlDeps"
 number = 150
