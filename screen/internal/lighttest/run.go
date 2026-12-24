@@ -1,0 +1,824 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package lighttest
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/device"
+	"github.com/Bananenbaas/commander/screen/internal/testtool"
+)
+
+const (
+	lookFor    = 2 * time.Second
+	refusedMax = 2
+	addressMax = 2000
+	clockForm  = "15:04:05.000"
+)
+
+var (
+	errGone     = errors.New("lighttest: the device isn't connected")
+	errAside    = errors.New("lighttest: put aside")
+	errGivenUp  = errors.New("lighttest: two colors in a row weren't taken")
+	errUnknown  = errors.New("lighttest: not the expected device")
+	errNotFound = errors.New("lighttest: nothing to test")
+)
+
+type openError struct{ err error }
+
+func (e *openError) Error() string { return "the device couldn't be opened: " + e.err.Error() }
+func (e *openError) Unwrap() error { return e.err }
+
+type System struct {
+	Version    string
+	Windows    string
+	Board      string
+	Personal   []string
+	Devices    []Device
+	Dry        bool
+	In         Input
+	Out        io.Writer
+	List       func() ([]device.HIDCollection, error)
+	Open       func(device.HIDCollection, Use) (Handle, error)
+	Programs   func() ([]string, error)
+	Report     func(name string) (io.WriteCloser, error)
+	OpenURL    func(address string) error
+	ShowReport func(name string) error
+	Now        func() time.Time
+	Sleep      func(time.Duration)
+}
+
+type runner struct {
+	ctx   context.Context
+	sys   System
+	rep   *report
+	name  string
+	jobs  []*job
+	total int
+}
+
+func Run(ctx context.Context, sys System) int {
+	r := &runner{ctx: ctx, sys: sys, rep: &report{}}
+	r.say(textTitle)
+	if sys.Dry {
+		r.say(textDry)
+	} else {
+		r.name = reportPrefix + "-" + sys.Now().Format("2006-01-02-150405") + ".txt"
+		w, err := sys.Report(r.name)
+		if err != nil {
+			r.say(textNoReport)
+			r.waitToClose()
+			return 1
+		}
+		r.rep.w = w
+	}
+	r.say(textIntro)
+	r.header()
+	return r.finish(r.steps())
+}
+
+func (r *runner) header() {
+	r.note("%s %s", textTitle, r.sys.Version)
+	r.note("Date %s", r.sys.Now().Format("2006-01-02 15:04 -0700"))
+	if r.sys.Windows != "" {
+		r.note("%s", r.sys.Windows)
+	}
+	if r.sys.Board != "" {
+		r.note("Motherboard %s", r.outside(r.sys.Board))
+	}
+	r.note("Bytes are hexadecimal. \"+ 62 x 00\" stands for the zero bytes at the end of a report. Serial and chip numbers are shown as xx.")
+}
+
+func (r *runner) steps() (err error) {
+	defer func() {
+		if v := recover(); v != nil {
+			err = fmt.Errorf("panic: %v", v)
+		}
+	}()
+	if err := r.choose(); err != nil {
+		return err
+	}
+	var later []*job
+	begun := false
+	for _, j := range r.jobs {
+		if !j.color {
+			r.readOnly(j)
+			continue
+		}
+		if begun {
+			if err := r.wait(textNextDevice); err != nil {
+				return err
+			}
+		}
+		begun = true
+		r.begin(j)
+		aside, err := r.one(j, false)
+		if err != nil {
+			return err
+		}
+		if aside {
+			later = append(later, j)
+		}
+	}
+	for _, j := range later {
+		r.both("")
+		r.both(fmt.Sprintf(textAside, j.name))
+		if err := r.wait(textNext); err != nil {
+			return err
+		}
+		if _, err := r.one(j, true); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *runner) choose() error {
+	cs, err := r.sys.List()
+	if err != nil {
+		r.both(textNoList)
+		r.note("Cause: %s", r.outside(err.Error()))
+		return errNotFound
+	}
+	all := jobsFrom(r.sys.Devices, cs, r.sys.Personal)
+	if len(all) == 0 {
+		r.both(textNoDevices)
+		return errNotFound
+	}
+	r.say("")
+	r.say(textDevices)
+	for i, j := range all {
+		kind := textReadOnly
+		if j.color {
+			kind = textColors
+		}
+		r.say(fmt.Sprintf(textRow, i+1, j.label(), kind))
+	}
+	r.say("")
+	text := textWhich
+	for r.jobs == nil {
+		r.say(text)
+		l, err := r.line(r.sys.Now(), "all")
+		if err != nil {
+			return err
+		}
+		for _, i := range pick(l, len(all)) {
+			r.jobs = append(r.jobs, all[i])
+		}
+		text = fmt.Sprintf(textRange, len(all))
+	}
+	for _, j := range r.jobs {
+		if j.color {
+			j.first = r.total + 1
+			r.total += j.dev.steps()
+		}
+		r.note("Chosen: %s, %s", j.label(), map[bool]string{true: textColors, false: textReadOnly}[j.color])
+	}
+	if r.total == 0 {
+		return r.wait(textNoSteps)
+	}
+	r.note("Steps: %d", r.total)
+	return r.wait(fmt.Sprintf(textSteps, r.total))
+}
+
+func (r *runner) describe(j *job) {
+	r.note("")
+	r.note("Device %s, release %04x", j.label(), j.group[0].Release)
+	r.note("What Windows lists for it (nothing is sent for this):")
+	for _, c := range j.group {
+		for _, l := range collectionLines(c) {
+			r.note("%s", l)
+		}
+	}
+}
+
+func (r *runner) readOnly(j *job) {
+	r.describe(j)
+	if j.why != "" {
+		r.note("No colors: %s", r.outside(j.why))
+	}
+	r.say(fmt.Sprintf(textReadDone, j.name))
+}
+
+func (r *runner) begin(j *job) {
+	r.say("")
+	r.say(fmt.Sprintf(textBegin, j.name))
+	r.describe(j)
+	c, ok := find(j, r.jobs, j.group)
+	if ok {
+		r.note("The colors go to the collection with usage page %04x usage %04x.", c.UsagePage, c.Usage)
+	}
+}
+
+func (r *runner) one(j *job, final bool) (aside bool, err error) {
+	err = r.test(j, final)
+	switch {
+	case err == nil:
+		r.both(fmt.Sprintf(textDoneWithOne, j.name))
+	case errors.Is(err, errAside):
+		if !final {
+			r.note("Put aside for now.")
+			return true, nil
+		}
+		r.note("Left out.")
+	case errors.Is(err, errGivenUp):
+		r.both(fmt.Sprintf(textGivenUp, j.name))
+	case errors.Is(err, errUnknown):
+		r.both(fmt.Sprintf(textUnknown, j.name))
+		r.note("Cause: %s", r.outside(err.Error()))
+	default:
+		return false, err
+	}
+	r.wayBack(j)
+	return false, nil
+}
+
+func (r *runner) test(j *job, final bool) error {
+	for {
+		err := r.pass(j)
+		text := r.pauseText(j, err)
+		if text == "" {
+			return err
+		}
+		r.close(j)
+		r.note("%s Paused: %s", r.clock(), r.outside(err.Error()))
+		again, err := r.pause(j, text, final)
+		if err != nil {
+			return err
+		}
+		if !again {
+			return errAside
+		}
+	}
+}
+
+func (r *runner) pauseText(j *job, err error) string {
+	var blocked *BlockedError
+	var open *openError
+	switch {
+	case errors.As(err, &blocked) && blocked.Err != nil:
+		return textUnchecked
+	case errors.As(err, &blocked):
+		return fmt.Sprintf(textRunning, strings.Join(blocked.Programs, ", "))
+	case errors.Is(err, errGone):
+		return fmt.Sprintf(textGone, j.name)
+	case errors.As(err, &open):
+		return fmt.Sprintf(textNotOpened, j.name)
+	}
+	return ""
+}
+
+func (r *runner) pause(j *job, text string, final bool) (again bool, err error) {
+	skip := textSkip
+	if final {
+		skip = textSkipForGood
+	}
+	shown := r.sys.Now()
+	for {
+		r.say("")
+		r.say(text)
+		r.say(fmt.Sprintf(skip, j.name))
+		l, err := r.line(shown, "s")
+		if err != nil {
+			return false, err
+		}
+		switch strings.ToLower(l) {
+		case "":
+			return true, nil
+		case "s":
+			return false, nil
+		}
+	}
+}
+
+func (r *runner) pass(j *job) error {
+	if err := r.connect(j); err != nil {
+		return err
+	}
+	for ; j.next < len(j.dev.Zones); j.next++ {
+		err := r.zone(j)
+		var refused *DeviceError
+		if err == nil {
+			continue
+		}
+		if !errors.As(err, &refused) {
+			return err
+		}
+		if !r.present(j) {
+			return errGone
+		}
+		if j.results[j.next] == textNotTested {
+			j.results[j.next] = textWasNotTaken
+		}
+		if j.refused++; j.refused >= refusedMax {
+			j.next++
+			return errGivenUp
+		}
+		r.both(fmt.Sprintf(textNotTaken, j.name))
+	}
+	return nil
+}
+
+func (r *runner) connect(j *job) error {
+	if j.gate != nil {
+		return nil
+	}
+	cs, err := r.sys.List()
+	if err != nil {
+		return fmt.Errorf("%w: %w", errGone, err)
+	}
+	c, ok := find(j, r.jobs, cs)
+	if !ok {
+		return errGone
+	}
+	g, err := newGate(j.dev, c)
+	if err != nil {
+		return fmt.Errorf("%w: %w", errUnknown, err)
+	}
+	err = g.open(r.sys.Open, hooks{
+		guard: guardFor(r.sys.Programs, j.dev.Programs),
+		note:  r.exchange,
+		sleep: r.sys.Sleep,
+		now:   r.sys.Now,
+	})
+	var blocked *BlockedError
+	if errors.As(err, &blocked) {
+		return err
+	}
+	if err != nil {
+		return &openError{err: err}
+	}
+	j.gate, j.path, j.started = g, c.Path, false
+	return r.reads(j)
+}
+
+func (r *runner) reads(j *job) error {
+	for _, rd := range j.dev.Reads {
+		r.note("Read: %s", rd.Name)
+		answer, err := j.gate.read(rd)
+		var failed *DeviceError
+		if errors.As(err, &failed) {
+			if !r.present(j) {
+				return errGone
+			}
+			r.note("No answer.")
+			if rd.Needed {
+				return fmt.Errorf("%w: %w", errUnknown, err)
+			}
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if rd.Check != nil {
+			if err := rd.Check(answer); err != nil {
+				r.note("Not the expected answer: %s", r.outside(err.Error()))
+				if rd.Needed {
+					return fmt.Errorf("%w: %w", errUnknown, err)
+				}
+				continue
+			}
+		}
+		if rd.Facts != nil {
+			for _, f := range rd.Facts(answer) {
+				r.note("%s", f)
+			}
+		}
+	}
+	return nil
+}
+
+func (r *runner) present(j *job) bool {
+	cs, err := r.sys.List()
+	if err != nil {
+		r.note("The connected devices couldn't be listed: %s", r.outside(err.Error()))
+		return true
+	}
+	for _, c := range cs {
+		if c.Path == j.path && j.dev.takes(c) {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *runner) zone(j *job) error {
+	z := j.dev.Zones[j.next]
+	for {
+		again, err := r.shows(j, z)
+		if err != nil || !again {
+			return err
+		}
+		r.note("The tester asked to see %s again.", z.Name)
+	}
+}
+
+func (r *runner) shows(j *job, z Zone) (again bool, err error) {
+	first := j.step(j.next)
+	for k, s := range z.Shows {
+		line := fmt.Sprintf(textStep, first+k, r.total, z.Name, s.Color)
+		r.say("")
+		r.say(line)
+		r.note("")
+		r.note("%s %s", r.clock(), line)
+		if err := r.show(j, s); err != nil {
+			return false, err
+		}
+		dark, err := r.look(k == 0 && s.Color != Off)
+		if err != nil {
+			return false, err
+		}
+		if dark {
+			j.results[j.next] = textNoneTyped
+			r.note("%s Answer: %s", r.clock(), textNoneTyped)
+			return false, r.dark(j, z)
+		}
+	}
+	if z.NoQuestion {
+		j.results[j.next] = textNotAsked
+		return false, nil
+	}
+	result, again, err := r.ask(z)
+	if err != nil || again {
+		return again, err
+	}
+	j.results[j.next] = result
+	return false, nil
+}
+
+func (r *runner) dark(j *job, z Zone) error {
+	for _, s := range z.Shows {
+		if s.Color == Off {
+			r.note("%s goes off before the next part.", z.Name)
+			return r.show(j, s)
+		}
+	}
+	return nil
+}
+
+func (r *runner) show(j *job, s Show) error {
+	if !j.started {
+		if err := r.send(j, j.dev.Start); err != nil {
+			return err
+		}
+		j.started = true
+	}
+	if err := r.send(j, s.Packets); err != nil {
+		return err
+	}
+	j.refused = 0
+	return nil
+}
+
+func (r *runner) send(j *job, packets []Packet) error {
+	for _, p := range packets {
+		err := j.gate.send(p)
+		var refused *DeviceError
+		if err == nil || errors.As(err, &refused) {
+			j.changed = true
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *runner) look(first bool) (dark bool, err error) {
+	up := r.sys.Now()
+	text := textNext
+	if first {
+		text = textFirst
+	}
+	r.say(text)
+	for {
+		if r.sys.Dry {
+			return false, nil
+		}
+		l, err := r.next()
+		if err != nil {
+			return false, err
+		}
+		switch {
+		case l.At.Before(up.Add(lookFor)):
+			r.say(textTooSoon)
+		case l.Text == "":
+			return false, nil
+		case first && strings.EqualFold(l.Text, "n"):
+			return true, nil
+		default:
+			r.say(text)
+		}
+	}
+}
+
+func (r *runner) ask(z Zone) (result string, again bool, err error) {
+	var colors []string
+	for _, s := range z.Shows {
+		colors = append(colors, s.Color)
+	}
+	question := fmt.Sprintf(textQuestion, z.Name)
+	answers := []string{
+		fmt.Sprintf(textAnswerRight, strings.Join(colors, ", ")),
+		textAnswerOther, textAnswerSome, textAnswerNone, textAnswerElse,
+	}
+	shown := r.sys.Now()
+	r.say("")
+	r.say(question)
+	for i, a := range answers {
+		r.say(fmt.Sprintf(textAnswerRow, i+1, a))
+	}
+	r.note("")
+	r.note("%s Question: %s", r.clock(), question)
+	photo := false
+	for {
+		r.say(textHowToAnswer)
+		l, err := r.line(shown, "1")
+		if err != nil {
+			return "", false, err
+		}
+		l = strings.Join(strings.Fields(strings.ToLower(l)), "")
+		rest := strings.ReplaceAll(l, "p", "")
+		photo = photo || rest != l
+		if rest == "r" {
+			return "", true, nil
+		}
+		if len(rest) != 1 || rest[0] < '1' || int(rest[0]-'1') >= len(answers) {
+			continue
+		}
+		result = answers[rest[0]-'1']
+		more := map[string]string{textAnswerOther: textWhichColors, textAnswerElse: textDescribe}[result]
+		if more != "" {
+			words, err := r.words(more)
+			if err != nil {
+				return "", false, err
+			}
+			result += ": " + words
+		}
+		if photo {
+			result += " (photo taken)"
+		}
+		r.note("%s Answer: %s", r.clock(), result)
+		return result, false, nil
+	}
+}
+
+func (r *runner) words(question string) (string, error) {
+	shown := r.sys.Now()
+	for {
+		r.say(question)
+		l, err := r.line(shown, "-")
+		if err != nil {
+			return "", err
+		}
+		if w := clean(l); w != "" {
+			return r.outside(w), nil
+		}
+	}
+}
+
+func (r *runner) wayBack(j *job) {
+	defer r.close(j)
+	if !j.changed || j.back {
+		return
+	}
+	j.back = true
+	r.note("")
+	if len(j.dev.Restore) > 0 {
+		r.note("%s Old lighting back", r.clock())
+	}
+	for _, p := range j.dev.Restore {
+		err := errClosed
+		if j.gate != nil {
+			err = j.gate.send(p)
+		}
+		if err != nil {
+			r.both(textBackNotSent)
+			r.note("Cause: %s", r.outside(err.Error()))
+			break
+		}
+	}
+	r.both(j.dev.WayBack)
+}
+
+func (r *runner) close(j *job) {
+	if j.gate == nil {
+		return
+	}
+	if err := j.gate.close(); err != nil {
+		r.note("The device couldn't be closed: %s", r.outside(err.Error()))
+	}
+	j.gate = nil
+}
+
+func (r *runner) finish(err error) int {
+	changed := false
+	r.say("")
+	for _, j := range r.jobs {
+		r.wayBack(j)
+		changed = changed || j.changed
+	}
+	if !changed {
+		r.both(textNothingShown)
+	}
+	r.note("")
+	switch {
+	case err == nil:
+		r.both(textDone)
+	case errors.Is(err, errStopped):
+		r.both(textStopped)
+	case errors.Is(err, errNotSaved):
+		r.say(textCantSave)
+	case errors.Is(err, errNotFound):
+	default:
+		r.both(textFailed)
+		r.note("Cause: %s", r.outside(err.Error()))
+	}
+	r.summary()
+	if r.sys.Dry {
+		if err != nil {
+			return 1
+		}
+		return 0
+	}
+	r.rep.close()
+	r.say("")
+	if r.rep.err != nil {
+		r.say(fmt.Sprintf(textCutReport, r.name))
+	} else {
+		r.say(fmt.Sprintf(textReport, r.name))
+	}
+	if len(r.jobs) > 0 {
+		r.offerPage()
+	}
+	r.waitToClose()
+	if err != nil {
+		return 1
+	}
+	return 0
+}
+
+func (r *runner) summary() {
+	if len(r.jobs) == 0 {
+		return
+	}
+	r.note("")
+	r.note("Summary")
+	for _, j := range r.jobs {
+		if !j.color {
+			r.note("%s: %s", j.label(), textReadOnly)
+			continue
+		}
+		r.note("%s:", j.label())
+		for i, z := range j.dev.Zones {
+			r.note("  %s: %s", z.Name, j.results[i])
+		}
+	}
+}
+
+func (r *runner) offerPage() {
+	r.say("")
+	shown := r.sys.Now()
+	for {
+		r.say(textAsk)
+		l, err := r.prompt(shown)
+		if err != nil || strings.EqualFold(l, "n") {
+			return
+		}
+		if strings.EqualFold(l, "y") {
+			break
+		}
+	}
+	address := r.address()
+	if r.sys.OpenURL(address) != nil {
+		r.say(address)
+	}
+	if r.sys.ShowReport(r.name) == nil {
+		r.say(textShown)
+	} else {
+		r.say(textDrag)
+	}
+}
+
+func (r *runner) address() string {
+	labels := make([]string, len(r.jobs))
+	names := make([]string, len(r.jobs))
+	for i, j := range r.jobs {
+		labels[i], names[i] = j.label(), j.name
+	}
+	cut := func(s []string, n int, sep string) string {
+		if n < len(s) {
+			return strings.Join(append(append([]string{}, s[:n]...), "..."), sep)
+		}
+		return strings.Join(s, sep)
+	}
+	var a string
+	for n := len(labels); n >= 0; n-- {
+		a = testtool.IssueAddress(fmt.Sprintf(textIssueTitle, cut(names, max(n, 1), ", ")),
+			fmt.Sprintf(textIssueBody, r.name)+"\n"+cut(labels, n, "\n"))
+		if len(a) < addressMax {
+			break
+		}
+	}
+	return a
+}
+
+func (r *runner) waitToClose() {
+	if r.ctx.Err() != nil {
+		return
+	}
+	r.say(textClose)
+	r.prompt(r.sys.Now())
+}
+
+func (r *runner) wait(text string) error {
+	shown := r.sys.Now()
+	r.say(text)
+	_, err := r.line(shown, "")
+	return err
+}
+
+func (r *runner) line(after time.Time, dry string) (string, error) {
+	if r.sys.Dry {
+		return dry, nil
+	}
+	if r.rep.err != nil {
+		return "", r.rep.err
+	}
+	return r.prompt(after)
+}
+
+func (r *runner) prompt(after time.Time) (string, error) {
+	for {
+		l, err := r.sys.In.Next(r.ctx)
+		if err != nil {
+			return "", errStopped
+		}
+		text := strings.TrimSpace(l.Text)
+		if strings.EqualFold(text, "stop") {
+			return "", errStopped
+		}
+		if !l.At.Before(after) {
+			return text, nil
+		}
+	}
+}
+
+func (r *runner) next() (Line, error) {
+	if r.rep.err != nil {
+		return Line{}, r.rep.err
+	}
+	l, err := r.sys.In.Next(r.ctx)
+	if err != nil {
+		return Line{}, errStopped
+	}
+	if l.Text = strings.TrimSpace(l.Text); strings.EqualFold(l.Text, "stop") {
+		return Line{}, errStopped
+	}
+	return l, nil
+}
+
+func (r *runner) exchange(e exchange) {
+	what := "sent"
+	if e.read {
+		what = "read"
+	}
+	if r.sys.Dry {
+		if e.read {
+			what = "example answer"
+		} else {
+			what = "packet"
+		}
+		r.say(fmt.Sprintf("  %s: %s report, %d bytes: %s", what, e.kind, len(e.data), e.hex()))
+		return
+	}
+	line := fmt.Sprintf("%s %s %s report", r.clock(), what, e.kind)
+	if len(e.data) > 0 {
+		line += " " + e.hex()
+	}
+	if e.others > 0 {
+		line += fmt.Sprintf(" (%d other reports came in, left out)", e.others)
+	}
+	if e.err != nil {
+		line += " (failed: " + r.outside(e.err.Error()) + ")"
+	}
+	r.note("%s", line)
+}
+
+func (r *runner) clock() string { return r.sys.Now().Format(clockForm) }
+
+func (r *runner) outside(s string) string { return hidePersonal(s, r.sys.Personal) }
+
+func (r *runner) say(s string) { fmt.Fprintln(r.sys.Out, s) }
+
+func (r *runner) note(format string, a ...any) { r.rep.line(format, a...) }
+
+func (r *runner) both(s string) {
+	r.say(s)
+	r.note("%s", s)
+}

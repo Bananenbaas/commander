@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package lighttest
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/device"
+)
+
+func DrySystem(devs []Device, out io.Writer) System {
+	var cs []device.HIDCollection
+	for i, d := range devs {
+		c := d.Example
+		c.Path = fmt.Sprintf("example %d", i+1)
+		cs = append(cs, c)
+	}
+	return System{
+		Dry:      true,
+		Devices:  devs,
+		Out:      out,
+		List:     func() ([]device.HIDCollection, error) { return cs, nil },
+		Programs: func() ([]string, error) { return nil, nil },
+		Open: func(c device.HIDCollection, _ Use) (Handle, error) {
+			for _, d := range devs {
+				if d.takes(c) {
+					return NewFake(d, c), nil
+				}
+			}
+			return nil, errors.New("lighttest: no example of this device")
+		},
+		Now:   time.Now,
+		Sleep: func(time.Duration) {},
+	}
+}
