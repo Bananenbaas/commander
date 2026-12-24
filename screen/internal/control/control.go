@@ -247,6 +247,7 @@ type Service struct {
 	svcMu      sync.Mutex
 	svcRunning map[string]bool
 	svcUntil   map[string]time.Time
+	svcStarts  map[string]bool
 	now        func() time.Time
 
 	// What the DisplayPad's loop reported last, and whether it was ever
@@ -307,6 +308,7 @@ func New(d Deps) *Service {
 
 		svcRunning: map[string]bool{},
 		svcUntil:   map[string]time.Time{},
+		svcStarts:  map[string]bool{},
 		now:        time.Now,
 	}
 	s.work = newWorkList(s.push)

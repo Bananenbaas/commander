@@ -221,12 +221,24 @@ button can be used again.
 
 Commander then checks, without those rights, that the program and the value are
 both gone; only then does the switch count as done. Once the program is gone, the
-saved lighting is sent once more, if there is any. A value that is still there
-while the program is gone only goes to the log: the page has nothing to show then.
+saved lighting is sent once more, if there is any.
 
-The red line about a switch that failed goes away once Commander reads that RGB
-Fusion has ended, or once its window was open while the page was shown. A new
-RGB Fusion then starts with the normal sentence.
+When the program is gone but the value is still there, and still starts
+`RunLed.exe` from that folder, the notice stays with a red line in place of the
+sentence: "Gigabyte's RGB Fusion has stopped, but it still starts with Windows."
+The power button beside it tries again. The same run then finds no program and
+only removes the value, and the lighting isn't sent again. Without a use of the
+button the page says nothing about the value.
+
+Commander remembers this itself, not the page, so the line is still there when
+the window is closed and opened again. It goes away once Commander reads that
+the value is gone or starts something else, or that RGB Fusion runs, once RGB
+Fusion's window was open, and when Commander is started again. While the state
+can't be read the page shows nothing.
+
+The red line about any other switch that failed goes away once Commander reads
+that RGB Fusion has ended, or once its window was open while the page was shown.
+A new RGB Fusion then starts with the normal sentence.
 
 Unlike a service, RGB Fusion needs no time to settle after a switch, so the button
 can be used again at once. Only after a run with administrator rights that didn't
@@ -330,8 +342,10 @@ already.
   has the calls to Windows. One test ends a program it started itself, with a
   registry key of its own under HKCU.
 - `web/service.js`: the words that differ are fields of the motherboard's entry
-  (`running`, `switchOff`, `about`, `refusedOff`). The page reads the state when it
-  is opened and when RGB Fusion's window has closed.
+  (`running`, `switchOff`, `about`, `refusedOff`, `starts`). The page reads the
+  state when it is opened and when RGB Fusion's window has closed. The state
+  `starts` is a program that ended but still starts with Windows after a switch
+  off (`stillStarts` in `internal/control/service.go`).
 - `web/motherboard.js`: the page. It holds no board: the product's line, the
   zones and what can be adjusted come with the state. An effect without a
   setting has no card of its own, and the Effect card takes its place; today

@@ -46,6 +46,8 @@
   //   running, switchOff, about, refusedOff
   //             in place of the shared text, where that says "service" and
   //             the device's vendor has a program instead
+  //   starts    the line when that program ended but still starts with
+  //             Windows after a switch off, or none
   var DEVICES = {
     displaypad: {
       product: "DisplayPad",
@@ -76,6 +78,7 @@
       switchOff: "Switch RGB Fusion off",
       about: "About RGB Fusion",
       refusedOff: "You didn't allow the change at the Windows prompt, so RGB Fusion is still running.",
+      starts: "Gigabyte's RGB Fusion has stopped, but it still starts with Windows.",
       help: {
         running: "RGB Fusion only controls lighting and keeps running after you close it. Switching it off stops it and keeps it from starting with Windows. Opening it again undoes that. Windows asks for permission. You only need it for lighting Commander doesn't control, such as memory. Select the ? to read more."
       },
@@ -84,12 +87,13 @@
   };
 
   // CASES is the form of the notice per case, the same for every device:
-  // the service runs, it has taken the device, or it is switched off. on is
-  // the switch its button makes; a failure of that switch is what the case
-  // can show.
+  // the service runs, it has taken the device, it ended but still starts with
+  // Windows, or it is switched off. on is the switch its button makes; a
+  // failure of that switch is what the case can show.
   var CASES = {
     running: { cls: "card mpservice", line: RUNNING, help: "running", button: SWITCH_OFF, key: "off", on: false },
     taken: { cls: "card mpservice mpservicewarn", line: RUNNING, taken: true, help: "taken", button: SWITCH_OFF, key: "off", on: false },
+    starts: { cls: "card mpservice", starts: true, help: "running", button: SWITCH_OFF, key: "off", on: false },
     off: { cls: "card mpservice", line: IS_OFF, help: "off", button: SWITCH_ON, key: "on", on: true }
   };
 
@@ -106,7 +110,7 @@
   // stateOf takes the state of the service from an answer; anything the
   // notice does not know shows nothing.
   function stateOf(v) {
-    return v === "running" || v === "off" ? v : "none";
+    return v === "running" || v === "starts" || v === "off" ? v : "none";
   }
 
   // sentences puts text into the line as its sentences, each a span that
@@ -132,7 +136,7 @@
     var device = opts.device;
     var dev = DEVICES[device];
     var sv = {
-      state: "none", // the service as Commander read it: "running", "off" or "none"
+      state: "none", // the service as Commander read it: "running", "starts", "off" or "none"
       name: "", // its name as Windows shows it
       busy: false, // Commander does not switch it now
       gen: 0, // counts reads, so an overtaken answer is ignored
@@ -201,6 +205,9 @@
       }
       if (sv.state === "running") {
         return dev.taken && typeof opts.taken === "function" && opts.taken() ? "taken" : "running";
+      }
+      if (sv.state === "starts") {
+        return dev.starts ? "starts" : "";
       }
       return sv.state === "off" && dev.help.off ? "off" : "";
     }
@@ -300,7 +307,7 @@
     // that failed shows as its line in red, in place of the sentence, for as
     // long as the case stays.
     function boxOf(c) {
-      var failed = sv.failed && sv.failed.on === c.on ? failedLine(sv.failed) : "";
+      var failed = c.starts ? dev.starts : sv.failed && sv.failed.on === c.on ? failedLine(sv.failed) : "";
       var box = el("div", c.cls);
       var line = el("p", failed ? "pline error" : "pline");
       sentences(el, line, failed || named(phrased(own(c, "running", c.line))), "");
@@ -411,6 +418,9 @@
       load: load,
       forget: function () {
         sv.failed = null;
+        if (sv.state === "starts") {
+          sv.state = "none";
+        }
       },
       installed: function () {
         return which() !== "";

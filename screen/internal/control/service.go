@@ -14,11 +14,13 @@ import (
 )
 
 // The states of a service in the answers: it runs, it is as Commander's
-// switch off leaves it (not running, started only when asked), or anything
-// else, for which the window shows nothing.
+// switch off leaves it (not running, started only when asked), it is a
+// program that ended but still starts with Windows after a switch off, or
+// anything else, for which the window shows nothing.
 const (
 	serviceRunning = "running"
 	serviceOff     = "off"
+	serviceStarts  = "starts"
 	serviceNone    = "none"
 )
 
@@ -105,6 +107,9 @@ func (s *Service) serviceState(svc winsvc.Service) (state string, pending bool) 
 		s.logf("service %s: %v", svc.Name, err)
 		return serviceNone, false
 	}
+	if svc.Program && s.stillStarts(svc.Name, st, false) {
+		return serviceStarts, false
+	}
 	switch {
 	case st.Installed && st.Running:
 		return serviceRunning, st.Pending
@@ -112,6 +117,20 @@ func (s *Service) serviceState(svc winsvc.Service) (state string, pending bool) 
 		return serviceOff, false
 	}
 	return serviceNone, false
+}
+
+func (s *Service) stillStarts(name string, st winsvc.State, switched bool) bool {
+	s.svcMu.Lock()
+	defer s.svcMu.Unlock()
+	left := st.Installed && !st.Running && st.Start == winsvc.StartAuto
+	s.svcStarts[name] = left && (switched || s.svcStarts[name])
+	return s.svcStarts[name]
+}
+
+func (s *Service) forgetStarts(name string) {
+	s.svcMu.Lock()
+	delete(s.svcStarts, name)
+	s.svcMu.Unlock()
 }
 
 // serviceWait says whether Commander leaves the service alone now, and for
@@ -261,7 +280,8 @@ func (s *Service) runSwitch(svc winsvc.Service, on bool, word string) map[string
 	// first.
 	s.serviceMu.Lock()
 	defer s.serviceMu.Unlock()
-	if _, pending := s.serviceState(svc); pending {
+	state, pending := s.serviceState(svc)
+	if pending {
 		if svc.Program {
 			s.logf("%s not switched off: its window is open", svc.Name)
 		} else {
@@ -270,7 +290,7 @@ func (s *Service) runSwitch(svc winsvc.Service, on bool, word string) map[string
 		return map[string]any{"ok": false}
 	}
 	if svc.Program {
-		return s.endProgram(svc)
+		return s.endProgram(svc, state == serviceStarts)
 	}
 	if err := s.d.SwitchService(svc.Name, on); err != nil {
 		s.logf("service %s not switched %s: %v", svc.Name, word, err)
@@ -287,11 +307,14 @@ func (s *Service) runSwitch(svc winsvc.Service, on bool, word string) map[string
 	return map[string]any{"ok": true, "on": on}
 }
 
-func (s *Service) endProgram(svc winsvc.Service) map[string]any {
+func (s *Service) endProgram(svc winsvc.Service, ended bool) map[string]any {
 	err := s.d.SwitchService(svc.Name, false)
+	st, readErr := s.d.ServiceState(svc.Name)
+	if readErr == nil {
+		s.stillStarts(svc.Name, st, true)
+	}
 	if !errors.Is(err, winsvc.ErrRefused) {
-		st, readErr := s.d.ServiceState(svc.Name)
-		if readErr == nil && !st.Running && svc.Device == deviceBoard {
+		if readErr == nil && !st.Running && !ended && svc.Device == deviceBoard {
 			s.sendBoardAgain()
 		}
 		if err == nil {

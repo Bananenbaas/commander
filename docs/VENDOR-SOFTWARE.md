@@ -47,4 +47,5 @@ go of the DisplayPad as long as any part of it runs.
   Fusion sets its own lighting after you sign in to Windows.
 - To stop it anyway, and keep it from starting with Windows, use the power
   button on the motherboard's page in Commander. Opening RGB Fusion again
-  undoes that.
+  undoes that. If RGB Fusion has stopped but still starts with Windows, the page
+  says so after you used the button. Use it once more to try again.

@@ -15,6 +15,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/gigabyte"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/store"
+	"github.com/Bananenbaas/commander/screen/internal/winsvc"
 )
 
 const deviceBoard = "motherboard"
@@ -63,6 +64,9 @@ func (s *Service) SetBoard(st gigabyte.Status) {
 		s.boardSeen = true
 	}
 	s.mu.Unlock()
+	if svc, ok := winsvc.ForDevice(deviceBoard); ok && st.Held {
+		s.forgetStarts(svc.Name)
+	}
 	s.queueState()
 }
 

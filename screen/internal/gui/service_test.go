@@ -67,6 +67,7 @@ var serviceDevices = map[string]serviceDevice{
 			"switchOff":  "Switch RGB Fusion off",
 			"about":      "About RGB Fusion",
 			"refusedOff": "You didn't allow the change at the Windows prompt, so RGB Fusion is still running.",
+			"starts":     "Gigabyte's RGB Fusion has stopped, but it still starts with Windows.",
 		},
 	},
 }
@@ -223,6 +224,7 @@ func TestServiceNoticeForm(t *testing.T) {
 	for _, want := range []string{
 		`running: { cls: "card mpservice", line: RUNNING, help: "running", button: SWITCH_OFF, key: "off", on: false },`,
 		`taken: { cls: "card mpservice mpservicewarn", line: RUNNING, taken: true, help: "taken", button: SWITCH_OFF, key: "off", on: false },`,
+		`starts: { cls: "card mpservice", starts: true, help: "running", button: SWITCH_OFF, key: "off", on: false },`,
 		`off: { cls: "card mpservice", line: IS_OFF, help: "off", button: SWITCH_ON, key: "on", on: true }`,
 	} {
 		if !strings.Contains(js, want) {
@@ -237,7 +239,7 @@ func TestServiceNoticeForm(t *testing.T) {
 	})
 	box := fnBody(t, js, "service.js", "boxOf", "c")
 	order := []string{
-		`var failed = sv.failed && sv.failed.on === c.on ? failedLine(sv.failed) : "";`,
+		`var failed = c.starts ? dev.starts : sv.failed && sv.failed.on === c.on ? failedLine(sv.failed) : "";`,
 		`var box = el("div", c.cls);`,
 		`var line = el("p", failed ? "pline error" : "pline");`,
 		`sentences(el, line, failed || named(phrased(own(c, "running", c.line))), "");`,
@@ -264,6 +266,8 @@ func TestServiceNoticeForm(t *testing.T) {
 		`if (sv.switching) {`,
 		`return sv.held;`,
 		`return dev.taken && typeof opts.taken === "function" && opts.taken() ? "taken" : "running";`,
+		`if (sv.state === "starts") {`,
+		`return dev.starts ? "starts" : "";`,
 		`return sv.state === "off" && dev.help.off ? "off" : "";`,
 	})
 	inOrder(t, "own", fnBody(t, js, "service.js", "own", "c, name, shared"), []string{

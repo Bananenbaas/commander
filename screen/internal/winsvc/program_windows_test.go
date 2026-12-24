@@ -157,6 +157,12 @@ func TestEndARealProgram(t *testing.T) {
 	if err := endProgram(a, realClock); err != nil {
 		t.Errorf("with nothing left to do: %v", err)
 	}
+	set("SelLed", ours)
+	state(State{Installed: true, Start: StartAuto})
+	if err := endProgram(a, realClock); err != nil {
+		t.Errorf("with only the startup entry left: %v", err)
+	}
+	state(State{Installed: true, Start: StartManual})
 	a.key += `\missing`
 	if st, err := a.readStartup(); err != nil || st != StartManual {
 		t.Errorf("a missing key: %v, %v", st, err)

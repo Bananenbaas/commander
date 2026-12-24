@@ -163,6 +163,12 @@ nothing. The reason is in Commander's log.
 **Commander says that RGB Fusion isn't responding.**
 RGB Fusion didn't stop within 10 seconds. Restart the PC to stop it.
 
+**Commander says that RGB Fusion has stopped, but still starts with Windows.**
+RGB Fusion no longer runs, but its entry for the next start of Windows is still
+there. Use the button once more: Commander then only removes the entry. If that
+doesn't work, delete the entry [by hand](#by-hand-2). The reason is in
+Commander's log.
+
 **RGB Fusion is back.**
 It runs again, and starts with Windows again, once you have opened it. Switch it
 off again when you are done with it.

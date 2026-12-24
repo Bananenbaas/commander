@@ -97,6 +97,10 @@ function card() {
   var line = find(pg.node, function (n) { return n.className.split(" ")[0] === "pline"; });
   return line ? (line.className === "pline error" ? "red: " : "") + line.textContent : "";
 }
+function button() {
+  var b = byKey("service:off");
+  return b ? (b.getAttribute("aria-disabled") === "true" ? "waits" : "ready") : "none";
+}
 async function read(next) {
   answer = next;
   pg.refresh();
@@ -173,6 +177,7 @@ func TestAFailedSwitchOfRGBFusionIsForgotten(t *testing.T) {
 		runs    = "Gigabyte's RGB Fusion (RGBFusion.exe) is running in the background."
 		refused = "red: You didn't allow the change at the Windows prompt, so RGB Fusion is still running."
 		stuck   = "red: Gigabyte's RGB Fusion isn't responding. Restart the PC to stop it."
+		starts  = "red: Gigabyte's RGB Fusion has stopped, but it still starts with Windows."
 	)
 	for _, c := range []struct {
 		name, script string
@@ -190,7 +195,45 @@ func TestAFailedSwitchOfRGBFusionIsForgotten(t *testing.T) {
   says.push(card());
   await read({ state: "running" });
   says.push(card());`, []string{stuck, "", runs}},
-		{"it ended with its startup value still there", `
+		{"it ended and still starts with Windows", `
+  await switchOff({ ok: false, state: "starts", failure: "other" });
+  says.push(card(), button());
+  await read({ state: "starts" });
+  says.push(card());
+  answer = { ok: false, state: "starts", failure: "refused" };
+  byKey("service:off").on.click();
+  says.push(card(), button());
+  await tick();
+  says.push(card(), button());
+  answer = { ok: true, on: false, state: "off" };
+  byKey("service:off").on.click();
+  await tick();
+  says.push(card(), button());`, []string{starts, "ready", starts, starts, "waits", starts, "ready", "", "none"}},
+		{"it didn't end in time, but did after all", `
+  await switchOff({ ok: false, state: "starts", failure: "notResponding" });
+  says.push(card());`, []string{starts}},
+		{"the window is opened anew", `
+  make();
+  await read({ state: "starts" });
+  says.push(card());
+  await read({ state: "off" });
+  says.push(card());
+  await read({ state: "none" });
+  says.push(card());`, []string{starts, "", ""}},
+		{"it still starts with Windows and runs again", `
+  await switchOff({ ok: false, state: "starts", failure: "other" });
+  await read({ state: "running" });
+  says.push(card());
+  await switchOff({ ok: false, state: "starts", failure: "other" });
+  await fusionWindow(true);
+  says.push(card());
+  answer = { state: "running" };
+  held = false;
+  pg.draw();
+  says.push(card());
+  await tick();
+  says.push(card());`, []string{runs, "", "", runs}},
+		{"it ended and its entry starts something else", `
   await switchOff({ ok: false, state: "none", failure: "other" });
   says.push(card());
   await read({ state: "running" });

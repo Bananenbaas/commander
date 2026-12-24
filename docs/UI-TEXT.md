@@ -520,6 +520,13 @@ words in place of the ones that say "service" (approved 2026-12-24):
 | You didn't allow the change at the Windows prompt, so RGB Fusion is still running. |
 | Gigabyte's RGB Fusion wasn't switched off and is still running. |
 | Gigabyte's RGB Fusion isn't responding. Restart the PC to stop it. |
+| Gigabyte's RGB Fusion has stopped, but it still starts with Windows. |
+
+The last sentence is in red like the other failures. It shows only after a use
+of the power button, when RGB Fusion has ended but its entry for the next start
+of Windows is still there. The power button stays beside it, to try again. The
+sentence goes away when the entry is gone, when RGB Fusion runs again (then the
+first sentence comes back) and when Commander is started again.
 
 Commander can't switch RGB Fusion back on: opening it does that. So the notice
 goes away once it is switched off, and the page has no Advanced tab for it.
