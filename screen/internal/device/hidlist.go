@@ -16,7 +16,8 @@ import (
 type HIDCollection struct {
 	// Path is the Windows device path. Its instance part can carry the
 	// device's serial number: it is for opening, never for showing.
-	Path string
+	Path   string
+	Device string
 
 	Vendor, Product, Release uint16
 	// Name is the product name Windows recorded for the device when it was
@@ -158,6 +159,16 @@ func (t pnpTree) name(id string) string {
 		cur = n.parent
 	}
 	return cleanName(t[id].desc)
+}
+
+func (t pnpTree) device(id string) string {
+	for range nameLevels {
+		if !strings.HasPrefix(id, `HID\`) && !strings.Contains(id, "&MI_") {
+			return id
+		}
+		id = t[id].parent
+	}
+	return ""
 }
 
 // cleanName drops control characters and the spaces around a name.

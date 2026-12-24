@@ -83,11 +83,11 @@ func jobsFrom(devs []Device, cs []device.HIDCollection, personal []string) []*jo
 				continue
 			}
 			plain.name = d.Name
-			if !d.named(group) {
-				plain.why = d.OtherName
-				continue
-			}
 			for _, c := range group {
+				if !d.named(c, group) {
+					plain.why = d.OtherName
+					continue
+				}
 				if !d.takes(c) {
 					continue
 				}
@@ -157,30 +157,11 @@ func number(jobs []*job) {
 	}
 }
 
-func find(j *job, all []*job, cs []device.HIDCollection) (device.HIDCollection, bool) {
-	taken := map[string]bool{}
-	for _, o := range all {
-		if o != j && o.color {
-			taken[o.path] = true
-		}
-	}
-	if !j.dev.named(cs) {
-		return device.HIDCollection{}, false
-	}
-	var free []device.HIDCollection
+func find(j *job, cs []device.HIDCollection) (device.HIDCollection, bool) {
 	for _, c := range cs {
-		if !j.dev.takes(c) {
-			continue
-		}
-		if c.Path == j.path {
+		if c.Path == j.path && j.dev.takes(c) && j.dev.named(c, cs) {
 			return c, true
 		}
-		if !taken[c.Path] {
-			free = append(free, c)
-		}
-	}
-	if len(free) == 1 {
-		return free[0], true
 	}
 	return device.HIDCollection{}, false
 }

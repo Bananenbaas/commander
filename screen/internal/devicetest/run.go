@@ -295,7 +295,7 @@ func (r *runner) begin(j *job) {
 	if j.dev.Intro != "" {
 		r.say(j.dev.Intro)
 	}
-	c, ok := find(j, r.jobs, j.group)
+	c, ok := find(j, j.group)
 	if ok {
 		r.note("The commands go to the collection with usage page %04x usage %04x.", c.UsagePage, c.Usage)
 	}
@@ -485,7 +485,7 @@ func (r *runner) open(j *job) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", errGone, err)
 	}
-	c, ok := find(j, r.jobs, cs)
+	c, ok := find(j, cs)
 	if !ok {
 		return errGone
 	}
@@ -507,7 +507,7 @@ func (r *runner) open(j *job) error {
 	if err != nil {
 		return &openError{err: err}
 	}
-	j.gate, j.path, j.started = g, c.Path, false
+	j.gate, j.started = g, false
 	return nil
 }
 
