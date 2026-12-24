@@ -308,7 +308,8 @@ func New(d Deps) *Service {
 	s.work = newWorkList(s.push)
 	panics.Go(s.worker)
 	mark := folderMark(d.Dir)
-	go func() { defer panics.Log(); s.watch(mark) }()
+	tick := time.NewTicker(watchEvery)
+	go func() { defer panics.Log(); s.watch(mark, tick) }()
 	return s
 }
 
@@ -321,8 +322,7 @@ var watchEvery = 2 * time.Second
 // without being asked. It only looks at names, sizes and times. last is the
 // folder as New found it: taken there and not here, so that a file written
 // before this goroutine first runs still counts as a change.
-func (s *Service) watch(last string) {
-	t := time.NewTicker(watchEvery)
+func (s *Service) watch(last string, t *time.Ticker) {
 	defer t.Stop()
 	for {
 		select {
