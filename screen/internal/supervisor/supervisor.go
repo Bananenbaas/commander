@@ -497,6 +497,7 @@ type Supervisor struct {
 	// trace keeps the keyboard's recent calls across loops and applies, for
 	// the log when the keyboard stops answering.
 	trace  *device.Trace
+	judge  *device.Judge
 	served atomic.Bool
 	locks  heldLocks
 
@@ -643,6 +644,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 	}
 	s.reported = s.state
 	s.trace = device.NewTrace(s.logf)
+	s.judge = &device.Judge{Now: func() time.Time { return s.now() }, Logf: s.logf}
 	if s.load == nil {
 		s.load = layout.Load
 	}
@@ -1039,7 +1041,7 @@ func notConnected(err error) bool {
 // notRespondingFor says that the KB7, named as n, does not answer: "The KB7
 // isn't responding.", "My board isn't responding.".
 func notRespondingFor(n module.DeviceName) string {
-	return n.AtStart() + " isn't responding."
+	return module.NotResponding(n)
 }
 
 // deviceReason is why an action on the KB7, named as n, failed, in plain
@@ -1066,8 +1068,13 @@ func deviceReason(n module.DeviceName, err error) (reason string, ok bool) {
 
 // reasonFor is why an action on the KB7, named as n, failed, for the user,
 // after a lead: deviceReason's sentence for the device's errors, whose raw
-// error it logs once, else the error on one line (oneLine).
+// error it logs once, else the error on one line (oneLine). A KB7 that the
+// notice is about has the notice's reason.
 func (s *Supervisor) reasonFor(n module.DeviceName, err error) string {
+	if reason := module.RefusalReason(n, s.judge.Of(err)); reason != "" {
+		s.logf("the KB7's error: %s", oneLine(err))
+		return reason
+	}
 	if reason, ok := deviceReason(n, err); ok {
 		s.logf("the KB7's error: %s", oneLine(err))
 		return reason
@@ -1820,7 +1827,11 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 	if r.err != nil {
 		n := s.name()
 		why = s.reasonFor(n, r.err)
-		errMsg, unplug = asSentences("Could not save to "+n.InSentence(), why), leftOpen(r.err)
+		lead := "Could not save to " + n.InSentence()
+		if s.judge.Of(r.err).Kind == device.Firmware {
+			lead = "Could not save"
+		}
+		errMsg, unplug = asSentences(lead, why), leftOpen(r.err)
 		s.logf("%s", errMsg)
 	}
 	if r.err == nil {
@@ -2077,6 +2088,7 @@ func (s *Supervisor) runLoop(exec *action.Executor, signals func() map[string]bo
 			Resume:  resume,
 			Audio:   s.audio,
 			Trace:   s.trace,
+			Judge:   s.judge,
 			// Asked also without lighting: the mixer page waits for it too.
 			LockHeld: keys.LockHeld,
 			Check:    s.takeCheck(),
