@@ -6,6 +6,7 @@ package audio
 
 import (
 	"errors"
+	"sync"
 	"testing"
 	"unsafe"
 
@@ -58,7 +59,6 @@ func TestVtables(t *testing.T) {
 			}
 		}
 	}
-	// COM finds the vtable through the object's first word.
 	if off := unsafe.Offsetof(callback{}.vtbl); off != 0 {
 		t.Errorf("the vtable pointer is at offset %d", off)
 	}
@@ -93,7 +93,7 @@ func TestCallbackRefsAndQuery(t *testing.T) {
 
 	d := newCallback(kindNotificationClient, h)
 	defer d.release()
-	cbDefaultDeviceChanged(d, 1, eConsole, 0) // capture flow: ignored
+	cbDefaultDeviceChanged(d, 1, eConsole, 0)
 	if h.deviceChanged.Load() || signals != 0 {
 		t.Error("a capture device change was noted")
 	}
@@ -102,7 +102,6 @@ func TestCallbackRefsAndQuery(t *testing.T) {
 		t.Error("a render device change was not noted")
 	}
 
-	// A device added, removed or changing state marks the devices stale.
 	for i, cb := range []func(){
 		func() { cbDeviceStateChanged(d, 0, 1) },
 		func() { cbDeviceAddedOrRemoved(d, 0) },
@@ -117,15 +116,12 @@ func TestCallbackRefsAndQuery(t *testing.T) {
 }
 
 func TestDeviceSlots(t *testing.T) {
-	// mmdeviceapi.h: IMMDeviceEnumerator::EnumAudioEndpoints is its first
-	// method, IMMDeviceCollection has GetCount then Item, IMMDevice has
-	// Activate, OpenPropertyStore, GetId.
+	// Source: Windows SDK header mmdeviceapi.h
 	if mEnumAudioEndpoints != 3 || mCollectionGetCount != 3 || mCollectionItem != 4 || mGetId != 5 || deviceStateActive != 1 {
 		t.Error("device vtable slots or state")
 	}
 }
 
-// TestLive reads the real audio once; it changes no volume.
 func TestLive(t *testing.T) {
 	w, err := New(t.Logf)
 	if err != nil {
@@ -152,5 +148,48 @@ func TestLive(t *testing.T) {
 	t.Logf("system %d, %d programs", sys.Level, len(progs))
 	if _, _, err := w.Sessions(); !errors.Is(err, ErrClosed) {
 		t.Errorf("Sessions after Close: %v", err)
+	}
+}
+
+type threadEngine struct {
+	fakeEngine
+	threads map[uint32]bool
+}
+
+func (e *threadEngine) note() { e.threads[windows.GetCurrentThreadId()] = true }
+
+func (e *threadEngine) setSystem(level int) error {
+	e.note()
+	return e.fakeEngine.setSystem(level)
+}
+
+func (e *threadEngine) close() {
+	e.note()
+	e.fakeEngine.close()
+}
+
+func TestTheEngineStaysOnOneThread(t *testing.T) {
+	e := &threadEngine{threads: map[uint32]bool{}}
+	w, err := start(nil, func(func(), func(string, ...any)) (engine, error) {
+		e.note()
+		return e, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var callers sync.WaitGroup
+	for range 8 {
+		callers.Go(func() {
+			for level := range 200 {
+				if err := w.SetSystemLevel(level % 100); err != nil {
+					t.Error(err)
+				}
+			}
+		})
+	}
+	callers.Wait()
+	w.Close()
+	if len(e.threads) != 1 {
+		t.Errorf("the audio calls ran on %d threads", len(e.threads))
 	}
 }

@@ -84,9 +84,6 @@ func TestMergeSessions(t *testing.T) {
 	}
 	got := merge(raw)
 	want := []Session{
-		// Two sessions of one process are one program: the first session's
-		// level and mute, the first usable display name, active when any of
-		// them is.
 		{ID: "100", Name: "Opera", Level: 80, Active: true},
 		{ID: "200", Name: "GroverPro", Level: 30, Muted: true, Active: true},
 		{ID: "300", Name: "Program 300", Level: 5},
@@ -99,8 +96,6 @@ func TestMergeSessions(t *testing.T) {
 	}
 }
 
-// fakeEngine stands in for the Windows audio; it records the goroutine-free
-// calls the Windows type forwards to it.
 type fakeEngine struct {
 	mu      sync.Mutex
 	level   int
@@ -162,8 +157,6 @@ func TestChangesFromCallbacks(t *testing.T) {
 		t.Fatal("a change before any callback")
 	default:
 	}
-	// A callback signals; several in a row never block and leave one
-	// pending change.
 	done := make(chan struct{})
 	go func() {
 		signal()
@@ -187,7 +180,6 @@ func TestChangesFromCallbacks(t *testing.T) {
 	default:
 	}
 
-	// The fake level change is read through the forwarded calls.
 	if err := w.SetSystemLevel(55); err != nil {
 		t.Fatal(err)
 	}
