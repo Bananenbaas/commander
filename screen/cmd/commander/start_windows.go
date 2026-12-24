@@ -5,9 +5,15 @@
 package main
 
 import (
+	"context"
+	"errors"
+
+	"golang.org/x/sys/windows"
+
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/autostart"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
+	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
 func (c *commanderRun) switching() bool {
@@ -16,6 +22,74 @@ func (c *commanderRun) switching() bool {
 		c.logf("cannot tell whether another Commander is changing its configuration folder: %v", err)
 	}
 	return on
+}
+
+func (c *commanderRun) mayStart() (code int, ended bool) {
+	if !c.parsed.restarted && c.switching() {
+		c.logf("not started: %v", errSwitching)
+		return 0, true
+	}
+
+	err := c.parseErr
+	c.dir = c.parsed.dir
+	if errors.Is(err, errBadArgs) {
+		c.logf("unusable arguments: %q", c.args)
+		messageBox(tooManyArgsText, windows.MB_ICONINFORMATION)
+		return 1, true
+	}
+	if errors.Is(err, errNoFolder) {
+		c.logf("no usable configuration folder in the arguments %q or the settings", c.args)
+		messageBox(usageText, windows.MB_ICONINFORMATION)
+		return 1, true
+	}
+	if err != nil {
+		c.logf("cannot read the settings: %v", err)
+		messageBox(errorBoxText("Commander can't read its settings.", err), windows.MB_ICONWARNING)
+		return 1, true
+	}
+	return 0, false
+}
+
+func (c *commanderRun) startSupervisor() (code int, ended bool) {
+	var err error
+	opts := supervisor.Options{
+		Logf:    c.logf,
+		Version: version,
+		Plugin:  func(p, a string) error { return c.plugins.Action(p, a) },
+		Signals: func() map[string]bool { return c.plugins.Signals() },
+		Switch:  c.sw,
+		// With the KB7 switched off in Settings nothing is loaded for it
+		// and nothing opens it, from the start.
+		Off:    !kb7On(c.reg),
+		Naming: kb7Naming(c.reg),
+		// A reload Commander makes by itself, once a folder that could not
+		// be loaded loads again, has the other devices read it too, as
+		// Reload configuration in the tray does.
+		Reloaded: c.reg.ReloadAll,
+		OnState:  c.onState,
+	}
+	// After an update the old Commander may still be giving back the locks.
+	c.sup, err = startUnlessSwitching(c.parsed.restarted, c.switching, func() (*supervisor.Supervisor, error) {
+		return newWithRetry(context.Background(), func() (*supervisor.Supervisor, error) {
+			return supervisor.New(c.dir, opts)
+		}, lockWait, c.parsed.updatedFrom != "" || c.parsed.restarted)
+	})
+	if errors.Is(err, errSwitching) {
+		c.logf("not started: %v", err)
+		return 0, true
+	}
+	if err != nil {
+		c.logf("not started: %v", err)
+		if msg, ok := heldMessage(err); ok {
+			messageBox(msg, windows.MB_ICONINFORMATION)
+		} else {
+			messageBox(errorBoxText("Commander can't start.", err), windows.MB_ICONWARNING)
+		}
+		return 1, true
+	}
+	c.dir = c.sup.Dir()
+	c.logf("configuration folder: %s", c.dir)
+	return 0, false
 }
 
 func (c *commanderRun) makePlugins() {
