@@ -813,6 +813,10 @@
     return "Not sent to " + deviceInSentence(id) + " yet. It goes there when " + deviceInSentence(id) + " responds again.";
   }
 
+  function savedLaterText(id) {
+    return "Saved. It goes to " + deviceInSentence(id) + " when it is connected.";
+  }
+
   var TRY_AGAIN = "Try again";
   var CLOSE = "Close";
   // replugHelp is what to do when the KB7 does not respond, one sentence
@@ -1618,6 +1622,10 @@
     return { kind: "off", lines: [status], word: WORD.starting };
   }
 
+  function notConnectedText(id) {
+    return deviceName(id) + NOT_CONNECTED;
+  }
+
   // moduleMark is a device module's mark: connected or not, with the name
   // the sidebar shows. A device another program holds (the entry's "held")
   // is a triangle with the lines its page registered in window.CommanderHeld.
@@ -1632,7 +1640,7 @@
     if (held && held.length) {
       return { kind: "alert", lines: held, word: WORD.waiting };
     }
-    return { kind: "off", lines: [deviceName(str(d.id)) + NOT_CONNECTED], word: WORD.notConnected };
+    return { kind: "off", lines: [notConnectedText(str(d.id))], word: WORD.notConnected };
   }
 
   // showWords: Settings has "Show device status as text in the sidebar" on.
@@ -3066,6 +3074,13 @@
     return box;
   }
 
+  function folderBanner(error) {
+    var banner = el("div", "banner");
+    banner.appendChild(el("strong", "", "Could not read the configuration folder"));
+    banner.appendChild(el("span", "", error));
+    return banner;
+  }
+
   // kb7Page is the KB7's page: its heading with the keyboard's name and the
   // product's line, Rename as on every device's page, then the page.
   function kb7Page() {
@@ -3081,10 +3096,7 @@
       out.push(owed);
     }
     if (str(st.loadError)) {
-      var banner = el("div", "banner");
-      banner.appendChild(el("strong", "", "Could not read the configuration folder"));
-      banner.appendChild(el("span", "", st.loadError));
-      out.push(banner);
+      out.push(folderBanner(st.loadError));
     }
     if (!str(st.loadError)) {
       // While the folder does not load the list is empty; keep the profile
@@ -3452,6 +3464,10 @@
       call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
       tabBar: tabBar, advancedTab: advancedTab, whenSaved: whenSaved, buttons: window.CommanderButtons || null,
       names: NAMES, noAnswer: noAnswerText,
+      notConnected: function (id) {
+        return notConnectedText(id) + ".";
+      },
+      savedLater: savedLaterText, folderBanner: folderBanner, problemNotice: problemNotice,
       state: function () {
         return app.state;
       },

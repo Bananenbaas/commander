@@ -630,6 +630,11 @@
     var el = api.el;
     names = api.names;
     var keys = api.keys || null;
+    var kit = window.CommanderLightParts.create(el);
+    var card = kit.card;
+    var fieldOf = kit.field;
+    var slider = kit.slider;
+    var dot = kit.dot;
 
     var pg = {
       info: null, // the answer of the mouse call
@@ -867,36 +872,7 @@
     var MODEL = PIC ? PIC.MODELS[DEVICE] : null;
 
     function partRow(key, title, sum, on, onPick, cls) {
-      var row = el("div", "lpart" + (on ? " on" : "") + (cls ? " " + cls : ""));
-      var pick = el(onPick ? "button" : "div", "lpart-name");
-      if (onPick) {
-        pick.type = "button";
-        pick.setAttribute("data-key", "mp:part:" + key);
-        pick.setAttribute("aria-pressed", on ? "true" : "false");
-        pick.addEventListener("click", onPick);
-      }
-      var name = el("span", "lpart-title", title);
-      name.id = "mp-part-" + key;
-      var line = el("span", "lpart-sum");
-      sum.forEach(function (n) {
-        line.appendChild(n);
-      });
-      add(pick, name, line);
-      row.appendChild(pick);
-      return row;
-    }
-
-    // dot is a color dot of a summary; a color cycle shows its colors.
-    function dot(color, cycle) {
-      var d = el("span", "ldot");
-      if (cycle && PIC) {
-        d.style.background = PIC.cycleLook();
-      } else {
-        d.style.backgroundColor = /^#[0-9A-F]{6}$/i.test(str(color)) ? color : "transparent";
-      }
-      var box = el("span", "ldots");
-      box.appendChild(d);
-      return box;
+      return kit.part({ key: "mp:part:" + key, id: "mp-part-" + key, title: title, sum: sum, on: on, onPick: onPick, cls: cls });
     }
 
     // picStage makes the stage. items: [{key, node}]; selected: the key of
@@ -1283,48 +1259,6 @@
       return row;
     }
 
-    // slider makes a range input with its value beside it. The value is
-    // said while it moves; the draft changes when it is let go, so the
-    // page is not drawn anew under the pointer.
-    function slider(key, labelId, min, max, value, say, off, onSet) {
-      var input = el("input", "brange");
-      input.type = "range";
-      input.id = key.replace(/:/g, "-");
-      input.min = String(min);
-      input.max = String(max);
-      input.step = "1";
-      input.value = String(value);
-      input.disabled = off;
-      input.setAttribute("data-key", key);
-      input.setAttribute("aria-labelledby", labelId);
-      var shown = el("span", "lrange-val", say(null));
-      input.setAttribute("aria-valuetext", say(null));
-      input.addEventListener("input", function () {
-        setText(shown, say(input.value));
-        input.setAttribute("aria-valuetext", say(input.value));
-      });
-      input.addEventListener("change", function () {
-        onSet(Number(input.value));
-      });
-      return { input: input, value: shown };
-    }
-
-    // card is a card of the dock with its heading.
-    function card(cls, title) {
-      var box = el("div", "lsec" + (cls ? " " + cls : ""));
-      box.appendChild(el("h3", "label-caps", title));
-      return box;
-    }
-
-    // fieldOf is a label over its control.
-    function fieldOf(lab) {
-      var box = el("div", "lfld");
-      for (var i = 0; i < arguments.length; i++) {
-        box.appendChild(arguments[i]);
-      }
-      return box;
-    }
-
     // effectCard is the Effect card of zone i of a part: "Same as the logo"
     // for the scroll wheel, and the effects as tiles, each with a bar in
     // the colors it shows. The keys and ids of the part in use are
@@ -1362,31 +1296,23 @@
       tiles.setAttribute("role", "group");
       tiles.setAttribute("aria-labelledby", "mp-part-l" + i + " " + box.firstChild.id);
       TILE_ORDER.forEach(function (effect) {
-        var on = zone.effect === effect;
-        var t = el("button", "ltile" + (on ? " on" : ""));
-        t.type = "button";
-        t.setAttribute("data-key", pre + "effect:" + i + ":" + effect);
-        t.setAttribute("aria-pressed", on ? "true" : "false");
-        t.disabled = off;
-        var bar = el("span", "ltile-bar");
-        if (effect === "cycle" && PIC) {
-          bar.style.background = PIC.cycleLook();
-        } else if (effect === "color") {
-          bar.style.background = str(zone.color) || "";
-        } else if (effect === "breathing") {
-          bar.style.background = "linear-gradient(90deg, transparent, " + (str(zone.color) || "#FFFFFF") + ")";
-        }
-        add(t, el("span", "ltile-name", label(EFFECTS, "effect", effect)), bar);
-        t.addEventListener("click", function () {
-          if (zone.effect !== effect) {
-            var held = heldZone(part, i);
-            setZone(part, i, function (zz) {
-              zz.effect = effect;
-              zz.periodMs = fitPeriod(effect, zz.periodMs, held);
-            });
+        tiles.appendChild(kit.tile({
+          key: pre + "effect:" + i + ":" + effect,
+          name: label(EFFECTS, "effect", effect),
+          effect: effect,
+          color: str(zone.color),
+          on: zone.effect === effect,
+          off: off,
+          onPick: function () {
+            if (zone.effect !== effect) {
+              var held = heldZone(part, i);
+              setZone(part, i, function (zz) {
+                zz.effect = effect;
+                zz.periodMs = fitPeriod(effect, zz.periodMs, held);
+              });
+            }
           }
-        });
-        tiles.appendChild(t);
+        }));
       });
       box.appendChild(tiles);
       if (zone.effect === "other") {

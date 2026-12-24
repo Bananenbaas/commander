@@ -126,7 +126,7 @@ func TestSidebarMarkRule(t *testing.T) {
 		}
 	}
 	mod := sidebarFunc(t, js, "moduleMark")
-	for _, want := range []string{"if (d.connected) {", `return { kind: "off", lines: [deviceName(str(d.id)) + NOT_CONNECTED], word: WORD.notConnected };`} {
+	for _, want := range []string{"if (d.connected) {", `return { kind: "off", lines: [notConnectedText(str(d.id))], word: WORD.notConnected };`} {
 		if !strings.Contains(mod, want) {
 			t.Errorf("moduleMark lacks %s", want)
 		}

@@ -30,8 +30,6 @@ var padNamed = []string{
 	`return names.inSentence(DEVICE);`,
 	// The banner joins these two; the sidebar's popover shows them apart.
 	`return ["Base Camp is running and controls " + n.inSentence(DEVICE) + ".", "Close Base Camp to use " + n.inSentence(DEVICE) + " here."];`,
-	`return names.bare(DEVICE) + " not connected.";`,
-	`return "Saved. It goes to " + the() + " when it is connected.";`,
 	// The loop marks the pictures failed only when the DisplayPad did not
 	// answer: the window's one sentence for that (noAnswerText) is the reason.
 	`return "Could not send the pictures to " + the() + ". " + noAnswer(DEVICE);`,
@@ -75,7 +73,7 @@ func TestPadServiceNotice(t *testing.T) {
 	})
 	// The banner's other uses stay.
 	inOrder(t, "bannerLine", fnBody(t, js, "displaypad.js", "bannerLine", ""), []string{
-		`if (p.baseCamp) {`, `return baseCampLines(names).join(" ");`, `if (p.picturesFailed) {`, `return picturesFailed();`, `return p.connected ? "" : notConnected();`,
+		`if (p.baseCamp) {`, `return baseCampLines(names).join(" ");`, `if (p.picturesFailed) {`, `return picturesFailed();`, `return p.connected ? "" : api.notConnected(DEVICE);`,
 	})
 	// The service is read when the page is made and refreshed.
 	if !strings.Contains(js, "    draw();\n    if (notice) {\n      notice.load();\n    }\n") {
@@ -233,7 +231,7 @@ func TestDisplayPadSaysOnlyApprovedTexts(t *testing.T) {
 	// the sidebar and the game profiles.
 	for _, s := range []string{
 		"Buttons", "Screen", "Choosing", "Picture: ", "Could not use this file", "Could not save",
-		"Could not save: ", "Commander did not say why", "Could not read the configuration folder",
+		"Could not save: ", "Commander did not say why",
 		"Desktop", "Game profile", "Game profiles", " %",
 			// What joins the banner's two sentences.
 			" ",

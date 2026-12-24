@@ -99,7 +99,7 @@ func TestListsCutLongNames(t *testing.T) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	for _, name := range []string{"app.js", "buttons.js", "defaults.js", "displaypad.js", "games.js", "lightadv.js", "lighting.js", "mouse.js", "profile.js", "screen.js", "service.js"} {
+	for _, name := range []string{"app.js", "buttons.js", "defaults.js", "displaypad.js", "games.js", "lightadv.js", "lighting.js", "lightparts.js", "mouse.js", "profile.js", "screen.js", "service.js"} {
 		for _, line := range strings.Split(page(t, name), "\n") {
 			if strings.Contains(line, `el("select"`) && !strings.Contains(line, `el("select", "binput`) {
 				t.Errorf("%s has a list without the class binput: %s", name, strings.TrimSpace(line))
