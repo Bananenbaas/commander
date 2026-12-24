@@ -364,3 +364,61 @@ func TestValueNotTakenStartsAgainWithAllTwelve(t *testing.T) {
 		t.Errorf("after the failure % x", got)
 	}
 }
+
+func TestPressIsTakenWhileValuesKeepComing(t *testing.T) {
+	for _, at := range []int{0, 5, Keys - 1} {
+		t.Run(fmt.Sprint("position ", at), func(t *testing.T) {
+			b := pluginButton(at)
+			b.Action = tapButton(at, "a.exe").Action
+			var h *harness
+			looks, pressed, acted := 0, 0, 0
+			onDraw(t, func(n int) {
+				if n == Keys+3 {
+					pressed = n
+					h.pad.press(at)
+				}
+				if pressed > 0 && acted == 0 && len(h.runner.list()) > 0 {
+					acted = n
+				}
+			})
+			h = start(t, setupWith(map[string][]layout.Button{"desktop.toml": {b}}), func(s *harness) {
+				h = s
+				s.values = make(chan struct{}, 1)
+				s.look = func(b layout.Button) layout.Button {
+					looks++
+					b.Title = fmt.Sprint(looks)
+					select {
+					case s.values <- struct{}{}:
+					default:
+					}
+					return b
+				}
+			})
+			h.until("the step", func() bool { return len(h.runner.list()) == 1 })
+			time.Sleep(50 * time.Millisecond)
+			h.stop()
+			if acted == 0 || acted > pressed+2 {
+				t.Errorf("pressed at picture %d, acted on before picture %d", pressed, acted)
+			}
+		})
+	}
+}
+
+func TestPollGoesOnWhileValuesKeepComing(t *testing.T) {
+	looks := 0
+	h := start(t, setupWith(map[string][]layout.Button{"desktop.toml": {pluginButton(Keys - 1)}}), func(h *harness) {
+		h.values = make(chan struct{}, 1)
+		h.look = func(b layout.Button) layout.Button {
+			looks++
+			b.Title = fmt.Sprint(looks)
+			select {
+			case h.values <- struct{}{}:
+			default:
+			}
+			return b
+		}
+	})
+	h.until("twelve pictures", func() bool { return picturesComplete(h.pad.writes()) })
+	h.setRunning("Base Camp.exe", true)
+	h.until("Base Camp", func() bool { return h.status().BaseCamp })
+}

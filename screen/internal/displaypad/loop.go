@@ -309,11 +309,13 @@ func (l *loop) load() bool {
 
 // events takes what came in on Reload and Locks, without waiting.
 func (l *loop) events() {
+	values := l.d.Values
 	for {
 		select {
 		case <-l.d.Reload:
 			l.reloaded()
-		case <-l.d.Values:
+		case <-values:
+			values = nil
 			l.refresh()
 		case <-l.switched:
 			l.switchedBy()
