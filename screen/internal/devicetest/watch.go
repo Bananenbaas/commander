@@ -39,7 +39,6 @@ type watching struct {
 	of    *Watch
 	last  time.Time
 	first map[string][]byte
-	seen  map[string]string
 	open  []*watchedDevice
 }
 
@@ -73,7 +72,7 @@ func (r *runner) watch(w *Watch) {
 	}
 	r.unwatch()
 	if w != nil {
-		r.watching = &watching{of: w, first: map[string][]byte{}, seen: map[string]string{}}
+		r.watching = &watching{of: w, first: map[string][]byte{}}
 		r.owed = w
 		r.still = slices.DeleteFunc(r.still, func(s *Watch) bool { return s == w })
 	}
@@ -191,11 +190,28 @@ func (r *runner) readAll(w *watching) error {
 	return nil
 }
 
+func (r *runner) see(w *Watch, cs []device.HIDCollection) {
+	if r.seen[w] == nil {
+		r.seen[w] = map[string]string{}
+	}
+	for _, c := range cs {
+		for _, d := range w.Devices {
+			if d.is(c) {
+				r.seen[w][c.Path] = d.Name
+			}
+		}
+		if w.Unread != nil && w.Unread(c) {
+			r.seen[w][c.Path] = fmt.Sprintf("%04x:%04x", c.Vendor, c.Product)
+		}
+	}
+}
+
 func (r *runner) openWatched(w *watching) (opened bool, err error) {
 	cs, err := r.sys.List()
 	if err != nil {
 		return false, err
 	}
+	r.see(w.of, cs)
 	if w.of.Unread != nil {
 		for _, c := range cs {
 			if w.of.Unread(c) {
@@ -204,7 +220,7 @@ func (r *runner) openWatched(w *watching) (opened bool, err error) {
 			}
 		}
 	}
-	for path, name := range w.seen {
+	for path, name := range r.seen[w.of] {
 		if slices.ContainsFunc(cs, func(c device.HIDCollection) bool { return c.Path == path }) {
 			continue
 		}
@@ -238,7 +254,6 @@ func (r *runner) openWatched(w *watching) (opened bool, err error) {
 			}
 			opened = true
 			w.open = append(w.open, o)
-			w.seen[c.Path] = d.Name
 			if w.first[c.Path] == nil {
 				r.note("%s Watching the %s (%04x:%04x)", r.clock(), d.Name, d.Vendor, d.Product)
 				for _, l := range collectionLines(c) {

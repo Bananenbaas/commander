@@ -78,11 +78,12 @@ type runner struct {
 	owed     *Watch
 	lost     map[*Watch]bool
 	needed   map[*Watch]bool
+	seen     map[*Watch]map[string]string
 	still    []*Watch
 }
 
 func Run(ctx context.Context, sys System) int {
-	r := &runner{ctx: ctx, sys: sys, rep: &report{}, lost: map[*Watch]bool{}, needed: map[*Watch]bool{}}
+	r := &runner{ctx: ctx, sys: sys, rep: &report{}, lost: map[*Watch]bool{}, needed: map[*Watch]bool{}, seen: map[*Watch]map[string]string{}}
 	r.say(textTitle)
 	if sys.Dry {
 		r.say(textDry)
@@ -214,17 +215,21 @@ func (r *runner) leave(j *job, rest []*job) (asked bool, err error) {
 
 func (r *runner) list() ([]device.HIDCollection, error) {
 	cs, err := r.sys.List()
-	return slices.DeleteFunc(cs, func(c device.HIDCollection) bool { return c.Unread }), err
+	return readable(cs), err
+}
+
+func readable(cs []device.HIDCollection) []device.HIDCollection {
+	return slices.DeleteFunc(slices.Clone(cs), func(c device.HIDCollection) bool { return c.Unread })
 }
 
 func (r *runner) choose() error {
-	cs, err := r.list()
+	cs, err := r.sys.List()
 	if err != nil {
 		r.both(textNoList)
 		r.note("Cause: %s", r.outside(err.Error()))
 		return errNotFound
 	}
-	all := jobsFrom(r.sys.Devices, cs, r.sys.Personal)
+	all := jobsFrom(r.sys.Devices, readable(cs), r.sys.Personal)
 	if len(all) == 0 {
 		r.both(textNoDevices)
 		return errNotFound
@@ -250,6 +255,9 @@ func (r *runner) choose() error {
 	r.running()
 	colors := 0
 	for _, j := range r.jobs {
+		if j.dev.Watch != nil {
+			r.see(j.dev.Watch, cs)
+		}
 		if j.color {
 			colors++
 		}

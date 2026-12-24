@@ -421,6 +421,35 @@ func TestAKrakenThatIsGoneWhileCAMStarts(t *testing.T) {
 	}
 }
 
+func TestAKrakenThatWentBeforeItWasOpenedIsNotForgotten(t *testing.T) {
+	for _, product := range []uint16{0x300c, 0x3012} {
+		for name, setup := range map[string]func(c *cooled, gone, closeCAM func()){
+			"while the test waits for CAM": func(c *cooled, gone, closeCAM func()) {
+				c.press("1", "").then(key2{after: 3 * time.Second, do: gone}).then(key2{after: 3 * time.Second, do: closeCAM})
+			},
+			"before the first look": func(c *cooled, gone, closeCAM func()) {
+				c.press("1").then(key2{after: 3 * time.Second, do: gone}).then(key2{after: 3 * time.Second, do: closeCAM})
+			},
+			"while the device is put aside": func(c *cooled, gone, closeCAM func()) {
+				c.press("1", "", "s").then(key2{after: 3 * time.Second, do: func() { gone(); closeCAM() }})
+			},
+		} {
+			c := pumpBench(t, product, 512, bothNZXT(t)[0])
+			colors := c.colorsNeedAReading(t)
+			c.running = []string{"NZXT CAM.exe"}
+			setup(c, func() { c.cs = c.cs[:1] }, func() { c.running = nil })
+			c.startCAM(3*time.Second).press("n", "")
+			if code := c.run(); code != 0 {
+				t.Errorf("%04x, %s: code %d", product, name, code)
+			}
+			if *colors != 0 || c.opens(0x2012) != 0 {
+				t.Errorf("%04x, %s: %d color packets, the controller was opened %d times", product, name, *colors, c.opens(0x2012))
+			}
+			wants(t, name, c.out.String(), textKrakenSilent+"\n\n"+textKrakenUrgent+"\n")
+		}
+	}
+}
+
 func bothNZXT(t *testing.T) []Device {
 	return []Device{deviceOf(t, 0x1e71, 0x2012), deviceOf(t, 0x1e71, 0x201f)}
 }
