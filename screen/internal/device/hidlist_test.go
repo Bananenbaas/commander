@@ -52,6 +52,32 @@ func TestTreeName(t *testing.T) {
 	}
 }
 
+func TestTreeDevice(t *testing.T) {
+	tree := pnpTree{
+		`HID\VID_1&MI_01&COL01\8&A&0&0000`: {parent: `USB\VID_1&MI_01\7&A&0&0001`},
+		`USB\VID_1&MI_01\7&A&0&0001`:       {parent: `USB\VID_1\ONE`},
+		`HID\VID_1&MI_00\8&B&0&0000`:       {parent: `USB\VID_1&MI_00\7&A&0&0000`},
+		`USB\VID_1&MI_00\7&A&0&0000`:       {parent: `USB\VID_1\ONE`},
+		`USB\VID_1\ONE`:                    {parent: `USB\HUB`},
+		`HID\VID_1\7&C&0&0000`:             {parent: `USB\VID_1\TWO`},
+		`HID\VID_1&MI_01\8&D&0&0000`:       {parent: `USB\VID_1&MI_01\7&D&0&0001`},
+	}
+	for id, want := range map[string]string{
+		`HID\VID_1&MI_01&COL01\8&A&0&0000`: `USB\VID_1\ONE`,
+		`HID\VID_1&MI_00\8&B&0&0000`:       `USB\VID_1\ONE`,
+		`HID\VID_1\7&C&0&0000`:             `USB\VID_1\TWO`,
+		`HID\VID_1&MI_01\8&D&0&0000`:       "",
+		`HID\UNKNOWN`:                      "",
+	} {
+		if got := tree.device(id); got != want {
+			t.Errorf("device(%s) = %q, want %q", id, got, want)
+		}
+	}
+	if got := pnpTree(nil).device(`HID\A`); got != "" {
+		t.Errorf("without a tree: %q", got)
+	}
+}
+
 func TestParseCap(t *testing.T) {
 	b := make([]byte, capSize)
 	b[0], b[1] = 0x00, 0xff // usage page ff00

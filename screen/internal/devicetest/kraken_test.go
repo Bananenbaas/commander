@@ -96,6 +96,162 @@ func (c *cooled) opens(product uint16) int {
 	return n
 }
 
+func (c *cooled) colorsNeedAReading(t *testing.T) (colors *int) {
+	colors = new(int)
+	read := map[string]time.Time{}
+	isCooler := func(p uint16) bool { return p == 0x300c || p == 0x3012 || slices.Contains(krakensNotRead, p) }
+	setup := c.setup
+	c.setup = func(f *Fake) {
+		setup(f)
+		send := f.OnSend
+		f.OnSend = func(r []byte) error {
+			if isCooler(f.c.Product) {
+				read[f.c.Path] = c.now
+			}
+			if r[0] != 0x22 {
+				return send(r)
+			}
+			*colors++
+			for _, cooler := range c.cs {
+				if !isCooler(cooler.Product) {
+					continue
+				}
+				if !slices.ContainsFunc(c.cs, func(o device.HIDCollection) bool {
+					at, ok := read[o.Path]
+					return ok && sameDevice(o, cooler) && c.now.Sub(at) < watchEvery
+				}) {
+					t.Errorf("% x went out %v after the last reading of %s (%04x)", r[:3], c.now.Sub(read[cooler.Path]), cooler.Path, cooler.Product)
+				}
+			}
+			return send(r)
+		}
+	}
+	return colors
+}
+
+type slowReport struct {
+	*reportFile
+	b    *bench
+	slow func(line string) time.Duration
+}
+
+func (s *slowReport) Write(p []byte) (int, error) {
+	s.b.now = s.b.now.Add(s.slow(string(p)))
+	return s.reportFile.Write(p)
+}
+
+func TestACoolerThatAppearsIsReadBeforeTheNextColor(t *testing.T) {
+	for product, want := range map[uint16]int{0x300c: 4 * 3, 0x3012: 4 * 3, 0x3008: 3} {
+		c := pumpBench(t, product, 512, bothNZXT(t)[0])
+		colors := c.colorsNeedAReading(t)
+		all := c.cs
+		c.cs = all[:1]
+		c.press("1", "").then(key2{after: 3 * time.Second, do: func() { c.cs = all }}).press("", "", "stop", "n", "")
+		c.run()
+		if *colors != want {
+			t.Errorf("%04x: %d color packets, want %d", product, *colors, want)
+		}
+		if product == 0x3008 {
+			wants(t, "screen", c.out.String(), textKrakenSilent, textKrakenUrgent)
+		} else if c.coolerReads(t) == 0 {
+			t.Errorf("%04x was never read", product)
+		}
+	}
+}
+
+func TestTwoCoolersOfTheSameKind(t *testing.T) {
+	for name, tt := range map[string]struct {
+		id     string
+		listed bool
+		colors bool
+	}{
+		"both can be read":              {"cooler 2", true, true},
+		"the second can't be read":      {"cooler 2", false, false},
+		"no word on which device it is": {"", false, false},
+		"one cooler with two parts":     {"cooler 1", false, true},
+	} {
+		for _, first := range []bool{true, false} {
+			c := pumpBench(t, 0x300c, 64, bothNZXT(t)[0])
+			colors := c.colorsNeedAReading(t)
+			c.cs[1].Device = "cooler 1"
+			second := c.cs[1]
+			second.Path, second.Device = "the second cooler", tt.id
+			if !tt.listed {
+				second.Caps = second.Caps[:3]
+			}
+			c.cs = append(c.cs, second)
+			if !first {
+				slices.Reverse(c.cs)
+			}
+			c.press("1", "").press("n", "n", "n", "n")
+			c.startCAM(3*time.Second).press("n", "")
+			if code := c.run(); code != 0 {
+				t.Errorf("%s: code %d", name, code)
+			}
+			if (*colors > 0) != tt.colors || !tt.colors && c.opens(0x2012) != 0 {
+				t.Errorf("%s: %d color packets, the controller was opened %d times", name, *colors, c.opens(0x2012))
+			}
+			if !tt.colors {
+				wants(t, name, c.out.String(), textKrakenSilent, textKrakenUrgent)
+			}
+		}
+	}
+}
+
+func TestNoColorAfterASlowReportWithoutANewReading(t *testing.T) {
+	for name, tt := range map[string]struct {
+		line   string
+		takes  time.Duration
+		times  int
+		colors int
+	}{
+		"between two packets":  {"sent output report 22 10", 30 * time.Second, 1 << 20, 4 * 3},
+		"with a reading":       {"Pump at ", 30 * time.Second, 1, 4 * 3},
+		"with every reading":   {"Pump at ", watchEvery, 1 << 20, 0},
+		"with a later reading": {"read input report 21 03", 30 * time.Second, 1, 4 * 3},
+	} {
+		c := pumpBench(t, 0x300c, 64, bothNZXT(t)[0])
+		colors := c.colorsNeedAReading(t)
+		times := tt.times
+		slow := &slowReport{reportFile: c.report, b: c.bench, slow: func(line string) time.Duration {
+			if !strings.Contains(line, tt.line) || times == 0 {
+				return 0
+			}
+			times--
+			return tt.takes
+		}}
+		c.sys.Report = func(string) (io.WriteCloser, error) { return slow, nil }
+		c.press("1", "").press("", "", "", "stop", "n", "")
+		c.run()
+		if *colors != tt.colors {
+			t.Errorf("%s: %d color packets, want %d", name, *colors, tt.colors)
+		}
+		if tt.colors == 0 {
+			wants(t, name, c.out.String(), textKrakenSilent, textKrakenUrgent)
+		}
+	}
+}
+
+func TestAPumpThatStopsBetweenTwoPacketsEndsTheColors(t *testing.T) {
+	c := pumpBench(t, 0x300c, 64, bothNZXT(t)[0])
+	colors := c.colorsNeedAReading(t)
+	slow := &slowReport{reportFile: c.report, b: c.bench, slow: func(line string) time.Duration {
+		if !strings.Contains(line, "sent output report 22 10") {
+			return 0
+		}
+		c.answer = pumpStopped
+		return 30 * time.Second
+	}}
+	c.sys.Report = func(string) (io.WriteCloser, error) { return slow, nil }
+	c.press("1", "")
+	c.startCAM(3*time.Second).press("n", "")
+	c.run()
+	if *colors != 1 {
+		t.Errorf("%d color packets, want only the one before the pump stopped", *colors)
+	}
+	wants(t, "screen", c.out.String(), textKrakenAlarm+"\n\n"+textKrakenUrgent+"\n")
+}
+
 func bothNZXT(t *testing.T) []Device {
 	return []Device{deviceOf(t, 0x1e71, 0x2012), deviceOf(t, 0x1e71, 0x201f)}
 }

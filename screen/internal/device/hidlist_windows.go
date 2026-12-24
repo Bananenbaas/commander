@@ -52,6 +52,7 @@ func ListHID() ([]HIDCollection, error) {
 		c.Path = p
 		c.Interface, c.Number = pathPlace(p)
 		c.Name = nodes.name(instanceID(p))
+		c.Device = nodes.device(instanceID(p))
 		out = append(out, c)
 	}
 	return out, nil
