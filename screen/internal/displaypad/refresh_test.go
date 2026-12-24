@@ -322,6 +322,7 @@ func TestConfirmIsKeptWhileKeysAreDrawn(t *testing.T) {
 			p.pad.press(7)
 		case 3:
 			time.Sleep(60 * time.Millisecond)
+		case 4:
 			p.pad.press()
 		}
 	})
@@ -520,5 +521,89 @@ func TestPressAfterTheLockNoticeRunsNothing(t *testing.T) {
 	p.events()
 	if got := p.runner.list(); len(got) != 0 || !p.locked {
 		t.Errorf("locked %v, steps %q after the lock notice", p.locked, got)
+	}
+}
+
+func confirmKeys(t *testing.T, after time.Duration) *shownPad {
+	t.Helper()
+	var titles [Keys]string
+	p := showKeys(t, titled(&titles), twelve(func(k int) layout.Button {
+		b := pluginButton(k)
+		b.Action, b.Confirm = tapButton(k, "a.exe").Action, after
+		return b
+	})...)
+	for k := range titles {
+		titles[k] = fmt.Sprint(k)
+	}
+	p.gapStays()
+	return p
+}
+
+func TestReleaseDuringASlowDrawingEndsTheConfirm(t *testing.T) {
+	for name, reports := range map[string]func(p *shownPad){
+		"released":                func(p *shownPad) { p.pad.press() },
+		"another key, released":   func(p *shownPad) { p.pad.press(7, 3); p.pad.press(3); p.pad.press() },
+		"released, pressed again": func(p *shownPad) { p.pad.press(); p.pad.press(7); p.pad.press() },
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := confirmKeys(t, 500*time.Millisecond)
+			onDraw(t, func(n int) {
+				switch n {
+				case 1:
+					p.pad.press(7)
+				case 3:
+					reports(p)
+					time.Sleep(600 * time.Millisecond)
+				}
+			})
+			p.refresh()
+			if got := p.runner.list(); len(got) != 0 {
+				t.Errorf("steps %q for a key released before its Confirm was over", got)
+			}
+		})
+	}
+}
+
+func TestReleaseWaitingForTheLoopEndsTheConfirm(t *testing.T) {
+	p := confirmKeys(t, 20*time.Millisecond)
+	p.pad.press(7)
+	p.read(patience)
+	p.pad.press()
+	time.Sleep(40 * time.Millisecond)
+	if _, waits := p.confirmDue(); waits || p.confirm != nil {
+		t.Error("the press still waits for its Confirm after the release")
+	}
+	if got := p.runner.list(); len(got) != 0 {
+		t.Errorf("steps %q", got)
+	}
+}
+
+func TestConfirmDueWhileALockNoticeWaitsRunsNothing(t *testing.T) {
+	p := confirmKeys(t, 20*time.Millisecond)
+	locks := make(chan bool, 16)
+	p.d.Locks = locks
+	p.pad.press(7)
+	p.read(patience)
+	locks <- true
+	time.Sleep(40 * time.Millisecond)
+	p.confirmDue()
+	p.events()
+	p.confirmDue()
+	if got := p.runner.list(); len(got) != 0 || !p.locked {
+		t.Errorf("locked %v, steps %q after the lock notice", p.locked, got)
+	}
+}
+
+func TestReadFailsWhileAConfirmIsDue(t *testing.T) {
+	p := confirmKeys(t, 20*time.Millisecond)
+	p.pad.press(7)
+	p.read(patience)
+	p.pad.set(func(f *fakePad) { f.readErr = errFakeClosed })
+	time.Sleep(40 * time.Millisecond)
+	p.refresh()
+	p.confirmDue()
+	p.read(0)
+	if got := p.runner.list(); len(got) != 0 || p.t != nil {
+		t.Errorf("steps %q, open %v", got, p.t != nil)
 	}
 }

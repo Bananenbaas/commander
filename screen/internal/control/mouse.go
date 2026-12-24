@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"reflect"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
@@ -430,35 +429,34 @@ func (s *Service) noteMouse(found bool) {
 		defer s.checkMouseAgain()
 	}
 	s.mu.Lock()
-	before := s.mouseEntry()
+	before := mouseKnown{s.mouseConnected, s.mouseSeen, s.mouseRefusal}
 	s.mouseConnected, s.mouseRefusal = found, refusal
 	if found || refusal.Kind != device.NotRefused {
 		s.mouseSeen = true
 	}
-	after := s.mouseEntry()
-	queue := !reflect.DeepEqual(before, after) && !s.closed
-	if queue {
-		s.pending, s.hasPending = s.st, true
-	}
+	after := mouseKnown{s.mouseConnected, s.mouseSeen, s.mouseRefusal}
 	s.mu.Unlock()
-	if queue {
-		select {
-		case s.wake <- struct{}{}:
-		default:
-		}
+	if !reflect.DeepEqual(s.mouseEntry(before), s.mouseEntry(after)) {
+		s.queueState()
 	}
 }
 
-// mouseEntry is the G703's entry of the devices. The caller holds s.mu.
-func (s *Service) mouseEntry() deviceInfo {
-	known := s.mouseConnected || s.mouseSeen
-	if !known {
-		if fi, err := os.Stat(folder.Path(s.d.Dir, folder.G703.Dir())); err == nil && fi.IsDir() {
-			known = true
-		}
-	}
+type mouseKnown struct {
+	connected, seen bool
+	refusal         device.Refusal
+}
+
+func (s *Service) mouseNow() mouseKnown {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return mouseKnown{s.mouseConnected, s.mouseSeen, s.mouseRefusal}
+}
+
+// mouseEntry is the G703's entry of the devices. The caller does not hold s.mu.
+func (s *Service) mouseEntry(is mouseKnown) deviceInfo {
+	known := is.connected || is.seen || s.d.IsFolder(folder.Path(s.d.Dir, folder.G703.Dir()))
 	n := s.deviceNaming(mouse.ID, mouseProduct)
-	e := deviceInfo{ID: mouse.ID, Name: n.Name, Renamed: n.Given, Known: known, Connected: s.mouseConnected}
+	e := deviceInfo{ID: mouse.ID, Name: n.Name, Renamed: n.Given, Known: known, Connected: is.connected}
 	if s.d.Modules != nil && s.d.Modules.Known(mouse.ID) {
 		// A device module's entry carries its line and color.
 		e.Status, e.Tone = "not connected", "warm"
@@ -466,7 +464,7 @@ func (s *Service) mouseEntry() deviceInfo {
 			e.Status, e.Tone = "connected", "ok"
 		}
 	}
-	e.refuse(n, s.mouseRefusal)
+	e.refuse(n, is.refusal)
 	return e
 }
 

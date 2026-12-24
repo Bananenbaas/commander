@@ -29,6 +29,7 @@ type boardRig struct {
 	hidden  bool
 	unknown error
 	sent    []*gigabyte.Fake
+	folder  func(string) bool
 }
 
 func (r *boardRig) set(f func()) { r.mu.Lock(); f(); r.mu.Unlock() }
@@ -59,7 +60,7 @@ func boardService(t *testing.T, r *boardRig, off ...string) (*Service, *module.R
 	if err != nil {
 		t.Fatal(err)
 	}
-	d.Modules = reg
+	d.Modules, d.IsFolder = reg, r.folder
 	s := newService(t, d)
 	reg.Start(context.Background(), func(in module.Info) module.Host {
 		return module.Host{
@@ -186,6 +187,24 @@ func TestSaveMotherboard(t *testing.T) {
 	}
 	if first := p["zones"].([]any)[0].(map[string]any); first["effect"] != "" || strings.Contains(boardFile(t, s), "d_led") {
 		t.Errorf("a zone never set was saved: %v", first)
+	}
+}
+
+func TestSaveMotherboardOverAnotherChange(t *testing.T) {
+	r := &boardRig{}
+	s, _ := boardService(t, r)
+	waitBoard(t, s, connected)
+	call(t, s, "saveMotherboard", savePCIe)
+	file := filepath.Join(s.d.Dir, "devices", "motherboard", "settings.toml")
+	other := strings.Replace(boardFile(t, s), "#FF0000", "#00FF00", 1)
+	if err := os.WriteFile(file, []byte(other), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if res := call(t, s, "saveMotherboard", `{"zones":[{"id":"pcie","brightness":40}]}`); res["ok"] != true {
+		t.Fatalf("answer %v", res)
+	}
+	if got, want := boardFile(t, s), strings.Replace(other, "brightness = 80", "brightness = 40", 1); got != want || got == other {
+		t.Errorf("the file holds\n%s\nwant\n%s", got, want)
 	}
 }
 

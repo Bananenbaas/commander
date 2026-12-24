@@ -49,6 +49,11 @@ func kb7Files(dir string) bool {
 	return false
 }
 
+func isFolder(path string) bool {
+	fi, err := os.Stat(path)
+	return err == nil && fi.IsDir()
+}
+
 // kb7Reached reports whether st shows that Commander uses the keyboard now:
 // the loop is on one of its profiles.
 func kb7Reached(st supervisor.State) bool {

@@ -2692,7 +2692,7 @@
     }
     var go = app.leaving;
     app.leaving = null;
-    editors().forEach(function (e) {
+    dirtyEditors().forEach(function (e) {
       e.ed.discard();
     });
     if (go) {

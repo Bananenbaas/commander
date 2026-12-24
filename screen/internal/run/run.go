@@ -438,8 +438,11 @@ func Run(ctx context.Context, cfg *layout.Config, d Deps) error {
 			continue
 		}
 		wait := min(left, readTimeout)
-		if until, ok := l.confirmDue(); ok {
+		if until, ok := l.confirmDue(ctx); ok {
 			wait = min(wait, until)
+		}
+		if l.kb == nil {
+			continue
 		}
 		if due, ok := l.frameDue(); ok {
 			until := due.Sub(l.now())
@@ -1151,21 +1154,21 @@ func positions(ps []place) string {
 }
 
 // read waits up to timeout for one input event and acts on it.
-func (l *loop) read(ctx context.Context, timeout time.Duration) {
+func (l *loop) read(ctx context.Context, timeout time.Duration) bool {
 	ev, err := l.kb.NextEvent(timeout)
 	if err != nil {
 		if errors.Is(err, device.ErrTimeout) {
-			return
+			return false
 		}
 		l.logf("reading the keyboard: %v; opening it again", err)
 		l.drop(ctx)
-		return
+		return true
 	}
 	l.answered()
 	switch ev := ev.(type) {
 	case proto.ProfileChanged:
 		if !l.release(ctx) {
-			return
+			return true
 		}
 		// Commander's own switches take their notification in the
 		// keyboard's SwitchProfile; one for the active profile is a late
@@ -1194,6 +1197,7 @@ func (l *loop) read(ctx context.Context, timeout time.Duration) {
 			l.eng.SetBrightness(ev.Percent)
 		}
 	}
+	return true
 }
 
 // touch queues the action of the button touched or released. A hold chord
@@ -1258,7 +1262,7 @@ func (l *loop) tapAction(s spot, b layout.Button, what string) {
 // confirmDue acts on the pending touch once it has lasted as long as its
 // button's Confirm. Otherwise it returns how long that still takes, if there
 // is a touch waiting.
-func (l *loop) confirmDue() (time.Duration, bool) {
+func (l *loop) confirmDue(ctx context.Context) (time.Duration, bool) {
 	c := l.confirm
 	if c == nil || c.done {
 		return 0, false
@@ -1266,6 +1270,11 @@ func (l *loop) confirmDue() (time.Duration, bool) {
 	left := c.since.Add(c.b.Confirm).Sub(l.now())
 	if left > 0 {
 		return left, true
+	}
+	for l.read(ctx, time.Millisecond) {
+		if l.confirm != c {
+			return l.confirmDue(ctx)
+		}
 	}
 	c.done = true
 	l.tapAction(c.s, c.b, c.s.String())

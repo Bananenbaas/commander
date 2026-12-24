@@ -95,9 +95,7 @@ func TestARefusedMotherboardInTheState(t *testing.T) {
 	s := newService(t, (&fake{}).deps(t.TempDir()))
 	m, _ := gigabyte.ModelOf("X570 AORUS MASTER")
 	s.SetBoard(gigabyte.Status{Refusal: newer})
-	s.mu.Lock()
-	e := s.boardEntry(m)
-	s.mu.Unlock()
+	e := s.boardEntry(m, s.board, s.boardSeen)
 	want := deviceInfo{ID: "motherboard", Name: m.Product, Known: true, Status: "not in use", Tone: "warm", Refused: theFirmwareOf(m.Product)}
 	if !reflect.DeepEqual(e, want) {
 		t.Errorf("entry\n got %+v\nwant %+v", e, want)

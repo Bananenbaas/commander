@@ -27,9 +27,7 @@ func (s *Service) batteryDevices() []BatteryDevice {
 		out = append(out, s.d.BatteryDevices()...)
 	}
 	if s.mouseOwner() != nil {
-		s.mu.Lock()
-		e := s.mouseEntry()
-		s.mu.Unlock()
+		e := s.mouseEntry(s.mouseNow())
 		if e.Known && !slices.ContainsFunc(out, func(d BatteryDevice) bool { return d.ID == mouse.ID }) {
 			out = append(out, BatteryDevice{ID: mouse.ID, Name: mouseProduct})
 		}

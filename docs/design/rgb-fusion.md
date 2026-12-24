@@ -338,8 +338,10 @@ already.
   switch for it there. `module.System` brings a module Windows' device changes
   and resume notices.
 - `internal/control/motherboard.go`: `motherboard` in the state, and the call
-  `saveMotherboard`. Its answer is `refused: "held"` while RGB Fusion is in use;
-  once the settings are written it is `ok` with `sent`, `connected` and `held`.
+  `saveMotherboard`. It takes only the settings of a zone that change; the others
+  stay as the file has them. Its answer is `refused: "held"` while RGB Fusion is
+  in use; once the settings are written it is `ok` with `sent`, `connected` and
+  `held`.
 - `internal/winsvc`: RGB Fusion is the one entry of the table that is a program
   (`Program`) and not a service. `program.go` has the five steps of the switch
   behind two small interfaces, so the tests run them with fakes; `program_windows.go`
