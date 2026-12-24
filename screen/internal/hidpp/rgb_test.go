@@ -21,8 +21,6 @@ func TestZoneEffectsAsMeasured(t *testing.T) {
 			t.Errorf("zone %d: %04x, want %04x", zone, ids, want)
 		}
 	}
-	// The zone itself, then each of its four effects: zone ff 00, zone
-	// effect 00, as the device test reads them.
 	var got [][3]byte
 	for _, r := range m.Requests() {
 		if r.Feature == FeatureRGBEffects {
@@ -48,16 +46,12 @@ func TestZoneEffectsOfAZoneNotThere(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Zone 5 is not there: the mouse's error comes back.
 	var e *Error
 	if _, err := d.ZoneEffects(5); !errors.As(err, &e) || e.Feature != ix {
 		t.Errorf("zone 5: %v", err)
 	}
 }
 
-// The zone effects G HUB sent to our G703 in a USB capture on 2026-12-02,
-// feature index 07 there as in the fake: one color 64c6c6 on the logo, a
-// breathing on the scroll wheel and a color cycle on the logo.
 func TestSetZoneEffectSendsWhatGHubSent(t *testing.T) {
 	for name, c := range map[string]struct {
 		zone, position byte
@@ -86,19 +80,13 @@ func TestSetZoneEffectSendsWhatGHubSent(t *testing.T) {
 	}
 }
 
-// lastReport is the last report written to the fake's first connection.
 func lastReport(m *FakeMouse) []byte {
 	w := m.Transports()[0].Written()
 	return w[len(w)-1]
 }
 
-// TestLampControlAndPowerBytes pins the four requests of functions 5 and 8
-// byte for byte, as they were sent to our G703 on 2026-12-04: report 11,
-// device 01, feature index 07, the function with software id a, then the
-// get (00) or the one set (01 00 06, 01 01) and zeros.
 func TestLampControlAndPowerBytes(t *testing.T) {
 	m := NewFakeMouse()
-	// As read while the Logitech LampArray Service ran: 00 02 06 and 00 03.
 	m.LampControl, m.LampPower = LampControlService, LampPowerOff
 	d := m.Device()
 
@@ -130,7 +118,6 @@ func TestLampControlAndPowerBytes(t *testing.T) {
 		t.Errorf("the set of function 8: % x, want % x", got, want)
 	}
 
-	// A get then reads the mouse in control and the lamps active.
 	if control, err = d.LampControl(); err != nil || control != LampControlMouse {
 		t.Errorf("LampControl after the set: %02x, %v", control, err)
 	}

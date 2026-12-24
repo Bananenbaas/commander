@@ -9,14 +9,9 @@ import (
 	"time"
 )
 
-// errFakeClosed is what a closed Fake gives.
 var errFakeClosed = errors.New("hidpp: fake transport closed")
 
-// Fake is a Transport for tests. It records what is written and never
-// waits: an empty queue gives ErrTimeout at once.
 type Fake struct {
-	// Answer gets each report written and returns the input reports that
-	// follow it. nil: nothing answers.
 	Answer func(request []byte) [][]byte
 
 	mu      sync.Mutex
@@ -27,7 +22,6 @@ type Fake struct {
 	closed  bool
 }
 
-// Queue adds input that arrives unasked.
 func (f *Fake) Queue(reports ...[]byte) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -36,7 +30,6 @@ func (f *Fake) Queue(reports ...[]byte) {
 	}
 }
 
-// Written returns a copy of every report written, in order.
 func (f *Fake) Written() [][]byte {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -47,7 +40,6 @@ func (f *Fake) Written() [][]byte {
 	return out
 }
 
-// FailWrite makes the n-th Write (from 0) return err without writing.
 func (f *Fake) FailWrite(n int, err error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -57,7 +49,6 @@ func (f *Fake) FailWrite(n int, err error) {
 	f.fail[n] = err
 }
 
-// Closed reports whether Close was called.
 func (f *Fake) Closed() bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -83,7 +74,6 @@ func (f *Fake) Write(report []byte) error {
 	if answer == nil {
 		return nil
 	}
-	// Answer runs outside the lock, so a test can see two requests overlap.
 	replies := answer(bytes.Clone(report))
 	f.Queue(replies...)
 	return nil

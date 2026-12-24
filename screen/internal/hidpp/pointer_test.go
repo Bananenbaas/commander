@@ -9,18 +9,13 @@ import (
 	"testing"
 )
 
-// The answers of our G703 to the three features, as g703 measure
-// printed them on 2026-12-01 (g703-measure-2026-12-01-1.txt): the 16
-// parameter bytes. The mouse was on its own memory, G HUB closed.
 var (
-	answerBattery = [16]byte{0x10, 0x5b}                         // 1001 index 06 function 0
-	answerSensors = [16]byte{0x01}                               // 2201 index 0b function 0
-	answerDPIList = [16]byte{0x00, 0x00, 0x64, 0xe0, 0x32, 0x64} // 2201 index 0b function 1, params 00
-	answerRates   = [16]byte{0x8b}                               // 8060 index 0a function 0
+	answerBattery = [16]byte{0x10, 0x5b}
+	answerSensors = [16]byte{0x01}
+	answerDPIList = [16]byte{0x00, 0x00, 0x64, 0xe0, 0x32, 0x64}
+	answerRates   = [16]byte{0x8b}
 )
 
-// cannedMouse is a fake that holds the measured answers, set here so the
-// tests do not lean on the fake's own values.
 func cannedMouse() *FakeMouse {
 	m := NewFakeMouse()
 	m.Canned = map[uint16]map[byte][]byte{
@@ -31,8 +26,6 @@ func cannedMouse() *FakeMouse {
 	return m
 }
 
-// lookupThen checks that the reports written are the lookup of the feature
-// id and then the request.
 func lookupThen(t *testing.T, m *FakeMouse, id uint16, request []byte) {
 	t.Helper()
 	w := m.Transports()[0].Written()
@@ -74,7 +67,6 @@ func TestDPIList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 0064 is 100, e032 the step of 50, 6400 is 25600.
 	if want := []uint16{0x0064, 0xe032, 0x6400}; !slices.Equal(words, want) {
 		t.Fatalf("words %04x, want %04x", words, want)
 	}
@@ -140,7 +132,6 @@ func TestPointerFeaturesMissing(t *testing.T) {
 	}
 }
 
-// The fake mouse answers the three features as our G703 did.
 func TestFakeMouseAnswersAsMeasured(t *testing.T) {
 	m := NewFakeMouse()
 	for _, c := range []struct {

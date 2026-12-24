@@ -5,26 +5,24 @@ package hidpp
 import (
 	"bytes"
 	"errors"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
 
-// long builds a 20 byte report from its first bytes.
 func long(b ...byte) []byte {
 	r := make([]byte, LongLen)
 	copy(r, b)
 	return r
 }
 
-// short builds a 7 byte report from its first bytes.
 func short(b ...byte) []byte {
 	r := make([]byte, ShortLen)
 	copy(r, b)
 	return r
 }
 
-// answering returns a device on a fake whose every written report is
-// answered with the reports of reply.
 func answering(reply func(req []byte) [][]byte) (*Device, *Fake) {
 	f := &Fake{Answer: reply}
 	d := New(f, 1)
@@ -65,10 +63,10 @@ func TestRequestSkipsOtherTraffic(t *testing.T) {
 	answer := long(0x11, 0x01, 0x08, 0x5a, 0x42)
 	d, _ := answering(func(req []byte) [][]byte {
 		return [][]byte{
-			long(0x11, 0x01, 0x08, 0x55, 0x99),  // another software id
-			long(0x11, 0x02, 0x08, 0x5a, 0x99),  // another device index
-			long(0x11, 0x01, 0x08, 0x00, 0x99),  // a notification
-			short(0x10, 0x01, 0x41, 0x0c, 0x99), // a receiver notification
+			long(0x11, 0x01, 0x08, 0x55, 0x99),
+			long(0x11, 0x02, 0x08, 0x5a, 0x99),
+			long(0x11, 0x01, 0x08, 0x00, 0x99),
+			short(0x10, 0x01, 0x41, 0x0c, 0x99),
 			answer,
 		}
 	})
@@ -82,7 +80,6 @@ func TestRequestSkipsOtherTraffic(t *testing.T) {
 }
 
 func TestRequestDropsATooShortReport(t *testing.T) {
-	// A report shorter than four bytes is dropped, not read past its end.
 	d, _ := answering(func(req []byte) [][]byte {
 		return [][]byte{{0x11, 0x01}, long(0x11, 0x01, 0x08, 0x5a, 0x07)}
 	})
@@ -138,8 +135,36 @@ func TestRequestTimesOut(t *testing.T) {
 	}
 }
 
-// A transport that keeps delivering other traffic does not hold a request
-// past its wait.
+func TestRequestsGoOutOneAtATime(t *testing.T) {
+	m := NewFakeMouse()
+	d := m.Device()
+	f := m.Transports()[0]
+	inner := f.Answer
+	var running, overlaps atomic.Int32
+	f.Answer = func(req []byte) [][]byte {
+		if running.Add(1) > 1 {
+			overlaps.Add(1)
+		}
+		time.Sleep(2 * time.Millisecond)
+		running.Add(-1)
+		return inner(req)
+	}
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, _, err := d.Ping(); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	wg.Wait()
+	if n := overlaps.Load(); n != 0 {
+		t.Fatalf("%d requests overlapped", n)
+	}
+}
+
 func TestRequestTimesOutUnderEndlessTraffic(t *testing.T) {
 	d := New(chatter{}, 1)
 	d.Wait = 20 * time.Millisecond
@@ -152,8 +177,6 @@ func TestRequestTimesOutUnderEndlessTraffic(t *testing.T) {
 	}
 }
 
-// chatter is a transport on which a report of other software is always
-// waiting, after the first read that drains the queue.
 type chatter struct{}
 
 func (chatter) Write([]byte) error { return nil }
