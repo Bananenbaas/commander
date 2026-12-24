@@ -21,7 +21,7 @@ func TestTheReportNeverReplacesAFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	name := "lighttest-of-the-test.txt"
+	name := "devicetest-of-the-test.txt"
 	w, err := sys.Report(name)
 	if err != nil {
 		t.Fatal(err)

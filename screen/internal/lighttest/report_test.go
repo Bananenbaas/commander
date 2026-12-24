@@ -91,7 +91,7 @@ func TestCollectionsAreShownWithoutTheirPath(t *testing.T) {
 
 func TestSourcesUseTheRightWords(t *testing.T) {
 	words := regexp.MustCompile("(?i)\u2013|\u2014|\\bplayers?\\b|colour")
-	for _, pattern := range []string{"*.go", "../../cmd/lighttest/*.go"} {
+	for _, pattern := range []string{"*.go", "../../cmd/devicetest/*.go"} {
 		files, err := filepath.Glob(pattern)
 		if err != nil {
 			t.Fatal(err)

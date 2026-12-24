@@ -1,19 +1,59 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Command devicetest is the device test, released as
-// commander-devicetest.exe: it lists the connected HID devices, reads the
-// ones the tester picks one after the other into one report saved next to
-// the program, and offers to open the page for a new issue and the folder
-// with the report, so the tester drags the file onto the page. It writes
-// nothing to any device. The test itself is in internal/devicetest. A
-// Logitech device gets only the HID++ reads of its list (allow.go there), a
-// Razer keyboard or mouse that OpenRazer lists only the reads of its list
-// (razer.go, razer_products.go), a Stream Deck XL only the get feature
-// reports of streamdeck.go, a Kraken with a screen only the three requests
-// of kraken.go; any other device only what Windows keeps about its HID
-// collections.
-// Design: docs/design/device-test.md.
 package main
 
-// version is stamped in by the release build (-X main.version=<tag>).
+import (
+	"context"
+	"flag"
+	"fmt"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/lighttest"
+)
+
 var version = "dev"
+
+func main() {
+	dry := flag.Bool("dry", false, lighttest.TextDryFlag)
+	flag.Parse()
+	if flag.NArg() > 0 {
+		flag.Usage()
+		os.Exit(2)
+	}
+	if *dry {
+		os.Exit(lighttest.Run(context.Background(), lighttest.DrySystem(lighttest.AllDevices(), os.Stdout)))
+	}
+	sys, err := realSystem()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	closed, stopClosed := signal.NotifyContext(context.Background(), syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(closed, os.Interrupt)
+	sys.Version = version
+	sys.In = lighttest.NewInput(ctx, os.Stdin, time.Now)
+	sys.Out = os.Stdout
+	sys.Now = time.Now
+	sys.Sleep = time.Sleep
+	sys.Hold = hold(closed)
+	code := lighttest.Run(ctx, sys)
+	stop()
+	stopClosed()
+	os.Exit(code)
+}
+
+func hold(closed context.Context) func(time.Duration) {
+	return func(d time.Duration) {
+		again := make(chan os.Signal, 1)
+		signal.Notify(again, os.Interrupt)
+		defer signal.Stop(again)
+		select {
+		case <-closed.Done():
+		case <-again:
+		case <-time.After(d):
+		}
+	}
+}
