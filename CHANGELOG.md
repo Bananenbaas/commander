@@ -650,6 +650,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The place of Commander's icon is called the system tray everywhere: in
   the window, where the card in Settings is now "System tray", in the
   Setup and in the documentation.
+- A name that doesn't fit its list is cut with "…" and shown in full on
+  hover.
 
 ### Security
 - Updates: Commander downloads an update only from the project's own

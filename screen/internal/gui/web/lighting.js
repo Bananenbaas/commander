@@ -22,6 +22,7 @@
   var PERIOD_FAST = 1;
   var PREVIEW_PAUSE = 300; // ms after the last edit before new frames are asked for
   var FRAME_MS = 50;
+  var STAGE_GIVES = 0.1;
 
   var BASES = [
     ["static", "One color"],
@@ -1081,7 +1082,7 @@
 
     add(dock, notSet, simpleBox, advBox, storedCard.node);
 
-    var adv = A.create({
+    var advHost = {
       el: el,
       keys: K,
       plugins: api.plugins,
@@ -1134,7 +1135,9 @@
         draw();
         paint();
       }
-    });
+    };
+    var adv = A.create(advHost);
+    var sizer = A.create(advHost);
     advBox.appendChild(adv.node);
 
     add(work, tools, stage, advReason, previewNote, wholeErr, storedErr, dock);
@@ -1532,6 +1535,7 @@
     var frameGen = 0;
     var geom = null;
     var drawnWidth = 0;
+    var fittedFor = "";
     // playingKey is the canonical payload whose frames play ("" for none);
     // framesWanted says frames were asked for while the tab was not shown.
     var playingKey = "";
@@ -1567,6 +1571,129 @@
         canvas.style.height = geom.height + "px";
       }
       return true;
+    }
+
+    function tallestCard(probe) {
+      return Array.prototype.reduce.call(probe.querySelectorAll(".lsec:not(.llist):not(.lstatelist)"), function (most, box) {
+        return Math.max(most, Math.ceil(box.getBoundingClientRect().height));
+      }, 0);
+    }
+
+    function cardHeights() {
+      var probe = el("div", "ldock");
+      probe.style.cssText = "position: fixed; visibility: hidden; width: " + dock.getBoundingClientRect().width + "px;";
+      dock.parentNode.appendChild(probe);
+      var heights = [];
+      function shown(box) {
+        var c = box.cloneNode(true);
+        c.hidden = false;
+        return c;
+      }
+      function measure(middle, own) {
+        probe.replaceChildren(shown(partsCard.node), shown(middle), own);
+        heights.push(tallestCard(probe));
+      }
+      var s = simple();
+      if (s) {
+        [["base", baseCtl], ["ripple", rippleCtl], ["highlight", hlCtl]].forEach(function (p) {
+          if (p[0] !== "base" && !s[p[0]]) {
+            return;
+          }
+          var own = shown(ownCard.node);
+          own.classList.toggle("lwide", p[0] !== "base");
+          own.replaceChildren(el("h3", "label-caps", ownTitle(p[0], s)), shown(p[1]));
+          if (p[0] === "base") {
+            measure(effectCard.node, own);
+          } else {
+            probe.replaceChildren(shown(partsCard.node), own);
+            heights.push(tallestCard(probe));
+          }
+        });
+        stRows.forEach(function (r, i) {
+          var own = shown(stateCard);
+          setText(own.querySelector("h3"), s.states[i].name);
+          own.lastChild.replaceChildren(r.node.cloneNode(true));
+          measure(statesCard.node, own);
+        });
+      } else {
+        probe.appendChild(sizer.node);
+        ed.draft.light.layers.forEach(function (l, i) {
+          sizer.select(i);
+          sizer.draw();
+          heights.push(tallestCard(probe));
+        });
+      }
+      probe.remove();
+      return heights;
+    }
+
+    function heightLacking(page) {
+      var filled = dock.classList.contains("lfill");
+      dock.classList.toggle("lfill", ed.draft.kind !== "none");
+      if (window.getComputedStyle(partsCard.node).overflowY !== "auto") {
+        dock.classList.toggle("lfill", filled);
+        return 0;
+      }
+      var scrolled = [page].concat(Array.prototype.slice.call(dock.querySelectorAll(".lsec, .llayers, .lstates"))).map(function (n) {
+        return [n, n.scrollTop];
+      });
+      var saving = page.querySelector(".savebar");
+      var bars = [[bar, true], [saving, false]].filter(function (b) {
+        return !!b[0];
+      }).map(function (b) {
+        var was = b[0].hidden;
+        b[0].hidden = b[1];
+        return [b[0], was];
+      });
+      var room = Math.floor(dock.getBoundingClientRect().height) - (page.scrollHeight - page.clientHeight);
+      bars.forEach(function (b) {
+        b[0].hidden = b[1];
+      });
+      var lacking = Math.max.apply(null, [room].concat(cardHeights())) - room;
+      dock.classList.toggle("lfill", filled);
+      scrolled.forEach(function (s) {
+        if (s[0].scrollTop !== s[1]) {
+          s[0].scrollTop = s[1];
+        }
+      });
+      return lacking;
+    }
+
+    function fitStage() {
+      var page = canvas.isConnected ? node.closest(".main") : null;
+      if (!info || !ed.draft || !page || !canvas.clientWidth) {
+        return;
+      }
+      var place = [page.clientWidth, page.clientHeight, ed.gen, ed.draft.kind].join(" ");
+      if (place === fittedFor && (isDirty() || rec || ed.picking || ed.notes.length > 0)) {
+        return;
+      }
+      canvas.style.width = "";
+      var width = canvas.clientWidth;
+      var full = boardGeometry(ledList(), width, 10);
+      if (!full) {
+        return;
+      }
+      fittedFor = place;
+      canvas.style.height = full.height + "px";
+      var least = Math.min(width, parseFloat(window.getComputedStyle(canvas).getPropertyValue("--lcanvas-min")) || width);
+      var give = Math.min(heightLacking(page), full.height * STAGE_GIVES);
+      var height = full.height;
+      while (width > least && height > full.height - give) {
+        var lower = boardGeometry(ledList(), width - 1, 10).height;
+        if (lower < full.height * (1 - STAGE_GIVES)) {
+          break;
+        }
+        width -= 1;
+        height = lower;
+      }
+      if (width < canvas.clientWidth) {
+        canvas.style.width = width + "px";
+        canvas.style.height = height + "px";
+      }
+      if (width !== drawnWidth) {
+        paint();
+      }
     }
 
     function paint() {
@@ -1855,6 +1982,11 @@
       })));
     }
 
+    function ownTitle(part, s) {
+      return part === "base" ? baseName(s.base) :
+        (part === "ripple" ? "Ripple when a key is pressed" : "Highlight keys");
+    }
+
     function drawSimple(s) {
       // The part shown beside the list is one that is on.
       if ((ed.part === "ripple" && !s.ripple) || (ed.part === "highlight" && !s.highlight) ||
@@ -1868,8 +2000,7 @@
       effectCard.node.hidden = part !== "base";
       ownCard.node.hidden = part === "states" || (part === "base" && !s.base);
       ownCard.node.classList.toggle("lwide", part !== "base");
-      setText(ownCard.head, part === "base" ? baseName(s.base) :
-        (part === "ripple" ? "Ripple when a key is pressed" : "Highlight keys"));
+      setText(ownCard.head, ownTitle(part, s));
       statesCard.node.hidden = part !== "states";
 
       cardBtns.forEach(function (c, i) {
@@ -2029,6 +2160,7 @@
           api.onDirtyChange(dirty);
         }
       }
+      fitStage();
     }
 
     // edit changes the draft: fn gets it and changes it in place. control
@@ -2409,8 +2541,12 @@
 
     window.addEventListener("resize", function () {
       geom = null;
+      fitStage();
       paint();
     });
+    if (typeof window.ResizeObserver === "function") {
+      new window.ResizeObserver(fitStage).observe(dock);
+    }
 
     // A theme change redraws the picture in the new theme's colors.
     if (typeof window.MutationObserver === "function" && document.documentElement) {

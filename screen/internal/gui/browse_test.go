@@ -7,10 +7,11 @@ import (
 	"testing"
 )
 
-// TestStepsHaveBrowse: "Start a program" has Browse beside its Program
-// field, "Open" has Browse file and Browse folder beside its field. A
-// chosen full path goes in the field as typing it would, a cancel changes
-// nothing, and one dialog is open at a time.
+// TestStepsHaveBrowse: "Start a program" has Browse with its Program
+// field, "Open" has Browse file and Browse folder with its field. In both
+// they stand under the step's name, and the buttons wrap. A chosen full path
+// goes in the field as typing it would, a cancel changes nothing, and one
+// dialog is open at a time.
 func TestStepsHaveBrowse(t *testing.T) {
 	js := page(t, "buttons.js")
 	for _, want := range []string{
@@ -47,11 +48,62 @@ func TestStepsHaveBrowse(t *testing.T) {
 	if games := page(t, "games.js"); !strings.Contains(games, `var name = fileName(res && res.path);`) {
 		t.Error("games.js no longer keeps the program's name only")
 	}
-	css := page(t, "app.css")
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, want := range []string{
 		".bstep-path > .binput.bwide { flex: 1 1 140px; }",
-		".bstep-browse { display: flex; flex: 0 0 auto; gap: 8px; }",
+		".bstep-path {\n  display: flex;\n  flex: 1 1 100%;\n  flex-wrap: wrap;",
+		".bstep-browse { display: flex; flex: 0 1 auto; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }",
+		".bstep-browse > .bsmall { max-width: 100%; white-space: normal; }",
 	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+}
+
+func TestListsCutLongNames(t *testing.T) {
+	css := page(t, "app.css")
+	if want := "select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }"; !strings.Contains(css, want) {
+		t.Errorf("app.css lacks %s", want)
+	}
+	app := page(t, "app.js")
+	for _, want := range []string{
+		`document.addEventListener("mouseover", function (e) {`,
+		`e.target.closest("select.binput")`,
+		`var cut = whole.offsetWidth > list.offsetWidth;`,
+		`list.title = text;`,
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	for _, name := range []string{"app.js", "buttons.js", "defaults.js", "displaypad.js", "games.js", "lightadv.js", "lighting.js", "mouse.js", "profile.js", "screen.js", "service.js"} {
+		for _, line := range strings.Split(page(t, name), "\n") {
+			if strings.Contains(line, `el("select"`) && !strings.Contains(line, `el("select", "binput`) {
+				t.Errorf("%s has a list without the class binput: %s", name, strings.TrimSpace(line))
+			}
+		}
+	}
+}
+
+func TestLightingPictureGivesHeight(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "lighting.js"), "\r\n", "\n")
+	for _, want := range []string{
+		`getPropertyValue("--lcanvas-min")`,
+		`if (place === fittedFor && (isDirty() || rec || ed.picking || ed.notes.length > 0)) {`,
+		`var bars = [[bar, true], [saving, false]].filter(function (b) {`,
+		`var give = Math.min(heightLacking(page), full.height * STAGE_GIVES);`,
+		`ed.draft.light.layers.forEach(function (l, i) {`,
+		"          api.onDirtyChange(dirty);\n        }\n      }\n      fitStage();\n",
+		"      geom = null;\n      fitStage();\n",
+		`new window.ResizeObserver(fitStage).observe(dock);`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("lighting.js lacks %q", want)
+		}
+	}
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{"--lcanvas-min: 420px;", "clamp(var(--lcanvas-min), "} {
 		if !strings.Contains(css, want) {
 			t.Errorf("app.css lacks %s", want)
 		}

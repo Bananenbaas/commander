@@ -1842,6 +1842,7 @@ h1 {
   font: var(--t-body) var(--sans);
 }
 
+select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .binput:hover { border-color: var(--text); }
 .binput:disabled:hover { border-color: var(--text-muted); }
 #bp-title { width: 100%; }
@@ -2001,10 +2002,12 @@ h1 {
 .bany input:disabled:hover { border-color: var(--text-muted); }
 
 /* Steps: a numbered list, each a sentence with its value, as rows like
-   the Lighting tab's. The selected step shows Up, Down and Remove. The
-   list is as high as its steps: it never scrolls inside its card. */
+   the Lighting tab's. The selected step shows Up, Down and Remove, under
+   its controls in a narrow list. The list is as high as its steps: it
+   never scrolls inside its card. */
 
 .bsteps {
+  container-type: inline-size;
   list-style: none;
   margin: -3px;
   padding: 3px;
@@ -2053,7 +2056,8 @@ h1 {
 .bstep-what { font-weight: 600; }
 
 /* A step's name says what the step does on hover; the small "?" behind it
-   shows that there is something to read. The two stay on one line. */
+   shows that there is something to read. The two stay on one line, except
+   in a narrow list. */
 .bstep-what.bstep-help { cursor: help; white-space: nowrap; }
 .bstep-q {
   display: inline-block;
@@ -2072,18 +2076,26 @@ h1 {
 .bstep-unit { color: var(--text-muted); }
 .bstep-acts { display: flex; gap: 4px; }
 
-/* A field with its Browse buttons: they stand beside it, or together
-   under it in a narrow step; the field shrinks first. */
+@container (max-width: 18em) {
+  .bstep { grid-template-columns: 22px minmax(0, 1fr); }
+  .bstep-acts { grid-column: 2; }
+  .bstep-what.bstep-help { white-space: normal; }
+}
+
+/* A field with its Browse buttons, under the step's name: the buttons
+   stand beside the field, or under it in a narrow step; the field shrinks
+   first, and the buttons wrap when they do not fit side by side. */
 .bstep-path {
   display: flex;
-  flex: 1 1 160px;
+  flex: 1 1 100%;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
   min-width: 0;
 }
 .bstep-path > .binput.bwide { flex: 1 1 140px; }
-.bstep-browse { display: flex; flex: 0 0 auto; gap: 8px; }
+.bstep-browse { display: flex; flex: 0 1 auto; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
+.bstep-browse > .bsmall { max-width: 100%; white-space: normal; }
 
 /* Key caps with the cut corner: an edge in the muted text color around the
    sunk face, drawn as the chips' is. They are shown, never used. */
@@ -2342,8 +2354,9 @@ h1 {
    high for nineteen wide, it leaves the dock its room at the usual
    height, and is never wider than a card of fields. */
 .lcanvas {
+  --lcanvas-min: 420px;
   display: block;
-  width: min(100%, clamp(420px, calc(190vh - 1496px), var(--measure)));
+  width: min(100%, clamp(var(--lcanvas-min), calc(190vh - 1496px), var(--measure)));
   height: 160px;
   margin: 0 auto;
 }
@@ -3222,6 +3235,7 @@ div.lpart-name { cursor: default; }
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  max-width: 100%;
   min-height: 34px;
 }
 

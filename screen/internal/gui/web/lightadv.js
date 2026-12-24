@@ -1592,6 +1592,9 @@
       node: node,
       draw: draw,
       reset: reset,
+      select: function (i) {
+        selected = i;
+      },
       showFirstError: showFirstError,
       pickedSet: pickedSet,
       togglePick: togglePick,

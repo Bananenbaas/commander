@@ -161,6 +161,24 @@
     }
   }
 
+  function titleCutList(list) {
+    var chosen = list.options[list.selectedIndex];
+    var text = chosen ? chosen.text : "";
+    var whole = list.cloneNode(false);
+    whole.removeAttribute("id");
+    whole.setAttribute("aria-hidden", "true");
+    whole.style.cssText = "position: fixed; visibility: hidden; width: max-content; max-width: none;";
+    whole.appendChild(el("option", "", text));
+    list.parentNode.appendChild(whole);
+    var cut = whole.offsetWidth > list.offsetWidth;
+    whole.remove();
+    if (cut) {
+      list.title = text;
+    } else {
+      list.removeAttribute("title");
+    }
+  }
+
   // Height
   //
   // The window grows to fit the page. When the page or the sidebar is taller
@@ -4943,6 +4961,12 @@
       settleMs: SETTLE_MS
     });
   }
+  document.addEventListener("mouseover", function (e) {
+    var list = e.target && e.target.closest ? e.target.closest("select.binput") : null;
+    if (list) {
+      titleCutList(list);
+    }
+  });
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible") {
       wakeCheck();
