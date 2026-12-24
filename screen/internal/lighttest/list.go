@@ -26,6 +26,7 @@ type job struct {
 	started bool
 	changed bool
 	back    bool
+	looked  bool
 	results []string
 }
 

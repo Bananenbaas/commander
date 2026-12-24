@@ -10,6 +10,8 @@ import (
 	"time"
 )
 
+const lineMax = 1 << 20
+
 var errStopped = errors.New("lighttest: stopped")
 
 type Line struct {
@@ -30,6 +32,7 @@ func NewInput(ctx context.Context, in io.Reader, now func() time.Time) Input {
 	go func() {
 		defer close(c)
 		sc := bufio.NewScanner(in)
+		sc.Buffer(nil, lineMax)
 		for sc.Scan() {
 			select {
 			case c <- Line{Text: sc.Text(), At: now()}:

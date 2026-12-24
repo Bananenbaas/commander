@@ -31,13 +31,29 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	closed, stopClosed := signal.NotifyContext(context.Background(), syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(closed, os.Interrupt)
 	sys.Version = version
 	sys.In = lighttest.NewInput(ctx, os.Stdin, time.Now)
 	sys.Out = os.Stdout
 	sys.Now = time.Now
 	sys.Sleep = time.Sleep
+	sys.Hold = hold(closed)
 	code := lighttest.Run(ctx, sys)
 	stop()
+	stopClosed()
 	os.Exit(code)
+}
+
+func hold(closed context.Context) func(time.Duration) {
+	return func(d time.Duration) {
+		again := make(chan os.Signal, 1)
+		signal.Notify(again, os.Interrupt)
+		defer signal.Stop(again)
+		select {
+		case <-closed.Done():
+		case <-again:
+		case <-time.After(d):
+		}
+	}
 }

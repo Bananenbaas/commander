@@ -24,6 +24,42 @@ func TestTheDevicesOwnSettingGoesFirst(t *testing.T) {
 	}
 }
 
+func TestAnUnsetDynamicLightingIsAskedOnce(t *testing.T) {
+	b := gigabyteBench(t, 0x5711)
+	b.cs = append(b.cs, lampArray(0x5711))
+	b.press("1", "")
+	b.then(key2{after: time.Second, do: func() {
+		if b.opened != 0 {
+			t.Error("opened before the tester looked")
+		}
+	}})
+	b.press("n", "n", "stop", "n", "")
+	b.run()
+	p := it5711Packets()
+	wantReports(t, b.fakes[0].Sent, slices.Concat(p[:7], p[7:9], p[13:15], p[15:17]))
+	if n := strings.Count(b.out.String(), "Dynamic Lighting in Windows may be on for the Gigabyte lighting controller."); n != 1 {
+		t.Errorf("asked %d times", n)
+	}
+	wants(t, "report", b.report.String(), "Paused: Dynamic Lighting in Windows may be on",
+		textLooked+"\nDynamic Lighting in Windows: not set for all devices, not set for this one\n")
+
+	b = gigabyteBench(t, 0x5711)
+	b.cs = append(b.cs, lampArray(0x5711))
+	b.press("1", "").then(key2{after: time.Second, do: func() { b.lighting.All = TurnedOn }}).press("stop", "n", "")
+	b.run()
+	if b.opened != 0 {
+		t.Error("opened while Dynamic Lighting was on")
+	}
+	wants(t, "screen", b.out.String(), "Dynamic Lighting in Windows is on for the ")
+
+	b = gigabyteBench(t, 0x5711)
+	b.cs = append(b.cs, lampArray(0x5711))
+	b.press("1", "", "s", "", "s", "n", "")
+	if code := b.run(); code != 0 || b.opened != 0 {
+		t.Errorf("code %d, opened %d times after leaving the device out", code, b.opened)
+	}
+}
+
 func TestDynamicLightingPausesTheDevice(t *testing.T) {
 	b := gigabyteBench(t, 0x5711)
 	b.cs = append(b.cs, lampArray(0x5711))

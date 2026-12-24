@@ -45,12 +45,16 @@ func (p Program) is(file string) bool {
 type BlockedError struct {
 	Programs []string
 	Windows  bool
+	Unset    bool
 	Err      error
 }
 
 func (e *BlockedError) Error() string {
 	if e.Windows && e.Err != nil {
 		return "Dynamic Lighting in Windows couldn't be checked: " + e.Err.Error()
+	}
+	if e.Unset {
+		return "Dynamic Lighting in Windows may be on, it isn't set"
 	}
 	if e.Windows {
 		return "Dynamic Lighting in Windows is on"

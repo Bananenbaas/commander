@@ -40,6 +40,7 @@ type bench struct {
 	lighting    WindowsLighting
 	lightingErr error
 	asked       []string
+	held        time.Duration
 }
 
 func newBench(t *testing.T, devs ...Device) *bench {
@@ -79,6 +80,7 @@ func newBench(t *testing.T, devs ...Device) *bench {
 		ShowReport: func(string) error { return nil },
 		Now:        func() time.Time { return b.now },
 		Sleep:      func(d time.Duration) { b.now = b.now.Add(d) },
+		Hold:       func(d time.Duration) { b.held += d },
 	}
 	return b
 }
@@ -198,7 +200,11 @@ func TestAFullRun(t *testing.T) {
 		featureDevice().WayBack, textDone,
 		"Summary\nTest Board (1234:0001):\n  Header 1: The right colors: red, green, blue, off\n  Header 2: Other colors: ",
 		"Test Hub (1234:0002):\n  Channel 1: Something else: only half a ring\n")
-	wants(t, "screen", b.out.String(), "1. Test Board (1234:0001): colors", "Steps: 16.", textNextDevice, featureDevice().WayBack, b.name, textShown, textClose)
+	wants(t, "screen", b.out.String(), "1. Test Board (1234:0001): colors", "Steps: 16.", textNextDevice, featureDevice().WayBack, b.name, textShown, textClose,
+		"If any light is red or just changed, press Enter.")
+	if !strings.HasSuffix(b.report.String(), "\n"+textEnd+"\n") || !strings.Contains(b.report.String(), textEndsWith) || b.held != 0 {
+		t.Errorf("held for %v, the report ends with %q", b.held, b.report.String()[len(b.report.String())-60:])
+	}
 	if strings.Contains(b.out.String(), "cc 60") {
 		t.Error("the screen shows packets")
 	}
@@ -294,8 +300,24 @@ func TestCtrlCStopsAndSaves(t *testing.T) {
 	if got := b.sent(); got[len(got)-1] != "e011" {
 		t.Errorf("the old lighting wasn't brought back: %q", got)
 	}
-	if strings.Contains(b.out.String(), textClose) {
-		t.Error("it still waits for Enter")
+	wants(t, "screen", b.out.String(), textHold)
+	if strings.Contains(b.out.String(), textClose) || strings.Contains(b.out.String(), textAsk) || b.held != holdFor {
+		t.Errorf("held for %v, or it still asks something", b.held)
+	}
+}
+
+func TestTheWindowStaysWhenTheInputEnds(t *testing.T) {
+	b := newBench(t, featureDevice())
+	b.press("1", "", "")
+	b.run()
+	if b.held != holdFor || len(b.urls) != 0 {
+		t.Errorf("held for %v, pages %q", b.held, b.urls)
+	}
+	b = newBench(t, featureDevice())
+	b.press("1", "", "stop", "n")
+	b.run()
+	if b.held != 0 {
+		t.Errorf("held for %v after Press Enter to close", b.held)
 	}
 }
 
@@ -316,7 +338,10 @@ func TestARefusedWriteSkipsTheZoneAndTwoTheDevice(t *testing.T) {
 	if code := b.run(); code != 0 {
 		t.Errorf("code %d", code)
 	}
-	equal(t, b.sent(), boardStart(), boardZone(2), boardZone(3))
+	if b.opened != 2 {
+		t.Errorf("opened %d times, want 2", b.opened)
+	}
+	equal(t, b.sent(), boardStart(), boardStart(), boardZone(2), boardZone(3))
 	wants(t, "report", b.report.String(), "(failed: refused)", "  Header 1: "+textWasNotTaken+"\n  Header 2: The right", featureDevice().WayBack)
 
 	b = newBench(t, featureDevice(), outputDevice(2, 0xe0, 353))
@@ -413,6 +438,45 @@ func TestADeviceThatDisappears(t *testing.T) {
 	wants(t, "report", b.report.String(), "  Header 1: The right", "  Header 2: "+textNoneTyped)
 }
 
+func TestADeviceThatWasAwayBetweenTwoKeys(t *testing.T) {
+	b := newBench(t, featureDevice())
+	away := func() {
+		b.fakes[len(b.fakes)-1].OnSend = func([]byte) error { return errors.New("not connected") }
+	}
+	b.press("1", "").press(zoneKeys...).press("").then(key2{after: 3 * time.Second, do: away})
+	b.press(zoneKeys...).press("", "", "", "").then(key2{text: "1", after: 3 * time.Second, do: away}).press("n", "")
+	if code := b.run(); code != 0 {
+		t.Errorf("code %d", code)
+	}
+	if b.opened != 2 {
+		t.Errorf("opened %d times, want 2", b.opened)
+	}
+	equal(t, b.sent(), boardStart(), boardZone(1), boardZone(2)[:4], boardStart(), boardZone(2), boardZone(3))
+	wants(t, "screen", b.out.String(), "The Test Board didn't take that color. The test connects to it again")
+	wants(t, "report", b.report.String(), "  Header 2: The right colors", "  Header 3: The right colors")
+	if strings.Contains(b.report.String(), textWasNotTaken) {
+		t.Error("a color counts as refused")
+	}
+}
+
+func TestADeviceThatDoesNotAnswerAfterOpeningAgain(t *testing.T) {
+	b := newBench(t, featureDevice())
+	b.setup = func(f *Fake) {
+		if len(b.fakes) > 0 {
+			f.reads = nil
+		}
+	}
+	b.press("1", "").then(key2{after: 3 * time.Second, do: func() {
+		b.fakes[0].OnSend = func([]byte) error { return errors.New("not connected") }
+	}}).press("n", "")
+	b.run()
+	if b.opened != 2 {
+		t.Errorf("opened %d times, want 2", b.opened)
+	}
+	equal(t, b.sent(), boardStart(), boardZone(1)[:2], boardStart()[:1])
+	wants(t, "screen", b.out.String(), "The Test Board didn't answer as expected", featureDevice().WayBack)
+}
+
 func TestADeviceThatCannotBeOpened(t *testing.T) {
 	b := newBench(t, featureDevice())
 	open := b.sys.Open
@@ -500,8 +564,25 @@ func TestAReportThatCannotBeSaved(t *testing.T) {
 	if code := b.run(); code != 1 {
 		t.Errorf("code %d", code)
 	}
-	equal(t, b.sent(), boardStart(), boardZone(1)[:6])
-	wants(t, "screen", b.out.String(), textCantSave, "isn't complete", featureDevice().WayBack)
+	equal(t, b.sent(), boardStart(), boardZone(1)[:4])
+	wants(t, "screen", b.out.String(), textCantSave, "isn't complete. Cause: disk full", featureDevice().WayBack)
+	if strings.Contains(b.report.String(), "\n"+textEnd+"\n") {
+		t.Error("the report says it's complete")
+	}
+
+	b = newBench(t, featureDevice())
+	b.press("1").then(key2{after: 3 * time.Second, do: func() { b.report.failAt = 1 }}).press("n", "")
+	b.run()
+	if b.opened != 0 {
+		t.Errorf("opened %d times without a report", b.opened)
+	}
+
+	b = newBench(t, outputDevice(2, 0xe0, 353))
+	b.press("1", "").then(key2{after: 3 * time.Second, do: func() { b.report.failAt = 1 }}).press("n", "")
+	b.run()
+	if got := b.sent(); got[len(got)-1] != "e011" {
+		t.Errorf("the old lighting wasn't brought back: %q", got)
+	}
 }
 
 func TestAMistakeInTheProgramStillGivesAReport(t *testing.T) {
@@ -586,6 +667,13 @@ func TestInputKeepsTheTimeOfEachLine(t *testing.T) {
 	}
 	if _, err := in.Next(ctx); !errors.Is(err, errStopped) {
 		t.Errorf("at the end: %v", err)
+	}
+	long := strings.Repeat("x", 70_000)
+	in = NewInput(ctx, strings.NewReader(long+"\nnext\n"), time.Now)
+	for _, want := range []string{long, "next"} {
+		if l, err := in.Next(ctx); err != nil || l.Text != want {
+			t.Errorf("%d characters, %v, want %d", len(l.Text), err, len(want))
+		}
 	}
 	r, w := io.Pipe()
 	defer w.Close()

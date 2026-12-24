@@ -37,9 +37,10 @@ const (
 	textAside       = "Back to the %s, which still has colors to show."
 
 	textStep     = "Step %d of %d: %s goes %s."
-	textFirst    = "If any light changed, press Enter. If nothing changed, type n and press Enter."
+	textFirst    = "If any light is %s or just changed, press Enter. If not, type n and press Enter."
 	textNext     = "Press Enter to go on."
 	textTooSoon  = "Look for 2 seconds first, then press Enter."
+	textAgain    = "The %s didn't take that color. The test connects to it again and starts this part over."
 	textNotTaken = "The %s didn't take that color, so this part is skipped."
 	textGivenUp  = "The %s didn't take two colors in a row, so the test goes on without it."
 	textUnknown  = "The %s didn't answer as expected, so its colors aren't tested."
@@ -70,13 +71,17 @@ const (
 	textCantSave  = "The report couldn't be saved any further, so the test ends here."
 	textNoReport  = "The test can't save its report in this folder. Move the program to a folder where you can save files, and start it again."
 	textReport    = "The report is saved as %s, next to this program."
-	textCutReport = "The report %s, next to this program, isn't complete."
+	textCutReport = "The report %s, next to this program, isn't complete. Cause: %s"
+	textEndsWith  = "If this file doesn't end with \"" + textEnd + "\", a part is missing."
+	textEnd       = "End of the report."
 	textAsk       = "Open the page to report it on GitHub? Type y or n and press Enter."
 	textShown     = "The folder with the report is open. Drag the report and your photos into the box on the GitHub page, then press Submit."
 	textDrag      = "Drag the report and your photos into the box on the GitHub page, then press Submit."
 	textClose     = "Press Enter to close."
+	textHold      = "The test closes in 30 seconds."
 
 	textTurnOff   = "Dynamic Lighting in Windows is on for the %s. Turn it off in Windows Settings, under Personalization, Dynamic Lighting, and press Enter."
+	textMaybeOn   = "Dynamic Lighting in Windows may be on for the %s. Make sure it's off in Windows Settings, under Personalization, Dynamic Lighting, and press Enter. If Windows Settings doesn't have that page, just press Enter."
 	textCantCheck = "The test couldn't check whether Dynamic Lighting is on in Windows, so nothing is sent. Press Enter to try again."
 
 	textWindowsLighting = "Dynamic Lighting in Windows: %s for all devices, %s for this one"
@@ -85,6 +90,7 @@ const (
 	textOn              = "on"
 	textOff             = "off"
 	textNotSet          = "not set"
+	textLooked          = "The tester was asked to look in Windows Settings and went on."
 
 	textX570         = "Gigabyte X570 lighting controller"
 	textGigabyte     = "Gigabyte lighting controller"

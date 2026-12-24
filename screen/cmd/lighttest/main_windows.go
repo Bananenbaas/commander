@@ -8,7 +8,11 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/sys/windows/registry"
 
@@ -19,6 +23,11 @@ import (
 )
 
 var errNotOpened = errors.New("the device wasn't opened for this kind of report")
+
+var colorWords = []string{
+	"red", "green", "blue", "white", "black", "gray", "grey", "brown", "yellow",
+	"orange", "pink", "purple", "violet", "cyan", "magenta", "gold", "silver",
+}
 
 func realSystem() (lighttest.System, error) {
 	exe, err := os.Executable()
@@ -93,9 +102,18 @@ func personalNames() []string {
 		names = append(names, filepath.Base(p))
 	}
 	if u, err := user.Current(); err == nil {
-		names = append(names, u.Name)
+		names = append(append(names, u.Name), nameWords(u.Name)...)
 	}
 	return names
+}
+
+func nameWords(name string) []string {
+	apart := func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune("-'\u2019", r)
+	}
+	return slices.DeleteFunc(strings.FieldsFunc(name, apart), func(w string) bool {
+		return utf8.RuneCountInString(w) < 3 || slices.Contains(colorWords, strings.ToLower(w))
+	})
 }
 
 type handle struct {

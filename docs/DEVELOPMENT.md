@@ -178,7 +178,12 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   until Dynamic Lighting is off for it: `AmbientLightingEnabled` under
   `HKCU\Software\Microsoft\Lighting\Devices\<device path>`, or under
   `HKCU\Software\Microsoft\Lighting` when the device has no value of its own.
-  Microsoft doesn't document these values. The
+  Microsoft doesn't document these values, and Dynamic Lighting is reported
+  to be on by default, so with neither of them set the tester is asked once
+  to look in Windows Settings. A write that fails while Windows still lists
+  the device gets one more try with the device opened again, reads first;
+  only a second failure counts as refused. Nothing but the way back is sent
+  once the report can't be saved. The
   bytes of a serial or chip number are cleared in the gate, so nothing after
   it sees them. A device's file names the packets that are never sent, and a
   test offers them to the gate.

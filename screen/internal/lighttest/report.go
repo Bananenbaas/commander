@@ -22,8 +22,15 @@ const wordsMax = 300
 var errNotSaved = errors.New("lighttest: the report couldn't be saved")
 
 type report struct {
-	w   io.WriteCloser
-	err error
+	w     io.WriteCloser
+	err   error
+	cause error
+}
+
+func (r *report) failed(err error) {
+	if err != nil && r.err == nil {
+		r.err, r.cause = fmt.Errorf("%w: %w", errNotSaved, err), err
+	}
 }
 
 func (r *report) line(format string, a ...any) {
@@ -36,9 +43,7 @@ func (r *report) line(format string, a ...any) {
 		if err == nil && n < len(b) {
 			err = io.ErrShortWrite
 		}
-		if err != nil && r.err == nil {
-			r.err = fmt.Errorf("%w: %w", errNotSaved, err)
-		}
+		r.failed(err)
 	}
 }
 
@@ -46,9 +51,7 @@ func (r *report) close() {
 	if r.w == nil {
 		return
 	}
-	if err := r.w.Close(); err != nil && r.err == nil {
-		r.err = fmt.Errorf("%w: %w", errNotSaved, err)
-	}
+	r.failed(r.w.Close())
 }
 
 func hidePersonal(s string, names []string) string {

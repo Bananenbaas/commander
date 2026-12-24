@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -53,6 +54,32 @@ func TestPersonalNames(t *testing.T) {
 		if !slices.Contains(names, want) {
 			t.Errorf("%q misses %q", names, want)
 		}
+	}
+}
+
+func TestTheWordsOfAFullName(t *testing.T) {
+	for name, want := range map[string][]string{
+		"Jane Doe":              {"Jane", "Doe"},
+		"Doe, Jane (Jo)":        {"Doe", "Jane"},
+		"Anne-Marie de O'Neill": {"Anne-Marie", "O'Neill"},
+		"Jane Green":            {"Jane"},
+		"Z\u00f6e Li":           {"Z\u00f6e"},
+		"":                      nil,
+	} {
+		if got := nameWords(name); !slices.Equal(got, want) {
+			t.Errorf("%q: %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestHoldEnds(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	start := time.Now()
+	hold(ctx)(time.Millisecond)
+	cancel()
+	hold(ctx)(time.Minute)
+	if d := time.Since(start); d > 10*time.Second {
+		t.Errorf("held for %v", d)
 	}
 }
 

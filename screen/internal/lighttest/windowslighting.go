@@ -39,6 +39,8 @@ func (w WindowsLighting) on() bool {
 	return w.All == TurnedOn
 }
 
+func (w WindowsLighting) unset() bool { return w.All == NotSet && w.This == NotSet }
+
 func lampArrays(vendor, product uint16, cs []device.HIDCollection) []string {
 	var paths []string
 	for _, c := range cs {
@@ -77,6 +79,9 @@ func (r *runner) guard(j *job, cs []device.HIDCollection) func() error {
 			w, err := r.sys.WindowsLighting(p)
 			if err != nil || w.on() {
 				return &BlockedError{Windows: true, Err: err}
+			}
+			if w.unset() && !j.looked {
+				return &BlockedError{Windows: true, Unset: true}
 			}
 		}
 		return nil

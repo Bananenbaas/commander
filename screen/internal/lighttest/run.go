@@ -16,6 +16,7 @@ import (
 
 const (
 	lookFor    = 2 * time.Second
+	holdFor    = 30 * time.Second
 	refusedMax = 2
 	addressMax = 2000
 	clockForm  = "15:04:05.000"
@@ -51,6 +52,7 @@ type System struct {
 	ShowReport func(name string) error
 	Now        func() time.Time
 	Sleep      func(time.Duration)
+	Hold       func(time.Duration)
 
 	WindowsLighting func(path string) (WindowsLighting, error)
 }
@@ -62,6 +64,7 @@ type runner struct {
 	name  string
 	jobs  []*job
 	total int
+	ended bool
 }
 
 func Run(ctx context.Context, sys System) int {
@@ -94,6 +97,7 @@ func (r *runner) header() {
 		r.note("Motherboard %s", r.outside(r.sys.Board))
 	}
 	r.note("Bytes are hexadecimal. \"+ 62 x 00\" stands for the zero bytes at the end of a report. Serial and chip numbers are shown as xx.")
+	r.note("%s", textEndsWith)
 }
 
 func (r *runner) steps() (err error) {
@@ -252,12 +256,21 @@ func (r *runner) test(j *job, final bool) error {
 		}
 		r.close(j)
 		r.note("%s Paused: %s", r.clock(), r.outside(err.Error()))
+		var blocked *BlockedError
+		unset := errors.As(err, &blocked) && blocked.Unset
 		again, err := r.pause(j, text, final)
 		if err != nil {
 			return err
 		}
 		if !again {
 			return errAside
+		}
+		if unset {
+			j.looked = true
+			r.note("%s", textLooked)
+			for _, l := range r.windowsLightingLines(j) {
+				r.note("%s", l)
+			}
 		}
 	}
 }
@@ -268,6 +281,8 @@ func (r *runner) pauseText(j *job, err error) string {
 	switch {
 	case errors.As(err, &blocked) && blocked.Windows && blocked.Err != nil:
 		return textCantCheck
+	case errors.As(err, &blocked) && blocked.Unset:
+		return fmt.Sprintf(textMaybeOn, j.name)
 	case errors.As(err, &blocked) && blocked.Windows:
 		return fmt.Sprintf(textTurnOff, j.name)
 	case errors.As(err, &blocked) && blocked.Err != nil:
@@ -312,6 +327,12 @@ func (r *runner) pass(j *job) error {
 	for ; j.next < len(j.dev.Zones); j.next++ {
 		err := r.zone(j)
 		var refused *DeviceError
+		if errors.As(err, &refused) {
+			if err := r.reopen(j); err != nil {
+				return err
+			}
+			err = r.zone(j)
+		}
 		if err == nil {
 			continue
 		}
@@ -333,9 +354,21 @@ func (r *runner) pass(j *job) error {
 	return nil
 }
 
+func (r *runner) reopen(j *job) error {
+	if !r.present(j) {
+		return errGone
+	}
+	r.both(fmt.Sprintf(textAgain, j.name))
+	r.close(j)
+	return r.connect(j)
+}
+
 func (r *runner) connect(j *job) error {
 	if j.gate != nil {
 		return nil
+	}
+	if r.rep.err != nil {
+		return r.rep.err
 	}
 	cs, err := r.sys.List()
 	if err != nil {
@@ -369,6 +402,9 @@ func (r *runner) connect(j *job) error {
 func (r *runner) reads(j *job) error {
 	for _, rd := range j.dev.Reads {
 		r.note("Read: %s", rd.Name)
+		if r.rep.err != nil {
+			return r.rep.err
+		}
 		answer, err := j.gate.read(rd)
 		var failed *DeviceError
 		if errors.As(err, &failed) {
@@ -428,9 +464,9 @@ func (r *runner) zone(j *job) error {
 }
 
 func (r *runner) shows(j *job, z Zone) (again bool, err error) {
-	first := j.step(j.next)
+	step := j.step(j.next)
 	for k, s := range z.Shows {
-		line := fmt.Sprintf(textStep, first+k, r.total, z.Name, s.Color)
+		line := fmt.Sprintf(textStep, step+k, r.total, z.Name, s.Color)
 		r.say("")
 		r.say(line)
 		r.note("")
@@ -438,7 +474,11 @@ func (r *runner) shows(j *job, z Zone) (again bool, err error) {
 		if err := r.show(j, s); err != nil {
 			return false, err
 		}
-		dark, err := r.look(k == 0 && s.Color != Off)
+		first := ""
+		if k == 0 && s.Color != Off {
+			first = s.Color
+		}
+		dark, err := r.look(first)
 		if err != nil {
 			return false, err
 		}
@@ -486,6 +526,9 @@ func (r *runner) show(j *job, s Show) error {
 
 func (r *runner) send(j *job, packets []Packet) error {
 	for _, p := range packets {
+		if r.rep.err != nil {
+			return r.rep.err
+		}
 		err := j.gate.send(p)
 		var refused *DeviceError
 		if err == nil || errors.As(err, &refused) {
@@ -498,11 +541,11 @@ func (r *runner) send(j *job, packets []Packet) error {
 	return nil
 }
 
-func (r *runner) look(first bool) (dark bool, err error) {
+func (r *runner) look(first string) (dark bool, err error) {
 	up := r.sys.Now()
 	text := textNext
-	if first {
-		text = textFirst
+	if first != "" {
+		text = fmt.Sprintf(textFirst, first)
 	}
 	r.say(text)
 	for {
@@ -518,7 +561,7 @@ func (r *runner) look(first bool) (dark bool, err error) {
 			r.say(textTooSoon)
 		case l.Text == "":
 			return false, nil
-		case first && strings.EqualFold(l.Text, "n"):
+		case first != "" && strings.EqualFold(l.Text, "n"):
 			return true, nil
 		default:
 			r.say(text)
@@ -655,14 +698,18 @@ func (r *runner) finish(err error) int {
 		}
 		return 0
 	}
+	if r.rep.err == nil {
+		r.note("")
+		r.note("%s", textEnd)
+	}
 	r.rep.close()
 	r.say("")
 	if r.rep.err != nil {
-		r.say(fmt.Sprintf(textCutReport, r.name))
+		r.say(fmt.Sprintf(textCutReport, r.name, r.outside(r.rep.cause.Error())))
 	} else {
 		r.say(fmt.Sprintf(textReport, r.name))
 	}
-	if len(r.jobs) > 0 {
+	if len(r.jobs) > 0 && !r.ended {
 		r.offerPage()
 	}
 	r.waitToClose()
@@ -738,7 +785,9 @@ func (r *runner) address() string {
 }
 
 func (r *runner) waitToClose() {
-	if r.ctx.Err() != nil {
+	if r.ended || r.ctx.Err() != nil {
+		r.say(textHold)
+		r.sys.Hold(holdFor)
 		return
 	}
 	r.say(textClose)
@@ -766,6 +815,7 @@ func (r *runner) prompt(after time.Time) (string, error) {
 	for {
 		l, err := r.sys.In.Next(r.ctx)
 		if err != nil {
+			r.ended = true
 			return "", errStopped
 		}
 		text := strings.TrimSpace(l.Text)
@@ -784,6 +834,7 @@ func (r *runner) next() (Line, error) {
 	}
 	l, err := r.sys.In.Next(r.ctx)
 	if err != nil {
+		r.ended = true
 		return Line{}, errStopped
 	}
 	if l.Text = strings.TrimSpace(l.Text); strings.EqualFold(l.Text, "stop") {
