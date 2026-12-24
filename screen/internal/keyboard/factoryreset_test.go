@@ -10,8 +10,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
-// The factory reset is one feature report, a5 f2 00 00, and nothing else: no
-// read, no stream frame, no second report.
 func TestFactoryResetSendsOneReport(t *testing.T) {
 	f := &device.Fake{}
 	kb, _ := newTest(f)
@@ -30,7 +28,6 @@ func TestFactoryResetSendsOneReport(t *testing.T) {
 	}
 }
 
-// A reset that could not be sent is reported and not sent again.
 func TestFactoryResetReportsAFailedWrite(t *testing.T) {
 	f := &device.Fake{}
 	f.FailAt(device.OpSetFeature, 1, device.ErrDisconnected)

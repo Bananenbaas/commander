@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Package keyboard performs the operations kb7screen needs on the KB7 and
-// keeps to the rules the protocol sets: one frame at a time with its
-// acknowledgement, a pause after a button table is written, and no retry of a
-// frame whose effect is unknown.
 package keyboard
 
 import (
@@ -17,41 +13,29 @@ import (
 )
 
 var (
-	// ErrOpenerRefused means the keyboard answered the opening frame of a
-	// picture upload with something else than its echo. Nothing else was
-	// sent and the keyboard is still in its normal state.
 	ErrOpenerRefused = errors.New("keyboard: the keyboard did not accept the upload; nothing else was sent")
 
-	// ErrUploadLeftOpen means a picture upload stopped half way, or without
-	// knowing whether it started, so the keyboard may be waiting for the rest.
 	ErrUploadLeftOpen = errors.New("keyboard: the picture upload was interrupted and the keyboard may be left in upload mode")
 
-	// ErrStreamStalled means the keyboard did not take a lighting frame: the
-	// write itself timed out, after up to 5 s. It does not match
-	// device.ErrTimeout, which StreamLights keeps for a missed
-	// acknowledgement.
 	ErrStreamStalled = errors.New("keyboard: the keyboard did not take the lighting frame")
-	// ErrStreamSilent means the keyboard answered none of the six frames of
-	// a lighting set. The error that wraps it wraps device.ErrTimeout too.
-	ErrStreamSilent = errors.New("keyboard: no frame of the lighting set was answered")
+	ErrStreamSilent  = errors.New("keyboard: no frame of the lighting set was answered")
 )
 
 const (
-	ackTimeout     = 5 * time.Second        // wait for the acknowledgement of one upload frame
-	drainTimeout   = time.Millisecond       // wait when emptying stale frames or reports
-	maxDrain       = 64                     // most stale frames or reports dropped
-	selectDelay    = 150 * time.Millisecond // between a Select frame and reading the table
-	writeGap       = 200 * time.Millisecond // after a 0x29 write before the next report
+	ackTimeout     = 5 * time.Second
+	drainTimeout   = time.Millisecond
+	maxDrain       = 64
+	selectDelay    = 150 * time.Millisecond
+	writeGap       = 200 * time.Millisecond
 	profileTimeout = 3 * time.Second
 	redrawTimeout  = 5 * time.Second
-	redrawAll      = 0x20 // Redraw view of the whole screen
+	redrawAll      = 0x20
 	profiles       = 5
 
 	namesID  = 0x16
 	screenID = 0x0d
 )
 
-// KB is an open keyboard. It is not safe for concurrent use.
 type KB struct {
 	d     device.Device
 	now   func() time.Time
@@ -59,25 +43,20 @@ type KB struct {
 
 	wroteButtons bool
 	lastButtons  time.Time
-	uploadOpen   bool // an upload was left open; no further upload is tried
+	uploadOpen   bool
 
-	seen    byte // the profile of the last profile notification read
+	seen    byte
 	hasSeen bool
 }
 
-// New returns a KB that uses d and the real clock.
 func New(d device.Device) *KB { return newKB(d, time.Now, time.Sleep) }
 
 func newKB(d device.Device, now func() time.Time, sleep func(time.Duration)) *KB {
 	return &KB{d: d, now: now, sleep: sleep}
 }
 
-// Close closes the device.
 func (k *KB) Close() error { return k.d.Close() }
 
-// NextEvent returns the next input report that proto.ParseReport understands,
-// skipping the others. It returns device.ErrTimeout if none arrives within
-// timeout; other device errors are returned as they are.
 func (k *KB) NextEvent(timeout time.Duration) (any, error) {
 	deadline := k.now().Add(timeout)
 	for {
@@ -96,21 +75,14 @@ func (k *KB) NextEvent(timeout time.Duration) (any, error) {
 	}
 }
 
-// note remembers the profile of a profile notification.
 func (k *KB) note(ev any) {
 	if c, ok := ev.(proto.ProfileChanged); ok {
 		k.seen, k.hasSeen = c.Profile, true
 	}
 }
 
-// SeenProfile returns the profile of the last profile notification read
-// since the keyboard was opened, and whether there was one. It also counts
-// the notifications that were read and dropped while waiting for something
-// else, so a profile changed on the keyboard meanwhile is not missed.
 func (k *KB) SeenProfile() (byte, bool) { return k.seen, k.hasSeen }
 
-// drainInput drops reports that arrived earlier, so that they are not taken
-// for the answer to what is sent next.
 func (k *KB) drainInput() error {
 	for i := 0; i < maxDrain; i++ {
 		r, err := k.d.ReadInput(drainTimeout)
@@ -127,7 +99,6 @@ func (k *KB) drainInput() error {
 	return errors.New("keyboard: input not quiet, nothing was sent")
 }
 
-// drainStream drops stale stream frames.
 func (k *KB) drainStream() error {
 	for i := 0; i < maxDrain; i++ {
 		if _, err := k.d.ReadStream(drainTimeout); err != nil {
@@ -140,8 +111,6 @@ func (k *KB) drainStream() error {
 	return errors.New("keyboard: stream not quiet, upload not started")
 }
 
-// readAck waits up to ackTimeout for the next frame that is an a5 frame or
-// 64 bytes of ff. Anything else is ignored; the deadline does not move.
 func (k *KB) readAck() ([64]byte, error) {
 	deadline := k.now().Add(ackTimeout)
 	for {
@@ -171,12 +140,6 @@ func isAck(fr [64]byte) bool {
 	return true
 }
 
-// Upload sends a picture (proto.PictureSize bytes) to slot. Each frame is
-// sent only after the previous one was acknowledged, and none is repeated.
-//
-// If the keyboard refuses the opening frame, ErrOpenerRefused is returned and
-// nothing else was sent. Once the opening frame may have been accepted, any
-// failure returns ErrUploadLeftOpen, wrapping the cause where there is one.
 func (k *KB) Upload(slot byte, data []byte) error {
 	if k.uploadOpen {
 		return fmt.Errorf("%w (an earlier upload was not completed; nothing was sent)", ErrUploadLeftOpen)
@@ -191,11 +154,6 @@ func (k *KB) Upload(slot byte, data []byte) error {
 	return err
 }
 
-// wrote writes the detailed line of a write to the KB7 that began at start
-// (appdata.Detailf): what it was, how long it took and whether the KB7
-// acknowledged it. what holds %d for n when n is 0 or more. acked says
-// the KB7 acknowledges this write; without, a write that went through says
-// so. It costs nothing more than the check while the log is at Normal.
 func (k *KB) wrote(what string, n int, start time.Time, acked bool, err error) {
 	if !appdata.Detailed() {
 		return
@@ -216,10 +174,6 @@ func (k *KB) wrote(what string, n int, start time.Time, acked bool, err error) {
 	}
 }
 
-// UploadBackground sends a screen background (proto.BackgroundSize bytes)
-// and its thumbnail (proto.PictureSize bytes), the way Swarm II does. The
-// keyboard stores it; it shows once it is chosen on the keyboard's screen.
-// It takes about half a minute and fails like Upload.
 func (k *KB) UploadBackground(full, thumb []byte) error {
 	if k.uploadOpen {
 		return fmt.Errorf("%w (an earlier upload was not completed; nothing was sent)", ErrUploadLeftOpen)
@@ -234,8 +188,6 @@ func (k *KB) UploadBackground(full, thumb []byte) error {
 	return err
 }
 
-// send writes upload frames one by one, each after the previous one was
-// acknowledged.
 func (k *KB) send(frames []proto.UploadFrame) error {
 	if err := k.drainStream(); err != nil {
 		return err
@@ -265,7 +217,6 @@ func (k *KB) leftOpen(i, n int, cause error) error {
 	return fmt.Errorf("%w (frame %d of %d: %w)", ErrUploadLeftOpen, i+1, n, cause)
 }
 
-// selectTable asks for a table of a profile and checks the keyboard is ready.
 func (k *KB) selectTable(profile, selector byte) error {
 	k.settle()
 	if err := k.d.SetFeature(proto.Select(profile, selector)); err != nil {
@@ -283,7 +234,6 @@ func (k *KB) selectTable(profile, selector byte) error {
 	return nil
 }
 
-// ReadButtons reads the button table (report 0x29) of profile p.
 func (k *KB) ReadButtons(p byte) (*proto.Table29, error) {
 	if err := k.selectTable(p, proto.SelButtons); err != nil {
 		return nil, err
@@ -302,7 +252,6 @@ func (k *KB) ReadButtons(p byte) (*proto.Table29, error) {
 	return t, nil
 }
 
-// ReadTypes reads the widget type table (report 0x25) of profile p.
 func (k *KB) ReadTypes(p byte) (*proto.Table25, error) {
 	if err := k.selectTable(p, proto.SelTypes); err != nil {
 		return nil, err
@@ -321,7 +270,6 @@ func (k *KB) ReadTypes(p byte) (*proto.Table25, error) {
 	return t, nil
 }
 
-// ProfileNames reads the names of the five profiles.
 func (k *KB) ProfileNames() ([5]string, error) {
 	var names [profiles]string
 	t, err := k.ReadNamesTable()
@@ -334,8 +282,6 @@ func (k *KB) ProfileNames() ([5]string, error) {
 	return names, nil
 }
 
-// ReadNamesTable reads report 0x16 whole, for writing back with
-// WriteNamesTable. It holds all five names, whichever profile is asked for.
 func (k *KB) ReadNamesTable() (*proto.Table16, error) {
 	if err := k.selectTable(0, proto.SelNames); err != nil {
 		return nil, err
@@ -351,9 +297,6 @@ func (k *KB) ReadNamesTable() (*proto.Table16, error) {
 	return t, nil
 }
 
-// WriteNamesTable writes report 0x16, the names of all five profiles, and
-// then reads the status register as Swarm II does, which must read
-// 05 01 00 00.
 func (k *KB) WriteNamesTable(t *proto.Table16) (err error) {
 	k.settle()
 	start := k.now()
@@ -364,9 +307,6 @@ func (k *KB) WriteNamesTable(t *proto.Table16) (err error) {
 	return k.checkStatus("profile names")
 }
 
-// ReadScreen reads report 0x0d, the KB7's screen settings, for writing back
-// with WriteScreen. Swarm II reads it after the selector of the names table,
-// so this selects that table first, as ReadNamesTable does.
 func (k *KB) ReadScreen() (*proto.Table0d, error) {
 	if err := k.selectTable(0, proto.SelNames); err != nil {
 		return nil, err
@@ -382,10 +322,6 @@ func (k *KB) ReadScreen() (*proto.Table0d, error) {
 	return t, nil
 }
 
-// WriteScreen writes report 0x0d, the KB7's screen settings, and then reads
-// the status register as Swarm II does, which must read 05 01 00 00. Write
-// only right after ReadScreen or another table read: see "No table write
-// directly after a keyboard event" in docs/PROTOCOL.md.
 func (k *KB) WriteScreen(t *proto.Table0d) (err error) {
 	k.settle()
 	start := k.now()
@@ -396,9 +332,6 @@ func (k *KB) WriteScreen(t *proto.Table0d) (err error) {
 	return k.checkStatus("screen settings")
 }
 
-// SwitchProfile makes p the active profile and waits up to 3 s for the
-// keyboard to say so. Input that is already queued is dropped first, and
-// other events that arrive while waiting are discarded.
 func (k *KB) SwitchProfile(p byte) (err error) {
 	k.settle()
 	start := k.now()
@@ -415,13 +348,6 @@ func (k *KB) SwitchProfile(p byte) (err error) {
 	})
 }
 
-// SwitchProfileFresh makes p the active profile even when it already is: the
-// keyboard does not confirm a switch to the active profile, so it first
-// switches to the next profile and waits for that, then to p and waits for
-// that. Use it when the active profile is not known. When the first switch is
-// not confirmed the keyboard was most likely already on that profile, so the
-// switch to p is sent anyway; any other error from the first switch is
-// returned.
 func (k *KB) SwitchProfileFresh(p byte) error {
 	if p >= profiles {
 		return fmt.Errorf("keyboard: profile %d: profiles are 0 to %d", p, profiles-1)
@@ -436,9 +362,6 @@ func (k *KB) SwitchProfileFresh(p byte) error {
 	return k.SwitchProfile(p)
 }
 
-// EnableNotifications switches touch notifications on and waits up to 5 s for
-// the keyboard's redraw request. Other events that arrive meanwhile are
-// discarded.
 func (k *KB) EnableNotifications() (err error) {
 	k.settle()
 	start := k.now()
@@ -449,10 +372,6 @@ func (k *KB) EnableNotifications() (err error) {
 	return k.WaitRedraw(redrawTimeout)
 }
 
-// WaitRedraw reads events until the keyboard asks for a redraw of the whole
-// screen, or timeout passes. The keyboard asks for it once notifications are
-// enabled and once it has taken over a written type table. Other events that
-// arrive meanwhile are discarded.
 func (k *KB) WaitRedraw(timeout time.Duration) error {
 	return k.waitFor(timeout, "redraw request", func(ev any) bool {
 		r, ok := ev.(proto.Redraw)
@@ -460,7 +379,6 @@ func (k *KB) WaitRedraw(timeout time.Duration) error {
 	})
 }
 
-// waitFor reads events until match accepts one or timeout passes.
 func (k *KB) waitFor(timeout time.Duration, what string, match func(any) bool) error {
 	deadline := k.now().Add(timeout)
 	for {
@@ -475,8 +393,6 @@ func (k *KB) waitFor(timeout time.Duration, what string, match func(any) bool) e
 	}
 }
 
-// WriteButtons writes a button table. The keyboard needs 200 ms before the
-// next report, which every later report waits for.
 func (k *KB) WriteButtons(t *proto.Table29) (err error) {
 	k.settle()
 	start := k.now()
@@ -489,7 +405,6 @@ func (k *KB) WriteButtons(t *proto.Table29) (err error) {
 	return nil
 }
 
-// settle sleeps out the rest of the 200 ms after the last button table write.
 func (k *KB) settle() {
 	if !k.wroteButtons {
 		return
@@ -499,13 +414,6 @@ func (k *KB) settle() {
 	}
 }
 
-// WriteTypes writes a whole widget type table. The keyboard takes it over
-// some time later and then asks for a redraw of the whole screen; until it
-// has, a profile switch may move the change to the profile switched to, so
-// the caller waits with WaitRedraw. (The per-position type report 0x35 is not
-// sent: it names no profile and is queued in the same way.) Input that is already queued
-// is dropped first, so that an older redraw request is not taken for the
-// keyboard's answer to this table; see WaitRedraw.
 func (k *KB) WriteTypes(t *proto.Table25) (err error) {
 	k.settle()
 	start := k.now()
@@ -520,23 +428,11 @@ func (k *KB) WriteTypes(t *proto.Table25) (err error) {
 }
 
 const (
-	lightAckTimeout = 300 * time.Millisecond // as Swarm II was seen waiting
+	lightAckTimeout = 300 * time.Millisecond
 	selLights       = 0xb0
 	lightsID        = 0x11
 )
 
-// StreamLights writes the six a1 frames of p, each followed by its
-// acknowledgement. Anything else read while waiting is dropped. A set is never
-// left half-written, because the keyboard then waits for the rest and ignores
-// later sets. It is sent the way Swarm II was seen sending it while the
-// keyboard paused (capture 52): a bank that is not answered within
-// lightAckTimeout is followed by the next one all the same, each waited for
-// as long, and 32 ff, which the keyboard sends once it takes frames again,
-// counts as an answer from then on. Frames still queued are dropped then, and
-// an error wrapping device.ErrTimeout names the first bank not acknowledged;
-// it wraps ErrStreamSilent too when no bank was answered. A write that fails
-// returns at once: a write that times out wraps ErrStreamStalled (and not
-// device.ErrTimeout), any other error is passed on.
 func (k *KB) StreamLights(p *proto.LightPayload) error {
 	var missed error
 	answered := 0
@@ -584,8 +480,6 @@ func (k *KB) StreamLights(p *proto.LightPayload) error {
 	return missed
 }
 
-// ReadLights reads report 0x11 of profile p, in one selector read: the
-// lighting stored for the profile, unscaled, and its brightness percentage.
 func (k *KB) ReadLights(p byte) (*proto.LightPayload, int, error) {
 	if err := k.selectTable(p, selLights); err != nil {
 		return nil, 0, err
@@ -604,8 +498,6 @@ func (k *KB) ReadLights(p byte) (*proto.LightPayload, int, error) {
 	return stored, v, nil
 }
 
-// ReadLightsTable reads report 0x11 of profile p whole, for writing back
-// with WriteLightsTable.
 func (k *KB) ReadLightsTable(p byte) (*proto.Table11, error) {
 	if err := k.selectTable(p, selLights); err != nil {
 		return nil, err
@@ -627,9 +519,6 @@ func (k *KB) ReadLightsTable(p byte) (*proto.Table11, error) {
 	return t, nil
 }
 
-// WriteLightsTable writes report 0x11, the stored lighting of the profile it
-// names, and then reads the status register as Swarm II does, which must
-// read 05 01 00 00.
 func (k *KB) WriteLightsTable(t *proto.Table11) (err error) {
 	k.settle()
 	start := k.now()
@@ -640,9 +529,6 @@ func (k *KB) WriteLightsTable(t *proto.Table11) (err error) {
 	return k.checkStatus("lighting report")
 }
 
-// checkStatus waits selectDelay after a configuration write and reads the
-// status register, report 0x05, which must read 05 01 00 00. what names the
-// write in the error.
 func (k *KB) checkStatus(what string) error {
 	k.sleep(selectDelay)
 	r, err := k.d.GetFeature(0x05, 4)
@@ -655,17 +541,6 @@ func (k *KB) checkStatus(what string) error {
 	return nil
 }
 
-// FactoryReset sends the keyboard's own reset, the feature report
-// a5 f2 00 00, and nothing else: no read and no wait, which are the
-// caller's. It is sent only on the user's explicit request, never as a
-// step of other work.
-//
-// Measured twice, as the whole of Swarm II's "reset to default" (captures
-// 53-swarm-replug-reset-buttons-1 and 57-swarm-full-reset-close-1): 2.7 s
-// after it the keyboard took the next command (0x0e) normally, and
-// afterward the names read DEFAULT 01 to DEFAULT 05 and all sixteen tables
-// were the factory ones. What else it erases is not known, and it cannot be
-// undone.
 func (k *KB) FactoryReset() (err error) {
 	k.settle()
 	start := k.now()
@@ -676,15 +551,6 @@ func (k *KB) FactoryReset() (err error) {
 	return nil
 }
 
-// WriteMixerList writes report 0x28, the rows of the volume mixer page (see
-// proto.MixerList), and then reads the status register as Swarm II does,
-// which must read 05 01 00 00.
-//
-// The names table is read first, every time, and when that read fails nothing
-// is written. The keyboard was seen going deaf after the first table write
-// that directly follows one of its own events, and the list is written at any
-// moment, so it keeps to the rule of a table read between an event and a
-// write; whether this write is what stops the keyboard answering is not known.
 func (k *KB) WriteMixerList(b []byte) error {
 	if len(b) != proto.Len28 || b[0] != 0x28 {
 		return fmt.Errorf("keyboard: a mixer list is %d bytes starting 28, not %d bytes", proto.Len28, len(b))
@@ -704,12 +570,6 @@ func (k *KB) WriteMixerList(b []byte) error {
 	return err
 }
 
-// SendFrame writes one a3 frame, such as a volume level, to the stream. The
-// keyboard does not answer a3 frames, so nothing is read: in every capture
-// the frame read after one is the acknowledgement of the next lighting bank.
-// Other frames are refused. Call it between lighting sets, never inside one
-// (StreamLights writes a whole set in one call). A write that times out
-// wraps ErrStreamStalled.
 func (k *KB) SendFrame(f [64]byte) error {
 	if f[0] != 0xa3 {
 		return fmt.Errorf("keyboard: frame %02x refused, only a3 frames are sent this way", f[0])

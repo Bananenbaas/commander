@@ -10,8 +10,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
-// timed wraps a spy and records when each feature report was set, by the
-// fake clock.
 type timed struct {
 	*spy
 	c  *clock
@@ -23,19 +21,11 @@ func (d *timed) SetFeature(b []byte) error {
 	return d.spy.SetFeature(b)
 }
 
-// Writing the defaults back sends the tables themselves and nothing else: in
-// particular not the keyboard's own reset command (report 0xa5), and not the
-// per-position type report (0x35). This is one profile's worth of it, with
-// the factory tables.
 func TestDefaultsWritesSendOnlyKnownReports(t *testing.T) {
 	const profile = 1
 	s := defaults.Factory()
 	f := &device.Fake{}
-	// The status reads after the names and the lighting table.
 	f.QueueFeature(ready(), ready())
-	// After every report the keyboard says it is on the profile and asks
-	// for a redraw: the switch waits for the first, the redraw wait for the
-	// second, and what is left over is dropped unread.
 	d := &timed{spy: &spy{Fake: f, afterSet: [][]byte{
 		{0x03, 0x00, 0x01, profile},
 		{0x03, 0x00, 0x31, 0x20},
@@ -73,12 +63,9 @@ func TestDefaultsWritesSendOnlyKnownReports(t *testing.T) {
 			t.Errorf("report %d starts with 0x%02x, want 0x%02x", i, b[0], want[i])
 		}
 	}
-	// The keyboard needs 200 ms after a button table before the next report.
 	if gap := d.at[3].Sub(d.at[2]); gap < 200*time.Millisecond {
 		t.Errorf("the type table came %v after the button table, want at least 200 ms", gap)
 	}
-	// Nothing is written to the stream either, which is where the frames of
-	// a picture upload, which start with 0xa5 too, travel.
 	if frames := f.Frames(); len(frames) != 0 {
 		t.Errorf("%d stream frames written, want none", len(frames))
 	}
