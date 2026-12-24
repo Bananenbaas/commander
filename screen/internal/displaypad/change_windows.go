@@ -10,7 +10,7 @@ import (
 )
 
 type fileBasicInfo struct {
-	created, accessed, written, changed windows.Filetime
+	created, accessed, written, changed int64
 	attributes                          uint32
 	_                                   uint32
 }
@@ -36,8 +36,8 @@ func changeOf(path string) (changed time.Time, id uint64, err error) {
 		return time.Time{}, 0, err
 	}
 	id = uint64(file.FileIndexHigh)<<32 | uint64(file.FileIndexLow)
-	if basic.changed == (windows.Filetime{}) {
+	if basic.changed == 0 {
 		return time.Time{}, id, nil
 	}
-	return time.Unix(0, basic.changed.Nanoseconds()), id, nil
+	return time.Unix(0, (basic.changed-116444736000000000)*100), id, nil
 }
