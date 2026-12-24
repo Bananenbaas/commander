@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -556,6 +557,39 @@ func limitPlug(t *testing.T, clock *time.Time) (*Manager, *plug, *logs) {
 		offers: &helloIn{Values: []Named{{ID: "v"}}},
 	}
 	return m, p, lg
+}
+
+func TestDocumentedValuesAndLogLines(t *testing.T) {
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	m, p, lg := limitPlug(t, &clock)
+	m.plugins["lim"] = p
+	m.entries["lim"] = Entry{On: true}
+	m.allowed["lim"] = "yes"
+	b := button("a{value}b")
+	b.Shows.Plugin, b.Shows.Value = "lim", "v"
+	for _, step := range []struct{ line, want string }{
+		{"", "a-b"},
+		{`{"value":{"id":"v","text":"74"}}`, "a74b"},
+		{`{"value":{"id":"v"}}`, "a74b"},
+		{`{"value":{"id":"v","color":"#ff0000"}}`, "a74b"},
+		{`{"value":{"id":"v","text":""}}`, "ab"},
+	} {
+		m.handle(p, []byte(step.line))
+		if got := m.Fill(b).Title; got != step.want {
+			t.Errorf("after %q the button says %q, want %q", step.line, got, step.want)
+		}
+	}
+	if n := lg.count(`value "v" has neither text nor picture; ignored`); n != 1 {
+		t.Errorf("%d lines about a value without text or picture:\n%s", n, lg)
+	}
+	long, cut := strings.Repeat("x", 300), strings.Repeat("x", 200)
+	m.handle(p, []byte(`{"log":"`+long+`"}`))
+	m.readErr(p, strings.NewReader(long+"\n"))
+	for _, want := range []string{"plugin lim: " + cut, "plugin lim (error output): " + cut} {
+		if !slices.Contains(lg.lines, want) {
+			t.Errorf("the log lacks %q:\n%s", want, lg)
+		}
+	}
 }
 
 // TestLogOnceIsBounded: a flood of different ids, long ones too, keeps at
