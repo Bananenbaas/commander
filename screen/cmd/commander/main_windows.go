@@ -189,12 +189,7 @@ func commander(args []string) int {
 		messageBox(errorBoxText("Commander can't start.", err), windows.MB_ICONWARNING)
 		return 1
 	}
-	lead, err := appdata.LoadFollow()
-	if err != nil {
-		c.logf("Follow the profile of is None: %v", err)
-		lead = gameswitch.LeadNone
-	}
-	c.sw = gameswitch.New(lead)
+	c.followLead()
 	opts := supervisor.Options{
 		Logf:    c.logf,
 		Version: version,
@@ -334,35 +329,8 @@ func commander(args []string) int {
 		own = false
 	}
 	c.bat = newBatteryTray(nil, choice, own, c.prev, func(id string) module.DeviceName { return c.reg.DeviceName(module.ID(id)) }, c.logf)
-	// The window: a listener on the user's pipe, served one window at a
-	// time. Without the listener the tray works as before.
-	// The device modules that are on start now; the DisplayPad has a loop
-	// of its own, apart from the KB7's, and the G703 none: its module
-	// makes the one owner that the window's calls and the reads of its
-	// battery share, so they never overlap. They end with Commander.
-	deps := controlDeps(c.updCtx, c.exe, c.dir, c.upd, c.sup, c.served, c.reg, c.plugins, c.sw, c.bat, c.logf)
-	deps.Updated = c.parsed.updatedFrom != ""
-	deps.LogErr = c.logErr
-	c.svc = control.New(deps)
-	// An update found by any check, the automatic ones included, reaches
-	// the window as the "update" event.
-	c.upd.setOnOffer(c.svc.UpdateFound)
-	// The KB7's module only passes its switch on to the supervisor, which
-	// was made on or off above as that switch says.
-	c.reg.Start(context.Background(), hostFor(c.dir, c.plugins, c.sw, c.logf, c.svc.SetModuleState, c.sup))
-	// kb7Shown: the tray shows the KB7 for the state the supervisor is in.
-	kb7Shown := func() (supervisor.State, bool) {
-		st := c.sup.State()
-		return st, c.svc.KB7Listed(st)
-	}
-	c.bat.setState(kb7Shown())
-	// The batteries read are those of the modules that are on; a switch in
-	// Settings brings the list up to date.
-	c.reader = &battery.Reader{Devices: c.reg.Batteries(), OnChange: c.bat.setLevels, Logf: c.logf}
-	c.bat.setLevels(c.reader.States())
-	c.reg.OnSwitch(func() { c.reader.SetDevices(c.reg.Batteries()) })
-	// A rename shows in the tooltips at once, not with the next state.
-	c.reg.OnRename(c.bat.renamed)
+	c.makeService()
+	c.startModules()
 	// The plugins that are on start now; they end with Commander.
 	c.plugins.Start()
 	defer c.plugins.Close()
@@ -374,7 +342,7 @@ func commander(args []string) int {
 		FailedIcon: c.failed,
 		AlertIcon:  c.lamp,
 		Tip:        tipShown(c.prev, kb7Naming(c.reg)(), c.svc.KB7Listed(c.prev), ""),
-		Items:      menu(c.sup, func() (save, restore bool) { return kb7Items(kb7Shown()) }, func() module.DeviceName { return c.reg.DeviceName(kb7.ID) }, c.reg.ReloadAll, c.dir, c.exe, c.logf, c.win.ctl.open, updateItems(c.updCtx, c.upd, c.logf)),
+		Items:      menu(c.sup, func() (save, restore bool) { return kb7Items(c.kb7Shown()) }, func() module.DeviceName { return c.reg.DeviceName(kb7.ID) }, c.reg.ReloadAll, c.dir, c.exe, c.logf, c.win.ctl.open, updateItems(c.updCtx, c.upd, c.logf)),
 		OnClick:    c.win.ctl.open,
 		// A device that came may be one with a battery: read it.
 		OnDeviceChange: func() {
