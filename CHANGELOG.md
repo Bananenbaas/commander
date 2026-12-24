@@ -39,6 +39,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   replaced, Commander asks right away whether to switch it on, and says that
   the files changed. Before, it asked only when you switched the plugin on a
   second time.
+- Buttons, Record keys: every key you press while you hold another key, such as
+  Ctrl, is now recorded. Ctrl held down for D, D and W gives three steps:
+  Ctrl+D, Ctrl+D and Ctrl+W. Before, they became one step, Ctrl+D+W.
+- Buttons, Record keys: Shift with a numpad key is now recorded as one step.
+  A pause is now recorded too when you still hold a key of the step before it.
 
 ## [0.3.0-beta.2] - 2026-12-24
 
