@@ -273,8 +273,8 @@ func (s *Service) queueState() {
 }
 
 // SetModuleState takes what a device module reports for the window: the
-// DisplayPad's displaypad.Status and the motherboard's gigabyte.Status.
-// Anything else is ignored.
+// DisplayPad's displaypad.Status, the motherboard's gigabyte.Status and the
+// G703's mouse.Verdict. Anything else is ignored.
 func (s *Service) SetModuleState(id module.ID, state any) {
 	switch st := state.(type) {
 	case displaypad.Status:
@@ -284,6 +284,10 @@ func (s *Service) SetModuleState(id module.ID, state any) {
 	case gigabyte.Status:
 		if id == deviceBoard {
 			s.SetBoard(st)
+		}
+	case mouse.Verdict:
+		if id == mouse.ID {
+			s.checkMouseAgain()
 		}
 	}
 }

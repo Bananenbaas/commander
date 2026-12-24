@@ -107,3 +107,72 @@ func TestOnlyTheMeasuredNameIsRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestRefusedMouseIsGHubsWhileGHubRuns(t *testing.T) {
+	for name, change := range refusedMice() {
+		t.Run(name, func(t *testing.T) {
+			fm := measured(t)
+			o := mousetest.Owner(t, fm)
+			e := readEdit(t, o)
+			e.RateMillis = 2
+			change(fm, o)
+			o.Running = func([]string) (map[string]bool, error) { return map[string]bool{procs.GHub[0]: true}, nil }
+			r, err := o.Read()
+			if err != nil || !r.Found || !r.GHub || r.Readable || r.Profile != nil || r.Battery != -1 {
+				t.Errorf("Read: %+v, %v; want a mouse that G HUB controls", r, err)
+			}
+			if !o.Check() {
+				t.Error("Check does not find it")
+			}
+			if o.Undecided() || o.Refusal() != (device.Refusal{}) {
+				t.Error("judged while G HUB runs")
+			}
+			if _, err := o.Save(e); !errors.Is(err, mouse.ErrGHub) {
+				t.Errorf("Save: %v", err)
+			}
+			if w := fm.Writes(); len(w) != 0 {
+				t.Errorf("%d writes", len(w))
+			}
+		})
+	}
+}
+
+func TestEveryLookReportsAChangedVerdict(t *testing.T) {
+	fm := measured(t)
+	o := mousetest.Owner(t, fm)
+	was := fm.Description[1]
+	fm.Description[1] = 5
+	now, ghub := time.Unix(1000, 0), false
+	o.Now = func() time.Time { return now }
+	o.Running = func([]string) (map[string]bool, error) { return map[string]bool{procs.GHub[0]: ghub}, nil }
+	var got []mouse.Verdict
+	o.OnVerdict = func(v mouse.Verdict) { got = append(got, v) }
+	refused := mouse.Verdict{Refusal: device.Refusal{Kind: device.Firmware}}
+	look := func(what string, want ...mouse.Verdict) {
+		t.Helper()
+		got = nil
+		o.Battery()
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: reported %+v, want %+v", what, got, want)
+		}
+		now = now.Add(5 * time.Second)
+	}
+	look("first look", mouse.Verdict{Undecided: true})
+	look("after five seconds")
+	look("after ten seconds", refused)
+	look("still refused")
+	ghub = true
+	look("G HUB started", mouse.Verdict{})
+	look("G HUB still runs")
+	ghub = false
+	look("G HUB closed", mouse.Verdict{Undecided: true})
+	look("five seconds later")
+	look("ten seconds later", refused)
+	fm.Off = true
+	look("switched off", mouse.Verdict{})
+	fm.Off = false
+	look("switched on", mouse.Verdict{Undecided: true})
+	fm.Description[1] = was
+	look("as measured", mouse.Verdict{})
+	look("still as measured")
+}

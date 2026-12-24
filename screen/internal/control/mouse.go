@@ -471,7 +471,8 @@ func (s *Service) mouseEntry() deviceInfo {
 }
 
 // checkMouse checks the mouse on a goroutine of its own, unless a check
-// runs already. The state call starts it; state events never do.
+// runs already. The state call, a changed verdict on the mouse and, while
+// it is refused, a device change start it; state events never do.
 func (s *Service) checkMouse() {
 	mo := s.mouseOwner()
 	if mo == nil {

@@ -16,6 +16,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/gigabyte"
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 	"github.com/Bananenbaas/commander/screen/internal/module"
+	"github.com/Bananenbaas/commander/screen/internal/mouse"
+	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
@@ -144,6 +146,82 @@ func TestARefusedG703IsToldWithoutBeingAsked(t *testing.T) {
 	gone.Store(true)
 	s.DevicesChanged()
 	waitState(t, s, `{"id":"g703","name":"G703","known":true,"connected":false}`)
+}
+
+func mouseSeenElsewhere(t *testing.T) (*Service, *hidpp.FakeMouse, *mouse.Owner) {
+	every := mouseAgainEvery
+	mouseAgainEvery = 5 * time.Millisecond
+	s, fm, o := mouseService(t)
+	t.Cleanup(func() { s.Close(); <-s.stopped; mouseAgainEvery = every })
+	o.OnVerdict = func(v mouse.Verdict) { s.SetModuleState(mouse.ID, v) }
+	var mu sync.Mutex
+	now := time.Unix(1000, 0)
+	o.Now = func() time.Time { mu.Lock(); defer mu.Unlock(); now = now.Add(2 * time.Second); return now }
+	return s, fm, o
+}
+
+const (
+	refusedG703 = `"refused":["The G703 is connected, but Commander doesn't support its firmware yet."`
+	awayG703    = `{"id":"g703","name":"G703","known":true,"connected":false}`
+	foundG703   = `{"id":"g703","name":"G703","known":true,"connected":true}`
+)
+
+func TestABatteryReadFindsARefusedG703(t *testing.T) {
+	s, fm, o := mouseSeenElsewhere(t)
+	fm.Description[1] = 5
+	o.Battery()
+	waitState(t, s, refusedG703)
+}
+
+func TestABatteryReadEndsTheNoticeOfTheG703(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		change func(fm *hidpp.FakeMouse, o *mouse.Owner)
+		want   string
+	}{
+		{"updated", func(fm *hidpp.FakeMouse, _ *mouse.Owner) { fm.Description[1] = 4 }, foundG703},
+		{"switched off", func(fm *hidpp.FakeMouse, _ *mouse.Owner) { fm.Off = true }, awayG703},
+		{"G HUB started", func(_ *hidpp.FakeMouse, o *mouse.Owner) {
+			o.Running = func([]string) (map[string]bool, error) { return map[string]bool{procs.GHub[0]: true}, nil }
+		}, foundG703},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s, fm, o := mouseSeenElsewhere(t)
+			fm.Description[1] = 5
+			o.Battery()
+			waitState(t, s, refusedG703)
+			waitIdle(t, s)
+			tt.change(fm, o)
+			o.Battery()
+			waitState(t, s, tt.want)
+		})
+	}
+}
+
+func waitIdle(t *testing.T, s *Service) {
+	t.Helper()
+	for range 400 {
+		s.mu.Lock()
+		idle := !s.mouseChecking && s.mouseAgain == nil
+		s.mu.Unlock()
+		if idle {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("the G703 is checked all the time")
+}
+
+func TestARefusedG703IsGHubsWhileGHubRuns(t *testing.T) {
+	s, fm, o := mouseSeenElsewhere(t)
+	fm.Description[1] = 5
+	o.Running = func([]string) (map[string]bool, error) { return map[string]bool{procs.GHub[0]: true}, nil }
+	if m := call(t, s, "mouse", ""); m["found"] != true || m["inCharge"] != "ghub" || m["readable"] != false || m["profile"] != nil {
+		t.Errorf("mouse: %v", m)
+	}
+	if e := entryOf(t, s.state(running), "g703"); !e.Connected || e.Refused != nil {
+		t.Errorf("entry %+v", e)
+	}
 }
 
 func TestDevicesChangedLeavesTheMouseAlone(t *testing.T) {

@@ -25,6 +25,7 @@ func (o *Owner) Battery() (Battery, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.ghubRunning() {
+		o.see(nil)
 		return Battery{Percent: -1}, ErrGHub
 	}
 	c, err := o.open()

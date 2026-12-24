@@ -14,6 +14,7 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
+	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
@@ -76,7 +77,7 @@ func runImportDefaults(args []string, stdout, stderr io.Writer, open func() (*hi
 		fmt.Fprintf(stderr, "g703: %v\n", err)
 		return 1
 	}
-	o := &mouse.Owner{Dir: config, Open: open}
+	o := &mouse.Owner{Dir: config, Open: open, Running: procs.Running}
 	sector, err := o.ImportDefaults(data, uint16(n), taken)
 	if err != nil {
 		fmt.Fprintf(stderr, "g703: %v\n", err)

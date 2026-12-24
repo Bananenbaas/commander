@@ -61,10 +61,16 @@ type Owner struct {
 	// the window gave one, so the battery in the notification area knows
 	// it too. It runs while the mouse is held and must not use the owner.
 	OnBattery func(Battery)
+	OnVerdict func(Verdict)
 
 	mu          sync.Mutex // one piece of work at a time
 	otherLogged bool       // another device was logged
 	judge       device.Judge
+}
+
+type Verdict struct {
+	Refusal   device.Refusal
+	Undecided bool
 }
 
 // Reading is the mouse as read.
@@ -184,18 +190,27 @@ func asMeasured(desc hidpp.Description) bool {
 }
 
 func (o *Owner) open() (*conn, error) {
-	if o.judge.Now == nil {
-		o.judge.Now, o.judge.Logf = o.now, o.logf
-	}
 	c, err := o.connect()
 	var refused *device.LayoutError
 	if errors.As(err, &refused) && o.ghubRunning() {
-		o.judge.See(nil)
-	} else {
-		o.judge.See(err)
+		err = fmt.Errorf("%w: %v", ErrGHub, err)
 	}
+	o.see(err)
 	return c, err
 }
+
+func (o *Owner) see(err error) {
+	if o.judge.Now == nil {
+		o.judge.Now, o.judge.Logf = o.now, o.logf
+	}
+	was := o.verdict()
+	o.judge.See(err)
+	if v := o.verdict(); v != was && o.OnVerdict != nil {
+		o.OnVerdict(v)
+	}
+}
+
+func (o *Owner) verdict() Verdict { return Verdict{o.Refusal(), o.Undecided()} }
 
 func (o *Owner) Refusal() device.Refusal { return o.judge.Refusal() }
 
@@ -408,14 +423,13 @@ func (o *Owner) fresh(c *conn, ghub bool) Reading {
 	return r
 }
 
-// Check reports whether the supported mouse answers, by the same test as
-// Read.
+// Check reports whether Read finds the mouse, by the same test.
 func (o *Owner) Check() bool {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	c, err := o.open()
 	if err != nil {
-		return false
+		return errors.Is(err, ErrGHub)
 	}
 	c.d.Close()
 	return true
@@ -430,6 +444,11 @@ func (o *Owner) Read() (Reading, error) {
 	c, err := o.open()
 	if errors.Is(err, ErrNotFound) {
 		return o.absent(), nil
+	}
+	if errors.Is(err, ErrGHub) {
+		r := o.absent()
+		r.Found, r.GHub = true, true
+		return r, nil
 	}
 	if err != nil {
 		return Reading{}, err
