@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/procs"
 )
 
 type bench struct {
@@ -26,6 +28,10 @@ type bench struct {
 	openErr   error
 	failSet   int
 	fusion    bool
+	hidden    bool
+	helper    string
+	shown     bool
+	winErr    error
 	progErr   error
 	fusionAt  int
 	lookCount int
@@ -57,8 +63,21 @@ func newBench(t *testing.T, looks ...ZoneLook) *bench {
 		Load:    func() ([]ZoneLook, error) { return b.looks, b.loadErr },
 		Running: func(names []string) (map[string]bool, error) {
 			b.lookCount++
-			on := b.fusion || b.fusionAt > 0 && b.lookCount >= b.fusionAt
-			return map[string]bool{names[len(names)-1]: on}, b.progErr
+			b.shown = b.fusion || b.fusionAt > 0 && b.lookCount >= b.fusionAt
+			running := map[string]bool{}
+			for _, name := range names {
+				running[name] = name == b.helper || name == procs.RGBFusionApp && (b.shown || b.hidden)
+			}
+			return running, b.progErr
+		},
+		Shown: func(names []string) (map[string]bool, error) {
+			if len(names) != 1 || names[0] != procs.RGBFusionApp {
+				t.Errorf("asked for the windows of %q", names)
+			}
+			if b.winErr != nil {
+				return nil, b.winErr
+			}
+			return map[string]bool{procs.RGBFusionApp: b.shown}, nil
 		},
 		Status: func(s Status) { b.statuses = append(b.statuses, s) },
 		Logf:   func(f string, a ...any) { b.log = append(b.log, fmt.Sprintf(f, a...)) },
@@ -283,6 +302,110 @@ func TestASaveRightAfterItClosedGoesOut(t *testing.T) {
 	}
 	b.run(time.Minute)
 	b.want(1, inUse)
+}
+
+func TestRGBFusionWithoutAWindowIsNotInUse(t *testing.T) {
+	b := newBench(t, one(t, "pcie", red))
+	b.hidden = true
+	if err := b.o.Free(); err != nil {
+		t.Errorf("Free: %v", err)
+	}
+	b.start()
+	b.want(1, inUse)
+	if out := b.save(); !out.Sent || out.Status != inUse {
+		t.Errorf("a save answered %+v", out)
+	}
+	b.want(2, inUse)
+	b.event(events{resumed: true})
+	b.want(3, inUse)
+	b.absent = true
+	b.event(events{changed: true})
+	b.run(time.Minute)
+	b.absent = false
+	b.event(events{changed: true})
+	b.want(4, inUse)
+	b.run(time.Hour)
+	b.want(4, inUse)
+}
+
+func TestTheLogNamesRGBFusionWithoutAWindow(t *testing.T) {
+	b := newBench(t, one(t, "pcie", red))
+	b.start()
+	for run := 1; run <= 2; run++ {
+		b.hidden = true
+		b.run(time.Minute)
+		b.save()
+		b.hidden = false
+		b.run(time.Minute)
+		if n := strings.Count(strings.Join(b.log, "\n"), "without a window"); n != run {
+			t.Errorf("run %d: logged %d times:\n%s", run, n, strings.Join(b.log, "\n"))
+		}
+	}
+	b.want(3, inUse)
+}
+func TestSentAgainWhenTheWindowOfRGBFusionCloses(t *testing.T) {
+	b := newBench(t, one(t, "pcie", red))
+	b.fusion = true
+	b.start()
+	b.want(0, left)
+	b.fusion, b.hidden = false, true
+	b.run(2 * time.Second)
+	b.want(0, left)
+	b.run(2 * time.Second)
+	b.want(1, inUse)
+
+	b.fusion = true
+	b.run(2 * time.Second)
+	b.want(1, left)
+	if err := b.o.Free(); !errors.Is(err, ErrHeld) {
+		t.Errorf("Free: %v", err)
+	}
+	b.fusion = false
+	if out := b.save(); !out.Sent || out.Status != inUse {
+		t.Errorf("a save right after the window closed answered %+v", out)
+	}
+	b.run(time.Minute)
+	b.want(2, inUse)
+}
+
+func TestTheLogonProgramsCountWithoutAWindow(t *testing.T) {
+	for _, name := range []string{"SelLed.exe", "SelLedV2.exe"} {
+		b := newBench(t, one(t, "pcie", red))
+		b.hidden, b.helper = true, name
+		b.start()
+		if err := b.o.Free(); !errors.Is(err, ErrHeld) {
+			t.Errorf("%s: Free: %v", name, err)
+		}
+		b.run(10 * time.Second)
+		b.want(0, left)
+		b.helper = ""
+		b.run(4 * time.Second)
+		b.want(1, inUse)
+	}
+}
+
+func TestUnknownWindowsCountAsInUse(t *testing.T) {
+	b := newBench(t, one(t, "pcie", red))
+	b.winErr = errors.New("no windows")
+	b.start()
+	b.want(1, inUse)
+	b.hidden = true
+	b.run(2 * time.Second)
+	b.want(1, left)
+	if err := b.o.Free(); !errors.Is(err, ErrHeld) {
+		t.Errorf("Free: %v", err)
+	}
+	if out := b.save(); out.Sent || !out.Status.Held {
+		t.Errorf("a save answered %+v", out)
+	}
+	b.run(time.Minute)
+	b.want(1, left)
+	if n := strings.Count(strings.Join(b.log, "\n"), "no windows"); n != 1 {
+		t.Errorf("logged %d times", n)
+	}
+	b.winErr = nil
+	b.run(4 * time.Second)
+	b.want(2, inUse)
 }
 
 func TestRGBFusionStartsDuringASend(t *testing.T) {

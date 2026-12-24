@@ -27,6 +27,7 @@ type rig struct {
 	mu      sync.Mutex
 	devices []*board.Fake
 	fusion  bool
+	hidden  bool
 	last    any
 	log     []string
 }
@@ -41,6 +42,11 @@ func (r *rig) module() Module {
 			return f, nil
 		},
 		Present: func() (bool, error) { return true, nil },
+		Shown: func([]string) (map[string]bool, error) {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			return map[string]bool{procs.RGBFusionApp: r.fusion}, nil
+		},
 	}
 }
 
@@ -56,7 +62,7 @@ func (r *rig) host(dir string) func(module.Info) module.Host {
 			Running: func([]string) (map[string]bool, error) {
 				r.mu.Lock()
 				defer r.mu.Unlock()
-				return map[string]bool{procs.RGBFusion[0]: r.fusion}, nil
+				return map[string]bool{procs.RGBFusionApp: r.fusion || r.hidden}, nil
 			},
 			Report: func(v any) {
 				r.mu.Lock()
@@ -192,6 +198,16 @@ func TestNothingAtTheStartWhileRGBFusionRuns(t *testing.T) {
 	until(t, "it is left to RGB Fusion", func() bool { return r.status() == board.Status{Present: true, Held: true} })
 	if r.opened() != 0 {
 		t.Error("the controller was opened")
+	}
+}
+
+func TestSentAtTheStartWhileRGBFusionHasNoWindow(t *testing.T) {
+	r, dir := &rig{hidden: true}, t.TempDir()
+	save(t, dir, pcie)
+	start(t, r, dir, module.Settings{})
+	until(t, "the lighting is sent", func() bool { return r.status() == board.Status{Present: true, Connected: true} })
+	if r.opened() != 1 {
+		t.Errorf("opened %d times", r.opened())
 	}
 }
 

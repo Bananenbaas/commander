@@ -26,7 +26,9 @@ var BaseCamp = []string{"Base Camp.exe", "BaseCamp.UI.exe", "BaseCamp.Service.ex
 // MIT, the name only).
 var StreamDeck = []string{"StreamDeck.exe"}
 
-var RGBFusion = []string{"RGBFusion.exe", "SelLed.exe", "SelLedV2.exe"}
+const RGBFusionApp = "RGBFusion.exe"
+
+var RGBFusion = []string{RGBFusionApp, "SelLed.exe", "SelLedV2.exe"}
 
 // commLen is the longest process name the Linux kernel keeps in comm.
 const commLen = 15

@@ -14,8 +14,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   Breathing. Commander sends nothing until you save. The motherboard forgets
   its colors when the power goes off, so Commander sends your settings
   again at every start, after sleep and when RGB Fusion closes.
-  While RGB Fusion runs, Commander leaves the lighting to it. Other
-  motherboards don't show in Commander yet.
+  While RGB Fusion's window is open, Commander leaves the lighting to it.
+  Other motherboards don't show in Commander yet.
 
 ### Fixed
 - Changing the configuration folder: a folder with only the settings of a
