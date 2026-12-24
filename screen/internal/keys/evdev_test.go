@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// event builds a 24-byte input_event of 64-bit Linux.
 func event(typ, code uint16, value int32) []byte {
 	b := make([]byte, evdevSize)
 	binary.LittleEndian.PutUint16(b[16:], typ)

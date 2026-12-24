@@ -29,7 +29,6 @@ const (
 	ridevRemove    = 0x00000001
 	ridevInputSink = 0x00000100
 
-	// hwndMessage is HWND_MESSAGE (-3): the window only receives messages.
 	hwndMessage = ^uintptr(2)
 
 	className = "kb7screen-keys"
@@ -84,7 +83,6 @@ type rawInputDevice struct {
 	target    uintptr
 }
 
-// rawInputHeader is RAWINPUTHEADER; the RAWKEYBOARD follows it directly.
 type rawInputHeader struct {
 	typ    uint32
 	size   uint32
@@ -101,11 +99,9 @@ type rawKeyboard struct {
 	extra    uint32
 }
 
-// listener is the state the window procedure works on. Only one Listen runs at
-// a time; a second call is refused.
 type listener struct {
 	out      chan Event
-	isKB7Dev map[uintptr]bool // device handle -> is the KB7
+	isKB7Dev map[uintptr]bool
 }
 
 var (
@@ -114,9 +110,6 @@ var (
 	wndProc  uintptr
 )
 
-// Listen reports the key presses of the KB7. Presses of other keyboards and
-// the keys this program sends itself are not reported. The channel is closed
-// when ctx ends; events are dropped when the reader falls behind.
 func Listen(ctx context.Context) (<-chan Event, error) {
 	l := &listener{out: make(chan Event, chanSize), isKB7Dev: map[uintptr]bool{}}
 	if !active.CompareAndSwap(nil, l) {
@@ -129,7 +122,7 @@ func Listen(ctx context.Context) (<-chan Event, error) {
 		err    error
 	}
 	ready := make(chan started, 1)
-	done := make(chan struct{}) // closed when the listener goroutine ends
+	done := make(chan struct{})
 	go func() {
 		defer panics.Log()
 		runtime.LockOSThread()
@@ -169,8 +162,6 @@ func Listen(ctx context.Context) (<-chan Event, error) {
 	return l.out, nil
 }
 
-// setup creates the message window and registers for keyboard input. The
-// returned function undoes both.
 func (l *listener) setup() (func(), error) {
 	inst, _, _ := procGetModuleHandle.Call(0)
 	name, _ := windows.UTF16PtrFromString(className)
@@ -209,7 +200,6 @@ func windowProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 	return r
 }
 
-// handle reads one WM_INPUT message and reports it when it is a key of the KB7.
 func (l *listener) handle(hRawInput uintptr) {
 	var size uint32
 	hdrSize := unsafe.Sizeof(rawInputHeader{})
@@ -217,13 +207,12 @@ func (l *listener) handle(hRawInput uintptr) {
 	if uintptr(size) < hdrSize+unsafe.Sizeof(rawKeyboard{}) {
 		return
 	}
-	buf := make([]uint64, (size+7)/8) // 8-byte aligned for the header
+	buf := make([]uint64, (size+7)/8)
 	r, _, _ := procGetRawInputData.Call(hRawInput, ridInput, uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&size)), hdrSize)
 	if int32(r) <= 0 {
 		return
 	}
 	hdr := (*rawInputHeader)(unsafe.Pointer(&buf[0]))
-	// hDevice 0 is input this program sent itself.
 	if hdr.typ != rimTypeKeyboard || hdr.device == 0 || !l.isKB7Handle(hdr.device) {
 		return
 	}
@@ -238,7 +227,6 @@ func (l *listener) handle(hRawInput uintptr) {
 	}
 }
 
-// isKB7Handle looks up, once per device handle, whether it is the KB7.
 func (l *listener) isKB7Handle(h uintptr) bool {
 	if v, ok := l.isKB7Dev[h]; ok {
 		return v

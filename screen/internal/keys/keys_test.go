@@ -27,11 +27,11 @@ func TestDecodeWindows(t *testing.T) {
 		down, ok    bool
 	}{
 		{0x11, 0, action.W, true, true},
-		{0x11, 1, action.W, false, true},    // RI_KEY_BREAK
-		{0x38, 2, action.RAlt, true, true},  // RI_KEY_E0
-		{0x38, 3, action.RAlt, false, true}, // E0 and break
-		{0x1D, 4, 0, false, false},          // RI_KEY_E1 (Pause prefix)
-		{0x00, 0, 0, false, false},          // unknown code
+		{0x11, 1, action.W, false, true},
+		{0x38, 2, action.RAlt, true, true},
+		{0x38, 3, action.RAlt, false, true},
+		{0x1D, 4, 0, false, false},
+		{0x00, 0, 0, false, false},
 	}
 	for _, c := range cases {
 		k, down, ok := decodeWindows(c.make, c.flags)

@@ -6,7 +6,6 @@ package keys
 
 import "context"
 
-// Listen is not available on this system.
 func Listen(ctx context.Context) (<-chan Event, error) {
 	return nil, ErrUnsupported
 }
