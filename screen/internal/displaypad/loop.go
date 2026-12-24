@@ -152,6 +152,7 @@ type loop struct {
 	down     [Keys]bool
 	held     map[int]action.Chord
 	confirm  *pending
+	due      *pending
 	switched <-chan struct{} // signalled when a switch by hand is made or ends
 	ownEnd   bool            // this loop's poll ended the switch by hand since switched was last read
 	gameWas  string          // the active game profile last told in the detailed log ("" for Desktop)
@@ -539,7 +540,7 @@ func (l *loop) drop() {
 // releaseHeld lets go of the keys of Hold buttons and forgets a press
 // waiting for its Confirm.
 func (l *loop) releaseHeld() {
-	l.confirm = nil
+	l.confirm, l.due = nil, nil
 	if len(l.held) == 0 {
 		return
 	}
@@ -951,6 +952,9 @@ func (l *loop) release(k int) {
 	if l.confirm != nil && l.confirm.key == k {
 		l.confirm = nil
 	}
+	if l.due != nil && l.due.key == k {
+		l.due = nil
+	}
 	if !l.locked {
 		if b := l.buttonAt(k); b != nil {
 			l.tell(b, k, false)
@@ -973,20 +977,26 @@ func (l *loop) confirmDue() (time.Duration, bool) {
 	if left > 0 {
 		return left, true
 	}
+	l.due = c
 	until := time.Now().Add(confirmRead)
 	for l.read(time.Millisecond) {
-		if l.confirm != c {
+		if l.due != c {
 			return l.confirmDue()
 		}
 		if !time.Now().Before(until) {
+			l.due = nil
+			if l.confirm != c {
+				return l.confirmDue()
+			}
 			l.confirm = nil
 			return 0, false
 		}
 	}
+	l.due = nil
 	if len(l.d.Locks) > 0 {
 		return 0, true
 	}
 	c.done = true
 	l.d.Steps.Tap(c.b.Action, where(c.key))
-	return 0, false
+	return l.confirmDue()
 }

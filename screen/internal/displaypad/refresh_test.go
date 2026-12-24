@@ -608,6 +608,41 @@ func TestReadFailsWhileAConfirmIsDue(t *testing.T) {
 	}
 }
 
+func TestAnotherPressThatWaitsKeepsTheConfirmThatIsDue(t *testing.T) {
+	for name, tt := range map[string]struct {
+		waiting [][]int
+		steps   []string
+	}{
+		"both stay down":                     {[][]int{{7, 3}}, []string{"7", "3"}},
+		"the first is let go after":          {[][]int{{7, 3}, {3}}, []string{"3"}},
+		"the first is let go before":         {[][]int{{}, {3}}, []string{"3"}},
+		"the first is let go and down again": {[][]int{{7, 3}, {3}, {7, 3}}, []string{"7"}},
+		"the second is let go":               {[][]int{{7, 3}, {7}}, []string{"7"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := confirmKeys(t, 200*time.Millisecond)
+			p.pad.press(7)
+			p.read(patience)
+			for _, keys := range tt.waiting {
+				p.pad.press(keys...)
+			}
+			for range 2 {
+				time.Sleep(220 * time.Millisecond)
+				p.confirmDue()
+				for p.read(time.Millisecond) {
+				}
+			}
+			var want []string
+			for _, k := range tt.steps {
+				want = append(want, "tap a.exe at DisplayPad position "+k)
+			}
+			if got := p.runner.list(); !reflect.DeepEqual(got, want) {
+				t.Errorf("steps %q, want %q", got, want)
+			}
+		})
+	}
+}
+
 type queuedReports struct {
 	Transport
 	taken int
