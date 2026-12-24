@@ -46,6 +46,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
+	"github.com/Bananenbaas/commander/screen/internal/keyboard"
 	"github.com/Bananenbaas/commander/screen/internal/keys"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/light"
@@ -235,6 +236,7 @@ const (
 	defaultPoll = 2 * time.Second
 	readTimeout = 100 * time.Millisecond // longest wait for one input event
 	stopTimeout = 5 * time.Second        // longest wait for a running action when stopping
+	confirmRead = 100 * time.Millisecond
 )
 
 // spot is a button's place: profile, page and position.
@@ -1158,7 +1160,7 @@ func (l *loop) read(ctx context.Context, timeout time.Duration) bool {
 	ev, err := l.kb.NextEvent(timeout)
 	if err != nil {
 		if errors.Is(err, device.ErrTimeout) {
-			return false
+			return errors.Is(err, keyboard.ErrSkipped)
 		}
 		l.logf("reading the keyboard: %v; opening it again", err)
 		l.drop(ctx)
@@ -1271,9 +1273,14 @@ func (l *loop) confirmDue(ctx context.Context) (time.Duration, bool) {
 	if left > 0 {
 		return left, true
 	}
+	until := l.now().Add(confirmRead)
 	for l.read(ctx, time.Millisecond) {
 		if l.confirm != c {
 			return l.confirmDue(ctx)
+		}
+		if !l.now().Before(until) {
+			l.confirm = nil
+			return 0, false
 		}
 	}
 	c.done = true

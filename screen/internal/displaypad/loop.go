@@ -110,6 +110,7 @@ const (
 	defaultRetry = 5 * time.Second
 	readWait     = 100 * time.Millisecond // longest wait for one key report
 	betweenKeys  = time.Millisecond
+	confirmRead  = 100 * time.Millisecond
 )
 
 // errNoAnswer is a command or image the DisplayPad did not answer in time.
@@ -972,9 +973,14 @@ func (l *loop) confirmDue() (time.Duration, bool) {
 	if left > 0 {
 		return left, true
 	}
-	for l.read(0) {
+	until := time.Now().Add(confirmRead)
+	for l.read(time.Millisecond) {
 		if l.confirm != c {
 			return l.confirmDue()
+		}
+		if !time.Now().Before(until) {
+			l.confirm = nil
+			return 0, false
 		}
 	}
 	if len(l.d.Locks) > 0 {

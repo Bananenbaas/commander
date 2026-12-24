@@ -607,3 +607,53 @@ func TestReadFailsWhileAConfirmIsDue(t *testing.T) {
 		t.Errorf("steps %q, open %v", got, p.t != nil)
 	}
 }
+
+type queuedReports struct {
+	Transport
+	taken int
+	flood time.Time
+}
+
+func (q *queuedReports) Read(timeout time.Duration) ([]byte, error) {
+	if time.Now().Before(q.flood) {
+		return command(0x99), nil
+	}
+	if q.taken >= 64 && timeout <= 0 {
+		return nil, ErrTimeout
+	}
+	q.taken++
+	return q.Transport.Read(timeout)
+}
+
+func TestConfirmWaitsForEveryReportThatWasWaiting(t *testing.T) {
+	for name, tt := range map[string]struct {
+		others  int
+		release bool
+		flood   time.Duration
+		steps   int
+	}{
+		"a release after hundreds of others": {others: 600, release: true},
+		"only hundreds of others":            {others: 600, steps: 1},
+		"others without an end":              {flood: 400 * time.Millisecond},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := confirmKeys(t, 20*time.Millisecond)
+			p.pad.press(7)
+			p.read(patience)
+			for range tt.others {
+				p.pad.in <- command(0x99)
+			}
+			if tt.release {
+				p.pad.press()
+			}
+			time.Sleep(40 * time.Millisecond)
+			p.t = &queuedReports{Transport: p.t, flood: time.Now().Add(tt.flood)}
+			p.confirmDue()
+			time.Sleep(time.Until(p.t.(*queuedReports).flood))
+			p.confirmDue()
+			if got := p.runner.list(); len(got) != tt.steps {
+				t.Errorf("steps %q, want %d", got, tt.steps)
+			}
+		})
+	}
+}

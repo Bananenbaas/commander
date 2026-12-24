@@ -326,7 +326,9 @@ path has not been replayed yet and must be tested before it is relied on.
 - A button with `confirm` only notes the time of the touch. The loop acts
   (action, state flip) once, when the touch has lasted that long, not on
   release; a release, a touch elsewhere, a profile change, a keyboard error or
-  Swarm II starting before then cancels it.
+  Swarm II starting before then cancels it. Right before it acts, the loop reads
+  every report that was waiting, for at most 100 ms; when reports still keep
+  coming then, it doesn't act. The DisplayPad's loop does the same.
 - A profile switch the keyboard does not confirm in time is assumed to have
   happened. Actions run one at a time in order, on a worker, so reading the
   keyboard does not wait for an action, except when held keys must be

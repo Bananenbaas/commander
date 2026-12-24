@@ -282,6 +282,36 @@ func TestNextEventSkipsUnparsed(t *testing.T) {
 	}
 }
 
+type slowInput struct {
+	*device.Fake
+	c    *clock
+	each time.Duration
+}
+
+func (s slowInput) ReadInput(d time.Duration) ([]byte, error) {
+	s.c.t = s.c.t.Add(s.each)
+	return s.Fake.ReadInput(d)
+}
+
+func TestNextEventTellsWhetherReportsWereSkipped(t *testing.T) {
+	unknown := []byte{0x03, 0x00, 0xfa, 0x01}
+	for name, tt := range map[string]struct {
+		reports int
+		skipped bool
+	}{"none": {0, false}, "some": {2, true}, "more than fit in the time": {20, true}} {
+		f := &device.Fake{}
+		for range tt.reports {
+			f.QueueInput(unknown)
+		}
+		kb, c := newTest(nil)
+		kb.d = slowInput{f, c, 100 * time.Microsecond}
+		_, err := kb.NextEvent(time.Millisecond)
+		if !errors.Is(err, device.ErrTimeout) || errors.Is(err, ErrSkipped) != tt.skipped || err.Error() != device.ErrTimeout.Error() {
+			t.Errorf("%s: got %v, skipped %v", name, err, errors.Is(err, ErrSkipped))
+		}
+	}
+}
+
 func TestNextEventDeviceError(t *testing.T) {
 	f := &device.Fake{}
 	f.FailAt(device.OpReadInput, 1, device.ErrDisconnected)

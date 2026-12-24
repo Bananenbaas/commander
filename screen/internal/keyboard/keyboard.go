@@ -34,7 +34,13 @@ var (
 	// ErrStreamSilent means the keyboard answered none of the six frames of
 	// a lighting set. The error that wraps it wraps device.ErrTimeout too.
 	ErrStreamSilent = errors.New("keyboard: no frame of the lighting set was answered")
+
+	ErrSkipped error = skipped{device.ErrTimeout}
 )
+
+type skipped struct{ error }
+
+func (s skipped) Unwrap() error { return s.error }
 
 const (
 	ackTimeout     = 5 * time.Second        // wait for the acknowledgement of one upload frame
@@ -80,12 +86,16 @@ func (k *KB) Close() error { return k.d.Close() }
 // timeout; other device errors are returned as they are.
 func (k *KB) NextEvent(timeout time.Duration) (any, error) {
 	deadline := k.now().Add(timeout)
+	late := device.ErrTimeout
 	for {
 		remaining := deadline.Sub(k.now())
 		if remaining <= 0 {
-			return nil, device.ErrTimeout
+			return nil, late
 		}
 		r, err := k.d.ReadInput(remaining)
+		if errors.Is(err, device.ErrTimeout) {
+			return nil, late
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -93,6 +103,7 @@ func (k *KB) NextEvent(timeout time.Duration) (any, error) {
 			k.note(ev)
 			return ev, nil
 		}
+		late = ErrSkipped
 	}
 }
 
