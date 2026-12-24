@@ -12,7 +12,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 )
 
-// The HID++ 2.0 features the test reads, by id.
 const (
 	featRoot     uint16 = 0x0000
 	featSet      uint16 = 0x0001
@@ -28,36 +27,12 @@ const (
 	featOnboard  uint16 = 0x8100
 )
 
-// onboardRead is the memory read of the onboard profiles (8100).
 const onboardRead = 5
 
-// readChunk is what one memory read returns.
 const readChunk = 16
 
-// allowlist is every request the test may send: the feature id and its
-// functions, all of them reads. ask refuses anything else before it is
-// sent, and allow_test.go pins the list. The function numbers:
-//
-//   - libratbag (src/hidpp20.c, MIT license): root 0 and 1, feature set 0
-//     and 1, 1000 function 0 (CMD_BATTERY_LEVEL_STATUS_GET_BATTERY_LEVEL_STATUS),
-//     1001 function 0, 1b04 functions 0 and 1
-//     (CMD_SPECIAL_KEYS_BUTTONS_GET_COUNT, _GET_INFO), 2201 functions 0, 1
-//     and 2 (CMD_ADJUSTABLE_DPI_GET_SENSOR_COUNT, _GET_SENSOR_DPI_LIST,
-//     _GET_SENSOR_DPI), 8060 functions 0 and 1
-//     (CMD_ADJUSTABLE_REPORT_RATE_GET_REPORT_RATE_LIST, _GET_REPORT_RATE),
-//     8070 functions 0 and 1 (CMD_COLOR_LED_EFFECTS_GET_INFO,
-//     _GET_ZONE_INFO), 8071 function 0 (CMD_RGB_EFFECTS_GET_INFO) and 8100
-//     functions 0, 2, 4 and 5;
-//   - Solaar (lib/logitech_receiver/hidpp20.py, GPL-2.0-or-later): 0005
-//     functions 0, 1 and 2 (name length, name part, device kind) and 1004
-//     function 1 (get_battery_unified).
-//
-// 1004 function 0, which the design names the capabilities, is left out:
-// neither source sends it, so that it only reads is not established.
-//
-// 8100 function 5 is further limited (check): only sector 0000, the
-// directory, and the sectors the directory lists, and never past the
-// sector size of the onboard description.
+// Source: src/hidpp20.c, libratbag (MIT)
+// Source: lib/logitech_receiver/hidpp20.py, Solaar (GPL-2.0-or-later), for 0005 and 1004
 var allowlist = map[uint16][]byte{
 	featRoot:     {0, 1},
 	featSet:      {0, 1},
@@ -73,27 +48,21 @@ var allowlist = map[uint16][]byte{
 	featOnboard:  {0, 2, 4, onboardRead},
 }
 
-// errRefused is a request outside the allowlist: it was not sent.
 var errRefused = errors.New("refused, not sent: not on the device test's list of reads")
 
-// errNoIndex is a request to a feature whose index was not looked up, or
-// that the device does not have.
 var errNoIndex = errors.New("feature index not known")
 
-// session reads one device (one device index on a transport) through the
-// allowlist, and writes one line per request to w: the raw answer or the
-// error, and the time it took.
 type session struct {
 	d     *hidpp.Device
 	w     io.Writer
 	clock func() time.Time
 
-	index map[uint16]byte // feature index by id, as root gave it; 0 missing
-	list  map[byte]uint16 // feature id by index, from the feature set
-	order []uint16        // the feature ids by index, index 1 first
-	size  int             // the onboard sector size; 0 while not known
-	allow map[uint16]bool // the sectors the directory lists
-	sum   []string        // summary lines
+	index map[uint16]byte
+	list  map[byte]uint16
+	order []uint16
+	size  int
+	allow map[uint16]bool
+	sum   []string
 	name  string
 }
 
@@ -105,7 +74,6 @@ func newSession(d *hidpp.Device, w io.Writer, clock func() time.Time) *session {
 	}
 }
 
-// check reports whether a request is on the allowlist; errRefused if not.
 func (s *session) check(id uint16, fn byte, params []byte) error {
 	fns, ok := allowlist[id]
 	if !ok || !slices.Contains(fns, fn) {
@@ -119,19 +87,16 @@ func (s *session) check(id uint16, fn byte, params []byte) error {
 		off := int(params[2])<<8 | int(params[3])
 		switch {
 		case s.size < readChunk:
-			return errRefused // the description was not read
+			return errRefused
 		case sector != 0 && !s.allow[sector]:
-			return errRefused // not the directory, and not listed in it
+			return errRefused
 		case off+readChunk > s.size:
-			return errRefused // past the sector
+			return errRefused
 		}
 	}
 	return nil
 }
 
-// ask sends one request to the feature with this id, after check, and
-// writes its line. A refused request is written as refused and never
-// reaches the transport.
 func (s *session) ask(id uint16, fn byte, params ...byte) ([]byte, error) {
 	p := "-"
 	if len(params) > 0 {
@@ -160,9 +125,6 @@ func (s *session) ask(id uint16, fn byte, params ...byte) ([]byte, error) {
 	return r, err
 }
 
-// lookup asks root for the index of a feature (root function 0) and keeps
-// it. When the feature set was read and lists another feature at that
-// index, the index is not used: a request would reach the wrong feature.
 func (s *session) lookup(id uint16) bool {
 	r, err := s.ask(featRoot, 0, byte(id>>8), byte(id))
 	if err != nil || r[0] == 0 {
@@ -176,7 +138,6 @@ func (s *session) lookup(id uint16) bool {
 	return true
 }
 
-// note adds a summary line.
 func (s *session) note(format string, a ...any) {
 	s.sum = append(s.sum, fmt.Sprintf(format, a...))
 }

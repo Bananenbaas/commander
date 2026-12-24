@@ -13,22 +13,16 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 )
 
-// logitechVendor is Logitech's USB vendor id.
 const logitechVendor = 0x046d
 
-// Device indexes: a device on its cable answers as ff; a receiver has its
-// devices at 1 to 6.
 const (
 	cableIndex     = 0xff
 	firstPairIndex = 1
 	lastPairIndex  = 6
 )
 
-// pingByte comes back in the answer to the protocol version request.
 const pingByte = 0xaa
 
-// Bounds on counts a device gives, so a strange answer cannot make the test
-// send thousands of requests.
 const (
 	maxFeatures = 64
 	maxControls = 32
@@ -39,10 +33,6 @@ const (
 	maxSector   = 4096
 )
 
-// readHIDPP reads what answers on a transport: first as a device on its
-// cable (index ff), else as a receiver, each of the indexes 1 to 6. It
-// writes the request lines to raw and returns the summary lines and the
-// name of each device that answered, "" for one that gave none.
 func readHIDPP(raw io.Writer, t hidpp.Transport, wait time.Duration, clock func() time.Time) (sum, names []string) {
 	try := func(ix byte) bool {
 		fmt.Fprintf(raw, "device index %02x\n", ix)
@@ -69,7 +59,6 @@ func readHIDPP(raw io.Writer, t hidpp.Transport, wait time.Duration, clock func(
 	return sum, names
 }
 
-// readAll reads every feature of the list the device has.
 func (s *session) readAll() {
 	s.readFeatureSet()
 	for _, f := range []struct {
@@ -88,7 +77,7 @@ func (s *session) readAll() {
 		{featOnboard, s.readOnboard},
 	} {
 		if s.list != nil && !slices.Contains(s.order, f.id) {
-			continue // not in the feature set: no need to ask root
+			continue
 		}
 		if s.lookup(f.id) {
 			f.read()
@@ -110,7 +99,7 @@ func (s *session) readFeatureSet() {
 	for i := 1; i <= n; i++ {
 		r, err := s.ask(featSet, 1, byte(i))
 		if err != nil {
-			return // an incomplete list is not used
+			return
 		}
 		id := uint16(r[0])<<8 | uint16(r[1])
 		list[byte(i)] = id
@@ -271,9 +260,7 @@ func (s *session) readLED() {
 	}
 }
 
-// readRGB reads the RGB effects info (8071 function 0) as libratbag asks
-// it: the device (ff ff 00), each zone (zone ff 00), each effect of a zone
-// (zone effect 00).
+// Source: src/hidpp20.c, libratbag (MIT)
 func (s *session) readRGB() {
 	r, err := s.ask(featRGB, 0, 0xff, 0xff, 0x00)
 	if err != nil {
@@ -354,8 +341,6 @@ func (s *session) readOnboard() {
 	}
 }
 
-// readSector reads a sector whole, 16 bytes at a time; the last read
-// starts at the size minus 16. The first error ends it.
 func (s *session) readSector(sector uint16) ([]byte, bool) {
 	data := make([]byte, s.size)
 	for off := 0; off < s.size; off += readChunk {
@@ -376,7 +361,6 @@ func (s *session) readSector(sector uint16) ([]byte, bool) {
 	return data, true
 }
 
-// printable keeps the printable ASCII of a name the device gave.
 func printable(b []byte) string {
 	return strings.Map(func(r rune) rune {
 		if r < 0x20 || r > 0x7e {
@@ -394,8 +378,7 @@ func joinInts(v []uint16) string {
 	return strings.Join(s, ", ")
 }
 
-// deviceKind names the answer of 0005 function 2 as Solaar does
-// (DEVICE_KIND in lib/logitech_receiver/hidpp20_constants.py).
+// Source: DEVICE_KIND in lib/logitech_receiver/hidpp20_constants.py, Solaar (GPL-2.0-or-later)
 func deviceKind(b byte) string {
 	kinds := []string{"keyboard", "remote control", "numpad", "mouse", "touchpad", "trackball", "presenter", "receiver"}
 	if int(b) < len(kinds) {
@@ -404,8 +387,7 @@ func deviceKind(b byte) string {
 	return fmt.Sprintf("kind %02x", b)
 }
 
-// batteryStatus names byte 2 of 1000 function 0 as libratbag does (enum
-// hidpp20_battery_status in src/hidpp20.h).
+// Source: enum hidpp20_battery_status in src/hidpp20.h, libratbag (MIT)
 func batteryStatus(b byte) string {
 	st := []string{"discharging", "recharging", "charging in final state", "charge complete",
 		"recharging below optimal speed", "invalid battery type", "thermal error", "other charging error"}
@@ -415,9 +397,7 @@ func batteryStatus(b byte) string {
 	return fmt.Sprintf("status %02x", b)
 }
 
-// featureName names a feature id as Solaar does (SupportedFeature in
-// lib/logitech_receiver/hidpp20_constants.py); "" for one not in this
-// table.
+// Source: SupportedFeature in lib/logitech_receiver/hidpp20_constants.py, Solaar (GPL-2.0-or-later)
 func featureName(id uint16) string {
 	return featureNames[id]
 }

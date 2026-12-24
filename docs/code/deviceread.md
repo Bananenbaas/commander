@@ -1,0 +1,31 @@
+# deviceread
+
+What each kind of device is sent, and what is never sent, is in
+[`../design/device-test.md`](../design/device-test.md).
+
+## Logitech
+
+- `allowlist` has no function 0 of feature `1004` (the capabilities): neither
+  libratbag nor Solaar sends it, so nothing shows that it only reads.
+
+## Razer
+
+- `razerProducts` lists a read only when OpenRazer makes the attribute that
+  sends it for that product, with the same transaction id. `Name` is OpenRazer's
+  `USB_DEVICE_ID_RAZER_` constant without that part. `Interface` is OpenRazer's
+  `report_index`.
+- Left out of `razerProducts`, because OpenRazer uses a command for it that is
+  not in `razerAllowlist`: the brightness of laptops (`0e 84`), the DPI of mice
+  that use `04 81`, and the brightness of a dock (`07 82`).
+- Also left out: charging for mice on AA batteries, where OpenRazer answers
+  without asking the device, and the Orochi 2011 and both DeathAdder 3.5G, from
+  which OpenRazer reads nothing that is in the list.
+- The Huntsman V3 Pro TKL has varstore `01` for its brightness. OpenRazer uses
+  the active profile and asks for it with `05 84`, which is not in the list. `01`
+  is what it uses when it doesn't know the profile.
+
+## Names
+
+- `knownNames`: the ids of the KB7, the DisplayPad, the receiver and the G703
+  were read from our own devices. The others come from reports of the device
+  test.

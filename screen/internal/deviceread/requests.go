@@ -79,10 +79,6 @@ func razerPart(w io.Writer, dev Device, a Access) Result {
 	return Result{Summary: sum, Asked: true}
 }
 
-// razerCollection is the collection a Razer product's reports go to: on
-// its interface (a device with one interface has no interface number in
-// its path, and counts as interface 0), with a feature report of 90 bytes
-// and report id 0, the one with the lowest collection number.
 func razerCollection(dev Device, iface int) (device.HIDCollection, bool) {
 	var found []device.HIDCollection
 	for _, c := range dev.Collections {

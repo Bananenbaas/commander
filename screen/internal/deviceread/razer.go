@@ -11,24 +11,11 @@ import (
 	"time"
 )
 
-// The Razer part of the device test. Razer has published no USB protocol;
-// what is sent here is the protocol as OpenRazer
-// (github.com/openrazer/openrazer, GPL-2.0-or-later) describes it, its
-// authors having taken it from USB captures of Razer's own software.
-// razer_products.go names the files and the commit it was read from.
-//
-// A request is a 90-byte feature report with report id 0 (driver/
-// razercommon.h, struct razer_report): status, transaction id, remaining
-// packets (two bytes, big endian), protocol type, data size, command class,
-// command id, 80 argument bytes, a CRC and a reserved byte. It is sent with
-// HidD_SetFeature to the collection of the product's interface, and after
-// the product's wait the answer, in the same layout, is read with
-// HidD_GetFeature (razer_get_usb_response).
+// Source: driver/razercommon.h, razercommon.c, razerchromacommon.c, razerkbd_driver.c and razermouse_driver.c,
+// OpenRazer (github.com/openrazer/openrazer, GPL-2.0-or-later), at the commit in razer_products.go
 
-// razerVendor is Razer's USB vendor id (USB_VENDOR_ID_RAZER).
 const razerVendor = 0x1532
 
-// The report: 90 bytes, sent and read with report id 0 in front.
 const (
 	razerReportLen = 90
 	razerBufLen    = razerReportLen + 1
@@ -36,18 +23,16 @@ const (
 	razerCRCAt     = 88
 )
 
-// Offsets in the report.
 const (
 	razerStatusAt    = 0
 	razerTxAt        = 1
-	razerRemainingAt = 2 // two bytes
+	razerRemainingAt = 2
 	razerSizeAt      = 5
 	razerClassAt     = 6
 	razerIDAt        = 7
 	razerArgsAt      = 8
 )
 
-// Status bytes of an answer (razercommon.h, Report Responses).
 const (
 	razerBusy         = 0x01
 	razerSuccess      = 0x02
@@ -56,14 +41,11 @@ const (
 	razerNotSupported = 0x05
 )
 
-// Tries per read and the time between them. OpenRazer tries five times,
-// 10 ms apart (razer_send_payload); three is enough for a test.
 const (
 	razerTries     = 3
 	razerRetryWait = 10 * time.Millisecond
 )
 
-// razerKind is the OpenRazer driver that lists a product.
 type razerKind int
 
 const (
@@ -78,54 +60,40 @@ func (k razerKind) String() string {
 	return "mouse"
 }
 
-// razerProduct is one row of razerProducts.
 type razerProduct struct {
-	Name      string // OpenRazer's USB_DEVICE_ID_RAZER_ constant, without that
+	Name      string
 	Kind      razerKind
-	Interface int // the USB interface the reports go to
-	WaitUS    int // microseconds between the request and the answer
+	Interface int
+	WaitUS    int
 	Reads     []razerRead
 }
 
-// wait is the product's wait between the request and the answer.
 func (p razerProduct) wait() time.Duration { return time.Duration(p.WaitUS) * time.Microsecond }
 
-// razerRead is one read: command class and id, the transaction id OpenRazer
-// uses for it on the product, the data size and the first two argument
-// bytes (varstore and LED id where the read has them); the other argument
-// bytes are 0.
 type razerRead struct {
 	Class, ID, Tx, Size, Arg0, Arg1 byte
 }
 
-// razerCmd is a command class and id.
 type razerCmd struct{ Class, ID byte }
 
-// razerSerial is the serial number read (razer_chroma_standard_get_serial):
-// never sent.
 var razerSerial = razerCmd{0x00, 0x82}
 
-// razerAllowlist is every command the test may send to a Razer device, all
-// of them reads (docs/design/device-test.md, Razer devices). check refuses
-// anything else before it is sent, and a test pins the list. Every id has
-// bit 7 set: in OpenRazer a command with bit 7 clear changes something.
 var razerAllowlist = []razerCmd{
-	{0x00, 0x81}, // firmware version
-	{0x00, 0x84}, // device mode
-	{0x00, 0x86}, // keyboard layout
-	{0x00, 0x85}, // polling rate
-	{0x00, 0xc0}, // polling rate, newer
-	{0x04, 0x85}, // DPI
-	{0x04, 0x86}, // DPI stages
-	{0x07, 0x80}, // battery
-	{0x07, 0x84}, // charging
-	{0x07, 0x83}, // idle time
-	{0x07, 0x81}, // low battery threshold
-	{0x03, 0x83}, // LED brightness
-	{0x0f, 0x84}, // matrix brightness
+	{0x00, 0x81},
+	{0x00, 0x84},
+	{0x00, 0x86},
+	{0x00, 0x85},
+	{0x00, 0xc0},
+	{0x04, 0x85},
+	{0x04, 0x86},
+	{0x07, 0x80},
+	{0x07, 0x84},
+	{0x07, 0x83},
+	{0x07, 0x81},
+	{0x03, 0x83},
+	{0x0f, 0x84},
 }
 
-// razerReport builds the 90-byte report of a read, CRC included.
 func razerReport(r razerRead) []byte {
 	b := make([]byte, razerReportLen)
 	b[razerTxAt] = r.Tx
@@ -138,7 +106,6 @@ func razerReport(r razerRead) []byte {
 	return b
 }
 
-// razerCRC is the XOR of bytes 2 to 87 of a report (razer_calculate_crc).
 func razerCRC(b []byte) byte {
 	var crc byte
 	for _, x := range b[2:razerCRCAt] {
@@ -147,22 +114,16 @@ func razerCRC(b []byte) byte {
 	return crc
 }
 
-// FeatureTransport is a HID collection opened for feature reports; on
-// Windows a *device.Feature. buf[0] is the report id.
 type FeatureTransport interface {
 	SetFeature(buf []byte) error
 	GetFeature(buf []byte) error
 	Close() error
 }
 
-// errNotSupported is an answer with status 05.
 var errNotSupported = errors.New("not supported")
 
-// errNoValidAnswer is a read that got no answer it could accept.
 var errNoValidAnswer = errors.New("no valid answer")
 
-// razerSession reads one Razer product through its own list of reads and
-// the allowlist, and writes one line per try to w.
 type razerSession struct {
 	t     FeatureTransport
 	p     razerProduct
@@ -172,10 +133,6 @@ type razerSession struct {
 	sum   []string
 }
 
-// check reports whether a read may be sent; errRefused if not. The serial
-// number is refused by name, a command with bit 7 of its id clear because
-// it is one, anything outside the allowlist and anything outside the
-// product's own list because they are.
 func (s *razerSession) check(r razerRead) error {
 	cmd := razerCmd{r.Class, r.ID}
 	switch {
@@ -193,12 +150,6 @@ func (s *razerSession) check(r razerRead) error {
 	return nil
 }
 
-// ask sends one read after check, up to razerTries times: the request,
-// the product's wait, the answer. An answer is taken when its status is
-// success, or busy (OpenRazer counts that as success), and its class, id
-// and remaining packets are those of the request. Status 05 (not
-// supported) ends the read without another try. A refused read is written
-// as refused and never reaches the transport.
 func (s *razerSession) ask(r razerRead) ([]byte, error) {
 	line := fmt.Sprintf("class %02x id %02x args %02x %02x interface %d transaction %02x",
 		r.Class, r.ID, r.Arg0, r.Arg1, s.p.Interface, r.Tx)
@@ -240,8 +191,6 @@ func (s *razerSession) ask(r razerRead) ([]byte, error) {
 	return nil, errNoValidAnswer
 }
 
-// exchange sends the request and reads the answer after the product's
-// wait.
 func (s *razerSession) exchange(req []byte) ([]byte, error) {
 	out := make([]byte, razerBufLen)
 	copy(out[1:], req)
@@ -256,7 +205,6 @@ func (s *razerSession) exchange(req []byte) ([]byte, error) {
 	return in[1:], nil
 }
 
-// razerStatusName names a status byte that is not success.
 func razerStatusName(b byte) string {
 	switch b {
 	case razerFailure:
@@ -269,9 +217,6 @@ func razerStatusName(b byte) string {
 	return fmt.Sprintf("status %02x", b)
 }
 
-// readRazer sends the product's reads in order and returns the summary
-// lines, and whether the device answered at all: one read taken, or
-// answered as not supported.
 func readRazer(raw io.Writer, t FeatureTransport, p razerProduct, sleep func(time.Duration), clock func() time.Time) (sum []string, answered bool) {
 	s := &razerSession{t: t, p: p, w: raw, sleep: sleep, clock: clock}
 	for _, r := range p.Reads {
@@ -294,7 +239,6 @@ func (s *razerSession) note(format string, a ...any) {
 	s.sum = append(s.sum, "  "+fmt.Sprintf(format, a...))
 }
 
-// razerReadName names a read for the summary.
 func razerReadName(r razerRead) string {
 	switch (razerCmd{r.Class, r.ID}) {
 	case razerCmd{0x00, 0x81}:
@@ -323,7 +267,6 @@ func razerReadName(r razerRead) string {
 	return fmt.Sprintf("class %02x id %02x", r.Class, r.ID)
 }
 
-// razerLEDName names an LED id as razercommon.h does.
 func razerLEDName(id byte) string {
 	names := map[byte]string{
 		0x00: "matrix", 0x01: "scroll wheel", 0x04: "logo", 0x05: "backlight",
@@ -335,8 +278,6 @@ func razerLEDName(id byte) string {
 	return "LED"
 }
 
-// razerMeaning is the summary line of a taken answer, read as OpenRazer
-// reads it (the razer_attr_read_* function of the attribute).
 func razerMeaning(r razerRead, ans []byte) string {
 	a := ans[razerArgsAt : razerArgsAt+razerArgsLen]
 	name := razerReadName(r)
@@ -381,13 +322,8 @@ func razerRate(code byte, hz map[byte]int) string {
 	return fmt.Sprintf("code %02x", code)
 }
 
-// razerPercent scales 0 to 255 to 0 to 100, rounded.
 func razerPercent(v byte) int { return (int(v)*100 + 127) / 255 }
 
-// razerStages reads the DPI stages answer as OpenRazer does
-// (razer_attr_read_dpi_stages): the active stage, the number of stages,
-// then per stage 7 bytes from argument 3: its number, DPI x, DPI y (two
-// bytes each) and two reserved. A stage past the data size is not read.
 func razerStages(name string, a []byte, size int) string {
 	size = min(size, razerArgsLen)
 	var st []string

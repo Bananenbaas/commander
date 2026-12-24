@@ -14,23 +14,21 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
-// designRazer is the list of reads in docs/design/device-test.md (Razer
-// devices), with the data size OpenRazer gives each in razerchromacommon.c
-// and razerkbd_driver.c.
+// Source: the data sizes in driver/razerchromacommon.c and driver/razerkbd_driver.c, OpenRazer (GPL-2.0-or-later)
 var designRazer = map[razerCmd]byte{
-	{0x00, 0x81}: 0x02, // firmware version
-	{0x00, 0x84}: 0x02, // device mode
-	{0x00, 0x86}: 0x02, // keyboard layout
-	{0x00, 0x85}: 0x01, // polling rate
-	{0x00, 0xc0}: 0x01, // polling rate, newer
-	{0x04, 0x85}: 0x07, // DPI
-	{0x04, 0x86}: 0x26, // DPI stages
-	{0x07, 0x80}: 0x02, // battery
-	{0x07, 0x84}: 0x02, // charging
-	{0x07, 0x83}: 0x02, // idle time
-	{0x07, 0x81}: 0x01, // low battery threshold
-	{0x03, 0x83}: 0x03, // LED brightness
-	{0x0f, 0x84}: 0x03, // matrix brightness
+	{0x00, 0x81}: 0x02,
+	{0x00, 0x84}: 0x02,
+	{0x00, 0x86}: 0x02,
+	{0x00, 0x85}: 0x01,
+	{0x00, 0xc0}: 0x01,
+	{0x04, 0x85}: 0x07,
+	{0x04, 0x86}: 0x26,
+	{0x07, 0x80}: 0x02,
+	{0x07, 0x84}: 0x02,
+	{0x07, 0x83}: 0x02,
+	{0x07, 0x81}: 0x01,
+	{0x03, 0x83}: 0x03,
+	{0x0f, 0x84}: 0x03,
 }
 
 func TestRazerAllowlistIsTheDesignList(t *testing.T) {
@@ -50,8 +48,6 @@ func TestRazerAllowlistIsTheDesignList(t *testing.T) {
 	}
 }
 
-// TestRazerTable checks every row of the table against the design and the
-// values OpenRazer uses, and pins a few rows read from its source.
 func TestRazerTable(t *testing.T) {
 	var kb, mice int
 	for pid, p := range razerProducts {
@@ -89,7 +85,7 @@ func TestRazerTable(t *testing.T) {
 		t.Errorf("%d keyboards and %d mice, want 126 and 118", kb, mice)
 	}
 
-	// Rows read from OpenRazer by hand.
+	// Source: driver/razermouse_driver.c and driver/razerkbd_driver.c, OpenRazer (GPL-2.0-or-later)
 	for pid, want := range map[uint16]razerProduct{
 		0x025c: {"BLACKWIDOW_V3_PRO_WIRELESS", razerKeyboard, 2, 4900, []razerRead{
 			{0x00, 0x81, 0xff, 0x02, 0, 0}, {0x00, 0x84, 0xff, 0x02, 0, 0}, {0x00, 0x86, 0xff, 0x02, 0, 0},
@@ -113,17 +109,16 @@ func TestRazerTable(t *testing.T) {
 		}
 	}
 	for pid, want := range map[uint16]struct{ iface, wait int }{
-		0x0099: {3, 600},    // Basilisk V3
-		0x0062: {0, 400000}, // Atheris receiver
-		0x00c1: {0, 59900},  // Viper V3 Pro wireless
-		0x0088: {0, 31000},  // Basilisk Ultimate receiver
-		0x0271: {3, 4900},   // BlackWidow V3 Mini HyperSpeed wireless
+		0x0099: {3, 600},
+		0x0062: {0, 400000},
+		0x00c1: {0, 59900},
+		0x0088: {0, 31000},
+		0x0271: {3, 4900},
 	} {
 		if p := razerProducts[pid]; p.Interface != want.iface || p.WaitUS != want.wait {
 			t.Errorf("%04x: interface %d, wait %d, want %d, %d", pid, p.Interface, p.WaitUS, want.iface, want.wait)
 		}
 	}
-	// Not in the table: OpenRazer reads none of the list from them.
 	for _, pid := range []uint16{0x0013, 0x0016, 0x0029} {
 		if _, ok := razerProducts[pid]; ok {
 			t.Errorf("%04x is in the table", pid)
@@ -131,10 +126,7 @@ func TestRazerTable(t *testing.T) {
 	}
 }
 
-// TestRazerCRC checks the report and its CRC against hand-computed bytes.
-// The brightness read is the example request in OpenRazer's
-// razerchromacommon.c (razer_chroma_extended_matrix_get_brightness: "00 3f
-// 0000 00 03 0f 84 0104"), which gives no CRC: 03^0f^84^01^04 = 8d.
+// Source: the example request in driver/razerchromacommon.c, OpenRazer (GPL-2.0-or-later)
 func TestRazerCRC(t *testing.T) {
 	for _, c := range []struct {
 		r    razerRead
@@ -158,13 +150,10 @@ func TestRazerCRC(t *testing.T) {
 	}
 }
 
-// fakeRazer is a Razer device's collection that records every feature
-// report written and every step in order: "set", "get", and through
-// sleep the waits.
 type fakeRazer struct {
 	log    []string
 	sets   [][]byte
-	answer func(req []byte) []byte // the answer to a request; nil: no answer
+	answer func(req []byte) []byte
 	next   []byte
 	closed bool
 }
@@ -192,8 +181,6 @@ func (f *fakeRazer) Close() error { f.closed = true; return nil }
 
 func (f *fakeRazer) sleep(d time.Duration) { f.log = append(f.log, "sleep "+d.String()) }
 
-// answers answers each read with status 02 and these arguments; a read
-// not in the map gets status 05.
 func answers(args map[razerCmd][]byte) func(req []byte) []byte {
 	return func(req []byte) []byte {
 		a := slices.Clone(req)
@@ -237,9 +224,6 @@ const (
 	razerMousePath    = `\\?\hid#vid_1532&pid_007d&mi_00&col01#9&RAZERSERIAL77&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}`
 )
 
-// razerKeyboardCollections is a BlackWidow V3 Pro wireless as Windows
-// could list it: the 90-byte feature report on interfaces 2 (two
-// collections) and 3; the reads go to interface 2, collection 1.
 func razerKeyboardCollections() []device.HIDCollection {
 	c := func(iface, number, featureLen int) device.HIDCollection {
 		return device.HIDCollection{
@@ -274,9 +258,6 @@ func runRazer(t *testing.T, cs []device.HIDCollection, f *fakeRazer) (out, repor
 	return out, report, opened
 }
 
-// checkSent checks every feature report written: 91 bytes with report id
-// 0, a read of the design's list and of the product's own list, its CRC,
-// and the order of set, wait, get.
 func checkSent(t *testing.T, f *fakeRazer, p razerProduct) {
 	t.Helper()
 	if len(f.sets) == 0 {
@@ -396,7 +377,6 @@ func checkNoRazerSerial(t *testing.T, s string) {
 	}
 }
 
-// razerSessionFor is a session on a fake that answers every read.
 func razerSessionFor(p razerProduct) (*razerSession, *fakeRazer) {
 	f := &fakeRazer{answer: answers(keyboardArgs)}
 	return &razerSession{t: f, p: p, w: &bytes.Buffer{}, sleep: f.sleep, clock: fixedClock}, f
@@ -408,7 +388,6 @@ func TestRazerRefusesWritesAndSerial(t *testing.T) {
 	effect := razerRead{0x03, 0x0a, 0xff, 0x01, 0x00, 0}
 	dpiSet := razerRead{0x04, 0x05, 0x1f, 0x07, 0x01, 0x03}
 	pollSet := razerRead{0x00, 0x05, 0xff, 0x01, 0x01, 0}
-	// A product whose list holds them: the allowlist alone refuses them.
 	p := razerProducts[0x025c]
 	p.Reads = append(slices.Clone(p.Reads), serial, modeSet, effect, dpiSet, pollSet)
 	for _, c := range []struct {
@@ -438,7 +417,6 @@ func TestRazerRefusesWritesAndSerial(t *testing.T) {
 		})
 	}
 
-	// The control: a read of the product's list reaches the device.
 	s, f := razerSessionFor(p)
 	if _, err := s.ask(razerRead{0x00, 0x81, 0xff, 0x02, 0, 0}); err != nil {
 		t.Errorf("the allowed read: %v", err)
@@ -456,15 +434,15 @@ func TestRazerAnswers(t *testing.T) {
 		tries[cmd]++
 		a := answers(keyboardArgs)(req)
 		switch cmd {
-		case razerCmd{0x00, 0x81}: // busy counts as success
+		case razerCmd{0x00, 0x81}:
 			a[razerStatusAt] = razerBusy
-		case razerCmd{0x00, 0x84}: // the first answer is another command's
+		case razerCmd{0x00, 0x84}:
 			if tries[cmd] == 1 {
 				a[razerIDAt] = 0x81
 			}
-		case razerCmd{0x00, 0x86}: // failed, three times
+		case razerCmd{0x00, 0x86}:
 			a[razerStatusAt] = razerFailure
-		case razerCmd{0x07, 0x80}: // not supported: no second try
+		case razerCmd{0x07, 0x80}:
 			a[razerStatusAt] = razerNotSupported
 		}
 		return a
@@ -496,7 +474,6 @@ func TestRazerAnswers(t *testing.T) {
 			t.Errorf("report lacks %q", want)
 		}
 	}
-	// 10 ms between tries, the product's wait between request and answer.
 	wait := "sleep " + p.wait().String()
 	if want := []string{"set", wait, "get", "sleep 10ms", "set", wait, "get"}; !slices.Equal(f.log[3:10], want) {
 		t.Errorf("steps of the device mode read %q, want %q", f.log[3:10], want)
