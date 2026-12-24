@@ -6,6 +6,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0-beta.3] - 2026-12-25
+
 ### Highlights
 - Commander can now also set the lighting of a motherboard, the Gigabyte X570 AORUS MASTER, so you no longer need RGB Fusion for it. Other motherboards don't work with Commander yet.
 - Commander now tells you when it doesn't support your device's firmware yet, and suggests checking for a Commander update. Before, it said the device wasn't connected.
