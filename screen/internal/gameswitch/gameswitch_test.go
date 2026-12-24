@@ -19,10 +19,6 @@ func signalled(ch <-chan struct{}) bool {
 	}
 }
 
-// TestSwitchHoldsUntilAGameStartsOrEnds: a switch by hand stays through
-// polls that see nothing change, also from a second loop, and ends at the
-// first game seen to start or end; a program seen for the first time ends
-// nothing.
 func TestSwitchHoldsUntilAGameStartsOrEnds(t *testing.T) {
 	s := New(LeadNone)
 	ch, stop := s.Watch()
@@ -33,8 +29,6 @@ func TestSwitchHoldsUntilAGameStartsOrEnds(t *testing.T) {
 	if !signalled(ch) {
 		t.Fatal("a switch was not signalled")
 	}
-	// Another loop with the names in other letters, and a game seen for the
-	// first time: nothing ends.
 	if s.Seen([]string{"SC.exe", "Elite.exe"}, map[string]bool{"SC.exe": true, "Elite.exe": true}) {
 		t.Fatal("a poll that saw no game start or end ended the switch")
 	}
@@ -44,7 +38,6 @@ func TestSwitchHoldsUntilAGameStartsOrEnds(t *testing.T) {
 	if signalled(ch) {
 		t.Fatal("signalled without a change")
 	}
-	// A game ends.
 	if !s.Seen(programs, map[string]bool{}) {
 		t.Fatal("a game that ended did not end the switch")
 	}
@@ -54,16 +47,13 @@ func TestSwitchHoldsUntilAGameStartsOrEnds(t *testing.T) {
 	if !signalled(ch) {
 		t.Fatal("the end was not signalled")
 	}
-	// The other loop sees the same end later: nothing more happens.
 	if s.Seen([]string{"sc.exe"}, map[string]bool{}) || signalled(ch) {
 		t.Fatal("the end counted twice")
 	}
-	// A game that starts ends a later switch.
 	s.Set(Pick{Desktop: true, By: ByKB7})
 	if !s.Seen(programs, map[string]bool{"dayz.exe": true}) {
 		t.Fatal("a game that started did not end the switch")
 	}
-	// Another switch replaces one.
 	s.Set(Pick{Name: "A", By: ByButton})
 	s.Set(Pick{Name: "B", By: ByKB7})
 	if p, _ := s.Get(); p != (Pick{Name: "B", By: ByKB7}) {
@@ -99,7 +89,6 @@ func TestLead(t *testing.T) {
 	}
 }
 
-// TestNilSwitch: without a Switch only games switch the game profile.
 func TestNilSwitch(t *testing.T) {
 	var s *Switch
 	s.Set(Pick{Name: "DayZ"})
@@ -132,7 +121,7 @@ func TestFind(t *testing.T) {
 	for _, c := range []struct {
 		p       Pick
 		desktop *layout.Game
-		want    string // "" for Desktop
+		want    string
 		ok      bool
 	}{
 		{Pick{Desktop: true}, nil, "", true},
@@ -154,8 +143,6 @@ func TestFind(t *testing.T) {
 	}
 }
 
-// TestUsingKB7: the game profile listed first in the sidebar that uses a
-// KB7 profile: Desktop, then the games in their order.
 func TestUsingKB7(t *testing.T) {
 	cfg := &layout.Config{
 		Profiles: []layout.Profile{{Number: 0}, {Number: 1}, {Number: 2}},

@@ -8,9 +8,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
-// TestWhy: the reason names who switched by hand, the game whose program
-// started last, or that none runs, and a game whose program ended; never a
-// program's name.
 func TestWhy(t *testing.T) {
 	games := []layout.Game{{Name: "Star Citizen", Program: "StarCitizen.exe"}, {Name: "DayZ", Program: "DayZ_x64.exe"}}
 	s := New(LeadNone)
