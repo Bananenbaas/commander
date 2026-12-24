@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-package main
+package streamdeck
 
 import (
 	"bytes"
@@ -65,10 +65,10 @@ var (
 // drawKey draws a key's picture as the tester should see it: 96 by 96
 // pixels of the field color with the number in white in the middle.
 func drawKey(field color.RGBA, number string) *image.RGBA {
-	img := image.NewRGBA(image.Rect(0, 0, keySize, keySize))
+	img := image.NewRGBA(image.Rect(0, 0, KeySize, KeySize))
 	draw.Draw(img, img.Bounds(), image.NewUniform(field), image.Point{}, draw.Src)
 	width := len(number)*digitW + (len(number)-1)*digitGap
-	x0, y0 := (keySize-width)/2, (keySize-digitH)/2
+	x0, y0 := (KeySize-width)/2, (KeySize-digitH)/2
 	for i, d := range number {
 		left := x0 + i*(digitW+digitGap)
 		for row, line := range digits[d] {
@@ -107,9 +107,9 @@ func keyPicture(field color.RGBA, number string) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-// keyPictures are the two pictures of the test: red with 1 for the
+// KeyPictures are the two pictures of the test: red with 1 for the
 // top-left key, green with 32 for the bottom-right key.
-func keyPictures() (one, thirtyTwo []byte, err error) {
+func KeyPictures() (one, thirtyTwo []byte, err error) {
 	if one, err = keyPicture(fieldRed, "1"); err != nil {
 		return nil, nil, err
 	}

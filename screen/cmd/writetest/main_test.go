@@ -17,6 +17,7 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
+	"github.com/Bananenbaas/commander/screen/internal/streamdeck"
 	"github.com/Bananenbaas/commander/screen/internal/testtool"
 )
 
@@ -267,7 +268,7 @@ func TestHappyPath(t *testing.T) {
 	if code != 0 {
 		t.Errorf("exit code %d", code)
 	}
-	one, thirtyTwo, err := keyPictures()
+	one, thirtyTwo, err := streamdeck.KeyPictures()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -547,9 +548,9 @@ func TestStopAtEachPrompt(t *testing.T) {
 		low, full := -1, -1
 		for n, s := range r.deck.sets {
 			switch hex.EncodeToString(s) {
-			case hex.EncodeToString(brightnessReport(brightnessLow)):
+			case hex.EncodeToString(streamdeck.BrightnessReport(streamdeck.BrightnessLow)):
 				low = n
-			case hex.EncodeToString(brightnessReport(brightnessFull)):
+			case hex.EncodeToString(streamdeck.BrightnessReport(streamdeck.BrightnessFull)):
 				full = n
 			}
 		}
@@ -737,7 +738,7 @@ func TestFailedWrite(t *testing.T) {
 
 	// The second output report of step 4 fails: the upload stops there.
 	r = newRig(t)
-	one, _, _ := keyPictures()
+	one, _, _ := streamdeck.KeyPictures()
 	if len(wantHeaders(0, len(one))) < 2 {
 		t.Fatal("the picture fits one chunk: this case needs two")
 	}
@@ -908,13 +909,13 @@ func TestParseKey(t *testing.T) {
 	for in, want := range map[string][2]int{
 		"1 1": {1, 1}, "4 8": {4, 8}, " 2,5 ": {2, 5}, "3  7": {3, 7},
 	} {
-		if row, column, ok := parseKey(in); !ok || row != want[0] || column != want[1] {
-			t.Errorf("parseKey(%q) = %d, %d, %v", in, row, column, ok)
+		if row, column, ok := streamdeck.ParseKey(in); !ok || row != want[0] || column != want[1] {
+			t.Errorf("streamdeck.ParseKey(%q) = %d, %d, %v", in, row, column, ok)
 		}
 	}
 	for _, in := range []string{"", "1", "1 2 3", "0 1", "5 1", "1 0", "1 9", "a b", "01 1", "+1 1", "1.0 1", "-1 2"} {
-		if _, _, ok := parseKey(in); ok {
-			t.Errorf("parseKey(%q) is taken", in)
+		if _, _, ok := streamdeck.ParseKey(in); ok {
+			t.Errorf("streamdeck.ParseKey(%q) is taken", in)
 		}
 	}
 }

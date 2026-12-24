@@ -187,7 +187,7 @@ func run(in io.Reader, out io.Writer, sys system) int {
 		return 1
 	}
 	var err error
-	if t.one, t.thirtyTwo, err = keyPictures(); err != nil {
+	if t.one, t.thirtyTwo, err = streamdeck.KeyPictures(); err != nil {
 		t.say(err.Error())
 		t.end()
 		return 1
@@ -303,8 +303,8 @@ func (t *test) connect(mine []device.HIDCollection) string {
 	t.note("Collection: usage page %04x usage %04x, input %d, output %d, feature %d bytes; feature reports % x, output reports % x, input reports % x",
 		c.UsagePage, c.Usage, c.InputLen, c.OutputLen, c.FeatureLen,
 		offered, c.ReportIDs(device.OutputReport), c.ReportIDs(device.InputReport))
-	if c.OutputLen != outputLen || c.InputLen < keyReportLen {
-		t.note("The documentation gives output reports of %d bytes and a key press report of at least %d bytes: nothing sent.", outputLen, keyReportLen)
+	if c.OutputLen != streamdeck.OutputLen || c.InputLen < streamdeck.KeyReportLen {
+		t.note("The documentation gives output reports of %d bytes and a key press report of at least %d bytes: nothing sent.", streamdeck.OutputLen, streamdeck.KeyReportLen)
 		return textUnexpected
 	}
 
@@ -330,8 +330,8 @@ func (t *test) connect(mine []device.HIDCollection) string {
 	}
 	if info, ok := answers[streamdeck.UnitInfo]; ok {
 		rows, columns, width, height := streamdeck.Layout(info)
-		if rows != keyRows || columns != keyColumns || width != keySize || height != keySize {
-			t.note("The documentation gives %d rows, %d columns and keys of %d x %d pixels: the test stops, nothing was changed.", keyRows, keyColumns, keySize, keySize)
+		if rows != streamdeck.KeyRows || columns != streamdeck.KeyColumns || width != streamdeck.KeySize || height != streamdeck.KeySize {
+			t.note("The documentation gives %d rows, %d columns and keys of %d x %d pixels: the test stops, nothing was changed.", streamdeck.KeyRows, streamdeck.KeyColumns, streamdeck.KeySize, streamdeck.KeySize)
 			return textUnexpected
 		}
 	}
@@ -364,7 +364,7 @@ func (t *test) step1() error {
 	if err := t.d.Flush(); err != nil {
 		t.note("The queued input reports could not be dropped: %v", err)
 	}
-	t.note("Nothing is sent. Input reports are read for at most %d seconds; of each the header and the %d key bytes are shown.", int(keyWait/time.Second), keyCount)
+	t.note("Nothing is sent. Input reports are read for at most %d seconds; of each the header and the %d key bytes are shown.", int(keyWait/time.Second), streamdeck.KeyCount)
 	t.say(textPressKey)
 	keys, err := t.s.listen(keyWait)
 	if err != nil {
@@ -376,15 +376,15 @@ func (t *test) step1() error {
 		return nil
 	}
 	for _, k := range keys {
-		t.note("Seen: key %d (key index %d: row %d, column %d).", k+1, k, k/keyColumns+1, k%keyColumns+1)
+		t.note("Seen: key %d (key index %d: row %d, column %d).", k+1, k, k/streamdeck.KeyColumns+1, k%streamdeck.KeyColumns+1)
 	}
 	t.say(fmt.Sprintf(textSeen, keys[0]+1))
 	return nil
 }
 
 func (t *test) step2() error {
-	t.note("Set Backlight Brightness, %d %%", brightnessLow)
-	if err := t.s.set(brightnessReport(brightnessLow)); err != nil {
+	t.note("Set Backlight Brightness, %d %%", streamdeck.BrightnessLow)
+	if err := t.s.set(streamdeck.BrightnessReport(streamdeck.BrightnessLow)); err != nil {
 		return err
 	}
 	t.dim = true
@@ -392,8 +392,8 @@ func (t *test) step2() error {
 }
 
 func (t *test) step3() error {
-	t.note("Set Backlight Brightness, %d %%", brightnessFull)
-	if err := t.s.set(brightnessReport(brightnessFull)); err != nil {
+	t.note("Set Backlight Brightness, %d %%", streamdeck.BrightnessFull)
+	if err := t.s.set(streamdeck.BrightnessReport(streamdeck.BrightnessFull)); err != nil {
 		return err
 	}
 	t.dim = false
@@ -401,19 +401,19 @@ func (t *test) step3() error {
 }
 
 func (t *test) step4() error {
-	return t.pictureStep(keyTopLeft, t.one, "red with a white 1")
+	return t.pictureStep(streamdeck.KeyTopLeft, t.one, "red with a white 1")
 }
 
 func (t *test) step5() error {
-	return t.pictureStep(keyBottomRight, t.thirtyTwo, "green with a white 32")
+	return t.pictureStep(streamdeck.KeyBottomRight, t.thirtyTwo, "green with a white 32")
 }
 
 // pictureStep uploads one picture to one key and asks which key shows it
 // and whether it is upright.
 func (t *test) pictureStep(key byte, picture []byte, what string) error {
-	chunks := len(keyImageReports(key, picture))
-	t.note("Update Key Image, key index %d (by the documentation row %d, column %d, counted from the top left)", key, int(key)/keyColumns+1, int(key)%keyColumns+1)
-	t.note("The picture: %s, %d x %d pixels, a JPEG of %d bytes, turned 180 degrees before sending as the Stream Deck XL page asks, in %d output reports (chunks).", what, keySize, keySize, len(picture), chunks)
+	chunks := len(streamdeck.KeyImageReports(key, picture))
+	t.note("Update Key Image, key index %d (by the documentation row %d, column %d, counted from the top left)", key, int(key)/streamdeck.KeyColumns+1, int(key)%streamdeck.KeyColumns+1)
+	t.note("The picture: %s, %d x %d pixels, a JPEG of %d bytes, turned 180 degrees before sending as the Stream Deck XL page asks, in %d output reports (chunks).", what, streamdeck.KeySize, streamdeck.KeySize, len(picture), chunks)
 	if err := t.s.upload(key, picture); err != nil {
 		return err
 	}
@@ -433,7 +433,7 @@ func (t *test) step6() error {
 // logo sends the logo command, the reset of the test.
 func (t *test) logo() error {
 	t.resetTried = true
-	if err := t.s.set(logoReport()); err != nil {
+	if err := t.s.set(streamdeck.LogoReport()); err != nil {
 		return err
 	}
 	t.needReset = false
@@ -472,8 +472,8 @@ func (t *test) abort(cause error) {
 			// Between the two brightness steps the brightness goes back
 			// to full first: the logo command does not set it.
 			if t.dim {
-				t.note("Set Backlight Brightness, %d %%", brightnessFull)
-				if err := t.s.set(brightnessReport(brightnessFull)); err == nil {
+				t.note("Set Backlight Brightness, %d %%", streamdeck.BrightnessFull)
+				if err := t.s.set(streamdeck.BrightnessReport(streamdeck.BrightnessFull)); err == nil {
 					t.dim = false
 				}
 			}
@@ -493,7 +493,7 @@ func (t *test) abort(cause error) {
 // leftDim notes that the test ended between the two brightness steps.
 func (t *test) leftDim() {
 	if t.dim {
-		t.note("The brightness was left at %d %%: the reset does not set it. The Stream Deck software sets its own when it starts.", brightnessLow)
+		t.note("The brightness was left at %d %%: the reset does not set it. The Stream Deck software sets its own when it starts.", streamdeck.BrightnessLow)
 	}
 }
 
@@ -547,31 +547,12 @@ func (t *test) askKey() error {
 			t.note("Answer: none")
 			return nil
 		}
-		if row, column, ok := parseKey(l); ok {
+		if row, column, ok := streamdeck.ParseKey(l); ok {
 			t.note("Answer: row %d, column %d", row, column)
 			break
 		}
 	}
 	return t.askYNO(askUpright, false)
-}
-
-// parseKey reads "2 5" as row 2, column 5; a comma between the numbers
-// counts as a space. ok is false for anything that is not a row from 1 to
-// 4 and a column from 1 to 8.
-func parseKey(s string) (row, column int, ok bool) {
-	f := strings.Fields(strings.ReplaceAll(s, ",", " "))
-	if len(f) != 2 {
-		return 0, 0, false
-	}
-	for i, p := range []*int{&row, &column} {
-		if _, err := fmt.Sscan(f[i], p); err != nil || fmt.Sprint(*p) != f[i] {
-			return 0, 0, false
-		}
-	}
-	if row < 1 || row > keyRows || column < 1 || column > keyColumns {
-		return 0, 0, false
-	}
-	return row, column, true
 }
 
 // freeText keeps of the tester's own words what may go into the report:
