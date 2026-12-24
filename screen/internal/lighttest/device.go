@@ -39,6 +39,7 @@ type Read struct {
 	Needed  bool
 	Check   func(answer []byte) error
 	Facts   func(answer []byte) []string
+	Back    func(answer []byte) (Packet, bool)
 	Example []byte
 }
 
@@ -56,6 +57,7 @@ type Zone struct {
 	NoQuestion bool
 	Fit        func(shows []Show, a Answers) Fitted
 	Explain    func(a Answers) string
+	Before     string
 }
 
 type Fitted struct {

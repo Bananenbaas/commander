@@ -3,6 +3,7 @@
 package lighttest
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -382,6 +383,13 @@ func (r *runner) connect(j *job) error {
 	if r.rep.err != nil {
 		return r.rep.err
 	}
+	if err := r.open(j); err != nil {
+		return err
+	}
+	return r.reads(j)
+}
+
+func (r *runner) open(j *job) error {
 	cs, err := r.sys.List()
 	if err != nil {
 		return fmt.Errorf("%w: %w", errGone, err)
@@ -394,6 +402,7 @@ func (r *runner) connect(j *job) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", errUnknown, err)
 	}
+	g.before = j.before
 	err = g.open(r.sys.Open, hooks{
 		guard: r.guard(j, cs),
 		note:  r.exchange,
@@ -408,7 +417,7 @@ func (r *runner) connect(j *job) error {
 		return &openError{err: err}
 	}
 	j.gate, j.path, j.started = g, c.Path, false
-	return r.reads(j)
+	return nil
 }
 
 func (r *runner) reads(j *job) error {
@@ -564,6 +573,7 @@ func (r *runner) show(j *job, s Show) error {
 		}
 		j.started = true
 	}
+	j.touched[j.next] = true
 	if err := r.send(j, s.Packets); err != nil {
 		return err
 	}
@@ -688,21 +698,50 @@ func (r *runner) wayBack(j *job) {
 	}
 	j.back = true
 	r.note("")
-	if len(j.dev.Restore) > 0 {
-		r.note("%s Old lighting back", r.clock())
+	packets := slices.Clone(j.dev.Restore)
+	var missing []string
+	for i, z := range j.dev.Zones {
+		if z.Before == "" || !j.touched[i] {
+			continue
+		}
+		if p, ok := j.before.packets[z.Before]; ok {
+			packets = append(packets, p)
+		} else {
+			missing = append(missing, z.Name)
+		}
 	}
-	for _, p := range j.dev.Restore {
-		err := errClosed
-		if j.gate != nil {
-			err = j.gate.send(p)
-		}
-		if err != nil {
-			r.both(textBackNotSent)
-			r.note("Cause: %s", r.outside(err.Error()))
-			break
-		}
+	if err := r.sendBack(j, packets); err != nil {
+		r.both(textBackNotSent)
+		r.note("Cause: %s", r.outside(err.Error()))
+	} else if len(packets) > 0 {
+		r.both(textPutBack)
+	}
+	if len(missing) > 0 {
+		r.both(fmt.Sprintf(textNotPutBack, strings.Join(missing, ", ")))
 	}
 	r.both(j.dev.WayBack)
+}
+
+func (r *runner) sendBack(j *job, packets []Packet) error {
+	if len(packets) == 0 {
+		return nil
+	}
+	r.note("%s Old lighting back", r.clock())
+	if j.gate == nil {
+		if err := r.open(j); err != nil {
+			return err
+		}
+	}
+	var failed error
+	for _, p := range packets {
+		err := j.gate.send(p)
+		var refused *DeviceError
+		if err != nil && !errors.As(err, &refused) {
+			return err
+		}
+		failed = cmp.Or(failed, err)
+	}
+	return failed
 }
 
 func (r *runner) close(j *job) {

@@ -9,7 +9,7 @@ import (
 )
 
 func Devices(board string) []Device {
-	return slices.Concat(gigabyteDevices(board), nzxtDevices(), razerDevices(), lianLiDevices())
+	return slices.Concat(gigabyteDevices(board), nzxtDevices(), razerDevices(), lianLiDevices(), asrockDevices())
 }
 
 func AllDevices() []Device {

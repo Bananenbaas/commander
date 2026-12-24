@@ -378,6 +378,12 @@ func TestReadsHideSerialNumbers(t *testing.T) {
 	}
 }
 
+func TestAnEmptyReportIsShown(t *testing.T) {
+	if got := (exchange{data: make([]byte, 65)}).hex(); got != "65 x 00" {
+		t.Errorf("%q", got)
+	}
+}
+
 func TestAReadWithoutAnAnswer(t *testing.T) {
 	hub := outputDevice(3, 0x22, 512)
 	hub.Reads[0].Example = nil

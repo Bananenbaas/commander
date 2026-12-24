@@ -50,8 +50,18 @@ type hooks struct {
 	now   func() time.Time
 }
 
+type before struct {
+	packets map[string]Packet
+	closed  bool
+}
+
+func newBefore() *before { return &before{packets: map[string]Packet{}} }
+
 type gate struct {
+	dev     Device
 	c       device.HIDCollection
+	before  *before
+	asks    map[string]bool
 	allowed map[string]bool
 	gets    map[byte]bool
 	use     Use
@@ -63,13 +73,18 @@ func newGate(d Device, c device.HIDCollection) (*gate, error) {
 	if err := d.check(); err != nil {
 		return nil, err
 	}
-	g := &gate{c: c, allowed: map[string]bool{}, gets: map[byte]bool{}}
+	g := &gate{dev: d, c: c, before: newBefore(), asks: map[string]bool{}, allowed: map[string]bool{}, gets: map[byte]bool{}}
 	for _, p := range d.packets() {
 		if err := g.listed(p.Kind, p.Bytes[0], len(p.Bytes)); err != nil {
 			return nil, err
 		}
 		g.allowed[key(p.Kind, g.fill(p))] = true
 		g.uses(p.Kind)
+	}
+	for _, r := range d.Reads {
+		if len(r.Ask.Bytes) > 0 {
+			g.asks[key(r.Ask.Kind, g.fill(r.Ask))] = true
+		}
 	}
 	for _, r := range d.answers() {
 		need := max(len(r.Answer.Bytes), len(r.Example))
@@ -153,7 +168,8 @@ func (g *gate) send(p Packet) error {
 		return errClosed
 	}
 	b := g.fill(p)
-	if !g.allowed[key(p.Kind, b)] {
+	k := key(p.Kind, b)
+	if !g.allowed[k] && !g.isBefore(k) {
 		return fmt.Errorf("%w: %s report % x", ErrRefused, p.Kind, b[:min(len(b), 4)])
 	}
 	if err := g.hooks.guard(); err != nil {
@@ -163,6 +179,9 @@ func (g *gate) send(p Packet) error {
 		if err := g.h.Flush(); err != nil {
 			return &DeviceError{What: "send", Err: err}
 		}
+	}
+	if !g.asks[k] {
+		g.before.closed = true
 	}
 	out := bytes.Clone(b)
 	var err error
@@ -227,7 +246,28 @@ func (g *gate) read(r Read) ([]byte, error) {
 		return nil, err
 	}
 	g.hooks.note(exchange{read: true, kind: r.Answer.Kind, data: bytes.Clone(b), mask: r.Mask, others: others})
+	g.keep(r, b)
 	return b, nil
+}
+
+func (g *gate) keep(r Read, answer []byte) {
+	if r.Back == nil || g.before.closed {
+		return
+	}
+	p, ok := r.Back(answer)
+	if !ok || g.dev.forbidden(p) != nil || g.listed(p.Kind, p.Bytes[0], len(p.Bytes)) != nil {
+		return
+	}
+	g.before.packets[r.Name] = p
+}
+
+func (g *gate) isBefore(k string) bool {
+	for _, p := range g.before.packets {
+		if key(p.Kind, g.fill(p)) == k {
+			return true
+		}
+	}
+	return false
 }
 
 func (g *gate) take(r Read) (b []byte, others int, err error) {
@@ -296,7 +336,10 @@ func (e exchange) hex() string {
 		fmt.Fprintf(&s, "%02x", v)
 	}
 	if rest := len(e.data) - last; rest > 0 {
-		fmt.Fprintf(&s, " + %d x 00", rest)
+		if last > 0 {
+			s.WriteString(" + ")
+		}
+		fmt.Fprintf(&s, "%d x 00", rest)
 	}
 	return s.String()
 }
