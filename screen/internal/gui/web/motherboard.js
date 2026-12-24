@@ -359,8 +359,11 @@
       }
     }
 
-    function look() {
+    function readNotice() {
       var now = held();
+      if (!now && pg.wasHeld) {
+        notice.forget();
+      }
       if (!now && (pg.wasHeld || !node.isConnected)) {
         notice.load();
       }
@@ -426,7 +429,7 @@
         return own ? str(own.lead) : "";
       },
       draw: function () {
-        look();
+        readNotice();
         draw();
       },
       refresh: function () {

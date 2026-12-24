@@ -93,15 +93,17 @@ func TestMotherboardPageIsWired(t *testing.T) {
 	})
 	for _, want := range []string{
 		"var notice = window.CommanderService.create(api, {\n      device: DEVICE,\n      redraw: function () {\n        pg.drawn = \"\";\n        draw();\n      },\n      shown: function () {\n        return !held();\n      }\n    });",
-		"draw: function () {\n        look();\n        draw();\n      },",
+		"draw: function () {\n        readNotice();\n        draw();\n      },",
 		"refresh: function () {\n        if (!held()) {\n          notice.load();\n        }\n      },",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("motherboard.js lacks %s", want)
 		}
 	}
-	inOrder(t, "look", fnBody(t, js, "motherboard.js", "look", ""), []string{
+	inOrder(t, "readNotice", fnBody(t, js, "motherboard.js", "readNotice", ""), []string{
 		"var now = held();",
+		"if (!now && pg.wasHeld) {",
+		"notice.forget();",
 		"if (!now && (pg.wasHeld || !node.isConnected)) {",
 		"notice.load();",
 		"pg.wasHeld = now;",

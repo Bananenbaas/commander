@@ -204,6 +204,8 @@ result is in the exit code. That run does this and nothing else:
 1. It finds `RGBFusion.exe` in the user's own session, opens it and checks,
    through that same handle, that it is the `RGBFusion.exe` of
    `GIGABYTE\RGBFusion` in the folder for 32-bit programs, as Windows gives it.
+   The paths are compared as Windows compares them, so a folder whose name only
+   looks the same doesn't count.
 2. If it has a visible window by now, nothing is changed.
 3. It removes one registry value, `SelLed` under
    `HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\RunOnce`, and only
@@ -221,6 +223,10 @@ Commander then checks, without those rights, that the program and the value are
 both gone; only then does the switch count as done. Once the program is gone, the
 saved lighting is sent once more, if there is any. A value that is still there
 while the program is gone only goes to the log: the page has nothing to show then.
+
+The red line about a switch that failed goes away once Commander reads that RGB
+Fusion has ended, or once its window was open while the page was shown. A new
+RGB Fusion then starts with the normal sentence.
 
 Unlike a service, RGB Fusion needs no time to settle after a switch, so the button
 can be used again at once. Only after a run with administrator rights that didn't

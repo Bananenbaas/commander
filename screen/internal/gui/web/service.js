@@ -334,6 +334,13 @@
       }
     }
 
+    function take(state) {
+      sv.state = stateOf(state);
+      if (sv.failed && sv.state !== (sv.failed.on ? "off" : "running")) {
+        sv.failed = null;
+      }
+    }
+
     // load reads the state of the service. It asks nothing of the device
     // and changes nothing; a read that fails shows nothing.
     function load() {
@@ -348,7 +355,7 @@
         }
         res = res && typeof res === "object" && res.ok ? res : {};
         var before = sv.state + "|" + sv.name + "|" + sv.busy;
-        sv.state = stateOf(res.state);
+        take(res.state);
         sv.name = str(res.service);
         takeBusy(res);
         if (sv.state + "|" + sv.name + "|" + sv.busy !== before) {
@@ -356,7 +363,7 @@
         }
       }, function () {
         if (gen === sv.gen && (sv.state !== "none" || sv.busy)) {
-          sv.state = "none";
+          take("none");
           takeBusy({});
           redraw();
         }
@@ -381,11 +388,11 @@
       var end = function (res) {
         sv.switching = false;
         sv.held = "";
-        if (typeof res.state === "string") {
-          sv.state = stateOf(res.state);
-        }
         takeBusy(res);
         sv.failed = res.ok || (res.busy && !res.failure) ? null : { on: on, kind: str(res.failure) };
+        if (typeof res.state === "string") {
+          take(res.state);
+        }
         redraw();
         if (typeof res.state !== "string") {
           load();
@@ -402,6 +409,9 @@
       node: node,
       card: card,
       load: load,
+      forget: function () {
+        sv.failed = null;
+      },
       installed: function () {
         return which() !== "";
       },
