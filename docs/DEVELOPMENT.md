@@ -72,6 +72,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `docs/PLUGINS.md` | The plugin protocol, for plugin authors |
 | `docs/G703.md` | The G703's protocol notes: what Commander sends, the onboard memory, the do-not-send list, with status tags and their sources |
 | `docs/design/screen-app.md` | Design of `kb7screen` and what it still needs measured |
+| `docs/code/` | What a package of `screen/` needs you to know and its code can't say, one file per package: why something is done in that way, what a caller must do, what Windows and Linux do |
 | `docs/CAPTURE-GUIDE.md` | How captures are made and named |
 | `docs/test-images/` | PNGs with known pixel values, for upload captures |
 | `captures/` | Local raw captures, git-ignored (they contain keystrokes) |
@@ -86,6 +87,12 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   file starts with `# SPDX-License-Identifier: GPL-2.0-or-later`; in Go files
   it is `// SPDX-License-Identifier: GPL-2.0-or-later`, followed by a blank
   line so it does not become the package comment.
+- **Comments** (rule 8 of the standards): Go code in `screen/` has none, except
+  license lines, instructions to Go, and the source of a borrowed fact as
+  `// Source: name, file (license)`. A rule becomes a test or a name; other
+  knowledge goes to `docs/code/<package>.md`, and what is known of a device to
+  its own document, such as `docs/G703.md`. `internal/gui` still has comments
+  until it is cleaned up.
 - **Dependencies**: the Python toolkit `kb7tools` is **stdlib only**. No
   pyshark or tshark dependency; Python 3.10 is the minimum. `kb7screen` (Go
   1.27) uses `golang.org/x/sys`, `golang.org/x/image`,
