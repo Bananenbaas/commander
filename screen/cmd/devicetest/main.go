@@ -11,20 +11,20 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Bananenbaas/commander/screen/internal/lighttest"
+	"github.com/Bananenbaas/commander/screen/internal/devicetest"
 )
 
 var version = "dev"
 
 func main() {
-	dry := flag.Bool("dry", false, lighttest.TextDryFlag)
+	dry := flag.Bool("dry", false, devicetest.TextDryFlag)
 	flag.Parse()
 	if flag.NArg() > 0 {
 		flag.Usage()
 		os.Exit(2)
 	}
 	if *dry {
-		os.Exit(lighttest.Run(context.Background(), lighttest.DrySystem(lighttest.AllDevices(), os.Stdout)))
+		os.Exit(devicetest.Run(context.Background(), devicetest.DrySystem(devicetest.AllDevices(), os.Stdout)))
 	}
 	sys, err := realSystem()
 	if err != nil {
@@ -34,12 +34,12 @@ func main() {
 	closed, stopClosed := signal.NotifyContext(context.Background(), syscall.SIGTERM)
 	ctx, stop := signal.NotifyContext(closed, os.Interrupt)
 	sys.Version = version
-	sys.In = lighttest.NewInput(ctx, os.Stdin, time.Now)
+	sys.In = devicetest.NewInput(ctx, os.Stdin, time.Now)
 	sys.Out = os.Stdout
 	sys.Now = time.Now
 	sys.Sleep = time.Sleep
 	sys.Hold = hold(closed)
-	code := lighttest.Run(ctx, sys)
+	code := devicetest.Run(ctx, sys)
 	stop()
 	stopClosed()
 	os.Exit(code)

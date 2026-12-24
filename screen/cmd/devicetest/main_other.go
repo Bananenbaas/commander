@@ -7,9 +7,9 @@ package main
 import (
 	"errors"
 
-	"github.com/Bananenbaas/commander/screen/internal/lighttest"
+	"github.com/Bananenbaas/commander/screen/internal/devicetest"
 )
 
-func realSystem() (lighttest.System, error) {
-	return lighttest.System{}, errors.New(lighttest.TextWindowsOnly)
+func realSystem() (devicetest.System, error) {
+	return devicetest.System{}, errors.New(devicetest.TextWindowsOnly)
 }

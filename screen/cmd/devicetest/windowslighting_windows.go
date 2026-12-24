@@ -8,34 +8,34 @@ import (
 
 	"golang.org/x/sys/windows/registry"
 
-	"github.com/Bananenbaas/commander/screen/internal/lighttest"
+	"github.com/Bananenbaas/commander/screen/internal/devicetest"
 )
 
 const lightingKey = `Software\Microsoft\Lighting`
 
-func windowsLighting(path string) (lighttest.WindowsLighting, error) {
+func windowsLighting(path string) (devicetest.WindowsLighting, error) {
 	return lightingSettings(path, currentUserValue)
 }
 
-func lightingSettings(path string, value func(key, name string) (uint64, error)) (lighttest.WindowsLighting, error) {
-	setting := func(key string) (lighttest.Setting, error) {
+func lightingSettings(path string, value func(key, name string) (uint64, error)) (devicetest.WindowsLighting, error) {
+	setting := func(key string) (devicetest.Setting, error) {
 		v, err := value(key, "AmbientLightingEnabled")
 		switch {
 		case errors.Is(err, registry.ErrNotExist):
-			return lighttest.NotSet, nil
+			return devicetest.NotSet, nil
 		case err != nil:
-			return lighttest.NotSet, err
+			return devicetest.NotSet, err
 		case v == 0:
-			return lighttest.TurnedOff, nil
+			return devicetest.TurnedOff, nil
 		}
-		return lighttest.TurnedOn, nil
+		return devicetest.TurnedOn, nil
 	}
 	all, err := setting(lightingKey)
 	if err != nil {
-		return lighttest.WindowsLighting{}, err
+		return devicetest.WindowsLighting{}, err
 	}
 	this, err := setting(lightingKey + `\Devices\` + strings.TrimPrefix(path, `\\?\`))
-	return lighttest.WindowsLighting{All: all, This: this}, err
+	return devicetest.WindowsLighting{All: all, This: this}, err
 }
 
 func currentUserValue(key, name string) (uint64, error) {

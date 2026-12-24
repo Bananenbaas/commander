@@ -8,7 +8,7 @@ import (
 
 	"golang.org/x/sys/windows/registry"
 
-	"github.com/Bananenbaas/commander/screen/internal/lighttest"
+	"github.com/Bananenbaas/commander/screen/internal/devicetest"
 )
 
 func TestLightingSettings(t *testing.T) {
@@ -21,13 +21,13 @@ func TestLightingSettings(t *testing.T) {
 	for name, tt := range map[string]struct {
 		values map[string]uint64
 		fail   string
-		want   lighttest.WindowsLighting
+		want   devicetest.WindowsLighting
 		err    error
 	}{
 		"nothing":     {},
-		"on":          {values: map[string]uint64{all: 1}, want: lighttest.WindowsLighting{All: lighttest.TurnedOn}},
-		"off for all": {values: map[string]uint64{all: 0, device: 1}, want: lighttest.WindowsLighting{All: lighttest.TurnedOff, This: lighttest.TurnedOn}},
-		"off for one": {values: map[string]uint64{all: 1, device: 0}, want: lighttest.WindowsLighting{All: lighttest.TurnedOn, This: lighttest.TurnedOff}},
+		"on":          {values: map[string]uint64{all: 1}, want: devicetest.WindowsLighting{All: devicetest.TurnedOn}},
+		"off for all": {values: map[string]uint64{all: 0, device: 1}, want: devicetest.WindowsLighting{All: devicetest.TurnedOff, This: devicetest.TurnedOn}},
+		"off for one": {values: map[string]uint64{all: 1, device: 0}, want: devicetest.WindowsLighting{All: devicetest.TurnedOn, This: devicetest.TurnedOff}},
 		"no access":   {fail: all, err: noAccess},
 		"no access 2": {values: map[string]uint64{all: 0}, fail: device, err: noAccess},
 	} {
@@ -51,7 +51,7 @@ func TestLightingSettings(t *testing.T) {
 
 func TestADeviceWindowsNeverSawHasNoSetting(t *testing.T) {
 	w, err := windowsLighting(`\\?\hid#nothing`)
-	if err != nil || w.This != lighttest.NotSet {
+	if err != nil || w.This != devicetest.NotSet {
 		t.Errorf("%+v, %v", w, err)
 	}
 }

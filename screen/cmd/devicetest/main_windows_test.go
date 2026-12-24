@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
-	"github.com/Bananenbaas/commander/screen/internal/lighttest"
+	"github.com/Bananenbaas/commander/screen/internal/devicetest"
 )
 
 func TestTheReportNeverReplacesAFile(t *testing.T) {
@@ -92,14 +92,14 @@ func TestRunningPrograms(t *testing.T) {
 }
 
 func TestADeviceWithoutAnswersCanBeOpened(t *testing.T) {
-	_, err := open(device.HIDCollection{Path: `\\?\nothing`, OutputLen: 353}, lighttest.Use{Output: true})
+	_, err := open(device.HIDCollection{Path: `\\?\nothing`, OutputLen: 353}, devicetest.Use{Output: true})
 	if err == nil || strings.Contains(err.Error(), "0 byte input") {
 		t.Errorf("%v", err)
 	}
 }
 
 func TestOnlyWhatWasOpenedIsUsed(t *testing.T) {
-	h, err := open(device.HIDCollection{Path: "nothing"}, lighttest.Use{})
+	h, err := open(device.HIDCollection{Path: "nothing"}, devicetest.Use{})
 	if err != nil {
 		t.Fatal(err)
 	}

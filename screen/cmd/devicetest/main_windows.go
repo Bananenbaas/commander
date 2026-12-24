@@ -18,7 +18,7 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/deviceread"
-	"github.com/Bananenbaas/commander/screen/internal/lighttest"
+	"github.com/Bananenbaas/commander/screen/internal/devicetest"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/testtool"
 )
@@ -30,18 +30,18 @@ var colorWords = []string{
 	"orange", "pink", "purple", "violet", "cyan", "magenta", "gold", "silver",
 }
 
-func realSystem() (lighttest.System, error) {
+func realSystem() (devicetest.System, error) {
 	exe, err := os.Executable()
 	if err != nil {
-		return lighttest.System{}, err
+		return devicetest.System{}, err
 	}
 	dir := filepath.Dir(exe)
 	board := boardName()
-	return lighttest.System{
+	return devicetest.System{
 		Windows:  testtool.WindowsVersion(),
 		Board:    board,
 		Personal: personalNames(),
-		Devices:  lighttest.Devices(board),
+		Devices:  devicetest.Devices(board),
 		List:     device.ListHID,
 		Open:     open,
 		Programs: runningPrograms,
@@ -123,7 +123,7 @@ type handle struct {
 	reports *device.InOut
 }
 
-func open(c device.HIDCollection, use lighttest.Use) (lighttest.Handle, error) {
+func open(c device.HIDCollection, use devicetest.Use) (devicetest.Handle, error) {
 	h := &handle{}
 	var err error
 	if use.Feature {
