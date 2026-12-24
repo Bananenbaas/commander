@@ -83,18 +83,17 @@ DisplayPad, and close Fusion for good.
 Measured since, on 2026-12-24: which register is which zone, Off as static
 black, a digital header with a color through its register after `CC 32`, one
 zone applied without touching the others, Breathing and Color cycle on every
-zone, and that a full power off loses the colors. The results are in
-`docs/RGBFUSION.md`.
+zone, and that a full power off loses the colors. On the digital headers also
+the five speeds of both effects, and Color cycle at four levels of brightness.
+The results are in `docs/RGBFUSION.md`.
 
 Still to measure:
 
-1. Breathing and Color cycle at other speeds, and Color cycle at another
-   brightness (byte 12). Until then neither can be set for Color cycle, and
-   the speed not for Breathing.
-2. Different effects on different zones, applied together.
-3. One color and Breathing below 100 % brightness.
-4. Whether the colors survive sleep.
-5. Which of RGB Fusion's programs run on after its window closes, and how
+1. One color below 100 % brightness (byte 12), in a test build.
+2. Different effects on different zones, applied together: sent once, too
+   short to judge.
+3. Whether the colors survive sleep.
+4. Which of RGB Fusion's programs run on after its window closes, and how
    long they run after Windows starts.
 
 ## The page
@@ -214,6 +213,11 @@ already.
 - The zones stand in one table per board, so a next board with the same
   controller is one more entry, after its zones were measured on that board.
   On a board that isn't in the table Commander shows nothing and sends nothing.
+- Breathing and Color cycle have five speeds, 3 as the default. One color,
+  Breathing and Color cycle have a brightness from 1 to 100 %.
+- The brightness goes to the controller by its own brightness byte for every
+  effect, never by a darker color: for Breathing the two didn't look the same,
+  and Color cycle has no color to darken.
 
 ## As built
 
@@ -233,9 +237,9 @@ already.
   first use, also while RGB Fusion runs.
 - `Adjusts` says per effect whether brightness and speed reach the controller.
   The window gets it with the state (`adjusts`) and shows a slider only where
-  it does something. Today: brightness for One color and Breathing, where it
-  scales the color, and no speed. A measured value is one more entry in
-  `allow.go`.
+  it does something: brightness for One color, Breathing and Color cycle, speed
+  for Breathing and Color cycle. The five timings of an effect are in
+  `packet.go` (`timingsOf`), and `allow.go` takes those and no others.
 - `internal/modules/gigabyte`: the device module, id `motherboard` for any
   board. `module.For` leaves it out of the registry on a board that isn't in
   the table (`internal/pcinfo` reads the board's name), so Settings has no
@@ -248,6 +252,6 @@ already.
   our computer.
 - `web/motherboard.js`: the page. It holds no board: the product's line, the
   zones and what can be adjusted come with the state. An effect without a
-  setting has no card of its own, and the Effect card takes its place; today
-  that is Color cycle, next to Off and a zone that was never set. A save sends
-  the zones that were changed; the others stay as the file has them.
+  setting has no card of its own, and the Effect card takes its place: Off, and
+  a zone that was never set. A save sends the zones that were changed; the
+  others stay as the file has them.

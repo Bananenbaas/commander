@@ -17,7 +17,7 @@ const (
 	effectCycle     byte = 4
 )
 
-const brightness byte = 0x5a
+const fullBrightness byte = 0x5a
 
 const (
 	offZone       = 2
@@ -34,14 +34,30 @@ type timing struct {
 	colors           byte
 }
 
-func timingOf(effect byte) timing {
+func timingsOf(effect byte) [MaxSpeed]timing {
 	switch effect {
 	case effectBreathing:
-		return timing{rise: 800, fall: 800, hold: 200}
+		return [MaxSpeed]timing{
+			{rise: 1600, fall: 1600, hold: 200},
+			{rise: 1200, fall: 1200, hold: 200},
+			{rise: 800, fall: 800, hold: 200},
+			{rise: 600, fall: 600, hold: 200},
+			{rise: 400, fall: 400, hold: 200},
+		}
 	case effectCycle:
-		return timing{rise: 700, fall: 500, colors: 7}
+		return [MaxSpeed]timing{
+			{rise: 2400, fall: 2200, colors: 7},
+			{rise: 1100, fall: 900, colors: 7},
+			{rise: 700, fall: 500, colors: 7},
+			{rise: 500, fall: 300, colors: 7},
+			{rise: 300, fall: 100, colors: 7},
+		}
 	}
-	return timing{}
+	return [MaxSpeed]timing{}
+}
+
+func brightnessByte(percent int) byte {
+	return byte((int(fullBrightness)*percent + MaxBrightness/2) / MaxBrightness)
 }
 
 func (t timing) bytes() []byte {
@@ -61,13 +77,13 @@ func headersPacket() packet {
 	return packet{ReportID, cmdHeaders}
 }
 
-func effectPacket(z Zone, effect byte, c Color) packet {
+func effectPacket(z Zone, effect byte, c Color, brightness, speed int) packet {
 	p := packet{ReportID, cmdEffect + z.index}
 	p[offZone] = 1 << z.index
 	p[offEffect] = effect
-	p[offBrightness] = brightness
+	p[offBrightness] = brightnessByte(brightness)
 	p[offColor], p[offColor+1], p[offColor+2] = c.B, c.G, c.R
-	copy(p[offTiming:], timingOf(effect).bytes())
+	copy(p[offTiming:], timingsOf(effect)[speed-1].bytes())
 	return p
 }
 

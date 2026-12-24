@@ -19,7 +19,9 @@ Fan speed is not part of it and is out of scope.
   `GigabyteFusion2USB_Devices.cpp` are GPL-2.0-only and are not used.
 - **The board itself**, 2026-12-24: a test program of our own sent the
   packets below to our controller, one step at a time with RGB Fusion closed,
-  and we wrote down what lit up. Marked "measured 2026-12-24".
+  and we wrote down what lit up. Later that day a second run did the same for
+  the speeds and the brightness, on the digital headers. Marked "measured
+  2026-12-24".
 
 Status tags as in `PROTOCOL.md`.
 
@@ -31,7 +33,7 @@ controller's vendor collection.
 | First bytes | Meaning | Status |
 |---|---|---|
 | `CC 60` then GET | information; the answer holds `IT8297BX-GBX` from byte 12. Its first byte is `00` on our controller, not `CC`; both are taken | **confirmed** (64, 65; measured 2026-12-24) |
-| `CC 20`..`CC 27` | effect of one zone: byte 2 the zone bit, byte 11 the effect (`01` static), byte 12 the brightness (`5a` here), bytes 14..16 the color as blue, green, red | **confirmed** (64, 65: `FF2100` sent as `00 21 ff`, blue as `ff 00 00`); layout as OpenRGB's `PktEffect` |
+| `CC 20`..`CC 27` | effect of one zone: byte 2 the zone bit, byte 11 the effect (`01` static), byte 12 the brightness (`5a` is 100 percent, see "Brightness"), bytes 14..16 the color as blue, green, red | **confirmed** (64, 65: `FF2100` sent as `00 21 ff`, blue as `ff 00 00`); layout as OpenRGB's `PktEffect` |
 | `CC 20`..`CC 27` all zero, then `CC 28 ff` | the zones cleared before new effects are written | observed |
 | `CC 28 ff` | apply | **confirmed**; OpenRGB: fast apply |
 | `CC 28 nn` | apply only the zones whose bits are in `nn`; the other zones keep what they show | **confirmed** (measured 2026-12-24) |
@@ -56,19 +58,48 @@ can't show different colors this way. Another board may use other registers.
 
 ## The effects
 
-Measured 2026-12-24 on all four zones at once. Byte 12 is `5a` in each, and
-bytes 22 and up hold the timing, two bytes a value, low byte first.
+Measured 2026-12-24 on all four zones at once, at speed 3 and with byte 12 at
+`5a`. Bytes 22 and up hold the timing in ms, two bytes a value, low byte first.
 
 | Effect | Byte 11 | Color | Timing |
 |---|---|---|---|
 | One color | `01` | bytes 14 to 16 | zeros |
 | Off | `01` | black | zeros |
-| Breathing | `02` | bytes 14 to 16 | rise 800, fall 800, hold 200 |
-| Color cycle | `04` | zeros; the controller makes the colors | rise 700, fall 500, 7 colors in byte 30 |
+| Breathing | `02` | bytes 14 to 16 | rise, fall and a hold of 200 |
+| Color cycle | `04` | zeros; the controller makes the colors | rise, fall, no hold, 7 colors in byte 30 |
 
 The controller runs Breathing and Color cycle by itself, with no program
-running. Not measured: any other timing, any other value of byte 12, and
-different effects on different zones under one `CC 28`.
+running.
+
+### Speed
+
+Five steps for each moving effect, inside the ranges of OpenRGB's source.
+Measured 2026-12-24 on the digital headers: each step was faster than the one
+before.
+
+| Speed | Breathing: rise and fall | Color cycle: rise / fall |
+|---|---|---|
+| 1, the slowest | 1600 | 2400 / 2200 |
+| 2 | 1200 | 1100 / 900 |
+| 3, the default | 800 | 700 / 500 |
+| 4 | 600 | 500 / 300 |
+| 5, the fastest | 400 | 300 / 100 |
+
+### Brightness
+
+Byte 12 is the brightness for all three effects, and the color stays as it was
+chosen. Percent goes to the byte in a straight line, rounded: 100 is `5a`, 1 is
+`01`, and `00` is never sent. Off is black with byte 12 at `5a`.
+
+| Effect | Status |
+|---|---|
+| Color cycle | measured 2026-12-24 with `5a`, `2d`, `12` and `05` (100, 50, 20 and 5 percent): each dimmer than the one before, and at 5 percent the lights still show |
+| Breathing | sent with `2d` (50 percent) on 2026-12-24. It didn't look the same as a color half as bright with byte 12 at `5a`, so Commander uses the byte for every effect, and none is dimmed by a darker color |
+| One color | not seen yet with any other value than `5a`. It uses the same byte; to be looked at in a test build |
+
+Not seen either: different effects on different zones under one `CC 28`. That
+was sent once, too short to judge. The speeds and the brightness on the I/O
+cover, the PCIe slots and the headers LED_C1 and LED_C2 weren't looked at.
 
 ## What we saw
 
@@ -85,9 +116,17 @@ different effects on different zones under one `CC 28`.
 ## What Commander sends
 
 `allowed` in `screen/internal/gigabyte/allow.go` checks every packet byte for
-byte before it is sent: `CC 60`, `CC 32 00`, the effects above on the four
-zones above, and `CC 28` with only the bits of those zones. Nothing else
-passes. The table of boards (`models.go`) never widens that list.
+byte before it is sent. It is a closed table:
+
+- `CC 60` and `CC 32 00`;
+- an effect above on one of the four zones above, with its register and zone
+  bit together, byte 12 from `01` to `5a`, one of the effect's five timings as a
+  whole, and any color for One color and Breathing;
+- `CC 28` with only the bits of those zones.
+
+Nothing else passes: no rise of one speed with the fall of another, no color in
+a Color cycle, no brightness `00` or above `5a`. The table of boards
+(`models.go`) never widens that list.
 
 Commander sends only while none of RGB Fusion's programs runs. By file name
 they are `RGBFusion.exe`, `SelLed.exe` and `SelLedV2.exe` (`procs.RGBFusion`).

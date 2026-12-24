@@ -65,9 +65,11 @@ func TestTableStaysInsideTheAllowlist(t *testing.T) {
 			ids[z.ID] = true
 			used |= 1 << z.index
 			for _, effect := range []byte{effectStatic, effectBreathing, effectCycle} {
-				p := effectPacket(z, effect, Color{})
-				if err := check(p[:]); err != nil {
-					t.Errorf("%s, %s: %v", m.Product, z.ID, err)
+				for speed := 1; speed <= MaxSpeed; speed++ {
+					p := effectPacket(z, effect, Color{}, MaxBrightness, speed)
+					if err := check(p[:]); err != nil {
+						t.Errorf("%s, %s: %v", m.Product, z.ID, err)
+					}
 				}
 			}
 		}

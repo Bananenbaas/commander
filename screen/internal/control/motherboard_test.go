@@ -152,8 +152,10 @@ func TestMotherboardStateAtFirstUse(t *testing.T) {
 		t.Errorf("labels %q", labels)
 	}
 	adjusts := p["adjusts"].(map[string]any)
-	if len(adjusts) != 4 || adjusts["color"].(map[string]any)["brightness"] != true || adjusts["cycle"].(map[string]any)["speed"] != false {
-		t.Errorf("adjusts %v", adjusts)
+	for effect, want := range map[string][2]bool{"color": {true, false}, "cycle": {true, true}, "breathing": {true, true}, "off": {false, false}} {
+		if a := adjusts[effect].(map[string]any); len(adjusts) != 4 || a["brightness"] != want[0] || a["speed"] != want[1] {
+			t.Errorf("%s: adjusts %v", effect, a)
+		}
 	}
 	if r.opened() != 0 {
 		t.Error("the controller was opened at first use")
