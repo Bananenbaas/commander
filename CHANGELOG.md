@@ -55,6 +55,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   Ctrl+D, Ctrl+D and Ctrl+W. Before, they became one step, Ctrl+D+W.
 - Buttons, Record keys: Shift with a numpad key is now recorded as one step.
   A pause is now recorded too when you still hold a key of the step before it.
+- KB7, Lighting: the picture of the keyboard shows the lights of the top bar in
+  their real places. Before, Previous Track and Next Track stood above the
+  arrow keys. Wave and Ripple follow the real places too.
 
 ### Removed
 - The write test, `commander-writetest.exe`. Its steps for the Elgato Stream

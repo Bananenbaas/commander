@@ -97,3 +97,51 @@ func TestPos(t *testing.T) {
 		seen[p] = led
 	}
 }
+
+func TestTopBarPlaces(t *testing.T) {
+	bar := []struct {
+		led  int
+		name string
+		x    float64
+	}{
+		{85, "PrevTrack", 2.19}, {86, "NextTrack", 2.98}, {87, "GameMode", 6.00},
+		{88, "ProfileCycle", 7.32}, {89, "MicOff", 8.63}, {90, "RGBButton", 9.94},
+	}
+	esc, _ := Pos(0)
+	f12, _ := Pos(12)
+	left, _ := Pos(82)
+	last := math.Inf(-1)
+	for _, b := range bar {
+		if got, err := ResolveLEDs([]string{b.name}); err != nil || !reflect.DeepEqual(got, []int{b.led}) {
+			t.Errorf("%s = %v, %v; want LED %d", b.name, got, err, b.led)
+		}
+		p, ok := Pos(b.led)
+		if !ok {
+			t.Fatalf("%s has no position", b.name)
+		}
+		if p.X <= last {
+			t.Errorf("%s at x %v is not right of the light before it at %v", b.name, p.X, last)
+		}
+		last = p.X
+		if p.X >= left.X-0.5 {
+			t.Errorf("%s at x %v is above the arrow keys", b.name, p.X)
+		}
+		if p.X < esc.X || p.X > f12.X || p.Y >= esc.Y {
+			t.Errorf("%s at %v is not above the function row", b.name, p)
+		}
+		if math.Abs(p.X-b.x) > 0.15 {
+			t.Errorf("%s at x %v, want about %v", b.name, p.X, b.x)
+		}
+	}
+}
+
+func TestLEDsDoNotOverlap(t *testing.T) {
+	leds := LEDs()
+	for i, a := range leds {
+		for _, b := range leds[i+1:] {
+			if math.Abs(a.X-b.X) < 0.999 && math.Abs(a.Y-b.Y) < 0.999 {
+				t.Errorf("%s at %v, %v overlaps %s at %v, %v", a.Name, a.X, a.Y, b.Name, b.X, b.Y)
+			}
+		}
+	}
+}
