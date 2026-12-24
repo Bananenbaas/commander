@@ -14,8 +14,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
-// measured holds the SHA-256 of every factory file, as the read of
-// 2026-11-29 wrote them down.
 var measured = map[string]string{
 	"names.bin":      "7ec0dc021d6a32a2b779da8621a77110b1d368b8bf38082bdb77f2b6d39d41d0",
 	"p0-buttons.bin": "929422cc3306131d0be75d3f29a9a34c3ec3a1f70a4965a82db28ee7bc49b714",
@@ -35,7 +33,6 @@ var measured = map[string]string{
 	"p4-lights.bin":  "ce8627a6d25a1b515b7f0f0a77a808866461611a8f59299659786912f7f3ca55",
 }
 
-// embedded returns one factory file as it is built in.
 func embedded(t *testing.T, name string) []byte {
 	t.Helper()
 	data, err := factoryFS.ReadFile("factory/" + name)
@@ -90,9 +87,6 @@ func TestFactoryParses(t *testing.T) {
 	}
 }
 
-// The five profiles are embedded each on their own because the tables differ
-// in more than the profile number: the lighting table also in bytes 4 and 7.
-// The last two offsets of each list are the sum.
 func TestFactoryProfilesDifferOnlyAsMeasured(t *testing.T) {
 	for _, c := range []struct {
 		kind    string
@@ -172,7 +166,6 @@ func TestKind(t *testing.T) {
 			t.Errorf("after changing %s: Kind = %q, want %q", c.name, got, KindFound)
 		}
 	}
-	// The names are equal; only the bytes after their NULs differ.
 	if got := Kind(Builtin()); got != KindFactory {
 		t.Errorf("Kind(Builtin()) = %q, want %q", got, KindFactory)
 	}

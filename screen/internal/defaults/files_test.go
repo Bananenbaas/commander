@@ -16,7 +16,6 @@ import (
 
 var t0 = time.Date(2026, 11, 29, 17, 11, 5, 0, time.FixedZone("", 3600))
 
-// same reports whether two snapshots hold the same bytes in every table.
 func same(a, b *Snapshot) bool {
 	if !bytes.Equal(a.Names.Bytes(), b.Names.Bytes()) {
 		return false
@@ -38,7 +37,6 @@ func sameInfo(t *testing.T, what string, got, want Info) {
 	}
 }
 
-// changed is a snapshot that is not the factory one.
 func changed(t *testing.T) *Snapshot {
 	t.Helper()
 	s := Factory()
@@ -51,7 +49,6 @@ func changed(t *testing.T) *Snapshot {
 	return s
 }
 
-// tree reads every file under dir, by its path relative to dir.
 func tree(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
@@ -254,7 +251,6 @@ func TestReplaceKeepsTheOld(t *testing.T) {
 		t.Errorf("AtRest = %v, %v after Replace, want true", on, err)
 	}
 
-	// A second replacement on the same day gets a folder of its own.
 	again, err := Replace(dir, Factory(), info)
 	if err != nil {
 		t.Fatal(err)
@@ -331,7 +327,6 @@ func TestRest(t *testing.T) {
 	if kind, err := RestKind(dir); err != nil || kind != RestDefaults {
 		t.Errorf("RestKind = %q, %v after SetRest(RestDefaults)", kind, err)
 	}
-	// The kind follows the rest that began last.
 	if err := SetRest(dir, RestAsIs); err != nil {
 		t.Errorf("SetRest(RestAsIs) at rest: %v", err)
 	}
@@ -373,8 +368,6 @@ func TestRest(t *testing.T) {
 	}
 }
 
-// A marker written before the kind was recorded is empty: that rest began
-// with the defaults written back.
 func TestRestKindOfAnOldMarker(t *testing.T) {
 	for _, content := range []string{"", "\n", "something else\n"} {
 		dir := t.TempDir()
@@ -393,8 +386,6 @@ func TestRestKindOfAnOldMarker(t *testing.T) {
 	}
 }
 
-// A rest that began with a factory reset is a kind of its own, and is kept
-// by the marker as the word "factory".
 func TestRestKindFactory(t *testing.T) {
 	dir := t.TempDir()
 	if err := SetRest(dir, RestFactory); err != nil {
@@ -418,10 +409,8 @@ func TestRestKindFactory(t *testing.T) {
 	}
 }
 
-// A marker that is there and cannot be read is an error, not "no rest".
 func TestRestMarkerThatCannotBeRead(t *testing.T) {
 	dir := t.TempDir()
-	// A folder where the file belongs cannot be read as one.
 	if err := os.MkdirAll(filepath.Join(Dir(dir), "rest"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -459,7 +448,6 @@ func TestChanged(t *testing.T) {
 	if got, err := Changed(dir); err != nil || got != ChangedFound {
 		t.Errorf("Changed = %q, %v after a refused SetChanged", got, err)
 	}
-	// The two markers do not touch each other, nor the snapshot.
 	if err := SetRest(dir, RestAsIs); err != nil {
 		t.Fatal(err)
 	}
@@ -479,8 +467,6 @@ func TestChanged(t *testing.T) {
 	}
 }
 
-// A changed marker without a word Commander knows still says that the
-// keyboard changed.
 func TestChangedWithAnUnknownWord(t *testing.T) {
 	for _, content := range []string{"", "something else\n"} {
 		dir := t.TempDir()
@@ -503,9 +489,6 @@ func TestChangedWithAnUnknownWord(t *testing.T) {
 	}
 }
 
-// When the new snapshot cannot be written, the old one is the defaults
-// again: its files are moved back and what was written of the new one is
-// removed.
 func TestReplaceKeepsTheOldWhenWritingFails(t *testing.T) {
 	for _, failAt := range []string{"names.bin", "p2-types.bin", "defaults.toml"} {
 		t.Run(failAt, func(t *testing.T) {
@@ -558,5 +541,21 @@ func TestComplete(t *testing.T) {
 		if Complete(without(name)) {
 			t.Errorf("complete without %s", name)
 		}
+	}
+}
+
+func TestSaveWritesTheInfoFileLast(t *testing.T) {
+	real := putFile
+	defer func() { putFile = real }()
+	var names []string
+	putFile = func(d, name string, data []byte) error {
+		names = append(names, name)
+		return real(d, name, data)
+	}
+	if err := Save(t.TempDir(), Factory(), Info{Taken: t0, Version: "1.2.3", Kind: KindFactory}); err != nil {
+		t.Fatal(err)
+	}
+	if len(names) != len(fileNames())+1 || names[len(names)-1] != infoFile {
+		t.Errorf("written in the order %q, want %s last, as it says that the snapshot is complete", names, infoFile)
 	}
 }
