@@ -16,16 +16,11 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
-// kb7Product is the KB7 under its product name; myBoard is the KB7 under a
-// name its user gave it. With the product name every text is as it was before
-// devices could be renamed.
 var (
 	kb7Product = module.DeviceName{Name: "KB7"}
 	myBoard    = module.DeviceName{Name: "My board", Given: true}
 )
 
-// TestBalloonTitlesAndTexts pins each balloon title and text that names the
-// KB7, for the product's name and for a name the user gave.
 func TestBalloonTitlesAndTexts(t *testing.T) {
 	for _, c := range []struct {
 		what    string
@@ -58,8 +53,6 @@ func TestBalloonTitlesAndTexts(t *testing.T) {
 	}
 }
 
-// TestBalloonsNameTheKB7 makes each balloon that names the KB7 through
-// balloonsFor, for both names.
 func TestBalloonsNameTheKB7(t *testing.T) {
 	running := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 0}}
 	for _, c := range []struct {
@@ -105,8 +98,6 @@ func TestBalloonsNameTheKB7(t *testing.T) {
 	}
 }
 
-// TestWithoutSavedGivenName: with the window open the save balloons go under
-// a given name too, and a balloon of another name stays.
 func TestWithoutSavedGivenName(t *testing.T) {
 	in := []balloon{
 		{"Saving to My board", applyingText},
@@ -119,19 +110,12 @@ func TestWithoutSavedGivenName(t *testing.T) {
 	}
 }
 
-// stubModule is a device module that is never started, for a registry that
-// only names devices.
 type stubModule struct{ info module.Info }
 
 func (m stubModule) Info() module.Info                                         { return m.info }
 func (stubModule) Identify([]device.HIDCollection) []module.Model              { return nil }
 func (stubModule) Start(context.Context, module.Host) (module.Instance, error) { return nil, nil }
 
-// TestRenameShowsInTheNextText: the texts take the name from the registry
-// each time they are made, so a rename shows in the next balloon, menu label
-// and tooltip without a restart. The tooltips are made again by the rename
-// itself, through the registry's hook as devices_windows.go sets it, not by the
-// next state. The registry is in memory.
 func TestRenameShowsInTheNextText(t *testing.T) {
 	reg, err := module.NewRegistry([]module.Module{
 		stubModule{module.Info{ID: "kb7", Name: "KB7", Order: 1}},
@@ -145,8 +129,6 @@ func TestRenameShowsInTheNextText(t *testing.T) {
 	title := func() string { return balloonsFor(reg.DeviceName("kb7"), running, waiting)[0].title }
 	saveItem := func() string { return saveLabel(reg.DeviceName("kb7")) }
 
-	// The battery tray, with the name and the hook as the start gives
-	// them.
 	b, f := newTestBatteryTray("g703")
 	b.name = func(id string) module.DeviceName { return reg.DeviceName(module.ID(id)) }
 	reg.OnRename(b.renamed)
@@ -166,7 +148,6 @@ func TestRenameShowsInTheNextText(t *testing.T) {
 		t.Fatalf("before the rename: %q", got)
 	}
 
-	// The tooltips change with the rename alone: nothing else pushes.
 	if err := reg.Rename("g703", "My mouse"); err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +167,6 @@ func TestRenameShowsInTheNextText(t *testing.T) {
 		t.Errorf("after the rename: %q", got)
 	}
 
-	// A rename that changes nothing, or is refused, makes no push.
 	pushes := len(f.tips)
 	if err := reg.Rename("g703", "My mouse"); err != nil {
 		t.Fatal(err)
@@ -198,7 +178,6 @@ func TestRenameShowsInTheNextText(t *testing.T) {
 		t.Errorf("%d tooltips made for a rename that changed nothing", len(f.tips)-pushes)
 	}
 
-	// Back to the product's name.
 	if err := reg.Rename("g703", "G703"); err != nil {
 		t.Fatal(err)
 	}
@@ -213,8 +192,6 @@ func TestRenameShowsInTheNextText(t *testing.T) {
 	}
 }
 
-// TestBatteryNameOfAnUnknownId: a battery device whose id is no module's
-// keeps the name its level carries.
 func TestBatteryNameOfAnUnknownId(t *testing.T) {
 	reg, err := module.NewRegistry([]module.Module{stubModule{module.Info{ID: "g703", Name: "G703", Order: 1}}}, module.Settings{}, nil)
 	if err != nil {
@@ -235,8 +212,6 @@ func TestBatteryNameOfAnUnknownId(t *testing.T) {
 	}
 }
 
-// TestBatteryTrayTexts pins the tooltip's battery part and the battery
-// icon's tooltip for the product's name and for a given one.
 func TestBatteryTrayTexts(t *testing.T) {
 	for _, c := range []struct {
 		name            module.DeviceName
@@ -258,8 +233,6 @@ func TestBatteryTrayTexts(t *testing.T) {
 	}
 }
 
-// TestTipCutInsideAnEmoji: whichever unit the limit falls on, an emoji of
-// two units is dropped whole, not cut in half.
 func TestTipCutInsideAnEmoji(t *testing.T) {
 	short := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: "SC"}}
 	for pad := 0; pad < 2; pad++ {
@@ -269,22 +242,17 @@ func TestTipCutInsideAnEmoji(t *testing.T) {
 		if !utf8.ValidString(got) || strings.ContainsRune(got, 0xFFFD) || units(got) > maxTip || !strings.HasSuffix(got, "…") {
 			t.Errorf("pad %d: tip of %d units: %q", pad, units(got), got)
 		}
-		// With the odd pad the limit falls inside an emoji, which goes whole:
-		// the tip is one unit short of it.
 		if want := maxTip - pad; units(got) != want {
 			t.Errorf("pad %d: tip of %d units, want %d", pad, units(got), want)
 		}
 	}
 }
 
-// TestTipWithLongNames: a long name in the battery part keeps the tooltip
-// within 127 units and the battery part whole, also with characters that
-// take two units.
 func TestTipWithLongNames(t *testing.T) {
 	for _, name := range []string{
-		strings.Repeat("M", 32),          // the longest name
-		strings.Repeat("キ", 32),          // each one unit
-		strings.Repeat("\U0001F3AE", 16), // each two units
+		strings.Repeat("M", 32),
+		strings.Repeat("キ", 32),
+		strings.Repeat("\U0001F3AE", 16),
 	} {
 		part := battery.TipPart([]battery.State{{ID: "g703", Name: name, Level: battery.Level{Percent: 95, Charging: true}}})
 		if !strings.Contains(part, name+" 95%, charging") {
@@ -298,12 +266,10 @@ func TestTipWithLongNames(t *testing.T) {
 		if !strings.HasSuffix(got, "…"+part) {
 			t.Errorf("%q: tip %q: want the status cut, then the whole battery part", name, got)
 		}
-		// With room for everything nothing is cut.
 		short := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: "SC"}}
 		if got := tipWith(short, kb7Product, part); got != "Commander: SC"+part {
 			t.Errorf("%q: tip %q was cut without need", name, got)
 		}
-		// A name that fills the whole tooltip is cut at the limit, never inside a character.
 		long := strings.Repeat(name, 6)
 		if got := tipShown(short, kb7Product, false, " · "+long+" 95%"); units(got) > maxTip || !strings.HasSuffix(got, "…") || !utf8.ValidString(got) {
 			t.Errorf("%q: tip of %d units: %q", name, units(got), got)
@@ -314,9 +280,6 @@ func TestTipWithLongNames(t *testing.T) {
 	}
 }
 
-// TestTrayTipNamesTheKB7 pins the tooltip of Commander's icon: its status
-// names the KB7 as the user reads it, the product's name as before and a
-// given name as typed.
 func TestTrayTipNamesTheKB7(t *testing.T) {
 	product, given := kb7Product, myBoard
 	for _, c := range []struct {
@@ -342,10 +305,6 @@ func TestTrayTipNamesTheKB7(t *testing.T) {
 	}
 }
 
-// TestRenameChangesTheTrayStatus: renaming the KB7 alone makes the
-// tooltip's status name it anew, through the registry's hook as
-// devices_windows.go sets it; no new state is needed. The status is still cut
-// to leave the batteries' part whole within 127 units.
 func TestRenameChangesTheTrayStatus(t *testing.T) {
 	reg, err := module.NewRegistry([]module.Module{
 		stubModule{module.Info{ID: "kb7", Name: "KB7", Order: 1}},

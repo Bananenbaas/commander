@@ -1,0 +1,31 @@
+# commander
+
+The start and the stop (`order_test.go` keeps their order)
+
+- `commanderRun`: only `Serve` calls `onState`, and its calls never overlap, so `prev` needs no lock. `tr` and `svc` must be set before `Serve` starts.
+- `onState`: a panic there is logged and the update dropped. It can run on the loop's goroutine, where ending the process would skip the clean stop.
+- `crash`: is for the goroutine of `Serve`, which has stopped the loop and given back the locks before a panic gets there.
+- `showTray`: when the tray can't be shown, `sup.Close` comes before `reg.Stop`. The supervisor never served, and the KB7's module would wait for an answer to its switch.
+- `stop`: the new Commander after an update starts only once the locks are free and the icon is gone.
+- `portableHome`: isn't the configuration folder itself, because `settings.toml` there is the folder's own file, which names the default profile.
+
+The tray
+
+- `outcomeBalloons`: a loop that has just started is recognized by a `Run` of `{Profile: -1}` without `Waiting`. Only the supervisor reports that.
+- `openFailureText`: the shell reports "file not found" also for a file that is there but has no program to open it, so the text says "missing" only after a look at the disk.
+- `controlDeps`: `Reload` and `Apply` also reload the device modules. A save for the KB7 can change the game profiles, which the DisplayPad follows too.
+
+Calls to Windows
+
+- `shellOpen` and `runElevated`: the shell may use COM, so the thread is locked and COM is set up on it. `seeMaskNoAsync` is there because the caller has no message loop.
+- `allowForeground`: Windows lets the window's process come to the front only when the process the user is working with, Commander, allows it first.
+- `windowKids.start`: holds the lock across the start, so a connection from the new process waits in `has` until the process is listed.
+- `servedConn`: leaves `windowConn` as soon as it is closed, while calls of the old window may still run. So a new window can connect at once.
+- `failMark` and `serviceBadArgs`: exit codes with the mark can't be mistaken for the 2 of a Go program that panicked, or for the codes Windows gives a process that crashed, which have bit 31 set.
+- `packFields`: `TASKDIALOGCONFIG` and `TASKDIALOG_BUTTON` have no padding, which a Go struct can't express, so they are written field by field.
+- `taskDialogMemory`: holds everything Windows gets an address of, the strings included, in one object on the heap. The dialog runs Go code in its callback, which can move the stack.
+- `taskDialogCallback`: is made once, because callbacks are never freed and their number is limited.
+
+Updates
+
+- `swapMu`: is held for the two renames of a swap, so Commander never ends between them. `waitSwap` only waits for it; after `updCtx` has ended no new swap starts.

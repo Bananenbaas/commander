@@ -47,27 +47,17 @@ type commanderRun struct {
 	logf     func(string, ...any)
 	dir      string
 
-	// The tray exists before Serve starts, and OnState is only called by
-	// Serve. Its calls never overlap, so prev needs no lock.
-	tr        *tray.Tray
-	prev      supervisor.State
-	refusal   refusalBalloon
-	crashOnce sync.Once
-	// svc is set before Serve starts, so OnState sees it.
-	svc *control.Service
-	// The plugins are made once the folder is known, and the device
-	// modules start then; the supervisor only calls them from Serve on.
-	plugins *plugin.Manager
-	reg     *module.Registry
-	// bat keeps the tooltip and the battery icon; made before Serve.
-	bat    *batteryTray
-	reader *battery.Reader
-	// The game profile switched to by hand, which the KB7's loop and the
-	// DisplayPad's share, led by the device the settings follow.
-	sw  *gameswitch.Switch
-	win *windowServer
-	// windowOpen says whether the window is open; set once its server
-	// exists.
+	tr         *tray.Tray
+	prev       supervisor.State
+	refusal    refusalBalloon
+	crashOnce  sync.Once
+	svc        *control.Service
+	plugins    *plugin.Manager
+	reg        *module.Registry
+	bat        *batteryTray
+	reader     *battery.Reader
+	sw         *gameswitch.Switch
+	win        *windowServer
 	windowOpen atomic.Pointer[func() bool]
 	sup        *supervisor.Supervisor
 	upd        *updater
@@ -75,51 +65,34 @@ type commanderRun struct {
 
 	normal, failed, lamp []byte
 
-	served     chan struct{} // closed when Serve has returned
+	served     chan struct{}
 	serveErr   error
 	sessionEnd atomic.Bool
 	ctx        context.Context
 	cancel     context.CancelFunc
-	// updCtx ends checks and downloads once the loop has stopped.
-	updCtx    context.Context
-	updCancel context.CancelFunc
-	// trayUp is closed once tr is set; a menu click could come before.
-	trayUp chan struct{}
+	updCtx     context.Context
+	updCancel  context.CancelFunc
+	trayUp     chan struct{}
 }
 
-// commander runs Commander and returns the exit code: 0 after a clean stop,
-// 1 when it could not start or not stop cleanly.
 func commander(args []string) int {
-	// The run with administrator rights that switches one Windows service
-	// (service.go) comes before everything: it reads no settings, opens no
-	// log and no device, shows nothing, and ends with its exit code.
 	if hasService(args) {
 		return runService(args, winsvc.Control{})
 	}
-	// A folder config next to the program makes Commander portable, unless
-	// a folder argument names another folder.
 	exe, exeErr := os.Executable()
 	if exeErr != nil {
 		exe = ""
 	}
-	// The window process (--window) comes first: it takes no lock, starts
-	// no supervisor and no tray, and has a log of its own. The settings
-	// are read only for a start without a folder.
 	parsed, parseErr := parseStart(args, portableConfig(exe), appdata.LoadFolder)
-	// The installer's switch shows no window, also when its arguments are
-	// wrong, and writes only the user's settings, never portable ones.
 	if errors.Is(parseErr, errBadSetup) || (parseErr == nil && parsed.setup != nil) {
 		return setupMain(args, exe, parsed.setup)
 	}
 	if parseErr == nil && parsed.portable {
-		// Settings, logs and WebView2's data stay in the portable folder.
 		appdata.SetPortable(portableHome(parsed.dir))
 	}
 	if parseErr == nil && parsed.window {
 		return windowMain()
 	}
-	// The tray shows no browser: undo what the WebView2 binding's init set,
-	// so the programs it starts get the environment Commander got.
 	envErr := startenv.Restore()
 
 	logw, logErr := appdata.OpenLog()
@@ -129,10 +102,7 @@ func commander(args []string) int {
 		out = logw
 		boxLogOK.Store(true)
 	}
-	// The log writer puts the date and time in front of every line.
 	logf := log.New(out, "", 0).Printf
-	// A panic on one of Commander's goroutines is written here before the
-	// process ends.
 	panics.SetLog(logf)
 	logf("Commander %s starts", version)
 	if parseErr == nil && parsed.portable {
@@ -176,7 +146,6 @@ func commander(args []string) int {
 	c.makeBatteryTray()
 	c.makeService()
 	c.startModules()
-	// The plugins that are on start now; they end with Commander.
 	c.plugins.Start()
 	defer c.plugins.Close()
 	c.win = newWindowServer(c.svc, c.exe, c.logf)
@@ -192,10 +161,6 @@ func commander(args []string) int {
 	return c.stop()
 }
 
-// setupMain is commander.exe --setup, which the installer runs hidden and
-// waits for: it writes the settings and the Run value as sa says, logs what
-// it did and returns the exit code, 0 when every step worked. sa is nil when
-// the arguments were not usable. It shows nothing.
 func setupMain(args []string, exe string, sa *setupArgs) int {
 	logw, err := appdata.OpenLog()
 	out := io.Discard
@@ -226,11 +191,6 @@ func setupMain(args []string, exe string, sa *setupArgs) int {
 	return 0
 }
 
-// menu builds the tray menu; kb7 says which of the two items of the KB7
-// show now (kb7Items), kb7Name is the KB7's name as the user reads it, asked
-// each time the menu opens, reloadModules has the device modules that run read
-// the configuration again, openWindow is what Open Commander runs, and
-// updates are the items for updates, put after Start with Windows.
 func menu(sup *supervisor.Supervisor, kb7 func() (save, restore bool), kb7Name func() module.DeviceName, reloadModules func(), dir, exe string, logf func(string, ...any), openWindow func(), updates []tray.Item) []tray.Item {
 	items := []tray.Item{
 		{Label: "Open Commander", OnClick: func() {
@@ -244,7 +204,6 @@ func menu(sup *supervisor.Supervisor, kb7 func() (save, restore bool), kb7Name f
 			reloadModules()
 		}},
 		{
-			// Not shown while the KB7 is switched off or was never seen.
 			LabelFunc: func() string { return saveLabel(kb7Name()) },
 			Visible:   func() bool { save, _ := kb7(); return save },
 			OnClick: func() {
@@ -253,8 +212,6 @@ func menu(sup *supervisor.Supervisor, kb7 func() (save, restore bool), kb7Name f
 			},
 		},
 		{
-			// Shown only at rest, and only with the KB7: it ends the rest
-			// and puts the whole layout back, every picture included.
 			Label:   "Restore Commander settings",
 			Visible: func() bool { _, restore := kb7(); return restore },
 			OnClick: func() {
@@ -279,7 +236,6 @@ func menu(sup *supervisor.Supervisor, kb7 func() (save, restore bool), kb7Name f
 	return append(items, []tray.Item{
 		{Label: "Open configuration folder", OnClick: func() { openPath(dir, logf) }},
 		{Label: "Open log", OnClick: func() { openPath(appdata.LogPath(), logf) }},
-		// The same address and the same opening as the window's Help row.
 		{Label: "Help", OnClick: func() {
 			logf("Help chosen")
 			openPath(control.HelpURL, logf)
@@ -292,7 +248,6 @@ func menu(sup *supervisor.Supervisor, kb7 func() (save, restore bool), kb7Name f
 	}...)
 }
 
-// toggleAutostart switches starting with Windows on or off.
 func toggleAutostart(exe, dir string, logf func(string, ...any)) {
 	if exe == "" {
 		messageBox("Start with Windows can't be changed: Commander can't find its own program file.", windows.MB_ICONWARNING)
@@ -309,8 +264,6 @@ func toggleAutostart(exe, dir string, logf func(string, ...any)) {
 	}
 }
 
-// setAutostart switches starting with Windows on, with dir, or off. The menu
-// and the window both use it; the menu's tick reads the registry each time.
 func setAutostart(exe, dir string, on bool, logf func(string, ...any)) error {
 	if exe == "" {
 		return errNoExe
@@ -333,8 +286,6 @@ func setAutostart(exe, dir string, on bool, logf func(string, ...any)) error {
 	return nil
 }
 
-// openPath opens a folder or file the way Explorer does, or one of
-// Commander's own web addresses in the browser; a failure is shown.
 func openPath(path string, logf func(string, ...any)) {
 	if err := shellOpen(path); err != nil {
 		logf("cannot open %s: %v", path, err)
@@ -342,8 +293,6 @@ func openPath(path string, logf func(string, ...any)) {
 	}
 }
 
-// shellOpen runs the shell's "open" verb on path. The shell may use COM for
-// it, so the call is made from a thread of its own with COM set up.
 func shellOpen(path string) error {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -362,9 +311,6 @@ func shellOpen(path string) error {
 	return windows.ShellExecute(0, verb, file, nil, nil, windows.SW_SHOWNORMAL)
 }
 
-// messageBox shows text in a message box titled Commander, with an OK
-// button and the icon in style (MB_ICONINFORMATION or MB_ICONWARNING), and
-// waits for it to be closed.
 func messageBox(text string, style uint32) {
 	t, err := windows.UTF16PtrFromString(text)
 	if err != nil {

@@ -22,23 +22,16 @@ import (
 )
 
 const (
-	// firstCheck is how long after the start the first automatic check
-	// waits, so that it never comes right after the start's own balloons.
 	firstCheck = time.Minute
-	// checkEvery is the time between automatic checks.
 	checkEvery = 24 * time.Hour
-	// lockWait is how long a Commander started by an update waits for the
-	// old one to give back the locks.
-	lockWait = 10 * time.Second
-	// lockRetry is the time between two tries to take the locks.
-	lockRetry = 250 * time.Millisecond
-	readyWait = 30 * time.Second
-	endWait   = 10 * time.Second
+	lockWait   = 10 * time.Second
+	lockRetry  = 250 * time.Millisecond
+	readyWait  = 30 * time.Second
+	endWait    = 10 * time.Second
 )
 
 var endRetry = 5 * time.Second
 
-// Texts of the update balloons.
 const (
 	updateTitle    = "Commander update"
 	checkFailTitle = "Could not check for updates"
@@ -46,12 +39,8 @@ const (
 	busyText       = "An update check or install is already running."
 )
 
-// errUpdateBusy means another check, confirmation or install runs.
 var errUpdateBusy = errors.New(busyText)
 
-// installError is an install that failed: its text is the body of the
-// notification, which is also what the window shows, so the user reads one
-// text for one failure. Unwrap gives the cause for errors.Is and the log.
 type installError struct {
 	text string
 	err  error
@@ -60,58 +49,36 @@ type installError struct {
 func (e *installError) Error() string { return e.text }
 func (e *installError) Unwrap() error { return e.err }
 
-// updater checks for and installs Commander updates, one operation at a
-// time. Its functions are set by the caller; the Windows ones talk to GitHub,
-// show message boxes and balloons and start processes.
 type updater struct {
-	// releases fetches the release list; download fetches a release's
-	// executable into a file that must not exist yet, checked against its
-	// checksum, and removes the file on failure.
 	releases func(context.Context) ([]update.Release, error)
 	download func(context.Context, update.Release, string) error
-	// confirm asks the user; true means yes.
-	confirm func(text string) bool
-	// notify shows a balloon; a click on it runs onClick when that is set.
-	notify func(title, text string, onClick func())
-	logf   func(string, ...any)
-	// start starts the program exe with args and does not wait for it.
-	start  func(exe string, args []string) error
-	launch func(exe string, args []string) (*newCommander, error)
-	// stop asks the loop to stop cleanly (installOffer calls it).
-	stop func()
-	// appsList writes the version that was installed, a tag such as
-	// v0.2.0, into Windows' apps list when the installer put this Commander
-	// there; ok is false for a portable or bare Commander, which has no
-	// entry. nil: there is none.
+	confirm  func(text string) bool
+	notify   func(title, text string, onClick func())
+	logf     func(string, ...any)
+	start    func(exe string, args []string) error
+	launch   func(exe string, args []string) (*newCommander, error)
+	stop     func()
 	appsList func(tag string) (ok bool, err error)
 
-	// current is the running version, exe the running program's real path
-	// and dir the configuration folder the restarted Commander gets.
 	current, exe, dir string
 
-	// swapMu is held while a downloaded program is put in place, so that
-	// Commander never ends between the two renames of the swap.
 	swapMu sync.Mutex
 
 	mu      sync.Mutex
 	busy    bool
 	offer   update.Release
 	hasOff  bool
-	shown   map[string]bool // versions whose balloon was shown
-	restart func() error    // set by installOffer after a good install
-	onOffer func()          // told when the offer is set or cleared (setOnOffer)
+	shown   map[string]bool
+	restart func() error
+	onOffer func()
 }
 
-// setOnOffer has f called after every check that found an update, whoever
-// asked for it, so the window learns of an update found in the background,
-// and after an install cleared the offer, so the window stops offering it.
 func (u *updater) setOnOffer(f func()) {
 	u.mu.Lock()
 	u.onOffer = f
 	u.mu.Unlock()
 }
 
-// begin takes the one-operation guard; false means another one runs.
 func (u *updater) begin() bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -122,53 +89,39 @@ func (u *updater) begin() bool {
 	return true
 }
 
-// end gives the guard back.
 func (u *updater) end() {
 	u.mu.Lock()
 	u.busy = false
 	u.mu.Unlock()
 }
 
-// offered returns the update found by the last check that found one.
 func (u *updater) offered() (update.Release, bool) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	return u.offer, u.hasOff
 }
 
-// waitSwap returns once no swap is in progress. After the updater's context
-// is canceled no new swap starts, so main can then end safely.
 func (u *updater) waitSwap() {
 	u.swapMu.Lock()
-	u.swapMu.Unlock() //nolint:staticcheck // waiting is the point
+	u.swapMu.Unlock()
 }
 
-// pendingRestart returns the restart of an installed update, or nil.
 func (u *updater) pendingRestart() func() error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	return u.restart
 }
 
-// errDevBuild means a development build, which does not look for updates.
 var errDevBuild = errors.New("this is a development build; it does not look for updates")
 
-// asker is who asked for an update check, which decides where it answers.
 type asker int
 
 const (
-	// askedAuto: nobody; the check is one of the automatic ones.
 	askedAuto asker = iota
-	// askedTray: Check now in the tray menu.
 	askedTray
-	// askedWindow: Check now in the window.
 	askedWindow
 )
 
-// check looks for an update for the tray. A manual check, which is Check
-// now in the tray menu, always answers in a balloon; an automatic one only
-// logs, except that a newly found version is offered in a balloon once per
-// run.
 func (u *updater) check(ctx context.Context, manual bool) {
 	by := askedAuto
 	if manual {
@@ -177,18 +130,10 @@ func (u *updater) check(ctx context.Context, manual bool) {
 	_ = u.checkOutcome(ctx, by)
 }
 
-// windowCheck is the check asked in the window. It shows no balloon: it
-// reports what happened, and the window says that under its own button. nil
-// means that it checked (up to date, or an update found, which is then on
-// offer), an error that it failed or did not run.
 func (u *updater) windowCheck(ctx context.Context) error {
 	return u.checkOutcome(ctx, askedWindow)
 }
 
-// checkOutcome looks for an update and reports what happened as windowCheck
-// describes. Only a check asked from the tray menu answers in a balloon
-// whatever it finds. A version that was found counts as shown, also when
-// the window showed it, so an automatic check does not bring it up again.
 func (u *updater) checkOutcome(ctx context.Context, by asker) error {
 	manual := by == askedTray
 	if !u.begin() {
@@ -252,7 +197,6 @@ func (u *updater) checkOutcome(ctx context.Context, by asker) error {
 	return nil
 }
 
-// confirmText is the question asked before installing rel.
 func (u *updater) confirmText(rel update.Release) string {
 	return "Update Commander from " + u.current + " to " + rel.Tag + "?\n\n" +
 		"Commander downloads the new version, checks it against its checksum, " +
@@ -260,10 +204,6 @@ func (u *updater) confirmText(rel update.Release) string {
 		"Release page:\n" + rel.Page
 }
 
-// splitQuestion splits a question such as confirmText's at its first blank
-// line ("\n\n" or "\r\n\r\n"): the question sentence and the explanation
-// after it, without the newlines that start it. Without a blank line, all of
-// text is the question and the explanation is empty.
 func splitQuestion(text string) (question, explanation string) {
 	i, n := strings.Index(text, "\n\n"), 2
 	if j := strings.Index(text, "\r\n\r\n"); j >= 0 && (i < 0 || j < i) {
@@ -275,16 +215,6 @@ func splitQuestion(text string) (question, explanation string) {
 	return text[:i], strings.TrimLeft(text[i+n:], "\r\n")
 }
 
-// install asks the user, downloads rel next to the running program as
-// <exe>.new and swaps it in, keeping the old program as <exe>.old. A failure
-// is notified and returned, with the notification's text as the error's;
-// the running Commander is left as it was. When
-// the user declines, restart and err are both nil and the offer stays.
-//
-// After a good install the updater stays busy: Commander is about to end.
-// restart is then called once the loop has stopped and the locks are given
-// back. It starts the new program with the folder and --updated-from; if that
-// fails, it puts the old program back and starts that with the folder only.
 func (u *updater) install(ctx context.Context, rel update.Release) (restart func() error, err error) {
 	if !u.begin() {
 		u.notify(updateTitle, busyText, nil)
@@ -349,11 +279,6 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 	return func() error { return u.restartWith(undo, rel.Tag) }, nil
 }
 
-// restartWith starts the new program, version tag; if that fails it undoes
-// the swap and starts the old one. The error says what went wrong, also when
-// the old program could be started instead. Once the new program has
-// started, an installed Commander's entry in the apps list gets its version;
-// a failure there is only logged.
 func (u *updater) restartWith(undo func() error, tag string) error {
 	err := u.start(u.exe, []string{u.dir, "--updated-from", u.current})
 	if err == nil {
@@ -376,9 +301,6 @@ func (u *updater) restartWith(undo func() error, tag string) error {
 	return fmt.Errorf("%w; the old version of Commander was restored and started", err)
 }
 
-// installOffer installs the offered update, if there is one, and on success
-// remembers the restart and stops the loop. It is what the menu item and the
-// offer's balloon run. A failed install is returned, for the window to show.
 func (u *updater) installOffer(ctx context.Context) error {
 	rel, ok := u.offered()
 	if !ok {
@@ -515,10 +437,6 @@ func startUnlessSwitching[T io.Closer](restarted bool, switching func() bool, st
 	return none, errSwitching
 }
 
-// newWithRetry calls newSup. When retry is set and it fails because another
-// Commander or kb7screen run holds the locks, it tries again every lockRetry
-// until wait has passed: after an update the old Commander may still be
-// ending.
 func newWithRetry(ctx context.Context, newSup func() (*supervisor.Supervisor, error), wait time.Duration, retry bool) (*supervisor.Supervisor, error) {
 	deadline := time.Now().Add(wait)
 	for {

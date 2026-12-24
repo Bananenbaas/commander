@@ -13,9 +13,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/tray"
 )
 
-// TestMenuHidesTheKB7Items: the tray menu asks, each time it opens, whether
-// its two items of the KB7 show, and every other item is always there. The
-// menu is only built here: nothing is clicked, so no supervisor is needed.
 func TestMenuHidesTheKB7Items(t *testing.T) {
 	save, restore := false, false
 	items := menu(nil, func() (bool, bool) { return save, restore }, func() module.DeviceName { return kb7Product }, func() {}, t.TempDir(), "", t.Logf, func() {}, nil)
@@ -46,11 +43,6 @@ func TestMenuHidesTheKB7Items(t *testing.T) {
 	}
 }
 
-// TestMenuHelp keeps the tray's Help: right after Open log, then the
-// separator and Quit, and it opens control.HelpURL through openPath, the
-// shell's open of Open configuration folder and Open log, which the
-// window's openHelp call reaches too. Nothing is clicked here: a click
-// would open the browser.
 func TestMenuHelp(t *testing.T) {
 	items := menu(nil, func() (bool, bool) { return false, false }, func() module.DeviceName { return kb7Product }, func() {}, t.TempDir(), "", t.Logf, func() {}, nil)
 	at := -1
@@ -80,8 +72,6 @@ func TestMenuHelp(t *testing.T) {
 	}
 }
 
-// TestMenuSaveLabelFollowsTheName: the label of Save to the KB7 is made each
-// time the menu opens, so a rename shows without a restart.
 func TestMenuSaveLabelFollowsTheName(t *testing.T) {
 	name := kb7Product
 	items := menu(nil, func() (bool, bool) { return true, false }, func() module.DeviceName { return name }, func() {}, t.TempDir(), "", t.Logf, func() {}, nil)

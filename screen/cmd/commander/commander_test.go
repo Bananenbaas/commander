@@ -38,14 +38,9 @@ func TestTipFor(t *testing.T) {
 		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: "Swarm II"}}, "Commander: Waiting for Swarm II to close"},
 		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: "lunch"}}, "Commander: Waiting for lunch"},
 		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: run.WaitReplug}}, "Commander: KB7 not responding"},
-		// A reload that failed keeps the old configuration running; the
-		// balloon says so, the tip keeps showing the loop.
 		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}, Err: "Could not reload the configuration"}, "Commander: Profile 3"},
 		{supervisor.State{Phase: supervisor.Applying, Run: none}, "Commander: Saving to the KB7"},
-		// Work for the defaults puts no buttons on the keyboard.
 		{supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true}, "Commander: Working on the KB7"},
-		// Once the work says how far it is, the tooltip shows the line of the
-		// window's progress bar.
 		{supervisor.State{Phase: supervisor.Applying, Run: none, Progress: apply.Progress{Stage: apply.StagePictures, Done: 6, Total: 13}},
 			"Commander: Sending pictures to the KB7: 7 of 13"},
 		{supervisor.State{Phase: supervisor.Applying, Run: none, Progress: apply.Progress{Stage: apply.StageButtons, Done: 1, Total: 3}},
@@ -83,7 +78,6 @@ func TestTipForLongStatus(t *testing.T) {
 		t.Errorf("tip %q not the start of the error with an ellipsis", got)
 	}
 
-	// A character outside the BMP takes two units and is never split.
 	emoji := strings.Repeat("\U0001F600", 80)
 	got = tipFor(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: emoji}}, kb7Product)
 	if n := units(got); n > 127 {
@@ -93,7 +87,6 @@ func TestTipForLongStatus(t *testing.T) {
 		t.Errorf("tip split a character: %q", got)
 	}
 
-	// Exactly 127 units is kept whole.
 	prefix := "Commander: "
 	exact := strings.Repeat("x", 127-units(prefix))
 	if got := tipFor(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: exact}}, kb7Product); got != prefix+exact {
@@ -101,8 +94,6 @@ func TestTipForLongStatus(t *testing.T) {
 	}
 }
 
-// TestFailedText: the balloon of a failed KB7 reads the message as a
-// sentence, then the advice.
 func TestFailedText(t *testing.T) {
 	const advice = " Fix the configuration, then choose Reload configuration."
 	cases := []struct{ name, msg, want string }{
@@ -176,9 +167,6 @@ func TestBalloonsFor(t *testing.T) {
 		{"applying", running, supervisor.State{Phase: supervisor.Applying, Run: none},
 			[]balloon{{"Saving to the KB7", "Keep the keyboard plugged in. It does not type while pictures are sent."}}},
 		{"still applying", supervisor.State{Phase: supervisor.Applying, Run: none}, supervisor.State{Phase: supervisor.Applying, Run: none}, nil},
-		// Work for the defaults applies no buttons and no lighting: no balloon
-		// says so when it starts, and its outcome is Commander's, also while
-		// the loop runs again.
 		{"work for the defaults starts", running,
 			supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true}, nil},
 		{"work for the defaults starts at rest", supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true},
@@ -189,9 +177,6 @@ func TestBalloonsFor(t *testing.T) {
 		{"the same note from an Apply", supervisor.State{Phase: supervisor.Applying, Run: none},
 			supervisor.State{Phase: supervisor.Running, Run: none, Note: "Default settings saved (the KB7 as Commander found it)"},
 			[]balloon{{"Saved to the KB7", "Default settings saved (the KB7 as Commander found it)"}}},
-		// A factory reset is work for the defaults: its note and its
-		// failures are Commander's, and one that got no answer raises the
-		// notice too.
 		{"factory reset done", supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true},
 			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, RestKind: defaults.RestFactory, Note: "The KB7 is on factory settings.", Defaults: true},
 			[]balloon{{"Commander", "The KB7 is on factory settings."}}},
@@ -229,8 +214,6 @@ func TestBalloonsFor(t *testing.T) {
 		{"unplugged while not responding", notAnswering,
 			supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: "keyboard"}}, nil},
 
-		// The keyboard no longer holds the layout: said once, and not again
-		// while the notice stays up.
 		{"keyboard found changed", running, changed, []balloon{{changedTitle(kb7Product), foundText}}},
 		{"the texts of the notice", running, changed,
 			[]balloon{{"KB7 changed", "The KB7 no longer has your Commander settings. Other software changed it, or it was reset. Open Commander to choose what to do."}}},
@@ -245,17 +228,14 @@ func TestBalloonsFor(t *testing.T) {
 		{"changed again after a choice", running, changed, []balloon{{changedTitle(kb7Product), foundText}}},
 		{"putting the profiles back failed", supervisor.State{Phase: supervisor.Applying, Run: none}, unfinished,
 			[]balloon{{"Commander", "Could not save to the KB7: x"}, {changedTitle(kb7Product), unfinishedText}}},
-		// The reason alone changing is the same notice: it is not said again.
 		{"putting the layout back failed", supervisor.State{Phase: supervisor.Applying, Run: none, Changed: true, ChangedBy: defaults.ChangedFound}, unfinished,
 			[]balloon{{"Commander", "Could not save to the KB7: x"}}},
 		{"changed while Commander ends", running,
 			supervisor.State{Phase: supervisor.Stopped, Run: none, Changed: true}, nil},
-		// At rest the window offers no choice, so nothing sends the user there.
 		{"restoring the defaults failed at rest", supervisor.State{Phase: supervisor.Applying, Run: none, Rest: true},
 			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Changed: true, Err: "Could not restore the default settings: x"},
 			[]balloon{{"Commander", "Could not restore the default settings: x"}}},
 
-		// At rest every outcome is Commander's, not that of an apply.
 		{"apply asked at rest", supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true},
 			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: supervisor.RestNote},
 			[]balloon{{"Commander", "Commander is not using the KB7. Nothing goes to it until you restore your Commander settings."}}},
@@ -273,8 +253,6 @@ func TestBalloonsFor(t *testing.T) {
 		{"reload at rest", supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true},
 			supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true}, nil},
 
-		// Progress of the work on the keyboard is for the tooltip and the
-		// window: it shows no balloon, and the outcome is told as before.
 		{"the first progress of an apply", supervisor.State{Phase: supervisor.Applying, Run: none},
 			supervisor.State{Phase: supervisor.Applying, Run: none, Progress: apply.Progress{Stage: apply.StagePictures, Total: 13}}, nil},
 		{"the next picture", supervisor.State{Phase: supervisor.Applying, Run: none, Progress: apply.Progress{Stage: apply.StagePictures, Total: 13}},
@@ -321,7 +299,6 @@ func TestParseStart(t *testing.T) {
 		{[]string{`D:\cfg`, "--updated-from"}, saved(`E:\old`, nil), startArgs{}, errBadArgs},
 		{[]string{"--nope", "a"}, saved(`E:\old`, nil), startArgs{}, errBadArgs},
 		{[]string{"--updated-from", "v1.0.0", "--updated-from", "v2.0.0"}, saved(`E:\old`, nil), startArgs{}, errBadArgs},
-		// The window process needs no folder and never reads the settings.
 		{[]string{"--window"}, saved("", broken), startArgs{window: true}, nil},
 		{[]string{"--window", `D:\cfg`}, saved(`E:\old`, nil), startArgs{}, errBadArgs},
 		{[]string{`D:\cfg`, "--window"}, saved(`E:\old`, nil), startArgs{}, errBadArgs},
@@ -362,14 +339,11 @@ func TestTooManyArgsText(t *testing.T) {
 }
 
 func TestDefaultsOf(t *testing.T) {
-	// A folder Commander never applied anything from has no defaults yet.
 	dir := t.TempDir()
 	if info, ok, err := defaultsOf(dir); err != nil || ok || info != (defaults.Info{}) {
 		t.Fatalf("new folder: %+v, %v, %v; want no defaults", info, ok, err)
 	}
 
-	// A ledger with positions and no snapshot: the builtin factory layout,
-	// which has no date.
 	l, save, err := access.LoadLedger(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -385,8 +359,6 @@ func TestDefaultsOf(t *testing.T) {
 		t.Fatalf("managed folder: %+v, %v, %v; want the builtin defaults", info, ok, err)
 	}
 
-	// The position given back, its picture still known: Commander wrote to
-	// this keyboard, so the defaults are still the builtin ones.
 	l.Release(ledger.Owner{Profile: 0, Page: 1, Position: 3})
 	if err := save(); err != nil {
 		t.Fatal(err)
@@ -396,7 +368,6 @@ func TestDefaultsOf(t *testing.T) {
 		t.Fatalf("no position left, a picture known: %+v, %v, %v; want the builtin defaults", info, ok, err)
 	}
 
-	// A snapshot in the folder is the defaults, whatever the ledger holds.
 	taken := time.Date(2026, 11, 29, 17, 11, 0, 0, time.Local)
 	if err := defaults.Save(dir, defaults.Factory(), defaults.Info{Taken: taken, Version: "test", Kind: defaults.KindFactory}); err != nil {
 		t.Fatal(err)
@@ -406,7 +377,6 @@ func TestDefaultsOf(t *testing.T) {
 		t.Fatalf("with a snapshot: %+v, %v, %v; want the factory snapshot of %v", info, ok, err, taken)
 	}
 
-	// A ledger that cannot be read is an error, not "no defaults".
 	if err := os.WriteFile(filepath.Join(dir, access.LedgerName), []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -415,7 +385,6 @@ func TestDefaultsOf(t *testing.T) {
 	}
 }
 
-// The antenna blinks only while the loop runs and waits for a replug.
 func TestNotAnswering(t *testing.T) {
 	replug := run.Status{Profile: -1, Waiting: run.WaitReplug}
 	cases := []struct {
@@ -435,8 +404,6 @@ func TestNotAnswering(t *testing.T) {
 	}
 }
 
-// TestWithoutSaved: with the window open the balloons of a save or a reload
-// that worked are left out, and those about something wrong stay.
 func TestWithoutSaved(t *testing.T) {
 	in := []balloon{
 		{applyingTitle(kb7Product), applyingText},

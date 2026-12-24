@@ -15,13 +15,10 @@ import (
 
 const lampService = "logi_lamparray_service"
 
-// padService is the DisplayPad's service in the table.
 const padService = "BaseCampService"
 
 const fusionApp = "RGBFusion.exe"
 
-// fakeServices records what the elevated run asks of Windows. No test
-// touches a real service.
 type fakeServices struct {
 	calls []string
 	fail  error
@@ -57,16 +54,12 @@ func TestParseService(t *testing.T) {
 		if err != nil || got != c.want {
 			t.Errorf("%q: %+v, %v, want %+v", c.args, got, err, c.want)
 		}
-		// What Commander starts is what the run reads.
 		if back := serviceCommand(c.want); !reflect.DeepEqual(back, c.args) {
 			t.Errorf("serviceCommand(%+v) = %q, want %q", c.want, back, c.args)
 		}
 	}
 }
 
-// TestServiceRunRefusesEverythingElse keeps the elevated run to its one
-// form: the flag, off or on, and a name of the table. Anything else ends
-// with the code for bad arguments before anything is asked of Windows.
 func TestServiceRunRefusesEverythingElse(t *testing.T) {
 	for _, args := range [][]string{
 		{"--service"},
@@ -131,8 +124,6 @@ func TestServiceRunRefusesEverythingElse(t *testing.T) {
 	}
 }
 
-// TestServiceRunDoesOneChange keeps the run to one call and its exit code
-// to what happened.
 func TestServiceRunDoesOneChange(t *testing.T) {
 	for _, c := range []struct {
 		action string
@@ -164,8 +155,6 @@ func TestServiceRunDoesOneChange(t *testing.T) {
 		t.Error("the exit codes do not tell success from failure")
 	}
 
-	// A switch that failed with its step says so in the exit code, and
-	// Commander reads the same back.
 	f := &fakeServices{fail: &winsvc.SwitchError{Step: winsvc.StepStop, Errno: 1061, Err: errors.New("localized text")}}
 	code := runService([]string{"--service", "off", padService}, winsvc.Control{Backend: f})
 	if code != 0x10030425 {
@@ -177,10 +166,6 @@ func TestServiceRunDoesOneChange(t *testing.T) {
 	}
 }
 
-// TestExitCodeCarriesTheFailure keeps the encoding of a failed switch in
-// the exit code, both ways: every step, the Windows error, a timeout and a
-// pending service come back as they went in; a Windows error too large for
-// the code comes back as none; and any other code is not taken for one.
 func TestExitCodeCarriesTheFailure(t *testing.T) {
 	for _, e := range []winsvc.SwitchError{
 		{Step: winsvc.StepOpen, Errno: 5},
@@ -219,7 +204,6 @@ func TestExitCodeCarriesTheFailure(t *testing.T) {
 			t.Errorf("%+v: window open %v after the code", e, back.WindowOpen())
 		}
 	}
-	// The cases of the evidence of 2026-12-09.
 	for e, want := range map[winsvc.SwitchError]uint32{
 		{Step: winsvc.StepStop, Errno: 1061}:       0x10030425,
 		{Step: winsvc.StepStopWait, Timeout: true}: 0x11040000,
@@ -239,8 +223,6 @@ func TestExitCodeCarriesTheFailure(t *testing.T) {
 	if err := exitError(serviceDone); err != nil {
 		t.Errorf("0 reads as %v", err)
 	}
-	// Bad arguments have a code of their own, and a plain 2, what a Go
-	// program that panicked ends with, is not taken for them.
 	if serviceBadArgs == 2 || serviceBadArgs&0xF0000000 != 0x10000000 {
 		t.Errorf("bad arguments end with 0x%08X, a code a crash can give", serviceBadArgs)
 	}
@@ -259,10 +241,6 @@ func TestExitCodeCarriesTheFailure(t *testing.T) {
 	}
 }
 
-// TestServiceRunComesFirst keeps the elevated run in front of everything
-// else Commander does at its start: its test is the first statement of
-// commander, so no settings, log, device or window comes before it, and it
-// returns straight away.
 func TestServiceRunComesFirst(t *testing.T) {
 	b, err := os.ReadFile("main_windows.go")
 	if err != nil {
@@ -283,7 +261,6 @@ func TestServiceRunComesFirst(t *testing.T) {
 	if len(code) < len(want) || !reflect.DeepEqual(code[:len(want)], want) {
 		t.Fatalf("commander starts with %q, want %q", code[:min(len(code), len(want))], want)
 	}
-	// The run itself is the three calls of runService and nothing more.
 	s, err := os.ReadFile("service.go")
 	if err != nil {
 		t.Fatal(err)
@@ -295,9 +272,6 @@ func TestServiceRunComesFirst(t *testing.T) {
 	}
 }
 
-// TestOnlyTheWindowCallSwitches keeps the switch behind the button:
-// switchService is named in one place outside its own file, the window
-// call's dependency.
 func TestOnlyTheWindowCallSwitches(t *testing.T) {
 	entries, err := os.ReadDir(".")
 	if err != nil {

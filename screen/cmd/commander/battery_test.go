@@ -31,8 +31,6 @@ func TestTipWithBattery(t *testing.T) {
 	}
 }
 
-// A long status is cut so that the battery stays whole and the tooltip
-// within 127 units.
 func TestTipWithBatteryLongStatus(t *testing.T) {
 	part := " · G703 95%, charging"
 	long := strings.Repeat("the configuration cannot be loaded ", 10)
@@ -43,19 +41,16 @@ func TestTipWithBatteryLongStatus(t *testing.T) {
 	if !strings.HasPrefix(got, "Commander: the configuration") || !strings.HasSuffix(got, "…"+part) {
 		t.Errorf("tip %q: want the status cut with an ellipsis, then the battery", got)
 	}
-	// A status that fits with the battery is not cut.
 	prefix := "Commander: "
 	exact := strings.Repeat("x", 127-units(prefix)-units(part))
 	if got := tipWith(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: exact}}, kb7Product, part); got != prefix+exact+part {
 		t.Errorf("a tip of exactly 127 units was cut: %q", got)
 	}
-	// A part that leaves no room is cut with the rest.
 	if got := tipWith(supervisor.State{Phase: supervisor.Starting, Run: none}, kb7Product, strings.Repeat("y", 200)); units(got) != 127 {
 		t.Errorf("tip of %d units, want 127", units(got))
 	}
 }
 
-// fakeTray records what batteryTray hands the tray.
 type fakeTray struct {
 	tips    []string
 	seconds []second
@@ -77,8 +72,6 @@ func (f *fakeTray) SetMain(ico []byte) { f.mains = append(f.mains, string(ico)) 
 
 func (f *fakeTray) lastTip() string { return f.tips[len(f.tips)-1] }
 
-// newTestBatteryTray has the battery as an icon of its own, as the tests
-// of the second icon want it.
 func newTestBatteryTray(choice string) (*batteryTray, *fakeTray) {
 	devices := []battery.Device{{ID: "g703", Name: "G703"}}
 	b := newBatteryTray(devices, choice, true, supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 0}}, nil, func(string, ...any) {})
@@ -93,8 +86,6 @@ func levels(l battery.Level, seen bool) []battery.State {
 	return []battery.State{{ID: "g703", Name: "G703", Level: l, Seen: seen}}
 }
 
-// TestBatteryTrayLevel: the level the window's page takes while the mouse
-// charges is the reader's, as the tooltips show it.
 func TestBatteryTrayLevel(t *testing.T) {
 	b, f := newTestBatteryTray("")
 	b.attach(f)
@@ -123,7 +114,6 @@ func TestBatteryTrayOff(t *testing.T) {
 	if !reflect.DeepEqual(f.seconds, []second{{}}) {
 		t.Fatalf("seconds %+v, want the battery icon off", f.seconds)
 	}
-	// The tooltip carries the battery also while the icon is off.
 	b.setLevels(levels(battery.Level{Percent: 95}, true))
 	if f.lastTip() != "Commander: Profile 3 · G703 95%" {
 		t.Fatalf("tip %q", f.lastTip())
@@ -146,7 +136,6 @@ func TestBatteryTrayIcon(t *testing.T) {
 	}
 	b.setLevels(levels(battery.Level{Percent: 95}, true))
 	want = append(want, second{true, "95/false", "G703 battery: 95%"})
-	// The same level again changes nothing.
 	b.setLevels(levels(battery.Level{Percent: 95}, true))
 	b.setLevels(levels(battery.Level{Percent: 95, Charging: true}, true))
 	want = append(want, second{true, "95/true", "G703 battery: 95%, charging"})
@@ -162,7 +151,6 @@ func TestBatteryTrayIcon(t *testing.T) {
 	want = append(want, second{})
 	b.setChoice("g703")
 	want = append(want, second{true, "-1/false", "G703 battery: unknown"})
-	// An id that is not a device is off.
 	b.setChoice("m2")
 	want = append(want, second{})
 	if !reflect.DeepEqual(f.seconds, want) {
@@ -170,8 +158,6 @@ func TestBatteryTrayIcon(t *testing.T) {
 	}
 }
 
-// Explorer restarting is the tray's to handle; a new attach gives the
-// icon again.
 func TestBatteryTrayAttachGivesAgain(t *testing.T) {
 	b, f := newTestBatteryTray("g703")
 	b.attach(f)
@@ -190,8 +176,6 @@ func TestBatteryTrayDrawFails(t *testing.T) {
 	}
 }
 
-// The setting offers a device once its battery was read, and the one
-// chosen.
 func TestBatteryTrayDevices(t *testing.T) {
 	b, _ := newTestBatteryTray("")
 	if d := b.devices(); d == nil || len(d) != 0 {
@@ -208,7 +192,6 @@ func TestBatteryTrayDevices(t *testing.T) {
 	}
 }
 
-// The real drawing makes an ICO file for every battery state.
 func TestBatteryTrayDraws(t *testing.T) {
 	b := newBatteryTray(nil, "", false, supervisor.State{}, nil, nil)
 	for _, l := range []battery.Level{{Percent: 95}, {Percent: 10, Charging: true}, battery.Unknown} {
@@ -219,14 +202,11 @@ func TestBatteryTrayDraws(t *testing.T) {
 	}
 }
 
-// Without an icon of its own Commander's icon turns into the battery: the
-// second icon stays away, and the choice changes both at once.
 func TestBatteryTrayInCommandersIcon(t *testing.T) {
 	b, f := newTestBatteryTray("g703")
 	b.own = false
 	b.attach(f)
 	b.setLevels(levels(battery.Level{Percent: 95}, true))
-	// The same level again changes nothing.
 	b.setLevels(levels(battery.Level{Percent: 95}, true))
 	if want := []string{"-1/false", "95/false"}; !reflect.DeepEqual(f.mains, want) {
 		t.Fatalf("mains %q, want %q", f.mains, want)
@@ -247,7 +227,6 @@ func TestBatteryTrayInCommandersIcon(t *testing.T) {
 	if last := f.seconds[len(f.seconds)-1]; last.on || f.mains[len(f.mains)-1] != "95/false" {
 		t.Fatalf("back in Commander's icon: second %+v, mains %q", last, f.mains)
 	}
-	// Off gives the helmet back.
 	b.setChoice("")
 	if f.mains[len(f.mains)-1] != "" {
 		t.Fatalf("mains %q, want the helmet back when off", f.mains)

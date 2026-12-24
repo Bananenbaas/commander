@@ -14,13 +14,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// The update question is a task dialog, so its buttons can say "Update" and
-// "Cancel". TASKDIALOGCONFIG and TASKDIALOG_BUTTON are declared inside
-// #include <pshpack1.h> in commctrl.h: 1-byte packing, no padding anywhere,
-// so a pointer after a 4-byte field is not aligned to 8. Go structs cannot
-// express that, so both are written field by field into byte buffers.
-// taskdialog_windows_test.go pins every offset and both sizes.
-
 var (
 	procTaskDialogIndirect  = windows.NewLazySystemDLL("comctl32.dll").NewProc("TaskDialogIndirect")
 	procSetWindowPos        = user32.NewProc("SetWindowPos")
@@ -30,36 +23,26 @@ var (
 const (
 	ptrSize = int(unsafe.Sizeof(uintptr(0)))
 
-	// taskDialogConfigSize is TASKDIALOGCONFIG packed: eight 4-byte
-	// fields and sixteen pointer-sized ones (160 bytes on 64-bit).
 	taskDialogConfigSize = 8*4 + 16*ptrSize
-	// taskDialogButtonSize is TASKDIALOG_BUTTON packed: an int and a
-	// pointer (12 bytes on 64-bit).
 	taskDialogButtonSize = 4 + ptrSize
 
-	tdfAllowDialogCancellation = 0x0008 // TDF_ALLOW_DIALOG_CANCELLATION
-	tdnCreated                 = 0      // TDN_CREATED
+	tdfAllowDialogCancellation = 0x0008
+	tdnCreated                 = 0
 
-	idCancel       = 2   // IDCANCEL
-	idUpdateButton = 100 // the "Update" button, outside the standard IDs 1 to 11
+	idCancel       = 2
+	idUpdateButton = 100
 
-	hwndTopmost = ^uintptr(0) // HWND_TOPMOST, (HWND)-1
-	swpNoSize   = 0x0001      // SWP_NOSIZE
-	swpNoMove   = 0x0002      // SWP_NOMOVE
+	hwndTopmost = ^uintptr(0)
+	swpNoSize   = 0x0001
+	swpNoMove   = 0x0002
 )
 
-// packedField is one field of a packed Windows structure: its name in the
-// header, its size in bytes (4 or ptrSize) and its value.
 type packedField struct {
 	name  string
 	size  int
 	value uintptr
 }
 
-// packFields writes fields one after the other into dst, little endian and
-// without padding, as 1-byte packing lays them out, and returns the offset
-// of each field. It panics when dst is not exactly the size of the fields,
-// so a wrong size constant cannot reach Windows.
 func packFields(dst []byte, fields []packedField) []int {
 	offsets := make([]int, len(fields))
 	off := 0
@@ -81,17 +64,16 @@ func packFields(dst []byte, fields []packedField) []int {
 	return offsets
 }
 
-// taskDialogConfig holds what TASKDIALOGCONFIG points to, as addresses.
 type taskDialogConfig struct {
-	title, instruction, content uintptr // PCWSTR
-	buttons                     uintptr // const TASKDIALOG_BUTTON *
+	title, instruction, content uintptr
+	buttons                     uintptr
 	buttonCount                 int
 	defaultButton               int
 	flags                       uint32
 	callback                    uintptr
 }
 
-// taskDialogConfigFields lists TASKDIALOGCONFIG's fields in header order.
+// Source: TASKDIALOGCONFIG and TASKDIALOG_BUTTON in commctrl.h, Windows SDK
 func taskDialogConfigFields(c taskDialogConfig) []packedField {
 	return []packedField{
 		{"cbSize", 4, uintptr(taskDialogConfigSize)},
@@ -100,7 +82,7 @@ func taskDialogConfigFields(c taskDialogConfig) []packedField {
 		{"dwFlags", 4, uintptr(c.flags)},
 		{"dwCommonButtons", 4, 0},
 		{"pszWindowTitle", ptrSize, c.title},
-		{"hMainIcon", ptrSize, 0}, // union with pszMainIcon; 0 is no icon
+		{"hMainIcon", ptrSize, 0},
 		{"pszMainInstruction", ptrSize, c.instruction},
 		{"pszContent", ptrSize, c.content},
 		{"cButtons", 4, uintptr(c.buttonCount)},
@@ -113,7 +95,7 @@ func taskDialogConfigFields(c taskDialogConfig) []packedField {
 		{"pszExpandedInformation", ptrSize, 0},
 		{"pszExpandedControlText", ptrSize, 0},
 		{"pszCollapsedControlText", ptrSize, 0},
-		{"hFooterIcon", ptrSize, 0}, // union with pszFooterIcon
+		{"hFooterIcon", ptrSize, 0},
 		{"pszFooter", ptrSize, 0},
 		{"pfCallback", ptrSize, c.callback},
 		{"lpCallbackData", ptrSize, 0},
@@ -121,7 +103,6 @@ func taskDialogConfigFields(c taskDialogConfig) []packedField {
 	}
 }
 
-// taskDialogButtonFields lists TASKDIALOG_BUTTON's fields in header order.
 func taskDialogButtonFields(id int, text uintptr) []packedField {
 	return []packedField{
 		{"nButtonID", 4, uintptr(id)},
@@ -129,39 +110,24 @@ func taskDialogButtonFields(id int, text uintptr) []packedField {
 	}
 }
 
-// taskDialogMemory is everything TaskDialogIndirect reads or writes, in one
-// object. Its address is passed to the call, which moves it to the heap,
-// where Go does not move objects: the addresses written into config stay
-// valid while the dialog runs Go code in its callback.
 type taskDialogMemory struct {
 	config  [taskDialogConfigSize]byte
 	buttons [2 * taskDialogButtonSize]byte
 	pressed int32
 
-	// The strings live here, not in variables of taskDialog: stored in this
-	// heap object they are on the heap too, so the callback, which runs on
-	// the calling goroutine and may grow and move its stack, cannot move them
-	// while Windows holds their addresses.
 	title, instruction, content, update, cancel []uint16
 }
 
-// taskDialogCallback brings the dialog to the front and keeps it above
-// other windows, as MB_SETFOREGROUND|MB_TOPMOST did for the message box.
-// Created once: callbacks are never freed and their number is limited.
 var taskDialogCallback = sync.OnceValue(func() uintptr {
 	return windows.NewCallback(func(hwnd, msg, wParam, lParam, refData uintptr) uintptr {
 		if msg == tdnCreated {
 			procSetWindowPos.Call(hwnd, hwndTopmost, 0, 0, 0, 0, swpNoMove|swpNoSize)
 			procSetForegroundWindow.Call(hwnd)
 		}
-		return 0 // S_OK
+		return 0
 	})
 })
 
-// askUpdate asks text, the update question, with the buttons Update and
-// Cancel; true means Update. Cancel is the default, and Escape and the close
-// box cancel. When the task dialog cannot be shown it asks in a message box
-// with Yes and No instead, No being the default, and logs why.
 func askUpdate(text string, logf func(string, ...any)) bool {
 	pressed, err := taskDialog(text)
 	if err == nil {
@@ -171,9 +137,6 @@ func askUpdate(text string, logf func(string, ...any)) bool {
 	return messageBoxYesNo(text)
 }
 
-// taskDialog shows text in a task dialog titled appTitle: the part before
-// the first blank line as the main instruction, the rest as content, with
-// the buttons Update and Cancel. It returns true when Update was pressed.
 func taskDialog(text string) (bool, error) {
 	if err := procTaskDialogIndirect.Find(); err != nil {
 		return false, err
@@ -196,7 +159,7 @@ func taskDialog(text string) (bool, error) {
 		}
 		*s.dst = u
 	}
-	var body uintptr // no content without an explanation
+	var body uintptr
 	if content != "" {
 		body = uintptr(unsafe.Pointer(&mem.content[0]))
 	}
@@ -230,11 +193,8 @@ func taskDialog(text string) (bool, error) {
 	return mem.pressed == idUpdateButton, nil
 }
 
-// idYes is what MessageBox returns for the Yes button.
 const idYes = 6
 
-// messageBoxYesNo asks text in a message box with Yes and No, No being the
-// default; true means Yes.
 func messageBoxYesNo(text string) bool {
 	t, err := windows.UTF16PtrFromString(text)
 	if err != nil {

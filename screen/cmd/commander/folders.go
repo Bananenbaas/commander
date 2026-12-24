@@ -482,14 +482,11 @@ func (r startRecord) write() {
 	if !r.fromArg {
 		return
 	}
-	// A portable Commander finds its folder next to it and never
-	// remembers one.
 	if !r.portable {
 		if err := r.saveFolder(r.dir); err != nil {
 			r.logf("the folder was not remembered: %v", err)
 		}
 	}
-	// When Windows starts Commander, it is with the folder given last.
 	if r.exe == "" {
 		return
 	}

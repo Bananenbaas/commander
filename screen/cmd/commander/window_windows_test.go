@@ -20,20 +20,15 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/pipe"
 )
 
-// helperPipeEnv makes this test binary, started again by a test, dial the
-// pipe it names as a window would (TestHelperWindow). Only the tests read it.
 const helperPipeEnv = "COMMANDER_TEST_HELPER_PIPE"
 
 var testPipes atomic.Int64
 
-// testPipeName returns a pipe name of this test and process only, never
-// the name of the Commander that may run on this machine.
 func testPipeName(t *testing.T) string {
 	n := strings.NewReplacer("/", "-", " ", "-").Replace(t.Name())
 	return fmt.Sprintf(`\\.\pipe\Commander-test-%s-%d-%d`, n, os.Getpid(), testPipes.Add(1))
 }
 
-// logLines records log lines.
 type logLines struct {
 	mu    sync.Mutex
 	lines []string
@@ -57,7 +52,6 @@ func (l *logLines) with(part string) []string {
 	return out
 }
 
-// testServer is a window server on a pipe of the test's own.
 func testServer(t *testing.T, newName func() (string, error)) (*windowServer, *logLines) {
 	t.Helper()
 	logs := &logLines{}
@@ -81,8 +75,6 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 	}
 }
 
-// TestHelperWindow is not a test: started by the tests below with
-// helperPipeEnv set, it dials that pipe and reads until it is closed.
 func TestHelperWindow(t *testing.T) {
 	name := os.Getenv(helperPipeEnv)
 	if name == "" {
@@ -96,7 +88,6 @@ func TestHelperWindow(t *testing.T) {
 	c.Close()
 }
 
-// startHelper starts this test binary as a window that ws started.
 func startHelper(t *testing.T, ws *windowServer) *exec.Cmd {
 	t.Helper()
 	cmd := exec.Command(os.Args[0], "-test.run=^TestHelperWindow$", "-test.count=1")
@@ -107,7 +98,6 @@ func startHelper(t *testing.T, ws *windowServer) *exec.Cmd {
 	return cmd
 }
 
-// readEnds reports whether a read on c ends within a few seconds.
 func readEnds(c io.Reader) bool {
 	done := make(chan struct{})
 	go func() {
@@ -125,8 +115,6 @@ func readEnds(c io.Reader) bool {
 func TestWindowServerRefusesOtherClients(t *testing.T) {
 	ws, logs := testServer(t, func() (string, error) { return testPipeName(t), nil })
 
-	// This test process did not start as a window of ws: it is cut off and
-	// holds nothing, twice in a row.
 	for i := range 2 {
 		c, err := pipe.Dial(ws.pipeName(), 5*time.Second)
 		if err != nil {
@@ -157,7 +145,6 @@ func TestWindowServerRefusesOtherClients(t *testing.T) {
 		t.Fatalf("refusal line %q holds a folder", lines[0])
 	}
 
-	// The next client, a window ws started, connects.
 	cmd := startHelper(t, ws)
 	pid := uint32(cmd.Process.Pid)
 	waitFor(t, "the started window is connected", ws.conn.connected)
@@ -167,8 +154,6 @@ func TestWindowServerRefusesOtherClients(t *testing.T) {
 	if !ws.kids.has(pid) {
 		t.Fatal("the running window is not listed")
 	}
-	// When its connection ends, the window exits; it is no longer listed
-	// then.
 	ws.conn.closeAll()
 	waitFor(t, "the window process has ended", func() bool { return !ws.kids.has(pid) })
 }
@@ -179,8 +164,6 @@ func TestWindowServerServesAWindowAgain(t *testing.T) {
 		cmd := startHelper(t, ws)
 		pid := uint32(cmd.Process.Pid)
 		waitFor(t, "the started window is connected", func() bool { return ws.conn.livePID() == pid })
-		// Closing the window: Commander's side of it is closed here, as
-		// when the window process ends.
 		ws.conn.mu.Lock()
 		live := ws.conn.live
 		ws.conn.mu.Unlock()
@@ -233,9 +216,7 @@ func TestWindowPipeName(t *testing.T) {
 		want string
 	}{
 		{handed, true, handed},
-		// Started by a Commander older than this one, during an update.
 		{"", false, fixed},
-		// Not a name of this user's: the fixed one, as without it.
 		{`\\.\pipe\somewhere-else`, true, fixed},
 	} {
 		if c.set {

@@ -11,10 +11,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/startenv"
 )
 
-// TestStartEnvRecordedBeforeWebView2Init checks that startenv's init runs
-// before the WebView2 binding's, which this test binary links too: the
-// binding sets WEBVIEW2_RELEASE_CHANNEL_PREFERENCE to "0", startenv must have
-// seen the value from before.
 func TestStartEnvRecordedBeforeWebView2Init(t *testing.T) {
 	const name = "WEBVIEW2_RELEASE_CHANNEL_PREFERENCE"
 	at, ok := startenv.At(name)

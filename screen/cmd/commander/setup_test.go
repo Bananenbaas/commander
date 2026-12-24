@@ -30,7 +30,6 @@ func TestParseSetup(t *testing.T) {
 		{[]string{"--setup", `D:\cfg`}, setupArgs{dir: `D:\cfg`}},
 	}
 	for _, c := range good {
-		// The folder next to the program does not count for the installer.
 		st, err := parseStart(c.args, `C:\portable\config`, never)
 		if err != nil || st.setup == nil || st.portable || st.dir != "" {
 			t.Errorf("parseStart(%q) = %+v, %v", c.args, st, err)
@@ -68,7 +67,6 @@ func sameChoice(a, b *bool) bool {
 	return *a == *b
 }
 
-// fakeRun stands in for the Run value: the program it names and the folder.
 type fakeRun struct {
 	exe, dir string
 	set      bool
@@ -94,7 +92,6 @@ func (r *fakeRun) deps(t *testing.T, exe string) setupDeps {
 	}
 }
 
-// useSettings gives the test settings of its own, in %APPDATA%.
 func useSettings(t *testing.T) string {
 	t.Helper()
 	roaming := t.TempDir()
@@ -103,8 +100,6 @@ func useSettings(t *testing.T) string {
 	return filepath.Join(roaming, "Commander", "settings.toml")
 }
 
-// The setup switch writes the folder, the update check and the Run value,
-// and makes a folder that is not there yet.
 func TestRunSetupWritesWhatItShould(t *testing.T) {
 	settings := useSettings(t)
 	dir := filepath.Join(t.TempDir(), "Commander config")
@@ -132,8 +127,6 @@ func TestRunSetupWritesWhatItShould(t *testing.T) {
 	}
 	t.Logf("settings:\n%s", raw)
 
-	// Off removes the Run value of this program and saves the update check
-	// off; the folder stays as it is.
 	if err := runSetup(setupArgs{dir: dir, autostart: &off, checkUpdates: &off}, r.deps(t, exe)); err != nil {
 		t.Fatal(err)
 	}
@@ -145,8 +138,6 @@ func TestRunSetupWritesWhatItShould(t *testing.T) {
 	}
 }
 
-// Off leaves the Run value of another Commander, such as a bare exe the
-// user used before installing, alone.
 func TestRunSetupOffLeavesAnotherProgram(t *testing.T) {
 	useSettings(t)
 	dir := t.TempDir()
@@ -159,7 +150,6 @@ func TestRunSetupOffLeavesAnotherProgram(t *testing.T) {
 	if !r.set || r.exe != other || r.dir != `D:\old` {
 		t.Errorf("Run value of another program changed: %+v", r)
 	}
-	// On moves it to the installed program.
 	on := true
 	installed := filepath.Join(t.TempDir(), "commander.exe")
 	if err := runSetup(setupArgs{dir: dir, autostart: &on}, r.deps(t, installed)); err != nil {
@@ -170,7 +160,6 @@ func TestRunSetupOffLeavesAnotherProgram(t *testing.T) {
 	}
 }
 
-// Choices that were not given are left as they are.
 func TestRunSetupLeavesWhatIsNotGiven(t *testing.T) {
 	useSettings(t)
 	if err := appdata.SaveCheckUpdates(true); err != nil {
@@ -192,8 +181,6 @@ func TestRunSetupLeavesWhatIsNotGiven(t *testing.T) {
 	}
 }
 
-// A relative folder is refused before anything is written; a step that
-// fails does not keep the others from being tried.
 func TestRunSetupErrors(t *testing.T) {
 	settings := useSettings(t)
 	var r fakeRun
@@ -214,7 +201,6 @@ func TestRunSetupErrors(t *testing.T) {
 	}
 }
 
-// The Run value the setup switch writes starts the program on the folder.
 func TestSetupRunValue(t *testing.T) {
 	exe := `C:\Users\p\AppData\Local\Programs\Commander\commander.exe`
 	dir := `D:\Bananenbaas\kb7-commander-sc`

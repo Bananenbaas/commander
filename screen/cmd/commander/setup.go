@@ -9,33 +9,20 @@ import (
 	"path/filepath"
 )
 
-// The hidden setup switch the installer runs once the files are in place:
-//
-//	commander.exe --setup "<folder>" --start-with-windows on|off --check-updates on|off
-//
-// It saves the folder in the settings, writes or removes the Run value and
-// saves the update check, then ends: it takes no lock, shows no window and
-// leaves the keyboard alone. Keeping this in Go keeps the settings file and
-// the Windows quoting of the Run value in tested code, out of the
-// installer's script.
 const (
 	setupFlag     = "--setup"
 	autostartFlag = "--start-with-windows"
 	updatesFlag   = "--check-updates"
 )
 
-// errBadSetup means the arguments hold --setup but are not what the
-// installer passes. No message box says so: the switch shows no window.
 var errBadSetup = errors.New("unusable arguments for --setup")
 
-// setupArgs is what --setup is to do. A nil choice is left as it is.
 type setupArgs struct {
 	dir          string
 	autostart    *bool
 	checkUpdates *bool
 }
 
-// hasSetup reports whether args ask for the setup switch.
 func hasSetup(args []string) bool {
 	for _, a := range args {
 		if a == setupFlag {
@@ -45,9 +32,6 @@ func hasSetup(args []string) bool {
 	return false
 }
 
-// parseSetup reads the arguments of the setup switch: --setup with a folder,
-// and at most once each --start-with-windows and --check-updates with on or
-// off, in any order. Anything else gives errBadSetup.
 func parseSetup(args []string) (setupArgs, error) {
 	var sa setupArgs
 	seen := map[string]bool{}
@@ -85,7 +69,6 @@ func parseSetup(args []string) (setupArgs, error) {
 	return sa, nil
 }
 
-// onOff reads on or off.
 func onOff(s string) (on, ok bool) {
 	switch s {
 	case "on":
@@ -96,26 +79,16 @@ func onOff(s string) (on, ok bool) {
 	return false, false
 }
 
-// setupDeps is what runSetup changes; Windows' are the settings and the Run
-// key of internal/appdata and internal/autostart.
 type setupDeps struct {
-	// exe is the running program, the one the Run value is to start.
 	exe              string
 	saveFolder       func(dir string) error
 	saveCheckUpdates func(on bool) error
-	// enabled, enable and disable are those of internal/autostart.
-	enabled func(exe string) (bool, error)
-	enable  func(exe, dir string) error
-	disable func() error
-	logf    func(string, ...any)
+	enabled          func(exe string) (bool, error)
+	enable           func(exe, dir string) error
+	disable          func() error
+	logf             func(string, ...any)
 }
 
-// runSetup does what sa asks: the folder, which must be absolute, is made
-// when it is missing and saved as the configuration folder; the update check
-// is saved; Start with Windows on writes the Run value for this program and
-// the folder, off removes it only when it names this program, so that a Run
-// value of another Commander is left alone. Each step is tried; the error
-// joins those that failed.
 func runSetup(sa setupArgs, d setupDeps) error {
 	if !filepath.IsAbs(sa.dir) {
 		return fmt.Errorf("the folder %q is not a full path", sa.dir)
@@ -148,7 +121,6 @@ func runSetup(sa setupArgs, d setupDeps) error {
 	return errors.Join(errs...)
 }
 
-// setupAutostart switches Start with Windows for runSetup.
 func setupAutostart(on bool, dir string, d setupDeps) error {
 	if d.exe == "" {
 		return errNoExe

@@ -53,22 +53,16 @@ func (c *commanderRun) mayStart() (code int, ended bool) {
 func (c *commanderRun) startSupervisor() (code int, ended bool) {
 	var err error
 	opts := supervisor.Options{
-		Logf:    c.logf,
-		Version: version,
-		Plugin:  func(p, a string) error { return c.plugins.Action(p, a) },
-		Signals: func() map[string]bool { return c.plugins.Signals() },
-		Switch:  c.sw,
-		// With the KB7 switched off in Settings nothing is loaded for it
-		// and nothing opens it, from the start.
-		Off:    !kb7On(c.reg),
-		Naming: kb7Naming(c.reg),
-		// A reload Commander makes by itself, once a folder that could not
-		// be loaded loads again, has the other devices read it too, as
-		// Reload configuration in the tray does.
+		Logf:     c.logf,
+		Version:  version,
+		Plugin:   func(p, a string) error { return c.plugins.Action(p, a) },
+		Signals:  func() map[string]bool { return c.plugins.Signals() },
+		Switch:   c.sw,
+		Off:      !kb7On(c.reg),
+		Naming:   kb7Naming(c.reg),
 		Reloaded: c.reg.ReloadAll,
 		OnState:  c.onState,
 	}
-	// After an update the old Commander may still be giving back the locks.
 	c.sup, err = startUnlessSwitching(c.parsed.restarted, c.switching, func() (*supervisor.Supervisor, error) {
 		return newWithRetry(context.Background(), func() (*supervisor.Supervisor, error) {
 			return supervisor.New(c.dir, opts)
@@ -95,11 +89,7 @@ func (c *commanderRun) startSupervisor() (code int, ended bool) {
 func (c *commanderRun) makePlugins() {
 	c.plugins = plugin.New(plugin.Options{
 		Dir: c.dir, Version: version, Logf: c.logf,
-		// The yes of the user is kept with Commander's own settings, sealed
-		// for this Windows user, not in the configuration folder.
 		Consent: appdata.PluginConsentStore{},
-		// Started below, once the modules and svc are there. Only the
-		// DisplayPad draws plugin values; the KB7 shows none.
 		OnChange: func() {
 			c.reg.Values()
 			c.svc.PluginsChanged()
@@ -112,8 +102,6 @@ func (c *commanderRun) recordStart() {
 		c.logf("cannot find commander.exe itself, so Start with Windows cannot be changed and updates cannot be installed: %v", c.exeErr)
 	}
 	if c.exe != "" {
-		// Files left by an update. After a restart the old program may still
-		// be ending, so its .old is left to the retry once the tray is up.
 		for _, err := range cleanLeftovers(c.exe, c.parsed.updatedFrom != "") {
 			c.logf("leftover of an update not removed: %v", err)
 		}

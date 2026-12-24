@@ -14,8 +14,6 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-// useTestUninstallKey points setAppsListVersion at a scratch key under HKCU
-// and removes it afterward.
 func useTestUninstallKey(t *testing.T) string {
 	t.Helper()
 	path := fmt.Sprintf(`Software\Commander-uninstall-test-%d-%d`, os.Getpid(), time.Now().UnixNano())
@@ -33,7 +31,6 @@ func TestSetAppsListVersion(t *testing.T) {
 	app := filepath.Join(t.TempDir(), "Commander")
 	exe := filepath.Join(app, "commander.exe")
 
-	// No entry: a portable or bare Commander.
 	if ok, err := setAppsListVersion(exe, "v0.2.0"); ok || err != nil {
 		t.Fatalf("without an entry: %v, %v", ok, err)
 	}
@@ -45,8 +42,6 @@ func TestSetAppsListVersion(t *testing.T) {
 	if err := k.SetStringValue("DisplayVersion", "0.2.0-beta.1"); err != nil {
 		t.Fatal(err)
 	}
-	// An entry without InstallLocation, or for another folder, is not this
-	// program's.
 	if ok, err := setAppsListVersion(exe, "v0.2.0"); ok || err != nil {
 		t.Fatalf("without InstallLocation: %v, %v", ok, err)
 	}
@@ -59,7 +54,6 @@ func TestSetAppsListVersion(t *testing.T) {
 	if v, _, _ := k.GetStringValue("DisplayVersion"); v != "0.2.0-beta.1" {
 		t.Fatalf("DisplayVersion = %q, want it unchanged", v)
 	}
-	// Inno Setup writes the folder with a backslash at the end.
 	if err := k.SetStringValue("InstallLocation", app+`\`); err != nil {
 		t.Fatal(err)
 	}
