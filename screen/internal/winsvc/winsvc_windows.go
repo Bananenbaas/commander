@@ -13,15 +13,10 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// System is Windows' service control manager, and Windows itself for a
-// program.
 func System() Backend { return scm{} }
 
 type scm struct{}
 
-// open opens the service with the access rights asked for; done closes
-// what was opened. found is false, without an error, when Windows has no
-// service of that name.
 func open(name string, access uint32) (h windows.Handle, done func(), found bool, err error) {
 	n, err := windows.UTF16PtrFromString(name)
 	if err != nil {
@@ -45,8 +40,6 @@ func open(name string, access uint32) (h windows.Handle, done func(), found bool
 	}, true, nil
 }
 
-// handle is a service opened through the service control manager, as the
-// switch of switch.go asks it.
 type handle struct{ h windows.Handle }
 
 func (s handle) status() (uint32, error) {
@@ -57,10 +50,7 @@ func (s handle) status() (uint32, error) {
 	return st.CurrentState, nil
 }
 
-// startType reads the service's start type from its configuration.
 func (s handle) startType() (uint32, error) {
-	// The buffer is made of 8 byte words: Windows needs it aligned, and
-	// crashes the program on a byte buffer that happens to sit elsewhere.
 	buf := make([]uint64, 128)
 	for {
 		var need uint32
@@ -77,7 +67,6 @@ func (s handle) startType() (uint32, error) {
 	}
 }
 
-// setStart changes only the service's start type.
 func (s handle) setStart(start uint32) error {
 	return windows.ChangeServiceConfig(s.h, windows.SERVICE_NO_CHANGE, start, windows.SERVICE_NO_CHANGE, nil, nil, nil, nil, nil, nil, nil)
 }
@@ -124,13 +113,9 @@ func (scm) State(name string) (State, error) {
 	return st, nil
 }
 
-// switchAccess is what Off and On ask of the service.
 const switchAccess = windows.SERVICE_QUERY_STATUS | windows.SERVICE_QUERY_CONFIG |
 	windows.SERVICE_STOP | windows.SERVICE_START | windows.SERVICE_CHANGE_CONFIG
 
-// openForSwitch opens the service for Off and On. A failure is a
-// *SwitchError of the step open; a service Windows does not have is
-// ERROR_SERVICE_DOES_NOT_EXIST.
 func openForSwitch(name string) (handle, func(), error) {
 	h, done, found, err := open(name, switchAccess)
 	if err != nil {
@@ -142,7 +127,6 @@ func openForSwitch(name string) (handle, func(), error) {
 	return handle{h}, done, nil
 }
 
-// Off: see switchOff, and endProgram for a program.
 func (scm) Off(name string) error {
 	if s, _ := Lookup(name); s.Program {
 		a, err := rgbFusion()
@@ -159,7 +143,6 @@ func (scm) Off(name string) error {
 	return switchOff(h, realClock)
 }
 
-// On: see switchOn.
 func (scm) On(name string) error {
 	h, done, err := openForSwitch(name)
 	if err != nil {

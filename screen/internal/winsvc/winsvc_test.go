@@ -12,8 +12,6 @@ import (
 	"unicode"
 )
 
-// fakeBackend records what it is asked. No test of this package reaches a
-// real service.
 type fakeBackend struct {
 	calls []string
 	state State
@@ -34,8 +32,6 @@ func (f *fakeBackend) On(name string) error {
 	return nil
 }
 
-// TestTheTable keeps the table at its entries: adding a service is a
-// decision, and this test is where it shows.
 func TestTheTable(t *testing.T) {
 	want := []Service{
 		{Name: "logi_lamparray_service", Display: "Logitech LampArray Service", Device: "g703", Help: "logitech-lamparray-service"},
@@ -45,7 +41,6 @@ func TestTheTable(t *testing.T) {
 	if got := Known(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("the table is %+v, want %+v", got, want)
 	}
-	// What Known gives is a copy.
 	Known()[0].Name = "other"
 	Known()[1].Name = "other"
 	Known()[2].Name = "other"
@@ -64,7 +59,6 @@ func TestTheTable(t *testing.T) {
 			t.Fatalf("the device %q has a service", device)
 		}
 	}
-	// One service per device at most: ForDevice finds the first only.
 	seen := map[string]bool{}
 	for _, s := range Known() {
 		if seen[s.Device] {
@@ -74,9 +68,6 @@ func TestTheTable(t *testing.T) {
 	}
 }
 
-// headingAnchor is the anchor GitHub gives a heading of a Markdown file:
-// lower case, spaces as hyphens, and every character but letters, digits,
-// hyphens and underscores left out.
 func headingAnchor(heading string) string {
 	var b strings.Builder
 	for _, r := range strings.ToLower(strings.TrimSpace(heading)) {
@@ -90,9 +81,6 @@ func headingAnchor(heading string) string {
 	return b.String()
 }
 
-// TestHelpPages keeps the help of every service of the table: its address
-// is HelpPage with the service's anchor, and that anchor is a heading of
-// docs/vendor-services.md, the file HelpPage shows.
 func TestHelpPages(t *testing.T) {
 	if HelpPage != "https://github.com/Bananenbaas/commander/blob/main/docs/vendor-services.md" {
 		t.Fatalf("HelpPage is %q", HelpPage)
@@ -121,8 +109,6 @@ func TestHelpPages(t *testing.T) {
 	}
 }
 
-// TestUnknownNamesNeverReachTheBackend keeps the table the allow-list: a
-// name outside it is refused before anything is asked of Windows.
 func TestUnknownNamesNeverReachTheBackend(t *testing.T) {
 	for _, name := range []string{
 		"", "Spooler", "wuauserv", "WinDefend",
