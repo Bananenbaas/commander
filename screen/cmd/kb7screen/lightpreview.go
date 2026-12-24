@@ -19,17 +19,15 @@ import (
 )
 
 const (
-	lightDelay  = 5  // 1/100 s per frame
-	lightCell   = 40 // pixels per key unit
-	lightSquare = 34 // pixels per LED square
-	lightRound  = 3  // corner rounding in pixels
-	lightMargin = 30 // pixels around the outer LEDs
+	lightDelay  = 5
+	lightCell   = 40
+	lightSquare = 34
+	lightRound  = 3
+	lightMargin = 30
 )
 
 var lightBoard = color.RGBA{R: 0x1A, G: 0x1A, B: 0x1A, A: 0xFF}
 
-// lightCanvas maps key units to pixels so that every mapped LED fits: some
-// lights (media keys, top buttons) lie above the main block, at negative Y.
 type lightCanvas struct {
 	minX, minY float64
 	w, h       int
@@ -57,7 +55,6 @@ func newLightCanvas() lightCanvas {
 	}
 }
 
-// pixel returns the center of an LED in the image.
 func (c lightCanvas) pixel(pt light.Point) (x, y int) {
 	return lightMargin + int(math.Round((pt.X-c.minX)*lightCell)),
 		lightMargin + int(math.Round((pt.Y-c.minY)*lightCell))
@@ -93,8 +90,6 @@ func doLightPreview(c command, stdout io.Writer) error {
 	return nil
 }
 
-// renderLightGIF runs the engine on a fixed clock and draws one frame per
-// step from the payload the keyboard would receive.
 func renderLightGIF(p byte, stack *light.Stack) *gif.GIF {
 	frames := light.Frames(stack)
 
@@ -136,11 +131,6 @@ func renderLightGIF(p byte, stack *light.Stack) *gif.GIF {
 	return g
 }
 
-// lightPalette returns the palette for the whole GIF and a function that maps
-// a color to its index. The squares are flat colors, so no dithering is
-// needed: when the board and all LED colors of all frames number at most 256,
-// the palette holds exactly those colors; otherwise it is palette.Plan9 and
-// each color maps to its nearest entry (looked up once per distinct color).
 func lightPalette(frames [][]color.RGBA) (color.Palette, func(color.RGBA) uint8) {
 	board := lightBoard
 	seen := map[color.RGBA]uint8{board: 0}
@@ -177,19 +167,15 @@ func lightPalette(frames [][]color.RGBA) (color.Palette, func(color.RGBA) uint8)
 	}
 }
 
-// ledColor reads the color of LED i from a payload.
 func ledColor(pl *proto.LightPayload, i int) (r, g, b byte) {
 	base := i/16*48 + i%16
 	return pl[base], pl[base+16], pl[base+32]
 }
 
-// fillSquare draws a square of lightSquare pixels centered on (cx, cy) with
-// rounded corners.
 func fillSquare(img *image.Paletted, cx, cy int, c uint8) {
 	half := lightSquare / 2
 	for y := 0; y < lightSquare; y++ {
 		for x := 0; x < lightSquare; x++ {
-			// Distance past the straight part of the nearest corner.
 			dx := max(lightRound-x, x-(lightSquare-1-lightRound), 0)
 			dy := max(lightRound-y, y-(lightSquare-1-lightRound), 0)
 			if dx*dx+dy*dy > lightRound*lightRound {
@@ -200,8 +186,6 @@ func fillSquare(img *image.Paletted, cx, cy int, c uint8) {
 	}
 }
 
-// writeGIF encodes g into a temporary file next to path and renames it into
-// place, so a failed encode leaves no partial GIF.
 func writeGIF(path string, g *gif.GIF) error {
 	f, err := os.CreateTemp(filepath.Dir(path), ".light-*.tmp")
 	if err != nil {
