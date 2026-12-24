@@ -76,6 +76,24 @@ const (
 	textDrag      = "Drag the report and your photos into the box on the GitHub page, then press Submit."
 	textClose     = "Press Enter to close."
 
+	textX570         = "Gigabyte X570 lighting controller"
+	textGigabyte     = "Gigabyte lighting controller"
+	textEveryZone    = "every zone"
+	textZoneNumber   = "zone %d"
+	textGigabyteBack = "Your lights stay as they are now. The test never sent the command that saves colors on the motherboard.\n" +
+		"To get your old lighting back, open RGB Fusion and set it again. On newer motherboards, RGB Fusion is part of Gigabyte Control Center.\n" +
+		"Without RGB Fusion: shut down the computer, switch off its power supply for 10 seconds, and start it again. That should bring back what the motherboard has saved, but it hasn't been tested yet."
+	textInformation  = "information about the controller"
+	textMoreOrders   = "color order of strip connectors 3 to 6"
+	textController   = "Controller %s, version %s"
+	textStrips       = "Set up for this many LEDs per strip connector: %s"
+	textOrders       = "Color order it has stored: strip connectors %s; motherboard %s"
+	textMoreStrips   = "Color order it has stored for strip connectors 3 to 6: %s"
+	textSupport      = "Can hand its lights to Dynamic Lighting in Windows: %s"
+	textUnknownCount = "unknown"
+	textYes          = "yes"
+	textNo           = "no"
+
 	textIssueTitle = "Lighting test: %s"
 	textIssueBody  = "Drag the report here: %s\nYour photos can go here too.\n\nDevices:"
 )

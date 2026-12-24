@@ -24,7 +24,7 @@ func main() {
 		os.Exit(2)
 	}
 	if *dry {
-		os.Exit(lighttest.Run(context.Background(), lighttest.DrySystem(lighttest.Devices(""), os.Stdout)))
+		os.Exit(lighttest.Run(context.Background(), lighttest.DrySystem(lighttest.AllDevices(), os.Stdout)))
 	}
 	sys, err := realSystem()
 	if err != nil {

@@ -2,6 +2,12 @@
 
 package lighttest
 
+import "github.com/Bananenbaas/commander/screen/internal/gigabyte"
+
 func Devices(board string) []Device {
-	return nil
+	return gigabyteDevices(board)
+}
+
+func AllDevices() []Device {
+	return Devices(gigabyte.BoardName)
 }

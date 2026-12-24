@@ -103,7 +103,7 @@ func testDevices() []Device {
 }
 
 func allDevices() []Device {
-	return append(testDevices(), Devices("")...)
+	return append(testDevices(), AllDevices()...)
 }
 
 type opened struct {
