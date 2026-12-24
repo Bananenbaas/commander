@@ -26,7 +26,6 @@ func tapButton(pos int, program string) layout.Button {
 
 const patience = time.Minute
 
-// harness runs the loop over a fake DisplayPad.
 type harness struct {
 	t      *testing.T
 	pad    *fakePad
@@ -42,16 +41,12 @@ type harness struct {
 	statuses []Status
 	polled   int
 
-	// Plugins, set by prepare; nil without them.
 	look    func(layout.Button) layout.Button
 	values  chan struct{}
 	pressed func(layout.PluginValue, string, bool)
 
-	// The game profile switched to by hand, set by prepare; nil: none.
-	sw *gameswitch.Switch
-	// steps runs the buttons' steps when prepare sets it; nil: runner.
+	sw    *gameswitch.Switch
 	steps Runner
-	// logf is the loop's log when prepare sets it; nil: the test's.
 	logf  func(string, ...any)
 	open  func() (Transport, error)
 	judge *device.Judge
@@ -125,7 +120,6 @@ func start(t *testing.T, setup *Setup, prepare func(h *harness)) *harness {
 	return h
 }
 
-// stop ends the loop and fails the test when it does not end at once.
 func (h *harness) stop() {
 	h.cancel()
 	select {
@@ -183,7 +177,6 @@ func (h *harness) until(what string, cond func() bool) {
 	h.t.Fatalf("waited in vain for %s", what)
 }
 
-// commands are the command reports among ws.
 func commands(ws []wrote) [][]byte {
 	var out [][]byte
 	for _, w := range ws {
@@ -194,7 +187,6 @@ func commands(ws []wrote) [][]byte {
 	return out
 }
 
-// keysSent counts the key announces among ws.
 func keysSent(ws []wrote) int {
 	n := 0
 	for _, c := range commands(ws) {
@@ -205,8 +197,6 @@ func keysSent(ws []wrote) int {
 	return n
 }
 
-// picturesComplete reports whether all twelve key pictures are in ws in full:
-// the last announce is followed by all of its data reports.
 func picturesComplete(ws []wrote) bool {
 	if keysSent(ws) != Keys {
 		return false
@@ -239,8 +229,6 @@ func TestStartThenImagesInOrder(t *testing.T) {
 	if got := commands(ws); !reflect.DeepEqual(got, want) {
 		t.Fatalf("commands:\n% x\nwant\n% x", got, want)
 	}
-	// Each announce is followed by exactly 31 data reports before the next
-	// command: one key at a time.
 	run := -1
 	for i, w := range ws {
 		switch {
@@ -263,8 +251,6 @@ func TestStartThenImagesInOrder(t *testing.T) {
 	if run != 31 {
 		t.Fatalf("the last image had %d data reports", run)
 	}
-	// Key 0's image: 306 zero bytes, then blue, green, red pixels; the red
-	// frame of the built-in style is in it.
 	first := ws[3].r
 	if !bytes.Equal(first[:keyImageSkip], make([]byte, keyImageSkip)) {
 		t.Fatal("the first 306 bytes of an image are not zero")
@@ -331,7 +317,7 @@ func TestAllowed(t *testing.T) {
 		}
 	}
 	wrong := [][]byte{
-		command(0x11, 0x00, 0x00, 0x00, 0x00), // the version read: observed, never sent
+		command(0x11, 0x00, 0x00, 0x00, 0x00),
 		brightnessCommand(101),
 		keyCommand(12),
 		command(0x11, 0x80, 0x00, 0x00, 0x01, 0x01),
@@ -382,7 +368,6 @@ func TestPicturesNotTakenDoNotHang(t *testing.T) {
 	h.cancel()
 	before := len(commands(h.pad.writes()))
 	h.stop()
-	// After the first image went unanswered, the next command is a start.
 	cs := commands(h.pad.writes())
 	if n := len(cs) - before; n > 3 {
 		t.Fatalf("%d commands sent after the stop", n)
@@ -452,7 +437,6 @@ func TestLockAndUnlock(t *testing.T) {
 			t.Fatal("the black panel is not all zero")
 		}
 	}
-	// A key press while locked does nothing.
 	h.mu.Lock()
 	h.setup.Pad.Buttons = map[string][]layout.Button{"desktop.toml": {tapButton(1, "a.exe")}}
 	h.mu.Unlock()
@@ -507,7 +491,6 @@ func TestGameProfileSwitchSendsTwelve(t *testing.T) {
 	if got := h.runner.list()[0]; got != "tap b.exe at DisplayPad position 0" {
 		t.Fatalf("ran %q", got)
 	}
-	// Back to Desktop: twelve again.
 	before = len(h.pad.writes())
 	h.setRunning(starCitizen.Program, false)
 	h.until("Desktop's pictures", func() bool { return keysSent(h.pad.writes()[before:]) == Keys })
@@ -515,8 +498,6 @@ func TestGameProfileSwitchSendsTwelve(t *testing.T) {
 
 var dayZ = layout.Game{Name: "DayZ", Program: "DayZ_x64.exe", File: "profiles/dayz.toml"}
 
-// sawRedAt reports whether the image sent after the first announce of key k
-// in ws has a red pixel.
 func sawRedAt(ws []wrote, k int) bool {
 	for i, w := range ws {
 		if w.data || !bytes.Equal(w.r, keyCommand(k)) || i+1+31 > len(ws) {
@@ -572,7 +553,6 @@ func TestOwnButtonShowsOnlyItsOwn(t *testing.T) {
 	if got := h.runner.list(); !reflect.DeepEqual(got, []string{"tap b.exe at DisplayPad position 5"}) {
 		t.Fatalf("ran %q", got)
 	}
-	// Its last button removed: back to Desktop's, all twelve.
 	before = len(h.pad.writes())
 	h.mu.Lock()
 	h.setup = setupWith(map[string][]layout.Button{"desktop.toml": {tapButton(0, "a.exe"), tapButton(1, "a.exe")}}, starCitizen)
@@ -602,8 +582,6 @@ func TestSwitchBetweenProfilesOnDesktopsButtonsSendsNothing(t *testing.T) {
 	if n := len(h.pad.writes()[before:]); n != 0 {
 		t.Fatalf("%d reports sent on switches that keep Desktop's buttons", n)
 	}
-	// The control: the loop did follow the switches. Star Citizen is
-	// active; once it has a button of its own all twelve go.
 	h.mu.Lock()
 	h.setup = setupWith(map[string][]layout.Button{
 		"desktop.toml":      {tapButton(0, "a.exe")},
@@ -670,7 +648,7 @@ func TestKeyPressRunsTheSteps(t *testing.T) {
 	h.pad.press(2)
 	h.pad.press()
 	h.pad.press(7)
-	h.pad.press(7, 3) // key 3 has no button
+	h.pad.press(7, 3)
 	h.pad.press()
 	h.pad.press(11)
 	want := []string{

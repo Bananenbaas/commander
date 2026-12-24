@@ -16,9 +16,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
-// gradient is a picture whose every pixel differs from its neighbors, so
-// that any change to how it is scaled or placed changes the result;
-// alpha gives every other column half transparency.
 func gradient(w, h int, alpha bool) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	for y := 0; y < h; y++ {
@@ -33,9 +30,6 @@ func gradient(w, h int, alpha bool) *image.NRGBA {
 	return img
 }
 
-// quadrants is a w x h picture of four colors: red at the top left,
-// green at the top right, blue at the bottom left and white at the bottom
-// right.
 func quadrants(w, h int) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	for y := 0; y < h; y++ {
@@ -69,10 +63,6 @@ func savePNG(t *testing.T, img image.Image) string {
 	return p
 }
 
-// TestUncroppedPicturesUnchanged pins a key and the lock picture of own
-// pictures without a crop to the hashes of the drawing before a part of a
-// picture could be chosen, so that nothing is sent to the DisplayPad again
-// for it.
 func TestUncroppedPicturesUnchanged(t *testing.T) {
 	for _, c := range []struct {
 		w, h      int
@@ -84,7 +74,6 @@ func TestUncroppedPicturesUnchanged(t *testing.T) {
 		{50, 50, false, "89eb675d28af13db6c0a7b2624a039ba221c16bd527ea30d439f5f168ab21441", "cc51c591c757bb99a50ce35617fc35b11ec9a8e805bfb31a471d31aaffbec2c8"},
 	} {
 		p := savePNG(t, gradient(c.w, c.h, c.alpha))
-		// Fit given in full (zoom 1, the center) draws as no crop at all.
 		for _, crop := range []picture.Crop{{}, {Zoom: 1, At: picture.Place{X: 0.5, Y: 0.5, Set: true}}} {
 			name := fmt.Sprintf("%dx%d %+v", c.w, c.h, crop)
 			key, err := KeyPicture(&layout.Button{Picture: p, Crop: crop})
@@ -105,8 +94,6 @@ func TestUncroppedPicturesUnchanged(t *testing.T) {
 	}
 }
 
-// TestKeyPictureCrop: the crop is drawn inside the rim; the rim stays
-// black.
 func TestKeyPictureCrop(t *testing.T) {
 	p := savePNG(t, quadrants(200, 100))
 	is := func(img *image.NRGBA, x, y int, want color.NRGBA) {
@@ -118,7 +105,6 @@ func TestKeyPictureCrop(t *testing.T) {
 	red := color.NRGBA{R: 0xff, A: 0xff}
 	green := color.NRGBA{G: 0xff, A: 0xff}
 	black := color.NRGBA{A: 0xff}
-	// Fill: 152 x 76, its middle showing.
 	img, err := KeyPicture(&layout.Button{Picture: p, Crop: picture.Crop{Zoom: 2}})
 	if err != nil {
 		t.Fatal(err)
@@ -128,14 +114,11 @@ func TestKeyPictureCrop(t *testing.T) {
 	is(img, Margin+10, Margin+Inner-1, color.NRGBA{B: 0xff, A: 0xff})
 	is(img, 5, Side/2, black)
 	is(img, Side/2, Side-5, black)
-	// Its left edge at the left of the space: all of it red at the top.
 	img, _ = KeyPicture(&layout.Button{Picture: p, Crop: picture.Crop{Zoom: 2, At: picture.Place{X: 0, Y: 0.5, Set: true}}})
 	is(img, Margin+Inner-2, Margin+10, red)
 	is(img, Margin+Inner, Margin+10, black)
 }
 
-// TestLockPictureCrop: a square picture filled into the panel, its middle
-// rows showing, then its top ones.
 func TestLockPictureCrop(t *testing.T) {
 	p := savePNG(t, quadrants(100, 100))
 	fill := picture.FillZoom(100, 100, PanelW, PanelH)
@@ -155,9 +138,6 @@ func TestLockPictureCrop(t *testing.T) {
 	}
 }
 
-// TestLockCropChangeWhileLocked: a reload that only changes the part of
-// the lock picture that shows sends the panel again while Windows is
-// locked.
 func TestLockCropChangeWhileLocked(t *testing.T) {
 	lock := writePNG(t, t.TempDir(), "lock.png", 40, 12)
 	setup := setupWith(nil)

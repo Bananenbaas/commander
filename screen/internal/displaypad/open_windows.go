@@ -10,10 +10,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
-// Open opens the DisplayPad's command and data collections with overlapped
-// I/O, so a write never waits for the read kept outstanding. It sends
-// nothing. ErrNotFound when no DisplayPad is connected, or when one lists
-// other collections (a device.LayoutError).
 func Open() (Transport, error) {
 	p, err := device.OpenPair(padLayout)
 	if err != nil {
@@ -22,8 +18,6 @@ func Open() (Transport, error) {
 	return pair{p}, nil
 }
 
-// pair adds and drops the report ID 0 the DisplayPad's reports carry on
-// Windows.
 type pair struct{ p *device.Pair }
 
 func withID(r []byte) []byte {

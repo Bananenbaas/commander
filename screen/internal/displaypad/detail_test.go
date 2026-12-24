@@ -14,8 +14,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 )
 
-// logBook is the log of a test: the loop's lines and the detailed ones, in
-// the order they came, as in commander.log.
 type logBook struct {
 	mu    sync.Mutex
 	lines []string
@@ -33,12 +31,8 @@ func (b *logBook) all() []string {
 	return append([]string(nil), b.lines...)
 }
 
-// ms is the duration in a detailed line, which a test cannot pin.
 var ms = regexp.MustCompile(`\d+ms`)
 
-// runSwitches runs the DisplayPad through a start, a switch by a button's
-// step and a game that starts, at level, and returns its log with the
-// durations as "Nms".
 func runSwitches(t *testing.T, level string) []string {
 	t.Helper()
 	book := &logBook{}
@@ -64,16 +58,12 @@ func runSwitches(t *testing.T, level string) []string {
 	return out
 }
 
-// normalSwitches is the log of runSwitches at Normal, line for line as it
-// was before the detailed level existed.
 var normalSwitches = []string{
 	"DisplayPad connected",
 	"DisplayPad: showing the buttons of star-citizen.toml",
 	"DisplayPad: showing the buttons of dayz.toml",
 }
 
-// TestNormalLogUnchanged: at Normal the DisplayPad writes the lines it
-// always wrote, and nothing more.
 func TestNormalLogUnchanged(t *testing.T) {
 	got := runSwitches(t, appdata.LogNormal)
 	if strings.Join(got, "\n") != strings.Join(normalSwitches, "\n") {
@@ -81,10 +71,6 @@ func TestNormalLogUnchanged(t *testing.T) {
 	}
 }
 
-// TestDetailedLog: at Detailed the same run also says each write, how long
-// it took and whether it was answered, and why the active game profile
-// changed; the lines of Normal are all still there, in their order, and no
-// detailed line holds raw bytes or a program's name.
 func TestDetailedLog(t *testing.T) {
 	got := runSwitches(t, appdata.LogDetailed)
 	text := strings.Join(got, "\n")
@@ -100,7 +86,6 @@ func TestDetailedLog(t *testing.T) {
 			t.Errorf("the detailed log lacks %q", want)
 		}
 	}
-	// Normal's lines, in their order.
 	i := 0
 	for _, l := range got {
 		if i < len(normalSwitches) && l == normalSwitches[i] {
@@ -118,7 +103,6 @@ func TestDetailedLog(t *testing.T) {
 	t.Logf("the detailed log:\n%s", text)
 }
 
-// rawHex matches two hex bytes in a row, as a raw report would show.
 var rawHex = regexp.MustCompile(`\b[0-9a-f]{2} [0-9a-f]{2}\b`)
 
 var _ = time.Second

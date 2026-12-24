@@ -10,26 +10,21 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/action"
 )
 
-// wrote is one report written to the fake DisplayPad.
 type wrote struct {
-	data bool // on the data collection; else a command
+	data bool
 	r    []byte
 	at   time.Time
 }
 
-// fakePad is a Transport that records every report and answers as the
-// captures of our DisplayPad show (docs/DISPLAYPAD.md): every
-// command with the same bytes, and an image with 21 00 ff ff once its last
-// data report is in.
 type fakePad struct {
 	mu      sync.Mutex
 	log     []wrote
 	in      chan []byte
 	open    bool
 	opens   int
-	left    int  // data reports still to come for the image announced
-	silent  bool // answers nothing at all
-	noTake  bool // echoes commands but never takes an image
+	left    int
+	silent  bool
+	noTake  bool
 	lost    bool
 	readErr error
 }
@@ -44,7 +39,6 @@ func (f *fakePad) Open() (Transport, error) {
 	f.open = true
 	f.opens++
 	f.left, f.lost = 0, false
-	// What was queued for the last open is gone with its handle.
 	for len(f.in) > 0 {
 		<-f.in
 	}
@@ -131,7 +125,6 @@ func (f *fakePad) Close() error {
 	return nil
 }
 
-// press queues a key report with the keys down.
 func (f *fakePad) press(keys ...int) {
 	r := make([]byte, CommandLen)
 	r[0] = keyReport
@@ -163,7 +156,6 @@ func (f *fakePad) isOpen() bool {
 	return f.open
 }
 
-// fakeRunner records what the loop asks of the step runner.
 type fakeRunner struct {
 	mu   sync.Mutex
 	done []string
