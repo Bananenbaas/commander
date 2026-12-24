@@ -129,7 +129,7 @@ func TestLConnectBlocks(t *testing.T) {
 	b.running = []string{"L-Connect 3.exe"}
 	b.press("1", "", "stop", "n", "")
 	b.run()
-	wants(t, "screen", b.out.String(), "\n"+textLConnect+"\nTo go on")
+	wants(t, "screen", b.out.String(), "\n"+textLConnect+"\nTo skip ")
 	if strings.Contains(b.out.String(), "Close it") {
 		t.Error("two texts say what to do first")
 	}

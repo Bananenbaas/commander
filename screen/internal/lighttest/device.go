@@ -166,9 +166,11 @@ func (d Device) named(cs []device.HIDCollection) bool {
 	return d.Named == nil || slices.ContainsFunc(cs, func(c device.HIDCollection) bool { return d.is(c) && d.Named(c.Name) })
 }
 
-func (d Device) steps() int {
+func (d Device) steps() int { return stepsOf(d.Zones) }
+
+func stepsOf(zones []Zone) int {
 	n := 0
-	for _, z := range d.Zones {
+	for _, z := range zones {
 		n += len(z.Shows)
 	}
 	return n

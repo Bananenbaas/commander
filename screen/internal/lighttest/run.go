@@ -70,7 +70,8 @@ type runner struct {
 	rep   *report
 	name  string
 	jobs  []*job
-	total int
+	done  int
+	used  int
 	ended bool
 
 	watching *watching
@@ -189,7 +190,8 @@ func (r *runner) leftOut(j *job) (out bool, err error) {
 	if r.owed == w {
 		err = r.startAgain(w, true)
 	}
-	r.both(fmt.Sprintf(textDeviceLeftOut, j.name))
+	j.over = true
+	r.both(fmt.Sprintf(textDeviceSkipped, j.name))
 	return true, err
 }
 
@@ -245,20 +247,19 @@ func (r *runner) choose() error {
 	for _, j := range r.jobs {
 		if j.color {
 			colors++
-			j.first = r.total + 1
-			r.total += j.dev.steps()
 		}
 		r.note("Chosen: %s, %s", j.label(), j.kind())
 	}
-	if r.total == 0 {
+	total := r.total()
+	if total == 0 {
 		return r.wait(textNoSteps)
 	}
-	r.note("Steps: %d", r.total)
+	r.note("Steps: %d", total)
 	text = textSteps
 	if slices.ContainsFunc(r.jobs, func(j *job) bool { return j.dev.Does != "" }) {
 		text = textStepsWithDeck
 	}
-	r.say(fmt.Sprintf(text, r.total, max((r.total+stepsPerMinute-1)/stepsPerMinute, 2)))
+	r.say(fmt.Sprintf(text, total, max((total+stepsPerMinute-1)/stepsPerMinute, 2)))
 	if colors > 1 {
 		r.say(textSplit)
 	}
@@ -302,6 +303,8 @@ func (r *runner) begin(j *job) {
 
 func (r *runner) one(j *job, final bool) (aside bool, err error) {
 	err = r.test(j, final)
+	r.count()
+	j.over = final || !errors.Is(err, errAside)
 	switch {
 	case err == nil:
 		r.both(fmt.Sprintf(textDoneWithOne, j.name))
@@ -377,7 +380,11 @@ func (r *runner) pauseText(j *job, err error) string {
 			}
 		}
 		if len(others) > 0 {
-			texts = slices.Insert(texts, 0, fmt.Sprintf(textRunning, strings.Join(others, ", ")))
+			them := "it"
+			if len(others) > 1 {
+				them = "them"
+			}
+			texts = slices.Insert(texts, 0, fmt.Sprintf(textRunning, strings.Join(others, ", "), them))
 		}
 		return strings.Join(texts, "\n")
 	case errors.Is(err, errGone):
@@ -418,7 +425,7 @@ func (r *runner) pass(j *job) error {
 	if err := r.connect(j); err != nil {
 		return err
 	}
-	for ; j.next < len(j.dev.Zones); j.next++ {
+	for ; j.next < len(j.dev.Zones); r.advance(j) {
 		err := r.zone(j)
 		var refused *DeviceError
 		if errors.As(err, &refused) {
@@ -440,7 +447,7 @@ func (r *runner) pass(j *job) error {
 			j.results[j.next] = map[bool]string{true: textCommandNotTaken, false: textWasNotTaken}[j.dev.Zones[j.next].Guide != nil]
 		}
 		if j.refused++; j.refused >= refusedMax {
-			j.next++
+			r.advance(j)
 			return errGivenUp
 		}
 		r.both(fmt.Sprintf(textNotTaken, j.name, j.what()))
@@ -468,7 +475,7 @@ func (r *runner) connect(j *job) error {
 		return err
 	}
 	if seconds := j.dev.slowReads(); seconds > 0 {
-		r.say(fmt.Sprintf(textReading, j.name) + " " + fmt.Sprintf(textTakes, seconds))
+		r.say(fmt.Sprintf(textReadingOf, j.name) + " " + fmt.Sprintf(textTakes, seconds))
 	}
 	return r.reads(j)
 }
@@ -578,7 +585,7 @@ func (r *runner) zone(j *job) error {
 			r.note("%s: %s", z.Name, f.Note)
 		}
 		if f.Skip != "" {
-			r.both(fmt.Sprintf(textLeftOut, strings.ToUpper(z.Name[:1])+z.Name[1:], f.Skip))
+			r.both(fmt.Sprintf(textSkips, z.Name, f.Skip))
 			j.results[j.next] = f.Skip
 			return nil
 		}
@@ -590,6 +597,7 @@ func (r *runner) zone(j *job) error {
 		if err := r.showZone(j, z); err != nil {
 			return err
 		}
+		r.sayDark(j)
 		j.results[j.next] = fmt.Sprintf(textSecondForm, j.results[j.next])
 		return nil
 	}
@@ -613,14 +621,45 @@ func (r *runner) zone(j *job) error {
 			return err
 		}
 		j.works = !r.sys.Dry && !strings.HasPrefix(j.results[j.next], textAnswerNone)
+		r.sayDark(j)
 		j.results[j.next] = fmt.Sprintf(textBothForms, first, j.results[j.next])
+	} else {
+		r.sayDark(j)
 	}
 	j.second = true
 	return nil
 }
 
+func (r *runner) sayDark(j *job) {
+	if strings.HasPrefix(j.results[j.next], textNoneTyped) {
+		r.say(textDarkPart)
+	}
+}
+
+func (r *runner) step(show int) int {
+	r.used = max(r.used, show+1)
+	return r.done + show + 1
+}
+
+func (r *runner) count() { r.done, r.used = r.done+r.used, 0 }
+
+func (r *runner) advance(j *job) {
+	r.count()
+	j.next++
+}
+
+func (r *runner) total() int {
+	n := r.done
+	for _, j := range r.jobs {
+		if !j.over && !r.lost[j.dev.Watch] {
+			n += stepsOf(j.dev.Zones[j.next:])
+		}
+	}
+	return n
+}
+
 func (r *runner) guided(j *job, z Zone) error {
-	line := fmt.Sprintf(textStepOf, j.step(j.next), r.total, z.Name)
+	line := fmt.Sprintf(textStepOf, r.step(0), r.total(), z.Name)
 	r.say("")
 	r.note("")
 	r.note("%s %s", r.clock(), line)
@@ -708,9 +747,8 @@ func (r *runner) showZone(j *job, z Zone) error {
 }
 
 func (r *runner) shows(j *job, z Zone) (again bool, err error) {
-	step := j.step(j.next)
 	for k, s := range z.Shows {
-		line := fmt.Sprintf(textStep, step+k, r.total, z.Name, s.Color)
+		line := fmt.Sprintf(textStep, r.step(k), r.total(), z.Name, s.Color)
 		r.say("")
 		r.say(line)
 		r.note("")
@@ -1056,6 +1094,7 @@ func (r *runner) offerPage() {
 	}
 	address := r.address()
 	if r.sys.OpenURL(address) != nil {
+		r.say(textAddress)
 		r.say(address)
 	}
 	if r.sys.ShowReport(r.name) == nil {

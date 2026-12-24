@@ -34,6 +34,7 @@ var krakenWatch = &Watch{
 	Silent: textKrakenSilent,
 	Alarm:  textKrakenAlarm,
 	Again:  textKrakenAgain,
+	Urgent: textKrakenUrgent,
 	IfUsed: textCAMIfUsed,
 	NotYet: textCAMNotYet,
 	Later:  textCAMLater,

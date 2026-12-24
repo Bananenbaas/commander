@@ -154,10 +154,10 @@ func TestDevicesThatDoNotAnswerTheirReads(t *testing.T) {
 		t.Errorf("opened %d collections, want those of the Kraken, the mouse and the Stream Deck", len(*all))
 	}
 	wants(t, "screen", b.out.String(),
-		"1. Corsair HX1500i (1b1c:1c1f): read only\n", "Corsair HX1500i: the report has what Windows says about it.\n",
+		"1. Corsair HX1500i (1b1c:1c1f): read only\n", "The report has what Windows says about the Corsair HX1500i.\n",
 		"The NZXT Kraken Elite V2 didn't answer. "+textNeedsStart+"\n",
-		"The Razer DEATHADDER V2 PRO WIRELESS didn't answer. Check that it's switched on and that Razer Synapse is closed.",
-		"The USB Receiver didn't answer. Check that it's switched on and that Logitech G HUB is closed.",
+		"The Razer DEATHADDER V2 PRO WIRELESS didn't answer. Make sure your device is switched on and Razer Synapse is closed.",
+		"The USB Receiver didn't answer. Make sure your device is switched on and Logitech G HUB is closed.",
 		"The Stream Deck XL didn't answer.\n")
 	wants(t, "report", b.report.String(), "\nHID++ requests, ", "no HID++ device answered\n", "the Razer device did not answer\n", "the Stream Deck did not answer\n",
 		"didn't answer. "+textNeedsStart+"\n")

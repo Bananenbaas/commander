@@ -170,11 +170,11 @@ func TestATroubledPumpEndsTheNZXTPart(t *testing.T) {
 			text = textKrakenSilent
 		}
 		out := c.out.String()
-		wants(t, name, out, text, "The NZXT RGB Controller is left out.")
-		if !strings.Contains(out, text+"\n\n"+textKrakenAgain+"\n") {
+		wants(t, name, out, text, "The test skips the NZXT RGB Controller.")
+		if !strings.Contains(out, text+"\n\n"+textKrakenUrgent+"\n") {
 			t.Errorf("%s: CAM isn't asked for right after", name)
 		}
-		if n := strings.Count(out, textKrakenAgain); n != 1 {
+		if n := strings.Count(out, textKrakenUrgent); n != 1 || strings.Contains(out, textKrakenAgain) {
 			t.Errorf("%s: asked %d times to start CAM", name, n)
 		}
 		wants(t, name, c.report.String(), tt.cause, "  channel 1: not tested", "  the logo: "+textNoneTyped)
@@ -192,7 +192,7 @@ func TestTroubleBetweenTwoDevicesAndAtTheEnd(t *testing.T) {
 	if c.opens(0x2012) != 0 {
 		t.Error("the second device was opened")
 	}
-	wants(t, "screen", c.out.String(), textKrakenAlarm+"\n\n"+textKrakenAgain+"\n"+textNext+"\nThe NZXT RGB Controller is left out.\n")
+	wants(t, "screen", c.out.String(), textKrakenAlarm+"\n\n"+textKrakenUrgent+"\n"+textNext+"\nThe test skips the NZXT RGB Controller.\n")
 
 	c = pumpBench(t, 0x300c, 64, bothNZXT(t)[0])
 	c.press("1", "").press("n", "n", "n")
@@ -201,8 +201,8 @@ func TestTroubleBetweenTwoDevicesAndAtTheEnd(t *testing.T) {
 	if code := c.run(); code != 0 {
 		t.Errorf("code %d\n%s", code, c.out.String())
 	}
-	if n := strings.Count(c.out.String(), textKrakenAgain); n != 2 {
-		t.Errorf("asked %d times to start CAM, want again after the alarm", n)
+	if out := c.out.String(); strings.Count(out, textKrakenAgain) != 1 || strings.Count(out, textKrakenUrgent) != 1 {
+		t.Errorf("CAM isn't asked for again after the alarm:\n%s", out)
 	}
 }
 
@@ -246,7 +246,7 @@ func TestWithoutAPumpReadingNoNZXTDeviceIsOpened(t *testing.T) {
 			t.Errorf("%s: an NZXT device was opened", name)
 		}
 		c.coolerReads(t)
-		wants(t, name, c.out.String(), "The NZXT RGB Controller is left out.", textKrakenAgain, textNothingShown)
+		wants(t, name, c.out.String(), "The test skips the NZXT RGB Controller.", textKrakenUrgent, textNothingShown)
 	}
 }
 
@@ -315,7 +315,7 @@ func TestThePumpIsReadNextToOtherLightingPrograms(t *testing.T) {
 	if c.opens(0x2012) != 0 {
 		t.Error("the NZXT device was opened next to OpenRGB")
 	}
-	wants(t, "screen", c.out.String(), "Running now: NZXT CAM, OpenRGB.", "Running now: OpenRGB.")
+	wants(t, "screen", c.out.String(), "Running now: NZXT CAM, OpenRGB. Close them, ", "Running now: OpenRGB. Close it, ")
 
 	unlisted := false
 	for name, change := range map[string]func(*cooled){
@@ -333,9 +333,9 @@ func TestThePumpIsReadNextToOtherLightingPrograms(t *testing.T) {
 		c.press("1", "", "").then(key2{after: 3 * time.Second, do: func() { change(c) }})
 		c.then(key2{after: 10 * time.Minute, text: "stop"}).press("n", "")
 		now := c.now
-		c.sys.Out = &firstTime{w: &c.out, text: textKrakenAgain, now: func() time.Time { return c.now }, at: &now}
+		c.sys.Out = &firstTime{w: &c.out, text: textKrakenUrgent, now: func() time.Time { return c.now }, at: &now}
 		c.run()
-		wants(t, name, c.out.String(), textKrakenAgain)
+		wants(t, name, c.out.String(), textKrakenUrgent)
 		if took := now.Sub(time.Date(2026, 12, 24, 15, 4, 5, 678e6, time.UTC)); took > 30*time.Second {
 			t.Errorf("%s: CAM was asked for after %v", name, took)
 		}
@@ -381,7 +381,7 @@ func TestAnotherNZXTCoolerMeansNoNZXTColors(t *testing.T) {
 		if len(c.fakes) != 0 {
 			t.Errorf("%04x: %d devices were opened", product, len(c.fakes))
 		}
-		wants(t, "screen", c.out.String(), textKrakenSilent, textKrakenAgain, "The NZXT RGB Controller is left out.")
+		wants(t, "screen", c.out.String(), textKrakenSilent, textKrakenUrgent, "The test skips the NZXT RGB Controller.")
 		wants(t, "report", c.report.String(), fmt.Sprintf("1e71:%04x", product))
 	}
 }
@@ -432,7 +432,7 @@ func TestAKrakenIsOnlyListed(t *testing.T) {
 	c := pumpBench(t, 0x3012, 512, bothNZXT(t)[0])
 	c.press("2", "", "n", "")
 	c.run()
-	wants(t, "screen", c.out.String(), "NZXT Kraken Elite: the report has what Windows says about it.\n")
+	wants(t, "screen", c.out.String(), "The report has what Windows says about the NZXT Kraken Elite.\n")
 }
 
 func TestStoppingStillAsksForCAM(t *testing.T) {

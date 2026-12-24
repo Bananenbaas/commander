@@ -29,6 +29,7 @@ type Watch struct {
 	Silent   string
 	Alarm    string
 	Again    string
+	Urgent   string
 	IfUsed   string
 	NotYet   string
 	Later    string
@@ -254,6 +255,9 @@ func (r *runner) startAgain(w *Watch, wait bool) error {
 	if needed {
 		text = w.Again
 	}
+	if r.lost[w] {
+		text = w.Urgent
+	}
 	for !runs {
 		r.say("")
 		r.both(text)
@@ -267,7 +271,7 @@ func (r *runner) startAgain(w *Watch, wait bool) error {
 		runs = r.runs(w)
 		switch {
 		case before != r.lost[w]:
-			text = w.Again
+			text = w.Urgent
 		case !needed || r.sys.Dry || runs:
 			return nil
 		case last:

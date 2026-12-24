@@ -129,15 +129,15 @@ func TestTheStreamDeck(t *testing.T) {
 	}
 	wants(t, "screen", b.out.String(),
 		"1. Elgato Stream Deck XL (0fd9:006c): "+textDeckDoes,
-		"Steps: 6, about 2 minutes.", textDeckIntro,
+		"Up to 6 steps, about 2 minutes.", textDeckIntro,
 		"Step 1 of 6: the test waits for a key press and sends nothing. Press Enter to go on, or type stop and press Enter.\n",
 		"Press the top-left key of the Stream Deck.\n", "Seen: key 1.\n",
 		"Step 2 of 6: the brightness goes to 30%. Press Enter to go on, or type stop and press Enter.\n",
-		"Did the keys get darker?\nType y, n or o (something else) and press Enter.\n",
+		"Did the keys get darker?\nType y for yes, n for no, or o for something else, and press Enter.\n",
 		"Step 3 of 6: the brightness goes to 100%.", "Are the keys bright again?\n",
 		"Step 4 of 6: a red picture with 1 goes to the top-left key.",
-		"Which key shows the picture? Type its row and column, counted from the top left (for example 1 1), or none.\n",
-		"Is the picture upright? Type y, n or o and press Enter.\n",
+		"Which key shows the picture? Type its row and column, counted from the top left (for example 1 1), or type none, and press Enter.\n",
+		"Is the picture upright?\nType y for yes, n for no, or o for something else, and press Enter.\n",
 		"Step 5 of 6: a green picture with 32 goes to the bottom-right key.",
 		"Step 6 of 6: the Stream Deck shows its logo again.", "Is the logo back?\n", textDeckBack)
 	if strings.Contains(b.out.String(), textDeckLogo) {
@@ -306,7 +306,7 @@ func TestAPictureTheStreamDeckDoesNotTake(t *testing.T) {
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
-	wants(t, "screen", b.out.String(), "The Elgato Stream Deck XL didn't take that command. The test connects to it again", "The Elgato Stream Deck XL didn't take that command, so this part is skipped.")
+	wants(t, "screen", b.out.String(), "The Elgato Stream Deck XL didn't accept that command. The test connects to it again", "The Elgato Stream Deck XL didn't accept that command, so the test skips this part.")
 	wants(t, "report", b.report.String(), "  a red picture with 1 goes to the top-left key: "+textCommandNotTaken+"\n", "  the Stream Deck shows its logo again: y\n")
 }
 

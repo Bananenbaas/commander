@@ -54,7 +54,7 @@ func TestADeviceNextToItsMakersProgramIsRead(t *testing.T) {
 	}
 	wants(t, "report", b.report.String(), "  firmware (00 81): v0.0\n", "OpenRazer lists it as BLACKWIDOW_V4", "\nStream Deck requests (",
 		"Reads of the color test left for later: running: RGB Fusion\n", "  the logo: "+textNotTested)
-	wants(t, "screen", b.out.String(), "The report has what the Razer Basilisk V3 says about itself.\n", "Gigabyte lighting controller: the report has what Windows says about it.\n")
+	wants(t, "screen", b.out.String(), "The report has what the Razer Basilisk V3 says about itself.\n", "The report has what Windows says about the Gigabyte lighting controller.\n")
 }
 
 func TestTwoOfTheSameDeviceAreEachRead(t *testing.T) {
@@ -191,11 +191,11 @@ func TestTheUserKnowsHowLongItTakes(t *testing.T) {
 	b := newBench(t, featureDevice(), outputDevice(2, 0xe0, 353))
 	b.press("all", "stop", "n", "")
 	b.run()
-	wants(t, "screen", b.out.String(), "Steps: 16, about 4 minutes. Each step shows one color.\n"+textSplit+"\n"+textStart+"\n")
+	wants(t, "screen", b.out.String(), "Up to 16 steps, about 4 minutes. Each step shows one color.\n"+textSplit+"\n"+textStart+"\n")
 	b = deckBench(t)
 	b.press("1", "stop", "n", "")
 	b.run()
-	wants(t, "screen", b.out.String(), "Steps: 6, about 2 minutes. Each step shows one color, or tries one thing on the Stream Deck.\n"+textStart+"\n")
+	wants(t, "screen", b.out.String(), "Up to 6 steps, about 2 minutes. Each step shows one color, or tries one thing on the Stream Deck.\n"+textStart+"\n")
 }
 
 func TestOnlyEnterGoesOn(t *testing.T) {

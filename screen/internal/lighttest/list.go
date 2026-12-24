@@ -21,12 +21,12 @@ type job struct {
 	group   []device.HIDCollection
 	path    string
 	gate    *gate
-	first   int
 	next    int
 	refused int
 	started bool
 	changed bool
 	back    bool
+	over    bool
 	looked  bool
 	read    bool
 	second  bool
@@ -59,14 +59,6 @@ func (j *job) whatOf(zone int) string {
 		return textCommand
 	}
 	return textColor
-}
-
-func (j *job) step(zone int) int {
-	n := j.first
-	for _, z := range j.dev.Zones[:zone] {
-		n += len(z.Shows)
-	}
-	return n
 }
 
 func jobsFrom(devs []Device, cs []device.HIDCollection, personal []string) []*job {

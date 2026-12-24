@@ -89,8 +89,8 @@ func TestTheASRockBoard(t *testing.T) {
 		"LEDs per part: 1, 30, 50, 30, 8, 12, 5, 30\n",
 		"Parts the board has: 1, 3, 5, 6\n",
 		"read input report 00 10 00 00 aa + 60 x 00\n",
-		" Step 1 of 32: RGB LED header 1 goes red.\n", " Step 9 of 32: addressable header 1 goes red.\n", " Step 21 of 32: the I/O cover goes red.\n",
-		"  RGB LED header 2: "+textNoPart+"\n", "  the PCB: "+textNoPart+"\n", "  the chipset: The right colors", "Old lighting back", textASRockBack)
+		" Step 1 of 32: RGB LED header 1 goes red.\n", " Step 5 of 28: addressable header 1 goes red.\n", " Step 13 of 24: the I/O cover goes red.\n",
+		"  RGB LED header 2: "+textNoPart+"\n", "  the circuit board (PCB): "+textNoPart+"\n", "  the chipset: The right colors", "Old lighting back", textASRockBack)
 	if strings.Contains(b.report.String(), textBackNotSent) {
 		t.Error("the way back failed")
 	}
@@ -220,12 +220,12 @@ func TestTheScreenSaysThatASilentBoardTakesTime(t *testing.T) {
 	b := asrockBench(t, "00 00 00 00 00 01 1e 1e 1e 1e 1e 1e 1e", "00", "00 00 00 00 00 01", asrockZones(nil)...)
 	b.press("1", "", "n", "n", "")
 	b.run()
-	wants(t, "screen", b.out.String(), "Now the ASRock lighting controller.\nReading the ASRock lighting controller first. This can take up to 11 seconds.\n", "\nRGB LED header 2 is left out: ")
+	wants(t, "screen", b.out.String(), "Now the ASRock lighting controller.\nReading the ASRock lighting controller. Don't unplug it. This can take up to 11 seconds.\n", "\nThe test skips RGB LED header 2: the motherboard doesn't have it.\n")
 
 	b = nzxtBench(t, 0x2012, 64)
 	b.press("1", "", "stop", "n", "")
 	b.run()
-	if strings.Contains(b.out.String(), "Reading the NZXT RGB Controller first") {
+	if strings.Count(b.out.String(), "Reading the NZXT RGB Controller. ") != 1 {
 		t.Error("two seconds need no text")
 	}
 }

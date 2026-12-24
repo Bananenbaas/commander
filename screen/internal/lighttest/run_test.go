@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -137,12 +139,35 @@ func (b *bench) run() int {
 	for _, f := range b.early {
 		b.onlyReads(f)
 	}
+	b.stepsRunOn()
 	for _, secret := range []string{"SECRETSERIAL", "SERIAL", "de ad be ef", "53 45 52 49", "Jane", "JANE"} {
 		if strings.Contains(b.report.String(), secret) {
 			b.t.Errorf("the report has %q in it", secret)
 		}
 	}
 	return code
+}
+
+var stepLine = regexp.MustCompile(`(?m)^Step (\d+) of (\d+): `)
+
+func (b *bench) steps() (out [][2]int) {
+	for _, m := range stepLine.FindAllStringSubmatch(b.out.String(), -1) {
+		n, _ := strconv.Atoi(m[1])
+		of, _ := strconv.Atoi(m[2])
+		out = append(out, [2]int{n, of})
+	}
+	return out
+}
+
+func (b *bench) stepsRunOn() {
+	b.t.Helper()
+	last := 0
+	for _, s := range b.steps() {
+		if s[0] < 1 || s[0] > last+1 || s[0] > s[1] {
+			b.t.Errorf("step %d of %d comes after step %d", s[0], s[1], last)
+		}
+		last = max(last, s[0])
+	}
 }
 
 func (b *bench) sent() []string {
@@ -198,7 +223,7 @@ func TestAFullRun(t *testing.T) {
 		}
 	}
 	wants(t, "report", b.report.String(),
-		"Commander lighting test v9\nDate 2026-12-24 15:04 +0000\nWindows 10.0.1\nMotherboard TEST BOARD PRO\n",
+		"Commander device test v9\nDate 2026-12-24 15:04 +0000\nWindows 10.0.1\nMotherboard TEST BOARD PRO\n",
 		"Chosen: Test Board (1234:0001), colors\n",
 		"Steps: 16\n",
 		"input 0, output 0, feature 64 bytes\n    feature report cc",
@@ -216,18 +241,18 @@ func TestAFullRun(t *testing.T) {
 		featureDevice().WayBack, textDone,
 		"Summary\nTest Hub (1234:0002):\n  Channel 1: Something else: only half a ring\n",
 		"Test Board (1234:0001):\n  Header 1: The right colors: red, green, blue, off\n  Header 2: Other colors: ")
-	wants(t, "screen", b.out.String(), "2. Test Board (1234:0001): colors", "Steps: 16, about 4 minutes.", textNextDevice, featureDevice().WayBack, b.name, textShown, textClose,
-		"If any light is red or just changed, press Enter.")
+	wants(t, "screen", b.out.String(), "2. Test Board (1234:0001): colors", "Up to 16 steps, about 4 minutes.", textNextDevice, featureDevice().WayBack, b.name, textShown, textClose,
+		"If you see a red light, or any light changed, press Enter.")
 	if !strings.HasSuffix(b.report.String(), "\n"+textEnd+"\n") || !strings.Contains(b.report.String(), textEndsWith) || b.held != 0 {
 		t.Errorf("held for %v, the report ends with %q", b.held, b.report.String()[len(b.report.String())-60:])
 	}
 	if strings.Contains(b.out.String(), "cc 60") {
 		t.Error("the screen shows packets")
 	}
-	if b.name != "lighttest-2026-12-24-150405.txt" || len(b.urls) != 1 {
+	if b.name != "devicetest-2026-12-24-150405.txt" || len(b.urls) != 1 {
 		t.Errorf("name %q, pages %q", b.name, b.urls)
 	}
-	wants(t, "page", b.urls[0], "https://github.com/Bananenbaas/commander/issues/new?", "lighttest-2026-12-24-150405.txt", "Test%20Hub")
+	wants(t, "page", b.urls[0], "https://github.com/Bananenbaas/commander/issues/new?", "devicetest-2026-12-24-150405.txt", "Test%20Hub")
 	if i, j := strings.Index(b.report.String(), outputDevice(2, 0xe0, 353).WayBack), strings.Index(b.report.String(), "Step 5 of 16"); i > j {
 		t.Error("the way back came after the next device's colors")
 	}
@@ -240,7 +265,40 @@ func TestADarkZoneTakesOneKey(t *testing.T) {
 		t.Errorf("code %d", code)
 	}
 	equal(t, b.sent(), boardStart(), boardZone(1)[:2], boardZone(1)[6:], boardZone(2), boardZone(3)[:2], boardZone(3)[6:])
-	wants(t, "report", b.report.String(), "  Header 1: "+textNoneTyped+"\n  Header 2: The right colors", " Step 5 of 12: Header 2 goes red.")
+	wants(t, "report", b.report.String(), "  Header 1: "+textNoneTyped+"\n  Header 2: The right colors", " Step 2 of 9: Header 2 goes red.")
+}
+
+func TestTheStepNumbersHaveNoGaps(t *testing.T) {
+	b := newBench(t, featureDevice())
+	b.press("1", "", "n", "", "", "", "", "r").press(zoneKeys...).press("n", "n", "")
+	b.run()
+	want := [][2]int{{1, 12}, {2, 9}, {3, 9}, {4, 9}, {5, 9}, {2, 9}, {3, 9}, {4, 9}, {5, 9}, {6, 9}}
+	if got := b.steps(); !slices.Equal(got, want) {
+		t.Errorf("%v, want %v", got, want)
+	}
+	if n := strings.Count(b.out.String(), textDarkPart+"\n"); n != 2 {
+		t.Errorf("says %d times that the rest of a part is skipped, want 2", n)
+	}
+
+	board, hub := featureDevice(), outputDevice(2, 0xe0, 353)
+	board.Programs, hub.Programs = nil, board.Programs
+	b = newBench(t, board, hub)
+	b.press("all", "", "").then(key2{after: 3 * time.Second, do: func() { b.running = []string{"BoardStudio.exe"} }})
+	b.press("s", "", "n", "n", "n").then(key2{after: 3 * time.Second, do: func() { b.running = nil }}).press("n", "n", "")
+	b.run()
+	want = [][2]int{{1, 16}, {2, 16}, {3, 16}, {4, 19}, {5, 16}, {6, 13}, {7, 10}}
+	if got := b.steps(); !slices.Equal(got, want) {
+		t.Errorf("a device put aside: %v, want %v\n%s", got, want, b.out.String())
+	}
+}
+
+func TestAPageThatDoesNotOpen(t *testing.T) {
+	b := newBench(t, featureDevice())
+	b.sys.OpenURL = func(string) error { return errors.New("no browser") }
+	b.sys.ShowReport = func(string) error { return errors.New("no folder") }
+	b.press("1", "stop", "y", "")
+	b.run()
+	wants(t, "screen", b.out.String(), textAddress+"\nhttps://github.com/", "\n"+textDrag+"\n")
 }
 
 func TestKeysPressedTooEarlyAreDropped(t *testing.T) {
@@ -376,7 +434,7 @@ func TestARefusedWriteSkipsTheZoneAndTwoTheDevice(t *testing.T) {
 	if code := b.run(); code != 0 {
 		t.Errorf("code %d", code)
 	}
-	wants(t, "screen", b.out.String(), "The Test Board didn't take two colors in a row", "Step 1 of 16: Channel 1 goes red.")
+	wants(t, "screen", b.out.String(), "The Test Board didn't accept two colors in a row", "Step 1 of 16: Channel 1 goes red.")
 	wants(t, "report", b.report.String(), "  Header 2: "+textWasNotTaken+"\n  Header 3: not tested")
 
 	b = newBench(t, featureDevice())
@@ -428,7 +486,7 @@ func TestADeviceCanBeLeftOut(t *testing.T) {
 	if code := b.run(); code != 0 || b.opened != 0 {
 		t.Errorf("code %d, opened %d times", code, b.opened)
 	}
-	wants(t, "screen", b.out.String(), "To leave the Test Board out, type s", textNothingShown)
+	wants(t, "screen", b.out.String(), "To skip the Test Board, type s", textNothingShown)
 	wants(t, "report", b.report.String(), "Left out.", "  Header 1: not tested")
 }
 
@@ -480,7 +538,7 @@ func TestADeviceThatWasAwayBetweenTwoKeys(t *testing.T) {
 		t.Errorf("opened %d times, want 2", b.opened)
 	}
 	equal(t, b.sent(), boardStart(), boardZone(1), boardZone(2)[:4], boardStart(), boardZone(2), boardZone(3))
-	wants(t, "screen", b.out.String(), "The Test Board didn't take that color. The test connects to it again")
+	wants(t, "screen", b.out.String(), "The Test Board didn't accept that color. The test connects to it again")
 	wants(t, "report", b.report.String(), "  Header 2: The right colors", "  Header 3: The right colors")
 	if strings.Contains(b.report.String(), textWasNotTaken) {
 		t.Error("a color counts as refused")
@@ -519,7 +577,7 @@ func TestADeviceThatCannotBeOpened(t *testing.T) {
 		t.Errorf("code %d", code)
 	}
 	wants(t, "screen", b.out.String(), "The Test Board couldn't be opened.")
-	wants(t, "report", b.report.String(), "left for later: the device couldn't be opened: access denied\nTest Board: the report has what Windows says about it.\n", "Paused: the device couldn't be opened: access denied")
+	wants(t, "report", b.report.String(), "left for later: the device couldn't be opened: access denied\nThe report has what Windows says about the Test Board.\n", "Paused: the device couldn't be opened: access denied")
 }
 
 func TestAnotherAnswerMeansNoColors(t *testing.T) {
@@ -650,7 +708,7 @@ func TestPick(t *testing.T) {
 }
 
 func TestTheAddressStaysShort(t *testing.T) {
-	r := &runner{name: "lighttest-2026-12-24-150405.txt"}
+	r := &runner{name: "devicetest-2026-12-24-150405.txt"}
 	for i := range 60 {
 		r.jobs = append(r.jobs, &job{name: fmt.Sprintf("A device with a long name, number %d", i), ids: "1234:5678"})
 	}

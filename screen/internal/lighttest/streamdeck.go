@@ -33,7 +33,7 @@ func streamDeckDevices() []Device {
 	set := func(report []byte) Packet { return Packet{Kind: device.FeatureReport, Bytes: report} }
 	dim, full := set(streamdeck.BrightnessReport(streamdeck.BrightnessLow)), set(streamdeck.BrightnessReport(streamdeck.BrightnessFull))
 	logo := set(streamdeck.LogoReport())
-	upright := deckAsk(textDeckUpright, textDeckUpright+" "+textYesNoShort, textDeckTurned)
+	upright := deckAsk(textDeckUpright, textDeckUpright+"\n"+textYesNoOther, textDeckTurned)
 	d := Device{
 		Name: textDeck, Vendor: streamdeck.Vendor, Product: streamdeck.ProductXL,
 		Match: func(c device.HIDCollection) bool {
