@@ -240,12 +240,13 @@ func TestSwitchErrorText(t *testing.T) {
 		}
 	}
 	// The step numbers travel in an exit code: they never change.
-	for s, want := range map[Step]uint8{StepOpen: 1, StepStatus: 2, StepStop: 3, StepStopWait: 4, StepSetStart: 5, StepStart: 6, StepStartWait: 7} {
+	for s, want := range map[Step]uint8{StepOpen: 1, StepStatus: 2, StepStop: 3, StepStopWait: 4, StepSetStart: 5, StepStart: 6, StepStartWait: 7,
+		StepFind: 8, StepCheck: 9, StepWindow: 10, StepReadStartup: 11, StepRemoveStartup: 12, StepEnd: 13, StepEndWait: 14} {
 		if uint8(s) != want || !s.Known() {
 			t.Errorf("%v is %d, want %d", s, uint8(s), want)
 		}
 	}
-	if StepNone.Known() || Step(8).Known() {
+	if StepNone.Known() || Step(15).Known() {
 		t.Error("an unknown step counts as known")
 	}
 }

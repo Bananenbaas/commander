@@ -17,10 +17,12 @@ import (
 //	commander.exe --service off <name>
 //	commander.exe --service on <name>
 //
+// The one program of the table (RGB Fusion) is only switched off.
+//
 // That run makes the one change and ends: it reads no settings, opens no
 // device, writes no log and shows nothing. The name must be in the table of
-// internal/winsvc, so the run cannot be used to switch any other service,
-// whoever starts it.
+// internal/winsvc, so the run cannot be used to switch any other service or
+// end any other program, whoever starts it.
 
 // serviceFlag starts the arguments of the elevated run.
 const serviceFlag = "--service"
@@ -45,7 +47,9 @@ const (
 //	bit 25         Pending: the service was starting or stopping, nothing was sent
 //	bit 24         Timeout: the service did not report the state asked for in time
 //	bits 16 to 23  the step (winsvc.Step: 1 open, 2 status, 3 stop, 4 wait for
-//	               stop, 5 set start, 6 start, 7 wait for start)
+//	               stop, 5 set start, 6 start, 7 wait for start; of a program:
+//	               8 find, 9 check, 10 window, 11 read startup entry, 12 remove
+//	               startup entry, 13 end, 14 wait for the end)
 //	bits 0 to 15   Windows' error number, 0 when there is none or it is larger
 //
 // So "stop: Windows error 1061" is 0x1003_0425. The mark keeps these codes
@@ -119,7 +123,8 @@ func hasService(args []string) bool {
 }
 
 // parseService reads the arguments of the elevated run: exactly --service,
-// then off or on, then the name of a service of the table.
+// then off or on, then the name of a service of the table; a program only
+// takes off.
 func parseService(args []string) (serviceArgs, error) {
 	if len(args) != 3 || args[0] != serviceFlag {
 		return serviceArgs{}, errBadService
@@ -132,7 +137,7 @@ func parseService(args []string) (serviceArgs, error) {
 	default:
 		return serviceArgs{}, errBadService
 	}
-	if _, ok := winsvc.Lookup(args[2]); !ok {
+	if s, ok := winsvc.Lookup(args[2]); !ok || sa.on && s.Program {
 		return serviceArgs{}, errBadService
 	}
 	sa.name = args[2]

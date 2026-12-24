@@ -55,9 +55,10 @@ func kb7Reached(st supervisor.State) bool {
 	return st.Phase == supervisor.Running && st.Run.Waiting == "" && st.Run.Profile >= 0
 }
 
-// noteKB7 remembers that Commander reached the keyboard in this process.
+// noteKB7 remembers that Commander reached the keyboard in this process, or
+// found one that it refuses.
 func (s *Service) noteKB7(st supervisor.State) {
-	if !kb7Reached(st) {
+	if !kb7Reached(st) && !kb7Refused(st) {
 		return
 	}
 	s.mu.Lock()
@@ -66,7 +67,7 @@ func (s *Service) noteKB7(st supervisor.State) {
 }
 
 // kb7Known reports whether the KB7 is a device of this user: Commander
-// reached it in this process, or the folder has its files. So a user who
+// reached or refused it in this process, or the folder has its files. So a user who
 // never had a KB7 starts with none, and a KB7 that is unplugged stays in the
 // sidebar as not connected.
 func (s *Service) kb7Known(st supervisor.State) bool {

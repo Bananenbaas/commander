@@ -96,6 +96,8 @@
       saving: null,
       picking: false,
       note: "",
+      waits: false,
+      connected: false,
       error: "",
       wasDirty: false
     };
@@ -184,7 +186,8 @@
         // Its buttons may show a plugin value; the KB7's do not.
         pluginValues: true,
         notes: function (res) {
-          // Connected, the DisplayPad shows it at once: no line for that.
+          // Once connected, the DisplayPad shows it: no line for that.
+          res.connected = res.connected || !!pad().connected;
           var lines = res.connected ? [] : [api.savedLater(DEVICE)];
           // The KB7's lines about a backup, without its other lines.
           var more = api.buttons.logic.saveNotes({ change: "none", backups: res.backups, migrated: false }, true).slice(1);
@@ -671,10 +674,23 @@
       if (p.baseCamp) {
         return baseCampLines(names).join(" ");
       }
+      if (api.refusedNotice(DEVICE)) {
+        return "";
+      }
       if (p.picturesFailed) {
         return picturesFailed();
       }
       return p.connected ? "" : api.notConnected(DEVICE);
+    }
+
+    function renewNote() {
+      var connected = !!pad().connected;
+      if (pg.waits && connected && !pg.connected) {
+        pg.note = "";
+      } else if (pg.waits && pg.note) {
+        pg.note = api.savedLater(DEVICE);
+      }
+      pg.connected = connected;
     }
 
     // The notice about the Base Camp service, the one every device shares
@@ -698,6 +714,7 @@
     var advanced = api.advancedTab(DEVICE, notice, null);
 
     function draw() {
+      renewNote();
       var kids = [];
       var line = bannerLine();
       // While the notice or the card says the service runs, and while a
@@ -737,6 +754,10 @@
       var box = notice && pg.tab !== advanced.id ? notice.node() : null;
       if (box) {
         panel.appendChild(box);
+      }
+      var refusal = api.refusedNotice(DEVICE);
+      if (refusal) {
+        panel.appendChild(refusal);
       }
       if (pg.tab === advanced.id) {
         panel.appendChild(advanced.node());
@@ -781,6 +802,7 @@
         lockZoom: pg.draft.lockZoom, lockX: pg.draft.lockX, lockY: pg.draft.lockY
       };
       pg.note = "";
+      pg.waits = false;
       pg.saving = api.call("saveDisplayPad", sent).then(function (res) {
         pg.saving = null;
         res = res && typeof res === "object" ? res : {};
@@ -790,6 +812,7 @@
           return false;
         }
         pg.draft = null;
+        pg.waits = !res.connected;
         pg.note = res.connected ? "" : api.savedLater(DEVICE);
         draw();
         return true;

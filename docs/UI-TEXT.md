@@ -133,6 +133,10 @@ after the lead is one of these, with the device's name (2026-12-13):
   board isn't responding."
 - more than one connected: "More than one KB7 is connected. Unplug all but
   one." ("KB7" is the kind of device here, also when it was renamed.)
+- firmware Commander doesn't support, once the notice about it shows (2026-12-24):
+  "Could not save. Commander doesn't support the KB7's firmware yet." The
+  G703's page shows only the notice then, as it shows only "not connected" for
+  a G703 that isn't there.
 
 The raw error goes to the log. Under a failed save, the advice "Close the
 menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it
@@ -302,6 +306,9 @@ muted, from this fixed list and no other, for every device:
   on factory settings, or not in use by Commander), **starting**,
   **stopped**.
 
+**Not in use** also stands beside a triangle, for a device whose firmware
+Commander doesn't support (2026-12-24).
+
 A green dot has no word. The word is picked with the mark from the same
 fields, never from the popover's words; the popover stays as it is. The
 name keeps its room: the word takes what the name leaves and is cut with
@@ -423,6 +430,27 @@ small square icon buttons to the right of the text, or one sentence: "The KB7 no
 Other software changed it, or it was reset." with "Restore Commander
 settings" and "Keep it as it is".
 
+A device whose firmware Commander doesn't support (2026-12-24) has these
+sentences on its page, in the sidebar's popover and, for the KB7, in the one
+notification per start of Commander, from `module.RefusalLines`:
+
+- "The KB7 is connected, but Commander doesn't support its firmware (version
+  1.42) yet.", or without a version, for every device whose version was never
+  measured: "The DisplayPad is connected, but Commander doesn't support its
+  firmware yet."
+- "Check for a Commander update."
+- "If there's no update, select Help to report the problem."
+
+The status is "KB7 not in use by Commander", the first line of the popover for
+every device ("DisplayPad not in use by Commander"). The page's notice takes
+the place of "not connected". What would go to the device once it is connected
+or responds again doesn't go there, so that sentence is left out: after a save
+"Saved." alone, and on the KB7's page "Not sent to the KB7 yet." alone.
+
+When a part is missing of a KB7 with firmware that is known to work, the
+firmware is not blamed: "KB7 not responding", "The KB7 isn't responding." and
+"Unplug the KB7 and plug it back in."
+
 ### Explaining things (2026-12-08)
 
 Three forms, each with one job. A thing gets one of them, never two.
@@ -486,7 +514,8 @@ device's name in them:
 
 A device whose changes stay in Commander while it isn't connected says so
 after a save, in one sentence for every device (`savedLater` in
-`web/app.js`): "Saved. It goes to the DisplayPad when it is connected."
+`web/app.js`): "Saved. It goes to the DisplayPad when it is connected." While the device is
+connected but Commander can't use it, "Saved." stands alone.
 
 While the maker's program has the device, its page says so in two sentences,
 the same for every device, and the sidebar's popover has the same two: "Base
@@ -505,6 +534,35 @@ The motherboard's page has one tab, Lighting (approved 2026-12-24):
 | Fans and strips (LED_C1, LED_C2) |
 | Not set by Commander (a part that was never set) |
 | Saved to the X570 AORUS MASTER. |
+
+RGB Fusion keeps running after its window is closed, and it is a program, not
+a Windows service. While it runs without a window the page shows the
+vendor-service notice, in the same form as on the other devices, with these
+words in place of the ones that say "service" (approved 2026-12-24):
+
+| Text |
+|---|
+| Gigabyte's RGB Fusion (RGBFusion.exe) is running in the background. |
+| Switch RGB Fusion off (the power button) |
+| About RGB Fusion (the name of the "?") |
+| RGB Fusion only controls lighting and keeps running after you close it. Switching it off stops it and keeps it from starting with Windows. Opening it again undoes that. Windows asks for permission. You only need it for lighting Commander doesn't control, such as memory. Select the ? to read more. (the "?" on hover) |
+| You didn't allow the change at the Windows prompt, so RGB Fusion is still running. |
+| Gigabyte's RGB Fusion wasn't switched off and is still running. |
+| Gigabyte's RGB Fusion isn't responding. Restart the PC to stop it. |
+| Gigabyte's RGB Fusion has stopped, but it still starts with Windows. |
+
+The last sentence is in red like the other failures. It shows only after a use
+of the power button, when RGB Fusion has ended but its entry for the next start
+of Windows is still there. The power button stays beside it, to try again. The
+sentence goes away when the entry is gone, when RGB Fusion runs again (then the
+first sentence comes back) and when Commander is started again.
+
+Commander can't switch RGB Fusion back on: opening it does that. So the notice
+goes away once it is switched off, and the page has no Advanced tab for it.
+When the motherboard's page gets more tabs, the card goes on its Advanced tab
+too, as on every device. While RGB Fusion's window is open the page shows the
+two sentences above ("RGB Fusion is running and controls ..."), without a power
+button.
 
 The names of the parts come from the table of motherboards
 (`internal/gigabyte/models.go`), never from the window.
@@ -545,7 +603,9 @@ the tooltips alike.
 - Before writing a text, a notice or a control, find the existing one of
   that kind and use its exact form for every device. The vendor-service
   notice is the model: "[Vendor]'s [name] service ([name in Windows]) is
-  running."
+  running." Where the maker has a program instead of a service, only the words
+  that say "service" differ; they are fields of the device's entry in
+  `web/service.js`.
 - A fact that the window and the system tray both tell comes from one Go
   function, so the two can't differ: `control.UnplugTextFor`,
   `control.SavedTextFor`, `control.UpdatedText` and `control.LogFailedText`.

@@ -150,7 +150,7 @@
       </svg>
       <h3>Device test</h3>
       <p class="status">In every release</p>
-      <p>Reads what a device says about itself, never writes to it, and saves a report you can add to a GitHub issue.</p>
+      <p>Reads what a device says about itself, tries colors on some devices, and saves a report you can add to a GitHub issue.</p>
     </li>
     <li class="slot is-planned">
       <svg viewBox="0 0 142 110" aria-hidden="true">
@@ -168,22 +168,22 @@
     <h3>What helps most: data from your device</h3>
     <p>
       Nothing gets added without data from a real device. Run the device test,
-      <code>commander-devicetest.exe</code> on the releases page: pick your
-      device, read the report, and add it to a new issue on GitHub. The report
-      holds no serial numbers, and the program sends nothing anywhere by
-      itself.
+      <code>commander-devicetest.exe</code> on the releases page: choose your
+      devices, answer its questions, and add the report to a new issue on
+      GitHub. The report holds no serial numbers, and the program sends nothing
+      anywhere by itself.
     </p>
     <p>
-      For some devices there is also a guided write test,
-      <code>commander-writetest.exe</code>, apart from the device test, which
-      only reads. Today it is for the Elgato Stream Deck XL: a short, fixed
-      list of commands, one step at a time after you press Enter, with a
-      question about what you see after each. Nothing it sends is kept by the
-      device.
+      The test first reads a device. On some devices it then changes the colors,
+      one part at a time, and asks what you see. On an Elgato Stream Deck XL it
+      tries the brightness and two key pictures. It never sends a command that
+      saves colors on a device, or one that changes a fan or a pump. We haven't
+      tried most of these commands on a real device ourselves: they come from
+      OpenRGB, OpenRazer and Elgato's own documentation.
     </p>
     <p>Every device follows the same safety rules:</p>
     <ul>
-      <li>A device only gets commands that were measured on that device, or taken from a named open-source project and checked on the device. No guessing, and no fuzzing of write commands.</li>
+      <li>A device only gets commands that were measured on that device, or taken from a named open-source project and checked on the device. No guessing, and no fuzzing of write commands. The one exception is the device test: it tries commands from a named public source on devices we don't have, so the people who own them can check them.</li>
       <li>Firmware update and bootloader commands are never implemented. A factory reset is sent only when you ask for it and confirm it.</li>
       <li>Protocols come from watching the USB traffic of hardware we own and from open-source projects, named where they are used. The makers' programs, firmware and assets are not analyzed, decompiled or included.</li>
       <li>Before Commander first changes a device that stores settings, it saves those settings, so you can restore them. The pictures and backgrounds on a KB7 can't be read, so they aren't saved.</li>
@@ -323,8 +323,8 @@ color = "#FFFFFF"</code></pre>
     site. They are built from the source by GitHub Actions; check a file
     against its SHA-256 before you run it. Most people want the Setup, which
     installs Commander for your user without administrator rights. The
-    portable zip runs from any folder. The device test reads a device and
-    saves a report, to help add it.
+    portable zip runs from any folder. The device test reads a device,
+    tries colors on some, and saves a report, to help add it.
   </p>
   <p>
     Commander leaves a device alone while its maker's software runs.

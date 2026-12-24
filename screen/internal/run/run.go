@@ -81,10 +81,11 @@ type Status struct {
 	// "" is the Desktop.
 	Game string
 	// Waiting says what the loop waits for: "" (nothing, the keyboard is in
-	// use), "keyboard" (not connected), "Swarm II" (left to Swarm II) or
+	// use), "keyboard" (not connected), "Swarm II" (left to Swarm II),
 	// WaitReplug (the keyboard does not answer, or stopped answering
-	// commands).
+	// commands), or WaitFirmware or WaitIncomplete (as Refusal says).
 	Waiting string
+	Refusal device.Refusal
 	// Unconfirmed is set when the keyboard did not confirm the switch to
 	// Profile: it is assumed active, not known to be.
 	Unconfirmed bool
@@ -109,6 +110,11 @@ type Status struct {
 // that checks it once a minute (see healthStep), until such a read answers or
 // the keyboard is closed; input read does not end that.
 const WaitReplug = "replug"
+
+const (
+	WaitFirmware   = "firmware"
+	WaitIncomplete = "incomplete"
+)
 
 // replugAfter is the number of failures in a row that make WaitReplug.
 const replugAfter = 3
@@ -182,6 +188,7 @@ type Deps struct {
 	// DisplayPad's loop shares; nil: only games switch it, as before. See
 	// Run.
 	Switch *gameswitch.Switch
+	Judge  *device.Judge
 }
 
 // Trace is a record of the keyboard's recent traffic.
@@ -313,6 +320,9 @@ type loop struct {
 	mix    mixer  // the volume mixer page
 	health health // whether the keyboard still answers commands
 	scr    screen // the KB7's screen timeout
+
+	judge   *device.Judge
+	refusal device.Refusal
 }
 
 // Run carries out the actions of the buttons of cfg until ctx is canceled,
@@ -480,6 +490,10 @@ func newLoop(cfg *layout.Config, d Deps) (*loop, error) {
 	if l.logf == nil {
 		l.logf = func(string, ...any) {}
 	}
+	l.judge = d.Judge
+	if l.judge == nil {
+		l.judge = &device.Judge{Now: l.now, Logf: l.logf}
+	}
 	l.trace = d.Trace
 	if l.trace == nil {
 		l.trace = noTrace{}
@@ -586,14 +600,21 @@ func (l *loop) game() string {
 	return ""
 }
 
-// waiting reports that the keyboard is not in use: not connected, or not
-// answering.
+// waiting reports that the keyboard is not in use: not connected, not
+// answering, or refused.
 func (l *loop) waiting() {
 	if l.failures >= replugAfter {
 		l.report(Status{Profile: -1, Waiting: WaitReplug})
 		return
 	}
-	l.report(Status{Profile: -1, Waiting: "keyboard"})
+	st := Status{Profile: -1, Waiting: "keyboard", Refusal: l.refusal}
+	switch l.refusal.Kind {
+	case device.Firmware:
+		st.Waiting = WaitFirmware
+	case device.Incomplete:
+		st.Waiting = WaitIncomplete
+	}
+	l.report(st)
 }
 
 // answered ends the failures when input was read from the open keyboard:
@@ -707,6 +728,7 @@ func (l *loop) poll(ctx context.Context) {
 	if anyOf(running, procs.Swarm) {
 		if !l.paused {
 			l.paused, l.recheck, l.resume, l.failures = true, true, nil, 0
+			l.refusal = l.judge.See(nil)
 			l.logf("Swarm II is running; leaving the keyboard to it until it closes")
 			l.shut(ctx, true)
 			l.report(Status{Profile: -1, Waiting: "Swarm II"})
@@ -874,6 +896,7 @@ func (l *loop) connect(ctx context.Context) {
 		}
 	}
 	kb, err := l.open()
+	l.refusal = l.judge.See(err)
 	if err != nil {
 		msg := fmt.Sprintf("opening the keyboard: %v", err)
 		if errors.Is(err, device.ErrNotFound) {

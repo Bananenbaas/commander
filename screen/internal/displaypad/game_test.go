@@ -65,6 +65,7 @@ func TestGameChangesWhileTheKeysStay(t *testing.T) {
 	h.game("Star Citizen", "Star Citizen")
 	h.setRunning(other.Program, true)
 	h.game("Elite", "Elite")
+	h.quiet()
 	if n := len(h.pad.writes()[before:]); n != 0 {
 		t.Fatalf("%d reports sent for game profiles that show Desktop's buttons", n)
 	}
@@ -89,6 +90,7 @@ func TestAnotherDefaultProfile(t *testing.T) {
 	before := len(h.pad.writes())
 	h.setRunning(starCitizen.Program, true)
 	h.game("Star Citizen", "Star Citizen")
+	h.quiet()
 	if n := len(h.pad.writes()[before:]); n != 0 {
 		t.Fatalf("%d reports sent for a game profile that shows the default profile's buttons", n)
 	}

@@ -21,6 +21,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/access"
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
+	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
@@ -297,11 +298,12 @@ func cutTipTo(s string, n int) string {
 	return s
 }
 
-// notAnswering reports whether the loop runs and the KB7 does not answer, so
+// notAnswering reports whether the loop runs and the KB7 does not answer, or
+// not all of it is there, so
 // it has to be unplugged and plugged back in: the antenna of the tray icon
 // blinks red meanwhile.
 func notAnswering(st supervisor.State) bool {
-	return st.Phase == supervisor.Running && st.Run.Waiting == run.WaitReplug
+	return st.Phase == supervisor.Running && (st.Run.Waiting == run.WaitReplug || st.Run.Waiting == run.WaitIncomplete)
 }
 
 // balloon is a notification next to the tray icon.
@@ -339,6 +341,20 @@ func balloonsShown(n module.DeviceName, prev, st supervisor.State, shown bool) [
 	return balloonsFor(n, prev, st)
 }
 
+type refusalBalloon struct{ told bool }
+
+func (r *refusalBalloon) next(n module.DeviceName, st supervisor.State, shown bool) []balloon {
+	lines := module.RefusalLines(n, st.Run.Refusal)
+	if r.told || !shown || st.Phase != supervisor.Running || len(lines) == 0 {
+		return nil
+	}
+	r.told = true
+	if st.Run.Refusal.Kind == device.Incomplete {
+		lines = lines[1:]
+	}
+	return []balloon{{control.StatusTextFor(st, n), strings.Join(lines, " ")}}
+}
+
 // outcomeBalloons is balloonsFor without the notice of a changed keyboard.
 func outcomeBalloons(n module.DeviceName, prev, st supervisor.State) []balloon {
 	// The loop is started anew, without an outcome to report, only by the
@@ -349,7 +365,7 @@ func outcomeBalloons(n module.DeviceName, prev, st supervisor.State) []balloon {
 	if restarted && (prev.Phase == supervisor.Running || prev.Phase == supervisor.Failed) {
 		return []balloon{{appTitle, reloadedText}}
 	}
-	if notAnswering(st) && prev.Run.Waiting != run.WaitReplug {
+	if notAnswering(st) && st.Run.Waiting == run.WaitReplug && prev.Run.Waiting != run.WaitReplug {
 		return []balloon{{replugTitle(n), replugText(n)}}
 	}
 	if st.Phase == supervisor.Applying && prev.Phase != supervisor.Applying {

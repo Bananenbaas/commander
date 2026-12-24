@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package gui
+
+import (
+	"encoding/json"
+	"os/exec"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func pageSays(t *testing.T, file, setup string, fns []string, asks string) []string {
+	t.Helper()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed")
+	}
+	js := strings.ReplaceAll(page(t, file), "\r\n", "\n")
+	src := setup
+	for _, name := range fns {
+		src += fnBody(t, js, file, name, "")
+	}
+	cmd := exec.Command(node, "-")
+	cmd.Stdin = strings.NewReader(src + "var out = [];\n" + asks + "\nconsole.log(JSON.stringify(out.map(String)));\n")
+	raw, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%s: %v\n%s", file, err, raw)
+	}
+	var got []string
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatalf("%s gave %s (%v)", file, raw, err)
+	}
+	return got
+}
+
+const refusedAPI = `
+var DEVICE = "x", names = null, refused = false, pg = {}, dev = {};
+var api = {
+  refusedNotice: function () { return refused ? {} : null; },
+  notConnected: function () { return "away"; },
+  savedLater: function () { return refused ? "Saved." : "Saved. Later."; }
+};
+`
+
+func TestTheNoteAfterASaveFollowsTheDevice(t *testing.T) {
+	for _, tt := range []struct{ file, setup string }{
+		{"displaypad.js", "function pad() { return dev; }\n"},
+		{"motherboard.js", "function board() { return dev; }\nfunction held() { return false; }\n"},
+	} {
+		got := pageSays(t, tt.file, refusedAPI+tt.setup, []string{"renewNote"}, `
+function say() { renewNote(); out.push(pg.note); }
+pg.waits = true; pg.note = api.savedLater(); say();
+refused = true; say();
+refused = false; say();
+dev.connected = true; say();
+dev.connected = false; say();
+pg.waits = false; pg.note = "Could not save."; say();
+refused = true; say();
+`)
+		want := []string{"Saved. Later.", "Saved.", "Saved. Later.", "", "", "Could not save.", "Could not save."}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", tt.file, got, want)
+		}
+	}
+	inOrder(t, "the notes of the DisplayPad's buttons", strings.ReplaceAll(page(t, "displaypad.js"), "\r\n", "\n"), []string{
+		"notes: function (res) {",
+		"res.connected = res.connected || !!pad().connected;",
+		"var lines = res.connected ? [] : [api.savedLater(DEVICE)];",
+	})
+	inOrder(t, "drawBar", fnBody(t, strings.ReplaceAll(page(t, "buttons.js"), "\r\n", "\n"), "buttons.js", "drawBar", ""), []string{
+		"if (dev.notes && ed.notes.length > 0) {",
+		"ed.notes = dev.notes(ed.savedAs);",
+		"lines = ed.notes.slice();",
+	})
+}
+
+func TestARefusedDisplayPadHasOneNotice(t *testing.T) {
+	got := pageSays(t, "displaypad.js", refusedAPI+`
+function pad() { return dev; }
+function picturesFailed() { return "pictures"; }
+function baseCampLines() { return ["Base", "Camp"]; }
+`, []string{"bannerLine"}, `
+function say() { out.push(bannerLine()); }
+say();
+dev.picturesFailed = true; say();
+refused = true; say();
+dev.picturesFailed = false; say();
+dev.baseCamp = true; say();
+`)
+	if want := []string{"away", "pictures", "", "", "Base Camp"}; !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
+func TestARefusedG703KeepsUnsavedChangesOutOfSight(t *testing.T) {
+	got := pageSays(t, "mouse.js", refusedAPI+`
+function sameProfile(a, b) { return a.dpi === b.dpi; }
+pg = { info: { found: true, profile: { dpi: 1 } }, draft: { dpi: 2 } };
+`, []string{"unsupported", "found", "profile", "unsaved", "isDirty"}, `
+function say() { out.push([found(), !!profile(), isDirty(), unsaved()].join(" ")); }
+say();
+refused = true; say();
+refused = false; say();
+pg.draft = { dpi: 1 }; say();
+pg.info = { found: false }; say();
+`)
+	want := []string{"true true true true", "false false false true", "true true true true", "true true false false", "false false false false"}
+	if !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
+	if fn := fnBody(t, js, "mouse.js", "refresh", ""); !strings.Contains(fn, "if (pg.running || unsaved()) {") {
+		t.Errorf("refresh reads over unsaved changes:\n%s", fn)
+	}
+}

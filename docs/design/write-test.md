@@ -1,7 +1,18 @@
 # The guided write test
 
-Status: approved on 2026-12-03, texts included. Built on 2026-12-03 for
-the Stream Deck XL, tested against fakes only (see "As built").
+Status: replaced on 2026-12-24. The write test is no longer a program of its
+own: its six steps for the Stream Deck XL are part of the
+[device test](device-test.md), `commander-devicetest.exe`, in
+`screen/internal/devicetest/streamdeck.go`.
+
+What still holds here: the approved steps and their questions
+([First device](#first-device-elgato-stream-deck-xl-0fd9006c)), the sources,
+the [commands](#the-commands), the [pictures](#the-pictures) and what is
+[not certain for this model](#not-certain-for-this-model). What the device
+test does differently is in its section
+[One program](device-test.md#one-program-2026-12-24). The rest describes the
+old program: approved with its texts and built on 2026-12-03, tested against
+fakes only.
 
 ## Intent
 

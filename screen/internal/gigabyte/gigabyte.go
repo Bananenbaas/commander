@@ -4,7 +4,6 @@ package gigabyte
 
 import (
 	"errors"
-	"slices"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
@@ -22,12 +21,20 @@ const (
 var (
 	ErrNotFound         = errors.New("gigabyte: lighting controller not found")
 	ErrMoreThanOne      = errors.New("gigabyte: more than one lighting controller found")
-	ErrOtherReports     = errors.New("gigabyte: the controller doesn't list the expected 64-byte feature report")
 	ErrUnexpectedAnswer = errors.New("gigabyte: unexpected information answer")
 	ErrNotIdentified    = errors.New("gigabyte: the controller hasn't been identified yet")
 	ErrNoZone           = errors.New("gigabyte: no zone given")
 	ErrRefused          = errors.New("gigabyte: refused, not sent")
 )
+
+var Layout = &device.Layout{
+	Name: "motherboard", Vendor: Vendor, Product: Product,
+	Parts: []device.Part{
+		{Name: "lighting (0xff89)", UsagePage: UsagePage, Usage: Usage, InputLen: device.AnyLen, OutputLen: device.AnyLen, FeatureLens: []int{PacketLen}, ReportID: ReportID},
+	},
+	Absent:   ErrNotFound,
+	Multiple: ErrMoreThanOne,
+}
 
 type Device interface {
 	SetFeature(report []byte) error
@@ -42,17 +49,13 @@ type Color struct {
 func Find(cs []device.HIDCollection) (device.HIDCollection, error) {
 	var found []device.HIDCollection
 	for _, c := range cs {
-		if c.Vendor == Vendor && c.Product == Product && c.UsagePage == UsagePage && c.Usage == Usage {
+		if c.Vendor == Vendor && c.Product == Product {
 			found = append(found, c)
 		}
 	}
-	switch {
-	case len(found) == 0:
-		return device.HIDCollection{}, ErrNotFound
-	case len(found) > 1:
-		return device.HIDCollection{}, ErrMoreThanOne
-	case found[0].FeatureLen != PacketLen || !slices.Contains(found[0].ReportIDs(device.FeatureReport), ReportID):
-		return device.HIDCollection{}, ErrOtherReports
+	idx, err := Layout.Find(found)
+	if err != nil {
+		return device.HIDCollection{}, err
 	}
-	return found[0], nil
+	return found[idx[0]], nil
 }

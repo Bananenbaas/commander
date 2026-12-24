@@ -5,11 +5,11 @@
 package main
 
 import (
-	"fmt"
-	"os"
+	"errors"
+
+	"github.com/Bananenbaas/commander/screen/internal/devicetest"
 )
 
-func main() {
-	fmt.Fprintln(os.Stderr, "The Commander device test runs on Windows only.")
-	os.Exit(1)
+func realSystem() (devicetest.System, error) {
+	return devicetest.System{}, errors.New(devicetest.TextWindowsOnly)
 }

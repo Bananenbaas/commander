@@ -1523,7 +1523,7 @@ func TestMouseServiceNotice(t *testing.T) {
 	}
 	// The page gets the naming functions and the state, for the name the user gave the G703.
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	if !strings.Contains(app, "tabBar: tabBar, advancedTab: advancedTab, setWork: setMouseWork, keys: window.CommanderKeys,\n      names: NAMES,\n      state: function () {\n        return app.state;\n      }") {
+	if !strings.Contains(app, "tabBar: tabBar, advancedTab: advancedTab, setWork: setMouseWork, keys: window.CommanderKeys,\n      names: NAMES, refusedNotice: refusedNotice,\n      state: function () {\n        return app.state;\n      }") {
 		t.Error("app.js does not hand the G703's page the state")
 	}
 }
@@ -1897,7 +1897,7 @@ func TestMotherboardPageAfterAChangeOfState(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "motherboard.js"), "\r\n", "\n")
 	for _, want := range []string{
 		"if (held() || (pg.waits && connected && !pg.connected)) {\n        pg.note = \"\";",
-		"function draw() {\n      dropOldNote();",
+		"function draw() {\n      renewNote();",
 		"if (again && again.disabled) {\n        again = node.querySelector('[data-key=\"' + DEVICE + \":zone:\" + selected().id + '\"]');",
 	} {
 		if !strings.Contains(js, want) {

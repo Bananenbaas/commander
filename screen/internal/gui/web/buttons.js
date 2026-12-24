@@ -510,6 +510,7 @@
       loadError: "",
       saving: null, // the Promise of a save that runs
       notes: [], // lines after a save
+      savedAs: null,
       barError: "",
       changed: false, // the file changed outside Commander since it was read
       errors: {}, // "page:position" -> [{field, step, message}]
@@ -880,6 +881,9 @@
         lines.push("This profile was changed outside Commander since you opened it. Save to replace that change, or Discard to load it.");
         cls += " warm";
       } else if (!dirty) {
+        if (dev.notes && ed.notes.length > 0) {
+          ed.notes = dev.notes(ed.savedAs);
+        }
         lines = ed.notes.slice();
       }
       if (ed.flash) {
@@ -3244,6 +3248,7 @@
           ed.saved.buttons = sent;
           ed.notes = saveNotes(res, atRest());
           if (dev.notes) {
+            ed.savedAs = res;
             ed.notes = dev.notes(res);
           }
           draw();

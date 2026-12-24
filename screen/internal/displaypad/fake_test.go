@@ -14,6 +14,7 @@ import (
 type wrote struct {
 	data bool // on the data collection; else a command
 	r    []byte
+	at   time.Time
 }
 
 // fakePad is a Transport that records every report and answers as the
@@ -29,6 +30,7 @@ type fakePad struct {
 	left    int  // data reports still to come for the image announced
 	silent  bool // answers nothing at all
 	noTake  bool // echoes commands but never takes an image
+	lost    bool
 	readErr error
 }
 
@@ -41,7 +43,7 @@ func (f *fakePad) Open() (Transport, error) {
 	defer f.mu.Unlock()
 	f.open = true
 	f.opens++
-	f.left = 0
+	f.left, f.lost = 0, false
 	// What was queued for the last open is gone with its handle.
 	for len(f.in) > 0 {
 		<-f.in
@@ -55,16 +57,18 @@ func (f *fakePad) WriteCommand(r []byte) error {
 	if !f.open {
 		return errFakeClosed
 	}
-	f.log = append(f.log, wrote{r: append([]byte(nil), r...)})
+	f.log = append(f.log, wrote{r: append([]byte(nil), r...), at: time.Now()})
 	switch {
 	case r[0] == 0x21 && r[3] == 0x00:
 		f.left = keyImageLen / DataLen
 	case r[0] == 0x21 && r[3] == 0x01:
 		f.left = panelLen / DataLen
 	}
-	if !f.silent {
-		f.in <- append([]byte(nil), r...)
+	if f.silent {
+		f.lost = true
+		return nil
 	}
+	f.in <- append([]byte(nil), r...)
 	return nil
 }
 
@@ -74,11 +78,15 @@ func (f *fakePad) WriteData(r []byte) error {
 	if !f.open {
 		return errFakeClosed
 	}
-	f.log = append(f.log, wrote{data: true, r: append([]byte(nil), r...)})
+	f.log = append(f.log, wrote{data: true, r: append([]byte(nil), r...), at: time.Now()})
 	if f.left > 0 {
 		f.left--
-		if f.left == 0 && !f.silent && !f.noTake {
-			f.in <- command(0x21, 0x00, 0xff, 0xff)
+		if f.left == 0 {
+			if f.silent || f.noTake {
+				f.lost = true
+			} else {
+				f.in <- command(0x21, 0x00, 0xff, 0xff)
+			}
 		}
 	}
 	return nil
@@ -93,6 +101,18 @@ func (f *fakePad) Read(timeout time.Duration) ([]byte, error) {
 	}
 	if rerr != nil {
 		return nil, rerr
+	}
+	select {
+	case r := <-f.in:
+		return r, nil
+	default:
+	}
+	f.mu.Lock()
+	lost := f.lost
+	f.lost = false
+	f.mu.Unlock()
+	if lost {
+		return nil, ErrTimeout
 	}
 	t := time.NewTimer(timeout)
 	defer t.Stop()

@@ -26,7 +26,6 @@ DOWNLOADS = """\
 - No install: the portable zip.
 - Already running Commander: it updates itself.
 - `commander-devicetest.exe`: the device test, to help add a device.
-- `commander-writetest.exe`: the guided write test, for an Elgato Stream Deck XL.
 
 The executables are not code-signed, so Windows SmartScreen may warn before the first start."""
 

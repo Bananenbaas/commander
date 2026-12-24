@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/bridge"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
+	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/store"
@@ -268,8 +270,10 @@ func TestStateCallChecksTheMouse(t *testing.T) {
 	s, fm, _ := mouseService(t)
 	call(t, s, "state", "")
 	waitState(t, s, `{"id":"g703","name":"G703","known":true,"connected":true}`)
-	if rs := fm.Requests(); len(rs) != 1 || rs[0].Feature != 0x0000 || rs[0].Function != 1 {
-		t.Errorf("the check sent %+v, want one ping", rs)
+	for _, r := range fm.Requests() {
+		if !slices.Contains([]uint16{0x0000, hidpp.FeatureName, hidpp.FeatureOnboardProfiles}, r.Feature) || r.Feature == hidpp.FeatureOnboardProfiles && r.Function != 0 {
+			t.Errorf("the check sent %+v, want the ping, the name and the description alone", r)
+		}
 	}
 }
 

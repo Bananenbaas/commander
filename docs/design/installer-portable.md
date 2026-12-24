@@ -197,7 +197,8 @@ The version in file names is the tag without its `v`. The zip is made with
 ### Release files since 2026-12-04
 
 From the release after v0.2.0-beta.2 on, the loose files are packed, so a
-release has eight files:
+release has seven files (eight up to v0.3.0-beta.2, with the write test,
+`commander-writetest.exe`, which is part of the device test since):
 
 | Asset | In `SHA256SUMS.txt` | Notes |
 |---|---|---|
@@ -205,7 +206,6 @@ release has eight files:
 | `Commander-Portable-<version>.zip` | yes | as above, license texts included |
 | `commander-windows-amd64.exe` | yes | the bare exe; **the name must never change** (update path) |
 | `commander-devicetest.exe` | yes | the device test |
-| `commander-writetest.exe` | yes | the guided write test |
 | `kb7screen-cli.zip` | yes | `kb7screen-windows-amd64.exe`, `kb7screen-linux-amd64` (with its executable bit), the license texts; flat |
 | `LICENSES.zip` | no | `LICENSE.txt`, the four `OFL-*.txt`, `THIRD-PARTY-NOTICES.txt`; flat |
 | `SHA256SUMS.txt` | no | **the name must never change** (update path) |

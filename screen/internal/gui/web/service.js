@@ -2,7 +2,8 @@
 "use strict";
 
 // The notice about a device's Windows service: the one notice every device
-// page shows for the background service of its vendor while it runs, and the
+// page shows for the background service of its vendor, or for the program
+// that takes its place on a motherboard, while it runs, and the
 // card on the page's Advanced tab that shows it running and switched off,
 // the same in form and wording on every device. One card, one line of text,
 // then the "?" and the switch. Its texts come from DEVICES, one entry per device; a
@@ -34,14 +35,19 @@
   var OTHER_ON = "{phrase} wasn't switched on and is still off.";
 
   // DEVICES, by the device's id in the calls:
-  //   product   the device's name in the texts; the name the user gave the
-  //             device takes its place
+  //   product   the device's name in the texts, or none; the name the user
+  //             gave the device takes its place
   //   phrase    how the texts name the service
   //   taken     the second sentence while the service has taken the
   //             device, only for a device where Commander measures that
   //             its vendor's software has it (the page's taken())
   //   help      what the "?" says on hover, per case
   //   stuck     the line when the service does not respond, or none
+  //   running, switchOff, about, refusedOff
+  //             in place of the shared text, where that says "service" and
+  //             the device's vendor has a program instead
+  //   starts    the line when that program ended but still starts with
+  //             Windows after a switch off, or none
   var DEVICES = {
     displaypad: {
       product: "DisplayPad",
@@ -63,16 +69,31 @@
         off: "You only need this service to control Logitech devices from Windows Dynamic Lighting. Switching it back on makes it start with Windows again. Windows asks for permission. Select the ? to read more."
       },
       stuck: ""
+    },
+    motherboard: {
+      product: "",
+      phrase: "Gigabyte's RGB Fusion",
+      taken: "",
+      running: "{phrase} ({service}) is running in the background.",
+      switchOff: "Switch RGB Fusion off",
+      about: "About RGB Fusion",
+      refusedOff: "You didn't allow the change at the Windows prompt, so RGB Fusion is still running.",
+      starts: "Gigabyte's RGB Fusion has stopped, but it still starts with Windows.",
+      help: {
+        running: "RGB Fusion only controls lighting and keeps running after you close it. Switching it off stops it and keeps it from starting with Windows. Opening it again undoes that. Windows asks for permission. You only need it for lighting Commander doesn't control, such as memory. Select the ? to read more."
+      },
+      stuck: "Gigabyte's RGB Fusion isn't responding. Restart the PC to stop it."
     }
   };
 
   // CASES is the form of the notice per case, the same for every device:
-  // the service runs, it has taken the device, or it is switched off. on is
-  // the switch its button makes; a failure of that switch is what the case
-  // can show.
+  // the service runs, it has taken the device, it ended but still starts with
+  // Windows, or it is switched off. on is the switch its button makes; a
+  // failure of that switch is what the case can show.
   var CASES = {
     running: { cls: "card mpservice", line: RUNNING, help: "running", button: SWITCH_OFF, key: "off", on: false },
     taken: { cls: "card mpservice mpservicewarn", line: RUNNING, taken: true, help: "taken", button: SWITCH_OFF, key: "off", on: false },
+    starts: { cls: "card mpservice", starts: true, help: "running", button: SWITCH_OFF, key: "off", on: false },
     off: { cls: "card mpservice", line: IS_OFF, help: "off", button: SWITCH_ON, key: "on", on: true }
   };
 
@@ -89,7 +110,7 @@
   // stateOf takes the state of the service from an answer; anything the
   // notice does not know shows nothing.
   function stateOf(v) {
-    return v === "running" || v === "off" ? v : "none";
+    return v === "running" || v === "starts" || v === "off" ? v : "none";
   }
 
   // sentences puts text into the line as its sentences, each a span that
@@ -115,7 +136,7 @@
     var device = opts.device;
     var dev = DEVICES[device];
     var sv = {
-      state: "none", // the service as Commander read it: "running", "off" or "none"
+      state: "none", // the service as Commander read it: "running", "starts", "off" or "none"
       name: "", // its name as Windows shows it
       busy: false, // Commander does not switch it now
       gen: 0, // counts reads, so an overtaken answer is ignored
@@ -137,7 +158,7 @@
     // name, the name the user gave it without "the" ("My board's").
     function named(text) {
       var names = api.names;
-      if (!names) {
+      if (!names || !dev.product) {
         return text;
       }
       var p = dev.product.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -160,10 +181,14 @@
       return sv.name ? text.split("{service}").join(sv.name) : text.split(" ({service})").join("");
     }
 
+    function own(c, name, shared) {
+      return !c.on && dev[name] || shared;
+    }
+
     // failedLine is the line of a switch that failed, by its kind.
     function failedLine(f) {
       if (f.kind === "refused") {
-        return f.on ? REFUSED_ON : REFUSED_OFF;
+        return own(f, "refusedOff", f.on ? REFUSED_ON : REFUSED_OFF);
       }
       if (f.kind === "notResponding" && dev.stuck) {
         return named(dev.stuck);
@@ -181,7 +206,10 @@
       if (sv.state === "running") {
         return dev.taken && typeof opts.taken === "function" && opts.taken() ? "taken" : "running";
       }
-      return sv.state === "off" ? "off" : "";
+      if (sv.state === "starts") {
+        return dev.starts ? "starts" : "";
+      }
+      return sv.state === "off" && dev.help.off ? "off" : "";
     }
 
     // helpButton is the small square "?" after the text and before the
@@ -193,7 +221,7 @@
       b.type = "button";
       b.setAttribute("data-key", device + ":service:help");
       b.title = note;
-      b.setAttribute("aria-label", ABOUT);
+      b.setAttribute("aria-label", dev.about || ABOUT);
       b.addEventListener("click", function () {
         api.call("serviceHelp", { device: device }).then(null, function () {});
       });
@@ -237,8 +265,8 @@
         b.classList.add("lit");
       }
       b.type = "button";
-      b.title = c.button;
-      b.setAttribute("aria-label", c.button);
+      b.title = own(c, "switchOff", c.button);
+      b.setAttribute("aria-label", b.title);
       b.appendChild(powerIcon());
       b.setAttribute("data-key", device + ":service:" + c.key);
       b.addEventListener("click", function () {
@@ -279,10 +307,10 @@
     // that failed shows as its line in red, in place of the sentence, for as
     // long as the case stays.
     function boxOf(c) {
-      var failed = sv.failed && sv.failed.on === c.on ? failedLine(sv.failed) : "";
+      var failed = c.starts ? dev.starts : sv.failed && sv.failed.on === c.on ? failedLine(sv.failed) : "";
       var box = el("div", c.cls);
       var line = el("p", failed ? "pline error" : "pline");
-      sentences(el, line, failed || named(phrased(c.line)), "");
+      sentences(el, line, failed || named(phrased(own(c, "running", c.line))), "");
       if (!failed && c.taken) {
         sentences(el, line, named(dev.taken), "mpservicemore");
       }
@@ -313,6 +341,13 @@
       }
     }
 
+    function take(state) {
+      sv.state = stateOf(state);
+      if (sv.failed && sv.state !== (sv.failed.on ? "off" : "running")) {
+        sv.failed = null;
+      }
+    }
+
     // load reads the state of the service. It asks nothing of the device
     // and changes nothing; a read that fails shows nothing.
     function load() {
@@ -327,7 +362,7 @@
         }
         res = res && typeof res === "object" && res.ok ? res : {};
         var before = sv.state + "|" + sv.name + "|" + sv.busy;
-        sv.state = stateOf(res.state);
+        take(res.state);
         sv.name = str(res.service);
         takeBusy(res);
         if (sv.state + "|" + sv.name + "|" + sv.busy !== before) {
@@ -335,7 +370,7 @@
         }
       }, function () {
         if (gen === sv.gen && (sv.state !== "none" || sv.busy)) {
-          sv.state = "none";
+          take("none");
           takeBusy({});
           redraw();
         }
@@ -360,11 +395,11 @@
       var end = function (res) {
         sv.switching = false;
         sv.held = "";
-        if (typeof res.state === "string") {
-          sv.state = stateOf(res.state);
-        }
         takeBusy(res);
         sv.failed = res.ok || (res.busy && !res.failure) ? null : { on: on, kind: str(res.failure) };
+        if (typeof res.state === "string") {
+          take(res.state);
+        }
         redraw();
         if (typeof res.state !== "string") {
           load();
@@ -381,6 +416,12 @@
       node: node,
       card: card,
       load: load,
+      forget: function () {
+        sv.failed = null;
+        if (sv.state === "starts") {
+          sv.state = "none";
+        }
+      },
       installed: function () {
         return which() !== "";
       },

@@ -18,6 +18,8 @@ const lampService = "logi_lamparray_service"
 // padService is the DisplayPad's service in the table.
 const padService = "BaseCampService"
 
+const fusionApp = "RGBFusion.exe"
+
 // fakeServices records what the elevated run asks of Windows. No test
 // touches a real service.
 type fakeServices struct {
@@ -49,6 +51,7 @@ func TestParseService(t *testing.T) {
 		{[]string{"--service", "on", lampService}, serviceArgs{on: true, name: lampService}},
 		{[]string{"--service", "off", padService}, serviceArgs{name: padService}},
 		{[]string{"--service", "on", padService}, serviceArgs{on: true, name: padService}},
+		{[]string{"--service", "off", fusionApp}, serviceArgs{name: fusionApp}},
 	} {
 		got, err := parseService(c.args)
 		if err != nil || got != c.want {
@@ -99,6 +102,13 @@ func TestServiceRunRefusesEverythingElse(t *testing.T) {
 		{"--service", "off", "Base Camp service"},
 		{"--service", "off", "displaypad"},
 		{"--service", "on", "g703"},
+		{"--service", "on", fusionApp},
+		{"--service", "off", fusionApp, "27016"},
+		{"--service", "off", fusionApp, `Software\Microsoft\Windows\CurrentVersion\RunOnce`},
+		{"--service", "off", "rgbfusion.exe"},
+		{"--service", "off", `C:\Temp\RGBFusion.exe`},
+		{"--service", "off", "SelLed.exe"},
+		{"--service", "off", "motherboard"},
 	} {
 		if !hasService(args) {
 			t.Errorf("%q is not taken as the service run", args)
@@ -138,6 +148,8 @@ func TestServiceRunDoesOneChange(t *testing.T) {
 		{"on", padService, nil, serviceDone},
 		{"off", padService, errors.New("access denied"), serviceFailed},
 		{"on", padService, errors.New("access denied"), serviceFailed},
+		{"off", fusionApp, nil, serviceDone},
+		{"off", fusionApp, errors.New("access denied"), serviceFailed},
 	} {
 		f := &fakeServices{fail: c.fail}
 		code := runService([]string{"--service", c.action, c.name}, winsvc.Control{Backend: f})
@@ -181,6 +193,13 @@ func TestExitCodeCarriesTheFailure(t *testing.T) {
 		{Step: winsvc.StepStart, Errno: 0xFFFF},
 		{Step: winsvc.StepStartWait},
 		{Step: winsvc.StepStartWait, Timeout: true},
+		{Step: winsvc.StepFind, Errno: 5},
+		{Step: winsvc.StepCheck},
+		{Step: winsvc.StepWindow},
+		{Step: winsvc.StepReadStartup},
+		{Step: winsvc.StepRemoveStartup, Errno: 5},
+		{Step: winsvc.StepEnd, Errno: 5},
+		{Step: winsvc.StepEndWait, Timeout: true},
 	} {
 		code := encodeFailure(&e)
 		if code == serviceDone || code == serviceFailed || code == serviceBadArgs || code&0x80000000 != 0 {
@@ -196,12 +215,17 @@ func TestExitCodeCarriesTheFailure(t *testing.T) {
 		if back.NotResponding() != e.NotResponding() {
 			t.Errorf("%+v: not responding %v after the code", e, back.NotResponding())
 		}
+		if back.WindowOpen() != e.WindowOpen() {
+			t.Errorf("%+v: window open %v after the code", e, back.WindowOpen())
+		}
 	}
 	// The cases of the evidence of 2026-12-09.
 	for e, want := range map[winsvc.SwitchError]uint32{
 		{Step: winsvc.StepStop, Errno: 1061}:       0x10030425,
 		{Step: winsvc.StepStopWait, Timeout: true}: 0x11040000,
 		{Step: winsvc.StepStatus, Pending: true}:   0x12020000,
+		{Step: winsvc.StepWindow}:                  0x100A0000,
+		{Step: winsvc.StepEndWait, Timeout: true}:  0x110E0000,
 	} {
 		if got := encodeFailure(&e); got != want {
 			t.Errorf("%+v: 0x%08X, want 0x%08X", e, got, want)
@@ -226,7 +250,7 @@ func TestExitCodeCarriesTheFailure(t *testing.T) {
 	if got, want := exitError(2).Error(), "the run with administrator rights ended with code 0x00000002"; got != want {
 		t.Errorf("a plain 2 reads as %q, want %q", got, want)
 	}
-	for _, code := range []uint32{serviceFailed, serviceBadArgs, 2, 3, 259, 0xC0000005, 0x10000000, 0x10080000, 0x20030425, 0x14030425, 0x90030425} {
+	for _, code := range []uint32{serviceFailed, serviceBadArgs, 2, 3, 259, 0xC0000005, 0x10000000, 0x100F0000, 0x20030425, 0x14030425, 0x90030425} {
 		err := exitError(code)
 		var se *winsvc.SwitchError
 		if err == nil || errors.As(err, &se) {

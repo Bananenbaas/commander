@@ -16,17 +16,52 @@ and the project uses [Semantic Versioning](https://semver.org/).
   again at every start, after sleep and when RGB Fusion closes.
   While RGB Fusion's window is open, Commander leaves the lighting to it.
   Other motherboards don't show in Commander yet.
+- Motherboard: while RGB Fusion keeps running after you closed its window, the
+  page says so, with a button to stop it and keep it from starting with Windows.
+- A device that is connected but has firmware Commander doesn't support yet no
+  longer shows as not connected: a warning triangle in the sidebar and a notice
+  on the device's page say what is the case and what to do, for the KB7 also a
+  Windows notification. Nothing is written to such a device.
+
+### Changed
+- Device test: after reading your devices, it can now change the colors of
+  some of them, one part at a time, and ask what you see. It does this for
+  lighting controllers of Gigabyte and ASRock motherboards, NZXT and Lian Li
+  controllers, the Razer Basilisk V3 and the Razer BlackWidow V4. It never
+  sends a command that saves colors on a device, or one that changes a fan or
+  a pump. Most of the color commands come from OpenRGB and OpenRazer, and we
+  haven't tried them on a real device ourselves yet.
+- Device test: a wireless Logitech mouse is shown by its own name once the
+  test has read it. Before, it was called "USB Receiver".
 
 ### Fixed
+- G703: another Logitech mouse on the same receiver no longer shows as a
+  connected G703 in the sidebar.
+- Sidebar: a long device name without spaces stays inside the explanation
+  beside it.
 - Changing the configuration folder: a folder with only the settings of a
   device, such as the brightness of the DisplayPad, now counts as a folder
   with Commander settings, so you can go back to it.
+- DisplayPad: the line that your changes go to the DisplayPad when it is
+  connected goes away once it is.
 - DisplayPad: the buttons no longer react late while a plugin often changes
   the values they show.
 - Settings, Plugins: when you switch a plugin on after its files were
   replaced, Commander asks right away whether to switch it on, and says that
   the files changed. Before, it asked only when you switched the plugin on a
   second time.
+- Buttons, Record keys: every key you press while you hold another key, such as
+  Ctrl, is now recorded. Ctrl held down for D, D and W gives three steps:
+  Ctrl+D, Ctrl+D and Ctrl+W. Before, they became one step, Ctrl+D+W.
+- Buttons, Record keys: Shift with a numpad key is now recorded as one step.
+  A pause is now recorded too when you still hold a key of the step before it.
+- KB7, Lighting: the picture of the keyboard shows the lights of the top bar in
+  their real places. Before, Previous Track and Next Track stood above the
+  arrow keys. Wave and Ripple follow the real places too.
+
+### Removed
+- The write test, `commander-writetest.exe`. Its steps for the Elgato Stream
+  Deck XL are now part of the device test, `commander-devicetest.exe`.
 
 ## [0.3.0-beta.2] - 2026-12-24
 

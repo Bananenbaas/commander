@@ -723,8 +723,12 @@
 
     // What the mouse is now
 
+    function unsupported() {
+      return !!api.refusedNotice(DEVICE);
+    }
+
     function found() {
-      return !!(pg.info && pg.info.found);
+      return !!(pg.info && pg.info.found) && !unsupported();
     }
 
     function ghub() {
@@ -746,8 +750,13 @@
       return ghub() || writing() || !profile();
     }
 
+    function unsaved() {
+      var held = pg.info && pg.info.found && pg.info.profile;
+      return !!held && !!pg.draft && !sameProfile(pg.draft, held);
+    }
+
     function isDirty() {
-      return !!profile() && !!pg.draft && !sameProfile(pg.draft, profile());
+      return found() && unsaved();
     }
 
     function fixedButton(i, b) {
@@ -1735,6 +1744,15 @@
     // draw makes the page anew from what is known. The control that had
     // the focus has it again afterward.
     function draw() {
+      if (unsupported()) {
+        if (pg.rec >= 0) {
+          stopRecording();
+          return;
+        }
+        if (pg.wasDirty) {
+          tell();
+        }
+      }
       var active = document.activeElement;
       var key = active && inside(active) && active.getAttribute ? active.getAttribute("data-key") : null;
       var kids = [];
@@ -1742,8 +1760,11 @@
         kids.push(el("p", "note error", pg.loadError));
       }
       if (pg.info && !found()) {
-        setText(absent, notFound());
-        kids.push(absent);
+        var refusal = api.refusedNotice(DEVICE);
+        if (!refusal) {
+          setText(absent, notFound());
+        }
+        kids.push(refusal || absent);
       } else if (pg.info) {
         var p = profile();
         if (ghub() || !p) {
@@ -1868,7 +1889,7 @@
       if (notice) {
         notice.load();
       }
-      if (pg.running || isDirty()) {
+      if (pg.running || unsaved()) {
         return;
       }
       load();
@@ -1887,7 +1908,7 @@
       take(res.mouse, !drop);
       var line = code ? refusalLine(code, res.error, lead) : api.plainError(lead, str(res.error) || "Commander did not say why");
       // What the page shows says it already.
-      if ((code === "notFound" && !found()) || (code === "ghub" && ghub())) {
+      if (((code === "notFound" || code === "firmware") && !found()) || (code === "ghub" && ghub())) {
         line = "";
       }
       pg.error = line;
@@ -1992,8 +2013,9 @@
     return {
       node: node,
       lead: function () {
-        return leadLine(pg.info);
+        return leadLine(found() ? pg.info : null);
       },
+      draw: draw,
       refresh: refresh,
       dirty: isDirty,
       save: save,

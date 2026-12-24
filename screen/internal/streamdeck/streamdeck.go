@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Package streamdeck holds what the test programs share about an Elgato
-// Stream Deck XL: the feature reports that only read, their layout, and
-// the collection they go to. The device test (cmd/devicetest) and the write
-// test (cmd/writetest) each keep their own list of what they may send and
-// their own check in front of every request; nothing here decides that.
+// Package streamdeck holds what the device test knows about an Elgato
+// Stream Deck XL: the feature reports that only read, their layout, the
+// collection they go to, and the commands and pictures of its six steps.
+// The reads (internal/deviceread) and the steps (internal/devicetest) each
+// keep their own list of what they may send and their own check in front of
+// every request; nothing here decides that.
 //
 // The protocol is as Elgato's HID documentation describes it
 // (docs.elgato.com/streamdeck/hid, the General Reference and the Stream
@@ -48,7 +49,7 @@ const (
 	SleepTime   byte = 0x0a
 )
 
-// Reads is every feature report the test programs get from a Stream Deck,
+// Reads is every feature report the device test gets from a Stream Deck,
 // in the order they are read (docs/design/device-test.md, Stream Deck and
 // Kraken reads).
 var Reads = []byte{

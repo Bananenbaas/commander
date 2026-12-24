@@ -368,15 +368,21 @@ func TestCheck(t *testing.T) {
 	if !mousetest.Owner(t, fm).Check() {
 		t.Fatal("the measured mouse does not answer")
 	}
-	if n := len(fm.Requests()); n != 1 {
-		t.Fatalf("%d requests, want the ping alone", n)
+	if n := len(fm.Writes()); n != 0 {
+		t.Fatalf("%d writes", n)
 	}
+	onlyAllowed(t, fm)
 	allClosed(t, fm)
 
 	fm = measured(t)
 	fm.Off = true
 	if mousetest.Owner(t, fm).Check() {
 		t.Fatal("a mouse that is off answers")
+	}
+	fm = measured(t)
+	fm.Name = "G502 LIGHTSPEED Wireless Gaming Mouse"
+	if mousetest.Owner(t, fm).Check() {
+		t.Fatal("another mouse counts as the G703")
 	}
 	o := mousetest.Owner(t, fm)
 	o.Open = func() (*hidpp.Device, error) { return nil, hidpp.ErrNotFound }

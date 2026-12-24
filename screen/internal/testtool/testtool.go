@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Package testtool holds what the test programs for testers (the device
-// test, cmd/devicetest, and the write test, cmd/writetest) share around
-// their report: the page for a new issue, keeping device paths out of the
-// report, and on Windows opening the browser and the folder with the
-// report. No device code.
+// Package testtool holds what the device test needs around its report: the
+// page for a new issue, keeping device paths out of the report, and on
+// Windows opening the browser and the folder with the report. No device
+// code.
 package testtool
 
 import (

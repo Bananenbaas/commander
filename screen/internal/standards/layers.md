@@ -17,11 +17,11 @@ A package may use the packages of its own line, and those of the layers after
   - **G703**: g703, hidpp, mouse, mouse/mousetest, modules/logitech
   - **DisplayPad**: displaypad, modules/displaypad
   - **Motherboard**: gigabyte, modules/gigabyte
-  - **Test programs**: streamdeck, testtool
+  - **Test programs**: deviceread, devicetest, streamdeck, testtool
 - **Core** (uses Base, Shared): control, store
 - **Commander** (uses Base, Shared, Core): cmd/commander
 - **List of modules** (uses Base, Shared, modules/...): cmd/commander/modules.go
-- **Other programs** (uses everything): cmd/devicetest, cmd/g703, cmd/kb7screen, cmd/writetest
+- **Other programs** (uses everything): cmd/devicetest, cmd/g703, cmd/kb7screen
 - **Checks** (uses nothing): standards
 
 Core and device never use each other. They meet in `cmd/commander`, through
@@ -49,4 +49,4 @@ is one id here, one group of packages and one page, and the group has the id as
 its name.
 
 - **Device ids**: kb7, g703, displaypad, motherboard
-- **May name every device**: folder, winsvc, cmd/commander/modules.go, cmd/devicetest, cmd/g703, cmd/kb7screen, cmd/writetest
+- **May name every device**: folder, winsvc, cmd/commander/modules.go, cmd/devicetest, cmd/g703, cmd/kb7screen

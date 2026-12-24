@@ -40,6 +40,7 @@ func TestTheTable(t *testing.T) {
 	want := []Service{
 		{Name: "logi_lamparray_service", Display: "Logitech LampArray Service", Device: "g703", Help: "logitech-lamparray-service"},
 		{Name: "BaseCampService", Display: "BaseCampService", Device: "displaypad", Help: "base-camp-service"},
+		{Name: "RGBFusion.exe", Display: "RGBFusion.exe", Device: "motherboard", Help: "gigabyte-rgb-fusion", Program: true},
 	}
 	if got := Known(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("the table is %+v, want %+v", got, want)
@@ -47,12 +48,13 @@ func TestTheTable(t *testing.T) {
 	// What Known gives is a copy.
 	Known()[0].Name = "other"
 	Known()[1].Name = "other"
-	for _, name := range []string{"logi_lamparray_service", "BaseCampService"} {
+	Known()[2].Name = "other"
+	for _, name := range []string{"logi_lamparray_service", "BaseCampService", "RGBFusion.exe"} {
 		if _, ok := Lookup(name); !ok {
 			t.Fatalf("the table was changed through Known: %s is gone", name)
 		}
 	}
-	for device, name := range map[string]string{"g703": "logi_lamparray_service", "displaypad": "BaseCampService"} {
+	for device, name := range map[string]string{"g703": "logi_lamparray_service", "displaypad": "BaseCampService", "motherboard": "RGBFusion.exe"} {
 		if s, ok := ForDevice(device); !ok || s.Name != name {
 			t.Fatalf("ForDevice(%s) = %+v, %v", device, s, ok)
 		}
@@ -129,6 +131,8 @@ func TestUnknownNamesNeverReachTheBackend(t *testing.T) {
 		"basecampservice", "BASECAMPSERVICE", "BaseCampService ", " BaseCampService",
 		"BaseCampService\x00", "BaseCamp.Service.exe", "BaseCamp.Service", "Base Camp service",
 		"BaseCampServic", "displaypad",
+		"RGBFusion", "rgbfusion.exe", "RGBFusion.exe ", `C:\RGBFusion.exe`, "SelLed.exe", "SelLedV2.exe", "RunLed.exe",
+		"GvLedServices.exe", "motherboard",
 	} {
 		f := &fakeBackend{}
 		c := Control{Backend: f}

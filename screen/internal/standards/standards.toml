@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 [[data]]
-file = "cmd/devicetest/razer_products.go"
+file = "internal/deviceread/razer_products.go"
 reason = "The table of Razer products, one row per product, without functions"
 date = "2026-12-24"
 

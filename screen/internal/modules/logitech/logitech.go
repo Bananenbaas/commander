@@ -87,6 +87,11 @@ func (m Module) Start(_ context.Context, h module.Host) (module.Instance, error)
 				(*report)(battery.Level{Percent: b.Percent, Charging: b.Charging})
 			}
 		},
+		OnVerdict: func(v mouse.Verdict) {
+			if h.Report != nil {
+				h.Report(v)
+			}
+		},
 	}
 	return i, nil
 }

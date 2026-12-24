@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/picture"
@@ -168,7 +167,7 @@ func TestLockCropChangeWhileLocked(t *testing.T) {
 	before := len(h.pad.writes())
 	h.locks <- true
 	h.until("the lock picture", func() bool { return len(commands(h.pad.writes()[before:])) == 3 })
-	time.Sleep(50 * time.Millisecond)
+	h.quiet()
 	before = len(h.pad.writes())
 	again := setupWith(nil)
 	again.Pad.LockPicture = lock

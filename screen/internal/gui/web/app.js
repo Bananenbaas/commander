@@ -87,6 +87,7 @@
       if (m.event === "state" && m.data && typeof m.data === "object") {
         var before = app.state ? withoutProgress(app.state) : "";
         var mouseWas = !!(device("g703") && device("g703").connected);
+        var refusedWas = refusedLines("g703").join(" ");
         app.state = m.data;
         app.stateError = "";
         noticeState();
@@ -103,9 +104,13 @@
           render();
           refreshEditors();
           // The mouse page reads the mouse again when Commander has just
-          // found it.
+          // found it, or says something else about its firmware.
           var mouse = device("g703");
-          if (mousePg && app.page === "g703" && !mouseWas && mouse && mouse.connected) {
+          var refusedNow = refusedLines("g703").join(" ") !== refusedWas;
+          if (mousePg && refusedNow) {
+            mousePg.draw();
+          }
+          if (mousePg && app.page === "g703" && (refusedNow || !mouseWas && mouse && mouse.connected)) {
             mousePg.refresh();
           }
           refreshDefaults();
@@ -306,6 +311,15 @@
   function listed(id) {
     var d = device(id);
     return !!d && (!!d.known || !!d.connected);
+  }
+
+  function refusedLines(id) {
+    var d = device(id);
+    return d && !d.held && Array.isArray(d.refused) ? d.refused : [];
+  }
+
+  function unanswered(id) {
+    return refusedLines(id).length > 0 && device(id).unanswered === true;
   }
 
   function mouseListed() {
@@ -805,15 +819,25 @@
     return saveFailLead(id) + ". " + why + " Your changes are kept in Commander and go to " + deviceInSentence(id) + " when it responds again.";
   }
 
+  function unsupportedText(why) {
+    return "Could not save. " + why;
+  }
+
   function noAnswerText(id) {
     return deviceAtStart(id) + " isn't responding.";
   }
 
   function owedLine(id) {
+    if (refusedLines(id).length && !unanswered(id)) {
+      return "Not sent to " + deviceInSentence(id) + " yet.";
+    }
     return "Not sent to " + deviceInSentence(id) + " yet. It goes there when " + deviceInSentence(id) + " responds again.";
   }
 
   function savedLaterText(id) {
+    if (refusedLines(id).length) {
+      return "Saved.";
+    }
     return "Saved. It goes to " + deviceInSentence(id) + " when it is connected.";
   }
 
@@ -826,14 +850,22 @@
     return ["Close the menu on " + devicePossessive(id) + " screen.", "If that doesn't help, unplug " + deviceInSentence(id) + " and plug it back in."];
   }
 
+  function refusedAdvice(id) {
+    return unanswered(id) ? refusedLines(id).slice(1).join(" ") : "";
+  }
+
   // What to do when the save did not reach the KB7, under the end's sentences:
   // Commander's advice to unplug the KB7 when its error is one that
-  // unplugging solves, nothing when no KB7 or more than one is connected
-  // (the reason says what to do then), else replugHelp.
+  // unplugging solves or a part of the KB7 is missing, nothing when
+  // Commander doesn't support its firmware or no KB7 or more than one is
+  // connected (the reason says what to do then), else replugHelp.
   function saveFailAdvice() {
     var kb = keyboard();
     if (str(kb.unplug)) {
       return str(kb.unplug);
+    }
+    if (refusedLines("kb7").length) {
+      return refusedAdvice("kb7");
     }
     return kb.notConnected === true ? "" : replugHelp("kb7").join(" ");
   }
@@ -1062,6 +1094,9 @@
   }
 
   function againAdvice(a) {
+    if (!a.retry && refusedLines("kb7").length) {
+      return refusedAdvice("kb7");
+    }
     return a.retry ? "" : replugHelp("kb7").join(" ");
   }
 
@@ -1078,7 +1113,7 @@
     var advice = fail ? (work.again ? againAdvice(work.again) : saveFailAdvice()) : "";
     workAdvice.hidden = !advice;
     if (fail) {
-      var text = work.again ? againText(work.again) : saveFailText("kb7", failWhy());
+      var text = work.again ? againText(work.again) : keyboard().unsupported ? unsupportedText(failWhy()) : saveFailText("kb7", failWhy());
       if (workFail.textContent !== text) {
         workFail.textContent = text;
       }
@@ -1559,6 +1594,7 @@
   var NOT_RESPONDING = " not responding";
   var ERROR = " error";
   var NOT_CONNECTED = " not connected";
+  var NOT_IN_USE = " not in use by Commander";
   var CONNECTED = "connected";
 
   // The status words a device's row shows after its name while Settings
@@ -1574,6 +1610,17 @@
     starting: "starting",
     stopped: "stopped"
   };
+
+  function refusedMark(id) {
+    var lines = refusedLines(id);
+    if (!lines.length) {
+      return null;
+    }
+    if (unanswered(id)) {
+      return { kind: "alert", lines: [deviceName(id) + NOT_RESPONDING].concat(lines.slice(1)), word: WORD.notResponding };
+    }
+    return { kind: "alert", lines: [deviceName(id) + NOT_IN_USE].concat(lines), word: WORD.notInUse };
+  }
 
   // kb7Mark is the KB7's mark from the state: its kind and, for a ring or a
   // triangle, the popover's lines, the first of which names the state, and
@@ -1598,6 +1645,10 @@
       return { kind: "off", lines: [status], word: WORD.notInUse };
     }
     if (st.phase === "running") {
+      var refused = refusedMark("kb7");
+      if (refused) {
+        return refused;
+      }
       if (kb.waiting === "replug") {
         return { kind: "alert", lines: [deviceName("kb7") + NOT_RESPONDING].concat(replugHelp("kb7")), word: WORD.notResponding };
       }
@@ -1639,6 +1690,10 @@
     }
     if (held && held.length) {
       return { kind: "alert", lines: held, word: WORD.waiting };
+    }
+    var refused = refusedMark(str(d.id));
+    if (refused) {
+      return refused;
     }
     return { kind: "off", lines: [notConnectedText(str(d.id))], word: WORD.notConnected };
   }
@@ -3014,8 +3069,9 @@
   // device's page shows the same problem in words, with the advice written
   // out, because the page has more room than the popover. The notice looks
   // like the service notice (service.js): one card under the page's tabs,
-  // shown on every tab. It has the orange edge that the service notice uses
-  // when Commander can't use the device. The sidebar's warning triangle
+  // shown on every tab, or under the heading of a page without tabs. It has
+  // the orange edge that the service notice uses when Commander can't use
+  // the device. The sidebar's warning triangle
   // stands before the text, and each sentence is on its own line. It is not
   // a live region, because the sidebar's status line already announces the
   // state.
@@ -3031,7 +3087,7 @@
   // order. The sentences are the window's own: the error with the advice
   // the notification gives for it; the one for a device that isn't
   // responding and the popover's advice; the status that names the program
-  // that has the KB7.
+  // that has the KB7. Those about its firmware are Commander's.
   function kb7Problem() {
     var mark = kb7Mark();
     if (mark.kind !== "alert") {
@@ -3049,6 +3105,9 @@
       // device's name and "error", with a capital.
       var reason = oneSentence(str(st.error)) || capitalFirst(deviceName("kb7")) + ERROR;
       return [reason, unplug || RELOAD_ADVICE];
+    }
+    if (refusedLines("kb7").length) {
+      return refusedLines("kb7");
     }
     if (kb.waiting === "replug") {
       return [noAnswerText("kb7")].concat(replugHelp("kb7"));
@@ -3079,6 +3138,10 @@
     box.appendChild(mark);
     box.appendChild(line);
     return box;
+  }
+
+  function refusedNotice(id) {
+    return problemNotice(id, refusedLines(id));
   }
 
   function folderBanner(error) {
@@ -3474,7 +3537,7 @@
       notConnected: function (id) {
         return notConnectedText(id) + ".";
       },
-      savedLater: savedLaterText, folderBanner: folderBanner, problemNotice: problemNotice,
+      savedLater: savedLaterText, folderBanner: folderBanner, problemNotice: problemNotice, refusedNotice: refusedNotice,
       state: function () {
         return app.state;
       },
@@ -4978,7 +5041,7 @@
   }
   if (window.CommanderScreen) {
     screenEd = window.CommanderScreen.create({
-      call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange, names: NAMES,
+      call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange, names: NAMES, savedLater: savedLaterText,
       state: function () {
         return app.state;
       }
@@ -4988,7 +5051,7 @@
     mousePg = window.CommanderMouse.create({
       call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
       tabBar: tabBar, advancedTab: advancedTab, setWork: setMouseWork, keys: window.CommanderKeys,
-      names: NAMES,
+      names: NAMES, refusedNotice: refusedNotice,
       state: function () {
         return app.state;
       }

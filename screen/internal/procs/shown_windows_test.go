@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -82,6 +83,12 @@ func TestShownSeesRealWindows(t *testing.T) {
 		}
 		if on, ok := got[name]; !ok || on != c.want {
 			t.Errorf("after %s: %v, want %v", c.do, got, c.want)
+		}
+		if ids, err := Here(name); err != nil || !slices.Equal(ids, []uint32{uint32(cmd.Process.Pid)}) {
+			t.Errorf("after %s: here %v, %v", c.do, ids, err)
+		}
+		if on, err := HasWindow(uint32(cmd.Process.Pid)); err != nil || on != c.want {
+			t.Errorf("after %s: a window %v, %v, want %v", c.do, on, err, c.want)
 		}
 		running, err := Running([]string{name})
 		if err != nil || !running[name] {

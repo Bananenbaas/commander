@@ -15,7 +15,7 @@ import (
 // 0xff03 feature 1044). Not recorded, and only placeholders here: the
 // usages of 0xff01-0xff03 (not checked by roleOf) and the lengths of the
 // keyboard, consumer and system control collections.
-var kb7Collections = []collection{
+var kb7Collections = placed(0x0139, []HIDCollection{
 	{UsagePage: 0xff90, Usage: 0xff00, InputLen: 65, OutputLen: 65, FeatureLen: 65}, // interface 0
 	{UsagePage: 0xff00, Usage: 0x0001, InputLen: 65, OutputLen: 65},                 // stream
 	{UsagePage: 0x000c, Usage: 0x0001, InputLen: 4},                                 // consumer
@@ -25,6 +25,41 @@ var kb7Collections = []collection{
 	{UsagePage: 0xff02, Usage: 0x0001, InputLen: 12},                                // touch
 	{UsagePage: 0xff03, Usage: 0x0001, FeatureLen: 1044},                            // features
 	{UsagePage: 0x0001, Usage: 0x0006, InputLen: 9, OutputLen: 2},                   // boot keyboard
+})
+
+func placed(release uint16, cs []HIDCollection) []HIDCollection {
+	number := 0
+	for i := range cs {
+		c := &cs[i]
+		c.Release = release
+		switch {
+		case c.UsagePage == 0xff90:
+			c.Interface, c.Number = 0, -1
+		case c.UsagePage == 0xff00:
+			c.Interface, c.Number = 1, -1
+		case c.UsagePage == 0x0001 && c.InputLen == 9:
+			c.Interface, c.Number = 3, -1
+		default:
+			number++
+			c.Interface, c.Number = 2, number
+		}
+	}
+	return cs
+}
+
+func pickCollections(cs []HIDCollection) (idx [numRoles]int, err error) {
+	found, err := kb7Layout.Find(cs)
+	copy(idx[:], found)
+	return idx, err
+}
+
+func roleOf(c HIDCollection) (role, bool) {
+	for r, p := range kb7Layout.Parts {
+		if p.matches(c) {
+			return role(r), true
+		}
+	}
+	return 0, false
 }
 
 func TestPickCollections(t *testing.T) {
@@ -38,7 +73,7 @@ func TestPickCollections(t *testing.T) {
 	}
 }
 
-var kb7Collections0141 = []collection{
+var kb7Collections0141 = placed(0x0141, []HIDCollection{
 	{UsagePage: 0x0001, Usage: 0x0006, InputLen: 9, OutputLen: 2},
 	{UsagePage: 0xff02, Usage: 0x0001, InputLen: 12},
 	{UsagePage: 0xff03, Usage: 0x0001, FeatureLen: 1044},
@@ -48,7 +83,7 @@ var kb7Collections0141 = []collection{
 	{UsagePage: 0xff00, Usage: 0x0001, InputLen: 65, OutputLen: 65, FeatureLen: 65},
 	{UsagePage: 0x0001, Usage: 0x0080, InputLen: 2},
 	{UsagePage: 0xff01, Usage: 0x0001, InputLen: 8},
-}
+})
 
 func TestPickCollectionsRelease0141(t *testing.T) {
 	idx, err := pickCollections(kb7Collections0141)
@@ -60,13 +95,13 @@ func TestPickCollectionsRelease0141(t *testing.T) {
 		t.Fatalf("pickCollections = %v, want %v", idx, want)
 	}
 	for _, length := range []int{1, 64, 66, 1044} {
-		cs := append([]collection(nil), kb7Collections0141...)
+		cs := append([]HIDCollection(nil), kb7Collections0141...)
 		cs[6].FeatureLen = length
 		if _, err := pickCollections(cs); !errors.Is(err, ErrNotFound) {
 			t.Errorf("stream with feature length %d: err = %v, want ErrNotFound", length, err)
 		}
 	}
-	both := append(append([]collection(nil), kb7Collections...), kb7Collections0141...)
+	both := append(append([]HIDCollection(nil), kb7Collections...), kb7Collections0141...)
 	if _, err := pickCollections(both); !errors.Is(err, ErrMultiple) {
 		t.Errorf("one keyboard of each release: err = %v, want ErrMultiple", err)
 	}
@@ -77,20 +112,20 @@ func TestPickCollectionsMissing(t *testing.T) {
 		t.Fatalf("no collections: err = %v, want ErrNotFound", err)
 	}
 	for drop := range kb7Collections {
-		cs := append(append([]collection(nil), kb7Collections[:drop]...), kb7Collections[drop+1:]...)
+		cs := append(append([]HIDCollection(nil), kb7Collections[:drop]...), kb7Collections[drop+1:]...)
 		_, err := pickCollections(cs)
-		if r := roleOf(kb7Collections[drop]); r == roleNone {
+		if r, used := roleOf(kb7Collections[drop]); !used {
 			if err != nil {
 				t.Errorf("without unused collection %d: %v", drop, err)
 			}
 		} else if !errors.Is(err, ErrNotFound) {
-			t.Errorf("without %s: err = %v, want ErrNotFound", roleNames[r], err)
+			t.Errorf("without %s: err = %v, want ErrNotFound", kb7Layout.Parts[r].Name, err)
 		}
 	}
 }
 
 func TestPickCollectionsTwoKeyboards(t *testing.T) {
-	cs := append(append([]collection(nil), kb7Collections...), kb7Collections...)
+	cs := append(append([]HIDCollection(nil), kb7Collections...), kb7Collections...)
 	_, err := pickCollections(cs)
 	if !errors.Is(err, ErrNotFound) || !errors.Is(err, ErrMultiple) {
 		t.Fatalf("err = %v, want ErrNotFound for more than one KB7", err)
@@ -100,18 +135,18 @@ func TestPickCollectionsTwoKeyboards(t *testing.T) {
 // A collection on the right usage page but laid out differently from what
 // was measured is not used, so Open reports ErrNotFound.
 func TestPickCollectionsExactLayout(t *testing.T) {
-	changes := map[string]func(*collection){
-		"input length +1":   func(c *collection) { c.InputLen++ },
-		"output length +1":  func(c *collection) { c.OutputLen++ },
-		"feature length +1": func(c *collection) { c.FeatureLen++ },
-		"input length -1": func(c *collection) {
+	changes := map[string]func(*HIDCollection){
+		"input length +1":   func(c *HIDCollection) { c.InputLen++ },
+		"output length +1":  func(c *HIDCollection) { c.OutputLen++ },
+		"feature length +1": func(c *HIDCollection) { c.FeatureLen++ },
+		"input length -1": func(c *HIDCollection) {
 			if c.InputLen > 0 {
 				c.InputLen--
 			} else {
 				c.InputLen = 64
 			}
 		},
-		"feature length -1": func(c *collection) {
+		"feature length -1": func(c *HIDCollection) {
 			if c.FeatureLen > 0 {
 				c.FeatureLen--
 			} else {
@@ -120,25 +155,25 @@ func TestPickCollectionsExactLayout(t *testing.T) {
 		},
 	}
 	for i, c := range kb7Collections {
-		r := roleOf(c)
-		if r == roleNone {
+		r, used := roleOf(c)
+		if !used {
 			continue
 		}
 		for name, change := range changes {
-			cs := append([]collection(nil), kb7Collections...)
+			cs := append([]HIDCollection(nil), kb7Collections...)
 			change(&cs[i])
 			if _, err := pickCollections(cs); !errors.Is(err, ErrNotFound) {
-				t.Errorf("%s with %s: err = %v, want ErrNotFound", roleNames[r], name, err)
+				t.Errorf("%s with %s: err = %v, want ErrNotFound", kb7Layout.Parts[r].Name, name, err)
 			}
 		}
 	}
 
-	cs := append([]collection(nil), kb7Collections...)
+	cs := append([]HIDCollection(nil), kb7Collections...)
 	cs[1].Usage = 0x0002 // the stream's usage is checked
 	if _, err := pickCollections(cs); !errors.Is(err, ErrNotFound) {
 		t.Errorf("stream with usage 0x0002: err = %v, want ErrNotFound", err)
 	}
-	cs = append([]collection(nil), kb7Collections...)
+	cs = append([]HIDCollection(nil), kb7Collections...)
 	cs[7].Usage = 0x0002 // the others' usages are not recorded, so not checked
 	if _, err := pickCollections(cs); err != nil {
 		t.Errorf("feature collection with another usage: %v", err)

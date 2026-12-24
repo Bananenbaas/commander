@@ -28,8 +28,8 @@ func TestMatchesID(t *testing.T) {
 
 // measuredReceiver is the receiver's collections as Windows listed them on
 // 2026-11-30.
-func measuredReceiver() []collection {
-	return []collection{
+func measuredReceiver() []HIDCollection {
+	return []HIDCollection{
 		{UsagePage: 0x0001, Usage: 0x0002, InputLen: 9},
 		{UsagePage: 0x000c, Usage: 0x0001, InputLen: 5},
 		{UsagePage: 0xff00, Usage: 0x0001, InputLen: 7, OutputLen: 7},
@@ -41,29 +41,33 @@ func measuredReceiver() []collection {
 	}
 }
 
-func TestPickReports(t *testing.T) {
+func TestHIDPPLayout(t *testing.T) {
+	l := HIDPP("receiver", 0x046d, 0xc539)
 	cs := measuredReceiver()
-	long, short, err := pickReports(cs)
-	if err != nil || long != 4 || short != 2 {
-		t.Fatalf("pickReports = %d, %d, %v; want 4, 2", long, short, err)
+	for i := range cs {
+		cs[i].Interface, cs[i].Number = 0, i+1
+	}
+	idx, err := l.Find(cs)
+	if err != nil || idx[0] != 4 || idx[1] != 2 {
+		t.Fatalf("Find = %v, %v; want 4, 2", idx, err)
 	}
 
-	noShort := append(append([]collection(nil), cs[:2]...), cs[3:]...)
-	long, short, err = pickReports(noShort)
-	if err != nil || short != -1 || noShort[long].Usage != 0x0002 {
-		t.Fatalf("without the short one: %d, %d, %v", long, short, err)
+	noShort := append(append([]HIDCollection(nil), cs[:2]...), cs[3:]...)
+	idx, err = l.Find(noShort)
+	if err != nil || idx[1] != -1 || noShort[idx[0]].Usage != 0x0002 {
+		t.Fatalf("without the short one: %v, %v", idx, err)
 	}
 
-	noLong := append(append([]collection(nil), cs[:4]...), cs[5:]...)
-	if _, _, err := pickReports(noLong); !errors.Is(err, ErrNoReports) {
-		t.Fatalf("without the long one: %v, want ErrNoReports", err)
+	noLong := append(append([]HIDCollection(nil), cs[:4]...), cs[5:]...)
+	var le *LayoutError
+	if _, err := l.Find(noLong); !errors.Is(err, ErrNoReports) || !errors.As(err, &le) {
+		t.Fatalf("without the long one: %v, want ErrNoReports and a LayoutError", err)
 	}
-	if _, _, err := pickReports(nil); !errors.Is(err, ErrNoReports) {
-		t.Fatalf("no collections: %v, want ErrNoReports", err)
+	if _, err := l.Find(nil); !errors.Is(err, ErrNoReports) || errors.As(err, &le) {
+		t.Fatalf("no collections: %v, want ErrNoReports alone", err)
 	}
 
-	twoLong := append(append([]collection(nil), cs...), cs[4])
-	if _, _, err := pickReports(twoLong); err == nil || errors.Is(err, ErrNoReports) {
-		t.Fatalf("two long collections: %v, want an error that is not ErrNoReports", err)
+	if _, err := l.Find(append(append([]HIDCollection(nil), cs...), cs...)); err == nil || errors.Is(err, ErrNoReports) {
+		t.Fatalf("two receivers: %v, want an error that is not ErrNoReports", err)
 	}
 }

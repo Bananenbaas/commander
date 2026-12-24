@@ -127,12 +127,12 @@ func init() {
 	setKey(84, action.Right, 18, 5.5)
 
 	// Media keys and the four triangular buttons above the function row.
-	setNamed(85, "PrevTrack", 16, -1.5)
-	setNamed(86, "NextTrack", 17, -1.5)
-	setNamed(87, "GameMode", 5, -1.5)
-	setNamed(88, "ProfileCycle", 6, -1.5)
-	setNamed(89, "MicOff", 7, -1.5)
-	setNamed(90, "RGBButton", 8, -1.5)
+	setNamed(85, "PrevTrack", 2.1, -1.5)
+	setNamed(86, "NextTrack", 3.1, -1.5)
+	setNamed(87, "GameMode", 6, -1.5)
+	setNamed(88, "ProfileCycle", 7.3, -1.5)
+	setNamed(89, "MicOff", 8.6, -1.5)
+	setNamed(90, "RGBButton", 9.9, -1.5)
 
 	// Wrist rest strip, ten segments below the main block.
 	for n := 0; n < 10; n++ {

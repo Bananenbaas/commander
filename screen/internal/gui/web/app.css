@@ -494,6 +494,7 @@ button[aria-disabled="true"] { cursor: default; }
   color: var(--text);
   font-size: var(--t-note);
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 :root[data-theme="light"] .nav-tip {
@@ -3064,7 +3065,7 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .mpwork > .mpservice,
 .dpage > .tabpanel > .mpservice,
 .section > .mpservice,
-.main > .mpproblem {
+.mpproblem {
   display: flex;
   flex-wrap: nowrap;
   align-items: flex-start;
@@ -3101,10 +3102,13 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 
 /* The notice on a device's page while its row in the sidebar has the
    warning triangle (app.js, problemNotice): the card above, under the
-   page's tabs, where the DisplayPad's page has it. The sidebar's triangle
+   page's tabs, where the DisplayPad's page has it, or under the heading
+   of a page without tabs. The sidebar's triangle
    stands before the text, centered on its first line as the buttons are,
    and every sentence has a line of its own. */
-.main > .mpproblem { margin: var(--card-gap) 0 0; }
+.main > .mpproblem,
+.mpedit > .mpproblem { margin: var(--card-gap) 0 0; }
+.mpproblem > .pline { color: var(--text); }
 .mpproblem > .nav-mark {
   position: static;
   flex: none;

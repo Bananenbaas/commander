@@ -437,7 +437,9 @@ the KB7`.
   gives (`keyboard.saveError` without the call names): `The KB7 isn't
   connected.` for no KB7, `More than one KB7 is connected. Unplug all but
   one.` for more than one (both `keyboard.notConnected`, which shows no
-  advice line under the text), else the error in plain words. The device's name
+  advice line under the text), else the error in plain words. For firmware
+  Commander doesn't support (`keyboard.unsupported`) the dialog says only
+  `Could not save. Commander doesn't support the KB7's firmware yet.` The device's name
   in these texts is the KB7's entry among the state's devices. Try again
   makes the `saveToKB7` call, the request of the tray's Save to the KB7,
   and the dialog waits again; Close, or Escape, lets go of the window,

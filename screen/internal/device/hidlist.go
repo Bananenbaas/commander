@@ -25,6 +25,7 @@ type HIDCollection struct {
 	// Interface is the USB interface number (mi_xx in the path) and Number
 	// the collection number (colxx); -1 when the path has none.
 	Interface, Number int
+	Unread            bool
 
 	UsagePage, Usage                uint16
 	InputLen, OutputLen, FeatureLen int // report-ID byte included; 0: none

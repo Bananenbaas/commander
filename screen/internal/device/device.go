@@ -173,14 +173,6 @@ func millis(d time.Duration, max int64) int64 {
 	return min(ms, max)
 }
 
-// collection is one HID top-level collection as Windows describes it.
-// Report lengths include the report-ID byte; 0 means the collection has no
-// report of that kind.
-type collection struct {
-	UsagePage, Usage                uint16
-	InputLen, OutputLen, FeatureLen int
-}
-
 // role is the job a collection of the KB7 does for this package.
 type role int
 
@@ -190,10 +182,7 @@ const (
 	roleNotify              // 0xff01: notification report 0x03
 	roleTouch               // 0xff02: touch report 0x33
 	numRoles
-	roleNone role = -1
 )
-
-var roleNames = [numRoles]string{"stream (0xff00)", "feature (0xff03)", "notification (0xff01)", "touch (0xff02)"}
 
 // kb7Layout is each role's collection exactly as Windows reports it on the
 // KB7 (PROTOCOL.md, "HID reports"): the stream on interface 1 has input and
@@ -201,55 +190,18 @@ var roleNames = [numRoles]string{"stream (0xff00)", "feature (0xff03)", "notific
 // package does not use; the notification and touch collections input
 // reports only, the feature collection feature reports only. Usage 0 means
 // the usage is not checked; only the stream's has been recorded.
-var kb7Layout = [numRoles]collection{
-	roleStream:  {UsagePage: 0xff00, Usage: 0x0001, InputLen: streamReportLen, OutputLen: streamReportLen},
-	roleFeature: {UsagePage: 0xff03, FeatureLen: 1044},
-	roleNotify:  {UsagePage: 0xff01, InputLen: 8},
-	roleTouch:   {UsagePage: 0xff02, InputLen: 12},
-}
-
-// roleOf returns the role of a KB7 collection that matches kb7Layout
-// exactly, the stream's feature report of release 0141 aside, or roleNone for the collections this package leaves alone
-// (interface 0 on 0xff90, keyboard, consumer and system control) and for
-// any collection laid out differently from what was measured.
-func roleOf(c collection) role {
-	for r, w := range kb7Layout {
-		if c.UsagePage == w.UsagePage && (w.Usage == 0 || c.Usage == w.Usage) &&
-			c.InputLen == w.InputLen && c.OutputLen == w.OutputLen &&
-			(c.FeatureLen == w.FeatureLen || role(r) == roleStream && c.FeatureLen == streamReportLen) {
-			return role(r)
-		}
-	}
-	return roleNone
-}
-
-// pickCollections returns, for each role, the index in cs of the collection
-// that fills it. cs holds the collections of KB7s only. A role filled twice
-// means two keyboards, which this package refuses rather than mixing them.
-func pickCollections(cs []collection) ([numRoles]int, error) {
-	var idx [numRoles]int
-	for r := range idx {
-		idx[r] = -1
-	}
-	for i, c := range cs {
-		r := roleOf(c)
-		if r == roleNone {
-			continue
-		}
-		if idx[r] >= 0 {
-			return idx, ErrMultiple
-		}
-		idx[r] = i
-	}
-	if len(cs) == 0 {
-		return idx, ErrNotFound
-	}
-	for r, i := range idx {
-		if i < 0 {
-			return idx, fmt.Errorf("%w: no %s collection", ErrNotFound, roleNames[r])
-		}
-	}
-	return idx, nil
+var kb7Layout = &Layout{
+	Name: "KB7", Vendor: VendorID, Product: ProductID,
+	Parts: []Part{
+		roleStream:  {Name: "stream (0xff00)", UsagePage: 0xff00, Usage: 0x0001, InputLen: streamReportLen, OutputLen: streamReportLen, FeatureLens: []int{0, streamReportLen}},
+		roleFeature: {Name: "feature (0xff03)", UsagePage: 0xff03, FeatureLens: []int{1044}},
+		roleNotify:  {Name: "notification (0xff01)", UsagePage: 0xff01, InputLen: 8, FeatureLens: []int{0}},
+		roleTouch:   {Name: "touch (0xff02)", UsagePage: 0xff02, InputLen: 12, FeatureLens: []int{0}},
+	},
+	KnownReleases: []uint16{0x0139, 0x0141},
+	ShowVersion:   true,
+	Absent:        ErrNotFound,
+	Multiple:      ErrMultiple,
 }
 
 // inputQueue merges the input reports of one or more readers, each of which

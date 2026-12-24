@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 // Package winsvc reads and switches the few Windows services Commander
-// knows. Its table is the allow-list: a name that is not in it is refused
-// before anything is asked of Windows, so no other service can ever be read
-// or switched through this package.
+// knows, and one program without a service, RGB Fusion, which it can only
+// switch off. Its table is the allow-list: a name that is not in it is refused
+// before anything is asked of Windows, so no other service or program can ever
+// be read or switched through this package.
 //
 // Reading a service's state needs no administrator rights. Switching one
 // does: Commander starts itself elevated for that one change (see
@@ -16,14 +17,17 @@ import (
 	"fmt"
 	"slices"
 	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/procs"
 )
 
-// Service is one service Commander knows.
+// Service is one service, or one program, Commander knows.
 type Service struct {
-	Name    string // the service's name in Windows
+	Name    string // the service's name in Windows, or the program's file name
 	Display string // its display name, as texts name it
 	Device  string // the id of the device whose page shows it
 	Help    string // the anchor of its section in docs/vendor-services.md, without "#"
+	Program bool
 }
 
 // HelpPage is the page for users about the services of the table, as
@@ -47,6 +51,7 @@ func (s Service) HelpURL() string {
 var known = []Service{
 	{Name: "logi_lamparray_service", Display: "Logitech LampArray Service", Device: "g703", Help: "logitech-lamparray-service"},
 	{Name: "BaseCampService", Display: "BaseCampService", Device: "displaypad", Help: "base-camp-service"},
+	{Name: procs.RGBFusionApp, Display: procs.RGBFusionApp, Device: "motherboard", Help: "gigabyte-rgb-fusion", Program: true},
 }
 
 // Known returns the table.
@@ -107,6 +112,7 @@ var (
 	ErrUnknown = errors.New("winsvc: not a service Commander knows")
 	// ErrUnsupported is a switch on a system without Windows services.
 	ErrUnsupported = errors.New("winsvc: this system has no Windows services")
+	ErrOnlyOff     = errors.New("winsvc: a program can only be switched off")
 	// ErrRefused is a switch the user did not allow at Windows' permission
 	// prompt: nothing was started and nothing was changed. The run with
 	// administrator rights (cmd/commander) returns it.
@@ -143,10 +149,24 @@ const (
 	StepSetStart              // changing the service's start
 	StepStart                 // asking Windows to start the service
 	StepStartWait             // waiting for the service to report that it runs
+	StepFind
+	StepCheck
+	StepWindow
+	StepReadStartup
+	StepRemoveStartup
+	StepEnd
+	StepEndWait
 	stepEnd
 )
 
-var stepNames = [stepEnd]string{"", "open", "status", "stop", "wait for stop", "set start", "start", "wait for start"}
+var stepNames = [stepEnd]string{"", "open", "status", "stop", "wait for stop", "set start", "start", "wait for start",
+	"find program", "check program", "look for window", "read startup entry", "remove startup entry", "end program", "wait for program to end"}
+
+var stepReasons = map[Step]string{
+	StepCheck:       "it isn't the program Commander knows, so nothing was changed",
+	StepWindow:      "its window is open, so nothing was changed",
+	StepReadStartup: "it starts something else, so it was left as it is",
+}
 
 // Known reports whether s is one of the steps above.
 func (s Step) Known() bool {
@@ -221,12 +241,16 @@ func (e *SwitchError) Error() string {
 	switch {
 	case e.Pending:
 		why = "the service was starting or stopping, so nothing was sent to it"
+	case e.Timeout && e.Step == StepEndWait:
+		why = "it did not end in time"
 	case e.Timeout:
 		why = "the service did not report it in time"
 	case e.Errno != 0:
 		why = ErrnoText(e.Errno)
 	case e.Err != nil:
 		why = e.Err.Error()
+	case stepReasons[e.Step] != "":
+		why = stepReasons[e.Step]
 	default:
 		why = "failed"
 	}
@@ -242,6 +266,10 @@ func (e *SwitchError) Unwrap() error { return e.Err }
 // state asked for within the wait.
 func (e *SwitchError) NotResponding() bool {
 	return e.Timeout || e.Errno == errServiceCannotAcceptCtl || e.Errno == errServiceRequestTimeout
+}
+
+func (e *SwitchError) WindowOpen() bool {
+	return e.Step == StepWindow && e.Errno == 0 && e.Err == nil
 }
 
 // Backend is what reads and switches a service: Windows itself (System),
@@ -289,8 +317,9 @@ func (c Control) State(name string) (State, error) {
 	return c.backend().State(name)
 }
 
-// Off stops a service of the table and sets its start to manual, so it no
-// longer starts with Windows. It needs administrator rights.
+// Off stops a service of the table and sets its start to manual, or ends a
+// program of the table and removes its startup entry, so it no longer starts
+// with Windows. It needs administrator rights.
 func (c Control) Off(name string) error {
 	if err := check(name); err != nil {
 		return err
@@ -303,6 +332,9 @@ func (c Control) Off(name string) error {
 func (c Control) On(name string) error {
 	if err := check(name); err != nil {
 		return err
+	}
+	if s, _ := Lookup(name); s.Program {
+		return fmt.Errorf("%w: %q", ErrOnlyOff, name)
 	}
 	return c.backend().On(name)
 }

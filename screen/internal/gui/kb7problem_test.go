@@ -76,7 +76,7 @@ func TestKB7ProblemNotice(t *testing.T) {
 	}
 	// The same card as the notice about a device's service.
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
-	if !strings.Contains(css, ".mpwork > .mpservice,\n.dpage > .tabpanel > .mpservice,\n.section > .mpservice,\n.main > .mpproblem {\n  display: flex;") {
+	if !strings.Contains(css, ".mpwork > .mpservice,\n.dpage > .tabpanel > .mpservice,\n.section > .mpservice,\n.mpproblem {\n  display: flex;") {
 		t.Error("app.css does not give the problem notice the service notice's card")
 	}
 	if regexp.MustCompile(`\.mpproblem[^{]*\{[^}]*(animation|#[0-9a-fA-F]{3})`).MatchString(css) {
@@ -104,7 +104,7 @@ func TestKB7ProblemSentences(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	var src strings.Builder
 	src.WriteString("var app = { state: null };\n")
-	for _, name := range []string{"WORD", "ERROR", "NOT_RESPONDING", "RELOAD_ADVICE"} {
+	for _, name := range []string{"WORD", "ERROR", "NOT_RESPONDING", "NOT_IN_USE", "RELOAD_ADVICE"} {
 		v := regexp.MustCompile(`(?s)\n  var ` + name + ` = (\{.*?\n  \}|[^\n]*);\n`).FindString(js)
 		if v == "" {
 			t.Fatalf("app.js has no var %s", name)
@@ -114,7 +114,7 @@ func TestKB7ProblemSentences(t *testing.T) {
 	for _, name := range []string{
 		"str", "capital", "startsWithGivenName", "capitalFirst", "oneSentence", "keyboard", "device", "moduleOf",
 		"naming", "deviceName", "deviceInSentence", "deviceAtStart", "devicePossessive",
-		"noAnswerText", "replugHelp", "kb7Mark", "kb7Problem",
+		"noAnswerText", "replugHelp", "refusedLines", "unanswered", "refusedMark", "kb7Mark", "kb7Problem",
 	} {
 		src.WriteString(sidebarFunc(t, js, name))
 	}
@@ -126,6 +126,9 @@ func TestKB7ProblemSentences(t *testing.T) {
 		return `"devices": [{"id": "kb7", "name": "` + name + `", "known": true, "renamed": ` + r + `}], "modules": [{"id": "kb7", "name": "` + name + `", "renamed": ` + r + `}]`
 	}
 	product, given := kb7("KB7", false), kb7("my board", true)
+	refused := func(entry string, refusal string) string {
+		return strings.Replace(entry, `"known": true`, `"known": true, `+refusal, 1)
+	}
 	cases := []kb7ProblemCase{
 		{"fine", json.RawMessage(`{"phase": "running", "status": "Desktop", "keyboard": {"connected": true}, ` + product + `}`), []string{}},
 		{"not connected", json.RawMessage(`{"phase": "running", "status": "KB7 not connected", "keyboard": {"waiting": "keyboard"}, ` + product + `}`), []string{}},
@@ -161,6 +164,12 @@ func TestKB7ProblemSentences(t *testing.T) {
 		{"error that unplugging solves, loop running", json.RawMessage(`{"phase": "running", "status": "Desktop", "error": "Upload stopped.", "loadError": "x", "keyboard": {"connected": true, "unplug": "Unplug the KB7 and plug it back in."}, ` + product + `}`), []string{
 			"Upload stopped.", "Unplug the KB7 and plug it back in.",
 		}},
+		{"firmware", json.RawMessage(`{"phase": "running", "status": "KB7 not in use by Commander", "keyboard": {"waiting": "firmware"}, ` + refused(product, `"refused": ["One.", "Two."]`) + `}`), []string{
+			"One.", "Two.",
+		}},
+		{"a part is missing", json.RawMessage(`{"phase": "running", "status": "KB7 not responding", "keyboard": {"waiting": "incomplete"}, ` + refused(product, `"unanswered": true, "refused": ["One.", "Two."]`) + `}`), []string{
+			"One.", "Two.",
+		}},
 		{"Swarm II", json.RawMessage(`{"phase": "running", "status": "Waiting for Swarm II to close", "keyboard": {"waiting": "Swarm II"}, ` + product + `}`), []string{
 			"Waiting for Swarm II to close",
 		}},
@@ -187,6 +196,54 @@ func TestKB7ProblemSentences(t *testing.T) {
 	for i, c := range cases {
 		if !slices.Equal(got[i], c.Want) {
 			t.Errorf("%s: the page says %q, want %q", c.Name, got[i], c.Want)
+		}
+	}
+}
+
+func TestTextsForARefusedDevice(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed")
+	}
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	src := "var app = { state: null };\n"
+	for _, name := range []string{
+		"str", "capitalFirst", "keyboard", "device", "moduleOf", "naming", "deviceName", "deviceInSentence", "devicePossessive",
+		"refusedLines", "unanswered", "refusedAdvice", "replugHelp", "saveFailAdvice", "againAdvice", "owedLine", "savedLaterText",
+	} {
+		src += sidebarFunc(t, js, name)
+	}
+	src += `
+console.log(JSON.stringify([{}, { refused: ["One.", "Two."] }, { refused: ["One.", "Two."], unanswered: true }, { refused: ["One."], held: true }].map(function (d) {
+  d.id = "kb7";
+  d.name = "KB7";
+  app.state = { devices: [d], modules: [{ id: "kb7", name: "KB7" }], keyboard: {} };
+  return [owedLine("kb7"), savedLaterText("kb7"), saveFailAdvice(), againAdvice({})];
+})));
+`
+	cmd := exec.Command(node, "-")
+	cmd.Stdin = strings.NewReader(src)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	var got [][]string
+	if err := json.Unmarshal(out, &got); err != nil {
+		t.Fatalf("%s (%v)", out, err)
+	}
+	const (
+		owed  = "Not sent to the KB7 yet. It goes there when the KB7 responds again."
+		later = "Saved. It goes to the KB7 when it is connected."
+		help  = "Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in."
+	)
+	for i, want := range [][]string{
+		{owed, later, help, help},
+		{"Not sent to the KB7 yet.", "Saved.", "", ""},
+		{owed, "Saved.", "Two.", "Two."},
+		{owed, later, help, help},
+	} {
+		if !slices.Equal(got[i], want) {
+			t.Errorf("case %d: %q, want %q", i, got[i], want)
 		}
 	}
 }

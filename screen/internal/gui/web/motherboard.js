@@ -49,11 +49,22 @@
     var el = api.el;
     var names = api.names;
     var kit = window.CommanderLightParts.create(el);
-    var pg = { zone: "", drafts: {}, saving: null, heldBy: null, note: "", waits: false, connected: false, error: "", dirty: false, drawn: "" };
+    var pg = { zone: "", drafts: {}, saving: null, heldBy: null, note: "", waits: false, connected: false, error: "", dirty: false, drawn: "", wasHeld: false };
 
     var node = el("div", "dpage");
     var status = el("p", "note");
     status.setAttribute("aria-live", "polite");
+
+    var notice = window.CommanderService.create(api, {
+      device: DEVICE,
+      redraw: function () {
+        pg.drawn = "";
+        draw();
+      },
+      shown: function () {
+        return !held();
+      }
+    });
 
     function state() {
       return api.state() || {};
@@ -272,7 +283,8 @@
 
     function parts() {
       var kids = [];
-      if (!board().connected && !held()) {
+      var refusal = held() ? null : api.refusedNotice(DEVICE);
+      if (!board().connected && !held() && !refusal) {
         var banner = el("div", "banner");
         banner.appendChild(el("span", "", api.notConnected(DEVICE)));
         kids.push(banner);
@@ -288,6 +300,13 @@
       if (held()) {
         panel.appendChild(api.problemNotice(DEVICE, fusionLines(names)));
       }
+      var box = notice.node();
+      if (box) {
+        panel.appendChild(box);
+      }
+      if (refusal) {
+        panel.appendChild(refusal);
+      }
       var zone = selected();
       if (zone) {
         panel.appendChild(dock(zone));
@@ -295,6 +314,11 @@
       panel.appendChild(status);
       kids.push(panel);
       return kids;
+    }
+
+    function refusalText() {
+      var refusal = api.refusedNotice(DEVICE);
+      return refusal ? refusal.textContent : "";
     }
 
     function redraw() {
@@ -308,6 +332,9 @@
       status.classList.toggle("error", !!pg.error);
       status.hidden = !line;
       var again = key ? node.querySelector('[data-key="' + key + '"]') : null;
+      if (!again && key && key.indexOf(DEVICE + ":service:") === 0) {
+        again = node.querySelector('[role="tab"][aria-selected="true"]');
+      }
       if (again && again.disabled) {
         again = node.querySelector('[data-key="' + DEVICE + ":zone:" + selected().id + '"]');
       }
@@ -316,19 +343,21 @@
       }
     }
 
-    function dropOldNote() {
+    function renewNote() {
       var connected = !!board().connected;
       if (held() || (pg.waits && connected && !pg.connected)) {
         pg.note = "";
+      } else if (pg.waits && pg.note) {
+        pg.note = api.savedLater(DEVICE);
       }
       pg.connected = connected;
     }
 
     function draw() {
-      dropOldNote();
+      renewNote();
       var now = JSON.stringify([
         zones(), pg.zone, held(), locked(), !!board().connected, str(board().loadError), board().adjusts,
-        names.bare(DEVICE), names.inSentence(DEVICE), pg.note, pg.error
+        names.bare(DEVICE), names.inSentence(DEVICE), pg.note, pg.error, refusalText()
       ]);
       if (now !== pg.drawn) {
         pg.drawn = now;
@@ -339,6 +368,17 @@
         pg.dirty = dirty;
         api.onDirtyChange(dirty);
       }
+    }
+
+    function readNotice() {
+      var now = held();
+      if (!now && pg.wasHeld) {
+        notice.forget();
+      }
+      if (!now && (pg.wasHeld || !node.isConnected)) {
+        notice.load();
+      }
+      pg.wasHeld = now;
     }
 
     function saveEnded(res) {
@@ -399,8 +439,15 @@
         })[0];
         return own ? str(own.lead) : "";
       },
-      draw: draw,
-      refresh: function () {},
+      draw: function () {
+        readNotice();
+        draw();
+      },
+      refresh: function () {
+        if (!held()) {
+          notice.load();
+        }
+      },
       dirty: isDirty,
       save: save,
       discard: discard,
