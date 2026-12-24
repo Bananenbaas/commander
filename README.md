@@ -24,7 +24,7 @@ on hardware we own or with the help of people who own it.
 | **Turtle Beach Command Series KB7** (keyboard with a touchscreen) | Your own buttons, pictures and actions on all three screen pages; layered RGB lighting that reacts to keys; the volume mixer page; profile names; the screen timeout; default settings and a factory reset | Swarm II |
 | **Logitech G703 LIGHTSPEED** (mouse, on its receiver or its cable) | What each button does (a mouse button, a key with modifiers, a DPI function), DPI levels, report rate, the lighting of the logo and scroll wheel, battery; stored in the mouse itself, so it works without Commander | G HUB |
 | **Mountain DisplayPad** (twelve keys, each with a screen) | Twelve buttons per game profile with pictures and actions, brightness, a picture while the PC is locked | Base Camp |
-| **Gigabyte X570 AORUS MASTER** (motherboard) | The lighting of the I/O cover, the PCIe slots, and the fans and strips on its headers: one color, color cycle, breathing or off | RGB Fusion |
+| **Gigabyte X570 AORUS MASTER** (motherboard) | The lighting for the I/O cover (the cover over the ports at the back), the PCIe slots, and the fans and light strips on its RGB headers: one color, a color cycle, breathing, or off | RGB Fusion |
 
 Windows only for the devices above. The command-line tool `kb7screen` also
 builds for Linux, but has not been run on a keyboard there.
@@ -73,6 +73,14 @@ downloads and links to their VirusTotal scans, folded away under its notes.
   libraries built into them. The Setup and the portable zip hold them too.
 - `SHA256SUMS.txt`: the SHA-256 of each download above.
 
+You don't need any drivers, and you don't need administrator rights to install
+or run Commander. Commander only asks for administrator rights when you use it
+to switch a device maker's background software off or back on. It can do both
+for Logitech's LampArray service, which comes with Logitech G HUB, and for
+Mountain's Base Camp service, which comes with the Base Camp program.
+Commander can switch Gigabyte's RGB Fusion off, but not back on. To use RGB
+Fusion again, just open it.
+
 The programs are not code-signed yet, so Windows SmartScreen may warn before
 the first start. How to set Commander up is in
 [`screen/README.md`](screen/README.md).
@@ -82,7 +90,8 @@ the first start. How to set Commander up is in
 Commander and a maker's program should not drive the same device at the same
 time. While the maker's program runs, Commander leaves that device alone and
 the window says so; it takes the device back when the program has closed.
-For the motherboard, it's enough to close the window of Gigabyte's RGB Fusion.
+To set the motherboard's lighting in Commander, just close Gigabyte's RGB
+Fusion window. RGB Fusion can keep running in the background.
 How to close each maker's software and keep it from starting by itself is
 in [`docs/VENDOR-SOFTWARE.md`](docs/VENDOR-SOFTWARE.md). Some of that
 software installs a Windows service that talks to the device too; what
@@ -134,53 +143,59 @@ First it reads what each device says about itself:
   [Linux nzxt-kraken3 driver](https://docs.kernel.org/hwmon/nzxt-kraken3.html)
   and [liquidctl](https://github.com/liquidctl/liquidctl)'s protocol notes
   describe them.
-- The Gigabyte, ASRock and NZXT lighting controllers listed below get a few
-  reads of their own, such as the version or the connected lights.
-- Any other device gets no reads; the report holds what Windows already
-  knows about it, which is the first step for a new device.
+- From the Gigabyte and ASRock motherboards and the NZXT controllers listed
+  below, it reads a few things, such as the version of the lighting controller or
+  which lights are connected.
+- It doesn't read anything from other devices. For those, the report only has what
+  Windows already knows. The report for such a device is the first step toward
+  supporting it.
 
-Then it changes the colors of the devices it has steps for, one part at a
-time, and asks what you see:
+Then it changes the colors of these devices, one part at a time, and asks what
+you see:
 
-- the lighting controller of a Gigabyte X570 AORUS MASTER, and of newer
-  Gigabyte motherboards
-- the lighting controller of ASRock motherboards
+- the Gigabyte X570 AORUS MASTER motherboard, and newer Gigabyte motherboards
+  that the test lists as "Gigabyte lighting controller"
+- ASRock motherboards that the test lists as "ASRock lighting controller"
 - the NZXT RGB Controller and the NZXT RGB & Fan Controller
 - the Lian Li UNI FAN SL controller
 - the Razer Basilisk V3 and the Razer BlackWidow V4
 
-On an Elgato Stream Deck XL it tries six small steps instead: it waits for a
-key press, changes the brightness, puts a picture on two of the keys and
-shows the logo again.
+The test for an Elgato Stream Deck XL starts by asking you to press a key on the
+Stream Deck. Then it changes the brightness and puts pictures on two of the keys.
+At the end, the Stream Deck shows the Elgato logo.
 
 - **It never sends a command that saves colors on a device, or one that
-  changes a fan or a pump.** After each device it tells you how to get your
-  own lighting back.
-- **We haven't tried most of these commands on a real device ourselves.** We
-  did on the X570 AORUS MASTER. The commands for the other devices come from
-  [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) and
-  [OpenRazer](https://github.com/openrazer/openrazer), and those for the
-  Stream Deck XL from Elgato's own documentation. Your report shows whether
+  changes the speed of a fan or a pump.** After each device, it tells you how to
+  get your old lighting back.
+- **The X570 AORUS MASTER is the only device we've tried these commands on
+  ourselves.** The commands for the Stream Deck XL come from Elgato's own
+  documentation. The commands for all the other devices come from two open-source
+  projects, [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) and
+  [OpenRazer](https://github.com/openrazer/openrazer). Your report shows whether
   they work.
-- The maker's software must be closed while the colors change. On the X570
-  AORUS MASTER, Commander must be closed too. The test tells you which program
-  to close.
-- Type `stop` at any time to end the test. You still get a report.
+- Stop the maker's software before the colors change. Closing its window isn't
+  always enough. The test tells you which programs to stop. On the X570 AORUS
+  MASTER, quit Commander too. To do that, right-click Commander's icon in the
+  system tray, and then select **Quit**.
+- To end the test at any time, type `stop` and press Enter. You still get a
+  report.
 
-The report is saved next to the program, without serial numbers. At the end
-the test offers to open a new GitHub issue where you attach it. The program
-itself sends nothing anywhere.
+The report is saved next to the program and has no serial numbers in it. At the
+end, the test asks if you want to open a page on GitHub where you can send us the
+report. You add the report to that page yourself. The test itself never sends
+it.
 
-To see every step and every packet without touching a device, run
-`commander-devicetest.exe -dry` in a terminal.
+Want to see the steps first? Open Command Prompt or PowerShell in the folder with
+the test, and run `.\commander-devicetest.exe -dry`. It shows every step that
+changes something, and what the test would send. Nothing is sent to your devices.
 
 ## Where it is going
 
 - More devices, through the device test and people who own them: Razer
   keyboards and mice first, then devices with screens and lighting.
-- Lighting of more motherboards (what is known about the
-  Gigabyte RGB Fusion 2 controller is in
-  [`docs/RGBFUSION.md`](docs/RGBFUSION.md)).
+- Lighting for more motherboards. What we know about the chip that controls the
+  lighting on the Gigabyte X570 AORUS MASTER is in
+  [`docs/RGBFUSION.md`](docs/RGBFUSION.md).
 - A Star Citizen plugin with live values on the DisplayPad.
 - Buttons that change by themselves: the time, CPU, GPU and RAM use.
 
@@ -222,11 +237,13 @@ than a public issue. Participation is covered by the
 
 ## Safety rules
 
-- A device only gets commands that were measured on that device or taken
-  from a named open-source project and checked on the device. No guessing and
-  no fuzzing of write commands. The one exception is
-  [the device test](#the-device-test): it tries commands from a named public
-  source on devices we don't have, so the people who own them can check them.
+- A device only gets commands that were measured on that device or taken from
+  a named open-source project and checked on the device. No guessing and no
+  fuzzing of write commands. [The device test](#the-device-test) is an
+  exception: it also tries commands for devices we don't have. We haven't
+  checked those commands on a device ourselves. They come from public sources,
+  such as OpenRGB, OpenRazer, and Elgato's own documentation. People who own
+  those devices can use the test to check whether the commands work.
 - Firmware update and bootloader commands are never implemented. A factory
   reset is sent only when you ask for it and confirm it.
 - Protocols come from observing USB traffic of hardware we own (EU Directive
@@ -236,9 +253,9 @@ than a public issue. Participation is covered by the
 - Before Commander first changes a device that stores settings, it saves
   those settings, so you can restore them. The pictures and backgrounds on a
   KB7 can't be read, so they aren't saved.
-- Nothing is written to a device while its maker's software runs. The one
-  exception is the motherboard: Commander can set its lighting while Gigabyte's
-  RGB Fusion runs in the background, but not while RGB Fusion's window is open.
+- Nothing is written to a device while its maker's software runs. The
+  motherboard is an exception: Commander can set its lighting while Gigabyte's
+  RGB Fusion runs in the background, as long as RGB Fusion's window is closed.
 
 Using this software is at your own risk. It may void your warranty.
 

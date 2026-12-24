@@ -38,14 +38,18 @@ go of the DisplayPad as long as any part of it runs.
 
 ## Gigabyte RGB Fusion (X570 AORUS MASTER)
 
-- Close RGB Fusion's window to set the motherboard's lighting in Commander. A
-  minimized window still counts as open.
-- When the window closes, Commander sends the lighting you saved again.
-- RGB Fusion keeps running in the background after you close its window,
-  without an icon in the system tray. You don't have to end it: Commander only
-  leaves the lighting alone while the window is open, and for the moment RGB
-  Fusion sets its own lighting after you sign in to Windows.
-- To stop it anyway, and keep it from starting with Windows, use the power
-  button on the motherboard's page in Commander. Opening RGB Fusion again
-  undoes that. If RGB Fusion has stopped but still starts with Windows, the page
-  says so after you used the button. Use it once more to try again.
+- To set the motherboard's lighting in Commander, close RGB Fusion's window.
+  Minimizing it isn't enough.
+- Once the window is closed, the lighting you saved in Commander comes back by
+  itself.
+- RGB Fusion keeps running in the background after you close its window, without
+  an icon in the system tray. That's fine: you don't have to stop it.
+- After you sign in to Windows, your motherboard may show RGB Fusion's colors for
+  a moment. Commander then puts your lighting back.
+- If you'd rather stop RGB Fusion, close its window first. Then go to the
+  motherboard's page in Commander and select **Switch RGB Fusion off**, the
+  button with the power symbol. After that, RGB Fusion doesn't start with Windows
+  anymore. If you open RGB Fusion later, it starts with Windows again from then
+  on.
+- If the page tells you that RGB Fusion still starts with Windows, select
+  **Switch RGB Fusion off** again.
