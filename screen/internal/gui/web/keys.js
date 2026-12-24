@@ -114,15 +114,21 @@
     return cap.title && cap.title.indexOf(" ") > 0 ? cap.title : cap.text;
   }
 
-  // Recording keys: a chord is the keys held together, ending when all are
-  // released; a pause of PAUSE_MIN or more before the next key is a wait.
+  // Recording keys: a chord is the keys held together, ending when one of
+  // them is released, and a modifier still held then counts for the next
+  // chord too. With oneChord it ends when all are released. A pause of
+  // PAUSE_MIN or more before the next key is a wait.
 
   var PAUSE_MIN = 100;
   var WAIT_MAX = 60000;
   var RECORD_IDLE = 10000; // ms without a key that ends a recording
 
-  function newRecording() {
-    return { held: [], chord: [], lastUp: null, skipped: [] };
+  function newRecording(oneChord) {
+    return { oneChord: !!oneChord, held: [], chord: [], fresh: [], lastUp: null, skipped: [] };
+  }
+
+  function isModifier(name) {
+    return /^[LR](Ctrl|Shift|Alt|Win)$/.test(name);
   }
 
   // recordDown takes a key going down at time t (ms) and returns the steps
@@ -140,7 +146,7 @@
       return []; // held down: the key repeats
     }
     var out = [];
-    if (rec.held.length === 0 && rec.lastUp !== null) {
+    if (rec.fresh.length === 0 && rec.lastUp !== null) {
       var pause = t - rec.lastUp;
       if (pause >= PAUSE_MIN) {
         out.push({ waitMs: Math.min(WAIT_MAX, Math.round(pause / 10) * 10) });
@@ -149,31 +155,53 @@
     rec.held.push(code);
     if (rec.chord.indexOf(name) < 0) {
       rec.chord.push(name);
+      rec.fresh.push(name);
     }
     return out;
   }
 
-  // recordUp takes a key going up and returns the chord it finishes, if it
-  // was the last key held.
+  // recordUp takes a key going up and returns the chord it finishes, if any.
   function recordUp(rec, code, t) {
     var i = rec.held.indexOf(code);
     if (i < 0) {
       return [];
     }
     rec.held.splice(i, 1);
-    if (rec.held.length > 0) {
+    rec.lastUp = t;
+    var name = KEY_CODES[code];
+    var at = rec.chord.indexOf(name);
+    if (at < 0 || (rec.oneChord && rec.held.length > 0)) {
+      return [];
+    }
+    var pressed = rec.fresh.indexOf(name) >= 0 || rec.fresh.some(function (n) {
+      return !isModifier(n);
+    });
+    if (!pressed) {
+      rec.chord.splice(at, 1);
       return [];
     }
     var out = [{ keys: rec.chord }];
-    rec.chord = [];
-    rec.lastUp = t;
+    rec.fresh = [];
+    rec.chord = rec.held.map(function (c) {
+      return KEY_CODES[c];
+    }).filter(isModifier);
     return out;
   }
 
-  // recordEnd returns the chord still held when recording stops.
+  function recordLostUps(rec, e) {
+    return rec.held.filter(function (code) {
+      return (/^Shift/.test(code) && !e.shiftKey) || (/^Meta/.test(code) && !e.metaKey);
+    }).reduce(function (out, code) {
+      return out.concat(recordUp(rec, code, rec.lastUp));
+    }, []);
+  }
+
+  // recordEnd returns the chord still held when recording stops, unless it
+  // is only what a finished chord left held.
   function recordEnd(rec) {
-    var out = rec.chord.length > 0 ? [{ keys: rec.chord }] : [];
+    var out = rec.fresh.length > 0 ? [{ keys: rec.chord }] : [];
     rec.chord = [];
+    rec.fresh = [];
     rec.held = [];
     return out;
   }
@@ -238,7 +266,12 @@
       e.preventDefault();
       e.stopPropagation();
       var t = typeof e.timeStamp === "number" ? e.timeStamp : Date.now();
-      var out = e.type === "keydown" ? recordDown(state.data, e.code, t) : recordUp(state.data, e.code, t);
+      var out = [];
+      if (e.type === "keyup") {
+        out = recordUp(state.data, e.code, t);
+      } else if (!e.repeat) {
+        out = (oneChord ? [] : recordLostUps(state.data, e)).concat(recordDown(state.data, e.code, t));
+      }
       skippedLast = state.data.skipped.slice();
       arm();
       if (oneChord) {
@@ -302,7 +335,7 @@
           active.stop(false);
         }
         active = self;
-        state = { data: newRecording(), picked: [], timer: null };
+        state = { data: newRecording(oneChord), picked: [], timer: null };
         skippedLast = [];
         document.addEventListener("keydown", onKey, true);
         document.addEventListener("keyup", onKey, true);
