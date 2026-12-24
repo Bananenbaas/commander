@@ -106,6 +106,7 @@ const (
 	defaultPoll  = 2 * time.Second
 	defaultRetry = 5 * time.Second
 	readWait     = 100 * time.Millisecond // longest wait for one key report
+	betweenKeys  = time.Millisecond
 )
 
 // errNoAnswer is a command or image the DisplayPad did not answer in time.
@@ -113,6 +114,15 @@ var errNoAnswer = errors.New("the DisplayPad did not answer")
 
 // errRefused is a command outside docs/DISPLAYPAD.md; it is never written.
 var errRefused = errors.New("a command outside the DisplayPad's protocol notes")
+
+var keyPicture = KeyPicture
+
+type drawing struct {
+	look     keyLook
+	reusable bool
+	data     []byte
+	sum      [32]byte
+}
 
 type loop struct {
 	d       Deps
@@ -148,6 +158,8 @@ type loop struct {
 	loadMsg  string
 	brighMsg string
 	picMsg   [Keys]string // why key k's picture could not be drawn, as last logged
+
+	drawn [Keys]drawing
 }
 
 // pending is the press of a button with Confirm, until it is released.
@@ -674,12 +686,23 @@ func (l *loop) sendKeys(file string, all bool) {
 // keyImage is the image data of key k of file, as it is drawn now, and
 // its hash.
 func (l *loop) keyImage(file string, k int) ([]byte, [32]byte) {
+	b := l.filledButton(file, k)
+	look, settled := lookOf(b)
+	d := l.draw(k, b, look, settled)
+	return d.data, d.sum
+}
+
+func (l *loop) filledButton(file string, k int) *layout.Button {
 	b := l.buttonIn(file, k)
 	if b != nil && l.d.Look != nil {
-		drawn := l.d.Look(*b)
-		b = &drawn
+		filled := l.d.Look(*b)
+		b = &filled
 	}
-	img, err := KeyPicture(b)
+	return b
+}
+
+func (l *loop) draw(k int, b *layout.Button, look keyLook, settled bool) drawing {
+	img, err := keyPicture(b)
 	if err != nil {
 		l.logOnce(&l.picMsg[k], fmt.Sprintf("DisplayPad position %d: the picture cannot be drawn, the key goes black: %v", k, err))
 		img = nil
@@ -687,7 +710,8 @@ func (l *loop) keyImage(file string, k int) ([]byte, [32]byte) {
 		l.picMsg[k] = ""
 	}
 	data := keyData(img)
-	return data, sha256.Sum256(data)
+	l.drawn[k] = drawing{look: look, reusable: settled && err == nil, data: data, sum: sha256.Sum256(data)}
+	return l.drawn[k]
 }
 
 // sendKey sends key k's picture. It reports false when that failed and
@@ -711,9 +735,23 @@ func (l *loop) refresh() {
 		return
 	}
 	file := l.shown
+	drew := false
 	for k := 0; k < Keys; k++ {
-		data, sum := l.keyImage(file, k)
-		if l.have[k] && l.sent[k] == sum {
+		if drew {
+			l.confirmDue()
+			l.read(betweenKeys)
+			if l.t == nil {
+				return
+			}
+		}
+		b := l.filledButton(file, k)
+		look, settled := lookOf(b)
+		d := l.drawn[k]
+		drew = !settled || !d.reusable || d.look != look
+		if drew {
+			d = l.draw(k, b, look, settled)
+		}
+		if l.have[k] && l.sent[k] == d.sum {
 			continue
 		}
 		if next := l.sentAt[k].Add(KeyGap); time.Now().Before(next) {
@@ -722,7 +760,7 @@ func (l *loop) refresh() {
 			}
 			continue
 		}
-		if !l.sendKey(k, data, sum) {
+		if !l.sendKey(k, d.data, d.sum) {
 			l.report()
 			return
 		}

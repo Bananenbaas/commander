@@ -6,6 +6,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- DisplayPad: the buttons no longer react late while a plugin often changes
+  the values they show.
+
 ## [0.3.0-beta.2] - 2026-12-24
 
 ### Highlights
