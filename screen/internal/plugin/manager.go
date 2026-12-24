@@ -584,6 +584,10 @@ func (m *Manager) SetOn(id string, on bool, yes string) (*Question, error) {
 			if m.plugins[id] == p && !alive(p.run) {
 				renamed = p.man.Name != man.Name
 				p.man = man
+				if allowed != "" && m.allowed[id] == allowed {
+					delete(m.allowed, id)
+					m.filesChanged[id] = true
+				}
 			}
 			m.mu.Unlock()
 			if renamed {

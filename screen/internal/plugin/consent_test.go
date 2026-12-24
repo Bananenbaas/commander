@@ -415,6 +415,35 @@ func TestQuestionNamesTheNewFiles(t *testing.T) {
 	}
 }
 
+func TestAskedEndsWhenTheFilesAreFoundChanged(t *testing.T) {
+	dir := fakeDir(t, "normal", false)
+	allowed := fingerprintOf(t, dir)
+	store := &memStore{takenOver: true, recs: map[string]string{"fake": allowed}}
+	m, lg := start(t, dir, Options{Consent: store})
+	if in := info(m, "fake"); !in.Asked || in.On {
+		t.Fatalf("before: %+v", in)
+	}
+	addFile(t, dir, "update.dll")
+	for i := 0; i < 2; i++ {
+		if q := ask(t, m, ""); !q.Changed {
+			t.Errorf("question %+v", *q)
+		}
+		if in := info(m, "fake"); in.Asked || in.On || in.Status != StatusOff {
+			t.Errorf("after the question: %+v", in)
+		}
+	}
+	if got := store.get("fake"); got != allowed {
+		t.Errorf("record %q, want %q", got, allowed)
+	}
+	if again, err := m.SetOn("fake", true, fingerprintOf(t, dir)); again != nil || err != nil {
+		t.Fatalf("after the yes: %+v, %v", again, err)
+	}
+	if in := info(m, "fake"); !in.Asked || !in.On {
+		t.Errorf("after the yes: %+v", in)
+	}
+	waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
+}
+
 func TestYesCoversOnlyTheFilesAskedAbout(t *testing.T) {
 	for _, allowedBefore := range []bool{false, true} {
 		dir := fakeDir(t, "normal", false)
