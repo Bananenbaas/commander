@@ -204,14 +204,7 @@ func TestResetIsRefused(t *testing.T) {
 }
 
 func TestEveryChangedByteIsRefused(t *testing.T) {
-	c := Color{R: 1, G: 2, B: 3}
-	valid := []packet{infoPacket(), headersPacket(), applyPacket(master(t).Zones)}
-	for _, z := range master(t).Zones {
-		for _, effect := range []byte{effectStatic, effectBreathing} {
-			valid = append(valid, effectPacket(z, effect, c))
-		}
-		valid = append(valid, effectPacket(z, effectCycle, Color{}))
-	}
+	valid := append([]packet{infoPacket(), headersPacket(), applyPacket(master(t).Zones)}, everyEffectPacket(t, 100)...)
 	for _, p := range valid {
 		if err := check(p[:]); err != nil {
 			t.Fatalf("% x: %v", p, err)
@@ -227,7 +220,7 @@ func TestEveryChangedByteIsRefused(t *testing.T) {
 			for v := range 256 {
 				q := p
 				q[i] = byte(v)
-				if q != p && check(q[:]) == nil {
+				if q != p && check(q[:]) == nil && !(isEffect && i == 12 && v >= 1 && v <= 0x5a) {
 					t.Errorf("% x passed with byte %d changed to %02x", p, i, v)
 				}
 			}
@@ -361,9 +354,9 @@ func TestShowOwnLookPerZone(t *testing.T) {
 	}
 	wantSent(t, f,
 		"cc 32",
-		"cc 25 20 00000000000000 00 01 5a 00 01 40 80",
-		"cc 26 40 00000000000000 00 04 5a 00 00 00 00 00 00000000 bc02 f401 0000 0000 07",
-		"cc 23 08 00000000000000 00 02 5a 00 14 00 00 00 00000000 2003 2003 c800",
+		"cc 25 20 00000000000000 00 01 2d 00 01 80 ff",
+		"cc 26 40 00000000000000 00 04 24 00 00 00 00 00 00000000 2c01 6400 0000 0000 07",
+		"cc 23 08 00000000000000 00 02 09 00 c8 00 00 00 00000000 9001 9001 c800",
 		"cc 28 68")
 }
 
@@ -372,10 +365,12 @@ func TestShowRefusesBeforeTheFirstPacket(t *testing.T) {
 	z := master(t).Zones
 	good := Look{Effect: EffectColor, Color: Color{R: 1}, Brightness: 100, Speed: 3}
 	for name, bad := range map[string]ZoneLook{
-		"no effect":      {Zone: z[1], Look: Look{Brightness: 100}},
-		"unknown effect": {Zone: z[1], Look: Look{Effect: "wave", Brightness: 100}},
-		"brightness 0":   {Zone: z[1], Look: Look{Effect: EffectColor}},
-		"brightness 101": {Zone: z[1], Look: Look{Effect: EffectColor, Brightness: 101}},
+		"no effect":      {Zone: z[1], Look: Look{Brightness: 100, Speed: 3}},
+		"unknown effect": {Zone: z[1], Look: Look{Effect: "wave", Brightness: 100, Speed: 3}},
+		"brightness 0":   {Zone: z[1], Look: Look{Effect: EffectColor, Speed: 3}},
+		"brightness 101": {Zone: z[1], Look: Look{Effect: EffectColor, Brightness: 101, Speed: 3}},
+		"speed 0":        {Zone: z[1], Look: Look{Effect: EffectCycle, Brightness: 100}},
+		"speed 6":        {Zone: z[1], Look: Look{Effect: EffectCycle, Brightness: 100, Speed: 6}},
 		"unknown zone":   {Zone: Zone{ID: "x", index: 1}, Look: good},
 		"no register":    {Zone: Zone{ID: "x", index: 9}, Look: good},
 	} {

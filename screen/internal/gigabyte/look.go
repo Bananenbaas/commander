@@ -43,8 +43,10 @@ type Adjust struct {
 
 func Adjusts(e Effect) Adjust {
 	switch e {
-	case EffectColor, EffectBreathing:
+	case EffectColor:
 		return Adjust{Brightness: true}
+	case EffectCycle, EffectBreathing:
+		return Adjust{Brightness: true, Speed: true}
 	}
 	return Adjust{}
 }
@@ -53,20 +55,18 @@ func (l Look) packetFor(z Zone) (packet, error) {
 	if l.Brightness < 1 || l.Brightness > MaxBrightness {
 		return packet{}, fmt.Errorf("gigabyte: a brightness of %d", l.Brightness)
 	}
+	if l.Speed < 1 || l.Speed > MaxSpeed {
+		return packet{}, fmt.Errorf("gigabyte: a speed of %d", l.Speed)
+	}
 	switch l.Effect {
 	case EffectColor:
-		return effectPacket(z, effectStatic, l.Color.at(l.Brightness)), nil
+		return effectPacket(z, effectStatic, l.Color, l.Brightness, l.Speed), nil
 	case EffectBreathing:
-		return effectPacket(z, effectBreathing, l.Color.at(l.Brightness)), nil
+		return effectPacket(z, effectBreathing, l.Color, l.Brightness, l.Speed), nil
 	case EffectCycle:
-		return effectPacket(z, effectCycle, Color{}), nil
+		return effectPacket(z, effectCycle, Color{}, l.Brightness, l.Speed), nil
 	case EffectOff:
-		return effectPacket(z, effectStatic, Color{}), nil
+		return effectPacket(z, effectStatic, Color{}, MaxBrightness, l.Speed), nil
 	}
 	return packet{}, fmt.Errorf("gigabyte: unknown effect %q", l.Effect)
-}
-
-func (c Color) at(brightness int) Color {
-	scale := func(v byte) byte { return byte((int(v)*brightness + MaxBrightness/2) / MaxBrightness) }
-	return Color{R: scale(c.R), G: scale(c.G), B: scale(c.B)}
 }

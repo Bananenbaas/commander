@@ -5,6 +5,7 @@ package gigabyte
 import (
 	"bytes"
 	"fmt"
+	"slices"
 )
 
 const zoneBits byte = 0x78
@@ -35,7 +36,7 @@ func allowed(p []byte) bool {
 }
 
 func allowedEffect(p []byte) bool {
-	if p[2] != 1<<(p[1]-0x20) || !zero(p[3:11]) || p[12] != brightness || p[13] != 0 || !zero(p[17:22]) {
+	if p[2] != 1<<(p[1]-0x20) || !zero(p[3:11]) || p[12] == 0 || p[12] > fullBrightness || p[13] != 0 || !zero(p[17:22]) {
 		return false
 	}
 	switch p[11] {
@@ -47,7 +48,8 @@ func allowedEffect(p []byte) bool {
 	default:
 		return false
 	}
-	return bytes.Equal(p[22:], timingOf(p[11]).bytes())
+	timings := timingsOf(p[11])
+	return slices.ContainsFunc(timings[:], func(t timing) bool { return bytes.Equal(p[22:], t.bytes()) })
 }
 
 func zero(b []byte) bool {

@@ -10,7 +10,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The motherboard Gigabyte X570 AORUS MASTER, in place of RGB Fusion. Its
   page has the Lighting tab: the fans and strips on its headers, the I/O
   cover and the PCIe slots can each have One color, Color cycle, Breathing
-  or Off. Commander sends nothing until you save. The motherboard forgets
+  or Off. You can set the brightness, and the speed of Color cycle and
+  Breathing. Commander sends nothing until you save. The motherboard forgets
   its colors when the power goes off, so Commander sends your settings
   again at every start, after sleep and when RGB Fusion closes.
   While RGB Fusion runs, Commander leaves the lighting to it. Other
