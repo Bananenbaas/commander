@@ -374,6 +374,11 @@
     "focus: tab:Settings:files",
     "also: Maximum log size / 4 MB / No limit / When the logs reach this size, Commander deletes the oldest part. / Less than 1 MB used for logs"
   ],
+  "long program name": [
+    "page: game:profiles/space-trader.toml",
+    "status: dot ok, Running · Space Trader",
+    "focus: nav:game:profiles/space-trader.toml"
+  ],
   "motherboard firmware not supported": [
     "page: motherboard motherboard:lighting",
     "status: dot, KB7 not in use by Commander",

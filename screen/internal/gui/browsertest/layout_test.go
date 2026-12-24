@@ -129,6 +129,8 @@ func TestLayoutFaultsAreSeen(t *testing.T) {
 	const (
 		card    = `document.querySelector("#main .section")`
 		heading = `document.querySelector("#main .section > h2")`
+		list    = `document.querySelector("#gp-program")`
+		noHover = `window.addEventListener("mouseover", function (e) { e.stopImmediatePropagation(); }, true), `
 	)
 	each(t, map[string]struct{ script, want string }{
 		"nothing":            {`0`, ""},
@@ -143,6 +145,10 @@ func TestLayoutFaultsAreSeen(t *testing.T) {
 		"text over a field":  {heading + `.style.cssText = "margin-bottom: -40px"`, "overlaps: "},
 		"beyond the page":    {card + `.style.cssText = "max-width: none; width: 1400px"`, "is too wide: "},
 		"over the sidebar":   {card + `.style.cssText = "margin-left: -200px"`, "sticks out: "},
+		"list cut":           {list + `.style.cssText = "max-width: 60px; text-overflow: clip"`, "is cut: "},
+		"list and on hover":  {list + `.style.cssText = "max-width: 60px"`, ""},
+		"list not on hover":  {noHover + list + `.style.cssText = "max-width: 60px"`, "is cut without its text on hover: "},
+		"list cut below":     {list + `.style.cssText = "min-height: 0; height: 12px"`, "is cut below: "},
 	}, func(t *testing.T, c struct{ script, want string }) {
 		p := open(t, screen{})
 		p.visitTab("game:profiles/space-trader.toml", "")

@@ -54,6 +54,36 @@
     return out;
   }
 
+  function wholeList(n) {
+    var whole = n.cloneNode(false);
+    whole.removeAttribute("id");
+    whole.style.cssText = "position: fixed; visibility: hidden; width: max-content; min-width: 0; max-width: none; height: auto; min-height: 0; max-height: none;";
+    whole.appendChild(n.options[n.selectedIndex].cloneNode(true));
+    n.parentNode.appendChild(whole);
+    var r = whole.getBoundingClientRect();
+    whole.remove();
+    return r;
+  }
+
+  function cutList(item, tell) {
+    var n = item.node;
+    if (!n.matches("select") || n.selectedIndex < 0) {
+      return;
+    }
+    var whole = wholeList(n);
+    var wide = whole.width - n.getBoundingClientRect().width;
+    item.text = n.options[n.selectedIndex].label;
+    if (getComputedStyle(n).textOverflow !== "ellipsis") {
+      tell("is cut", n, wide);
+    } else if (wide > SLACK) {
+      n.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      if (!hasWhole(n, item.text)) {
+        tell("is cut without its text on hover", n, wide);
+      }
+    }
+    tell("is cut below", n, whole.height - n.getBoundingClientRect().height);
+  }
+
   function controlItems() {
     return Array.from(document.body.querySelectorAll(CONTROLS)).filter(function (n) {
       return testPage.shows(n) && !n.closest("svg");
@@ -132,6 +162,7 @@
     item.layer = layerOf(item.node);
     item.seen = item.box;
     item.scroller = null;
+    cutList(item, tell);
     for (var e = item.control ? parentOf(item.node) : item.node; e && e !== document.body; e = parentOf(e)) {
       var style = getComputedStyle(e);
       if (style.display === "inline" || style.display === "contents") {

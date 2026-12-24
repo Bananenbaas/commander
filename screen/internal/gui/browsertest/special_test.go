@@ -218,6 +218,7 @@ var barCases = []special{
 		p.forward(time.Second)
 		clicking(saveButton)(p)
 	}, also: "#main .bbar"},
+	{name: "long program name", changes: []string{"long program name"}, page: aGame},
 	{name: "nothing kept", changes: []string{"nothing kept"}, page: "new", also: ".section:has(.gkept)"},
 	{name: "rename", page: "g703", do: clicking(keyed("rename:g703"))},
 	{name: "rename not saved", page: "g703", do: func(p *page) {

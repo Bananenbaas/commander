@@ -20,5 +20,10 @@
   {"id": "weather", "name": "Weather", "on": false, "asked": false, "status": "Off", "log": "", "values": [], "actions": [], "signals": []}
 ]}},
 "no plugins": {"state": {"plugins": []}},
+"long program name": {"state": {"games": [
+  {"id": "profiles/space-trader.toml", "name": "Space Trader", "program": "SpaceTraderCompleteAnniversaryEditionWithAllExpansionsAndTheOriginalSoundtrack-Win64-Shipping.exe", "kb7": 1, "file": "C:\\Example\\Commander\\profiles\\space-trader.toml"},
+  {"id": "profiles/deep-dive.toml", "name": "Deep Dive", "program": "DeepDive.exe", "kb7": 2, "file": "C:\\Example\\Commander\\profiles\\deep-dive.toml"},
+  {"id": "profiles/music.toml", "name": "Music", "program": "Player.exe", "kb7": null, "file": "C:\\Example\\Commander\\profiles\\music.toml"}
+]}},
 "nothing kept": {"keptGameProfiles": {"profiles": []}}
 }
