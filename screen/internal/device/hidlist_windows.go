@@ -38,19 +38,9 @@ var (
 // written, and neither the serial number nor any other string is asked of
 // the device.
 func ListHID() ([]HIDCollection, error) {
-	// A missing function would make LazyProc.Call panic.
-	for _, p := range []*windows.LazyProc{
-		procHidDGetHidGuid, procHidDGetAttributes, procHidDGetPreparsedData, procHidDFreePreparsedData,
-		procHidPGetCaps, procHidPGetButtonCaps, procHidPGetValueCaps,
-		procSetupDiGetClassDevsW, procSetupDiEnumDeviceInterfaces, procSetupDiGetDeviceInterfaceDetailW, procSetupDiDestroyDeviceInfoList,
-	} {
-		if err := p.Find(); err != nil {
-			return nil, fmt.Errorf("device: %w", err)
-		}
-	}
-	paths, err := hidPaths()
+	paths, err := listPaths()
 	if err != nil {
-		return nil, fmt.Errorf("device: list HID devices: %w", err)
+		return nil, err
 	}
 	nodes := pnpNodes()
 	var out []HIDCollection
@@ -65,6 +55,62 @@ func ListHID() ([]HIDCollection, error) {
 		out = append(out, c)
 	}
 	return out, nil
+}
+
+// find reports a function Windows does not have; without it LazyProc.Call
+// would panic.
+func find(procs ...*windows.LazyProc) error {
+	for _, p := range procs {
+		if err := p.Find(); err != nil {
+			return fmt.Errorf("device: %w", err)
+		}
+	}
+	return nil
+}
+
+func listPaths() ([]string, error) {
+	if err := find(
+		procHidDGetHidGuid, procHidDGetAttributes, procHidDGetPreparsedData, procHidDFreePreparsedData,
+		procHidPGetCaps, procHidPGetButtonCaps, procHidPGetValueCaps,
+		procSetupDiGetClassDevsW, procSetupDiEnumDeviceInterfaces, procSetupDiGetDeviceInterfaceDetailW, procSetupDiDestroyDeviceInfoList,
+	); err != nil {
+		return nil, err
+	}
+	paths, err := hidPaths()
+	if err != nil {
+		return nil, fmt.Errorf("device: list HID devices: %w", err)
+	}
+	return paths, nil
+}
+
+func (l *Layout) List() ([]HIDCollection, error) {
+	paths, err := listPaths()
+	if err != nil {
+		return nil, err
+	}
+	var out []HIDCollection
+	for _, p := range paths {
+		if !matchesID(p, l.Vendor, l.Product) {
+			continue
+		}
+		c, ok := describeAny(p)
+		if !ok {
+			c = HIDCollection{Vendor: l.Vendor, Product: l.Product, Unread: true}
+		}
+		c.Path = p
+		c.Interface, c.Number = pathPlace(p)
+		out = append(out, c)
+	}
+	return out, nil
+}
+
+func (l *Layout) look() ([]HIDCollection, []int, error) {
+	cs, err := l.List()
+	if err != nil {
+		return nil, nil, err
+	}
+	idx, err := l.Find(cs)
+	return cs, idx, err
 }
 
 // pnpNodes reads the bus reported description, the description and the
