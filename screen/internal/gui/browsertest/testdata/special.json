@@ -200,6 +200,13 @@
     "focus: tab:advanced",
     "also: The KB7 is on factory settings. Commander is not using it. / Restore Commander settings / Restores your buttons, names, lighting and pictures on the KB7."
   ],
+  "KB7 save asked again fails": [
+    "page: kb7 buttons",
+    "status: dot ok, Running · Space Trader",
+    "notice: Not sent to the KB7 yet. It goes there when the KB7 responds again. / Try again / Could not save to the KB7. saveToKB7: the KB7 is not available.",
+    "error: Could not save to the KB7. saveToKB7: the KB7 is not available.",
+    "focus: notice:saveToKB7"
+  ],
   "KB7 save not sent yet": [
     "page: kb7 buttons",
     "status: dot ok, Running · Space Trader",

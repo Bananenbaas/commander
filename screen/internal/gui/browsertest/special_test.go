@@ -90,6 +90,7 @@ var noticeCases = []special{
 	{name: "KB7 changed by other software", state: "changed", page: "kb7"},
 	{name: "KB7 change not finished", state: "changed half", page: "kb7"},
 	{name: "KB7 save not sent yet", state: "owed", page: "kb7"},
+	{name: "KB7 save asked again fails", state: "owed", page: "kb7", do: refusing("saveToKB7", "the KB7 is not available", keyed(owedAgain))},
 	{name: "KB7 save not sent, firmware", state: "not saved, firmware", page: "kb7"},
 	{name: "KB7 error", state: "error", page: "kb7"},
 	{name: "KB7 to unplug", state: "unplug", page: "kb7"},

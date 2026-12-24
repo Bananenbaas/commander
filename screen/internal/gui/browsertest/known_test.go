@@ -26,6 +26,7 @@ var knownFaults = []known{
 var knownBehavior = []struct{ at, why string }{
 	{"window opens on the G703", "nothing asks for the mouse when its page is the first one, so only its heading shows until the window gets the focus or the page is opened from another one"},
 	{"settings not read", "a read that fails while older settings are there says nothing, and the older ones stay"},
+	{"KB7 save asked again fails", "plainText takes only names of letters off an error, so the call's own name saveToKB7 shows"},
 }
 
 var foundAgain sync.Map
