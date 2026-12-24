@@ -18,6 +18,8 @@ func TestDevicePaths(t *testing.T) {
 		{"DisplayPad folder", DisplayPad.Dir(), "devices/displaypad"},
 		{"DisplayPad settings", DisplayPad.Settings(), "devices/displaypad/settings.toml"},
 		{"DisplayPad profiles", DisplayPad.Profiles(), "devices/displaypad/profiles"},
+		{"motherboard folder", Motherboard.Dir(), "devices/motherboard"},
+		{"motherboard settings", Motherboard.Settings(), "devices/motherboard/settings.toml"},
 		{"settings", SettingsFile, "settings.toml"},
 		{"game profiles", Profiles, "profiles"},
 		{"Desktop", DesktopFile, "profiles/desktop.toml"},
