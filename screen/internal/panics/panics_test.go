@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// A panic is written with its value and its stack, and goes on after.
 func TestLogWritesThePanicAndGoesOn(t *testing.T) {
 	var lines []string
 	SetLog(func(format string, args ...any) { lines = append(lines, fmt.Sprintf(format, args...)) })
@@ -29,7 +28,6 @@ func TestLogWritesThePanicAndGoesOn(t *testing.T) {
 
 func panicHere() { panic("boom") }
 
-// Without a panic nothing is written; without a log a panic still goes on.
 func TestLogQuiet(t *testing.T) {
 	n := 0
 	SetLog(func(string, ...any) { n++ })
@@ -52,7 +50,6 @@ func TestLogQuiet(t *testing.T) {
 	}
 }
 
-// Go runs f on a goroutine of its own.
 func TestGoRuns(t *testing.T) {
 	done := make(chan struct{})
 	Go(func() { close(done) })
