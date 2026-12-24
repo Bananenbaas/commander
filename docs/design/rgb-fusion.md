@@ -96,6 +96,9 @@ Still to measure:
 4. Whether the colors survive sleep.
 5. Whether RGB Fusion still sends anything while it runs without a window, and
    how long its programs run after Windows starts.
+6. Whether RGB Fusion is without a window for 2 s or more while it starts, for
+   example between a start window and its main window. Commander would then
+   take it for closed and send. The log shows it as "RGB Fusion has closed".
 
 ## The page
 
@@ -170,7 +173,12 @@ is in use while:
 
 When the list of windows can't be read, or `RGBFusion.exe` runs in another
 session, whose windows Windows doesn't list, it is in use as long as it runs,
-and the log says why.
+and the log says why. The session comes from the list of running programs, as
+Windows refuses it to a Commander that asks about a program of another account.
+
+A program without a window that sends would leave its colors on the board until
+the next send: Commander sends nothing when that program ends. The log names it
+once each time it starts to run without a window.
 
 While RGB Fusion is in use nothing is sent, also not at the start; the page
 shows the notice, its settings can't be changed and Save is refused before

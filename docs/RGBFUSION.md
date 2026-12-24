@@ -84,8 +84,9 @@ different effects on different zones under one `CC 28`.
   the same process stays, without a visible window and without an icon in the
   system tray. It keeps the lighting controller open but shared: another
   program can still open it for reading and writing.
-- Not yet seen: whether the colors survive sleep, and whether RGB Fusion still
-  sends anything while it runs without a window.
+- Not yet seen: whether the colors survive sleep, whether RGB Fusion still
+  sends anything while it runs without a window, and whether it is ever
+  without one for a few seconds while it starts.
 
 ## What Commander sends
 
