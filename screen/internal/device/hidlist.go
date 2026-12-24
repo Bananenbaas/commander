@@ -79,7 +79,18 @@ type HIDCap struct {
 var (
 	reInterface  = regexp.MustCompile(`(?i)[&#]mi_([0-9a-f]{2})`)
 	reCollection = regexp.MustCompile(`(?i)[&#]col([0-9a-f]{2})`)
+	reIDs        = regexp.MustCompile(`(?i)[&#]vid_([0-9a-f]{4})&pid_([0-9a-f]{4})`)
 )
+
+func pathIDs(path string) (vendor, product uint16) {
+	m := reIDs.FindStringSubmatch(path)
+	if m == nil {
+		return 0, 0
+	}
+	v, _ := strconv.ParseUint(m[1], 16, 16)
+	p, _ := strconv.ParseUint(m[2], 16, 16)
+	return uint16(v), uint16(p)
+}
 
 // pathPlace returns the USB interface number and the collection number a
 // device path names, -1 for one it does not name. Nothing else of the path
@@ -95,6 +106,26 @@ func pathPlace(path string) (iface, number int) {
 		number = int(v)
 	}
 	return iface, number
+}
+
+func listed(paths []string, describe func(string) (HIDCollection, bool)) []HIDCollection {
+	var out []HIDCollection
+	for _, p := range paths {
+		c, ok := describe(p)
+		if !ok {
+			if c.Vendor == 0 {
+				c.Vendor, c.Product = pathIDs(p)
+			}
+			if c.Vendor == 0 {
+				continue
+			}
+			c.Unread = true
+		}
+		c.Path = p
+		c.Interface, c.Number = pathPlace(p)
+		out = append(out, c)
+	}
+	return out
 }
 
 // instanceID turns a device interface path into the instance id of its

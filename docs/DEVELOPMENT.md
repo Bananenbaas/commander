@@ -233,8 +233,9 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   sent, but the pump is still read, because a pump nobody looks after is the
   bigger risk. A list of running programs that fails twice counts as no
   reading, and so does any other NZXT cooler (`krakensNotRead`, the ids from
-  liquidctl), because the test doesn't know its reads. No reading twice in a
-  row, a pump at 0 rpm, liquid at 59 degrees Celsius (the
+  liquidctl), because the test doesn't know its reads. An NZXT cooler Windows
+  lists but can't describe (`HIDCollection.Unread`) counts as no reading too;
+  it isn't in the list the tester chooses from. No reading twice in a row, a pump at 0 rpm, liquid at 59 degrees Celsius (the
   Linux driver's critical temperature) or 5 degrees above the first reading
   ends the NZXT part at once. The 5 degrees are our own choice; no source
   gives a limit. L-Connect may control the speed of the fans on the Lian Li

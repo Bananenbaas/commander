@@ -198,6 +198,33 @@ func TestTwoCoolersOfTheSameKind(t *testing.T) {
 	}
 }
 
+func TestACoolerWhoseReportsCannotBeReadStopsTheColors(t *testing.T) {
+	for _, product := range []uint16{0x300c, 0x3012, 0x3008} {
+		for name, late := range map[string]bool{"from the start": false, "between two colors": true} {
+			c := pumpBench(t, 0, 0, bothNZXT(t)[0])
+			colors := c.colorsNeedAReading(t)
+			cooler := device.HIDCollection{Path: "the cooler", Vendor: nzxtVendor, Product: product, Unread: true}
+			want := 0
+			c.press("1", "")
+			if late {
+				want = 3
+				c.then(key2{after: 3 * time.Second, do: func() { c.cs = append(c.cs, cooler) }})
+			} else {
+				c.cs = append(c.cs, cooler)
+			}
+			c.startCAM(3*time.Second).press("n", "")
+			c.run()
+			if *colors != want || c.opens(product) != 0 {
+				t.Errorf("%04x, %s: %d color packets, want %d; the cooler was opened %d times", product, name, *colors, want, c.opens(product))
+			}
+			wants(t, name, c.out.String(), textKrakenSilent, textKrakenUrgent)
+			if strings.Contains(c.out.String(), fmt.Sprintf("%04x", product)) {
+				t.Errorf("%04x, %s: the cooler is in the list of devices", product, name)
+			}
+		}
+	}
+}
+
 func TestNoColorAfterASlowReportWithoutANewReading(t *testing.T) {
 	for name, tt := range map[string]struct {
 		line   string

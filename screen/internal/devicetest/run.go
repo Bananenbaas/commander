@@ -212,8 +212,13 @@ func (r *runner) leave(j *job, rest []*job) (asked bool, err error) {
 	return true, r.startAgain(w, true)
 }
 
-func (r *runner) choose() error {
+func (r *runner) list() ([]device.HIDCollection, error) {
 	cs, err := r.sys.List()
+	return slices.DeleteFunc(cs, func(c device.HIDCollection) bool { return c.Unread }), err
+}
+
+func (r *runner) choose() error {
+	cs, err := r.list()
 	if err != nil {
 		r.both(textNoList)
 		r.note("Cause: %s", r.outside(err.Error()))
@@ -481,7 +486,7 @@ func (r *runner) connect(j *job) error {
 }
 
 func (r *runner) open(j *job) error {
-	cs, err := r.sys.List()
+	cs, err := r.list()
 	if err != nil {
 		return fmt.Errorf("%w: %w", errGone, err)
 	}
@@ -562,7 +567,7 @@ func (r *runner) reads(j *job) error {
 }
 
 func (r *runner) present(j *job) bool {
-	cs, err := r.sys.List()
+	cs, err := r.list()
 	if err != nil {
 		r.note("The connected devices couldn't be listed: %s", r.outside(err.Error()))
 		return true

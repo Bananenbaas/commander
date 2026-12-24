@@ -43,17 +43,10 @@ func ListHID() ([]HIDCollection, error) {
 		return nil, err
 	}
 	nodes := pnpNodes()
-	var out []HIDCollection
-	for _, p := range paths {
-		c, ok := describeAny(p)
-		if !ok {
-			continue
-		}
-		c.Path = p
-		c.Interface, c.Number = pathPlace(p)
-		c.Name = nodes.name(instanceID(p))
-		c.Device = nodes.device(instanceID(p))
-		out = append(out, c)
+	out := listed(paths, describeAny)
+	for i, c := range out {
+		out[i].Name = nodes.name(instanceID(c.Path))
+		out[i].Device = nodes.device(instanceID(c.Path))
 	}
 	return out, nil
 }
