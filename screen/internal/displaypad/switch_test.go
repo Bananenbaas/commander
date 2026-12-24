@@ -49,17 +49,12 @@ func (h *harness) shows(what string, before, k int) {
 	})
 }
 
-// quiet waits until no report has gone to the DisplayPad for 300 ms, so a
-// count taken after it does not include the tail of a drawing still going.
-func (h *harness) quiet() {
+func (h *harness) bothRounds(kb *fakeKB7, n int) {
 	h.t.Helper()
-	n, since := len(h.pad.writes()), time.Now()
-	h.until("the DisplayPad quiet", func() bool {
-		if m := len(h.pad.writes()); m != n {
-			n, since = m, time.Now()
-		}
-		return time.Since(since) >= 300*time.Millisecond
-	})
+	h.until("the KB7's events to be read", func() bool { return len(kb.events) == 0 })
+	end := kb.polls() + n
+	h.until("the KB7's loop's next polls", func() bool { return kb.polls() >= end })
+	h.rounds(n)
 }
 
 // TestSwitchByHandIsFollowed: the keys follow a switch by hand at once, it
@@ -71,9 +66,9 @@ func TestSwitchByHandIsFollowed(t *testing.T) {
 	before := len(h.pad.writes())
 	sw.Set(gameswitch.Pick{Name: "star citizen", By: gameswitch.ByButton})
 	h.shows("Star Citizen's pictures", before, 5)
-	time.Sleep(100 * time.Millisecond) // five polls without a game starting
+	h.quiet()
 	before = len(h.pad.writes())
-	time.Sleep(100 * time.Millisecond)
+	h.rounds(5)
 	if n := len(h.pad.writes()[before:]); n != 0 {
 		t.Fatalf("%d reports sent while the switch holds", n)
 	}
@@ -89,6 +84,7 @@ func TestSwitchByHandIsFollowed(t *testing.T) {
 type fakeKB7 struct {
 	mu       sync.Mutex
 	switches []string
+	polled   int
 	events   chan any
 }
 
@@ -102,6 +98,12 @@ func (k *fakeKB7) sent() []string {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	return slices.Clone(k.switches)
+}
+
+func (k *fakeKB7) polls() int {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.polled
 }
 
 func (k *fakeKB7) EnableNotifications() error             { return nil }
@@ -150,6 +152,9 @@ func both(t *testing.T, h *harness, sw *gameswitch.Switch) *fakeKB7 {
 		err := run.Run(ctx, cfg, run.Deps{
 			Open: func() (run.Keyboard, error) { return kb, nil },
 			Running: func(names []string) (map[string]bool, error) {
+				kb.mu.Lock()
+				kb.polled++
+				kb.mu.Unlock()
 				h.mu.Lock()
 				defer h.mu.Unlock()
 				out := map[string]bool{}
@@ -171,7 +176,7 @@ func both(t *testing.T, h *harness, sw *gameswitch.Switch) *fakeKB7 {
 		cancel()
 		select {
 		case <-done:
-		case <-time.After(3 * time.Second):
+		case <-time.After(patience):
 			t.Fatal("the KB7's loop did not stop")
 		}
 	})
@@ -192,7 +197,7 @@ func TestDisplayPadFollowsTheKB7(t *testing.T) {
 	h.quiet()
 	before := len(h.pad.writes())
 	kb.events <- proto.ProfileChanged{Profile: 2}
-	time.Sleep(200 * time.Millisecond) // ten polls of each loop
+	h.bothRounds(kb, 10)
 	if n := len(h.pad.writes()[before:]); n != 0 {
 		t.Fatalf("with None, %d reports went to the DisplayPad", n)
 	}
@@ -211,7 +216,7 @@ func TestDisplayPadFollowsTheKB7(t *testing.T) {
 	h.quiet()
 	before = len(h.pad.writes())
 	kb.events <- proto.ProfileChanged{Profile: 4}
-	time.Sleep(200 * time.Millisecond)
+	h.bothRounds(kb, 10)
 	if n := len(h.pad.writes()[before:]); n != 0 {
 		t.Fatalf("a profile no game profile uses sent %d reports to the DisplayPad", n)
 	}
