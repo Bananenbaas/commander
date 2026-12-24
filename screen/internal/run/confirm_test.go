@@ -165,3 +165,29 @@ func TestConfirmFlipsTheStateWhenConfirmed(t *testing.T) {
 		})
 	}
 }
+
+func TestConfirmReleasedWhileTheLoopWasBusyDoesNothing(t *testing.T) {
+	for name, waiting := range map[string][]item{
+		"released":                 script(touch(confirmPos, false)),
+		"other reports before":     script(event(proto.Brightness{Percent: 50}), touch(confirmPos, false)),
+		"released, touched again":  script(touch(confirmPos, false), touch(confirmPos, true), touch(confirmPos, false)),
+		"released, another button": script(touch(confirmPos, false), touch(5, false)),
+		"keyboard error":           script(failure(device.ErrDisconnected)),
+	} {
+		t.Run(name, func(t *testing.T) {
+			test(t, func(h *harness) {
+				h.scripts = [][]item{{touch(confirmPos, true)}}
+				h.poll = 500 * time.Millisecond
+				h.onPoll[1] = func() {
+					h.push(waiting...)
+					time.Sleep(time.Second)
+				}
+				h.onPoll[3] = h.cancel
+				h.run(confirmConfig(time.Second))
+				if len(h.downAt) != 0 {
+					h.t.Errorf("fired at %v for a button released before its Confirm was over", h.downAt)
+				}
+			})
+		})
+	}
+}

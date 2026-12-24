@@ -871,17 +871,21 @@ func (l *loop) reloaded() {
 }
 
 // read waits at most d for a report and acts on it.
-func (l *loop) read(d time.Duration) {
+func (l *loop) read(d time.Duration) bool {
+	if l.t == nil {
+		return false
+	}
 	r, err := l.t.Read(d)
 	if errors.Is(err, ErrTimeout) {
-		return
+		return false
 	}
 	if err != nil {
 		l.logf("DisplayPad: reading: %v", err)
 		l.drop()
-		return
+		return true
 	}
 	l.input(r)
+	return true
 }
 
 // input acts on a report: a key report presses and releases buttons;
@@ -967,6 +971,14 @@ func (l *loop) confirmDue() (time.Duration, bool) {
 	left := time.Until(c.since.Add(c.b.Confirm))
 	if left > 0 {
 		return left, true
+	}
+	for l.read(0) {
+		if l.confirm != c {
+			return l.confirmDue()
+		}
+	}
+	if len(l.d.Locks) > 0 {
+		return 0, true
 	}
 	c.done = true
 	l.d.Steps.Tap(c.b.Action, where(c.key))
