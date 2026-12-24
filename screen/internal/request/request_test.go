@@ -120,9 +120,6 @@ func TestSendHeldError(t *testing.T) {
 
 func TestSendTaken(t *testing.T) {
 	dir := t.TempDir()
-	// The taker polls until it has taken the request, as the loop does: a
-	// single Take could run before Send has written the file on a slow
-	// machine, and the request would then never be taken.
 	done := make(chan struct{})
 	defer close(done)
 	go func() {
@@ -157,11 +154,9 @@ func TestSendTimeoutWithdraws(t *testing.T) {
 func TestWithdraw(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, FileName)
-	// Gone already: the loop took it.
 	if taken, err := withdraw(path, Stop); !taken || err != nil {
 		t.Fatalf("missing file: %v, %v", taken, err)
 	}
-	// Still ours: removed, not taken.
 	if err := Write(dir, Stop); err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +166,6 @@ func TestWithdraw(t *testing.T) {
 	if n := names(t, dir); len(n) != 0 {
 		t.Fatalf("left %v", n)
 	}
-	// Someone else's request stays.
 	if err := Write(dir, Reload); err != nil {
 		t.Fatal(err)
 	}
