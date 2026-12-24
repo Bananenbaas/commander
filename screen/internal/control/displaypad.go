@@ -72,21 +72,16 @@ func (s *Service) SetPad(st displaypad.Status) {
 
 // padEntry is the DisplayPad's entry of the devices: known once Commander
 // reached it in this process or the folder has devices/displaypad/. The caller
-// holds s.mu.
-func (s *Service) padEntry() deviceInfo {
-	known := s.pad.Connected || s.padSeen
-	if !known {
-		if fi, err := os.Stat(filepath.Join(s.d.Dir, layout.PadFolder)); err == nil && fi.IsDir() {
-			known = true
-		}
-	}
+// does not hold s.mu.
+func (s *Service) padEntry(st displaypad.Status, seen bool) deviceInfo {
+	known := st.Connected || seen || s.d.IsFolder(filepath.Join(s.d.Dir, layout.PadFolder))
 	n := s.deviceNaming(devicePad, padProduct)
-	e := deviceInfo{ID: devicePad, Name: n.Name, Renamed: n.Given, Known: known, Connected: s.pad.Connected,
-		Status: "not connected", Tone: "warm", Held: s.pad.BaseCamp}
+	e := deviceInfo{ID: devicePad, Name: n.Name, Renamed: n.Given, Known: known, Connected: st.Connected,
+		Status: "not connected", Tone: "warm", Held: st.BaseCamp}
 	if e.Connected {
 		e.Status, e.Tone = "connected", "ok"
 	}
-	e.refuse(n, s.pad.Refusal)
+	e.refuse(n, st.Refusal)
 	return e
 }
 

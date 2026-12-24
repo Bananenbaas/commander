@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 
@@ -77,19 +76,15 @@ func (s *Service) SetBoard(st gigabyte.Status) {
 	s.queueState()
 }
 
-func (s *Service) boardEntry(m gigabyte.Model) deviceInfo {
-	known := s.boardSeen
-	if !known {
-		fi, err := os.Stat(folder.Path(s.d.Dir, folder.Motherboard.Dir()))
-		known = err == nil && fi.IsDir()
-	}
+func (s *Service) boardEntry(m gigabyte.Model, st gigabyte.Status, seen bool) deviceInfo {
+	known := seen || s.d.IsFolder(folder.Path(s.d.Dir, folder.Motherboard.Dir()))
 	n := s.deviceNaming(deviceBoard, m.Product)
-	e := deviceInfo{ID: deviceBoard, Name: n.Name, Renamed: n.Given, Known: known, Connected: s.board.Connected,
-		Status: "not connected", Tone: "warm", Held: s.board.Held}
+	e := deviceInfo{ID: deviceBoard, Name: n.Name, Renamed: n.Given, Known: known, Connected: st.Connected,
+		Status: "not connected", Tone: "warm", Held: st.Held}
 	if e.Connected {
 		e.Status, e.Tone = "connected", "ok"
 	}
-	e.refuse(n, s.board.Refusal)
+	e.refuse(n, st.Refusal)
 	return e
 }
 

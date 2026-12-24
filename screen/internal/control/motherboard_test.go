@@ -29,6 +29,7 @@ type boardRig struct {
 	hidden  bool
 	unknown error
 	sent    []*gigabyte.Fake
+	folder  func(string) bool
 }
 
 func (r *boardRig) set(f func()) { r.mu.Lock(); f(); r.mu.Unlock() }
@@ -59,7 +60,7 @@ func boardService(t *testing.T, r *boardRig, off ...string) (*Service, *module.R
 	if err != nil {
 		t.Fatal(err)
 	}
-	d.Modules = reg
+	d.Modules, d.IsFolder = reg, r.folder
 	s := newService(t, d)
 	reg.Start(context.Background(), func(in module.Info) module.Host {
 		return module.Host{
