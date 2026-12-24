@@ -14,19 +14,16 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/action"
 )
 
-// Kind is the type of a setting; it tells a configuration editor what to draw.
 type Kind int
 
-// Setting kinds. The comment gives the configuration form and the Go type the
-// value has in Values.
 const (
-	KindColor    Kind = iota + 1 // "#RRGGBB" → color.NRGBA (A 255)
-	KindColors                   // ["#RRGGBB", …], not empty → []color.NRGBA
-	KindNumber                   // integer or float → float64
-	KindChoice                   // one of Choices, any case → string as in Choices
-	KindDuration                 // Go duration such as "4s" or "600ms" → time.Duration
-	KindChord                    // chord in the action syntax such as "LAlt+N" → action.Chord
-	KindName                     // non-empty text → string
+	KindColor Kind = iota + 1
+	KindColors
+	KindNumber
+	KindChoice
+	KindDuration
+	KindChord
+	KindName
 )
 
 var kindNames = map[Kind]string{
@@ -41,29 +38,18 @@ func (k Kind) String() string {
 	return fmt.Sprintf("Kind(%d)", int(k))
 }
 
-// Setting declares one setting of an effect.
 type Setting struct {
-	Name string
-	Kind Kind
-	// Default is used when the setting is absent, written in configuration
-	// form: a string for colors, choices, durations, chords and names, a
-	// []string for color lists, a float64 for numbers. Nil means no default:
-	// the setting is then absent from Values unless Required.
-	Default any
-	// Min and Max bound a number, or a duration in seconds. Both zero means
-	// unbounded.
+	Name     string
+	Kind     Kind
+	Default  any
 	Min, Max float64
-	Choices  []string // the allowed values of a KindChoice
-	Required bool     // the configuration must give it; then Default is nil
+	Choices  []string
+	Required bool
 	Help     string
 }
 
-// Values holds an effect's validated settings by name, with the Go types
-// listed at the Kind constants.
 type Values map[string]any
 
-// parseValues checks raw configuration values against s and fills defaults.
-// Errors start with the effect's name.
 func parseValues(s Spec, raw map[string]any) (Values, error) {
 	declared := map[string]bool{}
 	for _, st := range s.Settings {
@@ -100,8 +86,6 @@ func parseValues(s Spec, raw map[string]any) (Values, error) {
 	return v, nil
 }
 
-// parse turns one raw value into the Go type of the setting's kind. Errors
-// start with the setting's name.
 func (st Setting) parse(r any) (any, error) {
 	v, err := st.convert(r)
 	if err != nil {
@@ -238,8 +222,6 @@ func (st Setting) parseDuration(r any) (time.Duration, error) {
 	return d, nil
 }
 
-// show formats a raw value for an error message: strings quoted, the rest as
-// Go prints them.
 func show(r any) string {
 	if s, ok := r.(string); ok {
 		return strconv.Quote(s)

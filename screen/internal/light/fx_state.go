@@ -48,8 +48,6 @@ func init() {
 	})
 }
 
-// checkToggle refuses a chord whose keys before the last are not all
-// modifiers: such a chord can never match a key press on the keyboard.
 func checkToggle(c action.Chord) error {
 	if len(c.Keys) == 0 {
 		return fmt.Errorf("the chord has no key")
@@ -72,7 +70,6 @@ type stateEffect struct {
 	blink float64
 }
 
-// State declares the state for the stack.
 func (s stateEffect) State() StateDef { return s.def }
 
 func (s stateEffect) Render(l *Layer, t time.Duration, in *Input) {

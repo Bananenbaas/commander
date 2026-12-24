@@ -10,7 +10,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
-// FrameStep and FrameCount are the preview's clock: 80 frames of 50 ms.
 const (
 	FrameStep  = 50 * time.Millisecond
 	FrameCount = 80
@@ -18,16 +17,13 @@ const (
 
 const pressGap = 100 * time.Millisecond
 
-// previewEvent is a key event or a state flip at a time of the simulation.
 type previewEvent struct {
 	at   time.Duration
 	key  action.Key
 	down bool
-	flip string // when set, flip this state instead of pressing a key
+	flip string
 }
 
-// previewScript lists what the simulation does: W at 0.5 s, Space at 1.5 s
-// and, at 2.5 s, the toggle of every state (or a flip for a state without one).
 func previewScript(stack *Stack) []previewEvent {
 	ev := []previewEvent{
 		{at: 500 * time.Millisecond, key: action.W, down: true},
@@ -52,10 +48,6 @@ func previewScript(stack *Stack) []previewEvent {
 	return ev
 }
 
-// Frames runs the engine for stack on a fixed clock with the preview script
-// (W at 0.5 s, Space at 1.5 s, every state flipped at 2.5 s, by its toggle
-// when it has one) and returns the payload the keyboard would receive at
-// each step.
 func Frames(stack *Stack) []*proto.LightPayload {
 	const p = 1
 	t0 := time.Unix(1_000_000, 0)

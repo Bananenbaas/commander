@@ -84,7 +84,7 @@ func TestWaveColorPeriodicInSpace(t *testing.T) {
 	if !near8(a.R, b.R) || !near8(a.B, b.B) {
 		t.Errorf("one length apart differ: %v vs %v", a, b)
 	}
-	mid := waveColor(cols, 3.5, 14, 0.5, 0) // phase 0.25: halfway red to blue
+	mid := waveColor(cols, 3.5, 14, 0.5, 0)
 	if !near8(mid.R, 128) && !near8(mid.R, 127) {
 		t.Errorf("midpoint not interpolated: %v", mid)
 	}
@@ -94,7 +94,7 @@ func TestWaveRender(t *testing.T) {
 	raw := map[string]any{"colors": []any{"#FF0000", "#0000FF"}, "speed": 0.5, "length": 14.0}
 	e := makeFx(t, "wave", raw)
 	l0 := render(e, 0)
-	l1 := render(e, 2*time.Second) // 1/speed
+	l1 := render(e, 2*time.Second)
 	for i := 0; i < NumLEDs; i++ {
 		if _, ok := Pos(i); !ok {
 			continue
@@ -108,7 +108,7 @@ func TestWaveRender(t *testing.T) {
 	}
 	raw["direction"] = "left"
 	left := makeFx(t, "wave", raw)
-	at := 500 * time.Millisecond // 0.25/speed
+	at := 500 * time.Millisecond
 	r, lf := render(e, at), render(left, at)
 	diff := false
 	for i := 0; i < NumLEDs; i++ {

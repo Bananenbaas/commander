@@ -12,7 +12,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/action"
 )
 
-// testSolid fills the whole layer with one color at one alpha.
 type testSolid struct{ c color.NRGBA }
 
 func (s testSolid) Render(l *Layer, _ time.Duration, _ *Input) {
@@ -21,8 +20,6 @@ func (s testSolid) Render(l *Layer, _ time.Duration, _ *Input) {
 	}
 }
 
-// testState is a test-only state effect: it declares a state and draws
-// nothing.
 type testState struct{ def StateDef }
 
 func (testState) Render(*Layer, time.Duration, *Input) {}
@@ -167,7 +164,7 @@ func TestValuesRefused(t *testing.T) {
 	cases := []struct {
 		effect string
 		raw    map[string]any
-		want   []string // all must appear in the error
+		want   []string
 	}{
 		{"test-all", map[string]any{"spede": 1.0}, []string{"test-all", "spede"}},
 		{"test-solid", map[string]any{"color": "#GG0000"}, []string{"test-solid", "color", "#GG0000"}},

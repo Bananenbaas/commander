@@ -58,9 +58,6 @@ func (w wave) Render(l *Layer, t time.Duration, _ *Input) {
 	}
 }
 
-// waveColor returns the color at projected position proj (key units) at time
-// t seconds: the cyclic color list blended linearly in RGB at phase
-// frac(proj/length - speed*t).
 func waveColor(cols []color.NRGBA, proj, length, speed, t float64) color.NRGBA {
 	ph := proj/length - speed*t
 	ph -= math.Floor(ph)

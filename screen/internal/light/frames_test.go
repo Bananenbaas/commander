@@ -69,7 +69,7 @@ func TestFramesMatchesPreview(t *testing.T) {
 	if len(f) != FrameCount || FrameCount != 80 {
 		t.Fatalf("%d frames, want 80", len(f))
 	}
-	if *f[12] == *f[8] { // 0.6 s against 0.4 s
+	if *f[12] == *f[8] {
 		t.Error("no ring started at the W press")
 	}
 }

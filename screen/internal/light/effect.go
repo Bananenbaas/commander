@@ -12,58 +12,42 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/action"
 )
 
-// Layer holds one color per LED with straight (not premultiplied) alpha.
-// Alpha 0 is transparent: the layers below show through.
 type Layer [NumLEDs]color.NRGBA
 
-// Press is one key press on the KB7.
 type Press struct {
-	LED int           // LED index of the key
-	At  time.Duration // time of the press since the start
-	N   int           // number of presses before this one since the start
+	LED int
+	At  time.Duration
+	N   int
 }
 
-// Input is what an effect may react to besides time.
 type Input struct {
-	Presses []Press         // recent presses, oldest first
-	States  map[string]bool // current value of each state of the profile
+	Presses []Press
+	States  map[string]bool
 }
 
-// Effect draws one layer. Render gets a transparent layer and must depend only
-// on t (time since the start) and in, so that it can be tested without a
-// keyboard.
 type Effect interface {
 	Render(l *Layer, t time.Duration, in *Input)
 }
 
-// StateDef declares a state. An effect that implements
-// interface{ State() StateDef } declares one for its stack.
 type StateDef struct {
 	Name   string
-	Toggle *action.Chord // nil when only a screen button flips it
-	Start  bool          // value when the profile's program starts
-	Hold   time.Duration // when > 0 the toggle key must be held this long; the flip comes on its key-up
+	Toggle *action.Chord
+	Start  bool
+	Hold   time.Duration
 }
 
-// Spec describes an effect: its settings and how to make it.
 type Spec struct {
 	Name      string
 	Help      string
 	Settings  []Setting
-	NeedsKeys bool // the layer must say which keys it covers
-	// New makes the effect from validated values: every setting given or
-	// with a default is present, with the Go type its Kind documents.
-	New func(v Values) (Effect, error)
+	NeedsKeys bool
+	New       func(v Values) (Effect, error)
 }
 
 var registry = map[string]Spec{}
 
-// reserved names are layer-level keys in the configuration, not settings.
 var reserved = map[string]bool{"effect": true, "keys": true, "enabled": true}
 
-// Register adds an effect. It panics on mistakes in the Spec, such as a name
-// that is already taken or a default that does not parse, since those are
-// programming errors.
 func Register(s Spec) {
 	if s.Name == "" || s.Name != strings.ToLower(s.Name) {
 		panic(fmt.Sprintf("light: effect name %q must be non-empty lower case", s.Name))
@@ -88,7 +72,6 @@ func Register(s Spec) {
 		case st.Required && st.Default != nil:
 			panic(fmt.Sprintf("light: effect %q: setting %q is required and has a default", s.Name, st.Name))
 		case (st.Kind == KindNumber || st.Kind == KindDuration) && st.Max < st.Min:
-			// Also catches a minimum given without a maximum; 0/0 is unbounded.
 			panic(fmt.Sprintf("light: effect %q: setting %q has maximum %v below minimum %v",
 				s.Name, st.Name, st.Max, st.Min))
 		}
@@ -102,7 +85,6 @@ func Register(s Spec) {
 	registry[s.Name] = s
 }
 
-// Specs returns every registered effect, sorted by name.
 func Specs() []Spec {
 	out := make([]Spec, 0, len(registry))
 	for _, s := range registry {
