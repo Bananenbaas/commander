@@ -9,12 +9,8 @@ import (
 	"testing"
 )
 
-// A new, empty configuration folder, as the installer makes it, loads as a
-// configuration without profiles, so Commander starts with nothing set up.
 func TestLoadEmptyFolder(t *testing.T) {
 	dir := t.TempDir()
-	// Commander's own folder of a portable Commander holds a settings.toml
-	// one level down; it is not a layout.
 	if err := os.MkdirAll(filepath.Join(dir, "commander"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +31,6 @@ func TestLoadEmptyFolder(t *testing.T) {
 	}
 }
 
-// kb7screen's commands keep refusing a folder without layout files.
 func TestLoadLayoutsRefusesAnEmptyFolder(t *testing.T) {
 	dir := t.TempDir()
 	if _, err := LoadLayouts(dir); err == nil || !strings.Contains(err.Error(), "no *.toml layout files") {

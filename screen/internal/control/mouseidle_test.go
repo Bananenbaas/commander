@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// idleOf is the idle times of a mouse answer.
 func idleOf(t *testing.T, m map[string]any) map[string]any {
 	t.Helper()
 	got, ok := profileOf(t, m)["idle"].(map[string]any)
@@ -17,15 +16,12 @@ func idleOf(t *testing.T, m map[string]any) map[string]any {
 	return got
 }
 
-// The mouse call gives the two idle times as the mouse holds them, in
-// seconds: the factory 60 and 240, and whatever else the sector holds.
 func TestMouseCallIdle(t *testing.T) {
 	s, fm, _ := mouseService(t)
 	got := idleOf(t, call(t, s, "mouse", `{"device":"g703"}`))
 	if got["dimAfter"] != 60.0 || got["offAfter"] != 240.0 {
 		t.Errorf("factory: %v, want 60 and 240", got)
 	}
-	// 90 s and 600 s, little endian.
 	fm.Sectors[1] = sectorWith(fm.Sectors[1], 28, 0x5a, 0x00, 0x58, 0x02)
 	got = idleOf(t, call(t, s, "mouse", `{"device":"g703"}`))
 	if got["dimAfter"] != 90.0 || got["offAfter"] != 600.0 {
@@ -33,8 +29,6 @@ func TestMouseCallIdle(t *testing.T) {
 	}
 }
 
-// Saved idle times change bytes 28 to 31 and the check value only, and the
-// answer carries them as read back.
 func TestSaveMouseIdle(t *testing.T) {
 	for _, c := range []struct {
 		dim, off int
@@ -69,8 +63,6 @@ func TestSaveMouseIdle(t *testing.T) {
 	}
 }
 
-// The profile handed back as the window got it keeps the factory 240 s:
-// nothing is written. Without "idle" the times are kept as read too.
 func TestSaveMouseIdleAsReadWritesNothing(t *testing.T) {
 	s, fm, _ := mouseService(t)
 	p := profileOf(t, call(t, s, "mouse", `{"device":"g703"}`))
@@ -87,8 +79,6 @@ func TestSaveMouseIdleAsReadWritesNothing(t *testing.T) {
 	}
 }
 
-// A time that is not one of the four and not the one the mouse holds is
-// the refusal "value", with nothing written.
 func TestSaveMouseRefusesIdle(t *testing.T) {
 	for _, c := range [][2]int{
 		{0, 240}, {30, 240}, {59, 240}, {240, 240}, {601, 240}, {900, 240}, {-60, 240}, {65536 + 60, 240},

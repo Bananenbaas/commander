@@ -10,11 +10,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/g703"
 )
 
-// The G703's lighting as the window sees it: per zone, the logo and the
-// scroll wheel, an effect with a color, a speed and a brightness.
-
-// The effects of a zone in the calls. A mode the mouse holds that
-// Commander does not know is "other" and is kept as read.
 const (
 	effectOff       = "off"
 	effectColor     = "color"
@@ -23,8 +18,6 @@ const (
 	effectOther     = "other"
 )
 
-// The speeds the window offers, in whole seconds: a color cycle 1 to 20,
-// a breathing 1 to 10.
 const (
 	cycleMinMs  = 1000
 	cycleMaxMs  = 20000
@@ -32,33 +25,25 @@ const (
 	breathMaxMs = 10000
 )
 
-// What a zone shows for the fields its effect does not use, so the window
-// has a value when the effect changes.
 const (
 	zoneColor      = "#FFFFFF"
 	zonePeriodMs   = 8000
 	zoneBrightness = 100
 )
 
-// zoneOut is a zone as the window sees it. One color has no brightness
-// of its own in the mouse: its brightness scales the color, and a color
-// read is shown at full strength with the brightness that gives it. A
-// color cycle and a breathing have an intensity, which is the brightness.
 type zoneOut struct {
 	Effect     string `json:"effect"`
-	Color      string `json:"color"`      // "#RRGGBB"
-	PeriodMs   int    `json:"periodMs"`   // one color cycle or one breath
-	Brightness int    `json:"brightness"` // 1 to 100
+	Color      string `json:"color"`
+	PeriodMs   int    `json:"periodMs"`
+	Brightness int    `json:"brightness"`
 }
 
-// zoneIn is a zone from the window.
 type zoneIn zoneOut
 
 func colorText(r, g, b byte) string {
 	return fmt.Sprintf("#%02X%02X%02X", r, g, b)
 }
 
-// parseColor reads "#RRGGBB".
 func parseColor(s string) (r, g, b byte, ok bool) {
 	if len(s) != 7 || s[0] != '#' {
 		return 0, 0, 0, false
@@ -70,7 +55,6 @@ func parseColor(s string) (r, g, b byte, ok bool) {
 	return byte(v >> 16), byte(v >> 8), byte(v), true
 }
 
-// ledOut is an LED entry as the window sees it.
 func ledOut(l g703.LED) zoneOut {
 	z := zoneOut{Effect: effectOther, Color: zoneColor, PeriodMs: zonePeriodMs, Brightness: zoneBrightness}
 	switch l.Mode {
@@ -101,8 +85,7 @@ func ledOut(l g703.LED) zoneOut {
 	return z
 }
 
-// intensityOut is an intensity as a brightness: 0 is full strength
-// (libratbag), and above 100 is shown as 100.
+// Source: libratbag (github.com/libratbag/libratbag, MIT), for 0 as full strength
 func intensityOut(i byte) int {
 	if i == 0 || i > 100 {
 		return 100
@@ -110,8 +93,6 @@ func intensityOut(i byte) int {
 	return int(i)
 }
 
-// same reports whether the window's zone lights as held does: the fields
-// of its effect.
 func (z zoneIn) same(held zoneOut) bool {
 	if z.Effect != held.Effect {
 		return false
@@ -127,13 +108,7 @@ func (z zoneIn) same(held zoneOut) bool {
 	return true
 }
 
-// led turns the window's zone into an LED entry. held is the entry the
-// zone holds in base: a zone the window leaves as it is keeps it byte for
-// byte, "other" included, and so does a breathing's waveform. A changed
-// color cycle takes a speed of whole seconds from 1 to 20, a changed
-// breathing 1 to 10, or the speed held in that effect; the brightness is
-// 1 to 100 and is written as it is, also 100. A changed breathing has
-// waveform 00, libratbag's default.
+// Source: libratbag (github.com/libratbag/libratbag, MIT), for waveform 00 as the default
 func (z zoneIn) led(held g703.LED) (g703.LED, error) {
 	if z.same(ledOut(held)) {
 		return held, nil
@@ -173,7 +148,6 @@ func (z zoneIn) led(held g703.LED) (g703.LED, error) {
 	return g703.LED{}, fmt.Errorf("%w: lighting of kind %q", errValue, z.Effect)
 }
 
-// lightingOut is the logo and the scroll wheel of a profile.
 func lightingOut(p *g703.Profile) []zoneOut {
 	out := make([]zoneOut, g703.LEDZones)
 	for i := range out {
@@ -182,7 +156,6 @@ func lightingOut(p *g703.Profile) []zoneOut {
 	return out
 }
 
-// The kinds of the lighting while the mouse lies still in the calls.
 const (
 	stillDimmed = "dimmed"
 	stillOwn    = "own"
@@ -191,25 +164,18 @@ const (
 
 var stillKinds = map[int]string{g703.StillDimmed: stillDimmed, g703.StillOwn: stillOwn, g703.StillOff: stillOff}
 
-// stillOut is the lighting while the mouse lies still as the window sees
-// it: Dimmed with its brightness, a lighting of its own, or Off. Zones are
-// the logo and the scroll wheel as the mouse holds them while still,
-// whatever the kind, so the window has them when Own is chosen; the
-// brightness is 50 unless the kind is Dimmed.
 type stillOut struct {
 	Kind       string    `json:"kind"`
 	Brightness int       `json:"brightness"`
 	Zones      []zoneOut `json:"zones"`
 }
 
-// stillIn is the lighting while still from the window.
 type stillIn struct {
 	Kind       string   `json:"kind"`
 	Brightness int      `json:"brightness"`
 	Zones      []zoneIn `json:"zones"`
 }
 
-// stillLightingOut is the lighting of a profile while the mouse lies still.
 func stillLightingOut(p *g703.Profile) *stillOut {
 	s := p.Still()
 	out := &stillOut{Kind: stillKinds[s.Kind], Brightness: s.Brightness, Zones: make([]zoneOut, g703.LEDZones)}
@@ -219,11 +185,6 @@ func stillLightingOut(p *g703.Profile) *stillOut {
 	return out
 }
 
-// stillLighting turns the window's lighting while still into the edit's;
-// none keeps the setting as read. held is the profile in base, nil when it
-// cannot be read. Dimmed takes a brightness of 1 to 100; Own takes two
-// zones, each as the lighting in use does, a zone left as the mouse holds
-// it kept byte for byte.
 func stillLighting(in *stillIn, held *g703.Profile) (*g703.Still, error) {
 	if in == nil {
 		return nil, nil
@@ -257,23 +218,16 @@ func stillLighting(in *stillIn, held *g703.Profile) (*g703.Still, error) {
 	return nil, fmt.Errorf("%w: lighting while still of kind %q", errValue, in.Kind)
 }
 
-// idleTimes are the two idle times of the mouse as the window sees them,
-// in seconds: lying still until the lighting goes to its rest set, and
-// after that moment until the lighting goes off.
 type idleTimes struct {
 	DimAfter int `json:"dimAfter"`
 	OffAfter int `json:"offAfter"`
 }
 
-// idleOut is the idle times of a profile.
 func idleOut(p *g703.Profile) *idleTimes {
 	t := p.Idle()
 	return &idleTimes{DimAfter: int(t.DimAfter), OffAfter: int(t.OffAfter)}
 }
 
-// idle turns the window's idle times into the edit's; none keeps them as
-// read. Which times the mouse takes is decided by g703.SetIdle, with the
-// sector the mouse holds: here only what two bytes cannot hold is refused.
 func idle(in *idleTimes) (*g703.Idle, error) {
 	if in == nil {
 		return nil, nil
@@ -286,9 +240,6 @@ func idle(in *idleTimes) (*g703.Idle, error) {
 	return &g703.Idle{DimAfter: uint16(in.DimAfter), OffAfter: uint16(in.OffAfter)}, nil
 }
 
-// lighting turns the window's zones into the edit's lighting; none keeps
-// the lighting as read. held is the profile in base, nil when it cannot be
-// read.
 func lighting(zones []zoneIn, held *g703.Profile) (*[g703.LEDZones]g703.LED, error) {
 	if zones == nil {
 		return nil, nil

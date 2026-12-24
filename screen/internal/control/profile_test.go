@@ -14,8 +14,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/store"
 )
 
-// usedFolder has Desktop and Star Citizen on profile 1 and nothing on
-// profile 0.
 func usedFolder(t *testing.T) string {
 	return filesFolder(t, map[string]string{
 		"kb7-1.toml":            "profile = 0\nname = \"Desk\"\n",
@@ -25,8 +23,6 @@ func usedFolder(t *testing.T) string {
 	})
 }
 
-// kb7Version is the version of the KB7 file of profile slot as the window
-// gets it.
 func kb7Version(t *testing.T, dir string, slot byte) string {
 	t.Helper()
 	_, data, err := store.LayoutFile(dir, slot)
@@ -36,10 +32,6 @@ func kb7Version(t *testing.T, dir string, slot byte) string {
 	return store.Version(data)
 }
 
-// usedFolder shares a profile, so the window shows it as its first save
-// writes it: Desktop keeps profile 1 (with the short name Games, the name
-// the KB7 showed), Star Citizen goes off the KB7, and the layout of profile 0
-// that no game profile used becomes the game profile Desk.
 func TestProfileInfo(t *testing.T) {
 	dir := usedFolder(t)
 	s, _ := countingDeps(t, dir)
@@ -64,7 +56,6 @@ func TestProfileInfo(t *testing.T) {
 		t.Error("Star Citizen is not a game profile off the KB7")
 	}
 
-	// Desktop without a file of its own is on the lowest profile no game uses.
 	if err := os.Remove(filepath.Join(dir, "profiles", "desktop.toml")); err != nil {
 		t.Fatal(err)
 	}
@@ -92,8 +83,6 @@ func TestProfileInfoFull(t *testing.T) {
 	}
 }
 
-// The name of a KB7 profile is that of its game profile: a rename shows on
-// the KB7 page and is sent to the keyboard.
 func TestRenameShowsOnTheKB7Profile(t *testing.T) {
 	dir := gamesFolder(t)
 	rewrite(t, dir)
@@ -105,13 +94,11 @@ func TestRenameShowsOnTheKB7Profile(t *testing.T) {
 	if got := call(t, s, "profileInfo", `{"profile":1}`); got["name"] != "Squadron" || !reflect.DeepEqual(got["usedBy"], []any{"Squadron"}) {
 		t.Errorf("profile 1: %v", got)
 	}
-	// A short name the keyboard cannot show is refused at its field.
 	m = call(t, s, "saveGameProfile", argsOf(t, map[string]any{"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml"), "name": "Squadron", "shortName": "\u00c9", "program": "StarCitizen.exe", "kb7": 1}))
 	want := map[string]any{"ok": false, "field": "shortName", "error": "The keyboard can only show plain letters, digits and symbols (no accents or emoji)."}
 	if !reflect.DeepEqual(m, want) || c.apply != 1 {
 		t.Errorf("short name: %v", m)
 	}
-	// A profile held by another game profile is refused.
 	m = call(t, s, "saveGameProfile", argsOf(t, map[string]any{"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml"), "name": "Squadron", "program": "StarCitizen.exe", "kb7": 0}))
 	if m["ok"] != false || m["error"] != "Desktop uses this profile; choose another profile there first." {
 		t.Errorf("taken: %v", m)
@@ -145,7 +132,6 @@ func TestDeleteProfile(t *testing.T) {
 	if m["ok"] != false || m["changed"] != true {
 		t.Errorf("stale: %v", m)
 	}
-	// Profile 0 belongs to a game profile without a program: both go.
 	m = call(t, s, "deleteProfile", argsOf(t, map[string]any{"profile": 0, "version": kb7Version(t, dir, 0)}))
 	if m["ok"] != true || m["change"] != "apply" || c.apply != 1 || c.reload != 0 {
 		t.Fatalf("delete: %v apply %d reload %d", m, c.apply, c.reload)
@@ -160,15 +146,12 @@ func TestDeleteProfile(t *testing.T) {
 			t.Error("the game profile Desk is still there")
 		}
 	}
-	// Without "files" its files are kept, for New to load again.
 	want = map[string]any{"profiles": []any{map[string]any{"id": "desk", "name": "Desk"}}}
 	if m := call(t, s, "keptGameProfiles", ""); !reflect.DeepEqual(m, want) {
 		t.Errorf("kept: %v", m)
 	}
 }
 
-// TestDeleteProfileFiles: "files" is handed to the store as a delete of a
-// game profile does.
 func TestDeleteProfileFiles(t *testing.T) {
 	s, _ := countingDeps(t, usedFolder(t))
 	orig := deleteLayout

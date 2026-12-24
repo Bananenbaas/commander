@@ -13,8 +13,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
-// TestSaveButtonsSwapsWithinAPage: two buttons that changed places are a
-// plain save of the profile, and the KB7 gets them again.
 func TestSaveButtonsSwapsWithinAPage(t *testing.T) {
 	dir := handFolder(t)
 	buttons, base := buttonsOf(t, dir, scRel)
@@ -38,7 +36,6 @@ func TestSaveButtonsSwapsWithinAPage(t *testing.T) {
 	}
 }
 
-// without returns buttons without the one at page and position.
 func without(buttons []layout.FileButton, page, position int) []layout.FileButton {
 	var out []layout.FileButton
 	for _, b := range buttons {
@@ -49,8 +46,6 @@ func without(buttons []layout.FileButton, page, position int) []layout.FileButto
 	return out
 }
 
-// TestSaveSidesMovesBetweenProfiles: a button moved from one KB7 profile to
-// another leaves the one and is in the other after one save.
 func TestSaveSidesMovesBetweenProfiles(t *testing.T) {
 	dir := handFolder(t)
 	sc, scBase := buttonsOf(t, dir, scRel)
@@ -83,9 +78,6 @@ func TestSaveSidesMovesBetweenProfiles(t *testing.T) {
 	mustLoad(t, dir)
 }
 
-// TestSaveSidesCopiesToTheDisplayPad: a KB7 button saved as a DisplayPad
-// button of a game profile that had no file of its own gives it one, and
-// the KB7's layout is not touched.
 func TestSaveSidesCopiesToTheDisplayPad(t *testing.T) {
 	dir := handFolder(t)
 	empty, _ := PadFile(dir, "sc.toml")
@@ -107,9 +99,6 @@ func TestSaveSidesCopiesToTheDisplayPad(t *testing.T) {
 	}
 }
 
-// TestSaveSidesRefusesBeforeWriting: a side that changed on disk or has a
-// wrong button stops the save before any file is written, and the error
-// names the side.
 func TestSaveSidesRefusesBeforeWriting(t *testing.T) {
 	dir := handFolder(t)
 	sc, scBase := buttonsOf(t, dir, scRel)
@@ -139,9 +128,6 @@ func TestSaveSidesRefusesBeforeWriting(t *testing.T) {
 	}
 }
 
-// TestSaveSidesPutsTheFirstFileBack: when the second file cannot be
-// written, the first gets its old bytes back (or goes again when it was not
-// there), so the button is neither lost nor doubled.
 func TestSaveSidesPutsTheFirstFileBack(t *testing.T) {
 	broken := errors.New("disk full")
 	failSecond := func(t *testing.T) {
@@ -196,7 +182,6 @@ func TestSaveSidesPutsTheFirstFileBack(t *testing.T) {
 		desk, deskBase := buttonsOf(t, dir, deskRel)
 		empty, _ := PadFile(dir, "desktop.toml")
 		failSecond(t)
-		// The KB7's layout is written first, the DisplayPad's file second.
 		_, err := SaveSides(dir, []Side{
 			{Pad: "desktop.toml", Base: PadButtonsVersion(empty), PadButtons: []layout.PadButton{{Position: 0, Title: "Mail", Action: []string{"A"}}}},
 			{Slot: 0, Base: deskBase, Buttons: without(desk, 1, 0)},

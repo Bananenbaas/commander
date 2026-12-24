@@ -12,9 +12,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 )
 
-// savingCalls are the calls that change the configuration folder, a
-// device or the settings: at Detailed each says what it was asked to
-// change and how it ended.
 var savingCalls = map[string]bool{
 	"saveSettings": true, "saveDeviceProfile": true, "saveDisplayPad": true, "saveMotherboard": true,
 	"placeButton": true, "saveDeviceProfiles": true, "importPicture": true, "importFont": true,
@@ -25,16 +22,11 @@ var savingCalls = map[string]bool{
 	"switchService": true, "setDevice": true, "renameDevice": true, "setPlugin": true,
 }
 
-// shownValues are the arguments whose short text values a detailed line
-// shows: which device, game profile or choice. Other text, such as names,
-// pictures, programs and paths, is told by its field name only.
 var shownValues = map[string]bool{
 	"device": true, "profile": true, "id": true, "theme": true, "follow": true,
 	"logDetail": true, "batteryTray": true, "module": true,
 }
 
-// detailAsked writes the detailed line of a saving call: its name and the
-// fields it was sent, with short values where they say what was changed.
 func detailAsked(call string, args json.RawMessage) {
 	if !savingCalls[call] || !appdata.Detailed() {
 		return
@@ -42,7 +34,6 @@ func detailAsked(call string, args json.RawMessage) {
 	appdata.Detailf("window: %s asked: %s", call, describeArgs(args))
 }
 
-// detailAnswered writes the detailed line of how a saving call ended.
 func detailAnswered(call string, out any, err error) {
 	if !savingCalls[call] || !appdata.Detailed() {
 		return
@@ -79,9 +70,6 @@ func detailAnswered(call string, out any, err error) {
 	}
 }
 
-// logCall writes how a call of the window ended: a call that failed with
-// its whole error at every level, and at Detailed every call with how long
-// it took and its result.
 func (s *Service) logCall(call string, took time.Duration, out any, err error) {
 	ms := took.Milliseconds()
 	if err != nil {
@@ -98,14 +86,10 @@ func (s *Service) logCall(call string, took time.Duration, out any, err error) {
 	appdata.Detailf("window: %s took %d ms: %s", call, ms, result)
 }
 
-// logPanic writes that a call of the window panicked, at every level.
 func (s *Service) logPanic(call string, took time.Duration) {
 	s.logf("window: %s panicked after %d ms", call, took.Milliseconds())
 }
 
-// describeArgs tells the fields of a call's arguments: numbers and
-// switches with their values, the shownValues texts when short, lists by
-// their length and objects by their field names. "nothing" for none.
 func describeArgs(args json.RawMessage) string {
 	var m map[string]json.RawMessage
 	if json.Unmarshal(args, &m) != nil || len(m) == 0 {

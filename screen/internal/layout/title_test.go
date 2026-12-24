@@ -15,7 +15,6 @@ import (
 
 func fptr(v float64) *float64 { return &v }
 
-// fontFile copies a built-in font's file into dir/media/fonts as name.
 func fontFile(t *testing.T, dir, name string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("..", "picture", "fonts", "Rajdhani-SemiBold.ttf"))
@@ -32,8 +31,6 @@ func fontFile(t *testing.T, dir, name string) string {
 	return p
 }
 
-// TestTitleFieldsRoundTrip: title_x, title_y, title_size and font are
-// written, read back and loaded; a button without them stays without them.
 func TestTitleFieldsRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	abs := fontFile(t, dir, "mine.ttf")
@@ -81,7 +78,6 @@ func TestTitleFieldsRoundTrip(t *testing.T) {
 	if st.TitleAt != bs[0].TitleAt || st.TitleSize != "large" || st.Font != abs || st.Title != "A" {
 		t.Errorf("Style: %+v", st)
 	}
-	// Whole numbers read as fractions too.
 	dir2 := folder(t, map[string]string{"a.toml": btn("title_x = 0\ntitle_y = 1\n")})
 	if c, err := Load(dir2); err != nil {
 		t.Errorf("whole numbers: %v", err)
@@ -90,8 +86,6 @@ func TestTitleFieldsRoundTrip(t *testing.T) {
 	}
 }
 
-// TestTitleFieldsRefused: places outside the picture, one coordinate
-// alone, unknown sizes and fonts that are not there or not fonts.
 func TestTitleFieldsRefused(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, "media", "fonts"), 0o755); err != nil {
@@ -126,7 +120,6 @@ func TestTitleFieldsRefused(t *testing.T) {
 			t.Errorf("%q: field error %+v, want field %q", c.extra, fe, c.field)
 		}
 	}
-	// The editor's checks say the same.
 	bad := FileButton{Page: 1, Position: 0, TitleX: fptr(2), TitleY: fptr(0), Action: []string{"A"}}
 	if err := CheckButton(dir, bad, nil); err == nil {
 		t.Error("CheckButton takes title_x = 2")
@@ -139,8 +132,6 @@ func TestTitleFieldsRefused(t *testing.T) {
 	}
 }
 
-// TestPadTitleFields: the DisplayPad's buttons carry the same fields, both
-// ways, and an existing button without them keeps the default place.
 func TestPadTitleFields(t *testing.T) {
 	fb := FileButton{Page: 1, Position: 3, Title: "T", TitleX: fptr(0.5), TitleY: fptr(0.5), TitleSize: "small", Font: "Share Tech Mono", Action: []string{"A"}}
 	pb := PadButtonOf(fb)

@@ -11,8 +11,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
-// TestCropFieldsRoundTrip: picture_zoom, picture_x and picture_y are
-// written, read back and loaded; a picture without them is Fit, centered.
 func TestCropFieldsRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, "p.png", "a picture")
@@ -57,7 +55,6 @@ func TestCropFieldsRoundTrip(t *testing.T) {
 			t.Errorf("button %d: crop %+v, want %+v", i, bs[i].Crop, w)
 		}
 	}
-	// The DisplayPad's buttons carry them both ways.
 	pb := PadButtonOf(f.Buttons[0])
 	if pb.PictureZoom != f.Buttons[0].PictureZoom || pb.PictureX != f.Buttons[0].PictureX || pb.PictureY != f.Buttons[0].PictureY {
 		t.Fatalf("PadButtonOf: %+v", pb)
@@ -80,8 +77,6 @@ func TestCropFieldsRoundTrip(t *testing.T) {
 	}
 }
 
-// TestCropFieldsRefused: a zoom below Fit or above the largest, a point
-// outside the picture, one coordinate alone and a crop without a picture.
 func TestCropFieldsRefused(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, "p.png", "a picture")
@@ -110,7 +105,6 @@ func TestCropFieldsRefused(t *testing.T) {
 			t.Errorf("%q: field error %+v, want field picture", c.extra, fe)
 		}
 	}
-	// The edges of the ranges are taken.
 	write(t, dir, "a.toml", btn(pic+"picture_zoom = 1\npicture_x = 0\npicture_y = 1\n"))
 	if _, err := Load(dir); err != nil {
 		t.Errorf("zoom 1 at (0, 1): %v", err)
@@ -119,7 +113,6 @@ func TestCropFieldsRefused(t *testing.T) {
 	if _, err := Load(dir); err != nil {
 		t.Errorf("zoom 64: %v", err)
 	}
-	// The editor's checks say the same.
 	bad := FileButton{Page: 1, Position: 0, Picture: "p.png", PictureZoom: fptr(0.9), Action: []string{"A"}}
 	if err := CheckButton(dir, bad, nil); err == nil {
 		t.Error("CheckButton takes picture_zoom = 0.9")
@@ -132,8 +125,6 @@ func TestCropFieldsRefused(t *testing.T) {
 	}
 }
 
-// TestLockCrop: the lock picture's crop in devices/displaypad/settings.toml,
-// its checks, and that it belongs there only.
 func TestLockCrop(t *testing.T) {
 	ok := padFolder(t, map[string]string{
 		"devices/displaypad/settings.toml": "lock_picture = \"media/pictures/lock.png\"\nlock_picture_zoom = 2.0\nlock_picture_x = 0.5\nlock_picture_y = 0.0\n",

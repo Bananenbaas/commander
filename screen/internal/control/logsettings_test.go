@@ -9,10 +9,6 @@ import (
 	"testing"
 )
 
-// TestLogSettingsRoundTrip: "Log detail", "Maximum log size" and "No
-// limit" are the defaults without the calls to read them, go to Commander
-// as chosen and come back; a value outside the range is refused before
-// anything is saved; the counter is in whole MB.
 func TestLogSettingsRoundTrip(t *testing.T) {
 	f := &fake{theme: "light"}
 	s := newService(t, f.deps(writeFolder(t)))
@@ -27,7 +23,7 @@ func TestLogSettingsRoundTrip(t *testing.T) {
 	}
 
 	detail, limit, none := "normal", 4, false
-	var size int64 = 3<<20 + 1<<19 // 3.5 MB: 4
+	var size int64 = 3<<20 + 1<<19
 	d := f.deps(writeFolder(t))
 	d.LogDetail = func() (string, error) { return detail, nil }
 	d.SetLogDetail = func(v string) error { detail = v; f.sets = append(f.sets, "logDetail"); return nil }
@@ -61,7 +57,6 @@ func TestLogSettingsRoundTrip(t *testing.T) {
 	if detail != "detailed" || limit != 2 || f.theme != "light" || len(f.sets) != 3 {
 		t.Fatalf("something changed: %q %d %q %v", detail, limit, f.theme, f.sets)
 	}
-	// A level Commander does not know reads as Normal.
 	detail = "everything"
 	if m := call(t, s, "settings", ""); m["logDetail"] != "normal" {
 		t.Fatalf("an unknown level: %v", m["logDetail"])

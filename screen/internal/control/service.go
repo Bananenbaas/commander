@@ -13,10 +13,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/winsvc"
 )
 
-// The states of a service in the answers: it runs, it is as Commander's
-// switch off leaves it (not running, started only when asked), it is a
-// program that ended but still starts with Windows after a switch off, or
-// anything else, for which the window shows nothing.
 const (
 	serviceRunning = "running"
 	serviceOff     = "off"
@@ -24,43 +20,16 @@ const (
 	serviceNone    = "none"
 )
 
-// The kinds of a switch that failed, in the answer's failure: the user did
-// not allow it at Windows' permission prompt, the service does not respond
-// (winsvc.SwitchError.NotResponding), or anything else. The window words
-// what it shows itself, per kind.
 const (
 	failRefused       = "refused"
 	failNotResponding = "notResponding"
 	failOther         = "other"
 )
 
-// serviceSettle is how long Commander leaves a service alone after a switch
-// that may have sent it a control, whether the switch worked or failed: no
-// switch of it reaches the run with administrator rights before that time
-// is over, whatever the window asks. Only a switch that is known to have
-// sent nothing is not followed by it (settles).
-//
-// The length is an assumption, not a measurement. What was measured on
-// 2026-12-09 is only that a stop one to three seconds after Base Camp's
-// service was started crashed the service in its stop, after which it
-// refused every control until its process was ended. 10 seconds is a margin
-// over that; the shortest safe time is not known and can be measured later.
-// That a service is just as fragile after a switch that failed is assumed
-// too.
 const serviceSettle = 10 * time.Second
 
-// serviceHoldUnended is how long Commander leaves a service alone after it
-// stopped waiting for the run with administrator rights
-// (winsvc.ErrRunNotEnded): that run may still be switching the service, for
-// at most winsvc.LongestSwitch from its start, and the service then settles.
-// Counted from when Commander stopped waiting, it is longer than needed.
 const serviceHoldUnended = winsvc.LongestSwitch + serviceSettle
 
-// settleAfter is how long Commander leaves a service alone after a switch
-// that failed with err: 0 when the switch is known to have sent the service
-// nothing (the user refused the prompt; the service was starting or
-// stopping; it could not be opened or read), serviceHoldUnended when the run
-// with administrator rights may still go on, and serviceSettle otherwise.
 func settleAfter(err error) time.Duration {
 	if errors.Is(err, winsvc.ErrRefused) {
 		return 0
@@ -75,9 +44,6 @@ func settleAfter(err error) time.Duration {
 	return serviceSettle
 }
 
-// serviceOf finds the service of a call's device argument in the table of
-// winsvc. The window never names a service: the table decides which one a
-// device has, so no call can reach another.
 func serviceOf(call string, args json.RawMessage) (winsvc.Service, error) {
 	var a struct {
 		Device *string `json:"device"`
@@ -98,9 +64,6 @@ func serviceOf(call string, args json.RawMessage) (winsvc.Service, error) {
 	return svc, nil
 }
 
-// serviceState reads the service for an answer: its state as the window
-// knows it, and whether it is starting or stopping. A state that cannot be
-// read is logged and shown as nothing.
 func (s *Service) serviceState(svc winsvc.Service) (state string, pending bool) {
 	st, err := s.d.ServiceState(svc.Name)
 	if err != nil {
@@ -133,10 +96,6 @@ func (s *Service) forgetStarts(name string) {
 	s.svcMu.Unlock()
 }
 
-// serviceWait says whether Commander leaves the service alone now, and for
-// how long more when that is known: a switch of it runs (time not known),
-// or a switch of it may have sent it a control less than serviceSettle ago
-// (longer after a run Commander stopped waiting for).
 func (s *Service) serviceWait(name string) (busy bool, left time.Duration) {
 	s.svcMu.Lock()
 	defer s.svcMu.Unlock()
@@ -146,10 +105,6 @@ func (s *Service) serviceWait(name string) (busy bool, left time.Duration) {
 	return s.svcRunning[name], 0
 }
 
-// serviceAnswer is the state of the service as every answer about it
-// carries it: the state, and busy while Commander does not switch it (a
-// switch runs, it settles, or it is starting or stopping), with busyMs the
-// milliseconds until it settled when that is known, else 0.
 func (s *Service) serviceAnswer(svc winsvc.Service, out map[string]any) map[string]any {
 	state, pending := s.serviceState(svc)
 	busy, left := s.serviceWait(svc.Name)
@@ -162,8 +117,6 @@ func (s *Service) serviceAnswer(svc winsvc.Service, out map[string]any) map[stri
 	return out
 }
 
-// serviceCall answers the service call: the state of the service that
-// belongs to a device. It only reads.
 func (s *Service) serviceCall(args json.RawMessage) (any, error) {
 	svc, err := serviceOf("service", args)
 	if err != nil {
@@ -175,13 +128,6 @@ func (s *Service) serviceCall(args json.RawMessage) (any, error) {
 	return s.serviceAnswer(svc, map[string]any{"ok": true, "device": svc.Device, "service": svc.Display}), nil
 }
 
-// serviceHelp answers the serviceHelp call, which the window makes only
-// from the "?" button of a service's notice: the section about the
-// device's service in docs/vendor-services.md opens in the user's browser,
-// through Deps.Open as the openFolder and openLog calls open theirs. The
-// window names the device, never an address: the table gives the page and
-// the anchor, so no call can open anything else. It reads and switches
-// nothing.
 func (s *Service) serviceHelp(args json.RawMessage) (any, error) {
 	svc, err := serviceOf("serviceHelp", args)
 	if err != nil {
@@ -196,7 +142,6 @@ func (s *Service) serviceHelp(args json.RawMessage) (any, error) {
 	return nil, nil
 }
 
-// failureOf is the kind of a switch that failed with err.
 func failureOf(err error) string {
 	if errors.Is(err, winsvc.ErrRefused) {
 		return failRefused
@@ -208,23 +153,6 @@ func failureOf(err error) string {
 	return failOther
 }
 
-// switchService answers the switchService call, which the window makes
-// only from its two buttons: the service of the device is switched off
-// (stopped, its start set to manual) or back on (its start automatic,
-// started), by Commander started with administrator rights for that one
-// change. Nothing else calls Deps.SwitchService.
-//
-// A service is never sent a switch it is not ready for: while a switch of
-// it runs, for serviceSettle after a switch that may have sent it a
-// control (settleAfter), and while it is
-// starting or stopping, the call answers ok false and busy true, and the
-// run with administrator rights is not started. This holds whatever the
-// window does: a second window, a window opened anew, a double click.
-//
-// After a switch off of the G703's service the G703 is put in control of
-// its own lamps again; a failure there is logged and does not fail the
-// switch. After RGB Fusion ended the motherboard gets its saved lighting once
-// more. A switch of another device's service sends no device anything.
 func (s *Service) switchService(args json.RawMessage) (any, error) {
 	svc, err := serviceOf("switchService", args)
 	if err != nil {
@@ -268,16 +196,10 @@ func (s *Service) switchService(args json.RawMessage) (any, error) {
 		}()
 		return s.runSwitch(svc, on, word)
 	}()
-	// The answer is read once the switch is no longer running: it says busy
-	// only while the service settles or is starting or stopping.
 	return s.serviceAnswer(svc, out), nil
 }
 
-// runSwitch makes the switch for switchService, while svcRunning holds the
-// service, and gives the answer without the state.
 func (s *Service) runSwitch(svc winsvc.Service, on bool, word string) map[string]any {
-	// One switch at a time: a switch of another service waits for the
-	// first.
 	s.serviceMu.Lock()
 	defer s.serviceMu.Unlock()
 	state, pending := s.serviceState(svc)
@@ -358,7 +280,6 @@ func (s *Service) sendBoardAgain() {
 	}
 }
 
-// settle leaves the service alone for d from now.
 func (s *Service) settle(name string, d time.Duration) {
 	s.svcMu.Lock()
 	s.svcUntil[name] = s.now().Add(d)

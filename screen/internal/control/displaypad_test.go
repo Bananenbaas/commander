@@ -16,8 +16,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
-// padService is a Service with a DisplayPad loop; reloads counts its
-// reloads.
 func padService(t *testing.T) (*Service, *atomic.Int32) {
 	t.Helper()
 	var reloads atomic.Int32
@@ -124,21 +122,16 @@ func TestPadButtonsRoundTrip(t *testing.T) {
 	if len(bs) != 2 || bs[1].(map[string]any)["hold"] != true || bs[0].(map[string]any)["position"] != float64(7) {
 		t.Fatalf("read back: %v", bs)
 	}
-	// The same version again: the file moved on.
 	res = call(t, s, "saveDeviceProfile", save)
 	if res["ok"] != false || res["changed"] != true {
 		t.Fatalf("a save from an old version: %v", res)
 	}
-	// Desktop has its own file.
 	m = call(t, s, "deviceProfile", `{"device":"displaypad","profile":"desktop"}`)
 	if m["file"] != "devices/displaypad/profiles/desktop.toml" {
 		t.Fatalf("desktop: %v", m)
 	}
 }
 
-// TestGameProfileSaysWhoseDisplayPadButtons: a game profile without buttons
-// of its own shows Desktop's, or says Desktop has none either, with one it
-// shows its own, and Desktop is not asked.
 func TestGameProfileSaysWhoseDisplayPadButtons(t *testing.T) {
 	s := newService(t, (&fake{}).deps(writeFolder(t)))
 	if m := call(t, s, "gameProfile", `{"id":"profiles/sc.toml"}`); m["displaypad"] != nil {
@@ -245,5 +238,18 @@ func TestRenderButtonForTheDisplayPad(t *testing.T) {
 	}
 	if b := img.Bounds(); b.Dx() != 102 || b.Dy() != 102 {
 		t.Fatalf("a DisplayPad picture of %v", b)
+	}
+}
+
+func TestPadFileOfAFolderThatDoesNotLoad(t *testing.T) {
+	s, _ := padService(t)
+	s.d.Load = func(string) (*layout.Config, error) { return nil, os.ErrInvalid }
+	for _, id := range []string{"desktop", "profiles/desktop.toml"} {
+		if file, err := s.padFileOf(id); err != nil || file != "desktop.toml" {
+			t.Errorf("%s: %q, %v", id, file, err)
+		}
+	}
+	if file, err := s.padFileOf("profiles/sc.toml"); err == nil {
+		t.Errorf("profiles/sc.toml: %q, want an error", file)
 	}
 }

@@ -13,8 +13,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 )
 
-// TestDetailedWrites: at Detailed each write and backup of the folder is
-// told by its path in the folder, never the full path or the contents.
 func TestDetailedWrites(t *testing.T) {
 	var lines []string
 	appdata.SetDetailLog(func(f string, a ...any) { lines = append(lines, fmt.Sprintf(f, a...)) })

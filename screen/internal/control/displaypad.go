@@ -21,37 +21,22 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/store"
 )
 
-// devicePad is the DisplayPad's id in the calls and in the devices.
 const devicePad = "displaypad"
 
-// padChangedText answers a save of DisplayPad buttons changed on disk: the
-// KB7 Buttons tab's sentence.
 const padChangedText = "This profile was changed outside Commander since you opened it."
 
-// padInfo is the DisplayPad in the state.
 type padInfo struct {
-	// Connected: Commander uses the DisplayPad now.
-	Connected bool `json:"connected"`
-	// BaseCamp: Base Camp runs and has the DisplayPad.
-	BaseCamp bool `json:"baseCamp"`
-	// PicturesFailed: the DisplayPad did not take the pictures last sent.
-	PicturesFailed bool `json:"picturesFailed"`
-	// Brightness is the saved brightness in percent; -1 when none is.
-	Brightness int `json:"brightness"`
-	// LockPicture is the saved lock picture, relative to the folder; "" for
-	// none.
-	LockPicture string `json:"lockPicture"`
-	// LockZoom, LockX and LockY are the part of the lock picture that
-	// shows; null: Fit, the center.
-	LockZoom *float64 `json:"lockZoom"`
-	LockX    *float64 `json:"lockX"`
-	LockY    *float64 `json:"lockY"`
-	// LoadError says why devices/displaypad/ does not load; "" when it does.
-	LoadError string `json:"loadError"`
+	Connected      bool     `json:"connected"`
+	BaseCamp       bool     `json:"baseCamp"`
+	PicturesFailed bool     `json:"picturesFailed"`
+	Brightness     int      `json:"brightness"`
+	LockPicture    string   `json:"lockPicture"`
+	LockZoom       *float64 `json:"lockZoom"`
+	LockX          *float64 `json:"lockX"`
+	LockY          *float64 `json:"lockY"`
+	LoadError      string   `json:"loadError"`
 }
 
-// SetPad records what the DisplayPad's loop reports and has the worker
-// queue a "state" event for the window.
 func (s *Service) SetPad(st displaypad.Status) {
 	s.mu.Lock()
 	if s.closed {
@@ -70,9 +55,6 @@ func (s *Service) SetPad(st displaypad.Status) {
 	}
 }
 
-// padEntry is the DisplayPad's entry of the devices: known once Commander
-// reached it in this process or the folder has devices/displaypad/. The caller
-// holds s.mu.
 func (s *Service) padEntry() deviceInfo {
 	known := s.pad.Connected || s.padSeen
 	if !known {
@@ -90,8 +72,6 @@ func (s *Service) padEntry() deviceInfo {
 	return e
 }
 
-// padState is the DisplayPad's part of the state: st, as the loop reported
-// it, and the settings saved in dir.
 func padState(dir string, st displaypad.Status) padInfo {
 	out := padInfo{Connected: st.Connected, BaseCamp: st.BaseCamp, PicturesFailed: st.PicturesFailed, Brightness: -1}
 	f, err := store.PadSettings(dir)
@@ -109,14 +89,10 @@ func padState(dir string, st displaypad.Status) padInfo {
 	return out
 }
 
-// padFileOf is the file of devices/displaypad/profiles/ of the game profile
-// with the window's id: "desktop" (the default profile), a file of profiles/
-// or "layout:<program>".
 func (s *Service) padFileOf(id string) (string, error) {
 	cfg, err := s.load()
 	if err != nil {
 		if id == desktopID || id == desktopRel {
-			// A folder that does not load names no other default profile.
 			return layout.PadDesktopFile, nil
 		}
 		return "", err
@@ -132,8 +108,6 @@ func (s *Service) padFileOf(id string) (string, error) {
 	return "", fmt.Errorf("unknown game profile %q", id)
 }
 
-// padArgs reads the arguments of a call on the DisplayPad's buttons: the
-// game profile in "profile".
 type padArgs struct {
 	Device  string       `json:"device"`
 	Profile string       `json:"profile"`
@@ -141,7 +115,6 @@ type padArgs struct {
 	Buttons []buttonJSON `json:"buttons"`
 }
 
-// isPad reports whether the call's device is the DisplayPad.
 func isPad(args json.RawMessage) bool {
 	var a struct {
 		Device string `json:"device"`
@@ -185,9 +158,6 @@ func (s *Service) padProfile(args json.RawMessage) (any, error) {
 	return out, nil
 }
 
-// savePadProfile saves the buttons of one game profile of the DisplayPad.
-// The answer says whether the DisplayPad is connected, so the window can
-// say where the save goes.
 func (s *Service) savePadProfile(args json.RawMessage) (any, error) {
 	var a padArgs
 	if err := json.Unmarshal(args, &a); err != nil {
@@ -221,8 +191,6 @@ func (s *Service) savePadProfile(args json.RawMessage) (any, error) {
 	return s.padAnswer("saveDeviceProfile", padChangedText, res, err), nil
 }
 
-// padAnswer turns the outcome of a save of the DisplayPad into the
-// window's answer and has the DisplayPad's loop load it.
 func (s *Service) padAnswer(call, changed string, res store.Result, err error) map[string]any {
 	if errors.Is(err, store.ErrChanged) {
 		return map[string]any{"ok": false, "changed": true, "error": changed}
@@ -244,10 +212,6 @@ func (s *Service) padAnswer(call, changed string, res store.Result, err error) m
 	return map[string]any{"ok": true, "version": res.Version, "change": res.Change.String(), "backups": backups, "connected": connected}
 }
 
-// saveDisplayPad saves the DisplayPad's settings: the brightness in
-// percent, 0 to 100, and the lock picture, relative to the folder (""
-// for none), with the part of it that shows (lockZoom, lockX and lockY;
-// null or absent: Fit, the center).
 func (s *Service) saveDisplayPad(args json.RawMessage) (any, error) {
 	var a struct {
 		Brightness  *int     `json:"brightness"`
@@ -266,7 +230,6 @@ func (s *Service) saveDisplayPad(args json.RawMessage) (any, error) {
 	return s.padAnswer("saveDisplayPad", "", res, err), nil
 }
 
-// renderPadButton draws a button as the DisplayPad's key shows it.
 func (s *Service) renderPadButton(b layout.Button) (map[string]any, error) {
 	img, err := displaypad.KeyPicture(&b)
 	if err != nil {
@@ -275,7 +238,6 @@ func (s *Service) renderPadButton(b layout.Button) (map[string]any, error) {
 	return pngAnswer(img)
 }
 
-// pngAnswer is the answer that carries img as a PNG data URL in "png".
 func pngAnswer(img image.Image) (map[string]any, error) {
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, img); err != nil {
@@ -284,11 +246,6 @@ func pngAnswer(img image.Image) (map[string]any, error) {
 	return map[string]any{"png": "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())}, nil
 }
 
-// renderLockPicture draws the lock picture as the DisplayPad shows it,
-// with the part of it that shows, for the Screen tab's preview: the
-// picture relative to the folder, and its zoom, x and y (null: Fit, the
-// center), checked as the settings file is. The answer has the picture
-// in "png" and its frame in "picture".
 func (s *Service) renderLockPicture(args json.RawMessage) (any, error) {
 	var a struct {
 		Picture string   `json:"picture"`
@@ -321,10 +278,6 @@ func (s *Service) renderLockPicture(args json.RawMessage) (any, error) {
 	return out, nil
 }
 
-// pictureFrame is what the window needs to crop an own picture in its
-// space: the picture's size, the space's size, the zoom at which the
-// picture just covers the space (Fill) and the largest zoom drawn
-// (picture.MaxZoomFor).
 type pictureFrame struct {
 	W      int     `json:"w"`
 	H      int     `json:"h"`
@@ -334,8 +287,6 @@ type pictureFrame struct {
 	Max    float64 `json:"max"`
 }
 
-// frameOf reads the size of the PNG picture at path, cropped into a space
-// of w x h.
 func frameOf(path string, w, h int) (pictureFrame, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -353,21 +304,15 @@ func frameOf(path string, w, h int) (pictureFrame, error) {
 	}, nil
 }
 
-// savePadButtons and savePadSettings are the store's; tests replace them.
 var (
 	savePadButtons  = store.SavePadButtons
 	savePadSettings = store.SavePadSettings
 )
 
-// padNotAvailable says that the DisplayPad, named as it is named now, is
-// not available: "the DisplayPad is not available", "My pad is not
-// available".
 func (s *Service) padNotAvailable() string {
 	return s.deviceNaming(devicePad, padProduct).InSentence() + " is not available"
 }
 
-// padCall runs a call on the DisplayPad, or refuses it when Commander has
-// no DisplayPad loop or its module is off.
 func (s *Service) padCall(call string, args json.RawMessage, fn func(json.RawMessage) (any, error)) (any, error) {
 	if !s.padOn() {
 		return nil, fmt.Errorf("%s: %s", call, s.padNotAvailable())

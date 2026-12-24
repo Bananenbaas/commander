@@ -23,23 +23,17 @@ import (
 	padmodule "github.com/Bananenbaas/commander/screen/internal/modules/displaypad"
 	kb7module "github.com/Bananenbaas/commander/screen/internal/modules/kb7"
 	"github.com/Bananenbaas/commander/screen/internal/run"
+	"github.com/Bananenbaas/commander/screen/internal/store"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
-// waiting is the supervisor's state while its loop looks for a keyboard
-// that is not there.
 var waiting = supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: "keyboard"}}
 
-// kb7Asked counts what a kb7Service was asked by its saves and what was
-// handed to the supervisor.
 type kb7Asked struct {
 	reload, apply, pad atomic.Int32
 	f                  *fake
 }
 
-// kb7Service is a Service whose KB7 and DisplayPad are device modules, in a
-// registry that is never started, so nothing opens; off are the modules
-// switched off.
 func kb7Service(t *testing.T, dir string, off ...string) (*Service, *module.Registry, *kb7Asked) {
 	t.Helper()
 	reg, err := module.NewRegistry([]module.Module{kb7module.Module{}, padmodule.Module{}}, module.Settings{Off: off}, nil)
@@ -57,8 +51,6 @@ func kb7Service(t *testing.T, dir string, off ...string) (*Service, *module.Regi
 	return newService(t, d), reg, a
 }
 
-// gamesOnly is a folder as a user without a KB7 has it: the game profiles
-// of writeFolder, and no file of the KB7.
 func gamesOnly(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -80,9 +72,6 @@ func kb7EntryOf(m map[string]any) map[string]any {
 	return nil
 }
 
-// TestNewFolderHasNoKB7Files: what a new configuration folder holds before
-// any KB7 was seen (nothing: Commander makes it empty), and each file that
-// makes the KB7 known.
 func TestNewFolderHasNoKB7Files(t *testing.T) {
 	if kb7Files(t.TempDir()) {
 		t.Fatal("an empty folder counts as a KB7's")
@@ -90,7 +79,6 @@ func TestNewFolderHasNoKB7Files(t *testing.T) {
 	if kb7Files(filepath.Join(t.TempDir(), "missing")) {
 		t.Fatal("a missing folder counts as a KB7's")
 	}
-	// The game profiles and the DisplayPad's folder are not the KB7's.
 	dir := gamesOnly(t)
 	if err := os.MkdirAll(filepath.Join(dir, "devices", "displaypad", "profiles"), 0o700); err != nil {
 		t.Fatal(err)
@@ -125,9 +113,6 @@ func TestNewFolderHasNoKB7Files(t *testing.T) {
 	}
 }
 
-// TestKB7ListedOnceKnown: a user who never had a KB7 starts with none
-// listed while Commander looks for it; once it was reached it stays listed,
-// also unplugged. A folder with its files lists it from the start.
 func TestKB7ListedOnceKnown(t *testing.T) {
 	s, _, _ := kb7Service(t, gamesOnly(t))
 	s.SetState(waiting)
@@ -135,7 +120,6 @@ func TestKB7ListedOnceKnown(t *testing.T) {
 	if kb7EntryOf(m) != nil || m["status"] != "" || m["phase"] != "" {
 		t.Fatalf("a KB7 never seen is in the window: %v", m)
 	}
-	// The loop's first state, before it reported, is not a keyboard.
 	s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1}})
 	if kb7EntryOf(call(t, s, "state", "")) != nil {
 		t.Fatal("a loop that has not reported yet lists the KB7")
@@ -154,7 +138,6 @@ func TestKB7ListedOnceKnown(t *testing.T) {
 		t.Fatalf("unplugged after it was seen: %v", m)
 	}
 
-	// Seen while nobody asked for the state: still remembered.
 	s, _, _ = kb7Service(t, gamesOnly(t))
 	s.SetState(running)
 	s.SetState(waiting)
@@ -162,7 +145,6 @@ func TestKB7ListedOnceKnown(t *testing.T) {
 		t.Fatal("a KB7 seen between two states was forgotten")
 	}
 
-	// Known from the folder: listed as not connected without being seen.
 	s, _, _ = kb7Service(t, writeFolder(t))
 	s.SetState(waiting)
 	m = call(t, s, "state", "")
@@ -174,9 +156,6 @@ func TestKB7ListedOnceKnown(t *testing.T) {
 	}
 }
 
-// TestKB7OffWhileTheSupervisorIsOff: the supervisor's Off closes the gate
-// too, so the moment between the switch and the supervisor's answer shows
-// no KB7 with a status of "off".
 func TestKB7OffWhileTheSupervisorIsOff(t *testing.T) {
 	s, _, _ := kb7Service(t, writeFolder(t))
 	s.SetState(running)
@@ -193,13 +172,8 @@ func TestKB7OffWhileTheSupervisorIsOff(t *testing.T) {
 	}
 }
 
-// backupName is the name of a backup a save made, which holds the time.
 var backupName = regexp.MustCompile(`backup/changed/[^"]*-\d{8}-\d{6}[^"]*\.toml`)
 
-// plain is v as plain JSON values, with dir written as $DIR, a backup's
-// name without its time, and the list of modules left out: it says which
-// are on, and nothing else differs between a KB7 switched off and one that
-// was never there.
 func plain(t *testing.T, dir string, v any) any {
 	t.Helper()
 	b, err := json.Marshal(v)
@@ -221,8 +195,6 @@ func plain(t *testing.T, dir string, v any) any {
 	return out
 }
 
-// kb7Steps are the calls of the KB7 and those that could reach it, with
-// their answers or errors.
 func kb7Steps(t *testing.T, s *Service, dir string) []goldenStep {
 	t.Helper()
 	var steps []goldenStep
@@ -263,7 +235,6 @@ func kb7Steps(t *testing.T, s *Service, dir string) []goldenStep {
 	do("placeButton", `{"mode":"copy","device":"displaypad","profile":"desktop","page":1,"position":0,"source":[`+button+`],"to":{"device":"kb7","profile":0}}`)
 	do("saveDeviceProfiles", `{"sides":[{"device":"kb7","profile":0,"version":"","buttons":[]}]}`)
 	do("saveDeviceProfiles", `{"sides":[{"device":"displaypad","profile":"desktop","version":"","buttons":[]},{"device":"kb7","profile":0,"version":"","buttons":[]}]}`)
-	// What stays: the game profiles, the previews, the DisplayPad.
 	do("gameProfile", `{"id":"desktop"}`)
 	do("gameProfile", `{"id":"profiles/sc.toml"}`)
 	do("gameProfile", `{"id":""}`)
@@ -280,7 +251,6 @@ func kb7Steps(t *testing.T, s *Service, dir string) []goldenStep {
 	return steps
 }
 
-// folderFiles are the files of dir with their contents, by path.
 func folderFiles(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
@@ -302,14 +272,7 @@ func folderFiles(t *testing.T, dir string) map[string]string {
 	return out
 }
 
-// TestKB7ModuleOffIsNoKB7: with its module off, the window gets what it
-// gets from a Commander that never had a KB7, whatever the supervisor and
-// the folder still hold of it: the same state, the same answers of every
-// call, no upload asked, nothing handed to the supervisor, and the KB7's
-// files as they were.
 func TestKB7ModuleOffIsNoKB7(t *testing.T) {
-	// Never had a KB7: its module is on, Commander looks for it, the folder
-	// has the game profiles alone.
 	bare := gamesOnly(t)
 	never, _, neverAsked := kb7Service(t, bare)
 	never.SetState(waiting)
@@ -317,9 +280,6 @@ func TestKB7ModuleOffIsNoKB7(t *testing.T) {
 	wantState := plain(t, bare, never.state(waiting))
 	wantSteps := kb7Steps(t, never, bare)
 
-	// What the supervisor may still say of a KB7 that is switched off. It
-	// reports Off itself; the others are states it could have been in when
-	// the switch was saved, and none of them may show.
 	states := map[string]supervisor.State{
 		"off":      {Phase: supervisor.Off, Run: run.Status{Profile: -1}, Rest: true, RestKind: defaults.RestDefaults, Changed: true, ChangedBy: defaults.ChangedFound},
 		"running":  {Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: "SC", Game: "Other", ScreenOff: 5, ScreenFailed: run.ScreenReadFailed}},
@@ -341,7 +301,6 @@ func TestKB7ModuleOffIsNoKB7(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(dir, access.LedgerName), []byte("{}"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			// On, this folder and this state show the KB7 in full.
 			on, _, _ := kb7Service(t, dir)
 			on.SetState(running)
 			if m := call(t, on, "state", ""); kb7EntryOf(m) == nil || len(m["profiles"].([]any)) != 1 {
@@ -350,7 +309,7 @@ func TestKB7ModuleOffIsNoKB7(t *testing.T) {
 
 			kb7Before := folderFiles(t, dir)
 			off, _, asked := kb7Service(t, dir, "kb7")
-			off.SetState(running) // seen in this process, before it was switched off
+			off.SetState(running)
 			off.SetState(st)
 			off.SetPad(displaypad.Status{Connected: true, Game: "Star Citizen"})
 			if got := plain(t, dir, off.state(st)); !reflect.DeepEqual(got, wantState) {
@@ -370,8 +329,6 @@ func TestKB7ModuleOffIsNoKB7(t *testing.T) {
 			if got := asked.f.asked; got != (requests{}) {
 				t.Errorf("requests for the default settings handed over with the KB7 off: %+v", got)
 			}
-			// The KB7's own files are as they were; the game profile saved
-			// is the one file that changed.
 			after := folderFiles(t, dir)
 			for rel, body := range kb7Before {
 				if rel == "profiles/sc.toml" {
@@ -382,8 +339,6 @@ func TestKB7ModuleOffIsNoKB7(t *testing.T) {
 				}
 			}
 			for rel := range after {
-				// A game profile deleted with its files kept: its game
-				// file alone goes to backup/deleted/, its KB7 file stays.
 				keptGame := strings.HasPrefix(rel, "backup/deleted/") && strings.Contains(rel, "/profiles/") && !strings.Contains(rel, "/devices/")
 				if _, ok := kb7Before[rel]; !ok && !strings.HasPrefix(rel, "profiles/") && !strings.HasPrefix(rel, "backup/changed/profiles-") && !keptGame {
 					t.Errorf("%s was written while the KB7 is off", rel)
@@ -398,7 +353,6 @@ func TestKB7ModuleOffIsNoKB7(t *testing.T) {
 		t.Errorf("requests for the default settings handed over for a KB7 that was never there: %+v", got)
 	}
 
-	// What that state is: nothing of the KB7, the game profiles in full.
 	m := wantState.(map[string]any)
 	kb := m["keyboard"].(map[string]any)
 	if m["phase"] != "" || m["status"] != "" || m["error"] != "" || m["errorFrom"] != "" || m["failed"] != false || m["progress"] != nil {
@@ -419,7 +373,6 @@ func TestKB7ModuleOffIsNoKB7(t *testing.T) {
 	if m["kb7"].(map[string]any)["screenOffAfter"] != float64(0) {
 		t.Errorf("kb7: %v", m["kb7"])
 	}
-	// The saves that stay kept the KB7 profile the window sent back.
 	for _, st := range wantSteps {
 		if st.Name == "gameProfile" && st.Args == `{"id":"profiles/sc.toml"}` && st.Error == "" {
 			a := st.Answer.(map[string]any)
@@ -435,8 +388,6 @@ func TestKB7ModuleOffIsNoKB7(t *testing.T) {
 	}
 }
 
-// TestKB7CallsReachTheKB7WhenListed: the same calls work with the KB7 on
-// and known, so the comparison above is of refusals that the gate makes.
 func TestKB7CallsReachTheKB7WhenListed(t *testing.T) {
 	dir := writeFolder(t)
 	s, _, asked := kb7Service(t, dir)
@@ -454,9 +405,6 @@ func TestKB7CallsReachTheKB7WhenListed(t *testing.T) {
 	}
 }
 
-// TestNoUploadWhileTheKB7IsNotListed: a save of a game profile that would
-// ask for an upload asks for a reload instead, so the other devices and a
-// loop that looks for the keyboard read the game profiles again.
 func TestNoUploadWhileTheKB7IsNotListed(t *testing.T) {
 	save := func(s *Service, dir string) {
 		t.Helper()
@@ -468,8 +416,6 @@ func TestNoUploadWhileTheKB7IsNotListed(t *testing.T) {
 			t.Fatalf("save: %v", m)
 		}
 	}
-	// A game profile that names a KB7 profile without a KB7 file: listed,
-	// the file is made and uploaded; not listed, no file of the KB7 is made.
 	layouts := func(dir string) int {
 		t.Helper()
 		got, err := filepath.Glob(filepath.Join(dir, "*.toml"))
@@ -501,7 +447,6 @@ func TestNoUploadWhileTheKB7IsNotListed(t *testing.T) {
 		t.Fatalf("the game profile does not keep the KB7 profile it was saved with: %v", got)
 	}
 
-	// Never seen: saving game profiles, Desktop among them, makes no KB7.
 	dir = gamesOnly(t)
 	never, _, asked := kb7Service(t, dir)
 	never.SetState(waiting)
@@ -519,7 +464,6 @@ func TestNoUploadWhileTheKB7IsNotListed(t *testing.T) {
 		t.Fatal("saving game profiles listed a KB7 that was never there")
 	}
 
-	// In a batch of saves too.
 	dir = writeFolder(t)
 	off, _, asked = kb7Service(t, dir, "kb7")
 	call(t, off, "saveBegin", "")
@@ -530,9 +474,6 @@ func TestNoUploadWhileTheKB7IsNotListed(t *testing.T) {
 	}
 }
 
-// TestSwitchingOffTheKB7IsRefusedWhileSaving: while Commander saves to the
-// keyboard or works on its default settings, the switch is refused before
-// anything is saved, with the approved text.
 func TestSwitchingOffTheKB7IsRefusedWhileSaving(t *testing.T) {
 	const text = "Could not switch off the KB7. Commander is saving to it. Nothing has been changed."
 	if got := kb7BusyText(kb7ProductName); got != text {
@@ -562,7 +503,6 @@ func TestSwitchingOffTheKB7IsRefusedWhileSaving(t *testing.T) {
 		if mods := m["modules"].([]any); mods[0].(map[string]any)["id"] != "kb7" || mods[0].(map[string]any)["on"] != true {
 			t.Fatalf("%s: modules %v", name, mods)
 		}
-		// Another device is switched as always.
 		if m := call(t, s, "setDevice", `{"id":"displaypad","on":false}`); m["ok"] != true {
 			t.Fatalf("%s: the DisplayPad's switch: %v", name, m)
 		}
@@ -571,7 +511,6 @@ func TestSwitchingOffTheKB7IsRefusedWhileSaving(t *testing.T) {
 		}
 		saved = 0
 	}
-	// Not saving: switched off, and on again also while it saves.
 	s.SetState(running)
 	if m := call(t, s, "setDevice", `{"id":"kb7","on":false}`); m["ok"] != true || reg.On("kb7") {
 		t.Fatalf("off while not saving: %v", m)
@@ -582,8 +521,6 @@ func TestSwitchingOffTheKB7IsRefusedWhileSaving(t *testing.T) {
 	}
 }
 
-// TestTheKB7IsTheFirstModule: its switch is the first in Settings, with
-// the approved label and line.
 func TestTheKB7IsTheFirstModule(t *testing.T) {
 	s, _, _ := kb7Service(t, writeFolder(t), "kb7")
 	mods := asJSON(t, s.state(running)).(map[string]any)["modules"].([]any)
@@ -603,9 +540,6 @@ func TestTheKB7IsTheFirstModule(t *testing.T) {
 	}
 }
 
-// TestFollowDevicesFollowTheKB7: "Follow the profile of" offers the KB7
-// only while it is listed. Off or never seen it offers nothing, shows None
-// and keeps what is saved.
 func TestFollowDevicesFollowTheKB7(t *testing.T) {
 	saved := ""
 	follow := func(s *Service) (string, []any) {
@@ -648,9 +582,6 @@ func TestFollowDevicesFollowTheKB7(t *testing.T) {
 	}
 }
 
-// TestRenamedKB7: the name the user gave the KB7 is its name in the
-// sidebar's entry, with renamed, in "Follow the profile of" and in the rows
-// of "What each device does"; without a name the product's, and no renamed.
 func TestRenamedKB7(t *testing.T) {
 	s, reg, _ := kb7Service(t, writeFolder(t))
 	s.SetState(running)
@@ -672,8 +603,6 @@ func TestRenamedKB7(t *testing.T) {
 	}
 }
 
-// TestActiveGameComesFromTheFirstDeviceThatFollows: the KB7 first, then the
-// DisplayPad; none while no device follows the game profiles.
 func TestActiveGameComesFromTheFirstDeviceThatFollows(t *testing.T) {
 	if !reflect.DeepEqual(followOrder, []string{"kb7", "displaypad"}) {
 		t.Fatalf("the order is %v", followOrder)
@@ -684,17 +613,14 @@ func TestActiveGameComesFromTheFirstDeviceThatFollows(t *testing.T) {
 	}
 	kb7Game := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2, Game: "Star Citizen"}}
 
-	// Both follow: the KB7 is asked.
 	s, _, _ := kb7Service(t, writeFolder(t))
 	s.SetPad(displaypad.Status{Connected: true, Game: "Elite"})
 	if got := active(s, kb7Game); !reflect.DeepEqual(got, map[string]any{"device": "kb7", "name": "Star Citizen"}) {
 		t.Errorf("both: %v", got)
 	}
-	// The KB7 on Desktop still answers before the DisplayPad.
 	if got := active(s, running); !reflect.DeepEqual(got, map[string]any{"device": "kb7", "name": ""}) {
 		t.Errorf("the KB7 on Desktop: %v", got)
 	}
-	// The KB7 unplugged, at rest or failed: the DisplayPad is asked.
 	for name, st := range map[string]supervisor.State{
 		"unplugged": waiting,
 		"at rest":   {Phase: supervisor.Resting, Run: run.Status{Profile: -1}, Rest: true},
@@ -704,32 +630,42 @@ func TestActiveGameComesFromTheFirstDeviceThatFollows(t *testing.T) {
 			t.Errorf("%s: %v", name, got)
 		}
 	}
-	// The DisplayPad on Desktop.
 	s.SetPad(displaypad.Status{Connected: true})
 	if got := active(s, waiting); !reflect.DeepEqual(got, map[string]any{"device": "displaypad", "name": ""}) {
 		t.Errorf("the DisplayPad on Desktop: %v", got)
 	}
-	// Neither follows.
 	s.SetPad(displaypad.Status{BaseCamp: true, Game: "Elite"})
 	if got := active(s, waiting); got != nil {
 		t.Errorf("no device follows: %v", got)
 	}
 
-	// The KB7 off: the DisplayPad, whatever the supervisor still says.
 	s, _, _ = kb7Service(t, writeFolder(t), "kb7")
 	s.SetPad(displaypad.Status{Connected: true, Game: "Elite"})
 	if got := active(s, kb7Game); !reflect.DeepEqual(got, map[string]any{"device": "displaypad", "name": "Elite"}) {
 		t.Errorf("the KB7 off: %v", got)
 	}
-	// The DisplayPad off too: none, also with what its loop reported last.
 	s, _, _ = kb7Service(t, writeFolder(t), "kb7", "displaypad")
 	s.SetPad(displaypad.Status{Connected: true, Game: "Elite"})
 	if got := active(s, kb7Game); got != nil {
 		t.Errorf("both off: %v", got)
 	}
-	// A Commander without modules, as before: the KB7.
 	plainService := newService(t, (&fake{}).deps(writeFolder(t)))
 	if got := active(plainService, kb7Game); !reflect.DeepEqual(got, map[string]any{"device": "kb7", "name": "Star Citizen"}) {
 		t.Errorf("without modules: %v", got)
+	}
+}
+
+func TestAnUploadIsAReloadWhileTheKB7IsOff(t *testing.T) {
+	dir := writeFolder(t)
+	on, _, asked := kb7Service(t, dir)
+	on.SetState(running)
+	on.changed(store.Apply)
+	if asked.apply.Load() != 1 || asked.reload.Load() != 0 {
+		t.Errorf("listed: %d uploads and %d reloads, want 1 and 0", asked.apply.Load(), asked.reload.Load())
+	}
+	off, _, asked := kb7Service(t, dir, "kb7")
+	off.changed(store.Apply)
+	if asked.apply.Load() != 0 || asked.reload.Load() != 1 {
+		t.Errorf("off: %d uploads and %d reloads, want 0 and 1", asked.apply.Load(), asked.reload.Load())
 	}
 }

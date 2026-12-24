@@ -9,18 +9,11 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
 )
 
-// BatteryDevice is a wireless device with a battery, as the setting
-// "Battery in the notification area" offers it.
 type BatteryDevice struct {
-	ID   string `json:"id"`   // "g703"
-	Name string `json:"name"` // "G703", or the name the user gave it
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
-// batteryDevices are the devices the setting offers besides Off: those
-// Commander supplies (the ones whose battery was read, and the one chosen)
-// and the G703 once the window knows it. Each has its name as the sidebar
-// shows it: the one the user gave, else the name it came with, which is the
-// product's. Never nil.
 func (s *Service) batteryDevices() []BatteryDevice {
 	out := []BatteryDevice{}
 	if s.d.BatteryDevices != nil {
@@ -40,8 +33,6 @@ func (s *Service) batteryDevices() []BatteryDevice {
 	return out
 }
 
-// batterySetting reads the setting and what it offers. The device chosen
-// is "" for Off, and also when the setting is not available.
 func (s *Service) batterySetting() (chosen string, devices []BatteryDevice, err error) {
 	devices = []BatteryDevice{}
 	if s.d.BatteryTray == nil {
@@ -53,15 +44,11 @@ func (s *Service) batterySetting() (chosen string, devices []BatteryDevice, err 
 	}
 	devices = s.batteryDevices()
 	if !slices.ContainsFunc(devices, func(d BatteryDevice) bool { return d.ID == chosen }) {
-		// The device chosen is not offered, as while its module is switched
-		// off: that counts as Off. What is saved is kept.
 		chosen = ""
 	}
 	return chosen, devices, nil
 }
 
-// checkBatteryTray says whether id may be saved: "" (Off) or one of the
-// devices offered. Without the setting, Off is all there is.
 func (s *Service) checkBatteryTray(id string) error {
 	if id == "" {
 		return nil
@@ -72,7 +59,6 @@ func (s *Service) checkBatteryTray(id string) error {
 	return nil
 }
 
-// saveBatteryTray saves the setting, which checkBatteryTray took.
 func (s *Service) saveBatteryTray(id string) error {
 	if s.d.SetBatteryTray == nil {
 		return nil

@@ -22,13 +22,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/winsvc"
 )
 
-// mouseOpens counts how often the fake G703 of runningModules was opened.
 var mouseOpens atomic.Int32
 
-// runningModules is a registry that runs with the G703's module over the
-// fake mouse fm and the DisplayPad's module without a DisplayPad, as
-// Commander has them; the modules in off are switched off. The G703's
-// owner keeps its files in dir.
 func runningModules(t *testing.T, dir string, fm *hidpp.FakeMouse, off ...string) *module.Registry {
 	t.Helper()
 	reg, err := module.NewRegistry([]module.Module{
@@ -52,8 +47,6 @@ func runningModules(t *testing.T, dir string, fm *hidpp.FakeMouse, off ...string
 	return reg
 }
 
-// mouseModuleService is a Service whose G703 is a device module, on or
-// off.
 func mouseModuleService(t *testing.T, dir string, off bool) (*Service, *module.Registry) {
 	t.Helper()
 	var list []string
@@ -75,10 +68,6 @@ func mouseEntryOf(m map[string]any) map[string]any {
 	return nil
 }
 
-// TestMouseModuleOffIsNoMouse: with its module off, the window gets what it
-// gets from a Commander without a G703, apart from the list of modules: no
-// entry, its calls answered as not available, not in the battery choice.
-// Nothing opens the mouse.
 func TestMouseModuleOffIsNoMouse(t *testing.T) {
 	steps := func(s *Service, dir string) []goldenStep {
 		g := &goldenRun{t: t, s: s, dir: dir}
@@ -94,7 +83,6 @@ func TestMouseModuleOffIsNoMouse(t *testing.T) {
 		return g.steps
 	}
 	dir := writeFolder(t)
-	// The G703 was used here before: its folder is there.
 	if err := os.MkdirAll(filepath.Join(dir, "devices", "g703"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +98,6 @@ func TestMouseModuleOffIsNoMouse(t *testing.T) {
 	if n := mouseOpens.Load() - before; n != 0 {
 		t.Fatalf("the G703 was opened %d times while its module is off", n)
 	}
-	// A Commander without a G703, with the DisplayPad's module as it is.
 	without := (&fake{}).deps(dir)
 	reg, err := module.NewRegistry([]module.Module{padmodule.Module{}}, module.Settings{}, nil)
 	if err != nil {
@@ -122,13 +109,11 @@ func TestMouseModuleOffIsNoMouse(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("off:\n%v\nwithout a G703:\n%v", got, want)
 	}
-	// The battery icon's device is not offered and counts as Off.
 	set := got[6].Answer.(map[string]any)
 	if set["batteryTray"] != "" || len(set["batteryDevices"].([]any)) != 0 || got[7].Error == "" {
 		t.Fatalf("settings %v, saving it: %+v", set, got[7])
 	}
 
-	// Switched on, the same calls reach the mouse and it is offered.
 	on, _ := mouseModuleService(t, dir, false)
 	(&batteryFake{chosen: "g703"}).wire(&on.d)
 	onSteps := steps(on, dir)
@@ -140,9 +125,6 @@ func TestMouseModuleOffIsNoMouse(t *testing.T) {
 	}
 }
 
-// TestMouseModuleEntry: the G703's entry sits between the KB7 and the
-// DisplayPad and carries the sidebar's words for a device module and the
-// name given to it; the state lists its module with its lead line.
 func TestMouseModuleEntry(t *testing.T) {
 	dir := writeFolder(t)
 	if err := os.MkdirAll(filepath.Join(dir, "devices", "g703"), 0o700); err != nil {
@@ -177,16 +159,12 @@ func TestMouseModuleEntry(t *testing.T) {
 	if e := mouseEntryOf(asJSON(t, s.state(running)).(map[string]any)); !reflect.DeepEqual(e, want) {
 		t.Fatalf("entry after a read and a rename %v", e)
 	}
-	// The battery choice shows the name the user gave.
 	(&batteryFake{}).wire(&s.d)
 	if got := devicesOf(t, call(t, s, "settings", "")); !reflect.DeepEqual(got, []BatteryDevice{{ID: "g703", Name: "Desk mouse"}}) {
 		t.Fatalf("battery devices %+v", got)
 	}
 }
 
-// TestSetDeviceMouse: switched off in Settings, the G703 leaves the sidebar
-// and its calls are refused; switched on again it is back, not connected
-// until a check finds it.
 func TestSetDeviceMouse(t *testing.T) {
 	s, reg := mouseModuleService(t, writeFolder(t), false)
 	if m := call(t, s, "mouse", ""); m["found"] != true {
@@ -214,8 +192,6 @@ func TestSetDeviceMouse(t *testing.T) {
 	}
 }
 
-// TestServiceOfAModuleSwitchedOff: the Windows service of a device whose
-// module is off is neither read nor switched.
 func TestServiceOfAModuleSwitchedOff(t *testing.T) {
 	var asked atomic.Int32
 	for _, off := range []bool{true, false} {
@@ -234,8 +210,6 @@ func TestServiceOfAModuleSwitchedOff(t *testing.T) {
 	}
 }
 
-// TestPadServiceOfAModuleSwitchedOff: the DisplayPad's Windows service is
-// neither read nor switched while its module is off, as the G703's.
 func TestPadServiceOfAModuleSwitchedOff(t *testing.T) {
 	for _, off := range []bool{true, false} {
 		var asked atomic.Int32
@@ -261,8 +235,6 @@ func TestPadServiceOfAModuleSwitchedOff(t *testing.T) {
 	}
 }
 
-// TestSettingsFollowDevices: "Follow the profile of" offers the KB7 besides
-// None.
 func TestSettingsFollowDevices(t *testing.T) {
 	s := newService(t, (&fake{}).deps(writeFolder(t)))
 	got := call(t, s, "settings", "")["followDevices"]

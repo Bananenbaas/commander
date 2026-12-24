@@ -20,20 +20,17 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/store"
 )
 
-// pictureSlots is the number of different pictures the KB7 holds.
 const pictureSlots = 15
 
-// stepJSON is one step of a button as the window sees it: exactly one of
-// keys, waitMs, run, open, plugin or game is set.
 type stepJSON struct {
 	Keys   []string `json:"keys"`
 	WaitMs *int64   `json:"waitMs"`
 	Run    *string  `json:"run"`
 	Args   []string `json:"args"`
 	Open   *string  `json:"open"`
-	Plugin *string  `json:"plugin"` // with Action: a Plugin action step
+	Plugin *string  `json:"plugin"`
 	Action string   `json:"action"`
-	Game   *string  `json:"game"` // a Switch game profile step: the game profile's name
+	Game   *string  `json:"game"`
 }
 
 func (s stepJSON) MarshalJSON() ([]byte, error) {
@@ -58,20 +55,18 @@ func (s stepJSON) MarshalJSON() ([]byte, error) {
 	return []byte("{}"), nil
 }
 
-// buttonJSON is one button as the window sees it.
 type buttonJSON struct {
-	Page      int      `json:"page"`
-	Position  int      `json:"position"`
-	Title     string   `json:"title"`
-	TitleX    *float64 `json:"titleX"` // null with titleY: the default place
-	TitleY    *float64 `json:"titleY"`
-	TitleSize string   `json:"titleSize"`
-	Font      string   `json:"font"`
-	Label     string   `json:"label"`
-	Color     string   `json:"color"`
-	Symbol    string   `json:"symbol"`
-	Picture   string   `json:"picture"`
-	// The part of the own picture that shows: null for Fit and the center.
+	Page        int        `json:"page"`
+	Position    int        `json:"position"`
+	Title       string     `json:"title"`
+	TitleX      *float64   `json:"titleX"`
+	TitleY      *float64   `json:"titleY"`
+	TitleSize   string     `json:"titleSize"`
+	Font        string     `json:"font"`
+	Label       string     `json:"label"`
+	Color       string     `json:"color"`
+	Symbol      string     `json:"symbol"`
+	Picture     string     `json:"picture"`
 	PictureZoom *float64   `json:"pictureZoom"`
 	PictureX    *float64   `json:"pictureX"`
 	PictureY    *float64   `json:"pictureY"`
@@ -79,13 +74,11 @@ type buttonJSON struct {
 	Hold        bool       `json:"hold"`
 	ConfirmMs   int64      `json:"confirmMs"`
 	State       string     `json:"state"`
-	// The plugin value shown in place of the title; plugin "": the title.
-	Plugin      string `json:"plugin"`
-	PluginValue string `json:"pluginValue"`
-	PluginText  string `json:"pluginText"`
+	Plugin      string     `json:"plugin"`
+	PluginValue string     `json:"pluginValue"`
+	PluginText  string     `json:"pluginText"`
 }
 
-// toStep turns a window step into the step text of a layout file.
 func toStep(s stepJSON) (string, error) {
 	var st action.Step
 	set := 0
@@ -127,9 +120,6 @@ func toStep(s stepJSON) (string, error) {
 	return action.FormatStep(st)
 }
 
-// toFile turns a window button into a button of a layout file. A step that
-// cannot be written is a *layout.FieldError for the field "action" with its
-// index.
 func toFile(b buttonJSON) (layout.FileButton, error) {
 	fb := layout.FileButton{
 		Page: b.Page, Position: b.Position, Title: b.Title,
@@ -154,7 +144,6 @@ func toFile(b buttonJSON) (layout.FileButton, error) {
 	return fb, nil
 }
 
-// fromFile turns a button of a layout file into a window button.
 func fromFile(fb layout.FileButton) (buttonJSON, error) {
 	b := buttonJSON{
 		Page: fb.Page, Position: fb.Position, Title: fb.Title,
@@ -206,7 +195,6 @@ func fromFile(fb layout.FileButton) (buttonJSON, error) {
 	return b, nil
 }
 
-// kb7Slot checks the device and profile of a call.
 func kb7Slot(device string, profile int) (byte, error) {
 	if device != "kb7" {
 		return 0, errors.New("unknown device")
@@ -217,7 +205,6 @@ func kb7Slot(device string, profile int) (byte, error) {
 	return byte(profile), nil
 }
 
-// layoutOf reads the layout file of KB7 profile slot from dir.
 func layoutOf(dir string, slot byte) ([]byte, *layout.File, error) {
 	_, data, err := store.LayoutFile(dir, slot)
 	if err != nil {
@@ -335,12 +322,6 @@ func (s *Service) saveDeviceProfile(args json.RawMessage) (any, error) {
 		}), nil
 }
 
-// saveAnswer turns the outcome of a save into the window's answer and has
-// Commander reload or apply as the save requires. changed is the sentence
-// for a section changed on disk; refused answers the refusals that concern
-// the saved section, or returns nil for an error it does not know. Any other
-// error is logged and answered as it is, with a reload when files were
-// written before it.
 func (s *Service) saveAnswer(call, changed string, res store.Result, err error, refused func(error) map[string]any) map[string]any {
 	if errors.Is(err, store.ErrChanged) {
 		return map[string]any{"ok": false, "changed": true, "error": changed}
@@ -351,7 +332,6 @@ func (s *Service) saveAnswer(call, changed string, res store.Result, err error, 
 		}
 		s.logf("control: %s: %v", call, err)
 		if res.Written {
-			// Some files changed: the running configuration is stale.
 			s.changed(store.Reload)
 		}
 		return map[string]any{"ok": false, "error": s.storeErrorText(err)}
@@ -373,7 +353,6 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("renderButton: bad arguments: %w", err)
 	}
 	if a.Device == devicePad {
-		// The DisplayPad has one page: its buttons are on page 1.
 		a.Button.Page = 1
 	}
 	fb, err := toFile(a.Button)
@@ -390,8 +369,6 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 	}
 	if a.Device == devicePad {
 		if s.d.Plugins != nil {
-			// A plugin value as the DisplayPad shows it now; the KB7
-			// shows none.
 			b = s.d.Plugins.Fill(b)
 		}
 		out, err := s.renderPadButton(b)
@@ -447,8 +424,6 @@ func (s *Service) importPicture(args json.RawMessage) (any, error) {
 	return map[string]string{"path": rel}, nil
 }
 
-// importFont copies a font file the user chose into media/fonts/ of the
-// configuration folder.
 func (s *Service) importFont(args json.RawMessage) (any, error) {
 	var a struct {
 		Path string `json:"path"`
@@ -463,5 +438,4 @@ func (s *Service) importFont(args json.RawMessage) (any, error) {
 	return map[string]string{"path": rel}, nil
 }
 
-// saveButtons is store.SaveButtons; tests replace it.
 var saveButtons = store.SaveButtons

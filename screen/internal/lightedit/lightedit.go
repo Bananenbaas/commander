@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Package lightedit translates between a layout's [light] and [stored_light]
-// tables and the simple view of the window's Lighting tab: a base effect,
-// an optional ripple, optional highlighted keys and any number of key states.
-// A stack that does not fit that view comes with a one-line reason, so the
-// window can open it in the advanced view instead.
 package lightedit
 
 import (
@@ -18,54 +13,46 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/light"
 )
 
-// Simple is the simple view of a lighting stack.
 type Simple struct {
-	Base      string     `json:"base"`      // "static", "wave", "breathing", "off", or "" for none
-	Colors    []string   `json:"colors"`    // static: one; wave: two or more; breathing: one or more; off: none
-	Speed     float64    `json:"speed"`     // wave: cycles per second
-	Period    float64    `json:"period"`    // breathing: seconds per breath
-	Direction string     `json:"direction"` // wave
-	Ripple    *Ripple    `json:"ripple"`    // nil = no ripple
-	Highlight *Highlight `json:"highlight"` // nil = no highlighted keys
+	Base      string     `json:"base"`
+	Colors    []string   `json:"colors"`
+	Speed     float64    `json:"speed"`
+	Period    float64    `json:"period"`
+	Direction string     `json:"direction"`
+	Ripple    *Ripple    `json:"ripple"`
+	Highlight *Highlight `json:"highlight"`
 	States    []State    `json:"states"`
 }
 
-// Ripple is a ripple when a key is pressed.
 type Ripple struct {
-	Colors []string `json:"colors"` // one color is written as color
+	Colors []string `json:"colors"`
 }
 
-// Highlight is a set of keys in one color.
 type Highlight struct {
 	Keys  []string `json:"keys"`
 	Color string   `json:"color"`
 }
 
-// State is a key state: keys that light while a named on/off state is on.
 type State struct {
 	Name   string   `json:"name"`
-	Toggle string   `json:"toggle"` // chord in the action syntax, "" = only a screen button flips it
+	Toggle string   `json:"toggle"`
 	Keys   []string `json:"keys"`
 	Color  string   `json:"color"`
 }
 
-// Stored is what the keyboard shows when Commander is not running.
 type Stored struct {
-	Mode       string `json:"mode"`       // "still" or "color"
-	Color      string `json:"color"`      // mode color
-	Brightness *int   `json:"brightness"` // nil = keep the keyboard's
+	Mode       string `json:"mode"`
+	Color      string `json:"color"`
+	Brightness *int   `json:"brightness"`
 }
 
-// The slider for a breath's length goes from slow to fast over this range,
-// in seconds.
 const (
 	minPeriod = 1.0
 	maxPeriod = 10.0
 )
 
-const off = "#000000" // Off is a static layer in black
+const off = "#000000"
 
-// Places in the simple view's pattern, bottom first.
 const (
 	placeBase = iota
 	placeRipple
@@ -78,25 +65,21 @@ var place = map[string]int{
 	"ripple": placeRipple, "fixed": placeHighlight, "state": placeState,
 }
 
-// placeName names a place in a sentence about the order of the layers.
 var placeName = map[int]string{
 	placeBase: "the base effect", placeRipple: "the ripple",
 	placeHighlight: "the highlighted keys", placeState: "a status light",
 }
 
-// twice names two layers in one place.
 var twice = map[int]string{
 	placeBase: "two base effects", placeRipple: "two ripples",
 	placeHighlight: "two sets of highlighted keys",
 }
 
-// noun names an effect in a sentence.
 var noun = map[string]string{
 	"static": "one color", "wave": "wave", "breathing": "breathing",
 	"ripple": "ripple", "fixed": "highlighted keys", "state": "status light",
 }
 
-// controls lists, per effect, the settings the simple view has a control for.
 var controls = map[string]map[string]bool{
 	"static":    {"color": true},
 	"wave":      {"colors": true, "speed": true, "direction": true},
@@ -106,7 +89,6 @@ var controls = map[string]map[string]bool{
 	"state":     {"name": true, "toggle": true, "color": true},
 }
 
-// words are plain words for settings; "effect.setting" wins over "setting".
 var words = map[string]string{
 	"color": "color", "colors": "colors", "period": "speed",
 	"low": "lowest brightness", "mode": "color mode", "width": "ring width",
@@ -115,7 +97,6 @@ var words = map[string]string{
 	"toggle": "key",
 }
 
-// specs holds the lighting engine's effects by name.
 var specs = func() map[string]light.Spec {
 	m := map[string]light.Spec{}
 	for _, s := range light.Specs() {
@@ -124,11 +105,6 @@ var specs = func() map[string]light.Spec {
 	return m
 }()
 
-// FromFile returns the simple view of l, or ok false and a one-line reason
-// in gamer words (e.g. "This lighting has two base effects, so it opens in
-// Advanced.", "The wave's length is changed, which the simple view has no
-// control for."). A nil l is a Simple with Base "" and ok true. Colors come
-// out upper case; settings left out of the file come out at their default.
 func FromFile(l *layout.FileLight) (s Simple, ok bool, reason string) {
 	s = Simple{Colors: []string{}, States: []State{}}
 	if l == nil {
@@ -138,7 +114,6 @@ func FromFile(l *layout.FileLight) (s Simple, ok bool, reason string) {
 		return Simple{}, false, "The frame rate is changed, which the simple view has no control for."
 	}
 	if len(l.Layers) == 0 {
-		// The simple view would save this as no lighting at all.
 		return Simple{}, false, "This lighting has no layers, so it opens in Advanced."
 	}
 	last := -1
@@ -150,8 +125,6 @@ func FromFile(l *layout.FileLight) (s Simple, ok bool, reason string) {
 	return s, true, ""
 }
 
-// readLayer adds one layer to s; last is the place of the layer below. It
-// returns why the layer does not fit, or "".
 func readLayer(s *Simple, m map[string]any, last *int) string {
 	if v, given := m["enabled"]; given {
 		on, isBool := v.(bool)
@@ -283,8 +256,6 @@ func readLayer(s *Simple, m map[string]any, last *int) string {
 	return ""
 }
 
-// checkOthers makes sure every setting of the layer that the simple view has
-// no control for is absent or at its default.
 func checkOthers(e string, m map[string]any) string {
 	names := make([]string, 0, len(m))
 	for k := range m {
@@ -311,12 +282,6 @@ func checkOthers(e string, m map[string]any) string {
 	return ""
 }
 
-// ToFile builds the [light] table for s, bottom first in the pattern order;
-// settings at their default are left out, and so are a zero Speed or Period
-// and an empty Direction. Colors are written upper case. A Base other than
-// the four named ones writes no base layer, as "" does, and the ripple,
-// highlighted keys and key states are written all the same. A Simple with
-// nothing in it returns nil (no [light]).
 func ToFile(s Simple) *layout.FileLight {
 	var layers []map[string]any
 	switch s.Base {
@@ -380,7 +345,6 @@ func ToFile(s Simple) *layout.FileLight {
 	return &layout.FileLight{Layers: layers}
 }
 
-// dropDefaults removes the settings of a layer that equal their default.
 func dropDefaults(m map[string]any) map[string]any {
 	e := m["effect"].(string)
 	for k, v := range m {
@@ -391,8 +355,6 @@ func dropDefaults(m map[string]any) map[string]any {
 	return m
 }
 
-// StoredFromFile returns the view of a [stored_light] table; nil is a still
-// of the lighting at the keyboard's brightness.
 func StoredFromFile(st *layout.FileStored) Stored {
 	s := Stored{Mode: "still"}
 	if st == nil {
@@ -408,8 +370,6 @@ func StoredFromFile(st *layout.FileStored) Stored {
 	return s
 }
 
-// StoredToFile builds the [stored_light] table for s: nil when the mode is
-// still and no brightness is given.
 func StoredToFile(s Stored) *layout.FileStored {
 	st := &layout.FileStored{}
 	if s.Mode == "color" {
@@ -425,7 +385,6 @@ func StoredToFile(s Stored) *layout.FileStored {
 	return st
 }
 
-// settingOf finds a setting of an effect.
 func settingOf(e, name string) (light.Setting, bool) {
 	for _, st := range specs[e].Settings {
 		if st.Name == name {
@@ -435,8 +394,6 @@ func settingOf(e, name string) (light.Setting, bool) {
 	return light.Setting{}, false
 }
 
-// setting returns the layer's value of a setting, or its default when the
-// layer leaves it out.
 func setting(m map[string]any, e, name string) any {
 	if v, given := m[name]; given {
 		return v
@@ -445,8 +402,6 @@ func setting(m map[string]any, e, name string) any {
 	return st.Default
 }
 
-// equalsDefault reports whether v is the setting's default in configuration
-// form: numbers by value, durations by length, the rest regardless of case.
 func equalsDefault(st light.Setting, v any) bool {
 	switch st.Kind {
 	case light.KindNumber:
@@ -499,7 +454,6 @@ func durationOf(v any) (time.Duration, bool) {
 	return d, err == nil && d >= 0
 }
 
-// choiceOf returns a choice as the effect's Spec spells it.
 func choiceOf(e, name string, v any) (string, bool) {
 	s, ok := v.(string)
 	if !ok {
@@ -514,7 +468,6 @@ func choiceOf(e, name string, v any) (string, bool) {
 	return "", false
 }
 
-// colorOf returns a "#RRGGBB" color upper case.
 func colorOf(v any) (string, bool) {
 	s, ok := v.(string)
 	if !ok || len(s) != 7 || s[0] != '#' {
@@ -526,7 +479,6 @@ func colorOf(v any) (string, bool) {
 	return strings.ToUpper(s), true
 }
 
-// colorsOf returns a non-empty list of colors upper case.
 func colorsOf(v any) ([]string, bool) {
 	items, ok := stringList(v)
 	if !ok || len(items) == 0 {
@@ -543,8 +495,6 @@ func colorsOf(v any) ([]string, bool) {
 	return out, true
 }
 
-// stringList reads a list of strings as decoded from TOML ([]any) or built
-// in Go ([]string); nil is an empty list.
 func stringList(v any) ([]string, bool) {
 	switch l := v.(type) {
 	case nil:

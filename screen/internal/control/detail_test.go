@@ -12,10 +12,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 )
 
-// TestDetailedSaveLines: at Detailed a save says what it was asked to
-// change, by field, and how it ended; values that could be private (names,
-// pictures, programs, raw bytes) are told by their field name only. At
-// Normal nothing is written.
 func TestDetailedSaveLines(t *testing.T) {
 	var lines []string
 	appdata.SetDetailLog(func(f string, a ...any) { lines = append(lines, fmt.Sprintf(f, a...)) })
@@ -38,7 +34,7 @@ func TestDetailedSaveLines(t *testing.T) {
 	detailAnswered("saveMouse", map[string]any{"ok": false, "changed": true}, nil)
 	detailAsked("saveGameProfile", game)
 	detailAnswered("saveGameProfile", map[string]any{"ok": false, "errors": []int{1}}, nil)
-	detailAsked("deviceProfile", args) // reads are not told
+	detailAsked("deviceProfile", args)
 	want := []string{
 		`window: saveDeviceProfile asked: buttons (2), device "kb7", profile 2, version`,
 		`window: saveDeviceProfile: saved; the change is buttons, 1 backup(s) made`,
@@ -59,9 +55,6 @@ func TestDetailedSaveLines(t *testing.T) {
 	}
 }
 
-// TestPanickedCallIsNotLoggedAsOk: a call that panics is logged as that at
-// every level, never as one that took some time and was ok, and the panic
-// goes on.
 func TestPanickedCallIsNotLoggedAsOk(t *testing.T) {
 	var normal, detailed []string
 	d := (&fake{}).deps(writeFolder(t))
@@ -90,8 +83,6 @@ func TestPanickedCallIsNotLoggedAsOk(t *testing.T) {
 	}
 }
 
-// TestCallsAreLogged: a call that fails writes its whole error at Normal;
-// at Detailed every call writes its name, how long it took and its result.
 func TestCallsAreLogged(t *testing.T) {
 	var normal, detailed []string
 	d := (&fake{}).deps(writeFolder(t))

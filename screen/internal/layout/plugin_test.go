@@ -11,9 +11,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/action"
 )
 
-// TestPluginValueRoundTrip: a DisplayPad button that shows a plugin value
-// is written, read back and loaded; without a text it shows the value
-// alone, and it needs no step.
 func TestPluginValueRoundTrip(t *testing.T) {
 	f := &PadFile{Buttons: []PadButton{
 		{Position: 0, Plugin: "star-citizen", PluginValue: "shields", PluginText: "{value} %"},
@@ -60,10 +57,6 @@ func TestPluginValueRoundTrip(t *testing.T) {
 	}
 }
 
-// TestKB7RefusesPluginValues: the KB7 shows no plugin values (decided on
-// 2026-12-02), so a KB7 button with any of the three fields is
-// refused with a plugin field error, by Load as by CheckButton; a Plugin
-// action step stays.
 func TestKB7RefusesPluginValues(t *testing.T) {
 	for _, b := range []FileButton{
 		{Page: 1, Position: 0, Plugin: "sc", PluginValue: "shields"},
@@ -113,8 +106,6 @@ func TestPluginValueRefused(t *testing.T) {
 	}
 }
 
-// TestPadButtonKeepsPluginValue: the DisplayPad's buttons carry the plugin
-// value both ways.
 func TestPadButtonKeepsPluginValue(t *testing.T) {
 	pb := PadButton{Position: 3, Plugin: "sc", PluginValue: "v", PluginText: "Q {value}"}
 	if back := PadButtonOf(pb.File()); !reflect.DeepEqual(back, pb) {
@@ -122,5 +113,25 @@ func TestPadButtonKeepsPluginValue(t *testing.T) {
 	}
 	if err := CheckPadButton(t.TempDir(), pb); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPreviewTakesAnUnfinishedButton(t *testing.T) {
+	b := FileButton{
+		Page: 1, Position: 0, Title: "New",
+		Action: []string{"bogus"}, Mode: "bogus", State: "undeclared", Confirm: "bogus",
+		Plugin: "sc", PluginValue: "shields",
+	}
+	got, err := PreviewButton(t.TempDir(), b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Title != "New" || got.Shows == nil || got.Shows.Value != "shields" {
+		t.Errorf("preview %+v", got)
+	}
+	b.Color = "red"
+	var fe *FieldError
+	if _, err := PreviewButton(t.TempDir(), b); !errors.As(err, &fe) || fe.Field != "color" {
+		t.Errorf("a wrong color: %v, want a color error", err)
 	}
 }

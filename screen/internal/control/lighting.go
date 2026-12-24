@@ -16,11 +16,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/store"
 )
 
-// lightChangedText is the answer when the lighting on disk is not the one
-// the window opened.
 const lightChangedText = "This profile's lighting was changed outside Commander since you opened it."
 
-// kindNames are the setting kinds as the window names them.
 var kindNames = map[light.Kind]string{
 	light.KindColor: "color", light.KindColors: "colors", light.KindNumber: "number",
 	light.KindChoice: "choice", light.KindDuration: "duration", light.KindChord: "chord", light.KindName: "name",
@@ -78,24 +75,19 @@ func lightingInfo() lightingInfoOut {
 	return out
 }
 
-// layerJSON is one lighting layer as the window sees it. Settings are in
-// configuration form, as the file holds them. LEDs is what Keys resolves to;
-// the window sends back the LEDs it picked on the picture.
 type layerJSON struct {
 	Effect   string         `json:"effect"`
-	Enabled  *bool          `json:"enabled"` // nil = on
+	Enabled  *bool          `json:"enabled"`
 	Keys     []string       `json:"keys"`
-	LEDs     []int          `json:"leds"` // nil = not edited
+	LEDs     []int          `json:"leds"`
 	Settings map[string]any `json:"settings"`
 }
 
-// lightJSON is the [light] table as the window sees it.
 type lightJSON struct {
 	FPS    int64       `json:"fps"`
 	Layers []layerJSON `json:"layers"`
 }
 
-// toLightJSON turns a [light] table into the window's form.
 func toLightJSON(l *layout.FileLight) *lightJSON {
 	if l == nil {
 		return nil
@@ -112,7 +104,7 @@ func toLightJSON(l *layout.FileLight) *lightJSON {
 				if b, ok := v.(bool); ok {
 					on = b
 				} else {
-					lj.Settings[k] = v // not valid; the window shows it as it is
+					lj.Settings[k] = v
 				}
 			case "keys":
 				if list, ok := v.([]any); ok {
@@ -134,7 +126,6 @@ func toLightJSON(l *layout.FileLight) *lightJSON {
 	return out
 }
 
-// ledNames maps every LED to the name that picks it alone.
 var ledNames = func() map[int]string {
 	m := map[int]string{}
 	for _, l := range light.LEDs() {
@@ -143,18 +134,12 @@ var ledNames = func() map[int]string {
 	return m
 }()
 
-// lightErrorJSON is an error at a layer (1-based, as the file counts them;
-// 0 for the lighting as a whole) and a setting ("" for the layer as a whole).
 type lightErrorJSON struct {
 	Layer   int    `json:"layer"`
 	Setting string `json:"setting"`
 	Message string `json:"message"`
 }
 
-// fromLightJSON turns the window's [light] into the file's. old is the
-// table in the file: a number the window sends that equals an integer the
-// same layer has there stays an integer. A layer whose LEDs differ from what
-// its keys resolve to is written with one name per LED.
 func fromLightJSON(lj *lightJSON, old *layout.FileLight) (*layout.FileLight, []lightErrorJSON) {
 	if lj == nil {
 		return nil, nil
@@ -170,7 +155,7 @@ func fromLightJSON(lj *lightJSON, old *layout.FileLight) (*layout.FileLight, []l
 		if layer.Enabled != nil && !*layer.Enabled {
 			m["enabled"] = false
 		} else if before["enabled"] == true {
-			m["enabled"] = true // an explicit on stays as written
+			m["enabled"] = true
 		}
 		keys, err := pickedKeys(layer)
 		if err != nil {
@@ -196,9 +181,6 @@ func fromLightJSON(lj *lightJSON, old *layout.FileLight) (*layout.FileLight, []l
 	return out, bad
 }
 
-// pickedKeys returns the keys a layer is written with: its keys when the
-// LEDs picked on the picture are what they resolve to, else one name per
-// picked LED.
 func pickedKeys(layer layerJSON) ([]string, error) {
 	if layer.LEDs == nil {
 		return layer.Keys, nil
@@ -242,15 +224,11 @@ func equalInts(a, b []int) bool {
 	return true
 }
 
-// lightDraft is the lighting part of a call: exactly one of simple and
-// light, where a light of null is no lighting.
 type lightDraft struct {
 	Simple json.RawMessage `json:"simple"`
 	Light  json.RawMessage `json:"light"`
 }
 
-// fileLight turns the draft into a [light] table; old is the file's, for
-// fromLightJSON.
 func (d lightDraft) fileLight(old *layout.FileLight) (*layout.FileLight, []lightErrorJSON, error) {
 	if (d.Simple == nil) == (d.Light == nil) {
 		return nil, nil, errors.New("give either simple or light")
@@ -322,7 +300,7 @@ func (s *Service) saveDeviceLight(args json.RawMessage) (any, error) {
 		Device  string            `json:"device"`
 		Profile int               `json:"profile"`
 		Version string            `json:"version"`
-		Stored  *lightedit.Stored `json:"stored"` // nil = keep [stored_light]
+		Stored  *lightedit.Stored `json:"stored"`
 	}
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("saveDeviceLight: bad arguments: %w", err)
@@ -332,7 +310,6 @@ func (s *Service) saveDeviceLight(args json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("saveDeviceLight: %w", err)
 	}
 	var edit store.Edit
-	// Only [stored_light] given: [light] stays as it is in the file.
 	storedOnly := a.Simple == nil && a.Light == nil && a.Stored != nil
 	if !storedOnly {
 		var old *layout.FileLight
@@ -368,8 +345,6 @@ func (s *Service) saveDeviceLight(args json.RawMessage) (any, error) {
 	}), nil
 }
 
-// frameBytes is one preview frame: R, G, B per LED index, 0 for slots
-// without an LED.
 const frameBytes = light.NumLEDs * 3
 
 func (s *Service) lightFrames(args json.RawMessage) (any, error) {
@@ -393,7 +368,6 @@ func (s *Service) lightFrames(args json.RawMessage) (any, error) {
 		}
 		return map[string]any{"errors": []lightErrorJSON{e}}, nil
 	}
-	// The simple view of the draft as the file would hold it.
 	var simple *lightedit.Simple
 	data, err := (&layout.File{Light: fl}).Encode()
 	if err != nil {
@@ -422,10 +396,7 @@ func (s *Service) lightFrames(args json.RawMessage) (any, error) {
 			frames = append(frames, base64.StdEncoding.EncodeToString(buf.Bytes()))
 		}
 	}
-	// The stack as deviceLight gives it, so the window's advanced view
-	// starts from Commander's own translation of a simple draft.
 	return map[string]any{"frames": frames, "simple": simple, "light": toLightJSON(f.Light)}, nil
 }
 
-// saveProfile is store.SaveProfile; tests replace it.
 var saveProfile = store.SaveProfile

@@ -15,9 +15,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
-// legacyFolder has its layouts in the root: Desktop and Star Citizen with a
-// layout each, Elite on Star Citizen's profile too, a game profile that is
-// not on the KB7, and two layouts that no game profile uses.
 func legacyFolder(t *testing.T, extra map[string]string) string {
 	files := map[string]string{
 		"desk.toml":             "profile = 0\nname = \"Desk\"\n[[button]]\npage = 1\nposition = 0\ntitle = \"Mail\"\naction = [\"A\"]\n",
@@ -39,8 +36,6 @@ func legacyFolder(t *testing.T, extra map[string]string) string {
 	return folder(t, files)
 }
 
-// rewriteNow makes the first save from the window: the buttons of profile
-// slot saved as they are.
 func rewriteNow(t *testing.T, dir string, slot byte) SidesResult {
 	t.Helper()
 	_, data, err := LayoutFile(dir, slot)
@@ -58,7 +53,6 @@ func rewriteNow(t *testing.T, dir string, slot byte) SidesResult {
 	return SidesResult{Result: res}
 }
 
-// gameNamed is the game profile called name in cfg, Desktop included.
 func gameNamed(t *testing.T, cfg *layout.Config, name string) *layout.Game {
 	t.Helper()
 	if cfg.Desktop != nil && cfg.Desktop.Name == name {
@@ -80,7 +74,6 @@ func slotOf(g *layout.Game) int {
 	return int(*g.KB7)
 }
 
-// withoutBackups is a snapshot without backup/changed/.
 func withoutBackups(m map[string]string) map[string]string {
 	out := map[string]string{}
 	for k, v := range m {
@@ -97,7 +90,6 @@ func TestRewriteCases(t *testing.T) {
 	if cfg := mustLoad(t, dir); !cfg.Legacy {
 		t.Fatal("the folder does not load as one with its layouts in the root")
 	}
-	// Loading as the window shows it writes nothing.
 	planned, err := Load(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -120,15 +112,10 @@ func TestRewriteCases(t *testing.T) {
 		slot                 int
 		program              string
 	}{
-		// The layout's name differs: it becomes the short name.
 		{"Desktop", "Desk", "devices/kb7/profiles/desktop.toml", 0, ""},
-		// The same name: no short name.
 		{"Star Citizen", "", "devices/kb7/profiles/sc.toml", 1, "sc.exe"},
-		// A later game profile on the same profile: off the KB7.
 		{"Elite", "", "devices/kb7/profiles/elite.toml", -1, "elite.exe"},
-		// Not on the KB7: stays so, without a KB7 file.
 		{"Off", "", "", -1, "off.exe"},
-		// Layouts that no game profile used: game profiles without a program.
 		{"Spare", "", "devices/kb7/profiles/spare.toml", 3, ""},
 		{"Profile 5", "", "devices/kb7/profiles/profile-5.toml", 4, ""},
 	}
@@ -154,19 +141,15 @@ func TestRewriteCases(t *testing.T) {
 			t.Errorf("%s: profile %+v", c.name, p)
 		}
 	}
-	// The copy holds Star Citizen's buttons, and profile 2, which the folder
-	// did not name, stays out of it.
 	if f := fileOf(t, dir, "devices/kb7/profiles/elite.toml"); len(f.Buttons) != 1 || f.Buttons[0].Title != "Gear" {
 		t.Errorf("copy = %+v", f)
 	}
 	if p := profileOf(cfg, 2); p != nil {
 		t.Errorf("profile 2 = %+v", p)
 	}
-	// The order of the new game profiles follows the others.
 	if g := gameNamed(t, cfg, "Spare"); g.Order != 4 {
 		t.Errorf("Spare order = %d", g.Order)
 	}
-	// The window saw beforehand what the rewrite made.
 	for n := byte(0); n <= 4; n++ {
 		a, b := profileOf(planned, n), profileOf(cfg, n)
 		if a == nil && b == nil && n == 2 {
@@ -177,7 +160,6 @@ func TestRewriteCases(t *testing.T) {
 		}
 	}
 
-	// Each layout of the root is in backup/changed/ with its bytes, and gone.
 	got := map[string]string{}
 	for _, b := range res.Backups {
 		data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(b)))
@@ -205,8 +187,6 @@ func TestRewriteCases(t *testing.T) {
 }
 
 func TestRewriteNoFreeProfile(t *testing.T) {
-	// Every profile has a game profile; Elite shares 1 and goes off the KB7
-	// with its copy kept.
 	dir := legacyFolder(t, map[string]string{
 		"profiles/spare.toml": "name = \"Spare\"\nprogram = \"spare.exe\"\norder = 4\n[devices]\nkb7 = 3\n",
 		"profiles/four.toml":  "name = \"Four\"\nprogram = \"four.exe\"\norder = 5\n[devices]\nkb7 = 4\n",
@@ -233,9 +213,7 @@ func TestRewriteNoFreeProfile(t *testing.T) {
 
 func TestRewriteNamesThatDifferByCase(t *testing.T) {
 	dir := legacyFolder(t, map[string]string{
-		// Differs by case only: the keyboard keeps showing it.
-		"desk.toml": "profile = 0\nname = \"desktop\"\n",
-		// An unused layout called like a game profile, in other letters.
+		"desk.toml":  "profile = 0\nname = \"desktop\"\n",
 		"spare.toml": "profile = 3\nname = \"ELITE\"\n",
 	})
 	rewriteNow(t, dir, 0)
@@ -265,8 +243,6 @@ func TestRewriteTwice(t *testing.T) {
 	}
 }
 
-// A folder already in the new form is left alone: a save writes its own
-// file only.
 func TestRewriteLeavesTheNewFormAlone(t *testing.T) {
 	dir := profileFolder(t, nil)
 	v, err := openView(dir, viewOpts{rewrite: true, pin: true})
@@ -304,9 +280,6 @@ func TestRewriteMigratesFirst(t *testing.T) {
 	}
 }
 
-// Nothing of the old form is lost: loaded before and after, the folder
-// gives the same profiles and game profiles when no profile was shared and
-// each layout has a name.
 func TestRewriteKeepsWhatLoads(t *testing.T) {
 	dir := legacyFolder(t, map[string]string{
 		"profiles/elite.toml": "",
@@ -354,8 +327,6 @@ func TestRewriteKeepsHandWrittenFiles(t *testing.T) {
 	}
 }
 
-// A rewrite that stops at any write leaves a folder that loads, and the
-// next save finishes it with the same result as one that did not stop.
 func TestRewriteInterrupted(t *testing.T) {
 	want := func() map[string]string {
 		dir := legacyFolder(t, nil)
@@ -423,8 +394,6 @@ func TestRewriteInterrupted(t *testing.T) {
 	}
 }
 
-// The configuration folder of a real installation, copied: set
-// COMMANDER_REAL_FOLDER to its path. The original is only read.
 func TestRewriteRealFolderCopy(t *testing.T) {
 	src := os.Getenv("COMMANDER_REAL_FOLDER")
 	if src == "" {
@@ -441,7 +410,6 @@ func TestRewriteRealFolderCopy(t *testing.T) {
 		}
 		data, err := os.ReadFile(p)
 		if err != nil {
-			// Such as the lock of a Commander that runs on it.
 			t.Logf("not copied: %v", err)
 			return nil
 		}

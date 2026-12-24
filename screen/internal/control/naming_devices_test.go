@@ -12,9 +12,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
 )
 
-// The texts about the G703 and the DisplayPad name the device as
-// docs/UI-TEXT.md says: the product's name with "the", a name the user
-// gave bare.
 var (
 	productMouse = module.DeviceName{Name: "G703"}
 	givenMouse   = module.DeviceName{Name: "My mouse", Given: true}
@@ -22,23 +19,18 @@ var (
 	givenPad     = module.DeviceName{Name: "My pad", Given: true}
 )
 
-// TestMouseRefusalNames: every refusal of the mouse calls, with the
-// product's name as before and with a given name.
 func TestMouseRefusalNames(t *testing.T) {
 	for _, c := range []struct {
 		code, product, given string
 	}{
-		// A label.
 		{"notFound", "G703 not connected. Switch it on, or plug in its receiver.",
 			"My mouse not connected. Switch it on, or plug in its receiver."},
-		// Inside a sentence.
 		{"ghub", "G HUB is running and controls the G703. Close G HUB to use the G703 here.",
 			"G HUB is running and controls My mouse. Close G HUB to use My mouse here."},
 		{"unreadable", "Could not read the profile in the G703. Restore the default settings to use it here.",
 			"Could not read the profile in My mouse. Restore the default settings to use it here."},
 		{"noDefaults", "Commander saves the default settings the first time it saves to the G703.",
 			"Commander saves the default settings the first time it saves to My mouse."},
-		// At the start of a sentence.
 		{"changed", "The G703 was changed outside Commander since you opened it. Its current settings are shown.",
 			"My mouse was changed outside Commander since you opened it. Its current settings are shown."},
 		{"value", "Could not save. The G703 can't store this setting.",
@@ -47,10 +39,8 @@ func TestMouseRefusalNames(t *testing.T) {
 			"Could not save. My mouse did not accept the changes. Nothing has been changed."},
 		{"defaultsNotSaved", "Could not save. Commander can't store the G703's default settings. Nothing has been changed.",
 			"Could not save. Commander can't store My mouse's default settings. Nothing has been changed."},
-		// The save reached the mouse: no lead.
 		{"notLoaded", "The changes are saved on the G703, but the G703 isn't using them.",
 			"The changes are saved on My mouse, but My mouse isn't using them."},
-		// Without the device.
 		{"fixed", "Could not save. Left click and Right click can't be changed.",
 			"Could not save. Left click and Right click can't be changed."},
 		{"failed", "Could not save. The reason is in the log.",
@@ -84,9 +74,6 @@ func TestMouseRefusalNames(t *testing.T) {
 	}
 }
 
-// TestSwitchFailedNames: a switch that could not be saved for a cause
-// Commander cannot name, for the G703 and the DisplayPad, by product name
-// and by a given name.
 func TestSwitchFailedNames(t *testing.T) {
 	for _, c := range []struct {
 		n    module.DeviceName
@@ -105,8 +92,6 @@ func TestSwitchFailedNames(t *testing.T) {
 	}
 }
 
-// TestMouseRefusalFollowsARename: the refusal of a save names the G703 as
-// it is named at that moment, without a new Service.
 func TestMouseRefusalFollowsARename(t *testing.T) {
 	s, reg := mouseModuleService(t, writeFolder(t), false)
 	refuse := func() string {
@@ -127,14 +112,12 @@ func TestMouseRefusalFollowsARename(t *testing.T) {
 	if got := refuse(); got != "Could not save. My mouse can't store this setting." {
 		t.Fatalf("after the rename: %q", got)
 	}
-	// A restore's own text too.
 	if got := s.refusal("restoreMouseDefaults", mouse.ErrReadBack, restoreRefusals, nil)["error"]; got != "Could not restore the default settings. My mouse did not accept the changes." {
 		t.Fatalf("restore after the rename: %q", got)
 	}
 	if got := s.refusal("saveMouse", g703.ErrFixed, nil, nil)["error"]; got != "Could not save. Left click and Right click can't be changed." {
 		t.Fatalf("fixed after the rename: %q", got)
 	}
-	// Back to the product's name.
 	if err := reg.Rename("g703", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -143,8 +126,6 @@ func TestMouseRefusalFollowsARename(t *testing.T) {
 	}
 }
 
-// TestPadNotAvailableFollowsARename: the refusal of a call on a DisplayPad
-// whose module is off names it as it is named at that moment.
 func TestPadNotAvailableFollowsARename(t *testing.T) {
 	s, reg, _ := moduleService(t, writeFolder(t), true)
 	refused := func(name, args string) string {
@@ -173,8 +154,6 @@ func TestPadNotAvailableFollowsARename(t *testing.T) {
 	}
 }
 
-// TestSetDeviceNotSavedNamesTheGivenName: a switch that could not be
-// saved names the DisplayPad by the name the user gave it.
 func TestSetDeviceNotSavedNamesTheGivenName(t *testing.T) {
 	reg, err := module.NewRegistry([]module.Module{padmodule.Module{}},
 		module.Settings{Names: map[string]string{"displaypad": "My pad"}},

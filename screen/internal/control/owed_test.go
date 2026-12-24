@@ -10,9 +10,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
-// The state tells the window that a save did not reach the KB7, why, and
-// how many saves asked for failed; at rest nothing is owed. Nothing of it is
-// there while nothing is owed or failed.
 func TestStateCarriesTheOwedSave(t *testing.T) {
 	s := newService(t, (&fake{}).deps(writeFolder(t)))
 	s.SetState(running)
@@ -58,8 +55,6 @@ func TestStateCarriesTheOwedSave(t *testing.T) {
 	}
 }
 
-// Try again hands the tray's Save to the KB7 to Commander: no reload of the
-// other devices, and not available without the function.
 func TestSaveToKB7Call(t *testing.T) {
 	asked := 0
 	d := (&fake{}).deps(writeFolder(t))

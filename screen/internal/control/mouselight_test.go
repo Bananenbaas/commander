@@ -35,7 +35,7 @@ func TestLEDOut(t *testing.T) {
 }
 
 func TestZoneInLED(t *testing.T) {
-	cycle := g703.ParseLED([g703.LEDSize]byte{0x03, 0, 0, 0, 0, 0, 0x01, 0xf4, 0x00}) // 500 ms, intensity 0
+	cycle := g703.ParseLED([g703.LEDSize]byte{0x03, 0, 0, 0, 0, 0, 0x01, 0xf4, 0x00})
 	for name, c := range map[string]struct {
 		z    zoneIn
 		want g703.LED
@@ -54,7 +54,6 @@ func TestZoneInLED(t *testing.T) {
 			t.Errorf("%s: %+v, %v; want %+v", name, got, err, c.want)
 		}
 	}
-	// Unchanged: the entry as read, intensity 0 included.
 	got, err := zoneIn{"cycle", "#123456", 500, 100}.led(cycle)
 	if b, _ := got.Bytes(); err != nil || b[8] != 0 {
 		t.Errorf("unchanged: % x, %v", b, err)
@@ -67,12 +66,12 @@ func TestZoneInLED(t *testing.T) {
 		"other over a cycle":     {Effect: "other"},
 		"brightness 0":           {"color", "#FF0000", 0, 0},
 		"brightness 101":         {"cycle", "", 8000, 101},
-		"a bad color":           {"color", "red", 0, 50},
+		"a bad color":            {"color", "red", 0, 50},
 		"a cycle of 1.5 s":       {"cycle", "", 1500, 100},
 		"a cycle of 21 s":        {"cycle", "", 21000, 100},
 		"a cycle of 0 s":         {"cycle", "", 0, 100},
 		"an effect not known":    {"wave", "", 8000, 100},
-		"a color without one":   {"color", "", 0, 100},
+		"a color without one":    {"color", "", 0, 100},
 		"a breathing of 11 s":    {"breathing", "#FF0000", 11000, 100},
 		"a breathing of 1.5 s":   {"breathing", "#FF0000", 1500, 100},
 		"a breathing of 0 s":     {"breathing", "#FF0000", 0, 100},
@@ -86,11 +85,8 @@ func TestZoneInLED(t *testing.T) {
 	}
 }
 
-// A breathing the window leaves as it is keeps its bytes, its waveform
-// included; a changed one has waveform 00. A breathing's speed held is
-// kept, also outside 1 to 10 seconds.
 func TestZoneInBreathing(t *testing.T) {
-	raw := [g703.LEDSize]byte{0x0a, 0xff, 0x00, 0x00, 0x01, 0xf4, 0x02, 0x50, 0x00, 0x00, 0x00} // red, 500 ms, waveform 02, 80
+	raw := [g703.LEDSize]byte{0x0a, 0xff, 0x00, 0x00, 0x01, 0xf4, 0x02, 0x50, 0x00, 0x00, 0x00}
 	held := g703.ParseLED(raw)
 	z := zoneIn(ledOut(held))
 	got, err := z.led(held)
@@ -112,7 +108,6 @@ func TestZoneInBreathing(t *testing.T) {
 	}
 }
 
-// lightingZones sets the lighting of a profile of the window.
 func lightingZones(p map[string]any, logo, wheel map[string]any) {
 	p["lighting"] = []any{logo, wheel}
 }
@@ -134,9 +129,6 @@ func TestSaveMouseLighting(t *testing.T) {
 			t.Errorf("byte %d changed", i)
 		}
 	}
-	// The window gives the logo first; the scroll wheel is entry 0, the
-	// logo entry 1. Without "still" the setting is kept as read, Dimmed
-	// at 50 %: entries 2 and 3 are the two at half the brightness.
 	red := []byte{0x01, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0}
 	cycle := []byte{0x03, 0, 0, 0, 0, 0, 0x0b, 0xb8, 0x3c, 0, 0}
 	redHalf := []byte{0x01, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0}
@@ -154,8 +146,6 @@ func TestSaveMouseLighting(t *testing.T) {
 	}
 }
 
-// A breathing from the window is written as the one seen working on our
-// G703: blue, 4000 ms, waveform 00, intensity 100.
 func TestSaveMouseBreathing(t *testing.T) {
 	s, fm, _ := mouseService(t)
 	p := profileOf(t, call(t, s, "mouse", `{"device":"g703"}`))
@@ -210,7 +200,6 @@ func TestSaveMouseRefusesLighting(t *testing.T) {
 	}
 }
 
-// still is the lighting while still of a mouse answer.
 func still(t *testing.T, m map[string]any) map[string]any {
 	t.Helper()
 	s, ok := profileOf(t, m)["still"].(map[string]any)
@@ -220,18 +209,15 @@ func still(t *testing.T, m map[string]any) map[string]any {
 	return s
 }
 
-// The lighting while still as the window gets it: the factory state is
-// Dimmed at 50 %, copies are Dimmed at 100 %, both off is Off, anything
-// else is a lighting of its own.
 func TestMouseCallStill(t *testing.T) {
 	red := []byte{0x01, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0}
 	blue := []byte{0x0a, 0x00, 0x00, 0xff, 0x0f, 0xa0, 0x00, 0x64, 0x00, 0x00, 0x00}
 	off := make([]byte, 11)
 	for name, c := range map[string]struct {
-		still      []byte // entries 2 and 3
+		still      []byte
 		kind       string
 		brightness float64
-		logo       string // the effect of the logo while still
+		logo       string
 	}{
 		"factory":               {nil, "dimmed", 50, "cycle"},
 		"copies":                {nil, "dimmed", 100, "cycle"},
@@ -258,7 +244,7 @@ func TestSaveMouseStill(t *testing.T) {
 	offZone := map[string]any{"effect": "off", "color": "#FFFFFF", "periodMs": 8000, "brightness": 100}
 	for name, c := range map[string]struct {
 		still map[string]any
-		want  []byte // entries 2 and 3
+		want  []byte
 	}{
 		"dimmed to 20 %": {map[string]any{"kind": "dimmed", "brightness": 20}, []byte{
 			0x03, 0, 0, 0, 0, 0, 0x1f, 0x40, 0x14, 0, 0,
@@ -293,9 +279,6 @@ func TestSaveMouseStill(t *testing.T) {
 	}
 }
 
-// The profile handed back as the window got it, the lighting while still
-// included, writes nothing; changed in a button only, the four LED entries
-// stay byte for byte.
 func TestSaveMouseStillAsReadKeepsTheEntries(t *testing.T) {
 	s, fm, _ := mouseService(t)
 	p := profileOf(t, call(t, s, "mouse", `{"device":"g703"}`))

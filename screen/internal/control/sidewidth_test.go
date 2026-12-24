@@ -11,10 +11,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 )
 
-// TestSideWidthRoundTrip: the sidebar's width is the default without the
-// calls to read it, and saving one is then refused; with them it goes to
-// Commander as dragged and comes back, with the limits beside it, and a
-// width outside the limits is held to them.
 func TestSideWidthRoundTrip(t *testing.T) {
 	f := &fake{theme: "light"}
 	s := newService(t, f.deps(writeFolder(t)))
@@ -56,10 +52,6 @@ func TestSideWidthRoundTrip(t *testing.T) {
 	}
 }
 
-// TestSideStatusTextRoundTrip: the status words in the sidebar are off
-// without the calls to read them, and switching them on is then refused;
-// with them the switch goes to Commander and comes back, and a failed save
-// is an error the window shows.
 func TestSideStatusTextRoundTrip(t *testing.T) {
 	f := &fake{theme: "light"}
 	s := newService(t, f.deps(writeFolder(t)))

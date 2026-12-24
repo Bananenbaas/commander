@@ -14,8 +14,6 @@ import (
 	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 )
 
-// hasProfilesFolder reports whether the folder keeps the KB7's settings per
-// game profile: KB7ProfilesFolder is there, on disk or as a file in files.
 func hasProfilesFolder(dir string, files map[string][]byte) (bool, error) {
 	for rel, b := range files {
 		if b != nil && IsProfileFile(rel) {
@@ -32,9 +30,6 @@ func hasProfilesFolder(dir string, files map[string][]byte) (bool, error) {
 	return false, err
 }
 
-// Leftovers reads LeftoversFile of dir: the layouts in the folder's root
-// that a rewrite has still to move to backup/changed/. None when there is no
-// file.
 func Leftovers(dir string) ([]string, error) {
 	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(LeftoversFile)))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -52,9 +47,6 @@ func Leftovers(dir string) ([]string, error) {
 	return out, nil
 }
 
-// checkLeftovers refuses a layout in the folder's root once the KB7's
-// settings are kept per game profile, unless a rewrite has still to move it
-// to backup/changed/ (LeftoversFile).
 func checkLeftovers(dir string, names []string, files map[string][]byte) error {
 	if len(names) == 0 {
 		return nil
@@ -77,12 +69,6 @@ func checkLeftovers(dir string, names []string, files map[string][]byte) error {
 	return nil
 }
 
-// loadProfiles reads KB7ProfilesFolder: every file is checked, and each
-// game profile on the KB7 (Desktop first, then games in their order) gets
-// the profile of its file, named on the keyboard by KeyboardName. Two game
-// profiles on the same KB7 profile are an error. A game profile on the KB7
-// without a file there has no profile, as a slot without a layout. Errors
-// name the file as devices/kb7/profiles/<file>.
 func loadProfiles(dir string, games []Game, desktop *Game, files map[string][]byte) ([]Profile, error) {
 	pdir := filepath.Join(dir, filepath.FromSlash(KB7ProfilesFolder))
 	names := map[string]bool{}
@@ -111,7 +97,7 @@ func loadProfiles(dir string, games []Game, desktop *Game, files map[string][]by
 		g     *Game
 		label string
 	}
-	on := map[string]user{} // lower-case file name -> the game profile on the KB7 with it
+	on := map[string]user{}
 	slots := map[byte]string{}
 	var order []user
 	all := []*Game{}

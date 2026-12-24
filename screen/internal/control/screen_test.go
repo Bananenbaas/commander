@@ -43,8 +43,6 @@ func TestSaveScreenRefuses(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "devices", "kb7")); !os.IsNotExist(err) {
 		t.Errorf("a refused save made devices/kb7/ (stat: %v)", err)
 	}
-	// A folder with an error elsewhere: nothing is written, the answer says
-	// which file to fix.
 	if err := os.WriteFile(filepath.Join(dir, "kb7-1.toml"), []byte("profile = 9\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

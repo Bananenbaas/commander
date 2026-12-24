@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/g703"
@@ -26,13 +28,8 @@ import (
 
 const mouseTestdata = "../g703/testdata"
 
-// hashScrollOnBack is the SHA-256 of sector 1 after the write made on
-// 2026-11-30: Scroll Lock on Back.
 const hashScrollOnBack = "6b868c14f3a9aaed93e07c1b533e53723995cdb437327b2a7d34678656df86e9"
 
-// mouseService is a Service with the measured fake mouse as its G703. The
-// mouse owner keeps its files in the configuration folder, as Commander's
-// does.
 func mouseService(t *testing.T) (*Service, *hidpp.FakeMouse, *mouse.Owner) {
 	t.Helper()
 	fm := mousetest.Measured(t, mouseTestdata)
@@ -52,8 +49,6 @@ func testdataFile(t *testing.T, name string) []byte {
 	return b
 }
 
-// sectorWith returns sector with the bytes at off set and the check value
-// made right.
 func sectorWith(sector []byte, off int, b ...byte) []byte {
 	s := bytes.Clone(sector)
 	copy(s[off:], b)
@@ -62,7 +57,6 @@ func sectorWith(sector []byte, off int, b ...byte) []byte {
 	return s
 }
 
-// asJSON turns v into what JSON gives back for it, to compare answers.
 func asJSON(t *testing.T, v any) any {
 	t.Helper()
 	b, err := json.Marshal(v)
@@ -85,7 +79,6 @@ func mustJSON(t *testing.T, text string) any {
 	return out
 }
 
-// profileOf is the profile of a mouse answer.
 func profileOf(t *testing.T, m map[string]any) map[string]any {
 	t.Helper()
 	p, ok := m["profile"].(map[string]any)
@@ -95,7 +88,6 @@ func profileOf(t *testing.T, m map[string]any) map[string]any {
 	return p
 }
 
-// saveMouseArgs are the arguments of saveMouse for profile p.
 func saveMouseArgs(t *testing.T, p map[string]any) string {
 	t.Helper()
 	b, err := json.Marshal(map[string]any{"device": "g703", "profile": p})
@@ -171,14 +163,12 @@ func TestMouseCallCarriesBatteryAndChoices(t *testing.T) {
 		t.Errorf("rates %v", m["rates"])
 	}
 
-	// A list of values comes as such.
 	fm.Canned[hidpp.FeatureAdjustableDPI][1] = append([]byte{0x00, 0x01, 0x90, 0x03, 0x20, 0x06, 0x40}, make([]byte, 9)...)
 	m = call(t, s, "mouse", `{"device":"g703"}`)
 	if !reflect.DeepEqual(m["dpiChoices"], mustJSON(t, `{"values":[400,800,1600]}`)) {
 		t.Errorf("dpiChoices of a list %v", m["dpiChoices"])
 	}
 
-	// Without the three features: null, and the profile is still there.
 	fm.Features = slices.DeleteFunc(fm.Features, func(f uint16) bool {
 		return f == hidpp.FeatureBatteryVoltage || f == hidpp.FeatureAdjustableDPI || f == hidpp.FeatureReportRate
 	})
@@ -191,10 +181,6 @@ func TestMouseCallCarriesBatteryAndChoices(t *testing.T) {
 	profileOf(t, m)
 }
 
-// TestMouseBatteryText: the page's line gets the level in battery.LevelText's
-// words. A read of the mouse gives no level while it charges; the level the
-// batteries' reader knows is used then, with "charging". A level the reader
-// knows without charging, or none, adds nothing to a read without a level.
 func TestMouseBatteryText(t *testing.T) {
 	s, fm, _ := mouseService(t)
 	level := battery.Level{Percent: 95, Charging: true}
@@ -204,11 +190,9 @@ func TestMouseBatteryText(t *testing.T) {
 		}
 		return level
 	}
-	// A read that gives a level: its words, whatever the reader knows.
 	if m := call(t, s, "mouse", `{"device":"g703"}`); m["batteryText"] != "100%" || m["battery"] != float64(100) {
 		t.Errorf("battery %v, batteryText %v, want 100 and 100%%", m["battery"], m["batteryText"])
 	}
-	// Charging: the read gives no level, the reader's is shown.
 	fm.Canned[hidpp.FeatureBatteryVoltage][0] = []byte{0x0f, 0x6e, 0x80}
 	if m := call(t, s, "mouse", `{"device":"g703"}`); m["batteryText"] != "95%, charging" || m["battery"] != nil {
 		t.Errorf("charging: battery %v, batteryText %v, want null and 95%%, charging", m["battery"], m["batteryText"])
@@ -219,7 +203,6 @@ func TestMouseBatteryText(t *testing.T) {
 			t.Errorf("reader %+v: batteryText %q, want none", l, m["batteryText"])
 		}
 	}
-	// Not found: nothing, also while the reader knows a level.
 	level = battery.Level{Percent: 95, Charging: true}
 	fm.Off = true
 	if m := call(t, s, "mouse", `{"device":"g703"}`); m["batteryText"] != "" {
@@ -254,7 +237,7 @@ func TestMouseCallUnderGHub(t *testing.T) {
 func TestMouseCallUnreadable(t *testing.T) {
 	s, fm, _ := mouseService(t)
 	fm.Sectors[1] = bytes.Clone(fm.Sectors[1])
-	fm.Sectors[1][40] ^= 0xff // the check value no longer matches
+	fm.Sectors[1][40] ^= 0xff
 	m := call(t, s, "mouse", `{"device":"g703"}`)
 	if m["found"] != true || m["readable"] != false || m["profile"] != nil {
 		t.Errorf("mouse answered %v", m)
@@ -323,7 +306,6 @@ func TestSaveMouseDPIAndRate(t *testing.T) {
 		t.Errorf("profile after the save: %v", after)
 	}
 
-	// A step removed, down to one.
 	p = after
 	p["dpi"] = []any{800}
 	p["defaultStep"] = 0
@@ -362,7 +344,7 @@ func TestSaveMouseRefusals(t *testing.T) {
 			p["dpi"] = []any{425, 800, 1600, 3200}
 		}},
 		{"a report rate not offered", "value", func(fm *hidpp.FakeMouse, p map[string]any) {
-			p["reportRate"] = 333 // 3 ms
+			p["reportRate"] = 333
 		}},
 		{"other over a mouse button", "value", func(fm *hidpp.FakeMouse, p map[string]any) {
 			setButton(p, 2, map[string]any{"kind": "other"})
@@ -435,7 +417,6 @@ func TestRestoreMouseDefaultsCall(t *testing.T) {
 		t.Errorf("button 3 after the restore: %v", b)
 	}
 
-	// Nothing differs: nothing is written, and the answer says so.
 	m = call(t, s, "restoreMouseDefaults", "")
 	if m["ok"] != true || !reflect.DeepEqual(m["written"], []any{}) {
 		t.Errorf("a second restore answered %v", m)
@@ -507,5 +488,35 @@ func TestMouseCallsLogNoKey(t *testing.T) {
 				t.Errorf("log line %q holds %s", l, bad)
 			}
 		}
+	}
+}
+
+func TestChangesInTheMouseAreNotLoadedWhenItWentAway(t *testing.T) {
+	if got := refusalCode(errors.Join(mouse.ErrNotFound, mouse.ErrNotLoaded)); got != "notLoaded" {
+		t.Errorf("refusalCode = %q, want notLoaded", got)
+	}
+}
+
+func TestMouseCallStopsAtTheFirstEmptyDPIStep(t *testing.T) {
+	s, fm, _ := mouseService(t)
+	before := profileOf(t, call(t, s, "mouse", `{"device":"g703"}`))["dpi"].([]any)
+	if len(before) < 3 {
+		t.Fatalf("the mouse has the steps %v, want at least 3", before)
+	}
+	fm.Sectors[1] = sectorWith(fm.Sectors[1], 5, 0, 0)
+	if got := profileOf(t, call(t, s, "mouse", `{"device":"g703"}`))["dpi"]; !reflect.DeepEqual(got, before[:1]) {
+		t.Errorf("steps %v, want %v", got, before[:1])
+	}
+}
+
+func TestOneCheckOfTheMouseAtATime(t *testing.T) {
+	s, fm, _ := mouseService(t)
+	s.mu.Lock()
+	s.mouseChecking = true
+	s.mu.Unlock()
+	s.checkMouse()
+	time.Sleep(100 * time.Millisecond)
+	if n := len(fm.Requests()); n != 0 {
+		t.Errorf("%d requests while another check runs", n)
 	}
 }

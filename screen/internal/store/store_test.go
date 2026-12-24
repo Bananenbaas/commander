@@ -146,7 +146,6 @@ func handFolder(t *testing.T) string {
 	return folder(t, perGame(map[string]string{"kb7-desk.toml": handDesk, "kb7-sc.toml": handSC}))
 }
 
-// The KB7 files of the layouts of handFolder.
 const (
 	scRel   = "devices/kb7/profiles/kb7-sc.toml"
 	deskRel = "devices/kb7/profiles/desktop.toml"
@@ -157,8 +156,6 @@ var (
 	layoutName    = regexp.MustCompile(`(?m)^name = "([^"]*)".*\n`)
 )
 
-// kb7Part is a layout without its profile and name: what a KB7 file of a
-// game profile holds.
 func kb7Part(s string) string {
 	head, rest := s, ""
 	if i := strings.Index(s, "\n["); i >= 0 {
@@ -167,10 +164,6 @@ func kb7Part(s string) string {
 	return layoutName.ReplaceAllString(layoutProfile.ReplaceAllString(head, ""), "") + rest
 }
 
-// perGame turns layouts in the root of files into the same folder kept per
-// game profile: profile 0 is Desktop's, each other layout belongs to a game
-// profile without a program, named after the layout's name (else its file).
-// Other files stay as they are.
 func perGame(files map[string]string) map[string]string {
 	out := map[string]string{}
 	for rel, data := range files {
@@ -199,7 +192,6 @@ func perGame(files map[string]string) map[string]string {
 	return out
 }
 
-// buttonsOf returns the buttons of the layout file rel and their version.
 func buttonsOf(t *testing.T, dir, rel string) ([]layout.FileButton, string) {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(dir, rel))
@@ -222,7 +214,6 @@ func mustLoad(t *testing.T, dir string) *layout.Config {
 	return cfg
 }
 
-// snapshot returns every file below dir by relative path, with its bytes.
 func snapshot(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	m := map[string]string{}
@@ -342,7 +333,6 @@ func TestSaveButtonsMigratesOnce(t *testing.T) {
 }
 
 func TestSaveButtonsRefuses(t *testing.T) {
-	// Fifteen different pictures here and the desktop layout's one.
 	sixteen := func(t *testing.T, dir string) []layout.FileButton {
 		var bs []layout.FileButton
 		for i := 0; i < 15; i++ {
@@ -418,7 +408,6 @@ func TestSaveButtonsRefuses(t *testing.T) {
 				}
 			}},
 		{"sixteen pictures", handFolder, 1, false, sixteen, func(t *testing.T, err error) {
-			// The window says it again with the KB7 named as the user named it.
 			var pe *PicturesError
 			if !errors.As(err, &pe) || pe.Max != 15 || pe.Want != 16 {
 				t.Fatalf("err = %#v, want a PicturesError of 15 and 16", err)
@@ -572,7 +561,6 @@ func TestDecideLighting(t *testing.T) {
 	}
 }
 
-// fileOf returns the decoded layout file rel.
 func fileOf(t *testing.T, dir, rel string) *layout.File {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(dir, rel))
@@ -588,7 +576,6 @@ func fileOf(t *testing.T, dir, rel string) *layout.File {
 
 func lightPtr(l *layout.FileLight) **layout.FileLight { return &l }
 
-// noState is handSC without the button that flips a lighting state.
 var noState = strings.Replace(handSC, "state = \"gear\"\n", "", 1)
 
 func TestSaveProfileVersionsPerSection(t *testing.T) {
@@ -690,7 +677,6 @@ func TestSaveProfileLightError(t *testing.T) {
 		t.Fatal("the folder changed")
 	}
 
-	// An error about the lighting as a whole.
 	off := &layout.FileLight{Layers: []map[string]any{{"effect": "static", "color": "#FF0000", "enabled": false}}}
 	dir = folder(t, perGame(map[string]string{"kb7-sc.toml": noState}))
 	f = fileOf(t, dir, scRel)
@@ -702,7 +688,6 @@ func TestSaveProfileLightError(t *testing.T) {
 		t.Errorf("err = %q, want %q", err, want)
 	}
 
-	// A bad [stored_light] is about the lighting as a whole too.
 	bright := int64(120)
 	bad := &layout.FileStored{Brightness: &bright}
 	_, err = SaveProfile(dir, 1, map[string]string{"light": LightVersion(f)}, Edit{StoredLight: &bad})
@@ -792,9 +777,6 @@ func TestSaveProfileUnchangedLight(t *testing.T) {
 	}
 }
 
-// The defaults of the keyboard lives in devices/kb7/defaults/ of the
-// configuration folder. A save neither reads its defaults.toml as a layout nor
-// changes a file in it.
 func TestSaveLeavesTheDefaultsFolderAlone(t *testing.T) {
 	dir := handFolder(t)
 	info := defaults.Info{Taken: time.Now(), Version: "1.2.3", Kind: defaults.KindFactory}

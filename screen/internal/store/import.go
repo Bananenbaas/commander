@@ -14,13 +14,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
-// ImportPicture copies the PNG file at path into the configuration folder, to
-// media/pictures/ (kind "picture", or "lock", the DisplayPad's picture while
-// Windows is locked) or media/symbols/ (kind "symbol"), and returns its path
-// relative to the folder, with slashes. The file keeps its base name in
-// lower case with characters outside a-z, 0-9, "-", "_" and "." replaced by
-// "-". A file already there with the same bytes is reused; with other bytes
-// the copy gets -2, -3 and so on before ".png".
 func ImportPicture(dir, path, kind string) (string, error) {
 	var sub string
 	switch kind {
@@ -54,11 +47,6 @@ func ImportPicture(dir, path, kind string) (string, error) {
 	return copyIn(dir, sub, path, ".png", data)
 }
 
-// ImportFont copies the font file at path, a .ttf or .otf file, into the
-// configuration folder, to media/fonts/, and returns its path relative to the
-// folder, with slashes, named as ImportPicture names a picture. A file
-// that cannot be read, is too large or is not a font a title can be drawn
-// with gives picture.ErrBadFont, whose text the user reads.
 func ImportFont(dir, path string) (string, error) {
 	ext := strings.ToLower(filepath.Ext(path))
 	if ext != ".ttf" && ext != ".otf" {
@@ -78,12 +66,8 @@ func ImportFont(dir, path string) (string, error) {
 	return copyIn(dir, FontFolder, path, ext, data)
 }
 
-// FontFolder is where ImportFont puts font files in the configuration folder.
 const FontFolder = paths.Fonts
 
-// copyIn writes data to the folder sub of dir under the cleaned base name
-// of path, with extension ext: reused when a file with the same bytes is
-// there, else with -2, -3 and so on before ext.
 func copyIn(dir, sub, path, ext string, data []byte) (string, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -137,8 +121,6 @@ func takenInOldPlace(abs, rel string, data []byte) (bool, error) {
 	return false, nil
 }
 
-// cleanName keeps a-z, 0-9, "-", "_" and "." of a lower-case name and turns
-// everything else into "-".
 func cleanName(s string) string {
 	var b strings.Builder
 	for _, r := range s {

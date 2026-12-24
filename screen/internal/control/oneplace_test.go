@@ -9,11 +9,6 @@ import (
 	"testing"
 )
 
-// TestTakeOffAndPutOn: a game profile is taken off the KB7 and put on again
-// with saveGameProfile, as its page saves any change: kb7 null and then a
-// free place. Each is an Apply; the answers say where the game profile is
-// and how many places are in use, in the state too. Its KB7 file stays in
-// between and comes back as it was.
 func TestTakeOffAndPutOn(t *testing.T) {
 	dir := gamesFolder(t)
 	rewrite(t, dir)
@@ -57,15 +52,12 @@ func TestTakeOffAndPutOn(t *testing.T) {
 	}
 	inUse(2)
 
-	// The default profile cannot be taken off.
 	m = call(t, s, "saveGameProfile", argsOf(t, map[string]any{"id": "desktop", "version": versionOf(t, dir, "profiles/desktop.toml"), "name": "Desktop", "kb7": nil}))
 	if m["ok"] != false || m["error"] != "Desktop needs a KB7 profile." || c.apply != 2 {
 		t.Errorf("take off the default profile: %v", m)
 	}
 }
 
-// TestNoPlacesWithoutTheKB7: while the KB7 is not in the window a game
-// profile's page has no row for it, and the state no count.
 func TestNoPlacesWithoutTheKB7(t *testing.T) {
 	s, _, _ := kb7Service(t, gamesFolder(t), "kb7")
 	if g := call(t, s, "gameProfile", `{"id":"profiles/sc.toml"}`); !reflect.DeepEqual(g["places"], []any{}) {

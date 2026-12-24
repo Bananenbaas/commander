@@ -11,8 +11,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
-// folder writes files (paths relative to the folder, slashes) into a new
-// temporary folder and returns it.
 func folder(t *testing.T, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -26,7 +24,6 @@ func folder(t *testing.T, files map[string]string) string {
 	return dir
 }
 
-// layoutFiles decodes every layout file of dir by its relative path.
 func layoutFiles(t *testing.T, dir string) map[string]*layout.File {
 	t.Helper()
 	m := map[string]*layout.File{}

@@ -39,8 +39,6 @@ func profileCall(t *testing.T, s *Service) map[string]any {
 	return call(t, s, "deviceProfile", `{"device":"kb7","profile":0}`)
 }
 
-// saveArgs builds a saveDeviceProfile call from a deviceProfile answer, with
-// edit applied to its buttons.
 func saveArgs(t *testing.T, p map[string]any, version string, edit func(b []any)) string {
 	t.Helper()
 	b := p["buttons"].([]any)
@@ -128,7 +126,6 @@ func TestSaveStale(t *testing.T) {
 	p := profileCall(t, s)
 	f := filepath.Join(dir, deskRel)
 	data, _ := os.ReadFile(f)
-	// A button added by hand changes the buttons section.
 	if err := os.WriteFile(f, append(data, "\n[[button]]\npage = 3\nposition = 0\naction = [\"A\"]\n"...), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +194,6 @@ func TestRenderButton(t *testing.T) {
 		t.Errorf("size %v", b)
 	}
 
-	// A picture of the folder, and one that is missing.
 	if err := os.MkdirAll(filepath.Join(dir, "media", "pictures"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -295,7 +291,6 @@ func TestButtonRoundTrip(t *testing.T) {
 		t.Errorf("hold back: %+v, %v", fb, err)
 	}
 
-	// The window gets lists, never null.
 	empty, _ := fromFile(layout.FileButton{Page: 1, Action: nil, State: "x"})
 	raw, _ := json.Marshal(empty)
 	if !strings.Contains(string(raw), `"steps":[]`) {
@@ -308,8 +303,6 @@ func TestButtonRoundTrip(t *testing.T) {
 	}
 }
 
-// TestPluginButtonRoundTrip: the plugin value a button shows and a Plugin
-// action step go to the window and back unchanged.
 func TestPluginButtonRoundTrip(t *testing.T) {
 	fb := layout.FileButton{
 		Page: 1, Position: 2, Plugin: "sc", PluginValue: "shields", PluginText: "S {value}",
@@ -332,9 +325,6 @@ func TestPluginButtonRoundTrip(t *testing.T) {
 	}
 }
 
-// TestGameStepRoundTrip: a "Switch game profile" step goes to the window as
-// the game profile's name and back unchanged; one without a name is
-// refused at its step.
 func TestGameStepRoundTrip(t *testing.T) {
 	fb := layout.FileButton{Page: 1, Position: 4, Action: []string{"game Star Citizen", "LCtrl+A"}}
 	b, err := fromFile(fb)
@@ -455,7 +445,6 @@ func TestSaveUnchanged(t *testing.T) {
 	if m["ok"] != true || m["change"] != "none" || c.apply+c.reload != 0 {
 		t.Fatalf("answer: %v %+v", m, *c)
 	}
-	// Saved once, the same buttons read back the same.
 	again := profileCall(t, s)
 	if !reflect.DeepEqual(again["buttons"], p["buttons"]) || again["version"] != m["version"] {
 		t.Errorf("buttons changed by a save:\n%v\n%v", p["buttons"], again["buttons"])
@@ -469,8 +458,6 @@ func TestSaveFailureAfterWriteReloads(t *testing.T) {
 	orig := saveButtons
 	t.Cleanup(func() { saveButtons = orig })
 
-	// Some files were written, then the save failed: the configuration is
-	// stale, so it is reloaded, and the error is still answered.
 	saveButtons = func(string, byte, string, []layout.FileButton) (store.Result, error) {
 		return store.Result{Written: true}, errors.New("disk full")
 	}
@@ -479,7 +466,6 @@ func TestSaveFailureAfterWriteReloads(t *testing.T) {
 		t.Fatalf("after a partial write: %v reload=%d", m, c.reload)
 	}
 
-	// A failure before any write, and refusals, do not reload.
 	saveButtons = func(string, byte, string, []layout.FileButton) (store.Result, error) {
 		return store.Result{}, errors.New("disk full")
 	}

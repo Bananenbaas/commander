@@ -125,7 +125,6 @@ func TestLoadRefusesNoDesktopProfile(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "desktop") {
 		t.Fatalf("Load = %v, want an error about the desktop profile", err)
 	}
-	// One layout without a program is enough.
 	files["p2.toml"] = "profile = 2\n"
 	if _, err := Load(folder(t, files)); err != nil {
 		t.Fatalf("Load with a desktop layout: %v", err)
@@ -177,8 +176,6 @@ func btn(extra string) string {
 	return "profile = 0\n[[button]]\npage = 1\nposition = 2\naction = [\"A\"]\n" + extra
 }
 
-// TestLoadPages accepts buttons on pages 2 and 3, and the same position on
-// different pages.
 func TestLoadPages(t *testing.T) {
 	dir := folder(t, map[string]string{"a.toml": "profile = 0\n" +
 		"[[button]]\npage = 1\nposition = 4\naction = [\"A\"]\n" +
@@ -236,7 +233,6 @@ func TestLoadErrors(t *testing.T) {
 			[]string{"a.toml", "profile"}},
 		{"empty action", map[string]string{"a.toml": "profile = 0\n[[button]]\npage = 1\nposition = 2\naction = []\n"},
 			[]string{"a.toml", "action"}},
-		// An empty folder is not an error for Load: see TestLoadEmptyFolder.
 	}
 	for _, c := range cases {
 		_, err := Load(folder(t, c.files))
@@ -629,8 +625,6 @@ func TestEncodeKeepsEnabled(t *testing.T) {
 }
 
 func TestBuildLight(t *testing.T) {
-	// Values built in Go ([]string keys, float64 numbers) build as the file
-	// would hold them.
 	l := &FileLight{Layers: []map[string]any{
 		{"effect": "static", "color": "#102030"},
 		{"effect": "fixed", "keys": []string{"W", "A"}, "color": "#FF0000"},
@@ -647,7 +641,6 @@ func TestBuildLight(t *testing.T) {
 		t.Errorf("nil: %v %v", st, err)
 	}
 
-	// Errors read as Load's, without the file name.
 	_, err = BuildLight(&FileLight{Layers: []map[string]any{
 		{"effect": "static", "color": "#000000", "enabled": false},
 		{"effect": "wave", "colors": []string{"#FF0000"}},
@@ -664,9 +657,6 @@ func TestBuildLight(t *testing.T) {
 	}
 }
 
-// The defaults of the keyboard lives in devices/kb7/defaults/ of the
-// configuration folder, with a defaults.toml of its own. Load reads the layout
-// files next to it and nothing below it.
 func TestLoadLeavesTheDefaultsFolderAlone(t *testing.T) {
 	dir := folder(t, map[string]string{"desktop.toml": desktopTOML, "sc.toml": scTOML})
 	want, err := Load(dir)

@@ -9,8 +9,6 @@ import (
 	"testing"
 )
 
-// tree writes files (paths relative to a new folder, slashes) and returns
-// the folder.
 func tree(t *testing.T, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -34,7 +32,6 @@ title = "Go"
 action = ["F1"]
 `
 
-// byProfile is a folder in the form of settings by profile.
 func byProfile(t *testing.T, extra map[string]string) string {
 	files := map[string]string{
 		"profiles/desktop.toml":             "name = \"Desktop5\"\nshort_name = \"Desktop\"\n[devices]\nkb7 = 0\n",
@@ -79,8 +76,6 @@ func TestLoadByProfile(t *testing.T) {
 	if c.Desktop == nil || c.Desktop.ShortName != "Desktop" || c.Desktop.Name != "Desktop5" {
 		t.Fatalf("desktop: %+v", c.Desktop)
 	}
-	// A game profile without a program is an ordinary game profile, not
-	// Desktop, and has a DisplayPad file of its own.
 	if len(c.Games) != 2 || c.Games[1].Name != "Notes" || c.Games[1].Program != "" {
 		t.Fatalf("games: %+v", c.Games)
 	}
@@ -90,15 +85,12 @@ func TestLoadByProfile(t *testing.T) {
 	if got := PadFileOf(c.Desktop); got != PadDesktopFile {
 		t.Fatalf("PadFileOf(Desktop) = %q", got)
 	}
-	// A game without a program is never chosen by the running programs.
 	if p, g := c.Choose([]string{""}); g != nil || p != 0 {
 		t.Fatalf("Choose: %d %+v", p, g)
 	}
 }
 
 func TestLoadByProfileWithoutAFile(t *testing.T) {
-	// A game profile on the KB7 without a file there has no profile, as a
-	// slot without a layout.
 	dir := byProfile(t, nil)
 	if err := os.Remove(filepath.Join(dir, "devices", "kb7", "profiles", "notes.toml")); err != nil {
 		t.Fatal(err)
@@ -113,8 +105,6 @@ func TestLoadByProfileWithoutAFile(t *testing.T) {
 }
 
 func TestLoadByProfileKeepsFilesOffTheKB7(t *testing.T) {
-	// A game profile that is not on the KB7 keeps its file, which is
-	// checked but not used, and so is a file of no game profile.
 	dir := byProfile(t, map[string]string{
 		"profiles/notes.toml":            "name = \"Notes\"\norder = 2\n",
 		"devices/kb7/profiles/gone.toml": buttonTOML,
@@ -161,8 +151,6 @@ func TestLoadByProfileErrors(t *testing.T) {
 }
 
 func TestLoadByProfileLeftovers(t *testing.T) {
-	// A layout that a rewrite has still to move to backup/changed/ is passed
-	// over.
 	dir := byProfile(t, map[string]string{
 		"desktop.toml": "profile = 0\nname = \"Old\"\n",
 		LeftoversFile:  "desktop.toml\n",
@@ -177,8 +165,6 @@ func TestLoadByProfileLeftovers(t *testing.T) {
 }
 
 func TestLoadWithProfileFiles(t *testing.T) {
-	// The files given decide the form: a layout given as removed and a KB7
-	// file of a game profile given load as the rewritten folder would.
 	dir := tree(t, map[string]string{
 		"desktop.toml":          "profile = 0\nname = \"Desk\"\n",
 		"profiles/desktop.toml": "name = \"Desktop\"\n[devices]\nkb7 = 0\n",
@@ -211,7 +197,6 @@ func TestKeyboardName(t *testing.T) {
 		{Game{Name: "StarCitizen"}, "StarCitizen"},
 		{Game{Name: "StarCitizen", ShortName: "SC"}, "SC"},
 		{Game{Name: "Desktop5", ShortName: ""}, "Desktop5"},
-		// A name the KB7 cannot keep as it is: what it can show of it.
 		{Game{Name: "Elite Dangerous Odyssey Horizons"}, "Elite Dangerous Ody"},
 		{Game{Name: " Café Racer "}, "Caf Racer"},
 		{Game{Name: "日本"}, ""},

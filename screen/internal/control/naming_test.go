@@ -16,13 +16,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
-// myBoard is a KB7 the user named My board.
 var myBoard = module.DeviceName{Name: "My board", Given: true}
 
-// TestStatusTextNamesTheKB7: every status that names the KB7 names it by the
-// rule of module.DeviceName. With the product's name each text is the one
-// StatusText gives; with a name the user gave, the label takes the name and
-// the sentence drops "the".
 func TestStatusTextNamesTheKB7(t *testing.T) {
 	none := run.Status{Profile: -1}
 	cases := []struct {
@@ -49,7 +44,6 @@ func TestStatusTextNamesTheKB7(t *testing.T) {
 			"KB7 not in use by Commander", "My board not in use by Commander"},
 		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, RestKind: defaults.RestFactory},
 			"KB7 on factory settings", "My board on factory settings"},
-		// Texts without the KB7 stay as they are.
 		{supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: "Swarm II"}},
 			"Waiting for Swarm II to close", "Waiting for Swarm II to close"},
 		{supervisor.State{Phase: supervisor.Applying, Run: none, Progress: apply.Progress{Stage: apply.StageButtons, Done: 1, Total: 5}},
@@ -75,8 +69,6 @@ func TestStatusTextNamesTheKB7(t *testing.T) {
 	}
 }
 
-// TestKB7RefusalsNameTheKB7: the refusals that name the KB7 name it by the
-// rule: "the KB7" in a sentence, a given name bare, also at the start.
 func TestKB7RefusalsNameTheKB7(t *testing.T) {
 	cases := []struct{ got, want string }{
 		{kb7BusyText(kb7ProductName), "Could not switch off the KB7. Commander is saving to it. Nothing has been changed."},
@@ -97,9 +89,6 @@ func TestKB7RefusalsNameTheKB7(t *testing.T) {
 	}
 }
 
-// TestStoreRefusalsNameTheKB7: the two refusals of package store that name
-// the KB7 reach the window with the KB7 named as it is named now; their own
-// text is the product's, and any other error stays as it is.
 func TestStoreRefusalsNameTheKB7(t *testing.T) {
 	s, reg, _ := kb7Service(t, writeFolder(t))
 	pictures := &store.PicturesError{Max: 15, Want: 16}
@@ -132,9 +121,6 @@ func TestStoreRefusalsNameTheKB7(t *testing.T) {
 	}
 }
 
-// TestRenameShowsInTheNextStatus: a rename shows in the very next state the
-// window gets, without a new Service: the status line, the progress line and
-// the refusal of a call while the KB7 is not listed.
 func TestRenameShowsInTheNextStatus(t *testing.T) {
 	s, reg, _ := kb7Service(t, writeFolder(t))
 	failed := supervisor.State{Phase: supervisor.Failed, Run: run.Status{Profile: -1}}
@@ -163,7 +149,6 @@ func TestRenameShowsInTheNextStatus(t *testing.T) {
 	if got, line := status(sending); got != "Sending pictures to My board: 2 of 4" || line != got {
 		t.Fatalf("after the rename: %q, %q", got, line)
 	}
-	// Back to the product's name, back to the product's texts.
 	if err := reg.Rename("kb7", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -172,8 +157,6 @@ func TestRenameShowsInTheNextStatus(t *testing.T) {
 	}
 }
 
-// TestUnavailableCallNamesTheKB7: a call on the KB7 while it is not listed
-// is refused with the KB7 named as it is named now.
 func TestUnavailableCallNamesTheKB7(t *testing.T) {
 	s, reg, _ := kb7Service(t, writeFolder(t), "kb7")
 	refusal := func() string {

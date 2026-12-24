@@ -14,8 +14,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/mouse/mousetest"
 )
 
-// batteryFake is the setting "Battery in the notification area" as
-// Commander keeps it, and the devices it offers.
 type batteryFake struct {
 	chosen  string
 	offered []BatteryDevice
@@ -28,7 +26,6 @@ func (b *batteryFake) wire(d *Deps) {
 	d.BatteryDevices = func() []BatteryDevice { return b.offered }
 }
 
-// devicesOf reads batteryDevices of a settings answer.
 func devicesOf(t *testing.T, m map[string]any) []BatteryDevice {
 	t.Helper()
 	raw, err := json.Marshal(m["batteryDevices"])
@@ -45,7 +42,6 @@ func devicesOf(t *testing.T, m map[string]any) []BatteryDevice {
 	return out
 }
 
-// Without the setting the answer says Off and offers nothing.
 func TestSettingsWithoutBatteryTray(t *testing.T) {
 	s := newService(t, (&fake{}).deps(writeFolder(t)))
 	m := call(t, s, "settings", "")
@@ -58,8 +54,6 @@ func TestSettingsWithoutBatteryTray(t *testing.T) {
 	call(t, s, "saveSettings", `{"batteryTray":""}`)
 }
 
-// The setting round trip: a device offered is saved and read back, Off
-// takes it away again.
 func TestSaveBatteryTray(t *testing.T) {
 	b := &batteryFake{offered: []BatteryDevice{{ID: "g703", Name: "G703"}}}
 	d := (&fake{}).deps(writeFolder(t))
@@ -86,14 +80,12 @@ func TestSaveBatteryTray(t *testing.T) {
 	if !reflect.DeepEqual(b.saves, []string{"g703", ""}) {
 		t.Fatalf("saves %q", b.saves)
 	}
-	// Other settings leave it alone.
 	call(t, s, "saveSettings", `{"theme":"dark"}`)
 	if len(b.saves) != 2 {
 		t.Fatalf("saving the theme saved the battery: %q", b.saves)
 	}
 }
 
-// A device that is not offered is refused before anything is saved.
 func TestSaveBatteryTrayRefusesUnknown(t *testing.T) {
 	f := &fake{theme: "light"}
 	b := &batteryFake{offered: []BatteryDevice{{ID: "g703", Name: "G703"}}}
@@ -109,8 +101,6 @@ func TestSaveBatteryTrayRefusesUnknown(t *testing.T) {
 	}
 }
 
-// The G703 is offered once the window knows it, also before Commander
-// read its battery, and only once.
 func TestBatteryDevicesKnowTheMouse(t *testing.T) {
 	fm := mousetest.Measured(t, mouseTestdata)
 	o := mousetest.Owner(t, fm)
@@ -140,10 +130,6 @@ func TestBatteryDevicesKnowTheMouse(t *testing.T) {
 	}
 }
 
-// TestBatteryDevicesTakeTheGivenName: the battery choice names a device as
-// the sidebar does, the product's name byte for byte until the user gives
-// one, and follows a rename at once, without a new Service. A device the
-// registry does not know keeps the name it came with.
 func TestBatteryDevicesTakeTheGivenName(t *testing.T) {
 	dir := writeFolder(t)
 	if err := os.MkdirAll(filepath.Join(dir, "devices", "g703"), 0o700); err != nil {
@@ -173,8 +159,6 @@ func TestBatteryDevicesTakeTheGivenName(t *testing.T) {
 	}
 }
 
-// "Show it as": Commander's icon until an icon of its own is saved, read
-// back in the settings; without the setting a save is refused.
 func TestSaveBatteryOwnIcon(t *testing.T) {
 	d := (&fake{}).deps(writeFolder(t))
 	s := newService(t, d)
@@ -197,7 +181,6 @@ func TestSaveBatteryOwnIcon(t *testing.T) {
 	if m := call(t, s, "saveSettings", `{"batteryOwnIcon":false}`); m["batteryOwnIcon"] != false || own {
 		t.Fatalf("back: %v, own %v", m["batteryOwnIcon"], own)
 	}
-	// Other settings leave it alone.
 	call(t, s, "saveSettings", `{"theme":"dark"}`)
 	if saves != 2 {
 		t.Fatalf("%d saves, want 2", saves)
