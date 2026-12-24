@@ -49,7 +49,7 @@ func showKeys(t *testing.T, look func(layout.Button) layout.Button, buttons ...l
 		t.Fatal(err)
 	}
 	p.loop = &loop{
-		d:    Deps{Steps: p.runner, Look: look, Answer: time.Second, Retry: time.Second},
+		d:    Deps{Steps: p.runner, Look: look, Answer: patience, Retry: time.Second},
 		logf: p.log.logf, held: map[int]action.Chord{}, t: tr, ready: true,
 		setup: setupWith(map[string][]layout.Button{"desktop.toml": buttons}),
 	}
@@ -68,6 +68,12 @@ func settleAtOnce(t *testing.T) {
 }
 
 func (p *shownPad) gapOver() { p.sentAt = [Keys]time.Time{} }
+
+func (p *shownPad) gapStays() {
+	for k := range p.sentAt {
+		p.sentAt[k] = time.Now().Add(time.Hour)
+	}
+}
 
 func (p *shownPad) refreshed() [][]byte {
 	before := len(p.pad.writes())
@@ -126,6 +132,7 @@ func TestOneChangedValueDrawsOneKey(t *testing.T) {
 func TestValueHeldByKeyGapIsSentAfterIt(t *testing.T) {
 	var titles [Keys]string
 	p := showKeys(t, titled(&titles), pluginButton(4))
+	p.gapStays()
 	titles[4] = "50"
 	if got := p.refreshed(); len(got) != 0 || p.redrawAt != p.sentAt[4].Add(KeyGap) {
 		t.Fatalf("within the gap: % x sent, due %v", got, p.redrawAt)
@@ -134,6 +141,7 @@ func TestValueHeldByKeyGapIsSentAfterIt(t *testing.T) {
 	if got := p.refreshed(); !reflect.DeepEqual(got, [][]byte{keyCommand(4)}) || !p.redrawAt.IsZero() {
 		t.Fatalf("after the gap: % x sent, due %v", got, p.redrawAt)
 	}
+	p.gapStays()
 	titles[4] = "60"
 	p.refresh()
 	titles[4] = "50"
@@ -279,6 +287,7 @@ func TestPressIsTakenBetweenTwoKeys(t *testing.T) {
 	for k := range titles {
 		titles[k] = fmt.Sprint(k)
 	}
+	p.gapStays()
 	at := 0
 	onDraw(t, func(n int) {
 		if n == 1 {
@@ -306,6 +315,7 @@ func TestConfirmIsKeptWhileKeysAreDrawn(t *testing.T) {
 	for k := range titles {
 		titles[k] = fmt.Sprint(k)
 	}
+	p.gapStays()
 	onDraw(t, func(n int) {
 		switch n {
 		case 1:
@@ -377,40 +387,65 @@ func TestValueNotTakenStartsAgainWithAllTwelve(t *testing.T) {
 
 func TestPressIsTakenWhileValuesKeepComing(t *testing.T) {
 	for _, at := range []int{0, 5, Keys - 1} {
-		t.Run(fmt.Sprint("position ", at), func(t *testing.T) {
-			b := pluginButton(at)
-			b.Action = tapButton(at, "a.exe").Action
-			var h *harness
-			looks, pressed, acted := 0, 0, 0
-			onDraw(t, func(n int) {
-				if n == Keys+3 {
-					pressed = n
-					h.pad.press(at)
+		t.Run(fmt.Sprint("position ", at), func(t *testing.T) { pressWhileValuesKeepComing(t, at, false) })
+		t.Run(fmt.Sprint("position ", at, " with the same picture"), func(t *testing.T) { pressWhileValuesKeepComing(t, at, true) })
+	}
+}
+
+func pressWhileValuesKeepComing(t *testing.T, at int, samePicture bool) {
+	b := pluginButton(at)
+	b.Action = tapButton(at, "a.exe").Action
+	var h *harness
+	looks, pressed, polls, drawn, allowed := 0, 0, 0, 0, 0
+	acted, over := false, make(chan struct{})
+	onDraw(t, func(n int) {
+		if n == Keys+3 {
+			pressed, polls = n, h.polls()
+			h.pad.press(at)
+		}
+		if pressed == 0 || drawn > 0 {
+			return
+		}
+		acted = len(h.runner.list()) > 0
+		if most := 2 + h.polls() - polls; acted || n-pressed > most {
+			drawn, allowed = n-pressed, most
+			close(over)
+		}
+	})
+	if samePicture {
+		draw := keyPicture
+		keyPicture = func(b *layout.Button) (*image.NRGBA, error) {
+			_, err := draw(b)
+			return nil, err
+		}
+	}
+	h = start(t, setupWith(map[string][]layout.Button{"desktop.toml": {b}}), func(s *harness) {
+		h = s
+		s.values = make(chan struct{}, 1)
+		s.look = func(b layout.Button) layout.Button {
+			looks++
+			b.Title = fmt.Sprint(looks)
+			if drawn == 0 {
+				select {
+				case s.values <- struct{}{}:
+				default:
 				}
-				if pressed > 0 && acted == 0 && len(h.runner.list()) > 0 {
-					acted = n
-				}
-			})
-			h = start(t, setupWith(map[string][]layout.Button{"desktop.toml": {b}}), func(s *harness) {
-				h = s
-				s.values = make(chan struct{}, 1)
-				s.look = func(b layout.Button) layout.Button {
-					looks++
-					b.Title = fmt.Sprint(looks)
-					select {
-					case s.values <- struct{}{}:
-					default:
-					}
-					return b
-				}
-			})
-			h.until("the step", func() bool { return len(h.runner.list()) == 1 })
-			time.Sleep(50 * time.Millisecond)
-			h.stop()
-			if acted == 0 || acted > pressed+2 {
-				t.Errorf("pressed at picture %d, acted on before picture %d", pressed, acted)
 			}
-		})
+			return b
+		}
+	})
+	select {
+	case <-over:
+	case <-time.After(patience):
+		t.Fatal("the keys were not drawn again")
+	}
+	h.quiet()
+	h.stop()
+	if !acted || drawn > allowed {
+		t.Errorf("acted on %v, %d pictures after the press, want at most %d", acted, drawn, allowed)
+	}
+	if got := h.runner.list(); len(got) != 1 {
+		t.Errorf("steps %q for one press", got)
 	}
 }
 

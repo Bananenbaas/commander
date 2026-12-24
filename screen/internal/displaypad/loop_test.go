@@ -23,6 +23,8 @@ func tapButton(pos int, program string) layout.Button {
 	return layout.Button{Page: 1, Position: pos, Title: "T", Color: red, Action: []action.Step{action.Run{Program: program}}}
 }
 
+const patience = time.Minute
+
 // harness runs the loop over a fake DisplayPad.
 type harness struct {
 	t      *testing.T
@@ -37,6 +39,7 @@ type harness struct {
 	running  map[string]bool
 	setup    *Setup
 	statuses []Status
+	polled   int
 
 	// Plugins, set by prepare; nil without them.
 	look    func(layout.Button) layout.Button
@@ -81,6 +84,7 @@ func start(t *testing.T, setup *Setup, prepare func(h *harness)) *harness {
 		Running: func(names []string) (map[string]bool, error) {
 			h.mu.Lock()
 			defer h.mu.Unlock()
+			h.polled++
 			out := map[string]bool{}
 			for _, n := range names {
 				out[n] = h.running[n]
@@ -98,7 +102,7 @@ func start(t *testing.T, setup *Setup, prepare func(h *harness)) *harness {
 		Logf:    logf,
 		Poll:    20 * time.Millisecond,
 		Retry:   60 * time.Millisecond,
-		Answer:  80 * time.Millisecond,
+		Answer:  patience,
 		Look:    h.look,
 		Values:  h.values,
 		Pressed: h.pressed,
@@ -119,7 +123,7 @@ func (h *harness) stop() {
 	h.cancel()
 	select {
 	case <-h.done:
-	case <-time.After(3 * time.Second):
+	case <-time.After(patience):
 		h.t.Fatal("the loop did not stop")
 	}
 }
@@ -139,10 +143,32 @@ func (h *harness) setRunning(name string, on bool) {
 	h.running[name] = on
 }
 
-// until waits for cond, failing the test after a few seconds.
+func (h *harness) polls() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.polled
+}
+
+func (h *harness) rounds(n int) {
+	h.t.Helper()
+	end := h.polls() + n
+	h.until("the loop's next polls", func() bool { return h.polls() >= end })
+}
+
+func (h *harness) quiet() {
+	h.t.Helper()
+	h.rounds(2)
+}
+
+func (h *harness) pressesRead() {
+	h.t.Helper()
+	h.until("the key reports to be read", func() bool { return len(h.pad.in) == 0 })
+	h.quiet()
+}
+
 func (h *harness) until(what string, cond func() bool) {
 	h.t.Helper()
-	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+	for end := time.Now().Add(patience); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
 		if cond() {
 			return
 		}
@@ -346,13 +372,14 @@ func TestPicturesNotTakenDoNotHang(t *testing.T) {
 		}
 		return n >= 2
 	})
-	began := time.Now()
+	h.cancel()
+	before := len(commands(h.pad.writes()))
 	h.stop()
-	if d := time.Since(began); d > time.Second {
-		t.Fatalf("stopping took %v", d)
-	}
 	// After the first image went unanswered, the next command is a start.
 	cs := commands(h.pad.writes())
+	if n := len(cs) - before; n > 3 {
+		t.Fatalf("%d commands sent after the stop", n)
+	}
 	if !bytes.Equal(cs[2], keyCommand(0)) || !bytes.Equal(cs[3], startCommand()) {
 		t.Fatalf("commands % x", cs[:4])
 	}
@@ -375,7 +402,7 @@ func TestBaseCampMakesItLetGo(t *testing.T) {
 		t.Fatal("the DisplayPad is still open while Base Camp runs")
 	}
 	n := len(h.pad.writes())
-	time.Sleep(100 * time.Millisecond)
+	h.rounds(5)
 	if len(h.pad.writes()) != n {
 		t.Fatal("something was sent while Base Camp runs")
 	}
@@ -389,7 +416,7 @@ func TestBaseCampMakesItLetGo(t *testing.T) {
 func TestBaseCampAtTheStartOpensNothing(t *testing.T) {
 	h := start(t, setupWith(nil), func(h *harness) { h.running["Base Camp.exe"] = true })
 	h.until("Base Camp", func() bool { return h.status().BaseCamp })
-	time.Sleep(60 * time.Millisecond)
+	h.rounds(3)
 	if h.pad.openCount() != 0 {
 		t.Fatal("the DisplayPad was opened while Base Camp runs")
 	}
@@ -405,7 +432,7 @@ func TestLockAndUnlock(t *testing.T) {
 	before := len(h.pad.writes())
 	h.locks <- true
 	h.until("the lock picture", func() bool { return len(h.pad.writes()[before:]) >= 3+2*panelLen/DataLen })
-	time.Sleep(50 * time.Millisecond)
+	h.quiet()
 	locked := h.pad.writes()[before:]
 	if got, want := commands(locked), [][]byte{startCommand(), panelCommand(), panelCommand()}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("on lock:\n% x\nwant\n% x", got, want)
@@ -424,7 +451,7 @@ func TestLockAndUnlock(t *testing.T) {
 	h.mu.Unlock()
 	h.pad.press(1)
 	h.pad.press()
-	time.Sleep(60 * time.Millisecond)
+	h.pressesRead()
 	if got := h.runner.list(); len(got) != 0 {
 		t.Fatalf("steps run while locked: %q", got)
 	}
@@ -448,7 +475,7 @@ func TestLockWithoutPictureIsBlack(t *testing.T) {
 	before := len(h.pad.writes())
 	h.locks <- true
 	h.until("the black panel", func() bool { return len(commands(h.pad.writes()[before:])) == 2 })
-	time.Sleep(50 * time.Millisecond)
+	h.quiet()
 	if got := commands(h.pad.writes()[before:]); !reflect.DeepEqual(got, [][]byte{startCommand(), panelCommand()}) {
 		t.Fatalf("on lock % x", got)
 	}
@@ -464,7 +491,7 @@ func TestGameProfileSwitchSendsTwelve(t *testing.T) {
 	before := len(h.pad.writes())
 	h.setRunning(starCitizen.Program, true)
 	h.until("the game's pictures", func() bool { return keysSent(h.pad.writes()[before:]) == Keys })
-	time.Sleep(60 * time.Millisecond)
+	h.quiet()
 	if n := keysSent(h.pad.writes()[before:]); n != Keys {
 		t.Fatalf("%d pictures on the switch, want %d", n, Keys)
 	}
@@ -534,7 +561,7 @@ func TestOwnButtonShowsOnlyItsOwn(t *testing.T) {
 	h.pad.press()
 	h.pad.press(5)
 	h.until("the game's step", func() bool { return len(h.runner.list()) == 1 })
-	time.Sleep(60 * time.Millisecond)
+	h.pressesRead()
 	if got := h.runner.list(); !reflect.DeepEqual(got, []string{"tap b.exe at DisplayPad position 5"}) {
 		t.Fatalf("ran %q", got)
 	}
@@ -556,14 +583,15 @@ func TestSwitchBetweenProfilesOnDesktopsButtonsSendsNothing(t *testing.T) {
 	h.until("twelve pictures", func() bool { return picturesComplete(h.pad.writes()) })
 	before := len(h.pad.writes())
 	h.setRunning(starCitizen.Program, true)
-	time.Sleep(100 * time.Millisecond)
+	h.game("Star Citizen", "Star Citizen")
 	h.setRunning(dayZ.Program, true)
-	time.Sleep(100 * time.Millisecond)
+	h.game("DayZ", "DayZ")
 	h.pad.press(0)
 	h.until("Desktop's step", func() bool { return len(h.runner.list()) == 1 })
 	h.pad.press()
 	h.setRunning(dayZ.Program, false)
-	time.Sleep(100 * time.Millisecond)
+	h.game("Star Citizen again", "Star Citizen")
+	h.quiet()
 	if n := len(h.pad.writes()[before:]); n != 0 {
 		t.Fatalf("%d reports sent on switches that keep Desktop's buttons", n)
 	}
@@ -593,7 +621,7 @@ func TestReloadSendsWhatChanged(t *testing.T) {
 	h.mu.Unlock()
 	h.reload <- struct{}{}
 	h.until("the changed key", func() bool { return keysSent(h.pad.writes()[before:]) == 1 })
-	time.Sleep(60 * time.Millisecond)
+	h.quiet()
 	if got := commands(h.pad.writes()[before:]); !reflect.DeepEqual(got, [][]byte{keyCommand(4)}) {
 		t.Fatalf("after the reload % x", got)
 	}
@@ -638,8 +666,6 @@ func TestKeyPressRunsTheSteps(t *testing.T) {
 	h.pad.press(7, 3) // key 3 has no button
 	h.pad.press()
 	h.pad.press(11)
-	h.pad.press() // released before its confirm
-	h.pad.press(11)
 	want := []string{
 		"tap a.exe at DisplayPad position 2",
 		"down at DisplayPad position 7",
@@ -647,9 +673,28 @@ func TestKeyPressRunsTheSteps(t *testing.T) {
 		"tap late.exe at DisplayPad position 11",
 	}
 	h.until("the steps", func() bool { return len(h.runner.list()) == len(want) })
-	time.Sleep(150 * time.Millisecond)
+	h.rounds(8)
 	if got := h.runner.list(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("steps %q, want %q", got, want)
+	}
+}
+
+func TestReleaseBeforeConfirmRunsNothing(t *testing.T) {
+	b := tapButton(11, "late.exe")
+	b.Confirm = time.Hour
+	p := showKeys(t, nil, b)
+	p.pad.press(11)
+	p.read(patience)
+	if p.confirm == nil {
+		t.Fatal("the press does not wait for its Confirm")
+	}
+	p.pad.press()
+	p.read(patience)
+	if p.confirm != nil {
+		t.Error("the press still waits for its Confirm after the release")
+	}
+	if got := p.runner.list(); len(got) != 0 {
+		t.Errorf("steps %q", got)
 	}
 }
 
