@@ -6,6 +6,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0-beta.1] - 2026-12-24
+
 ### Highlights
 - The whole window has a new look, and the Buttons and Lighting tabs are redesigned.
 - Each game profile has the same name on every device, and you choose which one is active when no game runs.
