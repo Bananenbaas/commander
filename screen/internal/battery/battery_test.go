@@ -11,8 +11,6 @@ import (
 	"time"
 )
 
-// source is a fake device: it answers with level and err and counts the
-// reads.
 type source struct {
 	mu    sync.Mutex
 	level Level
@@ -58,8 +56,6 @@ func TestStatesBeforeAnyRead(t *testing.T) {
 	}
 }
 
-// The first poll reads at once; after that a device is read again only
-// once Every has passed since its last read.
 func TestPollEveryFiveMinutes(t *testing.T) {
 	src := &source{level: Level{Percent: 95}}
 	r, changes := newReader(src)
@@ -85,7 +81,6 @@ func TestPollEveryFiveMinutes(t *testing.T) {
 	if src.count() != 3 {
 		t.Fatalf("%d reads after 10 minutes, want 3", src.count())
 	}
-	// The same level each time: OnChange only once.
 	if len(*changes) != 1 {
 		t.Fatalf("%d changes, want 1", len(*changes))
 	}
@@ -95,8 +90,6 @@ func TestPollEveryFiveMinutes(t *testing.T) {
 	}
 }
 
-// A device change asks for a read of every device, due or not; the clock
-// of the next read starts again from it.
 func TestPollAll(t *testing.T) {
 	src := &source{level: Level{Percent: 60}}
 	r, _ := newReader(src)
@@ -132,8 +125,6 @@ func TestNext(t *testing.T) {
 	}
 }
 
-// While G HUB runs the source sends nothing and says so: the level is not
-// known, and the next read waits the 5 minutes as any other.
 func TestPollSkippedWhileOwnSoftwareRuns(t *testing.T) {
 	src := &source{level: Level{Percent: 80}}
 	r, changes := newReader(src)
@@ -196,7 +187,6 @@ func TestPollOtherErrorAndUnbelievableLevel(t *testing.T) {
 	}
 }
 
-// Run reads at once, and again for Changed.
 func TestRun(t *testing.T) {
 	src := &source{level: Level{Percent: 50}}
 	got := make(chan []State, 4)
@@ -229,8 +219,6 @@ func TestRun(t *testing.T) {
 	<-done
 }
 
-// TestLevelText: the one place that words a level, for the tooltips and the
-// line of a device's page.
 func TestLevelText(t *testing.T) {
 	cases := []struct {
 		level Level
@@ -286,9 +274,6 @@ func TestTipPart(t *testing.T) {
 	}
 }
 
-// SetDevices: a device taken away is no longer read and its level is gone;
-// put back, it is read again at the next poll, and a device that stays
-// keeps what is known of it.
 func TestSetDevices(t *testing.T) {
 	src := &source{level: Level{Percent: 80}}
 	r, changes := newReader(src)
@@ -317,15 +302,12 @@ func TestSetDevices(t *testing.T) {
 	if s := r.States(); len(s) != 1 || s[0].Level.Known() || s[0].Seen {
 		t.Fatalf("put back, before a read: %+v", s)
 	}
-	// Not due by the clock of its earlier read: it counts as never read.
 	r.Poll(t0.Add(Every+time.Second), false)
 	if src.count() != 2 || r.States()[0].Level.Percent != 80 {
 		t.Fatalf("put back: %d reads, states %+v", src.count(), r.States())
 	}
 }
 
-// While a level is not known the device is read again after Retry, not
-// after Every: a device that slept at a read is back soon after it wakes.
 func TestRetryWhileNotKnown(t *testing.T) {
 	src := &source{err: ErrNotConnected}
 	r, _ := newReader(src)
@@ -344,15 +326,12 @@ func TestRetryWhileNotKnown(t *testing.T) {
 	if src.count() != 2 || r.States()[0].Level != (Level{Percent: 95}) {
 		t.Fatalf("after Retry: %d reads, state %+v", src.count(), r.States()[0])
 	}
-	// Known again: back to Every.
 	r.Poll(t0.Add(2*Retry), false)
 	if src.count() != 2 {
 		t.Fatalf("%d reads Retry after a level was read, want 2", src.count())
 	}
 }
 
-// A level read elsewhere counts as a read of the reader's own: the state,
-// one change, a line in the log, and the next read Every later.
 func TestReport(t *testing.T) {
 	src := &source{err: ErrNotConnected}
 	var report func(Level)
@@ -389,7 +368,6 @@ func TestReport(t *testing.T) {
 	}
 }
 
-// The log says when a level that was known is no longer known, once.
 func TestLogSaysTheLevelWentAway(t *testing.T) {
 	src := &source{level: Level{Percent: 95}}
 	var lines []string
@@ -419,4 +397,26 @@ func slicesEqual(a, b []string) bool {
 		}
 	}
 	return true
+}
+
+func TestOnChangeMayAskForTheStates(t *testing.T) {
+	src := &source{level: Level{Percent: 95}}
+	var seen []int
+	r := &Reader{Devices: []Device{{ID: "g703", Name: "G703", Read: src.read}}}
+	r.OnChange = func([]State) { seen = append(seen, len(r.States())) }
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		r.Poll(t0, false)
+		r.Report("g703", Level{Percent: 94})
+		r.SetDevices(nil)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the reader held its lock while it told of a change")
+	}
+	if fmt.Sprint(seen) != "[1 1 0]" {
+		t.Errorf("devices seen at each change %v, want [1 1 0]", seen)
+	}
 }
