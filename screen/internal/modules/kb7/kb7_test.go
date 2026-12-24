@@ -13,8 +13,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/modules/logitech"
 )
 
-// fakeKeyboard is the supervisor's switch: it counts the requests and
-// answers each with answer, a channel the test closes or leaves open.
 type fakeKeyboard struct {
 	mu      sync.Mutex
 	on, off int
@@ -76,10 +74,8 @@ func TestIdentify(t *testing.T) {
 	}
 }
 
-// Start asks for the keyboard and does not wait for the answer: at the
-// start of Commander nothing serves the request yet.
 func TestStartDoesNotWait(t *testing.T) {
-	kb := &fakeKeyboard{answer: make(chan struct{})} // never answered
+	kb := &fakeKeyboard{answer: make(chan struct{})}
 	done := make(chan module.Instance, 1)
 	go func() {
 		inst, err := Module{}.Start(context.Background(), module.Host{Keyboard: kb})
@@ -93,7 +89,7 @@ func TestStartDoesNotWait(t *testing.T) {
 		if inst == nil {
 			t.Fatal("no instance")
 		}
-		inst.Reload() // nothing to do, and nothing asked
+		inst.Reload()
 	case <-time.After(2 * time.Second):
 		t.Fatal("Start waits for the supervisor")
 	}
@@ -102,7 +98,6 @@ func TestStartDoesNotWait(t *testing.T) {
 	}
 }
 
-// Stop passes the switch off on and waits for the supervisor's answer.
 func TestStopWaitsForTheAnswer(t *testing.T) {
 	kb := &fakeKeyboard{answer: make(chan struct{})}
 	inst, err := Module{}.Start(context.Background(), module.Host{Keyboard: kb})
@@ -130,7 +125,6 @@ func TestStopWaitsForTheAnswer(t *testing.T) {
 	}
 }
 
-// A supervisor that has ended answers at once: quitting does not wait.
 func TestStopAfterTheSupervisorEnded(t *testing.T) {
 	kb := &fakeKeyboard{answer: closed()}
 	inst, err := Module{}.Start(context.Background(), module.Host{Keyboard: kb})
@@ -146,8 +140,6 @@ func TestStopAfterTheSupervisorEnded(t *testing.T) {
 	}
 }
 
-// A supervisor that does not come to the request in time: Stop gives up
-// waiting and says so. The request stays asked.
 func TestStopGivesUpWaiting(t *testing.T) {
 	kb := &fakeKeyboard{answer: make(chan struct{})}
 	inst, err := Module{}.Start(context.Background(), module.Host{Keyboard: kb})
@@ -162,7 +154,6 @@ func TestStopGivesUpWaiting(t *testing.T) {
 	}
 }
 
-// Without a supervisor (a host that has none) the module does nothing.
 func TestWithoutASupervisor(t *testing.T) {
 	inst, err := Module{}.Start(context.Background(), module.Host{})
 	if err != nil {
@@ -173,7 +164,6 @@ func TestWithoutASupervisor(t *testing.T) {
 	}
 }
 
-// In a registry the switch reaches the supervisor: off stops, on starts.
 func TestSwitchThroughTheRegistry(t *testing.T) {
 	kb := &fakeKeyboard{answer: closed()}
 	reg, err := module.NewRegistry([]module.Module{Module{}}, module.Settings{Off: []string{"kb7"}}, nil)
