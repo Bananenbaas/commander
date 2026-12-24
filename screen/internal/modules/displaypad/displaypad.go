@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Package displaypad is the DisplayPad's device module: it wires the loop
-// of package internal/displaypad into Commander. The protocol, the check of
-// every command (displaypad.Allowed) and the loop stay in that package.
 package displaypad
 
 import (
@@ -19,20 +16,14 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
-// ID is the module's id: its page, its settings key and its folder.
 const ID module.ID = "displaypad"
 
-// Lead is the DisplayPad page's lead line, shown under its switch too.
 const Lead = "Mountain DisplayPad · 12 buttons with a screen each"
 
-// Module is the DisplayPad's module. The zero value opens the real
-// DisplayPad.
 type Module struct {
-	// Open opens the DisplayPad; nil: displaypad.Open.
 	Open func() (pad.Transport, error)
 }
 
-// Info describes the module.
 func (Module) Info() module.Info {
 	return module.Info{
 		ID:     ID,
@@ -44,14 +35,10 @@ func (Module) Info() module.Info {
 	}
 }
 
-// Identify is the DisplayPad in the list Windows keeps.
 func (m Module) Identify(list []device.HIDCollection) []module.Model {
 	return module.Match(m.Info().Models, list)
 }
 
-// Start runs the DisplayPad's loop, apart from the KB7's, with a step
-// runner of its own, until Stop. Its status goes to h.Report as a
-// displaypad.Status.
 func (m Module) Start(ctx context.Context, h module.Host) (module.Instance, error) {
 	open := m.Open
 	if open == nil {
@@ -104,9 +91,6 @@ func (m Module) Start(ctx context.Context, h module.Host) (module.Instance, erro
 	return i, nil
 }
 
-// setup reads what the loop works from: the game profiles and
-// devices/displaypad/. When the folder does not load, the loop keeps what it
-// had.
 func setup(dir string) (*pad.Setup, error) {
 	cfg, err := layout.Load(dir)
 	if err != nil {
@@ -119,7 +103,6 @@ func setup(dir string) (*pad.Setup, error) {
 	return &pad.Setup{Games: cfg.Games, Desktop: cfg.Desktop, Pad: pd}, nil
 }
 
-// instance is the DisplayPad's loop while the module is on.
 type instance struct {
 	reload, values chan struct{}
 	locks          chan bool
@@ -136,26 +119,20 @@ func (i *instance) status(st pad.Status) {
 	}
 }
 
-// Reload has the loop read the configuration again; it never blocks.
 func (i *instance) Reload() {
 	select {
 	case i.reload <- struct{}{}:
-	default: // one is waiting already
+	default:
 	}
 }
 
-// Values has the loop draw again the keys whose plugin values changed; it
-// never blocks.
 func (i *instance) Values() {
 	select {
 	case i.values <- struct{}{}:
-	default: // one is waiting already
+	default:
 	}
 }
 
-// Stop ends the loop, which closes the DisplayPad, and the step runner,
-// which lets go of the keys its buttons hold. Then it reports the
-// DisplayPad as not in use.
 func (i *instance) Stop(wait time.Duration) bool {
 	i.cancel()
 	ok := true

@@ -16,7 +16,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/run"
 )
 
-// reports keeps what the module reported.
 type reports struct {
 	mu   sync.Mutex
 	list []any
@@ -60,9 +59,6 @@ func TestInfo(t *testing.T) {
 	}
 }
 
-// TestOffNeverOpens: while the module is off, Commander never tries to open
-// the DisplayPad; switched on, the loop runs and looks for it, and switched
-// off again it stops and reports the DisplayPad as not in use.
 func TestOffNeverOpens(t *testing.T) {
 	var opens atomic.Int32
 	var off atomic.Bool
@@ -115,5 +111,25 @@ func TestOffNeverOpens(t *testing.T) {
 	}
 	if !r.Stop(time.Second) {
 		t.Fatal("Stop")
+	}
+}
+
+func TestReloadAndValuesDoNotWait(t *testing.T) {
+	i := &instance{reload: make(chan struct{}, 1), values: make(chan struct{}, 1)}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for range 3 {
+			i.Reload()
+			i.Values()
+		}
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("a loop that is busy holds up its caller")
+	}
+	if len(i.reload) != 1 || len(i.values) != 1 {
+		t.Errorf("%d reloads and %d values wait, want 1 each", len(i.reload), len(i.values))
 	}
 }
