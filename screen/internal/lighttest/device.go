@@ -3,6 +3,7 @@
 package lighttest
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"slices"
@@ -22,6 +23,7 @@ type Packet struct {
 	Kind  device.ReportKind
 	Bytes []byte
 	Wait  time.Duration
+	Reply *Read
 }
 
 type Span struct {
@@ -53,6 +55,7 @@ type Zone struct {
 	Second     []Show
 	NoQuestion bool
 	Fit        func(shows []Show, a Answers) Fitted
+	Explain    func(a Answers) string
 }
 
 type Fitted struct {
@@ -63,8 +66,13 @@ type Fitted struct {
 
 type Forbidden struct {
 	Kind   device.ReportKind
+	At     int
 	Prefix []byte
 	Why    string
+}
+
+func (f Forbidden) is(p Packet) bool {
+	return f.Kind == p.Kind && len(p.Bytes) >= f.At+len(f.Prefix) && bytes.Equal(p.Bytes[f.At:f.At+len(f.Prefix)], f.Prefix)
 }
 
 type Device struct {
@@ -72,6 +80,7 @@ type Device struct {
 	Vendor, Product uint16
 	Match           func(device.HIDCollection) bool
 	Programs        []Program
+	Background      []Program
 	Reads           []Read
 	Start           []Packet
 	Zones           []Zone
@@ -126,11 +135,30 @@ func (d Device) packets() []Packet {
 	return append(out, d.Restore...)
 }
 
+func (d Device) answers() []Read {
+	out := slices.Clone(d.Reads)
+	for _, p := range d.packets() {
+		if p.Reply != nil {
+			out = append(out, *p.Reply)
+		}
+	}
+	return out
+}
+
+func (d Device) forbidden(p Packet) error {
+	for _, f := range d.Never {
+		if f.is(p) {
+			return fmt.Errorf("lighttest: % x is on the list, but it's never sent: %s", p.Bytes, f.Why)
+		}
+	}
+	return nil
+}
+
 func (d Device) check() error {
 	if d.Name == "" || d.WayBack == "" {
 		return errors.New("lighttest: a device without a name or a way back")
 	}
-	for _, r := range d.Reads {
+	for _, r := range d.answers() {
 		if len(r.Answer.Bytes) == 0 || r.Answer.Kind == device.OutputReport {
 			return fmt.Errorf("lighttest: read %q has no answer to look for", r.Name)
 		}
@@ -154,10 +182,8 @@ func (d Device) check() error {
 		if len(p.Bytes) == 0 || p.Kind == device.InputReport {
 			return errors.New("lighttest: a packet that can't be sent")
 		}
-		for _, f := range d.Never {
-			if f.Kind == p.Kind && len(p.Bytes) >= len(f.Prefix) && slices.Equal(p.Bytes[:len(f.Prefix)], f.Prefix) {
-				return fmt.Errorf("lighttest: % x is on the list, but it's never sent: %s", p.Bytes, f.Why)
-			}
+		if err := d.forbidden(p); err != nil {
+			return err
 		}
 	}
 	return nil

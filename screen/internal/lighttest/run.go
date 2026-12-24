@@ -204,6 +204,11 @@ func (r *runner) describe(j *job) {
 	for _, l := range r.windowsLightingLines(j) {
 		r.note("%s", l)
 	}
+	if names, err := r.sys.Programs(); err == nil {
+		if found := programsIn(names, j.dev.Background); len(found) > 0 {
+			r.note(textAlsoRunning, strings.Join(found, ", "))
+		}
+	}
 }
 
 func (r *runner) readOnly(j *job) {
@@ -422,7 +427,7 @@ func (r *runner) reads(j *job) error {
 		}
 		if rd.Check != nil {
 			if err := rd.Check(answer); err != nil {
-				r.note("Not the expected answer: %s", r.outside(err.Error()))
+				r.note("%s%s", textNotExpected, r.outside(err.Error()))
 				if rd.Needed {
 					return fmt.Errorf("%w: %w", errUnknown, err)
 				}
@@ -469,6 +474,11 @@ func (r *runner) zone(j *job) error {
 	}
 	if err := r.showZone(j, z); err != nil {
 		return err
+	}
+	if z.Explain != nil && strings.HasPrefix(j.results[j.next], textAnswerNone) {
+		if why := z.Explain(j.answers); why != "" {
+			j.results[j.next] += " (" + why + ")"
+		}
 	}
 	first := j.results[j.next]
 	if len(z.Second) > 0 && (r.sys.Dry || !j.second && strings.HasPrefix(first, textAnswerNone)) {
@@ -879,6 +889,9 @@ func (r *runner) exchange(e exchange) {
 		what = "read"
 	}
 	if r.sys.Dry {
+		if e.err != nil {
+			return
+		}
 		if e.read {
 			what = "example answer"
 		} else {
@@ -898,6 +911,9 @@ func (r *runner) exchange(e exchange) {
 		line += " (failed: " + r.outside(e.err.Error()) + ")"
 	}
 	r.note("%s", line)
+	for _, f := range e.facts {
+		r.note("%s", f)
+	}
 }
 
 func (r *runner) clock() string { return r.sys.Now().Format(clockForm) }

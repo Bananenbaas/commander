@@ -26,7 +26,13 @@ type Fake struct {
 }
 
 func NewFake(d Device, c device.HIDCollection) *Fake {
-	return &Fake{c: c, reads: d.Reads}
+	f := &Fake{c: c, reads: slices.Clone(d.Reads)}
+	for _, p := range d.packets() {
+		if p.Reply != nil && p.Reply.Example != nil {
+			f.reads = append(f.reads, Read{Ask: p, Answer: p.Reply.Answer, Example: p.Reply.Example})
+		}
+	}
+	return f
 }
 
 func (f *Fake) takes(kind device.ReportKind, length int, report []byte) error {

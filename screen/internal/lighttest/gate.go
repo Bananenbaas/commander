@@ -39,6 +39,7 @@ type exchange struct {
 	data   []byte
 	mask   []Span
 	others int
+	facts  []string
 	err    error
 }
 
@@ -70,7 +71,7 @@ func newGate(d Device, c device.HIDCollection) (*gate, error) {
 		g.allowed[key(p.Kind, g.fill(p))] = true
 		g.uses(p.Kind)
 	}
-	for _, r := range d.Reads {
+	for _, r := range d.answers() {
 		need := max(len(r.Answer.Bytes), len(r.Example))
 		for _, m := range r.Mask {
 			need = max(need, m.To)
@@ -158,6 +159,11 @@ func (g *gate) send(p Packet) error {
 	if err := g.hooks.guard(); err != nil {
 		return err
 	}
+	if p.Reply != nil && p.Reply.Answer.Kind == device.InputReport {
+		if err := g.h.Flush(); err != nil {
+			return &DeviceError{What: "send", Err: err}
+		}
+	}
 	out := bytes.Clone(b)
 	var err error
 	if p.Kind == device.FeatureReport {
@@ -172,7 +178,27 @@ func (g *gate) send(p Packet) error {
 	if p.Wait > 0 {
 		g.hooks.sleep(p.Wait)
 	}
+	if p.Reply != nil {
+		g.reply(*p.Reply)
+	}
 	return nil
+}
+
+func (g *gate) reply(r Read) {
+	b, others, err := g.take(r)
+	if err != nil {
+		return
+	}
+	e := exchange{read: true, kind: r.Answer.Kind, data: bytes.Clone(b), mask: r.Mask, others: others}
+	if r.Check != nil {
+		if err := r.Check(b); err != nil {
+			e.facts = []string{textNotExpected + err.Error()}
+		}
+	}
+	if r.Facts != nil && e.facts == nil {
+		e.facts = r.Facts(b)
+	}
+	g.hooks.note(e)
 }
 
 func (g *gate) read(r Read) ([]byte, error) {
@@ -196,12 +222,18 @@ func (g *gate) read(r Read) ([]byte, error) {
 			return nil, err
 		}
 	}
-	var b []byte
-	var others int
-	var err error
-	if feature {
+	b, others, err := g.take(r)
+	if err != nil {
+		return nil, err
+	}
+	g.hooks.note(exchange{read: true, kind: r.Answer.Kind, data: bytes.Clone(b), mask: r.Mask, others: others})
+	return b, nil
+}
+
+func (g *gate) take(r Read) (b []byte, others int, err error) {
+	if r.Answer.Kind == device.FeatureReport {
 		if err := g.hooks.guard(); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		b = make([]byte, g.c.FeatureLen)
 		b[0] = r.Answer.Bytes[0]
@@ -211,13 +243,12 @@ func (g *gate) read(r Read) ([]byte, error) {
 	}
 	if err != nil {
 		g.hooks.note(exchange{read: true, kind: r.Answer.Kind, others: others, err: err})
-		return nil, &DeviceError{What: "read", Err: err}
+		return nil, 0, &DeviceError{What: "read", Err: err}
 	}
 	for _, m := range r.Mask {
 		clear(b[min(m.From, len(b)):min(m.To, len(b))])
 	}
-	g.hooks.note(exchange{read: true, kind: r.Answer.Kind, data: bytes.Clone(b), mask: r.Mask, others: others})
-	return b, nil
+	return b, others, nil
 }
 
 func (g *gate) listen(r Read) (answer []byte, others int, err error) {

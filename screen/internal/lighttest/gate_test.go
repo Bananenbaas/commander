@@ -98,6 +98,10 @@ func meaning(b []byte) string {
 	return string(bytes.TrimRight(b, "\x00"))
 }
 
+func neverPacket(f Forbidden) Packet {
+	return Packet{Kind: f.Kind, Bytes: append(make([]byte, f.At), f.Prefix...)}
+}
+
 func testDevices() []Device {
 	return []Device{featureDevice(), outputDevice(2, 0xe0, 353), outputDevice(3, 0x22, 512)}
 }
@@ -199,7 +203,7 @@ func TestOnlyTheListPasses(t *testing.T) {
 			}
 		}
 		for _, f := range d.Never {
-			if err := o.g.send(Packet{Kind: f.Kind, Bytes: f.Prefix}); !errors.Is(err, ErrRefused) {
+			if err := o.g.send(neverPacket(f)); !errors.Is(err, ErrRefused) {
 				t.Errorf("% x (%s): %v", f.Prefix, f.Why, err)
 			}
 		}
@@ -235,7 +239,7 @@ func TestOnlyTheListPasses(t *testing.T) {
 
 func TestAForbiddenPacketOnTheListIsFound(t *testing.T) {
 	for _, d := range allDevices() {
-		d.Zones[0].Shows[0].Packets[0].Bytes = append(bytes.Clone(d.Never[0].Prefix), 1, 2)
+		d.Zones[0].Shows[0].Packets[0].Bytes = append(neverPacket(d.Never[0]).Bytes, 1, 2)
 		if _, err := newGate(d, d.Example); err == nil || !strings.Contains(err.Error(), d.Never[0].Why) {
 			t.Errorf("%s: %v", d.Name, err)
 		}
