@@ -67,10 +67,6 @@ func TestBatteryRead(t *testing.T) {
 	}
 }
 
-// TestOffNeverOpens: while the module is off, Commander has no owner of
-// the G703 and no battery to read, so nothing opens the mouse. Switched
-// on, starting opens nothing either: only a call or a battery read does.
-// Switched off again, the mouse.Owner that work may still hold opens nothing.
 func TestOffNeverOpens(t *testing.T) {
 	fm := mousetest.Measured(t, "../../g703/testdata")
 	var opens atomic.Int32
@@ -118,7 +114,6 @@ func TestOffNeverOpens(t *testing.T) {
 	if r.Instance(ID) != nil || len(r.Batteries()) != 0 {
 		t.Fatal("switched off, the module still runs")
 	}
-	// What was handed out before the switch finds no mouse.
 	if owner.Check() {
 		t.Error("the mouse.Owner of a module switched off found the mouse")
 	}
