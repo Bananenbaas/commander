@@ -19,10 +19,8 @@ import (
 )
 
 const (
-	// ReleasesURL lists the newest releases of the project.
 	ReleasesURL = "https://api.github.com/repos/Bananenbaas/commander/releases?per_page=20"
-	// MaxSize is the largest body Commander accepts for a download.
-	MaxSize = 64 << 20
+	MaxSize     = 64 << 20
 
 	listTimeout     = 15 * time.Second
 	downloadTimeout = 5 * time.Minute
@@ -31,44 +29,27 @@ const (
 	maxRedirects    = 3
 )
 
-// The rules for where the updater may fetch from. A release asset address
-// from the API answer must start with assetPrefix, which is the project's own
-// release download address built from ReleasesURL. A redirect must stay on
-// https and lead to a host these functions accept. Only tests replace them
-// (see useTestRules); nothing in the shipped program reads a setting, an
-// environment variable or a file for them.
 var (
-	assetPrefix    = releasePrefix(ReleasesURL)
-	redirectScheme = "https"
-	// anyPort lets a test server's port pass; the shipped program accepts
-	// no port or 443 only.
-	anyPort = false
-	// assetRedirectHost: GitHub's release downloads answer with a redirect to
-	// its storage hosts, which are subdomains of githubusercontent.com, and a
-	// repository that was renamed redirects within github.com.
+	assetPrefix       = releasePrefix(ReleasesURL)
+	redirectScheme    = "https"
+	anyPort           = false
 	assetRedirectHost = func(h string) bool {
 		return h == "github.com" || h == "githubusercontent.com" || strings.HasSuffix(h, ".githubusercontent.com")
 	}
-	// apiRedirectHost: the API redirects a renamed repository to itself.
 	apiRedirectHost = func(h string) bool { return h == "api.github.com" }
 )
 
-// releasePrefix turns ReleasesURL into
-// https://github.com/<owner>/<repo>/releases/download/.
 func releasePrefix(apiURL string) string {
 	rest := strings.TrimPrefix(apiURL, "https://api.github.com/repos/")
 	repo, _, _ := strings.Cut(rest, "/releases")
 	return "https://github.com/" + repo + "/releases/download/"
 }
 
-// Client talks to GitHub. The zero value of HTTP is a client without a timeout
-// of its own; every call sets its own deadline on the context it is given.
 type Client struct {
 	HTTP      *http.Client
 	ListURL   string
 	UserAgent string
-	// Logf, when set, receives the line that says which rule refused an address.
-	Logf func(string, ...any)
+	Logf      func(string, ...any)
 }
 
 func (c *Client) logf(format string, args ...any) {
@@ -77,10 +58,6 @@ func (c *Client) logf(format string, args ...any) {
 	}
 }
 
-// checkAsset reports whether an asset address of a release may be fetched: it
-// starts with assetPrefix, and the parsed address has the scheme and host of
-// the prefix, no userinfo, and a path that, decoded, has no dot segments and
-// stays under the prefix's path.
 func (c *Client) checkAsset(raw string) bool {
 	if assetAddressOK(raw) {
 		return true
@@ -108,10 +85,6 @@ func assetAddressOK(raw string) bool {
 	return path.Clean(u.Path) == u.Path && strings.HasPrefix(u.Path, strings.TrimSuffix(want.Path, "/")+"/")
 }
 
-// plain drops the address from an error of the HTTP client: a *url.Error
-// carries the address of the failed request in full, query string included,
-// which may hold a token. Every error that leaves this package from a request
-// goes through it.
 func plain(err error) error {
 	var ue *url.Error
 	if errors.As(err, &ue) {
@@ -119,8 +92,6 @@ func plain(err error) error {
 	}
 	return err
 }
-// redirectPolicy limits redirects to maxRedirects, to redirectScheme and to
-// hosts that allowed accepts.
 func (c *Client) redirectPolicy(allowed func(string) bool) func(*http.Request, []*http.Request) error {
 	return func(req *http.Request, via []*http.Request) error {
 		host := strings.ToLower(req.URL.Hostname())
@@ -146,8 +117,6 @@ func (c *Client) httpClient() *http.Client {
 	return &http.Client{}
 }
 
-// get starts a GET and returns the response, which the caller must close. A
-// status outside 2xx is an error.
 func (c *Client) get(ctx context.Context, addr, accept string, allowed func(string) bool) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, addr, nil)
 	if err != nil {
@@ -172,7 +141,6 @@ func (c *Client) get(ctx context.Context, addr, accept string, allowed func(stri
 	return resp, nil
 }
 
-// Releases fetches the release list.
 func (c *Client) Releases(ctx context.Context) ([]Release, error) {
 	addr := c.ListURL
 	if addr == "" {
@@ -192,13 +160,8 @@ func (c *Client) Releases(ctx context.Context) ([]Release, error) {
 	return rels, nil
 }
 
-// ErrAssetAddress is what Download returns for a release whose asset address
-// is not the project's own release download address. Its text is shown to the
-// user as it is.
 var ErrAssetAddress = errors.New("Commander didn't download this update, because its download link doesn't lead to Commander's releases on GitHub. Your current version keeps working. You can download the new version yourself from Commander's releases page on GitHub.")
 
-// Download fetches SumsAsset, then streams ExeAsset of rel into dst and checks
-// it against the sum. dst must not exist; on any failure it is removed again.
 func (c *Client) Download(ctx context.Context, rel Release, dst string) error {
 	exe, ok := rel.Asset(ExeAsset)
 	if !ok {

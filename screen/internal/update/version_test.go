@@ -5,7 +5,6 @@ package update
 import "testing"
 
 func TestCompareOrder(t *testing.T) {
-	// ascending
 	tags := []string{"v0.1.0-alpha.1", "v0.1.0-beta.1", "v0.1.0-beta.2", "v0.1.0-beta.9",
 		"v0.1.0-beta.10", "v0.1.0-rc.1", "v0.1.0", "v0.1.1", "v0.2.0", "v1.0.0"}
 	vs := make([]Version, len(tags))
@@ -35,8 +34,6 @@ func TestCompareOrder(t *testing.T) {
 }
 
 func TestComparePrefixAndNumeric(t *testing.T) {
-	// A shorter list ranks below a longer one with an equal prefix; a numeric
-	// identifier ranks below an alphanumeric one.
 	order := []string{"v1.0.0-1", "v1.0.0-a", "v1.0.0-a.1", "v1.0.0-a.b"}
 	for i := 0; i+1 < len(order); i++ {
 		a, _ := ParseVersion(order[i])

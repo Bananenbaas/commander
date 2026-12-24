@@ -8,20 +8,17 @@ import (
 	"strings"
 )
 
-// The files a release must carry to be installable.
 const (
 	ExeAsset  = "commander-windows-amd64.exe"
 	SumsAsset = "SHA256SUMS.txt"
 )
 
-// Asset is one file attached to a release.
 type Asset struct {
 	Name string `json:"name"`
 	URL  string `json:"browser_download_url"`
 	Size int64  `json:"size"`
 }
 
-// Release is one entry of GitHub's release list.
 type Release struct {
 	Tag        string  `json:"tag_name"`
 	Draft      bool    `json:"draft"`
@@ -30,7 +27,6 @@ type Release struct {
 	Assets     []Asset `json:"assets"`
 }
 
-// Asset returns the attached file with the given name.
 func (r Release) Asset(name string) (Asset, bool) {
 	for _, a := range r.Assets {
 		if a.Name == name {
@@ -40,10 +36,6 @@ func (r Release) Asset(name string) (Asset, bool) {
 	return Asset{}, false
 }
 
-// Pick returns the newest release that is newer than current and can be
-// installed: not a draft, tagged with a valid version and carrying both ExeAsset
-// and SumsAsset. ok is false when there is none. err is set when current is
-// not a version, for example a development build.
 func Pick(current string, releases []Release) (rel Release, ok bool, err error) {
 	cur, err := ParseVersion(current)
 	if err != nil {
@@ -71,9 +63,6 @@ func Pick(current string, releases []Release) (rel Release, ok bool, err error) 
 	return rel, ok, nil
 }
 
-// SumFor finds the SHA-256 of the named file in the text of a SHA256SUMS.txt:
-// lines of 64 hex digits, spaces and the name, as sha256sum writes them. A *
-// before the name (binary mode) and upper-case digits are accepted.
 func SumFor(sums []byte, name string) ([32]byte, error) {
 	var sum [32]byte
 	for _, line := range strings.Split(string(sums), "\n") {
