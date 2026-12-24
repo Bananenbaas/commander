@@ -6,14 +6,14 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Commander: your devices, your way</title>
-<meta name="description" content="Commander is one open-source program for your gaming devices, in place of the software each maker ships with them. Today: the Turtle Beach KB7, the Logitech G703 and the Mountain DisplayPad. Beta, Windows.">
+<meta name="description" content="Commander is one open-source program for your gaming devices, in place of the software each maker ships with them. Today: the Turtle Beach KB7, the Logitech G703, the Mountain DisplayPad, and the lighting of the Gigabyte X570 AORUS MASTER motherboard. Beta, Windows.">
 <link rel="canonical" href="https://commander.work/">
 <link rel="icon" type="image/png" href="img/helmet-256.png">
 <meta name="theme-color" content="#080c18" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f4f6fb" media="(prefers-color-scheme: light)">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Commander: your devices, your way">
-<meta property="og:description" content="One open-source program for your gaming devices, in place of each maker's software. Today: the KB7, the G703 and the DisplayPad. Beta, Windows.">
+<meta property="og:description" content="One open-source program for your gaming devices, in place of each maker's software. Today: the KB7, the G703, the DisplayPad, and the lighting of the X570 AORUS MASTER motherboard. Beta, Windows.">
 <meta property="og:url" content="https://commander.work/">
 <meta property="og:image" content="https://commander.work/img/kb7-lighting.png">
 <link rel="preload" href="fonts/BarlowCondensed-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
@@ -50,14 +50,15 @@
       Commander is one open-source program for your gaming devices, in place
       of the software each maker ships with them. Today it runs the Turtle
       Beach KB7 keyboard, the Logitech G703 mouse and the Mountain DisplayPad:
-      buttons, pictures, lighting and game profiles, in one window.
+      buttons, pictures, lighting and game profiles, in one window. Commander
+      also sets the lighting of one motherboard, the Gigabyte X570 AORUS MASTER.
     </p>
     <p class="actions">
       <a class="btn primary" href="https://github.com/Bananenbaas/commander/releases" rel="noopener noreferrer">Get the beta on GitHub</a>
       <a class="btn" href="#direction">See where it is going</a>
     </p>
     <p class="fine">
-      <strong>Beta, for Windows.</strong> The three devices work on Windows
+      <strong>Beta, for Windows.</strong> The four devices work on Windows
       only. The command line for the KB7 also builds for Linux, but has not
       been run on a keyboard there. The programs are not code-signed, so
       Windows SmartScreen may warn before the first start. Each release lists
@@ -123,7 +124,7 @@
     talk to each other. Commander's aim is one open tool for all of it. Set up
     your gear once, your way, let the lighting run in step across every
     device, and leave the makers' software off. It started with the KB7 and
-    now runs three devices.
+    now runs four devices.
   </p>
 
   <ol class="slots">
@@ -138,9 +139,9 @@
         <rect class="glyph" x="104" y="42" width="22" height="22" rx="3"/>
         <path class="glyph" d="M111.3 42v22M118.7 42v22M104 53h22"/>
       </svg>
-      <h3>Three devices</h3>
+      <h3>Four devices</h3>
       <p class="status">Works today</p>
-      <p>The KB7 keyboard, the G703 mouse and the DisplayPad, on Windows. In beta.</p>
+      <p>The KB7 keyboard, the G703 mouse, the DisplayPad, and the lighting of the X570 AORUS MASTER motherboard, on Windows. In beta.</p>
     </li>
     <li class="slot is-live">
       <svg viewBox="0 0 142 110" aria-hidden="true">
@@ -160,7 +161,7 @@
       </svg>
       <h3>Razer, Elgato, NZXT and more</h3>
       <p class="status">Next</p>
-      <p>Razer keyboards and mice, the Elgato Stream Deck XL and NZXT Kraken Elite and Kraken 2023 coolers, which the device test already reads, and the lighting of a Gigabyte motherboard, which is being measured. None of these works with Commander today.</p>
+      <p>Razer keyboards and mice, the Elgato Stream Deck XL and NZXT Kraken Elite and Kraken 2023 coolers, which the device test already reads, and the lighting of more motherboards. None of these works with Commander today.</p>
     </li>
   </ol>
 
@@ -187,7 +188,7 @@
       <li>Firmware update and bootloader commands are never implemented. A factory reset is sent only when you ask for it and confirm it.</li>
       <li>Protocols come from watching the USB traffic of hardware we own and from open-source projects, named where they are used. The makers' programs, firmware and assets are not analyzed, decompiled or included.</li>
       <li>Before Commander first changes a device that stores settings, it saves those settings, so you can restore them. The pictures and backgrounds on a KB7 can't be read, so they aren't saved.</li>
-      <li>Nothing is written to a device while its maker's software runs.</li>
+      <li>Nothing is written to a device while its maker's software runs. The one exception is the motherboard: Commander can set its lighting while Gigabyte's RGB Fusion runs in the background, but not while RGB Fusion's window is open.</li>
     </ul>
     <p>
       The <a href="https://github.com/Bananenbaas/commander/tree/main/docs" rel="noopener noreferrer">protocol notes</a>
@@ -214,6 +215,10 @@
       <dd>Twelve buttons per game profile with pictures and actions, the brightness, and a picture of your own while Windows is locked. While Mountain's Base Camp service runs, Commander can't use the DisplayPad, even when Base Camp itself is closed. Commander says so and can switch the service off after Windows asks you; it never does that by itself.</dd>
     </div>
     <div>
+      <dt>Gigabyte X570 AORUS MASTER</dt>
+      <dd>The lighting of this motherboard: the cover over the ports at the back (I/O cover), the PCIe slots, and the fans and light strips connected to the board. Choose one color, a color cycle, breathing, or off for each part, and set how bright it is and how fast it changes. The motherboard forgets its colors when the power goes off, so Commander sends them again each time it starts. While the window of Gigabyte's RGB Fusion is open, Commander leaves the lighting alone. Other motherboards don't work with Commander yet.</dd>
+    </div>
+    <div>
       <dt>A profile per game</dt>
       <dd>When a game starts, the KB7 and the DisplayPad switch to what you set for it, and back to the default profile when it ends. You choose which profile is the default. You can also switch by hand, from the KB7 or with a button.</dd>
     </div>
@@ -227,7 +232,7 @@
     </div>
     <div>
       <dt>One window, one tray icon</dt>
-      <dd>Set everything up in one window; changes stay a draft until you press Save. Commander starts with Windows, updates itself from the releases after asking, and shows in its icon when a device needs attention. That icon can also show the G703's battery, or the battery gets an icon of its own. The KB7, the G703 and the DisplayPad each have a switch in Settings. The window needs the WebView2 runtime, which Windows 11 has.</dd>
+      <dd>Set everything up in one window; changes stay a draft until you press Save. Commander starts with Windows, updates itself from the releases after asking, and shows in its icon when a device needs attention. That icon can also show the G703's battery, or the battery gets an icon of its own. In Settings, you choose which devices Commander uses. The window needs the WebView2 runtime, which Windows 11 has.</dd>
     </div>
     <div>
       <dt>Plain files underneath</dt>
@@ -330,7 +335,8 @@ color = "#FFFFFF"</code></pre>
     Commander leaves a device alone while its maker's software runs.
     <a href="https://github.com/Bananenbaas/commander/blob/main/docs/VENDOR-SOFTWARE.md" rel="noopener noreferrer">How to close it</a>
     is listed per maker. You can keep that software installed for firmware
-    updates.
+    updates. For the motherboard, it's enough to close the window of
+    Gigabyte's RGB Fusion.
   </p>
   <p class="actions">
     <a class="btn primary" data-asset="setup" href="https://github.com/Bananenbaas/commander/releases" rel="noopener noreferrer">Download the Setup</a>
