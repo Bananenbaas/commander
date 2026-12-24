@@ -65,7 +65,7 @@ func (s *Service) savedLine(n module.DeviceName) (string, int) {
 // the sidebar's popover and as the advice of the work dialog after a save
 // that did not reach the KB7. Both take it from here, so they never differ.
 func UnplugTextFor(n module.DeviceName) string {
-	return "Unplug " + n.InSentence() + " and plug it back in."
+	return module.UnplugAdvice(n)
 }
 
 // unplugError reports whether st carries an error that unplugging the KB7
