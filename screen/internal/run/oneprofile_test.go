@@ -10,11 +10,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
-// offGame is the program of a game profile that is not on the KB7.
 const offGame = "off.exe"
 
-// offConfig is testConfig with the game profile "Off", which is not on the
-// KB7, and on game.exe's profile 2 a button that switches to it (position 9).
 func offConfig() *layout.Config {
 	cfg := testConfig()
 	cfg.Games = append(cfg.Games, layout.Game{Name: "Off", Program: offGame})
@@ -26,11 +23,6 @@ func offConfig() *layout.Config {
 	return cfg
 }
 
-// TestGameNotOnTheKB7ShowsTheDefaultProfile: a game profile that is not on
-// the KB7 has the default profile there (docs/design/one-profile.md). Its
-// game started over a game that is on the KB7 switches the keyboard to the
-// desktop's profile, where it used to stay on the other game's; when it
-// ends, the other game's profile comes back.
 func TestGameNotOnTheKB7ShowsTheDefaultProfile(t *testing.T) {
 	test(t, func(h *harness) {
 		h.running[game] = true
@@ -46,10 +38,6 @@ func TestGameNotOnTheKB7ShowsTheDefaultProfile(t *testing.T) {
 	})
 }
 
-// TestSwitchToAGameNotOnTheKB7ShowsTheDefaultProfile: a "Switch game
-// profile" step to a game profile that is not on the KB7 switches the
-// keyboard to the desktop's profile, and the status names that game
-// profile; before, the running games decided.
 func TestSwitchToAGameNotOnTheKB7ShowsTheDefaultProfile(t *testing.T) {
 	test(t, func(h *harness) {
 		h.sw = gameswitch.New(gameswitch.LeadNone)

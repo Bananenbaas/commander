@@ -10,9 +10,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// The error Windows gives when the keyboard does not take the selector write
-// counts as a read that timed out, as the logs of 2026-12-01 needed: two in a
-// row are logged with the trace and the status asks for a replug.
 func TestHealthCountsTheWindowsSemaphoreTimeout(t *testing.T) {
 	sem := fmt.Errorf("keyboard: selecting table: device: set feature report 0x05: %w", windows.ERROR_SEM_TIMEOUT)
 	test(t, func(h *harness) {

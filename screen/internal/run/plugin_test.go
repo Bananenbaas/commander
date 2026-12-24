@@ -9,8 +9,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/light"
 )
 
-// TestSignalsLightTheirState: a state named after a plugin signal is lit
-// while the plugin says the signal is on.
 func TestSignalsLightTheirState(t *testing.T) {
 	test(t, func(h *harness) {
 		cfg := testConfig()

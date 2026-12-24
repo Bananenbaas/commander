@@ -12,7 +12,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/action"
 )
 
-// stepsLog is an Injector and Launcher that writes down what it is asked.
 type stepsLog struct {
 	mu   sync.Mutex
 	done []string

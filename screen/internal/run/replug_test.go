@@ -14,8 +14,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
-// semaphore is how Windows reports a control write the keyboard does not
-// take.
 var semaphore = fmt.Errorf("%w: the semaphore timeout period has expired", device.ErrTimeout)
 
 const replugMsg = "the keyboard does not answer; unplug it and plug it back in"
@@ -27,8 +25,6 @@ func wantStatuses(h *harness, got *[]Status, want ...Status) {
 	}
 }
 
-// Three failed connects in a row ask for a replug, once; Run keeps trying,
-// and a connect that works ends it.
 func TestReplugAfterThreeFailures(t *testing.T) {
 	test(t, func(h *harness) {
 		h.notifyErr = func(n int) error {
@@ -50,8 +46,6 @@ func TestReplugAfterThreeFailures(t *testing.T) {
 	})
 }
 
-// Switches the keyboard does not confirm count; once the keyboard answers
-// again, here with a touch, the replug status ends.
 func TestReplugAfterUnconfirmedSwitchesEndsWhenTheKeyboardAnswers(t *testing.T) {
 	test(t, func(h *harness) {
 		h.switchErr = func(int) error { return unconfirmed }
@@ -71,8 +65,6 @@ func TestReplugAfterUnconfirmedSwitchesEndsWhenTheKeyboardAnswers(t *testing.T) 
 	})
 }
 
-// Notifications that are enabled at last show the keyboard answers: two
-// timeouts before and an unconfirmed switch after do not ask for a replug.
 func TestEnabledNotificationsEndTheFailures(t *testing.T) {
 	test(t, func(h *harness) {
 		h.notifyErr = func(n int) error {
@@ -98,7 +90,6 @@ func TestEnabledNotificationsEndTheFailures(t *testing.T) {
 	})
 }
 
-// Swarm II taking the keyboard is a new start as well.
 func TestReplugCountRestartsWhenSwarmTakesTheKeyboard(t *testing.T) {
 	test(t, func(h *harness) {
 		h.notifyErr = func(n int) error {
@@ -117,7 +108,6 @@ func TestReplugCountRestartsWhenSwarmTakesTheKeyboard(t *testing.T) {
 	})
 }
 
-// A profile change reported by the keyboard makes the active profile known.
 func TestProfileChangeConfirmsTheActiveProfile(t *testing.T) {
 	test(t, func(h *harness) {
 		h.switchErr = func(int) error { return unconfirmed }
@@ -128,7 +118,6 @@ func TestProfileChangeConfirmsTheActiveProfile(t *testing.T) {
 	})
 }
 
-// A keyboard that is gone is a new start: the failures before do not count.
 func TestReplugCountRestartsWhenTheKeyboardIsGone(t *testing.T) {
 	test(t, func(h *harness) {
 		h.openErr = func(n int) error {
@@ -150,8 +139,6 @@ func TestReplugCountRestartsWhenTheKeyboardIsGone(t *testing.T) {
 	})
 }
 
-// After a replug was asked for and the keyboard answered again, a new run of
-// failures asks again.
 func TestReplugAskedAgainAfterRecovery(t *testing.T) {
 	test(t, func(h *harness) {
 		h.notifyErr = func(n int) error {
@@ -160,8 +147,6 @@ func TestReplugAskedAgainAfterRecovery(t *testing.T) {
 			}
 			return nil
 		}
-		// The fourth connect works; then the keyboard is lost and fails three
-		// times more.
 		h.onPoll[4] = func() { h.push(failure(fmt.Errorf("%w: reading input", device.ErrDisconnected))) }
 		h.onPoll[9] = h.cancel
 		got := statusRun(h)
@@ -172,8 +157,6 @@ func TestReplugAskedAgainAfterRecovery(t *testing.T) {
 	})
 }
 
-// traceLog is a Trace that notes, in the harness's messages, every request
-// to write the trace, and keeps the markers.
 type traceLog struct {
 	h        *harness
 	marks    []string
@@ -184,7 +167,6 @@ func (t *traceLog) Dump(reason string) { t.h.logf("trace dump: %s", reason) }
 func (t *traceLog) Mark(text string)   { t.marks = append(t.marks, text) }
 func (t *traceLog) Answered()          { t.answered++ }
 
-// tracedRun runs testConfig with a traceLog and returns it.
 func tracedRun(h *harness) *traceLog {
 	tr := &traceLog{h: h}
 	d := h.deps()
@@ -195,8 +177,6 @@ func tracedRun(h *harness) *traceLog {
 	return tr
 }
 
-// wantDumpsAfterReplug checks that the trace is asked for n times, each
-// right after the replug advice.
 func (h *harness) wantDumpsAfterReplug(n int) {
 	h.t.Helper()
 	h.mu.Lock()
@@ -220,8 +200,6 @@ func (h *harness) wantDumpsAfterReplug(n int) {
 	}
 }
 
-// The trace is written with the replug advice, once however long the
-// keyboard keeps failing.
 func TestReplugWritesTheTrace(t *testing.T) {
 	test(t, func(h *harness) {
 		h.notifyErr = func(n int) error {
@@ -237,7 +215,6 @@ func TestReplugWritesTheTrace(t *testing.T) {
 	})
 }
 
-// After the keyboard answered, a new run of failures writes it again.
 func TestReplugWritesTheTraceOncePerEpisode(t *testing.T) {
 	test(t, func(h *harness) {
 		h.notifyErr = func(n int) error {
@@ -253,8 +230,6 @@ func TestReplugWritesTheTraceOncePerEpisode(t *testing.T) {
 	})
 }
 
-// A program of switch_when_running seen ending is marked in the trace, and
-// so is the switch that follows, with the time in between.
 func TestProgramEndIsMarked(t *testing.T) {
 	test(t, func(h *harness) {
 		h.onPoll[1] = func() { h.running[game] = true }
@@ -268,8 +243,6 @@ func TestProgramEndIsMarked(t *testing.T) {
 	})
 }
 
-// A game that is not on the KB7 has the default profile there, so its end
-// can cause a switch too, and is marked.
 func TestProgramEndWithoutProfileIsMarked(t *testing.T) {
 	test(t, func(h *harness) {
 		cfg := &layout.Config{
@@ -292,7 +265,6 @@ func TestProgramEndWithoutProfileIsMarked(t *testing.T) {
 	})
 }
 
-// Only a switch the keyboard confirmed ends the trace's episode.
 func TestConfirmedSwitchesEndTheTraceEpisode(t *testing.T) {
 	test(t, func(h *harness) {
 		h.switchErr = func(n int) error {
@@ -315,7 +287,6 @@ func TestConfirmedSwitchesEndTheTraceEpisode(t *testing.T) {
 	})
 }
 
-// Enabled notifications and an unconfirmed switch do not end the episode.
 func TestFailedSwitchDoesNotEndTheTraceEpisode(t *testing.T) {
 	test(t, func(h *harness) {
 		h.switchErr = func(int) error { return unconfirmed }

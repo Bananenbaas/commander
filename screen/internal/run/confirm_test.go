@@ -15,10 +15,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
-const confirmPos = 12 // a tap of A that needs the finger to stay down
+const confirmPos = 12
 
-// confirmConfig is testConfig with a tap button of A at position 12 of
-// profile 0 that fires after d.
 func confirmConfig(d time.Duration) *layout.Config {
 	cfg := testConfig()
 	for i := range cfg.Profiles {
@@ -59,8 +57,6 @@ func TestConfirmFiresOnceWhileHeld(t *testing.T) {
 
 func TestConfirmRestartsOnEveryTouch(t *testing.T) {
 	test(t, func(h *harness) {
-		// The release of the first touch is lost: it fired, and the next
-		// touch must fire again after its own full wait.
 		h.scripts = [][]item{{
 			touch(confirmPos, true), idleFor(1500 * time.Millisecond),
 			touch(confirmPos, true), idleFor(1500 * time.Millisecond),
@@ -73,8 +69,6 @@ func TestConfirmRestartsOnEveryTouch(t *testing.T) {
 		}
 	})
 	test(t, func(h *harness) {
-		// Unfired and unreleased, then touched again 0.3 s later: the wait
-		// starts over from the second touch.
 		h.scripts = [][]item{{
 			touch(confirmPos, true), idleFor(300 * time.Millisecond),
 			touch(confirmPos, true), idleFor(1500 * time.Millisecond),
@@ -89,7 +83,6 @@ func TestConfirmRestartsOnEveryTouch(t *testing.T) {
 
 func TestConfirmFiresWithoutOtherInput(t *testing.T) {
 	test(t, func(h *harness) {
-		// No release at all: the loop's own wake-ups find the deadline.
 		h.scripts = [][]item{{touch(confirmPos, true)}}
 		h.onPoll[1] = h.cancel
 		h.run(confirmConfig(time.Second))
@@ -106,7 +99,7 @@ func TestConfirmIsCanceled(t *testing.T) {
 		input   []item
 		confirm time.Duration
 		setup   func(h *harness)
-		want    []string // programs launched
+		want    []string
 	}{
 		{"profile change", script(touch(confirmPos, true), idleFor(500*time.Millisecond),
 			event(proto.ProfileChanged{Profile: 0}), idleFor(time.Second)), time.Second, nil, nil},
@@ -158,7 +151,7 @@ func TestConfirmFlipsTheStateWhenConfirmed(t *testing.T) {
 			h.scripts = [][]item{{touch(11, true), idleFor(hold), touch(11, false)}}
 			h.onPoll[2] = h.cancel
 			h.run(cfg)
-			wantOn := hold < time.Second // gear flips off only once confirmed
+			wantOn := hold < time.Second
 			if got := h.gearAt(3900 * time.Millisecond); got != wantOn {
 				h.t.Errorf("held %v: gear on = %v, want %v", hold, got, wantOn)
 			}

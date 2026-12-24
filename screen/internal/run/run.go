@@ -1,32 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Package run carries out the buttons' actions while the keyboard is in use.
-//
-// Run reads the taps on the keyboard, follows the active profile, switches
-// profiles when the configured programs start and stop, and leaves the
-// keyboard alone while Swarm II runs. One goroutine owns the keyboard; the
-// actions run one at a time, in the order of the taps, on a worker of their
-// own. Reading the keyboard does not wait for an action, except when held
-// keys must be released.
-//
-// Held keys are released, and the release waited for, before every profile
-// switch and before notifications are enabled (the keyboard package drops
-// the touch releases that arrive meanwhile), on every profile change, before
-// the keyboard is closed and when Run stops. The release comes after the
-// actions queued before it, so at those points reading waits until they have
-// finished.
-//
-// Only touches of kind 0x05, the widget type of application buttons, start
-// an action. Modifier and macro widgets have that type too, and a touch does
-// not tell them apart. A touch of a managed position that the keyboard shows
-// as another widget, such as a key, is ignored: the keyboard acts on it
-// itself.
-//
-// When profiles have [light], the same goroutine also streams the active
-// profile's lighting at its frame rate and passes the KB7's key presses to
-// the lighting engine; reading waits at most until the next frame is due.
-// Without [light] nothing of this happens: no frame is sent and the
-// brightness is not read.
 package run
 
 import (
@@ -55,8 +28,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
-// Keyboard holds the keyboard operations Run uses. The keyboard package's
-// *KB provides them. Run calls them from one goroutine only.
 type Keyboard interface {
 	EnableNotifications() error
 	SwitchProfile(p byte) error
@@ -68,47 +39,17 @@ type Keyboard interface {
 	Close() error
 }
 
-// Status is what the loop is doing, for a display such as a tray icon.
 type Status struct {
-	// Profile is the keyboard's active profile, -1 when unknown.
-	Profile int
-	// Name is the active profile's name as the keyboard stores it, "" when
-	// unknown.
-	Name string
-	// Game is the name of the game profile that is active: the one switched
-	// to by hand (Deps.Switch) while that holds, else the game started last
-	// among those running, also when it leaves the keyboard's profile alone.
-	// "" is the Desktop.
-	Game string
-	// Waiting says what the loop waits for: "" (nothing, the keyboard is in
-	// use), "keyboard" (not connected), "Swarm II" (left to Swarm II),
-	// WaitReplug (the keyboard does not answer, or stopped answering
-	// commands), or WaitFirmware or WaitIncomplete (as Refusal says).
-	Waiting string
-	Refusal device.Refusal
-	// Unconfirmed is set when the keyboard did not confirm the switch to
-	// Profile: it is assumed active, not known to be.
-	Unconfirmed bool
-	// ScreenOff is the KB7's screen timeout in minutes, as read or written
-	// since the keyboard was opened; 0 while it is not known.
-	ScreenOff int
-	// ScreenFailed says what failed of the screen timeout since the keyboard
-	// was opened: ScreenReadFailed, ScreenWriteFailed or "". It is tried
-	// again at the next connect.
+	Profile      int
+	Name         string
+	Game         string
+	Waiting      string
+	Refusal      device.Refusal
+	Unconfirmed  bool
+	ScreenOff    int
 	ScreenFailed string
 }
 
-// WaitReplug is Status.Waiting while the keyboard does not answer: the last
-// replugAfter attempts to connect or switch failed, for another reason than
-// the keyboard being gone. Typing may still work; unplugging the keyboard and
-// plugging it back in has been the only cure. Run keeps trying meanwhile.
-// The status ends as soon as the keyboard answers: notifications enabled, a
-// switch confirmed or any input read. Swarm II taking the keyboard, or the
-// keyboard being gone, starts the count anew.
-//
-// It is also Status.Waiting while the open keyboard does not answer the read
-// that checks it once a minute (see healthStep), until such a read answers or
-// the keyboard is closed; input read does not end that.
 const WaitReplug = "replug"
 
 const (
@@ -116,114 +57,41 @@ const (
 	WaitIncomplete = "incomplete"
 )
 
-// replugAfter is the number of failures in a row that make WaitReplug.
 const replugAfter = 3
 
-// Deps is what Run works with.
 type Deps struct {
-	// Open opens the keyboard. It returns an error matching
-	// device.ErrNotFound while no keyboard is connected. Required.
-	Open func() (Keyboard, error)
-	// Running reports which of the named programs run (procs.Running when
-	// nil).
-	Running func([]string) (map[string]bool, error)
-	// Exec carries out the actions. Required.
-	Exec *action.Executor
-	// Now is the clock that schedules the polls (time.Now when nil). It must
-	// follow real time: Run waits with the runtime's timers and only reads
-	// Now to know when the next poll or lighting frame is due and to time the
-	// lighting.
-	Now func() time.Time
-	// Poll is the time between two checks of the running programs (2 s when
-	// zero or less).
-	Poll time.Duration
-	// Logf reports what happens; nil discards it. It is called from more
-	// than one goroutine.
-	Logf func(format string, args ...any)
-	// Light renders the lighting of the profiles with [light]. Nil, or no
-	// profile with [light] in the configuration, means no lighting at all:
-	// nothing is streamed and the brightness is not read. Once Run has
-	// started, only Run uses it.
-	Light *light.Engine
-	// Keys brings the key presses of the KB7 (nil: none). It is read only
-	// when there is lighting, and may be closed.
-	Keys <-chan keys.Event
-	// Status is called from Run's goroutine whenever the status differs from
-	// the last one reported, first with {Profile: -1, Waiting: "keyboard"}
-	// before the keyboard is opened for the first time. Nil: no reports.
-	Status func(Status)
-	// LockHeld reports whether Scroll Lock, Num Lock or Caps Lock is held
-	// down on any keyboard or mouse (nil: never). While one is, and for
-	// lockWait after, no lighting and no mixer page is sent and the profile
-	// is not switched for a game: see lockWait. It is asked about once per
-	// lighting frame.
+	Open     func() (Keyboard, error)
+	Running  func([]string) (map[string]bool, error)
+	Exec     *action.Executor
+	Now      func() time.Time
+	Poll     time.Duration
+	Logf     func(format string, args ...any)
+	Light    *light.Engine
+	Keys     <-chan keys.Event
+	Status   func(Status)
 	LockHeld func() bool
-	// Resume is the profile to keep from an earlier Run in this process;
-	// nil: none. It is used at the first attempt to open the keyboard only,
-	// and dropped when Swarm II runs before that.
-	Resume *Resume
-	// Audio is shown on the keyboard's volume mixer page while the keyboard
-	// is in use; nil: no mixer, nothing of it is written. See Run.
-	Audio Audio
-	// Trace keeps the keyboard's recent traffic (device.Trace); nil: none.
-	// Run asks for it to be written to the log with the replug advice, tells
-	// it when the keyboard confirmed a switch, and marks in it a game's
-	// program seen ending and the switch that follows.
-	Trace Trace
-	// Check has the first connect compare the keyboard with the layout, as
-	// the reopening after Swarm II does.
-	Check bool
-	// Checked is called from Run's goroutine after a comparison: changed says
-	// the names or a managed profile's button table differ from what apply
-	// leaves. It is not called for a comparison in which a table could not be
-	// read and no difference was seen: the next connect compares again. Nil:
-	// no reports. Run writes nothing to the keyboard for a difference; what
-	// follows is the caller's.
-	Checked func(changed bool)
-	// Signals gives the plugin signals that are on, for the lighting states
-	// named after them (light.IsSignal); it is asked before every lighting
-	// frame. Nil: every such state is off.
-	Signals func() map[string]bool
-	// Switch is the game profile switched to by hand, which the
-	// DisplayPad's loop shares; nil: only games switch it, as before. See
-	// Run.
-	Switch *gameswitch.Switch
-	Judge  *device.Judge
+	Resume   *Resume
+	Audio    Audio
+	Trace    Trace
+	Check    bool
+	Checked  func(changed bool)
+	Signals  func() map[string]bool
+	Switch   *gameswitch.Switch
+	Judge    *device.Judge
 }
 
-// Trace is a record of the keyboard's recent traffic.
 type Trace interface {
-	// Dump writes the record to the log, saying why.
 	Dump(reason string)
-	// Mark puts text into the record.
 	Mark(text string)
-	// Answered says the keyboard confirmed a switch: a later failure is a
-	// new episode.
 	Answered()
 }
 
-// noTrace is the Trace used without one.
 type noTrace struct{}
 
 func (noTrace) Dump(string) {}
 func (noTrace) Mark(string) {}
 func (noTrace) Answered()   {}
 
-// Resume is a profile an earlier Run left the keyboard on.
-//
-// The first connect of Run goes to Profile instead of the expected profile,
-// unless a running game decides the profile and it differs: then that
-// profile wins, as always. The expected profile itself stays what the
-// running programs say, so the next poll does not switch away; later
-// program starts and stops switch as always.
-//
-// With Active, the keyboard is known to be on Profile: the keyboard stayed
-// open, or was closed only by the earlier Run's stop, in between. Then no
-// switch is sent when Profile is chosen, and a switch to another profile
-// needs no detour (see switchTo). With Known, the keyboard is known to be on
-// profile On instead, as an Apply left it; the same holds with On in the
-// place of Profile. With neither, the switch goes through another profile
-// first, as when nothing is known.
 type Resume struct {
 	Profile byte
 	Active  bool
@@ -233,18 +101,16 @@ type Resume struct {
 
 const (
 	defaultPoll = 2 * time.Second
-	readTimeout = 100 * time.Millisecond // longest wait for one input event
-	stopTimeout = 5 * time.Second        // longest wait for a running action when stopping
+	readTimeout = 100 * time.Millisecond
+	stopTimeout = 5 * time.Second
 )
 
-// spot is a button's place: profile, page and position.
 type spot struct{ profile, page, position byte }
 
 func (s spot) String() string {
 	return fmt.Sprintf("profile %d page %d position %d", s.profile, s.page, s.position)
 }
 
-// loop is the state of Run, used by its goroutine only.
 type loop struct {
 	cfg     *layout.Config
 	open    func() (Keyboard, error)
@@ -254,160 +120,76 @@ type loop struct {
 	logf    func(string, ...any)
 	w       *worker
 	status  func(Status)
-	last    Status // the last status reported
+	last    Status
 
-	names   []string         // programs checked at every poll: Swarm II first
-	order   []string         // the games' programs that run, most recently started first
-	managed []layout.Profile // profiles with buttons, ascending
+	names   []string
+	order   []string
+	managed []layout.Profile
 	buttons map[spot]layout.Button
-	chords  map[spot]action.Chord // the chord of every hold button
+	chords  map[spot]action.Chord
 
-	kb       Keyboard              // nil while closed
-	active   byte                  // the keyboard's active profile, while open
-	expected byte                  // the profile last switched to
-	held     map[spot]action.Chord // hold buttons pressed and not yet released
-	paused   bool                  // Swarm II runs
-	confirm  *pendingTap           // the touch of a confirm button that has not been released
-	recheck  bool                  // compare the names and button tables at the next connect that works
-	checked  func(changed bool)    // Deps.Checked
-	openMsg  string                // why the keyboard could not be opened, as last logged
-	runMsg   string                // why the programs could not be checked, as last logged
-	resume   *Resume               // used by the first connect, then nil
-	failures int                   // connects and switches that failed in a row
-	assumed  bool                  // the keyboard did not confirm the switch to the active profile
+	kb       Keyboard
+	active   byte
+	expected byte
+	held     map[spot]action.Chord
+	paused   bool
+	confirm  *pendingTap
+	recheck  bool
+	checked  func(changed bool)
+	openMsg  string
+	runMsg   string
+	resume   *Resume
+	failures int
+	assumed  bool
 
 	trace   Trace
-	signals func() map[string]bool // Deps.Signals
+	signals func() map[string]bool
 
-	sw       *gameswitch.Switch // Deps.Switch
-	switched <-chan struct{}    // signalled when a switch by hand is made or ends
-	ownEnd   bool               // this loop's poll ended the switch by hand since switched was last read
-	programs []string           // the programs of cfg.Games, for sw.Seen
-	lostMsg  string             // the switch by hand whose game profile was not found, as last logged
-	gameWas  string             // the active game profile last told in the detailed log ("" for Desktop)
-	gameTold bool               // gameWas was told
-	orderWas []string           // the order when gameWas was told
+	sw       *gameswitch.Switch
+	switched <-chan struct{}
+	ownEnd   bool
+	programs []string
+	lostMsg  string
+	gameWas  string
+	gameTold bool
+	orderWas []string
 
-	ended   string    // the game's program last seen ending, until the switch that follows
-	endedAt time.Time // when it was seen ending
+	ended   string
+	endedAt time.Time
 
-	// Lighting; eng is nil without it.
 	eng        *light.Engine
-	keys       <-chan keys.Event            // nil without key input, or once it is closed
-	flips      map[spot]string              // the state a touch of the button flips itself
-	wasRunning map[string]bool              // games' programs running at the last poll
-	nextFrame  time.Time                    // when the next frame is due
-	streamed   bool                         // a frame was sent since the keyboard was opened or the last rest frame
-	shown      byte                         // the profile of the last frame sent
-	ackLogged  bool                         // a missing acknowledgement was logged since the keyboard was opened
-	ackMissed  int                          // missing acknowledgements since ackSince, not yet logged
-	ackSince   time.Time                    // when the missing acknowledgements were last logged
-	lockHeld   func() bool                  // Deps.LockHeld
-	lockFrom   time.Time                    // when the lock key that is held was first seen held
-	silentSets int                          // lighting sets in a row that got no answer at all
-	lockOn     bool                         // a lock key was held when last asked
-	lockUntil  time.Time                    // nothing is sent before this: lockWait after a lock key was last seen held
-	lockLogged bool                         // a pause for a lock key was logged since the keyboard was opened
-	lockPauses int                          // pauses for a lock key since lockSince, not yet logged
-	lockSince  time.Time                    // when the pauses were last logged
-	pausedAt   time.Time                    // since when lighting is paused for a lock key; zero when it is not
-	lag        time.Duration                // how long lighting was paused for a lock key in all: see lightTime
-	brightMsg  string                       // why report 0x11 could not be read, as last logged
-	profNames  [5]string                    // the profile names read when the keyboard was opened; "" when unknown
-	namesRead  bool                         // the profile names were read when the keyboard was opened
-	stored     map[byte]*proto.LightPayload // each profile's 0x11 colors read since the keyboard was opened, unscaled
+	keys       <-chan keys.Event
+	flips      map[spot]string
+	wasRunning map[string]bool
+	nextFrame  time.Time
+	streamed   bool
+	shown      byte
+	ackLogged  bool
+	ackMissed  int
+	ackSince   time.Time
+	lockHeld   func() bool
+	lockFrom   time.Time
+	silentSets int
+	lockOn     bool
+	lockUntil  time.Time
+	lockLogged bool
+	lockPauses int
+	lockSince  time.Time
+	pausedAt   time.Time
+	lag        time.Duration
+	brightMsg  string
+	profNames  [5]string
+	namesRead  bool
+	stored     map[byte]*proto.LightPayload
 
-	mix    mixer  // the volume mixer page
-	health health // whether the keyboard still answers commands
-	scr    screen // the KB7's screen timeout
+	mix    mixer
+	health health
+	scr    screen
 
 	judge   *device.Judge
 	refusal device.Refusal
 }
 
-// Run carries out the actions of the buttons of cfg until ctx is canceled,
-// then releases every held key, closes the keyboard and returns nil. It
-// returns an error only when cfg or d is incomplete.
-//
-// Every poll it checks, in one call of d.Running, Swarm II and the programs
-// of cfg.Games. While Swarm II runs the keyboard stays closed. Otherwise the
-// keyboard is opened when it is not, touch notifications are enabled and the
-// expected profile is switched to: the kb7 profile of the most recently
-// started game that has one (games found together at one poll in the order
-// of cfg.Games), else the desktop profile (d.Resume can keep another one at
-// the first connect, see Resume). A change of the expected profile switches
-// the keyboard. When Swarm II has closed, and at the first connect with
-// d.Check, the managed profiles' button tables are read, and they and the
-// names of the profiles the layout names are compared with what apply leaves;
-// differences are logged and reported to d.Checked, and nothing is written.
-//
-// With d.Switch, a game profile switched to by hand decides the expected
-// profile instead, while that holds (see package gameswitch): its kb7
-// profile, Desktop's profile for Desktop, and what the running games decide
-// for one that leaves the KB7 alone. The loop follows such a switch, and its
-// end, at once. Every poll tells d.Switch which games' programs run, so a
-// game that starts or ends ends the switch. While the KB7 leads
-// (gameswitch.LeadKB7), a profile chosen on the keyboard itself switches to
-// the game profile that uses it, the one listed first in the sidebar, and
-// the keyboard is sent nothing for it; a profile no game profile uses
-// changes nothing else.
-//
-// A touch of an application button on a managed position of the active
-// profile starts its action (tap) or presses its chord (hold); the touch's
-// release releases the chord. Every other input is ignored. A keyboard error
-// closes the keyboard; it is opened again at the next poll. A profile switch
-// the keyboard does not confirm in time is assumed to have happened.
-//
-// With lighting (d.Light, and a profile with [light]), the active profile's
-// layers are streamed at its frame rate while the keyboard is open, starting
-// 2.5 s after notifications are enabled; the key events of d.Keys reach the
-// engine before every frame. After every profile change the profile's
-// report 0x11 is read, its brightness and stored lighting in one (the last
-// level stays when that fails), and brightness notifications are followed. A
-// profile's states take their start values when the program of a game with
-// that kb7 profile starts. A touch of a button with a state flips it, unless
-// the button's action sends the state's toggle, which flips it already. When the stream stops, because the
-// active profile is not lit, Swarm II runs or Run stops, the active
-// profile's stored lighting, scaled by the brightness, is sent after the held
-// keys are released, as the keyboard keeps the last frame streamed; when it
-// could not be read, a rest frame of the profile last shown is sent instead.
-// Nothing is sent when the keyboard failed. After a frame the
-// keyboard does not acknowledge, the next one waits 2.5 s; any other stream
-// error, a write the keyboard does not take included, closes the keyboard.
-//
-// With d.Audio, the keyboard's volume mixer page shows the system volume and
-// up to four programs: a shown program that plays sound keeps its place, the
-// other places go to programs that play sound first, then to those first
-// seen earliest in this Run (those first seen together by ID); they are
-// shown in the order they were first seen. From 2.5 s after notifications are enabled,
-// and again after every profile change and every change signal of d.Audio,
-// the volumes are read: the list (report 0x28) is written when the shown
-// names changed, and the a3 level frames that changed are sent, all of them
-// after a new list (600 ms after it, as Swarm II does), a reconnect or a
-// profile change; a redraw of the main
-// page sends the levels again. This happens between lighting sets, never
-// inside one. A slider moved on the page sets the system volume or the
-// volume of the program on its row; a row without a program is ignored. An
-// error of d.Audio is logged once and the mixer waits for the next change; a
-// mixer write the keyboard refused is logged once and tried again after 5 s;
-// a stalled frame or a keyboard that is gone closes the keyboard. Buttons and
-// lighting go on.
-//
-// While the keyboard is open, the active profile's button table is read once
-// a minute, between lighting sets and not while a lock key is held, to see
-// whether the keyboard still answers commands. Two reads in a row that time
-// out, 10 s apart, are logged with the trace and reported as WaitReplug until
-// a read answers; the keyboard stays open.
-//
-// Once each time the keyboard is ready on a profile after it was opened, the
-// KB7's screen timeout (report 0x0d) is read, between lighting sets, not
-// while a lock key is held, and when cfg.KB7 sets another value that one is
-// written right after the read. The outcome is in Status (ScreenOff and
-// ScreenFailed); a failure is tried again at the next connect (see
-// screenStep).
-//
-// If a call panics, Run still releases every held key and closes the
-// keyboard before the panic goes on.
 func Run(ctx context.Context, cfg *layout.Config, d Deps) error {
 	l, err := newLoop(cfg, d)
 	if err != nil {
@@ -417,14 +199,14 @@ func Run(ctx context.Context, cfg *layout.Config, d Deps) error {
 	l.switched, unwatch = d.Switch.Watch()
 	defer unwatch()
 	l.w = startWorker(d.Exec, l.logf)
-	defer l.stop() // also when a call panics: keys released, keyboard closed, worker ended
+	defer l.stop()
 	l.report(Status{Profile: -1, Waiting: "keyboard"})
 	next := l.now()
 	for ctx.Err() == nil {
-		l.drainKeys() // so a frame sent below shows every key event so far
+		l.drainKeys()
 		l.drainChanges()
 		l.switchedStep(ctx)
-		l.screenStep(ctx) // between two lighting sets, never inside one
+		l.screenStep(ctx)
 		l.mixStep(ctx)
 		l.healthStep(ctx)
 		if !l.now().Before(next) {
@@ -540,8 +322,6 @@ func newLoop(cfg *layout.Config, d Deps) (*loop, error) {
 	return l, nil
 }
 
-// report passes s, with what is known of the screen timeout, to the status
-// callback unless it is what was reported last.
 func (l *loop) report(s Status) {
 	s.ScreenOff, s.ScreenFailed = l.scr.minutes, l.scr.failed
 	if l.status == nil || s == l.last {
@@ -552,8 +332,6 @@ func (l *loop) report(s Status) {
 	l.status(s)
 }
 
-// whyGame writes the detailed line of a change of the active game profile
-// that s reports, with its reason (gameswitch.Why).
 func (l *loop) whyGame(s Status) {
 	if !appdata.Detailed() || s.Waiting != "" || s.Profile < 0 {
 		return
@@ -569,8 +347,6 @@ func (l *loop) whyGame(s Status) {
 	l.gameWas, l.orderWas, l.gameTold = s.Game, slices.Clone(l.order), true
 }
 
-// ready reports the active profile, with the keyboard in use, unless the
-// keyboard does not answer.
 func (l *loop) ready() {
 	if l.failures >= replugAfter || l.health.silent {
 		l.report(Status{Profile: -1, Waiting: WaitReplug})
@@ -579,9 +355,6 @@ func (l *loop) ready() {
 	l.report(Status{Profile: int(l.active), Name: l.nameOf(l.active), Game: l.game(), Unconfirmed: l.assumed})
 }
 
-// game is the name of the game profile switched to by hand while that
-// holds, else of the game started last among those running; "" for
-// Desktop.
 func (l *loop) game() string {
 	if g, ok := l.picked(); ok {
 		if g == nil {
@@ -600,8 +373,6 @@ func (l *loop) game() string {
 	return ""
 }
 
-// waiting reports that the keyboard is not in use: not connected, not
-// answering, or refused.
 func (l *loop) waiting() {
 	if l.failures >= replugAfter {
 		l.report(Status{Profile: -1, Waiting: WaitReplug})
@@ -617,9 +388,6 @@ func (l *loop) waiting() {
 	l.report(st)
 }
 
-// answered ends the failures when input was read from the open keyboard:
-// it answers. When it was taken as not answering, the status says it is in
-// use again.
 func (l *loop) answered() {
 	was := l.failures >= replugAfter
 	l.failures = 0
@@ -628,8 +396,6 @@ func (l *loop) answered() {
 	}
 }
 
-// failed counts a connect or switch that failed; at the replugAfter-th in a
-// row the user is told what to do.
 func (l *loop) failed() {
 	l.failures++
 	if l.failures == replugAfter {
@@ -638,7 +404,6 @@ func (l *loop) failed() {
 	}
 }
 
-// nameOf is the stored name of profile p, "" when not known.
 func (l *loop) nameOf(p byte) string {
 	if int(p) < len(l.profNames) {
 		return l.profNames[p]
@@ -646,8 +411,6 @@ func (l *loop) nameOf(p byte) string {
 	return ""
 }
 
-// prof is profile p for the log: "profile 1 (SC)", or "profile 1" without a
-// name.
 func (l *loop) prof(p byte) string {
 	if n := l.nameOf(p); n != "" {
 		return fmt.Sprintf("profile %d (%s)", p, n)
@@ -655,8 +418,6 @@ func (l *loop) prof(p byte) string {
 	return fmt.Sprintf("profile %d", p)
 }
 
-// readNames reads the profile names when the keyboard can tell them; a
-// failure only leaves them unknown.
 func (l *loop) readNames() {
 	l.profNames, l.namesRead = [5]string{}, false
 	nk, ok := l.kb.(interface{ ProfileNames() ([5]string, error) })
@@ -674,9 +435,6 @@ func (l *loop) readNames() {
 	l.namesRead = true
 }
 
-// cleanName leaves out the control characters and invalid bytes of a profile
-// name read from the keyboard, so it cannot upset a log or the tooltip, and
-// the spaces around it.
 func cleanName(n string) string {
 	n = strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) {
@@ -687,7 +445,6 @@ func cleanName(n string) string {
 	return strings.TrimSpace(n)
 }
 
-// sleep waits for d or until ctx is canceled.
 func sleep(ctx context.Context, d time.Duration) {
 	if d <= 0 {
 		return
@@ -700,7 +457,6 @@ func sleep(ctx context.Context, d time.Duration) {
 	}
 }
 
-// logOnce logs msg unless it is what *last says was logged last.
 func (l *loop) logOnce(last *string, msg string) {
 	if *last != msg {
 		l.logf("%s", msg)
@@ -708,7 +464,6 @@ func (l *loop) logOnce(last *string, msg string) {
 	}
 }
 
-// poll checks the programs and acts on what changed.
 func (l *loop) poll(ctx context.Context) {
 	running, err := l.running(l.names)
 	if err != nil {
@@ -746,11 +501,6 @@ func (l *loop) poll(ctx context.Context) {
 	l.follow(ctx)
 }
 
-// switchedStep follows a game profile switched by hand, or such a switch
-// that ended, at once rather than at the next poll. A switch that another
-// loop ended, because it saw a game start or end first, is followed by a
-// poll, so that this loop sees that game too before it switches. While the
-// keyboard is closed or left to Swarm II the connect follows it.
 func (l *loop) switchedStep(ctx context.Context) {
 	select {
 	case <-l.switched:
@@ -769,27 +519,22 @@ func (l *loop) switchedStep(ctx context.Context) {
 	l.follow(ctx)
 }
 
-// follow switches the open keyboard to the expected profile when it is not
-// on it, and reports a change of the active game profile.
 func (l *loop) follow(ctx context.Context) {
 	want := l.expect()
 	if want == l.expected {
-		// The game on top can change while the profile stays (a game that
-		// leaves the keyboard alone, or two games on one profile).
 		if l.last.Waiting == "" && l.last.Profile >= 0 && l.last.Game != l.game() {
 			l.ready()
 		}
 		return
 	}
 	if want == l.active {
-		// The keyboard does not confirm a switch to the active profile.
 		l.logf("%s is already active", l.prof(want))
 		l.expected = want
 		l.ready()
 		return
 	}
 	if l.locked() {
-		return // not while a lock key is held (see lockWait); the next poll tries again
+		return
 	}
 	l.logf("switching to %s", l.prof(want))
 	if l.switchTo(ctx, want, switchPlain) {
@@ -806,21 +551,11 @@ func anyOf(running map[string]bool, names []string) bool {
 	return false
 }
 
-// expect returns the profile the keyboard should be on: that of the game
-// profile switched to by hand while that holds, else that of the most
-// recently started game, else the desktop profile. A game profile that is
-// not on the KB7 has the desktop profile.
 func (l *loop) expect() byte {
 	p, _ := l.program()
 	return p
 }
 
-// program returns the profile of the game profile switched to by hand and
-// true, while that holds; else the profile of the most recently started
-// game and true, or the desktop profile and false when no game runs. A game
-// profile that is not on the KB7 has the desktop profile there
-// (docs/design/one-profile.md), whether it was switched to by hand or its
-// game runs; before, the keyboard stayed where it was.
 func (l *loop) program() (byte, bool) {
 	if g, ok := l.picked(); ok {
 		if g == nil || g.KB7 == nil {
@@ -832,11 +567,6 @@ func (l *loop) program() (byte, bool) {
 	return p, g != nil
 }
 
-// picked is the game profile switched to by hand (nil for Desktop) and
-// true, or false when there is no such switch, or its game profile is not
-// in the configuration (deleted since; logged once). A switch found by name
-// is pinned to the game profile's file (gameswitch.Switch.Pin), so it stays
-// on that game profile when it is renamed.
 func (l *loop) picked() (*layout.Game, bool) {
 	p, ok := l.sw.Get()
 	if !ok {
@@ -852,10 +582,6 @@ func (l *loop) picked() (*layout.Game, bool) {
 	return g, found
 }
 
-// lead follows the profile p the user chose on the KB7 itself, while the
-// KB7 leads (gameswitch.LeadKB7): the game profile that uses p becomes the
-// active one, and the other devices follow. The KB7 is sent nothing: it is
-// on p already. A profile that no game profile uses changes nothing else.
 func (l *loop) lead(p byte) {
 	if !l.sw.Leads(gameswitch.LeadKB7) {
 		return
@@ -874,9 +600,6 @@ func (l *loop) lead(p byte) {
 	l.sw.Set(pick)
 }
 
-// connect opens the keyboard, enables notifications and switches to the
-// expected profile, or at the first connect to the resumed one (see Resume).
-// On failure the keyboard is closed again; the next poll retries.
 func (l *loop) connect(ctx context.Context) {
 	want, byProgram := l.program()
 	target, how := want, switchFresh
@@ -901,12 +624,8 @@ func (l *loop) connect(ctx context.Context) {
 		msg := fmt.Sprintf("opening the keyboard: %v", err)
 		if errors.Is(err, device.ErrNotFound) {
 			msg = "waiting for the keyboard"
-			// Unplugged: whatever comes back is a new start, on any
-			// profile.
 			l.failures, l.resume = 0, nil
 		} else {
-			// Any other reason, such as access denied, counts toward
-			// the replug advice too.
 			l.failed()
 		}
 		l.logOnce(&l.openMsg, msg)
@@ -915,7 +634,7 @@ func (l *loop) connect(ctx context.Context) {
 	}
 	l.openMsg = ""
 	l.kb = kb
-	l.stored = map[byte]*proto.LightPayload{} // read again: Swarm II may have changed them
+	l.stored = map[byte]*proto.LightPayload{}
 	if !l.release(ctx) {
 		return
 	}
@@ -925,9 +644,8 @@ func (l *loop) connect(ctx context.Context) {
 		l.drop(ctx)
 		return
 	}
-	// The keyboard answers; the status follows once the switch is done.
 	l.failures = 0
-	l.resume = nil // the connect switches now: the resume is used up
+	l.resume = nil
 	l.nextFrame, l.streamed, l.ackLogged, l.lockLogged = l.now().Add(quiet), false, false, false
 	l.mix.after = l.now().Add(quiet)
 	l.startHealth()
@@ -935,7 +653,7 @@ func (l *loop) connect(ctx context.Context) {
 	if !l.switchTo(ctx, target, how) {
 		return
 	}
-	l.expected = want // a resumed profile stays until the programs change
+	l.expected = want
 	l.logf("keyboard ready on %s", l.prof(target))
 	l.scr.due = true
 	l.ready()
@@ -944,22 +662,12 @@ func (l *loop) connect(ctx context.Context) {
 	}
 }
 
-// How switchTo switches.
 const (
-	switchPlain = iota // p is not the active profile
-	switchFresh        // the active profile is not known
-	switchNone         // p is known to be active: nothing is sent
+	switchPlain = iota
+	switchFresh
+	switchNone
 )
 
-// switchTo releases held keys and switches to p. With switchFresh, used
-// while the active profile is not known, the switch goes through another
-// profile first: the keyboard does not confirm a switch to the profile that
-// is already active. With switchNone nothing is sent and p is taken as
-// active.
-//
-// When the keyboard does not confirm the switch in time, p is taken as
-// active, as reopening would most likely only time out again. On any other
-// failure the keyboard is closed; the next poll opens it again.
 func (l *loop) switchTo(ctx context.Context, p byte, how int) bool {
 	if !l.release(ctx) {
 		return false
@@ -997,8 +705,6 @@ func (l *loop) switchTo(ctx context.Context, p byte, how int) bool {
 	return true
 }
 
-// drop releases held keys and closes the keyboard, after a keyboard error:
-// no rest frame is sent.
 func (l *loop) drop(ctx context.Context) {
 	l.shut(ctx, false)
 	if l.kb == nil {
@@ -1006,9 +712,6 @@ func (l *loop) drop(ctx context.Context) {
 	}
 }
 
-// shut releases held keys, sends the rest frame if rest is set and closes
-// the keyboard. If ctx is canceled first, the keyboard stays open for stop
-// to close after the release.
 func (l *loop) shut(ctx context.Context, rest bool) {
 	if !l.release(ctx) || l.kb == nil {
 		return
@@ -1026,9 +729,6 @@ func (l *loop) shut(ctx context.Context, rest bool) {
 	l.scr = screen{}
 }
 
-// release has the worker release every held key, after the actions queued
-// before it, and waits until it has. It returns false if ctx is canceled
-// first.
 func (l *loop) release(ctx context.Context) bool {
 	clear(l.held)
 	l.confirm = nil
@@ -1042,13 +742,6 @@ func (l *loop) release(ctx context.Context) bool {
 	}
 }
 
-// check compares the keyboard with the layout: the managed profiles' button
-// tables, of which it logs the positions that no longer show their button,
-// and the names of the profiles the layout names. It then reports whether
-// anything differs (Deps.Checked), unless a table could not be read and no
-// difference was seen: that says nothing either way, so the comparison stays
-// owed and the next connect makes it again. Nothing is written, whatever it
-// finds.
 func (l *loop) check(ctx context.Context) {
 	changed, unread := false, false
 	for _, p := range l.managed {
@@ -1057,7 +750,7 @@ func (l *loop) check(ctx context.Context) {
 			l.logf("reading the buttons of profile %d: %v", p.Number, err)
 			if errors.Is(err, device.ErrDisconnected) || errors.Is(err, device.ErrClosed) {
 				l.drop(ctx)
-				return // checked once the keyboard is back
+				return
 			}
 			unread = true
 			continue
@@ -1072,7 +765,7 @@ func (l *loop) check(ctx context.Context) {
 		changed = true
 	}
 	if unread && !changed {
-		return // compared again at the next connect
+		return
 	}
 	l.recheck = false
 	if l.checked != nil {
@@ -1080,10 +773,6 @@ func (l *loop) check(ctx context.Context) {
 	}
 }
 
-// renamed compares the names read at this connect with those of the layout
-// and logs each that differs. Apply writes the name of a profile whose
-// layout has one and leaves the other names alone, so only those are
-// compared. Names that could not be read are not compared.
 func (l *loop) renamed() bool {
 	if !l.namesRead {
 		return false
@@ -1103,18 +792,14 @@ func (l *loop) renamed() bool {
 	return differs
 }
 
-// place is a page and position.
 type place struct{ page, position int }
 
-// stale returns, sorted by page and position, the places of the buttons
-// whose 0x29 entry does not show them as apply leaves them: an application
-// button with a picture slot and the button's label.
 func stale(t *proto.Table29, buttons []layout.Button) []place {
 	var bad []place
 	for _, b := range buttons {
 		i, err := proto.Entry29Index(b.Page, b.Position)
 		if err != nil {
-			continue // refused by layout
+			continue
 		}
 		e := t.Entry(i)
 		if e.Kind != proto.KindApp || e.Slot == 0 || e.Label != b.Label {
@@ -1130,8 +815,6 @@ func stale(t *proto.Table29, buttons []layout.Button) []place {
 	return bad
 }
 
-// positions names sorted places page by page: "page 1 positions 3, 5;
-// page 2 position 4".
 func positions(ps []place) string {
 	var groups []string
 	for i := 0; i < len(ps); {
@@ -1150,7 +833,6 @@ func positions(ps []place) string {
 	return strings.Join(groups, "; ")
 }
 
-// read waits up to timeout for one input event and acts on it.
 func (l *loop) read(ctx context.Context, timeout time.Duration) {
 	ev, err := l.kb.NextEvent(timeout)
 	if err != nil {
@@ -1167,9 +849,6 @@ func (l *loop) read(ctx context.Context, timeout time.Duration) {
 		if !l.release(ctx) {
 			return
 		}
-		// Commander's own switches take their notification in the
-		// keyboard's SwitchProfile; one for the active profile is a late
-		// one of those.
 		chosen := ev.Profile != l.active
 		l.active, l.assumed = ev.Profile, false
 		l.logf("%s is active", l.prof(ev.Profile))
@@ -1196,18 +875,9 @@ func (l *loop) read(ctx context.Context, timeout time.Duration) {
 	}
 }
 
-// touch queues the action of the button touched or released. A hold chord
-// is pressed once per touch and released only if it was pressed.
-//
-// A touch counts only if its kind is proto.TypeApp, the widget type of an
-// application button, which modifier and macro widgets share. Any other
-// widget on a managed position (a key left there, or put back by Swarm II
-// or restore) makes the keyboard send its own key, and acting as well would
-// fire twice. The release of a pressed chord is not checked, so that it is
-// always released.
 func (l *loop) touch(ev proto.Touch) {
 	s := spot{l.active, ev.Page, ev.Position}
-	l.confirm = nil // a release, or a new touch, ends the one waiting
+	l.confirm = nil
 	b, ok := l.buttons[s]
 	if !ok || (ev.Down && ev.Kind != proto.TypeApp) {
 		return
@@ -1217,8 +887,6 @@ func (l *loop) touch(ev proto.Touch) {
 	case b.Mode == layout.Tap:
 		if ev.Down {
 			if b.Confirm > 0 {
-				// The keyboard sends one touch per press, so every touch
-				// starts a fresh wait, also after a release that was lost.
 				l.confirm = &pendingTap{s: s, b: b, since: l.now()}
 				return
 			}
@@ -1238,26 +906,20 @@ func (l *loop) touch(ev proto.Touch) {
 	}
 }
 
-// pendingTap is the latest touch of a button with Confirm. It stays until the
-// next touch or release.
 type pendingTap struct {
 	s     spot
 	b     layout.Button
-	since time.Time // when the touch began
-	done  bool      // the action has been queued
+	since time.Time
+	done  bool
 }
 
-// tapAction queues the action of tap button b at s and tells the lighting.
 func (l *loop) tapAction(s spot, b layout.Button, what string) {
 	l.sent(s, b.Action)
-	if len(b.Action) > 0 { // a button with only a state sends nothing
+	if len(b.Action) > 0 {
 		l.w.add(op{kind: opTap, steps: b.Action, what: what})
 	}
 }
 
-// confirmDue acts on the pending touch once it has lasted as long as its
-// button's Confirm. Otherwise it returns how long that still takes, if there
-// is a touch waiting.
 func (l *loop) confirmDue() (time.Duration, bool) {
 	c := l.confirm
 	if c == nil || c.done {
@@ -1272,9 +934,6 @@ func (l *loop) confirmDue() (time.Duration, bool) {
 	return 0, false
 }
 
-// stop releases every held key, after the action that is running, sends the
-// active profile's stored lighting (see rest) and closes the keyboard.
-// Actions that have not started are dropped.
 func (l *loop) stop() {
 	l.confirm = nil
 	if !l.w.stop(stopTimeout) {
@@ -1283,7 +942,7 @@ func (l *loop) stop() {
 	if l.kb == nil {
 		return
 	}
-	defer func() { // also when the rest frame panics
+	defer func() {
 		if err := l.kb.Close(); err != nil {
 			l.logf("closing the keyboard: %v", err)
 		}
@@ -1303,17 +962,14 @@ const (
 	opRelease
 )
 
-// op is one call of the executor.
 type op struct {
 	kind  opKind
-	steps []action.Step // opTap
-	chord action.Chord  // opHoldDown, opHoldUp
-	what  string        // for messages
-	done  chan struct{} // opRelease: closed once the keys are released
+	steps []action.Step
+	chord action.Chord
+	what  string
+	done  chan struct{}
 }
 
-// worker calls the executor for the queued ops, one at a time, in order.
-// Adding to the queue never blocks.
 type worker struct {
 	exec *action.Executor
 	logf func(string, ...any)
@@ -1322,8 +978,8 @@ type worker struct {
 	queue  []op
 	closed bool
 
-	wake   chan struct{} // capacity 1: something was queued
-	exited chan struct{} // closed when the worker has finished
+	wake   chan struct{}
+	exited chan struct{}
 }
 
 func startWorker(e *action.Executor, logf func(string, ...any)) *worker {
@@ -1346,8 +1002,6 @@ func (w *worker) signal() {
 	}
 }
 
-// next returns the next op, waiting for one; false once the worker is
-// stopped and its queue is empty.
 func (w *worker) next() (op, bool) {
 	for {
 		w.mu.Lock()
@@ -1398,9 +1052,6 @@ func (w *worker) do(o op) {
 	}
 }
 
-// stop drops the queued ops, has every held key released after the op that
-// is running, and waits up to timeout for the worker to finish. It reports
-// whether it did.
 func (w *worker) stop(timeout time.Duration) bool {
 	w.mu.Lock()
 	w.queue = []op{{kind: opRelease, what: "releasing the held keys"}}

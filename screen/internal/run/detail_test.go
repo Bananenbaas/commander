@@ -13,10 +13,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
-// TestDetailedGameProfileReason: at Detailed the KB7's loop says which game
-// profile is active and why: Desktop as no game runs, then the game profile
-// whose KB7 profile was chosen on the keyboard. At Normal it says nothing
-// of it.
 func TestDetailedGameProfileReason(t *testing.T) {
 	for _, level := range []string{appdata.LogNormal, appdata.LogDetailed} {
 		var mu sync.Mutex
