@@ -37,11 +37,9 @@ func TestSavePadButtons(t *testing.T) {
 	if err != nil || len(pad.Buttons["sc.toml"]) != 1 {
 		t.Fatalf("loaded %+v, %v", pad, err)
 	}
-	// An old version is refused.
 	if _, err := SavePadButtons(dir, "sc.toml", PadButtonsVersion(f), nil); !errors.Is(err, ErrChanged) {
 		t.Fatalf("a save from an old version: %v, want ErrChanged", err)
 	}
-	// A button that does not load writes nothing.
 	saved, _ := PadFile(dir, "sc.toml")
 	if _, err := SavePadButtons(dir, "sc.toml", PadButtonsVersion(saved), []layout.PadButton{{Position: 12, Action: []string{"N"}}}); err == nil {
 		t.Fatal("position 12 was saved")
@@ -96,7 +94,6 @@ func TestSavePadSettingsKeepsButtons(t *testing.T) {
 	if _, err := SavePadSettings(dir, nil, PadLock{Picture: "media/pictures/gone.png"}); err == nil {
 		t.Fatal("a picture that is not there was saved")
 	}
-	// A crop that the layout refuses is not written.
 	for name, lock := range map[string]PadLock{
 		"zoom below Fit":  {Picture: rel, Zoom: ptr(0.5)},
 		"x alone":         {Picture: rel, X: ptr(0.5)},

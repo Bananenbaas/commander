@@ -18,8 +18,6 @@ const (
 	keptPadFile  = "[[button]]\nposition = 0\ntitle = \"Pad\"\naction = [\"M\"]\n"
 )
 
-// scFolder has Desktop on profile 0 and SC on profile 1, with SC's KB7 file
-// and DisplayPad file.
 func scFolder(t *testing.T, extra map[string]string) string {
 	files := map[string]string{
 		"profiles/sc.toml":                         keptGameFile,
@@ -33,7 +31,6 @@ func scFolder(t *testing.T, extra map[string]string) string {
 	return gameFolder(t, files)
 }
 
-// loads checks that dir loads, the DisplayPad's files too.
 func loads(t *testing.T, dir string) *layout.Config {
 	t.Helper()
 	cfg := mustLoad(t, dir)
@@ -52,9 +49,6 @@ func listKept(t *testing.T, dir string) []Kept {
 	return list
 }
 
-// TestDeleteKeepsFiles: without the box the game profile leaves the folder
-// and every device, its files go to backup/deleted/ unchanged, and loading it
-// puts the folder back as it was.
 func TestDeleteKeepsFiles(t *testing.T) {
 	dir := scFolder(t, nil)
 	before := snapshot(t, dir)
@@ -91,7 +85,6 @@ func TestDeleteKeepsFiles(t *testing.T) {
 		t.Errorf("kept = %+v", got)
 	}
 
-	// Loading it puts every file back as it was.
 	file, res, err := LoadKept(dir, "sc", false)
 	if err != nil {
 		t.Fatal(err)
@@ -111,8 +104,6 @@ func TestDeleteKeepsFiles(t *testing.T) {
 	}
 }
 
-// TestDeleteWithFiles: with the box the files go, to backup/changed/ as a
-// delete always did, the DisplayPad's too, and nothing is kept.
 func TestDeleteWithFiles(t *testing.T) {
 	dir := scFolder(t, nil)
 	res, err := DeleteGame(dir, "profiles/sc.toml", fileVersion(t, dir, "profiles/sc.toml"), DeleteOpts{Files: true})
@@ -144,9 +135,6 @@ func TestDeleteWithFiles(t *testing.T) {
 	}
 }
 
-// TestDeleteKeepsWhatIsOff: a device that is switched off keeps its file
-// where it is, as a file that no game profile uses; loading the game
-// profile again finds it there.
 func TestDeleteKeepsWhatIsOff(t *testing.T) {
 	dir := scFolder(t, nil)
 	before := snapshot(t, dir)
@@ -171,10 +159,6 @@ func TestDeleteKeepsWhatIsOff(t *testing.T) {
 	}
 }
 
-// TestKeptOfOneName: two game profiles kept under one file name do not
-// overwrite each other: the second folder is numbered. A name that another
-// game profile has now is refused as a save refuses it, and nothing
-// changes.
 func TestKeptOfOneName(t *testing.T) {
 	dir := scFolder(t, nil)
 	if _, err := DeleteGame(dir, "profiles/sc.toml", fileVersion(t, dir, "profiles/sc.toml"), DeleteOpts{}); err != nil {
@@ -210,8 +194,6 @@ func TestKeptOfOneName(t *testing.T) {
 	}
 }
 
-// TestLoadKeptProgramTaken: a program that another game profile switches
-// on now is refused as a save refuses it.
 func TestLoadKeptProgramTaken(t *testing.T) {
 	dir := scFolder(t, nil)
 	if _, err := DeleteGame(dir, "profiles/sc.toml", fileVersion(t, dir, "profiles/sc.toml"), DeleteOpts{}); err != nil {
@@ -230,8 +212,6 @@ func TestLoadKeptProgramTaken(t *testing.T) {
 	}
 }
 
-// TestLoadKeptFileTaken: a file name taken since gives the files a new
-// name, as a new game profile gets; the game profile keeps its own name.
 func TestLoadKeptFileTaken(t *testing.T) {
 	dir := scFolder(t, nil)
 	if _, err := DeleteGame(dir, "profiles/sc.toml", fileVersion(t, dir, "profiles/sc.toml"), DeleteOpts{}); err != nil {
@@ -255,8 +235,6 @@ func TestLoadKeptFileTaken(t *testing.T) {
 	}
 }
 
-// TestLoadKeptSlot: a kept game profile gets the KB7 profile it had when
-// that is free, else the lowest free one, else it is not on the KB7.
 func TestLoadKeptSlot(t *testing.T) {
 	dir := scFolder(t, nil)
 	if _, err := DeleteGame(dir, "profiles/sc.toml", fileVersion(t, dir, "profiles/sc.toml"), DeleteOpts{}); err != nil {
@@ -276,7 +254,6 @@ func TestLoadKeptSlot(t *testing.T) {
 	}
 	loads(t, dir)
 
-	// With every profile in use it comes back off the KB7, its KB7 file kept.
 	if _, err := DeleteGame(dir, "profiles/sc.toml", fileVersion(t, dir, "profiles/sc.toml"), DeleteOpts{}); err != nil {
 		t.Fatal(err)
 	}
@@ -300,8 +277,6 @@ func TestLoadKeptSlot(t *testing.T) {
 	}
 }
 
-// TestDeleteProfileKeepsFiles: Delete on the KB7's page is the same
-// delete: without the box the game profile without a program is kept.
 func TestDeleteProfileKeepsFiles(t *testing.T) {
 	dir := profileFolder(t, map[string]string{
 		"profiles/spare.toml":             "name = \"Spare\"\norder = 2\n[devices]\nkb7 = 2\n",
@@ -333,8 +308,6 @@ func TestDeleteProfileKeepsFiles(t *testing.T) {
 	}
 }
 
-// TestKeptNeverLoads: a folder with kept game profiles loads as one
-// without them, and loading, the window's Load and the list write nothing.
 func TestKeptNeverLoads(t *testing.T) {
 	dir := scFolder(t, map[string]string{
 		"backup/deleted/elite/profiles/elite.toml":             "name = \"Elite\"\nprogram = \"elite.exe\"\n[devices]\nkb7 = 1\n",
@@ -356,7 +329,6 @@ func TestKeptNeverLoads(t *testing.T) {
 	if after := snapshot(t, dir); !reflect.DeepEqual(after, before) {
 		t.Error("loading wrote")
 	}
-	// A kept id is a folder's name, never a path.
 	for _, id := range []string{"", "..", "../games", "backup/deleted/elite", "Elite", "empty"} {
 		if _, _, err := LoadKept(dir, id, false); err == nil {
 			t.Errorf("LoadKept(%q) went through", id)
@@ -367,8 +339,6 @@ func TestKeptNeverLoads(t *testing.T) {
 	}
 }
 
-// TestDeleteDefaultKeepsNothing: the default profile cannot be deleted,
-// with or without its files.
 func TestDeleteDefaultKeepsNothing(t *testing.T) {
 	dir := scFolder(t, nil)
 	before := snapshot(t, dir)

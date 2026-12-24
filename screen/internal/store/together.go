@@ -15,20 +15,16 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/ledger"
 )
 
-// Side is the buttons of one game profile of one device in a save of
-// several: the layout of a KB7 profile, or a file of
-// devices/displaypad/profiles/.
 type Side struct {
-	Slot       byte                // the KB7 profile (0-4) when Pad is ""
-	Pad        string              // the file of devices/displaypad/profiles/, such as "desktop.toml"
-	Base       string              // the version of the buttons the save started from
-	Buttons    []layout.FileButton // the KB7's buttons
-	PadButtons []layout.PadButton  // the DisplayPad's buttons
+	Slot       byte
+	Pad        string
+	Base       string
+	Buttons    []layout.FileButton
+	PadButtons []layout.PadButton
 }
 
-// SideError is a save of several sides refused because of one of them.
 type SideError struct {
-	Side int // the index of the side
+	Side int
 	Err  error
 }
 
@@ -36,22 +32,12 @@ func (e *SideError) Error() string { return e.Err.Error() }
 
 func (e *SideError) Unwrap() error { return e.Err }
 
-// SidesResult tells what SaveSides did. Change is what the KB7 needs; the
-// DisplayPad's loop reloads when Pad is set.
 type SidesResult struct {
 	Result
-	Versions []string // the new version of the buttons of each side, in order
-	Pad      bool     // a file of devices/displaypad/profiles/ was saved
+	Versions []string
+	Pad      bool
 }
 
-// SaveSides saves the buttons of several game profiles, of one device or
-// of both, as one: a button moved from one to another is never lost or
-// doubled by a save that stops half way. Every side must still have its
-// base version (ErrChanged otherwise), and nothing is written unless the
-// folder loads with all of them. The files are then written in turn; when
-// one cannot be written, the ones written before it get their old bytes
-// back (a file that was not there is removed again) and the error is
-// returned, with Written false once that worked.
 func SaveSides(dir string, sides []Side) (SidesResult, error) {
 	saveMu.Lock()
 	defer saveMu.Unlock()
@@ -59,7 +45,6 @@ func SaveSides(dir string, sides []Side) (SidesResult, error) {
 	if err != nil {
 		return SidesResult{}, err
 	}
-	// Only a save with buttons of the KB7 rewrites the folder.
 	var v *view
 	for _, sd := range sides {
 		if sd.Pad == "" && v == nil {
@@ -125,7 +110,6 @@ func SaveSides(dir string, sides []Side) (SidesResult, error) {
 
 	var writes []Write
 	if len(kb7) > 0 {
-		// refuse names the side whose layout an error of loading is about.
 		refuse := func(err error) error {
 			for _, k := range kb7 {
 				if strings.HasPrefix(err.Error(), k.rel+": ") {
@@ -181,10 +165,6 @@ func SaveSides(dir string, sides []Side) (SidesResult, error) {
 	return res, nil
 }
 
-// commitAll is commit for writes that belong together: when one fails, the
-// files written before it get their old bytes back, the last first, and a
-// file that was not there is removed again. Written is false after that
-// worked; when it did not, the error says so too.
 func commitAll(abs string, writes []Write, res *Result) error {
 	type before struct {
 		data  []byte

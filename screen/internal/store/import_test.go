@@ -53,11 +53,9 @@ func TestImportPicture(t *testing.T) {
 	if err != nil || !bytes.Equal(got, a) {
 		t.Fatalf("copy: %v", err)
 	}
-	// The same bytes under the same name are reused.
 	if rel, err = ImportPicture(dir, writeSrc(t, "landing-gear-.png", a), "picture"); err != nil || rel != "media/pictures/landing-gear-.png" {
 		t.Fatalf("reuse: %q, %v", rel, err)
 	}
-	// Other bytes under the same name get a number.
 	if rel, err = ImportPicture(dir, writeSrc(t, "landing-gear-.png", b), "picture"); err != nil || rel != "media/pictures/landing-gear--2.png" {
 		t.Fatalf("second: %q, %v", rel, err)
 	}
@@ -74,8 +72,6 @@ func TestImportPicture(t *testing.T) {
 	}
 }
 
-// TestImportFont copies a font file into media/fonts/ as pictures are copied, and
-// refuses anything that is not a font with the approved text.
 func TestImportFont(t *testing.T) {
 	dir := t.TempDir()
 	font, err := os.ReadFile(filepath.Join("..", "picture", "fonts", "ShareTechMono-Regular.ttf"))
@@ -202,7 +198,6 @@ func TestImportPictureRefuses(t *testing.T) {
 }
 
 func TestImportPictureTooLarge(t *testing.T) {
-	// A PNG header claiming 100000 x 100000 pixels, with no pixel data.
 	var b bytes.Buffer
 	b.WriteString("\x89PNG\r\n\x1a\n")
 	chunk := func(kind string, data []byte) {

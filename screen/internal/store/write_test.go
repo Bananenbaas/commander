@@ -133,7 +133,6 @@ func TestBackupOnlyWhenLossy(t *testing.T) {
 		t.Fatalf("third backup = %q, %v", got, err)
 	}
 
-	// A file already in Commander's encoding needs no backup.
 	f, err := layout.DecodeFile([]byte("profile = 0\n[[button]]\npage = 1\nposition = 1\nlabel = \"x\"\n"))
 	if err != nil {
 		t.Fatal(err)
@@ -147,7 +146,6 @@ func TestBackupOnlyWhenLossy(t *testing.T) {
 		t.Fatalf("lossless file: backup = %q, %v", got, err)
 	}
 
-	// A missing file needs none either.
 	if got, err := w.backup("kb7-none.toml", layoutLossless); err != nil || got != "" {
 		t.Fatalf("missing file: backup = %q, %v", got, err)
 	}

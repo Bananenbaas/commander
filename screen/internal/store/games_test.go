@@ -15,8 +15,6 @@ import (
 
 func kb7(n byte) *byte { return &n }
 
-// gameFolder is kept per game profile and has Desktop on profile 0 with
-// its KB7 file, and no other game profile.
 func gameFolder(t *testing.T, extra map[string]string) string {
 	files := map[string]string{
 		"profiles/desktop.toml":             "[devices]\nkb7 = 0\n",
@@ -28,7 +26,6 @@ func gameFolder(t *testing.T, extra map[string]string) string {
 	return folder(t, files)
 }
 
-// fileVersion is the Version of the file rel of dir.
 func fileVersion(t *testing.T, dir, rel string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
@@ -63,8 +60,6 @@ func TestSaveGameNew(t *testing.T) {
 	if file != "profiles/star-citizen.toml" {
 		t.Fatalf("file = %q", file)
 	}
-	// On the KB7 it gets a KB7 file, a copy of the default profile's (empty
-	// here): a new KB7 profile.
 	if res.Change != Apply || res.Migrated || !res.Written || len(res.Backups) != 0 {
 		t.Errorf("result = %+v", res)
 	}
@@ -82,7 +77,6 @@ func TestSaveGameNew(t *testing.T) {
 		t.Errorf("Choose = %d, %+v", p, g)
 	}
 
-	// A second game of the same slug gets -2; one without a KB7 profile has none.
 	file, _, err = SaveGame(dir, "", "", GameEdit{Name: "Star-Citizen", Program: "Other.exe"})
 	if err != nil {
 		t.Fatal(err)
@@ -93,7 +87,6 @@ func TestSaveGameNew(t *testing.T) {
 	if g := gameOf(t, dir, file); g.Devices["kb7"] != nil {
 		t.Errorf("game without a profile = %+v", g)
 	}
-	// Never desktop.toml.
 	dir = gameFolder(t, map[string]string{"profiles/desktop.toml": "name = \"Home\"\n[devices]\nkb7 = 0\n"})
 	file, _, err = SaveGame(dir, "", "", GameEdit{Name: "DESKTOP", Program: "d.exe"})
 	if err != nil {
@@ -161,7 +154,6 @@ func TestSaveGameClashes(t *testing.T) {
 }
 
 func TestSaveGameRefusesBeforeLoading(t *testing.T) {
-	// The folder does not load, so these errors come before any load.
 	dir := folder(t, map[string]string{"kb7-0.toml": "profile = 9\n"})
 	cases := []struct {
 		id   string
@@ -190,7 +182,6 @@ func TestSaveGameMigratesLayoutGame(t *testing.T) {
 	if file != "profiles/starcitizen.toml" {
 		t.Fatalf("file = %q, want the migrated file", file)
 	}
-	// The keyboard gets the names of the game profiles now: an Apply.
 	if !res.Migrated || res.Change != Apply {
 		t.Errorf("result = %+v", res)
 	}
@@ -209,7 +200,6 @@ func TestSaveGameMigratesLayoutGame(t *testing.T) {
 	if len(cfg.Games) != 2 {
 		t.Errorf("games = %+v, want Star Citizen and Desktop 2", cfg.Games)
 	}
-	// The id of the layout game is gone now.
 	if _, _, err := SaveGame(dir, "layout:StarCitizen.exe", "", GameEdit{Name: "X", Program: "StarCitizen.exe"}); !errors.Is(err, ErrChanged) {
 		t.Errorf("stale layout id: %v, want ErrChanged", err)
 	}
@@ -249,7 +239,6 @@ func TestSaveDesktop(t *testing.T) {
 	if p, _ := cfg.Choose(nil); p != 1 {
 		t.Errorf("desktop profile = %d, want 1", p)
 	}
-	// With the file there, base must be its version.
 	if _, _, err := SaveGame(dir, "desktop", "", GameEdit{Name: "Desktop", KB7: kb7(0)}); !errors.Is(err, ErrChanged) {
 		t.Errorf("empty base with a desktop file: %v, want ErrChanged", err)
 	}
@@ -271,13 +260,11 @@ func TestRenameDesktop(t *testing.T) {
 	if file != "profiles/desktop.toml" || res.Change != Apply {
 		t.Fatalf("file %q, result %+v", file, res)
 	}
-	// The name changes; every other field of the file stays.
 	g := gameOf(t, dir, file)
 	want := &layout.GameFile{Name: "Home", Order: 3, Devices: map[string]any{"kb7": int64(1), "other": "kept"}}
 	if !reflect.DeepEqual(g, want) {
 		t.Errorf("desktop.toml = %+v, want %+v", g, want)
 	}
-	// Renamed, Desktop is still what shows when no game runs.
 	cfg := mustLoad(t, dir)
 	if cfg.Desktop == nil || cfg.Desktop.Name != "Home" {
 		t.Fatalf("Desktop = %+v", cfg.Desktop)
@@ -285,7 +272,6 @@ func TestRenameDesktop(t *testing.T) {
 	if p, g := cfg.Choose(nil); p != 1 || g != nil {
 		t.Errorf("Choose(nil) = %d, %+v, want Desktop's 1", p, g)
 	}
-	// Its file keeps its id: a later save by "desktop" finds it.
 	if _, _, err := SaveGame(dir, "desktop", res.Version, GameEdit{Name: "Home", KB7: kb7(0)}); err != nil {
 		t.Errorf("second save: %v", err)
 	}
@@ -324,8 +310,6 @@ func TestDesktopNameRefusals(t *testing.T) {
 		t.Errorf("files changed: %v", keys(after))
 	}
 
-	// Without a file of its own, Desktop is called Desktop, and no game
-	// profile can take that name.
 	dir = folder(t, map[string]string{"profiles/sc.toml": "name = \"Star Citizen\"\nprogram = \"StarCitizen.exe\"\n[devices]\nkb7 = 1\n"})
 	if cfg := mustLoad(t, dir); cfg.Desktop != nil {
 		t.Fatalf("Desktop has a file: %+v", cfg.Desktop)
@@ -383,7 +367,6 @@ func TestDeleteGame(t *testing.T) {
 		t.Error("the game still loads")
 	}
 
-	// A file Commander wrote is removed without a backup.
 	file, saved, err := SaveGame(dir, "", "", GameEdit{Name: "Elite", Program: "elite.exe"})
 	if err != nil {
 		t.Fatal(err)
@@ -444,7 +427,6 @@ func TestSaveDesktopByFile(t *testing.T) {
 }
 
 func TestGameChangesKeepDesktop(t *testing.T) {
-	// Profile 0 is a game's, so Desktop is 1 until the game goes.
 	dir := folder(t, map[string]string{
 		"kb7-0.toml":       "profile = 0\n",
 		"kb7-1.toml":       "profile = 1\n",
@@ -477,7 +459,6 @@ func TestSaveGameNewSlotMakesLayout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The keyboard gets the name cut to what it shows.
 	if p := profileOf(cfg, 3); p == nil || p.Name != "DayZ dition with a" || len(p.Buttons) != 0 {
 		t.Errorf("profile = %+v", p)
 	}
@@ -487,8 +468,6 @@ func TestSaveGameNewSlotMakesLayout(t *testing.T) {
 	if cfg.DesktopProfile() != 0 {
 		t.Errorf("Desktop moved to %d", cfg.DesktopProfile())
 	}
-	// A second game on the slot is refused: a KB7 profile belongs to one
-	// game profile. One that is not on the KB7 only reloads.
 	if _, _, err = SaveGame(dir, "", "", GameEdit{Name: "Other", Program: "other.exe", KB7: kb7(3)}); err == nil || !strings.HasPrefix(err.Error(), "DayZ") {
 		t.Errorf("second game on the slot: %v", err)
 	}
@@ -508,7 +487,6 @@ func TestSaveGameKeepsTheOrderOfMaking(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// Saving a game again keeps its place.
 	if _, _, err := SaveGame(dir, "profiles/zeta.toml", fileVersion(t, dir, "profiles/zeta.toml"), GameEdit{Name: "Zeta", Program: "Zeta.exe"}); err != nil {
 		t.Fatal(err)
 	}
@@ -538,7 +516,6 @@ func TestSaveGameShortName(t *testing.T) {
 		}
 		return p.Name
 	}
-	// The name only: the keyboard gets the name.
 	if got := keyboard(); got != "Star Citizen" {
 		t.Errorf("name only: %q", got)
 	}
@@ -548,7 +525,6 @@ func TestSaveGameShortName(t *testing.T) {
 		_, res, err := SaveGame(dir, "profiles/sc.toml", fileVersion(t, dir, "profiles/sc.toml"), e)
 		return res, err
 	}
-	// With a short name: the keyboard gets the short name.
 	if res, err := save(GameEdit{Name: "Star Citizen", ShortName: " SC "}); err != nil || res.Change != Apply {
 		t.Fatalf("short name: %+v, %v", res, err)
 	}
@@ -558,21 +534,18 @@ func TestSaveGameShortName(t *testing.T) {
 	if g := gameOf(t, dir, "profiles/sc.toml"); g.ShortName != "SC" {
 		t.Errorf("file = %+v", g)
 	}
-	// Cleared: the name again.
 	if _, err := save(GameEdit{Name: "Star Citizen"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := keyboard(); got != "Star Citizen" {
 		t.Errorf("short name cleared: %q", got)
 	}
-	// A name the keyboard cannot show is not refused: it is cut to fit.
 	if _, err := save(GameEdit{Name: "Star Citizen \u00e9dition with a long name"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := keyboard(); got != "Star Citizen dition" {
 		t.Errorf("long name: %q", got)
 	}
-	// A short name the keyboard cannot show is refused at its field.
 	before := snapshot(t, dir)
 	for short, want := range map[string]string{
 		"Twenty characters ok": "A name on the keyboard is at most 19 characters.",
@@ -604,7 +577,6 @@ func TestSaveGameApplyOnlyOnKB7(t *testing.T) {
 		{"profiles/sc.toml", GameEdit{Name: "Squadron", ShortName: "SQ", Program: "sc.exe", KB7: kb7(1)}, Apply},
 		{"profiles/off.toml", GameEdit{Name: "Elsewhere", Program: "off.exe"}, Reload},
 		{"profiles/off.toml", GameEdit{Name: "Elsewhere", ShortName: "E", Program: "off.exe"}, Reload},
-		// Only the program changes: nothing on the keyboard.
 		{"profiles/sc.toml", GameEdit{Name: "Squadron", ShortName: "SQ", Program: "sc2.exe", KB7: kb7(1)}, Reload},
 	}
 	for _, c := range cases {
@@ -622,7 +594,6 @@ func TestRenameKeepsSteps(t *testing.T) {
 		"devices/kb7/profiles/desktop.toml":        "[[button]]\npage = 1\nposition = 0\naction = [\"game star citizen\", \"A\"]\n[[button]]\npage = 1\nposition = 1\naction = [\"game Elite\"]\n",
 		"devices/displaypad/profiles/desktop.toml": "[[button]]\nposition = 0\naction = [\"game Star Citizen\"]\n",
 	})
-	// An old file that names the game profile by its name works as it is.
 	cfg := mustLoad(t, dir)
 	if p := profileOf(cfg, 0); p == nil || len(p.Buttons) != 2 {
 		t.Fatalf("profile 0 = %+v", p)
@@ -649,7 +620,6 @@ func TestRenameKeepsSteps(t *testing.T) {
 		t.Errorf("DisplayPad file:\n%s", pad)
 	}
 
-	// With both devices switched off their files are left as they are.
 	_, _, err = SaveGame(dir, "profiles/sc.toml", fileVersion(t, dir, "profiles/sc.toml"), GameEdit{Name: "Star Citizen", Program: "sc.exe", KB7: kb7Of(1), NoLayout: true, NoPad: true})
 	if err != nil {
 		t.Fatal(err)

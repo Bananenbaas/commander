@@ -14,9 +14,6 @@ import (
 
 const defaultButton = "[[button]]\npage = 1\nposition = 0\ntitle = \"Go\"\naction = [\"F1\"]\n"
 
-// defaultFolder is kept per game profile: Desktop on profile 0 with a button,
-// Star Citizen on profile 1 with a program, Notes without a program and not
-// on the KB7.
 func defaultFolder(t *testing.T, extra map[string]string) string {
 	files := map[string]string{
 		"profiles/desktop.toml":             "[devices]\nkb7 = 0\n",
@@ -40,9 +37,6 @@ func defaultOf(t *testing.T, dir string) *layout.Game {
 	return cfg.Desktop
 }
 
-// TestSetDefault: the chosen game profile becomes the default profile and loses
-// its program; Desktop becomes an ordinary game profile. The choice is in
-// settings.toml, and the change is a Reload.
 func TestSetDefault(t *testing.T) {
 	dir := defaultFolder(t, nil)
 	res, err := SetDefault(dir, "profiles/sc.toml", fileVersion(t, dir, "profiles/sc.toml"), false)
@@ -72,12 +66,10 @@ func TestSetDefault(t *testing.T) {
 	if len(cfg.Games) != 2 || cfg.Games[0].Name != "Desktop" || cfg.Games[0].Program != "" {
 		t.Fatalf("games = %+v", cfg.Games)
 	}
-	// What the program ends on, and what shows when no game runs.
 	if p, g := cfg.Choose(nil); p != 1 || g != nil {
 		t.Errorf("Choose(nil) = %d, %+v", p, g)
 	}
 
-	// Again: nothing to do.
 	res, err = SetDefault(dir, "desktop", "", false)
 	if err != nil || res.Written || res.Change != NoChange {
 		t.Errorf("default again = %+v, %v", res, err)
@@ -87,8 +79,6 @@ func TestSetDefault(t *testing.T) {
 		t.Errorf("default by its file again = %+v, %v", res, err)
 	}
 
-	// Back to Desktop: Star Citizen is an ordinary game profile without a
-	// program, and Desktop the default profile.
 	if _, err := SetDefault(dir, "profiles/desktop.toml", fileVersion(t, dir, "profiles/desktop.toml"), false); err != nil {
 		t.Fatal(err)
 	}
@@ -97,8 +87,6 @@ func TestSetDefault(t *testing.T) {
 	}
 }
 
-// TestSetDefaultRefusals: a stale version, a game profile that is not on the
-// KB7 and a new game profile are refused, and nothing is written.
 func TestSetDefaultRefusals(t *testing.T) {
 	dir := defaultFolder(t, nil)
 	if _, err := SetDefault(dir, "profiles/sc.toml", "stale", false); !errors.Is(err, ErrChanged) {
@@ -115,9 +103,6 @@ func TestSetDefaultRefusals(t *testing.T) {
 	}
 }
 
-// TestDefaultCannotBeDeleted: the default profile cannot be deleted, by "desktop"
-// or by its file, and the refusal names it; the default profile of before can,
-// once another is the default profile.
 func TestDefaultCannotBeDeleted(t *testing.T) {
 	dir := defaultFolder(t, nil)
 	if _, err := DeleteGame(dir, "desktop", "", DeleteOpts{Files: true}); err == nil || err.Error() != "Desktop can't be deleted." {
@@ -148,18 +133,14 @@ func TestDefaultCannotBeDeleted(t *testing.T) {
 	if cfg.Desktop == nil || cfg.Desktop.Name != "Star Citizen" || len(cfg.Games) != 1 {
 		t.Fatalf("default %+v games %+v", cfg.Desktop, cfg.Games)
 	}
-	// A later save pins no new Desktop: the folder has its default profile.
 	if _, _, err := SaveGame(dir, "profiles/notes.toml", fileVersion(t, dir, "profiles/notes.toml"), GameEdit{Name: "Notes 2"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "profiles", "desktop.toml")); !os.IsNotExist(err) {
 		t.Errorf("Desktop came back: %v", err)
 	}
-	// The old default profile's place may take a program.
 }
 
-// TestOldDefaultTakesAProgram: once another game profile is the default profile,
-// Desktop is saved like any other game profile, with a program.
 func TestOldDefaultTakesAProgram(t *testing.T) {
 	dir := defaultFolder(t, nil)
 	if _, err := SetDefault(dir, "profiles/sc.toml", fileVersion(t, dir, "profiles/sc.toml"), false); err != nil {
@@ -175,7 +156,6 @@ func TestOldDefaultTakesAProgram(t *testing.T) {
 	if p, g := cfg.Choose([]string{"Home.exe"}); p != 0 || g == nil || g.Name != "Desktop" {
 		t.Errorf("Choose = %d, %+v", p, g)
 	}
-	// The default profile still refuses a program, in its own name.
 	_, _, err := SaveGame(dir, "desktop", fileVersion(t, dir, "profiles/sc.toml"), GameEdit{Name: "Star Citizen", Program: "x.exe", KB7: kb7(1)})
 	if err == nil || err.Error() != "Star Citizen has no program." {
 		t.Errorf("program on the default profile: %v", err)
@@ -184,7 +164,6 @@ func TestOldDefaultTakesAProgram(t *testing.T) {
 	if err == nil || err.Error() != "Star Citizen needs a KB7 profile." {
 		t.Errorf("default profile off the KB7: %v", err)
 	}
-	// Saved by "desktop", the default profile keeps its file.
 	file, _, err := SaveGame(dir, "desktop", fileVersion(t, dir, "profiles/sc.toml"), GameEdit{Name: "SC", KB7: kb7(1)})
 	if err != nil || file != "profiles/sc.toml" {
 		t.Fatalf("save default = %q, %v", file, err)
@@ -194,9 +173,6 @@ func TestOldDefaultTakesAProgram(t *testing.T) {
 	}
 }
 
-// TestNewGameCopiesDefault: a new game profile on the KB7 starts as a copy of
-// the default profile's KB7 settings, also when another game profile is the
-// default profile; one that is not on the KB7 gets no KB7 file.
 func TestNewGameCopiesDefault(t *testing.T) {
 	dir := defaultFolder(t, nil)
 	file, res, err := SaveGame(dir, "", "", GameEdit{Name: "DayZ", Program: "DayZ_x64.exe", KB7: kb7(2)})
@@ -221,7 +197,6 @@ func TestNewGameCopiesDefault(t *testing.T) {
 	if p := profileOf(mustLoad(t, dir), 3); p == nil || len(p.Buttons) != 1 || p.Buttons[0].Title != "SC" {
 		t.Fatalf("copy of the default profile = %+v", p)
 	}
-	// New on the KB7's page copies the default profile too.
 	n, _, err := NewProfile(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -231,9 +206,6 @@ func TestNewGameCopiesDefault(t *testing.T) {
 	}
 }
 
-// TestSetDefaultRewritesALegacyFolder: in a folder with layouts in its root the
-// choice is the first save: the folder is rewritten first, and the choice
-// names the rewritten game file.
 func TestSetDefaultRewritesALegacyFolder(t *testing.T) {
 	dir := folder(t, map[string]string{
 		"desktop.toml":     "profile = 0\nname = \"Desktop\"\n",

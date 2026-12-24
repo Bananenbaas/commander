@@ -13,8 +13,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
-// profileFolder is a folder kept per game profile: Desktop on 0 with a
-// button, Star Citizen on 1.
 func profileFolder(t *testing.T, extra map[string]string) string {
 	files := map[string]string{
 		"profiles/desktop.toml":             "name = \"Desktop\"\n[devices]\nkb7 = 0\n",
@@ -37,7 +35,6 @@ func TestDuplicateProfile(t *testing.T) {
 	if n != 2 || res.Change != Apply || !res.Written || res.Migrated {
 		t.Fatalf("n = %d, result = %+v", n, res)
 	}
-	// The copy belongs to a new game profile without a program.
 	g := gameOf(t, dir, "profiles/desktop-copy.toml")
 	if g.Name != "Desktop copy" || g.Program != "" || g.Devices["kb7"] != int64(2) {
 		t.Fatalf("game = %+v", g)
@@ -53,7 +50,6 @@ func TestDuplicateProfile(t *testing.T) {
 	if p := profileOf(cfg, 2); p == nil || p.Name != "Desktop copy" || len(p.Buttons) != 1 || p.Buttons[0].Title != "A" {
 		t.Errorf("copy = %+v", p)
 	}
-	// The next copy gets a name of its own.
 	if n, _, err = DuplicateProfile(dir, 0); err != nil || n != 3 {
 		t.Fatalf("n = %d, err = %v", n, err)
 	}
@@ -83,7 +79,6 @@ func TestDuplicateProfileRefuses(t *testing.T) {
 }
 
 func TestDeleteProfile(t *testing.T) {
-	// A KB7 profile of a game profile without a program goes with it.
 	dir := profileFolder(t, map[string]string{
 		"profiles/spare.toml":             "name = \"Spare\"\norder = 2\n[devices]\nkb7 = 2\n",
 		"devices/kb7/profiles/spare.toml": "",
@@ -118,7 +113,6 @@ func TestDeleteProfileInUse(t *testing.T) {
 	}{
 		{nil, 1, "Star Citizen uses this profile; choose another profile there first."},
 		{nil, 0, "Desktop uses this profile; choose another profile there first."},
-		// A renamed Desktop is named by its name.
 		{map[string]string{"profiles/desktop.toml": "name = \"Home\"\n[devices]\nkb7 = 0\n"}, 0,
 			"Home uses this profile; choose another profile there first."},
 	}
@@ -181,8 +175,6 @@ func TestNewProfile(t *testing.T) {
 	}
 }
 
-// The first profile of a new, empty configuration folder, as the installer
-// leaves it: Desktop's.
 func TestNewProfileInAnEmptyFolder(t *testing.T) {
 	dir := t.TempDir()
 	n, res, err := NewProfile(dir)
@@ -202,8 +194,6 @@ func TestNewProfileInAnEmptyFolder(t *testing.T) {
 }
 
 func TestProfileCallsRewriteFirst(t *testing.T) {
-	// A KB7 profile call on a folder with its layouts in the root rewrites
-	// it first.
 	dir := folder(t, map[string]string{
 		"desk.toml":             "profile = 0\nname = \"Desk\"\n",
 		"profiles/desktop.toml": "name = \"Desktop\"\n[devices]\nkb7 = 0\n",
@@ -212,7 +202,6 @@ func TestProfileCallsRewriteFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The hand-written files of before are in backup/changed/.
 	if n != 1 || len(res.Backups) != 2 {
 		t.Fatalf("n = %d, result %+v", n, res)
 	}

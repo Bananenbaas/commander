@@ -10,17 +10,10 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
-// One place for each profile on a device (docs/design/one-profile.md): a
-// game profile is on the KB7 at a place of its own or not on it, taken off
-// and put on with a save of its page.
-
 const deskKB7File = "[[button]]\npage = 1\nposition = 3\ntitle = \"Mail\"\naction = [\"M\"]\n"
 
 func bytePtr(n byte) *byte { return &n }
 
-// TestTakeOffKeepsTheFile: a game profile saved without a KB7 place is off
-// the KB7; its KB7 file stays as it was, its place is free, and while its
-// game runs the KB7 shows the default profile's.
 func TestTakeOffKeepsTheFile(t *testing.T) {
 	dir := scFolder(t, nil)
 	_, res, err := SaveGame(dir, "profiles/sc.toml", fileVersion(t, dir, "profiles/sc.toml"), GameEdit{Name: "SC", Program: "StarCitizen.exe"})
@@ -46,14 +39,11 @@ func TestTakeOffKeepsTheFile(t *testing.T) {
 	if p, g := cfg.Choose([]string{"StarCitizen.exe"}); p != 0 || g == nil || g.Name != "SC" {
 		t.Errorf("Choose = %d, %+v; want the default profile's 0 for SC", p, g)
 	}
-	// The place is free: a new profile on the KB7's page gets it.
 	if n, _, err := NewProfile(dir); err != nil || n != 1 {
 		t.Errorf("NewProfile = %d, %v; want the free place 1", n, err)
 	}
 }
 
-// TestPutOnBringsTheFileBack: put on again, on the lowest free place, the
-// game profile has its KB7 file byte for byte as before it was taken off.
 func TestPutOnBringsTheFileBack(t *testing.T) {
 	dir := scFolder(t, map[string]string{
 		"profiles/elite.toml":             "name = \"Elite\"\nprogram = \"Elite.exe\"\norder = 2\n[devices]\nkb7 = 2\n",
@@ -85,9 +75,6 @@ func TestPutOnBringsTheFileBack(t *testing.T) {
 	}
 }
 
-// TestPutOnWithoutAFileCopiesTheDefault: a game profile put on the KB7
-// that has no KB7 settings kept gets a copy of the default profile's, as a
-// new game profile does (before, it got an empty file).
 func TestPutOnWithoutAFileCopiesTheDefault(t *testing.T) {
 	dir := gameFolder(t, map[string]string{
 		"devices/kb7/profiles/desktop.toml": deskKB7File,
@@ -117,9 +104,6 @@ func TestPutOnWithoutAFileCopiesTheDefault(t *testing.T) {
 	}
 }
 
-// TestPutOnWithNoPlaceFree: with every place in use, a place another game
-// profile is on is refused and nothing is written. The window does not ask
-// then; it says that all places are in use.
 func TestPutOnWithNoPlaceFree(t *testing.T) {
 	files := map[string]string{"profiles/off.toml": "name = \"Off\"\nprogram = \"Off.exe\"\n"}
 	for _, n := range []string{"1", "2", "3", "4"} {
@@ -139,8 +123,6 @@ func TestPutOnWithNoPlaceFree(t *testing.T) {
 	}
 }
 
-// TestDefaultCannotBeTakenOff: the default profile is on every device; a
-// save that takes it off the KB7 is refused and writes nothing.
 func TestDefaultCannotBeTakenOff(t *testing.T) {
 	dir := scFolder(t, nil)
 	before := snapshot(t, dir)
@@ -153,10 +135,6 @@ func TestDefaultCannotBeTakenOff(t *testing.T) {
 	}
 }
 
-// TestOldFoldersLoadUnchanged: a game file without [devices] kb7 (the
-// "(don't switch)" of before) is a game profile off the KB7, in a folder
-// kept per game profile and in one with layouts in its root; loading reads
-// both as they are and writes nothing.
 func TestOldFoldersLoadUnchanged(t *testing.T) {
 	for name, files := range map[string]map[string]string{
 		"per game profile": {
@@ -194,9 +172,6 @@ func TestOldFoldersLoadUnchanged(t *testing.T) {
 	}
 }
 
-// TestLoadKeptWithoutAFileCopiesTheDefault: a kept game profile that was on
-// the KB7 without a KB7 file comes back on a free place with a copy of the
-// default profile's, as a save gives.
 func TestLoadKeptWithoutAFileCopiesTheDefault(t *testing.T) {
 	dir := gameFolder(t, map[string]string{
 		"devices/kb7/profiles/desktop.toml":  deskKB7File,

@@ -17,36 +17,21 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
-// GameEdit is a game profile as the window edits it.
 type GameEdit struct {
-	Name string
-	// ShortName is the name for devices with a small screen; "" for none,
-	// when they show Name.
+	Name      string
 	ShortName string
-	Program   string // "" for the default profile, and for a game profile that has none
-	KB7       *byte  // nil = not on the KB7 (not allowed for the default profile)
-	// NoLayout: no file of the KB7 is written. It is set while the KB7 is
-	// switched off or was never seen: the game profile keeps the profile it
-	// names, no KB7 file is made for it, and the folder is not rewritten
-	// into settings per game profile.
-	NoLayout bool
-	// NoPad: no file of the DisplayPad is written (the DisplayPad is
-	// switched off), so a rename leaves its "Switch game profile" steps.
-	NoPad bool
+	Program   string
+	KB7       *byte
+	NoLayout  bool
+	NoPad     bool
 }
 
-// Game ids: "desktop", the game's file relative to the folder
-// ("profiles/x.toml"), "layout:<program>" for a game still built from a
-// layout's switch_when_running, or "" for a new game.
 const (
 	desktopID    = "desktop"
 	layoutPrefix = "layout:"
 	desktopRel   = paths.DesktopFile
 )
 
-// GameFieldError is a refusal of a game profile that concerns one of its
-// fields: "name", "shortName" or "program". Its text is a sentence for the
-// user.
 type GameFieldError struct {
 	Field string
 	Msg   string
@@ -54,35 +39,16 @@ type GameFieldError struct {
 
 func (e *GameFieldError) Error() string { return e.Msg }
 
-// The refusals of a short name, as those of a name on the keyboard were.
 var (
 	shortTooLong = fmt.Sprintf("A name on the keyboard is at most %d characters.", proto.MaxNameLen)
 	shortPlain   = "The keyboard can only show plain letters, digits and symbols (no accents or emoji)."
 )
 
-// SaveGame saves the game id names ("desktop", "profiles/x.toml",
-// "layout:<program>", or "" for a new one) after checking base (the
-// Version of its file as GameData gives it with rewrite set to !g.NoLayout;
-// "" for a new game or a game not in a file yet). It returns the game's file
-// afterward. The folder is migrated and rewritten first as a view says; a
-// new game's file is profiles/<slug of its name>.toml and a saved game keeps
-// its file. A new game is placed after the games there are (its order).
-//
-// On the KB7 a game profile's settings move with it: a game profile put on
-// another profile takes its KB7 file along, and one taken off the KB7 (KB7
-// nil) keeps it, unused, until it is put on again. A game profile put on the
-// KB7 without a KB7 file gets a copy of the default profile's, unless
-// g.NoLayout. The default profile cannot be taken off. A rename changes
-// every "Switch game profile" step that names the old name to the new one,
-// in the KB7's files (unless g.NoLayout) and the DisplayPad's (unless
-// g.NoPad). The change is an Apply when a KB7 profile changes, its name on
-// the keyboard included, else a Reload. Nothing is written unless the
-// folder with every new file loads.
 func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err error) {
 	name, short, program, err := checkGame(id == desktopID, g)
 	if err != nil {
 		if id == desktopID {
-			cfg, _ := layout.Load(dir) // only for the default profile's name
+			cfg, _ := layout.Load(dir)
 			err = defaultText(err, cfg)
 		}
 		return "", Result{}, err
@@ -99,8 +65,6 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 	}
 	v := t.v
 	if t.desktop {
-		// What the default profile needs is checked once the folder says which
-		// game profile that is.
 		if _, _, _, err := checkGame(true, g); err != nil {
 			return "", Result{}, defaultText(err, v.cfg)
 		}
@@ -108,7 +72,6 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 	if !t.desktop && program == "" && (t.old == nil || t.old.Program != "") {
 		return "", Result{}, &GameFieldError{"program", "Choose the program that starts it."}
 	}
-	// A KB7 profile belongs to one game profile.
 	if g.KB7 != nil && !v.cfg.Legacy {
 		if o := owner(v.cfg, *g.KB7); o != nil && (t.rel == "" || o.File != filepath.Join(v.abs, filepath.FromSlash(t.rel))) {
 			return "", Result{}, fmt.Errorf("%s uses this profile; choose another profile there first.", o.Name)
@@ -152,13 +115,6 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 		return "", Result{}, err
 	}
 	var writes []Write
-	// A game profile put on the KB7 without a KB7 file gets one, written
-	// first: should the save stop after it, it is a file that no game
-	// profile uses, which is kept and not used. It is a copy of the default
-	// profile's (empty when that has none), for a new game profile and for
-	// one put on the KB7 without settings kept from before. A game profile
-	// taken off the KB7 keeps its file, so putting it on again brings its
-	// settings back as they were.
 	abs := filepath.Join(v.abs, filepath.FromSlash(rel))
 	if g.KB7 != nil && !g.NoLayout && !v.cfg.Legacy {
 		kb7rel := layout.KB7FileOf(&layout.Game{File: abs})
@@ -200,10 +156,6 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 	return rel, res, nil
 }
 
-// renameSteps changes the "Switch game profile" steps that name from (in any
-// letters) to name to, in the KB7 files of the game profiles when kb7 is
-// set and in the files of devices/displaypad/profiles/ when pad is set. It
-// returns the files that change.
 func renameSteps(v *view, from, to string, kb7, pad bool) ([]Write, error) {
 	rename := func(steps []string) ([]string, bool) {
 		changed := false
@@ -307,9 +259,6 @@ func renameSteps(v *view, from, to string, kb7, pad bool) ([]Write, error) {
 	return writes, nil
 }
 
-// isDefault reports whether id names the default profile of cfg: "desktop", or the
-// default profile's file (profiles/desktop.toml while cfg has no default
-// profile's file).
 func isDefault(cfg *layout.Config, id string) bool {
 	if id == desktopID {
 		return true
@@ -321,13 +270,8 @@ func isDefault(cfg *layout.Config, id string) bool {
 	return err == nil && strings.EqualFold(id, filepath.ToSlash(r))
 }
 
-// noDeleteDefault refuses to delete the default profile; defaultText puts in its
-// name.
 const noDeleteDefault = "Desktop can't be deleted."
 
-// defaultText puts the name of the default profile of cfg into a refusal that
-// speaks of Desktop, as the window does with its texts. A default profile
-// called Desktop, or a cfg of nil, leaves it as it is.
 func defaultText(err error, cfg *layout.Config) error {
 	if cfg == nil {
 		return err
@@ -343,12 +287,6 @@ func defaultText(err error, cfg *layout.Config) error {
 	return errors.New(strings.ReplaceAll(err.Error(), "Desktop", name))
 }
 
-// checkGame checks an edit and returns its name, short name and program
-// without surrounding spaces. Every game profile needs a name; a file of
-// profiles/desktop.toml without one still loads as Desktop. With def set it
-// checks what the default profile needs besides: no program and a KB7
-// profile. Whether another game profile needs a program depends on the game
-// profile saved (see SaveGame).
 func checkGame(def bool, g GameEdit) (name, short, program string, err error) {
 	name, short, program = strings.TrimSpace(g.Name), strings.TrimSpace(g.ShortName), strings.TrimSpace(g.Program)
 	if def {
@@ -373,22 +311,12 @@ func checkGame(def bool, g GameEdit) (name, short, program string, err error) {
 	return name, short, program, nil
 }
 
-// DeleteGame removes the game id names (as SaveGame) after checking base.
-// The game profile leaves the folder with its KB7 file and its DisplayPad
-// file. Without o.Files they are kept in layout.KeptFolder (see
-// keepFiles); with it the game file is backed up when it is hand-written
-// and removed, and the other two are moved to backup/changed/. Its KB7 file
-// stays where it is when o.NoLayout (the KB7 is switched off), and its
-// DisplayPad file when o.NoPad: then each is a file that no game profile
-// uses. The folder is migrated and rewritten first as SaveGame does; a
-// game still built from a layout is then left out of the migration. The
-// default profile cannot be deleted.
 func DeleteGame(dir, id, base string, o DeleteOpts) (Result, error) {
 	if id == "" {
 		return Result{}, errors.New("store: no game to delete")
 	}
 	if id == desktopID {
-		cfg, _ := layout.Load(dir) // only for the default profile's name
+		cfg, _ := layout.Load(dir)
 		return Result{}, defaultText(errors.New(noDeleteDefault), cfg)
 	}
 
@@ -435,21 +363,6 @@ func DeleteGame(dir, id, base string, o DeleteOpts) (Result, error) {
 	return res, nil
 }
 
-// SetDefault makes the game id names (as SaveGame; not a new one) the default
-// profile, after checking base as SaveGame does. The game profile must be
-// on the KB7: the default profile has a KB7 profile. The default profile has no
-// program, so its program goes. The default profile of before becomes an
-// ordinary game profile without a program, which can be deleted and given
-// a program. The folder is migrated and rewritten first as SaveGame does
-// (not when noLayout). Making the default profile the default profile again
-// changes nothing.
-//
-// The choice is written to layout.ProfilesSettingsFile first, then the
-// game file without its program: a default profile's program is not used, so
-// the folder means the same should the save stop between the two. The
-// change is a Reload: what the devices show when no game runs, and the
-// DisplayPad's buttons for a game profile without its own, follow the default
-// profile.
 func SetDefault(dir, id, base string, noLayout bool) (Result, error) {
 	if id == "" {
 		return Result{}, errors.New("store: no game to make the default profile")
@@ -509,18 +422,14 @@ func SetDefault(dir, id, base string, noLayout bool) (Result, error) {
 	return res, nil
 }
 
-// gameTarget is the game a save or delete works on.
 type gameTarget struct {
 	v       *view
-	rel     string           // the game's file (after the writes that come first); "" for a new game
-	desktop bool             // the game is the default profile
-	old     *layout.GameFile // the game's file after the writes that come first, nil when there is none
-	oldName string           // the game profile's name as the sidebar shows it; "" for a new one
+	rel     string
+	desktop bool
+	old     *layout.GameFile
+	oldName string
 }
 
-// findGame opens the view, finds the game id in it and checks its base
-// version against the game file's bytes there (ErrChanged when the game is
-// gone or its file has another version).
 func findGame(dir, id, base string, o viewOpts) (*gameTarget, error) {
 	v, err := openView(dir, o)
 	if err != nil {
@@ -535,7 +444,7 @@ func findGame(dir, id, base string, o viewOpts) (*gameTarget, error) {
 		}
 		return filepath.ToSlash(r)
 	}
-	inFile := true // the game has a file whose version base is
+	inFile := true
 	switch {
 	case isDefault(cfg, id):
 		t.desktop = true
@@ -546,7 +455,6 @@ func findGame(dir, id, base string, o viewOpts) (*gameTarget, error) {
 			t.rel, inFile = desktopRel, false
 		}
 	case strings.HasPrefix(id, layoutPrefix):
-		// After the migration the game has a file of its own.
 		program := strings.TrimPrefix(id, layoutPrefix)
 		inFile = false
 		found := false
@@ -568,7 +476,7 @@ func findGame(dir, id, base string, o viewOpts) (*gameTarget, error) {
 			return nil, ErrChanged
 		}
 		if !strings.HasPrefix(t.rel, paths.Profiles+"/") {
-			t.rel = "" // still built from a layout: no migration ran
+			t.rel = ""
 		}
 	case id == "":
 		inFile = false
@@ -589,8 +497,6 @@ func findGame(dir, id, base string, o viewOpts) (*gameTarget, error) {
 		data, err := v.read(t.rel)
 		switch {
 		case err == nil:
-			// Desktop without a file on disk is saved from "" too: the
-			// file the pin writes is not there yet.
 			if inFile && Version(data) != base && !(t.desktop && v.disk.Desktop == nil && base == "") {
 				return nil, ErrChanged
 			}
@@ -611,13 +517,8 @@ func findGame(dir, id, base string, o viewOpts) (*gameTarget, error) {
 	return t, nil
 }
 
-// clash matches the load errors of two game files with the same name or
-// program.
 var clash = regexp.MustCompile(`^(` + regexp.QuoteMeta(paths.Profiles) + `/.+?) and (` + regexp.QuoteMeta(paths.Profiles) + `/.+?) both (use the name|name the program) `)
 
-// gameRefusal turns a load error of the folder with the game file rel saved
-// into the sentence for the user: a clash names the other game of before
-// by its name, any other error names its file.
 func gameRefusal(err error, rel string, before *layout.Config) error {
 	m := clash.FindStringSubmatch(err.Error())
 	if m == nil || (m[1] != rel && m[2] != rel) {
@@ -644,7 +545,6 @@ func gameRefusal(err error, rel string, before *layout.Config) error {
 	return otherFile(err)
 }
 
-// profilesLossless is layoutLossless for layout.ProfilesSettingsFile.
 func profilesLossless(data []byte) bool {
 	f, err := layout.DecodeProfilesFile(data)
 	if err != nil {
@@ -654,9 +554,6 @@ func profilesLossless(data []byte) bool {
 	return err == nil && string(out) == string(data)
 }
 
-// commit backs up and writes writes in order; res records the backups and
-// whether anything was written. A Write without Data moves its file to
-// backup/changed/ and removes it.
 func commit(abs string, writes []Write, res *Result) error {
 	w := newSaveWriter(abs)
 	for _, wr := range writes {
@@ -667,8 +564,6 @@ func commit(abs string, writes []Write, res *Result) error {
 	return nil
 }
 
-// commitOne backs up and writes one file with w. A Write without Data moves
-// its file to backup/changed/ and removes it.
 func commitOne(w *writer, wr Write, res *Result) error {
 	if wr.Data == nil {
 		return moveToBackup(w, wr.Rel, res)

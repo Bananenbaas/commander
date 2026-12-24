@@ -32,7 +32,6 @@ func TestSaveScreenOffAfter(t *testing.T) {
 		t.Errorf("loads as %d minutes, want 30", got)
 	}
 
-	// Saved again: Commander's own file needs no backup.
 	if res, err = SaveScreenOffAfter(dir, 4); err != nil || len(res.Backups) != 0 {
 		t.Fatalf("second save: %+v, %v", res, err)
 	}
@@ -64,7 +63,6 @@ func TestSaveScreenOffAfterRefuses(t *testing.T) {
 			t.Errorf("%d minutes accepted", m)
 		}
 	}
-	// Another file with an error: nothing is written.
 	broken := folder(t, map[string]string{"kb7-0.toml": "profile = 9\n"})
 	brokenBefore := snapshot(t, broken)
 	if _, err := SaveScreenOffAfter(broken, 5); err == nil || !strings.Contains(err.Error(), "kb7-0.toml has an error") {

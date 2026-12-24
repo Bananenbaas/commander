@@ -17,13 +17,12 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/light"
 )
 
-// Change says what Commander has to do after a save.
 type Change int
 
 const (
 	NoChange Change = iota
-	Reload          // actions, modes, confirm, states, game profiles, or the lighting of a profile with a stored color changed
-	Apply           // buttons added, removed or moved, a title, label, color, symbol or picture, [stored_light], or the lighting of a profile without a stored color changed
+	Reload
+	Apply
 )
 
 func (c Change) String() string {
@@ -38,11 +37,6 @@ func (c Change) String() string {
 	return fmt.Sprintf("Change(%d)", int(c))
 }
 
-// Decide compares one profile before and after a save. Buttons are matched
-// by page and position. A nil profile (one that did not load) counts as
-// changed in every way. A changed [light] is an apply when the new profile
-// has no [stored_light] color (the stored still follows the lighting), else
-// a reload.
 func Decide(old, new *layout.Profile) Change {
 	if old == nil || new == nil {
 		return Apply
@@ -82,20 +76,16 @@ func Decide(old, new *layout.Profile) Change {
 	return change
 }
 
-// Result tells what a save did.
 type Result struct {
-	Version  string // the new version of the section saved: the lighting when the save replaced it, else the buttons
+	Version  string
 	Change   Change
-	Backups  []string // relative paths of the backups made
+	Backups  []string
 	Migrated bool
-	Written  bool // at least one file was written, even if the save then failed
+	Written  bool
 }
 
-// ErrChanged: a section of the layout on disk no longer has the version the
-// save was based on.
 var ErrChanged = errors.New("the file was changed outside Commander")
 
-// ButtonError is a button of the saved layout that is wrong.
 type ButtonError struct {
 	Page, Position int
 	Err            *layout.FieldError
@@ -107,11 +97,10 @@ func (e *ButtonError) Error() string {
 
 func (e *ButtonError) Unwrap() error { return e.Err }
 
-// LightError is a save refused because of the saved layout's lighting.
 type LightError struct {
-	Layer   int    // 1-based, bottom first, counting switched-off layers; 0 = the lighting as a whole
-	Setting string // "" when not about one setting
-	Err     error  // for Layer 0, its text names the table: "light: ..." or "stored_light: ..."
+	Layer   int
+	Setting string
+	Err     error
 }
 
 func (e *LightError) Error() string {
@@ -123,24 +112,16 @@ func (e *LightError) Error() string {
 
 func (e *LightError) Unwrap() error { return e.Err }
 
-// Edit says which sections of a layout a save replaces; nil fields are kept
-// as they are in the file on disk.
 type Edit struct {
 	Buttons     *[]layout.FileButton
-	Light       **layout.FileLight  // set to a nil *FileLight to remove [light]
-	StoredLight **layout.FileStored // set to a nil *FileStored to remove [stored_light]
+	Light       **layout.FileLight
+	StoredLight **layout.FileStored
 }
 
-// Section versions: the first 16 hex digits of the SHA-256 of the section
-// encoded on its own (buttons: the [[button]] tables; lighting: [light] and
-// [stored_light]).
-
-// ButtonsVersion is the version of f's buttons.
 func ButtonsVersion(f *layout.File) string {
 	return sectionVersion(&layout.File{Buttons: f.Buttons})
 }
 
-// LightVersion is the version of f's lighting.
 func LightVersion(f *layout.File) string {
 	return sectionVersion(&layout.File{Light: f.Light, StoredLight: f.StoredLight})
 }
@@ -148,33 +129,19 @@ func LightVersion(f *layout.File) string {
 func sectionVersion(f *layout.File) string {
 	data, err := f.Encode()
 	if err != nil {
-		// Not the version of any section that encodes. Two sections that
-		// fail the same way share it, so the version check passes there;
-		// such a save fails later, when the edited file is encoded.
 		return Version([]byte("unencodable: " + err.Error()))
 	}
 	return Version(data)
 }
 
-// saveMu serializes saves.
 var saveMu sync.Mutex
 
-// newSaveWriter makes the writer a save uses; tests replace it.
 var newSaveWriter = newWriter
 
-// SaveButtons replaces the buttons of the layout of KB7 profile slot (0-4)
-// with buttons, after checking they still have version base (ButtonsVersion).
 func SaveButtons(dir string, slot byte, base string, buttons []layout.FileButton) (Result, error) {
 	return SaveProfile(dir, slot, map[string]string{"buttons": base}, Edit{Buttons: &buttons})
 }
 
-// SaveProfile replaces the sections e gives of the layout of KB7 profile slot
-// (0-4), after checking each replaced section still has its base version
-// (bases maps "buttons" and "light" to it; ErrChanged when one differs). It
-// migrates first when any layout has switch_when_running, and rewrites a
-// folder whose layouts are in its root into settings per game profile
-// (see view). Nothing is written unless the folder with every new file
-// loads and its pictures fit.
 func SaveProfile(dir string, slot byte, bases map[string]string, e Edit) (Result, error) {
 	saveMu.Lock()
 	defer saveMu.Unlock()
@@ -243,9 +210,6 @@ func SaveProfile(dir string, slot byte, bases map[string]string, e Edit) (Result
 	return res, nil
 }
 
-// LayoutFile returns the name (relative to dir) and the bytes of the KB7
-// file of KB7 profile slot (0-4), the file SaveButtons replaces, as the
-// folder will be after its rewrite into settings per game profile.
 func LayoutFile(dir string, slot byte) (rel string, data []byte, err error) {
 	v, err := openView(dir, viewOpts{rewrite: true})
 	if err != nil {
@@ -258,9 +222,6 @@ func LayoutFile(dir string, slot byte) (rel string, data []byte, err error) {
 	return l.rel, l.data, nil
 }
 
-// pickLayout finds the layout of slot among layouts. When none decodes for
-// it, a file that does not decode may be the one, and then its error is the
-// one to show.
 func pickLayout(abs string, layouts []layoutFile, slot byte) (*layoutFile, error) {
 	for i := range layouts {
 		if layouts[i].file != nil && layouts[i].file.Profile == int(slot) {
@@ -273,15 +234,12 @@ func pickLayout(abs string, layouts []layoutFile, slot byte) (*layoutFile, error
 	return nil, fmt.Errorf("There is no layout for profile %d.", int(slot)+1)
 }
 
-// layoutFile is one layout file of the folder; file is nil when it does
-// not decode.
 type layoutFile struct {
 	rel  string
 	data []byte
 	file *layout.File
 }
 
-// readLayouts reads every layout directly in dir, as Load does.
 func readLayouts(dir string) ([]layoutFile, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -311,7 +269,6 @@ func profileOf(cfg *layout.Config, slot byte) *layout.Profile {
 	return nil
 }
 
-// checkPlaces refuses two buttons in the same place.
 func checkPlaces(buttons []layout.FileButton) error {
 	seen := map[[2]int]bool{}
 	for _, b := range buttons {
@@ -325,10 +282,6 @@ func checkPlaces(buttons []layout.FileButton) error {
 	return nil
 }
 
-// refusal turns an error of loading or rendering the folder with the new
-// layout saved into a *LightError when it concerns the layout's lighting, a
-// *ButtonError when it concerns one of its buttons, else into the sentence
-// naming the file that has the error.
 func refusal(err error, saved string, buttons []layout.FileButton) error {
 	rest, ok := strings.CutPrefix(err.Error(), saved+": ")
 	if ok {
@@ -353,7 +306,6 @@ func refusal(err error, saved string, buttons []layout.FileButton) error {
 	if errors.As(err, &fe) {
 		return &ButtonError{Page: page, Position: pos, Err: fe}
 	}
-	// A picture or symbol that does not render.
 	field := "symbol"
 	for _, b := range buttons {
 		if b.Page == page && b.Position == pos && b.Picture != "" {
@@ -367,14 +319,11 @@ func refusal(err error, saved string, buttons []layout.FileButton) error {
 	return &ButtonError{Page: page, Position: pos, Err: &layout.FieldError{Field: field, Step: -1, Err: inner}}
 }
 
-// otherFile is the sentence for a load error that the save cannot fix.
 func otherFile(err error) error {
 	msg := err.Error()
 	return fmt.Errorf("%s has an error, fix it first: %s", fileNamed(msg), msg)
 }
 
-// fileNamed returns the file a load error names: its prefix "<file>: ", else
-// the first word that is a .toml file.
 func fileNamed(msg string) string {
 	isFile := func(s string) bool { return strings.HasSuffix(strings.ToLower(s), ".toml") }
 	if i := strings.Index(msg, ": "); i > 0 && isFile(msg[:i]) {
@@ -388,8 +337,6 @@ func fileNamed(msg string) string {
 	return "The configuration folder"
 }
 
-// layoutLossless reports whether Commander's encoding of a layout file's
-// bytes gives the same bytes, so overwriting it loses nothing.
 func layoutLossless(data []byte) bool {
 	f, err := layout.DecodeFile(data)
 	if err != nil {
@@ -399,7 +346,6 @@ func layoutLossless(data []byte) bool {
 	return err == nil && string(out) == string(data)
 }
 
-// profileLossless is layoutLossless for a KB7 file of a game profile.
 func profileLossless(data []byte) bool {
 	f, err := layout.DecodeProfileFile(data)
 	if err != nil {
@@ -409,7 +355,6 @@ func profileLossless(data []byte) bool {
 	return err == nil && string(out) == string(data)
 }
 
-// gameLossless is layoutLossless for a file of profiles/.
 func gameLossless(data []byte) bool {
 	g, err := layout.DecodeGameFile(data)
 	if err != nil {
