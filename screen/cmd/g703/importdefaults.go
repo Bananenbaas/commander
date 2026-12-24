@@ -18,8 +18,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
-// runImportDefaults makes a sector file the mouse defaults of a
-// configuration folder. It only reads the mouse.
 func runImportDefaults(args []string, stdout, stderr io.Writer, open func() (*hidpp.Device, error)) int {
 	fs := flag.NewFlagSet("import-defaults", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -30,7 +28,6 @@ func runImportDefaults(args []string, stdout, stderr io.Writer, open func() (*hi
 		return 2
 	}
 
-	// The flags may come after the two arguments.
 	var pos []string
 	rest := args
 	for {
