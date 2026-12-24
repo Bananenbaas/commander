@@ -8,7 +8,6 @@ import (
 	"unicode/utf16"
 )
 
-// The fields every program's version block shares.
 const (
 	CompanyName    = "Bananenbaas"
 	ProductName    = "Commander"
@@ -16,23 +15,17 @@ const (
 )
 
 const (
-	rtVersion = 16
-	// langCodePage is the string table's key: US English, Unicode.
+	rtVersion    = 16
 	langCodePage = "040904B0"
 	codePage     = 0x04B0
 )
 
-// Version is what a program's version block (RT_VERSION) says beyond the
-// shared fields: the release tag it was built from, such as v0.2.0-beta.1
-// or dev, its description and its file name.
 type Version struct {
 	Tag              string
 	Description      string
 	OriginalFilename string
 }
 
-// Text is the version as the text fields carry it: the tag without its v,
-// "0.2.0-beta.1", or the tag as it is when it is not a version ("dev").
 func (v Version) Text() string {
 	if _, ok := v.numbers(); ok {
 		return strings.TrimPrefix(v.Tag, "v")
@@ -40,9 +33,6 @@ func (v Version) Text() string {
 	return v.Tag
 }
 
-// Numbers is the version as the four numbers of FILEVERSION: 0.2.0.0 for
-// v0.2.0 and for v0.2.0-beta.1 (numbers cannot say "beta"; the text fields
-// do), and 0.0.0.0 for a tag that is not a version.
 func (v Version) Numbers() [4]uint16 {
 	n, _ := v.numbers()
 	return n
@@ -68,7 +58,6 @@ func (v Version) numbers() ([4]uint16, bool) {
 	return n, true
 }
 
-// fields is the string table of the block, in the order it is written.
 func (v Version) fields() [][2]string {
 	return [][2]string{
 		{"CompanyName", CompanyName},
@@ -81,26 +70,25 @@ func (v Version) fields() [][2]string {
 	}
 }
 
-// versionBlock is the VS_VERSIONINFO structure of v.
 func versionBlock(v Version) []byte {
 	n := v.Numbers()
 	ms := uint32(n[0])<<16 | uint32(n[1])
 	ls := uint32(n[2])<<16 | uint32(n[3])
 	var fixed []byte
 	for _, x := range []uint32{
-		0xFEEF04BD, // signature
-		0x00010000, // structure version
-		ms,         // file version, major and minor
-		ls,         // file version, patch and build
-		ms,         // product version, major and minor
-		ls,         // product version, patch and build
-		0x3F,       // flags mask
-		0,          // flags
-		0x00040004, // VOS_NT_WINDOWS32
-		1,          // VFT_APP
-		0,          // subtype
-		0,          // date, high
-		0,          // date, low
+		0xFEEF04BD,
+		0x00010000,
+		ms,
+		ls,
+		ms,
+		ls,
+		0x3F,
+		0,
+		0x00040004,
+		1,
+		0,
+		0,
+		0,
 	} {
 		fixed = le.AppendUint32(fixed, x)
 	}
@@ -115,9 +103,6 @@ func versionBlock(v Version) []byte {
 	return verNode("VS_VERSION_INFO", 0, fixed, uint16(len(fixed)), stringInfo, varInfo)
 }
 
-// verNode is one node of a version block: its length, the length of its
-// value (in WCHARs for text, in bytes for binary), its type (1 text, 0
-// binary), its key, the value and the children, each on a 32-bit boundary.
 func verNode(key string, typ uint16, value []byte, valueLen uint16, children ...[]byte) []byte {
 	b := make([]byte, 6)
 	b = append(b, utf16z(key)...)
@@ -133,7 +118,6 @@ func verNode(key string, typ uint16, value []byte, valueLen uint16, children ...
 	return b
 }
 
-// utf16z is s in UTF-16, little endian, with a terminating zero.
 func utf16z(s string) []byte {
 	var b []byte
 	for _, u := range utf16.Encode([]rune(s)) {

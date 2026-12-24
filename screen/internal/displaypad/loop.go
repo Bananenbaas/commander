@@ -20,102 +20,54 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 )
 
-// Status is what the loop is doing, for the window.
 type Status struct {
-	// Connected: the DisplayPad answered the start and is in use.
-	Connected bool
-	// BaseCamp: Base Camp runs, and the DisplayPad is left to it.
-	BaseCamp bool
-	// PicturesFailed: the DisplayPad did not take the pictures last sent;
-	// it is started again after Retry. It ends when pictures go through.
+	Connected      bool
+	BaseCamp       bool
 	PicturesFailed bool
-	// Game is the name of the game profile that is active while Connected:
-	// the one switched to by hand while that holds, else the game started
-	// last; "" for Desktop, and while the DisplayPad is not in use.
-	Game    string
-	Refusal device.Refusal
+	Game           string
+	Refusal        device.Refusal
 }
 
-// Runner runs the steps of buttons: run.Steps, the KB7's runner.
 type Runner interface {
 	Tap(steps []action.Step, what string)
 	HoldDown(c action.Chord, what string)
 	HoldUp(c action.Chord, what string)
 }
 
-// Setup is what the loop works from: the game profiles, as the KB7's loop
-// follows them, and the DisplayPad's part of the configuration folder.
 type Setup struct {
-	Games []layout.Game
-	// Desktop is the default profile (layout.Config.Desktop), nil when there
-	// is none: its name is what a switch to it by name looks for, and its
-	// buttons show for a game profile without buttons of its own.
+	Games   []layout.Game
 	Desktop *layout.Game
 	Pad     *layout.Pad
 }
 
-// Deps is what Run works with.
 type Deps struct {
-	// Open opens the DisplayPad; ErrNotFound while none is connected.
-	// Required.
-	Open func() (Transport, error)
-	// Load reads the configuration. Required. When it fails the loop goes
-	// on with what it loaded before.
-	Load func() (*Setup, error)
-	// Running reports which of the named programs run (procs.Running when
-	// nil).
-	Running func([]string) (map[string]bool, error)
-	// Steps runs the buttons' steps. Required.
-	Steps Runner
-	// Reload asks for Load again, after a save; nil: never.
-	Reload <-chan struct{}
-	// Locks brings true when Windows locks and false when it unlocks; nil:
-	// never.
-	Locks <-chan bool
-	// Status gets every change of the status, from Run's goroutine, first
-	// the status before anything is opened. Nil: no reports.
-	Status func(Status)
-	// Logf reports what happens; nil discards it.
-	Logf func(format string, args ...any)
-	// Poll is the time between two checks of the running programs (2 s
-	// when zero), Retry the wait before a DisplayPad that did not answer
-	// is started again (5 s), Answer the longest wait for an answer
-	// (AnswerTimeout).
+	Open                func() (Transport, error)
+	Load                func() (*Setup, error)
+	Running             func([]string) (map[string]bool, error)
+	Steps               Runner
+	Reload              <-chan struct{}
+	Locks               <-chan bool
+	Status              func(Status)
+	Logf                func(format string, args ...any)
 	Poll, Retry, Answer time.Duration
-	// Look is a button as it is drawn now: one that shows a plugin value
-	// with that value in it (plugin.Manager.Fill). Nil: every button as it
-	// is.
-	Look func(layout.Button) layout.Button
-	// Values brings a signal when plugin values changed: the keys whose
-	// pictures changed are sent again, each at most once per KeyGap. Nil:
-	// never.
-	Values <-chan struct{}
-	// Pressed is told when a button that shows a plugin value is pressed
-	// (down) or released, with where it is:
-	// "displaypad/<game profile>/<position>". It is called from Run's
-	// goroutine and must not wait. Nil: nobody is told.
-	Pressed func(v layout.PluginValue, button string, down bool)
-	// Switch is the game profile switched to by hand, which the KB7's loop
-	// shares; nil: only games switch it.
-	Switch *gameswitch.Switch
-	Judge  *device.Judge
+	Look                func(layout.Button) layout.Button
+	Values              <-chan struct{}
+	Pressed             func(v layout.PluginValue, button string, down bool)
+	Switch              *gameswitch.Switch
+	Judge               *device.Judge
 }
 
-// KeyGap is the least time between two pictures of one key sent because a
-// plugin value changed: at most 4 a second.
 const KeyGap = 250 * time.Millisecond
 
 const (
 	defaultPoll  = 2 * time.Second
 	defaultRetry = 5 * time.Second
-	readWait     = 100 * time.Millisecond // longest wait for one key report
+	readWait     = 100 * time.Millisecond
 	betweenKeys  = time.Millisecond
 )
 
-// errNoAnswer is a command or image the DisplayPad did not answer in time.
 var errNoAnswer = errors.New("the DisplayPad did not answer")
 
-// errRefused is a command outside docs/DISPLAYPAD.md; it is never written.
 var errRefused = errors.New("a command outside the DisplayPad's protocol notes")
 
 var keyPicture = KeyPicture
@@ -133,41 +85,40 @@ type loop struct {
 	running func([]string) (map[string]bool, error)
 	setup   *Setup
 	last    Status
-	started bool // a status was reported
+	started bool
 
-	t        Transport // nil while closed
-	ready    bool      // the DisplayPad answered the start
-	retryAt  time.Time // no start before this
-	paused   bool      // Base Camp runs
-	locked   bool      // Windows is locked
-	failed   bool      // the pictures last sent were not taken
-	order    []string  // the games' programs that run, most recently started first
-	shown    string    // the file of devices/displaypad/profiles/ whose pictures the keys show; "" when not known
+	t        Transport
+	ready    bool
+	retryAt  time.Time
+	paused   bool
+	locked   bool
+	failed   bool
+	order    []string
+	shown    string
 	sent     [Keys][32]byte
-	have     [Keys]bool      // sent[k] is what key k shows
-	sentAt   [Keys]time.Time // when key k's picture was last sent
-	redrawAt time.Time       // when keys held back by KeyGap are due; zero for none
-	bright   int             // the brightness sent since the start; -1 none
+	have     [Keys]bool
+	sentAt   [Keys]time.Time
+	redrawAt time.Time
+	bright   int
 	down     [Keys]bool
 	held     map[int]action.Chord
 	confirm  *pending
-	switched <-chan struct{} // signalled when a switch by hand is made or ends
-	ownEnd   bool            // this loop's poll ended the switch by hand since switched was last read
-	gameWas  string          // the active game profile last told in the detailed log ("" for Desktop)
-	gameTold bool            // gameWas was told
-	orderWas []string        // the order when gameWas was told
+	switched <-chan struct{}
+	ownEnd   bool
+	gameWas  string
+	gameTold bool
+	orderWas []string
 	openMsg  string
 	runMsg   string
 	loadMsg  string
 	brighMsg string
-	picMsg   [Keys]string // why key k's picture could not be drawn, as last logged
+	picMsg   [Keys]string
 
 	drawn [Keys]drawing
 
 	refusal device.Refusal
 }
 
-// pending is the press of a button with Confirm, until it is released.
 type pending struct {
 	key   int
 	b     layout.Button
@@ -175,34 +126,6 @@ type pending struct {
 	done  bool
 }
 
-// Run drives the DisplayPad until ctx ends, then releases the keys its
-// buttons hold and closes it. It returns an error only when d is
-// incomplete.
-//
-// Every Poll it checks Base Camp and the games' programs. While any of Base
-// Camp runs the DisplayPad stays closed. Otherwise it is opened, started
-// (11 80 00 00 01, and its echo waited for; without one it is tried again
-// after Retry, with nothing else sent in between), given the saved
-// brightness and the pictures of the active game profile, the game started
-// last (Desktop when none runs), one key at a time, each after the answer
-// to the one before. A game profile without buttons of its own shows
-// Desktop's. When the buttons shown change to another game profile's all
-// twelve are sent again; after a Reload the ones that changed. A key press runs the
-// button's steps (a Hold button holds its keys until the key is released, a
-// button with Confirm runs them once it was held that long). A button that
-// shows a plugin value is drawn through Look; when Values signals, the
-// keys whose pictures changed are sent again, each at most once per
-// KeyGap, and its presses and releases go to Pressed.
-//
-// With d.Switch, a game profile switched to by hand is the active one while
-// that holds, and the keys follow such a switch, and its end, at once. Every
-// poll tells d.Switch which games' programs run, so a game that starts or
-// ends ends the switch.
-//
-// When Windows locks the DisplayPad is started again, the panel goes black
-// and the lock picture is drawn over it; when it unlocks the panel goes
-// black and the twelve pictures come back. Key presses are not acted on
-// while Windows is locked.
 func Run(ctx context.Context, d Deps) error {
 	switch {
 	case d.Open == nil:
@@ -300,7 +223,6 @@ func (l *loop) logOnce(last *string, msg string) {
 	}
 }
 
-// load reads the configuration; on failure the last one stays.
 func (l *loop) load() bool {
 	s, err := l.d.Load()
 	if err != nil {
@@ -315,7 +237,6 @@ func (l *loop) load() bool {
 	return true
 }
 
-// events takes what came in on Reload and Locks, without waiting.
 func (l *loop) events() {
 	values := l.d.Values
 	for {
@@ -339,7 +260,6 @@ func (l *loop) events() {
 	}
 }
 
-// idle waits for d, or until something comes in.
 func (l *loop) idle(ctx context.Context, d time.Duration) {
 	t := time.NewTimer(d)
 	defer t.Stop()
@@ -361,10 +281,6 @@ func (l *loop) idle(ctx context.Context, d time.Duration) {
 	}
 }
 
-// switchedBy follows a game profile switched by hand, or such a switch that
-// ended, at once. A switch that the KB7's loop ended, because it saw a game
-// start or end first, is followed by a poll, so that this loop sees that
-// game too before it changes the keys.
 func (l *loop) switchedBy() {
 	own := l.ownEnd
 	l.ownEnd = false
@@ -375,10 +291,6 @@ func (l *loop) switchedBy() {
 	l.follow()
 }
 
-// game is the game profile switched to by hand while that holds, else the
-// game profile started last among those running; nil for Desktop. A switch
-// found by name is pinned to the game profile's file, so it stays on that
-// game profile when it is renamed.
 func (l *loop) game() *layout.Game {
 	if p, ok := l.d.Switch.Get(); ok {
 		if g, found := gameswitch.Find(p, l.setup.Games, l.setup.Desktop); found {
@@ -397,13 +309,8 @@ func (l *loop) game() *layout.Game {
 	return nil
 }
 
-// file is the file of devices/displaypad/profiles/ whose buttons the keys show
-// for the active game profile: its own, or the default profile's while it has
-// none of its own. Two game profiles without buttons of their own have the
-// same file, so a switch between them sends nothing.
 func (l *loop) file() string { return l.setup.Pad.ShownFile(l.game(), l.setup.Desktop) }
 
-// buttonAt is the button at key k of what the keys show, nil for none.
 func (l *loop) buttonAt(k int) *layout.Button {
 	file := l.shown
 	if file == "" {
@@ -460,10 +367,6 @@ func (l *loop) poll() {
 	l.follow()
 }
 
-// follow sends the twelve pictures of the active game profile when the
-// keys show another's, unless Windows is locked or the DisplayPad is not
-// in use. The active game profile is reported first: it can change while the
-// keys show the same buttons, and while Windows is locked.
 func (l *loop) follow() {
 	l.report()
 	if l.t == nil || !l.ready || l.locked {
@@ -510,8 +413,6 @@ func (l *loop) connect() {
 	l.sendKeys(l.file(), true)
 }
 
-// fail closes the DisplayPad after a command or image went wrong: when it
-// did not answer, the pictures failed. It is started again after Retry.
 func (l *loop) fail(what string, err error) {
 	l.logf("DisplayPad: %s: %v", what, err)
 	if errors.Is(err, errNoAnswer) {
@@ -521,7 +422,6 @@ func (l *loop) fail(what string, err error) {
 	l.retryAt = time.Now().Add(l.d.Retry)
 }
 
-// drop releases the held keys and closes the DisplayPad.
 func (l *loop) drop() {
 	l.releaseHeld()
 	if l.t != nil {
@@ -535,8 +435,6 @@ func (l *loop) drop() {
 	l.report()
 }
 
-// releaseHeld lets go of the keys of Hold buttons and forgets a press
-// waiting for its Confirm.
 func (l *loop) releaseHeld() {
 	l.confirm = nil
 	if len(l.held) == 0 {
@@ -550,8 +448,6 @@ func (l *loop) releaseHeld() {
 
 func where(k int) string { return fmt.Sprintf("DisplayPad position %d", k) }
 
-// command writes c and waits for its echo, taking the key reports that
-// come meanwhile.
 func (l *loop) command(c []byte) error {
 	start := time.Now()
 	err := l.send(c)
@@ -559,7 +455,6 @@ func (l *loop) command(c []byte) error {
 	return err
 }
 
-// send is command without its detailed line.
 func (l *loop) send(c []byte) error {
 	if !Allowed(c) {
 		return errRefused
@@ -570,9 +465,6 @@ func (l *loop) send(c []byte) error {
 	return l.await(func(r []byte) bool { return echoes(c, r) })
 }
 
-// wrote writes the detailed line of the command c, or of the picture it
-// announced when picture is set, that began at start: what it was, how
-// long it took, and whether the DisplayPad answered. No bytes of it.
 func (l *loop) wrote(c []byte, picture bool, start time.Time, err error) {
 	if !appdata.Detailed() {
 		return
@@ -592,7 +484,6 @@ func (l *loop) wrote(c []byte, picture bool, start time.Time, err error) {
 	}
 }
 
-// describe names a command for the detailed log.
 func describe(c []byte) string {
 	switch {
 	case bytes.Equal(c, startCommand()):
@@ -607,8 +498,6 @@ func describe(c []byte) string {
 	return "a command that is not allowed"
 }
 
-// await reads until an answer for which match is true, for at most
-// Answer. Key reports that come meanwhile are acted on.
 func (l *loop) await(match func([]byte) bool) error {
 	end := time.Now().Add(l.d.Answer)
 	for {
@@ -630,8 +519,6 @@ func (l *loop) await(match func([]byte) bool) error {
 	}
 }
 
-// image announces an image with c, sends its data and waits until the
-// DisplayPad took it.
 func (l *loop) image(c, data []byte) error {
 	start := time.Now()
 	err := l.sendImage(c, data)
@@ -639,7 +526,6 @@ func (l *loop) image(c, data []byte) error {
 	return err
 }
 
-// sendImage is image without its detailed line.
 func (l *loop) sendImage(c, data []byte) error {
 	if err := l.send(c); err != nil {
 		return err
@@ -652,8 +538,6 @@ func (l *loop) sendImage(c, data []byte) error {
 	return l.await(taken)
 }
 
-// brightness sends the saved brightness when it differs from what was
-// sent since the start. It reports whether the DisplayPad is still open.
 func (l *loop) brightness() bool {
 	pct := l.setup.Pad.Brightness
 	if pct < 0 || pct > 100 || pct == l.bright {
@@ -666,8 +550,6 @@ func (l *loop) brightness() bool {
 		l.brighMsg = ""
 		return true
 	case errors.Is(err, errNoAnswer):
-		// The pictures can still go: the brightness is tried at the next
-		// start or save.
 		l.logOnce(&l.brighMsg, "DisplayPad: the brightness was not answered")
 		return true
 	}
@@ -675,8 +557,6 @@ func (l *loop) brightness() bool {
 	return false
 }
 
-// sendKeys sends the pictures of the buttons of file: all twelve, or with
-// all false those that differ from what the keys show.
 func (l *loop) sendKeys(file string, all bool) {
 	l.shown = ""
 	l.redrawAt = time.Time{}
@@ -695,8 +575,6 @@ func (l *loop) sendKeys(file string, all bool) {
 	l.report()
 }
 
-// keyImage is the image data of key k of file, as it is drawn now, and
-// its hash.
 func (l *loop) keyImage(file string, k int) ([]byte, [32]byte) {
 	b := l.filledButton(file, k)
 	look, settled := lookOf(b)
@@ -726,8 +604,6 @@ func (l *loop) draw(k int, b *layout.Button, look keyLook, settled bool) drawing
 	return l.drawn[k]
 }
 
-// sendKey sends key k's picture. It reports false when that failed and
-// the DisplayPad was closed.
 func (l *loop) sendKey(k int, data []byte, sum [32]byte) bool {
 	l.have[k] = false
 	if err := l.image(keyCommand(k), data); err != nil {
@@ -738,9 +614,6 @@ func (l *loop) sendKey(k int, data []byte, sum [32]byte) bool {
 	return true
 }
 
-// refresh sends again, after plugin values changed, the pictures of the
-// keys shown that changed. A key sent less than KeyGap ago waits: it is
-// sent once its gap is over (redrawAt).
 func (l *loop) refresh() {
 	l.redrawAt = time.Time{}
 	if l.t == nil || !l.ready || l.locked || l.shown == "" {
@@ -788,11 +661,8 @@ func (l *loop) buttonIn(file string, k int) *layout.Button {
 	return nil
 }
 
-// black sends the panel black.
 func (l *loop) black() error { return l.image(panelCommand(), panelData(nil)) }
 
-// showLock starts the DisplayPad again, sends the panel black and then the
-// lock picture, as Base Camp does when Windows locks.
 func (l *loop) showLock() {
 	l.releaseHeld()
 	l.shown = ""
@@ -819,7 +689,6 @@ func (l *loop) showLock() {
 	}
 }
 
-// lock follows Windows locking and unlocking.
 func (l *loop) lock(locked bool) {
 	if locked == l.locked {
 		return
@@ -844,15 +713,11 @@ func (l *loop) lock(locked bool) {
 	l.sendKeys(l.file(), true)
 }
 
-// reloaded reads the configuration again and brings the DisplayPad up to
-// date: the brightness, and the pictures that changed (all of them when the
-// game profile's file is another).
 func (l *loop) reloaded() {
 	lock, crop := l.setup.Pad.LockPicture, l.setup.Pad.LockCrop
 	if !l.load() {
 		return
 	}
-	// The active game profile may have another name now.
 	l.report()
 	if l.t == nil || !l.ready {
 		return
@@ -870,7 +735,6 @@ func (l *loop) reloaded() {
 	l.sendKeys(file, file != l.shown)
 }
 
-// read waits at most d for a report and acts on it.
 func (l *loop) read(d time.Duration) {
 	r, err := l.t.Read(d)
 	if errors.Is(err, ErrTimeout) {
@@ -884,8 +748,6 @@ func (l *loop) read(d time.Duration) {
 	l.input(r)
 }
 
-// input acts on a report: a key report presses and releases buttons;
-// anything else is not looked at.
 func (l *loop) input(r []byte) {
 	down, ok := Pressed(r)
 	if !ok {
@@ -915,7 +777,6 @@ func (l *loop) press(k int) {
 	l.tell(b, k, true)
 	switch {
 	case len(b.Action) == 0:
-		// It only tells its plugin.
 	case b.Mode == layout.Hold:
 		c, ok := b.Action[0].(action.Chord)
 		if _, held := l.held[k]; ok && !held {
@@ -929,8 +790,6 @@ func (l *loop) press(k int) {
 	}
 }
 
-// tell tells the plugin of a button that shows a plugin value that it was
-// pressed or released.
 func (l *loop) tell(b *layout.Button, k int, down bool) {
 	if b.Shows == nil || l.d.Pressed == nil {
 		return
@@ -957,8 +816,6 @@ func (l *loop) release(k int) {
 	}
 }
 
-// confirmDue runs the steps of a press held for its Confirm, or says how
-// long that still takes.
 func (l *loop) confirmDue() (time.Duration, bool) {
 	c := l.confirm
 	if c == nil || c.done {

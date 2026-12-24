@@ -13,15 +13,10 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
-// pluginButton shows the plugin value "shields" of "sc" at pos, without a
-// step.
 func pluginButton(pos int) layout.Button {
 	return layout.Button{Page: 1, Position: pos, Color: red, Shows: &layout.PluginValue{Plugin: "sc", Value: "shields", Text: "{value}"}}
 }
 
-// TestValueRedrawsItsKey: a changed plugin value sends again only the key
-// that shows it, at most once per KeyGap; a value that did not change
-// sends nothing.
 func TestValueRedrawsItsKey(t *testing.T) {
 	var mu sync.Mutex
 	value, looked := "74", ""
@@ -49,7 +44,7 @@ func TestValueRedrawsItsKey(t *testing.T) {
 	}
 	h.until("twelve pictures", func() bool { return keysSent(h.pad.writes()) == Keys })
 	before := len(h.pad.writes())
-	signal() // nothing changed
+	signal()
 	h.rounds(5)
 	if n := keysSent(h.pad.writes()[before:]); n != 0 {
 		t.Fatalf("%d keys sent for a value that did not change", n)
@@ -107,9 +102,6 @@ func lastImage(ws []wrote) []byte {
 	return data
 }
 
-// TestPluginButtonTellsThePlugin: pressing and releasing a key whose
-// button shows a plugin value tells the plugin where it is; a button
-// without steps runs none.
 func TestPluginButtonTellsThePlugin(t *testing.T) {
 	var mu sync.Mutex
 	var told []string
@@ -137,8 +129,6 @@ func TestPluginButtonTellsThePlugin(t *testing.T) {
 	}
 }
 
-// TestPluginButtonOfRenamedDesktop: a renamed Desktop's buttons are told
-// by its name, as the sidebar shows it.
 func TestPluginButtonOfRenamedDesktop(t *testing.T) {
 	var mu sync.Mutex
 	var told []string

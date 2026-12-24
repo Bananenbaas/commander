@@ -69,8 +69,6 @@ func TestReleasesErrors(t *testing.T) {
 	}
 }
 
-// useTestRules lets the rules accept the plain http test servers on 127.0.0.1.
-// The prefix is the one given; any other address is still refused.
 func useTestRules(t *testing.T, prefix string) {
 	t.Helper()
 	p, s, a, r, ap := assetPrefix, redirectScheme, assetRedirectHost, apiRedirectHost, anyPort
@@ -80,8 +78,6 @@ func useTestRules(t *testing.T, prefix string) {
 	t.Cleanup(func() { assetPrefix, redirectScheme, assetRedirectHost, apiRedirectHost, anyPort = p, s, a, r, ap })
 }
 
-// downloadServer serves a sums file and an executable and returns a release
-// pointing at them.
 func downloadServer(t *testing.T, exe func(w http.ResponseWriter), sums string) Release {
 	t.Helper()
 	mux := http.NewServeMux()
@@ -184,7 +180,6 @@ func TestDefaultRulesBuildTheProjectPrefix(t *testing.T) {
 	}
 }
 
-// refusedText is what the user reads when a release's download link is refused.
 const refusedText = "Commander didn't download this update, because its download link doesn't lead to Commander's releases on GitHub. Your current version keeps working. You can download the new version yourself from Commander's releases page on GitHub."
 
 func TestDownloadRefusesAddress(t *testing.T) {
@@ -213,7 +208,6 @@ func TestDownloadRefusesAddress(t *testing.T) {
 	}
 }
 
-// A release that really lacks the file keeps the old text.
 func TestDownloadMissingAssetKeepsText(t *testing.T) {
 	c := &Client{}
 	for name, rel := range map[string]Release{
@@ -231,8 +225,6 @@ func TestDownloadMissingAssetKeepsText(t *testing.T) {
 	}
 }
 
-// redirectServer serves the sums and the executable behind redirects of the
-// given length; the chain ends on target (another server) when it is not empty.
 func redirectServer(t *testing.T, hops int, target string, data, sumData []byte) (*httptest.Server, Release) {
 	t.Helper()
 	mux := http.NewServeMux()
@@ -266,8 +258,6 @@ func redirectServer(t *testing.T, hops int, target string, data, sumData []byte)
 func TestDownloadFollowsAllowedRedirect(t *testing.T) {
 	data := []byte("good")
 	_, rel := redirectServer(t, 1, "", data, []byte("other"))
-	// The sums file served by redirectServer names another body: the checksum
-	// check must still run after a redirect.
 	dst := filepath.Join(t.TempDir(), "x.new")
 	err := (&Client{}).Download(context.Background(), rel, dst)
 	if err == nil || !strings.Contains(err.Error(), "checksum") {
@@ -306,8 +296,6 @@ func TestDownloadRefusesRedirectToOtherHost(t *testing.T) {
 	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "x") }))
 	defer other.Close()
 	ou, _ := url.Parse(other.URL)
-	// Allow only the name "localhost" as a redirect host; the other server is
-	// reached as 127.0.0.1 and so is another host.
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, other.URL+"/x", http.StatusFound)
 	}))
@@ -372,7 +360,6 @@ func TestAssetAddressParsed(t *testing.T) {
 }
 
 func TestErrorsCarryNoQueryString(t *testing.T) {
-	// A refused redirect.
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "https://evil.example/x?token=SECRET", http.StatusFound)
 	}))
@@ -382,7 +369,6 @@ func TestErrorsCarryNoQueryString(t *testing.T) {
 	errs := []error{(&Client{}).Download(context.Background(), rel, filepath.Join(t.TempDir(), "a.new"))}
 	_, err := (&Client{ListURL: srv.URL + "/l?sig=SECRET"}).Releases(context.Background())
 	errs = append(errs, err)
-	// A failed request, the server being gone.
 	srv.Close()
 	errs = append(errs, (&Client{}).Download(context.Background(), rel, filepath.Join(t.TempDir(), "b.new")))
 	_, err = (&Client{ListURL: srv.URL + "/l?sig=SECRET"}).Releases(context.Background())
@@ -426,5 +412,30 @@ func TestReleasesRefusesRedirectToOtherHost(t *testing.T) {
 	c := &Client{ListURL: srv.URL}
 	if _, err := c.Releases(context.Background()); err == nil {
 		t.Fatal("no error")
+	}
+}
+
+func TestDefaultRulesForRedirects(t *testing.T) {
+	if redirectScheme != "https" || anyPort {
+		t.Errorf("scheme %q, any port %v", redirectScheme, anyPort)
+	}
+	for host, want := range map[string]struct{ asset, api bool }{
+		"github.com":                           {asset: true},
+		"githubusercontent.com":                {asset: true},
+		"release-assets.githubusercontent.com": {asset: true},
+		"api.github.com":                       {api: true},
+		"gist.github.com":                      {},
+		"evilgithubusercontent.com":            {},
+		"githubusercontent.com.evil.example":   {},
+		"github.com.evil.example":              {},
+		"api.github.com.evil.example":          {},
+		"":                                     {},
+	} {
+		if got := assetRedirectHost(host); got != want.asset {
+			t.Errorf("a download redirected to %q: allowed %v", host, got)
+		}
+		if got := apiRedirectHost(host); got != want.api {
+			t.Errorf("the release list redirected to %q: allowed %v", host, got)
+		}
 	}
 }

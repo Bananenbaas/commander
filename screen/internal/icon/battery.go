@@ -7,23 +7,18 @@ import (
 	"image/color"
 )
 
-// BatterySizes are the sizes of the battery icon's ICO file: the small icon
-// of the notification area at 100 % to 200 % scaling.
 var BatterySizes = []int{16, 20, 24, 32}
 
-// The colors of the battery icon.
 var (
-	BatteryOutline  = color.NRGBA{240, 242, 250, 255} // the outline and the nub
-	BatteryUnknown  = color.NRGBA{128, 132, 144, 255} // the outline and the nub while the level is not known
-	BatteryInside   = color.NRGBA{30, 32, 40, 255}    // behind the bar
-	BatteryFull     = color.NRGBA{61, 200, 90, 255}   // green: 30 % and more
-	BatteryLow      = color.NRGBA{255, 160, 32, 255}  // orange: below 30 %
-	BatteryCritical = color.NRGBA{214, 48, 48, 255}   // red: below 15 %
-	BatteryCharging = color.NRGBA{77, 178, 255, 255}  // blue: while charging
+	BatteryOutline  = color.NRGBA{240, 242, 250, 255}
+	BatteryUnknown  = color.NRGBA{128, 132, 144, 255}
+	BatteryInside   = color.NRGBA{30, 32, 40, 255}
+	BatteryFull     = color.NRGBA{61, 200, 90, 255}
+	BatteryLow      = color.NRGBA{255, 160, 32, 255}
+	BatteryCritical = color.NRGBA{214, 48, 48, 255}
+	BatteryCharging = color.NRGBA{77, 178, 255, 255}
 )
 
-// BatteryBar is the color of the bar for a level in percent: blue while
-// charging, else green, orange below 30 and red below 15.
 func BatteryBar(percent int, charging bool) color.NRGBA {
 	switch {
 	case charging:
@@ -36,11 +31,9 @@ func BatteryBar(percent int, charging bool) color.NRGBA {
 	return BatteryFull
 }
 
-// batteryBox is the battery's shape at one size, in whole pixels: the body
-// with its outline, the nub on its right and the room for the bar.
 type batteryBox struct {
 	body, nub, bar image.Rectangle
-	line           int // width of the outline and of the gap around the bar
+	line           int
 }
 
 func batteryShape(size int) batteryBox {
@@ -64,11 +57,6 @@ func batteryShape(size int) batteryBox {
 	}
 }
 
-// DrawBattery draws a horizontal battery at size x size pixels, its nub on
-// the right: a white outline and a bar inside that fills with percent, in
-// the color of BatteryBar. A percent below 0 is a level that is not known:
-// the outline is gray and there is no bar. Outside the battery the picture
-// is clear.
 func DrawBattery(size int, percent int, charging bool) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
 	b := batteryShape(size)
@@ -94,8 +82,6 @@ func DrawBattery(size int, percent int, charging bool) *image.NRGBA {
 	return img
 }
 
-// barWidth is how many of the room pixels the bar takes at percent:
-// at least one for any level above 0, none for 0 or a level not known.
 func barWidth(room, percent int) int {
 	if percent <= 0 {
 		return 0
@@ -110,7 +96,6 @@ func barWidth(room, percent int) int {
 	return w
 }
 
-// BatteryICO is an ICO file of DrawBattery at the sizes given.
 func BatteryICO(sizes []int, percent int, charging bool) ([]byte, error) {
 	return pack(sizes, func(s int) *image.NRGBA { return DrawBattery(s, percent, charging) })
 }

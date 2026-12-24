@@ -8,9 +8,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
-// The DisplayPad's collections (docs/DISPLAYPAD.md, "Interfaces"):
-// commands and key reports on interface 3, image data on interface 1. Their
-// reports carry the report ID 0 on Windows.
 var padLayout = &device.Layout{
 	Name: "DisplayPad", Vendor: Vendor, Product: Product,
 	Parts: []device.Part{

@@ -15,33 +15,13 @@ import (
 	"time"
 )
 
-// The tests start the test binary itself as the plugin: with fakeEnv set it
-// runs fakePlugin instead of the tests. Its first argument says how it
-// behaves:
-//
-//   - "normal": waits for Commander's hello, answers with its own, a value
-//     with a color, a value with a picture, a signal on and a log line,
-//     then logs every message it gets ("got pressed shields kb7/x/1.0",
-//     "got action gear"). The actions "set" (shields to 50), "off" (the
-//     signal off), "outside" (a picture outside its folder), "bad" (a line
-//     that is not JSON), "long" (a line over MaxLine), "unknown" (an
-//     unknown message, twice) and "exit" (it exits with 3) test the rest.
-//     It ends when its input is closed.
-//   - "crash": its hello, then it exits with 1.
-//   - "nohello": exits with 1 at once.
-//   - "quit": exits with 0 at once.
-//   - "oldproto": a hello of protocol 99, "garbage": a line that is not
-//     JSON, "longline": a line over MaxLine; each then reads one line and
-//     exits with 0.
-//   - "noisy": its hello, 10000 lines on standard error, then it exits with 0.
-//   - "deaf": its hello, then it never ends by itself.
 const fakeEnv = "COMMANDER_FAKE_PLUGIN"
 
 func TestMain(m *testing.M) {
 	if os.Getenv(fakeEnv) == "1" {
 		os.Exit(fakePlugin(os.Args[1:]))
 	}
-	os.Setenv(fakeEnv, "1") // inherited by the plugins the tests start
+	os.Setenv(fakeEnv, "1")
 	os.Exit(m.Run())
 }
 
@@ -170,9 +150,6 @@ func setOn(m *Manager, on, answer bool) error {
 	return err
 }
 
-// fakeDir makes a configuration folder with the plugin "fake" in mode,
-// its program a copy of the test binary, and a picture next to it and one
-// outside it. on switches it on in the settings, as answered.
 func fakeDir(t *testing.T, mode string, on bool) string {
 	t.Helper()
 	dir := t.TempDir()

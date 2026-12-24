@@ -10,8 +10,6 @@ import (
 	"image/png"
 )
 
-// dib encodes img as the image data of a 32-bit ICO entry: a BITMAPINFOHEADER
-// with doubled height, bottom-up BGRA pixels and an all-zero AND mask.
 func dib(img *image.NRGBA) []byte {
 	n := img.Bounds().Dx()
 	var b bytes.Buffer
@@ -34,13 +32,10 @@ func dib(img *image.NRGBA) []byte {
 	return b.Bytes()
 }
 
-// ICO returns an ICO file with one entry per size: PNG for 256, a 32-bit DIB
-// for the others.
 func ICO(sizes []int, failed bool) ([]byte, error) {
 	return pack(sizes, func(s int) *image.NRGBA { return Draw(s, failed) })
 }
 
-// TrayICO is ICO for the tray icon (see DrawTray).
 func TrayICO(sizes []int, mark Mark) ([]byte, error) {
 	return pack(sizes, func(s int) *image.NRGBA { return DrawTray(s, mark) })
 }
@@ -72,7 +67,7 @@ func pack(sizes []int, draw func(int) *image.NRGBA) ([]byte, error) {
 	off := len(out)
 	for i, s := range sizes {
 		e := out[6+16*i:]
-		e[0], e[1] = byte(s), byte(s) // 256 wraps to 0
+		e[0], e[1] = byte(s), byte(s)
 		le.PutUint16(e[4:], 1)
 		le.PutUint16(e[6:], 32)
 		le.PutUint32(e[8:], uint32(len(images[i])))

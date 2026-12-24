@@ -522,3 +522,59 @@ func TestPressAfterTheLockNoticeRunsNothing(t *testing.T) {
 		t.Errorf("locked %v, steps %q after the lock notice", p.locked, got)
 	}
 }
+
+func TestConfigurationThatDoesNotLoadKeepsTheLastOne(t *testing.T) {
+	p := showKeys(t, nil, tapButton(3, "a.exe"))
+	was := p.setup
+	p.d.Load = func() (*Setup, error) { return nil, errors.New("not loaded") }
+	before := len(p.pad.writes())
+	p.reloaded()
+	if p.setup != was {
+		t.Error("a configuration that does not load took the place of the last one")
+	}
+	if got := p.pad.writes()[before:]; len(got) != 0 {
+		t.Errorf("%d reports sent", len(got))
+	}
+}
+
+type deafToBrightness struct{ *fakePad }
+
+func (d deafToBrightness) WriteCommand(r []byte) error {
+	d.set(func(f *fakePad) { f.silent = r[0] == 0x12 })
+	return d.fakePad.WriteCommand(r)
+}
+
+func TestUnansweredBrightnessStillSendsThePictures(t *testing.T) {
+	p := showKeys(t, nil)
+	p.t = deafToBrightness{p.pad}
+	p.d.Load = func() (*Setup, error) {
+		return setupWith(map[string][]layout.Button{"desktop.toml": {tapButton(3, "a.exe")}}), nil
+	}
+	for _, want := range [][][]byte{{brightnessCommand(40), keyCommand(3)}, {brightnessCommand(40)}} {
+		before := len(p.pad.writes())
+		p.reloaded()
+		if got := commands(p.pad.writes()[before:]); !reflect.DeepEqual(got, want) {
+			t.Fatalf("sent % x, want % x", got, want)
+		}
+		if p.t == nil || p.failed {
+			t.Fatal("the DisplayPad was closed for its brightness")
+		}
+	}
+}
+
+func TestCommandOutsideTheProtocolIsNotWritten(t *testing.T) {
+	p := showKeys(t, nil)
+	p.d.Answer = 50 * time.Millisecond
+	before := len(p.pad.writes())
+	for _, c := range [][]byte{command(0x11), brightnessCommand(101), keyCommand(Keys)} {
+		if err := p.command(c); !errors.Is(err, errRefused) {
+			t.Errorf("% x: %v", c[:5], err)
+		}
+		if err := p.image(c, keyData(nil)); !errors.Is(err, errRefused) {
+			t.Errorf("% x with a picture: %v", c[:5], err)
+		}
+	}
+	if got := p.pad.writes()[before:]; len(got) != 0 {
+		t.Errorf("%d reports written", len(got))
+	}
+}

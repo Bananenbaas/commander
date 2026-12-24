@@ -9,8 +9,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// TestWindowsRefusals: Windows refusing to run a program says so; a file
-// Windows cannot run keeps StatusFailed.
 func TestWindowsRefusals(t *testing.T) {
 	for errno, want := range map[windows.Errno]string{
 		windows.ERROR_ACCESS_DENIED:                         StatusRefused,

@@ -8,22 +8,15 @@ import (
 	"path"
 )
 
-// SysoName is the name of the resource object in a program's folder; the Go
-// linker takes it into a windows/amd64 build of that program only.
 const SysoName = "rsrc_windows_amd64.syso"
 
-// Program is one program whose Windows resources the generator writes.
 type Program struct {
-	Dir      string // the program's folder in the module, with slashes
+	Dir      string
 	Version  Version
-	Icon     bool // the helmet with its tile, as the program file's icon
-	Manifest bool // the application manifest (Manifest)
+	Icon     bool
+	Manifest bool
 }
 
-// Programs are the programs with resources, for the release tag (or "dev"):
-// Commander with its icon, manifest and version; the device test with the
-// helmet and its version; kb7screen with its version only, so that its
-// behavior does not change.
 func Programs(tag string) []Program {
 	return []Program{
 		{"cmd/commander", Version{tag, "Commander", "commander.exe"}, true, true},
@@ -32,9 +25,6 @@ func Programs(tag string) []Program {
 	}
 }
 
-// Files returns what the generator writes for the release tag, by path in
-// the module with slashes: each program's resource object, Commander's ICO
-// file and the reference render of the helmet.
 func Files(tag string) (map[string][]byte, error) {
 	ico, err := ICO(Sizes, false)
 	if err != nil {

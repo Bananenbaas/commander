@@ -19,8 +19,8 @@ var le = binary.LittleEndian
 
 type iconEntry struct {
 	width, height, colors, reserved byte
-	planes, bits                     uint16
-	data                             []byte
+	planes, bits                    uint16
+	data                            []byte
 }
 
 func parseICO(ico []byte) ([]iconEntry, error) {
@@ -43,16 +43,10 @@ func parseICO(ico []byte) ([]iconEntry, error) {
 	return out, nil
 }
 
-// Syso converts an ICO file to a COFF object for amd64 whose .rsrc section
-// holds one RT_GROUP_ICON (ID 1) and the RT_ICON images (IDs 1..n) and, when
-// manifest is not empty, an RT_MANIFEST (ID 1) with it, all in language
-// 0x0409. The Go linker includes such a .syso file in a Windows build.
 func Syso(ico, manifest []byte) ([]byte, error) {
 	return Resources(ico, manifest, nil)
 }
 
-// Resources is Syso with an RT_VERSION (ID 1) made from ver as well, when
-// ver is not nil. ico may be empty for a program without an icon.
 func Resources(ico, manifest []byte, ver *Version) ([]byte, error) {
 	var icons []iconEntry
 	if len(ico) > 0 {
@@ -66,7 +60,6 @@ func Resources(ico, manifest []byte, ver *Version) ([]byte, error) {
 	}
 	n := len(icons)
 
-	// GRPICONDIR
 	grp := make([]byte, 6+14*n)
 	le.PutUint16(grp[2:], 1)
 	le.PutUint16(grp[4:], uint16(n))
@@ -79,7 +72,6 @@ func Resources(ico, manifest []byte, ver *Version) ([]byte, error) {
 		le.PutUint16(e[12:], uint16(i+1))
 	}
 
-	// The resources, ordered by type and then ID, as the directories must be.
 	type resource struct {
 		typ, id uint32
 		data    []byte
@@ -97,7 +89,6 @@ func Resources(ico, manifest []byte, ver *Version) ([]byte, error) {
 	if len(manifest) > 0 {
 		res = append(res, resource{rtManifest, 1, manifest})
 	}
-	// types lists each type once with the number of its resources.
 	type typeDir struct {
 		typ   uint32
 		count int
@@ -110,8 +101,6 @@ func Resources(ico, manifest []byte, ver *Version) ([]byte, error) {
 		types[len(types)-1].count++
 	}
 
-	// Layout: root, one directory per type, one language directory per
-	// resource, the data entries, then the data.
 	dirSize := func(entries int) int { return 16 + 8*entries }
 	typeOff := make([]int, len(types))
 	off := dirSize(len(types))
@@ -127,11 +116,11 @@ func Resources(ico, manifest []byte, ver *Version) ([]byte, error) {
 	put32 := func(v uint32) { sec = le.AppendUint32(sec, v) }
 	put16 := func(v uint16) { sec = le.AppendUint16(sec, v) }
 	dirHeader := func(ids int) {
-		put32(0) // characteristics
-		put32(0) // time stamp
-		put16(0) // major version
-		put16(0) // minor version
-		put16(0) // named entries
+		put32(0)
+		put32(0)
+		put16(0)
+		put16(0)
+		put16(0)
 		put16(uint16(ids))
 	}
 	entry := func(id, target uint32) { put32(id); put32(target) }
@@ -140,7 +129,7 @@ func Resources(ico, manifest []byte, ver *Version) ([]byte, error) {
 	for i, td := range types {
 		entry(td.typ, subdirFlag|uint32(typeOff[i]))
 	}
-	k := 0 // index of the first resource of the type
+	k := 0
 	for _, td := range types {
 		dirHeader(td.count)
 		for j := 0; j < td.count; j++ {
@@ -153,7 +142,6 @@ func Resources(ico, manifest []byte, ver *Version) ([]byte, error) {
 		entry(langUS, uint32(dataEntOff+i*16))
 	}
 
-	// Data entries; their RVA fields need relocations.
 	var relocs []uint32
 	datas := make([][]byte, 0, len(res))
 	for _, r := range res {
@@ -164,8 +152,8 @@ func Resources(ico, manifest []byte, ver *Version) ([]byte, error) {
 		relocs = append(relocs, uint32(len(sec)))
 		put32(uint32(off))
 		put32(uint32(len(d)))
-		put32(0) // code page
-		put32(0) // reserved
+		put32(0)
+		put32(0)
 		off += (len(d) + 3) &^ 3
 	}
 	for _, d := range datas {
@@ -188,43 +176,40 @@ func Resources(ico, manifest []byte, ver *Version) ([]byte, error) {
 	var out []byte
 	a16 := func(v uint16) { out = le.AppendUint16(out, v) }
 	a32 := func(v uint32) { out = le.AppendUint32(out, v) }
-	// COFF file header
 	a16(0x8664)
 	a16(1)
 	a32(0)
 	a32(uint32(symOff))
-	a32(2) // the section symbol and its auxiliary record
+	a32(2)
 	a16(0)
 	a16(0)
-	// section header
 	out = append(out, name...)
-	a32(0) // virtual size
-	a32(0) // virtual address
+	a32(0)
+	a32(0)
 	a32(uint32(len(sec)))
 	a32(uint32(rawOff))
 	a32(uint32(relOff))
 	a32(0)
 	a16(uint16(len(relocs)))
 	a16(0)
-	a32(0xC0300040) // initialized data, align 4, read, write
+	a32(0xC0300040)
 	out = append(out, sec...)
 	for _, r := range relocs {
 		a32(r)
-		a32(0) // symbol index of .rsrc
-		a16(3) // IMAGE_REL_AMD64_ADDR32NB
+		a32(0)
+		a16(3)
 	}
-	// section symbol with its auxiliary record
 	out = append(out, name...)
 	a32(0)
 	a16(1)
 	a16(0)
-	out = append(out, 3, 1) // static, one auxiliary record
+	out = append(out, 3, 1)
 	a32(uint32(len(sec)))
 	a16(uint16(len(relocs)))
 	a16(0)
 	a32(0)
 	a16(0)
-	out = append(out, 0, 0, 0, 0) // selection and padding
-	a32(4)                        // empty string table
+	out = append(out, 0, 0, 0, 0)
+	a32(4)
 	return out, nil
 }

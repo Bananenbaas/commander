@@ -12,17 +12,13 @@ import (
 	"golang.org/x/image/font/opentype"
 )
 
-// The built-in fonts, each under the SIL Open Font License with its text
-// next to it in fonts/ (Barlow Condensed's is OFL.txt).
+// Source: Barlow Condensed, Orbitron, Rajdhani and Share Tech Mono (SIL Open Font License, texts in fonts/)
 //
 //go:embed fonts/*.ttf
 var fontFiles embed.FS
 
-// DefaultFont is the font of a title that names none.
 const DefaultFont = "Barlow Condensed SemiBold"
 
-// builtins are the built-in fonts by name, in the order the editor lists
-// them. Orbitron is a variable font; its default instance is drawn.
 var builtins = []struct{ name, file string }{
 	{DefaultFont, "fonts/BarlowCondensed-SemiBold.ttf"},
 	{"Orbitron", "fonts/Orbitron[wght].ttf"},
@@ -30,7 +26,6 @@ var builtins = []struct{ name, file string }{
 	{"Share Tech Mono", "fonts/ShareTechMono-Regular.ttf"},
 }
 
-// Fonts returns the names of the built-in fonts, DefaultFont first.
 func Fonts() []string {
 	out := make([]string, len(builtins))
 	for i, b := range builtins {
@@ -39,7 +34,6 @@ func Fonts() []string {
 	return out
 }
 
-// IsBuiltinFont reports whether name is the name of a built-in font.
 func IsBuiltinFont(name string) bool {
 	for _, b := range builtins {
 		if b.name == name {
@@ -49,11 +43,8 @@ func IsBuiltinFont(name string) bool {
 	return false
 }
 
-// ErrBadFont is the error for a font file that cannot be drawn with. Its
-// text is the one the user reads.
 var ErrBadFont = errors.New("Could not use this font file.")
 
-// MaxFontSize is the largest font file Commander takes.
 const MaxFontSize = 20 << 20
 
 var (
@@ -62,17 +53,12 @@ var (
 	fileFonts = map[string]fileFont{}
 )
 
-// fileFont is a font file as it was when it was read.
 type fileFont struct {
 	size int64
 	mod  time.Time
 	f    *opentype.Font
 }
 
-// LoadFont returns the font spec names: a built-in font's name, the
-// absolute path of a font file, or "" for DefaultFont. A font file is read
-// again when its size or time changed. A file that is not there, too large
-// or not a font Commander can draw with gives ErrBadFont.
 func LoadFont(spec string) (*opentype.Font, error) {
 	if spec == "" {
 		spec = DefaultFont
@@ -116,8 +102,6 @@ func LoadFont(spec string) (*opentype.Font, error) {
 	return f, nil
 }
 
-// ParseFont reads the bytes of a font file (TrueType or OpenType) and makes
-// sure a title can be drawn with it; anything else gives ErrBadFont.
 func ParseFont(data []byte) (*opentype.Font, error) {
 	if len(data) > MaxFontSize {
 		return nil, ErrBadFont

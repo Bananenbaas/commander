@@ -8,12 +8,11 @@ import (
 	"testing"
 )
 
-// fakeDevice stands in for one output device of Windows.
 type fakeDevice struct {
 	raw    []rawSession
-	setErr error          // returned by setProgram
-	levels map[uint32]int // set by setProgram
-	fail   bool           // read fails, as for an unplugged device
+	setErr error
+	levels map[uint32]int
+	fail   bool
 	closed bool
 }
 
@@ -40,7 +39,6 @@ func (d *fakeDevice) setProgram(pid uint32, level int) (bool, error) {
 
 func (d *fakeDevice) close() { d.closed = true }
 
-// fakeDevices opens the fake devices by ID and counts the opens.
 type fakeDevices struct {
 	devs  map[string]*fakeDevice
 	opens map[string]int
@@ -81,8 +79,6 @@ func TestDeviceSetMergesByPID(t *testing.T) {
 		t.Error("a device was lost")
 	}
 	want := []Session{
-		// Steam has a session on both devices: one program, the level of
-		// the first, active because one of them plays.
 		{ID: "1", Name: "Steam", Level: 42, Active: true},
 		{ID: "2", Name: "Spotify", Level: 80, Active: true},
 		{ID: "3", Name: "Discord", Level: 70, Active: true},
@@ -166,7 +162,6 @@ func TestDeviceSetLostDevice(t *testing.T) {
 	if !reflect.DeepEqual(raw, speakers.raw) {
 		t.Errorf("read = %+v, want %+v", raw, speakers.raw)
 	}
-	// The headset comes back: it is opened again.
 	headset.fail, headset.closed = false, false
 	if err := s.update([]string{"speakers", "headset"}, "", f.open); err != nil {
 		t.Fatal(err)
@@ -209,21 +204,18 @@ func TestDeviceSetDefaultFirst(t *testing.T) {
 		raw, _ := s.read(t.Logf)
 		return merge(raw)[0].Level
 	}
-	// The enumerator lists the headset last, but it is the default.
 	if err := s.update([]string{"speakers", "headset"}, "headset", f.open); err != nil {
 		t.Fatal(err)
 	}
 	if got := level(); got != 10 {
 		t.Errorf("level = %d, want the default device's 10", got)
 	}
-	// The default changes: the level follows it.
 	if err := s.update([]string{"speakers", "headset"}, "speakers", f.open); err != nil {
 		t.Fatal(err)
 	}
 	if got := level(); got != 42 {
 		t.Errorf("level = %d, want the new default's 42", got)
 	}
-	// A default that is not listed changes nothing.
 	if err := s.update([]string{"speakers", "headset"}, "gone", f.open); err != nil {
 		t.Fatal(err)
 	}

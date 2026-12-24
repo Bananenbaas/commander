@@ -14,7 +14,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
-// writePNG writes a w x h picture, green with a transparent left half.
 func writePNG(t *testing.T, dir, name string, w, h int) string {
 	t.Helper()
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
@@ -72,7 +71,6 @@ func TestLockPictureFitsThePanel(t *testing.T) {
 	if img.Bounds() != image.Rect(0, 0, PanelW, PanelH) {
 		t.Fatalf("%v", img.Bounds())
 	}
-	// A square picture is 240 high and centered: black at the sides.
 	if c := img.NRGBAAt(100, 120); c != (color.NRGBA{A: 0xff}) {
 		t.Errorf("left side %v, want black", c)
 	}
@@ -101,9 +99,6 @@ func TestDataLayout(t *testing.T) {
 	}
 }
 
-// A button's picture stays Margin pixels clear of every edge, where the rim
-// of the key hides it, and fills the part that can be seen: an own picture
-// of plain white is black on the outer ring and white inside.
 func TestKeyPictureKeepsClearOfTheRim(t *testing.T) {
 	dir := t.TempDir()
 	img := image.NewNRGBA(image.Rect(0, 0, 50, 50))

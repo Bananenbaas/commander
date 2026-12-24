@@ -16,64 +16,38 @@ import (
 	"strings"
 )
 
-// DataFolder is the folder directly inside a plugin's folder where the
-// plugin may write. The fingerprint leaves it out (any letter case).
 const DataFolder = "data"
 
-// The most a fingerprint reads: the sum of the bytes hashed, and the number
-// of files. Over either, Fingerprint fails with ErrPluginTooBig.
 const (
 	MaxPluginBytes = 256 << 20
 	MaxPluginFiles = 10000
 )
 
 var (
-	// ErrPluginLink: the folder holds an entry that is neither a regular
-	// file nor a real folder (a symbolic link, a junction, a device).
-	ErrPluginLink = errors.New("plugin folder holds a link or special file")
-	// ErrPluginTooBig: the folder is over MaxPluginBytes or MaxPluginFiles.
+	ErrPluginLink   = errors.New("plugin folder holds a link or special file")
 	ErrPluginTooBig = errors.New("plugin folder is too big")
 )
 
-// The limits in force. Tests set smaller ones and restore them.
 var (
 	limitBytes int64 = MaxPluginBytes
 	limitFiles       = MaxPluginFiles
 )
 
-// fingerprintPrefix starts every fingerprint and names the format.
 const fingerprintPrefix = "sha256-v1:"
 
-// heldFile is a file already open for hashing; rel is its path inside the
-// plugin folder with forward slashes.
 type heldFile struct {
 	rel string
 	f   *os.File
 }
 
-// candidate is a regular file the walk found: its relative path, its full
-// path and what the walk saw of it.
 type candidate struct {
 	rel  string
 	path string
 	info fs.FileInfo
 }
 
-// beforeOpen is a test hook that runs between the walk and the opening of
-// the files.
 var beforeOpen func()
 
-// Fingerprint returns the fingerprint of every regular file under dir,
-// plugin.toml included. It leaves out a top-level folder named DataFolder
-// and files named desktop.ini or Thumbs.db (names compared with ASCII case
-// folding only). It refuses links and special files (ErrPluginLink) and
-// folders over the limits (ErrPluginTooBig). Errors name files relative to
-// dir, never by absolute path.
-//
-// The fingerprint does not cover NTFS alternate data streams, file
-// permission bits, empty folders, or anything under the top-level
-// DataFolder. All files are open at the same time while it runs, so a
-// folder needs one handle per file.
 func Fingerprint(dir string) (string, error) {
 	held, err := holdFiles(dir)
 	defer release(held)
@@ -83,17 +57,12 @@ func Fingerprint(dir string) (string, error) {
 	return fingerprintFrom(held)
 }
 
-// release closes files that holdFiles opened.
 func release(held []heldFile) {
 	for _, h := range held {
 		h.f.Close()
 	}
 }
 
-// holdFiles opens every file the fingerprint covers with openHeld, which on
-// Windows keeps them from being changed, renamed or removed until they are
-// closed. The caller closes them with release, also after an error: the
-// files opened by then are returned with it.
 func holdFiles(dir string) ([]heldFile, error) {
 	var cands []candidate
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
@@ -155,8 +124,6 @@ func holdFiles(dir string) ([]heldFile, error) {
 	return held, nil
 }
 
-// asciiLower lowers only the letters A to Z, so names are compared the way
-// a case-insensitive Windows folder does and never by Unicode folding.
 func asciiLower(s string) string {
 	b := []byte(s)
 	for i, c := range b {
@@ -167,9 +134,6 @@ func asciiLower(s string) string {
 	return string(b)
 }
 
-// fingerprintFrom hashes files from their open handles, from offset 0, and
-// builds the fingerprint string. The order of files does not matter. It
-// does not close the files.
 func fingerprintFrom(files []heldFile) (string, error) {
 	if len(files) > limitFiles {
 		return "", fmt.Errorf("more than %d files: %w", limitFiles, ErrPluginTooBig)
@@ -203,8 +167,6 @@ func fingerprintFrom(files []heldFile) (string, error) {
 	return fingerprintPrefix + hex.EncodeToString(tree.Sum(nil)), nil
 }
 
-// relOf is path relative to dir with forward slashes; it falls back to "."
-// so an absolute path never reaches an error text.
 func relOf(dir, path string) string {
 	rel, err := filepath.Rel(dir, path)
 	if err != nil {
@@ -213,7 +175,6 @@ func relOf(dir, path string) string {
 	return filepath.ToSlash(rel)
 }
 
-// stripPath drops the absolute path an *fs.PathError carries.
 func stripPath(err error) error {
 	var pe *fs.PathError
 	if errors.As(err, &pe) {

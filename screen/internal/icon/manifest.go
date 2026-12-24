@@ -2,10 +2,6 @@
 
 package icon
 
-// Manifest is the application manifest embedded in commander.exe: per-monitor
-// DPI awareness (version 2, with per-monitor as the fallback before Windows
-// 10 1703), the version 6 common controls for message boxes and menus in the
-// current style, and the user's own rights (no elevation prompt).
 const Manifest = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <dependency>

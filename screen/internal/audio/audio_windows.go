@@ -17,58 +17,47 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// winEngine follows the active output devices through the Core Audio API.
-// It is used by the audio goroutine only; the callbacks it registers touch
-// its hub alone.
 type winEngine struct {
 	hub  *hub
 	logf func(string, ...any)
 
-	enum           *comPtr // IMMDeviceEnumerator
+	enum           *comPtr
 	client         *callback
-	clientIsListed bool // client is registered with enum
-	built          bool // the devices were listed at least once
+	clientIsListed bool
+	built          bool
 
-	// The default device, for the system volume; nil until acquired or
-	// after a failure.
 	defID       string
-	def         *comPtr // IMMDevice
-	vol         *comPtr // IAudioEndpointVolume
+	def         *comPtr
+	vol         *comPtr
 	volCB       *callback
 	volIsListed bool
 
-	devs   deviceSet         // every active output device, for the sessions
-	names  map[uint32]string // program names by process ID
-	sessCB *callback         // shared by every device
-	evCB   *callback         // shared by every session
+	devs   deviceSet
+	names  map[uint32]string
+	sessCB *callback
+	evCB   *callback
 }
 
-// winDevice is one output device whose sessions the engine follows.
 type winDevice struct {
-	dev          *comPtr // IMMDevice
-	mgr          *comPtr // IAudioSessionManager2
+	dev          *comPtr
+	mgr          *comPtr
 	sessCB       *callback
 	sessIsListed bool
 	evCB         *callback
-	names        map[uint32]string      // the engine's program names by process ID
-	followed     map[string]*winSession // by session instance identifier
-	order        []*winSession          // scratch: the sessions of one read
+	names        map[uint32]string
+	followed     map[string]*winSession
+	order        []*winSession
 }
 
-// winSession is a session the engine follows.
 type winSession struct {
-	ctl    *comPtr // IAudioSessionControl2
-	simple *comPtr // ISimpleAudioVolume
+	ctl    *comPtr
+	simple *comPtr
 	pid    uint32
-	exe    string // the program's name from its executable, read once when the session is followed
-	listed bool   // evCB is registered with ctl
-	seen   bool   // listed by the latest enumeration
+	exe    string
+	listed bool
+	seen   bool
 }
 
-// openEngine initializes COM (multithreaded) on the calling thread, which
-// the caller keeps for the engine, and starts listening for changes of the
-// output devices. A missing device is not an error here: it is ErrNoDevice
-// from the calls until one appears.
 func openEngine(signal func(), logf func(string, ...any)) (engine, error) {
 	if err := windows.CoInitializeEx(0, windows.COINIT_MULTITHREADED); err != nil && !errors.Is(err, syscall.Errno(1)) {
 		return nil, fmt.Errorf("COM: %w", err)
@@ -100,9 +89,6 @@ func openEngine(signal func(), logf func(string, ...any)) (engine, error) {
 	return e, nil
 }
 
-// ready makes sure the engine follows the current default device and every
-// active output device. It lists them again after Windows reported a change
-// of the devices, and while there is no default device.
 func (e *winEngine) ready() error {
 	stale := e.hub.deviceChanged.Swap(false)
 	if !stale && e.built && e.vol != nil {
@@ -112,16 +98,13 @@ func (e *winEngine) ready() error {
 		e.logf("audio: the output devices changed")
 	}
 	if err := e.updateDevices(); err != nil {
-		e.hub.deviceChanged.Store(true) // try again on the next call
+		e.hub.deviceChanged.Store(true)
 		return err
 	}
 	e.built = true
 	return e.acquireDefault()
 }
 
-// updateDevices lists the active output devices and follows exactly those,
-// keeping the ones already followed. A device that cannot be followed is
-// logged and left out.
 func (e *winEngine) updateDevices() error {
 	var coll *comPtr
 	if err := e.enum.call(mEnumAudioEndpoints, eRender, deviceStateActive, uintptr(unsafe.Pointer(&coll))).err("EnumAudioEndpoints"); err != nil {
@@ -149,22 +132,19 @@ func (e *winEngine) updateDevices() error {
 	}
 	err := e.devs.update(ids, e.defaultID(), func(id string) (endpoint, error) {
 		dev := found[id]
-		found[id] = nil // openDevice owns it now
+		found[id] = nil
 		return openDevice(dev, e.sessCB, e.evCB, e.names)
 	})
 	for _, dev := range found {
-		dev.release() // devices already followed: their own reference stays
+		dev.release()
 	}
 	if err != nil {
 		e.logf("audio: %v", err)
-		// Retry on the next read, without a signal: a signal would make the
-		// caller read at once and so loop.
 		e.hub.deviceChanged.Store(true)
 	}
 	return nil
 }
 
-// defaultID returns the ID of the default output device, or "" without one.
 func (e *winEngine) defaultID() string {
 	var dev *comPtr
 	if e.enum.call(mGetDefaultAudioEndpoint, eRender, eConsole, uintptr(unsafe.Pointer(&dev))).failed() {
@@ -174,8 +154,6 @@ func (e *winEngine) defaultID() string {
 	return dev.text(mGetId)
 }
 
-// acquireDefault takes the current default output device for the system
-// volume, unless it is the one already held.
 func (e *winEngine) acquireDefault() error {
 	var dev *comPtr
 	hr := e.enum.call(mGetDefaultAudioEndpoint, eRender, eConsole, uintptr(unsafe.Pointer(&dev)))
@@ -208,7 +186,6 @@ func (e *winEngine) acquireDefault() error {
 	return nil
 }
 
-// dropDefault unregisters from the default device's volume and releases it.
 func (e *winEngine) dropDefault() {
 	if e.volIsListed {
 		e.vol.call(mUnregisterControlChangeNotify, e.volCB.ptr())
@@ -220,8 +197,6 @@ func (e *winEngine) dropDefault() {
 	e.def, e.defID = nil, ""
 }
 
-// openDevice follows the sessions of the device dev and takes over its
-// reference: on an error dev is released.
 func openDevice(dev *comPtr, sessCB, evCB *callback, names map[uint32]string) (endpoint, error) {
 	d := &winDevice{dev: dev, sessCB: sessCB, evCB: evCB, names: names, followed: map[string]*winSession{}}
 	var mgr *comPtr
@@ -230,8 +205,6 @@ func openDevice(dev *comPtr, sessCB, evCB *callback, names map[uint32]string) (e
 		return nil, err
 	}
 	d.mgr = mgr
-	// Windows delivers new-session notifications only after the session
-	// enumerator was asked for once.
 	var en *comPtr
 	if err := mgr.call(mGetSessionEnumerator, uintptr(unsafe.Pointer(&en))).err("GetSessionEnumerator"); err != nil {
 		d.close()
@@ -246,16 +219,11 @@ func openDevice(dev *comPtr, sessCB, evCB *callback, names map[uint32]string) (e
 	return d, nil
 }
 
-// close unregisters from the device and releases it and its sessions.
 func (d *winDevice) close() {
 	for id, s := range d.followed {
 		d.untrack(s)
 		delete(d.followed, id)
 	}
-	// Windows may keep a reference to the shared callback objects after a
-	// device was invalidated, and call them once more. That is bounded (the
-	// callbacks live as long as the engine) and harmless (they only set a
-	// flag and signal).
 	if d.sessIsListed {
 		d.mgr.call(mUnregisterSessionNotification, d.sessCB.ptr())
 		d.sessIsListed = false
@@ -272,7 +240,6 @@ func (e *winEngine) sessions() (Session, []Session, error) {
 	}
 	system, err := e.system()
 	if err != nil {
-		// The device may be gone (unplugged, disabled): take it again next time.
 		e.dropDefault()
 		return Session{}, nil, err
 	}
@@ -284,8 +251,6 @@ func (e *winEngine) sessions() (Session, []Session, error) {
 	return system, merge(raw), nil
 }
 
-// pruneNames forgets the names of processes with no session left, so that a
-// reused process ID is looked up again.
 func (e *winEngine) pruneNames(raw []rawSession) {
 	for pid := range e.names {
 		if !slices.ContainsFunc(raw, func(r rawSession) bool { return r.PID == pid }) {
@@ -296,7 +261,6 @@ func (e *winEngine) pruneNames(raw []rawSession) {
 
 func (e *winEngine) devices() int { return e.devs.len() }
 
-// system reads the default device's volume and mute.
 func (e *winEngine) system() (Session, error) {
 	var f float32
 	if err := e.vol.call(mGetMasterVolumeLevelScalar, uintptr(unsafe.Pointer(&f))).err("GetMasterVolumeLevelScalar"); err != nil {
@@ -309,10 +273,6 @@ func (e *winEngine) system() (Session, error) {
 	return Session{ID: "system", Name: "SystemVolume", Level: levelOf(f), Muted: muted != 0}, nil
 }
 
-// read enumerates the device's sessions: it follows new ones, lets go of
-// those gone or expired, and returns the programs' sessions in the
-// enumerator's order. Inactive sessions stay, a paused player is listed, but
-// only active ones are marked Active.
 func (d *winDevice) read() ([]rawSession, error) {
 	var en *comPtr
 	if err := d.mgr.call(mGetSessionEnumerator, uintptr(unsafe.Pointer(&en))).err("GetSessionEnumerator"); err != nil {
@@ -358,9 +318,6 @@ func (d *winDevice) read() ([]rawSession, error) {
 	return raw, nil
 }
 
-// track returns the followed session for the control c, following it from
-// now on if it is new; nil for the system sounds, expired sessions and
-// sessions that cannot be read.
 func (d *winDevice) track(c *comPtr) *winSession {
 	ctl, err := c.query(&iidIAudioSessionControl2)
 	if err != nil {
@@ -390,8 +347,6 @@ func (d *winDevice) track(c *comPtr) *winSession {
 		return nil
 	}
 	s := &winSession{ctl: ctl, simple: simple}
-	// For a session of several processes Windows answers with a success
-	// code other than S_OK and a process ID that still names one of them.
 	if ctl.call(mGetProcessID, uintptr(unsafe.Pointer(&s.pid))).failed() {
 		s.pid = 0
 	}
@@ -401,8 +356,6 @@ func (d *winDevice) track(c *comPtr) *winSession {
 	return s
 }
 
-// programName returns the name of a process's program, looked up once per
-// process: the lookup reads the executable's version information.
 func (d *winDevice) programName(pid uint32) string {
 	if name, ok := d.names[pid]; ok {
 		return name
@@ -412,7 +365,6 @@ func (d *winDevice) programName(pid uint32) string {
 	return name
 }
 
-// untrack unregisters from a session and releases it.
 func (d *winDevice) untrack(s *winSession) {
 	if s.listed {
 		s.ctl.call(mUnregisterAudioSessionNotification, d.evCB.ptr())
@@ -422,9 +374,6 @@ func (d *winDevice) untrack(s *winSession) {
 	s.ctl.release()
 }
 
-// setProgram sets every followed session of the process on the device. It
-// goes on after a failure and returns the first error; a device that reports
-// itself invalidated gives an error wrapping errDeviceLost.
 func (d *winDevice) setProgram(pid uint32, level int) (bool, error) {
 	found := false
 	var first error
@@ -465,7 +414,6 @@ func (e *winEngine) setProgram(id string, level int) error {
 	found, err := e.devs.setProgram(uint32(pid), level)
 	e.noteLost()
 	if !found && err == nil {
-		// The devices were listed again since the last read: read once more.
 		if _, _, err := e.sessions(); err != nil {
 			return err
 		}
@@ -478,7 +426,6 @@ func (e *winEngine) setProgram(id string, level int) error {
 	return err
 }
 
-// noteLost has the devices listed again when setProgram dropped one.
 func (e *winEngine) noteLost() {
 	if e.devs.lost {
 		e.devs.lost = false
@@ -486,8 +433,6 @@ func (e *winEngine) noteLost() {
 	}
 }
 
-// scalar turns a level 0 to 100 into a float argument: its bits in the
-// integer register, which Go's stdcall copies to the XMM register too.
 func scalar(level int) uintptr {
 	return uintptr(math.Float32bits(float32(level) / 100))
 }
@@ -507,15 +452,11 @@ func (e *winEngine) close() {
 	windows.CoUninitialize()
 }
 
-// processName names a process after its executable (see programName), or
-// "" when its executable cannot be read.
 func processName(pid uint32) string {
 	path := processPath(pid)
 	return programName(path, versionInfo(path))
 }
 
-// processPath returns the full path of a process's executable, or "" when it
-// cannot be read.
 func processPath(pid uint32) string {
 	if pid == 0 {
 		return ""
@@ -533,9 +474,6 @@ func processPath(pid uint32) string {
 	return windows.UTF16ToString(buf[:size])
 }
 
-// versionInfo reads the version information of an executable once and
-// returns a lookup of its strings, such as "FileDescription", in the first
-// string block that has the string (see stringBlocks); "" when it has none.
 func versionInfo(path string) func(key string) string {
 	none := func(string) string { return "" }
 	if path == "" {
@@ -552,7 +490,7 @@ func versionInfo(path string) func(key string) string {
 	}
 	var trans []uint16
 	var p unsafe.Pointer
-	var n uint32 // bytes
+	var n uint32
 	if windows.VerQueryValue(block, `\VarFileInfo\Translation`, unsafe.Pointer(&p), &n) == nil && p != nil && n >= 4 {
 		trans = slices.Clone(unsafe.Slice((*uint16)(p), n/2))
 	}
@@ -560,7 +498,7 @@ func versionInfo(path string) func(key string) string {
 	return func(key string) string {
 		for _, b := range blocks {
 			var p unsafe.Pointer
-			var n uint32 // characters, with the terminating NUL
+			var n uint32
 			if windows.VerQueryValue(block, b+key, unsafe.Pointer(&p), &n) != nil || p == nil || n == 0 {
 				continue
 			}

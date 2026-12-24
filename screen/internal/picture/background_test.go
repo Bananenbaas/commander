@@ -24,9 +24,6 @@ func TestBackgroundSolidRed(t *testing.T) {
 	if len(full) != BW*BH*2 || len(thumb) != Size {
 		t.Fatalf("sizes %d, %d", len(full), len(thumb))
 	}
-	// Red is 0xF800, little-endian: 00 f8 (as in the capture
-	// 06-screen-background-ff0000-1). The image is wider than the screen,
-	// so it covers the screen fully.
 	for _, i := range []int{0, len(full) / 2, len(full) - 2} {
 		if full[i] != 0x00 || full[i+1] != 0xf8 {
 			t.Fatalf("pixel at byte %d is % x, want 00 f8", i, full[i:i+2])
@@ -50,8 +47,6 @@ func TestBackgroundTopToBottom(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Green (0x07E0 -> e0 07) in the first row, blue (0x001F -> 1f 00) in
-	// the last.
 	if full[0] != 0xe0 || full[1] != 0x07 {
 		t.Errorf("top pixel % x, want e0 07", full[:2])
 	}

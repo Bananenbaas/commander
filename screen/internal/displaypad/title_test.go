@@ -12,9 +12,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
-// TestKeyPictureUnchanged pins the pixels of a key whose button has no
-// title place, size or font of its own: the same as before they could be
-// set (hash taken from that code), so its key is not sent again.
 func TestKeyPictureUnchanged(t *testing.T) {
 	img, err := KeyPicture(&layout.Button{Title: "Quantum Jump", Color: color.NRGBA{0x00, 0xAA, 0xFF, 0xFF}})
 	if err != nil {
@@ -26,9 +23,6 @@ func TestKeyPictureUnchanged(t *testing.T) {
 	}
 }
 
-// TestKeyPictureTitleInTheMiddle: the title of a new DisplayPad button is in
-// the middle of the key, and a title placed at a corner stays inside the
-// part of the key the rim does not hide.
 func TestKeyPictureTitleInTheMiddle(t *testing.T) {
 	col := color.NRGBA{0x00, 0xAA, 0xFF, 0xFF}
 	img, err := KeyPicture(&layout.Button{Title: "Jump", Color: col, TitleAt: picture.Place{X: 0.5, Y: 0.5, Set: true}})

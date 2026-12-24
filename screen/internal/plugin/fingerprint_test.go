@@ -16,7 +16,6 @@ import (
 	"testing"
 )
 
-// tree writes files (slash paths) under a new temp folder.
 func tree(t *testing.T, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -68,7 +67,6 @@ func TestFingerprintStable(t *testing.T) {
 	if !regexp.MustCompile(`^sha256-v1:[0-9a-f]{64}$`).MatchString(a) {
 		t.Fatalf("bad format: %s", a)
 	}
-	// Same files created in another order.
 	d2 := t.TempDir()
 	for _, n := range []string{"lib/util.dll", "run.cmd", "plugin.toml"} {
 		put(t, d2, map[string]string{n: base[n]})
@@ -146,7 +144,7 @@ func TestFingerprintIgnores(t *testing.T) {
 func TestFingerprintFormat(t *testing.T) {
 	d := tree(t, map[string]string{"b.txt": "bee", "a/z": "zed", "plugin.toml": ""})
 	type ent struct{ rel, body string }
-	ents := []ent{{"a/z", "zed"}, {"b.txt", "bee"}, {"plugin.toml", ""}} // byte order
+	ents := []ent{{"a/z", "zed"}, {"b.txt", "bee"}, {"plugin.toml", ""}}
 	tr := sha256.New()
 	for _, e := range ents {
 		sum := sha256.Sum256([]byte(e.body))
@@ -271,7 +269,7 @@ func TestFingerprintRefusesLinks(t *testing.T) {
 	t.Run("junction", func(t *testing.T) {
 		d := tree(t, base)
 		junction(t, filepath.Join(d, "j"), tree(t, map[string]string{"1": "a", "2": "b", "3": "c", "4": "d", "5": "e"}))
-		withLimits(t, 1000, 3) // walking into the junction would count files and give ErrPluginTooBig
+		withLimits(t, 1000, 3)
 		_, err := Fingerprint(d)
 		if !errors.Is(err, ErrPluginLink) || errors.Is(err, ErrPluginTooBig) {
 			t.Fatalf("want only ErrPluginLink, got %v", err)
@@ -309,7 +307,7 @@ func TestFingerprintFromOrder(t *testing.T) {
 		defer f.Close()
 		held = append(held, heldFile{rel: rel, f: f})
 	}
-	for i := 0; i < 2; i++ { // the second run proves it reads from offset 0 again
+	for i := 0; i < 2; i++ {
 		got, err := fingerprintFrom(held)
 		if err != nil {
 			t.Fatal(err)
@@ -332,8 +330,6 @@ func TestFingerprintFormatLiteral(t *testing.T) {
 }
 
 func TestFingerprintByteOrder(t *testing.T) {
-	// "a.b" sorts before "a/c" by full path ('.' is 0x2e, '/' is 0x2f), but
-	// a walk visits the folder "a" first.
 	files := map[string]string{"a.b": "dot", "a/c": "slash"}
 	d := tree(t, files)
 	tr := sha256.New()
@@ -369,8 +365,6 @@ func TestFingerprintByteOrder(t *testing.T) {
 }
 
 func TestFingerprintNonASCIINames(t *testing.T) {
-	// U+017F (long s) and U+212A (Kelvin sign) fold to s and k under Unicode
-	// folding; they must not make a file count as desktop.ini or Thumbs.db.
 	for _, name := range []string{"Thumb\u017f.db", "de\u017fktop.ini", "deskt\u212Aop.ini", "des\u212Atop.ini", "\u212Aey", "Thumbs.d\u0062\u212A"} {
 		t.Run(name, func(t *testing.T) {
 			d := tree(t, base)
@@ -394,7 +388,7 @@ func TestFingerprintNonASCIINames(t *testing.T) {
 	t.Run("data folder", func(t *testing.T) {
 		d := tree(t, base)
 		before := fp(t, d)
-		put(t, d, map[string]string{"\u0064\u0061ta/x": "1"}) // plain data: left out
+		put(t, d, map[string]string{"\u0064\u0061ta/x": "1"})
 		if fp(t, d) != before {
 			t.Fatal("data must be left out")
 		}
@@ -450,7 +444,7 @@ func TestFingerprintSwappedBeforeOpen(t *testing.T) {
 	})
 	t.Run("folder replaced by a link", func(t *testing.T) {
 		d := tree(t, base)
-		target := tree(t, map[string]string{"util.dll": "binary"}) // same bytes, another file
+		target := tree(t, map[string]string{"util.dll": "binary"})
 		linkDir := func(link string) error {
 			if runtime.GOOS == "windows" {
 				out, err := exec.Command("cmd", "/c", "mklink", "/J", link, target).CombinedOutput()

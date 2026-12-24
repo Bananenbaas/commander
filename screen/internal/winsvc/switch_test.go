@@ -10,13 +10,10 @@ import (
 	"time"
 )
 
-// fakeOpened is a service for the switch, without Windows: what status
-// answers comes from states, one per look (the last one repeats), and
-// every call is recorded.
 type fakeOpened struct {
 	states   []uint32
 	looks    int
-	kind     uint32 // the start type
+	kind     uint32
 	calls    []string
 	stopErr  error
 	startErr error
@@ -54,7 +51,6 @@ func (f *fakeOpened) start() error {
 	return f.startErr
 }
 
-// fakeClock moves only when the switch sleeps: no test waits.
 func fakeClock() (clock, *time.Duration) {
 	t0 := time.Date(2026, 12, 9, 22, 0, 0, 0, time.UTC)
 	var slept time.Duration
@@ -64,7 +60,6 @@ func fakeClock() (clock, *time.Duration) {
 	}, &slept
 }
 
-// seq is n looks of the same state.
 func seq(s uint32, n int) []uint32 {
 	out := make([]uint32, n)
 	for i := range out {
@@ -82,8 +77,6 @@ func switchErr(t *testing.T, err error) *SwitchError {
 	return se
 }
 
-// TestOnWaitsUntilItRuns: On returns only once the service reports that
-// it runs, polling as Off does for a stop.
 func TestOnWaitsUntilItRuns(t *testing.T) {
 	f := &fakeOpened{states: append([]uint32{stateStopped}, append(seq(stateStartPending, 8), stateRunning)...), kind: startTypeManual}
 	c, slept := fakeClock()
@@ -102,8 +95,6 @@ func TestOnWaitsUntilItRuns(t *testing.T) {
 	}
 }
 
-// TestOnFailsByStep: each way On fails names its step, and gives the
-// start back when the service did not start.
 func TestOnFailsByStep(t *testing.T) {
 	denied := syscall.Errno(5)
 	for _, c := range []struct {
@@ -148,8 +139,6 @@ func TestOnFailsByStep(t *testing.T) {
 	}
 }
 
-// TestOnLeavesARunningServiceRunning: a service that runs gets its start
-// set and no start.
 func TestOnLeavesARunningServiceRunning(t *testing.T) {
 	f := &fakeOpened{states: []uint32{stateRunning}, kind: startTypeManual}
 	clk, _ := fakeClock()
@@ -161,9 +150,6 @@ func TestOnLeavesARunningServiceRunning(t *testing.T) {
 	}
 }
 
-// TestOffWaitsAndFailsByStep: Off waits for the stop, sets the start only
-// after it, sends nothing to a service that is starting or stopping, and
-// names its step when it fails.
 func TestOffWaitsAndFailsByStep(t *testing.T) {
 	f := &fakeOpened{states: append([]uint32{stateRunning}, append(seq(stateStopPending, 3), stateStopped)...), kind: startTypeAuto}
 	clk, _ := fakeClock()
@@ -203,8 +189,6 @@ func TestOffWaitsAndFailsByStep(t *testing.T) {
 		})
 	}
 
-	// A stop that never ends: the wait gives up after stopWait and leaves
-	// the start as it was.
 	f = &fakeOpened{states: append([]uint32{stateRunning}, seq(stateStopPending, 1000)...), kind: startTypeAuto}
 	clk, slept := fakeClock()
 	se := switchErr(t, switchOff(f, clk))
@@ -219,8 +203,6 @@ func TestOffWaitsAndFailsByStep(t *testing.T) {
 	}
 }
 
-// TestSwitchErrorText keeps the log's words: the step, then the Windows
-// error by number and symbolic name.
 func TestSwitchErrorText(t *testing.T) {
 	for _, c := range []struct {
 		err  *SwitchError
@@ -239,7 +221,6 @@ func TestSwitchErrorText(t *testing.T) {
 			t.Errorf("%+v: %q, want %q", c.err, got, c.want)
 		}
 	}
-	// The step numbers travel in an exit code: they never change.
 	for s, want := range map[Step]uint8{StepOpen: 1, StepStatus: 2, StepStop: 3, StepStopWait: 4, StepSetStart: 5, StepStart: 6, StepStartWait: 7,
 		StepFind: 8, StepCheck: 9, StepWindow: 10, StepReadStartup: 11, StepRemoveStartup: 12, StepEnd: 13, StepEndWait: 14} {
 		if uint8(s) != want || !s.Known() {
@@ -248,5 +229,18 @@ func TestSwitchErrorText(t *testing.T) {
 	}
 	if StepNone.Known() || Step(15).Known() {
 		t.Error("an unknown step counts as known")
+	}
+}
+
+func TestLongestSwitchCoversEveryWait(t *testing.T) {
+	const oneControl = 30 * time.Second
+	for name, longest := range map[string]time.Duration{
+		"off, with the start sent back": oneControl + stopWait + oneControl,
+		"on":                            oneControl + startWait,
+		"a program":                     endWait,
+	} {
+		if LongestSwitch <= longest {
+			t.Errorf("%s can take %v, LongestSwitch is %v", name, longest, LongestSwitch)
+		}
 	}
 }

@@ -10,7 +10,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// list returns the executable name of every process.
 func list() ([]string, error) {
 	procs, err := listProcs()
 	if err != nil {
@@ -23,8 +22,6 @@ func list() ([]string, error) {
 	return out, nil
 }
 
-// listProcs returns every process of a Toolhelp snapshot; the path is empty
-// for processes that may not be opened.
 func listProcs() ([]Proc, error) {
 	running, err := snapshot()
 	if err != nil {
@@ -60,8 +57,6 @@ func snapshot() ([]process, error) {
 	}
 }
 
-// imagePath returns the full path of the process's program, or "" when the
-// process cannot be opened (protected or gone).
 func imagePath(pid uint32) string {
 	if pid == 0 {
 		return ""

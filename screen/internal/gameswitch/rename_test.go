@@ -8,8 +8,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
-// TestFindByFile: a switch that names a file finds its game profile by the
-// file after a rename, and by name when no game profile has the file.
 func TestFindByFile(t *testing.T) {
 	desktop := &layout.Game{Name: "Desktop", File: "cfg/profiles/desktop.toml"}
 	games := []layout.Game{
@@ -30,8 +28,6 @@ func TestFindByFile(t *testing.T) {
 	}
 }
 
-// TestPin: a switch made by name is pinned to the file of the game profile
-// found, or to Desktop, only while it is still the switch.
 func TestPin(t *testing.T) {
 	s := New(LeadNone)
 	g := &layout.Game{Name: "SC", File: "cfg/profiles/sc.toml"}
@@ -52,5 +48,20 @@ func TestPin(t *testing.T) {
 		t.Errorf("pinned to Desktop: %+v", got)
 	}
 	var none *Switch
-	none.Pin(p, g) // a nil Switch ignores it
+	none.Pin(p, g)
+}
+
+func TestPinIsNotSignalled(t *testing.T) {
+	s := New(LeadNone)
+	p := Pick{Name: "sc", By: ByButton}
+	s.Set(p)
+	ch, stop := s.Watch()
+	defer stop()
+	s.Pin(p, &layout.Game{Name: "SC", File: "cfg/profiles/sc.toml"})
+	if got, _ := s.Get(); got.File == "" {
+		t.Fatalf("not pinned: %+v", got)
+	}
+	if signalled(ch) {
+		t.Error("the watchers were told of a switch to the same game profile")
+	}
 }

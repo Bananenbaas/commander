@@ -19,11 +19,6 @@ func pixHash(img *image.NRGBA) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// TestDefaultPicturesUnchanged pins the pixels of pictures drawn with the
-// default title: the same bytes as before the title could be moved, sized
-// or set in another font (hashes taken from that code), so no button that
-// does not use them is sent again. Naming the default size or font
-// explicitly changes nothing either.
 func TestDefaultPicturesUnchanged(t *testing.T) {
 	for _, c := range []struct {
 		s    Style
@@ -53,7 +48,6 @@ func withNamedDefaults(s Style) Style {
 	return s
 }
 
-// whites returns the number of white title pixels and their center.
 func whites(img *image.NRGBA) (n int, cx, cy float64) {
 	b := img.Bounds()
 	for y := b.Min.Y; y < b.Max.Y; y++ {
@@ -72,7 +66,6 @@ func whites(img *image.NRGBA) (n int, cx, cy float64) {
 	return n, cx, cy
 }
 
-// whiteBox is the smallest rectangle holding the white title pixels.
 func whiteBox(img *image.NRGBA) image.Rectangle {
 	var r image.Rectangle
 	b := img.Bounds()
@@ -99,7 +92,6 @@ func TestTitleAtPlace(t *testing.T) {
 	if wantX, wantY := 0.4*W, 0.3*H; cx < wantX-4 || cx > wantX+4 || cy < wantY-4 || cy > wantY+4 {
 		t.Errorf("title center at %.1f, %.1f; want about %.1f, %.1f", cx, cy, wantX, wantY)
 	}
-	// The band at the bottom holds no title now.
 	for y := bandTop; y < bandBot; y++ {
 		for x := 0; x < W; x++ {
 			if c := img.NRGBAAt(x, y); c.A > 250 && c.R > 250 && c.G > 250 && c.B > 250 {
@@ -109,8 +101,6 @@ func TestTitleAtPlace(t *testing.T) {
 	}
 }
 
-// TestTitleStaysInside: a title placed at a corner is moved in until all of
-// it, with its outline, is in the picture.
 func TestTitleStaysInside(t *testing.T) {
 	col := color.NRGBA{0x00, 0xAA, 0xFF, 0xFF}
 	for _, at := range []Place{{X: 0, Y: 0, Set: true}, {X: 1, Y: 1, Set: true}, {X: 0, Y: 1, Set: true}, {X: 1, Y: 0, Set: true}} {
@@ -123,11 +113,9 @@ func TestTitleStaysInside(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			// The whole title: its white pixels span as much as at the center.
 			if got, want := whiteBox(img), whiteBox(center); got.Dx() < want.Dx()-1 || got.Dy() < want.Dy()-1 {
 				t.Errorf("at %v size %s: the title spans %v, at the center %v: it is cut", at, size, got.Size(), want.Size())
 			}
-			// No title pixel on the outermost rows and columns but the outline's.
 			for i := 0; i < W; i++ {
 				for _, p := range []image.Point{{i, 0}, {i, H - 1}} {
 					if c := img.NRGBAAt(p.X, p.Y); c.A > 250 && c.R > 250 {
@@ -172,7 +160,6 @@ func TestTitleSizes(t *testing.T) {
 	}
 }
 
-// TestBuiltinFontsRender: every built-in font draws a title, each its own.
 func TestBuiltinFontsRender(t *testing.T) {
 	names := Fonts()
 	if len(names) != 4 || names[0] != DefaultFont {
@@ -202,8 +189,6 @@ func TestBuiltinFontsRender(t *testing.T) {
 	}
 }
 
-// TestFontFile: a font file draws as the same font built in does; one that
-// is not a font, or not there, gives the approved error.
 func TestFontFile(t *testing.T) {
 	dir := t.TempDir()
 	data, err := fontFiles.ReadFile("fonts/Rajdhani-SemiBold.ttf")
@@ -243,7 +228,6 @@ func TestFontFile(t *testing.T) {
 	if _, err := ParseFont(data[:len(data)/3]); !errors.Is(err, ErrBadFont) {
 		t.Errorf("a cut font file: err = %v", err)
 	}
-	// A file that changes is read again.
 	if err := os.WriteFile(good, []byte("no longer a font"), 0o644); err != nil {
 		t.Fatal(err)
 	}

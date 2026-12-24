@@ -54,8 +54,6 @@ func TestDrawFailed(t *testing.T) {
 	}
 }
 
-// The tray icon has no tile: left of the helmet it is clear where the window
-// icon has its tile. It is larger: the visor is still amber at the center.
 func TestDrawTrayHasNoTile(t *testing.T) {
 	for _, s := range Sizes {
 		x, y := s*8/100, s*40/100
@@ -72,16 +70,11 @@ func TestDrawTrayHasNoTile(t *testing.T) {
 	}
 }
 
-// red reports whether c is the red of the dot or of the lamp, whose light
-// center is pink: green and blue alike and well below red. The orange of the
-// antenna ball has far more green than blue.
 func red(c color.NRGBA) bool {
 	g, b := int(c.G), int(c.B)
 	return c.A == 255 && c.R > 200 && g < 140 && b < 140 && g-b < 40 && b-g < 40
 }
 
-// The lamp is red at the top, where the plain tray icon is not; the dot of an
-// error is red at the bottom right.
 func TestDrawTrayMarks(t *testing.T) {
 	for _, s := range Sizes {
 		lx, ly := s/2, s*13/100
@@ -168,7 +161,6 @@ func TestSyso(t *testing.T) {
 	}
 }
 
-// rsrcOf returns the raw data of the only section of a COFF object.
 func rsrcOf(t *testing.T, obj []byte) []byte {
 	t.Helper()
 	le := binary.LittleEndian
@@ -183,7 +175,6 @@ func rsrcOf(t *testing.T, obj []byte) []byte {
 	return obj[off : off+size]
 }
 
-// dirIDs returns the IDs of the entries of the resource directory at off.
 func dirIDs(t *testing.T, sec []byte, off int) []uint32 {
 	t.Helper()
 	le := binary.LittleEndian
@@ -198,9 +189,6 @@ func dirIDs(t *testing.T, sec []byte, off int) []uint32 {
 	return ids
 }
 
-// resource follows the resource tree of sec to the data of type typ, ID id
-// and language lang. Before linking, a data entry's RVA is its offset in the
-// section.
 func resource(t *testing.T, sec []byte, typ, id, lang uint32) []byte {
 	t.Helper()
 	le := binary.LittleEndian
@@ -259,7 +247,6 @@ func TestSysoManifest(t *testing.T) {
 	if len(grp) != 6+14*len(icons) || binary.LittleEndian.Uint16(grp[4:]) != uint16(len(icons)) {
 		t.Errorf("group icon of %d bytes for %d icons", len(grp), len(icons))
 	}
-	// The relocations cover every data entry.
 	if n := binary.LittleEndian.Uint16(obj[20+32:]); int(n) != len(icons)+2 {
 		t.Errorf("%d relocations, want %d", n, len(icons)+2)
 	}

@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Package icon draws the Commander helmet icon and packs it as an ICO file
-// and as a Windows resource object.
 package icon
 
 import (
@@ -9,7 +7,6 @@ import (
 	"math"
 )
 
-// Sizes are the icon sizes written to the ICO file, in order.
 var Sizes = []int{16, 20, 24, 32, 48, 256}
 
 const supersample = 4
@@ -18,7 +15,7 @@ type rgb [3]float64
 
 type layer struct {
 	in      func(x, y float64) bool
-	color  func(x, y float64) rgb
+	color   func(x, y float64) rgb
 	opacity float64
 }
 
@@ -59,22 +56,14 @@ func and(fs ...func(x, y float64) bool) func(x, y float64) bool {
 	}
 }
 
-// Mark is what the tray icon shows besides the helmet.
 type Mark int
 
 const (
-	// MarkNone is the helmet alone.
 	MarkNone Mark = iota
-	// MarkFailed adds the red dot of an error at the bottom right.
 	MarkFailed
-	// MarkLamp turns the antenna into a red lamp, the lit state of the
-	// blinking that says the KB7 does not answer.
 	MarkLamp
 )
 
-// design returns the helmet layers in a 0..100 space, painted in order. At
-// 24 px and below the light streak is left out and the antenna and the visor
-// frame are thicker so they stay at least about one pixel wide.
 func design(size int, failed bool) []layer {
 	mark := MarkNone
 	if failed {
@@ -83,8 +72,6 @@ func design(size int, failed bool) []layer {
 	return helmet(size, mark)
 }
 
-// helmet is design with any mark: the dot as design draws it, the lamp over
-// the antenna.
 func helmet(size int, mark Mark) []layer {
 	small := size <= 24
 	var L []layer
@@ -103,7 +90,6 @@ func helmet(size int, mark Mark) []layer {
 	add(and(dome, func(x, y float64) bool { return domeV(x, y) > 0.88 }), flat(rgb{0, 80, 155}))
 	add(and(dome, func(x, y float64) bool { return math.Abs(x-50) < 4.2 && y < 50 }), flat(rgb{240, 248, 255}))
 
-	// The glass sits inside the frame: 2 units in, or 4 for small sizes.
 	add(rrect(25, 47, 75, 66, 9), flat(rgb{20, 24, 40}))
 	gx0, gy0, gx1, gy1, gr := 27.0, 49.0, 73.0, 64.0, 7.5
 	if small {
@@ -118,7 +104,7 @@ func helmet(size int, mark Mark) []layer {
 			in: and(glass, func(x, y float64) bool {
 				return math.Abs((x-37)+(y-51)*1.4) < 2.0 && y < 60
 			}),
-			color:  flat(rgb{255, 235, 200}),
+			color:   flat(rgb{255, 235, 200}),
 			opacity: 0.7,
 		})
 	}
@@ -140,8 +126,6 @@ func helmet(size int, mark Mark) []layer {
 		add(ell(78, 78, 19, 19), flat(rgb{20, 24, 40}))
 		add(ell(78, 78, 14.5, 14.5), flat(rgb{255, 48, 48}))
 	case MarkLamp:
-		// The ball of the antenna is about 1 px at 16 px; the lamp is larger
-		// so it shows there, with a dark ring against the dome.
 		r, cy, w := 8.0, 11.0, 2.4
 		if small {
 			r, cy, w = 14.5, 15.5, 3.6
@@ -156,20 +140,14 @@ func helmet(size int, mark Mark) []layer {
 	return L
 }
 
-// trayScale is how much larger the helmet is drawn in the tray, where it has
-// no tile: the tile is lost against a dark taskbar, and without it the helmet
-// fills the square as the other icons there do.
 const trayScale = 1.22
 
-// trayDesign is the helmet of the tray: without the tile, scaled up about
-// the center and moved up a little so the antenna stays inside. The red dot
-// of an error keeps its place in the square.
 func trayDesign(size int, mark Mark) []layer {
 	inner := MarkNone
 	if mark == MarkLamp {
 		inner = MarkLamp
 	}
-	H := helmet(size, inner)[1:] // without the tile
+	H := helmet(size, inner)[1:]
 	tx := func(x float64) float64 { return (x-50)/trayScale + 50 }
 	ty := func(y float64) float64 { return (y-1)/trayScale + 3.5 }
 	L := make([]layer, 0, len(H)+2)
@@ -177,7 +155,7 @@ func trayDesign(size int, mark Mark) []layer {
 		in, color := l.in, l.color
 		L = append(L, layer{
 			in:      func(x, y float64) bool { return in(tx(x), ty(y)) },
-			color:  func(x, y float64) rgb { return color(tx(x), ty(y)) },
+			color:   func(x, y float64) rgb { return color(tx(x), ty(y)) },
 			opacity: l.opacity,
 		})
 	}
@@ -189,12 +167,8 @@ func trayDesign(size int, mark Mark) []layer {
 	return L
 }
 
-// Draw renders the icon at size x size pixels. With failed set a red dot with
-// a dark ring is added at the bottom right.
 func Draw(size int, failed bool) *image.NRGBA { return render(design(size, failed), size) }
 
-// DrawTray renders the tray icon at size x size pixels: the helmet without
-// its tile, larger, with mark.
 func DrawTray(size int, mark Mark) *image.NRGBA { return render(trayDesign(size, mark), size) }
 
 func render(L []layer, size int) *image.NRGBA {

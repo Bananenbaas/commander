@@ -24,9 +24,6 @@ func gameButton(pos int, name string) layout.Button {
 
 func kb7(n byte) *byte { return &n }
 
-// The game profiles of these tests: Star Citizen on KB7 profile 2 with its
-// own button at key 5, DayZ on profile 3 with its own at key 8; Desktop is
-// on profile 0 with its own at key 0.
 var (
 	scOn2   = layout.Game{Name: "Star Citizen", Program: "StarCitizen.exe", File: "profiles/star-citizen.toml", KB7: kb7(2)}
 	dayZOn3 = layout.Game{Name: "DayZ", Program: "DayZ_x64.exe", File: "profiles/dayz.toml", KB7: kb7(3)}
@@ -40,7 +37,6 @@ func switchSetup() *Setup {
 	}, scOn2, dayZOn3)
 }
 
-// shows waits for twelve pictures sent after before, with red at key k.
 func (h *harness) shows(what string, before, k int) {
 	h.t.Helper()
 	h.until(what, func() bool {
@@ -57,8 +53,6 @@ func (h *harness) bothRounds(kb *fakeKB7, n int) {
 	h.rounds(n)
 }
 
-// TestSwitchByHandIsFollowed: the keys follow a switch by hand at once, it
-// holds while no game starts or ends, and a game that starts later wins.
 func TestSwitchByHandIsFollowed(t *testing.T) {
 	sw := gameswitch.New(gameswitch.LeadNone)
 	h := start(t, switchSetup(), func(h *harness) { h.sw = sw })
@@ -79,8 +73,6 @@ func TestSwitchByHandIsFollowed(t *testing.T) {
 	}
 }
 
-// fakeKB7 is a keyboard for the KB7's loop: it takes every call, records
-// the profile switches and reads the events it is given.
 type fakeKB7 struct {
 	mu       sync.Mutex
 	switches []string
@@ -131,9 +123,6 @@ func (k *fakeKB7) NextEvent(timeout time.Duration) (any, error) {
 	}
 }
 
-// both runs the KB7's loop next to the DisplayPad's of h, on one Switch and
-// the same running programs; the KB7's buttons are Desktop's "Switch game
-// profile" to Star Citizen at position 9.
 func both(t *testing.T, h *harness, sw *gameswitch.Switch) *fakeKB7 {
 	t.Helper()
 	kb := &fakeKB7{events: make(chan any, 16)}
@@ -184,10 +173,6 @@ func both(t *testing.T, h *harness, sw *gameswitch.Switch) *fakeKB7 {
 	return kb
 }
 
-// TestDisplayPadFollowsTheKB7: with "Follow the profile of: KB7", a profile
-// chosen on the KB7 switches the game profile and the DisplayPad follows;
-// the KB7 is sent nothing for it. With None the same choice changes
-// nothing else.
 func TestDisplayPadFollowsTheKB7(t *testing.T) {
 	sw := gameswitch.New(gameswitch.LeadNone)
 	h := start(t, switchSetup(), func(h *harness) { h.sw = sw })
@@ -205,14 +190,12 @@ func TestDisplayPadFollowsTheKB7(t *testing.T) {
 		t.Fatal("with None, the game profile was switched")
 	}
 
-	// The control: the same kind of choice once the KB7 leads.
 	sw.SetLead(gameswitch.LeadKB7)
 	kb.events <- proto.ProfileChanged{Profile: 3}
 	h.shows("DayZ's pictures", before, 8)
 	if p, ok := sw.Get(); !ok || p.Name != "DayZ" || p.By != gameswitch.ByKB7 || p.File == "" {
 		t.Fatalf("switch %+v %v", p, ok)
 	}
-	// A profile no game profile uses changes nothing else.
 	h.quiet()
 	before = len(h.pad.writes())
 	kb.events <- proto.ProfileChanged{Profile: 4}
@@ -223,7 +206,6 @@ func TestDisplayPadFollowsTheKB7(t *testing.T) {
 	if p, _ := sw.Get(); p.Name != "DayZ" {
 		t.Fatalf("switch %+v", p)
 	}
-	// A game that starts later still switches every device.
 	h.setRunning(scOn2.Program, true)
 	h.shows("Star Citizen's pictures", before, 5)
 	h.until("the KB7 on Star Citizen's profile", func() bool {
@@ -231,9 +213,6 @@ func TestDisplayPadFollowsTheKB7(t *testing.T) {
 	})
 }
 
-// TestSwitchGameStepAllDevicesFollow: a "Switch game profile" step on a KB7
-// button and on a DisplayPad button switches the game profile, the KB7 to
-// that game profile's profile and the DisplayPad to its buttons.
 func TestSwitchGameStepAllDevicesFollow(t *testing.T) {
 	sw := gameswitch.New(gameswitch.LeadKB7)
 	steps := run.StartSteps(&action.Executor{Sleep: func(time.Duration) {}, Game: sw.SwitchTo}, t.Logf)
@@ -242,7 +221,6 @@ func TestSwitchGameStepAllDevicesFollow(t *testing.T) {
 	h.until("twelve pictures", func() bool { return keysSent(h.pad.writes()) == Keys })
 	kb := both(t, h, sw)
 
-	// The KB7's button.
 	before := len(h.pad.writes())
 	kb.events <- proto.Touch{Page: 1, Position: 9, Kind: proto.TypeApp, Down: true}
 	kb.events <- proto.Touch{Page: 1, Position: 9, Kind: proto.TypeApp, Down: false}
@@ -251,7 +229,6 @@ func TestSwitchGameStepAllDevicesFollow(t *testing.T) {
 		return slices.Equal(kb.sent(), []string{"fresh 0", "switch 2"})
 	})
 
-	// The DisplayPad's button, on Star Citizen's key 6: to Desktop.
 	before = len(h.pad.writes())
 	h.pad.press(6)
 	h.pad.press()

@@ -9,8 +9,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
-// A key whose picture cannot be drawn is logged once while the same error
-// repeats, again when the error changes, and again after it drew well.
 func TestPictureErrorLoggedOnce(t *testing.T) {
 	book := &logBook{}
 	l := &loop{logf: book.logf, setup: &Setup{Pad: &layout.Pad{Buttons: map[string][]layout.Button{}}}}
