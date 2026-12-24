@@ -15,14 +15,10 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/module"
 )
 
-// myBoard is a KB7 the user named My board.
 var myBoard = module.DeviceName{Name: "My board", Given: true}
 
-// TestTextsNameTheKB7: every text for the user that names the KB7 names it
-// by the rule of module.DeviceName. With the product's name each is the
-// text as it always was; with a name the user gave, it stands bare.
 func TestTextsNameTheKB7(t *testing.T) {
-	dir := t.TempDir() // no defaults.toml: the defaults are those Commander found
+	dir := t.TempDir()
 	cases := []struct {
 		what          string
 		of            func(module.DeviceName) string
@@ -64,8 +60,6 @@ func TestTextsNameTheKB7(t *testing.T) {
 	}
 }
 
-// namer is an Options.Naming whose name the test changes, as a rename in
-// Settings does.
 type namer struct {
 	mu sync.Mutex
 	n  module.DeviceName
@@ -83,8 +77,6 @@ func (m *namer) rename(n module.DeviceName) {
 	m.mu.Unlock()
 }
 
-// TestNamingWithoutAName: without Options.Naming, and while it gives no
-// name, the texts name the KB7 by its product's name.
 func TestNamingWithoutAName(t *testing.T) {
 	f := newFake()
 	s, _ := newSupervisor(t, f)
@@ -107,9 +99,6 @@ func TestNamingWithoutAName(t *testing.T) {
 	}
 }
 
-// TestRenameShowsInTheNextError: a save that failed says so with the KB7
-// named as it is named when the save ended; after a rename the next one
-// takes the new name, from the same supervisor.
 func TestRenameShowsInTheNextError(t *testing.T) {
 	f := newFake()
 	f.applyErr = errors.New("x")
@@ -133,7 +122,6 @@ func TestRenameShowsInTheNextError(t *testing.T) {
 	if got, want := f.last().Err, "Could not save to My board. X."; got != want {
 		t.Fatalf("after the rename: Err = %q, want %q", got, want)
 	}
-	// The factory reset that was sent and not answered names it too.
 	f.set(func() { f.defaultsErr = errors.New("timeout") })
 	s.FactoryReset()
 	eventually(t, "the failed factory reset", func() bool {
@@ -144,10 +132,6 @@ func TestRenameShowsInTheNextError(t *testing.T) {
 	}
 }
 
-// TestDeviceReasonNamesTheKB7: a save and work for the defaults that fail
-// because the KB7 is not connected, or does not answer, say so in plain
-// words with the KB7 named as the user named it; a save that failed so is
-// in the reason of the work dialog too, without "Profile 2:".
 func TestDeviceReasonNamesTheKB7(t *testing.T) {
 	f := newFake()
 	f.applyErr = fmt.Errorf("profile 2: %w", device.ErrTimeout)
@@ -175,8 +159,6 @@ func TestDeviceReasonNamesTheKB7(t *testing.T) {
 	}
 }
 
-// TestRenameShowsInTheNoteAtRest: an Apply asked at rest has the note with
-// the KB7 named as it is named now.
 func TestRenameShowsInTheNoteAtRest(t *testing.T) {
 	f := newFake()
 	m := &namer{n: myBoard}

@@ -16,14 +16,10 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
-// fixedLine is the log line of a reload Commander makes by itself.
 const fixedLine = "the configuration folder changed and loads again: reloading the configuration"
 
-// testSettle is settleTime in these tests: several polls.
 const testSettle = 6 * testPoll
 
-// folder stands in for the configuration folder's mark, which the test
-// changes by hand, and counts the loads and the calls of Options.Reloaded.
 type folder struct {
 	mu       sync.Mutex
 	mark     int
@@ -43,8 +39,6 @@ func (d *folder) markOf(string) string {
 	return fmt.Sprint(d.mark)
 }
 
-// fixedSupervisor serves a supervisor over f whose folder mark is d's. edit,
-// when not nil, changes the options first.
 func fixedSupervisor(t *testing.T, f *fake, d *folder, edit func(*Options, string)) *Supervisor {
 	t.Helper()
 	dir := t.TempDir()
@@ -68,8 +62,6 @@ func fixedSupervisor(t *testing.T, f *fake, d *folder, edit func(*Options, strin
 	return s
 }
 
-// failedToLoad serves a supervisor whose configuration does not load and
-// waits for Failed.
 func failedToLoad(t *testing.T, f *fake, d *folder) *Supervisor {
 	t.Helper()
 	f.loadErr = errors.New("a.toml: unknown key \"colour\"")
@@ -78,7 +70,6 @@ func failedToLoad(t *testing.T, f *fake, d *folder) *Supervisor {
 	return s
 }
 
-// quiet waits long enough for an automatic reload to have fired.
 func quiet() { time.Sleep(testSettle + 6*testPoll) }
 
 func TestFixedFolderReloadsOnce(t *testing.T) {
@@ -107,8 +98,6 @@ func TestUnchangedFolderIsNotReloaded(t *testing.T) {
 	f := newFake()
 	d := &folder{}
 	failedToLoad(t, f, d)
-	// Fixed, but by nothing that shows in the folder: the tray's reload is
-	// what is left.
 	f.set(func() { f.loadErr = nil })
 	n := d.loads.Load()
 	quiet()
@@ -123,7 +112,7 @@ func TestFolderThatStillFailsIsNotReloaded(t *testing.T) {
 	failedToLoad(t, f, d)
 	states := f.nStates()
 	n := d.loads.Load()
-	d.change() // saved, but still broken
+	d.change()
 	quiet()
 	quiet()
 	if got := d.loads.Load(); got != n+1 {
@@ -135,7 +124,6 @@ func TestFolderThatStillFailsIsNotReloaded(t *testing.T) {
 	if got := f.nStates(); got != states {
 		t.Fatalf("%d states after the change, want none: the failure is not told again", got-states)
 	}
-	// A half-saved file is the same case: once the rest is saved, it loads.
 	f.set(func() { f.loadErr = nil })
 	d.change()
 	eventually(t, "Running", func() bool { return f.last().Phase == Running && f.nStarts() == 1 })
@@ -146,8 +134,6 @@ func TestFolderMustSettleFirst(t *testing.T) {
 	d := &folder{}
 	failedToLoad(t, f, d)
 	f.set(func() { f.loadErr = nil })
-	// An editor or a user that keeps writing: the folder changes at every
-	// poll for longer than the settle time.
 	end := time.Now().Add(2 * testSettle)
 	var changed time.Time
 	for time.Now().Before(end) {
@@ -248,8 +234,6 @@ func TestNoReloadAtRest(t *testing.T) {
 	}
 }
 
-// A save from the window reloads or applies by itself; once that has worked
-// the automatic reload has nothing left to do.
 func TestSaveThatFixesItIsNotReloadedAgain(t *testing.T) {
 	f := newFake()
 	d := &folder{}
@@ -264,7 +248,6 @@ func TestSaveThatFixesItIsNotReloadedAgain(t *testing.T) {
 	}
 }
 
-// The real mark sees a TOML file written in the folder.
 func TestFolderMarkSeesAWrite(t *testing.T) {
 	dir := t.TempDir()
 	before := layout.FolderMark(dir)
@@ -274,4 +257,25 @@ func TestFolderMarkSeesAWrite(t *testing.T) {
 	if layout.FolderMark(dir) == before {
 		t.Fatal("the mark did not change with a new file")
 	}
+}
+
+func TestAChangeDuringTheLoadIsSeen(t *testing.T) {
+	f := newFake()
+	d := &folder{}
+	fixedSupervisor(t, f, d, func(o *Options, _ string) {
+		load := o.Load
+		var once sync.Once
+		o.Load = func(dir string) (*layout.Config, error) {
+			var err error
+			once.Do(func() {
+				d.change()
+				err = errors.New("a.toml: half a file")
+			})
+			if err != nil {
+				return nil, err
+			}
+			return load(dir)
+		}
+	})
+	eventually(t, "Running", func() bool { return f.last().Phase == Running && f.nStarts() == 1 })
 }

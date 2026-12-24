@@ -17,9 +17,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
 )
 
-// guarded is a fake whose every way to the keyboard (the loop, an Apply,
-// work for the defaults) and the load of the configuration fail the test
-// once shut is set: that is the keyboard of a KB7 that is switched off.
 type guarded struct {
 	*fake
 	t    *testing.T
@@ -61,7 +58,6 @@ func (g *guarded) options() Options {
 	return o
 }
 
-// wait waits for a switch to be carried out.
 func wait(t *testing.T, what string, done <-chan struct{}) {
 	t.Helper()
 	select {
@@ -71,10 +67,8 @@ func wait(t *testing.T, what string, done <-chan struct{}) {
 	}
 }
 
-// isOff reports whether the last state is Off.
 func (f *fake) isOff() bool { return f.last().Phase == Off }
 
-// phases returns the phase of every state reported from the i-th on.
 func (f *fake) phases(i int) []Phase {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -114,12 +108,10 @@ func TestStartingOffOpensNothing(t *testing.T) {
 	}
 }
 
-// offJobs is every request that reaches the keyboard, or loads the
-// configuration for it.
 var offJobs = []struct {
 	name string
 	ask  func(s *Supervisor, dir string) error
-	poll bool // taken at a poll, not from the queue
+	poll bool
 }{
 	{"reload", func(s *Supervisor, _ string) error { s.Reload(); return nil }, false},
 	{"reload by the request file", func(_ *Supervisor, dir string) error { return request.Write(dir, request.Reload) }, true},
@@ -131,10 +123,6 @@ var offJobs = []struct {
 	{"put profiles back", func(s *Supervisor, _ string) error { s.PutProfilesBack(); return nil }, false},
 }
 
-// offFolders are the folders the jobs are asked for: in use, at rest (where
-// putting the profiles back would end the rest) and with the notice of a
-// changed keyboard up (where keeping it as it is, and putting the layout
-// back, are carried out).
 var offFolders = []struct {
 	name          string
 	rest, changed bool
@@ -160,8 +148,6 @@ func offFolder(t *testing.T, rest, changed bool) string {
 	return dir
 }
 
-// checkUntouched checks that job, asked while off, reached nothing and left
-// the folder's markers alone.
 func checkUntouched(t *testing.T, g *guarded, s *Supervisor, dir string, rest, changed bool, ask func(*Supervisor, string) error, poll bool) {
 	t.Helper()
 	loaded, starts, applies := g.nLoaded(), g.nStarts(), g.nApplies()
@@ -170,9 +156,6 @@ func checkUntouched(t *testing.T, g *guarded, s *Supervisor, dir string, rest, c
 	if err := ask(s, dir); err != nil {
 		t.Fatal(err)
 	}
-	// The request file is looked for at every poll, and a switch off asked
-	// afterward is carried out behind what was queued: once it is done, so
-	// is the job.
 	if poll {
 		time.Sleep(3 * testPoll)
 	}
@@ -217,8 +200,6 @@ func checkUntouched(t *testing.T, g *guarded, s *Supervisor, dir string, rest, c
 	}
 }
 
-// Started with the KB7 off, no job opens the keyboard, loads the
-// configuration or changes a marker.
 func TestNoJobReachesTheKeyboardWhenStartedOff(t *testing.T) {
 	for _, folder := range offFolders {
 		for _, job := range offJobs {
@@ -239,7 +220,6 @@ func TestNoJobReachesTheKeyboardWhenStartedOff(t *testing.T) {
 	}
 }
 
-// The same after a switch off while Commander used the keyboard.
 func TestNoJobReachesTheKeyboardAfterSwitchingOff(t *testing.T) {
 	for _, folder := range offFolders {
 		for _, job := range offJobs {
@@ -271,9 +251,6 @@ func TestNoJobReachesTheKeyboardAfterSwitchingOff(t *testing.T) {
 	}
 }
 
-// Switching off forgets the profile the next loop would resume and that the
-// keyboard was compared with the layout: while off it may have been used by
-// hand. A reload keeps both, which is what the contrast below shows.
 func TestSwitchingOffForgetsWhatWasKnown(t *testing.T) {
 	for _, off := range []bool{false, true} {
 		name := "reload"
@@ -315,8 +292,6 @@ func TestSwitchingOffForgetsWhatWasKnown(t *testing.T) {
 	}
 }
 
-// A status of the loop that was stopped does not come back as the state
-// after switching on.
 func TestSwitchingOnStartsWithNoStatus(t *testing.T) {
 	f := newFake()
 	f.status = &run.Status{Profile: 3}
@@ -358,13 +333,11 @@ func TestSwitchOnIsAReload(t *testing.T) {
 		t.Fatalf("%d loads and %d loops after switching on, want 1 and 1", l, n)
 	}
 	wantResume(t, g.fake, 0, nil)
-	// On already: nothing happens.
 	wait(t, "a second switch on", s.SwitchOn())
 	time.Sleep(2 * testPoll)
 	if l, n := g.nLoaded(), g.nStarts(); l != 1 || n != 1 {
 		t.Fatalf("%d loads and %d loops after switching on twice, want 1 and 1", l, n)
 	}
-	// Off already: nothing happens either.
 	wait(t, "the switch off", s.SwitchOff())
 	from := g.nStates()
 	wait(t, "a second switch off", s.SwitchOff())
@@ -373,7 +346,6 @@ func TestSwitchOnIsAReload(t *testing.T) {
 	}
 }
 
-// At rest a switch off and on ends at rest again: no loop, the marker kept.
 func TestSwitchOffAndOnAtRestStaysAtRest(t *testing.T) {
 	f := newFake()
 	s, dir := restingSupervisor(t, f)
@@ -410,14 +382,12 @@ func TestSwitchOnWithABrokenConfigurationFails(t *testing.T) {
 	if st := s.State(); st.Phase != Failed || !strings.Contains(st.Err, "profile is required") {
 		t.Fatalf("state %+v, want Failed with the load error", st)
 	}
-	// Switching off clears the error with the rest of what was known.
 	wait(t, "the switch off", s.SwitchOff())
 	if st := s.State(); st.Phase != Off || st.Err != "" {
 		t.Fatalf("state %+v, want Off without the error", st)
 	}
 }
 
-// A switch off waits for an Apply that runs: the save is never cut short.
 func TestSwitchOffWaitsForAnApply(t *testing.T) {
 	f := newFake()
 	f.applyFor = 200 * time.Millisecond
@@ -447,7 +417,6 @@ func TestSwitchOffWaitsForAnApply(t *testing.T) {
 	}
 }
 
-// The same for work for the defaults.
 func TestSwitchOffWaitsForTheDefaults(t *testing.T) {
 	f := newFake()
 	f.defaultsFor = 200 * time.Millisecond
@@ -477,7 +446,6 @@ func TestSwitchOffWaitsForTheDefaults(t *testing.T) {
 	}
 }
 
-// Nobody is left waiting for a switch once Serve has ended, or never ran.
 func TestSwitchWaitersAreLetGoWhenServeEnds(t *testing.T) {
 	t.Run("asked after Serve", func(t *testing.T) {
 		f := newFake()

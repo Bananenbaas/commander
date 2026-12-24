@@ -1,61 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Package supervisor runs the loop of package run for one configuration
-// folder so that it can be stopped, reloaded and set aside while the buttons
-// are applied, and so that an error leaves it waiting for a reload instead of
-// ending it.
-//
-// While the folder is at rest (devices/kb7/defaults/rest exists, see package
-// defaults) no loop is started and nothing is applied, so nothing opens the
-// keyboard; the requests are still carried out as far as they need no
-// keyboard.
-//
-// While the KB7 is switched off (Options.Off, SwitchOff) there is no loop
-// either, and every request that would load the configuration for the
-// keyboard or open the keyboard is dropped: a reload, an Apply, the work for
-// the defaults and the factory reset. The locks are kept, so kb7screen stays
-// refused. SwitchOn is a reload that starts from nothing: no profile to
-// resume, and the keyboard is compared with the layout again.
-//
-// A Supervisor holds the per-user lock and the folder's run lock from New
-// until Serve returns. Requests come from its methods (Reload, Apply, Stop,
-// and RestoreDefaults, PutProfilesBack, KeepAsIs and SaveDefaultsAgain for
-// the defaults of the keyboard) and from the request file in the folder,
-// which Serve looks for at every poll; Serve carries them out one at a time,
-// in order. The loop runs on its
-// own goroutine with a context of its own, so that a stop or a reload ends it
-// the way Ctrl+C ends kb7screen run: held keys released, stored lighting
-// sent, keyboard closed.
-//
-// A loop started again in the same process (a reload, after an Apply) keeps
-// the profile the previous one left the keyboard on, also one chosen on the
-// keyboard by hand, unless a program of switch_when_running wants another
-// (see run.Resume). After a disconnect, while the keyboard did not answer or
-// after the loop ended by itself, nothing is kept.
-//
-// The real loop compares the keyboard with the layout at the first connect
-// after the supervisor was made, unless Commander never applied anything from
-// the folder, and after Swarm II has closed. A keyboard
-// that no longer holds the layout sets State.Changed and nothing else: what
-// is done about it is for the user to ask. Changed is kept in the folder
-// (devices/kb7/defaults/changed), so it is set again after a restart.
-//
-// A save to the keyboard (an Apply) that fails after the configuration
-// loaded sets State.Owed, kept in the folder as well
-// (devices/kb7/defaults/owed). Commander then tries it again by itself once
-// the loop reports the keyboard in use: at once for the first try, and later
-// ones only when the last Apply began at least 1, 5 and then 15 minutes
-// before. An Apply that works ends it, and so does the rest.
-//
-// While the state is Failed because the configuration could not be loaded,
-// Commander reloads it by itself once the folder was changed, has stayed
-// unchanged for settleTime and loads again (reloadWhenFixed). Nothing else
-// reloads by itself: a change to the folder while the loop runs waits for a
-// reload, a save or an Apply.
-//
-// A request is looked at when Serve comes to carry it out, not when it was
-// asked: keeping the keyboard as it is, and putting the layout back while
-// Commander is on, are dropped when the notice they answer is gone by then.
 package supervisor
 
 import (
@@ -92,31 +36,15 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
-// Phase is what the supervisor is doing.
 type Phase int
 
-// The phases.
 const (
-	// Starting: Serve has begun and loads the configuration.
 	Starting Phase = iota
-	// Running: the loop runs.
 	Running
-	// Applying: the loop is stopped while the buttons are applied, or while
-	// the defaults are restored or read.
 	Applying
-	// Failed: no loop runs, because the configuration could not be loaded
-	// or the loop ended with an error. Reload tries again; after a load
-	// error so does a change to the folder that loads (reloadWhenFixed).
 	Failed
-	// Stopped: Serve is done.
 	Stopped
-	// Resting: no loop runs, because Commander is at rest for this
-	// keyboard: its defaults were restored, or it was kept as it is, and
-	// nothing opens it until the Commander profiles are put back.
 	Resting
-	// Off: no loop runs and no work for the keyboard is carried out, because
-	// the KB7 is switched off: Commander does not look for it. Rest and
-	// Changed stay in the state as the folder has them.
 	Off
 )
 
@@ -140,120 +68,43 @@ func (p Phase) String() string {
 	return fmt.Sprintf("phase %d", int(p))
 }
 
-// State is reported to Options.OnState whenever it changes.
 type State struct {
-	Phase Phase
-	// Run is the loop's last status; it means something only while
-	// Running. Before the loop reports, and in the other phases, it is
-	// {Profile: -1}.
-	Run run.Status
-	// Err is the last thing that went wrong, as one line for the user: the
-	// load or loop error behind Failed, a reload that failed while the old
-	// configuration keeps running, or an Apply or work for the defaults
-	// that was refused or failed. It is cleared by a successful start,
-	// reload or Apply.
-	Err string
-	// ErrUnplug says that Err is a save that left the keyboard in upload mode
-	// (keyboard.ErrUploadLeftOpen): the user must unplug it and plug it back
-	// in. It is set wherever Err is, and only there.
-	ErrUnplug bool
-	// Note is the outcome of an Apply, such as "3 pictures sent, 9
-	// unchanged.", or of work for the defaults. It is set only in the one
-	// State reported when that work has finished.
-	Note string
-	// Rest is set while devices/kb7/defaults/rest exists in the folder:
-	// Commander leaves the keyboard alone. It is also set when that marker
-	// could not be read, with Err saying so.
-	Rest bool
-	// RestKind says how the rest began: defaults.RestDefaults (the defaults
-	// were restored), defaults.RestAsIs (the keyboard was kept as it is) or
-	// defaults.RestFactory (the keyboard was factory reset); "" while not at
-	// rest, and when the marker could not be read.
-	RestKind string
-	// Changed is set while the keyboard does not hold Commander's layout,
-	// until the user has chosen what to do. It is kept in the folder, so
-	// it survives a restart.
-	Changed bool
-	// ChangedBy says why Changed is set: defaults.ChangedFound (the
-	// comparison found the keyboard changed) or defaults.ChangedUnfinished
-	// (restoring the defaults or putting the profiles back did not finish,
-	// or the keyboard did not answer after a factory reset); "" while
-	// Changed is not set.
-	ChangedBy string
-	// Defaults is set on what work for the defaults reports: its Applying
-	// state, and the one State with its outcome (Note or Err). It tells
-	// that work apart from an Apply.
-	Defaults bool
-	// Progress is how far an Apply, or restoring the defaults, is on the
-	// keyboard, as the work last reported it; the zero value when there is
-	// nothing to tell. It is set only while Applying.
-	Progress apply.Progress
-	// Reloading is set while the keyboard is away because of a reload: the
-	// keyboard was in use on a profile when the reload stopped the loop, and
-	// the loop started with the configuration reloaded has not reported it
-	// back yet. It is set in the Running state the reload begins with and
-	// ends with the first status of the loop that says more than that it
-	// looks for the keyboard (the keyboard in use, not answering, or left to
-	// Swarm II), with any other phase, or after reloadLimit. The first start,
-	// switching on and a reload while the keyboard was not in use do not set
-	// it.
-	Reloading bool
-	// Owed is set while a save to the KB7 did not reach it: an Apply asked
-	// for by a save, the tray or Try again failed after the configuration
-	// loaded. Commander does it again by itself once the keyboard answers
-	// (retryOwed). It is kept in the folder (devices/kb7/defaults/owed), so it
-	// survives a restart, and it ends with an Apply that works and with the
-	// rest.
-	Owed bool
-	// SaveErr says why the last save to the KB7 failed, as one line without
-	// a lead (in plain words for the device's errors, deviceReason), and
-	// NoAnswer that it failed because the keyboard did not answer: it timed
-	// out or was disconnected. NotConnected says that it failed because no
-	// KB7 was connected, or more than one, and Unsupported that Commander
-	// doesn't support its firmware. All are set with Owed and cleared with
-	// it.
+	Phase        Phase
+	Run          run.Status
+	Err          string
+	ErrUnplug    bool
+	Note         string
+	Rest         bool
+	RestKind     string
+	Changed      bool
+	ChangedBy    string
+	Defaults     bool
+	Progress     apply.Progress
+	Reloading    bool
+	Owed         bool
 	SaveErr      string
 	NoAnswer     bool
 	NotConnected bool
 	Unsupported  bool
-	// SaveFails counts the saves to the KB7 asked for in this process that
-	// failed, the automatic ones left out: the window shows each new one in
-	// its work dialog.
-	SaveFails int
+	SaveFails    int
 }
 
-// reloadLimit is how long State.Reloading lasts at most: a keyboard that is
-// not back by then was unplugged or switched off during the reload, and the
-// state then says what the loop says.
 const reloadLimit = 15 * time.Second
 
-// RestNote is State.Note after an Apply asked while at rest: nothing was
-// applied. It does not say "saved": an Apply asked from the tray saved
-// nothing. It names the KB7 by its product's name; RestNoteFor names it as
-// the user named it.
 const RestNote = "Commander is not using the KB7. Nothing goes to it until you restore your Commander settings."
 
-// RestNoteFor is RestNote with the KB7 named as n.
 func RestNoteFor(n module.DeviceName) string {
 	return "Commander is not using " + n.InSentence() + ". Nothing goes to it until you restore your Commander settings."
 }
 
-// FactoryResetNote is State.Note after a factory reset that worked, with
-// the KB7 named by its product's name; FactoryResetNoteFor names it as the
-// user named it.
 const FactoryResetNote = "The KB7 is on factory settings."
 
-// FactoryResetNoteFor is FactoryResetNote with the KB7 named as n.
 func FactoryResetNoteFor(n module.DeviceName) string {
 	return n.AtStart() + " is on factory settings."
 }
 
-// productName is the KB7 named by its product's name, as the texts name it
-// while the user did not rename it.
 var productName = module.DeviceName{Name: "KB7"}
 
-// name is the KB7 as the texts for the user name it now: Options.Naming,
-// or the product's name.
 func (s *Supervisor) name() module.DeviceName {
 	if s.naming != nil {
 		if n := s.naming(); n.Name != "" {
@@ -263,20 +114,12 @@ func (s *Supervisor) name() module.DeviceName {
 	return productName
 }
 
-// DefaultsJob is keyboard work for the defaults that the loop is stopped for.
 type DefaultsJob int
 
-// The jobs.
 const (
-	// WriteBack restores the defaults: it writes them to the keyboard.
 	WriteBack DefaultsJob = iota
-	// Keep keeps the keyboard as it is: it is read only when there are no
-	// defaults yet, and Commander no longer counts on what it wrote.
 	Keep
-	// SaveAgain saves the keyboard as it is now as the defaults.
 	SaveAgain
-	// Reset sends the keyboard's own factory reset, which the user asked
-	// for, and empties the ledger. It is no step of any other job.
 	Reset
 )
 
@@ -294,106 +137,40 @@ func (j DefaultsJob) String() string {
 	return fmt.Sprintf("job %d", int(j))
 }
 
-// Options configure a Supervisor. The zero value works: the real loop, load,
-// apply and defaults, and a poll of 2 s.
 type Options struct {
-	// Logf reports what happens; nil discards it. It is called from more
-	// than one goroutine, also concurrently.
-	Logf func(format string, args ...any)
-	// OnState is called with every change of the State, from Serve's
-	// goroutine or the loop's; the calls never overlap and come in order.
-	// It must return soon and must not wait for Serve to return: a user
-	// interface should hand the State to its own thread without waiting.
-	// Nil: no reports.
-	OnState func(State)
-	// Load loads the configuration folder (layout.Load when nil).
-	Load func(dir string) (*layout.Config, error)
-	// Loop runs the loop until ctx ends, reporting its status (when nil:
-	// run.Run, with a keystroke injector and program launcher made once in
-	// New, and the lighting engine and key reader made anew for every
-	// start). resume is the profile the previous loop left the keyboard on,
-	// nil when there is none (see run.Resume).
-	Loop func(ctx context.Context, cfg *layout.Config, resume *run.Resume, status func(run.Status)) error
-	// Apply applies the buttons of cfg and returns a one-line summary (when
-	// nil: refuse while Swarm II runs, open the keyboard, run apply.Apply
-	// with the folder's ledger and save it). With full every picture is
-	// sent again, also one the ledger says is in its slot. It stops between
-	// two pictures once ctx ends, never during one. Its ctx carries a
-	// reporter (apply.WithProgress): what it is told becomes State.Progress.
-	Apply func(ctx context.Context, cfg *layout.Config, full bool) (string, error)
-	// Defaults does job and returns a one-line summary (nil: the real one,
-	// which refuses while Swarm II runs). began says that a table was sent
-	// to the keyboard, also when the work failed after that: the keyboard
-	// may then hold part of the defaults. Only WriteBack writes tables.
-	// For Reset began says that the factory reset was sent, and its summary
-	// is not used: the note is FactoryResetNote.
-	// doubt: the record of the picture slots is not trusted. Going to rest
-	// afterward is the supervisor's. It stops between two profiles once ctx
-	// ends, never within one. Its ctx carries a reporter, as that of Apply.
-	Defaults func(ctx context.Context, job DefaultsJob, doubt bool) (summary string, began bool, err error)
-	// Positions says how many positions the ledger of dir holds (nil: the
-	// ledger in the folder is loaded). None means that Commander never
-	// applied anything from the folder, so the keyboard holds no layout of
-	// Commander's to compare it with.
+	Logf      func(format string, args ...any)
+	OnState   func(State)
+	Load      func(dir string) (*layout.Config, error)
+	Loop      func(ctx context.Context, cfg *layout.Config, resume *run.Resume, status func(run.Status)) error
+	Apply     func(ctx context.Context, cfg *layout.Config, full bool) (string, error)
+	Defaults  func(ctx context.Context, job DefaultsJob, doubt bool) (summary string, began bool, err error)
 	Positions func(dir string) (int, error)
-	// Poll is the time between two looks for a request file (2 s when zero
-	// or less).
-	Poll time.Duration
-	// Version is the Commander version, for defaults.toml ("dev" when
-	// empty).
-	Version string
-	// Plugin carries out a Plugin action step of the real loop's executor
-	// (action.Executor.Plugin); Signals goes to the real loop as
-	// run.Deps.Signals. Either may be nil. The KB7 shows no plugin values
-	// (docs/design/plugins.md), so nothing here redraws its pictures.
-	Plugin  func(plugin, action string) error
-	Signals func() map[string]bool
-	// Switch is the game profile switched to by hand, shared with the
-	// DisplayPad's loop: it goes to the real loop as run.Deps.Switch, and
-	// its SwitchTo carries out a "Switch game profile" step of the real
-	// loop's executor. Nil: only games switch the game profile.
-	Switch *gameswitch.Switch
-	// Off starts the supervisor with the KB7 switched off: Serve loads
-	// nothing, starts no loop and reports Off, until SwitchOn.
-	Off bool
-	// Naming is the KB7 as the texts for the user name it now
-	// (module.DeviceName): the name the user gave it, or the product's. It is
-	// asked each time such a text is made, so a rename shows in the next one.
-	// Nil, or a name that is empty: the product's name, "the KB7". The log
-	// keeps the product's name.
-	Naming func() module.DeviceName
-	// Reloaded is called when Commander reloads the configuration by itself
-	// (reloadWhenFixed), so that the other devices read the folder again as
-	// the tray's Reload configuration has them do. It is called from Serve's
-	// goroutine and must not wait for Serve. Nil: only the KB7 reloads.
-	Reloaded func()
+	Poll      time.Duration
+	Version   string
+	Plugin    func(plugin, action string) error
+	Signals   func() map[string]bool
+	Switch    *gameswitch.Switch
+	Off       bool
+	Naming    func() module.DeviceName
+	Reloaded  func()
 }
 
 const defaultPoll = 2 * time.Second
 
-// settleTime is how long the configuration folder must stay unchanged before
-// Commander reloads it by itself after it could not be loaded: an editor that
-// writes a file in two steps, or a user who saves several files one after
-// another, is done by then.
 const settleTime = 2 * time.Second
 
-// acquireUser takes the per-user lock; tests replace it.
 var acquireUser = runlock.AcquireUser
 
-// openAudio starts following the Windows audio; tests replace it.
 var openAudio = func(logf func(string, ...any)) (run.Audio, io.Closer, error) {
 	w, err := audio.New(logf)
 	if err != nil {
-		// Never wrap a nil *audio.Windows in the interface.
 		return nil, nil, err
 	}
 	return w, w, nil
 }
 
-// noStatus is State.Run while no loop has reported.
 var noStatus = run.Status{Profile: -1}
 
-// op is a request queued for Serve.
 type op int
 
 const (
@@ -407,8 +184,6 @@ const (
 	opFactoryReset
 	opSwitchOff
 	opSwitchOn
-	// opRetry is an Apply that Commander asks for by itself, for a save that
-	// is still owed (State.Owed). It is carried out as opApply.
 	opRetry
 	opGiveBack
 	opTakeBack
@@ -446,137 +221,79 @@ func (o op) String() string {
 	return fmt.Sprintf("request %d", int(o))
 }
 
-// queued is a request in the queue. done, when not nil, is closed once Serve
-// has carried the request out or dropped it, and when Serve ends before that.
 type queued struct {
 	op   op
 	done chan struct{}
 	res  *error
 }
 
-// loopRun is a running loop.
 type loopRun struct {
-	cfg    *layout.Config // the configuration it runs
+	cfg    *layout.Config
 	cancel context.CancelFunc
-	done   chan error // receives the loop's result
+	done   chan error
 }
 
-// applyResult is what an Apply, or work for the defaults, gives back from
-// its goroutine.
 type applyResult struct {
-	op op // the request that was carried out
-	// cfg is the configuration to start the loop with afterward. After
-	// work for the defaults it is that of the loop that was stopped for it,
-	// nil when none ran.
+	op      op
 	cfg     *layout.Config
-	prev    State // the state before work for the defaults began
+	prev    State
 	summary string
 	err     error
-	// began says that work for the defaults sent a table to the keyboard,
-	// or the factory reset.
-	began bool
+	began   bool
 }
 
-// Supervisor runs the loop for one configuration folder. Create it with New
-// and call Serve once.
 type Supervisor struct {
-	dir     string
-	logf    func(string, ...any)
-	onState func(State)
-	load    func(string) (*layout.Config, error)
-	loop    func(context.Context, *layout.Config, *run.Resume, func(run.Status)) error
-	apply   func(context.Context, *layout.Config, bool) (string, error)
-	work    func(context.Context, DefaultsJob, bool) (string, bool, error)
-	// positions says how many positions the ledger of a folder holds.
+	dir       string
+	logf      func(string, ...any)
+	onState   func(State)
+	load      func(string) (*layout.Config, error)
+	loop      func(context.Context, *layout.Config, *run.Resume, func(run.Status)) error
+	apply     func(context.Context, *layout.Config, bool) (string, error)
+	work      func(context.Context, DefaultsJob, bool) (string, bool, error)
 	positions func(string) (int, error)
 	poll      time.Duration
-	version   string                   // the Commander version, for defaults.toml
-	release   func() error             // gives back what New took
-	naming    func() module.DeviceName // Options.Naming; nil: the product's name
-	// audio is the computer's sound for the volume mixer, made once in New
-	// and kept across reloads and applies; nil: no mixer.
-	audio run.Audio
-	// trace keeps the keyboard's recent calls across loops and applies, for
-	// the log when the keyboard stops answering.
-	trace  *device.Trace
-	judge  *device.Judge
-	served atomic.Bool
-	locks  heldLocks
+	version   string
+	release   func() error
+	naming    func() module.DeviceName
+	audio     run.Audio
+	trace     *device.Trace
+	judge     *device.Judge
+	served    atomic.Bool
+	locks     heldLocks
 
 	qmu   sync.Mutex
 	queue []queued
-	wake  chan struct{} // signalled when queue grows
-	// over is set once Serve has returned, or Close was called in its place:
-	// nothing carries out a request any more, so nobody is left waiting for
-	// one. Guarded by qmu.
-	over bool
+	wake  chan struct{}
+	over  bool
 
-	// off says that the KB7 is switched off (Phase Off): no loop is started
-	// and no work for the keyboard is carried out. Used by Serve's goroutine
-	// only, and by New before it.
 	off bool
 
 	smu      sync.Mutex
 	state    State
-	reported State      // the state as last given to OnState, its Note included
-	lastRun  run.Status // the last status of the loop that runs or ran last
+	reported State
+	lastRun  run.Status
 
-	// compared is set once a loop has reported a comparison of the keyboard
-	// with the layout (checked); until then every new loop is asked for one
-	// at its first connect (takeCheck).
 	compared atomic.Bool
 
-	// resume is the profile the next loop is to keep, nil: none, and
-	// resumeName its name. Used by Serve's goroutine only.
 	resume     *run.Resume
 	resumeName string
 
-	// restWhy says why the rest marker could not be read, as one line; ""
-	// when it could. Commander then rests without knowing whether it was
-	// asked to, and says so in every Resting state (restErr). Used by Serve's
-	// goroutine only.
 	restWhy string
 
-	// Used by Serve's goroutine only.
-	cur       *loopRun         // nil while no loop runs
-	applyDone chan applyResult // non-nil while an Apply or work for the defaults runs
+	cur       *loopRun
+	applyDone chan applyResult
 
-	// now is the clock of the progress reports (time.Now; tests replace it)
-	// and progressAt the time of the last one that became a state, guarded
-	// by smu.
 	now        func() time.Time
 	progressAt time.Time
 
-	// reloadAt is when the last reload that set State.Reloading began. Used
-	// by Serve's goroutine only.
 	reloadAt time.Time
 
-	// retries is how many times Commander tried an owed save again by
-	// itself since the user last asked for one, and triedAt when the last
-	// Apply began, so that the next try waits retryGap. Used by Serve's
-	// goroutine only.
 	retries int
 	triedAt time.Time
 
-	// applyFrom is the profile the keyboard was on when the Apply began and
-	// applyOn the one the Apply left it on, apply.NoProfile: not known. Set
-	// by Serve's goroutine before the Apply starts; applyOn is then written
-	// by the Apply's goroutine and read once its result has arrived. Work
-	// for the defaults uses them in the same way.
 	applyFrom, applyOn int
-	// applyNames is the profiles the Apply renamed, so that the profile the
-	// loop resumes is logged by its new name. Written by the Apply's
-	// goroutine and read once its result has arrived, as applyOn.
-	applyNames []apply.Rename
+	applyNames         []apply.Rename
 
-	// For reloadWhenFixed, all used by Serve's goroutine only. loadFailed
-	// says that the state is Failed because the configuration could not be
-	// loaded: set by a reload that failed with no loop running, ended by
-	// every loop started and by a loop that ended. loadMark is the folder's
-	// mark (markOf) as the last load of the configuration found it, good or
-	// not. seen is the mark of a change not yet settled, and seenAt when it
-	// was first seen. markOf takes the mark (layout.FolderMark; tests replace
-	// it), reloaded is Options.Reloaded and settle is settleTime.
 	loadFailed bool
 	loadMark   string
 	seen       string
@@ -586,16 +303,8 @@ type Supervisor struct {
 	settle     time.Duration
 }
 
-// Audio returns the computer's sound that the volume mixer follows, or nil
-// when there is no mixer (no Windows audio, or the loop was supplied).
 func (s *Supervisor) Audio() run.Audio { return s.audio }
 
-// New takes the per-user lock, then the run lock of dir, and removes a
-// request file left in dir (by a crash: nothing could take it while the lock
-// was free). A lock held by another process gives an error wrapping
-// runlock.ErrUserHeld (a loop runs for another folder) or runlock.ErrHeld (a
-// loop runs for dir). The locks are kept until Serve returns, or Close is
-// called instead of Serve.
 func New(dir string, o Options) (*Supervisor, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -673,7 +382,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 			release = func() error { return errors.Join(cl.Close(), locks()) }
 		}
 		if a, cl, err := openAudio(s.logf); err != nil {
-			if !errors.Is(err, audio.ErrUnsupported) { // off Windows there is no mixer to miss
+			if !errors.Is(err, audio.ErrUnsupported) {
 				s.logf("the volume mixer is off: %v", err)
 			}
 		} else {
@@ -798,9 +507,6 @@ func (s *Supervisor) takeBack() error {
 	return nil
 }
 
-// Close gives back the locks and what else New took, when Serve was never
-// called; Serve may not be called after it. While or after Serve runs it does
-// nothing: Serve gives them back when it returns.
 func (s *Supervisor) Close() error {
 	if !s.served.CompareAndSwap(false, true) {
 		return nil
@@ -809,92 +515,26 @@ func (s *Supervisor) Close() error {
 	return s.release()
 }
 
-// Dir returns the configuration folder, absolute.
 func (s *Supervisor) Dir() string { return s.dir }
 
-// Reload asks Serve to load the configuration again and, when that works,
-// to restart the loop with it. When it fails, a running loop keeps running.
 func (s *Supervisor) Reload() { s.push(opReload) }
 
-// Apply asks Serve to load the configuration, stop the loop, apply the
-// buttons and start the loop again with that configuration, also when the
-// apply was refused or failed; not when the next request is a stop. Requests
-// made meanwhile wait for it. While State.Changed is set every picture is
-// sent again, and an apply that works ends Changed. At rest nothing is
-// applied: the state then carries RestNote. An apply that fails after the
-// configuration loaded sets State.Owed, and one that works ends it. It is
-// also the user's Try again, which starts the automatic tries anew.
 func (s *Supervisor) Apply() { s.push(opApply) }
 
-// RestoreDefaults asks Serve to stop the loop and write the defaults to the
-// keyboard. When that works Commander goes to rest: no loop is started, now
-// or after a restart, until PutProfilesBack. When it fails after a table was
-// sent the keyboard may hold part of the defaults: State.Changed is set with
-// ChangedBy unfinished. Err says why it failed, and the loop starts again
-// unless Commander was at rest already. It can be asked again, also at rest;
-// the defaults are written whole each time.
 func (s *Supervisor) RestoreDefaults() { s.push(opRestoreDefaults) }
 
-// PutProfilesBack asks Serve to end the rest and apply the whole
-// configuration, every picture sent again; the loop starts afterward, as
-// after any Apply. A configuration that does not load is reported and the
-// rest stays. The rest is ended before the apply: an apply that fails leaves
-// Commander using the keyboard with State.Changed set and ChangedBy
-// unfinished, which is kept in the folder, so the user is asked again
-// after a restart too.
-//
-// Not at rest it puts the layout back after the keyboard was found changed:
-// an Apply that sends every picture again. It is carried out only while
-// State.Changed is still set when Serve comes to it, and dropped otherwise:
-// a second request for the same notice must not apply everything twice.
-// kb7screen apply --full is the way to send every picture without a notice.
 func (s *Supervisor) PutProfilesBack() { s.push(opPutProfilesBack) }
 
-// KeepAsIs asks Serve to stop the loop and go to rest without writing to the
-// keyboard: what it holds now stays, and becomes the defaults when there is
-// none yet. When that fails nothing changes and the loop starts again.
-//
-// It answers the notice of a changed keyboard, and empties the ledger: it is
-// carried out only while State.Changed is set and Commander is not at rest
-// when Serve comes to it, and dropped otherwise.
 func (s *Supervisor) KeepAsIs() { s.push(opKeepAsIs) }
 
-// SaveDefaultsAgain asks Serve to stop the loop and save the keyboard as it
-// is now as the defaults. Afterward Commander is at rest or running as it
-// was before.
 func (s *Supervisor) SaveDefaultsAgain() { s.push(opSaveAgain) }
 
-// FactoryReset asks Serve to stop the loop and send the keyboard's own
-// factory reset, which erases everything stored on it. It is for the
-// user's explicit request only: nothing in Commander asks for it by
-// itself. When it worked Commander goes to rest, with RestKind
-// defaults.RestFactory, Changed ends and the note is FactoryResetNote; the
-// rest ends by PutProfilesBack, as any other. When it failed before the
-// reset was sent nothing changes: Err says why, and the loop starts again
-// unless Commander was at rest. When it failed after the reset was sent,
-// what the keyboard holds is not known: State.Changed is set with ChangedBy
-// unfinished, and Err says that the reset was sent.
 func (s *Supervisor) FactoryReset() { s.push(opFactoryReset) }
 
-// Stop asks Serve to stop the loop and return.
 func (s *Supervisor) Stop() { s.push(opStop) }
 
-// SwitchOff asks Serve to stop using the keyboard while Commander keeps
-// running: the loop is stopped as a reload stops it, the profile it would
-// resume and the comparison with the layout are forgotten, and the state
-// becomes Off. From then on no loop is started and no work for the keyboard
-// is carried out, so nothing opens it, until SwitchOn. It waits its turn
-// behind an Apply or work for the defaults that runs, which is never cut
-// short. Rest and Changed stay as they are, in the state and in the folder.
-//
-// The channel returned is closed once Serve has carried the request out, and
-// also when Serve has ended, or ends, without doing so.
 func (s *Supervisor) SwitchOff() <-chan struct{} { return s.pushWait(opSwitchOff) }
 
-// SwitchOn asks Serve to use the keyboard again after SwitchOff, or after a
-// start with Options.Off: a reload, with nothing kept from before. While the
-// KB7 is not off it does nothing. The channel returned is as that of
-// SwitchOff.
 func (s *Supervisor) SwitchOn() <-chan struct{} { return s.pushWait(opSwitchOn) }
 
 func (s *Supervisor) push(o op) {
@@ -904,8 +544,6 @@ func (s *Supervisor) push(o op) {
 	s.wakeUp()
 }
 
-// pushWait queues o and returns a channel that is closed once Serve is done
-// with it; it is closed already when nothing serves any more.
 func (s *Supervisor) pushWait(o op) <-chan struct{} {
 	done := make(chan struct{})
 	s.qmu.Lock()
@@ -927,8 +565,6 @@ func (s *Supervisor) wakeUp() {
 	}
 }
 
-// endQueue lets go of everyone who waits for a queued request: nothing
-// carries one out any more.
 func (s *Supervisor) endQueue() {
 	s.qmu.Lock()
 	defer s.qmu.Unlock()
@@ -941,7 +577,6 @@ func (s *Supervisor) endQueue() {
 	s.queue = nil
 }
 
-// stopNext reports whether the next queued request is a stop.
 func (s *Supervisor) stopNext() bool {
 	s.qmu.Lock()
 	defer s.qmu.Unlock()
@@ -959,7 +594,6 @@ func (s *Supervisor) pop() (queued, bool) {
 	return q, true
 }
 
-// update changes the state with fn and reports it when fn returns true.
 func (s *Supervisor) update(fn func(*State) bool) {
 	s.smu.Lock()
 	defer s.smu.Unlock()
@@ -972,15 +606,10 @@ func (s *Supervisor) update(fn func(*State) bool) {
 	}
 	s.state.Note = ""
 	if s.state.Phase != Applying {
-		// The outcome of work for the defaults is reported once, as Note is.
 		s.state.Defaults = false
 	}
 }
 
-// set replaces the state and reports it. Rest and Changed, with how the rest
-// began and why the keyboard changed, and the owed save with why it failed,
-// are not part of what is replaced: they stay as they are, so that every
-// state reported carries them.
 func (s *Supervisor) set(st State) {
 	s.update(func(p *State) bool {
 		st.Rest, st.RestKind = p.Rest, p.RestKind
@@ -991,11 +620,6 @@ func (s *Supervisor) set(st State) {
 	})
 }
 
-// markChanged sets State.Changed with reason, or ends it when reason is
-// empty, and writes that through to the changed marker in the folder, so
-// that the notice is up again after a restart. It must be called from the
-// function given to update. A marker that cannot be written is logged: the
-// state is then right until Commander restarts.
 func (s *Supervisor) markChanged(st *State, reason string) {
 	if st.Changed == (reason != "") && st.ChangedBy == reason {
 		return
@@ -1006,11 +630,6 @@ func (s *Supervisor) markChanged(st *State, reason string) {
 	}
 }
 
-// markOwed sets State.Owed, or ends it with why, and writes that through to
-// the owed marker in the folder, so that the save is still owed after a
-// restart. It must be called from the function given to update. Ending it
-// also forgets why the save failed. A marker that cannot be written is
-// logged: the state is then right until Commander restarts.
 func (s *Supervisor) markOwed(st *State, owed bool, why string) {
 	if st.Owed == owed {
 		return
@@ -1027,38 +646,23 @@ func (s *Supervisor) markOwed(st *State, owed bool, why string) {
 	}
 }
 
-// noAnswer reports whether err says that the keyboard did not answer: it
-// timed out or was disconnected. A keyboard that was not found, or more than
-// one, is notConnected.
 func noAnswer(err error) bool {
 	return errors.Is(err, device.ErrTimeout) || errors.Is(err, device.ErrDisconnected)
 }
 
-// notConnected reports whether err says that no KB7 is connected, or more
-// than one.
 func notConnected(err error) bool {
 	return errors.Is(err, device.ErrNotFound)
 }
 
-// notRespondingFor says that the KB7, named as n, does not answer: "The KB7
-// isn't responding.", "My board isn't responding.".
 func notRespondingFor(n module.DeviceName) string {
 	return module.NotResponding(n)
 }
 
-// deviceReason is why an action on the KB7, named as n, failed, in plain
-// words, for the device's errors: more than one connected, not connected, or
-// not responding (timed out or disconnected). ok is false for every other
-// error, which keeps its own text, and for an upload left open, also when
-// its cause was one of these: that error says what happened to the
-// keyboard. The device package knows no names, so the sentences are made
-// here; the raw error is for the log.
 func deviceReason(n module.DeviceName, err error) (reason string, ok bool) {
 	switch {
 	case leftOpen(err):
 		return "", false
 	case errors.Is(err, device.ErrMultiple):
-		// "KB7" is the kind of device here, also when the user named it.
 		return "More than one " + productName.Bare() + " is connected. Unplug all but one.", true
 	case errors.Is(err, device.ErrNotFound):
 		return n.AtStart() + " isn't connected.", true
@@ -1068,10 +672,6 @@ func deviceReason(n module.DeviceName, err error) (reason string, ok bool) {
 	return "", false
 }
 
-// reasonFor is why an action on the KB7, named as n, failed, for the user,
-// after a lead: deviceReason's sentence for the device's errors, whose raw
-// error it logs once, else the error on one line (oneLine). A KB7 that the
-// notice is about has the notice's reason.
 func (s *Supervisor) reasonFor(n module.DeviceName, err error) string {
 	if reason := module.RefusalReason(n, s.judge.Of(err)); reason != "" {
 		s.logf("the KB7's error: %s", oneLine(err))
@@ -1084,22 +684,12 @@ func (s *Supervisor) reasonFor(n module.DeviceName, err error) string {
 	return oneLine(err)
 }
 
-// retryGaps are the least times between the start of the last Apply and an
-// automatic try of an owed save: none for the first try after a save failed,
-// then 1, 5 and 15 minutes, and 15 minutes from then on.
 var retryGaps = []time.Duration{0, time.Minute, 5 * time.Minute, 15 * time.Minute}
 
-// retryGap is the gap before automatic try n+1, n tries having been made.
 func retryGap(n int) time.Duration {
 	return retryGaps[min(n, len(retryGaps)-1)]
 }
 
-// retryOwed asks for an Apply of an owed save when it is due: the save is
-// owed, the loop runs and its last status says the keyboard is in use (it
-// answers), no Apply or work for the defaults runs or waits, Commander uses
-// the keyboard, and retryGap has passed since the last Apply began. It is
-// called by Serve's goroutine after everything Serve waits for, and the loop
-// wakes Serve when it reports the keyboard in use while a save is owed.
 func (s *Supervisor) retryOwed() {
 	if s.off || s.applyDone != nil || s.cur == nil {
 		return
@@ -1118,7 +708,7 @@ func (s *Supervisor) retryOwed() {
 	busy := len(s.queue) > 0
 	s.qmu.Unlock()
 	if busy {
-		return // what waits goes first; the try comes after, if still owed
+		return
 	}
 	if s.retries == 0 {
 		s.logf("the KB7 answers again: writing the save it does not have yet")
@@ -1126,47 +716,28 @@ func (s *Supervisor) retryOwed() {
 		s.logf("the KB7 answers and the last try began at least %d min ago: writing the save it does not have yet", int(gap.Minutes()))
 	}
 	s.retries++
-	// Also when the try is dropped, or ends before the Apply begins (the
-	// configuration does not load): the next one waits its gap all the same.
 	s.triedAt = s.now()
 	s.push(opRetry)
 }
 
-// State returns the state as last reported to Options.OnState, its Note
-// included; before Serve that is Starting.
 func (s *Supervisor) State() State {
 	s.smu.Lock()
 	defer s.smu.Unlock()
 	return s.reported
 }
 
-// resting reports whether Commander is at rest for this keyboard.
 func (s *Supervisor) resting() bool {
 	s.smu.Lock()
 	defer s.smu.Unlock()
 	return s.state.Rest
 }
 
-// changed reports whether the keyboard was found not to hold Commander's
-// layout and the user has not chosen yet.
 func (s *Supervisor) changed() bool {
 	s.smu.Lock()
 	defer s.smu.Unlock()
 	return s.state.Changed
 }
 
-// takeCheck reports whether the loop about to start must compare the
-// keyboard with the layout at its first connect: true until a comparison
-// has been reported in this process. So the first connect after Commander
-// starts is compared also when the loop was restarted before the keyboard
-// was ever connected.
-//
-// It is false while the ledger of the folder holds no position: Commander
-// never applied anything from it, so there is no layout of Commander's on
-// the keyboard that could have been lost, and a notice about it would be
-// wrong. The ledger is looked at for every loop, so the comparison comes
-// once the first apply has been done. A ledger that cannot be loaded says
-// nothing about the keyboard, which is compared then.
 func (s *Supervisor) takeCheck() bool {
 	if s.compared.Load() {
 		return false
@@ -1179,8 +750,6 @@ func (s *Supervisor) takeCheck() bool {
 	return n > 0
 }
 
-// ledgerPositions is the real Options.Positions: the number of positions in
-// the ledger of the configuration folder dir.
 func ledgerPositions(dir string) (int, error) {
 	l, _, err := access.LoadLedger(dir)
 	if err != nil {
@@ -1189,14 +758,6 @@ func ledgerPositions(dir string) (int, error) {
 	return l.Positions(), nil
 }
 
-// checked takes the outcome of a comparison by the loop, at the first connect
-// or after Swarm II has closed. A keyboard that no longer holds the layout
-// sets State.Changed, with ChangedBy found, which stays through reloads and
-// restarts of the loop and of Commander until the user has chosen: an
-// apply that works, restoring the defaults, or keeping the keyboard as it
-// is. Nothing is written here or because of it. A comparison that found no
-// difference changes nothing: it does not end a notice that is up. It is
-// called from the loop's goroutine.
 func (s *Supervisor) checked(changed bool) {
 	s.compared.Store(true)
 	if !changed {
@@ -1212,10 +773,6 @@ func (s *Supervisor) checked(changed bool) {
 	})
 }
 
-// status takes a status report of the loop. A report that says more than
-// that the loop looks for the keyboard ends State.Reloading. A report of the
-// keyboard in use while a save is owed wakes Serve, which may try it again
-// (retryOwed).
 func (s *Supervisor) status(rs run.Status) {
 	s.update(func(st *State) bool {
 		s.lastRun = rs
@@ -1237,8 +794,6 @@ func (s *Supervisor) status(rs run.Status) {
 	})
 }
 
-// reloadOver ends State.Reloading once it has lasted reloadLimit: the
-// keyboard did not come back after the reload.
 func (s *Supervisor) reloadOver() {
 	if s.now().Sub(s.reloadAt) < reloadLimit {
 		return
@@ -1253,29 +808,11 @@ func (s *Supervisor) reloadOver() {
 	})
 }
 
-// loadConfig loads the configuration folder and keeps its mark as this load
-// found it, so that reloadWhenFixed waits for the next change.
 func (s *Supervisor) loadConfig() (*layout.Config, error) {
 	s.loadMark = s.markOf(s.dir)
 	return s.load(s.dir)
 }
 
-// reloadWhenFixed reloads the configuration by itself, through the same
-// request as the tray's Reload configuration, once the folder that could not
-// be loaded was changed and loads again. It is called by Serve's goroutine at
-// every poll and does something only while all of this holds:
-//
-//   - the state is Failed because the configuration could not be loaded (not
-//     because the loop ended with an error), so no loop runs, and Commander
-//     is neither switched off nor at rest;
-//   - no Apply or work for the defaults runs and no request waits;
-//   - the folder changed since it was last loaded, and has not changed again
-//     for settleTime since;
-//   - the folder now loads.
-//
-// A folder that still does not load is not reloaded, and is not looked at
-// again until it changes once more: nothing loops and the user is not told
-// the same failure twice. A Commander that runs is never reloaded here.
 func (s *Supervisor) reloadWhenFixed() {
 	if !s.loadFailed || s.off || s.cur != nil || s.applyDone != nil {
 		s.seen = ""
@@ -1289,11 +826,11 @@ func (s *Supervisor) reloadWhenFixed() {
 	busy := len(s.queue) > 0
 	s.qmu.Unlock()
 	if busy {
-		return // what waits goes first
+		return
 	}
 	m := s.markOf(s.dir)
 	if m == s.loadMark {
-		s.seen = "" // nothing changed since the last load
+		s.seen = ""
 		return
 	}
 	if m != s.seen {
@@ -1305,7 +842,7 @@ func (s *Supervisor) reloadWhenFixed() {
 	}
 	s.seen = ""
 	if _, err := s.loadConfig(); err != nil {
-		return // still broken: the state already says why
+		return
 	}
 	s.logf("the configuration folder changed and loads again: reloading the configuration")
 	s.push(opReload)
@@ -1314,16 +851,8 @@ func (s *Supervisor) reloadWhenFixed() {
 	}
 }
 
-// progressGap is the least time between two states that differ only in how
-// far a stage of the work on the keyboard is: about ten a second.
 const progressGap = 100 * time.Millisecond
 
-// progress takes a progress report of an Apply or of work for the defaults
-// and makes it a state. It is called from the goroutine that does the work,
-// between two keyboard calls, and returns as soon as OnState has. A report
-// within progressGap of the last one is dropped unless the stage changed;
-// the next one that gets through carries the count on. Outside Applying it
-// changes nothing.
 func (s *Supervisor) progress(p apply.Progress) {
 	s.update(func(st *State) bool {
 		if st.Phase != Applying || st.Progress == p {
@@ -1339,15 +868,6 @@ func (s *Supervisor) progress(p apply.Progress) {
 	})
 }
 
-// Serve loads the configuration, starts the loop and carries out the
-// requests until ctx ends, Stop is called or a stop request file arrives.
-// A running Apply, and work for the defaults, is waited for in every case;
-// once ctx ends, an Apply stops after the current picture and the defaults
-// after the current profile. Serve then stops the loop, reports Stopped,
-// gives the locks back and returns nil, or the error of giving them back.
-// The loop is
-// stopped and the locks given back also when Serve panics. It may be called
-// once, and not after Close.
 func (s *Supervisor) Serve(ctx context.Context) (err error) {
 	if !s.served.CompareAndSwap(false, true) {
 		return errors.New("supervisor: Serve called twice or after Close")
@@ -1368,8 +888,6 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 	kind, err := defaults.RestKind(s.dir)
 	rest := kind != ""
 	if err != nil {
-		// At rest then: the marker may say that the user wants the
-		// keyboard left alone, and nothing may be written without asking.
 		rest, kind = true, ""
 		s.restWhy = oneLine(err)
 		s.logf("%s", restErrFor(productName, s.restWhy))
@@ -1378,7 +896,6 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 	}
 	reason, err := defaults.Changed(s.dir)
 	if err != nil {
-		// A marker that is there says the keyboard changed, whatever it holds.
 		s.logf("the changed marker could not be read, so the keyboard counts as changed: %v", err)
 		reason = defaults.ChangedFound
 	}
@@ -1387,13 +904,10 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 	}
 	owed, err := defaults.Owed(s.dir)
 	if err != nil {
-		// A marker that is there says a save is owed; trying it again only
-		// writes what is saved in the folder.
 		s.logf("the owed marker could not be read, so a save counts as owed: %v", err)
 		owed = true
 	}
 	if owed && kind != "" {
-		// Commander stopped using the keyboard after the save failed.
 		s.logf("the KB7 no longer waits for a save: Commander is not using the KB7")
 		if err := defaults.SetOwed(s.dir, false); err != nil {
 			s.logf("the owed marker could not be removed: %v", err)
@@ -1409,7 +923,6 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 		return false
 	})
 	if s.off {
-		// Nothing is loaded and no loop starts: the KB7 is switched off.
 		s.logf("the KB7 is switched off: Commander does not look for it")
 		s.set(State{Phase: Off, Run: noStatus})
 	} else {
@@ -1425,7 +938,7 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 		}
 		ctxDone := ctx.Done()
 		if s.applyDone != nil {
-			ctxDone = nil // the Apply sees ctx itself; wait for it
+			ctxDone = nil
 		}
 		select {
 		case <-ctxDone:
@@ -1448,9 +961,6 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 	return nil
 }
 
-// runQueue carries out the queued requests until the queue is empty or an
-// Apply or work for the defaults has begun. It returns true when Serve must
-// stop: ctx has ended (and no Apply runs) or a stop was requested.
 func (s *Supervisor) runQueue(ctx context.Context) bool {
 	for s.applyDone == nil {
 		if ctx.Err() != nil {
@@ -1479,8 +989,6 @@ func (s *Supervisor) runQueue(ctx context.Context) bool {
 	return false
 }
 
-// carryOut carries out request o, which is not a stop. An Apply and work
-// for the defaults have only begun when it returns.
 func (s *Supervisor) carryOut(ctx context.Context, o op) {
 	switch o {
 	case opSwitchOff:
@@ -1506,11 +1014,6 @@ func (s *Supervisor) carryOut(ctx context.Context, o op) {
 	}
 }
 
-// switchOff stops the loop and forgets what Commander knew of the keyboard:
-// the profile the next loop would resume, and that the keyboard was compared
-// with the layout. While off the keyboard may be used by hand or by other
-// software, so after switching on the first connect is compared again and no
-// profile is taken to be the active one.
 func (s *Supervisor) switchOff() {
 	if s.off {
 		return
@@ -1525,8 +1028,6 @@ func (s *Supervisor) switchOff() {
 	s.set(State{Phase: Off, Run: noStatus})
 }
 
-// switchOn ends Off with a reload: the configuration is loaded and the loop
-// started, or the state becomes Resting or Failed, as at the start of Serve.
 func (s *Supervisor) switchOn(ctx context.Context) {
 	if !s.off {
 		return
@@ -1540,18 +1041,6 @@ func (s *Supervisor) switchOn(ctx context.Context) {
 	s.reload(ctx)
 }
 
-// overtaken says why request o is not carried out, "" when it is. It looks
-// at the state as it is now that Serve has come to the request, which may be
-// long after it was asked: an Apply or work for the defaults may have run in
-// between. The two requests that answer the notice of a changed keyboard are
-// dropped once that notice is gone, so that asking twice does not empty the
-// ledger of a keyboard that holds the layout, or apply everything twice.
-// At rest PutProfilesBack is what ends the rest and is always carried out.
-//
-// While the KB7 is switched off nothing is carried out. That is looked at
-// first, and here for every request that would open the keyboard, so that no
-// request has a way around it: PutProfilesBack would otherwise end the rest
-// before it applies.
 func (s *Supervisor) overtaken(o op) string {
 	if s.off {
 		return o.String() + ": not carried out, the KB7 is switched off"
@@ -1570,8 +1059,6 @@ func (s *Supervisor) overtaken(o op) string {
 			return "restore Commander settings: no longer asked for, the KB7 has your Commander settings"
 		}
 	case opRetry:
-		// Asked by Commander itself, for an owed save: not at rest, and not
-		// once a save in between has worked.
 		switch {
 		case st.Rest:
 			return "save to the KB7 again: not carried out, Commander is not using the KB7"
@@ -1582,7 +1069,6 @@ func (s *Supervisor) overtaken(o op) string {
 	return ""
 }
 
-// takeRequest queues the request in the request file, if there is one.
 func (s *Supervisor) takeRequest() {
 	w, ok, err := request.Take(s.dir)
 	if err != nil {
@@ -1601,10 +1087,6 @@ func (s *Supervisor) takeRequest() {
 	}
 }
 
-// reload loads the configuration and, when that works, restarts the loop
-// with it. When it fails, a running loop keeps running; otherwise the state
-// becomes Failed. At rest there is no loop to restart: the configuration is
-// only loaded, and a failure is reported while the rest goes on.
 func (s *Supervisor) reload(ctx context.Context) {
 	cfg, err := s.loadConfig()
 	if err != nil {
@@ -1629,8 +1111,6 @@ func (s *Supervisor) reload(ctx context.Context) {
 	if s.cur != nil {
 		s.logf("reloading the configuration")
 	}
-	// The keyboard is away while the new loop opens it: so when it was in
-	// use, or still away because of a reload before this one.
 	away := s.current().Reloading
 	s.stopLoop()
 	away = away || s.resume != nil
@@ -1640,14 +1120,9 @@ func (s *Supervisor) reload(ctx context.Context) {
 	s.start(ctx, cfg, "", false, "", false, away)
 }
 
-// start starts the loop with cfg and reports Running with errMsg and note.
-// At rest it starts no loop, so that nothing opens the keyboard, and reports
-// Resting instead. forDefaults says that errMsg and note are the outcome of
-// work for the defaults. reloading is State.Reloading of the Running state.
 func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg string, unplug bool, note string, forDefaults, reloading bool) {
 	s.loadFailed = false
 	if s.off {
-		// Switched off: no loop, whatever asked for one.
 		s.resume = nil
 		s.set(State{Phase: Off, Run: noStatus})
 		return
@@ -1660,8 +1135,6 @@ func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg strin
 		s.set(State{Phase: Resting, Run: noStatus, Err: errMsg, ErrUnplug: unplug, Note: note, Defaults: forDefaults})
 		return
 	}
-	// Running is reported first, so the loop's status reports are taken,
-	// and so a panic in OnState leaves no loop behind.
 	s.set(State{Phase: Running, Run: noStatus, Err: errMsg, ErrUnplug: unplug, Note: note, Defaults: forDefaults, Reloading: reloading})
 	s.update(func(*State) bool { s.lastRun = noStatus; return false })
 	resume := s.resume
@@ -1675,13 +1148,6 @@ func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg strin
 	go func() { defer panics.Log(); cur.done <- s.loop(lctx, cfg, resume, s.status) }()
 }
 
-// stopLoop stops the loop, if one runs, and waits for it to end. When the
-// loop's last status showed the keyboard in use on a profile, the next loop
-// resumes that profile, taken to be active (stopping a loop closes the
-// keyboard without changing its profile) unless the keyboard did not
-// confirm the switch to it. Otherwise (the keyboard was not
-// connected, did not answer or was left to Swarm II) there is nothing to
-// resume.
 func (s *Supervisor) stopLoop() {
 	if s.cur == nil {
 		return
@@ -1701,8 +1167,6 @@ func (s *Supervisor) stopLoop() {
 	})
 }
 
-// profileName is profile p for the log: "profile 1 (SC)", or "profile 1"
-// without a name.
 func profileName(p byte, name string) string {
 	if name != "" {
 		return fmt.Sprintf("profile %d (%s)", p, name)
@@ -1710,14 +1174,12 @@ func profileName(p byte, name string) string {
 	return fmt.Sprintf("profile %d", p)
 }
 
-// loopEnded takes the result of a loop that ended without being stopped.
 func (s *Supervisor) loopEnded(ctx context.Context, err error) {
 	s.cur.cancel()
 	s.cur = nil
-	s.loadFailed = false // Failed because of the loop, not the folder
-	s.resume = nil       // in doubt: the loop did not end by a stop
+	s.loadFailed = false
+	s.resume = nil
 	if ctx.Err() != nil {
-		// Serve is stopping.
 		if err != nil {
 			s.logf("the loop ended with an error: %v", err)
 		}
@@ -1731,17 +1193,6 @@ func (s *Supervisor) loopEnded(ctx context.Context, err error) {
 	s.set(State{Phase: Failed, Run: noStatus, Err: msg, ErrUnplug: err != nil && leftOpen(err)})
 }
 
-// startApply loads the configuration, stops the loop and starts applying
-// the buttons on a goroutine of its own. When the configuration cannot be
-// loaded nothing is stopped. At rest nothing is applied and nothing is
-// opened: the configuration is loaded, so that a mistake in it is still
-// reported, and the state says that it goes on the keyboard later.
-//
-// o is opApply, opRetry or opPutProfilesBack. PutProfilesBack ends the rest first,
-// once the configuration has loaded, and sends every picture again. An Apply
-// does so too while the keyboard was found changed: the ledger's record of
-// the picture slots cannot be trusted then. That is decided once the loop
-// has stopped, so that a comparison it reports while stopping still counts.
 func (s *Supervisor) startApply(ctx context.Context, o op) {
 	cfg, err := s.loadConfig()
 	if err != nil {
@@ -1769,15 +1220,11 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 	s.stopLoop()
 	s.triedAt = s.now()
 	if o != opRetry {
-		// Asked for by the user: the automatic tries start from the first
-		// again.
 		s.retries = 0
 	}
 	full := o == opPutProfilesBack || s.changed()
 	s.applyFrom, s.applyOn, s.applyNames = apply.NoProfile, apply.NoProfile, nil
 	if s.resume != nil {
-		// Apply may switch profiles: the profile is chosen again, and where
-		// the keyboard is afterward is what the Apply says (applyEnded).
 		if s.resume.Active {
 			s.applyFrom = int(s.resume.Profile)
 		}
@@ -1793,25 +1240,11 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 	s.applyDone = ch
 	go func() {
 		defer panics.Log()
-		// The Apply tells how far it is through its context.
 		summary, err := s.apply(apply.WithProgress(ctx, s.progress), cfg, full)
 		ch <- applyResult{op: o, cfg: cfg, summary: summary, err: err}
 	}()
 }
 
-// applyEnded reports the outcome of an Apply and starts the loop again,
-// unless Serve is stopping: its ctx has ended or the next request is a stop.
-// An apply that worked put Commander's layout on the keyboard, which ends
-// Changed. A PutProfilesBack that failed sets it, as unfinished: the rest has
-// ended, or the layout was being put back, and the keyboard does not hold
-// the layout. That is so also when the apply was refused before anything was
-// sent, unlike restoring the defaults (defaultsEnded): the keyboard then
-// still holds the defaults, and the error in the state says why nothing was
-// put back.
-//
-// An Apply that worked also ends State.Owed. A save (opApply or opRetry)
-// that failed sets it, with why it failed: the configuration loaded, so the
-// keyboard did not take it, and Commander tries again once it answers.
 func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 	s.applyDone = nil
 	if s.resume != nil && s.applyOn >= 0 {
@@ -1819,7 +1252,7 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 	}
 	for _, n := range s.applyNames {
 		if s.resume != nil && n.Profile == s.resume.Profile {
-			s.resumeName = n.Name // the name read before the Apply is gone
+			s.resumeName = n.Name
 		}
 	}
 	errMsg, unplug, unsupported, why := "", false, false, ""
@@ -1840,7 +1273,6 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 		s.retries = 0
 	}
 	s.update(func(st *State) bool {
-		// The work is over, also when no new state follows but Stopped.
 		st.Progress = apply.Progress{}
 		switch {
 		case r.err == nil:
@@ -1849,8 +1281,6 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 		case r.op == opPutProfilesBack:
 			s.markChanged(st, defaults.ChangedUnfinished)
 		default:
-			// A save that did not reach the keyboard: what is saved in the
-			// folder is written again once the keyboard answers.
 			s.markOwed(st, true, "")
 			st.SaveErr, st.NoAnswer, st.NotConnected, st.Unsupported = why, noAnswer(r.err), notConnected(r.err), unsupported
 			if r.op == opApply {
@@ -1860,16 +1290,12 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 		return false
 	})
 	if ctx.Err() != nil || s.stopNext() {
-		// Serve is stopping: the outcome goes with the Stopped state.
 		s.update(func(st *State) bool {
 			st.Err, st.ErrUnplug, st.Note = errMsg, unplug, r.summary
 			return false
 		})
 		return
 	}
-	// The keyboard is away while the new loop opens it, as after a reload:
-	// when it was in use before the Apply, the state says so until the loop
-	// reports it back.
 	away := s.resume != nil
 	if away {
 		s.reloadAt = s.now()
@@ -1877,7 +1303,6 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 	s.start(ctx, r.cfg, errMsg, unplug, r.summary, false, away)
 }
 
-// jobOf returns the work for the defaults that request o asks for.
 func jobOf(o op) (DefaultsJob, bool) {
 	switch o {
 	case opRestoreDefaults:
@@ -1892,9 +1317,6 @@ func jobOf(o op) (DefaultsJob, bool) {
 	return 0, false
 }
 
-// startDefaults stops the loop and starts work for the defaults on a
-// goroutine of its own, as startApply does for an Apply. It needs no
-// configuration: the defaults are the keyboard's, not the layout's.
 func (s *Supervisor) startDefaults(ctx context.Context, o op) {
 	job, _ := jobOf(o)
 	var cfg *layout.Config
@@ -1902,21 +1324,14 @@ func (s *Supervisor) startDefaults(ctx context.Context, o op) {
 		cfg = s.cur.cfg
 	}
 	s.stopLoop()
-	// The state is taken once the loop has stopped: a comparison it reports
-	// while stopping still counts for the doubt below.
 	prev := s.current()
 	s.applyFrom, s.applyOn = apply.NoProfile, apply.NoProfile
 	if (job == WriteBack || job == Reset) && s.resume != nil {
-		// Writing the defaults switches through every profile, as an
-		// Apply may, and where the keyboard is after a factory reset is not
-		// known; reading it switches nothing.
 		if s.resume.Active {
 			s.applyFrom = int(s.resume.Profile)
 		}
 		s.resume.Active = false
 	}
-	// What the keyboard holds is in doubt once it was found changed, and
-	// always when it is kept as something else left it.
 	doubt := job == Keep || (job == WriteBack && prev.Changed)
 	s.logf("%s", job)
 	s.set(State{Phase: Applying, Run: noStatus, Defaults: true})
@@ -1929,30 +1344,12 @@ func (s *Supervisor) startDefaults(ctx context.Context, o op) {
 	}()
 }
 
-// current returns the state as it is, reported or not.
 func (s *Supervisor) current() State {
 	s.smu.Lock()
 	defer s.smu.Unlock()
 	return s.state
 }
 
-// defaultsEnded reports the outcome of work for the defaults. Restoring the
-// defaults, keeping the keyboard as it is and a factory reset end in the
-// rest when they worked: the marker is written, also when Serve is stopping,
-// and no loop is started. Otherwise things go on as they were: the loop that
-// was stopped starts again, or the state is Resting or Failed as before.
-//
-// A factory reset that failed after the reset was sent sets Changed, as
-// unfinished: what the keyboard holds is then not known. When it failed
-// before that, nothing was sent and nothing changes.
-//
-// Restoring the defaults that failed after a table was sent may have written
-// some profiles: Changed is set, as unfinished, so that the user is asked
-// what to do with the keyboard. When it failed before any write (Swarm II
-// runs, the keyboard was not found) the keyboard is as it was and no notice
-// is raised. Putting the profiles back that failed differs (applyEnded): it
-// sets Changed also when nothing was sent, because the rest has ended by
-// then and the keyboard still holds the defaults, not Commander's layout.
 func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 	s.applyDone = nil
 	job, _ := jobOf(r.op)
@@ -1967,8 +1364,6 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 		s.logf("default settings: %s", r.summary)
 	}
 	errMsg, unplug := "", false
-	// How the rest begins: with the defaults restored, with the keyboard
-	// kept as it is, or with a factory reset.
 	kind := defaults.RestDefaults
 	switch job {
 	case Keep:
@@ -1985,7 +1380,6 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 			Reset:     "Could not factory reset " + n.InSentence(),
 		}[job]
 		if job == Reset && r.began {
-			// The reason is for the log only.
 			s.logf("The factory reset was sent, but the KB7 did not answer afterward: %s", oneLine(r.err))
 			errMsg, unplug = "The factory reset was sent, but "+n.InSentence()+" isn't responding.", false
 		} else {
@@ -2017,7 +1411,6 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 		return false
 	})
 	if ctx.Err() != nil || s.stopNext() {
-		// Serve is stopping: the outcome goes with the Stopped state.
 		s.update(func(st *State) bool {
 			st.Err, st.ErrUnplug, st.Note, st.Defaults = errMsg, unplug, r.summary, true
 			return false
@@ -2025,20 +1418,15 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 		return
 	}
 	if r.cfg != nil || s.resting() {
-		// At rest start starts no loop and reports Resting.
 		s.start(ctx, r.cfg, errMsg, unplug, r.summary, true, false)
 		return
 	}
-	// No loop ran before and none can be started: the failure that was
-	// there stays, unless this work has one of its own.
 	if errMsg == "" {
 		errMsg, unplug = r.prev.Err, r.prev.ErrUnplug
 	}
 	s.set(State{Phase: r.prev.Phase, Run: noStatus, Err: errMsg, ErrUnplug: unplug, Note: r.summary, Defaults: true})
 }
 
-// restErr is State.Err while the rest marker could not be read, with the
-// KB7 named as the user named it now; "" when it could be read.
 func (s *Supervisor) restErr() string {
 	if s.restWhy == "" {
 		return ""
@@ -2046,33 +1434,22 @@ func (s *Supervisor) restErr() string {
 	return restErrFor(s.name(), s.restWhy)
 }
 
-// restErrFor says that the rest marker could not be read, for why, with
-// the KB7 named as n.
 func restErrFor(n module.DeviceName, why string) string {
 	return "Commander can't tell whether it may use " + n.InSentence() + ": " + why + "; it does not use " + n.InSentence()
 }
 
-// leftOpen reports whether err says a picture upload left the keyboard in
-// upload mode, so that the user must unplug it and plug it back in.
 func leftOpen(err error) bool {
 	return errors.Is(err, keyboard.ErrUploadLeftOpen)
 }
 
-// asSentences joins a lead and the reason it failed as two sentences, as
-// sentence.Join does.
 func asSentences(lead, reason string) string {
 	return sentence.Join(lead, reason)
 }
 
-// oneLine returns err's text on one line, for the user: the profiles that
-// apply names in it are counted from 1 to 5 (apply.ForUser).
 func oneLine(err error) string {
 	return strings.Join(strings.Fields(strings.ReplaceAll(apply.ForUser(err), "\n", "; ")), " ")
 }
 
-// runLoop returns the real loop: run.Run with the keyboard, the given
-// executor, the plugins' signals, the game profile switched to by hand, and
-// lighting and key input when the configuration has [light].
 func (s *Supervisor) runLoop(exec *action.Executor, signals func() map[string]bool, sw *gameswitch.Switch) func(context.Context, *layout.Config, *run.Resume, func(run.Status)) error {
 	return func(ctx context.Context, cfg *layout.Config, resume *run.Resume, status func(run.Status)) error {
 		deps := run.Deps{
@@ -2083,15 +1460,14 @@ func (s *Supervisor) runLoop(exec *action.Executor, signals func() map[string]bo
 				}
 				return kb, nil
 			},
-			Running: procs.Running,
-			Exec:    exec,
-			Logf:    s.logf,
-			Status:  status,
-			Resume:  resume,
-			Audio:   s.audio,
-			Trace:   s.trace,
-			Judge:   s.judge,
-			// Asked also without lighting: the mixer page waits for it too.
+			Running:  procs.Running,
+			Exec:     exec,
+			Logf:     s.logf,
+			Status:   status,
+			Resume:   resume,
+			Audio:    s.audio,
+			Trace:    s.trace,
+			Judge:    s.judge,
 			LockHeld: keys.LockHeld,
 			Check:    s.takeCheck(),
 			Checked:  s.checked,
@@ -2120,11 +1496,8 @@ func (s *Supervisor) runLoop(exec *action.Executor, signals func() map[string]bo
 	}
 }
 
-// keyStopWait is the longest wait for the key reader to stop.
 const keyStopWait = 2 * time.Second
 
-// stopKeys ends the key reader and waits for its channel to close, so that
-// the next start can listen again: only one reader may run at a time.
 func stopKeys(end context.CancelFunc, ch <-chan keys.Event, logf func(string, ...any)) {
 	end()
 	timeout := time.After(keyStopWait)
@@ -2141,11 +1514,6 @@ func stopKeys(end context.CancelFunc, ch <-chan keys.Event, logf func(string, ..
 	}
 }
 
-// applyButtons is the real Apply: it refuses while Swarm II runs, takes the
-// defaults of a keyboard it never wrote to, applies the buttons of cfg with
-// the folder's ledger and saves the ledger, also when the apply failed. When
-// the defaults cannot be saved, nothing is written. With full every picture
-// is sent again.
 func (s *Supervisor) applyButtons(ctx context.Context, cfg *layout.Config, full bool) (string, error) {
 	if err := access.RefuseWhileSwarm("save to " + s.name().InSentence()); err != nil {
 		return "", err
@@ -2181,7 +1549,6 @@ func (s *Supervisor) applyButtons(ctx context.Context, cfg *layout.Config, full 
 	return summary(rep), err
 }
 
-// summary says in one line what an Apply did.
 func summary(rep apply.Report) string {
 	count := func(n int, one, many string) string {
 		if n == 1 {
@@ -2202,26 +1569,8 @@ func summary(rep apply.Report) string {
 	return strings.Join(parts, ", ") + "."
 }
 
-// errDefaultsStopped is reported when writing the defaults back was stopped
-// and the ledger was saved.
 var errDefaultsStopped = errors.New("stopped between two profiles; the ledger is saved")
 
-// defaultsWork is the real Defaults. It refuses while Swarm II runs, and
-// then, with the folder's ledger:
-//
-//   - WriteBack opens the keyboard and writes the defaults to it
-//     (apply.RestoreDefaults), saving the ledger also when that failed;
-//   - Keep releases what the ledger holds without writing to the keyboard,
-//     which it opens and reads only when there are no defaults yet
-//     (apply.KeepAsIs);
-//   - SaveAgain opens the keyboard and saves it as it is now as the
-//     defaults (apply.SaveDefaultsAgain);
-//   - Reset opens the keyboard and sends its factory reset, which empties
-//     and saves the ledger (apply.FactoryReset).
-//
-// It gives no summary with an error. began is that of the report of
-// apply.RestoreDefaults or apply.FactoryReset; Keep and SaveAgain write
-// nothing to the keyboard.
 func (s *Supervisor) defaultsWork(ctx context.Context, job DefaultsJob, doubt bool) (string, bool, error) {
 	n := s.name()
 	what := map[DefaultsJob]string{
@@ -2325,8 +1674,6 @@ func (s *Supervisor) defaultsWork(ctx context.Context, job DefaultsJob, doubt bo
 	return "", false, fmt.Errorf("unknown work for the defaults: %d", int(job))
 }
 
-// savedLine says that the defaults in dir were saved, with their kind, as in
-// "Default settings saved (factory settings)", with the KB7 named as n.
 func savedLine(dir string, n module.DeviceName) string {
 	if info, err := defaults.ReadInfo(dir); err == nil && info.Kind == defaults.KindFactory {
 		return access.DefaultsSavedFactory
@@ -2334,10 +1681,6 @@ func savedLine(dir string, n module.DeviceName) string {
 	return access.DefaultsSavedFoundOf(n.InSentence())
 }
 
-// defaultsSummary says in one line what restoring the defaults did, with the
-// KB7 named as n. A report without a profile, written or found holding its
-// defaults, is that of a keyboard Commander never wrote to: its defaults
-// were saved and nothing was written.
 func defaultsSummary(rep apply.Report, n module.DeviceName) string {
 	if len(rep.Written)+len(rep.Kept) == 0 {
 		return "Commander never changed " + n.InSentence() + ", so its current settings are saved as its default settings."
