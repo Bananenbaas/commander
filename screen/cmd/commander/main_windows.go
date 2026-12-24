@@ -49,6 +49,56 @@ func main() {
 	os.Exit(commander(os.Args[1:]))
 }
 
+type commanderRun struct {
+	args     []string
+	exe      string
+	exeErr   error
+	parsed   startArgs
+	parseErr error
+	logErr   error
+	logf     func(string, ...any)
+	dir      string
+
+	// The tray exists before Serve starts, and OnState is only called by
+	// Serve. Its calls never overlap, so prev needs no lock.
+	tr        *tray.Tray
+	prev      supervisor.State
+	refusal   refusalBalloon
+	crashOnce sync.Once
+	// svc is set before Serve starts, so OnState sees it.
+	svc *control.Service
+	// The plugins are made once the folder is known, and the device
+	// modules start then; the supervisor only calls them from Serve on.
+	plugins *plugin.Manager
+	reg     *module.Registry
+	// bat keeps the tooltip and the battery icon; made before Serve.
+	bat    *batteryTray
+	reader *battery.Reader
+	// The game profile switched to by hand, which the KB7's loop and the
+	// DisplayPad's share, led by the device the settings follow.
+	sw  *gameswitch.Switch
+	win *windowServer
+	// windowOpen says whether the window is open; set once its server
+	// exists.
+	windowOpen atomic.Pointer[func() bool]
+	sup        *supervisor.Supervisor
+	upd        *updater
+	record     startRecord
+
+	normal, failed, lamp []byte
+
+	served     chan struct{} // closed when Serve has returned
+	serveErr   error
+	sessionEnd atomic.Bool
+	ctx        context.Context
+	cancel     context.CancelFunc
+	// updCtx ends checks and downloads once the loop has stopped.
+	updCtx    context.Context
+	updCancel context.CancelFunc
+	// trayUp is closed once tr is set; a menu click could come before.
+	trayUp chan struct{}
+}
+
 // commander runs Commander and returns the exit code: 0 after a clean stop,
 // 1 when it could not start or not stop cleanly.
 func commander(args []string) int {
@@ -104,111 +154,94 @@ func commander(args []string) int {
 		logf("cannot put the WEBVIEW2_* environment variables back: %v", envErr)
 	}
 
+	c := &commanderRun{args: args, exe: exe, exeErr: exeErr, parsed: parsed, parseErr: parseErr, logErr: logErr, logf: logf}
 	switching := func() bool {
 		on, err := switchMarked(switchMark)
 		if err != nil {
-			logf("cannot tell whether another Commander is changing its configuration folder: %v", err)
+			c.logf("cannot tell whether another Commander is changing its configuration folder: %v", err)
 		}
 		return on
 	}
-	if !parsed.restarted && switching() {
-		logf("not started: %v", errSwitching)
+	if !c.parsed.restarted && switching() {
+		c.logf("not started: %v", errSwitching)
 		return 0
 	}
 
-	err := parseErr
-	dir, fromArg := parsed.dir, parsed.fromArg
+	err := c.parseErr
+	c.dir = c.parsed.dir
 	if errors.Is(err, errBadArgs) {
-		logf("unusable arguments: %q", args)
+		c.logf("unusable arguments: %q", c.args)
 		messageBox(tooManyArgsText, windows.MB_ICONINFORMATION)
 		return 1
 	}
 	if errors.Is(err, errNoFolder) {
-		logf("no usable configuration folder in the arguments %q or the settings", args)
+		c.logf("no usable configuration folder in the arguments %q or the settings", c.args)
 		messageBox(usageText, windows.MB_ICONINFORMATION)
 		return 1
 	}
 	if err != nil {
-		logf("cannot read the settings: %v", err)
+		c.logf("cannot read the settings: %v", err)
 		messageBox(errorBoxText("Commander can't read its settings.", err), windows.MB_ICONWARNING)
 		return 1
 	}
-	startLogSettings(logf)
+	startLogSettings(c.logf)
 
-	// The tray exists before Serve starts, and OnState is only called by
-	// Serve. Its calls never overlap, so prev needs no lock.
-	var tr *tray.Tray
-	var cancel context.CancelFunc
-	var crashOnce sync.Once
-	// svc is set before Serve starts, so OnState sees it.
-	var svc *control.Service
 	// crash ends Commander after a panic: it logs it with the stack, takes
 	// the tray icon away if it can and exits with 1. It is for panics on the
 	// goroutine that runs Serve, where the process cannot go on; OnState
 	// handles its own panics.
 	crash := func(v any) {
-		crashOnce.Do(func() {
-			logf("Commander failed: %v\n%s", v, debug.Stack())
-			if cancel != nil {
-				cancel()
+		c.crashOnce.Do(func() {
+			c.logf("Commander failed: %v\n%s", v, debug.Stack())
+			if c.cancel != nil {
+				c.cancel()
 			}
-			if tr != nil {
+			if c.tr != nil {
 				select {
-				case <-tr.Done():
+				case <-c.tr.Done():
 				case <-time.After(crashWait):
 				}
 			}
 			os.Exit(1)
 		})
 	}
-	prev := supervisor.State{Phase: supervisor.Starting, Run: run.Status{Profile: -1}}
-	var refusal refusalBalloon
-	// The plugins are made once the folder is known, and the device
-	// modules start then; the supervisor only calls them from Serve on.
-	var plugins *plugin.Manager
+	c.prev = supervisor.State{Phase: supervisor.Starting, Run: run.Status{Profile: -1}}
 	board, err := pcinfo.Board()
 	if err != nil {
-		logf("motherboard: not offered: %v", err)
+		c.logf("motherboard: not offered: %v", err)
 	}
-	reg, err := newRegistry(module.PC{Board: board}, logf)
+	c.reg, err = newRegistry(module.PC{Board: board}, c.logf)
 	if err != nil {
-		logf("not started: %v", err)
+		c.logf("not started: %v", err)
 		messageBox(errorBoxText("Commander can't start.", err), windows.MB_ICONWARNING)
 		return 1
 	}
-	// bat keeps the tooltip and the battery icon; made below, before Serve.
-	var bat *batteryTray
-	// The game profile switched to by hand, which the KB7's loop and the
-	// DisplayPad's share, led by the device the settings follow.
 	lead, err := appdata.LoadFollow()
 	if err != nil {
-		logf("Follow the profile of is None: %v", err)
+		c.logf("Follow the profile of is None: %v", err)
 		lead = gameswitch.LeadNone
 	}
-	sw := gameswitch.New(lead)
-	// windowOpen says whether the window is open; set once its server
-	// exists.
-	var windowOpen atomic.Pointer[func() bool]
+	c.sw = gameswitch.New(lead)
 	opts := supervisor.Options{
-		Logf:    logf,
+		Logf:    c.logf,
 		Version: version,
-		Plugin:  func(p, a string) error { return plugins.Action(p, a) },
-		Signals: func() map[string]bool { return plugins.Signals() },
-		Switch:  sw,
+		Plugin:  func(p, a string) error { return c.plugins.Action(p, a) },
+		Signals: func() map[string]bool { return c.plugins.Signals() },
+		Switch:  c.sw,
 		// With the KB7 switched off in Settings nothing is loaded for it
 		// and nothing opens it, from the start.
-		Off:    !kb7On(reg),
-		Naming: kb7Naming(reg),
+		Off:    !kb7On(c.reg),
+		Naming: kb7Naming(c.reg),
 		// A reload Commander makes by itself, once a folder that could not
 		// be loaded loads again, has the other devices read it too, as
 		// Reload configuration in the tray does.
-		Reloaded: reg.ReloadAll,
+		Reloaded: c.reg.ReloadAll,
 		OnState: func(st supervisor.State) {
 			defer func() {
 				if v := recover(); v != nil {
 					// OnState can run on the loop goroutine, so ending the
 					// process here would skip the clean stop. Drop the update.
-					logf("tray state update dropped after a panic: %v\n%s", v, debug.Stack())
+					c.logf("tray state update dropped after a panic: %v\n%s", v, debug.Stack())
 				}
 			}()
 			// SetTip, SetFailed and Balloon only post to the tray's thread.
@@ -216,38 +249,38 @@ func commander(args []string) int {
 			// switched off or was never seen shows nowhere in the tray: no
 			// status in the tooltip, no error icon, no blinking antenna and
 			// no balloons.
-			shown := svc.KB7Listed(st)
-			bat.setState(st, shown)
-			tr.SetFailed(shown && st.Phase == supervisor.Failed)
-			tr.SetAlert(shown && notAnswering(st))
-			n := reg.DeviceName(kb7.ID)
-			bs := balloonsShown(n, prev, st, shown)
-			if open := windowOpen.Load(); open != nil && (*open)() {
+			shown := c.svc.KB7Listed(st)
+			c.bat.setState(st, shown)
+			c.tr.SetFailed(shown && st.Phase == supervisor.Failed)
+			c.tr.SetAlert(shown && notAnswering(st))
+			n := c.reg.DeviceName(kb7.ID)
+			bs := balloonsShown(n, c.prev, st, shown)
+			if open := c.windowOpen.Load(); open != nil && (*open)() {
 				// The window shows a save itself.
 				bs = withoutSaved(n, bs)
 			}
-			bs = append(bs, refusal.next(n, st, shown)...)
+			bs = append(bs, c.refusal.next(n, st, shown)...)
 			for _, b := range bs {
-				tr.Balloon(b.title, b.text)
+				c.tr.Balloon(b.title, b.text)
 			}
-			prev = st
+			c.prev = st
 			// SetState returns at once; the window gets the state as an
 			// event, or reads it when it connects.
-			svc.SetState(st)
+			c.svc.SetState(st)
 		},
 	}
 	// After an update the old Commander may still be giving back the locks.
-	sup, err := startUnlessSwitching(parsed.restarted, switching, func() (*supervisor.Supervisor, error) {
+	c.sup, err = startUnlessSwitching(c.parsed.restarted, switching, func() (*supervisor.Supervisor, error) {
 		return newWithRetry(context.Background(), func() (*supervisor.Supervisor, error) {
-			return supervisor.New(dir, opts)
-		}, lockWait, parsed.updatedFrom != "" || parsed.restarted)
+			return supervisor.New(c.dir, opts)
+		}, lockWait, c.parsed.updatedFrom != "" || c.parsed.restarted)
 	})
 	if errors.Is(err, errSwitching) {
-		logf("not started: %v", err)
+		c.logf("not started: %v", err)
 		return 0
 	}
 	if err != nil {
-		logf("not started: %v", err)
+		c.logf("not started: %v", err)
 		if msg, ok := heldMessage(err); ok {
 			messageBox(msg, windows.MB_ICONINFORMATION)
 		} else {
@@ -255,182 +288,176 @@ func commander(args []string) int {
 		}
 		return 1
 	}
-	dir = sup.Dir()
-	logf("configuration folder: %s", dir)
-	plugins = plugin.New(plugin.Options{
-		Dir: dir, Version: version, Logf: logf,
+	c.dir = c.sup.Dir()
+	c.logf("configuration folder: %s", c.dir)
+	c.plugins = plugin.New(plugin.Options{
+		Dir: c.dir, Version: version, Logf: c.logf,
 		// The yes of the user is kept with Commander's own settings, sealed
 		// for this Windows user, not in the configuration folder.
 		Consent: appdata.PluginConsentStore{},
 		// Started below, once the modules and svc are there. Only the
 		// DisplayPad draws plugin values; the KB7 shows none.
 		OnChange: func() {
-			reg.Values()
-			svc.PluginsChanged()
+			c.reg.Values()
+			c.svc.PluginsChanged()
 		},
 	})
 
-	if exeErr != nil {
-		logf("cannot find commander.exe itself, so Start with Windows cannot be changed and updates cannot be installed: %v", exeErr)
+	if c.exeErr != nil {
+		c.logf("cannot find commander.exe itself, so Start with Windows cannot be changed and updates cannot be installed: %v", c.exeErr)
 	}
-	if exe != "" {
+	if c.exe != "" {
 		// Files left by an update. After a restart the old program may still
 		// be ending, so its .old is left to the retry once the tray is up.
-		for _, err := range cleanLeftovers(exe, parsed.updatedFrom != "") {
-			logf("leftover of an update not removed: %v", err)
+		for _, err := range cleanLeftovers(c.exe, c.parsed.updatedFrom != "") {
+			c.logf("leftover of an update not removed: %v", err)
 		}
 	}
-	record := startRecord{
-		exe: exe, dir: dir,
-		fromArg: fromArg, portable: parsed.portable, restarted: parsed.restarted,
+	c.record = startRecord{
+		exe: c.exe, dir: c.dir,
+		fromArg: c.parsed.fromArg, portable: c.parsed.portable, restarted: c.parsed.restarted,
 		forget:     folderLeftovers.forget,
 		saveFolder: appdata.SaveFolder,
 		enabled:    autostart.Enabled,
 		enable:     autostart.Enable,
-		logf:       logf,
+		logf:       c.logf,
 	}
-	record.atStart()
+	c.record.atStart()
 
 	// The tray has its own drawing of the helmet, without the tile; the
 	// window and the program file keep the tile.
-	normal, err := icon.TrayICO(icon.Sizes, icon.MarkNone)
-	var failed, lamp []byte
+	c.normal, err = icon.TrayICO(icon.Sizes, icon.MarkNone)
 	if err == nil {
-		failed, err = icon.TrayICO(icon.Sizes, icon.MarkFailed)
+		c.failed, err = icon.TrayICO(icon.Sizes, icon.MarkFailed)
 	}
 	if err == nil {
-		lamp, err = icon.TrayICO(icon.Sizes, icon.MarkLamp)
+		c.lamp, err = icon.TrayICO(icon.Sizes, icon.MarkLamp)
 	}
 	if err != nil {
-		sup.Close()
-		logf("cannot draw the icon: %v", err)
+		c.sup.Close()
+		c.logf("cannot draw the icon: %v", err)
 		messageBox(errorBoxText("Commander can't draw its icon.", err), windows.MB_ICONWARNING)
 		return 1
 	}
 
-	served := make(chan struct{}) // closed when Serve has returned
-	var serveErr error
-	var sessionEnd atomic.Bool
-	var ctx context.Context
-	ctx, cancel = context.WithCancel(context.Background())
-	defer cancel()
-	// updCtx ends checks and downloads once the loop has stopped.
-	updCtx, updCancel := context.WithCancel(context.Background())
-	defer updCancel()
-	// trayUp is closed once tr is set; a menu click could come before.
-	trayUp := make(chan struct{})
-	upd := newUpdater(exe, dir, func(title, text string, onClick func()) {
-		<-trayUp
-		tr.BalloonAction(title, text, onClick)
-	}, sup.Stop, logf)
+	c.served = make(chan struct{})
+	c.ctx, c.cancel = context.WithCancel(context.Background())
+	defer c.cancel()
+	c.updCtx, c.updCancel = context.WithCancel(context.Background())
+	defer c.updCancel()
+	c.trayUp = make(chan struct{})
+	c.upd = newUpdater(c.exe, c.dir, func(title, text string, onClick func()) {
+		<-c.trayUp
+		c.tr.BalloonAction(title, text, onClick)
+	}, c.sup.Stop, c.logf)
 	choice, err := appdata.LoadBatteryTray()
 	if err != nil {
-		logf("the battery icon stays off: %v", err)
+		c.logf("the battery icon stays off: %v", err)
 		choice = ""
 	}
 	own, err := appdata.LoadBatteryOwnIcon()
 	if err != nil {
-		logf("the battery shows in Commander's icon: %v", err)
+		c.logf("the battery shows in Commander's icon: %v", err)
 		own = false
 	}
-	bat = newBatteryTray(nil, choice, own, prev, func(id string) module.DeviceName { return reg.DeviceName(module.ID(id)) }, logf)
+	c.bat = newBatteryTray(nil, choice, own, c.prev, func(id string) module.DeviceName { return c.reg.DeviceName(module.ID(id)) }, c.logf)
 	// The window: a listener on the user's pipe, served one window at a
 	// time. Without the listener the tray works as before.
 	// The device modules that are on start now; the DisplayPad has a loop
 	// of its own, apart from the KB7's, and the G703 none: its module
 	// makes the one owner that the window's calls and the reads of its
 	// battery share, so they never overlap. They end with Commander.
-	deps := controlDeps(updCtx, exe, dir, upd, sup, served, reg, plugins, sw, bat, logf)
-	deps.Updated = parsed.updatedFrom != ""
-	deps.LogErr = logErr
-	svc = control.New(deps)
+	deps := controlDeps(c.updCtx, c.exe, c.dir, c.upd, c.sup, c.served, c.reg, c.plugins, c.sw, c.bat, c.logf)
+	deps.Updated = c.parsed.updatedFrom != ""
+	deps.LogErr = c.logErr
+	c.svc = control.New(deps)
 	// An update found by any check, the automatic ones included, reaches
 	// the window as the "update" event.
-	upd.setOnOffer(svc.UpdateFound)
+	c.upd.setOnOffer(c.svc.UpdateFound)
 	// The KB7's module only passes its switch on to the supervisor, which
 	// was made on or off above as that switch says.
-	reg.Start(context.Background(), hostFor(dir, plugins, sw, logf, svc.SetModuleState, sup))
+	c.reg.Start(context.Background(), hostFor(c.dir, c.plugins, c.sw, c.logf, c.svc.SetModuleState, c.sup))
 	// kb7Shown: the tray shows the KB7 for the state the supervisor is in.
 	kb7Shown := func() (supervisor.State, bool) {
-		st := sup.State()
-		return st, svc.KB7Listed(st)
+		st := c.sup.State()
+		return st, c.svc.KB7Listed(st)
 	}
-	bat.setState(kb7Shown())
+	c.bat.setState(kb7Shown())
 	// The batteries read are those of the modules that are on; a switch in
 	// Settings brings the list up to date.
-	reader := &battery.Reader{Devices: reg.Batteries(), OnChange: bat.setLevels, Logf: logf}
-	bat.setLevels(reader.States())
-	reg.OnSwitch(func() { reader.SetDevices(reg.Batteries()) })
+	c.reader = &battery.Reader{Devices: c.reg.Batteries(), OnChange: c.bat.setLevels, Logf: c.logf}
+	c.bat.setLevels(c.reader.States())
+	c.reg.OnSwitch(func() { c.reader.SetDevices(c.reg.Batteries()) })
 	// A rename shows in the tooltips at once, not with the next state.
-	reg.OnRename(bat.renamed)
+	c.reg.OnRename(c.bat.renamed)
 	// The plugins that are on start now; they end with Commander.
-	plugins.Start()
-	defer plugins.Close()
-	win := newWindowServer(svc, exe, logf)
-	isOpen := win.conn.connected
-	windowOpen.Store(&isOpen)
-	tr, err = tray.Run(ctx, tray.Options{
-		Icon:       normal,
-		FailedIcon: failed,
-		AlertIcon:  lamp,
-		Tip:        tipShown(prev, kb7Naming(reg)(), svc.KB7Listed(prev), ""),
-		Items:      menu(sup, func() (save, restore bool) { return kb7Items(kb7Shown()) }, func() module.DeviceName { return reg.DeviceName(kb7.ID) }, reg.ReloadAll, dir, exe, logf, win.ctl.open, updateItems(updCtx, upd, logf)),
-		OnClick:    win.ctl.open,
+	c.plugins.Start()
+	defer c.plugins.Close()
+	c.win = newWindowServer(c.svc, c.exe, c.logf)
+	isOpen := c.win.conn.connected
+	c.windowOpen.Store(&isOpen)
+	c.tr, err = tray.Run(c.ctx, tray.Options{
+		Icon:       c.normal,
+		FailedIcon: c.failed,
+		AlertIcon:  c.lamp,
+		Tip:        tipShown(c.prev, kb7Naming(c.reg)(), c.svc.KB7Listed(c.prev), ""),
+		Items:      menu(c.sup, func() (save, restore bool) { return kb7Items(kb7Shown()) }, func() module.DeviceName { return c.reg.DeviceName(kb7.ID) }, c.reg.ReloadAll, c.dir, c.exe, c.logf, c.win.ctl.open, updateItems(c.updCtx, c.upd, c.logf)),
+		OnClick:    c.win.ctl.open,
 		// A device that came may be one with a battery: read it.
 		OnDeviceChange: func() {
-			reader.Changed()
-			reg.DevicesChanged()
-			svc.DevicesChanged()
+			c.reader.Changed()
+			c.reg.DevicesChanged()
+			c.svc.DevicesChanged()
 		},
-		OnResume: reg.Resumed,
+		OnResume: c.reg.Resumed,
 		OnEndSession: func() {
 			// The Windows session ends: stop cleanly, but not longer than
 			// Windows waits. An upload in progress is not cut short; when
 			// the session goes on after all, Commander has stopped.
-			sessionEnd.Store(true)
+			c.sessionEnd.Store(true)
 			// The window is not stopped here: its pipe breaks when
 			// Commander ends, and the window process gets its own end of
 			// the session.
-			logf("the Windows session ends: stopping")
-			sup.Stop()
+			c.logf("the Windows session ends: stopping")
+			c.sup.Stop()
 			select {
-			case <-served:
+			case <-c.served:
 			case <-time.After(endSessionWait):
-				logf("not stopped within %v", endSessionWait)
+				c.logf("not stopped within %v", endSessionWait)
 			}
 		},
 	})
 	if err != nil {
-		win.stop()
+		c.win.stop()
 		// The supervisor never served: closed first, so that the KB7's
 		// module does not wait for an answer to its switch.
-		sup.Close()
-		reg.Stop(module.StopWait)
-		logf("cannot show the tray icon: %v", err)
+		c.sup.Close()
+		c.reg.Stop(module.StopWait)
+		c.logf("cannot show the tray icon: %v", err)
 		messageBox(errorBoxText("Commander can't show its icon in the system tray.", err), windows.MB_ICONWARNING)
 		return 1
 	}
-	close(trayUp)
-	if parsed.restarted {
-		record.atReady(func() bool { return reportReady(logf) })
-		go func() { defer panics.Log(); win.ctl.open() }()
+	close(c.trayUp)
+	if c.parsed.restarted {
+		c.record.atReady(func() bool { return reportReady(c.logf) })
+		go func() { defer panics.Log(); c.win.ctl.open() }()
 	}
 	// The tooltip and the battery icon follow the batteries from now on;
 	// the first read is made at once, the next every 5 minutes. The reads
 	// end with the loop.
-	bat.attach(tr)
-	go func() { defer panics.Log(); reader.Run(updCtx) }()
-	if logErr != nil {
-		tr.Balloon(appTitle, control.LogFailedText(logErr))
+	c.bat.attach(c.tr)
+	go func() { defer panics.Log(); c.reader.Run(c.updCtx) }()
+	if c.logErr != nil {
+		c.tr.Balloon(appTitle, control.LogFailedText(c.logErr))
 	}
-	if parsed.updatedFrom != "" {
-		logf("updated from %s to %s", parsed.updatedFrom, version)
-		if exe != "" {
-			go func() { defer panics.Log(); removeOld(updCtx, exe+".old", logf) }()
+	if c.parsed.updatedFrom != "" {
+		c.logf("updated from %s to %s", c.parsed.updatedFrom, version)
+		if c.exe != "" {
+			go func() { defer panics.Log(); removeOld(c.updCtx, c.exe+".old", c.logf) }()
 		}
-		tr.Balloon(appTitle, control.UpdatedText(version))
+		c.tr.Balloon(appTitle, control.UpdatedText(version))
 	}
-	go func() { defer panics.Log(); scheduleChecks(updCtx, upd, logf) }()
+	go func() { defer panics.Log(); scheduleChecks(c.updCtx, c.upd, c.logf) }()
 
 	go func() {
 		defer panics.Log()
@@ -441,57 +468,57 @@ func commander(args []string) int {
 				crash(v)
 			}
 		}()
-		defer close(served)
-		serveErr = sup.Serve(context.Background())
+		defer close(c.served)
+		c.serveErr = c.sup.Serve(context.Background())
 	}()
 	select {
-	case <-served:
-	case <-tr.Done():
+	case <-c.served:
+	case <-c.tr.Done():
 		// The tray's window has ended without ctx: the Windows session
 		// ended (OnEndSession has asked for the stop, and Windows may end
 		// the process before it is done), or the window was closed from
 		// outside. Either way Commander stops.
-		if !sessionEnd.Load() {
-			logf("the tray window was closed: stopping")
+		if !c.sessionEnd.Load() {
+			c.logf("the tray window was closed: stopping")
 		}
-		sup.Stop()
-		<-served
+		c.sup.Stop()
+		<-c.served
 	}
 	// The window process sees its connection end and closes. This does not
 	// wait for a window call that is still running.
-	win.stop()
+	c.win.stop()
 	// The device modules stop: the DisplayPad is closed and its buttons
 	// let go of their keys.
-	reg.Stop(module.StopWait)
+	c.reg.Stop(module.StopWait)
 	// The plugins get their input closed, and are killed when they do not
 	// end within plugin.Grace.
-	plugins.Close()
+	c.plugins.Close()
 	// Serve has given back the locks by now, so for a moment another
 	// Commander or kb7screen run can take the keyboard while this icon is
 	// still in the notification area. That is harmless: this one no longer
 	// touches the keyboard and only removes its icon.
-	updCancel()
-	upd.waitSwap()
-	cancel()
-	<-tr.Done()
+	c.updCancel()
+	c.upd.waitSwap()
+	c.cancel()
+	<-c.tr.Done()
 
 	// An installed update starts the new Commander now that the locks are
 	// free and the icon is gone.
-	if restart := upd.pendingRestart(); restart != nil {
-		logf("starting the new Commander")
+	if restart := c.upd.pendingRestart(); restart != nil {
+		c.logf("starting the new Commander")
 		if err := restart(); err != nil {
-			logf("restart after the update: %v", err)
+			c.logf("restart after the update: %v", err)
 		}
 	}
 
-	if sessionEnd.Load() {
-		logf("stopped for the end of the Windows session; if the session went on, start Commander again")
+	if c.sessionEnd.Load() {
+		c.logf("stopped for the end of the Windows session; if the session went on, start Commander again")
 	}
-	if serveErr != nil {
-		logf("Commander ends: %v", serveErr)
+	if c.serveErr != nil {
+		c.logf("Commander ends: %v", c.serveErr)
 		return 1
 	}
-	logf("Commander ends")
+	c.logf("Commander ends")
 	return 0
 }
 
