@@ -32,8 +32,6 @@ func TestVersionTextAndNumbers(t *testing.T) {
 	}
 }
 
-// verInfo is a parsed version block: the four numbers of FILEVERSION and
-// PRODUCTVERSION and the string table.
 type verInfo struct {
 	file, product [4]uint16
 	fileType      uint32
@@ -41,9 +39,6 @@ type verInfo struct {
 	translation   [2]uint16
 }
 
-// parseVersion reads a VS_VERSIONINFO block the way Windows does: each node
-// is its length, its value length, its type and its key, with the value and
-// the children on 32-bit boundaries.
 func parseVersion(t *testing.T, b []byte) verInfo {
 	t.Helper()
 	le := binary.LittleEndian
@@ -136,8 +131,6 @@ func parseVersion(t *testing.T, b []byte) verInfo {
 	return vi
 }
 
-// checkVersion checks the version block of sec against the table of
-// docs/design/installer-portable.md.
 func checkVersion(t *testing.T, sec []byte, text string, nums [4]uint16, desc, file string) {
 	t.Helper()
 	vi := parseVersion(t, resource(t, sec, rtVersion, 1, langUS))
@@ -188,7 +181,6 @@ func TestResourcesWithVersion(t *testing.T) {
 		t.Error("manifest differs")
 	}
 
-	// kb7screen: the version only.
 	v = Version{Tag: "v1.0.0", Description: "kb7screen command line", OriginalFilename: "kb7screen.exe"}
 	obj, err = Resources(nil, nil, &v)
 	if err != nil {
@@ -205,9 +197,6 @@ func TestResourcesWithVersion(t *testing.T) {
 	}
 }
 
-// The committed resource objects are what the generator writes for dev: the
-// version 0.0.0.0 and "dev", Commander with its icon and manifest, the
-// device test with the helmet, kb7screen with its version only.
 func TestCommittedResources(t *testing.T) {
 	want := map[string]struct {
 		types []uint32
@@ -249,7 +238,6 @@ func TestCommittedResources(t *testing.T) {
 	}
 }
 
-// The generator writes the same resource objects as Programs describes.
 func TestFiles(t *testing.T) {
 	files, err := Files("v0.2.0")
 	if err != nil {

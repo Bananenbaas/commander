@@ -9,11 +9,8 @@ import (
 	"testing"
 )
 
-// barRoom is where the bar may be at size, the inside of the outline less
-// the gap.
 func barRoom(size int) image.Rectangle { return batteryShape(size).bar }
 
-// count counts the pixels of r in img that have color c.
 func count(img *image.NRGBA, r image.Rectangle, c color.NRGBA) int {
 	n := 0
 	for y := r.Min.Y; y < r.Max.Y; y++ {
@@ -51,13 +48,11 @@ func TestBatteryBarColor(t *testing.T) {
 	}
 }
 
-// The bar fills its room from the left with the level, in the level's
-// color, and the rest of the room is the dark inside.
 func TestDrawBatteryBar(t *testing.T) {
 	cases := []struct {
 		percent  int
 		charging bool
-		color   color.NRGBA
+		color    color.NRGBA
 	}{
 		{95, false, BatteryFull},
 		{25, false, BatteryLow},
@@ -91,8 +86,6 @@ func TestDrawBatteryBar(t *testing.T) {
 					}
 				}
 			}
-			// The outline is white at the top left corner of the body and
-			// on the nub; the corners of the picture are clear.
 			body := batteryShape(size).body
 			if got := img.NRGBAAt(body.Min.X, body.Min.Y); got != BatteryOutline {
 				t.Errorf("size %d: outline %v, want white", size, got)
@@ -111,8 +104,6 @@ func TestDrawBatteryBar(t *testing.T) {
 	}
 }
 
-// At 95 % the bar nearly fills its room, at 25 % about a quarter, at 10 %
-// at least one column: each level shows at every size.
 func TestDrawBatteryLevelsDiffer(t *testing.T) {
 	for _, size := range BatterySizes {
 		room := barRoom(size)
@@ -128,7 +119,6 @@ func TestDrawBatteryLevelsDiffer(t *testing.T) {
 	}
 }
 
-// A level that is not known is a gray outline without a bar.
 func TestDrawBatteryUnknown(t *testing.T) {
 	for _, size := range BatterySizes {
 		img := DrawBattery(size, -1, false)
@@ -146,14 +136,12 @@ func TestDrawBatteryUnknown(t *testing.T) {
 		if n := count(img, img.Bounds(), BatteryOutline); n != 0 {
 			t.Errorf("size %d: %d white pixels while the level is not known", size, n)
 		}
-		// Charging does not change a level that is not known.
 		if n := count(DrawBattery(size, -1, true), room, BatteryCharging); n != 0 {
 			t.Errorf("size %d: blue bar while the level is not known", size)
 		}
 	}
 }
 
-// The nub sits on the middle of the body's right side.
 func TestBatteryShape(t *testing.T) {
 	for _, size := range BatterySizes {
 		b := batteryShape(size)
