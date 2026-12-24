@@ -1,0 +1,13 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+cd "$(git rev-parse --show-toplevel)/screen" || exit 1
+go=$(git config commander.go || echo go)
+if ! command -v "$go" >/dev/null; then
+	echo "The standards were not checked, and nothing was committed: $go was not found. Name it with: git config commander.go <full path of go>" >&2
+	exit 1
+fi
+if ! out=$(CGO_ENABLED=0 "$go" test -count=1 ./internal/standards 2>&1); then
+	echo "$out" >&2
+	echo "Nothing was committed. The standards are described in docs/DEVELOPMENT.md." >&2
+	exit 1
+fi
