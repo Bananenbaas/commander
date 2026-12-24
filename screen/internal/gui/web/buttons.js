@@ -2296,7 +2296,12 @@
       if (node.tagName !== "BUTTON") {
         var mark = el("span", "bstep-q", "?");
         mark.setAttribute("aria-hidden", "true");
-        node.appendChild(mark);
+        var text = node.textContent;
+        var at = text.lastIndexOf(" ") + 1;
+        var last = el("span", "bstep-last", text.slice(at));
+        node.textContent = text.slice(0, at);
+        last.appendChild(mark);
+        node.appendChild(last);
       }
     }
   }

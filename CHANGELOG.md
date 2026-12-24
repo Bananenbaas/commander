@@ -6,6 +6,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Buttons: the name of a selected step no longer runs under its Up button. It
+  continues on a second line where there is no room for it.
+
 ## [0.3.0-beta.1] - 2026-12-24
 
 ### Highlights

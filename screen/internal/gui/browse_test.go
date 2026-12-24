@@ -61,6 +61,28 @@ func TestStepsHaveBrowse(t *testing.T) {
 	}
 }
 
+func TestStepNameWrapsBesideItsButtons(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	for _, want := range []string{
+		".bstep-what.bstep-help { cursor: help; }",
+		".bstep-last { white-space: nowrap; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css lacks %s", want)
+		}
+	}
+	js := page(t, "buttons.js")
+	for _, want := range []string{
+		`var last = el("span", "bstep-last", text.slice(at));`,
+		`last.appendChild(mark);`,
+		`node.appendChild(last);`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("buttons.js lacks %s", want)
+		}
+	}
+}
+
 func TestListsCutLongNames(t *testing.T) {
 	css := page(t, "app.css")
 	if want := "select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }"; !strings.Contains(css, want) {

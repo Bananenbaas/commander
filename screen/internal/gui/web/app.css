@@ -2056,9 +2056,10 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .bstep-what { font-weight: 600; }
 
 /* A step's name says what the step does on hover; the small "?" behind it
-   shows that there is something to read. The two stay on one line, except
-   in a narrow list. */
-.bstep-what.bstep-help { cursor: help; white-space: nowrap; }
+   shows that there is something to read, and stays on the line of the last
+   word. */
+.bstep-what.bstep-help { cursor: help; }
+.bstep-last { white-space: nowrap; }
 .bstep-q {
   display: inline-block;
   min-width: 18px;
@@ -2079,7 +2080,6 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 @container (max-width: 18em) {
   .bstep { grid-template-columns: 22px minmax(0, 1fr); }
   .bstep-acts { grid-column: 2; }
-  .bstep-what.bstep-help { white-space: normal; }
 }
 
 /* A field with its Browse buttons, under the step's name: the buttons
