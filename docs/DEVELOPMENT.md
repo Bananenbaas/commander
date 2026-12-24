@@ -64,7 +64,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/internal/startenv/` | Records the five `WEBVIEW2_*` environment variables before the WebView2 binding's package init sets them, so the tray can put them back and the programs it starts from a KB7 button do not inherit them |
 | `screen/internal/icon/` | The helmet icon: the generator (`gen/`, `-version <tag>` in the release build), the ICO and the Windows resources: the DPI manifest and the version information (`version.go`) of `commander.exe`, `commander-devicetest.exe`, `commander-writetest.exe` and `kb7screen`. The committed `.syso` files carry the version `dev` (0.0.0.0); a test checks them. `helmet-256.png` is the reference render. `DrawBattery` draws the battery icon, pixel by pixel, at 16 to 32 px |
 | `screen/cmd/commander/` | Commander, the windowless tray program; design in `docs/design/commander-tray.md`. `portable.go` finds `config\` next to the exe; `setup.go` is the switch `--setup` the installer runs; `installed_windows.go` writes the new version to the apps list after an installed Commander updated itself; `service.go` is the run with administrator rights that switches one Windows service (`--service off\|on <name>`), and `service_windows.go` starts it |
-| `screen/internal/standards/` | The checks of the standards (see "Standards" below), as a test; no program uses it. `standards.toml` is the list of exceptions and of the files that hold only data, `layers.md` says which package and which script may use which, `rules.go` lists the rules that have a check. `source.go` and `script.go` read the Go files, the scripts and the styles without their comments, `exceptions.go` compares what is found with the list, and each rule has a file of its own (`sizes.go`, `layers.go` with `devices.go`, `colors.go` with `contrast.go`, `forbidden.go`) |
+| `screen/internal/standards/` | The checks of the standards (see "Standards" below), as a test; no program uses it. `standards.toml` is the list of exceptions and of the files that hold only data, `layers.md` says which package and which script may use which, `rules.go` lists the rules that have a check. `source.go` and `script.go` read the Go files, the scripts and the styles without their comments, `exceptions.go` compares what is found with the list, `flags.go` rewrites the list, `changes.go` says what became wider since a release, and each rule has a file of its own (`sizes.go`, `layers.go` with `devices.go`, `colors.go` with `contrast.go` and `scriptstyles.go`, `forbidden.go`) |
 | `.githooks/` | The commit hook that runs those checks, for who switches it on |
 | `installer/` | The installer: `commander.iss` (Inno Setup 6, compiled by the release workflow), `before-install.txt` (its first page) and `portable-README.txt` (the `README.txt` of the portable zip). `screen/cmd/commander/installer_test.go` keeps their texts and the arguments of `--setup`; design in `docs/design/installer-portable.md` |
 | `docs/PROTOCOL.md` | Protocol knowledge base, with status tags |
@@ -122,29 +122,50 @@ yet.
 | Rule | What is checked |
 |---|---|
 | 1 | Every exception stands in `standards.toml` once, with its place, number, reason and date |
-| 3 | A file has at most 600 lines, a test file 1000; a Go function at most 100, a function in a script 300, the functions inside it included. Comments and blank lines do not count. Not counted: the length of functions in tests, the function that wraps a whole script, and the files listed as `[[data]]`, which may hold no functions |
-| 4 | A package or script uses only what `layers.md` allows it, and only a device's own code names that device (its id or product name as a whole text, or a constant that holds it) |
-| 12 | Colors come from the variables of `app.css`; the pairs of text and background in `contrast.go` reach their contrast in both themes, and a new text color needs a pair there; no `width` or grid column over 44 px in `app.css` (smaller ones are marks and icons) |
-| 15 | None of these: a fifth library, cgo, a goroutine that does not begin with `defer panics.Log()`, a picture decoded outside `picture/load.go`, `innerHTML`, an em dash, a source file without its license line |
+| 3 | A file has at most 600 lines, a test file 1000; a Go function at most 100, also one held by a variable of the package; a function or method in a script 300, the functions inside it included. Comments and blank lines do not count. Not counted: the length of functions in tests, the function that wraps a whole script, and the files listed as `[[data]]`: Go files and scripts that hold no functions |
+| 4 | A package or script uses only what `layers.md` allows it, and only a device's own code names that device: its id as a whole text, in a text that lists only ids, joined from pieces, or through a constant that holds it; in a script also as a word, such as the key in `state.kb7` |
+| 12 | Colors come from the variables of `app.css`; the pairs of text and background in `contrast.go` reach their contrast in both themes, and a new text color needs a pair there; no `width` or grid column over 44 px, unless it follows the window as `min(100%, 420px)` does (smaller ones are marks and icons). All styles and scripts under `gui/web` are read, also in its folders |
+| 15 | None of these: a fifth library, cgo, a goroutine that does not begin with `defer panics.Log()` (also one started with `WaitGroup.Go` or `AfterFunc`), a picture decoded outside `picture/load.go`, `innerHTML` and the other ways to set HTML from a text, an em dash, a source file without its license line |
 
-What the checks cannot see is up to a review: a width or color that a script
-sets from a calculation, a text on a background that has no pair, and whether a
-split follows a subject.
+What the checks cannot see is up to a review:
+
+- a width or color that a script calculates or takes from a variable
+- a width fixed with `flex`, with equal `min-width` and `max-width`, or in
+  `rem`, and an excepted width that gets another size
+- a text on a background that has no pair, and a text made fainter with
+  `opacity`
+- a device named in a longer text such as `devices/kb7`, through a Go variable
+  or field, or through an object or list in a script
+- a change of the checks themselves, such as a pair in `contrast.go`
+- whether a split follows a subject
 
 In `screen/`:
 
 ```sh
 go test ./internal/standards                  # the check, in a second or two
 go test ./internal/standards -tighten         # after an improvement: lowers the entries, never raises or adds one
-go test ./internal/standards -take="reason"   # takes all numbers again
-go test ./internal/standards -v -run Release -since-release   # what is new or higher since the last release
+go test ./internal/standards -moved           # after a move or a new name: lets the entries follow
+go test ./internal/standards -v -run TestStandards -take="reason"   # takes all numbers again and prints what it raised or added
+go test ./internal/standards -v -run Release -since-release   # what is new, higher or wider since the last release
 ```
 
 The test fails only on what is worse than its entry, so an improvement needs no
 change to the list. The entry of a size is rounded up to the next 50 lines, and
 one step further when fewer than 10 lines would be left, so a small fix fits.
-`-take` is for after a merge: an entry that is new or higher gets the reason
-given and the date of that day, and every other entry keeps its own. Read the
+For the same reason `-take` also writes an entry for a file or function that is
+less than 10 lines under its limit.
+
+`-moved` is for a file, function or CSS class that got another name or place,
+and for device names and colors that went from one file to another. It takes
+from the old entry what it gives to the new one, with the same reason, so the
+total never rises. When it is unclear which entry belongs to what, it leaves the
+list as it is, and the entry is changed by hand.
+
+`-take` is for after a merge: a new entry gets the reason given and the date of
+that day, and a raised one keeps its own reason with the new one behind it. It
+adds and raises nothing for rule 15; such an exception is written by hand.
+A mistake in `layers.md`, a package without a layer and a wrong data file can
+have no exception, and while there is one, no flag writes the list. Read the
 difference before it is committed. An exception that is raised or added, a
 changed rule, a new command to a device and a new dependency are agreed first
 and get a commit of their own, with the old text, the new text and the reason.
@@ -165,7 +186,8 @@ The hook checks the files as they are on the disk, also what is not staged.
 `.git/hooks/` and make it executable there instead; Git runs no other.
 
 CI runs the same check first, on Windows and Linux, on every branch that is
-pushed, and prints what is new or higher in the list since the last release. A
+pushed, and prints what is new or higher in the list since the last release, new
+data files and what `layers.md` allows more. A
 failure on one of the two systems does not stop the other. A change goes to
 `main`, and a release is made, only when both are green on that commit.
 
