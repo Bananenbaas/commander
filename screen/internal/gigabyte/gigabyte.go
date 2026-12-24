@@ -5,7 +5,6 @@ package gigabyte
 import (
 	"errors"
 	"slices"
-	"strings"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
@@ -18,12 +17,9 @@ const (
 
 	ReportID  byte = 0xcc
 	PacketLen      = 64
-
-	BoardName = "X570 AORUS MASTER"
 )
 
 var (
-	ErrOtherBoard       = errors.New("gigabyte: not an " + BoardName)
 	ErrNotFound         = errors.New("gigabyte: lighting controller not found")
 	ErrMoreThanOne      = errors.New("gigabyte: more than one lighting controller found")
 	ErrOtherReports     = errors.New("gigabyte: the controller doesn't list the expected 64-byte feature report")
@@ -41,28 +37,6 @@ type Device interface {
 
 type Color struct {
 	R, G, B byte
-}
-
-type Zone struct {
-	Name  string
-	index byte
-	strip bool
-}
-
-func Zones() []Zone {
-	return []Zone{
-		{Name: "D_LED1/D_LED2", index: 5, strip: true},
-		{Name: "I/O Cover", index: 6, strip: true},
-		{Name: "PCI-E Accent", index: 3},
-		{Name: "LED_C1/LED_C2", index: 4},
-	}
-}
-
-func CheckBoard(name string) error {
-	if strings.TrimSpace(name) != BoardName {
-		return ErrOtherBoard
-	}
-	return nil
 }
 
 func Find(cs []device.HIDCollection) (device.HIDCollection, error) {

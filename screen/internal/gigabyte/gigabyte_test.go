@@ -47,6 +47,14 @@ func wantSent(t *testing.T, f *Fake, want ...string) {
 	}
 }
 
+func all(zones []Zone, e Effect, c Color) []ZoneLook {
+	looks := make([]ZoneLook, len(zones))
+	for i, z := range zones {
+		looks[i] = ZoneLook{Zone: z, Look: Look{Effect: e, Color: c, Brightness: 100, Speed: 3}}
+	}
+	return looks
+}
+
 func TestInfoPacketAndAnswer(t *testing.T) {
 	answer := report(t, "cc 01 00 01 02 03 04 05 10 00 00 00"+
 		"49 54 38 32 39 37 42 58 2d 47 42 58 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00"+
@@ -115,7 +123,7 @@ func TestStaticPerZone(t *testing.T) {
 		{"cc 24 10 00000000000000 00 01 5a 00 07 21 ff", "cc 28 10"},
 	} {
 		b, f := ready(t)
-		if err := b.Static(Zones()[i:i+1], c); err != nil {
+		if err := b.Show(all(master(t).Zones[i:i+1], EffectColor, c)); err != nil {
 			t.Fatal(err)
 		}
 		wantSent(t, f, want...)
@@ -124,7 +132,7 @@ func TestStaticPerZone(t *testing.T) {
 
 func TestOffIsStaticBlack(t *testing.T) {
 	b, f := ready(t)
-	if err := b.Off(Zones()[2:3]); err != nil {
+	if err := b.Show(all(master(t).Zones[2:3], EffectOff, Color{R: 9, G: 9, B: 9})); err != nil {
 		t.Fatal(err)
 	}
 	wantSent(t, f, "cc 23 08 00000000000000 00 01 5a", "cc 28 08")
@@ -134,10 +142,10 @@ func TestEffectsOnAllZones(t *testing.T) {
 	b, f := ready(t)
 	var waited time.Duration
 	b.sleep = func(d time.Duration) { waited += d }
-	if err := b.Breathing(Zones(), Color{B: 0xff}); err != nil {
+	if err := b.Show(all(master(t).Zones, EffectBreathing, Color{B: 0xff})); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.ColorCycle(Zones()); err != nil {
+	if err := b.Show(all(master(t).Zones, EffectCycle, Color{})); err != nil {
 		t.Fatal(err)
 	}
 	const (
@@ -197,8 +205,8 @@ func TestResetIsRefused(t *testing.T) {
 
 func TestEveryChangedByteIsRefused(t *testing.T) {
 	c := Color{R: 1, G: 2, B: 3}
-	valid := []packet{infoPacket(), headersPacket(), applyPacket(Zones())}
-	for _, z := range Zones() {
+	valid := []packet{infoPacket(), headersPacket(), applyPacket(master(t).Zones)}
+	for _, z := range master(t).Zones {
 		for _, effect := range []byte{effectStatic, effectBreathing} {
 			valid = append(valid, effectPacket(z, effect, c))
 		}
@@ -235,10 +243,10 @@ func TestNothingRefusedReachesTheDevice(t *testing.T) {
 	if err := b.send(packet{0xcc, 0x5e}); !errors.Is(err, ErrRefused) {
 		t.Errorf("err %v", err)
 	}
-	if err := b.Static([]Zone{{Name: "made up"}}, Color{R: 1}); !errors.Is(err, ErrRefused) {
+	if err := b.Show(all([]Zone{{ID: "made up"}}, EffectColor, Color{R: 1})); !errors.Is(err, ErrRefused) {
 		t.Errorf("err %v", err)
 	}
-	if err := b.Static(nil, Color{R: 1}); !errors.Is(err, ErrNoZone) {
+	if err := b.Show(all(nil, EffectColor, Color{R: 1})); !errors.Is(err, ErrNoZone) {
 		t.Errorf("err %v", err)
 	}
 	if len(f.Sent) != 0 {
@@ -262,7 +270,7 @@ func TestNoLightBeforeTheControllerIsKnown(t *testing.T) {
 		if _, err := b.ReadInfo(); err == nil {
 			t.Errorf("%s: no error", name)
 		}
-		if err := b.Static(Zones(), Color{R: 1}); !errors.Is(err, ErrNotIdentified) {
+		if err := b.Show(all(master(t).Zones, EffectColor, Color{R: 1})); !errors.Is(err, ErrNotIdentified) {
 			t.Errorf("%s: err %v", name, err)
 		}
 		if len(f.Sent) != 1 {
@@ -275,7 +283,7 @@ func TestAFailedPacketStopsTheRest(t *testing.T) {
 	b, f := ready(t)
 	gone := errors.New("gone")
 	f.SetErr, f.FailSet = gone, 3
-	if err := b.Static(Zones(), Color{R: 1}); !errors.Is(err, gone) {
+	if err := b.Show(all(master(t).Zones, EffectColor, Color{R: 1})); !errors.Is(err, gone) {
 		t.Errorf("err %v", err)
 	}
 	if len(f.Sent) != 3 {
@@ -319,22 +327,6 @@ func TestFind(t *testing.T) {
 	}
 }
 
-func TestCheckBoard(t *testing.T) {
-	for name, ok := range map[string]bool{
-		"X570 AORUS MASTER":     true,
-		"X570 AORUS MASTER ":    true,
-		"X570S AORUS MASTER":    false,
-		"X570 AORUS MASTER X":   false,
-		"":                      false,
-		"B550 AORUS MASTER":     false,
-		"X570 AORUS ELITE WIFI": false,
-	} {
-		if (CheckBoard(name) == nil) != ok {
-			t.Errorf("%q: want accepted %v", name, ok)
-		}
-	}
-}
-
 func TestRealAnswerIsAccepted(t *testing.T) {
 	answer := make([]byte, PacketLen)
 	copy(answer, []byte{0x00, 0x01, 0x00, 0x01, 0x01, 0x00, 0x06, 0x00})
@@ -353,5 +345,61 @@ func TestRealAnswerIsAccepted(t *testing.T) {
 	answer[0] = 0x5a
 	if _, err := parseInfo(packet(answer)); !errors.Is(err, ErrUnexpectedAnswer) {
 		t.Errorf("first byte 5a: %v, want %v", err, ErrUnexpectedAnswer)
+	}
+}
+
+func TestShowOwnLookPerZone(t *testing.T) {
+	b, f := ready(t)
+	z := master(t).Zones
+	err := b.Show([]ZoneLook{
+		{Zone: z[0], Look: Look{Effect: EffectColor, Color: Color{R: 255, G: 128, B: 1}, Brightness: 50, Speed: 1}},
+		{Zone: z[1], Look: Look{Effect: EffectCycle, Color: Color{R: 255}, Brightness: 40, Speed: 5}},
+		{Zone: z[2], Look: Look{Effect: EffectBreathing, Color: Color{B: 200}, Brightness: 10, Speed: 5}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantSent(t, f,
+		"cc 32",
+		"cc 25 20 00000000000000 00 01 5a 00 01 40 80",
+		"cc 26 40 00000000000000 00 04 5a 00 00 00 00 00 00000000 bc02 f401 0000 0000 07",
+		"cc 23 08 00000000000000 00 02 5a 00 14 00 00 00 00000000 2003 2003 c800",
+		"cc 28 68")
+}
+
+func TestShowRefusesBeforeTheFirstPacket(t *testing.T) {
+	b, f := ready(t)
+	z := master(t).Zones
+	good := Look{Effect: EffectColor, Color: Color{R: 1}, Brightness: 100, Speed: 3}
+	for name, bad := range map[string]ZoneLook{
+		"no effect":      {Zone: z[1], Look: Look{Brightness: 100}},
+		"unknown effect": {Zone: z[1], Look: Look{Effect: "wave", Brightness: 100}},
+		"brightness 0":   {Zone: z[1], Look: Look{Effect: EffectColor}},
+		"brightness 101": {Zone: z[1], Look: Look{Effect: EffectColor, Brightness: 101}},
+		"unknown zone":   {Zone: Zone{ID: "x", index: 1}, Look: good},
+		"no register":    {Zone: Zone{ID: "x", index: 9}, Look: good},
+	} {
+		if err := b.Show([]ZoneLook{{Zone: z[0], Look: good}, bad}); err == nil || len(f.Sent) != 0 {
+			t.Errorf("%s: err %v, %d packets sent", name, err, len(f.Sent))
+		}
+	}
+}
+
+func TestAdjustsSaysWhatReachesTheController(t *testing.T) {
+	z := master(t).Zones[2]
+	for _, e := range Effects() {
+		sent := func(brightness, speed int) packet {
+			p, err := Look{Effect: e, Color: Color{R: 200}, Brightness: brightness, Speed: speed}.packetFor(z)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return p
+		}
+		if got := sent(100, 3) != sent(50, 3); got != Adjusts(e).Brightness {
+			t.Errorf("%s: brightness changes the packet %v, Adjusts says %v", e, got, !got)
+		}
+		if got := sent(100, 1) != sent(100, 5); got != Adjusts(e).Speed {
+			t.Errorf("%s: speed changes the packet %v, Adjusts says %v", e, got, !got)
+		}
 	}
 }

@@ -86,28 +86,24 @@ func (b *Board) ReadInfo() (Info, error) {
 	return info, nil
 }
 
-func (b *Board) Static(zones []Zone, c Color) error {
-	return b.light(zones, effectStatic, c)
-}
-
-func (b *Board) Off(zones []Zone) error {
-	return b.light(zones, effectStatic, Color{})
-}
-
-func (b *Board) Breathing(zones []Zone, c Color) error {
-	return b.light(zones, effectBreathing, c)
-}
-
-func (b *Board) ColorCycle(zones []Zone) error {
-	return b.light(zones, effectCycle, Color{})
-}
-
-func (b *Board) light(zones []Zone, effect byte, c Color) error {
+func (b *Board) Show(looks []ZoneLook) error {
 	if !b.identified {
 		return ErrNotIdentified
 	}
-	if len(zones) == 0 {
+	if len(looks) == 0 {
 		return ErrNoZone
+	}
+	zones := make([]Zone, len(looks))
+	packets := make([]packet, len(looks))
+	for i, l := range looks {
+		p, err := l.Look.packetFor(l.Zone)
+		if err != nil {
+			return err
+		}
+		if err := check(p[:]); err != nil {
+			return err
+		}
+		zones[i], packets[i] = l.Zone, p
 	}
 	if !b.headersOn && slices.ContainsFunc(zones, func(z Zone) bool { return z.strip }) {
 		if err := b.send(headersPacket()); err != nil {
@@ -116,14 +112,13 @@ func (b *Board) light(zones []Zone, effect byte, c Color) error {
 		b.headersOn = true
 		b.sleep(headersWait)
 	}
-	for _, z := range zones {
-		if err := b.send(effectPacket(z, effect, c)); err != nil {
+	for _, p := range packets {
+		if err := b.send(p); err != nil {
 			return err
 		}
 	}
 	return b.send(applyPacket(zones))
 }
-
 func (b *Board) send(p packet) error {
 	if err := check(p[:]); err != nil {
 		return err
