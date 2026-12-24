@@ -6,6 +6,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -134,6 +135,8 @@ func TestEndProgram(t *testing.T) {
 			[]string{"open", "check", "window"}, &SwitchError{Step: StepWindow, Errno: 5}},
 		{"its window opens during the switch", fakeProgram{list: []*fakeProcess{{opensAt: 2}}, startup: []Start{StartManual}},
 			[]string{"open", "check", "window", "read", "window"}, &SwitchError{Step: StepWindow}},
+		{"its window opens after the startup entry was removed", fakeProgram{list: []*fakeProcess{{opensAt: 2}}, startup: []Start{StartAuto}},
+			[]string{"open", "check", "window", "read", "remove", "window"}, &SwitchError{Step: StepWindow}},
 		{"no second list of windows", fakeProgram{list: []*fakeProcess{{lastErr: denied}}, startup: []Start{StartManual}},
 			[]string{"open", "check", "window", "read", "window"}, &SwitchError{Step: StepWindow, Errno: 5}},
 		{"the key of the startup entry can't be opened", fakeProgram{list: []*fakeProcess{{}}, keyErr: denied},
@@ -164,6 +167,9 @@ func TestEndProgram(t *testing.T) {
 			}
 			if !slices.Equal(c.p.calls, c.calls) {
 				t.Errorf("asked %q, want %q", c.p.calls, c.calls)
+			}
+			if err != nil && slices.Contains(c.p.calls, "remove") && strings.Contains(err.Error(), "nothing was changed") {
+				t.Errorf("%q after the startup entry was removed", err)
 			}
 			if waited := clk.now().Sub(from); waited > endWait+pollEvery {
 				t.Errorf("waited %v", waited)
@@ -217,7 +223,7 @@ func TestProgramFailuresSayWhy(t *testing.T) {
 	for want, e := range map[string]SwitchError{
 		"find program: Windows error 5 (ERROR_ACCESS_DENIED)":                         {Step: StepFind, Errno: 5},
 		"check program: it isn't the program Commander knows, so nothing was changed": {Step: StepCheck},
-		"look for window: its window is open, so nothing was changed":                 {Step: StepWindow},
+		"look for window: its window is open, so it was left running":                 {Step: StepWindow},
 		"read startup entry: it starts something else, so it was left as it is":       {Step: StepReadStartup},
 		"remove startup entry: Windows error 5 (ERROR_ACCESS_DENIED)":                 {Step: StepRemoveStartup, Errno: 5},
 		"end program: Windows error 5 (ERROR_ACCESS_DENIED)":                          {Step: StepEnd, Errno: 5},

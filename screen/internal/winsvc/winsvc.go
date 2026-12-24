@@ -164,7 +164,7 @@ var stepNames = [stepEnd]string{"", "open", "status", "stop", "wait for stop", "
 
 var stepReasons = map[Step]string{
 	StepCheck:       "it isn't the program Commander knows, so nothing was changed",
-	StepWindow:      "its window is open, so nothing was changed",
+	StepWindow:      "its window is open, so it was left running",
 	StepReadStartup: "it starts something else, so it was left as it is",
 }
 
