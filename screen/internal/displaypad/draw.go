@@ -46,16 +46,25 @@ func KeyPicture(b *layout.Button) (*image.NRGBA, error) {
 	return onBlack(inset(img), Side, Side), nil
 }
 
-type fileStamp struct{ size, modified int64 }
+type fileStamp struct {
+	size, modified int64
+	changed        int64
+	id             uint64
+}
 
-const settledAfter = 2 * time.Second
+var settledAfter = 2 * time.Second
 
 func stampOf(path string) (stamp fileStamp, settled bool) {
 	fi, err := os.Stat(path)
 	if err != nil {
 		return fileStamp{}, false
 	}
-	return fileStamp{fi.Size(), fi.ModTime().UnixNano()}, time.Since(fi.ModTime()) >= settledAfter
+	changed, id, err := changeOf(path)
+	if err != nil || changed.IsZero() {
+		return fileStamp{}, false
+	}
+	stamp = fileStamp{fi.Size(), fi.ModTime().UnixNano(), changed.UnixNano(), id}
+	return stamp, time.Since(changed) >= settledAfter
 }
 
 type keyLook struct {

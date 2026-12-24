@@ -60,6 +60,13 @@ func showKeys(t *testing.T, look func(layout.Button) layout.Button, buttons ...l
 	return p
 }
 
+func settleAtOnce(t *testing.T) {
+	t.Helper()
+	was := settledAfter
+	t.Cleanup(func() { settledAfter = was })
+	settledAfter = 0
+}
+
 func (p *shownPad) gapOver() { p.sentAt = [Keys]time.Time{} }
 
 func (p *shownPad) refreshed() [][]byte {
@@ -136,6 +143,7 @@ func TestValueHeldByKeyGapIsSentAfterIt(t *testing.T) {
 }
 
 func TestChangedFileIsShownAtTheNextSignal(t *testing.T) {
+	settleAtOnce(t)
 	blue := color.NRGBA{B: 0xff, A: 0xff}
 	old := time.Now().Add(-time.Hour)
 	for name, button := range map[string]func(path string) layout.Button{
@@ -172,6 +180,7 @@ func TestChangedFileIsShownAtTheNextSignal(t *testing.T) {
 }
 
 func TestChangedFontFileIsShownAtTheNextSignal(t *testing.T) {
+	settleAtOnce(t)
 	path := filepath.Join(t.TempDir(), "f.ttf")
 	font := func(name string) {
 		t.Helper()
@@ -238,6 +247,7 @@ func TestReloadReadsEveryPictureAgain(t *testing.T) {
 }
 
 func TestPictureThatFailedIsTriedAtEverySignal(t *testing.T) {
+	settleAtOnce(t)
 	path := filepath.Join(t.TempDir(), "p.png")
 	old := time.Now().Add(-time.Hour)
 	if err := errors.Join(os.WriteFile(path, []byte("no picture"), 0o644), os.Chtimes(path, old, old)); err != nil {
@@ -421,6 +431,36 @@ func TestPollGoesOnWhileValuesKeepComing(t *testing.T) {
 	h.until("twelve pictures", func() bool { return picturesComplete(h.pad.writes()) })
 	h.setRunning("Base Camp.exe", true)
 	h.until("Base Camp", func() bool { return h.status().BaseCamp })
+}
+
+func TestOtherFileWithTheSameSizeAndTimeIsShown(t *testing.T) {
+	settleAtOnce(t)
+	green := color.NRGBA{G: 0xff, A: 0xff}
+	old := time.Now().Add(-time.Hour)
+	for name, replace := range map[string]func(t *testing.T, path string){
+		"written over": func(t *testing.T, path string) { solidPNG(t, path, green, old) },
+		"renamed over": func(t *testing.T, path string) {
+			solidPNG(t, path+".new", green, old)
+			if err := os.Rename(path+".new", path); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "p.png")
+			solidPNG(t, path, red, old)
+			p := showKeys(t, nil, layout.Button{Position: 2, Picture: path})
+			p.gapOver()
+			drawn := onDraw(t, nil)
+			if got := p.refreshed(); *drawn != 0 || len(got) != 0 {
+				t.Errorf("the same file: %d keys drawn, %d sent", *drawn, len(got))
+			}
+			replace(t, path)
+			if got := p.refreshed(); len(got) != 1 {
+				t.Errorf("%d keys sent, want 1", len(got))
+			}
+		})
+	}
 }
 
 func TestPressAfterTheLockNoticeRunsNothing(t *testing.T) {
