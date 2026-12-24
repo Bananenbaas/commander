@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 )
 
@@ -36,6 +37,7 @@ type Status struct {
 	Present   bool
 	Connected bool
 	Held      bool
+	Refusal   device.Refusal
 }
 
 type Outcome struct {
@@ -86,6 +88,10 @@ type Owner struct {
 	programs  string
 	trouble   string
 	listError string
+
+	now     time.Time
+	judge   device.Judge
+	refusal device.Refusal
 }
 
 func NewOwner(d Deps) *Owner {
@@ -107,7 +113,9 @@ func NewOwner(d Deps) *Owner {
 	if len(d.Retry) == 0 {
 		d.Retry = defaultRetry
 	}
-	return &Owner{d: d, wait: sendWait, sleep: time.Sleep, stopped: func() bool { return false }, wake: make(chan struct{}, 1), done: make(chan struct{})}
+	o := &Owner{d: d, wait: sendWait, sleep: time.Sleep, stopped: func() bool { return false }, wake: make(chan struct{}, 1), done: make(chan struct{})}
+	o.judge.Now, o.judge.Logf = func() time.Time { return o.now }, d.Logf
+	return o
 }
 
 func (o *Owner) signal(set func(*events)) {
@@ -184,6 +192,7 @@ func (o *Owner) Run(ctx context.Context) error {
 }
 
 func (o *Owner) step(now time.Time, ev events) time.Time {
+	o.now = now
 	saving := len(ev.saves) > 0
 	if ev.started || ev.resumed || saving {
 		o.owe(now)
@@ -192,6 +201,9 @@ func (o *Owner) step(now time.Time, ev events) time.Time {
 		o.owe(now)
 	}
 	o.watch(now, saving)
+	if o.held {
+		o.refusal = o.judge.See(nil)
+	}
 	o.find(now, ev)
 	if o.owed && o.present && !o.held && !now.Before(o.retryAt) {
 		o.try(now)
@@ -307,6 +319,13 @@ func (o *Owner) find(now time.Time, ev events) {
 	}
 	was := o.present
 	is, err := o.d.Present()
+	if !o.held {
+		o.refusal = o.judge.See(err)
+	}
+	var refused *device.LayoutError
+	if errors.As(err, &refused) {
+		is, err = false, nil
+	}
 	if err != nil {
 		o.logOnce(&o.listError, fmt.Sprintf("motherboard: looking for the lighting controller: %v", err))
 		if !o.present {
@@ -318,12 +337,16 @@ func (o *Owner) find(now time.Time, ev events) {
 	o.present = is
 	switch {
 	case !is:
-		if was {
+		if was && refused == nil {
 			o.d.Logf("motherboard: the lighting controller is gone")
 			o.tries = 0
 		}
 		o.failed = false
-		o.later(now)
+		if o.judge.Undecided() {
+			o.tries, o.retryAt = 0, now.Add(o.d.Poll)
+		} else {
+			o.later(now)
+		}
 	case !was:
 		o.owe(now)
 	case o.owed && (ev.changed || settled):
@@ -429,7 +452,7 @@ func (o *Owner) clear() error {
 }
 
 func (o *Owner) status() Status {
-	return Status{Present: o.present, Connected: o.present && !o.failed && !o.held, Held: o.held}
+	return Status{Present: o.present, Connected: o.present && !o.failed && !o.held, Held: o.held, Refusal: o.refusal}
 }
 
 func (o *Owner) report() {

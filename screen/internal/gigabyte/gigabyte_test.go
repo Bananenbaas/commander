@@ -305,7 +305,8 @@ func TestFind(t *testing.T) {
 		change(&c)
 		return c
 	}
-	sibling := with(func(c *device.HIDCollection) { c.Usage, c.FeatureLen = 0x10, 17 })
+	sibling := with(func(c *device.HIDCollection) { c.Usage, c.FeatureLen, c.Number = 0x10, 17, 1 })
+	refused := errors.New("refused")
 	for name, tt := range map[string]struct {
 		in   []device.HIDCollection
 		want error
@@ -314,15 +315,28 @@ func TestFind(t *testing.T) {
 		"nothing":       {nil, ErrNotFound},
 		"other vendor":  {[]device.HIDCollection{with(func(c *device.HIDCollection) { c.Vendor = 0x0414 })}, ErrNotFound},
 		"other product": {[]device.HIDCollection{with(func(c *device.HIDCollection) { c.Product = 0x5702 })}, ErrNotFound},
-		"other page":    {[]device.HIDCollection{with(func(c *device.HIDCollection) { c.UsagePage = 0xff00 })}, ErrNotFound},
-		"other usage":   {[]device.HIDCollection{sibling}, ErrNotFound},
+		"other page":    {[]device.HIDCollection{with(func(c *device.HIDCollection) { c.UsagePage = 0xff00 })}, refused},
+		"other usage":   {[]device.HIDCollection{sibling}, refused},
+		"new release":   {[]device.HIDCollection{sibling, with(func(c *device.HIDCollection) { c.Release = 0x7777 })}, nil},
+		"twice on one":  {[]device.HIDCollection{good, with(func(c *device.HIDCollection) { c.Number = 2 })}, refused},
 		"two":           {[]device.HIDCollection{good, good}, ErrMoreThanOne},
-		"other length":  {[]device.HIDCollection{with(func(c *device.HIDCollection) { c.FeatureLen = 65 })}, ErrOtherReports},
-		"other report":  {[]device.HIDCollection{with(func(c *device.HIDCollection) { c.Caps[0].ReportID = 0x5a })}, ErrOtherReports},
+		"other length":  {[]device.HIDCollection{with(func(c *device.HIDCollection) { c.FeatureLen = 65 })}, refused},
+		"other report":  {[]device.HIDCollection{with(func(c *device.HIDCollection) { c.Caps[0].ReportID = 0x5a })}, refused},
 	} {
 		c, err := Find(tt.in)
+		var le *device.LayoutError
+		if errors.As(err, &le) {
+			if le.Version != "" {
+				t.Errorf("%s: a version that was never measured: %q", name, le.Version)
+			}
+			err = refused
+		}
 		if !errors.Is(err, tt.want) || (err == nil) != (c.Vendor != 0) {
 			t.Errorf("%s: %v, %v", name, c, err)
+		}
+		is, perr := present(func() ([]device.HIDCollection, error) { return tt.in, nil })
+		if is != (tt.want == nil) || (perr == nil) != (tt.want == nil || tt.want == ErrNotFound) {
+			t.Errorf("%s: present = %v, %v", name, is, perr)
 		}
 	}
 }
