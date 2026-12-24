@@ -89,8 +89,9 @@ different effects on different zones under one `CC 28`.
   `HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\RunOnce`, the text
   `C:\Program Files (x86)\GIGABYTE\RGBFusion\RunLed.exe`. Windows removes a
   RunOnce value when it runs it, so RGB Fusion has to write it again.
-- Not yet seen: whether the colors survive sleep, and whether RGB Fusion still
-  sends anything while it runs without a window.
+- Not yet seen: whether the colors survive sleep, whether RGB Fusion still
+  sends anything while it runs without a window, and whether it is ever
+  without one for a few seconds while it starts.
 
 ## What Commander sends
 
