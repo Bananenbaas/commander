@@ -264,5 +264,6 @@ const (
 	textSomethingElse = "something else"
 
 	textIssueTitle = "Device test: %s"
+	textIssueCount = "%d devices (%s)"
 	textIssueBody  = "Drag the report here: %s\nYour photos can go here too.\n\nDevices:"
 )

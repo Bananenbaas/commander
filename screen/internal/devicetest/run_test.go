@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -712,8 +713,26 @@ func TestTheAddressStaysShort(t *testing.T) {
 	for i := range 60 {
 		r.jobs = append(r.jobs, &job{name: fmt.Sprintf("A device with a long name, number %d", i), ids: "1234:5678"})
 	}
-	if a := r.address(); len(a) >= addressMax || !strings.Contains(a, "...") || !strings.Contains(a, r.name) {
+	if a := r.address(); len(a) >= addressMax || !strings.Contains(a, "...") || !strings.Contains(a, r.name) || !strings.Contains(a, "60%20devices") {
 		t.Errorf("%d: %s", len(a), a)
+	}
+}
+
+func TestTheTitleOfTheIssue(t *testing.T) {
+	mouse := &job{name: "Logitech receiver", ids: "046d:c539"}
+	deck := &job{name: "Stream Deck XL", ids: "0fd9:006c"}
+	for want, jobs := range map[string][]*job{
+		"Device test: Logitech receiver (046d:c539)":                 {mouse},
+		"Device test: 2 devices (Logitech receiver, Stream Deck XL)": {mouse, deck},
+	} {
+		r := &runner{name: "devicetest-2026-12-24-150405.txt", jobs: jobs}
+		u, err := url.Parse(r.address())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := u.Query().Get("title"); got != want {
+			t.Errorf("title %q, want %q", got, want)
+		}
 	}
 }
 

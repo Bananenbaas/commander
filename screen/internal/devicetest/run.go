@@ -1118,7 +1118,11 @@ func (r *runner) address() string {
 	}
 	var a string
 	for n := len(labels); n >= 0; n-- {
-		a = testtool.IssueAddress(fmt.Sprintf(textIssueTitle, cut(names, max(n, 1), ", ")),
+		title := labels[0]
+		if len(labels) > 1 {
+			title = fmt.Sprintf(textIssueCount, len(labels), cut(names, max(n, 1), ", "))
+		}
+		a = testtool.IssueAddress(fmt.Sprintf(textIssueTitle, title),
 			fmt.Sprintf(textIssueBody, r.name)+"\n"+cut(labels, n, "\n"))
 		if len(a) < addressMax {
 			break
