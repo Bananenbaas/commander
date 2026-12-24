@@ -35,7 +35,7 @@ func TestKrakenAllowlistIsTheDesignList(t *testing.T) {
 		t.Errorf("allowlist %v, the design %v", krakenAllowlist, designKraken)
 	}
 	for i, cmd := range designKraken {
-		if got := krakenReport(krakenAllowlist[i]); !bytes.Equal(got, krakenRequest(cmd[0], cmd[1])) {
+		if got := krakenReport(krakenAllowlist[i], 64); !bytes.Equal(got, krakenRequest(cmd[0], cmd[1])) {
 			t.Errorf("request %v = % x", cmd, got)
 		}
 		if _, never := krakenNever[cmd[0]]; never {
@@ -58,6 +58,7 @@ type fakeKraken struct {
 	writes [][]byte
 	queue  [][]byte
 	answer func(req []byte) [][]byte
+	length int
 	closed bool
 }
 
@@ -75,7 +76,9 @@ func (f *fakeKraken) Write(report []byte) error {
 	f.writes = append(f.writes, bytes.Clone(report))
 	ok := false
 	for _, cmd := range designKraken {
-		ok = ok || bytes.Equal(report, krakenRequest(cmd[0], cmd[1]))
+		want := krakenRequest(cmd[0], cmd[1])
+		want = append(want, make([]byte, max(f.length-64, 0))...)
+		ok = ok || bytes.Equal(report, want)
 	}
 	if !ok && f.t != nil {
 		f.t.Errorf("sent % x: not a request of the design's list", report)
@@ -376,9 +379,14 @@ func TestKrakenNothingToSend(t *testing.T) {
 		cs   []device.HIDCollection
 	}{
 		{"none of the requests listed", krakenCollections(0x3012, []byte{0x70, 0x72, 0x20}, []byte{0x71, 0x73, 0x21})},
-		{"reports of another length", func() []device.HIDCollection {
+		{"shorter output reports", func() []device.HIDCollection {
 			cs := krakenCollections(0x3012, krakenOutIDs, krakenInIDs)
-			cs[0].OutputLen = 65
+			cs[0].OutputLen = 63
+			return cs
+		}()},
+		{"shorter input reports", func() []device.HIDCollection {
+			cs := krakenCollections(0x3012, krakenOutIDs, krakenInIDs)
+			cs[0].OutputLen, cs[0].InputLen = 512, 63
 			return cs
 		}()},
 	} {
@@ -388,7 +396,7 @@ func TestKrakenNothingToSend(t *testing.T) {
 			if len(opened) != 0 || len(f.log) != 0 {
 				t.Errorf("opened %d collections, steps %q", len(opened), f.log)
 			}
-			if !strings.Contains(text, "no collection with 64-byte output and input reports that lists one of the requests and its answer: nothing sent\n") ||
+			if !strings.Contains(text, "no collection with output and input reports of at least 64 bytes that lists one of the requests and its answer: nothing sent\n") ||
 				!strings.Contains(text, "  serial number: not read\n") {
 				t.Errorf("report:\n%s", text)
 			}
@@ -396,6 +404,46 @@ func TestKrakenNothingToSend(t *testing.T) {
 				t.Errorf("output:\n%s", out)
 			}
 		})
+	}
+}
+
+func TestKrakenLengthIsWhatWindowsLists(t *testing.T) {
+	for _, c := range []struct{ out, in int }{{512, 512}, {512, 64}, {65, 64}} {
+		cs := krakenCollections(0x3012, krakenOutIDs, krakenInIDs)
+		cs[0].OutputLen, cs[0].InputLen = c.out, c.in
+		f := &fakeKraken{length: c.out, answer: func(req []byte) [][]byte {
+			a := bytes.Repeat([]byte{0xab}, c.in)
+			copy(a, krakenAnswers(req)[0])
+			return [][]byte{a}
+		}}
+		_, text, opened := runKraken(t, cs, f)
+		if len(opened) != 1 || len(f.writes) != 3 {
+			t.Fatalf("%d and %d bytes: opened %d collections, sent %d reports", c.out, c.in, len(opened), len(f.writes))
+		}
+		for i, start := range [][]byte{{0x10, 0x01}, {0x74, 0x01}, {0x30, 0x01}} {
+			if want := append(start, make([]byte, c.out-2)...); !bytes.Equal(f.writes[i], want) {
+				t.Errorf("%d bytes: sent % x", c.out, f.writes[i])
+			}
+		}
+		want := krakenStatusLine
+		if c.in > 64 {
+			want = strings.Replace(want, " (0.0 ms)", fmt.Sprintf(" + %d x .. (0.0 ms)", c.in-64), 1)
+		}
+		for _, l := range []string{want, "  status (74 01): liquid 31.2 \u00b0C, pump 2100 rpm at 60 %, fan 900 rpm at 40 %\n"} {
+			if !strings.Contains(text, l) {
+				t.Errorf("report lacks %q", l)
+			}
+		}
+		checkKrakenPrivate(t, text)
+	}
+	s, f := krakenSessionFor()
+	s.length = 512
+	long := append(krakenRequest(0x74, 0x01), make([]byte, 448)...)
+	long[511] = 1
+	for _, r := range [][]byte{krakenRequest(0x74, 0x01), long, append(krakenRequest(0x72, 0x01), make([]byte, 448)...)} {
+		if _, err := s.send(r); !errors.Is(err, errRefused) || len(f.writes) != 0 {
+			t.Errorf("%d bytes % x: %v", len(r), r[:2], err)
+		}
 	}
 }
 
@@ -420,7 +468,7 @@ func krakenSessionFor() (*krakenSession, *fakeKraken) {
 		every = append(every, byte(id))
 	}
 	f := &fakeKraken{answer: krakenAnswers}
-	return &krakenSession{t: f, out: every, in: every, w: &bytes.Buffer{}, clock: fixedClock}, f
+	return &krakenSession{t: f, length: 64, out: every, in: every, w: &bytes.Buffer{}, clock: fixedClock}, f
 }
 
 // TestKrakenRefusesEverythingElse: the start messages, the duty writes,

@@ -309,9 +309,12 @@ could select an action.
 
 ### Kraken with a screen (`1e71:3012` Elite V2, `1e71:300c` Elite 2023, `1e71:300e` Kraken 2023)
 
-A request is an output report of 64 bytes: the report id, the second byte
-of the request, then zeros. Its answer is an input report of 64 bytes whose
-id is one higher and whose second byte is the same. The Linux driver
+A request is an output report: the report id, the second byte of the
+request, then zeros up to the length Windows lists for the collection.
+Its answer is an input report whose id is one higher and whose second byte
+is the same. The first version asked for 64 bytes on every Kraken; on
+Windows the Elite V2 has output reports of 512 bytes (liquidctl issue 868,
+OpenRGB issue 5950), so it got nothing sent until 2026-12-24. The Linux driver
 handles all three products as one kind.
 
 | Request | Answer | What | Places in the answer |
@@ -321,7 +324,7 @@ handles all three products as one kind.
 | `30 01` | `31 01` | Screen | 24: brightness; 26: orientation in quarter turns. liquidctl sends it as a read; `30 02` is the write and is refused |
 
 - The requests go to the first collection with output and input reports of
-  64 bytes that lists the output report of one of the requests and the input
+  64 bytes or more that lists the output report of one of the requests and the input
   report of its answer. A request is sent only if Windows lists both for
   that collection, else it is written as not offered, and not sent.
 - Before each request the input reports that are queued are dropped

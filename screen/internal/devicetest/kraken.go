@@ -21,9 +21,10 @@ import (
 // only the facts are used: the bytes of three requests and the places of
 // the values in their answers. None of its code is here.
 //
-// A request is an output report of 64 bytes: the report id, the second
-// byte of the request, then zeros. The answer is an input report of 64
-// bytes whose id is one higher and whose second byte is the same. Both
+// A request is an output report: the report id, the second byte of the
+// request, then zeros up to the length Windows lists for the collection (64
+// bytes, and 512 on the Elite V2). The answer is an input report whose id is
+// one higher and whose second byte is the same. Both
 // sources send two start messages before any read (70 02 01 b8 01, which
 // sets the interval of the status reports, and 70 01); the first sets a
 // value in the device, so the test sends neither, and a Kraken that does
@@ -40,7 +41,8 @@ var krakenProducts = map[uint16]string{
 	0x3012: "Kraken Elite V2",
 }
 
-// krakenLen is an output or an input report: 64 bytes, report id included.
+// krakenLen is the shortest output or input report: 64 bytes, report id
+// included.
 const krakenLen = 64
 
 // krakenCmd is a request: its report id and its second byte.
@@ -109,15 +111,16 @@ type ReportTransport interface {
 // Windows lists for its collection, and writes one line per request to w.
 type krakenSession struct {
 	t       ReportTransport
+	length  int    // an output report, as Windows lists it
 	out, in []byte // the output and input report ids Windows lists
 	w       io.Writer
 	clock   func() time.Time
 	sum     []string
 }
 
-// krakenReport builds the 64-byte output report of a request.
-func krakenReport(c krakenCmd) []byte {
-	b := make([]byte, krakenLen)
+// krakenReport builds the output report of a request.
+func krakenReport(c krakenCmd, length int) []byte {
+	b := make([]byte, length)
 	b[0], b[1] = c[0], c[1]
 	return b
 }
@@ -134,7 +137,7 @@ func (s *krakenSession) check(report []byte) error {
 	if _, never := krakenNever[report[0]]; never {
 		return errRefused
 	}
-	if len(report) != krakenLen {
+	if len(report) != s.length || len(report) < krakenLen {
 		return errRefused
 	}
 	cmd := krakenCmd{report[0], report[1]}
@@ -206,9 +209,11 @@ func krakenStart(r []byte) string {
 }
 
 // krakenMasked writes an answer with only the bytes of krakenKept; every
-// other byte is "..".
+// other byte is "..", and past krakenLen only how many there are.
 func krakenMasked(cmd krakenCmd, r []byte) string {
 	kept := krakenKept[cmd]
+	rest := len(r) - krakenLen
+	r = r[:min(len(r), krakenLen)]
 	parts := make([]string, len(r))
 	for i, x := range r {
 		if slices.Contains(kept, i) {
@@ -216,6 +221,9 @@ func krakenMasked(cmd krakenCmd, r []byte) string {
 		} else {
 			parts[i] = ".."
 		}
+	}
+	if rest > 0 {
+		parts = append(parts, fmt.Sprintf("+ %d x ..", rest))
 	}
 	return strings.Join(parts, " ")
 }
@@ -227,10 +235,10 @@ func (s *krakenSession) note(format string, a ...any) {
 // readKraken sends the requests of the allowlist in order and returns the
 // summary lines, how many requests were sent, and whether the Kraken
 // answered one of them.
-func readKraken(raw io.Writer, t ReportTransport, out, in []byte, clock func() time.Time) (sum []string, sent int, answered bool) {
-	s := &krakenSession{t: t, out: out, in: in, w: raw, clock: clock}
+func readKraken(raw io.Writer, t ReportTransport, length int, out, in []byte, clock func() time.Time) (sum []string, sent int, answered bool) {
+	s := &krakenSession{t: t, length: length, out: out, in: in, w: raw, clock: clock}
 	for _, cmd := range krakenAllowlist {
-		ans, err := s.send(krakenReport(cmd))
+		ans, err := s.send(krakenReport(cmd, length))
 		switch {
 		case errors.Is(err, errNotOffered):
 			s.note("%s: not offered by the device, not sent", krakenReadName(cmd))
@@ -253,7 +261,7 @@ func krakenPart(w io.Writer, dev Device, a Access) Result {
 	fmt.Fprintln(w, textKrakenMasked)
 	c, out, in, ok := krakenCollection(dev)
 	if !ok {
-		fmt.Fprintf(w, "no collection with %d-byte output and input reports that lists one of the requests and its answer: nothing sent\n", krakenLen)
+		fmt.Fprintf(w, "no collection with output and input reports of at least %d bytes that lists one of the requests and its answer: nothing sent\n", krakenLen)
 		return Result{Summary: []string{"  serial number: not read"}}
 	}
 	t, err := a.OpenReports(c)
@@ -261,7 +269,7 @@ func krakenPart(w io.Writer, dev Device, a Access) Result {
 		fmt.Fprintf(w, "the collection could not be opened: %v\n", err)
 		return Result{Summary: []string{"  serial number: not read", "the Kraken could not be opened"}, Silence: SilentPlain}
 	}
-	sum, sent, answered := readKraken(w, t, out, in, a.Clock)
+	sum, sent, answered := readKraken(w, t, c.OutputLen, out, in, a.Clock)
 	t.Close()
 	if sent > 0 && !answered {
 		return Result{Summary: append(sum, textNoAnswerKraken), Asked: true, Silence: SilentKraken}
@@ -317,12 +325,12 @@ func krakenMeaning(cmd krakenCmd, b []byte) string {
 }
 
 // krakenCollection is the collection a Kraken's requests go to: the first
-// with output and input reports of 64 bytes that lists the output report
+// with output and input reports of 64 bytes or more that lists the output report
 // of one of the requests and the input report of its answer. It returns
 // the output and input report ids Windows lists for it.
 func krakenCollection(dev Device) (c device.HIDCollection, out, in []byte, ok bool) {
 	for _, c := range dev.Collections {
-		if c.OutputLen != krakenLen || c.InputLen != krakenLen {
+		if c.OutputLen < krakenLen || c.InputLen < krakenLen {
 			continue
 		}
 		out, in := reportIDs(c, device.OutputReport), reportIDs(c, device.InputReport)
