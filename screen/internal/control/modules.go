@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
+	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/gigabyte"
@@ -209,7 +210,7 @@ func (s *Service) setDevice(args json.RawMessage) (any, error) {
 			// Switched on again, the G703 is not connected until a check
 			// finds it.
 			s.mu.Lock()
-			s.mouseConnected = false
+			s.mouseConnected, s.mouseRefusal = false, device.Refusal{}
 			s.mu.Unlock()
 		}
 	}

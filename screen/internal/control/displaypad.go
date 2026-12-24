@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
@@ -58,7 +59,7 @@ func (s *Service) SetPad(st displaypad.Status) {
 		return
 	}
 	s.pad = st
-	if st.Connected {
+	if st.Connected || st.Refusal.Kind != device.NotRefused {
 		s.padSeen = true
 	}
 	s.pending, s.hasPending = s.st, true
@@ -85,6 +86,7 @@ func (s *Service) padEntry() deviceInfo {
 	if e.Connected {
 		e.Status, e.Tone = "connected", "ok"
 	}
+	e.refuse(n, s.pad.Refusal)
 	return e
 }
 

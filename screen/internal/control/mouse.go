@@ -8,9 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"reflect"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/battery"
+	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/g703"
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
@@ -39,6 +41,7 @@ func mouseRefusals(n module.DeviceName) map[string]string {
 		// The save reached the mouse, so this has no "Could not save." in
 		// front.
 		"notLoaded": "The changes are saved on " + n.InSentence() + ", but " + n.InSentence() + " isn't using them.",
+		"firmware":  "Could not save. " + module.RefusalReason(n, device.Refusal{Kind: device.Firmware}),
 		"failed":    "Could not save. The reason is in the log.",
 	}
 }
@@ -52,6 +55,7 @@ func restoreRefusals(n module.DeviceName) map[string]string {
 		// The restore reached the mouse, so this has no "Could not restore
 		// the default settings." in front.
 		"notLoaded": "The default settings are saved on " + n.InSentence() + ", but " + n.InSentence() + " isn't using them.",
+		"firmware":  "Could not restore the default settings. " + module.RefusalReason(n, device.Refusal{Kind: device.Firmware}),
 		"failed":    "Could not restore the default settings. The reason is in the log.",
 	}
 }
@@ -418,14 +422,21 @@ func (p profileIn) edit(base []byte) (mouse.Edit, error) {
 // noteMouse takes what a mouse call found: whether the mouse answered.
 // A change of the sidebar entry queues a state event.
 func (s *Service) noteMouse(found bool) {
+	refusal, undecided := device.Refusal{}, false
+	if mo := s.mouseOwner(); mo != nil {
+		refusal, undecided = mo.Refusal(), mo.Undecided()
+	}
+	if undecided {
+		defer s.checkMouseAgain()
+	}
 	s.mu.Lock()
 	before := s.mouseEntry()
-	s.mouseConnected = found
-	if found {
+	s.mouseConnected, s.mouseRefusal = found, refusal
+	if found || refusal.Kind != device.NotRefused {
 		s.mouseSeen = true
 	}
 	after := s.mouseEntry()
-	queue := before != after && !s.closed
+	queue := !reflect.DeepEqual(before, after) && !s.closed
 	if queue {
 		s.pending, s.hasPending = s.st, true
 	}
@@ -455,10 +466,11 @@ func (s *Service) mouseEntry() deviceInfo {
 			e.Status, e.Tone = "connected", "ok"
 		}
 	}
+	e.refuse(n, s.mouseRefusal)
 	return e
 }
 
-// checkMouse pings the mouse on a goroutine of its own, unless a check
+// checkMouse checks the mouse on a goroutine of its own, unless a check
 // runs already. The state call starts it; state events never do.
 func (s *Service) checkMouse() {
 	mo := s.mouseOwner()
@@ -585,7 +597,7 @@ func (s *Service) saveMouse(args json.RawMessage) (any, error) {
 	}
 	out, err := mo.Save(e)
 	if err != nil {
-		return s.refusalOf("saveMouse", saveRefusalCode(err), nil, s.after(mo, out.Reading)), nil
+		return s.refusalOf("saveMouse", refusedCode(mo, saveRefusalCode(err)), nil, s.after(mo, out.Reading)), nil
 	}
 	return map[string]any{"ok": true, "written": out.Written, "defaultsSaved": out.DefaultsSaved, "mouse": s.after(mo, out.Reading)}, nil
 }
@@ -602,7 +614,7 @@ func (s *Service) restoreMouseDefaults(args json.RawMessage) (any, error) {
 	s.logf("restoreMouseDefaults asked in the window")
 	res, err := mo.RestoreDefaults()
 	if err != nil {
-		return s.refusal("restoreMouseDefaults", err, restoreRefusals, s.after(mo, res.Reading)), nil
+		return s.refusalOf("restoreMouseDefaults", refusedCode(mo, refusalCode(err)), restoreRefusals, s.after(mo, res.Reading)), nil
 	}
 	written := make([]int, 0, len(res.Written))
 	for _, n := range res.Written {
