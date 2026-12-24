@@ -36,16 +36,15 @@ type Watch struct {
 }
 
 type watching struct {
-	of     *Watch
-	looked bool
-	last   time.Time
-	first  map[string][]byte
-	open   []*watchedDevice
+	of    *Watch
+	last  time.Time
+	first map[string][]byte
+	open  []*watchedDevice
 }
 
 type watchedDevice struct {
 	dev  Device
-	path string
+	c    device.HIDCollection
 	gate *gate
 	last []exchange
 }
@@ -92,7 +91,7 @@ func (r *runner) release(w *watching) {
 			r.note("The %s couldn't be closed: %s", d.dev.Name, r.outside(err.Error()))
 		}
 	}
-	w.open, w.looked = nil, false
+	w.open = nil
 }
 
 func (r *runner) watchWait() time.Duration {
@@ -102,7 +101,17 @@ func (r *runner) watchWait() time.Duration {
 	return max(r.watching.last.Add(watchEvery).Sub(r.sys.Now()), time.Millisecond)
 }
 
-func (r *runner) checkWatched() error {
+func (r *runner) watchGuard(w *Watch) error {
+	if w == nil || len(w.Devices) == 0 {
+		return nil
+	}
+	if r.watching == nil || r.watching.of != w {
+		return errTrouble
+	}
+	return r.checkWatched(false)
+}
+
+func (r *runner) checkWatched(now bool) error {
 	w := r.watching
 	if w == nil || len(w.of.Devices) == 0 {
 		return nil
@@ -110,13 +119,13 @@ func (r *runner) checkWatched() error {
 	if r.rep.err != nil {
 		return r.rep.err
 	}
-	w.last = r.sys.Now()
-	err := r.readWatched(w)
+	err := r.readWatched(w, now)
 	var blocked *BlockedError
 	if err == nil {
 		return nil
 	}
 	if errors.As(err, &blocked) {
+		w.last = r.sys.Now()
 		r.release(w)
 		return err
 	}
@@ -138,53 +147,74 @@ func (r *runner) checkWatched() error {
 	return errTrouble
 }
 
-func (r *runner) readWatched(w *watching) error {
-	if !w.looked {
-		if err := r.openWatched(w); err != nil {
+func (r *runner) readWatched(w *watching, now bool) error {
+	for left := watchTries; ; left-- {
+		opened, err := r.openWatched(w)
+		if err != nil {
+			return err
+		}
+		if !now && !opened && r.sys.Now().Sub(w.last) < watchEvery {
+			return nil
+		}
+		if left == 0 {
+			return errNoReading
+		}
+		now = false
+		w.last = r.sys.Now()
+		if err := r.readAll(w); err != nil {
 			return err
 		}
 	}
+}
+
+func (r *runner) readAll(w *watching) error {
 	for _, d := range w.open {
 		answer, err := r.readOne(w, d)
 		if err != nil {
 			return fmt.Errorf("%s: %w", d.dev.Name, err)
 		}
-		if w.first[d.path] == nil {
-			w.first[d.path] = answer
+		if w.first[d.c.Path] == nil {
+			w.first[d.c.Path] = answer
 		}
-		if err := w.of.Judge(w.first[d.path], answer); err != nil {
+		if err := w.of.Judge(w.first[d.c.Path], answer); err != nil {
 			return &alarm{err: fmt.Errorf("%s: %w", d.dev.Name, err)}
 		}
 	}
 	return nil
 }
 
-func (r *runner) openWatched(w *watching) error {
+func (r *runner) openWatched(w *watching) (opened bool, err error) {
 	cs, err := r.sys.List()
 	if err != nil {
-		return err
+		return false, err
 	}
 	if w.of.Unread != nil {
 		for _, c := range cs {
 			if w.of.Unread(c) {
 				r.needed[w.of] = true
-				return fmt.Errorf("%04x:%04x: %w, because the test doesn't know this cooler", c.Vendor, c.Product, errNoReading)
+				return false, fmt.Errorf("%04x:%04x: %w, because the test doesn't know this cooler", c.Vendor, c.Product, errNoReading)
 			}
 		}
 	}
+	for _, d := range w.open {
+		if !slices.ContainsFunc(cs, func(c device.HIDCollection) bool { return c.Path == d.c.Path }) {
+			return false, fmt.Errorf("%s: %w", d.dev.Name, errGone)
+		}
+	}
 	for _, d := range w.of.Devices {
-		present, opened := false, false
 		for _, c := range cs {
 			if !d.is(c) {
 				continue
 			}
-			present = true
 			r.needed[w.of] = true
+			if slices.ContainsFunc(w.open, func(o *watchedDevice) bool { return o.c.Path == c.Path }) {
+				continue
+			}
 			g, err := newGate(d, c)
 			if err != nil {
 				continue
 			}
-			o := &watchedDevice{dev: d, path: c.Path, gate: g}
+			o := &watchedDevice{dev: d, c: c, gate: g}
 			err = g.open(r.sys.Open, hooks{
 				guard: watchGuardFor(r.running, w.of.Programs),
 				note:  func(e exchange) { r.watchedExchange(w, o, e) },
@@ -192,7 +222,7 @@ func (r *runner) openWatched(w *watching) error {
 				now:   r.sys.Now,
 			})
 			if err != nil {
-				return err
+				return false, err
 			}
 			opened = true
 			w.open = append(w.open, o)
@@ -203,16 +233,17 @@ func (r *runner) openWatched(w *watching) error {
 				}
 			}
 		}
-		if present && !opened {
-			return fmt.Errorf("%s: %w", d.Name, ErrNotListed)
+		for _, c := range cs {
+			if d.is(c) && !slices.ContainsFunc(w.open, func(o *watchedDevice) bool { return sameDevice(o.c, c) }) {
+				return false, fmt.Errorf("%s: %w", d.Name, ErrNotListed)
+			}
 		}
 	}
-	w.looked = true
-	return nil
+	return opened, nil
 }
 
 func (r *runner) watchedExchange(w *watching, d *watchedDevice, e exchange) {
-	if r.sys.Dry || w.first[d.path] == nil {
+	if r.sys.Dry || w.first[d.c.Path] == nil {
 		r.exchange(e)
 		return
 	}

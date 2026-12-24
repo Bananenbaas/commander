@@ -419,7 +419,7 @@ func (r *runner) pause(j *job, text string, final bool) (again bool, err error) 
 }
 
 func (r *runner) pass(j *job) error {
-	if err := r.checkWatched(); err != nil {
+	if err := r.checkWatched(true); err != nil {
 		return err
 	}
 	if err := r.connect(j); err != nil {
@@ -501,7 +501,7 @@ func (r *runner) open(j *job) error {
 		now:   r.sys.Now,
 	})
 	var blocked *BlockedError
-	if errors.As(err, &blocked) {
+	if errors.As(err, &blocked) || errors.Is(err, errTrouble) || errors.Is(err, errNotSaved) {
 		return err
 	}
 	if err != nil {
@@ -794,11 +794,6 @@ func (r *runner) dark(j *job, z Zone) error {
 }
 
 func (r *runner) show(j *job, s Show) error {
-	if w := r.watching; w != nil && (!w.looked || r.sys.Now().Sub(w.last) >= watchEvery) {
-		if err := r.checkWatched(); err != nil {
-			return err
-		}
-	}
 	if !j.started {
 		if err := r.send(j, j.dev.Start); err != nil {
 			return err
@@ -1210,7 +1205,7 @@ func (r *runner) key() (Line, error) {
 			return Line{}, errStopped
 		}
 		var blocked *BlockedError
-		if err := r.checkWatched(); err != nil && !errors.As(err, &blocked) {
+		if err := r.checkWatched(true); err != nil && !errors.As(err, &blocked) {
 			return Line{}, err
 		}
 	}

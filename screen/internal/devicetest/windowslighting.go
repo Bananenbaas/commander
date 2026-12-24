@@ -84,6 +84,6 @@ func (r *runner) guard(j *job, cs []device.HIDCollection) func() error {
 				return &BlockedError{Windows: true, Unset: true}
 			}
 		}
-		return nil
+		return r.watchGuard(j.dev.Watch)
 	}
 }
