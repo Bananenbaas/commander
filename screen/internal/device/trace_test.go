@@ -11,7 +11,6 @@ import (
 	"time"
 )
 
-// clock is a settable clock for the trace.
 type clock struct{ t time.Time }
 
 func (c *clock) now() time.Time      { return c.t }
@@ -23,14 +22,12 @@ func streamFrame(b0, b1 byte) (f [64]byte) {
 }
 func filled(n int, b byte) []byte { return slices.Repeat([]byte{b}, n) }
 
-// newTestTrace returns a trace on c that logs into *log.
 func newTestTrace(c *clock, log *[]string) *Trace {
 	t := NewTrace(func(format string, args ...any) { *log = append(*log, fmt.Sprintf(format, args...)) })
 	t.now = c.now
 	return t
 }
 
-// entries returns the trace's entries, oldest first.
 func (t *Trace) entries() []traceEntry {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -41,7 +38,6 @@ func (t *Trace) entries() []traceEntry {
 	return out
 }
 
-// headers returns the header lines of the trace writes in log.
 func headers(log []string) []string {
 	var out []string
 	for _, l := range log {
@@ -52,7 +48,6 @@ func headers(log []string) []string {
 	return out
 }
 
-// slowDevice is a Device whose stream writes take *delay on the clock.
 type slowDevice struct {
 	nopDevice
 	c     *clock
@@ -80,11 +75,10 @@ func TestTraceCollapsesRepeatedStreamWrites(t *testing.T) {
 			}
 			c.add(time.Millisecond)
 		}
-		d.ReadInput(0) // a timeout, as between two sets
+		d.ReadInput(0)
 		c.add(27 * time.Millisecond)
 	}
 	es := tr.entries()
-	// The open marker, six banks and the input timeouts.
 	if len(es) != 8 {
 		t.Fatalf("%d entries, want 8: %+v", len(es), es)
 	}
@@ -130,7 +124,7 @@ func TestTraceCollapsedEntriesSpanAtMostFiveSeconds(t *testing.T) {
 	var log []string
 	tr := newTestTrace(c, &log)
 	d := tr.Wrap(&Fake{}, "run")
-	for i := 0; i < 300; i++ { // ten seconds at 30 a second
+	for i := 0; i < 300; i++ {
 		d.WriteStream(streamFrame(0xa1, 0x01))
 		c.add(time.Second / 30)
 	}
@@ -139,8 +133,6 @@ func TestTraceCollapsedEntriesSpanAtMostFiveSeconds(t *testing.T) {
 	}
 }
 
-// A call much slower than the ones before gets a line of its own, and the
-// slowest call of an entry is shown with its time.
 func TestTraceSlowCallStandsOut(t *testing.T) {
 	c := newClock()
 	var log []string
@@ -157,7 +149,6 @@ func TestTraceSlowCallStandsOut(t *testing.T) {
 		t.Fatalf("entries %+v, want ten fast calls and the slow one on its own", es)
 	}
 
-	// Slower, but not by much: it joins and is the slowest.
 	s.delay = 50 * time.Millisecond
 	d.WriteStream(streamFrame(0xa1, 0x01))
 	c.add(time.Second)
@@ -181,7 +172,7 @@ func TestTraceStoresNoPayload(t *testing.T) {
 	note := filled(8, 0xcc)
 	note[0] = 0x03
 	key := filled(8, 0xbb)
-	key[0] = 0x01 // a keyboard report: nothing beyond its ID may be kept
+	key[0] = 0x01
 	f.QueueInput(in, note, key)
 	back := filled(64, 0x99)
 	back[0], back[1] = 0xa5, 0xf1
@@ -230,8 +221,6 @@ func TestTraceStoresNoPayload(t *testing.T) {
 	}
 }
 
-// A touch report's page, position and key code tell which key was tapped:
-// none of them may reach the ring or the log.
 func TestTraceKeepsNoTouchPosition(t *testing.T) {
 	c := newClock()
 	var log []string
@@ -270,7 +259,6 @@ func TestTraceRingWraps(t *testing.T) {
 	if len(es) != traceSize {
 		t.Fatalf("%d entries, want %d", len(es), traceSize)
 	}
-	// The open marker and the first ten reports are gone.
 	last := traceSize + 9
 	if es[0].head[0] != 10 || es[traceSize-1].head[0] != byte(last) {
 		t.Errorf("oldest 0x%02x, newest 0x%02x", es[0].head[0], es[traceSize-1].head[0])
@@ -285,13 +273,13 @@ func TestTraceDumpFormat(t *testing.T) {
 	f.QueueFeature([]byte{0x05, 0x01})
 	d := tr.Wrap(f, "run")
 	c.add(time.Second)
-	d.SetFeature([]byte{0x06, 1, 2, 3}) // -4000ms
+	d.SetFeature([]byte{0x06, 1, 2, 3})
 	c.add(time.Second)
-	d.GetFeature(0x05, 4) // -3000ms
+	d.GetFeature(0x05, 4)
 	tr.Mark("program StarCitizen.exe ended")
 	for i := 0; i < 3; i++ {
 		c.add(500 * time.Millisecond)
-		d.WriteStream(streamFrame(0xa1, 0x01)) // -2500..-1500ms
+		d.WriteStream(streamFrame(0xa1, 0x01))
 	}
 	c.add(1500 * time.Millisecond)
 	log = nil
@@ -311,9 +299,6 @@ func TestTraceDumpFormat(t *testing.T) {
 	}
 }
 
-// The first failed control transfer after a success writes the trace by
-// itself, whatever the error: Windows reports a semaphore timeout as an
-// error of its own.
 func TestTraceFailedControlTransferWritesTheTrace(t *testing.T) {
 	c := newClock()
 	var log []string
@@ -332,8 +317,6 @@ func TestTraceFailedControlTransferWritesTheTrace(t *testing.T) {
 	}
 }
 
-// A failed control transfer before any success is left to the run loop's
-// report.
 func TestTraceNoDumpWithoutAnEarlierSuccess(t *testing.T) {
 	c := newClock()
 	var log []string
@@ -346,10 +329,6 @@ func TestTraceNoDumpWithoutAnEarlierSuccess(t *testing.T) {
 	}
 }
 
-// The whole trace is written once per episode, which only Answered ends, and
-// at most once per five minutes. A request in an episode that had its whole
-// trace, or within the five minutes, writes the entries since the last write,
-// once per episode.
 func TestTraceWritesOncePerEpisode(t *testing.T) {
 	c := newClock()
 	var log []string
@@ -360,14 +339,14 @@ func TestTraceWritesOncePerEpisode(t *testing.T) {
 	}
 	d := tr.Wrap(f, "run")
 	pair := func() {
-		d.SetFeature([]byte{0x06, 0}) // ok
-		d.SetFeature([]byte{0x06, 0}) // fails
+		d.SetFeature([]byte{0x06, 0})
+		d.SetFeature([]byte{0x06, 0})
 	}
-	pair() // the whole trace
+	pair()
 	if h := headers(log); len(h) != 1 {
 		t.Fatalf("headers %q", h)
 	}
-	pair() // a success is not the end of the episode
+	pair()
 	if h := headers(log); len(h) != 1 {
 		t.Fatalf("headers %q", h)
 	}
@@ -392,7 +371,7 @@ func TestTraceWritesOncePerEpisode(t *testing.T) {
 	}
 
 	tr.Answered()
-	pair() // a new episode, but within five minutes: nothing
+	pair()
 	if len(log) != 0 {
 		t.Errorf("written within five minutes: %q", log)
 	}
@@ -410,7 +389,6 @@ func TestTraceWritesOncePerEpisode(t *testing.T) {
 	}
 }
 
-// Calls after a write never join an entry written already.
 func TestTraceWriteEndsCollapsing(t *testing.T) {
 	c := newClock()
 	var log []string
@@ -424,8 +402,6 @@ func TestTraceWriteEndsCollapsing(t *testing.T) {
 	}
 }
 
-// The last markers stay in the header after the ring has wrapped, and a
-// marker repeated is counted.
 func TestTraceKeepsTheLastMarkers(t *testing.T) {
 	c := newClock()
 	var log []string
@@ -486,7 +462,6 @@ func TestTraceOpen(t *testing.T) {
 	}
 }
 
-// nopDevice answers every call at once, for the allocation test.
 type nopDevice struct{}
 
 func (nopDevice) SetFeature([]byte) error                    { return nil }

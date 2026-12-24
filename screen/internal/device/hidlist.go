@@ -9,31 +9,19 @@ import (
 	"strings"
 )
 
-// HIDCollection is one HID top-level collection of any device, as Windows
-// describes it from what it keeps (ListHID): the device's attributes and the
-// collection's capabilities from its preparsed data. Learning it sends
-// nothing to the device.
 type HIDCollection struct {
-	// Path is the Windows device path. Its instance part can carry the
-	// device's serial number: it is for opening, never for showing.
 	Path string
 
 	Vendor, Product, Release uint16
-	// Name is the product name Windows recorded for the device when it was
-	// plugged in.
-	Name string
-	// Interface is the USB interface number (mi_xx in the path) and Number
-	// the collection number (colxx); -1 when the path has none.
-	Interface, Number int
-	Unread            bool
+	Name                     string
+	Interface, Number        int
+	Unread                   bool
 
 	UsagePage, Usage                uint16
-	InputLen, OutputLen, FeatureLen int // report-ID byte included; 0: none
+	InputLen, OutputLen, FeatureLen int
 	Caps                            []HIDCap
 }
 
-// ReportIDs is the report ids Windows lists for the collection's reports of
-// one kind, each once.
 func (c HIDCollection) ReportIDs(kind ReportKind) []byte {
 	var ids []byte
 	for _, cp := range c.Caps {
@@ -44,7 +32,6 @@ func (c HIDCollection) ReportIDs(kind ReportKind) []byte {
 	return ids
 }
 
-// ReportKind is the kind of a report: input, output or feature.
 type ReportKind int
 
 const (
@@ -65,14 +52,13 @@ func (k ReportKind) String() string {
 	return "report kind " + strconv.Itoa(int(k))
 }
 
-// HIDCap is one button or value capability of a collection.
 type HIDCap struct {
 	Kind               ReportKind
 	ReportID           byte
-	Button             bool // a button capability; else a value
+	Button             bool
 	UsagePage          uint16
-	UsageMin, UsageMax uint16 // equal when the capability has one usage
-	BitSize, Count     uint16 // of a value; 0 for a button
+	UsageMin, UsageMax uint16
+	BitSize, Count     uint16
 }
 
 var (
@@ -80,9 +66,6 @@ var (
 	reCollection = regexp.MustCompile(`(?i)[&#]col([0-9a-f]{2})`)
 )
 
-// pathPlace returns the USB interface number and the collection number a
-// device path names, -1 for one it does not name. Nothing else of the path
-// is taken.
 func pathPlace(path string) (iface, number int) {
 	iface, number = -1, -1
 	if m := reInterface.FindStringSubmatch(path); m != nil {
@@ -96,10 +79,6 @@ func pathPlace(path string) (iface, number int) {
 	return iface, number
 }
 
-// instanceID turns a device interface path into the instance id of its
-// device: \\?\HID#VID_046D&PID_C539&MI_02&COL01#8&2a5b&0&0000#{guid} gives
-// HID\VID_046D&PID_C539&MI_02&COL01\8&2A5B&0&0000. Upper case, as the
-// lookup compares it.
 func instanceID(path string) string {
 	p := strings.TrimPrefix(path, `\\?\`)
 	if i := strings.LastIndex(p, "#{"); i >= 0 {
@@ -108,13 +87,9 @@ func instanceID(path string) string {
 	return strings.ToUpper(strings.ReplaceAll(p, "#", `\`))
 }
 
-// capSize is the size of HIDP_BUTTON_CAPS and of HIDP_VALUE_CAPS.
 const capSize = 72
 
-// parseCap reads one HIDP_BUTTON_CAPS (button) or HIDP_VALUE_CAPS entry
-// (hidpi.h): the usage page at 0, the report id at 2, IsRange at 12, a
-// value's BitSize at 18 and ReportCount at 20, and the usage (or the usage
-// range) at 56.
+// Source: HIDP_BUTTON_CAPS and HIDP_VALUE_CAPS in hidpi.h (Windows SDK)
 func parseCap(kind ReportKind, button bool, b []byte) HIDCap {
 	u16 := func(o int) uint16 { return uint16(b[o]) | uint16(b[o+1])<<8 }
 	c := HIDCap{Kind: kind, ReportID: b[2], Button: button, UsagePage: u16(0)}
@@ -129,22 +104,14 @@ func parseCap(kind ReportKind, button bool, b []byte) HIDCap {
 	return c
 }
 
-// pnpNode is what Windows' device list keeps of one device and is used
-// here: the bus reported description (the product string the device gave
-// when it was plugged in), the description of its driver and its parent.
 type pnpNode struct {
 	bus, desc, parent string
 }
 
-// pnpTree is every present device by its instance id in upper case.
 type pnpTree map[string]pnpNode
 
-// nameLevels is how far up the device tree a name is looked for: the HID
-// collection, the USB interface, the USB device.
 const nameLevels = 3
 
-// name is the first bus reported description from the collection up to the
-// USB device; without one, the collection's own description.
 func (t pnpTree) name(id string) string {
 	cur := id
 	for range nameLevels {
@@ -160,7 +127,6 @@ func (t pnpTree) name(id string) string {
 	return cleanName(t[id].desc)
 }
 
-// cleanName drops control characters and the spaces around a name.
 func cleanName(s string) string {
 	s = strings.Map(func(r rune) rune {
 		if r < 0x20 || r == 0x7f {

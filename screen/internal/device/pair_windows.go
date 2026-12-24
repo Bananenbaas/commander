@@ -14,33 +14,21 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
-// pairWriteMillis bounds a write the device does not take.
 const pairWriteMillis = 2000
 
-// Pair is the open command and data collections of one USB device, such as
-// the Mountain DisplayPad's: commands go out and their answers come in on
-// the command collection, bulk data goes out on the data collection. Every
-// handle uses overlapped I/O, so a write never waits for the read that is
-// kept outstanding on the command collection, and every wait has a limit.
-// Every input report of the command collection is queued as it arrives;
-// nothing is filtered.
 type Pair struct {
 	cmd, data       windows.Handle
 	cmdLen, dataLen int
 	inLen           int
 	cmdOp, dataOp   *overlapped
 	readOp          *overlapped
-	stop            windows.Handle // manual-reset event, set by Close
-	writeMu         sync.Mutex     // one write at a time
+	stop            windows.Handle
+	writeMu         sync.Mutex
 	closed          atomic.Bool
 	in              *inputQueue
-	wg              sync.WaitGroup // the reader
+	wg              sync.WaitGroup
 }
 
-// OpenPair finds the device of l and opens its command collection, the first
-// of l.Parts, and its data collection, the second. It sends nothing. A
-// device that is not there, or that lists other collections than l, is not
-// opened (Layout.Find).
 func OpenPair(l *Layout) (*Pair, error) {
 	cs, idx, err := l.look()
 	if err != nil {
@@ -59,9 +47,6 @@ func OpenPair(l *Layout) (*Pair, error) {
 	return newPair(hc, hd, cmd.InputLen, cmd.OutputLen, data.OutputLen)
 }
 
-// newPair takes over the open collections and starts the reader of the
-// command collection. Lengths include the report ID. On error it closes
-// them.
 func newPair(cmd, data windows.Handle, inLen, cmdLen, dataLen int) (*Pair, error) {
 	p := &Pair{cmd: cmd, data: data, inLen: inLen, cmdLen: cmdLen, dataLen: dataLen, in: newInputQueue()}
 	var err error
@@ -81,14 +66,10 @@ func newPair(cmd, data windows.Handle, inLen, cmdLen, dataLen int) (*Pair, error
 	return p, nil
 }
 
-// CommandLen and DataLen are the lengths of an output report of the
-// command and the data collection, report ID included; InputLen that of an
-// input report of the command collection.
 func (p *Pair) CommandLen() int { return p.cmdLen }
 func (p *Pair) DataLen() int    { return p.dataLen }
 func (p *Pair) InputLen() int   { return p.inLen }
 
-// release closes every handle and event. No operation may be in flight.
 func (p *Pair) release() error {
 	var first error
 	closeHandle := func(h windows.Handle) {
@@ -110,8 +91,6 @@ func (p *Pair) release() error {
 	return first
 }
 
-// read keeps one read outstanding on the command collection and queues
-// every report it receives.
 func (p *Pair) read() {
 	defer p.wg.Done()
 	o := p.readOp
@@ -135,14 +114,10 @@ func (p *Pair) read() {
 	}
 }
 
-// WriteCommand sends one output report on the command collection: report
-// ID first, CommandLen bytes.
 func (p *Pair) WriteCommand(report []byte) error {
 	return p.write(p.cmd, p.cmdOp, p.cmdLen, report, "command")
 }
 
-// WriteData sends one output report on the data collection: report ID
-// first, DataLen bytes.
 func (p *Pair) WriteData(report []byte) error {
 	return p.write(p.data, p.dataOp, p.dataLen, report, "data")
 }
@@ -170,8 +145,6 @@ func (p *Pair) write(h windows.Handle, o *overlapped, n int, report []byte, what
 	return nil
 }
 
-// Read returns the next input report of the command collection, report ID
-// first, waiting at most timeout. ErrTimeout when none arrives.
 func (p *Pair) Read(timeout time.Duration) ([]byte, error) {
 	if p.closed.Load() {
 		return nil, ErrClosed
@@ -179,12 +152,11 @@ func (p *Pair) Read(timeout time.Duration) ([]byte, error) {
 	return p.in.get(timeout)
 }
 
-// Close releases both collections. Calls after Close return ErrClosed.
 func (p *Pair) Close() error {
 	if !p.closed.CompareAndSwap(false, true) {
 		return ErrClosed
 	}
-	windows.SetEvent(p.stop) // interrupts every waiting operation
+	windows.SetEvent(p.stop)
 	p.in.close()
 	p.wg.Wait()
 	p.writeMu.Lock()

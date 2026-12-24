@@ -40,13 +40,10 @@ const (
 	digcfDeviceInterface = 0x10
 	hidpStatusSuccess    = 0x00110000
 
-	// streamWriteTimeout bounds a stream write the keyboard does not take.
 	streamWriteTimeout = 5 * time.Second
-	// maxWaitMillis is the longest finite wait; INFINITE is one more.
-	maxWaitMillis = windows.INFINITE - 1
+	maxWaitMillis      = windows.INFINITE - 1
 )
 
-// SP_DEVICE_INTERFACE_DATA.
 type spDeviceInterfaceData struct {
 	size     uint32
 	class    windows.GUID
@@ -54,7 +51,6 @@ type spDeviceInterfaceData struct {
 	reserved uintptr
 }
 
-// HIDD_ATTRIBUTES.
 type hiddAttributes struct {
 	size      uint32
 	vendorID  uint16
@@ -62,7 +58,6 @@ type hiddAttributes struct {
 	version   uint16
 }
 
-// HIDP_CAPS.
 type hidpCaps struct {
 	usage, usagePage                uint16
 	inputLen, outputLen, featureLen uint16
@@ -70,8 +65,6 @@ type hidpCaps struct {
 	counts                          [10]uint16
 }
 
-// Open finds the KB7 and opens its stream, feature, notification and touch
-// collections.
 func Open() (Device, error) {
 	if err := find(procHidDSetFeature, procHidDGetFeature); err != nil {
 		return nil, err
@@ -96,7 +89,6 @@ func Open() (Device, error) {
 		inputCollection{hs[roleTouch], cs[idx[roleTouch]].InputLen})
 }
 
-// hidPaths lists the device paths of every present HID collection.
 func hidPaths() ([]string, error) {
 	var guid windows.GUID
 	procHidDGetHidGuid.Call(uintptr(unsafe.Pointer(&guid)))
@@ -106,8 +98,6 @@ func hidPaths() ([]string, error) {
 	}
 	defer procSetupDiDestroyDeviceInfoList.Call(set)
 
-	// SP_DEVICE_INTERFACE_DETAIL_DATA_W is packed to 1 byte on 32-bit
-	// Windows and to 8 bytes on 64-bit Windows; DevicePath starts at 4.
 	detailSize := uint32(8)
 	if unsafe.Sizeof(uintptr(0)) == 4 {
 		detailSize = 6
@@ -127,7 +117,7 @@ func hidPaths() ([]string, error) {
 		if need <= 4 {
 			continue
 		}
-		buf := make([]uint32, (need+3)/4) // 4-byte aligned
+		buf := make([]uint32, (need+3)/4)
 		buf[0] = detailSize
 		r, _, _ = procSetupDiGetDeviceInterfaceDetailW.Call(set, uintptr(unsafe.Pointer(&data)), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)*4), 0, 0)
 		if uint32(r) == 0 {
@@ -137,7 +127,6 @@ func hidPaths() ([]string, error) {
 	}
 }
 
-// openRW opens a collection for reading and writing with overlapped I/O.
 func openRW(path string) (windows.Handle, error) {
 	p, err := windows.UTF16PtrFromString(path)
 	if err != nil {
@@ -147,8 +136,6 @@ func openRW(path string) (windows.Handle, error) {
 		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_OVERLAPPED, 0)
 }
 
-// callErr turns the result of a Windows call into an error: nil when ok,
-// else the call's last error, or a generic one if Windows set none.
 func callErr(ok bool, e error, name string) error {
 	if ok {
 		return nil
@@ -170,21 +157,8 @@ func hidGetFeature(h windows.Handle, buf []byte) error {
 	return callErr(byte(r) != 0, e, "HidD_GetFeature")
 }
 
-// errStopped means Close interrupted an operation.
 var errStopped = errors.New("device: stopped")
 
-// gone reports whether a Windows error means the keyboard went away:
-//
-//   - ERROR_DEVICE_NOT_CONNECTED and ERROR_DEVICE_REMOVED say so;
-//   - ERROR_BAD_COMMAND is STATUS_INVALID_DEVICE_STATE, what HID requests
-//     on a surprise-removed device fail with;
-//   - ERROR_FILE_NOT_FOUND is STATUS_NO_SUCH_DEVICE;
-//   - ERROR_GEN_FAILURE counts only for reads and writes (transfer): a
-//     feature request can also get it from a live keyboard that refuses
-//     the report.
-//
-// ERROR_INVALID_HANDLE is left out: the handles stay valid until Close, so
-// it would mean a fault here, not an unplugged keyboard.
 func gone(err error, transfer bool) bool {
 	var errno syscall.Errno
 	if !errors.As(err, &errno) {
@@ -200,12 +174,8 @@ func gone(err error, transfer bool) bool {
 	return false
 }
 
-// osNoAnswer: Windows gave up waiting for the keyboard to take a feature
-// report (see NoAnswer).
 func osNoAnswer(err error) bool { return errors.Is(err, windows.ERROR_SEM_TIMEOUT) }
 
-// ioErr names the operation that failed and sorts the error into
-// ErrTimeout, ErrClosed, ErrDisconnected or anything else.
 func ioErr(op string, err error, transfer bool) error {
 	switch {
 	case errors.Is(err, ErrTimeout):
@@ -218,8 +188,6 @@ func ioErr(op string, err error, transfer bool) error {
 	return fmt.Errorf("device: %s: %w", op, err)
 }
 
-// overlapped is one overlapped operation's state. It lives on the heap and
-// stays put while Windows holds a pointer to it.
 type overlapped struct {
 	ov  windows.Overlapped
 	buf []byte
@@ -227,7 +195,7 @@ type overlapped struct {
 }
 
 func newOverlapped(size int) (*overlapped, error) {
-	ev, err := windows.CreateEvent(nil, 1, 0, nil) // manual reset, not signalled
+	ev, err := windows.CreateEvent(nil, 1, 0, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -238,15 +206,7 @@ func (o *overlapped) free() {
 	windows.CloseHandle(o.ov.HEvent)
 }
 
-// do reads into o.buf, or writes it, on h, waiting at most ms milliseconds
-// (windows.INFINITE: no limit) or until stop is signalled. An operation that
-// does not finish in time is canceled, and do waits for the cancellation,
-// so o can be used again; data that arrived before the cancellation took
-// effect is returned rather than lost. It returns the number of bytes
-// moved, or ErrTimeout, or errStopped.
 func (o *overlapped) do(h windows.Handle, write bool, ms uint32, stop windows.Handle) (int, error) {
-	// CancelIo, the fallback for CancelIoEx, cancels only the I/O started
-	// by the calling thread.
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
@@ -274,7 +234,7 @@ func (o *overlapped) do(h windows.Handle, write bool, ms uint32, stop windows.Ha
 	err = windows.GetOverlappedResult(h, &o.ov, &n, true)
 	switch {
 	case err == nil:
-		return int(n), nil // finished before the cancellation
+		return int(n), nil
 	case werr != nil:
 		return 0, werr
 	case err != windows.ERROR_OPERATION_ABORTED:
@@ -286,7 +246,6 @@ func (o *overlapped) do(h windows.Handle, write bool, ms uint32, stop windows.Ha
 	}
 }
 
-// inputCollection is an open input collection and its input report length.
 type inputCollection struct {
 	h    windows.Handle
 	size int
@@ -300,19 +259,15 @@ type winDevice struct {
 	streamIn, streamOut *overlapped
 	inputOps            []*overlapped
 
-	stop   windows.Handle // manual-reset event, set by Close
-	ioMu   sync.Mutex     // one stream or feature operation at a time
+	stop   windows.Handle
+	ioMu   sync.Mutex
 	closed atomic.Bool
 	in     *inputQueue
-	wg     sync.WaitGroup // input readers
+	wg     sync.WaitGroup
 
-	// HidD_SetFeature and HidD_GetFeature; replaced in tests.
 	setFeature, getFeature func(h windows.Handle, buf []byte) error
 }
 
-// newWinDevice takes over the open collections and starts one reader per
-// input collection, each keeping a read outstanding. On error it closes
-// them.
 func newWinDevice(stream, feature windows.Handle, featureLen int, inputs ...inputCollection) (*winDevice, error) {
 	d := &winDevice{
 		stream:     stream,
@@ -356,7 +311,6 @@ func (d *winDevice) prepare() error {
 	return nil
 }
 
-// release closes every handle and event. No operation may be in flight.
 func (d *winDevice) release() error {
 	var first error
 	closeHandle := func(h windows.Handle) {
@@ -381,8 +335,6 @@ func (d *winDevice) release() error {
 	return first
 }
 
-// readInput keeps one read outstanding on an input collection and queues
-// the notification and touch reports it receives.
 func (d *winDevice) readInput(h windows.Handle, o *overlapped) {
 	defer d.wg.Done()
 	for {
@@ -402,7 +354,6 @@ func (d *winDevice) readInput(h windows.Handle, o *overlapped) {
 	}
 }
 
-// lock takes the I/O lock, or returns ErrClosed.
 func (d *winDevice) lock() error {
 	if d.closed.Load() {
 		return ErrClosed
@@ -423,8 +374,6 @@ func (d *winDevice) SetFeature(b []byte) error {
 		return err
 	}
 	defer d.ioMu.Unlock()
-	// The buffer has exactly the report's length, which is what works on
-	// the keyboard. A write that fails is not sent again.
 	if err := d.setFeature(d.feature, append([]byte(nil), b...)); err != nil {
 		return ioErr(fmt.Sprintf("set feature report 0x%02x", b[0]), err, false)
 	}
@@ -492,7 +441,7 @@ func (d *winDevice) Close() error {
 	if !d.closed.CompareAndSwap(false, true) {
 		return ErrClosed
 	}
-	windows.SetEvent(d.stop) // interrupts every waiting operation
+	windows.SetEvent(d.stop)
 	d.in.close()
 	d.wg.Wait()
 	d.ioMu.Lock()

@@ -2,10 +2,6 @@
 
 package device
 
-// Helpers for the Linux hidraw implementation that need no Linux kernel:
-// finding the KB7's hidraw nodes in sysfs and building ioctl request
-// numbers. They build on every system so their tests run everywhere.
-
 import (
 	"bytes"
 	"errors"
@@ -17,25 +13,18 @@ import (
 	"strings"
 )
 
-// USB interfaces of the KB7 that this package opens on Linux.
 const (
-	streamInterface  = 1 // the stream
-	controlInterface = 2 // feature, notification and touch reports
+	streamInterface  = 1
+	controlInterface = 2
 )
 
 const busUSB = 0x0003
 
-// hidrawNode is a hidraw node of a KB7 and the USB interface it belongs to.
 type hidrawNode struct {
-	Name      string // e.g. "hidraw3"; the device file is /dev/<Name>
+	Name      string
 	Interface int
 }
 
-// findHidraw lists the hidraw nodes in classDir (normally
-// /sys/class/hidraw) that belong to a KB7. resolve follows a sysfs symlink
-// (filepath.EvalSymlinks); each node's "device" link leads to its HID
-// device directory, whose uevent names the vendor and product and whose
-// ancestors include the USB interface.
 func findHidraw(classDir string, resolve func(string) (string, error)) ([]hidrawNode, error) {
 	entries, err := os.ReadDir(classDir)
 	if errors.Is(err, os.ErrNotExist) {
@@ -67,8 +56,6 @@ func findHidraw(classDir string, resolve func(string) (string, error)) ([]hidraw
 	return nodes, nil
 }
 
-// pickNodes returns the device files of the stream node (interface 1) and
-// the control node (interface 2).
 func pickNodes(nodes []hidrawNode) (stream, control string, err error) {
 	for _, n := range nodes {
 		var p *string
@@ -96,8 +83,6 @@ func pickNodes(nodes []hidrawNode) (stream, control string, err error) {
 	return stream, control, nil
 }
 
-// parseHIDID reads the HID_ID line of a HID device's uevent file, for
-// example "HID_ID=0003:000010F5:00005038": bus, vendor and product in hex.
 func parseHIDID(uevent []byte) (bus, vendor, product uint32, ok bool) {
 	for line := range bytes.Lines(uevent) {
 		v, found := strings.CutPrefix(strings.TrimSpace(string(line)), "HID_ID=")
@@ -121,10 +106,6 @@ func parseHIDID(uevent []byte) (bus, vendor, product uint32, ok bool) {
 	return 0, 0, 0, false
 }
 
-// usbInterface returns the number of the USB interface a HID device
-// directory belongs to: the bInterfaceNumber of the nearest ancestor that
-// has one (written in hex by the kernel), or else the interface part of the
-// nearest ancestor named like a USB interface ("1-2:1.2").
 func usbInterface(dir string) (int, error) {
 	for d := dir; ; {
 		if b, err := os.ReadFile(filepath.Join(d, "bInterfaceNumber")); err == nil {
@@ -145,13 +126,8 @@ func usbInterface(dir string) (int, error) {
 	}
 }
 
-// usbInterfaceName matches the kernel's name for a USB interface,
-// "<bus>-<port path>:<configuration>.<interface>", for example "1-2:1.2" or
-// "3-1.4:1.0".
 var usbInterfaceName = regexp.MustCompile(`^\d+-\d+(?:\.\d+)*:\d+\.(\d+)$`)
 
-// interfaceFromName returns the interface number in a USB interface's
-// sysfs name.
 func interfaceFromName(name string) (int, bool) {
 	m := usbInterfaceName.FindStringSubmatch(name)
 	if m == nil {
@@ -164,23 +140,13 @@ func interfaceFromName(name string) (int, bool) {
 	return n, true
 }
 
-// Numbers of the hidraw feature report ioctls.
 const (
-	hidiocSFeature = 0x06 // HIDIOCSFEATURE(len): send a feature report
-	hidiocGFeature = 0x07 // HIDIOCGFEATURE(len): get a feature report
+	hidiocSFeature = 0x06
+	hidiocGFeature = 0x07
 )
 
-// maxIoctlLen is the largest length an ioctl request number can carry on
-// every Linux architecture: 13 bits on mips, powerpc and sparc, 14 bits on
-// the others.
 const maxIoctlLen = 1<<13 - 1
 
-// hidioc returns the request number of HIDIOCSFEATURE(n) or
-// HIDIOCGFEATURE(n): _IOC(_IOC_WRITE|_IOC_READ, 'H', nr, n). The direction
-// bits come out as 0xC0000000 on every architecture (bits 30-31 set where
-// _IOC_READ=2, _IOC_WRITE=1 and the direction starts at bit 30; bits 30-31
-// set where _IOC_READ=2, _IOC_WRITE=4 and it starts at bit 29), and the
-// length starts at bit 16 everywhere. n must be at most maxIoctlLen.
 func hidioc(nr byte, n int) uint32 {
 	return 0xC0000000 | uint32(n)<<16 | uint32('H')<<8 | uint32(nr)
 }

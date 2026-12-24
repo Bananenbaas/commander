@@ -168,3 +168,16 @@ func TestJudgeOfAnotherError(t *testing.T) {
 		}
 	}
 }
+
+func TestDetailsHoldNoPathOrName(t *testing.T) {
+	cs := slices.Clone(kb7Collections[:3])
+	for i := range cs {
+		cs[i].Path, cs[i].Name = `\\?\hid#vid_10f5&pid_5038#SERIAL1`, "NAME1"
+	}
+	le := layoutErr(t, cs)
+	for _, text := range []string{le.Details(), le.Error()} {
+		if strings.Contains(text, "SERIAL1") || strings.Contains(text, "NAME1") {
+			t.Errorf("%q shows what a device path or name holds", text)
+		}
+	}
+}

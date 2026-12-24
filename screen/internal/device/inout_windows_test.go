@@ -9,9 +9,6 @@ import (
 	"time"
 )
 
-// These tests run the collection of an InOut on a named pipe: the test
-// plays the device.
-
 func newTestInOut(t *testing.T) (*InOut, *keyboardEnd) {
 	t.Helper()
 	dev, end := pipe(t)
@@ -47,7 +44,6 @@ func TestInOutReadTimeout(t *testing.T) {
 			t.Fatalf("Read on silence: %v, want ErrTimeout", err)
 		}
 	}
-	// A report that arrives after a timeout is still read.
 	answer := report(64, 0x11, 0x01)
 	kbWrite(t, end, answer)
 	got, err := x.Read(time.Second)

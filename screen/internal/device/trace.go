@@ -11,24 +11,12 @@ import (
 )
 
 const (
-	// traceSize is the number of entries a Trace keeps.
 	traceSize = 512
-	// keptMarks is the number of the last markers kept outside the ring, for
-	// the header of a write.
 	keptMarks = 8
-	// dumpEvery is the shortest time between two writes of the whole trace.
 	dumpEvery = 5 * time.Minute
 	maxText   = 100
 )
 
-// Collapsing: a stream or input call that went as the same kind of call did
-// shortly before joins that call's entry, if the entry is one of the last
-// collapseBack, nothing that cannot be collapsed came after it, it was not
-// written to the log yet and it spans less than collapseSpan. A set of
-// lighting frames interleaves about a dozen kinds of call, and the span keeps
-// some resolution in time: the ring holds a few minutes of a lighting stream.
-// A call more than slowFactor times as slow as the entry's slowest, and
-// slower than slowMin, starts an entry of its own.
 const (
 	collapseBack = 32
 	collapseSpan = 5 * time.Second
@@ -36,16 +24,15 @@ const (
 	slowMin      = 20 * time.Millisecond
 )
 
-// traceKind is the kind of a trace entry.
 type traceKind uint8
 
 const (
-	kindSet   traceKind = iota // SetFeature
-	kindGet                    // GetFeature
-	kindWrite                  // WriteStream
-	kindRead                   // ReadStream
-	kindInput                  // ReadInput
-	kindMark                   // a marker; text says what happened
+	kindSet traceKind = iota
+	kindGet
+	kindWrite
+	kindRead
+	kindInput
+	kindMark
 	numKinds
 )
 
@@ -58,13 +45,12 @@ func (k traceKind) String() string {
 	return fmt.Sprintf("kind(%d)", uint8(k))
 }
 
-// traceResult is how a traced call went.
 type traceResult uint8
 
 const (
-	resultOK      traceResult = iota
-	resultTimeout             // a stream or input read that got nothing in time
-	resultFailed              // any other error; text holds it
+	resultOK traceResult = iota
+	resultTimeout
+	resultFailed
 )
 
 func (r traceResult) String() string {
@@ -77,77 +63,55 @@ func (r traceResult) String() string {
 	return "failed"
 }
 
-// traceEntry is one call, or a run of calls that went alike, or a marker
-// (repeated markers are counted too).
 type traceEntry struct {
 	kind   traceKind
 	result traceResult
-	nhead  uint8   // bytes of head that are set
-	head   [3]byte // the report ID, or the first two bytes of a stream frame
-	n      int     // the length of the report or frame
-	count  int     // calls in this entry
-	seq    uint64  // the entry's number, counting from 1
+	nhead  uint8
+	head   [3]byte
+	n      int
+	count  int
+	seq    uint64
 	first  time.Time
-	last   time.Time // the start of the last call
-	slowAt time.Time // the start of the slowest call
+	last   time.Time
+	slowAt time.Time
 	dmin   time.Duration
 	dmax   time.Duration
-	text   string // the error of a failed call, or a marker's text
+	text   string
 }
 
-// collapsible reports whether later calls may join e.
 func (e *traceEntry) collapsible() bool {
 	return (e.kind == kindWrite || e.kind == kindRead || e.kind == kindInput) && e.result != resultFailed
 }
 
-// keptMark is one of the last markers.
 type keptMark struct {
 	first, last time.Time
 	text        string
 	count       int
 }
 
-// Trace keeps the last calls made to the keyboard, for the log when the
-// keyboard stops answering. It never holds a payload: of every call only its
-// kind, the report ID or the first two bytes of a stream frame, the length,
-// the duration and the error are kept. Of input reports only the report ID
-// is kept, and for notification reports (0x03) the first three bytes, which
-// say what kind of notification it is; the page and position of a touch
-// report would tell which key was tapped. Stream and input calls that go
-// alike are collapsed into one entry with their count.
-//
-// Calls are traced through Wrap or Open. The first control transfer
-// (SetFeature or GetFeature) that fails after one that succeeded writes the
-// whole trace to the log, and so does Dump; that happens once per episode,
-// which only Answered ends, and at most once per dumpEvery. A Dump that may
-// not write the whole trace writes the entries since the last write instead,
-// once per episode.
-//
-// A nil *Trace traces nothing. Its methods are safe for concurrent use.
 type Trace struct {
 	logf func(string, ...any)
 	now  func() time.Time
 
 	mu      sync.Mutex
 	ring    [traceSize]traceEntry
-	head    int    // index of the oldest entry
-	size    int    // entries in the ring
-	seq     uint64 // entries added so far
+	head    int
+	size    int
+	seq     uint64
 	marks   [keptMarks]keptMark
-	nmarks  int       // markers kept, the newest last
-	opened  time.Time // when Wrap was last called
-	lastSet time.Time // the last SetFeature that succeeded
-	lastGet time.Time // the last GetFeature that succeeded
-	ctlOK   bool      // the last control transfer succeeded
+	nmarks  int
+	opened  time.Time
+	lastSet time.Time
+	lastGet time.Time
+	ctlOK   bool
 
-	written   uint64    // seq of the newest entry at the last write
-	wroteAt   time.Time // the last write
-	fullAt    time.Time // the last write of the whole trace
-	fullDone  bool      // the whole trace was written in this episode
-	sinceDone bool      // the entries since the last write were written in this episode
+	written   uint64
+	wroteAt   time.Time
+	fullAt    time.Time
+	fullDone  bool
+	sinceDone bool
 }
 
-// NewTrace returns an empty trace that writes to logf (nil: nowhere).
 func NewTrace(logf func(string, ...any)) *Trace {
 	if logf == nil {
 		logf = func(string, ...any) {}
@@ -155,8 +119,6 @@ func NewTrace(logf func(string, ...any)) *Trace {
 	return &Trace{logf: logf, now: time.Now}
 }
 
-// Wrap returns d with every call traced, and marks the opening with label,
-// which says who opened it. With a nil trace it returns d.
 func (t *Trace) Wrap(d Device, label string) Device {
 	if t == nil {
 		return d
@@ -169,8 +131,6 @@ func (t *Trace) Wrap(d Device, label string) Device {
 	return &traced{d: d, t: t, label: label}
 }
 
-// Open calls open and returns its device wrapped (see Wrap). A failure is
-// marked.
 func (t *Trace) Open(label string, open func() (Device, error)) (Device, error) {
 	d, err := open()
 	if err != nil {
@@ -180,8 +140,6 @@ func (t *Trace) Open(label string, open func() (Device, error)) (Device, error) 
 	return t.Wrap(d, label), nil
 }
 
-// Mark puts a marker with text into the trace. It is kept on one line and
-// cut short.
 func (t *Trace) Mark(text string) {
 	if t == nil {
 		return
@@ -193,8 +151,6 @@ func (t *Trace) Mark(text string) {
 	t.mu.Unlock()
 }
 
-// mark adds a marker, or counts it when it repeats the newest entry. t.mu
-// must be held.
 func (t *Trace) mark(now time.Time, text string) {
 	if t.size > 0 {
 		if e := t.newest(); e.kind == kindMark && e.text == text && e.seq > t.written {
@@ -209,7 +165,6 @@ func (t *Trace) mark(now time.Time, text string) {
 	t.keepMark(now, text)
 }
 
-// keepMark keeps a marker among the last keptMarks. t.mu must be held.
 func (t *Trace) keepMark(now time.Time, text string) {
 	if t.nmarks > 0 {
 		if m := &t.marks[t.nmarks-1]; m.text == text {
@@ -226,8 +181,6 @@ func (t *Trace) keepMark(now time.Time, text string) {
 	t.nmarks++
 }
 
-// Answered ends the episode: the keyboard has been opened and has confirmed
-// a switch.
 func (t *Trace) Answered() {
 	if t == nil {
 		return
@@ -237,7 +190,6 @@ func (t *Trace) Answered() {
 	t.mu.Unlock()
 }
 
-// Dump writes the trace to the log, with why it is written (see Trace).
 func (t *Trace) Dump(reason string) {
 	if t == nil {
 		return
@@ -261,14 +213,10 @@ func (t *Trace) log(lines []string) {
 	}
 }
 
-// fullAllowed reports whether the whole trace may be written. t.mu must be
-// held.
 func (t *Trace) fullAllowed(now time.Time) bool {
 	return !t.fullDone && (t.fullAt.IsZero() || now.Sub(t.fullAt) >= dumpEvery)
 }
 
-// writeFull returns the whole trace for the log and notes the write. t.mu
-// must be held.
 func (t *Trace) writeFull(reason string, now time.Time) []string {
 	lines := t.lines(reason, now, t.size, false)
 	t.fullDone, t.fullAt = true, now
@@ -276,8 +224,6 @@ func (t *Trace) writeFull(reason string, now time.Time) []string {
 	return lines
 }
 
-// writeSince returns the entries since the last write for the log and notes
-// the write. t.mu must be held.
 func (t *Trace) writeSince(reason string, now time.Time) []string {
 	n := int(min(t.seq-t.written, uint64(t.size)))
 	lines := t.lines(reason, now, n, true)
@@ -286,20 +232,14 @@ func (t *Trace) writeSince(reason string, now time.Time) []string {
 	return lines
 }
 
-// wrote notes a write: later calls do not join the entries written. t.mu
-// must be held.
 func (t *Trace) wrote(now time.Time) {
 	t.written, t.wroteAt = t.seq, now
 }
 
-// newest returns the newest entry; the ring must not be empty. t.mu must be
-// held.
 func (t *Trace) newest() *traceEntry {
 	return &t.ring[(t.head+t.size-1)%len(t.ring)]
 }
 
-// add returns the slot of a new entry, the oldest one when the ring is full,
-// with its seq set. t.mu must be held.
 func (t *Trace) add() *traceEntry {
 	if t.size < len(t.ring) {
 		t.size++
@@ -312,7 +252,6 @@ func (t *Trace) add() *traceEntry {
 	return e
 }
 
-// record adds one call that started at start and returned err.
 func (t *Trace) record(kind traceKind, head [3]byte, nhead uint8, n int, start time.Time, err error) {
 	now := t.now()
 	d := now.Sub(start)
@@ -364,8 +303,6 @@ func (t *Trace) record(kind traceKind, head [3]byte, nhead uint8, n int, start t
 	t.log(lines)
 }
 
-// alike returns the recent entry a call that started at start joins, nil if
-// none (see collapseBack). t.mu must be held.
 func (t *Trace) alike(kind traceKind, head [3]byte, nhead uint8, n int, result traceResult, start time.Time) *traceEntry {
 	for i := 0; i < t.size && i < collapseBack; i++ {
 		e := &t.ring[(t.head+t.size-1-i)%len(t.ring)]
@@ -379,7 +316,6 @@ func (t *Trace) alike(kind traceKind, head [3]byte, nhead uint8, n int, result t
 	return nil
 }
 
-// oneLine is s on one line, cut short.
 func oneLine(s string) string {
 	s = strings.Join(strings.Fields(s), " ")
 	if len(s) > maxText {
@@ -388,7 +324,6 @@ func oneLine(s string) string {
 	return s
 }
 
-// ago is how long before now at was, for the log.
 func ago(now, at time.Time) string {
 	if at.IsZero() {
 		return "never"
@@ -396,7 +331,6 @@ func ago(now, at time.Time) string {
 	return fmt.Sprintf("-%dms", now.Sub(at).Milliseconds())
 }
 
-// span is the time of a run from first to last, for the log.
 func span(now, first, last time.Time, count int) string {
 	if count > 1 {
 		return fmt.Sprintf("-%d..-%dms", now.Sub(first).Milliseconds(), now.Sub(last).Milliseconds())
@@ -404,8 +338,6 @@ func span(now, first, last time.Time, count int) string {
 	return ago(now, first)
 }
 
-// lines formats the newest n entries for the log, times relative to now;
-// since says they are the entries since the last write. t.mu must be held.
 func (t *Trace) lines(reason string, now time.Time, n int, since bool) []string {
 	from := t.size - n
 	var fails [numKinds]int
@@ -441,7 +373,6 @@ func (t *Trace) lines(reason string, now time.Time, n int, since bool) []string 
 	return append(out, "trace: end")
 }
 
-// format is e as one line of the log, times relative to now.
 func (e *traceEntry) format(now time.Time) string {
 	var b strings.Builder
 	b.WriteString("trace ")
@@ -480,7 +411,6 @@ func (e *traceEntry) format(now time.Time) string {
 	return b.String()
 }
 
-// traced is a Device whose calls go into a Trace.
 type traced struct {
 	d     Device
 	t     *Trace
@@ -532,9 +462,9 @@ func (x *traced) ReadInput(timeout time.Duration) ([]byte, error) {
 	var nh uint8
 	switch {
 	case len(r) == 0:
-	case r[0] == notifyReport: // 03 00 <type>: no key data
+	case r[0] == notifyReport:
 		nh = uint8(copy(h[:], r))
-	default: // touch and keyboard reports: the ID only, never which key
+	default:
 		h[0], nh = r[0], 1
 	}
 	x.t.record(kindInput, h, nh, len(r), start, err)

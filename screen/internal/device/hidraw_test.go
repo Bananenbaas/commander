@@ -66,15 +66,9 @@ func writeFile(t *testing.T, path, content string) {
 	}
 }
 
-// The kernel names USB interface directories like "1-2:1.2" and HID
-// device directories like "0003:10F5:5038.0007". Colons cannot appear in
-// file names on Windows, so the trees below use stand-in names and carry a
-// bInterfaceNumber file, except in the test of the name fallback.
-
 func TestUSBInterface(t *testing.T) {
 	root := t.TempDir()
 
-	// The kernel writes bInterfaceNumber in hex.
 	intf := mkdir(t, root, "usb1", "1-2", "intf")
 	writeFile(t, filepath.Join(intf, "bInterfaceNumber"), "0a\n")
 	if n, err := usbInterface(mkdir(t, intf, "hid")); err != nil || n != 10 {
@@ -97,7 +91,6 @@ func TestUSBInterfaceByName(t *testing.T) {
 		t.Skip("USB interface names contain colons, which Windows file names cannot")
 	}
 	root := t.TempDir()
-	// The bInterfaceNumber file wins over the name.
 	intf := mkdir(t, root, "usb1", "1-2", "1-2:1.3")
 	writeFile(t, filepath.Join(intf, "bInterfaceNumber"), "01\n")
 	if n, err := usbInterface(mkdir(t, intf, "0003:10F5:5038.0007")); err != nil || n != 1 {
@@ -109,9 +102,6 @@ func TestUSBInterfaceByName(t *testing.T) {
 	}
 }
 
-// sysfs builds a hidraw class directory and the device tree its "device"
-// links point to, and returns the class directory and a resolver for the
-// links, so the test needs no symlinks.
 func sysfs(t *testing.T) (string, func(string) (string, error)) {
 	t.Helper()
 	root := t.TempDir()
@@ -129,9 +119,9 @@ func sysfs(t *testing.T) (string, func(string) (string, error)) {
 	node("hidraw1", "1-2", 1, "0003:000010F5:00005038")
 	node("hidraw2", "1-2", 2, "0003:000010F5:00005038")
 	node("hidraw3", "1-2", 3, "0003:000010F5:00005038")
-	node("hidraw4", "1-3", 0, "0003:00001234:00005678") // another device
-	node("hidraw5", "1-4", 1, "0005:000010F5:00005038") // not USB
-	mkdir(t, class, "hidraw6")                          // no device link
+	node("hidraw4", "1-3", 0, "0003:00001234:00005678")
+	node("hidraw5", "1-4", 1, "0005:000010F5:00005038")
+	mkdir(t, class, "hidraw6")
 	resolve := func(p string) (string, error) {
 		if d, ok := links[p]; ok {
 			return d, nil
@@ -186,18 +176,17 @@ func TestPickNodes(t *testing.T) {
 }
 
 func TestHidioc(t *testing.T) {
-	// _IOC(_IOC_WRITE|_IOC_READ, 'H', nr, len), worked out by hand.
 	for _, tc := range []struct {
 		nr   byte
 		n    int
 		want uint32
 	}{
-		{hidiocSFeature, 5, 0xC0054806},    // 0e 05 01 00 00
-		{hidiocSFeature, 12, 0xC00C4806},   // 0x35
-		{hidiocSFeature, 584, 0xC2484806},  // 0x29
-		{hidiocGFeature, 4, 0xC0044807},    // 0x05
-		{hidiocGFeature, 584, 0xC2484807},  // 0x29
-		{hidiocGFeature, 1044, 0xC4144807}, // the whole collection
+		{hidiocSFeature, 5, 0xC0054806},
+		{hidiocSFeature, 12, 0xC00C4806},
+		{hidiocSFeature, 584, 0xC2484806},
+		{hidiocGFeature, 4, 0xC0044807},
+		{hidiocGFeature, 584, 0xC2484807},
+		{hidiocGFeature, 1044, 0xC4144807},
 		{hidiocGFeature, maxIoctlLen, 0xDFFF4807},
 	} {
 		if got := hidioc(tc.nr, tc.n); got != tc.want {

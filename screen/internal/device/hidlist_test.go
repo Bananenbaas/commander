@@ -2,7 +2,13 @@
 
 package device
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
 
 func TestPathPlace(t *testing.T) {
 	for _, c := range []struct {
@@ -42,7 +48,7 @@ func TestTreeName(t *testing.T) {
 	}
 	for id, want := range map[string]string{
 		`HID\A`: "Test Mouse",
-		`HID\B`: "HID-compliant consumer control device", // the root hub is too far up
+		`HID\B`: "HID-compliant consumer control device",
 		`HID\C`: "Own name",
 		`HID\D`: "",
 	} {
@@ -54,11 +60,11 @@ func TestTreeName(t *testing.T) {
 
 func TestParseCap(t *testing.T) {
 	b := make([]byte, capSize)
-	b[0], b[1] = 0x00, 0xff // usage page ff00
-	b[2] = 0x11             // report id
-	b[12] = 0               // not a range
-	b[18], b[20] = 8, 19    // 8 bits, 19 of them
-	b[56] = 0x02            // usage 2
+	b[0], b[1] = 0x00, 0xff
+	b[2] = 0x11
+	b[12] = 0
+	b[18], b[20] = 8, 19
+	b[56] = 0x02
 	c := parseCap(InputReport, false, b)
 	want := HIDCap{Kind: InputReport, ReportID: 0x11, UsagePage: 0xff00, UsageMin: 2, UsageMax: 2, BitSize: 8, Count: 19}
 	if c != want {
@@ -66,14 +72,34 @@ func TestParseCap(t *testing.T) {
 	}
 
 	b = make([]byte, capSize)
-	b[0] = 0x09 // buttons
+	b[0] = 0x09
 	b[2] = 0x02
 	b[12] = 1
-	b[18], b[20] = 1, 1 // ignored for a button
+	b[18], b[20] = 1, 1
 	b[56], b[58] = 1, 16
 	c = parseCap(FeatureReport, true, b)
 	want = HIDCap{Kind: FeatureReport, ReportID: 0x02, Button: true, UsagePage: 0x09, UsageMin: 1, UsageMax: 16}
 	if c != want {
 		t.Errorf("button cap = %+v, want %+v", c, want)
+	}
+}
+
+func TestNoStringIsAskedOfADevice(t *testing.T) {
+	files, err := filepath.Glob("*.go")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("files %v, %v", files, err)
+	}
+	asks := regexp.MustCompile(`HidD_Get(SerialNumber|Product|Manufacturer|Indexed)String`)
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m := asks.Find(b); m != nil {
+			t.Errorf("%s uses %s", f, m)
+		}
 	}
 }

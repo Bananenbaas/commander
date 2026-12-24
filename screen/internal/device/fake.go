@@ -9,14 +9,10 @@ import (
 	"time"
 )
 
-// fakeFeatureLen is the longest feature report the Fake takes: the length
-// of the KB7's feature collection as Windows reports it, report ID included.
 const fakeFeatureLen = 1044
 
-// Op names a Device method, for Fake.FailAt and Call.
 type Op string
 
-// The Device methods.
 const (
 	OpSetFeature  Op = "SetFeature"
 	OpGetFeature  Op = "GetFeature"
@@ -26,27 +22,15 @@ const (
 	OpClose       Op = "Close"
 )
 
-// Call is one call made to a Fake.
 type Call struct {
-	Op Op
-	// Data is what was sent (SetFeature, WriteStream) or returned
-	// (GetFeature, ReadStream, ReadInput).
+	Op   Op
 	Data []byte
-	ID   byte  // GetFeature: the report ID asked for
-	N    int   // GetFeature: the length asked for
-	Err  error // what the call returned
+	ID   byte
+	N    int
+	Err  error
 }
 
-// Fake is a Device for tests. It records every call and answers from
-// replies queued beforehand; it never waits, so an empty queue gives
-// ErrTimeout at once. The zero value is ready to use. Its methods are safe
-// for concurrent use; set Echo before using it.
 type Fake struct {
-	// Echo makes WriteStream queue the answer the keyboard gives to the
-	// frame, as the next ReadStream reply after those already queued: a
-	// control frame (a5 00, a5 40-7f, a5 f1, a5 f2, a5 ff) comes back
-	// unchanged, a data frame (a5 01-3e) is answered with 64 bytes of ff,
-	// any other frame gets no answer.
 	Echo bool
 
 	mu       sync.Mutex
@@ -59,9 +43,6 @@ type Fake struct {
 	closed   bool
 }
 
-// QueueFeature queues replies for GetFeature, each under its own first
-// byte, the report ID. A reply shorter than the length GetFeature asks for
-// is padded with zeros.
 func (f *Fake) QueueFeature(replies ...[]byte) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -76,14 +57,12 @@ func (f *Fake) QueueFeature(replies ...[]byte) {
 	}
 }
 
-// QueueStream queues frames for ReadStream, in order.
 func (f *Fake) QueueStream(frames ...[64]byte) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.stream = append(f.stream, frames...)
 }
 
-// QueueInput queues reports for ReadInput, in order.
 func (f *Fake) QueueInput(reports ...[]byte) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -92,9 +71,6 @@ func (f *Fake) QueueInput(reports ...[]byte) {
 	}
 }
 
-// FailAt makes the nth call (counting from 1) of op return err instead of
-// doing anything. A failed Close still closes the Fake. To play an
-// unplugged keyboard, fail with ErrDisconnected (or an error wrapping it).
 func (f *Fake) FailAt(op Op, n int, err error) {
 	switch op {
 	case OpSetFeature, OpGetFeature, OpWriteStream, OpReadStream, OpReadInput, OpClose:
@@ -112,7 +88,6 @@ func (f *Fake) FailAt(op Op, n int, err error) {
 	f.fail[op][n] = err
 }
 
-// Calls returns every call made so far, in order.
 func (f *Fake) Calls() []Call {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -124,7 +99,6 @@ func (f *Fake) Calls() []Call {
 	return out
 }
 
-// Features returns the reports SetFeature accepted, in order.
 func (f *Fake) Features() [][]byte {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -137,7 +111,6 @@ func (f *Fake) Features() [][]byte {
 	return out
 }
 
-// Frames returns the frames WriteStream accepted, in order.
 func (f *Fake) Frames() [][64]byte {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -150,15 +123,12 @@ func (f *Fake) Frames() [][64]byte {
 	return out
 }
 
-// Closed reports whether Close has been called.
 func (f *Fake) Closed() bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.closed
 }
 
-// begin counts a call of op and returns the error it must fail with, if
-// any. f.mu must be held.
 func (f *Fake) begin(op Op) error {
 	if f.count == nil {
 		f.count = make(map[Op]int)
@@ -274,8 +244,6 @@ func (f *Fake) Close() error {
 	return err
 }
 
-// keyboardAnswer returns what the keyboard sends back for a stream frame,
-// if anything: control frames are echoed, data frames answered with ff.
 func keyboardAnswer(fr [64]byte) ([64]byte, bool) {
 	if fr[0] != 0xa5 {
 		return [64]byte{}, false

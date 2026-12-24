@@ -26,8 +26,6 @@ func TestMatchesID(t *testing.T) {
 	}
 }
 
-// measuredReceiver is the receiver's collections as Windows listed them on
-// 2026-11-30.
 func measuredReceiver() []HIDCollection {
 	return []HIDCollection{
 		{UsagePage: 0x0001, Usage: 0x0002, InputLen: 9},
