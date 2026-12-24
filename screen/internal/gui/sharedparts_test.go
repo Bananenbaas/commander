@@ -32,7 +32,9 @@ func TestDevicePagesShareTheirNotices(t *testing.T) {
 		`return "Saved. It goes to " + deviceInSentence(id) + " when it is connected.";`,
 		"return deviceName(id) + NOT_CONNECTED;",
 		`return notConnectedText(id) + ".";`,
-		"savedLater: savedLaterText, folderBanner: folderBanner, problemNotice: problemNotice,",
+		"savedLater: savedLaterText, folderBanner: folderBanner, problemNotice: problemNotice, refusedNotice: refusedNotice,",
+		"names: NAMES, refusedNotice: refusedNotice,",
+		"return problemNotice(id, refusedLines(id));",
 	} {
 		if n := strings.Count(app, want); n != 1 {
 			t.Errorf("app.js has %s %d times, want 1", want, n)
@@ -48,6 +50,18 @@ func TestDevicePagesShareTheirNotices(t *testing.T) {
 		for _, own := range []string{"when it is connected", `" not connected."`, "Could not read the configuration folder"} {
 			if strings.Contains(js, own) {
 				t.Errorf("%s words %q itself", name, own)
+			}
+		}
+	}
+	for _, name := range []string{"displaypad.js", "motherboard.js", "mouse.js"} {
+		if !strings.Contains(page(t, name), "api.refusedNotice(DEVICE)") {
+			t.Errorf("%s does not show the shared notice about firmware", name)
+		}
+	}
+	for _, name := range textPages {
+		for _, text := range []string{"is connected, but Commander", "Check for a Commander update", "select Help to report"} {
+			if strings.Contains(page(t, name), text) {
+				t.Errorf("%s says %q itself: Commander sends the sentences", name, text)
 			}
 		}
 	}

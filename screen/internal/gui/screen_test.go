@@ -21,7 +21,7 @@ func TestScreenTabTexts(t *testing.T) {
 		`return "Saving to " + the();`,
 		`return "Could not read the screen settings of " + the() + ".";`,
 		`return "Saved. It goes to " + the() + " when you unplug " + the() + " and plug it back in.";`,
-		`return "Saved. It goes to " + the() + " when it is connected.";`,
+		`return { text: api.savedLater("kb7"), error: false };`,
 		`var MAX = 30;`,
 	} {
 		if !strings.Contains(js, want) {

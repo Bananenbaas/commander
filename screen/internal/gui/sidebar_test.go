@@ -19,6 +19,7 @@ var sidebarTexts = []string{
 	" not responding",
 	" error",
 	" not connected",
+	" not in use by Commander",
 	"connected",
 }
 
@@ -96,6 +97,8 @@ func TestSidebarMarkRule(t *testing.T) {
 		"if (kb.rest) {",
 		`return { kind: "off", lines: [status], word: WORD.notInUse };`,
 		`if (st.phase === "running") {`,
+		`var refused = refusedMark("kb7");`,
+		"return refused;",
 		`if (kb.waiting === "replug") {`,
 		`return { kind: "alert", lines: [deviceName("kb7") + NOT_RESPONDING].concat(replugHelp("kb7")), word: WORD.notResponding };`,
 		`if (kb.waiting === "keyboard") {`,
@@ -125,6 +128,16 @@ func TestSidebarMarkRule(t *testing.T) {
 			t.Errorf("kb7Mark decides from the words: %s", bad)
 		}
 	}
+	refused := sidebarFunc(t, js, "refusedMark")
+	for _, want := range []string{
+		"var lines = refusedLines(id);",
+		`return { kind: "alert", lines: [deviceName(id) + NOT_RESPONDING].concat(lines.slice(1)), word: WORD.notResponding };`,
+		`return { kind: "alert", lines: [deviceName(id) + NOT_IN_USE].concat(lines), word: WORD.notInUse };`,
+	} {
+		if !strings.Contains(refused, want) {
+			t.Errorf("refusedMark lacks %s", want)
+		}
+	}
 	mod := sidebarFunc(t, js, "moduleMark")
 	for _, want := range []string{"if (d.connected) {", `return { kind: "off", lines: [notConnectedText(str(d.id))], word: WORD.notConnected };`} {
 		if !strings.Contains(mod, want) {
@@ -142,6 +155,7 @@ func TestSidebarMarkRule(t *testing.T) {
 		"var held = d.held && window.CommanderHeld ? window.CommanderHeld[str(d.id)] : null;",
 		"if (typeof held === \"function\") {\n      held = held(NAMES);\n    }",
 		`return { kind: "alert", lines: held, word: WORD.waiting };`,
+		"var refused = refusedMark(str(d.id));",
 	} {
 		if !strings.Contains(mod, want) {
 			t.Errorf("moduleMark lacks %s", want)
@@ -223,13 +237,14 @@ func TestSidebarMarkRule(t *testing.T) {
 
 // statusWords are the words a device's row may show after its name, with
 // the key app.js has for each and the mark it goes with: one fixed list for
-// every device (2026-12-11). A green dot has no word.
+// every device (2026-12-11). A green dot has no word; "not in use" goes with
+// a ring, and with a triangle for firmware Commander doesn't support.
 var statusWords = []struct{ key, word, kind string }{
 	{"notResponding", "not responding", "alert"},
 	{"error", "error", "alert"},
 	{"waiting", "waiting", "alert"},
 	{"notConnected", "not connected", "off"},
-	{"notInUse", "not in use", "off"},
+	{"notInUse", "not in use", "off alert"},
 	{"starting", "starting", "off"},
 	{"stopped", "stopped", "off"},
 }
@@ -283,13 +298,13 @@ func TestSidebarStatusWords(t *testing.T) {
 	}
 	// Each word with its mark, in the functions that pick the mark, and
 	// nowhere else.
-	marks := sidebarFunc(t, js, "kb7Mark") + sidebarFunc(t, js, "moduleMark")
+	marks := sidebarFunc(t, js, "refusedMark") + sidebarFunc(t, js, "kb7Mark") + sidebarFunc(t, js, "moduleMark")
 	pair := regexp.MustCompile(`return \{ kind: "(\w+)", [^}]*?word: WORD\.(\w+) \};`)
 	used := map[string]bool{}
 	for _, m := range pair.FindAllStringSubmatch(marks, -1) {
 		used[m[2]] = true
 		for _, w := range statusWords {
-			if w.key == m[2] && w.kind != m[1] {
+			if w.key == m[2] && !strings.Contains(w.kind, m[1]) {
 				t.Errorf("the word %q goes with the mark %q, want %q", w.word, m[1], w.kind)
 			}
 		}
@@ -303,7 +318,7 @@ func TestSidebarStatusWords(t *testing.T) {
 		t.Errorf("%d marks, %d with a word: every ring and triangle needs one, a dot none", n, m)
 	}
 	if strings.Count(js, "WORD.") != len(pair.FindAllString(marks, -1)) {
-		t.Error("a status word is picked outside kb7Mark and moduleMark")
+		t.Error("a status word is picked outside refusedMark, kb7Mark and moduleMark")
 	}
 
 	// The row: the word only while the switch is on, after the name, hidden

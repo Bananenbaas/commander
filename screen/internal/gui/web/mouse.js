@@ -1742,8 +1742,11 @@
         kids.push(el("p", "note error", pg.loadError));
       }
       if (pg.info && !found()) {
-        setText(absent, notFound());
-        kids.push(absent);
+        var refusal = api.refusedNotice(DEVICE);
+        if (!refusal) {
+          setText(absent, notFound());
+        }
+        kids.push(refusal || absent);
       } else if (pg.info) {
         var p = profile();
         if (ghub() || !p) {
@@ -1887,7 +1890,7 @@
       take(res.mouse, !drop);
       var line = code ? refusalLine(code, res.error, lead) : api.plainError(lead, str(res.error) || "Commander did not say why");
       // What the page shows says it already.
-      if ((code === "notFound" && !found()) || (code === "ghub" && ghub())) {
+      if (((code === "notFound" || code === "firmware") && !found()) || (code === "ghub" && ghub())) {
         line = "";
       }
       pg.error = line;
@@ -1994,6 +1997,7 @@
       lead: function () {
         return leadLine(pg.info);
       },
+      draw: draw,
       refresh: refresh,
       dirty: isDirty,
       save: save,

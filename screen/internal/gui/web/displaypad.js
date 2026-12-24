@@ -674,7 +674,7 @@
       if (p.picturesFailed) {
         return picturesFailed();
       }
-      return p.connected ? "" : api.notConnected(DEVICE);
+      return p.connected || api.refusedNotice(DEVICE) ? "" : api.notConnected(DEVICE);
     }
 
     // The notice about the Base Camp service, the one every device shares
@@ -737,6 +737,10 @@
       var box = notice && pg.tab !== advanced.id ? notice.node() : null;
       if (box) {
         panel.appendChild(box);
+      }
+      var refusal = api.refusedNotice(DEVICE);
+      if (refusal) {
+        panel.appendChild(refusal);
       }
       if (pg.tab === advanced.id) {
         panel.appendChild(advanced.node());

@@ -35,7 +35,7 @@ func TestOwedSaveTexts(t *testing.T) {
 		`var describedBy = fail ? (advice ? workAdvice.id : "") : workLine.text.id;`,
 		`workBox.removeAttribute("aria-describedby");`,
 		// The device's name comes from the naming functions, by the KB7's id.
-		"var text = work.again ? againText(work.again) : saveFailText(\"kb7\", failWhy());",
+		"var text = work.again ? againText(work.again) : keyboard().unsupported ? unsupportedText(failWhy()) : saveFailText(\"kb7\", failWhy());",
 		"return noAnswerText(\"kb7\");",
 		"var line = owedLine(\"kb7\");",
 		"var lead = saveFailLead(\"kb7\");",
@@ -147,7 +147,7 @@ func TestNoticeFailureOpensTheSaveFailDialog(t *testing.T) {
 	for _, want := range []string{
 		`return a.lead() + ". " + oneSentence(plainText(a.why));`,
 		`return a.retry ? "" : replugHelp("kb7").join(" ");`,
-		`var text = work.again ? againText(work.again) : saveFailText("kb7", failWhy());`,
+		`var text = work.again ? againText(work.again) : keyboard().unsupported ? unsupportedText(failWhy()) : saveFailText("kb7", failWhy());`,
 		`var advice = fail ? (work.again ? againAdvice(work.again) : saveFailAdvice()) : "";`,
 		"function noticeFail(name, lead, why) {\n    work.again = { name: name, lead: lead, why: why };\n    work.failed = true;",
 		`noticeFail(name, lead, (res && res.error) || "Commander did not say why");`,
