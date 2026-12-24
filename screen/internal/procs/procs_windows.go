@@ -12,13 +12,13 @@ import (
 
 // list returns the executable name of every process.
 func list() ([]string, error) {
-	procs, err := listProcs()
+	running, err := system.processes()
 	if err != nil {
 		return nil, err
 	}
-	out := make([]string, len(procs))
-	for i, p := range procs {
-		out[i] = p.Name
+	out := make([]string, len(running))
+	for i, p := range running {
+		out[i] = p.name
 	}
 	return out, nil
 }
